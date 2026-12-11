@@ -20,6 +20,7 @@ end = struct
   type t : immediate box
 end
 [%%expect.type {|
+module M : sig type t : immediate box end
 |}]
 
 module M : sig
@@ -28,6 +29,7 @@ end = struct
   type t : immediate box mod many forkable stateless unyielding
 end
 [%%expect.type {|
+module M : sig type t : immediate box end
 |}]
 
 module Not_mod_contended : sig
@@ -94,6 +96,7 @@ end = struct
   type t : (value mod portable) box
 end
 [%%expect.type {|
+module M : sig type t : value box mod portable end
 |}]
 
 module M : sig
@@ -102,6 +105,7 @@ end = struct
   type t : value box mod portable
 end
 [%%expect.type {|
+module M : sig type t : value box mod portable end
 |}]
 
 module M : sig
@@ -110,6 +114,7 @@ end = struct
   type t : (bits64 mod everything) box
 end
 [%%expect.type {|
+module M : sig type t : (bits64 mod everything) box end
 |}]
 
 module M : sig
@@ -118,6 +123,7 @@ end = struct
   type t : bits64 box mod many forkable stateless unyielding
 end
 [%%expect.type {|
+module M : sig type t : (bits64 mod everything) box end
 |}]
 
 (**** Values of box kinds cross accordingly ****)
@@ -125,6 +131,8 @@ end
 type t : immediate box
 let cross (x : t @ nonportable) : _ @ portable = x
 [%%expect.type {|
+type t : immediate box
+val cross : t -> t @ portable
 |}]
 
 type u : value box
@@ -136,24 +144,14 @@ Line 2, characters 52-53:
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
+type u : value box
 |}]
 
 (**** With-bounds beneath a [box] ****)
 
-type 'a t : (immutable_data with 'a) box
+type 'a t' : (immutable_data with 'a) box
 [%%expect.error {|
-Line 1, characters 0-40:
-1 | type 'a t : (immutable_data with 'a) box
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 1, characters 0-22:
-1 | type t : immediate box
-    ^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 2, characters 4-9:
-2 | let cross (x : t @ nonportable) : _ @ portable = x
-        ^^^^^
-  The value "cross" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
+type 'a t' : mutable_data box with 'a
 |}]

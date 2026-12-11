@@ -6,6 +6,7 @@
 external ( ! ) : 'a ref @ shared -> 'a @@ portable = "%field0"
 
 [%%expect.type {|
+external ( ! ) : 'a ref @ shared -> 'a = "%field0"
 |}]
 
 (* Closing over use of shared gives shareable *)
@@ -16,6 +17,7 @@ let foo () =
     let _ @ shareable = bar in
     ()
 [%%expect.type {|
+val foo : unit -> unit
 |}]
 
 let foo () =
@@ -40,10 +42,12 @@ Error: This value is "nonportable"
 
 let foo (f : (unit -> unit) @ shareable) @ shareable = fun () -> f ()
 [%%expect.type {|
+val foo : (unit -> unit) @ shareable -> (unit -> unit) @ shareable
 |}]
 
 let foo (f : (unit -> unit) @ shareable) @ nonportable = fun () -> f ()
 [%%expect.type {|
+val foo : (unit -> unit) @ shareable -> unit -> unit
 |}]
 
 let foo (f : (unit -> unit) @ shareable) @ portable = fun () -> f ()
@@ -74,6 +78,7 @@ Error: The value "f" is "nonportable"
 
 let foo (f : (unit -> unit) @ portable) @ shareable = fun () -> f ()
 [%%expect.type {|
+val foo : (unit -> unit) @ portable -> (unit -> unit) @ shareable
 |}]
 
 (* Modality. *)
@@ -83,6 +88,8 @@ type 'a t = { x : 'a @@ shareable }
 let get : 'a t -> 'a @ shareable = fun t -> t.x
 
 [%%expect.type {|
+type 'a t = { x : 'a @@ shareable; }
+val get : 'a t -> 'a @ shareable
 |}]
 
 let get : 'a t -> 'a @ portable = fun t -> t.x
@@ -105,6 +112,7 @@ Error: This value is "shareable"
 type cross_shareable : value mod shareable
 
 [%%expect.type {|
+type cross_shareable : value mod shareable
 |}]
 
 let cross_shareable1 (x : cross_shareable @ shareable) : _ @ portable = x
@@ -121,28 +129,20 @@ Error: This value is "shareable" but is expected to be "portable".
 let cross_shareable2 (x : cross_shareable @ nonportable) : _ @ shareable = x
 
 [%%expect.type {|
+val cross_shareable2 : cross_shareable -> cross_shareable @ shareable
 |}]
 
-type t
+type t'
 
-type s : value mod shareable = { v : t @@ shareable } [@@unboxed]
-type u : value mod corruptible = { v : t @@ corruptible } [@@unboxed]
+type s : value mod shareable = { v : t' @@ shareable } [@@unboxed]
+type u : value mod corruptible = { v : t' @@ corruptible } [@@unboxed]
 
 [%%expect.error {|
-Line 1, characters 0-6:
-1 | type t
-    ^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 1, characters 0-35:
-1 | type 'a t = { x : 'a @@ shareable }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 3, characters 4-7:
-3 | let get : 'a t -> 'a @ shareable = fun t -> t.x
-        ^^^
-  The value "get" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
+type t'
+type s = { v : t' @@ shareable; } [@@unboxed]
+type u = { v : t' @@ corruptible; } [@@unboxed]
 |}]
 
 let s_from_corruptible (x : s @ corruptible) : s @ portable = x
@@ -150,6 +150,8 @@ let s_from_corruptible (x : s @ corruptible) : s @ portable = x
 let s_from_nonportable (x : s @ nonportable) : s @ shareable = x
 
 [%%expect.type {|
+val s_from_corruptible : s @ corruptible -> s @ portable
+val s_from_nonportable : s -> s @ shareable
 |}]
 
 let s_no_self_cross (x : s @ shareable) : s @ portable = x
@@ -170,6 +172,8 @@ let u_from_shareable (x : u @ shareable) : u @ portable = x
 let u_from_nonportable (x : u @ nonportable) : u @ corruptible = x
 
 [%%expect.type {|
+val u_from_shareable : u @ shareable -> u @ portable
+val u_from_nonportable : u -> u @ corruptible
 |}]
 
 let u_no_self_cross (x : u @ corruptible) : u @ shareable = x

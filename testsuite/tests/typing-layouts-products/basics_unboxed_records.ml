@@ -51,7 +51,7 @@ Error: This match case could not be refuted.
 
 (* Unboxed records are not subject to the mixed-block restriction *)
 
-type t = #{ f : float# ; i : int }
+type t' = #{ f : float# ; i : int }
 [%%expect.type {|
 |}]
 
@@ -95,21 +95,9 @@ let ww5 = #{ wi = #{ i = 5 }}
 [%%expect.type {|
 |}]
 
-type t = #{ s : string }
+type t'' = #{ s : string }
 let s = #{ s = "hi" }
 [%%expect.error {|
-Line 1, characters 0-24:
-1 | type t = #{ s : string }
-    ^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 1, characters 0-34:
-1 | type t = #{ f : float# ; i : int }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 1, characters 4-8:
-1 | let mk_t () =
-        ^^^^
-  The value "mk_t" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
 |}]
@@ -137,7 +125,7 @@ let oa = #{ v = 42 }
 
 (* Accessing inner products *)
 
-type t = #{ is: #(int * int) }
+type t_3 = #{ is: #(int * int) }
 
 let add t =
   let #(x, y) = t.#is in
@@ -320,6 +308,14 @@ type ('a : value & value) container = { contents : 'a }
 let not_generalized : _ mut_poly = #{ l = []; k = 0 }
 let also_not_generalized : _ mut_poly container =
   { contents = #{ l = []; k = 0 } }
+[%%expect.error {|
+Line 3, characters 4-19:
+3 | let not_generalized : _ mut_poly = #{ l = []; k = 0 }
+        ^^^^^^^^^^^^^^^
+Error: The type of this expression, "'_weak1 mut_poly",
+       contains the non-generalizable type variable(s): "'_weak1".
+       (see manual section 6.1.2)
+|}]
 [%%expect.type {|
 |}]
 
@@ -405,7 +401,7 @@ and r = #{ i : int }
 let f (x : < m: 'a. ([< `Foo of int & float] as 'a) -> unit>)
          : < m: 'a. ([< `Foo of int & float] as 'a) -> unit> = x;;
 
-type t = #{ x : 'a. ([< `Foo of int & float ] as 'a) -> unit };;
+type t_4 = #{ x : 'a. ([< `Foo of int & float ] as 'a) -> unit };;
 let f t = #{ x = t.#x };;
 [%%expect.type {|
 |}]
@@ -796,7 +792,7 @@ let _ = update_t #{ x = "x" }
 [%%expect.type {|
 |}]
 
-type t = #{ x : string ; y : float# ; z : unit}
+type t_5 = #{ x : string ; y : float# ; z : unit}
 
 let [@warning "-23"] update_t t =
   let counter = ref 0 in

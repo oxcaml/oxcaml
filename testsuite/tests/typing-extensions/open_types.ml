@@ -3,46 +3,54 @@
 *)
 [@@@oxpect.stop_after "lambda"]
 
-type foo = ..
+type foo' = ..
 ;;
 [%%expect.type {|
+type foo' = ..
 |}]
 
 (* Check that abbreviations work *)
 
-type bar = foo = ..
+type bar = foo' = ..
 ;;
 [%%expect.type {|
+type bar = foo' = ..
 |}]
 
-type baz = foo = ..
+type baz = foo' = ..
 ;;
 [%%expect.type {|
+type baz = foo' = ..
 |}]
 
 type bar += Bar1 of int
 ;;
 [%%expect.type {|
+type bar += Bar1 of int
 |}]
 
 type baz += Bar2 of int
 ;;
 [%%expect.type {|
+type baz += Bar2 of int
 |}]
 
 module M = struct type bar += Foo of float end
 ;;
 [%%expect.type {|
+module M : sig type bar += Foo of float end
 |}]
 
 module type S = sig type baz += Foo of float end
 ;;
 [%%expect.type {|
+module type S = sig type baz += Foo of float end
 |}]
 
 module M_S = (M : S)
 ;;
 [%%expect.type {|
+module M_S : S
 |}]
 
 (* Abbreviations need to be made open *)
@@ -50,25 +58,15 @@ module M_S = (M : S)
 type foo = ..
 ;;
 [%%expect.error {|
-Line 1, characters 0-13:
-1 | type foo = ..
-    ^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "foo/2" by "foo/3".
-Line 1, characters 0-13:
-1 | type foo = ..
-    ^^^^^^^^^^^^^
-  Type "foo/2" came from this include.
-Line 1, characters 12-23:
-1 | type bar += Bar1 of int
-                ^^^^^^^^^^^
-  The extension constructor "Bar1" has no valid type if "foo/2" is shadowed.
 |}]
 [%%expect.type {|
+type foo = ..
 |}]
 
 type bar = foo
 ;;
 [%%expect.type {|
+type bar = foo
 |}]
 
 type bar += Bar of int
@@ -99,6 +97,7 @@ Error: This variant or record definition does not match that of type "bar"
 type 'a foo = ..
 ;;
 [%%expect.type {|
+type 'a foo = ..
 |}]
 
 type ('a, 'b) bar = 'a foo = ..
@@ -116,6 +115,7 @@ Error: This variant or record definition does not match that of type "'a foo"
 type ('a, 'b) foo = ..
 ;;
 [%%expect.type {|
+type ('a, 'b) foo = ..
 |}]
 
 type ('a, 'b) bar = ('a, 'a) foo = ..
@@ -137,16 +137,19 @@ Error: This variant or record definition does not match that of type
 module M = struct type foo = .. end
 ;;
 [%%expect.type {|
+module M : sig type foo = .. end
 |}]
 
 module type S = sig type foo end
 ;;
 [%%expect.type {|
+module type S = sig type foo end
 |}]
 
 module M_S = (M : S)
 ;;
 [%%expect.type {|
+module M_S : S
 |}]
 
 type M_S.foo += Foo
@@ -165,11 +168,13 @@ Error: Type definition "M_S.foo" is not extensible
 module M = struct type foo end
 ;;
 [%%expect.type {|
+module M : sig type foo end
 |}]
 
 module type S = sig type foo = .. end
 ;;
 [%%expect.type {|
+module type S = sig type foo = .. end
 |}]
 
 module M_S = (M : S)
@@ -194,16 +199,19 @@ Error: Signature mismatch:
 module M = struct type foo = .. end
 ;;
 [%%expect.type {|
+module M : sig type foo = .. end
 |}]
 
 module type S = sig type foo = private .. end
 ;;
 [%%expect.type {|
+module type S = sig type foo = private .. end
 |}]
 
 module M_S = (M : S)
 ;;
 [%%expect.type {|
+module M_S : S
 |}]
 
 type M_S.foo += Foo
@@ -222,11 +230,13 @@ Error: Cannot extend private type definition M_S.foo
 module M = struct type foo = private .. end
 ;;
 [%%expect.type {|
+module M : sig type foo = private .. end
 |}]
 
 module type S = sig type foo = .. end
 ;;
 [%%expect.type {|
+module type S = sig type foo = .. end
 |}]
 
 module M_S = (M : S)
@@ -255,11 +265,13 @@ Error: Signature mismatch:
 module M = struct type +'a foo = .. type 'a bar = 'a foo = .. end
 ;;
 [%%expect.type {|
+module M : sig type +'a foo = .. type 'a bar = 'a foo = .. end
 |}]
 
 module type S = sig type 'a foo = .. type 'a bar = 'a foo = .. end
 ;;
 [%%expect.type {|
+module type S = sig type 'a foo = .. type 'a bar = 'a foo = .. end
 |}]
 
 module M_S = (M : S)
@@ -287,6 +299,7 @@ Error: Signature mismatch:
 type exn2 = exn = ..
 ;;
 [%%expect.type {|
+type exn2 = exn = ..
 |}]
 
 (* PR#8579 exceptions can be private *)
@@ -301,6 +314,7 @@ Line 2, characters 14-20:
 Error: Cannot use private constructor "Foobar" to create values of type "exn"
 |}]
 [%%expect.type {|
+type exn += private Foobar
 |}]
 
 
@@ -321,6 +335,9 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
     must include a wild card pattern in order to be exhaustive.
 |}]
 [%%expect.type {|
+type foo = ..
+type foo += Foo
+val f : foo -> unit
 |}]
 
 (* More complex exhaustiveness *)
@@ -343,6 +360,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
     must include a wild card pattern in order to be exhaustive.
 |}]
 [%%expect.type {|
+val f : foo list -> int
 |}]
 
 
@@ -351,6 +369,8 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 type t = ..
 type t += IPair : (int * int) -> t ;;
 [%%expect.type {|
+type t = ..
+type t += IPair : (int * int) -> t
 |}]
 
 let f = function IPair (i, j) -> Format.sprintf "(%d, %d)" i j ;;
@@ -365,4 +385,5 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
     must include a wild card pattern in order to be exhaustive.
 |}]
 [%%expect.type {|
+val f : t -> string
 |}]

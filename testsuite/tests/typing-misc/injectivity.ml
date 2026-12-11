@@ -20,6 +20,19 @@ type !+-'a t
 type -+! 'a t = A
 type !-+ 'a t
 [%%expect.type {|
+type !'a t = private 'a ref
+type +!'a t = private 'a
+type -!'a t = private 'a -> unit
+type +!'a t = private 'a
+type -!'a t = private 'a -> unit
+type +!'a t = private 'a
+type -!'a t = private 'a -> unit
+type +!'a t = private 'a
+type -!'a t = private 'a -> unit
+type +-!'a t = A
+type +-!'a t
+type +-!'a t = A
+type +-!'a t
 |}]
 (* Expect doesn't support syntax errors
 type +- ! 'a t
@@ -32,15 +45,19 @@ type -!! 'a t
    and a constrained type *)
 module M : sig type +!'a t end = struct type 'a t = 'a list end
 [%%expect.type {|
+module M : sig type +!'a t end
 |}]
 type _ t = M : 'a -> 'a M.t t (* OK *)
 type 'a u = 'b constraint 'a = 'b M.t
 [%%expect.type {|
+type !_ t = M : 'a -> 'a M.t t
+type !'a u = 'b constraint 'a = 'b M.t
 |}]
 
 (* Without the injectivity annotation, the cannot be defined *)
 module N : sig type +'a t end = struct type 'a t = 'a list end
 [%%expect.type {|
+module N : sig type +'a t end
 |}]
 type _ t = N : 'a -> 'a N.t t (* KO *)
 [%%expect.error {|
@@ -97,6 +114,7 @@ Error: In this definition, expected parameter variances are not satisfied.
        but it is noninjective.
 |}]
 [%%expect.type {|
+type +!'a t = 'a list
 |}]
 type !'a t = private 'a list
 type !'a t = private int
@@ -109,6 +127,7 @@ Error: In this definition, expected parameter variances are not satisfied.
        but it is noninjective.
 |}]
 [%%expect.type {|
+type !'a t = private 'a list
 |}]
 
 (* Can also use to add injectivity in private row types *)
@@ -116,6 +135,8 @@ module M : sig type !'a t = private < m : int ; .. > end =
   struct type 'a t = < m : int ; n : 'a > end
 type 'a u = M : 'a -> 'a M.t u
 [%%expect.type {|
+module M : sig type !'a t = private < m : int; .. > end
+type !'a u = M : 'a -> 'a M.t u
 |}]
 module M : sig type 'a t = private < m : int ; .. > end =
   struct type 'a t = < m : int ; n : 'a > end
@@ -129,6 +150,7 @@ Error: In the GADT constructor
        the type variable "'a" cannot be deduced from the type parameters.
 |}]
 [%%expect.type {|
+module M : sig type 'a t = private < m : int; .. > end
 |}]
 module M : sig type !'a t = private < m : int ; .. > end =
   struct type 'a t = < m : int > end
@@ -154,17 +176,22 @@ Error: Signature mismatch:
 type 'a t = 'b constraint 'a = <b:'b>
 type !'b u = <b:'b> t
 [%%expect.type {|
+type !'a t = 'b constraint 'a = < b : 'b >
+type !'b u = < b : 'b > t
 |}]
 
 (* Ignore injectivity for nominal types *)
 type !_ t = X
 [%%expect.type {|
+type +-!_ t = X
 |}]
 
 (* Beware of constrained parameters *)
 type (_,_) eq = Refl : ('a,'a) eq
 type !'a t = private 'b constraint 'a = < b : 'b > (* OK *)
 [%%expect.type {|
+type (!_, !_) eq = Refl : ('a, 'a) eq
+type !'a t = private 'b constraint 'a = < b : 'b >
 |}]
 
 type !'a t = private 'b constraint 'a = < b : 'b; c : 'c > (* KO *)
@@ -231,6 +258,9 @@ Error: Signature mismatch:
        Their variances do not agree.
 |}]
 [%%expect.type {|
+type +-!'a u
+module M : sig type +-!'a t end
+module M : sig type +-!'a t end
 |}]
 
 (* One cannot assume that abstract types are not injective *)
@@ -265,11 +295,16 @@ Error: Unbound constructor "M.G"
 type 'a t = unit
 type !'a u = int constraint 'a = 'b t
 [%%expect.type {|
+type +-'a t = unit
+type !'a u = int constraint 'a = 'b t
 |}]
 module F(X : sig type 'a t end) = struct
   type !'a u = 'b constraint 'a = <b : 'b> constraint 'b = _ X.t
 end
 [%%expect.type {|
+module F :
+  functor (X : sig type 'a t end) ->
+    sig type !'a u = 'b X.t constraint 'a = < b : 'b X.t > end
 |}]
 (* But not too clever *)
 module F(X : sig type 'a t end) = struct
@@ -289,6 +324,9 @@ module F(X : sig type 'a t end) = struct
   type !'a u = 'b constraint 'a = <b : _ X.t as 'b>
 end
 [%%expect.type {|
+module F :
+  functor (X : sig type 'a t end) ->
+    sig type !'a u = 'b X.t constraint 'a = < b : 'b X.t > end
 |}]
 
 (* Motivating examples with GADTs *)
@@ -348,10 +386,28 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "None"
 |}]
 [%%expect.type {|
+type (!_, !_) eq = Refl : ('a, 'a) eq
+module Vec :
+  sig
+    type +!'a t
+    val make : int -> (int -> 'a) -> 'a t
+    val get : 'a t -> int -> 'a
+  end
+type !_ ty =
+    Int : int ty
+  | Fun : 'a ty * 'b ty -> ('a -> 'b) ty
+  | Vec : 'a ty -> 'a Vec.t ty
+type dyn = Dyn : 'a ty * 'a -> dyn
+val eq_ty : 'a ty -> 'b ty -> ('a, 'b) eq option
+val undyn : 'a ty -> dyn -> 'a option
+val v : int Vec.t Vec.t
+val int_vec_vec : int Vec.t Vec.t ty
+val d : dyn
+val v' : int Vec.t Vec.t
 |}]
 
 (* Break it (using magic) *)
-module Vec : sig
+module Vec' : sig
   type +!'a t
   val eqt : ('a t, 'b t) eq
 end = struct
@@ -359,52 +415,46 @@ end = struct
   let eqt = Obj.magic Refl (* Never do that! *)
 end
 
-type _ ty =
-  | Int : int ty
-  | Vec : 'a ty -> 'a Vec.t ty
+type _ ty' =
+  | Int : int ty'
+  | Vec : 'a ty' -> 'a Vec'.t ty'
 
-let coe : type a b. (a,b) eq -> a ty -> b ty =
+let coe : type a b. (a,b) eq -> a ty' -> b ty' =
   fun Refl x -> x
 let eq_int_any : type a.  unit -> (int, a) eq = fun () ->
-  let vec_ty : a Vec.t ty = coe Vec.eqt (Vec Int) in
+  let vec_ty : a Vec'.t ty' = coe Vec'.eqt (Vec Int) in
   let Vec Int = vec_ty in Refl
-[%%expect.error {|
+[%%expect.warn {|
 Line 17, characters 2-30:
 17 |   let Vec Int = vec_ty in Refl
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Vec (Vec Int)"
-
-Lines 9-11, characters 0-30:
- 9 | type _ ty =
-10 |   | Int : int ty
-11 |   | Vec : 'a ty -> 'a Vec.t ty
-Error: Illegal shadowing of included type "ty/2" by "ty/1".
-Lines 13-16, characters 0-30:
-13 | type _ ty =
-14 |   | Int : int ty
-15 |   | Fun : 'a ty * 'b ty -> ('a -> 'b) ty
-16 |   | Vec : 'a ty -> 'a Vec.t ty
-  Type "ty/2" came from this include.
-Line 20, characters 8-13:
-20 | let rec eq_ty : type a b. a ty -> b ty -> (a,b) eq option =
-             ^^^^^
-  The value "eq_ty" has no valid type if "ty/2" is shadowed.
+|}]
+[%%expect.error {|
 |}]
 [%%expect.type {|
+module Vec' : sig type +!'a t val eqt : ('a t, 'b t) eq end
+type !_ ty' = Int : int ty' | Vec : 'a ty' -> 'a Vec'.t ty'
+val coe : ('a, 'b) eq -> 'a ty' -> 'b ty'
+val eq_int_any : unit -> (int, 'a) eq
 |}]
 
 (* Not directly related: injectivity and constraints *)
 type 'a t = 'b constraint 'a = <b : 'b>
 class type ['a] ct = object method m : 'b constraint 'a = < b : 'b > end
 [%%expect.type {|
+type !'a t = 'b constraint 'a = < b : 'b >
+class type [!'a] ct = object constraint 'a = < b : 'b > method m : 'b end
 |}]
 
 type _ u = M : 'a -> 'a t u (* OK *)
 [%%expect.type {|
+type !_ u = M : < b : 'a > -> < b : 'a > t u
 |}]
 type _ v = M : 'a -> 'a ct v (* OK *)
 [%%expect.type {|
+type !_ v = M : < b : 'a > -> < b : 'a > ct v
 |}]
 
 type 'a t = 'b constraint 'a = <b : 'b; c : 'c>
@@ -418,6 +468,7 @@ Error: In the GADT constructor
        the type variable "'b" cannot be deduced from the type parameters.
 |}]
 [%%expect.type {|
+type 'a t = 'b constraint 'a = < b : 'b; c : 'c >
 |}]
 
 
@@ -433,6 +484,11 @@ struct let uninj : type a b. (a X.t, b X.t) eql -> (a, b) eql = fun Refl -> Refl
 
 let coerce : type a b. (a, b) eql -> a -> b = fun Refl x -> x;;
 [%%expect.type {|
+type (!_, !_) eql = Refl : ('a, 'a) eql
+module Uninj :
+  functor (X : sig type !'a t end) ->
+    sig val uninj : ('a X.t, 'b X.t) eql -> ('a, 'b) eql end
+val coerce : ('a, 'b) eql -> 'a -> 'b
 |}]
 
 (* Now the questionable part, defining two "injective" type definitions in
@@ -483,6 +539,7 @@ end =
   A
 ;;
 [%%expect.type {|
+module rec A : sig type !_ t = Foo : 'a -> 'a A.s t type +!'a s = T of 'a end
 |}]
 
 (* #12878 *)

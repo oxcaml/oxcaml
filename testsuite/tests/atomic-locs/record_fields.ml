@@ -18,6 +18,17 @@ module Atomic = struct
   end
 end
 [%%expect.type {|
+module Atomic :
+  sig
+    module Loc :
+      sig
+        type ('a : value_or_null) t = 'a atomic_loc
+        external compare_and_set :
+          ('a : value_or_null mod portable).
+            'a atomic_loc @ local contended -> 'a -> 'a -> bool
+          = "%atomic_cas_loc"
+      end
+  end
 |}]
 
 (* Basic usage: redefine atomics. *)
@@ -43,6 +54,17 @@ module Basic = struct
     Atomic.Loc.compare_and_set (get_loc r) oldv newv
 end
 [%%expect.type {|
+module Basic :
+  sig
+    type 'a atomic = { mutable filler : unit; mutable x : 'a [@atomic]; }
+    val get : 'a atomic -> 'a
+    val get_imm : int atomic -> int
+    val set : 'a atomic -> 'a -> unit
+    val set_imm : int atomic -> int -> unit
+    val cas : ('a : value mod portable). 'a atomic -> 'a -> 'a -> bool
+    val get_loc : 'a atomic -> 'a Atomic.Loc.t
+    val slow_cas : ('a : value mod portable). 'a atomic -> 'a -> 'a -> bool
+  end
 |}];;
 
 
@@ -156,36 +178,44 @@ end : sig
   type t = { mutable x : int [@atomic] }
 end)
 [%%expect.type {|
+module Ok : sig type t = { mutable x : int [@atomic]; } end
 |}];;
 
 (* Projecting an atomic field of a record that contains a field with layout any. *)
 
 type ('a : any) t = { a : 'a; mutable f: int [@atomic]}
 [%%expect.type {|
+type ('a : any) t = { a : 'a; mutable f : int [@atomic]; }
 |}];;
 
 let project (t: int t) = t.f
 [%%expect.type {|
+val project : int t -> int
 |}];;
 
 let mixed_project (t: int64_u t) = t.f
 [%%expect.type {|
+val mixed_project : int64_u t -> int
 |}];;
 
 let set (t: int t) = t.f <- 42
 [%%expect.type {|
+val set : int t -> unit
 |}];;
 
 let mixed_set (t: int64_u t) = t.f <- 42
 [%%expect.type {|
+val mixed_set : int64_u t -> unit
 |}];;
 
 let loc (t: int t) = [%atomic.loc t.f]
 [%%expect.type {|
+val loc : int t -> int atomic_loc
 |}];;
 
 let wrong_loc (t: int64_u t) = [%atomic.loc t.f];
 [%%expect.type {|
+val wrong_loc : int64_u t -> int atomic_loc
 |}];;
 
 (* Inline records are supported, including in extensions. *)
@@ -196,6 +226,8 @@ module Inline_record = struct
   let test : t -> int = fun (A r) -> r.x
 end
 [%%expect.type {|
+module Inline_record :
+  sig type t = A of { mutable x : int [@atomic]; } val test : t -> int end
 |}];;
 
 module Extension_with_inline_record = struct
@@ -211,55 +243,57 @@ module Extension_with_inline_record = struct
   let () = assert (test (A { x = 42 }) = 42)
 end
 [%%expect.type {|
+module Extension_with_inline_record :
+  sig
+    type t = ..
+    type t += A of { mutable x : int [@atomic]; }
+    val test : t -> int
+  end
 |}]
 
 (* Projecting an atomic field of an inline record that contains a field with layout any. *)
 
 type ('a : any) t = A of { a : 'a; mutable f: int [@atomic]}
 [%%expect.type {|
+type ('a : any) t = A of { a : 'a; mutable f : int [@atomic]; }
 |}];;
 
 let project (t: int t) = match t with A r -> r.f
 [%%expect.type {|
+val project : int t -> int
 |}];;
 
 let mixed_project (t: int64_u t) = match t with A r -> r.f
 [%%expect.type {|
+val mixed_project : int64_u t -> int
 |}];;
 
 let set (t: int t) = match t with A r -> r.f <- 42
 [%%expect.type {|
+val set : int t -> unit
 |}];;
 
 let mixed_set (t: int64_u t) = match t with A r -> r.f <- 42
 [%%expect.type {|
+val mixed_set : int64_u t -> unit
 |}];;
 
 let ok_loc (t: int t) = match t with A r -> [%atomic.loc r.f]
 [%%expect.type {|
+val ok_loc : int t -> int atomic_loc
 |}];;
 
 let wrong_loc (t: int64_u t) = match t with A r -> [%atomic.loc r.f]
 [%%expect.type {|
+val wrong_loc : int64_u t -> int atomic_loc
 |}];;
 
 (* Using an atomic field of a record with variable representation *)
-type ('a : any) t = { a : 'a; mutable f: int [@atomic]}
+type ('a : any) t' = { a : 'a; mutable f: int [@atomic]}
 [%%expect.error {|
-Line 1, characters 0-55:
-1 | type ('a : any) t = { a : 'a; mutable f: int [@atomic]}
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 1, characters 0-60:
-1 | type ('a : any) t = A of { a : 'a; mutable f: int [@atomic]}
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 1, characters 4-17:
-1 | let mixed_project (t: int64_u t) = match t with A r -> r.f
-        ^^^^^^^^^^^^^
-  The value "mixed_project" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
+type ('a : any) t' = { a : 'a; mutable f : int [@atomic]; }
 |}];;
 
 (* Check that atomic field operations work for record representations which are
@@ -267,23 +301,27 @@ Line 1, characters 4-17:
 
 let undetermined_project t = t.f
 [%%expect.type {|
+val undetermined_project : 'a t' -> int
 |}];;
 
 let undetermined_set t = t.f <- 42
 [%%expect.type {|
+val undetermined_set : 'a t' -> unit
 |}];;
 
 let undetermined_loc t = [%atomic.loc t.f]
 [%%expect.type {|
+val undetermined_loc : 'a t' -> int atomic_loc
 |}];;
 
 (* The representation still depends on an unconstrained sort variable when
    typechecking the [%atomic.loc], but later becomes [Record_boxed]. *)
 let later_boxed_loc t =
   let l = [%atomic.loc t.f] in
-  let (_ : int t) = t in
+  let (_ : int t') = t in
   l
 [%%expect.type {|
+val later_boxed_loc : int t' -> int atomic_loc
 |}];;
 
 (* The representation still depends on an unconstrained sort variable when
@@ -291,17 +329,20 @@ let later_boxed_loc t =
    disallowed. *)
 let later_mixed_loc t =
   let l = [%atomic.loc t.f] in
-  let (_ : int64_u t) = t in
+  let (_ : int64_u t') = t in
   l
 [%%expect.type {|
+val later_mixed_loc : int64_u t' -> int atomic_loc
 |}];;
 
 type ('a : any) w = A of { a : 'a; mutable f: int [@atomic]}
 [%%expect.type {|
+type ('a : any) w = A of { a : 'a; mutable f : int [@atomic]; }
 |}];;
 
 let undetermined_project_inline t = match t with A r -> r.f
 [%%expect.type {|
+val undetermined_project_inline : 'a w -> int
 |}];;
 
 (* Marking a field [@atomic] in a float-only record disables the unboxing optimization. *)
@@ -323,6 +364,14 @@ Warning 214 [atomic-float-record-boxed]: This record contains atomic float field
   represented as a flat float array.
 |}]
 [%%expect.type {|
+module Float_records :
+  sig
+    type flat = { x : float; mutable y : float; }
+    type t = { x : float; mutable y : float [@atomic]; }
+    val mk_flat : float -> float -> flat
+    val mk_t : float -> float -> t
+    val get : t -> float
+  end
 |}]
 
 (* Tests for Warning 214: Atomic float record boxing *)
@@ -346,6 +395,11 @@ Warning 214 [atomic-float-record-boxed]: This record contains atomic float field
   represented as a flat float array.
 |}]
 [%%expect.type {|
+type all_atomic_floats = {
+  mutable x : float [@atomic];
+  mutable y : float [@atomic];
+  mutable z : float [@atomic];
+}
 |}]
 
 (* This should trigger warning 214 - mix of atomic and non-atomic float fields *)
@@ -369,6 +423,12 @@ Warning 214 [atomic-float-record-boxed]: This record contains atomic float field
   represented as a flat float array.
 |}]
 [%%expect.type {|
+type mixed_atomic_floats = {
+  mutable a : float;
+  mutable b : float [@atomic];
+  mutable c : float;
+  mutable d : float [@atomic];
+}
 |}]
 
 (* This should NOT trigger warning 214 - has non-float fields *)
@@ -378,6 +438,11 @@ type atomic_float_with_int = {
   mutable g : float;
 }
 [%%expect.type {|
+type atomic_float_with_int = {
+  mutable f : float [@atomic];
+  mutable i : int;
+  mutable g : float;
+}
 |}]
 
 (* This should NOT trigger warning 214 - no atomic fields *)
@@ -387,6 +452,11 @@ type regular_float_record = {
   mutable r : float;
 }
 [%%expect.type {|
+type regular_float_record = {
+  mutable p : float;
+  mutable q : float;
+  mutable r : float;
+}
 |}]
 
 (* This should NOT trigger warning 214 - immutable float fields (can't be atomic) *)
@@ -396,6 +466,7 @@ type immutable_float_record = {
   z : float;
 }
 [%%expect.type {|
+type immutable_float_record = { x : float; y : float; z : float; }
 |}]
 
 (* This should trigger warning 214 - single atomic float field *)
@@ -413,6 +484,7 @@ Warning 214 [atomic-float-record-boxed]: This record contains atomic float field
   represented as a flat float array.
 |}]
 [%%expect.type {|
+type single_atomic_float = { mutable value : float [@atomic]; }
 |}]
 
 (* Test warning suppression with [@@@warning "-214"] *)
@@ -433,6 +505,10 @@ Warning 214 [atomic-float-record-boxed]: This record contains atomic float field
   represented as a flat float array.
 |}]
 [%%expect.type {|
+type suppressed_atomic_float = {
+  mutable x : float [@atomic];
+  mutable y : float [@atomic];
+}
 |}]
 
 (* Re-enable the warning *)
@@ -451,17 +527,20 @@ Warning 214 [atomic-float-record-boxed]: This record contains atomic float field
   represented as a flat float array.
 |}]
 [%%expect.type {|
+type not_suppressed_atomic_float = { mutable a : float [@atomic]; }
 |}]
 
 type suppressed_directly = { mutable a : float [@atomic] }
 [@@warning "-214"]
 [%%expect.type {|
+type suppressed_directly = { mutable a : float [@atomic]; }
 |}]
 
 
 type suppressed_via_mnemonic = { mutable a : float [@atomic] }
 [@@warning "-atomic-float-record-boxed"]
 [%%expect.type {|
+type suppressed_via_mnemonic = { mutable a : float [@atomic]; }
 |}]
 
 (* Pattern-matching on atomic record fields is disallowed. *)
@@ -501,6 +580,13 @@ Warning 9 [missing-record-field-pattern]: the following labels are not bound
   Either bind these labels explicitly or add "; _" to the pattern.
 |}]
 [%%expect.type {|
+module Pattern_matching_wildcard :
+  sig
+    type t = { x : int; mutable y : int [@atomic]; }
+    val warning : t -> int
+    val allowed : t -> int
+    val also_allowed : t -> int
+  end
 |}]
 
 (* We disallow functional updates that perform implicit loads of atomic fields. *)
@@ -530,6 +616,11 @@ module Functional_update_ok = struct
   let allowed t = { t with y = 42 }
 end
 [%%expect.type {|
+module Functional_update_ok :
+  sig
+    type t = { x : int; mutable y : int [@atomic]; }
+    val allowed : t -> t
+  end
 |}]
 
 module Functional_update_copy_ok = struct
@@ -539,6 +630,11 @@ module Functional_update_copy_ok = struct
   let allowed t = { t with y = t.y }
 end
 [%%expect.type {|
+module Functional_update_copy_ok :
+  sig
+    type t = { x : int; mutable y : int [@atomic]; }
+    val allowed : t -> t
+  end
 |}]
 
 module Functional_update_multi_error = struct
@@ -563,6 +659,15 @@ module Functional_update_multi_ok = struct
   let allowed t = { t with y = 42; z = 67 } (* no implicit atomic loads *)
 end
 [%%expect.type {|
+module Functional_update_multi_ok :
+  sig
+    type t = {
+      x : int;
+      mutable y : int [@atomic];
+      mutable z : int [@atomic];
+    }
+    val allowed : t -> t
+  end
 |}]
 
 module Functional_update_multi_copy_ok = struct
@@ -571,6 +676,15 @@ module Functional_update_multi_copy_ok = struct
   let allowed t = { t with y = t.y; z = t.z } (* no implicit atomic loads *)
 end
 [%%expect.type {|
+module Functional_update_multi_copy_ok :
+  sig
+    type t = {
+      x : int;
+      mutable y : int [@atomic];
+      mutable z : int [@atomic];
+    }
+    val allowed : t -> t
+  end
 |}]
 
 (* Test atomic record fields in mixed blocks *)
@@ -584,14 +698,21 @@ end
 
 let project (t : Mixed_blocks.t) = t.field
 [%%expect.type {|
+module Mixed_blocks :
+  sig
+    type t = { padding : #(int * int * int); mutable field : int [@atomic]; }
+  end
+val project : Mixed_blocks.t -> int
 |}]
 
 let set (t: Mixed_blocks.t) = t.field <- 42
 [%%expect.type {|
+val set : Mixed_blocks.t -> unit
 |}]
 
 let loc (t: Mixed_blocks.t) = [%atomic.loc t.field]
 [%%expect.type {|
+val loc : Mixed_blocks.t -> int atomic_loc
 |}]
 
 module Mixed_blocks_2 = struct
@@ -603,14 +724,21 @@ end
 
 let project (t : Mixed_blocks_2.t) = t.field
 [%%expect.type {|
+module Mixed_blocks_2 :
+  sig
+    type t = { mutable field : int [@atomic]; padding : #(int * int * int); }
+  end
+val project : Mixed_blocks_2.t -> int
 |}]
 
 let set (t: Mixed_blocks_2.t) = t.field <- 42
 [%%expect.type {|
+val set : Mixed_blocks_2.t -> unit
 |}]
 
 let loc (t: Mixed_blocks_2.t) = [%atomic.loc t.field]
 [%%expect.type {|
+val loc : Mixed_blocks_2.t -> int atomic_loc
 |}]
 
 module Mixed_blocks_rec = struct
@@ -626,16 +754,30 @@ module Mixed_blocks_rec = struct
 end
 
 [%%expect.type {|
+module Mixed_blocks_rec :
+  sig
+    type t = { padding : u; mutable field : int [@atomic]; }
+    and u = #{ x : int#; y : float#; }
+  end
 |}]
 
 let project (t : Mixed_blocks_rec.t) = t.field
 [%%expect.type {|
+val project : Mixed_blocks_rec.t -> int
 |}]
 let set (t: Mixed_blocks_rec.t) = t.field <- 42
 [%%expect.type {|
+val set : Mixed_blocks_rec.t -> unit
 |}]
 let loc (t: Mixed_blocks_rec.t) = [%atomic.loc t.field]
+[%%expect.error {|
+Line 1, characters 34-55:
+1 | let loc (t: Mixed_blocks_rec.t) = [%atomic.loc t.field]
+                                      ^^^^^^^^^^^^^^^^^^^^^
+Error: Use of "[%atomic.loc]" with mixed record fields (here "field") is forbidden.
+|}]
 [%%expect.type {|
+val loc : Mixed_blocks_rec.t -> int atomic_loc
 |}]
 
 (* Test atomic record fields with non-value layouts *)
@@ -720,6 +862,11 @@ module Atomic_float_with_float_hash = struct
 end
 
 [%%expect.type {|
+module Atomic_float_with_float_hash :
+  sig
+    type t = { mutable f : float [@atomic]; u : float#; }
+    val disallowed : t -> float
+  end
 |}]
 
 module Inline_record_atomic_in_mixed = struct
@@ -730,4 +877,9 @@ module Inline_record_atomic_in_mixed = struct
 end
 
 [%%expect.type {|
+module Inline_record_atomic_in_mixed :
+  sig
+    type t = A of { mutable f : int [@atomic]; u : int#; }
+    val disallowed : t -> int
+  end
 |}]

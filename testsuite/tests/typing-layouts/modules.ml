@@ -15,10 +15,16 @@ type t_imm64 : immediate64
 type t_float64 : float64
 type t_any   : any;;
 [%%expect.type {|
+type t_value
+type t_imm : immediate
+type t_imm64 : immediate64
+type t_float64 : float64
+type t_any : any
 |}];;
 
 type t_void  : void;;
 [%%expect.type {|
+type t_void : void
 |}];;
 
 (*********************************************************)
@@ -31,6 +37,7 @@ module type S1 = sig
   type s
 end;;
 [%%expect.type {|
+module type S1 = sig type ('a : void) t type s end
 |}];;
 
 module type S1f = sig
@@ -43,6 +50,10 @@ type ('a : float64) t1;;
 module type S1f' = S1f with type 'a t = t_float64 t1 and type s = t_float64 t1;;
 
 [%%expect.type {|
+module type S1f = sig type ('a : float64) t type s end
+type ('a : float64) t1
+module type S1f' =
+  sig type ('a : float64) t = t_float64 t1 type s = t_float64 t1 end
 |}];;
 
 type ('a : value_or_null) value_list = 'a list
@@ -61,6 +72,7 @@ Error: The type constraints are not consistent.
          chosen to have layout value.
 |}]
 [%%expect.type {|
+type ('a : value_or_null) value_list = 'a list
 |}];;
 
 module type S1f'' = S1f with type s = t_float64;;
@@ -93,18 +105,23 @@ module M1_2' : S1_2' = struct
   type ('a : immediate) t = 'a list
 end;;
 [%%expect.type {|
+module type S1_2 = sig type ('a : immediate) t end
+module type S1_2' = sig type ('a : immediate) t = 'a list end
+module M1_2' : S1_2'
 |}]
 
 module M1_2'': S1_2' = struct
   type 'a t = 'a list
 end;;
 [%%expect.type {|
+module M1_2'' : S1_2'
 |}]
 
 module M1_2''' : S1_2 = struct
   type 'a t = 'a list
 end;;
 [%%expect.type {|
+module M1_2''' : S1_2
 |}]
 
 (************************************************************************)
@@ -123,6 +140,12 @@ module F2 (X : T2) = struct
   let f () : 'a X.t = `A R
 end;;
 [%%expect.type {|
+module type S2 = sig type ('a : immediate) t end
+type ('a : immediate) r2 = R
+type (!'a : immediate) s2 = private [> `A of 'a r2 ]
+module type T2 = sig type ('a : immediate) t = 'a s2 end
+module F2 :
+  functor (X : T2) -> sig val f : ('a : immediate). unit -> 'a X.t end
 |}]
 
 type ('a : immediate) s2' = private [> `B of 'a]
@@ -146,6 +169,8 @@ Error: This constant has type "string" but an expression was expected of type
        the layout value non_float.
 |}]
 [%%expect.type {|
+type (!'a : immediate) s2' = private [> `B of 'a ]
+module type T2' = sig type ('a : immediate) t = 'a s2' end
 |}]
 
 (******************************************************************)
@@ -165,6 +190,8 @@ end = struct
   type t = unit
 end;;
 [%%expect.type {|
+module rec Foo3 : sig val create : Bar3.t -> unit end
+and Bar3 : sig type t end
 |}];;
 
 module rec Foo3 : sig
@@ -179,6 +206,8 @@ end = struct
   type t : void
 end;;
 [%%expect.type {|
+module rec Foo3 : sig val create : Bar3.t -> unit end
+and Bar3 : sig type t : void end
 |}];;
 
 module rec Foo3f : sig
@@ -193,6 +222,8 @@ end = struct
   type t : float64
 end;;
 [%%expect.type {|
+module rec Foo3f : sig val create : Bar3f.t -> unit end
+and Bar3f : sig type t : float64 end
 |}];;
 
 module rec Foo3 : sig
@@ -231,6 +262,8 @@ end = struct
   type t = A
 end;;
 [%%expect.type {|
+module rec Foo3 : sig type t = Bar3.t end
+and Bar3 : sig type t : immediate end
 |}];;
 
 module rec Foo3f : sig
@@ -285,6 +318,7 @@ Error: This type "Foo3f.t" should be an instance of type "('a : float64)"
          because of the definition of t at line 10, characters 2-23.
 |}]
 [%%expect.type {|
+type t3f : float64
 |}];;
 
 (* Previous example works with annotation *)
@@ -303,6 +337,8 @@ end = struct
   type s = Foo3f.t t
 end;;
 [%%expect.type {|
+module rec Foo3f : sig type t = t3f end
+and Bar3 : sig type ('a : float64) t type s = Foo3f.t t end
 |}];;
 
 (*************************************************************************)
@@ -320,6 +356,10 @@ type ('a : value) t4_val
 
 type t4 = M4.s t4_val;;
 [%%expect.type {|
+module F4 : functor (X : sig type t end) -> sig type s = Foo of X.t end
+module M4 : sig type s : immutable_data end
+type 'a t4_val
+type t4 = M4.s t4_val
 |}]
 
 type ('a : float64) t4_float64
@@ -337,6 +377,7 @@ Error: This type "M4.s" should be an instance of type "('a : float64)"
        the layout value non_float.
 |}]
 [%%expect.type {|
+type ('a : float64) t4_float64
 |}]
 
 module F4'(X : sig type t : immediate end) = struct
@@ -349,6 +390,12 @@ type ('a : immediate) t4_imm
 
 type t4 = M4'.s t4_imm;;
 [%%expect.type {|
+module F4' :
+  functor (X : sig type t : immediate end) ->
+    sig type s = Foo of X.t [@@unboxed] end
+module M4' : sig type s : immediate end
+type ('a : immediate) t4_imm
+type t4 = M4'.s t4_imm
 |}];;
 
 type t4 = M4'.s t4_float64;;
@@ -398,6 +445,11 @@ Error: This constant has type "string" but an expression was expected of type
        the layout value non_float.
 |}]
 [%%expect.type {|
+module type S3_1 =
+  sig type ('a : immediate) t val f : ('a : immediate). 'a -> 'a t end
+module type S3_1' = sig val f : ('a : immediate). 'a -> 'a list end
+module M3_1 : S3_1'
+val x3 : int list
 |}]
 
 module type S3_2 = sig
@@ -424,6 +476,7 @@ Error: In this "with" constraint, the new definition of "t"
        the layout value non_float.
 |}]
 [%%expect.type {|
+module type S3_2 = sig type t : immediate end
 |}]
 
 (*****************************************)
@@ -434,6 +487,7 @@ module type S6_1 = sig
   type t : void
 end
 [%%expect.type {|
+module type S6_1 = sig type t : void end
 |}]
 
 module type S6_1f = sig
@@ -460,6 +514,7 @@ Error: In this "with" constraint, the new definition of "t"
        Note: The layout of immediate is value non_pointer.
 |}]
 [%%expect.type {|
+module type S6_1f = sig type t : float64 end
 |}];;
 
 module type S6_3 = sig
@@ -485,6 +540,7 @@ Error: In this "with" constraint, the new definition of "t"
          because of the definition of t at line 2, characters 2-16.
 |}]
 [%%expect.type {|
+module type S6_3 = sig type t end
 |}];;
 
 module type S6_5 = sig
@@ -513,6 +569,7 @@ Error: In this "with" constraint, the new definition of "t"
        the layout value non_float.
 |}]
 [%%expect.type {|
+module type S6_5 = sig type t : immediate end
 |}];;
 
 module type S6_6' = sig
@@ -543,6 +600,8 @@ module type S6_6'' = sig
   val m : (module S6_5 with type t = int)
 end;;
 [%%expect.type {|
+module type S6_6'' =
+  sig type s = int val m : (module S6_5 with type t = int) end
 |}];;
 
 (*****************************************)
@@ -551,6 +610,7 @@ module F (_ : sig end) = struct
   assert false
 end;;
 [%%expect.type {|
+module F : sig end -> sig end
 |}];;
 
 (****************************************)
@@ -559,6 +619,7 @@ end;;
 module type S = sig val x : t_any end
 
 [%%expect.type {|
+module type S = sig val x : t_any end
 |}]
 
 (****************************************************************)
@@ -569,7 +630,21 @@ end
 
 module rec M : S = M
 
+[%%expect.error {|
+Line 5, characters 19-20:
+5 | module rec M : S = M
+                       ^
+Error: Cannot safely evaluate the definition of the following cycle
+       of recursively-defined modules: M -> M.
+       There are no safe modules in this cycle (see manual section 12.2).
+Line 2, characters 2-34:
+2 |   val f : ('a : float64). 'a -> 'a
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Module "M" defines a function whose first argument is not a value, "f" .
+|}]
 [%%expect.type {|
+module type S = sig val f : ('a : float64). 'a -> 'a end
+module rec M : S
 |}]
 
 (*******************************)
@@ -607,6 +682,10 @@ Line 9, characters 15-41:
 Error: Unbound module "Stdlib_upstream_compatible"
 |}]
 [%%expect.type {|
+module type S =
+  sig type t : any val one : unit -> t val print : t -> unit end
+module Inty : sig val one : unit -> int val print : int -> unit end
+module Stringy : sig val one : unit -> string val print : string -> unit end
 |}]
 
 module F1 (X : S with type t := float#) : sig
@@ -622,6 +701,12 @@ end = struct
 end
 
 [%%expect.type {|
+module F1 :
+  functor (X : sig val one : unit -> float# val print : float# -> unit end)
+    -> sig val print_one : unit -> unit end
+module F2 :
+  functor (X : sig val one : unit -> string val print : string -> unit end)
+    -> sig val print_one : unit -> unit end
 |}]
 
 module F_bad (X : S) : sig
@@ -646,17 +731,20 @@ Error: Function arguments and returns must be representable.
 (***********************************)
 (* Test 11: [any] in package types *)
 
-module type S = sig
+module type S' = sig
   type t : any
 end
 
-module C : S = struct
+module C : S' = struct
   type t = float
 end
 
-let x = (module C : S with type t = 'a)
+let x = (module C : S' with type t = 'a)
 
 [%%expect.type {|
+module type S' = sig type t : any end
+module C : S'
+val x : (module S' with type t = C.t)
 |}]
 
 (*************************************************)
@@ -676,22 +764,20 @@ module Choice2 = struct
 end
 
 [%%expect.error {|
-Lines 3-5, characters 0-3:
-3 | module type S = sig
-4 |   type t = Repr32.t
-5 | end
-Error: Illegal shadowing of included module type "S/2" by "S/1".
-Lines 1-3, characters 0-3:
-1 | module type S = sig
-2 |   type t : any
-3 | end
-  Module type "S/2" came from this include.
-Line 9, characters 4-5:
-9 | let x = (module C : S with type t = 'a)
-        ^
-  The value "x" has no valid type if "S/2" is shadowed.
 |}]
 [%%expect.type {|
+module Repr32 :
+  sig
+    type t = Sys.Immediate64.Make(Int)(Int32).t
+    type 'a repr =
+      'a Sys.Immediate64.Make(Int)(Int32).repr =
+        Immediate : Int.t repr
+      | Non_immediate : Int32.t repr
+    val repr : t repr
+  end
+module type S = sig type t = Repr32.t end
+module Choice1 : sig type t = int end
+module Choice2 : sig type t = int32 end
 |}]
 
 (* Failure: attempt to package without the needed
@@ -724,6 +810,7 @@ let m : (module S) =
   | Non_immediate -> (module Choice2)
 
 [%%expect.type {|
+val m : (module S)
 |}]
 
 (*********************************************)
@@ -736,6 +823,7 @@ end = struct
 end
 
 [%%expect.type {|
+module M : sig type 'a t end
 |}]
 
 module M : sig
@@ -775,6 +863,7 @@ end = struct
 end
 
 [%%expect.type {|
+module M : sig type 'a t end
 |}]
 
 module M : sig
@@ -841,6 +930,7 @@ end = struct
 end
 
 [%%expect.type {|
+module M : sig type 'a t = 'a end
 |}]
 
 module M : sig
@@ -881,6 +971,7 @@ end = struct
 end
 
 [%%expect.type {|
+module M : sig type 'a t2 type 'a t = 'a t2 end
 |}]
 
 module M : sig
@@ -922,6 +1013,7 @@ end = struct
 end
 
 [%%expect.type {|
+module M : sig type 'a t = Mk of ('a -> 'a) end
 |}]
 
 module M : sig
@@ -960,6 +1052,7 @@ end = struct
 end
 
 [%%expect.type {|
+module M : sig type 'a t = { x : 'a -> 'a; } end
 |}]
 
 module M : sig
@@ -998,6 +1091,7 @@ end = struct
 end
 
 [%%expect.type {|
+module M : sig type 'a t = Mk of { x : 'a -> 'a; } end
 |}]
 
 module M : sig
@@ -1036,6 +1130,7 @@ end = struct
 end
 
 [%%expect.type {|
+module M : sig type _ t = Mk : 'a -> 'a t end
 |}]
 
 module M : sig
@@ -1142,6 +1237,7 @@ end = struct
 end
 
 [%%expect.type {|
+module M : sig type (_ : any) t = Mk : 'a -> 'a t end
 |}]
 
 module M : sig
@@ -1151,6 +1247,7 @@ end = struct
 end
 
 [%%expect.type {|
+module M : sig type (_ : any) t = Mk : ('a : immediate). 'a -> 'a t end
 |}]
 
 module M : sig
@@ -1160,6 +1257,7 @@ end = struct
 end
 
 [%%expect.type {|
+module M : sig type t = Mk : ('a : any). ('a -> 'a) -> t end
 |}]
 
 module M : sig
@@ -1237,6 +1335,7 @@ end = struct
 end
 
 [%%expect.type {|
+module M : sig type t = Mk : ('a -> 'a) -> t end
 |}]
 
 (* This would be safe to accept. *)
@@ -1309,6 +1408,7 @@ end = struct
 end
 
 [%%expect.type {|
+module M : sig type 'a t = private 'a end
 |}]
 
 module M : sig
@@ -1347,6 +1447,7 @@ end = struct
 end
 
 [%%expect.type {|
+module M : sig type 'a t = private 'a end
 |}]
 
 module M : sig
@@ -1381,6 +1482,7 @@ Error: Signature mismatch:
 type ('a : any) iddy = private 'a
 
 [%%expect.type {|
+type ('a : any) iddy = private 'a
 |}]
 
 module M : sig
@@ -1390,6 +1492,7 @@ end = struct
 end
 
 [%%expect.type {|
+module M : sig type 'a t = private 'a end
 |}]
 
 module M : sig

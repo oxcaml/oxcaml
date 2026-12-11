@@ -13,17 +13,19 @@
 
 (* Mixed float-float# records typecheck without [@@flatten_floats], producing
    a non-flat mixed block (and thus get an unboxed version). *)
-type t =
+type t' =
   { a : float;
     b : float#;
   }
 
 [%%expect.type {|
+type t' = { a : float; b : float#; }
 |}];;
 
 (* The non-flat representation gives [t] an unboxed version [t#]. *)
-let _f (x : t#) = x.#b
+let _f (x : t'#) = x.#b
 [%%expect.type {|
+val _f : t'# -> float#
 |}];;
 
 (* Opt in to flat storage with [@@flatten_floats]. *)
@@ -33,24 +35,9 @@ type t =
   } [@@flatten_floats]
 
 [%%expect.error {|
-Lines 1-4, characters 0-22:
-1 | type t =
-2 |   { a : float;
-3 |     b : float#;
-4 |   } [@@flatten_floats]
-Error: Illegal shadowing of included type "t/2" by "t/3".
-Lines 1-4, characters 0-3:
-1 | type t =
-2 |   { a : float;
-3 |     b : float#;
-4 |   }
-  Type "t/2" came from this include.
-Line 1, characters 4-6:
-1 | let _f (x : t#) = x.#b
-        ^^
-  The value "_f" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
+type t = { a : float; b : float#; }
 |}];;
 
 type t =
@@ -59,6 +46,7 @@ type t =
   } [@@flatten_floats]
 
 [%%expect.type {|
+type t = { a : float#; b : float; }
 |}];;
 
 (* [@@flatten_floats] records don't get unboxed versions. *)
@@ -180,6 +168,8 @@ Error: The "[@@flatten_floats]" attribute is only allowed on records with one or
 type r = { f : float; u : float# } [@@flatten_floats]
 external id : r -> r = "%identity"
 [%%expect.type {|
+type r = { f : float; u : float#; }
+external id : r -> r = "%identity"
 |}];;
 
 (* When a non-float/float# field appears, [float]
@@ -191,6 +181,7 @@ type t =
   }
 
 [%%expect.type {|
+type t = { a : float#; b : float; c : int; }
 |}];;
 
 (* [float] appearing as a non-flat field in the value prefix. *)
@@ -201,6 +192,7 @@ type t =
   }
 
 [%%expect.type {|
+type t = { a : float; b : float#; c : int; }
 |}];;
 
 (* The field [c] can't be flat because a non-float/float# field [d] appears. *)
@@ -212,6 +204,7 @@ type t =
   }
 
 [%%expect.type {|
+type t = { a : float; b : float#; c : float; d : int; }
 |}];;
 
 (* Reordered mixed block: the compiler moves the string to before the flat suffix *)
@@ -221,6 +214,7 @@ type t =
   }
 
 [%%expect.type {|
+type t = { a : float#; b : string; }
 |}];;
 
 (* [f3] can be flat because all other fields are float/float#,
@@ -233,6 +227,7 @@ type t =
   } [@@flatten_floats]
 
 [%%expect.type {|
+type t = { f1 : float#; f2 : float#; f3 : float; }
 |}];;
 
 (* The string [f3] can't appear in the flat suffix, thus it will be moved
@@ -244,6 +239,7 @@ type t =
   }
 
 [%%expect.type {|
+type t = { f1 : float#; f2 : float#; f3 : string; }
 |}];;
 
 (* The int [c] can appear in the flat suffix. *)
@@ -254,16 +250,19 @@ type t =
   }
 
 [%%expect.type {|
+type t = { a : float#; b : float#; c : int; }
 |}];;
 
 (* Parameterized types *)
 
 type ('a : float64) t = { x : string; y : 'a }
 [%%expect.type {|
+type ('a : float64) t = { x : string; y : 'a; }
 |}];;
 
 type ('a : float64, 'b : immediate) t = { x : string; y : 'a; z : 'b }
 [%%expect.type {|
+type ('a : float64, 'b : immediate) t = { x : string; y : 'a; z : 'b; }
 |}];;
 
 (* Types with external mode are allowed in flat suffix *)
@@ -271,16 +270,22 @@ type ('a : float64, 'b : immediate) t = { x : string; y : 'a; z : 'b }
 type ('a : value mod external_) t = { x : float#; y : 'a }
 type ('a : immediate) t = { x : float#; y : 'a }
 [%%expect.type {|
+type ('a : value mod external_) t = { x : float#; y : 'a; }
+type ('a : immediate) t = { x : float#; y : 'a; }
 |}]
 
 type u : value mod external_
 type t = { x : float#; y : u }
 [%%expect.type {|
+type u : value mod external_
+type t = { x : float#; y : u; }
 |}]
 
 type u : immediate
 type t = { x : float#; y : u }
 [%%expect.type {|
+type u : immediate
+type t = { x : float#; y : u; }
 |}]
 
 (* Types with external mode and value layout are allowed in scannable prefix *)
@@ -288,16 +293,22 @@ type t = { x : float#; y : u }
 type ('a : value mod external_) t = { x : 'a; y : string }
 type ('a : immediate) t = { x : 'a; y : string }
 [%%expect.type {|
+type ('a : value mod external_) t = { x : 'a; y : string; }
+type ('a : immediate) t = { x : 'a; y : string; }
 |}]
 
 type u : value mod external_
 type t = { x : u ; y : string }
 [%%expect.type {|
+type u : value mod external_
+type t = { x : u; y : string; }
 |}]
 
 type u : immediate
 type t = { x : u ; y : string }
 [%%expect.type {|
+type u : immediate
+type t = { x : u; y : string; }
 |}]
 
 (* Recursive groups *)
@@ -305,6 +316,8 @@ type t = { x : u ; y : string }
 type ('a : float64) t_float64_id = 'a
 type ('a : immediate) t_immediate_id = 'a
 [%%expect.type {|
+type ('a : float64) t_float64_id = 'a
+type ('a : immediate) t_immediate_id = 'a
 |}];;
 
 type 'a t_float = 'a t_float64_id
@@ -336,6 +349,15 @@ and 'a t_imm = 'a t_immediate_id
 and ('a : float64, 'b : immediate, 'ptr) t =
   {ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm}
 [%%expect.type {|
+type ('a : float64) t_float = 'a t_float64_id
+and ('a : immediate) t_imm = 'a t_immediate_id
+and ('a : float64, 'b : immediate, 'ptr) t = {
+  ptr : 'ptr;
+  x : 'a;
+  y : 'a t_float;
+  z : 'b;
+  w : 'b t_imm;
+}
 |}];;
 
 (* It's illegal for the mixed representation to differ from the structure
@@ -427,6 +449,7 @@ Lines 2-37, characters 0-3:
 Error: Mixed records may contain at most 254 value fields prior to the flat suffix, but this one contains 255.
 |}]
 [%%expect.type {|
+type ptr = string
 |}];;
 
 (* [@@flatten_floats] on all-float record is an error *)
@@ -489,6 +512,7 @@ type t =
     u : unit#;
   } [@@flatten_floats]
 [%%expect.type {|
+type t = { a : float#; b : float; u : unit#; }
 |}];;
 
 (* product of voids not counted as void *)

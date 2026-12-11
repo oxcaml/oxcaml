@@ -21,6 +21,10 @@ end = struct
   let eq = Eq
 end
 [%%expect.type {|
+type 'a ignore_type = unit
+val require_immutable_data : ('a : immutable_data). 'a -> unit
+type ('a, 'b) eq = Eq : ('a, 'a) eq
+module Abs : sig type t val eq : (t, unit) eq end
 |}]
 
 (******************************************)
@@ -29,6 +33,7 @@ end
    and [Jkind.normalize]. *)
 type 'a t = { f : 'b. 'b t }
 [%%expect.type {|
+type 'a t = { f : 'b. 'b t; }
 |}]
 
 let rec v : 'a. 'a t = { f = v }
@@ -48,6 +53,7 @@ Error: The value "v" has type "'a t" but an expression was expected of type
        as it is very large or deeply recursive.
 |}]
 [%%expect.type {|
+val v : 'a t
 |}]
 
 type 'a t : immutable_data = { f : 'b. 'b t }
@@ -68,38 +74,32 @@ Error: The kind of type "t" is immutable_data with 'b. 'b t/2
 
 (******************************************)
 
-type t : immutable_data = { foo : 'a. 'a ignore_type }
+type t' : immutable_data = { foo : 'a. 'a ignore_type }
 
-type t = { foo : 'a. 'a ignore_type }
-let f (t : t) = require_immutable_data t
+type t_3 = { foo : 'a. 'a ignore_type }
+let f (t : t_3) = require_immutable_data t
 [%%expect.error {|
-Line 1, characters 0-54:
-1 | type t : immutable_data = { foo : 'a. 'a ignore_type }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 1, characters 0-28:
-1 | type 'a t = { f : 'b. 'b t }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 1, characters 8-9:
-1 | let rec v : 'a. 'a t = { f = v }
-            ^
-  The value "v" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
+type t' = { foo : 'a. unit; }
+type t_3 = { foo : 'a. unit; }
+val f : t_3 -> unit
 |}]
 
 (******************************************)
 
-type t : immutable_data with Abs.t = { foo : 'a. (Abs.t * 'a ignore_type) }
+type t_4 : immutable_data with Abs.t = { foo : 'a. (Abs.t * 'a ignore_type) }
 
-type t = { foo : 'a. (Abs.t * 'a ignore_type) }
-let f (t : t) =
+type t_5 = { foo : 'a. (Abs.t * 'a ignore_type) }
+let f (t : t_5) =
   match Abs.eq with
   | Eq ->
     require_immutable_data t
 (* CR layouts v2.8: This should be accepted in principal mode. *)
 [%%expect.type {|
+type t_4 = { foo : 'a. Abs.t * unit; }
+type t_5 = { foo : 'a. Abs.t * unit; }
+val f : t_5 -> unit
 |}]
 
 (******************************************)
@@ -118,11 +118,14 @@ Error: The kind of type "t" is immutable_data with 'a. 'a u
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
+type 'a u
 |}]
 
 (******************************************)
 
 type 'a u = Foo of int [@@unboxed]
-type t : immutable_data = { foo : 'a. 'a u } [@@unboxed]
+type t'' : immutable_data = { foo : 'a. 'a u } [@@unboxed]
 [%%expect.type {|
+type 'a u = Foo of int [@@unboxed]
+type t'' = { foo : 'a. 'a u; } [@@unboxed]
 |}]

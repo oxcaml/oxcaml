@@ -7,6 +7,9 @@ type i = <m : 'c. 'c -> 'c >
 type ('a, 'b) j = <m : 'c. 'a -> 'b >
 type _ t = A : i t;;
 [%%expect.type {|
+type i = < m : 'c. 'c -> 'c >
+type ('a, 'b) j = < m : 'a -> 'b >
+type _ t = A : i t
 |}]
 
 let f (type a b) (y : (a, b) j t) : a -> b =
@@ -29,6 +32,7 @@ Error: This pattern matches values of type "i t"
 let g (type a b) (y : (a,b) j t option) =
   let None = y in () ;;
 [%%expect.type {|
+val g : ('a, 'b) j t option -> unit
 |}]
 
 module M = struct
@@ -38,6 +42,8 @@ end ;;
 let g (y : M.j t option) =
   let None = y in () ;;
 [%%expect.type {|
+module M : sig type 'a d = D type j = < m : 'c. 'c -> 'c d > end
+val g : M.j t option -> unit
 |}]
 
 module M = struct
@@ -54,6 +60,8 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Some A"
 |}]
 [%%expect.type {|
+module M : sig type 'a d type j = < m : 'c. 'c -> 'c d > end
+val g : M.j t option -> unit
 |}]
 
 module M = struct
@@ -73,6 +81,15 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Some A"
 |}]
 [%%expect.type {|
+module M :
+  sig
+    type e
+    type 'a d
+    type i = < m : 'c. 'c -> 'c d >
+    type j = < m : 'c. 'c -> e >
+  end
+type _ t = A : M.i t
+val g : M.j t option -> unit
 |}]
 
 module M = struct
@@ -80,9 +97,9 @@ module M = struct
   type i = <m : 'c. 'c -> 'c d >
   type 'a j = <m : 'c. 'c -> 'a >
 end ;;
-type _ t = A : M.i t
+type _ t_3 = A : M.i t_3
 (* Should warn *)
-let g (y : 'a M.j t option) =
+let g (y : 'a M.j t_3 option) =
   let None = y in () ;;
 [%%expect.warn {|
 Line 9, characters 2-20:
@@ -92,6 +109,14 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Some A"
 |}]
 [%%expect.type {|
+module M :
+  sig
+    type 'a d
+    type i = < m : 'c. 'c -> 'c d >
+    type 'a j = < m : 'c. 'c -> 'a >
+  end
+type _ t_3 = A : M.i t_3
+val g : 'a M.j t_3 option -> unit
 |}]
 
 (* more examples by @lpw25 *)
@@ -100,33 +125,37 @@ module M = struct
   type i = C of <m : 'c. 'c -> 'c >
   type j = C of <m : 'c. 'c -> a >
 end
-type _ t = A : M.i t;;
-let f (y : M.j t) = match y with _ -> .;;
+type _ t' = A : M.i t';;
+let f (y : M.j t') = match y with _ -> .;;
 [%%expect.error {|
-Line 6, characters 0-20:
-6 | type _ t = A : M.i t;;
-    ^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 6, characters 0-20:
-6 | type _ t = A : M.i t
-    ^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 8, characters 4-5:
-8 | let g (y : 'a M.j t option) =
-        ^
-  The value "g" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
+module M :
+  sig
+    type a
+    type i = C of < m : 'c. 'c -> 'c >
+    type j = C of < m : 'c. 'c -> a >
+  end
+type _ t' = A : M.i t'
+val f : M.j t' -> 'a
 |}]
 
-module M = struct
+module M' = struct
   type a
   type i = C of <m : 'c. 'c -> 'c -> 'c >
   type j = C of <m : 'c. 'c -> a >
 end
-type _ t = A : M.i t;;
-let f (y : M.j t) = match y with _ -> .;;
+type _ t'' = A : M'.i t'';;
+let f (y : M'.j t'') = match y with _ -> .;;
 [%%expect.type {|
+module M' :
+  sig
+    type a
+    type i = C of < m : 'c. 'c -> 'c -> 'c >
+    type j = C of < m : 'c. 'c -> a >
+  end
+type _ t'' = A : M'.i t''
+val f : M'.j t'' -> 'a
 |}]
 
 module M = struct
@@ -144,6 +173,13 @@ Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "A"
 |}]
 [%%expect.type {|
+module M :
+  sig
+    type 'a a
+    type i = C of < m : 'c. 'c -> 'c -> 'c >
+    type j = C of < m : 'c. 'c -> 'c a >
+  end
+type _ t = A : M.i t
 |}]
 
 module rec M: sig

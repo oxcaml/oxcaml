@@ -8,11 +8,15 @@
 module type S = sig type t and s = t end;;
 module type S' = S with type t := int;;
 [%%expect.type {|
+module type S = sig type t and s = t end
+module type S' = sig type s = int end
 |}];;
 
 module type S = sig module rec M : sig end and N : sig end end;;
 module type S' = S with module M := String;;
 [%%expect.type {|
+module type S = sig module rec M : sig end and N : sig end end
+module type S' = sig module rec N : sig end end
 |}];;
 
 (* with module type *)
@@ -35,23 +39,28 @@ end;;
 *)
 
 (* A subtle problem appearing with -principal *)
-type -'a t
-class type c = object method m : [ `A ] t end;;
+type -'a t'
+class type c = object method m : [ `A ] t' end;;
 module M : sig val v : (#c as 'a) -> 'a end =
   struct let v x = ignore (x :> c); x end;;
 [%%expect.type {|
+type -'a t'
+class type c = object method m : [ `A ] t' end
+module M : sig val v : (#c as 'a) -> 'a end
 |}];;
 
 (* PR#4838 *)
 
 let id = let module M = struct end in fun x -> x;;
 [%%expect.type {|
+val id : 'a -> 'a
 |}];;
 
 (* PR#4511 *)
 
 let ko = let module M = struct end in fun _ -> ();;
 [%%expect.type {|
+val ko : 'a -> unit
 |}];;
 
 (* PR#5993 *)
@@ -94,6 +103,8 @@ Error: This variant or record definition does not match that of type "u"
        The type "bool" is not equal to the type "int"
 |}]
 [%%expect.type {|
+module type A = sig type t = X of int end
+type u = X of bool
 |}];;
 
 (* PR#5815 *)
@@ -121,24 +132,14 @@ Line 2, characters 0-1:
 Error: The module "F" is a functor, it cannot have any components
 |}]
 [%%expect.type {|
+module F : functor (X : sig end) -> sig val x : int end
 |}];;
 
 type t = ..;;
 [%%expect.error {|
-Line 1, characters 0-11:
-1 | type t = ..;;
-    ^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 1, characters 0-10:
-1 | type -'a t
-    ^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 2, characters 0-45:
-2 | class type c = object method m : [ `A ] t end;;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  The class type "c" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
+type t = ..
 |}];;
 
 module M : sig type t += E end = struct type t += E of int end;;

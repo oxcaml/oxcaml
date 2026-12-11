@@ -6,11 +6,15 @@
 type _ ty = Int : int ty
 type dyn = Dyn : 'a ty * 'a -> dyn
 [%%expect.type {|
+type _ ty = Int : int ty
+type dyn = Dyn : 'a ty * 'a -> dyn
 |}]
 
 let ok1 = function Dyn (type a) (w, x : a ty * a) -> ignore (x : a)
 let ok2 = function Dyn (type a) (w, x : _ * a) -> ignore (x : a)
 [%%expect.type {|
+val ok1 : dyn -> unit
+val ok2 : dyn -> unit
 |}]
 
 let ko1 = function Dyn (type a) (w, x) -> ()
@@ -49,6 +53,8 @@ Error: The local name "b" can only be given to an existential variable
 type u = C : 'a * ('a -> 'b list) -> u
 let f = function C (type a b) (x, f : _ * (a -> b list)) -> ignore (x : a)
 [%%expect.type {|
+type u = C : 'a * ('a -> 'b list) -> u
+val f : u -> unit
 |}]
 
 let f = function C (type a) (x, f : a * (a -> a list)) -> ignore (x : a)
@@ -73,6 +79,11 @@ let rec eval : type t. t expr -> t = function
   | Add -> (+)
   | App (type a) (f, x : _ * a expr) -> eval f (eval x : a)
 [%%expect.type {|
+type _ expr =
+    Int : int -> int expr
+  | Add : (int -> int -> int) expr
+  | App : ('a -> 'b) expr * 'a expr -> 'b expr
+val eval : 't expr -> 't
 |}]
 
 let rec test : type a. a expr -> a = function
@@ -126,6 +137,8 @@ type ('a,'b) pair = Pair of 'a * 'b
 
 let f = function Pair (x, y : int * _) -> x + y
 [%%expect.type {|
+type ('a, 'b) pair = Pair of 'a * 'b
+val f : (int, int) pair -> int
 |}]
 
 
@@ -142,6 +155,9 @@ let rec example : type a . a ty -> a = function
 | Int -> 0
 | Pair (type b c) (x, y : b ty * c ty) -> (example x, example y)
 [%%expect.type {|
+type _ ty = Int : int ty | Pair : 'b ty * 'c ty -> ('b * 'c) ty
+val example : 'a ty -> 'a
+val example : 'a ty -> 'a
 |}]
 
 let rec example : type a . a ty -> a = function
@@ -173,6 +189,8 @@ Error: The local name "c" can only be given to an existential variable
        that was defined before.
 |}]
 [%%expect.type {|
+type _ th = Thunk : 'a * ('a -> 'b) -> 'b th
+val f1 : 'a th -> 'a
 |}]
 (* Do not allow to deduce extra assumptions *)
 let ko1 (type a) : a th -> a = function
@@ -222,43 +240,35 @@ type _ tho =
 let f3 (type a) : a tho -> a = function
   | Thunk_opt (type b c) (x, f : b * (b -> c option)) -> f x
 [%%expect.type {|
+type _ tho = Thunk_opt : 'b * ('b -> 'c option) -> 'c option tho
+val f3 : 'a tho -> 'a
 |}]
 
 
 (* check locality *)
 type 'a wrap = Wrap of 'a
-type _ ty = Int : int ty | Pair : ('b ty * 'c ty) wrap -> ('b * 'c) ty
+type _ ty' = Int : int ty' | Pair : ('b ty' * 'c ty') wrap -> ('b * 'c) ty'
 (* ok *)
-let rec default : type a. a ty -> a = function
+let rec default : type a. a ty' -> a = function
   | Int -> 0
-  | Pair (type b c) (Wrap (b, c) : (b ty * c ty) wrap) ->
+  | Pair (type b c) (Wrap (b, c) : (b ty' * c ty') wrap) ->
       (default b : b), (default c : c)
 [%%expect.error {|
-Line 2, characters 0-70:
-2 | type _ ty = Int : int ty | Pair : ('b ty * 'c ty) wrap -> ('b * 'c) ty
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "ty/2" by "ty/1".
-Lines 1-3, characters 0-40:
-1 | type _ ty =
-2 |   | Int : int ty
-3 |   | Pair : 'b ty * 'c ty -> ('b * 'c) ty
-  Type "ty/2" came from this include.
-Line 7, characters 8-15:
-7 | let rec example : type a . a ty -> a = function
-            ^^^^^^^
-  The value "example" has no valid type if "ty/2" is shadowed.
 |}]
 [%%expect.type {|
+type 'a wrap = Wrap of 'a
+type _ ty' = Int : int ty' | Pair : ('b ty' * 'c ty') wrap -> ('b * 'c) ty'
+val default : 'a ty' -> 'a
 |}]
 (* ko *)
-let rec default : type a. a ty -> a = function
+let rec default : type a. a ty' -> a = function
   | Int -> 0
-  | Pair (Wrap (type b c) (b, c : b ty * c ty)) ->
+  | Pair (Wrap (type b c) (b, c : b ty' * c ty')) ->
       (default b : b), (default c : c)
 [%%expect.error {|
-Line 3, characters 34-45:
-3 |   | Pair (Wrap (type b c) (b, c : b ty * c ty)) ->
-                                      ^^^^^^^^^^^
+Line 3, characters 34-47:
+3 |   | Pair (Wrap (type b c) (b, c : b ty' * c ty')) ->
+                                      ^^^^^^^^^^^^^
 Error: The local name "b" can only be given to an existential variable
        introduced by this GADT constructor.
        The type annotation tries to bind it to the name "$0"

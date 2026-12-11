@@ -37,32 +37,41 @@ Line 2, characters 12-22:
 Error: This expression has type "t#" but an expression was expected of type "t"
 |}]
 [%%expect.type {|
+type t = { u : t; }
 |}]
 
 type bx = { bx : ubx }
 and ubx = #{ ubx : bx }
 [%%expect.type {|
+type bx = { bx : ubx; }
+and ubx = #{ ubx : bx; }
 |}]
 
 let rec t = #{ ubx = { bx = t } }
 [%%expect.type {|
+val t : ubx
 |}]
 
 let rec t = { bx = #{ ubx = t } }
 [%%expect.type {|
+val t : bx
 |}]
 
 type bx = { bx : bx2# }
 and bx2 = { bx2 : bx }
 [%%expect.type {|
+type bx = { bx : bx2#; }
+and bx2 = { bx2 : bx; }
 |}]
 
 let rec t = #{ bx2 = { bx = t } }
 [%%expect.type {|
+val t : bx2#
 |}]
 
 let rec t = { bx = #{ bx2 = t } }
 [%%expect.type {|
+val t : bx
 |}]
 
 (* The cycle-finding algorithm in genprintval does not store non-values in its
@@ -77,6 +86,9 @@ let unboxed_cycle =
   t.a <- #{ b = Some t; name = "t" };
   t.a
 [%%expect.type {|
+type unboxed = #{ b : boxed option; name : string; }
+and boxed = { mutable a : unboxed; }
+val unboxed_cycle : unboxed
 |}]
 
 (* The below is adapted from [testsuite/tests/letrec-check/unboxed.ml]. *)
@@ -90,6 +102,7 @@ Line 2, characters 12-20:
 Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 [%%expect.type {|
+type t = #{ x : int64; }
 |}];;
 
 type t = {x: int64}
@@ -101,12 +114,13 @@ Line 2, characters 12-20:
 Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 [%%expect.type {|
+type t = { x : int64; }
 |}];;
 
 (* This test is not allowed if 'a' is unboxed, but should be accepted
    as written *)
-type a = {a: b}
-and b = X of a | Y
+type a' = {a: b}
+and b = X of a' | Y
 
 let rec a =
   {a=
@@ -115,6 +129,9 @@ let rec a =
      else
        Y)};;
 [%%expect.type {|
+type a' = { a : b; }
+and b = X of a' | Y
+val a : a'
 |}];;
 
 type a = #{ a: b }
@@ -134,21 +151,10 @@ Lines 5-9, characters 2-10:
 8 |      else
 9 |        Y)}..
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-
-Lines 1-2, characters 0-18:
-1 | type a = #{ a: b }
-2 | and b = X of a | Y
-Error: Illegal shadowing of included type "a/2" by "a/3".
-Lines 1-2, characters 0-18:
-1 | type a = {a: b}
-2 | and b = X of a | Y
-  Type "a/2" came from this include.
-Line 4, characters 8-9:
-4 | let rec a =
-            ^
-  The value "a" has no valid type if "a/2" is shadowed.
 |}]
 [%%expect.type {|
+type a = #{ a : b; }
+and b = X of a | Y
 |}];;
 
 type a = { a: b }
@@ -170,4 +176,6 @@ Lines 5-9, characters 2-10:
 Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 [%%expect.type {|
+type a = { a : b; }
+and b = X of a# | Y
 |}];;

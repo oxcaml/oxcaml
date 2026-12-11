@@ -1224,17 +1224,17 @@ let f x = let l = [Some x; (None : _ u)] in (just(List.hd l))#id;;
 (* polymorphic recursion *)
 
 let rec f : 'a. 'a -> _ = fun x -> 1 and g x = f x;;
-type 'a t = Leaf of 'a | Node of ('a * 'a) t;;
-let rec depth : 'a. 'a t -> _ =
+type 'a t' = Leaf of 'a | Node of ('a * 'a) t';;
+let rec depth : 'a. 'a t' -> _ =
   function Leaf _ -> 1 | Node x -> 1 + depth x;;
-let rec depth : 'a. 'a t -> _ =
+let rec depth : 'a. 'a t' -> _ =
   function Leaf _ -> 1 | Node x -> 1 + d x
 and d x = depth x;; (* fails *)
-let rec depth : 'a. 'a t -> _ =
+let rec depth : 'a. 'a t' -> _ =
   function Leaf x -> x | Node x -> 1 + depth x;; (* fails *)
-let rec depth : 'a. 'a t -> _ =
+let rec depth : 'a. 'a t' -> _ =
   function Leaf x -> x | Node x -> depth x;; (* fails *)
-let rec depth : 'a 'b. 'a t -> 'b =
+let rec depth : 'a 'b. 'a t' -> 'b =
   function Leaf x -> x | Node x -> depth x;; (* fails *)
 let rec r : 'a. 'a list * 'b list ref = [], ref []
 and q () = r;;
@@ -1245,20 +1245,20 @@ let zero : 'a. [< `Int of int] as 'a = `Int 0;; (* fails *)
 Line 9, characters 2-46:
 9 |   function Leaf x -> x | Node x -> 1 + depth x;; (* fails *)
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This definition has type "int t -> int" which is less general than
-         "'a. 'a t -> int"
+Error: This definition has type "int t' -> int" which is less general than
+         "'a. 'a t' -> int"
 
 Line 11, characters 2-42:
 11 |   function Leaf x -> x | Node x -> depth x;; (* fails *)
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This definition has type "'b t -> 'b" which is less general than
-         "'a. 'a t -> 'c"
+Error: This definition has type "'b t' -> 'b" which is less general than
+         "'a. 'a t' -> 'c"
 
 Line 13, characters 2-42:
 13 |   function Leaf x -> x | Node x -> depth x;; (* fails *)
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This definition has type "'c. 'c t -> 'c" which is less general than
-         "'a 'b. 'a t -> 'b"
+Error: This definition has type "'c. 'c t' -> 'c" which is less general than
+         "'a 'b. 'a t' -> 'b"
 
 Line 18, characters 39-45:
 18 | let zero : 'a. [< `Int of int] as 'a = `Int 0;; (* fails *)
@@ -1267,12 +1267,19 @@ Error: This constructor has type "[> `Int of int ]"
        but an expression was expected of type "[< `Int of int ]"
        The second variant type is bound to the universal type variable "'a",
        it may not allow the tag(s) "`Int"
+
+Line 14, characters 8-9:
+14 | let rec r : 'a. 'a list * 'b list ref = [], ref []
+             ^
+Error: The type of this expression, "'a list * '_b list ref",
+       contains the non-generalizable type variable(s): "'_b".
+       (see manual section 6.1.2)
 |}]
 [%%expect.type {|
 |}];;
 
 (* compare with records (should be the same) *)
-type t = {f: 'a. [> `Int of int | `B of 'a] as 'a}
+type t'' = {f: 'a. [> `Int of int | `B of 'a] as 'a}
 let zero = {f = `Int 0} ;;
 type t = {f: 'a. [< `Int of int] as 'a}
 let zero = {f = `Int 0} ;; (* fails *)
@@ -1284,19 +1291,6 @@ Error: This constructor has type "[> `Int of int ]"
        but an expression was expected of type "[< `Int of int ]"
        The second variant type is bound to the universal type variable "'a",
        it may not allow the tag(s) "`Int"
-
-Line 1, characters 0-50:
-1 | type t = {f: 'a. [> `Int of int | `B of 'a] as 'a}
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 2, characters 0-44:
-2 | type 'a t = Leaf of 'a | Node of ('a * 'a) t;;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 5, characters 8-13:
-5 | let rec depth : 'a. 'a t -> _ =
-            ^^^^^
-  The value "depth" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
 |}];;
@@ -1309,7 +1303,7 @@ and neg i b = (id (-i), id (not b));;
 
 (* De Xavier *)
 
-type t = A of int | B of (int*t) list | C of (string*t) list
+type t_3 = A of int | B of (int*t_3) list | C of (string*t_3) list
 [%%expect.type {|
 |}];;
 
@@ -1317,7 +1311,7 @@ let rec transf f = function
   | A x -> f x
   | B l -> B (transf_alist f l)
   | C l -> C (transf_alist f l)
-and transf_alist : 'a. _ -> ('a*t) list -> ('a*t) list = fun f -> function
+and transf_alist : 'a. _ -> ('a*t_3) list -> ('a*t_3) list = fun f -> function
   | [] -> []
   | (k,v)::tl -> (k, transf f v) :: transf_alist f tl
 ;;
@@ -1326,8 +1320,8 @@ and transf_alist : 'a. _ -> ('a*t) list -> ('a*t) list = fun f -> function
 
 (* PR#4862 *)
 
-type t = {f: 'a. ('a list -> int) Lazy.t}
-let l : t = { f = lazy (raise Not_found)};;
+type t_4 = {f: 'a. ('a list -> int) Lazy.t}
+let l : t_4 = { f = lazy (raise Not_found)};;
 [%%expect.type {|
 |}];;
 
@@ -1482,13 +1476,13 @@ Error: The constructor "M.A" has type "M.t"
 
 
 (* PR#6987 *)
-type 'a t = V1 of 'a
+type 'a t_5 = V1 of 'a
 
-type ('c,'t) pvariant = [ `V of ('c * 't t) ]
+type ('c,'t) pvariant = [ `V of ('c * 't t_5) ]
 
 class ['c] clss =
   object
-    method mthod : 't . 'c -> 't t -> ('c, 't) pvariant = fun c x ->
+    method mthod : 't . 'c -> 't t_5 -> ('c, 't) pvariant = fun c x ->
       `V (c, x)
   end;;
 
@@ -1518,9 +1512,9 @@ let rec f : unit -> < m: 'a. 'a -> 'a> = fun () ->
 |}]
 
 (* PR#7395 *)
-type u
-type 'a t = u;;
-let c (f : u -> u) =
+type u'
+type 'a t = u';;
+let c (f : u' -> u') =
  object
    method apply: 'a. 'a t -> 'a t = fun x -> f x
  end;;
@@ -1531,7 +1525,7 @@ let c (f : u -> u) =
 let f (x : < m: 'a. ([< `Foo of int & float] as 'a) -> unit>)
          : < m: 'a. ([< `Foo of int & float] as 'a) -> unit> = x;;
 
-type t = { x : 'a. ([< `Foo of int & float ] as 'a) -> unit };;
+type t_6 = { x : 'a. ([< `Foo of int & float ] as 'a) -> unit };;
 let f t = { x = t.x };;
 [%%expect.type {|
 |}]

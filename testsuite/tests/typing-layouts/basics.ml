@@ -16,20 +16,28 @@ type t_float64 : float64;;
 type t_any   : any;;
 
 [%%expect.type {|
+type t_value
+type t_imm : immediate
+type t_imm64 : immediate64
+type t_float64 : float64
+type t_any : any
 |}]
 
 type t_void  : void;;
 [%%expect.type {|
+type t_void : void
 |}];;
 
 type t_any_mod_separable : any mod separable;;
 
 [%%expect.type {|
+type t_any_mod_separable : any separable
 |}]
 
 type t_value_or_null : value_or_null;;
 
 [%%expect.type {|
+type t_value_or_null : value_or_null
 |}]
 
 (******************************************************************)
@@ -39,12 +47,14 @@ module type S1 = sig
   val f : int -> t_any
 end;;
 [%%expect.type {|
+module type S1 = sig val f : int -> t_any end
 |}];;
 
 module type S1 = sig
   val f : t_any -> int
 end;;
 [%%expect.type {|
+module type S1 = sig val f : t_any -> int end
 |}];;
 
 module type S1 = sig
@@ -55,6 +65,8 @@ module type S1 = sig
   type q = t s
 end;;
 [%%expect.type {|
+module type S1 =
+  sig type t : any type 'a s = 'a -> int constraint 'a = t type q = t s end
 |}]
 
 module type S1 = sig
@@ -87,6 +99,8 @@ module type S1 = sig
   type q = t s
 end;;
 [%%expect.type {|
+module type S1 =
+  sig type t : any type 'a s = int -> 'a constraint 'a = t type q = t s end
 |}]
 
 module M1 = struct
@@ -203,6 +217,12 @@ module type S1 = sig
   type q = t s
 end;;
 [%%expect.type {|
+module type S1 =
+  sig
+    type t : any
+    type ('a : any) s = A : { a : 'a -> 'b -> 'a; } -> 'a s
+    type q = t s
+  end
 |}]
 
 module M1 = struct
@@ -228,6 +248,12 @@ module type S1 = sig
   type q = t s
 end;;
 [%%expect.type {|
+module type S1 =
+  sig
+    type t : any
+    type ('a : any) s = A : ('a -> 'b -> 'a) -> 'a s
+    type q = t s
+  end
 |}]
 
 module M1 = struct
@@ -357,18 +383,21 @@ module type S = sig
 end;;
 
 [%%expect.type {|
+module type S = sig val f1 : t_value -> t_value val f2 : t_imm -> t_imm64 end
 |}];;
 
 module type S2 = sig
   val g : float# -> int
 end;;
 [%%expect.type {|
+module type S2 = sig val g : float# -> int end
 |}];;
 
 module type S2 = sig
   val g : int -> float#
 end
 [%%expect.type {|
+module type S2 = sig val g : int -> float# end
 |}];;
 
 module type S2 = sig
@@ -377,12 +406,14 @@ module type S2 = sig
   and r' = t'
 end;;
 [%%expect.type {|
+module type S2 = sig type t' : float64 type s' = r' -> int and r' = t' end
 |}]
 
 module type S2 = sig
   val f : int -> t_float64
 end;;
 [%%expect.type {|
+module type S2 = sig val f : int -> t_float64 end
 |}];;
 
 module type S = sig
@@ -390,18 +421,26 @@ module type S = sig
   type 'a s' = 'a -> int constraint 'a = t'
 end;;
 [%%expect.type {|
+module type S =
+  sig type t' : float64 type 'a s' = 'a -> int constraint 'a = t' end
 |}]
 
 module F2 (X : sig val x : t_float64 end) = struct
   let f () = X.x
 end;;
 [%%expect.type {|
+module F2 :
+  functor (X : sig val x : t_float64 end) ->
+    sig val f : unit -> t_float64 end
 |}];;
 
 module F2 (X : sig val f : t_float64 -> unit end) = struct
   let g z = X.f z
 end;;
 [%%expect.type {|
+module F2 :
+  functor (X : sig val f : t_float64 -> unit end) ->
+    sig val g : t_float64 -> unit end
 |}];;
 
 (**************************************)
@@ -409,6 +448,7 @@ end;;
 type ('a : immediate) imm_id = 'a
 
 [%%expect.type {|
+type ('a : immediate) imm_id = 'a
 |}];;
 
 type my_int = int imm_id
@@ -416,6 +456,9 @@ let plus_3 (x : my_int) = x + 3
 let plus_3' (x : int imm_id) = x + 3;;
 
 [%%expect.type {|
+type my_int = int imm_id
+val plus_3 : my_int -> int
+val plus_3' : int imm_id -> int
 |}];;
 
 let string_id (x : string imm_id) = x;;
@@ -440,6 +483,9 @@ let id_for_imms (x : 'a imm_id) = x
 let three = id_for_imms 3
 let true_ = id_for_imms true;;
 [%%expect.type {|
+val id_for_imms : ('a : immediate). 'a imm_id -> 'a imm_id
+val three : int imm_id
+val true_ : bool imm_id
 |}]
 
 let not_helloworld = id_for_imms "hello world";;
@@ -504,6 +550,8 @@ type s4 = int t4
 and ('a : immediate) t4;;
 
 [%%expect.type {|
+type s4 = int t4
+and ('a : immediate) t4
 |}]
 
 type s4 = s5 t4
@@ -511,6 +559,9 @@ and ('a : immediate) t4
 and s5 = int;;
 
 [%%expect.type {|
+type s4 = s5 t4
+and ('a : immediate) t4
+and s5 = int
 |}]
 
 type s4 = s5 t4
@@ -536,19 +587,25 @@ Error:
 type ('a : any) t4 = 'a
 and s4 = string t4;;
 [%%expect.type {|
+type ('a : any) t4 = 'a
+and s4 = string t4
 |}];;
 
 type s4 = string t4
 and ('a : any) t4;;
 [%%expect.type {|
+type s4 = string t4
+and ('a : any) t4
 |}];;
 
 type ('a : void) void4 = Void4  of 'a [@immediate_all_void_constructor];;
 [%%expect.type {|
+type ('a : void) void4 = Void4 of 'a [@immediate_all_void_constructor]
 |}];;
 
 type ('a : any) any4 = Any4 of 'a
 [%%expect.type {|
+type ('a : any) any4 = Any4 of 'a
 |}];;
 
 (************************************************************)
@@ -562,11 +619,14 @@ type ('a : any) any4 = Any4 of 'a
 type ('a : immediate) t6_imm = T6imm of 'a
 type ('a : value) t6_val = T6val of 'a;;
 [%%expect.type {|
+type ('a : immediate) t6_imm = T6imm of 'a
+type 'a t6_val = T6val of 'a
 |}];;
 
 let ignore_val6 : 'a . 'a -> unit =
   fun a -> let _ = T6val a in ();;
 [%%expect.type {|
+val ignore_val6 : 'a -> unit
 |}];;
 
 let ignore_imm6 : 'a . 'a -> unit =
@@ -628,6 +688,7 @@ Error: This type "int * int" should be an instance of type "('a : immediate)"
        the layout value non_float.
 |}]
 [%%expect.type {|
+type ('a : immediate) t7 = Foo7 of 'a
 |}]
 
 (**********************************************************)
@@ -727,12 +788,15 @@ module M9_1f = struct
   type foo1 = int * t_float64 * [ `Foo1 of int | `Bar1 of string ];;
 end
 [%%expect.type {|
+module M9_1f :
+  sig type foo1 = int * t_float64 * [ `Bar1 of string | `Foo1 of int ] end
 |}];;
 
 module M9_2f = struct
   type result = V of (string * t_float64) | I of int
 end;;
 [%%expect.type {|
+module M9_2f : sig type result = V of (string * t_float64) | I of int end
 |}];;
 
 module M9_4f = struct
@@ -743,6 +807,8 @@ module M9_4f = struct
     | (a, _) -> f_id a
 end;;
 [%%expect.type {|
+module M9_4f :
+  sig val f_id : float# -> float# val foo : float# * 'a -> float# end
 |}];;
 
 module M9_5f = struct
@@ -767,12 +833,14 @@ module M9_6f = struct
   type 'a t = int * 'a constraint 'a = t_float64
 end;;
 [%%expect.type {|
+module M9_6f : sig type 'a t = int * 'a constraint 'a = t_float64 end
 |}];;
 
 module type S9_7f = sig
   val x : int * t_float64
 end;;
 [%%expect.type {|
+module type S9_7f = sig val x : int * t_float64 end
 |}];;
 
 (*************************************************)
@@ -936,6 +1004,11 @@ module M11_3f = struct
   let foo o (x : 'a t) = o # usefloat x
 end;;
 [%%expect.type {|
+module M11_3f :
+  sig
+    type ('a : float64) t = 'a
+    val foo : ('a : float64) 'b. < usefloat : 'a t -> 'b; .. > -> 'a t -> 'b
+  end
 |}];;
 
 module M11_4f = struct
@@ -1008,6 +1081,11 @@ Line 4, characters 8-9:
             ^
 Error: The types of variables bound by a 'let' in a class function
        must have layout value. Instead, d's type has layout float64.
+
+Line 4, characters 8-9:
+4 |     let d = f u in
+            ^
+Warning 26 [unused-var]: unused variable "d".
 |}]
 [%%expect.type {|
 |}];;
@@ -1187,15 +1265,18 @@ Error: The value "v" has type "('a : value)"
          because it's the type of a lazy expression.
 |}]
 [%%expect.type {|
+val f_id : t_float64 -> t_float64
 |}];;
 
 (* option *)
 type t13f = t_float64 option;;
 [%%expect.type {|
+type t13f = t_float64 option
 |}];;
 
 let x13f (v : t_float64) = Some v;;
 [%%expect.type {|
+val x13f : t_float64 -> t_float64 option
 |}];;
 
 let x13f v =
@@ -1203,15 +1284,18 @@ let x13f v =
   | Some v -> f_id v
   | None -> assert false
 [%%expect.type {|
+val x13f : t_float64 option -> t_float64
 |}];;
 
 (* list *)
 type t13f = t_float64 list;;
 [%%expect.type {|
+type t13f = t_float64 list
 |}];;
 
 let x13 (v : t_float64) = [v];;
 [%%expect.type {|
+val x13 : t_float64 -> t_float64 list
 |}];;
 
 let x13 v =
@@ -1219,15 +1303,18 @@ let x13 v =
   | [v] -> f_id v
   | _ -> assert false
 [%%expect.type {|
+val x13 : t_float64 list -> t_float64
 |}];;
 
 (* array *)
 type t13f = t_float64 array;;
 [%%expect.type {|
+type t13f = t_float64 array
 |}];;
 
 let x13f (v : t_float64) = [| v |];;
 [%%expect.type {|
+val x13f : t_float64 -> t_float64 array
 |}];;
 
 let x13f v =
@@ -1235,6 +1322,7 @@ let x13f v =
   | [| v |] -> f_id v
   | _ -> assert false
 [%%expect.type {|
+val x13f : t_float64 array -> t_float64
 |}];;
 
 (****************************************************************************)
@@ -1243,6 +1331,8 @@ let x13f v =
 type t14 = foo14 list
 and foo14 = string;;
 [%%expect.type {|
+type t14 = foo14 list
+and foo14 = string
 |}];;
 
 (* CR layouts v5: Bring back void version from basics_alpha. *)
@@ -1263,6 +1353,7 @@ Error:
          because of the definition of value_list at line 1, characters 0-46.
 |}]
 [%%expect.type {|
+type ('a : value_or_null) value_list = 'a list
 |}];;
 
 (****************************************************)
@@ -1273,6 +1364,8 @@ Error:
 type ('a : float64) t15
 type ('a, 'b) foo15 = ('a as 'b) t15 -> 'b t15;;
 [%%expect.type {|
+type ('a : float64) t15
+type ('a : float64, 'b) foo15 = 'a t15 -> 'a t15 constraint 'b = 'a
 |}]
 
 
@@ -1284,6 +1377,7 @@ type ('a, 'b) foo15 = ('a as 'b) t15 -> 'b t15;;
 
 type 'a t_void_16 : void;;
 [%%expect.type {|
+type 'a t_void_16 : void
 |}];;
 
 (**************************************************************************)
@@ -1294,6 +1388,8 @@ type 'a t17 = 'a list
 type s17 = { lbl : s17 t17 } [@@unboxed];;
 
 [%%expect.type {|
+type 'a t17 = 'a list
+type s17 = { lbl : s17 t17; } [@@unboxed]
 |}];;
 
 (*****************************************)
@@ -1308,6 +1404,9 @@ let id18 (x : 'a t18) = x
 let f18 : 'a . 'a -> 'a = fun x -> id18 x;;
 
 [%%expect.type {|
+type 'a t18 = 'a
+val id18 : 'a t18 -> 'a t18
+val f18 : 'a -> 'a
 |}];;
 
 (********************************)
@@ -1320,6 +1419,7 @@ let f19f () =
   let _y = (x :> t_float64) in
   ();;
 [%%expect.type {|
+val f19f : unit -> unit
 |}];;
 
 (********************************************)
@@ -1335,6 +1435,7 @@ let f20f () =
   in
   ();;
 [%%expect.type {|
+val f20f : unit -> unit
 |}];;
 
 (**********************************)
@@ -1351,6 +1452,8 @@ let f21f () =
   in
   ();;
 [%%expect.type {|
+module type M21 = sig end
+val f21f : unit -> unit
 |}];;
 
 (***************************************************************)
@@ -1364,6 +1467,8 @@ let f () =
   let rec g x : _ t22f = g x in
   g (assert false);;
 [%%expect.type {|
+type ('a : float64) t22f = 'a
+val f : ('a : float64). unit -> 'a t22f t22f
 |}];;
 
 
@@ -1401,6 +1506,8 @@ Error: This pattern matches values of type "(Mf.t_float64, Mf.t_float64) eq"
          because of the definition of t_imm at line 5, characters 2-24.
 |}]
 [%%expect.type {|
+type (_ : any, _ : any) eq = Refl : ('a : any). ('a, 'a) eq
+module Mf : sig type t_float64 : float64 type t_imm : immediate end
 |}]
 
 (*****************************************************)
@@ -1412,6 +1519,8 @@ type 'a t2_float : float64
 let f (x : 'a. 'a t2_float) = x
 
 [%%expect.type {|
+type 'a t2_float : float64
+val f : ('a. 'a t2_float) -> 'b t2_float
 |}]
 
 (**************************************************)
@@ -1422,16 +1531,19 @@ let f (x : 'a. 'a t2_float) = x
 let f : ?x:t_float64 -> unit -> unit = fun ?x () -> ignore x
 
 [%%expect.type {|
+val f : ?x:t_float64 -> unit -> unit
 |}]
 
 let f (g : ?x:t_float64 -> unit) = g
 
 [%%expect.type {|
+val f : (?x:t_float64 -> unit) -> ?x:t_float64 -> unit
 |}]
 
 let f ?x:(y : t_float64 option) () = ignore y
 
 [%%expect.type {|
+val f : ?x:t_float64 -> (unit -> unit) @ local
 |}]
 
 let f (x : t_float64) =
@@ -1439,6 +1551,7 @@ let f (x : t_float64) =
   ()
 
 [%%expect.type {|
+val f : t_float64 -> unit
 |}]
 
 (* Payloads of kind [any] are also allowed in optional argument types; what
@@ -1450,11 +1563,13 @@ let f (x : t_float64) =
 let f_any : ?x:t_any -> unit -> unit = fun ?x () -> ignore x
 
 [%%expect.type {|
+val f_any : ?x:t_any -> unit -> unit
 |}]
 
 let higher_order (g : ?x:t_any -> unit) = g
 
 [%%expect.type {|
+val higher_order : (?x:t_any -> unit) -> ?x:t_any -> unit
 |}]
 
 (* This one used to reach a fatal error in [type_option_some] via the
@@ -1465,16 +1580,19 @@ module type S_any = sig
 end
 
 [%%expect.type {|
+module type S_any = sig val f : ?x:t_any -> unit -> unit end
 |}]
 
 let infer ?x () = (x : t_any option)
 
 [%%expect.type {|
+val infer : ?x:t_any -> unit -> t_any option
 |}]
 
 let f_univ : ('a : any). ?x:'a -> unit -> unit = fun ?x () -> ignore x
 
 [%%expect.type {|
+val f_univ : ('a : any). ?x:'a -> unit -> unit
 |}]
 
 (* Calls that never construct or deconstruct the [Some] are fine... *)
@@ -1482,17 +1600,21 @@ let f_univ : ('a : any). ?x:'a -> unit -> unit = fun ?x () -> ignore x
 let call_omitted () = f_any ()
 
 [%%expect.type {|
+val call_omitted : unit -> unit
 |}]
 
 let call_passthrough (o : t_any option) = f_any ?x:o ()
 
 [%%expect.type {|
+val call_passthrough : t_any option -> unit
 |}]
 
 let apply_thunk (h : unit -> unit) = h ()
 let call_eliminated () = apply_thunk f_any
 
 [%%expect.type {|
+val apply_thunk : (unit -> unit) -> unit
+val call_eliminated : unit -> unit
 |}]
 
 (* ...but passing a value must build a [Some], so it needs the payload to be
@@ -1569,6 +1691,7 @@ Error: This expression has type "t_any" but an expression was expected of type
 let g f (x : t_float64) : t_float64 = f x
 
 [%%expect.type {|
+val g : (t_float64 -> t_float64) -> (t_float64 -> t_float64) @ local
 |}]
 
 (******************************************)
@@ -1579,6 +1702,7 @@ let g f (x : t_float64) : t_float64 = f x
 let rec f : _ -> _ = fun (x : t_float64) -> x
 
 [%%expect.type {|
+val f : t_float64 -> t_float64
 |}]
 
 (************************************)
@@ -1594,6 +1718,8 @@ let q () =
   ()
 
 [%%expect.type {|
+val ( let* ) : t_float64 -> 'a -> unit
+val q : unit -> unit
 |}]
 
 (* 28.2: non-value letop binder arg without and *)
@@ -1604,6 +1730,8 @@ let q () =
   ()
 
 [%%expect.type {|
+val ( let* ) : 'a ('b : any). 'a -> (t_float64 -> 'b) -> unit
+val q : unit -> unit
 |}]
 
 (* 28.3: non-value letop binder result *)
@@ -1614,6 +1742,8 @@ let q () =
   assert false
 
 [%%expect.type {|
+val ( let* ) : 'a ('b : any). 'a -> ('b -> t_float64) -> unit
+val q : unit -> unit
 |}]
 
 (* 28.4: non-value letop result *)
@@ -1624,6 +1754,8 @@ let q () =
   ()
 
 [%%expect.type {|
+val ( let* ) : 'a -> 'b -> t_float64
+val q : unit -> t_float64
 |}]
 
 (* 28.5: non-value andop second arg *)
@@ -1636,6 +1768,9 @@ let q () =
     ()
 
 [%%expect.type {|
+val ( let* ) : 'a -> 'b -> unit
+val ( and* ) : 'a -> t_float64 -> unit
+val q : unit -> unit
 |}]
 
 (* 28.6: non-value andop first arg *)
@@ -1648,6 +1783,9 @@ let q () =
     ()
 
 [%%expect.type {|
+val ( let* ) : 'a -> 'b -> unit
+val ( and* ) : t_float64 -> 'a -> unit
+val q : unit -> unit
 |}]
 
 (* 28.7: non-value andop result *)
@@ -1660,6 +1798,9 @@ let q () =
     ()
 
 [%%expect.type {|
+val ( let* ) : ('a : float64) 'b. 'a -> 'b -> unit
+val ( and* ) : 'a -> 'b -> t_float64
+val q : unit -> unit
 |}]
 
 (* 28.8: non-value letop binder arg with and *)
@@ -1672,6 +1813,9 @@ let q () =
     ()
 
 [%%expect.type {|
+val ( let* ) : 'a -> 'b -> unit
+val ( and* ) : 'a -> 'b -> 'c
+val q : unit -> unit
 |}]
 
 (*******************************************)
@@ -1695,6 +1839,8 @@ Error: This expression has type "t_float64"
          because of the definition of eq at line 1, characters 0-41.
 |}]
 [%%expect.type {|
+external eq : 'a -> 'a -> bool = "%equal"
+val mk_float64 : unit -> t_float64
 |}]
 
 (**************************************)
@@ -1722,6 +1868,7 @@ Error: The value "x" has type "t_float64" but an expression was expected of type
          because of the definition of f at line 2, characters 2-18.
 |}]
 [%%expect.type {|
+module M : sig val f : 'a -> 'a end
 |}]
 
 (**************************************************)
@@ -1734,6 +1881,8 @@ type ('a : float64) poly_var = [`A of int * 'a | `B]
 let f #poly_var = "hello"
 
 [%%expect.type {|
+type ('a : float64) poly_var = [ `A of int * 'a | `B ]
+val f : [< 'a poly_var ] -> string
 |}]
 
 (*********************************************************)
@@ -1831,6 +1980,7 @@ Error: Layout mismatch in final type declaration consistency check.
        the declaration where this error is reported.
 |}]
 [%%expect.type {|
+type ('a : immediate) t2_imm
 |}]
 
 (****************************************************)
@@ -1853,6 +2003,7 @@ Error:
        the layout value non_float.
 |}]
 [%%expect.type {|
+type ('a : immediate) t35 = 'a
 |}]
 
 (**************************************************)
@@ -1960,6 +2111,7 @@ end = struct
 end
 
 [%%expect.type {|
+module M1 : sig val f : unit -> 'a -> 'a end
 |}]
 
 module type S_any = sig
@@ -1975,11 +2127,15 @@ module type S_float64 = sig
 end
 
 [%%expect.type {|
+module type S_any = sig val f : ('a : any). 'a -> 'a end
+module type S_value = sig val f : 'a -> 'a end
+module type S_float64 = sig val f : ('a : float64). 'a -> 'a end
 |}]
 
 module F (X : S_any) : S_value = X
 
 [%%expect.type {|
+module F : functor (X : S_any) -> S_value
 |}]
 
 module F (X : S_value) : S_any = X
@@ -2229,6 +2385,7 @@ end = struct
 end
 
 [%%expect.type {|
+module M9 : sig type 'a t = K of ('a -> 'a) end
 |}]
 
 (*****************************************************)
@@ -2266,6 +2423,8 @@ Error: The value "x" has type "< foo : ('a : float64). 'a foo bar >"
        but the expected method type was "'a0. 'a0 foo bar"
 |}]
 [%%expect.type {|
+type ('a : any) foo = 'a
+type ('a : any) bar
 |}]
 
 (*************************************************************)
@@ -2274,6 +2433,7 @@ Error: The value "x" has type "< foo : ('a : float64). 'a foo bar >"
 let rec f () : 'a -> 'a = f ()
 
 [%%expect.type {|
+val f : ('a : any). unit -> 'a -> 'a
 |}]
 
 module M = struct
@@ -2281,12 +2441,15 @@ module M = struct
 end
 
 [%%expect.type {|
+module M : sig val f : ('a : any). unit -> 'a -> 'a end
 |}]
 
 let rec f () : 'a -> 'a = f ()
 let g : ('a : any). unit -> 'a -> 'a = f
 
 [%%expect.type {|
+val f : ('a : any). unit -> 'a -> 'a
+val g : ('a : any). unit -> 'a -> 'a
 |}]
 
 module M : sig
@@ -2296,11 +2459,13 @@ end = struct
 end
 
 [%%expect.type {|
+module M : sig val f : ('a : any). unit -> 'a -> 'a end
 |}]
 
 let rec f : ('a : any). unit -> 'a -> 'a = fun () -> f ()
 
 [%%expect.type {|
+val f : ('a : any). unit -> 'a -> 'a
 |}]
 
 (****************************************************************)
@@ -2321,6 +2486,7 @@ Error: The value "x" has type "t_float64" but an expression was expected of type
          because of the definition of t40 at line 1, characters 0-16.
 |}]
 [%%expect.type {|
+type 'a t40 = 'a
 |}]
 
 (**********************************************************************)
@@ -2402,6 +2568,8 @@ type 'a t1 = 'a t2 as (_ : immediate)
 and ('a : immediate) t2 = 'a
 
 [%%expect.type {|
+type ('a : immediate) t1 = 'a t2
+and ('a : immediate) t2 = 'a
 |}]
 
 (* This one also unfortunately rejected for the same reason. *)
@@ -2433,6 +2601,8 @@ type t1 = int t2 as (_ : immediate)
 and ('a : immediate) t2 = 'a
 
 [%%expect.type {|
+type t1 = int t2
+and ('a : immediate) t2 = 'a
 |}]
 
 (**********************************************************************)
@@ -2500,6 +2670,7 @@ Error: The primitive [%obj_magic] is used in an invalid declaration.
    but the middle end should error in this case *)
 external f : (float# -> int32_u) -> int32_u -> int32_u = "%apply";;
 [%%expect.type {|
+external f : (float# -> int32_u) -> int32_u -> int32_u = "%apply"
 |}]
 
 external f : float# -> int -> int = "%send";;
@@ -2551,6 +2722,8 @@ let f_match_allowed (type a : any) (x : a t_gadt_simple) : int =
   match x with
   | Float64 -> 1;;
 [%%expect.type {|
+type ('a : any) t_gadt_simple = Float64 : ('a : float64). 'a t_gadt_simple
+val f_match_allowed : ('a : any). 'a t_gadt_simple -> int
 |}]
 
 let not_magic  (type a : any) (x : a t_gadt_simple) : 'b =
@@ -2566,17 +2739,19 @@ Error: This match case could not be refuted.
 [%%expect.type {|
 |}]
 
-type ('a : any) t =
-  | UFloat : float# t
-  | Float : float t
-  | Int : int t
+type ('a : any) t_4 =
+  | UFloat : float# t_4
+  | Float : float t_4
+  | Int : int t_4
 
-let make_pi (type a : any) (x : a t) : unit -> a =
+let make_pi (type a : any) (x : a t_4) : unit -> a =
   match x with
   | UFloat -> fun () -> #3.14
   | Float -> fun () -> 3.14
   | Int -> fun () -> 3;;
 [%%expect.type {|
+type ('a : any) t_4 = UFloat : float# t_4 | Float : float t_4 | Int : int t_4
+val make_pi : ('a : any). 'a t_4 -> unit -> 'a
 |}]
 
 type ('a : any) repr =
@@ -2588,11 +2763,13 @@ let lpoly_id (type a : any) (x : a repr) : a -> a =
   | Float64 -> fun x -> x
   | Value -> fun x -> x
 [%%expect.type {|
+type ('a : any) repr = Float64 : ('a : float64). 'a repr | Value : 'a repr
+val lpoly_id : ('a : any). 'a repr -> 'a -> 'a
 |}]
 
 type 'a s = 'a
 
-module M = struct
+module M' = struct
   type t : immediate
 end
 
@@ -2600,23 +2777,35 @@ module N = struct
   type ('a,'b) eq =
     | Refl : ('a, 'a) eq
 
-  let f (x : (M.t, 'a s) eq) : int =
+  let f (x : (M'.t, 'a s) eq) : int =
     match x with
     | Refl -> 42
 end
 [%%expect.type {|
+type 'a s = 'a
+module M' : sig type t : immediate end
+module N :
+  sig
+    type ('a, 'b) eq = Refl : ('a, 'a) eq
+    val f : (M'.t, M'.t s) eq -> int
+  end
 |}]
 
 module N2 = struct
   type ('a, 'b) eq =
     | Refl : ('a, 'a) eq
 
-  let f (x : (M.t, ('a : immediate) s) eq) : int =
+  let f (x : (M'.t, ('a : immediate) s) eq) : int =
     match x with
     | Refl -> 42
 end
 
 [%%expect.type {|
+module N2 :
+  sig
+    type ('a, 'b) eq = Refl : ('a, 'a) eq
+    val f : (M'.t, M'.t s) eq -> int
+  end
 |}]
 
 type ('a : immediate) s_imm = 'a
@@ -2625,12 +2814,18 @@ module N3 = struct
   type ('a, 'b) eq =
     | Refl : ('a, 'a) eq
 
-  let f (x : (M.t, 'a s_imm) eq) : int =
+  let f (x : (M'.t, 'a s_imm) eq) : int =
     match x with
     | Refl -> 42
 end
 
 [%%expect.type {|
+type ('a : immediate) s_imm = 'a
+module N3 :
+  sig
+    type ('a, 'b) eq = Refl : ('a, 'a) eq
+    val f : (M'.t, M'.t s_imm) eq -> int
+  end
 |}]
 
 module M2 = struct
@@ -2658,6 +2853,7 @@ Error: This pattern matches values of type "(M2.t, M2.t) eq"
        The type constructor "$'a" would escape its scope
 |}]
 [%%expect.type {|
+module M2 : sig type t end
 |}]
 
 module N5 = struct
@@ -2695,6 +2891,12 @@ module N6 = struct
 end
 
 [%%expect.type {|
+module M2 : sig type 'a t : immediate end
+module N6 :
+  sig
+    type ('a, 'b) eq = Refl : ('a, 'a) eq
+    val f : ('a M2.t, 'a M2.t s) eq -> int
+  end
 |}]
 
 type ('a : any) is_value =
@@ -2729,46 +2931,40 @@ Line 18, characters 23-28:
 Error: Unbound value "magic"
 |}]
 [%%expect.type {|
+type ('a : any) is_value = V : 'a is_value
+module A : sig type 'a t : any val is_value : 'a t is_value end
 |}]
 
-type ('a : any) is_value =
-  | V : ('a : value) is_value
+type ('a : any) is_value' =
+  | V : ('a : value) is_value'
 
-type t : float64
+type t'' : float64
 
-let refute (x : t is_value) =
+let refute (x : t'' is_value') =
   match x with
   | _ -> .
 
 [%%expect.error {|
-Line 4, characters 0-16:
-4 | type t : float64
-    ^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/3".
-Lines 1-4, characters 0-15:
-1 | type ('a : any) t =
-2 |   | UFloat : float# t
-3 |   | Float : float t
-4 |   | Int : int t
-  Type "t/2" came from this include.
-Line 6, characters 4-11:
-6 | let make_pi (type a : any) (x : a t) : unit -> a =
-        ^^^^^^^
-  The value "make_pi" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
+type ('a : any) is_value' = V : 'a is_value'
+type t'' : float64
+val refute : t'' is_value' -> 'a
 |}]
 
-type ('a : any) is_value =
-  | V : ('a : value) is_value
+type ('a : any) is_value'' =
+  | V : ('a : value) is_value''
 
-type 'a t : float64
+type 'a t_3 : float64
 
-let refute (x : 'a t is_value) =
+let refute (x : 'a t_3 is_value'') =
   match x with
   | _ -> .
 
 [%%expect.type {|
+type ('a : any) is_value'' = V : 'a is_value''
+type 'a t_3 : float64
+val refute : 'a t_3 is_value'' -> 'b
 |}]
 
 (***********************************)
@@ -2802,6 +2998,20 @@ module F (X : S) = struct
 end
 
 [%%expect.type {|
+type (!'a : any) inj
+module type S = sig type 'a value type 'a bits64 : bits64 end
+type ('a : any) s = 'a
+module F :
+  functor (X : S) ->
+    sig
+      val f1 : ([ `K of 'a X.bits64 inj ], [ `K of 'a X.value inj ]) eq -> 'b
+      val f2 :
+        ([ `K of 'a X.bits64 inj ], [ `K of (int -> int) inj ]) eq -> 'b
+      val f3 : ([ `K of 'a X.bits64 inj ], [ `K of 'b inj ]) eq -> 'c
+      val f4 : ([ `K of 'b inj ], [ `K of 'a X.bits64 inj ]) eq -> 'c
+      val f5 : ([ `K of 'a X.bits64 s inj ], [ `K of 'b s inj ]) eq -> 'c
+      val f6 : ([ `K of 'b s inj ], [ `K of 'a X.bits64 s inj ]) eq -> 'c
+    end
 |}]
 
 (* This naturally doesn't work if the type isn't injective *)
@@ -2820,6 +3030,7 @@ Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "Refl"
 |}]
 [%%expect.type {|
+type ('a : any) not_inj
 |}]
 
 (********************************************************)
@@ -2838,6 +3049,11 @@ Error: This constant has type "float#" but an expression was expected of type
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's the type of the recursive variable x.
+
+Line 2, characters 10-11:
+2 |   let rec x = #3.4 in
+              ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 [%%expect.type {|
 |}]
@@ -2877,6 +3093,8 @@ let f (x : ('a : value)) = x ()
 let f (x : ('a : value mod aliased)) = x ()
 
 [%%expect.type {|
+val f : (unit -> 'a) -> 'a
+val f : (unit -> 'a) -> 'a
 |}]
 
 (***************************************)
@@ -2905,6 +3123,8 @@ Error: This function application uses an expression with type "'a"
        Hint: Perhaps you have over-applied the function or used an incorrect label.
 |}]
 [%%expect.type {|
+type ('v : immediate) t
+module M : sig val f : ('v : immediate). 'v t -> int -> 'v end
 |}]
 
 let h t = M.f ~key:0 t
@@ -2930,6 +3150,8 @@ type t1 = T1 : ('a : value). #('a * 'a) -> t1 [@@unboxed]
 type ('a : immediate & immediate) t2
 
 [%%expect.type {|
+type t1 = T1 : #('a * 'a) -> t1 [@@unboxed]
+type ('a : immediate & immediate) t2
 |}]
 
 type t3 = t1 t2  (* it is important to reject this *)

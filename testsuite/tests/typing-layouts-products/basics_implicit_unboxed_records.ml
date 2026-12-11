@@ -31,12 +31,12 @@ Error: Unbound module "Stdlib_upstream_compatible"
 
 (* Patterns, as-patterns, partial patterns *)
 
-type t = { i: int; j : int }
+type t' = { i: int; j : int }
 let add (#{ i; _} as r) = i + r.#j
 [%%expect.type {|
 |}]
 
-let bad_match (x : t#) =
+let bad_match (x : t'#) =
   match x with
   | _ -> .
 [%%expect.error {|
@@ -74,21 +74,9 @@ let ww5 = #{ wi = #{ i = 5 }}
 [%%expect.type {|
 |}]
 
-type t = { s : string }
+type t'' = { s : string }
 let s = #{ s = "hi" }
 [%%expect.error {|
-Line 1, characters 0-23:
-1 | type t = { s : string }
-    ^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 1, characters 0-28:
-1 | type t = { i: int; j : int }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 1, characters 4-19:
-1 | let unboxed_product = #{ i = 1; j = 2 }
-        ^^^^^^^^^^^^^^^
-  The value "unboxed_product" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
 |}]
@@ -116,7 +104,7 @@ let oa = #{ v = 42 }
 
 (* Accessing inner products *)
 
-type t = { is: #(int * int) }
+type t_3 = { is: #(int * int) }
 
 let add t =
   let #(x, y) = t.#is in
@@ -207,6 +195,14 @@ type ('a : value & value) container = { contents : 'a }
 let not_generalized : _ mut_poly# = #{ l = []; k = 0 }
 let also_not_generalized : _ mut_poly# container =
   { contents = #{ l = []; k = 0 } }
+[%%expect.error {|
+Line 3, characters 4-19:
+3 | let not_generalized : _ mut_poly# = #{ l = []; k = 0 }
+        ^^^^^^^^^^^^^^^
+Error: The type of this expression, "'_weak1 mut_poly#",
+       contains the non-generalizable type variable(s): "'_weak1".
+       (see manual section 6.1.2)
+|}]
 [%%expect.type {|
 |}]
 
@@ -614,7 +610,7 @@ let _ = update_t #{ x = "x" }
 [%%expect.type {|
 |}]
 
-type t = { x : string ; y : float ; z : unit}
+type t_4 = { x : string ; y : float ; z : unit}
 
 let [@warning "-23"] update_t t =
   let counter = ref 0 in

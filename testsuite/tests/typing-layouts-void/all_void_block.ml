@@ -8,14 +8,17 @@
 
 type t = A of unit#
 [%%expect.type {|
+type t = A of unit#
 |}]
 
 type t = A of #(unit# * unit#) | B of int
 [%%expect.type {|
+type t = A of #(unit# * unit#) | B of int
 |}]
 
 type t : immutable_data with unit# = A of unit#
 [%%expect.type {|
+type t = A of unit#
 |}]
 
 (* Without the attribute, the constructor is a block, so the variant is not
@@ -109,6 +112,7 @@ Error: This variant or record definition does not match that of type "u"
        The original is annotated with "[@immediate_all_void_constructor]" and this isn't.
 |}]
 [%%expect.type {|
+type u = A of unit# [@immediate_all_void_constructor]
 |}]
 
 type u = A of unit#
@@ -125,6 +129,7 @@ Error: This variant or record definition does not match that of type "u"
        This is annotated with "[@immediate_all_void_constructor]" and the original isn't.
 |}]
 [%%expect.type {|
+type u = A of unit#
 |}]
 
 (* Agreement on the attribute is fine. *)
@@ -135,6 +140,7 @@ end = struct
   type t = A of unit# [@immediate_all_void_constructor]
 end
 [%%expect.type {|
+module M : sig type t = A of unit# [@immediate_all_void_constructor] end
 |}]
 
 module M : sig
@@ -143,11 +149,14 @@ end = struct
   type t = A of unit#
 end
 [%%expect.type {|
+module M : sig type t = A of unit# end
 |}]
 
 type u = A of unit# [@immediate_all_void_constructor]
 type t = u = A of unit# [@immediate_all_void_constructor]
 [%%expect.type {|
+type u = A of unit# [@immediate_all_void_constructor]
+type t = u = A of unit# [@immediate_all_void_constructor]
 |}]
 
 (* Constructor shapes can mismatch before any other inclusion error when the
@@ -191,11 +200,15 @@ Error: Signature mismatch:
 type imm = A of unit# [@immediate_all_void_constructor]
 let rec x = A (let _ = ref x in #())
 [%%expect.type {|
+type imm = A of unit# [@immediate_all_void_constructor]
+val x : imm
 |}]
 
-type blk = A of unit#
+type blk' = A of unit#
 let rec x = A (let _ = ref x in #())
 [%%expect.type {|
+type blk' = A of unit#
+val x : blk'
 |}]
 
 (* Mode-crossing *)
@@ -203,6 +216,8 @@ let rec x = A (let _ = ref x in #())
 type imm : immediate = A of unit# [@immediate_all_void_constructor]
 let crosses_local (x : imm @ local) = (x : imm @ global)
 [%%expect.type {|
+type imm = A of unit# [@immediate_all_void_constructor]
+val crosses_local : imm @ local -> imm
 |}]
 
 (* We could likely make this cross more if we choose to guarantee it's either
@@ -214,23 +229,12 @@ Line 2, characters 39-40:
 2 | let crosses_local (x : blk @ local) = (x : blk @ global)
                                            ^
 Error: This value is "local" to the parent region but is expected to be "global".
-
-Line 1, characters 0-21:
-1 | type blk = A of unit#
-    ^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "blk/2" by "blk/3".
-Line 1, characters 0-21:
-1 | type blk = A of unit#
-    ^^^^^^^^^^^^^^^^^^^^^
-  Type "blk/2" came from this include.
-Line 2, characters 8-9:
-2 | let rec x = A (let _ = ref x in #())
-            ^
-  The value "x" has no valid type if "blk/2" is shadowed.
 |}]
 [%%expect.type {|
+type blk = A of unit#
 |}]
 
 type blk : immutable_data = A of unit#
 [%%expect.type {|
+type blk = A of unit#
 |}]

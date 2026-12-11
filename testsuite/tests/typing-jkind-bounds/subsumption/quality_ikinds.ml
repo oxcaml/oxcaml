@@ -71,7 +71,7 @@ Error: Signature mismatch:
    a via gadt refinement *)
 type ('a, 'b) eq = Eq : ('a, 'a) eq
 
-module M : sig
+module M' : sig
   type a
   type t : value mod portable with a
   val a_is_int : (a, int) eq
@@ -81,10 +81,18 @@ end = struct
   let a_is_int : (a, int) eq = Eq
 end
 
-let f (x : M.t @ nonportable) : M.t @ portable =
-  match M.a_is_int with
+let f (x : M'.t @ nonportable) : M'.t @ portable =
+  match M'.a_is_int with
   | Eq -> x
 [%%expect.type {|
+type ('a, 'b) eq = Eq : ('a, 'a) eq
+module M' :
+  sig
+    type a
+    type t : value mod portable with a
+    val a_is_int : (a, int) eq
+  end
+val f : M'.t -> M'.t @ portable
 |}]
 
 type a
@@ -100,6 +108,9 @@ Error: This type definition does not satisfy its kind annotation
        because u is not mod global.
 |}]
 [%%expect.type {|
+type a
+type b = a
+type u
 |}]
 
 module F (M : sig type t end) = struct
@@ -161,29 +172,11 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of
            value mod portable contended with M.t
          because of the definition of t at line 11, characters 2-48.
-
-Lines 6-8, characters 0-3:
-6 | module M : S with type t = a = struct
-7 |   type t = a
-8 | end
-Error: Illegal shadowing of included module "M/2" by "M/3".
-Lines 3-11, characters 0-3:
- 3 | module M : sig
- 4 |   type a
- 5 |   type t : value mod portable with a
- 6 |   val a_is_int : (a, int) eq
- 7 | end = struct
- 8 |   type a = int
- 9 |   type t : value mod portable with a
-10 |   let a_is_int : (a, int) eq = Eq
-11 | end
-  Module "M/2" came from this include.
-Line 13, characters 4-5:
-13 | let f (x : M.t @ nonportable) : M.t @ portable =
-         ^
-  The value "f" has no valid type if "M/2" is shadowed.
 |}]
 [%%expect.type {|
+module type S = sig type t end
+type a
+module M : sig type t = a end
 |}]
 
 module type S = sig
@@ -223,6 +216,9 @@ Error: Signature mismatch:
          because of the definition of t at line 13, characters 2-48.
 |}]
 [%%expect.type {|
+module type S = sig type t type u = t end
+type a
+module M : sig type u = a end
 |}]
 
 module M : sig
@@ -415,6 +411,8 @@ end = struct
   type t : value mod portable
 end
 [%%expect.type {|
+type gadt = Foo : int -> gadt
+module M : sig type t : value mod portable end
 |}]
 
 type gadt = Foo : int -> gadt
@@ -444,6 +442,7 @@ Error: Signature mismatch:
          because of the definition of t at line 3, characters 2-37.
 |}]
 [%%expect.type {|
+type gadt = Foo : int -> gadt
 |}]
 
 type gadt = Foo : int -> gadt [@@unboxed]
@@ -472,6 +471,7 @@ Error: Signature mismatch:
          because of the definition of t at line 3, characters 2-39.
 |}]
 [%%expect.type {|
+type gadt = Foo : int -> gadt [@@unboxed]
 |}]
 
 module M : sig
@@ -482,6 +482,7 @@ end = struct
   type t
 end
 [%%expect.type {|
+module M : sig type a = int ref * int type t end
 |}]
 
 module M : sig
@@ -492,6 +493,7 @@ end = struct
   type t
 end
 [%%expect.type {|
+module M : sig type a = #(int ref * int) type t end
 |}]
 
 module M : sig
@@ -502,6 +504,7 @@ end = struct
   type t
 end
 [%%expect.type {|
+module M : sig type a = int -> int type t end
 |}]
 
 module M : sig
@@ -512,6 +515,7 @@ end = struct
   type t
 end
 [%%expect.type {|
+module M : sig type a = { foo : 'a. 'a ref; } [@@unboxed] type t end
 |}]
 
 module M : sig
@@ -522,6 +526,7 @@ end = struct
   type t
 end
 [%%expect.type {|
+module M : sig type a = { foo : 'a. 'a; } type t end
 |}]
 
 module M : sig
@@ -532,6 +537,7 @@ end = struct
   type t
 end
 [%%expect.type {|
+module M : sig type a = { foo : 'a. 'a; } [@@unboxed] type t end
 |}]
 
 module type S = sig
@@ -566,6 +572,8 @@ Error: Signature mismatch:
          because of the definition of t at line 6, characters 2-36.
 |}]
 [%%expect.type {|
+module type S = sig val nonportable_f : int -> int end
+type s = (module S)
 |}]
 
 type a : value = private int
@@ -594,6 +602,7 @@ Error: Signature mismatch:
          because of the definition of t at line 3, characters 2-36.
 |}]
 [%%expect.type {|
+type a = private int
 |}]
 
 type a : value mod many = private string
@@ -622,6 +631,7 @@ Error: Signature mismatch:
          because of the definition of t at line 3, characters 2-41.
 |}]
 [%%expect.type {|
+type a = private string
 |}]
 
 type a = { foo : int -> int }
@@ -631,6 +641,8 @@ end = struct
   type t
 end
 [%%expect.type {|
+type a = { foo : int -> int; }
+module M : sig type t end
 |}]
 
 type a = Foo of (int -> int)
@@ -640,6 +652,8 @@ end = struct
   type t
 end
 [%%expect.type {|
+type a = Foo of (int -> int)
+module M : sig type t end
 |}]
 
 type a = ..
@@ -649,4 +663,6 @@ end = struct
   type t
 end
 [%%expect.type {|
+type a = ..
+module M : sig type t end
 |}]

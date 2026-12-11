@@ -99,6 +99,9 @@ Error: In the GADT constructor
        the type variable "'a" cannot be deduced from the type parameters.
 |}]
 [%%expect.type {|
+type (_, _) eq = Eq : ('a, 'a) eq
+val eq : 'a
+val eq : (('a, 'b) Ephemeron.K1.t, ('c, 'd) Ephemeron.K1.t) eq
 |}];;
 (*
 let castT (type a) (type b) (x : a t) (e: (a, b) eq) : b t =
@@ -160,12 +163,15 @@ Error: In the definition
        It was expected to be unrestricted, but it is covariant.
 |}]
 [%%expect.type {|
+type 'a q = Q
 |}];;
 (* should fail: we do not know for sure the variance of Queue.t *)
 
 type +'a t = T of 'a;;
 type +'a s = 'b constraint 'a = 'b t;; (* ok *)
 [%%expect.type {|
+type 'a t = T of 'a
+type +'a s = 'b constraint 'a = 'b t
 |}];;
 type -'a s = 'b constraint 'a = 'b t;; (* fail *)
 [%%expect.error {|
@@ -184,9 +190,13 @@ type +'a u = 'a t;;
 type 'a t = T of ('a -> 'a);;
 type -'a s = 'b constraint 'a = 'b t;; (* ok *)
 [%%expect.type {|
+type 'a u = 'a t
+type 'a t = T of ('a -> 'a)
+type -'a s = 'b constraint 'a = 'b t
 |}];;
 type +'a s = 'b constraint 'a = 'b q t;; (* ok *)
 [%%expect.type {|
+type +'a s = 'b constraint 'a = 'b q t
 |}];;
 type +'a s = 'b constraint 'a = 'b t q;; (* fail *)
 [%%expect.error {|
@@ -218,28 +228,16 @@ class virtual ['a] item_container =
 *)
 
 (* Another variance anomaly, should not expand t in g before checking *)
-type +'a t = unit constraint 'a = 'b list;;
-type _ g = G : 'a -> 'a t g;; (* fail *)
+type +'a t' = unit constraint 'a = 'b list;;
+type _ g = G : 'a -> 'a t' g;; (* fail *)
 [%%expect.error {|
-Line 2, characters 0-27:
-2 | type _ g = G : 'a -> 'a t g;; (* fail *)
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 2, characters 0-28:
+2 | type _ g = G : 'a -> 'a t' g;; (* fail *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the GADT constructor
-         "G : 'a list -> 'a list t g"
+         "G : 'a list -> 'a list t' g"
        the type variable "'a" cannot be deduced from the type parameters.
-
-Line 1, characters 0-41:
-1 | type +'a t = unit constraint 'a = 'b list;;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 2, characters 0-27:
-2 | type 'a t = T of ('a -> 'a);;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 1, characters 0-38:
-1 | type +'a s = 'b constraint 'a = 'b q t;; (* ok *)
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  The type "s" has no valid kind if "t/2" is shadowed.
 |}]
 [%%expect.type {|
+type +'a t' = unit constraint 'a = 'b list
 |}];;

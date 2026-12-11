@@ -9,6 +9,8 @@
 type r = R of r list [@@unboxed]
 let rec a = R [a];;
 [%%expect.type {|
+type r = R of r list [@@unboxed]
+val a : r
 |}];;
 
 
@@ -21,6 +23,7 @@ Line 2, characters 12-19:
 Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 [%%expect.type {|
+type t = { x : int64; } [@@unboxed]
 |}];;
 
 (* This test was made to error by disallowing singleton recursive unboxed types.
@@ -45,8 +48,8 @@ Error: Unbound constructor "A"
 
 (* This test is not allowed if 'a' is unboxed, but should be accepted
    as written *)
-type a = {a: b}
-and b = X of a | Y
+type a' = {a: b}
+and b = X of a' | Y
 
 let rec a =
   {a=
@@ -55,6 +58,9 @@ let rec a =
      else
        Y)};;
 [%%expect.type {|
+type a' = { a : b; }
+and b = X of a' | Y
+val a : a'
 |}];;
 
 type a = {a: b }[@@unboxed]
@@ -74,28 +80,19 @@ Lines 5-9, characters 2-10:
 8 |      else
 9 |        Y)}..
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-
-Lines 1-2, characters 0-18:
-1 | type a = {a: b }[@@unboxed]
-2 | and b = X of a | Y
-Error: Illegal shadowing of included type "a/2" by "a/1".
-Lines 1-2, characters 0-18:
-1 | type a = {a: b}
-2 | and b = X of a | Y
-  Type "a/2" came from this include.
-Line 4, characters 8-9:
-4 | let rec a =
-            ^
-  The value "a" has no valid type if "a/2" is shadowed.
 |}]
 [%%expect.type {|
+type a = { a : b; } [@@unboxed]
+and b = X of a | Y
 |}];;
 
 (* This test is not allowed if 'c' is unboxed, but should be accepted
    as written *)
-type d = D of e
-and e = V of d | W;;
+type d' = D of e
+and e = V of d' | W;;
 [%%expect.type {|
+type d' = D of e
+and e = V of d' | W
 |}];;
 
 let rec d =
@@ -105,6 +102,7 @@ let rec d =
      else
        W);;
 [%%expect.type {|
+val d : d'
 |}];;
 
 type d = D of e [@@unboxed]
@@ -126,4 +124,6 @@ Lines 5-9, characters 2-9:
 Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 [%%expect.type {|
+type d = D of e [@@unboxed]
+and e = V of d | W
 |}];;

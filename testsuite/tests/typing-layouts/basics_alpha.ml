@@ -18,6 +18,17 @@ type void_record = {vr_void : t_void; vr_int : int}
 type void_unboxed_record = { vur_void : t_void } [@@unboxed];;
 
 [%%expect.type {|
+type t_any : any
+type t_value
+type t_imm : immediate
+type t_imm64 : immediate64
+type t_float64 : float64
+type t_void : void
+type t_any_mod_separable : any separable
+type t_value_or_null : value_or_null
+type void_variant = VV of t_void [@immediate_all_void_constructor]
+type void_record = { vr_void : t_void; vr_int : int; }
+type void_unboxed_record = { vur_void : t_void; } [@@unboxed]
 |}];;
 
 (******************************************************************)
@@ -26,12 +37,14 @@ module type S1 = sig
   val f : int -> t_any
 end;;
 [%%expect.type {|
+module type S1 = sig val f : int -> t_any end
 |}];;
 
 module type S1 = sig
   val f : t_any -> int
 end;;
 [%%expect.type {|
+module type S1 = sig val f : t_any -> int end
 |}];;
 
 module type S1 = sig
@@ -40,6 +53,7 @@ module type S1 = sig
   type ('a : any) s = 'a -> int constraint 'a = t
 end;;
 [%%expect.type {|
+module type S1 = sig type t : any type 'a s = 'a -> int constraint 'a = t end
 |}]
 
 module type S1 = sig
@@ -48,6 +62,7 @@ module type S1 = sig
   type ('a : any) s = int -> 'a constraint 'a = t
 end;;
 [%%expect.type {|
+module type S1 = sig type t : any type 'a s = int -> 'a constraint 'a = t end
 |}]
 
 module type S1 = sig
@@ -145,18 +160,21 @@ module type S = sig
 end;;
 
 [%%expect.type {|
+module type S = sig val f1 : t_value -> t_value val f2 : t_imm -> t_imm64 end
 |}];;
 
 module type S2 = sig
   val f : void_unboxed_record -> int
 end
 [%%expect.type {|
+module type S2 = sig val f : void_unboxed_record -> int end
 |}];;
 
 module type S2 = sig
   val f : int -> void_unboxed_record
 end
 [%%expect.type {|
+module type S2 = sig val f : int -> void_unboxed_record end
 |}];;
 
 module type S2 = sig
@@ -166,12 +184,14 @@ module type S2 = sig
   and r = t
 end;;
 [%%expect.type {|
+module type S2 = sig type t : void type s = r -> int and r = t end
 |}]
 
 module type S2 = sig
   val f : int -> t_void
 end;;
 [%%expect.type {|
+module type S2 = sig val f : int -> t_void end
 |}];;
 
 module type S = sig
@@ -180,18 +200,24 @@ module type S = sig
   type 'a s = 'a -> int constraint 'a = t
 end;;
 [%%expect.type {|
+module type S = sig type t : void type 'a s = 'a -> int constraint 'a = t end
 |}]
 
 module F2 (X : sig val x : t_void end) = struct
   let f () = X.x
 end;;
 [%%expect.type {|
+module F2 :
+  functor (X : sig val x : t_void end) -> sig val f : unit -> t_void end
 |}];;
 
 module F2 (X : sig val f : void_record -> unit end) = struct
   let g z = X.f { vr_void = z; vr_int = 42 }
 end;;
 [%%expect.type {|
+module F2 :
+  functor (X : sig val f : void_record -> unit end) ->
+    sig val g : t_void -> unit end
 |}];;
 
 (**************************************)
@@ -199,6 +225,7 @@ end;;
 type ('a : immediate) imm_id = 'a
 
 [%%expect.type {|
+type ('a : immediate) imm_id = 'a
 |}];;
 
 type my_int = int imm_id
@@ -206,6 +233,9 @@ let plus_3 (x : my_int) = x + 3
 let plus_3' (x : int imm_id) = x + 3;;
 
 [%%expect.type {|
+type my_int = int imm_id
+val plus_3 : my_int -> int
+val plus_3' : int imm_id -> int
 |}];;
 
 let string_id (x : string imm_id) = x;;
@@ -230,6 +260,9 @@ let id_for_imms (x : 'a imm_id) = x
 let three = id_for_imms 3
 let true_ = id_for_imms true;;
 [%%expect.type {|
+val id_for_imms : ('a : immediate). 'a imm_id -> 'a imm_id
+val three : int imm_id
+val true_ : bool imm_id
 |}]
 
 let not_helloworld = id_for_imms "hello world";;
@@ -294,6 +327,8 @@ type s4 = int t4
 and ('a : immediate) t4;;
 
 [%%expect.type {|
+type s4 = int t4
+and ('a : immediate) t4
 |}]
 
 type s4 = s5 t4
@@ -301,6 +336,9 @@ and ('a : immediate) t4
 and s5 = int;;
 
 [%%expect.type {|
+type s4 = s5 t4
+and ('a : immediate) t4
+and s5 = int
 |}]
 
 type s4 = s5 t4
@@ -326,11 +364,15 @@ Error:
 type ('a : any) t4 = 'a
 and s4 = string t4;;
 [%%expect.type {|
+type ('a : any) t4 = 'a
+and s4 = string t4
 |}];;
 
 type s4 = string t4
 and ('a : any) t4;;
 [%%expect.type {|
+type s4 = string t4
+and ('a : any) t4
 |}];;
 
 (************************************************************)
@@ -360,6 +402,8 @@ let id5 : 'a void5 -> 'a void5 = function
  * ;; *)
 
 [%%expect.type {|
+type ('a : void) void5 = Void5 of 'a [@immediate_all_void_constructor]
+val id5 : ('a : void). 'a void5 -> 'a void5
 |}];;
 
 (* disallowed attempts to use f5 and Void5 on non-voids *)
@@ -399,6 +443,7 @@ let g (x : 'a void5) =
   match x with
   | Void5 x -> x;;
 [%%expect.type {|
+val g : ('a : void). 'a void5 -> 'a
 |}]
 
 (****************************************)
@@ -406,11 +451,14 @@ let g (x : 'a void5) =
 type ('a : immediate) t6_imm = T6imm of 'a
 type ('a : value) t6_val = T6val of 'a;;
 [%%expect.type {|
+type ('a : immediate) t6_imm = T6imm of 'a
+type 'a t6_val = T6val of 'a
 |}];;
 
 let ignore_val6 : 'a . 'a -> unit =
   fun a -> let _ = T6val a in ();;
 [%%expect.type {|
+val ignore_val6 : 'a -> unit
 |}];;
 
 let ignore_imm6 : 'a . 'a -> unit =
@@ -473,6 +521,7 @@ Error: This type "int * int" should be an instance of type "('a : immediate)"
        the layout value non_float.
 |}]
 [%%expect.type {|
+type ('a : immediate) t7 = Foo7 of 'a
 |}]
 
 (**********************************************************)
@@ -574,12 +623,16 @@ module M9_1 = struct
   type foo1 = int * t_void * [ `Foo1 of int | `Bar1 of string ];;
 end
 [%%expect.type {|
+module M9_1 :
+  sig type foo1 = int * t_void * [ `Bar1 of string | `Foo1 of int ] end
 |}];;
 
 module M9_2 = struct
   type result = V of (string * void_unboxed_record) | I of int
 end;;
 [%%expect.type {|
+module M9_2 :
+  sig type result = V of (string * void_unboxed_record) | I of int end
 |}];;
 
 module M9_3 = struct
@@ -591,6 +644,13 @@ module M9_3 = struct
     | V t -> t, 27
 end;;
 [%%expect.type {|
+module M9_3 :
+  sig
+    type s =
+        V of void_unboxed_record [@immediate_all_void_constructor]
+      | I of int
+    val foo : s -> void_unboxed_record * int
+  end
 |}];;
 
 module M9_4 = struct
@@ -599,6 +659,7 @@ module M9_4 = struct
     | ({vur_void = _},i) -> i
 end;;
 [%%expect.type {|
+module M9_4 : sig val foo : void_unboxed_record * 'a -> 'a end
 |}];;
 
 module M9_5 = struct
@@ -623,12 +684,15 @@ module M9_6 = struct
   type 'a t = int * 'a constraint 'a = void_unboxed_record
 end;;
 [%%expect.type {|
+module M9_6 :
+  sig type 'a t = int * 'a constraint 'a = void_unboxed_record end
 |}];;
 
 module type S9_7 = sig
   val x : int * t_void
 end;;
 [%%expect.type {|
+module type S9_7 = sig val x : int * t_void end
 |}];;
 
 module M9_9 (X : sig
@@ -639,6 +703,7 @@ struct
   | _ -> 42
 end;;
 [%%expect.type {|
+module M9_9 : functor (X : sig val vr : void_record end) -> sig end
 |}];;
 
 (*************************************************)
@@ -779,6 +844,11 @@ module M11_3 = struct
   let foo o (A x) = o # usevoid x
 end;;
 [%%expect.type {|
+module M11_3 :
+  sig
+    type ('a : void) t = A of 'a [@immediate_all_void_constructor]
+    val foo : ('a : void) 'b. < usevoid : 'a -> 'b; .. > -> 'a t -> 'b
+  end
 |}];;
 
 module M11_4 = struct
@@ -848,6 +918,11 @@ Line 3, characters 11-12:
                ^
 Error: The types of variables bound by a 'let' in a class function
        must have layout value. Instead, v's type has layout void.
+
+Line 3, characters 11-12:
+3 |     let VV v = v in
+               ^
+Warning 26 [unused-var]: unused variable "v".
 |}]
 [%%expect.type {|
 |}];;
@@ -1028,10 +1103,12 @@ Error: The value "v" has type "('a : value)"
 (* option *)
 type t13 = t_void option;;
 [%%expect.type {|
+type t13 = t_void option
 |}];;
 
 let x13 (VV v) = Some v;;
 [%%expect.type {|
+val x13 : void_variant -> t_void option
 |}];;
 
 let x13 v =
@@ -1039,15 +1116,18 @@ let x13 v =
   | Some v -> VV v
   | None -> assert false
 [%%expect.type {|
+val x13 : t_void option -> void_variant
 |}];;
 
 (* list *)
 type t13 = t_void list;;
 [%%expect.type {|
+type t13 = t_void list
 |}];;
 
 let x13 (VV v) = [v];;
 [%%expect.type {|
+val x13 : void_variant -> t_void list
 |}];;
 
 let x13 v =
@@ -1055,23 +1135,33 @@ let x13 v =
   | [v] -> VV v
   | _ -> assert false
 [%%expect.type {|
+val x13 : t_void list -> void_variant
 |}];;
 
 (* array *)
 (* CR layouts v4: should work *)
 type t13 = t_void array;;
 [%%expect.type {|
+type t13 = t_void array
 |}];;
 
 let x13 (VV v) = [| v |];;
 [%%expect.type {|
+val x13 : void_variant -> t_void array
 |}];;
 
 let x13 v =
   match v with
   | [| v |] -> VV v
   | _ -> assert false
+[%%expect.error {|
+Line 2, characters 8-9:
+2 |   match v with
+            ^
+Error: Types whose layout contains [void] are not yet supported in arrays.
+|}]
 [%%expect.type {|
+val x13 : t_void array -> void_variant
 |}];;
 
 (****************************************************************************)
@@ -1079,6 +1169,8 @@ let x13 v =
 type t14 = foo14 list
 and foo14 = string;;
 [%%expect.type {|
+type t14 = foo14 list
+and foo14 = string
 |}];;
 
 (* Needed for testing because [list] now takes an [any] parameter *)
@@ -1097,6 +1189,7 @@ Error:
          because of the definition of value_list at line 1, characters 0-46.
 |}]
 [%%expect.type {|
+type ('a : value_or_null) value_list = 'a list
 |}];;
 
 (****************************************************)
@@ -1106,6 +1199,8 @@ Error:
 type ('a : void) t15
 type ('a, 'b) foo15 = ('a as 'b) t15 -> 'b t15;;
 [%%expect.type {|
+type ('a : void) t15
+type ('a : void, 'b) foo15 = 'a t15 -> 'a t15 constraint 'b = 'a
 |}]
 
 (********************************************************)
@@ -1114,6 +1209,8 @@ type 'a t_void_16 : void
 
 type t_16 = T_16 : 'a t_void_16 -> t_16 [@@unboxed];;
 [%%expect.type {|
+type 'a t_void_16 : void
+type t_16 = T_16 : 'a t_void_16 -> t_16 [@@unboxed]
 |}];;
 
 (**************************************************************************)
@@ -1124,6 +1221,8 @@ type 'a t17 = 'a list
 type s17 = { lbl : s17 t17 } [@@unboxed];;
 
 [%%expect.type {|
+type 'a t17 = 'a list
+type s17 = { lbl : s17 t17; } [@@unboxed]
 |}];;
 
 (*****************************************)
@@ -1138,6 +1237,9 @@ let id18 (x : 'a t18) = x
 let f18 : 'a . 'a -> 'a = fun x -> id18 x;;
 
 [%%expect.type {|
+type 'a t18 = 'a
+val id18 : 'a t18 -> 'a t18
+val f18 : 'a -> 'a
 |}];;
 
 (********************************)
@@ -1147,6 +1249,7 @@ let f19 () =
   let _y = (x :> t_void) in
   ();;
 [%%expect.type {|
+val f19 : unit -> unit
 |}];;
 
 (********************************************)
@@ -1159,6 +1262,7 @@ let f20 () =
   in
   ();;
 [%%expect.type {|
+val f20 : unit -> unit
 |}];;
 
 (**********************************)
@@ -1173,11 +1277,13 @@ let f21 () =
   in
   ();;
 [%%expect.type {|
+module type M21 = sig end
+val f21 : unit -> unit
 |}];;
 
 (***************************************************************)
 (* Test 22: approx_type catch-all can't be restricted to value *)
-type t_void : void
+type t_void' : void
 
 type ('a : void) r = { x : int; y : 'a }
 
@@ -1185,21 +1291,11 @@ let f () =
   let rec g { x = x ; y = y } : _ r = g { x; y } in
   g (failwith "foo");;
 [%%expect.error {|
-Line 1, characters 0-18:
-1 | type t_void : void
-    ^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t_void/2" by "t_void/1".
-Line 6, characters 0-19:
-6 | type t_void  : void
-    ^^^^^^^^^^^^^^^^^^^
-  Type "t_void/2" came from this include.
-Lines 1-3, characters 0-3:
-1 | module type S2 = sig
-2 |   val f : int -> t_void
-3 | end..
-  The module type "S2" has no valid type if "t_void/2" is shadowed.
 |}]
 [%%expect.type {|
+type t_void' : void
+type ('a : void) r = { x : int; y : 'a; }
+val f : ('a : void). unit -> 'a r
 |}];;
 
 (********************************************************************)
@@ -1234,6 +1330,8 @@ Error: This pattern matches values of type "(M.t_void, M.t_void) eq"
          because of the definition of t_imm at line 5, characters 2-24.
 |}]
 [%%expect.type {|
+type (_ : any, _ : any) eq = Refl : ('a : any). ('a, 'a) eq
+module M : sig type t_void : void type t_imm : immediate end
 |}]
 
 (*****************************************************)
@@ -1244,32 +1342,37 @@ type 'a t2_void : void
 let f (x : 'a. 'a t2_void) = x
 
 [%%expect.type {|
+type 'a t2_void : void
+val f : ('a. 'a t2_void) -> 'b t2_void
 |}]
 
 (**************************************************)
 (* Test 25: Optional parameter with exotic layout *)
 
-let f (x : t_void) =
+let f (x : t_void') =
   let _g ?(x2 = x) () = () in
   ()
 
 [%%expect.type {|
+val f : t_void' -> unit
 |}]
 
 (*********************************************************)
 (* Test 26: Inferring an application to an exotic layout *)
 
-let g f (x : t_void) : t_void = f x
+let g f (x : t_void') : t_void' = f x
 
 [%%expect.type {|
+val g : (t_void' -> t_void') -> t_void' -> t_void'
 |}]
 
 (******************************************)
 (* Test 27: Exotic layouts in approx_type *)
 
-let rec f : _ -> _ = fun (x : t_void) -> x
+let rec f : _ -> _ = fun (x : t_void') -> x
 
 [%%expect.type {|
+val f : t_void' -> t_void'
 |}]
 
 (**********************************************)
@@ -1280,13 +1383,15 @@ let rec f : _ -> _ = fun (x : t_void) -> x
    properly supported, they don't need to be recursive anymore. *)
 
 (* 28.1: non-value letop arg *)
-let rec ( let* ) (x : t_void) f = ()
+let rec ( let* ) (x : t_void') f = ()
 
 and q () =
   let* x = assert false in
   ()
 
 [%%expect.type {|
+val ( let* ) : t_void' -> ('a -> unit) -> unit
+val q : unit -> unit
 |}]
 
 let ( let* ) (x : t_float64) f = ()
@@ -1296,16 +1401,20 @@ let q () =
   ()
 
 [%%expect.type {|
+val ( let* ) : t_float64 -> 'a -> unit
+val q : unit -> unit
 |}]
 
 (* 28.2: non-value letop binder arg without and *)
-let rec ( let* ) x (f : t_void -> _) = ()
+let rec ( let* ) x (f : t_void' -> _) = ()
 
 and q () =
   let* x = assert false in
   ()
 
 [%%expect.type {|
+val ( let* ) : 'a -> (t_void' -> unit) -> unit
+val q : unit -> unit
 |}]
 
 let ( let* ) x (f : t_float64 -> _) = ()
@@ -1315,16 +1424,20 @@ let q () =
   ()
 
 [%%expect.type {|
+val ( let* ) : 'a ('b : any). 'a -> (t_float64 -> 'b) -> unit
+val q : unit -> unit
 |}]
 
 (* 28.3: non-value letop binder result *)
-let rec ( let* ) x (f : _ -> t_void) = ()
+let rec ( let* ) x (f : _ -> t_void') = ()
 
 and q () =
   let* x = assert false in
   assert false
 
 [%%expect.type {|
+val ( let* ) : 'a -> ('b -> t_void') -> unit
+val q : unit -> unit
 |}]
 
 let ( let* ) x (f : _ -> t_float64) = ()
@@ -1334,16 +1447,20 @@ let q () =
   assert false
 
 [%%expect.type {|
+val ( let* ) : 'a ('b : any). 'a -> ('b -> t_float64) -> unit
+val q : unit -> unit
 |}]
 
 (* 28.4: non-value letop result *)
-let rec ( let* ) x f : t_void = assert false
+let rec ( let* ) x f : t_void' = assert false
 
 and q () =
   let* x = 5 in
   ()
 
 [%%expect.type {|
+val ( let* ) : int -> ('a -> unit) -> t_void'
+val q : unit -> t_void'
 |}]
 
 let ( let* ) x f : t_float64 = assert false
@@ -1353,11 +1470,13 @@ let q () =
   ()
 
 [%%expect.type {|
+val ( let* ) : 'a -> 'b -> t_float64
+val q : unit -> t_float64
 |}]
 
 (* 28.5: non-value andop second arg *)
 let rec ( let* ) x f = ()
-and ( and* ) x1 (x2 : t_void) = ()
+and ( and* ) x1 (x2 : t_void') = ()
 and q () =
     let* x = 5
     and* y = assert false
@@ -1365,6 +1484,9 @@ and q () =
     ()
 
 [%%expect.type {|
+val ( let* ) : unit -> ('a * 'b -> unit) -> unit
+val ( and* ) : int -> t_void' -> unit
+val q : unit -> unit
 |}]
 
 let ( let* ) x f = ()
@@ -1376,11 +1498,14 @@ let q () =
     ()
 
 [%%expect.type {|
+val ( let* ) : 'a -> 'b -> unit
+val ( and* ) : 'a -> t_float64 -> unit
+val q : unit -> unit
 |}]
 
 (* 28.5: non-value andop first arg *)
 let rec ( let* ) x f = ()
-and ( and* ) (x1 : t_void) x2 = ()
+and ( and* ) (x1 : t_void') x2 = ()
 and q () =
     let* x = assert false
     and* y = 5
@@ -1388,6 +1513,9 @@ and q () =
     ()
 
 [%%expect.type {|
+val ( let* ) : unit -> ('a * 'b -> unit) -> unit
+val ( and* ) : t_void' -> int -> unit
+val q : unit -> unit
 |}]
 
 let ( let* ) x f = ()
@@ -1399,11 +1527,14 @@ let q () =
     ()
 
 [%%expect.type {|
+val ( let* ) : 'a -> 'b -> unit
+val ( and* ) : t_float64 -> 'a -> unit
+val q : unit -> unit
 |}]
 
 (* 28.6: non-value andop result *)
 let rec ( let* ) x f = ()
-and ( and* ) x1 x2 : t_void = assert false
+and ( and* ) x1 x2 : t_void' = assert false
 and q () =
     let* x = 5
     and* y = 5
@@ -1411,6 +1542,9 @@ and q () =
     ()
 
 [%%expect.type {|
+val ( let* ) : t_void' -> ('a * 'b -> unit) -> unit
+val ( and* ) : int -> int -> t_void'
+val q : unit -> unit
 |}]
 
 let ( let* ) (x : (_ : float64))  f = ()
@@ -1422,18 +1556,24 @@ let q () =
     ()
 
 [%%expect.type {|
+val ( let* ) : ('a : float64) 'b. 'a -> 'b -> unit
+val ( and* ) : 'a -> 'b -> t_float64
+val q : unit -> unit
 |}]
 
 (* 28.7: non-value letop binder arg with and *)
 let rec ( let* ) x f = ()
 and ( and* ) x1 x2 = assert false
 and q () =
-    let* x : t_void = assert false
+    let* x : t_void' = assert false
     and* y = 5
     in
     ()
 
 [%%expect.type {|
+val ( let* ) : 'a -> (t_void' * 'b -> unit) -> unit
+val ( and* ) : 'a -> int -> 'b
+val q : unit -> unit
 |}]
 
 let ( let* ) x f = ()
@@ -1445,6 +1585,9 @@ let q () =
     ()
 
 [%%expect.type {|
+val ( let* ) : 'a -> 'b -> unit
+val ( and* ) : 'a -> 'b -> 'c
+val q : unit -> unit
 |}]
 
 
@@ -1457,7 +1600,7 @@ let q () =
 *)
 module _ = struct
   external eq : 'a -> 'a -> bool = "%equal"
-  let mk_void () : t_void = assert false
+  let mk_void () : t_void' = assert false
   let x () = eq (mk_void ()) (mk_void ())
 end
 
@@ -1465,11 +1608,11 @@ end
 Line 4, characters 16-28:
 4 |   let x () = eq (mk_void ()) (mk_void ())
                     ^^^^^^^^^^^^
-Error: This expression has type "t_void" but an expression was expected of type
-         "('a : value)"
-       The layout of t_void is void
-         because of the definition of t_void at line 1, characters 0-18.
-       But the layout of t_void must be a value layout
+Error: This expression has type "t_void'"
+       but an expression was expected of type "('a : value)"
+       The layout of t_void' is void
+         because of the definition of t_void' at line 1, characters 0-19.
+       But the layout of t_void' must be a value layout
          because of the definition of eq at line 2, characters 2-43.
 |}]
 [%%expect.type {|
@@ -1489,18 +1632,18 @@ module _ = struct
     let f x = x
   end
 
-  let g (x : t_void) = M.f x
+  let g (x : t_void') = M.f x
 end
 
 [%%expect.error {|
-Line 8, characters 27-28:
-8 |   let g (x : t_void) = M.f x
-                               ^
-Error: The value "x" has type "t_void" but an expression was expected of type
+Line 8, characters 28-29:
+8 |   let g (x : t_void') = M.f x
+                                ^
+Error: The value "x" has type "t_void'" but an expression was expected of type
          "('a : value)"
-       The layout of t_void is void
-         because of the definition of t_void at line 1, characters 0-18.
-       But the layout of t_void must be a value layout
+       The layout of t_void' is void
+         because of the definition of t_void' at line 1, characters 0-19.
+       But the layout of t_void' must be a value layout
          because of the definition of f at line 3, characters 4-20.
 |}]
 [%%expect.type {|
@@ -1514,6 +1657,8 @@ type ('a : void) poly_var = [`A of int * 'a | `B]
 let f #poly_var = "hello"
 
 [%%expect.type {|
+type ('a : void) poly_var = [ `A of int * 'a | `B ]
+val f : [< 'a poly_var ] -> string
 |}]
 
 (* CR layouts bug: this should be accepted (or maybe we should reject
@@ -1524,17 +1669,17 @@ let f #poly_var = "hello"
 (*********************************************************)
 (* Test 32: Polymorphic variant constructors take values *)
 
-let f _ = `Mk (assert false : t_void)
+let f _ = `Mk (assert false : t_void')
 
 [%%expect.error {|
-Line 1, characters 14-37:
-1 | let f _ = `Mk (assert false : t_void)
-                  ^^^^^^^^^^^^^^^^^^^^^^^
-Error: This expression has type "t_void" but an expression was expected of type
-         "('a : value_or_null)"
-       The layout of t_void is void
-         because of the definition of t_void at line 1, characters 0-18.
-       But the layout of t_void must be a value layout
+Line 1, characters 14-38:
+1 | let f _ = `Mk (assert false : t_void')
+                  ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "t_void'"
+       but an expression was expected of type "('a : value_or_null)"
+       The layout of t_void' is void
+         because of the definition of t_void' at line 1, characters 0-19.
+       But the layout of t_void' must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}]
 [%%expect.type {|
@@ -1583,6 +1728,7 @@ Error:
        the layout value non_float.
 |}]
 [%%expect.type {|
+type ('a : immediate) t35 = 'a
 |}]
 
 (**************************************************)

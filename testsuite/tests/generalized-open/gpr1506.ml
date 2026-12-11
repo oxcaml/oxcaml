@@ -5,6 +5,7 @@
 
 type t = A
 [%%expect.type {|
+type t = A
 |}]
 
 module M = struct
@@ -12,6 +13,7 @@ module M = struct
     type t = B of t * t' | C
 end
 [%%expect.type {|
+module M : sig type t = B of t/1 * t/2 | C end
 |}]
 
 (* test *)
@@ -20,6 +22,7 @@ include struct
   let test = B (B (C, A), A)
 end
 [%%expect.type {|
+val test : M.t
 |}]
 
 include struct
@@ -28,6 +31,8 @@ include struct
   let g y = aux 3 y
 end
 [%%expect.type {|
+val f : int -> int
+val g : int -> int
 |}];;
 
 include struct
@@ -38,6 +43,7 @@ include struct
     match run() with exception Interrupt -> () | _ -> assert false
 end
 [%%expect.type {|
+val run : unit -> 'a
 |}];;
 
 (* It was decided to not allow this anymore. *)
@@ -214,12 +220,16 @@ module type S = sig
   type s = int
 end
 [%%expect.type {|
+module type S = sig type s = int end
 |}]
 
 module type T = sig type s = int end
 module F(X:S) : T = X
 module G(X:T) : S = X
 [%%expect.type {|
+module type T = sig type s = int end
+module F : functor (X : S) -> T
+module G : functor (X : T) -> S
 |}]
 
 module Counter : sig val inc : unit -> unit val current : unit -> int val z : int val zz : int end = struct
@@ -271,6 +281,13 @@ module Counter : sig val inc : unit -> unit val current : unit -> int val z : in
   let current () = !counter
 end
 [%%expect.type {|
+module Counter :
+  sig
+    val inc : unit -> unit
+    val current : unit -> int
+    val z : int
+    val zz : int
+  end
 |}]
 
 let () = begin
@@ -303,9 +320,10 @@ module N = struct
     assert(y = 1)
 end
 [%%expect.type {|
+module N : sig end
 |}]
 
-module M = struct
+module M' = struct
   open struct
     open struct
       module type S = sig
@@ -318,30 +336,9 @@ module M = struct
   end
 end
 [%%expect.error {|
-Lines 1-12, characters 0-3:
- 1 | module M = struct
- 2 |   open struct
- 3 |     open struct
- 4 |       module type S = sig
- 5 |         (* It was decided to not allow this anymore *)
-...
- 9 |       module M : S = struct let x = 1 end
-10 |     end
-11 |   end
-12 | end
-Error: Illegal shadowing of included module "M/2" by "M/1".
-Lines 1-4, characters 0-3:
-1 | module M = struct
-2 |     open struct type t' = t end
-3 |     type t = B of t * t' | C
-4 | end
-  Module "M/2" came from this include.
-Line 3, characters 6-10:
-3 |   let test = B (B (C, A), A)
-          ^^^^
-  The value "test" has no valid type if "M/2" is shadowed.
 |}]
 [%%expect.type {|
+module M' : sig end
 |}]
 
 (* It was decided to not allow this anymore *)
@@ -361,6 +358,7 @@ Error: The module identifier M#32 cannot be eliminated from val x : M#32.t
 
 let x = let open struct open struct let y = 1 end let x = y + 1 end in x
 [%%expect.type {|
+val x : int
 |}]
 
 let y =
@@ -369,6 +367,7 @@ let y =
   in x
 
 [%%expect.type {|
+val y : int
 |}]
 
 let x = let open struct type t = T end in T
@@ -398,6 +397,11 @@ end
 let print_list_of_int = let open Print_list(Print_int) in print
 
 [%%expect.type {|
+module type Print = sig type t val print : t -> unit end
+module Print_int : sig type t = int val print : t -> unit end
+module Print_list :
+  functor (P : Print) -> sig type t = P.t list val print : t -> unit end
+val print_list_of_int : Print_int.t list -> unit
 |}]
 
 let f () = let open functor(X: sig end) -> struct end in ();;

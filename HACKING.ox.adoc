@@ -82,6 +82,12 @@ The test's ocamltest `flags` are passed to oxpect, as to `ocamlopt`. Reports
 that belong to no item, such as syntax errors, are printed on stderr and make
 the test fail. See `testsuite/tests/oxpect` for examples.
 
+Each item is compiled as `include struct ... end`, so redefining a type (or
+module, module type or kind) that an earlier item's value or type uses, as in
+`type t = A  let f (x : t) = x  type t = B`, gives "Illegal shadowing of
+included type" and empties every `[%%expect.type]` in the file. Rename one of
+them.
+
 ## Debugging
 
 We make several custom printers available so that we can print more values in

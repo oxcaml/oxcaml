@@ -16,6 +16,13 @@ end;;
 module F(X:sig end) = struct type u = .. type t += Gamma type u += Gamme end;;
 module X = struct end;;
 [%%expect.type {|
+type t = ..
+type t += Alpha | Aleph
+module M : sig type w = .. type w += Alpha | Beta type t += Beth end
+module F :
+  functor (X : sig end) ->
+    sig type u = .. type t += Gamma type u += Gamme end
+module X : sig end
 |}]
 
 let x: t = Alph;;
@@ -64,6 +71,7 @@ Error: This variant expression is expected to have type "t"
        There is no constructor "Gamm" within type "t"
 |}]
 [%%expect.type {|
+module N : sig type u = F(X).u = .. type t += Gamma type u += Gamme end
 |}];;
 
 raise Not_Found;;
@@ -101,6 +109,14 @@ Error: This variant expression is expected to have type "r"
        There is no constructor "Foo" within type "r"
 |}]
 [%%expect.type {|
+type r = ..
+module M :
+  sig
+    type t = r = ..
+    type s = t = ..
+    module N : sig type u = s = .. type u += Foo end
+  end
+type exn += Foo
 |}]
 
 (** Closed open extensible type support *)
@@ -116,10 +132,13 @@ open M;;
 
 type exn += Aleph ;;
 [%%expect.type {|
+module M : sig type t = private .. type t += Aleph end
+type exn += Aleph
 |}]
 
 let x : t = Aleph;;
 [%%expect.type {|
+val x : t
 |}]
 
 module F(X: sig type t = .. end ) = struct type X.t+= Beth end
@@ -135,6 +154,10 @@ Error: This variant expression is expected to have type "X.t"
        There is no constructor "Beth" within type "X.t"
 |}]
 [%%expect.type {|
+module F : functor (X : sig type t = .. end) -> sig type X.t += Beth end
+module X : sig type t = .. end
+module FX : sig type X.t += Beth end
+type exn += Beth
 |}]
 
 (** Aliasing *)
@@ -153,6 +176,9 @@ Error: This variant expression is expected to have type "P.p"
 Hint:             Did you mean "Alpha"?
 |}]
 [%%expect.type {|
+type x = ..
+type x += Alpha
+module P : sig type p = x end
 |}]
 
 module M = struct type t = .. type t += T end
@@ -166,30 +192,25 @@ Error: This variant expression is expected to have type "N.s"
        There is no constructor "T" within type "M.t"
 |}]
 [%%expect.type {|
+module M : sig type t = .. type t += T end
+module N : sig type s = M.t end
 |}]
 
 (** Pattern matching *)
-type x = ..
-type x += A | B
+type x' = ..
+type x' += A | B
 type u = A | B
 module M = struct type y = .. type y+= A|B end
 open M
-let f: x -> int = function A -> 1 | B -> 2 | _ -> 0;;
+let f: x' -> int = function A -> 1 | B -> 2 | _ -> 0;;
 [%%expect.error {|
-Line 1, characters 0-11:
-1 | type x = ..
-    ^^^^^^^^^^^
-Error: Illegal shadowing of included type "x/2" by "x/1".
-Line 3, characters 0-11:
-3 | type x = ..
-    ^^^^^^^^^^^
-  Type "x/2" came from this include.
-Line 4, characters 10-15:
-4 | type x += Alpha
-              ^^^^^
-  The extension constructor "Alpha" has no valid type if "x/2" is shadowed.
 |}]
 [%%expect.type {|
+type x' = ..
+type x' += A | B
+type u = A | B
+module M : sig type y = .. type y += A | B  end
+val f : x' -> int
 |}]
 
 (** Local exception *)
@@ -213,23 +234,27 @@ let x =
   let open M in
   (Local:exn);;
 [%%expect.type {|
+val x : exn
 |}]
 
 (** Path capture *)
 module M = struct type t = .. type t += T end
 open M
 let f = (=) M.T
-module M = struct type t = .. type t += S end
-open M
+module M' = struct type t = .. type t += S end
+open M'
 let y = f T ;;
 [%%expect.error {|
 Line 6, characters 10-11:
 6 | let y = f T ;;
               ^
-Error: This variant expression is expected to have type "M/2.t"
-       There is no constructor "T" within type "M/2.t"
+Error: This variant expression is expected to have type "M.t"
+       There is no constructor "T" within type "M.t"
 |}]
 [%%expect.type {|
+module M : sig type t = .. type t += T end
+val f : M.t -> bool
+module M' : sig type t = .. type t += S end
 |}]
 
 (** Amniguity warning *)
@@ -237,20 +262,30 @@ Error: This variant expression is expected to have type "M/2.t"
 type a = Unique
 type t = ..
 type t += Unique
-module M = struct type s = .. type s+= Unique end open M
+module M'' = struct type s = .. type s+= Unique end open M''
 type b = Unique
 let x = Unique;;
 [%%expect.type {|
+type a = Unique
+type t = ..
+type t += Unique
+module M'' : sig type s = .. type s += Unique end
+type b = Unique
+val x : b
 |}]
 
 (* Optional argument defaults *)
-module M = struct
+module M_3 = struct
   type t = A | B
 end;;
 
-let f1 ?(x : M.t = A) () = ();;
-let f2 ?x:(_ : M.t = A) () = ();;
-let f3 ?x:((_ : M.t) = A) () = ();;
+let f1 ?(x : M_3.t = A) () = ();;
+let f2 ?x:(_ : M_3.t = A) () = ();;
+let f3 ?x:((_ : M_3.t) = A) () = ();;
 
 [%%expect.type {|
+module M_3 : sig type t = A | B end
+val f1 : ?x:M_3.t -> unit -> unit
+val f2 : ?x:M_3.t -> unit -> unit
+val f3 : ?x:M_3.t -> unit -> unit
 |}]

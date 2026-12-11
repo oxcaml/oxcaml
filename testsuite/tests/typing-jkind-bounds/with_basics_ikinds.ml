@@ -11,6 +11,13 @@ let use_many : 'a @ many -> unit = fun _ -> ()
 type ('a : value mod contended) require_contended
 type ('a : value mod portable) require_portable
 [%%expect.type {|
+val use_global : 'a -> unit
+val use_unique : 'a @ unique -> unit
+val use_uncontended : 'a -> unit
+val use_portable : 'a @ portable -> unit
+val use_many : 'a -> unit
+type ('a : value mod contended) require_contended
+type ('a : value mod portable) require_portable
 |}]
 
 (**********************************************)
@@ -21,6 +28,7 @@ let foo (t : int option @ contended nonportable once) =
     use_portable t;
     use_many t
 [%%expect.type {|
+val foo : int option @ once contended -> unit
 |}]
 
 let foo (t : int option @ local) =
@@ -51,6 +59,7 @@ Error: This value is "aliased" but is expected to be "unique".
 let foo (t : ('a -> 'a) option @ contended) =
   use_uncontended t
 [%%expect.type {|
+val foo : ('a : any). ('a -> 'a) option @ contended -> unit
 |}]
 
 let foo (t : ('a -> 'a) option @ nonportable) =
@@ -116,6 +125,7 @@ let foo (t : int ref option @ nonportable once) =
     use_portable t;
     use_many t
 [%%expect.type {|
+val foo : int ref option @ once -> unit
 |}]
 
 let foo (t : int ref option @ local) =
@@ -269,6 +279,7 @@ let foo (type a : value mod contended portable)
   use_portable t
 
 [%%expect.type {|
+val foo : ('a : value mod portable contended). 'a option @ contended -> unit
 |}]
 
 let foo (t : ('a : value mod contended portable) option @ contended nonportable) =
@@ -277,6 +288,7 @@ let foo (t : ('a : value mod contended portable) option @ contended nonportable)
 
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
+val foo : ('a : value mod portable contended). 'a option @ contended -> unit
 |}]
 
 let foo (type a : value mod contended portable) (t : a option @ once) =
@@ -323,6 +335,7 @@ let foo (t : int list @ contended nonportable once) =
     use_portable t;
     use_many t
 [%%expect.type {|
+val foo : int list @ once contended -> unit
 |}]
 
 let foo (t : int list @ local) =
@@ -353,6 +366,7 @@ Error: This value is "aliased" but is expected to be "unique".
 let foo (t : ('a -> 'a) list @ contended) =
   use_uncontended t
 [%%expect.type {|
+val foo : ('a : any). ('a -> 'a) list @ contended -> unit
 |}]
 
 let foo (t : ('a -> 'a) list @ nonportable) =
@@ -418,6 +432,7 @@ let foo (t : int ref list @ nonportable once) =
     use_portable t;
     use_many t
 [%%expect.type {|
+val foo : int ref list @ once -> unit
 |}]
 
 let foo (t : int ref list @ local) =
@@ -571,6 +586,7 @@ let foo (type a : value mod contended portable)
   use_portable t
 
 [%%expect.type {|
+val foo : ('a : value mod portable contended). 'a list @ contended -> unit
 |}]
 
 let foo (type a : value mod contended portable) (t : a list @ once) =
@@ -615,10 +631,12 @@ Error: This value is "aliased" but is expected to be "unique".
 (* user syntax *)
 type 'a t : immutable_data with 'a = { x : 'a }
 [%%expect.type {|
+type 'a t = { x : 'a; }
 |}]
 
 type 'a t : immutable_data with 'a = Foo of 'a
 [%%expect.type {|
+type 'a t = Foo of 'a
 |}]
 
 type t : immutable_data = { x : int }
@@ -626,6 +644,10 @@ type ('a : immutable_data) t : immutable_data = { x : 'a }
 type ('a : immutable_data, 'b : immutable_data) t : immutable_data = { x : 'a; y : 'b }
 type t : mutable_data = { mutable x : int }
 [%%expect.type {|
+type t = { x : int; }
+type ('a : immutable_data) t = { x : 'a; }
+type ('a : immutable_data, 'b : immutable_data) t = { x : 'a; y : 'b; }
+type t = { mutable x : int; }
 |}]
 
 type t : immutable_data = { mutable x : int}
@@ -667,6 +689,7 @@ Error: This type definition does not satisfy its kind annotation
        because u is not mod contended.
 |}]
 [%%expect.type {|
+type u = int ref
 |}]
 
 (* The same offending type occurs twice. *)
@@ -699,6 +722,7 @@ Error: This type definition does not satisfy its kind annotation
        because 'a is not mod forkable unyielding many stateless immutable.
 |}]
 [%%expect.type {|
+type 'a u : immutable_data with 'a
 |}]
 
 (* A residual for a type-constructor occurrence covers only the
@@ -717,6 +741,7 @@ Error: This type definition does not satisfy its kind annotation
        - 'a is not mod portable
 |}]
 [%%expect.type {|
+type 'a w = { mutable x : int; y : 'a; }
 |}]
 
 type t : value mod contended
@@ -733,6 +758,8 @@ Error: This type definition does not satisfy its kind annotation
        - b is not mod portable
 |}]
 [%%expect.type {|
+type t : value mod contended
+type 'a b = Foo of t * 'a
 |}]
 
 type t : value mod contended
@@ -749,6 +776,8 @@ Error: This type definition does not satisfy its kind annotation
        - 'a is not mod contended
 |}]
 [%%expect.type {|
+type t : value mod contended
+type 'a b = Foo of (t * 'a) | Next of 'a b
 |}]
 
 (* Same as above with ['a := int]: even with a fully-crossing parameter,
@@ -765,6 +794,8 @@ Error: This type definition does not satisfy its kind annotation
        because b is not mod portable.
 |}]
 [%%expect.type {|
+type t : value mod contended
+type 'a b = Foo of (t * 'a) | Next of 'a b
 |}]
 
 type bad : value
@@ -778,6 +809,7 @@ Error: This type definition does not satisfy its kind annotation
        because ref is not mod contended.
 |}]
 [%%expect.type {|
+type bad
 |}]
 
 type t : value mod contended
@@ -794,6 +826,8 @@ Error: This type definition does not satisfy its kind annotation
        - ref is not mod contended
 |}]
 [%%expect.type {|
+type t : value mod contended
+type 'a b = Foo of t * 'a
 |}]
 
 (* Ancestor and descendant requirements can differ in VALUE on the same
@@ -816,6 +850,8 @@ Error: This type definition does not satisfy its kind annotation
        - bad is not mod portable
 |}]
 [%%expect.type {|
+type 'a outer : value mod shareable with 'a
+type bad
 |}]
 
 (* Same on the contention diamond. *)
@@ -833,6 +869,8 @@ Error: This type definition does not satisfy its kind annotation
        - bad is not mod contended
 |}]
 [%%expect.type {|
+type 'a outer : value mod shared with 'a
+type bad
 |}]
 
 (* Two enclosing subjects on one path with incomparable requirements
@@ -855,6 +893,9 @@ Error: This type definition does not satisfy its kind annotation
        - bad is not mod portable
 |}]
 [%%expect.type {|
+type 'a o1 : value mod shareable with 'a
+type 'a o2 : value mod corruptible with 'a
+type bad
 |}]
 
 (* A strictly stronger enclosing requirement suppresses a weaker nested
@@ -871,6 +912,8 @@ Error: This type definition does not satisfy its kind annotation
        because outer is not mod portable.
 |}]
 [%%expect.type {|
+type 'a outer
+type bad : value mod shareable
 |}]
 
 (* Partial per-axis coverage: the enclosing subject covers the nested
@@ -890,6 +933,8 @@ Error: This type definition does not satisfy its kind annotation
        - bad is not mod portable
 |}]
 [%%expect.type {|
+type 'a outer : value mod shareable with 'a
+type bad
 |}]
 
 (* A self-recursive declaration does not list itself as a cause; only
@@ -953,6 +998,8 @@ Error: This type definition does not satisfy its kind annotation
        - outer is not mod external64
 |}]
 [%%expect.type {|
+type 'a outer
+type bad
 |}]
 
 (* Chain-3 entailment where the enclosing subject does not report the
@@ -972,6 +1019,8 @@ Error: This type definition does not satisfy its kind annotation
        - bad2 is not mod external64
 |}]
 [%%expect.type {|
+type 'a outer2 : value mod external64 with 'a
+type bad2
 |}]
 
 (* GADTs: only the offending constructor's payload is reported. *)
@@ -1046,39 +1095,31 @@ Error: This type definition does not satisfy its kind annotation
 
 (* This requires fuel-per-type-head in [Jkind.Bound.reduce_baggage] to cut off
    *)
-type 'a t = Leaf of 'a | Node of ('a * 'a) t
+type 'a t' = Leaf of 'a | Node of ('a * 'a) t'
 
-let rec depth : 'a. 'a t -> _ = function
+let rec depth : 'a. 'a t' -> _ = function
   | Leaf _ -> 1
   | Node x -> 1 + depth x
 
 [%%expect.type {|
+type 'a t' = Leaf of 'a | Node of ('a * 'a) t'
+val depth : 'a t' -> int
 |}]
 
 (*************************)
 (* TEST: gadt refinement *)
 
 type 'a contended_with : value mod contended with 'a
-type _ t =
-  | Foo : ('a : value mod contended) t
+type _ t'' =
+  | Foo : ('a : value mod contended) t''
 [%%expect.error {|
-Lines 2-3, characters 0-38:
-2 | type _ t =
-3 |   | Foo : ('a : value mod contended) t
-Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 1, characters 0-44:
-1 | type 'a t = Leaf of 'a | Node of ('a * 'a) t
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 3, characters 8-13:
-3 | let rec depth : 'a. 'a t -> _ = function
-            ^^^^^
-  The value "depth" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
+type 'a contended_with : value mod contended with 'a
+type _ t'' = Foo : ('a : value mod contended). 'a t''
 |}]
 
-let f (type a) (t : a t) (x : a contended_with @ contended) : _ @ uncontended =
+let f (type a) (t : a t'') (x : a contended_with @ contended) : _ @ uncontended =
   match t with
   | _ -> x
 [%%expect.error {|
@@ -1091,10 +1132,11 @@ Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
 
-let f (type a) (t : a t) (x : a contended_with @ contended) : _ @ uncontended =
+let f (type a) (t : a t'') (x : a contended_with @ contended) : _ @ uncontended =
   match t with
   | Foo -> x
 [%%expect.type {|
+val f : 'a t'' -> 'a contended_with @ contended -> 'a contended_with
 |}]
 
 (**************************************)
@@ -1106,11 +1148,15 @@ end = struct
   type t : immutable_data with T.t
 end
 [%%expect.type {|
+module F :
+  functor (T : sig type t end) -> sig type t : immutable_data with T.t end
 |}]
 
 module Immutable = F(struct type t : immutable_data end)
 type t : immutable_data = Immutable.t
 [%%expect.type {|
+module Immutable : sig type t : immutable_data end
+type t = Immutable.t
 |}]
 
 module Value = F(struct type t end)
@@ -1125,6 +1171,7 @@ Error: The kind of type "Value.t" is value non_float
          because of the definition of t at line 2, characters 0-33.
 |}]
 [%%expect.type {|
+module Value : sig type t : value non_float end
 |}]
 
 (************************)
@@ -1133,10 +1180,12 @@ Error: The kind of type "Value.t" is value non_float
 (*********************)
 type t : value mod contended with int
 [%%expect.type {|
+type t : value mod contended
 |}]
 
 type t_test = t require_contended
 [%%expect.type {|
+type t_test = t require_contended
 |}]
 
 type t_test = t require_portable
@@ -1155,6 +1204,7 @@ Error: This type "t" should be an instance of type "('a : value mod portable)"
 
 let foo (t : t @ contended) = use_uncontended t
 [%%expect.type {|
+val foo : t @ contended -> unit
 |}]
 
 let foo (t : t @ nonportable) = use_portable t
@@ -1170,10 +1220,12 @@ Error: This value is "nonportable" but is expected to be "portable".
 (*********************)
 type 'a t : value mod contended with int
 [%%expect.type {|
+type 'a t : value mod contended
 |}]
 
 let foo (t : _ t @ contended) = use_uncontended t
 [%%expect.type {|
+val foo : 'a t @ contended -> unit
 |}]
 
 let foo (t : int t @ nonportable) = use_portable t
@@ -1189,10 +1241,12 @@ Error: This value is "nonportable" but is expected to be "portable".
 (*********************)
 type 'a t : value mod contended with 'a
 [%%expect.type {|
+type 'a t : value mod contended with 'a
 |}]
 
 let foo (t : int t @ contended) = use_uncontended t
 [%%expect.type {|
+val foo : int t @ contended -> unit
 |}]
 
 let foo (t : _ t @ contended) = use_uncontended t
@@ -1218,19 +1272,23 @@ Error: This value is "nonportable" but is expected to be "portable".
 (*********************)
 type ('a : immutable_data) t : value mod contended with 'a
 [%%expect.type {|
+type ('a : immutable_data) t : value mod contended with 'a
 |}]
 
 type 'a t_test = 'a t require_contended
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
+type ('a : immutable_data) t_test = 'a t require_contended
 |}]
 
 let foo (t : int t @ contended) = use_uncontended t
 [%%expect.type {|
+val foo : int t @ contended -> unit
 |}]
 
 let foo (t : _ t @ contended) = use_uncontended t
 [%%expect.type {|
+val foo : ('a : immutable_data). 'a t @ contended -> unit
 |}]
 
 let foo (t : int t @ nonportable) = use_portable t
@@ -1246,19 +1304,24 @@ Error: This value is "nonportable" but is expected to be "portable".
 (*********************)
 type ('a, 'b) t : value mod contended with 'a with 'b
 [%%expect.type {|
+type ('a, 'b) t : value mod contended with 'a with 'b
 |}]
 
 type t_test = (int, int) t require_contended
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
+type t_test = (int, int) t require_contended
 |}]
 
 type ('a, 'b) t_test = ('a, 'b) t require_contended
 [%%expect.type {|
+type ('a : value mod contended, 'b : value mod contended) t_test =
+    ('a, 'b) t require_contended
 |}]
 
 let foo (t : (int, int) t @ contended) = use_uncontended t
 [%%expect.type {|
+val foo : (int, int) t @ contended -> unit
 |}]
 
 let foo (t : (_, _) t @ contended) = use_uncontended t
@@ -1290,10 +1353,12 @@ end = struct
   type t = { x : int }
 end
 [%%expect.type {|
+module T : sig type t : value mod contended end
 |}]
 
 let foo (t : T.t @ contended) = use_uncontended t
 [%%expect.type {|
+val foo : T.t @ contended -> unit
 |}]
 
 let foo (t : T.t @ nonportable) = use_portable t
@@ -1313,10 +1378,12 @@ end = struct
   type 'a t = { x : 'a }
 end
 [%%expect.type {|
+module T : sig type 'a t : value mod contended with 'a end
 |}]
 
 let foo (t : int T.t @ contended) = use_uncontended t
 [%%expect.type {|
+val foo : int T.t @ contended -> unit
 |}]
 
 let foo (t : _ T.t @ contended) = use_uncontended t
@@ -1345,10 +1412,13 @@ Error: This value is "nonportable" but is expected to be "portable".
 type 'a u = { x : 'a }
 type 'a t = 'a u
 [%%expect.type {|
+type 'a u = { x : 'a; }
+type 'a t = 'a u
 |}]
 
 let foo (t : int t @ nonportable) = use_portable t
 [%%expect.type {|
+val foo : int t -> unit
 |}]
 
 let foo (t : _ t @ nonportable) = use_portable t
@@ -1376,14 +1446,18 @@ Error: This value is "aliased" but is expected to be "unique".
 type ('a : immutable_data) u = Foo of 'a | Bar
 type 'a t = 'a u
 [%%expect.type {|
+type ('a : immutable_data) u = Foo of 'a | Bar
+type ('a : immutable_data) t = 'a u
 |}]
 
 let foo (t : int t @ nonportable) = use_portable t
 [%%expect.type {|
+val foo : int t -> unit
 |}]
 
 let foo (t : _ t @ nonportable) = use_portable t
 [%%expect.type {|
+val foo : ('a : immutable_data). 'a t -> unit
 |}]
 
 let foo (t : int t @ aliased) = use_unique t
@@ -1403,6 +1477,9 @@ type u = { x : int }
 type t : immutable_data = u = { x : int }
 let foo (t : t @ nonportable) = use_portable t
 [%%expect.type {|
+type u = { x : int; }
+type t = u = { x : int; }
+val foo : t -> unit
 |}]
 
 (*********************)
@@ -1411,6 +1488,9 @@ type 'a u = Foo of 'a
 type 'a t = 'a u = Foo of 'a
 let foo (t : int t @ once) = use_many t
 [%%expect.type {|
+type 'a u = Foo of 'a
+type 'a t = 'a u = Foo of 'a
+val foo : int t @ once -> unit
 |}]
 
 (*********************)
@@ -1419,6 +1499,9 @@ type ('a, 'b) u = Foo of 'a | Bar of 'b
 type ('b, 'a) t = ('b, 'a) u = Foo of 'b | Bar of 'a
 let foo (t : (int, string) t @ contended) = use_uncontended t
 [%%expect.type {|
+type ('a, 'b) u = Foo of 'a | Bar of 'b
+type ('b, 'a) t = ('b, 'a) u = Foo of 'b | Bar of 'a
+val foo : (int, string) t @ contended -> unit
 |}]
 
 (*********************)
@@ -1434,6 +1517,7 @@ Error: This type definition does not satisfy its kind annotation
        because 'a is not mod forkable unyielding many stateless immutable.
 |}]
 [%%expect.type {|
+type 'a u = Foo of { x : 'a; }
 |}]
 
 (**********************************)
@@ -1443,12 +1527,15 @@ module type S = sig
   type 'a t
   val get_contended : unit -> int t @ contended
 end
-type 'a t = { x : 'a }
+type 'a t_3 = { x : 'a }
 [%%expect.type {|
+module type S =
+  sig type 'a t val get_contended : unit -> int t @ contended end
+type 'a t_3 = { x : 'a; }
 |}]
 
 (************)
-module type S' = S with type 'a t := 'a t
+module type S' = S with type 'a t := 'a t_3
 
 module M : S' = struct
   let get_contended () = { x = 10 }
@@ -1456,18 +1543,23 @@ end
 
 let () = use_uncontended (M.get_contended ())
 [%%expect.type {|
+module type S' = sig val get_contended : unit -> int t_3 @ contended end
+module M : S'
 |}]
 
 (************)
-module type S' = S with type 'a t = 'a t
+module type S' = S with type 'a t = 'a t_3
 
 module M : S' = struct
-  type nonrec 'a t = 'a t
+  type nonrec 'a t = 'a t_3
   let get_contended () = { x = 10 }
 end
 
 let () = use_uncontended (M.get_contended ())
 [%%expect.type {|
+module type S' =
+  sig type 'a t = 'a t_3 val get_contended : unit -> int t @ contended end
+module M : S'
 |}]
 
 (**********************)
@@ -1479,18 +1571,23 @@ let () = use_uncontended (M.get_contended ())
 type 'a u = { x : 'a }
 type 'a t : value = private 'a u
 [%%expect.type {|
+type 'a u = { x : 'a; }
+type 'a t = private 'a u
 |}]
 
 let foo (t : int t @ contended) = use_uncontended t
 [%%expect.type {|
+val foo : int t @ contended -> unit
 |}]
 
 type 'a t : value = private Foo of 'a
 [%%expect.type {|
+type 'a t = private Foo of 'a
 |}]
 
 let foo (t : int t @ contended) = use_uncontended t
 [%%expect.type {|
+val foo : int t @ contended -> unit
 |}]
 
 (****************)
@@ -1498,18 +1595,21 @@ let foo (t : int t @ contended) = use_uncontended t
 
 type t : immutable_data = int * string
 [%%expect.type {|
+type t = int * string
 |}]
 
 (************)
 
 type ('a : immutable_data, 'b : immutable_data) t : immutable_data = 'a * 'b
 [%%expect.type {|
+type ('a : immutable_data, 'b : immutable_data) t = 'a * 'b
 |}]
 
 (************)
 
 type 'a t = int * 'a
 [%%expect.type {|
+type 'a t = int * 'a
 |}]
 
 let foo (t : int t @ contended nonportable once) =
@@ -1517,6 +1617,7 @@ let foo (t : int t @ contended nonportable once) =
   use_portable t;
   use_many t
 [%%expect.type {|
+val foo : int t @ once contended -> unit
 |}]
 
 let foo (t : int t @ local) = use_global t [@nontail]
@@ -1572,10 +1673,12 @@ Error: This value is "once" but is expected to be "many".
 (************)
 type ('a, 'b, 'c, 'd) t = 'a * ('b * 'c) * 'd
 [%%expect.type {|
+type ('a, 'b, 'c, 'd) t = 'a * ('b * 'c) * 'd
 |}]
 
 let foo (t : (int, int, int, int) t @ nonportable) = use_portable t
 [%%expect.type {|
+val foo : (int, int, int, int) t -> unit
 |}]
 
 let foo (t : (int, int, _, int) t @ nonportable) = use_portable t
@@ -1604,6 +1707,11 @@ module type S = sig
 end with type t = q
 
 [%%expect.type {|
+type 'k t1 = T of Obj.t [@@unboxed]
+type 'k t2 = { x : 'k t1; }
+type packed = T : 'a t2 -> packed [@@unboxed]
+type q = { x : packed; }
+module type S = sig type t = q end
 |}]
 
 type 'a middle_bound_gadt =
@@ -1612,4 +1720,7 @@ type 'a middle_bound_gadt =
 type middle_bound_gadt_int : value mod portable = int middle_bound_gadt
 
 [%%expect.type {|
+type 'a middle_bound_gadt =
+    Middle : ('b : value mod shareable). 'b -> 'b middle_bound_gadt
+type middle_bound_gadt_int = int middle_bound_gadt
 |}]

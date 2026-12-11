@@ -12,12 +12,14 @@ module M = struct
 end
 ;;
 [%%expect.type {|
+module M : sig type r = { lbl : int; } end
 |}]
 
 let before_a : M.r =
   { lbl = 3 }
 ;;
 [%%expect.type {|
+val before_a : M.r
 |}]
 
 let a =
@@ -25,6 +27,7 @@ let a =
   x.lbl
 ;;
 [%%expect.type {|
+val a : int
 |}]
 
 let after_a =
@@ -39,6 +42,7 @@ Warning 23 [useless-record-with]: all the fields are explicitly listed in this r
   the "with" clause is useless.
 |}]
 [%%expect.type {|
+val after_a : M.r
 |}]
 
 let b =
@@ -46,6 +50,7 @@ let b =
   x := { lbl = 4 }
 ;;
 [%%expect.type {|
+val b : unit
 |}]
 
 let c =
@@ -53,6 +58,7 @@ let c =
   !x.lbl
 ;;
 [%%expect.type {|
+val c : int
 |}]
 
 let d =
@@ -60,6 +66,7 @@ let d =
   x.contents <- { lbl = 4 }
 ;;
 [%%expect.type {|
+val d : unit
 |}]
 
 let e =
@@ -80,6 +87,7 @@ let f =
   x.contents.lbl
 ;;
 [%%expect.type {|
+val f : int
 |}]
 
 (* Patterns *)
@@ -89,6 +97,7 @@ let g (x : M.r) =
   | { lbl = _ } -> ()
 ;;
 [%%expect.type {|
+val g : M.r -> unit
 |}]
 
 let h x =
@@ -103,6 +112,7 @@ Line 4, characters 4-15:
 Warning 11 [redundant-case]: this match case is unused.
 |}]
 [%%expect.type {|
+val h : M.r -> unit
 |}]
 
 let i x =
@@ -131,6 +141,7 @@ Line 4, characters 4-15:
 Warning 12 [redundant-subpat]: this sub-pattern is unused.
 |}]
 [%%expect.type {|
+val j : M.r -> unit
 |}]
 
 let k x =
@@ -152,6 +163,7 @@ let l (x : M.r ref) =
   | { contents = { lbl = _ } } -> ()
 ;;
 [%%expect.type {|
+val l : M.r ref -> unit
 |}]
 
 let m x =
@@ -179,6 +191,7 @@ Line 4, characters 4-30:
 Warning 11 [redundant-case]: this match case is unused.
 |}]
 [%%expect.type {|
+val n : M.r ref -> unit
 |}]
 
 let o x =
@@ -207,6 +220,7 @@ Line 4, characters 4-30:
 Warning 12 [redundant-subpat]: this sub-pattern is unused.
 |}]
 [%%expect.type {|
+val p : M.r ref -> unit
 |}]
 
 let q x =
@@ -229,6 +243,7 @@ let r arg =
     !x.lbl
 ;;
 [%%expect.type {|
+val r : M.r ref -> int
 |}]
 
 let s arg =
@@ -237,6 +252,7 @@ let s arg =
     x := { lbl = 4 }
 ;;
 [%%expect.type {|
+val s : M.r ref -> unit
 |}]
 
 let t = function
@@ -244,6 +260,7 @@ let t = function
     x := { lbl = 4 }
 ;;
 [%%expect.type {|
+val t : M.r ref -> unit
 |}]
 
 let u = function
@@ -251,6 +268,7 @@ let u = function
     !x.lbl
 ;;
 [%%expect.type {|
+val u : M.r ref -> int
 |}]
 
 
@@ -258,58 +276,49 @@ let u = function
 
 (* Expressions *)
 
-module M = struct
+module M' = struct
   type t = A | B
 end
 ;;
 [%%expect.error {|
-Lines 1-3, characters 0-3:
-1 | module M = struct
-2 |   type t = A | B
-3 | end
-Error: Illegal shadowing of included module "M/2" by "M/1".
-Lines 1-3, characters 0-3:
-1 | module M = struct
-2 |   type r = { lbl : int }
-3 | end
-  Module "M/2" came from this include.
-Line 1, characters 4-11:
-1 | let after_a =
-        ^^^^^^^
-  The value "after_a" has no valid type if "M/2" is shadowed.
 |}]
 [%%expect.type {|
+module M' : sig type t = A | B end
 |}]
 
-let before_a : M.t =
+let before_a : M'.t =
   A
 ;;
 [%%expect.type {|
+val before_a : M'.t
 |}]
 
 let a =
-  let x = (A : M.t) in
+  let x = (A : M'.t) in
   x
 ;;
 [%%expect.type {|
+val a : M'.t
 |}]
 
 let b =
-  let x = ({ contents = A } : M.t ref) in
+  let x = ({ contents = A } : M'.t ref) in
   x := B
 ;;
 [%%expect.type {|
+val b : unit
 |}]
 
 let d =
-  let x = ({ contents = A } : M.t ref) in
+  let x = ({ contents = A } : M'.t ref) in
   x.contents <- B
 ;;
 [%%expect.type {|
+val d : unit
 |}]
 
 let e =
-  let x = ({ contents = A } : M.t ref) in
+  let x = ({ contents = A } : M'.t ref) in
   { x with contents = B }
 ;;
 [%%expect.error {|
@@ -323,25 +332,27 @@ Error: Unbound constructor "B"
 
 (* Patterns *)
 
-let g (x : M.t) =
+let g (x : M'.t) =
   match x with
   | A | B  -> ()
 ;;
 [%%expect.type {|
+val g : M'.t -> unit
 |}]
 
 let h x =
   match x with
-  | (A : M.t) -> ()
+  | (A : M'.t) -> ()
   | B -> ()
 ;;
 [%%expect.type {|
+val h : M'.t -> unit
 |}]
 
 let i x =
   match x with
   | A -> ()
-  | (B : M.t) -> ()
+  | (B : M'.t) -> ()
 ;;
 [%%expect.error {|
 Line 3, characters 4-5:
@@ -354,16 +365,17 @@ Error: Unbound constructor "A"
 
 let j x =
   match x with
-  | (A : M.t)
+  | (A : M'.t)
   | B -> ()
 ;;
 [%%expect.type {|
+val j : M'.t -> unit
 |}]
 
 let k x =
   match x with
   | A
-  | (B : M.t) -> ()
+  | (B : M'.t) -> ()
 ;;
 [%%expect.error {|
 Line 3, characters 4-5:
@@ -374,11 +386,12 @@ Error: Unbound constructor "A"
 [%%expect.type {|
 |}]
 
-let l (x : M.t ref) =
+let l (x : M'.t ref) =
   match x with
   | { contents = (A | B) } -> ()
 ;;
 [%%expect.type {|
+val l : M'.t ref -> unit
 |}]
 
 let m x =
@@ -396,7 +409,7 @@ Error: Unbound constructor "A"
 
 let n x =
   match x with
-  | (_ : M.t ref) -> ()
+  | (_ : M'.t ref) -> ()
   | { contents = A } -> ()
 ;;
 [%%expect.warn {|
@@ -406,12 +419,13 @@ Line 4, characters 4-20:
 Warning 11 [redundant-case]: this match case is unused.
 |}]
 [%%expect.type {|
+val n : M'.t ref -> unit
 |}]
 
 let o x =
   match x with
   | { contents = A } -> ()
-  | (_ : M.t ref) -> ()
+  | (_ : M'.t ref) -> ()
 ;;
 [%%expect.error {|
 Line 3, characters 17-18:
@@ -424,7 +438,7 @@ Error: Unbound constructor "A"
 
 let p x =
   match x with
-  | (_ : M.t ref)
+  | (_ : M'.t ref)
   | { contents = A } -> ()
 ;;
 [%%expect.warn {|
@@ -434,12 +448,13 @@ Line 4, characters 4-20:
 Warning 12 [redundant-subpat]: this sub-pattern is unused.
 |}]
 [%%expect.type {|
+val p : M'.t ref -> unit
 |}]
 
 let q x =
   match x with
   | { contents = A }
-  | (_ : M.t ref) -> ()
+  | (_ : M'.t ref) -> ()
 ;;
 [%%expect.error {|
 Line 3, characters 17-18:
@@ -452,23 +467,25 @@ Error: Unbound constructor "A"
 
 let s arg =
   match arg with
-  | (x : M.t ref) ->
+  | (x : M'.t ref) ->
     x := A
 ;;
 [%%expect.type {|
+val s : M'.t ref -> unit
 |}]
 
 let t = function
-  | ({ contents = M.A } : M.t ref) as x ->
+  | ({ contents = M'.A } : M'.t ref) as x ->
     x := B
 ;;
 [%%expect.warn {|
 Lines 1-3, characters 8-10:
 1 | ........function
-2 |   | ({ contents = M.A } : M.t ref) as x ->
+2 |   | ({ contents = M'.A } : M'.t ref) as x ->
 3 |     x := B
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "{contents=B}"
 |}]
 [%%expect.type {|
+val t : M'.t ref -> unit
 |}]

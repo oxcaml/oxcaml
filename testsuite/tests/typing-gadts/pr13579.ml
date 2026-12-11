@@ -41,18 +41,23 @@ let () =
 module M = struct type 'a p end
 type _ t = W: int M.p t
 [%%expect.type {|
+module M : sig type 'a p end
+type _ t = W : int M.p t
 |}]
 
 let f (W: _ M.p t) = ()
 [%%expect.type {|
+val f : int M.p t -> unit
 |}]
 
 let f (W: _ t) = ()
 [%%expect.type {|
+val f : int M.p t -> unit
 |}]
 
 type _ t = W: int M.p t | W2: float M.p t
 [%%expect.type {|
+type _ t = W : int M.p t | W2 : float M.p t
 |}]
 
 let f (W: _ M.p t) = ()
@@ -64,18 +69,22 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "W2"
 |}]
 [%%expect.type {|
+val f : int M.p t -> unit
 |}]
 
 let f =  function W -> () | W2 -> ()
 [%%expect.type {|
+val f : int M.p t -> unit
 |}]
 
 let f =  function (W: _ M.p t) -> () | W2 -> ()
 [%%expect.type {|
+val f : int M.p t -> unit
 |}]
 
 let f: type a. a M.p t -> unit =  function W -> () | W2 -> ()
 [%%expect.type {|
+val f : 'a M.p t -> unit
 |}]
 
 let f (type a) (Equal : ('a M.p * a, 'b M.p * int) Type.eq) = ();;
@@ -101,43 +110,37 @@ let test = function
    | A a -> [a]
    | B a -> [a]
 [%%expect.type {|
+type 'a cstr = X of 'a constraint 'a = 'b M.p
+type x = int M.p cstr
+type ab = A of x | B of x
+val test : ab -> x list
 |}]
 
 (** Need to reify even when we do not unify *)
 
-module M : sig type _ t val wrap : 'a -> 'a t val unwrap : 'a t -> 'a end =
+module M' : sig type _ t val wrap : 'a -> 'a t val unwrap : 'a t -> 'a end =
   struct type 'a t = 'a let wrap x = x let unwrap x = x end;;
-type 'a u = U : 'b M.t -> 'b M.t u;;
+type 'a u = U : 'b M'.t -> 'b M'.t u;;
 [%%expect.error {|
-Lines 3-4, characters 0-59:
-3 | module M : sig type _ t val wrap : 'a -> 'a t val unwrap : 'a t -> 'a end =
-4 |   struct type 'a t = 'a let wrap x = x let unwrap x = x end..
-Error: Illegal shadowing of included module "M/2" by "M/1".
-Line 1, characters 0-31:
-1 | module M = struct type 'a p end
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Module "M/2" came from this include.
-Line 1, characters 4-5:
-1 | let f: type a. a M.p t -> unit =  function W -> () | W2 -> ()
-        ^
-  The value "f" has no valid type if "M/2" is shadowed.
 |}]
 [%%expect.type {|
+module M' : sig type _ t val wrap : 'a -> 'a t val unwrap : 'a t -> 'a end
+type 'a u = U : 'b M'.t -> 'b M'.t u
 |}]
-let f : type a b. a M.t u -> b M.t = fun (U x) -> x;;
-let g x = M.unwrap (f (U (M.wrap x)));;
+let f : type a b. a M'.t u -> b M'.t = fun (U x) -> x;;
+let g x = M'.unwrap (f (U (M'.wrap x)));;
 [%%expect.error {|
-Line 1, characters 50-51:
-1 | let f : type a b. a M.t u -> b M.t = fun (U x) -> x;;
-                                                      ^
-Error: The value "x" has type "$0 M.t" but an expression was expected of type
-         "b M.t"
+Line 1, characters 52-53:
+1 | let f : type a b. a M'.t u -> b M'.t = fun (U x) -> x;;
+                                                        ^
+Error: The value "x" has type "$0 M'.t" but an expression was expected of type
+         "b M'.t"
        Type "$0" is not compatible with type "b"
 
-Line 2, characters 23-24:
-2 | let g x = M.unwrap (f (U (M.wrap x)));;
-                           ^
-Error: This variant expression is expected to have type "'a M/2.p t"
+Line 2, characters 24-25:
+2 | let g x = M'.unwrap (f (U (M'.wrap x)));;
+                            ^
+Error: This variant expression is expected to have type "'a M.p t"
        There is no constructor "U" within type "t"
 |}]
 [%%expect.type {|

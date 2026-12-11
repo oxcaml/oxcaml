@@ -7,11 +7,15 @@
 type ('a : immutable_data) t
 type 'a u = 'a t
 [%%expect.type {|
+type ('a : immutable_data) t
+type ('a : immutable_data) u = 'a t
 |}]
 
 type ('a : immutable_data) t
 type ('a : value) u = 'a t
 [%%expect.type {|
+type ('a : immutable_data) t
+type ('a : immutable_data) u = 'a t
 |}]
 
 type ('a : immutable_data) t
@@ -27,6 +31,7 @@ Error: This type "'a * int" should be an instance of type "('b : immutable_data)
          because of the definition of t at line 1, characters 0-28.
 |}]
 [%%expect.type {|
+type ('a : immutable_data) t
 |}]
 
 (* Function types *)
@@ -55,30 +60,23 @@ Error: The value "f" has type "unit -> t @ contended"
        but an expression was expected of type "unit -> t"
 |}]
 [%%expect.type {|
+type t : value mod contended
+external f : unit -> t @ contended = "%identity"
 |}]
 
-type t : value mod contended portable = { bar : exn * bool option * int option * t }
-type q : value mod contended portable = { foo : t }
+type t' : value mod contended portable = { bar : exn * bool option * int option * t' }
+type q : value mod contended portable = { foo : t' }
 [%%expect.error {|
-Line 1, characters 0-84:
-1 | type t : value mod contended portable = { bar : exn * bool option * int option * t }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 1, characters 0-28:
-1 | type t : value mod contended
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 2, characters 0-48:
-2 | external f : unit -> t @ contended = "%identity"
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  The value "f" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
+type t' = { bar : exn * bool option * int option * t'; }
+type q = { foo : t'; }
 |}]
 
-type ('a : any) t : value mod contended =
+type ('a : any) t'' : value mod contended =
   { foo : ('b : any). 'b -> int }
 [%%expect.type {|
+type ('a : any) t'' = { foo : ('b : any). 'b -> int; }
 |}]
 
 type 'witness wrap : value mod portable with 'witness =
@@ -108,6 +106,28 @@ end = struct
 end
 
 [%%expect.type {|
+type 'witness wrap = { dummy : 'witness; }
+module Make_nonportable :
+  functor
+    (A : sig
+           type comparator_witness
+           val comparator : comparator_witness wrap
+         end)
+    ->
+    sig
+      type comparator_witness = A.comparator_witness
+      val comparator : A.comparator_witness wrap
+    end
+module A :
+  sig
+    type comparator_witness : value mod portable
+    val comparator : comparator_witness wrap
+  end
+module B :
+  sig
+    type comparator_witness : value mod portable
+    val comparator : comparator_witness wrap @@ portable
+  end
 |}]
 
 module Id(A : sig type t : value end) : sig type t : value = A.t end = struct
@@ -120,13 +140,20 @@ end
 
 module S : sig type t : value mod portable end = Id(M)
 [%%expect.type {|
+module Id : functor (A : sig type t end) -> sig type t = A.t end
+module M : sig type t : value mod portable end
+module S : sig type t : value mod portable end
 |}]
 
 (* Example from Ben Peters *)
 
-type 'a t : value mod portable with 'a @@ portable
-type t2 = A of int | B of t2 t
-type t3 : value mod portable = A of int | B of t2 t
+type 'a t_3 : value mod portable with 'a @@ portable
+type t2 = A of int | B of t2 t_3
+type t3 : value mod portable = A of int | B of t2 t_3
 type t4 : value mod portable = t2
 [%%expect.type {|
+type 'a t_3 : value mod portable
+type t2 = A of int | B of t2 t_3
+type t3 = A of int | B of t2 t_3
+type t4 = t2
 |}]

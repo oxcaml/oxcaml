@@ -18,53 +18,66 @@ Error: This value is "local"
          because it is the field "s" (with some modality) of the record at line 2, characters 31-34.
 |}]
 [%%expect.type {|
+type r = { mutable s : string; }
 |}]
 
 (* you can override those implied modalities *)
 type r = {mutable s : string @@ local}
 let foo (s @ local) = exclave_ {s}
 [%%expect.type {|
+type r = { mutable s : string @@ local; }
+val foo : string @ local -> r @ local
 |}]
 
 type r = {mutable s : string @@ global}
 [%%expect.type {|
+type r = { mutable s : string; }
 |}]
 
 type r = {mutable s : string @@ global yielding}
 [%%expect.type {|
+type r = { mutable s : string @@ yielding; }
 |}]
 
 type r = {mutable s : string @@ yielding global}
 [%%expect.type {|
+type r = { mutable s : string @@ yielding; }
 |}]
 
 type r = {mutable s : string @@ yielding}
 [%%expect.type {|
+type r = { mutable s : string @@ yielding; }
 |}]
 
 type r = {mutable s : string @@ local yielding}
 [%%expect.type {|
+type r = { mutable s : string @@ local; }
 |}]
 
 type r = {mutable s : string @@ yielding local}
 [%%expect.type {|
+type r = { mutable s : string @@ local; }
 |}]
 
 type r = {mutable s : string @@ local unyielding}
 [%%expect.type {|
+type r = { mutable s : string @@ local unyielding; }
 |}]
 
 type r = {mutable s : string @@ unyielding local}
 [%%expect.type {|
+type r = { mutable s : string @@ local unyielding; }
 |}]
 
-type 'a r = {mutable s : 'a @@ local}
+type 'a r'' = {mutable s : 'a @@ local}
 [%%expect.type {|
+type 'a r'' = { mutable s : 'a @@ local; }
 |}]
 
 (* We can now construct a local record using a local field. *)
 let foo (s @ local) = exclave_ {s}
 [%%expect.type {|
+val foo : 'a @ local -> 'a r'' @ local
 |}]
 
 (* Mutation needs to be global *)
@@ -95,12 +108,14 @@ Error: This value is "local" to the parent region
 let foo (r @ local) =
   r.s <- "hello"
 [%%expect.type {|
+val foo : string r'' @ local -> unit
 |}]
 
 (* We can still add modalities explicitly. But they might be omitted if they are
   the same as the mutable-implied ones. *)
 type r' = {mutable s' : string @@ global}
 [%%expect.type {|
+type r' = { mutable s' : string; }
 |}]
 
 let foo (s' @ local) = exclave_ {s'}
@@ -133,10 +148,12 @@ Error: This value is "nonportable" but is expected to be "portable".
    [unique]. *)
 let foo r (s @ aliased) = r.s <- s
 [%%expect.type {|
+val foo : 'a r'' -> ('a -> unit) @ local
 |}]
 
 let foo (s @ aliased) = ({s} : _ @ unique)
 [%%expect.type {|
+val foo : 'a -> 'a r''
 |}]
 
 let foo (r @ unique) = (r.s : _ @ unique)
@@ -216,27 +233,17 @@ let r @ portable =
 (* mutable default to mutable(nonportable), but the field is integer and crosses
 modes *)
 [%%expect.error {|
-Lines 1-3, characters 0-21:
-1 | type r =
-2 |   { f : string -> string;
-3 |     mutable a : int }
-Error: Illegal shadowing of included type "r/2" by "r/3".
-Line 1, characters 0-37:
-1 | type 'a r = {mutable s : 'a @@ local}
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "r/2" came from this include.
-Line 1, characters 4-7:
-1 | let foo (s @ aliased) = ({s} : _ @ unique)
-        ^^^
-  The value "foo" has no valid type if "r/2" is shadowed.
 |}]
 [%%expect.type {|
+type r = { f : string -> string; mutable a : int; }
+val r : r
 |}]
 
 let r @ portable =
   let r = {f = (fun x -> x); a = 42} in
   {r with f = (fun x -> x)}
 [%%expect.type {|
+val r : r
 |}]
 
 type r =
@@ -248,16 +255,20 @@ let r @ portable =
 (* mutable defaults to mutable(nonportable), but the field has modality and crosses
 modes. *)
 [%%expect.type {|
+type r = { f : string -> string; mutable g : string -> string @@ portable; }
+val r : r
 |}]
 
 let r @ portable =
   let r = {f = (fun x -> x); g = fun x -> x} in
   {r with f = fun x -> x}
 [%%expect.type {|
+val r : r
 |}]
 
 let r : int array @ portable = [| 42; 24 |]
 [%%expect.type {|
+val r : int array
 |}]
 
 (* CR zqian: the following should pass but does not. Would have to shuffle
@@ -276,4 +287,5 @@ Lines 6-7, characters 2-12:
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
+type 'a r = { f : string -> string; mutable a : 'a; }
 |}]

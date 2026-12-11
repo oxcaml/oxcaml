@@ -18,6 +18,12 @@ module Termsig = struct
   end
 end;;
 [%%expect.type {|
+module Termsig :
+  sig
+    module Term0 : sig module type S = sig module Id : sig end end end
+    module Term :
+      sig module type S = sig module Term0 : Term0.S module T = Term0 end end
+  end
 |}]
 
 module Make1 (T' : Termsig.Term.S) = struct
@@ -27,6 +33,13 @@ module Make1 (T' : Termsig.Term.S) = struct
   end
 end;;
 [%%expect.type {|
+module Make1 :
+  functor
+    (T' : sig
+            module Term0 : Termsig.Term0.S
+            module T : sig module Id : sig end end
+          end)
+    -> sig module T : sig module Id : sig end val u : int end end
 |}]
 
 module Make2 (T' : Termsig.Term.S) = struct
@@ -37,6 +50,16 @@ module Make2 (T' : Termsig.Term.S) = struct
   end
 end;;
 [%%expect.type {|
+module Make2 :
+  functor
+    (T' : sig
+            module Term0 : Termsig.Term0.S
+            module T : sig module Id : sig end end
+          end)
+    ->
+    sig
+      module T : sig module Id : sig end module Id2 = Id val u : int end
+    end
 |}]
 
 module Make3 (T' : Termsig.Term.S) = struct
@@ -48,6 +71,16 @@ module Make3 (T' : Termsig.Term.S) = struct
   end
 end;;
 [%%expect.type {|
+module Make3 :
+  functor
+    (T' : sig
+            module Term0 : Termsig.Term0.S
+            module T : sig module Id : sig end end
+          end)
+    ->
+    sig
+      module T : sig module Id : sig end module Id2 = Id val u : int end
+    end
 |}]
 
 (* cannot_alias2.ml *)
@@ -61,6 +94,15 @@ module Make1 (T' : S)  = struct
   module Id2 = Id
 end;;
 [%%expect.type {|
+module type S =
+  sig module Term0 : sig module Id : sig end end module T = Term0 end
+module Make1 :
+  functor
+    (T' : sig
+            module Term0 : sig module Id : sig end end
+            module T : sig module Id : sig end end
+          end)
+    -> sig module Id : sig end module Id2 = Id end
 |}]
 
 module Make2 (T' : S) : sig module Id : sig end module Id2 = Id end
@@ -94,6 +136,16 @@ module Make3 (T' : S) = struct
   end
 end;;
 [%%expect.type {|
+module Make3 :
+  functor
+    (T' : sig
+            module Term0 : sig module Id : sig end end
+            module T : sig module Id : sig end end
+          end)
+    ->
+    sig
+      module T : sig module Id : sig end module Id2 = Id val u : int end
+    end
 |}]
 
 (* unsoundness if Make1 returned an Id.x field *)
@@ -107,15 +159,16 @@ Line 3, characters 0-6:
 Error: Unbound value "M.Id.x"
 |}]
 [%%expect.type {|
+module M : sig module Id : sig end module Id2 = Id end
 |}]
 
 
 (* cannot_alias3.ml *)
-module MkT(X : sig end) = struct type t end
+module MkT'(X : sig end) = struct type t end
 module type S = sig
   module Term0 : sig module Id : sig end end
   module T = Term0
-  type t = MkT(T).t
+  type t = MkT'(T).t
 end;;
 
 module Make1 (T' : S)  = struct
@@ -127,11 +180,33 @@ end;;
 module IS = struct
   module Term0 = struct module Id = struct let x = "a" end end
   module T = Term0
-  type t = MkT(T).t
+  type t = MkT'(T).t
 end;;
 
 module M = Make1(IS);;
 [%%expect.type {|
+module MkT' : functor (X : sig end) -> sig type t end
+module type S =
+  sig
+    module Term0 : sig module Id : sig end end
+    module T = Term0
+    type t = MkT'(T).t
+  end
+module Make1 :
+  functor
+    (T' : sig
+            module Term0 : sig module Id : sig end end
+            module T : sig module Id : sig end end
+            type t = MkT'(T).t
+          end)
+    -> sig module Id : sig end module Id2 = Id type t = T'.t end
+module IS :
+  sig
+    module Term0 : sig module Id : sig val x : string end end
+    module T = Term0
+    type t = MkT'(T).t
+  end
+module M : sig module Id : sig end module Id2 = Id type t = IS.t end
 |}]
 
 
@@ -176,22 +251,95 @@ Line 17, characters 12-14:
 17 | let (E eq : M1.u) = (E Eq : M1.t);;
                  ^^
 Error: Unbound module "M1"
-
-Line 2, characters 0-45:
-2 | module MkT(X : Set.OrderedType) = Set.Make(X)
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included module "MkT/2" by "MkT/1".
-Line 1, characters 0-43:
-1 | module MkT(X : sig end) = struct type t end
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Module "MkT/2" came from this include.
-Lines 8-12, characters 0-3:
- 8 | module Make1 (T' : S)  = struct
- 9 |   module Id = T'.T.Id
-10 |   module Id2 = Id
-11 |   type t = T'.t
-12 | end..
-  The module "Make1" has no valid type if "MkT/2" is shadowed.
 |}]
 [%%expect.type {|
+type (_, _) eq = Eq : ('a, 'a) eq
+module MkT :
+  functor (X : Set.OrderedType) ->
+    sig
+      type elt = X.t
+      type t = Set.Make(X).t
+      val empty : t
+      val add : elt -> t -> t
+      val singleton : elt -> t
+      val remove : elt -> t -> t
+      val union : t -> t -> t
+      val inter : t -> t -> t
+      val disjoint : t -> t -> bool
+      val diff : t -> t -> t
+      val cardinal : t -> int
+      val elements : t -> elt list
+      val min_elt : t -> elt
+      val min_elt_opt : t -> elt option
+      val max_elt : t -> elt
+      val max_elt_opt : t -> elt option
+      val choose : t -> elt
+      val choose_opt : t -> elt option
+      val find : elt -> t -> elt
+      val find_opt : elt -> t -> elt option
+      val find_first : (elt -> bool) -> t -> elt
+      val find_first_opt : (elt -> bool) -> t -> elt option
+      val find_last : (elt -> bool) -> t -> elt
+      val find_last_opt : (elt -> bool) -> t -> elt option
+      val iter : (elt -> unit) -> t -> unit
+      val fold : (elt -> 'acc -> 'acc) -> t -> 'acc -> 'acc
+      val map : (elt -> elt) -> t -> t
+      val filter : (elt -> bool) -> t -> t
+      val filter_map : (elt -> elt option) -> t -> t
+      val partition : (elt -> bool) -> t -> t * t
+      val split : elt -> t -> t * bool * t
+      val is_empty : t -> bool
+      val mem : elt -> t -> bool
+      val equal : t -> t -> bool
+      val compare : t -> t -> int
+      val subset : t -> t -> bool
+      val for_all : (elt -> bool) -> t -> bool
+      val exists : (elt -> bool) -> t -> bool
+      val to_list : t -> elt list
+      val of_list : elt list -> t
+      val to_seq_from : elt -> t -> elt Seq.t
+      val to_seq : t -> elt Seq.t
+      val to_rev_seq : t -> elt Seq.t
+      val add_seq : elt Seq.t -> t -> t
+      val of_seq : elt Seq.t -> t
+    end
+module type S =
+  sig
+    module Term0 : sig type t = int val compare : t -> t -> int end
+    module T = Term0
+    type t = E of (MkT(T).t, MkT(T).t) eq
+    type u = t = E of (MkT(Term0).t, MkT(T).t) eq
+  end
+module F :
+  functor
+    (X : sig
+           module Term0 : sig type t = int val compare : t -> t -> int end
+           module T : sig type t = int val compare : t -> t -> int end
+           type t = E of (MkT(T).t, MkT(T).t) eq
+           type u = t = E of (MkT(Term0).t, MkT(T).t) eq
+         end)
+    ->
+    sig
+      module Term0 : sig type t = int val compare : t -> t -> int end
+      module T : sig type t = int val compare : t -> t -> int end
+      type t = X.t = E of (MkT(T).t, MkT(T).t) eq
+      type u = t = E of (MkT(Term0).t, MkT(T).t) eq
+    end
+module rec M : S
+module M' :
+  sig
+    module Term0 : sig type t = int val compare : t -> t -> int end
+    module T : sig type t = int val compare : t -> t -> int end
+    type t = M.t = E of (MkT(T).t, MkT(T).t) eq
+    type u = t = E of (MkT(Term0).t, MkT(T).t) eq
+  end
+module type S' =
+  sig
+    module Term0 : sig type t = int val compare : t -> t -> int end
+    module T : sig type t = int val compare : t -> t -> int end
+    type t = M.t = E of (MkT(T).t, MkT(T).t) eq
+    type u = t = E of (MkT(Term0).t, MkT(T).t) eq
+  end
+module Asc : sig type t = int val compare : int -> int -> int end
+module Desc : sig type t = int val compare : int -> int -> int end
 |}]
