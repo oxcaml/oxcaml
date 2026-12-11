@@ -58,6 +58,10 @@ type region =
 
 type tag_scannable = int
 
+type nullable = Flambda_kind.With_subkind.Nullable.t =
+  | Nullable
+  | Non_nullable
+
 type subkind =
   | Anything
   | Boxed_float32
@@ -93,7 +97,7 @@ type subkind =
   | Unboxed_product_array
 
 and kind_with_subkind =
-  | Value of subkind
+  | Value of subkind * nullable
   | Naked_number of Flambda_kind.Naked_number_kind.t
   | Region
   | Rec_info

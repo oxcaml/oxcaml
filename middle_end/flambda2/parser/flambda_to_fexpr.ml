@@ -110,7 +110,9 @@ and kind_with_subkind (k : Flambda_kind.With_subkind.t) :
     Fexpr.kind_with_subkind =
   match Flambda_kind.With_subkind.kind k with
   | Value ->
-    Value (subkind (Flambda_kind.With_subkind.non_null_value_subkind k))
+    Value
+      ( subkind (Flambda_kind.With_subkind.non_null_value_subkind k),
+        Flambda_kind.With_subkind.nullable k )
   | Naked_number nnk -> Naked_number nnk
   | Region -> Region
   | Rec_info -> Rec_info
@@ -174,8 +176,9 @@ let const c : Fexpr.const =
   | Naked_nativeint i -> Naked_nativeint (i |> targetint)
   | Null -> Null
   | Poison (kind, name) ->
-    let kind = kind_with_subkind (Flambda_kind.With_subkind.anything kind) in
-    Poison (kind, name)
+    (* Only the kind matters, so a value is written without [?]. *)
+    let kind = Flambda_kind.With_subkind.create kind Anything Non_nullable in
+    Poison (kind_with_subkind kind, name)
 
 let simple env s =
   Simple.pattern_match s
