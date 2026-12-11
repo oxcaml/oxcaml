@@ -407,10 +407,9 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
       | Float_array_opt_dynamic -> Generic
       | Array_kind Naked_floats -> Float
       | Array_kind
-          ( Immediates | Gc_ignorable_values | Values | Naked_float32s
-          | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s
-          | Naked_int64s | Naked_nativeints | Naked_masks | Unboxed_product _ )
-        ->
+          ( Values _ | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
+          | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_masks
+          | Unboxed_product _ ) ->
         (* Every array other than a flat float array is an ordinary block in
            JSIR (see [Make_array]) *)
         Value
@@ -658,17 +657,16 @@ let binary_exn ~env ~res (f : Flambda_primitive.binary_primitive) x y =
     | Naked_floats, Naked_floats ->
       use_prim' (Extern ("caml_floatarray_unsafe_get", None))
     | ( Naked_floats,
-        ( Immediates | Gc_ignorable_values | Values | Naked_float32s
-        | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
-        | Naked_nativeints | Naked_masks ) ) ->
+        ( Values _ | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
+        | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_masks ) ) ->
       Misc.fatal_errorf "Array_load: cannot load %a from a float array"
         Flambda_primitive.Array_load_kind.print load_kind
-    | ( ( Immediates | Gc_ignorable_values | Values | Naked_float32s
-        | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
-        | Naked_nativeints | Naked_masks | Unboxed_product _ ),
-        ( Immediates | Gc_ignorable_values | Values | Naked_floats
-        | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
-        | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_masks ) ) ->
+    | ( ( Values _ | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
+        | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_masks
+        | Unboxed_product _ ),
+        ( Values _ | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s
+        | Naked_int16s | Naked_int32s | Naked_int64s | Naked_nativeints
+        | Naked_masks ) ) ->
       use_prim' Array_get)
   | String_or_bigstring_load (value, width) -> (
     (* Flambda inserts the bounds checks itself, so these loads can always use
@@ -913,17 +911,16 @@ let ternary_exn ~env ~res (f : Flambda_primitive.ternary_primitive) x y z =
     | Naked_floats, Naked_floats ->
       use_prim' (Extern ("caml_floatarray_unsafe_set", None))
     | ( Naked_floats,
-        ( Immediates | Gc_ignorable_values | Values _ | Naked_float32s
-        | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
-        | Naked_nativeints | Naked_masks ) ) ->
+        ( Values _ | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
+        | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_masks ) ) ->
       Misc.fatal_errorf "Array_set: cannot store %a into a flat float array"
         Flambda_primitive.Array_set_kind.print set_kind
-    | ( ( Immediates | Gc_ignorable_values | Values | Naked_float32s
-        | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
-        | Naked_nativeints | Naked_masks | Unboxed_product _ ),
-        ( Immediates | Gc_ignorable_values | Values _ | Naked_floats
-        | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
-        | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_masks ) ) ->
+    | ( ( Values _ | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
+        | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_masks
+        | Unboxed_product _ ),
+        ( Values _ | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s
+        | Naked_int16s | Naked_int32s | Naked_int64s | Naked_nativeints
+        | Naked_masks ) ) ->
       let arr, res =
         match prim_arg ~env ~res x with
         | Pv v, res -> v, res
@@ -1013,7 +1010,7 @@ let variadic_exn ~env ~res (f : Flambda_primitive.variadic_primitive) xs =
   | Make_array (kind, mut, _mode) ->
     let tag =
       match kind with
-      | Immediates | Gc_ignorable_values | Values -> 0
+      | Values _ -> 0
       | Naked_ints ->
         Cmm_helpers.Unboxed_or_untagged_array_tags.untagged_int_array_tag
       | Naked_int8s ->

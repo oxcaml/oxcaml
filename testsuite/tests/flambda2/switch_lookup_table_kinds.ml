@@ -38,7 +38,7 @@ let code loopify(never) size(2) newer_version_of(match_tagged_immediate_0)
       match_tagged_immediate_0_1 (t : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
-  let arg = %array_load.`imm` ($switch_block_3, t) in
+  let arg = %array_load.tagged_int ($switch_block_3, t) in
   goto ret (arg)
 in
 let $match_tagged_immediate_2 =

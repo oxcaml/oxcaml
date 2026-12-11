@@ -34,7 +34,7 @@ let code loopify(never) size(8) newer_version_of(h_2)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let a = %array.mut.my_alloc_region (x) in
-  let Parrayrefs = %array_load.`imm`.mut (a, 0) in
+  let Parrayrefs = %array_load.tagged_int.mut (a, 0) in
   goto ret (Parrayrefs)
 in
 let $h_4 = closure h_2_1 @h &toplevel in
@@ -49,7 +49,7 @@ let code loopify(never) size(22) newer_version_of(i_3)
       | 0 -> k1
       | 1 -> k (0))
      where k1 =
-       let Parrayrefs = %array_load.`imm`.mut (a, 0) in
+       let Parrayrefs = %array_load.tagged_int.mut (a, 0) in
        goto k (Parrayrefs))
     where k (region_return : imm tagged) =
       let `unit` = %end_region (`region`) in

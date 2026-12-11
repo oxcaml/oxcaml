@@ -113,6 +113,16 @@ let block_access_field_kind =
          P.Block_access_field_kind.
            ["imm", Immediate; "gc_ignorable", Gc_ignorable_value])
 
+(* A class is written as [Scannable.Class.print] prints it. *)
+let scannable_class_flag =
+  D.constructor_flag
+    (List.map
+       (fun cls -> Format.asprintf "%a" Scannable.Class.print cls, cls)
+       Scannable.Class.all)
+
+(* The class of all values is left out. *)
+let scannable_class = D.default ~def:Lambda.any_value_class scannable_class_flag
+
 let flat_suffix_element =
   D.constructor_flag
     K.
@@ -365,8 +375,8 @@ let array_kind =
   let open P.Array_kind in
   let ak =
     recursive_patterns (fun ak ->
-        let| imm = flag_case "imm" Immediates in
-        let| values = flag_case "values" Values in
+        let| product = sequence ak, fun _ aks -> Unboxed_product aks in
+        let| values = scannable_class_flag, fun _ cls -> Values cls in
         let| float = flag_case "float" Naked_floats in
         let| float32 = flag_case "float32" Naked_float32s in
         let| int = flag_case "int" Naked_ints in
@@ -379,11 +389,8 @@ let array_kind =
         let| vec256 = flag_case "vec256" Naked_vec256s in
         let| vec512 = flag_case "vec512" Naked_vec512s in
         let| mask = flag_case "mask" Naked_masks in
-        let| gc_ign = flag_case "gc_ign" Gc_ignorable_values in
-        let| product = list ak, fun _ aks -> Unboxed_product aks in
         return_either (function
-          | Immediates -> imm ()
-          | Values -> values ()
+          | Values cls -> values cls
           | Naked_floats -> float ()
           | Naked_float32s -> float32 ()
           | Naked_ints -> int ()
@@ -396,10 +403,9 @@ let array_kind =
           | Naked_vec256s -> vec256 ()
           | Naked_vec512s -> vec512 ()
           | Naked_masks -> mask ()
-          | Gc_ignorable_values -> gc_ign ()
           | Unboxed_product aks -> product aks))
   in
-  default ~def:Values ak
+  default ~def:(Values Lambda.any_value_class) ak
 
 let array_kind_for_length =
   let open D in
@@ -422,7 +428,7 @@ let duplicate_array_kind =
   let open P.Duplicate_array_kind in
   default ~def:Values @@ patterns
   @@
-  let| imm = flag_case "imm" Immediates in
+  let| tagged_int = flag_case "tagged_int" Tagged_ints in
   let| values = flag_case "values" Values in
   let| float =
     ( labeled "float" (option target_ocaml_int),
@@ -473,7 +479,7 @@ let duplicate_array_kind =
       fun _ length -> Naked_masks { length } )
   in
   return_either (function
-    | Immediates -> imm ()
+    | Tagged_ints -> tagged_int ()
     | Values -> values ()
     | Naked_floats { length } -> float length
     | Naked_float32s { length } -> float32 length
@@ -1040,65 +1046,74 @@ let block_set =
 
 let array_load =
   let open D in
-  let load_kind =
+  let|= load_kind =
     let open P.Array_load_kind in
-    constructor_flag
-      [ "imm", Immediates;
-        "gc_ign", Gc_ignorable_values;
-        "value", Values;
-        "float", Naked_floats;
-        "float32", Naked_float32s;
-        "int", Naked_ints;
-        "int8", Naked_int8s;
-        "int16", Naked_int16s;
-        "int32", Naked_int32s;
-        "int64", Naked_int64s;
-        "nativeint", Naked_nativeints;
-        "vec128", Naked_vec128s;
-        "vec256", Naked_vec256s;
-        "vec512", Naked_vec512s;
-        "mask", Naked_masks ]
+    let| float = flag_case "float" Naked_floats in
+    let| float32 = flag_case "float32" Naked_float32s in
+    let| int = flag_case "int" Naked_ints in
+    let| int8 = flag_case "int8" Naked_int8s in
+    let| int16 = flag_case "int16" Naked_int16s in
+    let| int32 = flag_case "int32" Naked_int32s in
+    let| int64 = flag_case "int64" Naked_int64s in
+    let| nativeint = flag_case "nativeint" Naked_nativeints in
+    let| vec128 = flag_case "vec128" Naked_vec128s in
+    let| vec256 = flag_case "vec256" Naked_vec256s in
+    let| vec512 = flag_case "vec512" Naked_vec512s in
+    let| mask = flag_case "mask" Naked_masks in
+    (* This case matches when no other does. *)
+    let| values = scannable_class, fun _ cls -> Values cls in
+    return_either (function
+      | Values cls -> values cls
+      | Naked_floats -> float ()
+      | Naked_float32s -> float32 ()
+      | Naked_ints -> int ()
+      | Naked_int8s -> int8 ()
+      | Naked_int16s -> int16 ()
+      | Naked_int32s -> int32 ()
+      | Naked_int64s -> int64 ()
+      | Naked_nativeints -> nativeint ()
+      | Naked_vec128s -> vec128 ()
+      | Naked_vec256s -> vec256 ()
+      | Naked_vec512s -> vec512 ()
+      | Naked_masks -> mask ())
+  in
+  (* The load kind is left out when it is the one that the array kind gives. An
+     array of unboxed products gives none. *)
+  let default_load_kind (k : P.Array_kind.t) : P.Array_load_kind.t option =
+    match k with
+    | Values cls -> Some (Values cls)
+    | Naked_floats -> Some Naked_floats
+    | Naked_float32s -> Some Naked_float32s
+    | Naked_ints -> Some Naked_ints
+    | Naked_int8s -> Some Naked_int8s
+    | Naked_int16s -> Some Naked_int16s
+    | Naked_int32s -> Some Naked_int32s
+    | Naked_int64s -> Some Naked_int64s
+    | Naked_nativeints -> Some Naked_nativeints
+    | Naked_vec128s -> Some Naked_vec128s
+    | Naked_vec256s -> Some Naked_vec256s
+    | Naked_vec512s -> Some Naked_vec512s
+    | Naked_masks -> Some Naked_masks
+    | Unboxed_product _ -> None
   in
   binary "%array_load"
     ~params:
       (maps
-         (param3 array_kind (option load_kind) opt_mutability)
+         (param3 array_kind (option (labeled "load" load_kind)) opt_mutability)
          ~from:(fun _ (k, lk, m) ->
-           let lk : P.Array_load_kind.t =
-             match lk with
-             | Some lk -> lk
-             | None -> (
-               match (k : P.Array_kind.t) with
-               | Immediates -> Immediates
-               | Gc_ignorable_values -> Gc_ignorable_values
-               | Values -> Values
-               | Naked_floats -> Naked_floats
-               | Naked_float32s -> Naked_float32s
-               | Naked_ints -> Naked_ints
-               | Naked_int8s -> Naked_int8s
-               | Naked_int16s -> Naked_int16s
-               | Naked_int32s -> Naked_int32s
-               | Naked_int64s -> Naked_int64s
-               | Naked_nativeints -> Naked_nativeints
-               | Naked_vec128s -> Naked_vec128s
-               | Naked_vec256s -> Naked_vec256s
-               | Naked_vec512s -> Naked_vec512s
-               | Naked_masks -> Naked_masks
-               | Unboxed_product _ ->
-                 Misc.fatal_error "missing product array load kind")
+           let lk =
+             match lk, default_load_kind k with
+             | Some lk, _ | None, Some lk -> lk
+             | None, None -> Misc.fatal_error "Missing product array load kind"
            in
            k, lk, m)
          ~to_:(fun _ (k, lk, m) ->
-           let lk =
-             match (k : P.Array_kind.t) with
-             | Unboxed_product _ -> Some lk
-             | Immediates | Gc_ignorable_values | Values | Naked_floats
-             | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
-             | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
-             | Naked_vec256s | Naked_vec512s | Naked_masks ->
-               None
+           let is_default =
+             Option.equal
+               (fun lk1 lk2 -> P.Array_load_kind.compare lk1 lk2 = 0)
+               (Some lk) (default_load_kind k)
            in
-           k, lk, m))
+           k, (if is_default then None else Some lk), m))
     (fun _ (k, lk, m) -> P.Array_load (k, lk, m))
 
 let bigarray_load =
@@ -1214,11 +1229,6 @@ let array_set =
   let open D in
   let|= set_kind =
     let open P.Array_set_kind in
-    let| imm = flag_case "imm" Immediates in
-    let| values =
-      param2_case (flag "value") init_or_assign ~decode:(fun _ () ioa ->
-          Values ioa)
-    in
     let| float = flag_case "float" Naked_floats in
     let| float32 = flag_case "float32" Naked_float32s in
     let| int = flag_case "int" Naked_ints in
@@ -1231,10 +1241,13 @@ let array_set =
     let| vec256 = flag_case "vec256" Naked_vec256s in
     let| vec512 = flag_case "vec512" Naked_vec512s in
     let| mask = flag_case "mask" Naked_masks in
-    let| gc_ign = flag_case "gc_ign" Gc_ignorable_values in
+    (* This case matches when no other does. *)
+    let| values =
+      param2_case scannable_class init_or_assign ~decode:(fun _ cls ioa ->
+          Values (cls, ioa))
+    in
     return_either (function
-      | Immediates -> imm ()
-      | Values ioa -> values ((), ioa)
+      | Values (cls, ioa) -> values (cls, ioa)
       | Naked_floats -> float ()
       | Naked_float32s -> float32 ()
       | Naked_ints -> int ()
@@ -1246,51 +1259,48 @@ let array_set =
       | Naked_vec128s -> vec128 ()
       | Naked_vec256s -> vec256 ()
       | Naked_vec512s -> vec512 ()
-      | Naked_masks -> mask ()
-      | Gc_ignorable_values -> gc_ign ())
+      | Naked_masks -> mask ())
+  in
+  (* The set kind is left out when it is the one that the array kind gives. An
+     array of unboxed products gives none. *)
+  let default_set_kind (k : P.Array_kind.t) : P.Array_set_kind.t option =
+    match k with
+    | Values cls ->
+      Some
+        (Values
+           (cls, P.Init_or_assign.Assignment Alloc_mode.For_assignments.heap))
+    | Naked_floats -> Some Naked_floats
+    | Naked_float32s -> Some Naked_float32s
+    | Naked_ints -> Some Naked_ints
+    | Naked_int8s -> Some Naked_int8s
+    | Naked_int16s -> Some Naked_int16s
+    | Naked_int32s -> Some Naked_int32s
+    | Naked_int64s -> Some Naked_int64s
+    | Naked_nativeints -> Some Naked_nativeints
+    | Naked_vec128s -> Some Naked_vec128s
+    | Naked_vec256s -> Some Naked_vec256s
+    | Naked_vec512s -> Some Naked_vec512s
+    | Naked_masks -> Some Naked_masks
+    | Unboxed_product _ -> None
   in
   ternary "%array_set"
     ~params:
       (maps
-         (param2 array_kind (option set_kind))
+         (param2 array_kind (option (labeled "set" set_kind)))
          ~from:(fun _ (k, sk) ->
-           let sk : P.Array_set_kind.t =
-             match sk with
-             | Some sk -> sk
-             | None -> (
-               match (k : P.Array_kind.t) with
-               | Values ->
-                 Values
-                   (P.Init_or_assign.Assignment Alloc_mode.For_assignments.heap)
-               | Immediates -> Immediates
-               | Gc_ignorable_values -> Gc_ignorable_values
-               | Naked_floats -> Naked_floats
-               | Naked_float32s -> Naked_float32s
-               | Naked_ints -> Naked_ints
-               | Naked_int8s -> Naked_int8s
-               | Naked_int16s -> Naked_int16s
-               | Naked_int32s -> Naked_int32s
-               | Naked_int64s -> Naked_int64s
-               | Naked_nativeints -> Naked_nativeints
-               | Naked_vec128s -> Naked_vec128s
-               | Naked_vec256s -> Naked_vec256s
-               | Naked_vec512s -> Naked_vec512s
-               | Naked_masks -> Naked_masks
-               | Unboxed_product _ ->
-                 Misc.fatal_error "Missing product array set kind")
+           let sk =
+             match sk, default_set_kind k with
+             | Some sk, _ | None, Some sk -> sk
+             | None, None -> Misc.fatal_error "Missing product array set kind"
            in
            k, sk)
          ~to_:(fun _ (k, sk) ->
-           let sk =
-             match (k : P.Array_kind.t) with
-             | Unboxed_product _ -> Some sk
-             | Immediates | Gc_ignorable_values | Values | Naked_floats
-             | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
-             | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
-             | Naked_vec256s | Naked_vec512s | Naked_masks ->
-               None
+           let is_default =
+             Option.equal
+               (fun sk1 sk2 -> P.Array_set_kind.compare sk1 sk2 = 0)
+               (Some sk) (default_set_kind k)
            in
-           k, sk))
+           k, if is_default then None else Some sk))
     (fun _ (k, sk) -> P.Array_set (k, sk))
 
 let atomic_exchange =

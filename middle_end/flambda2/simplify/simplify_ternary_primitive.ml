@@ -29,13 +29,15 @@ let simplify_array_set (array_kind : P.Array_kind.t)
   | Ok array_kind ->
     let () =
       match array_kind with
-      | Immediates | Gc_ignorable_values -> ()
-      | Values -> (
+      | Values array_class when Scannable.Class.may_be_heap_block array_class
+        -> (
         match array_set_kind with
-        | Values _ -> ()
-        | Immediates | Gc_ignorable_values
-        (* We don't expect specialisation regressions from Immediates to
-           Values. *)
+        | Values (set_class, _) when Scannable.Class.may_be_heap_block set_class
+          ->
+          ()
+        | Values _
+        (* We don't expect specialization regressions from a class that the GC
+           can ignore to one that it cannot. *)
         | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s
         | Naked_int16s | Naked_int32s | Naked_int64s | Naked_nativeints
         | Naked_vec128s | Naked_vec256s | Naked_vec512s | Naked_masks ->
@@ -44,9 +46,10 @@ let simplify_array_set (array_kind : P.Array_kind.t)
              array set kind %a (original array kind %a):@ %a"
             P.Array_kind.print array_kind P.Array_set_kind.print array_set_kind
             P.Array_kind.print orig_array_kind Named.print original_term)
-      | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
-      | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
-      | Naked_vec256s | Naked_vec512s | Naked_masks | Unboxed_product _ ->
+      | Values _ | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s
+      | Naked_int16s | Naked_int32s | Naked_int64s | Naked_nativeints
+      | Naked_vec128s | Naked_vec256s | Naked_vec512s | Naked_masks
+      | Unboxed_product _ ->
         ()
     in
     let named =

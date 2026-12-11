@@ -1,0 +1,109 @@
+(data global "camlGc_ignorable_array_access_classic__gc_roots": int 0)
+(data
+ int 8960
+ global "camlGc_ignorable_array_access_classic":
+ addr G:"camlGc_ignorable_array_access_classic__s0"
+ addr G:"camlGc_ignorable_array_access_classic__s1"
+ addr G:"camlGc_ignorable_array_access_classic__s2"
+ addr G:"camlGc_ignorable_array_access_classic__s3"
+ addr G:"camlGc_ignorable_array_access_classic__s4"
+ addr G:"camlGc_ignorable_array_access_classic__s5"
+ addr G:"camlGc_ignorable_array_access_classic__s6"
+ addr G:"camlGc_ignorable_array_access_classic__s7")
+(data
+ int 8960
+ "camlGc_ignorable_array_access_classic__s8":
+ addr G:"camlGc_ignorable_array_access_classic__s0"
+ addr G:"camlGc_ignorable_array_access_classic__s1"
+ addr G:"camlGc_ignorable_array_access_classic__s2"
+ addr G:"camlGc_ignorable_array_access_classic__s3"
+ addr G:"camlGc_ignorable_array_access_classic__s4"
+ addr G:"camlGc_ignorable_array_access_classic__s5"
+ addr G:"camlGc_ignorable_array_access_classic__s6"
+ addr G:"camlGc_ignorable_array_access_classic__s7")
+(data
+ int 4087
+ global "camlGc_ignorable_array_access_classic__s7":
+ addr G:"caml_curry3"
+ int 252201579132747783
+ addr G:"camlGc_ignorable_array_access_classic__set_string_7_7")
+(data
+ int 4087
+ global "camlGc_ignorable_array_access_classic__s6":
+ addr G:"caml_curry2"
+ int 180143985094819847
+ addr G:"camlGc_ignorable_array_access_classic__get_string_6_6")
+(data
+ int 4087
+ global "camlGc_ignorable_array_access_classic__s5":
+ addr G:"caml_curry3"
+ int 252201579132747783
+ addr G:"camlGc_ignorable_array_access_classic__set_ext_5_5")
+(data
+ int 4087
+ global "camlGc_ignorable_array_access_classic__s4":
+ addr G:"caml_curry3"
+ int 252201579132747783
+ addr G:"camlGc_ignorable_array_access_classic__set_int_or_null_4_4")
+(data
+ int 4087
+ global "camlGc_ignorable_array_access_classic__s3":
+ addr G:"caml_curry3"
+ int 252201579132747783
+ addr G:"camlGc_ignorable_array_access_classic__set_int_3_3")
+(data
+ int 4087
+ global "camlGc_ignorable_array_access_classic__s2":
+ addr G:"caml_curry2"
+ int 180143985094819847
+ addr G:"camlGc_ignorable_array_access_classic__get_ext_2_2")
+(data
+ int 4087
+ global "camlGc_ignorable_array_access_classic__s1":
+ addr G:"caml_curry2"
+ int 180143985094819847
+ addr G:"camlGc_ignorable_array_access_classic__get_int_or_null_1_1")
+(data
+ int 4087
+ global "camlGc_ignorable_array_access_classic__s0":
+ addr G:"caml_curry2"
+ int 180143985094819847
+ addr G:"camlGc_ignorable_array_access_classic__get_int_0_0")
+(function camlGc_ignorable_array_access_classic__get_int_0_0
+     (a/0: val i/0: int) : int
+ (load_mut int (+a (+a a/0 (<< i/0 2)) -4)) )
+
+(function camlGc_ignorable_array_access_classic__get_int_or_null_1_1
+     (a/1: val i/1: int) : val
+ (load_mut int (+a (+a a/1 (<< i/1 2)) -4)) )
+
+(function camlGc_ignorable_array_access_classic__get_ext_2_2
+     (a/2: val i/2: int) : int
+ (load_mut int (+a (+a a/2 (<< i/2 2)) -4)) )
+
+(function camlGc_ignorable_array_access_classic__set_int_3_3
+     (a/3: val i/3: int x/0: int) : int
+ (store int (+a (+a a/3 (<< i/3 2)) -4) x/0) 1 )
+
+(function camlGc_ignorable_array_access_classic__set_int_or_null_4_4
+     (a/4: val i/4: int x/1: val) : int
+ (store int (+a (+a a/4 (<< i/4 2)) -4) x/1) 1 )
+
+(function camlGc_ignorable_array_access_classic__set_ext_5_5
+     (a/5: val i/5: int x/2: int) : int
+ (store int (+a (+a a/5 (<< i/5 2)) -4) x/2) 1 )
+
+(function camlGc_ignorable_array_access_classic__get_string_6_6
+     (a/6: val i/6: int) : val
+ (load_mut val (+a (+a a/6 (<< i/6 2)) -4)) )
+
+(function camlGc_ignorable_array_access_classic__set_string_7_7
+     (a/7: val i/7: int x/3: val) : int
+ (extcall "caml_modify" (+a (+a a/7 (<< i/7 2)) -4) x/3 ->unit) 1 )
+
+(function no_cse reduce_code_size linscan
+ camlGc_ignorable_array_access_classic__entry () : val
+ (catch (exit 21 G:"camlGc_ignorable_array_access_classic":static_block)
+ with(21 *ret*/0: val) 1) )
+
+(data)

@@ -448,23 +448,22 @@ let specialise_array_kind dacc (array_kind : P.Array_kind.t) ~array_ty :
   | Naked_vec256s -> for_naked_number Naked_vec256
   | Naked_vec512s -> for_naked_number Naked_vec512
   | Naked_masks -> for_naked_number Naked_mask
-  | Immediates -> (
-    (* The only thing worth checking is for float arrays, as that would allow us
-       to remove the branch *)
-    match T.meet_is_flat_float_array typing_env array_ty with
-    | Known_result false | Need_meet -> Ok array_kind
-    | Known_result true | Invalid -> Bottom)
-  | Gc_ignorable_values | Values -> (
-    (* Try to specialise to immediates *)
-    match T.prove_is_immediates_array typing_env array_ty with
-    | Proved () ->
-      (* Specialise the array operation to [Immediates]. *)
-      Ok P.Array_kind.Immediates
-    | Unknown -> (
-      (* Check for float arrays *)
+  | Values cls -> (
+    let[@inline] check_for_float_arrays () : _ Or_bottom.t =
       match T.meet_is_flat_float_array typing_env array_ty with
       | Known_result false | Need_meet -> Ok array_kind
-      | Known_result true | Invalid -> Bottom))
+      | Known_result true | Invalid -> Bottom
+    in
+    if Scannable.Class.is_tagged_int cls
+    then
+      (* The only thing worth checking is for float arrays, as that would allow
+         us to remove the branch *)
+      check_for_float_arrays ()
+    else
+      (* Try to specialize to tagged integers *)
+      match T.prove_is_immediates_array typing_env array_ty with
+      | Proved () -> Ok (P.Array_kind.Values Lambda.tagged_int_class)
+      | Unknown -> check_for_float_arrays ())
   | Unboxed_product _ ->
     (* No float array optimization here. We could potentially specialize to
        immediates, but not yet. *)
