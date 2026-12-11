@@ -600,31 +600,28 @@ let compute_live_offset live =
   let simd = must_save_simd_regs live in
   Reg.Set.iter
     (fun (r : Reg.t) ->
-      match r with
-      | { typ = Val; loc = Reg phys_reg; _ } ->
+      match r.typ, r.loc with
+      | Val, Reg phys_reg ->
         let reg_offset = Regs.gc_regs_offset ~simd Val phys_reg in
         live_offset := encode_reg_offset reg_offset :: !live_offset
-      | { typ = Val; loc = Stack s; _ } as reg ->
+      | Val, Stack s ->
         live_offset
-          := slot_offset s (Stack_class.of_machtype reg.typ) :: !live_offset
-      | { typ = Valx2; loc = Reg phys_reg; _ } ->
+          := slot_offset s (Stack_class.of_machtype r.typ) :: !live_offset
+      | Valx2, Reg phys_reg ->
         let reg_offset = Regs.gc_regs_offset ~simd Valx2 phys_reg in
         live_offset
           := encode_reg_offset reg_offset
              :: encode_reg_offset (reg_offset + 1)
              :: !live_offset
-      | { typ = Valx2; loc = Stack s; _ } as reg ->
-        let n = slot_offset s (Stack_class.of_machtype reg.typ) in
+      | Valx2, Stack s ->
+        let n = slot_offset s (Stack_class.of_machtype r.typ) in
         live_offset := n :: (n + Arch.size_addr) :: !live_offset
-      | { typ = Addr; _ } as r ->
-        Misc.fatal_errorf "bad GC root %a" Printreg.reg r
-      | { typ = Val | Valx2; loc = Unknown; _ } as r ->
+      | Addr, _ -> Misc.fatal_errorf "bad GC root %a" Printreg.reg r
+      | (Val | Valx2), Unknown ->
         Misc.fatal_errorf "Unknown location %a" Printreg.reg r
-      | { typ =
-            ( Int | Static_block | Code_pointer | Out_of_heap_data_pointer
-            | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask );
-          _
-        } ->
+      | ( ( Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Float
+          | Float32 | Vec128 | Vec256 | Vec512 | Mask ),
+          _ ) ->
         ())
     live;
   !live_offset
