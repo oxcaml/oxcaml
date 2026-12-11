@@ -661,14 +661,16 @@ void caml_local_realloc(void)
     s->next_length = 0;
   }
   if (s->count == Max_local_arenas)
-    caml_fatal_error("Local allocation stack overflow - exceeded Max_local_arenas");
+    caml_fatal_error("Local allocation stack overflow"
+                     " - exceeded Max_local_arenas");
 
   do {
     if (s->next_length == 0) {
       s->next_length = Init_local_arena_bsize;
     } else {
       /* overflow check */
-      static_assert(((intnat)Init_local_arena_bsize << (2*Max_local_arenas)) > 0, "");
+      static_assert(((intnat)Init_local_arena_bsize
+                     << (2*Max_local_arenas)) > 0, "");
       s->next_length *= 4;
     }
     /* may need to loop, if a very large allocation was requested */
