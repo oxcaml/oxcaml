@@ -320,6 +320,7 @@
   tast_mapper
   signature_group
   cmt_format
+  module_flow
   cms_format
   untypeast
   includemod

@@ -38,6 +38,7 @@ type cms_infos = {
     (Longident.t Location.loc * Shape_reduce.result) array;
   cms_declaration_dependencies :
     (Cmt_format.dependency_kind * Uid.t * Uid.t) list;
+  cms_module_flow : Module_flow.t;
   cms_externals: Vicuna_value_shapes.extfun array;
 }
 
@@ -133,6 +134,9 @@ let save_cms target modname binary_annots initial_env shape
            uid_tables_of_binary_annots binary_annots
          in
          let cms_externals = externals_of_binary_annots binary_annots in
+         let cms_module_flow =
+           Module_flow.of_binary_annots modname ~sourcefile binary_annots
+         in
          let cms = {
            cms_modname = modname;
               (* XXX merlin: upstream does
@@ -152,6 +156,7 @@ let save_cms target modname binary_annots initial_env shape
            cms_impl_shape = shape;
            cms_ident_occurrences;
            cms_declaration_dependencies;
+           cms_module_flow;
            cms_externals;
          } in
          output_cms oc cms)
