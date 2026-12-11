@@ -4,7 +4,7 @@
 *)
 
 (* This lambda test should show that value_kind for [opt] contains its
-   constructors (be [Pvariant _] rather than [Pgenval]) *)
+   constructors (rather than being the kind of any value) *)
 
 type ('a : any) t = A of 'a | B
 [%%expect{|
@@ -61,9 +61,9 @@ let opaque (type a : any) (r : a t) = r
 val opaque : ('a : any). 'a t -> 'a t = <fun>
 |}]
 
-(* It is important that this is NOT Pintval or Pvariant with all-"constant"
-   args, as any-refined-to-void is represented as a block rather than an
-   immediate. *)
+(* It is important that this is NOT a kind without blocks (tagged integers or
+   only "constant" constructors), as any-refined-to-void is represented as a
+   block rather than an immediate. *)
 let containing_void (r : unit# t) = r
 [%%expect{|
 (let

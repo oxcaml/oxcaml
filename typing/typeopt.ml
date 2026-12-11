@@ -860,11 +860,14 @@ and value_kind_mixed_block_field
          take the better of the two. *)
       (* CR layouts: The most precise thing would be a real meet of value kinds
          (e.g. a pointerness of [Immediate] could remove the non-constant
-         constructors from [Pvariant _]) *)
-      let kind =
-        match original_kind.raw_kind, kind.raw_kind with
-        | Pintval, (Pgenval | Pgcignorableval) ->
-          { kind with raw_kind = Pintval }
+         constructors from [Pconstructors _]) *)
+      let kind : Lambda.value_kind =
+        match (original_kind : Lambda.value_kind), kind with
+        | { tagged_ints = Any_tagged_int; blocks = No_blocks; null = _ },
+          { tagged_ints = Any_tagged_int;
+            blocks = Blocks { shape = None; location = _ };
+            null = _ } ->
+          { kind with blocks = No_blocks }
         | _ -> kind
       in
       num_nodes_visited, Value kind
@@ -953,7 +956,7 @@ and value_kind_variant env ~loc ~visited ~depth ~num_nodes_visited
       let num_nodes_visited, kind =
         value_kind env ~loc ~visited ~depth ~num_nodes_visited ty
       in
-      num_nodes_visited + 1, { kind with nullable = Nullable }
+      num_nodes_visited + 1, { kind with null = true }
     | None -> assert false
     end
   | Variant_unboxed -> begin
@@ -1130,7 +1133,7 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
           Misc.fatal_error "Typeopt: unexpected record representation"
     in
     num_nodes_visited,
-    non_nullable (Pvariant { consts = []; non_consts = [tag, fields] })
+    non_nullable (Pconstructors [tag, fields])
   in
   let recompute make_rep =
     match
@@ -1230,7 +1233,7 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
 and value_kind_tuple env ~loc ~visited ~depth ~num_nodes_visited elements =
   let types = List.map snd elements in
   let tuple_kind constructor_shape =
-    non_nullable (Pvariant { consts = []; non_consts = [0, constructor_shape] })
+    non_nullable (Pconstructors [0, constructor_shape])
   in
   match Typedecl.compute_block_shape env types with
   | `Undetermined ->

@@ -1827,7 +1827,9 @@ let peek_or_poke_layout ~prim_name error_loc env ~poly_sort contents_repr ty
   | Punboxed_or_untagged_integer Unboxed_int64 -> Ppp_unboxed_int64
   | Punboxed_or_untagged_integer Unboxed_nativeint -> Ppp_unboxed_nativeint
   | Punboxed_or_untagged_integer Untagged_int -> Ppp_untagged_immediate
-  | Pvalue { raw_kind = Pintval ; _ } -> Ppp_tagged_immediate
+  | Pvalue { blocks = No_blocks; null = _; tagged_ints = _ } ->
+    (* A tagged integer or null: one word that is not a pointer. *)
+    Ppp_tagged_immediate
   | Psplicevar _ ->
     (* CR layout poly: We can't pick a [Lambda.peek_or_poke] constructor here
        if the argument is layout polymorphic; we'd have to wait until after
