@@ -94,7 +94,7 @@ let name_of_code symbol =
 
 let add_code_import_or_export ((imports, exports) as acc) (instr : Jsir.instr) =
   match instr with
-  | Let (v, External_code { name; arity = _ }) ->
+  | Let (v, External_code { name; param_kinds = _; result_kind = _ }) ->
     (v, code_name name) :: imports, exports
   | Let (v, Code { export = Some name; _ }) ->
     imports, (code_name name, v) :: exports
@@ -142,6 +142,7 @@ let renumber (file : Jsir.jsir_file) ~first_var ~first_addr =
   List.iter
     (fun (v, name) -> Jsir.Variable_name.set (var v) name)
     file.var_names;
+  List.iter (fun (v, kind) -> Jsir.Var.set_kind (var v) kind) file.var_kinds;
   let symbol_imports =
     List.map (fun (v, symbol) -> var v, symbol) file.symbol_imports
   in

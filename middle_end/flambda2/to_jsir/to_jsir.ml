@@ -43,7 +43,11 @@ let create_let_simple ~env ~res fvar simple =
         ~alias_of:symbol)
     ~const:(fun const ->
       let expr = Jsir.Constant (To_jsir_shared.reg_width_const const) in
-      To_jsir_shared.bind_expr_to_var ~env ~res fvar expr)
+      let jvar, env, res =
+        To_jsir_shared.bind_expr_to_var' ~env ~res fvar expr
+      in
+      To_jsir_target.set_kind jvar (Reg_width_const.kind const);
+      env, res)
 
 (** Bind a fresh variable to the result of translating [prim] into JSIR, and map
     [fvar] to this new variable in the environment. *)
@@ -51,7 +55,13 @@ let create_let_prim ~env ~res fvar prim =
   let jvar, env, res = To_jsir_primitive.primitive ~env ~res prim in
   match jvar with
   | None -> env, res
-  | Some jvar -> To_jsir_env.add_var env fvar jvar, res
+  | Some jvar ->
+    (* A primitive translated as the identity gives back the variable of its
+       argument, which keeps its own kind. *)
+    Option.iter
+      (To_jsir_target.set_kind_if_unset jvar)
+      (To_jsir_target.jsir_kind (Flambda_primitive.result_kind' prim));
+    To_jsir_env.add_var env fvar jvar, res
 
 (** Apply the function pointed to by the variable in [f] with [args], bind the
     return value to a variable, and return the variable and the result. *)
@@ -375,6 +385,11 @@ and apply_expr ~env ~res e =
         | `Branch _ -> true)
       ~f:(fun res -> apply_expr0 ~env ~res e)
   in
+  (* The result of a call of a closure, a method or an external is a value,
+     which wasm_of_ocaml unboxes when the kind is naked. *)
+  let return_arity = Apply_expr.return_arity e in
+  To_jsir_target.set_kind_if_unset return_var
+    (To_jsir_target.result_kind return_arity);
   match continuation with
   | `Return ->
     env, To_jsir_result.end_block_with_last_exn res (Return return_var)
@@ -390,6 +405,10 @@ and apply_expr ~env ~res e =
       | 1 -> [return_var], res
       | _ as arity ->
         let return_vars = List.init arity (fun i -> i, Jsir.Var.fresh ()) in
+        List.iter2
+          (fun (_, var) kind -> Jsir.Var.set_kind var kind)
+          return_vars
+          (To_jsir_target.result_kinds return_arity);
         let res =
           List.fold_left
             (fun res (i, var) ->

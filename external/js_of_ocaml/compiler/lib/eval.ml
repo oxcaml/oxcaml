@@ -372,6 +372,9 @@ let eval_prim ~target x =
           Some (Int (Targetint.of_int_exn (Targetint.num_bits ())))
       | "caml_sys_const_big_endian", [ _ ] -> Some (Int Targetint.zero)
       | "caml_sys_const_naked_pointers_checked", [ _ ] -> Some (Int Targetint.zero)
+      (* Boxing and tagging do not change a number: the representation of the
+         constant is given by the kind of the variable it is bound to. *)
+      | _, [ c ] when Option.is_some (Code.Number_conversion.of_prim_name name) -> Some c
       | _ -> None)
   | _ -> None
 

@@ -109,6 +109,7 @@ let simple ~env ~res simple =
       To_jsir_env.get_symbol_exn env ~res symbol)
     ~const:(fun const ->
       let var = Jsir.Var.fresh () in
+      To_jsir_target.set_kind var (Reg_width_const.kind const);
       let expr = Jsir.Constant (reg_width_const const) in
       let res = To_jsir_result.add_instr_exn res (Let (var, expr)) in
       var, res)
@@ -130,9 +131,10 @@ let args_with_void_placeholders ~res arity args =
   in
   let res =
     if Lazy.is_val unit
-    then
+    then (
+      To_jsir_target.set_kind (Lazy.force unit) Flambda_kind.value;
       To_jsir_result.add_instr_exn res
-        (Let (Lazy.force unit, Constant (Int Targetint.zero)))
+        (Let (Lazy.force unit, Constant (Int Targetint.zero))))
     else res
   in
   args, res
@@ -143,6 +145,8 @@ let bound_parameters ~env bound_params =
   List.fold_right
     (fun bound_param (params, env) ->
       let var = Jsir.Var.fresh () in
+      To_jsir_target.set_kind_with_subkind var
+        (Bound_parameter.kind bound_param);
       let env = To_jsir_env.add_var env (Bound_parameter.var bound_param) var in
       var :: params, env)
     (Bound_parameters.to_list bound_params)

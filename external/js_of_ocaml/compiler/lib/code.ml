@@ -39,6 +39,49 @@ module Addr = struct
   let succ = succ
 end
 
+module Kind = struct
+  type t =
+    | Value
+    | Tagged_immediate
+    | Naked_immediate
+    | Naked_int8
+    | Naked_int16
+    | Naked_int32
+    | Naked_int64
+    | Naked_nativeint
+    | Naked_float32
+    | Naked_float
+
+  let to_string k =
+    match k with
+    | Value -> "value"
+    | Tagged_immediate -> "tagged_immediate"
+    | Naked_immediate -> "naked_immediate"
+    | Naked_int8 -> "naked_int8"
+    | Naked_int16 -> "naked_int16"
+    | Naked_int32 -> "naked_int32"
+    | Naked_int64 -> "naked_int64"
+    | Naked_nativeint -> "naked_nativeint"
+    | Naked_float32 -> "naked_float32"
+    | Naked_float -> "naked_float"
+
+  let print f k = Format.pp_print_string f (to_string k)
+
+  let equal (k : t) (k' : t) = Poly.equal k k'
+
+  let is_value k =
+    match k with
+    | Value | Tagged_immediate -> true
+    | Naked_immediate
+    | Naked_int8
+    | Naked_int16
+    | Naked_int32
+    | Naked_int64
+    | Naked_nativeint
+    | Naked_float32
+    | Naked_float -> false
+end
+
 module Var : sig
   type t [@@ocaml.immediate]
 
@@ -69,6 +112,12 @@ module Var : sig
   val propagate_name : t -> t -> unit
 
   val forget_generated_name : t -> unit
+
+  val get_kind : t -> Kind.t option
+
+  val set_kind : t -> Kind.t -> unit
+
+  val print_with_kind : Format.formatter -> t -> unit
 
   val reset : unit -> unit
 
@@ -218,10 +267,17 @@ end = struct
     let forget_generated_name v = if generated v then Int.Hashtbl.remove names v
   end
 
+  let kinds : Kind.t Int.Hashtbl.t = Int.Hashtbl.create 100
+
+  let get_kind v = Int.Hashtbl.find_opt kinds v
+
+  let set_kind v kind = Int.Hashtbl.replace kinds v kind
+
   let last_var = ref 0
 
   let reset () =
     last_var := 0;
+    Int.Hashtbl.clear kinds;
     Name.reset ()
 
   let set_last n = last_var := max !last_var n
@@ -265,7 +321,13 @@ end = struct
   let fork o =
     let n = fresh () in
     propagate_name o n;
+    Option.iter (get_kind o) ~f:(set_kind n);
     n
+
+  let print_with_kind f x =
+    match get_kind x with
+    | None | Some Value -> print f x
+    | Some kind -> Format.fprintf f "%a:%a" print x Kind.print kind
 
   module Set = Int_set
   module Map = Map.Make (T)
@@ -514,10 +576,13 @@ type expr =
       ; hint : Optimization_hint.closure_hint option
       ; loc : Parse_info.t option
       ; export : string option
+      ; param_kinds : Kind.t list
+      ; result_kind : Kind.t
       }
   | External_code of
       { name : string
-      ; arity : int
+      ; param_kinds : Kind.t list
+      ; result_kind : Kind.t
       }
   | Set_of_closures of
       { function_slots : (function_slot * Var.t) list
@@ -548,7 +613,8 @@ type function_ =
 let function_of_expr e : function_ option =
   match e with
   | Closure (params, cont, (_, loc)) -> Some { params; cont; loc }
-  | Code { params; cont; loc; hint = _; export = _ } -> Some { params; cont; loc }
+  | Code { params; cont; loc; hint = _; export = _; param_kinds = _; result_kind = _ } ->
+      Some { params; cont; loc }
   | Apply _
   | Block _
   | Field _
@@ -570,6 +636,48 @@ let is_flambda_closure_expr e =
   | Project_value_slot _
   | Apply_code _ -> true
   | Apply _ | Block _ | Field _ | Closure _ | Constant _ | Prim _ | Special _ -> false
+
+module Number_conversion = struct
+  type number =
+    | Float
+    | Float32
+    | Int32
+    | Int64
+    | Nativeint
+
+  type t =
+    | Box of number
+    | Unbox of number
+    | Tag_immediate
+    | Untag_immediate
+
+  let numbers = [ Float; Float32; Int32; Int64; Nativeint ]
+
+  let all =
+    List.map numbers ~f:(fun n -> Box n)
+    @ List.map numbers ~f:(fun n -> Unbox n)
+    @ [ Tag_immediate; Untag_immediate ]
+
+  let number_name n =
+    match n with
+    | Float -> "float"
+    | Float32 -> "float32"
+    | Int32 -> "int32"
+    | Int64 -> "int64"
+    | Nativeint -> "nativeint"
+
+  let prim_name t =
+    match t with
+    | Box n -> "%box_" ^ number_name n
+    | Unbox n -> "%unbox_" ^ number_name n
+    | Tag_immediate -> "%tag_immediate"
+    | Untag_immediate -> "%untag_immediate"
+
+  let of_prim_name name =
+    List.find_opt all ~f:(fun t -> String.equal (prim_name t) name)
+
+  let prim t = Extern (prim_name t, None)
+end
 
 let flambda_closures_not_supported () =
   failwith
@@ -662,6 +770,8 @@ type jsir_file =
             [js_of_ocaml] to keep the two in sync. *)
   ; var_names : (Var.t * Variable_name.t) list
         (** The names of the variables of [program]. *)
+  ; var_kinds : (Var.t * Kind.t) list
+        (** The Flambda kinds of the variables of [program]. *)
   ; imported_compilation_units : string list
         (** Full paths of the compilation units that must be linked and
             initialised before [program]. *)
@@ -797,6 +907,9 @@ module Print = struct
 
   let function_slot f { offset; arity } = Format.fprintf f "fun@%d/%d" offset arity
 
+  let signature f (param_kinds, result_kind) =
+    Format.fprintf f "(%a) -> %a" (list Kind.print) param_kinds Kind.print result_kind
+
   let set_of_closures f function_slots value_slots =
     Format.fprintf f "set_of_closures{";
     List.iteri function_slots ~f:(fun i (slot, code) ->
@@ -842,13 +955,26 @@ module Print = struct
     | Constant c -> Format.fprintf f "CONST{%a}" constant c
     | Prim (p, l) -> prim f p l
     | Special s -> special f s
-    | Code { params; cont = c; hint; loc = _; export } ->
-        Format.fprintf f "code(%a){%a}" var_list params cont c;
+    | Code { params; cont = c; hint; loc = _; export; param_kinds; result_kind } ->
+        Format.fprintf
+          f
+          "code(%a){%a} : %a"
+          var_list
+          params
+          cont
+          c
+          signature
+          (param_kinds, result_kind);
         Option.iter export ~f:(fun name -> Format.fprintf f " [export:%s]" name);
         Option.iter hint ~f:(fun h ->
             Format.fprintf f " [hint:%a]" Optimization_hint.print_closure_hint h)
-    | External_code { name; arity } ->
-        Format.fprintf f "external_code(%s, arity=%d)" name arity
+    | External_code { name; param_kinds; result_kind } ->
+        Format.fprintf
+          f
+          "external_code(%s) : %a"
+          name
+          signature
+          (param_kinds, result_kind)
     | Set_of_closures { function_slots; value_slots } ->
         set_of_closures f function_slots value_slots
     | Project_function_slot { closure; move_from; move_to } ->
@@ -877,7 +1003,7 @@ module Print = struct
 
   let instr f i =
     match i with
-    | Let (x, e) -> Format.fprintf f "%a = %a" Var.print x expr e
+    | Let (x, e) -> Format.fprintf f "%a = %a" Var.print_with_kind x expr e
     | Assign (x, y) -> Format.fprintf f "(assign) %a = %a" Var.print x Var.print y
     | Set_field (x, i, Non_float, y) ->
         Format.fprintf f "%a[%d] = %a" Var.print x i Var.print y
@@ -911,7 +1037,7 @@ module Print = struct
     | Last of last
 
   let block f annot pc block =
-    Format.fprintf f "==== %d (%a) ====@." pc var_list block.params;
+    Format.fprintf f "==== %d (%a) ====@." pc (list Var.print_with_kind) block.params;
     List.iter block.body ~f:(fun i ->
         Format.fprintf f " %s %a@." (annot pc (Instr i)) instr i);
     Format.fprintf f " %s %a@." (annot pc (Last block.branch)) last block.branch;
@@ -1324,8 +1450,9 @@ let invariant ({ blocks; start; _ } as p) =
       | Closure (l, cont, _) ->
           List.iter l ~f:define;
           check_cont cont
-      | Code { params = l; cont; _ } ->
-          assert (not (List.is_empty l));
+      | Code { params = l; cont; param_kinds; _ } ->
+          (* The last parameter is the closure. *)
+          assert (List.compare_length_with l ~len:(List.length param_kinds + 1) = 0);
           List.iter l ~f:define;
           check_cont cont
       | Constant _ -> ()

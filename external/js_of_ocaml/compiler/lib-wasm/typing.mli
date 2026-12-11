@@ -67,6 +67,14 @@ val var_type : t -> Code.Var.t -> typ
 
 val return_type : t -> Code.Var.t -> typ
 
+val unboxed_at_definition : t -> Code.Var.t -> bool
+(** Whether the variable is bound to an expression that evaluates to a value,
+    which must be unboxed to the type of the variable. Always [false] for the
+    types inferred by {!f}. *)
+
+val kind_type : Code.Kind.t -> typ
+(** The type of a parameter or of the result of a [Code], of this kind. *)
+
 val reset : unit -> unit
 
 val register_prim : string -> unbox:bool -> typ -> unit
@@ -78,3 +86,8 @@ val f :
   -> deadcode_sentinel:Code.Var.t
   -> Code.program
   -> t
+
+val from_flambda_kinds : deadcode_sentinel:Code.Var.t -> Code.program -> t
+(** The types of a program of the OxCaml JSIR backend, given by the Flambda
+    kinds of its variables ({!Code.Var.get_kind}) and of the parameters and
+    results of its [Code], without the inference of {!f}. *)

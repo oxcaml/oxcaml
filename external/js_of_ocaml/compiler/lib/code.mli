@@ -36,6 +36,32 @@ module Addr : sig
   module Hashtbl : Hashtbl.S with type key = t
 end
 
+(** The Flambda kind of a variable of the OxCaml JSIR backend, which
+    determines its representation in WebAssembly. [Tagged_immediate] is the
+    subkind of [Value]: such a variable is known to hold an integer. *)
+module Kind : sig
+  type t =
+    | Value
+    | Tagged_immediate
+    | Naked_immediate
+    | Naked_int8
+    | Naked_int16
+    | Naked_int32
+    | Naked_int64
+    | Naked_nativeint
+    | Naked_float32
+    | Naked_float
+
+  val to_string : t -> string
+
+  val print : Format.formatter -> t -> unit
+
+  val equal : t -> t -> bool
+
+  val is_value : t -> bool
+  (** [true] for [Value] and [Tagged_immediate]. *)
+end
+
 module Var : sig
   type t [@@ocaml.immediate]
 
@@ -66,6 +92,18 @@ module Var : sig
   val propagate_name : t -> t -> unit
 
   val forget_generated_name : t -> unit
+
+  val get_kind : t -> Kind.t option
+  (** The Flambda kind recorded for a variable by the OxCaml JSIR backend.
+      Like names, kinds are kept in mutable state and are inherited by
+      {!fork}. Variables without a kind are created by [js_of_ocaml] passes or
+      are intermediate results of the JSIR translation. *)
+
+  val set_kind : t -> Kind.t -> unit
+
+  val print_with_kind : Format.formatter -> t -> unit
+  (** Like {!print}, followed by the kind of the variable if it is not
+      [Value]. *)
 
   val reset : unit -> unit
 
@@ -235,6 +273,8 @@ type expr =
       ; hint : Optimization_hint.closure_hint option
       ; loc : Parse_info.t option
       ; export : string option
+      ; param_kinds : Kind.t list
+      ; result_kind : Kind.t
       }
       (** A closed function, bound only in toplevel code. Its bound variable is
           a code variable, not a value: it may only appear as a function
@@ -244,11 +284,20 @@ type expr =
           parameter, so the arity is [List.length params - 1]. Free variables
           of the body must be bound in toplevel code or be code variables. When
           [export = Some name], other compilation units may reference this code
-          via [External_code { name; _ }]. *)
+          via [External_code { name; _ }]. [param_kinds] are the Flambda kinds
+          of the parameters other than the closure, and [result_kind] the kind
+          of the result: they are the calling convention of the code for
+          [Apply_code]. Closures of the code are always called with the
+          uniform calling convention, where all arguments and the result are
+          values (numbers are boxed and immediates tagged). *)
   | External_code of
       { name : string
-      ; arity : int
+      ; param_kinds : Kind.t list
+      ; result_kind : Kind.t
       }
+      (** External code exported by another compilation unit as [name], whose
+          [param_kinds] and [result_kind] must be those of the exported
+          [Code]. Its bound variable is a code variable (see [Code]). *)
   | Set_of_closures of
       { function_slots : (function_slot * Var.t) list
       ; value_slots : (int * Var.t) list
@@ -296,6 +345,33 @@ val function_of_expr : expr -> function_ option
 val is_flambda_closure_expr : expr -> bool
 (** [true] for [Code], [External_code], [Set_of_closures],
     [Project_function_slot], [Project_value_slot], and [Apply_code]. *)
+
+(** The primitives that the OxCaml JSIR backend emits for the Flambda
+    primitives [Box_number], [Unbox_number], [Tag_immediate] and
+    [Untag_immediate]. They take one argument and are identities in
+    JavaScript, where numbers are neither boxed nor tagged. *)
+module Number_conversion : sig
+  type number =
+    | Float
+    | Float32
+    | Int32
+    | Int64
+    | Nativeint
+
+  type t =
+    | Box of number
+    | Unbox of number
+    | Tag_immediate
+    | Untag_immediate
+
+  val all : t list
+
+  val prim_name : t -> string
+
+  val of_prim_name : string -> t option
+
+  val prim : t -> prim
+end
 
 val flambda_closures_not_supported : unit -> 'a
 
@@ -374,6 +450,9 @@ type jsir_file =
         (** The names of the variables of [program]. [Var] keeps these in
             mutable state too, so the OxCaml JSIR backend must communicate them
             to [js_of_ocaml]. *)
+  ; var_kinds : (Var.t * Kind.t) list
+        (** The Flambda kinds of the variables of [program] (see
+            {!Var.get_kind}), which [Var] also keeps in mutable state. *)
   ; imported_compilation_units : string list
         (** Full paths of the compilation units that must be linked, and
             initialised, before [program]: those whose symbols it fetches from

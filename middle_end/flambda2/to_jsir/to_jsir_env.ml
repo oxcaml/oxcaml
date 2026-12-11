@@ -120,6 +120,8 @@ let add_var t fvar jvar =
   { t with vars = Variable.Map.add fvar jvar t.vars }
 
 let add_symbol_without_registering t symbol jvar =
+  (* Symbols are values. *)
+  To_jsir_target.set_kind_if_unset jvar Value;
   { t with symbols = Symbol.Map.add symbol jvar t.symbols }
 
 let add_symbol t ~res symbol jvar =
@@ -182,7 +184,12 @@ let declare_code ~res code_id code_metadata =
       (Code_metadata.dbg code_metadata)
       ~pos:`End
   in
-  To_jsir_result.declare_code res code_id ~arity:(code_arity code_metadata) ~loc
+  let param_kinds, result_kind = To_jsir_target.code_kinds code_metadata in
+  if List.compare_length_with param_kinds (code_arity code_metadata) <> 0
+  then
+    Misc.fatal_errorf "The code %a has %d parameter kinds, but its arity is %d"
+      Code_id.print code_id (List.length param_kinds) (code_arity code_metadata);
+  To_jsir_result.declare_code res code_id ~param_kinds ~result_kind ~loc
 
 let code_or_metadata_exn t code_id =
   match Exported_code.find t.all_code code_id with

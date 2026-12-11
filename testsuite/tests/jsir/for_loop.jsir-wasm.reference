@@ -1,10 +1,10 @@
 Entry point: 0
 
 ==== 0 () ====
-  v1 = code(v2, v3){2 ()} [export:camlFor_loop__sum_up_0_2_code] [hint:(int)->int never_inline]
+  v1 = code(v2, v3){2 ()} : (tagged_immediate) -> tagged_immediate [export:camlFor_loop__sum_up_0_2_code] [hint:(int)->int never_inline]
   v13 = set_of_closures{fun@0/1 = v1}
   v14 = "caml_register_symbol"("For_loop", "camlFor_loop__sum_up_1", v13) 
-  v15 = code(v16, v17){8 ()} [export:camlFor_loop__sum_down_1_3_code] [hint:(int)->int never_inline]
+  v15 = code(v16, v17){8 ()} : (tagged_immediate) -> tagged_immediate [export:camlFor_loop__sum_down_1_3_code] [hint:(int)->int never_inline]
   v26 = set_of_closures{fun@0/1 = v15}
   v27 = "caml_register_symbol"("For_loop", "camlFor_loop__sum_down_2", v26) 
   v28 = imm{tag=0; 0 = v13; 1 = v26}
@@ -15,7 +15,7 @@ Entry point: 0
   stop
 
 ==== 2 () ====
-  v4 = 0 <= v2
+  v4:naked_immediate = 0 <= v2
   v5 = CONST{0}
   if v4 then 3 () else 4 ()
 
@@ -27,9 +27,9 @@ Entry point: 0
 ==== 4 () ====
   return v5
 
-==== 5 (v9, v8) ====
+==== 5 (v9:tagged_immediate, v8:tagged_immediate) ====
   v10 = v8 + v9
-  v11 = !(v9 === v2)
+  v11:naked_immediate = !(v9 === v2)
   if v11 then 6 () else 7 ()
 
 ==== 6 () ====
@@ -40,7 +40,7 @@ Entry point: 0
   return v10
 
 ==== 8 () ====
-  v18 = 0 <= v16
+  v18:naked_immediate = 0 <= v16
   v19 = CONST{0}
   if v18 then 9 () else 10 ()
 
@@ -51,9 +51,9 @@ Entry point: 0
 ==== 10 () ====
   return v19
 
-==== 11 (v22, v21) ====
+==== 11 (v22:tagged_immediate, v21:tagged_immediate) ====
   v23 = v21 - v22
-  v24 = !(v22 === 0)
+  v24:naked_immediate = !(v22 === 0)
   if v24 then 12 () else 13 ()
 
 ==== 12 () ====

@@ -423,6 +423,25 @@ let project_value_slot ~env ~res ~project_from ~value_slot x =
     | None, (Some _ | None) | Some _, None ->
       projection_from_dead_slot ~env ~res)
 
+let boxable_number (kind : Flambda_kind.Boxable_number.t) :
+    Jsir.Number_conversion.number option =
+  match kind with
+  | Naked_float -> Some Float
+  | Naked_float32 -> Some Float32
+  | Naked_int32 -> Some Int32
+  | Naked_int64 -> Some Int64
+  | Naked_nativeint -> Some Nativeint
+  | Naked_vec128 | Naked_vec256 | Naked_vec512 | Naked_mask ->
+    (* No SIMD *)
+    None
+
+(* Boxing, unboxing, tagging and untagging are kept explicit in JSIR (see
+   [Jsir.Number_conversion]). js_of_ocaml erases them, as everything is untagged
+   and "unboxed" in JavaScript (see README), and wasm_of_ocaml converts between
+   the representations of the argument and of the result. *)
+let number_conversion ~env ~res conversion x =
+  use_prim' ~env ~res (Jsir.Number_conversion.prim conversion) [x]
+
 let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
   let use_prim' prim = use_prim' ~env ~res prim [x] in
   match f with
@@ -635,9 +654,16 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
   | Reinterpret_32_bit_word Unboxed_float32_as_unboxed_int32 ->
     use_prim' (Extern ("caml_float32_to_bits_bytecode", None))
   | Reinterpret_boxed_vector -> identity ~env ~res x
-  | Unbox_number _ | Box_number _ | Untag_immediate | Tag_immediate ->
-    (* everything is untagged and "unboxed" in JS: see README *)
-    identity ~env ~res x
+  | Box_number (kind, _alloc_mode) -> (
+    match boxable_number kind with
+    | Some number -> number_conversion ~env ~res (Box number) x
+    | None -> identity ~env ~res x)
+  | Unbox_number kind -> (
+    match boxable_number kind with
+    | Some number -> number_conversion ~env ~res (Unbox number) x
+    | None -> identity ~env ~res x)
+  | Tag_immediate -> number_conversion ~env ~res Tag_immediate x
+  | Untag_immediate -> number_conversion ~env ~res Untag_immediate x
   | Project_function_slot { move_from; move_to } ->
     project_function_slot ~env ~res ~move_from ~move_to x
   | Project_value_slot { project_from; value_slot } ->

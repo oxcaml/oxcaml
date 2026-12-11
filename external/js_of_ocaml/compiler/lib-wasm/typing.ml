@@ -403,7 +403,7 @@ let rec constant_type (c : constant) =
 let arg_type ~approx arg =
   match arg with
   | Pc c -> constant_type c
-  | Pv x -> Var.Tbl.get approx x
+  | Pv x -> approx x
 
 let bigarray_element_type (kind : Optimization_hint.Bigarray.kind) =
   match kind with
@@ -427,7 +427,7 @@ let bigarray_type ~approx ba =
 
 let primitive_types = String.Hashtbl.create 16
 
-let prim_type ~st ~approx prim hint args =
+let prim_type ~is_block ~approx prim hint args =
   match prim with
   | "%int_and" when Config.Flag.portable_int () -> Int Large_unnormalized
   | "%int_and" -> (
@@ -457,10 +457,7 @@ let prim_type ~st ~approx prim hint args =
       | _, [] -> Top)
   | "caml_ba_get_generic" -> (
       match args with
-      | ba :: Pv indices :: _ -> (
-          match st.global_flow_state.defs.(Var.idx indices) with
-          | Expr (Block _) -> bigarray_type ~approx ba
-          | _ -> Top)
+      | ba :: Pv indices :: _ -> if is_block indices then bigarray_type ~approx ba else Top
       | [] | [ _ ] | _ :: Pc _ :: _ -> Top)
   | _ -> (
       match String.Hashtbl.find_opt primitive_types prim with
@@ -560,7 +557,13 @@ let propagate st approx x : Domain.t =
       | Prim (Array_get, _) -> Top
       | Prim ((Vectlength _ | Not | IsInt | Eq | Neq | Lt | Le | Ult), _) ->
           Int Small_normalized
-      | Prim (Extern (prim, hint), args) -> prim_type ~st ~approx prim hint args
+      | Prim (Extern (prim, hint), args) ->
+          let is_block indices =
+            match st.global_flow_state.defs.(Var.idx indices) with
+            | Expr (Block _) -> true
+            | Expr _ | Phi _ -> false
+          in
+          prim_type ~is_block ~approx:(Var.Tbl.get approx) prim hint args
       | Special _ -> Top
       | Apply { f; args; _ } -> (
           match Var.Tbl.get st.global_flow_info.info_approximation f with
@@ -641,7 +644,7 @@ let type_specialized_primitive types global_flow_state name args =
   | "caml_equal"
   | "caml_notequal"
   | "caml_compare" -> (
-      match List.map ~f:(arg_type ~approx:types) args with
+      match List.map ~f:(arg_type ~approx:(Var.Tbl.get types)) args with
       | [ Int _; Int _ ]
       | [ Number (Int32, _); Number (Int32, _) ]
       | [ Number (Int64, _); Number (Int64, _) ]
@@ -789,6 +792,10 @@ let print_opt types global_flow_state f e =
 type t =
   { types : typ Var.Tbl.t
   ; return_types : typ Var.Hashtbl.t
+  ; unboxed_at_definition : Var.ISet.t
+        (** Variables bound to an expression that evaluates to a value, which
+            is unboxed to the type of the variable when it is bound. Only
+            used with Flambda kinds (see [from_flambda_kinds]). *)
   }
 
 let f ~global_flow_state ~global_flow_info ~fun_info ~deadcode_sentinel p =
@@ -848,9 +855,182 @@ let f ~global_flow_state ~global_flow_info ~fun_info ~deadcode_sentinel p =
               (Var.Set.fold (fun x t -> Domain.join (Var.Tbl.get types x) t) s Bot))
         name_opt)
     ();
-  { types; return_types }
+  { types; return_types; unboxed_at_definition = Var.ISet.empty () }
+
+(* Types from the Flambda kinds of the OxCaml JSIR backend.
+
+   Flambda has already chosen the representation of every variable (its kind),
+   where numbers are boxed and unboxed ([Code.Number_conversion]), and the
+   calling convention of every [Code] (the kinds of its parameters and result).
+   The types are read off this information, instead of being inferred by [f]:
+   - a [Code] parameter and result have the type of their kind;
+   - a block parameter has the type of its kind;
+   - a variable bound by [Let] has the type of its defining expression: the
+     type of a constant, the result type of a primitive, the result kind of the
+     [Code] of an [Apply_code]... It only depends on the kind of the variable
+     where the expression can produce several representations: a number is
+     boxed if the kind of the variable is [Value], and a value is unboxed if
+     the variable has a naked kind (see [unboxed_at_definition]).
+
+   A variable without a kind, such as the ones that js_of_ocaml passes create,
+   is a value, or has the type of its defining expression. This is always
+   correct, as code generation converts a variable from its type to the type
+   expected where it is used. *)
+
+let unboxed_int () : typ =
+  Int (if Config.Flag.portable_int () then Large_normalized else Small_normalized)
+
+let naked_kind_type (kind : Code.Kind.t) : typ option =
+  match kind with
+  | Value | Tagged_immediate -> None
+  | Naked_immediate | Naked_int8 | Naked_int16 -> Some (unboxed_int ())
+  | Naked_int32 -> Some (Number (Int32, Unboxed))
+  | Naked_int64 -> Some (Number (Int64, Unboxed))
+  | Naked_nativeint -> Some (Number (Nativeint, Unboxed))
+  | Naked_float32 -> Some (Number (Float32, Unboxed))
+  | Naked_float -> Some (Number (Float, Unboxed))
+
+(* The type of a block parameter, and of a parameter or of the result of a
+   [Code]. A tagged immediate is a value, which is known to be an integer
+   ([Int Ref]): it is not unboxed, as the kind of the variable is [Value]. The
+   subkind could not be trusted for this anyway: the values of some abstract
+   immediate types are not integers in the WebAssembly runtime (the stacks
+   of [Effect], for instance). *)
+let kind_type (kind : Code.Kind.t) : typ =
+  match naked_kind_type kind with
+  | Some typ -> typ
+  | None -> (
+      match kind with
+      | Tagged_immediate -> Int Ref
+      | Value
+      | Naked_immediate
+      | Naked_int8
+      | Naked_int16
+      | Naked_int32
+      | Naked_int64
+      | Naked_nativeint
+      | Naked_float32
+      | Naked_float -> Top)
+
+let is_value_type typ =
+  match typ with
+  | Top | Int Ref | Number (_, Boxed) | Tuple _ | Bigarray _ | Null | Bot -> true
+  | Int (Large_normalized | Large_unnormalized | Small_normalized | Small_unnormalized)
+  | Number (_, Unboxed) -> false
+
+let rec set_code_parameter_types types params param_kinds =
+  (* The last parameter, which has no kind, is the closure. *)
+  match params, param_kinds with
+  | x :: (_ :: _ as params), kind :: param_kinds ->
+      Var.Tbl.set types x (kind_type kind);
+      set_code_parameter_types types params param_kinds
+  | _ -> ()
+
+let from_flambda_kinds ~deadcode_sentinel (p : program) =
+  let t = Timer.make () in
+  let types = Var.Tbl.make () Top in
+  let return_types = Var.Hashtbl.create 128 in
+  let unboxed_at_definition = Var.ISet.empty () in
+  let defs = Var.Hashtbl.create 1024 in
+  Addr.Map.iter
+    (fun _ block ->
+      List.iter block.params ~f:(fun x ->
+          match Var.get_kind x with
+          | None -> ()
+          | Some kind -> Var.Tbl.set types x (kind_type kind));
+      List.iter block.body ~f:(fun i ->
+          match i with
+          | Let (c, Code { params; param_kinds; result_kind; _ }) ->
+              set_code_parameter_types types params param_kinds;
+              Var.Hashtbl.replace return_types c (kind_type result_kind)
+          | Let (c, External_code { result_kind; _ }) ->
+              Var.Hashtbl.replace return_types c (kind_type result_kind)
+          | Let (x, e) -> Var.Hashtbl.replace defs x e
+          | Assign (x, _) ->
+              failwith
+                (Format.asprintf
+                   "The variable %a is assigned, which is not supported in programs \
+                    typed with Flambda kinds."
+                   Var.print
+                   x)
+          | Set_field _ | Offset_ref _ | Array_set _ | Event _ -> ()))
+    p.blocks;
+  let typed = Var.ISet.empty () in
+  let is_block x =
+    match Var.Hashtbl.find_opt defs x with
+    | Some (Block _) -> true
+    | Some _ | None -> false
+  in
+  let rec var_type x =
+    (if not (Var.ISet.mem typed x)
+     then (
+       Var.ISet.add typed x;
+       match Var.Hashtbl.find_opt defs x with
+       | Some e -> Var.Tbl.set types x (definition_type x e)
+       | None -> ()));
+    Var.Tbl.get types x
+  and definition_type x e =
+    let natural : typ =
+      match e with
+      | Constant c -> constant_type c
+      | Apply_code { code; _ } ->
+          Var.Hashtbl.find_opt return_types code |> Option.value ~default:Top
+      | Field (_, _, Float) -> Number (Float, Unboxed)
+      | Prim ((Vectlength _ | Not | IsInt | Eq | Neq | Lt | Le | Ult), _) ->
+          Int Small_normalized
+      | Prim (Extern (prim, hint), args) -> (
+          match prim_type ~is_block ~approx:var_type prim hint args with
+          | Bot -> Top
+          | typ -> typ)
+      | Apply _
+      | Block _
+      | Field (_, _, Non_float)
+      | Closure _
+      | Prim (Array_get, _)
+      | Special _
+      | Code _
+      | External_code _
+      | Set_of_closures _
+      | Project_function_slot _
+      | Project_value_slot _ -> Top
+    in
+    match natural, Var.get_kind x with
+    | Number (n, _), Some (Value | Tagged_immediate) -> Number (n, Boxed)
+    | Number (n, _), (None | Some _) -> Number (n, Unboxed)
+    | _, (None | Some (Value | Tagged_immediate)) -> natural
+    | _, Some kind -> (
+        if not (is_value_type natural)
+        then natural
+        else
+          match naked_kind_type kind with
+          | None -> natural
+          | Some typ ->
+              (match e with
+              | Apply _ | Apply_code _ ->
+                  (* The result of a call is converted to the type of the
+                     variable by the translation of the call. *)
+                  ()
+              | _ -> Var.ISet.add unboxed_at_definition x);
+              typ)
+  in
+  Var.Hashtbl.iter (fun x _ -> ignore (var_type x : typ)) defs;
+  Var.Tbl.set types deadcode_sentinel (Int Small_normalized);
+  if times () then Format.eprintf "  types from Flambda kinds: %a@." Timer.print t;
+  if debug ()
+  then
+    Print.program
+      Format.err_formatter
+      (fun _ i ->
+        match i with
+        | Instr (Let (x, _)) -> Format.asprintf "{%a}" Domain.print (Var.Tbl.get types x)
+        | _ -> "")
+      p;
+  { types; return_types; unboxed_at_definition }
 
 let var_type info x = Var.Tbl.get info.types x
+
+let unboxed_at_definition info x =
+  Var.idx x < Var.Tbl.length info.types && Var.ISet.mem info.unboxed_at_definition x
 
 let return_type info f =
   Var.Hashtbl.find_opt info.return_types f |> Option.value ~default:Top

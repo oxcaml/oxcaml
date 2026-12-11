@@ -530,6 +530,7 @@ let run
   in
   let output
       ?(check_sourcemap = true)
+      ?flambda_kinds
       (one : Parse_bytecode.one)
       ~unit_name
       ~wat_file
@@ -557,6 +558,7 @@ let run
     let context = Generate.start () in
     let toplevel_name, generated_js =
       Generate.f
+        ?flambda_kinds
         ~context
         ~unit_name
         ~live_vars:variable_uses
@@ -629,7 +631,14 @@ let run
        res, ch, (fun () -> close_in ch), include_dirs
      in
      let include_cmis = toplevel && not no_cmis in
-     let compile_unit ?check_sourcemap ~unit_name ~unit_info ~cmi_files code cont =
+     let compile_unit
+         ?check_sourcemap
+         ?flambda_kinds
+         ~unit_name
+         ~unit_info
+         ~cmi_files
+         code
+         cont =
        Fs.with_intermediate_file (Filename.temp_file unit_name ".wasm")
        @@ fun tmp_wasm_file ->
        opt_with
@@ -650,6 +659,7 @@ let run
          let fragments, shapes =
            output
              ?check_sourcemap
+             ?flambda_kinds
              code
              ~wat_file:
                (Filename.concat (Filename.dirname output_file) (unit_name ^ ".wat"))
@@ -704,8 +714,10 @@ let run
        }
      in
      let compile_jsir (unit : Parse_bytecode.jsir_unit) cont =
+       (* The variables of the unit have Flambda kinds. *)
        compile_unit
          ~check_sourcemap:false
+         ~flambda_kinds:true
          ~unit_name:unit.name
          ~unit_info:unit.info
          ~cmi_files:[]
@@ -716,7 +728,7 @@ let run
      | (`Exe | `Jsir { Parse_bytecode.whole_program = true; _ }) as kind ->
          let t1 = Timer.make () in
          let dynlink = toplevel || dynlink in
-         let code, check_sourcemap =
+         let code, check_sourcemap, flambda_kinds =
            match kind with
            | `Exe ->
                ( Parse_bytecode.from_exe
@@ -727,11 +739,12 @@ let run
                    ~linkall:dynlink
                    ~debug:need_debug
                    ic
-               , true )
+               , true
+               , false )
            | `Jsir unit ->
                (* A whole program is compiled to an executable, like a bytecode
                   executable. *)
-               jsir_code unit, false
+               jsir_code unit, false, true
          in
          Gc.compact ();
          if times () then Format.eprintf "  parsing: %a@." Timer.print t1;
@@ -774,6 +787,7 @@ let run
          let generated_js, _shapes =
            output
              ~check_sourcemap
+             ~flambda_kinds
              code
              ~unit_name:None
              ~wat_file:(Filename.chop_extension output_file ^ ".wat")

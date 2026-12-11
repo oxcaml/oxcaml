@@ -54,8 +54,22 @@ let int n =
 
 let extern name args = Prim (Extern (name, None), args)
 
-let code ?export ?hint params pc =
-  Code { params; cont = pc, []; hint; loc = None; export }
+let values arity = List.init ~len:arity ~f:(fun _ : Kind.t -> Value)
+
+(* [kinds] are the Flambda kinds of the parameters (without the closure) and
+   of the result, which are all values by default. *)
+let code_kinds ?kinds ~arity () : Kind.t list * Kind.t =
+  match kinds with
+  | Some kinds -> kinds
+  | None -> values arity, Value
+
+let code ?export ?hint ?kinds params pc =
+  let param_kinds, result_kind = code_kinds ?kinds ~arity:(List.length params - 1) () in
+  Code { params; cont = pc, []; hint; loc = None; export; param_kinds; result_kind }
+
+let external_code ?kinds name ~arity =
+  let param_kinds, result_kind = code_kinds ?kinds ~arity () in
+  External_code { name; param_kinds; result_kind }
 
 let slot offset arity = { offset; arity }
 
@@ -96,10 +110,16 @@ let jsir_file ?(target = Wasm) ?(name = "Test") ?(imports = []) ~whole_program b
       (List.init ~len:(last_var + 1) ~f:Var.of_idx)
       ~f:(fun x -> Option.map (Variable_name.of_var x) ~f:(fun name -> x, name))
   in
+  let var_kinds =
+    List.filter_map
+      (List.init ~len:(last_var + 1) ~f:Var.of_idx)
+      ~f:(fun x -> Option.map (Var.get_kind x) ~f:(fun kind -> x, kind))
+  in
   { target
   ; program = Marshalable_program.of_program { start = 0; blocks; free_pc }
   ; last_var
   ; var_names
+  ; var_kinds
   ; imported_compilation_units = imports
   ; exported_compilation_unit = name
   ; force_link = false
@@ -485,8 +505,8 @@ let%expect_test "exported and external code" =
         0
         [ Let (f_code, code ~export:"f_code" [ x; f_closure ] 1)
         ; (* The code that this unit exports. *)
-          Let (g_code, External_code { name = "f_code"; arity = 1 })
-        ; Let (h_code, External_code { name = "h_code"; arity = 1 })
+          Let (g_code, external_code "f_code" ~arity:1)
+        ; Let (h_code, external_code "h_code" ~arity:1)
         ; Let (a, get_symbol "a")
         ; Let (r, apply_code g_code [ a ])
         ; Let (s, apply_code h_code [ r ])
@@ -885,7 +905,7 @@ let%expect_test "unboxed floats" =
     {|
     (module
       (import "OCaml" "symbol:Other:a" (global $symbol_Other_a (mut (ref eq))))
-      (elem declare func $f_code$1)
+      (elem declare func $f_code)
       (type $float (struct (field f64)))
       (global $symbol (export "symbol:Test:s") (mut (ref eq))
         (ref.i31 (i32.const 0)))
@@ -900,43 +920,34 @@ let%expect_test "unboxed floats" =
         (ref.i31 (i32.const 0)))
       (func
         $f_code
-        (param $x f64)
-        (param $f_closure (ref eq))
-        (result (ref eq))
-        (local $r (ref $float))
-        (local.set $r
-          (struct.new $float (f64.add (local.get $x) (local.get $x))))
-        (local.get $r))
-      (func
-        $f_code$1
         (param $x (ref eq))
         (param $f_closure (ref eq))
         (result (ref eq))
-        (return_call $f_code
-          (struct.get $float 0 (ref.cast (ref $float) (local.get $x)))
-          (local.get $f_closure)))
+        (local $r f64)
+        (local.set $r
+          (f64.add (struct.get $float 0 (ref.cast (ref $float) (local.get $x)))
+            (struct.get $float 0 (ref.cast (ref $float) (local.get $x)))))
+        (struct.new $float (local.get $r)))
       (func
         $toplevel
         (export "Test.init")
         (result (ref eq))
         (local $f (ref $flambda_closure_1))
-        (local $b (ref $float))
+        (local $b f64)
         (local $a (ref eq))
         (local $s (ref eq))
         (local.set $a (global.get $symbol_Other_a))
         (local.set $b
-          (struct.new $float
-            (f64.add (struct.get $float 0 (ref.cast (ref $float) (local.get $a)))
-              (struct.get $float 0 (ref.cast (ref $float) (local.get $a))))))
+          (f64.add (struct.get $float 0 (ref.cast (ref $float) (local.get $a)))
+            (struct.get $float 0 (ref.cast (ref $float) (local.get $a)))))
         (local.set $s
-          (call $f_code
-            (struct.get $float 0 (ref.cast (ref $float) (local.get $b)))
+          (call $f_code (struct.new $float (local.get $b))
             (ref.i31 (i32.const 0))))
         (global.set $symbol (local.get $s))
         (local.set $f
-          (struct.new $flambda_closure_1 (ref.func $f_code$1)
+          (struct.new $flambda_closure_1 (ref.func $f_code)
             (array.new_fixed $block 3 (ref.i31 (i32.const 0))
-              (ref.i31 (i32.const 0)) (local.get $b))))
+              (ref.i31 (i32.const 0)) (struct.new $float (local.get $b)))))
         (global.set $symbol$1 (local.get $f))
         (ref.i31 (i32.const 0))))
     |}]
@@ -967,6 +978,30 @@ let compile_and_run blocks =
       write_stubs ();
       Jsir.write_jsir_file "test.cm-jsir-wasm" (jsir_file ~whole_program:true blocks);
       compile [ "stubs.wat"; "test.cm-jsir-wasm"; "-o"; "test.js" ];
+      run "test.js")
+
+(* Compiles the compilation units [A] and [B] separately, links them and runs
+   the program. *)
+let compile_link_and_run unit_a unit_b =
+  with_temp_dir ~f:(fun () ->
+      write_stubs ();
+      Jsir.write_jsir_file "a.cm-jsir-wasm" unit_a;
+      Jsir.write_jsir_file "b.cm-jsir-wasm" unit_b;
+      compile [ "a.cm-jsir-wasm"; "-o"; "a.wasmo" ];
+      compile [ "b.cm-jsir-wasm"; "-o"; "b.wasmo" ];
+      wasm_of_ocaml
+        [ "build-runtime"; "--enable=portable-int"; "stubs.wat"; "-o"; "runtime.wasma" ]
+      |> print_string;
+      wasm_of_ocaml
+        [ "link"
+        ; "--enable=portable-int"
+        ; "runtime.wasma"
+        ; "a.wasmo"
+        ; "b.wasmo"
+        ; "-o"
+        ; "test.js"
+        ]
+      |> print_string;
       run "test.js")
 
 let constants =
@@ -1084,7 +1119,7 @@ let%expect_test "code and closures of another compilation unit" =
       [ block
           0
           (constants
-          @ [ Let (f_code, External_code { name = "f_code"; arity = 2 })
+          @ [ Let (f_code, external_code "f_code" ~arity:2)
             ; Let (f, get_symbol ~unit:"A" "f")
             ; Let (s, apply f [ n1; n2 ])
             ; print s
@@ -1099,26 +1134,7 @@ let%expect_test "code and closures of another compilation unit" =
           Stop
       ]
   in
-  with_temp_dir ~f:(fun () ->
-      write_stubs ();
-      Jsir.write_jsir_file "a.cm-jsir-wasm" unit_a;
-      Jsir.write_jsir_file "b.cm-jsir-wasm" unit_b;
-      compile [ "a.cm-jsir-wasm"; "-o"; "a.wasmo" ];
-      compile [ "b.cm-jsir-wasm"; "-o"; "b.wasmo" ];
-      wasm_of_ocaml
-        [ "build-runtime"; "--enable=portable-int"; "stubs.wat"; "-o"; "runtime.wasma" ]
-      |> print_string;
-      wasm_of_ocaml
-        [ "link"
-        ; "--enable=portable-int"
-        ; "runtime.wasma"
-        ; "a.wasmo"
-        ; "b.wasmo"
-        ; "-o"
-        ; "test.js"
-        ]
-      |> print_string;
-      run "test.js");
+  compile_link_and_run unit_a unit_b;
   [%expect {|
     103
     104
@@ -1312,6 +1328,377 @@ let%expect_test "loop variables that code uses, at run time" =
     1
     0
     1
+    |}]
+
+(* Flambda kinds. The variables of these programs are local to them, as the
+   kinds of variables are kept in mutable state. *)
+
+let with_kind (kind : Kind.t) x =
+  Var.set_kind x kind;
+  x
+
+let kinded kind name = with_kind kind (var name)
+
+let convert conversion x = Prim (Number_conversion.prim conversion, [ Pv x ])
+
+let float_constant x = Constant (Float (Int64.bits_of_float x))
+
+let print_float x =
+  let n = var "n" in
+  [ Let (n, extern "caml_int_of_float" [ Pv x ]); print n ]
+
+(* [scale_code x n y = x *. float n +. Int64.to_float y], whose parameters
+   and result have naked kinds. *)
+
+let scale_kinds : Kind.t list * Kind.t =
+  [ Naked_float; Tagged_immediate; Naked_int64 ], Naked_float
+
+let scale_code_definition ?export scale_code pc =
+  let x = kinded Naked_float "x" in
+  let n = kinded Tagged_immediate "n" in
+  let y = kinded Naked_int64 "y" in
+  let n' = kinded Naked_float "n'" in
+  let y' = kinded Naked_float "y'" in
+  let p = kinded Naked_float "p" in
+  let r = kinded Naked_float "r" in
+  ( Let (scale_code, code ?export ~kinds:scale_kinds [ x; n; y; var "scale_closure" ] pc)
+  , block
+      pc
+      [ Let (n', extern "caml_float_of_int" [ Pv n ])
+      ; Let (y', extern "caml_int64_to_float" [ Pv y ])
+      ; Let (p, extern "caml_mul_float" [ Pv x; Pv n' ])
+      ; Let (r, extern "caml_add_float" [ Pv p; Pv y' ])
+      ]
+      (Return r) )
+
+let%expect_test "Flambda kinds: signature of code and of its closures" =
+  let scale_code = var "scale_code" in
+  let scale_code_binding, scale_code_body = scale_code_definition scale_code 1 in
+  let x = kinded Naked_float "x" in
+  let y = kinded Naked_int64 "y" in
+  let r = kinded Naked_float "r" in
+  let b = kinded Value "b" in
+  let n, f = var "n", var "f" in
+  print_wat
+    [ block
+        0
+        [ scale_code_binding
+        ; Let (x, float_constant 1.5)
+        ; Let (n, Constant (int 2))
+        ; Let (y, Constant (Int64 4L))
+        ; (* A direct call passes naked numbers unboxed. *)
+          Let (r, apply_code scale_code [ x; n; y ])
+        ; Let (b, convert (Box Float) r)
+        ; register_symbol "b" b
+        ; (* Closures are called with the uniform calling convention, so the
+             closure holds a wrapper. *)
+          Let (f, set_of_closures [ slot 0 3, scale_code ] [])
+        ; register_symbol "f" f
+        ]
+        Stop
+    ; scale_code_body
+    ];
+  [%expect
+    {|
+    (module
+      (elem declare func $curry_3_2 $curry_app_3_1)
+      (type $float (struct (field f64)))
+      (global $symbol (export "symbol:Test:b") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (type $string (array (mut i8)))
+      (type $compare (func (param (ref eq) (ref eq) i32) (result i32)))
+      (type $hash (func (param (ref eq)) (result i32)))
+      (type $fixed_length (struct (field i32) (field i32)))
+      (type $serialize (func (param (ref eq) (ref eq)) (result i32 i32)))
+      (type $deserialize (func (param (ref eq)) (result (ref eq) i32)))
+      (type $dup (func (param (ref eq)) (result (ref eq))))
+      (type $custom_operations
+        (struct (field (ref $string)) (field (ref null $compare))
+          (field (ref null $compare)) (field (ref null $hash))
+          (field (ref null $fixed_length)) (field (ref null $serialize))
+          (field (ref null $deserialize)) (field (ref null $dup))))
+      (type $custom (sub (struct (field (ref $custom_operations)))))
+      (type $int64
+        (sub final $custom (struct (field (ref $custom_operations)) (field i64))))
+      (type $block (array (mut (ref eq))))
+      (global $a (ref $block) (array.new_fixed $block 0))
+      (type $function_1 (func (param (ref eq) (ref eq)) (result (ref eq))))
+      (type $closure (sub (struct (field (ref $function_1)))))
+      (type $function_3
+        (func (param (ref eq) (ref eq) (ref eq) (ref eq)) (result (ref eq))))
+      (type $closure_3
+        (sub $closure
+          (struct (field (ref $function_1)) (field (ref $function_3)))))
+      (type $flambda_closure_3
+        (sub final $closure_3
+          (struct (field (ref $function_1)) (field (ref $function_3))
+            (field (ref $block)))))
+      (global $closure (ref eq)
+        (struct.new $flambda_closure_3 (ref.func $curry_3) (ref.func $scale_code)
+          (global.get $a)))
+      (global $symbol$1 (export "symbol:Test:f") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (type $ocaml_large_int (struct (field i64)))
+      (func
+        $scale_code
+        (param $a (ref eq))
+        (param $b (ref eq))
+        (param $c (ref eq))
+        (param $d (ref eq))
+        (result (ref eq))
+        (return
+          (struct.new $float
+            (call $scale_code$1
+              (struct.get $float 0 (ref.cast (ref $float) (local.get $a)))
+              (local.get $b)
+              (struct.get $int64 1 (ref.cast (ref $int64) (local.get $c)))
+              (local.get $d)))))
+      (func
+        $scale_code$1
+        (param $x f64)
+        (param $n (ref eq))
+        (param $y i64)
+        (param $scale_closure (ref eq))
+        (result f64)
+        (local $a (ref eq))
+        (local $n$1 f64)
+        (local $y$1 f64)
+        (local $p f64)
+        (local $r f64)
+        (local.set $n$1
+          (f64.convert_i64_s (local.set $a (local.get $n))
+            (if (result i64) (ref.test (ref i31) (local.get $a))
+              (then
+                (i64.extend_i32_s
+                  (i31.get_s (ref.cast (ref i31) (local.get $a)))))
+              (else
+                (struct.get $ocaml_large_int 0
+                  (ref.cast (ref $ocaml_large_int) (local.get $a)))))))
+        (local.set $y$1 (f64.convert_i64_s (local.get $y)))
+        (local.set $p (f64.mul (local.get $x) (local.get $n$1)))
+        (local.set $r (f64.add (local.get $p) (local.get $y$1)))
+        (local.get $r))
+      (func
+        $toplevel
+        (export "Test.init")
+        (result (ref eq))
+        (local $r f64)
+        (local $b (ref $float))
+        (local.set $r
+          (call $scale_code$1 (f64.const 0x1.8p+0) (ref.i31 (i32.const 2))
+            (i64.const 4) (ref.i31 (i32.const 0))))
+        (local.set $b (struct.new $float (local.get $r)))
+        (global.set $symbol (local.get $b))
+        (global.set $symbol$1 (global.get $closure))
+        (ref.i31 (i32.const 0)))
+      (type $closure_last_arg (sub $closure (struct (field (ref $function_1)))))
+      (type $curry_3_3
+        (sub final $closure
+          (struct (field (ref $function_1)) (field (ref $closure_3))
+            (field (ref eq)))))
+      (type $curry_3_2
+        (sub final $closure_last_arg
+          (struct (field (ref $function_1)) (field (ref $curry_3_3))
+            (field (ref eq)))))
+      (func
+        $curry_3
+        (param $x (ref eq))
+        (param $f (ref eq))
+        (result (ref eq))
+        (struct.new $curry_3_3 (ref.func $curry_3_2)
+          (ref.cast (ref $closure_3) (local.get $f)) (local.get $x)))
+      (func
+        $curry_3_2
+        (param $x (ref eq))
+        (param $f (ref eq))
+        (result (ref eq))
+        (struct.new $curry_3_2 (ref.func $curry_app_3_1)
+          (ref.cast (ref $curry_3_3) (local.get $f)) (local.get $x)))
+      (func
+        $curry_app_3_1
+        (param $x_0 (ref eq))
+        (param $f (ref eq))
+        (result (ref eq))
+        (local $f$1 (ref $curry_3_3))
+        (local $f$2 (ref $closure_3))
+        (local $a (ref $closure_3))
+        (local.set $f$1
+          (struct.get $curry_3_2 1 (ref.cast (ref $curry_3_2) (local.get $f))))
+        (local.set $f$2 (struct.get $curry_3_3 1 (local.get $f$1)))
+        (return_call_ref $function_3 (struct.get $curry_3_3 2 (local.get $f$1))
+          (struct.get $curry_3_2 2 (ref.cast (ref $curry_3_2) (local.get $f)))
+          (local.get $x_0) (local.tee $a (local.get $f$2))
+          (struct.get $closure_3 1 (local.get $a)))))
+    |}]
+
+let%expect_test "Flambda kinds: calls" =
+  let scale_code = var "scale_code" in
+  let scale_code_binding, scale_code_body = scale_code_definition scale_code 1 in
+  let x = kinded Naked_float "x" in
+  let y = kinded Naked_int64 "y" in
+  let r = kinded Naked_float "r" in
+  let s = kinded Naked_float "s" in
+  let u = kinded Naked_float "u" in
+  let f, g, t = var "f", var "g", var "t" in
+  (* [trunc_code a] is the integer part of [a], a tagged immediate. *)
+  let trunc_code = var "trunc_code" in
+  let a = kinded Naked_float "a" in
+  let i = kinded Naked_immediate "i" in
+  let h, v, w = var "h", var "v", var "w" in
+  compile_and_run
+    [ block
+        0
+        (constants
+        @ [ scale_code_binding
+          ; Let
+              ( trunc_code
+              , code ~kinds:([ Naked_float ], Tagged_immediate) [ a; var "c" ] 2 )
+          ; Let (x, float_constant 1.5)
+          ; Let (y, Constant (Int64 4L))
+          ; Let (r, apply_code scale_code [ x; n2; y ])
+          ]
+        @ print_float r
+        @ [ Let (f, set_of_closures [ slot 0 3, scale_code ] [])
+          ; (* The result of a closure is unboxed when the variable has a naked
+               kind. *)
+            Let (s, apply ~exact:true f [ x; n2; y ])
+          ]
+        @ print_float s
+        @ [ (* A variable without a kind is a value. *) Let (t, apply f [ x; n100; y ]) ]
+        @ print_float t
+        @ [ (* Partial application. *)
+            Let (g, apply f [ x ])
+          ; Let (u, apply g [ n100; y ])
+          ]
+        @ print_float u
+        @ [ Let (v, apply_code trunc_code [ x ])
+          ; print v
+          ; Let (h, set_of_closures [ slot 0 1, trunc_code ] [])
+          ; Let (w, apply h [ r ])
+          ; print w
+          ])
+        Stop
+    ; scale_code_body
+    ; block 2 [ Let (i, extern "caml_int_of_float" [ Pv a ]) ] (Return i)
+    ];
+  [%expect {|
+    7
+    7
+    154
+    154
+    1
+    7
+    |}]
+
+let%expect_test "Flambda kinds: boxing, tagging and block parameters" =
+  let x = kinded Naked_float "x" in
+  let boxed = kinded Value "boxed" in
+  let unboxed = kinded Naked_float "unboxed" in
+  let sum = kinded Naked_float "sum" in
+  let i = kinded Naked_immediate "i" in
+  let tagged = kinded Value "tagged" in
+  let untagged = kinded Naked_immediate "untagged" in
+  let j = var "j" in
+  let block' = var "block" in
+  let field = kinded Naked_float "field" in
+  let naked_param = kinded Naked_float "naked_param" in
+  let tagged_param = kinded Tagged_immediate "tagged_param" in
+  let k = var "k" in
+  (* The result of the primitive is unknown to wasm_of_ocaml. *)
+  let unknown = var "unknown" in
+  compile_and_run
+    [ block
+        0
+        (constants
+        @ [ Let (x, float_constant 1.5)
+          ; Let (boxed, convert (Box Float) x)
+          ; Let (unboxed, convert (Unbox Float) boxed)
+          ; Let (sum, extern "caml_add_float" [ Pv unboxed; Pv x ])
+          ]
+        @ print_float sum
+        @ [ Let (i, add n2 n100)
+          ; Let (tagged, convert Tag_immediate i)
+          ; Let (untagged, convert Untag_immediate tagged)
+          ; Let (j, add untagged tagged)
+          ; print j
+          ; (* A naked number is boxed in a block, and unboxed when the field
+               is read. *)
+            Let (block', Block (0, [| n1; sum |], NotArray, Immutable))
+          ; Let (field, Field (block', 1, Non_float))
+          ; Let (unknown, extern "jsir_test_print" [ Pv n1 ])
+          ])
+        (Cond (unknown, (1, []), (2, [])))
+    ; block 1 [] (Branch (3, [ x; n1 ]))
+    ; block 2 [] (Branch (3, [ field; tagged ]))
+    ; ( 3
+      , { params = [ naked_param; tagged_param ]
+        ; body = print_float naked_param @ [ Let (k, add tagged_param n1); print k ]
+        ; branch = Stop
+        } )
+    ];
+  [%expect {|
+    3
+    204
+    1
+    3
+    103
+    |}]
+
+let%expect_test "Flambda kinds: code and closures of another compilation unit" =
+  let scale_code = var "scale_code" in
+  let scale_code_binding, scale_code_body =
+    scale_code_definition ~export:"scale_code" scale_code 1
+  in
+  let f = var "f" in
+  let unit_a =
+    jsir_file
+      ~name:"A"
+      ~whole_program:false
+      [ block
+          0
+          [ scale_code_binding
+          ; Let (f, set_of_closures [ slot 0 3, scale_code ] [])
+          ; register_symbol ~unit:"A" "f" f
+          ]
+          Stop
+      ; scale_code_body
+      ]
+  in
+  let scale_code = var "scale_code" in
+  let x = kinded Naked_float "x" in
+  let y = kinded Naked_int64 "y" in
+  let r = kinded Naked_float "r" in
+  let s = kinded Naked_float "s" in
+  let f, g, t = var "f", var "g", var "t" in
+  let unit_b =
+    jsir_file
+      ~name:"B"
+      ~imports:[ "A" ]
+      ~whole_program:false
+      [ block
+          0
+          (constants
+          @ [ (* The signature of the code is given by its kinds. *)
+              Let (scale_code, external_code "scale_code" ~kinds:scale_kinds ~arity:3)
+            ; Let (x, float_constant 1.5)
+            ; Let (y, Constant (Int64 4L))
+            ; Let (r, apply_code scale_code [ x; n2; y ])
+            ]
+          @ print_float r
+          @ [ Let (f, get_symbol ~unit:"A" "f"); Let (s, apply f [ x; n100; y ]) ]
+          @ print_float s
+          @ [ Let (g, set_of_closures [ slot 0 3, scale_code ] [])
+            ; Let (t, apply g [ x; n1; y ])
+            ]
+          @ print_float t)
+          Stop
+      ]
+  in
+  compile_link_and_run unit_a unit_b;
+  [%expect {|
+    7
+    154
+    5
     |}]
 
 let%expect_test "js_of_ocaml and the CPS transformation reject the closure constructs" =

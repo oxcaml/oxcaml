@@ -3716,6 +3716,43 @@ let restore_source_paths (program : Code.program) =
       in
       { program with blocks }
 
+let coalesce_events (body : Code.instr list) =
+  List.fold_right body ~init:[] ~f:(fun i rem ->
+      match i, rem with
+      | Event _, Event _ :: _ -> rem
+      | _ -> i :: rem)
+
+(* The primitives of [Code.Number_conversion] are identities in JavaScript,
+   where numbers are neither boxed nor tagged: their results are replaced
+   with their arguments. *)
+let erase_number_conversions (program : Code.program) =
+  let aliases = Var.Hashtbl.create 16 in
+  let is_conversion name = Option.is_some (Code.Number_conversion.of_prim_name name) in
+  let erase (i : Code.instr) : Code.instr option =
+    match i with
+    | Let (x, Prim (Extern (name, _), [ Pv y ])) when is_conversion name ->
+        Var.Hashtbl.replace aliases x y;
+        None
+    | Let (x, Prim (Extern (name, _), [ Pc c ])) when is_conversion name ->
+        Some (Let (x, Constant c))
+    | Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ -> Some i
+  in
+  let blocks =
+    Addr.Map.map
+      (fun block ->
+        { block with body = coalesce_events (List.filter_map block.body ~f:erase) })
+      program.blocks
+  in
+  if Var.Hashtbl.length aliases = 0
+  then { program with blocks }
+  else
+    let rec resolve x =
+      match Var.Hashtbl.find_opt aliases x with
+      | Some y -> resolve y
+      | None -> x
+    in
+    Subst.Excluding_Binders.program resolve { program with blocks }
+
 let from_jsir_channel ~target:(expected_target : Code.jsir_target) ~filename ic =
   let magic = Magic_number.of_string (really_input_string ic Magic_number.size) in
   (match Magic_number.kind magic with
@@ -3729,6 +3766,7 @@ let from_jsir_channel ~target:(expected_target : Code.jsir_target) ~filename ic 
       ; program
       ; last_var
       ; var_names
+      ; var_kinds
       ; imported_compilation_units
       ; exported_compilation_unit
       ; force_link
@@ -3743,7 +3781,13 @@ let from_jsir_channel ~target:(expected_target : Code.jsir_target) ~filename ic 
      variable of any unit. *)
   Code.Var.set_last last_var;
   List.iter var_names ~f:(fun (var, name) -> Code.Variable_name.set var name);
+  List.iter var_kinds ~f:(fun (var, kind) -> Code.Var.set_kind var kind);
   let program = restore_source_paths (Code.Marshalable_program.to_program program) in
+  let program =
+    match target with
+    | Js -> erase_number_conversions program
+    | Wasm -> program
+  in
   let program =
     if whole_program
     then Code.prepend program (register_predefined_exceptions ())

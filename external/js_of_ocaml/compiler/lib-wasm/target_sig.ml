@@ -118,6 +118,11 @@ module type S = sig
 
     val int_val : expression -> expression
 
+    val untag : expression -> expression
+    (** Like [int_val], but never fails: the result is nonzero when the value
+        is not an integer. For the Flambda primitive [Untag_immediate], which
+        native code applies to pointers ([if (Obj.magic x : bool) then ...]). *)
+
     val check_is_not_zero : expression -> expression
     (** Returns an int32 value *)
 
@@ -175,6 +180,8 @@ module type S = sig
     val val_int : expression -> expression
 
     val int_val : expression -> expression
+
+    val untag : expression -> expression
 
     val check_is_not_zero : expression -> expression
     (** Returns an int32 value *)

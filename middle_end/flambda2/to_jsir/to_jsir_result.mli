@@ -137,7 +137,12 @@ val find_code : t -> Code_id.t -> code option
     external code, we bind a [Jsir.External_code] in the entry prelude and
     record the unit as an import. *)
 val declare_code :
-  t -> Code_id.t -> arity:int -> loc:Parse_info.t option -> t * code
+  t ->
+  Code_id.t ->
+  param_kinds:Jsir.Kind.t list ->
+  result_kind:Jsir.Kind.t ->
+  loc:Parse_info.t option ->
+  t * code
 
 (** Mark a declared current-unit code ID as bound to its [Jsir.Code]. Raises if
     undeclared, external, or already defined. *)

@@ -46,3 +46,36 @@ val with_void_placeholders :
 (** The number of JSIR parameters (excluding the closure) of a function whose
     parameters have the given arity, counting the void placeholders. *)
 val num_params_with_void_placeholders : [`Complex] Flambda_arity.t -> int
+
+(** The JSIR kind of a Flambda kind, which determines the representation of a
+    variable in WebAssembly ([None] for the kinds that are not supported or have
+    no runtime representation). [jsir_kind_with_subkind] returns
+    [Tagged_immediate] for a value which is known to be an immediate. *)
+val jsir_kind : Flambda_kind.t -> Jsir.Kind.t option
+
+val jsir_kind_with_subkind : Flambda_kind.With_subkind.t -> Jsir.Kind.t option
+
+(** Record the kind of a JSIR variable which stands for a Flambda variable of
+    this kind. *)
+val set_kind : Jsir.Var.t -> Flambda_kind.t -> unit
+
+val set_kind_with_subkind : Jsir.Var.t -> Flambda_kind.With_subkind.t -> unit
+
+(** Record the kind of a JSIR variable, unless it already has one. *)
+val set_kind_if_unset : Jsir.Var.t -> Jsir.Kind.t -> unit
+
+(** The kind of the JSIR variable bound to the result of a call returning this
+    arity: several unarised results are returned as a block. *)
+val result_kind : _ Flambda_arity.t -> Jsir.Kind.t
+
+(** The kinds of the unarised results of a call returning this arity. *)
+val result_kinds : _ Flambda_arity.t -> Jsir.Kind.t list
+
+(** The kind of the placeholder (unit) of a parameter whose components are all
+    void (see [with_void_placeholders]). *)
+val void_placeholder_kind : Jsir.Kind.t
+
+(** The kinds of the parameters (without the closure, with the void
+    placeholders) and of the result of [Jsir.Code] and [Jsir.External_code],
+    which give the calling convention of the code in WebAssembly. *)
+val code_kinds : Code_metadata.t -> Jsir.Kind.t list * Jsir.Kind.t

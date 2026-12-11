@@ -661,6 +661,20 @@ module Value = struct
   let int_lsr i i' = Arith.((i land const 0x7fffffffl) lsr i')
 
   let int_asr = Arith.( asr )
+
+  let untag i =
+    let* e = i in
+    match e with
+    | W.RefI31 _ -> int_val (return e)
+    | _ ->
+        let v = Code.Var.fresh () in
+        seq
+          (store v (return e))
+          (if_expr
+             I32
+             (load v >>| fun e -> W.RefTest ({ nullable = false; typ = I31 }, e))
+             (int_val (load v))
+             (Arith.const 1l))
 end
 
 module Value64 = struct
@@ -718,6 +732,29 @@ module Value64 = struct
              (load v
              >>| fun e ->
              W.StructGet (None, ty, 0, RefCast ({ nullable = false; typ = Type ty }, e))))
+
+  let untag i =
+    let* e = i in
+    match e with
+    | W.RefI31 _ -> int_val (return e)
+    | _ ->
+        let* ty = Type.large_int_type in
+        let v = Code.Var.fresh () in
+        seq
+          (store v (return e))
+          (if_expr
+             I64
+             (load v >>| fun e -> W.RefTest ({ nullable = false; typ = I31 }, e))
+             (load v
+             >>| fun e ->
+             W.I64ExtendI32 (S, I31Get (S, RefCast ({ nullable = false; typ = I31 }, e))))
+             (if_expr
+                I64
+                (load v >>| fun e -> W.RefTest ({ nullable = false; typ = Type ty }, e))
+                (load v
+                >>| fun e ->
+                W.StructGet (None, ty, 0, RefCast ({ nullable = false; typ = Type ty }, e)))
+                (return (W.Const (I64 1L)))))
 
   (* We can assume that 0 is gonna be an i31 as we canonicalize i31-fitting values in an unboxed int *)
   let check_is_not_zero i =

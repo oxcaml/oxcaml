@@ -3,10 +3,10 @@ Entry point: 0
 ==== 0 () ====
   v1 = CONST{"Closure_slot_offsets_dense.Wrong_result"}
   v2 = "caml_register_symbol"("Closure_slot_offsets_dense", "camlClosure_slot_offsets_dense__immstring_0", v1) 
-  v3 = code(v4, v5){2 ()} [hint:(int)->int]
-  v14 = code(v15, v16){5 ()} [hint:(int)->int]
-  v12 = code(v22, v23){8 ()} [hint:(int)->int]
-  v29 = code(v31, v30, v32){11 ()} [export:camlClosure_slot_offsets_dense__make_0_4_code] [hint:(int,int)->value never_inline]
+  v3 = code(v4, v5){2 ()} : (tagged_immediate) -> tagged_immediate [hint:(int)->int]
+  v14 = code(v15, v16){5 ()} : (tagged_immediate) -> tagged_immediate [hint:(int)->int]
+  v12 = code(v22, v23){8 ()} : (tagged_immediate) -> tagged_immediate [hint:(int)->int]
+  v29 = code(v31, v30, v32){11 ()} : (tagged_immediate, tagged_immediate) -> value [export:camlClosure_slot_offsets_dense__make_0_4_code] [hint:(int,int)->value never_inline]
   v36 = set_of_closures{fun@0/2 = v29}
   v37 = "caml_register_symbol"("Closure_slot_offsets_dense", "camlClosure_slot_offsets_dense__make_2", v36) 
   v39 = "caml_fresh_oo_id"(0) 
@@ -20,12 +20,12 @@ Entry point: 0
   v6 = project_value_slot(v5, fun@0/1 -> 4)
   v7 = project_value_slot(v5, fun@0/1 -> 3)
   v8 = project_function_slot(v5, fun@0/1 -> fun@2/1)
-  v9 = v4 === 0
+  v9:naked_immediate = v4 === 0
   if v9 then 4 () else 3 ()
 
 ==== 3 () ====
   v11 = v4 - 1
-  v13 = v12!!(v11) [closure:v8]
+  v13:tagged_immediate = v12!!(v11) [closure:v8]
   return v13
 
 ==== 4 () ====
@@ -35,12 +35,12 @@ Entry point: 0
 ==== 5 () ====
   v17 = project_value_slot(v16, fun@1/1 -> 3)
   v18 = project_function_slot(v16, fun@1/1 -> fun@0/1)
-  v19 = v15 === 0
+  v19:naked_immediate = v15 === 0
   if v19 then 7 () else 6 ()
 
 ==== 6 () ====
   v20 = v15 - 1
-  v21 = v3!!(v20) [closure:v18]
+  v21:tagged_immediate = v3!!(v20) [closure:v18]
   return v21
 
 ==== 7 () ====
@@ -49,12 +49,12 @@ Entry point: 0
 ==== 8 () ====
   v24 = project_value_slot(v23, fun@2/1 -> 4)
   v25 = project_function_slot(v23, fun@2/1 -> fun@1/1)
-  v26 = v22 === 0
+  v26:naked_immediate = v22 === 0
   if v26 then 10 () else 9 ()
 
 ==== 9 () ====
   v27 = v22 - 1
-  v28 = v14!!(v27) [closure:v25]
+  v28:tagged_immediate = v14!!(v27) [closure:v25]
   return v28
 
 ==== 10 () ====
@@ -77,29 +77,29 @@ Entry point: 0
 
 ==== 13 (v43) ====
   v48 = CONST{3}
-  v49 = v43(v48)
+  v49:tagged_immediate = v43(v48)
   branch 14 (v49)
 
-==== 14 (v47) ====
+==== 14 (v47:tagged_immediate) ====
   v51 = CONST{2}
-  v52 = v43(v51)
+  v52:tagged_immediate = v43(v51)
   branch 15 (v52)
 
-==== 15 (v50) ====
+==== 15 (v50:tagged_immediate) ====
   v54 = CONST{1}
-  v55 = v43(v54)
+  v55:tagged_immediate = v43(v54)
   branch 16 (v55)
 
-==== 16 (v53) ====
+==== 16 (v53:tagged_immediate) ====
   v57 = CONST{0}
-  v58 = v43(v57)
+  v58:tagged_immediate = v43(v57)
   branch 17 (v58)
 
-==== 17 (v56) ====
+==== 17 (v56:tagged_immediate) ====
   v59 = v56 + v53
   v60 = v59 + v50
   v61 = v60 + v47
-  v62 = v61 === 70
+  v62:naked_immediate = v61 === 70
   if v62 then 1 (v42) else 18 ()
 
 ==== 18 () ====

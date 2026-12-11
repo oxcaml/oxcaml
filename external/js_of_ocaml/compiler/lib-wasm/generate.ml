@@ -39,9 +39,14 @@ module Generate (Target : Target_sig.S) = struct
         ; export : string option
         ; params : Var.t list
         }
+        (** The Wasm function has the same name as the code variable. With
+            Flambda kinds, its signature is given by the kinds of the
+            parameters and of the result of the code. *)
     | Imported_code of
         { name : string
         ; arity : int
+        ; param_kinds : Code.Kind.t list
+        ; result_kind : Code.Kind.t
         }
 
   type ctx =
@@ -50,6 +55,11 @@ module Generate (Target : Target_sig.S) = struct
     ; global_flow_info : Global_flow.info
     ; fun_info : Call_graph_analysis.t
     ; types : Typing.t
+    ; flambda_kinds : bool
+          (** Whether [types] comes from the Flambda kinds of the program
+              ([Typing.from_flambda_kinds]). The signature of the Wasm
+              function of a [Code] is then given by the kinds of its parameters
+              and result, in every compilation unit. *)
     ; blocks : block Addr.Map.t
     ; closures : Closure_conversion.closure Var.Map.t
     ; codes : code Var.Hashtbl.t
@@ -57,7 +67,13 @@ module Generate (Target : Target_sig.S) = struct
           (** Maps raw export name to its code variable. *)
     ; directly_called_codes : unit Var.Hashtbl.t
     ; direct_functions : Var.t Var.Hashtbl.t
-          (** Maps a code variable to its specialized unboxed Wasm function. *)
+          (** Without Flambda kinds, maps a code variable to its specialized
+              unboxed Wasm function; see [code_direct_function]. *)
+    ; closure_functions : Var.t Var.Hashtbl.t
+          (** With Flambda kinds, maps a code variable whose signature is not
+              uniform to the Wasm function of its closures, which takes and
+              returns values; see [closure_function]. *)
+    ; closure_wrappers : W.module_field list ref
     ; code_free_variables : Var.Set.t
           (** Toplevel variables referenced by [Code] bodies. *)
     ; global_context : Code_generation.context
@@ -78,17 +94,43 @@ module Generate (Target : Target_sig.S) = struct
     | Some (Local_code { arity; _ } | Imported_code { arity; _ }) -> arity
     | None -> not_a_code_variable c
 
+  let unboxed_type ty : W.value_type option =
+    match ty with
+    | Typing.Number (Nativeint, Unboxed) when Config.Flag.portable_int () -> Some I64
+    | Int (Large_normalized | Large_unnormalized) | Number (Int64, Unboxed) -> Some I64
+    | Int (Small_normalized | Small_unnormalized) | Number ((Int32 | Nativeint), Unboxed) ->
+        Some I32
+    | Number (Float, Unboxed) -> Some F64
+    | Number (Float32, Unboxed) -> Some F32
+    | _ -> None
+
+  let wasm_type ty = Option.value ~default:Type.value (unboxed_type ty)
+
+  (* The types of the parameters (without the closure) and of the result of
+     an [External_code], for direct calls. Without Flambda kinds, the code is
+     exported with the uniform signature. *)
+  let imported_code_types ctx ~param_kinds ~result_kind =
+    if ctx.flambda_kinds
+    then List.map ~f:Typing.kind_type param_kinds, Typing.kind_type result_kind
+    else List.map ~f:(fun _ -> Typing.Top) param_kinds, Typing.Top
+
   let code_function ctx c =
     match Var.Hashtbl.find_opt ctx.codes c with
     | Some (Local_code _) -> return c
-    | Some (Imported_code { name; arity }) -> (
+    | Some (Imported_code { name; arity = _; param_kinds; result_kind }) -> (
         match String.Hashtbl.find_opt ctx.exported_codes name with
         | Some c' -> return c'
         | None ->
+            let param_types, result_type =
+              imported_code_types ctx ~param_kinds ~result_kind
+            in
             register_import
               ~import_module:"OCaml"
               ~name:(code_export_name name)
-              (Fun (Type.func_type arity)))
+              (Fun
+                 { W.params = List.map ~f:wasm_type param_types @ [ Type.value ]
+                 ; result = [ wasm_type result_type ]
+                 }))
     | None -> not_a_code_variable c
 
   let label_index context pc =
@@ -2791,6 +2833,43 @@ module Generate (Target : Target_sig.S) = struct
         match l with
         | [ ta; i; j; k; v ] -> caml_ba_float32_set_n ~ctx ~context ta [ i; j; k ] v
         | _ -> invalid_arity "caml_ba_float32_set_3" l ~expected:5);
+    (* The Flambda primitives [Box_number], [Unbox_number], [Tag_immediate]
+       and [Untag_immediate] of the OxCaml JSIR backend. They take and return
+       unboxed numbers: the number is boxed when it is put in a variable which
+       holds a value (a variable of kind [Value], with Flambda kinds), and
+       unboxed when it is taken from one. *)
+    List.iter Code.Number_conversion.all ~f:(fun conversion ->
+        let name = Code.Number_conversion.prim_name conversion in
+        let typ =
+          match (conversion : Code.Number_conversion.t) with
+          | Box Float | Unbox Float -> float_u
+          | Box Float32 | Unbox Float32 -> float32_u
+          | Box Int32 | Unbox Int32 -> int32_u
+          | Box Int64 | Unbox Int64 -> int64_u
+          | Box Nativeint | Unbox Nativeint -> nativeint_u
+          | Tag_immediate | Untag_immediate ->
+              if Config.Flag.portable_int () then int_ln else int_sn
+        in
+        match conversion with
+        | Box _ | Unbox _ | Tag_immediate ->
+            register_un_prim name `Pure ~typ ~ret_typ:typ Fun.id
+        | Untag_immediate ->
+            (* The argument might not be an integer: native code can untag
+               any value, for instance to test [(Obj.magic x : bool)]. *)
+            register_prim name `Pure ~ret_typ:typ (fun ctx _ _ l ->
+                match l with
+                | [ x ] -> (
+                    match get_type ctx x with
+                    | Int
+                        ( Small_normalized
+                        | Small_unnormalized
+                        | Large_normalized
+                        | Large_unnormalized ) -> transl_prim_arg ctx ~typ x
+                    | Top | Int Ref | Number _ | Tuple _ | Bigarray _ | Null | Bot ->
+                        if Config.Flag.portable_int ()
+                        then Value64.untag (transl_prim_arg ctx x)
+                        else Value.untag (transl_prim_arg ctx x))
+                | l -> invalid_arity name l ~expected:1));
     register_un_prim "caml_is_null" `Pure ~ret_typ:int_n (fun x ->
         let* x = x in
         let* null =
@@ -2799,29 +2878,110 @@ module Generate (Target : Target_sig.S) = struct
         return (W.RefEq (x, GlobalGet null)))
     )
 
-  let unboxed_type ty : W.value_type option =
-    match ty with
-    | Typing.Number (Nativeint, Unboxed) when Config.Flag.portable_int () -> Some I64
-    | Int (Large_normalized | Large_unnormalized) | Number (Int64, Unboxed) -> Some I64
-    | Int (Small_normalized | Small_unnormalized) | Number ((Int32 | Nativeint), Unboxed) ->
-        Some I32
-    | Number (Float, Unboxed) -> Some F64
-    | Number (Float32, Unboxed) -> Some F32
-    | _ -> None
-
   let rec without_closure params =
     match params with
     | [] | [ _ ] -> []
     | p :: params -> p :: without_closure params
 
+  (* The types of the parameters (without the closure) and of the result of
+     the Wasm function of a code variable. Without Flambda kinds, the function
+     has the uniform signature. *)
+  let code_types ctx c =
+    match Var.Hashtbl.find_opt ctx.codes c with
+    | Some (Local_code { params; _ }) when ctx.flambda_kinds ->
+        ( List.map ~f:(fun p -> Typing.var_type ctx.types p) (without_closure params)
+        , Typing.return_type ctx.types c )
+    | Some (Local_code { arity; _ }) ->
+        List.init ~len:arity ~f:(fun _ -> Typing.Top), Typing.Top
+    | Some (Imported_code { param_kinds; result_kind; _ }) ->
+        imported_code_types ctx ~param_kinds ~result_kind
+    | None -> not_a_code_variable c
+
+  (* Closures are always called with the uniform calling convention, where
+     the arguments and the result are values: the callers of a closure do
+     not know its code, and neither do the functions for partial and over
+     applications ([Curry]). With Flambda kinds, the Wasm function of a code
+     with a parameter or a result of a naked kind (such as the code of a
+     [float# -> float#] function, or the code that Flambda makes for the
+     unboxed version of a function) has another signature, so its closures
+     get a wrapper which unboxes the arguments, calls the code and boxes the
+     result. Flambda calls such a code directly ([Apply_code]) wherever it
+     knows it, without going through the wrapper. *)
+  let closure_wrapper ctx c ~callee ~param_types ~result_type =
+    let params' = List.map ~f:(fun _ -> Var.fresh ()) param_types in
+    let closure = Var.fresh () in
+    let param_names = params' @ [ closure ] in
+    let bind_parameter l x =
+      let* () = l in
+      let* _ = add_var x in
+      return ()
+    in
+    let body =
+      let* () = no_event in
+      let* () = List.fold_left ~f:bind_parameter ~init:(return ()) param_names in
+      let* args =
+        expression_list
+          Fun.id
+          (List.map2
+             ~f:(fun p' typ -> convert ~from:Typing.Top ~into:typ (load p'))
+             params'
+             param_types)
+      in
+      let* closure = load closure in
+      let* e =
+        convert
+          ~from:result_type
+          ~into:Typing.Top
+          (return (W.Call (callee, args @ [ closure ])))
+      in
+      instr (W.Return (Some e))
+    in
+    let locals, body = function_body ~context:ctx.global_context ~param_names ~body in
+    let name = Var.fork c in
+    ctx.closure_wrappers :=
+      W.Function
+        { name
+        ; exported_name = None
+        ; typ = None
+        ; signature = Type.func_type (List.length param_types)
+        ; param_names
+        ; locals
+        ; body
+        }
+      :: !(ctx.closure_wrappers);
+    name
+
+  (* The Wasm function of the closures of a code variable, which has the
+     uniform signature. *)
+  let closure_function ctx c =
+    let* callee = code_function ctx c in
+    if not ctx.flambda_kinds
+    then return callee
+    else
+      match Var.Hashtbl.find_opt ctx.closure_functions callee with
+      | Some f -> return f
+      | None ->
+          let param_types, result_type = code_types ctx c in
+          let unboxed typ = Option.is_some (unboxed_type typ) in
+          let f =
+            if unboxed result_type || List.exists ~f:unboxed param_types
+            then closure_wrapper ctx c ~callee ~param_types ~result_type
+            else callee
+          in
+          Var.Hashtbl.replace ctx.closure_functions callee f;
+          return f
+
   (* When a [Code] has local [Apply_code] calls and at least one unboxed
      parameter or return value, its body is compiled into a specialized Wasm
      function returned here. Closures and cross-unit exports call a boxed
-     wrapper under the code variable's own name (see [code_wrapper]). *)
+     wrapper under the code variable's own name (see [code_wrapper]). With
+     Flambda kinds, the signature of the function of a [Code] is given by its
+     kinds instead, and its closures use [closure_function]. *)
   let code_direct_function ctx c ~params =
     let unboxed typ = Option.is_some (unboxed_type typ) in
     if
-      Typing.can_unbox_parameters ctx.fun_info c
+      (not ctx.flambda_kinds)
+      && Typing.can_unbox_parameters ctx.fun_info c
       && Var.Hashtbl.mem ctx.directly_called_codes c
       && (unboxed (Typing.return_type ctx.types c)
          || List.exists
@@ -2898,7 +3058,7 @@ module Generate (Target : Target_sig.S) = struct
            c
            arity
            slot.arity);
-    let* f = code_function ctx c in
+    let* f = closure_function ctx c in
     return (slot, f)
 
   let translate_set_of_closures ctx x ~function_slots ~value_slots =
@@ -2972,18 +3132,33 @@ module Generate (Target : Target_sig.S) = struct
       | None -> Value.unit
     in
     match Var.Hashtbl.find_opt ctx.codes code with
-    | Some (Local_code { params; _ }) ->
+    | Some (Local_code { params; _ }) when not ctx.flambda_kinds ->
         apply_local_code ctx x ~code ~params ~closure ~args
-    | Some (Imported_code _) | None ->
+    | Some (Local_code _ | Imported_code _) | None ->
+        let param_types, result_type = code_types ctx code in
         let* f = code_function ctx code in
-        let* args = expression_list (fun x -> load_and_box ctx x) args in
+        let* args =
+          expression_list
+            Fun.id
+            (List.map2
+               ~f:(fun a typ ->
+                 convert ~from:(Typing.var_type ctx.types a) ~into:typ (load a))
+               args
+               param_types)
+        in
         let* closure = closure in
-        return (W.Call (f, args @ [ closure ]))
+        convert
+          ~from:result_type
+          ~into:(Typing.var_type ctx.types x)
+          (return (W.Call (f, args @ [ closure ])))
 
   let box_number_if_needed ctx x e =
     match Typing.var_type ctx.types x with
     | Number (n, Boxed) as into -> convert ~from:(Number (n, Unboxed)) ~into e
     | _ -> e
+
+  let unbox_result ctx x e =
+    convert ~from:Typing.Top ~into:(Typing.var_type ctx.types x) e
 
   let rec translate_expr ctx context x e =
     let int_n, int_u = int_sn, int_su in
@@ -3032,15 +3207,22 @@ module Generate (Target : Target_sig.S) = struct
                   (load funct)
               in
               let* args = expression_list (fun x -> load_and_box ctx x) args in
-              match funct with
-              | W.RefFunc g -> return (W.Call (g, args @ [ closure ]))
-              | _ -> return (W.Call_ref (ty, funct, args @ [ closure ])))
+              (* The closure is called with the uniform calling convention.
+                 With Flambda kinds, the result is unboxed when the variable
+                 has a naked kind (the result of a [float# -> float#]
+                 function, for instance). *)
+              unbox_result
+                ctx
+                x
+                (match funct with
+                | W.RefFunc g -> return (W.Call (g, args @ [ closure ]))
+                | _ -> return (W.Call_ref (ty, funct, args @ [ closure ]))))
         else
           let* apply =
             need_apply_fun ~cps:(Var.Set.mem x ctx.in_cps) ~arity:(List.length args)
           in
           let* args = expression_list (fun x -> load_and_box ctx x) args in
-          return (W.Call (apply, args @ [ closure ]))
+          unbox_result ctx x (return (W.Call (apply, args @ [ closure ])))
     | Block (tag, a, _, _) ->
         if tag = 254
         then
@@ -3313,10 +3495,11 @@ module Generate (Target : Target_sig.S) = struct
         if ctx.live.(Var.idx x) = 0
         then drop (translate_expr ctx context x e)
         else
+          let e = translate_expr ctx context x e in
           store
             ?typ:(unboxed_type (Typing.var_type ctx.types x))
             x
-            (translate_expr ctx context x e)
+            (if Typing.unboxed_at_definition ctx.types x then unbox_result ctx x e else e)
     | Set_field (x, n, Non_float, y) ->
         Memory.set_field (load_and_box ctx x) n (load_and_box ctx y)
     | Set_field (x, n, Float, y) ->
@@ -3566,7 +3749,7 @@ module Generate (Target : Target_sig.S) = struct
     let code = Option.bind name_opt ~f:(fun f -> code_translation ctx f ~params) in
     let return_type =
       match name_opt, code with
-      | Some _, Some (_, None) -> Typing.Top
+      | Some _, Some (_, None) when not ctx.flambda_kinds -> Typing.Top
       | Some f, _ -> Typing.return_type ctx.types f
       | None, _ -> Typing.Top
     in
@@ -3806,7 +3989,14 @@ module Generate (Target : Target_sig.S) = struct
           (match name_opt with
           | None -> Type.primitive_type param_count
           | Some _ when Option.is_some code ->
-              code_signature ctx code ~params ~return_type
+              if ctx.flambda_kinds
+              then
+                (* [params] ends with the closure, which is a value. *)
+                { W.params =
+                    List.map ~f:(fun x -> wasm_type (Typing.var_type ctx.types x)) params
+                ; result = [ wasm_type return_type ]
+                }
+              else code_signature ctx code ~params ~return_type
           | Some f ->
               if Typing.can_unbox_parameters ctx.fun_info f
               then
@@ -3938,8 +4128,12 @@ module Generate (Target : Target_sig.S) = struct
                 failwith
                   (Format.asprintf "Code %a: export %S is defined twice." Var.print c name);
               String.Hashtbl.replace exported_codes name c)
-      | Let (c, External_code { name; arity }) ->
-          Var.Hashtbl.replace codes c (Imported_code { name; arity })
+      | Let (c, External_code { name; param_kinds; result_kind }) ->
+          Var.Hashtbl.replace
+            codes
+            c
+            (Imported_code
+               { name; arity = List.length param_kinds; param_kinds; result_kind })
       | Let (_, Apply_code { code; _ }) ->
           Var.Hashtbl.replace directly_called_codes code ()
       | _ -> ()
@@ -3957,7 +4151,8 @@ module Generate (Target : Target_sig.S) = struct
 *)
       ~global_flow_info
       ~fun_info
-      ~types =
+      ~types
+      ~flambda_kinds =
     global_context.unit_name <- unit_name;
     let { Closure_conversion.program = p; closures; code_free_variables } =
       Closure_conversion.f p
@@ -3972,12 +4167,15 @@ module Generate (Target : Target_sig.S) = struct
       ; global_flow_info
       ; fun_info
       ; types
+      ; flambda_kinds
       ; blocks = p.blocks
       ; closures
       ; codes
       ; exported_codes
       ; directly_called_codes
       ; direct_functions = Var.Hashtbl.create 128
+      ; closure_functions = Var.Hashtbl.create 128
+      ; closure_wrappers = ref []
       ; code_free_variables
       ; global_context
       ; at_toplevel = false
@@ -3991,6 +4189,7 @@ module Generate (Target : Target_sig.S) = struct
           translate_function p ctx name_opt ~toplevel_name ~unit_name params cont cloc)
         []
     in
+    let functions = !(ctx.closure_wrappers) @ functions in
     let functions =
       List.concat_map
         ~f:(fun f ->
@@ -4129,17 +4328,37 @@ let init = G.init
 
 let start () = make_context ~value_type:Gc_target.Type.value
 
-let f ~context ~unit_name p ~live_vars ~in_cps ~deadcode_sentinel ~global_flow_data =
+let f
+    ?(flambda_kinds = false)
+    ~context
+    ~unit_name
+    p
+    ~live_vars
+    ~in_cps
+    ~deadcode_sentinel
+    ~global_flow_data =
   let global_flow_state, global_flow_info = global_flow_data in
   let fun_info = Call_graph_analysis.f p global_flow_info in
+  let flambda_kinds = flambda_kinds && Config.Flag.flambda_kinds () in
   let types =
-    Typing.f ~global_flow_state ~global_flow_info ~fun_info ~deadcode_sentinel p
+    if flambda_kinds
+    then Typing.from_flambda_kinds ~deadcode_sentinel p
+    else Typing.f ~global_flow_state ~global_flow_info ~fun_info ~deadcode_sentinel p
   in
   let t = Timer.make () in
   let p = Structure.norm p in
   let p = fix_switch_branches p in
   let res =
-    G.f ~context ~unit_name ~live_vars ~in_cps ~global_flow_info ~fun_info ~types p
+    G.f
+      ~context
+      ~unit_name
+      ~live_vars
+      ~in_cps
+      ~global_flow_info
+      ~fun_info
+      ~types
+      ~flambda_kinds
+      p
   in
   if times () then Format.eprintf "  code gen.: %a@." Timer.print t;
   res

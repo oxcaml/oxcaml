@@ -1,11 +1,11 @@
 Entry point: 0
 
 ==== 0 () ====
-  v12 = code(v8, v9, v10){3 ()}
-  v1 = code(v3, v2, v4, v5){2 ()} [export:camlDirect_call_closure_a__g_0_2_code] [hint:(value,value,int)->int never_inline]
+  v12 = code(v8, v9, v10){3 ()} : (value, value) -> value
+  v1 = code(v3, v2, v4, v5){2 ()} : (value, value, tagged_immediate) -> tagged_immediate [export:camlDirect_call_closure_a__g_0_2_code] [hint:(value,value,int)->int never_inline]
   v7 = set_of_closures{fun@0/2 = v12}
   v13 = "caml_register_symbol"("Direct_call_closure_a", "camlDirect_call_closure_a__g_1", v7) 
-  v14 = code(v15, v16){4 ()} [export:camlDirect_call_closure_a__f_1_3_code] [hint:(int)->int always_inline]
+  v14 = code(v15, v16){4 ()} : (tagged_immediate) -> tagged_immediate [export:camlDirect_call_closure_a__f_1_3_code] [hint:(int)->int always_inline]
   v20 = set_of_closures{fun@0/1 = v14}
   v21 = "caml_register_symbol"("Direct_call_closure_a", "camlDirect_call_closure_a__f_2", v20) 
   v22 = imm{tag=0; 0 = v20}
@@ -26,18 +26,18 @@ Entry point: 0
 ==== 4 () ====
   v17 = v15 + 1
   v18 = CONST{0}
-  v19 = v1!!(v15, v17, v18)
+  v19:tagged_immediate = v1!!(v15, v17, v18)
   return v19
 
 
 Entry point: 0
 
 ==== 0 () ====
-  v57 = external_code(camlDirect_call_closure_a__g_0_2_code, arity=3)
+  v57 = external_code(camlDirect_call_closure_a__g_0_2_code) : (value, value, tagged_immediate) -> tagged_immediate
   v25 = CONST{"Direct_call_closure.Wrong_result"}
   v26 = "caml_register_symbol"("Direct_call_closure", "camlDirect_call_closure__immstring_4", v25) 
-  v27 = code(v28, v29){2 ()} [hint:(int)->int never_inline]
-  v32 = code(v33, v34){3 ()} [export:camlDirect_call_closure__with_closure_3_6_code] [hint:(int)->int never_inline]
+  v27 = code(v28, v29){2 ()} : (tagged_immediate) -> tagged_immediate [hint:(int)->int never_inline]
+  v32 = code(v33, v34){3 ()} : (tagged_immediate) -> tagged_immediate [export:camlDirect_call_closure__with_closure_3_6_code] [hint:(int)->int never_inline]
   v43 = set_of_closures{fun@0/1 = v32}
   v44 = "caml_register_symbol"("Direct_call_closure", "camlDirect_call_closure__with_closure_6", v43) 
   v46 = "caml_fresh_oo_id"(0) 
@@ -55,15 +55,15 @@ Entry point: 0
 ==== 3 () ====
   v35 = set_of_closures{fun@0/1 = v27; 1 = v33}
   v37 = CONST{2}
-  v38 = v27!!(v37) [closure:v35]
+  v38:tagged_immediate = v27!!(v37) [closure:v35]
   branch 4 (v38)
 
-==== 4 (v36) ====
+==== 4 (v36:tagged_immediate) ====
   v40 = CONST{1}
-  v41 = v27!!(v40) [closure:v35]
+  v41:tagged_immediate = v27!!(v40) [closure:v35]
   branch 5 (v41)
 
-==== 5 (v39) ====
+==== 5 (v39:tagged_immediate) ====
   v42 = v39 + v36
   return v42
 
@@ -72,19 +72,19 @@ Entry point: 0
   v48 = "caml_register_symbol"("Direct_call_closure", "camlDirect_call_closure__Wrong_result_5", v47) 
   v49 = imm{tag=0; 0 = v47; 1 = v43}
   v51 = CONST{10}
-  v52 = v32!!(v51)
+  v52:tagged_immediate = v32!!(v51)
   branch 7 (v52)
 
-==== 7 (v50) ====
+==== 7 (v50:tagged_immediate) ====
   v54 = CONST{2}
   v55 = CONST{1}
   v56 = CONST{0}
-  v58 = v57!!(v55, v54, v56)
+  v58:tagged_immediate = v57!!(v55, v54, v56)
   branch 8 (v58)
 
-==== 8 (v53) ====
+==== 8 (v53:tagged_immediate) ====
   v59 = v53 + v50
-  v60 = v59 === 26
+  v60:naked_immediate = v59 === 26
   if v60 then 1 (v49) else 9 ()
 
 ==== 9 () ====

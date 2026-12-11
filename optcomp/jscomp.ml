@@ -172,6 +172,20 @@ let var_names ~first_var =
   in
   names (Var.idx (Var.last ())) []
 
+(* [Var] keeps the Flambda kinds of variables in mutable state too. *)
+let var_kinds ~first_var =
+  let open Jsoo_imports.Code in
+  let rec kinds i acc =
+    if i < first_var
+    then acc
+    else
+      let var = Var.of_idx i in
+      match Var.get_kind var with
+      | Some kind -> kinds (i - 1) ((var, kind) :: acc)
+      | None -> kinds (i - 1) acc
+  in
+  kinds (Var.idx (Var.last ())) []
+
 (* [first_var] is the first variable that [program] may use: the variables
    before it belong to the units compiled earlier by this process. *)
 let jsir_file ~target ~whole_program ~compilation_unit
@@ -184,6 +198,7 @@ let jsir_file ~target ~whole_program ~compilation_unit
        these. *)
     last_var = Jsoo_imports.Code.Var.idx (Jsoo_imports.Code.Var.last ());
     var_names = var_names ~first_var;
+    var_kinds = var_kinds ~first_var;
     imported_compilation_units;
     exported_compilation_unit = compilation_unit;
     force_link = !Clflags.link_everything;

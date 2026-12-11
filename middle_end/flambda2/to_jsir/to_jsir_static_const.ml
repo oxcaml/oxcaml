@@ -37,15 +37,16 @@ let bind_expr_to_symbol ~env ~res symbol expr =
   let jvar, res = To_jsir_env.get_symbol_exn env ~res symbol in
   To_jsir_result.add_instr_exn res (Jsir.Let (jvar, expr))
 
-let const_or_var ~env ~res ~symbol ~to_jsir_const (x : 'a Or_variable.t) =
+(* A boxed number. The symbol is a value, so wasm_of_ocaml boxes the number
+   constant, and the variable is the naked number, which is boxed. *)
+let const_or_var ~env ~res ~symbol ~to_jsir_const ~number (x : 'a Or_variable.t)
+    =
   match x with
   | Const c -> bind_expr_to_symbol ~env ~res symbol (Constant (to_jsir_const c))
   | Var (v, _dbg) ->
-    (* The static group's symbols have already been added to the environment. *)
-    let symbol_var, res = To_jsir_env.get_symbol_exn env ~res symbol in
     let value_var = To_jsir_env.get_var_exn env v in
-    To_jsir_result.add_var_alias_exn res ~bound_var:symbol_var
-      ~defining_var:value_var
+    bind_expr_to_symbol ~env ~res symbol
+      (Prim (Jsir.Number_conversion.prim (Box number), [Pv value_var]))
 
 let simple_block_or_array ~env ~res ~symbol ~tag ~mut ~array_or_not fields =
   let fields = List.map Simple.With_debuginfo.simple fields in
@@ -113,19 +114,20 @@ let block_like ~env ~res symbol (const : Static_const.t) =
       fields
   | Boxed_float32 value ->
     const_or_var ~env ~res ~symbol
-      ~to_jsir_const:To_jsir_shared.float32_to_jsir_const value
+      ~to_jsir_const:To_jsir_shared.float32_to_jsir_const ~number:Float32 value
   | Boxed_float value ->
     const_or_var ~env ~res ~symbol
-      ~to_jsir_const:To_jsir_shared.float_to_jsir_const value
+      ~to_jsir_const:To_jsir_shared.float_to_jsir_const ~number:Float value
   | Boxed_int32 value ->
     const_or_var ~env ~res ~symbol
-      ~to_jsir_const:To_jsir_shared.int32_to_jsir_const value
+      ~to_jsir_const:To_jsir_shared.int32_to_jsir_const ~number:Int32 value
   | Boxed_int64 value ->
     const_or_var ~env ~res ~symbol
-      ~to_jsir_const:To_jsir_shared.int64_to_jsir_const value
+      ~to_jsir_const:To_jsir_shared.int64_to_jsir_const ~number:Int64 value
   | Boxed_nativeint value ->
     const_or_var ~env ~res ~symbol
-      ~to_jsir_const:To_jsir_shared.nativeint_to_jsir_const value
+      ~to_jsir_const:To_jsir_shared.nativeint_to_jsir_const ~number:Nativeint
+      value
   | Boxed_vec128 _ | Boxed_vec256 _ | Boxed_vec512 _ | Boxed_mask _ ->
     (* Need SIMD *)
     static_const_not_supported const
@@ -461,7 +463,10 @@ let explicit_code_params ~env ~code_id ~arity ~params_arity bound_params
   in
   let params =
     To_jsir_target.with_void_placeholders params_arity params
-      ~placeholder:Jsir.Var.fresh
+      ~placeholder:(fun () ->
+        let var = Jsir.Var.fresh () in
+        Jsir.Var.set_kind var To_jsir_target.void_placeholder_kind;
+        var)
   in
   if List.compare_length_with params arity <> 0
   then
@@ -482,13 +487,22 @@ let start_explicit_code_body ~res ~code_id code ~code_var ~loc ~params ~closure
     =
   let hint = To_jsir_shared.closure_hint (Code0.code_metadata code) in
   let res, addr = To_jsir_result.reserve_address res in
+  (* The same kinds as the [External_code] of other units (see
+     [To_jsir_env.declare_code]): they give the calling convention of the
+     code. *)
+  let param_kinds, result_kind =
+    To_jsir_target.code_kinds (Code0.code_metadata code)
+  in
+  Jsir.Var.set_kind closure Value;
   let expr : Jsir.expr =
     Code
       { params = params @ [closure];
         cont = addr, [];
         hint;
         loc;
-        export = To_jsir_result.code_export res code_id
+        export = To_jsir_result.code_export res code_id;
+        param_kinds;
+        result_kind
       }
   in
   let res = To_jsir_result.add_instr_exn res (Let (code_var, expr)) in
