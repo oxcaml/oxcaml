@@ -100,7 +100,6 @@ let reset () = hierarchy := create ()
    least as detailed, so they are skipped too *)
 let skipping = ref false
 
-<<<<<<< HEAD
 type _ counting =
   | Counting : Counters.t counting
   | Not_counting : unit counting
@@ -113,23 +112,10 @@ let not_counting { f } =
 
 let record_call_with_gated_counters ?(accumulate = false) ?(level = 1) name
     gated =
-  if !Clflags.profile_level = 0 || !skipping then
-    not_counting gated
-  else if !Clflags.profile_level < level then
-    Misc.protect_refs [R (skipping, true)] (fun () -> not_counting gated)
-||||||| parent of 86c2c6eb66c (Add profiling data to action trace (#8616))
-let record_call_internal ?(accumulate = false) ?(level = 1) ?counter_f name f =
-  if !Clflags.profile_level = 0 || !skipping then
-    f ()
-  else if !Clflags.profile_level < level then
-    Misc.protect_refs [R (skipping, true)] f
-=======
-let record_call_internal ?(accumulate = false) ?(level = 1) ?counter_f name f =
   if Clflags.profile_level () = 0 || !skipping then
-    f ()
+    not_counting gated
   else if Clflags.profile_level () < level then
-    Misc.protect_refs [R (skipping, true)] f
->>>>>>> 86c2c6eb66c (Add profiling data to action trace (#8616))
+    Misc.protect_refs [R (skipping, true)] (fun () -> not_counting gated)
   else
   let E prev_hierarchy = !hierarchy in
   let start_measure = Measure.create () in
@@ -148,37 +134,13 @@ let record_call_internal ?(accumulate = false) ?(level = 1) ?counter_f name f =
   in
   hierarchy := E this_table;
   let counters = ref (Counters.create ()) in
-<<<<<<< HEAD
   Misc.try_finally (fun () ->
-      if List.mem `Counters !Clflags.profile_columns then begin
+      if List.mem `Counters (Clflags.profile_columns ()) then begin
         let result, result_counters = gated.f Counting in
         counters := result_counters;
         result
       end else
         not_counting gated)
-||||||| parent of 86c2c6eb66c (Add profiling data to action trace (#8616))
-  Misc.try_finally (
-    match counter_f with
-    | Some counter_f ->
-        fun () ->
-          let result = f () in
-          if List.mem `Counters !Clflags.profile_columns then
-            counters := counter_f result;
-          result
-    | None -> f
-    )
-=======
-  Misc.try_finally (
-    match counter_f with
-    | Some counter_f ->
-        fun () ->
-          let result = f () in
-          if List.mem `Counters (Clflags.profile_columns ()) then
-            counters := counter_f result;
-          result
-    | None -> f
-    )
->>>>>>> 86c2c6eb66c (Add profiling data to action trace (#8616))
     ~always:(fun () ->
         hierarchy := E prev_hierarchy;
         let end_measure = Measure.create ~counters:(!counters) () in
