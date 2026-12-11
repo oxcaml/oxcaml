@@ -1,5 +1,5 @@
 (* TEST
- flags += " -O3 -extension layouts_alpha -extension simd_beta";
+ flags += " -O3 -extension layouts_alpha";
  only-default-codegen;
  expect.opt;
 *)
@@ -58,31 +58,6 @@ box_unbox_float:
   movq  $1277, -8(%rax)
   vmovsd (%rbx), %xmm0
   vmovsd %xmm0, (%rax)
-  addq  $8, %rsp
-  ret
-|}]
-
-let unbox_box_vec128 (x : int64x2#) = unbox (box x)
-[%%expect_asm X86_64{|
-unbox_box_vec128:
-  ret
-|}]
-
-(* CR box: allocates a fresh vector instead of returning [x] *)
-let box_unbox_vec128 (x : int64x2) = box (unbox x)
-[%%expect_asm X86_64{|
-box_unbox_vec128:
-  subq  $8, %rsp
-  movq  %rax, %rbx
-  subq  $24, %r15
-  cmpq  (%r14), %r15
-  jb    <hidden GC jump pad>
-.L0:
-  leaq  8(%r15), %rax
-  movabsq $72057594037929984, %rdi
-  movq  %rdi, -8(%rax)
-  vmovupd (%rbx), %xmm0
-  vmovupd %xmm0, (%rax)
   addq  $8, %rsp
   ret
 |}]

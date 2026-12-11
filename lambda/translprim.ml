@@ -1432,8 +1432,14 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
     | "%poke" -> Poke None
     | "%box" ->
       let layout = Iarray.get (get_arg_layouts ()) 0 in
+      (* Layouts containing splices are checked after static evaluation *)
+      if not (Lambda.mixed_block_shape_has_splices [| layout |]) then
+        Slambda.check_box_layout ~loc ~is_unboxing:false layout;
       Primitive(Pbox (layout, mode), 1)
     | "%unbox" ->
+      (* Layouts containing splices are checked after static evaluation *)
+      if not (Lambda.mixed_block_shape_has_splices [| layout |]) then
+        Slambda.check_box_layout ~loc ~is_unboxing:true layout;
       Primitive(Punbox layout, 1)
     | s when String.length s > 0 && s.[0] = '%' ->
       (match String.Map.find_opt s (Lazy.force indexing_primitives) with

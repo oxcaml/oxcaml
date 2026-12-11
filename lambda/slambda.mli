@@ -51,11 +51,23 @@ val eval :
   Lambda.lambda ->
   CU_data.t * Lambda.lambda
 
+type box_primitive_simd_layout =
+  | Vector of Lambda.unboxed_vector
+  | Mask
+
 type error =
   | Block_index_gap_overflow_possible
   | No_static_data of Compilation_unit.t
+  | Box_primitive_on_simd of
+      { is_unboxing : bool;
+        simd : box_primitive_simd_layout
+      }
 
 exception Error of Location.t * error
+
+(** Raise [Error] if [%box] or [%unbox] cannot be used at [layout]. *)
+val check_box_layout :
+  loc:Location.t -> is_unboxing:bool -> Lambda.layout -> unit
 
 val report_error : error Format_doc.format_printer
 
