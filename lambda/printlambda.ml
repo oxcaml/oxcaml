@@ -77,7 +77,7 @@ let rec ignorable_product_element_kinds kinds =
 
 and ignorable_product_element_kind = function
   | Pint_ignorable -> "int"
-  | Paddr_ignorable -> "addr"
+  | Paddr_ignorable -> "gcignorableaddr"
   | Punboxedfloat_ignorable f -> unboxed_float f
   | Punboxedvector_ignorable v -> unboxed_vector v
   | Punboxedoruntaggedint_ignorable i -> unboxed_integer i
