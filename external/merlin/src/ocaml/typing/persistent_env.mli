@@ -16,18 +16,16 @@
 
 open Misc
 
-module Consistbl_data = Import_info.Intf.Nonalias.Kind
+module CUI := Compilation_unit_intf
 
 module Consistbl : module type of struct
-  include Consistbl.Make (Compilation_unit.Name) (Consistbl_data)
+  include Consistbl.Make (Compilation_unit_intf.Found) (Unit)
 end
 
 type error =
   | Illegal_renaming of Compilation_unit.Name.t * Compilation_unit.Name.t * filepath
   | Inconsistent_import of Compilation_unit.Name.t * filepath * filepath
   | Need_recursive_types of Compilation_unit.Name.t
-  | Inconsistent_package_declaration_between_imports of
-      filepath * Compilation_unit.t * Compilation_unit.t
   | Direct_reference_from_wrong_package of
       Compilation_unit.t * filepath * Compilation_unit.Prefix.t
   | Illegal_import_of_parameter of Global_module.Name.t * filepath
@@ -55,7 +53,20 @@ type error =
       }
   | Unbound_module_as_argument_value of
       { instance : Global_module.Name.t; value : Global_module.Name.t; }
-
+  | Recorded_cmi_unavailable of
+      { intf : CUI.t;
+        cmi_path : filepath;
+        filename : filepath option;
+      }
+  | Pending_imports of
+      { intf : CUI.t;
+        cmi_path : filepath;
+      }
+    (* [cmi_path] is the location recorded on a reference to [intf] or on an
+       import of it (see [CUI.Found]). For [Recorded_cmi_unavailable], it
+       could not be resolved against the manifest files root
+       ([filename = None]) or resolved to a file that does not exist. For
+       [Pending_imports], following it requires [-use-persistent-deps]. *)
 
 type exn += private Error of error
 
@@ -67,8 +78,10 @@ type import = private {
   imp_impl : Compilation_unit.t option; (* None iff import is a parameter *)
   imp_raw_sign : Signature_with_global_bindings.t;
   imp_filename : string;
+  imp_manifest_location : filepath;
   imp_uid : Shape.Uid.t;
   imp_include_flags: Load_path.include_flags;
+  imp_crc : Digest.t;
   imp_crcs : Import_info.Intf.t array;
   imp_flags : Cmi_format.pers_flags list;
   imp_cmi_name : Compilation_unit.Name.t;
@@ -81,14 +94,20 @@ module Persistent_signature : sig
   type t =
     { filename : string; (** Name of the file containing the signature. *)
       cmi : Cmi_format.cmi_infos_lazy;
-      include_flags : Load_path.include_flags
+      include_flags : Load_path.include_flags;
+      manifest_location : string option;
+      (** See [Load_path.found]. *)
     }
 
-  (** Function used to load a persistent signature. The default is to look for
-      the .cmi file in the load path. This function can be overridden to load
-      it from memory, for instance to build a self-contained toplevel. *)
+  (** Function used to load a persistent signature. The default is to load
+      the .cmi file from the location recorded on [unit_name], if any and
+      if [-use-persistent-deps] is set (raising
+      [Error (Recorded_cmi_unavailable _)] when that fails), and otherwise to
+      look for it in the load path. This function can be
+      overridden to load it from memory, for instance to build a
+      self-contained toplevel. *)
   val load :
-    (allow_hidden:bool -> unit_name:Compilation_unit.Name.t -> t option) ref
+    (allow_hidden:bool -> unit_name:CUI.Found.t -> t option) ref
 end
 
 type can_load_cmis =
@@ -189,10 +208,17 @@ val global_of_global_name : 'a t
    loading any .cmi files necessary to do so. *)
 val normalize_global_name : 'a t -> Global_module.Name.t -> Global_module.Name.t
 
+(* [name] with the location of its head's cmi recorded (see [CUI.Found]), if
+   [-persistent-deps] is set and this compilation loaded that cmi through a
+   manifest or a recorded location. *)
+val with_recorded_cmi_path :
+  'a t -> Global_module.Name.t -> Global_module.Name.t
+
 val make_cmi : 'a t
   -> Compilation_unit.Name.t
   -> Cmi_format.kind
   -> Subst.Lazy.signature * Mode.Staticity.Const.t
+  -> referenced_units:Compilation_unit.Name.Set.t
   -> alerts
   -> Cmi_format.cmi_infos_lazy
 
@@ -205,6 +231,11 @@ val without_cmis : 'a t -> ('b -> 'c) -> 'b -> 'c
     allow [penv] to openi cmis during its execution *)
 
 (* may raise Consistbl.Inconsistency *)
+(* Loads the interfaces imported with a recorded location, which checks their
+   imports, until none is left to be loaded (see
+   [Import_info.Intf.create_loaded]). *)
+val resolve_pending_imports : 'a t -> unit
+
 val import_crcs : 'a t -> source:filepath ->
   Import_info.Intf.t array -> unit
 

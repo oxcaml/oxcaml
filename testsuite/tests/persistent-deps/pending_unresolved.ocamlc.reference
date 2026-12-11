@@ -1,0 +1,5 @@
+File "libx/m.ml", line 1:
+Error: The imports of interface Y are left to be checked,
+       which requires -use-persistent-deps
+       (its compiled interface was recorded at liby/y.cmi
+       relative to the manifest files root).

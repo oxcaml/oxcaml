@@ -30,96 +30,20 @@ type error =
 
 exception Error of error
 
-module Name : sig
-  type t
+module Name = Compilation_unit_intf
 
-  include Identifiable.S with type t := t
+let isupper chr = Char.equal (Char.uppercase_ascii chr) chr
 
-  val dummy : t
-
-  val predef_exn : t
-
-  val of_string : string -> t
-
-  val to_string : t -> string
-
-  val of_head_of_global_name : Global_module.Name.t -> t
-
-  val of_head_of_global : Global_module.t -> t
-
-  val of_parameter_name : Global_module.Parameter_name.t -> t
-
-  val to_global_name : t -> Global_module.Name.t
-
-  val to_parameter_name : t -> Global_module.Parameter_name.t
-
-  val check_as_path_component : t -> unit
-
-  val print_as_inline_code : Fmt.formatter -> t -> unit
-
-  val print : Fmt.formatter -> t -> unit
-end = struct
-  (* Be VERY careful changing this. Anything not equivalent to [string] will
-     require bumping magic numbers due to changes in file formats, in addition
-     to breaking the (somewhat horrifying) invariant on
-     [Cmm_helpers.globals_map]. Furthermore there are uses of polymorphic
-     compare hidden in [List.mem], [List.assoc] etc. *)
-  type t = string
-
-  let doc_print = Fmt.pp_print_string
-
-  include Identifiable.Make (struct
-    type nonrec t = t
-
-    let compare = String.compare
-
-    let equal = String.equal
-
-    let hash = Hashtbl.hash
-
-    let print ppf x = Fmt.compat doc_print ppf x
-
-    let output = Misc.output_of_doc_print doc_print
-  end)
-
-  let print = doc_print
-
-  let isupper chr = Char.equal (Char.uppercase_ascii chr) chr
-
-  let of_string str =
-    if String.equal str ""
-    then raise (Error (Bad_compilation_unit_name str))
-    else str
-
-  let of_head_of_global_name (name : Global_module.Name.t) = of_string name.head
-
-  let of_head_of_global (glob : Global_module.t) = of_string glob.head
-
-  let of_parameter_name (name : Global_module.Parameter_name.t) =
-    of_string (Global_module.Parameter_name.to_string name)
-
-  let to_global_name t = Global_module.Name.create_no_args t
-
-  let to_parameter_name t = Global_module.Parameter_name.of_string t
-
-  (* This is so called (and separate from [of_string]) because we only want to
-     check a name if it has a prefix. In particular, this allows single-module
-     executables to have names like ".cinaps" that aren't valid module names. *)
-  let check_as_path_component t =
-    if
-      String.length t < 1
-      || (not (isupper (String.get t 0)))
-      || String.contains t '.'
-    then raise (Error (Bad_compilation_unit_name t))
-
-  let dummy = "*dummy*"
-
-  let predef_exn = "*predef*"
-
-  let to_string t = t
-
-  let print_as_inline_code ppf t = Misc.Style.inline_code ppf (to_string t)
-end
+(* This is separate from [Name.of_string] because we only want to check a name
+   if it has a prefix. In particular, this allows single-module executables to
+   have names like ".cinaps" that aren't valid module names. *)
+let check_name_as_path_component name =
+  let t = Name.to_string name in
+  if
+    String.length t < 1
+    || (not (isupper (String.get t 0)))
+    || String.contains t '.'
+  then raise (Error (Bad_compilation_unit_name t))
 
 module Prefix : sig
   type t
@@ -229,7 +153,7 @@ module T0 : sig
 
   val create_full : Prefix.t -> Name.t -> argument list -> t
 
-  val of_global_name : Global_module.Name.t -> t
+  val of_complete_global : Global_module.t -> t
 
   val compare : t -> t -> int
 end = struct
@@ -251,10 +175,13 @@ end = struct
         { name : Name.t;
           for_pack_prefix : Prefix.t
         }
-    | Global of Global_module.Name.t
+    | Instance of
+        { name : Name.t;
+          arguments : argument list
+        }
 
   (* type t = Bare_name of Name.t [@@unboxed] | With_prefix of with_prefix |
-     Global of Global_module.Name.t *)
+     Instance of instance *)
   and t = Obj.t
 
   (* Some manual inlining is done here to ensure good performance under
@@ -267,17 +194,6 @@ end = struct
   let of_plain_name name : t = Obj.repr (name : Name.t)
 
   let of_full full : t = Obj.repr (full : full)
-
-  let of_global_name (glob : Global_module.Name.t) =
-    match glob with
-    | { head; args = [] } -> of_plain_name (Name.of_string head)
-    | _ -> of_full (Global glob)
-
-  let convert_arguments l =
-    ListLabels.map
-      ~f:(fun ({ param; value } : Global_module.Name.argument) ->
-        { param = Name.of_parameter_name param; value = of_global_name value })
-      l
 
   let descr t =
     let tag = Obj.tag t in
@@ -293,9 +209,7 @@ end = struct
       match full with
       | With_prefix { name; for_pack_prefix } ->
         { name; for_pack_prefix; arguments = [] }
-      | Global { head; args } ->
-        let name = Name.of_string head in
-        let arguments = convert_arguments args in
+      | Instance { name; arguments } ->
         { name; arguments; for_pack_prefix = Prefix.empty }
 
   let name t =
@@ -305,9 +219,7 @@ end = struct
     then Sys.opaque_identity (Obj.obj t : Name.t)
     else
       let full = Sys.opaque_identity (Obj.obj t : full) in
-      match full with
-      | With_prefix { name; _ } -> name
-      | Global { head; _ } -> Name.of_string head
+      match full with With_prefix { name; _ } | Instance { name; _ } -> name
 
   let for_pack_prefix t =
     let tag = Obj.tag t in
@@ -318,7 +230,7 @@ end = struct
       let full = Sys.opaque_identity (Obj.obj t : full) in
       match full with
       | With_prefix { for_pack_prefix; _ } -> for_pack_prefix
-      | Global _ -> Prefix.empty
+      | Instance _ -> Prefix.empty
 
   let instance_arguments t =
     let tag = Obj.tag t in
@@ -329,7 +241,7 @@ end = struct
       let full = Sys.opaque_identity (Obj.obj t : full) in
       match full with
       | With_prefix _ -> []
-      | Global { args; _ } -> convert_arguments args
+      | Instance { arguments; _ } -> arguments
 
   let rec compare t1 t2 =
     if t1 == t2
@@ -361,25 +273,53 @@ end = struct
 
   let compare_argument_by_name arg1 arg2 = Name.compare arg1.param arg2.param
 
-  let to_global_name_exn t =
+  let rec to_global_name_exn t =
     if is_plain_name t
     then
       let name = Sys.opaque_identity (Obj.obj t : Name.t) in
-      Global_module.Name.create_no_args (Name.to_string name)
+      Global_module.Name.create_no_args name
     else
       let full = Sys.opaque_identity (Obj.obj t : full) in
       match full with
       | With_prefix { name; _ } ->
         raise (Error (Packed_instance { name = name |> Name.to_string }))
-      | Global glob -> glob
+      | Instance { name; arguments } ->
+        let arguments =
+          ListLabels.map
+            ~f:(fun { param; value } : Global_module.Name.argument ->
+              { param; value = to_global_name_exn value })
+            arguments
+        in
+        Global_module.Name.create_exn name arguments
 
   let to_global_name t =
     try Some (to_global_name_exn t) with Error (Packed_instance _) -> None
 
-  let of_global_name (name : Global_module.Name.t) =
-    match name with
-    | { head; args = [] } -> of_plain_name (head |> Name.of_string)
-    | _ -> of_full (Global name)
+  let rec of_complete_global (global : Global_module.t) =
+    let name = global.head in
+    match global.visible_args with
+    | [] -> of_plain_name name
+    | args ->
+      let arguments =
+        ListLabels.map args
+          ~f:(fun ({ param; value } : Global_module.argument) ->
+            { param; value = of_complete_global value })
+      in
+      of_full (Instance { name; arguments })
+
+  let rec check_arguments = function
+    | [] -> ()
+    | { param; value } :: rest ->
+      if not (Prefix.is_empty (for_pack_prefix value))
+      then
+        raise (Error (Packed_instance { name = Name.to_string (name value) }));
+      (match rest with
+      | next :: _ when Name.equal param next.param ->
+        Misc.fatal_errorf
+          "Names of instance arguments must be unique: duplicate %a"
+          (Fmt.compat Name.print) param
+      | _ -> ());
+      check_arguments rest
 
   let create_full for_pack_prefix name arguments =
     let empty_prefix = Prefix.is_empty for_pack_prefix in
@@ -393,25 +333,17 @@ end = struct
              for better output but it doesn't seem worth moving both [error] and
              [print] to before this point *)
           raise (Error (Packed_instance { name = name |> Name.to_string }));
-        Name.check_as_path_component name;
-        ListLabels.iter ~f:Name.check_as_path_component
+        check_name_as_path_component name;
+        ListLabels.iter ~f:check_name_as_path_component
           (for_pack_prefix |> Prefix.to_list))
     in
     let arguments = ListLabels.sort arguments ~cmp:compare_argument_by_name in
     if empty_prefix && empty_arguments
     then of_plain_name name
     else if empty_prefix
-    then
-      let head = Name.to_string name in
-      let arguments =
-        ListLabels.map
-          ~f:(fun { param; value } : Global_module.Name.argument ->
-            { param = Name.to_parameter_name param;
-              value = to_global_name_exn value
-            })
-          arguments
-      in
-      of_full (Global (Global_module.Name.create_exn head arguments))
+    then (
+      check_arguments arguments;
+      of_full (Instance { name; arguments }))
     else of_full (With_prefix { for_pack_prefix; name })
 end
 
@@ -434,7 +366,7 @@ let create_child parent name_ = create (to_prefix parent) name_
 
 let of_string str =
   let for_pack_prefix, name =
-    (* Also see [Name.check_as_path_component] *)
+    (* Also see [check_name_as_path_component] *)
     if String.equal str ".cinaps" || String.equal str "(.cinaps)"
     then Prefix.empty, Name.of_string str
     else
@@ -449,7 +381,7 @@ let of_complete_global_exn glob =
   if not (Global_module.is_complete glob)
   then
     Misc.fatal_errorf_doc "of_complete_global_exn@ %a" Global_module.print glob;
-  of_global_name (glob |> Global_module.to_name)
+  of_complete_global glob
 
 let dummy = create Prefix.empty (Name.of_string "*none*")
 
@@ -700,3 +632,45 @@ let name_mangling_scheme_for_current_unit () =
   match !name_mangling_scheme_override with
   | Some scheme -> scheme
   | None -> Config.name_mangling_scheme
+
+module Found = struct
+  type cu = t
+
+  (* The path is ignored by [compare], [equal] and [hash]. The empty string
+     means no location is recorded. *)
+  type t =
+    { unit : cu;
+      cmx_path : Misc.filepath
+    }
+
+  let without_cmx_path unit = { unit; cmx_path = "" }
+
+  let unit t = t.unit
+
+  let with_cmx_path t cmx_path =
+    if String.equal cmx_path "" then Misc.fatal_error "Empty cmx path";
+    { t with cmx_path }
+
+  let cmx_path t = match t.cmx_path with "" -> None | path -> Some path
+
+  let which_cmx_file t ~accessed_by =
+    { t with unit = which_cmx_file t.unit ~accessed_by }
+
+  let doc_print ppf t = doc_print ppf t.unit
+
+  include Identifiable.Make (struct
+    type nonrec t = t
+
+    let compare t1 t2 = compare t1.unit t2.unit
+
+    let equal t1 t2 = equal t1.unit t2.unit
+
+    let hash t = hash t.unit
+
+    let print ppf t = Fmt.compat doc_print ppf t
+
+    let output = Misc.output_of_doc_print doc_print
+  end)
+
+  let print = doc_print
+end

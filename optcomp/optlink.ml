@@ -25,8 +25,14 @@ module type S = sig
 
   val link_partial : string -> string list -> unit
 
+  (** Returns the interface imports of the unit as
+      [Linkenv.check_cmi_consistency] does. *)
   val check_consistency :
-    Linkenv.t -> string -> Cmx_format.unit_infos -> Digest.t -> unit
+    Linkenv.t ->
+    string ->
+    Cmx_format.unit_infos ->
+    Digest.t ->
+    Import_info.t array
 end
 
 module Make (Backend : Optcomp_intf.Backend) : S = struct
@@ -139,6 +145,11 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
 
   let scan_file linkenv ~shared genfns requested_filename
       (full_paths, object_pathnames, tolink, cached_genfns_imports) =
+    (* The imports whose checks are pending are passed on as they are under
+       -persistent-deps, which only a shared library can be linked with. Without
+       it, the dependencies are not necessarily available where the output is
+       used, so none is left pending. *)
+    let resolve = not !Clflags.persistent_deps in
     match read_file requested_filename with
     | Unit (resolved_pathname, info, crc) ->
       (* This is a cmx file. It must be linked in any case. *)
@@ -149,20 +160,6 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
         (fun import ->
           Linkenv.add_required linkenv (resolved_pathname, None) import)
         info.ui_imports_cmx;
-      let dynunit : Cmxs_format.dynunit option =
-        if not shared
-        then None
-        else
-          Some
-            { dynu_name = info.ui_unit;
-              dynu_crc = crc;
-              dynu_defines = info.ui_defines;
-              dynu_imports_cmi = info.ui_imports_cmi |> Array.of_list;
-              dynu_imports_cmx = info.ui_imports_cmx |> Array.of_list;
-              dynu_quoted_cmi = info.ui_quoted_cmi |> Array.of_list;
-              dynu_quoted_cmx = info.ui_quoted_cmx |> Array.of_list
-            }
-      in
       let unit =
         { name = info.ui_unit;
           crc;
@@ -170,7 +167,7 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
           file_name = resolved_pathname;
           imports_cmx = info.ui_imports_cmx;
           need_stdlib = info.ui_need_stdlib;
-          dynunit
+          dynunit = None
         }
       in
       let object_pathname =
@@ -187,11 +184,29 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
                (Companion_object_file_not_found_via_manifest
                   { object_filename; requested_filename }))
       in
-      Profile.record_call ~accumulate:true "link/scan/check_consistency"
-        (fun () ->
-          Linkenv.check_consistency linkenv ~unit
-            (Array.of_list info.ui_imports_cmi)
-            (Array.of_list info.ui_imports_cmx));
+      let imports_cmi =
+        Profile.record_call ~accumulate:true "link/scan/check_consistency"
+          (fun () ->
+            Linkenv.check_consistency linkenv ~resolve ~unit
+              (Array.of_list info.ui_imports_cmi)
+              (Array.of_list info.ui_imports_cmx))
+      in
+      let unit =
+        if not shared
+        then unit
+        else
+          let dynunit : Cmxs_format.dynunit =
+            { dynu_name = info.ui_unit;
+              dynu_crc = crc;
+              dynu_defines = info.ui_defines;
+              dynu_imports_cmi = imports_cmi;
+              dynu_imports_cmx = info.ui_imports_cmx |> Array.of_list;
+              dynu_quoted_cmi = info.ui_quoted_cmi |> Array.of_list;
+              dynu_quoted_cmx = info.ui_quoted_cmx |> Array.of_list
+            }
+          in
+          { unit with dynunit = Some dynunit }
+      in
       let cached_genfns_imports =
         Generic_fns.Tbl.add ~imports:cached_genfns_imports genfns
           info.ui_generic_fns
@@ -216,8 +231,10 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
         Generic_fns.Tbl.add ~imports:cached_genfns_imports genfns
           infos.lib_generic_fns
       in
-      Linkenv.check_cmi_consistency linkenv resolved_pathname
-        infos.lib_imports_cmi;
+      ignore
+        (Linkenv.check_cmi_consistency linkenv ~resolve resolved_pathname
+           infos.lib_imports_cmi
+          : Import_info.t array);
       Linkenv.check_cmx_consistency linkenv resolved_pathname
         infos.lib_imports_cmx;
       if
@@ -301,7 +318,9 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
                       dynu_defines = info.li_defines;
                       dynu_imports_cmi =
                         imports_list infos.lib_imports_cmi info.li_imports_cmi
-                        |> Array.of_list;
+                        |> Array.of_list
+                        |> Linkenv.check_cmi_consistency linkenv ~resolve
+                             resolved_pathname;
                       dynu_imports_cmx =
                         imports_list infos.lib_imports_cmx info.li_imports_cmx
                         |> Array.of_list;
@@ -322,7 +341,9 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
                   dynunit
                 }
               in
-              Linkenv.check_consistency linkenv ~unit [||] [||];
+              ignore
+                (Linkenv.check_consistency linkenv ~resolve ~unit [||] [||]
+                  : Import_info.t array);
               unit :: reqd)
             else reqd)
           infos.lib_units []
@@ -361,6 +382,8 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
   (* Main entry point *)
 
   let link ~ppf_dump objfiles output_name =
+    if !Clflags.persistent_deps
+    then raise (Linkenv.Error Persistent_deps_when_linking);
     let shared = false in
     Profile.(record_call (annotate_file_name output_name)) (fun () ->
         let stdlib = "stdlib" ^ Backend.ext_flambda_lib in
@@ -508,7 +531,10 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
           ~units_tolink ~uses_eval ~quoted_cmi ~quoted_cmx
           ~cached_genfns_imports)
 
-  (* Exported version for Asmlibrarian / Asmpackager *)
+  (* Exported version for Asmlibrarian / Asmpackager. The imports whose checks
+     are pending are passed on as they are under -persistent-deps. Without it,
+     the dependencies are not necessarily available where the output is used, so
+     none is left pending. *)
   let check_consistency linkenv file_name u crc =
     let unit =
       { file_name;
@@ -520,7 +546,9 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
         dynunit = None
       }
     in
-    Linkenv.check_consistency linkenv ~unit
+    Linkenv.check_consistency linkenv
+      ~resolve:(not !Clflags.persistent_deps)
+      ~unit
       (Array.of_list u.ui_imports_cmi)
       (Array.of_list u.ui_imports_cmx)
 end
