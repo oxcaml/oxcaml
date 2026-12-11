@@ -903,7 +903,7 @@ let simplify_non_lifted_set_of_closures0 dacc bound_vars ~closure_bound_vars
           Value_slot.Map.map
             (fun simple ->
               snd
-                (Simplify_simple.simplify_simple dacc simple
+                (Simplify_simple.simplify_simple (DA.typing_env dacc) simple
                    ~min_name_mode:(Bound_pattern.name_mode bound_vars)))
             (Set_of_closures.value_slots set_of_closures)
         in
@@ -997,7 +997,7 @@ let type_value_slots_and_make_lifting_decision_for_one_set dacc
            (value_slots, value_slot_types, symbol_projections) ->
         let env_entry, ty, symbol_projections =
           let ty, simple =
-            S.simplify_simple dacc env_entry
+            S.simplify_simple (DA.typing_env dacc) env_entry
               ~min_name_mode:name_mode_of_bound_vars
           in
           (* Note down separately if [simple] remains a variable and is known to

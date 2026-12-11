@@ -376,7 +376,8 @@ let make_decision0 dacc ~simplify_expr ~rebuild_expr ~function_type ~apply
          Here we're performing step _2_ (but only, of course, if we performed
          step 1 in a previous call to this function). *)
       let unrolling_depth =
-        Simplify_rec_info_expr.known_remaining_unrolling_depth dacc rec_info
+        Simplify_rec_info_expr.known_remaining_unrolling_depth
+          (DA.typing_env dacc) rec_info
       in
       match unrolling_depth with
       | Some 0 -> do_not_inline Unrolling_depth_exceeded
@@ -422,8 +423,8 @@ let make_decision0 dacc ~simplify_expr ~rebuild_expr ~function_type ~apply
                 (Round (DE.round (DA.denv dacc)))
             in
             if
-              Simplify_rec_info_expr.depth_may_exceed dacc rec_info
-                max_rec_depth
+              Simplify_rec_info_expr.depth_may_exceed (DA.typing_env dacc)
+                rec_info max_rec_depth
             then do_not_inline Recursion_depth_exceeded
             else if must_inline
             then
@@ -449,7 +450,7 @@ let make_decision0 dacc ~simplify_expr ~rebuild_expr ~function_type ~apply
               might_inline dacc ~apply ~code_metadata ~function_type
                 ~simplify_expr ~rebuild_expr ~return_arity
           | `Unroll unroll_to ->
-            if Simplify_rec_info_expr.can_unroll dacc rec_info
+            if Simplify_rec_info_expr.can_unroll (DA.typing_env dacc) rec_info
             then
               (* This sets off step 1 in the comment above; see
                  [Inlining_transforms] for how [unroll_to] is ultimately
