@@ -682,8 +682,8 @@ let neg_int c dbg = sub_int (Cconst_int (0, dbg)) c dbg
     represent the absolute value of its argument. *)
 let rec max_signed_bit_length e =
   match prefer_or e with
-  | Cop ((Ccmpi _ | Ccmpf _), _, _) ->
-    (* integer/float comparisons return either [1] or [0]. *)
+  | Cop ((Ccmpi _ | Ccmpv _ | Ccmpf _ | Cget_tag_bit), _, _) ->
+    (* comparisons and get_tag_bit return either [1] or [0]. *)
     1
   | Cop (Cand, [_; Cconst_int (n, _)], _) when n > 0 -> 1 + Misc.log2 n
   | Cop (Clsl, [c; Cconst_int (n, _)], _) when is_defined_shift n ->
@@ -714,6 +714,7 @@ let rec max_signed_bit_length' e =
   let open P.Default_variables in
   P.run_default
     ~default:(function
+      | Cop (Cget_tag_bit, _, _) -> 1
       | Cop (Cload { memory_chunk; _ }, _, _) -> loaded_bit_length memory_chunk
       | _ -> arch_bits)
     (prefer_or e)
@@ -1176,6 +1177,8 @@ let mk_not dbg cmm =
       tag_int
         (Cop (Ccmpi (negate_integer_comparison cmp), [c1; c2], dbg''))
         dbg'
+    | Cop (Ccmpv cmp, [c1; c2], dbg'') ->
+      tag_int (Cop (Ccmpv (negate_val_comparison cmp), [c1; c2], dbg'')) dbg'
     | Cop (Ccmpf (w, cmp), [c1; c2], dbg'') ->
       tag_int
         (Cop (Ccmpf (w, negate_float_comparison cmp), [c1; c2], dbg''))
@@ -1196,6 +1199,8 @@ let mk_not_untagged dbg cmm =
   match cmm with
   | Cop (Ccmpi cmp, args, dbg') ->
     Cop (Ccmpi (negate_integer_comparison cmp), args, dbg')
+  | Cop (Ccmpv cmp, args, dbg') ->
+    Cop (Ccmpv (negate_val_comparison cmp), args, dbg')
   | Cop (Ccmpf (w, cmp), args, dbg') ->
     Cop (Ccmpf (w, negate_float_comparison cmp), args, dbg')
   | Cconst_int (0, _) -> Cconst_int (1, dbg)
@@ -1221,7 +1226,7 @@ let same_simple_value (e1 : expression) (e2 : expression) =
     representation. *)
 let condition_equates_arms cond ~ifso ~ifnot =
   match cond with
-  | Cop (Ccmpi (Ceq | Cne), [c1; c2], _) ->
+  | Cop ((Ccmpi (Ceq | Cne) | Ccmpv (CVeq | CVneq)), [c1; c2], _) ->
     (same_simple_value c1 ifso && same_simple_value c2 ifnot)
     || (same_simple_value c1 ifnot && same_simple_value c2 ifso)
   | _ -> false
@@ -1230,8 +1235,12 @@ let csel ~dbg ty ~cond ~ifso ~ifnot =
   match cond with
   | Cconst_int (0, _) -> ifnot
   | Cconst_int (1, _) -> ifso
-  | Cop (Ccmpi Ceq, _, _) when condition_equates_arms cond ~ifso ~ifnot -> ifnot
-  | Cop (Ccmpi Cne, _, _) when condition_equates_arms cond ~ifso ~ifnot -> ifso
+  | Cop ((Ccmpi Ceq | Ccmpv CVeq), _, _)
+    when condition_equates_arms cond ~ifso ~ifnot ->
+    ifnot
+  | Cop ((Ccmpi Cne | Ccmpv CVneq), _, _)
+    when condition_equates_arms cond ~ifso ~ifnot ->
+    ifso
   | _ ->
     if same_simple_value ifso ifnot
     then
@@ -5381,6 +5390,12 @@ let unary op ~dbg x = Cop (op, [x], dbg)
 
 let binary op ~dbg x y = Cop (op, [x; y], dbg)
 
+let eq_val = binary (Ccmpv CVeq)
+
+let neq_val = binary (Ccmpv CVneq)
+
+let get_tag_bit = unary Cget_tag_bit
+
 let int64_as_float = unary (Creinterpret_cast Float_of_int64)
 
 let float_as_int64 = unary (Creinterpret_cast Int64_of_float)
@@ -5734,7 +5749,7 @@ let cmm_arith_size (e : Cmm.expression) =
     match e with
     | Cop
         ( ( Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Cand | Cor
-          | Cxor | Cnot | Clsl | Clsr | Casr ),
+          | Cxor | Cnot | Clsl | Clsr | Casr | Cget_tag_bit ),
           l,
           _ ) ->
       List.fold_left ( + ) 1 (List.map cmm_arith_size0 l)

@@ -531,10 +531,10 @@ let select_operation'
         _ )
   | Capply _ | Cload _ | Calloc _ | Cmulhi _ | Cdivi _ | Cmodi _ | Caddi128
   | Csubi128 | Cmuli64 _ | Cxor | Cnot | Clsl | Cclz | Cctz | Cpopcnt
-  | Catomic _ | Ccmpi _ | Cnegf _ | Cabsf _ | Creinterpret_cast _
-  | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _ | Cprobe_is_enabled _
-  | Copaque _ | Cbeginregion | Cendregion | Ctuple_field _ | Cdls_get | Ctls_get
-  | Cdomain_index | Cthread_self_id | Cpoll | Cpause ->
+  | Catomic _ | Ccmpi _ | Ccmpv _ | Cget_tag_bit | Cnegf _ | Cabsf _
+  | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _
+  | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion | Ctuple_field _
+  | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id | Cpoll | Cpause ->
     Use_default
 
 let select_operation
@@ -565,10 +565,10 @@ let select_operation
     | Capply _ | Cload _ | Calloc _ | Cstore _ | Caddi | Csubi | Cmuli
     | Cmulhi _ | Cdivi _ | Cmodi _ | Caddi128 | Csubi128 | Cmuli64 _ | Cand
     | Cor | Cxor | Cnot | Clsl | Clsr | Casr | Ccsel _ | Cclz | Cctz | Cpopcnt
-    | Cprefetch _ | Catomic _ | Ccmpi _ | Caddv | Cadda | Cadd_pointer | Cnegf _
-    | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
-    | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _
-    | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
+    | Cprefetch _ | Catomic _ | Ccmpi _ | Ccmpv _ | Cget_tag_bit | Caddv | Cadda
+    | Cadd_pointer | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
+    | Cpackf32 | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ | Craise _
+    | Cprobe _ | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
     | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id
     | Cpoll | Cpause ->
       Use_default

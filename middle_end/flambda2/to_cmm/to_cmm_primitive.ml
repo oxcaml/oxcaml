@@ -932,8 +932,8 @@ let arithmetic_conversion dbg src dst arg =
 let phys_equal _env dbg op x y =
   match (op : P.equality_comparison) with
   (* General case *)
-  | Eq -> C.eq ~dbg x y
-  | Neq -> C.neq ~dbg x y
+  | Eq -> C.eq_val ~dbg x y
+  | Neq -> C.neq_val ~dbg x y
 
 let requires_sign_or_zero_extended_operands : P.binary_int_arith_op -> bool =
   function
@@ -1200,8 +1200,8 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
          ~effects:No_effects ~coeffects:Has_coeffects ~ty_args:[] "caml_obj_dup"
          Cmm.typ_val [arg])
         .extcall )
-  | Is_int _ -> None, res, C.and_int arg (C.int ~dbg 1) dbg
-  | Is_null -> None, res, C.eq ~dbg arg (C.nativeint ~dbg 0n)
+  | Is_int _ -> None, res, C.get_tag_bit ~dbg arg
+  | Is_null -> None, res, C.eq_val ~dbg arg (C.nativeint ~dbg 0n)
   | Get_tag -> None, res, C.get_tag arg dbg
   | Array_length (Array_kind array_kind) ->
     None, res, array_length ~dbg arg array_kind
@@ -1310,9 +1310,8 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
       res,
       C.bind "arg" arg (fun arg ->
           C.ite
-            (C.or_int
-               (C.and_int arg (C.int 1 ~dbg) dbg)
-               (C.eq arg (C.int 0 ~dbg) ~dbg)
+            (C.or_int (C.get_tag_bit ~dbg arg)
+               (C.eq_val ~dbg arg (C.int ~dbg 0))
                dbg)
             ~dbg ~then_:(C.int 0 ~dbg) ~then_dbg:dbg
             ~then_annots:Branch_annotations.default
@@ -1437,7 +1436,7 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
           (* The base is used both in the test and in one of the arms, so it is
              bound. *)
           C.bind "base" x (fun x ->
-              let base_is_null = C.eq ~dbg x (C.nativeint ~dbg 0n) in
+              let base_is_null = C.eq_val ~dbg x (C.nativeint ~dbg 0n) in
               C.ite ~dbg base_is_null
                 ~then_:
                   (C.store ~dbg memory_chunk Assignment ~addr:y ~new_value:z)
