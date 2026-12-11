@@ -139,7 +139,7 @@ jobs:
       # Claude's build environment is the flake devShell -- the same toolchain
       # as the nix CI builds:
 
-      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
         with:
           # Pin to nix 2.33.0; later versions of nix cause out of memory issues
           # on darwin
@@ -156,7 +156,7 @@ jobs:
         uses: nicknovitski/nix-develop@9be7cfb4b10451d3390a75dc18ad0465bed4932a # v1.2.1
 
       - name: Run Claude Code
-        uses: anthropics/claude-code-action@ed670b4cf9de2a5a570d130d2f6197b9e543cd64 # v1.0.240
+        uses: anthropics/claude-code-action@d535f5172dec02b204866b393d6b20b9b2aaf98d # v1.0.266
         env:
           # The session is non-interactive: it ends as soon as Claude ends its
           # turn. If Claude starts a build or test with Bash run_in_background
