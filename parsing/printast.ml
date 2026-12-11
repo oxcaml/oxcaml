@@ -102,6 +102,11 @@ let fmt_private_flag f x =
   | Public -> fprintf f "Public"
   | Private -> fprintf f "Private"
 
+let why_safe f x =
+  match x with
+  | Assumed -> fprintf f "Assumed"
+  | Proven -> fprintf f "Proven"
+
 let line i f s (*...*) =
   fprintf f "%s" (String.make ((2*i) mod 72) ' ');
   fprintf f s (*...*)
@@ -539,6 +544,9 @@ and expression i ppf x =
       line i ppf "Pexp_unreachable"
   | Pexp_stack e ->
       line i ppf "Pexp_stack\n";
+      expression i ppf e
+  | Pexp_safe (why, e) ->
+      line i ppf "Pexp_safe %a\n" why_safe why;
       expression i ppf e
   | Pexp_comprehension c ->
       line i ppf "Pexp_comprehension\n";

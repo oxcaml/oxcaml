@@ -1773,6 +1773,13 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
     let l = transl_exp ~scopes layout e in
     if Config.stack_allocation then Lexclave l
     else l
+  | Texp_safe (why, body) ->
+    let why =
+      match why with
+      | Assumed -> Assumed_safe
+      | Proven -> Proven_safe (Env.summary e.exp_env, Semantic_type e.exp_type)
+    in
+    Lsafe (why, transl_exp ~scopes layout body)
   | Texp_src_pos ->
       let pos = e.exp_loc.loc_start in
       let pos_fname = Clflags.prepend_directory pos.pos_fname in

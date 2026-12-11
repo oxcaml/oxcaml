@@ -559,6 +559,9 @@ and expression i ppf x =
   | Pexp_stack e ->
       line i ppf "Pexp_stack\n";
       expression i ppf e
+  | Pexp_safe (why, e) ->
+      line i ppf "Pexp_safe %a\n" Printast.why_safe why;
+      expression i ppf e
   | Pexp_comprehension c ->
       line i ppf "Pexp_comprehension\n";
       comprehension_expression i ppf c
