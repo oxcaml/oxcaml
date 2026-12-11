@@ -1406,6 +1406,7 @@ val mixed_block_element_of_const_sort :
 (** Extracts the list of "value" identifiers bound by a signature.
     "Value" identifiers are identifiers for signature components that
     correspond to a run-time value: values, extensions, modules, classes.
+    A module alias that is absent at runtime counts: it is a void value.
     Note: manifest primitives do not correspond to a run-time value! *)
 val bound_value_identifiers: signature -> Ident.t list
 

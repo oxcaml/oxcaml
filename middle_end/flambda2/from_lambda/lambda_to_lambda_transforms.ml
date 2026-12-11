@@ -1337,6 +1337,12 @@ let transform_primitive0 env (prim : L.primitive) args loc =
   | Pignore, [arg] ->
     let result = L.Lconst (Const_base (Const_int 0)) in
     Transformed (L.Lsequence (arg, result))
+  | Pabsent_module, [_] ->
+    (* The argument is not evaluated. *)
+    Transformed (L.Lprim (Punbox_unit, [L.lambda_unit], loc))
+  | Pchase, [_; target] ->
+    (* The alias is not evaluated. *)
+    Transformed target
   | Pfield _, [L.Lprim (Pgetglobal (cu, _), [], _)]
     when Compilation_unit.equal cu (Env.current_unit env) ->
     Misc.fatal_error

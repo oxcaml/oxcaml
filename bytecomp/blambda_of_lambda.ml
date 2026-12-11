@@ -834,6 +834,14 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
       | All_value -> pseudo_event (variadic (Makeblock { tag })))
     | Pmake_unboxed_product _ -> pseudo_event (variadic (Makeblock { tag = 0 }))
     | Pgetglobal (cu, _) -> nullary (Getglobal cu)
+    | Pabsent_module -> (
+      match args with
+      | [_] -> unit
+      | [] | _ :: _ :: _ -> wrong_arity ~expected:1)
+    | Pchase -> (
+      match args with
+      | [_; target] -> comp_expr target
+      | [] | [_] | _ :: _ :: _ :: _ -> wrong_arity ~expected:2)
     | Pgetpredef id -> nullary (Getpredef id)
     | Pfield (n, _, _) | Punboxed_product_field (n, _) -> unary (Getfield n)
     | Parray_element_size_in_bytes _array_kind -> (

@@ -3780,7 +3780,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
   | ( ( Pignore | Psequand | Psequor | Pbytes_of_string | Pbytes_to_string
       | Parray_of_iarray | Parray_to_iarray | Pwith_stack
       | Pwith_stack_preemptible | Pperform | Pcontinue | Pdiscontinue
-      | Pdiscontinue_with_backtrace | Preperform ),
+      | Pdiscontinue_with_backtrace | Preperform | Pabsent_module | Pchase ),
       _ ) ->
     Misc.fatal_errorf
       "[%a] should have been removed by [Lambda_to_flambda.transform_primitive]"

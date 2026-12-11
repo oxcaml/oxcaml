@@ -401,13 +401,12 @@ let is_runtime_component =
   function
   | Sig_value(_,{val_kind = Val_prim _}, _)
   | Sig_type(_,_,_,_)
-  | Sig_module(_,Mp_absent,_,_,_,_)
   | Sig_modtype(_,_,_)
   | Sig_class_type(_,_,_,_)
   | Sig_jkind (_,_,_) -> false
   | Sig_value(_,_,_)
   | Sig_typext(_,_,_,_)
-  | Sig_module(_,Mp_present,_,_,_,_)
+  | Sig_module(_,(Mp_present | Mp_absent),_,_,_,_)
   | Sig_class(_,_,_,_) -> true
 
 let item_visibility =
@@ -459,6 +458,7 @@ let rec print_coercion ppf c =
       pr "@[<2>alias %a@ (%a)@]"
         Printtyp.path p
         print_coercion c
+  | Tcoerce_absent (_, p) -> pr "@[<2>absent %a@]" Printtyp.path p
   | Tcoerce_kindtemplate { tc_params; tc_args } ->
       pr "@[<2>kindtemplate (%a => _ %a)@]"
         (print_list Jkind.Sort.Debug_printers.var) tc_params
@@ -500,6 +500,7 @@ let build_output_repr ~env input_repr pos_cc_list =
        else
          match cc with
          | Tcoerce_alias _ -> Jkind.Sort.(of_const Const.for_module)
+         | Tcoerce_absent _ -> Jkind.Sort.void
          | Tcoerce_primitive pc ->
            (match
               Ctype.type_sort ~why:Signature_item ~allow_mutation:false env
@@ -1045,6 +1046,17 @@ and signatures ~core ~direction ~loc env subst ~modes sig1 sig2 mod_shape =
   let open Sign_diff in
   match unpaired, d.errors, d.runtime_coercions, d.leftovers with
     | [], [], cc, [] ->
+        (* A coercion that does not read its argument has position -1. *)
+        let cc =
+          List.map
+            (fun ((_, c) as pos_cc) ->
+              match c with
+              | Tcoerce_alias _ | Tcoerce_absent _ -> -1, c
+              | Tcoerce_none | Tcoerce_structure _ | Tcoerce_functor _
+              | Tcoerce_primitive _ | Tcoerce_kindtemplate _
+              | Tcoerce_invalid -> pos_cc)
+            cc
+        in
         let shape =
           if not d.deep_modifications && exported_len1 = exported_len2
           then mod_shape
@@ -1158,18 +1170,24 @@ and signature_components :
                        It could still be useful for merlin. *)
                     Shape.Map.add_module shape_map id1 orig_shape
               in
-              let present_at_runtime, item =
-                match pres1, pres2, mty1.md_type with
-                | Mp_present, Mp_present, _ -> true, item
-                | _, Mp_absent, _ -> false, item
-                | Mp_absent, Mp_present, Mty_alias p1 ->
+              let item =
+                match pres1, pres2, mty1.md_type, mty2.md_type with
+                | Mp_present, Mp_present, _, _ | Mp_absent, Mp_absent, _, _ ->
+                    item
+                | Mp_present, Mp_absent, _, Mty_alias p2 ->
+                    let to_absent (_ : module_coercion) =
+                      Tcoerce_absent (env, Subst.module_path subst p2)
+                    in
+                    Result.map to_absent item
+                | Mp_absent, Mp_present, Mty_alias p1, _ ->
                     let materialize_alias cc = Tcoerce_alias (env, p1, cc) in
-                    true, Result.map materialize_alias item
-                | Mp_absent, Mp_present, _ -> assert false
+                    Result.map materialize_alias item
+                | Mp_present, Mp_absent, _, _ | Mp_absent, Mp_present, _, _ ->
+                    assert false
               in
               let item = mark_error_as_unrecoverable item in
               let paired_uids = [mty1.md_uid, mty2.md_uid] in
-              id1, item, paired_uids, shape_map, present_at_runtime
+              id1, item, paired_uids, shape_map, true
             end
         | Sig_modtype(id1, info1, _), Sig_modtype(_id2, info2, _) ->
             let item =

@@ -200,6 +200,8 @@ type primitive =
   | Pignore
     (* Globals *)
   | Pgetglobal of Compilation_unit.t * staticity
+  | Pabsent_module
+  | Pchase
   | Pgetpredef of Ident.t
   (* Operations on heap blocks *)
   | Pmakeblock of int * mutable_flag * block_shape * locality_mode
@@ -2173,7 +2175,7 @@ let sort_vars_of_primitive = function
   | Punbox layout ->
       sort_vars_of_layout layout
   | Pbytes_to_string | Pbytes_of_string | Pignore
-  | Pgetglobal _
+  | Pgetglobal _ | Pabsent_module | Pchase
   | Pgetpredef _ | Pmakefloatblock _ | Pmakeufloatblock _ | Pmakelazyblock _
   | Pfield _
   | Pfield_computed _ | Psetfield _ | Psetfield_computed _ | Pfloatfield _
@@ -2485,18 +2487,81 @@ let rec transl_address loc = function
       let module_repr = transl_module_representation module_repr in
       Lprim(mod_field pos module_repr, [transl_address loc addr], loc)
 
-let transl_path find loc env path =
-  match
-    find ~loc:(Debuginfo.Scoped_location.to_location loc) path env
-  with
+let rec is_field_of_global = function
+  | Lprim (Pgetglobal _, [], _) -> true
+  | Lprim ((Pfield _ | Pmixedfield _), [lam], _)
+  | Lprim (Pchase, [_; lam], _) -> is_field_of_global lam
+  | _ -> false
+
+(* The following functions raise [Not_found] where there is no address.
+
+   Module aliases are followed one at a time: the module at a path is read
+   from the module that its parent path leads to. If the path is itself an
+   alias that belongs to another compilation unit, [chase] says whether to
+   follow it, keeping the place it was read from in a [Pchase], or to stop at
+   that place. *)
+
+let rec transl_path_address loc env (path : Path.t) (addr : Env.address) =
+  match path, addr with
+  | Pdot (parent, _), Adot (_, module_repr, pos) ->
+      let module_repr = transl_module_representation module_repr in
+      Lprim(mod_field pos module_repr,
+            [transl_module ~chase:true loc env parent], loc)
+  | (Pident _ | Pdot _ | Papply _ | Pextra_ty _),
+    (Aunit _ | Alocal _ | Adot _) ->
+      transl_address loc addr
+
+and transl_module ~chase loc env path =
+  let addr, alias =
+    Env.find_module_address_and_alias
+      ~loc:(Debuginfo.Scoped_location.to_location loc) path env
+  in
+  let slot = transl_path_address loc env path addr in
+  match alias with
+  | None -> slot
+  | Some target ->
+      match is_field_of_global slot, chase with
+      | true, false -> slot
+      | true, true ->
+          Lprim(Pchase, [slot; transl_module ~chase loc env target], loc)
+      | false, true -> transl_module ~chase loc env target
+      | false, false -> transl_alias_target loc env target
+
+and transl_alias_target loc env (path : Path.t) =
+  try transl_module ~chase:false loc env path with
+  | Not_found as exn ->
+      (* A compilation unit that has not been imported is named without its
+         pack prefix, which only its [.cmi] gives. *)
+      match path with
+      | Pident id ->
+          begin match (Ident.to_global id : Global_module.Name.t option) with
+          | Some ({ args = []; _ } as name) ->
+              let name = Compilation_unit.Name.of_head_of_global_name name in
+              let cu =
+                Compilation_unit.create Compilation_unit.Prefix.empty name
+              in
+              Lprim(Pgetglobal (cu, Dynamic), [], loc)
+          | Some { args = _ :: _; _ } | None -> raise exn
+          end
+      | Pdot _ | Papply _ | Pextra_ty _ -> raise exn
+
+let or_fatal_error transl path =
+  match transl path with
+  | lam -> lam
   | exception Not_found ->
       fatal_error ("Cannot find address for: " ^ (Path.name path))
-  | addr -> transl_address loc addr
+
+let transl_path find loc env path =
+  or_fatal_error
+    (fun path ->
+      transl_path_address loc env path
+        (find ~loc:(Debuginfo.Scoped_location.to_location loc) path env))
+    path
 
 (* Translation of identifiers *)
 
 let transl_module_path loc env path =
-  transl_path Env.find_module_address loc env path
+  or_fatal_error (transl_module ~chase:true loc env) path
 
 let transl_value_path loc env path =
   transl_path Env.find_value_address loc env path
@@ -2506,6 +2571,11 @@ let transl_extension_path loc env path =
 
 let transl_class_path loc env path =
   transl_path Env.find_class_address loc env path
+
+let transl_alias_target loc env path =
+  match Env.without_cmis (transl_alias_target loc env) path with
+  | lam -> Some lam
+  | exception Not_found -> None
 
 let transl_prim modname field =
   let mod_ident = Ident.create_persistent modname in
@@ -3135,7 +3205,7 @@ let primitive_may_allocate : primitive -> locality_mode option = function
   | Pbytes_to_string | Pbytes_of_string
   | Parray_to_iarray | Parray_of_iarray
   | Pignore -> None
-  | Pgetglobal _ | Pgetpredef _ -> None
+  | Pgetglobal _ | Pabsent_module | Pchase | Pgetpredef _ -> None
   | Pmakeblock (_, _, _, m) -> Some m
   | Pmakefloatblock (_, m) -> Some m
   | Pmakeufloatblock (_, m) -> Some m
@@ -3391,7 +3461,8 @@ let primitive_can_raise prim =
   | Pbigarrayset (_, _, _, Pbigarray_unknown_layout) ->
     true
   | Pbytes_to_string | Pbytes_of_string | Parray_of_iarray | Parray_to_iarray
-  | Pignore | Pgetglobal _ | Pgetpredef _ | Pmakeblock _
+  | Pignore | Pgetglobal _ | Pabsent_module | Pchase | Pgetpredef _
+  | Pmakeblock _
   | Pmakefloatblock _ | Pfield _ | Pfield_computed _ | Psetfield _
   | Psetfield_computed _ | Pfloatfield _ | Psetfloatfield _ | Pduprecord _
   | Pmakeufloatblock _ | Pufloatfield _ | Psetufloatfield _ | Psequand | Psequor
@@ -3855,7 +3926,8 @@ let primitive_result_layout (p : primitive) =
   | Punboxed_nativeint_array_set_vec _
   | Parrayblit _
     -> layout_unit
-  | Pgetglobal _ -> layout_module
+  | Pgetglobal _ | Pchase -> layout_module
+  | Pabsent_module -> layout_void
     (* Note the assumption that predefs are always values *)
   | Pgetpredef _ -> layout_predef_value
   | Pmakeblock _ | Pmakefloatblock _ | Pmakearray _ | Pmakearray_dynamic _

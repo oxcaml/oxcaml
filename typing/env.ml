@@ -752,8 +752,6 @@ and address_unforced =
     { parent : address_lazy;
       module_repr: module_repr_lazy;
       pos : int }
-  | ModAlias of { env : t ref; path : Path.t; }
-      (** Same lazy-env pattern as [components_maker.cm_env]. *)
 
 and address_lazy = (address_unforced, address) Lazy_backtrack.t
 
@@ -1830,10 +1828,25 @@ and get_module_repr mr =
 and force_address = function
   | Projection { parent; module_repr; pos } ->
     Adot(get_address parent, get_module_repr module_repr, pos)
-  | ModAlias { env; path } -> find_module_address path !env
 
 and get_address a =
   Lazy_backtrack.force force_address a
+
+let find_module_address_and_alias path env =
+  let mda =
+    match path with
+    | Pident id -> find_ident_module id env
+    | Pdot(p, s) ->
+        let c = find_structure_components p env in
+        NameMap.find s c.comp_modules
+    | Papply _ | Pextra_ty _ -> raise Not_found
+  in
+  let alias =
+    match mda.mda_declaration.md_type with
+    | Mty_alias path -> Some path
+    | Mty_ident _ | Mty_signature _ | Mty_functor _ | Mty_strengthen _ -> None
+  in
+  get_address mda.mda_address, alias
 
 let find_value_address path env =
   get_address (find_value_full path env).vda_address
@@ -2496,17 +2509,9 @@ let extension_declaration_address (_ : t) id (_ : extension_constructor) =
 let class_declaration_address (_ : t) id (_ : class_declaration) =
   Lazy_backtrack.create_forced (Alocal id)
 
-let module_declaration_address env id presence md =
-  match presence with
-  | Mp_absent -> begin
-      let open Subst.Lazy in
-      match md.md_type with
-      | Mty_alias path ->
-          Lazy_backtrack.create (ModAlias {env; path})
-      | _ -> Misc.fatal_error "Env.module_declaration_address"
-    end
-  | Mp_present ->
-      Lazy_backtrack.create_forced (Alocal id)
+let module_declaration_address (_ : t ref) id
+      (_ : Subst.Lazy.module_declaration) =
+  Lazy_backtrack.create_forced (Alocal id)
 
 let rec components_of_module_maker
           {cm_env; cm_prefixing_subst;
@@ -2646,17 +2651,7 @@ let rec components_of_module_maker
               Subst.Lazy.module_decl
                 (Subst.Rescope (Path.scope cm_path)) sub md
             in
-            let addr =
-              match pres with
-              | Mp_absent -> begin
-                  match md.md_type with
-                  | Mty_alias path ->
-                      Lazy_backtrack.create
-                        (ModAlias {env = inner_full_env; path})
-                  | _ -> assert false
-                end
-              | Mp_present -> next_address ()
-            in
+            let addr = next_address () in
             let alerts =
               Builtin_attributes.alerts_of_attrs md.md_attributes
             in
@@ -3158,7 +3153,7 @@ and add_module_declaration_lazy
   let full_env =
     match full_env with Some r -> r | None -> ref env
   in
-  let addr = module_declaration_address full_env id presence md in
+  let addr = module_declaration_address full_env id md in
   let shape = shape_or_leaf md.Subst.Lazy.md_uid shape in
   let mode = Mode.With_regionality.disallow_right mode in
   let env =
@@ -5016,6 +5011,8 @@ let lookup_modtype_path ?(use=true) ~loc lid env =
 
 let find_value_address = error_if_unrepresentable find_value_address
 let find_module_address = error_if_unrepresentable find_module_address
+let find_module_address_and_alias =
+  error_if_unrepresentable find_module_address_and_alias
 let find_class_address = error_if_unrepresentable find_class_address
 let find_constructor_address =
   error_if_unrepresentable find_constructor_address

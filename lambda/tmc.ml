@@ -650,7 +650,8 @@ let rec outlives_region ctx lam =
   | Lfunction { mode; _ } -> is_heap_mode mode
   | Lapply { ap_mode; _ } -> Lambda.is_not_alloc_stack ap_mode
   | Lprim ((Pgetglobal _ | Pgetpredef _), _, _) -> true
-  | Lprim (Pfield _, [arg], _) -> outlives_region ctx arg
+  | Lprim ((Pfield _ | Pmixedfield _), [arg], _)
+  | Lprim (Pchase, [_; arg], _) -> outlives_region ctx arg
   | Lprim (Pfloatfield (_, _, mode), _, _) -> is_heap_mode mode
   | Lprim ((Pmakeblock (_, _, _, mode)
            | Pmakefloatblock (_, mode)
@@ -1051,7 +1052,7 @@ let rec choice ctx t =
        considered constructions someday *)
     | Pbytes_to_string | Pbytes_of_string
     | Parray_to_iarray | Parray_of_iarray
-    | Pgetglobal _ | Pgetpredef _
+    | Pgetglobal _ | Pabsent_module | Pchase | Pgetpredef _
     | Pfield _ | Pfield_computed _
     | Psetfield _ | Psetfield_computed _
     | Pfloatfield _ | Psetfloatfield _
