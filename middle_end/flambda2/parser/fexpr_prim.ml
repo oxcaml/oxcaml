@@ -378,7 +378,7 @@ let array_kind =
         let| vec512 = flag_case "vec512" Naked_vec512s in
         let| mask = flag_case "mask" Naked_masks in
         let| gc_ign = flag_case "gc_ign" Gc_ignorable_values in
-        let| product = sequence ak, fun _ aks -> Unboxed_product aks in
+        let| product = list ak, fun _ aks -> Unboxed_product aks in
         return_either (function
           | Immediates -> imm ()
           | Values -> values ()
@@ -625,8 +625,10 @@ let kind_with_subkind =
         in
         let| variant =
           let item =
+            (* A kind may be written as several parameters, so each field kind
+               is in its own brackets. *)
             maps
-              (option (param2 block_shape (list full_kind)))
+              (option (param2 block_shape (list (positional full_kind))))
               ~from:(fun _ -> function
                 | None -> Undetermined
                 | Some (shape, fields) -> Determined (shape, fields))
