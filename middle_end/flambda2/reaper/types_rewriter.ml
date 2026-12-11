@@ -306,12 +306,12 @@ let[@inline] erase_subkind kind =
       kind
     | { blocks = No_blocks | Blocks { shape = None; location = _ };
         tagged_ints = No_tagged_ints;
-        null
-      }
-    (* Temporary: the pattern above erases the kind to any value, because a kind
-       cannot be built from a subkind yet. "Store the subkind of a Flambda 2
-       kind as a Scannable.t" makes it keep the kind and add every tagged
-       integer. *)
+        null = _
+      } as value_subkind ->
+      (* The subkind excludes the poison value, so widen it to admit every
+         tagged integer. *)
+      Flambda_kind.With_subkind.of_value_subkind
+        { value_subkind with tagged_ints = Any_tagged_int }
     | { blocks = Blocks { shape = Some _; location = _ };
         null;
         tagged_ints = _
@@ -370,7 +370,7 @@ and rewrite_value_kind_with_subkind context metadata kind =
     let value_subkind = Flambda_kind.With_subkind.value_subkind kind in
     match value_subkind.blocks with
     | No_blocks | Blocks { shape = None; location = _ } -> kind
-    | Blocks { shape = Some subkind; location = _ } -> (
+    | Blocks { shape = Some subkind; location } -> (
       match subkind with
       | Boxed_float32 ->
         rewrite_boxed_number_kind context metadata kind Naked_float32
@@ -425,19 +425,10 @@ and rewrite_value_kind_with_subkind context metadata kind =
                   (shape, kinds))
             non_consts
         in
-        (* Temporary: the kind is built from its constructors until it can be
-           built from its subkind. Replaced by "Store the subkind of a Flambda 2
-           kind as a Scannable.t". *)
-        let consts =
-          match value_subkind.tagged_ints with
-          | Tagged_ints consts -> consts
-          | No_tagged_ints -> Target_ocaml_int.Set.empty
-          | Any_tagged_int ->
-            Misc.fatal_error
-              "A variant with any tagged integer cannot be stored"
-        in
-        Flambda_kind.With_subkind.variant ~consts ~non_consts
-          (Flambda_kind.With_subkind.nullable kind)))
+        Flambda_kind.With_subkind.of_value_subkind
+          { value_subkind with
+            blocks = Blocks { shape = Some (Variant { non_consts }); location }
+          }))
 
 let rewrite_kind_with_subkind context var kind =
   let var = Code_id_or_name.name var in

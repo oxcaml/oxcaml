@@ -571,22 +571,10 @@ module With_subkind = struct
       | Nullable
       | Non_nullable
 
-    include Container_types.Make (struct
-      type nonrec t = t
+    let print ppf t =
+      match t with Nullable -> Format.fprintf ppf "?" | Non_nullable -> ()
 
-      let print ppf t =
-        match t with Nullable -> Format.fprintf ppf "?" | Non_nullable -> ()
-
-      let compare t1 t2 =
-        match t1, t2 with
-        | Nullable, Nullable | Non_nullable, Non_nullable -> 0
-        | Nullable, Non_nullable -> -1
-        | Non_nullable, Nullable -> 1
-
-      let equal t1 t2 = compare t1 t2 = 0
-
-      let hash = Hashtbl.hash
-    end)
+    let may_be_null t = match t with Nullable -> true | Non_nullable -> false
   end
 
   let any_value_class =
@@ -600,56 +588,6 @@ module With_subkind = struct
   let tagged_int_class =
     Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:false
       ~may_be_ooh_block:false ~may_be_heap_block:false
-
-  (* Temporary: the form in which the subkind of a kind is stored. Later changes
-     make the code that reads a kind use [value_subkind] instead. Removed by
-     "Store the subkind of a Flambda 2 kind as a Scannable.t". *)
-  module Stored_subkind = struct
-    type t =
-      | Anything
-      | Boxed_float32
-      | Boxed_float
-      | Boxed_int32
-      | Boxed_int64
-      | Boxed_nativeint
-      | Boxed_vec128
-      | Boxed_vec256
-      | Boxed_vec512
-      | Boxed_mask
-      | Tagged_immediate
-      | Gc_ignorable
-      | Variant of
-          { consts : Target_ocaml_int.Set.t;
-            non_consts : constructor_shape Tag.Scannable.Map.t
-          }
-      | Float_block of { num_fields : int }
-      | Float_array
-      | Immediate_array
-      | Value_array
-      | Generic_array
-      | Unboxed_float32_array
-      | Untagged_int_array
-      | Untagged_int8_array
-      | Untagged_int16_array
-      | Unboxed_int32_array
-      | Unboxed_int64_array
-      | Unboxed_nativeint_array
-      | Unboxed_vec128_array
-      | Unboxed_vec256_array
-      | Unboxed_vec512_array
-      | Unboxed_mask_array
-      | Unboxed_product_array
-
-    and constructor_shape =
-      | Undetermined
-      | Determined of Block_shape.t * full_kind list
-
-    and full_kind =
-      { kind : kind;
-        value_subkind : t;
-        nullable : Nullable.t
-      }
-  end
 
   module Non_null_value_subkind = struct
     type t =
@@ -683,91 +621,18 @@ module With_subkind = struct
     (* CR mshinwell: more information could be added to
        [Unboxed_product_array] *)
 
-    and constructor_shape = Stored_subkind.constructor_shape =
+    and constructor_shape =
       | Undetermined
       | Determined of Block_shape.t * full_kind list
 
     and value_subkind = (Target_ocaml_int.Set.t, t option) Scannable.t
 
-    (* CR vlaviron: only [Value] kinds need [value_subkind] and [nullable]
-       fields. We should switch this to a variant in the future to avoid
-       confusion. *)
-    and full_kind = Stored_subkind.full_kind =
+    (* CR vlaviron: only [Value] kinds need the [value_subkind] field. We should
+       switch this to a variant in the future to avoid confusion. *)
+    and full_kind =
       { kind : kind;
-        value_subkind : Stored_subkind.t;
-        nullable : Nullable.t
+        value_subkind : value_subkind
       }
-
-    (* Temporary: the subkind that the stored form of a kind stands for. This
-       becomes a field access when the subkind itself is stored. Removed by
-       "Store the subkind of a Flambda 2 kind as a Scannable.t". *)
-    let value_subkind_of_stored
-        ({ kind = _; value_subkind; nullable } : full_kind) : value_subkind =
-      let null =
-        match nullable with Nullable -> true | Non_nullable -> false
-      in
-      let block (shape : t) : value_subkind =
-        { null;
-          tagged_ints = No_tagged_ints;
-          blocks = Blocks { location = Ooh_or_heap; shape = Some shape }
-        }
-      in
-      match value_subkind with
-      | Anything ->
-        { null;
-          tagged_ints = Any_tagged_int;
-          blocks = Blocks { location = Ooh_or_heap; shape = None }
-        }
-      | Tagged_immediate ->
-        { null; tagged_ints = Any_tagged_int; blocks = No_blocks }
-      | Gc_ignorable ->
-        { null;
-          tagged_ints = Any_tagged_int;
-          blocks = Blocks { location = Ooh; shape = None }
-        }
-      | Variant { consts; non_consts } ->
-        { null;
-          tagged_ints =
-            (if Target_ocaml_int.Set.is_empty consts
-             then No_tagged_ints
-             else Tagged_ints consts);
-          blocks =
-            (* Only the tags are looked at. A constructor with a field whose
-               kind has no value still gives [Blocks]. *)
-            (if Tag.Scannable.Map.is_empty non_consts
-             then No_blocks
-             else
-               Blocks
-                 { location = Ooh_or_heap;
-                   shape = Some (Variant { non_consts })
-                 })
-        }
-      | Float_block { num_fields } -> block (Float_block { num_fields })
-      | Boxed_float32 -> block Boxed_float32
-      | Boxed_float -> block Boxed_float
-      | Boxed_int32 -> block Boxed_int32
-      | Boxed_int64 -> block Boxed_int64
-      | Boxed_nativeint -> block Boxed_nativeint
-      | Boxed_vec128 -> block Boxed_vec128
-      | Boxed_vec256 -> block Boxed_vec256
-      | Boxed_vec512 -> block Boxed_vec512
-      | Boxed_mask -> block Boxed_mask
-      | Float_array -> block Float_array
-      | Immediate_array -> block Immediate_array
-      | Value_array -> block Value_array
-      | Generic_array -> block Generic_array
-      | Unboxed_float32_array -> block Unboxed_float32_array
-      | Untagged_int_array -> block Untagged_int_array
-      | Untagged_int8_array -> block Untagged_int8_array
-      | Untagged_int16_array -> block Untagged_int16_array
-      | Unboxed_int32_array -> block Unboxed_int32_array
-      | Unboxed_int64_array -> block Unboxed_int64_array
-      | Unboxed_nativeint_array -> block Unboxed_nativeint_array
-      | Unboxed_vec128_array -> block Unboxed_vec128_array
-      | Unboxed_vec256_array -> block Unboxed_vec256_array
-      | Unboxed_vec512_array -> block Unboxed_vec512_array
-      | Unboxed_mask_array -> block Unboxed_mask_array
-      | Unboxed_product_array -> block Unboxed_product_array
 
     let rec compatible (t : t) ~(when_used_at : t) =
       match t, when_used_at with
@@ -862,9 +727,8 @@ module With_subkind = struct
 
     and compatible_full_kind (t : full_kind) ~(when_used_at : full_kind) =
       equal t.kind when_used_at.kind
-      && compatible_value_subkind
-           (value_subkind_of_stored t)
-           ~when_used_at:(value_subkind_of_stored when_used_at)
+      && compatible_value_subkind t.value_subkind
+           ~when_used_at:when_used_at.value_subkind
 
     module Syntax = struct
       type subkind = t
@@ -1123,15 +987,12 @@ module With_subkind = struct
             print ppf subkind));
         Format.fprintf ppf ")%t" Flambda_colours.pop
 
-      and print_full_kind ppf (full_kind : full_kind) =
-        match full_kind.kind with
-        | Naked_number _ | Region | Rec_info -> print_kind ppf full_kind.kind
+      and print_full_kind ppf { kind; value_subkind } =
+        match kind with
+        | Naked_number _ | Region | Rec_info -> print_kind ppf kind
         | Value ->
-          (* Temporary: the conversion of the stored subkind. Removed by "Store
-             the subkind of a Flambda 2 kind as a Scannable.t". *)
-          Format.fprintf ppf "@[%a%a@]" print_kind full_kind.kind
-            print_value_subkind
-            (value_subkind_of_stored full_kind)
+          Format.fprintf ppf "@[%a%a@]" print_kind kind print_value_subkind
+            value_subkind
 
       let compare = Stdlib.compare
 
@@ -1154,80 +1015,58 @@ module With_subkind = struct
 
   type t = full_kind
 
-  (* Temporary: a kind is built from the stored form of its subkind. Removed by
-     "Store the subkind of a Flambda 2 kind as a Scannable.t". *)
-  let of_stored_subkind (value_subkind : Stored_subkind.t)
-      (nullable : Nullable.t) : t =
-    { kind = value; value_subkind; nullable }
+  let of_value_subkind ({ null; tagged_ints; blocks } : Value_subkind.t) : t =
+    let tagged_ints : _ Scannable.tagged_ints =
+      match tagged_ints with
+      | Tagged_ints ints when Target_ocaml_int.Set.is_empty ints ->
+        No_tagged_ints
+      | No_tagged_ints | Tagged_ints _ | Any_tagged_int -> tagged_ints
+    in
+    let blocks : _ Scannable.blocks =
+      match[@warning "-fragile-match"] blocks with
+      | Blocks { shape = Some (Variant { non_consts }); location = _ }
+        when Tag.Scannable.Map.is_empty non_consts ->
+        No_blocks
+      | No_blocks | Blocks _ -> blocks
+    in
+    { kind = value; value_subkind = { null; tagged_ints; blocks } }
 
   module Syntax = Non_null_value_subkind.Syntax
 
   let create (subkind : Non_null_value_subkind.t) (nullable : Nullable.t) : t =
-    (* Temporary: the stored form of the shape of a block. Removed by "Store the
-       subkind of a Flambda 2 kind as a Scannable.t". *)
-    let value_subkind : Stored_subkind.t =
-      match subkind with
-      | Variant { non_consts } ->
-        Variant { consts = Target_ocaml_int.Set.empty; non_consts }
-      | Float_block { num_fields } -> Float_block { num_fields }
-      | Boxed_float32 -> Boxed_float32
-      | Boxed_float -> Boxed_float
-      | Boxed_int32 -> Boxed_int32
-      | Boxed_int64 -> Boxed_int64
-      | Boxed_nativeint -> Boxed_nativeint
-      | Boxed_vec128 -> Boxed_vec128
-      | Boxed_vec256 -> Boxed_vec256
-      | Boxed_vec512 -> Boxed_vec512
-      | Boxed_mask -> Boxed_mask
-      | Float_array -> Float_array
-      | Immediate_array -> Immediate_array
-      | Value_array -> Value_array
-      | Generic_array -> Generic_array
-      | Unboxed_float32_array -> Unboxed_float32_array
-      | Untagged_int_array -> Untagged_int_array
-      | Untagged_int8_array -> Untagged_int8_array
-      | Untagged_int16_array -> Untagged_int16_array
-      | Unboxed_int32_array -> Unboxed_int32_array
-      | Unboxed_int64_array -> Unboxed_int64_array
-      | Unboxed_nativeint_array -> Unboxed_nativeint_array
-      | Unboxed_vec128_array -> Unboxed_vec128_array
-      | Unboxed_vec256_array -> Unboxed_vec256_array
-      | Unboxed_vec512_array -> Unboxed_vec512_array
-      | Unboxed_mask_array -> Unboxed_mask_array
-      | Unboxed_product_array -> Unboxed_product_array
-    in
-    of_stored_subkind value_subkind nullable
+    of_value_subkind
+      { null = Nullable.may_be_null nullable;
+        tagged_ints = No_tagged_ints;
+        blocks = Blocks { location = Ooh_or_heap; shape = Some subkind }
+      }
 
-  (* Temporary: a kind that can be stored and that has every value of the class.
-     It is exact for the classes that the callers pass. Replaced by "Store the
-     subkind of a Flambda 2 kind as a Scannable.t". *)
-  let of_scannable_class cls =
-    let value_subkind : Stored_subkind.t =
-      match Syntax.named_class cls with
-      | Any_value -> Anything
-      | Tagged_int_or_ooh_block -> Gc_ignorable
-      | Tagged_int -> Tagged_immediate
-    in
-    of_stored_subkind value_subkind
-      (if Scannable.Class.may_be_null cls then Nullable else Non_nullable)
+  let of_scannable_class cls : t =
+    of_value_subkind (Scannable.of_class ~any_block:None cls)
 
-  let variant ~consts ~non_consts (nullable : Nullable.t) : t =
-    of_stored_subkind (Variant { consts; non_consts }) nullable
+  let variant ~consts ~non_consts (nullable : Nullable.t) =
+    of_value_subkind
+      { null = Nullable.may_be_null nullable;
+        tagged_ints = Tagged_ints consts;
+        blocks =
+          Blocks
+            { location = Ooh_or_heap; shape = Some (Variant { non_consts }) }
+      }
 
   let syntax (t : t) : Syntax.t =
     match t.kind with
     | Naked_number _ | Region | Rec_info ->
       Misc.fatal_errorf "Only a value kind has a syntax: %a"
         Non_null_value_subkind.print_full_kind t
-    | Value ->
-      Non_null_value_subkind.syntax
-        (Non_null_value_subkind.value_subkind_of_stored t)
+    | Value -> Non_null_value_subkind.syntax t.value_subkind
 
   let anything kind : t =
     match kind with
     | Value -> of_scannable_class any_value_class
     | Naked_number _ | Region | Rec_info ->
-      { kind; value_subkind = Anything; nullable = Non_nullable }
+      { kind;
+        value_subkind =
+          Scannable.of_class ~any_block:None any_non_null_value_class
+      }
 
   let compatible = Non_null_value_subkind.compatible_full_kind
 
@@ -1235,16 +1074,15 @@ module With_subkind = struct
 
   let value_subkind (t : t) : Value_subkind.t =
     match t.kind with
-    | Value -> Non_null_value_subkind.value_subkind_of_stored t
+    | Value -> t.value_subkind
     | Naked_number _ | Region | Rec_info ->
       Misc.fatal_errorf "Only a value kind has a value subkind: %a"
         Non_null_value_subkind.print_full_kind t
 
   let scannable_class (t : t) = Scannable.to_class (value_subkind t)
 
-  let non_null_value_subkind (t : t) = t.value_subkind
-
-  let nullable (t : t) = t.nullable
+  let nullable (t : t) : Nullable.t =
+    if t.value_subkind.null then Nullable else Non_nullable
 
   let any_value = anything value
 
@@ -1373,142 +1211,189 @@ module With_subkind = struct
     | Naked_vec512 -> boxed_vec512
     | Naked_mask -> boxed_mask
 
+  (* Temporary: what [Lambda.value_kind] is once it is a [Scannable.t]. The
+     shape of a block is the [raw_kind] itself. Removed by "Represent
+     Lambda.value_kind as a Scannable.t". *)
+  let scannable_of_lambda_value_kind
+      ({ raw_kind; nullable } : Lambda.value_kind) :
+      (int list, Lambda.value_kind_non_null option) Scannable.t =
+    let null = match nullable with Nullable -> true | Non_nullable -> false in
+    let any_value : _ Scannable.t =
+      { null;
+        tagged_ints = Any_tagged_int;
+        blocks = Blocks { location = Ooh_or_heap; shape = None }
+      }
+    in
+    match[@warning "-fragile-match"] raw_kind with
+    | Pgenval -> any_value
+    | Pintval -> { any_value with blocks = No_blocks }
+    | Pgcignorableval ->
+      { any_value with blocks = Blocks { location = Ooh; shape = None } }
+    | Pvariant { consts = []; non_consts = [] } ->
+      Misc.fatal_error "[Pvariant] with no constructors at all"
+    | Pvariant
+        { consts = []; non_consts = [(tag, Constructor_shape_undetermined)] }
+      when tag = Obj.double_array_tag ->
+      any_value
+    | Pvariant { consts = _ :: _; non_consts = [(tag, _)] }
+      when tag = Obj.double_array_tag ->
+      (* A float record has no constant constructors. *)
+      Misc.fatal_errorf "Non-scannable tag %d in [Pvariant]" tag
+    | Pvariant { consts; non_consts } ->
+      { null;
+        tagged_ints =
+          (match consts with
+          | [] -> No_tagged_ints
+          | _ :: _ -> Tagged_ints consts);
+        blocks =
+          (match non_consts with
+          | [] -> No_blocks
+          | _ :: _ -> Blocks { location = Ooh_or_heap; shape = Some raw_kind })
+      }
+    | Pboxedfloatval _ | Pboxedintval _ | Parrayval _ | Pboxedvectorval _
+    | Pboxedmaskval ->
+      { null;
+        tagged_ints = No_tagged_ints;
+        blocks = Blocks { location = Ooh_or_heap; shape = Some raw_kind }
+      }
+
   let rec from_lambda_value_kind (vk : Lambda.value_kind) ~machine_width =
-    let value_subkind : Stored_subkind.t =
-      match vk.raw_kind with
-      | Pgenval -> Anything
-      | Pboxedfloatval Boxed_float64 -> Boxed_float
-      | Pboxedfloatval Boxed_float32 -> Boxed_float32
-      | Pboxedintval Boxed_int32 -> Boxed_int32
-      | Pboxedintval Boxed_int64 -> Boxed_int64
-      | Pboxedintval Boxed_nativeint -> Boxed_nativeint
-      | Pboxedvectorval Boxed_vec128 -> Boxed_vec128
-      | Pboxedvectorval Boxed_vec256 -> Boxed_vec256
-      | Pboxedvectorval Boxed_vec512 -> Boxed_vec512
-      | Pboxedmaskval -> Boxed_mask
-      | Pintval -> Tagged_immediate
-      | Pgcignorableval -> Gc_ignorable
-      | Pvariant { consts; non_consts } -> (
-        match consts, non_consts with
-        | [], [] -> Misc.fatal_error "[Pvariant] with no constructors at all"
-        | [], [(tag, shape)] when tag = Obj.double_array_tag -> (
-          (* If we have [Obj.double_array_tag] here, this is always an all-float
-             block, not an array. *)
-          (* CR vlaviron: change the Lambda type *)
-          match shape with
-          | Constructor_shape_uniform fields ->
-            Float_block { num_fields = List.length fields }
-          | Constructor_shape_undetermined -> Anything
-          | Constructor_shape_mixed _ ->
-            Misc.fatal_error "Invalid constructor shape for a float record")
-        | [], _ :: _ | _ :: _, [] | _ :: _, _ :: _ ->
-          let consts =
-            Target_ocaml_int.Set.of_list
-              (List.map
-                 (fun const -> Target_ocaml_int.of_int machine_width const)
-                 consts)
-          in
-          let non_consts =
-            List.fold_left
-              (fun non_consts (tag, shape) ->
-                match Tag.Scannable.create tag with
-                | Some tag ->
-                  let shape_and_fields :
-                      Non_null_value_subkind.constructor_shape =
-                    (* CR mshinwell/vlaviron: In both of these cases it would be
-                       nice to propagate immediacy information. *)
-                    match (shape : Lambda.constructor_shape) with
-                    | Constructor_shape_undetermined -> Undetermined
-                    | Constructor_shape_uniform fields ->
-                      Determined
-                        ( Scannable Value_only,
-                          List.map
-                            (from_lambda_value_kind ~machine_width)
-                            fields )
-                    | Constructor_shape_mixed mixed_block_shape ->
-                      let mixed_block_shape =
-                        Mixed_block_lambda_shape.of_mixed_block_elements
-                          ~print_locality:(fun ppf () ->
-                            Format.fprintf ppf "()")
+    of_value_subkind
+      (Scannable.map
+         (scannable_of_lambda_value_kind vk)
+         ~ints:(fun consts ->
+           Target_ocaml_int.Set.of_list
+             (List.map
+                (fun const -> Target_ocaml_int.of_int machine_width const)
+                consts))
+         ~shape:(fun shape ->
+           Option.bind shape (from_lambda_value_shape ~machine_width)))
+
+  (* [None] if nothing is known about the shape. *)
+  and from_lambda_value_shape (shape : Lambda.value_kind_non_null)
+      ~machine_width : Non_null_value_subkind.t option =
+    match shape with
+    | Pboxedfloatval Boxed_float64 -> Some Boxed_float
+    | Pboxedfloatval Boxed_float32 -> Some Boxed_float32
+    | Pboxedintval Boxed_int32 -> Some Boxed_int32
+    | Pboxedintval Boxed_int64 -> Some Boxed_int64
+    | Pboxedintval Boxed_nativeint -> Some Boxed_nativeint
+    | Pboxedvectorval Boxed_vec128 -> Some Boxed_vec128
+    | Pboxedvectorval Boxed_vec256 -> Some Boxed_vec256
+    | Pboxedvectorval Boxed_vec512 -> Some Boxed_vec512
+    | Pboxedmaskval -> Some Boxed_mask
+    (* Temporary: the present Lambda type also has kinds that are not the shape
+       of a block. Removed by "Represent Lambda.value_kind as a Scannable.t". *)
+    | Pgenval | Pintval | Pgcignorableval ->
+      Misc.fatal_error "Not the shape of a block"
+    | Pvariant { consts = _; non_consts } -> (
+      match non_consts with
+      | [(tag, shape)] when tag = Obj.double_array_tag -> (
+        (* If we have [Obj.double_array_tag] here, this is always an all-float
+           block, not an array. *)
+        (* CR vlaviron: change the Lambda type *)
+        match shape with
+        | Constructor_shape_uniform fields ->
+          Some (Float_block { num_fields = List.length fields })
+        | Constructor_shape_undetermined -> None
+        | Constructor_shape_mixed _ ->
+          Misc.fatal_error "Invalid constructor shape for a float record")
+      | [] | _ :: _ ->
+        let non_consts =
+          List.fold_left
+            (fun non_consts (tag, shape) ->
+              match Tag.Scannable.create tag with
+              | Some tag ->
+                let shape_and_fields : Non_null_value_subkind.constructor_shape
+                    =
+                  (* CR mshinwell/vlaviron: In both of these cases it would be
+                     nice to propagate immediacy information. *)
+                  match (shape : Lambda.constructor_shape) with
+                  | Constructor_shape_undetermined -> Undetermined
+                  | Constructor_shape_uniform fields ->
+                    Determined
+                      ( Scannable Value_only,
+                        List.map (from_lambda_value_kind ~machine_width) fields
+                      )
+                  | Constructor_shape_mixed mixed_block_shape ->
+                    let mixed_block_shape =
+                      Mixed_block_lambda_shape.of_mixed_block_elements
+                        ~print_locality:(fun ppf () -> Format.fprintf ppf "()")
+                        mixed_block_shape
+                    in
+                    let from_mixed_block_element :
+                        _
+                        Mixed_block_lambda_shape.Singleton_mixed_block_element.t ->
+                        t = function
+                      | Value (value_kind : Lambda.value_kind) ->
+                        from_lambda_value_kind value_kind ~machine_width
+                      | Float_boxed _ | Float64 -> naked_float
+                      | Float32 -> naked_float32
+                      | Bits8 -> naked_int8
+                      | Bits16 -> naked_int16
+                      | Bits32 -> naked_int32
+                      | Bits64 -> naked_int64
+                      | Vec128 -> naked_vec128
+                      | Vec256 -> naked_vec256
+                      | Vec512 -> naked_vec512
+                      | Mask -> naked_mask
+                      | Word -> naked_nativeint
+                      | Untagged_immediate -> naked_immediate
+                    in
+                    let fields : t list =
+                      let flattened_reordered_shape =
+                        Mixed_block_lambda_shape.flattened_reordered_shape
                           mixed_block_shape
                       in
-                      let from_mixed_block_element :
-                          _
-                          Mixed_block_lambda_shape.Singleton_mixed_block_element
-                          .t ->
-                          t = function
-                        | Value (value_kind : Lambda.value_kind) ->
-                          from_lambda_value_kind value_kind ~machine_width
-                        | Float_boxed _ | Float64 -> naked_float
-                        | Float32 -> naked_float32
-                        | Bits8 -> naked_int8
-                        | Bits16 -> naked_int16
-                        | Bits32 -> naked_int32
-                        | Bits64 -> naked_int64
-                        | Vec128 -> naked_vec128
-                        | Vec256 -> naked_vec256
-                        | Vec512 -> naked_vec512
-                        | Mask -> naked_mask
-                        | Word -> naked_nativeint
-                        | Untagged_immediate -> naked_immediate
-                      in
-                      let fields : t list =
-                        let flattened_reordered_shape =
-                          Mixed_block_lambda_shape.flattened_reordered_shape
-                            mixed_block_shape
-                        in
-                        Array.to_list
-                          (Array.map from_mixed_block_element
-                             flattened_reordered_shape)
-                      in
-                      let block_shape : Block_shape.t =
-                        Scannable
-                          (Scannable_block_shape.from_mixed_block_shape
-                             mixed_block_shape)
-                      in
-                      Determined (block_shape, fields)
-                  in
-                  Tag.Scannable.Map.add tag shape_and_fields non_consts
-                | None ->
-                  Misc.fatal_errorf "Non-scannable tag %d in [Pvariant]" tag)
-              Tag.Scannable.Map.empty non_consts
-          in
-          Variant { consts; non_consts })
-      | Parrayval Pfloatarray -> Float_array
-      | Parrayval Pintarray -> Immediate_array
-      | Parrayval Paddrarray -> Value_array
-      | Parrayval Pgcignorableaddrarray -> Value_array
-      | Parrayval Pgenarray -> Generic_array
-      | Parrayval (Punboxedfloatarray Unboxed_float64) -> Float_array
-      | Parrayval (Punboxedfloatarray Unboxed_float32) -> Unboxed_float32_array
-      | Parrayval (Punboxedoruntaggedintarray Untagged_int) ->
-        Untagged_int_array
-      | Parrayval (Punboxedoruntaggedintarray Untagged_int8) ->
-        Untagged_int8_array
-      | Parrayval (Punboxedoruntaggedintarray Untagged_int16) ->
-        Untagged_int16_array
-      | Parrayval (Punboxedoruntaggedintarray Unboxed_int32) ->
-        Unboxed_int32_array
-      | Parrayval (Punboxedoruntaggedintarray Unboxed_int64) ->
-        Unboxed_int64_array
-      | Parrayval (Punboxedoruntaggedintarray Unboxed_nativeint) ->
-        Unboxed_nativeint_array
-      | Parrayval (Punboxedvectorarray Unboxed_vec128) -> Unboxed_vec128_array
-      | Parrayval (Punboxedvectorarray Unboxed_vec256) -> Unboxed_vec256_array
-      | Parrayval (Punboxedvectorarray Unboxed_vec512) -> Unboxed_vec512_array
-      | Parrayval Punboxedmaskarray -> Unboxed_mask_array
-      | Parrayval (Pgcscannableproductarray _ | Pgcignorableproductarray _) ->
-        Unboxed_product_array
-      | Parrayval Punspecializedarray ->
-        Misc.fatal_error
-          "Flambda_kind.from_lambda_value_kind: Punspecializedarray"
-    in
-    let nullable : Nullable.t =
-      match vk.nullable with
-      | Nullable -> Nullable
-      | Non_nullable -> Non_nullable
-    in
-    of_stored_subkind value_subkind nullable
+                      Array.to_list
+                        (Array.map from_mixed_block_element
+                           flattened_reordered_shape)
+                    in
+                    let block_shape : Block_shape.t =
+                      Scannable
+                        (Scannable_block_shape.from_mixed_block_shape
+                           mixed_block_shape)
+                    in
+                    Determined (block_shape, fields)
+                in
+                Tag.Scannable.Map.add tag shape_and_fields non_consts
+              | None ->
+                Misc.fatal_errorf "Non-scannable tag %d in [Pvariant]" tag)
+            Tag.Scannable.Map.empty non_consts
+        in
+        Some (Variant { non_consts }))
+    | Parrayval Pfloatarray -> Some Float_array
+    | Parrayval Pintarray -> Some Immediate_array
+    | Parrayval Paddrarray -> Some Value_array
+    | Parrayval Pgcignorableaddrarray -> Some Value_array
+    | Parrayval Pgenarray -> Some Generic_array
+    | Parrayval (Punboxedfloatarray Unboxed_float64) -> Some Float_array
+    | Parrayval (Punboxedfloatarray Unboxed_float32) ->
+      Some Unboxed_float32_array
+    | Parrayval (Punboxedoruntaggedintarray Untagged_int) ->
+      Some Untagged_int_array
+    | Parrayval (Punboxedoruntaggedintarray Untagged_int8) ->
+      Some Untagged_int8_array
+    | Parrayval (Punboxedoruntaggedintarray Untagged_int16) ->
+      Some Untagged_int16_array
+    | Parrayval (Punboxedoruntaggedintarray Unboxed_int32) ->
+      Some Unboxed_int32_array
+    | Parrayval (Punboxedoruntaggedintarray Unboxed_int64) ->
+      Some Unboxed_int64_array
+    | Parrayval (Punboxedoruntaggedintarray Unboxed_nativeint) ->
+      Some Unboxed_nativeint_array
+    | Parrayval (Punboxedvectorarray Unboxed_vec128) ->
+      Some Unboxed_vec128_array
+    | Parrayval (Punboxedvectorarray Unboxed_vec256) ->
+      Some Unboxed_vec256_array
+    | Parrayval (Punboxedvectorarray Unboxed_vec512) ->
+      Some Unboxed_vec512_array
+    | Parrayval Punboxedmaskarray -> Some Unboxed_mask_array
+    | Parrayval (Pgcscannableproductarray _ | Pgcignorableproductarray _) ->
+      Some Unboxed_product_array
+    | Parrayval Punspecializedarray ->
+      Misc.fatal_error
+        "Flambda_kind.from_lambda_value_kind: Punspecializedarray"
 
   let from_lambda_values_and_unboxed_numbers_only (layout : Lambda.layout)
       ~machine_width =
@@ -1538,23 +1423,15 @@ module With_subkind = struct
 
     let print = Non_null_value_subkind.print_full_kind
 
-    let compare
-        ({ kind = kind1; value_subkind = value_subkind1; nullable = nullable1 } :
-          t)
-        ({ kind = kind2; value_subkind = value_subkind2; nullable = nullable2 } :
-          t) =
+    let compare ({ kind = kind1; value_subkind = value_subkind1 } : t)
+        ({ kind = kind2; value_subkind = value_subkind2 } : t) =
       let c = compare kind1 kind2 in
-      if c <> 0
-      then c
-      else
-        let c = Stdlib.compare value_subkind1 value_subkind2 in
-        if c <> 0 then c else Nullable.compare nullable1 nullable2
+      if c <> 0 then c else Stdlib.compare value_subkind1 value_subkind2
 
     let equal t1 t2 = compare t1 t2 = 0
 
-    let hash ({ kind; value_subkind; nullable } : t) =
-      Hashtbl.hash
-        (hash kind, Hashtbl.hash value_subkind, Nullable.hash nullable)
+    let hash ({ kind; value_subkind } : t) =
+      Hashtbl.hash (hash kind, Hashtbl.hash value_subkind)
   end)
 
   let has_useful_subkind_info (t : t) =
