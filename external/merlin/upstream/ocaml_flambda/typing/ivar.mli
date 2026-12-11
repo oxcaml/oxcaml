@@ -24,6 +24,9 @@ val create : in_global_pool:bool -> unit -> 'a t
 (** [is_empty t] returns [true] if [t] is empty. *)
 val is_empty : 'a t -> bool
 
+(** [has_handlers t] is [true] iff [t] is empty and has handlers attached. *)
+val has_handlers : 'a t -> bool
+
 (** [peek t] is [Some v] if [t] has been filled with [v], [None] otherwise. *)
 val peek : 'a t -> 'a option
 
@@ -42,10 +45,11 @@ end
 val fill : 'a t -> 'a -> scheduler:Scheduler.t -> 'a Fill_result.t
 
 (** [upon t ~run ~cancel ~scheduler] registers a handler on [t]. Each handler is
-    either run or cancelled, exactly once:
+    run, cancelled or dropped, at most once:
     - [run v] once [t] is filled with [v]. If [t] is already full, it is
       enqueued immediately.
     - [cancel ()] if the handler is detached by {!cancel_all}.
+    - neither, if [t] is dropped by {!drop_all}.
 
     Both run in the monitor current when [upon] is called (see
     {!Scheduler.Monitor}), not the one current when [t] is filled or cancelled.
@@ -57,18 +61,21 @@ val upon :
   scheduler:Scheduler.t ->
   unit
 
-(** [cancel_all t ~scheduler] detaches all handlers waiting on [t] and enqueues
-    each [cancel]. Does nothing if [t] is full. *)
-val cancel_all : 'a t -> scheduler:Scheduler.t -> unit
+(** An ivar of any content type. *)
+type packed = Packed : 'a t -> packed
+
+(** [cancel_all ts ~scheduler] detaches the handlers of every ivar in [ts], then
+    enqueues each [cancel]. The ivars stay empty. *)
+val cancel_all : packed list -> scheduler:Scheduler.t -> unit
+
+(** [drop_all ts] detaches the handlers of every ivar in [ts]. *)
+val drop_all : packed list -> unit
 
 (** [merge t1 t2 ~f ~scheduler] makes [t1] and [t2] the same ivar. If both are
     empty, their handlers are combined. If exactly one is full, the other's
     handlers are enqueued as if by {!fill}. If both are full, [f] combines their
     values. *)
 val merge : 'a t -> 'a t -> f:('a -> 'a -> 'a) -> scheduler:Scheduler.t -> unit
-
-(** An ivar of any content type. *)
-type packed = Packed : 'a t -> packed
 
 (** The global pool of ivars that must be filled or cancelled, described at the
     top of this module. *)

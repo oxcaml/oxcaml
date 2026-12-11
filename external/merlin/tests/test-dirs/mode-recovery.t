@@ -97,7 +97,7 @@ The error is reported and foo still has mode nonportable
   >   | revert-newlines \
   >   | jq .value[].message -r
   The value foo is nonportable
-    because it contains a usage (of the value y at file "closure2.ml", line 3, characters 2-3)
+    because it contains a usage (of the value y at file "closure2.ml", line 3, characters 8-9)
     which is expected to be uncontended.
   However, the value foo highlighted is expected to be portable
     because it is used inside the function at file "closure2.ml", line 6, characters 19-87

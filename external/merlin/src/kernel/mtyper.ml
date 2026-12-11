@@ -108,7 +108,8 @@ let compatible_prefix_rev result_items tree_items =
 let[@tail_mod_cons] rec type_structure config caught env index sg = function
   | parsetree_item :: rest ->
     let items, sg', part_env =
-      Typemod.merlin_type_structure env sg [ parsetree_item ]
+      Typer_raw.with_typing_root (fun () ->
+          Typemod.merlin_type_structure env sg [ parsetree_item ])
     in
     let part_index =
       lazy (!index_items (Lazy.force index) config (`Impl items.str_items))
@@ -143,10 +144,11 @@ let[@tail_mod_cons] rec type_signature config caught env index sg psg_modalities
           sig_modalities = _;
           sig_sloc = _
         } =
-      Typemod.merlin_transl_signature
-        ~md_mode:Mode.With_regionality.Const.legacy env sg
-        (Ast_helper.Sg.mk ~loc:psg_loc ~modalities:psg_modalities
-           [ parsetree_item ])
+      Typer_raw.with_typing_root (fun () ->
+          Typemod.merlin_transl_signature
+            ~md_mode:Mode.With_regionality.Const.legacy env sg
+            (Ast_helper.Sg.mk ~loc:psg_loc ~modalities:psg_modalities
+               [ parsetree_item ]))
     in
     let part_rev_sg = List.rev_append sig_type sg in
     let part_index =
@@ -269,10 +271,11 @@ let type_interface config caught (parsetree : Parsetree.signature) =
          sig_sloc
        }
         : Typedtree.signature) =
-    Typemod.merlin_transl_signature ~md_mode:Mode.With_regionality.Const.legacy
-      Env.empty []
-      (Ast_helper.Sg.mk ~modalities:parsetree.psg_modalities
-         ~loc:parsetree.psg_loc [])
+    Typer_raw.with_typing_root (fun () ->
+        Typemod.merlin_transl_signature
+          ~md_mode:Mode.With_regionality.Const.legacy Env.empty []
+          (Ast_helper.Sg.mk ~modalities:parsetree.psg_modalities
+             ~loc:parsetree.psg_loc []))
   in
   let value =
     Interface_items
@@ -339,7 +342,8 @@ let get_errors t =
   Typecore.delayed_checks := checks;
   Msupport.catch_errors_with_warning
     Mconfig.(t.config.ocaml.warnings)
-    caught Typecore.force_delayed_checks;
+    caught
+    (fun () -> Typer_raw.with_typing_root Typecore.force_delayed_checks);
   Typecore.reset_delayed_checks ();
   !caught
 

@@ -125,7 +125,9 @@ let parse_sig =
 
 let type_sig env sg =
   let sg =
-    Typemod.transl_signature ~md_mode:Mode.With_regionality.Const.legacy env sg
+    Typer_raw.with_typing_root (fun () ->
+        Typemod.transl_signature ~md_mode:Mode.With_regionality.Const.legacy env
+          sg)
   in
   sg.Typedtree.sig_type
 

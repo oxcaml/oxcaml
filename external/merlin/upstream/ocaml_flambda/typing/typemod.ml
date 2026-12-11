@@ -4372,20 +4372,23 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
         (List.rev str_acc, List.rev sig_acc, shape_map, env)
     | item :: srem -> begin
         let previous_saved_types = Cmt_format.get_saved_types () in
-        match type_str_item env shape_map item sig_acc_include_functor with
+        match
+          let r = type_str_item env shape_map item sig_acc_include_functor in
+          Ctype.default_all_ivars_if_toplevel ();
+          r
+        with
         | desc, sg, shape_map, new_env ->
-            let str =
-              { str_desc = desc; str_loc = item.pstr_loc; str_env = env }
-            in
-            Cmt_format.set_saved_types
-              (Cmt_format.Partial_structure_item str :: previous_saved_types);
-            type_struct new_env shape_map srem (str :: str_acc)
-              (List.rev_append sg sig_acc)
-              (List.rev_append sg sig_acc_include_functor)
-        | exception exn when
-            !Clflags.typing_recovery && Typing_recovery.is_recoverable exn ->
-            type_struct env shape_map srem str_acc sig_acc
-              sig_acc_include_functor
+          let str =
+            { str_desc = desc; str_loc = item.pstr_loc; str_env = env }
+          in
+          Cmt_format.set_saved_types
+            (Cmt_format.Partial_structure_item str :: previous_saved_types);
+          type_struct new_env shape_map srem (str :: str_acc)
+            (List.rev_append sg sig_acc)
+            (List.rev_append sg sig_acc_include_functor)
+        | exception exn
+          when !Clflags.typing_recovery && Typing_recovery.is_recoverable exn ->
+          type_struct env shape_map srem str_acc sig_acc sig_acc_include_functor
       end
   in
   let delayed () =
@@ -4427,6 +4430,9 @@ let type_toplevel_phrase env sig_acc s =
   remove_mode_and_jkind_variables_for_toplevel str;
   Typecore.optimise_allocations ();
   (str, sg, to_remove_from_sg, shape, env)
+
+let type_toplevel_phrase env sig_acc s =
+  Ctype.with_typing_root (fun () -> type_toplevel_phrase env sig_acc s)
 
 let type_module_alias env smod =
   type_module_maybe_hold_locks ~alias:true ~hold_locks:true ~strengthen:true
@@ -4979,6 +4985,10 @@ let type_implementation target modulename initial_env ast =
           save_cmt_and_cms target annots initial_env None None)
       )
 
+let type_implementation target modulename initial_env ast =
+  Ctype.with_typing_root (fun () ->
+    type_implementation target modulename initial_env ast)
+
 let save_signature target modname tsg initial_env cmi =
   let decl_deps =
     (* This is cleared after saving the cmt so we have to save is before *)
@@ -5010,22 +5020,25 @@ let type_interface target modulename env ast =
     let uid = Shape.Uid.of_compilation_unit_id modulename in
     cms_register_toplevel_signature_attributes ~uid ~sourcefile ast
   end;
+  let transl_signature_and_default () =
+    let sg =
+      transl_signature ~md_mode:With_regionality.Const.legacy
+        ~interface_toplevel:true env ast
+    in
+    Ctype.default_all_ivars_if_toplevel ();
+    sg
+  in
   let sg =
-    if !Clflags.typing_recovery then
+    if !Clflags.typing_recovery
+    then
       let caught = ref [] in
       let result =
-        Typing_recovery.catch_errors caught
-          (fun () ->
-            transl_signature
-              ~md_mode:With_regionality.Const.legacy
-              ~interface_toplevel:true env ast)
-      in match !caught with
+        Typing_recovery.catch_errors caught transl_signature_and_default
+      in
+      match !caught with
       | [] -> result
       | exn_list -> collect_recovery_errors target exn_list
-    else
-      transl_signature
-        ~md_mode:With_regionality.Const.legacy
-        ~interface_toplevel:true env ast
+    else transl_signature_and_default ()
   in
   let arg_type =
     !Clflags.as_argument_for
@@ -5036,6 +5049,9 @@ let type_interface target modulename env ast =
             sg.sig_type arg_type
           : Typedtree.argument_interface option);
   sg
+
+let type_interface target modulename env ast =
+  Ctype.with_typing_root (fun () -> type_interface target modulename env ast)
 
 (* "Packaging" of several compilation units into one unit
    having them as sub-modules.  *)
@@ -5209,6 +5225,12 @@ let functorize_implementation initial_env ~params ~modules ~module_sigs
         Tcoerce_none
   end
 
+let functorize_implementation initial_env ~params ~modules ~module_sigs
+    unit_info modulename =
+  Ctype.with_typing_root (fun () ->
+      functorize_implementation initial_env ~params ~modules ~module_sigs
+        unit_info modulename)
+
 let package_signatures units =
   let units_with_ids =
     List.map
@@ -5344,6 +5366,18 @@ let package_units initial_env objfiles target_cmi modulename =
     Tcoerce_none
   end
 
+let package_units initial_env objfiles target_cmi modulename =
+  Ctype.with_typing_root (fun () ->
+      package_units initial_env objfiles target_cmi modulename)
+
+(* External entry points (e.g. mdx). Defined here, not where [type_structure]
+   and [type_module] are specialised, so that their uses above (e.g. by
+   [type_implementation]) stay under their caller's root. *)
+let type_structure env sstr =
+  Ctype.with_typing_root (fun () -> type_structure env sstr)
+
+let type_module env smod =
+  Ctype.with_typing_root (fun () -> type_module env smod)
 
 (* Error report *)
 open Printtyp.Doc

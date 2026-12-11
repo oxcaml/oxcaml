@@ -76,6 +76,9 @@ let set_cell (t : 'a t) (cell : 'a Cell.t) = Union_find.set t cell
 
 let is_empty t = match cell t with Empty _ -> true | Full _ -> false
 
+let has_handlers t =
+  match cell t with Empty (_ :: _) -> true | Empty [] | Full _ -> false
+
 let peek t = match cell t with Empty _ -> None | Full value -> Some value
 
 let peek_exn t =
@@ -103,12 +106,25 @@ let upon t ~run ~cancel ~scheduler =
   | Empty callbacks ->
     set_cell t (Empty (Callback.create ~run ~cancel :: callbacks))
 
-let cancel_all t ~scheduler =
+let take_handlers t =
   match cell t with
-  | Full _value -> ()
+  | Full _ | Empty [] -> []
   | Empty callbacks ->
     set_cell t Cell.empty;
-    List.iter (Callback.schedule_cancel ~scheduler) callbacks
+    callbacks
+
+let cancel_all ts ~scheduler =
+  (* Detach all handlers first: under the eager policy, [cancel] runs now, and
+     may raise. *)
+  List.concat_map
+    (fun (Packed t) ->
+      List.map
+        (fun callback () -> Callback.schedule_cancel callback ~scheduler)
+        (take_handlers t))
+    ts
+  |> List.iter (fun schedule -> schedule ())
+
+let drop_all ts = List.iter (fun (Packed t) -> ignore (take_handlers t)) ts
 
 let merge t1 t2 ~f ~scheduler =
   if not (Union_find.same t1 t2)
