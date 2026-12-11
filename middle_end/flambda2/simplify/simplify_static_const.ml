@@ -17,9 +17,9 @@
 open! Flambda.Import
 open! Simplify_import
 
-let simplify_field_of_block dacc (field, expected_kind) =
+let simplify_field_of_block tenv (field, expected_kind) =
   let ty, simple =
-    S.simplify_simple dacc
+    S.simplify_simple tenv
       (Simple.With_debuginfo.simple field)
       ~min_name_mode:Name_mode.normal
   in
