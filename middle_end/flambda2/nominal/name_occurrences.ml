@@ -95,6 +95,8 @@ end = struct
     (* CR mshinwell: Provide 32-bit implementation? Probably not worth it now I
        suppose. *)
 
+    (* Each of the three counts occupies 20 bits. Larger counts saturate. At
+       least one of the counts is always non-zero. *)
     type t = int
 
     let num_occurrences_normal t = t land 0xfffff
@@ -106,18 +108,13 @@ end = struct
 
     let num_occurrences_phantom t = (t land (0xfffff lsl 40)) lsr 40
 
-    let encode_normal_occurrences num =
-      assert (num >= 0 && num <= 0xfffff);
-      (* CR mshinwell: proper error *)
-      num
+    let saturate num = if num > 0xfffff then 0xfffff else num
 
-    let encode_in_types_occurrences num =
-      assert (num >= 0 && num <= 0xfffff);
-      num lsl 20
+    let encode_normal_occurrences num = saturate num
 
-    let encode_phantom_occurrences num =
-      assert (num >= 0 && num <= 0xfffff);
-      num lsl 40
+    let encode_in_types_occurrences num = saturate num lsl 20
+
+    let encode_phantom_occurrences num = saturate num lsl 40
 
     let without_normal_occurrences num = num land lnot 0xfffff
 
@@ -165,24 +162,20 @@ end = struct
         (max_name_mode : Name_mode.t) =
       match max_name_mode with
       | Normal -> t
-      | In_types ->
-        encode_in_types_occurrences
-          (num_occurrences_in_types t + num_occurrences_normal t)
       | Phantom ->
         encode_phantom_occurrences
           (num_occurrences_phantom t + num_occurrences_normal t)
+        lor encode_in_types_occurrences (num_occurrences_in_types t)
+      | In_types -> encode_in_types_occurrences (num_occurrences t)
 
     let max_name_mode_opt t =
-      let num_normal = num_occurrences_normal t in
-      if num_normal > 0
+      if num_occurrences_normal t > 0
       then Some Name_mode.normal
-      else
-        let num_in_types = num_occurrences_in_types t in
-        if num_in_types > 0
-        then Some Name_mode.in_types
-        else
-          let num_phantom = num_occurrences_phantom t in
-          if num_phantom > 0 then Some Name_mode.phantom else None
+      else if num_occurrences_phantom t > 0
+      then Some Name_mode.phantom
+      else if num_occurrences_in_types t > 0
+      then Some Name_mode.in_types
+      else None
 
     let union t1 t2 =
       encode_normal_occurrences
@@ -706,7 +699,7 @@ let diff
     ~without:
       { names = names2;
         continuations = continuations2;
-        continuations_with_traps = continuations_with_traps2;
+        continuations_with_traps = _;
         continuations_in_trap_actions = continuations_in_trap_actions2;
         function_slots_in_projections = function_slots_in_projections2;
         value_slots_in_projections = value_slots_in_projections2;
@@ -716,13 +709,20 @@ let diff
         newer_version_of_code_ids = newer_version_of_code_ids2
       } =
   let names = For_names.diff names1 names2 in
-  let continuations = For_continuations.diff continuations1 continuations2 in
+  (* All occurrences of a continuation are removed, no matter how it occurs in
+     the names to be removed. Note: continuations_with_traps is included in
+     continuations. *)
+  let all_continuations2 =
+    For_continuations.union continuations2 continuations_in_trap_actions2
+  in
+  let continuations =
+    For_continuations.diff continuations1 all_continuations2
+  in
   let continuations_with_traps =
-    For_continuations.diff continuations_with_traps1 continuations_with_traps2
+    For_continuations.diff continuations_with_traps1 all_continuations2
   in
   let continuations_in_trap_actions =
-    For_continuations.diff continuations_in_trap_actions1
-      continuations_in_trap_actions2
+    For_continuations.diff continuations_in_trap_actions1 all_continuations2
   in
   let function_slots_in_projections =
     For_function_slots.diff function_slots_in_projections1
@@ -775,8 +775,6 @@ let equal t1 t2 =
     ~for_function_slots:For_function_slots.equal
     ~for_value_slots:For_value_slots.equal ~for_code_ids:For_code_ids.equal t1
     t2
-
-let is_empty t = equal t empty
 
 let no_variables t =
   For_names.for_all t.names ~f:(fun var -> not (Name.is_var var))
@@ -1276,7 +1274,7 @@ let [@ocamlformat "disable"] print ppf
       @[<hov 1>(value_slots_in_projections %a)@]@ \
       @[<hov 1>(function_slots_in_declarations %a)@]@ \
       @[<hov 1>(value_slots_in_declarations %a)@]@ \
-      @[<hov 1>(code_ids %a)@] \
+      @[<hov 1>(code_ids %a)@]@ \
       @[<hov 1>(newer_version_of_code_ids %a)@]@ \
       @]"
     For_names.print names
