@@ -1994,12 +1994,30 @@ let disambiguate_char_literal ~loc env ty_expected c =
                          (Numbers.Uint8.of_nonnegative_int_exn (Char.code c))))
          else None)
 
+let disambiguate_float_literal ~loc env ty_expected f =
+  disambiguate_scalar_literal ~loc ~name:"float literal" env ty_expected
+    ~constant_of_ty_expected_path:(fun path ->
+        match path with
+        | p when Path.same p Predef.path_float32
+              && Language_extension.is_enabled Small_numbers ->
+          Some (Const_float32 f)
+        | p when Path.same p Predef.path_unboxed_float
+              && Language_extension.is_enabled Layouts ->
+          Some (Const_unboxed_float f)
+        | p when Path.same p Predef.path_float32_u
+              && Language_extension.is_enabled Layouts
+              && Language_extension.is_enabled Small_numbers ->
+          Some (Const_unboxed_float32 f)
+        | _ -> None)
+
 let disambiguated_constant_or_raise env loc cst ~ty_expected =
   let disambiguated =
     match cst.pconst_desc with
     | Pconst_integer (i, None) ->
       disambiguate_integer_literal ~loc env ty_expected i
     | Pconst_char c -> disambiguate_char_literal ~loc env ty_expected c
+    | Pconst_float (f, None) ->
+      disambiguate_float_literal ~loc env ty_expected f
     | _ -> None
   in
   match disambiguated with
