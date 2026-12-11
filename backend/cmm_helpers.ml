@@ -2454,7 +2454,7 @@ let get_field_unboxed ~dbg memory_chunk mutability block ~index_in_words =
 let get_field_computed imm_or_ptr mutability ~block ~index dbg =
   let memory_chunk =
     match imm_or_ptr with
-    | Lambda.Immediate -> Word_int
+    | Lambda.Immediate | Lambda.Gc_ignorable -> Word_int
     | Lambda.Pointer -> Word_val
   in
   get_field_unboxed ~dbg memory_chunk mutability block ~index_in_words:index
@@ -2626,6 +2626,9 @@ module Extended_machtype = struct
       (* Only 64-bit architectures, so this is always [typ_int] *)
       typ_any_int
     | Pvalue { raw_kind = Pintval; _ } -> typ_tagged_int
+    | Pvalue { raw_kind = Pgcignorableval; _ } ->
+      (* Like a tagged integer, such a value is valid as both [Val] and [Int] *)
+      typ_tagged_int
     | Pvalue _ -> typ_val
     | Pvoid -> [||]
     | Punboxed_product fields -> Array.concat (List.map of_layout fields)
@@ -4707,8 +4710,9 @@ let assignment_kind (ptr : Lambda.immediate_or_pointer)
     Caml_modify_local
   | Heap_initialization, Pointer -> Caml_initialize
   | Root_initialization, Pointer -> Caml_initialize
-  | Assignment _, Immediate -> Simple Assignment
-  | Heap_initialization, Immediate | Root_initialization, Immediate ->
+  | Assignment _, (Immediate | Gc_ignorable) -> Simple Assignment
+  | Heap_initialization, (Immediate | Gc_ignorable)
+  | Root_initialization, (Immediate | Gc_ignorable) ->
     Simple Initialization
 
 let setfield n ptr init arg1 arg2 dbg =
@@ -6447,7 +6451,9 @@ let atomic_address block offset dbg =
 
 let atomic_load ~dbg (imm_or_ptr : Lambda.immediate_or_pointer) block offset =
   let memory_chunk =
-    match imm_or_ptr with Immediate -> Word_int | Pointer -> Word_val
+    match imm_or_ptr with
+    | Immediate | Gc_ignorable -> Word_int
+    | Pointer -> Word_val
   in
   Cop (mk_load_atomic memory_chunk, [atomic_address block offset dbg], dbg)
 
@@ -6474,7 +6480,7 @@ let atomic_exchange_extcall ~dbg ~mode block offset ~new_value =
 let atomic_exchange ~dbg (imm_or_ptr : Lambda.immediate_or_pointer) ~mode block
     offset ~new_value =
   match imm_or_ptr with
-  | Immediate ->
+  | Immediate | Gc_ignorable ->
     let op = Catomic { op = Exchange; size = Word_int } in
     if Proc.operation_supported op
     then Cop (op, [new_value; atomic_address block offset dbg], dbg)
@@ -6551,7 +6557,7 @@ let atomic_compare_and_set_extcall ~dbg ~mode block offset ~old_value ~new_value
 let atomic_compare_and_set ~dbg (imm_or_ptr : Lambda.immediate_or_pointer) ~mode
     block offset ~old_value ~new_value =
   match imm_or_ptr with
-  | Immediate ->
+  | Immediate | Gc_ignorable ->
     let op = Catomic { op = Compare_set; size = Word_int } in
     if Proc.operation_supported op
     then
@@ -6585,11 +6591,13 @@ let atomic_compare_exchange ~dbg ~(atomic_kind : Lambda.immediate_or_pointer)
     ~(args_kind : Lambda.immediate_or_pointer) ~mode block offset ~old_value
     ~new_value =
   match args_kind with
-  | Immediate ->
+  | Immediate | Gc_ignorable ->
     (* No write barrier is needed, but a failed comparison returns the contents
-       of the atomic, which need not be immediate. *)
+       of the atomic, which may be a pointer into the OCaml heap. *)
     let size : atomic_bitwidth =
-      match atomic_kind with Immediate -> Word_int | Pointer -> Word_val
+      match atomic_kind with
+      | Immediate | Gc_ignorable -> Word_int
+      | Pointer -> Word_val
     in
     let op = Catomic { op = Compare_exchange; size } in
     if Proc.operation_supported op

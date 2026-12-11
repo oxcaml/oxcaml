@@ -167,6 +167,9 @@ let block_load ~dbg (kind : P.Block_access_kind.t) (mutability : Mutability.t)
   | Mixed { field_kind = Value_prefix Any_value; _ }
   | Values { field_kind = Any_value; _ } ->
     get_field_computed Pointer
+  | Mixed { field_kind = Value_prefix Gc_ignorable_value; _ }
+  | Values { field_kind = Gc_ignorable_value; _ } ->
+    get_field_computed Gc_ignorable
   | Mixed { field_kind = Value_prefix Immediate; _ }
   | Values { field_kind = Immediate; _ } ->
     get_field_computed Immediate
@@ -190,6 +193,9 @@ let block_set ~dbg (kind : P.Block_access_kind.t) (init : P.Init_or_assign.t)
      | Mixed { field_kind = Value_prefix Any_value; _ }
      | Values { field_kind = Any_value; _ } ->
        setfield_computed Pointer
+     | Mixed { field_kind = Value_prefix Gc_ignorable_value; _ }
+     | Values { field_kind = Gc_ignorable_value; _ } ->
+       setfield_computed Gc_ignorable
      | Mixed { field_kind = Value_prefix Immediate; _ }
      | Values { field_kind = Immediate; _ } ->
        setfield_computed Immediate
@@ -1176,7 +1182,10 @@ let nullary_primitive _env res dbg prim =
 
 let imm_or_ptr : P.Block_access_field_kind.t -> Lambda.immediate_or_pointer =
  fun block_access_kind ->
-  match block_access_kind with Any_value -> Pointer | Immediate -> Immediate
+  match block_access_kind with
+  | Any_value -> Pointer
+  | Gc_ignorable_value -> Gc_ignorable
+  | Immediate -> Immediate
 
 let atomic_offset (offset_units : P.atomic_offset_units) offset =
   match offset_units with

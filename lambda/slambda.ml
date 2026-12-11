@@ -75,8 +75,8 @@ and assert_raw_value_kind_contains_no_splices = function
       (fun (_, constructor_shape) ->
         assert_constructor_shape_contains_no_splices constructor_shape)
       non_consts
-  | Pgenval | Pintval | Pboxedfloatval _ | Pboxedintval _ | Parrayval _
-  | Pboxedvectorval _ | Pboxedmaskval ->
+  | Pgenval | Pintval | Pgcignorableval | Pboxedfloatval _ | Pboxedintval _
+  | Parrayval _ | Pboxedvectorval _ | Pboxedmaskval ->
     ()
 
 and assert_constructor_shape_contains_no_splices = function
@@ -469,6 +469,7 @@ module Mangling : sig
 end = struct
   let symbol_arg_of_value_kind_non_null = function
     | Pintval -> "immediate"
+    | Pgcignorableval -> "gcignorable"
     | Pgenval | Pboxedfloatval _ | Pboxedintval _ | Pvariant _ | Parrayval _
     | Pboxedvectorval _ | Pboxedmaskval ->
       "value"
@@ -890,8 +891,8 @@ and eval_raw_value_kind env old_value_kind =
     if new_non_consts == old_non_consts
     then old_value_kind
     else Pvariant { consts; non_consts = new_non_consts }
-  | Pgenval | Pintval | Pboxedfloatval _ | Pboxedintval _ | Parrayval _
-  | Pboxedvectorval _ | Pboxedmaskval ->
+  | Pgenval | Pintval | Pgcignorableval | Pboxedfloatval _ | Pboxedintval _
+  | Parrayval _ | Pboxedvectorval _ | Pboxedmaskval ->
     old_value_kind
 
 and eval_constructor_shape env old_constructor_shape =

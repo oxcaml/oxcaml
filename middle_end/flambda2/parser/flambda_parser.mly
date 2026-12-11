@@ -139,6 +139,7 @@ let make_boxed_const_int (i, m) : static_data =
 %token KWD_FLOAT [@symbol "float"]
 %token KWD_FLOAT32 [@symbol "float32"]
 %token KWD_FORWARD [@symbol "forward"]
+%token KWD_GC_IGNORABLE [@symbol "gc_ignorable"]
 %token KWD_GOTO  [@symbol "goto"]
 %token KWD_HCF   [@symbol "halt_and_catch_fire"]
 %token KWD_HINT  [@symbol "hint"]
@@ -478,6 +479,7 @@ subkind:
   | KWD_INT64 KWD_BOXED { Boxed_int64 }
   | KWD_NATIVEINT KWD_BOXED { Boxed_nativeint }
   | KWD_IMM KWD_TAGGED { Tagged_immediate }
+  | KWD_GC_IGNORABLE { Gc_ignorable }
   | KWD_FLOAT; CARET; num_fields = plain_int { Float_block { num_fields } }
   | LBRACK; ctors = ctors; RBRACK
     { let consts, non_consts = ctors in Variant { consts; non_consts; }}

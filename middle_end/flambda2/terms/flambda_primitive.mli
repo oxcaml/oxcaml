@@ -207,6 +207,10 @@ module Block_access_field_kind : sig
   (* CR mshinwell: For [Block_load] this is always [Any_value]. *)
   type t =
     | Any_value
+    | Gc_ignorable_value
+        (** The field holds values that the GC need not scan, so writes need no
+            barrier, but which are not known to be tagged immediates: they may
+            be pointers to memory outside the OCaml heap. *)
     | Immediate
 
   val print : Format.formatter -> t -> unit
