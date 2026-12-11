@@ -1125,6 +1125,42 @@ let prim_has_valid_reprs ~loc prim =
         is (Same_as_ocaml_repr C.word);
         is (Same_as_ocaml_repr C.bits64);
       ]
+    | "%unsafe_idx_array_advance" ->
+      check [
+        is (Same_as_ocaml_repr C.bits64);
+        is (Same_as_ocaml_repr C.scannable);
+        is (Same_as_ocaml_repr C.bits64);
+      ]
+    | "%unsafe_idx_array_advance_indexed_by_int8#" ->
+      check [
+        is (Same_as_ocaml_repr C.bits64);
+        is (Same_as_ocaml_repr C.bits8);
+        is (Same_as_ocaml_repr C.bits64);
+      ]
+    | "%unsafe_idx_array_advance_indexed_by_int16#" ->
+      check [
+        is (Same_as_ocaml_repr C.bits64);
+        is (Same_as_ocaml_repr C.bits16);
+        is (Same_as_ocaml_repr C.bits64);
+      ]
+    | "%unsafe_idx_array_advance_indexed_by_int32#" ->
+      check [
+        is (Same_as_ocaml_repr C.bits64);
+        is (Same_as_ocaml_repr C.bits32);
+        is (Same_as_ocaml_repr C.bits64);
+      ]
+    | "%unsafe_idx_array_advance_indexed_by_int64#" ->
+      check [
+        is (Same_as_ocaml_repr C.bits64);
+        is (Same_as_ocaml_repr C.bits64);
+        is (Same_as_ocaml_repr C.bits64);
+      ]
+    | "%unsafe_idx_array_advance_indexed_by_nativeint#" ->
+      check [
+        is (Same_as_ocaml_repr C.bits64);
+        is (Same_as_ocaml_repr C.word);
+        is (Same_as_ocaml_repr C.bits64);
+      ]
     | "%atomic_load_idx" ->
       check [
         is (Same_as_ocaml_repr C.scannable);
@@ -1437,6 +1473,12 @@ let prim_can_contain_layout_any prim =
   | "%array_safe_set_indexed_by_nativeint#"
   | "%array_unsafe_get_indexed_by_nativeint#"
   | "%array_unsafe_set_indexed_by_nativeint#"
+  | "%unsafe_idx_array_advance"
+  | "%unsafe_idx_array_advance_indexed_by_int8#"
+  | "%unsafe_idx_array_advance_indexed_by_int16#"
+  | "%unsafe_idx_array_advance_indexed_by_int32#"
+  | "%unsafe_idx_array_advance_indexed_by_int64#"
+  | "%unsafe_idx_array_advance_indexed_by_nativeint#"
   (* Specialization of float array primitives inspects layouts in order to
      reject use with, e.g., unboxed types. *)
   | "%floatarray_length"

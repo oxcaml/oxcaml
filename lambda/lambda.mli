@@ -194,6 +194,9 @@ type primitive =
   | Pmake_idx_array of
       array_kind * array_index_kind * unit mixed_block_element * int list
   | Pidx_deepen of unit mixed_block_element * int list
+  | Pidx_array_advance of array_kind * array_index_kind
+    (** Takes an index to an array element and an integer [n], and returns an
+        index advanced by [n] positions. *)
   (* Context switches *)
   | Pwith_stack
   | Pwith_stack_preemptible
