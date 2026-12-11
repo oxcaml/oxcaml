@@ -79,29 +79,14 @@ ocamlc.byte;
     check-program-output;
   }
   {
-    (* Without -use-persistent-deps, y.cmi is looked up in the load path... *)
+    (* Checking Y's imports requires -use-persistent-deps, even with y.cmi on
+       the load path. *)
     flags = "-persistent-deps -I libx -I libz -nocwd";
     module = "libx/m.ml";
     setup-ocamlc.byte-build-env;
     ocamlc.byte;
     module = "";
     flags = "-I liby";
-    program = "./m.byte";
-    all_modules = "libz/z.cmo libx/x.cmo libx/m.cmo";
-    ocamlc.byte;
-    output = "m.load_path.output";
-    run;
-    reference = "${test_source_directory}/pending_run.reference";
-    check-program-output;
-  }
-  {
-    (* ... and it is an error if it is not there. *)
-    flags = "-persistent-deps -I libx -I libz -nocwd";
-    module = "libx/m.ml";
-    setup-ocamlc.byte-build-env;
-    ocamlc.byte;
-    module = "";
-    flags = "";
     program = "./m.byte";
     all_modules = "libz/z.cmo libx/x.cmo libx/m.cmo";
     ocamlc_byte_exit_status = "2";
@@ -186,20 +171,9 @@ ocamlc.byte;
     check-ocamlc.byte-output;
   }
   {
-    (* Without -use-persistent-deps, y.cmi is looked up in the load path... *)
+    (* Loading y.cmi to this end requires -use-persistent-deps, even with it
+       on the load path. *)
     flags = "-I libx -I libz -H liby -nocwd";
-    module = "libx/m.ml";
-    setup-ocamlc.byte-build-env;
-    ocamlc.byte;
-    program = "-null-crc libx/m.cmi";
-    output = "m.objinfo.load_path.output";
-    ocamlobjinfo;
-    reference = "${test_source_directory}/pending_objinfo_resolved.reference";
-    check-program-output;
-  }
-  {
-    (* ... and it is an error if it is not there. *)
-    flags = "-I libx -I libz -nocwd";
     module = "libx/m.ml";
     setup-ocamlc.byte-build-env;
     ocamlc_byte_exit_status = "2";

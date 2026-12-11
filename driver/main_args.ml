@@ -1197,22 +1197,24 @@ let mk_opaque f =
 
 let mk_persistent_deps f =
   "-persistent-deps", Arg.Unit f,
-  " The dependencies stay available along with the output. Record in it\n\
-  \     where the .cmi and .cmx files it refers to were found, as paths\n\
-  \     relative to [$MANIFEST_FILES_ROOT], so that its users compiled with\n\
-  \     -use-persistent-deps resolve those references without having the\n\
-  \     files on their load path, and leave the consistency of the imports\n\
-  \     of those interfaces to be checked by its users. Only files found\n\
-  \     through manifests are recorded. Module aliases load the interfaces\n\
-  \     of their targets even with -no-alias-deps. Without this option,\n\
-  \     the import table of the output records no location and leaves no\n\
-  \     check to its users. Not allowed when linking an executable."
+  " The dependencies might still be available when the output is used:\n\
+  \     record in it where the .cmi and .cmx files it refers to were found,\n\
+  \     as paths relative to [$MANIFEST_FILES_ROOT], so that its users\n\
+  \     compiled with -use-persistent-deps resolve those references without\n\
+  \     having the files on their load path, and leave the consistency of\n\
+  \     the imports of those interfaces to be checked by its users. Only\n\
+  \     files found through manifests are recorded. Module aliases load the\n\
+  \     interfaces of their targets even with -no-alias-deps. Without this\n\
+  \     option, the import table of the output records no location and\n\
+  \     leaves no check to its users. Not allowed when linking an\n\
+  \     executable."
 
 let mk_use_persistent_deps f =
   "-use-persistent-deps", Arg.Unit f,
-  " Load the files referred to by the compiled interfaces and compilation\n\
-  \     unit descriptions read from the locations recorded there by\n\
-  \     -persistent-deps, instead of looking for them in the load path."
+  " The locations recorded by -persistent-deps are still valid: load the\n\
+  \     .cmi and .cmx files referred to by the files read from there,\n\
+  \     instead of looking for them in the load path. Without this option,\n\
+  \     checking the imports that are left to be checked is an error."
 
 let mk_strict_formats f =
   "-strict-formats", Arg.Unit f,

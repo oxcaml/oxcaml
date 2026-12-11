@@ -160,7 +160,7 @@ ocamlopt.byte;
      error. *)
   {
     MANIFEST_FILES_ROOT = "nowhere";
-    flags = "-I liba -I libb -nocwd";
+    flags = "-persistent-deps -I liba -I libb -nocwd";
     module = "libc/c6.ml";
     setup-ocamlopt.byte-build-env;
     ocamlopt.byte;
