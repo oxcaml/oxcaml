@@ -234,8 +234,11 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
     Location.report_exception ppf x;
     2
   | () ->
+    if Clflags.profile_action_trace () then
+      Profile.output_to_action_trace (Clflags.profile_columns ());
     let output_profile_csv ppf_file = Profile.output_to_csv
-      ppf_file !Clflags.profile_columns ~timings_precision:!Clflags.timings_precision
+      ppf_file (Clflags.profile_columns ())
+      ~timings_precision:!Clflags.timings_precision
     in
     let output_profile_standard ppf =
       if !Oxcaml_flags.gc_timings then begin
@@ -266,7 +269,9 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
         Format.fprintf ppf "    %i minor\n" stats.minor_collections;
         Format.fprintf ppf "    %i major\n" stats.major_collections;
       end;
-      Profile.print ppf !Clflags.profile_columns ~timings_precision:!Clflags.timings_precision
+      if Clflags.print_profile () then
+        Profile.print ppf (Clflags.profile_columns ())
+          ~timings_precision:!Clflags.timings_precision
     in
     (if !Clflags.dump_into_csv then
       let file_prefix =
@@ -275,7 +280,7 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
       in
       Compmisc.with_ppf_file
         ~file_prefix ~file_extension:".csv" output_profile_csv
-    else if !Oxcaml_flags.gc_timings || !Clflags.profile_columns <> [] then
+    else if !Oxcaml_flags.gc_timings || Clflags.print_profile () then
       let file_prefix =
         Compmisc.get_profile_file_prefix
           ~expected_suffix:".dump" ~default_name:"profile"
