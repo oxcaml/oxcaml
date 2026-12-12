@@ -114,6 +114,7 @@ and instruction_desc =
   | Lpoptrap of { lbl_handler : label }
   | Lraise of Lambda.raise_kind
   | Lstackcheck of { max_frame_size_bytes : int }
+  | Lpoll_and_jump of label
 
 and call_operation =
   | Lcall_ind
@@ -136,7 +137,7 @@ and call_operation =
       }
 
 let has_fallthrough = function
-  | Lreturn | Lbranch _ | Lswitch _ | Lraise _
+  | Lreturn | Lbranch _ | Lpoll_and_jump _ | Lswitch _ | Lraise _
   | Lcall_op Ltailcall_ind
   | Lcall_op (Ltailcall_imm _)
   | Lepilogue_close ->

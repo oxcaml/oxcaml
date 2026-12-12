@@ -12,7 +12,7 @@ let memory_access : Arch.specific_operation -> Memory_access.t option =
     Some (Memory_access.create ?first_memory_arg_index desc)
   in
   match op with
-  | Ifar_poll ->
+  | Ifar_poll _ ->
     (* Conservative, don't reorder across poll instructions. In practice, there
        are not many poll instructions present at this stage, because poll
        insertion pass currently happens after vectorize. *)
@@ -34,7 +34,7 @@ let memory_access : Arch.specific_operation -> Memory_access.t option =
 
 let is_seed_store (op : Arch.specific_operation) =
   match op with
-  | Ifar_poll | Ifar_alloc _ | Ifar_stackcheck _ | Ishiftarith _ | Imuladd
+  | Ifar_poll _ | Ifar_alloc _ | Ifar_stackcheck _ | Ishiftarith _ | Imuladd
   | Imulsub | Inegmulf | Imuladdf | Inegmuladdf | Imulsubf | Inegmulsubf
   | Isqrtf | Ibswap _ | Imove8 | Imove16 | Imove32 | Isignext _ | Isimd _ ->
     None

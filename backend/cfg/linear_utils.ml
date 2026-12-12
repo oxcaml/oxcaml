@@ -41,5 +41,5 @@ let rec defines_label (i : Linear.instruction) =
   | Lprologue | Lepilogue_open | Lepilogue_close | Lop _ | Lcall_op _
   | Lreloadretaddr | Lreturn | Lbranch _ | Lcondbranch _ | Lcondbranch3 _
   | Lswitch _ | Lentertrap | Lpushtrap _ | Lpoptrap _ | Lraise _ | Lstackcheck _
-    ->
+  | Lpoll_and_jump _ ->
     false
