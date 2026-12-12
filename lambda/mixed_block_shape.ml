@@ -204,6 +204,57 @@ let inline_reserved ~unscannable ~wosize =
     lor (repeat lsl (Header_bits.repeat_shift - Header_bits.scan_mask_shift))
     lor mask
 
+(* The extended (10) format: the header's scan mask (bit i = word i, 1 =
+   unscannable) covers the first [Header_bits.scan_mask_bits] user words, and
+   has no repeat. The layout word is a scan word, whose mask covers the next
+   [Header_bits.scan_word_mask_bits] user words. Only a block with more user
+   words than both masks has a repeat, in the scan word: the smallest which
+   describes it. [None] if no repeat describes the block. *)
+let extended_mask_bits =
+  Header_bits.scan_mask_bits + Header_bits.scan_word_mask_bits
+
+let extended_repeat ~unscannable =
+  let len = Array.length unscannable in
+  if len <= extended_mask_bits
+  then Some 0
+  else
+    Seq.find
+      (fun n ->
+        mask_words_for_repeat ~unscannable:(Array.get unscannable) ~len n
+        <= extended_mask_bits)
+      (Seq.init Header_bits.scan_word_repeat_max (fun n -> n + 1))
+
+let extended_reserved ~unscannable =
+  let len = Array.length unscannable in
+  if len <= Header_bits.scan_mask_bits
+  then
+    Misc.fatal_errorf "Mixed block of %d words does not need a layout word" len;
+  let mask =
+    Seq.fold_left
+      (fun mask i -> if unscannable.(i) then mask lor (1 lsl i) else mask)
+      0
+      (Seq.init Header_bits.scan_mask_bits Fun.id)
+  in
+  Header_bits.format_extended
+  lsl (Header_bits.format_shift - Header_bits.scan_mask_shift)
+  lor mask
+
+let extended_scan_word ~unscannable ~repeat =
+  let len = Array.length unscannable in
+  let mask =
+    Seq.fold_left
+      (fun mask b ->
+        let i = Header_bits.scan_mask_bits + b in
+        if i >= len || unscannable.(i)
+        then Nativeint.logor mask (Nativeint.shift_left 1n b)
+        else mask)
+      0n
+      (Seq.init Header_bits.scan_word_mask_bits Fun.id)
+  in
+  Nativeint.logor mask
+    (Nativeint.shift_left (Nativeint.of_int repeat)
+       Header_bits.scan_word_repeat_shift)
+
 (* The external (11) format: no scan mask or repeat in the header. *)
 let external_reserved =
   Header_bits.format_external
@@ -255,6 +306,20 @@ let layout_words ~unscannable =
   if k < exact
   then List.init k (fun j -> scan_word j ~repeat:(if j = k - 1 then n else 0))
   else List.init exact (fun j -> scan_word j ~repeat:0)
+
+type layout_word =
+  | Scan_word of Nativeint.t
+  | Layout_block of Nativeint.t list
+
+(* The inline format if it describes the block, or else the extended format if
+   that does, or else the external format. *)
+let layout_word ~unscannable =
+  if not (needs_layout_word ~unscannable)
+  then None
+  else
+    match extended_repeat ~unscannable with
+    | Some repeat -> Some (Scan_word (extended_scan_word ~unscannable ~repeat))
+    | None -> Some (Layout_block (layout_words ~unscannable))
 
 (* Only native code has layout words: in bytecode and JSIR, a block's fields
    start at its first word. *)

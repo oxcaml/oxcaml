@@ -476,8 +476,9 @@ static uintnat dummy_layout_word(value layout, mlsize_t i)
 
    In native code, [layout] is a string of 8-byte little-endian words,
    from the compiler, saying which of the fields the GC scans: the
-   block's reserved header bits, then the scan words of its layout
-   block, if it has one.
+   block's reserved header bits, then either its layout word, if that
+   is a scan word, or the scan words of its layout block, if it has
+   one.
 */
 CAMLprim value caml_alloc_dummy_mixed(value size, value layout)
 {
@@ -491,10 +492,19 @@ CAMLprim value caml_alloc_dummy_mixed(value size, value layout)
   mlsize_t words = caml_string_length(layout) / 8;
   CAMLassert(words >= 1);
   reserved_t reserved = (reserved_t)dummy_layout_word(layout, 0);
+  if (Format_hd(Hd_reserved(reserved)) == HEADER_FORMAT_EXTENDED) {
+    /* The block starts with a layout word, as the compiler's blocks
+       of this shape do: a scan word. */
+    CAMLassert(words == 2);
+    CAMLreturn(caml_alloc_with_layout(wosize + 1, 0, reserved,
+                                      (layout_t)dummy_layout_word(layout, 1)));
+  }
   if (words > 1) {
     /* The block starts with a layout word, as the compiler's blocks
-       of this shape do. [caml_update_dummy] replaces this layout
-       block with the compiler's. */
+       of this shape do: a pointer to a layout block.
+       [caml_update_dummy] replaces this layout block with the
+       compiler's. */
+    CAMLassert(Format_hd(Hd_reserved(reserved)) == HEADER_FORMAT_EXTERNAL);
     layout_block = caml_alloc_shr(words - 1, Abstract_tag);
     for (mlsize_t j = 1; j < words; j++)
       Field(layout_block, j - 1) = (value)dummy_layout_word(layout, j);

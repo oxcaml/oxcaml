@@ -570,9 +570,12 @@ repeating pattern: for example, a block whose words from the sixteenth onwards
 are all values, or are all `float#`s.
 
 If the header cannot describe a block, the compiler adds a _layout word_ to the
-block, before the first field. The layout word refers to a description of the
-block which the compiler emits as static data. The first field of such a block
-is its second word.
+block, before the first field. The first field of such a block is its second
+word. The layout word usually continues the header's mask: it has one bit for
+each of the next 58 words of the block, and its last few bits (at most 58) can
+repeat in the same way. If that still cannot describe the block, the layout word
+instead refers to a description of the block which the compiler emits as static
+data.
 
 The layout word is invisible to source-level OCaml programs that don't use
 unsafe features, but is relevant when writing C bindings or OCaml code that
@@ -639,7 +642,7 @@ To ensure that your C code will need to be updated when the layout changes, use
 the `Assert_mixed_block_layout_v#` family of macros. For example,
 
 ```
-Assert_mixed_block_layout_v8;
+Assert_mixed_block_layout_v9;
 ```
 
 Write the above in statement context, i.e. either at the top-level of a file or
@@ -651,7 +654,7 @@ Users who write OCaml code that depends on the layout of mixed blocks (via
 `Obj.magic` or similar) should instead include a reference in the relevant
 modules to `Stdlib_upstream_compatible.mixed_block_layout_v#`. For example:
 ```
-let _ = Stdlib_upstream_compatible.mixed_block_layout_v8
+let _ = Stdlib_upstream_compatible.mixed_block_layout_v9
 ```
 
 ### Example
@@ -669,7 +672,7 @@ type t =
 Here is the recommend way to access fields:
 
 ```c
-Assert_mixed_block_layout_v8;
+Assert_mixed_block_layout_v9;
 #define Foo_t_x(foo) (*(int32_t*)&Field(foo, 0))
 #define Foo_t_y(foo) (*(int32_t*)&Field(foo, 1))
 ```
@@ -702,3 +705,5 @@ Version history:
 - `v8`: fields are now stored in declaration order, not reordered; the header
   records which words are values, and a block may start with a layout word;
   block indices to mixed products are now plain byte offsets.
+- `v9`: the layout word of a block is now itself a mask, where that can describe
+  the block, rather than a reference to a description.
