@@ -14,11 +14,14 @@
 (**************************************************************************)
 
 (* Build libraries of .cmx files *)
-open Format
 
 module type S = sig
   val create_archive : string list -> string -> unit
 end
+
+type error = File_not_found of string
+
+exception Error of error
 
 module Make (Backend : sig
   include Optcomp_intf.Backend
@@ -26,12 +29,6 @@ module Make (Backend : sig
   include Optlink.S
 end) : S = struct
   open Cmx_format
-
-  type error =
-    | File_not_found of string
-    | Archiver_error of string
-
-  exception Error of error
 
   let read_info name =
     let filename =
@@ -158,3 +155,16 @@ end) : S = struct
         output_value outchan infos;
         Backend.create_archive archive_name objfile_list)
 end
+
+(* Error report *)
+
+open Format_doc
+
+let report_error ppf = function
+  | File_not_found name ->
+    fprintf ppf "Cannot find file %a" Location.Doc.quoted_filename name
+
+let () =
+  Location.register_error_of_exn (function
+    | Error err -> Some (Location.error_of_printer_file report_error err)
+    | _ -> None)
