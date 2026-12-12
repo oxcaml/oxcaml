@@ -1443,7 +1443,7 @@ let simplify_effect_op dacc apply (op : Call_kind.Effect.t) ~down_to_up =
     ~result_types:(Result_arity (Apply.return_arity apply))
     ~callee_is_cold:false
 
-let simplify_apply ~simplify_expr ~rebuild_expr dacc apply ~down_to_up =
+let simplify_apply0 ~simplify_expr ~rebuild_expr dacc apply ~down_to_up =
   match simplify_apply_shared dacc apply with
   | Invalid args_arity ->
     replace_apply_by_invalid dacc ~down_to_up
@@ -1479,3 +1479,52 @@ let simplify_apply ~simplify_expr ~rebuild_expr dacc apply ~down_to_up =
       simplify_c_call ~simplify_expr dacc apply ~callee_ty ~arg_types
         ~down_to_up
     | Effect op -> simplify_effect_op dacc apply op ~down_to_up)
+
+let simplify_apply ~simplify_expr ~rebuild_expr dacc apply ~down_to_up =
+  let denv = DA.denv dacc in
+  match Apply.continuation apply with
+  | Return cont when DE.has_lifted_params denv cont ->
+    (* CR bclement and ncourant: it would be better to allow shortcuts in the
+       return continuation of [apply]s. *)
+
+    (* The return continuation of an [apply] cannot have extra arguments, so
+       calls returning to a lifted continuation must go through a wrapper adding
+       the lifted params.
+
+       Note that we don't add the lifted params here, and we also don't touch
+       the exception continuation: these will be added to the `apply_cont` and
+       `apply` in the rewritten expression when it gets simplified, so adding
+       them now would end up adding them twice. *)
+    let params =
+      List.mapi
+        (fun i kind ->
+          BP.create
+            (Variable.create (Printf.sprintf "result%d" i) (KS.kind kind))
+            kind Flambda_debug_uid.none)
+        (Flambda_arity.unarize (Apply.return_arity apply))
+      |> Bound_parameters.create
+    in
+    let wrapper_cont = Continuation.rename cont in
+    let handler =
+      Apply_cont.create cont
+        ~args:(Bound_parameters.simples params)
+        ~dbg:(Apply.dbg apply)
+      |> Expr.create_apply_cont
+    in
+    let handler =
+      Continuation_handler.create params ~handler ~free_names_of_handler:Unknown
+        ~is_exn_handler:false ~is_cold:false
+    in
+    let apply = Apply.with_continuation apply (Return wrapper_cont) in
+    let expr =
+      Let_cont.create_non_recursive wrapper_cont handler
+        ~body:(Expr.create_apply apply) ~free_names_of_body:Unknown
+    in
+    simplify_expr dacc expr ~down_to_up
+  | Return _ | Never_returns ->
+    let apply =
+      Apply.with_exn_continuation apply
+        (DE.add_lifted_args_to_exn_continuation denv
+           (Apply.exn_continuation apply))
+    in
+    simplify_apply0 ~simplify_expr ~rebuild_expr dacc apply ~down_to_up
