@@ -106,7 +106,7 @@ let loopify_decision_for_call dacc apply =
    the rebuilt applications and partial application wrappers get the denv's
    relative history twice. *)
 let dacc_for_terms_built_from_apply dacc =
-  DA.map_denv dacc ~f:DE.clear_inlined_debuginfo
+  DA.map_denv dacc ~f:DE.for_resimplification
 
 let simplify_expr_built_from_apply ~simplify_expr dacc expr ~down_to_up =
   simplify_expr (dacc_for_terms_built_from_apply dacc) expr ~down_to_up

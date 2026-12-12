@@ -53,8 +53,6 @@ val propagating_float_consts : t -> bool
 
 val at_unit_toplevel : t -> bool
 
-val set_at_unit_toplevel_state : t -> bool -> t
-
 val is_defined_at_toplevel : t -> Variable.t -> bool
 
 val add_symbol_projection : t -> Variable.t -> Symbol_projection.t -> t
@@ -143,12 +141,6 @@ val find_code_exn : t -> Code_id.t -> Code_or_metadata.t
 (** This function raises if the code ID is unbound. *)
 val find_code_metadata_exn : t -> Code_id.t -> Code_metadata.t
 
-val set_inlined_debuginfo : t -> from:t -> t
-
-(** For simplifying terms whose debuginfo is already in the current inlining
-    context. *)
-val clear_inlined_debuginfo : t -> t
-
 val merge_inlined_debuginfo_and_forward_inlined_attribute :
   t ->
   from_apply_expr:Inlined_debuginfo.t ->
@@ -224,6 +216,7 @@ val enter_closure :
   my_closure:Variable.t ->
   my_alloc_region:Variable.t ->
   loopify_state:Loopify_state.t ->
+  is_cold:bool ->
   t ->
   t
 
@@ -250,6 +243,8 @@ val enter_set_of_handlers :
   t ->
   lifted_free_vars:Lifted_free_var.t list ->
   lifted_params:Bound_parameters.t ->
+  is_cold:bool ->
+  at_unit_toplevel:bool ->
   t
 
 val add_lifted_constant_state :
@@ -285,14 +280,6 @@ val add_lifted_continuation :
   is_exn_handler:bool ->
   t
 
-val inherit_lifted_continuations : from:t -> t -> t
-
-(** Forget all the lifted continuations, whose uses then no longer get the
-    arguments of their lifted params. This is used for the specialized versions
-    of a handler, which are simplified from its generic version, where these
-    arguments have already been added. *)
-val forget_lifted_continuations : t -> t
-
 val has_lifted_params : t -> Continuation.t -> bool
 
 val add_lifted_args_to_apply_cont : t -> Apply_cont.t -> Apply_cont.t
@@ -310,8 +297,21 @@ val map_specialization_cost :
 
 val specialization_cost : t -> Specialization_cost.t
 
-val denv_for_lifted_continuation : denv_for_join:t -> denv:t -> t
-
 val is_cold : t -> bool
 
 val mark_as_cold : t -> t
+
+(** [for_resimplification env] returns a new environment suitable for
+    re-simplifying a term that has already been simplified and partially
+    rebuilt.
+
+    In particular, any pending rewrites (e.g. inlined debuginfo, lifted
+    continuation parameters) are removed from [env]. *)
+val for_resimplification : t -> t
+
+(** [for_code_motion ~origin ~destination] returns a new environment suitable
+    for simplifying a term initially found in environment [origin] and moved to
+    environment [destination], where it will be simplified. *)
+val for_code_motion : origin:t -> destination:t -> t
+
+val enter_switch_arm : t -> is_cold:bool -> t
