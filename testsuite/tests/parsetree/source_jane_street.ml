@@ -1935,10 +1935,10 @@ Error: Laws do not support constructors.
 
 law_ trivial_provable : true
 [%%expect{|
-Line 1, characters 0-28:
+Line 1, characters 24-28:
 1 | law_ trivial_provable : true
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Laws are not supported yet.
+                            ^^^^
+Error: Laws do not support constructors.
 |}]
 
 (* Laws in every structure and signature position. *)
