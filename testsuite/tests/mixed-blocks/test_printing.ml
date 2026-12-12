@@ -153,23 +153,27 @@ val l : unit# list = [<void>; <void>]
 |}];;
 
 (* Cycles in lists of non-values should be detected just like cycles in lists
-   of values *)
-let rec l = 1 :: l
+   of values. [let rec] only allows cycles through a mutable field, so these use
+   a mutable list. *)
+type ('a : any) mlist = Nil | Cons of { hd : 'a; mutable tl : 'a mlist }
+
+let rec l = Cons { hd = 1; tl = l }
 
 [%%expect {|
-val l : int list = [1; <cycle>]
+type ('a : any) mlist = Nil | Cons of { hd : 'a; mutable tl : 'a mlist; }
+val l : int mlist = Cons {hd = 1; tl = <cycle>}
 |}];;
 
-let rec l = #1.0 :: l
+let rec l = Cons { hd = #1.0; tl = l }
 
 [%%expect {|
-val l : float# list = [<abstr>; <cycle>]
+val l : float# mlist = Cons {hd = <abstr>; tl = <cycle>}
 |}];;
 
-let rec l = #() :: l
+let rec l = Cons { hd = #(); tl = l }
 
 [%%expect {|
-val l : unit# list = [<void>; <cycle>]
+val l : unit# mlist = Cons {hd = <void>; tl = <cycle>}
 |}];;
 
 (* Regression test: void field of a record with an [any] parameter *)
