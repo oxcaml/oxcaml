@@ -6,30 +6,29 @@ let code inline(never) loopify(never) size(1) newer_version_of(opaque_0)
   goto ret (x)
 in
 let $opaque_1 = closure opaque_0_1 @opaque &toplevel in
+let $Pmakeblock_3 = Block 0 ($`*predef*`.caml_exn_Failure, $immstring_0) in
+let code loopify(never) size(16) newer_version_of(f_1)
+      f_1_1 (param : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  apply direct(opaque_0_1 &my_alloc_region)
+    ($opaque_1 : _ -> [ 0 |1 ]) (1) -> k1
+    where k1 (param_1) =
+      let unboxed_field = %untag_imm (param_1) in
+      goto k (unboxed_field)
+    where k (unboxed_field : imm) =
+      let naked_immediate = unboxed_field in
+      switch naked_immediate
+        | 0 -> exn pop(reraise exn) ($Pmakeblock_3)
+        | 1 -> ret (42)
+in
+let $f_2 = closure f_1_1 @f &toplevel in
 let `region` = %begin_region () in
 let ghost_region = %begin_ghost_region () in
 (let try_region = %begin_try_region (`region`) in
  let try_ghost_region = %begin_try_ghost_region (ghost_region) in
  goto k3 push(k1)
    where k3 =
-     let $Pmakeblock_3 = Block 0 ($`*predef*`.caml_exn_Failure, $immstring_0)
-     in
-     let code loopify(never) size(16) newer_version_of(f_1)
-           f_1_1 (param : imm tagged)
-             my_closure &my_alloc_region my_depth
-             : imm tagged =
-       apply direct(opaque_0_1 &my_alloc_region)
-         ($opaque_1 : _ -> [ 0 |1 ]) (1) -> k4
-         where k4 (param_1) =
-           let unboxed_field = %untag_imm (param_1) in
-           goto k3 (unboxed_field)
-         where k3 (unboxed_field : imm) =
-           let naked_immediate = unboxed_field in
-           switch naked_immediate
-             | 0 -> exn pop(reraise exn) ($Pmakeblock_3)
-             | 1 -> ret (42)
-     in
-     let $f_2 = closure f_1_1 @f &toplevel in
      apply direct(f_1_1 &toplevel) ($f_2 : _ -> imm tagged) (0) -> k2 * k1
    where k2 (body_result : imm tagged) =
      goto k pop(k1) (body_result)
@@ -38,7 +37,7 @@ let ghost_region = %begin_ghost_region () in
      let unit_1 = %end_try_ghost_region (try_ghost_region) in
      goto k (1))
   where k (region_return : imm tagged) =
+    let $. = Block 0 ($opaque_1, region_return) in
     let `unit` = %end_region (`region`) in
     let unit_1 = %end_ghost_region (ghost_region) in
-    let $. = Block 0 ($opaque_1, region_return) in
     goto ret ($.)
