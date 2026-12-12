@@ -2158,6 +2158,34 @@ let emit_linear_label ~fallthrough ~is_dwarf_only_label ~is_loop_header label =
   D.define_label lbl
 
 (* Emit an instruction *)
+let emit_poll i ~return_label =
+  (* same comparison as [Alloc] *)
+  I.cmp (domain_field Domainstate.Domain_young_limit) r15;
+  let gc_call_label = L.create Text in
+  let gc_return_lbl =
+    match return_label with
+    | None -> L.create Text
+    | Some lbl -> label_to_asm_label ~section:Text lbl
+  in
+  let lbl_frame = Cmm.new_label () in
+  (match return_label with
+  | None -> I.jb (emit_asm_label_arg gc_call_label)
+  | Some _ ->
+    I.jae (emit_asm_label_arg gc_return_lbl);
+    I.jmp (emit_asm_label_arg gc_call_label));
+  call_gc_sites
+    := { gc_lbl = gc_call_label;
+         gc_return_lbl;
+         gc_dbg = i.dbg;
+         gc_frame_lbl = lbl_frame;
+         gc_frame_size = frame_size ();
+         gc_live_offset = compute_live_offset i.live;
+         gc_frame_dbg = Dbg_alloc [];
+         gc_save_simd = must_save_simd_regs i.live
+       }
+       :: !call_gc_sites;
+  match return_label with None -> D.define_label gc_return_lbl | Some _ -> ()
+
 let emit_instr ~first ~last ~fallthrough i =
   let open Simd_instrs in
   emit_debug_info_linear i;
@@ -2505,25 +2533,7 @@ let emit_instr ~first ~last ~fallthrough i =
            lr_save_simd = must_save_simd_regs i.live
          }
          :: !local_realloc_sites
-  | Lop Poll ->
-    (* same comparison as [Alloc] *)
-    I.cmp (domain_field Domainstate.Domain_young_limit) r15;
-    let gc_call_label = L.create Text in
-    let lbl_after_poll = L.create Text in
-    let lbl_frame = Cmm.new_label () in
-    I.jb (emit_asm_label_arg gc_call_label);
-    call_gc_sites
-      := { gc_lbl = gc_call_label;
-           gc_return_lbl = lbl_after_poll;
-           gc_dbg = i.dbg;
-           gc_frame_lbl = lbl_frame;
-           gc_frame_size = frame_size ();
-           gc_live_offset = compute_live_offset i.live;
-           gc_frame_dbg = Dbg_alloc [];
-           gc_save_simd = must_save_simd_regs i.live
-         }
-         :: !call_gc_sites;
-    D.define_label lbl_after_poll
+  | Lop Poll -> emit_poll i ~return_label:None
   | Lop Pause -> I.pause ()
   | Lop (Intop (Icomp cmp)) ->
     if
@@ -2810,6 +2820,7 @@ let emit_instr ~first ~last ~fallthrough i =
     emit_linear_label ~fallthrough ~is_dwarf_only_label:true
       ~is_loop_header:false label
   | Lbranch lbl -> I.jmp (emit_label_arg ~section:Text lbl)
+  | Lpoll_and_jump lbl -> emit_poll i ~return_label:(Some lbl)
   | Lcondbranch (tst, lbl) ->
     emit_test i tst ~taken:(fun c -> I.j c (emit_label_arg ~section:Text lbl))
   | Lcondbranch3 (lbl0, lbl1, lbl2) -> (
@@ -2931,7 +2942,7 @@ let rec emit_all ~first ~fallthrough i =
       | Lreturn | Lentertrap | Lpoptrap _ | Lop _ | Lcall_op _
       | Llabel_for_jump_target _ | Lbranch _ | Lcondbranch _ | Lcondbranch3 _
       | Lswitch _ | Ladjust_stack_offset _ | Lpushtrap _ | Lraise _
-      | Lstackcheck _ ->
+      | Lstackcheck _ | Lpoll_and_jump _ ->
         Linear.has_fallthrough i.desc
     in
     emit_all ~first:false ~fallthrough i.next
