@@ -50,26 +50,25 @@ let create_recursive ~invariant_params ~lifted_params ~lifted_free_vars
 
 let create_non_recursive non_rec_handler = Non_recursive non_rec_handler
 
-let bind_phantom_vars phantom_vars handler =
-  (* CR ncourant: It would be better to copy the phantom bindings instead of
-     replacing them with <Optimised out>. *)
-  List.fold_right
-    (fun bound_var body ->
-      if not (Name_mode.is_phantom (Bound_var.name_mode bound_var))
-      then
-        Misc.fatal_errorf
-          "Variable %a must be bound at phantom name mode, but is not"
-          Bound_var.print bound_var;
-      let kind = Variable.kind (Bound_var.var bound_var) in
-      Flambda.Let.create
-        (Bound_pattern.singleton bound_var)
-        (Flambda.Named.create_prim (Nullary (Optimised_out kind)) Debuginfo.none)
-        ~body ~free_names_of_body:Unknown
-      |> Flambda.Expr.create_let)
-    phantom_vars handler
+let bind_phantom_bindings ~renaming phantom_bindings handler =
+  let handler =
+    List.fold_right
+      (fun (bound_var, defining_expr) body ->
+        if not (Name_mode.is_phantom (Bound_var.name_mode bound_var))
+        then
+          Misc.fatal_errorf
+            "Variable %a must be bound at phantom name mode, but is not"
+            Bound_var.print bound_var;
+        Flambda.Let.create
+          (Bound_pattern.singleton bound_var)
+          defining_expr ~body ~free_names_of_body:Unknown
+        |> Flambda.Expr.create_let)
+      phantom_bindings handler
+  in
+  Flambda.Expr.apply_renaming handler renaming
 
 let add_params_to_lift t (lifted_free_vars : Lifted_free_var.t list)
-    ~phantom_vars =
+    ~phantom_bindings =
   let renaming, lifted_params =
     Lifted_free_var.rename_list_as_bound_parameters lifted_free_vars
   in
@@ -79,10 +78,7 @@ let add_params_to_lift t (lifted_free_vars : Lifted_free_var.t list)
          ~lifted:(Bound_parameters.to_list lifted_params)
          (Bound_parameters.to_list params))
   in
-  let lift handler =
-    bind_phantom_vars phantom_vars
-      (Flambda.Expr.apply_renaming handler renaming)
-  in
+  let lift handler = bind_phantom_bindings ~renaming phantom_bindings handler in
   let[@inline] fail () =
     Misc.fatal_errorf
       "Cannot add lifted params to a continuation that already has lifted \

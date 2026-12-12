@@ -40,4 +40,7 @@ val create_non_recursive : Non_recursive_handler.t -> t
 val print : Format.formatter -> t -> unit
 
 val add_params_to_lift :
-  t -> Lifted_free_var.t list -> phantom_vars:Bound_var.t list -> t
+  t ->
+  Lifted_free_var.t list ->
+  phantom_bindings:(Bound_var.t * Flambda.named) list ->
+  t
