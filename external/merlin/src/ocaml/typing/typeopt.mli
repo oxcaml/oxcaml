@@ -51,7 +51,8 @@ val classify_lazy_argument : Typedtree.expression ->
                              | `Other]
 
 (*
-(* Raises an error if the mixed block's scannable prefix would be too long.
+(* Raises an error if the shape has a flat element and mixed blocks are not
+   supported (by the layouts extension level, or by the runtime).
    The shape must not contain any splice variables. *)
 val assert_mixed_product_support_for_lambda_shape :
   Location.t -> Typedecl.Mixed_product_kind.t

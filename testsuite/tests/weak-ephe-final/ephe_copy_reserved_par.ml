@@ -8,11 +8,12 @@
 
    That function loops, allocating [copy] for the field's current value and
    reusing it on the next iteration if the tag and size still match. The reuse
-   check used to ignore the reserved (mixed-block) header bits, which encode the
-   scannable prefix. If another domain replaces the field, between the two reads
-   of the loop, with a value of the same tag and size but a different scannable
-   prefix, [ephe_copy_and_darken] copies the new value's contents using the new
-   value's layout into a block whose header still carries the old reserved bits.
+   check used to ignore the reserved (mixed-block) header bits, which say which
+   words are scannable. If another domain replaces the field, between the two
+   reads of the loop, with a value of the same tag and size but different
+   scannable words, [ephe_copy_and_darken] copies the new value's contents using
+   the new value's layout into a block whose header still carries the old
+   reserved bits.
 
    Two corrupting directions both occur at runtime; this test observes the
    second (the crash):

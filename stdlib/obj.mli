@@ -174,9 +174,13 @@ module Ephemeron: sig
 end
 
 module Uniform_or_mixed : sig
-  (** Blocks with a nominally scannable tag can still have a suffix of
-      unscanned objects; such a block is "mixed". This contrasts with
+  (** Blocks with a nominally scannable tag can still have fields which
+      are not scanned; such a block is "mixed". This contrasts with
       "uniform" blocks which are either all-scanned or all-unscanned.
+
+      The scannable prefix len of a mixed block is the number of scanned
+      fields before its first unscanned field. Scanned and unscanned
+      fields can be in any order, so later fields can be scanned too.
 
       Note that this module can return different results for the scannable
       prefix len of a mixed block in native code vs. bytecode. That's

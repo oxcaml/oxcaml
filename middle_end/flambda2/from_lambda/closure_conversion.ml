@@ -262,21 +262,10 @@ let rec declare_const acc dbg (const : Lambda.structured_constant) =
        special handling for Const_block and Const_mixed_block and use that
        (mshinwell has a partial patch for this). *)
     let args =
-      let new_indexes_to_old_indexes =
-        Mixed_block_shape.new_indexes_to_old_indexes shape
-      in
-      let args = Array.of_list args in
-      Array.init (Array.length args) (fun new_index ->
-          args.(new_indexes_to_old_indexes.(new_index)))
-      |> Array.to_list
-    in
-    let args =
-      let flattened_reordered_shape =
-        Mixed_block_shape.flattened_reordered_shape shape
-      in
+      let flattened_shape = Mixed_block_shape.flattened_shape shape in
       List.mapi
-        (fun new_index arg ->
-          match flattened_reordered_shape.(new_index) with
+        (fun index arg ->
+          match flattened_shape.(index) with
           | Value _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
           | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
             arg
@@ -4343,16 +4332,14 @@ let final_module_block_representation acc
         K.Mixed_block_lambda_shape.of_mixed_block_elements shape
           ~print_locality:(fun ppf () -> Format.fprintf ppf "()")
       in
-      let flattened_reordered_shape =
-        K.Mixed_block_lambda_shape.flattened_reordered_shape shape
-      in
+      let flattened_shape = K.Mixed_block_lambda_shape.flattened_shape shape in
       let block_shape = K.Scannable_block_shape.from_mixed_block_shape shape in
-      let field_count = Array.length flattened_reordered_shape in
+      let field_count = Array.length flattened_shape in
       let block_access pos : P.Block_access_kind.t =
         Lambda_to_flambda_primitives_helpers
         .block_access_kind_of_mixed_field_element
           ~tag:(Known Tag.Scannable.zero) ~size:Unknown ~kind_shape:block_shape
-          flattened_reordered_shape.(pos)
+          flattened_shape.(pos)
       in
       block_shape, block_access, field_count
   in

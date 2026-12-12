@@ -188,7 +188,8 @@ caml_int64x4_t unbox_int64x4(value v)
 
 value box_int64x4(caml_int64x4_t v)
 {
-    value res = caml_alloc_mixed_shr_check_gc(4, 0, 0);
+    value res =
+        caml_alloc_shr_reserved_check_gc(4, 0, Reserved_unscannable_block(4));
     *(caml_int64x4_t *)res = v;
     return res;
 }

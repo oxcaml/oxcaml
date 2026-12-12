@@ -3793,26 +3793,6 @@ let rec mixed_block_element_leaves (el : _ mixed_block_element)
   | Splice_variable _ ->
     [el]
 
-type will_be_reordered_acc = { seen_flat : bool; last_value_after_flat : bool }
-let will_be_reordered (mbe : _ mixed_block_element) =
-  let acc =
-    List.fold_left
-      (fun acc el ->
-        match el with
-        | Void | Product _ -> assert false
-        | Splice_variable _ ->
-          (* CR layout poly: Treat variables as potentially both, that causes
-             this function to be maximally pessimistic. *)
-          { seen_flat = true; last_value_after_flat = acc.seen_flat }
-        | Value _ -> { acc with last_value_after_flat = acc.seen_flat }
-        | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
-        | Word | Vec128 |  Vec256 | Vec512 | Mask | Untagged_immediate ->
-          { acc with seen_flat = true })
-      { seen_flat = false; last_value_after_flat = false }
-      (mixed_block_element_leaves mbe)
-  in
-  acc.last_value_after_flat
-
 let primitive_result_layout (p : primitive) =
   assert (Clflags.target_is_native () || Clflags.is_flambda2 ());
   match p with

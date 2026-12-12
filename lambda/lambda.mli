@@ -172,8 +172,8 @@ type primitive =
   | Pmixedfield of int list * mixed_block_shape_with_locality_mode
       * field_read_semantics
     (** The index to [Pmixedfield] corresponds to an element of the shape, not
-        necessarily the index of the field at runtime, as reordering may take
-        place on entry to Flambda 2. *)
+        necessarily the index of the field at runtime, as unboxed products are
+        flattened and voids erased on entry to Flambda 2. *)
   | Psetfloatfield of int * initialization_or_assignment
   | Psetufloatfield of int * initialization_or_assignment
   | Psetmixedfield of int list * mixed_block_shape
@@ -1420,7 +1420,7 @@ val is_uniform_block_shape : block_shape -> bool
 
 (* Returns [None] if contains all values (including products of values
    and void), returns the [mixed_block_shape] if it has at least one
-   non-value. Errors if there's a splice variable *)
+   flat element. Errors if there's a splice variable *)
 val mixed_block_of_block_shape : block_shape -> mixed_block_shape option
 
 (** In bytecode, a block whose only field is an unboxed product, like
@@ -1597,9 +1597,6 @@ val layout_of_mixed_block_element_for_idx_set
 
 val mixed_block_element_leaves
   : 'a mixed_block_element -> 'a mixed_block_element list
-
-(** Whether there exists a non-value before a value *)
-val will_be_reordered : _ mixed_block_element -> bool
 
 val primitive_result_layout : primitive -> layout
 

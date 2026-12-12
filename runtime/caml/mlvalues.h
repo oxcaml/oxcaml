@@ -279,10 +279,12 @@ mixed block (see below). They are defined in header_bits.h.
 
 /* Mixed blocks.
 
-   A mixed block's reserved field uses the inline (01) format: a
-   16-bit scan mask (bit i = word i, 1 = unscannable), with a repeat
-   of 1 if the block is longer than the mask, so that its remaining
-   words repeat the mask's last bit.
+   A mixed block has a scannable tag, and at least one word which the
+   GC must not scan. Scannable and unscannable words can be in any
+   order. The block's reserved field says which words are unscannable,
+   either in the header itself (the inline format) or by means of a
+   layout word after the header (the extended and external formats).
+   See header_bits.h and scan_mask.h.
 
    The runtime has several functions that traverse over the structure of
    an OCaml value. (e.g. polymorphic comparison, GC marking/sweeping)
@@ -297,32 +299,20 @@ mixed block (see below). They are defined in header_bits.h.
    a flat field, which could segfault (or worse).
 */
 
-/* The reserved field for a mixed block of [wosize] words: [sz]
-   scannable words, then a flat suffix reaching the end of the block.
-   Only a block longer than the mask has a repeat (of the mask's last
-   bit, for the rest of the suffix). Must match
-   [Mixed_block_support.make_header] in cmm_helpers.ml exactly:
-   weak.c and obj.c CAMLassert equality of independently produced
-   reserved fields. */
-Caml_inline reserved_t
-Reserved_mixed_block_scannable_wosize_native(mlsize_t sz, mlsize_t wosize)
+/* The reserved field for a block of [wosize] words which has a
+   scannable tag but no scannable word: a boxed vector or an unboxed
+   array, for instance. It uses the inline (01) format: every mask
+   bit is set, and only a block longer than the mask has a repeat (of
+   the mask's last bit). [Mixed_block_shape.inline_reserved] in the
+   compiler gives such a block the same reserved field. */
+Caml_inline reserved_t Reserved_unscannable_block(mlsize_t wosize)
 {
-  uintnat mask_all = Low_bits_mask(HEADER_SCAN_MASK_BITS);
   uintnat repeat = wosize > HEADER_SCAN_MASK_BITS ? 1 : 0;
-  CAMLassert(sz < HEADER_SCAN_MASK_BITS);
   return (reserved_t)
     (((uintnat)HEADER_FORMAT_INLINE
       << (HEADER_FORMAT_SHIFT - HEADER_SCAN_MASK_SHIFT))
      | (repeat << (HEADER_REPEAT_SHIFT - HEADER_SCAN_MASK_SHIFT))
-     | (mask_all & ~Low_bits_mask(sz)));
-}
-
-/* The reserved field for a block of [wosize] words which has a
-   scannable tag but no scannable word: a boxed vector or an unboxed
-   array, for instance. */
-Caml_inline reserved_t Reserved_unscannable_block(mlsize_t wosize)
-{
-  return Reserved_mixed_block_scannable_wosize_native(0, wosize);
+     | Low_bits_mask(HEADER_SCAN_MASK_BITS));
 }
 
 /* Bytecode doesn't represent mixed records as mixed blocks. They're
@@ -375,11 +365,11 @@ CAMLno_tsan_for_perf Caml_inline header_t Hd_val(value val)
 */
 
 /* oxcaml: We rename the size macros to [Allocated_...] so that we're
-   forced to think about whether C code needs to updated for mixed blocks, which
-   have separate notions of scannable size and total size of an object, even for
-   scannable tags. We call an object's size (including possibly non-scannable
-   fields) its "allocated" size to document the fact that you shouldn't scan
-   fields on the basis of this size alone.
+   forced to think about whether C code needs to updated for mixed blocks, in
+   which some words are unscannable even though the tag is scannable. We call
+   an object's size (including any unscannable words) its "allocated" size to
+   document the fact that you shouldn't scan fields on the basis of this size
+   alone.
  */
 
 #define Allocated_wosize_val(val) (Allocated_wosize_hd (Hd_val (val)))

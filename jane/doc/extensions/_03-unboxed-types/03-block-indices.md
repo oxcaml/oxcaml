@@ -139,10 +139,7 @@ let drop_last_to_y_axis (s : line Stack.t) =
 2. Indices cannot be taken to `[@@unboxed]` records,
    `[@@represent_as_float_array]` records, records that store `float`s flatly,
    or `private` records.
-3. Indices to some records containing both values and non-values, and occupying
-   over 2^12 bytes, cannot be created. See [Representation of block
-   indices](#representation-of-block-indices) for details.
-4. Indices to structures with non-default modalities are not supported.
+3. Indices to structures with non-default modalities are not supported.
    Specifically, the composition of modalities of the accesses of an `idx_imm`
    must have the identity modality, while the composition of modalities of the
    accesses of an `idx_mut` must have the modality
@@ -161,48 +158,43 @@ type b = #{ i : int64_u; a : a; s : string }
 type c = { mutable b : b; s : string }
 ```
 
-The record `c` presents an interesting problem for block indices: the fields of
-its contained unboxed records `a` and `b` are not actually contiguous at runtime
-when using the native code compiler. This problem is caused by the
-[mixed block representation](../intro#the-mixed-block-representation),
-which mandates that we reorder fields so that values come before unboxed types.
+The native code compiler and the bytecode compiler represent the record `c`
+in different ways, so block indices also have two different representations.
 
-While the layout of `c` has the shape
+In the native code compiler, the fields of the contained unboxed records `a`
+and `b` are stored in the block of `c`, in order (see the
+[mixed block representation](../intro#the-mixed-block-representation)).
+The layout of `c` has the shape
 `((b_i64, (a_string, a_i64), b_string), c_string)`,
-its representation on the native code compiler looks like this:
+and its representation looks like this:
 ```
-   a_string b_string c_string b_i64 a_i64
-b  ^^^^^^^^^^^^^^^^^          ^^^^^^^^^^^
-a  ^^^^^^^^                         ^^^^^
+   b_i64 a_string a_i64 b_string c_string
+b  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+a        ^^^^^^^^^^^^^^
 ```
 
-And in the bytecode compiler, unboxed records are actually boxed, and not
-reordered.
+Each unboxed record is contiguous, so a block index is the offset in bytes of
+the pointed-to payload from the start of the block.
 
-Acccordingly, block indices also have two different representations. In the
-native compiler, they are the offset into the block and the gap between the
-values and non-values of the pointed-to payload, both in bytes. In the
-bytecode compiler, block indices are represented as a sequence of field
-positions.
+In the bytecode compiler, unboxed records are actually boxed. Block indices are
+represented as a sequence of field positions.
 
 | Idx in `c` | Native repr. | Bytecode repr. |
 |------------|--------------|----------------|
-| `(.b)` | offset 0, gap 8 | { 0 } |
-| `(.s)` | offset 16, gap 0 | { 1 } |
-| `(.b.#i)` | offset 24, gap 0 | { 0; 0 } |
-| `(.b.#a)` | offset 0, gap 24 | { 0; 1 } |
-| `(.b.#s)` | offset 8, gap 0 | { 0; 2 } |
-| `(.b.#a.#s)` | offset 0, gap 0 | { 0; 1; 0 } |
-| `(.b.#a.#i)` | offset 32, gap 0 | { 0; 1; 1 } |
+| `(.b)` | offset 0 | { 0 } |
+| `(.s)` | offset 32 | { 1 } |
+| `(.b.#i)` | offset 0 | { 0; 0 } |
+| `(.b.#a)` | offset 8 | { 0; 1 } |
+| `(.b.#s)` | offset 24 | { 0; 2 } |
+| `(.b.#a.#s)` | offset 8 | { 0; 1; 0 } |
+| `(.b.#a.#i)` | offset 16 | { 0; 1; 1 } |
 
 
 In-memory representation:
-- In the native compiler, the offset and gap are packed into
-  a single `bits64`. There are two subcases:
-  * The index is to product containing both values and non-values. In this
-    case, the offset is the lower 52 bits and the gap is the upper 12 bits.
-  * The index is to all values/non-values. In this case, all 64 bits are used
-    for the offset.
+- In the native compiler, the offset is a single `bits64`. If the block starts
+  with a layout word, the offset counts it: an index to the first field of such
+  a block has offset 8. Deepening an index adds the offset of the sub-element
+  within the element.
 - In the bytecode compiler, the field positions are stored as tagged integers
   in single block with tag 0.
   * Unboxed record fields in the index into singleton unboxed records are
@@ -212,22 +204,3 @@ In-memory representation:
 While marshaling data should be consistent between bytecode and native, this
 case is safe because mixed blocks (the only `value`s that can contain `bits64`s)
 cannot be marshaled.
-
-For a visualization of the native representation of block indices, and the
-implementation of deepening, see below.
-
-## Native implementation of index deepening
-
-While from the perspective of the layout, deepening an index simply entails
-"moving to a subtree," deepening the native representation is more involved.
-Below, we show the different cases to consider. Note that:
-- The "left" and "right" of an element refers to the layout, *not* the native
-  representation.
-- `o1` and `g1` refer to the offset and gap of the index before deepening (light
-   orange), while `o2` and `g2` refer to the offset and gap of the index after
-   deepening (blue).
-
-<img src="/documentation/all_values_or_flats.png" width="600" height="auto" />
-<img src="/documentation/mixed_to_mixed.png" width="600" height="auto" />
-<img src="/documentation/mixed_to_all_values.png" width="600" height="auto" />
-<img src="/documentation/mixed_to_all_flats.png" width="600" height="auto" />

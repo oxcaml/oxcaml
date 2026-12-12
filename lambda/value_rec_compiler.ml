@@ -73,7 +73,11 @@ let update_lazy_prim =
 
 (** {1. Sizing} *)
 
-type mixed_block_size = { size : int; value_prefix_len : int }
+(* [layout] describes which words the GC scans, for
+   [caml_alloc_dummy_mixed]: the block's reserved header bits, then the scan
+   words of its layout block if it has one, each as 8 little-endian bytes.
+   It's empty when not compiling to native code. *)
+type mixed_block_size = { size : int; layout : string }
 
 (* Simple blocks *)
 type block_size =
@@ -178,9 +182,9 @@ let find_size_of_alloc_prim prim args =
     Some Lazy_block
   else if same_as alloc_mixed_record_prim then
     match args with
-    | [Lconst (Const_base (Const_int size));
-       Lconst (Const_base (Const_int value_prefix_len))] ->
-      Some (Mixed_block { size; value_prefix_len })
+    | [Lconst (Const_base (Const_int size)); Lconst (Const_immstring layout)]
+      ->
+      Some (Mixed_block { size; layout })
     | _ -> None
   else None
 
@@ -191,7 +195,7 @@ let non_native_block_size shape =
       Mixed_block_shape.of_mixed_block_elements shape
         ~print_locality:(fun ppf () -> Format.pp_print_string ppf "()")
     in
-    Mixed_block_shape.new_block_length shape
+    Mixed_block_shape.flattened_length shape
   else
     match singleton_product_shape_for_bytecode shape with
     | Some elements -> Array.length elements
@@ -199,13 +203,30 @@ let non_native_block_size shape =
 
 let compute_mixed_block_size shape =
   if Clflags.target_is_native () then
-    let bytes = Mixed_product_bytes.count (Product shape) in
-    let value_prefix_len = Mixed_product_bytes.value_prefix_len bytes in
-    let size = Mixed_product_bytes.size_in_words bytes in
-    { size; value_prefix_len }
+    let unscannable =
+      Mixed_block_shape.unscannable_words
+        (Mixed_block_shape.of_mixed_block_elements shape
+           ~print_locality:(fun ppf () -> Format.pp_print_string ppf "()"))
+    in
+    let size = Array.length unscannable in
+    let words =
+      if Mixed_block_shape.needs_layout_word ~unscannable
+      then
+        Nativeint.of_int Mixed_block_shape.external_reserved
+        :: Mixed_block_shape.layout_words ~unscannable
+      else
+        [ Nativeint.of_int
+            (Mixed_block_shape.inline_reserved
+               ~unscannable:(Array.get unscannable) ~wosize:size) ]
+    in
+    let layout = Bytes.create (8 * List.length words) in
+    List.iteri
+      (fun i word ->
+         Bytes.set_int64_le layout (8 * i) (Int64.of_nativeint word))
+      words;
+    { size; layout = Bytes.to_string layout }
   else
-    let size = non_native_block_size shape in
-    { size; value_prefix_len = size }
+    { size = non_native_block_size shape; layout = "" }
 
 let compute_static_size lam =
   let rec compute_expression_size env lam =
@@ -298,7 +319,7 @@ let compute_static_size lam =
      kept, so the block size includes all fields. *)
   and all_value_mixed_block_size shape =
     if Clflags.target_is_native () then
-      Mixed_product_bytes.value_prefix_len
+      Mixed_product_bytes.size_in_words
         (Mixed_product_bytes.count (Product shape))
     else non_native_block_size shape
   and uniform_block_size ~tag size =
@@ -1058,8 +1079,10 @@ let compile_alloc size =
       Lprim(Pccall alloc_lazy_prim,
             [Lambda.lambda_unit],
             no_loc)
-  | Mixed_block { size; value_prefix_len } ->
-    alloc alloc_mixed_record_prim [size; value_prefix_len]
+  | Mixed_block { size; layout } ->
+    Lprim (Pccall alloc_mixed_record_prim,
+           [Lambda.tagged_immediate size; Lconst (Const_immstring layout)],
+           no_loc)
 
 let compile_update size dummy newval =
   let prim, newval =

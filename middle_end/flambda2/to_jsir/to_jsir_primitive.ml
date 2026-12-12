@@ -334,10 +334,10 @@ let block_access_kind_exn (kind : Flambda_primitive.Block_access_kind.t) :
   match kind with
   | Values _ -> Non_float
   | Naked_floats _ -> Float
-  | Mixed { field_kind = Value_prefix _; _ } -> Non_float
+  | Mixed { field_kind = Value_field _; _ } -> Non_float
   | Mixed
       { field_kind =
-          Flat_suffix
+          Flat_field
             ( Naked_float | Naked_float32 | Naked_immediate | Naked_int8
             | Naked_int16 | Naked_int32 | Naked_int64 | Naked_nativeint );
         _
@@ -347,7 +347,7 @@ let block_access_kind_exn (kind : Flambda_primitive.Block_access_kind.t) :
     Non_float
   | Mixed
       { field_kind =
-          Flat_suffix (Naked_vec128 | Naked_vec256 | Naked_vec512 | Naked_mask);
+          Flat_field (Naked_vec128 | Naked_vec256 | Naked_vec512 | Naked_mask);
         _
       } ->
     raise Primitive_not_supported

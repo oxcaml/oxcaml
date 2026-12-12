@@ -32,9 +32,7 @@ module Fmt = Format_doc
 
 let errf fmt = Misc.fatal_errorf ("slambda eval: " ^^ fmt)
 
-type error =
-  | Block_index_gap_overflow_possible
-  | No_static_data of Compilation_unit.t
+type error = No_static_data of Compilation_unit.t
 
 exception Error of Location.t * error
 
@@ -1528,11 +1526,6 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
        else Punboxed_product_field (i, new_layouts))
   | Pmake_idx_mixed_field (old_shape, i, path) ->
     let new_shape = eval_mixed_block_shape env old_shape ~check_at:(Some loc) in
-    (* We check for gap overflow after static evaluation to account for layout-
-       polymorphic blocks, but this check covers non-lpoly blocks, too. *)
-    let counts = Mixed_product_bytes.Wrt_path.count_shape new_shape i path in
-    if Option.is_none (Mixed_product_bytes.Wrt_path.offset_and_gap counts)
-    then raise_error ~loc Block_index_gap_overflow_possible;
     dyn
       (if new_shape == old_shape
        then old_prim
@@ -2090,14 +2083,6 @@ let report_error_doc ppf = function
       "No compilation unit found in path for %a,@ but it is required for \
        static evaluation."
       Compilation_unit.print_as_inline_code cu
-  | Block_index_gap_overflow_possible ->
-    (* This message describes a more conservative rule than we enforce; see
-       [Mixed_product_bytes.Wrt_path.offset_and_gap]. *)
-    Fmt.fprintf ppf
-      "This block index cannot be created because it refers to values@ and \
-       non-values that are separated by 2^%d or more bytes in their@ block, or \
-       could be deepened to such an index."
-      (64 - Mixed_product_bytes.block_index_offset_bits)
 
 let () =
   Location.register_error_of_exn (function

@@ -433,8 +433,11 @@ type t1 = { a : string; }
 val b : unit -> (t1# iarray, string) idx_imm = <fun>
 |}]
 
-(****************)
-(* Illegal gaps *)
+(******************)
+(* Large products *)
+
+(* These were once rejected, when a mixed block's values were all laid out
+   before its non-values, and a block index encoded the gap between the two. *)
 
 type a = float#
 type b = #(a * a * a * a * a * a * a * a) (* 2^6 bytes *)
@@ -452,66 +455,47 @@ type si = { s : string; i : int64_u; }
 type r = { d : d; si : si#; }
 |}]
 
-(* A gap of 2^12 bytes is not allowed *)
-let bad_idx () = (.si)
+(* Values and non-values separated by 2^12 bytes *)
+let idx () = (.si)
 [%%expect{|
-Line 1, characters 17-22:
-1 | let bad_idx () = (.si)
-                     ^^^^^
-Error: This block index cannot be created because it refers to values
-       and non-values that are separated by 2^12 or more bytes in their
-       block, or could be deepened to such an index.
+val idx : unit -> (r, si#) idx_imm = <fun>
 |}]
 
-(* But we *can* construct a deeper, valid index *)
+(* A deeper index *)
 let f () = (.si.#s)
 [%%expect{|
 val f : unit -> (r, string) idx_imm = <fun>
 |}]
 
-(* A valid index that could be deepened to a gap of 2^16 bytes is not allowed *)
+(* An index that can be deepened *)
 type hold_r = { s: string; r : r# }
-let bad_idx () = (.r)
+let idx () = (.r)
 [%%expect{|
 type hold_r = { s : string; r : r#; }
-Line 2, characters 17-21:
-2 | let bad_idx () = (.r)
-                     ^^^^
-Error: This block index cannot be created because it refers to values
-       and non-values that are separated by 2^12 or more bytes in their
-       block, or could be deepened to such an index.
+val idx : unit -> (hold_r, r#) idx_imm = <fun>
 |}]
 
-(*************************************************************)
-(* Array element not reordering when it would be in a record *)
+(***********************************************************)
+(* Array elements with a non-value before a value *)
 
-(* CR layouts v8: these should be allowed once we reorder array elements *)
+(* These are laid out in an array just as they are in a record. *)
 
 type r = #{ a : int64_u; b : int }
-let bad_idx () : (_, r) idx_mut =
+let idx () : (_, r) idx_mut =
   Idx_mut.unsafe_create_into_array 0
 [%%expect{|
 type r = #{ a : int64_u; b : int; }
-Line 3, characters 2-36:
-3 |   Idx_mut.unsafe_create_into_array 0
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Block indices into arrays of unboxed products containing a
-       non-value before a value are not yet supported.
+val idx : unit -> (r array, r) idx_mut = <fun>
 |}]
 
 type r = { ii : #( int * int64_u) ; i : int }
-let bad_idx () =
+let idx () =
   (.idx_mut(Idx_mut.unsafe_create_into_array 0).#ii)
 [%%expect{|
 type r = { ii : #(int * int64_u); i : int; }
-Line 3, characters 12-46:
-3 |   (.idx_mut(Idx_mut.unsafe_create_into_array 0).#ii)
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Block indices into arrays of unboxed products containing a
-       non-value before a value are not yet supported.
+val idx : unit -> (r# array, #(int * int64_u)) idx_mut = <fun>
 |}]
 
-(* Note that this does work, though, as no reordering is needed *)
 type r = #{ a : int; b : int64_u }
 let idx_into_r_array () =
   (.idx_mut(Idx_mut.unsafe_create_into_array 0).#a)

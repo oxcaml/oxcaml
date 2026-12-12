@@ -904,7 +904,7 @@ val with_int : int = 42
 val with_unboxed_float : float = 42.5
 |}]
 
-(* Test scannable prefix length check for lpoly local modules. *)
+(* Test many value fields before a flat field, in lpoly local modules. *)
 type ('a : any) pair = #('a * 'a)
 type ('a : any) fields_256 = 'a pair pair pair pair pair pair pair pair
 [%%expect {|
@@ -912,7 +912,7 @@ type ('a : any) pair = #('a * 'a)
 type ('a : any) fields_256 = 'a pair pair pair pair pair pair pair pair
 |}]
 
-(* This module has many value fields before the flat suffix (more than were
+(* This module has many value fields before its flat field (more than were
    once allowed). *)
 let with_unboxed_float =
   let poly_ make_large_module x =

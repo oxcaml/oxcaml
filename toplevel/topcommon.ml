@@ -98,7 +98,7 @@ module type EVAL_BASE = sig
   val eval_ident: Ident.t -> Obj.t
 end
 
-(* Like [Obj.field], but handles field reordering in mixed modules.
+(* Like [Obj.field], but handles the layout of mixed modules.
    Returns [None] if the selected field is not a value, [Some field]
    otherwise. *)
 let mod_field obj (module_repr : Lambda.module_representation) pos =
@@ -112,16 +112,10 @@ let mod_field obj (module_repr : Lambda.module_representation) pos =
       Mixed_block_shape.of_mixed_block_elements shape
         ~print_locality:(fun ppf () -> Format.fprintf ppf "()")
     in
-    let new_pos =
-      match Mixed_block_shape.lookup_path_producing_new_indexes shape [pos] with
-      | [new_pos] -> Some new_pos
-      | _ -> None (* [pos] points to an unboxed product or void *)
-    in
-    Option.bind new_pos
-      (fun new_pos ->
-        if new_pos < Mixed_block_shape.value_prefix_len shape
-        then Some (Obj.field obj new_pos)
-        else None (* [pos] points to an unboxed singleton *))
+    match Mixed_block_shape.Field_for_printing.of_shape shape ~index:pos with
+    | Singleton { element = Value _; offset_in_words } ->
+      Some (Obj.field obj offset_in_words)
+    | Singleton _ | Unboxed_product | Void -> None
 
 module MakeEvalPrinter (E: EVAL_BASE) = struct
 

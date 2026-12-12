@@ -1,7 +1,7 @@
 (* See [jane/doc/extensions/_03-unboxed-types/03-block-indices.md] *)
 type t =
   | Bytecode of { path : int list }
-  | Native of { offset : int; gap : int }
+  | Native of { offset : int }
 
 external magic_box_bits64 : ('a : bits64) 'b . 'a -> 'b =
   "%box_int64"
@@ -15,15 +15,7 @@ let of_idx idx =
     Bytecode { path }
   | Native ->
     let i : int64 = magic_box_bits64 idx in
-    let offset =
-      Int64.(logand (sub (shift_left one 48) one)) i
-      |> Int64.to_int
-    in
-    let gap =
-      Int64.shift_right i 48
-      |> Int64.to_int
-    in
-    Native { offset; gap }
+    Native { offset = Int64.to_int i }
   | Other _ ->
     failwith "unsupported backend"
 
@@ -34,14 +26,13 @@ let equal t1 t2 =
   match t1, t2 with
   | Bytecode { path = path1 }, Bytecode { path = path2 } ->
     List.equal Int.equal path1 path2
-  | Native { gap = gap1; offset = offset1 },
-    Native { gap = gap2; offset = offset2 } ->
-    Int.equal gap1 gap2 && Int.equal offset1 offset2
+  | Native { offset = offset1 }, Native { offset = offset2 } ->
+    Int.equal offset1 offset2
   | Bytecode _, Native _ | Native _, Bytecode _ -> assert false
 
 let debug_string = function
   | Bytecode { path } ->
     Printf.sprintf "{ %s }"
       (String.concat "; " (List.map Int.to_string path))
-  | Native { offset; gap } ->
-    Printf.sprintf "offset %d; gap %d" offset gap
+  | Native { offset } ->
+    Printf.sprintf "offset %d" offset

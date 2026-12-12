@@ -1,4 +1,4 @@
-== Mixed record (no reordering) ==
+== Mixed record (value field first) ==
 t.atomic: 42
 t.nonatomic: 13
 set t.atomic <- 43
@@ -7,7 +7,7 @@ t.nonatomic: 13
 set t.nonatomic <- 14
 t.atomic: 43
 t.nonatomic: 14
-== Mixed record (reordering) ==
+== Mixed record (flat field first) ==
 t.atomic: 42
 t.nonatomic: 13
 set t.atomic <- 43
@@ -16,7 +16,7 @@ t.nonatomic: 13
 set t.nonatomic <- 14
 t.atomic: 43
 t.nonatomic: 14
-== Mixed inline record (no reordering) ==
+== Mixed inline record (value field first) ==
 t.atomic: 42
 t.nonatomic: 13
 set t.atomic <- 43
@@ -25,7 +25,7 @@ t.nonatomic: 13
 set t.nonatomic <- 14
 t.atomic: 43
 t.nonatomic: 14
-== Mixed inline record (reordering) ==
+== Mixed inline record (flat field first) ==
 t.atomic: 42
 t.nonatomic: 13
 set t.atomic <- 43
@@ -34,7 +34,7 @@ t.nonatomic: 13
 set t.nonatomic <- 14
 t.atomic: 43
 t.nonatomic: 14
-== Mixed record with non-immediate (no reordering) ==
+== Mixed record with non-immediate (value field first) ==
 t.atomic: hello
 t.nonatomic: 13
 set t.atomic <- "world"
@@ -43,7 +43,7 @@ t.nonatomic: 13
 set t.nonatomic <- 14
 t.atomic: world
 t.nonatomic: 14
-== Mixed record with non-immediate (reordering) ==
+== Mixed record with non-immediate (flat field first) ==
 t.atomic: hello
 t.nonatomic: 13
 set t.atomic <- "world"
@@ -52,7 +52,7 @@ t.nonatomic: 13
 set t.nonatomic <- 14
 t.atomic: world
 t.nonatomic: 14
-== Mixed record (sandwiched non-value field) ==
+== Mixed record (sandwiched flat field) ==
 t.atomic1: 42
 t.nonatomic: 13
 t.atomic2: hello

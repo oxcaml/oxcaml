@@ -493,42 +493,40 @@ let set_flat_void (r : unit# large_record) =
 val set_flat_void : unit# large_record -> unit# large_record = <fun>
 |}]
 
-type ('a : any) gap_record =
+type ('a : any) pad_record =
   { padding : 'a fields_256 pair; target : #(string * float#) }
 [%%expect{|
-type ('a : any) gap_record = {
+type ('a : any) pad_record = {
   padding : 'a fields_256 pair;
   target : #(string * float#);
 }
 |}]
 
-(* [float#] padding creates a gap that is too large to store in a block index. *)
-let float_index () : (float# gap_record, #(string * float#)) idx_imm =
+(* An index past 2^12 bytes of [float#] padding. This was once rejected, when a
+   mixed block's values were all laid out before its non-values and a block
+   index encoded the gap between the two. *)
+let float_index () : (float# pad_record, #(string * float#)) idx_imm =
   let poly_ target_index () = (.target) in
   target_index ()
 [%%expect{|
-Line 2, characters 30-39:
-2 |   let poly_ target_index () = (.target) in
-                                  ^^^^^^^^^
-Error: This block index cannot be created because it refers to values
-       and non-values that are separated by 2^12 or more bytes in their
-       block, or could be deepened to such an index.
+val float_index : unit -> (float# pad_record, #(string * float#)) idx_imm =
+  <fun>
 |}]
 
-(* [void] padding creates no such gap. *)
-let void_index () : (unit# gap_record, #(string * float#)) idx_imm =
+(* [void] padding takes no space. *)
+let void_index () : (unit# pad_record, #(string * float#)) idx_imm =
   let poly_ target_index () = (.target) in
   target_index ()
 [%%expect{|
-val void_index : unit -> (unit# gap_record, #(string * float#)) idx_imm =
+val void_index : unit -> (unit# pad_record, #(string * float#)) idx_imm =
   <fun>
 |}]
 
 
 (* test printing of polymorphic record/variant types *)
 
-(* [y] precedes the scannable [x], so the native block reorders its fields and
-   this exercises the mixed-block printer's remapping. *)
+(* [y] precedes the scannable [x], so this exercises the mixed-block printer on
+   a block whose first field can be flat. *)
 type ('a : any) record_for_printing = { y : 'a ; x : int }
 
 let print_record =
