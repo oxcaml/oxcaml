@@ -24,14 +24,12 @@ let code loopify(never) size(7) newer_version_of(create_1)
   goto ret (Pmakeblock)
 in
 let $create_2 = closure create_1_1 @create &toplevel in
-(let Pmakeblock_0 = 0 in
- let `*match*` = Pmakeblock_0 in
- let prim = %is_int (`*match*`) in
- switch prim
-   | 0 -> k1
-   | 1 -> k
-   where k1 =
-     invalid)
+let $. = Block 0 (0, $send_1, $create_2) in
+let Pmakeblock_0 = 0 in
+let `*match*` = Pmakeblock_0 in
+let prim = %is_int (`*match*`) in
+switch prim
+  | 0 -> k
+  | 1 -> ret ($.)
   where k =
-    let $. = Block 0 (0, $send_1, $create_2) in
-    goto ret ($.)
+    invalid

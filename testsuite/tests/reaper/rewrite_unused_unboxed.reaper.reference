@@ -28,9 +28,7 @@ let code inline(never) loopify(never) size(6)
       goto ret
 in
 let $Make_3 = closure Make_2_1 @Make &toplevel in
-apply direct(Make_2_1 &toplevel) ($Make_3 : _ -> unit) ($Pmakeblock_0) -> k1
-  where k1 =
-    goto k
+let $. = Block 0 ($print_int_1) in
+apply direct(Make_2_1 &toplevel) ($Make_3 : _ -> unit) ($Pmakeblock_0) -> k
   where k =
-    let $. = Block 0 ($print_int_1) in
     goto ret ($.)

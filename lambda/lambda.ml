@@ -3521,12 +3521,16 @@ let constant_layout: constant -> layout = function
   | Const_int64 _ -> non_null_value (Pboxedintval Boxed_int64)
   | Const_nativeint _ -> non_null_value (Pboxedintval Boxed_nativeint)
   | Const_untagged_int _ -> Punboxed_or_untagged_integer Untagged_int
-  | Const_untagged_int8 _ | Const_untagged_char _ ->
+  | Const_untagged_int8 _ | Const_untagged_uint8 _ | Const_untagged_char _ ->
     Punboxed_or_untagged_integer Untagged_int8
-  | Const_untagged_int16 _ -> Punboxed_or_untagged_integer Untagged_int16
-  | Const_unboxed_int32 _ -> Punboxed_or_untagged_integer Unboxed_int32
-  | Const_unboxed_int64 _ -> Punboxed_or_untagged_integer Unboxed_int64
-  | Const_unboxed_nativeint _ -> Punboxed_or_untagged_integer Unboxed_nativeint
+  | Const_untagged_int16 _ | Const_untagged_uint16 _ ->
+    Punboxed_or_untagged_integer Untagged_int16
+  | Const_unboxed_int32 _ | Const_unboxed_uint32 _ ->
+    Punboxed_or_untagged_integer Unboxed_int32
+  | Const_unboxed_int64 _ | Const_unboxed_uint64 _ ->
+    Punboxed_or_untagged_integer Unboxed_int64
+  | Const_unboxed_nativeint _ | Const_unboxed_unativeint _ ->
+    Punboxed_or_untagged_integer Unboxed_nativeint
   | Const_float _ -> non_null_value (Pboxedfloatval Boxed_float64)
   | Const_float32 _ -> non_null_value (Pboxedfloatval Boxed_float32)
   | Const_unboxed_float _ -> Punboxed_float Unboxed_float64
@@ -3582,9 +3586,9 @@ let layout_of_extern_repr : extern_repr -> _ = function
   | Raw_pointer ->
     layout_of_const_sort Jkind.Sort.Const.(product [scannable; bits64])
 
-let extern_repr_involves_unboxed_products extern_repr =
+let extern_repr_involves_unboxed_products_or_void extern_repr =
   match extern_repr with
-  | Same_as_ocaml_repr (Product _)
+  | Same_as_ocaml_repr (Product _ | Base Void)
   | Unpacked_product _ ->
     true
   | Same_as_ocaml_repr (Base _)
@@ -3593,9 +3597,11 @@ let extern_repr_involves_unboxed_products extern_repr =
   | Unboxed_or_untagged_integer _ | Raw_pointer ->
     false
   | Same_as_ocaml_repr (Univar _) ->
-    Misc.fatal_error "extern_repr_involves_unboxed_products: unexpected univar"
+    Misc.fatal_error
+      "extern_repr_involves_unboxed_products_or_void: unexpected univar"
   | Same_as_ocaml_repr (Genvar _) ->
-    Misc.fatal_error "extern_repr_involves_unboxed_products: unexpected genvar"
+    Misc.fatal_error
+      "extern_repr_involves_unboxed_products_or_void: unexpected genvar"
 
 let strip_locality_mode shape =
   let rec strip_elt elt =

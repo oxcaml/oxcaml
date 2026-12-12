@@ -1433,7 +1433,8 @@ module Int_literal_converter = struct
     let lower_limit, upper_limit =
       if parse_signedness str
       then min_int, max_int
-      else -max_uint, max_uint
+      else if str.[0] = '-' then -max_uint, 0
+      else 0, max_uint
     in
     if i < lower_limit || i > upper_limit
     then failwith "small int overflow";

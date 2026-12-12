@@ -801,7 +801,7 @@ val layout_of_extern_repr : extern_repr -> layout
 
 val element_layout_of_array_kind : array_kind -> layout
 
-val extern_repr_involves_unboxed_products : extern_repr -> bool
+val extern_repr_involves_unboxed_products_or_void : extern_repr -> bool
 
 val strip_locality_mode :
   mixed_block_shape_with_locality_mode -> mixed_block_shape

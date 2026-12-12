@@ -41,30 +41,28 @@ let $const_block_3 = Block 0 ($immstring_2, 27, 11) in
 let $Pmakeblock_4 =
   Block 0 ($`*predef*`.caml_exn_Assert_failure, $const_block_3)
 in
+let $. = Block 0 (0) in
 (let Popaque = %opaque (1) in
  let untagged = %untag_imm (Popaque) in
  switch untagged
-   | 0 -> k1 (1i)
-   | 1 -> k1 (0i))
-  where k1 (tag : imm) =
+   | 0 -> k (1i)
+   | 1 -> k (0i))
+  where k (tag : imm) =
     ((let Popaque = %opaque (1) in
       let untagged = %untag_imm (Popaque) in
       switch untagged
-        | 0 -> k1 (1i)
-        | 1 -> k1 (0i))
-       where k1 (tag_1 : imm) =
+        | 0 -> k (1i)
+        | 1 -> k (0i))
+       where k (tag_1 : imm) =
          (switch tag
-            | 0 -> k1
-            | 1 -> k2
-            where k2 =
-              switch tag_1
-                | 0 -> exn pop(regular exn) ($Pmakeblock_4)
-                | 1 -> k
+            | 0 -> k
+            | 1 -> k1
             where k1 =
               switch tag_1
-                | 0 -> k
+                | 0 -> exn pop(regular exn) ($Pmakeblock_4)
+                | 1 -> ret ($.)
+            where k =
+              switch tag_1
+                | 0 -> ret ($.)
                 | 1 -> exn pop(regular exn) ($Pmakeblock_4)))
-  where k =
-    let $. = Block 0 (0) in
-    goto ret ($.)
 |}]

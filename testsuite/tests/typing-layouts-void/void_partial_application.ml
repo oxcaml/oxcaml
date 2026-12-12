@@ -2,7 +2,7 @@
  flambda2;
  { bytecode; }
  { native; }
- (* Disabled on JSIR due to known issue with nullary arguments *)
+ { jsir; }
 *)
 
 type void : void mod everything

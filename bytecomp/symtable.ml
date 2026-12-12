@@ -226,15 +226,20 @@ let rec transl_const = function
   | Const_base(Const_float f)
   | Const_base(Const_unboxed_float f) -> Obj.repr (float_of_string f)
   | Const_base(Const_int8 i)
-  | Const_base(Const_untagged_int8 i) -> Obj.repr (Numbers.Int8.to_int i)
+  | Const_base(Const_untagged_int8 i)
+  | Const_base(Const_untagged_uint8 i) -> Obj.repr (Numbers.Int8.to_int i)
   | Const_base(Const_int16 i)
-  | Const_base(Const_untagged_int16 i) -> Obj.repr (Numbers.Int16.to_int i)
+  | Const_base(Const_untagged_int16 i)
+  | Const_base(Const_untagged_uint16 i) -> Obj.repr (Numbers.Int16.to_int i)
   | Const_base(Const_int32 i)
-  | Const_base(Const_unboxed_int32 i) -> Obj.repr i
+  | Const_base(Const_unboxed_int32 i)
+  | Const_base(Const_unboxed_uint32 i) -> Obj.repr i
   | Const_base(Const_int64 i)
-  | Const_base(Const_unboxed_int64 i) -> Obj.repr i
+  | Const_base(Const_unboxed_int64 i)
+  | Const_base(Const_unboxed_uint64 i) -> Obj.repr i
   | Const_base(Const_nativeint i)
-  | Const_base(Const_unboxed_nativeint i) ->
+  | Const_base(Const_unboxed_nativeint i)
+  | Const_base(Const_unboxed_unativeint i) ->
       Obj.repr (Int64.to_nativeint (Targetint.to_int64 i))
   | Const_immstring s -> Obj.repr s
   | Const_block(tag, fields) ->
