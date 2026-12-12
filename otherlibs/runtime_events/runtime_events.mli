@@ -72,13 +72,14 @@ Triggering of a minor collection during memprof young sampling.
 *)
 | EV_C_MINOR_PROMOTED
 (**
-Total {b bytes} promoted from the minor heap to the major in the last
-minor collection.
+Total {b bytes} promoted from the minor heap of this Domain to the major heap
+in the last minor collection.
 @since 5.0
 *)
 | EV_C_MINOR_ALLOCATED
 (**
-Total {b bytes} allocated in the minor heap in the last minor collection.
+Total {b bytes} allocated in the minor heap of this Domain in the
+last minor collection.
 @since 5.0
 *)
 | EV_C_REQUEST_MAJOR_ALLOC_SHR
@@ -112,16 +113,16 @@ Triggering of a minor collection due to dependent table reallocation.
 @since 5.4 *)
 | EV_C_MAJOR_HEAP_POOL_WORDS
 (**
-Total words in a Domain's major heap pools. This is the sum of unallocated and
-live words in each pool.
+Total {b words} in a Domain's major heap pools. This is the sum of
+unallocated and live words in each pool.
 @since 5.1 *)
 | EV_C_MAJOR_HEAP_POOL_LIVE_WORDS
 (**
-Current live words in a Domain's major heap pools.
+Current live {b words} in a Domain's major heap pools.
 @since 5.1 *)
 | EV_C_MAJOR_HEAP_LARGE_WORDS
 (**
-Total words of a Domain's major heap large allocations.
+Total {b words} of a Domain's major heap large allocations.
 A large allocation is an allocation larger than the largest sized pool.
 @since 5.1 *)
 | EV_C_MAJOR_HEAP_POOL_FRAG_WORDS
@@ -201,6 +202,40 @@ ended. Only emitted if non-zero.
 Words of ephemeron sweeping work performed in the major slice that just
 ended. Only emitted if non-zero.
 @since 5.5 *)
+| EV_C_MINOR_ALLOCATED_WORDS
+(**
+Total {b words} allocated in the minor heap of this Domain in the
+last minor collection.
+@since 5.5
+*)
+| EV_C_MINOR_PROMOTED_WORDS
+(**
+Total {b words} promoted from the minor heap of this Domain to the major heap
+in the last minor collection.
+@since 5.5
+*)
+| EV_C_MAJOR_DIRECT_ALLOCATED_WORDS
+(**
+Direct allocations to the major heap of this Domain in {b words}, since the
+last major slice. This excludes words promoted from the minor heap, which are
+counted in EV_C_MAJOR_SLICE_ALLOC_WORDS.
+@since 5.6
+*)
+| EV_C_MAJOR_SUSPENDED_ALLOCATED_WORDS
+(**
+Allocations of this Domain in {b words} that were suspended during a GC
+ramp-up phase, since the last major slice. The major slice paces against
+EV_C_MAJOR_SLICE_ALLOC_WORDS less this counter plus
+EV_C_MAJOR_RESUMED_ALLOCATED_WORDS. Zero outside a ramp-up phase.
+@since 5.6
+*)
+| EV_C_MAJOR_RESUMED_ALLOCATED_WORDS
+(**
+Allocations of this Domain in {b words} returned by Gc.ramp_down since the
+last major slice. Work suspended during a ramp-up phase and never resumed is
+never collected against.
+@since 5.6
+*)
 
 (** The type for span events emitted by the runtime. *)
 type runtime_phase =
@@ -475,6 +510,12 @@ Event spanning a domain cleaning ephemerons at the end of a minor collection.
 @since 5.4
 *)
 | EV_MINOR_DEPENDENT
+| EV_EXPLICIT_GC_RAMP_UP
+(**
+Event spanning a call to Gc.ramp_up, during which the major slice suspends the
+collection work that new allocations would otherwise incur.
+@since 5.6
+*)
 
 (** Lifecycle events for Runtime_events and domains. *)
 type lifecycle =
@@ -502,12 +543,13 @@ Event indicating that the Runtime_events ring buffer has been resumed.
 | EV_FORK_PARENT
 (**
 Event indicating that a fork has occurred and the current domain is the parent.
-Includes the PID of the child as an argument.
+Includes the PID of the child as an argument. Emitted by [Unix.fork].
 @since 5.0
 *)
 | EV_FORK_CHILD
 (**
 Event indicating that a fork has occurred and the current domain is the child.
+Emitted by [Unix.fork].
 @since 5.0
 *)
 | EV_DOMAIN_SPAWN
@@ -521,6 +563,14 @@ new domain as an argument.
 Event indicating that a domain has terminated. Includes the PID of the domain
 as an argument.
 @since 5.0
+*)
+| EV_PROCESS_CREATE
+(**
+Event indicating that a child process has been created. Includes the PID of the
+new process as an argument. Emitted when the Unix library creates a process, by
+[Unix.create_process], [Unix.create_process_env], [Unix.system] and the
+[Unix.open_process] functions.
+@since 5.6
 *)
 
 val lifecycle_name : lifecycle -> string
@@ -569,13 +619,22 @@ module Type : sig
       written. The decoder gets a slice of the buffer of specified length, and
       returns the decoded value.
 
-      The maximum value length is 1024 bytes. *)
+      The maximum value length is 1024 bytes.
+
+      @raise Invalid_argument when the event is written, if [encode] returns
+      a negative length or one above the maximum.
+
+      @before 5.6 {!Invalid_argument} was not raised *)
 end
 
 module User : sig
   (** User events is a way for libraries to provide runtime events that can be
       consumed by other tools. These events can carry known data types or custom
-      values. The current maximum number of user events is 8192. *)
+      values. The current maximum number of user events is 8192.
+
+      A consumer registers each user event that it reads, so those events
+      count towards the maximum. Once a consumer has reached the maximum,
+      [read_poll] skips the events whose names are not yet registered. *)
 
   type tag = ..
   (** The type for a user event tag. Tags are used to discriminate between
@@ -590,7 +649,12 @@ module User : sig
       carrying a [tag] and values of type [ty]. *)
 
   val write : 'value t -> 'value -> unit
-  (** [write t v] emits value [v] for event [t]. *)
+  (** [write t v] emits value [v] for event [t].
+
+      @raise Invalid_argument if the encoder registered for [t] returns a
+      length outside the bounds documented for [Type.register].
+
+      @before 5.6 {!Invalid_argument} was not raised *)
 
   val name : _ t -> string
   (** [name t] is the unique identifying name of event [t]. *)
@@ -672,12 +736,32 @@ val create_cursor : (string * int) option -> cursor
    [path_pid] is None then a cursor is created for the current process.
    Otherwise the pair contains a string [path] to the directory that contains
    the [pid].events file and int [pid] for the runtime_events of an
-   external process to monitor. *)
+   external process to monitor.
+
+   Cursors use memory mappings, and thus share the same limitations as
+   {!val:Unix.map_file}: a SIGBUS could be raised if the file is shrunk
+   while {!val:read_poll} is running.
+   This is true even when [path_pid] is [None]: a file is still mapped.
+*)
 
 val free_cursor : cursor -> unit
-(** Free a previously created runtime_events cursor. *)
+(** Free a previously created runtime_events cursor.
+
+    @raise Failure if [cursor] has already been freed, or if
+    {!val:read_poll} is running on [cursor] (in a callback, or in another
+    domain).
+*)
 
 val read_poll : cursor -> Callbacks.t -> int option -> int
 (** [read_poll cursor callbacks max_option] calls the corresponding functions
     on [callbacks] for up to [max_option] events read off [cursor]'s
-    runtime_events and returns the number of events read. *)
+    runtime_events and returns the number of events read.
+
+    When [max_option] is [None] there is no limit on the number of events
+    processed.
+    When it is [Some 0] it only checks the [cursor]
+    (older versions of OCaml used to treat [Some 0] as [None]).
+
+    @raise Invalid_argument when [max_option] is [Some negative_value]
+    @raise Failure on ring corruption or incorrect use of the [cursor]
+*)
