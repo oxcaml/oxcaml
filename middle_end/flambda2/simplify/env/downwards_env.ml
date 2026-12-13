@@ -97,7 +97,12 @@ type source_context =
     disable_inlining : Disable_inlining.t;
     disable_partial_application_stub_generation : bool;
     inlining_state : Inlining_state.t;
-    inlining_history_tracker : Inlining_history.Tracker.t
+    inlining_history_tracker : Inlining_history.Tracker.t;
+    fdo_unspecialized_copies : Fdo_counter.t Code_id.Map.t
+        (* Counters in specialized code get rewritten while they get simplified.
+           These copies might themselves get inlined during simplification. This
+           field allows us to look up what rewriting is to be done for such
+           counters. *)
   }
 
 (* The "delayed rewrites" contain the part of the source context that apply
@@ -108,6 +113,16 @@ and delayed_rewrites =
   { inlined_attribute_to_forward :
       (Inlined_attribute.t * forwarded_from:Inlined_debuginfo.t) option;
     inlined_debuginfo : Inlined_debuginfo.t;
+    fdo_inlined_at : Fdo_counter.t option;
+        (* While simplifying an inlined body, this is the FDO counter of the
+           inlined call. Counters in an inlined body get this appended to their
+           inlining context. We assume at most one inlining is in effect (since
+           we don't support classic mode.) *)
+    fdo_copied_at : Fdo_counter.t option;
+        (* FDO needs to rename the counters of specialized code due to inlining.
+           This field is the counter of the inlined call that led to said
+           specialisation. Note that this is separate from [fdo_inlined_at]
+           above because the copy is not itself inlined. *)
     lifted_continuations : lifted_continuations
   }
 
@@ -204,6 +219,8 @@ let no_lifted_continuations =
 
 let no_delayed_rewrites =
   { inlined_debuginfo = Inlined_debuginfo.none;
+    fdo_inlined_at = None;
+    fdo_copied_at = None;
     lifted_continuations = no_lifted_continuations;
     inlined_attribute_to_forward = None
   }
@@ -223,13 +240,16 @@ let print ppf
       source_context =
         { delayed_rewrites =
             { inlined_debuginfo;
+              fdo_inlined_at = _;
+              fdo_copied_at = _;
               inlined_attribute_to_forward;
               lifted_continuations = _
             };
           disable_inlining;
           disable_partial_application_stub_generation;
           inlining_state;
-          inlining_history_tracker = _
+          inlining_history_tracker = _;
+          fdo_unspecialized_copies = _
         };
       continuation_context =
         { specialization_cost;
@@ -331,6 +351,8 @@ let create ~ppf_dump ~round ~machine_width ~(resolver : resolver)
   let source_context =
     { delayed_rewrites =
         { inlined_debuginfo = Inlined_debuginfo.none;
+          fdo_inlined_at = None;
+          fdo_copied_at = None;
           inlined_attribute_to_forward = None;
           lifted_continuations = no_lifted_continuations
         };
@@ -338,7 +360,8 @@ let create ~ppf_dump ~round ~machine_width ~(resolver : resolver)
       disable_partial_application_stub_generation = false;
       inlining_state = Inlining_state.default ~round;
       inlining_history_tracker =
-        Inlining_history.Tracker.empty (Current_unit.get_cu_exn ())
+        Inlining_history.Tracker.empty (Current_unit.get_cu_exn ());
+      fdo_unspecialized_copies = Code_id.Map.empty
     }
   in
   let typing_env = TE.create ~machine_width ~resolver in
@@ -447,11 +470,12 @@ let enter_set_of_closures
       continuation_context = _;
       typing_env;
       source_context =
-        { delayed_rewrites = _;
+        { delayed_rewrites = { fdo_inlined_at; fdo_copied_at; _ };
           disable_inlining;
           disable_partial_application_stub_generation;
           inlining_state;
-          inlining_history_tracker
+          inlining_history_tracker;
+          fdo_unspecialized_copies
         };
       runtime_context = _;
       variables_defined_at_toplevel;
@@ -470,11 +494,20 @@ let enter_set_of_closures
     runtime_context = { at_unit_toplevel = false; is_cold = false };
     typing_env = TE.closure_env typing_env;
     source_context =
-      { delayed_rewrites = no_delayed_rewrites;
+      { delayed_rewrites =
+          { no_delayed_rewrites with
+            fdo_copied_at =
+              (match fdo_inlined_at with
+              | Some _ ->
+                fdo_inlined_at
+                (* The set of closures is specialized with this inlining. *)
+              | None -> fdo_copied_at (* Propagate from parent. *))
+          };
         disable_inlining;
         disable_partial_application_stub_generation;
         inlining_state;
-        inlining_history_tracker
+        inlining_history_tracker;
+        fdo_unspecialized_copies
       };
     variables_defined_at_toplevel;
     cse = CSE.empty;
@@ -790,6 +823,29 @@ let merge_inlined_debuginfo_and_forward_inlined_attribute t ~from_apply_expr
 let add_inlined_debuginfo t dbg =
   Inlined_debuginfo.rewrite (delayed_rewrites t).inlined_debuginfo dbg
 
+let rewrite_fdo_counter t counter =
+  let { fdo_inlined_at; fdo_copied_at; _ } = delayed_rewrites t in
+  let counter =
+    Option.fold fdo_copied_at ~none:counter ~some:(fun at ->
+        Fdo_counter.specialize counter ~at)
+  in
+  Option.fold fdo_inlined_at ~none:counter ~some:(fun at ->
+      Fdo_counter.inline counter ~at)
+
+let rewrite_fdo_annotation t annotation =
+  Fdo_annotation.map (rewrite_fdo_counter t) annotation
+
+let add_fdo_unspecialized_copy t code_id =
+  match (delayed_rewrites t).fdo_copied_at with
+  | None -> t
+  | Some copied_at ->
+    map_source_context t (fun source_context ->
+        { source_context with
+          fdo_unspecialized_copies =
+            Code_id.Map.add code_id copied_at
+              source_context.fdo_unspecialized_copies
+        })
+
 let enter_inlined_apply ~called_code ~apply ~was_inline_always t =
   let arguments =
     let arguments = Inlining_state.arguments t.source_context.inlining_state in
@@ -836,6 +892,13 @@ let enter_inlined_apply ~called_code ~apply ~was_inline_always t =
         delayed_rewrites =
           { t.source_context.delayed_rewrites with
             inlined_debuginfo;
+            fdo_inlined_at = Apply.callsite_counter apply;
+            fdo_copied_at =
+              (* The code is already completely simplified (so the counters are
+                 rewritten) except for the case when we inline code from the set
+                 of closures currently being simplified. *)
+              Code_id.Map.find_opt (Code.code_id called_code)
+                t.source_context.fdo_unspecialized_copies;
             inlined_attribute_to_forward
           };
         inlining_state;

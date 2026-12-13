@@ -488,6 +488,13 @@ let simplify_function0 context ~outer_dacc ~original_dbg ~dbg function_slot_opt
   in
   let code_const, new_code =
     let cold = Code.cold code || body_is_cold in
+    let fdo_entry_annotation =
+      let entry_annotation = Code.fdo_entry_annotation code in
+      Fdo_annotation.With_body_hash.with_annotation entry_annotation
+        (DE.rewrite_fdo_annotation
+           (DA.denv dacc_at_function_entry)
+           (Fdo_annotation.With_body_hash.annotation entry_annotation))
+    in
     Rebuilt_static_const.create_code
       (DA.are_rebuilding_terms dacc_after_body)
       code_id ~params_and_body ~free_names_of_params_and_body:free_names_of_code
@@ -501,8 +508,7 @@ let simplify_function0 context ~outer_dacc ~original_dbg ~dbg function_slot_opt
       ~regalloc_attribute:(Code.regalloc_attribute code)
       ~regalloc_param_attribute:(Code.regalloc_param_attribute code)
       ~cold ~is_a_functor ~is_opaque ~recursive ~cost_metrics
-      ~inlining_arguments ~dbg
-      ~fdo_entry_annotation:(Code.fdo_entry_annotation code)
+      ~inlining_arguments ~dbg ~fdo_entry_annotation
       ~is_tupled:(Code.is_tupled code) ~is_my_closure_used ~inlining_decision
       ~absolute_history ~relative_history ~loopify
   in
@@ -569,7 +575,7 @@ let simplify_function context ~outer_dacc function_slot code_id
            || C.stub_can_be_simplified (DA.denv outer_dacc) ->
       let original_dbg = Code.dbg code in
       let dbg = DE.add_inlined_debuginfo (DA.denv outer_dacc) original_dbg in
-      let rec run ~outer_dacc ~code count =
+      let rec run context ~outer_dacc ~code count =
         let { code_id; code = new_code; outer_dacc; should_resimplify } =
           simplify_function0 context ~outer_dacc ~original_dbg ~dbg
             (Some function_slot) code_id code
@@ -592,12 +598,15 @@ let simplify_function context ~outer_dacc function_slot code_id
               Flambda_colours.each_file Flambda_colours.pop Code_id.print
               code_id Code.print new_code;
           if should_resimplify && count < max_function_simplify_run
-          then run ~outer_dacc ~code:new_code (count + 1)
+          then
+            run
+              (C.for_resimplification context)
+              ~outer_dacc ~code:new_code (count + 1)
           else
             let outer_dacc = introduce_code outer_dacc code_id new_code_const in
             code_id, outer_dacc
       in
-      run ~outer_dacc ~code 0
+      run context ~outer_dacc ~code 0
     | Code_present _ | Metadata_only _ ->
       (* No new code ID is created in this case: there is no function body to be
          simplified and all other code metadata will remain the same. *)
