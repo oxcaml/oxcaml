@@ -98,7 +98,7 @@ module Persistent_signature : sig
 
   (** Function used to load a persistent signature. The default is to load
       the .cmi file from the location recorded on [unit_name], if any and
-      if [-use-persistent-deps] is set (raising
+      unless [-ignore-persistent-deps] is set (raising
       [Error (Recorded_cmi_unavailable _)] when that fails), and otherwise to
       look for it in the load path. This function can be
       overridden to load it from memory, for instance to build a
