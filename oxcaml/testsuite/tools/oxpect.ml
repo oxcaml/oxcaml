@@ -360,6 +360,8 @@ let run filename =
   Misc.Style.(set_styles { (get_styles ()) with
     inline_code = { ansi = []; text_open = {|"|}; text_close = {|"|} } });
   let file = ref (File.empty ()) in
+  (* Whether the test was parsed, and its compilation unit type-checked *)
+  let parsed = ref false and typed = ref false in
   Compiler_hooks.register Parse_tree_impl (fun ss ->
     (* Locations in items have no file name (see [instrument]); the source
        is quoted from [original]. *)
@@ -369,6 +371,7 @@ let run filename =
     (* Keep any errors that arose before parsing *)
     File.copy_all new_file !file;
     file := new_file;
+    parsed := true;
     ss);
 
   let reporter : Location.report_printer =
@@ -392,6 +395,7 @@ let run filename =
   Location.report_printer := (fun () -> Location.reset (); reporter);
   Compiler_hooks.register Typed_tree_impl
     (fun (tt : Typedtree.implementation) ->
+    typed := true;
     if File.has_kind !file Type then begin
       tt.structure.str_items
       |> List.iter (fun (si : Typedtree.structure_item) ->
@@ -504,8 +508,17 @@ let run filename =
     in
     status_msg
     |> Option.iter (File.add_text !file ~create:true ~tag ~kind:Output)
-  with x ->
-    Location.report_exception Format.std_formatter x
+  with
+  | x when !parsed && not !typed ->
+     (* Type-checking the unit failed as a whole, outside the per-item
+        recovery (e.g. on an illegal shadowing of an included type, or a
+        type that can't be generalized): no item has a type, so oxpect fails
+        rather than write a test with empty [[%%expect.type]]s. *)
+     Location.report_printer := (fun () -> Location.batch_mode_printer);
+     Location.report_exception Format.err_formatter x;
+     exit 1
+  | x ->
+     Location.report_exception Format.std_formatter x
   end;
   File.reassemble !file original stdout;
   if !File.misc_failed then exit 1

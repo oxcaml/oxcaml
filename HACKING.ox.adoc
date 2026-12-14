@@ -77,7 +77,12 @@ e.g.
 
 The test's ocamltest `flags` are passed to oxpect, as to `ocamlopt`. Reports
 that belong to no item, such as syntax errors, are printed on stderr and make
-the test fail. See `testsuite/tests/oxpect` for examples.
+the test fail, as do errors of type-checking the test as a whole (once its
+items are typed), for which no item gets a type. Items are compiled as
+`include struct ... end`, so redefining a type that an earlier item's value
+or type uses (`type t = A  let f (x : t) = x  type t = B`) is such an error,
+"Illegal shadowing of included type": rename one of them. See
+`testsuite/tests/oxpect` for examples.
 
 ## Debugging
 

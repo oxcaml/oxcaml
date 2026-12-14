@@ -1,9 +1,9 @@
 (* TEST
  {
-   oxpect;
+   expect;
  }{
    flags = "-no-ikinds";
-   oxpect;
+   expect;
  }
 *)
 
@@ -19,6 +19,7 @@ end = struct
   type t : immediate box
 end
 [%%expect{|
+module M : sig type t : immediate box end
 |}]
 
 module M : sig
@@ -27,6 +28,7 @@ end = struct
   type t : immediate box mod many forkable stateless unyielding
 end
 [%%expect{|
+module M : sig type t : immediate box end
 |}]
 
 module Not_mod_contended : sig
@@ -34,7 +36,7 @@ module Not_mod_contended : sig
 end = struct
   type t : immediate box
 end
-[%%expect.error {|
+[%%expect{|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t : immediate box
@@ -54,15 +56,13 @@ Error: Signature mismatch:
            immediate box mod contended
          because of the definition of t at line 2, characters 2-38.
 |}]
-[%%expect{|
-|}]
 
 module Not_mod_external : sig
   type t : immediate box mod external_
 end = struct
   type t : immediate box
 end
-[%%expect.error {|
+[%%expect{|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t : immediate box
@@ -82,8 +82,6 @@ Error: Signature mismatch:
            immediate box mod external_
          because of the definition of t at line 2, characters 2-38.
 |}]
-[%%expect{|
-|}]
 
 (**** Mod bounds beneath a box ****)
 
@@ -93,6 +91,7 @@ end = struct
   type t : (value mod portable) box
 end
 [%%expect{|
+module M : sig type t : value box mod portable end
 |}]
 
 module M : sig
@@ -101,6 +100,7 @@ end = struct
   type t : value box mod portable
 end
 [%%expect{|
+module M : sig type t : value box mod portable end
 |}]
 
 module M : sig
@@ -109,6 +109,7 @@ end = struct
   type t : (bits64 mod everything) box
 end
 [%%expect{|
+module M : sig type t : (bits64 mod everything) box end
 |}]
 
 module M : sig
@@ -117,6 +118,7 @@ end = struct
   type t : bits64 box mod many forkable stateless unyielding
 end
 [%%expect{|
+module M : sig type t : (bits64 mod everything) box end
 |}]
 
 (**** Values of box kinds cross accordingly ****)
@@ -124,35 +126,23 @@ end
 type t : immediate box
 let cross (x : t @ nonportable) : _ @ portable = x
 [%%expect{|
+type t : immediate box
+val cross : t -> t @ portable = <fun>
 |}]
 
 type u : value box
 let no_cross (x : u @ nonportable) : _ @ portable = x
-[%%expect.error {|
-Line 1, characters 52-53:
-1 | let no_cross (x : u @ nonportable) : _ @ portable = x
+[%%expect{|
+type u : value box
+Line 2, characters 52-53:
+2 | let no_cross (x : u @ nonportable) : _ @ portable = x
                                                         ^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect{|
 |}]
 
 (**** With-bounds beneath a [box] ****)
 
 type 'a t : (immutable_data with 'a) box
-[%%expect.error {|
-Line 1, characters 0-40:
-1 | type 'a t : (immutable_data with 'a) box
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 1, characters 0-22:
-1 | type t : immediate box
-    ^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 1, characters 4-9:
-1 | let cross (x : t @ nonportable) : _ @ portable = x
-        ^^^^^
-  The value "cross" has no valid type if "t/2" is shadowed.
-|}]
 [%%expect{|
+type 'a t : mutable_data box with 'a
 |}]
