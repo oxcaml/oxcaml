@@ -2120,7 +2120,12 @@ and rebuild_function_params_and_body env res code_metadata
       | Maybe_alloc_stack { alloc_region; region; ghost_region } ->
         [alloc_region; region; ghost_region]
     in
-    let all_vars = region_vars @ (my_closure :: Bound_parameters.vars params) in
+    let all_vars = region_vars @ Bound_parameters.vars params in
+    let all_vars =
+      if Code_metadata.is_my_closure_used code_metadata
+      then my_closure :: all_vars
+      else all_vars
+    in
     match List.filter (is_dead_var env) all_vars with
     | [] -> rebuild_expr env res body
     | _ :: _ as dead_vars ->

@@ -483,6 +483,11 @@ void caml_mem_unmap(void* mem, uintnat size)
   caml_plat_mem_unmap(mem, size);
 }
 
+bool caml_mem_dontneed(void *mem, uintnat size)
+{
+  return caml_plat_mem_dontneed(mem, size);
+}
+
 void caml_mem_name_map(void* mem, size_t length, const char* format, ...)
 {
   va_list args;

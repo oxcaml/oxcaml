@@ -848,7 +848,7 @@ let simplify_arm arm (switch_arm, env_at_use) (arms, dacc) =
     Simplify_common.apply_cont_use_kind ~context:Switch_branch action
   in
   let { S.simples = args; simple_tys = arg_types } =
-    S.simplify_simples (DA.with_denv dacc denv_at_use) args
+    S.simplify_simples env_at_use args
   in
   let denv_at_use =
     if Switch_arm.is_cold switch_arm
@@ -1034,11 +1034,11 @@ let decide_continuation_specialization ~dacc ~switch ~scrutinee =
 
 let simplify_switch dacc switch ~down_to_up =
   let scrutinee = Switch.scrutinee switch in
+  let typing_env_at_use = DA.typing_env dacc in
   let scrutinee_ty, scrutinee =
-    S.simplify_simple dacc scrutinee ~min_name_mode:NM.normal
+    S.simplify_simple typing_env_at_use scrutinee ~min_name_mode:NM.normal
   in
   let dacc_before_switch = dacc in
-  let typing_env_at_use = DA.typing_env dacc in
   let arms =
     TI.Map.filter_map
       (fun arm action ->
