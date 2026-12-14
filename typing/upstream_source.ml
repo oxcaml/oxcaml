@@ -63,7 +63,8 @@ let rec first_application ~fun_mode = function
 let is_value env ty =
   match Jkind.get_layout env (Ctype.type_jkind_purely env ty) with
   | Some (Base (Scannable, _)) -> true
-  | Some (Any _ | Base _ | Product _ | Univar _ | Genvar _ | Addressable _ | Box _)
+  | Some
+      (Any _ | Base _ | Product _ | Univar _ | Genvar _ | Addressable _ | Box _)
   | None ->
     false
 
@@ -94,9 +95,7 @@ let eta env ty =
     let accepts_legacy_arguments =
       List.for_all (fun arrow -> Const.le Const.legacy arrow.arg_mode) arrows
     in
-    let result =
-      List.fold_left (fun _ arrow -> arrow.ty_ret) ty arrows
-    in
+    let result = List.fold_left (fun _ arrow -> arrow.ty_ret) ty arrows in
     let all_values =
       is_value env result
       && List.for_all
