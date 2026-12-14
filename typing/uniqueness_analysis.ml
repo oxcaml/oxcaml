@@ -1571,9 +1571,14 @@ end = struct
 
   let choose t0 t1 = map2 Usage_tree.choose t0 t1
 
-  let seq t0 t1 = map2 Usage_tree.seq t0 t1
+  (* The following keep trees only in one argument, as [Usage_tree.empty] is a
+     unit of [Usage_tree.seq] and [Usage_tree.par]. *)
 
-  let par t0 t1 = map2 Usage_tree.par t0 t1
+  let seq t0 t1 =
+    Root_id.Map.union (fun _ t0 t1 -> Some (Usage_tree.seq t0 t1)) t0 t1
+
+  let par t0 t1 =
+    Root_id.Map.union (fun _ t0 t1 -> Some (Usage_tree.par t0 t1)) t0 t1
 
   (* For convenience, our semirings do not have a zero.
      However, when we fold the [choose] operation we need to initialize the
