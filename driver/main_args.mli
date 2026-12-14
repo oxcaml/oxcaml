@@ -153,7 +153,7 @@ module type Compiler_options = sig
   val _o : string -> unit
   val _opaque :  unit -> unit
   val _persistent_deps : unit -> unit
-  val _use_persistent_deps : unit -> unit
+  val _ignore_persistent_deps : unit -> unit
   val _output_obj : unit -> unit
   val _output_complete_obj : unit -> unit
   val _pack : unit -> unit
