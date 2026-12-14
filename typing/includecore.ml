@@ -1220,6 +1220,10 @@ module Record_diffing = struct
             None
         | Record_unboxed_product, Record_unboxed_product_undetermined ->
             Some (Fixed_representation First)
+        | Record_unboxed_product_undetermined, Record_unboxed_product
+          when !Clflags.upstream_source ->
+            (* The unboxed version of a re-exported record, as above. *)
+            None
         | Record_unboxed_product_undetermined, Record_unboxed_product ->
             Some (Fixed_representation Second)
         | Record_unboxed_product_variable _, _
