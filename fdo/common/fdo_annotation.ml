@@ -66,7 +66,10 @@ module With_body_hash = struct
 
   (* CR yusumez: 1- this is a glorified pair. 2- we should just have a special
      [Fdo_annotation.Entry] for entry annotations in the form of [{
-     entry_counter; annotation; body_hash }]. *)
+     entry_counter; annotation; body_hash }]. Until then, the function's own
+     entry counter must stay first: the orphans that Simplify adds after it can
+     be entry counters of inlined functions, with no inlining context if the
+     inlined call had no counter. *)
   type t =
     { annotation : annotation;
       body_hash : Fdo_counter.Body_hash.t option

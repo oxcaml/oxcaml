@@ -54,6 +54,7 @@ val init_toplevel :
 (** Add a new continuation on the stack. Used when entering a continuation
     handler. *)
 val enter_continuation :
+  ?fdo_orphans:Fdo_annotation.t ->
   Continuation.t ->
   recursive:bool ->
   is_exn_handler:bool ->
@@ -66,8 +67,9 @@ val enter_continuation :
 val exit_continuation : Continuation.t -> t -> t
 
 (** Forget a continuation whose handler has been traversed (and exited), when
-    the result of that traversal is discarded. *)
-val forget_continuation : Continuation.t -> t -> t
+    the result of that traversal is discarded. Additionally returns the FDO
+    orphans of the handler. *)
+val forget_continuation : Continuation.t -> t -> Fdo_annotation.t * t
 
 (** Record that the current expression defines some lifted constants; this is
     not liked to the current continuation. Note: this should only be called at
@@ -118,8 +120,10 @@ val add_apply_conts :
   t
 
 (** Add, for the current continuation handler, uses for an apply cont of the
-    given continuation with given arguments occurrences. *)
+    given continuation with given arguments occurrences. The apply cont is
+    either an arm of a [Switch] or an [Apply_cont] expression. *)
 val add_apply_cont_args :
+  is_switch_arm:bool ->
   rewrite_id:Apply_cont_rewrite_id.t ->
   Continuation.t ->
   Simple.t list ->
@@ -129,3 +133,6 @@ val add_apply_cont_args :
 (** Add extra params and args to a continuation. *)
 val add_extra_params_and_args :
   Continuation.t -> Continuation_extra_params_and_args.t -> t -> t
+
+(** Add FDO counters orphaned in the current continuation handler. *)
+val add_fdo_orphans : Fdo_annotation.t -> t -> t

@@ -1,9 +1,12 @@
 (* The counters after Simplify, which must follow the code it inlines and
-   copies. *)
+   copies. The counters of the calls and branches it removes are "orphans" and
+   are moved to the last point where they can attach before their code. *)
 
 let[@inline never] side x = x * 3
 
-(* Inlined bodies get the call site as inlining context. *)
+(* Inlined bodies get the call site as inlining context. The counter of the
+   inlined call and the entry counter of [choose] are orphans, here of the entry
+   of [kept]. *)
 let[@inline always] choose b x = if b then side x else x + 1
 
 let[@inline never] kept b x = choose b x
@@ -11,7 +14,8 @@ let[@inline never] kept b x = choose b x
 (* A partial application in an inlined body becomes a wrapper, whose call keeps
    the counter of the partial application. Where the wrapper is inlined, that
    counter gets the context of the application of the wrapper as well (see the
-   CR in [Simplify_apply_expr.simplify_direct_partial_application]). *)
+   CR in [Simplify_apply_expr.simplify_direct_partial_application]), and the
+   counter of that application is an orphan. *)
 let[@inline never] add3 a b c = a + b + c
 
 let[@inline always] apply_partial k x =
@@ -168,16 +172,44 @@ let[@inline never] unknown k = make k
 
 (* A function with an unboxed parameter is called through a wrapper, a stub
    inlined at direct calls. The wrapper and its call to the main function have
-   no counters. *)
+   no counters. The counter of the inlined call is an orphan. *)
 let[@inline never] scale = fun (x [@unboxable]) -> x *. 2.
 
 let[@inline never] scaled x = scale (x +. 1.)
 
 (* The wrapper of a function with an optional argument is a stub too, but its
    calls (here, of [default] and of the main function) keep their own counters
-   where it is inlined. *)
+   where it is inlined. The arm taken of its branch on the optional argument is
+   an orphan as well. *)
 let[@inline never] default () = side 7
 
 let[@inline never] optional ?(x = default ()) y = x + side y
 
 let[@inline never] call_optional y = optional y
+
+(* The orphans of a call inlined in an arm of a branch move to that arm. *)
+let[@inline] incr x = x + 1
+
+let[@inline never] in_arm b x = if b then incr x else side x
+
+(* After a join, they move to every arm that leads to the join. *)
+let[@inline never] after_join b x =
+  let y = if b then side x else x in
+  incr y
+
+(* In a loop, they move to the arms that enter the loop and that repeat it. *)
+let[@inline never] in_loop n =
+  let r = ref 0 in
+  for _ = 1 to n do
+    r := incr !r
+  done;
+  !r
+
+(* A branch whose outcome is known where it is inlined: the counter of the arm
+   taken is an orphan. *)
+let[@inline never] folded x = choose true x
+
+(* A self tail call that becomes a jump: its counter is an orphan, here of the
+   arm that leads to the jump. The entry counter of the function isn't. *)
+let[@inline never] rec count_down n acc =
+  if n <= 0 then acc else count_down (n - 1) (side acc)

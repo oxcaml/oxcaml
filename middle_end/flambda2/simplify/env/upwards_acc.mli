@@ -100,6 +100,8 @@ val continuation_param_aliases : t -> Flow_types.Alias_result.t
 
 val mutable_unboxing_result : t -> Flow_types.Mutable_unboxing_result.t
 
+val fdo_orphans : t -> Flow_types.Fdo_orphans_result.t
+
 val set_resimplify : t -> t
 
 val resimplify : t -> bool
