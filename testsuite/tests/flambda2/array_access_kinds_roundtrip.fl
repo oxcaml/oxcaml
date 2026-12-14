@@ -1,6 +1,7 @@
 (* TEST
  compile_only = "true";
  flambda2;
+ stack-allocation;
  setup-simple-build-env;
  fexpr with dump-raw;
 *)
