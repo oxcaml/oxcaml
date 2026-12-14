@@ -716,3 +716,88 @@ Line 2, characters 55-56:
 Error: The value "c" has type "T.s" = "T.t" but an expression was expected of type
          "r"
 |}]
+
+module type S = sig
+  val v : int
+end
+
+type 'a t =
+  { f : (module S);
+    g : 'a option
+  }
+
+module rec A : sig
+  val v : int
+end =
+  (val let x @ nonportable =
+         (fun () ->
+           { f =
+               (module struct
+                 let v = 1
+               end : S);
+             g = None
+           })
+           ()
+       in
+       (x : _ @ portable).f)
+
+and B : sig end = struct end
+[%%expect {|
+module type S = sig val v : int end
+type 'a t = { f : (module S); g : 'a option; }
+Line 23, characters 8-9:
+23 |        (x : _ @ portable).f)
+             ^
+Error: This value is "nonportable" but is expected to be "portable".
+|}]
+
+let f () =
+  let module M = struct
+    module rec A : sig
+      val r : (unit -> unit) option ref
+    end = struct
+      let r = ref None
+
+      let g (x @ nonportable) = r := Some (x : _ @ portable)
+    end
+
+    and B : sig end = struct end
+  end in
+  ()
+[%%expect {|
+Line 8, characters 43-44:
+8 |       let g (x @ nonportable) = r := Some (x : _ @ portable)
+                                               ^
+Error: This value is "nonportable" but is expected to be "portable".
+|}]
+
+module F (X : sig
+  type t
+end) =
+struct
+  module type S = sig
+    val v : int
+  end
+
+  module type T = sig
+    val v : X.t
+  end
+
+  type _ w = W : (module S) w
+
+  let f (local_ p : _ * (module T) w) = match p with x, W -> [x]
+end
+[%%expect {|
+Line 15, characters 62-63:
+15 |   let f (local_ p : _ * (module T) w) = match p with x, W -> [x]
+                                                                   ^
+Error: This value is "local" to the parent region
+         because it is an element of the tuple at line 15, characters 46-47
+         which is "local" to the parent region.
+       However, the highlighted expression is expected to be "global"
+         because it is contained (via constructor "::") in the value at line 15, characters 61-64
+         which is expected to be "global" because it is an allocation
+         which is expected to be "local" to the parent region or "global"
+         because it is a function return value.
+         Hint: Use exclave_ to return a local value.
+|}]
