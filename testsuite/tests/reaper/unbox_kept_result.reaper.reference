@@ -1,6 +1,6 @@
 let code make_0 deleted in
 let code loopify(never) size(3) stub
-      succ_1 (prim : imm tagged)
+      `fn[unbox_kept_result.ml:16,46--50]_1` (prim : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let int_succ = %int_barith.add (prim, 1) in
@@ -14,13 +14,16 @@ let code inline(never) loopify(never) size(8)
   goto ret (Pmakeblock)
 in
 let $make_1 = closure make_0_1 @make &toplevel in
-let $succ_2 = closure succ_1 @`succ` &toplevel in
+let $`fn[unbox_kept_result.ml:16,46--50]_2` =
+  closure `fn[unbox_kept_result.ml:16,46--50]_1`
+    @`fn[unbox_kept_result.ml:16,46--50]` &toplevel
+in
 let $. = Block 0 () in
 let w = %opaque (0) in
 (let untagged = %untag_imm (w) in
  switch untagged
    | 0 -> k1
-   | 1 -> k ($succ_2))
+   | 1 -> k ($`fn[unbox_kept_result.ml:16,46--50]_2`))
   where k1 =
     apply direct(make_0_1 &toplevel)
       ($make_1 : _ -> [ 0 of val * val ]) (1) -> k

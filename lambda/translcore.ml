@@ -479,11 +479,14 @@ let supplied_arguments (args : (arg_label * apply_arg) list) =
 let transl_ident ?(in_new_scope = false) loc env ty path desc kind =
   match desc.val_kind, kind with
   | Val_prim p, Id_prim (poly_mode, poly_sort, yielding)
-    when in_new_scope || p.prim_type_arity = 0 ->
+    when in_new_scope || p.prim_type_arity = 0
+         || not (names_partial_applications ()) ->
       (* Either the primitive is the right-hand side of a binding, [let f =
          prim], and the closure that eta-expands it is the value being defined
          and is named after it, or it has no arguments (e.g. [__FUNCTION__],
-         which reads the current scopes) and there is no closure to name. *)
+         which reads the current scopes) and there is no closure to name, or
+         the name-mangling scheme is the flat one, in which the closure is
+         translated as it always was. *)
       Translprim.transl_primitive loc p env ty ~poly_mode ~poly_sort ~yielding
         ~zero_alloc_check:None (Some path)
   | Val_prim p, Id_prim (poly_mode, poly_sort, yielding) ->
@@ -2492,12 +2495,15 @@ and transl_curried_function ~scopes loc repr params body
           chunk { body; return_layout; return_mode; nlocal; region }
         =
         let chunk_length = List.length chunk in
-        (* The inner chunks are compiler-generated: the [curry] marker names
-           them under the function. *)
-        let loc =
-          of_location
-            ~scopes:(enter_compiler_generated ~scopes "curry") loc
+        (* The inner chunks are compiler-generated: in the structured
+           name-mangling scheme, the [curry] marker names them under the
+           function. *)
+        let chunk_scopes =
+          match Compilation_unit.name_mangling_scheme_for_current_unit () with
+          | Structured -> enter_compiler_generated ~scopes "curry"
+          | Flat -> scopes
         in
+        let loc = of_location ~scopes:chunk_scopes loc in
         (* The current function is locally-allocated (and thus its
            enclosing chunk doesn't have a region) when nlocal isn't
            yet exhausted in the current chunk.
