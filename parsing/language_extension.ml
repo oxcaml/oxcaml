@@ -409,7 +409,55 @@ end
 let legacy_default_extensions : extn_pair list =
   Universe.allowed_extensions_in Stable
 
-let extensions : extn_pair list ref = ref legacy_default_extensions
+let is_at_least_in (type a) (extensions : extn_pair list) (extn : a t)
+    (value : a) =
+  let rec check : extn_pair list -> bool = function
+    | [] -> false
+    | Pair (e, v) :: es -> (
+      let (module Ops) = get_level_ops e in
+      match equal_t e extn with
+      | Some Refl -> Ops.compare v value >= 0
+      | None -> check es)
+  in
+  check extensions
+
+(* The enabled extensions, together with cached answers to extension checks on
+   hot paths of the compiler. The signature ensures that every update of the
+   extensions invalidates the caches. *)
+module State : sig
+  val get : unit -> extn_pair list
+
+  val set : extn_pair list -> unit
+
+  module Cache : sig
+    val mode_polymorphism_alpha : unit -> bool
+  end
+end = struct
+  let extensions : extn_pair list ref = ref legacy_default_extensions
+
+  (* Cached observations about extensions *)
+  let mode_polymorphism_alpha : bool option ref = ref None
+
+  let get () = !extensions
+
+  let set new_extensions =
+    extensions := new_extensions;
+    mode_polymorphism_alpha := None
+
+  module Cache = struct
+    let cached cache compute =
+      match !cache with
+      | Some value -> value
+      | None ->
+        let value = compute () in
+        cache := Some value;
+        value
+
+    let mode_polymorphism_alpha () =
+      cached mode_polymorphism_alpha (fun () ->
+          is_at_least_in !extensions Mode_polymorphism Alpha)
+  end
+end
 
 let set_worker (type a) (extn : a t) = function
   | Some value ->
@@ -424,12 +472,12 @@ let set_worker (type a) (extn : a t) = function
         | Some Refl ->
           Pair (extn, Ops.max v value) :: List.rev_append already_seen es)
     in
-    extensions := update_extensions [] !extensions
+    State.set (update_extensions [] (State.get ()))
   | None ->
-    extensions
-      := List.filter
-           (fun (Pair (extn', _) : extn_pair) -> not (equal extn extn'))
-           !extensions
+    State.set
+      (List.filter
+         (fun (Pair (extn', _) : extn_pair) -> not (equal extn extn'))
+         (State.get ()))
 
 let set extn ~enabled = set_worker extn (if enabled then Some () else None)
 
@@ -440,8 +488,8 @@ let disable extn = set_worker extn None
 (* This is similar to [Misc.protect_refs], but we don't have values to set
    [extensions] to. *)
 let with_temporary_extensions f =
-  let current_extensions = !extensions in
-  Fun.protect ~finally:(fun () -> extensions := current_extensions) f
+  let current_extensions = State.get () in
+  Fun.protect ~finally:(fun () -> State.set current_extensions) f
 
 (* It might make sense to ban [set], [enable], [disable],
    [only_erasable_extensions], and [disallow_extensions] inside [f], but it's
@@ -465,21 +513,21 @@ let enable_of_string_exn extn_name =
 let disable_of_string_exn extn_name =
   match pair_of_string_exn extn_name with Pair (extn, _) -> disable extn
 
-let disable_all () = extensions := []
+let disable_all () = State.set []
 
 let unconditionally_enable_maximal_without_checks () =
   let maximal_pair (Pack extn) =
     let (module Ops) = get_level_ops extn in
     Pair (extn, Ops.max_value)
   in
-  extensions := List.map maximal_pair all_extensions
+  State.set (List.map maximal_pair all_extensions)
 
 let erasable_extensions_only () =
   Universe.is No_extensions || Universe.is Upstream_compatible
 
 let set_universe_and_enable_all u =
   Universe.set u;
-  extensions := Universe.allowed_extensions_in (Universe.get ())
+  State.set (Universe.allowed_extensions_in (Universe.get ()))
 
 let set_universe_and_enable_all_of_string_exn univ_name =
   match Universe.of_string univ_name with
@@ -490,16 +538,7 @@ let set_universe_and_enable_all_of_string_exn univ_name =
 (********************************************)
 (* checking an extension *)
 
-let is_at_least (type a) (extn : a t) (value : a) =
-  let rec check : extn_pair list -> bool = function
-    | [] -> false
-    | Pair (e, v) :: es -> (
-      let (module Ops) = get_level_ops e in
-      match equal_t e extn with
-      | Some Refl -> Ops.compare v value >= 0
-      | None -> check es)
-  in
-  check !extensions
+let is_at_least extn value = is_at_least_in (State.get ()) extn value
 
 let is_enabled extn =
   let rec check : extn_pair list -> bool = function
@@ -507,7 +546,7 @@ let is_enabled extn =
     | Pair (e, _) :: _ when equal e extn -> true
     | _ :: es -> check es
   in
-  check !extensions
+  check (State.get ())
 
 let get_command_line_string_if_enabled extn =
   let rec find = function
@@ -515,7 +554,9 @@ let get_command_line_string_if_enabled extn =
     | Pair (e, v) :: _ when equal e extn -> Some (to_command_line_string e v)
     | _ :: es -> find es
   in
-  find !extensions
+  find (State.get ())
+
+module Cache = State.Cache
 
 (********************************************)
 (* existentially packed extension *)

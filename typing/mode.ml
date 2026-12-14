@@ -4421,17 +4421,7 @@ let erase_hints () = S.erase_hints ()
 let reset_persistent_id () = S.reset_persistent_id ()
 
 (* The check is on the hot path of creating and generalizing mode variables. *)
-let mode_polymorphism_alpha_cache : bool option ref = ref None
-
-let reset_mode_polymorphism_cache () = mode_polymorphism_alpha_cache := None
-
-let mode_polymorphism_alpha () =
-  match !mode_polymorphism_alpha_cache with
-  | Some enabled -> enabled
-  | None ->
-    let enabled = Language_extension.(is_at_least Mode_polymorphism Alpha) in
-    mode_polymorphism_alpha_cache := Some enabled;
-    enabled
+let mode_polymorphism_alpha = Language_extension.Cache.mode_polymorphism_alpha
 
 type monadic = C.monadic =
   { uniqueness : C.Uniqueness.t;
