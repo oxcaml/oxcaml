@@ -1983,32 +1983,31 @@ let disambiguate_integer_literal ~loc env ty_expected i =
             (int_constant_of_string literal_type i)))
 
 let disambiguate_char_literal ~loc env ty_expected c =
-  if not (Language_extension.is_enabled Small_numbers)
-  then None
-  else
-    disambiguate_scalar_literal ~loc ~name:"char literal" env ty_expected
-      ~constant_of_ty_expected_path:(fun path ->
-         if Path.same path Predef.path_uint8_u
-         then Some (Const_untagged_uint8
-                      (Numbers.Uint8.to_int8_wrapping
-                         (Numbers.Uint8.of_nonnegative_int_exn (Char.code c))))
-         else None)
+  disambiguate_scalar_literal ~loc ~name:"char literal" env ty_expected
+    ~constant_of_ty_expected_path:(fun path ->
+      match path with
+      | p when Path.same p Predef.path_uint8_u
+            && Language_extension.is_enabled Small_numbers ->
+        Some (Const_untagged_uint8
+                (Numbers.Uint8.to_int8_wrapping
+                   (Numbers.Uint8.of_nonnegative_int_exn (Char.code c))))
+      | _ -> None)
 
 let disambiguate_float_literal ~loc env ty_expected f =
   disambiguate_scalar_literal ~loc ~name:"float literal" env ty_expected
     ~constant_of_ty_expected_path:(fun path ->
-        match path with
-        | p when Path.same p Predef.path_float32
-              && Language_extension.is_enabled Small_numbers ->
-          Some (Const_float32 f)
-        | p when Path.same p Predef.path_unboxed_float
-              && Language_extension.is_enabled Layouts ->
-          Some (Const_unboxed_float f)
-        | p when Path.same p Predef.path_float32_u
-              && Language_extension.is_enabled Layouts
-              && Language_extension.is_enabled Small_numbers ->
-          Some (Const_unboxed_float32 f)
-        | _ -> None)
+      match path with
+      | p when Path.same p Predef.path_float32
+            && Language_extension.is_enabled Small_numbers ->
+        Some (Const_float32 f)
+      | p when Path.same p Predef.path_unboxed_float
+            && Language_extension.is_enabled Layouts ->
+        Some (Const_unboxed_float f)
+      | p when Path.same p Predef.path_float32_u
+            && Language_extension.is_enabled Layouts
+            && Language_extension.is_enabled Small_numbers ->
+        Some (Const_unboxed_float32 f)
+      | _ -> None)
 
 let disambiguated_constant_or_raise env loc cst ~ty_expected =
   let disambiguated =
