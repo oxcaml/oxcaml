@@ -1,0 +1,4 @@
+(executable
+ (name oxbow)
+ (modes byte native)
+ (libraries ocamlfrontend))
