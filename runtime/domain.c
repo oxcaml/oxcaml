@@ -1373,12 +1373,9 @@ static void* domain_thread_func(void* v)
   domain_create(caml_params->init_minor_heap_wsz, p->parent->state);
   if (domain_self) {
     domain_self->tid = pthread_self();
-    /* This thread detaches itself. Its parent, which joins this thread if
-       the domain could not be created, could only detach it after the
-       handshake below, when this thread may be exiting, and glibc's
-       [pthread_detach] (seen in 2.28, 2.39 and 2.42) reads the thread's
-       descriptor after marking it detached, which races with the thread's
-       exit (glibc bug 19951). */
+    /* To work around https://sourceware.org/bugzilla/show_bug.cgi?id=19951
+       (races between detach and thread exit can crash on glibc), the detach of
+       a newly spawned domain is done by the child rather than the parent. */
     pthread_detach(pthread_self());
   }
 
