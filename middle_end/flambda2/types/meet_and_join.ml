@@ -1199,7 +1199,7 @@ and meet_array_contents env (array_contents1 : TG.array_contents Or_unknown.t)
   let contents_is_bottom (array_contents : TG.array_contents) =
     match array_contents with
     | Mutable -> false
-    | Immutable { fields } -> Array.exists TG.is_obviously_bottom fields
+    | Immutable { fields } -> Iarray.exists TG.is_obviously_bottom fields
   in
   match meet_element_kind with
   | Unknown ->
@@ -1241,13 +1241,13 @@ and meet_array_contents env (array_contents1 : TG.array_contents Or_unknown.t)
         | Mutable, Mutable -> Ok (Both_inputs, env)
         | Mutable, Immutable _ | Immutable _, Mutable -> Bottom (New_result ())
         | Immutable { fields = fields1 }, Immutable { fields = fields2 } ->
-          if Array.length fields1 <> Array.length fields2
+          if Iarray.length fields1 <> Iarray.length fields2
           then Bottom (New_result ())
           else
             map_result
               ~f:(fun fields : TG.array_contents -> Immutable { fields })
               (meet_array_of_types env fields1 fields2
-                 ~length:(Array.length fields1)))
+                 ~length:(Iarray.length fields1)))
       ~contents_is_bottom env array_contents1 array_contents2
 
 and meet_relation env var1 var2 =
@@ -1673,7 +1673,7 @@ and meet_product_value_slot_indexed env
 
 and meet_int_indexed_product env (fields1 : TG.Product.Int_indexed.t)
     (fields2 : TG.Product.Int_indexed.t) : _ meet_result =
-  let length = max (Array.length fields1) (Array.length fields2) in
+  let length = max (Iarray.length fields1) (Iarray.length fields2) in
   map_result ~f:TG.Product.Int_indexed.create_from_array
     (meet_array_of_types env fields1 fields2 ~length)
 
@@ -1681,9 +1681,11 @@ and meet_array_of_types env fields1 fields2 ~length =
   let fold2 f left right init =
     let r = ref init in
     for i = 0 to length - 1 do
-      let left_data = if i >= Array.length left then None else Some left.(i) in
+      let left_data =
+        if i >= Iarray.length left then None else Some (Iarray.get left i)
+      in
       let right_data =
-        if i >= Array.length right then None else Some right.(i)
+        if i >= Iarray.length right then None else Some (Iarray.get right i)
       in
       r := f i left_data right_data !r
     done;
@@ -1691,11 +1693,11 @@ and meet_array_of_types env fields1 fields2 ~length =
   in
   let rebuild l =
     match l with
-    | [] -> [||]
+    | [] -> ([||] : _ iarray)
     | (_key, data) :: _ ->
       let result = Array.make length data in
       List.iter (fun (key, data) -> result.(key) <- data) l;
-      result
+      Iarray.of_array result
   in
   let fold2 = { fold2 } in
   meet_mapping ~meet_data:meet ~fold2 ~env ~left:fields1 ~right:fields2 ~rebuild
@@ -2042,16 +2044,18 @@ and join_array_contents env (array_contents1 : TG.array_contents Or_unknown.t)
       | Mutable, Mutable -> Known TG.Mutable
       | Mutable, Immutable _ | Immutable _, Mutable -> Unknown
       | Immutable { fields = fields1 }, Immutable { fields = fields2 } -> (
-        if Array.length fields1 <> Array.length fields2
+        if Iarray.length fields1 <> Iarray.length fields2
         then Unknown
         else
           match joined_element_kind with
           | Bottom | Unknown -> Unknown
           | Ok _ ->
             let fields =
-              Array.init (Array.length fields1) (fun idx ->
-                  match join env fields1.(idx) fields2.(idx) with
-                  | Unknown -> MTC.unknown_like fields1.(idx)
+              Iarray.init (Iarray.length fields1) (fun idx ->
+                  match
+                    join env (Iarray.get fields1 idx) (Iarray.get fields2 idx)
+                  with
+                  | Unknown -> MTC.unknown_like (Iarray.get fields1 idx)
                   | Known ty -> ty)
             in
             Known (TG.Immutable { fields })))
@@ -2429,14 +2433,14 @@ and join_value_slot_indexed_product env
 
 and join_int_indexed_product env shape (fields1 : TG.Product.Int_indexed.t)
     (fields2 : TG.Product.Int_indexed.t) : TG.Product.Int_indexed.t =
-  let length1 = Array.length fields1 in
-  let length2 = Array.length fields2 in
+  let length1 = Iarray.length fields1 in
+  let length2 = Iarray.length fields2 in
   let length = min length1 length2 in
   let exception Exit in
   let all_phys_equal =
     try
       for index = 0 to length - 1 do
-        if fields1.(index) != fields2.(index) then raise Exit
+        if Iarray.get fields1 index != Iarray.get fields2 index then raise Exit
       done;
       true
     with Exit -> false
@@ -2450,11 +2454,13 @@ and join_int_indexed_product env shape (fields1 : TG.Product.Int_indexed.t)
         assert (Int.equal length2 length);
         fields2)
     else
-      Array.init length (fun index ->
-          if fields1.(index) == fields2.(index)
-          then fields1.(index)
+      Iarray.init length (fun index ->
+          let field1 = Iarray.get fields1 index in
+          let field2 = Iarray.get fields2 index in
+          if field1 == field2
+          then field1
           else
-            match join env fields1.(index) fields2.(index) with
+            match join env field1 field2 with
             | Unknown -> MTC.unknown_from_shape shape index
             | Known ty -> ty)
   in
