@@ -8,15 +8,42 @@
  * annotations on let bindings and expressions
 *)
 
-(* CR-soon mode-polymorphism-printing: The following examples have bad principal types.
-   When looking at their underlying graphs, this is due to an ill-leveled mode graph,
-   which can result in bad zapping for printing.
+(* CR-soon mode-polymorphism: The following examples have bad principal types.
+   When looking at their underlying graphs, this is due to an ill-leveled mode graph.
+   Under [-principal], the mode variables of a let-bound annotation are shared between
+   later uses in the same structure, so uses that need different modes are rejected.
+
+   Printing then zaps the shared variables.
 
    The ill-leveled graph is due to to a bug in the typing of let: In principal mode, the
    typing of let stores a type which has a generalized structure into the environment
    The type is then instantiated, inference continues, and finally the copy is fully
    generalized. However, this does not yield the same modes as generalizing the original
    type in the environment, and leads to an ill-leveled exposed mode graph. *)
+
+let stash : string ref option ref = ref None
+module X = struct
+  let f : string ref @ [< 'm] -> string ref @ [> 'm] = fun x -> x
+  let at_global () = stash := Some (f (ref "y"))
+  let at_local () = let local_ s = ref "x" in let _ = f s in ()
+end
+[%%expect{|
+val stash : string ref option ref = {contents = None}
+module X :
+  sig
+    val f :
+      string ref @ [< 'm & 'n] ->
+      string ref @ [> 'm | 'n mod many portable forkable unyielding stateless]
+    val at_global : unit @ 'm -> unit @ [> dynamic]
+    val at_local : unit @ 'm -> unit @ 'n
+  end
+|}, Principal{|
+val stash : string ref option ref = {contents = None}
+Line 5, characters 56-57:
+5 |   let at_local () = let local_ s = ref "x" in let _ = f s in ()
+                                                            ^
+Error: This value is "local" but is expected to be "global".
+|}]
 
 let f : 'a @ [< 'm] -> 'a @ [> 'm] = fun x -> x
 [%%expect{|
@@ -61,7 +88,7 @@ val k :
 
 (* Mode variables in recursive let bindings *)
 
-(* CR-soon mode-polymorphism-printing: the printing of [f] below is wrong, even without
+(* CR-soon mode-polymorphism: the printing of [f] below is wrong, even without
    [-principal]. This is due to the same bug outlined above: recursive let bindings
    also leak a generalized scheme earlier than it should, and yields an ill-leveled
    mode graph *)
