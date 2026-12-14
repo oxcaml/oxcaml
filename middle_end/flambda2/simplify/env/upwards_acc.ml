@@ -69,11 +69,17 @@ let find_code_metadata dacc code_id =
      Misc.fatal_errorf "Could not find code for %a" Code_id.print code_id)
   |> Code_or_metadata.code_metadata
 
-let create ~flow_result ~compute_slot_offsets uenv dacc =
+let create ~initial_lifted_constants ~flow_result ~compute_slot_offsets uenv
+    dacc =
+  (* CR bclement: Passing the [initial_lifted_constants] is unfortunate; we do
+     it to make sure we only sort the constants that appear in the body of the
+     function when speculatively inlining at toplevel. *)
   let slot_offsets : _ Or_unknown.t =
     if compute_slot_offsets then Known Slot_offsets.empty else Unknown
   in
-  let lcs = DA.get_lifted_constants dacc in
+  let lcs =
+    LCS.diff ~ancestor:initial_lifted_constants (DA.get_lifted_constants dacc)
+  in
   let lifted_constants : lifted_constants =
     match DE.closure_info (DA.denv dacc) with
     | Not_in_a_closure ->
