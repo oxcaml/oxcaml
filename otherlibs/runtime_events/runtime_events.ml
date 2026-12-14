@@ -48,6 +48,11 @@ type runtime_counter =
 | EV_C_MAJOR_SLICE_MARK_WORK
 | EV_C_MAJOR_SLICE_EPHE_MARK_WORK
 | EV_C_MAJOR_SLICE_EPHE_SWEEP_WORK
+| EV_C_MINOR_ALLOCATED_WORDS
+| EV_C_MINOR_PROMOTED_WORDS
+| EV_C_MAJOR_DIRECT_ALLOCATED_WORDS
+| EV_C_MAJOR_SUSPENDED_ALLOCATED_WORDS
+| EV_C_MAJOR_RESUMED_ALLOCATED_WORDS
 
 type runtime_phase =
 | EV_EXPLICIT_GC_SET
@@ -101,6 +106,7 @@ type runtime_phase =
 | EV_EMPTY_MINOR
 | EV_MINOR_EPHE_CLEAN
 | EV_MINOR_DEPENDENT
+| EV_EXPLICIT_GC_RAMP_UP
 
 type lifecycle =
   EV_RING_START
@@ -111,6 +117,7 @@ type lifecycle =
 | EV_FORK_CHILD
 | EV_DOMAIN_SPAWN
 | EV_DOMAIN_TERMINATE
+| EV_PROCESS_CREATE
 
 let runtime_counter_name counter =
   match counter with
@@ -119,7 +126,9 @@ let runtime_counter_name counter =
   | EV_C_FORCE_MINOR_SET_MINOR_HEAP_SIZE -> "force_minor_set_minor_heap_size"
   | EV_C_FORCE_MINOR_MEMPROF -> "force_minor_memprof"
   | EV_C_MINOR_PROMOTED -> "minor_promoted"
+  | EV_C_MINOR_PROMOTED_WORDS -> "minor_promoted_words"
   | EV_C_MINOR_ALLOCATED -> "minor_allocated"
+  | EV_C_MINOR_ALLOCATED_WORDS -> "minor_allocated_words"
   | EV_C_REQUEST_MAJOR_ALLOC_SHR -> "request_major_alloc_shr"
   | EV_C_REQUEST_MAJOR_ADJUST_GC_SPEED -> "request_major_adjust_gc_speed"
   | EV_C_REQUEST_MINOR_REALLOC_REF_TABLE -> "request_minor_realloc_ref_table"
@@ -169,6 +178,12 @@ let runtime_counter_name counter =
     "major_slice_ephe_mark_work"
   | EV_C_MAJOR_SLICE_EPHE_SWEEP_WORK ->
     "major_slice_ephe_sweep_work"
+  | EV_C_MAJOR_DIRECT_ALLOCATED_WORDS ->
+    "major_direct_allocated_words"
+  | EV_C_MAJOR_SUSPENDED_ALLOCATED_WORDS ->
+    "major_suspended_allocated_words"
+  | EV_C_MAJOR_RESUMED_ALLOCATED_WORDS ->
+    "major_resumed_allocated_words"
 
 let runtime_phase_name phase =
   match phase with
@@ -223,6 +238,7 @@ let runtime_phase_name phase =
   | EV_EMPTY_MINOR -> "empty_minor"
   | EV_MINOR_EPHE_CLEAN -> "minor_ephe_clean"
   | EV_MINOR_DEPENDENT -> "minor_dependent"
+  | EV_EXPLICIT_GC_RAMP_UP -> "explicit_gc_ramp_up"
 
 let lifecycle_name lifecycle =
   match lifecycle with
@@ -234,6 +250,7 @@ let lifecycle_name lifecycle =
   | EV_FORK_CHILD -> "fork_child"
   | EV_DOMAIN_SPAWN -> "domain_spawn"
   | EV_DOMAIN_TERMINATE -> "domain_terminate"
+  | EV_PROCESS_CREATE -> "process_create"
 
 type cursor
 
@@ -322,7 +339,13 @@ module User = struct
        memory: the number of buffers for a domain is equal to the
        maximum number of threads that requested a buffer concurrently,
        and we never free those buffers. *)
-    let create_buffer () = Bytes.create 1024 in
+    let create_buffer () =
+      (* RUNTIME_EVENTS_MAX_CUSTOM_VALUE_BYTES plus one 64-bit element for
+         the trailing byte recording how much padding was added to reach
+         a whole number of elements. *)
+      let write_buffer_size = 1024 + 8 in
+      Bytes.create write_buffer_size
+    in
     let open struct
       type buffer_cache = bytes Modes.Contended.t list Atomic.t
     end in

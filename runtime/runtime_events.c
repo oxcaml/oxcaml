@@ -24,8 +24,15 @@
 #include "caml/platform.h"
 #include "caml/startup_aux.h"
 
+#include <assert.h>
 #include <fcntl.h>
+#include <inttypes.h>
 #include <stdatomic.h>
+
+/* Upstream defines this in caml/config.h (ocaml/ocaml#13656). */
+#ifndef CAML_PRIuNAT
+#define CAML_PRIuNAT ARCH_INTNAT_PRINTF_FORMAT "u"
+#endif
 #include <string.h>
 #include <sys/stat.h>
 
@@ -41,6 +48,15 @@
 #endif
 
 #define RUNTIME_EVENTS_VERSION 1
+
+/* A maximum-length custom event value must fit in a single ring message,
+   once padded to a whole number of 64-bit elements and given its header and
+   timestamp. */
+static_assert((RUNTIME_EVENTS_MAX_CUSTOM_VALUE_BYTES + sizeof(uint64_t))
+                  / sizeof(uint64_t) + 2
+              <= RUNTIME_EVENTS_MAX_MSG_LENGTH,
+              "a custom event value of RUNTIME_EVENTS_MAX_CUSTOM_VALUE_BYTES "
+              "must fit in a ring message of RUNTIME_EVENTS_MAX_MSG_LENGTH");
 
 /*
 This file contains the implementation for runtime_events's producer. The
@@ -85,7 +101,7 @@ typedef enum { EV_RUNTIME, EV_USER } ev_category;
 
 /* These store state for the current ring buffers open for writing */
 static struct runtime_events_metadata_header *current_metadata = NULL;
-static int current_ring_total_size;
+static size_t current_ring_total_size;
 static char_os *runtime_events_path;
 static char_os *current_ring_loc = NULL;
 
@@ -123,9 +139,16 @@ static void write_to_ring(ev_category category, ev_message_type type,
 static void events_register_write_buffer(int index, value event_name);
 static void runtime_events_create_from_stw_single(void);
 
+struct teardown_request {
+  /* Whether to delete the ring file */
+  int remove_file;
+  /* Domain requesting the teardown and the STW section leader */
+  caml_domain_state *leader;
+};
+
 static void stw_teardown_runtime_events(
   caml_domain_state *domain_state,
-  void *remove_file_data, int num_participating,
+  void *data, int num_participating,
   caml_domain_state **participating_domains);
 
 void caml_runtime_events_init(void) {
@@ -210,8 +233,15 @@ char_os* caml_runtime_events_current_location(void) {
   }
 }
 
-/* Write a lifecycle event and then trigger a stop the world to tear down the
-  ring buffers */
+/* Write a lifecycle event and then trigger a stop-the-world to tear down the
+  ring buffers.
+
+  This is idempotent: the teardown clears [runtime_events_enabled], so a
+  second call returns without doing anything. Callers rely on that, as the
+  ring is torn down by whichever of [caml_domain_terminate] and
+  [caml_do_exit] is reached first. The guard is also what makes the call safe
+  once the last domain has terminated, since [caml_try_run_on_all_domains]
+  could no longer run. */
 void caml_runtime_events_destroy(void) {
   if (atomic_load_acquire(&runtime_events_enabled)) {
     write_to_ring(
@@ -220,10 +250,10 @@ void caml_runtime_events_destroy(void) {
 
     /* clean up runtime_events when we exit if we haven't been instructed to
       preserve the file. */
-    int remove_file = preserve_ring ? 0 : 1;
+    struct teardown_request req =
+      { .remove_file = preserve_ring ? 0 : 1, .leader = Caml_state };
     do {
-      caml_try_run_on_all_domains(&stw_teardown_runtime_events,
-                                  &remove_file, NULL);
+      caml_try_run_on_all_domains(&stw_teardown_runtime_events, &req, NULL);
     }
     while( atomic_load_acquire(&runtime_events_enabled) );
   }
@@ -235,7 +265,7 @@ void caml_runtime_events_destroy(void) {
 static void runtime_events_create_from_stw_single(void) {
   /* Don't initialise runtime_events twice */
   if (!atomic_load_acquire(&runtime_events_enabled)) {
-    int ring_headers_length, ring_data_length;
+    size_t ring_headers_length, ring_data_length;
 #ifdef _WIN32
     DWORD pid = GetCurrentProcessId();
 #else
@@ -253,12 +283,23 @@ static void runtime_events_create_from_stw_single(void) {
                   T("%ld.events"), pid);
     }
 
-    current_ring_total_size =
-        RUNTIME_EVENTS_MAX_CUSTOM_EVENTS *
+    /* Computed in 64 bits: max_domains * ring_size_bytes can exceed the range
+       of a 32-bit size_t at large OCAMLRUNPARAM e or d settings, so the result
+       is checked before it is narrowed. */
+    uint64_t ring_total_size =
+        (uint64_t)RUNTIME_EVENTS_MAX_CUSTOM_EVENTS *
           sizeof(struct runtime_events_custom_event) +
-        caml_params->max_domains * (ring_size_words * sizeof(uint64_t) +
+        (uint64_t)caml_params->max_domains *
+          ((uint64_t)ring_size_words * sizeof(uint64_t) +
                         sizeof(struct runtime_events_buffer_header)) +
         sizeof(struct runtime_events_metadata_header);
+
+    if (ring_total_size > SIZE_MAX) {
+      caml_fatal_error("Ring buffer of %" PRIu64 " bytes exceeds the address "
+                       "space, reduce OCAMLRUNPARAM e or d", ring_total_size);
+    }
+
+    current_ring_total_size = (size_t)ring_total_size;
 
 #ifdef _WIN32
     ring_file_handle = CreateFile(
@@ -282,12 +323,13 @@ static void runtime_events_create_from_stw_single(void) {
       }
     }
 
+    /* Shifting a 32-bit size_t by 32 is undefined, so widen first. */
     ring_handle = CreateFileMapping(
       ring_file_handle,
       NULL,
       PAGE_READWRITE,
-      0,
-      current_ring_total_size,
+      (DWORD)((uint64_t)current_ring_total_size >> 32),
+      (DWORD)(current_ring_total_size & 0xFFFFFFFF),
       NULL
     );
 
@@ -418,15 +460,19 @@ static void stw_create_runtime_events(
   }
 }
 
-/* Stop-the-world which calls the teardown code */
+/* Stop-the-world which calls the teardown code. */
 static void stw_teardown_runtime_events(
   caml_domain_state *domain_state,
-  void *remove_file_data, int num_participating,
+  void *data, int num_participating,
   caml_domain_state **participating_domains)
 {
+  struct teardown_request *req = data;
+  if (domain_state == req->leader)
+    CAML_EV_END(EV_STW_LEADER);
+  else
+    CAML_EV_END(EV_STW_HANDLER);
   Caml_global_barrier_if_final(num_participating) {
-    int remove_file = *(int*)remove_file_data;
-    runtime_events_teardown_from_stw_single(remove_file);
+    runtime_events_teardown_from_stw_single(req->remove_file);
   }
 }
 
@@ -516,6 +562,28 @@ static void write_to_ring(ev_category category, ev_message_type type,
 
   /* account for header and timestamp (which are both uint64) */
   uint64_t length_with_header_ts = event_length + 2;
+
+  /* We must fatal error if the event cannot fit in the ring buffer.
+     Otherwise the loop below loops forever. In practice only the
+     alloc event can hit this, which is emitted by the instrumented
+     runtime. But users can also create arbitrarily sized events.
+     Closes #13335.
+
+     An event is only written whole, so one that would straddle the end of
+     the ring is preceded by padding and written at the start instead. The
+     loop below therefore has to fit the event plus that padding, and the
+     padding can be one word short of the event itself. Half the ring is the
+     largest event that always fits. Closes #15043. */
+  if (2 * length_with_header_ts > ring_size_words) {
+    int min_e = 0;
+    while ((1ULL << min_e) < 2 * length_with_header_ts) min_e++;
+    caml_fatal_error(
+        "runtime_events: event of %" PRIu64 " words does not fit in the ring "
+        "buffer (%d words, from OCAMLRUNPARAM=e=%" CAML_PRIuNAT "). "
+        "Use OCAMLRUNPARAM=e=%d or higher.",
+        length_with_header_ts, ring_size_words,
+        caml_params->runtime_events_log_wsize, min_e);
+  }
 
   /* there is a ring buffer (made up of header and data) for each domain */
   struct runtime_events_buffer_header *domain_ring_header =
@@ -689,28 +757,35 @@ void events_register_write_buffer(int idx, value event_name) {
           RUNTIME_EVENTS_CUSTOM_EVENT_ID_LENGTH - 1);
 }
 
-CAMLprim value caml_runtime_events_user_register(value event_name,
+static caml_result runtime_events_user_register(value event_name,
   value event_tag, value event_type)
 {
   CAMLparam3(event_name, event_tag, event_type);
   CAMLlocal2(list_item, event);
 
-  uintnat index = atomic_fetch_add(&runtime_custom_event_index, 1);
-
-  if (index > RUNTIME_EVENTS_MAX_CUSTOM_EVENTS) {
-    caml_invalid_argument(
-      "Runtime_events.User.register: maximum number of custom events exceeded");
-  }
-
   int length = caml_string_length(event_name);
   if (length > RUNTIME_EVENTS_CUSTOM_EVENT_ID_LENGTH - 1) {
-    caml_invalid_argument(
+    event = caml_exception_invalid_argument(
       "Runtime_events.User.register: maximum length for event name exceeded");
+    CAMLreturnT(caml_result, Result_exception(event));
   }
 
   if (!caml_string_is_c_safe(event_name)) {
-    caml_invalid_argument(
+    event = caml_exception_invalid_argument(
       "Runtime_events.User.register: event name has null characters");
+    CAMLreturnT(caml_result, Result_exception(event));
+  }
+
+  uintnat index = atomic_fetch_add(&runtime_custom_event_index, 1);
+
+  if (index >= RUNTIME_EVENTS_MAX_CUSTOM_EVENTS) {
+    /* Saturate so that rejected calls cannot wrap the counter and reissue
+       an id. */
+    atomic_store_relaxed(&runtime_custom_event_index,
+                         RUNTIME_EVENTS_MAX_CUSTOM_EVENTS);
+    event = caml_exception_invalid_argument(
+      "Runtime_events.User.register: maximum number of custom events exceeded");
+    CAMLreturnT(caml_result, Result_exception(event));
   }
 
   // type 'a t = {
@@ -720,7 +795,7 @@ CAMLprim value caml_runtime_events_user_register(value event_name,
   //  tag: tag;
   //}
   event = caml_alloc_small(4, 0);
-  Field(event, 0) = Val_int(index);
+  Field(event, 0) = Val_int((intnat) index);
   Field(event, 1) = event_name;
   Field(event, 2) = event_type;
   Field(event, 3) = event_tag;
@@ -738,7 +813,7 @@ CAMLprim value caml_runtime_events_user_register(value event_name,
 
   if (atomic_load_acquire(&runtime_events_enabled)) {
     // Ring buffer is already available, we register the name
-    events_register_write_buffer(index, event_name);
+    events_register_write_buffer((int) index, event_name);
   }
 
   // event is added to the list of known events
@@ -748,7 +823,15 @@ CAMLprim value caml_runtime_events_user_register(value event_name,
   // end critical section
   caml_plat_unlock(&user_events_lock);
 
-  CAMLreturn(event);
+  CAMLreturnT(caml_result, Result_value(event));
+}
+
+CAMLprim value caml_runtime_events_user_register(value event_name,
+  value event_tag, value event_type)
+{
+  caml_result res =
+    runtime_events_user_register(event_name, event_tag, event_type);
+  return caml_get_value_or_raise(res);
 }
 
 CAMLprim value caml_runtime_events_user_write(
@@ -785,6 +868,11 @@ CAMLprim value caml_runtime_events_user_write(
     value record = Field(event_type, 0);
     value serializer = Field(record, 0);
 
+    /* The encoder may fill the buffer to RUNTIME_EVENTS_MAX_CUSTOM_VALUE_BYTES
+       maximum, and the padding count is written one element beyond it. */
+    CAMLassert(caml_string_length(write_buffer)
+               >= RUNTIME_EVENTS_MAX_CUSTOM_VALUE_BYTES + sizeof(uint64_t));
+
     res = caml_callback2(serializer, write_buffer, event_content);
 
     /* Need to check whether the ring is active again as the ring might
@@ -792,7 +880,17 @@ CAMLprim value caml_runtime_events_user_write(
     if ( !ring_is_active() )
       CAMLreturn(Val_unit);
 
-    uintnat len_bytes = Int_val(res);
+    intnat len_bytes = Long_val(res);
+
+    /* [encode] returns the number of bytes it wrote. The write buffer is
+       RUNTIME_EVENTS_MAX_CUSTOM_VALUE_BYTES plus one element to hold the
+       trailing padding count, so a longer value overflows the consumer
+       read buffer. */
+    if (len_bytes < 0 || len_bytes > RUNTIME_EVENTS_MAX_CUSTOM_VALUE_BYTES) {
+      caml_invalid_argument(
+        "Runtime_events.User.write: encode returned an invalid length");
+    }
+
     uintnat len_64bit_word = (len_bytes + sizeof(uint64_t)) / sizeof(uint64_t);
     uintnat offset_index = len_64bit_word * sizeof(uint64_t) - 1;
     Bytes_val(write_buffer)[offset_index] = offset_index - len_bytes;
@@ -813,7 +911,7 @@ CAMLprim value caml_runtime_events_user_write(
 
     // Int
     if (event_type_id == EV_USER_ML_TYPE_INT) {
-      uint64_t c_event_content = Int_val(event_content);
+      uint64_t c_event_content = Long_val(event_content);
       write_to_ring(EV_USER, (ev_message_type){.user=EV_USER_MSG_TYPE_INT},
         Int_val(event_id), 1, &c_event_content, 0);
     }
@@ -840,7 +938,7 @@ CAMLprim value caml_runtime_events_user_write(
    then it can be partially reconstructed, the only missing information being
    the associated tag. This function returns an event structure, except when the
    event is unknown and the event type id is EV_USER_ML_TYPE_CUSTOM. */
-CAMLexport value caml_runtime_events_user_resolve(
+CAMLexport caml_result caml_runtime_events_user_resolve(
   char* event_name, ev_user_ml_type event_type_id)
 {
   CAMLparam0();
@@ -858,7 +956,7 @@ CAMLexport value caml_runtime_events_user_resolve(
 
     if (strncmp(String_val(cur_event_name), event_name,
                 RUNTIME_EVENTS_CUSTOM_EVENT_ID_LENGTH) == 0) {
-      CAMLreturn(event);
+      CAMLreturnT(caml_result, Result_value(event));
     }
 
     current_user_event = Field(current_user_event, 1);
@@ -871,11 +969,10 @@ CAMLexport value caml_runtime_events_user_resolve(
     uintnat event_name_len = strnlen(event_name,
                                       RUNTIME_EVENTS_CUSTOM_EVENT_ID_LENGTH);
     ml_event_name = caml_alloc_initialized_string(event_name_len, event_name);
-    event = caml_runtime_events_user_register(ml_event_name, Val_none,
-                                              event_type);
-
-    CAMLreturn(event);
+    caml_result res = runtime_events_user_register(ml_event_name, Val_none,
+                                         event_type);
+    CAMLreturnT(caml_result, res);
   }
 
-  CAMLreturn (Val_none);
+  CAMLreturnT(caml_result, Result_value(Val_none));
 }
