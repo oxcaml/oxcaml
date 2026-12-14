@@ -417,12 +417,12 @@ let set_worker (type a) (extn : a t) = function
     let (module Ops) = get_level_ops extn in
     let rec update_extensions already_seen : extn_pair list -> extn_pair list =
       function
-      | [] -> Pair (extn, value) :: already_seen
+      | [] -> List.rev (Pair (extn, value) :: already_seen)
       | (Pair (extn', v) as e) :: es -> (
         match equal_t extn extn' with
         | None -> update_extensions (e :: already_seen) es
         | Some Refl ->
-          Pair (extn, Ops.max v value) :: List.rev_append already_seen es)
+          List.rev_append already_seen (Pair (extn, Ops.max v value) :: es))
     in
     extensions := update_extensions [] !extensions
   | None ->
