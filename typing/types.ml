@@ -718,6 +718,22 @@ module Aliasability = struct
     | Not_aliasable -> false
 end
 
+module Value_strengthening = struct
+  type t = Strengthen_values | Do_not_strengthen_values
+
+  let of_bool b = if b then Strengthen_values else Do_not_strengthen_values
+
+  let to_bool = function
+    | Strengthen_values -> true
+    | Do_not_strengthen_values -> false
+
+  let sub sv1 sv2 =
+    match sv1, sv2 with
+    | Strengthen_values, (Strengthen_values | Do_not_strengthen_values)
+    | Do_not_strengthen_values, Do_not_strengthen_values -> true
+    | Do_not_strengthen_values, Strengthen_values -> false
+end
+
 module type Wrap = sig
   type 'a t
 end
@@ -756,6 +772,7 @@ module type Wrapped = sig
       val_zero_alloc: Zero_alloc.t;
       val_attributes: Parsetree.attributes;
       val_uid: Uid.t;
+      val_alias: Path.unapplied option;
     }
 
   type module_type =
@@ -765,7 +782,8 @@ module type Wrapped = sig
                    * Mode.Staticity.Const.t
       (* [Mode.Staticity.Const.t] is [Static] for template functors. *)
   | Mty_alias of Path.t
-  | Mty_strengthen of module_type * Path.t * Aliasability.t
+  | Mty_strengthen of
+      module_type * Path.t * Aliasability.t * Value_strengthening.t
       (* See comments about the aliasability of strengthening in mtype.ml *)
 
   and functor_parameter =
@@ -879,8 +897,9 @@ module Map_wrapped(From : Wrapped)(To : Wrapped) = struct
     | Mty_functor (parm,mty,mm,st) ->
         To.Mty_functor (functor_parameter m parm, module_type m mty, mm, st)
     | Mty_signature sg -> To.Mty_signature (signature m sg)
-    | Mty_strengthen (mty,p,aliasable) ->
-        To.Mty_strengthen (module_type m mty, p, aliasable)
+    | Mty_strengthen (mty,p,aliasable,strengthen_values) ->
+        To.Mty_strengthen
+          (module_type m mty, p, aliasable, strengthen_values)
 
   and functor_parameter m = function
       | Unit -> To.Unit

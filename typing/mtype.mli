@@ -25,6 +25,10 @@ val scrape_alias: Env.t -> module_type -> module_type
         (* Expand toplevel module type abbreviations and aliases
            till hitting a "hard" module type (signature, functor,
            or abstract module type ident. *)
+val scrape_alias_for_signature: Env.t -> module_type -> module_type
+        (* Like [scrape_alias], but when replacing a module alias by its
+           expansion in a signature, forget the value aliases too. A module
+           matching the resulting signature may supply different values. *)
 val scrape_alias_lazy:
   Env.t -> Subst.Lazy.module_type -> Subst.Lazy.module_type
         (* Preserves physical identity if no reduction is possible. *)
@@ -44,14 +48,21 @@ val freshen: scope:int -> module_type -> module_type
         (* Return an alpha-equivalent copy of the given module type
            where bound identifiers are fresh. *)
 val strengthen_lazy:
-        aliasable:bool -> Subst.Lazy.module_type -> Path.t -> Subst.Lazy.module_type
-val strengthen: aliasable:bool -> module_type -> Path.t -> module_type
-        (* Strengthen abstract type components relative to the
-           given path. *)
+  aliasable:bool -> strengthen_values:bool ->
+  Subst.Lazy.module_type -> Path.t -> Subst.Lazy.module_type
+val strengthen:
+  aliasable:bool -> strengthen_values:bool ->
+  module_type -> Path.t -> module_type
+        (* Strengthen abstract type components relative to the given path.
+           [aliasable] controls whether submodules become module aliases.
+           [strengthen_values] controls whether values also record aliases to
+           the path; see [Types.Value_strengthening] for when this is sound. *)
 val strengthen_lazy_decl:
-  aliasable:bool -> Subst.Lazy.module_declaration -> Path.t -> Subst.Lazy.module_declaration
+  aliasable:bool -> strengthen_values:bool ->
+  Subst.Lazy.module_declaration -> Path.t -> Subst.Lazy.module_declaration
 val strengthen_decl:
-  aliasable:bool -> module_declaration -> Path.t -> module_declaration
+  aliasable:bool -> strengthen_values:bool ->
+  module_declaration -> Path.t -> module_declaration
 
 val find_type_of_module:
   strengthen:bool -> aliasable:bool -> Env.t -> Path.t -> module_type

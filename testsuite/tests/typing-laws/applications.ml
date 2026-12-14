@@ -182,57 +182,19 @@ Error: Signature mismatch:
        "M.x = M.x".
 |}]
 
-(* CR sspies: The test below illustrates a limitation of the current
-   implementation, not the eventually intended behavior. *)
-(* For a functor without a signature, a law in a submodule is accepted. But then
-   type checking fails upon instantiating the functor. *)
+(* A functor can contain a law in a submodule referring to a value of the
+   functor body. *)
 
 module G (X : sig val r : int ref end) = struct
   let x = incr X.r; !X.r
   module Sub = struct law_? p : x = x end
 end
 module GM = G (A)
+module GN = G (A)
 [%%expect {|
 module G :
   functor (X : sig val r : int ref end) ->
     sig val x : int module Sub : sig law_? p : x = x end end
-Line 1:
-Error: In module "GM":
-       Modules do not match:
-         sig val x : int module Sub = GM.Sub end
-       is not included in
-         sig val x : int module Sub : sig law_? p : x = x end end
-       In module "GM.Sub":
-       Modules do not match:
-         sig law_? p : GM.x = GM.x end
-       is not included in
-         sig law_? p : x = x end
-       In module "GM.Sub":
-       Laws do not match:
-         law_? p : GM.x = GM.x
-       is not included in
-         law_? p : x = x
-       The first law refers to "GM.x", but the second law refers to "x". The two
-       are not known to be the same value.
-       Hint: consider referring to "GM.x" in the second one.
-|}]
-
-(* With a signature for the result of the functor, the application
-   succeeds. *)
-
-module type S = sig
-  val x : int
-  module Sub : sig law_? p : x = x end
-end
-module G (X : sig val r : int ref end) : S = struct
-  let x = incr X.r; !X.r
-  module Sub = struct law_? p : x = x end
-end
-module GM = G (A)
-module GN = G (A)
-[%%expect {|
-module type S = sig val x : int module Sub : sig law_? p : x = x end end
-module G : functor (X : sig val r : int ref end) -> S
 module GM : sig val x : int module Sub : sig law_? p : x = x end end
 module GN : sig val x : int module Sub : sig law_? p : x = x end end
 |}]
@@ -262,4 +224,80 @@ Error: Signature mismatch:
          law_? p : GM.x = GM.x
        The clauses of the two laws differ: "GN.x = GN.x" is not the same as
        "GM.x = GM.x".
+|}]
+
+(* A functor that passes on a value of its parameter does not create a new
+   value: [Kept.x] is [M.x]. *)
+
+module Keep (X : sig val x : int end) = struct include X end
+module Kept = Keep (M)
+module Kept_value : sig
+  law_? p : M.x = M.x
+end = struct
+  law_? p : Kept.x = M.x
+end
+[%%expect {|
+module Keep : functor (X : sig val x : int end) -> sig val x : int end
+module Kept : sig val x : int end
+module Kept_value : sig law_? p : M.x = M.x end
+|}]
+
+(* But each [F (A)] is a new module, so the values of two applications
+   [Keep (F (A))] are different. *)
+
+module Kept_m = Keep (F (A))
+module Kept_n = Keep (F (A))
+module Kept_different : sig
+  law_? p : Kept_m.x = Kept_n.x
+end = struct
+  law_? p : Kept_m.x = Kept_m.x
+end
+[%%expect {|
+module Kept_m : sig val x : int end
+module Kept_n : sig val x : int end
+Lines 5-7, characters 6-3:
+5 | ......struct
+6 |   law_? p : Kept_m.x = Kept_m.x
+7 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig law_? p : Kept_m.x = Kept_m.x end
+       is not included in
+         sig law_? p : Kept_m.x = Kept_n.x end
+       Laws do not match:
+         law_? p : Kept_m.x = Kept_m.x
+       is not included in
+         law_? p : Kept_m.x = Kept_n.x
+       The clauses of the two laws differ: "Kept_m.x = Kept_m.x" is not the
+       same as "Kept_m.x = Kept_n.x".
+|}]
+
+(* The same holds when the arguments are anonymous structures: [Kept_one.x]
+   is [1], whereas [Kept_two.x] is [2]. *)
+
+module Kept_one = Keep (struct let x = 1 end)
+module Kept_two = Keep (struct let x = 2 end)
+module Kept_anonymous : sig
+  law_? p : Kept_one.x = Kept_two.x
+end = struct
+  law_? p : Kept_one.x = Kept_one.x
+end
+[%%expect {|
+module Kept_one : sig val x : int end
+module Kept_two : sig val x : int end
+Lines 5-7, characters 6-3:
+5 | ......struct
+6 |   law_? p : Kept_one.x = Kept_one.x
+7 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig law_? p : Kept_one.x = Kept_one.x end
+       is not included in
+         sig law_? p : Kept_one.x = Kept_two.x end
+       Laws do not match:
+         law_? p : Kept_one.x = Kept_one.x
+       is not included in
+         law_? p : Kept_one.x = Kept_two.x
+       The clauses of the two laws differ: "Kept_one.x = Kept_one.x" is not the
+       same as "Kept_one.x = Kept_two.x".
 |}]

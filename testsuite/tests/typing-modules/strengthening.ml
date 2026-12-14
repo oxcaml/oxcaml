@@ -322,7 +322,10 @@ module Remove_aliases :
                      module N :
                        sig module O : (X.S with M [@unaliasable]) end
                    end)
-              -> sig module P : sig module O : (X.S with Y.M) end end
+              ->
+              sig
+                module P : sig module O : ((X.S with Y.M) with Y.N.O) end
+              end
         end
     module A : sig module type S = sig module Q : sig end end end
     module B :

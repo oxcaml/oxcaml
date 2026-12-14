@@ -495,7 +495,8 @@ let type_iterators_without_type_expr =
     | Sig_law (_, ld, _)            -> it.it_law_declaration it ld
   and it_value_description it vd =
     it.it_type_expr it vd.val_type;
-    it.it_modality vd.val_modalities
+    it.it_modality vd.val_modalities;
+    Option.iter (fun p -> it.it_path (Path.of_unapplied p)) vd.val_alias
   and it_type_declaration it td =
     List.iter (it.it_type_expr it) td.type_params;
     Option.iter (it.it_type_expr it) td.type_manifest;
@@ -548,7 +549,7 @@ let type_iterators_without_type_expr =
         it.it_functor_param it p;
         it.it_module_type it mt;
         it.it_mode_expr mm
-    | Mty_strengthen (mty, p, _) ->
+    | Mty_strengthen (mty, p, _, _) ->
         it.it_module_type it mty;
         it.it_path p
   and it_class_type it = function

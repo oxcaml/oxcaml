@@ -1208,6 +1208,51 @@ module Aliasability : sig
   val is_aliasable : t -> bool
 end
 
+(** Whether strengthening a signature with a path [P] also records that each
+    value [val x] in the signature aliases [P.x]. Value strengthening is sound
+    only when every value in the resulting signature must, at runtime, be the
+    corresponding field of [P]:
+
+    - Sound (strengthening an existing module with its own path):
+      {[
+        module Copy = struct include M end
+        module F (X : S) = struct module Alias = X end
+      ]}
+      Here [Copy.x] is guaranteed to be [M.x], and [Alias.x] is guaranteed to
+      be [X.x] (even though [X] is not module-aliasable).
+
+    - Unsound (applicative functor results):
+      {[
+        module F (X : sig val r : int ref end) = struct
+          let x = incr X.r; !X.r
+        end
+        module M = F (A)
+        module N = F (A)
+      ]}
+      Each application of [F] runs anew, so [M.x] and [N.x] are distinct
+      runtime values even though both arise from [F (A)].
+
+    - Unsound (user-written signature obligations):
+      {[
+        module type S = sig type t val x : t end
+        module A = struct type t = int let x = 0 end
+        module B : (S with A) = struct type t = A.t let x = 1 end
+      ]}
+      Here [S with A] is shorthand for strengthening [S] with type aliases
+      (here [t = A.t]). Like [with module] and [module type of], it does not
+      constrain runtime values: [B] may still choose its own [x = 1], which is
+      not [A.x]. *)
+module Value_strengthening : sig
+  type t = Strengthen_values | Do_not_strengthen_values
+
+  val of_bool : bool -> t
+  val to_bool : t -> bool
+
+  val sub : t -> t -> bool
+  (** [sub sv1 sv2] is [true] when a strengthening with [sv1] is a subtype of
+      one with [sv2] (i.e. [Strengthen_values <= Do_not_strengthen_values]). *)
+end
+
 (* Wrap.t encapsulates bits of module types which can be lazy *)
 module type Wrap = sig
   type 'a t
@@ -1276,6 +1321,8 @@ module type Wrapped = sig
       val_zero_alloc: Zero_alloc.t;
       val_attributes: Parsetree.attributes;
       val_uid: Uid.t;
+      val_alias: Path.unapplied option;
+      (** Alias recorded by value strengthening (see [Value_strengthening]). *)
     }
 
   type module_type =
@@ -1284,7 +1331,8 @@ module type Wrapped = sig
   | Mty_functor of functor_parameter * module_type * Mode.With_locality.lr
                    * Mode.Staticity.Const.t
   | Mty_alias of Path.t
-  | Mty_strengthen of module_type * Path.t * Aliasability.t
+  | Mty_strengthen of
+      module_type * Path.t * Aliasability.t * Value_strengthening.t
       (* See comments about the aliasability of strengthening in mtype.ml *)
 
   and functor_parameter =

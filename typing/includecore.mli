@@ -142,7 +142,6 @@ type law_mismatch =
       { parameter : string; error : Errortrace.moregen_error }
   | Law_assumption_count of { impl : int; intf : int }
   | Law_clauses of { impl : Spec.expression; intf : Spec.expression }
-  | Law_module_path of { path : Path.t; name : string }
 
 type jkind_mismatch =
   | Manifest_missing

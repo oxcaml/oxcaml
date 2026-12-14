@@ -27,7 +27,7 @@ module Included_checked : Id
 module Included_checked' : Id
 |}]
 
-(* [Included.f] is not known to equal [I.f], so [Included] cannot be used to
+(* [Included.f] is known to equal [I.f], so [Included] can also be used to
    implement a law about [I.f]. *)
 
 module Included_checked'' : sig
@@ -35,20 +35,23 @@ module Included_checked'' : sig
   law_? id (x : int) : I.f x = x
 end = Included
 [%%expect {|
-Line 4, characters 6-14:
-4 | end = Included
-          ^^^^^^^^
-Error: Signature mismatch:
-       Modules do not match:
-         sig val f : int -> int law_? id (x : int) : (f x) = x end
-       is not included in
-         sig val f : int -> int law_? id (x : int) : (I.f x) = x end
-       Laws do not match:
-         law_? id (x : int) : (f x) = x
-       is not included in
-         law_? id (x : int) : (I.f x) = x
-       The clauses of the two laws differ: "(f x) = x" is not the same as
-       "(I.f x) = x".
+module Included_checked'' :
+  sig val f : int -> int law_? id (x : int) : (I.f x) = x end
+|}]
+
+(* Values keep their identity through several includes: [Included_twice.f] is
+   [I.f]. *)
+
+module Included_twice = struct include Included end
+module Included_twice_checked : sig
+  val f : int -> int
+  law_? id (x : int) : I.f x = x
+end = Included_twice
+[%%expect {|
+module Included_twice :
+  sig val f : int -> int law_? id (x : int) : (f x) = x end
+module Included_twice_checked :
+  sig val f : int -> int law_? id (x : int) : (I.f x) = x end
 |}]
 
 (* As for any law, shadowing a value that an included law refers to is an
