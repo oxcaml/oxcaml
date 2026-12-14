@@ -148,6 +148,7 @@ let human_unique n id = Printf.sprintf "%s/%d" (Ident.name id) n
     | Class
     | Class_type
     | Jkind
+    | Law
 
 
 module Namespace = struct
@@ -158,12 +159,14 @@ module Namespace = struct
     | Module_type -> 2
     | Class -> 3
     | Class_type -> 4
-    | Extension_constructor | Value | Constructor | Label -> 5
+    | Extension_constructor | Constructor | Label -> 5
     | Unboxed_label -> 6
     | Jkind -> 7
+    | Value -> 8
+    | Law -> 9
      (* we do not handle those component *)
 
-  let size = 1 + id Jkind
+  let size = 1 + id Law
 
 
   let pp ppf x =
@@ -181,8 +184,9 @@ module Namespace = struct
     | Some Class -> to_lookup Env.find_class_by_name
     | Some Class_type -> to_lookup Env.find_cltype_by_name
     | Some Jkind -> to_lookup Env.find_jkind_by_name
+    | Some Value -> to_lookup Env.find_value_by_name
     | None
-    | Some(Value|Extension_constructor|Constructor|Label|Unboxed_label) ->
+    | Some(Extension_constructor|Constructor|Label|Unboxed_label|Law) ->
          fun _ -> raise Not_found
 
   let location namespace id =
@@ -196,7 +200,8 @@ module Namespace = struct
         | Some Class -> (in_printing_env @@ Env.find_class path).cty_loc
         | Some Class_type -> (in_printing_env @@ Env.find_cltype path).clty_loc
         | Some Jkind -> (in_printing_env @@ Env.find_jkind path).jkind_loc
-        | Some (Extension_constructor|Value|Constructor|Label|Unboxed_label)
+        | Some Value -> (in_printing_env @@ Env.find_value path).val_loc
+        | Some (Extension_constructor|Constructor|Label|Unboxed_label|Law)
         | None ->
             Location.none
       ) with Not_found -> None
@@ -3906,6 +3911,105 @@ let tree_of_cltype_declaration id cl rs =
      tree_of_class_type Type_scheme params cl.clty_type,
      tree_of_rec rs)
 
+(* Clauses of laws *)
+let rec tree_of_spec ~bound (e : Spec.expression) : out_spec =
+  match e with
+  | Spec.Sexp_var id -> Ospec_var (Ident.name id)
+  | Spec.Sexp_global (Pdot (Pident id, name))
+    when Ident.same id ident_stdlib && String.Set.mem name bound ->
+      (* Shortening [Stdlib.name] would capture the law parameter [name]. *)
+      Ospec_global (Oide_dot (tree_of_path (Some Module) (Pident id), name))
+  | Spec.Sexp_global path -> Ospec_global (tree_of_path (Some Value) path)
+  | Spec.Sexp_constant (Spec.Const_int n) -> Ospec_constant (Oval_int n)
+  | Spec.Sexp_apply (funct, args) ->
+      let tree = tree_of_spec ~bound in
+      let arg (lbl, e, _) = (label_of_spec lbl, tree e) in
+      Ospec_apply (tree funct, List.map arg args)
+
+and label_of_spec : Spec.arg_label -> Outcometree.arg_label = function
+  | Spec.Nolabel -> Nolabel
+  | Spec.Labelled s -> Labelled s
+
+(* A type variable whose kind is not the default [value] is annotated with its
+   kind at its first occurrence in the parameters: [(x : ('a : k)) (y : 'a)]. *)
+let annotate_first_occurrences kinds params =
+  let pending = ref kinds in
+  let rec annotate (ty : out_type) : out_type =
+    match ty with
+    | Otyp_var (_, name) ->
+        begin match List.assoc_opt name !pending with
+        | Some kind ->
+            pending := List.remove_assoc name !pending;
+            Otyp_jkind_annot (ty, kind)
+        | None -> ty
+        end
+    | Otyp_constr (p, args) -> Otyp_constr (p, List.map annotate args)
+    | Otyp_arrow (label, modes, arg, ret) ->
+        let arg = annotate arg in
+        let ret = annotate ret in
+        Otyp_arrow (label, modes, arg, ret)
+    | Otyp_ret (modes, ty) -> Otyp_ret (modes, annotate ty)
+    | Otyp_tuple tys -> Otyp_tuple (List.map labelled tys)
+    | Otyp_unboxed_tuple tys -> Otyp_unboxed_tuple (List.map labelled tys)
+    | Otyp_alias { non_gen; aliased; alias } ->
+        Otyp_alias { non_gen; aliased = annotate aliased; alias }
+    | Otyp_poly (vars, ty) -> Otyp_poly (vars, annotate ty)
+    | Otyp_variant (Ovar_fields fields, closed, tags) ->
+        let field (tag, empty, tys) = (tag, empty, List.map annotate tys) in
+        Otyp_variant (Ovar_fields (List.map field fields), closed, tags)
+    | Otyp_variant (Ovar_typ ty, closed, tags) ->
+        Otyp_variant (Ovar_typ (annotate ty), closed, tags)
+    | Otyp_object { fields; open_row } ->
+        Otyp_object { fields = List.map labelled fields; open_row }
+    | Otyp_class (p, args) -> Otyp_class (p, List.map annotate args)
+    | Otyp_module { opack_path; opack_cstrs } ->
+        Otyp_module { opack_path; opack_cstrs = List.map labelled opack_cstrs }
+    | Otyp_mod (ty, modalities) -> Otyp_mod (annotate ty, modalities)
+    | Otyp_attribute (ty, attr) -> Otyp_attribute (annotate ty, attr)
+    | Otyp_abstract | Otyp_open | Otyp_manifest _ | Otyp_record _
+    | Otyp_record_unboxed_product _ | Otyp_stuff _ | Otyp_sum _ | Otyp_quote _
+    | Otyp_splice _ | Otyp_repr _ | Otyp_newlayout _ | Otyp_jkind_annot _
+    | Otyp_of_kind _ ->
+        ty
+  and labelled : 'l. 'l * out_type -> 'l * out_type =
+    fun (label, ty) -> (label, annotate ty)
+  in
+  List.map (fun (x, ty) -> (x, annotate ty)) params
+
+let tree_of_law_params params =
+  let tys = List.map snd params in
+  let base = With_locality.Const.legacy in
+  prepare_for_printing tys;
+  let params =
+    List.map
+      (fun (x, ty) -> (Ident.name x, tree_of_typexp ~base Type_scheme ty))
+      params
+  in
+  let non_default_kinds =
+    List.filter_map
+      (fun (name, kind) -> Option.map (fun kind -> (name, kind)) kind)
+      (zap_qtvs_if_boring (tree_of_qtvs (extract_qtvs tys)))
+  in
+  annotate_first_occurrences non_default_kinds params
+
+let tree_of_law_clause decl =
+  let bound =
+    List.fold_left
+      (fun bound (x, _) -> String.Set.add (Ident.name x) bound)
+      String.Set.empty decl.law_params
+  in
+  tree_of_spec ~bound
+
+let tree_of_law_declaration id decl =
+  let olaw_params = tree_of_law_params decl.law_params in
+  let tree = tree_of_law_clause decl in
+  Osig_law
+    { olaw_name = Ident.name id;
+      olaw_flag = decl.law_flag;
+      olaw_params;
+      olaw_assumptions = List.map tree decl.law_assumptions;
+      olaw_conclusion = tree decl.law_conclusion }
+
 let tree_of_jkind_declaration id decl =
   let ojkind =
     { ojkind_name = Ident.name id
@@ -3973,6 +4077,7 @@ let dummy =
 let ident_sigitem = function
   | Types.Sig_type(ident,_,_,_) ->  {hide=true;ident}
   | Types.Sig_jkind (ident,_,_)
+  | Types.Sig_law (ident,_,_)
   | Types.Sig_class(ident,_,_,_)
   | Types.Sig_class_type (ident,_,_,_)
   | Types.Sig_module(ident,_, _,_,_,_)
@@ -4204,6 +4309,8 @@ and tree_of_sigitem ?abbrev = function
       tree_of_cltype_declaration id decl rs
   | Sig_jkind(id, decl, _) ->
       tree_of_jkind_declaration id decl
+  | Sig_law(id, decl, _) ->
+      tree_of_law_declaration id decl
 
 and tree_of_modtype_declaration ?abbrev id decl =
   let mty =

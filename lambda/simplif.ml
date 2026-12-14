@@ -106,7 +106,7 @@ let rec eliminate_ref id = function
       Lexclave(eliminate_ref id e)
   | Lsafe(why, e) ->
       Lsafe(why, eliminate_ref id e)
-  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+  | Llaw _ | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
   | Linstantiate _ as lam ->
       fatal_error_invalid_constructor lam
 
@@ -206,7 +206,7 @@ let simplify_exits lam =
   | Lregion (l, _) -> count ~try_depth:(try_depth+1) l
   | Lexclave l -> count ~try_depth:(try_depth-1) l
   | Lsafe (_, l) -> count ~try_depth:(try_depth+1) l
-  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+  | Llaw _ | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
   | Linstantiate _ as lam ->
       fatal_error_invalid_constructor lam
 
@@ -398,7 +398,7 @@ let simplify_exits lam =
   | Lexclave l -> Lexclave (simplif ~layout ~try_depth:(try_depth - 1) l)
   | Lsafe (why, l) ->
       Lsafe (why, simplif ~layout ~try_depth:(try_depth + 1) l)
-  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+  | Llaw _ | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
   | Linstantiate _ ->
       fatal_error_invalid_constructor l
   in
@@ -564,7 +564,7 @@ let simplify_lets lam ~restrict_to_upstream_dwarf ~gdwarf_may_alter_codegen =
       count bv l1;
       (* Don't move code into an exclave *)
       count Ident.Map.empty l2
-  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+  | Llaw _ | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
   | Linstantiate _ as lam ->
       fatal_error_invalid_constructor lam
 
@@ -737,7 +737,7 @@ let simplify_lets lam ~restrict_to_upstream_dwarf ~gdwarf_may_alter_codegen =
   | Lregion (l, layout) -> Lregion (simplif l, layout)
   | Lexclave l -> Lexclave (simplif l)
   | Lsafe (why, l) -> Lsafe (why, simplif l)
-  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+  | Llaw _ | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
   | Linstantiate _ as l ->
     fatal_error_invalid_constructor l
   in
@@ -839,7 +839,7 @@ let rec emit_tail_infos is_tail lambda =
       emit_tail_infos is_tail lam
   | Lsafe (_, lam) ->
       emit_tail_infos is_tail lam
-  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+  | Llaw _ | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
   | Linstantiate _ ->
       fatal_error_invalid_constructor lambda
 and list_emit_tail_infos_fun f is_tail =
@@ -1036,6 +1036,7 @@ let annotated_result_layout ~recurse = function
       if Clflags.target_is_native () || Clflags.is_flambda2 ()
       then Some (Lambda.primitive_result_layout prim)
       else None
+  | Llaw _ -> Some Lambda.layout_void
   | Lvar _ | Lmutvar _ | Lconst _ | Lfunction _ | Lstaticraise _
   | Lwhile _ | Lfor _ | Lassign _ | Lkindtemplate _ | Lkindinstantiate _
   | Ltemplate _ | Linstantiate _ ->

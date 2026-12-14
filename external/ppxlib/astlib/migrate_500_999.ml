@@ -399,9 +399,10 @@ and copy_jkind_declaration :
 
 and copy_law_declaration :
   Ast_500.Parsetree.law_declaration -> Ast_999.Parsetree.law_declaration =
-  fun { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
+  fun { plaw_flag; plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
         plaw_attributes; plaw_loc } ->
-  { plaw_name = copy_loc (fun x -> x) plaw_name;
+  { plaw_flag = copy_law_flag plaw_flag;
+    plaw_name = copy_loc (fun x -> x) plaw_name;
     plaw_params =
       List.map
         (fun (x, ty) -> copy_loc (fun x -> x) x, Option.map copy_core_type ty)
@@ -1724,6 +1725,11 @@ and copy_why_safe : Ast_500.Asttypes.why_safe -> Ast_999.Asttypes.why_safe =
   | Ast_500.Asttypes.Proven -> Ast_999.Asttypes.Proven
 
 and copy_label : Ast_500.Asttypes.label -> Ast_999.Asttypes.label = fun x -> x
+
+and copy_law_flag : Ast_500.Asttypes.law_flag -> Ast_999.Asttypes.law_flag =
+  function
+  | Ast_500.Asttypes.Testable -> Ast_999.Asttypes.Testable
+  | Ast_500.Asttypes.Provable -> Ast_999.Asttypes.Provable
 
 and copy_rec_flag : Ast_500.Asttypes.rec_flag -> Ast_999.Asttypes.rec_flag =
   function
