@@ -160,6 +160,9 @@ value stub_function(value x) { ... }
 **Exception Handling:**
 - `exn` - Exception raising and handling
 
+**Atomics:**
+- `atomics` - Atomic compare-and-exchange and compare-and-set
+
 ## Debugging Test Failures
 
 When tests fail, the diff shows expected vs actual output:

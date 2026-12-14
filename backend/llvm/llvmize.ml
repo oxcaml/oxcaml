@@ -1064,12 +1064,17 @@ let atomic t (i : Cfg.basic Cfg.instruction) (op : Cmm.atomic_op) ~size ~addr =
     let res = emit_ins t (I.atomicrmw op ~ptr ~arg) in
     if set_res then store_into_reg t i.res.(0) res
   in
+  (* [cmpxchg] returns the previous contents of the location, and whether the
+     exchange happened. *)
   let do_cmpxchg () =
     let compare_with = load_reg_to_temp ~typ t i.arg.(0) in
-    let res = emit_ins t (I.cmpxchg ~ptr ~compare_with ~set_if_equal:arg) in
-    match extract_struct t res [[0] (* loaded *); [1] (* success *)] with
-    | [loaded; success] -> loaded, success
-    | [] | _ :: _ -> fail "atomic.do_cmpxchg"
+    emit_ins t (I.cmpxchg ~ptr ~compare_with ~set_if_equal:arg)
+  in
+  let previous_contents res =
+    emit_ins t (I.extractvalue ~aggregate:res ~indices:[0])
+  in
+  let exchange_happened res =
+    emit_ins t (I.extractvalue ~aggregate:res ~indices:[1])
   in
   match op with
   | Fetch_and_add -> do_atomicrmw ~set_res:true Atomicrmw_add
@@ -1080,17 +1085,12 @@ let atomic t (i : Cfg.basic Cfg.instruction) (op : Cmm.atomic_op) ~size ~addr =
   | Lxor -> do_atomicrmw Atomicrmw_xor
   | Exchange -> do_atomicrmw ~set_res:true Atomicrmw_xchg
   | Compare_set ->
-    let _, success = do_cmpxchg () in
+    let success = exchange_happened (do_cmpxchg ()) in
     (* convert i1 -> i64 *)
     let res = emit_ins t (I.convert Zext ~arg:success ~to_:typ) in
     store_into_reg t i.res.(0) res
   | Compare_exchange ->
-    let loaded, success = do_cmpxchg () in
-    let orig = load_reg_to_temp ~typ t i.res.(0) in
-    let selected =
-      emit_ins t (I.select ~cond:success ~ifso:orig ~ifnot:loaded)
-    in
-    store_into_reg t i.res.(0) selected
+    store_into_reg t i.res.(0) (previous_contents (do_cmpxchg ()))
 
 let load t (i : Cfg.basic Cfg.instruction) (memory_chunk : Cmm.memory_chunk)
     (addr_mode : Arch.addressing_mode) =

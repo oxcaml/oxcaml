@@ -566,6 +566,45 @@
    (= %{context_name} "main")
    (= %{architecture} "amd64")
    (<> %{env:OXCAML_CLANG=} "")))
+ (targets atomics.cmx atomics_main.cmx atomics.output.exe)
+ (deps atomics.ml atomics_main.ml)
+ (action
+  (progn
+   (run %{bin:ocamlopt.opt} atomics.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} atomics_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} atomics.cmx atomics_main.cmx -opaque -o atomics.output.exe))))
+
+(rule
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{architecture} "amd64")
+   (<> %{env:OXCAML_CLANG=} "")))
+ (alias runtest-llvmize)
+ (deps atomics.output.exe)
+ (targets atomics.output.corrected)
+ (action
+  (with-outputs-to
+   atomics.output.corrected
+   (run ./atomics.output.exe))))
+
+(rule
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{architecture} "amd64")
+   (<> %{env:OXCAML_CLANG=} "")))
+ (alias runtest-llvmize)
+ (deps atomics.output atomics.output.corrected)
+ (action
+  (diff atomics.output atomics.output.corrected)))
+
+(rule
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{architecture} "amd64")
+   (<> %{env:OXCAML_CLANG=} "")))
  (targets csel_stub.o csel.cmx csel.output.exe)
  (deps csel_stub.c csel.ml (glob_files %{project_root}/runtime/caml/*.h) %{project_root}/runtime/caml/domain_state.tbl)
  (action
