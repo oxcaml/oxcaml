@@ -162,7 +162,9 @@ The budget in 'work' that a domain has to do during the major slice.
 | EV_C_MAJOR_SLICE_WORK_DONE
 (**
 Total work done by this domain in a major slice or within an opportunistic
-span.
+span: the number of words swept plus the number of words marked, including
+ephemeron work. This is a plain count of words, not weighted in
+[EV_C_MAJOR_SLICE_BUDGET] units.
 @since 5.4 *)
 | EV_C_STACK_CREATED
 (**

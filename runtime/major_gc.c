@@ -2630,6 +2630,10 @@ mark_again:
     }
   }
 
+  /* These are counts of words swept and words marked. They are summed
+     as they are, without converting marking work to sweeping work (see
+     [Sweepwork_markwork]), so [total_work] is not in the units of the
+     slice budget. It is only used for events and statistics. */
   uintnat total_work =
     sweep_work + mark_work + ephe_mark_work + ephe_sweep_work;
   if (evs != NULL) opportunistic_events_add(evs, sweep_work, mark_work);
