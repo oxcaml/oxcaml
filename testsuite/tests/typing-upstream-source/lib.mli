@@ -42,6 +42,39 @@ val here : here:[%call_pos] -> string @ local -> int -> int
 
 val polymorphic : ('a. 'a -> 'a) -> string @ local -> int -> int
 
+(* A function in a record is not an identifier. *)
+type sink = { write : acc @ local -> string @ local -> unit }
+
+val sink : sink
+
+val labeled : a:acc @ local -> b:int -> (c:int -> int)
+
+module Layout_poly : sig
+  val poly_ f : ('a -> 'a) -> string @ local -> int -> int
+end
+
+module Zero : sig
+  val no_alloc : string @ local -> int -> int [@@zero_alloc arity 1]
+end
+
+(* 129 parameters, more than a function takes in native code. *)
+val wide :
+  acc @ local ->
+  int -> int -> int -> int -> int -> int -> int -> int -> int -> int ->
+  int -> int -> int -> int -> int -> int -> int -> int -> int -> int ->
+  int -> int -> int -> int -> int -> int -> int -> int -> int -> int ->
+  int -> int -> int -> int -> int -> int -> int -> int -> int -> int ->
+  int -> int -> int -> int -> int -> int -> int -> int -> int -> int ->
+  int -> int -> int -> int -> int -> int -> int -> int -> int -> int ->
+  int -> int -> int -> int -> int -> int -> int -> int -> int -> int ->
+  int -> int -> int -> int -> int -> int -> int -> int -> int -> int ->
+  int -> int -> int -> int -> int -> int -> int -> int -> int -> int ->
+  int -> int -> int -> int -> int -> int -> int -> int -> int -> int ->
+  int -> int -> int -> int -> int -> int -> int -> int -> int -> int ->
+  int -> int -> int -> int -> int -> int -> int -> int -> int -> int ->
+  int -> int -> int -> int -> int -> int -> int -> int ->
+  int
+
 module Sub : sig
   type t
 
@@ -62,6 +95,12 @@ end
 
 module type Output = sig
   val output : acc @ local -> string -> unit
+end
+
+module type Adder = sig
+  val add : acc @ local -> string @ local -> unit
+
+  val atomic_add : int Atomic.t @ local -> int -> unit
 end
 
 module type Abstract = sig

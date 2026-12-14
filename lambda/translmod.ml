@@ -269,27 +269,42 @@ and apply_eta_coercion loc strict ~arity funct =
           attributes = Lambda.default_param_attribute;
           mode = alloc_heap })
     in
-    lfunction
-      ~kind:(Curried {nlocal=0})
-      ~params
-      ~return:Lambda.layout_any_value
-      ~attr:{ default_function_attribute with stub = true }
-      ~loc
-      ~mode:alloc_heap
-      ~ret_mode:not_alloc_stack
-      ~body:
-        (Lapply
-           { ap_loc=loc;
-             ap_func=Lvar id;
-             ap_args=List.map (fun param -> Lvar param.name) params;
-             ap_result_layout=Lambda.layout_any_value;
-             ap_region_close=Rc_normal;
-             ap_mode=not_alloc_stack;
-             ap_yielding=May_yield;
-             ap_tailcall=Default_tailcall;
-             ap_inlined=Default_inlined;
-             ap_specialised=Default_specialise;
-             ap_probe=None; }))
+    let body =
+      Lapply
+        { ap_loc=loc;
+          ap_func=Lvar id;
+          ap_args=List.map (fun param -> Lvar param.name) params;
+          ap_result_layout=Lambda.layout_any_value;
+          ap_region_close=Rc_normal;
+          ap_mode=not_alloc_stack;
+          ap_yielding=May_yield;
+          ap_tailcall=Default_tailcall;
+          ap_inlined=Default_inlined;
+          ap_specialised=Default_specialise;
+          ap_probe=None; }
+    in
+    (* A function takes at most [Lambda.max_arity] parameters, so the wrapper
+       is a curried chain of functions, as [Translcore] makes for a function
+       with as many parameters. *)
+    let lam, _return =
+      List.fold_right
+        (fun params (body, return) ->
+          let lam =
+            lfunction
+              ~kind:(Curried {nlocal=0})
+              ~params
+              ~return
+              ~attr:Lambda.default_stub_attribute
+              ~loc
+              ~mode:alloc_heap
+              ~ret_mode:not_alloc_stack
+              ~body
+          in
+          lam, Lambda.layout_function)
+        (Misc.Stdlib.List.chunks_of (Lambda.max_arity ()) params)
+        (body, Lambda.layout_any_value)
+    in
+    lam)
 
 and apply_kindtemplate_coercion loc { tc_params; tc_args } body =
   (* Currently only functions (which are [value]s) may be kind-templated. *)

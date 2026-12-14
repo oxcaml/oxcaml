@@ -725,6 +725,10 @@ module Lpoly = struct
 
   let is_empty_exn t = List.is_empty @@ get_exn t
 
+  let is_determined_empty t = match !t with
+    | Pending _ | Determined (_ :: _) -> false
+    | Determined [] -> true
+
   let determined l = ref (Determined l)
   let pending ~loc = ref (Pending loc)
 

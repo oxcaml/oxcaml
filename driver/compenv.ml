@@ -201,6 +201,11 @@ let check_bool ppf name s =
       "bad value %s for %s" s name;
     false
 
+let set_upstream_source () =
+  upstream_source := true;
+  syntax_quotations := false;
+  Language_extension.(set_universe_and_enable_all No_extensions)
+
 let check_int ppf name s =
   match int_of_string s with
   | i -> Some i
@@ -361,11 +366,7 @@ let read_one_param ppf position name v =
   | "no-auto-include-otherlibs" -> set "nostdlib" [ no_auto_include_otherlibs ] v
   | "nocwd" -> set "nocwd" [ no_cwd ] v
   | "upstream-source" ->
-    set "upstream-source" [ upstream_source ] v;
-    if !upstream_source then begin
-      syntax_quotations := false;
-      Language_extension.(set_universe_and_enable_all No_extensions)
-    end
+    if check_bool ppf name v then set_upstream_source ()
   | "linkall" -> set "linkall" [ link_everything ] v
   | "llvm-backend" -> set "llvm-backend" [ Clflags.llvm_backend ] v
   | "nolabels" -> set "nolabels" [ classic ] v

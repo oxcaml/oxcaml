@@ -2487,10 +2487,7 @@ module Default = struct
     let _nolabels = set classic
     let _nostdlib = set no_std_include
     let _no_auto_include_otherlibs = set no_auto_include_otherlibs
-    let _upstream_source () =
-      upstream_source := true;
-      syntax_quotations := false;
-      Language_extension.(set_universe_and_enable_all No_extensions)
+    let _upstream_source = Compenv.set_upstream_source
     let _nocwd = set no_cwd
     let _open s = scope_args := Open s :: !scope_args
     let _open_cmi path =

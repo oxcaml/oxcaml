@@ -7626,9 +7626,9 @@ let add_zero_alloc_attribute expr attributes =
   | _ -> expr
 
 (* [-upstream-source]. The eta-expansion (see [Upstream_source.eta]) to type
-   in place of the identifier [lid], which is applied to [applied_args]
-   arguments. An identifier applied to exactly the arguments of its expansion
-   is left alone. *)
+   in place of the identifier [lid], which is applied to arguments with the
+   labels [applied_args]. An identifier applied to exactly the arguments of
+   its expansion, in any order, is left alone. *)
 let upstream_source_eta env (lid : Longident.t loc) ~loc ~attrs ~applied_args =
   let parsetree_label : Types.arg_label -> Parsetree.arg_label option =
     function
@@ -7637,25 +7637,30 @@ let upstream_source_eta env (lid : Longident.t loc) ~loc ~attrs ~applied_args =
     | Optional l -> Some (Optional l)
     | Position _ -> None
   in
+  let names labels =
+    List.sort String.compare
+      (List.map
+         (fun (label : Parsetree.arg_label) ->
+           match label with
+           | Nolabel -> ""
+           | Labelled name | Optional name -> name)
+         labels)
+  in
   let labels =
     match Env.find_value_by_name lid.txt env with
     | exception Not_found -> None
-    | _, { val_kind = Val_reg _ | Val_prim _; val_type; _ } ->
-      Option.map
-        (fun (eta : Upstream_source.eta) -> List.map parsetree_label eta.labels)
-        (Upstream_source.eta env val_type)
-    | _, { val_kind = Val_ivar _ | Val_self _ | Val_mut _ | Val_anc _; _ } ->
-      None
+    | _, vd ->
+      Option.bind (Upstream_source.eta env vd ~use:Typed_expression)
+        (fun (eta : Upstream_source.eta) ->
+          Misc.Stdlib.List.map_option parsetree_label eta.labels)
   in
   match labels with
   | Some labels
-    when List.compare_length_with labels applied_args <> 0
-         && List.for_all Option.is_some labels ->
+    when not (List.equal String.equal (names labels) (names applied_args)) ->
     let loc = Location.ghostify loc in
     let params, args =
       List.mapi
         (fun i label ->
-          let label = Option.get label in
           let name = mkloc (Printf.sprintf "*eta*%d" i) loc in
           let pat = Ast_helper.Pat.var ~loc name in
           let arg =
@@ -7718,7 +7723,7 @@ and type_expect ?recarg ?(overwrite=No_overwrite) ?is_lpoly ?applied_args env
    [is_lpoly] tracks whether that applies. *)
 and type_expect_
     ?(recarg=Rejected) ?(overwrite=No_overwrite) ?(is_lpoly=false)
-    ?(applied_args=0)
+    ?(applied_args=[])
     env (expected_mode : expected_mode) sexp ty_expected_explained =
   let { ty = ty_expected; explanation } = ty_expected_explained in
   let loc = sexp.pexp_loc in
@@ -8469,18 +8474,19 @@ and type_expect_
         let rt = wrap_trace_gadt_instances env (ret_tvar TypeSet.empty) ty in
         rt, funct
       in
-      let type_sfunct_args sfunct extra_args =
+      let type_sfunct_args sfunct
+            (extra_args : (Parsetree.arg_label * _) list) =
         match sfunct.pexp_desc with
         | Pexp_apply (sfunct, args) ->
            let args = args @ extra_args in
-           type_sfunct ~applied_args:(List.length args) sfunct, args
+           type_sfunct ~applied_args:(List.map fst args) sfunct, args
         | _ ->
-           type_sfunct ~applied_args:(List.length extra_args) sfunct,
+           type_sfunct ~applied_args:(List.map fst extra_args) sfunct,
            extra_args
       in
       let (rt, funct), sargs =
         let rt, funct =
-          type_sfunct ~applied_args:(List.length sargs) sfunct
+          type_sfunct ~applied_args:(List.map fst sargs) sfunct
         in
         match funct.exp_desc, sargs with
         | Texp_ident { desc = {val_kind = Val_prim {prim_name = "%revapply"};

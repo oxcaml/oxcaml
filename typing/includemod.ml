@@ -463,8 +463,9 @@ let rec print_coercion ppf c =
       pr "@[<2>kindtemplate (%a => _ %a)@]"
         (print_list Jkind.Sort.Debug_printers.var) tc_params
         (print_list Jkind.Sort.Const.Debug_printers.t) tc_args
-  | Tcoerce_eta { ec_arity; ec_kindtemplate = _ } ->
-      pr "eta %d" ec_arity
+  | Tcoerce_eta { ec_arity; ec_kindtemplate } ->
+      pr "@[<2>eta %d@ (%a)@]" ec_arity
+        print_coercion (Tcoerce_kindtemplate ec_kindtemplate)
   | Tcoerce_invalid ->
       pr "invalid_coercion"
 and print_coercion2 ppf (n, c) =

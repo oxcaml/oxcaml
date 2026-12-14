@@ -58,6 +58,10 @@ val setter :
     Format.formatter -> (bool -> 'a) -> string -> 'a ref list -> string -> unit
 val int_setter : Format.formatter -> string -> int ref -> string -> unit
 val check_bool : Format.formatter -> string -> string -> bool
+
+(** The effect of [-upstream-source], and of [upstream-source=1] in
+    [OCAMLPARAM]. *)
+val set_upstream_source : unit -> unit
 val check_int : Format.formatter -> string -> string -> int option
 val check_relative_path :
   on_error:(string -> unit) -> string -> string -> string option

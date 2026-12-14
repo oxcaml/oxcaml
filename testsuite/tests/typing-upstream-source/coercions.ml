@@ -1,6 +1,7 @@
 (* TEST
  readonly_files = "lib.mli lib.ml";
  setup-ocamlc.byte-build-env;
+ flags = "-extension layout_poly_alpha";
  module = "lib.mli";
  ocamlc.byte;
  module = "lib.ml";
@@ -148,6 +149,141 @@ Error: Signature mismatch:
        The return mode was expected to be "global" but is "local"
 |}]
 
+(* Nothing typechecks the wrapper that a coercion builds, so a value is not
+   coerced while one of its modes is still being inferred. [run] needs a
+   portable [f]: that mode is not decided yet when [run] is compared with the
+   signature. *)
+
+module Undecided : sig
+  val run : (unit -> unit) -> Lib.acc -> string -> unit
+end = struct
+  let run f = Lib.register f; Lib.sink.write
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let run f = Lib.register f; Lib.sink.write
+5 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig
+           val run :
+             (unit -> unit) @ portable ->
+             Lib.acc @ local -> string @ local -> unit
+         end
+       is not included in
+         sig val run : (unit -> unit) -> Lib.acc -> string -> unit end
+       Values do not match:
+         val run :
+           (unit -> unit) @ portable ->
+           Lib.acc @ local -> string @ local -> unit
+       is not included in
+         val run : (unit -> unit) -> Lib.acc -> string -> unit
+       The type
+         "(unit -> unit) @ portable ->
+         Lib.acc @ local -> string @ local -> unit"
+       is not compatible with the type
+         "(unit -> unit) -> Lib.acc -> string -> unit"
+       Type "Lib.acc @ local -> string @ local -> unit"
+       is not compatible with type "Lib.acc -> string -> unit"
+       The return mode was expected to be "global" but is "local"
+|}]
+
+(* [module type of] leaves such a value alone as well. Its uses are
+   typechecked. *)
+
+module Inferred = struct
+  let run f = Lib.register f; Lib.sink.write
+end
+module Same : module type of Inferred = Inferred
+let counter = ref 0
+let () = Same.run (fun () -> incr counter) (Lib.create ()) ""
+[%%expect{|
+module Inferred :
+  sig
+    val run :
+      (unit -> unit) @ portable -> Lib.acc @ local -> string @ local -> unit
+  end
+module Same :
+  sig
+    val run :
+      (unit -> unit) @ portable -> Lib.acc @ local -> string @ local -> unit
+  end
+val counter : int ref = {contents = 0}
+Line 6, characters 34-41:
+6 | let () = Same.run (fun () -> incr counter) (Lib.create ()) ""
+                                      ^^^^^^^
+Error: This value is "contended"
+         because it is used inside the function at line 6, characters 18-42
+         which is expected to be "portable".
+       However, the highlighted expression is expected to be "uncontended".
+|}]
+
+(* The wrapper allocates when it is partially applied, so it does not stand
+   for a value that must not allocate, and [module type of] drops the
+   guarantee of a value that it gives the type of its expansion. *)
+
+module Z : sig
+  val no_alloc : string -> int -> int [@@zero_alloc arity 1]
+end = Lib.Zero
+[%%expect{|
+Line 3, characters 6-14:
+3 | end = Lib.Zero
+          ^^^^^^^^
+Error: Signature mismatch:
+       Modules do not match:
+         sig
+           val no_alloc : string @ local -> int -> int [@@zero_alloc arity 1]
+         end
+       is not included in
+         sig val no_alloc : string -> int -> int [@@zero_alloc arity 1] end
+       Values do not match:
+         val no_alloc : string @ local -> int -> int [@@zero_alloc arity 1]
+       is not included in
+         val no_alloc : string -> int -> int [@@zero_alloc arity 1]
+       The type "string @ local -> int -> int" is not compatible with the type
+         "string -> int -> int"
+       The return mode was expected to be "global" but is "local"
+       File "lib.mli", line 57, characters 2-68: Actual declaration
+|}]
+
+module type Zero = module type of Lib.Zero
+[%%expect{|
+module type Zero = sig val no_alloc : string -> int -> int end
+|}]
+
+(* A layout-polymorphic value is not coerced, and [module type of] leaves it
+   alone. *)
+
+module L : sig
+  val f : ('a -> 'a) -> string -> int -> int
+end = Lib.Layout_poly
+[%%expect{|
+Line 3, characters 6-21:
+3 | end = Lib.Layout_poly
+          ^^^^^^^^^^^^^^^
+Error: Signature mismatch:
+       Modules do not match:
+         sig val poly_ f : ('a -> 'a) -> string @ local -> int -> int end
+       is not included in
+         sig val f : ('a -> 'a) -> string -> int -> int end
+       Values do not match:
+         val poly_ f : ('a -> 'a) -> string @ local -> int -> int
+       is not included in
+         val f : ('a -> 'a) -> string -> int -> int
+       The type "('a -> 'a) -> string @ local -> int -> int"
+       is not compatible with the type "('a -> 'a) -> string -> int -> int"
+       Type "string @ local -> int -> int" is not compatible with type
+         "string -> int -> int"
+       The return mode was expected to be "global" but is "local"
+       File "lib.mli", line 53, characters 2-58: Actual declaration
+|}]
+
+module L : module type of Lib.Layout_poly = Lib.Layout_poly
+[%%expect{|
+module L : sig val poly_ f : ('a -> 'a) -> string @ local -> int -> int end
+|}]
+
 (* Module type declarations must be equal: they are not coerced. *)
 
 module E : sig
@@ -186,7 +322,7 @@ Error: Signature mismatch:
        The type "Lib.acc -> string -> unit" is not compatible with the type
          "Lib.acc @ local -> string -> unit"
        The argument mode was expected to be "global" but is "local"
-       File "lib.mli", line 64, characters 2-44: Expected declaration
+       File "lib.mli", line 97, characters 2-44: Expected declaration
 |}]
 
 (* An alert on an included value is reported where the value is used. *)

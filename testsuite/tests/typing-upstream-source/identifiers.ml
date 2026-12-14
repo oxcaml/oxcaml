@@ -1,6 +1,7 @@
 (* TEST
  readonly_files = "lib.mli lib.ml";
  setup-ocamlc.byte-build-env;
+ flags = "-extension layout_poly_alpha";
  module = "lib.mli";
  ocamlc.byte;
  module = "lib.ml";
@@ -78,6 +79,14 @@ let here = Lib.here "x" 1
 [%%expect{|
 val full : Lib.acc -> unit = <fun>
 val here : int = 4
+|}]
+
+(* An application that is not of the arguments of the expansion is expanded,
+   even when there are as many. *)
+
+let other_labels = Lib.labeled ~b:1 ~c:2
+[%%expect{|
+val other_labels : a:Lib.acc -> int = <fun>
 |}]
 
 (* The expansion stops where the value returns a function of its own. *)

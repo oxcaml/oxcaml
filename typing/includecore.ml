@@ -253,13 +253,20 @@ let uid_is_from_current_unit uid =
       (Compilation_unit.full_path_as_string (Unit_info.modname current_unit))
   | None, _ | _, None -> false
 
-(* [-upstream-source]. The eta-expansion to try when a value of type [ty], with
-   layout-polymorphic parameters [lpoly1], does not match a value description
-   with parameters [lpoly2]. *)
-let upstream_source_eta env ~lpoly1 ~lpoly2 ty =
-  match lpoly1, lpoly2 with
-  | [], [] when !Clflags.upstream_source -> Upstream_source.eta env ty
-  | _, _ -> None
+(* [-upstream-source]. The eta-expansion to try when [vd1] does not match
+   [vd2]. Nothing typechecks the wrapper that the coercion builds, so
+   [Upstream_source.eta] has to know every mode involved; and the wrapper
+   allocates when it is partially applied, so it cannot stand for a value that
+   [vd2] guarantees not to allocate. *)
+let upstream_source_eta env (vd1 : Types.value_description)
+      (vd2 : Types.value_description) =
+  if not !Clflags.upstream_source
+  then None
+  else
+    match Zero_alloc.get vd2.val_zero_alloc, Lpoly.get_exn vd2.val_lpoly with
+    | (Default_zero_alloc | Ignore_assert_all), [] ->
+      Upstream_source.eta env vd1 ~use:Erased_type_only
+    | (Check _ | Assume _), _ | _, _ :: _ -> None
 
 (* [static] is [true] if the [module_coercion] requires a [static] argument.
    [subst_ty2] must be [lazy] of [vd2.val_type] with [subst2] applied. *)
@@ -333,11 +340,7 @@ let value_descriptions_without_modes ~loc env name
         let (tc, mode_l1, sort1), pc_eta_arity =
           try moregeneral vd1.val_type, None
           with Ctype.Moregen err ->
-            let eta =
-              upstream_source_eta env ~lpoly1:val_lpoly1 ~lpoly2:val_lpoly2
-                vd1.val_type
-            in
-            match eta with
+            match upstream_source_eta env vd1 vd2 with
             | None -> raise (Dont_match (Type err))
             | Some { labels; erased_type } ->
               try moregeneral erased_type, Some (List.length labels)
@@ -376,9 +379,7 @@ let value_descriptions_without_modes ~loc env name
        let eta =
          match vd2.val_kind with
          | Val_prim _ -> None
-         | _ ->
-           upstream_source_eta env ~lpoly1:val_lpoly1 ~lpoly2:val_lpoly2
-             vd1.val_type
+         | _ -> upstream_source_eta env vd1 vd2
        in
        match eta with
        | None -> raise (Dont_match (Type err))
@@ -1809,9 +1810,13 @@ let type_declarations ?(equality = false) ~loc env ~mark name
   then begin
     (* [type 'a t = 'a list] against [type ('a : any) t = 'a list]. When both
        are equal to an existing type (the manifests are compared below), the
-       first may give a parameter a sub-kind of the kind required. Users of
-       [decl2] never see [decl1]: every type they write is checked against
-       [decl2], whose manifest is well-kinded on its own. *)
+       first may give a parameter a sub-kind of the kind required. A type
+       written against [decl2] can then apply [decl1] outside the kinds of its
+       parameters: the result of a functor mentions the type of the argument,
+       not that of the parameter. Such a type still expands to an instance of
+       the manifest, which is well-kinded because [decl2] is. If [decl1] has
+       constructors or fields, using them instantiates [decl1], so they are
+       used only at the kinds that it gives. *)
     let context = Ctype.mk_jkind_context_always_principal env in
     List.iter2
       (fun param1 param2 ->

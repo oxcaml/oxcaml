@@ -1147,7 +1147,7 @@ and module_coercion =
       {!Upstream_source.eta}.
       {[
         module M : sig val add_string : Buffer.t -> string -> unit end =
-        struct let add_string = Buffer.add_string end
+          Buffer
       ]}
       Only occurs inside a [Tcoerce_structure] coercion. *)
   | Tcoerce_invalid

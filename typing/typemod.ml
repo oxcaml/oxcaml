@@ -4551,20 +4551,28 @@ let rec upstream_source_erase_modtype env mty =
          (function
            | Sig_value (id, vd, vis) ->
              let vd =
-               match vd.val_kind, Upstream_source.eta env vd.val_type with
-               | Val_reg _, Some { erased_type; _ } ->
-                 { vd with val_type = erased_type }
-               | Val_prim _, Some { erased_type; labels = _ :: _ :: _ } ->
-                 (* The primitive curries differently at the erased type. *)
-                 { vd with
-                   val_type = erased_type;
-                   val_kind =
+               match
+                 vd.val_kind, Upstream_source.eta env vd ~use:Erased_type_only
+               with
+               | Val_prim _, Some { labels = [] | [ _ ]; _ } | _, None -> vd
+               | val_kind, Some { erased_type; labels = _ } ->
+                 let val_kind =
+                   match val_kind with
+                   | Val_prim _ ->
+                     (* The primitive curries differently at the erased
+                        type. *)
                      Val_reg
                        (Representable Jkind.Sort.(of_const Const.for_function))
+                   | Val_reg _ | Val_mut _ | Val_ivar _ | Val_self _
+                   | Val_anc _ ->
+                     val_kind
+                 in
+                 (* The expansion allocates when it is partially applied. *)
+                 { vd with
+                   val_type = erased_type;
+                   val_kind;
+                   val_zero_alloc = Zero_alloc.default
                  }
-               | Val_prim _, Some { labels = [] | [ _ ]; _ }
-               | (Val_reg _ | Val_prim _), None
-               | (Val_mut _ | Val_ivar _ | Val_self _ | Val_anc _), _ -> vd
              in
              let val_modalities = Mode.Modality.(of_const Const.id) in
              Sig_value (id, { vd with val_modalities }, vis)
