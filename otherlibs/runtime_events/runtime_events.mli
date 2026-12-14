@@ -201,6 +201,20 @@ ended. Only emitted if non-zero.
 Words of ephemeron sweeping work performed in the major slice that just
 ended. Only emitted if non-zero.
 @since 5.5 *)
+| EV_C_LOCAL_ARENA_CREATED
+(**
+A local allocation arena was allocated for a stack (value: its size in
+bytes).
+@since ox *)
+| EV_C_LOCAL_ARENA_FREED
+(**
+A local allocation arena was freed (value: its size in bytes).
+@since ox *)
+| EV_C_LOCAL_ARENA_TRIMMED
+(**
+Unused memory of a local allocation arena was returned to the operating
+system; the arena remains allocated (value: bytes returned).
+@since ox *)
 
 (** The type for span events emitted by the runtime. *)
 type runtime_phase =
