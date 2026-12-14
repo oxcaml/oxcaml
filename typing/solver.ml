@@ -713,8 +713,9 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         (fun _ (Amorphvar (u, g, g_hint)) ->
           let fg = C.compose dst (C.disallow_right f) g in
           let fg_hint =
-            Comp_hint.Morph_hint.Compose
-              (Comp_hint.Morph_hint.disallow_right f_hint, g_hint)
+            Comp_hint.Morph_hint.compose
+              (Comp_hint.Morph_hint.disallow_right f_hint)
+              g_hint
           in
           let mu = Amorphvar (u, fg, fg_hint) in
           iter ~id:u.id ~level:(effective_level u) ~morph:(Packed_morph fg)
@@ -761,8 +762,9 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         (fun _ (Amorphvar (u, g, g_hint)) ->
           let fg = C.compose dst (C.disallow_left f) g in
           let fg_hint =
-            Comp_hint.Morph_hint.Compose
-              (Comp_hint.Morph_hint.disallow_left f_hint, g_hint)
+            Comp_hint.Morph_hint.compose
+              (Comp_hint.Morph_hint.disallow_left f_hint)
+              g_hint
           in
           let mu = Amorphvar (u, fg, fg_hint) in
           iter ~id:u.id ~level:(effective_level u) ~morph:(Packed_morph fg)
@@ -949,7 +951,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           VarMap.fold
             (fun _ (Amorphvar (w, g, g_hint)) acc ->
               let fg = C.compose src f g in
-              let fg_hint = Comp_hint.Morph_hint.Compose (f_hint, g_hint) in
+              let fg_hint = Comp_hint.Morph_hint.compose f_hint g_hint in
               search (Amorphvar (w, fg, fg_hint)) acc)
             u.vlower (lower, mvs)
     in
@@ -991,7 +993,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           VarMap.fold
             (fun _ (Amorphvar (w, g, g_hint)) acc ->
               let fg = C.compose src f g in
-              let fg_hint = Comp_hint.Morph_hint.Compose (f_hint, g_hint) in
+              let fg_hint = Comp_hint.Morph_hint.compose f_hint g_hint in
               search (Amorphvar (w, fg, fg_hint)) acc)
             u.vupper (upper, mvs)
     in
@@ -1670,8 +1672,9 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         (fun _ (Amorphvar (w, h, h_hint)) ->
           let fh = C.compose dst (C.disallow_left f) h in
           let fh_hint =
-            Comp_hint.Morph_hint.Compose
-              (Comp_hint.Morph_hint.disallow_left f_hint, h_hint)
+            Comp_hint.Morph_hint.compose
+              (Comp_hint.Morph_hint.disallow_left f_hint)
+              h_hint
           in
           if w.level < u.level
           then add_vupper_nocheck ~allow_rigid ~log dst u w fh fh_hint
@@ -1710,8 +1713,9 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         (fun _ (Amorphvar (w, h, h_hint)) ->
           let fh = C.compose dst (C.disallow_right f) h in
           let fh_hint =
-            Comp_hint.Morph_hint.Compose
-              (Comp_hint.Morph_hint.disallow_right f_hint, h_hint)
+            Comp_hint.Morph_hint.compose
+              (Comp_hint.Morph_hint.disallow_right f_hint)
+              h_hint
           in
           if u.level < w.level
           then add_vupper_reversed ~allow_rigid ~log pp dst w u fh fh_hint
