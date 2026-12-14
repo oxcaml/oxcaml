@@ -1564,18 +1564,18 @@ let extract_option_type env ty =
     Tconstr(path, [ty], _) when Path.same path Predef.path_option -> ty
   | _ -> assert false
 
-let is_floatarray_type env ty =
-  match get_desc (expand_head env ty) with
+let is_floatarray_type ty =
+  match get_desc ty with
     Tconstr(path, [], _) -> Path.same path Predef.path_floatarray
   | _ -> false
 
-let is_iarray_type env ty =
-  match get_desc (expand_head env ty) with
+let is_iarray_type ty =
+  match get_desc ty with
   | Tconstr(path, [_], _) -> Path.same path Predef.path_iarray
   | _ -> false
 
-let is_unboxed_unit_type env ty =
-  match get_desc (expand_head env ty) with
+let is_unboxed_unit_type ty =
+  match get_desc ty with
   | Tconstr(path, [], _) -> Path.same path Predef.path_unboxed_unit
   | _ -> false
 
@@ -1947,13 +1947,14 @@ type array_info =
     mut : mutable_flag }
 
 let disambiguate_array_literal ~loc env expected_ty =
+  let expected_ty = expand_head env expected_ty in
   let return (ty_elt : (type_expr * Jkind.sort) option) (mut : mutable_flag) =
     check_disambiguation_principality ~loc ~name:"array" expected_ty;
     { ty_elt; mut }
   in
-  if is_floatarray_type env expected_ty then
+  if is_floatarray_type expected_ty then
     return (Some (instance Predef.type_float, Jkind.Sort.scannable)) Mutable
-  else if is_iarray_type env expected_ty then
+  else if is_iarray_type expected_ty then
     return None Immutable
   else
     { ty_elt = None; mut = Mutable }
@@ -12368,7 +12369,7 @@ and type_statement ?explanation ?(position=RNontail) env sexp =
         Warnings.Nonreturning_statement;
     if !Clflags.strict_sequence then begin
       let disambiguated_unit_ty =
-        if is_unboxed_unit_type env ty then begin
+        if is_unboxed_unit_type ty then begin
           check_disambiguation_principality ~loc:exp.exp_loc ~name:"unit#" ty;
           instance Predef.type_unboxed_unit
         end else
