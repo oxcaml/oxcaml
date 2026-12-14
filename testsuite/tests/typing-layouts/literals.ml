@@ -595,6 +595,25 @@ let _ : float32 = 42.
 - : float32 = 42.s
 |}]
 
+let _ = [| #1.s; 2.; 3. |]
+[%%expect{|
+- : float32_u array = [|<abstr>; <abstr>; <abstr>|]
+|}, Principal{|
+Line 1, characters 17-19:
+1 | let _ = [| #1.s; 2.; 3. |]
+                     ^^
+Warning 18 [not-principal]: this type-based float literal disambiguation is
+  not principal.
+
+Line 1, characters 21-23:
+1 | let _ = [| #1.s; 2.; 3. |]
+                         ^^
+Warning 18 [not-principal]: this type-based float literal disambiguation is
+  not principal.
+
+- : float32_u array = [|<abstr>; <abstr>; <abstr>|]
+|}]
+
 (* extra testing to make sure unsigned literals are parsed correctly *)
 external b8_repr_equal : uint8_u -> int8# -> bool = "%int8#_equal"
 let _ = b8_repr_equal 255 (-#1s);;
@@ -612,6 +631,25 @@ Line 1, characters 20-22:
 1 | let _ : float32_u = 42
                         ^^
 Error: The constant "42" has type "int" but an expression was expected of type
+         "float32_u"
+|}]
+
+(* no disambiguation with prefixes/suffixes *)
+let _ : float32_u = 42.s
+[%%expect{|
+Line 1, characters 20-24:
+1 | let _ : float32_u = 42.s
+                        ^^^^
+Error: The constant "42.s" has type "float32"
+       but an expression was expected of type "float32_u"
+|}]
+
+let _ : float32_u = #42.
+[%%expect{|
+Line 1, characters 20-24:
+1 | let _ : float32_u = #42.
+                        ^^^^
+Error: This constant has type "float#" but an expression was expected of type
          "float32_u"
 |}]
 
