@@ -159,13 +159,12 @@ void caml_ephe_clean (value v) {
       if (Tag_val (child) == Forward_tag) {
         value f = Forward_val (child);
         if (Is_block(f)) {
-          if (Tag_val(f) == Forward_tag || Tag_val(f) == Lazy_tag ||
+          if (Is_young(f) ||
+              Tag_val(f) == Forward_tag || Tag_val(f) == Lazy_tag ||
               Tag_val(f) == Forcing_tag || Tag_val(f) == Double_tag) {
             /* Do not short-circuit the pointer */
           } else {
             Field(v, i) = child = f;
-            if (Is_block (f) && Is_young (f))
-              add_to_ephe_ref_table(&Caml_state->minor_tables->ephe_ref, v, i);
             goto ephemeron_again;
           }
         }

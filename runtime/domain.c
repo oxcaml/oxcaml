@@ -2725,13 +2725,9 @@ void caml_domain_terminate(bool last)
       break;
     }
 
-    /* If new marking or sweeping work appeared during orphaning, or if
-       cleaning orphaned ephemerons recorded new minor-table entries
-       (which only a minor collection can flush), run a new loop
-       iteration. */
-    if (!marking_and_sweeping_done(domain_state)
-        || domain_state->minor_tables->ephe_ref.ptr
-           > domain_state->minor_tables->ephe_ref.base)
+    /* If new marking or sweeping work appeared during orphaning,
+       run a new loop iteration. */
+    if (!marking_and_sweeping_done(domain_state))
       continue;
 
     /* Orphan the local shared heap.

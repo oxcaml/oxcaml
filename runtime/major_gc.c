@@ -531,14 +531,12 @@ static intnat ephe_mark (intnat budget, uintnat round,
         if (Tag_val(key) == Forward_tag) {
           value f = Forward_val(key);
           if (Is_block(f)) {
-            if (Tag_val(f) == Forward_tag || Tag_val(f) == Lazy_tag ||
+            if (Is_young(f) ||
+                Tag_val(f) == Forward_tag || Tag_val(f) == Lazy_tag ||
                 Tag_val(f) == Forcing_tag || Tag_val(f) == Double_tag) {
               /* Do not short-circuit the pointer */
             } else {
               Field(ephe, i) = key = f;
-              if (Is_block (f) && Is_young (f))
-                add_to_ephe_ref_table(&domain_state->minor_tables->ephe_ref,
-                                      ephe, i);
               goto ephemeron_again;
             }
           }
