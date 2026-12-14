@@ -250,7 +250,7 @@ and out_val_decl =
     oval_type: out_type;
     oval_poly: bool;
     oval_modalities : out_modality list;
-    (* Modalities on value descriptions are always new, even for [global_] *)
+    (* Modalities on value descriptions are always new, even for [@@ global] *)
     oval_prims: string list;
     oval_attributes: out_attribute list }
 and out_rec_status =
