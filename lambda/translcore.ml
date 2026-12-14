@@ -212,6 +212,14 @@ let maybe_region_layout layout lam =
 
 let is_alloc_heap = function Alloc_heap -> true | Alloc_local -> false
 
+(* The closures of partial applications are only named after their callee in
+   the structured name-mangling scheme. In the flat scheme they are translated
+   as they always were. *)
+let names_partial_applications () =
+  match Compilation_unit.name_mangling_scheme_for_current_unit () with
+  | Structured -> true
+  | Flat -> false
+
 (* In cases where we're careful to preserve syntactic arity, we disable
    the arity fusion attempted by simplif.ml *)
 let function_attribute_disallowing_arity_fusion =
@@ -525,17 +533,19 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
   | Texp_let(Nonrecursive, [ { vb_expr; _ } as vb ],
              ({ exp_desc = Texp_function _; exp_attributes; exp_loc; _ }
               as body))
-    when Builtin_attributes.has_eta_expansion_attribute exp_attributes
+    when names_partial_applications ()
+         && Builtin_attributes.has_eta_expansion_attribute exp_attributes
          && exp_loc.loc_ghost ->
       (* The type checker eta-expanded [vb_expr], a function with optional
          arguments the expected type lacks, into
-         [let arg = vb_expr in fun x -> arg ... x]. The function is a partial
-         application of [vb_expr]'s value and is named as such, like the
-         wrappers of partial applications, rather than as an anonymous
-         function. That value is the callee of [vb_expr] when [vb_expr] is
-         the callee itself or applies it to fewer arguments than its type
-         declares; a complete application returns some other function, which
-         is left unknown rather than attributed to the applied one. *)
+         [let arg = vb_expr in fun x -> arg ... x]. In the structured
+         name-mangling scheme, the function is a partial application of
+         [vb_expr]'s value and is named as such, like the wrappers of partial
+         applications, rather than as an anonymous function. That value is
+         the callee of [vb_expr] when [vb_expr] is the callee itself or
+         applies it to fewer arguments than its type declares; a complete
+         application returns some other function, which is left unknown
+         rather than attributed to the applied one. *)
       let callee =
         match vb_expr.exp_desc with
         | Texp_ident { path; _ } ->
@@ -1945,9 +1955,9 @@ and transl_apply ~scopes
         let body =
           let loc =
             let callee =
-              match callee with
-              | None -> []
-              | Some (path, env) -> partial_application_callee env path
+              match callee, names_partial_applications () with
+              | Some (path, env), true -> partial_application_callee env path
+              | None, true | (None | Some _), false -> []
             in
             map_scopes
               (fun scopes -> enter_partial_application ~scopes ~callee)

@@ -145,16 +145,20 @@ let rec apply_coercion loc strict restr arg =
   | Tcoerce_primitive { pc_desc; pc_env; pc_type; pc_poly_mode; pc_poly_sort;
                         pc_yielding; pc_kindtemplate; pc_zero_alloc_check;
                         pc_name } ->
-      (* The wrapper closure of a primitive declared as a value by the
-         signature is named after that value in its debug scopes; see
-         [coerced_block] for its name in the middle end. *)
+      (* In the structured name-mangling scheme, the wrapper closure of a
+         primitive declared as a value by the signature is named after that
+         value in its debug scopes; see [coerced_block] for its name in the
+         middle end. *)
       let loc =
-        Debuginfo.Scoped_location.map_scopes
-          (fun scopes ->
-            Debuginfo.Scoped_location.enter_value_definition ~scopes
-              ~assume_zero_alloc:Zero_alloc_utils.Assume_info.none
-              (Ident.create_local pc_name))
-          loc
+        match Compilation_unit.name_mangling_scheme_for_current_unit () with
+        | Structured ->
+          Debuginfo.Scoped_location.map_scopes
+            (fun scopes ->
+              Debuginfo.Scoped_location.enter_value_definition ~scopes
+                ~assume_zero_alloc:Zero_alloc_utils.Assume_info.none
+                (Ident.create_local pc_name))
+            loc
+        | Flat -> loc
       in
       Translprim.transl_primitive loc pc_desc pc_env pc_type
         ~poly_mode:pc_poly_mode
@@ -169,23 +173,30 @@ let rec apply_coercion loc strict restr arg =
         (fun _ -> apply_coercion loc Alias cc lam)
   | Tcoerce_invalid -> Misc.fatal_error "Translmod: invalid coercion"
 
-(* Builds the block of a structure coerced by [pos_cc_list]. The wrapper
-   function of a primitive coerced to a value is let-bound around the block,
-   to a variable named after the value, so that the middle end names the
-   function after that variable (see the [Llet] of an [Lfunction] in
-   [Lambda_to_flambda]); bound around the field alone, the binding would be
-   removed by [Simplif]. *)
+(* Builds the block of a structure coerced by [pos_cc_list]. In the
+   structured name-mangling scheme, the wrapper function of a primitive
+   coerced to a value is let-bound around the block, to a variable named
+   after the value, so that the middle end names the function after that
+   variable (see the [Llet] of an [Lfunction] in [Lambda_to_flambda]); bound
+   around the field alone, the binding would be removed by [Simplif]. In the
+   flat scheme the block is built from the coerced fields as they are. *)
 and coerced_block loc ~strict ~field_loc output_repr pos_cc_list get_field =
+  let coerced_fields =
+    List.map
+      (fun (pos, cc) ->
+        cc, apply_coercion (field_loc cc) strict cc (get_field pos))
+      pos_cc_list
+  in
+  let scheme = Compilation_unit.name_mangling_scheme_for_current_unit () in
   let bindings, fields =
     List.fold_right
-      (fun (pos, cc) (bindings, fields) ->
-        let field = apply_coercion (field_loc cc) strict cc (get_field pos) in
-        match cc, field with
-        | Tcoerce_primitive { pc_name; _ }, Lfunction _ ->
+      (fun (cc, field) (bindings, fields) ->
+        match scheme, cc, field with
+        | Structured, Tcoerce_primitive { pc_name; _ }, Lfunction _ ->
           let id = Ident.create_local pc_name in
           (id, field) :: bindings, Lvar id :: fields
-        | _, _ -> bindings, field :: fields)
-      pos_cc_list ([], [])
+        | (Structured | Flat), _, _ -> bindings, field :: fields)
+      coerced_fields ([], [])
   in
   let block =
     Lprim(block_of_module_representation ~loc:(to_location loc) output_repr,
