@@ -9,6 +9,8 @@ and g (x : M.t) = f ()
 File "_", line 1, characters 17-18:
 Error: Unbound constructor A
 |}]
+[%%expect{|
+|}]
 
 let rec f () = g 42
 and g (x : string) = f ()
@@ -17,6 +19,8 @@ File "_", line 1, characters 6-18:
 Error: This pattern matches values of type string
        but a pattern was expected which matches values of type int
 |}]
+[%%expect{|
+|}]
 
 let rec opt_error ?(opt : string) () = f ?opt ()
 [%%expect.error {|
@@ -24,12 +28,16 @@ File "_", line 1, characters 20-32:
 Error: This pattern matches values of type string
        but a pattern was expected which matches values of type 'a option
 |}]
+[%%expect{|
+|}]
 
 let rec opt_ok_f () = opt_ok_g ~foo:A ~bar:A ()
 and opt_ok_g ?(foo : M.t option) ?(bar : M.t = M.A) () = opt_ok_f ()
 [%%expect.error {|
 File "_", line 1, characters 36-37:
 Error: Unbound constructor A
+|}]
+[%%expect{|
 |}]
 
 (* A single [_] argument stands for all the parameters of a multi-parameter

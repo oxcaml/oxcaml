@@ -24,15 +24,15 @@ val apply : t -> unit
 
 let _ = apply f
 [%%expect{|
-
+- : unit
 |}]
 
 let _ = apply g
 [%%expect{|
-
+- : unit
 |}]
 
 let _ = g ~call_pos:Lexing.dummy_pos ()
 [%%expect{|
-
+- : unit
 |}]

@@ -50,6 +50,8 @@ File "_", line 1, characters 14-22:
 Error: Unbound module Funct
 Hint:    Did you mean Fun?
 |}]
+[%%expect{|
+|}]
 
 module type Reject2 = sig
   module M := F(N)
@@ -57,6 +59,8 @@ end
 [%%expect.error {|
 File "_", line 1, characters 16-17:
 Error: Unbound module N
+|}]
+[%%expect{|
 |}]
 
 module type Reject3 = sig
@@ -66,6 +70,8 @@ end
 File "_", line 1, characters 12-13:
 Error: Unbound type constructor u
 |}]
+[%%expect{|
+|}]
 
 module type RejectRec = sig
   type t := [ `Foo of t | `Nil ]
@@ -73,6 +79,8 @@ end
 [%%expect.error {|
 File "_", line 1, characters 22-23:
 Error: Unbound type constructor t
+|}]
+[%%expect{|
 |}]
 
 module type AcceptAnd = sig
@@ -91,6 +99,8 @@ end
 File "_", line 2, characters 11-12:
 Error: Unbound type constructor t
 |}]
+[%%expect{|
+|}]
 
 type ('a, 'b) foo = Foo
 
@@ -106,4 +116,6 @@ File "_", line 1, characters 2-26:
 Error: Destructive substitutions are not supported for constrained 
        types (other than when replacing a type constructor with 
        a type constructor with the same arguments).
+|}]
+[%%expect{|
 |}]

@@ -4,7 +4,6 @@
 
 module _ = struct end
 [%%expect{|
-
 |}];;
 
 module rec A : sig

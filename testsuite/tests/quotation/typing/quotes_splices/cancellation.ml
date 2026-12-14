@@ -13,12 +13,12 @@
 (* <[$A]> = A *)
 let _ : <[$unit]> = ()
 [%%expect {|
-
+- : unit
 |}]
 (* $(<[A]>) = A *)
 let _ : <[ $(<[unit]>) ]> expr = <[()]>
 [%%expect {|
-
+- : <[unit]> expr
 |}]
 
 (* Two cancellations *)
@@ -26,32 +26,32 @@ let _ : <[ $(<[unit]>) ]> expr = <[()]>
 (* <[<[$$A]>]> = A *)
 let _ : <[<[$($unit)]>]> = ()
 [%%expect {|
-
+- : unit
 |}]
 (* $$<[<[A]>]> = A *)
 let _ : <[<[ $($(<[<[unit]>]>)) ]> expr]> expr = <[<[()]>]>
 [%%expect {|
-
+- : <[<[unit]> expr]> expr
 |}]
 (* $(<[$<[A]>]> = A *)
 let _ : <[ $(<[$(<[unit]>)]>) ]> expr = <[()]>
 [%%expect {|
-
+- : <[unit]> expr
 |}]
 (* <[$<[$A]>]> = A *)
 let _ : <[$(<[$unit]>)]> = ()
 [%%expect {|
-
+- : unit
 |}]
 (* $<[<[$A]>]> = A *)
 let _ : <[ $(<[<[$unit]>]>) ]> expr = <[()]>
 [%%expect {|
-
+- : <[unit]> expr
 |}]
 (* <[<[$$A]>]> = A *)
 let _ : <[ <[$($(<[unit]>))]> ]> expr = <[()]>
 [%%expect {|
-
+- : <[unit]> expr
 |}]
 
 (* Three cancellations *)
@@ -59,21 +59,21 @@ let _ : <[ <[$($(<[unit]>))]> ]> expr = <[()]>
 (* <[<[<[$$$A]>]>]> = A *)
 let _ : <[<[<[$($($unit))]>]>]> = ()
 [%%expect {|
-
+- : unit
 |}]
 (* $$$<[<[<[A]>]>]> = A *)
 let _ : <[<[<[ $($($(<[<[<[unit]>]>]>))) ]> expr]> expr]> expr = <[<[<[()]>]>]>
 [%%expect {|
-
+- : <[<[<[unit]> expr]> expr]> expr
 |}]
 
 (* Other cancellation examples *)
 
 let _ : <[ <[$('a)]> -> $(<['a]>) ]> expr = <[ fun (x : 'a) -> (x : 'a) ]>
 [%%expect {|
-
+- : <[$('a) -> $('a)]> expr
 |}]
 let _ : <[<[$($('a))]>]> -> unit  = fun (x : 'a) -> ()
 [%%expect {|
-
+- : 'a -> unit
 |}]
