@@ -45,14 +45,10 @@ and simplified_defining_expr =
   private
   (* CR-soon bclement: it seems like some fields don't actually have their place
      here. [removed_operations] could be accumulated in the basic block
-     directly, and [at_unit_toplevel] and [closure_info] could be stored there
-     as well (something went very wrong if these change in the middle of a basic
-     block). *)
+     directly, and [closure_info] could be stored there as well (something went
+     very wrong if these change in the middle of a basic block). *)
   { bindings_to_place : Simplified_named.binding_to_place list;
     removed_operations : Removed_operations.t;
-    lifted_constants_from_defining_expr : Lifted_constant_state.t;
-    at_unit_toplevel : bool;
-    closure_info : Closure_info.t;
     rewrite_id : Named_rewrite_id.t
   }
 
@@ -79,8 +75,7 @@ and simplified_handlers_group =
       }
 
 and simplified_let_cont_handlers =
-  { at_unit_toplevel : bool;
-    handlers_from_the_outside_to_the_inside : simplified_handlers_group list;
+  { handlers_from_the_outside_to_the_inside : simplified_handlers_group list;
     original_invariant_params : Bound_parameters.t;
     invariant_extra_params : Bound_parameters.t
   }
@@ -130,9 +125,6 @@ val mark_as_cold : t -> t
 val simplified_let :
   bindings_to_place:Simplified_named.binding_to_place list ->
   removed_operations:Removed_operations.t ->
-  lifted_constants_from_defining_expr:Lifted_constant_state.t ->
-  at_unit_toplevel:bool ->
-  closure_info:Closure_info.t ->
   rewrite_id:Named_rewrite_id.t ->
   t ->
   t

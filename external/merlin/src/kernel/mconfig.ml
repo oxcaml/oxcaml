@@ -707,6 +707,7 @@ let ocaml_ignored_flags =
     "-dump-into-csv";
     "-enable-action-trace";
     "-debug-action-trace";
+    "-dprofile-action-trace";
     "-no-mach-ir";
     "-flambda2-reaper";
     "-no-flambda2-reaper";
