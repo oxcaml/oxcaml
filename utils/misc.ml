@@ -468,6 +468,18 @@ module Stdlib = struct
         List.iteri (fun i x -> Array.unsafe_set a (i+1) (f x)) tl;
         a
 
+    (* private in array.ml *)
+    let of_rev_list = function
+        [] -> [||]
+      | hd::tl as l ->
+          let len = List.length l in
+          let a = Array.make len hd in
+          let rec fill i = function
+              [] -> a
+            | hd::tl -> Array.unsafe_set a i hd; fill (i-1) tl
+          in
+          fill (len-2) tl
+
     let concat_arrays : 'a array array -> 'a array = fun arrays ->
       (* CR-soon xclerc for xclerc: should we simply use the following?
         `arrays |> Array.to_list |> Array.concat` *)
