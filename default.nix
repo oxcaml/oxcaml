@@ -1070,7 +1070,7 @@ stdenv.mkDerivation {
   dontFixLibtool = true;
 
   preConfigure = ''
-    rm -rf _build _install _runtest
+    rm -rf _build _bootinstall _install _runtest
 
     # We don't use autoreconfHook because libtoolize and autoheader are
     # incompatible with ocaml-flambda
