@@ -13,7 +13,9 @@ type t = A | B of { t : t; mutable payload : int; }
 Line 2, characters 12-32:
 2 | let rec t = B { t; payload = 1 };;
                 ^^^^^^^^^^^^^^^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+Error: This kind of expression is not allowed as right-hand side of "let rec",
+       because it is part of a cycle of recursive definitions
+       that does not go through a function, a lazy value or a mutable field.
 |}];;
 
 type u = { u : u; mutable payload : int }
@@ -23,7 +25,9 @@ type u = { u : u; mutable payload : int; }
 Line 2, characters 12-30:
 2 | let rec u = { u; payload = 1 };;
                 ^^^^^^^^^^^^^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+Error: This kind of expression is not allowed as right-hand side of "let rec",
+       because it is part of a cycle of recursive definitions
+       that does not go through a function, a lazy value or a mutable field.
 |}];;
 
 type m = { mutable m : m option }
@@ -45,7 +49,9 @@ let rec l = 1 :: l;;
 Line 1, characters 12-18:
 1 | let rec l = 1 :: l;;
                 ^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+Error: This kind of expression is not allowed as right-hand side of "let rec",
+       because it is part of a cycle of recursive definitions
+       that does not go through a function, a lazy value or a mutable field.
 |}];;
 
 let rec x = (1, x);;
@@ -53,7 +59,9 @@ let rec x = (1, x);;
 Line 1, characters 12-18:
 1 | let rec x = (1, x);;
                 ^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+Error: This kind of expression is not allowed as right-hand side of "let rec",
+       because it is part of a cycle of recursive definitions
+       that does not go through a function, a lazy value or a mutable field.
 |}];;
 
 let rec x = `A x;;
@@ -61,7 +69,9 @@ let rec x = `A x;;
 Line 1, characters 12-16:
 1 | let rec x = `A x;;
                 ^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+Error: This kind of expression is not allowed as right-hand side of "let rec",
+       because it is part of a cycle of recursive definitions
+       that does not go through a function, a lazy value or a mutable field.
 |}];;
 
 let rec x = [: x :];;
@@ -69,7 +79,9 @@ let rec x = [: x :];;
 Line 1, characters 12-19:
 1 | let rec x = [: x :];;
                 ^^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+Error: This kind of expression is not allowed as right-hand side of "let rec",
+       because it is part of a cycle of recursive definitions
+       that does not go through a function, a lazy value or a mutable field.
 |}];;
 
 let rec x = [| x |];;
@@ -102,7 +114,7 @@ let rec x = Some (lazy (Some x));;
 val x : 'a option lazy_t option as 'a = Some <lazy>
 |}];;
 
-(* Mutual recursion: only cycles are rejected. *)
+(* Mutual recursion: only immutable cycles are rejected. *)
 
 let rec x = Some y
 and y = fun () -> x;;
@@ -120,7 +132,9 @@ and y = Some x;;
 Line 1, characters 12-18:
 1 | let rec x = Some y
                 ^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+Error: This kind of expression is not allowed as right-hand side of "let rec",
+       because it is part of a cycle of recursive definitions
+       that does not go through a function, a lazy value or a mutable field.
 |}];;
 
 let rec x = Some y
@@ -136,7 +150,9 @@ and y = Some y;;
 Line 2, characters 8-14:
 2 | and y = Some y;;
             ^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+Error: This kind of expression is not allowed as right-hand side of "let rec",
+       because it is part of a cycle of recursive definitions
+       that does not go through a function, a lazy value or a mutable field.
 |}];;
 
 let rec x = Some y
@@ -146,7 +162,9 @@ and z = (x, 1);;
 Line 1, characters 12-18:
 1 | let rec x = Some y
                 ^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+Error: This kind of expression is not allowed as right-hand side of "let rec",
+       because it is part of a cycle of recursive definitions
+       that does not go through a function, a lazy value or a mutable field.
 |}];;
 
 let rec x = [y]
@@ -163,7 +181,9 @@ let rec x = let y = x in Some y;;
 Line 1, characters 12-31:
 1 | let rec x = let y = x in Some y;;
                 ^^^^^^^^^^^^^^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+Error: This kind of expression is not allowed as right-hand side of "let rec",
+       because it is part of a cycle of recursive definitions
+       that does not go through a function, a lazy value or a mutable field.
 |}];;
 
 let rec x = let y = Some x in ref y;;

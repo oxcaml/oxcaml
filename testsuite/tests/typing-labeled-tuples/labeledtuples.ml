@@ -154,12 +154,14 @@ Error: The value "a" has type "int * lbl:(int * lbl:'a)"
        The type variable "'a" occurs inside "int * lbl:(int * lbl:'a)"
 |}]
 
-let rec l = ~lbl: 5, ~lbl2: 10 :: l
+(* [let rec] only allows cycles through a mutable field. *)
+type 'a mlist = Nil | Cons of { hd : 'a; mutable tl : 'a mlist }
+
+let rec l = Cons { hd = (~lbl: 5, ~lbl2: 10); tl = l }
 [%%expect{|
-Line 1, characters 12-35:
-1 | let rec l = ~lbl: 5, ~lbl2: 10 :: l
-                ^^^^^^^^^^^^^^^^^^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+type 'a mlist = Nil | Cons of { hd : 'a; mutable tl : 'a mlist; }
+val l : (lbl:int * lbl2:int) mlist =
+  Cons {hd = (~lbl:5, ~lbl2:10); tl = <cycle>}
 |}]
 
 (* Tuple containing labeled tuples *)
