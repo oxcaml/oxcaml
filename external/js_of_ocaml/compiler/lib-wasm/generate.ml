@@ -57,8 +57,7 @@ module Generate (Target : Target_sig.S) = struct
           (** Maps raw export name to its code variable. *)
     ; directly_called_codes : unit Var.Hashtbl.t
     ; direct_functions : Var.t Var.Hashtbl.t
-          (** Maps a code variable to its specialized unboxed Wasm function;
-              see [code_direct_function]. *)
+          (** Maps a code variable to its specialized unboxed Wasm function. *)
     ; code_free_variables : Var.Set.t
           (** Toplevel variables referenced by [Code] bodies. *)
     ; global_context : Code_generation.context
@@ -3567,9 +3566,7 @@ module Generate (Target : Target_sig.S) = struct
     let code = Option.bind name_opt ~f:(fun f -> code_translation ctx f ~params) in
     let return_type =
       match name_opt, code with
-      | Some _, Some (_, None) ->
-          (* No specialized direct function; callers expect a boxed result. *)
-          Typing.Top
+      | Some _, Some (_, None) -> Typing.Top
       | Some f, _ -> Typing.return_type ctx.types f
       | None, _ -> Typing.Top
     in

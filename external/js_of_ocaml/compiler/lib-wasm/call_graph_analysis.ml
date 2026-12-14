@@ -55,10 +55,7 @@ let block_deps ~info ~non_escaping ~ambiguous ~codes ~blocks pc =
                 let may_escape = Var.ISet.mem info.Global_flow.info_may_escape x in
                 if debug () then Format.eprintf "CLOSURE may-escape:%b@." may_escape;
                 if not may_escape then Var.Hashtbl.replace non_escaping x ()))
-      | Let (x, Code _) ->
-          (* A [Code] can be called through closures or exports, so it is
-             tracked in [codes] rather than [non_escaping]. *)
-          Var.Hashtbl.replace codes x ()
+      | Let (x, Code _) -> Var.Hashtbl.replace codes x ()
       | Let
           ( _
           , ( External_code _
@@ -82,8 +79,6 @@ let direct_calls_only info f =
 
 let code_calls_can_be_specialized info f =
   Config.Flag.optcall () && Var.Hashtbl.mem info.codes f
-
-let has_code info = Var.Hashtbl.length info.codes > 0
 
 let f p info =
   let t = Timer.make () in

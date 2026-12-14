@@ -34,7 +34,7 @@ let can_unbox_parameters fun_info f =
   Call_graph_analysis.direct_calls_only fun_info f
   (* Direct calls to a [Code] target a specialized Wasm function with unboxed
      parameters, while closure and cross-unit calls go through a boxing
-     wrapper (see [Generate.code_direct_function]). *)
+     wrapper. *)
   || Call_graph_analysis.code_calls_can_be_specialized fun_info f
 
 let can_unbox_return_value fun_info f =
@@ -299,8 +299,6 @@ let update_deps st { blocks; _ } =
                   | Pv y -> add_dep st x y)
                 lst
           | Let (x, Apply_code { code; args; _ }) -> (
-              (* The representation of a parameter depends on its arguments;
-                 see [hinted_parameter_type]. *)
               (match st.defs.(Var.idx code) with
               | Expr (Code { params; _ }) ->
                   iter_params_and_args params args ~f:(fun p a -> add_dep st p a)
@@ -476,23 +474,13 @@ let register_prim nm ~unbox typ = String.Hashtbl.replace primitive_types nm (unb
 let apply_code_type st approx code : Domain.t =
   match st.global_flow_state.defs.(Var.idx code) with
   | Expr (Code _) -> (
-      (* Infer the result from the code's return values rather than its
-         return hint; refining [Top] only at the call site can assign
-         mismatched representations around a tail-call cycle and force
-         boxing on every call. *)
+      (* Infer the result from the code's return values. *)
       match Var.Map.find_opt code st.global_flow_state.return_values with
       | Some s ->
           let res = Domain.join_set (fun y -> Var.Tbl.get approx y) s in
           if can_unbox_return_value st.fun_info code then res else Domain.box res
       | None -> Top)
   | Expr _ | Phi _ -> Top
-
-let untracked_array_element_type approx y : Domain.t =
-  match Var.Tbl.get approx y with
-  | Tuple t ->
-      Domain.box (Array.fold_left ~f:(fun acc t -> Domain.join t acc) ~init:Domain.bot t)
-  | Bot -> Bot
-  | _ -> Top
 
 (* The hint gives the type of a [Code] parameter, which holds for every
    caller. The arguments of the [Apply_code] calls only choose between its
@@ -562,38 +550,13 @@ let propagate st approx x : Domain.t =
               (("caml_check_bound" | "caml_check_bound_float" | "caml_check_bound_gen"), _)
           , [ Pv y; _ ] ) -> Var.Tbl.get approx y
       | Prim ((Array_get | Extern ("caml_array_unsafe_get", _)), [ Pv y; _ ]) -> (
-          match Var.Tbl.get st.global_flow_info.info_approximation y with
-          | Values { known; others = false }
-            when Var.Set.is_empty known && Call_graph_analysis.has_code st.fun_info ->
-              (* A constant array (such as a Flambda switch table) is not
-                 tracked by [Global_flow], so [known] is empty and the next
-                 case would infer [Bot], leading to wrong unboxing when a
-                 [Code] returns the element. Restricted to programs with
-                 [Code] to keep other programs unchanged. *)
-              untracked_array_element_type approx y
-          | Values { known; others } ->
-              Domain.join_set
-                ~others
-                (fun z ->
-                  match st.global_flow_state.defs.(Var.idx z) with
-                  | Expr (Block (_, lst, _, _)) ->
-                      let m =
-                        match st.global_flow_state.mutable_fields.(Var.idx z) with
-                        | No_field -> false
-                        | Some_fields _ | All_fields -> true
-                      in
-                      if m
-                      then Top
-                      else
-                        Domain.box
-                          (Array.fold_left
-                             ~f:(fun acc t -> Domain.join (Var.Tbl.get approx t) acc)
-                             ~init:Domain.bot
-                             lst)
-                  | Expr (Closure _) -> Bot
-                  | Phi _ | Expr _ -> assert false)
-                known
-          | Top -> Top)
+          (* Like [Field], use the type of the array rather than the
+             approximation of [Global_flow], which does not track constant
+             arrays. *)
+          match Var.Tbl.get approx y with
+          | Tuple t -> Array.fold_left ~f:Domain.join ~init:Domain.bot t
+          | Bot -> Bot
+          | _ -> Top)
       | Prim (Array_get, _) -> Top
       | Prim ((Vectlength _ | Not | IsInt | Eq | Neq | Lt | Le | Ult), _) ->
           Int Small_normalized

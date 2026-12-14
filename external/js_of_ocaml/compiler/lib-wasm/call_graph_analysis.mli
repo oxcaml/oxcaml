@@ -29,6 +29,3 @@ val code_calls_can_be_specialized : t -> Code.Var.t -> bool
     convention. Always [false] for a [Code.Closure] variable. *)
 
 val f : Code.program -> Global_flow.info -> t
-
-val has_code : t -> bool
-(** Whether the program defines at least one [Code.Code]. *)
