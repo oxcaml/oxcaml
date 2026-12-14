@@ -1172,10 +1172,13 @@ let rec resolve_pending_imports penv =
   if not (List.is_empty pending) then begin
     List.iter
       (fun (found, cmi_path) ->
+         let intf = CUI.Found.intf found in
+         (* A [Missing] entry only says that the .cmi is not in the load
+            path. *)
+         CUI.Tbl.remove penv.imports intf;
          match find_import ~allow_hidden:true penv ~check:true found with
          | (_ : import) -> ()
          | exception Not_found ->
-           let intf = CUI.Found.intf found in
            error (Pending_imports { intf; cmi_path }))
       pending;
     resolve_pending_imports penv

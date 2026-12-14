@@ -353,6 +353,20 @@ ocamlc.byte;
       module = "libx/p.ml";
       ocamlc.byte;
     }
+    {
+      (* Type-checking Q looks Y up in the load path for N, in vain, which
+         does not prevent y.cmi from being loaded from the location recorded
+         in x.cmi then. *)
+      flags = "-I libx -nocwd";
+      module = "libx/q.ml";
+      ocamlc.byte;
+      program = "-null-crc libx/q.cmi";
+      output = "q.objinfo.output";
+      ocamlobjinfo;
+      reference =
+        "${test_source_directory}/pending_objinfo_resolved_after_lookup.reference";
+      check-program-output;
+    }
   }
   {
     (* The same, linking natively. *)
