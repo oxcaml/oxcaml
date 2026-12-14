@@ -184,7 +184,7 @@ let ssa_simplify = ref true                 (* -ssa-simplify *)
 
 let ssa_sink = ref true                     (* -ssa-sink *)
 
-let ssa_validate = ref true                 (* -ssa-validate *)
+let ssa_validate = ref false                (* -ssa-validate *)
 
 type function_result_types = Never | Functors_only | All_functions
 type join_algorithm = Binary | N_way | Checked
