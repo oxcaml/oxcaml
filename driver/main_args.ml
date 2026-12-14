@@ -1206,24 +1206,21 @@ let mk_opaque f =
 
 let mk_persistent_deps f =
   "-persistent-deps", Arg.Unit f,
-  " The dependencies might still be available when the output is used:\n\
-  \     record in it where the .cmi and .cmx files it refers to were found,\n\
-  \     as paths relative to [$MANIFEST_FILES_ROOT], so that its users\n\
-  \     compiled with -use-persistent-deps resolve those references without\n\
-  \     having the files on their load path, and leave the consistency of\n\
-  \     the imports of those interfaces to be checked by its users. Only\n\
-  \     files found through manifests are recorded. Module aliases load the\n\
-  \     interfaces of their targets even with -no-alias-deps. Without this\n\
-  \     option, the import table of the output records no location and\n\
-  \     leaves no check to its users. Not allowed when linking an\n\
-  \     executable."
+  " The dependencies stay available wherever the output is used: record\n\
+  \     in it where the .cmi and .cmx files it refers to were found, as\n\
+  \     paths relative to [$MANIFEST_FILES_ROOT], and leave the consistency\n\
+  \     of the imports of those interfaces to be checked by its users, who\n\
+  \     load the files from there. Only files found through manifests are\n\
+  \     recorded. Module aliases load the interfaces of their targets even\n\
+  \     with -no-alias-deps. Without this option, the import table of the\n\
+  \     output records no location and leaves no check to its users. Not\n\
+  \     allowed when linking an executable."
 
-let mk_use_persistent_deps f =
-  "-use-persistent-deps", Arg.Unit f,
-  " The locations recorded by -persistent-deps are still valid: load the\n\
-  \     .cmi and .cmx files referred to by the files read from there,\n\
-  \     instead of looking for them in the load path. Without this option,\n\
-  \     checking the imports that are left to be checked is an error."
+let mk_ignore_persistent_deps f =
+  "-ignore-persistent-deps", Arg.Unit f,
+  " Do not load files from the locations recorded by -persistent-deps:\n\
+  \     look them up in the load path instead (for debugging the build\n\
+  \     system)"
 
 let mk_strict_formats f =
   "-strict-formats", Arg.Unit f,
@@ -1444,7 +1441,7 @@ module type Compiler_options = sig
   val _o : string -> unit
   val _opaque :  unit -> unit
   val _persistent_deps : unit -> unit
-  val _use_persistent_deps : unit -> unit
+  val _ignore_persistent_deps : unit -> unit
   val _output_obj : unit -> unit
   val _output_complete_obj : unit -> unit
   val _pack : unit -> unit
@@ -1723,7 +1720,7 @@ struct
     mk_o F._o;
     mk_opaque F._opaque;
     mk_persistent_deps F._persistent_deps;
-    mk_use_persistent_deps F._use_persistent_deps;
+    mk_ignore_persistent_deps F._ignore_persistent_deps;
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
@@ -2044,7 +2041,7 @@ struct
     mk_o4 F._o4;
     mk_opaque F._opaque;
     mk_persistent_deps F._persistent_deps;
-    mk_use_persistent_deps F._use_persistent_deps;
+    mk_ignore_persistent_deps F._ignore_persistent_deps;
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
@@ -2734,7 +2731,7 @@ module Default = struct
     let _o s = output_name := (Some s)
     let _opaque = set opaque
     let _persistent_deps = set persistent_deps
-    let _use_persistent_deps = set use_persistent_deps
+    let _ignore_persistent_deps = set ignore_persistent_deps
     let _pack = set make_package
     let _parameter s = parameters := !parameters @ [ s ]
     let _plugin _p = plugin := true

@@ -1,19 +1,20 @@
 (* TEST
-(* This tests -persistent-deps and -use-persistent-deps.
+(* This tests -persistent-deps and -ignore-persistent-deps.
 
    libc depends on libb, which depends on liba. With the flag, b.cmi records
    where the a.cmi it was compiled against is, as a path relative to the
    manifest files root ($MANIFEST_FILES_ROOT), provided a.cmi was found
    through a manifest rather than a directory.
-   Users of b.cmi compiled with -use-persistent-deps then resolve its
-   references to A through the recorded location rather than their load path,
-   without checking visibility; a recorded location that cannot be loaded is
-   an error. Direct references to A in user code still go through the load
-   path. Users compiled without -use-persistent-deps disregard the recorded
-   locations.
+   Users of b.cmi then resolve its references to A through the recorded
+   location rather than their load path, without checking visibility; a
+   recorded location that cannot be loaded is an error. Direct references to
+   A in user code still go through the load path. Users compiled with
+   -ignore-persistent-deps disregard the recorded locations and look A up in
+   their load path instead.
 
    The liba_alt directory has an alternate version of liba used for testing
-   that the recorded location prevails over the load path.
+   that the recorded location prevails over the load path, and that
+   -ignore-persistent-deps does not let the two versions be mixed.
 
    With the flag, the module alias in libd loads a.cmi even under
    -no-alias-deps, which still decides whether A is a runtime dependency
@@ -39,7 +40,7 @@ ocamlc.byte;
   module = "libb/b.ml";
   ocamlc.byte;
   {
-    flags = "-use-persistent-deps -I libb -nocwd";
+    flags = "-I libb -nocwd";
     module = "libc/c2.ml";
     setup-ocamlc.byte-build-env;
     ocamlc_byte_exit_status = "2";
@@ -56,7 +57,7 @@ ocamlc.byte;
   module = "libb/b.ml";
   ocamlc.byte;
   {
-    flags = "-use-persistent-deps -I libb -nocwd";
+    flags = "-I libb -nocwd";
     module = "libc/c2.ml";
     setup-ocamlc.byte-build-env;
     ocamlc_byte_exit_status = "2";
@@ -79,7 +80,7 @@ ocamlc.byte;
     | module = "libc/c2.ml";
     | module = "libc/c1.ml";
     ]
-    flags = "-use-persistent-deps -I libb -nocwd";
+    flags = "-I libb -nocwd";
     setup-ocamlc.byte-build-env;
     ocamlc.byte;
   }
@@ -87,12 +88,10 @@ ocamlc.byte;
     (* The recorded location prevails over whatever version of A the load
        path offers. *)
     split [
-    | flags = "-use-persistent-deps -I liba_alt -I libb -nocwd";
-    | flags = "-use-persistent-deps -H liba_alt -I libb -nocwd";
-    | flags = "-use-persistent-deps -I-manifest manifests/liba_alt.txt \
-               -I libb -nocwd";
-    | flags = "-use-persistent-deps -H-manifest manifests/liba_alt.txt \
-               -I libb -nocwd";
+    | flags = "-I liba_alt -I libb -nocwd";
+    | flags = "-H liba_alt -I libb -nocwd";
+    | flags = "-I-manifest manifests/liba_alt.txt -I libb -nocwd";
+    | flags = "-H-manifest manifests/liba_alt.txt -I libb -nocwd";
     ]
     module = "libc/c1.ml";
     setup-ocamlc.byte-build-env;
@@ -101,8 +100,8 @@ ocamlc.byte;
   {
     (* Direct references to A still go through the load path. *)
     split [
-    | flags = "-use-persistent-deps -I libb -nocwd";
-    | flags = "-use-persistent-deps -H liba -I libb -nocwd";
+    | flags = "-I libb -nocwd";
+    | flags = "-H liba -I libb -nocwd";
     ]
     module = "libc/c3.ml";
     setup-ocamlc.byte-build-env;
@@ -116,7 +115,7 @@ ocamlc.byte;
     (* A cmi loaded through a recorded location is not checked for
        visibility: once B's reference has loaded A, A can be referenced
        directly. *)
-    flags = "-use-persistent-deps -I libb -nocwd";
+    flags = "-I libb -nocwd";
     module = "libc/c4.ml";
     setup-ocamlc.byte-build-env;
     ocamlc.byte;
@@ -125,7 +124,7 @@ ocamlc.byte;
      load path could provide the cmi. *)
   {
     MANIFEST_FILES_ROOT = "nowhere";
-    flags = "-use-persistent-deps -I liba -I libb -nocwd";
+    flags = "-I liba -I libb -nocwd";
     module = "libc/c1.ml";
     setup-ocamlc.byte-build-env;
     ocamlc_byte_exit_status = "2";
@@ -136,7 +135,7 @@ ocamlc.byte;
   }
   {
     unset MANIFEST_FILES_ROOT;
-    flags = "-use-persistent-deps -I liba -I libb -nocwd";
+    flags = "-I liba -I libb -nocwd";
     module = "libc/c1.ml";
     setup-ocamlc.byte-build-env;
     ocamlc_byte_exit_status = "2";
@@ -145,24 +144,36 @@ ocamlc.byte;
       "${test_source_directory}/recorded_location_no_root.ocamlc.reference";
     check-ocamlc.byte-output;
   }
-  (* Without -use-persistent-deps, recorded locations are ignored: users of B
+  (* With -ignore-persistent-deps, recorded locations are ignored: users of B
      need A on their load path, but an unusable recorded location is not an
      error. *)
   {
     MANIFEST_FILES_ROOT = "nowhere";
-    flags = "-I liba -I libb -nocwd";
+    flags = "-ignore-persistent-deps -I liba -I libb -nocwd";
     module = "libc/c1.ml";
     setup-ocamlc.byte-build-env;
     ocamlc.byte;
   }
   {
-    flags = "-I libb -nocwd";
+    flags = "-ignore-persistent-deps -I libb -nocwd";
     module = "libc/c2.ml";
     setup-ocamlc.byte-build-env;
     ocamlc_byte_exit_status = "2";
     ocamlc.byte;
     compiler_reference =
       "${test_source_directory}/missing_cmi_layout.ocamlc.reference";
+    check-ocamlc.byte-output;
+  }
+  (* The version of A found on the load path is still checked against the
+     one B was compiled against. *)
+  {
+    flags = "-ignore-persistent-deps -I liba_alt -I libb -nocwd";
+    module = "libc/c1.ml";
+    setup-ocamlc.byte-build-env;
+    ocamlc_byte_exit_status = "2";
+    ocamlc.byte;
+    compiler_reference =
+      "${test_source_directory}/inconsistent_cmi.ocamlc.reference";
     check-ocamlc.byte-output;
   }
 }
@@ -192,8 +203,8 @@ ocamlc.byte;
   ocamlc.byte;
   {
     split [
-    | flags = "-use-persistent-deps -I libd -nocwd";
-    | flags = "-use-persistent-deps -I liba_alt -I libd -nocwd";
+    | flags = "-I libd -nocwd";
+    | flags = "-I liba_alt -I libd -nocwd";
     ]
     module = "libc/c5.ml";
     setup-ocamlc.byte-build-env;

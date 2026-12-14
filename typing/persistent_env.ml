@@ -83,8 +83,8 @@ module Persistent_signature = struct
   let load = ref (fun ~allow_hidden ~unit_name ->
     let intf = CUI.Found.intf unit_name in
     let cmi_path =
-      if !Clflags.use_persistent_deps then CUI.Found.cmi_path unit_name
-      else None
+      if !Clflags.ignore_persistent_deps then None
+      else CUI.Found.cmi_path unit_name
     in
     match cmi_path with
     | Some cmi_path ->
