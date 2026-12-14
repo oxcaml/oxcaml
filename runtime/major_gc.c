@@ -546,9 +546,6 @@ static intnat ephe_mark (intnat budget, uintnat round,
         else if (Tag_val (key) == Infix_tag) {
           key -= Infix_offset_val (key);
         }
-        /* Young keys are not dead: they are reclaimed, and the
-           ephemeron cleaned, only by the minor GC. A young key can
-           appear here when a mutator sets it during marking. */
         if (!Is_young (key) && is_unmarked (key))
           preserve_data = false;
       }
@@ -692,9 +689,7 @@ void caml_orphan_ephemerons (caml_domain_state* domain_state)
   if (caml_ephe_marking_ongoing()) {
     /* Mark all ephemerons on live list.
        (ephe_mark() may move unmarked ephemerons to the live list if
-        their data is none or immediate.)
-       The orphan list may only contain marked ephemerons: see the
-       invariant comment in [adopt_orphaned_work]. */
+        their data is none or immediate.) */
     for (value v = ephe_info->live; v != 0; v = Ephe_link(v)) {
       if (is_unmarked(v)) {
         /* This can only happen when the data is trivial. */
