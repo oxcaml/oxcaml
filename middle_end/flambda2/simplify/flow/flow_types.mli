@@ -99,7 +99,14 @@ module Continuation_info : sig
       code_ids : Name_occurrences.t Code_id.Map.t;
       value_slots : Name_occurrences.t Name.Map.t Value_slot.Map.t;
       apply_cont_args :
-        Cont_arg.t Numeric_types.Int.Map.t Continuation_callsite_map.t
+        Cont_arg.t Numeric_types.Int.Map.t Continuation_callsite_map.t;
+      unconditional_exit_use : Apply_cont_rewrite_id.t option;
+          (** [Some use] if [use] is the only (non-exceptional) continuation
+              called at the end of the handler (i.e. the handler ends with an
+              [Apply_cont] or a returning [Apply]). [None] when the handler ends
+              with a [Switch], [Invalid], or a never-returning [Apply]. *)
+      fdo_orphans : Fdo_annotation.t
+          (** Dropped counters to be re-attached in [Fdo_orpans]. *)
     }
 
   val print : Format.formatter -> t -> unit
@@ -193,6 +200,20 @@ module Mutable_unboxing_result : sig
   val print : Format.formatter -> t -> unit
 end
 
+(* Result of the flow analysis: FDO orphans *)
+(* **************************************** *)
+
+module Fdo_orphans_result : sig
+  type t =
+    { at_entry : Fdo_annotation.t;
+          (** The orphans to add to the entry of the function. *)
+      after_use : Fdo_annotation.t Apply_cont_rewrite_id.Map.t
+          (** The orphans to add to the switch arm with the given use. *)
+    }
+
+  val print : Format.formatter -> t -> unit
+end
+
 (* Result of the flow analysis *)
 (* *************************** *)
 
@@ -200,7 +221,8 @@ module Flow_result : sig
   type t =
     { data_flow_result : Data_flow_result.t;
       aliases_result : Alias_result.t;
-      mutable_unboxing_result : Mutable_unboxing_result.t
+      mutable_unboxing_result : Mutable_unboxing_result.t;
+      fdo_orphans_result : Fdo_orphans_result.t
     }
 
   val print : Format.formatter -> t -> unit
