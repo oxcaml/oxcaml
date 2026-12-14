@@ -159,12 +159,13 @@ module Namespace = struct
     | Module_type -> 2
     | Class -> 3
     | Class_type -> 4
-    | Extension_constructor | Constructor | Label -> 5
+    | Extension_constructor | Constructor | Label ->
+      (* we do not handle those component *)
+      5
     | Unboxed_label -> 6
     | Jkind -> 7
     | Value -> 8
     | Law -> 9
-     (* we do not handle those component *)
 
   let size = 1 + id Law
 
