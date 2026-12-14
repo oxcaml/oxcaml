@@ -171,8 +171,9 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
        fun obj_a dst h cont ->
         match h with
         | Id -> cont obj_a
-        | Adjoint_r (_, h, _) ->
-          populate obj_a (allow_left (disallow_right h)) cont
+        | Adjoint_r (_, h, pinpoint) ->
+          apply_pinpoint pinpoint
+            (populate obj_a (allow_left (disallow_right h)) cont)
         | Base (morph_hint, morph) ->
           let ahint, pp = cont dst in
           let pp, morph_hint = H.Morph.left_adjoint pp morph_hint in
@@ -193,8 +194,9 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
        fun obj_a dst h cont ->
         match h with
         | Id -> cont obj_a
-        | Adjoint_l (_, h, _) ->
-          populate obj_a (allow_right (disallow_left h)) cont
+        | Adjoint_l (_, h, pinpoint) ->
+          apply_pinpoint pinpoint
+            (populate obj_a (allow_right (disallow_left h)) cont)
         | Base (morph_hint, morph) ->
           let ahint, pp = cont dst in
           let pp, morph_hint = H.Morph.right_adjoint pp morph_hint in
@@ -1311,6 +1313,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       in [u.vlower] for the relationship [f v <= g u], along with its hint and
       whether the arrow is already recorded. *)
   let vlower_recorded : type a b c l r.
+      H.Pinpoint.t ->
       b C.obj ->
       a var ->
       (a, b, allowed * r) C.morph ->
@@ -1321,10 +1324,10 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       bool
       * (a, c, left_only) C.morph
       * (a, c, left_only) Comp_hint.Morph_hint.t =
-   fun dst v f f_hint u g g_hint ->
+   fun pp dst v f f_hint u g g_hint ->
     let g' = C.left_adjoint dst g in
     let src = C.src dst g in
-    let g'_hint = Comp_hint.Morph_hint.left_adjoint dst g_hint in
+    let g'_hint = Comp_hint.Morph_hint.Adjoint_l (dst, g_hint, Some pp) in
     let g'f = C.compose src g' (C.disallow_right f) in
     let g'f_hint =
       Comp_hint.Morph_hint.compose g'_hint
@@ -1337,6 +1340,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       in [v.vupper] for the relationship [f v <= g u], along with its hint and
       whether the arrow is already recorded. *)
   let vupper_recorded : type a b c l r.
+      H.Pinpoint.t ->
       b C.obj ->
       a var ->
       (a, b, allowed * r) C.morph ->
@@ -1347,10 +1351,10 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       bool
       * (c, a, right_only) C.morph
       * (c, a, right_only) Comp_hint.Morph_hint.t =
-   fun dst v f f_hint u g g_hint ->
+   fun pp dst v f f_hint u g g_hint ->
     let f' = C.right_adjoint dst f in
     let src = C.src dst f in
-    let f'_hint = Comp_hint.Morph_hint.right_adjoint dst f_hint in
+    let f'_hint = Comp_hint.Morph_hint.Adjoint_r (dst, f_hint, Some pp) in
     let f'g = C.compose src f' (C.disallow_left g) in
     let f'g_hint =
       Comp_hint.Morph_hint.compose f'_hint
@@ -1403,7 +1407,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           if v.level <= u.level
           then begin
             let recorded, g'f, g'f_hint =
-              vlower_recorded dst v f f_hint u g g_hint
+              vlower_recorded pp dst v f f_hint u g g_hint
             in
             if recorded
             then Ok ()
@@ -1418,7 +1422,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           end
           else begin
             let recorded, f'g, f'g_hint =
-              vupper_recorded dst v f f_hint u g g_hint
+              vupper_recorded pp dst v f f_hint u g g_hint
             in
             if recorded
             then Ok ()
