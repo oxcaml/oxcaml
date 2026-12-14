@@ -411,8 +411,7 @@ Error: Signature mismatch:
        The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
        is not compatible with the type
          "'a @ [< 'p & past('n)] -> ('b @ [< past('o)] -> 'a @ [> 'p]) @ once"
-       The return mode was expected to be "global"
-       because it crosses with something but is "local"
+       The return mode was expected to be "global" but is "local"
 |}]
 
 (* but if the argument is bound by [< global], we can write the following *)
