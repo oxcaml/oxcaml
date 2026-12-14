@@ -283,6 +283,8 @@ let
             pkgs.python3
             pkgs.which
             testOcaml
+            # The compiler under test runs the C compiler that built it, by name.
+            testOcaml.stdenv.cc
           ];
           checkInputs = [ ocamlPackages.alcotest ];
           doCheck = true;
