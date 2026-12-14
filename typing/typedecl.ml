@@ -2219,7 +2219,7 @@ type unrepresentable_record =
 let compute_record_repr
     loc lbl_reprs ~warn
     ~values ~floats ~atomic_floats ~float64s ~non_float64_unboxed_fields
-    ~atomic_fields ~voids ~first_any
+    ~voids ~first_any
     ~represent_as_float_array
   =
   let reprs = List.map (fun { repr; _ } -> repr) lbl_reprs in
@@ -2238,14 +2238,14 @@ let compute_record_repr
   in
   match
     ( ~values, ~floats, ~atomic_floats,
-      ~float64s, ~non_float64_unboxed_fields, ~atomic_fields, ~voids,
+      ~float64s, ~non_float64_unboxed_fields, ~voids,
       ~first_any )
   with
   | ~first_any:(Some id), .. ->
     Result.Error (Unrepresentable_field (Ident.name id))
   | ~values:false, ~floats:false, ~atomic_floats:false,
     ~float64s:true, ~non_float64_unboxed_fields:false,
-    ~voids:false, ~first_any:None, ~atomic_fields:_ ->
+    ~voids:false, ~first_any:None ->
     if represent_as_float_array then
       Ok Record_ufloat
     else
@@ -2267,7 +2267,7 @@ let compute_record_repr
   *)
   | ~values:false, ~floats:true, ~atomic_floats:false,
       ~float64s:false, ~non_float64_unboxed_fields:false,
-      ~voids:false, ~first_any:None, ~atomic_fields:_ ->
+      ~voids:false, ~first_any:None ->
     Ok Record_float
   (* Records with atomic float fields cannot use flat representation *)
   | ~atomic_floats:true, ~first_any:None, .. ->
@@ -2276,7 +2276,7 @@ let compute_record_repr
     Ok Record_boxed
   | ~values:false, ~floats:false, ~atomic_floats:false,
       ~float64s:false, ~non_float64_unboxed_fields:false,
-      ~voids:false, ~atomic_fields:_, ~first_any:None ->
+      ~voids:false, ~first_any:None ->
     Misc.fatal_error "Typedecl.compute_record_repr: empty record"
 
 (* For tracking what types appear in record blocks. All product layouts
@@ -2290,7 +2290,6 @@ type element_repr_summary =
         has layout value and is known to be a float.
      *)
      mutable atomic_floats : bool;
-     mutable atomic_fields : bool;
      mutable float64s : bool;
      mutable non_float64_unboxed_fields : bool;
      (* Includes product containing void *)
@@ -2310,8 +2309,8 @@ let compute_repr_summary env lbls =
   in
   let repr_summary =
     { values = false; floats = false; atomic_floats = false;
-      atomic_fields = false; float64s = false;
-      non_float64_unboxed_fields = false; voids = false; first_any = None;
+      float64s = false; non_float64_unboxed_fields = false; voids = false;
+      first_any = None;
     }
   in
   let add_any name =
@@ -2321,8 +2320,6 @@ let compute_repr_summary env lbls =
   in
   List.iter
     (fun { lbl; repr } ->
-        if Types.is_atomic lbl.Types.ld_mutable
-        then repr_summary.atomic_fields <- true;
         match repr with
         | None -> add_any lbl.Types.ld_id
         | Some repr -> begin
@@ -2401,8 +2398,7 @@ let compute_record_kind (type rep) env loc (form : rep record_form)
     let rep : (rep, _) Result.t =
       (* CR layouts: improve the readability of this match *)
       let { values; floats; atomic_floats; float64s;
-             non_float64_unboxed_fields; atomic_fields; voids;
-             first_any } = repr_summary
+             non_float64_unboxed_fields; voids; first_any } = repr_summary
       in
       match form with
       | Legacy ->
@@ -2415,7 +2411,7 @@ let compute_record_kind (type rep) env loc (form : rep record_form)
         let rep =
           compute_record_repr loc reprs ~represent_as_float_array ~warn
             ~values ~floats ~atomic_floats ~float64s ~non_float64_unboxed_fields
-            ~atomic_fields ~voids ~first_any
+            ~voids ~first_any
         in
         if represent_as_float_array && rep <> Ok Record_ufloat then
           Error.log_and_raise loc
