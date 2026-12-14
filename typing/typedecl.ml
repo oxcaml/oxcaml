@@ -1085,6 +1085,7 @@ let transl_declaration env sdecl (id, uid) =
         transl_simple_type
           ~new_var_jkind:Any
           env
+          ~forbid_mode_variables:true
           ~closed:no_row
           Mode.With_locality.Const.legacy
           sty
@@ -5123,6 +5124,7 @@ let transl_with_constraint id ?fixed_row_path ~sig_env ~sig_decl ~outer_env
         transl_simple_type
           ~new_var_jkind:Any
           env
+          ~forbid_mode_variables:true
           ~closed:no_row
           Mode.With_locality.Const.legacy
           sty

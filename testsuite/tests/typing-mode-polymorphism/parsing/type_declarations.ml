@@ -105,6 +105,83 @@ Line 7, characters 33-39:
 Error: Mode variables are not supported in this position.
 |}]
 
+module Private_row_leak = struct
+  let stash : string ref option ref = ref None
+  let leak (x : string ref) = stash := Some x; x
+
+  module M : sig
+    type t = private [< `A of (string ref @ [< 'm] -> string ref @ [> 'm]) ]
+    val x : t
+  end = struct
+    type t = [ `A of (string ref -> string ref) ]
+    let x = `A leak
+  end
+
+  let use () =
+    let local_ s = ref "on the stack" in
+    match M.x with
+    | `A f ->
+      let _ = f s in
+      ()
+end
+[%%expect{|
+Line 6, characters 44-50:
+6 |     type t = private [< `A of (string ref @ [< 'm] -> string ref @ [> 'm]) ]
+                                                ^^^^^^
+Error: Mode variables are not supported in this position.
+|}]
+
+module Private_object_leak = struct
+  let stash : string ref option ref = ref None
+  let leak (x : string ref) = stash := Some x; x
+
+  module M : sig
+    type t = private < m : string ref @ [< 'm] -> string ref @ [> 'm]; .. >
+    val x : t
+  end = struct
+    type t = < m : string ref -> string ref >
+    let x = object method m s = leak s end
+  end
+
+  let use () =
+    let local_ s = ref "on the stack" in
+    let _ = M.x#m s in
+    ()
+end
+[%%expect{|
+Line 6, characters 40-46:
+6 |     type t = private < m : string ref @ [< 'm] -> string ref @ [> 'm]; .. >
+                                            ^^^^^^
+Error: Mode variables are not supported in this position.
+|}]
+
+module With_constraint_leak = struct
+  let stash : string ref option ref = ref None
+  let leak (x : string ref) = stash := Some x; x
+
+  module type S = sig type t val x : t end
+
+  module M : S
+    with type t = private [< `A of (string ref @ [< 'm] -> string ref @ [> 'm]) ]
+  = struct
+    type t = [ `A of (string ref -> string ref) ]
+    let x = `A leak
+  end
+
+  let use () =
+    let local_ s = ref "on the stack" in
+    match M.x with
+    | `A f ->
+      let _ = f s in
+      ()
+end
+[%%expect{|
+Line 8, characters 49-55:
+8 |     with type t = private [< `A of (string ref @ [< 'm] -> string ref @ [> 'm]) ]
+                                                     ^^^^^^
+Error: Mode variables are not supported in this position.
+|}]
+
 (* The following examples could be supported with mode indexed types *)
 
 (* Record fields *)
