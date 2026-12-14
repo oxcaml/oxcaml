@@ -309,7 +309,7 @@ let include_functor_input_repr env sig_acc input_coercion =
        | Tcoerce_alias _ -> Jkind.Sort.(of_const Const.for_module)
        | Tcoerce_primitive _ -> Jkind.Sort.(of_const Const.for_primitive)
        | Tcoerce_none | Tcoerce_structure _ | Tcoerce_functor _
-       | Tcoerce_kindtemplate _ | Tcoerce_invalid ->
+       | Tcoerce_kindtemplate _ | Tcoerce_eta _ | Tcoerce_invalid ->
          match
            Env.sort_of_signature_item ~why:Structure_item env
              (Subst.Lazy.of_signature_item (Ident.Map.find id items))
@@ -531,18 +531,6 @@ let type_open_descr ?used_slot ?toplevel env sod =
   (od, newenv)
 
 (* Forward declaration, to be filled in by type_module_type_of *)
-(* [-upstream-source]. Whether [include M] rebinds this value of [M] to its
-   eta-expansion. A primitive whose partial applications are unaffected is
-   left alone, so that it stays a primitive: module inclusion already accepts
-   it at the legacy type. *)
-let upstream_source_value_needs_wrapper (vd : Types.value_description) =
-  match vd.val_kind with
-  | Val_reg _ ->
-    Option.is_some (Ctype.upstream_source_eta_labels vd.val_type)
-  | Val_prim _ ->
-    not (Ctype.upstream_source_partial_applications_unchanged vd.val_type)
-  | Val_mut _ | Val_ivar _ | Val_self _ | Val_anc _ -> false
-
 let type_module_type_of_fwd :
     (Env.t -> Parsetree.module_expr ->
       Typedtree.module_expr * Types.module_type) ref
@@ -3988,55 +3976,6 @@ and type_open_decl_aux ?used_slot ?toplevel ~funct_body names env od =
     } in
     open_descr, mode, sg, newenv
 
-(* [-upstream-source]. [include M] copies the values of [M] into the current
-   structure. Those that an identifier would be eta-expanded for (see
-   [Ctype.upstream_source_erase_type]) are rebound to that expansion, as if
-   [include M] were followed by [let f = f], so that the structure exports them
-   at their legacy types. Submodules are handled by re-including them. *)
-and upstream_source_rebindings env sg =
-  let open Ast_helper in
-  let loc = Location.none in
-  let rec needs_rebinding sg =
-    List.exists
-      (function
-        | Sig_value (_, vd, _) -> upstream_source_value_needs_wrapper vd
-        | Sig_module (_, Mp_present, md, _, _, _) ->
-          submodule_needs_rebinding md
-        | _ -> false)
-      sg
-  and submodule_needs_rebinding (md : Types.module_declaration) =
-    match Mtype.scrape env md.md_type with
-    | Mty_signature sg -> needs_rebinding sg
-    | _ | (exception _) -> false
-  in
-  let silence =
-    Attr.mk ~loc (mkloc "ocaml.warning" loc)
-      (PStr [ Str.eval ~loc (Exp.constant ~loc (Const.string "-a")) ])
-  in
-  List.filter_map
-    (function
-      | Sig_value (id, vd, _) when upstream_source_value_needs_wrapper vd ->
-        let name = Ident.name id in
-        Some
-          (Str.value ~loc Nonrecursive
-             [ Vb.mk ~loc ~attrs:[ silence ]
-                 (Pat.var ~loc (mkloc name loc))
-                 (Exp.ident ~loc (mkloc (Longident.Lident name) loc)) ])
-      | Sig_module (id, Mp_present, md, _, _, _)
-        when submodule_needs_rebinding md ->
-        let name = Ident.name id in
-        Some
-          (Str.module_ ~loc
-             (Mb.mk ~loc
-                (mkloc (Some name) loc)
-                (Mod.structure ~loc
-                   [ Str.include_ ~loc
-                       (Incl.mk ~loc
-                          (Mod.ident ~loc
-                             (mkloc (Longident.Lident name) loc))) ])))
-      | _ -> None)
-    sg
-
 and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
   let names = Signature_names.create () in
   let loc_md = location_of_structure sstr in
@@ -4522,13 +4461,6 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
             in
             Cmt_format.set_saved_types
               (Cmt_format.Partial_structure_item str :: previous_saved_types);
-            let srem =
-              match desc with
-              | Tstr_include { incl_kind = Tincl_structure; _ }
-                when !Clflags.upstream_source ->
-                upstream_source_rebindings new_env sg @ srem
-              | _ -> srem
-            in
             type_struct new_env shape_map srem (str :: str_acc)
               (List.rev_append sg sig_acc)
               (List.rev_append sg sig_acc_include_functor)
@@ -4605,31 +4537,41 @@ and normalize_signature_item = function
   | Sig_module(_id, _, md, _, _, _) -> normalize_modtype md.md_type
   | _ -> ()
 
-(* [-upstream-source]. [module type of M] is the signature an upstream
-   program expects [M] to have: values are at the types of their
-   eta-expansions (see [upstream_source_rebindings]) and carry no modalities,
-   so that a module which redefines some of them at legacy modes matches. *)
-let rec upstream_source_erase_modtype mty =
+(* [-upstream-source]. [module type of M] is the signature that an upstream
+   program expects [M] to have: values have the types of their eta-expansions
+   (see [Upstream_source.eta]) and no modalities, so that a module that defines
+   some of them itself, at legacy modes, matches. [M] and the modules that
+   include it match as well, through [Tcoerce_eta]. *)
+let rec upstream_source_erase_modtype env mty =
   match mty with
   | Mty_signature sg ->
+    let env = Env.add_signature sg env in
     Mty_signature
       (List.map
          (function
            | Sig_value (id, vd, vis) ->
              let vd =
-               if upstream_source_value_needs_wrapper vd then
+               match vd.val_kind, Upstream_source.eta env vd.val_type with
+               | Val_reg _, Some { erased_type; _ } ->
+                 { vd with val_type = erased_type }
+               | Val_prim _, Some { erased_type; labels = _ :: _ :: _ } ->
+                 (* The primitive curries differently at the erased type. *)
                  { vd with
-                   val_type =
-                     Option.get (Ctype.upstream_source_erase_type vd.val_type);
-                   val_kind = Val_reg Unrepresentable
+                   val_type = erased_type;
+                   val_kind =
+                     Val_reg
+                       (Representable Jkind.Sort.(of_const Const.for_function))
                  }
-               else vd
+               | Val_prim _, Some { labels = [] | [ _ ]; _ }
+               | (Val_reg _ | Val_prim _), None
+               | (Val_mut _ | Val_ivar _ | Val_self _ | Val_anc _), _ -> vd
              in
              let val_modalities = Mode.Modality.(of_const Const.id) in
              Sig_value (id, { vd with val_modalities }, vis)
            | Sig_module (id, pres, md, rec_, vis, ment) ->
              let md =
-               { md with md_type = upstream_source_erase_modtype md.md_type }
+               { md with
+                 md_type = upstream_source_erase_modtype env md.md_type }
              in
              Sig_module (id, pres, md, rec_, vis, ment)
            | item -> item)
@@ -4670,7 +4612,9 @@ let type_module_type_of env smod =
     remove_modality_and_zero_alloc_variables_mty env ~zap_modality mty
   in
   let mty =
-    if !Clflags.upstream_source then upstream_source_erase_modtype mty else mty
+    if !Clflags.upstream_source
+    then upstream_source_erase_modtype env mty
+    else mty
   in
   tmty, mty
 

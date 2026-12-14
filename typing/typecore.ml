@@ -7625,54 +7625,56 @@ let add_zero_alloc_attribute expr attributes =
     end
   | _ -> expr
 
-(* [-upstream-source]: see [Ctype.upstream_source_eta_labels]. An identifier
-   applied to at least as many arguments as its eta-expansion has parameters
+(* [-upstream-source]. The eta-expansion (see [Upstream_source.eta]) to type
+   in place of the identifier [lid], which is applied to [applied_args]
+   arguments. An identifier applied to exactly the arguments of its expansion
    is left alone. *)
-let upstream_source_eta_labels env (lid : Longident.t loc) ~applied_args =
-  if not !Clflags.upstream_source then None
-  else
-    match Env.lookup_value ~use:false ~loc:lid.loc lid.txt env with
-    | exception _ -> None
-    | _, { val_kind = Val_ivar _ | Val_self _ | Val_mut _ | Val_anc _; _ }, _ ->
-      None
-    | _, { val_kind = Val_reg _ | Val_prim _; val_type; _ }, _ ->
-      let is_position : Types.arg_label -> bool = function
-        | Position _ -> true
-        | Nolabel | Labelled _ | Optional _ -> false
-      in
-      match Ctype.upstream_source_eta_labels val_type with
-      | Some labels
-        when List.compare_length_with labels applied_args > 0
-             && not (List.exists is_position labels) ->
-        Some labels
-      | Some _ | None -> None
-
-let upstream_source_eta (lid : Longident.t loc) ~loc ~attrs labels =
-  let loc = Location.ghostify loc in
-  let params, args =
-    List.mapi
-      (fun i (label : Types.arg_label) ->
-        let name = Printf.sprintf "*eta*%d" i in
-        let label : Parsetree.arg_label =
-          match label with
-          | Nolabel | Position _ -> Nolabel
-          | Labelled l -> Labelled l
-          | Optional l -> Optional l
-        in
-        let pat = Ast_helper.Pat.var ~loc (mkloc name loc) in
-        let arg =
-          Ast_helper.Exp.ident ~loc (mkloc (Longident.Lident name) loc)
-        in
-        { pparam_loc = loc; pparam_desc = Pparam_val (label, None, pat) },
-        (label, arg))
-      labels
-    |> List.split
+let upstream_source_eta env (lid : Longident.t loc) ~loc ~attrs ~applied_args =
+  let parsetree_label : Types.arg_label -> Parsetree.arg_label option =
+    function
+    | Nolabel -> Some Nolabel
+    | Labelled l -> Some (Labelled l)
+    | Optional l -> Some (Optional l)
+    | Position _ -> None
   in
-  Ast_helper.Exp.function_ ~loc ~attrs params
-    { mode_annotations = []; ret_type_constraint = None;
-      ret_mode_annotations = [] }
-    (Pfunction_body
-       (Ast_helper.Exp.apply ~loc (Ast_helper.Exp.ident ~loc:lid.loc lid) args))
+  let labels =
+    match Env.find_value_by_name lid.txt env with
+    | exception Not_found -> None
+    | _, { val_kind = Val_reg _ | Val_prim _; val_type; _ } ->
+      Option.map
+        (fun (eta : Upstream_source.eta) -> List.map parsetree_label eta.labels)
+        (Upstream_source.eta env val_type)
+    | _, { val_kind = Val_ivar _ | Val_self _ | Val_mut _ | Val_anc _; _ } ->
+      None
+  in
+  match labels with
+  | Some labels
+    when List.compare_length_with labels applied_args <> 0
+         && List.for_all Option.is_some labels ->
+    let loc = Location.ghostify loc in
+    let params, args =
+      List.mapi
+        (fun i label ->
+          let label = Option.get label in
+          let name = mkloc (Printf.sprintf "*eta*%d" i) loc in
+          let pat = Ast_helper.Pat.var ~loc name in
+          let arg =
+            Ast_helper.Exp.ident ~loc
+              (mkloc (Longident.Lident name.txt) loc)
+          in
+          { pparam_loc = loc; pparam_desc = Pparam_val (label, None, pat) },
+          (label, arg))
+        labels
+      |> List.split
+    in
+    Some
+      (Ast_helper.Exp.function_ ~loc ~attrs params
+         { mode_annotations = []; ret_type_constraint = None;
+           ret_mode_annotations = [] }
+         (Pfunction_body
+            (Ast_helper.Exp.apply ~loc
+               (Ast_helper.Exp.ident ~loc:lid.loc lid) args)))
+  | Some _ | None -> None
 
 let rec type_exp ?recarg ?(overwrite=No_overwrite) ?is_lpoly ?applied_args env
     expected_mode sexp =
@@ -8121,15 +8123,15 @@ and type_expect_
         exp_env = env }
     end
   in
+  let sexp =
+    match sexp.pexp_desc with
+    | Pexp_ident lid when !Clflags.upstream_source ->
+      upstream_source_eta env lid ~loc ~attrs:sexp.pexp_attributes
+        ~applied_args
+      |> Option.value ~default:sexp
+    | _ -> sexp
+  in
   match sexp.pexp_desc with
-  | Pexp_ident lid
-    when Option.is_some (upstream_source_eta_labels env lid ~applied_args) ->
-      let labels =
-        Option.get (upstream_source_eta_labels env lid ~applied_args)
-      in
-      type_expect env expected_mode
-        (upstream_source_eta lid ~loc ~attrs:sexp.pexp_attributes labels)
-        ty_expected_explained
   | Pexp_ident lid ->
       let path, actual_mode, layout_args, desc, kind =
         type_ident env ~recarg lid

@@ -906,6 +906,7 @@ let module_coercion sub = function
                                  pc_env = sub.env sub pc.pc_env}
   | Tcoerce_kindtemplate ks ->
       Tcoerce_kindtemplate ks
+  | Tcoerce_eta ec -> Tcoerce_eta ec
   | Tcoerce_invalid -> Tcoerce_invalid
 
 let module_expr sub x =

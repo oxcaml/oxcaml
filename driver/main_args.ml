@@ -512,9 +512,11 @@ let mk_nostdlib f =
 
 let mk_upstream_source f =
   "-upstream-source", Arg.Unit f,
-  " Typecheck this file as upstream OCaml source: values imported with\n\
-  \    OxCaml mode annotations are eta-expanded to their legacy types, and\n\
-  \    re-exports of predefined types may restrict parameters to [value]"
+  " Typecheck this file as upstream OCaml source. Implies\n\
+  \    -no-syntax-quotations and -extension-universe no_extensions. Values\n\
+  \    whose types have modes are used through their eta-expansions, and\n\
+  \    a type defined equal to an existing type may restrict the kinds of\n\
+  \    its parameters"
 
 let mk_no_auto_include_otherlibs f =
   "-no-auto-include-otherlibs", Arg.Unit f,

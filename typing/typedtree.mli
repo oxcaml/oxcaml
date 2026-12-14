@@ -1142,6 +1142,14 @@ and module_coercion =
         struct let poly_ fst x y = x end
       ]}
       Only occurs inside a [Tcoerce_structure] coercion. *)
+  | Tcoerce_eta of eta_coercion
+  (** Value coerced to its eta-expansion, under [-upstream-source]; see
+      {!Upstream_source.eta}.
+      {[
+        module M : sig val add_string : Buffer.t -> string -> unit end =
+        struct let add_string = Buffer.add_string end
+      ]}
+      Only occurs inside a [Tcoerce_structure] coercion. *)
   | Tcoerce_invalid
   (** This coercion is only constructed by the recursive module consistency
       check, whose result is discarded. It's a bug if it shows up anywhere. *)
@@ -1174,8 +1182,19 @@ and primitive_coercion =
     (** As the [Mode.Yielding.l] in [Id_prim]. *)
     pc_zero_alloc_check: Zero_alloc.check option;
     pc_kindtemplate: kindtemplate_coercion;
+    pc_eta_arity: int option;
+    (** If [Some n], the value is the eta-expansion over [n] parameters of
+        the primitive, as for [Tcoerce_eta]. *)
     pc_env: Env.t;
     pc_loc : Location.t;
+  }
+
+and eta_coercion =
+  {
+    ec_arity: int;
+    (** The number of parameters of the eta-expansion. *)
+    ec_kindtemplate: kindtemplate_coercion;
+    (** Applied to the value before it is expanded. *)
   }
 
 and kindtemplate_coercion =

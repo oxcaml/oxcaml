@@ -994,15 +994,3 @@ val apply_left_is_contained_by : Mode.Hint.is_contained_by
 val apply_right_is_contained_by : Mode.Hint.is_contained_by
   -> ?modalities:Mode.Modality.Const.t
   -> ('l * allowed) Mode.With_regionality.t -> Mode.With_regionality.r
-
-(** [-upstream-source]. An identifier whose type has a non-legacy mode on its
-    arrow spine is typed as its eta-expansion. [upstream_source_eta_labels]
-    returns the labels of the parameters of that expansion, or [None] if the
-    type needs none or the expansion would not typecheck at legacy modes.
-    [upstream_source_erase_type] returns the type of the expansion. *)
-val upstream_source_eta_labels : type_expr -> arg_label list option
-val upstream_source_erase_type : type_expr -> type_expr option
-
-(** Whether only the last arrow of the eta-expansion has a non-legacy mode, so
-    that partial applications are the same with and without it. *)
-val upstream_source_partial_applications_unchanged : type_expr -> bool

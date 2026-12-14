@@ -144,15 +144,25 @@ let rec apply_coercion loc strict restr arg =
         [carg] yielding staticity cc_res
   | Tcoerce_kindtemplate tc ->
       apply_kindtemplate_coercion loc tc arg
+  | Tcoerce_eta { ec_arity; ec_kindtemplate } ->
+      apply_kindtemplate_coercion loc ec_kindtemplate arg
+      |> apply_eta_coercion loc strict ~arity:ec_arity
   | Tcoerce_primitive { pc_desc; pc_env; pc_type; pc_poly_mode; pc_poly_sort;
-                        pc_yielding; pc_kindtemplate; pc_zero_alloc_check } ->
-      Translprim.transl_primitive loc pc_desc pc_env pc_type
-        ~poly_mode:pc_poly_mode
-        ~poly_sort:pc_poly_sort
-        ~yielding:pc_yielding
-        ~zero_alloc_check:pc_zero_alloc_check
-        None
-      |> apply_kindtemplate_coercion loc pc_kindtemplate
+                        pc_yielding; pc_kindtemplate; pc_zero_alloc_check;
+                        pc_eta_arity } ->
+      let prim =
+        Translprim.transl_primitive loc pc_desc pc_env pc_type
+          ~poly_mode:pc_poly_mode
+          ~poly_sort:pc_poly_sort
+          ~yielding:pc_yielding
+          ~zero_alloc_check:pc_zero_alloc_check
+          None
+        |> apply_kindtemplate_coercion loc pc_kindtemplate
+      in
+      begin match pc_eta_arity with
+      | None -> prim
+      | Some arity -> apply_eta_coercion loc strict ~arity prim
+      end
   | Tcoerce_alias (env, path, cc) ->
       let lam = transl_module_path loc env path in
       name_lambda strict arg Lambda.layout_module
@@ -245,6 +255,42 @@ and wrap_id_pos_list loc id_pos_list get_field get_layout lam =
   in
   if s == Ident.Map.empty then lam else Lambda.rename s lam
 
+(* [fun x1 .. xn -> f x1 .. xn], a heap-allocated closure whose partial
+   applications are heap-allocated too, whatever the modes of the parameters
+   of [f]. The parameters and the result are of layout value: see
+   [Upstream_source.eta]. *)
+and apply_eta_coercion loc strict ~arity funct =
+  name_lambda strict funct Lambda.layout_function (fun id ->
+    let params =
+      List.init arity (fun _ ->
+        { name = Ident.create_local "eta";
+          debug_uid = Lambda.debug_uid_none;
+          layout = Lambda.layout_any_value;
+          attributes = Lambda.default_param_attribute;
+          mode = alloc_heap })
+    in
+    lfunction
+      ~kind:(Curried {nlocal=0})
+      ~params
+      ~return:Lambda.layout_any_value
+      ~attr:{ default_function_attribute with stub = true }
+      ~loc
+      ~mode:alloc_heap
+      ~ret_mode:not_alloc_stack
+      ~body:
+        (Lapply
+           { ap_loc=loc;
+             ap_func=Lvar id;
+             ap_args=List.map (fun param -> Lvar param.name) params;
+             ap_result_layout=Lambda.layout_any_value;
+             ap_region_close=Rc_normal;
+             ap_mode=not_alloc_stack;
+             ap_yielding=May_yield;
+             ap_tailcall=Default_tailcall;
+             ap_inlined=Default_inlined;
+             ap_specialised=Default_specialise;
+             ap_probe=None; }))
+
 and apply_kindtemplate_coercion loc { tc_params; tc_args } body =
   (* Currently only functions (which are [value]s) may be kind-templated. *)
   let kindtemplate_layout = layout_value_field in
@@ -327,6 +373,23 @@ let rec compose_coercions c1 c2 =
      Tcoerce_primitive ({ pc_kindtemplate = tc' } as pc )) ->
       Tcoerce_primitive
         { pc with pc_kindtemplate = compose_kindtemplate_coercions tc tc' }
+  | (Tcoerce_eta ec, Tcoerce_kindtemplate tc) ->
+      Tcoerce_eta
+        { ec with ec_kindtemplate =
+                    compose_kindtemplate_coercions ec.ec_kindtemplate tc }
+  | (Tcoerce_eta { ec_arity; ec_kindtemplate = tc }, Tcoerce_eta ec) ->
+      (* Expanding an expansion over fewer parameters changes nothing. *)
+      Tcoerce_eta
+        { ec_arity = Int.max ec_arity ec.ec_arity;
+          ec_kindtemplate =
+            compose_kindtemplate_coercions tc ec.ec_kindtemplate }
+  | (Tcoerce_eta { ec_arity; ec_kindtemplate = tc },
+     Tcoerce_primitive ({ pc_kindtemplate = tc'; pc_eta_arity } as pc)) ->
+      Tcoerce_primitive
+        { pc with
+          pc_kindtemplate = compose_kindtemplate_coercions tc tc';
+          pc_eta_arity =
+            Some (Int.max ec_arity (Option.value pc_eta_arity ~default:0)) }
   | (_, _) ->
       fatal_error "Translmod.compose_coercions"
 
@@ -1259,6 +1322,7 @@ let module_block_size component_names coercion =
   | Tcoerce_primitive _
   | Tcoerce_alias _
   | Tcoerce_kindtemplate _
+  | Tcoerce_eta _
   | Tcoerce_invalid -> assert false
 
 let transl_implementation compilation_unit impl ~loc =
@@ -1957,7 +2021,7 @@ let transl_functorization compilation_unit
     | Tcoerce_structure { output_repr; _ } ->
         transl_module_representation output_repr
     | Tcoerce_functor _ | Tcoerce_primitive _ | Tcoerce_alias _
-    | Tcoerce_kindtemplate _ | Tcoerce_invalid ->
+    | Tcoerce_kindtemplate _ | Tcoerce_eta _ | Tcoerce_invalid ->
         Misc.fatal_error
           "transl_functorization: unexpected compilation-unit coercion"
   in
