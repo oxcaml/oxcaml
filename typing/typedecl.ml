@@ -620,7 +620,6 @@ let transl_labels (type rep) ~(record_form : rep record_form) ~new_var_jkind
              ~new_var_jkind
              env
              ?univars
-             ~forbid_mode_variables:true
              ~closed
              Mode.With_locality.Const.legacy
              arg
@@ -661,8 +660,8 @@ let transl_labels (type rep) ~(record_form : rep record_form) ~new_var_jkind
 let transl_types_gf ~new_var_jkind env loc univars closed cal kloc ~extension =
   let mk arg =
     let cty =
-      transl_simple_type ~new_var_jkind env ?univars ~forbid_mode_variables:true
-        ~closed Mode.With_locality.Const.legacy arg.pca_type
+      transl_simple_type ~new_var_jkind env ?univars ~closed
+        Mode.With_locality.Const.legacy arg.pca_type
     in
     let gf =
       Typemode.transl_modalities ~maturity:Stable Immutable arg.pca_modalities
@@ -746,7 +745,6 @@ let make_constructor
               ~new_var_jkind:Sort
               env
               ?univars
-              ~forbid_mode_variables:true
               ~closed
               Mode.With_locality.Const.legacy
               sret_type
@@ -1085,7 +1083,6 @@ let transl_declaration env sdecl (id, uid) =
         transl_simple_type
           ~new_var_jkind:Any
           env
-          ~forbid_mode_variables:true
           ~closed:no_row
           Mode.With_locality.Const.legacy
           sty
@@ -5124,7 +5121,6 @@ let transl_with_constraint id ?fixed_row_path ~sig_env ~sig_decl ~outer_env
         transl_simple_type
           ~new_var_jkind:Any
           env
-          ~forbid_mode_variables:true
           ~closed:no_row
           Mode.With_locality.Const.legacy
           sty

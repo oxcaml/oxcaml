@@ -2003,10 +2003,10 @@ let transl_simple_type_impl env ~new_var_jkind ?univars ?forbid_mode_variables
   make_fixed_univars typ.ctyp_type;
   typ
 
-let transl_simple_type env ~new_var_jkind ?univars ?forbid_mode_variables
-    ~closed mode styp =
+let transl_simple_type env ~new_var_jkind ?univars
+    ?(forbid_mode_variables = true) ~closed mode styp =
   let policy = if closed then Closed else Open in
-  transl_simple_type_impl env ~new_var_jkind ?univars ?forbid_mode_variables
+  transl_simple_type_impl env ~new_var_jkind ?univars ~forbid_mode_variables
     ~policy (Sig_const mode) styp
 
 let transl_simple_type_with_mode env pmodes styp =
@@ -2069,7 +2069,8 @@ let transl_type_scheme_mono env mode styp =
   let typ =
     with_local_level_generalize begin fun () ->
       TyVarEnv.reset ();
-      transl_simple_type ~new_var_jkind:Sort env ~closed:false mode styp
+      transl_simple_type ~new_var_jkind:Sort env
+        ~forbid_mode_variables:false ~closed:false mode styp
     end
     ~before_generalize:generalize_ctyp
   in

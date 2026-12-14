@@ -6473,7 +6473,8 @@ let type_pattern_approx env spat ty_expected =
             Typemode.transl_mode_with_locality arg_type_mode
           in
           let inferred_ty =
-            Typetexp.transl_simple_type ~new_var_jkind:Any env ~closed:false
+            Typetexp.transl_simple_type ~new_var_jkind:Any env
+              ~forbid_mode_variables:false ~closed:false
               arg_type_mode.mode_modes sty
           in
           inferred_ty.ctyp_type
@@ -10242,8 +10243,8 @@ and type_constraint env sty type_mode =
     with_local_level_generalize_structure
       ~before_generalize:(fun cty -> generalize_structure cty.ctyp_type)
       begin fun () ->
-      Typetexp.transl_simple_type ~new_var_jkind:Any env ~closed:false type_mode
-        sty
+      Typetexp.transl_simple_type ~new_var_jkind:Any env
+        ~forbid_mode_variables:false ~closed:false type_mode sty
     end
   in
   cty.ctyp_type, Texp_constraint cty

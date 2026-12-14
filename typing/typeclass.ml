@@ -20,10 +20,6 @@ open Types
 open Typetexp
 open Mode
 
-let transl_simple_type ~new_var_jkind env ~closed mode sty =
-  Typetexp.transl_simple_type ~new_var_jkind env ~forbid_mode_variables:true
-    ~closed mode sty
-
 
 type 'a class_info = {
   cls_id : Ident.t;

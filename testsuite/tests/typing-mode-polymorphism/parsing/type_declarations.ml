@@ -99,9 +99,9 @@ module Constraint_leak = struct
   let () = use r
 end
 [%%expect{|
-Line 7, characters 33-39:
-7 |   type 'k r = { f : string ref @ [< 'm] -> string ref @ [> 'm] }
-                                     ^^^^^^
+Line 8, characters 36-38:
+8 |     constraint 'k = ghost -> unit @ 'm
+                                        ^^
 Error: Mode variables are not supported in this position.
 |}]
 
@@ -179,6 +179,27 @@ end
 Line 8, characters 49-55:
 8 |     with type t = private [< `A of (string ref @ [< 'm] -> string ref @ [> 'm]) ]
                                                      ^^^^^^
+Error: Mode variables are not supported in this position.
+|}]
+
+module Constraint_gadt_leak = struct
+  let stash : string ref option ref = ref None
+  let leak (x : string ref) = stash := Some x; x
+
+  type 'b t = 'b constraint 'b = string ref @ [< 'm] -> string ref @ [> 'm]
+  type g = G : 'x t -> g
+
+  let use (G f) =
+    let local_ s = ref "on the stack" in
+    let _ = f s in
+    ()
+
+  let () = use (G leak)
+end
+[%%expect{|
+Line 5, characters 46-52:
+5 |   type 'b t = 'b constraint 'b = string ref @ [< 'm] -> string ref @ [> 'm]
+                                                  ^^^^^^
 Error: Mode variables are not supported in this position.
 |}]
 
@@ -270,9 +291,9 @@ type ('a, 'nonsense) t = 'a @ [< 'm] -> 'a @ [> 'm]
   constraint 'nonsense = ghost -> unit @ 'm
 [%%expect{|
 type ghost
-Line 2, characters 30-36:
-2 | type ('a, 'nonsense) t = 'a @ [< 'm] -> 'a @ [> 'm]
-                                  ^^^^^^
+Line 3, characters 41-43:
+3 |   constraint 'nonsense = ghost -> unit @ 'm
+                                             ^^
 Error: Mode variables are not supported in this position.
 |}]
 
