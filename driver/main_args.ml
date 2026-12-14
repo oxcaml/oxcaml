@@ -1211,6 +1211,20 @@ let mk_opaque f =
   " Does not generate cross-module optimization information\n\
   \     (reduces necessary recompilation on module change)"
 
+let mk_persistent_deps f =
+  "-persistent-deps", Arg.Unit f,
+  " Record in the compilation unit description (.cmx) where the .cmx\n\
+  \     files it refers to were found, as paths relative to\n\
+  \     [$MANIFEST_FILES_ROOT]: its users load them from there, so they\n\
+  \     must stay available at these paths wherever the .cmx is used.\n\
+  \     Only files found through manifests are recorded."
+
+let mk_ignore_persistent_deps f =
+  "-ignore-persistent-deps", Arg.Unit f,
+  " Do not load files from the locations recorded by -persistent-deps:\n\
+  \     look them up in the load path instead (for debugging the build\n\
+  \     system)"
+
 let mk_strict_formats f =
   "-strict-formats", Arg.Unit f,
   " Reject invalid formats accepted by legacy implementations (default)\n\
@@ -1429,6 +1443,8 @@ module type Compiler_options = sig
   val _noautolink : unit -> unit
   val _o : string -> unit
   val _opaque :  unit -> unit
+  val _persistent_deps : unit -> unit
+  val _ignore_persistent_deps : unit -> unit
   val _output_obj : unit -> unit
   val _output_complete_obj : unit -> unit
   val _pack : unit -> unit
@@ -1707,6 +1723,8 @@ struct
     mk_nopervasives F._nopervasives;
     mk_o F._o;
     mk_opaque F._opaque;
+    mk_persistent_deps F._persistent_deps;
+    mk_ignore_persistent_deps F._ignore_persistent_deps;
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
@@ -2027,6 +2045,8 @@ struct
     mk_o3 F._o3;
     mk_o4 F._o4;
     mk_opaque F._opaque;
+    mk_persistent_deps F._persistent_deps;
+    mk_ignore_persistent_deps F._ignore_persistent_deps;
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
@@ -2717,6 +2737,8 @@ module Default = struct
     let _noautolink = set no_auto_link
     let _o s = output_name := (Some s)
     let _opaque = set opaque
+    let _persistent_deps = set persistent_deps
+    let _ignore_persistent_deps = set ignore_persistent_deps
     let _pack = set make_package
     let _parameter s = parameters := !parameters @ [ s ]
     let _plugin _p = plugin := true
