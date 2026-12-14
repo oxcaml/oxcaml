@@ -57,8 +57,6 @@ Error: Signature mismatch:
            immediate box mod contended
          because of the definition of t at line 2, characters 2-38.
 |}]
-[%%expect{|
-|}]
 
 module Not_mod_external : sig
   type t : immediate box mod external_
@@ -84,8 +82,6 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of
            immediate box mod external_
          because of the definition of t at line 2, characters 2-38.
-|}]
-[%%expect{|
 |}]
 
 (**** Mod bounds beneath a box ****)

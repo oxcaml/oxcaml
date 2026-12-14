@@ -35,8 +35,6 @@ Line 1, characters 29-33:
                                  ^^^^
 Error: This expression creates fresh types.
        It is not allowed inside applicative functors.
-|}]
-[%%expect{|
 |}];;
 module H() = F();; (* ok *)
 [%%expect{|
@@ -65,8 +63,6 @@ Line 1, characters 11-12:
 1 | module M = F(U);; (* fail *)
                ^
 Error: This is a generative functor. It can only be applied to "()"
-|}]
-[%%expect{|
 |}];;
 
 (* Cannot coerce between applicative and generative *)

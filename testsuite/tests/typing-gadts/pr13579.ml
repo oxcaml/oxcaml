@@ -21,8 +21,6 @@ Error: The constructor "Equal" has type "(m1, m1) Type.eq"
        but an expression was expected of type "(m1, m2) Type.eq"
        Type "m1" is not compatible with type "m2"
 |}]
-[%%expect{|
-|}]
 
 (* could cause unsoundness
 module Z = F(struct type 'a t = unit end)
@@ -97,8 +95,6 @@ Error: This pattern matches values of type "($'a M.p * a, $'a M.p * a) Type.eq"
          "($'a M.p * a, 'b M.p * int) Type.eq"
        The type constructor "$'a" would escape its scope
 |}]
-[%%expect{|
-|}]
 
 (** Counter-example side *)
 
@@ -140,6 +136,4 @@ Line 2, characters 24-25:
                             ^
 Error: This variant expression is expected to have type "'a M.p t"
        There is no constructor "U" within type "t"
-|}]
-[%%expect{|
 |}]
