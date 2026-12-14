@@ -322,10 +322,6 @@ module Expert = struct
     !Oxcaml_flags.Flambda2.Expert.fallback_inlining_heuristic
     |> with_default ~f:(fun d -> d.fallback_inlining_heuristic)
 
-  let inline_effects_in_cmm () =
-    !Oxcaml_flags.Flambda2.Expert.inline_effects_in_cmm
-    |> with_default ~f:(fun d -> d.inline_effects_in_cmm)
-
   let cmm_safe_subst () =
     !Oxcaml_flags.Flambda2.Expert.cmm_safe_subst
     |> with_default ~f:(fun d -> d.cmm_safe_subst)

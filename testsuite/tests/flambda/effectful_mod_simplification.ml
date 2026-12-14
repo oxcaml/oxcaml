@@ -1,6 +1,5 @@
 (* TEST
    flambda;
-   ocamlopt_flags = "-flambda2-expert-inline-effects-in-cmm";
    native;
 *)
 
