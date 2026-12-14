@@ -169,7 +169,10 @@ let simplify_toplevel_common dacc simplify ~params ~implicit_params
         ~is_cold:(continuation_is_cold exn_continuation)
         (Flambda_arity.create_singletons [K.With_subkind.any_value])
     in
-    let uacc = UA.create ~flow_result ~compute_slot_offsets:true uenv dacc in
+    let uacc =
+      UA.create ~initial_lifted_constants:LCS.empty ~flow_result
+        ~compute_slot_offsets:true uenv dacc
+    in
     let uacc =
       if
         Flow.Analysis.did_perform_mutable_unboxing flow_result

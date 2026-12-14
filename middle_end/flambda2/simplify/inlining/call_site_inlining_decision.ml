@@ -67,6 +67,9 @@ let speculative_inlining dacc ~apply ~function_type ~simplify_expr ~rebuild_expr
       (Flow.Acc.init_toplevel ~dummy_toplevel_cont Bound_parameters.empty)
       dacc
   in
+  let lifted_constants_before_speculative_inlining =
+    DA.get_lifted_constants dacc
+  in
   let expr, dacc =
     simplify_expr dacc expr ~down_to_up:(fun dacc expr -> expr, dacc)
   in
@@ -118,13 +121,23 @@ let speculative_inlining dacc ~apply ~function_type ~simplify_expr ~rebuild_expr
           return_continuation
           (Flambda_arity.unarize_t return_arity)
     in
-    let uacc = UA.create ~flow_result ~compute_slot_offsets:false uenv dacc in
+    let uacc =
+      UA.create
+        ~initial_lifted_constants:lifted_constants_before_speculative_inlining
+        ~flow_result ~compute_slot_offsets:false uenv dacc
+    in
     rebuild_expr expr uacc ~after_rebuild:(fun expr uacc ->
+        (* CR bclement: This has the same effect as enabling the
+           [speculative_inlining_track_lifted_constants] flag below, which
+           significantly change the inlining heuristic. *)
+
         (* Place any remaining lifted constants, but only when at toplevel *)
-        match UA.lifted_constants uacc with
-        | In_a_closure _ -> expr, uacc
-        | At_toplevel _ ->
-          Simplify_common.place_all_remaining_lifted_constants expr uacc)
+        (* match UA.lifted_constants uacc with
+         * | In_a_closure _ -> expr, uacc
+         * | At_toplevel _ ->
+         *   Simplify_common.place_all_remaining_lifted_constants expr uacc
+         *)
+        expr, uacc)
   in
   let cost_metrics_of_lifted_constants =
     if Flambda_features.Inlining.speculative_inlining_track_lifted_constants ()
