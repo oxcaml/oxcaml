@@ -82,8 +82,8 @@ module Persistent_signature = struct
   let load = ref (fun ~allow_hidden ~unit_name ->
     let intf = CU.Name.Found.intf unit_name in
     let cmi_path =
-      if !Clflags.use_persistent_deps then CU.Name.Found.cmi_path unit_name
-      else None
+      if !Clflags.ignore_persistent_deps then None
+      else CU.Name.Found.cmi_path unit_name
     in
     match cmi_path with
     | Some cmi_path ->
@@ -1130,7 +1130,8 @@ let extract_imports {imported_units; crc_units; _} =
 
 (* Chases the dependency graph: loads the interfaces recorded with a location
    from there, which checks their imports, until none is left to be loaded.
-   This requires -use-persistent-deps. *)
+   Under -ignore-persistent-deps they are looked up in the load path, where
+   not finding one is an error. *)
 let rec resolve_pending_imports penv =
   let pending =
     List.filter_map
@@ -1146,15 +1147,13 @@ let rec resolve_pending_imports penv =
   if not (List.is_empty pending) then begin
     List.iter
       (fun (found, cmi_path) ->
-         let loaded =
-           !Clflags.use_persistent_deps
-           &&
-           match find_import ~allow_hidden:true penv ~check:true found with
-           | (_ : import) -> true
-           | exception Not_found -> false
-         in
-         if not loaded then
-           let intf = CU.Name.Found.intf found in
+         let intf = CU.Name.Found.intf found in
+         (* A [Missing] entry only says that the .cmi is not in the load
+            path. *)
+         Hashtbl.remove penv.imports intf;
+         match find_import ~allow_hidden:true penv ~check:true found with
+         | (_ : import) -> ()
+         | exception Not_found ->
            error (Pending_imports { intf; cmi_path }))
       pending;
     resolve_pending_imports penv
@@ -1437,11 +1436,12 @@ let report_error_doc ppf =
                  Location.Doc.quoted_filename filename)
   | Pending_imports { intf; cmi_path } ->
       fprintf ppf
-        "@[<hov>The imports of interface %a@ are left to be checked,@ which \
-         requires %a@ (its compiled interface was recorded at %a@ relative \
-         to the manifest files root).@]"
+        "@[<hov>The imports of interface %a@ are left to be checked,@ but \
+         its compiled interface@ cannot be found in the load path,@ and %a@ \
+         forbids loading it@ from its recorded location@ (%a@ relative to \
+         the manifest files root).@]"
         CU.Name.print_as_inline_code intf
-        Style.inline_code "-use-persistent-deps"
+        Style.inline_code "-ignore-persistent-deps"
         Location.Doc.quoted_filename cmi_path
 
 let () =
