@@ -1,0 +1,11 @@
+sum of previous contents: 45
+contents: 10
+exchange that does not happen returns: 10
+contents: 10
+exchange that happens returns: 10
+contents: 0
+pointer contents: Some 7
+compare-and-set that does not happen returns: false
+contents: 0
+compare-and-set that happens returns: true
+contents: 5
