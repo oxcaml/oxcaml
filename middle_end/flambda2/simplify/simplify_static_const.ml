@@ -17,9 +17,9 @@
 open! Flambda.Import
 open! Simplify_import
 
-let simplify_field_of_block dacc (field, expected_kind) =
+let simplify_field_of_block tenv (field, expected_kind) =
   let ty, simple =
-    S.simplify_simple dacc
+    S.simplify_simple tenv
       (Simple.With_debuginfo.simple field)
       ~min_name_mode:Name_mode.normal
   in
@@ -94,7 +94,7 @@ let simplify_static_const_of_kind_value dacc (static_const : Static_const.t)
           List.combine fields
             (Array.to_list (K.Mixed_block_shape.field_kinds shape))
       in
-      List.map (simplify_field_of_block dacc) fields_with_kinds
+      List.map (simplify_field_of_block (DA.typing_env dacc)) fields_with_kinds
     in
     let fields, field_tys = List.split fields_with_tys in
     let ty =
@@ -268,7 +268,8 @@ let simplify_static_const_of_kind_value dacc (static_const : Static_const.t)
   | Immutable_value_array fields ->
     let fields_with_tys =
       List.map
-        (fun field -> simplify_field_of_block dacc (field, K.value))
+        (fun field ->
+          simplify_field_of_block (DA.typing_env dacc) (field, K.value))
         fields
     in
     let fields, field_tys = List.split fields_with_tys in
@@ -410,16 +411,9 @@ let simplify_static_consts dacc (bound_static : Bound_static.t) static_consts
         let code, static_const, dacc =
           if simplified_where_bound code
           then
-            let dacc, prior_lifted_constants =
-              DA.get_and_clear_lifted_constants dacc
-            in
             let static_const, dacc_after_function =
               Simplify_set_of_closures.simplify_code_where_bound dacc code
                 ~all_code ~simplify_function_body
-            in
-            let dacc_after_function =
-              DA.add_to_lifted_constant_accumulator dacc_after_function
-                prior_lifted_constants
             in
             match Rebuilt_static_const.to_const static_const with
             | None ->

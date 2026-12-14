@@ -13,6 +13,12 @@
 ;**************************************************************************
 
 (executable
+  (name ocamlcmt)
+  (modes byte native)
+  (modules ocamlcmt)
+  (libraries ocamlcommon ocamlbytecomp))
+
+(executable
   (name objinfo)
   (modes byte native)
   (modules objinfo)
@@ -184,6 +190,11 @@
  (name gen_compiler_libs_installation)
  (modes native)
  (modules gen_compiler_libs_installation))
+
+(executable
+ (name gen_experimental_features)
+ (modes native)
+ (modules gen_experimental_features))
 
 (executable
  (name ocamlfilt)

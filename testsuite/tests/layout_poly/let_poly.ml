@@ -377,6 +377,82 @@ let poly_ f ?(g = fun (type a) (x : a) -> x) (y : 'b) = y
 val poly_ f : 'a. ?g:('a -> 'a) -> 'b -> 'b = <lpoly>
 |}]
 
+(* [let poly_] with an optional argument *)
+let _ =
+  let poly_ f ?x y z =
+    match x with
+    | Some x -> #(x, y)
+    | None -> #(0, z)
+  in
+  let #(a, b) = f #42.0 #360.0 in
+  let #(c, d) = f ~x:2 #13s #17s in
+  ((a, to_float b), (c, to_int8 d))
+[%%expect{|
+- : (int * float) * (int * int8) = ((0, 360.), (2, 13s))
+|}]
+
+(* [let poly_] with an default argument *)
+let _ =
+  let poly_ f ?(x = 0) y = #(x, y) in
+  let #(a, b) = f #42.0 in
+  let #(c, d) = f ~x:2 #13s in
+  ((a, to_float b), (c, to_int8 d))
+[%%expect{|
+- : (int * float) * (int * int8) = ((0, 42.), (2, 13s))
+|}]
+
+(* An optional argument whose kind is a layout variable. *)
+let _ =
+  let poly_ f ?x y =
+    match x with Some x -> x | None -> y
+  in
+  let a = f #1.5 |> to_float in
+  let b = f ~x:#2.5 #1.1 |> to_float in
+  let c = f ~x:#2s #1s |> to_int8 in
+  (a, b, c)
+[%%expect{|
+- : float * float * int8 = (1.5, 2.5, 2s)
+|}]
+
+(* A default argument whose type mentions a layout variable. *)
+let _ =
+  let poly_ app ?(k = fun z -> z) y = k y in
+  (to_float (app #1.5), to_float (app ~k:(fun _ -> #2.5) #1.5), app "s")
+[%%expect{|
+- : float * float * string = (1.5, 2.5, "s")
+|}]
+
+(* A default argument whose type is a layout variable. *)
+let _ =
+  let poly_ f ~d ?(e = d) () = e in
+  let a = f ~d:#1.5 () |> to_float in
+  let b = f ~d:#1L ~e:#2L () |> to_int64 in
+  let c = f ~d:"d" ?e:None () in
+  (a, b, c)
+[%%expect{|
+- : float * int64 * string = (1.5, 2L, "d")
+|}]
+
+(* A default that captures an outer variable. *)
+let _ =
+  let c = #2.5 in
+  let poly_ m ?(e = c) y = #(e, y) in
+  let #(e1, s) = m "x" in
+  let #(e2, y) = m #7.5 in
+  (to_float e1, s, to_float e2, to_float y)
+[%%expect{|
+- : float * string * float * float = (2.5, "x", 2.5, 7.5)
+|}]
+
+(* The optional argument is erased because of the expected type. *)
+let _ =
+  let poly_ app ?(k = fun z -> z) y = k y in
+  let apply (f : float# -> float#) x = f x in
+  to_float (apply app #1.5)
+[%%expect{|
+- : float = 1.5
+|}]
+
 (* Like polymorphic annotations, locally abstract polymorphic annotations
    don't get layout variables. *)
 let poly_ f : type a. a -> a = fun x -> x

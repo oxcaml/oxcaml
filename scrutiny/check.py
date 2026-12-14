@@ -17,6 +17,10 @@ RESERVED_FLAGS = ("all", "universe", "optimizations")
 FIELDS = ("OxCaml-Written-By", "OxCaml-Review-Status")
 MODELS_PATH = "scrutiny/models"
 STATUS_PATH = "scrutiny/STATUS.md"
+# The rule of this file that generates the compiler's registry lists the
+# directories it searches for registrations.
+DUNE_PATH = "dune"
+SEARCH = re.compile(r"\(glob_files_rec\s+(?:([^\s()]+)/)?SCRUTINY\)")
 
 
 # How to find the comments and strings of one language.
@@ -117,6 +121,13 @@ def parse_registration(path: str, text: str) -> Registration:
         if key not in values:
             raise error(path, 1, "missing " + key)
     return Registration(path, values["flag"], values["level"])
+
+
+def searched_directories(text: str) -> List[PurePosixPath]:
+    """Find where the build looks for registrations, ignoring comments."""
+    return [PurePosixPath(match.group(1) or ".")
+            for line in text.splitlines()
+            for match in SEARCH.finditer(line.split(";", 1)[0])]
 
 
 def source_tokens(lines: Iterable[str],
@@ -385,13 +396,25 @@ def check_repository(root: Path, *, base: Optional[str] = None,
     except CheckError as exc:
         errors.append(str(exc))
         models = None
+    try:
+        searched = searched_directories(read_metadata(root, DUNE_PATH))
+    except CheckError as exc:
+        errors.append(str(exc))
+        searched = None
     registrations = {}
     flags = {}
     for path in paths:
         if PurePosixPath(path).name != "SCRUTINY":
             continue
-        directory = str(PurePosixPath(path).parent)
+        location = PurePosixPath(path).parent
+        directory = str(location)
         registrations[directory] = None
+        if searched is not None and not any(
+                candidate in searched
+                for candidate in (location, *location.parents)):
+            errors.append(str(error(
+                path, 1, "the build does not search this directory for "
+                "registrations; see the registry rule in " + DUNE_PATH)))
         try:
             registration = parse_registration(path, read_metadata(root, path))
             registrations[directory] = registration

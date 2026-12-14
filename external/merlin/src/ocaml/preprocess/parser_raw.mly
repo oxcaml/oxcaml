@@ -1133,6 +1133,7 @@ let merloc startpos ?endpos x =
 %token DOTDOT [@symbol ".."]
 %token DOTHASH [@symbol ".#"]
 %token DOWNTO [@symbol "downto"]
+%token DEREF [@symbol "deref_"]
 %token EFFECT [@symbol "effect"]
 %token ELSE [@symbol "else"]
 %token END [@symbol "end"]
@@ -3932,6 +3933,10 @@ pattern_no_exn:
   | mkpat(
       self AS mkrhs(val_ident)
         { Ppat_alias($1, $3) }
+    | self AS DEREF mkrhs(val_ident)
+        { Ppat_alias_deref($1, $4) }
+    | self AS DEREF error
+        { expecting $loc($4) "identifier"; assert false }
     | self AS error
         { expecting $loc($3) "identifier"; assert false }
     | labeled_tuple_pattern(self)
@@ -4030,6 +4035,8 @@ pattern_gen:
     ) { $1 }
   | addr_pattern_keyword ext_attributes simple_pattern
       { mkpat_attrs ~loc:$sloc (Ppat_addr ($1, $3)) $2}
+  | DEREF ext_attributes simple_pattern
+      { mkpat_attrs ~loc:$sloc (Ppat_deref $3) $2}
   | LAZY ext_attributes simple_pattern
       { mkpat_attrs ~loc:$sloc (Ppat_lazy $3) $2}
 ;
@@ -5777,6 +5784,7 @@ single_attr_id:
   | BORROW { "borrow_" }
   | CLASS { "class" }
   | CONSTRAINT { "constraint" }
+  | DEREF { "deref_" }
   | DO { "do" }
   | DONE { "done" }
   | DOWNTO { "downto" }

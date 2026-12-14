@@ -136,27 +136,32 @@ Entry point: 0
   v134 = CONST{158}
   v132 = imm{tag=0; 0 = v5; 1 = v134; 2 = v133}
   v135 = imm{tag=0; 0 = v10; 1 = v132}
-  v137 = fun(v136){1 ()} [hint:(int)->int never_inline]
+  v137 = fun(v136){2 ()} [hint:(int)->int never_inline]
   v201 = "caml_register_symbol"("Extern_hints"j, "camlExtern_hints__string_loads_83"j, v137) 
-  v203 = fun(v202){26 ()} [hint:(int)->int never_inline]
+  v203 = fun(v202){27 ()} [hint:(int)->int never_inline]
   v291 = "caml_register_symbol"("Extern_hints"j, "camlExtern_hints__bytes_accesses_84"j, v203) 
-  v293 = fun(v292){60 ()} [hint:(int)->int never_inline]
+  v293 = fun(v292){61 ()} [hint:(int)->int never_inline]
   v440 = "caml_register_symbol"("Extern_hints"j, "camlExtern_hints__bigstring_accesses_85"j, v293) 
-  v442 = fun(v441){96 ()} [hint:(int)->int never_inline]
+  v442 = fun(v441){97 ()} [hint:(int)->int never_inline]
   v479 = "caml_register_symbol"("Extern_hints"j, "camlExtern_hints__bigarray_accesses_86"j, v442) 
-  v481 = fun(v480){111 ()} [hint:(int)->int never_inline]
+  v481 = fun(v480){112 ()} [hint:(int)->int never_inline]
   v490 = "caml_register_symbol"("Extern_hints"j, "camlExtern_hints__int64_comparisons_87"j, v481) 
-  v492 = fun(v491){124 ()} [hint:(value)->int never_inline]
+  v492 = fun(v491){125 ()} [hint:(value)->int never_inline]
   v495 = "caml_register_symbol"("Extern_hints"j, "camlExtern_hints__generic_length_88"j, v492) 
-  v497 = fun(v496){125 ()} [hint:(int)->int never_inline]
+  v497 = fun(v496){126 ()} [hint:(int)->int never_inline]
   v514 = "caml_register_symbol"("Extern_hints"j, "camlExtern_hints__array_lengths_89"j, v497) 
-  v516 = fun(v515){133 ()} [hint:(int)->int never_inline]
+  v516 = fun(v515){134 ()} [hint:(int)->int never_inline]
   v525 = "caml_register_symbol"("Extern_hints"j, "camlExtern_hints__unboxed_externals_90"j, v516) 
-  v527 = CONST{0}
-  v528 = v137!(v527)
-  branch 142 (v528)
+  v526 = imm{tag=0; 0 = v137; 1 = v203; 2 = v293; 3 = v442; 4 = v481; 5 = v492; 6 = v497; 7 = v516}
+  v528 = CONST{0}
+  v529 = v137!(v528)
+  branch 142 (v529)
 
-==== 1 () ====
+==== 1 (v548) ====
+  v549 = "caml_register_global"(v548, "Extern_hints"j)
+  stop
+
+==== 2 () ====
   v140 = "caml_ml_string_length"(v1) 
   v141 = "caml_nativeint_of_int"(v140) 
   v142 = "caml_nativeint_sub"(v141, 1)
@@ -166,26 +171,26 @@ Entry point: 0
   v146 = "caml_nativeint_xor"(0, -2147483648)
   v147 = "caml_nativeint_xor"(v145, -2147483648)
   v148 = v146 < v147
-  if v148 then 4 (v141) else 3 ()
+  if v148 then 5 (v141) else 4 ()
 
-==== 2 (v138) ====
+==== 3 (v138) ====
   v151 = "caml_nativeint_xor"(8, -2147483648)
   v152 = "caml_nativeint_xor"(v138, -2147483648)
   v153 = v151 < v152
-  if v153 then 8 () else 7 ()
+  if v153 then 9 () else 8 ()
 
-==== 3 () ====
+==== 4 () ====
   raise v3
 
-==== 4 (v139) ====
+==== 5 (v139) ====
   v149 = "caml_string_get16u"(v1, 0) [hint:unsafe]
   v150 = v149 === 513
-  if v150 then 2 (v139) else 5 ()
-
-==== 5 () ====
-  raise v9
+  if v150 then 3 (v139) else 6 ()
 
 ==== 6 () ====
+  raise v9
+
+==== 7 () ====
   v158 = "caml_nativeint_sub"(v138, 1)
   v159 = "caml_nativeint_shift_right"(v158, 31)
   v160 = "caml_nativeint_xor"(v159, -1)
@@ -193,22 +198,22 @@ Entry point: 0
   v162 = "caml_nativeint_xor"(8, -2147483648)
   v163 = "caml_nativeint_xor"(v161, -2147483648)
   v164 = v162 < v163
-  if v164 then 12 () else 11 ()
-
-==== 7 () ====
-  raise v3
+  if v164 then 13 () else 12 ()
 
 ==== 8 () ====
+  raise v3
+
+==== 9 () ====
   v154 = "caml_string_unsafe_get"(v1, 8)
   v155 = v154 << 24
   v156 = v155 >> 24
   v157 = v156 === -128
-  if v157 then 6 () else 9 ()
-
-==== 9 () ====
-  raise v14
+  if v157 then 7 () else 10 ()
 
 ==== 10 () ====
+  raise v14
+
+==== 11 () ====
   v169 = "caml_nativeint_sub"(v138, 3)
   v170 = "caml_nativeint_shift_right"(v169, 31)
   v171 = "caml_nativeint_xor"(v170, -1)
@@ -216,22 +221,22 @@ Entry point: 0
   v173 = "caml_nativeint_xor"(0, -2147483648)
   v174 = "caml_nativeint_xor"(v172, -2147483648)
   v175 = v173 < v174
-  if v175 then 16 () else 15 ()
-
-==== 11 () ====
-  raise v3
+  if v175 then 17 () else 16 ()
 
 ==== 12 () ====
+  raise v3
+
+==== 13 () ====
   v165 = "caml_string_get16u"(v1, 8) [hint:unsafe]
   v166 = v165 << 16
   v167 = v166 >> 16
   v168 = v167 === -128
-  if v168 then 10 () else 13 ()
-
-==== 13 () ====
-  raise v18
+  if v168 then 11 () else 14 ()
 
 ==== 14 () ====
+  raise v18
+
+==== 15 () ====
   v178 = "caml_nativeint_sub"(v138, 7)
   v179 = "caml_nativeint_shift_right"(v178, 31)
   v180 = "caml_nativeint_xor"(v179, -1)
@@ -239,20 +244,20 @@ Entry point: 0
   v182 = "caml_nativeint_xor"(0, -2147483648)
   v183 = "caml_nativeint_xor"(v181, -2147483648)
   v184 = v182 < v183
-  if v184 then 20 () else 19 ()
-
-==== 15 () ====
-  raise v3
+  if v184 then 21 () else 20 ()
 
 ==== 16 () ====
-  v176 = "caml_string_get32u"(v1, 0) [hint:unsafe]
-  v177 = v176 === 67305985l
-  if v177 then 14 () else 17 ()
+  raise v3
 
 ==== 17 () ====
-  raise v22
+  v176 = "caml_string_get32u"(v1, 0) [hint:unsafe]
+  v177 = v176 === 67305985l
+  if v177 then 15 () else 18 ()
 
 ==== 18 () ====
+  raise v22
+
+==== 19 () ====
   v187 = "caml_ml_string_length"(v27) 
   v188 = "caml_nativeint_of_int"(v187) 
   v189 = "caml_nativeint_sub"(v188, 3)
@@ -262,58 +267,58 @@ Entry point: 0
   v193 = "caml_nativeint_xor"(0, -2147483648)
   v194 = "caml_nativeint_xor"(v192, -2147483648)
   v195 = v193 < v194
-  if v195 then 23 () else 22 ()
-
-==== 19 () ====
-  raise v3
+  if v195 then 24 () else 23 ()
 
 ==== 20 () ====
-  v185 = "caml_string_get64u"(v1, 0) [hint:unsafe]
-  v186 = "caml_equal"(v185, 578437695752307201L) [hint:int64]
-  if v186 then 18 () else 21 ()
-
-==== 21 () ====
-  raise v26
-
-==== 22 () ====
   raise v3
 
+==== 21 () ====
+  v185 = "caml_string_get64u"(v1, 0) [hint:unsafe]
+  v186 = "caml_equal"(v185, 578437695752307201L) [hint:int64]
+  if v186 then 19 () else 22 ()
+
+==== 22 () ====
+  raise v26
+
 ==== 23 () ====
+  raise v3
+
+==== 24 () ====
   v196 = "caml_string_getf32u"(v27, 0) [hint:unsafe]
   v197 = "caml_float_of_float32"(v196) 
   v198 = "caml_eq_float"(v197, 1)
   v199 = CONST{0}
-  if v198 then 25 () else 24 ()
-
-==== 24 () ====
-  raise v31
+  if v198 then 26 () else 25 ()
 
 ==== 25 () ====
-  return v199
+  raise v31
 
 ==== 26 () ====
-  v205 = "caml_create_bytes"(8) 
-  branch 27 (v205)
+  return v199
 
-==== 27 (v204) ====
+==== 27 () ====
+  v205 = "caml_create_bytes"(8) 
+  branch 28 (v205)
+
+==== 28 (v204) ====
   v207 = "caml_ml_string_length"(v204) 
   v208 = "caml_nativeint_of_int"(v207) 
   v209 = "caml_nativeint_xor"(0, -2147483648)
   v210 = "caml_nativeint_xor"(v208, -2147483648)
   v211 = v209 < v210
-  if v211 then 29 (v208) else 28 ()
+  if v211 then 30 (v208) else 29 ()
 
-==== 28 () ====
+==== 29 () ====
   raise v3
 
-==== 29 (v206) ====
+==== 30 (v206) ====
   v212 = "caml_bytes_unsafe_set"(v204, 0, -16) 
   v213 = "caml_nativeint_xor"(0, -2147483648)
   v214 = "caml_nativeint_xor"(v206, -2147483648)
   v215 = v213 < v214
-  if v215 then 32 () else 31 ()
+  if v215 then 33 () else 32 ()
 
-==== 30 () ====
+==== 31 () ====
   v222 = "caml_nativeint_sub"(v206, 1)
   v223 = "caml_nativeint_shift_right"(v222, 31)
   v224 = "caml_nativeint_xor"(v223, -1)
@@ -321,51 +326,51 @@ Entry point: 0
   v226 = "caml_nativeint_xor"(0, -2147483648)
   v227 = "caml_nativeint_xor"(v225, -2147483648)
   v228 = v226 < v227
-  if v228 then 35 (v222, v223) else 34 ()
-
-==== 31 () ====
-  raise v3
+  if v228 then 36 (v222, v223) else 35 ()
 
 ==== 32 () ====
+  raise v3
+
+==== 33 () ====
   v216 = "caml_bytes_unsafe_get"(v204, 0)
   v217 = v216 << 24
   v218 = v217 >> 24
   v219 = v218 === -16
-  if v219 then 30 () else 33 ()
-
-==== 33 () ====
-  raise v35
+  if v219 then 31 () else 34 ()
 
 ==== 34 () ====
+  raise v35
+
+==== 35 () ====
   raise v3
 
-==== 35 (v221, v220) ====
+==== 36 (v221, v220) ====
   v229 = "caml_bytes_set16u"(v204, 0, -2)  [hint:unsafe]
   v232 = "caml_nativeint_xor"(v220, -1)
   v233 = "caml_nativeint_and"(v232, v221)
   v234 = "caml_nativeint_xor"(0, -2147483648)
   v235 = "caml_nativeint_xor"(v233, -2147483648)
   v236 = v234 < v235
-  if v236 then 38 (v233) else 37 ()
+  if v236 then 39 (v233) else 38 ()
 
-==== 36 (v230) ====
+==== 37 (v230) ====
   v239 = "caml_nativeint_xor"(0, -2147483648)
   v240 = "caml_nativeint_xor"(v230, -2147483648)
   v241 = v239 < v240
-  if v241 then 42 () else 41 ()
+  if v241 then 43 () else 42 ()
 
-==== 37 () ====
+==== 38 () ====
   raise v3
 
-==== 38 (v231) ====
+==== 39 (v231) ====
   v237 = "caml_bytes_get16u"(v204, 0) [hint:unsafe]
   v238 = v237 === 65534
-  if v238 then 36 (v231) else 39 ()
-
-==== 39 () ====
-  raise v39
+  if v238 then 37 (v231) else 40 ()
 
 ==== 40 () ====
+  raise v39
+
+==== 41 () ====
   v248 = "caml_nativeint_sub"(v206, 3)
   v249 = "caml_nativeint_shift_right"(v248, 31)
   v250 = "caml_nativeint_xor"(v249, -1)
@@ -373,61 +378,61 @@ Entry point: 0
   v252 = "caml_nativeint_xor"(0, -2147483648)
   v253 = "caml_nativeint_xor"(v251, -2147483648)
   v254 = v252 < v253
-  if v254 then 45 (v248, v249) else 44 ()
-
-==== 41 () ====
-  raise v3
+  if v254 then 46 (v248, v249) else 45 ()
 
 ==== 42 () ====
+  raise v3
+
+==== 43 () ====
   v242 = "caml_bytes_get16u"(v204, 0) [hint:unsafe]
   v243 = v242 << 16
   v244 = v243 >> 16
   v245 = v244 === -2
-  if v245 then 40 () else 43 ()
-
-==== 43 () ====
-  raise v43
+  if v245 then 41 () else 44 ()
 
 ==== 44 () ====
+  raise v43
+
+==== 45 () ====
   raise v3
 
-==== 45 (v247, v246) ====
+==== 46 (v247, v246) ====
   v255 = "caml_bytes_set32u"(v204, 0, 305419896l)  [hint:unsafe]
   v258 = "caml_nativeint_xor"(v246, -1)
   v259 = "caml_nativeint_and"(v258, v247)
   v260 = "caml_nativeint_xor"(0, -2147483648)
   v261 = "caml_nativeint_xor"(v259, -2147483648)
   v262 = v260 < v261
-  if v262 then 48 (v259) else 47 ()
+  if v262 then 49 (v259) else 48 ()
 
-==== 46 (v256) ====
+==== 47 (v256) ====
   v265 = "caml_nativeint_xor"(0, -2147483648)
   v266 = "caml_nativeint_xor"(v256, -2147483648)
   v267 = v265 < v266
-  if v267 then 51 () else 50 ()
+  if v267 then 52 () else 51 ()
 
-==== 47 () ====
+==== 48 () ====
   raise v3
 
-==== 48 (v257) ====
+==== 49 (v257) ====
   v263 = "caml_bytes_get32u"(v204, 0) [hint:unsafe]
   v264 = v263 === 305419896l
-  if v264 then 46 (v257) else 49 ()
-
-==== 49 () ====
-  raise v47
+  if v264 then 47 (v257) else 50 ()
 
 ==== 50 () ====
-  raise v3
+  raise v47
 
 ==== 51 () ====
+  raise v3
+
+==== 52 () ====
   v268 = "caml_bytes_setf32u"(v204, 0, 1.5)  [hint:unsafe]
   v269 = "caml_bytes_getf32u"(v204, 0) [hint:unsafe]
   v270 = "caml_float_of_float32"(v269) 
   v271 = "caml_eq_float"(v270, 1.5)
-  if v271 then 52 () else 53 ()
+  if v271 then 53 () else 54 ()
 
-==== 52 () ====
+==== 53 () ====
   v274 = "caml_nativeint_sub"(v206, 7)
   v275 = "caml_nativeint_shift_right"(v274, 31)
   v276 = "caml_nativeint_xor"(v275, -1)
@@ -435,65 +440,65 @@ Entry point: 0
   v278 = "caml_nativeint_xor"(0, -2147483648)
   v279 = "caml_nativeint_xor"(v277, -2147483648)
   v280 = v278 < v279
-  if v280 then 55 (v274, v275) else 54 ()
-
-==== 53 () ====
-  raise v51
+  if v280 then 56 (v274, v275) else 55 ()
 
 ==== 54 () ====
+  raise v51
+
+==== 55 () ====
   raise v3
 
-==== 55 (v273, v272) ====
+==== 56 (v273, v272) ====
   v281 = "caml_bytes_set64u"(v204, 0, 72623859790382856L)  [hint:unsafe]
   v282 = "caml_nativeint_xor"(v272, -1)
   v283 = "caml_nativeint_and"(v282, v273)
   v284 = "caml_nativeint_xor"(0, -2147483648)
   v285 = "caml_nativeint_xor"(v283, -2147483648)
   v286 = v284 < v285
-  if v286 then 57 () else 56 ()
-
-==== 56 () ====
-  raise v3
+  if v286 then 58 () else 57 ()
 
 ==== 57 () ====
+  raise v3
+
+==== 58 () ====
   v287 = "caml_bytes_get64u"(v204, 0) [hint:unsafe]
   v288 = "caml_equal"(v287, 72623859790382856L) [hint:int64]
   v289 = CONST{0}
-  if v288 then 59 () else 58 ()
-
-==== 58 () ====
-  raise v55
+  if v288 then 60 () else 59 ()
 
 ==== 59 () ====
-  return v289
+  raise v55
 
 ==== 60 () ====
+  return v289
+
+==== 61 () ====
   v294 = CONST{8}
   v295 = {tag=0; 0 = v294}
   v297 = "caml_ba_create"(12, 0, v295) 
-  branch 61 (v297)
+  branch 62 (v297)
 
-==== 61 (v296) ====
+==== 62 (v296) ====
   v298 = "caml_ba_dim"(v296, 0)
   v299 = "caml_nativeint_of_int"(v298) 
   v300 = "caml_nativeint_xor"(0, -2147483648)
   v301 = "caml_nativeint_xor"(v299, -2147483648)
   v302 = v300 < v301
-  if v302 then 63 () else 62 ()
-
-==== 62 () ====
-  raise v3
+  if v302 then 64 () else 63 ()
 
 ==== 63 () ====
+  raise v3
+
+==== 64 () ====
   v303 = "caml_ba_set_raw_unsafe"(v296, 0, -16)  [hint:unsafe/uint8/C]
   v304 = "caml_ba_dim"(v296, 0)
   v305 = "caml_nativeint_of_int"(v304) 
   v306 = "caml_nativeint_xor"(0, -2147483648)
   v307 = "caml_nativeint_xor"(v305, -2147483648)
   v308 = v306 < v307
-  if v308 then 66 () else 65 ()
+  if v308 then 67 () else 66 ()
 
-==== 64 () ====
+==== 65 () ====
   v313 = "caml_ba_dim"(v296, 0)
   v314 = "caml_nativeint_of_int"(v313) 
   v315 = "caml_nativeint_sub"(v314, 1)
@@ -506,25 +511,25 @@ Entry point: 0
   v322 = "caml_nativeint_xor"(0, -2147483648)
   v323 = "caml_nativeint_xor"(v321, -2147483648)
   v324 = v322 < v323
-  if v324 then 69 () else 68 ()
-
-==== 65 () ====
-  raise v3
+  if v324 then 70 () else 69 ()
 
 ==== 66 () ====
+  raise v3
+
+==== 67 () ====
   v309 = "caml_ba_get_raw_unsafe"(v296, 0) [hint:unsafe/uint8/C]
   v310 = v309 << 24
   v311 = v310 >> 24
   v312 = v311 === -16
-  if v312 then 64 () else 67 ()
-
-==== 67 () ====
-  raise v59
+  if v312 then 65 () else 68 ()
 
 ==== 68 () ====
-  raise v3
+  raise v59
 
 ==== 69 () ====
+  raise v3
+
+==== 70 () ====
   v325 = "caml_ba_uint8_set16"(v296, 0, -2) 
   v326 = "caml_ba_dim"(v296, 0)
   v327 = "caml_nativeint_of_int"(v326) 
@@ -538,9 +543,9 @@ Entry point: 0
   v335 = "caml_nativeint_xor"(0, -2147483648)
   v336 = "caml_nativeint_xor"(v334, -2147483648)
   v337 = v335 < v336
-  if v337 then 72 () else 71 ()
+  if v337 then 73 () else 72 ()
 
-==== 70 () ====
+==== 71 () ====
   v340 = "caml_ba_dim"(v296, 0)
   v341 = "caml_nativeint_of_int"(v340) 
   v342 = "caml_nativeint_sub"(v341, 1)
@@ -553,20 +558,20 @@ Entry point: 0
   v349 = "caml_nativeint_xor"(0, -2147483648)
   v350 = "caml_nativeint_xor"(v348, -2147483648)
   v351 = v349 < v350
-  if v351 then 76 () else 75 ()
-
-==== 71 () ====
-  raise v3
+  if v351 then 77 () else 76 ()
 
 ==== 72 () ====
-  v338 = "caml_ba_uint8_get16"(v296, 0)
-  v339 = v338 === 65534
-  if v339 then 70 () else 73 ()
+  raise v3
 
 ==== 73 () ====
-  raise v63
+  v338 = "caml_ba_uint8_get16"(v296, 0)
+  v339 = v338 === 65534
+  if v339 then 71 () else 74 ()
 
 ==== 74 () ====
+  raise v63
+
+==== 75 () ====
   v356 = "caml_ba_dim"(v296, 0)
   v357 = "caml_nativeint_of_int"(v356) 
   v358 = "caml_nativeint_sub"(v357, 3)
@@ -579,25 +584,25 @@ Entry point: 0
   v365 = "caml_nativeint_xor"(0, -2147483648)
   v366 = "caml_nativeint_xor"(v364, -2147483648)
   v367 = v365 < v366
-  if v367 then 79 () else 78 ()
-
-==== 75 () ====
-  raise v3
+  if v367 then 80 () else 79 ()
 
 ==== 76 () ====
+  raise v3
+
+==== 77 () ====
   v352 = "caml_ba_uint8_get16"(v296, 0)
   v353 = v352 << 16
   v354 = v353 >> 16
   v355 = v354 === -2
-  if v355 then 74 () else 77 ()
-
-==== 77 () ====
-  raise v67
+  if v355 then 75 () else 78 ()
 
 ==== 78 () ====
-  raise v3
+  raise v67
 
 ==== 79 () ====
+  raise v3
+
+==== 80 () ====
   v368 = "caml_ba_uint8_set32u"(v296, 0, 305419896l)  [hint:unsafe]
   v369 = "caml_ba_dim"(v296, 0)
   v370 = "caml_nativeint_of_int"(v369) 
@@ -611,9 +616,9 @@ Entry point: 0
   v378 = "caml_nativeint_xor"(0, -2147483648)
   v379 = "caml_nativeint_xor"(v377, -2147483648)
   v380 = v378 < v379
-  if v380 then 82 () else 81 ()
+  if v380 then 83 () else 82 ()
 
-==== 80 () ====
+==== 81 () ====
   v383 = "caml_ba_dim"(v296, 0)
   v384 = "caml_nativeint_of_int"(v383) 
   v385 = "caml_nativeint_sub"(v384, 3)
@@ -626,23 +631,23 @@ Entry point: 0
   v392 = "caml_nativeint_xor"(0, -2147483648)
   v393 = "caml_nativeint_xor"(v391, -2147483648)
   v394 = v392 < v393
-  if v394 then 85 () else 84 ()
-
-==== 81 () ====
-  raise v3
+  if v394 then 86 () else 85 ()
 
 ==== 82 () ====
-  v381 = "caml_ba_uint8_get32u"(v296, 0) [hint:unsafe]
-  v382 = v381 === 305419896l
-  if v382 then 80 () else 83 ()
-
-==== 83 () ====
-  raise v71
-
-==== 84 () ====
   raise v3
 
+==== 83 () ====
+  v381 = "caml_ba_uint8_get32u"(v296, 0) [hint:unsafe]
+  v382 = v381 === 305419896l
+  if v382 then 81 () else 84 ()
+
+==== 84 () ====
+  raise v71
+
 ==== 85 () ====
+  raise v3
+
+==== 86 () ====
   v395 = "caml_ba_uint8_setf32u"(v296, 0, 1.5)  [hint:unsafe]
   v396 = "caml_ba_dim"(v296, 0)
   v397 = "caml_nativeint_of_int"(v396) 
@@ -656,9 +661,9 @@ Entry point: 0
   v405 = "caml_nativeint_xor"(0, -2147483648)
   v406 = "caml_nativeint_xor"(v404, -2147483648)
   v407 = v405 < v406
-  if v407 then 88 () else 87 ()
+  if v407 then 89 () else 88 ()
 
-==== 86 () ====
+==== 87 () ====
   v411 = "caml_ba_dim"(v296, 0)
   v412 = "caml_nativeint_of_int"(v411) 
   v413 = "caml_nativeint_sub"(v412, 7)
@@ -671,24 +676,24 @@ Entry point: 0
   v420 = "caml_nativeint_xor"(0, -2147483648)
   v421 = "caml_nativeint_xor"(v419, -2147483648)
   v422 = v420 < v421
-  if v422 then 91 () else 90 ()
-
-==== 87 () ====
-  raise v3
+  if v422 then 92 () else 91 ()
 
 ==== 88 () ====
+  raise v3
+
+==== 89 () ====
   v408 = "caml_ba_uint8_getf32u"(v296, 0) [hint:unsafe]
   v409 = "caml_float_of_float32"(v408) 
   v410 = "caml_eq_float"(v409, 1.5)
-  if v410 then 86 () else 89 ()
-
-==== 89 () ====
-  raise v75
+  if v410 then 87 () else 90 ()
 
 ==== 90 () ====
-  raise v3
+  raise v75
 
 ==== 91 () ====
+  raise v3
+
+==== 92 () ====
   v423 = "caml_ba_uint8_set64"(v296, 0, 72623859790382856L) 
   v424 = "caml_ba_dim"(v296, 0)
   v425 = "caml_nativeint_of_int"(v424) 
@@ -702,152 +707,152 @@ Entry point: 0
   v433 = "caml_nativeint_xor"(0, -2147483648)
   v434 = "caml_nativeint_xor"(v432, -2147483648)
   v435 = v433 < v434
-  if v435 then 93 () else 92 ()
-
-==== 92 () ====
-  raise v3
+  if v435 then 94 () else 93 ()
 
 ==== 93 () ====
+  raise v3
+
+==== 94 () ====
   v436 = "caml_ba_uint8_get64"(v296, 0)
   v437 = "caml_equal"(v436, 72623859790382856L) [hint:int64]
   v438 = CONST{0}
-  if v437 then 95 () else 94 ()
-
-==== 94 () ====
-  raise v79
+  if v437 then 96 () else 95 ()
 
 ==== 95 () ====
-  return v438
+  raise v79
 
 ==== 96 () ====
+  return v438
+
+==== 97 () ====
   v443 = CONST{4}
   v444 = {tag=0; 0 = v443}
   v446 = "caml_ba_create"(1, 0, v444) 
-  branch 97 (v446)
+  branch 98 (v446)
 
-==== 97 (v445) ====
+==== 98 (v445) ====
   v447 = "caml_ba_dim"(v445, 0)
   v448 = "caml_nativeint_of_int"(v447) 
   v449 = "caml_nativeint_xor"(2, -2147483648)
   v450 = "caml_nativeint_xor"(v448, -2147483648)
   v451 = v449 < v450
-  if v451 then 99 () else 98 ()
-
-==== 98 () ====
-  raise v3
+  if v451 then 100 () else 99 ()
 
 ==== 99 () ====
+  raise v3
+
+==== 100 () ====
   v452 = "caml_ba_set_raw_unsafe"(v445, 2, 3.5)  [hint:unsafe/float64/C]
   v453 = "caml_ba_dim"(v445, 0)
   v454 = "caml_nativeint_of_int"(v453) 
   v455 = "caml_nativeint_xor"(2, -2147483648)
   v456 = "caml_nativeint_xor"(v454, -2147483648)
   v457 = v455 < v456
-  if v457 then 102 () else 101 ()
+  if v457 then 103 () else 102 ()
 
-==== 100 () ====
+==== 101 () ====
   v460 = CONST{4}
   v461 = {tag=0; 0 = v460}
   v463 = "caml_ba_create"(6, 1, v461) 
-  branch 104 (v463)
-
-==== 101 () ====
-  raise v3
+  branch 105 (v463)
 
 ==== 102 () ====
-  v458 = "caml_ba_get_raw_unsafe"(v445, 2) [hint:unsafe/float64/C]
-  v459 = "caml_eq_float"(v458, 3.5)
-  if v459 then 100 () else 103 ()
+  raise v3
 
 ==== 103 () ====
+  v458 = "caml_ba_get_raw_unsafe"(v445, 2) [hint:unsafe/float64/C]
+  v459 = "caml_eq_float"(v458, 3.5)
+  if v459 then 101 () else 104 ()
+
+==== 104 () ====
   raise v83
 
-==== 104 (v462) ====
+==== 105 (v462) ====
   v464 = "caml_ba_dim"(v462, 0)
   v465 = "caml_nativeint_of_int"(v464) 
   v466 = "caml_nativeint_xor"(0, -2147483648)
   v467 = "caml_nativeint_xor"(v465, -2147483648)
   v468 = v466 < v467
-  if v468 then 106 () else 105 ()
-
-==== 105 () ====
-  raise v3
+  if v468 then 107 () else 106 ()
 
 ==== 106 () ====
+  raise v3
+
+==== 107 () ====
   v469 = "caml_ba_set_raw_unsafe"(v462, 0, 42l)  [hint:unsafe/int32/Fortran]
   v470 = "caml_ba_dim"(v462, 0)
   v471 = "caml_nativeint_of_int"(v470) 
   v472 = "caml_nativeint_xor"(0, -2147483648)
   v473 = "caml_nativeint_xor"(v471, -2147483648)
   v474 = v472 < v473
-  if v474 then 108 () else 107 ()
-
-==== 107 () ====
-  raise v3
+  if v474 then 109 () else 108 ()
 
 ==== 108 () ====
+  raise v3
+
+==== 109 () ====
   v475 = "caml_ba_get_raw_unsafe"(v462, 0) [hint:unsafe/int32/Fortran]
   v476 = v475 === 42l
   v477 = CONST{0}
-  if v476 then 110 () else 109 ()
-
-==== 109 () ====
-  raise v87
+  if v476 then 111 () else 110 ()
 
 ==== 110 () ====
-  return v477
+  raise v87
 
 ==== 111 () ====
-  v482 = "caml_lessthan"(v88, v89) [hint:int64]
-  if v482 then 112 () else 113 ()
+  return v477
 
 ==== 112 () ====
-  v483 = "caml_lessequal"(v88, v89) [hint:int64]
-  if v483 then 114 () else 115 ()
+  v482 = "caml_lessthan"(v88, v89) [hint:int64]
+  if v482 then 113 () else 114 ()
 
 ==== 113 () ====
-  raise v93
+  v483 = "caml_lessequal"(v88, v89) [hint:int64]
+  if v483 then 115 () else 116 ()
 
 ==== 114 () ====
-  v484 = "caml_lessthan"(v88, v89) [hint:int64]
-  if v484 then 116 () else 117 ()
+  raise v93
 
 ==== 115 () ====
-  raise v97
+  v484 = "caml_lessthan"(v88, v89) [hint:int64]
+  if v484 then 117 () else 118 ()
 
 ==== 116 () ====
-  v485 = "caml_lessequal"(v88, v89) [hint:int64]
-  if v485 then 118 () else 119 ()
+  raise v97
 
 ==== 117 () ====
-  raise v101
+  v485 = "caml_lessequal"(v88, v89) [hint:int64]
+  if v485 then 119 () else 120 ()
 
 ==== 118 () ====
-  v486 = "caml_equal"(v88, v89) [hint:int64]
-  if v486 then 121 () else 120 ()
+  raise v101
 
 ==== 119 () ====
-  raise v105
+  v486 = "caml_equal"(v88, v89) [hint:int64]
+  if v486 then 122 () else 121 ()
 
 ==== 120 () ====
-  v487 = "caml_notequal"(v88, v89) [hint:int64]
-  v488 = CONST{0}
-  if v487 then 123 () else 122 ()
+  raise v105
 
 ==== 121 () ====
-  raise v109
+  v487 = "caml_notequal"(v88, v89) [hint:int64]
+  v488 = CONST{0}
+  if v487 then 124 () else 123 ()
 
 ==== 122 () ====
-  raise v113
+  raise v109
 
 ==== 123 () ====
-  return v488
+  raise v113
 
 ==== 124 () ====
+  return v488
+
+==== 125 () ====
   v493 = v491.length [hint:generic]
   return v493
 
-==== 125 () ====
+==== 126 () ====
   v498 = CONST{2}
   v499 = CONST{1}
   v500 = {tag=254; 0 = v499; 1 = v498}
@@ -857,114 +862,109 @@ Entry point: 0
   v504 = {tag=0; 0 = v503; 1 = v502; 2 = v501}
   v505 = v500.length [hint:float]
   v506 = v505 === 2
-  if v506 then 126 () else 127 ()
-
-==== 126 () ====
-  v507 = v504.length [hint:value]
-  v508 = v507 === 3
-  if v508 then 128 () else 129 ()
+  if v506 then 127 () else 128 ()
 
 ==== 127 () ====
-  raise v117
+  v507 = v504.length [hint:value]
+  v508 = v507 === 3
+  if v508 then 129 () else 130 ()
 
 ==== 128 () ====
-  v510 = v492!(v504)
-  branch 130 (v510)
+  raise v117
 
 ==== 129 () ====
+  v510 = v492!(v504)
+  branch 131 (v510)
+
+==== 130 () ====
   raise v121
 
-==== 130 (v509) ====
+==== 131 (v509) ====
   v511 = v509 === 3
   v512 = CONST{0}
-  if v511 then 132 () else 131 ()
-
-==== 131 () ====
-  raise v125
+  if v511 then 133 () else 132 ()
 
 ==== 132 () ====
-  return v512
+  raise v125
 
 ==== 133 () ====
-  v518 = "caml_sqrt_float"(v126) 
-  branch 135 (v518)
+  return v512
 
 ==== 134 () ====
+  v518 = "caml_sqrt_float"(v126) 
+  branch 136 (v518)
+
+==== 135 () ====
   v521 = "caml_int32_of_float"(v131) 
-  branch 137 (v521)
+  branch 138 (v521)
 
-==== 135 (v517) ====
+==== 136 (v517) ====
   v519 = "caml_eq_float"(v517, 4)
-  if v519 then 134 () else 136 ()
+  if v519 then 135 () else 137 ()
 
-==== 136 () ====
+==== 137 () ====
   raise v130
 
-==== 137 (v520) ====
+==== 138 (v520) ====
   v522 = v520 === 3l
   v523 = CONST{0}
-  if v522 then 139 () else 138 ()
-
-==== 138 () ====
-  raise v135
+  if v522 then 140 () else 139 ()
 
 ==== 139 () ====
-  return v523
+  raise v135
 
 ==== 140 () ====
-  v547 = imm{tag=0; 0 = v137; 1 = v203; 2 = v293; 3 = v442; 4 = v481; 5 = v492; 6 = v497; 7 = v516}
-  v548 = "caml_register_global"(v547, "Extern_hints"j)
-  stop
+  return v523
 
 ==== 141 () ====
-  v530 = CONST{0}
-  v531 = v203!(v530)
-  branch 144 (v531)
+  v531 = CONST{0}
+  v532 = v203!(v531)
+  branch 144 (v532)
 
-==== 142 (v526) ====
+==== 142 (v527) ====
   branch 141 ()
 
 ==== 143 () ====
-  v533 = CONST{0}
-  v534 = v293!(v533)
-  branch 146 (v534)
+  v534 = CONST{0}
+  v535 = v293!(v534)
+  branch 146 (v535)
 
-==== 144 (v529) ====
+==== 144 (v530) ====
   branch 143 ()
 
 ==== 145 () ====
-  v536 = CONST{0}
-  v537 = v442!(v536)
-  branch 148 (v537)
+  v537 = CONST{0}
+  v538 = v442!(v537)
+  branch 148 (v538)
 
-==== 146 (v532) ====
+==== 146 (v533) ====
   branch 145 ()
 
 ==== 147 () ====
-  v539 = CONST{0}
-  v540 = v481!(v539)
-  branch 150 (v540)
+  v540 = CONST{0}
+  v541 = v481!(v540)
+  branch 150 (v541)
 
-==== 148 (v535) ====
+==== 148 (v536) ====
   branch 147 ()
 
 ==== 149 () ====
-  v542 = CONST{0}
-  v543 = v497!(v542)
-  branch 152 (v543)
+  v543 = CONST{0}
+  v544 = v497!(v543)
+  branch 152 (v544)
 
-==== 150 (v538) ====
+==== 150 (v539) ====
   branch 149 ()
 
 ==== 151 () ====
-  v545 = CONST{0}
-  v546 = v516!(v545)
-  branch 153 (v546)
+  v546 = CONST{0}
+  v547 = v516!(v546)
+  branch 153 (v547)
 
-==== 152 (v541) ====
+==== 152 (v542) ====
   branch 151 ()
 
-==== 153 (v544) ====
-  branch 140 ()
+==== 153 (v545) ====
+  branch 1 (v526)
 
 

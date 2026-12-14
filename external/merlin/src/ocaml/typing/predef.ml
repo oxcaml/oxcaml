@@ -70,6 +70,8 @@ type abstract_non_value_type_constr = [
   | `Idx_imm
   | `Idx_mut
   | `Idx_atomic
+  | `Ptr
+  | `Ptr_imm
   | `Addr
   | `Addr_imm
   | `Int8x16
@@ -140,6 +142,8 @@ let base_type_constrs : type_constr list = [
   `Idx_imm;
   `Idx_mut;
   `Idx_atomic;
+  `Ptr;
+  `Ptr_imm;
   `Addr;
   `Addr_imm;
 ]
@@ -240,6 +244,8 @@ and ident_or_null = ident_create "or_null"
 and ident_idx_imm = ident_create "idx_imm"
 and ident_idx_mut = ident_create "idx_mut"
 and ident_idx_atomic = ident_create "idx_atomic"
+and ident_ptr = ident_create "ptr"
+and ident_ptr_imm = ident_create "ptr_imm"
 and ident_addr = ident_create "addr"
 and ident_addr_imm = ident_create "addr_imm"
 
@@ -307,6 +313,8 @@ let ident_of_type_constr : type_constr -> Ident.t = function
   | `Idx_imm -> ident_idx_imm
   | `Idx_mut -> ident_idx_mut
   | `Idx_atomic -> ident_idx_atomic
+  | `Ptr -> ident_ptr
+  | `Ptr_imm -> ident_ptr_imm
   | `Addr -> ident_addr
   | `Addr_imm -> ident_addr_imm
   | `Int8x16 -> ident_int8x16
@@ -370,6 +378,8 @@ and path_unativeint_u = Pident ident_unativeint_u
 and path_idx_imm = Pident ident_idx_imm
 and path_idx_mut = Pident ident_idx_mut
 and path_idx_atomic = Pident ident_idx_atomic
+and path_ptr = Pident ident_ptr
+and path_ptr_imm = Pident ident_ptr_imm
 and path_addr = Pident ident_addr
 and path_addr_imm = Pident ident_addr_imm
 and path_expr = Pident ident_expr
@@ -483,6 +493,8 @@ and type_or_null t = tconstr path_or_null [t]
 and type_idx_imm t1 t2 = tconstr path_idx_imm [t1; t2]
 and type_idx_mut t1 t2 = tconstr path_idx_mut [t1; t2]
 and type_idx_atomic t1 t2 = tconstr path_idx_atomic [t1; t2]
+and type_ptr t = tconstr path_ptr [t]
+and type_ptr_imm t = tconstr path_ptr_imm [t]
 and type_addr t = tconstr path_addr [t]
 and type_addr_imm t = tconstr path_addr_imm [t]
 
@@ -708,6 +720,7 @@ let decl_of_type_constr type_constr =
   in
   let decl0
       ?(kind = Type_abstract Definition)
+      ?(private_ = Asttypes.Public)
       ~(jkind : jkind_l)
       ?(unboxed_jkind : Jkind.Const.Builtin.t option)
       ?manifest
@@ -726,7 +739,7 @@ let decl_of_type_constr type_constr =
      type_jkind;
      type_ikind;
      type_loc = Location.none;
-     type_private = Asttypes.Public;
+     type_private = private_;
      type_manifest = manifest;
      type_variance = [];
      type_separability = [];
@@ -744,12 +757,13 @@ let decl_of_type_constr type_constr =
       ~jkind
       ?(separability = Separability.Ind)
       ?(kind = fun _ -> Type_abstract Definition)
+      ?private_
       ?manifest
       ?(unboxed_jkind : Jkind.Const.Builtin.t option)
       ()
     =
     let param = newgenvar param_jkind in
-    let base = decl0 ~jkind:(jkind param) ~kind:(kind param) () in
+    let base = decl0 ~jkind:(jkind param) ~kind:(kind param) ?private_ () in
     let manifest = Option.map (fun f -> f param) manifest in
     let type_unboxed_version =
       Option.map
@@ -1002,8 +1016,39 @@ let decl_of_type_constr type_constr =
          }))
        ~jkind:(builtin2 Jkind.Const.Builtin.kind_of_idx)
        ()
+  | `Ptr ->
+    decl1 ~variance:Variance.full
+       ~param_jkind:(
+         Jkind.Builtin.any ~why:(Type_argument {
+           parent_path = Path.Pident ident_ptr;
+           position = 1;
+           arity = 1;
+         }))
+       ~jkind:(fun param ->
+         builtin Jkind.Const.Builtin.kind_of_addr |>
+         Jkind.add_with_bounds
+           ~modality:(Typemode.address_modalities (Mutable {
+             mode = Mode.With_regionality.Comonadic.legacy;
+             atomic = Nonatomic }))
+           ~type_expr:param)
+       ()
+  | `Ptr_imm ->
+    decl1 ~variance:Variance.covariant
+       ~param_jkind:(
+         Jkind.Builtin.any ~why:(Type_argument {
+           parent_path = Path.Pident ident_ptr_imm;
+           position = 1;
+           arity = 1;
+         }))
+       ~jkind:(fun param ->
+         builtin Jkind.Const.Builtin.kind_of_addr_imm |>
+         Jkind.add_with_bounds
+           ~modality:(Typemode.address_modalities Immutable)
+           ~type_expr:param)
+       ()
   | `Addr ->
     decl1 ~variance:Variance.full
+       ~manifest:type_ptr ~private_:Asttypes.Private
        ~param_jkind:(
          Jkind.Builtin.any ~why:(Type_argument {
            parent_path = Path.Pident ident_addr;
@@ -1020,6 +1065,7 @@ let decl_of_type_constr type_constr =
        ()
   | `Addr_imm ->
     decl1 ~variance:Variance.covariant
+       ~manifest:type_ptr_imm ~private_:Asttypes.Private
        ~param_jkind:(
          Jkind.Builtin.any ~why:(Type_argument {
            parent_path = Path.Pident ident_addr_imm;

@@ -51,6 +51,14 @@ type constant =
   | Const_unboxed_int32 of int32
   | Const_unboxed_int64 of int64
   | Const_unboxed_nativeint of Targetint.t
+  | Const_untagged_uint8 of Numbers.Int8.t
+  | Const_untagged_uint16 of Numbers.Int16.t
+  | Const_unboxed_uint32 of int32
+  | Const_unboxed_uint64 of int64
+  | Const_unboxed_unativeint of Targetint.t
+    (** Signedness only matters for parsing, typing, and error messages. It
+        should not affect code generation, so we give unsigned constants signed
+        payloads to avoid writing bugs that cause miscompilations. *)
 
 (* Value expressions for the core language *)
 
@@ -357,6 +365,17 @@ and 'k pattern_desc =
       value pattern_desc
         (** addr_ P        (flag = Mutable)
             addr_imm_ P    (flag = Immutable) *)
+  | Tpat_deref : {
+      pattern: value general_pattern option;
+      id: Ident.t;
+      name: string loc;
+      uid: Uid.t;
+      sort: Jkind_types.Sort.t;
+      mode: Mode.With_regionality.l;
+      type_expr: Types.type_expr;
+    } -> value pattern_desc
+        (** deref_ x         (pattern = None)
+            P as deref_ x    (pattern = Some P) *)
   | Tpat_lazy : value general_pattern -> value pattern_desc
         (** lazy P *)
   (* computation patterns *)

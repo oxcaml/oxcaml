@@ -120,6 +120,23 @@ let simples ~env ~res simples =
       var :: vars, res)
     simples ([], res)
 
+let args_with_void_placeholders ~res arity args =
+  (* The placeholders of a call share one unit variable, which is only bound if
+     there is a placeholder. *)
+  let unit = lazy (Jsir.Var.fresh ()) in
+  let args =
+    To_jsir_target.with_void_placeholders arity args ~placeholder:(fun () ->
+        Lazy.force unit)
+  in
+  let res =
+    if Lazy.is_val unit
+    then
+      To_jsir_result.add_instr_exn res
+        (Let (Lazy.force unit, Constant (Int Targetint.zero)))
+    else res
+  in
+  args, res
+
 let bound_parameters ~env bound_params =
   (* The natural fold instead of [List.fold_left] to preserve order of
      parameters *)
@@ -181,18 +198,16 @@ let return_repr_of_arity arity : Optimization_hint.repr option =
     (* Several unarised results are returned as a block. *)
     Some Value
 
-let closure_hint code_metadata ~params : Optimization_hint.closure_hint option =
+let closure_hint code_metadata : Optimization_hint.closure_hint option =
   let params_arity = Code_metadata.params_arity code_metadata in
-  if
-    List.compare_length_with params
-      (Flambda_arity.cardinal_unarized params_arity)
-    <> 0
-  then
-    Misc.fatal_errorf "%d closure parameters do not match the arity %a"
-      (List.length params) Flambda_arity.print params_arity;
+  let param_reprs =
+    Option.map
+      (To_jsir_target.with_void_placeholders params_arity
+         ~placeholder:(fun () -> (Int : Optimization_hint.repr)))
+      (reprs_of_arity params_arity)
+  in
   match
-    ( reprs_of_arity params_arity,
-      return_repr_of_arity (Code_metadata.result_arity code_metadata) )
+    param_reprs, return_repr_of_arity (Code_metadata.result_arity code_metadata)
   with
   | Some param_reprs, Some return ->
     let inline : Optimization_hint.inline_attribute =

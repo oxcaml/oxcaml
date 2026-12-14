@@ -7,7 +7,7 @@
    reference = "${test_source_directory}/align_loops.reference";
    native;
  }{
-   (* Keep e.g. [experimental-optimizations=1] in OCAMLPARAM from enabling
+   (* Keep e.g. [test-optimizations=1] in OCAMLPARAM from enabling
       -align-loops. *)
    set OCAMLPARAM = "_,";
    flags = "-S";

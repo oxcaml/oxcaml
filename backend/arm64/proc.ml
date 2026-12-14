@@ -199,7 +199,7 @@ let external_calling_conventions
   List.iteri (fun i (ty_arg : Cmm.exttype) ->
     let (ty : Cmm.machtype_component), registers, divisor, size =
       match ty_arg with
-      | XInt | XInt64 -> Int, int_registers, 1, size_int
+      | XInt | XInt64 | XMask -> Int, int_registers, 1, size_int
       | XInt32 -> Int, int_registers, 2, size_int
       | XInt16 -> Int, int_registers, 4, size_int
       | XInt8 -> Int, int_registers, 8, size_int
@@ -226,7 +226,7 @@ let external_calling_conventions
          Misc.fatal_error
            "Fat-pointer external arguments passed on the stack are not \
             supported (too many integer arguments)"
-       | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XFloat | XFloat32
+       | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XMask | XFloat | XFloat32
        | XVec128 | XVec256 | XVec512 | XDummy_int | XDummy_float -> ());
       let size = if macosx then size / divisor else size in
       ofs := Misc.align !ofs size;
@@ -251,8 +251,8 @@ let external_calling_conventions
           slot
       in
       loc.(i) <- [| loc.(i).(0); offset_loc |]
-    | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XFloat | XFloat32 | XVec128
-    | XVec256 | XVec512 | XDummy_int | XDummy_float -> ())
+    | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XMask | XFloat | XFloat32
+    | XVec128 | XVec256 | XVec512 | XDummy_int | XDummy_float -> ())
     ty_args;
   (loc, Misc.align !ofs 16, Cmm.Align_16) (* keep stack 16-aligned *)
 
@@ -368,7 +368,7 @@ let destroyed_at_basic (basic : Cfg_intf.S.basic) =
            _, _))
     -> [||]
   | Op (Static_cast
-          (Int_of_float _ | Float_of_int _
+          (Int64_of_float _ | Float_of_int64 _
           | Float_of_float32|Float32_of_float))
     -> [||]
   | Op (Static_cast
@@ -394,8 +394,9 @@ let destroyed_at_basic (basic : Cfg_intf.S.basic) =
         | Begin_region | End_region | Dls_get | Tls_get | Domain_index
         | Thread_self_id)
   | Poptrap _ | Prologue | Epilogue
-  | Op (Reinterpret_cast (Int_of_value | Value_of_int | Float_of_float32 |
-                          Float32_of_float | Float_of_int64 | Int64_of_float |
+  | Op (Reinterpret_cast (Int64_of_value | Int64_of_pointer | Value_of_int64 |
+                          Float_of_float32 | Float32_of_float |
+                          Float_of_int64 | Int64_of_float |
                           Float32_of_int32 | Int32_of_float32 |
                           V128_of_vec Vec128))
     -> [||]
@@ -581,7 +582,7 @@ let operation_supported : Cmm.operation -> bool = function
   | Capply _ | Cextcall _ | Cload _ | Calloc _ | Cstore _
   | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _
   | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr
-  | Ccmpi _ | Caddv | Cadda
+  | Ccmpi _ | Caddv | Cadda | Cadd_pointer
   | Cnegf Float64 | Cabsf Float64 | Caddf Float64
   | Csubf Float64 | Cmulf Float64 | Cdivf Float64
   | Ccmpf _
@@ -594,14 +595,14 @@ let operation_supported : Cmm.operation -> bool = function
   | Cdomain_index
   | Cthread_self_id
   | Cpoll
-  | Creinterpret_cast (Int_of_value | Value_of_int |
+  | Creinterpret_cast (Int64_of_value | Int64_of_pointer | Value_of_int64 |
                        Int64_of_float | Float_of_int64 |
                        Float32_of_float | Float_of_float32 |
                        Float32_of_int32 | Int32_of_float32 |
                        V128_of_vec Vec128)
   | Cstatic_cast (Float_of_float32 | Float32_of_float |
-                  Int_of_float Float32 | Float_of_int Float32 |
-                  Float_of_int Float64 | Int_of_float Float64 |
+                  Int64_of_float Float32 | Float_of_int64 Float32 |
+                  Float_of_int64 Float64 | Int64_of_float Float64 |
                   V128_of_scalar _ | Scalar_of_v128 _) ->
     true
 

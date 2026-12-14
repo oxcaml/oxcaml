@@ -12,6 +12,7 @@ let loc_fname = ref None
 let perform_checks = ref Options.perform_checks
 let perform_checks_on_extensions = ref Options.perform_checks_on_extensions
 let perform_locations_check = ref Options.perform_locations_check
+let continue_after_exception = ref Options.continue_after_exception
 let debug_attribute_drop = ref false
 let apply_list = ref None
 let preprocessor = ref None
@@ -21,6 +22,7 @@ let request_print_transformations = ref false
 let use_color = ref true
 let diff_command = ref Options.diff_command
 let pretty = ref false
+let reset_inline_gensym = ref false
 let styler = ref None
 let output_metadata_filename = ref None
 let corrected_suffix = ref ".ppx-corrected"
@@ -238,6 +240,7 @@ module Transform = struct
     let map =
       new Context_free.map_top_down
         rules ~embed_errors ~generated_code_hook:hook ~expect_mismatch_handler
+        ~reset_inline_gensym:!reset_inline_gensym
     in
     let gen_header_and_footer context whole_loc f =
       let header, footer = f whole_loc in
@@ -687,7 +690,7 @@ let map_structure_gen st ~tool_name ~hook ~expect_mismatch_handler ~input_name
   let cookies_and_check st =
     Cookies.call_post_handlers T;
     let errors =
-      if !perform_checks then
+      if !perform_checks then (
         (* TODO: these two passes could be merged, we now have more passes for
            checks than for actual rewriting. *)
         let unused_attributes_errors =
@@ -699,15 +702,15 @@ let map_structure_gen st ~tool_name ~hook ~expect_mismatch_handler ~input_name
           else []
         in
         let not_seen_errors = Attribute.collect_unseen_errors () in
-        unused_attributes_errors @ unused_extension_errors @ not_seen_errors
+        (if !perform_locations_check then
+           let open Location_check in
+           ignore
+             ((enforce_invariants !loc_fname)#structure st
+                Non_intersecting_ranges.empty
+               : Non_intersecting_ranges.t));
+        unused_attributes_errors @ unused_extension_errors @ not_seen_errors)
       else []
     in
-    (if !perform_locations_check then
-       let open Location_check in
-       ignore
-         ((enforce_invariants !loc_fname)#structure st
-            Non_intersecting_ranges.empty
-           : Non_intersecting_ranges.t));
     with_errors errors st
   in
   let file_path = get_default_path_str st in
@@ -759,7 +762,7 @@ let map_signature_gen sg ~tool_name ~hook ~expect_mismatch_handler ~input_name
   let cookies_and_check items =
     Cookies.call_post_handlers T;
     let errors =
-      if !perform_checks then
+      if !perform_checks then (
         (* TODO: these two passes could be merged, we now have more passes for
            checks than for actual rewriting. *)
         let unused_attributes_errors =
@@ -772,15 +775,15 @@ let map_signature_gen sg ~tool_name ~hook ~expect_mismatch_handler ~input_name
           else []
         in
         let not_seen_errors = Attribute.collect_unseen_errors () in
-        unused_attributes_errors @ unused_extension_errors @ not_seen_errors
+        (if !perform_locations_check then
+           let open Location_check in
+           ignore
+             ((enforce_invariants !loc_fname)#signature_items items
+                Non_intersecting_ranges.empty
+               : Non_intersecting_ranges.t));
+        unused_attributes_errors @ unused_extension_errors @ not_seen_errors)
       else []
     in
-    (if !perform_locations_check then
-       let open Location_check in
-       ignore
-         ((enforce_invariants !loc_fname)#signature_items items
-            Non_intersecting_ranges.empty
-           : Non_intersecting_ranges.t));
     with_errors errors items
   in
   let file_path = get_default_path_sig sg.psg_items in
@@ -1069,6 +1072,10 @@ end
 
 let process_ast (ast : Intf_or_impl.t) ~input_name ~tool_name ~hook
     ~expect_mismatch_handler ~embed_errors =
+  (* If we shouldn't continue after an exception, don't embed errors inside the
+     rewriters: let the first exception escape, then catch it later below. *)
+  let stop = embed_errors && not !continue_after_exception in
+  let embed_errors = embed_errors && not stop in
   match ast with
   | Intf x ->
       let ast =
@@ -1077,6 +1084,9 @@ let process_ast (ast : Intf_or_impl.t) ~input_name ~tool_name ~hook
             ~input_name:(Some input_name) ~embed_errors
         with
         | ast -> ast
+        | exception exn when stop ->
+            let error = error_to_sig_extension (exn_to_loc_error exn) in
+            { x with psg_items = error :: x.psg_items }
       in
       Intf_or_impl.Intf ast
   | Impl x ->
@@ -1086,6 +1096,8 @@ let process_ast (ast : Intf_or_impl.t) ~input_name ~tool_name ~hook
             ~input_name:(Some input_name) ~embed_errors
         with
         | ast -> ast
+        | exception exn when stop ->
+            error_to_str_extension (exn_to_loc_error exn) :: x
       in
       Intf_or_impl.Impl ast
 
@@ -1337,6 +1349,13 @@ let shared_args =
     ( "-check-on-extensions",
       Arg.Set perform_checks_on_extensions,
       " Enable checks on extension point only" );
+    ( "-continue-after-exception",
+      Arg.Set continue_after_exception,
+      " When embedding errors, carry on after a rewriter raises" );
+    ( "-stop-after-exception",
+      Arg.Clear continue_after_exception,
+      " When embedding errors, stop at the first rewriter which raises, and \
+       report its error with the code as it was before any rewriting (default)" );
     ( "-no-locations-check",
       Arg.Clear perform_locations_check,
       " Disable locations check only" );
@@ -1354,6 +1373,9 @@ let shared_args =
       " Do not merge context free transformations (better for debugging \
        rewriters). As a result, the context-free transformations are not all \
        applied before all impl and intf." );
+    ( "-reset-inline-gensym",
+      Arg.Set reset_inline_gensym,
+      " Reset generated-name numbering before each inline expectation (default: off)" );
     ("-cookie", Arg.String set_cookie, "NAME=EXPR Set the cookie NAME to EXPR");
     ("--cookie", Arg.String set_cookie, " Same as -cookie");
     ( "-raise-embedded-errors",
@@ -1613,6 +1635,7 @@ let enable_checks () =
   perform_checks := true;
   perform_checks_on_extensions := true
 
+let stop_after_exception () = continue_after_exception := false
 let enable_location_check () = perform_locations_check := true
 let disable_location_check () = perform_locations_check := false
 let map_structure st = map_structure st

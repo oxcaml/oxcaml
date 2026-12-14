@@ -73,11 +73,16 @@
  let $s5 = closure top_in_lib_5 @top_in_lib &toplevel in
  (let x = %opaque (3) in
   let $s3 = Block 0 (x) in
-  apply direct(`Env_types_lib/F/1_missing` &toplevel)  ($s2, $s3) -> k1)
+  goto k2 ($s3))
+   where k2 (arg : val) =
+     apply direct(`Env_types_lib/F/1_missing` &toplevel)  ($s2, $s3) -> k1
    where k1 (M1 : val) =
      ((let x = %opaque (4) in
        let $s4 = Block 0 (x) in
-       apply direct(`Env_types_lib/F/1_missing` &toplevel)  ($s2, $s4) -> k1)
+       goto k2 ($s4))
+        where k2 (arg : val) =
+          apply direct(`Env_types_lib/F/1_missing` &toplevel)
+             ($s2, $s4) -> k1
         where k1 (M2 : val) =
           let h_in_lib = closure h_in_lib_6 @h_in_lib &toplevel
           with { M1 = M1 }

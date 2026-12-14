@@ -37,8 +37,8 @@ type t =
 
 let stamp_counter = ref 0
 
-let create ~owner ~name =
-  let t = { owner; stamp = !stamp_counter; name } in
+let create ~name =
+  let t = { owner = Current_unit.get_cu (); stamp = !stamp_counter; name } in
   incr stamp_counter;
   t
 

@@ -188,10 +188,10 @@ let value_descriptions_consistency _env vd1 vd2 =
   | (_, Val_prim _) -> raise (Dont_match Not_a_primitive)
   | (_, _) -> Tcoerce_none
 
-let moregeneral_lpoly ~self_check env pat_lpoly subj_lpoly
+let moregeneral_lpoly env pat_lpoly subj_lpoly
     ty1 subst ty2 subst_ty2 =
   let tc_args =
-    Ctype.moregeneral ~self_check env true pat_lpoly subj_lpoly
+    Ctype.moregeneral env true pat_lpoly subj_lpoly
       ty1 subst ty2 subst_ty2
   in
   (* We can set uninstantiated variables (given by [None]) to anything,
@@ -255,7 +255,7 @@ let uid_is_from_current_unit uid =
 
 (* [static] is [true] if the [module_coercion] requires a [static] argument.
    [subst_ty2] must be [lazy] of [vd2.val_type] with [subst2] applied. *)
-let value_descriptions_without_modes ~loc env name ~self_check
+let value_descriptions_without_modes ~loc env name
     (vd1 : Types.value_description)
     subst2 (vd2 : Types.value_description) subst_ty2
     : module_coercion * static:bool =
@@ -294,7 +294,7 @@ let value_descriptions_without_modes ~loc env name ~self_check
              Option.iter (Mode.Locality.equate_exn loc) mode_l2;
              Option.iter (Mode.Forkable.equate_exn fork) mode_f2;
              Option.iter (Mode.Yielding.equate_exn yield) mode_y2;
-             match moregeneral_lpoly ~self_check env val_lpoly1 val_lpoly2
+             match moregeneral_lpoly env val_lpoly1 val_lpoly2
                  ty1 Subst.identity ty2 (Lazy.from_val ty2) with
              | None -> ()
              | Some _ ->
@@ -318,7 +318,7 @@ let value_descriptions_without_modes ~loc env name ~self_check
         in
         let tc =
           try
-            moregeneral_lpoly ~self_check env val_lpoly1 val_lpoly2
+            moregeneral_lpoly env val_lpoly1 val_lpoly2
               ty1 Subst.identity vd2.val_type subst_ty2
             |> Option.value ~default:{ tc_params = []; tc_args = [] }
           with Ctype.Moregen err -> raise (Dont_match (Type err))
@@ -349,7 +349,7 @@ let value_descriptions_without_modes ~loc env name ~self_check
         Tcoerce_primitive pc, ~static:(kindtemplate_coercion_instantiates tc)
      end
   | _ ->
-     match moregeneral_lpoly ~self_check env val_lpoly1 val_lpoly2
+     match moregeneral_lpoly env val_lpoly1 val_lpoly2
              vd1.val_type subst2 vd2.val_type subst_ty2 with
      | exception Ctype.Moregen err -> raise (Dont_match (Type err))
      | tc -> begin
@@ -363,12 +363,12 @@ let value_descriptions_without_modes ~loc env name ~self_check
           | None -> Tcoerce_none, ~static:false
      end
 
-let value_descriptions ~loc env name ~mmodes ~self_check vd1 subst2 vd2 =
+let value_descriptions ~loc env name ~mmodes vd1 subst2 vd2 =
   (* Lazy so that the substitution is done at most once, and only if moregen
      or the crossing computation needs it. *)
   let subst_ty2 = lazy (Subst.type_expr subst2 vd2.val_type) in
   let cc, ~static =
-    value_descriptions_without_modes ~loc env name ~self_check
+    value_descriptions_without_modes ~loc env name
       vd1 subst2 vd2 subst_ty2
   in
   let () =

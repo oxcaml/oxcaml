@@ -22,6 +22,6 @@ let code loopify(never) size(24) newer_version_of(test_0)
       goto ret (int_add)
 in
 let $test_1 = closure test_0_1 @test &toplevel in
-let phantom test = $test_1 in
 let $. = Block 0 ($test_1) in
+let phantom test = $test_1 in
 goto ret ($.)

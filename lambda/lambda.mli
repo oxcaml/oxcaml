@@ -503,9 +503,7 @@ type primitive =
   | Pset_ext_ptr of layout * modify_mode
   | Pbox of layout * locality_mode
   | Punbox of layout
-  (* The definition of a template: allocates its environment like
-     [Pmakeblock (0, Immutable, Shape shape, mode)]. The template's
-     instantiations ([Lcode]) are only ever passed environments created here. *)
+  (* Allocates a block for [template]'s captured environment. *)
   | Ptemplate_env of
       { template : Template_id.t;
         shape : mixed_block_shape;
@@ -809,7 +807,7 @@ val layout_of_extern_repr : extern_repr -> layout
 
 val element_layout_of_array_kind : array_kind -> layout
 
-val extern_repr_involves_unboxed_products : extern_repr -> bool
+val extern_repr_involves_unboxed_products_or_void : extern_repr -> bool
 
 val strip_locality_mode :
   mixed_block_shape_with_locality_mode -> mixed_block_shape
@@ -1124,8 +1122,8 @@ and lfunction = private
 
 (** [Lcode (code, body)] binds [code_name] in [body] to the code of an
     instantiation of a template, created by slambda evaluation. Its only
-    free variables are the names of other instantiations' code. The names bound
-    by this may only occur as the function of an [Lapply]. *)
+    free variables are the names of other instantiations' code. [code_name]
+    may only occur as the function of an [Lapply]. *)
 and lcode =
   { code_name : Ident.t;
     code_debug_uid : debug_uid;

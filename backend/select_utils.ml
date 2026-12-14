@@ -224,21 +224,7 @@ let select_mutable_flag : Asttypes.mutable_flag -> Operation.mutable_flag =
 let oper_result_type = function
   | Capply { result_type = ty; _ } -> ty
   | Cextcall { ty; ty_args = _; alloc = _; func = _; _ } -> ty
-  | Cload { memory_chunk; _ } -> (
-    match memory_chunk with
-    | Word_val -> typ_val
-    | Word_static_block -> typ_static_block
-    | Word_code_pointer -> typ_code_pointer
-    | Word_out_of_heap_data_pointer -> typ_out_of_heap_data_pointer
-    | Word_mask -> typ_mask
-    | Single { reg = Float64 } | Double -> typ_float
-    | Single { reg = Float32 } -> typ_float32
-    | Onetwentyeight_aligned | Onetwentyeight_unaligned -> typ_vec128
-    | Twofiftysix_aligned | Twofiftysix_unaligned -> typ_vec256
-    | Fivetwelve_aligned | Fivetwelve_unaligned -> typ_vec512
-    | Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-    | Thirtytwo_unsigned | Thirtytwo_signed | Word_int ->
-      typ_int)
+  | Cload { memory_chunk; _ } -> machtype_of_memory_chunk memory_chunk
   | Calloc _ -> typ_val
   | Cstore (_c, _) -> typ_void
   | Cdls_get -> typ_val
@@ -246,8 +232,12 @@ let oper_result_type = function
   | Cdomain_index -> typ_int
   | Cthread_self_id -> typ_int
   | Cprefetch _ -> typ_void
+  | Catomic { op = Exchange | Compare_exchange; size = Word_val } -> typ_val
   | Catomic
-      { op = Fetch_and_add | Compare_set | Exchange | Compare_exchange; _ } ->
+      { op = Exchange | Compare_exchange;
+        size = Thirtytwo | Sixtyfour | Word_int
+      }
+  | Catomic { op = Fetch_and_add | Compare_set; size = _ } ->
     typ_int
   | Catomic { op = Add | Sub | Land | Lor | Lxor; _ } -> typ_void
   | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Cand | Cor | Cxor
@@ -257,6 +247,7 @@ let oper_result_type = function
   | Caddi128 | Csubi128 | Cmuli64 _ -> typ_int128
   | Caddv -> typ_val
   | Cadda -> typ_addr
+  | Cadd_pointer -> typ_out_of_heap_data_pointer
   | Cnegf Float64
   | Cabsf Float64
   | Caddf Float64
@@ -273,19 +264,20 @@ let oper_result_type = function
     typ_float32
   | Cpackf32 -> typ_float
   | Ccsel ty -> ty
-  | Creinterpret_cast Value_of_int -> typ_val
+  | Creinterpret_cast Value_of_int64 -> typ_val
   | Creinterpret_cast (V128_of_vec _) -> typ_vec128
   | Creinterpret_cast (V256_of_vec _) -> typ_vec256
   | Creinterpret_cast (V512_of_vec _) -> typ_vec512
   | Creinterpret_cast (Float_of_int64 | Float_of_float32) -> typ_float
   | Creinterpret_cast (Float32_of_int32 | Float32_of_float) -> typ_float32
-  | Creinterpret_cast (Int_of_value | Int64_of_float | Int32_of_float32) ->
+  | Creinterpret_cast
+      (Int64_of_value | Int64_of_pointer | Int64_of_float | Int32_of_float32) ->
     typ_int
   | Creinterpret_cast Mask_of_int64 -> typ_mask
   | Creinterpret_cast Int64_of_mask -> typ_int
-  | Cstatic_cast (Float_of_float32 | Float_of_int Float64) -> typ_float
-  | Cstatic_cast (Float32_of_float | Float_of_int Float32) -> typ_float32
-  | Cstatic_cast (Int_of_float (Float64 | Float32)) -> typ_int
+  | Cstatic_cast (Float_of_float32 | Float_of_int64 Float64) -> typ_float
+  | Cstatic_cast (Float32_of_float | Float_of_int64 Float32) -> typ_float32
+  | Cstatic_cast (Int64_of_float (Float64 | Float32)) -> typ_int
   | Cstatic_cast (V128_of_scalar _) -> typ_vec128
   | Cstatic_cast (Scalar_of_v128 Float64x2) -> typ_float
   | Cstatic_cast (Scalar_of_v128 Float32x4) -> typ_float32

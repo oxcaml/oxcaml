@@ -491,6 +491,16 @@ module Constant : sig
   val untagged_int8 : Debuginfo.Scoped_location.t -> Numbers.Int8.t -> t'
 
   val untagged_int16 : Debuginfo.Scoped_location.t -> Numbers.Int16.t -> t'
+
+  val unboxed_uint32 : Debuginfo.Scoped_location.t -> int32 -> t'
+
+  val unboxed_uint64 : Debuginfo.Scoped_location.t -> int64 -> t'
+
+  val unboxed_unativeint : Debuginfo.Scoped_location.t -> Targetint.t -> t'
+
+  val untagged_uint8 : Debuginfo.Scoped_location.t -> Numbers.Int8.t -> t'
+
+  val untagged_uint16 : Debuginfo.Scoped_location.t -> Numbers.Int16.t -> t'
 end = struct
   type s = lambda
 
@@ -567,6 +577,24 @@ end = struct
 
   let untagged_int16 loc x =
     apply1 "Constant" "untagged_int16" loc
+      (Lconst (Const_base (Const_int (Numbers.Int16.to_int x))))
+
+  let unboxed_uint32 loc x =
+    apply1 "Constant" "unboxed_uint32" loc (Lconst (Const_base (Const_int32 x)))
+
+  let unboxed_uint64 loc x =
+    apply1 "Constant" "unboxed_uint64" loc (Lconst (Const_base (Const_int64 x)))
+
+  let unboxed_unativeint loc x =
+    apply1 "Constant" "unboxed_unativeint" loc
+      (Lconst (Const_base (Const_nativeint x)))
+
+  let untagged_uint8 loc x =
+    apply1 "Constant" "untagged_uint8" loc
+      (Lconst (Const_base (Const_int (Numbers.Int8.to_int x))))
+
+  let untagged_uint16 loc x =
+    apply1 "Constant" "untagged_uint16" loc
       (Lconst (Const_base (Const_int (Numbers.Int16.to_int x))))
 end
 
@@ -1422,6 +1450,10 @@ module Pat : sig
 
   val addr : Debuginfo.Scoped_location.t -> t -> bool -> t'
 
+  val deref : Debuginfo.Scoped_location.t -> t -> t'
+
+  val alias_deref : Debuginfo.Scoped_location.t -> t -> Var.Value.t -> t'
+
   val lazy_ : Debuginfo.Scoped_location.t -> t -> t'
 
   val any_module : t'
@@ -1486,6 +1518,11 @@ end = struct
   let or_ loc a1 a2 = apply2 "Pat" "or_" loc (extract a1) (extract a2)
 
   let addr loc a1 a2 = apply2 "Pat" "addr" loc (extract a1) (transl_bool a2)
+
+  let deref loc a1 = apply1 "Pat" "deref" loc (extract a1)
+
+  let alias_deref loc a1 a2 =
+    apply2 "Pat" "alias_deref" loc (extract a1) (extract a2)
 
   let lazy_ loc a1 = apply1 "Pat" "lazy_" loc (extract a1)
 
@@ -2227,7 +2264,12 @@ let quote_constant loc (const : Typedtree.constant) =
     | Const_untagged_char x -> Constant.untagged_char loc x
     | Const_untagged_int x -> Constant.untagged_int loc x
     | Const_untagged_int8 x -> Constant.untagged_int8 loc x
-    | Const_untagged_int16 x -> Constant.untagged_int16 loc x)
+    | Const_untagged_int16 x -> Constant.untagged_int16 loc x
+    | Const_unboxed_uint32 x -> Constant.unboxed_uint32 loc x
+    | Const_unboxed_uint64 x -> Constant.unboxed_uint64 loc x
+    | Const_unboxed_unativeint x -> Constant.unboxed_unativeint loc x
+    | Const_untagged_uint8 x -> Constant.untagged_uint8 loc x
+    | Const_untagged_uint16 x -> Constant.untagged_uint16 loc x)
   |> Constant.wrap
 
 let quote_loc loc =
@@ -2483,6 +2525,9 @@ let rec with_new_idents_pat pat =
     List.iter (fun (_, pat, _) -> with_new_idents_pat pat) args
   | Tpat_record_unboxed_product (lbl_pats, _, _) ->
     List.iter (fun (_, _, pat) -> with_new_idents_pat pat) lbl_pats
+  | Tpat_deref { pattern = pat; id; _ } ->
+    with_new_idents_values [id];
+    Option.iter with_new_idents_pat pat
   | Tpat_addr (_, _, pat) | Tpat_lazy pat -> with_new_idents_pat pat
   | Tpat_fun_layout { id; _ } -> with_new_idents_values [id]
 
@@ -2516,6 +2561,9 @@ let rec without_idents_pat pat =
     List.iter (fun (_, pat, _) -> without_idents_pat pat) args
   | Tpat_record_unboxed_product (lbl_pats, _, _) ->
     List.iter (fun (_, _, pat) -> without_idents_pat pat) lbl_pats
+  | Tpat_deref { pattern = pat; id; _ } ->
+    without_idents_values [id];
+    Option.iter without_idents_pat pat
   | Tpat_addr (_, _, pat) | Tpat_lazy pat -> without_idents_pat pat
   | Tpat_fun_layout { id; _ } -> without_idents_values [id]
 
@@ -2876,6 +2924,11 @@ and quote_value_pattern ~scopes p =
     | Tpat_addr (mut, _, pat) ->
       let pat = quote_value_pattern ~scopes pat in
       Pat.addr loc pat (Types.is_mutable mut)
+    | Tpat_deref { pattern = None; id; _ } ->
+      Pat.deref loc (Pat.wrap (Pat.var loc (Var.Value.mk (Lvar id))))
+    | Tpat_deref { pattern = Some pat; id; _ } ->
+      let pat = quote_value_pattern ~scopes pat in
+      Pat.alias_deref loc pat (Var.Value.mk (Lvar id))
     | Tpat_lazy pat ->
       let pat = quote_value_pattern ~scopes pat in
       Pat.lazy_ loc pat

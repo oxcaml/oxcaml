@@ -531,6 +531,7 @@ let read_one_param ppf position name v =
     set_flambda_invariants ppf ~name v flambda_invariant_checks
   | "cmm-invariants" ->
       set "cmm-invariants" [ cmm_invariants ] v
+  | "cmm-check-machtypes" -> set "cmm-check-machtypes" [ check_machtypes ] v
   | "linscan" ->
       set "linscan" [ use_linscan ] v
   | "insn-sched" -> set "insn-sched" [ insn_sched ] v
@@ -677,6 +678,8 @@ let read_one_param ppf position name v =
       set "enable-action-trace" [ Clflags.enable_action_trace ] v
   | "debug-action-trace" ->
       set "debug-action-trace" [ Clflags.debug_action_trace ] v
+  | "profile-action-trace" ->
+      set_profile_action_trace (check_bool ppf name v)
   | "profile-output" ->
     (check_relative_path ~on_error:(print_error ppf) "profile-output" v)
     |> Option.iter (fun path -> Clflags.profile_output_name := Some path)

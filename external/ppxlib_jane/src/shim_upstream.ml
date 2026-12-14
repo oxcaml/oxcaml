@@ -523,6 +523,8 @@ module Pattern_desc = struct
     | Ppat_constraint of pattern * core_type option * Modes.t
     | Ppat_type of Astlib.Longident.t loc
     | Ppat_addr of mutable_flag * pattern
+    | Ppat_deref of pattern
+    | Ppat_alias_deref of pattern * string loc
     | Ppat_lazy of pattern
     | Ppat_unpack of string option loc
     | Ppat_exception of pattern
@@ -583,6 +585,14 @@ module Pattern_desc = struct
       Location.raise_errorf
         ~loc
         "[Ppat_addr] cannot be converted to an upstream [pattern_desc]"
+    | Ppat_deref _ ->
+      Location.raise_errorf
+        ~loc
+        "[Ppat_deref] cannot be converted to an upstream [pattern_desc]"
+    | Ppat_alias_deref _ ->
+      Location.raise_errorf
+        ~loc
+        "[Ppat_alias_deref] cannot be converted to an upstream [pattern_desc]"
     | Ppat_unboxed_unit -> Ppat_construct ({ loc; txt = Lident "()" }, None)
     | Ppat_unboxed_bool b ->
       Ppat_construct ({ loc; txt = Lident (if b then "true" else "false") }, None)

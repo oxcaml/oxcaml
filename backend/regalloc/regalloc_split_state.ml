@@ -275,8 +275,8 @@ end = struct
     let definitions_at_beginning = ref definitions_at_beginning in
     let doms = Cfg_with_infos.dominators cfg_with_infos in
     let stack = Stack.create () in
-    Cfg_dominators.iter_breadth_dominator_forest doms
-      ~f:(fun (label : Label.t) ->
+    Cfg_dominators.iter_breadth_dominator_tree
+      (Cfg_dominators.dominator_tree doms) ~f:(fun (label : Label.t) ->
         Stack.push label stack;
         let block = Cfg_with_infos.get_block_exn cfg_with_infos label in
         match Label.Map.find_opt label !definitions_at_beginning with
@@ -634,12 +634,10 @@ end = struct
       log "%a" Uses.format uses;
       dedent ());
     let doms = Cfg_with_infos.dominators cfg_with_infos in
-    let forest = Cfg_dominators.dominator_forest doms in
+    let tree = Cfg_dominators.dominator_tree doms in
     let res =
-      List.fold_left forest ~init:destructions_at_end
-        ~f:(fun destructions_at_end dominator_tree ->
-          remove_dominated_spills doms dominator_tree ~uses
-            ~already_spilled:Reg.Map.empty ~destructions_at_end)
+      remove_dominated_spills doms tree ~uses ~already_spilled:Reg.Map.empty
+        ~destructions_at_end
     in
     dedent ();
     res
@@ -729,12 +727,29 @@ end = struct
                          || block_cost
                             <= SpillCosts.for_reg spill_costs rematerialized))
               in
+              (* A rematerialization is inserted at the beginning of the block,
+                 where physical registers can be live (e.g. the results of the
+                 call ending the predecessor): it must not destroy any of
+                 them. *)
+              let physical_live_at_beginning =
+                lazy
+                  (Reg.Set.filter Reg.is_reg
+                     (live_before_block cfg_with_infos label))
+              in
+              let destroys_live_register (source : Instruction.t) =
+                let destroyed = Proc.destroyed_at_basic source.desc in
+                Array.length destroyed > 0
+                && Reg.Set.exists
+                     (fun live -> Array.exists destroyed ~f:(Reg.same_loc live))
+                     (Lazy.force physical_live_at_beginning)
+              in
               Reg.Set.fold
                 (fun reg acc ->
                   let is_arg_ok = is_arg_ok ~rematerialized:reg in
                   match try_rematerialize uses ~is_arg_ok ~is_available reg with
-                  | None -> acc
-                  | Some source -> Reg.Map.add reg source acc)
+                  | Some source when not (destroys_live_register source) ->
+                    Reg.Map.add reg source acc
+                  | Some _ | None -> acc)
                 regs Reg.Map.empty
           in
           if debug

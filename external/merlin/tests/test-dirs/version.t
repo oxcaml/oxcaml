@@ -1,21 +1,21 @@
   $ $MERLIN single version | revert-newlines | jq .value.magicNumbers
   {
-    "cmi_magic_number": "Caml1999I595",
-    "ast_intf_magic_number": "Caml1999N595",
-    "ast_impl_magic_number": "Caml1999M595",
-    "cmt_magic_number": "Caml1999T595",
-    "cms_magic_number": "Caml1999S595",
-    "index_magic_number": "Merl2023I595"
+    "cmi_magic_number": "Caml1999I596",
+    "ast_intf_magic_number": "Caml1999N596",
+    "ast_impl_magic_number": "Caml1999M596",
+    "cmt_magic_number": "Caml1999T596",
+    "cms_magic_number": "Caml1999S596",
+    "index_magic_number": "Merl2023I596"
   }
 
   $ ocaml-index magic-numbers | jq
   {
-    "cmi_magic_number": "Caml1999I595",
-    "ast_intf_magic_number": "Caml1999N595",
-    "ast_impl_magic_number": "Caml1999M595",
-    "cmt_magic_number": "Caml1999T595",
-    "cms_magic_number": "Caml1999S595",
-    "index_magic_number": "Merl2023I595"
+    "cmi_magic_number": "Caml1999I596",
+    "ast_intf_magic_number": "Caml1999N596",
+    "ast_impl_magic_number": "Caml1999M596",
+    "cmt_magic_number": "Caml1999T596",
+    "cms_magic_number": "Caml1999S596",
+    "index_magic_number": "Merl2023I596"
   }
 
 Verify there is no difference between Merlin and Ocaml-index

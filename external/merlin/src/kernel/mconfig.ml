@@ -105,6 +105,17 @@ let marg_commandline f =
   Marg.param "command" (fun workval acc ->
       f { workdir = unsafe_get_cwd (); workval } acc)
 
+(** The arguments read from the file take the place of the flag, as for the
+    compiler's [-args] and [-args0]. *)
+let marg_args_file read : _ Marg.t =
+ fun args acc ->
+  match args with
+  | [] -> failwith "expects a file argument"
+  | file :: args -> (
+    match read (canonicalize_filename file) with
+    | extra_args -> (Array.to_list extra_args @ args, acc)
+    | exception Sys_error msg -> failwith msg)
+
 (** {1 Merlin high-level settings} *)
 
 type merlin =
@@ -240,6 +251,44 @@ let arguments_table = Hashtbl.create 67
    flags of merlin commands (e.g. [jump -target]). *)
 let config_only_ignored_parametrized_flags = [ "-target" ]
 
+(* The compiler derives [-experimental-<name>] and [-no-experimental-<name>]
+   from each experimental feature registered in its tree (see
+   scrutiny/README.md). Merlin is also built without that tree, so it does not
+   know the names: it ignores every flag of that shape. The names that cannot
+   be registered (see tools/gen_experimental_features.ml) are left out, so
+   that the former [-experimental-optimizations] is still reported. *)
+let is_experimental_feature_switch flag =
+  let is_lowercase_or_digit = function
+    | 'a' .. 'z' | '0' .. '9' -> true
+    | _ -> false
+  in
+  let is_name name =
+    match name with
+    | "" | "all" | "universe" | "optimizations" -> false
+    | _ ->
+      is_lowercase_or_digit name.[0]
+      && String.for_all
+           (fun c -> is_lowercase_or_digit c || c = '.' || c = '-')
+           name
+  in
+  List.exists [ "-experimental-"; "-no-experimental-" ] ~f:(fun prefix ->
+      match String.chop_prefix ~prefix flag with
+      | Some name -> is_name name
+      | None -> false)
+
+(* [Marg.parse_all] on the global flags, also ignoring the experimental
+   feature switches among [args]. *)
+let parse_flags ~warning local_spec args =
+  let experimental_feature_switches =
+    List.filter_map args ~f:(fun arg ->
+        if is_experimental_feature_switch arg then
+          Some (arg, "", Marg.unit_ignore)
+        else None)
+  in
+  Marg.parse_all ~warning arguments_table
+    (local_spec @ experimental_feature_switches)
+    args
+
 let stdlib =
   let env =
     try Some (Sys.getenv "OCAMLLIB")
@@ -279,7 +328,7 @@ let normalize_step t =
         ~f:(fun t { workdir; workval } ->
           fst
             (let_ref cwd (Some workdir)
-               (Marg.parse_all ~warning arguments_table local_spec workval t)))
+               (parse_flags ~warning local_spec workval t)))
         ~init:t flagss
     in
     { t with
@@ -662,13 +711,14 @@ let ocaml_ignored_flags =
     "-dzero-alloc";
     "-dletreclambda";
     "-dcounters";
-    "-experimental-optimizations";
+    "-test-optimizations";
     "-vectorize";
     "-no-vectorize";
     "-dvectorize";
     "-dump-into-csv";
     "-enable-action-trace";
     "-debug-action-trace";
+    "-dprofile-action-trace";
     "-no-mach-ir";
     "-flambda2-reaper";
     "-no-flambda2-reaper";
@@ -796,6 +846,8 @@ let ocaml_ignored_flags =
     "-dcfg";
     "-dcfg-invariants";
     "-dcmm-invariants";
+    "-dcmm-check-machtypes";
+    "-dcmm-no-check-machtypes";
     "-ddebug-avail-sets";
     "-ddebug-available-regs";
     "-dfexpr";
@@ -864,7 +916,8 @@ let ocaml_ignored_flags =
   ]
 
 let ocaml_ignored_parametrized_flags =
-  [ "-cc";
+  [ "-experimental-universe";
+    "-cc";
     "-cclib";
     "-ccopt";
     "-color";
@@ -1135,6 +1188,14 @@ let ocaml_flags =
             } )
         | _ -> failwith "expects a module name and a compilation unit"),
       "<name> <unit>  Refer to the compilation unit <unit> as <name>" );
+    ( "-args",
+      marg_args_file Arg.read_arg,
+      "<file> Read additional newline-terminated command line arguments from \
+       <file>" );
+    ( "-args0",
+      marg_args_file Arg.read_arg0,
+      "<file> Read additional null character terminated command line arguments \
+       from <file>" );
     ( "-ppx",
       marg_commandline (fun command ocaml ->
           { ocaml with ppx = command :: ocaml.ppx }),
@@ -1291,7 +1352,7 @@ let initial =
 
 let parse_arguments ~wd ~warning local_spec args t local =
   let_ref cwd (Some wd) @@ fun () ->
-  Marg.parse_all ~warning arguments_table local_spec args t local
+  parse_flags ~warning local_spec args t local
 
 let global_flags =
   [ ( "-filename",

@@ -183,6 +183,7 @@ module type Compiler_options = sig
   val _dprofile_level : int -> unit
   val _dgranularity : string -> unit
   val _dprofile_output : string -> unit
+  val _dprofile_action_trace : unit -> unit
   val _dump_into_file : unit -> unit
   val _dump_into_csv : unit -> unit
   val _dump_dir : string -> unit
@@ -280,6 +281,8 @@ module type Optcommon_options = sig
   val _drawclambda : unit -> unit
   val _dclambda : unit -> unit
   val _dcmm_invariants : unit -> unit
+  val _dcmm_check_machtypes : unit -> unit
+  val _dcmm_no_check_machtypes : unit -> unit
   val _dcmm : unit -> unit
   val _dcse : unit -> unit
   val _dlinear :  unit -> unit
