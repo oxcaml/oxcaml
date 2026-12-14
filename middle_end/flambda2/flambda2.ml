@@ -154,11 +154,13 @@ let flambda_to_flambda0 : type m.
     mode:m Flambda_features.mode ->
     close_prog_metadata:m Closure_conversion.close_program_metadata ->
     code_slot_offsets:Slot_offsets.t Flambda2_identifiers.Code_id.Map.t ->
+    absent_modules:(int list * Compilation_unit.Name.t) list ->
     sections:File_sections.Builder.t ->
     Flambda_unit.t ->
     flambda_result =
  fun ~ppf_dump:ppf ~prefixname ~cmx_loader ~machine_width ~mode
-     ~close_prog_metadata ~code_slot_offsets ~sections raw_flambda ->
+     ~close_prog_metadata ~code_slot_offsets ~absent_modules ~sections
+     raw_flambda ->
   Compiler_hooks.execute Raw_flambda2 raw_flambda;
   print_rawflambda ppf raw_flambda;
   dump_fexpr_annot ~prefixname "raw" raw_flambda;
@@ -197,7 +199,8 @@ let flambda_to_flambda0 : type m.
         let prepare_cmx ~module_symbol ~used_value_slots ~exported_offsets
             all_code =
           Flambda_cmx.prepare_cmx_file_contents ~final_typing_env ~module_symbol
-            ~used_value_slots ~exported_offsets ~sections all_code
+            ~used_value_slots ~exported_offsets ~absent_modules ~sections
+            all_code
         in
         ( flambda,
           ~all_code,
@@ -210,8 +213,8 @@ let flambda_to_flambda0 : type m.
         let prepare_cmx ~module_symbol ~used_value_slots ~exported_offsets
             all_code =
           Flambda_cmx.prepare_cmx_from_approx ~machine_width ~approxs
-            ~module_symbol ~exported_offsets ~used_value_slots ~sections
-            all_code
+            ~module_symbol ~exported_offsets ~used_value_slots ~absent_modules
+            ~sections all_code
         in
         ( raw_flambda,
           ~all_code,
@@ -234,8 +237,8 @@ let flambda_to_flambda0 : type m.
         let prepare_cmx ~module_symbol ~used_value_slots ~exported_offsets
             all_code =
           Flambda_cmx.prepare_cmx_from_approx ~machine_width ~approxs
-            ~module_symbol ~exported_offsets ~used_value_slots ~sections
-            all_code
+            ~module_symbol ~exported_offsets ~used_value_slots ~absent_modules
+            ~sections all_code
         in
         ( raw_flambda,
           ~all_code,
@@ -321,7 +324,7 @@ let flambda_to_flambda0 : type m.
       let prepare_cmx ~module_symbol ~used_value_slots ~exported_offsets
           all_code =
         Flambda_cmx.prepare_cmx_file_contents ~final_typing_env ~module_symbol
-          ~used_value_slots ~exported_offsets ~sections all_code
+          ~used_value_slots ~exported_offsets ~absent_modules ~sections all_code
       in
       ( flambda,
         ~all_code,
@@ -356,7 +359,7 @@ let flambda_to_flambda ~ppf_dump ~prefixname ~machine_width ~code_slot_offsets
   in
   let sections = Compilenv.current_sections () in
   flambda_to_flambda0 ~ppf_dump ~prefixname ~cmx_loader ~machine_width ~mode
-    ~close_prog_metadata ~code_slot_offsets ~sections unit
+    ~close_prog_metadata ~code_slot_offsets ~absent_modules:[] ~sections unit
 
 let lambda_to_flambda ~ppf_dump:ppf ~prefixname ~machine_width
     (program : Lambda.program) =
@@ -413,7 +416,9 @@ let lambda_to_flambda ~ppf_dump:ppf ~prefixname ~machine_width
   if needs_standard_library_default then Compilenv.need_stdlib_location ();
   invoke_compilation_unit_callbacks compilation_unit;
   flambda_to_flambda0 ~ppf_dump:ppf ~prefixname ~cmx_loader ~machine_width ~mode
-    ~close_prog_metadata ~code_slot_offsets ~sections raw_flambda
+    ~close_prog_metadata ~code_slot_offsets
+    ~absent_modules:(Lambda_to_flambda.absent_modules module_initializer)
+    ~sections raw_flambda
 
 let reset_symbol_tables () =
   Compilenv.reset_info_tables ();

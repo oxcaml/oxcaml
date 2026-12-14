@@ -108,6 +108,39 @@ let block_of_module_representation ~loc = function
       Typeopt.assert_mixed_product_support_for_lambda_shape loc Module shape;
     Pmakeblock(0, Immutable, Shape shape, alloc_heap)
 
+(* Module aliases that are absent at runtime *)
+
+let lambda_unboxed_unit loc = Lprim(Punbox_unit, [lambda_unit], loc)
+
+(* The void value of an absent alias of [path] *)
+let transl_absent_alias loc env path =
+  match transl_alias_target loc env path with
+  | Some target -> Lprim(Pabsent_module, [target], loc)
+  | None -> lambda_unboxed_unit loc
+
+let transl_absent_alias_binding loc (modl : module_expr) =
+  match modl.mod_type with
+  | Mty_alias path -> transl_absent_alias loc modl.mod_env path
+  | Mty_ident _ | Mty_signature _ | Mty_functor _ | Mty_strengthen _ ->
+      lambda_unboxed_unit loc
+
+let absent_alias_idents sg =
+  List.fold_left
+    (fun ids item ->
+      match item with
+      | Sig_module (id, Mp_absent, _, _, _, _) -> Ident.Set.add id ids
+      | Sig_module (_, Mp_present, _, _, _, _)
+      | Sig_value _ | Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_class _
+      | Sig_class_type _ | Sig_jkind _ -> ids)
+    Ident.Set.empty sg
+
+(* [Typeopt.layout_of_sort] rejects void unless an extension is enabled. *)
+let layout_of_module_field_sort loc sort =
+  match (Jkind.Sort.default_for_transl_and_get sort : Jkind.Sort.Const.t) with
+  | Base Void -> Lambda.layout_void
+  | (Base _ | Product _ | Addressable _ | Univar _ | Genvar _) as sort ->
+    Typeopt.layout_of_sort loc sort
+
 (* Compile a coercion *)
 
 let rec apply_coercion loc strict restr arg =
@@ -157,6 +190,7 @@ let rec apply_coercion loc strict restr arg =
       let lam = transl_module_path loc env path in
       name_lambda strict arg Lambda.layout_module
         (fun _ -> apply_coercion loc Alias cc lam)
+  | Tcoerce_absent (env, path) -> transl_absent_alias loc env path
   | Tcoerce_invalid -> Misc.fatal_error "Translmod: invalid coercion"
 
 and apply_coercion_field loc get_field (pos, cc) =
@@ -295,7 +329,7 @@ let rec compose_coercions c1 c2 =
         List.map
            (fun pc ->
               match pc with
-              | _, (Tcoerce_primitive _ | Tcoerce_alias _) ->
+              | _, (Tcoerce_primitive _ | Tcoerce_alias _ | Tcoerce_absent _) ->
                 (* These cases do not take an argument (the position is -1),
                    so they do not need adjusting. *)
                 pc
@@ -429,9 +463,15 @@ let init_shape id modl =
         init_shape_struct (Env.add_module_declaration ~check:false
                              ~ment id Mp_present md env) rem
     | Sig_module(id, Mp_absent, md, _, _, ment) :: rem ->
-        init_shape_struct
-          (Env.add_module_declaration ~check:false
-                             ~ment id Mp_absent md env) rem
+        let rem =
+          init_shape_struct
+            (Env.add_module_declaration ~check:false
+                               ~ment id Mp_absent md env) rem
+        in
+        (* A void field takes a slot in bytecode only. *)
+        if Clflags.target_is_bytecode ()
+        then Const_block(1, [const_unit]) (* camlinternalMod.Value *) :: rem
+        else rem
     | Sig_modtype(id, minfo, _) :: rem ->
         init_shape_struct (Env.add_modtype id minfo env) rem
     | Sig_class _ :: rem ->
@@ -941,8 +981,18 @@ and transl_structure ~scopes loc
               Llet(pure_module mb.mb_expr, Lambda.layout_module, id,
               id_duid, module_body, body), repr
           end
-      | Tstr_module ({mb_presence=Mp_absent}) ->
+      | Tstr_module ({mb_presence=Mp_absent; mb_id=None}) ->
           transl_structure ~scopes loc fields cc rootpath final_env rem
+      | Tstr_module ({mb_presence=Mp_absent; mb_id=Some id} as mb) ->
+          let body, repr =
+            transl_structure ~scopes loc ((id, Jkind.Sort.void) :: fields)
+              cc rootpath final_env rem
+          in
+          Llet(Alias, Lambda.layout_void, id, mb.mb_uid,
+               transl_absent_alias_binding
+                 (of_location ~scopes mb.mb_loc) mb.mb_expr,
+               body),
+          repr
       | Tstr_recmodule bindings ->
           let newfields =
             List.filter_map
@@ -988,9 +1038,8 @@ and transl_structure ~scopes loc
               [] ->
                 transl_structure ~scopes loc newfields cc rootpath final_env rem
             | (id, sort) :: ids_with_sorts ->
-                let const_sort = Jkind.Sort.default_for_transl_and_get sort in
                 let lambda_layout =
-                  Typeopt.layout_of_sort (to_location loc) const_sort
+                  layout_of_module_field_sort (to_location loc) sort
                 in
                 let body, repr =
                   rebind_idents (pos + 1) ((id, sort) :: newfields)
@@ -1048,9 +1097,8 @@ and transl_structure ~scopes loc
                   [] -> transl_structure
                           ~scopes loc newfields cc rootpath final_env rem
                 | (id, sort) :: ids_with_sorts ->
-                  let const_sort = Jkind.Sort.default_for_transl_and_get sort in
                   let lambda_layout =
-                    Typeopt.layout_of_sort (to_location loc) const_sort
+                    layout_of_module_field_sort (to_location loc) sort
                   in
                   let body, repr =
                     rebind_idents (pos + 1) ((id, sort) :: newfields)
@@ -1125,11 +1173,12 @@ let _ =
 let scan_used_globals lam =
   let globals = ref Compilation_unit.Set.empty in
   let rec scan lam =
-    Lambda.iter_head_constructor scan lam;
     match lam with
       Lprim ((Pgetglobal (cu, _)), _, _) ->
         globals := Compilation_unit.Set.add cu !globals
-    | _ -> ()
+    | Lprim (Pabsent_module, _, _) -> ()
+    | Lprim (Pchase, [_; target], _) -> scan target
+    | _ -> Lambda.iter_head_constructor scan lam
   in
   scan lam; !globals
 
@@ -1258,6 +1307,7 @@ let module_block_size component_names coercion =
   | Tcoerce_functor _
   | Tcoerce_primitive _
   | Tcoerce_alias _
+  | Tcoerce_absent _
   | Tcoerce_kindtemplate _
   | Tcoerce_invalid -> assert false
 
@@ -1467,9 +1517,12 @@ let transl_toplevel_item ~scopes item =
       let mid = Ident.create_local "include" in
       let mid_duid = Lambda.debug_uid_none in
       let incl_repr = transl_module_representation incl.incl_repr in
+      let absent = absent_alias_idents incl.incl_type in
       let rec set_idents pos = function
         [] ->
           lambda_unit
+      | id :: ids when Ident.Set.mem id absent ->
+          set_idents (pos + 1) ids
       | id :: ids ->
           Lsequence(toploop_setvalue id
                       (Lprim(mod_field pos incl_repr,
@@ -1492,9 +1545,12 @@ let transl_toplevel_item ~scopes item =
           let mid = Ident.create_local "open" in
           let mid_duid = Lambda.debug_uid_none in
           let open_repr = transl_module_representation od.open_items_repr in
+          let absent = absent_alias_idents od.open_bound_items in
           let rec set_idents pos = function
               [] ->
                 lambda_unit
+            | id :: ids when Ident.Set.mem id absent ->
+                set_idents (pos + 1) ids
             | id :: ids ->
                 Lsequence(toploop_setvalue id
                             (Lprim(mod_field pos open_repr,
@@ -1957,7 +2013,7 @@ let transl_functorization compilation_unit
     | Tcoerce_structure { output_repr; _ } ->
         transl_module_representation output_repr
     | Tcoerce_functor _ | Tcoerce_primitive _ | Tcoerce_alias _
-    | Tcoerce_kindtemplate _ | Tcoerce_invalid ->
+    | Tcoerce_absent _ | Tcoerce_kindtemplate _ | Tcoerce_invalid ->
         Misc.fatal_error
           "transl_functorization: unexpected compilation-unit coercion"
   in

@@ -831,7 +831,7 @@ module Make_wrapped(Wrap : Wrap) = struct
       begin match pres with
       | Mp_present ->
         Fixed Jkind_types.Sort.(of_const Const.for_module)
-      | Mp_absent -> Absent_at_runtime
+      | Mp_absent -> Fixed Jkind_types.Sort.void
       end
     | Sig_class _ ->
         Fixed Jkind_types.Sort.(of_const Const.for_class)
@@ -1186,7 +1186,7 @@ let rec bound_value_identifiers = function
   | Sig_value(id, {val_kind = Val_reg _}, _) :: rem ->
       id :: bound_value_identifiers rem
   | Sig_typext(id, _, _, _) :: rem -> id :: bound_value_identifiers rem
-  | Sig_module(id, Mp_present, _, _, _, _) :: rem ->
+  | Sig_module(id, (Mp_present | Mp_absent), _, _, _, _) :: rem ->
       id :: bound_value_identifiers rem
   | Sig_class(id, _, _, _) :: rem -> id :: bound_value_identifiers rem
   | _ :: rem -> bound_value_identifiers rem

@@ -22,6 +22,7 @@ type t0 =
     all_code : Exported_code.raw;
     exported_offsets : Exported_offsets.t;
     used_value_slots : Value_slot.Set.t;
+    absent_modules : (int list * Compilation_unit.Name.t) list;
     table_data : Ids_for_export.Table_data.t
   }
 
@@ -36,7 +37,7 @@ let from_raw ~sections raw =
 let to_raw ~sections t = File_sections.Builder.add sections t
 
 let create_raw ~final_typing_env ~all_code ~exported_offsets ~used_value_slots
-    ~sections =
+    ~absent_modules ~sections =
   let typing_env_exported_ids =
     Flambda2_types.Typing_env.Serializable.ids_for_export final_typing_env
   in
@@ -52,6 +53,7 @@ let create_raw ~final_typing_env ~all_code ~exported_offsets ~used_value_slots
         all_code;
         exported_offsets;
         used_value_slots;
+        absent_modules;
         table_data
       } ]
   in
@@ -177,7 +179,14 @@ let print0 ~sections ~print_typing_env ~print_code ~print_offsets ppf t =
   if print_offsets
   then
     Format.fprintf ppf "@[<hov>Offsets:@ %a@]@;" Exported_offsets.print
-      t.exported_offsets
+      t.exported_offsets;
+  List.iter
+    (fun (path, unit) ->
+      Format.fprintf ppf "@[<hov>Absent module at %s:@ %a@]@;"
+        (String.concat "." (List.map Int.to_string path))
+        (Format_doc.compat Compilation_unit.Name.print)
+        unit)
+    t.absent_modules
 
 let print ~print_typing_env ~print_code ~print_offsets ppf (t, sections) =
   let rec print_rest ppf = function

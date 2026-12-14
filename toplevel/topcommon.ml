@@ -145,16 +145,20 @@ module MakeEvalPrinter (E: EVAL_BASE) = struct
         Misc.fatal_error ("Cannot find address for: " ^ (Path.name path))
 
   let eval_module_path env path =
-    eval_path Env.find_module_address env path
+    eval_path Env.find_module_address env
+      (Env.normalize_module_path None env path)
 
   let eval_value_path env path =
-    eval_path Env.find_value_address env path
+    eval_path Env.find_value_address env
+      (Env.normalize_value_path None env path)
 
   let eval_extension_path env path =
-    eval_path Env.find_constructor_address env path
+    eval_path Env.find_constructor_address env
+      (Env.normalize_value_path None env path)
 
   let eval_class_path env path =
-    eval_path Env.find_class_address env path
+    eval_path Env.find_class_address env
+      (Env.normalize_value_path None env path)
 
 
   module Printer = Genprintval.Make(Obj)(struct

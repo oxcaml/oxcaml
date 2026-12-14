@@ -113,6 +113,7 @@ module Runtime_coercion = struct
     | Transposition of int * int
     | Primitive_coercion of string
     | Alias_coercion of Path.t
+    | Absent_coercion
     | Kindtemplate_coercion
 
   (** We extract a small change from a full coercion. *)
@@ -127,7 +128,8 @@ module Runtime_coercion = struct
           (first_change_under (InArg::path)) arg
           (first_change_under (InBody::path)) res
     | Tcoerce_none -> None
-    | Tcoerce_alias _ | Tcoerce_primitive _ | Tcoerce_kindtemplate _ -> None
+    | Tcoerce_alias _ | Tcoerce_absent _ | Tcoerce_primitive _
+    | Tcoerce_kindtemplate _ -> None
     | Tcoerce_invalid ->
       Misc.fatal_error
         "Includemod_errorprinter.first_change_under: invalid coercion"
@@ -148,6 +150,8 @@ module Runtime_coercion = struct
     | (_, Typedtree.Tcoerce_none) :: q -> first_non_id path (pos + 1) q
     | (_, Typedtree.Tcoerce_alias (_,p,_)) :: _ ->
         Some (List.rev path, Alias_coercion p)
+    | (_, Typedtree.Tcoerce_absent _) :: _ ->
+        Some (List.rev path, Absent_coercion)
     | (_, Typedtree.Tcoerce_primitive p) :: _ ->
         let name = Primitive.byte_name p.pc_desc in
         Some (List.rev path, Primitive_coercion name)
@@ -198,7 +202,7 @@ module Runtime_coercion = struct
   let illegal_permutation ctx_printer env ppf (mty,c) =
     match first_change c with
     | None | Some (_, (Primitive_coercion _ | Alias_coercion _ |
-                       Kindtemplate_coercion)) ->
+                       Absent_coercion | Kindtemplate_coercion)) ->
         (* those kind coercions are not inversible, and raise an error earlier
            when checking for module type equivalence *)
         assert false
@@ -237,6 +241,11 @@ module Runtime_coercion = struct
           "@[The two first-class module types differ by a coercion of@ \
            a module alias %a@ to a module%a.@]"
           (Style.as_inline_code Printtyp.path) path
+          ctx_printer ctx
+    | Absent_coercion ->
+        Fmt.fprintf ppf
+          "@[The two first-class module types differ by a coercion of@ \
+           a module to a module alias%a.@]"
           ctx_printer ctx
     | Kindtemplate_coercion ->
         Fmt.fprintf ppf

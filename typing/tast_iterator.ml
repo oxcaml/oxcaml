@@ -641,6 +641,7 @@ let module_coercion sub = function
   | Tcoerce_primitive {pc_loc; pc_env; _} ->
       sub.location sub pc_loc;
       sub.env sub pc_env
+  | Tcoerce_absent (env, _) -> sub.env sub env
   | Tcoerce_kindtemplate _ -> ()
   | Tcoerce_invalid -> ()
 

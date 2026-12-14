@@ -1028,6 +1028,7 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
               Extension p -> p
             | _ -> raise Not_found
         in
+        let path = Env.normalize_value_path None env path in
         let addr =
           try Env.find_constructor_address ~loc:Location.none path env with
           | Env.Error.In_context

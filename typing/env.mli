@@ -169,9 +169,15 @@ type address_head =
 val address_head : address -> address_head
 
 (* The [find_*_address] functions raise a lookup error at [loc] if forcing the
-   address projects from a module that contains unrepresentable items. *)
+   address projects from a module that contains unrepresentable items. They
+   do not follow module aliases: an alias that is absent at runtime has an
+   address with nothing to read there. *)
 val find_value_address: loc:Location.t -> Path.t -> t -> address
 val find_module_address: loc:Location.t -> Path.t -> t -> address
+
+(* Also the path that the module is an alias of, if it is one. *)
+val find_module_address_and_alias:
+  loc:Location.t -> Path.t -> t -> address * Path.t option
 val find_class_address: loc:Location.t -> Path.t -> t -> address
 val find_constructor_address: loc:Location.t -> Path.t -> t -> address
 

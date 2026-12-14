@@ -1428,6 +1428,16 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
       if new_a == old_a && new_b == old_b
       then args_c, old_args
       else args_c, [new_a; new_b]
+    | Pabsent_module, [_] ->
+      (* The argument is not evaluated. *)
+      [Or_missing.Missing], old_args
+    | Pchase, [alias; old_target] ->
+      (* [alias] is not evaluated. *)
+      let { slv_comptime = target_c; slv_runtime = new_target } =
+        eval_lam ctx env old_target
+      in
+      ( [Or_missing.Missing; target_c],
+        if new_target == old_target then old_args else [alias; new_target] )
     | _ -> eval_list_reverse ctx env old_args
   in
   let one_arg () = match args_c with [arg_c] -> arg_c | _ -> wrong_arity 1 in
@@ -1446,6 +1456,10 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
        { c = cu_static_data ctx cu; r = << (Pgetglobal c) [] >>} *)
     (match old_args with [] -> () | _ -> wrong_arity 0);
     result old_prim (Ctx.cu_static_data ctx ~loc cu)
+  | Pchase -> (
+    match args_c with
+    | [_; target_c] -> result old_prim target_c
+    | _ -> wrong_arity 2)
   | Pmakeblock (n, mut, old_shape, mode) ->
     (* (Pmakeblock) [arg1, .., argn] ~>
        let { c = argn_c; r = argn_r } = eval_lam env argn in
@@ -1621,7 +1635,8 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
     dyn (if new_layout == old_layout then old_prim else Punbox new_layout)
   | Pbytes_to_string | Pbytes_of_string | Pignore
   | Pgetglobal (_, Dynamic)
-  | Pgetpredef _ | Pmakefloatblock _ | Pmakeufloatblock _ | Pmakelazyblock _
+  | Pabsent_module | Pgetpredef _ | Pmakefloatblock _ | Pmakeufloatblock _
+  | Pmakelazyblock _
   | Pfield (_, _, Reads_vary)
   | Pfield_computed _ | Psetfield _ | Psetfield_computed _ | Pfloatfield _
   | Psetfloatfield _ | Psetufloatfield _ | Pufloatfield _
