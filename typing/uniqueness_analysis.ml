@@ -917,7 +917,8 @@ module Overwrites : sig
 
   val print : Format.formatter -> t -> unit
 end = struct
-  type tags =
+  (* [empty] is a unit of [seq], [par] and [choose]. *)
+  type t =
     { overwritten : Tag.Set.t Tag.Map.t;
           (** The keys of the map are the tags of the overwrite. When we learn
               new tags, we can remove keys from this map, that correspond to the
@@ -925,18 +926,12 @@ end = struct
               match them to produce good error messages. It is always sound to
               add elements to this map. *)
       was_mutated : bool
-          (** If a mutation occurs in a branch with no overwriting, we set this
-              flag. It is acceptable for overwrites to occur in a different
-              branch or earlier in the control flow, but it is not okay for an
-              overwrite to happen later in the control flow. *)
+          (** Whether there may be a mutable write. This is dangerous: we might
+              have accepted an overwrite based on the wrong tag. So [seq] and
+              [par] reject an overwrite in one argument if the other argument
+              may mutate. Overwrites in a different branch ([choose]) are fine.
+          *)
     }
-
-  type t =
-    | Tags of tags
-    | Tag_was_mutated
-        (** We have discovered a mutable write. This is dangerous: We might have
-            accepted a overwrite based on the wrong tag. If we detect this
-            state, we reject all overwrites to this cell. *)
 
   type old_tag =
     | Old_tag_unknown
@@ -951,13 +946,12 @@ end = struct
 
   exception Error of error
 
-  let empty = Tags { overwritten = Tag.Map.empty; was_mutated = false }
+  let empty = { overwritten = Tag.Map.empty; was_mutated = false }
 
   let overwrite_tag tag =
-    Tags
-      { overwritten = Tag.Map.singleton tag Tag.Set.empty; was_mutated = false }
+    { overwritten = Tag.Map.singleton tag Tag.Set.empty; was_mutated = false }
 
-  let mutate_tag = Tag_was_mutated
+  let mutate_tag = { overwritten = Tag.Map.empty; was_mutated = true }
 
   (* We union the overwrites and either intersect or union the learned tags.
      The distinction between these two functions only affects error messages.
@@ -969,32 +963,26 @@ end = struct
     Tag.Map.union (fun _ t0 t1 -> Some (Tag.Set.union t0 t1))
 
   let choose t0 t1 =
-    match t0, t1 with
-    | Tags t0, Tags t1 ->
-      Tags
-        { overwritten = union_with_inter_learned t0.overwritten t1.overwritten;
-          was_mutated = t0.was_mutated || t1.was_mutated
-        }
-    | Tags { overwritten }, Tag_was_mutated
-    | Tag_was_mutated, Tags { overwritten } ->
-      Tags { overwritten; was_mutated = true }
-    | Tag_was_mutated, Tag_was_mutated -> Tag_was_mutated
+    { overwritten = union_with_inter_learned t0.overwritten t1.overwritten;
+      was_mutated = t0.was_mutated || t1.was_mutated
+    }
 
   let seq_or_par order t0 t1 =
-    match t0, t1 with
-    | Tag_was_mutated, Tag_was_mutated -> Tag_was_mutated
-    | Tags t0, Tags t1 when (not t0.was_mutated) && not t1.was_mutated ->
-      Tags
-        { overwritten = union_with_union_learned t0.overwritten t1.overwritten;
-          was_mutated = false
-        }
-    | Tags { overwritten }, _ | _, Tags { overwritten } -> (
-      match Tag.Map.choose_opt overwritten with
-      | None -> Tag_was_mutated
-      | Some (t, _) ->
-        raise
-          (Error (Changed_tag { old_tag = Old_tag_mutated order; new_tag = t }))
-      )
+    let check_no_overwrite ~was_mutated overwritten =
+      if was_mutated
+      then
+        match Tag.Map.choose_opt overwritten with
+        | None -> ()
+        | Some (t, _) ->
+          raise
+            (Error
+               (Changed_tag { old_tag = Old_tag_mutated order; new_tag = t }))
+    in
+    check_no_overwrite ~was_mutated:t0.was_mutated t1.overwritten;
+    check_no_overwrite ~was_mutated:t1.was_mutated t0.overwritten;
+    { overwritten = union_with_union_learned t0.overwritten t1.overwritten;
+      was_mutated = t0.was_mutated || t1.was_mutated
+    }
 
   let par t0 t1 = seq_or_par Par t0 t1
 
@@ -1003,55 +991,40 @@ end = struct
   (* This is effectively the set difference [overwrite - learned].
      However, we also store the newly learned tags on the overwrites
      that are not eliminated to give better error messages. *)
-  let match_with_learned_tags newly_learned t =
-    match t with
-    | Tag_was_mutated -> Tag_was_mutated
-    | Tags { overwritten; was_mutated } ->
-      Tags
-        { overwritten =
-            Tag.Map.filter_map
-              (fun tag learned_before ->
-                if Tag.Set.mem tag newly_learned
-                then None
-                else Some (Tag.Set.union learned_before newly_learned))
-              overwritten;
-          was_mutated
-        }
+  let match_with_learned_tags newly_learned { overwritten; was_mutated } =
+    { overwritten =
+        Tag.Map.filter_map
+          (fun tag learned_before ->
+            if Tag.Set.mem tag newly_learned
+            then None
+            else Some (Tag.Set.union learned_before newly_learned))
+          overwritten;
+      was_mutated
+    }
 
   let promote_mutation_to_children t =
-    match t with
-    | Tag_was_mutated -> Tag_was_mutated
-    | Tags { was_mutated } -> if was_mutated then Tag_was_mutated else empty
+    { overwritten = Tag.Map.empty; was_mutated = t.was_mutated }
 
   let remaining_overwritten_as t =
-    match t with
-    | Tags { overwritten } ->
-      Tag.Map.bindings overwritten
-      |> List.map (fun (tag_overwritten, have_learned) ->
-          match Tag.Set.choose_opt have_learned with
-          | None ->
-            Changed_tag { old_tag = Old_tag_unknown; new_tag = tag_overwritten }
-          | Some tag_learned ->
-            Changed_tag
-              { old_tag = Old_tag_was tag_learned; new_tag = tag_overwritten })
-    | Tag_was_mutated -> []
+    Tag.Map.bindings t.overwritten
+    |> List.map (fun (tag_overwritten, have_learned) ->
+        match Tag.Set.choose_opt have_learned with
+        | None ->
+          Changed_tag { old_tag = Old_tag_unknown; new_tag = tag_overwritten }
+        | Some tag_learned ->
+          Changed_tag
+            { old_tag = Old_tag_was tag_learned; new_tag = tag_overwritten })
 
-  let assert_empty t =
-    match t with
-    | Tags { overwritten; was_mutated } ->
-      assert (not was_mutated);
-      assert (Tag.Map.is_empty overwritten)
-    | _ -> assert false
+  let assert_empty { overwritten; was_mutated } =
+    assert (not was_mutated);
+    assert (Tag.Map.is_empty overwritten)
 
-  let print ppf =
+  let print ppf { overwritten; was_mutated } =
     let open Format in
-    function
-    | Tags tag ->
-      fprintf ppf "Tags { overwritten = %a; was_mutated = %a }"
-        (Format.pp_print_list Tag.print)
-        (List.map fst (Tag.Map.bindings tag.overwritten))
-        Format.pp_print_bool tag.was_mutated
-    | Tag_was_mutated -> fprintf ppf "Tag_was_mutated"
+    fprintf ppf "{ overwritten = %a; was_mutated = %a }"
+      (Format.pp_print_list Tag.print)
+      (List.map fst (Tag.Map.bindings overwritten))
+      Format.pp_print_bool was_mutated
 end
 
 module Projection : sig
