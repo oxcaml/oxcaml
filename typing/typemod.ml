@@ -2650,20 +2650,18 @@ and transl_signature ?(interface_toplevel = false) ~md_mode env
   in
   let rec transl_sig env sig_items sig_type = function
     | [] -> List.rev sig_items, List.rev sig_type, env
-    | item :: srem -> begin
-        match transl_sig_item env sig_type item with
-        | exception exn when
-            !Clflags.typing_recovery && Typing_recovery.is_recoverable exn ->
-            transl_sig env sig_items sig_type srem
-        | new_item, new_types, env ->
+    | item :: srem ->
+        Typing_recovery.match_
+          (fun () -> transl_sig_item env sig_type item)
+          ~with_:(fun (new_item, new_types, env) ->
             transl_sig env
               (new_item :: sig_items)
               (List.rev_append new_types sig_type)
-              srem
-      end
+              srem)
+          ~exception_:(fun () -> transl_sig env sig_items sig_type srem)
   in
   Typing_recovery_state.with_saved_types
-    ~save_part:(fun sg -> Cmt_format.Partial_signature sg)
+    ~save_part:Typing_recovery_state.Save_part.signature
     (fun () ->
        Builtin_attributes.warning_scope []
          (fun () ->
@@ -3113,10 +3111,7 @@ let check_recmodule_inclusion env bindings =
     else
       match check depth with
       | result -> Some result
-      | exception (Out_of_memory | Stack_overflow | Sys.Break as exn) ->
-        raise exn
-      (* Fall back to a more exhaustive check on compiler errors. *)
-      | exception _ -> None
+      | exception Error.In_context (_, _, Not_included _) -> None
   in
   (* Attempt depths 1 and 2 first to save on compilation time
      in the successful case. *)
@@ -3303,23 +3298,18 @@ and type_module_maybe_hold_locks ?(alias=false) ~hold_locks ~strengthen
       (fun () -> type_module_aux ~alias ~hold_locks ~strengthen ~funct_body
           anchor env smod)
   in
-  if !Clflags.typing_recovery then
-    Typing_recovery_state.with_saved_types (fun () ->
-        try delayed ()
-        with exn when Typing_recovery.is_recoverable exn  ->
-          { mod_desc = Tmod_structure {
-                str_items = [];
-                str_type = [];
-                str_final_env = env;
-              };
-            mod_type = Mty_signature [];
-            mod_mode = With_regionality.(disallow_right min), None;
-            mod_env = env;
-            mod_attributes =
-              Typing_recovery_state.recovery_attributes smod.pmod_attributes;
-            mod_loc = smod.pmod_loc },
-          Shape.dummy_mod)
-  else delayed ()
+  Typing_recovery_state.try_ delayed ~with_:(fun () ->
+      ( { mod_desc =
+            Tmod_structure
+              { str_items = []; str_type = []; str_final_env = env };
+          mod_type = Mty_signature [];
+          mod_mode = With_regionality.(disallow_right min), None;
+          mod_env = env;
+          mod_attributes =
+            Typing_recovery_state.recovery_attributes smod.pmod_attributes;
+          mod_loc = smod.pmod_loc
+        },
+        Shape.dummy_mod ))
 
 and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
     smod =
@@ -4370,26 +4360,25 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
     match sstr with
     | [] ->
         (List.rev str_acc, List.rev sig_acc, shape_map, env)
-    | item :: srem -> begin
+    | item :: srem ->
         let previous_saved_types = Cmt_format.get_saved_types () in
-        match
-          let r = type_str_item env shape_map item sig_acc_include_functor in
-          Ctype.default_all_ivars_if_toplevel ();
-          r
-        with
-        | desc, sg, shape_map, new_env ->
-          let str =
-            { str_desc = desc; str_loc = item.pstr_loc; str_env = env }
-          in
-          Cmt_format.set_saved_types
-            (Cmt_format.Partial_structure_item str :: previous_saved_types);
-          type_struct new_env shape_map srem (str :: str_acc)
-            (List.rev_append sg sig_acc)
-            (List.rev_append sg sig_acc_include_functor)
-        | exception exn
-          when !Clflags.typing_recovery && Typing_recovery.is_recoverable exn ->
-          type_struct env shape_map srem str_acc sig_acc sig_acc_include_functor
-      end
+        Typing_recovery.match_
+          (fun () ->
+            let r = type_str_item env shape_map item sig_acc_include_functor in
+            Ctype.default_all_ivars_if_toplevel ();
+            r)
+          ~with_:(fun (desc, sg, shape_map, new_env) ->
+            let str =
+              { str_desc = desc; str_loc = item.pstr_loc; str_env = env }
+            in
+            Cmt_format.set_saved_types
+              (Cmt_format.Partial_structure_item str :: previous_saved_types);
+            type_struct new_env shape_map srem (str :: str_acc)
+              (List.rev_append sg sig_acc)
+              (List.rev_append sg sig_acc_include_functor))
+          ~exception_:(fun () ->
+            type_struct env shape_map srem str_acc sig_acc
+              sig_acc_include_functor)
   in
   let delayed () =
     let (items, sg, shape_map, final_env) =
@@ -4399,7 +4388,8 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
     str, sg, md_mode, names, Shape.str shape_map, final_env
   in
   Typing_recovery_state.with_saved_types
-    ~save_part:(fun (str,_,_,_,_, _) -> Cmt_format.Partial_structure str)
+    ~save_part:(fun (str, _, _, _, _, _) ->
+      Typing_recovery_state.Save_part.structure str)
     (fun () ->
        if Option.is_some toplevel then delayed ()
        else Builtin_attributes.warning_scope [] delayed)

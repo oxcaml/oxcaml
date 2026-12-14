@@ -15,6 +15,16 @@
 
 external reraise : exn -> 'a = "%reraise"
 
+module Save_part = struct
+  type 'a t = 'a -> Cmt_format.binary_part
+
+  let expression e = Cmt_format.Partial_expression e
+
+  let signature sg = Cmt_format.Partial_signature sg
+
+  let structure str = Cmt_format.Partial_structure str
+end
+
 let with_saved_types ?save_part f =
   let saved_types = Cmt_format.get_saved_types () in
   Cmt_format.set_saved_types [];
@@ -31,6 +41,10 @@ let with_saved_types ?save_part f =
     Cmt_format.set_saved_types (saved_types' @ saved_types);
     reraise exn
 
+let[@inline] try_ ?save_part f ~with_ =
+  if not !Clflags.typing_recovery
+  then f ()
+  else with_saved_types ?save_part (fun () -> Typing_recovery.try_ f ~with_)
 
 module Saved_parts = struct
   let attribute = Location.mknoloc "ocaml.saved-parts"

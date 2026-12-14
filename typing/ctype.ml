@@ -5874,17 +5874,20 @@ and unify_labeled_list env labeled_tl1 labeled_tl2 =
     labeled_tl1 labeled_tl2
 
 and unify_package uenv lvl1 pack1 lvl2 pack2 =
+  let snap = Btype.snapshot () in
   match
     compare_package (get_env uenv) (unify_list uenv) lvl1 pack1 lvl2 pack2
   with
   | Ok () -> ()
   | Error fm_err ->
-      if not (in_pattern_mode uenv) then
-        raise_for Unify (Errortrace.First_class_module fm_err);
-      List.iter (fun (_n, ty) -> reify uenv ty)
-        (pack1.pack_cstrs @ pack2.pack_cstrs);
+    Btype.backtrack snap;
+    if not (in_pattern_mode uenv) then
+      raise_for Unify (Errortrace.First_class_module fm_err);
+    List.iter (fun (_n, ty) -> reify uenv ty)
+      (pack1.pack_cstrs @ pack2.pack_cstrs);
   | exception Not_found ->
     if not (in_pattern_mode uenv) then raise_unexplained_for Unify;
+    Btype.backtrack snap;
     List.iter (fun (_n, ty) -> reify uenv ty)
         (pack1.pack_cstrs @ pack2.pack_cstrs);
     (* if !generate_equations then List.iter2 (mcomp !env) tl1 tl2 *)

@@ -32,6 +32,15 @@ val log_and_raise : exn -> 'a
     otherwise raises it. *)
 val log_or_raise : exn -> unit
 
+(** [try_ f ~with_] runs [f ()] and under [-typing-recovery], a recoverable
+    error (see {!register_recoverable}) escaping f is replaced by [with_ ()]. *)
+val try_ : (unit -> 'a) -> with_:(unit -> 'a) -> 'a
+
+(** [match_ f ~with_ ~exception_] runs [f ()], passing its result to [with_].
+    Like [try_], recoverable errors raised by [f] are caught and handled by
+    [exception_ ()]. *)
+val match_ : (unit -> 'a) -> with_:('a -> 'b) -> exception_:(unit -> 'b) -> 'b
+
 (** [monitor body ~with_] is [Scheduler.Monitor.try_ body], where [with_ e]
     returns the user-facing error that [e] should become, if any. That error
     is logged in the error context current when [monitor] is called, even
