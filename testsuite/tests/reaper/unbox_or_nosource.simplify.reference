@@ -113,23 +113,21 @@ let code inline(never) loopify(never) size(48) newer_version_of(test_4)
                 apply &my_alloc_region full_apply (b, x) -> ret))
 in
 let $test_25 = closure test_4_1 @test &toplevel in
+let $. = Block 0 () in
 (let Popaque = %opaque (1) in
  apply direct(test_4_1 &toplevel)
-   ($test_25 : _ -> imm tagged) (Popaque, 3) -> k2
-   where k2 (param : imm tagged) =
-     goto k1)
-  where k1 =
+   ($test_25 : _ -> imm tagged) (Popaque, 3) -> k1
+   where k1 (param : imm tagged) =
+     goto k)
+  where k =
     ((let Popaque = %opaque (0) in
       apply direct(test_4_1 &toplevel)
-        ($test_25 : _ -> imm tagged) (Popaque, 5) -> k2
-        where k2 (param : imm tagged) =
-          goto k1)
-       where k1 =
+        ($test_25 : _ -> imm tagged) (Popaque, 5) -> k1
+        where k1 (param : imm tagged) =
+          goto k)
+       where k =
          let Popaque = %opaque (1) in
          (apply direct(test_4_1 &toplevel)
-            ($test_25 : _ -> imm tagged) (Popaque, 7) -> k1
-            where k1 (param : imm tagged) =
-              goto k))
-  where k =
-    let $. = Block 0 () in
-    goto ret ($.)
+            ($test_25 : _ -> imm tagged) (Popaque, 7) -> k
+            where k (param : imm tagged) =
+              goto ret ($.)))
