@@ -158,10 +158,12 @@ let run :
   let buckets : Cfg.basic_block list Int.Tbl.t =
     Int.Tbl.create (Label.Tbl.length cfg.blocks)
   in
-  Cfg.iter_blocks cfg ~f:(fun label block ->
+  Cfg_with_layout.iter_blocks cfg_with_layout ~f:(fun block ->
       (* CR-soon xclerc for xclerc: can the trap handler restriction be
          lifted? *)
-      if (not block.is_trap_handler) && not (Label.equal label cfg.entry_label)
+      if
+        (not block.is_trap_handler)
+        && not (Label.equal block.start cfg.entry_label)
       then begin
         let block_hash = Cfg_quick_hash.basic_block block in
         let curr =
