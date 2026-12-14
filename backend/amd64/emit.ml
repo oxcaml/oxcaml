@@ -3285,6 +3285,7 @@ let fundecl fundecl =
     !frame_required && (not !cfi_frame)
     && not (List.is_empty !call_gc_sites && List.is_empty !local_realloc_sites)
   then (
+    keep_cfa_of_return_address ();
     D.cfi_def_cfa_offset ~bytes:(frame_size ());
     cfi_frame := true);
   List.iter emit_call_gc !call_gc_sites;
