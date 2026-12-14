@@ -225,6 +225,20 @@ ocamlc.byte;
     check-ocamlc.byte-output;
   }
   {
+    (* Type-checking N looks Y up in the load path, in vain, which does not
+       prevent y.cmi from being loaded from the recorded location then. *)
+    flags = "-I libx -I libz -nocwd";
+    module = "libx/n.ml";
+    setup-ocamlc.byte-build-env;
+    ocamlc.byte;
+    program = "-null-crc libx/n.cmi";
+    output = "n.objinfo.output";
+    ocamlobjinfo;
+    reference =
+      "${test_source_directory}/pending_objinfo_resolved_after_lookup.reference";
+    check-program-output;
+  }
+  {
     (* Under -ignore-persistent-deps, M looks y.cmi up in the load path
        instead, and checks the one it finds there in the same way. *)
     flags = "-ignore-persistent-deps -I libx -I libz -H liby -nocwd";
