@@ -688,7 +688,8 @@ let rec normalize_type_path ?(cache=false) env p =
         && List.for_all2 eq_type params tyl
         then normalize_type_path ~cache env p1
         else if cache || List.length params <= List.length tyl
-             || not (uniq (List.map get_id tyl)) then (p, Id)
+             || not (uniq (List.map get_id tyl))
+        then (Env.normalize_type_path None env p, Id)
         else
           let l1 = List.map (index params) tyl in
           let (p2, s2) = normalize_type_path ~cache env p1 in
