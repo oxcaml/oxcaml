@@ -1008,7 +1008,6 @@ let maybe_pmod_constraint mode expr =
 %token BEGIN                  "begin"
 %token BORROW                 "borrow_"
 %token <char> CHAR            "'a'" (* just an example *)
-%token <char> HASH_CHAR       "#'a'" (* just an example *)
 %token CLASS                  "class"
 %token COLON                  ":"
 %token COLONCOLON             "::"
@@ -1230,7 +1229,7 @@ The precedences must be listed from low to high.
           LBRACKETPERCENT QUOTED_STRING_EXPR
           METAOCAML_BRACKET_OPEN METAOCAML_ESCAPE
           /* OxCaml additions: */
-          HASH_CHAR HASH_FLOAT HASH_INT
+          HASH_FLOAT HASH_INT
           LBRACKETCOLON LESSLBRACKET DOLLAR
           HASHLBRACE HASHLPAREN UNDERSCORE
           HASHFALSE HASHTRUE
@@ -5267,7 +5266,6 @@ unboxed_constant:
   | HASH_INT          { mkconst ~loc:$sloc
                           (unboxed_int $sloc $sloc Positive $1) }
   | HASH_FLOAT        { mkconst ~loc:$sloc (unboxed_float Positive $1) }
-  | HASH_CHAR         { mkconst ~loc:$sloc (Pconst_untagged_char $1) }
 ;
 constant:
     value_constant    { $1 }

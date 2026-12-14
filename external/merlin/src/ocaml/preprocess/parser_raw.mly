@@ -1117,7 +1117,6 @@ let merloc startpos ?endpos x =
 %token BEGIN [@symbol "begin"]
 %token BORROW [@symbol "borrow_"]
 %token <char> CHAR [@cost 2] [@recovery '_']
-%token <char> HASH_CHAR [@cost 2] [@recovery '_']
 %token CLASS [@symbol "class"]
 %token COLON [@symbol ":"]
 %token COLONCOLON [@symbol "::"]
@@ -1345,7 +1344,7 @@ The precedences must be listed from low to high.
           LBRACKETPERCENT QUOTED_STRING_EXPR
           METAOCAML_BRACKET_OPEN METAOCAML_ESCAPE
           /* OxCaml additions: */
-          HASH_CHAR HASH_FLOAT HASH_INT
+          HASH_FLOAT HASH_INT
           LBRACKETCOLON LESSLBRACKET DOLLAR
           HASHLBRACE HASHLPAREN UNDERSCORE
           HASHFALSE HASHTRUE
@@ -5460,7 +5459,6 @@ unboxed_constant:
   | HASH_INT          { mkconst ~loc:$sloc
                           (unboxed_int $sloc $sloc Positive $1) }
   | HASH_FLOAT        { mkconst ~loc:$sloc (unboxed_float Positive $1) }
-  | HASH_CHAR         { mkconst ~loc:$sloc (Pconst_untagged_char $1) }
 ;
 constant:
     value_constant    { $1 }

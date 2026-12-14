@@ -555,18 +555,6 @@ let produce_and_backtrack lexbuf token back =
   lexbuf.lex_curr_p <- { curpos with pos_cnum = curpos.pos_cnum - back };
   return token
 
-let char ~maybe_hash lit =
-  match maybe_hash with
-  | "#" -> HASH_CHAR (lit)
-  | "" -> CHAR (lit)
-  | unexpected -> fatal_error ("expected # or empty string: " ^ unexpected)
-
-let skip_hash ~maybe_hash =
-  match maybe_hash with
-  | "#" -> 1
-  | "" -> 0
-  | unexpected -> fatal_error ("expected # or empty string: " ^ unexpected)
-
 (* Error report *)
 
 open Format_doc
@@ -846,30 +834,21 @@ rule token state = parse
         >>= fun (str, loc) ->
         let idloc = compute_quoted_string_idloc orig_loc 3 id in
         return (QUOTED_STRING_ITEM (id, idloc, str, loc, Some delim)) }
-  | ('#'? as maybe_hash)
-    "\'" newline "\'"
+  | "\'" newline "\'"
     { update_loc lexbuf None 1 false 1;
       (* newline is ('\013'* '\010') *)
-      return (char ~maybe_hash '\n') }
-  | ('#'? as maybe_hash)
-    "\'" ([^ '\\' '\'' '\010' '\013'] as c) "\'"
-    { return (char ~maybe_hash c) }
-  | ('#'? as maybe_hash)
-    "\'\\" (['\\' '\'' '\"' 'n' 't' 'b' 'r' ' '] as c) "\'"
-    { return (char ~maybe_hash (char_for_backslash c)) }
-  | ('#'? as maybe_hash)
-    "\'\\" 'o' ['0'-'3'] ['0'-'7'] ['0'-'7'] "\'"
-    { char_for_octal_code state lexbuf (3 + skip_hash ~maybe_hash)
-      >>= fun c -> return (char ~maybe_hash c) }
-  | ('#'? as maybe_hash)
-    "\'\\" ['0'-'9'] ['0'-'9'] ['0'-'9'] "\'"
-    { char_for_decimal_code state lexbuf (2 + skip_hash ~maybe_hash)
-      >>= fun c -> return (char ~maybe_hash c) }
-  | ('#'? as maybe_hash)
-    "\'\\" 'x' ['0'-'9' 'a'-'f' 'A'-'F'] ['0'-'9' 'a'-'f' 'A'-'F'] "\'"
-    { return (char ~maybe_hash
-              (char_for_hexadecimal_code lexbuf (3 + skip_hash ~maybe_hash))) }
-  | '#'? "\'" ("\\" [^ '#'] as esc)
+      return (CHAR '\n') }
+  | "\'" ([^ '\\' '\'' '\010' '\013'] as c) "\'"
+    { return (CHAR c) }
+  | "\'\\" (['\\' '\'' '\"' 'n' 't' 'b' 'r' ' '] as c) "\'"
+    { return (CHAR (char_for_backslash c)) }
+  | "\'\\" 'o' ['0'-'3'] ['0'-'7'] ['0'-'7'] "\'"
+    { char_for_octal_code state lexbuf 3 >>= fun c -> return (CHAR c) }
+  | "\'\\" ['0'-'9'] ['0'-'9'] ['0'-'9'] "\'"
+    { char_for_decimal_code state lexbuf 2 >>= fun c -> return (CHAR c) }
+  | "\'\\" 'x' ['0'-'9' 'a'-'f' 'A'-'F'] ['0'-'9' 'a'-'f' 'A'-'F'] "\'"
+    { return (CHAR (char_for_hexadecimal_code lexbuf 3)) }
+  | "\'" ("\\" [^ '#'] as esc)
       { fail lexbuf (Illegal_escape (esc, None)) }
   | "(*"
       { let start_loc = Location.curr lexbuf in
