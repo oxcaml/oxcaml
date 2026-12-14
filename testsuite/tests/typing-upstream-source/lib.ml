@@ -60,6 +60,8 @@ end
 
 module Zero = struct
   let[@zero_alloc] no_alloc (_ @ local) = succ
+
+  let[@zero_alloc] len (s @ local) = length s
 end
 
 let wide (acc @ local)

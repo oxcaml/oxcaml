@@ -4555,7 +4555,12 @@ let rec upstream_source_erase_modtype env mty =
                  vd.val_kind, Upstream_source.eta env vd ~use:Erased_type_only
                with
                | Val_prim _, Some { labels = [] | [ _ ]; _ } | _, None -> vd
-               | val_kind, Some { erased_type; labels = _ } ->
+               | _, Some { erased_type; labels = [] | [ _ ] } ->
+                 (* A value matches the erased type of one arrow as it is,
+                    without a wrapper, so it keeps its [zero_alloc]
+                    guarantee. *)
+                 { vd with val_type = erased_type }
+               | val_kind, Some { erased_type; labels = _ :: _ :: _ } ->
                  let val_kind =
                    match val_kind with
                    | Val_prim _ ->
@@ -4567,7 +4572,8 @@ let rec upstream_source_erase_modtype env mty =
                    | Val_anc _ ->
                      val_kind
                  in
-                 (* The expansion allocates when it is partially applied. *)
+                 (* The value matches the erased type through a wrapper, which
+                    allocates when it is partially applied. *)
                  { vd with
                    val_type = erased_type;
                    val_kind;

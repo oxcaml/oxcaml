@@ -219,9 +219,42 @@ Error: This value is "contended"
        However, the highlighted expression is expected to be "uncontended".
 |}]
 
+(* This also rejects code that the eta-expansion written by hand,
+   [let ignore_first _ acc s = Lib.sink.write acc s], makes correct. *)
+
+module Sound : sig
+  val ignore_first : int -> Lib.acc -> string -> unit
+end = struct
+  let ignore_first (_ : int) = Lib.sink.write
+end
+[%%expect{|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let ignore_first (_ : int) = Lib.sink.write
+5 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig
+           val ignore_first :
+             int -> Lib.acc @ local -> string @ local -> unit
+         end
+       is not included in
+         sig val ignore_first : int -> Lib.acc -> string -> unit end
+       Values do not match:
+         val ignore_first : int -> Lib.acc @ local -> string @ local -> unit
+       is not included in
+         val ignore_first : int -> Lib.acc -> string -> unit
+       The type "int -> Lib.acc @ local -> string @ local -> unit"
+       is not compatible with the type "int -> Lib.acc -> string -> unit"
+       Type "Lib.acc @ local -> string @ local -> unit"
+       is not compatible with type "Lib.acc -> string -> unit"
+       The return mode was expected to be "global" but is "local"
+|}]
+
 (* The wrapper allocates when it is partially applied, so it does not stand
    for a value that must not allocate, and [module type of] drops the
-   guarantee of a value that it gives the type of its expansion. *)
+   guarantee of a value that needs the wrapper. A value with one erased arrow
+   does not need it: [len] keeps its guarantee. *)
 
 module Z : sig
   val no_alloc : string -> int -> int [@@zero_alloc arity 1]
@@ -234,6 +267,7 @@ Error: Signature mismatch:
        Modules do not match:
          sig
            val no_alloc : string @ local -> int -> int [@@zero_alloc arity 1]
+           val len : string @ local -> int [@@zero_alloc]
          end
        is not included in
          sig val no_alloc : string -> int -> int [@@zero_alloc arity 1] end
@@ -248,8 +282,14 @@ Error: Signature mismatch:
 |}]
 
 module type Zero = module type of Lib.Zero
+module Kept : Zero = Lib.Zero
 [%%expect{|
-module type Zero = sig val no_alloc : string -> int -> int end
+module type Zero =
+  sig
+    val no_alloc : string -> int -> int
+    val len : string -> int [@@zero_alloc]
+  end
+module Kept : Zero
 |}]
 
 (* A layout-polymorphic value is not coerced, and [module type of] leaves it
@@ -322,7 +362,7 @@ Error: Signature mismatch:
        The type "Lib.acc -> string -> unit" is not compatible with the type
          "Lib.acc @ local -> string -> unit"
        The argument mode was expected to be "global" but is "local"
-       File "lib.mli", line 97, characters 2-44: Expected declaration
+       File "lib.mli", line 99, characters 2-44: Expected declaration
 |}]
 
 (* An alert on an included value is reported where the value is used. *)

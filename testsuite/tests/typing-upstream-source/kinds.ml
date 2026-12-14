@@ -102,7 +102,7 @@ Error: Signature mismatch:
        The layout of 'a is any.
        But the layout of 'a must be a value layout
          because of the definition of t at line 2, characters 2-22.
-       File "lib.mli", line 107, characters 2-19: Expected declaration
+       File "lib.mli", line 109, characters 2-19: Expected declaration
 |}]
 
 module Phantom : Lib.Phantom = struct
@@ -126,7 +126,7 @@ Error: Signature mismatch:
        The layout of 'a is float64.
        But the layout of 'a must be a value layout
          because of the definition of t at line 2, characters 2-17.
-       File "lib.mli", line 111, characters 2-29: Expected declaration
+       File "lib.mli", line 113, characters 2-29: Expected declaration
 |}]
 
 (* [$] is an operator. *)

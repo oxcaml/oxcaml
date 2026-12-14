@@ -55,6 +55,8 @@ end
 
 module Zero : sig
   val no_alloc : string @ local -> int -> int [@@zero_alloc arity 1]
+
+  val len : string @ local -> int [@@zero_alloc]
 end
 
 (* 129 parameters, more than a function takes in native code. *)

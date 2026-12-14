@@ -7626,9 +7626,9 @@ let add_zero_alloc_attribute expr attributes =
   | _ -> expr
 
 (* [-upstream-source]. The eta-expansion (see [Upstream_source.eta]) to type
-   in place of the identifier [lid], which is applied to arguments with the
-   labels [applied_args]. An identifier applied to exactly the arguments of
-   its expansion, in any order, is left alone. *)
+   in place of the identifier [lid], which is applied to [applied_args]. An
+   identifier applied to exactly the arguments of its expansion, in any order,
+   is left alone. *)
 let upstream_source_eta env (lid : Longident.t loc) ~loc ~attrs ~applied_args =
   let parsetree_label : Types.arg_label -> Parsetree.arg_label option =
     function
@@ -7656,7 +7656,9 @@ let upstream_source_eta env (lid : Longident.t loc) ~loc ~attrs ~applied_args =
   in
   match labels with
   | Some labels
-    when not (List.equal String.equal (names labels) (names applied_args)) ->
+    when not
+           (List.equal String.equal (names labels)
+              (names (List.map fst applied_args))) ->
     let loc = Location.ghostify loc in
     let params, args =
       List.mapi
@@ -8479,15 +8481,12 @@ and type_expect_
         match sfunct.pexp_desc with
         | Pexp_apply (sfunct, args) ->
            let args = args @ extra_args in
-           type_sfunct ~applied_args:(List.map fst args) sfunct, args
+           type_sfunct ~applied_args:args sfunct, args
         | _ ->
-           type_sfunct ~applied_args:(List.map fst extra_args) sfunct,
-           extra_args
+           type_sfunct ~applied_args:extra_args sfunct, extra_args
       in
       let (rt, funct), sargs =
-        let rt, funct =
-          type_sfunct ~applied_args:(List.map fst sargs) sfunct
-        in
+        let rt, funct = type_sfunct ~applied_args:sargs sfunct in
         match funct.exp_desc, sargs with
         | Texp_ident { desc = {val_kind = Val_prim {prim_name = "%revapply"};
                                val_type};
