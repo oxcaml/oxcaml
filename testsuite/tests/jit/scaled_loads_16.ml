@@ -1,7 +1,10 @@
 (* TEST
- flags = "-I +compiler-libs -I +unix -I +dynlink -I +ocaml-jit -linkall -w -58";
+ flags = "-I ${ocamlsrcdir}/stdlib/compiler-libs \
+          -I ${ocamlsrcdir}/stdlib/unix -I ${ocamlsrcdir}/stdlib/dynlink \
+          -I ${ocamlsrcdir}/stdlib/ocaml-jit -linkall -w -58";
  libraries = "unix dynlink ocamlcommon ocamlfrontend ocamloptcomp";
  libraries += " ocamlopttoplevel jit";
+ set OCAMLLIB = "${ocamlsrcdir}/stdlib";
  arch_arm64;
  native;
 *)
@@ -11,7 +14,8 @@
    emit this read for the JIT.
 
    Warning 58 is disabled because the [.cmx] files of some modules of the
-   libraries are not installed. *)
+   libraries are not installed. scaled_loads.ml explains how the directories
+   of the libraries are named and why OCAMLLIB is set. *)
 
 let phrases =
   {|
