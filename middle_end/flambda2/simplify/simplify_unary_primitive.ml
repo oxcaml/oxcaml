@@ -73,7 +73,9 @@ let simplify_project_value_slot function_slot value_slot ~min_name_mode dacc
         if Coercion.is_id (Simple.coercion simple)
         then simple
         else
-          let _ty, simple = S.simplify_simple dacc simple ~min_name_mode in
+          let _ty, simple =
+            S.simplify_simple (DA.typing_env dacc) simple ~min_name_mode
+          in
           simple
       in
       let dacc =
