@@ -44,6 +44,7 @@ type pinpoint_desc =
   | Class  (** A class declaration *)
   | Object  (** An object declaration *)
   | Loop  (** A loop *)
+  | Probe  (** A probe handler *)
   | Letop  (** A let op expression *)
   | Cases_result  (** The result of cases *)
   | Pattern  (** A pattern *)
