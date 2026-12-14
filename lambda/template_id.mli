@@ -28,7 +28,9 @@
 (** Identifiers of the templates registered by slambda evaluation. *)
 type t
 
-val create : owner:Compilation_unit.t option -> name:string option -> t
+(** Create a termplate identifier for the current unit as defined by
+    [Current_unit.get_cu]. *)
+val create : name:string option -> t
 
 (** The compilation unit whose code defines the template, i.e. the one that was
     being compiled when slambda evaluated its definition. *)

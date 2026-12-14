@@ -1714,7 +1714,7 @@ and eval_template ?name ctx env template =
              ~loc ~mode ~ret_mode
           |> lfunction_with_yielding yielding)
   in
-  let clo_id = Template_id.create ~owner:(Current_unit.get_cu ()) ~name in
+  let clo_id = Template_id.create ~name in
   Template_store.add (Ctx.store ctx)
     { clo_id; clo_template = template; clo_runtime_env; clo_env };
   { slv_comptime = Present (Vclosure clo_id);
