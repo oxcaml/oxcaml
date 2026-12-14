@@ -253,12 +253,14 @@ let frame_at_labels : bool Label.Tbl.t = Label.Tbl.create 16
    allocated frame. *)
 let cfi_frame = ref false
 
-(* Whether the last instruction emitted is a call to the runtime. The functions
-   of the runtime that OCaml code calls, such as [caml_raise_exn] and
-   [caml_c_call], are marked as signal frames: the unwinder then looks up the
-   return address as it is, and not the address before it. A change of the CFA
-   right after such a call means that it does not return; its return address
-   must keep the CFA of the call. *)
+(* Whether the last instruction emitted is a call whose return address an
+   unwinder may look up as it is, and not the address before it. It does so for
+   a return address that it finds with the rules of a function marked as a
+   signal frame, such as [caml_raise_exn] and [caml_c_call]. An OCaml function
+   can end with a tail call to a function so marked ([caml_runstack]), which
+   then has the return address of its caller, so calls to OCaml functions count
+   too. When the CFA changes right after such a call, which then normally does
+   not return, its return address must keep the CFA of the call. *)
 let call_precedes = ref false
 
 let frame_size () =
@@ -3031,12 +3033,11 @@ let rec emit_all ~first ~fallthrough i =
     | Lraise (Raise_regular | Raise_reraise) ->
       (* A [nop] follows the call when it ends the function. *)
       call_precedes := not last
-    | Lcall_op (Lcall_imm { func }) ->
-      call_precedes := String.starts_with ~prefix:"caml_" func.sym_name
+    | Lcall_op (Lcall_ind | Lcall_imm _) -> call_precedes := true
     | Llabel_for_dwarf _ | Ladjust_stack_offset _ | Lepilogue_close -> ()
     | Lprologue | Lepilogue_open | Lend | Lreloadretaddr | Lreturn | Lentertrap
     | Lpoptrap _ | Lop _
-    | Lcall_op (Lcall_ind | Ltailcall_ind | Ltailcall_imm _ | Lprobe _)
+    | Lcall_op (Ltailcall_ind | Ltailcall_imm _ | Lprobe _)
     | Llabel_for_jump_target _ | Lbranch _ | Lcondbranch _ | Lcondbranch3 _
     | Lswitch _ | Lpushtrap _
     | Lraise Raise_notrace
