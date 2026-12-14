@@ -150,8 +150,14 @@ $ export BUILD_OCAMLPARAM=<build_ocamlparam> OCAMLPARAM=<ocamlparam> USE_RUNTIME
 $ make compiler
 $ OCAMLRUNPARAM=<ocamlrunparam> make runtest
 $ OCAMLRUNPARAM=<ocamlrunparam> make runtest-upstream
+$ make test-in-prefix-no-rebuild
 $ make minimizer
 ```
+
+After `make runtest-upstream`, a job also copies the installation and checks
+that the `ocamlc.byte` of each copy, run by the `ocamlrun` of the other,
+reports its own library directory: see the step "Check compilers use their
+own libdir under another runtime".
 
 A key that the entry does not set contributes nothing, and its variable is
 empty in the job. `BUILD_OCAMLPARAM` is the `OCAMLPARAM` that the compiler
