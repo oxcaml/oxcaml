@@ -171,7 +171,7 @@ let simplify_apply_cont dacc apply_cont ~down_to_up =
   in
   let dacc =
     let record_args_for_data_flow data_flow =
-      Flow.Acc.add_apply_cont_args
+      Flow.Acc.add_apply_cont_args ~is_switch_arm:false
         (AC.continuation apply_cont)
         ~rewrite_id args data_flow
     in
