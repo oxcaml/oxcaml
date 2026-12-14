@@ -1982,8 +1982,7 @@ let shallow_iter ~tail ~non_tail:f = function
   | Linstantiate {ap_func = fn; ap_args = args} ->
       f fn; List.iter f args
   | Lcode ({code_fun}, body) ->
-      tail body;
-      f (Lfunction code_fun)
+    f (Lfunction code_fun); tail body
 
 let iter_head_constructor f l =
   shallow_iter ~tail:f ~non_tail:f l

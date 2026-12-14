@@ -408,7 +408,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
     ->
     Let
       { id = code_name;
-        arg = Pseudo_event (Function (comp_fun code_fun), code_fun.loc);
+        arg = comp_expr (Lambda.Lfunction code_fun);
         body = comp_expr body
       }
   | Lletrec (decl, body) ->
