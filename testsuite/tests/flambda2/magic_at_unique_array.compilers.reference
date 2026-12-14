@@ -1,0 +1,45 @@
+(data global "camlMagic_at_unique_array__gc_roots": int 0)
+(data
+ int 2816
+ global "camlMagic_at_unique_array":
+ addr G:"camlMagic_at_unique_array__store_2"
+ addr G:"camlMagic_at_unique_array__load_3")
+(data
+ int 3063
+ global "camlMagic_at_unique_array__load_3":
+ addr G:"camlMagic_at_unique_array__load_1_3_code"
+ int 108086391056891909)
+(data
+ int 4087
+ global "camlMagic_at_unique_array__store_2":
+ addr G:"caml_curry2"
+ int 180143985094819847
+ addr G:"camlMagic_at_unique_array__store_0_2_code")
+(data
+ int 2816
+ global "camlMagic_at_unique_array__block_1":
+ addr G:"caml_exn_Invalid_argument"
+ addr G:"camlMagic_at_unique_array__string_0")
+(data
+ int 4092
+ global "camlMagic_at_unique_array__string_0":
+ string "index out of bounds"
+ skip 4
+ byte 4)
+(function camlMagic_at_unique_array__store_0_2_code (a/0: val s/0: val) : int
+ (if[likely] (<u 1 (>>u (<< (load_mut int (+a a/0 -8)) 8) 17))
+   (let Parraysets/0 (seq (extcall "caml_modify_local" a/0 0 s/0 ->unit) 1)
+     1)
+   (raise_notrace G:"camlMagic_at_unique_array__block_1":static_block)) )
+
+(function camlMagic_at_unique_array__load_1_3_code (a/1: val) : val
+ (if[likely] (<u 1 (>>u (<< (load_mut int (+a a/1 -8)) 8) 17))
+   (load_mut val a/1)
+   (raise_notrace G:"camlMagic_at_unique_array__block_1":static_block)) )
+
+(function no_cse reduce_code_size linscan camlMagic_at_unique_array__entry
+     () : val
+ (catch (exit 4 G:"camlMagic_at_unique_array":static_block) with(4
+   *ret*/0: val) 1) )
+
+(data)
