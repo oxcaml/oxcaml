@@ -595,23 +595,17 @@ let _ : float32 = 42.
 - : float32 = 42.s
 |}]
 
-let _ = [| #1.s; 2.; 3. |]
+let f : ('a : float32). 'a -> 'a -> unit = fun _ _ -> ()
+let () = f #1.s 2.
 [%%expect{|
-- : float32_u array = [|<abstr>; <abstr>; <abstr>|]
+val f : ('a : float32). 'a -> 'a -> unit = <fun>
 |}, Principal{|
-Line 1, characters 17-19:
-1 | let _ = [| #1.s; 2.; 3. |]
-                     ^^
+val f : ('a : float32). 'a -> 'a -> unit = <fun>
+Line 2, characters 16-18:
+2 | let () = f #1.s 2.
+                    ^^
 Warning 18 [not-principal]: this type-based float literal disambiguation is
   not principal.
-
-Line 1, characters 21-23:
-1 | let _ = [| #1.s; 2.; 3. |]
-                         ^^
-Warning 18 [not-principal]: this type-based float literal disambiguation is
-  not principal.
-
-- : float32_u array = [|<abstr>; <abstr>; <abstr>|]
 |}]
 
 (* extra testing to make sure unsigned literals are parsed correctly *)
