@@ -145,10 +145,15 @@ val alloc_infix_header : int -> Debuginfo.t -> expression
 (** The given OCaml integer, as a [Val] *)
 val int_const : Debuginfo.t -> int -> expression
 
-(** Casts between the types of words: see [Cmm.Cword_cast]. *)
+(** Casts between the types of words: see [Cmm.Cword_cast].
+
+    In the casts and the arithmetical operations below, a [Naked_int] is a whole
+    word, a [Naked_int Int64]. A [Naked_int] narrower than a word is the result
+    of a bare narrow [Cload] and of nothing else here: [load] extends it, and
+    code that builds a [Cload] by hand extends it with [Cmm.Cextend_int]. *)
 
 (** The bits of a [Val], [Out_of_heap_data_pointer], [Addr] or [Code_pointer],
-    as a [Naked_int]. The argument may already be a [Naked_int]. *)
+    as a [Naked_int]. The argument may already be a whole-word [Naked_int]. *)
 val as_naked_int : dbg:Debuginfo.t -> expression -> expression
 
 (** A [Naked_int] whose bits are those of a value of the given class, as a
@@ -164,7 +169,7 @@ val naked_int_as_tagged_int : dbg:Debuginfo.t -> expression -> expression
 val naked_int_as_out_of_heap_data_pointer :
   dbg:Debuginfo.t -> expression -> expression
 
-(** Arithmetical operations on [Naked_int]s *)
+(** Arithmetical operations on whole-word [Naked_int]s *)
 val add_int : expression -> expression -> Debuginfo.t -> expression
 
 val sub_int : expression -> expression -> Debuginfo.t -> expression
@@ -300,9 +305,6 @@ val unbox_mask : Debuginfo.t -> expression -> expression
 val return_unit : Debuginfo.t -> expression -> expression
 
 (** Blocks *)
-
-(** Non-atomic load of a mutable field *)
-val mk_load_mut : memory_chunk -> operation
 
 (** [strided_field_address ptr ~index ~stride dbg] returns an expression for the
     address of the [index]th field of the block pointed to by [ptr]. The field
@@ -535,11 +537,14 @@ val ignore_low_bit_int : expression -> expression
 val low_bits : bits:int -> dbg:Debuginfo.t -> expression -> expression
 
 (** sign-extend a given integer expression from [bits] bits to an entire
-    register *)
+    register. The expression is a whole word, a [Naked_int Int64]: the function
+    extends its low [bits] bits. It is not for a [Naked_int] narrower than a
+    word, the result of a bare narrow [Cload]. That is extended with
+    [Cextend_int], which [load] adds. *)
 val sign_extend : bits:int -> dbg:Debuginfo.t -> expression -> expression
 
 (** zero-extend a given integer expression from [bits] bits to an entire
-    register *)
+    register. Like [sign_extend], it takes a whole word. *)
 val zero_extend : bits:int -> dbg:Debuginfo.t -> expression -> expression
 
 (** Box a given integer, without sharing of constants *)
@@ -1100,6 +1105,10 @@ val probe :
   args:expression list ->
   expression
 
+(** [load ~dbg memory_chunk mutability ~addr] loads from [addr]. The result of a
+    load of an integer chunk narrower than a word is extended to a whole word as
+    the chunk says, with [Cmm.Cextend_int], so the result is never a [Naked_int]
+    narrower than a word. *)
 val load :
   dbg:Debuginfo.t ->
   memory_chunk ->
