@@ -195,7 +195,9 @@ let rec apply_coercion loc strict restr arg =
    [Llet]-bound [Lfunction] takes its binder's name in [Lambda_to_flambda]).
    A functor's wrapper is also given a scope naming the functor and a
    [coerce] marker, telling it from the functor's own body, and a coerced
-   submodule's fields are named under the submodule's scope. *)
+   submodule's fields are named under the submodule's scope. All of this is
+   only done in the structured name-mangling scheme: in the flat scheme the
+   block is built from the coerced fields as they are. *)
 and coerced_block loc ~strict ~field_loc ~output_names output_repr pos_cc_list
     get_field =
   let names =
@@ -225,12 +227,13 @@ and coerced_block loc ~strict ~field_loc ~output_names output_repr pos_cc_list
       Llet(str, kind, id, duid, e, bind_wrapper name body)
     | lam -> lam
   in
+  let scheme = Compilation_unit.name_mangling_scheme_for_current_unit () in
   let field (pos, cc) name =
     let loc = field_loc cc in
     let name, loc =
-      match strip_alias cc, name with
-      | Tcoerce_primitive { pc_name; _ }, _ -> Some pc_name, loc
-      | Tcoerce_functor _, Some name ->
+      match scheme, strip_alias cc, name with
+      | Structured, Tcoerce_primitive { pc_name; _ }, _ -> Some pc_name, loc
+      | Structured, Tcoerce_functor _, Some name ->
         let enter scopes =
           let scopes =
             enter_value_definition ~scopes
@@ -240,13 +243,15 @@ and coerced_block loc ~strict ~field_loc ~output_names output_repr pos_cc_list
           Debuginfo.Scoped_location.enter_compiler_generated ~scopes "coerce"
         in
         Some name, scoped loc enter
-      | Tcoerce_structure _, Some name ->
+      | Structured, Tcoerce_structure _, Some name ->
         let enter scopes =
           enter_module_definition ~scopes (Ident.create_local name)
         in
         None, scoped loc enter
-      | (Tcoerce_none | Tcoerce_functor _ | Tcoerce_structure _
-        | Tcoerce_alias _ | Tcoerce_kindtemplate _ | Tcoerce_invalid), _ ->
+      | Structured,
+        (Tcoerce_none | Tcoerce_functor _ | Tcoerce_structure _
+        | Tcoerce_alias _ | Tcoerce_kindtemplate _ | Tcoerce_invalid), _
+      | Flat, _, _ ->
         None, loc
     in
     let lam = apply_coercion loc strict cc (get_field pos) in
