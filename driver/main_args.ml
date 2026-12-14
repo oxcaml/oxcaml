@@ -1198,18 +1198,17 @@ let mk_opaque f =
 let mk_persistent_deps f =
   "-persistent-deps", Arg.Unit f,
   " Record in the compiled interface where the interfaces it refers to\n\
-  \     were found, as paths relative to [$MANIFEST_FILES_ROOT], so that\n\
-  \     its users compiled with -use-persistent-deps resolve those\n\
-  \     references without having the interfaces on their load path. Only\n\
+  \     were found, as paths relative to [$MANIFEST_FILES_ROOT]: its users\n\
+  \     load those interfaces from there, so they must stay available at\n\
+  \     these paths wherever the compiled interface is used. Only\n\
   \     interfaces found through manifests are recorded. Module aliases\n\
   \     load the interfaces of their targets even with -no-alias-deps."
 
-let mk_use_persistent_deps f =
-  "-use-persistent-deps", Arg.Unit f,
-  " Load the interfaces referred to by the compiled interfaces read from\n\
-  \     the locations recorded there by -persistent-deps, instead of\n\
-  \     looking for them in the load path. The locations are passed on to\n\
-  \     the compiled interface produced either way."
+let mk_ignore_persistent_deps f =
+  "-ignore-persistent-deps", Arg.Unit f,
+  " Do not load files from the locations recorded by -persistent-deps:\n\
+  \     look them up in the load path instead (for debugging the build\n\
+  \     system)"
 
 let mk_strict_formats f =
   "-strict-formats", Arg.Unit f,
@@ -1430,7 +1429,7 @@ module type Compiler_options = sig
   val _o : string -> unit
   val _opaque :  unit -> unit
   val _persistent_deps : unit -> unit
-  val _use_persistent_deps : unit -> unit
+  val _ignore_persistent_deps : unit -> unit
   val _output_obj : unit -> unit
   val _output_complete_obj : unit -> unit
   val _pack : unit -> unit
@@ -1707,7 +1706,7 @@ struct
     mk_o F._o;
     mk_opaque F._opaque;
     mk_persistent_deps F._persistent_deps;
-    mk_use_persistent_deps F._use_persistent_deps;
+    mk_ignore_persistent_deps F._ignore_persistent_deps;
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
@@ -2028,7 +2027,7 @@ struct
     mk_o4 F._o4;
     mk_opaque F._opaque;
     mk_persistent_deps F._persistent_deps;
-    mk_use_persistent_deps F._use_persistent_deps;
+    mk_ignore_persistent_deps F._ignore_persistent_deps;
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
@@ -2712,7 +2711,7 @@ module Default = struct
     let _o s = output_name := (Some s)
     let _opaque = set opaque
     let _persistent_deps = set persistent_deps
-    let _use_persistent_deps = set use_persistent_deps
+    let _ignore_persistent_deps = set ignore_persistent_deps
     let _pack = set make_package
     let _parameter s = parameters := !parameters @ [ s ]
     let _plugin _p = plugin := true
