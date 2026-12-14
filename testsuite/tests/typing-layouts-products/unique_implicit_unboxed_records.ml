@@ -6,6 +6,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Based on [testsuite/tests/typing-layouts-products/unique.ml] *)
 

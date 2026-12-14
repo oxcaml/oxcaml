@@ -2,6 +2,7 @@
     flags = "-extension layouts_alpha -no-ikinds -w -181";
     oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module M : sig
   type 'a t : immediate constraint 'a = int

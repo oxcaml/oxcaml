@@ -2,6 +2,7 @@
  flags = " -short-paths ";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module M = struct type t = T end
 

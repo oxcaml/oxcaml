@@ -7,6 +7,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Non-value base layouts inherently cross externality (e.g. even given
    with-bounds) *)

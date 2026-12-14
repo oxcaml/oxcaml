@@ -2,6 +2,7 @@
    flags = "-extension layouts_alpha";
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Void is not allowed in mixed records, for now *)
 

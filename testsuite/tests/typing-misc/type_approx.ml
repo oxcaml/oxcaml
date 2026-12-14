@@ -1,6 +1,7 @@
 (* TEST
 oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 let rec g x = let x, y = f x in x + y
 and f x = (0:int), (1.:float)

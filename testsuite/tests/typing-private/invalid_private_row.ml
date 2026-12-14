@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (** Error message for trying to make private a row type variable
     that only exists syntactically *)

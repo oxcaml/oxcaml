@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Test that "with" syntax isn't allowed in locations that expect a right-kind *)
 

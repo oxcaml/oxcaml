@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 type t = bool
 module type Subst = sig
   type t2 := t

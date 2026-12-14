@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* We must put this in a module to stop the top-level from squeezing out
    unconstrained mode variables *)

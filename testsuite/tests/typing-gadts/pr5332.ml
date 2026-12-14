@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type ('env, 'a) var =
  | Zero : ('a * 'env, 'a) var

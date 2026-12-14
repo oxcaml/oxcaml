@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 let use_as_value : ('a : value) -> 'a = fun x -> x
 let use_uncontended : 'a @ uncontended -> 'a = fun x -> x

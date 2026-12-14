@@ -1,6 +1,7 @@
 (* TEST
   oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Regression test: capturing a local parameter and returning it causes hint
   reporting to fatal error, fixed by PR#6205 *)

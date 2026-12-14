@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module A1 : sig type t : value end = struct
   type t : value_or_null

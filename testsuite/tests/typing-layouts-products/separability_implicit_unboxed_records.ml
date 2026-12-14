@@ -6,6 +6,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* NOTE: When adding tests to this file, consider updating
    [typing-layouts-products/separability.ml] *)

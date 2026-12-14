@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module F (X : sig end) = struct type t = int end;;
 type t = F(Does_not_exist).t;;

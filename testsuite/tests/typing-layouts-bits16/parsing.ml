@@ -2,6 +2,7 @@
  flags = "-extension layouts_beta";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* These tests show how potential ambiguities are resolved
    between the types #c and int16#.

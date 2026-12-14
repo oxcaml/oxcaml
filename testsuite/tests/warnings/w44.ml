@@ -2,6 +2,7 @@
  flags = "-w +A";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 
 module M = struct let f () = 1 end;;

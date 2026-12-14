@@ -2,6 +2,7 @@
  flags = "-no-alias-deps -w +40";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 module M = struct
   type t = A
   module M : sig

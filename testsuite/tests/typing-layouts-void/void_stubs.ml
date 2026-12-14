@@ -1,14 +1,14 @@
 (* TEST
    flags = "-extension layouts_alpha";
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* CR layouts v5: improve the error messages *)
 
 type void : void
 type r = #{ v1 : void; v2 : void }
 [%%expect{|
-type void : void
 type r = #{ v1 : void; v2 : void; }
 |}]
 

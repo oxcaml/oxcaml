@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Tests for the order of checks when typechecking record label accesses,
    observable for records whose representation varies per use site (i.e. with

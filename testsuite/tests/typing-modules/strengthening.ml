@@ -2,6 +2,7 @@
  flags = "-extension module_strengthening";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module type S1 = sig
   module type T

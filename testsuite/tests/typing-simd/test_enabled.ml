@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type t = int8x16;;
 [%%expect{|
@@ -80,13 +81,12 @@ type t = mask#
 type t_mask : mask
 type ('a : mask) id = 'a;;
 [%%expect{|
-type t_mask : mask
 type ('a : mask) id = 'a
 |}];;
 
 let f (x : t_mask) = x;;
 [%%expect{|
-val f : t_mask -> t_mask = <fun>
+val f : t_mask -> t_mask
 |}];;
 
 type t = mask# array;;
@@ -96,7 +96,7 @@ type t = mask# array
 
 let f (a : mask# array) : mask# array = a;;
 [%%expect{|
-val f : mask# array -> mask# array = <fun>
+val f : mask# array -> mask# array
 |}];;
 
 (* [@unboxed] is supported on [mask]. *)

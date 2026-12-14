@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type 'p pair = 'a * 'b constraint 'p = < left:'a; right:'b>
 

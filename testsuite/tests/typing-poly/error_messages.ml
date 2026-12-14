@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type t = < x : 'a. int as 'a >
 [%%expect.error {|

@@ -2,6 +2,7 @@
  flags = " -w +A -strict-sequence ";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module TypEq = struct
  type (_, _) t = Eq : ('a, 'a) t

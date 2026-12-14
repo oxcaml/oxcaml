@@ -2,6 +2,7 @@
  flags = " -w +A ";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module Foo(Unused : sig end) = struct end;;
 [%%expect.warn {|

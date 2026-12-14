@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha -extension comprehensions";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (***********************)
 (* Value layout errors *)

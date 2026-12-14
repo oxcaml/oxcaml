@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 type (_, _) equ = Refl : ('q, 'q) equ
 
 module type Ty = sig type t end

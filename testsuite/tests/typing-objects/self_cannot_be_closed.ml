@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 let is_empty (x : < >) = ();;
 [%%expect {|
 val is_empty : <  > -> unit

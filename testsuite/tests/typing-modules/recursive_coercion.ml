@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* The inclusion check for [to_repr] below must happen in an environment
    extended with the content of the module before its definition, so that we can

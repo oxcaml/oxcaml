@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Test that [include functor] in signatures preserves modality annotations.
    We use Stable maturity level to zap modalities to floor, since signature

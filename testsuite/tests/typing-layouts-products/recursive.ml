@@ -5,6 +5,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* NOTE: When adding tests to this file, also update
    [typing-layouts-products/recursive_implicit_unboxed_records.ml] *)

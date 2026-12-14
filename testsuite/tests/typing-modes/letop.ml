@@ -1,6 +1,7 @@
 (* TEST
     oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 let portable_use : _ @ portable -> unit = fun _ -> ()
 

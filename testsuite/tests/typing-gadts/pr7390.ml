@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type empty = Empty and filled = Filled
 type ('a,'fout,'fin) opt =

@@ -2,6 +2,7 @@
  flags = "-no-ikinds";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Regression test: an abstract type with a [with]-bounded kind in a recursive
    module used to be over-approximated to layout [any] during the [module rec]

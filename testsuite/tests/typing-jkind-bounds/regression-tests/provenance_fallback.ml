@@ -2,6 +2,7 @@
    flags = "-no-ikinds";
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Immutable record fields used to contribute an untracked [immediate] to the
    provenance residual, suppressing the error for the one bound it obstructs. *)

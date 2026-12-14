@@ -1,7 +1,8 @@
 (* TEST
  flags = "-nostdlib -nopervasives";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module Foo : sig
   type t

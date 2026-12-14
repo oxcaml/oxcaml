@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha -principal";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Regression test for mode-crossing on [any] in [-principal] toplevel *)
 
