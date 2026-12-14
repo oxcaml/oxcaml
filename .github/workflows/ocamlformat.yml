@@ -78,7 +78,7 @@ jobs:
         run: |
           autoconf
           opam exec -- ./configure --prefix=$GITHUB_WORKSPACE/_install
-          opam exec -- make _build/_bootinstall
+          opam exec -- make _bootinstall
 
       - name: Check OCaml Formatting
         run: opam exec -- bash tools/ci/actions/check-fmt.sh

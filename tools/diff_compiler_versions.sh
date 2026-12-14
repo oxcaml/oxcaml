@@ -61,6 +61,20 @@ fi
 
 
 
+# The boot compiler's install directory, relative to the checkout $1: older
+# revisions place it in _build/_bootinstall, newer ones in _bootinstall.
+bootinstall_dir () {
+  if [ -d "$1/_bootinstall/bin" ]; then
+    echo _bootinstall
+  elif [ -d "$1/_build/_bootinstall/bin" ]; then
+    echo _build/_bootinstall
+  else
+    echo "No boot compiler installation found in $1" >&2
+    exit 1
+  fi
+}
+
+
 BUILDDIR=$(mktemp -d)
 if [ ! -d "$BUILDDIR" ]; then
     echo "Failed to create temporary directory $BUILDDIR"
@@ -106,10 +120,16 @@ $AUTOCONF
 ./configure --enable-ocamltest --enable-warn-error --enable-keep-compiler-asm --prefix="$INSTALL_PATH"
 make boot-compiler
 # hack: we copy over the boot compiler from the revision compiler
-cp -L -R -f "$REVISION_DIR/_build/_bootinstall/bin/ocamlopt.opt" _build/_bootinstall/bin/
-cp -L -R -f "$REVISION_DIR/_build/_bootinstall/bin/ocamlopt" _build/_bootinstall/bin/
+REVISION_BOOTINSTALL=$(bootinstall_dir "$REVISION_DIR") || exit 1
+BASE_REVISION_BOOTINSTALL=$(bootinstall_dir .) || exit 1
+for prog in ocamlopt.opt ocamlopt; do
+  cp -L -R -f "$REVISION_DIR/$REVISION_BOOTINSTALL/bin/$prog" \
+    "$BASE_REVISION_BOOTINSTALL/bin/"
+done
 # we update the make file to avoid rebuilding the boot compiler
-sed -i.bak "s/runtime-stdlib: boot-compiler/runtime-stdlib: _build\/_bootinstall/g" Makefile.common-ox && rm Makefile.common-ox.bak
+sed -i.bak \
+  "s|runtime-stdlib: boot-compiler|runtime-stdlib: $BASE_REVISION_BOOTINSTALL|g" \
+  Makefile.common-ox && rm Makefile.common-ox.bak
 make _install
 cp -R -f _install/. "$TARGETDIR/base-compiler-revision/_install/"
 cp -R -f _build/. "$TARGETDIR/base-compiler-revision/_build/"
