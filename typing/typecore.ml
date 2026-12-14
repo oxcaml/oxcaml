@@ -6422,21 +6422,18 @@ let rec approx_type env sty =
       let p = Typetexp.transl_label p (Some arg_sty) in
       if is_optional p then newvar Predef.optional_argument_jkind
       else begin
-        let arg_mode = Typemode.transl_mode_with_locality arg_mode in
-        let arg_ty =
+        let marg, arg_ty =
           (* Polymorphic types will only unify with types that match all of their
            polymorphic parts, so we need to fully translate the type here
            unlike in the monomorphic case *)
-          Typetexp.transl_simple_type ~new_var_jkind:Any env ~closed:false
-            arg_mode.mode_modes arg_sty
+          Typetexp.transl_simple_type_with_mode env arg_mode arg_sty
         in
         let ret = approx_type env sty in
-        let marg = With_locality.of_const arg_mode.mode_modes in
         let mret = With_locality.newvar (get_current_level ()) in
         newty (Tarrow ((p,marg,mret), arg_ty.ctyp_type, ret, commu_ok))
       end
   | Ptyp_arrow (p, arg_sty, sty, arg_mode, _) ->
-      let arg_mode = Typemode.transl_mode_with_locality arg_mode in
+      let marg = Typetexp.transl_simple_mode env arg_mode in
       let p = Typetexp.transl_label p (Some arg_sty) in
       let arg =
         if is_optional p
@@ -6444,7 +6441,6 @@ let rec approx_type env sty =
         else newvar (Jkind.Builtin.any ~why:Inside_of_Tarrow)
       in
       let ret = approx_type env sty in
-      let marg = With_locality.of_const arg_mode.mode_modes in
       let mret = With_locality.newvar (get_current_level ()) in
       newty (Tarrow ((p,marg,mret), newmono arg, ret, commu_ok))
   | Ptyp_tuple args ->

@@ -1985,15 +1985,21 @@ let make_fixed_univars ty =
 let transl_type env policy mode styp =
   transl_type env ~policy ~row_context:[] mode styp
 
+let with_local_variables env ?univars ~policy f =
+  TyVarEnv.reset_locals ?univars ();
+  let result = f () in
+  TyVarEnv.globalize_used_variables policy env ();
+  result
+
 let transl_simple_type_impl env ~new_var_jkind ?univars ?forbid_mode_variables
     ~policy mode styp =
-  TyVarEnv.reset_locals ?univars ();
   let policy =
     TyVarEnv.make_policy ?forbid_mode_variables policy new_var_jkind
   in
-  let typ = transl_type env policy mode styp
+  let typ =
+    with_local_variables env ?univars ~policy (fun () ->
+      transl_type env policy mode styp)
   in
-  TyVarEnv.globalize_used_variables policy env ();
   make_fixed_univars typ.ctyp_type;
   typ
 
@@ -2002,6 +2008,26 @@ let transl_simple_type env ~new_var_jkind ?univars ?forbid_mode_variables
   let policy = if closed then Closed else Open in
   transl_simple_type_impl env ~new_var_jkind ?univars ?forbid_mode_variables
     ~policy (Sig_const mode) styp
+
+let transl_simple_type_with_mode env pmodes styp =
+  let policy = TyVarEnv.make_policy Open Any in
+  let mode, typ =
+    with_local_variables env ~policy (fun () ->
+      let mode = (transl_arrow_mode env ~policy pmodes).mode_modes in
+      mode, transl_type env policy mode styp)
+  in
+  make_fixed_univars typ.ctyp_type;
+  alloc_of_sig_mode mode, typ
+
+let transl_simple_mode env pmodes =
+  match Typemode.transl_modepoly_annot pmodes with
+  | None ->
+      let mode = Typemode.transl_mode_with_locality pmodes in
+      With_locality.of_const mode.mode_modes
+  | Some annot ->
+      let policy = TyVarEnv.make_policy Open Any in
+      with_local_variables env ~policy (fun () ->
+        (transl_modepoly_annot env ~policy annot).mode)
 
 let transl_simple_type_univars env styp =
   TyVarEnv.reset_locals ();

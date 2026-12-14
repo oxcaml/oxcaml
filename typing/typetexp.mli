@@ -124,6 +124,10 @@ val transl_simple_type:
         -> ?forbid_mode_variables:bool
         -> closed:bool -> With_locality.Const.t
         -> Parsetree.core_type -> Typedtree.core_type
+val transl_simple_type_with_mode:
+        Env.t -> Parsetree.modes -> Parsetree.core_type ->
+        With_locality.lr * Typedtree.core_type
+val transl_simple_mode: Env.t -> Parsetree.modes -> With_locality.lr
 val transl_simple_type_univars:
         Env.t -> Parsetree.core_type -> Typedtree.core_type
 val transl_simple_type_delayed

@@ -59,6 +59,123 @@ val k :
   <fun>
 |}]
 
+(* Mode variables in recursive let bindings *)
+
+(* CR-soon mode-polymorphism-printing: the printing of [f] below is wrong, even without
+   [-principal]. This is due to the same bug outlined above: recursive let bindings
+   also leak a generalized scheme earlier than it should, and yields an ill-leveled
+   mode graph *)
+
+let rec f : 'a @ [< 'm] -> 'a @ [> 'm] = fun x -> x
+[%%expect{|
+val f :
+  'a @ [< global many unique portable uncontended forkable unyielding stateless read_write static] ->
+  'a @ 'm = <fun>
+|}, Principal{|
+val f :
+  'a @ [< global many portable uncontended forkable unyielding stateless read_write] ->
+  'a @ [> aliased nonportable contended stateful immutable dynamic] = <fun>
+|}]
+
+let rec i = (fun x -> x : 'a @ [< 'm] -> 'a @ [> 'm])
+[%%expect{|
+val i : 'a @ [< 'm] -> 'a @ [> 'm] = <fun>
+|}, Principal{|
+val i :
+  'a @ [< global many portable uncontended forkable unyielding stateless read_write] ->
+  'a @ [> aliased nonportable contended stateful immutable dynamic] = <fun>
+|}]
+
+(* Note that the the type of [f] (without [-principal] does not correspond to the printed
+   type) *)
+let use_portable (x @ portable) = ()
+let foo (x @ portable) =
+  let y = f x in
+  use_portable y
+[%%expect{|
+val use_portable : 'a @ [< portable] -> unit @ 'm = <fun>
+val foo :
+  'a @ [< global many unique portable uncontended forkable unyielding stateless read_write static] ->
+  unit @ [> dynamic] = <fun>
+|}, Principal{|
+val use_portable : 'a @ [< portable] -> unit @ 'm = <fun>
+Line 4, characters 15-16:
+4 |   use_portable y
+                   ^
+Error: This value is "nonportable" but is expected to be "portable".
+|}]
+
+(* However, the final graph is still ill-leveled, which can cause issues such as the
+  following, where typing [c] before [a] is rejected, but typing [a] before [c] (in non
+  principal mode) is accepted. *)
+module _ = struct
+  let rec f : 'a @ [< 'm] -> 'a @ [> 'm] = fun x -> x
+  let c (x @ portable) : _ @ portable = f x
+  let a (x @ nonportable) = f x
+end
+[%%expect{|
+Line 4, characters 30-31:
+4 |   let a (x @ nonportable) = f x
+                                  ^
+Error: This value is "nonportable" but is expected to be "portable".
+|}]
+
+module _ = struct
+  let rec f : 'a @ [< 'm] -> 'a @ [> 'm] = fun x -> x
+  let a (x @ nonportable) = f x
+  let c (x @ portable) : _ @ portable = f x
+end
+[%%expect{|
+|}, Principal{|
+Line 4, characters 40-43:
+4 |   let c (x @ portable) : _ @ portable = f x
+                                            ^^^
+Error: This value is "nonportable" but is expected to be "portable".
+|}]
+
+let rec h : ('a. 'a -> 'a -> 'a) @ [< 'm] -> int @ [> 'm] = fun k -> k 1 2
+[%%expect{|
+val h :
+  ('a. 'a -> ('a -> 'a) @ [> local nonportable stateful]) @ [< global many unique portable uncontended forkable unyielding stateless read_write] ->
+  int @ [> dynamic] = <fun>
+|}, Principal{|
+val h :
+  ('a. 'a -> ('a -> 'a) @ [> local nonportable stateful]) @ [< global many portable uncontended forkable unyielding stateless read_write] ->
+  int @ [> aliased nonportable contended stateful immutable dynamic] = <fun>
+|}]
+
+let rec h = (fun k -> k 1 2 : ('a. 'a -> 'a -> 'a) @ [< 'm & global] -> int @ [> 'm])
+[%%expect{|
+val h : ('a. 'a -> 'a -> 'a) @ [< 'm & global] -> int @ [> 'm | dynamic] =
+  <fun>
+|}, Principal{|
+val h :
+  ('a. 'a -> 'a -> 'a) @ [< global many portable uncontended forkable unyielding stateless read_write] ->
+  int @ [> aliased nonportable contended stateful immutable dynamic] = <fun>
+|}]
+
+let rec g () = f (fun x -> x)
+and f = (fun k -> ignore (k ""); k 1 : ('a. 'a -> 'a) @ [< 'm] -> int)
+[%%expect{|
+val g : unit @ 'm -> int @ [> dynamic] = <fun>
+val f :
+  ('a. 'a -> 'a) @ [< many] ->
+  int @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] =
+  <fun>
+|}, Principal{|
+val g : unit @ 'm -> int @ [> dynamic] = <fun>
+val f : ('a. 'a -> 'a) @ [< many] -> int = <fun>
+|}]
+
+let rec g () = let r = stack_ (ref 1) in f r; ()
+and f = (fun _ -> () : int ref @ [< global] -> unit)
+[%%expect{|
+Line 1, characters 43-44:
+1 | let rec g () = let r = stack_ (ref 1) in f r; ()
+                                               ^
+Error: This value is "local" but is expected to be "global".
+|}]
+
 (* Invalid: mode variables are only allowed on function types *)
 
 let (x @ 'm) = fun y -> y
