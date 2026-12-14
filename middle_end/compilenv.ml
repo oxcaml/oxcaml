@@ -215,7 +215,7 @@ let get_export_info infos =
   export_info_of_unit infos ~cmx_path:None
 
 let recorded_cmx_path ~cmx_path =
-  if !Clflags.use_persistent_deps then cmx_path else None
+  if !Clflags.ignore_persistent_deps then None else cmx_path
 
 (* The file to read the .cmx of [comp_unit] from, with its location relative to
    the manifest files root when known. A recorded location is authoritative:

@@ -1,15 +1,15 @@
 (* TEST
-(* This tests -persistent-deps and -use-persistent-deps for compilation
+(* This tests -persistent-deps and -ignore-persistent-deps for compilation
    unit descriptions (.cmx).
 
-   libc depends on libb, which depends on liba. With the flag, b.cmx records
-   where the a.cmx it was compiled against is, as a path relative to the
-   manifest files root ($MANIFEST_FILES_ROOT), provided a.cmx was found
+   libc depends on libb, which depends on liba. With -persistent-deps, b.cmx
+   records where the a.cmx it was compiled against is, as a path relative to
+   the manifest files root ($MANIFEST_FILES_ROOT), provided a.cmx was found
    through a manifest rather than a directory.
-   Users of b.cmx compiled with -use-persistent-deps whose optimisation needs
-   a.cmx then load it from the recorded location rather than their load path;
-   a recorded location that cannot be loaded is an error. Users compiled
-   without -use-persistent-deps disregard the recorded locations.
+   Users of b.cmx whose optimisation needs a.cmx then load it from the
+   recorded location rather than their load path; a recorded location that
+   cannot be loaded is an error. Users compiled with -ignore-persistent-deps
+   disregard the recorded locations and look a.cmx up in their load path.
 
    c6.ml calls B.h, which calls A.f: inlining B.h needs A's description, and
    warning 58 reports that it could not be found.
@@ -37,7 +37,7 @@ ocamlopt.byte;
   module = "libb/b.ml";
   ocamlopt.byte;
   {
-    flags = "-use-persistent-deps -I libb -nocwd";
+    flags = "-I libb -nocwd";
     module = "libc/c6.ml";
     setup-ocamlopt.byte-build-env;
     ocamlopt.byte;
@@ -53,7 +53,7 @@ ocamlopt.byte;
   module = "libb/b.ml";
   ocamlopt.byte;
   {
-    flags = "-use-persistent-deps -I libb -nocwd";
+    flags = "-I libb -nocwd";
     module = "libc/c6.ml";
     setup-ocamlopt.byte-build-env;
     ocamlopt.byte;
@@ -71,7 +71,7 @@ ocamlopt.byte;
   {
     (* A's description is loaded through the recorded location, with no liba
        on the load path at all. *)
-    flags = "-use-persistent-deps -I libb -nocwd";
+    flags = "-I libb -nocwd";
     module = "libc/c6.ml";
     setup-ocamlopt.byte-build-env;
     ocamlopt.byte;
@@ -81,8 +81,7 @@ ocamlopt.byte;
     (* A required global whose cmx is not on the load path is missed when
        required, before the middle end, and loaded through the recorded
        location once its contents are needed. *)
-    flags = "-use-persistent-deps -I-manifest manifests/liba_cmi.txt \
-             -I libb -nocwd";
+    flags = "-I-manifest manifests/liba_cmi.txt -I libb -nocwd";
     module = "libc/c7.ml";
     setup-ocamlopt.byte-build-env;
     ocamlopt.byte;
@@ -98,7 +97,7 @@ ocamlopt.byte;
     src = "liba/a.cmi";
     dst = "libc/";
     copy;
-    flags = "-use-persistent-deps -I libc -I libb -nocwd";
+    flags = "-I libc -I libb -nocwd";
     module = "libc/c8.ml";
     ocamlopt_byte_exit_status = "2";
     ocamlopt.byte;
@@ -111,19 +110,17 @@ ocamlopt.byte;
        path offers: linking against liba succeeds, which it would not if c6
        had been compiled against liba_alt's description. *)
     split [
-    | flags = "-use-persistent-deps -I liba_alt -I libb -nocwd";
-    | flags = "-use-persistent-deps -H liba_alt -I libb -nocwd";
-    | flags = "-use-persistent-deps -I-manifest manifests/liba_alt.txt \
-               -I libb -nocwd";
-    | flags = "-use-persistent-deps -H-manifest manifests/liba_alt.txt \
-               -I libb -nocwd";
+    | flags = "-I liba_alt -I libb -nocwd";
+    | flags = "-H liba_alt -I libb -nocwd";
+    | flags = "-I-manifest manifests/liba_alt.txt -I libb -nocwd";
+    | flags = "-H-manifest manifests/liba_alt.txt -I libb -nocwd";
     ]
     module = "libc/c6.ml";
     setup-ocamlopt.byte-build-env;
     ocamlopt.byte;
     check-ocamlopt.byte-output;
 
-    flags = "-use-persistent-deps";
+    flags = "";
     module = "";
     all_modules = "liba/a.cmx libb/b.cmx libc/c6.cmx";
     program = "${test_build_directory}/c6.exe";
@@ -135,7 +132,7 @@ ocamlopt.byte;
      loaded from its recorded location first. *)
   {
     MANIFEST_FILES_ROOT = "nowhere";
-    flags = "-persistent-deps -use-persistent-deps -I liba -I libb -nocwd";
+    flags = "-persistent-deps -I liba -I libb -nocwd";
     module = "libc/c6.ml";
     setup-ocamlopt.byte-build-env;
     ocamlopt_byte_exit_status = "2";
@@ -146,7 +143,7 @@ ocamlopt.byte;
   }
   {
     unset MANIFEST_FILES_ROOT;
-    flags = "-persistent-deps -use-persistent-deps -I liba -I libb -nocwd";
+    flags = "-persistent-deps -I liba -I libb -nocwd";
     module = "libc/c6.ml";
     setup-ocamlopt.byte-build-env;
     ocamlopt_byte_exit_status = "2";
@@ -155,19 +152,22 @@ ocamlopt.byte;
       "${test_source_directory}/recorded_cmx_no_root.ocamlopt.reference";
     check-ocamlopt.byte-output;
   }
-  (* Without -use-persistent-deps, recorded locations are ignored: users of B
+  (* With -ignore-persistent-deps, recorded locations are ignored: users of B
      need A on their load path, but an unusable recorded location is not an
      error. *)
   {
     MANIFEST_FILES_ROOT = "nowhere";
-    flags = "-persistent-deps -I liba -I libb -nocwd";
+    flags = "-ignore-persistent-deps -I liba -I libb -nocwd";
     module = "libc/c6.ml";
     setup-ocamlopt.byte-build-env;
     ocamlopt.byte;
     check-ocamlopt.byte-output;
   }
   {
-    flags = "-persistent-deps -I libb -nocwd";
+    (* With a.cmi alone on the load path, the imports of A are checked, and
+       its description is missing. *)
+    flags = "-ignore-persistent-deps -I-manifest manifests/liba_cmi.txt \
+             -I libb -nocwd";
     module = "libc/c6.ml";
     setup-ocamlopt.byte-build-env;
     ocamlopt.byte;
@@ -186,7 +186,7 @@ ocamlopt.byte;
   module = "libd/d.ml";
   ocamlopt.byte;
   {
-    flags = "-use-persistent-deps -no-alias-deps -I libd -nocwd";
+    flags = "-no-alias-deps -I libd -nocwd";
     module = "libc/c9.ml";
     setup-ocamlopt.byte-build-env;
     ocamlopt.byte;
