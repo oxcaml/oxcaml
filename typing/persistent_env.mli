@@ -64,7 +64,8 @@ type error =
        [Compilation_unit.Name.Found]). For [Recorded_cmi_unavailable], it
        could not be resolved against the manifest files root
        ([filename = None]) or resolved to a file that does not exist. For
-       [Pending_imports], following it requires [-use-persistent-deps]. *)
+       [Pending_imports], [-ignore-persistent-deps] forbids loading the .cmi
+       from there, and it is not in the load path. *)
 
 type exn += private Error of error
 
@@ -98,7 +99,7 @@ module Persistent_signature : sig
 
   (** Function used to load a persistent signature. The default is to load
       the .cmi file from the location recorded on [unit_name], if any and
-      if [-use-persistent-deps] is set (raising
+      unless [-ignore-persistent-deps] is set (raising
       [Error (Recorded_cmi_unavailable _)] when that fails), and otherwise to
       look for it in the load path. This function can be
       overridden to load it from memory, for instance to build a

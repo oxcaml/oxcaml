@@ -1,3 +1,0 @@
-File "_none_", line 1:
-Error: libx/x.cmo leaves the imports of interface Y to be checked,
-       which requires -use-persistent-deps

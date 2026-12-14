@@ -128,13 +128,18 @@ let add_import import imports =
     imports
 
 (* The .cmi of an interface whose imports are left to be checked is loaded from
-   its recorded location, which requires -use-persistent-deps. *)
+   its recorded location, or looked up in the load path under
+   -ignore-persistent-deps. *)
 let find_pending_cmi ~source name ~cmi_path =
-  if not !Clflags.use_persistent_deps
-  then raise (Error (Pending_imports (source, name)));
-  match Load_path.resolve_manifest_location cmi_path with
-  | Some filename when Sys.file_exists filename -> filename
-  | Some _ | None -> raise (Error (Recorded_cmi_not_found (name, cmi_path)))
+  if !Clflags.ignore_persistent_deps
+  then
+    match Load_path.find_normalized (CU.Name.to_string name ^ ".cmi") with
+    | filename -> filename
+    | exception Not_found -> raise (Error (Pending_imports (source, name)))
+  else
+    match Load_path.resolve_manifest_location cmi_path with
+    | Some filename when Sys.file_exists filename -> filename
+    | Some _ | None -> raise (Error (Recorded_cmi_not_found (name, cmi_path)))
 
 let rec check_interface t ~resolve ~source import =
   let name = Import_info.name import in
@@ -380,10 +385,11 @@ let report_error ppf = function
       CU.Name.print_as_inline_code intf
   | Pending_imports (file, intf) ->
     fprintf ppf
-      "@[<hov>%a@ leaves the imports of interface %a@ to be checked,@ which \
-       requires %a@]"
+      "@[<hov>%a@ leaves the imports of interface %a@ to be checked,@ but its \
+       compiled interface@ cannot be found in the load path,@ and %a@ forbids \
+       loading it@ from its recorded location@]"
       Location.Doc.quoted_filename file CU.Name.print_as_inline_code intf
-      Misc.Style.inline_code "-use-persistent-deps"
+      Misc.Style.inline_code "-ignore-persistent-deps"
   | Recorded_cmi_not_found (intf, cmi_path) ->
     fprintf ppf
       "@[<hov>The compiled interface for %a@ was recorded at %a@ relative to \

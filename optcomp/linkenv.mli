@@ -87,9 +87,10 @@ val extract_missing_globals : t -> (CU.t * filepath list) list
 
 (** Checks the given interface imports against those seen so far. An import with
     a recorded location leaves the imports of its .cmi to be checked: if
-    [resolve], they are, which requires [-use-persistent-deps]. Returns the
-    imports, where those resolved are replaced by the imports they stand for,
-    none of which has a recorded location. *)
+    [resolve], they are, loading the .cmi from that location, or from the load
+    path under [-ignore-persistent-deps]. Returns the imports, where those
+    resolved are replaced by the imports they stand for, none of which has a
+    recorded location. *)
 val check_cmi_consistency :
   t -> resolve:bool -> filepath -> Import_info.t array -> Import_info.t array
 

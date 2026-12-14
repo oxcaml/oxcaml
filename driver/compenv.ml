@@ -394,8 +394,8 @@ let read_one_param ppf position name v =
   | "opaque" -> set "opaque" [ opaque ] v
   | "persistent-deps" ->
       set "persistent-deps" [ persistent_deps ] v
-  | "use-persistent-deps" ->
-      set "use-persistent-deps" [ use_persistent_deps ] v
+  | "ignore-persistent-deps" ->
+      set "ignore-persistent-deps" [ ignore_persistent_deps ] v
 
   | "pp" -> preprocessor := Some v
   | "runtime-variant" -> runtime_variant := v
