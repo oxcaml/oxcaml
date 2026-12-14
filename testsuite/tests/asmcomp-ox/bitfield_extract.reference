@@ -1,0 +1,20 @@
+results: ok
+bf_extract_asr: bitfield=1 and=0
+bf_extract_middle: bitfield=1 and=0
+bf_extract_top_swapped: bitfield=1 and=0
+bf_int32_store: bitfield=1 and=0
+bf_mask_to_top: bitfield=1 and=0
+bf_no_shift: bitfield=0 and=1
+bf_overlong_mask: bitfield=1 and=1
+bf_sext_field: bitfield=1 and=0
+bf_sext_insert: bitfield=2 and=0
+bf_sext_low32: bitfield=1 and=0
+bf_sparse_mask: bitfield=1 and=1
+bf_swapped_crossing: bitfield=2 and=0
+bf_swapped_field: bitfield=1 and=0
+bf_tagged_asr: bitfield=1 and=0
+bf_tagged_middle: bitfield=1 and=0
+bf_tagged_sparse: bitfield=1 and=1
+bf_tagged_top: bitfield=1 and=0
+bf_zext_field: bitfield=1 and=0
+bf_zext_low32: bitfield=1 and=0

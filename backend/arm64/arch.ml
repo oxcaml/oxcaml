@@ -88,6 +88,8 @@ type specific_operation =
   | Imove16       (* 16-bit integer move *)
   | Imove32       (* 32-bit integer move *)
   | Isignext of int (* sign extension *)
+  | Ibitfield_extract of { lsb : int; width : int; signed : bool }
+      (* bitfield extract, sign- or zero-extended *)
   | Isimd of Simd.operation
   | Illvm_intrinsic of string
 
@@ -265,6 +267,9 @@ let print_specific_operation printreg op ppf arg =
   | Isignext n ->
       fprintf ppf "signext%d %a"
         n printreg arg.(0)
+  | Ibitfield_extract { lsb; width; signed } ->
+      fprintf ppf "bitfield_extract%s[%d, %d] %a"
+        (if signed then "_signed" else "") lsb width printreg arg.(0)
   | Isimd op ->
     Simd.print_operation printreg op ppf arg
   | Illvm_intrinsic name ->
@@ -302,6 +307,7 @@ let specific_operation_name : specific_operation -> string = fun op ->
   | Imove16 -> "move16"
   | Imove32 -> "move32"
   | Isignext _ -> "signext"
+  | Ibitfield_extract _ -> "bitfield_extract"
   | Isimd _ -> "simd"
   | Illvm_intrinsic _ -> "llvm_intrinsic"
 
@@ -350,12 +356,18 @@ let equal_specific_operation left right =
   | Imove16, Imove16 -> true
   | Imove32, Imove32 -> true
   | Isignext left, Isignext right -> Int.equal left right
+  | Ibitfield_extract
+      { lsb = lsb_left; width = width_left; signed = signed_left },
+    Ibitfield_extract
+      { lsb = lsb_right; width = width_right; signed = signed_right } ->
+    Int.equal lsb_left lsb_right && Int.equal width_left width_right
+    && Bool.equal signed_left signed_right
   | Isimd left, Isimd right -> Simd.equal_operation left right
   | Illvm_intrinsic left, Illvm_intrinsic right -> String.equal left right
   | (Ifar_alloc _  | Ifar_poll | Ifar_stackcheck _ | Ishiftarith _
     | Imuladd | Imulsub | Inegmulf | Imuladdf | Inegmuladdf | Imulsubf
     | Inegmulsubf | Isqrtf | Ibswap _ | Imove8 | Imove16 | Imove32
-    | Isignext _ | Isimd _
+    | Isignext _ | Ibitfield_extract _ | Isimd _
     | Illvm_intrinsic _), _ -> false
 
 let isomorphic_specific_operation op1 op2 =
@@ -379,6 +391,7 @@ let operation_is_pure : specific_operation -> bool = function
   | Imove16 -> true
   | Imove32 -> true
   | Isignext _ -> true
+  | Ibitfield_extract _ -> true
   | Isimd op -> Simd.operation_is_pure op
   | Illvm_intrinsic intr ->
       Misc.fatal_errorf "Arch.operation_is_pure: Unexpected llvm_intrinsic %s: \
@@ -404,6 +417,7 @@ let operation_allocates = function
   | Imove32
   | Ishiftarith (_, _)
   | Isignext _
+  | Ibitfield_extract _
   | Ibswap _
   | Isimd _ -> false
   | Illvm_intrinsic _intr ->
@@ -431,6 +445,7 @@ let operation_dbg_in_frame_descr = function
   | Imove32
   | Ishiftarith (_, _)
   | Isignext _
+  | Ibitfield_extract _
   | Ibswap _
   | Isimd _ -> false
   | Illvm_intrinsic _intr ->

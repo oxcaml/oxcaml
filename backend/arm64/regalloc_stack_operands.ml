@@ -38,7 +38,7 @@ let basic (map : spilled_map) (instr : Cfg.basic Cfg.instruction) =
          ( Ifar_poll | Imuladd | Imulsub | Inegmulf | Imuladdf | Inegmuladdf
          | Imulsubf | Inegmulsubf | Isqrtf | Ifar_alloc _ | Ifar_stackcheck _
          | Ishiftarith (_, _)
-         | Ibswap _ | Isignext _ | Isimd _ ))
+         | Ibswap _ | Isignext _ | Ibitfield_extract _ | Isimd _ ))
   | Op
       ( Move | Spill | Reload | Opaque | Pause | Trace_pc_guard_gate
       | Trace_pc_guard _ | Begin_region | End_region | Dls_get | Tls_get

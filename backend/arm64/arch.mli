@@ -65,6 +65,8 @@ type specific_operation =
   | Imove16       (* 16-bit integer move *)
   | Imove32       (* 32-bit integer move *)
   | Isignext of int (* sign extension *)
+  | Ibitfield_extract of { lsb : int; width : int; signed : bool }
+      (* bitfield extract, sign- or zero-extended *)
   | Isimd of Simd.operation
   | Illvm_intrinsic of string
 
