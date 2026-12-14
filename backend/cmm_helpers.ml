@@ -650,13 +650,25 @@ let sub_int = check_equal_3 "sub_int" sub_int ~engine:sub_int'
 
 let add_int_addr c1 c2 dbg = Cop (Cadda, [c1; c2], dbg)
 
+let rec add_int_out_of_heap_ptr c1 c2 dbg =
+  map_tail2 c1 c2 ~f:(fun c1 c2 ->
+      match c1, prefer_add c2 with
+      | c, (Cconst_int (0, _) | Cconst_natint (0n, _)) -> c
+      | Cop (Cadd_pointer, [c1; offset], _), c2 ->
+        add_int_out_of_heap_ptr c1 (add_int offset c2 dbg) dbg
+      | c1, Cop (Caddi, [offset1; (Cconst_int _ as offset2)], _) ->
+        Cop
+          (Cadd_pointer, [add_int_out_of_heap_ptr c1 offset1 dbg; offset2], dbg)
+      | c1, c2 -> Cop (Cadd_pointer, [c1; c2], dbg))
+
 let add_int_ptr ~ptr_out_of_heap c1 c2 dbg =
   (* It seems unlikely that the more complicated optimizations done for
      [add_int] will apply in the [add_int_addr] case.
 
-     For out-of-heap accesses, we use [add_int], thus allowing more CSE. *)
+     For out-of-heap accesses, we use [add_int_out_of_heap_ptr], thus allowing
+     more CSE. *)
   if ptr_out_of_heap
-  then add_int c1 c2 dbg
+  then add_int_out_of_heap_ptr c1 c2 dbg
   else
     match c1, c2 with
     | Cconst_int (0, _), c | c, Cconst_int (0, _) -> c
@@ -2002,13 +2014,13 @@ let addr_array_length_shifted hdr dbg = lsr_const hdr wordsize_shift dbg
    The optional ?typ argument is the C-- type of the result. By default, it is
    Addr, meaning we are constructing a derived pointer into the heap. If we know
    the pointer is outside the heap (this is the case for bigarray indexing), we
-   give type Int instead. *)
+   give type Out_of_heap_data_pointer instead. *)
 
 let array_indexing ?typ log2size ptr ofs dbg =
   let add =
     match typ with
     | None | Some Addr -> Cadda
-    | Some Int -> Caddi
+    | Some Out_of_heap_data_pointer -> Cadd_pointer
     | _ -> assert false
   in
   match ofs with
@@ -2500,7 +2512,11 @@ let bigstring_get_alignment ba idx align dbg =
     (fun ba_data ->
       Cop
         ( Cand,
-          [Cconst_int (align - 1, dbg); Cop (Caddi, [ba_data; idx], dbg)],
+          [ Cconst_int (align - 1, dbg);
+            Cop
+              ( Creinterpret_cast Int64_of_pointer,
+                [Cop (Cadd_pointer, [ba_data; idx], dbg)],
+                dbg ) ],
           dbg ))
 
 (* Message sending *)
@@ -4981,7 +4997,7 @@ let entry_point namelist =
   let call i =
     let f =
       Cop
-        ( Cadda,
+        ( Cadd_pointer,
           [ cconst_symbol table_symbol;
             Cop (Cmuli, [Cconst_int (Arch.size_addr, dbg ()); i], dbg ()) ],
           dbg () )
@@ -5374,13 +5390,13 @@ let int32_as_float32 = unary (Creinterpret_cast Float32_of_int32)
 let float32_as_int32 ~dbg x =
   sign_extend ~bits:32 ~dbg (unary (Creinterpret_cast Int32_of_float32) ~dbg x)
 
-let int_of_float = unary (Cstatic_cast (Int_of_float Float64))
+let int64_of_float = unary (Cstatic_cast (Int64_of_float Float64))
 
-let float_of_int = unary (Cstatic_cast (Float_of_int Float64))
+let float_of_int64 = unary (Cstatic_cast (Float_of_int64 Float64))
 
-let int_of_float32 = unary (Cstatic_cast (Int_of_float Float32))
+let int64_of_float32 = unary (Cstatic_cast (Int64_of_float Float32))
 
-let float32_of_int = unary (Cstatic_cast (Float_of_int Float32))
+let float32_of_int64 = unary (Cstatic_cast (Float_of_int64 Float32))
 
 let float32_of_float = unary (Cstatic_cast Float32_of_float)
 
@@ -5587,7 +5603,8 @@ let bigarray_load ~dbg ~elt_kind ~elt_size ~elt_chunk ~bigarray ~index =
     load ~dbg Word_out_of_heap_data_pointer Mutable ~addr:ba_data_f
   in
   let addr ~ba_data_p ~index =
-    array_indexing ~typ:Addr (Misc.log2 elt_size) ba_data_p index dbg
+    array_indexing ~typ:Out_of_heap_data_pointer (Misc.log2 elt_size) ba_data_p
+      index dbg
   in
   match (elt_kind : Lambda.bigarray_kind) with
   | Pbigarray_complex32 | Pbigarray_complex64 ->
@@ -5597,7 +5614,11 @@ let bigarray_load ~dbg ~elt_kind ~elt_size ~elt_chunk ~bigarray ~index =
     bind "index" index (fun index ->
         bind "ba_data" ba_data_p (fun ba_data_p ->
             let addr = addr ~ba_data_p ~index in
-            let addr' = binary Cadda ~dbg addr (int ~dbg (elt_size / 2)) in
+            let addr' =
+              add_int_ptr ~ptr_out_of_heap:true addr
+                (int ~dbg (elt_size / 2))
+                dbg
+            in
             box_complex dbg
               (load ~dbg elt_chunk Mutable ~addr)
               (load ~dbg elt_chunk Mutable ~addr:addr')))
@@ -5619,7 +5640,8 @@ let bigarray_store ~dbg ~(elt_kind : Lambda.bigarray_kind) ~elt_size ~elt_chunk
     load ~dbg Word_out_of_heap_data_pointer Mutable ~addr:ba_data_f
   in
   let addr ~ba_data_p ~index =
-    array_indexing ~typ:Addr (Misc.log2 elt_size) ba_data_p index dbg
+    array_indexing ~typ:Out_of_heap_data_pointer (Misc.log2 elt_size) ba_data_p
+      index dbg
   in
   match elt_kind with
   | Pbigarray_complex32 | Pbigarray_complex64 ->
@@ -5631,7 +5653,11 @@ let bigarray_store ~dbg ~(elt_kind : Lambda.bigarray_kind) ~elt_size ~elt_chunk
         bind "index" index (fun index ->
             bind "ba_data" ba_data_p (fun ba_data_p ->
                 let addr = addr ~ba_data_p ~index in
-                let addr' = binary Cadda ~dbg addr (int ~dbg (elt_size / 2)) in
+                let addr' =
+                  add_int_ptr ~ptr_out_of_heap:true addr
+                    (int ~dbg (elt_size / 2))
+                    dbg
+                in
                 return_unit dbg
                   (sequence
                      (store ~dbg elt_chunk Assignment ~addr
@@ -6330,7 +6356,7 @@ module Scalar_type = struct
         Misc.fatal_errorf "static_cast: casting %a to float is not implemented"
           Integral.print src
       else
-        unary (Cstatic_cast (Float_of_int dst)) ~dbg
+        unary (Cstatic_cast (Float_of_int64 dst)) ~dbg
           (Integral.static_cast exp ~dbg ~src ~dst:float_of_int_arg)
     | Float src, Integral dst -> (
       match Integral.signedness dst with
@@ -6342,7 +6368,7 @@ module Scalar_type = struct
            the rounded value doesn't fit in the integral type. We can't promote
            since nativeint is already the largest integral type supported
            here. *)
-        let exp = unary (Cstatic_cast (Int_of_float src)) exp ~dbg in
+        let exp = unary (Cstatic_cast (Int64_of_float src)) exp ~dbg in
         let src = Integral.nativeint in
         (* assert that nativeint is indeed the largest integer width *)
         assert (Integral.can_cast_without_losing_information ~src:dst ~dst:src);
@@ -6449,7 +6475,7 @@ let atomic_exchange ~dbg (imm_or_ptr : Lambda.immediate_or_pointer) ~mode block
     offset ~new_value =
   match imm_or_ptr with
   | Immediate ->
-    let op = Catomic { op = Exchange; size = Word } in
+    let op = Catomic { op = Exchange; size = Word_int } in
     if Proc.operation_supported op
     then Cop (op, [new_value; atomic_address block offset dbg], dbg)
     else atomic_exchange_extcall ~dbg ~mode block offset ~new_value
@@ -6457,7 +6483,7 @@ let atomic_exchange ~dbg (imm_or_ptr : Lambda.immediate_or_pointer) ~mode block
 
 let atomic_arith ~dbg ~op ~untag ~ext_name block offset i =
   let i = if untag then decr_int i dbg else i in
-  let op = Catomic { op; size = Word } in
+  let op = Catomic { op; size = Word_int } in
   if Proc.operation_supported op
   then
     (* input is a tagged integer *)
@@ -6526,7 +6552,7 @@ let atomic_compare_and_set ~dbg (imm_or_ptr : Lambda.immediate_or_pointer) ~mode
     block offset ~old_value ~new_value =
   match imm_or_ptr with
   | Immediate ->
-    let op = Catomic { op = Compare_set; size = Word } in
+    let op = Catomic { op = Compare_set; size = Word_int } in
     if Proc.operation_supported op
     then
       (* Use a bind to ensure [tag_int] gets optimised. *)
@@ -6555,11 +6581,17 @@ let atomic_compare_exchange_extcall ~dbg ~mode block offset ~old_value
       [block; atomic_field_index_for_extcall offset dbg; old_value; new_value],
       dbg )
 
-let atomic_compare_exchange ~dbg (imm_or_ptr : Lambda.immediate_or_pointer)
-    ~mode block offset ~old_value ~new_value =
-  match imm_or_ptr with
+let atomic_compare_exchange ~dbg ~(atomic_kind : Lambda.immediate_or_pointer)
+    ~(args_kind : Lambda.immediate_or_pointer) ~mode block offset ~old_value
+    ~new_value =
+  match args_kind with
   | Immediate ->
-    let op = Catomic { op = Compare_exchange; size = Word } in
+    (* No write barrier is needed, but a failed comparison returns the contents
+       of the atomic, which need not be immediate. *)
+    let size : atomic_bitwidth =
+      match atomic_kind with Immediate -> Word_int | Pointer -> Word_val
+    in
+    let op = Catomic { op = Compare_exchange; size } in
     if Proc.operation_supported op
     then Cop (op, [old_value; new_value; atomic_address block offset dbg], dbg)
     else

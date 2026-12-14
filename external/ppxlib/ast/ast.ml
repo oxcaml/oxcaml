@@ -130,7 +130,6 @@ and direction_flag = Asttypes.direction_flag = Upto | Downto
 (* Order matters, used in polymorphic comparison *)
 and private_flag = Asttypes.private_flag = Private | Public
 and mutable_flag = Asttypes.mutable_flag = Immutable | Mutable
-and atomic_flag = Asttypes.atomic_flag = Nonatomic | Atomic
 and access_flag = Asttypes.access_flag = Immutable_access | Mutable_access | Atomic_access
 and virtual_flag = Asttypes.virtual_flag = Virtual | Concrete
 and override_flag = Asttypes.override_flag = Override | Fresh
@@ -447,6 +446,9 @@ and pattern_desc = Parsetree.pattern_desc =
           - [addr_ P]     when [flag] is [Mutable]
           - [addr_imm_ P] when [flag] is [Immutable]
        *)
+  | Ppat_deref of pattern  (** Pattern [deref_ P] *)
+  | Ppat_alias_deref of pattern * string loc
+      (** Pattern [P as deref_ x] *)
   | Ppat_lazy of pattern  (** Pattern [lazy P] *)
   | Ppat_unpack of string option loc
       (** [Ppat_unpack(s)] represents:
@@ -724,7 +726,9 @@ and function_constraint = Parsetree.function_constraint =
        This field only affects the interpretation of [ret_type_constraint], while the
        latter is translated in [typecore] to [Pexp_constraint] to contrain the mode of the
        function.
-
+       (* TODO: This field is not failthful representation of the
+       user syntax, and complicates [pprintast]. It should be removed and their
+       functionality should be moved to [pvb_modes]. *)
     *)
     ret_mode_annotations : modes;
     (** The mode annotation placed on a function's body, e.g.
@@ -749,7 +753,13 @@ and unboxed_access = Parsetree.unboxed_access =
       (** [.#foo] *)
 
 and comprehension_iterator = Parsetree.comprehension_iterator =
+  (* TODO: It's weird to use an inline record argument here. It's the only
+     parsetree node that has one, and it hits relatively sharp corners of ppx_traverse.
 
+     E.g. if one used [lift] to implement e.g. [sexp_of], they
+     would end up with (Pcomp_range ((start .) (stop .) (direction .))) rather
+     than (Pcomp_range (start .) (stop .) (direction .)).
+  *)
   | Pcomp_range of
       { start : expression;
         stop : expression;
@@ -971,7 +981,8 @@ and extension_constructor_kind = Parsetree.extension_constructor_kind =
       plaw_attributes : attributes;
       plaw_loc : location
     }
-  (** [law_? name p1 ... pn : A1 implies_ ... implies_ Ak implies_ C] *)
+  (** [law_? name p1 ... pn : A1 implies_ ... implies_ Ak implies_ C], where
+      each parameter [pi] is [x] or [(x : T)] *)
 
 (** {1 Class language} *)
 (** {2 Type expressions for the class language} *)
@@ -1520,7 +1531,6 @@ class virtual map =
     method direction_flag : direction_flag -> direction_flag= fun x -> x
     method private_flag : private_flag -> private_flag= fun x -> x
     method mutable_flag : mutable_flag -> mutable_flag= fun x -> x
-    method atomic_flag : atomic_flag -> atomic_flag= fun x -> x
     method access_flag : access_flag -> access_flag= fun x -> x
     method virtual_flag : virtual_flag -> virtual_flag= fun x -> x
     method override_flag : override_flag -> override_flag= fun x -> x
@@ -1762,6 +1772,10 @@ class virtual map =
         | Ppat_addr (a, b) ->
             let a = self#mutable_flag a in
             let b = self#pattern b in Ppat_addr (a, b)
+        | Ppat_deref a -> let a = self#pattern a in Ppat_deref a
+        | Ppat_alias_deref (a, b) ->
+            let a = self#pattern a in
+            let b = self#loc self#string b in Ppat_alias_deref (a, b)
         | Ppat_lazy a -> let a = self#pattern a in Ppat_lazy a
         | Ppat_unpack a ->
             let a = self#loc (self#option self#string) a in Ppat_unpack a
@@ -2805,7 +2819,6 @@ class virtual iter =
     method direction_flag : direction_flag -> unit= fun _ -> ()
     method private_flag : private_flag -> unit= fun _ -> ()
     method mutable_flag : mutable_flag -> unit= fun _ -> ()
-    method atomic_flag : atomic_flag -> unit= fun _ -> ()
     method access_flag : access_flag -> unit= fun _ -> ()
     method virtual_flag : virtual_flag -> unit= fun _ -> ()
     method override_flag : override_flag -> unit= fun _ -> ()
@@ -2971,6 +2984,8 @@ class virtual iter =
             (self#pattern a; self#option self#core_type b; self#modes c)
         | Ppat_type a -> self#longident_loc a
         | Ppat_addr (a, b) -> (self#mutable_flag a; self#pattern b)
+        | Ppat_deref a -> self#pattern a
+        | Ppat_alias_deref (a, b) -> (self#pattern a; self#loc self#string b)
         | Ppat_lazy a -> self#pattern a
         | Ppat_unpack a -> self#loc (self#option self#string) a
         | Ppat_exception a -> self#pattern a
@@ -3722,7 +3737,6 @@ class virtual ['acc] fold =
     method direction_flag : direction_flag -> 'acc -> 'acc= fun _ acc -> acc
     method private_flag : private_flag -> 'acc -> 'acc= fun _ acc -> acc
     method mutable_flag : mutable_flag -> 'acc -> 'acc= fun _ acc -> acc
-    method atomic_flag : atomic_flag -> 'acc -> 'acc= fun _ acc -> acc
     method access_flag : access_flag -> 'acc -> 'acc= fun _ acc -> acc
     method virtual_flag : virtual_flag -> 'acc -> 'acc= fun _ acc -> acc
     method override_flag : override_flag -> 'acc -> 'acc= fun _ acc -> acc
@@ -3951,6 +3965,10 @@ class virtual ['acc] fold =
         | Ppat_addr (a, b) ->
             let acc = self#mutable_flag a acc in
             let acc = self#pattern b acc in acc
+        | Ppat_deref a -> self#pattern a acc
+        | Ppat_alias_deref (a, b) ->
+            let acc = self#pattern a acc in
+            let acc = self#loc self#string b acc in acc
         | Ppat_lazy a -> self#pattern a acc
         | Ppat_unpack a -> self#loc (self#option self#string) a acc
         | Ppat_exception a -> self#pattern a acc
@@ -4886,8 +4904,6 @@ class virtual ['acc] fold_map =
       fun x acc -> (x, acc)
     method mutable_flag : mutable_flag -> 'acc -> (mutable_flag * 'acc)=
       fun x acc -> (x, acc)
-    method atomic_flag : atomic_flag -> 'acc -> (atomic_flag * 'acc)=
-      fun x acc -> (x, acc)
     method access_flag : access_flag -> 'acc -> (access_flag * 'acc)=
       fun x acc -> (x, acc)
     method virtual_flag : virtual_flag -> 'acc -> (virtual_flag * 'acc)=
@@ -5182,6 +5198,12 @@ class virtual ['acc] fold_map =
         | Ppat_addr (a, b) ->
             let (a, acc) = self#mutable_flag a acc in
             let (b, acc) = self#pattern b acc in ((Ppat_addr (a, b)), acc)
+        | Ppat_deref a ->
+            let (a, acc) = self#pattern a acc in ((Ppat_deref a), acc)
+        | Ppat_alias_deref (a, b) ->
+            let (a, acc) = self#pattern a acc in
+            let (b, acc) = self#loc self#string b acc in
+            ((Ppat_alias_deref (a, b)), acc)
         | Ppat_lazy a ->
             let (a, acc) = self#pattern a acc in ((Ppat_lazy a), acc)
         | Ppat_unpack a ->
@@ -6500,7 +6522,6 @@ class virtual ['ctx] map_with_context =
       fun _ctx x -> x
     method mutable_flag : 'ctx -> mutable_flag -> mutable_flag=
       fun _ctx x -> x
-    method atomic_flag : 'ctx -> atomic_flag -> atomic_flag= fun _ctx x -> x
     method access_flag : 'ctx -> access_flag -> access_flag= fun _ctx x -> x
     method virtual_flag : 'ctx -> virtual_flag -> virtual_flag=
       fun _ctx x -> x
@@ -6754,6 +6775,10 @@ class virtual ['ctx] map_with_context =
         | Ppat_addr (a, b) ->
             let a = self#mutable_flag ctx a in
             let b = self#pattern ctx b in Ppat_addr (a, b)
+        | Ppat_deref a -> let a = self#pattern ctx a in Ppat_deref a
+        | Ppat_alias_deref (a, b) ->
+            let a = self#pattern ctx a in
+            let b = self#loc self#string ctx b in Ppat_alias_deref (a, b)
         | Ppat_lazy a -> let a = self#pattern ctx a in Ppat_lazy a
         | Ppat_unpack a ->
             let a = self#loc (self#option self#string) ctx a in Ppat_unpack a
@@ -7902,11 +7927,6 @@ class virtual ['res] lift =
         match x with
         | Immutable -> self#constr "Immutable" []
         | Mutable -> self#constr "Mutable" []
-    method atomic_flag : atomic_flag -> 'res=
-      fun x ->
-        match x with
-        | Nonatomic -> self#constr "Nonatomic" []
-        | Atomic -> self#constr "Atomic" []
     method access_flag : access_flag -> 'res=
       fun x ->
         match x with
@@ -8220,6 +8240,12 @@ class virtual ['res] lift =
         | Ppat_addr (a, b) ->
             let a = self#mutable_flag a in
             let b = self#pattern b in self#constr "Ppat_addr" [a; b]
+        | Ppat_deref a ->
+            let a = self#pattern a in self#constr "Ppat_deref" [a]
+        | Ppat_alias_deref (a, b) ->
+            let a = self#pattern a in
+            let b = self#loc self#string b in
+            self#constr "Ppat_alias_deref" [a; b]
         | Ppat_lazy a ->
             let a = self#pattern a in self#constr "Ppat_lazy" [a]
         | Ppat_unpack a ->
@@ -9541,8 +9567,6 @@ class virtual ['ctx,'res] lift_map_with_context =
       fun ctx x -> (x, (self#other ctx x))
     method mutable_flag : 'ctx -> mutable_flag -> (mutable_flag * 'res)=
       fun ctx x -> (x, (self#other ctx x))
-    method atomic_flag : 'ctx -> atomic_flag -> (atomic_flag * 'res)=
-      fun ctx x -> (x, (self#other ctx x))
     method access_flag : 'ctx -> access_flag -> (access_flag * 'res)=
       fun ctx x -> (x, (self#other ctx x))
     method virtual_flag : 'ctx -> virtual_flag -> (virtual_flag * 'res)=
@@ -9991,6 +10015,16 @@ class virtual ['ctx,'res] lift_map_with_context =
             let b = self#pattern ctx b in
             ((Ppat_addr ((Stdlib.fst a), (Stdlib.fst b))),
               (self#constr ctx "Ppat_addr" [Stdlib.snd a; Stdlib.snd b]))
+        | Ppat_deref a ->
+            let a = self#pattern ctx a in
+            ((Ppat_deref (Stdlib.fst a)),
+              (self#constr ctx "Ppat_deref" [Stdlib.snd a]))
+        | Ppat_alias_deref (a, b) ->
+            let a = self#pattern ctx a in
+            let b = self#loc self#string ctx b in
+            ((Ppat_alias_deref ((Stdlib.fst a), (Stdlib.fst b))),
+              (self#constr ctx "Ppat_alias_deref"
+                 [Stdlib.snd a; Stdlib.snd b]))
         | Ppat_lazy a ->
             let a = self#pattern ctx a in
             ((Ppat_lazy (Stdlib.fst a)),

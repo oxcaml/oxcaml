@@ -323,9 +323,11 @@ let equal_arith_operation left right =
 let equal_specific_operation left right =
   match left, right with
   | Ifar_poll, Ifar_poll -> true
-  | Ifar_alloc { bytes = left_bytes; dbginfo = _; mode = left_mode },
-    Ifar_alloc { bytes = right_bytes; dbginfo = _; mode = right_mode } ->
+  | Ifar_alloc { bytes = left_bytes; dbginfo = left_dbg; mode = left_mode },
+    Ifar_alloc { bytes = right_bytes; dbginfo = right_dbg; mode = right_mode }
+    ->
     Int.equal left_bytes right_bytes
+    && Cmm.equal_alloc_dbginfo left_dbg right_dbg
     && Cmm.Alloc_mode.equal left_mode right_mode
   | Ifar_stackcheck { max_frame_size_bytes = left },
     Ifar_stackcheck { max_frame_size_bytes = right } ->
@@ -406,6 +408,33 @@ let operation_allocates = function
   | Isimd _ -> false
   | Illvm_intrinsic _intr ->
       (* Used by the zero_alloc checker that runs before the Llvmize. *)
+      false
+
+let operation_dbg_in_frame_descr = function
+  | Ifar_alloc _ | Ifar_poll ->
+      (* As for [Alloc] and [Poll]: the frame descriptors of far allocations
+         use the [dbginfo] of the operation, which is compared by
+         [equal_specific_operation], and the ones of far polls carry no debug
+         info. *)
+      false
+  | Ifar_stackcheck _
+  | Imuladd
+  | Imulsub
+  | Inegmulf
+  | Imuladdf
+  | Inegmuladdf
+  | Imulsubf
+  | Inegmulsubf
+  | Isqrtf
+  | Imove8
+  | Imove16
+  | Imove32
+  | Ishiftarith (_, _)
+  | Isignext _
+  | Ibswap _
+  | Isimd _ -> false
+  | Illvm_intrinsic _intr ->
+      (* Only selected for the LLVM backend, which does not use [Emit]. *)
       false
 
 (* See `amd64/arch.ml`. *)

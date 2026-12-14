@@ -198,3 +198,17 @@ let () =
   compile ~enabled_if ~extra_flags:"-Oclassic -vectorize" name';
   filter_dump ~enabled_if ~exit_code:1 name';
   ()
+
+let () =
+  (* test accesses through the address of a symbol: with dynamic linking, the
+     default, such an address is always in a register *)
+  let enabled_if = enabled_if_main in
+  let name = "test1" in
+  let name' = name ^ "_nodynlink" in
+  copy_file ~enabled_if (name |> impl) (name' |> impl);
+  copy_file ~enabled_if (name |> intf) (name' |> intf);
+  compile ~enabled_if ~extra_flags:"-nodynlink -vectorize" name';
+  run ~enabled_if name';
+  copy_file ~enabled_if (name |> expected) (name' |> expected);
+  diff_output ~enabled_if name';
+  ()

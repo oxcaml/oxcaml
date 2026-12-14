@@ -137,6 +137,7 @@ type token =
   | DOLLAR
   | DOCSTRING of (Docstrings.docstring)
   | DO
+  | DEREF
   | CONSTRAINT
   | COMMENT of (string * Location.t)
   | COMMA
@@ -347,6 +348,7 @@ module MenhirInterpreter : sig
     | T_DOLLAR : unit terminal
     | T_DOCSTRING : (Docstrings.docstring) terminal
     | T_DO : unit terminal
+    | T_DEREF : unit terminal
     | T_CONSTRAINT : unit terminal
     | T_COMMENT : (string * Location.t) terminal
     | T_COMMA : unit terminal

@@ -156,8 +156,8 @@ val xor_int : expression -> expression -> Debuginfo.t -> expression
 
 val not_int : expression -> Debuginfo.t -> expression
 
-(** Similar to [add_int] but produces a result with machtype [Addr] iff
-    [ptr_out_of_heap] is [false]. *)
+(** Similar to [add_int]. Produces a result with machtype [Addr] if
+    [ptr_out_of_heap] is [false], else [Out_of_heap_data_pointer]. *)
 val add_int_ptr :
   ptr_out_of_heap:bool -> expression -> expression -> Debuginfo.t -> expression
 
@@ -971,13 +971,13 @@ val float32_as_int32 : dbg:Debuginfo.t -> expression -> expression
 
 (** Conversions functions between integers and floats. *)
 
-val int_of_float : dbg:Debuginfo.t -> expression -> expression
+val int64_of_float : dbg:Debuginfo.t -> expression -> expression
 
-val float_of_int : dbg:Debuginfo.t -> expression -> expression
+val float_of_int64 : dbg:Debuginfo.t -> expression -> expression
 
-val int_of_float32 : dbg:Debuginfo.t -> expression -> expression
+val int64_of_float32 : dbg:Debuginfo.t -> expression -> expression
 
-val float32_of_int : dbg:Debuginfo.t -> expression -> expression
+val float32_of_int64 : dbg:Debuginfo.t -> expression -> expression
 
 val float32_of_float : dbg:Debuginfo.t -> expression -> expression
 
@@ -1836,7 +1836,8 @@ val atomic_compare_and_set :
 
 val atomic_compare_exchange :
   dbg:Debuginfo.t ->
-  Lambda.immediate_or_pointer ->
+  atomic_kind:Lambda.immediate_or_pointer ->
+  args_kind:Lambda.immediate_or_pointer ->
   mode:Lambda.modify_mode ->
   expression ->
   atomic_offset ->

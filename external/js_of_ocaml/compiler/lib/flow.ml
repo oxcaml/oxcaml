@@ -242,20 +242,24 @@ let expr_escape st _x e =
         | a :: ax, k :: kx ->
             (match a, k with
             | _, `Const | Pc _, _ -> ()
-            | Pv v, `Shallow_const -> (
-                match st.defs.(Var.idx v) with
-                | Expr (Constant (Tuple _)) -> ()
-                | Expr (Block (_, a, _, _)) ->
-                    Array.iter a ~f:(fun x -> block_escape st x)
-                | Expr
-                    (Prim
-                       ( Extern (("caml_make_array" | "caml_array_of_uniform_array"), _)
-                       , [ Pv y ] )) -> (
-                    match st.defs.(Var.idx y) with
+            | Pv v, `Shallow_const ->
+                Var.Set.iter
+                  (fun v ->
+                    match st.defs.(Var.idx v) with
+                    | Expr (Constant (Tuple _)) -> ()
                     | Expr (Block (_, a, _, _)) ->
                         Array.iter a ~f:(fun x -> block_escape st x)
-                    | _ -> assert false)
-                | _ -> block_escape st v)
+                    | Expr
+                        (Prim
+                           ( Extern
+                               (("caml_make_array" | "caml_array_of_uniform_array"), _)
+                           , [ Pv y ] )) -> (
+                        match st.defs.(Var.idx y) with
+                        | Expr (Block (_, a, _, _)) ->
+                            Array.iter a ~f:(fun x -> block_escape st x)
+                        | _ -> block_escape st v)
+                    | _ -> block_escape st v)
+                  (Var.Tbl.get st.known_origins v)
             | Pv v, `Object_literal -> (
                 match st.defs.(Var.idx v) with
                 | Expr (Constant (Tuple _)) -> ()
@@ -435,15 +439,47 @@ let the_native_string_of info x =
       Some (Native_string.of_bytestring i)
   | _ -> None
 
+(* The OxCaml JSIR backend allocates the empty array with
+   [caml_array_make]. *)
+let is_empty_array info e =
+  match e with
+  | Prim (Extern (("caml_array_make" | "caml_make_vect"), _), [ n; _ ]) -> (
+      match the_int info n with
+      | Some n -> Targetint.is_zero n
+      | None -> false)
+  | _ -> false
+
+(* A variable can have several definitions. In particular, for an array
+   literal whose kind is not known statically, the OxCaml JSIR backend
+   tests whether the first element is a boxed float and allocates the
+   block in each branch, with a different tag. So we accept several
+   definitions, as long as they all have the same elements. *)
 let the_block_contents_of info x =
-  match the_def_of info x with
-  | Some (Block (_, a, _, _)) -> Some a
-  | Some (Prim (Extern (("caml_make_array" | "caml_array_of_uniform_array"), _), [ x ]))
-    -> (
-      match the_def_of info x with
-      | Some (Block (_, a, _, _)) -> Some a
-      | _ -> None)
-  | _ -> None
+  match x with
+  | Pc _ -> None
+  | Pv x ->
+      get_approx
+        info
+        (fun x ->
+          match info.info_defs.(Var.idx x) with
+          | Expr e when is_empty_array info e -> Some [||]
+          | Expr _ when Var.ISet.mem info.info_possibly_mutable x -> None
+          | Expr (Block (_, a, _, _)) -> Some a
+          | Expr
+              (Prim
+                 (Extern (("caml_make_array" | "caml_array_of_uniform_array"), _), [ y ]))
+            -> (
+              match the_def_of info y with
+              | Some (Block (_, a, _, _)) -> Some a
+              | _ -> None)
+          | Expr _ | Phi _ | Param -> None)
+        None
+        (fun u v ->
+          match u, v with
+          | Some a, Some b
+            when Array.length a = Array.length b && Array.for_all2 a b ~f:Var.equal -> u
+          | _ -> None)
+        x
 
 (*XXX Maybe we could iterate? *)
 let direct_approx (info : Info.t) x =

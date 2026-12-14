@@ -15,8 +15,8 @@
 (**************************************************************************)
 
 open! Flambda.Import
-module DE = Downwards_env
 module DA = Downwards_acc
+module DE = Downwards_env
 module T = Flambda2_types
 module TE = T.Typing_env
 module UA = Upwards_acc
@@ -119,7 +119,12 @@ let speculative_inlining dacc ~apply ~function_type ~simplify_expr ~rebuild_expr
           (Flambda_arity.unarize_t return_arity)
     in
     let uacc = UA.create ~flow_result ~compute_slot_offsets:false uenv dacc in
-    rebuild_expr expr uacc ~after_rebuild:(fun expr uacc -> expr, uacc)
+    rebuild_expr expr uacc ~after_rebuild:(fun expr uacc ->
+        (* Place any remaining lifted constants, but only when at toplevel *)
+        match UA.lifted_constants uacc with
+        | In_a_closure _ -> expr, uacc
+        | At_toplevel _ ->
+          Simplify_common.place_all_remaining_lifted_constants expr uacc)
   in
   let cost_metrics_of_lifted_constants =
     if Flambda_features.Inlining.speculative_inlining_track_lifted_constants ()
@@ -144,7 +149,7 @@ let speculative_inlining dacc ~apply ~function_type ~simplify_expr ~rebuild_expr
          is always possible to compute a correct set of "used value slots" at
          the time we are doing speculative inlining, because some value slots
          could be used later in the compilation unit). *)
-      Lifted_constant_state.fold lifted_constants ~init:Cost_metrics.zero
+      UA.fold_lifted_constants lifted_constants ~init:Cost_metrics.zero
         ~f:(fun cost_metrics lifted_constant ->
           List.fold_left
             (fun cost_metrics definition ->
@@ -376,7 +381,8 @@ let make_decision0 dacc ~simplify_expr ~rebuild_expr ~function_type ~apply
          Here we're performing step _2_ (but only, of course, if we performed
          step 1 in a previous call to this function). *)
       let unrolling_depth =
-        Simplify_rec_info_expr.known_remaining_unrolling_depth dacc rec_info
+        Simplify_rec_info_expr.known_remaining_unrolling_depth
+          (DA.typing_env dacc) rec_info
       in
       match unrolling_depth with
       | Some 0 -> do_not_inline Unrolling_depth_exceeded
@@ -422,8 +428,8 @@ let make_decision0 dacc ~simplify_expr ~rebuild_expr ~function_type ~apply
                 (Round (DE.round (DA.denv dacc)))
             in
             if
-              Simplify_rec_info_expr.depth_may_exceed dacc rec_info
-                max_rec_depth
+              Simplify_rec_info_expr.depth_may_exceed (DA.typing_env dacc)
+                rec_info max_rec_depth
             then do_not_inline Recursion_depth_exceeded
             else if must_inline
             then
@@ -449,7 +455,7 @@ let make_decision0 dacc ~simplify_expr ~rebuild_expr ~function_type ~apply
               might_inline dacc ~apply ~code_metadata ~function_type
                 ~simplify_expr ~rebuild_expr ~return_arity
           | `Unroll unroll_to ->
-            if Simplify_rec_info_expr.can_unroll dacc rec_info
+            if Simplify_rec_info_expr.can_unroll (DA.typing_env dacc) rec_info
             then
               (* This sets off step 1 in the comment above; see
                  [Inlining_transforms] for how [unroll_to] is ultimately

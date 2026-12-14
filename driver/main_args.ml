@@ -688,10 +688,11 @@ let mk_dprofile f =
 
 let mk_dprofile_level f =
   "-dprofile-level", Arg.Int f,
-  "<n>  Set the level of detail of -dprofile, -dtimings and -dcounters: \
-   0 disables them, 1 records the main passes, 2 also records the passes \
-   run for each function or continuation. By default, all passes are \
-   recorded"
+  "<n>  Set the level of detail of -dprofile, -dtimings, -dcounters, and
+   -dprofile-action-trace: 0 disables them, 1 records the main passes, 2 also \
+   records the passes run for each function or continuation. By default, all \
+   passes are recorded. Without -dprofile, -dtimings or -dcounters, the data \
+   is recorded but not printed."
 
 let mk_dgranularity f =
   "-dgranularity",
@@ -703,6 +704,12 @@ let mk_dprofile_output f =
   "-dprofile-output", Arg.String f,
   "<file>  Set output filename for profile data (e.g., array-profile.csv)"
 ;;
+
+let mk_dprofile_action_trace f =
+  "-dprofile-action-trace", Arg.Unit f,
+  " Write performance information for each pass to the action trace (see \
+   -enable-action-trace), with all the columns of -dprofile unless \
+   -dtimings or -dcounters is passed"
 
 let mk_unbox_closures f =
   "-unbox-closures", Arg.Unit f,
@@ -1080,6 +1087,15 @@ let mk_dcamlprimc f =
 let mk_dcmm_invariants f =
   "-dcmm-invariants", Arg.Unit f, " Extra sanity checks on Cmm"
 
+let mk_dcmm_check_machtypes f =
+  "-dcmm-check-machtypes", Arg.Unit f,
+  " Check that machtypes are used consistently in Cmm.\n\
+        (Machtypes are never checked with -Oclassic.)"
+
+let mk_dcmm_no_check_machtypes f =
+  "-dcmm-no-check-machtypes", Arg.Unit f,
+  " Do not check that machtypes are used consistently in Cmm (default)"
+
 let mk_dcmm f =
   "-dcmm", Arg.Unit f, " (undocumented)"
 
@@ -1443,6 +1459,7 @@ module type Compiler_options = sig
   val _dprofile_level : int -> unit
   val _dgranularity : string -> unit
   val _dprofile_output : string -> unit
+  val _dprofile_action_trace : unit -> unit
   val _dump_into_file : unit -> unit
   val _dump_into_csv : unit -> unit
   val _dump_dir : string -> unit
@@ -1540,6 +1557,8 @@ module type Optcommon_options = sig
   val _drawclambda : unit -> unit
   val _dclambda : unit -> unit
   val _dcmm_invariants : unit -> unit
+  val _dcmm_check_machtypes : unit -> unit
+  val _dcmm_no_check_machtypes : unit -> unit
   val _dcmm : unit -> unit
   val _dcse : unit -> unit
   val _dlinear :  unit -> unit
@@ -1776,6 +1795,7 @@ struct
     mk_dprofile_level F._dprofile_level;
     mk_dgranularity F._dgranularity;
     mk_dprofile_output F._dprofile_output;
+    mk_dprofile_action_trace F._dprofile_action_trace;
     mk_dump_into_file F._dump_into_file;
     mk_dump_into_csv F._dump_into_csv;
     mk_enable_action_trace F._enable_action_trace;
@@ -2089,6 +2109,8 @@ struct
     mk_drawclambda F._drawclambda;
     mk_dclambda F._dclambda;
     mk_dcmm_invariants F._dcmm_invariants;
+    mk_dcmm_check_machtypes F._dcmm_check_machtypes;
+    mk_dcmm_no_check_machtypes F._dcmm_no_check_machtypes;
     mk_dflambda F._dflambda;
     mk_drawflambda F._drawflambda;
     mk_dflambda_invariants F._dflambda_invariants;
@@ -2108,6 +2130,7 @@ struct
     mk_dprofile_level F._dprofile_level;
     mk_dgranularity F._dgranularity;
     mk_dprofile_output F._dprofile_output;
+    mk_dprofile_action_trace F._dprofile_action_trace;
     mk_dump_into_file F._dump_into_file;
     mk_dump_into_csv F._dump_into_csv;
     mk_enable_action_trace F._enable_action_trace;
@@ -2267,6 +2290,8 @@ module Make_opttop_options (F : Opttop_options) = struct
     mk_drawclambda F._drawclambda;
     mk_dclambda F._dclambda;
     mk_dcmm_invariants F._dcmm_invariants;
+    mk_dcmm_check_machtypes F._dcmm_check_machtypes;
+    mk_dcmm_no_check_machtypes F._dcmm_no_check_machtypes;
     mk_drawflambda F._drawflambda;
     mk_dflambda F._dflambda;
     mk_dcmm F._dcmm;
@@ -2541,6 +2566,8 @@ module Default = struct
     let _dcmm = set dump_cmm
     let _dcse = set dump_cse
     let _dcmm_invariants = set cmm_invariants
+    let _dcmm_check_machtypes = set check_machtypes
+    let _dcmm_no_check_machtypes = clear check_machtypes
     let _dcse = set dump_cse
     let _dflambda = set dump_flambda
     let _dflambda_heavy_invariants () =
@@ -2663,6 +2690,7 @@ module Default = struct
               ~on_error:(fun msg -> raise (Arg.Bad msg))
               "profile output" s
       |> Option.iter (fun path -> profile_output_name := Some path)
+    let _dprofile_action_trace () = set_profile_action_trace true
     let _dump_into_file = set dump_into_file
     let _dump_into_csv = set dump_into_csv
     let _dump_dir s = dump_dir := Some s

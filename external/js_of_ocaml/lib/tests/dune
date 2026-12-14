@@ -23,4 +23,4 @@
  (inline_tests
   (modes js wasm))
  (preprocess
-  (pps ppx_js_internal ppx_optcomp_light ppx_expect_light)))
+  (pps ppx_js_internal ppx_optcomp_light ppx_expect_light -no-check)))

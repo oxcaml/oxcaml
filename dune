@@ -876,6 +876,36 @@
   dwarf_high
   binary_emitter_intf))
 
+; Experimental features are registered by SCRUTINY files (see
+; scrutiny/README.md). Only the directories of the compiler's sources are
+; searched. A glob over the whole workspace would make this rule, and so the
+; compiler, depend on the rules of every directory, and some do not load in
+; every configuration: external/merlin under --only-packages, tests when ARCH
+; is not the host's, and the JSIR libraries, whose rules are generated from the
+; sources in this directory. scrutiny/check.py reads this list and rejects a
+; SCRUTINY file anywhere else.
+(rule
+ (targets experimental_feature_registry.ml experimental_feature_registry.mli)
+ (deps
+  (:registrations
+   (glob_files_rec asmcomp/SCRUTINY)
+   (glob_files_rec backend/SCRUTINY)
+   (glob_files_rec bytecomp/SCRUTINY)
+   (glob_files_rec driver/SCRUTINY)
+   (glob_files_rec fdo/SCRUTINY)
+   (glob_files_rec file_formats/SCRUTINY)
+   (glob_files_rec lambda/SCRUTINY)
+   (glob_files_rec middle_end/SCRUTINY)
+   (glob_files_rec optcomp/SCRUTINY)
+   (glob_files_rec parsing/SCRUTINY)
+   (glob_files_rec printer/SCRUTINY)
+   (glob_files_rec typing/SCRUTINY)
+   (glob_files_rec utils/SCRUTINY)))
+ (action
+  (run %{exe:tools/gen_experimental_features.exe}
+   experimental_feature_registry.ml experimental_feature_registry.mli
+   %{registrations})))
+
 (library
  (name oxcaml_common)
  (wrapped false)
@@ -901,7 +931,7 @@
   asm_targets
   arm64_ast
   arm64_binary_emitter)
- (modules oxcaml_args oxcaml_flags))
+ (modules oxcaml_args oxcaml_flags experimental_feature_registry))
 
 (executable
  (name oxcaml_main)
@@ -1256,9 +1286,9 @@
   (glob_files
    (middle_end/flambda2/to_jsir/jsoo_imports/.jsoo_imports.objs/native/*.cmx with_prefix compiler-libs))
   (glob_files
-   (.oxcaml_common.objs/byte/oxcaml_{args,flags}.{cmi,cmo,cmt,cmti} with_prefix compiler-libs))
+   (.oxcaml_common.objs/byte/*.{cmi,cmo,cmt,cmti} with_prefix compiler-libs))
   (glob_files
-   (.oxcaml_common.objs/native/oxcaml_{args,flags}.cmx with_prefix compiler-libs))
+   (.oxcaml_common.objs/native/*.cmx with_prefix compiler-libs))
   (glob_files
    (backend/debug/dwarf/dwarf_flags/.dwarf_flags.objs/byte/dwarf_flags.{cmi,cmo,cmt,cmti} with_prefix compiler-libs))
   (glob_files

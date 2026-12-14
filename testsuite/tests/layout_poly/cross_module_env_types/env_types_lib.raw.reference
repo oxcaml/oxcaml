@@ -85,12 +85,16 @@
  in
  (let x = %opaque (3) in
   let $s6 = Block 0 (x) in
-  apply direct(`Env_types_lib/F/1_missing_0` &toplevel)  ($s5, $s6) -> k1)
+  goto k2 ($s6))
+   where k2 (arg : val) =
+     apply direct(`Env_types_lib/F/1_missing_0` &toplevel)  ($s5, $s6) -> k1
    where k1 (M1 : val) =
      ((let x = %opaque (4) in
        let $s7 = Block 0 (x) in
-       apply direct(`Env_types_lib/F/1_missing_0` &toplevel)
-          ($s5, $s7) -> k1)
+       goto k2 ($s7))
+        where k2 (arg : val) =
+          apply direct(`Env_types_lib/F/1_missing_0` &toplevel)
+             ($s5, $s7) -> k1
         where k1 (M2 : val) =
           let h_in_lib = closure h_in_lib_6 @h_in_lib &toplevel
           with { M1 = M1 }

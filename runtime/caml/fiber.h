@@ -378,6 +378,35 @@ void caml_stack_cache_compact_from_stw_single(void);
 void caml_stack_cache_trim_from_stw_single(void);
 #endif
 
+/* Per-domain stack stats, reported at process exit: the owning domain
+   is the only writer, so updates are cheap. */
+struct caml_stack_stats {
+  atomic_uintnat created;
+  atomic_uintnat freed;
+  /* The local arenas of stacks (see memory.c). A domain counts the
+     arenas which it creates and the arenas which it frees; it can free
+     an arena which another domain created. */
+  atomic_uintnat arenas_created;
+  atomic_uintnat arenas_created_bytes;
+  atomic_uintnat arenas_freed;
+  atomic_uintnat arenas_freed_bytes;
+  atomic_uintnat arenas_released_bytes; /* returned to the OS */
+  /* The remaining counters are only used with STACK_GUARD_PAGES. */
+  atomic_uintnat idled;
+  atomic_uintnat idled_bytes;
+  atomic_uintnat woken;
+  atomic_uintnat woken_bytes;
+  atomic_uintnat demoted;
+  atomic_uintnat hits_local;    /* stack-cache hits at each level */
+  atomic_uintnat hits_global;
+  atomic_uintnat hits_extra;
+  uintnat pad[1]; /* Pad to whole cache line */
+};
+extern struct caml_stack_stats caml_domain_stack_stats[];
+
+/* The current domain's statistics counter [field]. */
+#define Stack_stat(field) (&caml_domain_stack_stats[Caml_state->id].field)
+
 /* Report the stack counters via CAML_GC_MESSAGE (STATS category). */
 void caml_stack_stats_print(void);
 

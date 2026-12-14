@@ -1462,9 +1462,9 @@ let quaternary_primitive _env dbg f (_x_simple : Simple.t option)
       x
       (atomic_offset offset_units y)
       ~old_value:z ~new_value:w
-  | Atomic_compare_exchange { offset_units; atomic_kind = _; args_kind; mode }
-    ->
-    C.atomic_compare_exchange ~dbg (imm_or_ptr args_kind)
+  | Atomic_compare_exchange { offset_units; atomic_kind; args_kind; mode } ->
+    C.atomic_compare_exchange ~dbg ~atomic_kind:(imm_or_ptr atomic_kind)
+      ~args_kind:(imm_or_ptr args_kind)
       ~mode:(Alloc_mode.For_assignments.to_lambda mode)
       x
       (atomic_offset offset_units y)

@@ -55,6 +55,14 @@ in
 let $f_4 = closure f_4_1 @f &toplevel in
 let $top_5 = Block 0 ($f_4) in
 let $F_6 = Block 0 ($f_4) in
+let code inline(never) loopify(never) size(4) newer_version_of(top_in_lib_5)
+      top_in_lib_5_1 (x) my_closure &my_alloc_region my_depth : val * val =
+  apply direct(`Env_types_lib/top/0_value_or_null_2_1` &my_alloc_region)
+    ($`Env_types_lib/top/0_value_or_null_2` : _ -> val * val)
+      ($top_5, x)
+      -> ret
+in
+let $top_in_lib_15 = closure top_in_lib_5_1 @top_in_lib &toplevel in
 let x = %opaque (3) in
 let $Pmakeblock_7 = Block 0 (x) in
 let code inline(never) loopify(never) size(4) newer_version_of(g_1_1)
@@ -69,6 +77,17 @@ let $g_8 = closure g_1_2 @g &toplevel with { X = $Pmakeblock_7 } in
 let int_mul = %int_barith.mul (x, 10) in
 let r = %opaque (int_mul) in
 let $h_9 = Block 0 ($f_4, $Pmakeblock_7, $g_8, r) in
+let code inline(never) loopify(never) size(4) newer_version_of(h_in_lib_6)
+      h_in_lib_6_1 (x_1)
+        my_closure &my_alloc_region my_depth
+        : val * val * val =
+  apply direct(`Env_types_lib/h/2_value_or_null_3_1` &my_alloc_region)
+    ($`Env_types_lib/h/2_value_or_null_3` : _ -> val * val * val)
+      ($h_9, x_1)
+      -> ret
+in
+let $h_in_lib_16 = closure h_in_lib_6_1 @h_in_lib &toplevel in
+let $Pmakeblock_18 = Block 0 (r, $h_9) in
 let x_1 = %opaque (4) in
 let $Pmakeblock_11 = Block 0 (x_1) in
 let code inline(never) loopify(never) size(4) newer_version_of(g_1_1)
@@ -83,26 +102,7 @@ let $g_12 = closure g_1_3 @g &toplevel with { X = $Pmakeblock_11 } in
 let int_mul_1 = %int_barith.mul (x_1, 10) in
 let r_1 = %opaque (int_mul_1) in
 let $h_13 = Block 0 ($f_4, $Pmakeblock_11, $g_12, r_1) in
-let code inline(never) loopify(never) size(4) newer_version_of(top_in_lib_5)
-      top_in_lib_5_1 (x_2) my_closure &my_alloc_region my_depth : val * val =
-  apply direct(`Env_types_lib/top/0_value_or_null_2_1` &my_alloc_region)
-    ($`Env_types_lib/top/0_value_or_null_2` : _ -> val * val)
-      ($top_5, x_2)
-      -> ret
-in
-let $top_in_lib_15 = closure top_in_lib_5_1 @top_in_lib &toplevel in
-let code inline(never) loopify(never) size(4) newer_version_of(h_in_lib_6)
-      h_in_lib_6_1 (x_2)
-        my_closure &my_alloc_region my_depth
-        : val * val * val =
-  apply direct(`Env_types_lib/h/2_value_or_null_3_1` &my_alloc_region)
-    ($`Env_types_lib/h/2_value_or_null_3` : _ -> val * val * val)
-      ($h_9, x_2)
-      -> ret
-in
-let $h_in_lib_16 = closure h_in_lib_6_1 @h_in_lib &toplevel in
 let $Pmakeblock_17 = Block 0 (r_1, $h_13) in
-let $Pmakeblock_18 = Block 0 (r, $h_9) in
 let $. =
   Block 0 ($f_4,
            $top_5,

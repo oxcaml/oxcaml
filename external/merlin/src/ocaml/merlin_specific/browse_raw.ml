@@ -399,8 +399,10 @@ let of_pattern_desc (type k) (desc : k pattern_desc) =
   match desc with
   | Tpat_any | Tpat_var _ | Tpat_constant _
   | Tpat_variant (_, None, _)
-  | Tpat_unboxed_bool _ | Tpat_unboxed_unit | Tpat_fun_layout _ -> id_fold
+  | Tpat_unboxed_bool _ | Tpat_unboxed_unit | Tpat_fun_layout _
+  | Tpat_deref { pattern = None; _ } -> id_fold
   | Tpat_alias { pattern = p; _ }
+  | Tpat_deref { pattern = Some p; _ }
   | Tpat_variant (_, Some p, _)
   | Tpat_addr (_, _, p)
   | Tpat_lazy p
@@ -789,6 +791,27 @@ let of_node node =
   let without_attributes =
     match node with
     | Dummy -> id_fold
+    | Pattern
+        ({ pat_desc =
+             Tpat_deref { id; name; uid; sort; mode; type_expr; pattern = _ } as
+             pat_desc;
+           _
+         } as pat) ->
+      (* For a deref pattern like [deref_ x] that matches on some type [t], [x]
+         binds an _address_ to a value of type [t] (e.g. [t addr], if in a
+         mutable position) yet doesn't have its own typedtree node. Here, we
+         materialize a fake [Tpat_var] so that asking the type of [x] gives the
+         address type rather than [t]. *)
+      let var_pat =
+        { pat with
+          pat_desc = Tpat_var { id; name; uid; sort; mode };
+          pat_loc = name.loc;
+          pat_extra = [];
+          pat_type = type_expr;
+          pat_attributes = []
+        }
+      in
+      of_pattern_desc pat_desc ** of_pattern var_pat
     | Pattern { pat_desc; pat_extra = _ } -> of_pattern_desc pat_desc
     | Expression { exp_desc; exp_extra = _; exp_loc } ->
       of_expression_desc exp_loc exp_desc
@@ -1032,7 +1055,7 @@ let pattern_paths (type k) { Typedtree.pat_desc; pat_extra; _ } =
       -> fake_path lid_loc cstr_res cstr_name
     | Tpat_var { id; name = { loc; txt }; _ } ->
       [ (mkloc (Path.Pident id) loc, Some (Longident.Lident txt)) ]
-    | Tpat_alias { id; name; _ } ->
+    | Tpat_alias { id; name; _ } | Tpat_deref { id; name; _ } ->
       [ (reloc (Path.Pident id) name, Some (Longident.Lident name.txt)) ]
     | _ -> []
   in

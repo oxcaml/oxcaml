@@ -189,3 +189,35 @@ type emit_data_item_actions =
   }
 
 val emit_data_item : emit_data_item_actions -> Cmm.data_item -> unit
+
+(** Counters on the machine instructions emitted for a function, reported by the
+    [emit_final] pass of the profile.
+
+    They cover the whole function, including the out-of-line code that follows
+    its body, such as the calls to the GC. A jump or a call is direct when its
+    target is a symbol, and indirect when it goes through a register or memory.
+    Tail calls are hence jumps, and calls include those to the runtime. *)
+module Emitted_counters : sig
+  type t
+
+  type instruction_kind =
+    | Cond_jump
+    | Jump
+    | Indirect_jump
+    | Call
+    | Indirect_call
+    | Cmov
+    | Other
+
+  val count : t -> instruction_kind -> unit
+
+  (** To be called once the body of the function has been emitted: the
+      instructions counted afterwards are also counted as out-of-line. *)
+  val start_out_of_line : t -> unit
+
+  (** [record f] runs [f] as the [emit_final] pass of the profile. If the
+      profile reports counters, [f] is passed the counters of the function, for
+      it to count the emitted instructions; they are then added to the profile.
+      [f] is passed [None] otherwise. *)
+  val record : (t option -> unit) -> unit
+end

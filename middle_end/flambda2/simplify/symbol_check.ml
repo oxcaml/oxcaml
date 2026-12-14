@@ -224,6 +224,8 @@ module Check_toplevel = struct
     let res = expr env res body in
     Continuation.Lmap.fold
       (fun cont handler res ->
+        (* CR gbury: we should also check that loops/recursive continuations do
+           not define symbols. *)
         let calls, res = Res.pop res cont in
         match calls with
         | [] ->

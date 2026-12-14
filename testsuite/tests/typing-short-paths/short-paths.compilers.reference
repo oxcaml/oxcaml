@@ -102,4 +102,8 @@ Error: Signature mismatch:
        The type t is not equal to the type string
 module A : sig module B : sig type t = T end end
 module M2 : sig type u = A.B.t type foo = int type v = u end
+module Long :
+  sig module Path : sig type t = T type ts = t list val ts : ts end end
+module Short = Long.Path
+- : Short.ts = [Long.Path.T]
 

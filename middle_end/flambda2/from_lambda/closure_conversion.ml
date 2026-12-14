@@ -156,17 +156,17 @@ let rec declare_const acc dbg (const : Lambda.structured_constant) =
         (RWC.naked_immediate
            (Target_ocaml_int.of_int (Acc.machine_width acc) c)),
       "untagged_int" )
-  | Const_base (Const_untagged_int8 c) ->
+  | Const_base (Const_untagged_int8 c | Const_untagged_uint8 c) ->
     let c = Numeric_types.Int8.of_int_exn (Numbers.Int8.to_int c) in
     acc, reg_width (RWC.naked_int8 c), "untagged_int8"
-  | Const_base (Const_untagged_int16 c) ->
+  | Const_base (Const_untagged_int16 c | Const_untagged_uint16 c) ->
     let c = Numeric_types.Int16.of_int_exn (Numbers.Int16.to_int c) in
     acc, reg_width (RWC.naked_int16 c), "untagged_int16"
-  | Const_base (Const_unboxed_int32 c) ->
+  | Const_base (Const_unboxed_int32 c | Const_unboxed_uint32 c) ->
     acc, reg_width (RWC.naked_int32 c), "unboxed_int32"
-  | Const_base (Const_unboxed_int64 c) ->
+  | Const_base (Const_unboxed_int64 c | Const_unboxed_uint64 c) ->
     acc, reg_width (RWC.naked_int64 c), "unboxed_int64"
-  | Const_base (Const_unboxed_nativeint c) ->
+  | Const_base (Const_unboxed_nativeint c | Const_unboxed_unativeint c) ->
     (* CR pchambart: this should be pushed further to lambda *)
     let c =
       Targetint_32_64.of_int64 (Acc.machine_width acc) (Targetint.to_int64 c)
@@ -247,7 +247,9 @@ let rec declare_const acc dbg (const : Lambda.structured_constant) =
           | Const_int64 _ | Const_nativeint _ | Const_untagged_int _
           | Const_untagged_int8 _ | Const_untagged_int16 _
           | Const_unboxed_int32 _ | Const_unboxed_int64 _
-          | Const_unboxed_nativeint _ )
+          | Const_unboxed_nativeint _ | Const_untagged_uint8 _
+          | Const_untagged_uint16 _ | Const_unboxed_uint32 _
+          | Const_unboxed_uint64 _ | Const_unboxed_unativeint _ )
       | Const_block _ | Const_mixed_block _ | Const_float_array _
       | Const_immstring _ | Const_float_block _ | Const_null ->
         Misc.fatal_errorf
@@ -1125,8 +1127,8 @@ let close_c_call acc env ~loc ~let_bound_ids_with_kinds
     else
       (* [close_c_call0] checks [prim_native_name] to see whether we should
          invoke the bytecode name or native name; for JavaScript compilation, we
-         should use the bytecode name unless it involves unboxed products, for
-         the following reason:
+         should use the bytecode name unless it involves unboxed products or
+         void, for the following reason:
 
          The expected type for JS stubs with unboxed products are different from
          bytecode C stubs and bytecode-compiled JSOO stubs. Suppose an external
@@ -1142,19 +1144,24 @@ let close_c_call acc env ~loc ~let_bound_ids_with_kinds
          parameter passing case above, this is different from native code
          compilation, where multiple return values are supported to some extent.
 
+         Likewise, bytecode passes unit for a void argument, while JSIR does not
+         pass it at all, in the same way as for native compilation.
+
          Also note that [@untagged] and [@unboxed] on externals are irrelevant
          for what JS stubs should look like, since there is no tagging in JSIR
          and naked integers look just like boxed ones. *)
-      let has_unboxed_products =
+      let has_unboxed_products_or_void =
         List.exists
           (fun (_mode, repr) ->
-            Lambda.extern_repr_involves_unboxed_products repr)
+            Lambda.extern_repr_involves_unboxed_products_or_void repr)
           prim_native_repr_args
-        || Lambda.extern_repr_involves_unboxed_products
+        || Lambda.extern_repr_involves_unboxed_products_or_void
              (snd prim_native_repr_res)
       in
       let prim_native_name =
-        match has_unboxed_products with false -> "" | true -> prim_native_name
+        match has_unboxed_products_or_void with
+        | false -> ""
+        | true -> prim_native_name
       in
       Primitive.make ~name:prim_name ~alloc:prim_alloc ~c_builtin:prim_c_builtin
         ~effects:prim_effects ~coeffects:prim_coeffects

@@ -101,6 +101,7 @@ module Cmi = struct
     | "Caml1999I593" -> Some "5.4.0-ox16"
     | "Caml1999I594" -> Some "5.4.0-ox17"
     | "Caml1999I595" -> Some "5.4.0-ox18"
+    | "Caml1999I596" -> Some "5.4.0-ox19"
     | _ -> None
 
   let () = assert (to_version_opt Config.cmi_magic_number <> None)

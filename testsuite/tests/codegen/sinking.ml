@@ -1,6 +1,6 @@
 (* TEST
  flags += " -O3";
- flags += " -experimental-optimizations";
+ flags += " -test-optimizations";
  only-default-codegen;
  flags += " -g -gno-upstream-dwarf";
  expect.opt;

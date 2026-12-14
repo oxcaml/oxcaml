@@ -424,17 +424,24 @@ let translate_apply env res apply =
     let handler_cont = Lambda.next_raise_count () in
     let push_cont = Lambda.next_raise_count () in
     let pop_cont = Lambda.next_raise_count () in
-    let call_and_pop = C.cexit pop_cont [call] [Pop handler_cont] in
+    let call_and_pop =
+      if Apply.returns apply
+      then C.cexit pop_cont [call] [Pop handler_cont]
+      else call
+    in
     let body =
       C.create_ccatch ~rec_flag:false
         ~body:(C.cexit push_cont [] [Push handler_cont])
         ~handlers:[C.handler ~dbg push_cont [] call_and_pop false (* is_cold *)]
     in
     let body =
-      C.create_ccatch ~rec_flag:false ~body
-        ~handlers:
-          [ C.handler ~dbg pop_cont pop_handler_params (Cvar result_var)
-              false (* is_cold *) ]
+      if Apply.returns apply
+      then
+        C.create_ccatch ~rec_flag:false ~body
+          ~handlers:
+            [ C.handler ~dbg pop_cont pop_handler_params (Cvar result_var)
+                false (* is_cold *) ]
+      else body
     in
     let handler =
       (* This exception handler has no extra args, but reraises to the one which
@@ -880,7 +887,8 @@ and let_cont_rec env res invariant_params ~num_occurrences_of_invariant_params
            top-level, and the handler of a loop is clearly not top-level *)
         if not (Env.Symbol_inits.is_empty symbol_inits)
         then
-          Format.eprintf "Found leftover symbol inits in the body of a loop: %a"
+          Misc.fatal_errorf
+            "Found leftover symbol inits in the body of a loop:@ %a"
             Env.Symbol_inits.print symbol_inits;
         ( Continuation.Map.add k
             (invariant_vars @ vars, handler, free_vars_of_handler)

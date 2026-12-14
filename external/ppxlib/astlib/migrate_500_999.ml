@@ -549,7 +549,9 @@ and copy_value_binding :
     | `Desugared_locally_abstract (p, ty_vars, typ, e) ->
         (p, e, with_constraint ty_vars typ)
     | `Desugared_locally_abstract_jkinded (inner_pat, canonical_poly) ->
-        (* [Pvc_constraint.locally_abstract_univars] can't carry jkind
+        (* FIXME: See dra27-js's is_desugared_gadt attempt
+
+           [Pvc_constraint.locally_abstract_univars] can't carry jkind
            annotations, so this binding has to keep its desugared encoding.
            We canonicalise the pattern's annotation to be exactly the tree
            that the compiler's [Pprintast.is_desugared_gadt] computes from
@@ -684,6 +686,11 @@ and copy_pattern_desc_with_loc :
       Ast_999.Parsetree.Ppat_type (copy_loc (copy_Longident_t ~loc:x0.Location.loc) x0)
   | Ast_500.Parsetree.Ppat_addr (x0, x1) ->
       Ast_999.Parsetree.Ppat_addr (copy_mutable_flag x0, copy_pattern x1)
+  | Ast_500.Parsetree.Ppat_deref x0 ->
+      Ast_999.Parsetree.Ppat_deref (copy_pattern x0)
+  | Ast_500.Parsetree.Ppat_alias_deref (x0, x1) ->
+      Ast_999.Parsetree.Ppat_alias_deref
+        (copy_pattern x0, copy_loc (fun x -> x) x1)
   | Ast_500.Parsetree.Ppat_lazy x0 ->
       Ast_999.Parsetree.Ppat_lazy (copy_pattern x0)
   | Ast_500.Parsetree.Ppat_unpack x0 ->

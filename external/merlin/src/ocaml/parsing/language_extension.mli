@@ -36,6 +36,7 @@ type 'a t = 'a Language_extension_kernel.t =
   | Runtime_metaprogramming : unit t
   | Rec_type_parameters : unit t
   | Laws : unit t
+  | Type_directed_scalar_literal_disambiguation : unit t
 
 (** Require that an extension is enabled for at least the provided level, or
     else throw an exception at the provided location saying otherwise. *)
