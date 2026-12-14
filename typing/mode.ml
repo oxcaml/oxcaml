@@ -4524,15 +4524,15 @@ module Lattices_mono = struct
     | _, _ -> .
   [@@warning "-4"]
 
-  (** Pointwise join of two left-only morphisms. Shapes and axes must agree: no
-      two axes of an object share a target, so mixed pairs cannot arise. *)
-  let join_morph : type a b.
+  (** Pointwise join of two left-allowed morphisms. Shapes and axes must agree:
+      no two axes of an object share a target, so mixed pairs cannot arise. *)
+  let join_morph : type a b r0 r1.
       b obj ->
-      (a, b, left_only) morph ->
-      (a, b, left_only) morph ->
+      (a, b, allowed * r0) morph ->
+      (a, b, allowed * r1) morph ->
       (a, b, left_only) morph =
    fun dst m0 m1 ->
-    match m0, m1 with
+    match disallow_right m0, disallow_right m1 with
     | Const_min _, m1 -> m1
     | m0, Const_min _ -> m0
     | Simple m0, Simple m1 -> Simple (Simple_morph.join_morph dst m0 m1)
@@ -4554,14 +4554,14 @@ module Lattices_mono = struct
     | Min_with_simple _, (Simple _ | Simple_proj _) ->
       Misc.fatal_error "Lattices_mono.join_morph: morphisms of different shapes"
 
-  (** Pointwise meet of two right-only morphisms; see [join_morph]. *)
-  let meet_morph : type a b.
+  (** Pointwise meet of two right-allowed morphisms; see [join_morph]. *)
+  let meet_morph : type a b l0 l1.
       b obj ->
-      (a, b, right_only) morph ->
-      (a, b, right_only) morph ->
+      (a, b, l0 * allowed) morph ->
+      (a, b, l1 * allowed) morph ->
       (a, b, right_only) morph =
    fun dst m0 m1 ->
-    match m0, m1 with
+    match disallow_left m0, disallow_left m1 with
     | Const_max _, m1 -> m1
     | m0, Const_max _ -> m0
     | Simple m0, Simple m1 -> Simple (Simple_morph.meet_morph dst m0 m1)
@@ -4900,9 +4900,7 @@ module For_testing = struct
       (unit, error) result =
    fun ~full src mid dst f g ->
     let result = compose dst f g in
-    let rec check_inputs = function
-      | [] -> Ok ()
-      | input :: inputs ->
+    Misc.Stdlib.List.iter_until_error (get_elements ~full src) ~f:(fun input ->
         let expected = apply dst f (apply mid g input) in
         let actual = apply dst result input in
         if not (equal dst expected actual)
@@ -4919,9 +4917,7 @@ module For_testing = struct
                  expected;
                  actual
                })
-        else check_inputs inputs
-    in
-    check_inputs (get_elements ~full src)
+        else Ok ())
 
   let check_composition_jobs ~full () =
     let* (Obj dst) = all_objs in
@@ -4929,16 +4925,8 @@ module For_testing = struct
     let mid = src dst f in
     let morphs_to_mid = morphs_to ~full mid in
     fun () ->
-      let rec check_morphs = function
-        | [] -> Ok ()
-        | To g :: morphs ->
-          let src = src mid g in
-          begin match check_compose ~full src mid dst f g with
-          | Ok () -> check_morphs morphs
-          | Error _ as error -> error
-          end
-      in
-      check_morphs morphs_to_mid
+      Misc.Stdlib.List.iter_until_error morphs_to_mid ~f:(fun (To g) ->
+          check_compose ~full (src mid g) mid dst f g)
 
   (** A pointwise operation on morphisms, together with the lattice operation it
       must agree with and the morphisms it is checked on. *)
@@ -4976,9 +4964,7 @@ module For_testing = struct
       (unit, error) result =
    fun ~full { op; op_morph; failed; morphs_to = _ } src dst f g ->
     let result = op_morph dst f g in
-    let rec check_inputs = function
-      | [] -> Ok ()
-      | input :: inputs ->
+    Misc.Stdlib.List.iter_until_error (get_elements ~full src) ~f:(fun input ->
         let expected = op dst (apply dst f input) (apply dst g input) in
         let actual = apply dst result input in
         if not (equal dst expected actual)
@@ -4994,9 +4980,7 @@ module For_testing = struct
                  expected;
                  actual
                })
-        else check_inputs inputs
-    in
-    check_inputs (get_elements ~full src)
+        else Ok ())
 
   (** One job per morphism [f]: checks [op_morph f g] against the pointwise [op]
       for every [g] with the same source and target. *)
@@ -5008,19 +4992,10 @@ module For_testing = struct
     let+ (To f) = morphs in
     let src_f = src dst f in
     fun () ->
-      let rec check_morphs = function
-        | [] -> Ok ()
-        | To g :: morphs ->
-          begin match equal_obj src_f (src dst g) with
-          | Misc.Is_not_eq -> check_morphs morphs
-          | Misc.Is_eq ->
-            begin match check_pointwise ~full pointwise_op src_f dst f g with
-            | Ok () -> check_morphs morphs
-            | Error _ as error -> error
-            end
-          end
-      in
-      check_morphs morphs
+      Misc.Stdlib.List.iter_until_error morphs ~f:(fun (To g) ->
+          match equal_obj src_f (src dst g) with
+          | Misc.Is_not_eq -> Ok ()
+          | Misc.Is_eq -> check_pointwise ~full pointwise_op src_f dst f g)
 
   let check_join_jobs ~full () = check_pointwise_jobs ~full join_op
 
