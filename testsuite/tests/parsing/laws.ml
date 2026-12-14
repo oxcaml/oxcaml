@@ -38,7 +38,7 @@ law_ provable_refl (x : int) : x = x
 [%%expect {|
 
 law_ provable_refl (x : int) : x = x;;
-law_? provable_refl (x : int) : x = x
+law_ provable_refl (x : int) : x = x
 |}]
 
 module M = struct
@@ -69,7 +69,7 @@ module type T  =
 module type T =
   sig
     val g : int -> int
-    law_? g_nonneg (x : int) : x >= (0) implies_ (g x) >= (0)
+    law_ g_nonneg (x : int) : x >= (0) implies_ (g x) >= (0)
     law_? g_zero : (g (0)) = (0)
   end
 |}]
