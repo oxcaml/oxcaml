@@ -1,8 +1,8 @@
 (cram
- (applies_to erroneous-config quoting load-config findlib)
+ (applies_to erroneous-config quoting load-config findlib linked-config)
  (enabled_if
   (<> %{os_type} Win32)))
 
 (cram
- (applies_to erroneous-config findlib)
+ (applies_to erroneous-config findlib linked-config)
  (deps %{bin:ocamlfind}))
