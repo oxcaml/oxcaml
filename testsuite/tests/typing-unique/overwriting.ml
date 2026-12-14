@@ -1057,6 +1057,45 @@ Error: This value is "aliased"
        However, the highlighted expression is expected to be "unique".
 |}]
 
+(* Mutating a record invalidates the tags of its immutable fields too, which
+   can be unique. A mutation in another branch must not hide an overwrite that
+   changes the tag. Currently, it does: the second test is wrongly accepted. *)
+
+type mutable_and_immutable = { mutable mut : int; imm : options }
+[%%expect{|
+type mutable_and_immutable = { mutable mut : int; imm : options; }
+|}]
+
+let mutating_tag_choice_other_field_same_tag r b =
+  match r with
+  | { imm = OptionA s } ->
+    if b then r.mut <- 1 else ignore (overwrite_ r.imm with OptionA s)
+  | _ -> ()
+[%%expect{|
+Line 4, characters 37-70:
+4 |     if b then r.mut <- 1 else ignore (overwrite_ r.imm with OptionA s)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Alert Translcore: Overwrite not implemented.
+>> Fatal error: Location.todo_overwrite_not_implemented
+Uncaught exception: Misc.Fatal_error
+
+|}]
+
+let mutating_tag_choice_other_field_changed_tag r b =
+  match r with
+  | { imm = OptionA s } ->
+    if b then r.mut <- 1 else ignore (overwrite_ r.imm with OptionB s)
+  | _ -> ()
+[%%expect{|
+Line 4, characters 37-70:
+4 |     if b then r.mut <- 1 else ignore (overwrite_ r.imm with OptionB s)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Alert Translcore: Overwrite not implemented.
+>> Fatal error: Location.todo_overwrite_not_implemented
+Uncaught exception: Misc.Fatal_error
+
+|}]
+
 (********************************)
 (* Overwriting (labeled) tuples *)
 
