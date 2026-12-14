@@ -1795,8 +1795,6 @@ and copy_constant_desc : Ast_500.Parsetree.constant -> Ast_999.Parsetree.constan
   | Ast_500.Parsetree.Pconst_integer (x0, x1) ->
       Ast_999.Parsetree.Pconst_integer (x0, Option.map (fun x -> x) x1)
   | Ast_500.Parsetree.Pconst_char x0 -> Ast_999.Parsetree.Pconst_char x0
-  | Ast_500.Parsetree.Pconst_untagged_char x0 ->
-      Ast_999.Parsetree.Pconst_untagged_char x0
   | Ast_500.Parsetree.Pconst_string (x0, x1, x2) ->
       Ast_999.Parsetree.Pconst_string
         (x0, copy_location x1, Option.map (fun x -> x) x2)

@@ -484,8 +484,6 @@ module Constant : sig
 
   val unboxed_nativeint : Debuginfo.Scoped_location.t -> Targetint.t -> t'
 
-  val untagged_char : Debuginfo.Scoped_location.t -> Numbers.Int8.t -> t'
-
   val untagged_int : Debuginfo.Scoped_location.t -> int -> t'
 
   val untagged_int8 : Debuginfo.Scoped_location.t -> Numbers.Int8.t -> t'
@@ -563,10 +561,6 @@ end = struct
   let unboxed_nativeint loc x =
     apply1 "Constant" "unboxed_nativeint" loc
       (Lconst (Const_base (Const_nativeint x)))
-
-  let untagged_char loc x =
-    apply1 "Constant" "untagged_char" loc
-      (Lconst (Const_base (Const_int (Numbers.Int8.to_int x))))
 
   let untagged_int loc x =
     apply1 "Constant" "untagged_int" loc (Lconst (Const_base (Const_int x)))
@@ -2261,7 +2255,6 @@ let quote_constant loc (const : Typedtree.constant) =
     | Const_unboxed_int32 x -> Constant.unboxed_int32 loc x
     | Const_unboxed_int64 x -> Constant.unboxed_int64 loc x
     | Const_unboxed_nativeint x -> Constant.unboxed_nativeint loc x
-    | Const_untagged_char x -> Constant.untagged_char loc x
     | Const_untagged_int x -> Constant.untagged_int loc x
     | Const_untagged_int8 x -> Constant.untagged_int8 loc x
     | Const_untagged_int16 x -> Constant.untagged_int16 loc x

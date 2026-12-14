@@ -3521,7 +3521,7 @@ let constant_layout: constant -> layout = function
   | Const_int64 _ -> non_null_value (Pboxedintval Boxed_int64)
   | Const_nativeint _ -> non_null_value (Pboxedintval Boxed_nativeint)
   | Const_untagged_int _ -> Punboxed_or_untagged_integer Untagged_int
-  | Const_untagged_int8 _ | Const_untagged_uint8 _ | Const_untagged_char _ ->
+  | Const_untagged_int8 _ | Const_untagged_uint8 _ ->
     Punboxed_or_untagged_integer Untagged_int8
   | Const_untagged_int16 _ | Const_untagged_uint16 _ ->
     Punboxed_or_untagged_integer Untagged_int16
