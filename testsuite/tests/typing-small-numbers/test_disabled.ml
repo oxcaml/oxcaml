@@ -1,317 +1,243 @@
 (* TEST
  flags = "-no-extension small_numbers";
- expect;
+ oxpect;
 *)
 
 (* Boxed float32 *)
 
-type t = float32;;
-[%%expect{|
-Line 1, characters 9-16:
-1 | type t = float32;;
-             ^^^^^^^
-Error: Unbound type constructor "float32"
-Hint:              Did you mean "float", "float32x4" or "float32x8"?
+type t = float32
+[%%expect.error {|
+File "_", line 1, characters 9-16:
+Error: Unbound type constructor float32
+Hint:              Did you mean float, float32x4 or float32x8?
 |}];;
 
-let _ = 1.0s;;
-[%%expect{|
-Line 1, characters 8-12:
-1 | let _ = 1.0s;;
-            ^^^^
+let _ = 1.0s
+[%%expect.error {|
+File "_", line 1, characters 8-12:
 Error: Found 32-bit float literal 1.0s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let _ = 1.s;;
-[%%expect{|
-Line 1, characters 8-11:
-1 | let _ = 1.s;;
-            ^^^
+let _ = 1.s
+[%%expect.error {|
+File "_", line 1, characters 8-11:
 Error: Found 32-bit float literal 1.s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let _ = 1e10s;;
-[%%expect{|
-Line 1, characters 8-13:
-1 | let _ = 1e10s;;
-            ^^^^^
+let _ = 1e10s
+[%%expect.error {|
+File "_", line 1, characters 8-13:
 Error: Found 32-bit float literal 1e10s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let _ = 1e+1s;;
-[%%expect{|
-Line 1, characters 8-13:
-1 | let _ = 1e+1s;;
-            ^^^^^
+let _ = 1e+1s
+[%%expect.error {|
+File "_", line 1, characters 8-13:
 Error: Found 32-bit float literal 1e+1s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let _ = 1e-1s;;
-[%%expect{|
-Line 1, characters 8-13:
-1 | let _ = 1e-1s;;
-            ^^^^^
+let _ = 1e-1s
+[%%expect.error {|
+File "_", line 1, characters 8-13:
 Error: Found 32-bit float literal 1e-1s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let _ = 0x111.000s;;
-[%%expect{|
-Line 1, characters 8-18:
-1 | let _ = 0x111.000s;;
-            ^^^^^^^^^^
+let _ = 0x111.000s
+[%%expect.error {|
+File "_", line 1, characters 8-18:
 Error: Found 32-bit float literal 0x111.000s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let _ = 0x1.4p+0s;;
-[%%expect{|
-Line 1, characters 8-17:
-1 | let _ = 0x1.4p+0s;;
-            ^^^^^^^^^
+let _ = 0x1.4p+0s
+[%%expect.error {|
+File "_", line 1, characters 8-17:
 Error: Found 32-bit float literal 0x1.4p+0s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let _ = 0xf.ffffffffffff8p+1020s;;
-[%%expect{|
-Line 1, characters 8-32:
-1 | let _ = 0xf.ffffffffffff8p+1020s;;
-            ^^^^^^^^^^^^^^^^^^^^^^^^
+let _ = 0xf.ffffffffffff8p+1020s
+[%%expect.error {|
+File "_", line 1, characters 8-32:
 Error: Found 32-bit float literal 0xf.ffffffffffff8p+1020s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let _ = 0x8p-972s;;
-[%%expect{|
-Line 1, characters 8-17:
-1 | let _ = 0x8p-972s;;
-            ^^^^^^^^^
+let _ = 0x8p-972s
+[%%expect.error {|
+File "_", line 1, characters 8-17:
 Error: Found 32-bit float literal 0x8p-972s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let _ = 0xc.d5e6fp+1_24s;;
-[%%expect{|
-Line 1, characters 8-24:
-1 | let _ = 0xc.d5e6fp+1_24s;;
-            ^^^^^^^^^^^^^^^^
+let _ = 0xc.d5e6fp+1_24s
+[%%expect.error {|
+File "_", line 1, characters 8-24:
 Error: Found 32-bit float literal 0xc.d5e6fp+1_24s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
 let () =
   match 0.0s with
   | _ -> ()
-;;
-[%%expect{|
-Line 2, characters 8-12:
-2 |   match 0.0s with
-            ^^^^
+[%%expect.error {|
+File "_", line 1, characters 8-12:
 Error: Found 32-bit float literal 0.0s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
 (* Unboxed float32 *)
 
-type t = float32_u;;
-[%%expect{|
-Line 1, characters 9-18:
-1 | type t = float32_u;;
-             ^^^^^^^^^
-Error: Unbound type constructor "float32_u"
-Hint:              Did you mean "float32x4" or "float32x8"?
+type t = float32_u
+[%%expect.error {|
+File "_", line 1, characters 9-18:
+Error: Unbound type constructor float32_u
+Hint:              Did you mean float32x4 or float32x8?
 |}];;
 
-let () = ignore #1.0s;;
-[%%expect{|
-Line 1, characters 16-21:
-1 | let () = ignore #1.0s;;
-                    ^^^^^
+let () = ignore #1.0s
+[%%expect.error {|
+File "_", line 1, characters 16-21:
 Error: Found 32-bit float literal #1.0s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let () = ignore #1.s;;
-[%%expect{|
-Line 1, characters 16-20:
-1 | let () = ignore #1.s;;
-                    ^^^^
+let () = ignore #1.s
+[%%expect.error {|
+File "_", line 1, characters 16-20:
 Error: Found 32-bit float literal #1.s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let () = ignore #1e10s;;
-[%%expect{|
-Line 1, characters 16-22:
-1 | let () = ignore #1e10s;;
-                    ^^^^^^
+let () = ignore #1e10s
+[%%expect.error {|
+File "_", line 1, characters 16-22:
 Error: Found 32-bit float literal #1e10s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let () = ignore #1e+1s;;
-[%%expect{|
-Line 1, characters 16-22:
-1 | let () = ignore #1e+1s;;
-                    ^^^^^^
+let () = ignore #1e+1s
+[%%expect.error {|
+File "_", line 1, characters 16-22:
 Error: Found 32-bit float literal #1e+1s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let () = ignore #1e-1s;;
-[%%expect{|
-Line 1, characters 16-22:
-1 | let () = ignore #1e-1s;;
-                    ^^^^^^
+let () = ignore #1e-1s
+[%%expect.error {|
+File "_", line 1, characters 16-22:
 Error: Found 32-bit float literal #1e-1s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let () = ignore #0x111.000s;;
-[%%expect{|
-Line 1, characters 16-27:
-1 | let () = ignore #0x111.000s;;
-                    ^^^^^^^^^^^
+let () = ignore #0x111.000s
+[%%expect.error {|
+File "_", line 1, characters 16-27:
 Error: Found 32-bit float literal #0x111.000s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let () = ignore #0x1.4p+0s;;
-[%%expect{|
-Line 1, characters 16-26:
-1 | let () = ignore #0x1.4p+0s;;
-                    ^^^^^^^^^^
+let () = ignore #0x1.4p+0s
+[%%expect.error {|
+File "_", line 1, characters 16-26:
 Error: Found 32-bit float literal #0x1.4p+0s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let () = ignore #0xf.ffffffffffff8p+1020s;;
-[%%expect{|
-Line 1, characters 16-41:
-1 | let () = ignore #0xf.ffffffffffff8p+1020s;;
-                    ^^^^^^^^^^^^^^^^^^^^^^^^^
+let () = ignore #0xf.ffffffffffff8p+1020s
+[%%expect.error {|
+File "_", line 1, characters 16-41:
 Error: Found 32-bit float literal #0xf.ffffffffffff8p+1020s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let () = ignore #0x8p-972s;;
-[%%expect{|
-Line 1, characters 16-26:
-1 | let () = ignore #0x8p-972s;;
-                    ^^^^^^^^^^
+let () = ignore #0x8p-972s
+[%%expect.error {|
+File "_", line 1, characters 16-26:
 Error: Found 32-bit float literal #0x8p-972s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let () = ignore #0xc.d5e6fp+1_24s;;
-[%%expect{|
-Line 1, characters 16-33:
-1 | let () = ignore #0xc.d5e6fp+1_24s;;
-                    ^^^^^^^^^^^^^^^^^
+let () = ignore #0xc.d5e6fp+1_24s
+[%%expect.error {|
+File "_", line 1, characters 16-33:
 Error: Found 32-bit float literal #0xc.d5e6fp+1_24s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
 let () =
   match #0.0s with
   | _ -> ()
-;;
-[%%expect{|
-Line 2, characters 8-13:
-2 |   match #0.0s with
-            ^^^^^
+[%%expect.error {|
+File "_", line 1, characters 8-13:
 Error: Found 32-bit float literal #0.0s, but float32 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-type t = char#;;
-[%%expect{|
+type t = char#
+[%%expect.type {|
 type t = char#
 |}];;
 
-type t = int8;;
-[%%expect{|
-Line 1, characters 9-13:
-1 | type t = int8;;
-             ^^^^
-Error: Unbound type constructor "int8"
-Hint:              Did you mean "int"?
+type t = int8
+[%%expect.error {|
+File "_", line 1, characters 9-13:
+Error: Unbound type constructor int8
+Hint:              Did you mean int?
 |}];;
 
-type t = int16;;
-[%%expect{|
-Line 1, characters 9-14:
-1 | type t = int16;;
-             ^^^^^
-Error: Unbound type constructor "int16"
-Hint:              Did you mean "int", "int16x8", "int32", "int64" or "int8x16"?
+type t = int16
+[%%expect.error {|
+File "_", line 1, characters 9-14:
+Error: Unbound type constructor int16
+Hint:              Did you mean int, int16x8, int32, int64 or int8x16?
 |}];;
 
-type t = uint8_u;;
-[%%expect{|
-Line 1, characters 9-16:
-1 | type t = uint8_u;;
-             ^^^^^^^
-Error: Unbound type constructor "uint8_u"
-Hint:              Did you mean "int32_u" or "int64_u"?
+type t = uint8_u
+[%%expect.error {|
+File "_", line 1, characters 9-16:
+Error: Unbound type constructor uint8_u
+Hint:              Did you mean int32_u or int64_u?
 |}];;
 
-type t = uint16_u;;
-[%%expect{|
-Line 1, characters 9-17:
-1 | type t = uint16_u;;
-             ^^^^^^^^
-Error: Unbound type constructor "uint16_u"
-Hint:              Did you mean "int16x8", "int32_u" or "int64_u"?
+type t = uint16_u
+[%%expect.error {|
+File "_", line 1, characters 9-17:
+Error: Unbound type constructor uint16_u
+Hint:              Did you mean int16x8, int32_u or int64_u?
 |}];;
 
-type t = uint32_u;;
-[%%expect{|
-Line 1, characters 9-17:
-1 | type t = uint32_u;;
-             ^^^^^^^^
-Error: Unbound type constructor "uint32_u"
-Hint:              Did you mean "int32_u"?
+type t = uint32_u
+[%%expect.error {|
+File "_", line 1, characters 9-17:
+Error: Unbound type constructor uint32_u
+Hint:              Did you mean int32_u?
 |}];;
 
-type t = uint64_u;;
-[%%expect{|
-Line 1, characters 9-17:
-1 | type t = uint64_u;;
-             ^^^^^^^^
-Error: Unbound type constructor "uint64_u"
-Hint:              Did you mean "int64_u"?
+type t = uint64_u
+[%%expect.error {|
+File "_", line 1, characters 9-17:
+Error: Unbound type constructor uint64_u
+Hint:              Did you mean int64_u?
 |}];;
 
-type t = unativeint_u;;
-[%%expect{|
-Line 1, characters 9-21:
-1 | type t = unativeint_u;;
-             ^^^^^^^^^^^^
-Error: Unbound type constructor "unativeint_u"
-Hint:              Did you mean "nativeint_u"?
+type t = unativeint_u
+[%%expect.error {|
+File "_", line 1, characters 9-21:
+Error: Unbound type constructor unativeint_u
+Hint:              Did you mean nativeint_u?
 |}];;
 
-let f () = #'a';;
-[%%expect{|
-Line 1, characters 11-15:
-1 | let f () = #'a';;
-               ^^^^
+let f () = #'a'
+[%%expect.error {|
+File "_", line 1, characters 11-15:
 Error: Found untagged char literal #'a', but char# is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
 
-let _ = 1s;;
-[%%expect{|
-Line 1, characters 8-10:
-1 | let _ = 1s;;
-            ^^
+let _ = 1s
+[%%expect.error {|
+File "_", line 1, characters 8-10:
 Error: Found 8-bit int literal 1s, but int8 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let _ = 1S;;
-[%%expect{|
-Line 1, characters 8-10:
-1 | let _ = 1S;;
-            ^^
+let _ = 1S
+[%%expect.error {|
+File "_", line 1, characters 8-10:
 Error: Found 16-bit int literal 1S, but int16 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let _ = #1s;;
-[%%expect{|
-Line 1, characters 8-11:
-1 | let _ = #1s;;
-            ^^^
+let _ = #1s
+[%%expect.error {|
+File "_", line 1, characters 8-11:
 Error: Found 8-bit int literal #1s, but int8 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;
 
-let _ = #1S;;
-[%%expect{|
-Line 1, characters 8-11:
-1 | let _ = #1S;;
-            ^^^
+let _ = #1S
+[%%expect.error {|
+File "_", line 1, characters 8-11:
 Error: Found 16-bit int literal #1S, but int16 is not enabled. You must enable -extension small_numbers to use this feature.
 |}];;

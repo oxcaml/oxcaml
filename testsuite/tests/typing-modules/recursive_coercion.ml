@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (* The inclusion check for [to_repr] below must happen in an environment
@@ -21,8 +21,7 @@ end = struct
 
   external to_repr : 'a repr -> 'a repr = "%identity"
 end
-
-[%%expect{|
+[%%expect.type {|
 module rec Bvar :
   sig
     type 'a repr

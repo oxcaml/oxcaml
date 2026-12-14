@@ -1,8 +1,8 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 type ('a, 'b) t constraint 'a = 'b
-[%%expect{|
+[%%expect.type {|
 type ('b, 'a) t constraint 'a = 'b
 |}]

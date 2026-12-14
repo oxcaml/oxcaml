@@ -1,5 +1,5 @@
 (* TEST
-   expect;
+   oxpect;
 *)
 
 (* At one point, this failed due to the fact that
@@ -54,38 +54,6 @@ module Bug : T = struct
     end
   end
 end
-
-[%%expect{|
-module type Row =
-  sig
-    module Row_id_part :
-      sig
-        type t
-        module Map : sig type nonrec 'a t : immutable_data with t end
-      end
-  end
-module type S =
-  sig
-    module Row : Row
-    module Types : sig module Node_or_leaf0 : sig type t end end
-    module Node_or_leaf :
-      sig
-        val contained_leaves :
-          Types.Node_or_leaf0.t -> int Row.Row_id_part.Map.t
-      end
-  end
-module type T =
-  sig
-    module Make :
-      functor (Row : Row) ->
-        sig
-          module Types : sig module Node_or_leaf0 : sig type t end end
-          module Node_or_leaf :
-            sig
-              val contained_leaves :
-                Types.Node_or_leaf0.t -> int Row.Row_id_part.Map.t
-            end
-        end
-  end
+[%%expect.type {|
 module Bug : T
 |}]

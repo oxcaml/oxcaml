@@ -1,12 +1,11 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 type 'a t =
   | A: [`a|`z] t
   | B: [`b|`z] t
-;;
-[%%expect{|
+[%%expect.type {|
 type 'a t = A : [ `a | `z ] t | B : [ `b | `z ] t
 |}];;
 
@@ -16,7 +15,6 @@ let fn: type a. a t -> a -> int = fun x y ->
   | (B, `b) -> 0
   | (A, `z)
   | (B, `z) -> 1
-;;
-[%%expect{|
-val fn : 'a t -> 'a -> int = <fun>
+[%%expect.type {|
+val fn : 'a t -> 'a -> int
 |}];;

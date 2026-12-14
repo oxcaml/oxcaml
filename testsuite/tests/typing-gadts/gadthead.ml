@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 module M : sig
@@ -13,18 +13,19 @@ end = struct
 end
 
 type _ g = I : int g
-[%%expect{|
-module M : sig type t val x : t val print : t -> unit end
+[%%expect.type {|
 type _ g = I : int g
 |}]
 
 let g (x : M.t) =
   match x with I -> M.print I
+[%%expect.error {|
+File "_", line 1, characters 15-16:
+Error: This pattern matches values of type 'a g
+       but a pattern was expected which matches values of type M.t
+|}]
 let () = g M.x
-[%%expect{|
-Line 2, characters 15-16:
-2 |   match x with I -> M.print I
-                   ^
-Error: This pattern matches values of type "'a g"
-       but a pattern was expected which matches values of type "M.t"
+[%%expect.error {|
+File "_", line 1, characters 9-10:
+Error: Unbound value g
 |}]

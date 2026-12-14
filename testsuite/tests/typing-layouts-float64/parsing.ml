@@ -2,9 +2,9 @@
  flags = "-extension layouts_alpha";
  {
    flags = "-extension layouts_beta";
-   expect;
+   oxpect;
  }{
-   expect;
+   oxpect;
  }
 *)
 
@@ -14,33 +14,32 @@
 
 (* Basic syntax: float# is an unboxed float. *)
 type t = float#;;
-let f (_ : float#) = ();;
-[%%expect {|
-type t = float#
-val f : float# -> unit = <fun>
+let f (_ : float#) = ()
+[%%expect.type {|
+val f : float# -> unit
 |}];;
 
 (* float# works as an argument to normal type constructors, not just classes,
    even though many of the rest of the tests in this file are concerned with
    classes.
 *)
-type t = float# list;;
-[%%expect {|
+type t = float# list
+[%%expect.type {|
 type t = float# list
 |}];;
 
-let f (_ : float# list) = ();;
-[%%expect {|
-val f : float# list -> unit = <fun>
+let f (_ : float# list) = ()
+[%%expect.type {|
+val f : float# list -> unit
 |}];;
 
-type t = C of float# list;;
-[%%expect {|
+type t = C of float# list
+[%%expect.type {|
 type t = C of float# list
 |}];;
 
-type t = C : float# list -> t;;
-[%%expect {|
+type t = C : float# list -> t
+[%%expect.type {|
 type t = C : float# list -> t
 |}];;
 
@@ -49,53 +48,45 @@ type t = C : float# list -> t
 *)
 class ['a] c = object(self)
   method x :'a = assert false
-end;;
-[%%expect {|
+end
+[%%expect.type {|
 class ['a] c : object method x : 'a end
 |}];;
 
-type t = float#c;;
-[%%expect {|
-Line 1, characters 9-15:
-1 | type t = float#c;;
-             ^^^^^^
-Error: This type "float#" should be an instance of type "('a : value)"
+type t = float#c
+[%%expect.error {|
+File "_", line 1, characters 9-15:
+Error: This type float# should be an instance of type ('a : value)
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's a type argument to a class constructor.
 |}];;
 
-let f (_ : float#c) = ();;
-[%%expect {|
-Line 1, characters 11-17:
-1 | let f (_ : float#c) = ();;
-               ^^^^^^
-Error: This type "float#" should be an instance of type "('a : value)"
+let f (_ : float#c) = ()
+[%%expect.error {|
+File "_", line 1, characters 11-17:
+Error: This type float# should be an instance of type ('a : value)
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's a type argument to a class constructor.
 |}];;
 
-type t = C of float#c;;
-[%%expect {|
-Line 1, characters 14-20:
-1 | type t = C of float#c;;
-                  ^^^^^^
-Error: This type "float#" should be an instance of type "('a : value)"
+type t = C of float#c
+[%%expect.error {|
+File "_", line 1, characters 14-20:
+Error: This type float# should be an instance of type ('a : value)
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's a type argument to a class constructor.
 |}];;
 
-type t = C : float#c -> t;;
-[%%expect {|
-Line 1, characters 13-19:
-1 | type t = C : float#c -> t;;
-                 ^^^^^^
-Error: This type "float#" should be an instance of type "('a : value)"
+type t = C : float#c -> t
+[%%expect.error {|
+File "_", line 1, characters 13-19:
+Error: This type float# should be an instance of type ('a : value)
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
@@ -105,48 +96,40 @@ Error: This type "float#" should be an instance of type "('a : value)"
 (* Syntax: float# c
    Interpreted as type application of [c] to [float#].
 *)
-type t = float# c;;
-[%%expect {|
-Line 1, characters 9-15:
-1 | type t = float# c;;
-             ^^^^^^
-Error: This type "float#" should be an instance of type "('a : value)"
+type t = float# c
+[%%expect.error {|
+File "_", line 1, characters 9-15:
+Error: This type float# should be an instance of type ('a : value)
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's a type argument to a class constructor.
 |}];;
 
-let f (_ : float# c) = ();;
-[%%expect {|
-Line 1, characters 11-17:
-1 | let f (_ : float# c) = ();;
-               ^^^^^^
-Error: This type "float#" should be an instance of type "('a : value)"
+let f (_ : float# c) = ()
+[%%expect.error {|
+File "_", line 1, characters 11-17:
+Error: This type float# should be an instance of type ('a : value)
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's a type argument to a class constructor.
 |}];;
 
-type t = C of float# c;;
-[%%expect {|
-Line 1, characters 14-20:
-1 | type t = C of float# c;;
-                  ^^^^^^
-Error: This type "float#" should be an instance of type "('a : value)"
+type t = C of float# c
+[%%expect.error {|
+File "_", line 1, characters 14-20:
+Error: This type float# should be an instance of type ('a : value)
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's a type argument to a class constructor.
 |}];;
 
-type t = C : float# c -> t;;
-[%%expect {|
-Line 1, characters 13-19:
-1 | type t = C : float# c -> t;;
-                 ^^^^^^
-Error: This type "float#" should be an instance of type "('a : value)"
+type t = C : float# c -> t
+[%%expect.error {|
+File "_", line 1, characters 13-19:
+Error: This type float# should be an instance of type ('a : value)
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
@@ -160,30 +143,23 @@ Error: This type "float#" should be an instance of type "('a : value)"
    so we need to name it with [as] to get some examples to
    typecheck.
 *)
-type t = float #c;;
-[%%expect {|
-Line 1, characters 0-17:
-1 | type t = float #c;;
-    ^^^^^^^^^^^^^^^^^
+type t = float #c
+[%%expect.error {|
+File "_", line 1, characters 0-17:
 Error: A type variable is unbound in this type declaration.
-       In type "float #c as 'a" the variable "'a" is unbound
+       In type float #c as 'a the variable 'a is unbound
 |}];;
-type t = C of float #c;;
-[%%expect {|
-Line 1, characters 0-22:
-1 | type t = C of float #c;;
-    ^^^^^^^^^^^^^^^^^^^^^^
+type t = C of float #c
+[%%expect.error {|
+File "_", line 1, characters 0-22:
 Error: A type variable is unbound in this type declaration.
-       In case "C of (float #c as 'a)" the variable "'a" is unbound
+       In case C of (float #c as 'a) the variable 'a is unbound
 |}];;
 type 'a t = (float #c as 'a);;
 let f (_ : float #c) = ();;
 type 'a t = C of (float #c as 'a);;
-type t = C : float #c -> t;;
-[%%expect {|
-type 'a t = 'a constraint 'a = float #c
-val f : float #c -> unit = <fun>
-type 'a t = C of 'a constraint 'a = float #c
+type t = C : float #c -> t
+[%%expect.type {|
 type t = C : float #c -> t
 |}];;
 
@@ -195,73 +171,57 @@ type t = C : float #c -> t
    typecheck.
 *)
 
-type t = float # c;;
-[%%expect {|
-Line 1, characters 0-18:
-1 | type t = float # c;;
-    ^^^^^^^^^^^^^^^^^^
+type t = float # c
+[%%expect.error {|
+File "_", line 1, characters 0-18:
 Error: A type variable is unbound in this type declaration.
-       In type "float #c as 'a" the variable "'a" is unbound
+       In type float #c as 'a the variable 'a is unbound
 |}];;
-type t = C of float # c;;
-[%%expect {|
-Line 1, characters 0-23:
-1 | type t = C of float # c;;
-    ^^^^^^^^^^^^^^^^^^^^^^^
+type t = C of float # c
+[%%expect.error {|
+File "_", line 1, characters 0-23:
 Error: A type variable is unbound in this type declaration.
-       In case "C of (float #c as 'a)" the variable "'a" is unbound
+       In case C of (float #c as 'a) the variable 'a is unbound
 |}];;
 
 type 'a t = (float # c as 'a);;
 let f (_ : float # c) = ();;
 type 'a t = C of (float # c as 'a);;
-type t = C : float # c -> t;;
-[%%expect {|
-type 'a t = 'a constraint 'a = float #c
-val f : float #c -> unit = <fun>
-type 'a t = C of 'a constraint 'a = float #c
+type t = C : float # c -> t
+[%%expect.type {|
 type t = C : float #c -> t
 |}];;
 
 (***************************)
 (* Type application: it's a type error, not a parse error. *)
 
-type t = int float#;;
-[%%expect {|
-Line 1, characters 9-19:
-1 | type t = int float#;;
-             ^^^^^^^^^^
-Error: The type constructor "float#" expects 0 argument(s),
+type t = int float#
+[%%expect.error {|
+File "_", line 1, characters 9-19:
+Error: The type constructor float# expects 0 argument(s),
        but is here applied to 1 argument(s)
 |}];;
 
-type t = (int, int) float#;;
-[%%expect {|
-Line 1, characters 9-26:
-1 | type t = (int, int) float#;;
-             ^^^^^^^^^^^^^^^^^
-Error: The type constructor "float#" expects 0 argument(s),
+type t = (int, int) float#
+[%%expect.error {|
+File "_", line 1, characters 9-26:
+Error: The type constructor float# expects 0 argument(s),
        but is here applied to 2 argument(s)
 |}];;
 
 (*******************)
 (* Hint for #float *)
-type t = #float;;
-[%%expect {|
-Line 1, characters 9-15:
-1 | type t = #float;;
-             ^^^^^^
-Error: "float" isn't a class type. Did you mean the unboxed type "float#"?
+type t = #float
+[%%expect.error {|
+File "_", line 1, characters 9-15:
+Error: float isn't a class type. Did you mean the unboxed type float#?
 |}]
 
 (* Hint should not show up in this case *)
 class type floot = object end
 class type c = float
-[%%expect {|
-class type floot = object  end
-Line 2, characters 15-20:
-2 | class type c = float
-                   ^^^^^
-Error: Unbound class type "float"
-Hint:        Did you mean "floot"?
+[%%expect.error {|
+File "_", line 1, characters 15-20:
+Error: Unbound class type float
+Hint:        Did you mean floot?
 |}]

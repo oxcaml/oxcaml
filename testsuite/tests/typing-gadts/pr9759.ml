@@ -1,13 +1,13 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (* #9759 by Thomas Refis *)
 
 type 'a general = { indir: 'a desc; unit: unit }
 and 'a desc =
-  | C : unit general -> unit desc ;;
-[%%expect{|
+  | C : unit general -> unit desc
+[%%expect.type {|
 type 'a general = { indir : 'a desc; unit : unit; }
 and 'a desc = C : unit general -> unit desc
 |}]
@@ -21,12 +21,11 @@ let rec foo : type k . k general -> k general = fun g ->
       else
           new_g'
   | indir ->
-     {g with indir} ;;
-[%%expect{|
-Line 9, characters 4-9:
-9 |   | indir ->
-        ^^^^^
+     {g with indir}
+[%%expect.warn {|
+File "_", line 8, characters 4-9:
 Warning 11 [redundant-case]: this match case is unused.
-
-val foo : 'k general -> 'k general = <fun>
+|}]
+[%%expect.type {|
+val foo : 'k general -> 'k general
 |}]

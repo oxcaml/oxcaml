@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 module X : sig
@@ -11,13 +11,12 @@ end
 type 'a t
 
 type (_,_) eq = Refl : ('a,'a) eq
-[%%expect{|
-module X : sig type 'a t end
-type 'a t
+[%%expect.type {|
 type (_, _) eq = Refl : ('a, 'a) eq
 |}]
 
 let () =
   let (Refl : (bool X.t, bool t) eq) as t = Obj.magic  () in ignore t
-[%%expect{|
+[%%expect.type {|
+
 |}]

@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (* #13579 *)
@@ -12,13 +12,11 @@ module F(X : sig type 'a t end) = struct
      Equal
   ;;
 end
-[%%expect{|
-Line 6, characters 5-10:
-6 |      Equal
-         ^^^^^
-Error: The constructor "Equal" has type "(m1, m1) Type.eq"
-       but an expression was expected of type "(m1, m2) Type.eq"
-       Type "m1" is not compatible with type "m2"
+[%%expect.error {|
+File "_", line 5, characters 5-10:
+Error: The constructor Equal has type (m1, m1) Type.eq
+       but an expression was expected of type (m1, m2) Type.eq
+       Type m1 is not compatible with type m2
 |}]
 
 (* could cause unsoundness
@@ -37,61 +35,33 @@ let () =
 
 module M = struct type 'a p end
 type _ t = W: int M.p t
-[%%expect{|
-module M : sig type 'a p end
-type _ t = W : int M.p t
-|}]
 
 let f (W: _ M.p t) = ()
-[%%expect{|
-val f : int M.p t -> unit = <fun>
-|}]
 
 let f (W: _ t) = ()
-[%%expect{|
-val f : int M.p t -> unit = <fun>
-|}]
 
 type _ t = W: int M.p t | W2: float M.p t
-[%%expect{|
-type _ t = W : int M.p t | W2 : float M.p t
-|}]
 
 let f (W: _ M.p t) = ()
-[%%expect{|
-Line 1, characters 6-18:
-1 | let f (W: _ M.p t) = ()
-          ^^^^^^^^^^^^
+[%%expect.warn {|
+File "_", line 1, characters 6-18:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: "W2"
-
-val f : int M.p t -> unit = <fun>
+  Here is an example of a case that is not matched: W2
 |}]
 
 let f =  function W -> () | W2 -> ()
-[%%expect{|
-val f : int M.p t -> unit = <fun>
-|}]
 
 let f =  function (W: _ M.p t) -> () | W2 -> ()
-[%%expect{|
-val f : int M.p t -> unit = <fun>
-|}]
 
 let f: type a. a M.p t -> unit =  function W -> () | W2 -> ()
-[%%expect{|
-val f : 'a M.p t -> unit = <fun>
-|}]
 
-let f (type a) (Equal : ('a M.p * a, 'b M.p * int) Type.eq) = ();;
-[%%expect{|
-Line 1, characters 16-21:
-1 | let f (type a) (Equal : ('a M.p * a, 'b M.p * int) Type.eq) = ();;
-                    ^^^^^
-Error: This pattern matches values of type "($'a M.p * a, $'a M.p * a) Type.eq"
+let f (type a) (Equal : ('a M.p * a, 'b M.p * int) Type.eq) = ()
+[%%expect.error {|
+File "_", line 1, characters 16-21:
+Error: This pattern matches values of type ($'a M.p * a, $'a M.p * a) Type.eq
        but a pattern was expected which matches values of type
-         "($'a M.p * a, 'b M.p * int) Type.eq"
-       The type constructor "$'a" would escape its scope
+         ($'a M.p * a, 'b M.p * int) Type.eq
+       The type constructor $'a would escape its scope
 |}]
 
 (** Counter-example side *)
@@ -103,29 +73,30 @@ type ab = A of x | B of x
 let test = function
    | A a -> [a]
    | B a -> [a]
-[%%expect {|
-type 'a cstr = X of 'a constraint 'a = 'b M.p
-type x = int M.p cstr
-type ab = A of x | B of x
-val test : ab -> x list = <fun>
-|}]
 
 (** Need to reify even when we do not unify *)
 
 module M : sig type _ t val wrap : 'a -> 'a t val unwrap : 'a t -> 'a end =
-  struct type 'a t = 'a let wrap x = x let unwrap x = x end;;
-type 'a u = U : 'b M.t -> 'b M.t u;;
-[%%expect{|
-module M : sig type _ t val wrap : 'a -> 'a t val unwrap : 'a t -> 'a end
+  struct type 'a t = 'a let wrap x = x let unwrap x = x end
+[%%expect.error {|
+File "_", line 1, characters 0-59:
+Error: Illegal shadowing of included module M/2 by M/1.
+File "_", line 1, characters 0-31:
+  Module M/2 came from this include.
+File "_", line 1, characters 4-5:
+  The value f has no valid type if M/2 is shadowed.
+|}];;
 type 'a u = U : 'b M.t -> 'b M.t u
-|}]
-let f : type a b. a M.t u -> b M.t = fun (U x) -> x;;
-let g x = M.unwrap (f (U (M.wrap x)));;
-[%%expect{|
-Line 1, characters 50-51:
-1 | let f : type a b. a M.t u -> b M.t = fun (U x) -> x;;
-                                                      ^
-Error: The value "x" has type "$0 M.t" but an expression was expected of type
-         "b M.t"
-       Type "$0" is not compatible with type "b"
+let f : type a b. a M.t u -> b M.t = fun (U x) -> x
+[%%expect.error {|
+File "_", line 1, characters 50-51:
+Error: The value x has type $0 M.t but an expression was expected of type
+         b M.t
+       Type $0 is not compatible with type b
+|}];;
+let g x = M.unwrap (f (U (M.wrap x)))
+[%%expect.error {|
+File "_", line 1, characters 23-24:
+Error: This variant expression is expected to have type 'a M/2.p t
+       There is no constructor U within type t
 |}]

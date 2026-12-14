@@ -1,15 +1,15 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (* The box operator requires no extension flags *)
 
 type t : value box
-[%%expect{|
+[%%expect.type {|
 type t : value box
 |}]
 
 type t : bits8 box
-[%%expect{|
+[%%expect.type {|
 type t : bits8 box
 |}]

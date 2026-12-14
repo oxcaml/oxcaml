@@ -1,13 +1,13 @@
 (* TEST
  flags = "-extension layouts_alpha";
- expect;
+ oxpect;
 *)
 
 (* All-void records are supported even when a field's layout is determined
    only by inference after the record's use. *)
 
 type ('a : any) r = { x : 'a }
-[%%expect{|
+[%%expect.type {|
 type ('a : any) r = { x : 'a; }
 |}]
 
@@ -16,12 +16,12 @@ let f x =
   let r = { x } in
   let (_ : unit# r) = r in
   r
-[%%expect{|
-val f : unit# -> unit# r = <fun>
+[%%expect.type {|
+val f : unit# -> unit# r
 |}]
 
 type ('a : any) w = A of { x : 'a }
-[%%expect{|
+[%%expect.type {|
 type ('a : any) w = A of { x : 'a; }
 |}]
 
@@ -29,13 +29,13 @@ let h x =
   let w = A { x } in
   let (_ : unit# w) = w in
   w
-[%%expect{|
-val h : unit# -> unit# w = <fun>
+[%%expect.type {|
+val h : unit# -> unit# w
 |}]
 
 (* All-void constructors (not inlined records) are permitted *)
 type ('a : any) t = A of 'a
-[%%expect{|
+[%%expect.type {|
 type ('a : any) t = A of 'a
 |}]
 
@@ -43,6 +43,6 @@ let ok x =
   let t = A x in
   let (_ : unit# t) = t in
   t
-[%%expect{|
-val ok : unit# -> unit# t = <fun>
+[%%expect.type {|
+val ok : unit# -> unit# t
 |}]

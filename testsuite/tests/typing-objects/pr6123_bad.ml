@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 class virtual name =
@@ -24,12 +24,13 @@ and argument (func, ty) =
 object
   inherit name
 end
-;;
-[%%expect{|
-Line 15, characters 50-54:
-15 |       let args = List.map (fun ty -> new argument(self, ty)) args_ty in
-                                                       ^^^^
-Error: The value "self" has type "< arguments : 'a; .. >"
-       but an expression was expected of type "'b"
+[%%expect.warn {|
+File "_", line 14, characters 10-14:
+Warning 26 [unused-var]: unused variable args.
+|}]
+[%%expect.error {|
+File "_", line 14, characters 50-54:
+Error: The value self has type < arguments : 'a; .. >
+       but an expression was expected of type 'b
        Self type cannot escape its class
 |}]

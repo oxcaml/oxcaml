@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 class type foo_t =
@@ -10,10 +10,7 @@ class type foo_t =
 type 'a name =
     Foo: foo_t name
   | Int: int name
-;;
-
-[%%expect{|
-class type foo_t = object method foo : string end
+[%%expect.type {|
 type 'a name = Foo : foo_t name | Int : int name
 |}]
 
@@ -24,8 +21,7 @@ class foo =
       function
           Foo -> (self :> <foo : string>)
   end
-;;
-[%%expect{|
+[%%expect.type {|
 class foo :
   object method cast : foo_t name -> < foo : string > method foo : string end
 |}]
@@ -38,16 +34,8 @@ class foo: foo_t =
           Foo -> (self :> foo_t)
         | _ -> raise Exit
   end
-;;
-[%%expect{|
-Lines 2-8, characters 2-5:
-2 | ..object(self)
-3 |     method foo = "foo"
-4 |     method cast: type a. a name -> a =
-5 |       function
-6 |           Foo -> (self :> foo_t)
-7 |         | _ -> raise Exit
-8 |   end
+[%%expect.error {|
+File "_", lines 1-7, characters 2-5:
 Error: The class type
          object method cast : 'a name -> 'a method foo : string end
        is not matched by the class type foo_t

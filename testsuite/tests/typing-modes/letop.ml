@@ -1,5 +1,5 @@
 (* TEST
-    expect;
+    oxpect;
 *)
 
 let portable_use : _ @ portable -> unit = fun _ -> ()
@@ -13,34 +13,26 @@ let ( and* ) a b =
   match a, b with
   | Some a, Some b -> Some (a, b)
   | _ -> None
-
-[%%expect{|
-val portable_use : 'a @ portable -> unit = <fun>
-val ( let* ) : 'a ('b : any). 'a option -> ('a -> 'b option) -> 'b option =
-  <fun>
-val ( and* ) : 'a option -> 'b option -> ('a * 'b) option = <fun>
+[%%expect.type {|
+val ( and* ) : 'a option -> 'b option -> ('a * 'b) option
 |}]
 
 (* bindings are required to be legacy *)
 let foo () =
     let* a = ("hello" : @ local) in
     ()
-[%%expect{|
-Line 2, characters 13-32:
-2 |     let* a = ("hello" : @ local) in
-                 ^^^^^^^^^^^^^^^^^^^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 13-32:
+Error: This value is local but is expected to be global.
 |}]
 
 let foo () =
     let* a = Some "hello"
     and* b = ("hello" : @ local) in
     ()
-[%%expect{|
-Line 3, characters 13-32:
-3 |     and* b = ("hello" : @ local) in
-                 ^^^^^^^^^^^^^^^^^^^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 2, characters 13-32:
+Error: This value is local but is expected to be global.
 |}]
 
 (* Bindings are avialable as legacy *)
@@ -48,28 +40,24 @@ let foo () =
     let* a = Some (fun x -> x)
     and* b = Some (fun x -> x) in
     portable_use a
-[%%expect{|
-Line 4, characters 17-18:
-4 |     portable_use a
-                     ^
-Error: This value is "nonportable"
-         because it is an element of the tuple at line 2, characters 4-8
-         which is "nonportable".
-       However, the highlighted expression is expected to be "portable".
+[%%expect.error {|
+File "_", line 3, characters 17-18:
+Error: This value is nonportable
+         because it is an element of the tuple at file "<phrase_5>", line 1, characters 4-8
+         which is nonportable.
+       However, the highlighted expression is expected to be portable.
 |}]
 
 let foo () =
     let* a = Some (fun x -> x)
     and* b = Some (fun x -> x) in
     portable_use b
-[%%expect{|
-Line 4, characters 17-18:
-4 |     portable_use b
-                     ^
-Error: This value is "nonportable"
-         because it is an element of the tuple at line 2, characters 4-8
-         which is "nonportable".
-       However, the highlighted expression is expected to be "portable".
+[%%expect.error {|
+File "_", line 3, characters 17-18:
+Error: This value is nonportable
+         because it is an element of the tuple at file "<phrase_6>", line 1, characters 4-8
+         which is nonportable.
+       However, the highlighted expression is expected to be portable.
 |}]
 
 (* Body required to be legacy *)
@@ -79,11 +67,9 @@ let foo () =
         ("hello" : @ local)
     in
     ()
-[%%expect{|
-Line 4, characters 8-27:
-4 |         ("hello" : @ local)
-            ^^^^^^^^^^^^^^^^^^^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 3, characters 8-27:
+Error: This value is local but is expected to be global.
 |}]
 
 (* The whole letop is available as legacy *)
@@ -92,11 +78,7 @@ let foo () =
         let* a = Some (fun x -> x) in
         fun x -> x
     )
-[%%expect{|
-Lines 2-5, characters 17-5:
-2 | .................(
-3 |         let* a = Some (fun x -> x) in
-4 |         fun x -> x
-5 |     )
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", lines 1-4, characters 17-5:
+Error: This value is nonportable but is expected to be portable.
 |}]

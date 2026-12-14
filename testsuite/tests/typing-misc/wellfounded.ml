@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (* PR#6768 *)
@@ -12,13 +12,9 @@ let f : type t. t prod -> _ = function Prod ->
       type d = d * d
     end
   in ()
-;;
-[%%expect{|
-type _ prod = Prod : ('a * 'y) prod
-Line 6, characters 6-20:
-6 |       type d = d * d
-          ^^^^^^^^^^^^^^
-Error: The type abbreviation "d" is cyclic:
-         "d" = "d * d",
-         "d * d" contains "d"
+[%%expect.error {|
+File "_", line 3, characters 6-20:
+Error: The type abbreviation d is cyclic:
+         d = d * d,
+         d * d contains d
 |}];;

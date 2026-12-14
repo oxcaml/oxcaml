@@ -1,24 +1,23 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 type s = [`A | `B] and sub = [`B];;
 type +'a t = T : [< `Conj of 'a & sub | `Other of string] -> 'a t;; (* ok *)
 
-let f (T (`Other msg) : s t) = print_string msg;;
-let _ = f (T (`Conj `B) :> s t);; (* warn *)
-[%%expect{|
-type s = [ `A | `B ]
-and sub = [ `B ]
-type +'a t = T : [< `Conj of 'a & sub | `Other of string ] -> 'a t
-Line 4, characters 6-28:
-4 | let f (T (`Other msg) : s t) = print_string msg;;
-          ^^^^^^^^^^^^^^^^^^^^^^
+let f (T (`Other msg) : s t) = print_string msg
+[%%expect.warn {|
+File "_", line 1, characters 6-28:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: "T (`Conj _)"
+  Here is an example of a case that is not matched: T (`Conj _)
+|}];;
+let _ = f (T (`Conj `B) :> s t)
+[%%expect.output {|
+Fatal error: exception Match_failure("<phrase_2>", 0, 6)
+[Process exit 2]
+|}]
+[%%expect.type {|
 
-val f : s t -> unit = <fun>
-Exception: Match_failure ("", 4, 6).
 |}];;
 
 module M : sig
@@ -31,21 +30,14 @@ end = struct
   let x = T (`Conj 42)
 end;;
 
-let () = M.(match x with T (`Other msg) -> print_string msg);; (* warn *)
-[%%expect{|
-module M :
-  sig
-    type s
-    type t = T : [< `Conj of int & s | `Other of string ] -> t
-    val x : t
-  end
-Line 11, characters 12-59:
-11 | let () = M.(match x with T (`Other msg) -> print_string msg);; (* warn *)
-                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+let () = M.(match x with T (`Other msg) -> print_string msg)
+[%%expect.warn {|
+File "_", line 1, characters 12-59:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: "T (`Conj _)"
+  Here is an example of a case that is not matched: T (`Conj _)
+|}]
+[%%expect.type {|
 
-Exception: Match_failure ("", 11, 12).
 |}];;
 
 
@@ -61,21 +53,12 @@ end = struct
   let e { ex } = ex (`Conj 42 : [`Conj of int])
 end;;
 
-let () = M.(e { ex = fun (`Other msg) -> print_string msg });; (* warn *)
-[%%expect{|
-module M :
-  sig
-    type s
-    type elim = {
-      ex : 'a. ([< `Conj of int & s | `Other of string ] as 'a) -> unit;
-    }
-    val e : elim -> unit
-  end
-Line 13, characters 25-37:
-13 | let () = M.(e { ex = fun (`Other msg) -> print_string msg });; (* warn *)
-                              ^^^^^^^^^^^^
+let () = M.(e { ex = fun (`Other msg) -> print_string msg })
+[%%expect.warn {|
+File "_", line 1, characters 25-37:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: "`Conj _"
+  Here is an example of a case that is not matched: `Conj _
+|}]
+[%%expect.type {|
 
-Exception: Match_failure ("", 13, 25).
 |}];;

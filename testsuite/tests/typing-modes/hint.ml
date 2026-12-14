@@ -1,5 +1,5 @@
 (* TEST
-    expect;
+    oxpect;
 *)
 
 let test () =
@@ -14,18 +14,20 @@ let test () =
         let _ = bar in ()
     in
     ()
-[%%expect{|
-Line 10, characters 16-19:
-10 |         let _ = bar in ()
-                     ^^^
-Error: The value "bar" is "nonportable"
-         because it closes over the value "foo" at line 7, characters 17-20
-         which is "nonportable"
-         because it contains a usage (of the value "x" at line 4, characters 8-9)
-         which is expected to be "uncontended".
-       However, the value "bar" highlighted is expected to be "portable"
-         because it is used inside the function at lines 9-10, characters 25-25
-         which is expected to be "portable".
+[%%expect.warn {|
+File "_", line 8, characters 9-12:
+Warning 26 [unused-var]: unused variable baz.
+|}]
+[%%expect.error {|
+File "_", line 9, characters 16-19:
+Error: The value bar is nonportable
+         because it closes over the value foo at file "<phrase_0>", line 6, characters 17-20
+         which is nonportable
+         because it contains a usage (of the value x at file "<phrase_0>", line 3, characters 8-9)
+         which is expected to be uncontended.
+       However, the value bar highlighted is expected to be portable
+         because it is used inside the function at file "<phrase_0>", lines 8-9, characters 25-25
+         which is expected to be portable.
 |}]
 
 
@@ -36,18 +38,16 @@ module M = struct
     let bar () = let _  = foo in ()
     let (baz @ portable) () = let _ = bar in ()
 end
-[%%expect{|
-Line 6, characters 38-41:
-6 |     let (baz @ portable) () = let _ = bar in ()
-                                          ^^^
-Error: The value "bar" is "nonportable"
-         because it closes over the value "foo" at line 5, characters 26-29
-         which is "nonportable"
-         because it contains a usage (of the value "x" at line 4, characters 17-18)
-         which is expected to be "uncontended".
-       However, the value "bar" highlighted is expected to be "portable"
-         because it is used inside the function at line 6, characters 25-47
-         which is expected to be "portable".
+[%%expect.error {|
+File "_", line 5, characters 38-41:
+Error: The value bar is nonportable
+         because it closes over the value foo at file "<phrase_1>", line 4, characters 26-29
+         which is nonportable
+         because it contains a usage (of the value x at file "<phrase_1>", line 3, characters 17-18)
+         which is expected to be uncontended.
+       However, the value bar highlighted is expected to be portable
+         because it is used inside the function at file "<phrase_1>", line 5, characters 25-47
+         which is expected to be portable.
 |}]
 
 module M : sig
@@ -59,15 +59,8 @@ end = struct
     let bar () = let _  = foo in ()
     let baz () = let _ = bar in ()
 end
-[%%expect{|
-Lines 3-9, characters 6-3:
-3 | ......struct
-4 |     let x = ref 42
-5 |
-6 |     let foo () = x := 24
-7 |     let bar () = let _  = foo in ()
-8 |     let baz () = let _ = bar in ()
-9 | end
+[%%expect.error {|
+File "_", lines 2-8, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -82,12 +75,14 @@ Error: Signature mismatch:
          val baz : unit -> unit (* in a structure at nonportable *)
        is not included in
          val baz : unit -> unit @@ portable (* in a structure at nonportable *)
-       The first is "nonportable"
-         because it closes over the value "bar" at line 8, characters 25-28
-         which is "nonportable"
-         because it closes over the value "foo" at line 7, characters 26-29
-         which is "nonportable"
-         because it contains a usage (of the value "x" at line 6, characters 17-18)
-         which is expected to be "uncontended".
-       However, the second is "portable".
+       The first is nonportable
+         because it closes over the value bar at file "<phrase_2>", line 7, characters 25-28
+         which is nonportable
+         because it closes over the value foo at file "<phrase_2>", line 6, characters 26-29
+         which is nonportable
+         because it contains a usage (of the value x at file "<phrase_2>", line 5, characters 17-18)
+         which is expected to be uncontended.
+       However, the second is portable.
+       File "<phrase_2>", line 1, characters 4-38: Expected declaration
+       File "<phrase_2>", line 7, characters 8-11: Actual declaration
 |}]

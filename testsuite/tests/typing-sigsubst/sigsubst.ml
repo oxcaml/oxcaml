@@ -1,44 +1,38 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 module type Printable = sig
   type t
   val print : t -> unit
 end
-[%%expect {|
+[%%expect.type {|
 module type Printable = sig type t val print : t -> unit end
 |}]
 module type Comparable = sig
   type t
   val compare : t -> t -> int
 end
-[%%expect {|
+[%%expect.type {|
 module type Comparable = sig type t val compare : t -> t -> int end
 |}]
 module type PrintableComparable = sig
   include Printable
   include Comparable with type t = t
 end
-[%%expect {|
-Line 3, characters 2-36:
-3 |   include Comparable with type t = t
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 2, characters 2-19:
-2 |   include Printable
-      ^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 3, characters 2-23:
-3 |   val print : t -> unit
-      ^^^^^^^^^^^^^^^^^^^^^
-  The value "print" has no valid type if "t/2" is shadowed.
+[%%expect.error {|
+File "_", line 2, characters 2-36:
+Error: Illegal shadowing of included type t/2 by t/1.
+File "_", line 1, characters 2-19:
+  Type t/2 came from this include.
+File "_", line 2, characters 2-23:
+  The value print has no valid type if t/2 is shadowed.
 |}]
 
 module type Sunderscore = sig
   type (_, _) t
 end with type (_, 'a) t = int * 'a
-[%%expect {|
+[%%expect.type {|
 module type Sunderscore = sig type (_, 'a) t = int * 'a end
 |}]
 
@@ -49,7 +43,7 @@ module type S0 = sig
   module rec M : sig type t = M2.t end
   and M2 : sig type t = int end
 end with type M.t = int
-[%%expect {|
+[%%expect.type {|
 module type S0 =
   sig module rec M : sig type t = int end and M2 : sig type t = int end end
 |}]
@@ -60,7 +54,7 @@ module type PrintableComparable = sig
   include Printable with type t := t
   include Comparable with type t := t
 end
-[%%expect {|
+[%%expect.type {|
 module type PrintableComparable =
   sig type t val print : t -> unit val compare : t -> t -> int end
 |}]
@@ -68,36 +62,35 @@ module type PrintableComparable = sig
   include Printable
   include Comparable with type t := t
 end
-[%%expect {|
+[%%expect.type {|
 module type PrintableComparable =
   sig type t val print : t -> unit val compare : t -> t -> int end
 |}]
 module type ComparableInt = Comparable with type t := int
-[%%expect {|
+[%%expect.type {|
 module type ComparableInt = sig val compare : int -> int -> int end
 |}]
 module type S = sig type t val f : t -> t end
-[%%expect {|
+[%%expect.type {|
 module type S = sig type t val f : t -> t end
 |}]
 module type S' = S with type t := int
-[%%expect {|
+[%%expect.type {|
 module type S' = sig val f : int -> int end
 |}]
 
 module type S = sig type 'a t val map : ('a -> 'b) -> 'a t -> 'b t end
 module type S1 = S with type 'a t := 'a list
-[%%expect {|
-module type S = sig type 'a t val map : ('a -> 'b) -> 'a t -> 'b t end
+[%%expect.type {|
 module type S1 = sig val map : ('a -> 'b) -> 'a list -> 'b list end
 |}]
 module type S2 = S with type 'a t := (string * 'a) list
-[%%expect {|
+[%%expect.type {|
 module type S2 =
   sig val map : ('a -> 'b) -> (string * 'a) list -> (string * 'b) list end
 |}]
 module type S3 = S with type _ t := int
-[%%expect {|
+[%%expect.type {|
 module type S3 = sig val map : ('a -> 'b) -> int -> int end
 |}]
 
@@ -106,16 +99,13 @@ module type S =
   sig module T : sig type exp type arg end val f : T.exp -> T.arg end
 module M = struct type exp = string type arg = int end
 module type S' = S with module T := M
-[%%expect {|
-module type S =
-  sig module T : sig type exp type arg end val f : T.exp -> T.arg end
-module M : sig type exp = string type arg = int end
+[%%expect.type {|
 module type S' = sig val f : M.exp -> M.arg end
 |}]
 
 
 module type S = sig type 'a t end with type 'a t := unit
-[%%expect {|
+[%%expect.type {|
 module type S = sig end
 |}]
 
@@ -123,7 +113,7 @@ module type S = sig
   type t = [ `Foo ]
   type s = private [< t ]
 end with type t := [ `Foo ]
-[%%expect {|
+[%%expect.type {|
 module type S = sig type s = private [< `Foo ] end
 |}]
 
@@ -131,7 +121,7 @@ module type S = sig
   type t = ..
   type t += A
 end with type t := exn
-[%%expect {|
+[%%expect.type {|
 module type S = sig type exn += A end
 |}]
 
@@ -142,8 +132,7 @@ module type S = sig
   type 'a mylist = 'a list
   val x : int mylist t2
 end with type 'a t2 := 'a t
-[%%expect {|
-type 'a t constraint 'a = 'b list
+[%%expect.type {|
 module type S = sig type 'a mylist = 'a list val x : int mylist t end
 |}]
 
@@ -154,16 +143,10 @@ module type S = sig
   type 'a mylist = 'a list
   val x : int mylist t2
 end with type 'a t2 := 'a t * bool
-[%%expect {|
-type 'a t constraint 'a = 'b list
-Lines 2-6, characters 16-34:
-2 | ................sig
-3 |   type 'a t2 constraint 'a = 'b list
-4 |   type 'a mylist = 'a list
-5 |   val x : int mylist t2
-6 | end with type 'a t2 := 'a t * bool
-Error: Destructive substitutions are not supported for constrained
-       types (other than when replacing a type constructor with
+[%%expect.error {|
+File "_", lines 1-4, characters 16-34:
+Error: Destructive substitutions are not supported for constrained 
+       types (other than when replacing a type constructor with 
        a type constructor with the same arguments).
 |}]
 
@@ -176,7 +159,7 @@ module type S = sig
   module F(X : sig module M = M1 end) : sig type t end
   type t = F(M3).t
 end with type M2.t = int
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig
     module M1 : sig type t = int end
@@ -202,13 +185,10 @@ end = struct
   let eq =
     let T.Eq eq = Eq Refl in
     eq
-end;;
-[%%expect {|
-type (_, _) eq = Refl : ('a, 'a) eq
-Line 8, characters 4-16:
-8 |     module N = M
-        ^^^^^^^^^^^^
-Error: Functor arguments, such as "M", cannot be aliased
+end
+[%%expect.error {|
+File "_", line 5, characters 4-16:
+Error: Functor arguments, such as M, cannot be aliased
 |}]
 
 (* Checking that the uses of M.t are rewritten regardless of how they
@@ -218,7 +198,7 @@ module type S = sig
   val y : M.t
   module A : sig module M : sig type t val z : t -> M.t end end
 end with type M.t := float
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig
     module M : sig val x : float end
@@ -237,8 +217,8 @@ module type S = sig
   type a = M1.t
   module M2 : S1
   type b = M2.t
-end with type M1.a = int and type M2.a = int and type M1.t := int;;
-[%%expect {|
+end with type M1.a = int and type M2.a = int and type M1.t := int
+[%%expect.type {|
 module type S =
   sig
     module type S1 = sig type t type a val x : t end
@@ -255,14 +235,10 @@ module type S = sig
   module M : sig type t end
   module A = M
 end with type M.t := float
-[%%expect {|
-Lines 1-4, characters 16-26:
-1 | ................sig
-2 |   module M : sig type t end
-3 |   module A = M
-4 | end with type M.t := float
-Error: This "with" constraint on "M.t" changes "M", which is aliased
-       in the constrained signature (as "A").
+[%%expect.error {|
+File "_", lines 1-3, characters 16-26:
+Error: This with constraint on M.t changes M, which is aliased 
+       in the constrained signature (as A).
 |}]
 
 (* And more corner cases with applicative functors: *)
@@ -272,7 +248,7 @@ module type S = sig
   module F(X : sig type t end) : sig type t end
   type t = F(M).t
 end
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig
     module M : sig type t type u end
@@ -283,23 +259,26 @@ module type S =
 
 (* This particular substitution cannot be made to work *)
 module type S2 = S with type M.t := float
-[%%expect {|
-Line 1, characters 17-41:
-1 | module type S2 = S with type M.t := float
-                     ^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This "with" constraint on "M.t" makes the applicative functor
-       type "F(M).t" ill-typed in the constrained signature:
+[%%expect.error {|
+File "_", line 1, characters 17-41:
+Error: This with constraint on M.t makes the applicative functor 
+       type F(M).t ill-typed in the constrained signature:
        Modules do not match:
          sig type u = M.u end
        is not included in
          sig type t end
-       The type "t" is required but not provided
+       The type t is required but not provided
+       File "<phrase_30>", line 2, characters 19-25: Expected declaration
+File "<phrase_2>", line 2, characters 26-36:
+  Definition of type t/1
+File "<phrase_0>", line 1, characters 2-8:
+  Definition of type t/2
 |}]
 
 (* However if the applicative functor doesn't care about the type
    we're removing, the typer accepts the removal. *)
 module type S2 = S with type M.u := float
-[%%expect {|
+[%%expect.type {|
 module type S2 =
   sig
     module M : sig type t end
@@ -316,17 +295,13 @@ module type S3 = sig
   module rec M : sig type t = A of Id(M2).t end
   and M2 : sig type t end
 end with type M2.t := int
-[%%expect {|
-module Id : functor (X : sig type t end) -> sig type t = X.t end
-Lines 2-5, characters 17-25:
-2 | .................sig
-3 |   module rec M : sig type t = A of Id(M2).t end
-4 |   and M2 : sig type t end
-5 | end with type M2.t := int
-Error: This "with" constraint on "M2.t" makes the applicative functor
-       type "Id(M2).t" ill-typed in the constrained signature:
+[%%expect.error {|
+File "_", lines 1-3, characters 17-25:
+Error: This with constraint on M2.t makes the applicative functor 
+       type Id(M2).t ill-typed in the constrained signature:
        Modules do not match: sig end is not included in sig type t end
-       The type "t" is required but not provided
+       The type t is required but not provided
+       File "<phrase_33>", line 1, characters 18-24: Expected declaration
 |}]
 
 
@@ -343,8 +318,7 @@ module type S = sig
   end
   type t = M.N.P.t
 end with module M.N := A
-[%%expect {|
-module A : sig module P : sig type t val x : int end end
+[%%expect.type {|
 module type S = sig module M : sig end type t = A.P.t end
 |}]
 
@@ -360,18 +334,8 @@ module type S = sig
   end
   module Alias = M
 end with module M.N := A
-[%%expect {|
-Lines 1-10, characters 16-24:
- 1 | ................sig
- 2 |   module M : sig
- 3 |     module N : sig
- 4 |       module P : sig
- 5 |         type t
- 6 |       end
- 7 |     end
- 8 |   end
- 9 |   module Alias = M
-10 | end with module M.N := A
-Error: This "with" constraint on "M.N" changes "M", which is aliased
-       in the constrained signature (as "Alias").
+[%%expect.error {|
+File "_", lines 1-9, characters 16-24:
+Error: This with constraint on M.N changes M, which is aliased 
+       in the constrained signature (as Alias).
 |}]

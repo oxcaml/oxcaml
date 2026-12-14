@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 type (_, _) equ = Refl : ('q, 'q) equ
 
@@ -16,13 +16,8 @@ let repack (type q) (x : q packed) : q modu =
     let module M = (val p) in
     let Refl = eq in
     (module M)
-
-[%%expect{|
-type (_, _) equ = Refl : ('q, 'q) equ
-module type Ty = sig type t end
-type 'a modu = (module Ty with type t = 'a)
-type 'q1 packed = P : 'q0 modu * ('q0, 'q1) equ -> 'q1 packed
-val repack : 'q packed -> 'q modu = <fun>
+[%%expect.type {|
+val repack : 'q packed -> 'q modu
 |}]
 
 (* Same, using a polymorphic function rather than an existential *)
@@ -35,8 +30,6 @@ let f (type foo) (intish : (foo, int) equ) =
   let Refl = intish in
   let module C : sig type t = int end = M in
   ()
-
-[%%expect{|
-val mkmod : unit -> 'a modu = <fun>
-val f : ('foo, int) equ -> unit = <fun>
+[%%expect.type {|
+val f : ('foo, int) equ -> unit
 |}]

@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (* HOAS to de Bruijn, by chak *)
@@ -29,8 +29,8 @@ module Typeable = struct
 
   let gcast : type t t'. t ty -> t' ty -> t -> t' = fun t t' x ->
     match check_eq t t' with Eq -> x
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module Typeable :
   sig
     type 'a ty =
@@ -60,8 +60,8 @@ module HOAS = struct
     | Con v      -> v
     | Lam (_, f) -> fun x -> intp (f (Con x))
     | App (f, a) -> intp f (intp a)
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module HOAS :
   sig
     type _ term =
@@ -103,8 +103,8 @@ module DeBruijn = struct
     | Con v  -> v
     | Lam b  -> fun x -> intp b (Push (s, x))
     | App(f,a) -> intp f s (intp a s)
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module DeBruijn :
   sig
     type ('env, 't) ix =
@@ -161,8 +161,8 @@ module Convert = struct
           DeBruijn.App (cvt lyt f, cvt lyt a)
 
   let convert t = cvt EmptyLayout t
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module Convert :
   sig
     type (_, _) layout =
@@ -200,8 +200,8 @@ module Main = struct
   let i' = convert (i Typeable.Int)
   let plus_2_3' = convert (plus_2_3 Typeable.Int)
   let eval_plus_2_3' = DeBruijn.intp plus_2_3' DeBruijn.Empty succ 0
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module Main :
   sig
     val i : 'a Typeable.ty -> ('a -> 'a) HOAS.term

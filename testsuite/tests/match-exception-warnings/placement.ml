@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (*****************************************************)
@@ -12,20 +12,16 @@ let f x =
   match x () with
   | _ -> ()
   | exception _ -> ()
-;;
-
-[%%expect{|
-val f : (unit -> 'a) -> unit = <fun>
+[%%expect.type {|
+val f : (unit -> 'a) -> unit
 |}]
 ;;
 
 let f x =
   match x () with
   | _ | exception _ -> ()
-;;
-
-[%%expect{|
-val f : (unit -> 'a) -> unit = <fun>
+[%%expect.type {|
+val f : (unit -> 'a) -> unit
 |}]
 ;;
 
@@ -33,10 +29,8 @@ let f x =
   match x () with
   | Arg.(Set _ | exception Bad _) -> ()
   | _ -> ()
-;;
-
-[%%expect{|
-val f : (unit -> Arg.spec) -> unit = <fun>
+[%%expect.type {|
+val f : (unit -> Arg.spec) -> unit
 |}]
 ;;
 
@@ -44,10 +38,8 @@ let f x =
   match x () with
   | _ -> ()
   | (exception (_ : exn) : int) -> ()
-;;
-
-[%%expect{|
-val f : (unit -> int) -> unit = <fun>
+[%%expect.type {|
+val f : (unit -> int) -> unit
 |}]
 ;;
 
@@ -56,12 +48,8 @@ val f : (unit -> int) -> unit = <fun>
 let f x =
   try x (); ()
   with exception _ -> ()
-;;
-
-[%%expect{|
-Line 3, characters 7-18:
-3 |   with exception _ -> ()
-           ^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 2, characters 7-18:
 Error: Exception patterns are not allowed in this position.
 |}]
 ;;
@@ -70,12 +58,8 @@ let f x =
   match x () with
   | (exception _) as _pat -> ()
   | _ -> ()
-;;
-
-[%%expect{|
-Line 3, characters 4-17:
-3 |   | (exception _) as _pat -> ()
-        ^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 2, characters 4-17:
 Error: Exception patterns are not allowed in this position.
 |}]
 ;;
@@ -83,12 +67,8 @@ Error: Exception patterns are not allowed in this position.
 let f x =
   match x () with
   | (_, exception _, _) -> ()
-;;
-
-[%%expect{|
-Line 3, characters 8-19:
-3 |   | (_, exception _, _) -> ()
-            ^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 2, characters 8-19:
 Error: Exception patterns are not allowed in this position.
 |}]
 ;;
@@ -97,12 +77,8 @@ let f x =
   match x () with
   | lazy (exception _) -> ()
   | _ -> ()
-;;
-
-[%%expect{|
-Line 3, characters 9-22:
-3 |   | lazy (exception _) -> ()
-             ^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 2, characters 9-22:
 Error: Exception patterns are not allowed in this position.
 |}]
 ;;
@@ -110,12 +86,8 @@ Error: Exception patterns are not allowed in this position.
 let f x =
   match x () with
   | { contents = exception _ } -> ()
-;;
-
-[%%expect{|
-Line 3, characters 17-28:
-3 |   | { contents = exception _ } -> ()
-                     ^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 2, characters 17-28:
 Error: Exception patterns are not allowed in this position.
 |}]
 ;;
@@ -123,12 +95,8 @@ Error: Exception patterns are not allowed in this position.
 let f x =
   match x () with
   | [| exception _ |] -> ()
-;;
-
-[%%expect{|
-Line 3, characters 7-18:
-3 |   | [| exception _ |] -> ()
-           ^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 2, characters 7-18:
 Error: Exception patterns are not allowed in this position.
 |}]
 ;;
@@ -136,12 +104,8 @@ Error: Exception patterns are not allowed in this position.
 let f x =
   match x () with
   | Some (exception _) -> ()
-;;
-
-[%%expect{|
-Line 3, characters 9-22:
-3 |   | Some (exception _) -> ()
-             ^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 2, characters 9-22:
 Error: Exception patterns are not allowed in this position.
 |}]
 ;;
@@ -149,12 +113,8 @@ Error: Exception patterns are not allowed in this position.
 let f x =
   match x () with
   | `A (exception _) -> ()
-;;
-
-[%%expect{|
-Line 3, characters 7-20:
-3 |   | `A (exception _) -> ()
-           ^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 2, characters 7-20:
 Error: Exception patterns are not allowed in this position.
 |}]
 ;;
@@ -162,11 +122,7 @@ Error: Exception patterns are not allowed in this position.
 let f = function
   | exception _ -> ()
   | _ -> ()
-;;
-
-[%%expect{|
-Line 2, characters 4-15:
-2 |   | exception _ -> ()
-        ^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 4-15:
 Error: Exception patterns are not allowed in this position.
 |}]

@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (* A [let exception] must not reset the enclosing structure item's scope of
@@ -17,10 +17,10 @@ let (xv_sli, xv_stmt, xv_export) =
   ((fun () -> assert false) : unit -> 'tv_sli),
   ((fun () -> assert false) : unit -> 'tv_stmt),
   ((fun () -> assert false) : unit -> 'tv_export)
-[%%expect{|
-val xv_sli : unit -> int * string = <fun>
-val xv_stmt : unit -> int * string = <fun>
-val xv_export : unit -> int = <fun>
+[%%expect.type {|
+val xv_sli : unit -> int * string
+val xv_stmt : unit -> int * string
+val xv_export : unit -> int
 |}]
 
 (* A simpler case of the same thing: both ['a]s are the same variable, so
@@ -29,6 +29,6 @@ val xv_export : unit -> int = <fun>
 let f (x : 'a) (y : int) =
   let exception E of int in
   ((y : 'a), x)
-[%%expect{|
-val f : int -> int -> int * int = <fun>
+[%%expect.type {|
+val f : int -> int -> int * int
 |}]
