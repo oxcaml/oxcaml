@@ -80,7 +80,7 @@ let code inline(never) loopify(never) size(50)
                   apply direct(kfprintf_0 &my_alloc_region)
                          inlining_state(depth(20))
                     $Stdlib__Printf.camlStdlib__Printf__kfprintf_0_1
-                      ($Stdlib__Printf.`camlStdlib__Printf__fn[/workspace_root/stdlib/build/printf.ml:37,30--36]_6_5`,
+                      ($Stdlib__Printf.camlStdlib__Printf__ignore_6_5,
                        Pfield,
                        $const_block_18)
                       -> k1)
@@ -101,7 +101,7 @@ let code inline(never) loopify(never) size(50)
              apply direct(kfprintf_0 &my_alloc_region)
                     inlining_state(depth(20))
                $Stdlib__Printf.camlStdlib__Printf__kfprintf_0_1
-                 ($Stdlib__Printf.`camlStdlib__Printf__fn[/workspace_root/stdlib/build/printf.ml:37,30--36]_6_5`,
+                 ($Stdlib__Printf.camlStdlib__Printf__ignore_6_5,
                   Pfield,
                   $const_block_8)
                  -> k)
