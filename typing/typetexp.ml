@@ -722,7 +722,7 @@ end = struct
             with
                 Unify err when is_in_scope name ->
                   Error.log_and_raise loc env (Type_mismatch err)
-              | _ -> Btype.backtrack snap; false
+              | (_ [@warning "-222"]) -> Btype.backtrack snap; false
           then match lookup_global name with
             | type_expr, stage ->
               if s <> stage then

@@ -3687,7 +3687,8 @@ let rec type_pat
     if !Clflags.typing_recovery then
       Typing_recovery_state.with_saved_types (fun () ->
           try delayed ()
-          with exn when Typing_recovery.is_recoverable exn ->
+          with (exn [@warning "-222"])
+            when Typing_recovery.is_recoverable exn ->
             (* We only want to catch error, not internal exceptions
                such as [Need_backtrack], etc.
 
@@ -6429,6 +6430,7 @@ let exists_ppat f p =
   | exception Found -> true
   | () -> false
 
+
 let contains_polymorphic_variant p =
   exists_ppat
     (function
@@ -6507,6 +6509,44 @@ let check_absent_variant env =
       unify_pat env {pat with pat_type = newty (Tvariant row')}
                      (duplicate_type pat.pat_type)
     | _ -> () }
+
+let rec is_catch_all_pattern p =
+  match p.ppat_desc with
+  | Ppat_any | Ppat_var _ -> true
+  | Ppat_alias (p, _) | Ppat_constraint (p, _, _) | Ppat_open (_, p) ->
+    is_catch_all_pattern p
+  | Ppat_or (p1, p2) -> is_catch_all_pattern p1 || is_catch_all_pattern p2
+  | Ppat_constant _ | Ppat_interval _ | Ppat_unboxed_unit | Ppat_unboxed_bool _
+  | Ppat_unboxed_tuple _ | Ppat_tuple _ | Ppat_construct _ | Ppat_variant _
+  | Ppat_record _ | Ppat_record_unboxed_product _ | Ppat_array _ | Ppat_type _
+  | Ppat_lazy _ | Ppat_unpack _ | Ppat_exception _ | Ppat_effect _
+  | Ppat_extension _ ->
+    false
+
+let check_exception_handler_pattern p =
+  if is_catch_all_pattern p
+  then
+    Builtin_attributes.warning_scope ~ppwarning:false p.ppat_attributes
+      (fun () ->
+        Location.prerr_warning p.ppat_loc Warnings.Catch_all_exception_handler)
+
+let check_try_case_exception_pattern p = check_exception_handler_pattern p
+
+let rec check_match_case_exception_pattern p =
+  Builtin_attributes.warning_scope ~ppwarning:false p.ppat_attributes (fun () ->
+      match p.ppat_desc with
+      | Ppat_exception p -> check_try_case_exception_pattern p
+      | Ppat_or (p1, p2) ->
+        check_match_case_exception_pattern p1;
+        check_match_case_exception_pattern p2
+      | Ppat_constraint (p, _, _) | Ppat_open (_, p) ->
+        check_match_case_exception_pattern p
+      | Ppat_any | Ppat_var _ | Ppat_alias _ | Ppat_constant _ | Ppat_interval _
+      | Ppat_unboxed_unit | Ppat_unboxed_bool _ | Ppat_unboxed_tuple _
+      | Ppat_tuple _ | Ppat_construct _ | Ppat_variant _ | Ppat_record _
+      | Ppat_record_unboxed_product _ | Ppat_array _ | Ppat_type _ | Ppat_lazy _
+      | Ppat_unpack _ | Ppat_effect _ | Ppat_extension _ ->
+        ())
 
 (* To find reasonable names for let-bound and lambda-bound idents *)
 
@@ -7199,7 +7239,7 @@ and type_expect ?recarg ?(overwrite=No_overwrite) env
           (fun () ->
              type_expect_ ?recarg ~overwrite env expected_mode
                sexp ty_expected_explained)
-      with exn when !Clflags.typing_recovery
+      with (exn [@warning "-222"]) when !Clflags.typing_recovery
                  && Typing_recovery.is_recoverable exn ->
         Typing_recovery.erroneous_type_register ty_expected_explained.ty;
         let loc = sexp.pexp_loc in
@@ -7612,7 +7652,7 @@ and type_expect_
          which it wouldn't if it didn't know that it was in a record
          expression context. *)
     begin try delayed ()
-    with exn when !Clflags.typing_recovery
+    with (exn [@warning "-222"]) when !Clflags.typing_recovery
                && Typing_recovery.is_recoverable exn ->
       re {
         exp_desc = Texp_record {
@@ -8050,6 +8090,9 @@ and type_expect_
       let val_caselist, eff_caselist, eff_conts =
         split_cases [] [] [] caselist
       in
+      List.iter
+        (fun c -> check_match_case_exception_pattern c.pc_lhs)
+        val_caselist;
       if val_caselist = [] && eff_caselist <> [] then
         Error.log_or_raise loc env No_value_clauses;
       let env, arg_pat_mode, arg_expected_mode, expected_mode =
@@ -8123,6 +8166,8 @@ and type_expect_
       let exn_caselist, eff_caselist, eff_conts =
         split_cases [] [] [] caselist
       in
+      List.iter (fun c -> check_try_case_exception_pattern c.pc_lhs)
+        exn_caselist;
       let env, arg_mode, body_mode, expected_mode =
         match eff_caselist with
         | [] ->
@@ -8952,7 +8997,7 @@ and type_expect_
             exp_type = body.exp_type;
             exp_attributes = sexp.pexp_attributes;
             exp_env = env }
-      | exception exn when !Clflags.typing_recovery
+      | exception (exn [@warning "-222"]) when !Clflags.typing_recovery
                         && Typing_recovery.is_recoverable exn ->
           (* We're dropping the let module node and keeping only its body.
              We also don't report any error in the body, as there's no way to
@@ -9172,7 +9217,7 @@ and type_expect_
             exp_attributes = sexp.pexp_attributes;
             exp_env = env;
           }
-      | exception exn when !Clflags.typing_recovery
+      | exception (exn [@warning "-222"]) when !Clflags.typing_recovery
                         && Typing_recovery.is_recoverable exn ->
           (* We're dropping the local open node and keeping only its body.
            We also don't report any error in the body, as there's no way to
@@ -10111,7 +10156,7 @@ and type_function
         try
           with_explanation ty_fun.explanation (fun () ->
               unify_exp_types loc env exp_type (instance ty_expected))
-        with exn when !Clflags.typing_recovery
+        with (exn [@warning "-222"]) when !Clflags.typing_recovery
                    && Typing_recovery.is_recoverable exn ->
             Typing_recovery.erroneous_type_register ty_expected
       end;
@@ -10346,7 +10391,7 @@ and type_function
         (try
            with_explanation ty_fun.explanation (fun () ->
                unify_exp_types loc env exp_type (instance ty_expected))
-         with exn when !Clflags.typing_recovery
+         with (exn [@warning "-222"]) when !Clflags.typing_recovery
                     && Typing_recovery.is_recoverable exn ->
              Typing_recovery.erroneous_type_register ty_expected);
       (* This is quadratic, as it extracts all of the parameters from an arrow
@@ -10620,7 +10665,7 @@ and type_label_access
       (label_disambiguate record_form usage lid env expected_type) labels in
   (record, record_sort, Mode.With_regionality.disallow_right mode,
    label, expected_type, ambiguity)
-  with exn when !Clflags.typing_recovery
+  with (exn [@warning "-222"]) when !Clflags.typing_recovery
              && Typing_recovery.is_recoverable exn ->
     Typing_recovery.erroneous_type_register ty_exp;
     let arg_kind, _ =
@@ -11294,7 +11339,7 @@ and type_argument ?explanation ?recarg ~overwrite env mode sarg
   if !Clflags.typing_recovery then
     Typing_recovery_state.with_saved_types (fun () ->
         try delayed ()
-        with exn when Typing_recovery.is_recoverable exn ->
+        with (exn [@warning "-222"]) when Typing_recovery.is_recoverable exn ->
           Typing_recovery.erroneous_type_register ty_expected;
           let loc = sarg.pexp_loc in
           create_typing_recovery_error_node loc env ty_expected
@@ -12326,7 +12371,7 @@ and type_function_cases_expect
     in
     begin try
       unify_exp_types loc env ty_fun (instance ty_expected)
-    with exn when !Clflags.typing_recovery
+    with (exn [@warning "-222"]) when !Clflags.typing_recovery
                && Typing_recovery.is_recoverable exn ->
          Typing_recovery.erroneous_type_register ty_expected
     end;

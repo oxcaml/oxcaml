@@ -1,4 +1,4 @@
-[@@@ocaml.warning "+a-40-41-42"]
+[@@@ocaml.warning "+a-40-41-42-222"]
 
 let run_z3 code =
   let with_temp_file suffix f =

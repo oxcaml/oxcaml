@@ -3917,7 +3917,7 @@ let walk_locks ~errors ~env ~pp mode ty_and_lid locks =
       | Unboxed_lock ->
           unboxed_type ~errors ~env ~loc:(fst pp) ty_and_lid;
           vmode
-      with exn ->
+      with (exn [@warning "-222"]) ->
         Typing_recovery.log_or_raise exn;
         vmode
     ) mode locks

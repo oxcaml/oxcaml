@@ -651,7 +651,7 @@ let unify_with_incr_stage uenv f =
       let x = f (Pattern p) in
       Pattern_env.set_env p.penv (decr_stage p.penv.env);
       x
-    with exn ->
+    with (exn [@warning "-222"]) ->
       Pattern_env.set_env p.penv (decr_stage p.penv.env);
       raise exn
 
@@ -665,7 +665,7 @@ let unify_with_decr_stage uenv f =
       let x = f (Pattern p) in
       Pattern_env.set_env p.penv (incr_stage p.penv.env);
       x
-    with exn ->
+    with (exn [@warning "-222"]) ->
       Pattern_env.set_env p.penv (incr_stage p.penv.env);
       raise exn
 
@@ -4178,7 +4178,7 @@ let occur uenv ty0 ty =
       !type_changed
     do () (* prerr_endline "changed" *) done;
     merge type_changed old
-  with exn ->
+  with (exn [@warning "-222"]) ->
     merge type_changed old;
     raise exn
 
@@ -5567,7 +5567,7 @@ let rec unify uenv t1 t2 =
   | Unify_trace trace ->
     reset_trace_gadt_instances reset_tracing;
     raise_trace_for Unify (Diff {got = t1; expected = t2} :: trace)
-  | exn ->
+  | (exn [@warning "-222"]) ->
     reset_trace_gadt_instances reset_tracing;
     raise exn
 
@@ -5936,7 +5936,7 @@ and unify_fields uenv ty1 ty2 =          (* Optimization *)
             (incompatible_fields ~name ~got:t1 ~expected:t2 :: trace)
       )
       pairs
-  with exn ->
+  with (exn [@warning "-222"]) ->
     Transient_expr.set_desc tr1 d1;
     Transient_expr.set_desc tr2 d2;
     raise exn
@@ -6051,7 +6051,7 @@ and unify_row uenv row1 row2 =
       let rm = row_more row1 in
       if is_row_Tvar rm then link_type rm (newty2 ~level:(get_level rm) Tnil)
     end
-  with exn ->
+  with (exn [@warning "-222"]) ->
     Transient_expr.set_desc tm1 md1;
     Transient_expr.set_desc tm2 md2;
     raise exn
@@ -6133,7 +6133,8 @@ and unify_row_field uenv fixed1 fixed2 rm1 rm2 l f1 f2 =
           update_level_for Unify (get_env uenv) (get_level rm1) t2;
           update_scope_for Unify (get_scope rm1) t2;
           (try List.iter (fun t1 -> unify uenv t1 t2) tl
-           with exn -> undo_first_change_after s; raise exn)
+           with (exn [@warning "-222"]) ->
+             undo_first_change_after s; raise exn)
         )
   | Rpresent(Some t1), Reither(false, tl, _) ->
       if_not_fixed second (fun () ->
@@ -6142,7 +6143,8 @@ and unify_row_field uenv fixed1 fixed2 rm1 rm2 l f1 f2 =
           update_level_for Unify (get_env uenv) (get_level rm2) t1;
           update_scope_for Unify (get_scope rm2) t1;
           (try List.iter (unify uenv t1) tl
-           with exn -> undo_first_change_after s; raise exn)
+           with (exn [@warning "-222"]) ->
+             undo_first_change_after s; raise exn)
         )
   | Reither(true, [], _), Rpresent None ->
       if_not_fixed first (fun () -> link_row_field_ext ~inside:f1 f2)
@@ -6221,7 +6223,7 @@ let unify_var uenv t1 t2 =
         raise (Unify (expand_to_unification_error
                         env
                         (Diff { got = t1; expected = t2 } :: trace)))
-      | exn ->
+      | (exn [@warning "-222"]) ->
         reset_trace_gadt_instances reset_tracing;
         raise exn
       end
@@ -7358,7 +7360,7 @@ and moregen_row inst_nongen variance type_pairs env row1 row2 =
          | (Rpresent _ | Reither _), Rabsent ->
              raise_for Moregen (Variant (No_tags (Second, [l, f1]))))
       pairs
-  with exn ->
+  with (exn [@warning "-222"]) ->
     (* Undo [link_type] if we failed *)
     set_type_desc rm1 md1; raise exn
 
@@ -9212,7 +9214,7 @@ let rec nondep_type_rec ?(expand_private=false) env ids ty =
     | desc ->
       Transient_expr.set_stub_desc ty' desc;
       ty'
-    | exception e ->
+    | exception (e [@warning "-222"]) ->
       TypeHash.remove nondep_hash ty;
       raise e
 

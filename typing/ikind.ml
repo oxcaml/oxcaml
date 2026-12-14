@@ -1665,7 +1665,7 @@ let best_effort_provenance_error ~fallback_error ~origin ~sub_jkind ~super_jkind
         ((Misc.Fatal_error | Stack_overflow | Out_of_memory | Sys.Break) as exn)
       ->
       raise exn
-    | exception _ -> None
+    | exception (_ [@warning "-222"]) -> None
   in
   match provenance_error with
   | None -> fallback actual_error

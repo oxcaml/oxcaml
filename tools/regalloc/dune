@@ -2,5 +2,5 @@
  (name regalloc)
  (modes native)
  (flags
-  (:standard -w +a-30-40-41-42))
+  (:standard -w +a-30-40-41-42-222))
  (libraries ocamloptcomp))

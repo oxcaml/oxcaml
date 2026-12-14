@@ -4414,7 +4414,7 @@ and do_compile_matching_pr ~scopes value_kind repr partial ctx x =
   debugf "@,@[<v 2>COMPILE:@,";
   let ((_, jumps) as r) =
     try do_compile_matching ~scopes value_kind repr partial ctx x with
-    | exn ->
+    | (exn [@warning "-222"]) ->
         debugf "EXN (%s)@]@]" (Printexc.to_string exn);
         raise exn
   in

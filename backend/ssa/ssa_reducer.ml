@@ -27,7 +27,7 @@
 
 open! Int_replace_polymorphic_compare
 
-[@@@ocaml.warning "+a-40-41-42"]
+[@@@ocaml.warning "+a-40-41-42-222"]
 
 (** Framework for SSA-to-SSA transformations.
 

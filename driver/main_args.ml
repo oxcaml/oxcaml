@@ -1034,7 +1034,7 @@ let parse_int_option ~parameter s =
   | n ->
     try
       Some (int_of_string n)
-    with _ ->
+    with (_ [@warning "-222"]) ->
       let msg =
         Printf.sprintf
           "Invalid value for %s: %s, allowed are integers or 'none'" parameter s

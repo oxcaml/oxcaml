@@ -12,7 +12,7 @@
   * Fabrice LE FESSANT (INRIA/OCamlPro)
 *)
 
-[@@@ocaml.warning "+A-4-9-42-69"]
+[@@@ocaml.warning "+A-4-9-42-69-222"]
 (* CR sspies: Warning 40 is enabled for this file, leading to unnecessarily
    verbose code (see [constant] below). Disable it in the future. *)
 

@@ -478,7 +478,7 @@ let read filename =
                  let cmt = input_cmt ic in
                  Some cmt
                else None
-             with _ -> None
+             with (_ [@warning "-222"]) -> None
            in
            Some cmi, cmt
          else

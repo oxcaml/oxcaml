@@ -423,7 +423,7 @@ type req = surface_variance list
 let property : (prop, req) Typedecl_properties.property =
   let open Typedecl_properties in
   let eq li1 li2 =
-    try List.for_all2 Variance.eq li1 li2 with _ -> false in
+    try List.for_all2 Variance.eq li1 li2 with (_ [@warning "-222"]) -> false in
   let merge ~prop ~new_prop =
     List.map2 Variance.union prop new_prop in
   let default decl =

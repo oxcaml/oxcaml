@@ -2652,7 +2652,7 @@ and transl_signature ?(interface_toplevel = false) ~md_mode env
     | [] -> List.rev sig_items, List.rev sig_type, env
     | item :: srem -> begin
         match transl_sig_item env sig_type item with
-        | exception exn when
+        | exception (exn [@warning "-222"]) when
             !Clflags.typing_recovery && Typing_recovery.is_recoverable exn ->
             transl_sig env sig_items sig_type srem
         | new_item, new_types, env ->
@@ -3116,7 +3116,7 @@ let check_recmodule_inclusion env bindings =
       | exception (Out_of_memory | Stack_overflow | Sys.Break as exn) ->
         raise exn
       (* Fall back to a more exhaustive check on compiler errors. *)
-      | exception _ -> None
+      | exception (_ [@warning "-222"]) -> None
   in
   (* Attempt depths 1 and 2 first to save on compilation time
      in the successful case. *)
@@ -3306,7 +3306,7 @@ and type_module_maybe_hold_locks ?(alias=false) ~hold_locks ~strengthen
   if !Clflags.typing_recovery then
     Typing_recovery_state.with_saved_types (fun () ->
         try delayed ()
-        with exn when Typing_recovery.is_recoverable exn  ->
+        with (exn [@warning "-222"]) when Typing_recovery.is_recoverable exn  ->
           { mod_desc = Tmod_structure {
                 str_items = [];
                 str_type = [];
@@ -4386,7 +4386,7 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
           type_struct new_env shape_map srem (str :: str_acc)
             (List.rev_append sg sig_acc)
             (List.rev_append sg sig_acc_include_functor)
-        | exception exn
+        | exception (exn [@warning "-222"])
           when !Clflags.typing_recovery && Typing_recovery.is_recoverable exn ->
           type_struct env shape_map srem str_acc sig_acc sig_acc_include_functor
       end

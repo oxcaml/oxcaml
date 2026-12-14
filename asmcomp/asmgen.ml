@@ -15,7 +15,7 @@
 
 (* From lambda to assembly code *)
 
-[@@@ocaml.warning "+a-4-9-40-41-42"]
+[@@@ocaml.warning "+a-4-9-40-41-42-222"]
 
 open Format
 open Config

@@ -38,7 +38,7 @@ module Monitor = struct
       else
         let t = current () in
         with_current { t with frames = with_ :: t.frames } body
-    with e -> (
+    with (e [@warning "-222"]) -> (
       (* [with_ e] cannot match on the [Goto] exception.
 
          If [body ()] raises a [Recoverable e], then we raise [e] to match
@@ -66,7 +66,7 @@ module Monitor = struct
     then job ()
     else
       try with_current t job
-      with exn -> (
+      with (exn [@warning "-222"]) -> (
         match !escaping with
         | Some exn' when exn == exn' ->
           raise exn (* an inner job's escape; ignore it *)

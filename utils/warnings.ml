@@ -171,6 +171,7 @@ type t =
   | Useless_valpoly                         (* 219 *)
   | Redundant_modality                      (* 220 *)
   | Unused_alert_disable of string          (* 221 *)
+  | Catch_all_exception_handler             (* 222 *)
 
 (* If you remove a warning, leave a hole in the numbering.  NEVER change
    the numbers of existing warnings.
@@ -274,6 +275,7 @@ let number = function
   | Useless_valpoly -> 219
   | Redundant_modality -> 220
   | Unused_alert_disable _ -> 221
+  | Catch_all_exception_handler -> 222
 ;;
 (* DO NOT REMOVE the ;; above: it is used by
    the testsuite/ests/warnings/mnemonics.mll test to determine where
@@ -716,6 +718,11 @@ let descriptions = [
     description = "An attribute disabling an alert did not suppress any\n\
     \    occurrence of that alert.";
     since = since 5 4 };
+  { number = 222;
+    names = ["catch-all-exception-handler"];
+    description = "An exception handler whose pattern matches every \
+                   exception.";
+    since = since 5 4 };
 ]
 
 let name_to_number =
@@ -1128,7 +1135,7 @@ let parse_options errflag s =
   alerts
 
 (* If you change these, don't forget to change them in man/ocamlc.m *)
-let defaults_w = "+a-4-7-9-27-29-30-32..42-44-45-48-50-60-66..70-74-221"
+let defaults_w = "+a-4-7-9-27-29-30-32..42-44-45-48-50-60-66..70-74-221-222"
 let defaults_warn_error = "-a"
 let default_disabled_alerts = [ "unstable"; "unsynchronized_access" ]
 
@@ -1619,6 +1626,8 @@ let message = function
       msg "This attribute disables alert %a,@ \
            but it did not suppress any occurrence of the alert."
         Style.inline_code name
+  | Catch_all_exception_handler ->
+      msg "This exception handler catches every exception."
 ;;
 
 let nerrors = ref 0

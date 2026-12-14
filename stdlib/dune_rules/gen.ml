@@ -71,7 +71,7 @@ let gen_rule ~ppf ~tgt_file ~base ~deps =
   let flags =
     "-nopervasives -directory stdlib -strict-sequence -g -absname \
      -extension runtime_metaprogramming -nostdlib -safe-string -strict-formats \
-     -no-alias-deps -w +a-4-9-40-41-42-44-45-48-66-67-70 -w -221 -principal"
+     -no-alias-deps -w +a-4-9-40-41-42-44-45-48-66-67-70 -w -221-222 -principal"
   in
   let flags =
     if annot then

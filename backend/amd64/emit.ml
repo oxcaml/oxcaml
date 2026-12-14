@@ -18,7 +18,7 @@
 (* Correctness: carefully consider any use of [Config], [Clflags],
    [Oxcaml_flags] and shared variables. For details, see [asmgen.mli]. *)
 
-[@@@ocaml.warning "+a-40-41-42"]
+[@@@ocaml.warning "+a-40-41-42-222"]
 
 open! Int_replace_polymorphic_compare
 open Arch

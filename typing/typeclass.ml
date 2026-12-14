@@ -1882,7 +1882,7 @@ let class_infos define_class kind
           let res = kind env cl.pci_virt cl.pci_expr in
           Typecore.self_coercion := List.tl !Typecore.self_coercion;
           res
-        with exn ->
+        with (exn [@warning "-222"]) ->
           Typecore.self_coercion := []; raise exn
       in
       let sign = Btype.signature_of_class_type typ in

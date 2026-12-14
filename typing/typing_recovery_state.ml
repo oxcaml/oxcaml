@@ -26,7 +26,7 @@ let with_saved_types ?save_part f =
       | Some f -> Cmt_format.set_saved_types (f result :: saved_types)
     end;
     result
-  with exn when !Clflags.typing_recovery ->
+  with (exn [@warning "-222"]) when !Clflags.typing_recovery ->
     let saved_types' = Cmt_format.get_saved_types () in
     Cmt_format.set_saved_types (saved_types' @ saved_types);
     reraise exn

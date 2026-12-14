@@ -1047,7 +1047,7 @@ let unexpected_functor ~env ~before ~ctx diff =
         Fmt.dprintf
           "%t@ @{<hint>Hint@}: Did you forget to apply the functor?"
           intro
-    | exception _ ->
+    | exception (_ [@warning "-222"]) ->
         Fmt.dprintf "%t@ @[Moreover,@ the type of the functor@ body@ is@ \
                      incompatible@ with@ the@ expected@ module type.@]"
           intro
