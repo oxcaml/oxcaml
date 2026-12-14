@@ -1,19 +1,22 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Report from Jeremy Yallop *)
 module F (S : sig type 'a s end) = struct
   include S
   type _ t = T : 'a -> 'a s t
 end;; (* fail *)
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 2-29:
 3 |   type _ t = T : 'a -> 'a s t
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the GADT constructor
          "T : 'a -> 'a s t"
        the type variable "'a" cannot be deduced from the type parameters.
+|}]
+[%%expect{|
 |}];;
 (*
 module M = F (struct type 'a s = int end) ;;
@@ -37,13 +40,15 @@ module F(T:sig type 'a t end) = struct
   class ['a] c x =
     object constraint 'a = 'b T.t val x' : 'b = x method x = x' end
 end;; (* fail *)
-[%%expect{|
+[%%expect.error {|
 Lines 2-3, characters 2-67:
 2 | ..class ['a] c x =
 3 |     object constraint 'a = 'b T.t val x' : 'b = x method x = x' end
 Error: In the definition
          "type 'a c = < x : 'b > constraint 'a = 'b T.t"
        the type variable "'b" cannot be deduced from the type parameters.
+|}]
+[%%expect{|
 |}];;
 
 (* Another (more direct) instance using polymorphic variants *)
@@ -52,23 +57,32 @@ type 'x t = A of 'a constraint 'x = [< `X of 'a ] ;; (* fail *)
 let magic (x : int) : bool  =
   let A x = A x in
   x;; (* fail *)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-49:
 1 | type 'x t = A of 'a constraint 'x = [< `X of 'a ] ;; (* fail *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the definition
          "type 'b t = A of 'a constraint 'b = [< `X of 'a ]"
        the type variable "'a" cannot be deduced from the type parameters.
+
+Line 3, characters 12-13:
+3 |   let A x = A x in
+                ^
+Error: Unbound constructor "A"
+|}]
+[%%expect{|
 |}];;
 
 type 'a t = A : 'a -> [< `X of 'a ] t;; (* fail *)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-37:
 1 | type 'a t = A : 'a -> [< `X of 'a ] t;; (* fail *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the GADT constructor
          "A : 'a -> [< `X of 'a ] t"
        the type variable "'a" cannot be deduced from the type parameters.
+|}]
+[%%expect{|
 |}];;
 
 (* It is not OK to allow modules exported by other compilation units *)
@@ -76,16 +90,18 @@ type (_,_) eq = Eq : ('a,'a) eq;;
 let eq = Obj.magic Eq;;
 let eq : (('a, 'b) Ephemeron.K1.t, ('c, 'd) Ephemeron.K1.t) eq = eq;;
 type _ t = T : 'a -> ('a, 'b) Ephemeron.K1.t t;; (* fail *)
-[%%expect{|
-type (_, _) eq = Eq : ('a, 'a) eq
-val eq : 'a = <poly>
-val eq : (('a, 'b) Ephemeron.K1.t, ('c, 'd) Ephemeron.K1.t) eq = Eq
+[%%expect.error {|
 Line 4, characters 0-46:
 4 | type _ t = T : 'a -> ('a, 'b) Ephemeron.K1.t t;; (* fail *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the GADT constructor
          "T : 'a -> ('a, 'b) Ephemeron.K1.t t"
        the type variable "'a" cannot be deduced from the type parameters.
+|}]
+[%%expect{|
+type (_, _) eq = Eq : ('a, 'a) eq
+val eq : 'a
+val eq : (('a, 'b) Ephemeron.K1.t, ('c, 'd) Ephemeron.K1.t) eq
 |}];;
 (*
 let castT (type a) (type b) (x : a t) (e: (a, b) eq) : b t =
@@ -98,21 +114,25 @@ module type S = sig
   type 'a s
   type _ t = T : 'a -> 'a s t
 end;; (* fail *)
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 2-29:
 3 |   type _ t = T : 'a -> 'a s t
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the GADT constructor
          "T : 'a -> 'a s t"
        the type variable "'a" cannot be deduced from the type parameters.
+|}]
+[%%expect{|
 |}];;
 (* Otherwise we can write the following *)
 module rec M : (S with type 'a s = unit) = M;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-17:
 1 | module rec M : (S with type 'a s = unit) = M;;
                     ^
 Error: Unbound module type "S"
+|}]
+[%%expect{|
 |}];;
 (* For the above reason, we cannot allow the abstract declaration
    of s and the definition of t to be in the same module, as
@@ -132,8 +152,7 @@ let N.S o' = (o :> <m : int> M.t N.s);; (* unsound! *)
 (* And yet another *)
 type 'a q = Q;;
 type +'a t = 'b constraint 'a = 'b q;;
-[%%expect{|
-type 'a q = Q
+[%%expect.error {|
 Line 2, characters 0-36:
 2 | type +'a t = 'b constraint 'a = 'b q;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -142,6 +161,9 @@ Error: In the definition
        the type variable "'b" has a variance that
        cannot be deduced from the type parameters.
        It was expected to be unrestricted, but it is covariant.
+|}]
+[%%expect{|
+type 'a q = Q
 |}];;
 (* should fail: we do not know for sure the variance of Queue.t *)
 
@@ -152,7 +174,7 @@ type 'a t = T of 'a
 type +'a s = 'b constraint 'a = 'b t
 |}];;
 type -'a s = 'b constraint 'a = 'b t;; (* fail *)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-36:
 1 | type -'a s = 'b constraint 'a = 'b t;; (* fail *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -161,6 +183,8 @@ Error: In the definition
        the type variable "'b" has a variance that
        is not reflected by its occurrence in type parameters.
        It was expected to be contravariant, but it is covariant.
+|}]
+[%%expect{|
 |}];;
 type +'a u = 'a t;;
 type 'a t = T of ('a -> 'a);;
@@ -175,7 +199,7 @@ type +'a s = 'b constraint 'a = 'b q t;; (* ok *)
 type +'a s = 'b constraint 'a = 'b q t
 |}];;
 type +'a s = 'b constraint 'a = 'b t q;; (* fail *)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-38:
 1 | type +'a s = 'b constraint 'a = 'b t q;; (* fail *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -184,6 +208,8 @@ Error: In the definition
        the type variable "'b" has a variance that
        cannot be deduced from the type parameters.
        It was expected to be unrestricted, but it is covariant.
+|}]
+[%%expect{|
 |}];;
 
 
@@ -202,14 +228,16 @@ class virtual ['a] item_container =
 *)
 
 (* Another variance anomaly, should not expand t in g before checking *)
-type +'a t = unit constraint 'a = 'b list;;
-type _ g = G : 'a -> 'a t g;; (* fail *)
-[%%expect{|
-type +'a t = unit constraint 'a = 'b list
-Line 2, characters 0-27:
-2 | type _ g = G : 'a -> 'a t g;; (* fail *)
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+type +'a t' = unit constraint 'a = 'b list;;
+type _ g = G : 'a -> 'a t' g;; (* fail *)
+[%%expect.error {|
+Line 2, characters 0-28:
+2 | type _ g = G : 'a -> 'a t' g;; (* fail *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the GADT constructor
-         "G : 'a list -> 'a list t g"
+         "G : 'a list -> 'a list t' g"
        the type variable "'a" cannot be deduced from the type parameters.
+|}]
+[%%expect{|
+type +'a t' = unit constraint 'a = 'b list
 |}];;

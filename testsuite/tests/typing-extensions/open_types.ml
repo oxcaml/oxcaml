@@ -1,25 +1,26 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
-type foo = ..
+type foo' = ..
 ;;
 [%%expect {|
-type foo = ..
+type foo' = ..
 |}]
 
 (* Check that abbreviations work *)
 
-type bar = foo = ..
+type bar = foo' = ..
 ;;
 [%%expect {|
-type bar = foo = ..
+type bar = foo' = ..
 |}]
 
-type baz = foo = ..
+type baz = foo' = ..
 ;;
 [%%expect {|
-type baz = foo = ..
+type baz = foo' = ..
 |}]
 
 type bar += Bar1 of int
@@ -68,21 +69,25 @@ type bar = foo
 
 type bar += Bar of int
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-22:
 1 | type bar += Bar of int
     ^^^^^^^^^^^^^^^^^^^^^^
 Error: Type definition "bar" is not extensible
 |}]
+[%%expect {|
+|}]
 
 type baz = bar = ..
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-19:
 1 | type baz = bar = ..
     ^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type "bar"
        The original is abstract, but this is an extensible variant.
+|}]
+[%%expect {|
 |}]
 
 (* Abbreviations need to match parameters *)
@@ -95,12 +100,14 @@ type 'a foo = ..
 
 type ('a, 'b) bar = 'a foo = ..
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-31:
 1 | type ('a, 'b) bar = 'a foo = ..
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type "'a foo"
        They have different arities.
+|}]
+[%%expect {|
 |}]
 
 type ('a, 'b) foo = ..
@@ -111,14 +118,16 @@ type ('a, 'b) foo = ..
 
 type ('a, 'b) bar = ('a, 'a) foo = ..
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-37:
 1 | type ('a, 'b) bar = ('a, 'a) foo = ..
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type
-         "('a, 'a) foo"
+         "('a, 'a) foo/2"
        Their parameters differ:
        The type "'a" is not equal to the type "'b"
+|}]
+[%%expect {|
 |}]
 
 (* Check that signatures can hide exstensibility *)
@@ -143,11 +152,13 @@ module M_S : S
 
 type M_S.foo += Foo
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-19:
 1 | type M_S.foo += Foo
     ^^^^^^^^^^^^^^^^^^^
 Error: Type definition "M_S.foo" is not extensible
+|}]
+[%%expect {|
 |}]
 
 (* Check that signatures cannot add extensibility *)
@@ -166,7 +177,7 @@ module type S = sig type foo = .. end
 
 module M_S = (M : S)
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 14-15:
 1 | module M_S = (M : S)
                   ^
@@ -177,6 +188,8 @@ Error: Signature mismatch:
        is not included in
          type foo = ..
        The first is abstract, but the second is an extensible variant.
+|}]
+[%%expect {|
 |}]
 
 (* Check that signatures can make exstensibility private *)
@@ -201,11 +214,13 @@ module M_S : S
 
 type M_S.foo += Foo
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 16-19:
 1 | type M_S.foo += Foo
                     ^^^
 Error: Cannot extend private type definition M_S.foo
+|}]
+[%%expect {|
 |}]
 
 (* Check that signatures cannot make private extensibility public *)
@@ -224,7 +239,7 @@ module type S = sig type foo = .. end
 
 module M_S = (M : S)
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 14-15:
 1 | module M_S = (M : S)
                   ^
@@ -238,6 +253,8 @@ Error: Signature mismatch:
        is not included in
          type foo = ..
        A private extensible variant would be revealed.
+|}]
+[%%expect {|
 |}]
 
 
@@ -257,7 +274,7 @@ module type S = sig type 'a foo = .. type 'a bar = 'a foo = .. end
 
 module M_S = (M : S)
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 14-15:
 1 | module M_S = (M : S)
                   ^
@@ -271,6 +288,8 @@ Error: Signature mismatch:
        is not included in
          type 'a foo = ..
        Their variances do not agree.
+|}]
+[%%expect {|
 |}]
 
 (* Exn is an open type *)
@@ -286,12 +305,14 @@ type exn2 = exn = ..
 type exn += private Foobar
 let _ = raise Foobar
 ;;
-[%%expect {|
-type exn += private Foobar
+[%%expect.error {|
 Line 2, characters 14-20:
 2 | let _ = raise Foobar
                   ^^^^^^
 Error: Cannot use private constructor "Foobar" to create values of type "exn"
+|}]
+[%%expect {|
+type exn += private Foobar
 |}]
 
 
@@ -301,9 +322,7 @@ type foo = ..
 type foo += Foo
 let f = function Foo -> ()
 ;;
-[%%expect {|
-type foo = ..
-type foo += Foo
+[%%expect.warn {|
 Line 3, characters 8-26:
 3 | let f = function Foo -> ()
             ^^^^^^^^^^^^^^^^^^
@@ -312,8 +331,11 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
     "*extension*"
     Matching over values of extensible variant types (the *extension* above)
     must include a wild card pattern in order to be exhaustive.
-
-val f : foo -> unit = <fun>
+|}]
+[%%expect {|
+type foo = ..
+type foo += Foo
+val f : foo -> unit
 |}]
 
 (* More complex exhaustiveness *)
@@ -323,7 +345,7 @@ let f = function
   | _::_::_ -> 3
   | [] -> 2
 ;;
-[%%expect {|
+[%%expect.warn {|
 Lines 1-4, characters 8-11:
 1 | ........function
 2 |   | [Foo] -> 1
@@ -334,8 +356,9 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
     "*extension*::[]"
     Matching over values of extensible variant types (the *extension* above)
     must include a wild card pattern in order to be exhaustive.
-
-val f : foo list -> int = <fun>
+|}]
+[%%expect {|
+val f : foo list -> int
 |}]
 
 
@@ -349,7 +372,7 @@ type t += IPair : (int * int) -> t
 |}]
 
 let f = function IPair (i, j) -> Format.sprintf "(%d, %d)" i j ;;
-[%%expect {|
+[%%expect.warn {|
 Line 1, characters 8-62:
 1 | let f = function IPair (i, j) -> Format.sprintf "(%d, %d)" i j ;;
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -358,6 +381,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
     "*extension*"
     Matching over values of extensible variant types (the *extension* above)
     must include a wild card pattern in order to be exhaustive.
-
-val f : t -> string = <fun>
+|}]
+[%%expect {|
+val f : t -> string
 |}]

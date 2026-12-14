@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* cannot_alias.ml *)
 module Termsig = struct
@@ -109,7 +110,7 @@ module Make2 (T' : S) : sig module Id : sig end module Id2 = Id end
   module Id = T'.T.Id
   module Id2 = Id
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 2-5, characters 57-3:
 2 | .........................................................struct
 3 |   module Id = T'.T.Id
@@ -122,6 +123,8 @@ Error: Signature mismatch:
          sig module Id2 = T'.Term0.Id end
        In module "Id2":
        Module "T'.Term0.Id" cannot be aliased
+|}]
+[%%expect{|
 |}]
 
 module Make3 (T' : S) = struct
@@ -149,21 +152,23 @@ module Make3 :
 module M = Make1 (struct module Term0 =
   struct module Id = struct let x = "a" end end module T = Term0 end);;
 M.Id.x;;
-[%%expect{|
-module M : sig module Id : sig end module Id2 = Id end
+[%%expect.error {|
 Line 3, characters 0-6:
 3 | M.Id.x;;
     ^^^^^^
 Error: Unbound value "M.Id.x"
 |}]
+[%%expect{|
+module M : sig module Id : sig end module Id2 = Id end
+|}]
 
 
 (* cannot_alias3.ml *)
-module MkT(X : sig end) = struct type t end
+module MkT'(X : sig end) = struct type t end
 module type S = sig
   module Term0 : sig module Id : sig end end
   module T = Term0
-  type t = MkT(T).t
+  type t = MkT'(T).t
 end;;
 
 module Make1 (T' : S)  = struct
@@ -175,31 +180,31 @@ end;;
 module IS = struct
   module Term0 = struct module Id = struct let x = "a" end end
   module T = Term0
-  type t = MkT(T).t
+  type t = MkT'(T).t
 end;;
 
 module M = Make1(IS);;
 [%%expect{|
-module MkT : functor (X : sig end) -> sig type t end
+module MkT' : functor (X : sig end) -> sig type t end
 module type S =
   sig
     module Term0 : sig module Id : sig end end
     module T = Term0
-    type t = MkT(T).t
+    type t = MkT'(T).t
   end
 module Make1 :
   functor
     (T' : sig
             module Term0 : sig module Id : sig end end
             module T : sig module Id : sig end end
-            type t = MkT(T).t
+            type t = MkT'(T).t
           end)
     -> sig module Id : sig end module Id2 = Id type t = T'.t end
 module IS :
   sig
     module Term0 : sig module Id : sig val x : string end end
     module T = Term0
-    type t = MkT(T).t
+    type t = MkT'(T).t
   end
 module M : sig module Id : sig end module Id2 = Id type t = IS.t end
 |}]
@@ -228,6 +233,25 @@ module Desc = struct type t = int let compare x y = y - x end;;
 module rec M1 : S' with module Term0 := Asc and module T := Desc = M1;;
 (* And now we have a witness of MkT(Asc).t = MkT(Desc).t ... *)
 let (E eq : M1.u) = (E Eq : M1.t);;
+[%%expect.error {|
+Line 15, characters 0-69:
+15 | module rec M1 : S' with module Term0 := Asc and module T := Desc = M1;;
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This variant or record definition does not match that of type "M.t"
+       Constructors do not match:
+         "E of (MkT(M.T).t, MkT(M.T).t) eq"
+       is not the same as:
+         "E of (MkT(Desc).t, MkT(Desc).t) eq"
+       The type "(MkT(M.T).t, MkT(M.T).t) eq" is not equal to the type
+         "(MkT(Desc).t, MkT(Desc).t) eq"
+       Type "MkT(M.T).t" = "Set.Make(M.Term0).t" is not equal to type
+         "MkT(Desc).t" = "Set.Make(Desc).t"
+
+Line 17, characters 12-14:
+17 | let (E eq : M1.u) = (E Eq : M1.t);;
+                 ^^
+Error: Unbound module "M1"
+|}]
 [%%expect{|
 type (_, _) eq = Eq : ('a, 'a) eq
 module MkT :
@@ -318,16 +342,4 @@ module type S' =
   end
 module Asc : sig type t = int val compare : int -> int -> int end
 module Desc : sig type t = int val compare : int -> int -> int end
-Line 15, characters 0-69:
-15 | module rec M1 : S' with module Term0 := Asc and module T := Desc = M1;;
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This variant or record definition does not match that of type "M.t"
-       Constructors do not match:
-         "E of (MkT(M.T).t, MkT(M.T).t) eq"
-       is not the same as:
-         "E of (MkT(Desc).t, MkT(Desc).t) eq"
-       The type "(MkT(M.T).t, MkT(M.T).t) eq" is not equal to the type
-         "(MkT(Desc).t, MkT(Desc).t) eq"
-       Type "MkT(M.T).t" = "Set.Make(M.Term0).t" is not equal to type
-         "MkT(Desc).t" = "Set.Make(Desc).t"
 |}]

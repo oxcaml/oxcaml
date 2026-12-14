@@ -1,30 +1,31 @@
 (* TEST
  {
    flags = "-extension layouts_alpha";
-   expect;
+   oxpect;
  }{
    flags = "-extension layouts_beta";
-   expect;
+   oxpect;
  }{
-   expect;
+   oxpect;
  }
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Mixed float-float# records typecheck without [@@flatten_floats], producing
    a non-flat mixed block (and thus get an unboxed version). *)
-type t =
+type t' =
   { a : float;
     b : float#;
   }
 
 [%%expect{|
-type t = { a : float; b : float#; }
+type t' = { a : float; b : float#; }
 |}];;
 
 (* The non-flat representation gives [t] an unboxed version [t#]. *)
-let _f (x : t#) = x.#b
+let _f (x : t'#) = x.#b
 [%%expect{|
-val _f : t# -> float# = <fun>
+val _f : t'# -> float#
 |}];;
 
 (* Opt in to flat storage with [@@flatten_floats]. *)
@@ -48,12 +49,14 @@ type t = { a : float#; b : float; }
 
 (* [@@flatten_floats] records don't get unboxed versions. *)
 type bad = t#
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 11-13:
 1 | type bad = t#
                ^^
 Error: The type "t" has no unboxed version.
 Hint: Records with [@@flatten_floats] don't get unboxed versions.
+|}]
+[%%expect{|
 |}]
 
 (* A mismatch in [@@flatten_floats] is caught in the representation check*)
@@ -62,7 +65,7 @@ module M : sig
 end = struct
   type t = { a : float; b : float#; }
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = { a : float; b : float#; }
@@ -79,13 +82,15 @@ Error: Signature mismatch:
        Their internal representations differ:
        the second declaration uses a mixed representation where boxed floats are stored flat.
 |}]
+[%%expect{|
+|}]
 
 module M : sig
   type t = { a : float; b : float#; }
 end = struct
   type t = { a : float; b : float#; } [@@flatten_floats]
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = { a : float; b : float#; } [@@flatten_floats]
@@ -102,47 +107,57 @@ Error: Signature mismatch:
        Their internal representations differ:
        the first declaration uses a mixed representation where boxed floats are stored flat.
 |}]
+[%%expect{|
+|}]
 
 (* [@@flatten_floats] is rejected on records that don't mix [float] and
    [float#]. *)
 type bad = { f : float } [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-43:
 1 | type bad = { f : float } [@@flatten_floats]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
+|}]
+[%%expect{|
 |}];;
 
 type bad = { f : float# } [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-44:
 1 | type bad = { f : float# } [@@flatten_floats]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
+|}]
+[%%expect{|
 |}];;
 
 type bad = { a : float; b : float#; c : int } [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-64:
 1 | type bad = { a : float; b : float#; c : int } [@@flatten_floats]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
+|}]
+[%%expect{|
 |}];;
 
 type bad = A | B [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-35:
 1 | type bad = A | B [@@flatten_floats]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
+|}]
+[%%expect{|
 |}];;
 
 (* Regression test: [type_unboxed_default] must be [false] when
@@ -307,7 +322,7 @@ type 'a t_float = 'a t_float64_id
 and 'a t_imm = 'a t_immediate_id
 and ('a, 'b, 'ptr) t =
   {ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm}
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 27-37:
 4 |   {ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm}
                                ^^^^^^^^^^
@@ -323,6 +338,8 @@ Error: Layout mismatch in final type declaration consistency check.
            chosen to have layout value.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
+|}]
+[%%expect{|
 |}];;
 
 type 'a t_float = 'a t_float64_id
@@ -355,7 +372,7 @@ end = struct
   type t = { u : float; f : float# } [@@flatten_floats]
   let t = { u = 3.0; f = #4.0 }
 end
-[%%expect {|
+[%%expect.error {|
 Lines 5-9, characters 6-3:
 5 | ......struct
 6 |   type u = float
@@ -373,6 +390,8 @@ Error: Signature mismatch:
          type t = { u : u; f : float#; }
        Their internal representations differ:
        the first declaration uses a mixed representation where boxed floats are stored flat.
+|}]
+[%%expect {|
 |}]
 
 (* There is a cap on the number of fields in the scannable prefix. *)
@@ -413,8 +432,7 @@ type t =
     x249:ptr; x250:ptr; x251:ptr; x252:ptr; x253:ptr; x254:ptr; x255:ptr;
     unboxed:float#;
   }
-[%%expect{|
-type ptr = string
+[%%expect.error {|
 Lines 2-37, characters 0-3:
  2 | type t =
  3 |   {
@@ -427,51 +445,62 @@ Lines 2-37, characters 0-3:
 36 |     unboxed:float#;
 37 |   }
 Error: Mixed records may contain at most 254 value fields prior to the flat suffix, but this one contains 255.
+|}]
+[%%expect{|
+type ptr = string
 |}];;
 
 (* [@@flatten_floats] on all-float record is an error *)
 type t = { a : float; b : float } [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-52:
 1 | type t = { a : float; b : float } [@@flatten_floats]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
+|}]
+[%%expect{|
 |}];;
 
 (* [@@flatten_floats] on all-float# record is an error *)
 type t = { a : float#; b : float# } [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-54:
 1 | type t = { a : float#; b : float# } [@@flatten_floats]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
+|}]
+[%%expect{|
 |}];;
 
 (* [@@flatten_floats] on non-float record is an error *)
 type t = { a : int; b : string } [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-51:
 1 | type t = { a : int; b : string } [@@flatten_floats]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
+|}]
+[%%expect{|
 |}];;
 
 (* [@@flatten_floats] on mixed record with non-float value fields is an error:
    the float is in the value prefix, not flat. *)
 type t = { a : float; b : float#; c : int } [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-62:
 1 | type t = { a : float; b : float#; c : int } [@@flatten_floats]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
+|}]
+[%%expect{|
 |}];;
 
 (* void accepted *)
@@ -490,7 +519,7 @@ type bad =
     b : float;
     u : #(unit# * unit#);
   } [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Lines 1-5, characters 0-22:
 1 | type bad =
 2 |   { a : float#;
@@ -500,4 +529,6 @@ Lines 1-5, characters 0-22:
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
+|}]
+[%%expect{|
 |}];;

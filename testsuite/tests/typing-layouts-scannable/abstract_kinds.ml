@@ -1,7 +1,8 @@
 (* TEST
  flags = "-extension layouts_alpha -w -181";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type ('a : any non_pointer) require_non_pointer
 [%%expect{|
@@ -24,22 +25,22 @@ type check = t require_non_pointer
 |}]
 
 (* As well as abstract *)
-kind_ k
-type t : k non_pointer
+kind_ k'
+type t : k' non_pointer
 type check = t require_non_pointer
 [%%expect{|
-kind_ k
-type t : k non_pointer
+kind_ k'
+type t : k' non_pointer
 type check = t require_non_pointer
 |}]
 
 (* [mod non_pointer] works the same *)
-kind_ k2
-type t2 : k2 mod non_pointer
+kind_ k2'
+type t2 : k2' mod non_pointer
 type check2 = t2 require_non_pointer
 [%%expect{|
-kind_ k2
-type t2 : k2 non_pointer
+kind_ k2'
+type t2 : k2' non_pointer
 type check2 = t2 require_non_pointer
 |}]
 
@@ -101,13 +102,15 @@ module type Bad = sig
   type (_ : k) b
   val f : ('a : k mod separable). 'a a -> 'a b
 end
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 10-46:
 5 |   val f : ('a : k mod separable). 'a a -> 'a b
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind k separable.
        But it was inferred to have kind k non_float
          because of the definition of a at line 3, characters 2-28.
+|}]
+[%%expect{|
 |}]
 
 (* Substitution *)
@@ -274,13 +277,13 @@ module type S =
 |}]
 
 (* Scannable axes accumulate through a chain of kind aliases. *)
-kind_ k
-kind_ k2 = k mod separable
+kind_ k''
+kind_ k2 = k'' mod separable
 kind_ k3 = k2 mod non_null
 [%%expect{|
-kind_ k
-kind_ k2 = k separable
-kind_ k3 = k separable non_null
+kind_ k''
+kind_ k2 = k'' separable
+kind_ k3 = k'' separable non_null
 |}]
 
 (* Two Kconstrs with the same path but different sa are incomparable on an
@@ -291,14 +294,16 @@ module type Incompatible = sig
   type ('a : k mod non_null) a
   val f : ('a : k mod separable). 'a a -> 'a a
 end
-[%%expect{|
-kind_ k
+[%%expect.error {|
 Line 4, characters 10-46:
 4 |   val f : ('a : k mod separable). 'a a -> 'a a
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind k separable.
        But it was inferred to have kind k separable non_null
          because of the definition of a at line 3, characters 2-30.
+|}]
+[%%expect{|
+kind_ k
 |}]
 
 (* Recursive jkind cycle reporting *)
@@ -307,7 +312,7 @@ module rec M : sig
 end = struct
   kind_ k = M.k separable
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-5, characters 0-3:
 1 | module rec M : sig
 2 |   kind_ k = M.k separable
@@ -317,13 +322,15 @@ Lines 1-5, characters 0-3:
 Error: The kind "M.k" is cyclic:
          "M.k" = "M.k separable"
 |}]
+[%%expect{|
+|}]
 
 module rec M : sig
   kind_ k = M.k separable mod global
 end = struct
   kind_ k = M.k separable mod global
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-5, characters 0-3:
 1 | module rec M : sig
 2 |   kind_ k = M.k separable mod global
@@ -333,4 +340,6 @@ Lines 1-5, characters 0-3:
 Error: The kind "M.k" is cyclic:
          "M.k" = "M.k separable mod global",
          "M.k separable mod global" contains "M.k"
+|}]
+[%%expect{|
 |}]
