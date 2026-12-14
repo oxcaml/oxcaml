@@ -280,7 +280,7 @@ let slot_offset loc stack_class =
 
 (* To be called before the CFA changes: see [call_precedes]. *)
 let keep_cfa_of_return_address () =
-  if !call_precedes
+  if !call_precedes && Config.asm_cfi_supported
   then (
     I.nop ();
     call_precedes := false)
