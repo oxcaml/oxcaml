@@ -1474,12 +1474,18 @@ module Usage_forest : sig
   (** Similar to [Usage_tree.choose] but lifted to forests *)
   val choose : t -> t -> t
 
+  (** [choose] for forests without learned tags, such as those of expressions.
+      Unlike [choose], it does not copy trees only in one argument. *)
+  val choose_exp : t -> t -> t
+
   (** Similar to [Usage_tree.par] but lifted to forests *)
   val par : t -> t -> t
 
   val seqs : t list -> t
 
   val chooses : t list -> t
+
+  val chooses_exp : t list -> t
 
   val pars : t list -> t
 
@@ -1572,7 +1578,11 @@ end = struct
   let choose t0 t1 = map2 Usage_tree.choose t0 t1
 
   (* The following keep trees only in one argument, as [Usage_tree.empty] is a
-     unit of [Usage_tree.seq] and [Usage_tree.par]. *)
+     unit of [Usage_tree.seq] and [Usage_tree.par], and of [Usage_tree.choose]
+     on trees without learned tags. *)
+
+  let choose_exp t0 t1 =
+    Root_id.Map.union (fun _ t0 t1 -> Some (Usage_tree.choose t0 t1)) t0 t1
 
   let seq t0 t1 =
     Root_id.Map.union (fun _ t0 t1 -> Some (Usage_tree.seq t0 t1)) t0 t1
@@ -1589,6 +1599,8 @@ end = struct
   let fold_left1 f = function [] -> unused | x :: l -> List.fold_left f x l
 
   let chooses l = fold_left1 choose l
+
+  let chooses_exp l = fold_left1 choose_exp l
 
   let seqs l = fold_left1 seq l
 
@@ -1617,13 +1629,14 @@ end = struct
       Root_id.Map.map (fun x -> snd (Usage_tree.split_usage_tags x)) t )
 
   let match_with_learned_tags learned t =
-    Root_id.Map.merge
-      (fun _rootid t0 t1 ->
-        match t0, t1 with
-        | None, None -> assert false
-        | None, Some t1 -> Some t1
-        | Some _, None -> None
-        | Some t0, Some t1 -> Some (Usage_tree.match_with_learned_tags t0 t1))
+    Root_id.Map.fold
+      (fun rootid learned t ->
+        match Root_id.Map.find_opt rootid t with
+        | None -> t
+        | Some tree ->
+          Root_id.Map.add rootid
+            (Usage_tree.match_with_learned_tags learned tree)
+            t)
       learned t
 
   let update ~f ((root_id, tree_path) : Path.t) (forest : t) : t =
@@ -2823,7 +2836,7 @@ let rec check_uniqueness_exp_desc ~borrows ~overwrite (ienv : Ienv.t) ~loc :
       | Some else_ -> check_uniqueness_exp ~overwrite:None ienv else_
       | None -> UF.unused
     in
-    UF.seq uf_cond (UF.choose uf_then uf_else)
+    UF.seq uf_cond (UF.choose_exp uf_then uf_else)
   | Texp_sequence (e0, _, e1) ->
     let uf0 = check_uniqueness_exp ~overwrite:None ienv e0 in
     let uf1 = check_uniqueness_exp ~overwrite:None ienv e1 in
@@ -3146,7 +3159,8 @@ and check_uniqueness_cases_gen :
      evaluated. *)
   UF.seq
     (UF.pars (List.map2 UF.par uf_lhss_usages uf_guards))
-    (UF.chooses (List.map2 UF.match_with_learned_tags uf_lhss_tags uf_cases))
+    (UF.chooses_exp
+       (List.map2 UF.match_with_learned_tags uf_lhss_tags uf_cases))
 
 and check_uniqueness_cases ~borrows ienv value cases =
   check_uniqueness_cases_gen ~borrows pattern_match ienv value cases
