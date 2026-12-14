@@ -829,7 +829,7 @@ val meet_is_immutable_array :
   Typing_env.t ->
   t ->
   (Flambda_kind.With_subkind.t Or_unknown_or_bottom.t
-  * t array
+  * t iarray
   * Alloc_mode.For_types.t)
   meet_shortcut
 
@@ -837,7 +837,7 @@ val prove_is_immutable_array :
   Typing_env.t ->
   t ->
   (Flambda_kind.With_subkind.t Or_unknown_or_bottom.t
-  * t array
+  * t iarray
   * Alloc_mode.For_types.t)
   proof_of_property
 
@@ -1018,6 +1018,11 @@ module Rewriter : sig
     val any : 'a t
 
     val var : Var.t -> 'a -> 'a t
+
+    val union : f:(Var.t -> 'a -> 'a -> 'a option) -> 'a t -> 'a t -> 'a t
+
+    val print :
+      (Format.formatter -> 'a -> unit) -> Format.formatter -> 'a t -> unit
 
     val untag : 'a t -> 'a t
 
