@@ -91,8 +91,8 @@
 
    The structured scheme is documented in utils/structured_mangling.mli in the
    OxCaml repository, and its authoritative encoder and parser are in
-   utils/structured_mangling.ml; testsuite/tests/tool-ocamlfilt checks this file
-   against them.
+   utils/structured_mangling.ml; testsuite/tests/tool-ocamlfilt checks this
+   file against them.
 
    Limits: decimal numbers above 2^62 - 1 (the largest OCaml integer, which
    is what the reference implementation parses them into) are rejected, as
@@ -530,7 +530,7 @@ static int has_prefix(const char *symbol, size_t length, const char *prefix)
   return length >= n && memcmp(symbol, prefix, n) == 0;
 }
 
-char *demangle_ocaml_symbol(size_t length, const char *symbol)
+char *caml_demangle_ocaml_symbol(size_t length, const char *symbol)
 {
   struct buffer out;
   const char *end;

@@ -198,8 +198,12 @@
 
 (executable
  (name ocamlfilt)
- ; The C stubs rule out a plain bytecode executable. Linking a complete one
- ; compiles C, which must not record the build directory (cf. dumpobj).
+ ; ocamlfilt has C stubs (demangle.c), which dune cannot link into a plain
+ ; bytecode executable (mode byte). Its bytecode version is therefore built
+ ; in mode byte_complete: a self-contained executable with the runtime and
+ ; the stubs linked in. To link one, ocamlc compiles a C file; the flags of
+ ; build_map_ccopt.sexp keep the build directory out of that file's debug
+ ; information, as for dumpobj above.
  (modes byte_complete native)
  (modules ocamlfilt)
  (ocamlc_flags
