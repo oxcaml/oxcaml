@@ -506,7 +506,7 @@ Error: This value is "local" to the parent region
 |}]
 
 (* Addresses into a tuple expression have the mode of the tuple *)
-let bad_escaping_addr (local_ x : string) (y : string) =
+let bad_escaping_addr (x : string @ local) (y : string) =
   match (x, y) with (deref_ _a, deref_ b) -> b
 [%%expect{|
 Line 2, characters 45-46:
