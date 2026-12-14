@@ -1135,6 +1135,11 @@ let curry_sig_mode acc_mode arg_mode =
 let transl_arrow_mode env ~policy pmodes : sig_mode Typemode.modes =
   match Typemode.transl_modepoly_annot pmodes with
   | Some annot ->
+    (* CR-soon mode-polymorphism: [mode_desc] is left empty for now. This means
+       [Untypeast] and [Translquote] turn these arrows back into legacy arrows,
+       Merlin has no browse node for the annotation, and [-dtypedtree] does not
+       show it as written.
+       Fix by making [mode_desc] able to hold a [Typemode.modepoly_annot]. *)
     { mode_modes = Sig_var (transl_modepoly_annot env ~policy annot);
       mode_desc = [] }
   | None ->

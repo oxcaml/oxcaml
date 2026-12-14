@@ -332,3 +332,15 @@ Line 2, characters 34-45:
                                       ^^^^^^^^^^^
 Error: The portability axis has already been specified.
 |}]
+
+(* Invalid: conflicting constraints *)
+
+module type Bad = sig
+  val bad : 'a @ [< global > local] -> 'a
+end
+[%%expect{|
+Line 2, characters 17-35:
+2 |   val bad : 'a @ [< global > local] -> 'a
+                     ^^^^^^^^^^^^^^^^^^
+Error: This mode bound cannot be satisfied.
+|}]

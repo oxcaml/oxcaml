@@ -758,7 +758,7 @@ let rec class_field_first_pass self_loc cl_num sign self_scope acc cf =
              Ctype.with_local_level_generalize_structure_if_principal
                ~before_generalize:(fun cty ->
                  Ctype.generalize_structure cty.ctyp_type)
-               (fun () -> transl_simple_type ~new_var_jkind:Any val_env
+               (fun () -> Typetexp.transl_simple_type ~new_var_jkind:Any val_env
                             ~closed:false With_locality.Const.legacy styp)
            in
            begin
@@ -897,7 +897,7 @@ let rec class_field_first_pass self_loc cl_num sign self_scope acc cf =
              | Some sty ->
                  let sty = Ast_helper.Typ.force_poly sty in
                  let cty' =
-                   transl_simple_type
+                   Typetexp.transl_simple_type
                      ~new_var_jkind:Any
                      val_env
                      ~closed:false
