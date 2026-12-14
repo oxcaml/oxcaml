@@ -1,0 +1,5 @@
+File "_none_", line 1:
+Error: libx/x.cmo leaves the imports of interface Y to be checked,
+       but its compiled interface cannot be found in the load path,
+       and -ignore-persistent-deps forbids loading it
+       from its recorded location

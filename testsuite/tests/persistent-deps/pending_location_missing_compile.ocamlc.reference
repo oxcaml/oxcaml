@@ -1,0 +1,4 @@
+File "libx/m.ml", line 1:
+Error: The compiled interface for Y was recorded at liby/y.cmi
+       relative to the manifest files root, but nowhere/liby/y.cmi
+       does not exist.

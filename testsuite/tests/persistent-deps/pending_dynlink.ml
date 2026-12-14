@@ -56,7 +56,7 @@
    all_modules = "libx/x.cmx";
    module = "";
    ocamlopt.byte;
-   flags = "-shared -use-persistent-deps";
+   flags = "-shared";
    program = "libx/x.cmxs";
    ocamlopt.byte;
    flags = "";

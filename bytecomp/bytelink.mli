@@ -26,9 +26,10 @@ val reset : unit -> unit
 
 (* Checks the interface imports of the unit against those seen so far. An
    import with a recorded location leaves the imports of its .cmi to be
-   checked: if [resolve], they are, which requires [-use-persistent-deps].
-   Returns the imports of the unit, where those resolved are replaced by the
-   imports they stand for, none of which has a recorded location. *)
+   checked: if [resolve], they are, loading the .cmi from that location, or
+   from the load path under [-ignore-persistent-deps]. Returns the imports of
+   the unit, where those resolved are replaced by the imports they stand for,
+   none of which has a recorded location. *)
 val check_consistency:
   resolve:bool -> filepath -> Cmo_format.compilation_unit_descr
   -> Import_info.t array

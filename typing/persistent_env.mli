@@ -66,7 +66,8 @@ type error =
        import of it (see [CUI.Found]). For [Recorded_cmi_unavailable], it
        could not be resolved against the manifest files root
        ([filename = None]) or resolved to a file that does not exist. For
-       [Pending_imports], following it requires [-use-persistent-deps]. *)
+       [Pending_imports], [-ignore-persistent-deps] forbids loading the .cmi
+       from there, and it is not in the load path. *)
 
 type exn += private Error of error
 
