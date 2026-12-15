@@ -37,8 +37,8 @@ sublayouts, such as `value non_pointer`, the layout of `immediate`.)
 
 Note that, while `non_pointer`/`non_pointer64` imply
 `mod external_`/`mod external64`, the converse does not hold; in particular,
-out-of-heap blocks (externally-allocated blocks colored `NOT_MARKABLE`) can be
-safely ignored by the GC, but they are still represented as pointers.
+blocks allocated externally (outside of the OCaml heap) can be safely ignored by
+the GC, but they are still represented as pointers.
 
 In the future, we plan to make externality a mode, rather than just a property
 of types.
