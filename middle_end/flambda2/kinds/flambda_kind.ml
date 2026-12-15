@@ -1358,25 +1358,6 @@ module With_subkind = struct
     | Naked_mask -> boxed_mask
 
   let rec from_lambda_value_kind (vk : Lambda.value_kind) ~machine_width =
-    (* Temporary: a float record whose number of fields is not known converts to
-       the kind of any value. Removed by "Restrict the kind of a value stored
-       through an index, and give float records of unknown length a block kind";
-       such a record is then a block of unknown shape. *)
-    let vk : Lambda.value_kind =
-      match[@warning "-fragile-match"] vk with
-      | { tagged_ints = No_tagged_ints;
-          blocks =
-            Blocks
-              { shape =
-                  Some (Pconstructors [(tag, Constructor_shape_undetermined)]);
-                location = _
-              };
-          null
-        }
-        when tag = Obj.double_array_tag ->
-        { Lambda.generic_value with null }
-      | _ -> vk
-    in
     of_value_subkind
       (Scannable.map vk
          ~ints:(fun consts ->

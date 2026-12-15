@@ -3859,17 +3859,10 @@ let rec layout_of_mixed_block_element_for_idx_set
     Punboxed_product
       (Array.to_list
         (Array.map (layout_of_mixed_block_element_for_idx_set ext) mbes))
-  | Value
-      { tagged_ints = Any_tagged_int;
-        blocks = Blocks { shape = None; location = Ooh_or_heap };
-        null } ->
-    (* Temporary: the externality restricts only the kind of any value.
-       Replaced by "Restrict the kind of a value stored through an index, and
-       give float records of unknown length a block kind". *)
+  | Value value_kind ->
     Pvalue
-      { (value_kind_of_scannable_class (scannable_class_of_externality ext))
-        with null }
-  | Value value_kind -> Pvalue value_kind
+      (Scannable.restrict value_kind
+         (scannable_class_of_externality ext))
   | Float64 | Float_boxed _ -> Punboxed_float Unboxed_float64
   | Float32 -> Punboxed_float Unboxed_float32
   | Bits64 -> Punboxed_or_untagged_integer Unboxed_int64
