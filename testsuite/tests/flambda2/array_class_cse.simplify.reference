@@ -1,9 +1,12 @@
 let code load_0 deleted in
 let code loopify(never) size(15) newer_version_of(load_0)
-      load_0_1 (w : imm tagged, arr : val array, i : imm tagged)
+      load_0_1
+        (w : imm tagged,
+         arr : `tagged_int|ooh_block|heap_block` array,
+         i : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
-  let x = %array_load (arr, i) in
+  let x = %array_load.`tagged_int|ooh_block|heap_block` (arr, i) in
   (let untagged = %untag_imm (w) in
    switch untagged
      | 0 -> k

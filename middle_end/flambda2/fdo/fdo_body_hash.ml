@@ -173,6 +173,21 @@ let bool_constant (lam : L.lambda) =
 
 let bool_node b = H.node ~tag:(if b then Tag.true_ else Tag.false_) []
 
+(* Profiles were made with the names that [Printlambda.array_kind] gave the
+   array kinds before a kind said whether an element may be null. A change of a
+   name invalidates the profiles of the functions that use the kind. So the hash
+   keeps those names: an array of tagged integers or null is [gcignorableaddr],
+   and no other name says whether an element may be null. *)
+let array_kind_name (kind : L.array_kind) =
+  match kind with
+  | Pvaluearray cls when Scannable.Class.equal cls L.tagged_int_or_null_class ->
+    "gcignorableaddr"
+  | Pgenarray | Pvaluearray _ | Pfloatarray | Punboxedfloatarray _
+  | Punboxedoruntaggedintarray _ | Punboxedvectorarray _ | Punboxedmaskarray
+  | Pgcscannableproductarray _ | Pgcignorableproductarray _
+  | Punspecializedarray ->
+    Printlambda.array_kind_without_or_null kind
+
 (* We thread [handlers] through since we want to hash the destination of an
    [Lstaticraise] as an index as opposed to a flaky [Static_label.t] *)
 let rec lambda handlers (lam : L.lambda) =
@@ -288,15 +303,14 @@ and primitive handlers (prim : L.primitive) args =
       ~ifnot:b
   | Pmakearray_dynamic (kind, _mode, initializer_), _ ->
     construct ~tag:Tag.makearray_dynamic
-      [ H.of_string (Printlambda.array_kind kind);
+      [ H.of_string (array_kind_name kind);
         H.of_int
           (match initializer_ with With_initializer -> 1 | Uninitialized -> 0);
         arguments handlers args ]
   | Parrayblit { src_mutability = _; dst_array_set_kind }, _ ->
     construct ~tag:Tag.arrayblit
       [ H.of_string
-          (Printlambda.array_kind
-             (L.array_kind_of_array_set_kind dst_array_set_kind));
+          (array_kind_name (L.array_kind_of_array_set_kind dst_array_set_kind));
         arguments handlers args ]
   | Praise _kind, _ -> construct ~tag:Tag.raise [arguments handlers args]
   | _, _ -> args |> List.map (lambda handlers) |> node ~tag:Tag.prim

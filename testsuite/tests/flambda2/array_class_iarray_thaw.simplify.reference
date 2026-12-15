@@ -7,13 +7,14 @@ let code loopify(never) size(22) newer_version_of(store_0)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let b = %opaque (a) in
-  (let prim = %array_length (b) in
+  (let prim = %array_length.`tagged_int|ooh_block|heap_block` (b) in
    let prim_1 = %int_comp.unsigned.lt (0, prim) in
    switch prim_1
      | 0 -> k
      | 1 -> k1)
     where k1 =
-      let Parraysets = %array_set (b, 0, x) in
+      let Parraysets = %array_set.`tagged_int|ooh_block|heap_block` (b, 0, x)
+      in
       goto ret (0)
     where k =
       goto exn pop(regular exn) ($block_1)
@@ -24,13 +25,15 @@ let code loopify(never) size(19) newer_version_of(load_1)
         my_closure &my_alloc_region my_depth
         : val =
   let b = %opaque (a) in
-  (let prim = %array_length (b) in
+  (let prim = %array_length.`tagged_int|ooh_block|heap_block` (b) in
    let prim_1 = %int_comp.unsigned.lt (0, prim) in
    switch prim_1
      | 0 -> k
      | 1 -> k1)
     where k1 =
-      let Parrayrefs = %array_load.mut (b, 0) in
+      let Parrayrefs =
+        %array_load.`tagged_int|ooh_block|heap_block`.mut (b, 0)
+      in
       goto ret (Parrayrefs)
     where k =
       goto exn pop(regular exn) ($block_1)

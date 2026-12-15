@@ -4,7 +4,9 @@ let code loopify(never) size(5) newer_version_of(f_0)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let Pobj_magic = %opaque (a) in
-  let Parraysetu = %array_set (Pobj_magic, 0, v) in
+  let Parraysetu =
+    %array_set.`tagged_int|ooh_block|heap_block` (Pobj_magic, 0, v)
+  in
   goto ret (0)
 in
 let $f_1 = closure f_0_1 @f &toplevel in

@@ -418,7 +418,7 @@ let compute_static_size lam =
         begin match kind with
         | Pgenarray ->
             dynamic_size lam
-        | Paddrarray | Pgcignorableaddrarray | Pintarray ->
+        | Pvaluearray _ ->
             Block (Regular_block size)
         | Pfloatarray ->
             Block (Float_record size)

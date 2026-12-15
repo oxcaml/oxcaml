@@ -36,6 +36,10 @@ val print_bigarray :
 val zero_alloc_attribute : formatter -> zero_alloc_attribute -> unit
 val locality_mode : formatter -> locality_mode -> unit
 val array_kind : array_kind -> string
+
+(** [array_kind] without the suffix [_or_null], which says that an element may
+    be null. *)
+val array_kind_without_or_null : array_kind -> string
 val array_set_kind : formatter -> array_set_kind -> unit
 val array_ref_kind : formatter -> array_ref_kind -> unit
 

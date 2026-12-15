@@ -55,6 +55,16 @@ int_array
   function:  (function {nlocal = 0} x[value<intarray>] : intarray x)
   Flambda 2: 𝕍=Value_array(tagged_int)
 
+non_null_array
+  -dlambda:  value<addrarray>
+  function:  (function {nlocal = 0} x[value<addrarray>] : addrarray x)
+  Flambda 2: 𝕍=Value_array(tagged_int|ooh_block|heap_block)
+
+any_array
+  -dlambda:  value<addr_or_nullarray>
+  function:  (function {nlocal = 0} x[value<addr_or_nullarray>] : addr_or_nullarray x)
+  Flambda 2: 𝕍=Value_array(tagged_int|null|ooh_block|heap_block)
+
 float_array
   -dlambda:  value<floatarray>
   function:  (function {nlocal = 0} x[value<floatarray>] : floatarray x)
@@ -253,6 +263,14 @@ float, int64
 int_array, float_array
   equal: false
   join, in either order: *
+
+non_null_array, any_array
+  equal: false
+  join, in either order: value<addr_or_nullarray>
+
+int_array, non_null_array
+  equal: false
+  join, in either order: value<addrarray>
 
 float, pair
   equal: false

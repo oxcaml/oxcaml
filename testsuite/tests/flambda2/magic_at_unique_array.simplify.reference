@@ -7,13 +7,16 @@ let code loopify(never) size(19) newer_version_of(store_0)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let Pobj_magic = %opaque (a) in
-  (let prim = %array_length (Pobj_magic) in
+  (let prim = %array_length.`tagged_int|ooh_block|heap_block` (Pobj_magic) in
    let prim_1 = %int_comp.unsigned.lt (0, prim) in
    switch prim_1
      | 0 -> k
      | 1 -> k1)
     where k1 =
-      let Parraysets = %array_set.set[lassign] (Pobj_magic, 0, s) in
+      let Parraysets =
+        %array_set.`tagged_int|ooh_block|heap_block`.set[`tagged_int|ooh_block|heap_block`,
+          lassign] (Pobj_magic, 0, s)
+      in
       goto ret (0)
     where k =
       goto exn pop(regular exn) ($block_1)
@@ -24,13 +27,15 @@ let code loopify(never) size(19) newer_version_of(load_1)
         my_closure &my_alloc_region my_depth
         : val =
   let Pobj_magic = %opaque (a) in
-  (let prim = %array_length (Pobj_magic) in
+  (let prim = %array_length.`tagged_int|ooh_block|heap_block` (Pobj_magic) in
    let prim_1 = %int_comp.unsigned.lt (0, prim) in
    switch prim_1
      | 0 -> k
      | 1 -> k1)
     where k1 =
-      let Parrayrefs = %array_load.mut (Pobj_magic, 0) in
+      let Parrayrefs =
+        %array_load.`tagged_int|ooh_block|heap_block`.mut (Pobj_magic, 0)
+      in
       goto ret (Parrayrefs)
     where k =
       goto exn pop(regular exn) ($block_1)
