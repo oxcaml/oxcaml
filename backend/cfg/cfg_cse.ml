@@ -60,7 +60,8 @@ module type S = sig
 
   val find_equation : op_class -> numbering -> rhs -> valnum array option
 
-  val find_regs_containing : numbering -> valnum array -> Reg.t array option
+  val find_regs_containing :
+    numbering -> valnum array -> like:Reg.t array -> Reg.t array option
 
   val set_known_regs : numbering -> Reg.t array -> valnum array -> numbering
 
@@ -174,30 +175,38 @@ module Make (Op : Operation) : S with type op = Op.t = struct
   let find_equation op_class n rhs =
     try Some (Equations.find op_class rhs n.num_eqs) with Not_found -> None
 
-  (* Find a register containing the given value number. *)
+  (* Find a register of the given type containing the given value number.
 
-  let find_reg_containing n v =
-    Reg.Map.fold (fun r v' res -> if v' = v then Some r else res) n.num_reg None
+     Registers of different types can hold the same value number. A move gives
+     its result the value number of its argument, whatever their types. So does
+     an operation that was computed earlier with a result of another type: the
+     sum of a value and an integer is a [Bits64] where the value is read as an
+     integer, and a [Derived_heap_pointer] where the sum is the address of a
+     field. A register of one type must not stand in for a register of another:
+     the GC updates a [Gc_root], does not update a [Bits64], and a
+     [Derived_heap_pointer] must not be live when it runs. *)
 
-  (* Find a set of registers containing the given value numbers. *)
+  let find_reg_containing n v ~(typ : Reg_type.t) =
+    Reg.Map.fold
+      (fun (r : Reg.t) v' res ->
+        if v' = v && Reg_type.equal r.typ typ then Some r else res)
+      n.num_reg None
 
-  let find_regs_containing n vs =
-    match Array.length vs with
-    | 0 -> Some [||]
-    | 1 -> (
-      match find_reg_containing n vs.(0) with
-      | None -> None
-      | Some r -> Some [| r |])
-    | l -> (
-      let rs = Array.make l Reg.dummy in
-      try
-        for i = 0 to l - 1 do
-          match find_reg_containing n vs.(i) with
-          | None -> raise Exit
-          | Some r -> rs.(i) <- r
-        done;
-        Some rs
-      with Exit -> None)
+  (* Find a set of registers containing the given value numbers, of the types of
+     the registers [like]. *)
+
+  let find_regs_containing n vs ~(like : Reg.t array) =
+    let l = Array.length vs in
+    assert (l = Array.length like);
+    let rs = Array.make l Reg.dummy in
+    try
+      for i = 0 to l - 1 do
+        match find_reg_containing n vs.(i) ~typ:like.(i).typ with
+        | None -> raise Exit
+        | Some r -> rs.(i) <- r
+      done;
+      Some rs
+    with Exit -> None
 
   (* Associate the given value number to the given result register, without
      adding new equations. *)
@@ -235,13 +244,14 @@ module Make (Op : Operation) : S with type op = Op.t = struct
   let remove_mutable_load_numbering n =
     { n with num_eqs = Equations.remove_mutable_loads n.num_eqs }
 
-  (* Forget everything we know about registers of type [Addr]. *)
+  (* Forget everything we know about registers of type
+     [Derived_heap_pointer]. *)
 
   let kill_addr_regs n =
     { n with
       num_reg =
         Reg.Map.filter
-          (fun r _n -> not (Cmm.equal_machtype_component r.Reg.typ Cmm.Addr))
+          (fun r _n -> not (Reg_type.is_derived_heap_pointer r.Reg.typ))
           n.num_reg
     }
 end
@@ -382,11 +392,12 @@ module Cse_generic (Target : Cfg_cse_target_intf.S) = struct
          pseudoregister across the allocation if this pseudoreg is a derived
          heap pointer (a pointer into the heap that does not point to the
          beginning of a Caml block). PR#6484 is an example of this situation.
-         Such pseudoregs have type [Addr]. Pseudoregs with types other than
-         [Addr] can be kept. Moreover, allocations and polls can trigger the
-         asynchronous execution of arbitrary Caml code (finalizer, signal
-         handler, context switch), which can contain non-initializing stores.
-         Hence, all equations over mutable loads must be removed. *)
+         Such pseudoregs have type [Derived_heap_pointer]. Pseudoregs with types
+         other than [Derived_heap_pointer] can be kept. Moreover, allocations
+         and polls can trigger the asynchronous execution of arbitrary Caml code
+         (finalizer, signal handler, context switch), which can contain
+         non-initializing stores. Hence, all equations over mutable loads must
+         be removed. *)
       let n1 = kill_addr_regs (kill_loads n) in
       let n2 = set_unknown_regs n1 i.res in
       n2
@@ -411,7 +422,7 @@ module Cse_generic (Target : Cfg_cse_target_intf.S) = struct
         | Some vres -> (
           (* This operation was computed earlier. *)
           (* Are there registers that hold the results computed earlier? *)
-          match find_regs_containing n1 vres with
+          match find_regs_containing n1 vres ~like:i.res with
           | Some res when not (is_cheap_operation op) ->
             (* We can replace the operation with a move, provided the registers
                are stable (non-volatile). If the operation is very cheap to
@@ -468,12 +479,12 @@ module Cse_generic (Target : Cfg_cse_target_intf.S) = struct
       (* For function calls and probes, we should at least forget: - equations
          involving memory loads, since the callee can perform arbitrary memory
          stores; - equations involving arithmetic operations that can produce
-         [Addr]-typed derived pointers into the heap (see below for Ialloc); -
-         mappings from hardware registers to value numbers, since the callee
-         does not preserve these registers. That doesn't leave much usable
-         information: checkbounds could be kept, but won't be usable for CSE as
-         one of their arguments is always a memory load. For simplicity, we just
-         forget everything. *)
+         [Derived_heap_pointer]-typed pointers into the heap (see below for
+         Ialloc); - mappings from hardware registers to value numbers, since the
+         callee does not preserve these registers. That doesn't leave much
+         usable information: checkbounds could be kept, but won't be usable for
+         CSE as one of their arguments is always a memory load. For simplicity,
+         we just forget everything. *)
       empty_numbering
 
   let cse_blocks : State.t -> Cfg.t -> unit =

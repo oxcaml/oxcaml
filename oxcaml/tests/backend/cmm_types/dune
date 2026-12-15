@@ -1,0 +1,8 @@
+(tests
+ (names
+  lub_erasure
+  check_types
+  stub_types
+  word_cast_selection
+  llvmize_reg_types)
+ (libraries ocamloptcomp))

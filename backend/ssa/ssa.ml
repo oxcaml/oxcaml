@@ -560,7 +560,7 @@ module Instruction = struct
       let arg_regs =
         Array.mapi
           (fun i _ ->
-            Reg.For_printing.create ~name:Reg.dummy.name ~typ:Cmm.Val
+            Reg.For_printing.create ~name:Reg.dummy.name ~typ:Gc_root
               ~stamp:(Reg.Stamp.of_int_unsafe i)
               ~preassigned:false ~loc:Reg.Unknown)
           args

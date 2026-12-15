@@ -12,7 +12,7 @@
 
 (function "is_even" (b:int) : float
   (catch (exit even b 0.0)
-   with (odd v:val f:float)
+   with (odd v:int f:float)
      (if (== v 0) f
          (seq
            (extcall "printf_int" "format_odd" v unit)
@@ -20,7 +20,7 @@
              (app "force_spill":code_pointer 0 int)
              (app "force_spill_float":code_pointer 0.0 float)
              (exit even v2 (+f 1.0 f)))))
-   and (even v:val f:float)
+   and (even v:int f:float)
      (if (== v 0) f
          (seq
            (extcall "printf_int" "format_even" v unit)

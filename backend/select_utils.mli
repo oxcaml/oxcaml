@@ -115,11 +115,63 @@ val pop_all_traps : environment -> Cmm.trap_action list
 
 val select_mutable_flag : Asttypes.mutable_flag -> Operation.mutable_flag
 
+(** The body of a function, prepared for instruction selection:
+    [Cconst_tagged_int] becomes an integer constant, and a [Cword_cast] is
+    removed where no register needs the type that the cast asks for: where its
+    argument is known to be in a register of that type, and where it is a cast
+    to a type that the GC ignores and an operation, an exit or the return of the
+    function only reads its result. The patterns of instruction selection need
+    not see through such casts.
+
+    [invalid_returns] is whether instruction selection gives [Cinvalid] a
+    result, which it does where the zero-alloc check is enabled.
+
+    Instruction selection must give the result of each remaining [Cword_cast ty]
+    a register of type [Reg_type.of_cmm_component ty]: the register of the
+    result of its argument, if [cast_can_type_result_of] the operation that
+    computes it, and otherwise a new register that the argument is moved into if
+    it is in a register of another type. *)
+val erase_word_types : Cmm.fundecl -> invalid_returns:bool -> Cmm.expression
+
+(** Whether instruction selection can give the result of an operation the type
+    of a cast that is applied to it, so that the cast takes no move. *)
+val cast_can_type_result_of : Cmm.operation -> bool
+
+(** The type of the result of an operation. For [Cadda] this is [Addr]; use
+    [pointer_sum_type] for the type that accounts for the base. *)
 val oper_result_type : Cmm.operation -> Cmm.machtype
 
-val size_component : Cmx_format.machtype_component -> int
+(** The type of the sum of an offset and a base in a register of the given type:
+    [Out_of_heap_data_pointer] if the register holds an integer, or a value or a
+    pointer that the GC can ignore ([Bits64], [Out_of_heap_val],
+    [Out_of_heap_data_pointer]), and [Addr] otherwise. *)
+val pointer_sum_component : Reg_type.t -> Cmm.machtype_component
 
-val size_machtype : Cmx_format.machtype_component array -> int
+(** The type of [Cadda (base, offset)]: [pointer_sum_component] of the register
+    of [base]. [None] if the type of that register does not follow from the
+    shape of [base]: instruction selection then evaluates [base] into a
+    register, so that it never assumes the type of a base. [reg_types_of_var]
+    gives the types of the registers of a variable. *)
+val pointer_sum_type :
+  reg_types_of_var:(Backend_var.t -> Reg_type.t array option) ->
+  base:Cmm.expression ->
+  Cmm.machtype option
+
+val size_component : Cmm.machtype_component -> int
+
+val size_machtype : Cmm.machtype -> int
+
+(** The number of bytes that a register of the given type occupies where
+    registers are laid out one after another in memory, for example as the
+    fields of a new block. For [Float32] this is the size of a float, more than
+    the four bytes that a store with [chunk_of_reg_type] writes. *)
+val size_reg_type : Reg_type.t -> int
+
+(** Fresh registers to hold a Cmm value of the given type. *)
+val create_regs : Cmm.machtype -> Reg.t array
+
+(** Like [create_regs], naming the registers after [id]. *)
+val create_regs_with_id : id:Ident.t -> Cmm.machtype -> Reg.t array
 
 (** Compute the size in bytes of a (simple) Cmm expression, using [size_of_var]
     to determine the size of free variables. *)
@@ -213,9 +265,15 @@ val emit_parts_list :
     initialising the fields of a freshly allocated block ([emit_stores]). *)
 val chunk_of_machtype_component : Cmm.machtype_component -> Cmm.memory_chunk
 
+(** Like [chunk_of_machtype_component], for a component held in a register of
+    the given type. It is for the stores that instruction selection emits: it
+    does not accept [Gc_rootx2], which only exists after selection, and fails on
+    it. *)
+val chunk_of_reg_type : Reg_type.t -> Cmm.memory_chunk
+
 (** Whether moving a call result out of its ABI location [src] into [dst] needs
     a [Reinterpret_cast Mask_of_int64] rather than a plain [Move]. [Proc] types
-    a C-ABI mask location as [Int] so that whoever materialises ABI locations
+    a C-ABI mask location as [Bits64] so that whoever materializes ABI locations
     inserts the conversion; targets with mask registers type it [Mask]. *)
 val result_needs_mask_of_int64 : Reg.t -> Reg.t -> bool
 

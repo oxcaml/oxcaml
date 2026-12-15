@@ -68,9 +68,8 @@ let exttype_of_kind (k : Flambda_kind.t) : Cmm.exttype =
 let machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
   match Flambda_kind.With_subkind.kind kind with
   | Value ->
-    if Flambda_kind.With_subkind.must_be_gc_scannable kind
-    then Cmm.typ_val
-    else Cmm.typ_int
+    Cmm.machtype_of_scannable_class
+      (Flambda_kind.With_subkind.scannable_class kind)
   | Naked_number Naked_float -> Cmm.typ_float
   | Naked_number Naked_float32 -> Cmm.typ_float32
   | Naked_number Naked_vec128 -> Cmm.typ_vec128
@@ -80,29 +79,8 @@ let machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
   | Naked_number
       ( Naked_immediate | Naked_int8 | Naked_int16 | Naked_int32 | Naked_int64
       | Naked_nativeint ) ->
-    Cmm.typ_int
-  | Region -> Cmm.typ_int
-  | Rec_info -> Misc.fatal_error "[Rec_info] kind not expected here"
-
-let extended_machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
-  match Flambda_kind.With_subkind.kind kind with
-  | Value ->
-    if Flambda_kind.With_subkind.must_be_gc_scannable kind
-    then Extended_machtype.typ_val
-    else
-      (* A value that the GC can ignore is valid as both [Val] and [Int]. *)
-      Extended_machtype.typ_tagged_int
-  | Naked_number Naked_float -> Extended_machtype.typ_float
-  | Naked_number Naked_float32 -> Extended_machtype.typ_float32
-  | Naked_number Naked_vec128 -> Extended_machtype.typ_vec128
-  | Naked_number Naked_vec256 -> Extended_machtype.typ_vec256
-  | Naked_number Naked_vec512 -> Extended_machtype.typ_vec512
-  | Naked_number Naked_mask -> Extended_machtype.typ_mask
-  | Naked_number
-      ( Naked_immediate | Naked_int8 | Naked_int16 | Naked_int32 | Naked_int64
-      | Naked_nativeint ) ->
-    Extended_machtype.typ_any_int
-  | Region -> Misc.fatal_error "[Region] kind not expected here"
+    Cmm.typ_naked_int
+  | Region -> Cmm.typ_naked_int
   | Rec_info -> Misc.fatal_error "[Rec_info] kind not expected here"
 
 let memory_chunk_of_kind (kind : Flambda_kind.With_subkind.t) : Cmm.memory_chunk
@@ -129,6 +107,25 @@ let memory_chunk_of_kind (kind : Flambda_kind.With_subkind.t) : Cmm.memory_chunk
   | Region | Rec_info ->
     Misc.fatal_errorf "Bad kind %a for [memory_chunk_of_kind]"
       Flambda_kind.With_subkind.print kind
+
+let loaded_as_kind ~dbg (kind : Flambda_kind.With_subkind.t) expr =
+  match Flambda_kind.With_subkind.kind kind with
+  | Value ->
+    let cls = Flambda_kind.With_subkind.scannable_class kind in
+    if Scannable.Class.is_gc_ignorable cls
+    then naked_int_as_val ~dbg cls expr
+    else expr
+  | Naked_number _ | Region | Rec_info -> expr
+
+let stored_as_kind ~dbg (kind : Flambda_kind.With_subkind.t) expr =
+  match Flambda_kind.With_subkind.kind kind with
+  | Value ->
+    if
+      Scannable.Class.is_gc_ignorable
+        (Flambda_kind.With_subkind.scannable_class kind)
+    then as_naked_int ~dbg expr
+    else expr
+  | Naked_number _ | Region | Rec_info -> expr
 
 let memory_chunk_of_non_scannable_kind kind : Cmm.memory_chunk =
   match memory_chunk_of_kind kind with
@@ -187,8 +184,7 @@ let rec const ~dbg cst =
   match Reg_width_const.descr cst with
   | Naked_immediate i ->
     targetint ~dbg (Target_ocaml_int.to_targetint Sixty_four i)
-  | Tagged_immediate i ->
-    targetint ~dbg (tag_targetint (Target_ocaml_int.to_targetint Sixty_four i))
+  | Tagged_immediate i -> int_const dbg (Target_ocaml_int.to_int i)
   | Naked_float32 f ->
     float32 ~dbg (Numeric_types.Float32_by_bit_pattern.to_bits f)
   | Naked_float f -> float ~dbg (Numeric_types.Float_by_bit_pattern.to_float f)
@@ -225,7 +221,9 @@ let rec const ~dbg cst =
     in
     mask ~dbg word0
   | Naked_nativeint t -> targetint ~dbg t
-  | Null -> targetint ~dbg (Targetint_32_64.zero Sixty_four)
+  | Null ->
+    naked_int_as_val ~dbg Cmm.null_class
+      (targetint ~dbg (Targetint_32_64.zero Sixty_four))
   | Poison (kind, name) ->
     const ~dbg
       (Reg_width_const.of_int_of_kind Sixty_four kind (String.hash name))
@@ -526,6 +524,16 @@ let make_update env res dbg ({ kind; stride } : Update_kind.t) ~symbol var
         | Naked_vec512 -> Fivetwelve_unaligned
         | Naked_mask -> Word_mask
       in
+      let field_value =
+        match kind with
+        | Immediate ->
+          (* A tagged integer or null is stored as a naked integer. *)
+          as_naked_int ~dbg field_value
+        | Pointer | Naked_int8 | Naked_int16 | Naked_int32 | Naked_int64
+        | Naked_float | Naked_float32 | Naked_vec128 | Naked_vec256
+        | Naked_vec512 | Naked_mask ->
+          field_value
+      in
       let addr = strided_field_address symbol ~stride ~index dbg in
       store ~dbg memory_chunk Initialization ~addr ~new_value:field_value
   in
@@ -548,19 +556,19 @@ let make_update env res dbg ({ kind; stride } : Update_kind.t) ~symbol var
 let check_arity arity args =
   Flambda_arity.cardinal_unarized arity = List.length args
 
-let extended_machtype_of_return_arity arity =
+let machtype_of_return_arity arity =
   match Flambda_arity.unarize arity with
   | [] ->
     (* Functions that never return have arity 0. In that case, we use the most
        restrictive machtype to ensure that the return value of the function is
        not used. *)
-    Extended_machtype.typ_void
+    Cmm.typ_void
   | [k] ->
     (* Regular functions with a single return value *)
-    extended_machtype_of_kind k
+    machtype_of_kind k
   | arity ->
     (* Functions returning multiple values *)
-    List.map extended_machtype_of_kind arity |> Array.concat
+    List.map machtype_of_kind arity |> Array.concat
 
 let alloc_mode_for_applications_to_cmx t =
   match t with

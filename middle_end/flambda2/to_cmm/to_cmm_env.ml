@@ -478,23 +478,38 @@ let splittable_primitive dbg prim args = Splittable_prim { dbg; prim; args }
 
 let rec is_cmm_simple cmm =
   match (cmm : Cmm.expression) with
-  | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-  | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _ | Cconst_mask _
-  | Cconst_symbol _ | Cvar _ ->
+  | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+  | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
+  | Cconst_mask _ | Cconst_symbol _ | Cvar _ ->
     true
   | Cname_for_debugger (_, body) ->
     (* [Cname_for_debugger] is transparent for the purposes of deciding
        simplicity: it binds nothing and generates no code beyond that of its
        body. *)
     is_cmm_simple body
+  | Cop (op, args, _) -> (
+    match op with
+    | Cword_cast _ ->
+      (* A cast generates at most a move between registers. *)
+      List.for_all is_cmm_simple args
+    | Capply _ | Cextcall _ | Cload _ | Calloc _ | Cstore _ | Caddi | Csubi
+    | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Caddi128 | Csubi128 | Cmuli64 _
+    | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr | Cbswap _ | Ccsel _ | Cclz
+    | Cctz | Cpopcnt | Cprefetch _ | Catomic _ | Ccmpi _ | Caddv | Cadda
+    | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
+    | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _
+    | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
+    | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id
+    | Cpoll | Cpause ->
+      false)
   | Cphantom_let _ ->
     (* A phantom let generates no code, but it cannot be deemed simple: simple
        expressions may be duplicated, and duplicating a phantom let would
        require the phantom-bound variable to be renamed in order to avoid
        duplicate bindings. *)
     false
-  | Clet _ | Ctuple _ | Cop _ | Csequence _ | Cifthenelse _ | Cswitch _
-  | Ccatch _ | Cexit _ | Cinvalid _ ->
+  | Clet _ | Ctuple _ | Csequence _ | Cifthenelse _ | Cswitch _ | Ccatch _
+  | Cexit _ | Cinvalid _ ->
     false
 
 (* Helper function to create bindings *)

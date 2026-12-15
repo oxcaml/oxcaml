@@ -35,9 +35,8 @@ let rec select_addr exp =
   let default = Alinear exp, 0 in
   match[@ocaml.warning "-fragile-match"] exp with
   | Cmm.Cconst_symbol (s, _) when not !Clflags.dlcode -> Asymbol s, 0
-  | Cmm.Cop ((Caddi | Caddv | Cadda | Cadd_pointer), [arg; Cconst_int (m, _)], _)
-  | Cmm.Cop ((Caddi | Caddv | Cadda | Cadd_pointer), [Cconst_int (m, _); arg], _)
-    ->
+  | Cmm.Cop ((Caddi | Caddv | Cadda), [arg; Cconst_int (m, _)], _)
+  | Cmm.Cop ((Caddi | Caddv | Cadda), [Cconst_int (m, _); arg], _) ->
     let a, n = select_addr arg in
     if Misc.no_overflow_add n m then a, n + m else default
   | Cmm.Cop (Csubi, [arg; Cconst_int (m, _)], _) ->
@@ -66,7 +65,7 @@ let rec select_addr exp =
       else default
     | (Asymbol _ | Aadd (_, _) | Ascale (_, _) | Ascaledadd (_, _, _)), _ ->
       default)
-  | Cmm.Cop ((Caddi | Caddv | Cadda | Cadd_pointer), [arg1; arg2], _) -> (
+  | Cmm.Cop ((Caddi | Caddv | Cadda), [arg1; arg2], _) -> (
     match select_addr arg1, select_addr arg2 with
     | (Alinear e1, n1), (Alinear e2, n2) when Misc.no_overflow_add n1 n2 ->
       Aadd (e1, e2), n1 + n2
@@ -99,11 +98,11 @@ let rec select_addr exp =
 
 exception Use_default_exn
 
-let rax = phys_reg Int (P RAX)
+let rax = phys_reg Bits64 (P RAX)
 
-let rcx = phys_reg Int (P RCX)
+let rcx = phys_reg Bits64 (P RCX)
 
-let rdx = phys_reg Int (P RDX)
+let rdx = phys_reg Bits64 (P RDX)
 
 let select_locality (l : Cmm.prefetch_temporal_locality_hint) :
     Arch.prefetch_temporal_locality_hint =
@@ -317,6 +316,7 @@ let select_store' ~is_assign addr (exp : Cmm.expression) :
   | Cconst_int _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
   | Cconst_mask _
   | Cconst_natint (_, _)
+  | Cconst_tagged_int (_, _)
   | Cconst_float32 (_, _)
   | Cconst_float (_, _)
   | Cconst_symbol (_, _)
@@ -354,8 +354,7 @@ let insert_move_extcall_arg _exttype (src : Reg.t array) (dst : Reg.t array) :
     Cfg_selectgen_target_intf.insert_move_extcall_arg_result =
   match src, dst with
   | [| s |], [| d |]
-    when Cmm.equal_machtype_component s.typ Mask
-         && Cmm.equal_machtype_component d.typ Int ->
+    when Reg_type.equal s.typ Mask && Reg_type.equal d.typ Bits64 ->
     (* The C ABI passes masks in GPRs. *)
     Rewritten (Op (Reinterpret_cast Cmm.Int64_of_mask), src, dst)
   | _ -> Use_default
@@ -401,7 +400,7 @@ let select_operation'
     Cfg_selectgen_target_intf.select_operation_result =
   match op with
   (* Recognize the NEG and LEA instructions *)
-  | Caddi | Caddv | Cadda | Cadd_pointer | Csubi | Cor | Cmuli -> (
+  | Caddi | Caddv | Cadda | Csubi | Cor | Cmuli -> (
     match[@ocaml.warning "-fragile-match"] op, args with
     | Csubi, ([Cconst_int (0, _); arg] | [Cconst_natint (0n, _); arg]) ->
       Rewritten (specific Ineg, [arg])
@@ -531,7 +530,7 @@ let select_operation'
         _ )
   | Capply _ | Cload _ | Calloc _ | Cmulhi _ | Cdivi _ | Cmodi _ | Caddi128
   | Csubi128 | Cmuli64 _ | Cxor | Cnot | Clsl | Cclz | Cctz | Cpopcnt
-  | Catomic _ | Ccmpi _ | Cnegf _ | Cabsf _ | Creinterpret_cast _
+  | Catomic _ | Ccmpi _ | Cnegf _ | Cabsf _ | Creinterpret_cast _ | Cword_cast _
   | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _ | Cprobe_is_enabled _
   | Copaque _ | Cbeginregion | Cendregion | Ctuple_field _ | Cdls_get | Ctls_get
   | Cdomain_index | Cthread_self_id | Cpoll | Cpause ->
@@ -565,9 +564,9 @@ let select_operation
     | Capply _ | Cload _ | Calloc _ | Cstore _ | Caddi | Csubi | Cmuli
     | Cmulhi _ | Cdivi _ | Cmodi _ | Caddi128 | Csubi128 | Cmuli64 _ | Cand
     | Cor | Cxor | Cnot | Clsl | Clsr | Casr | Ccsel _ | Cclz | Cctz | Cpopcnt
-    | Cprefetch _ | Catomic _ | Ccmpi _ | Caddv | Cadda | Cadd_pointer | Cnegf _
-    | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
-    | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _
+    | Cprefetch _ | Catomic _ | Ccmpi _ | Caddv | Cadda | Cnegf _ | Cabsf _
+    | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32 | Creinterpret_cast _
+    | Cword_cast _ | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _
     | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
     | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id
     | Cpoll | Cpause ->

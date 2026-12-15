@@ -61,6 +61,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     match expr with
     | Cconst_int _ -> true
     | Cconst_natint _ -> true
+    | Cconst_tagged_int _ -> true
     | Cconst_float32 _ -> true
     | Cconst_float _ -> true
     | Cconst_symbol _ -> true
@@ -134,9 +135,9 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         (* The remaining operations are simple if their args are *)
       | Cload _ | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _
       | Caddi128 | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Clsl | Clsr
-      | Casr | Ccmpi _ | Caddv | Cadda | Cadd_pointer | Cnegf _ | Cclz | Cctz
-      | Cpopcnt | Cbswap _ | Ccsel _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _
-      | Cdivf _ | Cpackf32 | Creinterpret_cast _ | Cstatic_cast _
+      | Casr | Ccmpi _ | Caddv | Cadda | Cnegf _ | Cclz | Cctz | Cpopcnt
+      | Cbswap _ | Ccsel _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
+      | Cpackf32 | Creinterpret_cast _ | Cword_cast _ | Cstatic_cast _
       | Ctuple_field _ | Ccmpf _ | Cdls_get | Ctls_get | Cdomain_index
       | Cthread_self_id ->
         List.for_all is_simple_expr args)
@@ -162,9 +163,9 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
   let rec effects_of0 (exp : Cmm.expression) =
     let module EC = SU.Effect_and_coeffect in
     match exp with
-    | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-    | Cconst_symbol _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
-    | Cconst_mask _ | Cvar _ ->
+    | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+    | Cconst_float _ | Cconst_symbol _ | Cconst_vec128 _ | Cconst_vec256 _
+    | Cconst_vec512 _ | Cconst_mask _ | Cvar _ ->
       EC.none
     | Ctuple el -> EC.join_list_map el effects_of
     | Clet (_id, arg, body) -> EC.join (effects_of arg) (effects_of body)
@@ -206,8 +207,9 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         | Ctuple_field _ | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _
         | Caddi128 | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Cbswap _
         | Ccsel _ | Cclz | Cctz | Cpopcnt | Clsl | Clsr | Casr | Ccmpi _ | Caddv
-        | Cadda | Cadd_pointer | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _
-        | Cdivf _ | Cpackf32 | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ ->
+        | Cadda | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
+        | Cpackf32 | Creinterpret_cast _ | Cword_cast _ | Cstatic_cast _
+        | Ccmpf _ ->
           EC.none
       in
       EC.join from_op (EC.join_list_map args effects_of)
@@ -245,11 +247,11 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     | Cconst_natint (n, dbg)
       when Nativeint.equal (Nativeint.of_int (Nativeint.to_int n)) n ->
       Cconst_int (Nativeint.to_int n, dbg)
-    | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-    | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _ | Cconst_mask _
-    | Cconst_symbol _ | Cvar _ | Clet _ | Cphantom_let _ | Cname_for_debugger _
-    | Ctuple _ | Cop _ | Csequence _ | Cifthenelse _ | Cswitch _ | Ccatch _
-    | Cexit _ | Cinvalid _ ->
+    | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+    | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
+    | Cconst_mask _ | Cconst_symbol _ | Cvar _ | Clet _ | Cphantom_let _
+    | Cname_for_debugger _ | Ctuple _ | Cop _ | Csequence _ | Cifthenelse _
+    | Cswitch _ | Ccatch _ | Cexit _ | Cinvalid _ ->
       expr
 
   (* Instruction selection for conditionals *)
@@ -478,7 +480,6 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     | Ccmpi comp -> select_arith_comp comp args
     | Caddv -> select_arith_comm Iadd args
     | Cadda -> select_arith_comm Iadd args
-    | Cadd_pointer -> select_arith_comm Iadd args
     | Ccmpf (w, comp) -> SU.basic_op (Floatop (w, Icompf comp)), args
     | Ccsel _ ->
       let cond, ifso, ifnot = three_args () in
@@ -491,6 +492,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     | Cmulf w -> SU.basic_op (Floatop (w, Imulf)), args
     | Cdivf w -> SU.basic_op (Floatop (w, Idivf)), args
     | Creinterpret_cast cast -> SU.basic_op (Reinterpret_cast cast), args
+    | Cword_cast _ -> SU.basic_op Move, args
     | Cstatic_cast cast -> SU.basic_op (Static_cast cast), args
     | Catomic { op; size } -> (
       match op with
@@ -498,8 +500,8 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         let src, dst = two_args () in
         let dst_size : Cmm.memory_chunk =
           match size with
-          | Word_int | Sixtyfour -> Word_int
-          | Word_val -> Word_val
+          | Sixtyfour -> Word_int
+          | Word_val _ -> Word_val
           | Thirtytwo -> Thirtytwo_signed
         in
         let addr, eloc = Target.select_addressing dst_size dst in
@@ -508,8 +510,8 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         let compare_with, set_to, dst = three_args () in
         let dst_size : Cmm.memory_chunk =
           match size with
-          | Word_int | Sixtyfour -> Word_int
-          | Word_val -> Word_val
+          | Sixtyfour -> Word_int
+          | Word_val _ -> Word_val
           | Thirtytwo -> Thirtytwo_signed
         in
         let addr, eloc = Target.select_addressing dst_size dst in
@@ -778,7 +780,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     in
     let reset_addressing () =
       (* Use a temporary to store the address [!base + !byte_offset]. *)
-      let tmp = Reg.createv Cmm.typ_int in
+      let tmp = SU.create_regs Cmm.typ_naked_int in
       (* CR-someday xclerc: Now that this code in the "generic" part, it is
          maybe a bit unexpected to assume there is no better sequence to emit x
          += k. That being said, it is a corner case. *)
@@ -787,7 +789,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         dbg [||] tmp;
       (* The new base is a pointer into the middle of an ocaml value. *)
       assert (!byte_offset > 0);
-      let new_base = Reg.createv Cmm.typ_addr in
+      let new_base = SU.create_regs Cmm.typ_addr in
       insert_debug env sub_cfg (Op (Operation.Intop Iadd)) dbg
         (Array.append !base tmp) new_base;
       (* Use the temporary as the new base address. *)
@@ -824,13 +826,13 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         | None ->
           for i = 0 to Array.length regs - 1 do
             let r = regs.(i) in
-            let chunk = SU.chunk_of_machtype_component r.Reg.typ in
+            let chunk = SU.chunk_of_reg_type r.Reg.typ in
             insert_debug env sub_cfg
               (Op (Store (chunk, !addressing_mode, false)))
               dbg
               (Array.append [| r |] !base)
               [||];
-            advance (SU.size_component r.Reg.typ)
+            advance (SU.size_reg_type r.Reg.typ)
           done
         | Some op ->
           insert_debug env sub_cfg (Op op) dbg (Array.append regs regs_addr) [||];
@@ -855,34 +857,38 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
       Reg.t array Or_never_returns.t =
     match exp with
     | Cconst_int (n, dbg) ->
-      let r = Reg.createv Cmm.typ_int in
+      let r = SU.create_regs Cmm.typ_naked_int in
       let op = SU.make_const_int (Nativeint.of_int n) in
       Ok (insert_op_debug env sub_cfg op dbg [||] r)
     | Cconst_natint (n, dbg) ->
-      let r = Reg.createv Cmm.typ_int in
+      let r = SU.create_regs Cmm.typ_naked_int in
       Ok (insert_op_debug env sub_cfg (SU.make_const_int n) dbg [||] r)
+    | Cconst_tagged_int (n, dbg) ->
+      let r = SU.create_regs Cmm.typ_tagged_int in
+      let op = SU.make_const_int (Cmm.encode_tagged_int n) in
+      Ok (insert_op_debug env sub_cfg op dbg [||] r)
     | Cconst_float32 (n, dbg) ->
-      let r = Reg.createv Cmm.typ_float32 in
+      let r = SU.create_regs Cmm.typ_float32 in
       let op = SU.make_const_float32 n in
       Ok (insert_op_debug env sub_cfg op dbg [||] r)
     | Cconst_float (n, dbg) ->
-      let r = Reg.createv Cmm.typ_float in
+      let r = SU.create_regs Cmm.typ_float in
       let op = SU.make_const_float (Int64.bits_of_float n) in
       Ok (insert_op_debug env sub_cfg op dbg [||] r)
     | Cconst_vec128 (bits, dbg) ->
-      let r = Reg.createv Cmm.typ_vec128 in
+      let r = SU.create_regs Cmm.typ_vec128 in
       Ok (insert_op_debug env sub_cfg (SU.make_const_vec128 bits) dbg [||] r)
     | Cconst_vec256 (bits, dbg) ->
-      let r = Reg.createv Cmm.typ_vec256 in
+      let r = SU.create_regs Cmm.typ_vec256 in
       Ok (insert_op_debug env sub_cfg (Operation.Const_vec256 bits) dbg [||] r)
     | Cconst_vec512 (bits, dbg) ->
-      let r = Reg.createv Cmm.typ_vec512 in
+      let r = SU.create_regs Cmm.typ_vec512 in
       Ok (insert_op_debug env sub_cfg (Operation.Const_vec512 bits) dbg [||] r)
     | Cconst_mask (bits, dbg) ->
-      let r = Reg.createv Cmm.typ_mask in
+      let r = SU.create_regs Cmm.typ_mask in
       Ok (insert_op_debug env sub_cfg (Operation.Const_mask bits) dbg [||] r)
     | Cconst_symbol (n, dbg) ->
-      let r = Reg.createv n.sym_type in
+      let r = SU.create_regs n.sym_type in
       Ok (insert_op_debug env sub_cfg (SU.make_const_symbol n) dbg [||] r)
     | Cvar v -> (
       try Ok (SU.env_find v env)
@@ -934,14 +940,16 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
           Array.sub loc_exp size_before (Array.length fields_layout.(field))
         in
         Ok field_slice)
+    | Cop (Cword_cast ty, [arg], dbg) ->
+      emit_expr_word_cast env sub_cfg bound_name ty arg dbg
     | Cop
         ( (( Capply _ | Cextcall _ | Cload _ | Calloc _ | Cstore _ | Caddi
            | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Caddi128 | Csubi128
            | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr
            | Cbswap _ | Ccsel _ | Cclz | Cctz | Cpopcnt | Cprefetch _
-           | Catomic _ | Ccmpi _ | Caddv | Cadda | Cadd_pointer | Cnegf _
-           | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
-           | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ | Cprobe _
+           | Catomic _ | Ccmpi _ | Caddv | Cadda | Cnegf _ | Cabsf _ | Caddf _
+           | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32 | Creinterpret_cast _
+           | Cword_cast _ | Cstatic_cast _ | Ccmpf _ | Cprobe _
            | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
            | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index
            | Cthread_self_id | Cpoll | Cpause ) as op),
@@ -1009,16 +1017,16 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
           | Cmulhi _ | Cdivi _ | Cmodi _ | Caddi128 | Csubi128 | Cmuli64 _
           | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr | Cbswap _ | Ccsel _
           | Cclz | Cctz | Cpopcnt | Cprefetch _ | Catomic _ | Ccmpi _ | Caddv
-          | Cadda | Cadd_pointer | Cnegf _ | Cabsf _ | Caddf _ | Csubf _
-          | Cmulf _ | Cdivf _ | Cpackf32 | Creinterpret_cast _ | Cstatic_cast _
+          | Cadda | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
+          | Cpackf32 | Creinterpret_cast _ | Cword_cast _ | Cstatic_cast _
           | Ccmpf _ | Craise _ | Cprobe _ | Cprobe_is_enabled _ | Copaque _
           | Cbeginregion | Cendregion | Ctuple_field _ | Cdls_get | Ctls_get
           | Cdomain_index | Cthread_self_id | Cpoll | Cpause ),
           _,
           _ )
-    | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-    | Cconst_symbol _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
-    | Cconst_mask _ | Cvar _ | Ctuple _ | Cexit _ ->
+    | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+    | Cconst_float _ | Cconst_symbol _ | Cconst_vec128 _ | Cconst_vec256 _
+    | Cconst_vec512 _ | Cconst_mask _ | Cvar _ | Ctuple _ | Cexit _ ->
       emit_return env sub_cfg exp (SU.pop_all_traps env)
 
   and emit_invalid env sub_cfg message symbol =
@@ -1032,8 +1040,8 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
       (* For zero alloc checking we need to treat [Invalid] as returning. *)
       let label = Cmm.new_label () in
       let label_after = Some label in
-      let ty = Cmm.typ_int in
-      let rd = Reg.createv ty in
+      let ty = Cmm.typ_naked_int in
+      let rd = SU.create_regs ty in
       let term = Cfg.Invalid { message; stack_ofs; stack_align; label_after } in
       let loc_res =
         SU.insert_op_debug' env sub_cfg term Debuginfo.none loc_arg
@@ -1053,6 +1061,35 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
       in
       SU.set_traps_for_raise env;
       Never_returns
+
+  (* The result is in a register of the type that the cast gives it. Otherwise a
+     register that the GC scans could hold a word that is not a value, once the
+     register is bound or joined. *)
+  and emit_expr_word_cast env sub_cfg bound_name (ty : Cmm.machtype_component)
+      (arg : Cmm.expression) dbg : _ Or_never_returns.t =
+    if not (Cmm.is_cast_target ty)
+    then
+      Misc.fatal_errorf "Cfg_selectgen: a word is cast to type %a"
+        Printcmm.machtype [| ty |];
+    let* r =
+      match arg with
+      | Cop (op, args, op_dbg) when SU.cast_can_type_result_of op ->
+        (* The operation writes its result into a register of the type of the
+           cast, so that the cast takes no move. *)
+        emit_expr_op env sub_cfg bound_name ~result_type:[| ty |] op args op_dbg
+      | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+      | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
+      | Cconst_mask _ | Cconst_symbol _ | Cvar _ | Clet _ | Cphantom_let _
+      | Cname_for_debugger _ | Ctuple _ | Cop _ | Csequence _ | Cifthenelse _
+      | Cswitch _ | Ccatch _ | Cexit _ | Cinvalid _ ->
+        emit_expr env sub_cfg arg ~bound_name:None
+    in
+    let target = Reg_type.of_cmm_component ty in
+    if Array.for_all (fun (reg : Reg.t) -> Reg_type.equal reg.typ target) r
+    then Ok r
+    else
+      let rd = SU.create_regs [| ty |] in
+      Ok (insert_op_debug env sub_cfg Operation.Move dbg r rd)
 
   and emit_expr_raise (env : SU.environment) sub_cfg k
       (args : Cmm.expression list) dbg : _ Or_never_returns.t =
@@ -1077,7 +1114,8 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     SU.set_traps_for_raise env;
     Never_returns
 
-  and emit_expr_op env sub_cfg bound_name op args dbg : _ Or_never_returns.t =
+  and emit_expr_op env sub_cfg bound_name ?result_type op args dbg :
+      _ Or_never_returns.t =
     match emit_parts_list env sub_cfg args with
     | Never_returns -> Never_returns
     | Ok (simple_args, env) -> (
@@ -1097,14 +1135,46 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
             in
             insert_debug env sub_cfg (Op naming_op) Debuginfo.none [||] [||]
       in
-      let ty = SU.oper_result_type op in
+      let pointer_sum_type env base =
+        let reg_types_of_var var =
+          match SU.env_find var env with
+          | regs -> Some (Array.map (fun (reg : Reg.t) -> reg.typ) regs)
+          | exception Not_found -> None
+        in
+        SU.pointer_sum_type ~reg_types_of_var ~base
+      in
+      let* simple_args, env, ty =
+        match[@warning "-fragile-match"]
+          result_type, (op : Cmm.operation), simple_args
+        with
+        | Some result_type, _, _ -> Ok (simple_args, env, result_type)
+        | None, Cadda, base :: offsets -> (
+          match pointer_sum_type env base with
+          | Some ty -> Ok (simple_args, env, ty)
+          | None -> (
+            (* The type of the register of the base does not follow from its
+               shape: the base is evaluated, and the type is read from its
+               register. *)
+            let* r = emit_expr env sub_cfg base ~bound_name:None in
+            let id = V.create_local "base" in
+            let tmp = Reg.createv_with_typs_and_id ~id r in
+            SU.insert_moves env sub_cfg r tmp;
+            let env = SU.env_add (VP.create id) tmp env in
+            let base = Cmm.Cvar id in
+            match pointer_sum_type env base with
+            | Some ty -> Ok (base :: offsets, env, ty)
+            | None ->
+              Misc.fatal_error
+                "Cfg_selectgen: the base of a pointer sum is not one word"))
+        | None, _, _ -> Ok (simple_args, env, SU.oper_result_type op)
+      in
       let label_after = Cmm.new_label () in
       let new_op, new_args = select_operation op simple_args dbg ~label_after in
       match new_op with
       | Terminator (Call { op = Indirect _; label_after } as term) ->
         let* r1 = emit_tuple env sub_cfg new_args in
         let rarg = Array.sub r1 1 (Array.length r1 - 1) in
-        let rd = Reg.createv ty in
+        let rd = SU.create_regs ty in
         let loc_arg, stack_ofs_args = Proc.loc_arguments (Reg.typv rarg) in
         let loc_res, stack_ofs_res = Proc.loc_results_call (Reg.typv rd) in
         let stack_ofs = Stdlib.Int.max stack_ofs_args stack_ofs_res in
@@ -1122,7 +1192,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         Ok rd
       | Terminator (Call { op = Direct _; label_after } as term) ->
         let* r1 = emit_tuple env sub_cfg new_args in
-        let rd = Reg.createv ty in
+        let rd = SU.create_regs ty in
         let loc_arg, stack_ofs_args = Proc.loc_arguments (Reg.typv r1) in
         let loc_res, stack_ofs_res = Proc.loc_results_call (Reg.typv rd) in
         let stack_ofs = Stdlib.Int.max stack_ofs_args stack_ofs_res in
@@ -1138,7 +1208,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         let* loc_arg, stack_ofs, stack_align =
           emit_extcall_args env sub_cfg ty_args new_args dbg
         in
-        let rd = Reg.createv ty_res in
+        let rd = SU.create_regs ty_res in
         let term =
           Cfg.Prim
             { op = External { r with stack_ofs; stack_align }; label_after }
@@ -1154,7 +1224,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         Ok rd
       | Terminator (Prim { op = Probe _; label_after } as term) ->
         let* r1 = emit_tuple env sub_cfg new_args in
-        let rd = Reg.createv ty in
+        let rd = SU.create_regs ty in
         let rd = SU.insert_op_debug' env sub_cfg term dbg r1 rd in
         SU.set_traps_for_raise env;
         Sub_cfg.add_never_block sub_cfg ~label:label_after;
@@ -1171,7 +1241,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         let* loc_arg, stack_ofs, stack_align =
           emit_extcall_args env sub_cfg ty_args new_args dbg
         in
-        let rd = Reg.createv ty in
+        let rd = SU.create_regs ty in
         let r = { r with stack_ofs; stack_align } in
         let term : Cfg.terminator = External_call_no_return r in
         let (_ : Reg.t array) =
@@ -1181,7 +1251,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         SU.set_traps_for_raise env;
         Never_returns
       | Basic (Op (Alloc { bytes = _; mode; dbginfo = [placeholder] })) ->
-        let rd = Reg.createv Cmm.typ_val in
+        let rd = SU.create_regs Cmm.typ_val in
         let bytes = SU.size_expr env (Ctuple new_args) in
         let alloc_words = (bytes + Arch.size_addr - 1) / Arch.size_addr in
         let op =
@@ -1212,7 +1282,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
               | Thread_self_id | Poll | Pause | Trace_pc_guard_gate
               | Trace_pc_guard _ ) as op)) ->
         let* r1 = emit_tuple env sub_cfg new_args in
-        let rd = Reg.createv ty in
+        let rd = SU.create_regs ty in
         add_naming_op_for_bound_name sub_cfg rd;
         Ok (insert_op_debug env sub_cfg op dbg r1 rd)
       | Basic
@@ -1304,7 +1374,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
           let rs =
             List.map
               (fun (id, typ) ->
-                let r = Reg.createv_with_id ~id:(VP.var id) typ in
+                let r = SU.create_regs_with_id ~id:(VP.var id) typ in
                 r)
               ids
           in
@@ -1438,15 +1508,11 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         (* Ccatch registers must not contain derived pointers *)
         Array.iter
           (fun reg ->
-            match reg.Reg.typ with
-            | Addr ->
+            if Reg_type.is_derived_heap_pointer reg.Reg.typ
+            then
               Misc.fatal_error
-                "Cfg_selectgen.emit_expr_exit: unexpected machtype_component \
-                 Addr in Ccatch register"
-            | Valx2 -> Misc.fatal_error "Unexpected machtype_component Valx2"
-            | Val | Int | Static_block | Code_pointer | Out_of_heap_data_pointer
-            | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 ->
-              ())
+                "Cfg_selectgen.emit_expr_exit: unexpected Derived_heap_pointer \
+                 in Ccatch register")
           src;
         SU.insert_moves env sub_cfg src tmp_regs;
         SU.insert_moves env sub_cfg tmp_regs (Array.concat handler.regs);
@@ -1519,7 +1585,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
           Misc.fatal_error "Cfg_selectgen.emit_tail"
       in
       let** r1 = emit_tuple env sub_cfg new_args in
-      let rd = Reg.createv res_ty in
+      let rd = SU.create_regs res_ty in
       let rarg, loc_arg, stack_ofs_args = SU.call_arg_locations call r1 in
       let loc_res, stack_ofs_res = Proc.loc_results_call (Reg.typv rd) in
       let stack_ofs = Stdlib.Int.max stack_ofs_args stack_ofs_res in
@@ -1615,7 +1681,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
           let rs =
             List.map
               (fun (id, typ) ->
-                let r = Reg.createv_with_id ~id:(VP.var id) typ in
+                let r = SU.create_regs_with_id ~id:(VP.var id) typ in
                 r)
               ids
           in
@@ -1773,7 +1839,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     let rargs =
       List.mapi
         (fun arg_index (var, ty) ->
-          let r = Reg.createv_with_id ~id:(VP.var var) ty in
+          let r = SU.create_regs_with_id ~id:(VP.var var) ty in
           num_regs_per_arg.(arg_index) <- Array.length r;
           r)
         f.Cmm.fun_args
@@ -1793,7 +1859,9 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
       insert_op_debug_returning_id env body Operation.Poll Debuginfo.none [||]
         [||]
     in
-    emit_tail env body f.Cmm.fun_body;
+    emit_tail env body
+      (SU.erase_word_types f
+         ~invalid_returns:!SU.current_function_is_check_enabled);
     let cfg =
       (* note: we set `fun_contains_calls` to `true` here, but will compute its
          proper value below, after possibly removing the prologue poll

@@ -110,7 +110,7 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
   let return_arity = Apply.return_arity apply in
   let args_ty =
     List.map
-      (fun kinds -> List.map C.extended_machtype_of_kind kinds |> Array.concat)
+      (fun kinds -> List.map C.machtype_of_kind kinds |> Array.concat)
       args_arity
   in
   let split_args () =
@@ -128,7 +128,7 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
     in
     aux args args_arity
   in
-  let return_ty = C.extended_machtype_of_return_arity return_arity in
+  let return_ty = C.machtype_of_return_arity return_arity in
   let returns = Apply.returns apply in
   match Apply.call_kind apply with
   | Function { function_call = Direct code_id } -> (
@@ -157,9 +157,7 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
     in
     match Apply.probe apply with
     | None ->
-      ( C.direct_call ~dbg ~returns
-          (C.Extended_machtype.to_machtype return_ty)
-          pos code_sym args,
+      ( C.direct_call ~dbg ~returns return_ty pos code_sym args,
         free_vars,
         env,
         res,
@@ -414,10 +412,7 @@ let translate_apply env res apply =
     let extra_args = List.rev extra_args_rev in
     let exn_var = Backend_var.create_local "*exn*" in
     let result_var = Backend_var.create_local "*res*" in
-    let result_type =
-      Apply.return_arity apply |> C.extended_machtype_of_return_arity
-      |> C.Extended_machtype.to_machtype
-    in
+    let result_type = Apply.return_arity apply |> C.machtype_of_return_arity in
     let pop_handler_params =
       [Backend_var.With_provenance.create result_var, result_type]
     in
@@ -1178,7 +1173,7 @@ and switch env res switch =
           Option.value (C.cmm_arith_size tagged_scrutinee_cmm) ~default:max_int
         in
         if size_tagged < size_untagged
-        then tagged_scrutinee_cmm, true
+        then C.as_naked_int ~dbg tagged_scrutinee_cmm, true
         else untagged_scrutinee_cmm, false)
     | _ -> untagged_scrutinee_cmm, false
   in

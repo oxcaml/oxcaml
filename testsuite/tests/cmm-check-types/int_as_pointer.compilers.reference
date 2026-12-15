@@ -1,0 +1,34 @@
+(data global "camlInt_as_pointer__gc_roots": int 0)
+(data
+ int 2816
+ global "camlInt_as_pointer":
+ addr G:"camlInt_as_pointer__as_pointer_1"
+ addr G:"camlInt_as_pointer__across_call_2")
+(data
+ int 4087
+ global "camlInt_as_pointer__across_call_2":
+ addr G:"caml_curry2"
+ int 180143985094819847
+ addr G:"camlInt_as_pointer__across_call_1_3_code")
+(data
+ int 3063
+ global "camlInt_as_pointer__as_pointer_1":
+ addr G:"camlInt_as_pointer__as_pointer_0_2_code"
+ int 108086391056891909)
+(function camlInt_as_pointer__as_pointer_0_2_code
+     (n: val[tagged_int]) : val[tagged_int|ooh_block|heap_block]
+ (as val[tagged_int|null|ooh_block] (+ (as int n) -1)) )
+
+(function camlInt_as_pointer__across_call_1_3_code
+     (n: val[tagged_int]
+      f: val[tagged_int|ooh_block|heap_block]) : val[tagged_int|ooh_block|heap_block]
+ (let
+   (pointer (as val[tagged_int|null|ooh_block] (+ (as int n) -1))
+    param (app (load_mut code_pointer f) pointer f val[tagged_int]))
+   pointer) )
+
+(function no_cse reduce_code_size linscan camlInt_as_pointer__entry () : val
+ (catch (exit 4 G:"camlInt_as_pointer":val[ooh_block]) with(4 *ret*: val)
+   0:tagged) )
+
+(data)

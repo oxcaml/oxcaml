@@ -2,6 +2,7 @@
  flags += " -O3";
  only-stack-checks-codegen;
  flags += " -g -gdwarf-inlined-frames";
+ flags += " -dcmm-check-machtypes";
  expect.opt;
 *)
 

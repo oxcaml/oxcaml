@@ -33,10 +33,12 @@ let ccatch_flag ppf = function
 
 let machtype_component ppf (ty : machtype_component) =
   match ty with
-  | Val -> fprintf ppf "val"
+  | Val cls ->
+    if Scannable.Class.equal cls Cmm.any_value_class
+    then fprintf ppf "val"
+    else fprintf ppf "val[%a]" Scannable.Class.print cls
   | Addr -> fprintf ppf "addr"
-  | Int -> fprintf ppf "int"
-  | Static_block -> fprintf ppf "static_block"
+  | Naked_int -> fprintf ppf "int"
   | Code_pointer -> fprintf ppf "code_pointer"
   | Out_of_heap_data_pointer -> fprintf ppf "out_of_heap_data_pointer"
   | Float -> fprintf ppf "float"
@@ -45,7 +47,6 @@ let machtype_component ppf (ty : machtype_component) =
   | Vec512 -> fprintf ppf "vec512"
   | Mask -> fprintf ppf "mask"
   | Float32 -> fprintf ppf "float32"
-  | Valx2 -> fprintf ppf "valx2"
 
 let machtype ppf mty =
   match Array.length mty with
@@ -168,8 +169,7 @@ let chunk = function
   | Double -> "float64"
 
 let atomic_bitwidth : Cmm.atomic_bitwidth -> string = function
-  | Word_int -> "int"
-  | Word_val -> "val"
+  | Word_val _ -> "val"
   | Thirtytwo -> "int32"
   | Sixtyfour -> "int64"
 
@@ -313,7 +313,6 @@ let operation d = function
   | Ccmpi c -> integer_comparison c
   | Caddv -> "+v"
   | Cadda -> "+a"
-  | Cadd_pointer -> "+p"
   | Cnegf Float64 -> "~f"
   | Cabsf Float64 -> "absf"
   | Caddf Float64 -> "+f"
@@ -330,6 +329,7 @@ let operation d = function
   | Ccsel ret_typ -> to_string "csel %a" machtype ret_typ
   | Creinterpret_cast cast -> reinterpret_cast cast
   | Cstatic_cast cast -> static_cast cast
+  | Cword_cast ty -> to_string "as %a" machtype_component ty
   | Ccmpf (Float64, c) -> Printf.sprintf "%sf" (float_comparison c)
   | Ccmpf (Float32, c) -> Printf.sprintf "%sf32" (float_comparison c)
   | Craise k -> Lambda.raise_kind k ^ location d
@@ -365,6 +365,7 @@ let probability ~uniform ~total ppf likelihood =
 let rec expr ppf = function
   | Cconst_int (n, _dbg) -> fprintf ppf "%i" n
   | Cconst_natint (n, _dbg) -> fprintf ppf "%s" (Nativeint.to_string n)
+  | Cconst_tagged_int (n, _dbg) -> fprintf ppf "%i:tagged" n
   | Cconst_vec128 ({ word0; word1 }, _dbg) ->
     fprintf ppf "%016Lx:%016Lx" word1 word0
   | Cconst_vec256 ({ word0; word1; word2; word3 }, _dbg) ->

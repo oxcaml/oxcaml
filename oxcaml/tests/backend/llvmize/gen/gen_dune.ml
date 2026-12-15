@@ -233,6 +233,7 @@ let () =
   print_test ~extra_subst:[] ~buf ~run:(Some "tailcall")
     ~tasks:[Ocaml_default "tailcall2"; Ocaml_llvm "tailcall"];
   print_test_no_main "switch";
+  print_test_with_main "atomics";
   print_test ~extra_subst:[] ~buf ~run:(Some "csel")
     ~tasks:[C "csel_stub"; Ocaml_llvm "csel"];
   ()

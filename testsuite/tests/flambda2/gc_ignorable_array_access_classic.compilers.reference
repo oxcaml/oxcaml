@@ -102,65 +102,89 @@
  int 180143985094819847
  addr G:"camlGc_ignorable_array_access_classic__get_int_0_0")
 (function camlGc_ignorable_array_access_classic__get_int_0_0
-     (a/0: val i/0: int) : int
- (load_mut int (+a (+a a/0 (<< i/0 2)) -4)) )
+     (a/0: val[ooh_block|heap_block] i/0: val[tagged_int]) : val[tagged_int]
+ (as val[tagged_int] (load_mut int (+a (+a a/0 (<< (as int i/0) 2)) -4))) )
 
 (function camlGc_ignorable_array_access_classic__get_int_or_null_1_1
-     (a/1: val i/1: int) : val
- (load_mut int (+a (+a a/1 (<< i/1 2)) -4)) )
+     (a/1: val[ooh_block|heap_block] i/1: val[tagged_int]) : val
+ (as val[tagged_int|null]
+   (load_mut int (+a (+a a/1 (<< (as int i/1) 2)) -4))) )
 
 (function camlGc_ignorable_array_access_classic__get_ext_2_2
-     (a/2: val i/2: int) : int
- (load_mut int (+a (+a a/2 (<< i/2 2)) -4)) )
+     (a/2: val[ooh_block|heap_block]
+      i/2: val[tagged_int]) : val[tagged_int|ooh_block]
+ (as val[tagged_int|ooh_block]
+   (load_mut int (+a (+a a/2 (<< (as int i/2) 2)) -4))) )
 
 (function camlGc_ignorable_array_access_classic__set_int_3_3
-     (a/3: val i/3: int x/0: int) : int
- (store int (+a (+a a/3 (<< i/3 2)) -4) x/0) 1 )
+     (a/3: val[ooh_block|heap_block] i/3: val[tagged_int]
+      x/0: val[tagged_int]) : val[tagged_int]
+ (store int (+a (+a a/3 (<< (as int i/3) 2)) -4) (as int x/0)) 0:tagged )
 
 (function camlGc_ignorable_array_access_classic__set_int_or_null_4_4
-     (a/4: val i/4: int x/1: val) : int
- (store int (+a (+a a/4 (<< i/4 2)) -4) x/1) 1 )
+     (a/4: val[ooh_block|heap_block] i/4: val[tagged_int]
+      x/1: val) : val[tagged_int]
+ (store int (+a (+a a/4 (<< (as int i/4) 2)) -4) (as int x/1)) 0:tagged )
 
 (function camlGc_ignorable_array_access_classic__set_ext_5_5
-     (a/5: val i/5: int x/2: int) : int
- (store int (+a (+a a/5 (<< i/5 2)) -4) x/2) 1 )
+     (a/5: val[ooh_block|heap_block] i/5: val[tagged_int]
+      x/2: val[tagged_int|ooh_block]) : val[tagged_int]
+ (store int (+a (+a a/5 (<< (as int i/5) 2)) -4) (as int x/2)) 0:tagged )
 
 (function camlGc_ignorable_array_access_classic__get_string_6_6
-     (a/6: val i/6: int) : val
- (load_mut val (+a (+a a/6 (<< i/6 2)) -4)) )
+     (a/6: val[ooh_block|heap_block]
+      i/6: val[tagged_int]) : val[tagged_int|ooh_block|heap_block]
+ (load_mut val (+a (+a a/6 (<< (as int i/6) 2)) -4)) )
 
 (function camlGc_ignorable_array_access_classic__set_string_7_7
-     (a/7: val i/7: int x/3: val) : int
- (extcall "caml_modify" (+a (+a a/7 (<< i/7 2)) -4) x/3 ->unit) 1 )
+     (a/7: val[ooh_block|heap_block] i/7: val[tagged_int]
+      x/3: val[tagged_int|ooh_block|heap_block]) : val[tagged_int]
+ (extcall "caml_modify" (+a (+a a/7 (<< (as int i/7) 2)) -4) x/3 ->unit)
+ 0:tagged )
 
 (function camlGc_ignorable_array_access_classic__get_int_string_8_8
-     (a/8: val i/8: int) : val*val
- [(load_mut int (+a (+a a/8 (<< i/8 3)) -8))
-  (load_mut val (+a a/8 (<< i/8 3)))] )
+     (a/8: val[ooh_block|heap_block] i/8: val[tagged_int]) : val*val
+ [(as val[tagged_int] (load_mut int (+a (+a a/8 (<< (as int i/8) 3)) -8)))
+  (load_mut val (+a a/8 (<< (as int i/8) 3)))] )
 
 (function camlGc_ignorable_array_access_classic__set_int_string_9_9
-     (a/9: val i/9: int x_unboxed0/0: val x_unboxed1/0: val) : int
+     (a/9: val[ooh_block|heap_block] i/9: val[tagged_int] x_unboxed0/0: val
+      x_unboxed1/0: val) : val[tagged_int]
  (let
-   (seq/0 (seq (store int (+a (+a a/9 (<< i/9 3)) -8) x_unboxed0/0) 1)
+   (seq/0
+      (seq
+        (store int (+a (+a a/9 (<< (as int i/9) 3)) -8)
+          (as int x_unboxed0/0))
+        0:tagged)
     seq/1
-      (seq (extcall "caml_modify" (+a a/9 (<< i/9 3)) x_unboxed1/0 ->unit) 1))
-   1) )
+      (seq
+        (extcall "caml_modify" (+a a/9 (<< (as int i/9) 3)) x_unboxed1/0
+          ->unit)
+        0:tagged))
+   0:tagged) )
 
 (function camlGc_ignorable_array_access_classic__get_int_float_10_10
-     (a/10: val i/10: int) : val*float
- [(load_mut int (+a (+a a/10 (<< i/10 3)) -8))
-  (load_mut float64 (+a a/10 (<< i/10 3)))] )
+     (a/10: val[ooh_block|heap_block] i/10: val[tagged_int]) : val*float
+ [(as val[tagged_int] (load_mut int (+a (+a a/10 (<< (as int i/10) 3)) -8)))
+  (load_mut float64 (+a a/10 (<< (as int i/10) 3)))] )
 
 (function camlGc_ignorable_array_access_classic__set_int_float_11_11
-     (a/11: val i/11: int x_unboxed0/1: val x_unboxed1/1: float) : int
+     (a/11: val[ooh_block|heap_block] i/11: val[tagged_int] x_unboxed0/1: val
+      x_unboxed1/1: float) : val[tagged_int]
  (let
-   (seq/2 (seq (store int (+a (+a a/11 (<< i/11 3)) -8) x_unboxed0/1) 1)
-    seq/3 (seq (store float64 (+a a/11 (<< i/11 3)) x_unboxed1/1) 1))
-   1) )
+   (seq/2
+      (seq
+        (store int (+a (+a a/11 (<< (as int i/11) 3)) -8)
+          (as int x_unboxed0/1))
+        0:tagged)
+    seq/3
+      (seq (store float64 (+a a/11 (<< (as int i/11) 3)) x_unboxed1/1)
+        0:tagged))
+   0:tagged) )
 
 (function no_cse reduce_code_size linscan
  camlGc_ignorable_array_access_classic__entry () : val
- (catch (exit 31 G:"camlGc_ignorable_array_access_classic":static_block)
- with(31 *ret*/0: val) 1) )
+ (catch (exit 31 G:"camlGc_ignorable_array_access_classic":val[ooh_block])
+ with(31 *ret*/0: val) 0:tagged) )
 
 (data)

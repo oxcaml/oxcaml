@@ -257,7 +257,9 @@ let make_ret_type ret_types =
 (* Filters out return types to be passed via domain state since they aren't
    dealt with in LLVM's calling conventions *)
 let filter_ds_and_make_ret_type ret_machtype =
-  let cc_regs = Proc.loc_results_return ret_machtype in
+  let cc_regs =
+    Proc.loc_results_return (Reg_type.of_cmm_machtype ret_machtype)
+  in
   let actual_ret_types = reg_list_for_call cc_regs |> List.map T.of_reg in
   make_ret_type actual_ret_types
 
@@ -474,7 +476,10 @@ let write_rsp t v =
 (* Other miscellaneous stuff... *)
 
 let reject_addr_regs (regs : Reg.t array) msg =
-  if Array.exists (fun (reg : Reg.t) -> Cmm.is_addr reg.typ) regs
+  if
+    Array.exists
+      (fun (reg : Reg.t) -> Reg_type.is_derived_heap_pointer reg.typ)
+      regs
   then fail_msg ~name:"reject_addr_regs" "%s" msg
 
 let br_label t label = emit_ins_no_res t (I.br (V.of_label label))
@@ -884,11 +889,11 @@ let int_op t (i : Cfg.basic Cfg.instruction) (op : Operation.integer_operation)
   let res =
     match op with
     | Iadd ->
-      if Cmm.is_addr i.res.(0).typ
+      if Reg_type.is_derived_heap_pointer i.res.(0).typ
       then do_gep ~negate_arg:false
       else do_binary Add
     | Isub ->
-      if Cmm.is_addr i.res.(0).typ
+      if Reg_type.is_derived_heap_pointer i.res.(0).typ
       then do_gep ~negate_arg:true
       else do_binary Sub
     | Imul -> do_binary Mul
@@ -1051,7 +1056,7 @@ let atomic t (i : Cfg.basic Cfg.instruction) (op : Cmm.atomic_op) ~size ~addr =
   let typ =
     match (size : Cmm.atomic_bitwidth) with
     | Thirtytwo -> T.i32
-    | Sixtyfour | Word_int | Word_val -> T.i64
+    | Sixtyfour | Word_val _ -> T.i64
   in
   let arg = load_reg_to_temp ~typ t i.arg.(ptr_arg_idx - 1) in
   let ptr = load_address_from_reg t addr i.arg.(ptr_arg_idx) |> cast_to_ptr t in
@@ -1059,12 +1064,17 @@ let atomic t (i : Cfg.basic Cfg.instruction) (op : Cmm.atomic_op) ~size ~addr =
     let res = emit_ins t (I.atomicrmw op ~ptr ~arg) in
     if set_res then store_into_reg t i.res.(0) res
   in
+  (* [cmpxchg] returns the previous contents of the location, and whether the
+     exchange happened. *)
   let do_cmpxchg () =
     let compare_with = load_reg_to_temp ~typ t i.arg.(0) in
-    let res = emit_ins t (I.cmpxchg ~ptr ~compare_with ~set_if_equal:arg) in
-    match extract_struct t res [[0] (* loaded *); [1] (* success *)] with
-    | [loaded; success] -> loaded, success
-    | [] | _ :: _ -> fail "atomic.do_cmpxchg"
+    emit_ins t (I.cmpxchg ~ptr ~compare_with ~set_if_equal:arg)
+  in
+  let previous_contents res =
+    emit_ins t (I.extractvalue ~aggregate:res ~indices:[0])
+  in
+  let exchange_happened res =
+    emit_ins t (I.extractvalue ~aggregate:res ~indices:[1])
   in
   match op with
   | Fetch_and_add -> do_atomicrmw ~set_res:true Atomicrmw_add
@@ -1075,17 +1085,12 @@ let atomic t (i : Cfg.basic Cfg.instruction) (op : Cmm.atomic_op) ~size ~addr =
   | Lxor -> do_atomicrmw Atomicrmw_xor
   | Exchange -> do_atomicrmw ~set_res:true Atomicrmw_xchg
   | Compare_set ->
-    let _, success = do_cmpxchg () in
+    let success = exchange_happened (do_cmpxchg ()) in
     (* convert i1 -> i64 *)
     let res = emit_ins t (I.convert Zext ~arg:success ~to_:typ) in
     store_into_reg t i.res.(0) res
   | Compare_exchange ->
-    let loaded, success = do_cmpxchg () in
-    let orig = load_reg_to_temp ~typ t i.res.(0) in
-    let selected =
-      emit_ins t (I.select ~cond:success ~ifso:orig ~ifnot:loaded)
-    in
-    store_into_reg t i.res.(0) selected
+    store_into_reg t i.res.(0) (previous_contents (do_cmpxchg ()))
 
 let load t (i : Cfg.basic Cfg.instruction) (memory_chunk : Cmm.memory_chunk)
     (addr_mode : Arch.addressing_mode) =
@@ -1294,21 +1299,32 @@ let basic_op t (i : Cfg.basic Cfg.instruction) (op : Operation.t) =
     | V512_of_scalar _ | Scalar_of_v512 _ ->
       not_implemented_basic ~msg:"static cast" i)
   | Reinterpret_cast cast_op -> (
+    (* [bitcast] converts between types of the same size only, and not between
+       integers and pointers. The argument is loaded with the type that the cast
+       reads, whatever the type of its register. *)
+    let load typ = load_reg_to_temp ~typ t i.arg.(0) in
+    let convert op arg ~to_ = emit_ins t (I.convert op ~arg ~to_) in
+    let store res = store_into_reg t i.res.(0) res in
     match cast_op with
-    | Int64_of_pointer ->
-      let arg = load_reg_to_temp t i.arg.(0) in
-      let converted =
-        emit_ins t (I.convert Ptrtoint ~arg ~to_:(T.of_reg i.res.(0)))
-      in
-      store_into_reg t i.res.(0) converted
-    | Int64_of_value | Value_of_int64 | Float_of_int64 | Int64_of_float
-    | Float32_of_int32 | Int32_of_float32 | Float_of_float32 | Float32_of_float
-      ->
-      let arg = load_reg_to_temp t i.arg.(0) in
-      let converted =
-        emit_ins t (I.convert Bitcast ~arg ~to_:(T.of_reg i.res.(0)))
-      in
-      store_into_reg t i.res.(0) converted
+    | Int64_of_value | Int64_of_pointer | Value_of_int64 ->
+      (* [store_into_reg] converts between integers and pointers. *)
+      store (load_reg_to_temp t i.arg.(0))
+    | Float_of_int64 -> store (convert Bitcast (load T.i64) ~to_:T.double)
+    | Int64_of_float -> store (convert Bitcast (load T.double) ~to_:T.i64)
+    | Float32_of_int32 ->
+      let bits = convert Trunc (load T.i64) ~to_:T.i32 in
+      store (convert Bitcast bits ~to_:T.float)
+    | Int32_of_float32 ->
+      let bits = convert Bitcast (load T.float) ~to_:T.i32 in
+      store (convert Zext bits ~to_:T.i64)
+    | Float_of_float32 ->
+      let bits = convert Bitcast (load T.float) ~to_:T.i32 in
+      let bits = convert Zext bits ~to_:T.i64 in
+      store (convert Bitcast bits ~to_:T.double)
+    | Float32_of_float ->
+      let bits = convert Bitcast (load T.double) ~to_:T.i64 in
+      let bits = convert Trunc bits ~to_:T.i32 in
+      store (convert Bitcast bits ~to_:T.float)
     | V128_of_vec _ | V256_of_vec _ | V512_of_vec _ ->
       not_implemented_basic ~msg:"vector reinterpret cast" i
     | Mask_of_int64 | Int64_of_mask ->

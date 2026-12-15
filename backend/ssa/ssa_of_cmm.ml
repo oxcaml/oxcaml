@@ -73,6 +73,9 @@ let size_of_cmm_expr env e =
 
 let emit_op env c op dbg typ args = Cursor.emit_op env.graph c op dbg typ args
 
+(* The type of the register that will hold a value. *)
+let reg_type value = Reg_type.of_cmm_component (Value.typ value)
+
 (* Emit an operation that produces no results, e.g. a store or a
    name-for-debugger marker. *)
 let emit_op_nores env c op dbg args =
@@ -121,7 +124,7 @@ let bind_let env c v args =
 
 let emit_branch env c (test : Operation.test) rarg ~dbg ~true_block ~false_block
     =
-  let make_cond op args = (emit_op env c op dbg Cmm.typ_int args).(0) in
+  let make_cond op args = (emit_op env c op dbg Cmm.typ_naked_int args).(0) in
   (* A boolean branch is a two-target switch: [targets.(0)] is the false edge,
      [targets.(1)] the true edge. The condition is always a 0/1 comparison. *)
   let branch index ~true_block ~false_block : under_construction Terminator.t =
@@ -186,7 +189,7 @@ and emit_stores env c dbg (args : Cmm.expression list) regs_addr =
     let tmp =
       (emit_op env c
          (SU.make_const_int (Nativeint.of_int !byte_offset))
-         dbg Cmm.typ_int [||]).(0)
+         dbg Cmm.typ_naked_int [||]).(0)
     in
     assert (!byte_offset > 0);
     let new_base =
@@ -274,9 +277,12 @@ and emit env c (exp : Cmm.expression) ~tail : result =
     (* Leaf expressions *)
     | Cconst_int (n, dbg) ->
       let op = SU.make_const_int (Nativeint.of_int n) in
-      Ok (emit_op env c op dbg Cmm.typ_int [||])
+      Ok (emit_op env c op dbg Cmm.typ_naked_int [||])
     | Cconst_natint (n, dbg) ->
-      Ok (emit_op env c (SU.make_const_int n) dbg Cmm.typ_int [||])
+      Ok (emit_op env c (SU.make_const_int n) dbg Cmm.typ_naked_int [||])
+    | Cconst_tagged_int (n, dbg) ->
+      let op = SU.make_const_int (Cmm.encode_tagged_int n) in
+      Ok (emit_op env c op dbg Cmm.typ_tagged_int [||])
     | Cconst_float32 (n, dbg) ->
       let op = SU.make_const_float32 n in
       Ok (emit_op env c op dbg Cmm.typ_float32 [||])
@@ -311,17 +317,34 @@ and emit env c (exp : Cmm.expression) ~tail : result =
       let before = Array.sub fields_layout 0 field in
       let size_before = flat_size before in
       Ok (Array.sub loc_exp size_before (Array.length fields_layout.(field)))
+    | Cop (Cword_cast ty, [arg], dbg) ->
+      (* As in [Cfg_selectgen.emit_expr_word_cast], the result has the type of
+         register that the cast gives it. *)
+      if not (Cmm.is_cast_target ty)
+      then
+        Misc.fatal_errorf "Ssa_of_cmm: a word is cast to type %a"
+          Printcmm.machtype [| ty |];
+      let* r =
+        match[@warning "-fragile-match"] arg with
+        | Cop (op, args, op_dbg) when SU.cast_can_type_result_of op ->
+          emit_expr_op env c ~tail:false ~result_type:[| ty |] op args op_dbg
+        | _ -> emit env c arg ~tail:false
+      in
+      let target = Reg_type.of_cmm_component ty in
+      if Array.for_all (fun value -> Reg_type.equal (reg_type value) target) r
+      then Ok r
+      else Ok (emit_op env c Operation.Move dbg [| ty |] r)
     | Cop
         ( (( Ctuple_field _ | Caddi | Csubi | Cmuli | Cdivi _ | Cmodi _
            | Caddi128 | Csubi128 | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr
-           | Cclz | Cctz | Cpopcnt | Caddv | Cadda | Cadd_pointer | Cpackf32
-           | Cbeginregion | Cendregion | Cdls_get | Ctls_get | Cdomain_index
-           | Cthread_self_id | Cpoll | Cpause | Capply _ | Cextcall _ | Cload _
+           | Cclz | Cctz | Cpopcnt | Caddv | Cadda | Cpackf32 | Cbeginregion
+           | Cendregion | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id
+           | Cpoll | Cpause | Capply _ | Cextcall _ | Cload _
            | Calloc (_, _)
            | Cstore (_, _)
            | Cmulhi _ | Cmuli64 _ | Cbswap _ | Ccsel _ | Cprefetch _ | Catomic _
            | Ccmpi _ | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
-           | Creinterpret_cast _ | Cstatic_cast _
+           | Creinterpret_cast _ | Cword_cast _ | Cstatic_cast _
            | Ccmpf (_, _)
            | Cprobe _ | Cprobe_is_enabled _ | Copaque _ ) as op),
           args,
@@ -347,7 +370,7 @@ and emit_invalid env c message symbol =
   if current_function_is_check_enabled
   then (
     let cont_block =
-      new_block env ~params:Cmm.typ_int ~entry_dbg:Debuginfo.none
+      new_block env ~params:Cmm.typ_naked_int ~entry_dbg:Debuginfo.none
     in
     finish_block env c ~dbg:Debuginfo.none
       (Invalid { message; args = arg_instrs; continuation = Some cont_block });
@@ -403,9 +426,65 @@ and emit_call env c ~ty ~nontail (new_op : Cfg.terminator) arg_instrs dbg :
       (Printcfg.terminator_desc ~sep:"")
       new_op
 
-and emit_expr_op env c ~tail op args dbg : result =
+(* A cast whose argument is already in the type of register that the cast asks
+   for emits nothing, so a value can have a Cmm type other than the one it was
+   cast to: a [Naked_int] cast to a tagged integer is still a [Naked_int] here.
+   The arms of a join may thus have types that [Cmm.lub_component_opt] does not
+   relate. Such types are joined as their registers are. *)
+and join_component (ty1 : Cmm.machtype_component) (ty2 : Cmm.machtype_component)
+    : Cmm.machtype_component =
+  match Cmm.lub_component_opt ty1 ty2 with
+  | Some lub -> lub
+  | None -> (
+    match
+      Reg_type.lub_component
+        (Reg_type.of_cmm_component ty1)
+        (Reg_type.of_cmm_component ty2)
+    with
+    | Gc_root -> Val Cmm.any_value_class
+    | Derived_heap_pointer -> Addr
+    | Bits64 -> Naked_int
+    | Out_of_heap_val -> Val Cmm.gc_ignorable_value_class
+    | Code_pointer -> Code_pointer
+    | Out_of_heap_data_pointer -> Out_of_heap_data_pointer
+    | Float -> Float
+    | Vec128 -> Vec128
+    | Vec256 -> Vec256
+    | Vec512 -> Vec512
+    | Mask -> Mask
+    | Float32 -> Float32
+    | Gc_rootx2 -> Misc.fatal_error "Ssa_of_cmm.join_component: Gc_rootx2")
+
+and emit_expr_op env c ~tail ?result_type op args dbg : result =
   let* simple_args, env = emit_parts_list env c args in
-  let ty = SU.oper_result_type op in
+  let pointer_sum_type env base =
+    let reg_types_of_var var =
+      Option.map (Array.map reg_type) (V.Map.find_opt var env.vars)
+    in
+    SU.pointer_sum_type ~reg_types_of_var ~base
+  in
+  let* simple_args, env, ty =
+    match[@warning "-fragile-match"]
+      result_type, (op : Cmm.operation), simple_args
+    with
+    | Some result_type, _, _ -> Ok (simple_args, env, result_type)
+    | None, Cadda, base :: offsets -> (
+      match pointer_sum_type env base with
+      | Some ty -> Ok (simple_args, env, ty)
+      | None -> (
+        (* As in [Cfg_selectgen.emit_expr_op]: the base is evaluated, and the
+           type is read from its register. *)
+        let* r = emit env c base ~tail:false in
+        let id = V.create_local "base" in
+        let env = { env with vars = V.Map.add id r env.vars } in
+        let base = Cmm.Cvar id in
+        match pointer_sum_type env base with
+        | Some ty -> Ok (base :: offsets, env, ty)
+        | None ->
+          Misc.fatal_error
+            "Ssa_of_cmm: the base of a pointer sum is not one word"))
+    | _ -> Ok (simple_args, env, SU.oper_result_type op)
+  in
   let new_op, new_args =
     Sel.select_operation op simple_args dbg ~label_after:Label.none
   in
@@ -605,7 +684,7 @@ and join env c (results : (result * Cursor.t) array) : result =
              machtype components. Pick the least upper bound so the joined
              block's param types accommodate every incoming arm. *)
           assert (Array.length prev = Array.length types);
-          let lub = Array.map2 Cmm.lub_component prev types in
+          let lub = Array.map2 join_component prev types in
           join_info := Some lub));
   match !join_info with
   | None -> Never_returns
@@ -642,7 +721,13 @@ let emit_function (graph : under_construction Ssa.graph) (cmm : Cmm.fundecl) :
         env_add id projs env, offset + n)
       (env, 0) cmm.fun_args
   in
-  let r = emit env (Cursor.start (Ssa.entry graph)) cmm.fun_body ~tail:true in
+  let body =
+    SU.erase_word_types cmm
+      ~invalid_returns:
+        (Zero_alloc_checker.is_check_enabled cmm.fun_codegen_options
+           cmm.fun_name.sym_name cmm.fun_dbg)
+  in
+  let r = emit env (Cursor.start (Ssa.entry graph)) body ~tail:true in
   assert (match r with Never_returns -> true | Ok _ -> false);
   Ssa.finish_graph graph
 

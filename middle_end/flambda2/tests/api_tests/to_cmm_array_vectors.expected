@@ -1,12 +1,14 @@
 Load from an array of tagged integers:
-  (load_mut unaligned vec128 (+a arr (<< (>>s index 1) 3)))
+  (load_mut unaligned vec128 (+a arr (<< (>>s (as int index) 1) 3)))
 Load from an array of tagged integers or nulls:
-  (load_mut unaligned vec128 (+a arr (<< (>>s index 1) 3)))
+  (load_mut unaligned vec128 (+a arr (<< (>>s (as int index) 1) 3)))
 >> Fatal error: Attempted to load a SIMD vector from an array of values that the GC must scan.
 Load from an array of any values: fatal error
 Store to an array of tagged integers:
-  (seq (store unaligned vec128 (+a arr (<< (>>s index 1) 3)) vec) 1)
+  (seq (store unaligned vec128 (+a arr (<< (>>s (as int index) 1) 3)) vec)
+    0:tagged)
 Store to an array of tagged integers or nulls:
-  (seq (store unaligned vec128 (+a arr (<< (>>s index 1) 3)) vec) 1)
+  (seq (store unaligned vec128 (+a arr (<< (>>s (as int index) 1) 3)) vec)
+    0:tagged)
 >> Fatal error: Attempted to store a SIMD vector to an array of values that the GC must scan.
 Store to an array of any values: fatal error
