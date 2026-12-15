@@ -35,7 +35,7 @@ module type Past_upper = sig
   val f : 'a @ [< past('m)] -> 'b @ 'n -> unit @ 'k
 end
 [%%expect{|
-module type Past_upper = sig val f : 'a @ 'o -> 'b @ 'n -> unit @ 'm end
+module type Past_upper = sig val f : 'a @ 'm -> 'b @ 'n -> unit @ 'o end
 |}]
 
 module M_past_upper : Past_upper = struct
@@ -263,10 +263,10 @@ Error: Signature mismatch:
          val fst :
            'a @ [< 'm] ->
            ('b @ 'n -> 'a @ [> 'm]) @ [> close('m) mod portable | local once]
-       The type "'a @ [< 'm > past('o)] -> 'b @ [> past('n)] -> 'a @ [> 'm]"
+       The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
        is not compatible with the type
-         "'a @ [< 'p & past('o)] ->
-         ('b @ [< past('n)] -> 'a @ [> 'p]) @ [> close('p) mod portable | local once]"
+         "'a @ [< 'p & past('n)] ->
+         ('b @ [< past('o)] -> 'a @ [> 'p]) @ [> close('p) mod portable | local once]"
        The return mode was expected to be "portable" but is "nonportable"
 |}]
 
@@ -299,9 +299,9 @@ Error: Signature mismatch:
          val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
        is not included in
          val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
-       The type "'a @ [< 'm > past('o)] -> 'b @ [> past('n)] -> 'a @ [> 'm]"
+       The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
        is not compatible with the type
-         "'a @ [< 'p & past('o)] -> 'b @ [< past('n)] -> 'a @ [> 'p]"
+         "'a @ [< 'p & past('n)] -> 'b @ [< past('o)] -> 'a @ [> 'p]"
        The return mode was expected to be "many" but is "once"
 |}]
 
