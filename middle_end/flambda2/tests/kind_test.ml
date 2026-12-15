@@ -2,6 +2,7 @@
    element kinds rely on. *)
 
 open Flambda2_kinds
+open Flambda2_numbers
 module K = Flambda_kind.With_subkind
 
 let check property holds = if not holds then failwith property
@@ -57,3 +58,288 @@ let () =
       check "a kind has null if and only if its class has null"
         (Bool.equal has_null (Scannable.Class.may_be_null cls)))
     Scannable.Class.all
+
+(* The subkind of each kind that is built from a class, from the shape of a
+   block or from the constructors of a variant, and the answers of [compatible]
+   on these kinds. *)
+
+let ints ints =
+  Target_ocaml_int.Set.of_list
+    (List.map
+       (Target_ocaml_int.of_int Target_system.Machine_width.Sixty_four)
+       ints)
+
+let no_ints = ints []
+
+let tags (tags : (int * K.Non_null_value_subkind.constructor_shape) list) =
+  Tag.Scannable.Map.of_list
+    (List.map (fun (tag, shape) -> Tag.Scannable.create_exn tag, shape) tags)
+
+let no_tags = tags []
+
+let fields kinds : K.Non_null_value_subkind.constructor_shape =
+  Determined (Scannable Value_only, kinds)
+
+let class_only ~ooh_block ~heap_block (nullable : K.Nullable.t) =
+  K.of_scannable_class
+    (Scannable.Class.create ~may_be_tagged_int:true
+       ~may_be_null:
+         (match nullable with Nullable -> true | Non_nullable -> false)
+       ~may_be_ooh_block:ooh_block ~may_be_heap_block:heap_block)
+
+let value = class_only ~ooh_block:true ~heap_block:true
+
+let gc_ignorable_value = class_only ~ooh_block:true ~heap_block:false
+
+let no_blocks = class_only ~ooh_block:false ~heap_block:false
+
+let tagged_integer = no_blocks Non_nullable
+
+let tagged_integer_or_null = no_blocks Nullable
+
+(* The subkind of each kind. *)
+
+let () =
+  let consts = ints [0; 1] in
+  let non_consts = tags [0, Undetermined; 1, fields [tagged_integer]] in
+  List.iter
+    (fun (nullable : K.Nullable.t) ->
+      let null =
+        match nullable with Nullable -> true | Non_nullable -> false
+      in
+      (* [must_be_gc_scannable] does not read the subkind yet. It takes a
+         variant for a possible pointer, also when its [non_consts] is empty. *)
+      let subkind_is ?(scanned_without_a_block = false) name kind
+          (tagged_ints : _ Scannable.tagged_ints) (blocks : _ Scannable.blocks)
+          =
+        let expected : K.Value_subkind.t = { null; tagged_ints; blocks } in
+        check name
+          (Flambda_kind.equal (K.kind kind) Flambda_kind.value
+          && K.value_subkind kind = expected
+          && K.nullable kind = nullable
+          && Bool.equal
+               (K.must_be_gc_scannable kind)
+               (scanned_without_a_block
+               || Scannable.Class.may_be_heap_block
+                    (Scannable.to_class expected))
+          && Scannable.Class.equal (K.scannable_class kind)
+               (Scannable.to_class expected))
+      in
+      let block (shape : K.Non_null_value_subkind.t) : _ Scannable.blocks =
+        Blocks { location = Ooh_or_heap; shape = Some shape }
+      in
+      subkind_is "any value has any tagged integer and any block"
+        (value nullable) Any_tagged_int
+        (Blocks { location = Ooh_or_heap; shape = None });
+      subkind_is
+        "a value that the GC can ignore has any tagged integer and blocks that \
+         the GC does not manage"
+        (gc_ignorable_value nullable)
+        Any_tagged_int
+        (Blocks { location = Ooh; shape = None });
+      subkind_is "a value with no blocks has any tagged integer"
+        (no_blocks nullable) Any_tagged_int No_blocks;
+      subkind_is "a boxed float has no tagged integers"
+        (K.create Boxed_float nullable)
+        No_tagged_ints (block Boxed_float);
+      subkind_is "a float block has no tagged integers"
+        (K.create (Float_block { num_fields = 2 }) nullable)
+        No_tagged_ints
+        (block (Float_block { num_fields = 2 }));
+      subkind_is "an array has no tagged integers"
+        (K.create Value_array nullable)
+        No_tagged_ints (block Value_array);
+      (let shapes : (K.Stored_subkind.t * K.Non_null_value_subkind.t) list =
+         [ Boxed_float32, Boxed_float32;
+           Boxed_float, Boxed_float;
+           Boxed_int32, Boxed_int32;
+           Boxed_int64, Boxed_int64;
+           Boxed_nativeint, Boxed_nativeint;
+           Boxed_vec128, Boxed_vec128;
+           Boxed_vec256, Boxed_vec256;
+           Boxed_vec512, Boxed_vec512;
+           Boxed_mask, Boxed_mask;
+           Float_array, Float_array;
+           Immediate_array, Immediate_array;
+           Generic_array, Generic_array;
+           Unboxed_float32_array, Unboxed_float32_array;
+           Untagged_int_array, Untagged_int_array;
+           Untagged_int8_array, Untagged_int8_array;
+           Untagged_int16_array, Untagged_int16_array;
+           Unboxed_int32_array, Unboxed_int32_array;
+           Unboxed_int64_array, Unboxed_int64_array;
+           Unboxed_nativeint_array, Unboxed_nativeint_array;
+           Unboxed_vec128_array, Unboxed_vec128_array;
+           Unboxed_vec256_array, Unboxed_vec256_array;
+           Unboxed_vec512_array, Unboxed_vec512_array;
+           Unboxed_mask_array, Unboxed_mask_array;
+           Unboxed_product_array, Unboxed_product_array ]
+       in
+       List.iter
+         (fun (stored, shape) ->
+           subkind_is "a block of known shape has that shape"
+             (K.create stored nullable) No_tagged_ints (block shape))
+         shapes);
+      subkind_is
+        "the constant constructors of a variant are its tagged integers"
+        (K.variant ~consts ~non_consts nullable)
+        (Tagged_ints consts)
+        (block (Variant { non_consts }));
+      subkind_is ~scanned_without_a_block:true
+        "a variant with only constant constructors"
+        (K.variant ~consts ~non_consts:no_tags nullable)
+        (Tagged_ints consts) No_blocks;
+      subkind_is
+        "a variant with only non-constant constructors has no tagged integers"
+        (K.variant ~consts:no_ints ~non_consts nullable)
+        No_tagged_ints
+        (block (Variant { non_consts }));
+      subkind_is ~scanned_without_a_block:true "a variant with no constructors"
+        (K.variant ~consts:no_ints ~non_consts:no_tags nullable)
+        No_tagged_ints No_blocks;
+      (* Only the tags are looked at. With the field kind that has no value, no
+         block has the shape, and the variant still has [Blocks]. With the field
+         kind that has only null, the block exists. *)
+      List.iter
+        (fun field_nullable ->
+          let non_consts =
+            tags
+              [ ( 0,
+                  fields
+                    [ K.variant ~consts:no_ints ~non_consts:no_tags
+                        field_nullable ] ) ]
+          in
+          subkind_is
+            "a variant with a tag has Blocks, whatever its fields may hold"
+            (K.variant ~consts:no_ints ~non_consts nullable)
+            No_tagged_ints
+            (block (Variant { non_consts })))
+        [K.Nullable.Nullable; K.Nullable.Non_nullable])
+    [K.Nullable.Nullable; K.Nullable.Non_nullable];
+  check "any_value is any value or null" (K.equal K.any_value (value Nullable));
+  check "any_non_null_value is any value but null"
+    (K.equal K.any_non_null_value (value Non_nullable));
+  check "tagged_immediate is a tagged integer"
+    (K.equal K.tagged_immediate tagged_integer);
+  check "boxed_float is a boxed float"
+    (K.equal K.boxed_float (K.create Boxed_float Non_nullable));
+  let refused f =
+    match f () with _ -> false | exception Misc.Fatal_error -> true
+  in
+  check "value_subkind refuses a kind that is not a value"
+    (refused (fun () -> K.value_subkind K.naked_float));
+  check "scannable_class refuses a kind that is not a value"
+    (refused (fun () -> K.scannable_class K.naked_float))
+
+(* [compatible]. Each kind has a letter. The row of a kind has one character for
+   each kind, in the order of the letters: [y] if [compatible] answers [true]
+   for the kind of the row used at the kind of the column, and [.] if it answers
+   [false].
+
+   The table records what [compatible] answers on these kinds, right or not, so
+   that a change to an answer shows as a change to the table. *)
+
+let table_kinds =
+  let block0 field = K.variant ~consts:no_ints ~non_consts:(tags [0, field]) in
+  [ 'a', value Nullable;
+    'b', value Non_nullable;
+    'c', gc_ignorable_value Nullable;
+    'd', gc_ignorable_value Non_nullable;
+    'e', tagged_integer_or_null;
+    'f', tagged_integer;
+    (* A variant with the constant constructors 0 and 1. *)
+    'g', K.variant ~consts:(ints [0; 1]) ~non_consts:no_tags Non_nullable;
+    (* With the constant constructor 0. *)
+    'h', K.variant ~consts:(ints [0]) ~non_consts:no_tags Non_nullable;
+    (* With the constant constructors 0 and 1 and a block of tag 0. *)
+    ( 'i',
+      K.variant
+        ~consts:(ints [0; 1])
+        ~non_consts:(tags [0, Undetermined])
+        Non_nullable );
+    (* A variant with a block of tag 0. *)
+    'j', block0 Undetermined Non_nullable;
+    (* The same, or null. *)
+    'k', block0 Undetermined Nullable;
+    (* With blocks of tags 0 and 1. *)
+    ( 'l',
+      K.variant ~consts:no_ints
+        ~non_consts:(tags [0, Undetermined; 1, Undetermined])
+        Non_nullable );
+    (* With a block of tag 0 whose field is a tagged integer. *)
+    'm', block0 (fields [tagged_integer]) Non_nullable;
+    (* Whose field is a tagged integer or null. *)
+    'n', block0 (fields [tagged_integer_or_null]) Non_nullable;
+    (* Whose field is any value or null. *)
+    'o', block0 (fields [value Nullable]) Non_nullable;
+    (* Whose field is the constant constructor 0. *)
+    ( 'p',
+      block0
+        (fields [K.variant ~consts:(ints [0]) ~non_consts:no_tags Non_nullable])
+        Non_nullable );
+    (* A variant with no constructors. *)
+    'q', K.variant ~consts:no_ints ~non_consts:no_tags Non_nullable;
+    'r', K.boxed_float;
+    's', K.create Boxed_float Nullable;
+    't', K.boxed_int32;
+    'u', K.float_block ~num_fields:2;
+    'v', K.float_array;
+    'w', K.immediate_array;
+    'x', K.value_array;
+    'y', K.generic_array;
+    'z', K.create Unboxed_float32_array Non_nullable;
+    'A', K.create Unboxed_int64_array Non_nullable;
+    'B', K.naked_float;
+    (* A variant with a block of tag 0 whose field is a naked float. No compiled
+       program has such a kind: the shape of the block says that its fields are
+       values. Its column shows whether [compatible] looks at the kinds of
+       fields. *)
+    'C', block0 (fields [K.naked_float]) Non_nullable ]
+
+let compatible_table =
+  [ "  abcdefghijklmnopqrstuvwxyzABC";
+    "a yy...........................";
+    "b yy...........................";
+    "c yyyy.........................";
+    "d yyyy.........................";
+    "e yyyyyy.......................";
+    "f yyyyyy.......................";
+    "g yy....y......................";
+    "h yy.....y.....................";
+    "i yy......y....................";
+    "j yy.......yy..................";
+    "k yy.......yy..................";
+    "l yy.........y.................";
+    "m yy.......yy.yyy.............y";
+    "n yy.......yy.yyy.............y";
+    "o yy.......yy...y.............y";
+    "p yy.......yy...yy............y";
+    "q yy..............y............";
+    "r yy...............yy..........";
+    "s yy...............yy..........";
+    "t yy.................y.........";
+    "u yy..................y........";
+    "v yy...................y..y....";
+    "w yy....................yyy....";
+    "x yy.....................yy....";
+    "y yy......................y....";
+    "z yy.......................y...";
+    "A yy........................y..";
+    "B ...........................y.";
+    "C yy.......yy...y.............y" ]
+
+let () =
+  let letters = String.of_seq (List.to_seq (List.map fst table_kinds)) in
+  let row (letter, kind) =
+    Printf.sprintf "%c %s" letter
+      (String.concat ""
+         (List.map
+            (fun (_, when_used_at) ->
+              if K.compatible kind ~when_used_at then "y" else ".")
+            table_kinds))
+  in
+  let table = ("  " ^ letters) :: List.map row table_kinds in
+  if not (List.equal String.equal table compatible_table)
+  then (
+    List.iter prerr_endline table;
+    failwith "compatible")

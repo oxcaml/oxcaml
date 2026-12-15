@@ -601,7 +601,10 @@ module With_subkind = struct
     Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:false
       ~may_be_ooh_block:false ~may_be_heap_block:false
 
-  module Non_null_value_subkind = struct
+  (* Temporary: the form in which the subkind of a kind is stored. Later changes
+     make the code that reads a kind use [value_subkind] instead. Removed by
+     "Store the subkind of a Flambda 2 kind as a Scannable.t". *)
+  module Stored_subkind = struct
     type t =
       | Anything
       | Boxed_float32
@@ -636,23 +639,138 @@ module With_subkind = struct
       | Unboxed_vec512_array
       | Unboxed_mask_array
       | Unboxed_product_array
-    (* CR mshinwell: more information could be added to
-       [Unboxed_product_array] *)
 
     and constructor_shape =
       | Undetermined
       | Determined of Block_shape.t * full_kind list
 
-    (* CR vlaviron: only [Value] kinds need [value_subkind] and [nullable]
-       fields. We should switch this to a variant in the future to avoid
-       confusion. *)
     and full_kind =
       { kind : kind;
         value_subkind : t;
         nullable : Nullable.t
       }
+  end
 
-    let rec compatible (t : t) ~(when_used_at : t) =
+  module Non_null_value_subkind = struct
+    type t =
+      | Boxed_float32
+      | Boxed_float
+      | Boxed_int32
+      | Boxed_int64
+      | Boxed_nativeint
+      | Boxed_vec128
+      | Boxed_vec256
+      | Boxed_vec512
+      | Boxed_mask
+      | Variant of { non_consts : constructor_shape Tag.Scannable.Map.t }
+      | Float_block of { num_fields : int }
+      | Float_array
+      | Immediate_array
+      | Value_array
+      | Generic_array
+      | Unboxed_float32_array
+      | Untagged_int_array
+      | Untagged_int8_array
+      | Untagged_int16_array
+      | Unboxed_int32_array
+      | Unboxed_int64_array
+      | Unboxed_nativeint_array
+      | Unboxed_vec128_array
+      | Unboxed_vec256_array
+      | Unboxed_vec512_array
+      | Unboxed_mask_array
+      | Unboxed_product_array
+    (* CR mshinwell: more information could be added to
+       [Unboxed_product_array] *)
+
+    and constructor_shape = Stored_subkind.constructor_shape =
+      | Undetermined
+      | Determined of Block_shape.t * full_kind list
+
+    and value_subkind = (Target_ocaml_int.Set.t, t option) Scannable.t
+
+    (* CR vlaviron: only [Value] kinds need [value_subkind] and [nullable]
+       fields. We should switch this to a variant in the future to avoid
+       confusion. *)
+    and full_kind = Stored_subkind.full_kind =
+      { kind : kind;
+        value_subkind : Stored_subkind.t;
+        nullable : Nullable.t
+      }
+
+    (* Temporary: the subkind that the stored form of a kind stands for. This
+       becomes a field access when the subkind itself is stored. Removed by
+       "Store the subkind of a Flambda 2 kind as a Scannable.t". *)
+    let value_subkind_of_stored
+        ({ kind = _; value_subkind; nullable } : full_kind) : value_subkind =
+      let null =
+        match nullable with Nullable -> true | Non_nullable -> false
+      in
+      let block (shape : t) : value_subkind =
+        { null;
+          tagged_ints = No_tagged_ints;
+          blocks = Blocks { location = Ooh_or_heap; shape = Some shape }
+        }
+      in
+      match value_subkind with
+      | Anything ->
+        { null;
+          tagged_ints = Any_tagged_int;
+          blocks = Blocks { location = Ooh_or_heap; shape = None }
+        }
+      | Tagged_immediate ->
+        { null; tagged_ints = Any_tagged_int; blocks = No_blocks }
+      | Gc_ignorable ->
+        { null;
+          tagged_ints = Any_tagged_int;
+          blocks = Blocks { location = Ooh; shape = None }
+        }
+      | Variant { consts; non_consts } ->
+        { null;
+          tagged_ints =
+            (if Target_ocaml_int.Set.is_empty consts
+             then No_tagged_ints
+             else Tagged_ints consts);
+          blocks =
+            (* Only the tags are looked at. A constructor with a field whose
+               kind has no value still gives [Blocks]. *)
+            (if Tag.Scannable.Map.is_empty non_consts
+             then No_blocks
+             else
+               Blocks
+                 { location = Ooh_or_heap;
+                   shape = Some (Variant { non_consts })
+                 })
+        }
+      | Float_block { num_fields } -> block (Float_block { num_fields })
+      | Boxed_float32 -> block Boxed_float32
+      | Boxed_float -> block Boxed_float
+      | Boxed_int32 -> block Boxed_int32
+      | Boxed_int64 -> block Boxed_int64
+      | Boxed_nativeint -> block Boxed_nativeint
+      | Boxed_vec128 -> block Boxed_vec128
+      | Boxed_vec256 -> block Boxed_vec256
+      | Boxed_vec512 -> block Boxed_vec512
+      | Boxed_mask -> block Boxed_mask
+      | Float_array -> block Float_array
+      | Immediate_array -> block Immediate_array
+      | Value_array -> block Value_array
+      | Generic_array -> block Generic_array
+      | Unboxed_float32_array -> block Unboxed_float32_array
+      | Untagged_int_array -> block Untagged_int_array
+      | Untagged_int8_array -> block Untagged_int8_array
+      | Untagged_int16_array -> block Untagged_int16_array
+      | Unboxed_int32_array -> block Unboxed_int32_array
+      | Unboxed_int64_array -> block Unboxed_int64_array
+      | Unboxed_nativeint_array -> block Unboxed_nativeint_array
+      | Unboxed_vec128_array -> block Unboxed_vec128_array
+      | Unboxed_vec256_array -> block Unboxed_vec256_array
+      | Unboxed_vec512_array -> block Unboxed_vec512_array
+      | Unboxed_mask_array -> block Unboxed_mask_array
+      | Unboxed_product_array -> block Unboxed_product_array
+
+    let rec compatible (t : Stored_subkind.t) ~(when_used_at : Stored_subkind.t)
+        =
       match t, when_used_at with
       (* Simple equality cases: *)
       | Anything, Anything
@@ -758,7 +876,7 @@ module With_subkind = struct
         false
 
     module Syntax = struct
-      type subkind = t
+      type subkind = Stored_subkind.t
 
       type named_class =
         | Any_value
@@ -795,9 +913,9 @@ module With_subkind = struct
     end
 
     module T0 = struct
-      type nonrec t = t
+      type nonrec t = Stored_subkind.t
 
-      let rec print ppf t =
+      let rec print ppf (t : t) =
         let colour = Flambda_colours.subkind in
         match t with
         | Anything -> Format.fprintf ppf "*"
@@ -933,12 +1051,16 @@ module With_subkind = struct
     let print_full_kind = T0.print_full_kind
   end
 
+  module Value_subkind = struct
+    type t =
+      (Target_ocaml_int.Set.t, Non_null_value_subkind.t option) Scannable.t
+  end
+
   type full_kind = Non_null_value_subkind.full_kind
 
   type t = full_kind
 
-  let create (value_subkind : Non_null_value_subkind.t) (nullable : Nullable.t)
-      : t =
+  let create (value_subkind : Stored_subkind.t) (nullable : Nullable.t) : t =
     { kind = value; value_subkind; nullable }
 
   module Syntax = Non_null_value_subkind.Syntax
@@ -947,7 +1069,7 @@ module With_subkind = struct
      It is exact for the classes that the callers pass. Replaced by "Store the
      subkind of a Flambda 2 kind as a Scannable.t". *)
   let of_scannable_class cls =
-    let value_subkind : Non_null_value_subkind.t =
+    let value_subkind : Stored_subkind.t =
       match Syntax.named_class cls with
       | Any_value -> Anything
       | Tagged_int_or_ooh_block -> Gc_ignorable
@@ -1001,6 +1123,15 @@ module With_subkind = struct
          ~when_used_at:when_used_at.value_subkind
 
   let kind (t : t) = t.kind
+
+  let value_subkind (t : t) : Value_subkind.t =
+    match t.kind with
+    | Value -> Non_null_value_subkind.value_subkind_of_stored t
+    | Naked_number _ | Region | Rec_info ->
+      Misc.fatal_errorf "Only a value kind has a value subkind: %a"
+        Non_null_value_subkind.print_full_kind t
+
+  let scannable_class (t : t) = Scannable.to_class (value_subkind t)
 
   let non_null_value_subkind (t : t) = t.value_subkind
 
@@ -1134,7 +1265,7 @@ module With_subkind = struct
     | Naked_mask -> boxed_mask
 
   let rec from_lambda_value_kind (vk : Lambda.value_kind) ~machine_width =
-    let value_subkind : Non_null_value_subkind.t =
+    let value_subkind : Stored_subkind.t =
       match vk.raw_kind with
       | Pgenval -> Anything
       | Pboxedfloatval Boxed_float64 -> Boxed_float

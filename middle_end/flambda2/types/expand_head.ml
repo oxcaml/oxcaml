@@ -842,7 +842,7 @@ and is_useful_head_of_kind_value env (nullable : K.With_subkind.Nullable.t)
       non_null_value_subkind non_null
 
 and is_useful_head_of_kind_value_non_null env
-    (non_null_value_subkind : K.With_subkind.Non_null_value_subkind.t)
+    (non_null_value_subkind : K.With_subkind.Stored_subkind.t)
     (non_null : TG.head_of_kind_value_non_null) =
   match non_null_value_subkind, non_null with
   | ( (Anything | Gc_ignorable),

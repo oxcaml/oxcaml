@@ -569,7 +569,7 @@ let kind_with_subkind =
   in
   recursive_patterns (fun full_kind ->
       let|= shaped_value_syntax =
-        let open K.With_subkind.Non_null_value_subkind in
+        let open K.With_subkind.Stored_subkind in
         let open! K.With_subkind.Syntax in
         let| boxed_float = flag_case "boxed_float" (Block Boxed_float) in
         let| boxed_float32 = flag_case "boxed_float32" (Block Boxed_float32) in

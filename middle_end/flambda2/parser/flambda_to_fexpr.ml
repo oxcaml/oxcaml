@@ -54,8 +54,8 @@ let is_default_kind_with_subkind (k : Flambda_kind.With_subkind.t) =
   Flambda_kind.is_value (Flambda_kind.With_subkind.kind k)
   && not (Flambda_kind.With_subkind.has_useful_subkind_info k)
 
-let rec subkind (k : Flambda_kind.With_subkind.Non_null_value_subkind.t) :
-    Fexpr.subkind =
+let rec subkind (k : Flambda_kind.With_subkind.Stored_subkind.t) : Fexpr.subkind
+    =
   match k with
   | Anything | Tagged_immediate | Gc_ignorable | Variant _ ->
     (* Temporary: [syntax] never puts these constructors in [Block]. They go
