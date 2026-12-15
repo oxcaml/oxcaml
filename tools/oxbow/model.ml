@@ -585,10 +585,10 @@ and Type : sig
 
   and decl =
     { parameter_layouts : Layout.parameter list
-    ; manifest : manifest
+    ; definition : definition
     }
 
-  and manifest =
+  and definition =
     | Abstract of
         { layout : Layout.parameter
         }
@@ -731,42 +731,6 @@ and Type : sig
     | Unit
 end = Type
 
-module Obligation = struct
-  type context =
-    | Enclosing_module of
-        { signature : Type.module_type
-        }
-    | Function_parameter of
-        { ident : Ident.t
-        ; type_ : Type.t option
-        }
-    | Let_binding of
-        { ident : Ident.t
-        ; expr : Expr.t
-        }
-    | Then_branch of
-        { condition : Expr.t
-        }
-    | Else_branch of
-        { condition : Expr.t
-        }
-
-  type unsafe =
-    | Inhabits of
-        { expr : Expr.t
-        ; type_ : Type.t
-        }
-    | Law of
-        { decl : Type.law_decl
-        }
-
-  type t =
-    { name : string
-    ; context : context list
-    ; unsafe_operation : unsafe
-    }
-end
-
 module Focus = struct
   type precondition =
     | Bind of
@@ -781,7 +745,7 @@ module Focus = struct
 
   type t =
     | Precondition of
-        { precondition : precondition
+        { assumption : precondition
         ; after : t
         }
     | Semantic_type_obligation of

@@ -57,7 +57,7 @@ let bit_width_32_or_64_or_native
     : Model.Layout.bit_width_32_or_64_or_native -> Json.t = function
   | Native_bit_width -> Json.String "nativeBitWidth"
   | Platform_independent bit_width ->
-    bit_width_32_or_64 bit_width |> tag "bitWidth" |> tag "platformIndependent"
+    bit_width_32_or_64 bit_width |> tag "platformIndependent"
 
 let value_kind_nullability (nullability : Model.Layout.nullability) : Json.t =
   Json.String
@@ -74,11 +74,11 @@ let rec value_kind ({ non_null; nullability } : Model.Layout.value_kind)
     ]
 
 and non_null_value_kind : Model.Layout.non_null_value_kind -> Json.t = function
-  | Array kind -> array_kind kind |> tag "kind" |> tag "array"
+  | Array kind -> array_kind kind |> tag "array"
   | Boxed_float { bit_width } ->
-    bit_width_32_or_64 bit_width |> tag "bitWidth" |> tag "boxedFloat"
+    bit_width_32_or_64 bit_width |> tag "boxedFloat"
   | Boxed_int { bit_width } ->
-    bit_width_32_or_64_or_native bit_width |> tag "bitWidth" |> tag "boxedInt"
+    bit_width_32_or_64_or_native bit_width |> tag "boxedInt"
   | General_value -> Json.String "generalValue"
   | Immediate -> Json.String "immediate"
   | Variant { blocks; immediates } ->
@@ -103,15 +103,15 @@ and block_constructor_shape
     : Model.Layout.block_constructor_shape -> Json.t = function
   | Undetermined -> Json.String "undetermined"
   | Uniform value_kinds ->
-    value_kinds |> array value_kind |> tag "valueKinds" |> tag "uniform"
+    array value_kind value_kinds |> tag "uniform"
 
 let expr_layout : Model.Layout.t -> Json.t = function
   | Top -> Json.String "top"
-  | Value { value_kind = v } -> value_kind v |> tag "valueKind" |> tag "value"
+  | Value { value_kind = v } -> value_kind v |> tag "value"
   | Void -> Json.String "void"
 
 let parameter_layout : Model.Layout.parameter -> Json.t = function
-  | Fixed_layout layout -> expr_layout layout |> tag "layout" |> tag "fixedLayout"
+  | Fixed_layout layout -> expr_layout layout |> tag "fixedLayout"
   | Layout_polymorphic -> Json.String "layoutPolymorphic"
 
 let predef : Model.Type.predef -> Json.t = function
@@ -186,12 +186,8 @@ let rec module_path : Model.module_path -> Json.t = function
     Json.Object
       [ "functor", module_path functor_; "argument", module_path argument ]
     |> tag "apply"
-  | Compilation_unit { name } ->
-    global_module_name name
-    |> tag "name"
-    |> tag "compilationUnit"
-  | In_context { de_bruijn } ->
-    Json.int de_bruijn |> tag "deBruijn" |> tag "inContext"
+  | Compilation_unit { name } -> global_module_name name |> tag "compilationUnit"
+  | In_context { de_bruijn } -> Json.int de_bruijn |> tag "inContext"
   | Submodule { within; index } ->
     Json.Object [ "within", module_path within; "index", Json.int index ]
     |> tag "submodule"
@@ -237,7 +233,7 @@ let rec expr : Model.Expr.t -> Json.t = function
       ; "body", expr body
       ]
     |> tag "function"
-  | In_context { ident = id } -> ident id |> tag "ident" |> tag "inContext"
+  | In_context { ident = id } -> ident id |> tag "inContext"
   | Let_binding { bound; body } ->
     Json.Object
       [ "bound", expr_bound bound
@@ -256,11 +252,9 @@ let rec expr : Model.Expr.t -> Json.t = function
       ; "body", expr body
       ]
     |> tag "mutableLet"
-  | Mutable_var { de_bruijn } ->
-    Json.int de_bruijn |> tag "deBruijn" |> tag "mutableVar"
-  | Predef_exception { name } ->
-    string name |> tag "name" |> tag "predefException"
-  | Primitive p -> primitive p |> tag "primitive" |> tag "primitive"
+  | Mutable_var { de_bruijn } -> Json.int de_bruijn |> tag "mutableVar"
+  | Predef_exception { name } -> string name |> tag "predefException"
+  | Primitive p -> primitive p |> tag "primitive"
   | Static_catch { body; parameters; handler } ->
     Json.Object
       [ "body", expr body
@@ -272,7 +266,7 @@ let rec expr : Model.Expr.t -> Json.t = function
     Json.Object [ "label", Json.int label; "args", array expr args ]
     |> tag "staticRaise"
   | Scalar_operation operation ->
-    scalar_operation operation |> tag "operation" |> tag "scalarOperation"
+    scalar_operation operation |> tag "scalarOperation"
   | Send { kind; method_; obj; args } ->
     Json.Object
       [ ( "kind"
@@ -303,13 +297,11 @@ let rec expr : Model.Expr.t -> Json.t = function
       ; "failAction", option expr failaction
       ]
     |> tag "switch"
-  | Value v ->
-    value v |> tag "value" |> tag "val"
+  | Value v -> value v |> tag "val"
   | Try_with { body; handler } ->
     Json.Object [ "body", expr body; "handler", expr handler ]
     |> tag "tryWith"
-  | Var { de_bruijn } ->
-    Json.int de_bruijn |> tag "deBruijn" |> tag "var"
+  | Var { de_bruijn } -> Json.int de_bruijn |> tag "var"
   | While { condition; body } ->
     Json.Object [ "condition", expr condition; "body", expr body ]
     |> tag "whileLoop"
@@ -322,15 +314,9 @@ and value : Model.Value.t -> Json.t = function
       | { tag = i; contents } ->
         let contents =
           begin match contents with
-          | Values { values } ->
-            array value values
-            |> tag "fields"
-            |> tag "values"
-          | Bytes { bytes } ->
-            array Json.int bytes
-            |> tag "data"
-            |> tag "bytes"
-          | Closure { body } -> expr body |> tag "body" |> tag "closure"
+          | Values { values } -> array value values |> tag "values"
+          | Bytes { bytes } -> array Json.int bytes |> tag "bytes"
+          | Closure { body } -> expr body |> tag "closure"
           | Custom { operations; payload } ->
             Json.Object
               [ ( "operations"
@@ -348,15 +334,12 @@ and value : Model.Value.t -> Json.t = function
           ; "contents", contents
           ]
       end
-      |> tag "block"
       |> tag "noMutableFields"
     end
-    |> tag "indirection"
     |> tag "block"
   | Immediate { bits_above_lsb } ->
     Json.int bits_above_lsb
     |> tag "bitsAboveLsb"
-    |> tag "imm"
     |> tag "immediate"
   | Null -> Json.String "null"
 
@@ -436,8 +419,8 @@ and scalar_operation : Model.Expr.Scalar_operation.t -> Json.t = function
     |> tag "floatBinary"
 
 and width : Model.Expr.Scalar_operation.Width.t -> Json.t = function
-  | Integral w -> integral_width w |> tag "width" |> tag "integral"
-  | Floating w -> float_width w |> tag "width" |> tag "floating"
+  | Integral w -> integral_width w |> tag "integral"
+  | Floating w -> float_width w |> tag "floating"
 
 and float_width : Model.Expr.Scalar_operation.Float_width.t -> Json.t =
   function
@@ -461,7 +444,6 @@ and float_binary : Model.Expr.Scalar_operation.Float_binary.t -> Json.t =
     | Sub -> Json.String "subtract"
     end
     |> tag "arithmetic"
-    |> tag "arithmetic"
   | Comparison comparison ->
     begin match comparison with
     | Eq -> Json.String "equal"
@@ -475,7 +457,6 @@ and float_binary : Model.Expr.Scalar_operation.Float_binary.t -> Json.t =
     | Ge -> Json.String "greaterEqual"
     | Not_ge -> Json.String "notGreaterEqual"
     end
-    |> tag "comparison"
     |> tag "comparison"
   | Three_way_compare -> Json.String "threeWayCompare"
 
@@ -506,16 +487,11 @@ and binary_scalar_operation
     : Model.Expr.Scalar_operation.Binary.t -> Json.t =
   function
   | Integral operation ->
-    integral_binary_scalar_operation operation
-    |> tag "integral"
-    |> tag "integral"
-  | Shift operation -> shift operation |> tag "shift" |> tag "shift"
+    integral_binary_scalar_operation operation |> tag "integral"
+  | Shift operation -> shift operation |> tag "shift"
   | Integer_comparison comparison ->
-    integer_comparison comparison
-    |> tag "integerComparison"
-    |> tag "integerComparison"
-  | Three_way_compare s ->
-    signedness_json s |> tag "signedness" |> tag "threeWayCompare"
+    integer_comparison comparison |> tag "integerComparison"
+  | Three_way_compare s -> signedness_json s |> tag "threeWayCompare"
 
 and signedness_json
     : Model.Expr.Scalar_operation.Binary.Integral.signedness -> Json.t =
@@ -568,10 +544,10 @@ and integer_comparison
 
 and primitive : Model.Expr.Primitive.t -> Json.t = function
   | Array_get { bounds_checked } ->
-    bool bounds_checked |> tag "boundsChecked" |> tag "arrayGet"
+    bool bounds_checked |> tag "arrayGet"
   | Array_length -> Json.String "arrayLength"
   | Array_set { bounds_checked } ->
-    bool bounds_checked |> tag "boundsChecked" |> tag "arraySet"
+    bool bounds_checked |> tag "arraySet"
   | Atomic_add_field -> Json.String "atomicAddField"
   | Atomic_compare_exchange_field -> Json.String "atomicCompareExchangeField"
   | Atomic_compare_set_field -> Json.String "atomicCompareSetField"
@@ -584,7 +560,7 @@ and primitive : Model.Expr.Primitive.t -> Json.t = function
   | Atomic_set_field -> Json.String "atomicSetField"
   | Atomic_sub_field -> Json.String "atomicSubField"
   | Bigarray_dim { dimension } ->
-    Json.int dimension |> tag "dimension" |> tag "bigarrayDim"
+    Json.int dimension |> tag "bigarrayDim"
   | Bigarray_get { bounds_checked; dimensions } ->
     Json.Object
       [ "boundsChecked", bool bounds_checked
@@ -598,11 +574,11 @@ and primitive : Model.Expr.Primitive.t -> Json.t = function
       ]
     |> tag "bigarraySet"
   | Bytes_get { bounds_checked } ->
-    bool bounds_checked |> tag "boundsChecked" |> tag "bytesGet"
+    bool bounds_checked |> tag "bytesGet"
   | Bytes_length -> Json.String "bytesLength"
   | Bytes_set { bounds_checked } ->
-    bool bounds_checked |> tag "boundsChecked" |> tag "bytesSet"
-  | C_call { name } -> string name |> tag "name" |> tag "cCall"
+    bool bounds_checked |> tag "bytesSet"
+  | C_call { name } -> string name |> tag "cCall"
   | Compile_time_constant { constant } ->
     begin match constant with
     | Big_endian -> Json.String "bigEndian"
@@ -616,7 +592,6 @@ and primitive : Model.Expr.Primitive.t -> Json.t = function
     | Arch_amd64 -> Json.String "archAmd64"
     | Arch_arm64 -> Json.String "archArm64"
     end
-    |> tag "constant"
     |> tag "compileTimeConstant"
   | Continue -> Json.String "continue"
   | Cpu_relax -> Json.String "cpuRelax"
@@ -625,8 +600,8 @@ and primitive : Model.Expr.Primitive.t -> Json.t = function
   | Dls_get -> Json.String "dlsGet"
   | Domain_index -> Json.String "domainIndex"
   | Duplicate_array { mutability = m } ->
-    mutability m |> tag "mutability" |> tag "duplicateArray"
-  | Float_field { index } -> Json.int index |> tag "index" |> tag "floatField"
+    mutability m |> tag "duplicateArray"
+  | Float_field { index } -> Json.int index |> tag "floatField"
   | Get_idx -> Json.String "getIdx"
   | Ignore -> Json.String "ignore"
   | Is_int -> Json.String "isInt"
@@ -642,7 +617,7 @@ and primitive : Model.Expr.Primitive.t -> Json.t = function
       ]
     |> tag "load"
   | Make_array { mutability = m } ->
-    mutability m |> tag "mutability" |> tag "makeArray"
+    mutability m |> tag "makeArray"
   | Make_block { mutability = m; n_fields; tag = t } ->
     Json.Object
       [ ( "mutability"
@@ -657,28 +632,27 @@ and primitive : Model.Expr.Primitive.t -> Json.t = function
       ]
     |> tag "makeBlock"
   | Make_float_block { mutability = m } ->
-    mutability m |> tag "mutability" |> tag "makeFloatBlock"
+    mutability m |> tag "makeFloatBlock"
   | Make_lazy_block { tag = lazy_block_tag } ->
     begin match lazy_block_tag with
     | Lazy -> Json.String "lazy"
     | Forward -> Json.String "forward"
     end
-    |> tag "tag"
     |> tag "makeLazyBlock"
   | Mutable_field { index } ->
-    Json.int index |> tag "index" |> tag "mutableField"
+    Json.int index |> tag "mutableField"
   | Not -> Json.String "not"
   | Obj_dup -> Json.String "objDup"
-  | Offset_ref { delta } -> Json.int delta |> tag "delta" |> tag "offsetRef"
+  | Offset_ref { delta } -> Json.int delta |> tag "offsetRef"
   | Perform -> Json.String "perform"
   | Physical_equality -> Json.String "physicalEquality"
   | Poll -> Json.String "poll"
   | Raise -> Json.String "raise"
   | Reperform -> Json.String "reperform"
-  | Set_field { index } -> Json.int index |> tag "index" |> tag "setField"
+  | Set_field { index } -> Json.int index |> tag "setField"
   | Set_field_computed -> Json.String "setFieldComputed"
   | Set_float_field { index } ->
-    Json.int index |> tag "index" |> tag "setFloatField"
+    Json.int index |> tag "setFloatField"
   | Set_idx -> Json.String "setIdx"
   | Store { container; bits; argument; bounds_checked } ->
     Json.Object
@@ -689,7 +663,7 @@ and primitive : Model.Expr.Primitive.t -> Json.t = function
       ]
     |> tag "store"
   | String_get { bounds_checked } ->
-    bool bounds_checked |> tag "boundsChecked" |> tag "stringGet"
+    bool bounds_checked |> tag "stringGet"
   | String_length -> Json.String "stringLength"
   | Thread_self_id -> Json.String "threadSelfId"
   | Tls_get -> Json.String "tlsGet"
@@ -706,7 +680,7 @@ and type_constr : Model.Type.constr -> Json.t = function
   | In_module { within; index } ->
     Json.Object [ "within", module_path within; "index", Json.int index ]
     |> tag "inModule"
-  | Predef p -> predef p |> tag "predef" |> tag "predef"
+  | Predef p -> predef p |> tag "predef"
 
 and module_type : Model.Type.module_type -> Json.t = function
   | Signature { absent; present } ->
@@ -725,17 +699,17 @@ and module_type : Model.Type.module_type -> Json.t = function
 and functor_parameter : Model.Type.functor_parameter -> Json.t = function
   | Generative -> Json.String "generative"
   | Applicative parameter ->
-    module_type parameter |> tag "parameter" |> tag "applicative"
+    module_type parameter |> tag "applicative"
 
-and type_decl ({ manifest; parameter_layouts } : Model.Type.decl) : Json.t =
+and type_decl ({ definition; parameter_layouts } : Model.Type.decl) : Json.t =
   Json.Object
-    [ "manifest", type_manifest manifest
+    [ "definition", type_definition definition
     ; "params", array parameter_layout parameter_layouts
     ]
 
-and type_manifest : Model.Type.manifest -> Json.t = function
+and type_definition : Model.Type.definition -> Json.t = function
   | Abstract { layout } ->
-    parameter_layout layout |> tag "layout" |> tag "abstract"
+    parameter_layout layout |> tag "abstract"
   | Variant { layout; n_constants; block_fields } ->
     Json.Object
       [ "layout", parameter_layout layout
@@ -744,7 +718,7 @@ and type_manifest : Model.Type.manifest -> Json.t = function
       ]
     |> tag "variant"
   | Manifest { definition } ->
-    type_expr definition |> tag "definition" |> tag "manifest"
+    type_expr definition |> tag "manifest"
 
 and law_flag : Asttypes.law_flag -> Json.t = function
   | Testable -> Json.String "testable"
@@ -773,15 +747,15 @@ and law_clause ({ type_of_lhs_and_rhs; lhs; rhs } : Model.Type.law_clause)
 
 and module_item_absent_at_runtime
     : Model.Type.module_item_absent_at_runtime -> Json.t = function
-  | Type decl -> type_decl decl |> tag "decl" |> tag "typeDecl"
-  | Law decl -> law decl |> tag "decl" |> tag "law"
+  | Type decl -> type_decl decl |> tag "typeDecl"
+  | Law decl -> law decl |> tag "law"
   | Erased -> Json.String "erased"
 
 and module_item_present_at_runtime
     : Model.Type.module_item_present_at_runtime -> Json.t = function
   | Type_extension -> Json.String "typeExtension"
-  | Module m -> module_type m |> tag "moduleType" |> tag "mod"
-  | Val v -> type_expr v |> tag "valType" |> tag "val"
+  | Module m -> module_type m |> tag "mod"
+  | Val v -> type_expr v |> tag "val"
 
 and type_expr : Model.Type.t -> Json.t = function
   | Arrow { domain; codomain } ->
@@ -797,7 +771,7 @@ and type_expr : Model.Type.t -> Json.t = function
       ]
     |> tag "constr"
   | First_class_module { signature } ->
-    module_type signature |> tag "signature" |> tag "firstClassModule"
+    module_type signature |> tag "firstClassModule"
   | Object { method_names; method_types; rest } ->
     Json.Object
       [ "methodNames", array string method_names
@@ -812,40 +786,11 @@ and type_expr : Model.Type.t -> Json.t = function
       ]
     |> tag "poly"
   | Product { components } ->
-    array type_expr components |> tag "components" |> tag "product"
-  | Quote { body } -> type_expr body |> tag "body" |> tag "quote"
-  | Type_var { de_bruijn } -> Json.int de_bruijn |> tag "deBruijn" |> tag "var"
-
-let context : Model.Obligation.context -> Json.t = function
-  | Enclosing_module { signature } ->
-    module_type signature |> tag "signature" |> tag "enclosingModule"
-  | Function_parameter { ident = id; type_ } ->
-    Json.Object [ "ident", ident id; "type", option type_expr type_ ]
-    |> tag "functionParameter"
-  | Let_binding { ident = id; expr = e } ->
-    Json.Object [ "ident", ident id; "expr", expr e ] |> tag "letBinding"
-  | Then_branch { condition } ->
-    expr condition |> tag "condition" |> tag "thenBranch"
-  | Else_branch { condition } ->
-    expr condition |> tag "condition" |> tag "elseBranch"
-
-let unsafe : Model.Obligation.unsafe -> Json.t = function
-  | Inhabits { expr = e; type_ } ->
-    Json.Object [ "expr", expr e; "type", type_expr type_ ] |> tag "inhabits"
-  | Law { decl } -> law decl |> tag "decl" |> tag "law"
-
-let obligation
-    ({ name; context = c; unsafe_operation } : Model.Obligation.t)
-    : Json.t =
-  Json.Object
-    [ "name", string name
-    ; "context", array context c
-    ; "unsafeOperation", unsafe unsafe_operation
-    ]
+    array type_expr components |> tag "product"
+  | Quote { body } -> type_expr body |> tag "quote"
+  | Type_var { de_bruijn } -> Json.int de_bruijn |> tag "var"
 
 let intf = module_type
-
-let impl = array obligation
 
 let precondition : Model.Focus.precondition -> Json.t = function
   | Bind { ident = id; semantic_type; definition } ->
@@ -860,8 +805,8 @@ let precondition : Model.Focus.precondition -> Json.t = function
     |> tag "evaluatedTo"
 
 let rec focus : Model.Focus.t -> Json.t = function
-  | Precondition { precondition = p; after } ->
-    Json.Object [ "precondition", precondition p; "after", focus after ]
+  | Precondition { assumption; after } ->
+    Json.Object [ "assumption", precondition assumption; "after", focus after ]
     |> tag "precondition"
   | Semantic_type_obligation { expr = e; semantic_type } ->
     Json.Object [ "expr", expr e; "semanticType", type_expr semantic_type ]

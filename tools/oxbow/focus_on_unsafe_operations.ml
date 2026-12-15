@@ -27,7 +27,7 @@ let walk
        List.fold_left
          (fun after (ident, signature) ->
             Model.Focus.Precondition
-              { precondition =
+              { assumption =
                   Model.Focus.Bind
                     { ident
                     ; semantic_type =

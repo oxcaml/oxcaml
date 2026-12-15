@@ -462,7 +462,7 @@ let rec module_path
 let spec_constant : Spec.constant -> Model.Value.t = function
   | Const_int bits_above_lsb -> Immediate { bits_above_lsb }
 
-let variant_manifest id (decl : Types.type_declaration) layout ~field_type =
+let variant_definition id (decl : Types.type_declaration) layout ~field_type =
   let constructor (_, (c : Data_types.constructor_description)) =
     match c with
     | { cstr_generalized = false; cstr_inlined = None; cstr_args = [];
@@ -1207,18 +1207,18 @@ and type_decl
     : Model.Type.decl =
   let type_context = { type_context with type_variables = decl.type_params } in
   let field_type = val_type ~type_context in
-  let manifest : Model.Type.manifest =
+  let definition : Model.Type.definition =
     match decl.type_private, decl.type_manifest with
     | Public, Some definition -> Manifest { definition = field_type definition }
     | Public, None | Private, _ ->
       let t = Ctype.newconstr (Pident id) decl.type_params in
       let layout = layout_of_jkind ~env:type_context.env decl.type_jkind t in
-      begin match variant_manifest id decl layout ~field_type with
+      begin match variant_definition id decl layout ~field_type with
       | Some variant -> variant
       | None -> Abstract { layout }
       end
   in
-  { manifest
+  { definition
   ; parameter_layouts =
       List.map (layout_of_type_parameter ~env:type_context.env) decl.type_params
   }
