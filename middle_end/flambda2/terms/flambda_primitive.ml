@@ -599,7 +599,9 @@ module Block_access_kind = struct
       K.With_subkind.any_value
     | Values { field_kind = Gc_ignorable_value; _ }
     | Mixed { field_kind = Value_prefix Gc_ignorable_value; _ } ->
-      K.With_subkind.create K.value Gc_ignorable Nullable
+      K.With_subkind.of_scannable_class
+        (Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:true
+           ~may_be_ooh_block:true ~may_be_heap_block:false)
     | Values { field_kind = Immediate; _ }
     | Mixed { field_kind = Value_prefix Immediate; _ } ->
       K.With_subkind.tagged_immediate

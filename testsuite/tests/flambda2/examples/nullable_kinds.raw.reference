@@ -2,6 +2,7 @@ let code f_0 deleted in
 let code g_1 deleted in
 let code h_2 deleted in
 let code kinds_3 deleted in
+let code offsets_4 deleted in
 let code loopify(never) size(11) newer_version_of(f_0)
       f_0_1 (x : imm tagged?)
         my_closure &my_alloc_region my_depth
@@ -33,11 +34,29 @@ let code loopify(never) size(1) newer_version_of(kinds_3)
          b,
          c : float boxed?,
          d : [ 0 |1 ]?,
-         e : [ 0 | 0 of val? * imm tagged ])
+         e : [ 0 | 0 of val? * imm tagged ],
+         f : gc_ignorable?,
+         g : imm tagged?,
+         h : imm tagged,
+         i : [ ],
+         j : [ ]?)
         my_closure &my_alloc_region my_depth
         : float boxed? =
   goto ret (c)
 in
 let $kinds = closure kinds_3_1 @kinds &toplevel in
-let $. = Block 0 ($f, $g, $h, $kinds) in
+let code loopify(never) size(6) newer_version_of(offsets_4)
+      offsets_4_1 (x, i : imm)
+        my_closure &my_alloc_region my_depth
+        : val? * imm tagged? * gc_ignorable? * float boxed? * val? =
+  let a = %read_offset.kind[value, or_null] (x, i) in
+  let b = %read_offset.kind[tagged_imm, or_null] (x, i) in
+  let c = %read_offset.kind[`gc_ignorable`, or_null] (x, i) in
+  let d = %read_offset.kind[boxed_float, or_null] (x, i) in
+  let e = %read_offset.kind[[`0`], [[`0`]], or_null] (x, i) in
+  let u = %write_offset.into_block.kind[tagged_imm] (x, i, 0) in
+  goto ret (a, b, c, d, e)
+in
+let $offsets = closure offsets_4_1 @offsets &toplevel in
+let $. = Block 0 ($f, $g, $h, $kinds, $offsets) in
 goto ret ($.)
