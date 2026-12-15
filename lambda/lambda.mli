@@ -609,40 +609,34 @@ and array_index_kind =
   | Ptagged_int_index
   | Punboxed_or_untagged_integer_index of unboxed_or_untagged_integer
 
-(** [Nullable] value kinds allow the special Null value in addition to the
-    values of its underlying type. [Non_nullable] only allows values of the
-    underlying type. *)
-and nullable =
-  | Nullable
-  | Non_nullable
+(** The values that an expression may have: whether it may be null, which
+    tagged integers it may be, and whether the GC manages its blocks and what
+    shape they have, or [None] if their shape is not known. [Tagged_ints] holds
+    the integers themselves, each of them once. For a variant type they are
+    the numbers of its constant constructors. Their order does not matter.
 
-and value_kind =
-  { raw_kind : value_kind_non_null;
-    nullable : nullable;
-  }
+    [variant_value_kind] gives a variant type with constant constructors
+    [consts] and non-constant constructors [non_consts] the kind with
+    [tagged_ints = Tagged_ints consts] if [consts] is not empty, and
+    [blocks = Blocks { shape = Some (Pconstructors non_consts); _ }] if
+    [non_consts] is not empty. The kind that [Typeopt] computes for a variant
+    type can be less precise: it has every tagged integer if all the
+    constructors are constant. *)
+and value_kind = (int list, value_shape option) Scannable.t
 
-and value_kind_non_null =
-  | Pgenval
-  | Pintval
-  | Pgcignorableval
-      (** A value that the GC need not scan, but that is not known to be
-          immediate: it may be a pointer to a block outside the OCaml heap. *)
+(** The known shape of a block. *)
+and value_shape =
   | Pboxedfloatval of boxed_float
   | Pboxedintval of boxed_integer
-  | Pvariant of {
-      consts : int list;
-      non_consts : (int * constructor_shape) list;
-      (** [Typeopt] gives a variant type whose constructors are all constant
-          the kind [Pintval], so it builds a [Pvariant] only with a non-empty
-          [non_consts].  This causes a small loss of precision but it is not
-          expected to be significant.  A kind that is built elsewhere, such as
-          [layout_bool], may have an empty [non_consts].  The two lists must
-          not both be empty.
+  | Pconstructors of (int * constructor_shape) list
+      (** A block with one of these tags, and the corresponding fields. The
+          list is not empty: a variant with no non-constant constructor has
+          [blocks = No_blocks]. [variant_value_kind] takes a list that may be
+          empty.
 
-          A float record is the [Pvariant] with no [consts] and a single
-          constructor of tag [Obj.double_array_tag].  No other [Pvariant] may
-          have a constructor with this tag. *)
-    }
+          A float record is the kind with no tagged integers and a single
+          constructor of tag [Obj.double_array_tag]. No other kind may have a
+          constructor with this tag. *)
   | Parrayval of array_kind
   | Pboxedvectorval of boxed_vector
   | Pboxedmaskval
@@ -791,6 +785,21 @@ val equal_value_kind : value_kind -> value_kind -> bool
 val equal_record_representation_up_to_value_kinds :
   record_representation -> record_representation -> bool
 
+(** An upper bound of two kinds. It is not always the least one.
+    - Two kinds that differ only in whether they may be null and in whether
+      the GC manages their blocks keep their tagged integers and their shape.
+      For example, the join of a boxed float and a boxed float or null is a
+      boxed float or null.
+    - Two variants keep their constructors, unless a float record would then
+      stand next to another constructor. A variant here is a kind whose tagged
+      integers are listed or absent, and whose blocks are absent or have
+      constructors.
+    - Two kinds that have every tagged integer and no known block shape keep
+      their class.
+    - Every other join is any value, with null if either kind may be null. For
+      example, the join of the tagged integers and the blocks that the GC
+      manages, of unknown shape, is any value other than null: it also has the
+      blocks that the GC does not manage. *)
 val join_value_kind : value_kind -> value_kind -> value_kind
 
 (** Join of two layouts, must be of the same kind. *)
@@ -825,26 +834,17 @@ val scannable_class_of_immediate_or_pointer :
 (** Any value, including null, with no known block shape. *)
 val generic_value : value_kind
 
-(** The smallest kind without a known block shape that has every value of the
-    class. It may be null exactly if the class may be. It can have values that
-    the class does not have: for example, the kind of a class of blocks also
-    has the tagged integers. *)
+(** The values of a class, with no known block shape. *)
 val value_kind_of_scannable_class : Scannable.Class.t -> value_kind
 
 (** The class of the values of a kind, forgetting any block shape. *)
 val scannable_class_of_value_kind : value_kind -> Scannable.Class.t
 
-(** A block of the given shape, whether or not the GC manages it. The
-    argument must be the shape of a block: not [Pgenval], [Pintval],
-    [Pgcignorableval] or a [Pvariant] with constant constructors. This is not
-    checked. *)
-val block_value_kind : value_kind_non_null -> value_kind
+(** A block of the given shape, whether or not the GC manages it. *)
+val block_value_kind : value_shape -> value_kind
 
-(** The values of a variant type with these constructors. The kind is never
-    null. The lists follow the rules of [Pvariant]: [non_consts] may be empty,
-    but not both lists. The conversion to Flambda 2 stops with a fatal error on
-    two empty lists. With [~consts:[]], this is the kind that
-    [block_value_kind (Pvariant { consts = []; non_consts })] gives. *)
+(** The values of a variant type with these constructors. With two empty
+    lists, the kind has no values. *)
 val variant_value_kind :
   consts:int list -> non_consts:(int * constructor_shape) list -> value_kind
 

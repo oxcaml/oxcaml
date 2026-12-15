@@ -1357,56 +1357,28 @@ module With_subkind = struct
     | Naked_vec512 -> boxed_vec512
     | Naked_mask -> boxed_mask
 
-  (* Temporary: what [Lambda.value_kind] is once it is a [Scannable.t]. The
-     shape of a block is the [raw_kind] itself. Removed by "Represent
-     Lambda.value_kind as a Scannable.t". *)
-  let scannable_of_lambda_value_kind
-      ({ raw_kind; nullable } : Lambda.value_kind) :
-      (int list, Lambda.value_kind_non_null option) Scannable.t =
-    let null = match nullable with Nullable -> true | Non_nullable -> false in
-    let any_value : _ Scannable.t =
-      { null;
-        tagged_ints = Any_tagged_int;
-        blocks = Blocks { location = Ooh_or_heap; shape = None }
-      }
-    in
-    match[@warning "-fragile-match"] raw_kind with
-    | Pgenval -> any_value
-    | Pintval -> { any_value with blocks = No_blocks }
-    | Pgcignorableval ->
-      { any_value with blocks = Blocks { location = Ooh; shape = None } }
-    | Pvariant { consts = []; non_consts = [] } ->
-      Misc.fatal_error "[Pvariant] with no constructors at all"
-    | Pvariant
-        { consts = []; non_consts = [(tag, Constructor_shape_undetermined)] }
-      when tag = Obj.double_array_tag ->
-      any_value
-    | Pvariant { consts = _ :: _; non_consts = [(tag, _)] }
-      when tag = Obj.double_array_tag ->
-      (* A float record has no constant constructors. *)
-      Misc.fatal_errorf "Non-scannable tag %d in [Pvariant]" tag
-    | Pvariant { consts; non_consts } ->
-      { null;
-        tagged_ints =
-          (match consts with
-          | [] -> No_tagged_ints
-          | _ :: _ -> Tagged_ints consts);
-        blocks =
-          (match non_consts with
-          | [] -> No_blocks
-          | _ :: _ -> Blocks { location = Ooh_or_heap; shape = Some raw_kind })
-      }
-    | Pboxedfloatval _ | Pboxedintval _ | Parrayval _ | Pboxedvectorval _
-    | Pboxedmaskval ->
-      { null;
-        tagged_ints = No_tagged_ints;
-        blocks = Blocks { location = Ooh_or_heap; shape = Some raw_kind }
-      }
-
   let rec from_lambda_value_kind (vk : Lambda.value_kind) ~machine_width =
+    (* Temporary: a float record whose number of fields is not known converts to
+       the kind of any value. Removed by "Restrict the kind of a value stored
+       through an index, and give float records of unknown length a block kind";
+       such a record is then a block of unknown shape. *)
+    let vk : Lambda.value_kind =
+      match[@warning "-fragile-match"] vk with
+      | { tagged_ints = No_tagged_ints;
+          blocks =
+            Blocks
+              { shape =
+                  Some (Pconstructors [(tag, Constructor_shape_undetermined)]);
+                location = _
+              };
+          null
+        }
+        when tag = Obj.double_array_tag ->
+        { Lambda.generic_value with null }
+      | _ -> vk
+    in
     of_value_subkind
-      (Scannable.map
-         (scannable_of_lambda_value_kind vk)
+      (Scannable.map vk
          ~ints:(fun consts ->
            Target_ocaml_int.Set.of_list
              (List.map
@@ -1416,8 +1388,8 @@ module With_subkind = struct
            Option.bind shape (from_lambda_value_shape ~machine_width)))
 
   (* [None] if nothing is known about the shape. *)
-  and from_lambda_value_shape (shape : Lambda.value_kind_non_null)
-      ~machine_width : Non_null_value_subkind.t option =
+  and from_lambda_value_shape (shape : Lambda.value_shape) ~machine_width :
+      Non_null_value_subkind.t option =
     match shape with
     | Pboxedfloatval Boxed_float64 -> Some Boxed_float
     | Pboxedfloatval Boxed_float32 -> Some Boxed_float32
@@ -1428,11 +1400,7 @@ module With_subkind = struct
     | Pboxedvectorval Boxed_vec256 -> Some Boxed_vec256
     | Pboxedvectorval Boxed_vec512 -> Some Boxed_vec512
     | Pboxedmaskval -> Some Boxed_mask
-    (* Temporary: the present Lambda type also has kinds that are not the shape
-       of a block. Removed by "Represent Lambda.value_kind as a Scannable.t". *)
-    | Pgenval | Pintval | Pgcignorableval ->
-      Misc.fatal_error "Not the shape of a block"
-    | Pvariant { consts = _; non_consts } -> (
+    | Pconstructors non_consts -> (
       match non_consts with
       | [(tag, shape)] when tag = Obj.double_array_tag -> (
         (* If we have [Obj.double_array_tag] here, this is always an all-float
@@ -1504,7 +1472,7 @@ module With_subkind = struct
                 in
                 Tag.Scannable.Map.add tag shape_and_fields non_consts
               | None ->
-                Misc.fatal_errorf "Non-scannable tag %d in [Pvariant]" tag)
+                Misc.fatal_errorf "Non-scannable tag %d in [Pconstructors]" tag)
             Tag.Scannable.Map.empty non_consts
         in
         Some (Variant { non_consts }))

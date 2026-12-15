@@ -2008,10 +2008,13 @@ and transl_tupled_function
         let tuple_value_kinds arg_layout =
           match arg_layout with
           | Pvalue {
-              nullable = Non_nullable;
-              raw_kind =
-                Pvariant { consts = [];
-                           non_consts = [0, Constructor_shape_uniform kinds] }
+              null = false;
+              tagged_ints = No_tagged_ints;
+              blocks =
+                Blocks {
+                  shape =
+                    Some (Pconstructors [0, Constructor_shape_uniform kinds]);
+                  location = _ }
             } ->
               (* CR layouts-mixed-tuplify: we should support the
                  [Constructor_mixed] case, once the backend supports this

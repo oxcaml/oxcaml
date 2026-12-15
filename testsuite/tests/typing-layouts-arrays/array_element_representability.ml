@@ -7,7 +7,7 @@
 (* Tests for arrays whose element type is not known to be representable
    (e.g. because it has layout [any] or an abstract kind). Values of such
    arrays can be passed around: [Typeopt.value_kind] only uses the element's
-   array kind as a refinement, and falls back to [Pgenval] when the element
+   array kind as a refinement, and falls back to any value when the element
    has no representable layout. But anything that needs the element's array
    kind, such as specializing an array primitive, must reject them. See
    [Typeopt.type_layout_and_make_representable]. *)

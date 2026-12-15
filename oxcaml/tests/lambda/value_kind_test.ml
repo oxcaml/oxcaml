@@ -4,13 +4,14 @@
    store through an index gives a value of that kind in native code. The
    expected output is in [value_kind_test.expected].
 
-   Kinds are built with the helpers of [Lambda] only, so this file does not
-   depend on how kinds are represented, except for [or_null]. *)
+   Most kinds are built with the helpers of [Lambda] only, and so do not depend
+   on how kinds are represented. The exceptions are [or_null] and the kinds that
+   only the record can express, at the end of the table. *)
 
 module K = Flambda2_kinds.Flambda_kind.With_subkind
 
 let or_null (kind : Lambda.value_kind) : Lambda.value_kind =
-  { kind with nullable = Nullable }
+  { kind with null = true }
 
 let of_class ?(tagged_int = true) ~null ~ooh_block ~heap_block () =
   Lambda.value_kind_of_scannable_class
@@ -74,7 +75,8 @@ let float_triple =
 let floats_of_unknown_length = variant [] [Obj.double_array_tag, unknown_fields]
 
 (* A constant constructor next to a float record. [Lambda] rules this kind out,
-   and [Lambda.join_value_kind] does not build it. *)
+   and [Lambda.join_value_kind] does not build it. What the conversion to
+   Flambda 2 gives for it is recorded here, not promised. *)
 let constant_or_float_pair =
   variant [0] [Obj.double_array_tag, fields [float; float]]
 
@@ -99,8 +101,28 @@ let d'_e = variant [] [1, fields [int; int]; 0, fields [float]]
 (* One block with the tag of [E]. *)
 let f = variant [] [1, fields [int]]
 
-(* [Lambda] rules this kind out: the two lists must not both be empty. *)
+(* The kind without values. *)
 let no_constructors = variant [] []
+
+(* Kinds that the helpers do not build. *)
+
+let with_blocks_at location (kind : Lambda.value_kind) : Lambda.value_kind =
+  match kind.blocks with
+  | No_blocks -> kind
+  | Blocks { shape; location = _ } ->
+    { kind with blocks = Blocks { shape; location } }
+
+let ooh_float = with_blocks_at Ooh float
+
+let heap_float = with_blocks_at Heap float
+
+let int_or_float : Lambda.value_kind =
+  { float with tagged_ints = Any_tagged_int }
+
+let bool_or_block : Lambda.value_kind =
+  { bool with blocks = Blocks { shape = None; location = Ooh_or_heap } }
+
+let ooh_option = with_blocks_at Ooh option
 
 let kinds =
   [ "any", any;
@@ -134,7 +156,13 @@ let kinds =
     "b_c_d_e", b_c_d_e;
     "d'_e", d'_e;
     "f", f;
-    "no_constructors", no_constructors ]
+    "no_constructors", no_constructors;
+    "ooh_float", ooh_float;
+    "heap_float", heap_float;
+    "int_or_float", int_or_float;
+    "bool_or_block", bool_or_block;
+    "ooh_option", ooh_option;
+    "ooh_option_or_null", or_null ooh_option ]
 
 let pairs =
   [ (* Kinds that differ only in whether they may be null. *)
@@ -197,7 +225,22 @@ let pairs =
     "no_constructors", "pair";
     "no_constructors", "option";
     "no_constructors", "a_b_c";
-    "no_constructors", "float_pair" ]
+    "no_constructors", "float_pair";
+    (* Kinds that differ only in whether the GC manages their blocks. *)
+    "ooh_float", "heap_float";
+    "float", "ooh_float";
+    "option", "ooh_option";
+    "ooh_option", "ooh_option_or_null";
+    (* A class without the tagged integers, and kinds that the helpers do not
+       build, against other kinds. *)
+    "heap_block", "int";
+    "heap_block", "heap_float";
+    "int_or_float", "float";
+    "int_or_float", "int";
+    "bool_or_block", "bool";
+    "bool_or_block", "option";
+    "ooh_float", "ooh_option";
+    "ooh_option", "pair" ]
 
 (* [-dlambda] prints a constructor whose fields are not known like a constructor
    with one field of any value. So these joins, which give up the fields of a
@@ -214,7 +257,9 @@ let stored =
     "gc_ignorable";
     "float";
     "float_or_null";
-    "option_or_null" ]
+    "option_or_null";
+    "int_or_float";
+    "bool_or_block" ]
 
 let to_string print x =
   let buffer = Buffer.create 100 in
@@ -279,6 +324,13 @@ let () =
       Printf.printf "\n%s\n  -dlambda:  %s\n  function:  %s\n  Flambda 2: %s\n"
         name (lambda_syntax kind) (lambda_function kind) (flambda_kind kind))
     kinds;
+  Printf.printf "\nThe kind of every class has that class: %b\n"
+    (List.for_all
+       (fun cls ->
+         Scannable.Class.equal cls
+           (Lambda.scannable_class_of_value_kind
+              (Lambda.value_kind_of_scannable_class cls)))
+       Scannable.Class.all);
   print_endline "\nEquality and join";
   List.iter
     (fun (name1, name2) ->

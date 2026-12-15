@@ -31,9 +31,9 @@ gc_ignorable_or_null
   Flambda 2: 𝕍?=gc_ignorable
 
 heap_block
-  -dlambda:  *
-  function:  (function {nlocal = 0} x x)
-  Flambda 2: 𝕍
+  -dlambda:  value<heap_block>
+  function:  (function {nlocal = 0} x[value<heap_block>] : heap_block x)
+  Flambda 2: 𝕍=heap_block
 
 float
   -dlambda:  value<float>
@@ -108,7 +108,7 @@ floats_of_unknown_length
 constant_or_float_pair
   -dlambda:  value<(consts (0)) (non_consts ([254: value<float>, value<float>]))>
   function:  (function {nlocal = 0} x[value<(consts (0)) (non_consts ([254: value<float>, value<float>]))>] : (consts (0)) (non_consts ([254: value<float>, value<float>])) x)
-  Flambda 2: >> Fatal error: Non-scannable tag 254 in [Pvariant]
+  Flambda 2: 𝕍=(consts ({ 0 })|block=Float_block(2))
 
 a_b_c
   -dlambda:  value<(consts (1 0)) (non_consts ([0: value<int>]))>
@@ -156,9 +156,41 @@ f
   Flambda 2: 𝕍=Variant((consts ({ })) (non_consts ({(1 [𝕍=tagged_ℕ𝕚])})))
 
 no_constructors
-  -dlambda:  value<(consts ()) (non_consts ())>
-  function:  (function {nlocal = 0} x[value<(consts ()) (non_consts ())>] : (consts ()) (non_consts ()) x)
-  Flambda 2: >> Fatal error: [Pvariant] with no constructors at all
+  -dlambda:  value<bottom>
+  function:  (function {nlocal = 0} x[value<bottom>] : bottom x)
+  Flambda 2: 𝕍=Variant((consts ({ })) (non_consts ({})))
+
+ooh_float
+  -dlambda:  value<ooh_block:float>
+  function:  (function {nlocal = 0} x[value<ooh_block:float>] : ooh_block:float x)
+  Flambda 2: 𝕍=(ooh_block=boxed_ℕ𝕗)
+
+heap_float
+  -dlambda:  value<heap_block:float>
+  function:  (function {nlocal = 0} x[value<heap_block:float>] : heap_block:float x)
+  Flambda 2: 𝕍=(heap_block=boxed_ℕ𝕗)
+
+int_or_float
+  -dlambda:  value<tagged_int|block:float>
+  function:  (function {nlocal = 0} x[value<tagged_int|block:float>] : tagged_int|block:float x)
+  Flambda 2: 𝕍=(tagged_int|block=boxed_ℕ𝕗)
+
+bool_or_block
+  -dlambda:  value<(consts (0 1))|block>
+  function:  (function {nlocal = 0} x[value<(consts (0 1))|block>] : (consts (0 1))|block x)
+  Flambda 2: 𝕍=(consts ({ 0 1 })|block)
+
+ooh_option
+  -dlambda:  value<(consts (0))|ooh_block:(non_consts ([0: ?]))>
+  function:  (function {nlocal = 0} x[value<(consts (0))|ooh_block:(non_consts ([0: ?]))>] : (consts (0))|ooh_block:(non_consts ([0: ?])) x)
+  Flambda 2: 𝕍=(consts ({ 0 })|ooh_block=Variant(non_consts ({(0 [𝕍?])})))
+
+ooh_option_or_null
+  -dlambda:  value_or_null<(consts (0))|ooh_block:(non_consts ([0: ?]))>
+  function:  (function {nlocal = 0} x[value_or_null<(consts (0))|ooh_block:(non_consts ([0: ?]))>] : (consts (0))|ooh_block:(non_consts ([0: ?])) or_null x)
+  Flambda 2: 𝕍?=(consts ({ 0 })|ooh_block=Variant(non_consts ({(0 [𝕍?])})))
+
+The kind of every class has that class: true
 
 Equality and join
 
@@ -331,7 +363,7 @@ c_d_e, b_c_d_e
 
 no_constructors, no_constructors
   equal: true
-  join, in either order: value<(consts ()) (non_consts ())>
+  join, in either order: value<bottom>
 
 no_constructors, int
   equal: false
@@ -356,6 +388,54 @@ no_constructors, a_b_c
 no_constructors, float_pair
   equal: false
   join, in either order: value<(consts ()) (non_consts ([254: value<float>, value<float>]))>
+
+ooh_float, heap_float
+  equal: false
+  join, in either order: value<float>
+
+float, ooh_float
+  equal: false
+  join, in either order: value<float>
+
+option, ooh_option
+  equal: false
+  join, in either order: value<(consts (0)) (non_consts ([0: ?]))>
+
+ooh_option, ooh_option_or_null
+  equal: false
+  join, in either order: value_or_null<(consts (0))|ooh_block:(non_consts ([0: ?]))>
+
+heap_block, int
+  equal: false
+  join, in either order: *
+
+heap_block, heap_float
+  equal: false
+  join, in either order: *
+
+int_or_float, float
+  equal: false
+  join, in either order: *
+
+int_or_float, int
+  equal: false
+  join, in either order: *
+
+bool_or_block, bool
+  equal: false
+  join, in either order: *
+
+bool_or_block, option
+  equal: false
+  join, in either order: *
+
+ooh_float, ooh_option
+  equal: false
+  join, in either order: *
+
+ooh_option, pair
+  equal: false
+  join, in either order: value<(consts (0)) (non_consts ([0: ?]))>
 
 Joins that give up the fields of a constructor
 
@@ -401,3 +481,13 @@ option_or_null
   internal:   value_or_null<(consts (0)) (non_consts ([0: ?]))>
   external64: value_or_null<(consts (0)) (non_consts ([0: ?]))>
   external:   value_or_null<(consts (0)) (non_consts ([0: ?]))>
+
+int_or_float
+  internal:   value<tagged_int|block:float>
+  external64: value<tagged_int|block:float>
+  external:   value<tagged_int|block:float>
+
+bool_or_block
+  internal:   value<(consts (0 1))|block>
+  external64: value<(consts (0 1))|block>
+  external:   value<(consts (0 1))|block>
