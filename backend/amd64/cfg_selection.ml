@@ -99,11 +99,11 @@ let rec select_addr exp =
 
 exception Use_default_exn
 
-let rax = phys_reg Int (P RAX)
+let rax = phys_reg Bits64 (P RAX)
 
-let rcx = phys_reg Int (P RCX)
+let rcx = phys_reg Bits64 (P RCX)
 
-let rdx = phys_reg Int (P RDX)
+let rdx = phys_reg Bits64 (P RDX)
 
 let select_locality (l : Cmm.prefetch_temporal_locality_hint) :
     Arch.prefetch_temporal_locality_hint =
@@ -354,8 +354,7 @@ let insert_move_extcall_arg _exttype (src : Reg.t array) (dst : Reg.t array) :
     Cfg_selectgen_target_intf.insert_move_extcall_arg_result =
   match src, dst with
   | [| s |], [| d |]
-    when Cmm.equal_machtype_component s.typ Mask
-         && Cmm.equal_machtype_component d.typ Int ->
+    when Reg_type.equal s.typ Mask && Reg_type.equal d.typ Bits64 ->
     (* The C ABI passes masks in GPRs. *)
     Rewritten (Op (Reinterpret_cast Cmm.Int64_of_mask), src, dst)
   | _ -> Use_default

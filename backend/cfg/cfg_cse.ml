@@ -235,13 +235,14 @@ module Make (Op : Operation) : S with type op = Op.t = struct
   let remove_mutable_load_numbering n =
     { n with num_eqs = Equations.remove_mutable_loads n.num_eqs }
 
-  (* Forget everything we know about registers of type [Addr]. *)
+  (* Forget everything we know about registers of type
+     [Derived_heap_pointer]. *)
 
   let kill_addr_regs n =
     { n with
       num_reg =
         Reg.Map.filter
-          (fun r _n -> not (Cmm.equal_machtype_component r.Reg.typ Cmm.Addr))
+          (fun r _n -> not (Reg_type.is_derived_heap_pointer r.Reg.typ))
           n.num_reg
     }
 end
@@ -382,11 +383,12 @@ module Cse_generic (Target : Cfg_cse_target_intf.S) = struct
          pseudoregister across the allocation if this pseudoreg is a derived
          heap pointer (a pointer into the heap that does not point to the
          beginning of a Caml block). PR#6484 is an example of this situation.
-         Such pseudoregs have type [Addr]. Pseudoregs with types other than
-         [Addr] can be kept. Moreover, allocations and polls can trigger the
-         asynchronous execution of arbitrary Caml code (finalizer, signal
-         handler, context switch), which can contain non-initializing stores.
-         Hence, all equations over mutable loads must be removed. *)
+         Such pseudoregs have type [Derived_heap_pointer]. Pseudoregs with types
+         other than [Derived_heap_pointer] can be kept. Moreover, allocations
+         and polls can trigger the asynchronous execution of arbitrary Caml code
+         (finalizer, signal handler, context switch), which can contain
+         non-initializing stores. Hence, all equations over mutable loads must
+         be removed. *)
       let n1 = kill_addr_regs (kill_loads n) in
       let n2 = set_unknown_regs n1 i.res in
       n2
@@ -468,12 +470,12 @@ module Cse_generic (Target : Cfg_cse_target_intf.S) = struct
       (* For function calls and probes, we should at least forget: - equations
          involving memory loads, since the callee can perform arbitrary memory
          stores; - equations involving arithmetic operations that can produce
-         [Addr]-typed derived pointers into the heap (see below for Ialloc); -
-         mappings from hardware registers to value numbers, since the callee
-         does not preserve these registers. That doesn't leave much usable
-         information: checkbounds could be kept, but won't be usable for CSE as
-         one of their arguments is always a memory load. For simplicity, we just
-         forget everything. *)
+         [Derived_heap_pointer]-typed pointers into the heap (see below for
+         Ialloc); - mappings from hardware registers to value numbers, since the
+         callee does not preserve these registers. That doesn't leave much
+         usable information: checkbounds could be kept, but won't be usable for
+         CSE as one of their arguments is always a memory load. For simplicity,
+         we just forget everything. *)
       empty_numbering
 
   let cse_blocks : State.t -> Cfg.t -> unit =

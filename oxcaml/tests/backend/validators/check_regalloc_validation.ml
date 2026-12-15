@@ -60,9 +60,9 @@ open Utils
 
 exception Break_test
 
-let val_ = Array.init 8 (fun _ -> Reg.create Val)
+let val_ = Array.init 8 (fun _ -> Reg.create Gc_root)
 
-let _addr = Array.init 8 (fun _ -> Reg.create Addr)
+let _addr = Array.init 8 (fun _ -> Reg.create Derived_heap_pointer)
 
 let float = Array.init 8 (fun _ -> Reg.create Float)
 
@@ -378,8 +378,8 @@ let () =
       (Printf.sprintf
          ">> Fatal error: In function arguments: changed preassigned \
           register's location from %s to %s"
-         (Regs.register_name Cmm.Int (P RAX))
-         (Regs.register_name Cmm.Int (P RBX)))
+         (Regs.register_name Bits64 (P RAX))
+         (Regs.register_name Bits64 (P RBX)))
 
 let () =
   check "Location can't be unknown after allocation"
@@ -410,8 +410,8 @@ let () =
       (Printf.sprintf
          ">> Fatal error: In instruction's no 17 results: changed preassigned \
           register's location from %s to %s"
-         (Regs.register_name Cmm.Int (P RDI))
-         (Regs.register_name Cmm.Int (P RBX)))
+         (Regs.register_name Bits64 (P RDI))
+         (Regs.register_name Bits64 (P RBX)))
 
 let () =
   check "Duplicate instruction found when validating description"
@@ -670,7 +670,7 @@ let () =
           Message: Instruction no. 8 (intop + ) was deleted by register \
           allocator but its result anon:I/36 is live\n\
           Live equations for the normal successor: [anon:I/36=%s]"
-         (Regs.register_name Cmm.Int (P RBX)))
+         (Regs.register_name Bits64 (P RBX)))
     ~exp_err:""
 
 let () =
@@ -833,8 +833,8 @@ let () =
       let cfg2 = Cfg_desc.make_post_regalloc templ in
       cfg1, cfg2)
     ~exp_std:
-      (let rdi = Regs.register_name Cmm.Int (P RDI) in
-       let rbx = Regs.register_name Cmm.Int (P RBX) in
+      (let rdi = Regs.register_name Bits64 (P RDI) in
+       let rbx = Regs.register_name Bits64 (P RBX) in
        Printf.sprintf
          "Validation failed: CFG REGALLOC Check failed in instr 28:\n\
           Instruction's description before allocation: anon:I/40 := 42\n\
@@ -1059,7 +1059,7 @@ let () =
 let guarded_load_templ () =
   let sequence = InstructionId.make_sequence () in
   let make_id () = InstructionId.get_and_incr sequence in
-  let arg = Proc.phys_reg Cmm.Int (Regs.P Regs.RAX) in
+  let arg = Proc.phys_reg Bits64 (Regs.P Regs.RAX) in
   let p = Reg.For_testing.with_loc int.(4) arg.loc in
   let q = Reg.For_testing.with_loc int.(5) remat_loc in
   let source : Basic.t =
@@ -1215,7 +1215,8 @@ let make_loop ~loop_loc_first n =
   in
   let stack_loc =
     let locs =
-      Array.init (n + 1) (fun i -> Reg.create_at_location Int (Stack (Local i)))
+      Array.init (n + 1) (fun i ->
+          Reg.create_at_location Bits64 (Stack (Local i)))
     in
     fun i -> locs.(i)
   in
@@ -1229,7 +1230,7 @@ let make_loop ~loop_loc_first n =
   let int_arg2 = args.(1) in
   let int_arg3 = args.(2) in
   let extra_regs =
-    Array.init n (fun _ -> Reg.create_at_location Int int_arg3.loc)
+    Array.init n (fun _ -> Reg.create_at_location Bits64 int_arg3.loc)
   in
   let results, result_locs = make_locs [| int_arg1 |] Proc.loc_results_return in
   let make_moves src dst =
@@ -1415,22 +1416,22 @@ let test_loop ~loop_loc_first n =
           Equations: R[%s]=%s R[%s]=%s R[%s]=%s\n\
           Function argument descriptions: R[%s], R[%s], R[%s]\n\
           Function argument locations: %s, %s, %s"
-         (Regs.register_name Cmm.Int (P RDI))
-         (Regs.register_name Cmm.Int (P RBX))
-         (Regs.register_name Cmm.Int (P RBX))
-         (Regs.register_name Cmm.Int (P RBX))
-         (Regs.register_name Cmm.Int (P RAX))
-         (Regs.register_name Cmm.Int (P RAX))
-         (Regs.register_name Cmm.Int (P RDI))
-         (Regs.register_name Cmm.Int (P RBX))
-         (Regs.register_name Cmm.Int (P RDI))
-         (Regs.register_name Cmm.Int (P RDI))
-         (Regs.register_name Cmm.Int (P RAX))
-         (Regs.register_name Cmm.Int (P RBX))
-         (Regs.register_name Cmm.Int (P RDI))
-         (Regs.register_name Cmm.Int (P RAX))
-         (Regs.register_name Cmm.Int (P RBX))
-         (Regs.register_name Cmm.Int (P RDI)))
+         (Regs.register_name Bits64 (P RDI))
+         (Regs.register_name Bits64 (P RBX))
+         (Regs.register_name Bits64 (P RBX))
+         (Regs.register_name Bits64 (P RBX))
+         (Regs.register_name Bits64 (P RAX))
+         (Regs.register_name Bits64 (P RAX))
+         (Regs.register_name Bits64 (P RDI))
+         (Regs.register_name Bits64 (P RBX))
+         (Regs.register_name Bits64 (P RDI))
+         (Regs.register_name Bits64 (P RDI))
+         (Regs.register_name Bits64 (P RAX))
+         (Regs.register_name Bits64 (P RBX))
+         (Regs.register_name Bits64 (P RDI))
+         (Regs.register_name Bits64 (P RAX))
+         (Regs.register_name Bits64 (P RBX))
+         (Regs.register_name Bits64 (P RDI)))
     ~exp_err:"";
   let end_time = Sys.time () in
   Format.printf "  Time of loop test: %fs\n" (end_time -. start_time);
@@ -1485,11 +1486,11 @@ module Calls_cfg () = struct
     List.iter (DLL.add_end block.body) body;
     block
 
-  let arg0 = Proc.phys_reg Val (P RAX)
+  let arg0 = Proc.phys_reg Gc_root (P RAX)
 
-  let arg1 = Proc.phys_reg Val (P RBX)
+  let arg1 = Proc.phys_reg Gc_root (P RBX)
 
-  let return_reg = Proc.phys_reg Int (P RAX)
+  let return_reg = Proc.phys_reg Bits64 (P RAX)
 
   let call label_after =
     instruction
@@ -1548,13 +1549,13 @@ let () =
      be rematerialized before [x] in the same split pass. *)
   let module Builders = Calls_cfg () in
   let open Builders in
-  let p = Reg.create Val in
-  let a = Reg.create Val in
-  let x = Reg.create Val in
-  let z = Reg.create Val in
-  let y = Reg.create Val in
-  let other = Reg.create Val in
-  let result = Reg.create Int in
+  let p = Reg.create Gc_root in
+  let a = Reg.create Gc_root in
+  let x = Reg.create Gc_root in
+  let z = Reg.create Gc_root in
+  let y = Reg.create Gc_root in
+  let other = Reg.create Gc_root in
+  let result = Reg.create Bits64 in
   let middle_label = Label.new_label () in
   let last_label = Label.new_label () in
   let a_load = load p a 0 in
@@ -1626,12 +1627,12 @@ let test_rematerialization_depth depth =
      can be rematerialized in turn, at most [depth] times. *)
   let module Builders = Calls_cfg () in
   let open Builders in
-  let p = Reg.create Val in
-  let x1 = Reg.create Val in
-  let x2 = Reg.create Val in
-  let x3 = Reg.create Val in
-  let sum = Reg.create Int in
-  let result = Reg.create Int in
+  let p = Reg.create Gc_root in
+  let x1 = Reg.create Gc_root in
+  let x2 = Reg.create Gc_root in
+  let x3 = Reg.create Gc_root in
+  let sum = Reg.create Bits64 in
+  let result = Reg.create Bits64 in
   let middle_label = Label.new_label () in
   let last_label = Label.new_label () in
   let first =
@@ -1678,11 +1679,11 @@ let test_rematerialization_in_loop ~address_used_in_loop =
      would have to be reloaded at each iteration. *)
   let module Builders = Calls_cfg () in
   let open Builders in
-  let p = Reg.create Val in
-  let x = Reg.create Val in
-  let y = Reg.create Val in
-  let condition = Reg.create Val in
-  let result = Reg.create Int in
+  let p = Reg.create Gc_root in
+  let x = Reg.create Gc_root in
+  let y = Reg.create Gc_root in
+  let condition = Reg.create Gc_root in
+  let result = Reg.create Bits64 in
   let preheader_label = Label.new_label () in
   let loop_label = Label.new_label () in
   let after_label = Label.new_label () in

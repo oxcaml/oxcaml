@@ -11,7 +11,7 @@ let filter_unavailable : Reg.t array -> Reg.t array =
     match reg.loc with
     | Unknown -> true
     | Reg phys_reg ->
-      let reg_class = Regs.Reg_class.of_machtype reg.typ in
+      let reg_class = Regs.Reg_class.of_reg_type reg.typ in
       Regs.index_in_class phys_reg < Regs.num_available_registers reg_class
     | Stack _ -> true
   in
@@ -322,7 +322,7 @@ let assign_colors : State.t -> Cfg_with_layout.t -> unit =
       then (
         log "%a" Printreg.reg n;
         indent ());
-      let reg_class = Regs.Reg_class.of_machtype n.typ in
+      let reg_class = Regs.Reg_class.of_reg_type n.typ in
       let reg_num_avail = Regs.num_available_registers reg_class in
       let ok_colors = Array.make reg_num_avail true in
       let counter = ref reg_num_avail in

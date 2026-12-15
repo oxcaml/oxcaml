@@ -103,7 +103,7 @@ let to_cfg (graph : t) ~keep =
   let label_of_node node =
     Label.of_int_unsafe (Label.to_int entry_label + node)
   in
-  let reg = Reg.create Int in
+  let reg = Reg.create Bits64 in
   let sequence = InstructionId.make_sequence () in
   let terminator node : Cfg.terminator Cfg.instruction =
     let normal_labels = List.map label_of_node graph.normal_successors.(node) in

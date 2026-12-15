@@ -35,13 +35,13 @@ module T = struct
   module Reg_class = struct
     type t = reg_class
 
-    let of_machtype typ =
-      match (typ : Cmm.machtype_component) with
-      | Val | Int | Addr | Static_block | Code_pointer
+    let of_reg_type typ =
+      match (typ : Reg_type.t) with
+      | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
       | Out_of_heap_data_pointer ->
         Int64
       | Float | Float32 -> Float128
-      | Vec128 | Valx2 -> Float128
+      | Vec128 | Gc_rootx2 -> Float128
       | Vec256 | Vec512 | Mask ->
         Misc.fatal_error "arm64: got 256/512 bit vector or mask"
 
@@ -166,7 +166,7 @@ module T = struct
     | D28 -> 92 | D29 -> 93 | D30 -> 94 | D31 -> 95
 
   let check_typ_reg_class typ phys_reg =
-    let typ_reg_class = Reg_class.of_machtype typ in
+    let typ_reg_class = Reg_class.of_reg_type typ in
     let phys_reg_reg_class = Phys_reg.reg_class phys_reg in
     if not (Reg_class.equal typ_reg_class phys_reg_reg_class)
     then
@@ -194,13 +194,13 @@ module T = struct
     check_typ_reg_class typ phys_reg;
     let index_in_class = index_in_class phys_reg in
     let names =
-      match (typ : Cmm.machtype_component) with
-      | Int | Addr | Val | Static_block | Code_pointer
+      match (typ : Reg_type.t) with
+      | Bits64 | Derived_heap_pointer | Gc_root | Static_block | Code_pointer
       | Out_of_heap_data_pointer ->
         gpr_name
       | Float -> float_reg_name
       | Float32 -> float32_reg_name
-      | Vec128 | Valx2 -> vec128_reg_name
+      | Vec128 | Gc_rootx2 -> vec128_reg_name
       | Vec256 | Vec512 | Mask ->
         Misc.fatal_error "arm64: got 256/512 bit vector or mask"
     in

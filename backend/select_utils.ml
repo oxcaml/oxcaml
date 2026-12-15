@@ -314,12 +314,13 @@ let oper_result_type = function
 (* Infer the size in bytes of the result of an expression whose evaluation may
    be deferred (cf. [emit_parts]). *)
 
-(* [size_component] is placed here and not in [Cmm] to avoid cyclic
-   dependencies, because it uses [Arch]. *)
-let size_component : machtype_component -> int = function
-  | Val | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer ->
+(* [size_reg_type] is placed here and not in [Reg_type] because it uses
+   [Arch]. *)
+let size_reg_type : Reg_type.t -> int = function
+  | Gc_root | Derived_heap_pointer | Static_block | Code_pointer
+  | Out_of_heap_data_pointer ->
     Arch.size_addr
-  | Int ->
+  | Bits64 ->
     assert (Int.equal Arch.size_int Arch.size_addr);
     Arch.size_int
   | Float -> Arch.size_float
@@ -328,7 +329,7 @@ let size_component : machtype_component -> int = function
        Note that packed float32_u arrays are handled via a separate path. *)
     Arch.size_float
   | Vec128 -> Arch.size_vec128
-  | Valx2 ->
+  | Gc_rootx2 ->
     assert (Int.equal (Arch.size_addr * 2) Arch.size_vec128);
     Arch.size_vec128
   | Vec256 ->
@@ -340,6 +341,8 @@ let size_component : machtype_component -> int = function
   | Mask ->
     assert (Int.equal Arch.size_int 8);
     Arch.size_int
+
+let size_component c = size_reg_type (Reg_type.of_cmm_component c)
 
 let size_machtype mty =
   let size = ref 0 in
@@ -378,9 +381,15 @@ let size_expr env exp =
   size_expr_with exp ~size_of_var:(fun id ->
       try
         let regs = env_find id env in
-        size_machtype (Array.map (fun r -> r.Reg.typ) regs)
+        Array.fold_left (fun size r -> size + size_reg_type r.Reg.typ) 0 regs
       with Not_found ->
         Misc.fatal_error ("Selection.size_expr: unbound var " ^ V.unique_name id))
+
+let create_regs ty =
+  Array.map (fun c -> Reg.create (Reg_type.of_cmm_component c)) ty
+
+let create_regs_with_id ~id ty =
+  Array.map (fun c -> Reg.create_with_id ~id (Reg_type.of_cmm_component c)) ty
 
 (* Name of function being compiled *)
 let current_function_name = ref ""
@@ -550,8 +559,7 @@ let emit_parts_list ~effects_of ~is_simple_expr ~emit ~bind_result env exp_list
     (Or_never_returns.Ok ([], env))
     exp_list_right_to_left
 
-let chunk_of_machtype_component : Cmm.machtype_component -> Cmm.memory_chunk =
-  function
+let chunk_of_reg_type : Reg_type.t -> Cmm.memory_chunk = function
   | Float -> Double
   | Float32 -> Single { reg = Float32 }
   (* SIMD memory operations are unaligned by default. Aligned bigarray
@@ -560,12 +568,16 @@ let chunk_of_machtype_component : Cmm.machtype_component -> Cmm.memory_chunk =
   | Vec256 -> Twofiftysix_unaligned
   | Vec512 -> Fivetwelve_unaligned
   | Mask -> Word_mask
-  | Val | Addr -> Word_val
-  | Int -> Word_int
+  | Gc_root | Derived_heap_pointer -> Word_val
+  | Bits64 -> Word_int
   | Static_block -> Word_static_block
   | Code_pointer -> Word_code_pointer
   | Out_of_heap_data_pointer -> Word_out_of_heap_data_pointer
-  | Valx2 -> Misc.fatal_error "Unexpected machtype_component Valx2"
+  | Gc_rootx2 ->
+    Misc.fatal_error "Select_utils.chunk_of_reg_type: unexpected Gc_rootx2"
+
+let chunk_of_machtype_component c =
+  chunk_of_reg_type (Reg_type.of_cmm_component c)
 
 let float_test_of_float_comparison :
     Cmm.float_width ->
@@ -848,7 +860,7 @@ let call_arg_for_terminator (call : Cfg.func_call_operation) args loc_arg =
 
 let result_needs_mask_of_int64 (src : Reg.t) (dst : Reg.t) =
   (* The C ABI passes masks in GPRs. *)
-  equal_machtype_component dst.typ Mask && equal_machtype_component src.typ Int
+  Reg_type.equal dst.typ Mask && Reg_type.equal src.typ Bits64
 
 let insert_move_result env sub_cfg (src : Reg.t) (dst : Reg.t) =
   if result_needs_mask_of_int64 src dst
@@ -897,7 +909,7 @@ let join env (opt_r1 : _ Or_never_returns.t) sub_cfg1
     assert (l1 = Array.length r2);
     let r = Array.make l1 Reg.dummy in
     for i = 0 to l1 - 1 do
-      let typ = Cmm.lub_component r1.(i).Reg.typ r2.(i).Reg.typ in
+      let typ = Reg_type.lub_component r1.(i).Reg.typ r2.(i).Reg.typ in
       r.(i) <- Reg.create typ;
       insert_move env sub_cfg1 r1.(i) r.(i);
       maybe_emit_naming_op sub_cfg1 [| r.(i) |];
@@ -921,7 +933,7 @@ let join_array env rs ~bound_name : _ Or_never_returns.t =
         some_res := Or_never_returns.Ok (r, Array.map (fun r -> r.Reg.typ) r)
       | Ok (r', types) ->
         let types =
-          Array.map2 (fun r typ -> Cmm.lub_component r.Reg.typ typ) r types
+          Array.map2 (fun r typ -> Reg_type.lub_component r.Reg.typ typ) r types
         in
         some_res := Or_never_returns.Ok (r', types))
   done;

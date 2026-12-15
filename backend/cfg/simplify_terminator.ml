@@ -267,9 +267,7 @@ let collect_known_values (cfg : Cfg.t) (block : Cfg.basic_block) :
         (* CR xclerc for xclerc: double check the "magic" / conversions behind
            moves in `Emit` will not result in invalid tracking here. *)
         match find_opt instr.arg.(0) with
-        | Some value
-          when Cmm.equal_machtype_component instr.res.(0).typ instr.arg.(0).typ
-          ->
+        | Some value when Reg_type.equal instr.res.(0).typ instr.arg.(0).typ ->
           replace instr.res.(0) value
         | Some _ | None -> remove instr.res.(0))
       | Op (Intop_imm (op, imm)) ->

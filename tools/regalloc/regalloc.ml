@@ -131,7 +131,7 @@ let collect_in_stats (cfg_with_infos : Cfg_with_infos.t)
       (regs : Reg.Set.t) =
     Reg.Set.iter
       (fun (reg : Reg.t) ->
-        let reg_class = Regs.Reg_class.of_machtype reg.typ in
+        let reg_class = Regs.Reg_class.of_reg_type reg.typ in
         let regset_ref = Regs.Reg_class_tbl.find tbl reg_class in
         regset_ref := Reg.Set.add reg !regset_ref)
       regs

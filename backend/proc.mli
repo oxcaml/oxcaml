@@ -17,7 +17,15 @@
 
 (* Processor descriptions *)
 
-val phys_reg : Cmm.machtype_component -> Regs.Phys_reg.t -> Reg.t
+(* The register for a hardware register that holds a word of the given type. The
+   type must be one that the class of the hardware register holds: for a type of
+   another class, the result can be a different hardware register. The [typ] of
+   the result need not be the given type: outside the LLVM backend, the register
+   for a hardware integer register has type [Bits64] for every type of the class
+   of integer registers. So the [typ] of the result does not give the type of an
+   argument or result of a call, and does not say whether the GC must scan the
+   register. *)
+val phys_reg : Reg_type.t -> Regs.Phys_reg.t -> Reg.t
 
 val precolored_regs : unit -> Reg.Set.t
 
@@ -29,13 +37,13 @@ val precolored_regs : unit -> Reg.Set.t
 val types_are_compatible : Reg.t -> Reg.t -> bool
 
 (* Calling conventions *)
-val loc_arguments : Cmm.machtype -> Reg.t array * int
+val loc_arguments : Reg_type.t array -> Reg.t array * int
 
-val loc_results_call : Cmm.machtype -> Reg.t array * int
+val loc_results_call : Reg_type.t array -> Reg.t array * int
 
-val loc_parameters : Cmm.machtype -> Reg.t array
+val loc_parameters : Reg_type.t array -> Reg.t array
 
-val loc_results_return : Cmm.machtype -> Reg.t array
+val loc_results_return : Reg_type.t array -> Reg.t array
 
 (* Whether float/float32 arithmetic allows three operands. *)
 val has_three_operand_float_ops : unit -> bool
@@ -47,7 +55,7 @@ val has_three_operand_float_ops : unit -> bool
 val loc_external_arguments :
   Cmm.exttype list -> Reg.t array array * int * Cmm.stack_align
 
-val loc_external_results : Cmm.machtype -> Reg.t array
+val loc_external_results : Reg_type.t array -> Reg.t array
 
 val loc_exn_bucket : Reg.t
 

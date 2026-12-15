@@ -125,7 +125,7 @@ module Cfg_desc = struct
           count. *)
        let update_stack_slots i =
          let update_slot (r : Reg.t) =
-           match r.loc, Stack_class.of_machtype r.typ with
+           match r.loc, Stack_class.of_reg_type r.typ with
            | Stack (Local idx), stack_class ->
              Stack_class.Tbl.update cfg.fun_num_stack_slots stack_class
                ~f:(fun curr -> max curr (idx + 1))
@@ -167,7 +167,7 @@ let return_label = label_add entry_label 5
 
 let new_label i = label_add entry_label (6 + i)
 
-let int = Array.init 8 (fun _ -> Reg.create Int)
+let int = Array.init 8 (fun _ -> Reg.create Bits64)
 
 let check name f ~validate ~save ~exp_std ~exp_err =
   let cfg = f () in

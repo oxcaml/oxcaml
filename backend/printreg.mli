@@ -22,7 +22,7 @@ val loc :
   unknown:(Format.formatter -> unit) ->
   Format.formatter ->
   Reg.location ->
-  Cmm.machtype_component ->
+  Reg_type.t ->
   unit
 
 val reg : Format.formatter -> Reg.t -> unit

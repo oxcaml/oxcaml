@@ -1,0 +1,3 @@
+(tests
+ (names lub_agrees_with_cmm)
+ (libraries ocamloptcomp))
