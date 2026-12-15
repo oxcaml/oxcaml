@@ -1,0 +1,34 @@
+{
+  "preconditionsByName": {
+    "one": {
+      "parent": null,
+      "item": {
+        "bind": {
+          "ident": {"name": "one", "uniqueName": "one_5"},
+          "semanticType": {
+            "constr": {"constructor": {"predef": "int"}, "args": []}
+          },
+          "definition": {"val": {"immediate": {"bitsAboveLsb": 1}}}
+        }
+      }
+    }
+  },
+  "obligations": {
+    "obj_magic_of_one": {
+      "parent": "one",
+      "item": {
+        "semanticTypeObligation": {
+          "expr": {
+            "apply": {
+              "func": {"primitive": "objMagic"},
+              "arg": {"inContext": {"name": "one", "uniqueName": "one_5"}}
+            }
+          },
+          "semanticType": {
+            "constr": {"constructor": {"predef": "bool"}, "args": []}
+          }
+        }
+      }
+    }
+  }
+}
