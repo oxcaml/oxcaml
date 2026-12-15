@@ -133,6 +133,33 @@ val select_mutable_flag : Asttypes.mutable_flag -> Operation.mutable_flag
     it is in a register of another type. *)
 val erase_word_types : Cmm.fundecl -> invalid_returns:bool -> Cmm.expression
 
+(** To be called where instruction selection is about to move the argument of
+    [Cword_cast ty] into a register of the type of the cast: a separate move
+    that retypes the result of the cast. It does nothing unless
+    [-dcheck-cast-moves] is set.
+
+    A selector gets here when it selects a cast whose argument is in a register
+    of another type and is not the result of an operation for which
+    [cast_can_type_result_of] holds. It never selects a cast that
+    [erase_word_types] removes. The selector needs some of these moves: for
+    example, for a value that may be a heap block, or a pointer into a heap
+    block, that is cast to a naked integer and bound. The check rejects these
+    casts too. When it fires, first see whether the Cmm can avoid the move. If
+    the move is needed, a test can opt out of the check by resetting
+    [OCAMLPARAM], as [testsuite/tests/cmm-check-types/write_barrier.ml] does.
+
+    That move is not every cost that a cast can have. The check does not see the
+    moves that later passes insert, or an operation that is computed twice
+    because its two results are in registers of different types.
+
+    @raise Location.Error under [-dcheck-cast-moves]. *)
+val reject_cast_move :
+  function_name:string ->
+  Cmm.machtype_component ->
+  Cmm.expression ->
+  Debuginfo.t ->
+  unit
+
 (** Whether instruction selection can give the result of an operation the type
     of a cast that is applied to it, so that the cast takes no move. *)
 val cast_can_type_result_of : Cmm.operation -> bool

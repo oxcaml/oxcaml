@@ -46,6 +46,7 @@ end
 let dump_cfg = ref false                (* -dcfg *)
 let dump_ssa = ref false                (* -dssa *)
 let cfg_invariants = ref false          (* -dcfg-invariants *)
+let check_cast_moves = ref false        (* -dcheck-cast-moves *)
 let regalloc = ref Clflags.Register_allocator.Cfg (* -regalloc *)
 let default_regalloc_linscan_threshold = 100_000
 let regalloc_linscan_threshold = ref max_int (* -regalloc-linscan-threshold *)

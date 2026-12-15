@@ -834,6 +834,7 @@ let ocaml_ignored_flags =
     "-dasm-comments";
     "-dcfg";
     "-dcfg-invariants";
+    "-dcheck-cast-moves";
     "-dcmm-invariants";
     "-dcmm-check-machtypes";
     "-dcmm-no-check-machtypes";
