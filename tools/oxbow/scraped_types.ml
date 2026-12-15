@@ -8,20 +8,29 @@ type t =
 let env t = t.env
 let signature t = t.signature
 
-let find t id uid =
+let find t ident uid =
   if Shape.Uid.for_actual_declaration uid
   then Shape.Uid.Tbl.find_opt t.uids uid
-  else Ident.Tbl.find_opt t.idents id
+  else Ident.Tbl.find_opt t.idents ident
 
-let add_id ({ idents; _ } : t) (id : Ident.t) (ty : Types.type_expr) : unit =
+let add_ident
+    ({ idents; _ } : t)
+    (ident : Ident.t)
+    (ty : Types.type_expr)
+    : unit =
   (*
-  if Ident.Tbl.mem idents id
-  then raise (Error.Message (Format.asprintf "duplicate ID: %a" Ident.print id))
+  if Ident.Tbl.mem idents ident
+  then
+    raise (Error.Message (Format.asprintf "duplicate ID: %a" Ident.print ident))
   else
   *)
-  Ident.Tbl.replace idents id ty
+  Ident.Tbl.replace idents ident ty
 
-let add_uid ({ uids; _ } : t) (uid : Shape.Uid.t) (ty : Types.type_expr) : unit =
+let add_uid
+    ({ uids; _ } : t)
+    (uid : Shape.Uid.t)
+    (ty : Types.type_expr)
+    : unit =
   (*
   if Shape.Uid.Tbl.mem uids uid
   then
@@ -33,11 +42,11 @@ let add_uid ({ uids; _ } : t) (uid : Shape.Uid.t) (ty : Types.type_expr) : unit 
 
 let add
     (t : t)
-    (id : Ident.t)
+    (ident : Ident.t)
     (uid : Shape.Uid.t)
     (ty : Types.type_expr)
     : unit =
-  add_id t id ty;
+  add_ident t ident ty;
   add_uid t uid ty
 
 let scrape_function
@@ -77,8 +86,8 @@ let scrape_class_expr
   begin match expr.cl_desc with
   | Tcl_fun (_, _, bindings, _, _) | Tcl_let (_, _, bindings, _) ->
     List.iter
-      (fun (id, ({ exp_type; _ } : Typedtree.expression)) ->
-         add_id t id exp_type)
+      (fun (ident, ({ exp_type; _ } : Typedtree.expression)) ->
+         add_ident t ident exp_type)
       bindings
   | _ -> ()
   end;
@@ -90,8 +99,8 @@ let scrape_class_field
     (field : Typedtree.class_field)
     : unit =
   begin match field.cf_desc with
-  | Tcf_val (_, _, id, kind, _) ->
-    add_id t id
+  | Tcf_val (_, _, ident, kind, _) ->
+    add_ident t ident
       begin match kind with
       | Tcfk_virtual { ctyp_type; _ } -> ctyp_type
       | Tcfk_concrete (_, { exp_type; _ }) -> exp_type
@@ -115,7 +124,7 @@ let scrape_law_declaration
     : unit =
   List.iter
     (fun ({ lp_id; lp_type = { ctyp_type; _ }; _ } : Typedtree.law_param) ->
-       add_id t lp_id ctyp_type)
+       add_ident t lp_id ctyp_type)
     ldecl.law_params;
   Tast_iterator.default_iterator.law_declaration iter ldecl
 
@@ -125,7 +134,7 @@ let scrape_pat
     (pat : _ Typedtree.general_pattern)
     : unit =
   Typedtree.pat_bound_idents_full pat
-  |> List.iter (fun (id, _, ty, uid, _) -> add t id uid ty);
+  |> List.iter (fun (ident, _, ty, uid, _) -> add t ident uid ty);
   Tast_iterator.default_iterator.pat iter pat
 
 let scrape_expr

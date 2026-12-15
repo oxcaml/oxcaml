@@ -1006,6 +1006,9 @@ type lparam = {
 
 type scoped_location = Debuginfo.Scoped_location.t
 
+type safety = Assumed | Proven of Types.type_expr
+(** [Proven] records the type of the original [proven_safe_] expression. *)
+
 type pop_region =
   | Popped_region
   | Same_region
@@ -1076,7 +1079,7 @@ type lambda =
      Note that [Lexclave] nesting is currently unsupported. *)
   | Lexclave of lambda
   (* Unsafe operation considered safe, either by proof or assumption. *)
-  | Lsafe of why_safe * lambda
+  | Lsafe of safety * lambda
   (* [Lkindtemplate] should only exist in the tlambda stage. *)
   | Lkindtemplate of lkindtemplate
   (* [Lkindinstantiate] should only exist in the tlambda stage. *)

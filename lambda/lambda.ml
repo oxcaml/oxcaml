@@ -1244,6 +1244,8 @@ type lparam = {
   mode : locality_mode
 }
 
+type safety = Assumed | Proven of Types.type_expr
+
 type pop_region =
   | Popped_region
   | Same_region
@@ -1279,7 +1281,7 @@ type lambda =
   | Lifused of Ident.t * lambda
   | Lregion of lambda * layout
   | Lexclave of lambda
-  | Lsafe of why_safe * lambda
+  | Lsafe of safety * lambda
   | Lkindtemplate of lkindtemplate
   | Lkindinstantiate of lkindinstantiate
   | Ltemplate of lfunction

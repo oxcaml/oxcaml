@@ -150,35 +150,24 @@ let rec shallow_name_of_expr : Model.Expr.t -> string = function
     "field_" ^ Int.to_string index ^ "_of_" ^ shallow_name_of_expr within
   | For _ -> "for_loop"
   | Function _ -> "function"
-  | In_context { ident } -> Ident.canonical_name ident
-  | Let_binding
-      { bound = { binder = { name_or_anonymous = Some name; _ }; value }
-      ; body
-      } ->
-    "let_" ^
-    name ^
-    "_eq_" ^
-    shallow_name_of_expr value ^
-    "_in_" ^
-    shallow_name_of_expr body
-  | Let_binding _ -> "let_binding"
+  | In_context { ident } -> Ident.name ident
+  | Let_binding { bound = { binder; value }; body }
+  | Mutable_let { bound = { binder; value }; body } ->
+    let value = shallow_name_of_expr value in
+    let body = shallow_name_of_expr body in
+    let before_body =
+      if Ident.name binder.ident = "_"
+      then ("seq_" ^ value ^ "_then_")
+      else ("let_" ^ Ident.name binder.ident ^ "_eq_" ^ value ^ "_in_")
+    in
+    before_body ^ body
   | Let_rec _ -> "let_rec"
-  | Mutable_let
-      { bound = { binder = { name_or_anonymous = Some name; _ }; value }
-      ; body
-      } ->
-    "let_mutable_" ^
-    name ^
-    "_eq_" ^
-    shallow_name_of_expr value ^
-    "_in_" ^
-    shallow_name_of_expr body
-  | Mutable_let _ -> "let_mutable"
-  | Mutable_var { de_bruijn } | Var { de_bruijn } ->
+  | Mutable_var { de_bruijn }
+  | Var { de_bruijn } ->
     "de_bruijn_" ^ Int.to_string de_bruijn
   | Predef_exception { name } -> name
   | Primitive p -> shallow_name_of_primitive p
-  | Prove_me_safe e -> shallow_name_of_expr e
+  | Prove_me_safe { expr; _ } -> shallow_name_of_expr expr
   | Scalar_operation s -> shallow_name_of_scalar_operation s
   | Send _ -> "send"
   | Static_catch _ -> "static_catch"
@@ -190,74 +179,116 @@ let rec shallow_name_of_expr : Model.Expr.t -> string = function
   | Value v -> shallow_name_of_value v
   | While _ -> "while_loop"
 
+let shallow_name_of_precondition : Model.Focus.precondition -> string = function
+  | Bind { ident; _ } -> Ident.name ident
+  | Evaluated_to { expr; value } ->
+    shallow_name_of_expr expr ^ "_eq_" ^ shallow_name_of_value value
+
 let dedup_name_and_add
     (name : string)
     (value : 'v)
-    (acc : 'v Misc.Stdlib.String.Map.t)
-    : 'v Misc.Stdlib.String.Map.t =
-  if Misc.Stdlib.String.Map.mem name acc
-  then
-    let rec dedup_with_integer_suffix (dedup_counter : int) =
-      let name_with_suffix = name ^ Int.to_string dedup_counter in
-      if Misc.Stdlib.String.Map.mem name_with_suffix acc
-      then dedup_with_integer_suffix (dedup_counter + 1)
-      else Misc.Stdlib.String.Map.add name_with_suffix value acc
-    in
-    dedup_with_integer_suffix 2
-  else Misc.Stdlib.String.Map.add name value acc
-
-let visit_expr
-    (acc : Model.Focus.t Misc.Stdlib.String.Map.t)
-    : Model.Expr.t -> Model.Focus.t Misc.Stdlib.String.Map.t = function
-  | Prove_me_safe e ->
-    let shallow_name = shallow_name_of_expr e in
-    (* Have to think about how to thread the context back through this.
-       I think this connects nicely to the goal of hash-consing/interning.
-       We can just keep a thread/breadcrumbs of (lazy?) preconditions, then
-       single the last one out by name and walk its parents, adding everything
-       that hasn't already been added to some set (which we'd keep track of)
-       until we can reference everything by name and connect the dots in Lean *)
-    dedup_name_and_add shallow_name (failwith "TODO") acc
-  | _ -> failwith "TODO"
-
-let walk_with_dependencies_already_in_context
-    ~(signature : Model.Type.signature)
-    (full_implementation : Model.Expr.t)
-    : Model.Focus.t Misc.Stdlib.String.Map.t =
-  if !its_all_one_big_unsafe_operation
-  then
-    Model.Focus.Semantic_type_obligation
-      { expr = full_implementation
-      ; semantic_type =
-          Model.Type.First_class_module
-            { signature = Model.Type.Signature signature }
-      }
-    |> Misc.Stdlib.String.Map.singleton "full"
-  else
-    visit_expr Misc.Stdlib.String.Map.empty full_implementation
+    (acc : 'v Misc.Stdlib.String.Tbl.t)
+    : string =
+  let rec try_add candidate suffix =
+    if Misc.Stdlib.String.Tbl.mem acc candidate
+    then try_add (name ^ "_" ^ Int.to_string suffix) (suffix + 1)
+    else begin
+      Misc.Stdlib.String.Tbl.add acc candidate value;
+      candidate
+    end
+  in
+  try_add name 2
 
 let walk
     ({ expression; signature; dependencies } : To_model.implementation)
-    : Model.Focus.t Misc.Stdlib.String.Map.t =
-  let with_dependencies_already_in_context =
-    walk_with_dependencies_already_in_context ~signature expression
+    : Model.Focus.collected =
+  let all_live_preconditions_by_name = Misc.Stdlib.String.Tbl.create 0 in
+  let all_obligations = Misc.Stdlib.String.Tbl.create 0 in
+  let add_obligation
+      ~(context : string Lazy.t option)
+      (name : string)
+      (expr : Model.Expr.t)
+      (semantic_type : Model.Type.t)
+      : string =
+    let parent = Option.map Lazy.force context in
+    let item = Model.Focus.Semantic_type_obligation { expr; semantic_type } in
+    dedup_name_and_add name Model.Focus.{ parent; item } all_obligations
   in
-  Misc.Stdlib.String.Map.map
-    (fun focus ->
-       List.fold_left
-         (fun after (ident, signature) ->
-            Model.Focus.Precondition
-              { assumption =
-                  Model.Focus.Bind
-                    { ident
-                    ; semantic_type =
-                        Model.Type.First_class_module
-                          { signature = Signature signature
-                          }
-                    ; definition = Model.Expr.Arbitrary
-                    }
-              ; after
-              })
-         focus
-         dependencies)
-    with_dependencies_already_in_context
+  let extend_context
+      ~(context : string Lazy.t option)
+      (precondition : unit -> Model.Focus.precondition)
+      : string Lazy.t option =
+    Some
+      (lazy
+         (let parent = Option.map Lazy.force context in
+          let item = precondition () in
+          dedup_name_and_add
+            (shallow_name_of_precondition item)
+            Model.Focus.{ parent; item }
+            all_live_preconditions_by_name))
+  in
+  let bind
+      ~(context : string Lazy.t option)
+      ({ ident; type_or_unknown; _ } : Model.Expr.binder)
+      definition
+      : string Lazy.t option =
+    extend_context ~context (fun () ->
+      match type_or_unknown with
+      | Some semantic_type -> Bind { ident; semantic_type; definition }
+      | None ->
+        raise (Error.Message ("Missing type for binding " ^ Ident.name ident)))
+  in
+  let context =
+    List.fold_right
+      (fun (ident, signature) context ->
+         extend_context ~context (fun () ->
+           Bind
+             { ident
+             ; semantic_type = First_class_module { signature = Signature signature }
+             ; definition = Arbitrary
+             }))
+      dependencies
+      None
+  in
+  let rec visit_expr
+      ~(context : string Lazy.t option)
+      : Model.Expr.t -> unit = begin function
+    | Apply { func; arg } ->
+      visit_expr ~context func;
+      visit_expr ~context arg
+    | Assign { value; _ } -> visit_expr ~context value
+    | Field { within; _ } -> visit_expr ~context within
+    | Function { parameter; body } ->
+      visit_expr ~context:(bind ~context parameter Arbitrary) body
+    | Let_binding { bound = { binder; value }; body } ->
+      visit_expr ~context value;
+      visit_expr ~context:(bind ~context binder value) body
+    | Prove_me_safe { expr; semantic_type } ->
+      let name = shallow_name_of_expr expr in
+      add_obligation ~context name expr semantic_type
+      |> ignore
+    (* Then, a bunch of expressions that do nothing: *)
+    | Arbitrary
+    | In_context _
+    | Mutable_var _
+    | Predef_exception _
+    | Primitive _
+    | Stuck
+    | Value _
+    | Var _
+      -> ()
+    (* Then, future work to do: *)
+    | other ->
+      let serialized = Serialize.expr other |> Json.to_string_pretty in
+      raise (Error.Message ("Cannot yet focus within " ^ serialized))
+    end
+  in
+  if !its_all_one_big_unsafe_operation
+  then
+    First_class_module { signature = Signature signature }
+    |> add_obligation ~context "full" expression
+    |> ignore
+  else visit_expr ~context expression;
+  { preconditions = all_live_preconditions_by_name
+  ; obligations = all_obligations
+  }

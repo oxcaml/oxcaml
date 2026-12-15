@@ -401,7 +401,7 @@ module rec Expr : sig
     | Self
 
   type binder =
-    { name_or_anonymous : string option
+    { ident : Ident.t
     ; layout : Layout.t
     ; type_or_unknown : Type.t option
     }
@@ -453,7 +453,10 @@ module rec Expr : sig
         { name : string
         }
     | Primitive of Primitive.t
-    | Prove_me_safe of t
+    | Prove_me_safe of
+        { expr : t
+        ; semantic_type : Type.t
+        }
     | Scalar_operation of Scalar_operation.t
     | Send of
         { kind : method_kind
@@ -744,11 +747,7 @@ module Focus = struct
         ; value : Value.t
         }
 
-  type t =
-    | Precondition of
-        { assumption : precondition
-        ; after : t
-        }
+  type obligation =
     | Semantic_type_obligation of
         { expr : Expr.t
         ; semantic_type : Type.t
@@ -758,4 +757,14 @@ module Focus = struct
         ; lhs : Expr.t
         ; rhs : Expr.t
         }
+
+  type 'a t =
+    { parent : string option
+    ; item : 'a
+    }
+
+  type collected =
+    { preconditions : precondition t Misc.Stdlib.String.Tbl.t
+    ; obligations : obligation t Misc.Stdlib.String.Tbl.t
+    }
 end

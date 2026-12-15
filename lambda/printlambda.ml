@@ -1590,7 +1590,7 @@ let rec lam ppf = function
       fprintf ppf "@[<2>(exclave@ %a)@]" lam expr
   | Lsafe (Assumed, expr) ->
       fprintf ppf "@[<2>(assume_safe_@ %a)@]" lam expr
-  | Lsafe (Proven, expr) ->
+  | Lsafe (Proven _, expr) ->
       fprintf ppf "@[<2>(proven_safe_@ %a)@]" lam expr
   | Lkindtemplate {ktmpl_params; ktmpl_body} ->
       let pr_params ppf params =

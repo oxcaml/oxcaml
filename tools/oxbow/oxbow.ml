@@ -97,7 +97,7 @@ let handle_one_file (filename : string) : unit =
     else Pretty
   in
   Format.printf "%a@."
-    (Json.print ~mode:json_print_mode) (Serialize.focuses unsafe_ops)
+    (Json.print ~mode:json_print_mode) (Serialize.foci unsafe_ops)
 
 (* Parse command-line arguments and invoke the main program behavior. *)
 let main_exn () : unit =

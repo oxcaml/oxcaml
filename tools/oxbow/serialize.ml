@@ -31,7 +31,11 @@ let bytes (s : string) : Json.t =
 let global_module_name (name : Global_module.Name.t) : Json.t =
   name |> Global_module.Name.to_string |> string
 
-let ident (id : Ident.t) : Json.t = string (Ident.unique_name id)
+let ident_and_name (ident : Ident.t) : Json.t =
+  Json.Object
+    [ "name", string (Ident.name ident)
+    ; "uniqueName", string (Ident.unique_name ident)
+    ]
 
 let mutability : Model.Expr.mutability -> Json.t = function
   | Immutable -> Json.String "immutable"
@@ -233,7 +237,7 @@ let rec expr : Model.Expr.t -> Json.t = function
       ; "body", expr body
       ]
     |> tag "function"
-  | In_context { ident = id } -> ident id |> tag "inContext"
+  | In_context { ident } -> ident_and_name ident |> tag "inContext"
   | Let_binding { bound; body } ->
     Json.Object
       [ "bound", expr_bound bound
@@ -255,7 +259,7 @@ let rec expr : Model.Expr.t -> Json.t = function
   | Mutable_var { de_bruijn } -> Json.int de_bruijn |> tag "mutableVar"
   | Predef_exception { name } -> string name |> tag "predefException"
   | Primitive p -> primitive p |> tag "primitive"
-  | Prove_me_safe _ -> raise (Error.Message "stray [Prove_me_safe]")
+  | Prove_me_safe { expr = body; _ } -> expr body
   | Static_catch { body; parameters; handler } ->
     Json.Object
       [ "body", expr body
@@ -345,10 +349,10 @@ and value : Model.Value.t -> Json.t = function
   | Null -> Json.String "null"
 
 and expr_binder
-    ({ name_or_anonymous; layout; type_or_unknown } : Model.Expr.binder)
+    ({ ident; layout; type_or_unknown } : Model.Expr.binder)
     : Json.t =
   Json.Object
-    [ "nameOrAnonymous", option string name_or_anonymous
+    [ "ident", ident_and_name ident
     ; "layout", expr_layout layout
     ; "typeOrUnknown", option type_expr type_or_unknown
     ]
@@ -794,9 +798,9 @@ and type_expr : Model.Type.t -> Json.t = function
 let intf = module_type
 
 let precondition : Model.Focus.precondition -> Json.t = function
-  | Bind { ident = id; semantic_type; definition } ->
+  | Bind { ident; semantic_type; definition } ->
     Json.Object
-      [ "ident", ident id
+      [ "ident", ident_and_name ident
       ; "semanticType", type_expr semantic_type
       ; "definition", expr definition
       ]
@@ -805,10 +809,7 @@ let precondition : Model.Focus.precondition -> Json.t = function
     Json.Object [ "expr", expr e; "value", value v ]
     |> tag "evaluatedTo"
 
-let rec focus : Model.Focus.t -> Json.t = function
-  | Precondition { assumption; after } ->
-    Json.Object [ "assumption", precondition assumption; "after", focus after ]
-    |> tag "precondition"
+let obligation : Model.Focus.obligation -> Json.t = function
   | Semantic_type_obligation { expr = e; semantic_type } ->
     Json.Object [ "expr", expr e; "semanticType", type_expr semantic_type ]
     |> tag "semanticTypeObligation"
@@ -820,7 +821,19 @@ let rec focus : Model.Focus.t -> Json.t = function
       ]
     |> tag "equal"
 
-let focuses (items : Model.Focus.t Misc.Stdlib.String.Map.t) : Json.t =
+let focus f ({ parent; item } : 'a Model.Focus.t) : Json.t =
+  Json.Object [ "parent", option string parent; "item", f item ]
+
+let foci ({ preconditions; obligations } : Model.Focus.collected) : Json.t =
+  let table f items =
+    Misc.Stdlib.String.Tbl.fold
+      (fun name item acc -> (name, focus f item) :: acc)
+      items
+      []
+    |> List.sort (fun (a, _) (b, _) -> String.compare a b)
+    |> fun obj -> Json.Object obj
+  in
   Json.Object
-    (Misc.Stdlib.String.Map.bindings items
-     |> List.map (fun (name, item) -> name, focus item))
+    [ "preconditionsByName", table precondition preconditions
+    ; "obligations", table obligation obligations
+    ]

@@ -2,4 +2,4 @@
     Set by the command-line argument [-full] (off by default). *)
 val its_all_one_big_unsafe_operation : bool ref
 
-val walk : To_model.implementation -> Model.Focus.t Misc.Stdlib.String.Map.t
+val walk : To_model.implementation -> Model.Focus.collected
