@@ -5390,11 +5390,10 @@ let unary op ~dbg x = Cop (op, [x], dbg)
 
 let binary op ~dbg x y = Cop (op, [x; y], dbg)
 
-let eq_val = binary (Ccmpv CVeq)
-
-let neq_val = binary (Ccmpv CVneq)
-
-let get_tag_bit = unary Cget_tag_bit
+let get_tag_bit ~dbg arg =
+  match get_const arg with
+  | Some value -> nativeint ~dbg (Nativeint.logand value 1n)
+  | None -> unary Cget_tag_bit ~dbg arg
 
 let int64_as_float = unary (Creinterpret_cast Float_of_int64)
 
@@ -5436,6 +5435,15 @@ let cmp_int cmp ~dbg x y =
     let cmp = Cmm.swap_integer_comparison cmp in
     binary (Ccmpi cmp) ~dbg (not_int x dbg) (not_int y dbg)
   | _, _ -> binary (Ccmpi cmp) ~dbg x y
+
+let cmp_val cmp ~dbg x y =
+  match x, y with
+  | Cop (Cnot, _, _), Cop (Cnot, _, _)
+  | Cop (Cnot, _, _), (Cconst_int _ | Cconst_natint _)
+  | (Cconst_int _ | Cconst_natint _), Cop (Cnot, _, _) ->
+    (* Same reasoning as in [cmp_int] *)
+    binary (Ccmpv cmp) ~dbg (not_int x dbg) (not_int y dbg)
+  | _, _ -> binary (Ccmpv cmp) ~dbg x y
 
 let eq ~dbg x y =
   match x, y with
@@ -5494,7 +5502,18 @@ let eq ~dbg x y =
     binary (Ccmpi Ceq) ~dbg c (Cconst_int (m - n, dbg))
   | _, _ -> cmp_int Ceq ~dbg x y
 
+let eq_val ~dbg x y =
+  match x, y with
+  | Cconst_int (n, _), Cop (Csubi, [Cconst_int (m, _); c], _)
+  | Cop (Csubi, [Cconst_int (m, _); c], _), Cconst_int (n, _)
+    when Misc.no_overflow_sub m n ->
+    (* Same reasoning as in [eq] *)
+    binary (Ccmpv CVeq) ~dbg c (Cconst_int (m - n, dbg))
+  | _, _ -> cmp_val CVeq ~dbg x y
+
 let neq = cmp_int Cne
+
+let neq_val = cmp_val CVneq
 
 let lt = cmp_int Clt
 
