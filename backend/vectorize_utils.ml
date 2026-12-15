@@ -155,7 +155,7 @@ let vectorize_machtypes (pack : Reg.t list) : Cmm.machtype_component =
     let can_vectorize = List.for_all (vectorizable_machtypes hd) tl in
     if not can_vectorize
     then
-      Misc.fatal_errorf "register pack with incompatible mach types:"
+      Misc.fatal_errorf "register pack with incompatible mach types: %a"
         Printreg.reglist pack;
     match hd.typ, List.length pack with
     | (Addr | Static_block | Code_pointer | Out_of_heap_data_pointer), _ ->
