@@ -1504,10 +1504,10 @@ and value_bindings : rec_flag -> Typedtree.value_binding list -> bind_judg =
           list binding_env bindings mode
       | Recursive ->
         (*
-           (Gi, (xj : mdef_ij)^j |- ei : m[mbody_i])^i   (xi : mbody_i -| D)^i
+           (Gi, (xj : mdef_ij)^j |- ei : Return)^i   (xi : mbody_i -| D)^i
            G'i = Gi + mdef_ij[G'j]
            -------------------------------------------------------------------
-           Sum(G'i) + (D - (pi)^i) |- let rec (xi=ei)^i : m -| D
+           Sum(m[mbody_i][G'i]) + (D - (pi)^i) |- let rec (xi=ei)^i : m -| D
 
            The (mdef_ij)^i,j are a family of modes over two indices:
            mdef_ij represents the mode of use, within e_i the definition of x_i,
@@ -1540,16 +1540,36 @@ and value_bindings : rec_flag -> Typedtree.value_binding list -> bind_judg =
            An earlier version of our check would take only the (Gi)^i
            instead of the (G'i)^i, which is incorrect and would accept
            the example above.
+
+           The (Gi)^i and (mdef_ij)^i,j are computed in the [Return] mode,
+           and each G'i is composed with m[mbody_i] only once the fixpoint
+           is reached. Composing earlier would apply m[mbody_j] to the
+           dependencies that x_i has through x_j. In particular, as
+           mbody_j is at least [Discard], a [Guard Immutable] path through
+           x_j would be weakened to [Discard], and the following immutable
+           cycle would be accepted:
+
+             let rec a =
+               let rec y = Some z
+               and z = Some a
+               in y
+
+           For the same reason, mdef_ij is the mode of x_j in e_i alone,
+           without the [Discard] lower bound that [pattern] adds for
+           bindings that are evaluated but not used.
         *)
           (* [binding_env] takes a binding (x_i = e_i)
              and computes (Gi, (mdef_ij)^j). *)
-          let binding_env {vb_pat = x_i; vb_expr = e_i; _} =
-            let mbody_i = pattern x_i bound_env in
+          let binding_env {vb_expr = e_i; _} =
             (* Gi, (x_j:mdef_ij)^j  *)
-            let rhs_env_i = expression e_i (Mode.compose mode mbody_i) in
+            let rhs_env_i = expression e_i Return in
             (* (mdef_ij)^j (for a fixed i) *)
             let mutual_modes =
-              let mdef_ij {vb_pat = x_j; _} = pattern x_j rhs_env_i in
+              let mdef_ij {vb_pat = x_j; _} =
+                pat_bound_idents x_j
+                |> List.map (fun id -> Env.find id rhs_env_i)
+                |> List.fold_left Mode.join Ignore
+              in
               List.map mdef_ij bindings in
             (* Gi *)
             let env_i = remove_patlist all_bound_pats rhs_env_i in
@@ -1567,8 +1587,13 @@ and value_bindings : rec_flag -> Typedtree.value_binding list -> bind_judg =
             then env'
             else transitive_closure env'
           in
-          let env'_i = transitive_closure env in
-          Env.join_list env'_i
+          let env' = transitive_closure env in
+          List.map2
+            (fun {vb_pat = x_i; _} env'_i ->
+               let mbody_i = pattern x_i bound_env in
+               Env.compose (Mode.compose mode mbody_i) env'_i)
+            bindings env'
+          |> Env.join_list
     in Env.join bindings_env outer_env
 
 (* G; m' |- (p -> e) : m

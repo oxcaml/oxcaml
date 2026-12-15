@@ -174,6 +174,44 @@ val x : int list = [0]
 val y : int = 0
 |}];;
 
+(* Cycles through nested recursive bindings: [a] is reached from the inner
+   body through [y] and [z]. *)
+
+let rec a = let rec y = Some z and z = Some a in y;;
+[%%expect{|
+Line 1, characters 12-50:
+1 | let rec a = let rec y = Some z and z = Some a in y;;
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec",
+       because it is part of a cycle of recursive definitions
+       that does not go through a function, a lazy value or a mutable field.
+|}];;
+
+let rec a = let rec y = Some z and z = a in y;;
+[%%expect{|
+Line 1, characters 12-45:
+1 | let rec a = let rec y = Some z and z = a in y;;
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec",
+       because it is part of a cycle of recursive definitions
+       that does not go through a function, a lazy value or a mutable field.
+|}];;
+
+let rec a = let rec y = Some z and z = ref a in y;;
+[%%expect{|
+val a : 'a ref option as 'a = Some {contents = <cycle>}
+|}];;
+
+let rec a = let rec y = Some z and z = fun () -> a in y;;
+[%%expect{|
+val a : (unit -> 'a) option as 'a = Some <fun>
+|}];;
+
+let rec a = let rec y = Some z and z = Some a in ref y;;
+[%%expect{|
+val a : 'a option option ref as 'a = {contents = Some (Some <cycle>)}
+|}];;
+
 (* Local bindings and modules *)
 
 let rec x = let y = x in Some y;;
