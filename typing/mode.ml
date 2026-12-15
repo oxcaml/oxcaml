@@ -5410,8 +5410,8 @@ module Error = struct
     | Proj (obj, ax, err) -> print_proj pp obj ax err
     | All (obj, err) -> print_all pp obj err
 
-  let print_packed_simple_context : Hint.pinpoint -> packed -> Location.error =
-   fun pp packed ->
+  let print_simple_context : Hint.pinpoint -> print_error -> Location.error =
+   fun pp print_error ->
     let open Format_doc in
     let loc, desc = pp in
     let print ppf () =
@@ -5424,7 +5424,7 @@ module Error = struct
          | Some print_desc -> print_desc ~definite:true ~capitalize:true
        in
        fprintf ppf "%t%t is " open_box print_desc);
-      let ({ left; right } : print_error) = print_packed pp packed in
+      let ({ left; right } : print_error) = print_error in
       (match left ppf with
       | Mode_with_hint ->
         let print_desc =
@@ -5440,7 +5440,12 @@ module Error = struct
       fprintf ppf ".@]"
     in
     Location.error_of_printer ~loc print ()
+
+  let print_packed_simple_context : Hint.pinpoint -> packed -> Location.error =
+   fun pp packed -> print_simple_context pp (print_packed pp packed)
 end
+
+let print_simple_context = Error.print_simple_context
 
 exception Submode_error_simple_context of Hint.pinpoint * Error.packed
 
