@@ -181,8 +181,12 @@ module Describe : sig
   (** Makes a construction optional. Always matches. *)
   val option : 'p param_cons -> 'p option param_cons
 
-  (** Makes a list of a construction. Atomized to make the list explicit,
-      expects its own level of bracket syntactically *)
+  (** A list in brackets, each of whose elements is written as exactly one
+      parameter: a flag, a labeled parameter or a list in brackets. The elements
+      are read in the order in which they are written. It is a fatal error to
+      write an element as no parameter or as several, so the element must not
+      have a default that is left out. An element that is written as several
+      parameters gets its own brackets with {!val:positional}. *)
   val list : 'p param_cons -> 'p list param_cons
 
   (** Custom transformation of parameter value.

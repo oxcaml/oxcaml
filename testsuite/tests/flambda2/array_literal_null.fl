@@ -1,0 +1,75 @@
+(* TEST
+ compile_only = "true";
+ flambda2;
+ setup-simple-build-env;
+ fexpr with dump-simplify;
+ check-fexpr-dump;
+*)
+
+(* An array that is made with a null element stays an array, even if its kind
+   says that no element is null, and a load of that element is not invalid.
+   An array of tagged integers is the exception: making one with a null element
+   is invalid. Both are what [Make_array] did before an array kind had a class.
+
+   A function is rebuilt only if an operation is removed from it, which is why
+   [removed] is there. *)
+
+let code array_of_values_0 deleted in
+let code loopify(never) size(1) newer_version_of(array_of_values_0)
+      array_of_values_0_1 (n : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val =
+  let removed = %int_barith.add (n, 1) in
+  let a =
+    %array.`tagged_int|ooh_block|heap_block`.mut.my_alloc_region (null)
+  in
+  goto ret (a)
+in
+let $array_of_values_1 =
+  closure array_of_values_0_1 @array_of_values &toplevel
+in
+let code load_of_null_0 deleted in
+let code loopify(never) size(1) newer_version_of(load_of_null_0)
+      load_of_null_0_1 (n : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val? =
+  let removed = %int_barith.add (n, 1) in
+  let a =
+    %array.`tagged_int|ooh_block|heap_block`.mut.my_alloc_region (null)
+  in
+  let x = %array_load.`null`.mut (a, 0) in
+  goto ret (x)
+in
+let $load_of_null_1 = closure load_of_null_0_1 @load_of_null &toplevel in
+let code iarray_of_values_0 deleted in
+let code loopify(never) size(1) newer_version_of(iarray_of_values_0)
+      iarray_of_values_0_1 (n : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val =
+  let removed = %int_barith.add (n, 1) in
+  let a = %array.`tagged_int|ooh_block|heap_block`.my_alloc_region (null) in
+  goto ret (a)
+in
+let $iarray_of_values_1 =
+  closure iarray_of_values_0_1 @iarray_of_values &toplevel
+in
+let code array_of_tagged_ints_0 deleted in
+let code loopify(never) size(1) newer_version_of(array_of_tagged_ints_0)
+      array_of_tagged_ints_0_1 (n : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val =
+  let removed = %int_barith.add (n, 1) in
+  let a = %array.tagged_int.mut.my_alloc_region (null) in
+  goto ret (a)
+in
+let $array_of_tagged_ints_1 =
+  closure array_of_tagged_ints_0_1 @array_of_tagged_ints &toplevel
+in
+let $. =
+  Block 0
+    ($array_of_values_1,
+     $load_of_null_1,
+     $iarray_of_values_1,
+     $array_of_tagged_ints_1)
+in
+goto ret ($.)

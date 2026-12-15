@@ -166,9 +166,8 @@ let block_load (kind : Flambda_primitive.Block_access_kind.t) =
 
 let array_load (kind : Flambda_primitive.Array_load_kind.t) =
   match kind with
-  | Immediates -> 1 (* cadda + load *)
-  | Naked_floats | Naked_ints | Naked_int64s | Naked_nativeints | Naked_masks
-  | Gc_ignorable_values | Values ->
+  | Values _ -> 1 (* cadda + load *)
+  | Naked_floats | Naked_ints | Naked_int64s | Naked_nativeints | Naked_masks ->
     1
   | Naked_float32s | Naked_int8s | Naked_int16s | Naked_int32s | Naked_vec128s
   | Naked_vec256s | Naked_vec512s ->
@@ -188,11 +187,14 @@ let block_set (kind : Flambda_primitive.Block_access_kind.t)
 
 let array_set (kind : Flambda_primitive.Array_set_kind.t) =
   match kind with
-  | Values (Assignment Heap) -> does_not_need_caml_c_call_extcall_size
-  | Values (Assignment Local | Initialization) -> 1
-  | Gc_ignorable_values -> 1
-  | Immediates | Naked_floats | Naked_ints | Naked_int64s | Naked_nativeints
-  | Naked_masks ->
+  | Values (cls, init_or_assign) -> (
+    if Scannable.Class.is_gc_ignorable cls
+    then 1
+    else
+      match init_or_assign with
+      | Assignment Heap -> does_not_need_caml_c_call_extcall_size
+      | Assignment Local | Initialization -> 1)
+  | Naked_floats | Naked_ints | Naked_int64s | Naked_nativeints | Naked_masks ->
     1
   | Naked_float32s | Naked_int8s | Naked_int16s | Naked_int32s | Naked_vec128s
   | Naked_vec256s | Naked_vec512s ->
@@ -405,9 +407,9 @@ let unary_prim_size ~machine_width prim =
   | Array_length array_kind -> (
     match array_kind with
     | Array_kind
-        ( Immediates | Values | Gc_ignorable_values | Naked_floats
-        | Naked_int64s | Naked_nativeints | Naked_vec128s | Naked_vec256s
-        | Naked_vec512s | Naked_ints | Naked_masks | Unboxed_product _ ) ->
+        ( Values _ | Naked_floats | Naked_int64s | Naked_nativeints
+        | Naked_vec128s | Naked_vec256s | Naked_vec512s | Naked_ints
+        | Naked_masks | Unboxed_product _ ) ->
       array_length_size
     | Array_kind (Naked_int8s | Naked_int16s | Naked_int32s | Naked_float32s) ->
       (* There is some arithmetic here to see how many elements in the last

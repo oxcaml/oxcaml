@@ -1,0 +1,50 @@
+let code array_of_values_0_1 deleted in
+let code loopify(never) size(7) newer_version_of(array_of_values_0_1)
+      array_of_values_0_1_1 (n : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val =
+  let a = %array.`tagged_int|ooh_block|heap_block`.mut.my_alloc_region (null)
+  in
+  goto ret (a)
+in
+let $array_of_values_1 =
+  closure array_of_values_0_1_1 @array_of_values &toplevel
+in
+let code load_of_null_0_1 deleted in
+let code loopify(never) size(8) newer_version_of(load_of_null_0_1)
+      load_of_null_0_1_1 (n : imm tagged)
+        my_closure &my_alloc_region my_depth =
+  let a = %array.`tagged_int|ooh_block|heap_block`.mut.my_alloc_region (null)
+  in
+  let x = %array_load.`null`.mut (a, 0) in
+  goto ret (x)
+in
+let $load_of_null_1 = closure load_of_null_0_1_1 @load_of_null &toplevel in
+let code iarray_of_values_0_1 deleted in
+let $a_0 = Value_array [|null|] in
+let code loopify(never) size(1) newer_version_of(iarray_of_values_0_1)
+      iarray_of_values_0_1_1 (n : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val =
+  goto ret ($a_0)
+in
+let $iarray_of_values_1 =
+  closure iarray_of_values_0_1_1 @iarray_of_values &toplevel
+in
+let code array_of_tagged_ints_0_1 deleted in
+let code loopify(never) size(0) newer_version_of(array_of_tagged_ints_0_1)
+      array_of_tagged_ints_0_1_1 (n : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val =
+  invalid
+in
+let $array_of_tagged_ints_1 =
+  closure array_of_tagged_ints_0_1_1 @array_of_tagged_ints &toplevel
+in
+let $. =
+  Block 0 ($array_of_values_1,
+           $load_of_null_1,
+           $iarray_of_values_1,
+           $array_of_tagged_ints_1)
+in
+goto ret ($.)

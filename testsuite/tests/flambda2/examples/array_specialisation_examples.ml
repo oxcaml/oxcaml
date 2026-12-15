@@ -26,8 +26,8 @@ let g (x : int option) =
   let[@local] get a = Array.get a 0 in
   get [| x |]
 
-(* Example of a specialised primitive (on Immediates arrays) being called on a
-   generic array. The specialised primitive should be kept. *)
+(* Example of a specialized primitive (on arrays of tagged integers) being
+   called on a generic array. The specialized primitive should be kept. *)
 let h (x : int) =
   let[@local] make v = [| v |] in
   let[@local] get (a : int array) = a.(0) in

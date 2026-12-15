@@ -52,13 +52,10 @@ end
 
 module Array_kind : sig
   type t =
-    | Immediates  (** An array consisting only of immediate values. *)
-    | Gc_ignorable_values
-        (** An array consisting of [value]-kind elements that the GC may ignore.
-        *)
-    | Values
-        (** An array consisting of elements of kind [value]. With the float
-            array optimisation enabled, such elements must never be [float]s. *)
+    | Values of Scannable.Class.t
+        (** An array whose elements are values of the given class. The array is
+            never a flat float array. See [Make_array] for an element that is
+            null. *)
     | Naked_floats
         (** An array consisting of naked floats, represented using
             [Double_array_tag]. *)
@@ -105,15 +102,13 @@ module Init_or_assign : sig
   val to_lambda : t -> Lambda.initialization_or_assignment
 end
 
+(** What a load reads from the slot of the array that it selects. For an array
+    of unboxed products, that slot is one component of an element. *)
 module Array_load_kind : sig
   type t =
-    | Immediates  (** An array consisting only of immediate values. *)
-    | Gc_ignorable_values
-        (** An array consisting of [value]-kind elements that the GC may ignore.
-        *)
-    | Values
-        (** An array consisting of elements of kind [value]. With the float
-            array optimisation enabled, such elements must never be [float]s. *)
+    | Values of Scannable.Class.t
+        (** The slot holds a value of the given class. The array is never a flat
+            float array. *)
     | Naked_floats
         (** An array consisting of naked floats, represented using
             [Double_array_tag]. *)
@@ -136,14 +131,18 @@ module Array_load_kind : sig
   val kind_of_loaded_value : t -> Flambda_kind.With_subkind.t
 end
 
+(** What a store writes to the slot of the array that it selects. For an array
+    of unboxed products, that slot is one component of an element. *)
 module Array_set_kind : sig
   type t =
-    | Immediates  (** An array consisting only of immediate values. *)
-    | Gc_ignorable_values
-        (** An array of [value]-kind elements that the GC may ignore. *)
-    | Values of Init_or_assign.t
-        (** An array consisting of elements of kind [value]. With the float
-            array optimisation enabled, such elements must never be [float]s. *)
+    | Values of Scannable.Class.t * Init_or_assign.t
+        (** The slot holds values of the given class: both the value that the
+            store overwrites and the new one are of that class. The array is
+            never a flat float array.
+
+            The store needs no write barrier if the GC can ignore the class, in
+            which case the [Init_or_assign.t] does not affect the code
+            generated. *)
     | Naked_floats
         (** An array consisting of naked floats, represented using
             [Double_array_tag]. *)
@@ -183,7 +182,7 @@ end
 
 module Duplicate_array_kind : sig
   type t =
-    | Immediates
+    | Tagged_ints
     | Values
     | Naked_floats of { length : Target_ocaml_int.t option }
     | Naked_float32s of { length : Target_ocaml_int.t option }
@@ -586,7 +585,12 @@ type binary_primitive =
 
           The array kind preserves unboxed product information but the load kind
           and index all correspond to the unarized representation. See also
-          [Array_length], above. *)
+          [Array_length], above.
+
+          A SIMD load from an array of values does not select one slot: it reads
+          the words of several consecutive slots as one vector, without
+          untagging them. The GC must be able to ignore the class of the array.
+      *)
   | String_or_bigstring_load of string_like_value * string_accessor_width
   | Bigarray_load of num_dimensions * Bigarray_kind.t * Bigarray_layout.t
   | Phys_equal of equality_comparison
@@ -624,8 +628,14 @@ end
 (** Primitives taking exactly three arguments. *)
 type ternary_primitive =
   | Array_set of Array_kind.t * Array_set_kind.t
-      (** Unarized array update, for mutable arrays. See [Array_load] above for
-          more details on the unarization. *)
+      (** Unarized or SIMD array update, for mutable arrays. See [Array_load]
+          above for more details on the unarization.
+
+          A SIMD store into an array of values writes the words of the vector
+          over several consecutive slots, without tagging them. The GC must be
+          able to ignore the class of the array, and each word written must
+          already be a value of that class. The primitive does not check the
+          words. *)
   | Bytes_or_bigstring_set of bytes_like_value * string_accessor_width
   | Bigarray_set of num_dimensions * Bigarray_kind.t * Bigarray_layout.t
   | Atomic_int_arith of atomic_offset_units * int_atomic_op
@@ -680,6 +690,12 @@ type variadic_primitive =
           body. *)
   | Make_block of Block_kind.t * Mutability.t * Alloc_mode.For_allocations.t
   | Make_array of Array_kind.t * Mutability.t * Alloc_mode.For_allocations.t
+      (** An element of an array of values may be null whatever the class of the
+          array kind, and the type that Simplify gives the array says so. The
+          exceptions are the two classes in which every value is a tagged
+          integer: the class of tagged integers and the class that no value is
+          in. An array of one of these that is made with a null element is
+          invalid. *)
 (* CR mshinwell: Invariant checks -- e.g. that the number of arguments matches
    [num_dimensions] *)
 
@@ -819,6 +835,11 @@ module Eligible_for_cse : sig
 
   val eligible : primitive_application -> bool
 
+  (** The primitive that stands for [t]. It is not always the primitive that was
+      given to [create]: the classes of array elements and the subkinds of block
+      fields are erased. It is a key to compare and to inspect, not a primitive
+      to emit: an erased vector load from an array of values is one that
+      [to_cmm] rejects. *)
   val to_primitive : t -> primitive_application
 
   val fold_args : t -> init:'a -> f:('a -> Simple.t -> 'a * Simple.t) -> 'a * t

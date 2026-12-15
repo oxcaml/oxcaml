@@ -826,6 +826,10 @@ val tagged_int_class : Scannable.Class.t
 (** A tagged integer or null. *)
 val tagged_int_or_null_class : Scannable.Class.t
 
+(** Any value that the GC can ignore: a tagged integer, null or a pointer to a
+    block that the GC does not manage. *)
+val gc_ignorable_or_null_class : Scannable.Class.t
+
 (** The values that a field with this [immediate_or_pointer] may hold. Each of
     the three classes admits null. *)
 val scannable_class_of_immediate_or_pointer :
