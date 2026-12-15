@@ -769,11 +769,9 @@ module With_subkind = struct
       | Unboxed_mask_array -> block Unboxed_mask_array
       | Unboxed_product_array -> block Unboxed_product_array
 
-    let rec compatible (t : Stored_subkind.t) ~(when_used_at : Stored_subkind.t)
-        =
+    let rec compatible (t : t) ~(when_used_at : t) =
       match t, when_used_at with
       (* Simple equality cases: *)
-      | Anything, Anything
       | Boxed_float, Boxed_float
       | Boxed_float32, Boxed_float32
       | Boxed_int32, Boxed_int32
@@ -783,8 +781,6 @@ module With_subkind = struct
       | Boxed_vec256, Boxed_vec256
       | Boxed_vec512, Boxed_vec512
       | Boxed_mask, Boxed_mask
-      | Tagged_immediate, Tagged_immediate
-      | Gc_ignorable, Gc_ignorable
       | Float_array, Float_array
       | Immediate_array, Immediate_array
       | Value_array, Value_array
@@ -802,60 +798,38 @@ module With_subkind = struct
       | Unboxed_mask_array, Unboxed_mask_array
       | Unboxed_product_array, Unboxed_product_array ->
         true
-      | ( Variant { consts = consts1; non_consts = non_consts1 },
-          Variant { consts = consts2; non_consts = non_consts2 } ) ->
-        if not (Target_ocaml_int.Set.equal consts1 consts2)
+      | ( Variant { non_consts = non_consts1 },
+          Variant { non_consts = non_consts2 } ) ->
+        let tags1 = Tag.Scannable.Map.keys non_consts1 in
+        let tags2 = Tag.Scannable.Map.keys non_consts2 in
+        if not (Tag.Scannable.Set.equal tags1 tags2)
         then false
         else
-          let tags1 = Tag.Scannable.Map.keys non_consts1 in
-          let tags2 = Tag.Scannable.Map.keys non_consts2 in
-          if not (Tag.Scannable.Set.equal tags1 tags2)
-          then false
-          else
-            let field_lists1 = Tag.Scannable.Map.data non_consts1 in
-            let field_lists2 = Tag.Scannable.Map.data non_consts2 in
-            assert (List.compare_lengths field_lists1 field_lists2 = 0);
-            List.for_all2
-              (fun fields1 fields2 ->
-                match fields1, fields2 with
-                | Undetermined, Undetermined -> true
-                | Determined _, Undetermined ->
-                  (* A determined shape can be used where no shape is
-                     required. *)
-                  true
-                | Undetermined, Determined _ -> false
-                | Determined (shape1, fields1), Determined (shape2, fields2) ->
-                  if not (Block_shape.equal shape1 shape2)
-                  then false
-                  else if List.compare_lengths fields1 fields2 <> 0
-                  then false
-                  else
-                    List.for_all2
-                      (fun { kind = _; value_subkind = d; nullable = _ }
-                           { kind = _;
-                             value_subkind = when_used_at;
-                             nullable = _
-                           } -> compatible d ~when_used_at)
-                      fields1 fields2)
-              field_lists1 field_lists2
+          let field_lists1 = Tag.Scannable.Map.data non_consts1 in
+          let field_lists2 = Tag.Scannable.Map.data non_consts2 in
+          assert (List.compare_lengths field_lists1 field_lists2 = 0);
+          List.for_all2
+            (fun fields1 fields2 ->
+              match fields1, fields2 with
+              | Undetermined, Undetermined -> true
+              | Determined _, Undetermined ->
+                (* A determined shape can be used where no shape is required. *)
+                true
+              | Undetermined, Determined _ -> false
+              | Determined (shape1, fields1), Determined (shape2, fields2) ->
+                if not (Block_shape.equal shape1 shape2)
+                then false
+                else if List.compare_lengths fields1 fields2 <> 0
+                then false
+                else
+                  List.for_all2
+                    (fun field1 field2 ->
+                      compatible_full_kind field1 ~when_used_at:field2)
+                    fields1 fields2)
+            field_lists1 field_lists2
       | ( Float_block { num_fields = num_fields1 },
           Float_block { num_fields = num_fields2 } ) ->
         num_fields1 = num_fields2
-      (* Subkinds of [Value] may always be used at [Value] (but not the
-         converse): *)
-      | ( ( Variant _ | Float_block _ | Float_array | Immediate_array
-          | Value_array | Generic_array | Unboxed_float32_array
-          | Untagged_int_array | Untagged_int8_array | Untagged_int16_array
-          | Unboxed_int32_array | Unboxed_int64_array | Unboxed_nativeint_array
-          | Unboxed_vec128_array | Unboxed_vec256_array | Unboxed_vec512_array
-          | Unboxed_mask_array | Unboxed_product_array | Boxed_float
-          | Boxed_float32 | Boxed_int32 | Boxed_int64 | Boxed_nativeint
-          | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
-          | Tagged_immediate | Gc_ignorable ),
-          Anything ) ->
-        true
-      (* Immediates are never scanned by the GC: *)
-      | Tagged_immediate, Gc_ignorable -> true
       (* All specialised (boxed) array kinds may be used at kind
          [Generic_array], and [Immediate_array] may be used at kind
          [Value_array]: *)
@@ -863,17 +837,34 @@ module With_subkind = struct
       | Immediate_array, Value_array ->
         true
       (* All other combinations are incompatible: *)
-      | ( ( Anything | Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
+      | ( ( Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
           | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512
-          | Boxed_mask | Tagged_immediate | Gc_ignorable | Variant _
-          | Float_block _ | Float_array | Immediate_array | Value_array
-          | Generic_array | Unboxed_float32_array | Untagged_int_array
-          | Untagged_int8_array | Untagged_int16_array | Unboxed_int32_array
-          | Unboxed_int64_array | Unboxed_nativeint_array
-          | Unboxed_product_array | Unboxed_vec128_array | Unboxed_vec256_array
-          | Unboxed_vec512_array | Unboxed_mask_array ),
+          | Boxed_mask | Variant _ | Float_block _ | Float_array
+          | Immediate_array | Value_array | Generic_array
+          | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
+          | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
+          | Unboxed_nativeint_array | Unboxed_product_array
+          | Unboxed_vec128_array | Unboxed_vec256_array | Unboxed_vec512_array
+          | Unboxed_mask_array ),
           _ ) ->
         false
+
+    (* Values of known shape may be used where no shape is required, and values
+       of a class at any larger class (but not the converse). *)
+    and compatible_value_subkind (t : value_subkind)
+        ~(when_used_at : value_subkind) =
+      Scannable.le t when_used_at ~le_ints:Target_ocaml_int.Set.subset
+        ~le_shape:(fun t when_used_at ->
+          match t, when_used_at with
+          | (None | Some _), None -> true
+          | None, Some _ -> false
+          | Some t, Some when_used_at -> compatible t ~when_used_at)
+
+    and compatible_full_kind (t : full_kind) ~(when_used_at : full_kind) =
+      equal t.kind when_used_at.kind
+      && compatible_value_subkind
+           (value_subkind_of_stored t)
+           ~when_used_at:(value_subkind_of_stored when_used_at)
 
     module Syntax = struct
       type subkind = t
@@ -1238,10 +1229,7 @@ module With_subkind = struct
     | Naked_number _ | Region | Rec_info ->
       { kind; value_subkind = Anything; nullable = Non_nullable }
 
-  let compatible (t : t) ~(when_used_at : t) =
-    equal t.kind when_used_at.kind
-    && Non_null_value_subkind.compatible t.value_subkind
-         ~when_used_at:when_used_at.value_subkind
+  let compatible = Non_null_value_subkind.compatible_full_kind
 
   let kind (t : t) = t.kind
 

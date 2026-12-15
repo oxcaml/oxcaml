@@ -931,7 +931,17 @@ let meet_array_element_kinds (element_kind1 : _ Or_unknown_or_bottom.t)
     | true, true -> Both_inputs
     | true, false -> Left_input
     | false, true -> Right_input
-    | false, false -> New_result Bottom)
+    | false, false ->
+      (* [compatible] proves inclusion only: two [false] do not prove that no
+         value has both kinds. Two kinds whose [Flambda_kind.t] differ have no
+         value in common. For any other two kinds, either input has every value
+         that is in both kinds. *)
+      if
+        Flambda_kind.equal
+          (Flambda_kind.With_subkind.kind element_kind1)
+          (Flambda_kind.With_subkind.kind element_kind2)
+      then Left_input
+      else New_result Bottom)
 
 let join_array_element_kinds (element_kind1 : _ Or_unknown_or_bottom.t)
     (element_kind2 : _ Or_unknown_or_bottom.t) : _ Or_unknown_or_bottom.t =
