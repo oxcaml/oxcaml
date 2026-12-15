@@ -2204,8 +2204,5 @@ val cons : 'a -> 'a list/2 -> 'a list/2 = <fun>
 
 let f x = proven_safe_ x
 [%%expect{|
-Line 1, characters 10-24:
-1 | let f x = proven_safe_ x
-              ^^^^^^^^^^^^^^
-Error: Proofs are not yet supported. Consider assume_safe_, which has no effect
+val f : 'a -> 'a = <fun>
 |}]
