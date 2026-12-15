@@ -569,7 +569,7 @@ let kind_with_subkind =
   in
   recursive_patterns (fun full_kind ->
       let|= shaped_value_syntax =
-        let open K.With_subkind.Stored_subkind in
+        let open K.With_subkind.Non_null_value_subkind in
         let open! K.With_subkind.Syntax in
         let| boxed_float = flag_case "boxed_float" (Block Boxed_float) in
         let| boxed_float32 = flag_case "boxed_float32" (Block Boxed_float32) in
@@ -678,12 +678,9 @@ let kind_with_subkind =
           | Block Unboxed_mask_array -> unboxed_mask_array ()
           | Block Unboxed_product_array -> unboxed_product_array ()
           | Block (Float_block { num_fields }) -> float_block num_fields
-          | Variant { consts; non_consts } -> variant (consts, non_consts)
-          | Block (Anything | Tagged_immediate | Gc_ignorable | Variant _) ->
-            (* Temporary: [syntax] never puts these constructors in [Block].
-               They go away when [Block] holds the shape of a block. Removed by
-               "Write and print Flambda 2 kinds from their Scannable.t". *)
-            Misc.fatal_error "Not the shape of a block")
+          | Block (Variant { non_consts }) ->
+            variant (Target_ocaml_int.Set.empty, non_consts)
+          | Variant { consts; non_consts } -> variant (consts, non_consts))
       in
       let| region = flag_case "region" K.With_subkind.region in
       let| rec_info = flag_case "rec_info" K.With_subkind.rec_info in
@@ -744,7 +741,9 @@ let kind_with_subkind =
             let nullable = K.With_subkind.nullable full_kind in
             match K.With_subkind.syntax full_kind with
             | Shaped shaped -> value (shaped, nullable)
-            | Class cls -> (
+            | Class cls | Unabbreviated cls -> (
+              (* A kind that has no syntax of its own is written as the smallest
+                 named class that contains its class. *)
               match K.With_subkind.Syntax.named_class cls with
               | Any_value -> anything ((), nullable)
               | Tagged_int_or_ooh_block -> gc_ignorable ((), nullable)

@@ -317,7 +317,9 @@ module With_subkind : sig
 
   type t = full_kind
 
-  val create : Stored_subkind.t -> Nullable.t -> t
+  (** A block of known shape, either a block that the GC manages or a block that
+      the GC does not manage, or null if the [Nullable.t] allows it. *)
+  val create : Non_null_value_subkind.t -> Nullable.t -> t
 
   (** The values of a variant type with these constructors, or null if the
       [Nullable.t] allows it. *)
@@ -327,9 +329,11 @@ module With_subkind : sig
     Nullable.t ->
     t
 
-  (** How a value kind is written in fexpr. A writer reads from [nullable]
-      whether the kind has null: a [Shaped] does not say, and the class of a
-      [Class] says the same as [nullable]. *)
+  (** How a value kind is written, in fexpr and by the printer of kinds. A fexpr
+      name describes the values of a kind other than null, so a fexpr writer
+      reads from [nullable] whether the kind has null. [Shaped] has no null
+      flag. The class of [Class] and of [Unabbreviated] has null if and only if
+      the kind has. *)
   module Syntax : sig
     (** The classes that have a name in fexpr. The name says what a value is if
         it is not null. *)
@@ -347,19 +351,36 @@ module With_subkind : sig
     val named_class : Scannable.Class.t -> named_class
 
     type shaped =
-      | Block of Stored_subkind.t
-          (** A block of known shape, whether the GC manages it or not. *)
+      | Block of Non_null_value_subkind.t
+          (** A block of known shape and no tagged integer. The location of the
+              block is [Ooh_or_heap]: it may be a block that the GC manages or a
+              block that the GC does not manage. A [Block (Variant _)] is a
+              variant with no constant constructor, and a writer writes it as a
+              variant. *)
       | Variant of
           { consts : Target_ocaml_int.Set.t;
             non_consts :
               Non_null_value_subkind.constructor_shape Tag.Scannable.Map.t
           }
+          (** A set of tagged integers, the constant constructors, with no
+              blocks or with a variant shape whose location is [Ooh_or_heap].
+              Also a subkind with no tagged integer and no blocks, which is
+              written as the variant with no constructors. A variant shape with
+              no tagged integer whose location is [Ooh_or_heap] is a
+              [Block (Variant _)]. *)
 
     type t =
       | Class of Scannable.Class.t
           (** Nothing known but the class. It has null if and only if the kind
-              has. *)
+              has. The class may have no name in fexpr; a fexpr writer then
+              writes [named_class] of it, which is larger. *)
       | Shaped of shaped
+      | Unabbreviated of Scannable.Class.t
+          (** The subkind has no syntax of its own. The argument is its class.
+              Fexpr writes the smallest named class that contains that class, so
+              it loses what else is known. The printer of kinds writes the null
+              flag, the tagged integers, the location of the blocks and their
+              shape. *)
   end
 
   (** Fails if the kind is not [Value]. *)

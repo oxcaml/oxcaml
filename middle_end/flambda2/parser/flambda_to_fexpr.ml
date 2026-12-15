@@ -54,14 +54,9 @@ let is_default_kind_with_subkind (k : Flambda_kind.With_subkind.t) =
   Flambda_kind.is_value (Flambda_kind.With_subkind.kind k)
   && not (Flambda_kind.With_subkind.has_useful_subkind_info k)
 
-let rec subkind (k : Flambda_kind.With_subkind.Stored_subkind.t) : Fexpr.subkind
-    =
+let rec subkind (k : Flambda_kind.With_subkind.Non_null_value_subkind.t) :
+    Fexpr.subkind =
   match k with
-  | Anything | Tagged_immediate | Gc_ignorable | Variant _ ->
-    (* Temporary: [syntax] never puts these constructors in [Block]. They go
-       away when [Block] holds the shape of a block. Removed by "Write and print
-       Flambda 2 kinds from their Scannable.t". *)
-    Misc.fatal_error "Not the shape of a block"
   | Boxed_float32 -> Boxed_float32
   | Boxed_float -> Boxed_float
   | Boxed_int32 -> Boxed_int32
@@ -71,6 +66,8 @@ let rec subkind (k : Flambda_kind.With_subkind.Stored_subkind.t) : Fexpr.subkind
   | Boxed_vec256 -> Boxed_vec256
   | Boxed_vec512 -> Boxed_vec512
   | Boxed_mask -> Boxed_mask
+  | Variant { non_consts } ->
+    variant_subkind Target_ocaml_int.Set.empty non_consts
   | Float_array -> Float_array
   | Immediate_array -> Immediate_array
   | Value_array -> Value_array
@@ -117,7 +114,9 @@ and kind_with_subkind (k : Flambda_kind.With_subkind.t) :
       | Shaped (Block k) -> subkind k
       | Shaped (Variant { consts; non_consts }) ->
         variant_subkind consts non_consts
-      | Class cls -> (
+      | Class cls | Unabbreviated cls -> (
+        (* A kind that has no syntax of its own is written as the smallest named
+           class that contains its class. Null is written separately. *)
         match Flambda_kind.With_subkind.Syntax.named_class cls with
         | Any_value -> Anything
         | Tagged_int_or_ooh_block -> Gc_ignorable

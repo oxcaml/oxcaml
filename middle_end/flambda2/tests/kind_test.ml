@@ -145,36 +145,36 @@ let () =
       subkind_is "an array has no tagged integers"
         (K.create Value_array nullable)
         No_tagged_ints (block Value_array);
-      (let shapes : (K.Stored_subkind.t * K.Non_null_value_subkind.t) list =
-         [ Boxed_float32, Boxed_float32;
-           Boxed_float, Boxed_float;
-           Boxed_int32, Boxed_int32;
-           Boxed_int64, Boxed_int64;
-           Boxed_nativeint, Boxed_nativeint;
-           Boxed_vec128, Boxed_vec128;
-           Boxed_vec256, Boxed_vec256;
-           Boxed_vec512, Boxed_vec512;
-           Boxed_mask, Boxed_mask;
-           Float_array, Float_array;
-           Immediate_array, Immediate_array;
-           Generic_array, Generic_array;
-           Unboxed_float32_array, Unboxed_float32_array;
-           Untagged_int_array, Untagged_int_array;
-           Untagged_int8_array, Untagged_int8_array;
-           Untagged_int16_array, Untagged_int16_array;
-           Unboxed_int32_array, Unboxed_int32_array;
-           Unboxed_int64_array, Unboxed_int64_array;
-           Unboxed_nativeint_array, Unboxed_nativeint_array;
-           Unboxed_vec128_array, Unboxed_vec128_array;
-           Unboxed_vec256_array, Unboxed_vec256_array;
-           Unboxed_vec512_array, Unboxed_vec512_array;
-           Unboxed_mask_array, Unboxed_mask_array;
-           Unboxed_product_array, Unboxed_product_array ]
+      (let shapes : K.Non_null_value_subkind.t list =
+         [ Boxed_float32;
+           Boxed_float;
+           Boxed_int32;
+           Boxed_int64;
+           Boxed_nativeint;
+           Boxed_vec128;
+           Boxed_vec256;
+           Boxed_vec512;
+           Boxed_mask;
+           Float_array;
+           Immediate_array;
+           Generic_array;
+           Unboxed_float32_array;
+           Untagged_int_array;
+           Untagged_int8_array;
+           Untagged_int16_array;
+           Unboxed_int32_array;
+           Unboxed_int64_array;
+           Unboxed_nativeint_array;
+           Unboxed_vec128_array;
+           Unboxed_vec256_array;
+           Unboxed_vec512_array;
+           Unboxed_mask_array;
+           Unboxed_product_array ]
        in
        List.iter
-         (fun (stored, shape) ->
+         (fun shape ->
            subkind_is "a block of known shape has that shape"
-             (K.create stored nullable) No_tagged_ints (block shape))
+             (K.create shape nullable) No_tagged_ints (block shape))
          shapes);
       subkind_is
         "the constant constructors of a variant are its tagged integers"
@@ -333,6 +333,51 @@ let table_kinds =
        values. Its column shows whether [compatible] looks at the kinds of
        fields. *)
     'C', block0 (fields [K.naked_float]) Non_nullable ]
+
+(* Every kind of the table has a syntax of its own, and the kind built from that
+   syntax is the same kind. *)
+
+let () =
+  List.iter
+    (fun (letter, kind) ->
+      match K.kind kind with
+      | Naked_number _ | Region | Rec_info -> ()
+      | Value ->
+        let nullable = K.nullable kind in
+        let rebuilt =
+          match K.syntax kind with
+          | Class cls -> Some (K.of_scannable_class cls)
+          | Shaped (Block shape) -> Some (K.create shape nullable)
+          | Shaped (Variant { consts; non_consts }) ->
+            Some (K.variant ~consts ~non_consts nullable)
+          | Unabbreviated _ -> None
+        in
+        check
+          (Printf.sprintf "kind %c is the kind built from its syntax" letter)
+          (match rebuilt with
+          | Some rebuilt -> K.equal rebuilt kind
+          | None -> false))
+    table_kinds;
+  let kind letter = List.assoc letter table_kinds in
+  check
+    "a variant with blocks and no constant constructor is written as a block"
+    (match[@warning "-fragile-match"] K.syntax (kind 'j') with
+    | Shaped (Block (Variant { non_consts })) ->
+      Tag.Scannable.Map.equal ( = ) non_consts (tags [0, Undetermined])
+    | _ -> false);
+  check
+    "a variant with constant constructors and blocks is written as a variant"
+    (match K.syntax (kind 'i') with
+    | Shaped (Variant { consts; non_consts }) ->
+      Target_ocaml_int.Set.equal consts (ints [0; 1])
+      && Tag.Scannable.Map.equal ( = ) non_consts (tags [0, Undetermined])
+    | Shaped (Block _) | Class _ | Unabbreviated _ -> false);
+  check "the variant with no constructors is written as a variant"
+    (match K.syntax (kind 'q') with
+    | Shaped (Variant { consts; non_consts }) ->
+      Target_ocaml_int.Set.is_empty consts
+      && Tag.Scannable.Map.is_empty non_consts
+    | Shaped (Block _) | Class _ | Unabbreviated _ -> false)
 
 let compatible_table =
   [ "  abcdefghijklmnopqrstuvwxyzABC";
