@@ -37,7 +37,7 @@ but some other are meaningless
 We additionally require that every recursive occurrence goes through a
 function, a lazy, or a mutable field: the cycle must not consist only
 of immutable blocks. For example, [let rec l = 0 :: l] is rejected,
-but [let rec r = { mutable self = r }] is accepted.
+but [cyclic_list] above is accepted, as [next] is a mutable field.
 
 Intuitively, a recursive definition makes sense when the body of the
 definition can be evaluated without fully knowing what the recursive
@@ -421,7 +421,7 @@ module Mode = struct
     (** A [Guard Mutable] context stores the value in a mutable field of a
         data structure, for example a mutable record field, a [ref] or an array.
         The value can safely be defined mutually-recursively with its
-        context, for example in [let rec r = { mutable self = r }].
+        context, for example in [let rec r = ref r].
         When these subexpressions participate in a cyclic definition,
         this definition is productive/guarded.
 
