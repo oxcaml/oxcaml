@@ -289,23 +289,37 @@ let metadata_for_name context name =
    nullable. If it was, we could instead keep the subkind but erase the
    nullability part instead. *)
 let[@inline] erase_subkind kind =
-  match Flambda_kind.With_subkind.non_null_value_subkind kind with
-  | Anything | Tagged_immediate | Gc_ignorable ->
-    (* The poison value is an immediate, allowing us to keep tagged_immediate
-       subkinds. This is important, because there is a range of optimizations
-       that apply to tagged_immediates which we may want to preserve. *)
+  match Flambda_kind.With_subkind.kind kind with
+  | Naked_number _ | Region | Rec_info ->
+    (* Only a value has a subkind. *)
     kind
-  | Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64 | Boxed_nativeint
-  | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask | Float_block _
-  | Float_array | Immediate_array | Value_array | Generic_array
-  | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
-  | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
-  | Unboxed_nativeint_array | Unboxed_vec128_array | Unboxed_vec256_array
-  | Unboxed_vec512_array | Unboxed_mask_array | Unboxed_product_array
-  | Variant _ -> (
-    match Flambda_kind.With_subkind.nullable kind with
-    | Nullable -> Flambda_kind.With_subkind.any_value
-    | Non_nullable -> Flambda_kind.With_subkind.any_non_null_value)
+  | Value -> (
+    match Flambda_kind.With_subkind.value_subkind kind with
+    | { blocks = No_blocks | Blocks { shape = None; location = _ };
+        tagged_ints = Any_tagged_int;
+        null = _
+      } ->
+      (* The poison value is a tagged integer, so a kind that has every tagged
+         integer and no known shape still describes it. Keeping the kind is
+         important, because there is a range of optimizations that apply to
+         tagged integers which we may want to preserve. *)
+      kind
+    | { blocks = No_blocks | Blocks { shape = None; location = _ };
+        tagged_ints = No_tagged_ints;
+        null
+      }
+    (* Temporary: the pattern above erases the kind to any value, because a kind
+       cannot be built from a subkind yet. "Store the subkind of a Flambda 2
+       kind as a Scannable.t" makes it keep the kind and add every tagged
+       integer. *)
+    | { blocks = Blocks { shape = Some _; location = _ };
+        null;
+        tagged_ints = _
+      }
+    | { tagged_ints = Tagged_ints _; null; blocks = _ } ->
+      if null
+      then Flambda_kind.With_subkind.any_value
+      else Flambda_kind.With_subkind.any_non_null_value)
 
 let rewrite_boxed_number_kind context metadata kind bn =
   (* The contents of boxed numbers are tracked via [Boxed_number] fields. If the
@@ -326,6 +340,13 @@ let rewrite_boxed_number_kind context metadata kind bn =
   | Many_sources_any_usage | Many_sources_usages _ | Single_source _ -> kind
 
 let rec rewrite_kind_with_subkind context metadata kind =
+  match Flambda_kind.With_subkind.kind kind with
+  | Naked_number _ | Region | Rec_info ->
+    (* Only a value has a subkind. *)
+    kind
+  | Value -> rewrite_value_kind_with_subkind context metadata kind
+
+and rewrite_value_kind_with_subkind context metadata kind =
   (* CR ncourant: rewrite changed representation, or at least replace with Top.
      Not needed while we don't change representation of blocks. *)
   match metadata with
@@ -346,61 +367,77 @@ let rec rewrite_kind_with_subkind context metadata kind =
        way. Thus, we can keep the kind. *)
     kind
   | Single_source _ | Many_sources_usages _ -> (
-    match Flambda_kind.With_subkind.non_null_value_subkind kind with
-    | Anything -> kind
-    | Tagged_immediate | Gc_ignorable -> kind
-    | Boxed_float32 ->
-      rewrite_boxed_number_kind context metadata kind Naked_float32
-    | Boxed_float -> rewrite_boxed_number_kind context metadata kind Naked_float
-    | Boxed_int32 -> rewrite_boxed_number_kind context metadata kind Naked_int32
-    | Boxed_int64 -> rewrite_boxed_number_kind context metadata kind Naked_int64
-    | Boxed_nativeint ->
-      rewrite_boxed_number_kind context metadata kind Naked_nativeint
-    | Boxed_vec128 ->
-      rewrite_boxed_number_kind context metadata kind Naked_vec128
-    | Boxed_vec256 ->
-      rewrite_boxed_number_kind context metadata kind Naked_vec256
-    | Boxed_vec512 ->
-      rewrite_boxed_number_kind context metadata kind Naked_vec512
-    | Boxed_mask -> rewrite_boxed_number_kind context metadata kind Naked_mask
-    | Float_block _ ->
-      (* Some of the fields of the float block may be replaced by poison, but it
-         will still be a poison of kind [Naked_float]. That means we can still
-         keep the subkind without rewriting. *)
-      kind
-    | Float_array | Immediate_array | Value_array | Generic_array
-    | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
-    | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
-    | Unboxed_nativeint_array | Unboxed_vec128_array | Unboxed_vec256_array
-    | Unboxed_vec512_array | Unboxed_mask_array | Unboxed_product_array ->
-      (* For all these subkinds, we don't track fields (for now). *)
-      kind
-    | Variant { consts; non_consts } ->
-      let non_consts =
-        Tag.Scannable.Map.map
-          (fun (shape :
-                 Flambda_kind.With_subkind.Non_null_value_subkind
-                 .constructor_shape) ->
-            match shape with
-            | Undetermined -> shape
-            | Determined (shape, kinds) ->
-              let kinds =
-                List.mapi
-                  (fun i kind ->
-                    let field =
-                      Field.block i (Flambda_kind.With_subkind.kind kind)
-                    in
-                    rewrite_kind_with_subkind context
-                      (follow_field context metadata field)
-                      kind)
-                  kinds
-              in
-              Flambda_kind.With_subkind.Non_null_value_subkind.Determined
-                (shape, kinds))
-          non_consts
-      in
-      Flambda_kind.With_subkind.variant ~consts ~non_consts
-        (Flambda_kind.With_subkind.nullable kind))
+    let value_subkind = Flambda_kind.With_subkind.value_subkind kind in
+    match value_subkind.blocks with
+    | No_blocks | Blocks { shape = None; location = _ } -> kind
+    | Blocks { shape = Some subkind; location = _ } -> (
+      match subkind with
+      | Boxed_float32 ->
+        rewrite_boxed_number_kind context metadata kind Naked_float32
+      | Boxed_float ->
+        rewrite_boxed_number_kind context metadata kind Naked_float
+      | Boxed_int32 ->
+        rewrite_boxed_number_kind context metadata kind Naked_int32
+      | Boxed_int64 ->
+        rewrite_boxed_number_kind context metadata kind Naked_int64
+      | Boxed_nativeint ->
+        rewrite_boxed_number_kind context metadata kind Naked_nativeint
+      | Boxed_vec128 ->
+        rewrite_boxed_number_kind context metadata kind Naked_vec128
+      | Boxed_vec256 ->
+        rewrite_boxed_number_kind context metadata kind Naked_vec256
+      | Boxed_vec512 ->
+        rewrite_boxed_number_kind context metadata kind Naked_vec512
+      | Boxed_mask -> rewrite_boxed_number_kind context metadata kind Naked_mask
+      | Float_block _ ->
+        (* Some of the fields of the float block may be replaced by poison, but
+           it will still be a poison of kind [Naked_float]. That means we can
+           still keep the subkind without rewriting. *)
+        kind
+      | Float_array | Immediate_array | Value_array | Generic_array
+      | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
+      | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
+      | Unboxed_nativeint_array | Unboxed_vec128_array | Unboxed_vec256_array
+      | Unboxed_vec512_array | Unboxed_mask_array | Unboxed_product_array ->
+        (* For all these subkinds, we don't track fields (for now). *)
+        kind
+      | Variant { non_consts } ->
+        let non_consts =
+          Tag.Scannable.Map.map
+            (fun (shape :
+                   Flambda_kind.With_subkind.Non_null_value_subkind
+                   .constructor_shape) ->
+              match shape with
+              | Undetermined -> shape
+              | Determined (shape, kinds) ->
+                let kinds =
+                  List.mapi
+                    (fun i kind ->
+                      let field =
+                        Field.block i (Flambda_kind.With_subkind.kind kind)
+                      in
+                      rewrite_kind_with_subkind context
+                        (follow_field context metadata field)
+                        kind)
+                    kinds
+                in
+                Flambda_kind.With_subkind.Non_null_value_subkind.Determined
+                  (shape, kinds))
+            non_consts
+        in
+        (* Temporary: the kind is built from its constructors until it can be
+           built from its subkind. Replaced by "Store the subkind of a Flambda 2
+           kind as a Scannable.t". *)
+        let consts =
+          match value_subkind.tagged_ints with
+          | Tagged_ints consts -> consts
+          | No_tagged_ints -> Target_ocaml_int.Set.empty
+          | Any_tagged_int ->
+            Misc.fatal_error
+              "A variant with any tagged integer cannot be stored"
+        in
+        Flambda_kind.With_subkind.variant ~consts ~non_consts
+          (Flambda_kind.With_subkind.nullable kind)))
 
 let rewrite_kind_with_subkind context var kind =
   let var = Code_id_or_name.name var in
