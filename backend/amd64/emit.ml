@@ -2163,7 +2163,6 @@ let emit_linear_label ~fallthrough ~is_dwarf_only_label ~is_loop_header label =
     then D.align ~fill:Nop ~bytes:4;
   D.define_label lbl
 
-(* Emit an instruction *)
 let emit_poll i ~return_label =
   (* same comparison as [Alloc] *)
   I.cmp (domain_field Domainstate.Domain_young_limit) r15;
@@ -2192,6 +2191,7 @@ let emit_poll i ~return_label =
        :: !call_gc_sites;
   match return_label with None -> D.define_label gc_return_lbl | Some _ -> ()
 
+(* Emit an instruction *)
 let emit_instr ~first ~last ~fallthrough i =
   let open Simd_instrs in
   emit_debug_info_linear i;
