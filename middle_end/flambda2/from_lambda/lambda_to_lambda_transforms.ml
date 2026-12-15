@@ -19,6 +19,9 @@ module L = Lambda
 module P = Flambda_primitive
 module S = Jkind.Sort.Const
 
+(* Transforms that introduce calls or switches change the numbering of FDO
+   counters, which [Fdo_body_hash] must reflect. *)
+
 type primitive_transform_result =
   | Primitive of L.primitive * L.lambda list * L.scoped_location
   | Transformed of L.lambda
@@ -132,46 +135,116 @@ let rec_catch_for_for_loop env loc ident duid start stop
   let first_test : L.lambda =
     L.icmp cmp L.int (Lvar start_ident) (Lvar stop_ident) ~loc
   in
-  (* Naked int64 scalar type — the loop counter uses naked int64 to gain one
-     extra bit of range, avoiding overflow on increment/decrement. *)
-  let naked_int64_scalar : _ Scalar.Integral.t =
-    Scalar.naked
-      (Scalar.Integral.Width.Boxable (Int64 Scalar.Any_locality_mode))
+  (* On targets where naked int64s are expensive (i.e. JavaScript), the counter
+     is a tagged int, and we test for the end of the loop before incrementing
+     (resp. decrementing) it, so that it cannot overflow when the bound is
+     [max_int] (resp. [min_int]). *)
+  let loop_with_tagged_counter () : L.lambda =
+    let continue_test : L.lambda =
+      L.icmp Cne L.int (Lvar ident) (Lvar stop_ident) ~loc
+    in
+    let next_value_of_counter : L.lambda =
+      match dir with
+      | Upto -> L.succ L.int (Lvar ident) ~loc
+      | Downto -> L.pred L.int (Lvar ident) ~loc
+    in
+    Lstaticcatch
+      ( Lstaticraise (cont, [Lvar start_ident]),
+        (cont, [ident, duid, L.layout_int]),
+        Lsequence
+          ( body,
+            Lifthenelse
+              ( continue_test,
+                Lstaticraise (cont, [next_value_of_counter]),
+                L.lambda_unit,
+                L.layout_unit ) ),
+        Same_region,
+        L.layout_unit )
   in
-  let layout_naked_int64 : L.layout =
-    Punboxed_or_untagged_integer Unboxed_int64
-  in
-  let start_naked = Ident.create_local "for_start_naked" in
-  let stop_naked = Ident.create_local "for_stop_naked" in
-  let counter_naked = Ident.create_local "for_counter_naked" in
-  let next_naked = Ident.create_local "for_next_naked" in
-  let tagged_to_naked_int64 arg =
-    L.static_cast
-      ~src:(Scalar.ignore_locality (Scalar.integral L.int))
-      ~dst:(Scalar.integral naked_int64_scalar)
-      arg ~loc
-  in
-  let naked_int64_to_tagged arg =
-    L.static_cast
-      ~src:(Scalar.ignore_locality (Scalar.integral naked_int64_scalar))
-      ~dst:(Scalar.integral L.int) arg ~loc
-  in
-  let next_value_of_counter : L.lambda =
-    match dir with
-    | Upto -> L.succ naked_int64_scalar (Lvar counter_naked) ~loc
-    | Downto -> L.pred naked_int64_scalar (Lvar counter_naked) ~loc
-  in
-  let continue_test : L.lambda =
-    L.icmp cmp
-      (Scalar.Integral.ignore_locality naked_int64_scalar)
-      (Lvar next_naked) (Lvar stop_naked) ~loc
-  in
-  let lam : L.lambda =
+  let loop_with_naked_int64_counter () : L.lambda =
+    (* Naked int64 scalar type — the loop counter uses naked int64 to gain one
+       extra bit of range, avoiding overflow on increment/decrement. *)
+    let naked_int64_scalar : _ Scalar.Integral.t =
+      Scalar.naked
+        (Scalar.Integral.Width.Boxable (Int64 Scalar.Any_locality_mode))
+    in
+    let layout_naked_int64 : L.layout =
+      Punboxed_or_untagged_integer Unboxed_int64
+    in
+    let start_naked = Ident.create_local "for_start_naked" in
+    let stop_naked = Ident.create_local "for_stop_naked" in
+    let counter_naked = Ident.create_local "for_counter_naked" in
+    let next_naked = Ident.create_local "for_next_naked" in
+    let tagged_to_naked_int64 arg =
+      L.static_cast
+        ~src:(Scalar.ignore_locality (Scalar.integral L.int))
+        ~dst:(Scalar.integral naked_int64_scalar)
+        arg ~loc
+    in
+    let naked_int64_to_tagged arg =
+      L.static_cast
+        ~src:(Scalar.ignore_locality (Scalar.integral naked_int64_scalar))
+        ~dst:(Scalar.integral L.int) arg ~loc
+    in
+    let next_value_of_counter : L.lambda =
+      match dir with
+      | Upto -> L.succ naked_int64_scalar (Lvar counter_naked) ~loc
+      | Downto -> L.pred naked_int64_scalar (Lvar counter_naked) ~loc
+    in
+    let continue_test : L.lambda =
+      L.icmp cmp
+        (Scalar.Integral.ignore_locality naked_int64_scalar)
+        (Lvar next_naked) (Lvar stop_naked) ~loc
+    in
     (* The loop counter operates on naked int64 values, avoiding overflow when
        incrementing past max_int or decrementing past min_int, since tagged ints
        fit in 63 bits but we operate in 64. This enables us to avoid the problem
        of having two branch instructions (one conditional and one unconditional)
        at the end of "for" loops. *)
+    Llet
+      ( Strict,
+        layout_naked_int64,
+        start_naked,
+        Lambda.debug_uid_none,
+        tagged_to_naked_int64 (Lvar start_ident),
+        Llet
+          ( Strict,
+            layout_naked_int64,
+            stop_naked,
+            Lambda.debug_uid_none,
+            tagged_to_naked_int64 (Lvar stop_ident),
+            Lstaticcatch
+              ( Lstaticraise (cont, [Lvar start_naked]),
+                ( cont,
+                  [counter_naked, Lambda.debug_uid_none, layout_naked_int64] ),
+                Llet
+                  ( Strict,
+                    L.layout_int,
+                    ident,
+                    duid,
+                    naked_int64_to_tagged (Lvar counter_naked),
+                    Lsequence
+                      ( body,
+                        Llet
+                          ( Strict,
+                            layout_naked_int64,
+                            next_naked,
+                            Lambda.debug_uid_none,
+                            next_value_of_counter,
+                            Lifthenelse
+                              ( continue_test,
+                                Lstaticraise (cont, [Lvar next_naked]),
+                                L.lambda_unit,
+                                L.layout_unit ) ) ) ),
+                Same_region,
+                L.layout_unit ) ) )
+  in
+  let loop : L.lambda =
+    if Clflags.target_is_jsir ()
+    then loop_with_tagged_counter ()
+    else loop_with_naked_int64_counter ()
+  in
+  let lam : L.lambda =
     Llet
       ( Strict,
         L.layout_int,
@@ -184,50 +257,7 @@ let rec_catch_for_for_loop env loc ident duid start stop
             stop_ident,
             stop_ident_duid,
             stop,
-            Lifthenelse
-              ( first_test,
-                Llet
-                  ( Strict,
-                    layout_naked_int64,
-                    start_naked,
-                    Lambda.debug_uid_none,
-                    tagged_to_naked_int64 (Lvar start_ident),
-                    Llet
-                      ( Strict,
-                        layout_naked_int64,
-                        stop_naked,
-                        Lambda.debug_uid_none,
-                        tagged_to_naked_int64 (Lvar stop_ident),
-                        Lstaticcatch
-                          ( Lstaticraise (cont, [Lvar start_naked]),
-                            ( cont,
-                              [ ( counter_naked,
-                                  Lambda.debug_uid_none,
-                                  layout_naked_int64 ) ] ),
-                            Llet
-                              ( Strict,
-                                L.layout_int,
-                                ident,
-                                duid,
-                                naked_int64_to_tagged (Lvar counter_naked),
-                                Lsequence
-                                  ( body,
-                                    Llet
-                                      ( Strict,
-                                        layout_naked_int64,
-                                        next_naked,
-                                        Lambda.debug_uid_none,
-                                        next_value_of_counter,
-                                        Lifthenelse
-                                          ( continue_test,
-                                            Lstaticraise
-                                              (cont, [Lvar next_naked]),
-                                            L.lambda_unit,
-                                            L.layout_unit ) ) ) ),
-                            Same_region,
-                            L.layout_unit ) ) ),
-                L.lambda_unit,
-                L.layout_unit ) ) )
+            Lifthenelse (first_test, loop, L.lambda_unit, L.layout_unit) ) )
   in
   env, lam
 
@@ -367,10 +397,13 @@ let makearray_dynamic_singleton_uninitialized name (mode : L.locality_mode)
     (mode : L.locality_mode)
     ~length ~init:None loc
 
-let makearray_dynamic_unboxed_products_only_64_bit () =
+let makearray_dynamic_unboxed_products_only_64_bit ~machine_width =
   (* To keep things simple in the C stub as regards array length, we currently
      restrict to 64-bit targets. *)
-  if not (Target_system.is_64_bit ())
+  if
+    not
+      (Target_system.Machine_width.is_64_bit machine_width
+      || Clflags.target_is_jsir ())
   then
     Misc.fatal_error
       "Cannot compile Pmakearray_dynamic at unboxed product layouts for 32-bit \
@@ -392,7 +425,8 @@ let makearray_dynamic_unboxed_product_c_stub ~name (mode : L.locality_mode) =
 let makearray_dynamic_non_scannable_unboxed_product env
     (lambda_array_kind : L.array_kind) (mode : L.locality_mode) ~length ~init
     loc =
-  makearray_dynamic_unboxed_products_only_64_bit ();
+  makearray_dynamic_unboxed_products_only_64_bit
+    ~machine_width:(Env.machine_width env);
   let is_local =
     L.of_bool (match mode with Alloc_heap -> false | Alloc_local -> true)
   in
@@ -438,10 +472,10 @@ let makearray_dynamic_non_scannable_unboxed_product env
          all float32_u or int32_u. *)
       Sixty_four_or_more ~init term
 
-let makearray_dynamic_scannable_unboxed_product0
+let makearray_dynamic_scannable_unboxed_product0 ~machine_width
     (lambda_array_kind : L.array_kind) (mode : L.locality_mode) ~length ~init
     loc =
-  makearray_dynamic_unboxed_products_only_64_bit ();
+  makearray_dynamic_unboxed_products_only_64_bit ~machine_width;
   (* Trick: use the local stack as a way of getting the variable argument list
      to the C function. *)
   if not Config.stack_allocation
@@ -511,8 +545,9 @@ let makearray_dynamic_scannable_unboxed_product env
   if must_be_scanned
   then
     ( env,
-      makearray_dynamic_scannable_unboxed_product0 lambda_array_kind mode
-        ~length ~init loc )
+      makearray_dynamic_scannable_unboxed_product0
+        ~machine_width:(Env.machine_width env) lambda_array_kind mode ~length
+        ~init loc )
   else
     makearray_dynamic_non_scannable_unboxed_product env lambda_array_kind mode
       ~length ~init:(Some init) loc
@@ -579,7 +614,8 @@ let makearray_dynamic0 env (lambda_array_kind : L.array_kind)
          (Punboxedoruntaggedintarray_set Untagged_int8)
          (Thirty_two_or_less
             { width = Eight;
-              zero_init = Lconst (Const_base (Const_untagged_int8 0))
+              zero_init =
+                Lconst (Const_base (Const_untagged_int8 Numbers.Int8.zero))
             })
          ~init
   | Punboxedoruntaggedintarray Untagged_int16 ->
@@ -588,7 +624,8 @@ let makearray_dynamic0 env (lambda_array_kind : L.array_kind)
          (Punboxedoruntaggedintarray_set Untagged_int16)
          (Thirty_two_or_less
             { width = Sixteen;
-              zero_init = Lconst (Const_base (Const_untagged_int16 0))
+              zero_init =
+                Lconst (Const_base (Const_untagged_int16 Numbers.Int16.zero))
             })
          ~init
   | Punboxedoruntaggedintarray Unboxed_int32 ->
@@ -884,132 +921,399 @@ let offset ~loc ~idx ~index_kind n =
   let kind = L.array_index_to_scalar index_kind in
   L.add kind idx (L.const_scalar kind n) ~loc
 
-let make_boxed_vec256 ~loc ~mode args =
+(* Split vector operations need to offset the base index by half the vector
+   width, which might overflow for small ints, so we convert to nativeint#. *)
+let widen_index ~loc ~(index_kind : L.array_index_kind) idx :
+    L.array_index_kind * L.lambda =
+  match index_kind with
+  | Ptagged_int_index
+  | Punboxed_or_untagged_integer_index
+      (Untagged_int | Unboxed_int64 | Unboxed_nativeint) ->
+    index_kind, idx
+  | Punboxed_or_untagged_integer_index
+      (Untagged_int8 | Untagged_int16 | Unboxed_int32) ->
+    let wide : L.array_index_kind =
+      Punboxed_or_untagged_integer_index Unboxed_nativeint
+    in
+    let scalar kind = Scalar.integral (L.array_index_to_scalar kind) in
+    ( wide,
+      L.static_cast
+        ~src:(Scalar.ignore_locality (scalar index_kind))
+        ~dst:(scalar wide) idx ~loc )
+
+(* When [L.split_vectors] is set, 256-bit and 512-bit vectors are represented as
+   unboxed products of 128-bit vectors (and as mixed blocks of 128-bit vectors,
+   when boxed), and masks as 64-bit integers. *)
+
+let vec128s_per_vector (vec : L.boxed_vector) =
+  match vec with Boxed_vec128 -> 1 | Boxed_vec256 -> 2 | Boxed_vec512 -> 4
+
+let vector_is_split (vec : L.boxed_vector) =
+  L.split_vectors
+  &&
+  match vec with
+  | Boxed_vec128 -> false
+  | Boxed_vec256 | Boxed_vec512 -> true
+
+let split_vector_shape vec = Array.make (vec128s_per_vector vec) L.Vec128
+
+let split_vector_layouts vec =
+  List.init (vec128s_per_vector vec) (fun _ -> L.Punboxed_vector Unboxed_vec128)
+
+let split_vector_layout vec =
+  L.layout_unboxed_tupled_vector (Primitive.unboxed_vector vec)
+
+let split_vector_sort vec =
+  S.product (List.init (vec128s_per_vector vec) (fun _ -> S.vec128))
+
+let make_unboxed_vector ~loc vec args =
+  L.Lprim (Pmake_unboxed_product (split_vector_layouts vec), args, loc)
+
+let make_boxed_vector ~loc ~mode vec args =
   L.Lprim
-    ( Preinterpret_tuple_as_boxed_vector Boxed_vec256,
+    ( Preinterpret_tuple_as_boxed_vector vec,
       [ Lprim
-          ( Pmakeblock (0, Immutable, Shape [| Vec128; Vec128 |], mode),
+          ( Pmakeblock (0, Immutable, Shape (split_vector_shape vec), mode),
             args,
             loc ) ],
       loc )
 
-let boxed_vec256_to_mixed ~loc arg =
-  L.Lprim (Preinterpret_boxed_vector_as_tuple Boxed_vec256, [arg], loc)
+let boxed_vector_to_mixed ~loc vec arg =
+  L.Lprim (Preinterpret_boxed_vector_as_tuple vec, [arg], loc)
 
-let unboxed_vec256_field ~loc i arg =
+let unboxed_vector_fields ~loc vec arg =
+  List.init (vec128s_per_vector vec) (fun i ->
+      L.Lprim (Punboxed_product_field (i, split_vector_layouts vec), [arg], loc))
+
+let boxed_vector_fields ~loc vec arg =
+  List.init (vec128s_per_vector vec) (fun i ->
+      L.Lprim
+        (Pmixedfield ([i], split_vector_shape vec, Reads_agree), [arg], loc))
+
+let make_boxed_mask ~loc ~mode arg =
   L.Lprim
-    ( Punboxed_product_field
-        (i, [Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128]),
-      [arg],
+    ( Preinterpret_tuple_as_boxed_mask,
+      [Lprim (Pmakeblock (0, Immutable, Shape [| Bits64 |], mode), [arg], loc)],
       loc )
 
-let boxed_vec256_field ~loc i arg =
-  L.Lprim (Pmixedfield ([i], [| Vec128; Vec128 |], Reads_agree), [arg], loc)
+let unbox_mask ~loc arg =
+  L.Lprim
+    ( Pmixedfield ([0], [| Bits64 |], Reads_agree),
+      [Lprim (Preinterpret_boxed_mask_as_tuple, [arg], loc)],
+      loc )
 
-let split_vec256_load ~loc ~mode ~index_kind ~boxed ~arr ~idx ~stride ~load =
+let split_mask_load ~loc ~mode ~boxed load_64 args =
+  let load = L.Lprim (load_64, args, loc) in
+  Transformed (if boxed then make_boxed_mask ~loc ~mode load else load)
+
+let split_mask_store ~loc ~boxed set_64 ~arr ~idx ~value =
+  let value = if boxed then unbox_mask ~loc value else value in
+  Primitive (set_64, [arr; idx; value], loc)
+
+(* The index of the 128-bit vector [part] of a split vector at [idx], where
+   indices are in units of [stride] bytes. *)
+let split_vector_index ~loc ~index_kind ~idx ~stride part =
+  if part = 0 then idx else offset ~loc ~index_kind ~idx (16 * part / stride)
+
+(* The first 128-bit access performs the checks for the whole vector. *)
+let split_bigstring_checks ~size ~part checks =
+  if part = 0
+  then checks
+  else
+    let parts = vec128s_per_vector size in
+    Option.map
+      (fun (~len, ~align) -> ~len:(len / parts), ~align:(align / parts))
+      checks
+
+let split_vector_load ~loc ~mode ~index_kind ~boxed ~size ~arr ~idx ~stride
+    ~load =
   let arr_id = Ident.create_local "arr" in
-  let arr_duid = Lambda.debug_uid_none in
   let idx_id = Ident.create_local "idx" in
-  let idx_duid = Lambda.debug_uid_none in
-  let low_id = Ident.create_local "low" in
-  let low_duid = Lambda.debug_uid_none in
-  let load_low = L.Lprim (load true, [Lvar arr_id; Lvar idx_id], loc) in
-  let load_high =
-    let idx = offset ~loc ~index_kind ~idx:(Lvar idx_id) (16 / stride) in
-    L.Lprim (load false, [Lvar arr_id; idx], loc)
+  let duid = Lambda.debug_uid_none in
+  let part_ids =
+    List.init (vec128s_per_vector size) (fun part ->
+        part, Ident.create_local (Printf.sprintf "part%d" part))
   in
-  (* Rebind low to do its load first *)
+  let parts = List.map (fun (_, part_id) -> L.Lvar part_id) part_ids in
   let result =
     if boxed
-    then make_boxed_vec256 ~loc ~mode [Lvar low_id; load_high]
-    else
-      L.Lprim
-        ( Pmake_unboxed_product
-            [Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128],
-          [Lvar low_id; load_high],
-          loc )
+    then make_boxed_vector ~loc ~mode size parts
+    else make_unboxed_vector ~loc size parts
+  in
+  let index_kind, idx = widen_index ~loc ~index_kind idx in
+  (* Bind the parts to do their loads in order *)
+  let loads =
+    List.fold_right
+      (fun (part, part_id) body ->
+        let idx =
+          split_vector_index ~loc ~index_kind ~idx:(Lvar idx_id) ~stride part
+        in
+        L.Llet
+          ( Strict,
+            Punboxed_vector Unboxed_vec128,
+            part_id,
+            duid,
+            Lprim (load ~index_kind part, [Lvar arr_id; idx], loc),
+            body ))
+      part_ids result
   in
   Transformed
     (Llet
        ( Strict,
          Pvalue L.generic_value,
          arr_id,
-         arr_duid,
+         duid,
          arr,
          Llet
-           ( Strict,
-             L.array_index_to_layout index_kind,
-             idx_id,
-             idx_duid,
-             idx,
-             Llet
-               ( Strict,
-                 Punboxed_vector Unboxed_vec128,
-                 low_id,
-                 low_duid,
-                 load_low,
-                 result ) ) ))
+           (Strict, L.array_index_to_layout index_kind, idx_id, duid, idx, loads)
+       ))
 
-let split_vec256_store ~loc ~index_kind ~boxed ~arr ~idx ~value ~stride ~store =
+let split_vector_store ~loc ~index_kind ~boxed ~size ~arr ~idx ~value ~stride
+    ~check_last ~store =
   let arr_id = Ident.create_local "arr" in
-  let arr_duid = Lambda.debug_uid_none in
   let idx_id = Ident.create_local "idx" in
-  let idx_duid = Lambda.debug_uid_none in
   let value_id = Ident.create_local "value" in
-  let value_duid = Lambda.debug_uid_none in
-  let value = if boxed then boxed_vec256_to_mixed ~loc value else value in
-  let value_low, value_high, value_layout =
+  let duid = Lambda.debug_uid_none in
+  let value, value_layout, fields =
     if boxed
     then
-      ( boxed_vec256_field ~loc 0 (Lvar value_id),
-        boxed_vec256_field ~loc 1 (Lvar value_id),
-        L.layout_tupled_vector Boxed_vec256 )
+      ( boxed_vector_to_mixed ~loc size value,
+        L.layout_tupled_vector size,
+        boxed_vector_fields ~loc size (Lvar value_id) )
     else
-      ( unboxed_vec256_field ~loc 0 (Lvar value_id),
-        unboxed_vec256_field ~loc 1 (Lvar value_id),
-        L.layout_unboxed_tupled_vector Unboxed_vec256 )
+      ( value,
+        split_vector_layout size,
+        unboxed_vector_fields ~loc size (Lvar value_id) )
   in
-  let store_low =
-    L.Lprim (store true, [Lvar arr_id; Lvar idx_id; value_low], loc)
+  let index_kind, idx = widen_index ~loc ~index_kind idx in
+  let part_idx part =
+    split_vector_index ~loc ~index_kind ~idx:(Lvar idx_id) ~stride part
   in
-  let store_high =
-    let idx = offset ~loc ~index_kind ~idx:(Lvar idx_id) (16 / stride) in
-    L.Lprim (store false, [Lvar arr_id; idx; value_high], loc)
+  let stores =
+    List.mapi
+      (fun part field ->
+        L.Lprim
+          (store ~index_kind part, [Lvar arr_id; part_idx part; field], loc))
+      fields
+  in
+  let stores =
+    match List.rev stores with
+    | [] -> L.lambda_unit
+    | last :: rest ->
+      List.fold_left (fun body store -> L.Lsequence (store, body)) last rest
+  in
+  let stores =
+    (* If this is a checked store, we do a checked load of the last part before
+       writing the first part. The result of the load is unused, so the load is
+       eliminated, but the bounds check remains. *)
+    match check_last with
+    | None -> stores
+    | Some load ->
+      let last = vec128s_per_vector size - 1 in
+      L.Llet
+        ( Strict,
+          Punboxed_vector Unboxed_vec128,
+          Ident.create_local "check_last",
+          duid,
+          Lprim (load ~index_kind, [Lvar arr_id; part_idx last], loc),
+          stores )
   in
   Transformed
     (Llet
        ( Strict,
          value_layout,
          value_id,
-         value_duid,
+         duid,
          value,
          Llet
            ( Strict,
              Pvalue L.generic_value,
              arr_id,
-             arr_duid,
+             duid,
              arr,
              Llet
                ( Strict,
                  L.array_index_to_layout index_kind,
                  idx_id,
-                 idx_duid,
+                 duid,
                  idx,
-                 Lsequence (store_low, store_high) ) ) ))
+                 stores ) ) ))
 
-(* CR mshinwell: this predicate does not look inside unboxed (or [@unpacked])
-   products, so their vec256 components escape the splitting below and hit a
-   fatal error in the arm64 backend. The transform cannot split products, so
-   either implement that or raise a proper error here. *)
-let ccall_involves_vec256 (desc : L.external_call_description) =
-  let repr_vec256 = function[@warning "-4"]
-    | _, L.Unboxed_vector Boxed_vec256 | _, L.Same_as_ocaml_repr (Base Vec256)
-      ->
-      true
-    | _ -> false
+(* The checked load of the last part and the checked store of the first part
+   cover all of the parts between them, whose stores are hence unchecked. *)
+let split_checked_vector_store ~loc ~index_kind ~boxed ~size ~arr ~idx ~value
+    ~stride ~unsafe ~checked_load ~store =
+  split_vector_store ~loc ~index_kind ~boxed ~size ~arr ~idx ~value ~stride
+    ~check_last:(if unsafe then None else Some checked_load)
+    ~store:(fun ~index_kind part ->
+      store ~index_kind ~unsafe:(unsafe || part > 0))
+
+(* The sort whose layout is that of [sort] when [L.split_vectors] is set. *)
+let rec split_vectors_in_sort (sort : S.t) : S.t =
+  match sort with
+  | Base Vec256 -> split_vector_sort Boxed_vec256
+  | Base Vec512 -> split_vector_sort Boxed_vec512
+  | Base Mask -> S.bits64
+  | Base
+      ( Void | Scannable | Untagged_immediate | Float64 | Float32 | Word | Bits8
+      | Bits16 | Bits32 | Bits64 | Vec128 )
+  | Univar _ | Genvar _ ->
+    sort
+  | Product sorts -> S.product (List.map split_vectors_in_sort sorts)
+  | Addressable sort -> S.addressable (split_vectors_in_sort sort)
+
+let rec sort_involves_split_vectors (sort : S.t) =
+  match sort with
+  | Base (Vec256 | Vec512 | Mask) -> true
+  | Base
+      ( Void | Scannable | Untagged_immediate | Float64 | Float32 | Word | Bits8
+      | Bits16 | Bits32 | Bits64 | Vec128 )
+  | Univar _ | Genvar _ ->
+    false
+  | Product sorts -> List.exists sort_involves_split_vectors sorts
+  | Addressable sort -> sort_involves_split_vectors sort
+
+let extern_repr_involves_split_vectors (repr : L.extern_repr) =
+  match repr with
+  | Same_as_ocaml_repr sort | Unpacked_product sort ->
+    sort_involves_split_vectors sort
+  | Unboxed_vector (Boxed_vec256 | Boxed_vec512) | Unboxed_mask -> true
+  | Unboxed_vector Boxed_vec128
+  | Unboxed_float _ | Unboxed_or_untagged_integer _ | Raw_pointer ->
+    false
+
+let ccall_involves_split_vectors (desc : L.external_call_description) =
+  List.exists
+    (fun (_, repr) -> extern_repr_involves_split_vectors repr)
+    (desc.prim_native_repr_res :: desc.prim_native_repr_args)
+
+let unbox_split_vector ~loc vec arg =
+  let arg_id = Ident.create_local "arg" in
+  L.Llet
+    ( Strict,
+      L.layout_tupled_vector vec,
+      arg_id,
+      Lambda.debug_uid_none,
+      boxed_vector_to_mixed ~loc vec arg,
+      make_unboxed_vector ~loc vec (boxed_vector_fields ~loc vec (Lvar arg_id))
+    )
+
+let box_split_vector ~loc ~mode vec arg =
+  let arg_id = Ident.create_local "arg" in
+  L.Llet
+    ( Strict,
+      split_vector_layout vec,
+      arg_id,
+      Lambda.debug_uid_none,
+      arg,
+      make_boxed_vector ~loc ~mode vec
+        (unboxed_vector_fields ~loc vec (Lvar arg_id)) )
+
+let rec unboxed_product_leaves ~loc (sort : S.t) arg =
+  match sort with
+  | Product sorts ->
+    let layouts =
+      List.map
+        (fun sort -> L.layout_of_extern_repr (Same_as_ocaml_repr sort))
+        sorts
+    in
+    List.mapi
+      (fun i sort ->
+        unboxed_product_leaves ~loc sort
+          (L.Lprim (Punboxed_product_field (i, layouts), [arg], loc)))
+      sorts
+    |> List.concat
+  | Addressable sort -> unboxed_product_leaves ~loc sort arg
+  | Base Void -> []
+  | Base
+      ( Scannable | Untagged_immediate | Float64 | Float32 | Word | Bits8
+      | Bits16 | Bits32 | Bits64 | Vec128 | Vec256 | Vec512 | Mask )
+  | Univar _ | Genvar _ ->
+    [sort, arg]
+
+(* A split vector is passed to and returned from C as the unboxed product of its
+   128-bit components, that is, like a struct of 128-bit vectors. Split
+   components of [@unpacked] products are *not* themselves unpacked. Mask
+   registers are passed and returned as 64-bit integers. *)
+let split_vectors_in_ccall ~loc (desc : L.external_call_description) args =
+  let bindings = ref [] in
+  (* We have no way to respresent a packed vector product inside an unpacked
+     product argument, so we split it into multiple arguments here. This results
+     in the same calling convention as leaving it as an unpacked product. *)
+  let bind (repr : L.extern_repr) (arg : L.lambda) : L.lambda =
+    match[@warning "-4"] arg with
+    | Lvar _ | Lconst _ -> arg
+    | _ ->
+      let id = Ident.create_local "arg" in
+      bindings := (id, L.layout_of_extern_repr repr, arg) :: !bindings;
+      Lvar id
   in
-  repr_vec256 desc.prim_native_repr_res
-  || List.exists repr_vec256 desc.prim_native_repr_args
+  let split_arg (mode, (repr : L.extern_repr)) arg =
+    let arg = bind repr arg in
+    match repr with
+    | Same_as_ocaml_repr sort ->
+      [(mode, L.Same_as_ocaml_repr (split_vectors_in_sort sort)), arg]
+    | Unpacked_product sort when sort_involves_split_vectors sort ->
+      List.map
+        (fun (sort, arg) ->
+          (mode, L.Same_as_ocaml_repr (split_vectors_in_sort sort)), arg)
+        (unboxed_product_leaves ~loc sort arg)
+    | Unpacked_product _ -> [(mode, repr), arg]
+    | Unboxed_vector ((Boxed_vec256 | Boxed_vec512) as vec) ->
+      [ ( (mode, L.Same_as_ocaml_repr (split_vector_sort vec)),
+          L.Lprim (Punbox_vector vec, [arg], loc) ) ]
+    | Unboxed_mask ->
+      [(mode, L.Same_as_ocaml_repr S.bits64), L.Lprim (Punbox_mask, [arg], loc)]
+    | Unboxed_vector Boxed_vec128
+    | Unboxed_float _ | Unboxed_or_untagged_integer _ | Raw_pointer ->
+      [(mode, repr), arg]
+  in
+  let native_repr_args, args =
+    List.map2 split_arg desc.prim_native_repr_args args
+    |> List.concat |> List.split
+  in
+  let bind_args body =
+    List.fold_right
+      (fun (id, layout, arg) body ->
+        L.Llet (Strict, layout, id, L.debug_uid_none, arg, body))
+      !bindings body
+  in
+  let ccall native_repr_res =
+    let desc =
+      Primitive.make ~name:desc.prim_name ~alloc:desc.prim_alloc
+        ~c_builtin:desc.prim_c_builtin ~effects:desc.prim_effects
+        ~coeffects:desc.prim_coeffects ~native_name:desc.prim_native_name
+        ~native_repr_args ~native_repr_res
+        ~is_layout_poly:desc.prim_is_layout_poly
+    in
+    L.Lprim (Pccall desc, args, loc)
+  in
+  let alloc_mode () =
+    Lambda.locality_mode_of_primitive_description desc
+    |> Option.value ~default:L.alloc_heap
+  in
+  bind_args
+  @@
+  match desc.prim_native_repr_res with
+  | mode, Same_as_ocaml_repr sort ->
+    ccall (mode, L.Same_as_ocaml_repr (split_vectors_in_sort sort))
+  | mode, Unpacked_product sort ->
+    ccall (mode, L.Unpacked_product (split_vectors_in_sort sort))
+  | mode, Unboxed_vector ((Boxed_vec256 | Boxed_vec512) as vec) ->
+    L.Lprim
+      ( Pbox_vector (vec, alloc_mode ()),
+        [ccall (mode, L.Same_as_ocaml_repr (split_vector_sort vec))],
+        loc )
+  | mode, Unboxed_mask ->
+    L.Lprim
+      ( Pbox_mask (alloc_mode ()),
+        [ccall (mode, L.Same_as_ocaml_repr S.bits64)],
+        loc )
+  | ( _,
+      ( Unboxed_vector Boxed_vec128
+      | Unboxed_float _ | Unboxed_or_untagged_integer _ | Raw_pointer ) ) as
+    native_repr_res ->
+    ccall native_repr_res
 
 let transform_primitive0 env (prim : L.primitive) args loc =
   match prim, args with
@@ -1127,198 +1431,268 @@ let transform_primitive0 env (prim : L.primitive) args loc =
       | Ostype_win32 -> "ostype_win32"
       | Ostype_cygwin -> "ostype_cygwin"
       | Backend_type -> "backend_type"
+      | Standard_library_default -> "standard_library_default"
       | Arch_amd64 -> "arch_amd64"
       | Arch_arm64 -> "arch_arm64"
     in
     let name = Format.sprintf "caml_sys_const_%s" name in
     let desc = L.simple_prim_on_values ~name ~arity:1 ~alloc:false in
     Primitive (L.Pccall desc, [L.lambda_unit], loc)
-  | ( Pstring_load_vec
-        ({ size = Boxed_vec256; mode; index_kind; boxed; _ } as desc),
+  | Pstring_load_vec ({ size; mode; index_kind; boxed; _ } as desc), [arr; idx]
+    when vector_is_split size ->
+    split_vector_load ~loc ~mode ~index_kind ~boxed ~size ~arr ~idx ~stride:1
+      ~load:(fun ~index_kind _ ->
+        L.Pstring_load_vec
+          { desc with size = Boxed_vec128; index_kind; boxed = false })
+  | Pbytes_load_vec ({ size; mode; index_kind; boxed; _ } as desc), [arr; idx]
+    when vector_is_split size ->
+    split_vector_load ~loc ~mode ~index_kind ~boxed ~size ~arr ~idx ~stride:1
+      ~load:(fun ~index_kind _ ->
+        L.Pbytes_load_vec
+          { desc with size = Boxed_vec128; index_kind; boxed = false })
+  | ( Pbigstring_load_vec ({ size; checks; mode; index_kind; boxed; _ } as desc),
       [arr; idx] )
-    when L.split_vectors ->
-    split_vec256_load ~loc ~mode ~index_kind ~boxed ~arr ~idx ~stride:1
-      ~load:(fun _ ->
-        L.Pstring_load_vec { desc with size = Boxed_vec128; boxed = false })
-  | ( Pbytes_load_vec
-        ({ size = Boxed_vec256; mode; index_kind; boxed; _ } as desc),
-      [arr; idx] )
-    when L.split_vectors ->
-    split_vec256_load ~loc ~mode ~index_kind ~boxed ~arr ~idx ~stride:1
-      ~load:(fun _ ->
-        L.Pbytes_load_vec { desc with size = Boxed_vec128; boxed = false })
-  | ( Pbigstring_load_vec
-        ({ size = Boxed_vec256; checks; mode; index_kind; boxed; _ } as desc),
-      [arr; idx] )
-    when L.split_vectors ->
-    split_vec256_load ~loc ~mode ~index_kind ~boxed ~arr ~idx ~stride:1
-      ~load:(fun low ->
-        let checks =
-          Option.map
-            (fun (~len, ~align) ->
-              if low then ~len, ~align else ~len:(len / 2), ~align:(align / 2))
-            checks
-        in
+    when vector_is_split size ->
+    split_vector_load ~loc ~mode ~index_kind ~boxed ~size ~arr ~idx ~stride:1
+      ~load:(fun ~index_kind part ->
+        let checks = split_bigstring_checks ~size ~part checks in
         L.Pbigstring_load_vec
-          { desc with size = Boxed_vec128; checks; boxed = false })
-  | ( Pfloatarray_load_vec
-        ({ size = Boxed_vec256; mode; index_kind; boxed; _ } as desc),
+          { desc with size = Boxed_vec128; checks; index_kind; boxed = false })
+  | ( Pfloatarray_load_vec ({ size; mode; index_kind; boxed; _ } as desc),
       [arr; idx] )
-    when L.split_vectors ->
-    split_vec256_load ~loc ~mode ~index_kind ~boxed ~arr ~idx ~stride:8
-      ~load:(fun _ ->
-        L.Pfloatarray_load_vec { desc with size = Boxed_vec128; boxed = false })
-  | ( Pint_array_load_vec
-        ({ size = Boxed_vec256; mode; index_kind; boxed; _ } as desc),
+    when vector_is_split size ->
+    split_vector_load ~loc ~mode ~index_kind ~boxed ~size ~arr ~idx ~stride:8
+      ~load:(fun ~index_kind _ ->
+        L.Pfloatarray_load_vec
+          { desc with size = Boxed_vec128; index_kind; boxed = false })
+  | ( Pint_array_load_vec ({ size; mode; index_kind; boxed; _ } as desc),
       [arr; idx] )
-    when L.split_vectors ->
-    split_vec256_load ~loc ~mode ~index_kind ~boxed ~arr ~idx ~stride:8
-      ~load:(fun _ ->
-        L.Pint_array_load_vec { desc with size = Boxed_vec128; boxed = false })
+    when vector_is_split size ->
+    split_vector_load ~loc ~mode ~index_kind ~boxed ~size ~arr ~idx ~stride:8
+      ~load:(fun ~index_kind _ ->
+        L.Pint_array_load_vec
+          { desc with size = Boxed_vec128; index_kind; boxed = false })
   | ( Punboxed_float_array_load_vec
-        ({ size = Boxed_vec256; mode; index_kind; boxed; _ } as desc),
+        ({ size; mode; index_kind; boxed; _ } as desc),
       [arr; idx] )
-    when L.split_vectors ->
-    split_vec256_load ~loc ~mode ~index_kind ~boxed ~arr ~idx ~stride:8
-      ~load:(fun _ ->
+    when vector_is_split size ->
+    split_vector_load ~loc ~mode ~index_kind ~boxed ~size ~arr ~idx ~stride:8
+      ~load:(fun ~index_kind _ ->
         L.Punboxed_float_array_load_vec
-          { desc with size = Boxed_vec128; boxed = false })
+          { desc with size = Boxed_vec128; index_kind; boxed = false })
   | ( Punboxed_float32_array_load_vec
-        ({ size = Boxed_vec256; mode; index_kind; boxed; _ } as desc),
+        ({ size; mode; index_kind; boxed; _ } as desc),
       [arr; idx] )
-    when L.split_vectors ->
-    split_vec256_load ~loc ~mode ~index_kind ~boxed ~arr ~idx ~stride:4
-      ~load:(fun _ ->
+    when vector_is_split size ->
+    split_vector_load ~loc ~mode ~index_kind ~boxed ~size ~arr ~idx ~stride:4
+      ~load:(fun ~index_kind _ ->
         L.Punboxed_float32_array_load_vec
-          { desc with size = Boxed_vec128; boxed = false })
+          { desc with size = Boxed_vec128; index_kind; boxed = false })
   | ( Puntagged_int8_array_load_vec
-        ({ size = Boxed_vec256; mode; index_kind; boxed; _ } as desc),
+        ({ size; mode; index_kind; boxed; _ } as desc),
       [arr; idx] )
-    when L.split_vectors ->
-    split_vec256_load ~loc ~mode ~index_kind ~boxed ~arr ~idx ~stride:1
-      ~load:(fun _ ->
+    when vector_is_split size ->
+    split_vector_load ~loc ~mode ~index_kind ~boxed ~size ~arr ~idx ~stride:1
+      ~load:(fun ~index_kind _ ->
         L.Puntagged_int8_array_load_vec
-          { desc with size = Boxed_vec128; boxed = false })
+          { desc with size = Boxed_vec128; index_kind; boxed = false })
   | ( Puntagged_int16_array_load_vec
-        ({ size = Boxed_vec256; mode; index_kind; boxed; _ } as desc),
+        ({ size; mode; index_kind; boxed; _ } as desc),
       [arr; idx] )
-    when L.split_vectors ->
-    split_vec256_load ~loc ~mode ~index_kind ~boxed ~arr ~idx ~stride:2
-      ~load:(fun _ ->
+    when vector_is_split size ->
+    split_vector_load ~loc ~mode ~index_kind ~boxed ~size ~arr ~idx ~stride:2
+      ~load:(fun ~index_kind _ ->
         L.Puntagged_int16_array_load_vec
-          { desc with size = Boxed_vec128; boxed = false })
+          { desc with size = Boxed_vec128; index_kind; boxed = false })
   | ( Punboxed_int32_array_load_vec
-        ({ size = Boxed_vec256; mode; index_kind; boxed; _ } as desc),
+        ({ size; mode; index_kind; boxed; _ } as desc),
       [arr; idx] )
-    when L.split_vectors ->
-    split_vec256_load ~loc ~mode ~index_kind ~boxed ~arr ~idx ~stride:4
-      ~load:(fun _ ->
+    when vector_is_split size ->
+    split_vector_load ~loc ~mode ~index_kind ~boxed ~size ~arr ~idx ~stride:4
+      ~load:(fun ~index_kind _ ->
         L.Punboxed_int32_array_load_vec
-          { desc with size = Boxed_vec128; boxed = false })
+          { desc with size = Boxed_vec128; index_kind; boxed = false })
   | ( Punboxed_int64_array_load_vec
-        ({ size = Boxed_vec256; mode; index_kind; boxed; _ } as desc),
+        ({ size; mode; index_kind; boxed; _ } as desc),
       [arr; idx] )
-    when L.split_vectors ->
-    split_vec256_load ~loc ~mode ~index_kind ~boxed ~arr ~idx ~stride:8
-      ~load:(fun _ ->
+    when vector_is_split size ->
+    split_vector_load ~loc ~mode ~index_kind ~boxed ~size ~arr ~idx ~stride:8
+      ~load:(fun ~index_kind _ ->
         L.Punboxed_int64_array_load_vec
-          { desc with size = Boxed_vec128; boxed = false })
+          { desc with size = Boxed_vec128; index_kind; boxed = false })
   | ( Punboxed_nativeint_array_load_vec
-        ({ size = Boxed_vec256; mode; index_kind; boxed; _ } as desc),
+        ({ size; mode; index_kind; boxed; _ } as desc),
       [arr; idx] )
-    when L.split_vectors ->
-    split_vec256_load ~loc ~mode ~index_kind ~boxed ~arr ~idx ~stride:8
-      ~load:(fun _ ->
+    when vector_is_split size ->
+    split_vector_load ~loc ~mode ~index_kind ~boxed ~size ~arr ~idx ~stride:8
+      ~load:(fun ~index_kind _ ->
         L.Punboxed_nativeint_array_load_vec
-          { desc with size = Boxed_vec128; boxed = false })
-  | ( Pbytes_set_vec ({ size = Boxed_vec256; index_kind; boxed; _ } as desc),
+          { desc with size = Boxed_vec128; index_kind; boxed = false })
+  | Pbytes_set_vec { size; unsafe; index_kind; boxed }, [arr; idx; value]
+    when vector_is_split size ->
+    split_checked_vector_store ~loc ~index_kind ~boxed ~size ~arr ~value ~idx
+      ~stride:1 ~unsafe
+      ~checked_load:(fun ~index_kind ->
+        L.Pbytes_load_vec
+          { size = Boxed_vec128;
+            unsafe = false;
+            index_kind;
+            mode = L.alloc_heap;
+            boxed = false
+          })
+      ~store:(fun ~index_kind ~unsafe ->
+        L.Pbytes_set_vec
+          { size = Boxed_vec128; unsafe; index_kind; boxed = false })
+  | ( Pbigstring_set_vec ({ size; checks; index_kind; boxed; _ } as desc),
       [arr; idx; value] )
-    when L.split_vectors ->
-    split_vec256_store ~loc ~index_kind ~boxed ~arr ~value ~idx ~stride:1
-      ~store:(fun _ ->
-        L.Pbytes_set_vec { desc with size = Boxed_vec128; boxed = false })
-  | ( Pbigstring_set_vec
-        ({ size = Boxed_vec256; checks; index_kind; boxed; _ } as desc),
-      [arr; idx; value] )
-    when L.split_vectors ->
-    split_vec256_store ~loc ~index_kind ~boxed ~arr ~value ~idx ~stride:1
-      ~store:(fun low ->
-        let checks =
-          Option.map
-            (fun (~len, ~align) ->
-              if low then ~len, ~align else ~len:(len / 2), ~align:(align / 2))
-            checks
-        in
+    when vector_is_split size ->
+    split_vector_store ~loc ~index_kind ~boxed ~size ~arr ~value ~idx ~stride:1
+      ~check_last:None ~store:(fun ~index_kind part ->
+        let checks = split_bigstring_checks ~size ~part checks in
         L.Pbigstring_set_vec
-          { desc with size = Boxed_vec128; checks; boxed = false })
-  | ( Pfloatarray_set_vec ({ size = Boxed_vec256; index_kind; boxed; _ } as desc),
+          { desc with size = Boxed_vec128; checks; index_kind; boxed = false })
+  | Pfloatarray_set_vec { size; unsafe; index_kind; boxed }, [arr; idx; value]
+    when vector_is_split size ->
+    split_checked_vector_store ~loc ~index_kind ~boxed ~size ~arr ~value ~idx
+      ~stride:8 ~unsafe
+      ~checked_load:(fun ~index_kind ->
+        L.Pfloatarray_load_vec
+          { size = Boxed_vec128;
+            unsafe = false;
+            index_kind;
+            mode = L.alloc_heap;
+            boxed = false
+          })
+      ~store:(fun ~index_kind ~unsafe ->
+        L.Pfloatarray_set_vec
+          { size = Boxed_vec128; unsafe; index_kind; boxed = false })
+  | Pint_array_set_vec { size; unsafe; index_kind; boxed }, [arr; idx; value]
+    when vector_is_split size ->
+    split_checked_vector_store ~loc ~index_kind ~boxed ~size ~arr ~value ~idx
+      ~stride:8 ~unsafe
+      ~checked_load:(fun ~index_kind ->
+        L.Pint_array_load_vec
+          { size = Boxed_vec128;
+            unsafe = false;
+            index_kind;
+            mode = L.alloc_heap;
+            boxed = false
+          })
+      ~store:(fun ~index_kind ~unsafe ->
+        L.Pint_array_set_vec
+          { size = Boxed_vec128; unsafe; index_kind; boxed = false })
+  | ( Punboxed_float_array_set_vec { size; unsafe; index_kind; boxed },
       [arr; idx; value] )
-    when L.split_vectors ->
-    split_vec256_store ~loc ~index_kind ~boxed ~arr ~value ~idx ~stride:8
-      ~store:(fun _ ->
-        L.Pfloatarray_set_vec { desc with size = Boxed_vec128; boxed = false })
-  | ( Pint_array_set_vec ({ size = Boxed_vec256; index_kind; boxed; _ } as desc),
-      [arr; idx; value] )
-    when L.split_vectors ->
-    split_vec256_store ~loc ~index_kind ~boxed ~arr ~value ~idx ~stride:8
-      ~store:(fun _ ->
-        L.Pint_array_set_vec { desc with size = Boxed_vec128; boxed = false })
-  | ( Punboxed_float_array_set_vec
-        ({ size = Boxed_vec256; index_kind; boxed; _ } as desc),
-      [arr; idx; value] )
-    when L.split_vectors ->
-    split_vec256_store ~loc ~index_kind ~boxed ~arr ~value ~idx ~stride:8
-      ~store:(fun _ ->
+    when vector_is_split size ->
+    split_checked_vector_store ~loc ~index_kind ~boxed ~size ~arr ~value ~idx
+      ~stride:8 ~unsafe
+      ~checked_load:(fun ~index_kind ->
+        L.Punboxed_float_array_load_vec
+          { size = Boxed_vec128;
+            unsafe = false;
+            index_kind;
+            mode = L.alloc_heap;
+            boxed = false
+          })
+      ~store:(fun ~index_kind ~unsafe ->
         L.Punboxed_float_array_set_vec
-          { desc with size = Boxed_vec128; boxed = false })
-  | ( Punboxed_float32_array_set_vec
-        ({ size = Boxed_vec256; index_kind; boxed; _ } as desc),
+          { size = Boxed_vec128; unsafe; index_kind; boxed = false })
+  | ( Punboxed_float32_array_set_vec { size; unsafe; index_kind; boxed },
       [arr; idx; value] )
-    when L.split_vectors ->
-    split_vec256_store ~loc ~index_kind ~boxed ~arr ~value ~idx ~stride:4
-      ~store:(fun _ ->
+    when vector_is_split size ->
+    split_checked_vector_store ~loc ~index_kind ~boxed ~size ~arr ~value ~idx
+      ~stride:4 ~unsafe
+      ~checked_load:(fun ~index_kind ->
+        L.Punboxed_float32_array_load_vec
+          { size = Boxed_vec128;
+            unsafe = false;
+            index_kind;
+            mode = L.alloc_heap;
+            boxed = false
+          })
+      ~store:(fun ~index_kind ~unsafe ->
         L.Punboxed_float32_array_set_vec
-          { desc with size = Boxed_vec128; boxed = false })
-  | ( Puntagged_int8_array_set_vec
-        ({ size = Boxed_vec256; index_kind; boxed; _ } as desc),
+          { size = Boxed_vec128; unsafe; index_kind; boxed = false })
+  | ( Puntagged_int8_array_set_vec { size; unsafe; index_kind; boxed },
       [arr; idx; value] )
-    when L.split_vectors ->
-    split_vec256_store ~loc ~index_kind ~boxed ~arr ~value ~idx ~stride:1
-      ~store:(fun _ ->
+    when vector_is_split size ->
+    split_checked_vector_store ~loc ~index_kind ~boxed ~size ~arr ~value ~idx
+      ~stride:1 ~unsafe
+      ~checked_load:(fun ~index_kind ->
+        L.Puntagged_int8_array_load_vec
+          { size = Boxed_vec128;
+            unsafe = false;
+            index_kind;
+            mode = L.alloc_heap;
+            boxed = false
+          })
+      ~store:(fun ~index_kind ~unsafe ->
         L.Puntagged_int8_array_set_vec
-          { desc with size = Boxed_vec128; boxed = false })
-  | ( Puntagged_int16_array_set_vec
-        ({ size = Boxed_vec256; index_kind; boxed; _ } as desc),
+          { size = Boxed_vec128; unsafe; index_kind; boxed = false })
+  | ( Puntagged_int16_array_set_vec { size; unsafe; index_kind; boxed },
       [arr; idx; value] )
-    when L.split_vectors ->
-    split_vec256_store ~loc ~index_kind ~boxed ~arr ~value ~idx ~stride:2
-      ~store:(fun _ ->
+    when vector_is_split size ->
+    split_checked_vector_store ~loc ~index_kind ~boxed ~size ~arr ~value ~idx
+      ~stride:2 ~unsafe
+      ~checked_load:(fun ~index_kind ->
+        L.Puntagged_int16_array_load_vec
+          { size = Boxed_vec128;
+            unsafe = false;
+            index_kind;
+            mode = L.alloc_heap;
+            boxed = false
+          })
+      ~store:(fun ~index_kind ~unsafe ->
         L.Puntagged_int16_array_set_vec
-          { desc with size = Boxed_vec128; boxed = false })
-  | ( Punboxed_int32_array_set_vec
-        ({ size = Boxed_vec256; index_kind; boxed; _ } as desc),
+          { size = Boxed_vec128; unsafe; index_kind; boxed = false })
+  | ( Punboxed_int32_array_set_vec { size; unsafe; index_kind; boxed },
       [arr; idx; value] )
-    when L.split_vectors ->
-    split_vec256_store ~loc ~index_kind ~boxed ~arr ~value ~idx ~stride:4
-      ~store:(fun _ ->
+    when vector_is_split size ->
+    split_checked_vector_store ~loc ~index_kind ~boxed ~size ~arr ~value ~idx
+      ~stride:4 ~unsafe
+      ~checked_load:(fun ~index_kind ->
+        L.Punboxed_int32_array_load_vec
+          { size = Boxed_vec128;
+            unsafe = false;
+            index_kind;
+            mode = L.alloc_heap;
+            boxed = false
+          })
+      ~store:(fun ~index_kind ~unsafe ->
         L.Punboxed_int32_array_set_vec
-          { desc with size = Boxed_vec128; boxed = false })
-  | ( Punboxed_int64_array_set_vec
-        ({ size = Boxed_vec256; index_kind; boxed; _ } as desc),
+          { size = Boxed_vec128; unsafe; index_kind; boxed = false })
+  | ( Punboxed_int64_array_set_vec { size; unsafe; index_kind; boxed },
       [arr; idx; value] )
-    when L.split_vectors ->
-    split_vec256_store ~loc ~index_kind ~boxed ~arr ~value ~idx ~stride:8
-      ~store:(fun _ ->
+    when vector_is_split size ->
+    split_checked_vector_store ~loc ~index_kind ~boxed ~size ~arr ~value ~idx
+      ~stride:8 ~unsafe
+      ~checked_load:(fun ~index_kind ->
+        L.Punboxed_int64_array_load_vec
+          { size = Boxed_vec128;
+            unsafe = false;
+            index_kind;
+            mode = L.alloc_heap;
+            boxed = false
+          })
+      ~store:(fun ~index_kind ~unsafe ->
         L.Punboxed_int64_array_set_vec
-          { desc with size = Boxed_vec128; boxed = false })
-  | ( Punboxed_nativeint_array_set_vec
-        ({ size = Boxed_vec256; index_kind; boxed; _ } as desc),
+          { size = Boxed_vec128; unsafe; index_kind; boxed = false })
+  | ( Punboxed_nativeint_array_set_vec { size; unsafe; index_kind; boxed },
       [arr; idx; value] )
-    when L.split_vectors ->
-    split_vec256_store ~loc ~index_kind ~boxed ~arr ~value ~idx ~stride:8
-      ~store:(fun _ ->
+    when vector_is_split size ->
+    split_checked_vector_store ~loc ~index_kind ~boxed ~size ~arr ~value ~idx
+      ~stride:8 ~unsafe
+      ~checked_load:(fun ~index_kind ->
+        L.Punboxed_nativeint_array_load_vec
+          { size = Boxed_vec128;
+            unsafe = false;
+            index_kind;
+            mode = L.alloc_heap;
+            boxed = false
+          })
+      ~store:(fun ~index_kind ~unsafe ->
         L.Punboxed_nativeint_array_set_vec
-          { desc with size = Boxed_vec128; boxed = false })
+          { size = Boxed_vec128; unsafe; index_kind; boxed = false })
   | Pjoin_vec256, [low; high] ->
     if L.split_vectors
     then
@@ -1363,124 +1737,40 @@ let transform_primitive0 env (prim : L.primitive) args loc =
              arg_duid,
              arg,
              product ))
-  | Punbox_vector Boxed_vec256, [arg] when L.split_vectors ->
-    (* vec256 -> vec256# as #(vec128# * vec128#) *)
-    let arg_id = Ident.create_local "arg" in
-    let arg_duid = Lambda.debug_uid_none in
-    let prim =
-      L.Lprim
-        ( Pmake_unboxed_product
-            [Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128],
-          [ boxed_vec256_field ~loc 0 (Lvar arg_id);
-            boxed_vec256_field ~loc 1 (Lvar arg_id) ],
-          loc )
-    in
-    Transformed
-      (Llet
-         ( Strict,
-           L.layout_tupled_vector Boxed_vec256,
-           arg_id,
-           arg_duid,
-           boxed_vec256_to_mixed ~loc arg,
-           prim ))
-  | Pbox_vector (Boxed_vec256, mode), [arg] when L.split_vectors ->
-    (* vec256# as #(vec128# * vec128#) -> vec256 *)
-    let arg_id = Ident.create_local "arg" in
-    let arg_duid = Lambda.debug_uid_none in
-    let prim =
-      make_boxed_vec256 ~loc ~mode
-        [ unboxed_vec256_field ~loc 0 (Lvar arg_id);
-          unboxed_vec256_field ~loc 1 (Lvar arg_id) ]
-    in
-    Transformed
-      (Llet
-         ( Strict,
-           L.layout_unboxed_tupled_vector Unboxed_vec256,
-           arg_id,
-           arg_duid,
-           arg,
-           prim ))
-  | Pccall desc, _ when L.split_vectors && ccall_involves_vec256 desc -> (
-    let bindings = ref [] in
-    let prim_native_repr_args, args =
-      let rebind_arg arg kind =
-        let arg_id =
-          Ident.create_local (Printf.sprintf "arg/%d" (List.length !bindings))
-        in
-        let arg_duid = Lambda.debug_uid_none in
-        bindings := (arg, arg_id, arg_duid, kind) :: !bindings;
-        arg_id
-      in
-      let expand (mode, repr) arg =
-        match (repr : L.extern_repr) with
-        (* vec256[@unboxed] => vec128#, vec128# *)
-        | Unboxed_vector Boxed_vec256 ->
-          let arg_id =
-            rebind_arg
-              (boxed_vec256_to_mixed ~loc arg)
-              (L.layout_tupled_vector Boxed_vec256)
-          in
-          (* Tell flambda2 not to unbox the components *)
-          let ext = mode, L.Same_as_ocaml_repr S.vec128 in
-          [ ext, boxed_vec256_field ~loc 0 (Lvar arg_id);
-            ext, boxed_vec256_field ~loc 1 (Lvar arg_id) ]
-        (* vec256# as #(vec128# * vec128#) => vec128#, vec128# *)
-        | Same_as_ocaml_repr (Base Vec256) ->
-          let arg_id =
-            rebind_arg arg (L.layout_unboxed_tupled_vector Unboxed_vec256)
-          in
-          let ext = mode, L.Same_as_ocaml_repr S.vec128 in
-          [ ext, unboxed_vec256_field ~loc 0 (Lvar arg_id);
-            ext, unboxed_vec256_field ~loc 1 (Lvar arg_id) ]
-        | _ -> [(mode, repr), arg]
-      in
-      List.map2 expand desc.prim_native_repr_args args
-      |> List.concat |> List.split
-    in
-    let make_ccall prim_native_repr_res =
-      let desc =
-        Primitive.make ~name:desc.prim_name ~alloc:desc.prim_alloc
-          ~c_builtin:desc.prim_c_builtin ~effects:desc.prim_effects
-          ~coeffects:desc.prim_coeffects ~native_name:desc.prim_native_name
-          ~native_repr_args:prim_native_repr_args
-          ~native_repr_res:prim_native_repr_res
-          ~is_layout_poly:desc.prim_is_layout_poly
-      in
-      let rec rebind = function
-        | [] -> L.Lprim (Pccall desc, args, loc)
-        | (arg, arg_id, arg_duid, layout) :: bindings ->
-          L.Llet (Strict, layout, arg_id, arg_duid, arg, rebind bindings)
-      in
-      rebind !bindings
-    in
-    match desc.prim_native_repr_res with
-    (* #(vec128# x vec128#) -> vec256[@unboxed] *)
-    | mode, Unboxed_vector Boxed_vec256 ->
-      let repr_res =
-        (* Tell flambda2 not to box the components *)
-        mode, L.Same_as_ocaml_repr S.(product [vec128; vec128])
-      in
-      let res = Ident.create_local "res" in
-      let res_duid = Lambda.debug_uid_none in
-      let alloc_mode =
-        Lambda.locality_mode_of_primitive_description desc
-        |> Option.value ~default:L.alloc_heap
-      in
-      Transformed
-        (Llet
-           ( Strict,
-             L.layout_unboxed_tupled_vector Unboxed_vec256,
-             res,
-             res_duid,
-             make_ccall repr_res,
-             make_boxed_vec256 ~loc ~mode:alloc_mode
-               [ unboxed_vec256_field ~loc 0 (Lvar res);
-                 unboxed_vec256_field ~loc 1 (Lvar res) ] ))
-    (* #(vec128# * vec128#) -> vec256# as #(vec128# * vec128#) *)
-    | mode, Same_as_ocaml_repr (Base Vec256) ->
-      let repr_res = mode, L.Same_as_ocaml_repr S.(product [vec128; vec128]) in
-      Transformed (make_ccall repr_res)
-    | repr_res -> Transformed (make_ccall repr_res))
+  | Punbox_vector vec, [arg] when vector_is_split vec ->
+    Transformed (unbox_split_vector ~loc vec arg)
+  | Pbox_vector (vec, mode), [arg] when vector_is_split vec ->
+    Transformed (box_split_vector ~loc ~mode vec arg)
+  | Punbox_mask, [arg] when L.split_vectors -> Transformed (unbox_mask ~loc arg)
+  | Pbox_mask mode, [arg] when L.split_vectors ->
+    Transformed (make_boxed_mask ~loc ~mode arg)
+  | Pstring_load_mask { unsafe; index_kind; mode; boxed }, _
+    when L.split_vectors ->
+    split_mask_load ~loc ~mode ~boxed
+      (Pstring_load_64 { unsafe; index_kind; mode; boxed = false })
+      args
+  | Pbytes_load_mask { unsafe; index_kind; mode; boxed }, _ when L.split_vectors
+    ->
+    split_mask_load ~loc ~mode ~boxed
+      (Pbytes_load_64 { unsafe; index_kind; mode; boxed = false })
+      args
+  | Pbigstring_load_mask { unsafe; index_kind; mode; boxed }, _
+    when L.split_vectors ->
+    split_mask_load ~loc ~mode ~boxed
+      (Pbigstring_load_64 { unsafe; index_kind; mode; boxed = false })
+      args
+  | Pbytes_set_mask { unsafe; index_kind; boxed }, [arr; idx; value]
+    when L.split_vectors ->
+    split_mask_store ~loc ~boxed
+      (Pbytes_set_64 { unsafe; index_kind; boxed = false })
+      ~arr ~idx ~value
+  | Pbigstring_set_mask { unsafe; index_kind; boxed }, [arr; idx; value]
+    when L.split_vectors ->
+    split_mask_store ~loc ~boxed
+      (Pbigstring_set_64 { unsafe; index_kind; boxed = false })
+      ~arr ~idx ~value
+  | Pccall desc, _ when L.split_vectors && ccall_involves_split_vectors desc ->
+    Transformed (split_vectors_in_ccall ~loc desc args)
   | _, _ -> Primitive (prim, args, loc)
 [@@ocaml.warning "-fragile-match"]
 

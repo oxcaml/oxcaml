@@ -23,23 +23,28 @@ open Mode
 type constant =
     Const_int of int
   | Const_char of char
-  | Const_untagged_char of int
+  | Const_untagged_char of Numbers.Int8.t
   | Const_string of string * Location.t * string option
   | Const_float of string
   | Const_float32 of string
   | Const_unboxed_float of string
   | Const_unboxed_float32 of string
-  | Const_int8 of int
-  | Const_int16 of int
+  | Const_int8 of Numbers.Int8.t
+  | Const_int16 of Numbers.Int16.t
   | Const_int32 of int32
   | Const_int64 of int64
-  | Const_nativeint of nativeint
+  | Const_nativeint of Targetint.t
   | Const_untagged_int of int
-  | Const_untagged_int8 of int
-  | Const_untagged_int16 of int
+  | Const_untagged_int8 of Numbers.Int8.t
+  | Const_untagged_int16 of Numbers.Int16.t
   | Const_unboxed_int32 of int32
   | Const_unboxed_int64 of int64
-  | Const_unboxed_nativeint of nativeint
+  | Const_unboxed_nativeint of Targetint.t
+  | Const_untagged_uint8 of Numbers.Int8.t
+  | Const_untagged_uint16 of Numbers.Int16.t
+  | Const_unboxed_uint32 of int32
+  | Const_unboxed_uint64 of int64
+  | Const_unboxed_unativeint of Targetint.t
 
 module Uid = Shape.Uid
 
@@ -269,6 +274,15 @@ and 'k pattern_desc =
       mutability * Jkind.sort * value general_pattern list -> value pattern_desc
   | Tpat_addr :
       mutability * Jkind.sort * value general_pattern -> value pattern_desc
+  | Tpat_deref : {
+      pattern: value general_pattern option;
+      id: Ident.t;
+      name: string loc;
+      uid: Uid.t;
+      sort: Jkind_types.Sort.t;
+      mode: Mode.With_regionality.l;
+      type_expr: Types.type_expr;
+    } -> value pattern_desc
   | Tpat_lazy : value general_pattern -> value pattern_desc
   (* computation patterns *)
   | Tpat_value : tpat_value_argument -> computation pattern_desc
@@ -668,10 +682,10 @@ and functor_parameter =
 and module_expr_desc =
     Tmod_ident of Path.t * Longident.t loc
   | Tmod_structure of structure
-  | Tmod_functor of functor_parameter * module_expr * Mode.Staticity.r
+  | Tmod_functor of functor_parameter * module_expr * Mode.Staticity.Const.t
   | Tmod_apply of
       module_expr * module_expr * module_coercion * Mode.Yielding.l
-      * Mode.Staticity.r
+      * Mode.Staticity.Const.t
   | Tmod_apply_unit of module_expr * Mode.Yielding.l
   | Tmod_constraint of
       module_expr * Types.module_type * module_type_constraint * module_coercion
@@ -735,7 +749,9 @@ and module_coercion =
       ; pos_cc_list : (int * module_coercion) list
       ; id_pos_list : (Ident.t * int * module_coercion) list
       }
-  | Tcoerce_functor of module_coercion * module_coercion * Mode.Yielding.l
+  | Tcoerce_functor of
+      module_coercion * module_coercion * Mode.Yielding.l
+      * Mode.Staticity.Const.t
   | Tcoerce_primitive of primitive_coercion
   | Tcoerce_alias of Env.t * Path.t * module_coercion
   | Tcoerce_kindtemplate of kindtemplate_coercion
@@ -864,11 +880,13 @@ and 'repr include_kind =
       { input_coercion : (Ident.t * module_coercion) list
       ; input_repr : 'repr
       ; yielding : Mode.Yielding.l
+      ; staticity : Mode.Staticity.Const.t
       }
   | Tincl_gen_functor of
       { input_coercion : (Ident.t * module_coercion) list
       ; input_repr : 'repr
       ; yielding : Mode.Yielding.l
+      ; staticity : Mode.Staticity.Const.t
       }
 
 and ('a, 'repr) include_infos =
@@ -1187,6 +1205,7 @@ let rec classify_pattern_desc : type k . k pattern_desc -> k pattern_category =
   | Tpat_record_unboxed_product _ -> Value
   | Tpat_array _ -> Value
   | Tpat_addr _ -> Value
+  | Tpat_deref _ -> Value
   | Tpat_lazy _ -> Value
   | Tpat_any -> Value
   | Tpat_var _ -> Value
@@ -1223,6 +1242,7 @@ let shallow_iter_pattern_desc
       List.iter (fun (_, _, pat) -> f.f pat) lbl_pat_list
   | Tpat_array (_, _, patl) -> List.iter f.f patl
   | Tpat_addr (_, _, p) | Tpat_lazy p -> f.f p
+  | Tpat_deref { pattern; _ } -> Option.iter f.f pattern
   | Tpat_any
   | Tpat_var _
   | Tpat_constant _
@@ -1259,6 +1279,7 @@ let shallow_map_pattern_desc
       Tpat_array (am, arg_sort, List.map f.f pats)
   | Tpat_addr (mut, arg_sort, p1) -> Tpat_addr (mut, arg_sort, f.f p1)
   | Tpat_lazy p1 -> Tpat_lazy (f.f p1)
+  | Tpat_deref d -> Tpat_deref { d with pattern = Option.map f.f d.pattern }
   | Tpat_variant (x1, Some p1, x2) ->
       Tpat_variant (x1, Some (f.f p1), x2)
   | Tpat_var _
@@ -1323,6 +1344,9 @@ let rec iter_bound_idents
   | Tpat_alias { pattern = p; id; name = s; uid; sort; type_expr = ty; _ } ->
       iter_bound_idents f p;
       f (id, s, ty, sort, uid)
+  | Tpat_deref { pattern = p; id; name = s; uid; sort; type_expr = ty; _ } ->
+      Option.iter (iter_bound_idents f) p;
+      f (id, s, ty, sort, uid)
   | Tpat_or(p1, _, _) ->
       (* Invariant : both arguments bind the same variables *)
       iter_bound_idents f p1
@@ -1359,8 +1383,8 @@ let iter_pattern_full ~of_sort ~of_const_sort:_ ~both_sides_of_or f pat =
     type k . 'sort full_bound_ident_action -> k general_pattern -> _ =
     fun f pat ->
       match pat.pat_desc with
-      (* [Tpat_var] and [Tpat_alias] are the only cases that directly
-         bind an ident *)
+      (* [Tpat_var], [Tpat_fun_layout], [Tpat_alias] and [Tpat_deref] are the
+         only cases that directly bind an ident *)
       | Tpat_var { id; name = s; uid; sort; mode } ->
           f id s pat.pat_type uid mode (of_sort sort)
       | Tpat_fun_layout { id; name = s; uid; sort; mode; _ } ->
@@ -1368,6 +1392,10 @@ let iter_pattern_full ~of_sort ~of_const_sort:_ ~both_sides_of_or f pat =
       | Tpat_alias { pattern = p; id; name = s; uid; sort; mode;
                      type_expr = ty } ->
           loop f p;
+          f id s ty uid mode (of_sort sort)
+      | Tpat_deref { pattern = p; id; name = s; uid; sort; mode;
+                     type_expr = ty } ->
+          Option.iter (loop f) p;
           f id s ty uid mode (of_sort sort)
       | Tpat_or (p1, p2, _) ->
         if both_sides_of_or then (loop f p1; loop f p2)
@@ -1387,7 +1415,8 @@ let iter_pattern_full ~of_sort ~of_const_sort:_ ~both_sides_of_or f pat =
         List.iter (fun (_, pat, _) -> loop f pat) patl
       | Tpat_array (_, _, patl) ->
         List.iter (loop f) patl
-      | Tpat_addr (_, _, p) | Tpat_lazy p | Tpat_exception p -> loop f p
+      | Tpat_addr (_, _, p) | Tpat_lazy p
+      | Tpat_exception p -> loop f p
       | Tpat_any | Tpat_constant _ | Tpat_unboxed_unit | Tpat_unboxed_bool _ ->
         ()
   in
@@ -1501,6 +1530,18 @@ let rec alpha_pat
                         name = s; uid; sort; mode; type_expr = ty }}
       with
       | Not_found -> new_p
+      end
+  | Tpat_deref d ->
+      let new_p = Option.map (alpha_pat env) d.pattern in
+      begin try
+        {p with pat_desc =
+           Tpat_deref { d with pattern = new_p; id = alpha_var env d.id }}
+      with
+      | Not_found ->
+          begin match new_p with
+          | None -> {p with pat_desc = Tpat_any}
+          | Some new_p -> new_p
+          end
       end
   | d ->
      let pat_desc =

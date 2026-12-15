@@ -27,29 +27,41 @@ let is_cons = function
 let pretty_const c = match c with
 | Const_int i -> Printf.sprintf "%d" i
 | Const_char c -> Printf.sprintf "%C" c
-| Const_untagged_char c -> Printf.sprintf "#%C" (Char.chr (c land 0xff))
+| Const_untagged_char c ->
+  Printf.sprintf "#%C" (Char.chr (Numbers.Int8.to_int c land 0xff))
 | Const_string (s, _, _) -> Printf.sprintf "%S" s
 | Const_float f -> Printf.sprintf "%s" f
 | Const_float32 f -> Printf.sprintf "%s" f
 | Const_unboxed_float f -> Printf.sprintf "%s" (Misc.format_as_unboxed_literal f)
 | Const_unboxed_float32 f -> Printf.sprintf "%ss" (Misc.format_as_unboxed_literal f)
-| Const_int8 i -> Printf.sprintf "%ds" i
-| Const_int16 i -> Printf.sprintf "%dS" i
+| Const_int8 i -> Printf.sprintf "%ds" (Numbers.Int8.to_int i)
+| Const_int16 i -> Printf.sprintf "%dS" (Numbers.Int16.to_int i)
 | Const_int32 i -> Printf.sprintf "%ldl" i
 | Const_int64 i -> Printf.sprintf "%LdL" i
-| Const_nativeint i -> Printf.sprintf "%ndn" i
+| Const_nativeint i -> Printf.sprintf "%sn" (Targetint.to_string i)
 | Const_untagged_int i ->
   Printf.sprintf "%sm" (Misc.format_as_unboxed_literal (Int.to_string i))
 | Const_untagged_int8 i ->
-  Printf.sprintf "%ss" (Misc.format_as_unboxed_literal (Int.to_string i))
+  Printf.sprintf "%ss"
+    (Misc.format_as_unboxed_literal (Int.to_string (Numbers.Int8.to_int i)))
 | Const_untagged_int16 i ->
-  Printf.sprintf "%sS" (Misc.format_as_unboxed_literal (Int.to_string i))
+  Printf.sprintf "%sS"
+    (Misc.format_as_unboxed_literal (Int.to_string (Numbers.Int16.to_int i)))
 | Const_unboxed_int32 i ->
   Printf.sprintf "%sl" (Misc.format_as_unboxed_literal (Int32.to_string i))
 | Const_unboxed_int64 i ->
   Printf.sprintf "%sL" (Misc.format_as_unboxed_literal (Int64.to_string i))
 | Const_unboxed_nativeint i ->
-  Printf.sprintf "%sn" (Misc.format_as_unboxed_literal (Nativeint.to_string i))
+  Printf.sprintf "%sn" (Misc.format_as_unboxed_literal (Targetint.to_string i))
+| Const_untagged_uint8 i ->
+  Printf.sprintf "%d" (Numbers.Uint8.to_int (Numbers.Uint8.of_int8_wrapping i))
+| Const_untagged_uint16 i ->
+  Printf.sprintf "%d"
+    (Numbers.Uint16.to_int (Numbers.Uint16.of_int16_wrapping i))
+| Const_unboxed_uint32 i -> Printf.sprintf "%lu" i
+| Const_unboxed_uint64 i -> Printf.sprintf "%Lu" i
+| Const_unboxed_unativeint i ->
+  Printf.sprintf "%Lu" (Targetint.unsigned_to_int64 i)
 
 let bool ppf = function
   | false -> fprintf ppf "false"
@@ -134,6 +146,10 @@ let rec pretty_val : type k . _ -> k general_pattern -> _ = fun ppf v ->
       fprintf ppf "@[<2>addr_@ %a@]" pretty_arg v
   | Tpat_addr (Immutable, _, v) ->
       fprintf ppf "@[<2>addr_imm_@ %a@]" pretty_arg v
+  | Tpat_deref { pattern = None; id = x; _ } ->
+      fprintf ppf "@[<2>deref_@ %s@]" (Ident.name x)
+  | Tpat_deref { pattern = Some v; id = x; _ } ->
+      fprintf ppf "@[(%a@ as deref_ %s)@]" pretty_val v (Ident.name x)
   | Tpat_lazy v ->
       fprintf ppf "@[<2>lazy@ %a@]" pretty_arg v
   | Tpat_alias { pattern = v; id = x; _ } ->
@@ -162,7 +178,8 @@ and pretty_arg ppf v = match v.pat_desc with
 | Tpat_construct (_,_,_,_::_,None)
 | Tpat_variant (_, Some _, _)
 | Tpat_lazy _
-| Tpat_addr _ -> fprintf ppf "(%a)" pretty_val v
+| Tpat_addr _
+| Tpat_deref { pattern = None; _ } -> fprintf ppf "(%a)" pretty_val v
 |  _ -> pretty_val ppf v
 
 and pretty_or : type k . _ -> k general_pattern -> _ = fun ppf v ->

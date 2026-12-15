@@ -36,29 +36,43 @@ type unit_link_info = Linkenv.unit_link_info =
     file_name : string;
     crc : Digest.t;
     imports_cmx : Import_info.t list;
+    need_stdlib : bool;
     (* for shared libs *)
     dynunit : Cmxs_format.dynunit option
   }
 
 let runtime_lib () =
-  let variant =
-    if !Clflags.runtime_variant = "nnp" then "" else !Clflags.runtime_variant
-  in
-  let libname = "libasmrun" ^ variant ^ ext_lib in
-  try
-    if !Clflags.nopervasives || not !Clflags.with_runtime
-    then []
-    else [Load_path.find libname]
-  with Not_found -> raise (Linkenv.Error (File_not_found libname))
+  if !Clflags.runtime_variant = "_shared"
+  then
+    if Config.suffixing
+    then [Misc.RuntimeID.shared_runtime Sys.Native]
+    else ["-lasmrun_shared"]
+  else
+    let variant =
+      if !Clflags.runtime_variant = "nnp" then "" else !Clflags.runtime_variant
+    in
+    let libname = "libasmrun" ^ variant ^ ext_lib in
+    try
+      if !Clflags.nopervasives || not !Clflags.with_runtime
+      then []
+      else [Load_path.find libname]
+    with Not_found -> raise (Linkenv.Error (File_not_found libname))
 
 (* Second pass: generate the startup file and link it with everything else *)
+
+(* The startup file contains only generated code (entry point, generic
+   functions, tables), which is not worth recording coverage for. *)
+let without_trace_pc_guard f =
+  Misc.protect_refs [Misc.R (Clflags.gated_trace_pc_guard, false)] f
 
 let named_startup_file () =
   !Clflags.keep_startup_file || !Emitaux.binary_backend_available
 
 let force_linking_of_startup ~ppf_dump =
   Asmgen.compile_phrase ~ppf_dump
-    (Cmm.Cdata [Cmm.Csymbol_address (Cmm.global_symbol "caml_startup")])
+    (Cmm.Cdata
+       [ Cmm.Csymbol_address
+           (Cmm.global_symbol ~ty:Cmm.typ_code_pointer "caml_startup") ])
 
 let sourcefile_for_dwarf ~named_startup_file filename =
   (* Ensure the name emitted into the DWARF is stable, for build reproducibility
@@ -69,11 +83,28 @@ let emit_ocamlrunparam ~ppf_dump =
   Asmgen.compile_phrase ~ppf_dump
     (Cmm.Cdata
        [ Cmm.Cdefine_symbol
-           { sym_name = "caml_ocamlrunparam"; sym_global = Global };
+           (Cmm.global_symbol ~ty:Cmm.typ_out_of_heap_data_pointer
+              "caml_ocamlrunparam");
          Cmm.Cstring (!Clflags.ocamlrunparam ^ "\000") ])
+
+(* With [-gated-trace-pc-guard-define-gate], the startup file defines the gate
+   of [Cfg_trace_pc_guard]. This definition takes precedence over the weak ones
+   of instrumented units. *)
+let emit_trace_pc_guard_gate () =
+  if !Clflags.gated_trace_pc_guard_define_gate
+  then (
+    if !Clflags.llvm_backend
+    then
+      Misc.fatal_error
+        "-gated-trace-pc-guard-define-gate is not supported with -llvm-backend";
+    Emit_sancov_common.emit_gate_definition ~weak:false)
 
 let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
     cached_gen =
+  let need_stdlib =
+    let needs_stdlib { need_stdlib; _ } = need_stdlib in
+    List.exists needs_stdlib units
+  in
   Location.input_name := "caml_startup";
   (* set name of "current" input *)
   let startup_comp_unit =
@@ -104,6 +135,16 @@ let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
   Array.iteri
     (fun i name -> compile_phrase (Cmm_helpers.predef_exception i name))
     Runtimedef.builtin_exceptions;
+  if need_stdlib
+  then begin
+    let standard_library_default =
+      Option.value ~default:Config.standard_library_default
+        !Clflags.standard_library_default
+    in
+    compile_phrase
+      (Cmm_helpers.emit_global_string_constant "caml_standard_library_nat"
+         standard_library_default)
+  end;
   compile_phrase (Cmm_helpers.global_table init_name_list);
   let globals_map = Linkenv.make_globals_map linkenv units in
   compile_phrase (Cmm_helpers.globals_map globals_map);
@@ -148,6 +189,7 @@ let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
   in
   compile_phrase (Cmm_helpers.unit_deps_table unit_deps);
   if !Clflags.output_complete_object then force_linking_of_startup ~ppf_dump;
+  emit_trace_pc_guard_gate ();
   if !Clflags.llvm_backend
   then Llvmize.end_assembly ()
   else Emit.end_assembly ()
@@ -191,6 +233,7 @@ let make_shared_startup_file unix ~ppf_dump ~sourcefile_for_dwarf genfns units =
     else []
   in
   compile_phrase (Cmm_helpers.unit_deps_table unit_deps);
+  emit_trace_pc_guard_gate ();
   if !Clflags.output_complete_object then force_linking_of_startup ~ppf_dump;
   (* this is to force a reference to all units, otherwise the linker might drop
      some of them (in case of libraries) *)
@@ -237,6 +280,7 @@ let link_shared_actual unix ml_objfiles output_name ~genfns ~units_tolink
     ~keep_asm:!Clflags.keep_startup_file ~obj_filename:startup_obj
     ~may_reduce_heap:true ~ppf_dump (fun () ->
       Profile.record_call "make_shared_startup_file" (fun () ->
+          without_trace_pc_guard @@ fun () ->
           make_shared_startup_file unix ~ppf_dump
             ~sourcefile_for_dwarf:(Some sourcefile_for_dwarf) genfns
             units_tolink));
@@ -438,6 +482,7 @@ let link_actual unix linkenv ml_objfiles output_name ~cached_genfns_imports
     ~keep_asm:!Clflags.keep_startup_file ~obj_filename:startup_obj
     ~may_reduce_heap:true ~ppf_dump (fun () ->
       Profile.record_call "make_startup_file" (fun () ->
+          without_trace_pc_guard @@ fun () ->
           make_startup_file linkenv unix ~ppf_dump
             ~sourcefile_for_dwarf:(Some sourcefile_for_dwarf) genfns
             units_tolink cached_genfns_imports));

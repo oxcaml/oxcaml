@@ -37,6 +37,7 @@
 #include "caml/fail.h"
 #include <string.h>
 #include "caml/callback.h"
+#include "caml/backtrace.h"
 
 /* TODO: move this declaration to e.g. fiber.c */
 atomic_uintnat caml_max_stack_wsize;
@@ -453,6 +454,8 @@ struct gc_tweak {
 };
 
 extern uintnat caml_small_heap_limit; /* see major_gc.c */
+extern uintnat caml_init_local_arena_bsize; /* see memory.c */
+extern uintnat caml_madvise_local_arenas; /* see memory.c */
 
 static struct gc_tweak gc_tweaks[] = {
   { "custom_work_max_multiplier", &caml_custom_work_max_multiplier, 0 },
@@ -462,6 +465,8 @@ static struct gc_tweak gc_tweaks[] = {
   { "main_stack_size", &caml_init_main_stack_wsz, 0 },
   { "thread_stack_size", &caml_init_thread_stack_wsz, 0 },
   { "fiber_stack_size", &caml_init_fiber_stack_wsz, 0 },
+  { "init_local_arena_size", &caml_init_local_arena_bsize, 0 },
+  { "madvise_local_arenas", &caml_madvise_local_arenas, 0 },
   { "percent_sweep_per_mark", &caml_percent_sweep_per_mark, 0 },
   { "gc_overhead_adjustment", &caml_gc_overhead_adjustment, 0 },
   { "nohugepage_stacks", &caml_nohugepage_stacks, 0 },
@@ -601,7 +606,7 @@ CAMLprim value caml_runtime_parameters (value unit)
      ",p="F_Z",s="F_Z",t="F_Z",v="F_Z",V="F_Z
      ",W="F_Z"%s",
        /* a was OCaml 4 allocation policy */
-       /* b */ (int) Caml_state->backtrace_active,
+       /* b */ (int) caml_backtrace_active,
        /* c */ caml_params->cleanup_on_exit,
        /* d */ caml_params->max_domains,
        /* e */ caml_params->runtime_events_log_wsize,

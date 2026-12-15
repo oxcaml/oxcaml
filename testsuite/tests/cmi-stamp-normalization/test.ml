@@ -62,7 +62,7 @@ let bound_ident_stamps cmi_file =
         | Sig_value (id, _, _) -> [id]
         | Sig_type (id, decl, _, _) -> id :: decl_ids decl
         | Sig_typext (id, _, _, _) -> [id]
-        | Sig_module (id, _, _, _, _) -> [id]
+        | Sig_module (id, _, _, _, _, _) -> [id]
         | Sig_modtype (id, _, _) -> [id]
         | Sig_class (id, _, _, _) -> [id]
         | Sig_class_type (id, _, _, _) -> [id]

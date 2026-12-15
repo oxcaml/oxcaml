@@ -21,7 +21,7 @@ open! Int_replace_polymorphic_compare
 module S = Misc.Stdlib.String
 
 type ustructured_constant =
-  | Const_float32 of float
+  | Const_float32 of int32
   | Const_float of float
   | Const_int32 of int32
   | Const_int64 of int64
@@ -107,6 +107,7 @@ let rank_structured_constant = function
 let compare_structured_constants c1 c2 =
   match c1, c2 with
   | Const_float x1, Const_float x2 -> compare_floats x1 x2
+  | Const_float32 x1, Const_float32 x2 -> Int32.compare x1 x2
   | Const_int32 x1, Const_int32 x2 -> Int32.compare x1 x2
   | Const_int64 x1, Const_int64 x2 -> Int64.compare x1 x2
   | Const_nativeint x1, Const_nativeint x2 -> Nativeint.compare x1 x2

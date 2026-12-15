@@ -74,8 +74,8 @@ let main() =
      "-dalloc", Arg.Set dump_regalloc, "";
      "-dreload", Arg.Set dump_reload, "";
      "-dlinear", Arg.Set dump_linear, "";
-     "-dtimings", Arg.Unit (fun () -> profile_columns := [ `Time ]), "";
-     "-dcounters", Arg.Unit (fun () -> profile_columns := [ `Counters ]), "";
+     "-dtimings", Arg.Unit (fun () -> set_profile_columns [ `Time ]), "";
+     "-dcounters", Arg.Unit (fun () -> set_profile_columns [ `Counters ]), "";
      ( "-dgranularity",
         Arg.Symbol
           (Clflags.all_profile_granularity_levels, Clflags.set_profile_granularity),
@@ -84,5 +84,6 @@ let main() =
 
 let () =
   main ();
-  Profile.print Format.std_formatter !Clflags.profile_columns ~timings_precision:!Clflags.timings_precision;
+  Profile.print Format.std_formatter (Clflags.profile_columns ())
+    ~timings_precision:!Clflags.timings_precision;
   exit 0

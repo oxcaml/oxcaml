@@ -84,7 +84,7 @@ let omega_with_sort env (label, ty) =
   let sort : Jkind.Sort.t =
     match Ctype.type_sort ~why:Tuple_element ~allow_mutation:false env ty with
     | Ok sort -> sort
-    | Error _ -> Var (Jkind.Sort.new_genvar ())
+    | Error _ -> Jkind.Sort.of_var (Jkind.Sort.new_genvar ())
   in
   (label, Patterns.omega, sort)
 
@@ -350,8 +350,9 @@ let rec get_every_pattern loc = function
 let rec destructible patt =
   let open Typedtree in
   match patt.pat_desc with
-  | Tpat_any | Tpat_var _ -> true
-  | Tpat_alias { pattern = p; _ } -> destructible p
+  | Tpat_any | Tpat_var _ | Tpat_deref { pattern = None; _ } -> true
+  | Tpat_alias { pattern = p; _ } | Tpat_deref { pattern = Some p; _ } ->
+    destructible p
   | _ -> false
 
 let is_package ty =
@@ -425,6 +426,11 @@ let rec subst_patt initial ~by patt =
       { patt with pat_desc = Tpat_or (f p1, f p2, row) }
     | Tpat_addr (mut, sort, p) ->
       { patt with pat_desc = Tpat_addr (mut, sort, f p) }
+    | Tpat_deref deref ->
+      { patt with
+        pat_desc =
+          Tpat_deref { deref with pattern = Option.map deref.pattern ~f }
+      }
     | Tpat_lazy p -> { patt with pat_desc = Tpat_lazy (f p) }
 
 let rec rm_sub patt sub =
@@ -476,6 +482,10 @@ let rec rm_sub patt sub =
     else { patt with pat_desc = Tpat_or (f p1, f p2, row) }
   | Tpat_addr (mut, sort, p) ->
     { patt with pat_desc = Tpat_addr (mut, sort, f p) }
+  | Tpat_deref deref ->
+    { patt with
+      pat_desc = Tpat_deref { deref with pattern = Option.map deref.pattern ~f }
+    }
   | Tpat_lazy p -> { patt with pat_desc = Tpat_lazy (f p) }
 
 let rec qualify_constructors ~unmangling_tables f pat =
@@ -560,6 +570,11 @@ let rec qualify_constructors ~unmangling_tables f pat =
     | Tpat_or (p1, p2, row_desc) ->
       Tpat_or (qualify_constructors f p1, qualify_constructors f p2, row_desc)
     | Tpat_addr (mut, sort, p) -> Tpat_addr (mut, sort, qualify_constructors f p)
+    | Tpat_deref deref ->
+      Tpat_deref
+        { deref with
+          pattern = Option.map deref.pattern ~f:(qualify_constructors f)
+        }
     | Tpat_lazy p -> Tpat_lazy (qualify_constructors f p)
     | desc -> desc
   in
@@ -573,8 +588,10 @@ let find_branch patterns sub =
       match patt.pat_desc with
       | Tpat_any | Tpat_var _ | Tpat_constant _
       | Tpat_variant (_, None, _)
-      | Tpat_unboxed_bool _ | Tpat_unboxed_unit | Tpat_fun_layout _ -> false
+      | Tpat_unboxed_bool _ | Tpat_unboxed_unit | Tpat_fun_layout _
+      | Tpat_deref { pattern = None; _ } -> false
       | Tpat_alias { pattern = p; _ }
+      | Tpat_deref { pattern = Some p; _ }
       | Tpat_variant (_, Some p, _)
       | Tpat_addr (_, _, p)
       | Tpat_lazy p -> is_sub_patt p ~sub
@@ -658,9 +675,11 @@ module Conv = struct
       | Tpat_var { name = { txt = "*extension*"; _ } as nm; _ } ->
         (* PR#7330 *)
         mkpat (Ppat_var nm)
-      | Tpat_any | Tpat_var _ | Tpat_fun_layout _ -> mkpat Ppat_any
+      | Tpat_any | Tpat_var _ | Tpat_fun_layout _
+      | Tpat_deref { pattern = None; _ } -> mkpat Ppat_any
       | Tpat_constant c -> mkpat (Ppat_constant (Untypeast.constant c))
-      | Tpat_alias { pattern = p; _ } -> loop p
+      | Tpat_alias { pattern = p; _ } | Tpat_deref { pattern = Some p; _ } ->
+        loop p
       | Tpat_tuple lst ->
         let lst = List.map ~f:(fun (lbl, p, _sort) -> (lbl, loop p)) lst in
         mkpat (Ppat_tuple (lst, Closed))

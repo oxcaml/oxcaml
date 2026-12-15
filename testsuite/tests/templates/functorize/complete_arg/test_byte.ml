@@ -107,10 +107,11 @@
     this creates the static compilation unit whose counter will be
     shared. *)
 
- flags = "$flg -I p -I a -I a_impl -I p_stateful -instantiate";
+ flags = "$flg -I p -I a -I a_impl -I p_stateful -instantiate \
+   p_stateful/p_stateful.cmo A_impl";
  module = "";
  program = "instances/p_stateful-A_impl.cmo";
- all_modules = "p_stateful/p_stateful.cmo a_impl/a_impl.cmo";
+ all_modules = "";
  ocamlc.byte;
 
  (* Step 5: build [Pair_pq], parameterised by both [P] and [Q].  Its

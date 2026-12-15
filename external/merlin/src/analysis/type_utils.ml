@@ -163,7 +163,7 @@ end
 
 let si_modtype_opt : Subst.Lazy.signature_item -> _ = function
   | Sig_modtype (_, m, _) -> m.mtd_type
-  | Sig_module (_, _, m, _, _) -> Some m.md_type
+  | Sig_module (_, _, m, _, _, _) -> Some m.md_type
   | _ -> None
 
 (* Check if module is smaller (= has less definition, counting nested ones)
@@ -193,7 +193,7 @@ let rec mod_smallerthan n (m : Subst.Lazy.module_type) =
             | Some n', _ -> Some (succ n')
           end
       end
-    | Mty_functor (m1, m2, _) ->
+    | Mty_functor (m1, m2, _, _) ->
       begin match (mod_smallerthan n m2, m1) with
       | None, _ -> None
       | result, Unit -> result

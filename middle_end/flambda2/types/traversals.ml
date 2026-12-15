@@ -64,6 +64,59 @@ type discriminant =
   | Closure
   | Boxed_number of K.Boxable_number.t
 
+module Discriminant = struct
+  module T0 = struct
+    type t = discriminant
+
+    let print ppf (t : t) =
+      let open! Misc.Sexp in
+      match t with
+      | Tagged_immediate -> print ppf [fmt "Tagged_immediate"]
+      | Block tag -> print ppf [fmt "Block"; o "tag" tag Tag.print]
+      | Array -> print ppf [fmt "Array"]
+      | Closure -> print ppf [fmt "Closure"]
+      | Boxed_number kind ->
+        print ppf [fmt "Boxed_number"; a "kind" kind K.Boxable_number.print]
+
+    let equal (t1 : t) (t2 : t) =
+      match t1, t2 with
+      | Tagged_immediate, Tagged_immediate -> true
+      | Block t1, Block t2 -> Option.equal Tag.equal t1 t2
+      | Array, Array -> true
+      | Closure, Closure -> true
+      | Boxed_number k1, Boxed_number k2 -> K.Boxable_number.equal k1 k2
+      | (Tagged_immediate | Block _ | Array | Closure | Boxed_number _), _ ->
+        false
+
+    let compare (t1 : t) (t2 : t) =
+      match t1, t2 with
+      | Tagged_immediate, Tagged_immediate -> 0
+      | Block t1, Block t2 -> Option.compare Tag.compare t1 t2
+      | Array, Array -> 0
+      | Closure, Closure -> 0
+      | Boxed_number k1, Boxed_number k2 -> K.Boxable_number.compare k1 k2
+      | Tagged_immediate, (Block _ | Array | Closure | Boxed_number _) -> -1
+      | (Block _ | Array | Closure | Boxed_number _), Tagged_immediate -> 1
+      | Block _, (Array | Closure | Boxed_number _) -> -1
+      | (Array | Closure | Boxed_number _), Block _ -> 1
+      | Array, (Closure | Boxed_number _) -> -1
+      | (Closure | Boxed_number _), Array -> 1
+      | Closure, Boxed_number _ -> -1
+      | Boxed_number _, Closure -> 1
+
+    let hash (t : t) =
+      match t with
+      | Tagged_immediate -> Hashtbl.hash 0
+      | Block tag -> Hashtbl.hash (0, Option.map Tag.hash tag)
+      | Array -> Hashtbl.hash 1
+      | Closure -> Hashtbl.hash 2
+      | Boxed_number kind -> Hashtbl.hash (1, K.Boxable_number.hash kind)
+  end
+
+  include T0
+  include Container_types.Make (T0)
+end
+
 type accessor =
   | Untag_imm
   | Is_int
@@ -268,8 +321,8 @@ and destructure_head_of_kind_value_non_null ~machine_width discriminant accessor
       | Unknown | Known Mutable -> unknown_accessor ~machine_width accessor
       | Known (Immutable { fields }) ->
         let index = TI.to_int index in
-        if 0 <= index && index < Array.length fields
-        then fields.(index)
+        if 0 <= index && index < Iarray.length fields
+        then Iarray.get fields index
         else bottom_accessor ~machine_width accessor))
   | ( Closure,
       Value_slot value_slot,
@@ -368,8 +421,8 @@ and destructure_block_field_row_like_for_blocks ~machine_width tag index kind
 and destructure_block_field_row_like_block_case ~machine_width:_ index kind
     ({ maps_to; _ } : TG.row_like_block_case) =
   let index = TI.to_int index in
-  if 0 <= index && index < Array.length maps_to
-  then maps_to.(index)
+  if 0 <= index && index < Iarray.length maps_to
+  then Iarray.get maps_to index
   else MTC.unknown kind
 
 module Var : sig
@@ -399,15 +452,31 @@ end = struct
 end
 
 type 'a pattern =
-  | Any
-  | Keep of (Var.t * 'a)
-  | Unbox of discriminant * 'a pattern Accessor.Map.t
+  { keep : 'a Var.Map.t;
+    unbox : 'a pattern Accessor.Map.t Discriminant.Map.t
+  }
 
-let rec print_pattern ppf = function
-  | Any -> Format.fprintf ppf "_"
-  | Keep (var, _) -> Var.print ppf var
-  | Unbox (_discriminant, accessors) ->
+let rec print_pattern ppf pattern =
+  match
+    Var.Map.bindings pattern.keep, Discriminant.Map.bindings pattern.unbox
+  with
+  | [], [] -> Format.fprintf ppf "_"
+  | [(var, _)], [] -> Var.print ppf var
+  | [], [(_discriminant, accessors)] ->
     Accessor.Map.print print_pattern ppf accessors
+  | keep, unbox ->
+    let map ppf unbox =
+      Format.pp_print_list ~pp_sep:Format.pp_print_space
+        (fun ppf (_discriminant, accessors) ->
+          Accessor.Map.print print_pattern ppf accessors)
+        ppf unbox
+    in
+    let vars ppf vars =
+      Format.pp_print_list ~pp_sep:Format.pp_print_space
+        (fun ppf (var, _) -> Var.print ppf var)
+        ppf vars
+    in
+    Misc.Sexp.(print ppf [a "keep" keep vars; a "unbox" unbox map])
 
 module Pattern : sig
   type 'a t = 'a pattern
@@ -415,6 +484,11 @@ module Pattern : sig
   val any : 'a t
 
   val var : Var.t -> 'a -> 'a t
+
+  val union : f:(Var.t -> 'a -> 'a -> 'a option) -> 'a t -> 'a t -> 'a t
+
+  val print :
+    (Format.formatter -> 'a -> unit) -> Format.formatter -> 'a t -> unit
 
   val untag : 'a t -> 'a t
 
@@ -448,16 +522,25 @@ module Pattern : sig
 end = struct
   type 'a t = 'a pattern
 
-  let any = Any
+  let rec print print_keep ppf { keep; unbox } =
+    Misc.Sexp.print ppf
+      [ Misc.Sexp.a "keep" keep (Var.Map.print print_keep);
+        Misc.Sexp.a "unbox" unbox
+          (Discriminant.Map.print (Accessor.Map.print (print print_keep))) ]
 
-  let var var value = Keep (var, value)
+  let any = { keep = Var.Map.empty; unbox = Discriminant.Map.empty }
+
+  let var var value =
+    { keep = Var.Map.singleton var value; unbox = Discriminant.Map.empty }
 
   let unbox discriminant fields =
-    Unbox
-      ( discriminant,
-        List.fold_left
-          (Accessor.Map.disjoint_union ?eq:None ?print:None)
-          Accessor.Map.empty fields )
+    { keep = Var.Map.empty;
+      unbox =
+        Discriminant.Map.singleton discriminant
+          (List.fold_left
+             (Accessor.Map.disjoint_union ?eq:None ?print:None)
+             Accessor.Map.empty fields)
+    }
 
   type 'a block_field = 'a pattern Accessor.Map.t
 
@@ -492,23 +575,35 @@ end = struct
   let boxed_number boxable_number t =
     unbox (Boxed_number boxable_number)
       [accessor (Unbox_number boxable_number) t]
+
+  let rec union ~f t1 t2 =
+    let keep = Var.Map.union f t1.keep t2.keep in
+    let unbox =
+      Discriminant.Map.union
+        (fun _ a1 a2 ->
+          Some (Accessor.Map.union (fun _ t1 t2 -> Some (union ~f t1 t2)) a1 a2))
+        t1.unbox t2.unbox
+    in
+    { keep; unbox }
 end
 
 let rec fold_destructuring ~f destructuring env ty acc =
   let machine_width = TE.machine_width env in
-  match destructuring with
-  | Any -> acc
-  | Keep id -> f id ty acc
-  | Unbox (discriminant, accessors) ->
-    let expanded = Expand_head.expand_head env ty in
-    Accessor.Map.fold
-      (fun accessor accessor_destructuring acc ->
-        let accessor_ty =
-          destructure_expanded_head ~machine_width discriminant accessor
-            expanded
-        in
-        fold_destructuring ~f accessor_destructuring env accessor_ty acc)
-      accessors acc
+  let acc =
+    Var.Map.fold (fun id data acc -> f (id, data) ty acc) destructuring.keep acc
+  in
+  Discriminant.Map.fold
+    (fun discriminant accessors acc ->
+      let expanded = Expand_head.expand_head env ty in
+      Accessor.Map.fold
+        (fun accessor accessor_destructuring acc ->
+          let accessor_ty =
+            destructure_expanded_head ~machine_width discriminant accessor
+              expanded
+          in
+          fold_destructuring ~f accessor_destructuring env accessor_ty acc)
+        accessors acc)
+    destructuring.unbox acc
 
 type 'a function_type =
   { code_id : Code_id.t;
@@ -549,6 +644,7 @@ type 'a expr =
   | Identity of 'a
   | Unknown of K.With_subkind.t
   | Tag_imm of 'a expr
+  | Nullable of 'a expr
   | Block of
       { is_unique : bool;
         tag : Tag.t;
@@ -575,6 +671,8 @@ module Expr = struct
       Format.fprintf ppf "@[<hv 1>(unknown@ %a)@]" K.With_subkind.print kind
     | Tag_imm expr ->
       Format.fprintf ppf "@[<hv 1>(tag_imm@ %a)@]" (print pp) expr
+    | Nullable expr ->
+      Format.fprintf ppf "@[<hv 1>(nullable@ %a)@]" (print pp) expr
     | Block _ -> Format.fprintf ppf "@[<hv 1>(block)@]"
     | Closure
         { exact = true;
@@ -639,6 +737,8 @@ module Expr = struct
 
   let tag_immediate naked = Tag_imm naked
 
+  let nullable value = Nullable value
+
   let immutable_block ~is_unique tag ~shape alloc_mode ~fields =
     Block { is_unique; tag; shape; alloc_mode; fields }
 
@@ -694,12 +794,14 @@ module Make (X : sig
 
   (* CR vlaviron: Not all recursive calls to rewrite_arbitrary_type change the
      metadata. We should enhance the signature with metadata transformers for
-     all types of accesses (i.e. array lenghts, boxed number contents, ...) to
-     better reflect the actual traversal. *)
+     all types of accesses (i.e. array lenghts, ...) to better reflect the
+     actual traversal. *)
 
-  val block_slot : ?tag:Tag.t -> t -> TI.t -> TE.t -> TG.t -> t
+  val block_slot : ?tag:Tag.t -> t -> TI.t -> TE.t -> TG.t -> t Or_unknown.t
 
-  val array_slot : t -> TI.t -> TE.t -> TG.t -> t
+  val array_slot : t -> TI.t -> TE.t -> TG.t -> t Or_unknown.t
+
+  val boxed_number : t -> K.Boxable_number.t -> TE.t -> TG.t -> t Or_unknown.t
 
   type set_of_closures
 
@@ -707,11 +809,18 @@ module Make (X : sig
     t -> Function_slot.t -> TE.t -> TG.closures_entry -> set_of_closures
 
   val rec_info :
-    TE.t -> set_of_closures -> Function_slot.t -> Code_id.t -> TG.t -> t
+    TE.t ->
+    set_of_closures ->
+    Function_slot.t ->
+    Code_id.t ->
+    TG.t ->
+    t Or_unknown.t
 
-  val value_slot : set_of_closures -> Value_slot.t -> TE.t -> TG.t -> t
+  val value_slot :
+    set_of_closures -> Value_slot.t -> TE.t -> TG.t -> t Or_unknown.t
 
-  val function_slot : set_of_closures -> Function_slot.t -> TE.t -> TG.t -> t
+  val function_slot :
+    set_of_closures -> Function_slot.t -> TE.t -> TG.t -> t Or_unknown.t
 end) =
 struct
   open Or_unknown.Let_syntax
@@ -844,6 +953,7 @@ struct
     | Unknown kind -> MTC.unknown_with_subkind ~machine_width kind
     | Tag_imm field ->
       TG.tag_immediate (rewrite_expr ~machine_width sigma field)
+    | Nullable field -> TG.nullable (rewrite_expr ~machine_width sigma field)
     | Block { is_unique; tag; shape; alloc_mode; fields } ->
       let fields = List.map (rewrite_expr ~machine_width sigma) fields in
       MTC.immutable_block ~machine_width ~is_unique tag ~shape alloc_mode
@@ -911,6 +1021,11 @@ struct
         Format.eprintf "@[<v>Context is rewriting type:@;<1 2>@[%a@]@]@."
           TG.print ty;
         Printexc.raise_with_backtrace e bt)
+
+  and rewrite_arbitrary_type_or_unknown env acc (abs : _ Or_unknown.t) ty =
+    match abs with
+    | Or_unknown.Unknown -> More_type_creators.unknown_like ty, acc
+    | Or_unknown.Known abs -> rewrite_arbitrary_type env acc abs ty
 
   and rewrite_arbitrary_type env acc abs ty =
     match TG.get_alias_opt ty with
@@ -1041,31 +1156,76 @@ struct
         acc )
     | Mutable_block { alloc_mode = _ } -> head, acc
     | Boxed_float32 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_float32 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_float32 ty alloc_mode, acc
     | Boxed_float (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_float env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_float ty alloc_mode, acc
     | Boxed_int32 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_int32 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_int32 ty alloc_mode, acc
     | Boxed_int64 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_int64 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_int64 ty alloc_mode, acc
     | Boxed_nativeint (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_nativeint env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_nativeint ty alloc_mode, acc
     | Boxed_vec128 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_vec128 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_vec128 ty alloc_mode, acc
     | Boxed_vec256 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_vec256 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_vec256 ty alloc_mode, acc
     | Boxed_vec512 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_vec512 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_vec512 ty alloc_mode, acc
     | Boxed_mask (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_mask env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_mask ty alloc_mode, acc
     | Closures { by_function_slot; alloc_mode } ->
       let by_function_slot, acc =
@@ -1242,7 +1402,7 @@ struct
             X.function_slot metadata function_slot env function_slot_ty
           in
           let function_slot_ty', acc =
-            rewrite_arbitrary_type env acc function_slot_metadata
+            rewrite_arbitrary_type_or_unknown env acc function_slot_metadata
               function_slot_ty
           in
           ( Function_slot.Map.add function_slot function_slot_ty'
@@ -1263,7 +1423,8 @@ struct
             X.value_slot metadata value_slot env value_slot_ty
           in
           let value_slot_ty', acc =
-            rewrite_arbitrary_type env acc value_slot_metadata value_slot_ty
+            rewrite_arbitrary_type_or_unknown env acc value_slot_metadata
+              value_slot_ty
           in
           ( Value_slot.Map.add value_slot value_slot_ty'
               value_slot_components_by_index,
@@ -1275,11 +1436,11 @@ struct
 
   and rewrite_int_indexed_product ~slot env acc metadata fields =
     let (acc, _), fields =
-      Array.fold_left_map
+      Iarray.fold_left_map
         (fun (acc, index) field_ty ->
           let field_metadata = slot metadata index env field_ty in
           let field_ty', acc =
-            rewrite_arbitrary_type env acc field_metadata field_ty
+            rewrite_arbitrary_type_or_unknown env acc field_metadata field_ty
           in
           (acc, TI.(add index (one (TE.machine_width env)))), field_ty')
         (acc, TI.of_int (TE.machine_width env) 0)
@@ -1293,7 +1454,7 @@ struct
       X.rec_info env metadata function_slot code_id rec_info
     in
     let rec_info, acc =
-      rewrite_arbitrary_type env acc rec_info_metadata rec_info
+      rewrite_arbitrary_type_or_unknown env acc rec_info_metadata rec_info
     in
     TG.Function_type.create code_id ~rec_info, acc
 
@@ -1361,7 +1522,7 @@ struct
             ~f:(fun (var, (name, abs)) ty (sbs, base_env, new_types, acc) ->
               (* CR bclement: use existing name if [ty] is an alias *)
               let var' = Variable.create name (TG.kind ty) in
-              let ty', acc = rewrite_arbitrary_type env acc abs ty in
+              let ty', acc = rewrite_arbitrary_type_or_unknown env acc abs ty in
               let bound_name =
                 Bound_name.create_var
                   (Bound_var.create var' Flambda_debug_uid.none Name_mode.normal)

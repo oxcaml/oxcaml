@@ -68,7 +68,7 @@ type import = private {
   imp_raw_sign : Signature_with_global_bindings.t;
   imp_filename : string;
   imp_uid : Shape.Uid.t;
-  imp_visibility: Load_path.visibility;
+  imp_include_flags: Load_path.include_flags;
   imp_crcs : Import_info.Intf.t array;
   imp_flags : Cmi_format.pers_flags list;
 }
@@ -80,7 +80,7 @@ module Persistent_signature : sig
   type t =
     { filename : string; (** Name of the file containing the signature. *)
       cmi : Cmi_format.cmi_infos_lazy;
-      visibility : Load_path.visibility
+      include_flags : Load_path.include_flags
     }
 
   (** Function used to load a persistent signature. The default is to look for
@@ -123,16 +123,19 @@ type 'a sig_reader =
   -> flags:Cmi_format.pers_flags list
   -> 'a
 
-val read : 'a t -> Global_module.Name.t -> Unit_info.Artifact.t
+(* [read penv intf cmi] reads the file [cmi] as the interface [intf], binding
+   it to the global name with no arguments. *)
+val read : 'a t -> Compilation_unit.Name.t -> Unit_info.Artifact.t
   -> Subst.Lazy.persistent_signature
 
 (** [read_cmi_file] is a variant of [read] that takes the path of a cmi
     file directly: it reads the cmi and registers it as a hidden import
     under the module name stored inside the cmi (rather than one inferred
     from the filename or supplied by the caller). Returns the resulting
-    global name and signature. *)
+    global name and signature. [cmx_guaranteed] records whether the cmi's
+    corresponding cmx is guaranteed to be available. *)
 val read_cmi_file :
-     'a t -> string
+     'a t -> cmx_guaranteed:bool -> string
   -> Global_module.Name.t * Subst.Lazy.persistent_signature
 
 (** Read a CU and register it as an "import" of the current compilation

@@ -141,10 +141,10 @@ let select_operation_aes ~dbg:_ op args =
   then None
   else
     match op with
-    | "caml_aes_dec" -> sse_or_avx aesdec vaesdec args
-    | "caml_aes_declast" -> sse_or_avx aesdeclast vaesdeclast args
-    | "caml_aes_enc" -> sse_or_avx aesenc vaesenc args
-    | "caml_aes_enclast" -> sse_or_avx aesenclast vaesenclast args
+    | "caml_aes_dec" -> sse_or_avx aesdec vaesdec_X_X_Xm128 args
+    | "caml_aes_declast" -> sse_or_avx aesdeclast vaesdeclast_X_X_Xm128 args
+    | "caml_aes_enc" -> sse_or_avx aesenc vaesenc_X_X_Xm128 args
+    | "caml_aes_enclast" -> sse_or_avx aesenclast vaesenclast_X_X_Xm128 args
     | "caml_aes_imc" -> sse_or_avx aesimc vaesimc args
     | "caml_aes_keygenassist" ->
       let i, args = extract_constant args ~max:255 op in
@@ -158,7 +158,23 @@ let select_operation_clmul ~dbg:_ op args =
     match op with
     | "caml_clmul_int64x2" ->
       let i, args = extract_constant args ~max:31 op in
-      sse_or_avx pclmulqdq vpclmulqdq ~i args
+      sse_or_avx pclmulqdq vpclmulqdq_X_X_Xm128 ~i args
+    | _ -> None
+
+(* These take precedence over the generated table, which only has the VEX
+   forms. *)
+let select_operation_gfni ~dbg:_ op args =
+  if not (Arch.Extension.enabled GFNI)
+  then None
+  else
+    match op with
+    | "caml_mm_gf2p8affine_epi64_epi8" ->
+      let i, args = extract_constant args ~max:255 op in
+      sse_or_avx gf2p8affineqb vgf2p8affineqb_X_X_Xm128 ~i args
+    | "caml_mm_gf2p8affineinv_epi64_epi8" ->
+      let i, args = extract_constant args ~max:255 op in
+      sse_or_avx gf2p8affineinvqb vgf2p8affineinvqb_X_X_Xm128 ~i args
+    | "caml_mm_gf2p8mul_epi8" -> sse_or_avx gf2p8mulb vgf2p8mulb_X_X_Xm128 args
     | _ -> None
 
 let select_operation_popcnt ~dbg:_ op args =
@@ -1287,6 +1303,7 @@ let select_operation_cfg ~dbg op args =
   None
   |> or_else select_operation_aes
   |> or_else select_operation_clmul
+  |> or_else select_operation_gfni
   |> or_else select_operation_popcnt
   |> or_else select_operation_lzcnt
   |> or_else select_operation_bmi
@@ -1327,16 +1344,16 @@ let maybe_pin arr i loc =
   | Some pinned_loc -> arr.(i) <- to_phys_reg pinned_loc
 
 let pseudoregs_for_instr (simd : Simd.instr) arg_regs res_regs =
-  Array.iteri
+  Iarray.iteri
     (fun i ({ loc; _ } : Simd.arg) -> maybe_pin arg_regs i loc)
     simd.args;
   match simd.res with
   | Res_none -> arg_regs, res_regs
   | Arg rr ->
     let res_regs = ref res_regs in
-    Array.fold_left
+    Iarray.fold_left
       (fun r a ->
-        let len = Simd.loc_reg_count simd.args.(a).loc in
+        let len = Simd.loc_reg_count (Iarray.get simd.args a).loc in
         let a = Simd.unarized_reg_index simd.args a in
         (* CR-someday mslater: we should require binding all overwritten args *)
         (if r = Array.length !res_regs
@@ -1352,7 +1369,7 @@ let pseudoregs_for_instr (simd : Simd.instr) arg_regs res_regs =
     |> ignore;
     arg_regs, !res_regs
   | Res rr ->
-    Array.iteri (fun i ({ loc; _ } : Simd.arg) -> maybe_pin res_regs i loc) rr;
+    Iarray.iteri (fun i ({ loc; _ } : Simd.arg) -> maybe_pin res_regs i loc) rr;
     arg_regs, res_regs
 
 let pseudoregs_for_operation (simd : Simd.operation) arg res =
@@ -1605,8 +1622,9 @@ let vectorize_operation (width_type : Vectorize_utils.Width_in_bits.t)
       | Const_float _ | Const_symbol _ | Const_vec128 _ | Const_vec256 _
       | Const_vec512 _ | Const_mask _ | Stackoffset _ | Int128op _
       | Intop_atomic _ | Floatop _ | Csel _ | Probe_is_enabled _ | Opaque
-      | Begin_region | End_region | Pause | Name_for_debugger _ | Dls_get
-      | Tls_get | Domain_index | Poll ->
+      | Begin_region | End_region | Pause | Trace_pc_guard_gate
+      | Trace_pc_guard _ | Name_for_debugger _ | Dls_get | Tls_get
+      | Domain_index | Thread_self_id | Poll ->
         assert false
     in
     assert (arg_count = 0 && res_count = 1);
@@ -1662,7 +1680,8 @@ let vectorize_operation (width_type : Vectorize_utils.Width_in_bits.t)
       | Const_vec256 _ | Const_vec512 _ | Const_mask _ | Stackoffset _
       | Int128op _ | Intop_atomic _ | Floatop _ | Csel _ | Probe_is_enabled _
       | Opaque | Begin_region | End_region | Name_for_debugger _ | Dls_get
-      | Tls_get | Domain_index | Poll | Pause ->
+      | Tls_get | Domain_index | Thread_self_id | Poll | Pause
+      | Trace_pc_guard_gate | Trace_pc_guard _ ->
         assert false
     in
     let consts = List.map extract_intop_imm_int cfg_ops in
@@ -1705,7 +1724,8 @@ let vectorize_operation (width_type : Vectorize_utils.Width_in_bits.t)
         | Const_vec256 _ | Const_vec512 _ | Const_mask _ | Stackoffset _
         | Int128op _ | Intop_atomic _ | Floatop _ | Csel _ | Probe_is_enabled _
         | Opaque | Begin_region | End_region | Name_for_debugger _ | Dls_get
-        | Tls_get | Domain_index | Poll | Pause ->
+        | Tls_get | Domain_index | Thread_self_id | Poll | Pause
+        | Trace_pc_guard_gate | Trace_pc_guard _ ->
           assert false
       in
       let get_scale op =
@@ -1822,8 +1842,9 @@ let vectorize_operation (width_type : Vectorize_utils.Width_in_bits.t)
           | Const_vec128 _ | Const_vec256 _ | Const_vec512 _ | Const_mask _
           | Stackoffset _ | Intop_atomic _ | Floatop _ | Csel _
           | Probe_is_enabled _ | Opaque | Begin_region | End_region
-          | Name_for_debugger _ | Dls_get | Tls_get | Domain_index | Poll
-          | Pause ->
+          | Name_for_debugger _ | Dls_get | Tls_get | Domain_index
+          | Thread_self_id | Poll | Pause | Trace_pc_guard_gate
+          | Trace_pc_guard _ ->
             assert false
         in
         let consts = List.map extract_store_int_imm cfg_ops in
@@ -1928,6 +1949,7 @@ let vectorize_operation (width_type : Vectorize_utils.Width_in_bits.t)
   | Const_float32 _ | Const_float _ | Const_symbol _ | Const_vec128 _
   | Const_vec256 _ | Const_vec512 _ | Const_mask _ | Stackoffset _ | Int128op _
   | Intop_atomic _ | Floatop _ | Csel _ | Probe_is_enabled _ | Opaque | Pause
-  | Begin_region | End_region | Name_for_debugger _ | Dls_get | Tls_get
-  | Domain_index | Poll ->
+  | Trace_pc_guard_gate | Trace_pc_guard _ | Begin_region | End_region
+  | Name_for_debugger _ | Dls_get | Tls_get | Domain_index | Thread_self_id
+  | Poll ->
     None

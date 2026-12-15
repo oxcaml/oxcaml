@@ -75,7 +75,7 @@ let string_of_filter = function
   | Simplify -> "Simplify"
   | Reaper -> "Reaper"
 
-let match_expect_extension (ext : Parsetree.extension) =
+let match_expect_extension ~check_supported (ext : Parsetree.extension) =
   let match_ext_name = function
     | "expect" | "ocaml.expect" -> Some Expect_toplevel
     | "expect_asm" | "ocaml.expect_asm" ->
@@ -97,10 +97,14 @@ let match_expect_extension (ext : Parsetree.extension) =
       Location.raise_errorf ~loc "%s" msg
     in
     if
-      Option.is_none !register_assembly_callback
+      check_supported
+      && Option.is_none !register_assembly_callback
       && (match kind with Expect_asm _ -> true | _ -> false)
     then invalid_payload ~msg:"expect_asm is only supported by expect.opt" ();
-    if Option.is_none !register_compilation_unit_callback && kind = Expect_fexpr
+    if
+      check_supported
+      && Option.is_none !register_compilation_unit_callback
+      && kind = Expect_fexpr
     then invalid_payload ~msg:"expect_fexpr is only supported by expect.opt" ();
     let string_constant (e : Parsetree.expression) =
       match e.pexp_desc with
@@ -235,7 +239,7 @@ let match_expect_extension (ext : Parsetree.extension) =
     Some expectation
 
 (* Split a list of phrases from a .ml file *)
-let split_chunks phrases =
+let split_chunks ?(check_supported = true) phrases =
   let rec loop
       (phrases : Parsetree.toplevel_phrase list) code_acc expect_acc acc =
     match phrases with
@@ -256,7 +260,7 @@ let split_chunks phrases =
     | phrase :: phrases ->
       let expectation = match phrase with
         | Ptop_def [{pstr_desc = Pstr_extension(ext, [])}] ->
-          match_expect_extension ext
+          match_expect_extension ~check_supported ext
         | _ -> None
       in match expectation with
         | Some expectation ->
@@ -414,7 +418,7 @@ let visible_inline_code () =
   let inline_code = { ansi = []; text_open = {|"|}; text_close={|"|} } in
   set_styles { default with inline_code }
 
-let eval_expect_file fname ~file_contents ~execute_phrase =
+let eval_expect_file fname ~file_contents ~execute_phrase ~with_async_exns =
   Warnings.reset_fatal ();
   let chunks, trailing_code =
     parse_contents ~fname:"" file_contents |> split_chunks
@@ -443,7 +447,7 @@ let eval_expect_file fname ~file_contents ~execute_phrase =
         !register_compilation_unit_callback;
       let snap = Btype.snapshot () in
       try
-        Sys.with_async_exns
+        with_async_exns
           (fun () -> exec_phrase ppf phrase ~execute_phrase)
       with exn ->
         let bt = Printexc.get_raw_backtrace () in
@@ -569,51 +573,78 @@ let eval_expect_file fname ~file_contents ~execute_phrase =
   in
   { corrected_expectations; trailing_output }, ~needs_principal
 
-let output_slice oc s a b =
-  output_string oc (String.sub s ~pos:a ~len:(b - a))
+let output_slice buf s a b =
+  Buffer.add_substring buf s a (b - a)
 
-let output_corrected oc ~file_contents correction =
-  let output_body oc { str; tag } =
-    Printf.fprintf oc "{%s|%s|%s}" tag str tag
+let output_corrected buf ~file_contents correction =
+  let output_body buf { str; tag } =
+    Printf.bprintf buf "{%s|%s|%s}" tag str tag
   in
-  let output_entry oc (filter, str_const) =
-    List.iter ~f:(fun f -> output_string oc (string_of_filter f)) filter;
-    output_body oc str_const
+  let output_entry buf (filter, str_const) =
+    List.iter ~f:(fun f -> Buffer.add_string buf (string_of_filter f)) filter;
+    output_body buf str_const
   in
   let ofs =
     List.fold_left correction.corrected_expectations ~init:0
       ~f:(fun ofs c ->
-        output_slice oc file_contents ofs c.payload_loc.loc_start.pos_cnum;
+        output_slice buf file_contents ofs c.payload_loc.loc_start.pos_cnum;
         (match c.expected_output with
         | [] -> ()
         | entry :: rest ->
-          output_entry oc entry;
+          output_entry buf entry;
           List.iter ~f:(fun e ->
-            output_string oc ", ";
-            output_entry oc e
+            Buffer.add_string buf ", ";
+            output_entry buf e
           ) rest);
         c.payload_loc.loc_end.pos_cnum)
   in
-  output_slice oc file_contents ofs (String.length file_contents);
+  output_slice buf file_contents ofs (String.length file_contents);
   match correction.trailing_output with
   | "" -> ()
-  | s  -> Printf.fprintf oc "\n[%%%%expect{|%s|}]\n" s
+  | s  -> Printf.bprintf buf "\n[%%%%expect{|%s|}]\n" s
+
+let corrected_contents ~file_contents correction =
+  let buf = Buffer.create (String.length file_contents) in
+  output_corrected buf ~file_contents correction;
+  Buffer.contents buf
 
 let write_corrected ~file ~file_contents correction =
   let oc = open_out file in
-  output_corrected oc ~file_contents correction;
+  output_string oc (corrected_contents ~file_contents correction);
   close_out oc
 
-let process_expect_file fname ~execute_phrase =
-  let corrected_fname = fname ^ ".corrected" in
-  let file_contents =
-    let ic = open_in_bin fname in
-    match really_input_string ic (in_channel_length ic) with
-    | s           -> close_in ic; Misc.normalise_eol s
-    | exception e -> close_in ic; raise e
+let read_expect_file fname =
+  let ic = open_in_bin fname in
+  match really_input_string ic (in_channel_length ic) with
+  | s           -> close_in ic; Misc.normalise_eol s
+  | exception e -> close_in ic; raise e
+
+let map_expectations fname ~f =
+  let file_contents = read_expect_file fname in
+  let chunks, _trailing_code =
+    parse_contents ~fname file_contents
+    |> split_chunks ~check_supported:false
   in
+  let corrected_expectations =
+    List.concat_map chunks ~f:(fun chunk ->
+      List.filter_map chunk.expectations ~f:(fun expectation ->
+        let changed = ref false in
+        let expected_output =
+          List.map expectation.expected_output ~f:(fun (filters, s) ->
+            let str = f expectation.kind filters s.str in
+            if not (String.equal str s.str) then changed := true;
+            (filters, { s with str }))
+        in
+        if !changed then Some { expectation with expected_output } else None))
+  in
+  corrected_contents ~file_contents
+    { corrected_expectations; trailing_output = "" }
+
+let process_expect_file fname ~execute_phrase ~with_async_exns =
+  let corrected_fname = fname ^ ".corrected" in
+  let file_contents = read_expect_file fname in
   let correction, ~needs_principal =
-    eval_expect_file fname ~file_contents ~execute_phrase
+    eval_expect_file fname ~file_contents ~execute_phrase ~with_async_exns
   in
   write_corrected ~file:corrected_fname ~file_contents correction;
   needs_principal
@@ -629,6 +660,7 @@ module type Toplevel = sig
   val load_file : Format.formatter -> string -> bool
   val execute_phrase :
     bool -> Format.formatter -> Parsetree.toplevel_phrase -> bool
+  val with_async_exns : (unit -> 'a) -> 'a
 end
 
 let is_object_file ~object_extensions fname =
@@ -678,6 +710,7 @@ let main (module Toplevel : Toplevel) fname =
   Sys.interactive := true;
   let needs_principal =
     process_expect_file fname ~execute_phrase:Toplevel.execute_phrase
+      ~with_async_exns:Toplevel.with_async_exns
   in
   exit (if needs_principal then 3 else 0)
 

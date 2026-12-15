@@ -32,18 +32,19 @@ val instance:
 val to_bytecode :
   Compile_common.info ->
   Typedtree.implementation ->
-  Instruct.instruction list * Compilation_unit.Set.t *
-    Lambda.main_module_block_format
+  (Instruct.instruction list * Compilation_unit.Set.t *
+    Lambda.main_module_block_format) option
 (** [to_bytecode info typed] takes a typechecked implementation
-    and returns its bytecode.
+    and returns its bytecode, or [None] if [-stop-after transl].
 *)
 
 val emit_bytecode :
   Compile_common.info ->
+  laws:Laws_data.t ->
   Instruct.instruction list * Compilation_unit.Set.t *
     Lambda.main_module_block_format ->
     unit
-(** [emit_bytecode bytecode] output the bytecode executable. *)
+(** [emit_bytecode ~laws bytecode] output the bytecode executable. *)
 
 val emit_lambda_program : Compile_common.info -> Lambda.program -> unit
 (** Lower a [Lambda.program] to bytecode and emit the .cmo, honouring

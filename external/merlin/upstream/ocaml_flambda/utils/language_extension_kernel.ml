@@ -22,6 +22,9 @@ type _ t =
   | Let_mutable : unit t
   | Layout_poly : maturity t
   | Runtime_metaprogramming : unit t
+  | Rec_type_parameters : unit t
+  | Laws : unit t
+  | Type_directed_scalar_literal_disambiguation : unit t
 
 (* When you update this, update [pair_of_string] below too. *)
 let to_string : type a. a t -> string = function
@@ -42,3 +45,7 @@ let to_string : type a. a t -> string = function
   | Let_mutable -> "let_mutable"
   | Layout_poly -> "layout_poly"
   | Runtime_metaprogramming -> "runtime_metaprogramming"
+  | Rec_type_parameters -> "rec_type_parameters"
+  | Laws -> "laws"
+  | Type_directed_scalar_literal_disambiguation ->
+    "type_directed_scalar_literal_disambiguation"

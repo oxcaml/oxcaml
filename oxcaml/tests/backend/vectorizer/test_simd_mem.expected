@@ -1,0 +1,3 @@
+copy_pairs_after_load 42 { f0 = 8 ; f1 = 96 }
+copy_pairs_around_store 7 { f0 = 5 ; f1 = -3 }
+copy_pairs_across_store 9 { f0 = 14 ; f1 = 27 }

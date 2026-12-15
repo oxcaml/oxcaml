@@ -1017,6 +1017,7 @@ let maybe_pmod_constraint mode expr =
 %token COLONRBRACKET          ":]"
 %token COMMA                  ","
 %token CONSTRAINT             "constraint"
+%token DEREF                  "deref_"
 %token DO                     "do"
 %token DOLLAR                 "$"
 %token DONE                   "done"
@@ -1048,6 +1049,7 @@ let maybe_pmod_constraint mode expr =
 %token HASHFALSE              "#false"
 %token HASHTRUE               "#true"
 %token IF                     "if"
+%token IMPLIES                "implies_"
 %token IN                     "in"
 %token INCLUDE                "include"
 %token <string> INFIXOP0      "!="   (* just an example *)
@@ -1067,6 +1069,7 @@ let maybe_pmod_constraint mode expr =
 %token KIND                   "kind_"
 %token KIND_OF                "kind_of_"
 %token <string> LABEL         "~label:" (* just an example *)
+%token LAW                    "law_"
 %token LAZY                   "lazy"
 %token LBRACE                 "{"
 %token LBRACELESS             "{<"
@@ -1870,7 +1873,9 @@ structure_item:
     | floating_attribute
         { Pstr_attribute $1 }
     | jkind_decl
-        { Pstr_jkind $1 })
+        { Pstr_jkind $1 }
+    | law_declaration
+        { Pstr_law $1 })
   | wrap_mkstr_ext(
       primitive_declaration
         { pstr_primitive $1 }
@@ -2157,6 +2162,8 @@ signature_item:
         { Psig_attribute $1 }
      | jkind_decl
         { Psig_jkind $1 }
+     | law_declaration
+        { Psig_law $1 }
     )
     { $1 }
   | wrap_mksig_ext(
@@ -3739,6 +3746,10 @@ pattern_no_exn:
   | mkpat(
       self AS mkrhs(val_ident)
         { Ppat_alias($1, $3) }
+    | self AS DEREF mkrhs(val_ident)
+        { Ppat_alias_deref($1, $4) }
+    | self AS DEREF error
+        { expecting $loc($4) "identifier" }
     | self AS error
         { expecting $loc($3) "identifier" }
     | labeled_tuple_pattern(self)
@@ -3770,6 +3781,8 @@ pattern_gen:
     ) { $1 }
   | addr_pattern_keyword ext_attributes simple_pattern
       { mkpat_attrs ~loc:$sloc (Ppat_addr ($1, $3)) $2}
+  | DEREF ext_attributes simple_pattern
+      { mkpat_attrs ~loc:$sloc (Ppat_deref $3) $2}
   | LAZY ext_attributes simple_pattern
       { mkpat_attrs ~loc:$sloc (Ppat_lazy $3) $2}
 ;
@@ -4234,6 +4247,43 @@ jkind_decl:
       let pjkind_loc = make_loc $sloc in
       { pjkind_name; pjkind_manifest; pjkind_attributes; pjkind_loc }
     }
+;
+
+(* Laws: [law_? name p1 ... pn : A1 implies_ ... implies_ Ak implies_ C],
+   where each parameter is [x] or [(x : T)] *)
+
+law_declaration:
+  LAW QUESTION
+  attrs1 = attributes
+  plaw_name = mkrhs(LIDENT)
+  plaw_params = law_param*
+  COLON
+  body = law_body
+  attrs2 = post_item_attributes
+    {
+      let docs = symbol_docs $sloc in
+      let plaw_attributes = add_docs_attrs docs (attrs1 @ attrs2) in
+      let plaw_loc = make_loc $sloc in
+      let plaw_assumptions, plaw_conclusion = body in
+      { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
+        plaw_attributes; plaw_loc }
+    }
+;
+
+law_param:
+  | name = mkrhs(LIDENT)
+      { (name, None) }
+  | LPAREN name = mkrhs(LIDENT) COLON ty = core_type RPAREN
+      { (name, Some ty) }
+;
+
+(* [implies_] only separates the clauses of a law. *)
+law_body:
+  | e = expr
+      { ([], e) }
+  | e = expr IMPLIES rest = law_body
+      { let (assumptions, conclusion) = rest in
+        (e :: assumptions, conclusion) }
 ;
 
 %inline type_param_with_jkind:
@@ -5537,6 +5587,7 @@ single_attr_id:
   | BORROW { "borrow_" }
   | CLASS { "class" }
   | CONSTRAINT { "constraint" }
+  | DEREF { "deref_" }
   | DO { "do" }
   | DONE { "done" }
   | DOWNTO { "downto" }

@@ -329,7 +329,7 @@ value caml_bytecode_interpreter(code_t prog, asize_t prog_size,
     accu = raise_exn_bucket;
 
     check_trap_barrier_for_exception (domain_state);
-    if (domain_state->backtrace_active) {
+    if (caml_backtrace_active) {
          /* pc has already been pushed on the stack when calling the C
          function that raised the exception. No need to push it again
          here. */
@@ -349,7 +349,7 @@ value caml_bytecode_interpreter(code_t prog, asize_t prog_size,
     accu = raise_async_exn_bucket;
 
     check_trap_barrier_for_exception (domain_state);
-    if (domain_state->backtrace_active) {
+    if (caml_backtrace_active) {
          /* pc has already been pushed on the stack when calling the C
          function that raised the exception. No need to push it again
          here. */
@@ -1012,7 +1012,7 @@ value caml_bytecode_interpreter(code_t prog, asize_t prog_size,
 
     Instruct(RERAISE):
       check_trap_barrier_for_exception (domain_state);
-      if (domain_state->backtrace_active) {
+      if (caml_backtrace_active) {
         *--sp = (value)(pc - 1);
         caml_stash_backtrace(accu, sp, 1);
       }
@@ -1021,7 +1021,7 @@ value caml_bytecode_interpreter(code_t prog, asize_t prog_size,
     Instruct(RAISE):
     raise_exception:
       check_trap_barrier_for_exception (domain_state);
-      if (domain_state->backtrace_active) {
+      if (caml_backtrace_active) {
         *--sp = (value)(pc - 1);
         caml_stash_backtrace(accu, sp, 0);
       }
@@ -1374,14 +1374,14 @@ do_resume: {
       case Resume_raise:
         accu = resume_arg;
         check_trap_barrier_for_exception (domain_state);
-        if (domain_state->backtrace_active) {
+        if (caml_backtrace_active) {
           caml_stash_backtrace(accu, sp, /*reraise=*/ 0);
         }
         goto raise_notrace;
       case Resume_reraise:
         accu = resume_arg;
         check_trap_barrier_for_exception (domain_state);
-        if (domain_state->backtrace_active)
+        if (caml_backtrace_active)
           caml_stash_backtrace(accu, sp, /*reraise=*/ 1);
         goto raise_notrace;
       default:
@@ -1483,11 +1483,11 @@ do_resume: {
 
     Instruct(PERFORM): {
       value cont;
-      struct stack_info* old_stack = domain_state->current_stack;
-      struct stack_info* parent_stack = Stack_parent(old_stack);
+      struct stack_info* parent_stack =
+        Stack_parent(domain_state->current_stack);
 
       check_trap_barrier_for_effect (domain_state);
-      if (Stack_handle_effect(old_stack) == Val_unit) {
+      if (Stack_handle_effect(domain_state->current_stack) == Val_unit) {
         Setup_for_c_call;
         accu = caml_make_unhandled_effect_exn(accu);
         Restore_after_c_call;
@@ -1495,6 +1495,8 @@ do_resume: {
       }
 
       Alloc_small(cont, 2, Cont_tag, Enter_gc);
+      /* Callbacks run by the allocation may have reallocated the stack */
+      struct stack_info* old_stack = domain_state->current_stack;
 
       sp -= 4;
       sp[0] = Val_long(domain_state->trap_sp_off);
@@ -1536,8 +1538,15 @@ do_resume: {
       sp[1] = Val_long(extra_args);
 
       if (Stack_handle_effect(self) == Val_unit) {
+        /* Save cont across the allocation in caml_make_unhandled_effect_exn */
+        sp -= 1;
+        sp[0] = cont;
         Setup_for_c_call;
         resume_arg = caml_make_unhandled_effect_exn(eff);
+        Restore_after_c_call;
+        cont = sp[0];
+        sp += 1;
+        Setup_for_c_call;
         accu = caml_continuation_use(cont);
         Restore_after_c_call;
         /* Deliver Effect.Unhandled by raising it at the perform site on

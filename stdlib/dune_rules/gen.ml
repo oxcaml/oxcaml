@@ -22,13 +22,42 @@ let copy_files ~ppf files =
 let sprintf = Printf.sprintf
 let fprintf = Printf.fprintf
 
+(* Encode a string as a dune quoted string *)
+let dune_string s =
+  let b = Buffer.create (String.length s + 2) in
+  Buffer.add_char b '"';
+  String.iter (fun c ->
+    if c = '"' || c = '\\' then Buffer.add_char b '\\';
+    Buffer.add_char b c) s;
+  Buffer.add_char b '"';
+  Buffer.contents b
+
+let command_line words = String.concat " " (List.map dune_string words)
+
 module StrTbl = Hashtbl.Make (String)
 module StrSet = Set.Make (String)
+
+(* Parse a file of "key" followed " item1" " item2" lists *)
+let parse_settings filename : string list StrTbl.t =
+  let table = StrTbl.create 10 in
+  let process_line s acc =
+    if s <> "" && s.[0] = ' ' then
+      (String.sub s 1 (String.length s - 1))::acc
+    else begin
+      StrTbl.replace table s (if acc = [""] then [] else acc);
+      []
+    end
+  in
+  let lines = In_channel.with_open_text filename In_channel.input_lines in
+  if List.fold_right process_line lines [] <> [] then
+    failwith "Malformed settings file"
+  else
+    table
 
 (* Parse a file of "key1: val1 val2 val3" lines *)
 let parse_table filename : string list StrTbl.t =
   let table = StrTbl.create 10 in
-  let process_line s =
+  let process_line table s =
     match String.index_opt s ':' with
     | None -> failwith ("Malformed line: " ^ s)
     | Some i ->
@@ -38,15 +67,11 @@ let parse_table filename : string list StrTbl.t =
          |> String.split_on_char ' '
          |> List.filter (fun s -> s <> "")
        in
-       StrTbl.replace table key vals
+       StrTbl.replace table key vals;
+       table
   in
-  In_channel.with_open_text filename (fun ch ->
-    while
-      match input_line ch with
-      | s -> process_line s; true
-      | exception End_of_file -> false
-    do () done);
-  table
+  In_channel.with_open_text filename
+    (fun x -> In_channel.fold_lines process_line table x)
 
 let rec trans_closure ~dst ~src s =
   match StrTbl.find dst s with
@@ -126,7 +151,7 @@ let gen_rule ~ppf ~tgt_file ~base ~deps =
      in
      rule ~ppf ~target ~exts:["cmo";"cms";"cmt"] ~src ~deps ~action
 
-let settings_table = parse_table Sys.argv.(1)
+let settings_table = parse_settings Sys.argv.(1)
 let setting s =
   try StrTbl.find settings_table s
   with Not_found -> failwith ("Missing build_setting " ^ s)
@@ -183,15 +208,18 @@ let write_stdlib_dune ppf =
     ~deps:(modnames |> List.map (fun m -> get_target m ^ ".cmo"))
     ~action;
   copy_files ~ppf "../../runtime/lib{asm,caml}run*.{a,so}";
+  copy_files ~ppf "../../runtime/libcomprmarsh.a";
   copy_files ~ppf "../../Makefile.config";
-  copy_files ~ppf "../dune_rules/ld.conf";
+  copy_files ~ppf "../../runtime/ld.conf";
   fprintf ppf "%s\n" {|
-  (rule (target runtime-launch-info) (action (copy ../runtime.info %{target})))
+  (rule (target runtime-launch-info)
+        (action (copy ../runtime-launch-info %{target})))
   (alias
     (name stdlib)
     (deps
        libcamlrun.a libcamlrund.a libcamlrun_pic.a libcamlrun_shared.so
        libasmrun.a libasmrund.a libasmrun_pic.a libasmrun_shared.so
+       libcomprmarsh.a
        stdlib.cma stdlib.cmxa stdlib.a
        std_exit.cmo std_exit.o std_exit.cmx
        (glob_files *.{cmi,cmti,cmsi,cmo,cms,cmt,cmx})
@@ -208,13 +236,23 @@ let write_stdlib_jsir_sources_dune ppf =
         "(rule (target %s) (action (copy %%{ocaml_where}/%s %%{target})))\n"
         file file))
 
-let write_stdlib_jsir_dune ppf =
+type jsir_target =
+  { program : string; (* the value of -target *)
+    env_var : string; (* where ocamlopt finds [program] *)
+    ext_suffix : string }
+
+let jsir_targets =
+  [ { program = "js_of_ocaml"; env_var = "OXCAML_JS_OF_OCAML";
+      ext_suffix = "js" };
+    { program = "wasm_of_ocaml"; env_var = "OXCAML_WASM_OF_OCAML";
+      ext_suffix = "wasm" } ]
+
+let write_stdlib_jsir_dune_for_target ppf jsir_target =
   let src_dir = "../src" and stdlib_dir = "../../stdlib" in
+  let ext base = base ^ "-" ^ jsir_target.ext_suffix in
   let run_ocamlopt args =
-    sprintf
-      "(setenv OXCAML_JS_OF_OCAML %%{bin:js_of_ocaml} \
-       (run %%{ocamlopt} -target js_of_ocaml %s))"
-      args
+    sprintf "(setenv %s %%{bin:%s} (run %%{ocamlopt} -target %s %s))"
+      jsir_target.env_var jsir_target.program jsir_target.program args
   in
   let installed file = sprintf "%%{ocaml_where}/%s" file in
   let table = module_deps_table Sys.argv.(3) in
@@ -226,33 +264,49 @@ let write_stdlib_jsir_dune ppf =
         installed (target ^ ".cmi")
         :: List.map (fun dep ->
              match Filename.extension dep with
-             | ".cmx" -> Filename.remove_extension dep ^ ".cmjx"
+             | ".cmx" -> Filename.remove_extension dep ^ "." ^ ext "cmx"
              | ".cmi" -> installed dep
              | s -> failwith ("Unexpected extension " ^ s))
              deps
         |> StrSet.of_list |> StrSet.to_list
       in
+      (* -S keeps the JSIR of the unit (.cm-jsir-js or .cm-jsir-wasm), with
+         which it can also be linked with -link-jsir. *)
       let action =
         run_ocamlopt
-          (sprintf "%s%s -I %%{ocaml_where} -cmi-file %s -o %s.cmjx -c %%{src}"
+          (sprintf
+             "%s%s -S -I %%{ocaml_where} -cmi-file %s -o %s.%s -c %%{src}"
              stdlib_flags (pp_flags ~awk_dir:stdlib_dir ~target)
-             (installed (target ^ ".cmi")) target)
+             (installed (target ^ ".cmi")) target (ext "cmx"))
       in
-      rule ~ppf ~target ~exts:["cmjx"; "cmjo"] ~src ~deps ~action
+      rule ~ppf ~target ~exts:[ext "cmx"; ext "cmo"; ext "cm-jsir"] ~src ~deps
+        ~action
     end);
   let modnames = setting "stdlib_modules" in
   let targets = List.map get_target modnames in
+  (* The library is created twice: for separate compilation (.cma-js or
+     .cma-wasm) and for -link-jsir (.cma-jsir-js or .cma-jsir-wasm, from the
+     JSIR of the units). Both write the same .cmxa-js or .cmxa-wasm. *)
   let action =
-    targets
-    |> List.map (fun t -> sprintf "%%{dep:%s.cmjx}" t)
-    |> String.concat " "
-    |> sprintf "-g -nostdlib -a -o stdlib.cmjxa %s"
-    |> run_ocamlopt
+    let archive flags =
+      targets
+      |> List.map (fun t -> sprintf "%%{dep:%s.%s}" t (ext "cmx"))
+      |> String.concat " "
+      |> sprintf "-g -nostdlib%s -a -o stdlib.%s %s" flags (ext "cmxa")
+      |> run_ocamlopt
+    in
+    sprintf "(progn %s %s)" (archive "") (archive " -link-jsir")
   in
-  rule ~ppf ~target:"stdlib" ~exts:["cmjxa"; "cmja"]
+  rule ~ppf ~target:"stdlib" ~exts:[ext "cmxa"; ext "cma"; ext "cma-jsir"]
     ~src:(sprintf "%s/stdlib.ml" src_dir)
-    ~deps:(List.map (fun t -> t ^ ".cmjo") targets)
+    ~deps:
+      (List.concat_map
+         (fun t -> [t ^ "." ^ ext "cmo"; t ^ "." ^ ext "cm-jsir"])
+         targets)
     ~action
+
+let write_stdlib_jsir_dune ppf =
+  List.iter (write_stdlib_jsir_dune_for_target ppf) jsir_targets
 
 (* Generate runtime.dune for the main build, which only needs 'primitives' *)
 let write_primitives_dune ppf =
@@ -271,7 +325,7 @@ let write_runtime_dune ppf =
     match variant with
     | `Normal -> ""
     | `Debug -> "d"
-    | `PIC | `Shared -> "_pic"
+    | `Zstd | `PIC | `Shared -> "_pic"
   in
   let obj_suff ~variant ~mode =
     (match mode with
@@ -290,7 +344,7 @@ let write_runtime_dune ppf =
   in
   let variant_flags ~variant =
     match variant with
-    | `Normal -> []
+    | `Zstd | `Normal -> []
     | `Debug -> setting "cflags.debug"
     | `PIC | `Shared -> setting "cflags.pic"
   in
@@ -299,7 +353,26 @@ let write_runtime_dune ppf =
     | `Byte when variant = `Debug ->
         setting "runtime_sources.byte" @ ["runtime/instrtrace.c"]
     | `Byte -> setting "runtime_sources.byte"
+    | `Native when variant = `Zstd ->
+        ["runtime/zstd.c"]
     | `Native -> setting "runtime_sources.native"
+  in
+
+  (* The working directory of the compiler is recorded in the debug
+     information. After (chdir ..), its parent is _build, or the dune sandbox
+     standing for it, whose name is the digest of the rule: map it as _build.
+     This must come after the other mappings, since the last match wins. *)
+  let run_mapping_sandbox cmd =
+    match setting "build_map_flags" with
+    | [] -> sprintf "(run %s)" (command_line cmd)
+    | flags ->
+       let script =
+         flags
+         |> List.map (sprintf " '%s'\"${PWD%%/*}\"=+build/_build")
+         |> String.concat ""
+         |> sprintf "exec \"$@\"%s"
+       in
+       sprintf "(run sh -c %s sh %s)" (dune_string script) (command_line cmd)
   in
 
   (* object files *)
@@ -316,11 +389,10 @@ let write_runtime_dune ppf =
          "(rule\n\
          \ (target %s)\n\
          \ (deps %s (glob_files caml/*.{h,tbl}) (glob_files *.h))\n\
-         \ (action (chdir .. (run %s %s -o %%{target}))))\n"
+         \ (action (chdir .. %s)))\n"
          (obj_name ~variant ~mode src)
          (Filename.basename src)
-         (String.concat " " cmd)
-         src
+         (run_mapping_sandbox (cmd @ [src; "-o"; "%{target}"]))
     | s -> failwith ("Unknown source type " ^ s)
   in
 
@@ -328,36 +400,41 @@ let write_runtime_dune ppf =
   let archive ~variant ~mode =
     let srcs = sources ~variant ~mode in
     let objs = List.map (obj_name ~variant ~mode) srcs in
-    let target, cmd =
+    let target, cmd, args, post_args =
       match variant, mode with
       | (`Normal|`Debug|`PIC) as variant, `Byte ->
          "libcamlrun" ^ variant_suff ~variant ^ ".a",
-         setting "ar" @ ["rc"; "%{target}"; "%{deps}"]
+         setting "ar", setting "arflags", []
       | (`Normal|`Debug|`PIC) as variant, `Native ->
          "libasmrun" ^ variant_suff ~variant ^ ".a",
-         setting "ar" @ ["rc"; "%{target}"; "%{deps}"]
+         setting "ar", setting "arflags", []
+      | `Zstd, _ ->
+         "libcomprmarsh.a",
+         setting "ar", setting "arflags", []
       | `Shared, `Byte ->
          "libcamlrun_shared.so",
-         setting "mkdll" @ ["-o"; "%{target}"; "%{deps}"] @ setting "bytecclibs"
+         setting "mkdll", ["-o"], setting "bytecclibs"
       | `Shared, `Native ->
          "libasmrun_shared.so",
-         setting "mkdll" @ ["-o"; "%{target}"; "%{deps}"]
-           @ setting "nativecclibs"
+         setting "mkdll", ["-o"], setting "nativecclibs"
     in
     (* ar likes appending to existing archives, so delete the target first *)
     fprintf ppf
       "(rule\n\
       \ (target %s)\n\
       \ (deps %s)\n\
-      \ (action (progn (run rm -f %%{target}) (run %s))))\n"
-      target (String.concat " " objs) (String.concat " " cmd)
+      \ (action\n\
+      \   (progn (run rm -f %%{target}) (run %s %s %%{target} %%{deps} %s))))\n"
+      target (String.concat " " objs)
+             (command_line cmd) (command_line args) (command_line post_args)
   in
 
+  compile_object ~variant:`PIC ~mode:`Native "runtime/zstd.c";
   [`Byte; `Native] |> List.iter (fun mode ->
     [`Normal; `Debug; `PIC] |> List.iter (fun variant ->
       sources ~variant ~mode |> List.iter (compile_object ~variant ~mode));
-    [`Normal; `Debug; `PIC; `Shared] |> List.iter (fun variant ->
-      archive ~variant ~mode));
+    [`Normal; `Debug; `PIC; `Shared; `Zstd] |> List.iter (fun variant ->
+      if variant <> `Zstd || mode <> `Byte then archive ~variant ~mode));
 
   (* primitives *)
   write_primitives_dune ppf;
@@ -383,8 +460,8 @@ let write_runtime_dune ppf =
       \ (action (run %s -o %%{target} %%{deps} %s)))\n"
       target
       ("libcamlrun" ^ variant_suff ~variant ^ ".a")
-      (setting ("mkexe" ^ variant_suff ~variant) |> String.concat " ")
-      (setting "bytecclibs" |> String.concat " "));
+      (command_line (setting ("mkexe" ^ variant_suff ~variant)))
+      (command_line (setting "bytecclibs")));
 
   (* build_config.h *)
   fprintf ppf "%s\n" {|

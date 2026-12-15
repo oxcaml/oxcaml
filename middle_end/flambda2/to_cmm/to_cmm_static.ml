@@ -266,11 +266,8 @@ let immutable_unboxed_float32_array env res updates ~symbol ~elts =
     (* If the array has odd length, the last 32 bits are implicitly initialized
        to zero because the array is a static block. *)
     List.map
-      (Or_variable.value_map ~default:(Cmm.Csingle 0.0) ~f:(fun f ->
-           (* All float32s are valid float64s, so round tripping through float
-              in Csingle will result in the same value (up to NaN bit
-              patterns). *)
-           Cmm.Csingle (Numeric_types.Float32_by_bit_pattern.to_float f)))
+      (Or_variable.value_map ~default:(Cmm.Csingle 0l) ~f:(fun f ->
+           Cmm.Csingle (Numeric_types.Float32_by_bit_pattern.to_bits f)))
       elts
   in
   let block = C.emit_block sym header static_fields in
@@ -420,8 +417,8 @@ let static_const0 env res ~updates (bound_static : Bound_static.Pattern.t)
     env, res, updates
   | Block_like symbol, Boxed_float32 v ->
     let default = Numeric_types.Float32_by_bit_pattern.zero in
-    let transl = Numeric_types.Float32_by_bit_pattern.to_float in
-    let structured f = Cmmgen_state.Const_float32 f in
+    let transl = Numeric_types.Float32_by_bit_pattern.to_bits in
+    let structured bits = Cmmgen_state.Const_float32 bits in
     let res, env, updates =
       static_boxed_number ~kind:UK.naked_float32_fields ~env ~symbol ~default
         ~emit:C.emit_float32_constant ~transl ~structured v res updates

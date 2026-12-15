@@ -1,5 +1,6 @@
 #include <caml/simd.h>
 #include <assert.h>
+#include <cpuid.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -43,6 +44,16 @@ intnat test_buf_eq(intnat unused)
 {
   (void)unused;
   return memcmp(bufs[1], bufs[2], 512) == 0;
+}
+
+/* Whether CPUID.(EAX=7,ECX=subleaf) sets [bit] of register [reg], where 0-3
+   are EAX-EDX. */
+intnat test_cpuid7(intnat subleaf, intnat reg, intnat bit)
+{
+  unsigned int regs[4];
+  return __get_cpuid_count(7, subleaf, &regs[0], &regs[1], &regs[2],
+                           &regs[3]) &&
+         ((regs[reg] >> bit) & 1);
 }
 
 #ifdef ARCH_AVX512

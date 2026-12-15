@@ -1085,6 +1085,11 @@ module Ast = struct
     | UnboxedInt32 of int32
     | UnboxedInt64 of int64
     | UnboxedNativeint of nativeint
+    | UntaggedUint8 of int
+    | UntaggedUint16 of int
+    | UnboxedUint32 of int32
+    | UnboxedUint64 of int64
+    | UnboxedUnativeint of nativeint
 
   type rec_flag =
     | Nonrecursive
@@ -1183,6 +1188,8 @@ module Ast = struct
     | PatOr of pattern * pattern
     | PatConstraint of pattern * core_type * modes
     | PatAddr of pattern * bool
+    | PatDeref of pattern
+    | PatAliasDeref of pattern * Var.Value.t
     | PatLazy of pattern
     | PatAnyModule
     | PatUnpack of Var.Module.t
@@ -1418,6 +1425,15 @@ module Ast = struct
     | UnboxedInt32 n -> pp fmt "%a" hash_prefix (Format.sprintf "%ldl" n)
     | UnboxedInt64 n -> pp fmt "%a" hash_prefix (Format.sprintf "%LdL" n)
     | UnboxedNativeint n -> pp fmt "%a" hash_prefix (Format.sprintf "%ndn" n)
+    (* CR metaprogramming: This is broken because type-directed disambiguation
+       is needed for unsigned literals, but expected types are not passed to
+       quotes. Adding a type annotation like [: uint8_u] is not sufficient
+       because types can be shadowed. Array literals also have this issue. *)
+    | UntaggedUint8 n -> pp fmt "%d" (n land 0xff)
+    | UntaggedUint16 n -> pp fmt "%d" (n land 0xffff)
+    | UnboxedUint32 n -> pp fmt "%lu" n
+    | UnboxedUint64 n -> pp fmt "%Lu" n
+    | UnboxedUnativeint n -> pp fmt "%nu" n
 
   and print_bool fmt = function
     | false -> pp fmt "false"
@@ -1455,7 +1471,9 @@ module Ast = struct
     | UnboxedInt32 n -> n < 0l
     | UnboxedInt64 n -> n < 0L
     | UnboxedNativeint n -> n < 0n
-    | Char _ | UntaggedChar _ | String _ -> false
+    | Char _ | UntaggedChar _ | String _ | UntaggedUint8 _ | UntaggedUint16 _
+    | UnboxedUint32 _ | UnboxedUint64 _ | UnboxedUnativeint _ ->
+      false
 
   and hash_prefix fmt s =
     if s.[0] = '-'
@@ -1526,6 +1544,9 @@ module Ast = struct
       pp fmt "%s@ (%a)"
         (if mutable_ then "addr_" else "addr_imm_")
         (print_pat env) pat
+    | PatDeref pat -> pp fmt "deref_@ (%a)" (print_pat env) pat
+    | PatAliasDeref (pat, v) ->
+      pp fmt "%a@ as@ deref_@ %a" (print_pat env) pat (print_value_var env) v
     | PatLazy pat -> pp fmt "lazy@ (%a)" (print_pat env) pat
     | PatAnyModule -> pp fmt "module _"
     | PatUnpack v -> pp fmt "(module@ %a)" (Var.Module.print env) v
@@ -2085,6 +2106,16 @@ module Constant = struct
   let unboxed_int64 i = Ast.UnboxedInt64 i
 
   let unboxed_nativeint i = Ast.UnboxedNativeint i
+
+  let untagged_uint8 i = Ast.UntaggedUint8 i
+
+  let untagged_uint16 i = Ast.UntaggedUint16 i
+
+  let unboxed_uint32 i = Ast.UnboxedUint32 i
+
+  let unboxed_uint64 i = Ast.UnboxedUint64 i
+
+  let unboxed_unativeint i = Ast.UnboxedUnativeint i
 end
 
 module Binding_error = struct
@@ -2274,6 +2305,14 @@ module Pat = struct
   let addr t mutable_ =
     let+ p = t in
     Ast.PatAddr (p, mutable_)
+
+  let deref t =
+    let+ p = t in
+    Ast.PatDeref p
+
+  let alias_deref t v =
+    let+ p = t and+ v = bound_value_var v in
+    Ast.PatAliasDeref (p, v)
 
   let lazy_ t =
     let+ p = t in

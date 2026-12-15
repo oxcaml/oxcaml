@@ -105,12 +105,9 @@ let dacc_inside_function context ~outer_dacc ~params ~my_closure ~my_alloc_mode
     DE.add_variable denv my_depth (T.unknown K.rec_info)
   in
   let denv =
-    DE.add_lifted_constant_state ~maybe_already_defined:() denv
-      (DA.get_lifted_constants outer_dacc)
-    |> DE.enter_closure code_id ~return_continuation ~exn_continuation
-         ~my_closure
-         ~my_alloc_region:
-           (Alloc_mode.For_applications.alloc_region my_alloc_mode)
+    DE.enter_closure code_id denv ~return_continuation ~exn_continuation
+      ~my_closure
+      ~my_alloc_region:(Alloc_mode.For_applications.alloc_region my_alloc_mode)
     |> DE.set_loopify_state loopify_state
     |> DE.increment_continuation_scope
   in
@@ -127,7 +124,8 @@ let dacc_inside_function context ~outer_dacc ~params ~my_closure ~my_alloc_mode
   (* CR vlaviron: maybe DA could be restructured so that it can keep track of
      the global values going around the loop here, so we don't forget to add one
      of these lines below... *)
-  dacc
+  DA.fast_forward_lifted_constant_accumulator ~also_add_to_env:() dacc
+    (DA.get_lifted_constants outer_dacc)
   |> DA.with_code_ids_to_remember ~code_ids_to_remember
   |> DA.with_code_ids_to_never_delete ~code_ids_to_never_delete
   |> DA.with_code_ids_never_simplified ~code_ids_never_simplified
@@ -138,16 +136,21 @@ let dacc_inside_function context ~outer_dacc ~params ~my_closure ~my_alloc_mode
 
 let extract_accumulators_from_function outer_dacc ~dacc_after_body
     ~uacc_after_upwards_traversal =
+  let lifted_consts_after_this_function =
+    (* Subtle point: the uacc may have slightly more lifted constants than the
+       dacc (e.g. switch blocks are added on the upwards path), so we need to
+       look up the lifted constants from the uacc and not the dacc. *)
+    match UA.lifted_constants uacc_after_upwards_traversal with
+    | At_toplevel _ ->
+      Misc.fatal_errorf
+        "Simplify_set_of_closures.extract_accumulators_from_function: uacc \
+         from function should not be at toplevel"
+    | In_a_closure lifted_constants -> lifted_constants
+  in
   let lifted_consts_this_function =
-    (* Subtle point: [uacc_after_upwards_traversal] must be used to retrieve all
-       of the lifted constants generated during the simplification of the
-       function, not [dacc_after_body]. The reason for this is that sometimes
-       the constants in [DA] are cleared (but remembered) and reinstated
-       afterwards, for example at a [Let_cont]. It follows that if the turning
-       point where the downwards traversal turns into an upwards traversal is in
-       such a context, not all of the constants may currently be present in
-       [DA]. *)
-    UA.lifted_constants uacc_after_upwards_traversal
+    LCS.diff
+      ~ancestor:(DA.get_lifted_constants outer_dacc)
+      lifted_consts_after_this_function
   in
   let code_ids_to_remember = DA.code_ids_to_remember dacc_after_body in
   let code_ids_to_never_delete = DA.code_ids_to_never_delete dacc_after_body in
@@ -163,8 +166,8 @@ let extract_accumulators_from_function outer_dacc ~dacc_after_body
     TE.code_age_relation (DA.typing_env dacc_after_body)
   in
   let outer_dacc =
-    DA.add_to_lifted_constant_accumulator ~also_add_to_env:() outer_dacc
-      lifted_consts_this_function
+    DA.fast_forward_lifted_constant_accumulator ~also_add_to_env:() outer_dacc
+      lifted_consts_after_this_function
     |> DA.with_code_ids_to_remember ~code_ids_to_remember
     |> DA.with_code_ids_to_never_delete ~code_ids_to_never_delete
     |> DA.with_code_ids_never_simplified ~code_ids_never_simplified
@@ -183,8 +186,6 @@ type simplify_function_body_result =
     dacc_after_body : DA.t;
     free_names_of_code : NO.t;
     return_cont_uses : Continuation_uses.t option;
-    is_my_closure_used : bool;
-    recursive : Recursive.t;
     uacc_after_upwards_traversal : UA.t
   }
 
@@ -204,10 +205,6 @@ let simplify_function_body context ~outer_dacc function_slot_opt
       ~exn_continuation ~loopify_state (Code.code_metadata code)
   in
   let dacc = dacc_at_function_entry in
-  if not (DA.no_lifted_constants dacc)
-  then
-    Misc.fatal_errorf "Did not expect lifted constants in [dacc]:@ %a" DA.print
-      dacc;
   assert (not (DE.at_unit_toplevel (DA.denv dacc)));
   let my_alloc_region_duid = Flambda_debug_uid.none in
   let my_region_duid = Flambda_debug_uid.none in
@@ -246,30 +243,16 @@ let simplify_function_body context ~outer_dacc function_slot_opt
         (DA.continuation_uses_env dacc_after_body)
         return_continuation
     in
-    let free_names_of_body = UA.name_occurrences uacc in
     let body_is_cold = RE.is_cold body in
     let params_and_body =
-      RE.Function_params_and_body.create ~free_names_of_body
-        ~return_continuation ~exn_continuation params ~body ~my_closure
-        ~my_alloc_mode ~my_depth
+      RE.Function_params_and_body.create ~return_continuation ~exn_continuation
+        params ~body ~my_closure ~my_alloc_mode ~my_depth
     in
-    let is_my_closure_used = NO.mem_var free_names_of_body my_closure in
     let previously_free_depth_variables =
       NO.create_variables (C.previously_free_depth_variables context) NM.normal
     in
-    let recursive : Recursive.t =
-      if Name_occurrences.mem_var free_names_of_body my_depth
-      then Recursive
-      else Non_recursive
-    in
     let free_names_of_code =
-      free_names_of_body
-      |> NO.remove_continuation ~continuation:return_continuation
-      |> NO.remove_continuation ~continuation:exn_continuation
-      |> NO.remove_var ~var:my_closure
-      |> NO.diff ~without:(Alloc_mode.For_applications.free_names my_alloc_mode)
-      |> NO.remove_var ~var:my_depth
-      |> NO.diff ~without:(Bound_parameters.free_names params)
+      RE.Function_params_and_body.free_names params_and_body
       |> NO.diff ~without:previously_free_depth_variables
     in
     if
@@ -294,8 +277,6 @@ let simplify_function_body context ~outer_dacc function_slot_opt
       dacc_after_body;
       free_names_of_code;
       return_cont_uses;
-      is_my_closure_used;
-      recursive;
       uacc_after_upwards_traversal = uacc
     }
   | exception Misc.Fatal_error ->
@@ -377,8 +358,14 @@ type simplify_function_result =
     should_resimplify : bool
   }
 
-let simplify_function0 context ~outer_dacc function_slot_opt code_id code
-    ~closure_bound_names_inside_function =
+(* [original_dbg] is the debuginfo of the code before its first run in
+   [context] ([code] may come from a previous run), and [dbg] is the debuginfo
+   of the simplified code. *)
+(* CR vlaviron: Ideally the debuginfo should be associated to the set of
+   closures, not the code, but at the moment To_cmm looks at the debuginfo of
+   the code to compute the debuginfo of the set of closures allocation. *)
+let simplify_function0 context ~outer_dacc ~original_dbg ~dbg function_slot_opt
+    code_id code ~closure_bound_names_inside_function =
   let original_outer_dacc = outer_dacc in
   let denv_prior_to_sets = C.dacc_prior_to_sets context |> DA.denv in
   let inlining_arguments_from_denv =
@@ -386,7 +373,7 @@ let simplify_function0 context ~outer_dacc function_slot_opt code_id code
   in
   let absolute_history, relative_history =
     DE.inlining_history_tracker denv_prior_to_sets
-    |> Inlining_history.Tracker.fundecl ~dbg:(Code.dbg code)
+    |> Inlining_history.Tracker.fundecl ~dbg:original_dbg
          ~function_relative_history:(Code.relative_history code)
          ~name:
            (match function_slot_opt with
@@ -424,8 +411,6 @@ let simplify_function0 context ~outer_dacc function_slot_opt code_id code
         dacc_after_body;
         free_names_of_code;
         return_cont_uses;
-        is_my_closure_used;
-        recursive;
         uacc_after_upwards_traversal
       } =
     Function_params_and_body.pattern_match
@@ -435,12 +420,16 @@ let simplify_function0 context ~outer_dacc function_slot_opt code_id code
            ~closure_bound_names_inside_function ~inlining_arguments
            ~absolute_history code_id code)
   in
+  let recursive = RE.Function_params_and_body.recursive params_and_body in
+  let is_my_closure_used =
+    RE.Function_params_and_body.is_my_closure_used params_and_body
+  in
   let should_resimplify = UA.resimplify uacc_after_upwards_traversal in
   let outer_dacc, lifted_consts_this_function =
     extract_accumulators_from_function outer_dacc ~dacc_after_body
       ~uacc_after_upwards_traversal
   in
-  let cost_metrics = UA.cost_metrics uacc_after_upwards_traversal in
+  let cost_metrics = RE.Function_params_and_body.cost_metrics params_and_body in
   let old_code_id = code_id in
   let code_id, newer_version_of =
     match
@@ -503,11 +492,6 @@ let simplify_function0 context ~outer_dacc function_slot_opt code_id code
     | Default_loopify_and_not_tailrec -> Never_loopify
   in
   let code_const, new_code =
-    (* CR vlaviron: Ideally the debuginfo should be associated to the set of
-       closures, not the code, but at the moment To_cmm looks at the debuginfo
-       of the code to compute the debuginfo of the set of closures
-       allocation. *)
-    let dbg = DE.add_inlined_debuginfo (DA.denv outer_dacc) (Code.dbg code) in
     let cold = Code.cold code || body_is_cold in
     Rebuilt_static_const.create_code
       (DA.are_rebuilding_terms dacc_after_body)
@@ -572,8 +556,7 @@ let simplify_function0 context ~outer_dacc function_slot_opt code_id code
 
 let introduce_code dacc code_id code_const =
   let code = LC.create_code code_id code_const in
-  DA.add_to_lifted_constant_accumulator ~also_add_to_env:() dacc
-    (LCS.singleton code)
+  DA.add_to_lifted_constant_accumulator ~also_add_to_env:() dacc [code]
 
 let simplify_function context ~outer_dacc function_slot code_id
     ~closure_bound_names_inside_function =
@@ -589,10 +572,13 @@ let simplify_function context ~outer_dacc function_slot code_id
     | Code_present code
       when (not (Code.stub code))
            || C.stub_can_be_simplified (DA.denv outer_dacc) ->
+      let original_dbg = Code.dbg code in
+      let dbg = DE.add_inlined_debuginfo (DA.denv outer_dacc) original_dbg in
       let rec run ~outer_dacc ~code count =
         let { code_id; code = new_code; outer_dacc; should_resimplify } =
-          simplify_function0 context ~outer_dacc (Some function_slot) code_id
-            code ~closure_bound_names_inside_function
+          simplify_function0 context ~outer_dacc ~original_dbg ~dbg
+            (Some function_slot) code_id code
+            ~closure_bound_names_inside_function
         in
         match new_code with
         | None -> code_id, outer_dacc
@@ -651,10 +637,6 @@ let simplify_set_of_closures0 outer_dacc context set_of_closures alloc_mode
   let all_function_decls_in_set =
     Function_declarations.funs_in_order function_decls
   in
-  if not (DA.no_lifted_constants dacc)
-  then
-    Misc.fatal_errorf "Did not expect lifted constants in [dacc]:@ %a" DA.print
-      dacc;
   let ( (code_ids_to_never_delete_this_set, fun_types, outer_dacc),
         all_function_decls_in_set ) =
     Function_slot.Lmap.fold_left_map
@@ -847,7 +829,7 @@ let simplify_and_lift_set_of_closures dacc ~closure_bound_vars_inverse
   in
   let dacc =
     DA.add_to_lifted_constant_accumulator ~also_add_to_env:() dacc
-      (LCS.singleton set_of_closures_lifted_constant)
+      [set_of_closures_lifted_constant]
   in
   let denv, bindings =
     List.fold_left_map
@@ -915,7 +897,7 @@ let simplify_non_lifted_set_of_closures0 dacc bound_vars ~closure_bound_vars
           Value_slot.Map.map
             (fun simple ->
               snd
-                (Simplify_simple.simplify_simple dacc simple
+                (Simplify_simple.simplify_simple (DA.typing_env dacc) simple
                    ~min_name_mode:(Bound_pattern.name_mode bound_vars)))
             (Set_of_closures.value_slots set_of_closures)
         in
@@ -1009,7 +991,7 @@ let type_value_slots_and_make_lifting_decision_for_one_set dacc
            (value_slots, value_slot_types, symbol_projections) ->
         let env_entry, ty, symbol_projections =
           let ty, simple =
-            S.simplify_simple dacc env_entry
+            S.simplify_simple (DA.typing_env dacc) env_entry
               ~min_name_mode:name_mode_of_bound_vars
           in
           (* Note down separately if [simple] remains a variable and is known to
@@ -1220,8 +1202,10 @@ let simplify_static_stub_function dacc code ~all_code ~simplify_function_body =
     Function_slot.Map.empty
   in
   let { code_id = _; code; outer_dacc; should_resimplify = _ } =
-    simplify_function0 context ~outer_dacc:dacc None (Code.code_id code) code
-      ~closure_bound_names_inside_function
+    let original_dbg = Code.dbg code in
+    simplify_function0 context ~outer_dacc:dacc ~original_dbg
+      ~dbg:(DE.add_inlined_debuginfo (DA.denv dacc) original_dbg)
+      None (Code.code_id code) code ~closure_bound_names_inside_function
   in
   let code =
     match code with

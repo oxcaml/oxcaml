@@ -3,6 +3,7 @@ backend/vectorizer/test_int64_unboxed.ml
 backend/vectorizer/test_float_unboxed.ml
 backend/vectorizer/test_int32_unboxed.ml
 backend/vectorizer/test_float32_unboxed.ml
+backend/vectorizer/test_simd_mem.ml
 simd/int128.ml
 simd/*_u.ml
 simd/avx512/*_u.ml
@@ -24,6 +25,7 @@ simd/amd64/int_ops.ml
 simd/amd64/load_store.ml
 simd/mixed_modules.ml
 simd/disabled/disabled256.ml
+simd/disabled/disabled256_call.ml
 simd/preemption256.ml
 small_numbers/float32_u_lib.ml
 backend/zero_alloc_checker/fail27.ml
@@ -44,6 +46,7 @@ backend/llvmize/multi_ret.ml
 backend/llvmize/multi_ret_main.ml
 backend/llvmize/alloc.ml
 backend/llvmize/extcalls.ml
+backend/probes/region.ml
 backend/oxcaml_dwarf/test_unboxed_dwarf.ml
 backend/oxcaml_dwarf/test_addressable_dwarf.ml
 backend/oxcaml_dwarf/test_datatypes_dwarf.ml

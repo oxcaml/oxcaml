@@ -28,7 +28,28 @@ let rebuild_terminator (terminator : Simplified_expr.simplified_terminator) uacc
     Simplify_switch_expr.rebuild_switch simplified_switch uacc ~after_rebuild
   | Simplified_invalid invalid -> EB.rebuild_invalid uacc invalid ~after_rebuild
 
-let rec rebuild_expr (expr : Simplified_expr.t) uacc ~after_rebuild =
+let simplified_expr_header dacc =
+  match DE.closure_info (DA.denv dacc) with
+  | Not_in_a_closure -> "During Simplify (toplevel)"
+  | In_a_set_of_closures_but_not_yet_in_a_specific_closure ->
+    "During Simplify (??)"
+  | Closure
+      { code_id;
+        return_continuation = _;
+        exn_continuation = _;
+        my_closure = _;
+        my_alloc_region = _
+      } ->
+    Format.asprintf "During Simplify of %a" Code_id.print code_id
+
+let print_simplified_expr ppf (lifted_constants_before, expr, dacc) =
+  let lifted_constants =
+    LCS.diff ~ancestor:lifted_constants_before (DA.get_lifted_constants dacc)
+  in
+  Format.fprintf ppf "%a@\n%a" LCS.print lifted_constants Simplified_expr.print
+    expr
+
+let rec rebuild_expr0 (expr : Simplified_expr.t) uacc ~after_rebuild =
   let { Simplified_expr.simplified_lets_and_let_conts;
         simplified_terminator;
         removed_operations;
@@ -44,8 +65,8 @@ let rec rebuild_expr (expr : Simplified_expr.t) uacc ~after_rebuild =
     | Simplified_terminator ->
       rebuild_terminator simplified_terminator uacc
         ~after_rebuild:(fun expr uacc ->
-          let uacc = UA.notify_removed ~operation:removed_operations uacc in
           let expr = if is_cold then RE.mark_as_cold expr else expr in
+          let expr = RE.notify_removed ~operation:removed_operations expr in
           after_rebuild expr uacc)
     | Simplified_let (simplified_let, simplified_lets_and_let_conts) ->
       rebuild_lets_and_let_conts simplified_lets_and_let_conts uacc
@@ -54,11 +75,15 @@ let rec rebuild_expr (expr : Simplified_expr.t) uacc ~after_rebuild =
             ~after_rebuild)
     | Simplified_let_cont (let_cont, simplified_lets_and_let_conts) ->
       Simplify_let_cont_expr.rebuild_let_cont
-        ~rebuild_body:rebuild_lets_and_let_conts ~rebuild_expr
+        ~rebuild_body:rebuild_lets_and_let_conts ~rebuild_expr:rebuild_expr0
         (let_cont, simplified_lets_and_let_conts)
         uacc ~after_rebuild
   in
   rebuild_lets_and_let_conts simplified_lets_and_let_conts uacc ~after_rebuild
+
+let rebuild_expr expr uacc ~after_rebuild =
+  Profile.record_call ~accumulate:true "rebuild" (fun () ->
+      rebuild_expr0 expr uacc ~after_rebuild)
 
 let simplify_toplevel_common dacc simplify ~params ~implicit_params
     ~return_continuation ~return_arity ~exn_continuation =
@@ -82,7 +107,14 @@ let simplify_toplevel_common dacc simplify ~params ~implicit_params
     DA.record_continuation dacc exn_continuation
       (Flambda_arity.create [Singleton K.With_subkind.any_value])
   in
+  let lifted_constants_before_simplify = DA.get_lifted_constants dacc in
   let expr, dacc = simplify dacc ~down_to_up:(fun dacc expr -> expr, dacc) in
+  Flambda_dump.if_enabled
+    ~header:(simplified_expr_header dacc)
+    (DE.ppf_dump (DA.denv dacc))
+    (Flambda_features.dump_simplified ())
+    ~f:print_simplified_expr
+    (lifted_constants_before_simplify, expr, dacc);
   let expr, uacc =
     let dacc =
       DA.map_flow_acc dacc ~f:(Flow.Acc.exit_continuation dummy_toplevel_cont)
@@ -137,7 +169,10 @@ let simplify_toplevel_common dacc simplify ~params ~implicit_params
         ~is_cold:(continuation_is_cold exn_continuation)
         (Flambda_arity.create_singletons [K.With_subkind.any_value])
     in
-    let uacc = UA.create ~flow_result ~compute_slot_offsets:true uenv dacc in
+    let uacc =
+      UA.create ~initial_lifted_constants:LCS.empty ~flow_result
+        ~compute_slot_offsets:true uenv dacc
+    in
     let uacc =
       if
         Flow.Analysis.did_perform_mutable_unboxing flow_result
@@ -146,14 +181,21 @@ let simplify_toplevel_common dacc simplify ~params ~implicit_params
       then UA.set_resimplify uacc
       else uacc
     in
-    rebuild_expr expr uacc ~after_rebuild:(fun expr uacc -> expr, uacc)
+    rebuild_expr expr uacc ~after_rebuild:(fun expr uacc ->
+        (* Place any remaining lifted constants, but only when at toplevel. When
+           inside a closure, constants are accumulated and will be moved to the
+           outer downwards accumulator. *)
+        match UA.lifted_constants uacc with
+        | In_a_closure _ -> expr, uacc
+        | At_toplevel _ ->
+          Simplify_common.place_all_remaining_lifted_constants expr uacc)
   in
   (* We don't check occurrences of variables or symbols here because the check
      required depends on whether we're dealing with a lambda or the whole
      compilation unit. Instead these checks are in [Simplify] or
      [Simplify_set_of_closures]. *)
-  NO.fold_continuations_including_in_trap_actions (UA.name_occurrences uacc)
-    ~init:() ~f:(fun () cont ->
+  NO.fold_continuations_including_in_trap_actions (RE.free_names expr) ~init:()
+    ~f:(fun () cont ->
       if
         (not (Continuation.equal cont return_continuation))
         && not (Continuation.equal cont exn_continuation)

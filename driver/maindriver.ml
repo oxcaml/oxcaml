@@ -61,9 +61,9 @@ let main argv ppf =
           Compenv.fatal
             "Please specify at most one of -pack, -a, -c, -output-obj, \
              -instantiate, -functorize";
-      | Some ((P.Parsing | P.Typing | P.Lambda) as p) ->
+      | Some ((P.Parsing | P.Typing | P.Transl | P.Lambda) as p) ->
         assert (P.is_compilation_pass p);
-        Printf.ksprintf Compenv.fatal
+        Compenv.fatalf
           "Options -i and -stop-after (%s) \
            are  incompatible with -pack, -a, -output-obj"
           (String.concat "|"
@@ -99,7 +99,8 @@ let main argv ppf =
         match Compenv.get_objfiles ~with_ocamlparam:false with
         | [] | [_] ->
             Printf.ksprintf Compenv.fatal
-              "Must specify at least two .cmo files with -instantiate"
+              "Must specify a .cmo file and at least one argument unit name \
+               with -instantiate"
         | src :: args ->
             src, args
       in
@@ -142,15 +143,17 @@ let main argv ppf =
     n
   | exception Continue
   | () ->
+    if Clflags.profile_action_trace () then
+      Profile.output_to_action_trace (Clflags.profile_columns ());
     (* Prevents outputting when using make install to dump CSVs for whole compiler.
        Example use case: scripts/profile-compiler-build.sh *)
-    if not !Clflags.dump_into_csv then begin
+    if Clflags.print_profile () && not !Clflags.dump_into_csv then begin
       let file_prefix =
         Compmisc.get_profile_file_prefix
           ~expected_suffix:".dump" ~default_name:"profile"
       in
       Compmisc.with_ppf_dump ~stdout:() ~file_prefix
-        (fun ppf -> Profile.print ppf !Clflags.profile_columns
+        (fun ppf -> Profile.print ppf (Clflags.profile_columns ())
           ~timings_precision:!Clflags.timings_precision)
     end;
     0

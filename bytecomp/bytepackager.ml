@@ -146,20 +146,14 @@ let process_append_bytecode oc state objfile compunit =
     let events, debug_dirs =
       if !Clflags.debug && compunit.cu_debug > 0 then begin
         seek_in ic compunit.cu_debug;
-        (* CR ocaml 5 compressed-marshal:
         let unit_events = (Compression.input_value ic : debug_event list) in
-        *)
-        let unit_events = (Marshal.from_channel ic : debug_event list) in
         let events =
           rev_append_map
             (relocate_debug state.offset state.subst)
             unit_events
             state.events in
         let unit_debug_dirs =
-          (* CR ocaml 5 compressed-marshal:
           (Compression.input_value ic : string list)
-          *)
-          (Marshal.from_channel ic : string list)
         in
         let debug_dirs =
           String.Set.union
@@ -217,6 +211,10 @@ let build_global_target ~ppf_dump oc ~packed_compilation_unit state members
     Format.fprintf ppf_dump "%a@." Printlambda.lambda lam;
   let blam =
     Blambda_of_lambda.blambda_of_lambda
+      ~machine_width:
+        (if Sys.word_size = 64
+         then Target_system.Machine_width.Sixty_four
+         else Target_system.Machine_width.Thirty_two)
       ~compilation_unit:(Some packed_compilation_unit) lam in
   if !Clflags.dump_blambda then
     Format.fprintf ppf_dump "%a@." Printblambda.blambda blam;
@@ -322,6 +320,7 @@ let package_object_files ~ppf_dump files target coercion =
         cu_primitives = List.rev state.primitives;
         cu_required_compunits = CU.Set.elements required_compunits;
         cu_force_link = force_link;
+        cu_laws = Laws_data.serialize Laws_data.none;
         cu_debug = if pos_final > pos_debug then pos_debug else 0;
         cu_debugsize = pos_final - pos_debug } in
     Emitcode.marshal_to_channel_with_possibly_32bit_compat

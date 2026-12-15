@@ -54,7 +54,7 @@ let rec add_signature env root ?rel signat =
       Types.Sig_value (ident, _, _) -> { env with env_values = (rel_name ident, qualify ident) :: env.env_values }
     | Types.Sig_type (ident,_,_,_) -> { env with env_types = (rel_name ident, qualify ident) :: env.env_types }
     | Types.Sig_typext (ident, _, _, _) -> { env with env_extensions = (rel_name ident, qualify ident) :: env.env_extensions }
-    | Types.Sig_module (ident, _, md, _, _) ->
+    | Types.Sig_module (ident, _, md, _, _, _) ->
         let env2 =
           match md.Types.md_type with (* FIXME: we don't have signature for identifiers *)
             Types.Mty_signature s -> add_signature env (qualify ident) ~rel: (rel_name ident) s
@@ -217,9 +217,9 @@ let subst_module_type env t =
     | Mty_alias _
     | Mty_signature _ ->
         t
-    | Mty_functor (Unit, mt, mm) -> Mty_functor (Unit, iter mt, mm)
-    | Mty_functor (Named (name, mt1, mm1), mt2, mm2) ->
-      Mty_functor (Named (name, iter mt1, mm1), iter mt2, mm2)
+    | Mty_functor (Unit, mt, mm, st) -> Mty_functor (Unit, iter mt, mm, st)
+    | Mty_functor (Named (name, mt1, mm1), mt2, mm2, st) ->
+      Mty_functor (Named (name, iter mt1, mm1), iter mt2, mm2, st)
   in
   iter t
 

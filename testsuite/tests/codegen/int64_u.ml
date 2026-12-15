@@ -7,7 +7,7 @@
 
  only-default-codegen;
  flags = " -O3 -I ocamlopt.opt";
- flags += " -experimental-optimizations";
+ flags += " -test-optimizations";
  flags += " -g -gdwarf-inlined-frames";
  expect.opt;
 *)
@@ -508,6 +508,20 @@ float_of_bits:
   vmovsd %xmm0, (%rbx)
   movq  %rbx, %rax
   addq  $8, %rsp
+  ret
+|}]
+
+let int64_bits_roundtrip x = Int64_u.bits_of_float (Int64_u.float_of_bits x)
+[%%expect_asm X86_64{|
+int64_bits_roundtrip:
+  ret
+|}]
+
+let float_bits_roundtrip x =
+  Float_u.of_float
+    (Int64_u.float_of_bits (Int64_u.bits_of_float (Float_u.to_float x)))
+[%%expect_asm X86_64{|
+float_bits_roundtrip:
   ret
 |}]
 

@@ -178,6 +178,8 @@ module Symbol : sig
   val import : importer -> t -> t
 
   val external_symbols_compilation_unit : unit -> Compilation_unit.t
+
+  val as_compilation_unit_and_name : t -> (Compilation_unit.t * string) option
 end
 
 module Name : sig

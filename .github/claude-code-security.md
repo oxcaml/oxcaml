@@ -216,15 +216,17 @@ grant each would need, as a checklist against accidental future widening:
   to drop cache-write unconditionally (cache access uses the runner's
   `ACTIONS_RUNTIME_TOKEN`, outside the permissions system), so this one is a
   *known residual risk* rather than an absent grant: a hostile session could in
-  principle drive the cache API directly, and `merlin.yml` restores-and-runs a
-  cached compiler build (`cache-flambda-backend-*-<sha>`), making a poisoned
-  entry consequential. This was already reachable when the allowlists were
-  scoped (`Bash(make:*)` + file edits = arbitrary execution) and is unchanged
-  by the broad-Bash grant. Mitigations: triggering requires a write-access
-  human on a non-fork PR (an actor who could more easily push the same
-  compromise as a commit), issue_comment-triggered runs execute on the default
-  branch's cache scope but keys embed a specific commit SHA, and GitHub issues
-  read-only cache tokens to untrusted triggers.
+  principle drive the cache API directly, and the `build`, `merlin` and
+  `ocamlformat` workflows restore and run a cached opam switch (setup-ocaml's
+  `v3-setup-ocaml-opam-*`), making a poisoned entry consequential. This was
+  already reachable when the allowlists were scoped (`Bash(make:*)` + file
+  edits = arbitrary execution) and is unchanged by the broad-Bash grant.
+  Mitigations: triggering requires a write-access human on a non-fork PR (an
+  actor who could more easily push the same compromise as a commit), a run
+  triggered from a PR can write only that PR's cache scope, which only later
+  runs for the same PR read, and issue_comment-triggered runs execute on the
+  default branch's cache scope, where GitHub issues read-only cache tokens to
+  untrusted triggers.
 
 ## The Cachix cache
 

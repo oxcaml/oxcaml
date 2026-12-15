@@ -183,8 +183,8 @@ val check_modes : Env.t -> ?crossing:Mode.Crossing.t ->
 
 val value_descriptions:
   loc:Location.t -> Env.t -> string ->
-  mmodes:mmodes -> self_check:bool ->
-  value_description -> value_description -> module_coercion
+  mmodes:mmodes ->
+  value_description -> Subst.t -> value_description -> module_coercion
 
 val type_declarations:
   ?equality:bool ->

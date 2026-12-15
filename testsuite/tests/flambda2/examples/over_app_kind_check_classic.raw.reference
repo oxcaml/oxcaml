@@ -1,22 +1,17 @@
 (let code inline(never) size(1)
-       f_1 (param) my_closure &my_alloc_region my_depth -> k1 * k2 : int64 =
-   cont k1 (0L)
+       f_1 (param) my_closure &my_alloc_region my_depth : int64 =
+   goto ret (0L)
  in
  let code inline(never) size(0)
        test_0 (u : imm tagged, a, b)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    invalid
  in
- let $camlOver_app_kind_check_classic__s0 = closure test_0 @test &toplevel in
- let $camlOver_app_kind_check_classic__s2 =
-   Block 0 ($camlOver_app_kind_check_classic__s0)
- in
- let $camlOver_app_kind_check_classic__s1 = closure f_1 @f &toplevel in
- cont k ($camlOver_app_kind_check_classic__s2))
+ let $s0 = closure test_0 @test &toplevel in
+ let $s2 = Block 0 ($s0) in
+ let $s1 = closure f_1 @f &toplevel in
+ goto k ($s2))
   where k define_root_symbol (module_block) =
-    let $camlOver_app_kind_check_classic =
-      Block 0 ($camlOver_app_kind_check_classic__s0)
-    in
-    cont done ($camlOver_app_kind_check_classic)
+    let $. = Block 0 ($s0) in
+    goto ret ($.)

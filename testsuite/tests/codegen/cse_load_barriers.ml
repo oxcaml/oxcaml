@@ -56,7 +56,7 @@ load_across_cpu_relax:
   movq  (%rax), %rbx
   pause
   cmpq  (%r14), %r15
-  jbe   <hidden GC jump pad>
+  jb    <hidden GC jump pad>
 .L0:
   movq  (%rax), %rax
   leaq  -1(%rbx,%rax), %rax

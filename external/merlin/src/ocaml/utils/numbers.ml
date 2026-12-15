@@ -47,6 +47,8 @@ module Int8 = struct
     else
       i
 
+  let of_bool = function false -> 0 | true -> 1
+
   let to_int i = i
 
   let print ppf t = Format.pp_print_int ppf t
@@ -67,6 +69,10 @@ module Uint8 = struct
     else i
 
   let to_int i = i
+
+  let of_int8_wrapping i = if i < 0 then i + (1 lsl 8) else i
+
+  let to_int8_wrapping i = if i >= (1 lsl 7) then i - (1 lsl 8) else i
 end
 
 module Int16 = struct
@@ -117,6 +123,8 @@ module Uint16 = struct
     else Int64.to_int i
 
   let to_int t = t
+
+  let of_int16_wrapping i = if i < 0 then i + (1 lsl 16) else i
 end
 
 module Uint32 = struct

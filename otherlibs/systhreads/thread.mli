@@ -23,7 +23,10 @@ type t : value mod contended portable
 (** {1 Thread creation and termination} *)
 
 module Portable : sig
-  val create : ('a -> 'b) @ once portable -> 'a -> t
+  val create
+    : ('a @ portable contended -> 'b) @ once portable
+    -> 'a @ portable contended
+    -> t
   (** [Thread.Portable.create funct arg] creates a new thread of control,
      in which the function application [funct arg]
      is executed concurrently with the other threads of the domain.
@@ -65,6 +68,9 @@ val id : t -> int
 (** Return the identifier of the given thread. A thread identifier
    is an integer that identifies uniquely the thread.
    It can be used to build data structures indexed by threads. *)
+
+val self_id : unit -> int
+(** Equivalent to [id (self ())], but faster. *)
 
 val set_current_thread_name : string -> unit
 (** Set the thread's name. This should be called from within the thread

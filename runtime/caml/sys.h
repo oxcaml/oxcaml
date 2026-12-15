@@ -31,10 +31,15 @@ CAMLnoret CAMLextern void caml_sys_error (value);
 CAMLnoret CAMLextern void caml_sys_io_error (value);
 
 CAMLextern double caml_sys_time_unboxed(value);
+CAMLextern double caml_sys_gettimeofday_unboxed(value);
 CAMLextern void caml_sys_init (const char_os * exe_name,
                                char_os const * const * argv);
 
 CAMLnoret CAMLextern void caml_do_exit (int);
+
+/* The default location of the Standard Library as used by the
+   %standard_library_default primitive */
+extern char_os *caml_standard_library_default;
 
 #endif /* CAML_INTERNALS */
 

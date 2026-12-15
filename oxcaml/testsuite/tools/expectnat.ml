@@ -19,6 +19,7 @@ module Toplevel = struct
   let initialize_toplevel_env = Opttoploop.initialize_toplevel_env
   let load_file = Opttoploop.load_file
   let execute_phrase = Opttoploop.execute_phrase
+  let with_async_exns = Sys.with_async_exns
 end
 
 let read_anonymous_arg =

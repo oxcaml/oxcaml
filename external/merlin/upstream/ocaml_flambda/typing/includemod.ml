@@ -99,6 +99,7 @@ module Error = struct
   and functor_symptom =
     | Params of functor_params_diff
     | Result of module_type_diff
+    | Staticity
 
   and ('arg,'path) functor_param_symptom =
     | Incompatible_params of 'arg * functor_parameter
@@ -127,6 +128,7 @@ module Error = struct
         (modtype_declaration, module_type_declaration_symptom) diff
     | Module_type of module_type_diff
     | Unrepresentable_item of type_expr * Jkind.Violation.t
+    | Mentionability of mentionability core_diff
 
   and module_type_declaration_symptom =
     | Illegal_permutation of Typedtree.module_coercion
@@ -258,15 +260,14 @@ module Core_inclusion = struct
 
   (* Inclusion between value descriptions *)
 
-  let value_descriptions ~self_check ~loc env ~direction subst id ~mmodes vd1
-      vd2 =
+  let value_descriptions ~loc env ~direction subst id ~mmodes vd1 vd2 =
     if Directionality.mark_as_used direction then
       Env.mark_value_used vd1.val_uid;
-    let vd2 = Subst.value_description subst vd2 in
     try
       Ok (Includecore.value_descriptions ~loc env (Ident.name id) ~mmodes
-            ~self_check vd1 vd2)
+            vd1 subst vd2)
     with Includecore.Dont_match err ->
+      let vd2 = Subst.value_description subst vd2 in
       Error Error.(Core (Value_descriptions (mdiff vd1 vd2 mmodes err)))
 
   (* Inclusion between type declarations *)
@@ -320,7 +321,10 @@ module Core_inclusion = struct
 
   let class_declarations ~loc:_ env ~direction:_ subst id ~mmodes decl1 decl2 =
     let modes = Includecore.child_modes (Ident.name id) mmodes in
-    match Includecore.check_modes env ~item:Class modes with
+    let crossing =
+      Mode.Crossing.modality Types.class_modality Mode.Crossing.max
+    in
+    match Includecore.check_modes env ~item:Class ~crossing modes with
     | Error e ->
         Error Error.(Core(Class_declarations(
           mdiff decl1 decl2 mmodes (Class_mode e))))
@@ -384,7 +388,8 @@ let item_ident_name =
         else Field_typext
       in
       (id, d.ext_loc, field_desc kind id)
-  | Sig_module(id, _, d, _, _) -> (id, d.md_loc, field_desc Field_module id)
+  | Sig_module(id, _, d, _, _, _) ->
+      (id, d.md_loc, field_desc Field_module id)
   | Sig_modtype(id, d, _) -> (id, d.mtd_loc, field_desc Field_modtype id)
   | Sig_class(id, d, _, _) -> (id, d.cty_loc, field_desc Field_class id)
   | Sig_class_type(id, d, _, _) ->
@@ -396,13 +401,13 @@ let is_runtime_component =
   function
   | Sig_value(_,{val_kind = Val_prim _}, _)
   | Sig_type(_,_,_,_)
-  | Sig_module(_,Mp_absent,_,_,_)
+  | Sig_module(_,Mp_absent,_,_,_,_)
   | Sig_modtype(_,_,_)
   | Sig_class_type(_,_,_,_)
   | Sig_jkind (_,_,_) -> false
   | Sig_value(_,_,_)
   | Sig_typext(_,_,_,_)
-  | Sig_module(_,Mp_present,_,_,_)
+  | Sig_module(_,Mp_present,_,_,_,_)
   | Sig_class(_,_,_,_) -> true
 
 let item_visibility =
@@ -411,11 +416,18 @@ let item_visibility =
   | Sig_value (_, _, vis)
   | Sig_type (_, _, _, vis)
   | Sig_typext (_, _, _, vis)
-  | Sig_module (_, _, _, _, vis)
+  | Sig_module (_, _, _, _, vis, _)
   | Sig_modtype (_, _, vis)
   | Sig_class (_, _, _, vis)
   | Sig_class_type (_, _, _, vis) -> vis
   | Sig_jkind (_, _, vis) -> vis
+
+let item_mentionability =
+  let open Subst.Lazy in
+  function
+  | Sig_module (_, _, _, _, _, ment) -> ment
+  | Sig_value _ | Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_class _
+  | Sig_class_type _ | Sig_jkind _ -> Mentionable
 
 
 (* Print a coercion *)
@@ -435,8 +447,9 @@ let rec print_coercion ppf c =
       pr "@[<2>struct@ %a@ %a@]"
         (print_list print_coercion2) pos_cc_list
         (print_list print_coercion3) id_pos_list
-  | Tcoerce_functor (inp, out, _) ->
-      pr "@[<2>functor@ (%a)@ (%a)@]"
+  | Tcoerce_functor (inp, out, _, staticity) ->
+      pr "@[<2>%sfunctor@ (%a)@ (%a)@]"
+        (match staticity with Static -> "template_" | Dynamic -> "")
         print_coercion inp
         print_coercion out
   | Tcoerce_primitive {pc_desc; pc_env = _; pc_type}  ->
@@ -565,8 +578,9 @@ let pair_components subst sig1_comps sig2 =
               Subst.add_modtype id2 (Path.Pident id1) subst
           | Sig_jkind _ ->
               Subst.add_jkind id2 (Path.Pident id1) subst
-          | Sig_value _ | Sig_typext _
-          | Sig_class _ | Sig_class_type _ ->
+          | Sig_value _ ->
+              Subst.add_value id2 (Path.Pident id1) subst
+          | Sig_typext _ | Sig_class _ | Sig_class_type _ ->
               subst
         in
         pair new_subst
@@ -585,7 +599,7 @@ let pair_components subst sig1_comps sig2 =
 let retrieve_functor_params env mty =
   let rec retrieve_functor_params before env mty =
     match Mtype.scrape_alias env mty with
-    | Mty_functor (p, res, _) ->
+    | Mty_functor (p, res, _, _) ->
         (* the function is only used for functor parameter diff, so the return
            mode is intentionally ignored. *)
         retrieve_functor_params (p :: before) env res
@@ -695,6 +709,49 @@ and shallow_module_paths env subst p1 mty2 p2 =
     | Mty_alias _ | Mty_ident _ | Mty_signature _ | Mty_functor _
     | exception Not_found -> false
 
+(* Pairs of uids of the labels and constructors of two declarations that were
+   checked for inclusion, matched by name. *)
+module Component_uids = struct
+  let pair_by_name ~name ~f l1 l2 =
+    let m2 =
+      List.fold_left (fun m x2 -> Misc.Stdlib.String.Map.add (name x2) x2 m)
+        Misc.Stdlib.String.Map.empty l2
+    in
+    List.concat_map (fun x1 ->
+      match Misc.Stdlib.String.Map.find_opt (name x1) m2 with
+      | Some x2 -> f x1 x2
+      | None -> [])
+      l1
+
+  let labels =
+    pair_by_name
+      ~name:(fun (l : label_declaration) -> Ident.name l.ld_id)
+      ~f:(fun l1 l2 -> [l1.ld_uid, l2.ld_uid])
+
+  let constructor_arguments args1 args2 =
+    match args1, args2 with
+    | Cstr_record l1, Cstr_record l2 -> labels l1 l2
+    | (Cstr_record _ | Cstr_tuple _), _ -> []
+
+  let type_declarations decl1 decl2 =
+    match decl1.type_kind, decl2.type_kind with
+    | Type_variant (c1, _, _), Type_variant (c2, _, _) ->
+        pair_by_name
+          ~name:(fun (c : constructor_declaration) -> Ident.name c.cd_id)
+          ~f:(fun c1 c2 ->
+            (c1.cd_uid, c2.cd_uid)
+            :: constructor_arguments c1.cd_args c2.cd_args)
+          c1 c2
+    | Type_record (l1, _, _), Type_record (l2, _, _)
+    | Type_record_unboxed_product (l1, _, _),
+      Type_record_unboxed_product (l2, _, _) -> labels l1 l2
+    | ( Type_abstract _ | Type_open | Type_variant _ | Type_record _
+      | Type_record_unboxed_product _ ), _ -> []
+
+  let extension_constructors ext1 ext2 =
+    constructor_arguments ext1.ext_args ext2.ext_args
+end
+
 let rec modtypes ~core ~direction ~loc env subst ~modes mty1 mty2 shape =
   match try_modtypes ~core ~direction ~loc env subst ~modes mty1 mty2 shape with
   | Ok _ as ok -> ok
@@ -742,11 +799,7 @@ and try_modtypes ~core ~direction ~loc env subst ~modes
             match strengthened_modtypes ~core ~direction ~loc ~aliasable:true
                     env subst ~modes md.md_type p1 mty2 orig_shape
             with
-            | Ok _ as x ->
-              (* [Typemod.type_module_path_aux] normally enforces that module
-                 paths are representable, but it skips this check for aliases *)
-                Env.check_module_path_representable ~loc p1 env;
-                x
+            | Ok _ as x -> x
             | Error reason -> Error (Error.After_alias_expansion reason)
           end
         | exception Not_found ->
@@ -766,11 +819,17 @@ and try_modtypes ~core ~direction ~loc env subst ~modes
       | Error e -> Error (Error.Signature e)
       end
 
-  | Mty_functor (param1, res1, mres1), Mty_functor (param2, res2, mres2) ->
+  | Mty_functor (param1, res1, mres1, staticity1),
+    Mty_functor (param2, res2, mres2, staticity2) ->
       let* () =
         Includecore.check_modes env ~item:Module
           ~crossing:Ctype.mode_crossing_functor modes
         |> map_error (fun e -> Error.Mode e)
+      in
+      let* staticity =
+        if Mode.Staticity.Const.equal staticity1 staticity2
+        then Ok staticity1
+        else Error (Error.Functor Staticity)
       in
       let cc_arg, env, subst =
         let direction = Directionality.negate direction in
@@ -831,7 +890,7 @@ and try_modtypes ~core ~direction ~loc env subst ~modes
               (Yielding.join (funct_yielding :: param_yielding))
           in
           Ok
-            (Tcoerce_functor(cc_arg, cc_res, application_yielding),
+            (Tcoerce_functor(cc_arg, cc_res, application_yielding, staticity),
              final_shape)
       | _, Error {Error.symptom = Error.Functor Error.Params res; _} ->
           let got = Error.cons_arg (force_functor_parameter param1) res.got in
@@ -962,7 +1021,7 @@ and signatures ~core ~direction ~loc env subst ~modes sig1 sig2 mod_shape =
   let (id_pos_list,_) =
     List.fold_left
       (fun (l,pos) -> function
-          Sig_module (id, Mp_present, _, _, _) ->
+          Sig_module (id, Mp_present, _, _, _, _) ->
             ((id,pos,Tcoerce_none)::l , pos+1)
         | item -> (l, if is_runtime_component item then pos+1 else pos))
       ([], 0) sig1 in
@@ -1046,7 +1105,7 @@ and signature_components :
               | _ -> true
             in
             let shape_map = Shape.Map.add_value_proj shape_map id1 orig_shape in
-            let paired_uids = (valdecl1.val_uid, valdecl2.val_uid) in
+            let paired_uids = [valdecl1.val_uid, valdecl2.val_uid] in
             id1, item, paired_uids, shape_map, present_at_runtime
         | Sig_type(id1, tydec1, _, _), Sig_type(_id2, tydec2, _, _) ->
             let item =
@@ -1057,7 +1116,11 @@ and signature_components :
             (* Right now we don't filter hidden constructors / labels from the
             shape. *)
             let shape_map = Shape.Map.add_type_proj shape_map id1 orig_shape in
-            id1, item, (tydec1.type_uid, tydec2.type_uid), shape_map, false
+            let paired_uids =
+              (tydec1.type_uid, tydec2.type_uid)
+              :: Component_uids.type_declarations tydec1 tydec2
+            in
+            id1, item, paired_uids, shape_map, false
         | Sig_typext(id1, ext1, _, _), Sig_typext(_id2, ext2, _, _) ->
             let item =
               core.extension_constructors ~loc ~direction env subst id1
@@ -1067,8 +1130,13 @@ and signature_components :
             let shape_map =
               Shape.Map.add_extcons_proj shape_map id1 orig_shape
             in
-            id1, item, (ext1.ext_uid, ext2.ext_uid), shape_map, true
-        | Sig_module(id1, pres1, mty1, _, _), Sig_module(_, pres2, mty2, _, _)
+            let paired_uids =
+              (ext1.ext_uid, ext2.ext_uid)
+              :: Component_uids.extension_constructors ext1 ext2
+            in
+            id1, item, paired_uids, shape_map, true
+        | Sig_module(id1, pres1, mty1, _, _, _),
+          Sig_module(_, pres2, mty2, _, _, _)
           -> begin
               let orig_shape =
                 Shape.(proj orig_shape (Item.module_ id1))
@@ -1095,18 +1163,12 @@ and signature_components :
                 | Mp_present, Mp_present, _ -> true, item
                 | _, Mp_absent, _ -> false, item
                 | Mp_absent, Mp_present, Mty_alias p1 ->
-                    let materialize_alias cc =
-                      (* [Typemod.type_module_path_aux] normally enforces that
-                         module paths are representable, but it skips this
-                         check for aliases *)
-                      Env.check_module_path_representable ~loc p1 env;
-                      Tcoerce_alias (env, p1, cc)
-                    in
+                    let materialize_alias cc = Tcoerce_alias (env, p1, cc) in
                     true, Result.map materialize_alias item
                 | Mp_absent, Mp_present, _ -> assert false
               in
               let item = mark_error_as_unrecoverable item in
-              let paired_uids = (mty1.md_uid, mty2.md_uid) in
+              let paired_uids = [mty1.md_uid, mty2.md_uid] in
               id1, item, paired_uids, shape_map, present_at_runtime
             end
         | Sig_modtype(id1, info1, _), Sig_modtype(_id2, info2, _) ->
@@ -1117,7 +1179,7 @@ and signature_components :
               Shape.Map.add_module_type_proj shape_map id1 orig_shape
             in
             let item = mark_error_as_unrecoverable item in
-            id1, item, (info1.mtd_uid, info2.mtd_uid), shape_map, false
+            id1, item, [info1.mtd_uid, info2.mtd_uid], shape_map, false
         | Sig_class(id1, decl1, _, _), Sig_class(_id2, decl2, _, _) ->
             let item =
               core.class_declarations ~loc ~direction env subst id1 ~mmodes
@@ -1127,7 +1189,7 @@ and signature_components :
               Shape.Map.add_class_proj shape_map id1 orig_shape
             in
             let item = mark_error_as_unrecoverable item in
-            id1, item, (decl1.cty_uid, decl2.cty_uid), shape_map, true
+            id1, item, [decl1.cty_uid, decl2.cty_uid], shape_map, true
         | Sig_class_type(id1, info1, _, _), Sig_class_type(_id2, info2, _, _) ->
             let item =
               core.class_type_declarations ~loc ~direction env subst id1 ~mmodes
@@ -1137,7 +1199,7 @@ and signature_components :
             let shape_map =
               Shape.Map.add_class_type_proj shape_map id1 orig_shape
             in
-            id1, item, (info1.clty_uid, info2.clty_uid), shape_map, false
+            id1, item, [info1.clty_uid, info2.clty_uid], shape_map, false
         | Sig_jkind (id1, jd1, _), Sig_jkind (_id2, jd2, _) ->
            let item =
              core.jkind_declarations ~loc env ~direction subst id1 ~mmodes jd1
@@ -1145,9 +1207,21 @@ and signature_components :
            in
            let item = mark_error_as_unrecoverable item in
            let shape_map = Shape.Map.add_jkind_proj shape_map id1 orig_shape in
-           id1, item, (jd1.jkind_uid, jd2.jkind_uid), shape_map, false
+           id1, item, [jd1.jkind_uid, jd2.jkind_uid], shape_map, false
         | _ ->
             assert false
+      in
+      let item =
+        match item with
+        | Error _ -> item
+        | Ok _ ->
+          match item_mentionability sigi1, item_mentionability sigi2 with
+          | (Unmentionable as implementation), (Mentionable as interface) ->
+              let error =
+                Error.(Mentionability (diff implementation interface ()))
+              in
+              Error { error; recoverable = true }
+          | Mentionable, _ | Unmentionable, Unmentionable -> item
       in
       let deep_modifications = !shape_modified in
       let first =
@@ -1160,17 +1234,19 @@ and signature_components :
                 module-type inclusion as it would introduce duplicates. *)
                 ()
             | { Directionality.pos; _} ->
-              let paired_uids =
-                let elt1, elt2 = paired_uids in
-                match pos with
-                | Negative ->
-                    (Cmt_format.Declaration_to_declaration, elt2, elt1)
-                | Positive ->
-                    (Cmt_format.Declaration_to_declaration, elt1, elt2)
-                | Strictly_positive ->
-                    (Cmt_format. Definition_to_declaration, elt1, elt2)
-              in
-              Cmt_format.record_declaration_dependency paired_uids
+              List.iter
+                (fun (elt1, elt2) ->
+                  let paired_uids =
+                    match pos with
+                    | Negative ->
+                      (Cmt_format.Declaration_to_declaration, elt2, elt1)
+                    | Positive ->
+                      (Cmt_format.Declaration_to_declaration, elt1, elt2)
+                    | Strictly_positive ->
+                      (Cmt_format. Definition_to_declaration, elt1, elt2)
+                  in
+                  Cmt_format.record_declaration_dependency paired_uids)
+                paired_uids
             end;
             let runtime_coercions =
               if present_at_runtime then [pos,x] else []
@@ -1303,18 +1379,27 @@ let can_alias env path =
   in
   no_apply path && not (Env.is_functor_arg path env)
 
-let make_core_inclusion ~self_check = Core_inclusion.{
+let core_inclusion = Core_inclusion.{
   type_declarations;
-  value_descriptions = value_descriptions ~self_check;
+  value_descriptions;
   extension_constructors;
   class_type_declarations;
   class_declarations;
   jkind_declarations;
 }
 
-let core_inclusion = make_core_inclusion ~self_check:false
-
-let core_inclusion_self_check = make_core_inclusion ~self_check:true
+let core_inclusion_self_check =
+  let accept ~loc:_ _env ~direction:_ _subst _id ~mmodes:_ _d1 _d2 =
+    Ok Tcoerce_none
+  in
+  {
+    type_declarations=accept;
+    value_descriptions=accept;
+    extension_constructors=accept;
+    class_type_declarations=accept;
+    class_declarations=accept;
+    jkind_declarations=accept;
+  }
 
 let core_consistency =
   let type_declarations ~loc:_ env ~direction:_ _ _ ~mmodes:_ d1 d2 =
@@ -1347,7 +1432,9 @@ type application_name =
   | Anonymous_functor
   | Full_application_path of Longident.t
   | Named_leftmost_functor of Longident.t
-exception Apply_error of {
+
+module Apply_error = struct
+  type t = {
     loc : Location.t ;
     env : Env.t ;
     app_name : application_name ;
@@ -1355,6 +1442,18 @@ exception Apply_error of {
     args : (Error.functor_arg_descr * module_type
       * Typedtree.mode_with_locks) list ;
   }
+
+  type exn += In_context of t
+
+  let log_or_raise err = Typing_recovery.log_or_raise (In_context err)
+
+  let log_and_raise err = Typing_recovery.log_and_raise (In_context err)
+
+  let () =
+    Typing_recovery.register_recoverable (function
+      | In_context _ -> true
+      | _ -> false)
+end
 
 let signatures ~direction ~loc env subst sig1 sig2 mod_shape =
   let sig1 = Subst.Lazy.of_signature sig1 in
@@ -1403,7 +1502,7 @@ let check_functor_application_in_path
         let mty_f = (Env.find_module f0_path env).md_type in
         let args = List.map prepare_arg args in
         let app_name = Full_application_path lid_whole_app in
-        raise (Apply_error {loc; env; app_name; mty_f; args})
+        Apply_error.log_and_raise {loc; env; app_name; mty_f; args}
       else
         raise Not_found
 

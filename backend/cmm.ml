@@ -21,6 +21,9 @@ type machtype_component = Cmx_format.machtype_component =
   | Val
   | Addr
   | Int
+  | Static_block
+  | Code_pointer
+  | Out_of_heap_data_pointer
   | Float
   | Vec128
   | Vec256
@@ -43,6 +46,12 @@ let typ_addr = [| Addr |]
 
 let typ_int = [| Int |]
 
+let typ_static_block = [| Static_block |]
+
+let typ_code_pointer = [| Code_pointer |]
+
+let typ_out_of_heap_data_pointer = [| Out_of_heap_data_pointer |]
+
 let typ_float = [| Float |]
 
 let typ_float32 = [| Float32 |]
@@ -62,6 +71,9 @@ let string_of_machtype_component (comp : machtype_component) =
   | Val -> "Val"
   | Addr -> "Addr"
   | Int -> "Int"
+  | Static_block -> "Static_block"
+  | Code_pointer -> "Code_pointer"
+  | Out_of_heap_data_pointer -> "Out_of_heap_data_pointer"
   | Float -> "Float"
   | Vec128 -> "Vec128"
   | Vec256 -> "Vec256"
@@ -73,25 +85,33 @@ let string_of_machtype_component (comp : machtype_component) =
 (** [machtype_component]s are partially ordered as follows:
 
     {v
-      Addr     Float32     Float     Vec128     Vec256     Vec512   Mask   Valx2
-       ^
-       |
-      Val
-       ^
-       |
-      Int
+            Addr
+            ^  ^
+           /    \
+         Val   Out_of_heap_data_pointer
+         ^ ^
+        /   \
+      Int   Static_block
     v}
+    (all of the [machtype_component]s not in the diagram are unordered relative
+    to every other [machtype_component].)
 
     In particular, [Addr] must be above [Val], to ensure that if there is a join
     point between a code path yielding [Addr] and one yielding [Val] then the
     result is treated as a derived pointer into the heap (i.e. [Addr]). (Such a
     result may not be live across any call site or a fatal compiler error will
-    result.) The order is used only in selection, Valx2 is generated after
-    selection. *)
+    result.) [Out_of_heap_data_pointer] is below [Addr] so it can be used for
+    pointer arithmetic and loads/stores. The order is used only in selection,
+    Valx2 is generated after selection. *)
 
-let lub_component comp1 comp2 =
+exception Incomparable_components
+
+let lub_component_result comp1 comp2 =
   match comp1, comp2 with
   | Int, Int -> Int
+  | Static_block, Static_block -> Static_block
+  | Static_block, (Int | Val) | (Int | Val), Static_block -> Val
+  | Static_block, Addr | Addr, Static_block -> Addr
   | Int, Val -> Val
   | Int, Addr -> Addr
   | Val, Int -> Val
@@ -100,31 +120,59 @@ let lub_component comp1 comp2 =
   | Addr, Int -> Addr
   | Addr, Addr -> Addr
   | Addr, Val -> Addr
+  | Out_of_heap_data_pointer, Out_of_heap_data_pointer ->
+    Out_of_heap_data_pointer
+  | Out_of_heap_data_pointer, (Int | Addr | Val | Static_block)
+  | (Int | Addr | Val | Static_block), Out_of_heap_data_pointer ->
+    Addr
+  | Code_pointer, Code_pointer -> Code_pointer
   | Float, Float -> Float
   | Float32, Float32 -> Float32
   | Vec128, Vec128 -> Vec128
   | Vec256, Vec256 -> Vec256
   | Vec512, Vec512 -> Vec512
   | Mask, Mask -> Mask
-  | (Int | Addr | Val), (Float | Float32 | Vec128 | Vec256 | Vec512 | Mask)
-  | (Float | Float32 | Vec128 | Vec256 | Vec512 | Mask), (Int | Addr | Val)
+  | ( (Int | Addr | Val | Static_block),
+      (Float | Float32 | Vec128 | Vec256 | Vec512 | Mask) )
+  | Code_pointer, Out_of_heap_data_pointer
+  | Out_of_heap_data_pointer, Code_pointer
+  | ( (Code_pointer | Out_of_heap_data_pointer),
+      ( Int | Addr | Val | Static_block | Float | Float32 | Vec128 | Vec256
+      | Vec512 | Mask ) )
+  | ( ( Int | Addr | Val | Static_block | Float | Float32 | Vec128 | Vec256
+      | Vec512 | Mask ),
+      (Code_pointer | Out_of_heap_data_pointer) )
+  | ( (Float | Float32 | Vec128 | Vec256 | Vec512 | Mask),
+      (Int | Addr | Val | Static_block) )
   | (Float | Float32 | Vec256 | Vec512 | Mask), (Vec128 | Vec256 | Vec512)
   | (Vec128 | Vec256 | Vec512), (Float | Float32 | Vec256 | Vec512 | Mask)
   | Mask, (Float | Float32)
   | (Float | Float32), Mask
   | Float32, Float
   | Float, Float32 ->
+    raise Incomparable_components
+  | Valx2, _ | _, Valx2 ->
+    Misc.fatal_errorf "Unexpected machtype_component Valx2"
+
+let lub_component comp1 comp2 =
+  try lub_component_result comp1 comp2
+  with Incomparable_components ->
     (* Float unboxing code must be sure to avoid this case. *)
     Misc.fatal_errorf
       "Cmm.lub_component: unexpected machtype_component combination (%s, %s)"
       (string_of_machtype_component comp1)
       (string_of_machtype_component comp2)
-  | Valx2, _ | _, Valx2 ->
-    Misc.fatal_errorf "Unexpected machtype_component Valx2"
 
-let ge_component comp1 comp2 =
+let lub_component_opt comp1 comp2 =
+  try Some (lub_component_result comp1 comp2)
+  with Incomparable_components -> None
+
+let ge_component_result comp1 comp2 =
   match comp1, comp2 with
   | Int, Int -> true
+  | Static_block, Static_block -> true
+  | (Val | Addr), Static_block -> true
+  | Static_block, (Int | Val | Addr) | Int, Static_block -> false
   | Int, Addr -> false
   | Int, Val -> false
   | Val, Int -> true
@@ -133,26 +181,48 @@ let ge_component comp1 comp2 =
   | Addr, Int -> true
   | Addr, Addr -> true
   | Addr, Val -> true
+  | Addr, Out_of_heap_data_pointer -> true
+  | Out_of_heap_data_pointer, Out_of_heap_data_pointer -> true
+  | Code_pointer, Code_pointer -> true
   | Float, Float -> true
   | Float32, Float32 -> true
   | Vec128, Vec128 -> true
   | Vec256, Vec256 -> true
   | Vec512, Vec512 -> true
   | Mask, Mask -> true
-  | (Int | Addr | Val), (Float | Float32 | Vec128 | Vec256 | Vec512 | Mask)
-  | (Float | Float32 | Vec128 | Vec256 | Vec512 | Mask), (Int | Addr | Val)
+  | Code_pointer, Out_of_heap_data_pointer
+  | Out_of_heap_data_pointer, Code_pointer
+  | ( (Code_pointer | Out_of_heap_data_pointer),
+      ( Int | Val | Addr | Static_block | Float | Float32 | Vec128 | Vec256
+      | Vec512 | Mask ) )
+  | ( ( Int | Val | Addr | Static_block | Float | Float32 | Vec128 | Vec256
+      | Vec512 | Mask ),
+      (Code_pointer | Out_of_heap_data_pointer) ) ->
+    false
+  | ( (Int | Addr | Val | Static_block),
+      (Float | Float32 | Vec128 | Vec256 | Vec512 | Mask) )
+  | ( (Float | Float32 | Vec128 | Vec256 | Vec512 | Mask),
+      (Int | Addr | Val | Static_block) )
   | (Float | Float32 | Vec256 | Vec512 | Mask), (Vec128 | Vec256 | Vec512)
   | (Vec128 | Vec256 | Vec512), (Float | Float32 | Vec256 | Vec512 | Mask)
   | Mask, (Float | Float32)
   | (Float | Float32), Mask
   | Float32, Float
   | Float, Float32 ->
+    raise Incomparable_components
+  | Valx2, _ | _, Valx2 ->
+    Misc.fatal_error "Unexpected machtype_component Valx2"
+
+let ge_component comp1 comp2 =
+  try ge_component_result comp1 comp2
+  with Incomparable_components ->
     Misc.fatal_errorf
       "Cmm.ge_component: unexpected machtype_component combination (%s, %s)"
       (string_of_machtype_component comp1)
       (string_of_machtype_component comp2)
-  | Valx2, _ | _, Valx2 ->
-    Misc.fatal_error "Unexpected machtype_component Valx2"
+
+let ge_component_bool comp1 comp2 =
+  try ge_component_result comp1 comp2 with Incomparable_components -> false
 
 type exttype =
   | XInt
@@ -160,6 +230,7 @@ type exttype =
   | XInt16
   | XInt32
   | XInt64
+  | XMask
   | XFloat32
   | XFloat
   | XVec128
@@ -171,8 +242,8 @@ type exttype =
 
 let is_dummy_exttype = function
   | XDummy_int | XDummy_float -> true
-  | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XFloat32 | XFloat | XVec128
-  | XVec256 | XVec512 | XFat_pointer ->
+  | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XMask | XFloat32 | XFloat
+  | XVec128 | XVec256 | XVec512 | XFat_pointer ->
     false
 
 let machtype_of_exttype = function
@@ -184,6 +255,7 @@ let machtype_of_exttype = function
   | XInt16 -> typ_int
   | XInt32 -> typ_int
   | XInt64 -> typ_int
+  | XMask -> typ_mask
   | XFloat -> typ_float
   | XFloat32 -> typ_float32
   | XVec128 -> typ_vec128
@@ -291,14 +363,16 @@ let equal_atomic_op left right =
 type atomic_bitwidth =
   | Thirtytwo
   | Sixtyfour
-  | Word
+  | Word_int
+  | Word_val
 
 let equal_atomic_bitwidth (left : atomic_bitwidth) (right : atomic_bitwidth) =
   match left, right with
   | Thirtytwo, Thirtytwo -> true
   | Sixtyfour, Sixtyfour -> true
-  | Word, Word -> true
-  | (Thirtytwo | Sixtyfour | Word), _ -> false
+  | Word_int, Word_int -> true
+  | Word_val, Word_val -> true
+  | (Thirtytwo | Sixtyfour | Word_int | Word_val), _ -> false
 
 type effects =
   | No_effects
@@ -324,13 +398,9 @@ let equal_is_global g g' =
 
 type symbol =
   { sym_name : string;
-    sym_global : is_global
+    sym_global : is_global;
+    sym_type : machtype
   }
-
-let equal_symbol { sym_name = left_sym_name; sym_global = left_sym_global }
-    { sym_name = right_sym_name; sym_global = right_sym_global } =
-  String.equal left_sym_name right_sym_name
-  && equal_is_global left_sym_global right_sym_global
 
 type phantom_defining_expr =
   | Cphantom_const_int of Targetint.t
@@ -411,6 +481,9 @@ type memory_chunk =
   | Sixteen_signed
   | Thirtytwo_unsigned
   | Thirtytwo_signed
+  | Word_static_block
+  | Word_code_pointer
+  | Word_out_of_heap_data_pointer
   | Word_int
   | Word_mask
   | Word_val
@@ -427,14 +500,32 @@ let size_of_memory_chunk : memory_chunk -> int = function
   | Byte_unsigned | Byte_signed -> 1
   | Sixteen_unsigned | Sixteen_signed -> 2
   | Thirtytwo_unsigned | Thirtytwo_signed | Single _ -> 4
-  | Word_int | Word_mask | Word_val | Double -> 8
+  | Word_int | Word_static_block | Word_code_pointer
+  | Word_out_of_heap_data_pointer | Word_mask | Word_val | Double ->
+    8
   | Onetwentyeight_unaligned | Onetwentyeight_aligned -> 16
   | Twofiftysix_unaligned | Twofiftysix_aligned -> 32
   | Fivetwelve_unaligned | Fivetwelve_aligned -> 64
 
+let machtype_of_memory_chunk : memory_chunk -> machtype = function
+  | Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
+  | Thirtytwo_unsigned | Thirtytwo_signed | Word_int ->
+    typ_int
+  | Word_val -> typ_val
+  | Word_static_block -> typ_static_block
+  | Word_code_pointer -> typ_code_pointer
+  | Word_out_of_heap_data_pointer -> typ_out_of_heap_data_pointer
+  | Word_mask -> typ_mask
+  | Single { reg = Float64 } | Double -> typ_float
+  | Single { reg = Float32 } -> typ_float32
+  | Onetwentyeight_unaligned | Onetwentyeight_aligned -> typ_vec128
+  | Twofiftysix_unaligned | Twofiftysix_aligned -> typ_vec256
+  | Fivetwelve_unaligned | Fivetwelve_aligned -> typ_vec512
+
 type reinterpret_cast =
-  | Int_of_value
-  | Value_of_int
+  | Int64_of_value
+  | Int64_of_pointer
+  | Value_of_int64
   | Float_of_float32
   | Float32_of_float
   | Float_of_int64
@@ -448,8 +539,8 @@ type reinterpret_cast =
   | V512_of_vec of vector_width
 
 type static_cast =
-  | Float_of_int of float_width
-  | Int_of_float of float_width
+  | Float_of_int64 of float_width
+  | Int64_of_float of float_width
   | Float_of_float32
   | Float32_of_float
   | V128_of_scalar of vec128_type
@@ -568,7 +659,8 @@ type operation =
   | Capply of
       { result_type : machtype;
         region : Lambda.region_close;
-        callees : symbol list option
+        callees : symbol list option;
+        returns : bool
       }
   | Cextcall of
       { func : string;
@@ -619,6 +711,7 @@ type operation =
   | Ccmpi of integer_comparison
   | Caddv
   | Cadda
+  | Cadd_pointer
   | Cnegf of float_width
   | Cabsf of float_width
   | Caddf of float_width
@@ -646,6 +739,7 @@ type operation =
   | Cdls_get
   | Ctls_get
   | Cdomain_index
+  | Cthread_self_id
   | Cpoll
   | Cpause
 
@@ -672,7 +766,10 @@ type vec512_bits =
     word7 : int64
   }
 
-let global_symbol sym_name = { sym_name; sym_global = Global }
+let global_symbol ~ty sym_name =
+  { sym_name; sym_global = Global; sym_type = ty }
+
+let local_symbol ~ty sym_name = { sym_name; sym_global = Local; sym_type = ty }
 
 type ccatch_flag =
   | Normal
@@ -690,7 +787,7 @@ type static_handler =
 and expression =
   | Cconst_int of int * Debuginfo.t
   | Cconst_natint of nativeint * Debuginfo.t
-  | Cconst_float32 of float * Debuginfo.t
+  | Cconst_float32 of int32 * Debuginfo.t
   | Cconst_float of float * Debuginfo.t
   | Cconst_vec128 of vec128_bits * Debuginfo.t
   | Cconst_vec256 of vec256_bits * Debuginfo.t
@@ -761,7 +858,7 @@ type data_item =
   | Cint16 of int
   | Cint32 of nativeint
   | Cint of nativeint
-  | Csingle of float
+  | Csingle of int32
   | Cdouble of float
   | Cvec128 of vec128_bits
   | Cvec256 of vec256_bits
@@ -819,9 +916,9 @@ let iter_shallow_tail f = function
   | Cop
       ( ( Calloc _ | Caddi | Csubi | Cmuli | Cdivi _ | Cmodi _ | Caddi128
         | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr
-        | Cpopcnt | Caddv | Cadda | Cpackf32 | Copaque _ | Cbeginregion
-        | Cendregion | Cdls_get | Ctls_get | Cdomain_index | Cpoll | Cpause
-        | Capply _ | Cextcall _ | Cload _
+        | Cpopcnt | Caddv | Cadda | Cadd_pointer | Cpackf32 | Copaque _
+        | Cbeginregion | Cendregion | Cdls_get | Ctls_get | Cdomain_index
+        | Cthread_self_id | Cpoll | Cpause | Capply _ | Cextcall _ | Cload _
         | Cstore (_, _)
         | Cmulhi _ | Cbswap _ | Ccsel _ | Cclz | Cctz | Cprefetch _ | Catomic _
         | Ccmpi _ | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
@@ -857,9 +954,9 @@ let map_shallow_tail f = function
     | Cop
         ( ( Calloc _ | Caddi | Csubi | Cmuli | Cdivi _ | Cmodi _ | Caddi128
           | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr
-          | Cpopcnt | Caddv | Cadda | Cpackf32 | Copaque _ | Cbeginregion
-          | Cendregion | Cdls_get | Ctls_get | Cdomain_index | Cpoll | Cpause
-          | Capply _ | Cextcall _ | Cload _
+          | Cpopcnt | Caddv | Cadda | Cadd_pointer | Cpackf32 | Copaque _
+          | Cbeginregion | Cendregion | Cdls_get | Ctls_get | Cdomain_index
+          | Cthread_self_id | Cpoll | Cpause | Capply _ | Cextcall _ | Cload _
           | Cstore (_, _)
           | Cmulhi _ | Cbswap _ | Ccsel _ | Cclz | Cctz | Cprefetch _
           | Catomic _ | Ccmpi _ | Cnegf _ | Cabsf _ | Caddf _ | Csubf _
@@ -945,26 +1042,34 @@ let rank_machtype_component : machtype_component -> int = function
   | Mask -> 7
   | Float32 -> 8
   | Valx2 -> 9
+  | Code_pointer -> 10
+  | Static_block -> 11
+  | Out_of_heap_data_pointer -> 12
 
 let compare_machtype_component
     (( Val | Addr | Int | Float | Vec128 | Vec256 | Vec512 | Mask | Float32
-     | Valx2 ) as left :
+     | Valx2 | Static_block | Code_pointer | Out_of_heap_data_pointer ) as left :
       machtype_component) (right : machtype_component) =
   rank_machtype_component left - rank_machtype_component right
 
 let equal_machtype_component
     (( Val | Addr | Int | Float | Vec128 | Vec256 | Vec512 | Mask | Float32
-     | Valx2 ) as left :
+     | Valx2 | Static_block | Code_pointer | Out_of_heap_data_pointer ) as left :
       machtype_component) (right : machtype_component) =
   rank_machtype_component left = rank_machtype_component right
 
 let equal_machtype left right =
   Misc.Stdlib.Array.equal equal_machtype_component left right
 
+let equal_symbol left right =
+  String.equal left.sym_name right.sym_name
+  && equal_is_global left.sym_global right.sym_global
+  && equal_machtype left.sym_type right.sym_type
+
 let equal_exttype
-    (( XInt | XInt8 | XInt16 | XInt32 | XInt64 | XFloat32 | XFloat | XVec128
-     | XVec256 | XVec512 | XDummy_int | XDummy_float | XFat_pointer ) as left)
-    right =
+    (( XInt | XInt8 | XInt16 | XInt32 | XInt64 | XMask | XFloat32 | XFloat
+     | XVec128 | XVec256 | XVec512 | XDummy_int | XDummy_float | XFat_pointer )
+     as left) right =
   (* we can use polymorphic compare as long as exttype is all constant
      constructors *)
   Stdlib.( = ) left right
@@ -1026,8 +1131,9 @@ let equal_vector_width left right =
 let equal_reinterpret_cast (left : reinterpret_cast) (right : reinterpret_cast)
     =
   match left, right with
-  | Int_of_value, Int_of_value -> true
-  | Value_of_int, Value_of_int -> true
+  | Int64_of_value, Int64_of_value -> true
+  | Int64_of_pointer, Int64_of_pointer -> true
+  | Value_of_int64, Value_of_int64 -> true
   | Float_of_float32, Float_of_float32 -> true
   | Float32_of_float, Float32_of_float -> true
   | Float_of_int64, Float_of_int64 -> true
@@ -1040,10 +1146,10 @@ let equal_reinterpret_cast (left : reinterpret_cast) (right : reinterpret_cast)
   | V256_of_vec w1, V256_of_vec w2
   | V512_of_vec w1, V512_of_vec w2 ->
     equal_vector_width w1 w2
-  | ( ( Int_of_value | Value_of_int | Float_of_float32 | Float32_of_float
-      | Float_of_int64 | Int64_of_float | Float32_of_int32 | Int32_of_float32
-      | Mask_of_int64 | Int64_of_mask | V128_of_vec _ | V256_of_vec _
-      | V512_of_vec _ ),
+  | ( ( Int64_of_value | Int64_of_pointer | Value_of_int64 | Float_of_float32
+      | Float32_of_float | Float_of_int64 | Int64_of_float | Float32_of_int32
+      | Int32_of_float32 | Mask_of_int64 | Int64_of_mask | V128_of_vec _
+      | V256_of_vec _ | V512_of_vec _ ),
       _ ) ->
     false
 
@@ -1051,17 +1157,18 @@ let equal_static_cast (left : static_cast) (right : static_cast) =
   match left, right with
   | Float32_of_float, Float32_of_float -> true
   | Float_of_float32, Float_of_float32 -> true
-  | Float_of_int f1, Float_of_int f2 -> equal_float_width f1 f2
-  | Int_of_float f1, Int_of_float f2 -> equal_float_width f1 f2
+  | Float_of_int64 f1, Float_of_int64 f2 -> equal_float_width f1 f2
+  | Int64_of_float f1, Int64_of_float f2 -> equal_float_width f1 f2
   | Scalar_of_v128 v1, Scalar_of_v128 v2 -> equal_vec128_type v1 v2
   | V128_of_scalar v1, V128_of_scalar v2 -> equal_vec128_type v1 v2
   | Scalar_of_v256 v1, Scalar_of_v256 v2 -> equal_vec256_type v1 v2
   | V256_of_scalar v1, V256_of_scalar v2 -> equal_vec256_type v1 v2
   | Scalar_of_v512 v1, Scalar_of_v512 v2 -> equal_vec512_type v1 v2
   | V512_of_scalar v1, V512_of_scalar v2 -> equal_vec512_type v1 v2
-  | ( ( Float32_of_float | Float_of_float32 | Float_of_int _ | Int_of_float _
-      | Scalar_of_v128 _ | V128_of_scalar _ | Scalar_of_v256 _
-      | V256_of_scalar _ | Scalar_of_v512 _ | V512_of_scalar _ ),
+  | ( ( Float32_of_float | Float_of_float32 | Float_of_int64 _
+      | Int64_of_float _ | Scalar_of_v128 _ | V128_of_scalar _
+      | Scalar_of_v256 _ | V256_of_scalar _ | Scalar_of_v512 _
+      | V512_of_scalar _ ),
       _ ) ->
     false
 
@@ -1098,6 +1205,9 @@ let equal_memory_chunk left right =
   | Thirtytwo_unsigned, Thirtytwo_unsigned -> true
   | Thirtytwo_signed, Thirtytwo_signed -> true
   | Word_int, Word_int -> true
+  | Word_static_block, Word_static_block -> true
+  | Word_code_pointer, Word_code_pointer -> true
+  | Word_out_of_heap_data_pointer, Word_out_of_heap_data_pointer -> true
   | Word_mask, Word_mask -> true
   | Word_val, Word_val -> true
   | Single { reg = regl }, Single { reg = regr } -> equal_float_width regl regr
@@ -1110,97 +1220,135 @@ let equal_memory_chunk left right =
   | Fivetwelve_aligned, Fivetwelve_aligned -> true
   | ( Byte_unsigned,
       ( Byte_signed | Sixteen_unsigned | Sixteen_signed | Thirtytwo_unsigned
-      | Thirtytwo_signed | Word_int | Word_mask | Word_val | Single _ | Double
+      | Thirtytwo_signed | Word_int | Word_static_block | Word_code_pointer
+      | Word_out_of_heap_data_pointer | Word_mask | Word_val | Single _ | Double
       | Onetwentyeight_unaligned | Onetwentyeight_aligned
       | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
       | Fivetwelve_aligned ) )
   | ( Byte_signed,
       ( Byte_unsigned | Sixteen_unsigned | Sixteen_signed | Thirtytwo_unsigned
-      | Thirtytwo_signed | Word_int | Word_mask | Word_val | Single _ | Double
+      | Thirtytwo_signed | Word_int | Word_static_block | Word_code_pointer
+      | Word_out_of_heap_data_pointer | Word_mask | Word_val | Single _ | Double
       | Onetwentyeight_unaligned | Onetwentyeight_aligned
       | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
       | Fivetwelve_aligned ) )
   | ( Sixteen_unsigned,
       ( Byte_unsigned | Byte_signed | Sixteen_signed | Thirtytwo_unsigned
-      | Thirtytwo_signed | Word_int | Word_mask | Word_val | Single _ | Double
+      | Thirtytwo_signed | Word_int | Word_static_block | Word_code_pointer
+      | Word_out_of_heap_data_pointer | Word_mask | Word_val | Single _ | Double
       | Onetwentyeight_unaligned | Onetwentyeight_aligned
       | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
       | Fivetwelve_aligned ) )
   | ( Sixteen_signed,
       ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Thirtytwo_unsigned
-      | Thirtytwo_signed | Word_int | Word_mask | Word_val | Single _ | Double
+      | Thirtytwo_signed | Word_int | Word_static_block | Word_code_pointer
+      | Word_out_of_heap_data_pointer | Word_mask | Word_val | Single _ | Double
       | Onetwentyeight_unaligned | Onetwentyeight_aligned
       | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
       | Fivetwelve_aligned ) )
   | ( Thirtytwo_unsigned,
       ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-      | Thirtytwo_signed | Word_int | Word_mask | Word_val | Single _ | Double
+      | Thirtytwo_signed | Word_int | Word_static_block | Word_code_pointer
+      | Word_out_of_heap_data_pointer | Word_mask | Word_val | Single _ | Double
       | Onetwentyeight_unaligned | Onetwentyeight_aligned
       | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
       | Fivetwelve_aligned ) )
   | ( Thirtytwo_signed,
       ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-      | Thirtytwo_unsigned | Word_int | Word_mask | Word_val | Single _ | Double
+      | Thirtytwo_unsigned | Word_int | Word_static_block | Word_code_pointer
+      | Word_out_of_heap_data_pointer | Word_mask | Word_val | Single _ | Double
       | Onetwentyeight_unaligned | Onetwentyeight_aligned
       | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
       | Fivetwelve_aligned ) )
   | ( Word_int,
       ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-      | Thirtytwo_unsigned | Thirtytwo_signed | Word_mask | Word_val | Single _
-      | Double | Onetwentyeight_unaligned | Onetwentyeight_aligned
+      | Thirtytwo_unsigned | Thirtytwo_signed | Word_static_block
+      | Word_code_pointer | Word_out_of_heap_data_pointer | Word_mask | Word_val
+      | Single _ | Double | Onetwentyeight_unaligned | Onetwentyeight_aligned
+      | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
+      | Fivetwelve_aligned ) )
+  | ( Word_static_block,
+      ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
+      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_code_pointer
+      | Word_out_of_heap_data_pointer | Word_mask | Word_val | Single _ | Double
+      | Onetwentyeight_unaligned | Onetwentyeight_aligned
+      | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
+      | Fivetwelve_aligned ) )
+  | ( Word_code_pointer,
+      ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
+      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_static_block
+      | Word_out_of_heap_data_pointer | Word_mask | Word_val | Single _ | Double
+      | Onetwentyeight_unaligned | Onetwentyeight_aligned
+      | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
+      | Fivetwelve_aligned ) )
+  | ( Word_out_of_heap_data_pointer,
+      ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
+      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_static_block
+      | Word_code_pointer | Word_mask | Word_val | Single _ | Double
+      | Onetwentyeight_unaligned | Onetwentyeight_aligned
       | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
       | Fivetwelve_aligned ) )
   | ( Word_mask,
       ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_val | Single _
+      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_static_block
+      | Word_code_pointer | Word_out_of_heap_data_pointer | Word_val | Single _
       | Double | Onetwentyeight_unaligned | Onetwentyeight_aligned
       | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
       | Fivetwelve_aligned ) )
   | ( Word_val,
       ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_mask | Single _
+      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_static_block
+      | Word_code_pointer | Word_out_of_heap_data_pointer | Word_mask | Single _
       | Double | Onetwentyeight_unaligned | Onetwentyeight_aligned
       | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
       | Fivetwelve_aligned ) )
   | ( Double,
       ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_mask | Word_val
+      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_static_block
+      | Word_code_pointer | Word_out_of_heap_data_pointer | Word_mask | Word_val
       | Single _ | Onetwentyeight_unaligned | Onetwentyeight_aligned
       | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
       | Fivetwelve_aligned ) )
   | ( Onetwentyeight_unaligned,
       ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_mask | Word_val
+      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_static_block
+      | Word_code_pointer | Word_out_of_heap_data_pointer | Word_mask | Word_val
       | Single _ | Double | Onetwentyeight_aligned | Twofiftysix_unaligned
       | Twofiftysix_aligned | Fivetwelve_unaligned | Fivetwelve_aligned ) )
   | ( Onetwentyeight_aligned,
       ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_mask | Word_val
+      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_static_block
+      | Word_code_pointer | Word_out_of_heap_data_pointer | Word_mask | Word_val
       | Single _ | Double | Onetwentyeight_unaligned | Twofiftysix_unaligned
       | Twofiftysix_aligned | Fivetwelve_unaligned | Fivetwelve_aligned ) )
   | ( Twofiftysix_unaligned,
       ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_mask | Word_val
+      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_static_block
+      | Word_code_pointer | Word_out_of_heap_data_pointer | Word_mask | Word_val
       | Single _ | Double | Onetwentyeight_unaligned | Onetwentyeight_aligned
       | Twofiftysix_aligned | Fivetwelve_unaligned | Fivetwelve_aligned ) )
   | ( Twofiftysix_aligned,
       ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_mask | Word_val
+      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_static_block
+      | Word_code_pointer | Word_out_of_heap_data_pointer | Word_mask | Word_val
       | Single _ | Double | Onetwentyeight_unaligned | Onetwentyeight_aligned
       | Twofiftysix_unaligned | Fivetwelve_unaligned | Fivetwelve_aligned ) )
   | ( Fivetwelve_unaligned,
       ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_mask | Word_val
+      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_static_block
+      | Word_code_pointer | Word_out_of_heap_data_pointer | Word_mask | Word_val
       | Single _ | Double | Onetwentyeight_unaligned | Onetwentyeight_aligned
       | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_aligned ) )
   | ( Fivetwelve_aligned,
       ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_mask | Word_val
+      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_static_block
+      | Word_code_pointer | Word_out_of_heap_data_pointer | Word_mask | Word_val
       | Single _ | Double | Onetwentyeight_unaligned | Onetwentyeight_aligned
       | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned ) )
   | ( Single _,
       ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_mask | Word_val
+      | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_static_block
+      | Word_code_pointer | Word_out_of_heap_data_pointer | Word_mask | Word_val
       | Double | Onetwentyeight_unaligned | Onetwentyeight_aligned
       | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
       | Fivetwelve_aligned ) ) ->
@@ -1213,19 +1361,22 @@ let caml_flambda2_invalid = "caml_flambda2_invalid"
 let is_val (m : machtype_component) =
   match m with
   | Val -> true
-  | Addr | Int | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 | Valx2 ->
+  | Addr | Int | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 | Valx2
+  | Static_block | Code_pointer | Out_of_heap_data_pointer ->
     false
 
 let is_int (m : machtype_component) =
   match m with
   | Int -> true
-  | Addr | Val | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 | Valx2 ->
+  | Addr | Val | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 | Valx2
+  | Static_block | Code_pointer | Out_of_heap_data_pointer ->
     false
 
 let is_addr (m : machtype_component) =
   match m with
   | Addr -> true
-  | Val | Int | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 | Valx2 ->
+  | Val | Int | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 | Valx2
+  | Static_block | Code_pointer | Out_of_heap_data_pointer ->
     false
 
 let is_exn_handler (flag : ccatch_flag) =

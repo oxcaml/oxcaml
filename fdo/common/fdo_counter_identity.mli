@@ -63,6 +63,8 @@ module Body_hash : sig
   val equal : t -> t -> bool
 
   val to_string : t -> string
+
+  val print : Format.formatter -> t -> unit
 end
 
 (** A string that represents a name (like a demangled name, though not
@@ -108,19 +110,21 @@ module Position : sig
   (** The entry of the given function, independent of its body. *)
   val create_function_entry : Function.t -> t
 
-  (** The edge to arm [arm] of the [index]th construct numbered in the given
-      function's Lambda body. *)
+  (** The branch edge numbered [index] in the given function's Lambda body. A
+      construct with several edges, such as a switch, takes a separate index for
+      each. *)
   val create_branch :
-    function_:Function.t -> body_hash:Body_hash.t -> index:int -> arm:int -> t
+    function_:Function.t -> body_hash:Body_hash.t -> index:int -> t
 
   (** The call that is the [index]th construct numbered in the given function's
       Lambda body. *)
   val create_call :
     function_:Function.t -> body_hash:Body_hash.t -> index:int -> t
 
-  (** The [index]th call evaluated in the [let] or [module] binding [binder] of
-      a structure in the given function (the unit's toplevel code, a functor
-      body, or a function with a [let module]), independent of any body. *)
+  (** The [index]th call evaluated in the [module] binding [binder] of a
+      structure in the given function (the unit's toplevel code, a functor body,
+      or a function with a [let module]), independent of any body. Calls in
+      [let] bindings are interior positions. *)
   val create_module_level_call :
     function_:Function.t -> binder:Name.t -> index:int -> t
 

@@ -98,6 +98,7 @@ type mapper = {
   jkind_annotation: mapper -> jkind_annotation -> jkind_annotation;
   jkind_declaration: mapper -> jkind_declaration -> jkind_declaration;
   label_declaration: mapper -> label_declaration -> label_declaration;
+  law_declaration: mapper -> law_declaration -> law_declaration;
   location: mapper -> Location.t -> Location.t;
   module_binding: mapper -> module_binding -> module_binding;
   module_declaration: mapper -> module_declaration -> module_declaration;
@@ -142,7 +143,7 @@ val tool_name: unit -> string
     ["ocaml"], ...  Some global variables that reflect command-line
     options are automatically synchronized between the calling tool
     and the ppx preprocessor: {!Clflags.include_dirs},
-    {!Clflags.hidden_include_dirs}, {!Load_path}, {!Clflags.open_args},
+    {!Clflags.hidden_include_dirs}, {!Load_path}, {!Clflags.scope_args},
     {!Clflags.for_package}, {!Clflags.debug}. *)
 
 

@@ -1436,7 +1436,14 @@ let prim_can_contain_layout_any prim =
   | "%array_safe_get_indexed_by_nativeint#"
   | "%array_safe_set_indexed_by_nativeint#"
   | "%array_unsafe_get_indexed_by_nativeint#"
-  | "%array_unsafe_set_indexed_by_nativeint#" -> false
+  | "%array_unsafe_set_indexed_by_nativeint#"
+  (* Specialization of float array primitives inspects layouts in order to
+     reject use with, e.g., unboxed types. *)
+  | "%floatarray_length"
+  | "%floatarray_safe_get"
+  | "%floatarray_safe_set"
+  | "%floatarray_unsafe_get"
+  | "%floatarray_unsafe_set" -> false
   | _ -> true
 
 module Style = Misc.Style

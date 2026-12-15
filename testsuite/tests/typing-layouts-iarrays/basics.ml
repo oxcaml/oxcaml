@@ -124,11 +124,12 @@ val d : float# iarray -> float = <fun>
 
 external get :
   ('a : any mod separable). 'a iarray -> int -> float = "%floatarray_safe_get"
+  [@@layout_poly]
 let d (x : 'a iarray) = get x 0
 
 [%%expect{|
 external get : ('a : any separable). 'a iarray -> int -> float
-  = "%floatarray_safe_get"
+  = "%floatarray_safe_get" [@@layout_poly]
 val d : ('a : value_maybe_null). 'a iarray -> float = <fun>
 |}];;
 

@@ -56,6 +56,10 @@ val set_export_info : Flambda2_cmx.Flambda_cmx_format.raw -> unit
 val set_lto_info : Flambda2_reaper.Lto_info.t -> unit
         (* Set the LTO information for the current unit. *)
 
+val set_laws : Laws_data.t -> unit
+        (* Record the laws data of the current unit. Fatal error if laws
+           data has already been recorded for the unit. *)
+
 val need_curry_fun:
   Lambda.function_kind -> Cmm.machtype list -> Cmm.machtype -> unit
 val need_apply_fun:
@@ -71,6 +75,10 @@ val cached_zero_alloc_info : Zero_alloc_info.t
 
 val cache_zero_alloc_info : Zero_alloc_info.t -> unit
         (* [cache_zero_alloc_info c] adds [c] to [cached_zero_alloc_info] *)
+
+val need_stdlib_location: unit -> unit
+        (* Record that caml_standard_library_nat needs to be initialised if this
+           unit is linked. *)
 
 val new_const_symbol : unit -> string
 

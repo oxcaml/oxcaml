@@ -19,6 +19,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <assert.h>
 
 #include "caml/alloc.h"
 #include "caml/memory.h"
@@ -27,11 +28,14 @@
 #include "caml/fail.h"
 #include "caml/startup.h"
 
+CAMLexport atomic_bool caml_backtrace_active = false;
+static_assert(sizeof(caml_backtrace_active) == 1, "assumed byte in asm code");
+
 /* Start or stop the backtrace machinery */
-CAMLexport void caml_record_backtraces(int flag)
+CAMLexport void caml_record_backtraces(bool flag)
 {
-  if (flag != Caml_state->backtrace_active) {
-    Caml_state->backtrace_active = flag;
+  if (flag != caml_backtrace_active) {
+    caml_backtrace_active = flag;
     Caml_state->backtrace_pos = 0;
     caml_modify_generational_global_root(&Caml_state->backtrace_last_exn,
                                          Val_unit);
@@ -41,14 +45,14 @@ CAMLexport void caml_record_backtraces(int flag)
 
 CAMLprim value caml_record_backtrace(value flag)
 {
-  caml_record_backtraces(Int_val(flag));
+  caml_record_backtraces(Bool_val(flag));
   return Val_unit;
 }
 
 /* Return the status of the backtrace machinery */
 CAMLprim value caml_backtrace_status(value vunit)
 {
-  return Val_bool(Caml_state->backtrace_active);
+  return Val_bool(caml_backtrace_active);
 }
 
 /* Print location information -- same behavior as in Printexc
@@ -164,7 +168,7 @@ CAMLprim value caml_get_exception_raw_backtrace(value unit)
      if the finalizer raises then catches an exception).  We choose to ignore
      any such finalizer backtraces and return the original one. */
 
-  if (!Caml_state->backtrace_active ||
+  if (!caml_backtrace_active ||
       Caml_state->backtrace_buffer == NULL ||
       Caml_state->backtrace_pos == 0) {
     res = caml_alloc(0, 0);

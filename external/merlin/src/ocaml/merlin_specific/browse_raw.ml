@@ -78,7 +78,7 @@ type node =
   | Open_declaration of open_declaration
   | Method_call of expression * meth * Location.t
   | Record_field :
-      [ `Expression of expression | `Pattern of pattern ]
+      [ `Expression of expression | `Pattern of pattern | `Block_index ]
       * 'rep Data_types.gen_label_description
       * 'rep Data_types.record_form
       * Longident.t Location.loc
@@ -108,6 +108,7 @@ let node_update_env env0 = function
   | Core_type { ctyp_env = env }
   | Class_type { cltyp_env = env } -> env
   | Dummy
+  | Record_field (`Block_index, _, _, _)
   | Case _
   | Class_structure _
   | Class_signature _
@@ -248,25 +249,35 @@ let has_attr ~name node =
       str.Location.txt = name)
     attrs
 
+let node_loc_stack node =
+  let stack = node_attributes node in
+  List.fold_left stack
+    ~f:(fun acc { Parsetree.attr_name; _ } ->
+      if Location_aux.is_loc_stack_location attr_name then attr_name.loc :: acc
+      else acc)
+    ~init:[]
+
 let node_merlin_loc loc0 node =
   let attributes = node_attributes node in
-  let loc =
+  let relaxed_loc loc attributes =
     let open Parsetree in
     let pred { attr_name = loc; _ } = Location_aux.is_relaxed_location loc in
     match List.find attributes ~f:pred with
     | { attr_name; _ } -> attr_name.Location.loc
-    | exception Not_found -> node_real_loc loc0 node
+    | exception Not_found -> loc
+  in
+  let loc = relaxed_loc (node_real_loc loc0 node) attributes in
+  let extra_loc loc extra =
+    List.fold_left
+      ~f:(fun loc0 (_, loc, attributes) ->
+        let loc = relaxed_loc loc attributes in
+        Location_aux.union loc0 loc)
+      ~init:loc extra
   in
   let loc =
     match node with
-    | Expression { exp_extra; _ } ->
-      List.fold_left
-        ~f:(fun loc0 (_, loc, _) -> Location_aux.union loc0 loc)
-        ~init:loc exp_extra
-    | Pattern { pat_extra; _ } ->
-      List.fold_left
-        ~f:(fun loc0 (_, loc, _) -> Location_aux.union loc0 loc)
-        ~init:loc pat_extra
+    | Expression { exp_extra; _ } -> extra_loc loc exp_extra
+    | Pattern { pat_extra; _ } -> extra_loc loc pat_extra
     | _ -> loc
   in
   loc
@@ -388,8 +399,10 @@ let of_pattern_desc (type k) (desc : k pattern_desc) =
   match desc with
   | Tpat_any | Tpat_var _ | Tpat_constant _
   | Tpat_variant (_, None, _)
-  | Tpat_unboxed_bool _ | Tpat_unboxed_unit | Tpat_fun_layout _ -> id_fold
+  | Tpat_unboxed_bool _ | Tpat_unboxed_unit | Tpat_fun_layout _
+  | Tpat_deref { pattern = None; _ } -> id_fold
   | Tpat_alias { pattern = p; _ }
+  | Tpat_deref { pattern = Some p; _ }
   | Tpat_variant (_, Some p, _)
   | Tpat_addr (_, _, p)
   | Tpat_lazy p
@@ -424,11 +437,13 @@ let of_method_call obj meth loc env (f : _ f0) acc =
   app (Method_call (obj, meth, loc)) env f acc
 
 let of_block_access = function
-  | Baccess_field (_, _, _) -> id_fold
+  | Baccess_field (lid_loc, lbl, _) ->
+    of_record_field `Block_index lid_loc lbl Legacy
   | Baccess_block (_, exp) -> of_expression exp
 
 let of_unboxed_access = function
-  | Uaccess_unboxed_field (_, _, _) -> id_fold
+  | Uaccess_unboxed_field (lid_loc, lbl, _) ->
+    of_record_field `Block_index lid_loc lbl Unboxed_product
 
 let rec of_expression_desc loc = function
   | Texp_ident _ | Texp_constant _ | Texp_instvar _ | Texp_mutvar _
@@ -776,6 +791,27 @@ let of_node node =
   let without_attributes =
     match node with
     | Dummy -> id_fold
+    | Pattern
+        ({ pat_desc =
+             Tpat_deref { id; name; uid; sort; mode; type_expr; pattern = _ } as
+             pat_desc;
+           _
+         } as pat) ->
+      (* For a deref pattern like [deref_ x] that matches on some type [t], [x]
+         binds an _address_ to a value of type [t] (e.g. [t addr], if in a
+         mutable position) yet doesn't have its own typedtree node. Here, we
+         materialize a fake [Tpat_var] so that asking the type of [x] gives the
+         address type rather than [t]. *)
+      let var_pat =
+        { pat with
+          pat_desc = Tpat_var { id; name; uid; sort; mode };
+          pat_loc = name.loc;
+          pat_extra = [];
+          pat_type = type_expr;
+          pat_attributes = []
+        }
+      in
+      of_pattern_desc pat_desc ** of_pattern var_pat
     | Pattern { pat_desc; pat_extra = _ } -> of_pattern_desc pat_desc
     | Expression { exp_desc; exp_extra = _; exp_loc } ->
       of_expression_desc exp_loc exp_desc
@@ -1019,7 +1055,7 @@ let pattern_paths (type k) { Typedtree.pat_desc; pat_extra; _ } =
       -> fake_path lid_loc cstr_res cstr_name
     | Tpat_var { id; name = { loc; txt }; _ } ->
       [ (mkloc (Path.Pident id) loc, Some (Longident.Lident txt)) ]
-    | Tpat_alias { id; name; _ } ->
+    | Tpat_alias { id; name; _ } | Tpat_deref { id; name; _ } ->
       [ (reloc (Path.Pident id) name, Some (Longident.Lident name.txt)) ]
     | _ -> []
   in

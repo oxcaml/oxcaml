@@ -56,8 +56,9 @@ let memory_access : Arch.specific_operation -> Memory_access.t option =
        the moment. *)
     if Simd.is_pure_operation op then None else create Memory_access.Arbitrary
   | Isimd_mem _ ->
-    Misc.fatal_errorf
-      "Unexpected simd instruction with memory operands before vectorization"
+    (* Conservative, like the other [Arbitrary] accesses: selection produces
+       these for the load and store intrinsics. They are never vectorized. *)
+    create Memory_access.Arbitrary
   | Ilea _ | Ibswap _ | Isextend32 | Izextend32 | Ineg -> None
   | Illvm_intrinsic intr ->
     Misc.fatal_errorf

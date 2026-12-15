@@ -94,10 +94,10 @@
 
  (* Step 3: pre-instantiate [Lib_q[Q:Q_impl]] into [instances/]. *)
 
- flags = "$flg -I q -I q_impl -I lib_q -instantiate";
+ flags = "$flg -I q -I q_impl -I lib_q -instantiate lib_q/lib_q.cmo Q_impl";
  module = "";
  program = "instances/lib_q-Q_impl.cmo";
- all_modules = "lib_q/lib_q.cmo q_impl/q_impl.cmo";
+ all_modules = "";
  ocamlc.byte;
 
  (* Step 4: build [User] (parameterised by [P]) whose prelude

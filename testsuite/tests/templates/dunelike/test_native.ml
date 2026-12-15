@@ -200,18 +200,18 @@
 
    set flg_basic_p_int = "$flg_instance -I basic -I p -I p_int";
 
-   flags = "$flg_basic_p_int -instantiate";
+   flags = "$flg_basic_p_int -instantiate basic/basic.cmx P_int";
    module = "";
    program = "instances/basic-P_int.cmx";
-   all_modules = "basic/basic.cmx p_int/p_int.cmx";
+   all_modules = "";
    ocamlopt.byte;
 
    set flg_basic_p_string = "$flg_instance -I basic -I p -I p_string";
 
-   flags = "$flg_basic_p_string -instantiate";
+   flags = "$flg_basic_p_string -instantiate basic/basic.cmx P_string";
    module = "";
    program = "instances/basic-P_string.cmx";
-   all_modules = "basic/basic.cmx p_string/p_string.cmx";
+   all_modules = "";
    ocamlopt.byte;
 
    set flg_main_basic = "\
@@ -263,55 +263,60 @@
    set flg_fancy_p_int =
      "$flg_instance -I basic -I fancy -I p -I p_int -I q -I q_impl";
 
-   flags = "$flg_fancy_p_int -instantiate";
+   flags = "$flg_fancy_p_int -instantiate fancy/fancy__.cmx P_int Q_impl";
    module = "";
    program = "instances/fancy__-P_int-Q_impl";
-   all_modules = "fancy/fancy__.cmx p_int/p_int.cmx q_impl/q_impl.cmx";
+   all_modules = "";
    ocamlopt.byte;
 
-   flags = "$flg_fancy_p_int -instantiate";
+   flags = "$flg_fancy_p_int -instantiate \
+     fancy/fancy__Flourish.cmx P_int Q_impl";
    module = "";
    program = "instances/fancy__Flourish-P_int-Q_impl";
-   all_modules = "fancy/fancy__Flourish.cmx p_int/p_int.cmx q_impl/q_impl.cmx";
+   all_modules = "";
    ocamlopt.byte;
 
-   flags = "$flg_fancy_p_int -instantiate";
+   flags = "$flg_fancy_p_int -instantiate \
+     fancy/fancy__Ornament.cmx P_int Q_impl";
    module = "";
    program = "instances/fancy__Ornament-P_int-Q_impl";
-   all_modules = "fancy/fancy__Ornament.cmx p_int/p_int.cmx q_impl/q_impl.cmx";
+   all_modules = "";
    ocamlopt.byte;
 
-   flags = "$flg_fancy_p_int -instantiate";
+   flags = "$flg_fancy_p_int -instantiate fancy/fancy.cmx P_int Q_impl";
    module = "";
    program = "instances/fancy-P_int-Q_impl";
-   all_modules = "fancy/fancy.cmx p_int/p_int.cmx q_impl/q_impl.cmx";
+   all_modules = "";
    ocamlopt.byte;
 
    set flg_fancy_p_string =
      "$flg_instance -I fancy -I p -I p_string -I q -I q_impl";
 
-   flags = "$flg_fancy_p_string -instantiate";
+   flags = "$flg_fancy_p_string -instantiate \
+     fancy/fancy__.cmx P_string Q_impl";
    module = "";
    program = "instances/fancy__-P_string-Q_impl";
-   all_modules = "fancy/fancy__.cmx p_string/p_string.cmx q_impl/q_impl.cmx";
+   all_modules = "";
    ocamlopt.byte;
 
-   flags = "$flg_fancy_p_string -instantiate";
+   flags = "$flg_fancy_p_string -instantiate \
+     fancy/fancy__Flourish.cmx P_string Q_impl";
    module = "";
    program = "instances/fancy__Flourish-P_string-Q_impl";
-   all_modules = "fancy/fancy__Flourish.cmx p_string/p_string.cmx q_impl/q_impl.cmx";
+   all_modules = "";
    ocamlopt.byte;
 
-   flags = "$flg_fancy_p_string -instantiate";
+   flags = "$flg_fancy_p_string -instantiate \
+     fancy/fancy__Ornament.cmx P_string Q_impl";
    module = "";
    program = "instances/fancy__Ornament-P_string-Q_impl";
-   all_modules = "fancy/fancy__Ornament.cmx p_string/p_string.cmx q_impl/q_impl.cmx";
+   all_modules = "";
    ocamlopt.byte;
 
-   flags = "$flg_fancy_p_string -instantiate";
+   flags = "$flg_fancy_p_string -instantiate fancy/fancy.cmx P_string Q_impl";
    module = "";
    program = "instances/fancy-P_string-Q_impl";
-   all_modules = "fancy/fancy.cmx p_string/p_string.cmx q_impl/q_impl.cmx";
+   all_modules = "";
    ocamlopt.byte;
 
    set flg_util = "\
@@ -341,16 +346,16 @@
  {
    set flg_util_p_int = "$flg_instance -I util -I p -I p_int";
 
-   flags = "$flg_util_p_int -instantiate";
+   flags = "$flg_util_p_int -instantiate util/util__.cmx P_int";
    module = "";
    program = "instances/util__-P_int.cmx";
-   all_modules = "util/util__.cmx p_int/p_int.cmx";
+   all_modules = "";
    ocamlopt.byte;
 
-   flags = "$flg_util_p_int -instantiate";
+   flags = "$flg_util_p_int -instantiate util/util.cmx P_int";
    module = "";
    program = "instances/util-P_int.cmx";
-   all_modules = "util/util.cmx p_int/p_int.cmx";
+   all_modules = "";
    ocamlopt.byte;
 
    set flg_export_fancy_q_impl = "\
@@ -373,16 +378,18 @@
    set flg_export_fancy_q_impl_p_int =
      "$flg_instance -I export_fancy_q_impl -I p_int";
 
-   flags = "$flg_export_fancy_q_impl_p_int -instantiate";
+   flags = "$flg_export_fancy_q_impl_p_int -instantiate \
+     export_fancy_q_impl/export_fancy_q_impl__.cmx P_int";
    module = "";
    program = "instances/export_fancy_q_impl__-P_int.cmx";
-   all_modules = "export_fancy_q_impl/export_fancy_q_impl__.cmx p_int/p_int.cmx";
+   all_modules = "";
    ocamlopt.byte;
 
-   flags = "$flg_export_fancy_q_impl_p_int -instantiate";
+   flags = "$flg_export_fancy_q_impl_p_int -instantiate \
+     export_fancy_q_impl/export_fancy_q_impl.cmx P_int";
    module = "";
    program = "instances/export_fancy_q_impl-P_int.cmx";
-   all_modules = "export_fancy_q_impl/export_fancy_q_impl.cmx p_int/p_int.cmx";
+   all_modules = "";
    ocamlopt.byte;
 
    set flg_use_fancy_q_impl = "\
@@ -402,16 +409,18 @@
    set flg_use_fancy_q_impl_p_int =
      "$flg_instance -I use_fancy_q_impl -I p_int";
 
-   flags = "$flg_use_fancy_q_impl_p_int -instantiate";
+   flags = "$flg_use_fancy_q_impl_p_int -instantiate \
+     use_fancy_q_impl/use_fancy_q_impl__.cmx P_int";
    module = "";
    program = "instances/use_fancy_q_impl__-P_int.cmx";
-   all_modules = "use_fancy_q_impl/use_fancy_q_impl__.cmx p_int/p_int.cmx";
+   all_modules = "";
    ocamlopt.byte;
 
-   flags = "$flg_use_fancy_q_impl_p_int -instantiate";
+   flags = "$flg_use_fancy_q_impl_p_int -instantiate \
+     use_fancy_q_impl/use_fancy_q_impl.cmx P_int";
    module = "";
    program = "instances/use_fancy_q_impl-P_int.cmx";
-   all_modules = "use_fancy_q_impl/use_fancy_q_impl.cmx p_int/p_int.cmx";
+   all_modules = "";
    ocamlopt.byte;
 
    set flg_main = "\

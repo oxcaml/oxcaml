@@ -1,4 +1,4 @@
-source_known_broken.ml: FAIL, CANNOT REPARSE (test.ml 135:2)
+source_known_broken.ml: FAIL, CANNOT REPARSE (test.ml 142:2)
 File "<str>", line 1, characters 7-16:
 Error: Syntax error
 let f1 exception e = ()
@@ -6,5 +6,6 @@ let f2 effect E,  k = ()
 let f3 = function | (lazy exception e) -> () | _ -> ()
 let f4 = function | (addr_ exception e) -> () | _ -> ()
 let f5 = function | (addr_imm_ exception e) -> () | _ -> ()
+let f6 = function | (deref_ exception e) -> () | _ -> ()
 
 =====================================================

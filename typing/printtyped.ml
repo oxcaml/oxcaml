@@ -72,7 +72,7 @@ let fmt_constant f x =
   | Const_int (i) -> fprintf f "Const_int %d" i
   | Const_char (c) -> fprintf f "Const_char %02x" (Char.code c)
   | Const_untagged_char (c) ->
-      fprintf f "Const_untagged_char %02x" (c land 0xff)
+      fprintf f "Const_untagged_char %02x" (Numbers.Int8.to_int c land 0xff)
   | Const_string (s, strloc, None) ->
       fprintf f "Const_string(%S,%a,None)" s fmt_location strloc
   | Const_string (s, strloc, Some delim) ->
@@ -81,17 +81,31 @@ let fmt_constant f x =
   | Const_float32 (s) -> fprintf f "Const_float32 %s" s;
   | Const_unboxed_float (s) -> fprintf f "Const_unboxed_float %s" s
   | Const_unboxed_float32 (s) -> fprintf f "Const_unboxed_float32 %s" s
-  | Const_int8 (i) -> fprintf f "Const_int8 %d" i
-  | Const_int16 (i) -> fprintf f "Const_int16 %d" i
+  | Const_int8 (i) -> fprintf f "Const_int8 %d" (Numbers.Int8.to_int i)
+  | Const_int16 (i) -> fprintf f "Const_int16 %d" (Numbers.Int16.to_int i)
   | Const_int32 (i) -> fprintf f "Const_int32 %ld" i
   | Const_int64 (i) -> fprintf f "Const_int64 %Ld" i
-  | Const_nativeint (i) -> fprintf f "Const_nativeint %nd" i
+  | Const_nativeint (i) ->
+      fprintf f "Const_nativeint %s" (Targetint.to_string i)
   | Const_untagged_int (i) -> fprintf f "Const_untagged_int %d" i
-  | Const_untagged_int8 (i) -> fprintf f "Const_untagged_int8 %d" i
-  | Const_untagged_int16 (i) -> fprintf f "Const_untagged_int16 %d" i
+  | Const_untagged_int8 (i) ->
+      fprintf f "Const_untagged_int8 %d" (Numbers.Int8.to_int i)
+  | Const_untagged_int16 (i) ->
+      fprintf f "Const_untagged_int16 %d" (Numbers.Int16.to_int i)
   | Const_unboxed_int32 (i) -> fprintf f "Const_unboxed_int32 %ld" i
   | Const_unboxed_int64 (i) -> fprintf f "Const_unboxed_int64 %Ld" i
-  | Const_unboxed_nativeint (i) -> fprintf f "Const_unboxed_nativeint %nd" i
+  | Const_unboxed_nativeint (i) ->
+      fprintf f "Const_unboxed_nativeint %s" (Targetint.to_string i)
+  | Const_untagged_uint8 (i) ->
+      fprintf f "Const_untagged_uint8 %d"
+        (Numbers.Uint8.to_int (Numbers.Uint8.of_int8_wrapping i))
+  | Const_untagged_uint16 (i) ->
+      fprintf f "Const_untagged_uint16 %d"
+        (Numbers.Uint16.to_int (Numbers.Uint16.of_int16_wrapping i))
+  | Const_unboxed_uint32 (i) -> fprintf f "Const_unboxed_uint32 %lu" i
+  | Const_unboxed_uint64 (i) -> fprintf f "Const_unboxed_uint64 %Lu" i
+  | Const_unboxed_unativeint (i) ->
+      fprintf f "Const_unboxed_unativeint %Lu" (Targetint.unsigned_to_int64 i)
 
 let fmt_bool f x =
   match x with
@@ -571,6 +585,11 @@ and pattern : type k . _ -> _ -> k general_pattern -> unit = fun i ppf x ->
       line i ppf "Tpat_addr %a\n" fmt_mutable_mode_flag mut;
       line i ppf "%a\n" fmt_sort arg_sort;
       pattern i ppf p;
+  | Tpat_deref { pattern = p; id = s; sort; mode = m; _ } ->
+      line i ppf "Tpat_deref \"%a\"\n" fmt_ident s;
+      line i ppf "sort %a\n" fmt_sort sort;
+      value_mode i ppf m;
+      Option.iter (pattern i ppf) p
   | Tpat_lazy p ->
       line i ppf "Tpat_lazy\n";
       pattern i ppf p;
