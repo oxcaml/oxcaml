@@ -199,44 +199,162 @@ let dedup_name_and_add
   in
   try_add name 2
 
+type context =
+  { parent : string Lazy.t option
+  ; variables_in_scope : Ident.t list
+  }
+
+let name_free_variables
+    ~(context : context)
+    (expr : Model.Expr.t)
+    : Model.Expr.t =
+  let rec name_free_variables_at_depth
+      (depth : int)
+      (expr : Model.Expr.t)
+      : Model.Expr.t =
+    let under_binder = name_free_variables_at_depth (depth + 1) in
+    let here = name_free_variables_at_depth depth in
+    match expr with
+    | Var { de_bruijn } when de_bruijn >= depth ->
+      let ident = List.nth context.variables_in_scope (de_bruijn - depth) in
+      In_context { ident }
+    | Apply { func; arg } -> Apply { func = here func; arg = here arg }
+    | Assign a -> Assign { a with value = here a.value }
+    | Field f -> Field { f with within = here f.within }
+    | For f ->
+      For
+        { f with
+          start = here f.start
+        ; stop = here f.stop
+        ; body = under_binder f.body
+        }
+    | Function f -> Function { f with body = under_binder f.body }
+    | Let_binding { bound; body } ->
+      Let_binding
+        { bound = { bound with value = here bound.value }
+        ; body = under_binder body
+        }
+    | Let_rec { bindings; body } ->
+      let inside =
+        name_free_variables_at_depth (depth + List.length bindings)
+      in
+      let bindings =
+        List.map
+          (fun (bound : Model.Expr.bound) ->
+             { bound with value = inside bound.value })
+          bindings
+      in
+      Let_rec { bindings; body = inside body }
+    | Mutable_let { bound; body } ->
+      Mutable_let
+        { bound = { bound with value = here bound.value }
+        ; body = under_binder body
+        }
+    | Prove_me_safe p -> Prove_me_safe { p with expr = here p.expr }
+    | Scalar_operation op ->
+      let op : Model.Expr.Scalar_operation.t =
+        match op with
+        | Cast c -> Cast { c with arg = here c.arg }
+        | Unary u -> Unary { u with arg = here u.arg }
+        | Float_unary u -> Float_unary { u with arg = here u.arg }
+        | Binary b -> Binary { b with lhs = here b.lhs; rhs = here b.rhs }
+        | Float_binary b ->
+          Float_binary { b with lhs = here b.lhs; rhs = here b.rhs }
+      in
+      Scalar_operation op
+    | Send s ->
+      Send
+        { s with
+          method_ = here s.method_
+        ; obj = here s.obj
+        ; args = List.map here s.args
+        }
+    | Static_catch { body; parameters; handler } ->
+      Static_catch
+        { body = here body
+        ; parameters
+        ; handler =
+            name_free_variables_at_depth (depth + List.length parameters)
+              handler
+        }
+    | Static_raise r -> Static_raise { r with args = List.map here r.args }
+    | String_switch { scrutinee; cases; default } ->
+      let case (c : Model.Expr.string_switch_case) =
+        { c with body_if_string_matched = here c.body_if_string_matched }
+      in
+      String_switch
+        { scrutinee = here scrutinee
+        ; cases = List.map case cases
+        ; default = Option.map here default
+        }
+    | Switch s ->
+      let case (c : Model.Expr.switch_case) =
+        { c with body_if_matched = here c.body_if_matched }
+      in
+      Switch
+        { s with
+          scrutinee = here s.scrutinee
+        ; consts = List.map case s.consts
+        ; blocks = List.map case s.blocks
+        ; failaction = Option.map here s.failaction
+        }
+    | Try_with t ->
+      Try_with { t with body = here t.body; handler = under_binder t.handler }
+    | While { condition; body } ->
+      While { condition = here condition; body = here body }
+    (* Mutable binders are never lifted, and constant values are closed. *)
+    | Arbitrary | In_context _ | Mutable_var _ | Predef_exception _
+    | Primitive _ | Stuck | Value _ | Var _ -> expr
+  in
+  match context.variables_in_scope with
+  | [] -> expr
+  | _ :: _ -> name_free_variables_at_depth 0 expr
+
 let walk
     ({ expression; signature; dependencies } : To_model.implementation)
     : Model.Focus.collected =
   let all_live_preconditions_by_name = Misc.Stdlib.String.Tbl.create 0 in
   let all_obligations = Misc.Stdlib.String.Tbl.create 0 in
   let add_obligation
-      ~(context : string Lazy.t option)
+      ~(context : context)
       (name : string)
       (expr : Model.Expr.t)
       (semantic_type : Model.Type.t)
       : string =
-    let parent = Option.map Lazy.force context in
+    let parent = Option.map Lazy.force context.parent in
     let item = Model.Focus.Semantic_type_obligation { expr; semantic_type } in
     dedup_name_and_add name Model.Focus.{ parent; item } all_obligations
   in
   let extend_context
-      ~(context : string Lazy.t option)
+      ~(context : context)
       (precondition : unit -> Model.Focus.precondition)
-      : string Lazy.t option =
-    Some
-      (lazy
-         (let parent = Option.map Lazy.force context in
-          let item = precondition () in
-          dedup_name_and_add
-            (shallow_name_of_precondition item)
-            Model.Focus.{ parent; item }
-            all_live_preconditions_by_name))
+      : context =
+    let name = lazy (
+      let parent = Option.map Lazy.force context.parent in
+      let item = precondition () in
+      dedup_name_and_add
+        (shallow_name_of_precondition item)
+        Model.Focus.{ parent; item }
+        all_live_preconditions_by_name)
+    in
+    { context with parent = Some name }
   in
   let bind
-      ~(context : string Lazy.t option)
+      ~(context : context)
       ({ ident; type_or_unknown; _ } : Model.Expr.binder)
       definition
-      : string Lazy.t option =
-    extend_context ~context (fun () ->
-      match type_or_unknown with
-      | Some semantic_type -> Bind { ident; semantic_type; definition }
-      | None ->
-        raise (Error.Message ("Missing type for binding " ^ Ident.name ident)))
+      : context =
+    let extended =
+      extend_context ~context (fun () ->
+        match type_or_unknown with
+        | Some semantic_type ->
+          let definition = name_free_variables ~context definition in
+          Bind { ident; semantic_type; definition }
+        | None ->
+          raise
+            (Error.Message ("Missing type for binding " ^ Ident.name ident)))
+    in
+    { extended with variables_in_scope = ident :: context.variables_in_scope }
   in
   let context =
     List.fold_right
@@ -248,10 +366,10 @@ let walk
              ; definition = Arbitrary
              }))
       dependencies
-      None
+      { parent = None; variables_in_scope = [] }
   in
   let rec visit_expr
-      ~(context : string Lazy.t option)
+      ~(context : context)
       : Model.Expr.t -> unit = begin function
     | Apply { func; arg } ->
       visit_expr ~context func;
@@ -264,6 +382,7 @@ let walk
       visit_expr ~context value;
       visit_expr ~context:(bind ~context binder value) body
     | Prove_me_safe { expr; semantic_type } ->
+      let expr = name_free_variables ~context expr in
       let name = shallow_name_of_expr expr in
       add_obligation ~context name expr semantic_type
       |> ignore
