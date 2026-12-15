@@ -82,29 +82,6 @@ let simplify_make_block ~original_prim ~(block_kind : P.Block_kind.t)
     in
     SPR.create original_term ~try_reify:true dacc
 
-(* The kind of the elements that a [Make_array] may be given, for an array kind
-   whose elements have kind [element_kind]. Null is added to every class of
-   values in which some value is not a tagged integer: not to the class of
-   tagged integers, nor to the class that no value is in. This keeps what
-   [Make_array] did before an array kind had a class: an array of tagged
-   integers was invalid if one of its elements was null, and every other array
-   of values could hold null.
-
-   No array kind that [Lambda] gives has a class without null, other than the
-   class of tagged integers, so today only fexpr reaches the case that adds
-   null. *)
-let element_kind_of_made_array (element_kind : K.With_subkind.t) =
-  match K.With_subkind.kind element_kind with
-  | Value ->
-    if
-      Scannable.Class.is_tagged_int
-        (K.With_subkind.scannable_class element_kind)
-    then element_kind
-    else
-      K.With_subkind.of_value_subkind
-        { (K.With_subkind.value_subkind element_kind) with null = true }
-  | Naked_number _ | Region | Rec_info -> element_kind
-
 let simplify_make_array (array_kind : P.Array_kind.t)
     ~(mutable_or_immutable : Mutability.t) alloc_mode dacc ~original_term dbg
     ~args_with_tys ~result_var =
@@ -122,7 +99,7 @@ let simplify_make_array (array_kind : P.Array_kind.t)
        types of the array members, it must be obtained from the array kind
        annotations that came via [Lambda]. *)
     match P.Array_kind.element_kinds array_kind with
-    | [kind] -> Some (element_kind_of_made_array kind)
+    | [kind] -> Some (Simplify_common.element_kind_of_made_array kind)
     | _ :: _ -> None
     | [] ->
       Misc.fatal_errorf

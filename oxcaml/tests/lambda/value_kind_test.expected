@@ -53,7 +53,7 @@ int64
 int_array
   -dlambda:  value<intarray>
   function:  (function {nlocal = 0} x[value<intarray>] : intarray x)
-  Flambda 2: 𝕍=Immediate_array
+  Flambda 2: 𝕍=Value_array(tagged_int)
 
 float_array
   -dlambda:  value<floatarray>

@@ -69,8 +69,7 @@ let rec subkind (k : Flambda_kind.With_subkind.Non_null_value_subkind.t) :
   | Variant { non_consts } ->
     variant_subkind Target_ocaml_int.Set.empty non_consts
   | Float_array -> Float_array
-  | Immediate_array -> Immediate_array
-  | Value_array -> Value_array
+  | Value_array cls -> Value_array cls
   | Generic_array -> Generic_array
   | Float_block { num_fields } -> Float_block { num_fields }
   | Unboxed_float32_array -> Unboxed_float32_array

@@ -622,7 +622,8 @@ meet of float arrays and arrays of values:
     (Val! (Variant (tagged_imms ⊤)))) (alloc_mode Heap)))
 meet of arrays of values and float arrays:
   (Val!
-   (Mutable_array (element_kind 𝕍=Value_array) (length
+   (Mutable_array (element_kind
+    𝕍=Value_array(tagged_int|null|ooh_block|heap_block)) (length
     (Val! (Variant (tagged_imms ⊤)))) (alloc_mode Heap)))
 meet of a kind with no values and one element: Bottom
 meet of a kind with no values and one element of unknown kind: Bottom
@@ -652,7 +653,8 @@ meet of float arrays and arrays of values:
     (Val! (Variant (tagged_imms ⊤)))) (alloc_mode Heap)))
 meet of arrays of values and float arrays:
   (Val!
-   (Mutable_array (element_kind 𝕍=Value_array) (length
+   (Mutable_array (element_kind
+    𝕍=Value_array(tagged_int|null|ooh_block|heap_block)) (length
     (Val! (Variant (tagged_imms ⊤)))) (alloc_mode Heap)))
 meet of a kind with no values and one element: Bottom
 meet of a kind with no values and one element of unknown kind: Bottom

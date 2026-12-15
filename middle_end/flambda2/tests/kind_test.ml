@@ -142,9 +142,11 @@ let () =
         (K.create (Float_block { num_fields = 2 }) nullable)
         No_tagged_ints
         (block (Float_block { num_fields = 2 }));
-      subkind_is "an array has no tagged integers"
-        (K.create Value_array nullable)
-        No_tagged_ints (block Value_array);
+      (let elements = K.scannable_class (value Nullable) in
+       subkind_is "an array has no tagged integers"
+         (K.create (Value_array elements) nullable)
+         No_tagged_ints
+         (block (Value_array elements)));
       (let shapes : K.Non_null_value_subkind.t list =
          [ Boxed_float32;
            Boxed_float;
@@ -156,7 +158,7 @@ let () =
            Boxed_vec512;
            Boxed_mask;
            Float_array;
-           Immediate_array;
+           Value_array (K.scannable_class tagged_integer);
            Generic_array;
            Unboxed_float32_array;
            Untagged_int_array;
@@ -332,7 +334,8 @@ let table_kinds =
     't', K.boxed_int32;
     'u', K.float_block ~num_fields:2;
     'v', K.float_array;
-    'w', K.immediate_array;
+    (* An array of tagged integers. *)
+    'w', K.create (Value_array (K.scannable_class tagged_integer)) Non_nullable;
     'x', K.value_array;
     'y', K.generic_array;
     'z', K.create Unboxed_float32_array Non_nullable;
@@ -726,12 +729,27 @@ let shapes_are_incomparable kind1 kind2 =
   | Some shape1, Some shape2 -> incomparable shape1 shape2
   | None, (None | Some _) | Some _, None -> false
 
+(* The class of the elements, if the blocks of a kind are known to be arrays of
+   values. *)
+let class_of_array_of_values kind =
+  match K.kind kind with
+  | Naked_number _ | Region | Rec_info -> None
+  | Value -> (
+    match[@warning "-fragile-match"] (K.value_subkind kind).blocks with
+    | Blocks { shape = Some (Value_array cls); location = _ } -> Some cls
+    | _ -> None)
+
 (* The case in which [K.meet] keeps the block shape of its first argument: both
    kinds have blocks of known shapes, neither shape may be used as the other,
-   and the blocks of the two kinds have a meet. They have one if their locations
-   overlap and [K.meet] does not find the shapes disjoint. *)
+   the shapes are not both arrays of values, and the blocks of the two kinds
+   have a meet. They have one if their locations overlap and [K.meet] does not
+   find the shapes disjoint. The meet of two arrays of values is the array of
+   the values that are of both classes, which may be used as either array. *)
 let meet_keeps_first_shape kind1 kind2 =
   shapes_are_incomparable kind1 kind2
+  && (match class_of_array_of_values kind1, class_of_array_of_values kind2 with
+    | Some _, Some _ -> false
+    | None, (None | Some _) | Some _, None -> true)
   &&
   match blocks_of_known_shape kind1, blocks_of_known_shape kind2 with
   | Some blocks1, Some blocks2 -> Option.is_some (K.meet blocks1 blocks2)
@@ -760,6 +778,9 @@ let any_block = class_kind ~ooh_block:true ~heap_block:true ()
 
 let any_block_or_null =
   class_kind ~null:true ~ooh_block:true ~heap_block:true ()
+
+(* An array of values of the class of the given kind. *)
+let array_of kind = K.create (Value_array (K.scannable_class kind)) Non_nullable
 
 let () =
   check "null is not a tagged integer" (incomparable null_only tagged_integer);
@@ -864,7 +885,9 @@ let () =
          }
      in
      let float_arrays = blocks Heap Float_array in
-     let arrays_of_values = blocks Ooh Value_array in
+     let arrays_of_values =
+       blocks Ooh (Value_array (K.scannable_class (value Nullable)))
+     in
      incomparable float_arrays arrays_of_values
      && (not (meet_keeps_first_shape float_arrays arrays_of_values))
      && meet_is float_arrays arrays_of_values (Some null_only)
@@ -938,6 +961,46 @@ let () =
     failwith "meet of block shapes")
 
 let () =
+  check "an array of tagged integers may be used as an array of a larger class"
+    (K.compatible (array_of tagged_integer)
+       ~when_used_at:(array_of tagged_integer_or_null));
+  check "an array of a class may not be used as an array of a smaller class"
+    (not
+       (K.compatible
+          (array_of tagged_integer_or_null)
+          ~when_used_at:(array_of tagged_integer)));
+  check "an array of values of any class may be used as an array of any values"
+    (K.compatible
+       (array_of tagged_integer_or_ooh_block)
+       ~when_used_at:K.value_array);
+  check "an array of values may be used as a generic array"
+    (K.compatible (array_of tagged_integer) ~when_used_at:K.generic_array);
+  check "a generic array may not be used as an array of values"
+    (not (K.compatible K.generic_array ~when_used_at:K.value_array));
+  check "arrays of classes that overlap are incomparable"
+    (incomparable
+       (array_of tagged_integer_or_ooh_block)
+       (array_of tagged_integer_or_heap_block));
+  check "arrays of classes that overlap meet at an array of what they share"
+    (meet_is
+       (array_of tagged_integer_or_ooh_block)
+       (array_of tagged_integer_or_heap_block)
+       (Some (array_of tagged_integer)));
+  check "the empty array is an array of each of two classes that share no value"
+    (meet_is (array_of null_only) (array_of tagged_integer)
+       (Some (array_of bottom)));
+  check "an array of values that is a generic array is that array of values"
+    (meet_is (array_of tagged_integer) K.generic_array
+       (Some (array_of tagged_integer)));
+  check "the join of arrays of values is an array of the join of the classes"
+    (join_is (array_of null_only) (array_of tagged_integer)
+       (Some (array_of tagged_integer_or_null)));
+  check "the join of an array of values and a generic array is a generic array"
+    (join_is (array_of tagged_integer) K.generic_array (Some K.generic_array));
+  check "an array of values is not a tagged integer"
+    (meet_is (array_of tagged_integer) tagged_integer None)
+
+let () =
   let kinds =
     [ bottom;
       null_only;
@@ -961,6 +1024,11 @@ let () =
       K.float_block ~num_fields:3;
       K.float_array;
       K.value_array;
+      array_of bottom;
+      array_of tagged_integer;
+      array_of tagged_integer_or_null;
+      array_of tagged_integer_or_ooh_block;
+      array_of tagged_integer_or_heap_block;
       K.generic_array;
       K.any_non_null_value;
       K.any_value ]
@@ -1011,6 +1079,36 @@ let () =
               match shape_kind meet, shape_kind kind1 with
               | Some shape, Some shape1 -> same_values shape shape1
               | None, (None | Some _) | Some _, None -> false));
+          (match
+             class_of_array_of_values kind1, class_of_array_of_values kind2
+           with
+          | Some cls1, Some cls2 ->
+            check
+              "the meet of two arrays of values is below both and is the array \
+               of the values that are of both classes"
+              []
+              (match meet with
+              | None -> false
+              | Some meet -> (
+                K.compatible meet ~when_used_at:kind1
+                && K.compatible meet ~when_used_at:kind2
+                &&
+                match class_of_array_of_values meet with
+                | Some cls ->
+                  Scannable.Class.equal cls (Scannable.Class.glb cls1 cls2)
+                | None -> false));
+            check
+              "the join of two arrays of values is the array of the values \
+               that are of either class"
+              []
+              (match K.join kind1 kind2 with
+              | None -> false
+              | Some join -> (
+                match class_of_array_of_values join with
+                | Some cls ->
+                  Scannable.Class.equal cls (Scannable.Class.lub cls1 cls2)
+                | None -> false))
+          | None, (None | Some _) | Some _, None -> ());
           List.iter
             (fun kind3 ->
               if

@@ -86,3 +86,23 @@
   ocamloptcomp ocamlfrontend
   flambda2_cmx flambda2_identifiers flambda2_nominal flambda2_simplify_shared
   flambda2_terms flambda2_to_cmm))
+
+(rule
+ (target fexpr_errors.output)
+ (deps fexpr_errors.exe)
+ (action
+  (with-stderr-to
+   %{target}
+   (run %{deps}))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff fexpr_errors.expected fexpr_errors.output)))
+
+(executable
+ (name fexpr_errors)
+ (modes native)
+ (instrumentation (backend bisect_ppx))
+ (modules fexpr_errors)
+ (libraries ocamloptcomp ocamlfrontend flambda2_parser))

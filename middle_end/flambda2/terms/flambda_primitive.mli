@@ -182,8 +182,7 @@ end
 
 module Duplicate_array_kind : sig
   type t =
-    | Tagged_ints
-    | Values
+    | Values of Scannable.Class.t
     | Naked_floats of { length : Target_ocaml_int.t option }
     | Naked_float32s of { length : Target_ocaml_int.t option }
     | Naked_ints of { length : Target_ocaml_int.t option }
@@ -201,8 +200,15 @@ module Duplicate_array_kind : sig
 
   val compare : t -> t -> int
 
-  (** The kind of the elements that the copy may hold. An array of [Values] may
-      be given any value, whatever the array that it is a copy of holds. *)
+  (** The kind of the elements of the copy, as [t] declares it. For [Values cls]
+      it is the kind of class [cls], which may be larger than the class that the
+      elements of the array that is copied are known to be in: the copy is
+      mutable and may be given any value of the class.
+
+      As for a [Make_array], an element of the array that is copied, and so of
+      the copy, may also be null if some value of [cls] is not a tagged integer.
+      The result does not have that null: Simplify adds it, with
+      [Simplify_common.element_kind_of_made_array]. *)
   val element_kind : t -> Flambda_kind.With_subkind.t
 end
 
