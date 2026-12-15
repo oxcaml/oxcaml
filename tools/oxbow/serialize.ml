@@ -648,6 +648,7 @@ and primitive : Model.Expr.Primitive.t -> Json.t = function
     Json.int index |> tag "mutableField"
   | Not -> Json.String "not"
   | Obj_dup -> Json.String "objDup"
+  | Obj_magic -> Json.String "objMagic"
   | Offset_ref { delta } -> Json.int delta |> tag "offsetRef"
   | Perform -> Json.String "perform"
   | Physical_equality -> Json.String "physicalEquality"

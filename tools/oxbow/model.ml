@@ -202,6 +202,7 @@ module rec Expr : sig
           }
       | Not
       | Obj_dup
+      | Obj_magic
       | Offset_ref of
           { delta : int
           }

@@ -41,6 +41,7 @@ let shallow_name_of_primitive : Model.Expr.Primitive.t -> string = function
   | Make_lazy_block _ -> "make_lazy_block"
   | Not -> "not"
   | Obj_dup -> "copy_object"
+  | Obj_magic -> "obj_magic"
   | Offset_ref _ -> "offset_ref"
   | Perform -> "perform"
   | Physical_equality -> "physically_equal"

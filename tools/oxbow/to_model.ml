@@ -891,6 +891,7 @@ and primitive (context : context) (args : Lambda.lambda list)
   | Pthread_self_id -> primitive Thread_self_id
   | Ppoll -> primitive Poll
   | Pobj_dup -> primitive Obj_dup
+  | Pobj_magic _ -> primitive Obj_magic
   | Pwith_stack -> primitive With_stack
   | Pwith_stack_preemptible -> primitive With_stack_preemptible
   | Pperform -> primitive Perform
@@ -940,7 +941,7 @@ and primitive (context : context) (args : Lambda.lambda list)
   | Pbytes_set_64 { unsafe; index_kind = Ptagged_int_index; boxed } ->
     store Bytes ~bits:64 ~argument:(boxed_int64 boxed) ~unsafe
   | Parray_to_iarray | Parray_of_iarray
-  | Pobj_magic _ | Popaque _ | Pbytes_to_string | Pbytes_of_string ->
+  | Popaque _ | Pbytes_to_string | Pbytes_of_string ->
     begin match args with
     | [arg] -> lambda context arg
     | [] | _ :: _ :: _ ->
