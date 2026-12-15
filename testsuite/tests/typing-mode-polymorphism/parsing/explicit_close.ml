@@ -34,7 +34,7 @@ module M_explicit_close : Explicit_close
 let test_explicit_close () =
   use_portable (M_explicit_close.k 42); ()
 [%%expect{|
-val test_explicit_close : unit @ 'n -> unit @ 'm = <fun>
+val test_explicit_close : unit @ 'm -> unit @ 'n = <fun>
 |}]
 
 module type Explicit_close_local_hide = sig
@@ -55,7 +55,7 @@ module M_explicit_close_local_hide : Explicit_close_local_hide
 let test_explicit_close_local_hide () =
   use_portable (M_explicit_close_local_hide.k 42); ()
 [%%expect{|
-val test_explicit_close_local_hide : unit @ 'n -> unit @ 'm = <fun>
+val test_explicit_close_local_hide : unit @ 'm -> unit @ 'n = <fun>
 |}]
 
 module type Explicit_close_hide = sig
@@ -109,7 +109,7 @@ module M_explicit_close_global : Explicit_close_global
 let test_explicit_close_global () =
   use_portable (M_explicit_close_global.k 42); ()
 [%%expect{|
-val test_explicit_close_global : unit @ 'n -> unit @ 'm = <fun>
+val test_explicit_close_global : unit @ 'm -> unit @ 'n = <fun>
 |}]
 
 module type Explicit_close_global_no_modality = sig
@@ -132,7 +132,7 @@ module M_explicit_close_global_no_modality :
 let test_explicit_close_global_no_modality () =
   use_portable (M_explicit_close_global_no_modality.k 42); ()
 [%%expect{|
-val test_explicit_close_global_no_modality : unit @ 'n -> unit @ 'm = <fun>
+val test_explicit_close_global_no_modality : unit @ 'm -> unit @ 'n = <fun>
 |}]
 
 module type Explicit_close_global_modality = sig
@@ -154,7 +154,7 @@ module M_explicit_close_global_modality : Explicit_close_global_modality
 let test_explicit_close_global_modality () =
   use_portable (M_explicit_close_global_modality.k 42); ()
 [%%expect{|
-val test_explicit_close_global_modality : unit @ 'n -> unit @ 'm = <fun>
+val test_explicit_close_global_modality : unit @ 'm -> unit @ 'n = <fun>
 |}]
 
 module type Implicit_close_global_modality = sig
@@ -176,7 +176,7 @@ module M_implicit_close_global_modality : Implicit_close_global_modality
 let test_implicit_close_global_modality () =
   use_portable (M_implicit_close_global_modality.k 42); ()
 [%%expect{|
-val test_implicit_close_global_modality : unit @ 'n -> unit @ 'm = <fun>
+val test_implicit_close_global_modality : unit @ 'm -> unit @ 'n = <fun>
 |}]
 
 module type Implicit_close_global_hide = sig
@@ -225,7 +225,7 @@ module M_explicit_close_unique_hide : Explicit_close_unique_hide
 let test_explicit_close_unique_hide () =
   use_portable (M_explicit_close_unique_hide.k 42); ()
 [%%expect{|
-val test_explicit_close_unique_hide : unit @ 'n -> unit @ 'm = <fun>
+val test_explicit_close_unique_hide : unit @ 'm -> unit @ 'n = <fun>
 |}]
 
 module type Explicit_close_unique = sig
@@ -257,10 +257,10 @@ Error: Signature mismatch:
          val k : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
        is not included in
          val k : 'a @ [< 'm & global unique] -> 'b @ 'n -> 'a @ [> 'm]
-       The type "'a @ [< 'm > past('o)] -> 'b @ [> past('n)] -> 'a @ [> 'm]"
+       The type "'a @ [< 'm > past('n)] -> 'b @ [> past('o)] -> 'a @ [> 'm]"
        is not compatible with the type
-         "'a @ [< 'p & past('o) & global unique] ->
-         'b @ [< past('n)] -> 'a @ [> 'p]"
+         "'a @ [< 'p & past('n) & global unique] ->
+         'b @ [< past('o)] -> 'a @ [> 'p]"
        The return mode was expected to be "many" but is "once"
 |}]
 
@@ -271,5 +271,5 @@ val k : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm] = <fun>
 
 let test_k () = use_portable (k 42); ()
 [%%expect{|
-val test_k : unit @ 'n -> unit @ 'm = <fun>
+val test_k : unit @ 'm -> unit @ 'n = <fun>
 |}]
