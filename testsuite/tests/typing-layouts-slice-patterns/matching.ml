@@ -427,6 +427,22 @@ let () =
   print_endline (columns (Slice.of_array [||]) (Slice.of_array [| 2; 3 |]));
   print_endline (columns (Slice.of_array [| 1 |]) (Slice.of_array [| 2 |]))
 
+(* A slice of a length that no case matches raises [Match_failure] *)
+let[@warning "-8"] only_one = function [&| x |] -> x
+
+let () =
+  match only_one (Slice.of_array [| 1; 2 |]) with
+  | x -> Printf.printf "%d\n" x
+  | exception Match_failure _ -> print_endline "Match_failure"
+
+(* The type of a slice can be abbreviated *)
+type 'a abbrev = 'a slice
+
+let first_of_abbrev (s : int abbrev) =
+  match s with [&| x; _ |] -> string_of_int x | _ -> "other"
+
+let () = print_endline (first_of_abbrev (Slice.of_array [| 1; 2 |]))
+
 (********************)
 (* Mutable elements *)
 
