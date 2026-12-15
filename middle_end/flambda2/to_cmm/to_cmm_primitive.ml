@@ -279,6 +279,8 @@ let array_length ~dbg arr (kind : P.Array_kind.t) =
   | Unboxed_product
       ( [Naked_vec128s; Naked_vec128s]
       | [Naked_vec128s; Naked_vec128s; Naked_vec128s; Naked_vec128s] ) ->
+    (* As described below, [Array_length] in [Flambda_primitive] is a
+       unarized-array-length operation for unboxed products. *)
     C.unboxed_vec128_array_length arr dbg
   | Naked_vec256s -> C.unboxed_vec256_array_length arr dbg
   | Naked_vec512s -> C.unboxed_vec512_array_length arr dbg
