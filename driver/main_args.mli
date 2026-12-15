@@ -183,6 +183,7 @@ module type Compiler_options = sig
   val _dprofile_level : int -> unit
   val _dgranularity : string -> unit
   val _dprofile_output : string -> unit
+  val _dprofile_action_trace : unit -> unit
   val _dump_into_file : unit -> unit
   val _dump_into_csv : unit -> unit
   val _dump_dir : string -> unit

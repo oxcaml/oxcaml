@@ -540,3 +540,23 @@ end
 module Self_simplified_self :
   sig val f : 'a @ local -> ('a @ local -> unit) -> unit end
 |}]
+
+module Weak_mode_at_application = struct
+  let mk () = fun (x : string) (y : int) -> y
+  let h = mk ()
+  module F (X : sig end) = struct let f = h end
+  module M = F (struct end)
+  let force (s @ local) = h s 0
+end
+[%%expect{|
+module Weak_mode_at_application :
+  sig
+    val mk : unit @ 'm -> string @ 'n -> int @ 'o -> int @ 'p
+    val h : string @ local -> int -> int @ [> dynamic]
+    module F :
+      functor (X : sig end) ->
+        sig val f : string @ local -> int -> int @ [> dynamic] end
+    module M : sig val f : string @ local -> int -> int @ [> dynamic] end
+    val force : string @ [> local] -> int @ [> dynamic]
+  end
+|}]

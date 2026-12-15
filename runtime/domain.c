@@ -1372,8 +1372,13 @@ static void* domain_thread_func(void* v)
 #endif
 
   domain_create(caml_params->init_minor_heap_wsz, p->parent->state);
-  if (domain_self)
+  if (domain_self) {
     domain_self->tid = pthread_self();
+    /* To work around https://sourceware.org/bugzilla/show_bug.cgi?id=19951
+       (races between detach and thread exit can crash on glibc), the detach of
+       a newly spawned domain is done by the child rather than the parent. */
+    pthread_detach(pthread_self());
+  }
 
   /* this domain is now part of the STW participant set */
   p->newdom = domain_self;
@@ -1497,17 +1502,15 @@ CAMLprim value caml_domain_spawn(value callback, value term_sync)
   caml_plat_unlock(&p.lock);
   caml_leave_blocking_section();
 
-  if (p.status == Dom_started) {
-    /* successfully created a domain.
-       p.ml_values is now owned by that domain */
-    pthread_detach(th);
-  } else {
+  if (p.status != Dom_started) {
     CAMLassert (p.status == Dom_failed);
     /* failed */
     pthread_join(th, 0);
     free_domain_ml_values(p.ml_values);
     caml_failwith("failed to allocate domain");
   }
+  /* successfully created a domain, whose thread has detached itself.
+     p.ml_values is now owned by that domain */
   caml_plat_mutex_free(&p.lock);
   caml_plat_cond_free(&p.cond);
 

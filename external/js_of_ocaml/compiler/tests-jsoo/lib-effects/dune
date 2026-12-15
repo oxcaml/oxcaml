@@ -31,7 +31,7 @@
    deep_state
    test_finalise))
  (preprocess
-  (pps ppx_expect_light)))
+  (pps ppx_expect_light -no-check)))
 
 (tests
  (build_if
@@ -78,7 +78,7 @@
  (libraries js_of_ocaml)
  (modes js)
  (preprocess
-  (pps ppx_js_internal)))
+  (pps ppx_js_internal -no-check)))
 
 ; Effects performed where no handler can be reached must raise
 ; Effect.Unhandled; a handler installed inside assume_no_perform works.

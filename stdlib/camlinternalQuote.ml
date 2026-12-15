@@ -1085,6 +1085,11 @@ module Ast = struct
     | UnboxedInt32 of int32
     | UnboxedInt64 of int64
     | UnboxedNativeint of nativeint
+    | UntaggedUint8 of int
+    | UntaggedUint16 of int
+    | UnboxedUint32 of int32
+    | UnboxedUint64 of int64
+    | UnboxedUnativeint of nativeint
 
   type rec_flag =
     | Nonrecursive
@@ -1420,6 +1425,15 @@ module Ast = struct
     | UnboxedInt32 n -> pp fmt "%a" hash_prefix (Format.sprintf "%ldl" n)
     | UnboxedInt64 n -> pp fmt "%a" hash_prefix (Format.sprintf "%LdL" n)
     | UnboxedNativeint n -> pp fmt "%a" hash_prefix (Format.sprintf "%ndn" n)
+    (* CR metaprogramming: This is broken because type-directed disambiguation
+       is needed for unsigned literals, but expected types are not passed to
+       quotes. Adding a type annotation like [: uint8_u] is not sufficient
+       because types can be shadowed. Array literals also have this issue. *)
+    | UntaggedUint8 n -> pp fmt "%d" (n land 0xff)
+    | UntaggedUint16 n -> pp fmt "%d" (n land 0xffff)
+    | UnboxedUint32 n -> pp fmt "%lu" n
+    | UnboxedUint64 n -> pp fmt "%Lu" n
+    | UnboxedUnativeint n -> pp fmt "%nu" n
 
   and print_bool fmt = function
     | false -> pp fmt "false"
@@ -1457,7 +1471,9 @@ module Ast = struct
     | UnboxedInt32 n -> n < 0l
     | UnboxedInt64 n -> n < 0L
     | UnboxedNativeint n -> n < 0n
-    | Char _ | UntaggedChar _ | String _ -> false
+    | Char _ | UntaggedChar _ | String _ | UntaggedUint8 _ | UntaggedUint16 _
+    | UnboxedUint32 _ | UnboxedUint64 _ | UnboxedUnativeint _ ->
+      false
 
   and hash_prefix fmt s =
     if s.[0] = '-'
@@ -2090,6 +2106,16 @@ module Constant = struct
   let unboxed_int64 i = Ast.UnboxedInt64 i
 
   let unboxed_nativeint i = Ast.UnboxedNativeint i
+
+  let untagged_uint8 i = Ast.UntaggedUint8 i
+
+  let untagged_uint16 i = Ast.UntaggedUint16 i
+
+  let unboxed_uint32 i = Ast.UnboxedUint32 i
+
+  let unboxed_uint64 i = Ast.UnboxedUint64 i
+
+  let unboxed_unativeint i = Ast.UnboxedUnativeint i
 end
 
 module Binding_error = struct

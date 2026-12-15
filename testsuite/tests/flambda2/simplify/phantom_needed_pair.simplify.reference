@@ -8,7 +8,6 @@ let code inline(never) loopify(never) size(3) newer_version_of(produce_0)
   goto ret (int_add)
 in
 let $produce_1 = closure produce_0_1 @produce &toplevel in
-let phantom produce = $produce_1 in
 let code loopify(never) size(13) newer_version_of(test_1)
       test_1_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -29,6 +28,7 @@ let code loopify(never) size(13) newer_version_of(test_1)
            goto ret (int_add))
 in
 let $test_2 = closure test_1_1 @test &toplevel in
-let phantom test = $test_2 in
 let $. = Block 0 ($produce_1, $test_2) in
+let phantom produce = $produce_1 in
+let phantom test = $test_2 in
 goto ret ($.)

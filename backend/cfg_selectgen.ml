@@ -498,7 +498,8 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         let src, dst = two_args () in
         let dst_size : Cmm.memory_chunk =
           match size with
-          | Word | Sixtyfour -> Word_int
+          | Word_int | Sixtyfour -> Word_int
+          | Word_val -> Word_val
           | Thirtytwo -> Thirtytwo_signed
         in
         let addr, eloc = Target.select_addressing dst_size dst in
@@ -507,7 +508,8 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         let compare_with, set_to, dst = three_args () in
         let dst_size : Cmm.memory_chunk =
           match size with
-          | Word | Sixtyfour -> Word_int
+          | Word_int | Sixtyfour -> Word_int
+          | Word_val -> Word_val
           | Thirtytwo -> Thirtytwo_signed
         in
         let addr, eloc = Target.select_addressing dst_size dst in

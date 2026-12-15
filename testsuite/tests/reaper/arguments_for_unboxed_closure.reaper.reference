@@ -3,11 +3,26 @@ let code id_2 deleted in
 let code unused_3 deleted in
 let code u_4 deleted in
 let code f_0 deleted in
+let code loopify(never) size(9)
+      g_1_1 (g_into_my_closure_field_x, h : val)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let x = g_into_my_closure_field_x in
+  apply &my_alloc_region h (poison.val.reaper_unused_argument) -> k
+    where k (apply_result : imm tagged) =
+      let int_add = %int_barith.add (x, apply_result) in
+      goto ret (int_add)
+in
 let code inline(never) loopify(never) size(1)
       id_2_1 (z) my_closure &my_alloc_region my_depth =
   goto ret (z)
 in
 let $id_2 = closure id_2_1 @`id` &toplevel in
+let code inline(never) loopify(never) size(1) newer_version_of(unused_3)
+      unused_3_1 (param) my_closure &my_alloc_region my_depth : imm tagged =
+  goto ret (0)
+in
+let $unused_3 = closure unused_3_1 @unused &toplevel in
 let code inline(never) loopify(never) size(7)
       u_4_1
         (u_into_my_closure_field_g_field_x, u_into_my_closure_field_g_field_y)
@@ -19,21 +34,6 @@ let code inline(never) loopify(never) size(7)
   let y = g_into_g_field_y in
   apply direct(id_2_1 &my_alloc_region) inlining_state(depth(1))
     $id_2 (y) -> k
-    where k (apply_result : imm tagged) =
-      let int_add = %int_barith.add (x, apply_result) in
-      goto ret (int_add)
-in
-let code inline(never) loopify(never) size(1) newer_version_of(unused_3)
-      unused_3_1 (param) my_closure &my_alloc_region my_depth : imm tagged =
-  goto ret (0)
-in
-let $unused_3 = closure unused_3_1 @unused &toplevel in
-let code loopify(never) size(9)
-      g_1_1 (g_into_my_closure_field_x, h : val)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
-  let x = g_into_my_closure_field_x in
-  apply &my_alloc_region h (poison.val.reaper_unused_argument) -> k
     where k (apply_result : imm tagged) =
       let int_add = %int_barith.add (x, apply_result) in
       goto ret (int_add)

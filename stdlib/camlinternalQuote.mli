@@ -121,6 +121,16 @@ module Constant : sig
   val unboxed_int64 : int64 -> t
 
   val unboxed_nativeint : nativeint -> t
+
+  val untagged_uint8 : int -> t
+
+  val untagged_uint16 : int -> t
+
+  val unboxed_uint32 : int32 -> t
+
+  val unboxed_uint64 : int64 -> t
+
+  val unboxed_unativeint : nativeint -> t
 end
 
 module Identifier : sig

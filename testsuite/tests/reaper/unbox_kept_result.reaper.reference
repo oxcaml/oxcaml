@@ -14,51 +14,49 @@ let code inline(never) loopify(never) size(8)
   goto ret (Pmakeblock)
 in
 let $make_1 = closure make_0_1 @make &toplevel in
-(let w = %opaque (0) in
- (let untagged = %untag_imm (w) in
-  let $`fn[unbox_kept_result.ml:16,46--50]_2` =
-    closure `fn[unbox_kept_result.ml:16,46--50]_1`
-      @`fn[unbox_kept_result.ml:16,46--50]` &toplevel
-  in
-  switch untagged
-    | 0 -> k2
-    | 1 -> k1 ($`fn[unbox_kept_result.ml:16,46--50]_2`))
-   where k2 =
-     apply direct(make_0_1 &toplevel)
-       ($make_1 : _ -> [ 0 of val * val ]) (1) -> k1
-   where k1 (g : val) =
-     ((let untagged = %untag_imm (w) in
-       switch untagged
-         | 0 -> k2
-         | 1 -> k3)
-        where k3 =
-          apply &toplevel g (3) -> k1
-        where k2 =
-          (apply direct(make_0_1 &toplevel)
-             ($make_1 : _ -> [ 0 of val * val ]) (10) -> k2
-             where k2 (apply_result : [ 0 of imm tagged * imm tagged ]) =
-               let Pfield = %block_load.[`0`] (apply_result) in
-               goto k1 (Pfield))
-        where k1 (staticcatch_result : imm tagged) =
-          let stdout =
-            %project_value_slot.[print_int].[stdout]
-              ($Stdlib.camlStdlib__print_int_45_96)
-          in
-          (apply ccall &toplevel inlining_state(depth(20))
-             ($`*extern*`.caml_format_int : val * val -> val)
-               ($Stdlib.camlStdlib__immstring_19, staticcatch_result)
-               -> k1
-             where k1 (apply_result : val) =
-               let prim = %string_length (apply_result) in
-               let Pstringlength = %tag_imm (prim) in
-               (apply ccall &toplevel inlining_state(depth(20))
-                  ($`*extern*`.caml_ml_output : val * val * val * val -> val)
-                    (stdout, apply_result, 0, Pstringlength)
-                    -> k2
-                  where k2 (function_return) =
-                    goto k1
-                  where k1 =
-                    goto k))))
-  where k =
-    let $. = Block 0 () in
-    goto ret ($.)
+let $`fn[unbox_kept_result.ml:16,46--50]_2` =
+  closure `fn[unbox_kept_result.ml:16,46--50]_1`
+    @`fn[unbox_kept_result.ml:16,46--50]` &toplevel
+in
+let $. = Block 0 () in
+let w = %opaque (0) in
+(let untagged = %untag_imm (w) in
+ switch untagged
+   | 0 -> k1
+   | 1 -> k ($`fn[unbox_kept_result.ml:16,46--50]_2`))
+  where k1 =
+    apply direct(make_0_1 &toplevel)
+      ($make_1 : _ -> [ 0 of val * val ]) (1) -> k
+  where k (g : val) =
+    ((let untagged = %untag_imm (w) in
+      switch untagged
+        | 0 -> k1
+        | 1 -> k2)
+       where k2 =
+         apply &toplevel g (3) -> k
+       where k1 =
+         (apply direct(make_0_1 &toplevel)
+            ($make_1 : _ -> [ 0 of val * val ]) (10) -> k1
+            where k1 (apply_result : [ 0 of imm tagged * imm tagged ]) =
+              let Pfield = %block_load.[`0`] (apply_result) in
+              goto k (Pfield))
+       where k (staticcatch_result : imm tagged) =
+         let stdout =
+           %project_value_slot.[print_int].[stdout]
+             ($Stdlib.camlStdlib__print_int_45_96)
+         in
+         (apply ccall &toplevel inlining_state(depth(20))
+            ($`*extern*`.caml_format_int : val * val -> val)
+              ($Stdlib.camlStdlib__immstring_19, staticcatch_result)
+              -> k
+            where k (apply_result : val) =
+              let prim = %string_length (apply_result) in
+              let Pstringlength = %tag_imm (prim) in
+              (apply ccall &toplevel inlining_state(depth(20))
+                 ($`*extern*`.caml_ml_output : val * val * val * val -> val)
+                   (stdout, apply_result, 0, Pstringlength)
+                   -> k1
+                 where k1 (function_return) =
+                   goto k
+                 where k =
+                   goto ret ($.))))

@@ -2514,7 +2514,7 @@ let bigstring_get_alignment ba idx align dbg =
         ( Cand,
           [ Cconst_int (align - 1, dbg);
             Cop
-              ( Creinterpret_cast Int_of_pointer,
+              ( Creinterpret_cast Int64_of_pointer,
                 [Cop (Cadd_pointer, [ba_data; idx], dbg)],
                 dbg ) ],
           dbg ))
@@ -5390,13 +5390,13 @@ let int32_as_float32 = unary (Creinterpret_cast Float32_of_int32)
 let float32_as_int32 ~dbg x =
   sign_extend ~bits:32 ~dbg (unary (Creinterpret_cast Int32_of_float32) ~dbg x)
 
-let int_of_float = unary (Cstatic_cast (Int_of_float Float64))
+let int64_of_float = unary (Cstatic_cast (Int64_of_float Float64))
 
-let float_of_int = unary (Cstatic_cast (Float_of_int Float64))
+let float_of_int64 = unary (Cstatic_cast (Float_of_int64 Float64))
 
-let int_of_float32 = unary (Cstatic_cast (Int_of_float Float32))
+let int64_of_float32 = unary (Cstatic_cast (Int64_of_float Float32))
 
-let float32_of_int = unary (Cstatic_cast (Float_of_int Float32))
+let float32_of_int64 = unary (Cstatic_cast (Float_of_int64 Float32))
 
 let float32_of_float = unary (Cstatic_cast Float32_of_float)
 
@@ -6356,7 +6356,7 @@ module Scalar_type = struct
         Misc.fatal_errorf "static_cast: casting %a to float is not implemented"
           Integral.print src
       else
-        unary (Cstatic_cast (Float_of_int dst)) ~dbg
+        unary (Cstatic_cast (Float_of_int64 dst)) ~dbg
           (Integral.static_cast exp ~dbg ~src ~dst:float_of_int_arg)
     | Float src, Integral dst -> (
       match Integral.signedness dst with
@@ -6368,7 +6368,7 @@ module Scalar_type = struct
            the rounded value doesn't fit in the integral type. We can't promote
            since nativeint is already the largest integral type supported
            here. *)
-        let exp = unary (Cstatic_cast (Int_of_float src)) exp ~dbg in
+        let exp = unary (Cstatic_cast (Int64_of_float src)) exp ~dbg in
         let src = Integral.nativeint in
         (* assert that nativeint is indeed the largest integer width *)
         assert (Integral.can_cast_without_losing_information ~src:dst ~dst:src);
@@ -6475,7 +6475,7 @@ let atomic_exchange ~dbg (imm_or_ptr : Lambda.immediate_or_pointer) ~mode block
     offset ~new_value =
   match imm_or_ptr with
   | Immediate ->
-    let op = Catomic { op = Exchange; size = Word } in
+    let op = Catomic { op = Exchange; size = Word_int } in
     if Proc.operation_supported op
     then Cop (op, [new_value; atomic_address block offset dbg], dbg)
     else atomic_exchange_extcall ~dbg ~mode block offset ~new_value
@@ -6483,7 +6483,7 @@ let atomic_exchange ~dbg (imm_or_ptr : Lambda.immediate_or_pointer) ~mode block
 
 let atomic_arith ~dbg ~op ~untag ~ext_name block offset i =
   let i = if untag then decr_int i dbg else i in
-  let op = Catomic { op; size = Word } in
+  let op = Catomic { op; size = Word_int } in
   if Proc.operation_supported op
   then
     (* input is a tagged integer *)
@@ -6552,7 +6552,7 @@ let atomic_compare_and_set ~dbg (imm_or_ptr : Lambda.immediate_or_pointer) ~mode
     block offset ~old_value ~new_value =
   match imm_or_ptr with
   | Immediate ->
-    let op = Catomic { op = Compare_set; size = Word } in
+    let op = Catomic { op = Compare_set; size = Word_int } in
     if Proc.operation_supported op
     then
       (* Use a bind to ensure [tag_int] gets optimised. *)
@@ -6581,11 +6581,17 @@ let atomic_compare_exchange_extcall ~dbg ~mode block offset ~old_value
       [block; atomic_field_index_for_extcall offset dbg; old_value; new_value],
       dbg )
 
-let atomic_compare_exchange ~dbg (imm_or_ptr : Lambda.immediate_or_pointer)
-    ~mode block offset ~old_value ~new_value =
-  match imm_or_ptr with
+let atomic_compare_exchange ~dbg ~(atomic_kind : Lambda.immediate_or_pointer)
+    ~(args_kind : Lambda.immediate_or_pointer) ~mode block offset ~old_value
+    ~new_value =
+  match args_kind with
   | Immediate ->
-    let op = Catomic { op = Compare_exchange; size = Word } in
+    (* No write barrier is needed, but a failed comparison returns the contents
+       of the atomic, which need not be immediate. *)
+    let size : atomic_bitwidth =
+      match atomic_kind with Immediate -> Word_int | Pointer -> Word_val
+    in
+    let op = Catomic { op = Compare_exchange; size } in
     if Proc.operation_supported op
     then Cop (op, [old_value; new_value; atomic_address block offset dbg], dbg)
     else

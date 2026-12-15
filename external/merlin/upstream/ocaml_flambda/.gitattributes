@@ -26,7 +26,6 @@ parsing/parse.mli merlin-exclude
 
 typing/cmt2annot.ml* merlin-exclude
 
-utils/action_trace.ml* merlin-exclude
 utils/arg_helper.ml* merlin-exclude
 utils/arrayset.ml* merlin-exclude
 utils/binutils.ml* merlin-exclude
@@ -39,8 +38,6 @@ utils/debug.ml* merlin-exclude
 utils/domainstate.ml*.c merlin-exclude
 utils/doubly_linked_list.ml* merlin-exclude
 utils/file_sections.ml* merlin-exclude
-utils/json.ml merlin-exclude
-utils/json.mli merlin-exclude
 utils/linkage_name.ml* merlin-exclude
 utils/lru.ml* merlin-exclude
 utils/opt_fuel.ml* merlin-exclude

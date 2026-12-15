@@ -322,6 +322,8 @@ let prepare_code ~env ~res ~code_id code =
       let params =
         List.init (Bound_parameters.cardinal bound_params) (fun _ ->
             Jsir.Var.fresh ())
+        |> To_jsir_target.with_void_placeholders (Code0.params_arity code)
+             ~placeholder:Jsir.Var.fresh
       in
       let res, addr = To_jsir_result.reserve_address res in
       let closure = Jsir.Var.fresh () in
@@ -337,9 +339,7 @@ let prepare_code ~env ~res ~code_id code =
         && Value_slot.Set.is_empty
              (Name_occurrences.value_slots_in_normal_projections free_names)
       in
-      let hint =
-        To_jsir_shared.closure_hint (Code0.code_metadata code) ~params
-      in
+      let hint = To_jsir_shared.closure_hint (Code0.code_metadata code) in
       (* As for bytecode, the location of a closure is the end of its
          function. *)
       let loc =
@@ -411,10 +411,18 @@ let code ~env ~res ~translate_body ~code_id code =
       let res = To_jsir_result.new_block_with_addr_exn res ~addr ~params:[] in
       let res = To_jsir_result.add_event_exn res (Code0.dbg code) ~pos:`Start in
       let params_fvar =
-        Bound_parameters.to_list bound_params |> List.map Bound_parameter.var
+        Bound_parameters.to_list bound_params
+        |> List.map (fun param -> Some (Bound_parameter.var param))
+        |> To_jsir_target.with_void_placeholders (Code0.params_arity code)
+             ~placeholder:(fun () -> None)
       in
       let env_with_params =
-        List.fold_left2 To_jsir_env.add_var env params_fvar params_jvar
+        List.fold_left2
+          (fun env param_fvar param_jvar ->
+            match param_fvar with
+            | Some param_fvar -> To_jsir_env.add_var env param_fvar param_jvar
+            | None -> env)
+          env params_fvar params_jvar
       in
       let env_with_params =
         To_jsir_env.set_my_closure env_with_params my_closure closure
