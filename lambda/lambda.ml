@@ -746,6 +746,10 @@ let fatal_error_unevaluated_splice_var ident =
     "Splice variable %a should have been evaluated"
     Layout_ident.print ident
 
+let tagged_int_or_null_class =
+  Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:true
+    ~may_be_ooh_block:false ~may_be_heap_block:false
+
 let generic_value =
   { raw_kind = Pgenval;
     nullable = Nullable;

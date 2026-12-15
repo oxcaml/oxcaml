@@ -3328,11 +3328,8 @@ let close_functions acc external_env ~current_alloc_region ~current_region
             | Some var -> Variable.name var
           in
           let is_always_immediate =
-            match[@ocaml.warning "-4"]
-              Flambda_kind.With_subkind.non_null_value_subkind kind
-            with
-            | Tagged_immediate -> true
-            | _ -> false
+            (* Null is stored like a tagged integer: the slot is not scanned. *)
+            Flambda_kind.With_subkind.is_tagged_int_or_null kind
           in
           Ident.Map.add id
             (Value_slot.create compilation_unit ~name ~is_always_immediate

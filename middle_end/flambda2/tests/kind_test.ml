@@ -107,11 +107,8 @@ let () =
       let null =
         match nullable with Nullable -> true | Non_nullable -> false
       in
-      (* [must_be_gc_scannable] does not read the subkind yet. It takes a
-         variant for a possible pointer, also when its [non_consts] is empty. *)
-      let subkind_is ?(scanned_without_a_block = false) name kind
-          (tagged_ints : _ Scannable.tagged_ints) (blocks : _ Scannable.blocks)
-          =
+      let subkind_is name kind (tagged_ints : _ Scannable.tagged_ints)
+          (blocks : _ Scannable.blocks) =
         let expected : K.Value_subkind.t = { null; tagged_ints; blocks } in
         check name
           (Flambda_kind.equal (K.kind kind) Flambda_kind.value
@@ -119,9 +116,7 @@ let () =
           && K.nullable kind = nullable
           && Bool.equal
                (K.must_be_gc_scannable kind)
-               (scanned_without_a_block
-               || Scannable.Class.may_be_heap_block
-                    (Scannable.to_class expected))
+               (Scannable.Class.may_be_heap_block (Scannable.to_class expected))
           && Scannable.Class.equal (K.scannable_class kind)
                (Scannable.to_class expected))
       in
@@ -185,8 +180,7 @@ let () =
         (K.variant ~consts ~non_consts nullable)
         (Tagged_ints consts)
         (block (Variant { non_consts }));
-      subkind_is ~scanned_without_a_block:true
-        "a variant with only constant constructors"
+      subkind_is "a variant with only constant constructors"
         (K.variant ~consts ~non_consts:no_tags nullable)
         (Tagged_ints consts) No_blocks;
       subkind_is
@@ -194,7 +188,7 @@ let () =
         (K.variant ~consts:no_ints ~non_consts nullable)
         No_tagged_ints
         (block (Variant { non_consts }));
-      subkind_is ~scanned_without_a_block:true "a variant with no constructors"
+      subkind_is "a variant with no constructors"
         (K.variant ~consts:no_ints ~non_consts:no_tags nullable)
         No_tagged_ints No_blocks;
       (* Only the tags are looked at. With the field kind that has no value, no
@@ -229,7 +223,27 @@ let () =
   check "value_subkind refuses a kind that is not a value"
     (refused (fun () -> K.value_subkind K.naked_float));
   check "scannable_class refuses a kind that is not a value"
-    (refused (fun () -> K.scannable_class K.naked_float))
+    (refused (fun () -> K.scannable_class K.naked_float));
+  check "a tagged integer is a tagged integer or null"
+    (K.is_tagged_int_or_null tagged_integer);
+  check "a tagged integer or null is a tagged integer or null"
+    (K.is_tagged_int_or_null tagged_integer_or_null);
+  check "a value that may be a block that the GC does not manage is not"
+    (not (K.is_tagged_int_or_null (gc_ignorable_value Nullable)));
+  check "a value that may be any block is not"
+    (not (K.is_tagged_int_or_null (value Non_nullable)));
+  check "a variant with only constant constructors is a tagged integer or null"
+    (List.for_all
+       (fun nullable ->
+         K.is_tagged_int_or_null
+           (K.variant ~consts:(ints [0; 1]) ~non_consts:no_tags nullable))
+       [K.Nullable.Nullable; K.Nullable.Non_nullable]);
+  check "the kind of Lambda.layout_bool is a tagged integer or null"
+    (K.is_tagged_int_or_null
+       (K.from_lambda_values_and_unboxed_numbers_only Lambda.layout_bool
+          ~machine_width:Sixty_four));
+  check "a kind that is not a value is not a tagged integer or null"
+    (not (K.is_tagged_int_or_null K.naked_float))
 
 (* [compatible]. Each kind has a letter. The row of a kind has one character for
    each kind, in the order of the letters: [y] if [compatible] answers [true]

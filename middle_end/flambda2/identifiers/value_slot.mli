@@ -30,4 +30,6 @@ val create :
 
 val kind : t -> Flambda_kind.t
 
+(** Whether every value that the slot holds is a tagged integer or null, so that
+    the GC need not scan the slot. *)
 val is_always_immediate : t -> bool
