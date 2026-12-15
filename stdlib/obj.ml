@@ -32,7 +32,9 @@ external magic_portable : ('a[@local_opt]) -> ('a[@local_opt]) @ portable @@ por
 external magic_uncontended : ('a[@local_opt]) @ contended -> ('a[@local_opt]) @@ portable = "%identity"
 external magic_unique : ('a[@local_opt]) -> ('a[@local_opt]) @ unique @@ portable = "%identity"
 external magic_many : ('a[@local_opt]) @ once -> ('a[@local_opt]) @@ portable = "%identity"
-external magic_at_unique : ('a[@local_opt]) @ unique -> ('b[@local_opt]) @ unique @@ portable= "%identity"
+external magic_at_unique :
+  ('a[@local_opt]) @ unique -> ('b[@local_opt]) @ unique @@ portable
+  = "%obj_magic"
 external is_int : t @ contended -> bool @@ portable = "%obj_is_int"
 let [@inline always] is_block a = not (is_int a)
 external tag : t @ contended -> int @@ portable = "caml_obj_tag" [@@noalloc]

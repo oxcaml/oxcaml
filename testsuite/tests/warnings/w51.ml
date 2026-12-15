@@ -78,3 +78,25 @@ Warning 47 [attribute-payload]: illegal payload for attribute "tailcall".
 
 val test : 'a -> 'b = <fun>
 |}]
+
+(* A call under [Obj.magic_at_unique] is not in tail position for this warning,
+   as a call under [Obj.magic]. *)
+let relay (f : unit -> int) : int = Obj.magic_at_unique ((f [@tailcall]) ());;
+[%%expect{|
+Line 1, characters 56-76:
+1 | let relay (f : unit -> int) : int = Obj.magic_at_unique ((f [@tailcall]) ());;
+                                                            ^^^^^^^^^^^^^^^^^^^^
+Warning 51 [wrong-tailcall-expectation]: expected tailcall
+
+val relay : (unit -> int) -> int = <fun>
+|}]
+
+let relay (f : unit -> int) : int = Obj.magic ((f [@tailcall]) ());;
+[%%expect{|
+Line 1, characters 46-66:
+1 | let relay (f : unit -> int) : int = Obj.magic ((f [@tailcall]) ());;
+                                                  ^^^^^^^^^^^^^^^^^^^^
+Warning 51 [wrong-tailcall-expectation]: expected tailcall
+
+val relay : (unit -> int) -> int = <fun>
+|}]

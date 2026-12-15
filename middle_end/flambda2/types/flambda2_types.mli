@@ -823,7 +823,12 @@ val meet_is_flat_float_array : Typing_env.t -> t -> bool meet_shortcut
 val meet_is_non_empty_naked_number_array :
   Flambda_kind.Naked_number_kind.t -> Typing_env.t -> t -> unit meet_shortcut
 
-val prove_is_immediates_array : Typing_env.t -> t -> unit proof_of_property
+(** Checks that it is an array of values, which a flat float array is not. The
+    result is a class that all the elements of the array are in. If the element
+    kind in the type is [Bottom], as it is for the empty array, the array has no
+    element, and the class is the one that no value is in. *)
+val meet_is_array_of_values :
+  Typing_env.t -> t -> Scannable.Class.t meet_shortcut
 
 val meet_is_immutable_array :
   Typing_env.t ->

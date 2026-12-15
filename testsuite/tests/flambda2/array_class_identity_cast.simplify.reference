@@ -1,0 +1,72 @@
+let $string_0 = "index out of bounds" in
+let $block_1 = Block 0 ($`*predef*`.caml_exn_Invalid_argument, $string_0) in
+let code store_0 deleted in
+let code load_1 deleted in
+let code store_magic_2 deleted in
+let code load_magic_3 deleted in
+let code loopify(never) size(19) newer_version_of(store_0)
+      store_0_1 (a : imm array, s : val)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  (let prim = %array_length (a) in
+   let prim_1 = %int_comp.unsigned.lt (0, prim) in
+   switch prim_1
+     | 0 -> k
+     | 1 -> k1)
+    where k1 =
+      let Parraysets = %array_set.tagged_int (a, 0, s) in
+      goto ret (0)
+    where k =
+      goto exn pop(regular exn) ($block_1)
+in
+let $store_2 = closure store_0_1 @store &toplevel in
+let code loopify(never) size(19) newer_version_of(load_1)
+      load_1_1 (a : imm array) my_closure &my_alloc_region my_depth : val =
+  (let prim = %array_length (a) in
+   let prim_1 = %int_comp.unsigned.lt (0, prim) in
+   switch prim_1
+     | 0 -> k
+     | 1 -> k1)
+    where k1 =
+      let Parrayrefs = %array_load.tagged_int.mut (a, 0) in
+      goto ret (Parrayrefs)
+    where k =
+      goto exn pop(regular exn) ($block_1)
+in
+let $load_3 = closure load_1_1 @load &toplevel in
+let code loopify(never) size(22) newer_version_of(store_magic_2)
+      store_magic_2_1 (a : imm array, s : val)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let Pobj_magic = %opaque (a) in
+  (let prim = %array_length (Pobj_magic) in
+   let prim_1 = %int_comp.unsigned.lt (0, prim) in
+   switch prim_1
+     | 0 -> k
+     | 1 -> k1)
+    where k1 =
+      let Parraysets = %array_set (Pobj_magic, 0, s) in
+      goto ret (0)
+    where k =
+      goto exn pop(regular exn) ($block_1)
+in
+let $store_magic_4 = closure store_magic_2_1 @store_magic &toplevel in
+let code loopify(never) size(19) newer_version_of(load_magic_3)
+      load_magic_3_1 (a : imm array)
+        my_closure &my_alloc_region my_depth
+        : val =
+  let Pobj_magic = %opaque (a) in
+  (let prim = %array_length (Pobj_magic) in
+   let prim_1 = %int_comp.unsigned.lt (0, prim) in
+   switch prim_1
+     | 0 -> k
+     | 1 -> k1)
+    where k1 =
+      let Parrayrefs = %array_load.mut (Pobj_magic, 0) in
+      goto ret (Parrayrefs)
+    where k =
+      goto exn pop(regular exn) ($block_1)
+in
+let $load_magic_5 = closure load_magic_3_1 @load_magic &toplevel in
+let $. = Block 0 ($store_2, $load_3, $store_magic_4, $load_magic_5) in
+goto ret ($.)

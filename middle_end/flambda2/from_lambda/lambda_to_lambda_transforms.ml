@@ -1331,9 +1331,17 @@ let transform_primitive0 env (prim : L.primitive) args loc =
          ~kind:Lambda.layout_int)
   | (Psequand | Psequor), _ ->
     Misc.fatal_error "Psequand / Psequor must have exactly two arguments"
-  | ( (Pbytes_to_string | Pbytes_of_string | Parray_of_iarray | Parray_to_iarray),
-      [arg] ) ->
+  | (Pbytes_to_string | Pbytes_of_string | Parray_to_iarray), [arg] ->
     Transformed arg
+  | Parray_of_iarray, [arg] ->
+    (* An [iarray] is covariant in the type of its elements, so the mutable
+       array may be given elements that the array it is a view of was not made
+       to hold. Its accesses must not be specialized to the class of the
+       elements of that array, so Simplify is not told which array it is. Only
+       accesses through the mutable array are protected: [Parray_to_iarray]
+       above is erased, so an access through the [iarray] itself still uses the
+       class of the array that it is a view of. *)
+    Transformed (L.Lprim (Pobj_magic L.layout_any_value, [arg], loc))
   | Pignore, [arg] ->
     let result = L.Lconst (Const_base (Const_int 0)) in
     Transformed (L.Lsequence (arg, result))
