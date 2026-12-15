@@ -691,7 +691,7 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
   in
   let i = Scalar.integral in
   let f = Scalar.floating in
-  let int_layout = Pvalue { raw_kind = Pintval; nullable = Non_nullable } in
+  let int_layout = Lambda.layout_int in
   let get_arg_layouts () =
     List.map
       (fun (_, repr) -> Lambda.layout_of_extern_repr repr)
@@ -2450,7 +2450,8 @@ let lambda_of_atomic prim_name loc op (kind : atomic_kind) args =
           in
           let args = ptr :: ofs :: rest in
           Llet (
-            Strict, Pvalue { raw_kind = Pgenval; nullable = Non_nullable},
+            Strict,
+            Lambda.layout_any_non_null_value,
             varg, Lambda.debug_uid_none, loc_arg, Lprim (prim, args, loc))
       end
   | Idx_like (Ptr, _) ->

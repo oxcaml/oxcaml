@@ -1,0 +1,403 @@
+Kinds
+
+any
+  -dlambda:  ?
+  function:  (function {nlocal = 0} x? x)
+  Flambda 2: 𝕍?
+
+any_non_null
+  -dlambda:  *
+  function:  (function {nlocal = 0} x x)
+  Flambda 2: 𝕍
+
+int
+  -dlambda:  value<int>
+  function:  (function {nlocal = 0} x[value<int>] : int x)
+  Flambda 2: 𝕍=tagged_ℕ𝕚
+
+int_or_null
+  -dlambda:  value_or_null<int>
+  function:  (function {nlocal = 0} x[value_or_null<int>] : int x)
+  Flambda 2: 𝕍?=tagged_ℕ𝕚
+
+gc_ignorable
+  -dlambda:  value<gcignorable>
+  function:  (function {nlocal = 0} x[value<gcignorable>] : gcignorable x)
+  Flambda 2: 𝕍=gc_ignorable
+
+gc_ignorable_or_null
+  -dlambda:  value_or_null<gcignorable>
+  function:  (function {nlocal = 0} x[value_or_null<gcignorable>] : gcignorable or_null x)
+  Flambda 2: 𝕍?=gc_ignorable
+
+heap_block
+  -dlambda:  *
+  function:  (function {nlocal = 0} x x)
+  Flambda 2: 𝕍
+
+float
+  -dlambda:  value<float>
+  function:  (function {nlocal = 0} x[value<float>] : float x)
+  Flambda 2: 𝕍=boxed_ℕ𝕗
+
+float_or_null
+  -dlambda:  value_or_null<float>
+  function:  (function {nlocal = 0} x[value_or_null<float>] : float or_null x)
+  Flambda 2: 𝕍?=boxed_ℕ𝕗
+
+int64
+  -dlambda:  value<int64>
+  function:  (function {nlocal = 0} x[value<int64>] : int64 x)
+  Flambda 2: 𝕍=boxed_ℕ𝟞𝟜
+
+int_array
+  -dlambda:  value<intarray>
+  function:  (function {nlocal = 0} x[value<intarray>] : intarray x)
+  Flambda 2: 𝕍=Immediate_array
+
+float_array
+  -dlambda:  value<floatarray>
+  function:  (function {nlocal = 0} x[value<floatarray>] : floatarray x)
+  Flambda 2: 𝕍=Float_array
+
+bool
+  -dlambda:  value<(consts (0 1)) (non_consts ())>
+  function:  (function {nlocal = 0} x[value<(consts (0 1)) (non_consts ())>] : (consts (0 1)) (non_consts ()) x)
+  Flambda 2: 𝕍=Variant((consts ({ 0 1 })) (non_consts ({})))
+
+option
+  -dlambda:  value<(consts (0)) (non_consts ([0: ?]))>
+  function:  (function {nlocal = 0} x[value<(consts (0)) (non_consts ([0: ?]))>] : (consts (0)) (non_consts ([0: ?])) x)
+  Flambda 2: 𝕍=Variant((consts ({ 0 })) (non_consts ({(0 [𝕍?])})))
+
+option_or_null
+  -dlambda:  value_or_null<(consts (0)) (non_consts ([0: ?]))>
+  function:  (function {nlocal = 0} x[value_or_null<(consts (0)) (non_consts ([0: ?]))>] : (consts (0)) (non_consts ([0: ?])) x)
+  Flambda 2: 𝕍?=Variant((consts ({ 0 })) (non_consts ({(0 [𝕍?])})))
+
+pair
+  -dlambda:  value<(consts ()) (non_consts ([0: value<int>, ?]))>
+  function:  (function {nlocal = 0} x[value<(consts ()) (non_consts ([0: value<int>, ?]))>] : (consts ()) (non_consts ([0: value<int>, ?])) x)
+  Flambda 2: 𝕍=Variant((consts ({ })) (non_consts ({(0 [𝕍=tagged_ℕ𝕚 𝕍?])})))
+
+pair_of_non_null
+  -dlambda:  value<(consts ()) (non_consts ([0: value<int>, *]))>
+  function:  (function {nlocal = 0} x[value<(consts ()) (non_consts ([0: value<int>, *]))>] : (consts ()) (non_consts ([0: value<int>, *])) x)
+  Flambda 2: 𝕍=Variant((consts ({ })) (non_consts ({(0 [𝕍=tagged_ℕ𝕚 𝕍])})))
+
+triple
+  -dlambda:  value<(consts ()) (non_consts ([0: value<int>, ?, ?]))>
+  function:  (function {nlocal = 0} x[value<(consts ()) (non_consts ([0: value<int>, ?, ?]))>] : (consts ()) (non_consts ([0: value<int>, ?, ?])) x)
+  Flambda 2: 𝕍=Variant((consts ({ })) (non_consts ({(0 [𝕍=tagged_ℕ𝕚 𝕍? 𝕍?])})))
+
+float_pair
+  -dlambda:  value<(consts ()) (non_consts ([254: value<float>, value<float>]))>
+  function:  (function {nlocal = 0} x[value<(consts ()) (non_consts ([254: value<float>, value<float>]))>] : (consts ()) (non_consts ([254: value<float>, value<float>])) x)
+  Flambda 2: 𝕍=Float_block(2)
+
+float_triple
+  -dlambda:  value<(consts ()) (non_consts ([254: value<float>, value<float>, value<float>]))>
+  function:  (function {nlocal = 0} x[value<(consts ()) (non_consts ([254: value<float>, value<float>, value<float>]))>] : (consts ()) (non_consts ([254: value<float>, value<float>, value<float>])) x)
+  Flambda 2: 𝕍=Float_block(3)
+
+floats_of_unknown_length
+  -dlambda:  value<(consts ()) (non_consts ([254: ?]))>
+  function:  (function {nlocal = 0} x[value<(consts ()) (non_consts ([254: ?]))>] : (consts ()) (non_consts ([254: ?])) x)
+  Flambda 2: 𝕍
+
+constant_or_float_pair
+  -dlambda:  value<(consts (0)) (non_consts ([254: value<float>, value<float>]))>
+  function:  (function {nlocal = 0} x[value<(consts (0)) (non_consts ([254: value<float>, value<float>]))>] : (consts (0)) (non_consts ([254: value<float>, value<float>])) x)
+  Flambda 2: >> Fatal error: Non-scannable tag 254 in [Pvariant]
+
+a_b_c
+  -dlambda:  value<(consts (1 0)) (non_consts ([0: value<int>]))>
+  function:  (function {nlocal = 0} x[value<(consts (1 0)) (non_consts ([0: value<int>]))>] : (consts (1 0)) (non_consts ([0: value<int>])) x)
+  Flambda 2: 𝕍=Variant((consts ({ 0 1 })) (non_consts ({(0 [𝕍=tagged_ℕ𝕚])})))
+
+a_b_c_ascending
+  -dlambda:  value<(consts (0 1)) (non_consts ([0: value<int>]))>
+  function:  (function {nlocal = 0} x[value<(consts (0 1)) (non_consts ([0: value<int>]))>] : (consts (0 1)) (non_consts ([0: value<int>])) x)
+  Flambda 2: 𝕍=Variant((consts ({ 0 1 })) (non_consts ({(0 [𝕍=tagged_ℕ𝕚])})))
+
+a_b_c_or_null
+  -dlambda:  value_or_null<(consts (1 0)) (non_consts ([0: value<int>]))>
+  function:  (function {nlocal = 0} x[value_or_null<(consts (1 0)) (non_consts ([0: value<int>]))>] : (consts (1 0)) (non_consts ([0: value<int>])) x)
+  Flambda 2: 𝕍?=Variant((consts ({ 0 1 })) (non_consts ({(0 [𝕍=tagged_ℕ𝕚])})))
+
+d_e
+  -dlambda:  value<(consts ()) (non_consts ([1: value<int>, value<int>] [0: value<int>]))>
+  function:  (function {nlocal = 0} x[value<(consts ()) (non_consts ([1: value<int>, value<int>] [0: value<int>]))>] : (consts ()) (non_consts ([1: value<int>, value<int>] [0: value<int>])) x)
+  Flambda 2: 𝕍=Variant((consts ({ })) (non_consts ({(0 [𝕍=tagged_ℕ𝕚]) (1 [𝕍=tagged_ℕ𝕚 𝕍=tagged_ℕ𝕚])})))
+
+d_e_ascending
+  -dlambda:  value<(consts ()) (non_consts ([0: value<int>] [1: value<int>, value<int>]))>
+  function:  (function {nlocal = 0} x[value<(consts ()) (non_consts ([0: value<int>] [1: value<int>, value<int>]))>] : (consts ()) (non_consts ([0: value<int>] [1: value<int>, value<int>])) x)
+  Flambda 2: 𝕍=Variant((consts ({ })) (non_consts ({(0 [𝕍=tagged_ℕ𝕚]) (1 [𝕍=tagged_ℕ𝕚 𝕍=tagged_ℕ𝕚])})))
+
+c_d_e
+  -dlambda:  value<(consts (0)) (non_consts ([1: value<int>, value<int>] [0: value<int>]))>
+  function:  (function {nlocal = 0} x[value<(consts (0)) (non_consts ([1: value<int>, value<int>] [0: value<int>]))>] : (consts (0)) (non_consts ([1: value<int>, value<int>] [0: value<int>])) x)
+  Flambda 2: 𝕍=Variant((consts ({ 0 })) (non_consts ({(0 [𝕍=tagged_ℕ𝕚]) (1 [𝕍=tagged_ℕ𝕚 𝕍=tagged_ℕ𝕚])})))
+
+b_c_d_e
+  -dlambda:  value<(consts (1 0)) (non_consts ([1: value<int>, value<int>] [0: value<int>]))>
+  function:  (function {nlocal = 0} x[value<(consts (1 0)) (non_consts ([1: value<int>, value<int>] [0: value<int>]))>] : (consts (1 0)) (non_consts ([1: value<int>, value<int>] [0: value<int>])) x)
+  Flambda 2: 𝕍=Variant((consts ({ 0 1 })) (non_consts ({(0 [𝕍=tagged_ℕ𝕚]) (1 [𝕍=tagged_ℕ𝕚 𝕍=tagged_ℕ𝕚])})))
+
+d'_e
+  -dlambda:  value<(consts ()) (non_consts ([1: value<int>, value<int>] [0: value<float>]))>
+  function:  (function {nlocal = 0} x[value<(consts ()) (non_consts ([1: value<int>, value<int>] [0: value<float>]))>] : (consts ()) (non_consts ([1: value<int>, value<int>] [0: value<float>])) x)
+  Flambda 2: 𝕍=Variant((consts ({ })) (non_consts ({(0 [𝕍=boxed_ℕ𝕗]) (1 [𝕍=tagged_ℕ𝕚 𝕍=tagged_ℕ𝕚])})))
+
+f
+  -dlambda:  value<(consts ()) (non_consts ([1: value<int>]))>
+  function:  (function {nlocal = 0} x[value<(consts ()) (non_consts ([1: value<int>]))>] : (consts ()) (non_consts ([1: value<int>])) x)
+  Flambda 2: 𝕍=Variant((consts ({ })) (non_consts ({(1 [𝕍=tagged_ℕ𝕚])})))
+
+no_constructors
+  -dlambda:  value<(consts ()) (non_consts ())>
+  function:  (function {nlocal = 0} x[value<(consts ()) (non_consts ())>] : (consts ()) (non_consts ()) x)
+  Flambda 2: >> Fatal error: [Pvariant] with no constructors at all
+
+Equality and join
+
+int, int_or_null
+  equal: false
+  join, in either order: value_or_null<int>
+
+float, float_or_null
+  equal: false
+  join, in either order: value_or_null<float>
+
+option, option_or_null
+  equal: false
+  join, in either order: value_or_null<(consts (0)) (non_consts ([0: ?]))>
+
+int, gc_ignorable
+  equal: false
+  join, in either order: value<gcignorable>
+
+int, gc_ignorable_or_null
+  equal: false
+  join, in either order: value_or_null<gcignorable>
+
+gc_ignorable, any_non_null
+  equal: false
+  join, in either order: *
+
+gc_ignorable_or_null, any_non_null
+  equal: false
+  join, in either order: ?
+
+int, float
+  equal: false
+  join, in either order: *
+
+int_or_null, float
+  equal: false
+  join, in either order: ?
+
+gc_ignorable, int_array
+  equal: false
+  join, in either order: *
+
+int, bool
+  equal: false
+  join, in either order: *
+
+int, option
+  equal: false
+  join, in either order: *
+
+any_non_null, pair
+  equal: false
+  join, in either order: *
+
+float, int64
+  equal: false
+  join, in either order: *
+
+int_array, float_array
+  equal: false
+  join, in either order: *
+
+float, pair
+  equal: false
+  join, in either order: *
+
+float_or_null, int64
+  equal: false
+  join, in either order: ?
+
+bool, option
+  equal: false
+  join, in either order: value<(consts (0 1)) (non_consts ([0: ?]))>
+
+bool, pair
+  equal: false
+  join, in either order: value<(consts (0 1)) (non_consts ([0: value<int>, ?]))>
+
+option, pair
+  equal: false
+  join, in either order: value<(consts (0)) (non_consts ([0: ?]))>
+
+pair, triple
+  equal: false
+  join, in either order: value<(consts ()) (non_consts ([0: ?]))>
+
+pair, pair_of_non_null
+  equal: false
+  join, in either order: value<(consts ()) (non_consts ([0: value<int>, ?]))>
+
+d_e, d'_e
+  equal: false
+  join, in either order: value<(consts ()) (non_consts ([0: *] [1: value<int>, value<int>]))>
+
+d_e, f
+  equal: false
+  join, in either order: value<(consts ()) (non_consts ([0: value<int>] [1: ?]))>
+
+float_pair, float_pair
+  equal: true
+  join, in either order: value<(consts ()) (non_consts ([254: value<float>, value<float>]))>
+
+float_pair, float_triple
+  equal: false
+  join, in either order: value<(consts ()) (non_consts ([254: ?]))>
+
+float_pair, floats_of_unknown_length
+  equal: false
+  join, in either order: value<(consts ()) (non_consts ([254: ?]))>
+
+float_pair, bool
+  equal: false
+  join, in either order: *
+
+float_pair, option
+  equal: false
+  join, in either order: *
+
+float_pair, pair
+  equal: false
+  join, in either order: *
+
+float_pair, d_e
+  equal: false
+  join, in either order: *
+
+a_b_c, a_b_c
+  equal: true
+  join, in either order: value<(consts (1 0)) (non_consts ([0: value<int>]))>
+
+a_b_c, a_b_c_ascending
+  equal: true
+  join:          value<(consts (1 0)) (non_consts ([0: value<int>]))>
+  join, swapped: value<(consts (0 1)) (non_consts ([0: value<int>]))>
+
+a_b_c, a_b_c_or_null
+  equal: false
+  join, in either order: value_or_null<(consts (1 0)) (non_consts ([0: value<int>]))>
+
+a_b_c_ascending, a_b_c_or_null
+  equal: false
+  join:          value_or_null<(consts (0 1)) (non_consts ([0: value<int>]))>
+  join, swapped: value_or_null<(consts (1 0)) (non_consts ([0: value<int>]))>
+
+d_e, d_e
+  equal: true
+  join, in either order: value<(consts ()) (non_consts ([1: value<int>, value<int>] [0: value<int>]))>
+
+d_e, d_e_ascending
+  equal: true
+  join:          value<(consts ()) (non_consts ([1: value<int>, value<int>] [0: value<int>]))>
+  join, swapped: value<(consts ()) (non_consts ([0: value<int>] [1: value<int>, value<int>]))>
+
+bool, d_e
+  equal: false
+  join, in either order: value<(consts (0 1)) (non_consts ([0: value<int>] [1: value<int>, value<int>]))>
+
+a_b_c, d_e
+  equal: false
+  join, in either order: value<(consts (0 1)) (non_consts ([0: value<int>] [1: value<int>, value<int>]))>
+
+c_d_e, d_e
+  equal: false
+  join, in either order: value<(consts (0)) (non_consts ([0: value<int>] [1: value<int>, value<int>]))>
+
+c_d_e, b_c_d_e
+  equal: false
+  join, in either order: value<(consts (0 1)) (non_consts ([0: value<int>] [1: value<int>, value<int>]))>
+
+no_constructors, no_constructors
+  equal: true
+  join, in either order: value<(consts ()) (non_consts ())>
+
+no_constructors, int
+  equal: false
+  join, in either order: *
+
+no_constructors, bool
+  equal: false
+  join, in either order: value<(consts (0 1)) (non_consts ())>
+
+no_constructors, pair
+  equal: false
+  join, in either order: value<(consts ()) (non_consts ([0: value<int>, ?]))>
+
+no_constructors, option
+  equal: false
+  join, in either order: value<(consts (0)) (non_consts ([0: ?]))>
+
+no_constructors, a_b_c
+  equal: false
+  join, in either order: value<(consts (0 1)) (non_consts ([0: value<int>]))>
+
+no_constructors, float_pair
+  equal: false
+  join, in either order: value<(consts ()) (non_consts ([254: value<float>, value<float>]))>
+
+Joins that give up the fields of a constructor
+
+option, pair
+  the join has unknown fields, in either order: true
+
+pair, triple
+  the join has unknown fields, in either order: true
+
+Layout of a value stored through an index, by the externality of its type
+
+any
+  internal:   ?
+  external64: value_or_null<gcignorable>
+  external:   value_or_null<gcignorable>
+
+any_non_null
+  internal:   *
+  external64: value<gcignorable>
+  external:   value<gcignorable>
+
+int_or_null
+  internal:   value_or_null<int>
+  external64: value_or_null<int>
+  external:   value_or_null<int>
+
+gc_ignorable
+  internal:   value<gcignorable>
+  external64: value<gcignorable>
+  external:   value<gcignorable>
+
+float
+  internal:   value<float>
+  external64: value<float>
+  external:   value<float>
+
+float_or_null
+  internal:   value_or_null<float>
+  external64: value_or_null<float>
+  external:   value_or_null<float>
+
+option_or_null
+  internal:   value_or_null<(consts (0)) (non_consts ([0: ?]))>
+  external64: value_or_null<(consts (0)) (non_consts ([0: ?]))>
+  external:   value_or_null<(consts (0)) (non_consts ([0: ?]))>

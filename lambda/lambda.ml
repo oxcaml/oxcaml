@@ -749,6 +749,10 @@ let any_non_null_value_class =
   Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:false
     ~may_be_ooh_block:true ~may_be_heap_block:true
 
+let tagged_int_class =
+  Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:false
+    ~may_be_ooh_block:false ~may_be_heap_block:false
+
 let tagged_int_or_null_class =
   Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:true
     ~may_be_ooh_block:false ~may_be_heap_block:false
@@ -793,10 +797,16 @@ let scannable_class_of_value_kind { raw_kind; nullable } =
     ~may_be_null:(match nullable with Nullable -> true | Non_nullable -> false)
     ~may_be_ooh_block ~may_be_heap_block
 
-let generic_value =
-  { raw_kind = Pgenval;
-    nullable = Nullable;
-  }
+let generic_value = value_kind_of_scannable_class any_value_class
+
+(* Temporary: the bodies of [block_value_kind] and [variant_value_kind] build
+   the present [value_kind]. Replaced by "Represent Lambda.value_kind as a
+   Scannable.t". *)
+let block_value_kind shape : value_kind =
+  { raw_kind = shape; nullable = Non_nullable }
+
+let variant_value_kind ~consts ~non_consts : value_kind =
+  { raw_kind = Pvariant { consts; non_consts }; nullable = Non_nullable }
 
 let print_boxed_vector ppf t =
   match t with
@@ -1113,7 +1123,7 @@ let must_be_value layout =
   | Pvalue v -> v
   | Pbottom ->
       (* Here, we want to get the [value_kind] corresponding to
-         a [Pbottom] layout. Anything will do, we return [Pgenval]
+         a [Pbottom] layout. Anything will do, we return [generic_value]
          as a default. *)
       generic_value
   | _ -> Misc.fatal_error "Layout is not a value"
@@ -1598,7 +1608,7 @@ let const_unit = const_int 0
 let dummy_constant = tagged_immediate (0xBBBB / 2)
 
 let array_index_to_layout = function
-  | Ptagged_int_index -> Pvalue { raw_kind = Pintval; nullable = Non_nullable }
+  | Ptagged_int_index -> Pvalue (value_kind_of_scannable_class tagged_int_class)
   | Punboxed_or_untagged_integer_index Untagged_int ->
     Punboxed_or_untagged_integer Untagged_int
   | Punboxed_or_untagged_integer_index Untagged_int8 ->
@@ -1683,11 +1693,10 @@ let of_bool = function
   | false -> tagged_immediate 0
 
 (* CR vlaviron: review the following cases *)
-let non_null_value raw_kind =
-  Pvalue { raw_kind; nullable = Non_nullable }
-let nullable_value raw_kind =
-  Pvalue { raw_kind; nullable = Nullable }
+let non_null_value shape = Pvalue (block_value_kind shape)
 let layout_of_scannable_class cls = Pvalue (value_kind_of_scannable_class cls)
+let layout_any_non_null_value =
+  layout_of_scannable_class any_non_null_value_class
 
 let split_vectors =
   match Target_system.architecture () with
@@ -1696,35 +1705,35 @@ let split_vectors =
   | IA32 | ARM | POWER | Z | Riscv ->
     Misc.fatal_error "Only x86-64 and arm64 are supported"
 
-let layout_unit = non_null_value Pintval
-let layout_bool = non_null_value (Pvariant { consts = [0; 1]; non_consts = []})
+let layout_unit = layout_of_scannable_class tagged_int_class
+let layout_bool = Pvalue (variant_value_kind ~consts:[0; 1] ~non_consts:[])
 let layout_unboxed_unit = Pvoid
 let layout_void = Pvoid
-let layout_int = non_null_value Pintval
-let layout_int_or_null = nullable_value Pintval
-let layout_gc_ignorable_or_null = nullable_value Pgcignorableval
+let layout_int = layout_of_scannable_class tagged_int_class
+let layout_int_or_null = layout_of_scannable_class tagged_int_or_null_class
+let layout_gc_ignorable_or_null =
+  layout_of_scannable_class gc_ignorable_or_null_class
 let layout_array kind = non_null_value (Parrayval kind)
-let layout_block = non_null_value Pgenval
+let layout_block = layout_any_non_null_value
 let layout_list =
-  non_null_value
-    (Pvariant
-       { consts = [0];
-         non_consts =
-           [0,
-            Constructor_shape_uniform
-              [generic_value;
-               { generic_value with nullable = Non_nullable}]] })
-let layout_value_field = nullable_value Pgenval
-let layout_variant_arg = nullable_value Pgenval
-let layout_extensible_variant_constructor = non_null_value Pgenval
+  Pvalue
+    (variant_value_kind ~consts:[0]
+       ~non_consts:
+         [0,
+          Constructor_shape_uniform
+            [generic_value;
+             value_kind_of_scannable_class any_non_null_value_class]])
+let layout_value_field = Pvalue generic_value
+let layout_variant_arg = Pvalue generic_value
+let layout_extensible_variant_constructor = layout_any_non_null_value
 let layout_exception = layout_extensible_variant_constructor
-let layout_function = non_null_value Pgenval
-let layout_object = non_null_value Pgenval
-let layout_poly_variant = non_null_value Pgenval
-let layout_class = non_null_value Pgenval
-let layout_module = non_null_value Pgenval
-let layout_functor = non_null_value Pgenval
-let layout_template_env = non_null_value Pgenval
+let layout_function = layout_any_non_null_value
+let layout_object = layout_any_non_null_value
+let layout_poly_variant = layout_any_non_null_value
+let layout_class = layout_any_non_null_value
+let layout_module = layout_any_non_null_value
+let layout_functor = layout_any_non_null_value
+let layout_template_env = layout_any_non_null_value
 let layout_boxed_float f = non_null_value (Pboxedfloatval f)
 let layout_unboxed_float f = Punboxed_float f
 let layout_unboxed_nativeint = Punboxed_or_untagged_integer Unboxed_nativeint
@@ -1732,7 +1741,7 @@ let layout_unboxed_int64 = Punboxed_or_untagged_integer Unboxed_int64
 let layout_unboxed_int32 = Punboxed_or_untagged_integer Unboxed_int32
 let layout_unboxed_int16 = Punboxed_or_untagged_integer Untagged_int16
 let layout_unboxed_int8 = Punboxed_or_untagged_integer Untagged_int8
-let layout_string = non_null_value Pgenval
+let layout_string = layout_any_non_null_value
 let layout_unboxed_int ubi = Punboxed_or_untagged_integer ubi
 let layout_boxed_int bi = non_null_value (Pboxedintval bi)
 let layout_unboxed_mask =
@@ -1770,34 +1779,26 @@ let layout_tupled_vector v =
     | Boxed_vec256 -> [| Vec128; Vec128 |]
     | Boxed_vec512 -> [| Vec128; Vec128; Vec128; Vec128 |]
   in
-  Pvalue
-    { raw_kind =
-        Pvariant
-          { consts = []; non_consts = [0, Constructor_shape_mixed fields] };
-      nullable = Non_nullable
-    }
+  non_null_value
+    (Pvariant { consts = []; non_consts = [0, Constructor_shape_mixed fields] })
 
 let layout_tupled_mask =
-  Pvalue
-    { raw_kind =
-        Pvariant
-          { consts = [];
-            non_consts = [0, Constructor_shape_mixed [| Bits64 |]] };
-      nullable = Non_nullable
-    }
+  non_null_value
+    (Pvariant
+       { consts = []; non_consts = [0, Constructor_shape_mixed [| Bits64 |]] })
 
-let layout_predef_value = nullable_value Pgenval
+let layout_predef_value = Pvalue generic_value
 
-let layout_lazy = nullable_value Pgenval
-let layout_lazy_contents = nullable_value Pgenval
-let layout_any_value = nullable_value Pgenval
+let layout_lazy = Pvalue generic_value
+let layout_lazy_contents = Pvalue generic_value
+let layout_any_value = Pvalue generic_value
 let layout_letrec = layout_any_value
-let layout_instance_var = nullable_value Pgenval
-let layout_method = nullable_value Pgenval
-let layout_initializer = nullable_value Pgenval
-let layout_array_comprehension_element = nullable_value Pgenval
-let layout_list_comprehension_element = nullable_value Pgenval
-let layout_probe_arg = nullable_value Pgenval
+let layout_instance_var = Pvalue generic_value
+let layout_method = Pvalue generic_value
+let layout_initializer = Pvalue generic_value
+let layout_array_comprehension_element = Pvalue generic_value
+let layout_list_comprehension_element = Pvalue generic_value
+let layout_probe_arg = Pvalue generic_value
 let layout_block_idx = layout_unboxed_int64
 
 let layout_unboxed_product layouts = Punboxed_product layouts
@@ -3585,8 +3586,8 @@ let primitive_can_raise prim =
 
 let constant_layout: constant -> layout = function
   | Const_int _ | Const_int8 _ | Const_int16 _ | Const_char _ ->
-    non_null_value Pintval
-  | Const_string _ -> non_null_value Pgenval
+    layout_of_scannable_class tagged_int_class
+  | Const_string _ -> layout_any_non_null_value
   | Const_int32 _ -> non_null_value (Pboxedintval Boxed_int32)
   | Const_int64 _ -> non_null_value (Pboxedintval Boxed_int64)
   | Const_nativeint _ -> non_null_value (Pboxedintval Boxed_nativeint)
@@ -3609,10 +3610,10 @@ let constant_layout: constant -> layout = function
 let structured_constant_layout = function
   | Const_base const -> constant_layout const
   | Const_mixed_block _ | Const_block _ | Const_immstring _ ->
-    non_null_value Pgenval
+    layout_any_non_null_value
   | Const_float_array _ | Const_float_block _ ->
     non_null_value (Parrayval Pfloatarray)
-  | Const_null -> nullable_value Pgenval
+  | Const_null -> Pvalue generic_value
 
 let rec layout_of_const_sort (c : Jkind.Sort.Const.t) : layout =
   match c with

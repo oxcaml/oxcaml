@@ -852,7 +852,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
       let shape =
         (Shape
             [| Value (Typeopt.value_kind arg.exp_env arg.exp_loc arg.exp_type);
-               Value { raw_kind = Pintval; nullable = Non_nullable }
+               Value (value_kind_of_scannable_class tagged_int_class)
             |])
       in
       let arg_sort = Jkind.Sort.default_for_transl_and_get arg_sort in
@@ -2334,7 +2334,7 @@ and transl_curried_function ~scopes loc repr params body
             ~attr:function_attribute_disallowing_arity_fusion
             ~loc
         in
-        (* we return Pgenval (for a function) after the rightmost chunk *)
+        (* we return a function's layout after the rightmost chunk *)
         { body;
           return_layout = Lambda.layout_function;
           return_mode =

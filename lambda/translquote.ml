@@ -101,13 +101,7 @@ let triple ~loc (x, y, z) =
 (* Let-expressions *)
 
 let bind id def body =
-  Llet
-    ( Strict,
-      Pvalue { raw_kind = Pgenval; nullable = Non_nullable },
-      id,
-      debug_uid_none,
-      def,
-      body )
+  Llet (Strict, layout_any_non_null_value, id, debug_uid_none, def, body)
 
 (* Utility for loop/comprehension direction *)
 
@@ -234,7 +228,7 @@ end = struct
   let func_ ~loc _ id body =
     let param_from_name name =
       { name;
-        layout = Pvalue { raw_kind = Pgenval; nullable = Non_nullable };
+        layout = layout_any_non_null_value;
         debug_uid = debug_uid_none;
         attributes = { unbox_param = false };
         mode = alloc_heap
@@ -243,9 +237,8 @@ end = struct
     lfunction
       ~kind:(Curried { nlocal = 0 })
       ~params:[param_from_name id]
-      ~return:(Pvalue { raw_kind = Pgenval; nullable = Non_nullable })
-      ~attr:default_function_attribute ~body ~loc ~mode:alloc_heap
-      ~ret_mode:not_alloc_stack
+      ~return:layout_any_non_null_value ~attr:default_function_attribute ~body
+      ~loc ~mode:alloc_heap ~ret_mode:not_alloc_stack
 
   let func ~loc arg_sort body_lam id body =
     func_ ~loc arg_sort id (body_lam body)
@@ -365,8 +358,7 @@ let apply modname field loc args =
             code, so they can't yield *)
          ap_yielding = Unyielding;
          ap_loc = loc;
-         ap_result_layout =
-           Pvalue { raw_kind = Pgenval; nullable = Non_nullable };
+         ap_result_layout = layout_any_non_null_value;
          ap_region_close = Rc_normal;
          ap_mode = not_alloc_stack;
          ap_tailcall = Default_tailcall;
