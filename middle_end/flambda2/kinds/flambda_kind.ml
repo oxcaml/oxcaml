@@ -1070,6 +1070,152 @@ module With_subkind = struct
 
   let compatible = Non_null_value_subkind.compatible_full_kind
 
+  (* Whether no block has both shapes. A [false] answer says nothing. *)
+  let shapes_are_disjoint (subkind1 : Non_null_value_subkind.t)
+      (subkind2 : Non_null_value_subkind.t) =
+    (* Boxed numbers, float blocks and variants have different tags. A boxed
+       vector or mask has tag 0, like some variants and arrays:
+       [Lambda.layout_tupled_vector] describes a boxed vector as a variant. An
+       empty array has every array shape, a float array has the tag of a float
+       block, and little is known about arrays of unboxed numbers. So boxed
+       vectors are disjoint only from boxed numbers, float blocks and each
+       other, arrays of values or floats only from boxed numbers, and arrays of
+       unboxed numbers from nothing. *)
+    let group (subkind : Non_null_value_subkind.t) =
+      match subkind with
+      | Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
+      | Boxed_nativeint ->
+        `Boxed_number
+      | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask -> `Boxed_vector
+      | Variant _ -> `Variant
+      | Float_block _ -> `Float_block
+      | Float_array | Immediate_array | Value_array | Generic_array -> `Array
+      | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
+      | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
+      | Unboxed_nativeint_array | Unboxed_vec128_array | Unboxed_vec256_array
+      | Unboxed_vec512_array | Unboxed_mask_array | Unboxed_product_array ->
+        `Unboxed_array
+    in
+    match subkind1, subkind2 with
+    | Variant { non_consts = non_consts1 }, Variant { non_consts = non_consts2 }
+      ->
+      not (Tag.Scannable.Map.inter_domain_is_non_empty non_consts1 non_consts2)
+    | ( Float_block { num_fields = num_fields1 },
+        Float_block { num_fields = num_fields2 } ) ->
+      num_fields1 <> num_fields2
+    | ( ( Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
+        | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512
+        | Boxed_mask | Variant _ | Float_block _ | Float_array | Immediate_array
+        | Value_array | Generic_array | Unboxed_float32_array
+        | Untagged_int_array | Untagged_int8_array | Untagged_int16_array
+        | Unboxed_int32_array | Unboxed_int64_array | Unboxed_nativeint_array
+        | Unboxed_vec128_array | Unboxed_vec256_array | Unboxed_vec512_array
+        | Unboxed_mask_array | Unboxed_product_array ),
+        _ ) -> (
+      match group subkind1, group subkind2 with
+      | `Boxed_number, `Boxed_number | `Boxed_vector, `Boxed_vector ->
+        (* Different boxed numbers have different tags or custom operations, and
+           different boxed vectors have different sizes. *)
+        not (Non_null_value_subkind.equal subkind1 subkind2)
+      | `Boxed_number, (`Boxed_vector | `Variant | `Float_block | `Array)
+      | (`Boxed_vector | `Variant | `Float_block | `Array), `Boxed_number
+      | `Float_block, (`Boxed_vector | `Variant)
+      | (`Boxed_vector | `Variant), `Float_block ->
+        true
+      | ( ( `Boxed_number | `Boxed_vector | `Variant | `Float_block | `Array
+          | `Unboxed_array ),
+          ( `Boxed_number | `Boxed_vector | `Variant | `Float_block | `Array
+          | `Unboxed_array ) ) ->
+        false)
+
+  (* Kinds are compared structurally and equal sets can be different trees, so
+     [meet] and [join] return an argument's set of integers or shape where
+     possible.
+
+     Where two shapes are incomparable, [join] forgets the shape. The result is
+     then not always the least upper bound: the join of [Float_array] and
+     [Value_array] has no shape although [Generic_array] is above both. Where
+     two shapes are incomparable and not disjoint, and the locations of the
+     blocks of the two kinds overlap, [meet] keeps the shape of its first
+     argument, which every block that has both shapes has. The result is then
+     below the first argument and not below the second, so it depends on the
+     order of the arguments. Forgetting the shape would not depend on the order,
+     but would give a kind that is below neither argument. *)
+
+  let meet (t1 : t) (t2 : t) : t option =
+    if not (equal t1.kind t2.kind)
+    then None
+    else
+      match t1.kind with
+      | Naked_number _ | Region | Rec_info -> Some t1
+      | Value ->
+        let glb_ints ints1 ints2 =
+          if Target_ocaml_int.Set.subset ints1 ints2
+          then Some ints1
+          else if Target_ocaml_int.Set.subset ints2 ints1
+          then Some ints2
+          else
+            let ints = Target_ocaml_int.Set.inter ints1 ints2 in
+            if Target_ocaml_int.Set.is_empty ints then None else Some ints
+        in
+        let glb_shape (shape1 : Non_null_value_subkind.t option)
+            (shape2 : Non_null_value_subkind.t option) =
+          match shape1, shape2 with
+          | None, shape | shape, None -> Some shape
+          | Some subkind1, Some subkind2 ->
+            if Non_null_value_subkind.compatible subkind1 ~when_used_at:subkind2
+            then Some shape1
+            else if
+              Non_null_value_subkind.compatible subkind2 ~when_used_at:subkind1
+            then Some shape2
+            else if shapes_are_disjoint subkind1 subkind2
+            then None
+            else
+              (* Some block may have both shapes, and this function does not
+                 compute a shape for those blocks. They have the first shape. *)
+              Some shape1
+        in
+        let value_subkind =
+          Scannable.glb ~glb_ints ~glb_shape t1.value_subkind t2.value_subkind
+        in
+        if
+          Scannable.Class.equal
+            (Scannable.to_class value_subkind)
+            Scannable.Class.bottom
+        then None
+        else Some (of_value_subkind value_subkind)
+
+  let join (t1 : t) (t2 : t) : t option =
+    if not (equal t1.kind t2.kind)
+    then None
+    else
+      match t1.kind with
+      | Naked_number _ | Region | Rec_info -> Some t1
+      | Value ->
+        let lub_ints ints1 ints2 =
+          if Target_ocaml_int.Set.subset ints1 ints2
+          then ints2
+          else if Target_ocaml_int.Set.subset ints2 ints1
+          then ints1
+          else Target_ocaml_int.Set.union ints1 ints2
+        in
+        let lub_shape (shape1 : Non_null_value_subkind.t option)
+            (shape2 : Non_null_value_subkind.t option) =
+          match shape1, shape2 with
+          | None, (None | Some _) | Some _, None -> None
+          | Some subkind1, Some subkind2 ->
+            if Non_null_value_subkind.compatible subkind1 ~when_used_at:subkind2
+            then shape2
+            else if
+              Non_null_value_subkind.compatible subkind2 ~when_used_at:subkind1
+            then shape1
+            else None
+        in
+        Some
+          (of_value_subkind
+             (Scannable.lub ~lub_ints ~lub_shape t1.value_subkind
+                t2.value_subkind))
+
   let kind (t : t) = t.kind
 
   let value_subkind (t : t) : Value_subkind.t =
