@@ -122,6 +122,53 @@ end
 module W : sig end
 |}]
 
+module type Has_sub = sig
+  module Sub : module type of Lib.Sub
+end
+
+module type Sub_is_lib = Has_sub with module Sub = Lib.Sub
+[%%expect{|
+module type Has_sub =
+  sig
+    module Sub :
+      sig type t val make : string -> int -> t val get : t -> int end
+  end
+module type Sub_is_lib =
+  sig
+    module Sub :
+      sig
+        type t = Lib.Sub.t
+        val make : string -> int -> t
+        val get : t -> int
+      end
+  end
+|}]
+
+(* A signature that has modes of its own keeps them. *)
+
+module Named (A : Lib.Adder) = struct
+  module type Has_adder = sig
+    module A : Lib.Adder
+  end
+
+  module type T = Has_adder with module A = A
+end
+[%%expect{|
+module Named :
+  functor (A : Lib.Adder) ->
+    sig
+      module type Has_adder = sig module A : Lib.Adder end
+      module type T =
+        sig
+          module A :
+            sig
+              val add : Lib.acc @ local -> string @ local -> unit
+              val atomic_add : int Atomic.t @ local -> int -> unit
+            end
+        end
+    end
+|}]
+
 (* The result of a functor keeps its type equalities when it is included. *)
 
 module R = struct

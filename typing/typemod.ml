@@ -920,6 +920,7 @@ and remove_modality_and_zero_alloc_variables_mty env ~zap_modality mty =
    [M] and the modules that include it match as well, through [Tcoerce_eta]. *)
 let rec upstream_source_erase_modtype env mty =
   match mty with
+  | _ when not !Clflags.upstream_source -> mty
   | Mty_signature sg ->
     let env = Env.add_signature sg env in
     Mty_signature
@@ -1316,20 +1317,34 @@ module Merge = struct
               remove_modality_and_zero_alloc_variables_mty sig_env
                 ~zap_modality:Mode.Modality.zap_to_id mty
             in
-            let mty =
-              if !Clflags.upstream_source
-              then upstream_source_erase_modtype sig_env mty
-              else mty
-            in
             assert (Modality.is_undefined md'.md_modalities);
             let modalities = Modality.(Const.id |> of_const) in
-            let md'' = { md' with md_type = mty; md_modalities = modalities} in
-            let newmd =
-              Mtype.strengthen_decl ~aliasable:false md'' path in
+            let newmd mty =
+              let md'' =
+                { md' with md_type = mty; md_modalities = modalities}
+              in
+              Mtype.strengthen_decl ~aliasable:false md'' path
+            in
             (* Inclusion check with the original signature *)
-            let _ = if (not approx) then
-               ignore (Includemod.modtypes ~mark:true ~loc sig_env
-                         ~modes:All newmd.md_type md.md_type) in
+            let included (newmd : Types.module_declaration) =
+              Includemod.modtypes ~mark:true ~loc sig_env
+                ~modes:All newmd.md_type md.md_type
+            in
+            let newmd =
+              (* [-upstream-source]: prefer the erased signature, which is the
+                 one that matches when the original signature comes from
+                 [module type of]. Fall back on the signature as it is when
+                 the original signature has modes of its own. *)
+              let erased = newmd (upstream_source_erase_modtype sig_env mty) in
+              let unchanged = newmd mty in
+              if approx then unchanged
+              else
+                match included erased with
+                | (_ : Typedtree.module_coercion) -> erased
+                | exception Includemod.Error _ ->
+                  ignore (included unchanged : Typedtree.module_coercion);
+                  unchanged
+            in
             return ~ghosts
               ~replace_by:(Some(Sig_module(id, pres, newmd, rs, priv, ment)))
               real_path
@@ -4630,11 +4645,7 @@ let type_module_type_of env smod =
   let mty =
     remove_modality_and_zero_alloc_variables_mty env ~zap_modality mty
   in
-  let mty =
-    if !Clflags.upstream_source
-    then upstream_source_erase_modtype env mty
-    else mty
-  in
+  let mty = upstream_source_erase_modtype env mty in
   tmty, mty
 
 (* For Typecore *)
