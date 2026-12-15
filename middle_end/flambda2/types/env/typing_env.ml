@@ -18,6 +18,7 @@ module K = Flambda_kind
 module MTC = More_type_creators
 module TG = Type_grammar
 module TEL = Typing_env_level
+module TA = Typing_acc
 
 module One_level : sig
   type t
@@ -107,8 +108,8 @@ type t =
   { machine_width : Target_system.Machine_width.t;
     resolver : Compilation_unit.t -> serializable option;
     binding_time_resolver : Name.t -> Binding_time.With_name_mode.t;
+    typing_acc : TA.t;
     defined_symbols : Symbol.Set.t;
-    code_age_relation : Code_age_relation.t;
     prev_levels : One_level.t list;
     (* [prev_levels] is sorted with the greatest scope at the head of the
        list *)
@@ -143,7 +144,7 @@ let aliases t =
 let [@ocamlformat "disable"] print ppf
       ({ resolver = _; binding_time_resolver = _;
          prev_levels; current_level; next_binding_time = _;
-         defined_symbols; code_age_relation; min_binding_time;
+         typing_acc; defined_symbols; min_binding_time;
          is_bottom; machine_width = _
        } as t) =
   if is_empty t then
@@ -166,7 +167,7 @@ let [@ocamlformat "disable"] print ppf
          @[<hov 1>(aliases@ %a)@]\
        )@]"
       Symbol.Set.print defined_symbols
-      Code_age_relation.print code_age_relation
+      Code_age_relation.print (TA.code_age_relation typing_acc)
       (Format.pp_print_list ~pp_sep:Format.pp_print_space
          (One_level.print ~min_binding_time))
       levels
@@ -353,8 +354,8 @@ let create ~machine_width ~resolver =
        increment the scope by one here. *)
     current_level = One_level.create_empty (Scope.next Scope.initial);
     next_binding_time = Binding_time.earliest_var;
+    typing_acc = TA.empty;
     defined_symbols = Symbol.Set.empty;
-    code_age_relation = Code_age_relation.empty;
     min_binding_time = Binding_time.earliest_var;
     is_bottom = false
   }
@@ -904,19 +905,14 @@ let add_definitions_of_params t ~params =
     t
     (Bound_parameters.to_list params)
 
+let map_typing_acc t ~f = { t with typing_acc = f t.typing_acc }
+
 let add_to_code_age_relation t ~new_code_id ~old_code_id =
-  let code_age_relation =
-    match old_code_id with
-    | None -> t.code_age_relation
-    | Some old_code_id ->
-      Code_age_relation.add t.code_age_relation ~newer:new_code_id
-        ~older:old_code_id
-  in
-  { t with code_age_relation }
+  map_typing_acc t ~f:(TA.add_to_code_age_relation ~new_code_id ~old_code_id)
 
-let code_age_relation t = t.code_age_relation
+let typing_acc t = t.typing_acc
 
-let with_code_age_relation t code_age_relation = { t with code_age_relation }
+let with_typing_acc t typing_acc = { t with typing_acc }
 
 let bump_current_level_scope t =
   { t with current_level = One_level.bump_scope t.current_level }
@@ -1151,7 +1147,9 @@ end = struct
       One_level.clean_for_export env.current_level ~reachable_names
     in
     let code_age_relation =
-      Code_age_relation.clean_for_export env.code_age_relation ~reachable_names
+      Code_age_relation.clean_for_export
+        (TA.code_age_relation env.typing_acc)
+        ~reachable_names
     in
     let defined_symbols_without_equations =
       Symbol.Set.fold

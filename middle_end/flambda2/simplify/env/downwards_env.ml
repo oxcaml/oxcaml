@@ -736,10 +736,8 @@ let generate_phantom_lets t =
      terms, since they have no effect on cost metrics. *)
   && Are_rebuilding_terms.do_rebuild_terms (are_rebuilding_terms t)
 
-let with_code_age_relation code_age_relation t =
-  { t with
-    typing_env = TE.with_code_age_relation t.typing_env code_age_relation
-  }
+let with_typing_acc typing_acc t =
+  { t with typing_env = TE.with_typing_acc t.typing_env typing_acc }
 
 let with_join_analysis join_analysis t = { t with join_analysis }
 

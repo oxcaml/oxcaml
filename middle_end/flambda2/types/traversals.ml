@@ -1485,9 +1485,7 @@ struct
       TE.create ~resolver:(TE.resolver env)
         ~machine_width:(TE.machine_width env)
     in
-    let base_env =
-      TE.with_code_age_relation base_env (TE.code_age_relation env)
-    in
+    let base_env = TE.with_typing_acc base_env (TE.typing_acc env) in
     let base_env =
       Symbol.Set.fold
         (fun symbol base_env ->
@@ -1591,9 +1589,7 @@ struct
       TE.create ~resolver:(TE.resolver env)
         ~machine_width:(TE.machine_width env)
     in
-    let base_env =
-      TE.with_code_age_relation base_env (TE.code_age_relation env)
-    in
+    let base_env = TE.with_typing_acc base_env (TE.typing_acc env) in
     let base_env, acc =
       Symbol.Set.fold
         (fun symbol (base_env, acc) ->

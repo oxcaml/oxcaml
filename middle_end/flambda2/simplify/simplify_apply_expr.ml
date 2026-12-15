@@ -1013,7 +1013,7 @@ let simplify_direct_function_call ~simplify_expr ~rebuild_expr dacc apply
     | Known callee's_code_ids_from_call_kind ->
       let typing_env = DA.typing_env dacc in
       Code_age_relation.meet_set
-        (TE.code_age_relation typing_env)
+        (TA.code_age_relation (TE.typing_acc typing_env))
         ~resolver:(TE.code_age_relation_resolver typing_env)
         callee's_code_ids_from_call_kind
         (Code_id.Set.singleton callee's_code_id_from_type)
