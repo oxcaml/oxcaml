@@ -6109,7 +6109,8 @@ let rec is_nonexpansive exp =
                lbl.lbl_mut = Immutable && is_nonexpansive exp
            | Kept _ -> true)
         fields
-      && is_nonexpansive_opt (Option.map Misc.fst4 extended_expression)
+      && is_nonexpansive_opt
+           (Option.map (fun (exp, _, _, _, _) -> exp) extended_expression)
   | Texp_record_unboxed_product { fields; extended_expression } ->
       Array.for_all
         (fun (lbl, _sort, definition) ->
@@ -7989,7 +7990,8 @@ and type_expect_
               | Error err ->
                   Error.log_and_raise loc env (Record_not_rep(ty_expected, err))
             in
-            Some ({exp with exp_type = ty_exp}, sort, ubr), label_definitions
+            Some ({exp with exp_type = ty_exp}, sort, ubr, mode),
+            label_definitions
       in
       let representative_label =
         match lbl_exp_list with [] -> assert false
@@ -8036,13 +8038,18 @@ and type_expect_
           let extended_expression =
             match opt_exp with
             | None -> None
-            | Some (exp, sort, ubr) ->
+            | Some (exp, sort, ubr, mode) ->
               let source_representation =
                 update_labels env Legacy ~representative_label
                   ~why:Field_functional_update ~loc:exp.exp_loc
                   ~containing_type:exp.exp_type
               in
-              Some (exp, sort, source_representation, ubr)
+              let source_locality =
+                with_regionality_to_locality_r2l mode
+                |> create_allocation_mode_l
+                |> Typedtree.create_locality_mode_l
+              in
+              Some (exp, sort, source_representation, ubr, source_locality)
           in
           Texp_record {
             fields; representation;
@@ -8052,7 +8059,7 @@ and type_expect_
         | Unboxed_product ->
             let opt_exp = match opt_exp with
               | None -> None
-              | Some (exp, sort, _) -> Some (exp, sort)
+              | Some (exp, sort, _, _) -> Some (exp, sort)
             in
             Texp_record_unboxed_product {
               fields; representation;

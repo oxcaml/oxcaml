@@ -808,7 +808,8 @@ and expression i ppf x =
       line i ppf "representation =\n";
       record_representation (i+1) ppf representation;
       line i ppf "extended_expression =\n";
-      option (i+1) expression ppf (Option.map Misc.fst4 extended_expression);
+      option (i+1) expression ppf
+        (Option.map (fun (exp, _, _, _, _) -> exp) extended_expression);
   | Texp_record_unboxed_product
         { fields; representation; extended_expression } ->
       line i ppf "Texp_record_unboxed_product\n";

@@ -832,12 +832,13 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
       in
       let extended_expression =
         Option.map
-          (fun (init_expr, sort, repres, ubr) ->
+          (fun (init_expr, sort, repres, ubr, locality) ->
              let repres =
                Translrepr.transl_record_representation e.exp_env e.exp_loc
                  repres
              in
-             (init_expr, sort, repres, ubr))
+             (init_expr, sort, repres, ubr,
+              transl_typed_locality_mode_l locality))
           extended_expression
       in
       transl_record ~scopes e.exp_loc e.exp_env
@@ -2551,12 +2552,16 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
     | Some m -> is_heap_mode m
   in
   match opt_init_expr with
-  | Some (init_expr, init_expr_sort, init_repres, _)
+  | Some (init_expr, init_expr_sort, init_repres, _, init_mode)
     when on_heap && size >= Config.max_young_wosize
+         && is_heap_mode init_mode
          && Lambda.equal_record_representation_up_to_value_kinds
               repres init_repres ->
     (* Take a shallow copy of the init record, then mutate the fields
-       of the copy *)
+       of the copy. The init record must be on the heap. A local init record
+       can have a heap result, because only the fields that are kept must be
+       allowed in a heap record; its other fields can point to the stack,
+       and the copy would hold these pointers until they are overwritten. *)
     let copy_id = Ident.create_local "newrecord" in
     let copy_id_duid = Lambda.debug_uid_none in
     let update_field cont (lbl, lbl_sort, definition) =
@@ -2644,7 +2649,7 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
                  if Types.is_mutable mut then Reads_vary else Reads_agree
                in
                let init_repres, unique_barrier = match opt_init_expr with
-                 | Some (_, _, repres, ubr) ->
+                 | Some (_, _, repres, ubr, _) ->
                      repres, Translmode.transl_unique_barrier ubr
                  | None -> assert false (* Kept fields only exist on extended records *)
                in
@@ -2808,7 +2813,7 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
     in
     begin match opt_init_expr with
       None -> lam
-    | Some (init_expr, init_expr_sort, _, _) ->
+    | Some (init_expr, init_expr_sort, _, _, _) ->
         let init_expr_sort =
           Jkind.Sort.default_for_transl_and_get init_expr_sort
         in
