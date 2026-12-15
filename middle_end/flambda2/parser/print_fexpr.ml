@@ -268,7 +268,9 @@ and kind_with_subkind ppf (k : kind_with_subkind) =
   | Naked_number nnk -> naked_number_kind ppf nnk
   | Rec_info -> str "rec_info"
   | Region -> str "region"
-  | Value sk -> subkind ppf sk
+  | Value (sk, nullable) -> (
+    subkind ppf sk;
+    match nullable with Nullable -> str "?" | Non_nullable -> ())
 
 let kind_with_subkind ppf k =
   directive Flambda_colours.kind kind_with_subkind ppf k

@@ -236,6 +236,54 @@ type _ rep3 = RF : fa rep3 | RG : fb rep3
 val mixed_flat : 'a rep3 * 'a -> int = <fun>
 |}]
 
+(* Sound: a float record against a variant. The fields of a float record are
+   flat floats, so no variant kind has a float record next to another
+   constructor: the join gives up the shape of this component. *)
+type ff = { hx : float; hy : float }
+type _ rep4 = RFF : ff rep4 | RO : int option rep4
+
+let float_record : type a. a rep4 * a -> a = function
+  | RFF, x -> x
+  | RO, x -> x
+[%%expect{|
+0
+type ff = { hx : float; hy : float; }
+0
+type _ rep4 = RFF : ff rep4 | RO : int option rep4
+(let
+  (float_record =
+     (function {nlocal = 0}
+       param[value<(consts ()) (non_consts ([0: value<int>, *]))>]
+       (mixedfield 1  (?,?) param)))
+  (apply (field_imm 1 (global Toploop!)) "float_record" float_record))
+val float_record : 'a rep4 * 'a -> 'a = <fun>
+|}]
+
+(* Sound: two float records of different lengths are both float records; the
+   join keeps the tag and marks the constructor shape as undetermined. *)
+type ff3 = { kx : float; ky : float; kz : float }
+type _ rep5 = RFF2 : ff rep5 | RFF3 : ff3 rep5
+
+let float_records : type a. a rep5 * a -> a = function
+  | RFF2, x -> x
+  | RFF3, x -> x
+[%%expect{|
+0
+type ff3 = { kx : float; ky : float; kz : float; }
+0
+type _ rep5 = RFF2 : ff rep5 | RFF3 : ff3 rep5
+(let
+  (float_records =
+     (function {nlocal = 0}
+       param[value<
+              (consts ())
+               (non_consts ([0: value<int>,
+                             value<(consts ()) (non_consts ([254: ?]))>]))>]
+       (mixedfield 1  (?,?) param)))
+  (apply (field_imm 1 (global Toploop!)) "float_records" float_records))
+val float_records : 'a rep5 * 'a -> 'a = <fun>
+|}]
+
 (* A parameter following a partial GADT match gets its kind from the
    function's own type, which the caller must satisfy, rather than from the
    pattern's environment, which contains the equations. *)
