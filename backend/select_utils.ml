@@ -250,7 +250,7 @@ let oper_result_type = function
     Misc.fatal_error "Select_utils.oper_result_type: arithmetic on a value"
   | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Cand | Cor | Cxor
   | Cnot | Clsl | Clsr | Casr | Cclz | Cctz | Cpopcnt | Cbswap _ | Ccmpi _
-  | Ccmpf _ ->
+  | Ccmpf _ | Cextend_int _ ->
     typ_naked_int
   | Caddi128 | Csubi128 | Cmuli64 _ -> typ_int128
   | Caddv -> typ_val
@@ -433,7 +433,8 @@ let reg_type_of_word_op (op : Cmm.operation) ~(base : Reg_type.t option) :
   | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
   | Creinterpret_cast _ | Cword_cast _ | Cstatic_cast _ | Ccmpf _ | Craise _
   | Cprobe _ | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
-  | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id | Cpoll | Cpause ->
+  | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id | Cpoll | Cpause
+  | Cextend_int _ ->
     reg_type_of_machtype (oper_result_type op)
 
 let rec reg_type_of_word_expr ~reg_types_of_var (expr : Cmm.expression) :
@@ -507,7 +508,8 @@ let only_reads_args (op : Cmm.operation) =
   | Catomic _ | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Caddi128
   | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr
   | Cbswap _ | Ccsel _ | Cclz | Cctz | Cpopcnt | Ccmpi _ | Caddv
-  | Creinterpret_cast _ | Cstatic_cast _ | Craise _ | Copaque _ ->
+  | Creinterpret_cast _ | Cextend_int _ | Cstatic_cast _ | Craise _ | Copaque _
+    ->
     true
   | Cadda | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
   | Cword_cast _ | Ccmpf _ | Cprobe _ | Cprobe_is_enabled _ | Cbeginregion
@@ -576,7 +578,7 @@ let cast_can_type_result_of (op : Cmm.operation) =
   | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32 | Creinterpret_cast _ | Cword_cast _
   | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _ | Cprobe_is_enabled _
   | Copaque _ | Cbeginregion | Cendregion | Ctuple_field _ | Cdls_get | Ctls_get
-  | Cdomain_index | Cthread_self_id | Cpoll | Cpause ->
+  | Cdomain_index | Cthread_self_id | Cpoll | Cpause | Cextend_int _ ->
     false
 
 (* [Cconst_tagged_int] and [Cword_cast] record the types of words for
@@ -746,6 +748,28 @@ let erase_word_types (f : Cmm.fundecl) ~invalid_returns : Cmm.expression =
            turns out to be in a register of the type of the cast. *)
         Cop (Cword_cast ty, [arg], dbg), Register target
       | Never_returns -> Cop (Cword_cast ty, [arg], dbg), Never_returns)
+    | Cop (Cextend_int { from; signedness }, [arg], dbg) ->
+      let unused_bits =
+        (8 * Arch.size_int) - Cmm.bits_of_narrow_int_width from
+      in
+      let arg, arg_result = erase_read_operand env arg in
+      let extended : Cmm.expression =
+        match arg, signedness with
+        | Cop (Cload ({ memory_chunk; _ } as load), address, dbg), _
+          when Cmm.equal_machtype
+                 (Cmm.machtype_of_memory_chunk memory_chunk)
+                 [| Naked_int (Narrow from) |] ->
+          (* The load that extends in that way. *)
+          let memory_chunk = Cmm.memory_chunk_of_extension from signedness in
+          Cop (Cload { load with memory_chunk }, address, dbg)
+        | arg, Signed ->
+          let unused_bits : Cmm.expression = Cconst_int (unused_bits, dbg) in
+          Cop (Casr, [Cop (Clsl, [arg; unused_bits], dbg); unused_bits], dbg)
+        | arg, Unsigned ->
+          let mask = Nativeint.shift_right_logical (-1n) unused_bits in
+          Cop (Cand, [arg; Cconst_natint (mask, dbg)], dbg)
+      in
+      extended, unless_never_returns [arg_result] (Register Bits64)
     | Cop (Cadda, base :: offsets, dbg) ->
       (* Reading the base in place of a cast must not change the type of the
          sum. *)

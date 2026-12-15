@@ -170,10 +170,11 @@ let () =
 
 let () =
   let cast_of x ty = func ~args:[x] ~returns:[| ty |] (cast ty x.use) in
-  accept "a value cast to a naked integer" (cast_of any Naked_int);
+  accept "a value cast to a naked integer" (cast_of any (Naked_int Int64));
   accept "a pointer outside the heap cast to a naked integer"
-    (cast_of data Naked_int);
-  accept "a code pointer cast to a naked integer" (cast_of code Naked_int);
+    (cast_of data (Naked_int Int64));
+  accept "a code pointer cast to a naked integer"
+    (cast_of code (Naked_int Int64));
   accept "a naked integer cast to a tagged integer"
     (cast_of naked (Val tagged_int_class));
   accept "a naked integer cast to a pointer outside the heap"
@@ -208,7 +209,10 @@ let () =
   accept "tagged integers are added after a cast"
     (func ~args:[tagged] ~returns:typ_tagged_int
        (cast (Val tagged_int_class)
-          (Cop (Caddi, [cast Naked_int tagged.use; Cconst_int (2, dbg)], dbg))));
+          (Cop
+             ( Caddi,
+               [cast (Naked_int Int64) tagged.use; Cconst_int (2, dbg)],
+               dbg ))));
   accept "an offset is added to a static block"
     (binop Cadda ~returns:typ_out_of_heap_data_pointer static naked);
   reject "an offset added to a heap value is not a pointer outside the heap"
@@ -382,37 +386,37 @@ let () =
 
 (* Raises *)
 
+(* Raises [exn] with [extra_args] in the scope of an exception handler that
+   takes an extra argument of type [extra_param]. *)
+let raise_in_try ~extra_param ~exn extra_args =
+  let handler_exn = var "handler_exn" typ_val in
+  let handler_extra = var "handler_extra" extra_param in
+  let handler = Lambda.next_raise_count () in
+  let body = Lambda.next_raise_count () in
+  Ccatch
+    ( Exn_handler,
+      [ { label = handler;
+          params = [handler_exn.param; handler_extra.param];
+          body = Cconst_int (0, dbg);
+          dbg;
+          is_cold = false
+        } ],
+      Ccatch
+        ( Normal,
+          [ { label = body;
+              params = [];
+              body = Cop (Craise Lambda.Raise_notrace, exn :: extra_args, dbg);
+              dbg;
+              is_cold = false
+            } ],
+          Cexit (Lbl body, [], [Push handler]) ) )
+
 let () =
-  (* Raises [exn] with [extra_arg] in the scope of an exception handler that
-     takes an extra argument of type [extra_param]. *)
   let raise_in_try ~extra_param extra_args =
     let exn = var "exn" typ_val in
-    let handler_exn = var "handler_exn" typ_val in
-    let handler_extra = var "handler_extra" extra_param in
-    let handler = Lambda.next_raise_count () in
-    let body = Lambda.next_raise_count () in
     func ~args:(exn :: extra_args) ~returns:typ_naked_int
-      (Ccatch
-         ( Exn_handler,
-           [ { label = handler;
-               params = [handler_exn.param; handler_extra.param];
-               body = Cconst_int (0, dbg);
-               dbg;
-               is_cold = false
-             } ],
-           Ccatch
-             ( Normal,
-               [ { label = body;
-                   params = [];
-                   body =
-                     Cop
-                       ( Craise Lambda.Raise_notrace,
-                         exn.use :: List.map (fun arg -> arg.use) extra_args,
-                         dbg );
-                   dbg;
-                   is_cold = false
-                 } ],
-               Cexit (Lbl body, [], [Push handler]) ) ))
+      (raise_in_try ~extra_param ~exn:exn.use
+         (List.map (fun arg -> arg.use) extra_args))
   in
   accept "a raise passes a naked integer to a handler that takes one"
     (raise_in_try ~extra_param:typ_naked_int [naked]);
@@ -441,5 +445,144 @@ let () =
       with
       fun_dbg
     }
+
+(* Integers narrower than a word *)
+
+let () =
+  let const n = Cconst_int (n, dbg) in
+  let extend from arg =
+    Cop (Cextend_int { from; signedness = Signed }, [arg], dbg)
+  in
+  let store chunk value =
+    Csequence (Cop (Cstore (chunk, Assignment), [data.use; value], dbg), const 0)
+  in
+  let apply ~result_type callee arg =
+    Cop
+      ( Capply
+          { result_type; region = Rc_normal; callees = None; returns = true },
+        [callee; arg],
+        dbg )
+  in
+  let extcall ty_args arg =
+    Cop
+      ( Cextcall
+          { func = "f";
+            ty = typ_naked_int;
+            ty_args;
+            alloc = false;
+            builtin = false;
+            returns = true;
+            effects = Arbitrary_effects;
+            coeffects = Has_coeffects
+          },
+        [arg],
+        dbg )
+  in
+  let alloc kind header fields =
+    Csequence
+      ( Cop
+          ( Calloc (Alloc_mode.Heap, kind),
+            Cconst_natint (header, dbg) :: fields,
+            dbg ),
+        const 0 )
+  in
+  (* An 8-bit integer: a byte that is loaded and not extended. *)
+  let int8 = load Byte_signed data.use in
+  let typ_int8 = [| Naked_int (Narrow Int8) |] in
+  let args = [cond; data; code; naked; any] in
+  let func_int = func ~args ~returns:typ_naked_int in
+  accept "a byte is loaded and extended" (func_int (extend Int8 int8));
+  accept "an 8-bit integer is stored" (func_int (store Byte_signed int8));
+  accept "the low 8 bits of a word are stored"
+    (func_int (store Byte_signed naked.use));
+  accept "the low 8 bits of a 16-bit integer are extended"
+    (func_int (extend Int8 (load Sixteen_signed data.use)));
+  reject "an 8-bit integer is extended from 16 bits"
+    (func_int (extend Int16 int8));
+  reject "an 8-bit integer is stored as a 16-bit integer"
+    (func_int (store Sixteen_signed int8));
+  reject "an 8-bit integer is cast to a word"
+    (func_int (cast (Naked_int Int64) int8));
+  reject "a word is cast to an 8-bit integer"
+    (func_int (extend Int8 (cast (Naked_int (Narrow Int8)) naked.use)));
+  (* An 8-bit integer can be carried to where it is extended. *)
+  accept "an 8-bit integer is joined with a word, and then extended"
+    (func_int (extend Int8 (if_ cond.use int8 naked.use)));
+  reject "an 8-bit integer joined with a word is not a word"
+    (func_int (if_ cond.use int8 naked.use));
+  accept "an 8-bit integer is bound, and then extended"
+    (let bound = var "bound" typ_int8 in
+     func_int (Clet (fst bound.param, int8, extend Int8 bound.use)));
+  accept "an 8-bit integer is passed to a handler that takes one"
+    (func_int (used_at typ_int8 int8));
+  accept "an 8-bit integer is raised to a handler that takes one"
+    (func_int (raise_in_try ~extra_param:typ_int8 ~exn:any.use [int8]));
+  let csel ty ifso ifnot = Cop (Ccsel ty, [cond.use; ifso; ifnot], dbg) in
+  let opaque ty arg = Cop (Copaque ty, [arg], dbg) in
+  accept "an 8-bit integer is selected, and then extended"
+    (func_int (extend Int8 (csel typ_int8 int8 int8)));
+  reject "an 8-bit integer is selected as a word"
+    (func_int (csel typ_naked_int int8 naked.use));
+  accept "an 8-bit integer is made opaque, and then extended"
+    (func_int (extend Int8 (opaque typ_int8 int8)));
+  reject "an 8-bit integer is made opaque as a word"
+    (func_int (opaque typ_naked_int int8));
+  (* It cannot cross a call. *)
+  reject "a function returns an 8-bit integer"
+    (func ~args ~returns:typ_int8 int8);
+  reject "a function takes an 8-bit integer"
+    (func ~args:(var "int8" typ_int8 :: args) ~returns:typ_naked_int (const 0));
+  reject "a call returns an 8-bit integer"
+    (func_int (extend Int8 (apply ~result_type:typ_int8 code.use naked.use)));
+  (* Everything else reads a whole word, so the integer is first extended. *)
+  let apply = apply ~result_type:typ_naked_int in
+  List.iter
+    (fun (what, use) ->
+      reject ("an 8-bit integer is " ^ what) (func_int (use int8));
+      accept
+        ("an 8-bit integer is extended, and then " ^ what)
+        (func_int (use (extend Int8 int8))))
+    [ "the result of a function", Fun.id;
+      ("an operand of an addition", fun x -> Cop (Caddi, [x; const 1], dbg));
+      ("compared", fun x -> Cop (Ccmpi Ceq, [x; const 0], dbg));
+      ("the condition of an if-then-else", fun x -> if_ x (const 1) (const 2));
+      "the argument of a continuation", used_at typ_naked_int;
+      ( "raised to a handler that takes a word",
+        fun x -> raise_in_try ~extra_param:typ_naked_int ~exn:any.use [x] );
+      ( "raised to a handler that is not known",
+        fun x ->
+          (* The handler of the raise is the one that is installed where an exit
+             to [label] is. There is no such exit. *)
+          let label = Lambda.next_raise_count () in
+          Ccatch
+            ( Normal,
+              [ { label;
+                  params = [];
+                  body = Cop (Craise Lambda.Raise_notrace, [any.use; x], dbg);
+                  dbg;
+                  is_cold = false
+                } ],
+              const 0 ) );
+      ( "the argument of a direct call",
+        apply (Cconst_symbol (global_symbol ~ty:typ_code_pointer "g", dbg)) );
+      "the argument of an indirect call", apply code.use;
+      "stored as a word", store Word_int;
+      ( "a field of a new block",
+        fun x ->
+          alloc Alloc_block_kind_other
+            (Cmm_helpers.block_header Obj.abstract_tag 1)
+            [x] );
+      ( "a slot of a new closure",
+        fun x ->
+          alloc Alloc_block_kind_closure
+            (Cmm_helpers.black_closure_header 3)
+            [ code.use;
+              Cconst_natint
+                ( Cmm_helpers.pack_closure_info ~arity:1 ~startenv:3
+                    ~is_last:true,
+                  dbg );
+              x ] );
+      "the argument of a C function that takes an 8-bit integer", extcall [XInt8];
+      "the argument of a C function that takes words", extcall [] ]
 
 let () = Format.printf "accepted: %d@." !accepted

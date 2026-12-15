@@ -497,8 +497,8 @@ let rec is_cmm_simple cmm =
     | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr | Cbswap _ | Ccsel _ | Cclz
     | Cctz | Cpopcnt | Cprefetch _ | Catomic _ | Ccmpi _ | Caddv | Cadda
     | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
-    | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _
-    | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
+    | Creinterpret_cast _ | Cextend_int _ | Cstatic_cast _ | Ccmpf _ | Craise _
+    | Cprobe _ | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
     | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id
     | Cpoll | Cpause ->
       false)

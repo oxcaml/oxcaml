@@ -138,7 +138,7 @@ let native_pointer arg dbg = naked_int_as_out_of_heap_data_pointer ~dbg arg
 
 let native_pointer_load chunk name args dbg =
   let p = native_pointer (one_arg name args) dbg in
-  Some (Cop (mk_load_mut chunk, [p], dbg))
+  Some (load ~dbg chunk Mutable ~addr:p)
 
 let native_pointer_store chunk name args dbg =
   let arg1, arg2 = two_args name args in
@@ -165,7 +165,7 @@ let gc_ignorable_value_of_word (typ_res : machtype) dbg word =
         else Cmm.gc_ignorable_value_class
       in
       naked_int_as_val ~dbg cls word
-    | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer | Float
+    | Out_of_heap_data_pointer | Addr | Naked_int _ | Code_pointer | Float
     | Float32 | Vec128 | Vec256 | Vec512 | Mask ->
       word
 
@@ -175,7 +175,7 @@ let word_of_gc_ignorable_value name args dbg =
 
 let ext_pointer_load chunk name args dbg =
   let p = ext_pointer_as_out_of_heap_data_pointer (one_arg name args) dbg in
-  Some (Cop (mk_load_mut chunk, [p], dbg))
+  Some (load ~dbg chunk Mutable ~addr:p)
 
 let ext_pointer_store chunk name args dbg =
   let arg1, arg2 = two_args name args in
@@ -190,10 +190,8 @@ let bigstring_prefetch ~is_write locality args dbg =
       bind "index" arg2 (fun idx ->
           bind "ba" arg1 (fun ba ->
               bind "ba_data"
-                (Cop
-                   ( mk_load_mut Word_out_of_heap_data_pointer,
-                     [field_address ba 1 dbg],
-                     dbg ))
+                (load ~dbg Word_out_of_heap_data_pointer Mutable
+                   ~addr:(field_address ba 1 dbg))
                 (fun ba_data ->
                   (* pointer to element "idx" of "ba" of type (char,
                      int8_unsigned_elt, c_layout) Bigarray.Array1.t is simply
@@ -262,10 +260,8 @@ let bigstring_cas size (arg1, arg2, arg3, arg4) dbg =
               bind "idx" arg2 (fun idx ->
                   bind "bs" arg1 (fun bs ->
                       bind "bs_data"
-                        (Cop
-                           ( mk_load_mut Word_out_of_heap_data_pointer,
-                             [field_address bs 1 dbg],
-                             dbg ))
+                        (load ~dbg Word_out_of_heap_data_pointer Mutable
+                           ~addr:(field_address bs 1 dbg))
                         (fun bs_data ->
                           bind "dst"
                             (add_int_ptr ~ptr_out_of_heap:true bs_data idx dbg)
@@ -304,10 +300,8 @@ let bigstring_atomic_add size (arg1, arg2, arg3) dbg =
           bind "idx" arg2 (fun idx ->
               bind "bs" arg1 (fun bs ->
                   bind "bs_data"
-                    (Cop
-                       ( mk_load_mut Word_out_of_heap_data_pointer,
-                         [field_address bs 1 dbg],
-                         dbg ))
+                    (load ~dbg Word_out_of_heap_data_pointer Mutable
+                       ~addr:(field_address bs 1 dbg))
                     (fun bs_data ->
                       bind "dst"
                         (add_int_ptr ~ptr_out_of_heap:true bs_data idx dbg)

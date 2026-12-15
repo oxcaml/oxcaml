@@ -292,10 +292,11 @@ type expected_arg_type =
       (** An argument whose type can be used at the given type. *)
   | Word
       (** An argument that occupies one word of an integer register, of any
-          type. *)
+          type but a [Naked_int] narrower than a word. *)
   | Any
       (** For arguments whose type is not determined by the operation, e.g.
-          arguments to an application whose signature is not known. *)
+          arguments to an application whose signature is not known. They are
+          read as whole words, so none is a [Naked_int] narrower than a word. *)
 
 type expected_arg_types =
   | Args of expected_arg_type list
@@ -425,6 +426,8 @@ let oper_arg_types : Cmm.operation -> expected_arg_types = function
   | Creinterpret_cast cast ->
     Args [Usable_at (reinterpret_cast_arg_type cast)]
   | Cstatic_cast cast -> Args [Usable_at (static_cast_arg_type cast)]
+  | Cextend_int { from; signedness = _ } ->
+    Args [Usable_at [| Naked_int (Narrow from) |]]
   | Craise _ ->
     (* See [raise_arg_types]. *)
     Args_then_any_number_of ([value], Any)
@@ -455,10 +458,12 @@ let word_class (ty : Cmm.machtype) =
   match ty with
   | [| component |] -> (
     match component with
-    | Naked_int -> Integer
+    | Naked_int Int64 -> Integer
     | Val _ | Out_of_heap_data_pointer | Addr -> Pointer
     | Code_pointer -> Code
-    | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask -> Not_a_word)
+    | Naked_int (Narrow _)
+    | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask ->
+      Not_a_word)
   | _ -> Not_a_word
 
 let is_word ty =
@@ -474,7 +479,7 @@ let component_usable_at ~(expected : Cmm.machtype_component)
     (actual : Cmm.machtype_component) =
   match expected, actual with
   | Val _, Val _ -> true
-  | ( ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+  | ( ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int _ | Code_pointer
       | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask ),
       _ ) ->
     Cmm.ge_component expected actual
@@ -495,6 +500,23 @@ let check_type ~dbg ~(what : unit -> string) ~(expected : Cmm.machtype)
     then
       raise
         (Violation (Type_mismatch { what = what (); expected; actual }, dbg))
+
+(* A type as whole words: every [Naked_int] at its full width. *)
+let whole_words (ty : Cmm.machtype) : Cmm.machtype =
+  Array.map
+    (fun (component : Cmm.machtype_component) : Cmm.machtype_component ->
+      match component with
+      | Naked_int _ -> Naked_int Int64
+      | Val _ | Out_of_heap_data_pointer | Addr | Code_pointer | Float | Float32
+      | Vec128 | Vec256 | Vec512 | Mask ->
+        component)
+    ty
+
+(* A function takes and returns whole words: the callee and its callers are
+   checked apart, so nothing else relates the width that one of them declares
+   to the bits that the other reads. *)
+let check_whole_words ~dbg ~what (ty : Cmm.machtype) =
+  check_type ~dbg ~what ~expected:(whole_words ty) (Type ty)
 
 let join_inferred_types ~dbg ty1 ty2 : inferred_type =
   match ty1, ty2 with
@@ -531,7 +553,7 @@ let must_be_scanned (component : Cmm.machtype_component) =
   match component with
   | Val cls -> Scannable.Class.may_be_heap_block cls
   | Addr -> true
-  | Out_of_heap_data_pointer | Naked_int | Code_pointer | Float | Float32
+  | Out_of_heap_data_pointer | Naked_int _ | Code_pointer | Float | Float32
   | Vec128 | Vec256 | Vec512 | Mask ->
     false
 
@@ -872,8 +894,10 @@ and typecheck_cop env (op : Cmm.operation) (args : Cmm.expression list) dbg :
         (Printcmm.operation Debuginfo.none op)
     in
     match expected, actual with
-    | Any, _ | (Usable_at _ | Word), Never_returns -> ()
+    | (Usable_at _ | Word | Any), Never_returns -> ()
     | Usable_at expected, Type _ -> check_type ~dbg ~expected actual ~what
+    | Any, Type actual_ty ->
+      check_type ~dbg ~expected:(whole_words actual_ty) actual ~what
     | Word, Type actual ->
       if not (is_word actual)
       then
@@ -974,7 +998,10 @@ and typecheck_cop env (op : Cmm.operation) (args : Cmm.expression list) dbg :
            has its type from the operation that produces it. *)
         let valid =
           match target with
-          | Naked_int -> is_word actual
+          | Naked_int Int64 -> is_word actual
+          | Naked_int (Narrow _) ->
+            (* A word is used at a narrower width without a cast. *)
+            false
           | Val _ | Out_of_heap_data_pointer | Code_pointer | Addr | Float
           | Float32 | Vec128 | Vec256 | Vec512 | Mask -> (
             match word_class actual with
@@ -1009,16 +1036,20 @@ and typecheck_cop env (op : Cmm.operation) (args : Cmm.expression list) dbg :
                (Reg_type.of_cmm_component base)
           |]
       | _ -> Type Cmm.typ_addr)
-    | Cextcall { returns = true; _ }
-    | Capply { returns = true; _ }
+    | Cextcall { returns = true; ty = result_type; _ }
+    | Capply { returns = true; result_type; _ } ->
+      check_whole_words ~dbg result_type ~what:(fun () ->
+          Format.asprintf "the declared result of the operation [%s]"
+            (Printcmm.operation Debuginfo.none op));
+      Type result_type
     | Cload _ | Calloc _ | Cstore _ | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _
     | Cmodi _ | Caddi128 | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot
     | Clsl | Clsr | Casr | Cbswap _ | Ccsel _ | Cclz | Cctz | Cpopcnt
     | Cprefetch _ | Catomic _ | Caddv | Cnegf _ | Cabsf _ | Caddf _ | Csubf _
     | Cmulf _ | Cdivf _ | Cpackf32 | Creinterpret_cast _ | Cstatic_cast _
-    | Ccmpf _ | Cprobe _ | Cprobe_is_enabled _ | Copaque _ | Cbeginregion
-    | Cendregion | Cdls_get | Ctls_get | Cdomain_index | Cpoll | Cpause
-    | Cthread_self_id ->
+    | Cextend_int _ | Ccmpf _ | Cprobe _ | Cprobe_is_enabled _ | Copaque _
+    | Cbeginregion | Cendregion | Cdls_get | Ctls_get | Cdomain_index | Cpoll
+    | Cpause | Cthread_self_id ->
       Type (Select_utils.oper_result_type op))
 
 let check_machtypes (fundecl : Cmm.fundecl) =
@@ -1037,6 +1068,13 @@ let check_machtypes (fundecl : Cmm.fundecl) =
     }
   in
   try
+    List.iter
+      (fun (var, ty) ->
+        check_whole_words ~dbg:fundecl.fun_dbg ty ~what:(fun () ->
+            Format.asprintf "the parameter %a of the function" VP.print var))
+      fundecl.fun_args;
+    check_whole_words ~dbg:fundecl.fun_dbg fundecl.fun_ret_type
+      ~what:(fun () -> "the declared result of the function");
     check_type ~dbg:fundecl.fun_dbg ~expected:fundecl.fun_ret_type
       ~what:(fun () -> "the result of the function")
       (infer_type env fundecl.fun_body)
@@ -1067,7 +1105,7 @@ let report_error ppf { function_name; violation } =
       (machtype [| target |])
       (match target with
       | Val _ | Addr -> "may point into the heap"
-      | Naked_int | Out_of_heap_data_pointer | Code_pointer | Float | Float32
+      | Naked_int _ | Out_of_heap_data_pointer | Code_pointer | Float | Float32
       | Vec128 | Vec256 | Vec512 | Mask ->
         "is not the type of a word")
   | Invalid_comparison { ty1; ty2 } ->

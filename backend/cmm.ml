@@ -17,11 +17,26 @@
 
 open! Int_replace_polymorphic_compare [@@warning "-66"]
 
+type narrow_int_width =
+  | Int32
+  | Int16
+  | Int8
+
+type int_width =
+  | Int64
+  | Narrow of narrow_int_width
+
+let bits_of_narrow_int_width = function Int32 -> 32 | Int16 -> 16 | Int8 -> 8
+
+let bits_of_int_width = function
+  | Int64 -> 64
+  | Narrow width -> bits_of_narrow_int_width width
+
 type machtype_component =
   | Val of Scannable.Class.t
   | Out_of_heap_data_pointer
   | Addr
-  | Naked_int
+  | Naked_int of int_width
   | Code_pointer
   | Float
   | Float32
@@ -57,8 +72,10 @@ let machtype_of_scannable_class cls = [| Val cls |]
 let is_cast_target (ty : machtype_component) =
   match ty with
   | Val cls -> Scannable.Class.is_gc_ignorable cls
-  | Naked_int | Out_of_heap_data_pointer | Code_pointer -> true
-  | Addr | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask -> false
+  | Naked_int Int64 | Out_of_heap_data_pointer | Code_pointer -> true
+  | Naked_int (Narrow _)
+  | Addr | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask ->
+    false
 
 let typ_val = machtype_of_scannable_class any_value_class
 
@@ -68,7 +85,7 @@ let typ_static_block = machtype_of_scannable_class ooh_block_class
 
 let typ_addr = [| Addr |]
 
-let typ_naked_int = [| Naked_int |]
+let typ_naked_int = [| Naked_int Int64 |]
 
 let typ_code_pointer = [| Code_pointer |]
 
@@ -86,7 +103,7 @@ let typ_vec512 = [| Vec512 |]
 
 let typ_mask = [| Mask |]
 
-let typ_int128 = [| Naked_int; Naked_int |]
+let typ_int128 = [| Naked_int Int64; Naked_int Int64 |]
 
 let encode_tagged_int n = Nativeint.(logor (shift_left (of_int n) 1) 1n)
 
@@ -95,7 +112,8 @@ let string_of_machtype_component (comp : machtype_component) =
   | Val cls -> Format.asprintf "Val(%a)" Scannable.Class.print cls
   | Out_of_heap_data_pointer -> "Out_of_heap_data_pointer"
   | Addr -> "Addr"
-  | Naked_int -> "Naked_int"
+  | Naked_int width ->
+    Printf.sprintf "Naked_int Int%d" (bits_of_int_width width)
   | Code_pointer -> "Code_pointer"
   | Float -> "Float"
   | Float32 -> "Float32"
@@ -118,7 +136,11 @@ let lub_component_opt comp1 comp2 =
   | (Val _ | Out_of_heap_data_pointer | Addr), Addr
   | Addr, (Val _ | Out_of_heap_data_pointer) ->
     Some Addr
-  | Naked_int, Naked_int -> Some Naked_int
+  | Naked_int width1, Naked_int width2 ->
+    (* The low bits that both define. *)
+    if bits_of_int_width width1 <= bits_of_int_width width2
+    then Some comp1
+    else Some comp2
   | Code_pointer, Code_pointer -> Some Code_pointer
   | Float, Float -> Some Float
   | Float32, Float32 -> Some Float32
@@ -127,31 +149,31 @@ let lub_component_opt comp1 comp2 =
   | Vec512, Vec512 -> Some Vec512
   | Mask, Mask -> Some Mask
   | ( (Val _ | Out_of_heap_data_pointer | Addr),
-      ( Naked_int | Code_pointer | Float | Float32 | Vec128 | Vec256 | Vec512
+      ( Naked_int _ | Code_pointer | Float | Float32 | Vec128 | Vec256 | Vec512
       | Mask ) )
-  | ( Naked_int,
+  | ( Naked_int _,
       ( Val _ | Out_of_heap_data_pointer | Addr | Code_pointer | Float | Float32
       | Vec128 | Vec256 | Vec512 | Mask ) )
   | ( Code_pointer,
-      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Float | Float32
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int _ | Float | Float32
       | Vec128 | Vec256 | Vec512 | Mask ) )
   | ( Float,
-      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int _ | Code_pointer
       | Float32 | Vec128 | Vec256 | Vec512 | Mask ) )
   | ( Float32,
-      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int _ | Code_pointer
       | Float | Vec128 | Vec256 | Vec512 | Mask ) )
   | ( Vec128,
-      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int _ | Code_pointer
       | Float | Float32 | Vec256 | Vec512 | Mask ) )
   | ( Vec256,
-      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int _ | Code_pointer
       | Float | Float32 | Vec128 | Vec512 | Mask ) )
   | ( Vec512,
-      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int _ | Code_pointer
       | Float | Float32 | Vec128 | Vec256 | Mask ) )
   | ( Mask,
-      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int _ | Code_pointer
       | Float | Float32 | Vec128 | Vec256 | Vec512 ) ) ->
     None
 
@@ -436,10 +458,35 @@ let size_of_memory_chunk : memory_chunk -> int = function
   | Twofiftysix_unaligned | Twofiftysix_aligned -> 32
   | Fivetwelve_unaligned | Fivetwelve_aligned -> 64
 
+let extension_of_memory_chunk :
+    memory_chunk -> (narrow_int_width * Scalar.Signedness.t) option = function
+  | Byte_signed -> Some (Int8, Signed)
+  | Byte_unsigned -> Some (Int8, Unsigned)
+  | Sixteen_signed -> Some (Int16, Signed)
+  | Sixteen_unsigned -> Some (Int16, Unsigned)
+  | Thirtytwo_signed -> Some (Int32, Signed)
+  | Thirtytwo_unsigned -> Some (Int32, Unsigned)
+  | Word_int | Word_val | Word_static_block | Word_code_pointer
+  | Word_out_of_heap_data_pointer | Word_mask | Single _ | Double
+  | Onetwentyeight_unaligned | Onetwentyeight_aligned | Twofiftysix_unaligned
+  | Twofiftysix_aligned | Fivetwelve_unaligned | Fivetwelve_aligned ->
+    None
+
+let memory_chunk_of_extension (width : narrow_int_width)
+    (signedness : Scalar.Signedness.t) : memory_chunk =
+  match width, signedness with
+  | Int8, Signed -> Byte_signed
+  | Int8, Unsigned -> Byte_unsigned
+  | Int16, Signed -> Sixteen_signed
+  | Int16, Unsigned -> Sixteen_unsigned
+  | Int32, Signed -> Thirtytwo_signed
+  | Int32, Unsigned -> Thirtytwo_unsigned
+
 let machtype_of_memory_chunk : memory_chunk -> machtype = function
-  | Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-  | Thirtytwo_unsigned | Thirtytwo_signed | Word_int ->
-    typ_naked_int
+  | Byte_unsigned | Byte_signed -> [| Naked_int (Narrow Int8) |]
+  | Sixteen_unsigned | Sixteen_signed -> [| Naked_int (Narrow Int16) |]
+  | Thirtytwo_unsigned | Thirtytwo_signed -> [| Naked_int (Narrow Int32) |]
+  | Word_int -> typ_naked_int
   | Word_val -> typ_val
   | Word_static_block -> typ_static_block
   | Word_code_pointer -> typ_code_pointer
@@ -649,6 +696,10 @@ type operation =
   | Cpackf32
   | Creinterpret_cast of reinterpret_cast
   | Cstatic_cast of static_cast
+  | Cextend_int of
+      { from : narrow_int_width;
+        signedness : Scalar.Signedness.t
+      }
   | Cword_cast of machtype_component
   | Ccmpf of float_width * float_comparison
   | Craise of Lambda.raise_kind
@@ -852,7 +903,7 @@ let iter_shallow_tail f = function
         | Cstore (_, _)
         | Cmulhi _ | Cbswap _ | Ccsel _ | Cclz | Cctz | Cprefetch _ | Catomic _
         | Ccmpi _ | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
-        | Creinterpret_cast _ | Cstatic_cast _ | Cword_cast _
+        | Creinterpret_cast _ | Cstatic_cast _ | Cextend_int _ | Cword_cast _
         | Ccmpf (_, _)
         | Cprobe _ | Cprobe_is_enabled _
         | Ctuple_field (_, _) ),
@@ -891,7 +942,7 @@ let map_shallow_tail f = function
           | Cmulhi _ | Cbswap _ | Ccsel _ | Cclz | Cctz | Cprefetch _
           | Catomic _ | Ccmpi _ | Cnegf _ | Cabsf _ | Caddf _ | Csubf _
           | Cmulf _ | Cdivf _ | Creinterpret_cast _ | Cstatic_cast _
-          | Cword_cast _
+          | Cextend_int _ | Cword_cast _
           | Ccmpf (_, _)
           | Cprobe _ | Cprobe_is_enabled _
           | Ctuple_field (_, _) ),
@@ -966,8 +1017,9 @@ let equal_machtype_component (left : machtype_component)
     (right : machtype_component) =
   match left, right with
   | Val cls1, Val cls2 -> Scannable.Class.equal cls1 cls2
+  | Naked_int width1, Naked_int width2 ->
+    Int.equal (bits_of_int_width width1) (bits_of_int_width width2)
   | Addr, Addr
-  | Naked_int, Naked_int
   | Float, Float
   | Vec128, Vec128
   | Vec256, Vec256
@@ -977,7 +1029,7 @@ let equal_machtype_component (left : machtype_component)
   | Code_pointer, Code_pointer
   | Out_of_heap_data_pointer, Out_of_heap_data_pointer ->
     true
-  | ( ( Val _ | Addr | Naked_int | Float | Vec128 | Vec256 | Vec512 | Mask
+  | ( ( Val _ | Addr | Naked_int _ | Float | Vec128 | Vec256 | Vec512 | Mask
       | Float32 | Code_pointer | Out_of_heap_data_pointer ),
       _ ) ->
     false

@@ -42,6 +42,16 @@ val run : Format.formatter -> Cmm.fundecl -> bool
     - A [Naked_int], a [Code_pointer], a float and a vector are never used at
       another type, and no other type at theirs. In particular a [Val] is
       never used as a [Naked_int], or the converse, without a [Cword_cast].
+    - Only two operations take a [Naked_int] narrower than a word as an
+      argument whose bits they read: [Cextend_int], and a store of its width
+      or of a narrower one, which writes it. Every other operation reads whole
+      words, including the arguments whose type no signature gives (see
+      below). A narrow [Naked_int] can still be carried: bound by a let,
+      joined, passed to a handler whose parameter has a narrow type, and be an
+      operand of [Ccsel] or [Copaque] at a narrow type. It cannot cross a call:
+      the parameters and the result of a function, and the declared result of
+      a call, are whole words. A [Naked_int] can be used at a narrower width,
+      which ignores its high bits.
     - An [Out_of_heap_data_pointer] or [Addr] is never used as a [Val]. The
       sound uses in the other direction are allowed: a [Val] that the GC can
       ignore as an [Out_of_heap_data_pointer], and a [Val] or
@@ -74,8 +84,8 @@ val run : Format.formatter -> Cmm.fundecl -> bool
 
     Types that occupy several words are checked componentwise. When an
     operation does not determine the type of an argument (e.g. an application
-    whose signature is unavailable), the argument is checked on its own, but
-    its type is not checked against an expected type.
+    whose signature is unavailable), the argument is checked on its own, and
+    its type is only checked to be whole words.
 
     @raise Error on the first violation. The error is reported at the source
     location of the offending operation, or at that of the function if the

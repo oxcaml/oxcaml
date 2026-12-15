@@ -17,6 +17,21 @@
 
 [@@@ocaml.warning "+a-40-41-42"]
 
+(** A number of bits smaller than that of a machine word. *)
+type narrow_int_width =
+  | Int32
+  | Int16
+  | Int8
+
+(** The number of low bits of a machine word that hold a naked integer. *)
+type int_width =
+  | Int64
+  | Narrow of narrow_int_width
+
+val bits_of_narrow_int_width : narrow_int_width -> int
+
+val bits_of_int_width : int_width -> int
+
 (** The type of one word (or one register, for floats and vectors) of a Cmm
     value. *)
 type machtype_component =
@@ -32,9 +47,12 @@ type machtype_component =
       (** A pointer that may point into the middle of a heap block, as produced
           by e.g. array indexing. Any [Val] or [Out_of_heap_data_pointer] may
           also be used at this type. *)
-  | Naked_int
+  | Naked_int of int_width
       (** An integer that is not an OCaml value: it is not necessarily [2n + 1]
-          encoded. *)
+          encoded. It occupies a whole machine word, of which only the low bits
+          given by the width are defined. An operation that reads the bits above
+          them needs the integer extended to [Int64] first, with [Cextend_int].
+          A wider [Naked_int] may be used at a narrower width. *)
   | Code_pointer  (** A pointer to code, outside the heap. *)
   | Float  (** An unboxed double-precision float. *)
   | Float32
@@ -81,9 +99,9 @@ val typ_void : machtype
 
 val machtype_of_scannable_class : Scannable.Class.t -> machtype
 
-(** Whether [Cword_cast] can give a word this type: a [Naked_int], or a type of
-    word that the GC ignores, which is a [Val] that cannot be a heap block, an
-    [Out_of_heap_data_pointer] or a [Code_pointer]. *)
+(** Whether [Cword_cast] can give a word this type: a whole-word [Naked_int], or
+    a type of word that the GC ignores, which is a [Val] that cannot be a heap
+    block, an [Out_of_heap_data_pointer] or a [Code_pointer]. *)
 val is_cast_target : machtype_component -> bool
 
 (** [machtype_of_scannable_class any_value_class] *)
@@ -133,8 +151,9 @@ val encode_tagged_int : int -> nativeint
           Val (GC-ignorable)
     v}
 
-    with [Val]s ordered by inclusion of their classes. All other
-    [machtype_component]s are comparable only with themselves.
+    with [Val]s ordered by inclusion of their classes, and [Naked_int]s with the
+    narrower above the wider. All other [machtype_component]s are comparable
+    only with themselves.
 
     A join of a [Val] that may be a heap block with an
     [Out_of_heap_data_pointer] is an [Addr], which must not be live across a
@@ -411,7 +430,27 @@ type memory_chunk =
 (** Size in bytes of a memory access for the given chunk type. *)
 val size_of_memory_chunk : memory_chunk -> int
 
-(** The type of the result of a load, or of the value stored. *)
+(** For an integer chunk narrower than a word: the width of the integer that a
+    load of the chunk returns, and how the chunk says to extend it to a word.
+    [None] for every other chunk, including the single-precision float.
+
+    The chunk does not define the bits of the result above that width: the
+    [Cextend_int] that reads the result does. The signedness of the chunk is
+    what [Cmm_helpers.load] gives that [Cextend_int] to begin with; the helpers
+    that simplify an extension can change it, and instruction selection then
+    gives the load the chunk of its extension. *)
+val extension_of_memory_chunk :
+  memory_chunk -> (narrow_int_width * Scalar.Signedness.t) option
+
+(** The integer chunk of the given width that extends in the given way. It is
+    the inverse of [extension_of_memory_chunk]. *)
+val memory_chunk_of_extension :
+  narrow_int_width -> Scalar.Signedness.t -> memory_chunk
+
+(** The type of the result of a load, or of the value stored. For an integer
+    chunk narrower than a word it is the [Naked_int] of that width, whether the
+    chunk is signed or not: the result of the load is extended with
+    [Cextend_int]. *)
 val machtype_of_memory_chunk : memory_chunk -> machtype
 
 (* These casts compile to a single move instruction. If the operands are
@@ -587,6 +626,13 @@ type operation =
   | Cpackf32
   | Creinterpret_cast of reinterpret_cast
   | Cstatic_cast of static_cast
+  | Cextend_int of
+      { from : narrow_int_width;
+        signedness : Scalar.Signedness.t
+      }
+      (** Extends a [Naked_int (Narrow from)] to a [Naked_int Int64], filling
+          the bits above the width with the sign bit if [Signed] and with zeros
+          if [Unsigned]. *)
   | Cword_cast of machtype_component
       (** Gives a word a different type, without changing its bits. The types
           that occupy a word of an integer register are [Val],
@@ -594,7 +640,9 @@ type operation =
           Any of them can be cast to [Naked_int]. A [Naked_int] can be cast to
           those of them that the GC ignores (see [is_cast_target]): an
           [Out_of_heap_data_pointer], a [Code_pointer], and a [Val] that cannot
-          be a heap block.
+          be a heap block. Here [Naked_int] is [Naked_int Int64]: a [Naked_int]
+          narrower than a word is neither the argument nor the result of a cast.
+          It is extended, with [Cextend_int].
 
           No [Cword_cast] gives a word a type that may point into the heap. A
           [Val] that may be a heap block has that type from the operation that
