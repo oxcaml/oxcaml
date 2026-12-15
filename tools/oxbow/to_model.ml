@@ -500,9 +500,12 @@ let rec lambda (context : context)
       { de_bruijn = de_bruijn context id; value = lambda context value }
   | Lconst (c : Lambda.structured_constant) ->
     Value (structured_constant c)
-  | Levent (body, _) | Lexclave body | Lsafe (_, body)
+  | Levent (body, _) | Lexclave body
   | Lsequence (Llaw _, body) ->
+    (* CR wsturgeon: why? *)
     lambda context body
+  | Lsafe (Assumed, _) -> Stuck
+  | Lsafe (Proven, body) -> Prove_me_safe (lambda context body)
   | Lfor { for_id; for_from; for_to; for_dir; for_body; _ } ->
     For
       { start = lambda context for_from

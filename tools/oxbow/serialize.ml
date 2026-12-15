@@ -255,6 +255,7 @@ let rec expr : Model.Expr.t -> Json.t = function
   | Mutable_var { de_bruijn } -> Json.int de_bruijn |> tag "mutableVar"
   | Predef_exception { name } -> string name |> tag "predefException"
   | Primitive p -> primitive p |> tag "primitive"
+  | Prove_me_safe _ -> raise (Error.Message "stray [Prove_me_safe]")
   | Static_catch { body; parameters; handler } ->
     Json.Object
       [ "body", expr body

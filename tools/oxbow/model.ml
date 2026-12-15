@@ -453,6 +453,7 @@ module rec Expr : sig
         { name : string
         }
     | Primitive of Primitive.t
+    | Prove_me_safe of t
     | Scalar_operation of Scalar_operation.t
     | Send of
         { kind : method_kind
