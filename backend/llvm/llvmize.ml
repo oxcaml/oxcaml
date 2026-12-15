@@ -1294,21 +1294,32 @@ let basic_op t (i : Cfg.basic Cfg.instruction) (op : Operation.t) =
     | V512_of_scalar _ | Scalar_of_v512 _ ->
       not_implemented_basic ~msg:"static cast" i)
   | Reinterpret_cast cast_op -> (
+    (* [bitcast] converts between types of the same size only, and not between
+       integers and pointers. The argument is loaded with the type that the cast
+       reads, whatever the type of its register. *)
+    let load typ = load_reg_to_temp ~typ t i.arg.(0) in
+    let convert op arg ~to_ = emit_ins t (I.convert op ~arg ~to_) in
+    let store res = store_into_reg t i.res.(0) res in
     match cast_op with
-    | Int64_of_pointer ->
-      let arg = load_reg_to_temp t i.arg.(0) in
-      let converted =
-        emit_ins t (I.convert Ptrtoint ~arg ~to_:(T.of_reg i.res.(0)))
-      in
-      store_into_reg t i.res.(0) converted
-    | Int64_of_value | Value_of_int64 | Float_of_int64 | Int64_of_float
-    | Float32_of_int32 | Int32_of_float32 | Float_of_float32 | Float32_of_float
-      ->
-      let arg = load_reg_to_temp t i.arg.(0) in
-      let converted =
-        emit_ins t (I.convert Bitcast ~arg ~to_:(T.of_reg i.res.(0)))
-      in
-      store_into_reg t i.res.(0) converted
+    | Int64_of_value | Int64_of_pointer | Value_of_int64 ->
+      (* [store_into_reg] converts between integers and pointers. *)
+      store (load_reg_to_temp t i.arg.(0))
+    | Float_of_int64 -> store (convert Bitcast (load T.i64) ~to_:T.double)
+    | Int64_of_float -> store (convert Bitcast (load T.double) ~to_:T.i64)
+    | Float32_of_int32 ->
+      let bits = convert Trunc (load T.i64) ~to_:T.i32 in
+      store (convert Bitcast bits ~to_:T.float)
+    | Int32_of_float32 ->
+      let bits = convert Bitcast (load T.float) ~to_:T.i32 in
+      store (convert Zext bits ~to_:T.i64)
+    | Float_of_float32 ->
+      let bits = convert Bitcast (load T.float) ~to_:T.i32 in
+      let bits = convert Zext bits ~to_:T.i64 in
+      store (convert Bitcast bits ~to_:T.double)
+    | Float32_of_float ->
+      let bits = convert Bitcast (load T.double) ~to_:T.i64 in
+      let bits = convert Trunc bits ~to_:T.i32 in
+      store (convert Bitcast bits ~to_:T.float)
     | V128_of_vec _ | V256_of_vec _ | V512_of_vec _ ->
       not_implemented_basic ~msg:"vector reinterpret cast" i
     | Mask_of_int64 | Int64_of_mask ->
