@@ -217,14 +217,9 @@ module With_subkind : sig
       | Non_nullable
   end
 
-  (* Temporary: the form in which the subkind of a kind is stored. Later changes
-     make the code that reads a kind use [value_subkind] instead. A subkind is
-     stored for every kind, even though it is only relevant for [Value] kinds.
-     Other kinds use the [Anything] constructor. Removed by "Store the subkind
-     of a Flambda 2 kind as a Scannable.t". *)
-  module Stored_subkind : sig
+  (** The known shapes of blocks. *)
+  module Non_null_value_subkind : sig
     type t =
-      | Anything
       | Boxed_float32
       | Boxed_float
       | Boxed_int32
@@ -234,15 +229,12 @@ module With_subkind : sig
       | Boxed_vec256
       | Boxed_vec512
       | Boxed_mask
-      | Tagged_immediate
-      | Gc_ignorable
-          (** A value that the GC need not scan, but that is not known to be a
-              tagged immediate: it may be a pointer to a block outside the OCaml
-              heap. *)
-      | Variant of
-          { consts : Target_ocaml_int.Set.t;
-            non_consts : constructor_shape Tag.Scannable.Map.t
-          }
+      | Variant of { non_consts : constructor_shape Tag.Scannable.Map.t }
+          (** A block with one of these tags. The map is not empty in a subkind
+              that [value_subkind] returns: a variant with an empty [non_consts]
+              map has [No_blocks]. [of_value_subkind], and so [create] and
+              [variant], accept an empty map: the kind that they build has
+              [No_blocks]. *)
       | Float_block of { num_fields : int }
       | Float_array
       | Immediate_array
@@ -266,46 +258,6 @@ module With_subkind : sig
       | Determined of Block_shape.t * full_kind list
   end
 
-  (** The known shapes of blocks. *)
-  module Non_null_value_subkind : sig
-    type t =
-      | Boxed_float32
-      | Boxed_float
-      | Boxed_int32
-      | Boxed_int64
-      | Boxed_nativeint
-      | Boxed_vec128
-      | Boxed_vec256
-      | Boxed_vec512
-      | Boxed_mask
-      | Variant of { non_consts : constructor_shape Tag.Scannable.Map.t }
-          (** A block with one of these tags. The map is not empty in a subkind
-              that [value_subkind] returns: a variant with an empty [non_consts]
-              map has [No_blocks]. [create] and [variant] accept an empty map:
-              the kind that they build has [No_blocks]. *)
-      | Float_block of { num_fields : int }
-      | Float_array
-      | Immediate_array
-      | Value_array
-      | Generic_array
-      | Unboxed_float32_array
-      | Untagged_int_array
-      | Untagged_int8_array
-      | Untagged_int16_array
-      | Unboxed_int32_array
-      | Unboxed_int64_array
-      | Unboxed_nativeint_array
-      | Unboxed_vec128_array
-      | Unboxed_vec256_array
-      | Unboxed_vec512_array
-      | Unboxed_mask_array
-      | Unboxed_product_array
-
-    and constructor_shape = Stored_subkind.constructor_shape =
-      | Undetermined
-      | Determined of Block_shape.t * full_kind list
-  end
-
   module Value_subkind : sig
     (** Whether a value may be null, which tagged integers it may be, whether
         the GC manages its blocks and what shape they have, or [None] if their
@@ -320,6 +272,14 @@ module With_subkind : sig
   (** A block of known shape, either a block that the GC manages or a block that
       the GC does not manage, or null if the [Nullable.t] allows it. *)
   val create : Non_null_value_subkind.t -> Nullable.t -> t
+
+  (** The kind of the values that the record describes. The result is a [Value]
+      kind, so this is not the inverse of [value_subkind] on other kinds.
+
+      A [Tagged_ints] of the empty set is taken as [No_tagged_ints], and a
+      [Variant] shape with an empty map as [No_blocks], so that a kind does not
+      store either. *)
+  val of_value_subkind : Value_subkind.t -> t
 
   (** The values of a variant type with these constructors, or null if the
       [Nullable.t] allows it. *)
@@ -386,18 +346,13 @@ module With_subkind : sig
   (** Fails if the kind is not [Value]. *)
   val syntax : t -> Syntax.t
 
-  (** A value of the given class, with no known shape. The result has every
-      value of the class. It may have more: at present a kind stores one of the
-      three named classes of [Syntax], with or without null, so the result is
-      the smallest of those that contains the class. For example, the class with
-      only blocks that the GC manages gives the kind of any value but null. *)
+  (** The values of the given class, with no known shape. *)
   val of_scannable_class : Scannable.Class.t -> t
 
   (** The class of a value, forgetting any shape:
       [Scannable.to_class (value_subkind t)]. Like [value_subkind], it stops
       with a fatal error for a kind that is not [Value].
-      [scannable_class (of_scannable_class cls)] has every value of [cls] and
-      may have more. *)
+      [scannable_class (of_scannable_class cls)] is [cls]. *)
   val scannable_class : t -> Scannable.Class.t
 
   val anything : kind -> t
@@ -414,10 +369,6 @@ module With_subkind : sig
       Only a [Value] kind has values: for any other kind this stops with a fatal
       error. *)
   val value_subkind : t -> Value_subkind.t
-
-  (* Temporary: the stored form of the subkind. Removed by "Store the subkind of
-     a Flambda 2 kind as a Scannable.t". *)
-  val non_null_value_subkind : t -> Stored_subkind.t
 
   val nullable : t -> Nullable.t
 

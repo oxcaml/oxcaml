@@ -460,3 +460,177 @@ let () =
   then (
     List.iter prerr_endline table;
     failwith "compatible")
+
+(* Kinds that are built from a record or from a class. Most of them have no
+   syntax in fexpr, so no program can have them. For each: its syntax, how it is
+   printed, the type of an unknown value, the field kind of a store, and the
+   kind that the reaper erases it to. *)
+
+type syntax =
+  | Class
+  | Unabbreviated
+  | Other_syntax
+
+type unknown_type =
+  | Unknown_type
+  | Bottom_type
+  | Other_type
+
+let () =
+  List.iter
+    (fun cls ->
+      check "of_scannable_class gives a kind of exactly the class"
+        (Scannable.Class.equal
+           (K.scannable_class (K.of_scannable_class cls))
+           cls))
+    Scannable.Class.all;
+  let record ?(null = false) tagged_ints blocks : K.Value_subkind.t =
+    { null; tagged_ints; blocks }
+  in
+  let anywhere (shape : K.Non_null_value_subkind.t option) : _ Scannable.blocks
+      =
+    Blocks { location = Ooh_or_heap; shape }
+  in
+  let heap (shape : K.Non_null_value_subkind.t option) : _ Scannable.blocks =
+    Blocks { location = Heap; shape }
+  in
+  let no_constructors = record No_tagged_ints No_blocks in
+  check "an empty set and an empty map are stored as no integers and no blocks"
+    (K.value_subkind
+       (K.of_value_subkind
+          (record (Tagged_ints no_ints)
+             (anywhere (Some (Variant { non_consts = no_tags })))))
+    = no_constructors);
+  check "create gives no blocks for a variant shape with an empty map"
+    (K.value_subkind (K.create (Variant { non_consts = no_tags }) Non_nullable)
+    = no_constructors);
+  let print kind =
+    Flambda2_ui.Flambda_colours.without_colours ~f:(fun () ->
+        Format.asprintf "%a" K.print kind)
+  in
+  let any_non_null = K.value_subkind K.any_non_null_value in
+  let case name (subkind : K.Value_subkind.t) syntax printed unknown_type
+      (field_kind : Flambda2_terms.Flambda_primitive.Block_access_field_kind.t)
+      (erased : K.Value_subkind.t) =
+    let kind = K.of_value_subkind subkind in
+    let check what holds = check (name ^ ": " ^ what) holds in
+    check "of_value_subkind keeps the record" (K.value_subkind kind = subkind);
+    check "syntax"
+      (match K.syntax kind, syntax with
+      | Class _, Class | Unabbreviated _, Unabbreviated -> true
+      | Shaped _, Other_syntax -> true
+      | Class _, (Unabbreviated | Other_syntax)
+      | Unabbreviated _, (Class | Other_syntax)
+      | Shaped _, (Class | Unabbreviated) ->
+        false);
+    if not (String.equal (print kind) printed)
+    then failwith (Printf.sprintf "%s: printed as %s" name (print kind));
+    check "type of an unknown value"
+      (let ty = T.unknown_with_subkind ~machine_width:Sixty_four kind in
+       match unknown_type with
+       | Unknown_type -> T.is_unknown_maybe_null typing_env ty
+       | Bottom_type -> T.is_bottom typing_env ty
+       | Other_type ->
+         (not (T.is_unknown_maybe_null typing_env ty))
+         && not (T.is_bottom typing_env ty));
+    check "field kind"
+      (Flambda2_terms.Flambda_primitive.Block_access_field_kind.compare
+         (Flambda2_terms.Flambda_primitive.Block_access_field_kind.from_kind
+            kind)
+         field_kind
+      = 0);
+    check "may be a block that the GC manages"
+      (Bool.equal
+         (K.must_be_gc_scannable kind)
+         (Scannable.Class.may_be_heap_block (Scannable.to_class subkind)));
+    check "erased by the reaper"
+      (K.value_subkind (Flambda2_reaper.Types_rewriter.erase_subkind kind)
+      = erased)
+  in
+  case "the variant with no constructors" no_constructors Other_syntax
+    "𝕍=Variant((consts ({ })) (non_consts ({})))" Bottom_type Any_value
+    (record Any_tagged_int No_blocks);
+  case "the variant with no constructors, or null"
+    (record ~null:true No_tagged_ints No_blocks)
+    Other_syntax "𝕍?=Variant((consts ({ })) (non_consts ({})))" Other_type
+    Any_value
+    (record ~null:true Any_tagged_int No_blocks);
+  case "a set of tagged integers"
+    (record (Tagged_ints (ints [0; 1])) No_blocks)
+    Other_syntax "𝕍=Variant((consts ({ 0 1 })) (non_consts ({})))" Other_type
+    Any_value any_non_null;
+  case "a tagged integer or a block that the GC manages"
+    (record Any_tagged_int (heap None))
+    Class "𝕍=tagged_int|heap_block" Unknown_type Any_value
+    (record Any_tagged_int (heap None));
+  case "a block"
+    (record No_tagged_ints (anywhere None))
+    Class "𝕍=ooh_block|heap_block" Unknown_type Any_value any_non_null;
+  case "a block that the GC manages, or null"
+    (record ~null:true No_tagged_ints (heap None))
+    Class "𝕍=null|heap_block" Unknown_type Any_value
+    (record ~null:true Any_tagged_int (heap None));
+  case "a tagged integer or a boxed float"
+    (record Any_tagged_int (anywhere (Some Boxed_float)))
+    Unabbreviated "𝕍=(tagged_int|block=boxed_ℕ𝕗)" Unknown_type Any_value
+    any_non_null;
+  case "a boxed float that the GC manages"
+    (record No_tagged_ints (heap (Some Boxed_float)))
+    Unabbreviated "𝕍=(heap_block=boxed_ℕ𝕗)" Other_type Any_value any_non_null;
+  case "the constant constructor 0 or a block"
+    (record (Tagged_ints (ints [0])) (anywhere None))
+    Unabbreviated "𝕍=(consts ({ 0 })|block)" Unknown_type Any_value any_non_null;
+  case "a tagged integer, a block of tag 0, or null"
+    (record ~null:true Any_tagged_int
+       (anywhere (Some (Variant { non_consts = tags [0, Undetermined] }))))
+    Unabbreviated "𝕍?=(tagged_int|block=Variant(non_consts ({(0 ?)})))"
+    Other_type Any_value
+    (K.value_subkind K.any_value);
+  case "a boxed float that the GC does not manage"
+    (record No_tagged_ints
+       (Blocks { location = Ooh; shape = Some Boxed_float }))
+    Unabbreviated "𝕍=(ooh_block=boxed_ℕ𝕗)" Other_type Any_value any_non_null;
+  let unknown subkind =
+    T.unknown_with_subkind ~machine_width:Sixty_four
+      (K.of_value_subkind subkind)
+  in
+  check "a block that the GC manages, or null, is not proved to be non-null"
+    (match
+       T.prove_is_null typing_env
+         (unknown (record ~null:true No_tagged_ints (heap None)))
+     with
+    | Proved is_null -> is_null
+    | Unknown -> true);
+  check "a boxed float that the GC manages is proved to be a boxed float"
+    (match
+       T.prove_is_a_boxed_float typing_env
+         (unknown (record No_tagged_ints (heap (Some Boxed_float))))
+     with
+    | Proved () -> true
+    | Unknown -> false);
+  (* The syntax and the printed text of the kind of each class. *)
+  List.iter
+    (fun cls ->
+      let kind = K.of_scannable_class cls in
+      let has_a_name =
+        Scannable.Class.may_be_tagged_int cls
+        && (Scannable.Class.may_be_ooh_block cls
+           || not (Scannable.Class.may_be_heap_block cls))
+      in
+      match K.syntax kind with
+      | Class syntax_cls ->
+        check "the syntax of a class is the class"
+          (Scannable.Class.equal syntax_cls cls);
+        if not has_a_name
+        then
+          check "a class without a name is printed as the class"
+            (String.equal (print kind)
+               (Format.asprintf "𝕍=%a" Scannable.Class.print cls))
+      | Shaped (Variant _) ->
+        check "a class with no value but null is a variant with no constructors"
+          (Scannable.Class.le cls
+             (Scannable.Class.create ~may_be_tagged_int:false ~may_be_null:true
+                ~may_be_ooh_block:false ~may_be_heap_block:false))
+      | Shaped (Block _) | Unabbreviated _ ->
+        check "a class is not written as a shape" false)
+    Scannable.Class.all
