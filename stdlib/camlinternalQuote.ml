@@ -1068,7 +1068,6 @@ module Ast = struct
   type constant =
     | Int of int
     | Char of char
-    | UntaggedChar of int
     | String of string * string option
     | Float of string
     | Float32 of string
@@ -1405,7 +1404,6 @@ module Ast = struct
   and print_const fmt = function
     | Int n -> pp fmt "%d" n
     | Char c -> pp fmt "%C" c
-    | UntaggedChar n -> pp fmt "#%C" (Char.chr (n land 0xff))
     | String (s, id_opt) -> (
       match id_opt with
       | None -> pp fmt "%S" s
@@ -1471,8 +1469,8 @@ module Ast = struct
     | UnboxedInt32 n -> n < 0l
     | UnboxedInt64 n -> n < 0L
     | UnboxedNativeint n -> n < 0n
-    | Char _ | UntaggedChar _ | String _ | UntaggedUint8 _ | UntaggedUint16 _
-    | UnboxedUint32 _ | UnboxedUint64 _ | UnboxedUnativeint _ ->
+    | Char _ | String _ | UntaggedUint8 _ | UntaggedUint16 _ | UnboxedUint32 _
+    | UnboxedUint64 _ | UnboxedUnativeint _ ->
       false
 
   and hash_prefix fmt s =
@@ -2072,8 +2070,6 @@ module Constant = struct
   let int i = Ast.Int i
 
   let char c = Ast.Char c
-
-  let untagged_char i = Ast.UntaggedChar i
 
   let string s id = Ast.String (s, id)
 

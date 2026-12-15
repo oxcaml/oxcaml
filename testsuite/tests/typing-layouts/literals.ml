@@ -17,7 +17,6 @@ module Int32_u = Stdlib_upstream_compatible.Int32_u
 module Int64_u = Stdlib_upstream_compatible.Int64_u
 module Nativeint_u = Stdlib_upstream_compatible.Nativeint_u
 module Int_u = Stdlib_stable.Int_u
-module Char_u = Stdlib_stable.Char_u
 
 external box_uint64_u : uint64_u -> int64 = "%box_int64"
 external tag_uint8_u : uint8_u -> int = "%tag_int8"
@@ -36,8 +35,6 @@ let test_nativeint s f =
   Format.printf "%s: %s\n" s (Nativeint_u.to_string f); Format.print_flush ()
 let test_int s f =
   Format.printf "%s: %d\n" s (Int_u.to_int f); Format.print_flush ()
-let test_char s f =
-  Format.printf "%s: %C\n" s (Char_u.to_char f); Format.print_flush ()
 
 [%%expect{|
 module Float_u = Stdlib_upstream_compatible.Float_u
@@ -45,7 +42,6 @@ module Int32_u = Stdlib_upstream_compatible.Int32_u
 module Int64_u = Stdlib_upstream_compatible.Int64_u
 module Nativeint_u = Stdlib_upstream_compatible.Nativeint_u
 module Int_u = Stdlib_stable.Int_u
-module Char_u = Stdlib_stable.Char_u
 external box_uint64_u : uint64_u -> int64 = "%box_int64"
 external tag_uint8_u : uint8_u -> int = "%tag_int8"
 val test_float : string -> Float_u.t -> unit = <fun>
@@ -55,7 +51,6 @@ val test_uint64 : string -> uint64_u -> unit = <fun>
 val test_uint8 : string -> uint8_u -> unit = <fun>
 val test_nativeint : string -> Nativeint_u.t -> unit = <fun>
 val test_int : string -> int# -> unit = <fun>
-val test_char : string -> char# -> unit = <fun>
 |}]
 
 (*****************************************)
@@ -287,26 +282,6 @@ Line 1, characters 32-56:
 1 | let () = test_int "min_int - 1" (-#4611686018427387905m)
                                     ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Integer literal exceeds the range of representable integers of type "int#"
-|}]
-
-let () = test_char "untagged char" #'c'
-[%%expect{|
-untagged char: 'c'
-|}]
-
-let () = test_char "untagged octal char" #'\o000'
-[%%expect{|
-untagged octal char: '\000'
-|}]
-
-let () = test_char "untagged hex char" #'\xFF'
-[%%expect{|
-untagged hex char: '\255'
-|}]
-
-let () = test_char "untagged decimal char" #'\222'
-[%%expect{|
-untagged decimal char: '\222'
 |}]
 
 let () = test_int32 "type_directed_int32" 0

@@ -148,9 +148,6 @@ let rec extract_letop_patterns n pat =
 
 let constant = function
   | Const_char c -> Const.char c
-  | Const_untagged_char c ->
-      Const.mk
-        (Pconst_untagged_char (Char.chr (Numbers.Int8.to_int c land 0xff)))
   | Const_string (s,loc,d) -> Const.string ?quotation_delimiter:d ~loc s
   | Const_int i -> Const.integer (Int.to_string i)
   | Const_int8 i ->

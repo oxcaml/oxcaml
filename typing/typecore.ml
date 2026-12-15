@@ -291,7 +291,6 @@ type error =
   | Float32_literal of string
   | Int8_literal of string
   | Int16_literal of string
-  | Untagged_char_literal of char
   | Unsigned_literal of string
   | Illegal_letrec_pat
   | Illegal_letrec_expr
@@ -1313,7 +1312,6 @@ let rec can_be_overwritten = function
 let type_constant: Typedtree.constant -> type_expr = function
     Const_int _ -> instance Predef.type_int
   | Const_char _ -> instance Predef.type_char
-  | Const_untagged_char _ -> instance Predef.type_unboxed_char
   | Const_string _ -> instance Predef.type_string
   | Const_float _ -> instance Predef.type_float
   | Const_float32 _ -> instance Predef.type_float32
@@ -1480,14 +1478,6 @@ let constant_desc
   function
   | Pconst_integer (i, suffix) -> parse_integer_with_suffix Value i ~suffix
   | Pconst_char c -> Ok (Const_char c)
-  | Pconst_untagged_char c ->
-      if Language_extension.is_enabled Small_numbers
-      then
-        let extra_bits = Sys.int_size - 8 in
-        Ok (Const_untagged_char
-              (Numbers.Int8.of_int_exn
-                 ((Char.code c lsl extra_bits) asr extra_bits)))
-      else Error (Untagged_char_literal c)
   | Pconst_string (s,loc,d) -> Ok (Const_string (s,loc,d))
   | Pconst_float (f,None)-> Ok (Const_float f)
   | Pconst_float (f,Some 's') ->
@@ -1510,7 +1500,6 @@ let constant_result_or_raise env loc (result : _ result) =
   match result with
   | Ok c ->
       (match c with
-       | Const_untagged_char _
        | Const_untagged_int _
        | Const_untagged_int8 _
        | Const_untagged_int16 _
@@ -4383,14 +4372,14 @@ and type_pat_aux
       (* CR frontend: this method of expanding intervals can result in
          duplicated nonprincipal errors (e.g. with type-based disambiguation) *)
       let open Ast_helper in
-      let expand_interval lo hi ~make =
+      let expand_interval lo hi =
         let gloc = {loc with Location.loc_ghost=true} in
         let rec loop lo hi =
-          if lo = hi then Pat.constant ~loc:gloc (make gloc lo)
-          else
-            Pat.or_ ~loc:gloc
-              (Pat.constant ~loc:gloc (make gloc lo))
-              (loop (lo + 1) hi)
+          let pat =
+            Pat.constant ~loc:gloc (Const.char ~loc:gloc (Char.chr lo))
+          in
+          if lo = hi then pat
+          else Pat.or_ ~loc:gloc pat (loop (lo + 1) hi)
         in
         let p = if lo <= hi then loop lo hi else loop hi lo in
         let p = {p with ppat_loc=loc} in
@@ -4403,13 +4392,6 @@ and type_pat_aux
       with
       | Const_char c1, Const_char c2 ->
         expand_interval (Char.code c1) (Char.code c2)
-          ~make:(fun loc i -> Const.char ~loc (Char.chr i))
-      | Const_untagged_char c1, Const_untagged_char c2 ->
-        (* Intervals are specified by character code, as for [char]. *)
-        expand_interval
-          (Numbers.Int8.to_int c1 land 0xff)
-          (Numbers.Int8.to_int c2 land 0xff)
-          ~make:(fun loc i -> Const.untagged_char ~loc (Char.chr i))
       | _ ->
         Error.log_and_raise loc !!penv Invalid_interval
       end
@@ -14640,8 +14622,7 @@ let report_error ~loc env =
         reason_str
   | Invalid_interval ->
       Location.errorf ~loc
-        "@[Only character intervals and untagged character intervals \
-         are supported in patterns.@]"
+        "@[Only character intervals are supported in patterns.@]"
   | Invalid_for_loop_index ->
       Location.errorf ~loc
         "@[Invalid for-loop index: only variables and %a are allowed.@]"
@@ -14775,10 +14756,6 @@ let report_error ~loc env =
       Location.errorf ~loc
         "Found 16-bit int literal %sS, but int16 is not enabled. \
          You must enable -extension small_numbers to use this feature." i
-  | Untagged_char_literal c ->
-      Location.errorf ~loc
-        "Found untagged char literal #%C, but char# is not enabled. \
-         You must enable -extension small_numbers to use this feature." c
   | Illegal_letrec_pat ->
       Location.errorf ~loc
         "Only variables are allowed as left-hand side of %a"

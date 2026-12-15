@@ -463,7 +463,6 @@ module Constant = struct
     | Pconst_integer of string * char option
     | Pconst_unboxed_integer of string * char
     | Pconst_char of char
-    | Pconst_untagged_char of char
     | Pconst_string of string * Location.t * string option
     | Pconst_float of string * char option
     | Pconst_unboxed_float of string * char option

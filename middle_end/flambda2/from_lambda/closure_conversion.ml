@@ -147,9 +147,6 @@ let rec declare_const acc dbg (const : Lambda.structured_constant) =
       Targetint_32_64.of_int64 (Acc.machine_width acc) (Targetint.to_int64 c)
     in
     register_const acc dbg (SC.boxed_nativeint (Const c)) "nativeint"
-  | Const_base (Const_untagged_char c) ->
-    let c = Numeric_types.Int8.of_int_exn (Numbers.Int8.to_int c) in
-    acc, reg_width (RWC.naked_int8 c), "untagged_char"
   | Const_base (Const_untagged_int c) ->
     ( acc,
       reg_width
@@ -242,14 +239,14 @@ let rec declare_const acc dbg (const : Lambda.structured_constant) =
       | Const_base (Const_float f) -> Const_base (Const_unboxed_float f)
       | Const_base
           ( Const_int _ | Const_int8 _ | Const_int16 _ | Const_char _
-          | Const_untagged_char _ | Const_string _ | Const_float32 _
-          | Const_unboxed_float _ | Const_unboxed_float32 _ | Const_int32 _
-          | Const_int64 _ | Const_nativeint _ | Const_untagged_int _
-          | Const_untagged_int8 _ | Const_untagged_int16 _
-          | Const_unboxed_int32 _ | Const_unboxed_int64 _
-          | Const_unboxed_nativeint _ | Const_untagged_uint8 _
-          | Const_untagged_uint16 _ | Const_unboxed_uint32 _
-          | Const_unboxed_uint64 _ | Const_unboxed_unativeint _ )
+          | Const_string _ | Const_float32 _ | Const_unboxed_float _
+          | Const_unboxed_float32 _ | Const_int32 _ | Const_int64 _
+          | Const_nativeint _ | Const_untagged_int _ | Const_untagged_int8 _
+          | Const_untagged_int16 _ | Const_unboxed_int32 _
+          | Const_unboxed_int64 _ | Const_unboxed_nativeint _
+          | Const_untagged_uint8 _ | Const_untagged_uint16 _
+          | Const_unboxed_uint32 _ | Const_unboxed_uint64 _
+          | Const_unboxed_unativeint _ )
       | Const_block _ | Const_mixed_block _ | Const_float_array _
       | Const_immstring _ | Const_float_block _ | Const_null ->
         Misc.fatal_errorf
