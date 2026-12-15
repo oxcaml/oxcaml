@@ -913,6 +913,61 @@ and remove_modality_and_zero_alloc_variables_mty env ~zap_modality mty =
       Mty_strengthen (mty, path, alias)
 
 
+(* [-upstream-source]. [module type of M] and [with module N = M] give the
+   signature that an upstream program expects [M] to have: values have the
+   types of their eta-expansions (see [Upstream_source.eta]) and no modalities,
+   so that a module that defines some of them itself, at legacy modes, matches.
+   [M] and the modules that include it match as well, through [Tcoerce_eta]. *)
+let rec upstream_source_erase_modtype env mty =
+  match mty with
+  | Mty_signature sg ->
+    let env = Env.add_signature sg env in
+    Mty_signature
+      (List.map
+         (function
+           | Sig_value (id, vd, vis) ->
+             let vd =
+               match
+                 vd.val_kind, Upstream_source.eta env vd ~use:Erased_type_only
+               with
+               | Val_prim _, Some { labels = [] | [ _ ]; _ } | _, None -> vd
+               | _, Some { erased_type; labels = [] | [ _ ] } ->
+                 (* A value matches the erased type of one arrow as it is,
+                    without a wrapper, so it keeps its [zero_alloc]
+                    guarantee. *)
+                 { vd with val_type = erased_type }
+               | val_kind, Some { erased_type; labels = _ :: _ :: _ } ->
+                 let val_kind =
+                   match val_kind with
+                   | Val_prim _ ->
+                     (* The primitive curries differently at the erased
+                        type. *)
+                     Val_reg
+                       (Representable Jkind.Sort.(of_const Const.for_function))
+                   | Val_reg _ | Val_mut _ | Val_ivar _ | Val_self _
+                   | Val_anc _ ->
+                     val_kind
+                 in
+                 (* The value matches the erased type through a wrapper, which
+                    allocates when it is partially applied. *)
+                 { vd with
+                   val_type = erased_type;
+                   val_kind;
+                   val_zero_alloc = Zero_alloc.default
+                 }
+             in
+             let val_modalities = Mode.Modality.(of_const Const.id) in
+             Sig_value (id, { vd with val_modalities }, vis)
+           | Sig_module (id, pres, md, rec_, vis, ment) ->
+             let md =
+               { md with
+                 md_type = upstream_source_erase_modtype env md.md_type }
+             in
+             Sig_module (id, pres, md, rec_, vis, ment)
+           | item -> item)
+         sg)
+  | mty -> mty
+
 module Merge = struct
   (** This module hosts the functions dealing with signature constraints. There
      are four forms :
@@ -1260,6 +1315,11 @@ module Merge = struct
             let mty =
               remove_modality_and_zero_alloc_variables_mty sig_env
                 ~zap_modality:Mode.Modality.zap_to_id mty
+            in
+            let mty =
+              if !Clflags.upstream_source
+              then upstream_source_erase_modtype sig_env mty
+              else mty
             in
             assert (Modality.is_undefined md'.md_modalities);
             let modalities = Modality.(Const.id |> of_const) in
@@ -4536,61 +4596,6 @@ and normalize_signature_item = function
     Sig_value(_id, desc, _) -> Ctype.normalize_type desc.val_type
   | Sig_module(_id, _, md, _, _, _) -> normalize_modtype md.md_type
   | _ -> ()
-
-(* [-upstream-source]. [module type of M] is the signature that an upstream
-   program expects [M] to have: values have the types of their eta-expansions
-   (see [Upstream_source.eta]) and no modalities, so that a module that defines
-   some of them itself, at legacy modes, matches. [M] and the modules that
-   include it match as well, through [Tcoerce_eta]. *)
-let rec upstream_source_erase_modtype env mty =
-  match mty with
-  | Mty_signature sg ->
-    let env = Env.add_signature sg env in
-    Mty_signature
-      (List.map
-         (function
-           | Sig_value (id, vd, vis) ->
-             let vd =
-               match
-                 vd.val_kind, Upstream_source.eta env vd ~use:Erased_type_only
-               with
-               | Val_prim _, Some { labels = [] | [ _ ]; _ } | _, None -> vd
-               | _, Some { erased_type; labels = [] | [ _ ] } ->
-                 (* A value matches the erased type of one arrow as it is,
-                    without a wrapper, so it keeps its [zero_alloc]
-                    guarantee. *)
-                 { vd with val_type = erased_type }
-               | val_kind, Some { erased_type; labels = _ :: _ :: _ } ->
-                 let val_kind =
-                   match val_kind with
-                   | Val_prim _ ->
-                     (* The primitive curries differently at the erased
-                        type. *)
-                     Val_reg
-                       (Representable Jkind.Sort.(of_const Const.for_function))
-                   | Val_reg _ | Val_mut _ | Val_ivar _ | Val_self _
-                   | Val_anc _ ->
-                     val_kind
-                 in
-                 (* The value matches the erased type through a wrapper, which
-                    allocates when it is partially applied. *)
-                 { vd with
-                   val_type = erased_type;
-                   val_kind;
-                   val_zero_alloc = Zero_alloc.default
-                 }
-             in
-             let val_modalities = Mode.Modality.(of_const Const.id) in
-             Sig_value (id, { vd with val_modalities }, vis)
-           | Sig_module (id, pres, md, rec_, vis, ment) ->
-             let md =
-               { md with
-                 md_type = upstream_source_erase_modtype env md.md_type }
-             in
-             Sig_module (id, pres, md, rec_, vis, ment)
-           | item -> item)
-         sg)
-  | mty -> mty
 
 (* Extract the module type of a module expression *)
 

@@ -108,6 +108,20 @@ end
 module T : sig end
 |}]
 
+(* [with module] gives a module the signature that [module type of] gives it,
+   so a module that is only known through such a signature matches. *)
+
+module W : sig end = struct
+  module type S = module type of Lib
+
+  module Copy : S with type Sub.t = Lib.Sub.t = Lib
+
+  module Constrained : S with module Sub = Lib.Sub = Copy
+end
+[%%expect{|
+module W : sig end
+|}]
+
 (* The result of a functor keeps its type equalities when it is included. *)
 
 module R = struct
