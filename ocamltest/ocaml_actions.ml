@@ -1017,12 +1017,14 @@ let run_oxpect ~type_only log env =
 
 let run_oxpect_type =
   native_action
-    (Actions.make ~name:"run-oxpect" ~description:"Run oxpect on the test (typing only)"
+    (Actions.make ~name:"run-oxpect"
+       ~description:"Run oxpect on the test (typing only)"
        ~does_something:true (run_oxpect ~type_only:true))
 
 let run_oxpect =
   native_action
-    (Actions.make ~name:"run-oxpect" ~description:"Run oxpect on the test"
+    (Actions.make ~name:"run-oxpect"
+       ~description:"Run oxpect on the test"
        ~does_something:true (run_oxpect ~type_only:false))
 
 let make_check_tool_output name tool = Actions.make
