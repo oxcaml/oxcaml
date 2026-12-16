@@ -1,40 +1,26 @@
-(let code size(1)
-       fn_3 (z : imm tagged)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
-   goto ret (0)
- in
- let $s0 = closure fn_3 @fn &toplevel in
- let code inline(never) size(1)
-       g_1 my_closure &my_alloc_region my_depth : val =
-   goto ret ($s0)
- in
- let code size(10)
-       fn_2 (param : imm tagged)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
-   apply direct(g_1 &my_alloc_region)  -> k1
+(let code size(1) fn_3 (z : imm tagged) : imm tagged = goto ret (0) in
+ let $s0 = closure fn_3 @fn in
+ let code inline(never) size(1) g_1 : val = goto ret ($s0) in
+ let code size(10) fn_2 (param : imm tagged) : imm tagged =
+   apply direct(g_1)  -> k1
      where k1 (func) =
-       apply &my_alloc_region func (0) -> ret
+       apply func (0) -> ret
  in
- let code inline(never) size(24)
-       f_0 (f_into_my_closure_field_bind)
-         my_closure &my_alloc_region my_depth
-         : unit =
+ let code inline(never) size(24) f_0 (f_into_my_closure_field_bind) : unit =
    let next_depth = rec_info (succ my_depth) in
    let bind = f_into_my_closure_field_bind in
-   let fn = closure fn_2 @fn_1 &my_alloc_region in
-   apply &my_alloc_region bind (fn) -> k1
+   let fn = closure fn_2 @fn_1 in
+   apply bind (fn) -> k1
      where k1 (function_return : imm tagged) =
        goto ret
  in
  let bind = %opaque (0) in
  let f_into_f_field_bind = bind in
- apply direct(g_1 &toplevel)  -> k2
+ apply direct(g_1)  -> k2
    where k2 (function_return_0_g_1 : val) =
      goto k1
    where k1 =
-     (apply direct(f_0 &toplevel)  (f_into_f_field_bind) -> k1
+     (apply direct(f_0)  (f_into_f_field_bind) -> k1
         where k1 =
           goto k))
   where k define_root_symbol =

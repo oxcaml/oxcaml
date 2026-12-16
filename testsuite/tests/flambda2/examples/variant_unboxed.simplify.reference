@@ -11,7 +11,6 @@ let code loopify(never) size(47) newer_version_of(foo_0)
          x1 : imm tagged,
          x2 : imm tagged,
          y : float boxed)
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   (let untagged = %untag_imm (b) in
    switch untagged
@@ -62,6 +61,6 @@ let code loopify(never) size(47) newer_version_of(foo_0)
            in
            goto ret (int_add))
 in
-let $foo_3 = closure foo_0_1 @foo &toplevel in
+let $foo_3 = closure foo_0_1 @foo in
 let $. = Block 0 ($foo_3) in
 goto ret ($.)

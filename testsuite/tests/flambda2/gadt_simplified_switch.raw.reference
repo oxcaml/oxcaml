@@ -1,6 +1,5 @@
 (let code size(21)
        extract_int_0 (x : [ 0 |1 | 0 of imm tagged |1 of imm tagged ])
-         my_closure &my_alloc_region my_depth
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    (let prim = %get_tag (x) in
@@ -21,7 +20,6 @@
  let $immstring_1 = "B" in
  let code size(11)
        extract_string_1 (x : [ 0 |1 | 0 of imm tagged |1 of imm tagged ])
-         my_closure &my_alloc_region my_depth
          : val =
    let next_depth = rec_info (succ my_depth) in
    let untagged = %untag_imm (x) in
@@ -29,9 +27,9 @@
      | 0 -> ret ($immstring_0)
      | 1 -> ret ($immstring_1)
  in
- let extract_int = closure extract_int_0 @extract_int &toplevel in
- let extract_string = closure extract_string_1 @extract_string &toplevel in
- let Pmakeblock = %block.[`0`].`toplevel` (extract_int, extract_string) in
+ let extract_int = closure extract_int_0 @extract_int in
+ let extract_string = closure extract_string_1 @extract_string in
+ let Pmakeblock = %block.[`0`] (extract_int, extract_string) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`2`].[`0`] (module_block) in

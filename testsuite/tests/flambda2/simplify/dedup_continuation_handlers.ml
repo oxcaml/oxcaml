@@ -17,11 +17,11 @@ let get0 (x : t0) =
 [%%expect_fexpr Simplify{|
 let code get0_0 deleted in
 let code loopify(never) size(2) newer_version_of(get0_0)
-      get0_0_1 (x : val) my_closure &my_alloc_region my_depth : val =
+      get0_0_1 (x : val) : val =
   let Pfield = %block_load.mut.[`0`] (x) in
   goto ret (Pfield)
 in
-let $get0_2 = closure get0_0_1 @get0 &toplevel in
+let $get0_2 = closure get0_0_1 @get0 in
 let $. = Block 0 ($get0_2) in
 goto ret ($.)
 |}]
@@ -33,13 +33,11 @@ let set0 (x : t0) a =
 [%%expect_fexpr Simplify{|
 let code set0_1 deleted in
 let code loopify(never) size(5) newer_version_of(set0_1)
-      set0_1_1 (x : val, a : val)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      set0_1_1 (x : val, a : val) : imm tagged =
   let Psetfield = %block_set.[`0`] (x, a) in
   goto ret (0)
 in
-let $set0_5 = closure set0_1_1 @set0 &toplevel in
+let $set0_5 = closure set0_1_1 @set0 in
 let $. = Block 0 ($set0_5) in
 goto ret ($.)
 |}]
@@ -64,13 +62,11 @@ let get1 =
 let code `fn[:8,2--97]_4` deleted in
 let code loopify(never) size(2) newer_version_of(`fn[:8,2--97]_4`)
       `fn[:8,2--97]_4_1` (x : [ 0 of imm tagged |1 of imm tagged ])
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   let Pfield = %block_load.[`0`] (x) in
   goto ret (Pfield)
 in
-let $`fn[:8,2--97]_11` = closure `fn[:8,2--97]_4_1` @`fn[:8,2--97]` &toplevel
-in
+let $`fn[:8,2--97]_11` = closure `fn[:8,2--97]_4_1` @`fn[:8,2--97]` in
 let $. = Block 0 ($`fn[:8,2--97]_11`) in
 goto ret ($.)
 |}]

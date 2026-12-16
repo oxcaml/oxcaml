@@ -1,35 +1,33 @@
 let code Make_0 deleted in
 let code loopify(never) size(15) stub
-      `fn[inlined_attribute_on_functors.ml:19,6--272]_1` (funarg : val)
-        my_closure &my_alloc_region my_depth
-        : val =
+      `fn[inlined_attribute_on_functors.ml:19,6--272]_1` (funarg : val) : val =
   let Make =
     %project_value_slot.[`fn[inlined_attribute_on_functors.ml:19,6--272]`].[Make]
       (my_closure)
   in
-  apply &my_alloc_region (Make : val -> val) (funarg) -> k
+  apply (Make : val -> val) (funarg) -> k
     where k (`let` : val) =
       let Pfield = %block_load.[`1`] (`let`) in
-      let Pmakeblock = %block.[`0`].my_alloc_region (Pfield) in
+      let Pmakeblock = %block.[`0`] (Pfield) in
       goto ret (Pmakeblock)
 in
 let $Pmakeblock_0 = Block 0 (0) in
 let code loopify(never) size(9) newer_version_of(Make_0)
-      Make_0_1 (X : val) my_closure &my_alloc_region my_depth : val =
+      Make_0_1 (X : val) : val =
   let x = %block_load.[`0`] (X) in
-  let Pmakeblock = %block.[`0`].my_alloc_region (0, x) in
+  let Pmakeblock = %block.[`0`] (0, x) in
   goto ret (Pmakeblock)
 in
-let $Make_1 = closure Make_0_1 @Make &toplevel in
+let $Make_1 = closure Make_0_1 @Make in
 let $`fn[inlined_attribute_on_functors.ml:19,6--272]_2` =
   closure `fn[inlined_attribute_on_functors.ml:19,6--272]_1`
-    @`fn[inlined_attribute_on_functors.ml:19,6--272]` &toplevel
+    @`fn[inlined_attribute_on_functors.ml:19,6--272]`
   with { Make = $Make_1 }
 in
 let $Pmakeblock_3 =
   Block 0 ($`fn[inlined_attribute_on_functors.ml:19,6--272]_2`)
 in
-apply direct(Make_0_1 &toplevel) ($Make_1 : _ -> val) ($Pmakeblock_0) -> k
+apply direct(Make_0_1) ($Make_1 : _ -> val) ($Pmakeblock_0) -> k
   where k (`let` : val) =
     let Pfield = %block_load.[`1`] (`let`) in
     let $Pmakeblock_5 = Block 0 (Pfield) in

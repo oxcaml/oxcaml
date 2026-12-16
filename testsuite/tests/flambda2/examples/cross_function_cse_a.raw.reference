@@ -1,37 +1,30 @@
-(let code inline(always) size(7)
-       some_0 (x) my_closure &my_alloc_region my_depth : [ 0 | 0 of val? ] =
-   let Pmakeblock = %block.[`0`].my_alloc_region (x) in
+(let code inline(always) size(7) some_0 (x) : [ 0 | 0 of val? ] =
+   let Pmakeblock = %block.[`0`] (x) in
    goto ret (Pmakeblock)
  in
- let code size(21)
-       f_1 (x)
-         my_closure &my_alloc_region my_depth
-         : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
-   let a = %block.[`0`].my_alloc_region (x) in
+ let code size(21) f_1 (x) : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
+   let a = %block.[`0`] (x) in
    (let inlined_dbg = %inlined_apply () in
     let x_1 = x in
-    let Pmakeblock = %block.[`0`].my_alloc_region (x_1) in
+    let Pmakeblock = %block.[`0`] (x_1) in
     goto k1 (Pmakeblock))
      where k1 (b : [ 0 | 0 of val? ]) =
-       let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
+       let Pmakeblock = %block.[`0`] (a, b) in
        goto ret (Pmakeblock)
  in
- let code size(21)
-       g_2 (x)
-         my_closure &my_alloc_region my_depth
-         : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
+ let code size(21) g_2 (x) : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
    (let inlined_dbg = %inlined_apply () in
     let x_1 = x in
-    let Pmakeblock = %block.[`0`].my_alloc_region (x_1) in
+    let Pmakeblock = %block.[`0`] (x_1) in
     goto k1 (Pmakeblock))
      where k1 (a : [ 0 | 0 of val? ]) =
-       let b = %block.[`0`].my_alloc_region (x) in
-       let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
+       let b = %block.[`0`] (x) in
+       let Pmakeblock = %block.[`0`] (a, b) in
        goto ret (Pmakeblock)
  in
- let $s0 = closure some_0 @some &toplevel in
- let $s1 = closure f_1 @f &toplevel in
- let $s2 = closure g_2 @g &toplevel in
+ let $s0 = closure some_0 @some in
+ let $s1 = closure f_1 @f in
+ let $s2 = closure g_2 @g in
  let $s3 = Block 0 ($s0, $s1, $s2) in
  goto k ($s3))
   where k define_root_symbol (module_block) =

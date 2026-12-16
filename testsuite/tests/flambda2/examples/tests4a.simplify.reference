@@ -1,8 +1,6 @@
 let code pr2162_3_as_int64_0 deleted in
 let code loopify(never) size(21) newer_version_of(pr2162_3_as_int64_0)
-      pr2162_3_as_int64_0_1 (z : imm tagged, x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      pr2162_3_as_int64_0_1 (z : imm tagged, x : imm tagged) : imm tagged =
   (let untagged = %untag_imm (z) in
    switch untagged
      | 0 -> k (x)
@@ -15,8 +13,7 @@ let code loopify(never) size(21) newer_version_of(pr2162_3_as_int64_0)
       let eq = %tag_imm (prim) in
       goto ret (eq)
 in
-let $pr2162_3_as_int64_1 =
-  closure pr2162_3_as_int64_0_1 @pr2162_3_as_int64 &toplevel
+let $pr2162_3_as_int64_1 = closure pr2162_3_as_int64_0_1 @pr2162_3_as_int64
 in
 let $. = Block 0 ($pr2162_3_as_int64_1) in
 goto ret ($.)

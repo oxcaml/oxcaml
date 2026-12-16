@@ -263,75 +263,68 @@ let init_or_assign =
            [ "init", Initialization;
              "lassign", Assignment (Alloc_mode.For_assignments.local ()) ])
 
+let is_implicit_var implicit (name : Fexpr.variable) =
+  String.equal (unwrap_loc name) (Fexpr.Implicit_variable.to_string implicit)
+
+let implicit_var implicit =
+  wrap_loc (Fexpr.Implicit_variable.to_string implicit)
+
+let variable =
+  D.maps ~from:Fexpr_to_flambda_commons.find_var
+    ~to_:Flambda_to_fexpr_commons.Env.find_var_exn
+
+let heap_region =
+  let open D in
+  let default_to_my_alloc_region =
+    default ~def:(implicit_var My_alloc_region) ~eq:(fun name _ ->
+        is_implicit_var My_alloc_region name)
+  in
+  variable
+    (default_to_my_alloc_region
+       (labeled "heap" (default_to_my_alloc_region string)))
+
+let local_regions =
+  let open D in
+  let names =
+    maps
+      (param2 (option string) (option string))
+      ~from:(fun _ (region, alloc_region) ->
+        ( Option.value region ~default:(implicit_var My_region),
+          Option.value alloc_region ~default:(implicit_var My_alloc_region) ))
+      ~to_:(fun _ (region, alloc_region) ->
+        (* Arguments are positional: can't omit [region] with an explicit
+           [alloc_region]. *)
+        if not (is_implicit_var My_alloc_region alloc_region)
+        then Some region, Some alloc_region
+        else if not (is_implicit_var My_region region)
+        then Some region, None
+        else None, None)
+  in
+  maps (labeled "local" names)
+    ~from:(fun env (region, alloc_region) ->
+      let find_var = Fexpr_to_flambda_commons.find_var env in
+      find_var region, find_var alloc_region)
+    ~to_:(fun env (region, alloc_region) ->
+      let find_var_exn = Flambda_to_fexpr_commons.Env.find_var_exn env in
+      find_var_exn region, find_var_exn alloc_region)
+
 let alloc_mode_for_allocation =
   let open D in
   patterns
   @@
   let| local =
-    ( param2 string (labeled "local" string),
-      fun env (alloc_region, region) ->
-        let alloc_region =
-          if String.equal (unwrap_loc alloc_region) "toplevel"
-          then env.toplevel_alloc_region
-          else Fexpr_to_flambda_commons.find_var env alloc_region
-        in
-        let region =
-          if String.equal (unwrap_loc region) "toplevel"
-          then
-            Misc.fatal_errorf
-              "[toplevel] is an alloc region, but we are expecting a local \
-               region here."
-          else Fexpr_to_flambda_commons.find_var env region
-        in
+    ( local_regions,
+      fun _ (region, alloc_region) ->
         Alloc_mode.For_allocations.local ~alloc_region ~region )
   in
   let| heap =
-    ( string,
-      fun env alloc_region ->
-        let alloc_region =
-          if String.equal (unwrap_loc alloc_region) "toplevel"
-          then env.toplevel_alloc_region
-          else Fexpr_to_flambda_commons.find_var env alloc_region
-        in
-        Alloc_mode.For_allocations.heap ~alloc_region )
+    ( heap_region,
+      fun _ alloc_region -> Alloc_mode.For_allocations.heap ~alloc_region )
   in
-  return_either (fun alloc env ->
-      match alloc with
-      | Alloc_mode.For_allocations.Local { alloc_region; region } ->
-        let alloc_region =
-          match
-            Flambda_to_fexpr_commons.Env.find_region_exn env alloc_region
-          with
-          | Fexpr.Toplevel_alloc_region -> wrap_loc "toplevel"
-          | Named s -> s
-        in
-        let region =
-          match Flambda_to_fexpr_commons.Env.find_region_exn env region with
-          | Fexpr.Toplevel_alloc_region -> wrap_loc "toplevel"
-          | Named s -> s
-        in
-        local (alloc_region, region) env
-      | Alloc_mode.For_allocations.Heap { alloc_region } ->
-        let alloc_region =
-          match
-            Flambda_to_fexpr_commons.Env.find_region_exn env alloc_region
-          with
-          | Fexpr.Toplevel_alloc_region -> wrap_loc "toplevel"
-          | Named s -> s
-        in
-        heap alloc_region env)
-
-let alloc_region =
-  D.maps
-    ~to_:(fun env alloc_region ->
-      match Flambda_to_fexpr_commons.Env.find_region_exn env alloc_region with
-      | Fexpr.Toplevel_alloc_region -> wrap_loc "toplevel"
-      | Named s -> s)
-    ~from:(fun env alloc_region ->
-      if String.equal (unwrap_loc alloc_region) "toplevel"
-      then env.toplevel_alloc_region
-      else Fexpr_to_flambda_commons.find_var env alloc_region)
-    D.string
+  return_either (function
+    | Alloc_mode.For_allocations.Local { alloc_region; region } ->
+      local (region, alloc_region)
+    | Alloc_mode.For_allocations.Heap { alloc_region } -> heap alloc_region)
 
 let alloc_mode_for_assignments =
   let open D in
@@ -790,7 +783,7 @@ let tag_immediate =
 
 let obj_dup =
   D.(
-    unary "%obj_dup" ~params:alloc_region (fun _ alloc_region ->
+    unary "%obj_dup" ~params:heap_region (fun _ alloc_region ->
         P.Obj_dup { alloc_region }))
 
 let get_header =
@@ -833,7 +826,7 @@ let duplicate_array =
     unary "%duplicate_array"
       ~params:
         (param4 duplicate_array_kind (positional mutability)
-           (positional mutability) alloc_region)
+           (positional mutability) heap_region)
       (fun _ (kind, source_mutability, destination_mutability, alloc_region) ->
         P.Duplicate_array
           { kind; source_mutability; destination_mutability; alloc_region }))
@@ -874,7 +867,7 @@ let num_conv =
 
 let make_lazy =
   D.(
-    unary "%lazy" ~params:(param2 lazy_tag alloc_region)
+    unary "%lazy" ~params:(param2 lazy_tag heap_region)
       (fun _ (lazy_tag, alloc_region) -> P.Make_lazy { lazy_tag; alloc_region }))
 
 let opaque_identity =
@@ -981,7 +974,7 @@ let duplicate_block =
       | Naked_floats { length } -> floats length
       | Mixed -> mixed ())
   in
-  unary "%duplicate_block" ~params:(param2 kind alloc_region)
+  unary "%duplicate_block" ~params:(param2 kind heap_region)
     (fun _ (kind, alloc_region) -> P.Duplicate_block { kind; alloc_region })
 
 (* Binaries *)

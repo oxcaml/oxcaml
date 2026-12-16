@@ -2,14 +2,12 @@ let code id_0 deleted in
 let code p_2 deleted in
 let code g_1 deleted in
 let code f_3 deleted in
-let code loopify(never) size(1) newer_version_of(id_0)
-      id_0_1 (x) my_closure &my_alloc_region my_depth =
+let code loopify(never) size(1) newer_version_of(id_0) id_0_1 (x) =
   goto ret (x)
 in
-let $id_1 = closure id_0_1 @`id` &toplevel in
+let $id_1 = closure id_0_1 @`id` in
 let code loopify(never) size(19) newer_version_of(p_2)
       p_2_1 (param : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
   let prim = %is_int (param) in
   switch prim
@@ -21,20 +19,18 @@ let code loopify(never) size(19) newer_version_of(p_2)
     where k =
       let Pfield = %block_load.[`1`] (param) in
       let Popaque = %opaque ($id_1) in
-      apply &my_alloc_region Popaque (Pfield) -> ret
+      apply Popaque (Pfield) -> ret
 in
-let $p_3 = closure p_2_1 @p &toplevel in
+let $p_3 = closure p_2_1 @p in
 let code loopify(never) size(4) newer_version_of(g_1)
       g_1_1 (y : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
-  apply direct(p_2_1 &my_alloc_region)
+  apply direct(p_2_1)
     ($p_3 : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) (y) -> ret
 in
-let $g_2 = closure g_1_1 @g &toplevel in
+let $g_2 = closure g_1_1 @g in
 let code loopify(never) size(18) newer_version_of(f_3)
       f_3_1 (x : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
   let try_region = %begin_try_region () in
   let try_ghost_region = %begin_try_ghost_region () in
@@ -42,7 +38,7 @@ let code loopify(never) size(18) newer_version_of(f_3)
     where rec k1 (c_unboxed0 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) =
       (goto k4 push(k3)
          where k4 =
-           (apply direct(p_2_1 &my_alloc_region) inlining_state(depth(10))
+           (apply direct(p_2_1) inlining_state(depth(10))
               ($p_3 : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                 (c_unboxed0)
                 -> k4 * k3
@@ -61,6 +57,6 @@ let code loopify(never) size(18) newer_version_of(f_3)
       let unit_1 = %end_try_ghost_region (try_ghost_region) in
       goto ret (c_unboxed0_1)
 in
-let $f_4 = closure f_3_1 @f &toplevel in
+let $f_4 = closure f_3_1 @f in
 let $. = Block 0 ($id_1, $g_2, $f_4) in
 goto ret ($.)

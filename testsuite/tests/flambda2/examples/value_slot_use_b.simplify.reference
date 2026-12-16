@@ -5,12 +5,12 @@ let $. = Block 0 () in
     | 0 -> k1
     | 1 -> k2)
    where k2 =
-     apply direct(f_0 &toplevel) inlined(always)
+     apply direct(f_0) inlined(always)
        ($Value_slot_use_a.camlValue_slot_use_a__f_3 : _ -> val) (0) -> k
    where k1 =
-     apply direct(f_0 &toplevel) inlined(always)
+     apply direct(f_0) inlined(always)
        ($Value_slot_use_a.camlValue_slot_use_a__f_3 : _ -> val) (1) -> k)
   where k (g : val) =
-    (apply &toplevel inlined(never) g (2) -> k
+    (apply inlined(never) g (2) -> k
        where k (param : [ 0 of imm tagged * imm tagged ]) =
          goto ret ($.))

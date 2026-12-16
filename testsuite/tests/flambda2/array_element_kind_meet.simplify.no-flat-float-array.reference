@@ -1,8 +1,6 @@
 let code sum_0 deleted in
 let code loopify(never) size(49) newer_version_of(sum_0)
-      sum_0_1 (t : [ 0 of imm tagged * imm tagged * val array ])
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      sum_0_1 (t : [ 0 of imm tagged * imm tagged * val array ]) : imm tagged =
   let Pfield = %block_load.[`2`] (t) in
   let Parraylength = %array_length (Pfield) in
   let for_stop = %int_barith.sub (Parraylength, 1) in
@@ -36,6 +34,6 @@ let code loopify(never) size(49) newer_version_of(sum_0)
                   | 0 -> ret (return_val0)
                   | 1 -> k (for_next_naked, return_val0)))
 in
-let $sum_1 = closure sum_0_1 @sum &toplevel in
+let $sum_1 = closure sum_0_1 @sum in
 let $. = Block 0 ($sum_1) in
 goto ret ($.)

@@ -66,7 +66,7 @@ let $Pmakeblock_8 = Block 0 (906850200, Popaque) in
                                 | 0 -> k
                                 | 1 -> ret ($.)
                                 where k =
-                                  (apply ccall noalloc &toplevel
+                                  (apply ccall noalloc
                                      ($`*extern*`.caml_string_notequal
                                       : val? * val? -> val?)
                                        (Popaque, $immstring_3)
@@ -123,7 +123,6 @@ let $Pmakeblock_8 = Block 0 (906850200, Popaque) in
                                                                (param)
                                                            in
                                                            (apply ccall
-                                                                   &toplevel
                                                                    inlining_state(depth(10))
                                                               ($`*extern*`.caml_compare
                                                                : val? * val? ->

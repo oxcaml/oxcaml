@@ -1,7 +1,4 @@
-(let code size(25)
-       send_0 (t : val, c : val)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+(let code size(25) send_0 (t : val, c : val) : imm tagged =
    let `*match*` = %block_load.mut.[`0`] (t) in
    (let prim = %is_int (`*match*`) in
     let Pisint = %tag_imm (prim) in
@@ -15,27 +12,21 @@
        let `*match*_1` = %block_load.[`0`] (`*match*`) in
        let Pfield = %block_load.[`1`] (`*match*_1`) in
        let Pfield_1 = %block_load.[`0`] (`*match*_1`) in
-       apply &my_alloc_region c (Pfield_1, Pfield) -> ret
+       apply c (Pfield_1, Pfield) -> ret
  in
- let code size(7)
-       create_1 (_arity : imm tagged)
-         my_closure &my_alloc_region my_depth
-         : val =
-   let Pmakeblock = %block.mut.[`0`].my_alloc_region (0) in
+ let code size(7) create_1 (_arity : imm tagged) : val =
+   let Pmakeblock = %block.mut.[`0`] (0) in
    goto ret (Pmakeblock)
  in
- let code size(1)
-       fn_2 (param_unboxed0, param_unboxed1)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+ let code size(1) fn_2 (param_unboxed0, param_unboxed1) : imm tagged =
    goto ret (0)
  in
- let $s0 = closure send_0 @send &toplevel in
- let $s1 = closure create_1 @create &toplevel in
+ let $s0 = closure send_0 @send in
+ let $s1 = closure create_1 @create in
  let $s3 = Block 0 (0, $s0, $s1) in
- let $s2 = closure fn_2 @fn &toplevel in
+ let $s2 = closure fn_2 @fn in
  (let inlined_dbg = %inlined_apply () in
-  let Pmakeblock = %block.mut.[`0`].`toplevel` (0) in
+  let Pmakeblock = %block.mut.[`0`] (0) in
   goto k2 (Pmakeblock))
    where k2 (apply_result : val) =
      let inlined_dbg = %inlined_apply () in
@@ -54,7 +45,7 @@
           let `*match*_1` = %block_load.[`0`] (`*match*`) in
           let Pfield = %block_load.[`1`] (`*match*_1`) in
           let Pfield_1 = %block_load.[`0`] (`*match*_1`) in
-          apply &toplevel c (Pfield_1, Pfield) -> k1)
+          apply c (Pfield_1, Pfield) -> k1)
    where k1 (`*match*` : imm tagged) =
      goto k ($s3))
   where k define_root_symbol (module_block) =

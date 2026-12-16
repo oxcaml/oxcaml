@@ -7,12 +7,12 @@ let code do_stuff_0 deleted in
 let $const_block_3 = Block 0 (12) in
 let code stuff_1 deleted in
 let code loopify(never) size(3) newer_version_of(do_stuff_0)
-      do_stuff_0_1 (env) my_closure &my_alloc_region my_depth =
+      do_stuff_0_1 (env) =
   goto exn pop(regular exn) ($Pmakeblock_2)
 in
-let $do_stuff_4 = closure do_stuff_0_1 @do_stuff &toplevel in
+let $do_stuff_4 = closure do_stuff_0_1 @do_stuff in
 let code loopify(never) size(35) newer_version_of(stuff_1)
-      stuff_1_1 (env) my_closure &my_alloc_region my_depth : imm tagged =
+      stuff_1_1 (env) : imm tagged =
   let `region` = %begin_region () in
   let ghost_region = %begin_ghost_region () in
   goto k1 (0L)
@@ -22,7 +22,7 @@ let code loopify(never) size(35) newer_version_of(stuff_1)
       (goto k4 push(k3)
          where k4 =
            let Popaque = %opaque ($do_stuff_4) in
-           (apply &my_alloc_region Popaque (env) -> k5 * k3
+           (apply Popaque (env) -> k5 * k3
               where k5 (param) =
                 goto k4
               where k4 =
@@ -46,6 +46,6 @@ let code loopify(never) size(35) newer_version_of(stuff_1)
       let unit_1 = %end_ghost_region (ghost_region) in
       goto ret (0)
 in
-let $stuff_5 = closure stuff_1_1 @stuff &toplevel in
+let $stuff_5 = closure stuff_1_1 @stuff in
 let $. = Block 0 ($do_stuff_4, $stuff_5) in
 goto ret ($.)

@@ -1,29 +1,22 @@
 let $first_const_0 = Block 0 () in
-(let code inline(always) size(1)
-       cast_1 (param : imm tagged, x : val)
-         my_closure &my_alloc_region my_depth
-         : val =
+(let code inline(always) size(1) cast_1 (param : imm tagged, x : val) : val =
    let next_depth = rec_info (succ my_depth) in
    goto ret (x)
  in
- let code inline(never) size(1)
-       f_2 (param) my_closure &my_alloc_region my_depth : int64 =
+ let code inline(never) size(1) f_2 (param) : int64 =
    let next_depth = rec_info (succ my_depth) in
    goto ret (0L)
  in
- let code size(27)
-       test_0 (u : imm tagged, a, b)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+ let code size(27) test_0 (u : imm tagged, a, b) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
-   let cast = closure cast_1 @cast &my_alloc_region in
-   let f = closure f_2 @f &my_alloc_region in
-   apply direct(cast_1 &my_alloc_region) (cast : _ -> val) (u, f) -> k1
+   let cast = closure cast_1 @cast in
+   let f = closure f_2 @f in
+   apply direct(cast_1) (cast : _ -> val) (u, f) -> k1
      where k1 (apply_result : val) =
-       apply &my_alloc_region apply_result (0, 0) -> ret
+       apply apply_result (0, 0) -> ret
  in
- let test = closure test_0 @test &toplevel in
- let Pmakeblock = %block.[`0`].`toplevel` (test) in
+ let test = closure test_0 @test in
+ let Pmakeblock = %block.[`0`] (test) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`1`].[`0`] (module_block) in

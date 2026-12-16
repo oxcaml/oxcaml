@@ -1,12 +1,10 @@
 let code f_0 deleted in
 let $f_1 =
-  closure f_0_1 @f &toplevel
+  closure f_0_1 @f
 and code rec loopify(never) size(8) newer_version_of(f_0)
-      f_0_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : [ 0 of val * val ] =
+      f_0_1 (param : imm tagged) : [ 0 of val * val ] =
   let Pmakeblock =
-    %block.[`0`].my_alloc_region
+    %block.[`0`]
       ($f_1 ~ depth my_depth -> succ my_depth,
        $f_1 ~ depth my_depth -> succ my_depth)
   in

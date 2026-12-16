@@ -1,9 +1,6 @@
 (let $immstring_1 = "Cow" in
  let $immstring_2 = "Sheep" in
- let code size(37)
-       f_0 (x : imm tagged, str : val)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+ let code size(37) f_0 (x : imm tagged, str : val) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let prim = %string_length (str) in
    let Pstringlength = %tag_imm (prim) in
@@ -19,31 +16,27 @@
    let int_add_3 = %int_barith.add (int_add_2, Pstringlength) in
    goto ret (int_add_3)
  in
- let code size(31)
-       foo_1 (af : float ^ 2, y : float boxed)
-         my_closure &my_alloc_region my_depth
-         : float boxed =
+ let code size(31) foo_1 (af : float ^ 2, y : float boxed) : float boxed =
    let next_depth = rec_info (succ my_depth) in
    let prim = %block_load.`float`.[`1`] (af) in
-   let Pfloatfield = %box_num.`float`.my_alloc_region (prim) in
+   let Pfloatfield = %box_num.`float` (prim) in
    let prim_1 = %block_load.`float`.[`0`] (af) in
-   let Pfloatfield_1 = %box_num.`float`.my_alloc_region (prim_1) in
+   let Pfloatfield_1 = %box_num.`float` (prim_1) in
    let prim_2 = %unbox_num.`float` (Pfloatfield) in
    let prim_3 = %unbox_num.`float` (Pfloatfield_1) in
    let prim_4 = %bfloat_arith.mul (prim_3, prim_2) in
-   let x = %box_num.`float`.my_alloc_region (prim_4) in
+   let x = %box_num.`float` (prim_4) in
    let prim_5 = %unbox_num.`float` (y) in
    let prim_6 = %unbox_num.`float` (x) in
    let prim_7 = %bfloat_arith.add (prim_6, prim_5) in
-   let float_add = %box_num.`float`.my_alloc_region (prim_7) in
+   let float_add = %box_num.`float` (prim_7) in
    goto ret (float_add)
  in
  let $empty_block_0 = Block 0 () in
- let f = closure f_0 @f &toplevel in
- let foo = closure foo_1 @foo &toplevel in
+ let f = closure f_0 @f in
+ let foo = closure foo_1 @foo in
  let Pmakeblock =
-   %block.[`0`].`toplevel`
-     ($empty_block_0, $immstring_1, $immstring_2, f, foo)
+   %block.[`0`] ($empty_block_0, $immstring_1, $immstring_2, f, foo)
  in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =

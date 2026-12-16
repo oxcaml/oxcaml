@@ -1,8 +1,6 @@
 let code f_0 deleted in
 let code loopify(never) size(44) newer_version_of(f_0)
-      f_0_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : float boxed =
+      f_0_1 (param : imm tagged) : float boxed =
   goto k1 (1L, 0x0p+0)
     where rec k1 (for_counter_naked : int64, unboxed_float : float) =
       let prim = %num_conv.[`int64`].[`imm`] (for_counter_naked) in
@@ -20,7 +18,7 @@ let code loopify(never) size(44) newer_version_of(f_0)
            let unboxed_float_2 = unboxed_float in
            let prim_2 = %bfloat_arith.add (unboxed_float_2, unboxed_float_1)
            in
-           let float_add = %box_num.`float`.my_alloc_region (prim_2) in
+           let float_add = %box_num.`float` (prim_2) in
            let for_next_naked =
              %int_barith.`int64`.add (for_counter_naked, 1L)
            in
@@ -32,7 +30,7 @@ let code loopify(never) size(44) newer_version_of(f_0)
       let r_unboxed0 = float_add in
       goto ret (r_unboxed0)
 in
-let $f_2 = closure f_0_1 @f &toplevel in
+let $f_2 = closure f_0_1 @f in
 let $Pmakeblock_3 = Block 0 ($f_2) in
 let $. = Block 0 ($Pmakeblock_3) in
 goto ret ($.)

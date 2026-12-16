@@ -41,6 +41,10 @@ module Name_map (I : Convertible_id) : sig
   val bind_to : t -> I.t -> I.fexpr_id -> t
 
   val find_exn : t -> I.t -> I.fexpr_id
+
+  (* Prevent [bind] from using this name: it can only be used explicitly through
+     [bind_to]. *)
+  val reserve : t -> string -> t
 end = struct
   module String_map = Map.Make (String)
 
@@ -50,6 +54,13 @@ end = struct
     }
 
   let empty = { id_map = I.Map.empty; names = String_map.empty }
+
+  let reserve { id_map; names } name =
+    if String_map.mem name names
+    then
+      Misc.fatal_errorf
+        "fexpr: cannot reserve name '%s'; it is already used or reserved" name;
+    { id_map; names = String_map.add name 1 names }
 
   let bind { id_map; names } id =
     let name = I.name id in
@@ -154,7 +165,8 @@ module Env : sig
   val bind_special_continuation :
     t -> Continuation.t -> to_:Fexpr.special_continuation -> t
 
-  val bind_toplevel_alloc_region : t -> Variable.t -> t
+  val bind_implicit_var :
+    t -> Fexpr.Implicit_variable.t -> Variable.t -> Fexpr.variable * t
 
   val find_var_exn : t -> Variable.t -> Fexpr.variable
 
@@ -163,8 +175,6 @@ module Env : sig
   val find_code_id_exn : t -> Code_id.t -> Fexpr.code_id
 
   val find_continuation_exn : t -> Continuation.t -> Fexpr.continuation
-
-  val find_region_exn : t -> Variable.t -> Fexpr.region
 
   val translate_function_slot : t -> Function_slot.t -> Fexpr.function_slot
 
@@ -263,7 +273,14 @@ end = struct
     }
 
   let create () =
-    { variables = Variable_name_map.empty;
+    let variables =
+      List.fold_left
+        (fun variables implicit_var ->
+          Variable_name_map.reserve variables
+            (Fexpr.Implicit_variable.to_string implicit_var))
+        Variable_name_map.empty Fexpr.Implicit_variable.all
+    in
+    { variables;
       code_ids = Code_id_name_map.create ();
       function_slots = Function_slot_name_map.create ();
       vars_within_closures = Value_slot_name_map.create ();
@@ -292,7 +309,11 @@ end = struct
     in
     { t with continuations }
 
-  let bind_toplevel_alloc_region t v = { t with toplevel_alloc_region = Some v }
+  let bind_implicit_var t i v =
+    assert (List.mem i Fexpr.Implicit_variable.all);
+    let name = Fexpr.Implicit_variable.to_string i |> nowhere in
+    let variables = Variable_name_map.bind_to t.variables v name in
+    name, { t with variables }
 
   let find_var_exn t v = Variable_name_map.find_exn t.variables v
 
@@ -329,11 +350,6 @@ end = struct
 
   let find_continuation_exn t c =
     Continuation_name_map.find_exn t.continuations c
-
-  let find_region_exn t r : Fexpr.region =
-    match t.toplevel_alloc_region with
-    | Some region when Variable.equal region r -> Fexpr.Toplevel_alloc_region
-    | Some _ | None -> Named (find_var_exn t r)
 
   let translate_function_slot t c =
     Function_slot_name_map.translate t.function_slots c

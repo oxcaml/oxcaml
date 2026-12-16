@@ -1,8 +1,6 @@
 let code main_0 deleted in
 let code loopify(never) size(33) newer_version_of(main_0)
-      main_0_1 (f : val, x : [ 0 |1 | 0 of val ])
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      main_0_1 (f : val, x : [ 0 |1 | 0 of val ]) : imm tagged =
   (let prim = %is_int (x) in
    switch prim
      | 0 -> k (0i)
@@ -13,7 +11,7 @@ let code loopify(never) size(33) newer_version_of(main_0)
            | 0 -> k (1i)
            | 1 -> k1)
           where k1 =
-            (apply &my_alloc_region f (0) -> k1
+            (apply f (0) -> k1
                where k1 (param : imm tagged) =
                  goto k (1i))))
     where k (cse_param : imm) =
@@ -21,6 +19,6 @@ let code loopify(never) size(33) newer_version_of(main_0)
       let Pnot = %boolean_not (Pisint) in
       goto ret (Pnot)
 in
-let $main_1 = closure main_0_1 @main &toplevel in
+let $main_1 = closure main_0_1 @main in
 let $. = Block 0 ($main_1) in
 goto ret ($.)

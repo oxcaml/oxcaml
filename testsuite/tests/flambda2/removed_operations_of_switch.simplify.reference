@@ -1,28 +1,23 @@
 let code f_0 deleted in
 let code g_1 deleted in
 let code loopify(never) size(27) newer_version_of(f_0)
-      f_0_1 (b : imm tagged, x, y)
-        my_closure &my_alloc_region my_depth
-        : [ 0 of val? * val? ] =
+      f_0_1 (b : imm tagged, x, y) : [ 0 of val? * val? ] =
   (let untagged = %untag_imm (b) in
    switch untagged
      | 0 -> k
      | 1 -> k1)
     where k1 =
-      let Pmakeblock = %block.[`0`].my_alloc_region (x, y) in
+      let Pmakeblock = %block.[`0`] (x, y) in
       goto ret (Pmakeblock)
     where k =
-      let Pmakeblock = %block.[`0`].my_alloc_region (y, x) in
+      let Pmakeblock = %block.[`0`] (y, x) in
       goto ret (Pmakeblock)
 in
-let $f_1 = closure f_0_1 @f &toplevel in
+let $f_1 = closure f_0_1 @f in
 let code loopify(never) size(4) newer_version_of(g_1)
-      g_1_1 (b : imm tagged, x, y)
-        my_closure &my_alloc_region my_depth
-        : [ 0 of val? * val? ] =
-  apply direct(f_0_1 &my_alloc_region)
-    ($f_1 : _ -> [ 0 of val? * val? ]) (b, x, y) -> ret
+      g_1_1 (b : imm tagged, x, y) : [ 0 of val? * val? ] =
+  apply direct(f_0_1) ($f_1 : _ -> [ 0 of val? * val? ]) (b, x, y) -> ret
 in
-let $g_2 = closure g_1_1 @g &toplevel in
+let $g_2 = closure g_1_1 @g in
 let $. = Block 0 ($f_1, $g_2) in
 goto ret ($.)

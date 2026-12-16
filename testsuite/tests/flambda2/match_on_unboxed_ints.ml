@@ -16,9 +16,7 @@ let map_ints_to_float_constants = function
 [%%expect_fexpr Simplify{|
 let code map_ints_to_float_constants_0 deleted in
 let code loopify(never) size(60) newer_version_of(map_ints_to_float_constants_0)
-      map_ints_to_float_constants_0_1 (param : nativeint)
-        my_closure &my_alloc_region my_depth
-        : float =
+      map_ints_to_float_constants_0_1 (param : nativeint) : float =
   let prim = %int_comp.`nativeint`.lt (param, 2n) in
   switch prim
     | 0 -> k
@@ -46,7 +44,6 @@ let code loopify(never) size(60) newer_version_of(map_ints_to_float_constants_0)
 in
 let $map_ints_to_float_constants_1 =
   closure map_ints_to_float_constants_0_1 @map_ints_to_float_constants
-    &toplevel
 in
 let $. = Block 0 ($map_ints_to_float_constants_1) in
 goto ret ($.)
@@ -63,9 +60,7 @@ let map_tagged_ints_to_float_constants = function
 let code map_tagged_ints_to_float_constants_1 deleted in
 let $switch_block_5 = Float_array [|0x0p+0; 0x1p+0; 0x1p+1; 0x1.8p+1|] in
 let code loopify(never) size(14) newer_version_of(map_tagged_ints_to_float_constants_1)
-      map_tagged_ints_to_float_constants_1_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : float =
+      map_tagged_ints_to_float_constants_1_1 (param : imm tagged) : float =
   let prim = %int_comp.unsigned.lt (3, param) in
   switch prim
     | 0 -> k
@@ -76,7 +71,7 @@ let code loopify(never) size(14) newer_version_of(map_tagged_ints_to_float_const
 in
 let $map_tagged_ints_to_float_constants_4 =
   closure map_tagged_ints_to_float_constants_1_1
-    @map_tagged_ints_to_float_constants &toplevel
+    @map_tagged_ints_to_float_constants
 in
 let $. = Block 0 ($map_tagged_ints_to_float_constants_4) in
 goto ret ($.)
@@ -102,11 +97,9 @@ let opaque_fun3 = %block_load.[`0`] ($TOP5.) in
 let opaque_fun2 = %block_load.[`0`] ($TOP4.) in
 let opaque_fun1 = %block_load.[`0`] ($TOP3.) in
 let $match_on_ints_20 =
-  closure match_on_ints_6_1 @match_on_ints &toplevel
+  closure match_on_ints_6_1 @match_on_ints
 and code loopify(never) size(88) newer_version_of(match_on_ints_6)
-      match_on_ints_6_1 (param : nativeint)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      match_on_ints_6_1 (param : nativeint) : imm tagged =
   let opaque_fun1_1 =
     %project_value_slot.[match_on_ints].[opaque_fun1] ($match_on_ints_20)
   in
@@ -134,9 +127,9 @@ and code loopify(never) size(88) newer_version_of(match_on_ints_6)
               | 0 -> k2
               | 1 -> ret (0)
               where k2 =
-                apply &my_alloc_region opaque_fun2_1 (0) -> ret)
+                apply opaque_fun2_1 (0) -> ret)
          where k1 =
-           apply &my_alloc_region opaque_fun1_1 (0) -> ret)
+           apply opaque_fun1_1 (0) -> ret)
     where k =
       let prim_1 = %int_comp.`nativeint`.ne (param, 2n) in
       (switch prim_1
@@ -148,9 +141,9 @@ and code loopify(never) size(88) newer_version_of(match_on_ints_6)
               | 0 -> k1
               | 1 -> ret (0)
               where k1 =
-                apply &my_alloc_region opaque_fun4_1 (0) -> ret)
+                apply opaque_fun4_1 (0) -> ret)
          where k =
-           apply &my_alloc_region opaque_fun3_1 (0) -> ret)
+           apply opaque_fun3_1 (0) -> ret)
   with {
     opaque_fun1 = opaque_fun1;
     opaque_fun2 = opaque_fun2;
@@ -177,11 +170,9 @@ let opaque_fun3 = %block_load.[`0`] ($TOP5.) in
 let opaque_fun2 = %block_load.[`0`] ($TOP4.) in
 let opaque_fun1 = %block_load.[`0`] ($TOP3.) in
 let $match_on_tagged_ints_23 =
-  closure match_on_tagged_ints_7_1 @match_on_tagged_ints &toplevel
+  closure match_on_tagged_ints_7_1 @match_on_tagged_ints
 and code loopify(never) size(61) newer_version_of(match_on_tagged_ints_7)
-      match_on_tagged_ints_7_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      match_on_tagged_ints_7_1 (param : imm tagged) : imm tagged =
   let opaque_fun1_1 =
     %project_value_slot.[match_on_tagged_ints].[opaque_fun1]
       ($match_on_tagged_ints_23)
@@ -210,13 +201,13 @@ and code loopify(never) size(61) newer_version_of(match_on_tagged_ints_7)
           | 2 -> k2
           | 3 -> k3)
          where k3 =
-           apply &my_alloc_region opaque_fun4_1 (0) -> ret
+           apply opaque_fun4_1 (0) -> ret
          where k2 =
-           apply &my_alloc_region opaque_fun3_1 (0) -> ret
+           apply opaque_fun3_1 (0) -> ret
          where k1 =
-           apply &my_alloc_region opaque_fun2_1 (0) -> ret
+           apply opaque_fun2_1 (0) -> ret
          where k =
-           apply &my_alloc_region opaque_fun1_1 (0) -> ret)
+           apply opaque_fun1_1 (0) -> ret)
   with {
     opaque_fun1 = opaque_fun1;
     opaque_fun2 = opaque_fun2;

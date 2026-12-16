@@ -2,7 +2,7 @@ let code odd_2 deleted and code even_1 deleted in
 let code parity_is_0 deleted in
 let code k_3 deleted in
 let code rec loopify(never) size(26) newer_version_of(odd_2)
-      odd_2_1 (n : imm tagged) my_closure &my_alloc_region my_depth =
+      odd_2_1 (n : imm tagged) =
   let k = %project_value_slot.[odd].[k] (my_closure) in
   let even = %project_function_slot.[odd].[even] (my_closure) in
   let prim = %phys_eq (n, 0) in
@@ -10,13 +10,13 @@ let code rec loopify(never) size(26) newer_version_of(odd_2)
     | 0 -> k
     | 1 -> k1
     where k1 =
-      apply &my_alloc_region inlined(hint) k (0) -> ret
+      apply inlined(hint) k (0) -> ret
     where k =
       let int_sub = %int_barith.sub (n, 1) in
-      apply direct(even_1_1 &my_alloc_region)
+      apply direct(even_1_1)
         even ~ depth my_depth -> succ my_depth (int_sub) -> ret
 and code rec loopify(never) size(26) newer_version_of(even_1)
-      even_1_1 (n : imm tagged) my_closure &my_alloc_region my_depth =
+      even_1_1 (n : imm tagged) =
   let k = %project_value_slot.[even].[k] (my_closure) in
   let odd = %project_function_slot.[even].[odd] (my_closure) in
   let prim = %phys_eq (n, 0) in
@@ -24,17 +24,16 @@ and code rec loopify(never) size(26) newer_version_of(even_1)
     | 0 -> k
     | 1 -> k1
     where k1 =
-      apply &my_alloc_region inlined(hint) k (1) -> ret
+      apply inlined(hint) k (1) -> ret
     where k =
       let int_sub = %int_barith.sub (n, 1) in
-      apply direct(odd_2_1 &my_alloc_region)
+      apply direct(odd_2_1)
         odd ~ depth my_depth -> succ my_depth (int_sub) -> ret
 in
 let code inline(always) loopify(never) size(222) newer_version_of(parity_is_0)
-      parity_is_0_1 (p : imm tagged, n : imm tagged, k : val)
-        my_closure &my_alloc_region my_depth =
-  let even = closure even_1_1 @even &my_alloc_region
-  and odd = closure odd_2_1 @odd &my_alloc_region
+      parity_is_0_1 (p : imm tagged, n : imm tagged, k : val) =
+  let even = closure even_1_1 @even
+  and odd = closure odd_2_1 @odd
   with { k = k }
   in
   (let untagged = %untag_imm (p) in
@@ -47,8 +46,7 @@ let code inline(always) loopify(never) size(222) newer_version_of(parity_is_0)
          | 0 -> k1
          | 1 -> k2
          where k2 =
-           apply &my_alloc_region inlined(hint) inlining_state(depth(10))
-             k (0) -> ret
+           apply inlined(hint) inlining_state(depth(10)) k (0) -> ret
          where k1 =
            let int_sub = %int_barith.sub (n, 1) in
            let prim_1 = %phys_eq (int_sub, 0) in
@@ -56,9 +54,7 @@ let code inline(always) loopify(never) size(222) newer_version_of(parity_is_0)
               | 0 -> k1
               | 1 -> k2
               where k2 =
-                apply &my_alloc_region inlined(hint)
-                       inlining_state(depth(20))
-                  k (1) -> ret
+                apply inlined(hint) inlining_state(depth(20)) k (1) -> ret
               where k1 =
                 let int_sub_1 = %int_barith.sub (int_sub, 1) in
                 let prim_2 = %phys_eq (int_sub_1, 0) in
@@ -66,8 +62,7 @@ let code inline(always) loopify(never) size(222) newer_version_of(parity_is_0)
                    | 0 -> k1
                    | 1 -> k2
                    where k2 =
-                     apply &my_alloc_region inlined(hint)
-                            inlining_state(depth(30))
+                     apply inlined(hint) inlining_state(depth(30))
                        k (0) -> ret
                    where k1 =
                      let int_sub_2 = %int_barith.sub (int_sub_1, 1) in
@@ -76,13 +71,11 @@ let code inline(always) loopify(never) size(222) newer_version_of(parity_is_0)
                         | 0 -> k1
                         | 1 -> k2
                         where k2 =
-                          apply &my_alloc_region inlined(hint)
-                                 inlining_state(depth(40))
+                          apply inlined(hint) inlining_state(depth(40))
                             k (1) -> ret
                         where k1 =
                           let int_sub_3 = %int_barith.sub (int_sub_2, 1) in
-                          apply direct(odd_2_1 &my_alloc_region)
-                                 inlining_state(depth(40))
+                          apply direct(odd_2_1) inlining_state(depth(40))
                             odd ~ depth 0 -> unroll 0 4 (int_sub_3) -> ret))))
     where k =
       let prim = %phys_eq (n, 0) in
@@ -90,8 +83,7 @@ let code inline(always) loopify(never) size(222) newer_version_of(parity_is_0)
          | 0 -> k
          | 1 -> k1
          where k1 =
-           apply &my_alloc_region inlined(hint) inlining_state(depth(10))
-             k (1) -> ret
+           apply inlined(hint) inlining_state(depth(10)) k (1) -> ret
          where k =
            let int_sub = %int_barith.sub (n, 1) in
            let prim_1 = %phys_eq (int_sub, 0) in
@@ -99,9 +91,7 @@ let code inline(always) loopify(never) size(222) newer_version_of(parity_is_0)
               | 0 -> k
               | 1 -> k1
               where k1 =
-                apply &my_alloc_region inlined(hint)
-                       inlining_state(depth(20))
-                  k (0) -> ret
+                apply inlined(hint) inlining_state(depth(20)) k (0) -> ret
               where k =
                 let int_sub_1 = %int_barith.sub (int_sub, 1) in
                 let prim_2 = %phys_eq (int_sub_1, 0) in
@@ -109,51 +99,48 @@ let code inline(always) loopify(never) size(222) newer_version_of(parity_is_0)
                    | 0 -> k
                    | 1 -> k1
                    where k1 =
-                     apply &my_alloc_region inlined(hint)
-                            inlining_state(depth(30))
+                     apply inlined(hint) inlining_state(depth(30))
                        k (1) -> ret
                    where k =
                      let int_sub_2 = %int_barith.sub (int_sub_1, 1) in
-                     apply direct(odd_2_1 &my_alloc_region)
-                            inlining_state(depth(30))
+                     apply direct(odd_2_1) inlining_state(depth(30))
                        odd ~ depth 0 -> unroll 0 3 (int_sub_2) -> ret)))
 in
-let $parity_is_1 = closure parity_is_0_1 @parity_is &toplevel in
+let $parity_is_1 = closure parity_is_0_1 @parity_is in
 let code inline(always) loopify(never) size(1) newer_version_of(k_3)
-      k_3_1 (b) my_closure &my_alloc_region my_depth =
+      k_3_1 (b) =
   goto ret (b)
 in
-let $k_2 = closure k_3_1 @k &toplevel in
+let $k_2 = closure k_3_1 @k in
 let $even_5 =
-  closure even_1_2 @even &toplevel
+  closure even_1_2 @even
 and $odd_6 =
-  closure odd_2_2 @odd &toplevel
+  closure odd_2_2 @odd
 and code rec loopify(never) size(18) newer_version_of(odd_2_1)
-      odd_2_2 (n : imm tagged) my_closure &my_alloc_region my_depth =
+      odd_2_2 (n : imm tagged) =
   let prim = %phys_eq (n, 0) in
   switch prim
     | 0 -> k
     | 1 -> ret (0)
     where k =
       let int_sub = %int_barith.sub (n, 1) in
-      apply direct(even_1_2 &my_alloc_region) inlining_state(depth(1))
+      apply direct(even_1_2) inlining_state(depth(1))
         $even_5 ~ depth my_depth -> succ my_depth (int_sub) -> ret
 and code rec loopify(never) size(18) newer_version_of(even_1_1)
-      even_1_2 (n : imm tagged) my_closure &my_alloc_region my_depth =
+      even_1_2 (n : imm tagged) =
   let prim = %phys_eq (n, 0) in
   switch prim
     | 0 -> k
     | 1 -> ret (1)
     where k =
       let int_sub = %int_barith.sub (n, 1) in
-      apply direct(odd_2_2 &my_alloc_region) inlining_state(depth(1))
+      apply direct(odd_2_2) inlining_state(depth(1))
         $odd_6 ~ depth my_depth -> succ my_depth (int_sub) -> ret
   with { k = $k_2 }
 in
-apply direct(k_3_1 &toplevel) inlined(hint) inlining_state(depth(21))
-  $k_2 (0) -> k
+apply direct(k_3_1) inlined(hint) inlining_state(depth(21)) $k_2 (0) -> k
   where k (one_is_even : imm tagged) =
-    (apply direct(odd_2_2 &toplevel) inlining_state(depth(41))
+    (apply direct(odd_2_2) inlining_state(depth(41))
        $odd_6 ~ depth 0 -> unroll 0 4 (0) -> k
        where k (four_is_odd : imm tagged) =
          let $. = Block 0 ($parity_is_1, $k_2, one_is_even, four_is_odd) in

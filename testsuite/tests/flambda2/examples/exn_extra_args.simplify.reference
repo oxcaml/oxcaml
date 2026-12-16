@@ -2,15 +2,12 @@ let $immstring_0 = "bar" in
 let code input_line_0 deleted in
 let code ld_conf_contents_1 deleted in
 let code inline(never) loopify(never) size(1) newer_version_of(input_line_0)
-      input_line_0_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : val =
+      input_line_0_1 (param : imm tagged) : val =
   goto ret ($immstring_0)
 in
-let $input_line_1 = closure input_line_0_1 @input_line &toplevel in
+let $input_line_1 = closure input_line_0_1 @input_line in
 let code loopify(never) size(49) newer_version_of(ld_conf_contents_1)
       ld_conf_contents_1_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] =
   let try_region = %begin_try_region () in
   let try_ghost_region = %begin_try_ghost_region () in
@@ -23,11 +20,10 @@ let code loopify(never) size(49) newer_version_of(ld_conf_contents_1)
                       (path_unboxed0 :
                          [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
             let path_unboxed0_1 = path_unboxed0 in
-            (apply direct(input_line_0_1 &my_alloc_region)
+            (apply direct(input_line_0_1)
                ($input_line_1 : _ -> val) (0) -> k5 * k3 (path_unboxed0 val?)
                where k5 (return_val0 : val) =
-                 let Pmakeblock =
-                   %block.[`0`].my_alloc_region (return_val0, path_unboxed0)
+                 let Pmakeblock = %block.[`0`] (return_val0, path_unboxed0)
                  in
                  goto k4 (Pmakeblock)))
      where k3 exn (`exn` : val, path_unboxed0) =
@@ -55,8 +51,6 @@ let code loopify(never) size(49) newer_version_of(ld_conf_contents_1)
       let path_unboxed0_1 = path_unboxed0 in
       goto ret (path_unboxed0_1)
 in
-let $ld_conf_contents_2 =
-  closure ld_conf_contents_1_1 @ld_conf_contents &toplevel
-in
+let $ld_conf_contents_2 = closure ld_conf_contents_1_1 @ld_conf_contents in
 let $. = Block 0 ($input_line_1, $ld_conf_contents_2) in
 goto ret ($.)

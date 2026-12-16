@@ -4,9 +4,7 @@ let code f_0 deleted in
 let code foo_1 deleted in
 let $empty_block_0 = Block 0 () in
 let code loopify(never) size(16) newer_version_of(f_0)
-      f_0_1 (x : imm tagged, str : val)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      f_0_1 (x : imm tagged, str : val) : imm tagged =
   let prim = %string_length (str) in
   let Pstringlength = %tag_imm (prim) in
   let int_add = %int_barith.add (x, 3) in
@@ -15,20 +13,18 @@ let code loopify(never) size(16) newer_version_of(f_0)
   let int_add_3 = %int_barith.add (int_add_2, Pstringlength) in
   goto ret (int_add_3)
 in
-let $f_3 = closure f_0_1 @f &toplevel in
+let $f_3 = closure f_0_1 @f in
 let code loopify(never) size(13) newer_version_of(foo_1)
-      foo_1_1 (af : float ^ 2, y : float boxed)
-        my_closure &my_alloc_region my_depth
-        : float boxed =
+      foo_1_1 (af : float ^ 2, y : float boxed) : float boxed =
   let prim = %block_load.`float`.[`1`] (af) in
   let prim_1 = %block_load.`float`.[`0`] (af) in
   let prim_2 = %bfloat_arith.mul (prim_1, prim) in
   let prim_3 = %unbox_num.`float` (y) in
   let prim_4 = %bfloat_arith.add (prim_2, prim_3) in
-  let float_add = %box_num.`float`.my_alloc_region (prim_4) in
+  let float_add = %box_num.`float` (prim_4) in
   goto ret (float_add)
 in
-let $foo_4 = closure foo_1_1 @foo &toplevel in
+let $foo_4 = closure foo_1_1 @foo in
 let $. = Block 0 ($empty_block_0, $immstring_1, $immstring_2, $f_3, $foo_4)
 in
 goto ret ($.)

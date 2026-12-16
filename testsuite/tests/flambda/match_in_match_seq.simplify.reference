@@ -1,8 +1,6 @@
 let code foo_12 deleted in
 let code loopify(never) size(35) newer_version_of(foo_12)
-      foo_12_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      foo_12_1 (param : imm tagged) : imm tagged =
   goto `self` (0, 0)
     where rec `self` (acc, s : val) =
       (goto self_1 (s)
@@ -24,7 +22,7 @@ let code loopify(never) size(35) newer_version_of(foo_12)
            let int_add_2 = %int_barith.add (acc, int_mul) in
            goto `self` (int_add_2, int_add_1))
 in
-let $foo_9 = closure foo_12_1 @foo &toplevel in
+let $foo_9 = closure foo_12_1 @foo in
 let $Pmakeblock_20 = Block 0 ($foo_9) in
 let $. = Block 0 ($Pmakeblock_20) in
 goto ret ($.)

@@ -1,8 +1,6 @@
 let code f_0 deleted in
 let code loopify(never) size(31) newer_version_of(f_0)
-      f_0_1 (x : imm tagged, init : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      f_0_1 (x : imm tagged, init : imm tagged) : imm tagged =
   let prim = %int_comp.le (0, x) in
   switch prim
     | 0 -> ret (init)
@@ -24,6 +22,6 @@ let code loopify(never) size(31) newer_version_of(f_0)
              | 0 -> ret (int_add)
              | 1 -> k (for_next_naked, int_add))
 in
-let $f_1 = closure f_0_1 @f &toplevel in
+let $f_1 = closure f_0_1 @f in
 let $. = Block 0 ($f_1) in
 goto ret ($.)

@@ -56,13 +56,17 @@ module W = struct
 end
 
 module WT = Hashtbl.Make (W)
+module SS = Set.Make (String)
+
+let implicit_vars =
+  SS.of_list
+    (List.map Fexpr.Implicit_variable.to_string Fexpr.Implicit_variable.all)
 
 type env =
   { done_continuation : Continuation.t * int;
     error_continuation : Exn_continuation.t;
     continuations : (Continuation.t * int) CM.t;
     exn_continuations : Continuation.t CM.t;
-    toplevel_alloc_region : Variable.t;
     variables : Variable.t VM.t;
     code_ids : Code_id.t DM.t;
     function_slots : Function_slot.t UT.t;
@@ -84,18 +88,19 @@ let init_env () =
     error_continuation;
     continuations = CM.empty;
     exn_continuations = CM.empty;
-    toplevel_alloc_region;
-    variables = VM.empty;
+    variables = VM.singleton Fexpr.my_alloc_region toplevel_alloc_region;
     code_ids = DM.create 10;
     function_slots = UT.create 10;
     vars_within_closures = WT.create 10
   }
 
 let enter_code env =
+  (* CR bclement: we should bind the [done_continuation] and
+     [error_continuation] of the code here. *)
   { continuations = CM.empty;
     exn_continuations = CM.empty;
-    toplevel_alloc_region = env.toplevel_alloc_region;
-    variables = env.variables;
+    variables = VM.empty;
+    (* toplevel variables from outside a code are not in scope inside it. *)
     done_continuation = env.done_continuation;
     error_continuation = env.error_continuation;
     code_ids = env.code_ids;
@@ -121,10 +126,30 @@ let fresh_exn_cont env { Fexpr.txt = name; loc = _ } ~arity =
     } )
 
 let fresh_var env { Fexpr.txt = name; loc = _ } k =
+  if SS.mem name implicit_vars
+  then
+    Misc.fatal_errorf "Cannot bind fexpr variable %s: it is a reserved name"
+      name;
   let v = Variable.create (chop_stamp name) ~user_visible:() k in
   let v_duid = Flambda_debug_uid.none in
   (* CR sspies: In the future, try to improve the debug UID propagation here. *)
   v, v_duid, { env with variables = VM.add name v env.variables }
+
+let fresh_implicit_var env implicit name kind =
+  (* [implicit] is the only implicit name we are allowed to bind here. *)
+  let explicit_name = chop_stamp name.Fexpr.txt in
+  let implicit_name = Fexpr.Implicit_variable.to_string implicit in
+  (* We always bind using the implicit name so that it is in scope for optional
+     uses, which makes supporting optional uses much easier. *)
+  let v, v_duid, env =
+    if not (String.equal explicit_name implicit_name)
+    then fresh_var env name kind
+    else
+      ( Variable.create implicit_name ~user_visible:() kind,
+        Flambda_debug_uid.none,
+        env )
+  in
+  v, v_duid, { env with variables = VM.add implicit_name v env.variables }
 
 let fresh_or_existing_code_id env { Fexpr.txt = name; loc = _ } =
   match DM.find_opt env.code_ids name with
@@ -237,10 +262,5 @@ let find_exn_cont env (c : Fexpr.continuation)
 
 let find_var env v =
   find_with ~descr:"variable" ~find:VM.find_opt env.variables v
-
-let find_region env (r : Fexpr.region) =
-  match r with
-  | Toplevel_alloc_region -> env.toplevel_alloc_region
-  | Named v -> find_var env v
 
 let find_code_id env code_id = fresh_or_existing_code_id env code_id

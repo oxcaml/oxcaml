@@ -144,11 +144,6 @@ let result_continuation ppf rcont =
     Format.fprintf ppf "%tnever%t" Flambda_colours.continuation
       Flambda_colours.pop
 
-let region ppf (r : region) =
-  match r with
-  | Named v -> variable ppf v
-  | Toplevel_alloc_region -> Format.pp_print_string ppf "toplevel"
-
 let cfprintf directive ppf fmt =
   directive ppf;
   Format.kfprintf Flambda_colours.pop ppf fmt
@@ -577,9 +572,14 @@ let value_slots expr_or_static ppf = function
 
 let alloc_mode_for_allocations ppf (alloc_mode : alloc_mode_for_allocations) =
   match alloc_mode with
-  | Heap { alloc_region } -> Format.fprintf ppf "@ &%a" region alloc_region
+  | Heap { alloc_region } ->
+    if
+      not
+        (String.equal alloc_region.txt
+           (Fexpr.Implicit_variable.to_string My_alloc_region))
+    then Format.fprintf ppf "@ &%a" variable alloc_region
   | Local { alloc_region; region = r } ->
-    Format.fprintf ppf "@ &%a@ &%a" region alloc_region region r
+    Format.fprintf ppf "@ &%a@ &%a" variable alloc_region variable r
 
 let fun_decl expr_or_static ppf (decl : fun_decl) =
   let pp_at_function_slot ppf cid =
@@ -608,14 +608,27 @@ let method_kind ppf mk =
   | Cached -> Format.pp_print_string ppf "cached"
 
 let call_kind_and_alloc_mode ~space ppf (ck, alloc_mode) =
+  let is_implicit implicit (v : variable) =
+    String.equal v.txt (Fexpr.Implicit_variable.to_string implicit)
+  in
+  let alloc_mode_is_implicit =
+    match (alloc_mode : _ alloc_mode_for_applications) with
+    | Not_alloc_stack { alloc_region } ->
+      is_implicit My_alloc_region alloc_region
+    | Maybe_alloc_stack _ -> false
+  in
+  let alloc_mode = if alloc_mode_is_implicit then None else Some alloc_mode in
   match ck with
   | Function Indirect ->
-    (alloc_mode_for_applications region) ppf alloc_mode ~space
+    pp_option ~space
+      (alloc_mode_for_applications variable ~space:Neither)
+      ppf alloc_mode
   | Function (Direct { code_id = c; function_slot = cl }) ->
     pp_spaced ~space ppf "@[direct(%a%a%a)@]" code_id c
       (pp_option ~space:Before (pp_like "@@%a" function_slot))
       cl
-      (alloc_mode_for_applications region ~space:Before)
+      (pp_option ~space:Neither
+         (alloc_mode_for_applications variable ~space:Before))
       alloc_mode
   | C_call { alloc; fat_ptr_arg_starts } ->
     let noalloc_kwd = if alloc then None else Some "noalloc" in
@@ -633,13 +646,15 @@ let call_kind_and_alloc_mode ~space ppf (ck, alloc_mode) =
       (match fat_ptr_arg_starts with
       | [] -> None
       | _ :: _ -> Some fat_ptr_arg_starts)
-      (alloc_mode_for_applications region ~space:Before)
+      (pp_option ~space:Neither
+         (alloc_mode_for_applications variable ~space:Before))
       alloc_mode
   | Method { kind; obj } ->
     pp_spaced ~space ppf "mcall(%a%a)%a" method_kind kind
       (fun ppf -> pp_spaced ~space:Before ppf "%a" simple)
       obj
-      (alloc_mode_for_applications region ~space:Before)
+      (pp_option ~space:Neither
+         (alloc_mode_for_applications variable ~space:Before))
       alloc_mode
 
 let inline_attribute ~space ppf (i : Inline_attribute.t) =
@@ -928,11 +943,38 @@ and code_binding ppf
        (pp_like "fdo_entry_annotation%a" Fdo_annotation.With_body_hash.print))
     fdo_entry_annotation Flambda_colours.pop code_id id;
   let { params; closure_var; region_vars; depth_var; body } = params_and_body in
-  Format.fprintf ppf "%a@]@ @[<hov 2>%a%a@ %a@]%a%s@]@] =@ %a"
+  let is_implicit implicit (v : variable) =
+    String.equal v.txt (Fexpr.Implicit_variable.to_string implicit)
+  in
+  let all_vars_are_implicit =
+    is_implicit My_closure closure_var
+    && is_implicit My_depth depth_var
+    &&
+    (* NB: in the absence of explicit vars, we use the [result_mode] to
+       determine whether stack allocation is allowed -- make sure the printing
+       is consistent! *)
+    match region_vars, result_mode with
+    | Not_alloc_stack { alloc_region }, Not_alloc_stack ->
+      is_implicit My_alloc_region alloc_region
+    | ( Maybe_alloc_stack { alloc_region; region; ghost_region },
+        Maybe_alloc_stack ) ->
+      is_implicit My_alloc_region alloc_region
+      && is_implicit My_region region
+      && is_implicit My_ghost_region ghost_region
+    | Not_alloc_stack _, Maybe_alloc_stack
+    | Maybe_alloc_stack _, Not_alloc_stack ->
+      false
+  in
+  let code_vars ppf =
+    if not all_vars_are_implicit
+    then
+      Format.fprintf ppf "@ @[<hov 2>%a%a@ %a@]" variable closure_var
+        (alloc_mode_for_applications variable ~space:Before)
+        region_vars variable depth_var
+  in
+  Format.fprintf ppf "%a@]%t%a%s@]@] =@ %a"
     (kinded_parameters ~space:Before)
-    params variable closure_var
-    (alloc_mode_for_applications variable ~space:Before)
-    region_vars variable depth_var
+    params code_vars
     (pp_option ~space:Before (pp_like ": %a" arity))
     ret_arity
     (match result_mode with

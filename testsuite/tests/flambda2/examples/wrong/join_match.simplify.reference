@@ -2,7 +2,6 @@ let code g_0 deleted in
 let code bar_1 deleted in
 let code inline(always) loopify(never) size(33) newer_version_of(g_0)
       g_0_1 (t : [ 0 of imm tagged |1 of imm tagged |2 of imm tagged ])
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   (let prim = %get_tag (t) in
    switch prim
@@ -22,11 +21,9 @@ let code inline(always) loopify(never) size(33) newer_version_of(g_0)
       let int_add = %int_barith.add (Pfield, 1) in
       goto ret (int_add)
 in
-let $g_1 = closure g_0_1 @g &toplevel in
+let $g_1 = closure g_0_1 @g in
 let code loopify(never) size(40) newer_version_of(bar_1)
-      bar_1_1 (x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      bar_1_1 (x : imm tagged) : imm tagged =
   (let prim = %int_comp.lt (x, 0) in
    switch prim
      | 0 -> k (1i, x, poison.val.variant_unboxing_field)
@@ -47,6 +44,6 @@ let code loopify(never) size(40) newer_version_of(bar_1)
            let int_add = %int_barith.add (unboxed_field_0_0, 1) in
            goto ret (int_add))
 in
-let $bar_2 = closure bar_1_1 @bar &toplevel in
+let $bar_2 = closure bar_1_1 @bar in
 let $. = Block 0 ($g_1, $bar_2) in
 goto ret ($.)
