@@ -851,6 +851,10 @@ let[@inline] char_width c =
 
 let default_char = Char.code 'A'
 
+(** The size of the encoding of the character [c]. *)
+let[@inline] utf8_size c =
+  if c < 0x80 then 1 else if c < 0x800 then 2 else if c < 0x10000 then 3 else 4
+
 (** The character starting with byte [c] at [i], or [-1] if the encoding is
     invalid. *)
 let decode_slow s i c =
@@ -1151,60 +1155,122 @@ let lean_string_pos_min a b = if to_bool (lean_nat_dec_le a b) then a else b
 let lean_string_pos_sub a b = lean_nat_sub a b
 
 (* Functions implemented in Lean by [Substring.Raw.Internal], with positions
-   relative to the start of the substring *)
+   relative to the start of the substring. The positions of a raw substring are
+   arbitrary [Nat]s: they may be in the middle of a character, beyond the end of
+   the string or inverted, and these functions follow what the Lean definitions
+   do with them. *)
 
-let[@inline] substring_bounds ss =
-  ( slice_string ss,
-    small_nat_to_int (slice_start ss),
-    small_nat_to_int (slice_stop ss) )
+let[@inline] nat_lt a b = to_bool (lean_nat_dec_lt a b)
+
+let[@inline] nat_le a b = to_bool (lean_nat_dec_le a b)
+
+let[@inline] in_string s (i : nat) =
+  is_small i && small_nat_to_int i < String.length s
+
+let[@inline] raw_substring (s : string) (start : nat) (stop : nat) : Obj.t =
+  Obj.repr (s, start, stop)
 
 let lean_substring_tostring ss =
-  let s, start, stop = substring_bounds ss in
-  extract s start stop
+  extract (slice_string ss) (index (slice_start ss)) (index (slice_stop ss))
 
 let lean_substring_isempty ss =
-  let _, start, stop = substring_bounds ss in
-  of_bool (stop <= start)
+  of_bool (nat_le (slice_stop ss) (slice_start ss))
 
 let lean_substring_get ss i =
-  let s, start, _ = substring_bounds ss in
-  untag (get s (sat_add start (index i)))
+  untag (get (slice_string ss) (sat_add (index (slice_start ss)) (index i)))
 
 let lean_substring_front ss = lean_substring_get ss (nat_of_int 0)
 
 let lean_substring_prev ss i =
-  let s, start, _ = substring_bounds ss in
-  if not (is_small i) then lean_nat_sub i (nat_of_int 1)
+  if is_zero i
+  then i
   else
-    let i = small_nat_to_int i in
-    if i = 0 then nat_of_int 0
-    else if i > String.length s - start then nat_of_int (i - 1)
-    else nat_of_int (prev s (start + i) - start)
+    let start = slice_start ss in
+    lean_nat_sub
+      (lean_string_utf8_prev (slice_string ss) (lean_nat_add start i))
+      start
+
+(** The position [n] characters after [i], which only [stop] itself stops: a
+    position beyond the end of the string is followed by the next number. *)
+let rec substring_nextn s stop i n =
+  if is_zero n || to_bool (lean_nat_dec_eq i stop)
+  then i
+  else if in_string s i
+  then
+    substring_nextn s stop
+      (nat_of_int (next s (small_nat_to_int i)))
+      (lean_nat_sub n (nat_of_int 1))
+  else if nat_le i stop && nat_le (lean_nat_sub stop i) n
+  then stop
+  else lean_nat_add i n
 
 let lean_substring_drop ss n =
-  let s, start, stop = substring_bounds ss in
-  let rec go i n = if n = 0 || i >= stop then i else go (next s i) (n - 1) in
-  substring s (go start (index n)) stop
+  let s = slice_string ss and stop = slice_stop ss in
+  raw_substring s (substring_nextn s stop (slice_start ss) n) stop
 
 let lean_substring_extract ss b e =
-  let s, start, stop = substring_bounds ss in
-  let b = index b and e = index e in
-  if b >= e then substring "" 0 0
-  else substring s (min stop (sat_add start b)) (min stop (sat_add start e))
+  if nat_le e b
+  then substring "" 0 0
+  else
+    let start = slice_start ss and stop = slice_stop ss in
+    raw_substring (slice_string ss)
+      (lean_string_pos_min stop (lean_nat_add b start))
+      (lean_string_pos_min stop (lean_nat_add e start))
+
+(** The position after the characters from [i] satisfying [p], up to [stop].
+    Beyond the end of the string every position holds the default character. *)
+let rec substring_take_while s stop p i =
+  if not (nat_lt i stop)
+  then i
+  else if in_string s i
+  then
+    let i' = small_nat_to_int i in
+    if p (get s i')
+    then substring_take_while s stop p (nat_of_int (next s i'))
+    else i
+  else if p default_char
+  then stop
+  else i
 
 let lean_substring_takewhile ss p =
-  let s, start, stop = substring_bounds ss in
-  substring s start (take_while s stop p start)
+  let s = slice_string ss and start = slice_start ss in
+  raw_substring s start (substring_take_while s (slice_stop ss) p start)
 
+let[@inline] valid_pos s i = to_bool (lean_string_is_valid_pos s i)
+
+(* Lean takes the substring as a slice, which panics unless its positions are
+   valid and in order, and then goes on with the empty slice. *)
 let lean_substring_all ss p =
-  let s, start, stop = substring_bounds ss in
-  of_bool (take_while s stop p start >= stop)
+  let s = slice_string ss in
+  let start = slice_start ss and stop = slice_stop ss in
+  if valid_pos s start && valid_pos s stop && nat_le start stop
+  then
+    let stop = small_nat_to_int stop in
+    of_bool (take_while s stop p (small_nat_to_int start) >= stop)
+  else
+    of_bool
+      (lean_panic_fn true
+         "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none")
+
+(** [Substring.Raw.repair]: a position that is not valid becomes the end. *)
+let[@inline] repaired s (i : nat) =
+  if valid_pos s i then small_nat_to_int i else String.length s
+
+(** [String.Pos.Raw.substrEq], for ranges that lie within the strings: the
+    characters of [s1] from [off1] to [stop1] are those of [s2] from [off2]. *)
+let rec substr_eq s1 s2 off1 off2 stop1 =
+  off1 >= stop1
+  ||
+  let c1 = get s1 off1 and c2 = get s2 off2 in
+  c1 = c2 && substr_eq s1 s2 (off1 + utf8_size c1) (off2 + utf8_size c2) stop1
 
 let lean_substring_beq ss1 ss2 =
-  let s1, start1, stop1 = substring_bounds ss1 in
-  let s2, start2, stop2 = substring_bounds ss2 in
-  let len = stop1 - start1 in
-  of_bool (len = stop2 - start2 && memcmp s1 s2 start1 start2 len = 0)
+  let s1 = slice_string ss1 and s2 = slice_string ss2 in
+  let start1 = repaired s1 (slice_start ss1) in
+  let start2 = repaired s2 (slice_start ss2) in
+  let size1 = max 0 (repaired s1 (slice_stop ss1) - start1) in
+  let size2 = max 0 (repaired s2 (slice_stop ss2) - start2) in
+  of_bool (size1 = size2 && substr_eq s1 s2 start1 start2 (start1 + size1))
 
 (* Arrays *)
 
