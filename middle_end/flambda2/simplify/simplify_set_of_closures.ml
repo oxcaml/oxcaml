@@ -108,7 +108,7 @@ let dacc_inside_function context ~outer_dacc ~params ~my_closure ~my_alloc_mode
     DE.enter_closure code_id denv ~return_continuation ~exn_continuation
       ~my_closure
       ~my_alloc_region:(Alloc_mode.For_applications.alloc_region my_alloc_mode)
-    |> DE.set_loopify_state loopify_state
+      ~loopify_state
     |> DE.increment_continuation_scope
   in
   let denv =
