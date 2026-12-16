@@ -114,20 +114,26 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       end)
 
       let left_adjoint : type a b l.
-          b C.obj -> (a, b, l * allowed) t -> (b, a, allowed * disallowed) t =
-       fun b_obj h ->
+          ?pinpoint:H.Pinpoint.t ->
+          b C.obj ->
+          (a, b, l * allowed) t ->
+          (b, a, allowed * disallowed) t =
+       fun ?pinpoint b_obj h ->
         match h with
         | Id -> Id
         | Adjoint_r (_, h, _) -> disallow_right h
-        | Base _ | Compose _ -> Adjoint_l (b_obj, h, None)
+        | Base _ | Compose _ -> Adjoint_l (b_obj, h, pinpoint)
 
       let right_adjoint : type a b r.
-          b C.obj -> (a, b, allowed * r) t -> (b, a, disallowed * allowed) t =
-       fun b_obj h ->
+          ?pinpoint:H.Pinpoint.t ->
+          b C.obj ->
+          (a, b, allowed * r) t ->
+          (b, a, disallowed * allowed) t =
+       fun ?pinpoint b_obj h ->
         match h with
         | Id -> Id
         | Adjoint_l (_, h, _) -> disallow_left h
-        | Base _ | Compose _ -> Adjoint_r (b_obj, h, None)
+        | Base _ | Compose _ -> Adjoint_r (b_obj, h, pinpoint)
 
       let rec src : type a b l r. b C.obj -> (a, b, l * r) t -> a C.obj =
        fun dst -> function
@@ -171,8 +177,9 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
        fun obj_a dst h cont ->
         match h with
         | Id -> cont obj_a
-        | Adjoint_r (_, h, _) ->
-          populate obj_a (allow_left (disallow_right h)) cont
+        | Adjoint_r (_, h, pinpoint) ->
+          apply_pinpoint pinpoint
+            (populate obj_a (allow_left (disallow_right h)) cont)
         | Base (morph_hint, morph) ->
           let ahint, pp = cont dst in
           let pp, morph_hint = H.Morph.left_adjoint pp morph_hint in
@@ -193,8 +200,9 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
        fun obj_a dst h cont ->
         match h with
         | Id -> cont obj_a
-        | Adjoint_l (_, h, _) ->
-          populate obj_a (allow_right (disallow_left h)) cont
+        | Adjoint_l (_, h, pinpoint) ->
+          apply_pinpoint pinpoint
+            (populate obj_a (allow_right (disallow_left h)) cont)
         | Base (morph_hint, morph) ->
           let ahint, pp = cont dst in
           let pp, morph_hint = H.Morph.right_adjoint pp morph_hint in
@@ -705,8 +713,9 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         (fun _ (Amorphvar (u, g, g_hint)) ->
           let fg = C.compose dst (C.disallow_right f) g in
           let fg_hint =
-            Comp_hint.Morph_hint.Compose
-              (Comp_hint.Morph_hint.disallow_right f_hint, g_hint)
+            Comp_hint.Morph_hint.compose
+              (Comp_hint.Morph_hint.disallow_right f_hint)
+              g_hint
           in
           let mu = Amorphvar (u, fg, fg_hint) in
           iter ~id:u.id ~level:(effective_level u) ~morph:(Packed_morph fg)
@@ -753,8 +762,9 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         (fun _ (Amorphvar (u, g, g_hint)) ->
           let fg = C.compose dst (C.disallow_left f) g in
           let fg_hint =
-            Comp_hint.Morph_hint.Compose
-              (Comp_hint.Morph_hint.disallow_left f_hint, g_hint)
+            Comp_hint.Morph_hint.compose
+              (Comp_hint.Morph_hint.disallow_left f_hint)
+              g_hint
           in
           let mu = Amorphvar (u, fg, fg_hint) in
           iter ~id:u.id ~level:(effective_level u) ~morph:(Packed_morph fg)
@@ -941,7 +951,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           VarMap.fold
             (fun _ (Amorphvar (w, g, g_hint)) acc ->
               let fg = C.compose src f g in
-              let fg_hint = Comp_hint.Morph_hint.Compose (f_hint, g_hint) in
+              let fg_hint = Comp_hint.Morph_hint.compose f_hint g_hint in
               search (Amorphvar (w, fg, fg_hint)) acc)
             u.vlower (lower, mvs)
     in
@@ -983,7 +993,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           VarMap.fold
             (fun _ (Amorphvar (w, g, g_hint)) acc ->
               let fg = C.compose src f g in
-              let fg_hint = Comp_hint.Morph_hint.Compose (f_hint, g_hint) in
+              let fg_hint = Comp_hint.Morph_hint.compose f_hint g_hint in
               search (Amorphvar (w, fg, fg_hint)) acc)
             u.vupper (upper, mvs)
     in
@@ -1311,6 +1321,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       in [u.vlower] for the relationship [f v <= g u], along with its hint and
       whether the arrow is already recorded. *)
   let vlower_recorded : type a b c l r.
+      H.Pinpoint.t ->
       b C.obj ->
       a var ->
       (a, b, allowed * r) C.morph ->
@@ -1321,10 +1332,10 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       bool
       * (a, c, left_only) C.morph
       * (a, c, left_only) Comp_hint.Morph_hint.t =
-   fun dst v f f_hint u g g_hint ->
+   fun pp dst v f f_hint u g g_hint ->
     let g' = C.left_adjoint dst g in
     let src = C.src dst g in
-    let g'_hint = Comp_hint.Morph_hint.left_adjoint dst g_hint in
+    let g'_hint = Comp_hint.Morph_hint.left_adjoint ~pinpoint:pp dst g_hint in
     let g'f = C.compose src g' (C.disallow_right f) in
     let g'f_hint =
       Comp_hint.Morph_hint.compose g'_hint
@@ -1337,6 +1348,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       in [v.vupper] for the relationship [f v <= g u], along with its hint and
       whether the arrow is already recorded. *)
   let vupper_recorded : type a b c l r.
+      H.Pinpoint.t ->
       b C.obj ->
       a var ->
       (a, b, allowed * r) C.morph ->
@@ -1347,10 +1359,10 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       bool
       * (c, a, right_only) C.morph
       * (c, a, right_only) Comp_hint.Morph_hint.t =
-   fun dst v f f_hint u g g_hint ->
+   fun pp dst v f f_hint u g g_hint ->
     let f' = C.right_adjoint dst f in
     let src = C.src dst f in
-    let f'_hint = Comp_hint.Morph_hint.right_adjoint dst f_hint in
+    let f'_hint = Comp_hint.Morph_hint.right_adjoint ~pinpoint:pp dst f_hint in
     let f'g = C.compose src f' (C.disallow_left g) in
     let f'g_hint =
       Comp_hint.Morph_hint.compose f'_hint
@@ -1403,7 +1415,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           if v.level <= u.level
           then begin
             let recorded, g'f, g'f_hint =
-              vlower_recorded dst v f f_hint u g g_hint
+              vlower_recorded pp dst v f f_hint u g g_hint
             in
             if recorded
             then Ok ()
@@ -1418,7 +1430,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           end
           else begin
             let recorded, f'g, f'g_hint =
-              vupper_recorded dst v f f_hint u g g_hint
+              vupper_recorded pp dst v f f_hint u g g_hint
             in
             if recorded
             then Ok ()
@@ -1646,7 +1658,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
    fun ~allow_rigid ~log pp dst v u f f_hint ->
     let f' = C.left_adjoint dst f in
     let src = C.src dst f in
-    let f'_hint = Comp_hint.Morph_hint.Adjoint_l (dst, f_hint, Some pp) in
+    let f'_hint = Comp_hint.Morph_hint.left_adjoint ~pinpoint:pp dst f_hint in
     let x = Amorphvar (u, f', f'_hint) in
     let key = get_key src x in
     if VarMap.mem key v.vlower
@@ -1660,8 +1672,9 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         (fun _ (Amorphvar (w, h, h_hint)) ->
           let fh = C.compose dst (C.disallow_left f) h in
           let fh_hint =
-            Comp_hint.Morph_hint.Compose
-              (Comp_hint.Morph_hint.disallow_left f_hint, h_hint)
+            Comp_hint.Morph_hint.compose
+              (Comp_hint.Morph_hint.disallow_left f_hint)
+              h_hint
           in
           if w.level < u.level
           then add_vupper_nocheck ~allow_rigid ~log dst u w fh fh_hint
@@ -1688,7 +1701,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
    fun ~allow_rigid ~log pp dst v u f f_hint ->
     let f' = C.right_adjoint dst f in
     let src = C.src dst f in
-    let f'_hint = Comp_hint.Morph_hint.Adjoint_r (dst, f_hint, Some pp) in
+    let f'_hint = Comp_hint.Morph_hint.right_adjoint ~pinpoint:pp dst f_hint in
     let x = Amorphvar (u, f', f'_hint) in
     let key = get_key src x in
     if VarMap.mem key v.vupper
@@ -1700,8 +1713,9 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         (fun _ (Amorphvar (w, h, h_hint)) ->
           let fh = C.compose dst (C.disallow_right f) h in
           let fh_hint =
-            Comp_hint.Morph_hint.Compose
-              (Comp_hint.Morph_hint.disallow_right f_hint, h_hint)
+            Comp_hint.Morph_hint.compose
+              (Comp_hint.Morph_hint.disallow_right f_hint)
+              h_hint
           in
           if u.level < w.level
           then add_vupper_reversed ~allow_rigid ~log pp dst w u fh fh_hint
