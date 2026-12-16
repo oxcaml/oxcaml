@@ -202,6 +202,18 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
     if !Oxcaml_flags.internal_assembler
     then Emitaux.binary_backend_available := true;
     Compilenv.reset info.target;
+    (* As for an implementation with an interface: the unit records the digest
+       of its interface, which is what the linker checks clients against. *)
+    let cmi = Unit_info.cmi info.target in
+    if not (Sys.file_exists (Unit_info.Artifact.filename cmi))
+    then
+      Location.raise_errorf
+        ~loc:(Location.in_file source_file)
+        "Could not find the .cmi file for the interface of this unit (%s)"
+        (Unit_info.Artifact.filename cmi);
+    let (_ : Types.signature * Mode.Staticity.Const.t) =
+      Env.read_signature (Compilation_unit.name info.module_name) cmi
+    in
     match Backend.compile_lcnf with
     | None ->
       Location.raise_errorf

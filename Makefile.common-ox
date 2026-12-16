@@ -187,6 +187,9 @@ runtest-lean: _install
 	LEAN='$(LEAN)' \
 	  OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
 	  bash $(lean_tests)/run.sh '$(LEAN_TESTS_DIR)'
+	LEAN='$(LEAN)' \
+	  OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
+	  bash $(lean_tests)/run_driver_checks.sh '$(LEAN_TESTS_DIR)'
 	if [ -n '$(LEAN_SOURCES)' ]; then \
 	  LEAN='$(LEAN)' \
 	    OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \

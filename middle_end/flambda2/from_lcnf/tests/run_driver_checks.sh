@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+
+# OxCaml
+# Jane Street
+#
+# MIT License
+#
+# Copyright (c) 2026 Jane Street Group LLC
+# opensource-contacts@janestreet.com
+#
+# Permission is hereby granted, free of charge, to any person obtaining a
+# copy of this software and associated documentation files (the "Software"),
+# to deal in the Software without restriction, including without limitation
+# the rights to use, copy, modify, merge, publish, distribute, sublicense,
+# and/or sell copies of the Software, and to permit persons to whom the
+# Software is furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included
+# in all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+# THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+# FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+# DEALINGS IN THE SOFTWARE.
+
+# Checks of how the driver compiles and links Lean modules, for what
+# run.sh, which compares the output of programs, cannot express.
+#
+# Usage: run_driver_checks.sh WORK_DIR
+#
+# Environment: OCAMLOPT, LEAN and LEAN_TEST_LIBS, as for run.sh.
+#
+# The checks run in WORK_DIR/driver_checks and keep what is compiled from
+# Lean's libraries in WORK_DIR/_lean, as run.sh does.
+
+set -eu -o pipefail
+
+if [ $# -ne 1 ]; then
+  echo "usage: $0 WORK_DIR" >&2
+  exit 2
+fi
+work=$1
+ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
+lean=${LEAN:-lean}
+libs=${LEAN_TEST_LIBS:-}
+flags="-O3 -I ../_lean -lean-dir ../_lean -lean $lean"
+
+mkdir -p "$work/driver_checks"
+cd "$work/driver_checks"
+
+# The checks are functions called as conditions, where a failing command does
+# not end the script: each step that has to succeed is followed by
+# [|| return 1].
+compile() {
+  if ! $ocamlopt $flags "$@" > compile.log 2>&1; then
+    echo "  it fails: ocamlopt $*; see $PWD/compile.log"
+    return 1
+  fi
+}
+
+# Runs a command that has to fail with a message containing the given text.
+fails_with() {
+  local text=$1
+  shift
+  if "$@" > failure.log 2>&1; then
+    echo "  it succeeds: $*"
+    return 1
+  fi
+  if ! grep -q -e "$text" failure.log; then
+    echo "  it fails otherwise than with \"$text\"; see $PWD/failure.log"
+    return 1
+  fi
+}
+
+# A client compiled against an interface of a Lean module that has changed
+# since cannot be linked with the module, even under -opaque.
+check_stale_interface() {
+  echo 'def word : String := "hello"' > Swap.lean
+  compile -c -opaque Swap.lean || return 1
+  cat > swap_client.ml <<END
+let () =
+  Lean_types.Program.start ();
+  print_endline Swap.word
+END
+  compile -c swap_client.ml || return 1
+  echo 'def word : Bool := true' > Swap.lean
+  compile -c -opaque Swap.lean || return 1
+  fails_with "inconsistent assumptions over interface Swap" \
+    $ocamlopt $flags $libs Swap.cmx swap_client.cmx -o swap.exe
+}
+
+failed=0
+for check in stale_interface; do
+  if "check_$check"; then
+    echo "PASS $check"
+  else
+    echo "FAIL $check"
+    failed=1
+  fi
+done
+exit $failed
