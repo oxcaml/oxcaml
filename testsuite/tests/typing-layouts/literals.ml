@@ -599,6 +599,24 @@ type _ t = T : int t
 val f : 'a t -> 'a = <fun>
 |}]
 
+(* regression involving disambiguation and [expand_head] *)
+type 'a t = 'a
+
+let f : 'a. 'a -> 'a t -> unit = fun _ _ -> ()
+let () = f 0l 1
+[%%expect{|
+type 'a t = 'a
+val f : 'a -> 'a t -> unit = <fun>
+|}, Principal{|
+type 'a t = 'a
+val f : 'a -> 'a t -> unit = <fun>
+Line 4, characters 14-15:
+4 | let () = f 0l 1
+                  ^
+Warning 18 [not-principal]: this type-based integer literal disambiguation is
+  not principal.
+|}]
+
 (*****************************************)
 (* Patterns *)
 
