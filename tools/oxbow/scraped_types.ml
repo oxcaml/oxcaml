@@ -1,6 +1,7 @@
 type t =
   { idents : Types.type_expr Ident.Tbl.t
   ; uids : Types.type_expr Shape.Uid.Tbl.t
+  ; laws : Types.law_declaration Ident.Tbl.t
   ; env : Env.t
   ; signature : Types.signature
   }
@@ -12,6 +13,8 @@ let find t ident uid =
   if Shape.Uid.for_actual_declaration uid
   then Shape.Uid.Tbl.find_opt t.uids uid
   else Ident.Tbl.find_opt t.idents ident
+
+let find_law t ident = Ident.Tbl.find_opt t.laws ident
 
 let add_ident
     ({ idents; _ } : t)
@@ -122,6 +125,7 @@ let scrape_law_declaration
     (iter : Tast_iterator.iterator)
     (ldecl : Typedtree.law_declaration)
     : unit =
+  Ident.Tbl.replace t.laws ldecl.law_id ldecl.law_law;
   List.iter
     (fun ({ lp_id; lp_type = { ctyp_type; _ }; _ } : Typedtree.law_param) ->
        add_ident t lp_id ctyp_type)
@@ -183,6 +187,7 @@ let scrape (expr : Typedtree.structure) : t =
   let t : t =
     { idents = Ident.Tbl.create 0
     ; uids = Shape.Uid.Tbl.create 0
+    ; laws = Ident.Tbl.create 0
     ; env = expr.str_final_env
     ; signature = expr.str_type
     }
