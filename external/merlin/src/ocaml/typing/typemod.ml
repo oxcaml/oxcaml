@@ -776,7 +776,7 @@ and find_written_law_modtype f = function
       end
   | Mty_functor (Unit, res, _, _) -> find_written_law_modtype f res
   | Mty_strengthen (mty, _, _) -> find_written_law_modtype f mty
-  | Mty_ident _ | Mty_alias _ -> None
+  | Mty_ident _ | Mty_alias _ | Mty_for_hole -> None
 
 (* For a module of type [mty], [find_claimed_law env mty] returns the first law
    that the module claims to implement, including in submodules/subfunctors.
@@ -798,7 +798,7 @@ let rec find_claimed_law env mty =
   | Mty_functor ((Named (None, _, _) | Unit), res, _, _) ->
       find_claimed_law env res
   | Mty_strengthen (mty, _, _) -> find_claimed_law env mty
-  | Mty_ident _ | Mty_alias _ -> None
+  | Mty_ident _ | Mty_alias _ | Mty_for_hole -> None
 
 (* After substitution one also needs to re-check the well-foundedness
    of type declarations in recursive modules *)
@@ -4551,10 +4551,7 @@ and type_structure ?(toplevel = None) ?(keep_warnings = false) ~funct_body
           (fun (md, _, _, _) ->
              Option.iter Signature_names.(check_module names md.md_loc) md.md_id
           ) decls;
-<<<<<<< Merlin:simon-pbt-laws-type-checking
         let newenv = Env.update_short_paths newenv in
-||||||| Compiler:last-imported
-=======
         List.iter
           (fun (md, _, _, _) ->
              match find_claimed_law newenv md.md_type.mty_type with
@@ -4567,7 +4564,6 @@ and type_structure ?(toplevel = None) ?(keep_warnings = false) ~funct_body
                    (Law_in_recursive_module
                       { module_name; law = Ident.name law }))
           decls;
->>>>>>> Compiler:HEAD
         let bindings1 =
           List.map2
             (fun ({md_id=id; md_type=mty}, mode, uid, _prev_shape)
