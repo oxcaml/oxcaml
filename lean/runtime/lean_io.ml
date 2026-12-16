@@ -1116,6 +1116,68 @@ let parent_stream i = function
          ~input:(Some (Unix.in_channel_of_descr fd))
          ~output:None ())
 
+(* The platform's number for the signal. *)
+let signal_code signal =
+  match Sys.signal_to_int signal with
+  | code -> code
+  | exception Invalid_argument _ -> signal
+
+(* As in Lean, a child killed by a signal exits with 128 plus its code. *)
+let exit_code (status : Unix.process_status) =
+  match status with
+  | WEXITED code -> code
+  | WSIGNALED signal | WSTOPPED signal -> 128 + signal_code signal
+
+(* The exit code of the child if it has exited, unless a task is waiting for
+   it, which is then the one to find out. Called with the lock of [process]
+   held. *)
+let exit_code_now process =
+  match process.exit_code with
+  | Some _ as code -> code
+  | None when process.reaping -> None
+  | None -> (
+    match waitpid [WNOHANG] process.pid with
+    | 0, _ -> None
+    | _, status ->
+      let code = exit_code status in
+      process.exit_code <- Some code;
+      Some code)
+
+(* The children whose exit codes are not known to have been collected. Lean's
+   event loop collects that of a child when it exits, whether or not anything
+   waits for it. Here those of the children that have exited are collected
+   whenever a child is started or waited for, so that a child nobody waits
+   for does not stay a zombie for ever; the code is kept in [process] for
+   whoever asks later. Only these children are asked about, one by one: the
+   process may have others that are not the runtime's. The lock of a
+   [process] is only ever taken after [children_lock], never before. *)
+let children : process list ref = ref []
+
+let children_lock = Mutex.create ()
+
+let reap_children () =
+  let running process =
+    match Mutex.protect process.lock (fun () -> exit_code_now process) with
+    | None -> true
+    | Some _ -> false
+    | exception Unix.Unix_error _ -> false
+  in
+  Mutex.protect children_lock (fun () ->
+      children := List.filter running !children)
+
+let new_process ~pid ~group =
+  let process =
+    { pid;
+      group;
+      exit_code = None;
+      reaping = false;
+      lock = Mutex.create ();
+      reaped = Condition.create ()
+    }
+  in
+  Mutex.protect children_lock (fun () -> children := process :: !children);
+  process
+
 (* Held from the making of a child's pipes until the child exists. Where a
    pipe cannot be made with its ends already closed on [exec], a child made
    by another domain in between would inherit them, and the reader of the
@@ -1190,14 +1252,7 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
       { child_stdin = parent_stream 0 (parent_end 0);
         child_stdout = parent_stream 1 (parent_end 1);
         child_stderr = parent_stream 2 (parent_end 2);
-        process =
-          { pid;
-            group = setsid;
-            exit_code = None;
-            reaping = false;
-            lock = Mutex.create ();
-            reaped = Condition.create ()
-          }
+        process = new_process ~pid ~group:setsid
       }
   in
   let failed error =
@@ -1213,24 +1268,13 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
   | Some s -> Error (nul_error s)
   | None -> (
     ignore_sigpipe ();
+    reap_children ();
     match start () with
     | pid -> finish pid
     | exception Unix.Unix_error (error, "exec", _) ->
       failed (Error (spawn_error ~cmd ~cwd error))
     | exception Unix.Unix_error (error, _, _) ->
       failed (Error (decode_unix_error error)))
-
-(* The platform's number for the signal. *)
-let signal_code signal =
-  match Sys.signal_to_int signal with
-  | code -> code
-  | exception Invalid_argument _ -> signal
-
-(* As in Lean, a child killed by a signal exits with 128 plus its code. *)
-let exit_code (status : Unix.process_status) =
-  match status with
-  | WEXITED code -> code
-  | WSIGNALED signal | WSTOPPED signal -> 128 + signal_code signal
 
 (* Waits for the child to exit. It may be waiting for the end of its
    standard input, whose handle Lean would have closed when it was dropped:
@@ -1287,6 +1331,7 @@ let rec wait_for_code process =
 let lean_io_process_child_wait (_ : stdio_config) child : int io =
   let process = child.process in
   protect (fun () ->
+      reap_children ();
       Mutex.protect process.lock (fun () -> wait_for_code process))
 
 (* While a task waits for the child, that task is the one to find out that
@@ -1294,17 +1339,8 @@ let lean_io_process_child_wait (_ : stdio_config) child : int io =
 let lean_io_process_child_try_wait (_ : stdio_config) child : int option io =
   let process = child.process in
   protect (fun () ->
-      Mutex.protect process.lock (fun () ->
-          match process.exit_code with
-          | Some _ as code -> code
-          | None when process.reaping -> None
-          | None -> (
-            match waitpid [WNOHANG] process.pid with
-            | 0, _ -> None
-            | _, status ->
-              let code = exit_code status in
-              process.exit_code <- Some code;
-              Some code)))
+      reap_children ();
+      Mutex.protect process.lock (fun () -> exit_code_now process))
 
 (* A process group is signalled even after its leader has exited; a
    process that has exited and been waited for is not. *)

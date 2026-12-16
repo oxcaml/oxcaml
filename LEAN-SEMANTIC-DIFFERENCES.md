@@ -96,9 +96,10 @@ What is not supported at all (the elaborator, C code written against
 
 ## Input, output and the system
 
-- **Child processes.** A child's exit status is collected by `wait` or
-  `tryWait`, so a child nobody waits for stays a zombie. Lean's event loop
-  collects it.
+- **Child processes.** The exit status of a child that nothing waits for
+  is collected when the program next starts a child or waits for one, and
+  kept; until then the child stays a zombie. Lean's event loop collects it
+  when the child exits.
 - **Backtraces.** The backtrace that a panic or `dbgStackTrace` prints
   shows OxCaml's frames, in OxCaml's words, and only those that have
   debugging information. `LEAN_BACKTRACE_RAW` changes nothing.
