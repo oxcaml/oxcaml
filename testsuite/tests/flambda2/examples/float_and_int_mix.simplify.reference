@@ -6,7 +6,7 @@ let code inline(never) loopify(never) size(1) newer_version_of(read_int_0)
         : imm tagged =
   goto ret (42)
 in
-let $read_int_1 = closure read_int_0_1 @read_int &toplevel in
+let $read_int_1 = closure read_int_0_1 @read_int &my_alloc_region in
 let code loopify(never) size(0) newer_version_of(gasp_in_horror_1)
       gasp_in_horror_1_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -14,7 +14,8 @@ let code loopify(never) size(0) newer_version_of(gasp_in_horror_1)
   let Popaque = %opaque (1) in
   invalid
 in
-let $gasp_in_horror_2 = closure gasp_in_horror_1_1 @gasp_in_horror &toplevel
+let $gasp_in_horror_2 =
+  closure gasp_in_horror_1_1 @gasp_in_horror &my_alloc_region
 in
 let $. = Block 0 ($read_int_1, $gasp_in_horror_2) in
 goto ret ($.)

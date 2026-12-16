@@ -38,9 +38,11 @@ let code loopify(never) size(1) newer_version_of(return_local_0)
         : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] stack =
   goto ret ($const_block_2)
 in
-let $return_local_18 = closure return_local_0_1 @return_local &toplevel in
+let $return_local_18 =
+  closure return_local_0_1 @return_local &my_alloc_region
+in
 let $map_local_19 =
-  closure map_local_1_1 @map_local &toplevel
+  closure map_local_1_1 @map_local &my_alloc_region
 and code rec loopify(never) size(31) newer_version_of(map_local_1)
       map_local_1_1 (f : val, l : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
         my_closure &my_alloc_region &my_region &my_ghost_region my_depth
@@ -69,7 +71,7 @@ and code rec loopify(never) size(31) newer_version_of(map_local_1)
                 goto ret (Pmakeblock)))
 in
 let $length_20 =
-  closure length_2_1 @length &toplevel
+  closure length_2_1 @length &my_alloc_region
 and code rec loopify(never) size(19) newer_version_of(length_2)
       length_2_1 (l : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
         my_closure &my_alloc_region my_depth
@@ -96,7 +98,8 @@ let code loopify(never) size(3) newer_version_of(`fn[local.ml:32,27--43]_3`)
   goto ret (int_add)
 in
 let $`fn[local.ml:32,27--43]_21` =
-  closure `fn[local.ml:32,27--43]_3_1` @`fn[local.ml:32,27--43]` &toplevel
+  closure `fn[local.ml:32,27--43]_3_1` @`fn[local.ml:32,27--43]`
+    &my_alloc_region
 in
 let code loopify(done) size(22) newer_version_of(rev_app_4)
       rev_app_4_1
@@ -120,11 +123,11 @@ let code loopify(done) size(22) newer_version_of(rev_app_4)
            let Pfield_1 = %block_load.[`1`] (l1_1) in
            goto `self` (Pfield_1, Pmakeblock))
 in
-let $rev_app_22 = closure rev_app_4_1 @rev_app &toplevel in
+let $rev_app_22 = closure rev_app_4_1 @rev_app &my_alloc_region in
 let $spans_23 =
-  closure spans_5_1 @spans &toplevel
+  closure spans_5_1 @spans &my_alloc_region
 and $find_span_24 =
-  closure find_span_6_1 @find_span &toplevel
+  closure find_span_6_1 @find_span &my_alloc_region
 and code rec loopify(never) size(58) newer_version_of(find_span_6)
       find_span_6_1
         (break_here : val,
@@ -225,7 +228,7 @@ let code loopify(never) size(9) newer_version_of(is_even_7)
   let eq = %tag_imm (prim) in
   goto ret (eq)
 in
-let $is_even_25 = closure is_even_7_1 @is_even &toplevel in
+let $is_even_25 = closure is_even_7_1 @is_even &my_alloc_region in
 let $. =
   Block 0 ($return_local_18,
            $map_local_19,
@@ -235,7 +238,7 @@ let $. =
            $find_span_24,
            $is_even_25)
 in
-apply direct(length_2_1 &toplevel)
+apply direct(length_2_1 &my_alloc_region)
   ($length_20 : _ -> imm tagged) ($const_block_3) -> k1
   where k1 (apply_result : imm tagged) =
     let prim = %phys_eq (apply_result, 1) in
@@ -243,7 +246,7 @@ apply direct(length_2_1 &toplevel)
       | 0 -> exn pop(regular exn) ($Pmakeblock_6)
       | 1 -> k
   where k =
-    (apply direct(length_2_1 &toplevel) inlining_state(depth(30))
+    (apply direct(length_2_1 &my_alloc_region) inlining_state(depth(30))
        ($length_20 ~ depth unroll 1 2 -> unroll 0 3 : _ -> imm tagged)
          (0)
          -> k1
@@ -258,12 +261,14 @@ apply direct(length_2_1 &toplevel)
        where k =
          let `region` = %begin_region () in
          let ghost_region = %begin_ghost_region () in
-         (apply direct(map_local_1_1 &toplevel &`region` &ghost_region)
+         (apply
+                 direct(map_local_1_1
+                 &my_alloc_region &`region` &ghost_region)
             ($map_local_19 : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
               ($`fn[local.ml:32,27--43]_21`, $const_block_2)
               -> k1
             where k1 (ms : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
-              (apply direct(length_2_1 &toplevel)
+              (apply direct(length_2_1 &my_alloc_region)
                  ($length_20 : _ -> imm tagged) (ms) -> k1
                  where k1 (apply_result : imm tagged) =
                    let prim = %phys_eq (apply_result, 3) in
@@ -275,14 +280,16 @@ apply direct(length_2_1 &toplevel)
               let unit_1 = %end_ghost_region (ghost_region) in
               let region_1 = %begin_region () in
               let ghost_region_1 = %begin_ghost_region () in
-              (apply direct(spans_5_1 &toplevel &region_1 &ghost_region_1)
+              (apply
+                      direct(spans_5_1
+                      &my_alloc_region &region_1 &ghost_region_1)
                  ($spans_23 : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                    ($is_even_25, $const_block_15)
                    -> k1
                  where k1
                          (even_spans :
                             [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
-                   (apply direct(length_2_1 &toplevel)
+                   (apply direct(length_2_1 &my_alloc_region)
                       ($length_20 : _ -> imm tagged) (even_spans) -> k1
                       where k1 (apply_result : imm tagged) =
                         let prim = %phys_eq (apply_result, 3) in

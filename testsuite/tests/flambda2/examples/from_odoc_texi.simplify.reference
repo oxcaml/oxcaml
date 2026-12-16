@@ -7,27 +7,27 @@ let code loopify(never) size(2) newer_version_of(`!_0`)
   let Pfield = %block_load.mut.[`0`] (param) in
   goto ret (Pfield)
 in
-let $`!_2` = closure `!_0_1` @`!` &toplevel in
+let $`!_2` = closure `!_0_1` @`!` &my_alloc_region in
 let code inline(never) loopify(never) size(1) newer_version_of(foo_1)
       foo_1_1 (x : val) my_closure &my_alloc_region my_depth : val =
   let Popaque = %opaque (x) in
   goto ret (Popaque)
 in
-let $foo_3 = closure foo_1_1 @foo &toplevel in
-let esc_8bits = %block.mut.[`0`].`toplevel` (0) in
+let $foo_3 = closure foo_1_1 @foo &my_alloc_region in
+let esc_8bits = %block.mut.[`0`].my_alloc_region (0) in
 (let Pfield = %block_load.mut.[`0`] (esc_8bits) in
  (let untagged = %untag_imm (Pfield) in
   switch untagged
     | 0 -> k (0)
     | 1 -> k1)
    where k1 =
-     (apply direct(foo_1_1 &toplevel)
+     (apply direct(foo_1_1 &my_alloc_region)
         ($foo_3 : _ -> val) ($immstring_0) -> k1
         where k1 (apply_result : val) =
           let Pmakeblock =
-            %block.[`0`].`toplevel` (apply_result, $immstring_1)
+            %block.[`0`].my_alloc_region (apply_result, $immstring_1)
           in
-          let Pmakeblock_1 = %block.[`0`].`toplevel` (Pmakeblock, 0) in
+          let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock, 0) in
           goto k (Pmakeblock_1)))
   where k (y : [ 0 | 0 of [ 0 of val * val ] * [ 0 | 0 of val * val ] ]) =
     let $. = Block 0 ($`!_2`, esc_8bits, $foo_3, y) in

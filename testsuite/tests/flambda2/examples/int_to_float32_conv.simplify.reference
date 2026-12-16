@@ -7,7 +7,7 @@ let code loopify(never) size(1) newer_version_of(a_0)
         : float32 boxed =
   goto ret ($float32_of_int_2)
 in
-let $a_1 = closure a_0_1 @a &toplevel in
+let $a_1 = closure a_0_1 @a &my_alloc_region in
 let $float32_of_int_4 = 0x1.000002p+55s in
 let code loopify(never) size(1) newer_version_of(b_1)
       b_1_1 (param : imm tagged)
@@ -15,6 +15,6 @@ let code loopify(never) size(1) newer_version_of(b_1)
         : float32 boxed =
   goto ret ($float32_of_int_4)
 in
-let $b_3 = closure b_1_1 @b &toplevel in
+let $b_3 = closure b_1_1 @b &my_alloc_region in
 let $. = Block 0 ($a_1, $b_3) in
 goto ret ($.)

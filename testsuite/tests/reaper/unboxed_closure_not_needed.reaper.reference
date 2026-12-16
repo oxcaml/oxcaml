@@ -4,7 +4,7 @@
          : imm tagged =
    goto ret (0)
  in
- let $s0 = closure fn_3 @fn &toplevel in
+ let $s0 = closure fn_3 @fn &my_alloc_region in
  let code inline(never) size(1)
        g_1 my_closure &my_alloc_region my_depth : val =
    goto ret ($s0)
@@ -30,11 +30,11 @@
  in
  let bind = %opaque (0) in
  let f_into_f_field_bind = bind in
- apply direct(g_1 &toplevel)  -> k2
+ apply direct(g_1 &my_alloc_region)  -> k2
    where k2 (function_return_0_g_1 : val) =
      goto k1
    where k1 =
-     (apply direct(f_0 &toplevel)  (f_into_f_field_bind) -> k1
+     (apply direct(f_0 &my_alloc_region)  (f_into_f_field_bind) -> k1
         where k1 =
           goto k))
   where k define_root_symbol =

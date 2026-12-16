@@ -6,7 +6,7 @@ let code inline(never) loopify(never) size(1) newer_version_of(print_int_0)
       print_int_0_1 (x) my_closure &my_alloc_region my_depth : imm tagged =
   goto ret (0)
 in
-let $print_int_1 = closure print_int_0_1 @print_int &toplevel in
+let $print_int_1 = closure print_int_0_1 @print_int &my_alloc_region in
 let code inline(never) loopify(never) size(5)
       consume_1_1 (Pmakeblock_into_m_field_0)
         my_closure &my_alloc_region my_depth
@@ -17,7 +17,7 @@ let code inline(never) loopify(never) size(5)
     where k (function_return : imm tagged) =
       goto ret
 in
-let $consume_2 = closure consume_1_1 @consume &toplevel in
+let $consume_2 = closure consume_1_1 @consume &my_alloc_region in
 let code inline(never) loopify(never) size(6)
       Make_2_1 (N : val) my_closure &my_alloc_region my_depth : unit =
   let x = %block_load.[`0`] (N) in
@@ -27,8 +27,9 @@ let code inline(never) loopify(never) size(6)
     where k =
       goto ret
 in
-let $Make_3 = closure Make_2_1 @Make &toplevel in
+let $Make_3 = closure Make_2_1 @Make &my_alloc_region in
 let $. = Block 0 ($print_int_1) in
-apply direct(Make_2_1 &toplevel) ($Make_3 : _ -> unit) ($Pmakeblock_0) -> k
+apply direct(Make_2_1 &my_alloc_region)
+  ($Make_3 : _ -> unit) ($Pmakeblock_0) -> k
   where k =
     goto ret ($.)

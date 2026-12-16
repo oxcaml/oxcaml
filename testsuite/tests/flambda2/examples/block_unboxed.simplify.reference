@@ -13,6 +13,6 @@ let code loopify(never) size(10) newer_version_of(foo_0)
       let int_add = %int_barith.add (unboxed_field_0, int_of_float) in
       goto ret (int_add)
 in
-let $foo_1 = closure foo_0_1 @foo &toplevel in
+let $foo_1 = closure foo_0_1 @foo &my_alloc_region in
 let $. = Block 0 ($foo_1) in
 goto ret ($.)

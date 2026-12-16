@@ -27,14 +27,14 @@ let code inline(never) loopify(never) size(1)
   let Pmakeblock_into_Pmakeblock_field_0 = x in
   goto ret (Pmakeblock_into_Pmakeblock_field_0)
 in
-let $mk_20 = closure mk_0_1 @mk &toplevel in
+let $mk_20 = closure mk_0_1 @mk &my_alloc_region in
 let code inline(never) loopify(never) size(1)
       get_1_1 (param) my_closure &my_alloc_region my_depth =
   goto ret (param)
 in
-let $get_21 = closure get_1_1 @get &toplevel in
+let $get_21 = closure get_1_1 @get &my_alloc_region in
 let $g_22 =
-  closure g_2_1 @g &toplevel
+  closure g_2_1 @g &my_alloc_region
 and code rec loopify(never) size(18)
       g_2_1 (n : imm tagged) my_closure &my_alloc_region my_depth =
   let prim = %int_comp.gt (n, 0) in
@@ -62,7 +62,7 @@ let code inline(never) loopify(never) size(23)
       let tuple_field = Pmakeblock_into_p_field_0 in
       apply direct(get_1_1 &my_alloc_region) $get_21 (tuple_field) -> ret
 in
-let $f_24 = closure f_3_1 @f &toplevel in
+let $f_24 = closure f_3_1 @f &my_alloc_region in
 let code inline(never) loopify(never) size(50)
       test_4_1 (b : imm tagged, x : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -110,21 +110,22 @@ let code inline(never) loopify(never) size(50)
                    where k (function_return : imm tagged) =
                      goto ret)))
 in
-let $test_25 = closure test_4_1 @test &toplevel in
+let $test_25 = closure test_4_1 @test &my_alloc_region in
 let $. = Block 0 () in
 (let Popaque = %opaque (1) in
- apply direct(test_4_1 &toplevel) ($test_25 : _ -> unit) (Popaque, 3) -> k1
+ apply direct(test_4_1 &my_alloc_region)
+   ($test_25 : _ -> unit) (Popaque, 3) -> k1
    where k1 =
      goto k)
   where k =
     ((let Popaque = %opaque (0) in
-      apply direct(test_4_1 &toplevel)
+      apply direct(test_4_1 &my_alloc_region)
         ($test_25 : _ -> unit) (Popaque, 5) -> k1
         where k1 =
           goto k)
        where k =
          let Popaque = %opaque (1) in
-         (apply direct(test_4_1 &toplevel)
+         (apply direct(test_4_1 &my_alloc_region)
             ($test_25 : _ -> unit) (Popaque, 7) -> k
             where k =
               goto ret ($.)))

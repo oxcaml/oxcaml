@@ -11,6 +11,6 @@ let code loopify(never) size(5) newer_version_of(always_0_0)
     where k (param_1) =
       goto ret (0)
 in
-let $always_0_3 = closure always_0_0_1 @always_0 &toplevel in
+let $always_0_3 = closure always_0_0_1 @always_0 &my_alloc_region in
 let $. = Block 0 ($always_0_3) in
 goto ret ($.)

@@ -34,7 +34,7 @@ let code loopify(never) size(1) newer_version_of(default_0)
       default_0_1 (x) my_closure &my_alloc_region my_depth =
   goto ret (x)
 in
-let $default_1 = closure default_0_1 @`default` &toplevel in
+let $default_1 = closure default_0_1 @`default` &my_alloc_region in
 let code loopify(never) size(5) newer_version_of(f_inner_2)
       f_inner_2_1 (x : imm tagged, y : imm tagged, z : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -43,14 +43,17 @@ let code loopify(never) size(5) newer_version_of(f_inner_2)
   let int_add_1 = %int_barith.add (int_add, z) in
   goto ret (int_add_1)
 in
-let $f_inner_2 = closure f_inner_2_1 @f_inner &toplevel in
+let $f_inner_2 = closure f_inner_2_1 @f_inner &my_alloc_region in
 let $f_3 =
-  closure f_1 @f &toplevel
+  closure f_1 @f &my_alloc_region
   with { `default` = $default_1; f_inner = $f_inner_2 }
 in
-let $partial_f_4 = closure partial_f_3 @partial_f &toplevel with { f = $f_3 }
+let $partial_f_4 =
+  closure partial_f_3 @partial_f &my_alloc_region
+  with { f = $f_3 }
 in
-apply direct(default_0_1 &toplevel) ($default_1 : _ -> imm tagged) (0) -> k
+apply direct(default_0_1 &my_alloc_region)
+  ($default_1 : _ -> imm tagged) (0) -> k
   where k (x : imm tagged) =
     let $. = Block 0 ($default_1, $f_3, $partial_f_4, x) in
     goto ret ($.)

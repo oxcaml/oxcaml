@@ -200,23 +200,23 @@ let alloc_mode_for_allocations env (alloc : Alloc_mode.For_allocations.t) :
     Fexpr.alloc_mode_for_allocations =
   match alloc with
   | Heap { alloc_region } ->
-    let alloc_region = Env.find_region_exn env alloc_region in
+    let alloc_region = Env.find_var_exn env alloc_region in
     Heap { alloc_region }
   | Local { alloc_region; region } ->
-    let alloc_region = Env.find_region_exn env alloc_region in
-    let region = Env.find_region_exn env region in
+    let alloc_region = Env.find_var_exn env alloc_region in
+    let region = Env.find_var_exn env region in
     Local { alloc_region; region }
 
 let alloc_mode_for_applications env (alloc : Alloc_mode.For_applications.t) :
-    Fexpr.region Fexpr.alloc_mode_for_applications =
+    Fexpr.variable Fexpr.alloc_mode_for_applications =
   match alloc with
   | Not_alloc_stack { alloc_region } ->
-    let alloc_region = Env.find_region_exn env alloc_region in
+    let alloc_region = Env.find_var_exn env alloc_region in
     Not_alloc_stack { alloc_region }
   | Maybe_alloc_stack { alloc_region; region; ghost_region } ->
-    let alloc_region = Env.find_region_exn env alloc_region in
-    let region = Env.find_region_exn env region in
-    let ghost_region = Env.find_region_exn env ghost_region in
+    let alloc_region = Env.find_var_exn env alloc_region in
+    let region = Env.find_var_exn env region in
+    let ghost_region = Env.find_var_exn env ghost_region in
     Maybe_alloc_stack { alloc_region; region; ghost_region }
 
 let prim env (p : Flambda_primitive.t) : Fexpr.prim =
@@ -425,7 +425,8 @@ and static_let_expr env bound_static defining_expr body : Fexpr.expr =
     | Set_of_closures closure_symbols, Static_const const ->
       let set = Static_const.must_be_set_of_closures const in
       let fun_decls, elements =
-        set_of_closures env set (Heap { alloc_region = Toplevel_alloc_region })
+        set_of_closures env set
+          (Heap { alloc_region = Fexpr.my_alloc_region |> nowhere })
       in
       let symbols_by_function_slot =
         closure_symbols |> Function_slot.Lmap.bindings
@@ -514,14 +515,18 @@ and static_let_expr env bound_static defining_expr body : Fexpr.expr =
             let (region_vars : _ Fexpr.alloc_mode_for_applications), env =
               match my_alloc_mode with
               | Not_alloc_stack { alloc_region } ->
-                let alloc_region, env = Env.bind_var env alloc_region in
+                let alloc_region, env =
+                  Env.bind_implicit_var env My_alloc_region alloc_region
+                in
                 Not_alloc_stack { alloc_region }, env
               | Maybe_alloc_stack
                   { alloc_region = my_alloc_region;
                     region = my_region;
                     ghost_region = my_ghost_region
                   } ->
-                let alloc_region, env = Env.bind_var env my_alloc_region in
+                let alloc_region, env =
+                  Env.bind_implicit_var env My_alloc_region my_alloc_region
+                in
                 let region, env = Env.bind_var env my_region in
                 let ghost_region, env = Env.bind_var env my_ghost_region in
                 Maybe_alloc_stack { alloc_region; region; ghost_region }, env
@@ -931,8 +936,8 @@ let conv flambda_unit =
   let env = Env.create () in
   let env = Env.bind_special_continuation env done_ ~to_:Done in
   let env = Env.bind_special_continuation env error ~to_:Error in
-  let env =
-    Env.bind_toplevel_alloc_region env
+  let _, env =
+    Env.bind_implicit_var env My_alloc_region
       (Flambda_unit.toplevel_my_alloc_region flambda_unit)
   in
   (* Bind all code ids in toplevel let bindings at the start, since they don't

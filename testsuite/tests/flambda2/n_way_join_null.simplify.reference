@@ -5,6 +5,6 @@ let code loopify(never) size(4) newer_version_of(main_0)
   let tagged_scrutinee = %tag_imm (prim) in
   goto ret (tagged_scrutinee)
 in
-let $main_1 = closure main_0_1 @main &toplevel in
+let $main_1 = closure main_0_1 @main &my_alloc_region in
 let $. = Block 0 ($main_1) in
 goto ret ($.)

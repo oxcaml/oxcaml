@@ -4,7 +4,8 @@ let code inline(never) loopify(never) size(1)
       merge_usages_1_1 (u) my_closure &my_alloc_region my_depth =
   goto ret (u)
 in
-let $merge_usages_2 = closure merge_usages_1_1 @merge_usages &toplevel in
+let $merge_usages_2 = closure merge_usages_1_1 @merge_usages &my_alloc_region
+in
 let code loopify(never) size(50) newer_version_of(f_0)
       f_0_1 (b : imm tagged, x : val, y : int64 boxed)
         my_closure &my_alloc_region my_depth
@@ -41,6 +42,6 @@ let code loopify(never) size(50) newer_version_of(f_0)
                 let int64_add = %box_num.`int64`.my_alloc_region (prim_1) in
                 goto ret (int64_add)))
 in
-let $f_1 = closure f_0_1 @f &toplevel in
+let $f_1 = closure f_0_1 @f &my_alloc_region in
 let $. = Block 0 ($f_1) in
 goto ret ($.)

@@ -8,7 +8,7 @@ let code inline(always) loopify(never) size(7) newer_version_of(some_0)
   let Pmakeblock = %block.[`0`].my_alloc_region (x) in
   goto ret (Pmakeblock)
 in
-let $some_1 = closure some_0_1 @some &toplevel in
+let $some_1 = closure some_0_1 @some &my_alloc_region in
 let code loopify(never) size(14) newer_version_of(f_1)
       f_1_1 (x)
         my_closure &my_alloc_region my_depth
@@ -17,7 +17,7 @@ let code loopify(never) size(14) newer_version_of(f_1)
   let Pmakeblock = %block.[`0`].my_alloc_region (a, a) in
   goto ret (Pmakeblock)
 in
-let $f_2 = closure f_1_1 @f &toplevel in
+let $f_2 = closure f_1_1 @f &my_alloc_region in
 let code loopify(never) size(14) newer_version_of(g_2)
       g_2_1 (x)
         my_closure &my_alloc_region my_depth
@@ -26,7 +26,7 @@ let code loopify(never) size(14) newer_version_of(g_2)
   let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock, Pmakeblock) in
   goto ret (Pmakeblock_1)
 in
-let $g_3 = closure g_2_1 @g &toplevel in
+let $g_3 = closure g_2_1 @g &my_alloc_region in
 let code loopify(never) size(14) newer_version_of(f_classic_3)
       f_classic_3_1 (x)
         my_closure &my_alloc_region my_depth
@@ -35,7 +35,7 @@ let code loopify(never) size(14) newer_version_of(f_classic_3)
   let Pmakeblock = %block.[`0`].my_alloc_region (a, a) in
   goto ret (Pmakeblock)
 in
-let $f_classic_4 = closure f_classic_3_1 @f_classic &toplevel in
+let $f_classic_4 = closure f_classic_3_1 @f_classic &my_alloc_region in
 let code loopify(never) size(14) newer_version_of(g_classic_4)
       g_classic_4_1 (x)
         my_closure &my_alloc_region my_depth
@@ -44,6 +44,6 @@ let code loopify(never) size(14) newer_version_of(g_classic_4)
   let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock, Pmakeblock) in
   goto ret (Pmakeblock_1)
 in
-let $g_classic_5 = closure g_classic_4_1 @g_classic &toplevel in
+let $g_classic_5 = closure g_classic_4_1 @g_classic &my_alloc_region in
 let $. = Block 0 ($some_1, $f_2, $g_3, $f_classic_4, $g_classic_5) in
 goto ret ($.)

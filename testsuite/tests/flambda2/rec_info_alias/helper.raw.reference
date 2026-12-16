@@ -30,7 +30,7 @@
    let g = closure g_2 @g &my_alloc_region with { f = f } in
    goto ret (g)
  in
- let $s0 = closure p_0 @p &toplevel in
+ let $s0 = closure p_0 @p &my_alloc_region in
  let $s1 = Block 0 ($s0) in
  goto k ($s1))
   where k define_root_symbol (module_block) =

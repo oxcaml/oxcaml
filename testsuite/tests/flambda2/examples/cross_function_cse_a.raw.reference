@@ -29,9 +29,9 @@
        let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
        goto ret (Pmakeblock)
  in
- let $s0 = closure some_0 @some &toplevel in
- let $s1 = closure f_1 @f &toplevel in
- let $s2 = closure g_2 @g &toplevel in
+ let $s0 = closure some_0 @some &my_alloc_region in
+ let $s1 = closure f_1 @f &my_alloc_region in
+ let $s2 = closure g_2 @g &my_alloc_region in
  let $s3 = Block 0 ($s0, $s1, $s2) in
  goto k ($s3))
   where k define_root_symbol (module_block) =

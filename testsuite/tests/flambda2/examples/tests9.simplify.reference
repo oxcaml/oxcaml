@@ -32,7 +32,7 @@ let code loopify(done) size(16) newer_version_of(length_aux_0)
            let int_add = %int_barith.add (len_1, 1) in
            goto `self` (int_add, Pfield))
 in
-let $length_aux_3 = closure length_aux_0_1 @length_aux &toplevel in
+let $length_aux_3 = closure length_aux_0_1 @length_aux &my_alloc_region in
 let code loopify(never) size(4) newer_version_of(length_1)
       length_1_1 (l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
         my_closure &my_alloc_region my_depth
@@ -40,7 +40,7 @@ let code loopify(never) size(4) newer_version_of(length_1)
   apply direct(length_aux_0_1 &my_alloc_region)
     ($length_aux_3 : _ -> imm tagged) (0, l) -> ret
 in
-let $length_4 = closure length_1_1 @length &toplevel in
+let $length_4 = closure length_1_1 @length &my_alloc_region in
 let code loopify(done) size(22) newer_version_of(rev_append_2)
       rev_append_2_1
         (l1 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ],
@@ -61,7 +61,7 @@ let code loopify(done) size(22) newer_version_of(rev_append_2)
            let Pfield_1 = %block_load.[`1`] (l1_1) in
            goto `self` (Pfield_1, Pmakeblock))
 in
-let $rev_append_5 = closure rev_append_2_1 @rev_append &toplevel in
+let $rev_append_5 = closure rev_append_2_1 @rev_append &my_alloc_region in
 let code loopify(done) size(28) newer_version_of(chop_3)
       chop_3_1
         (k : imm tagged, l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
@@ -85,7 +85,7 @@ let code loopify(done) size(28) newer_version_of(chop_3)
                 let int_sub = %int_barith.sub (k_1, 1) in
                 goto `self` (int_sub, Pfield)))
 in
-let $chop_6 = closure chop_3_1 @chop &toplevel in
+let $chop_6 = closure chop_3_1 @chop &my_alloc_region in
 let code loopify(done) size(90) newer_version_of(rev_merge_5)
       rev_merge_5_1
         (l1 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ],
@@ -1060,7 +1060,7 @@ let code loopify(never) size(1412) newer_version_of(sort_uniq_4)
                (len, l)
                -> ret)
 in
-let $sort_uniq_7 = closure sort_uniq_4_1 @sort_uniq &toplevel in
+let $sort_uniq_7 = closure sort_uniq_4_1 @sort_uniq &my_alloc_region in
 let code rec loopify(never) size(77) newer_version_of(rev_sort_11)
       rev_sort_11_1
         (n : imm tagged, l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
@@ -1131,7 +1131,7 @@ let code loopify(never) size(99) newer_version_of(foo_9)
   apply direct(sort_10_1 &my_alloc_region)
     (sort : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) (42, l) -> ret
 in
-let $foo_8 = closure foo_9_1 @foo &toplevel in
+let $foo_8 = closure foo_9_1 @foo &my_alloc_region in
 let $. =
   Block 0 ($length_aux_3,
            $length_4,

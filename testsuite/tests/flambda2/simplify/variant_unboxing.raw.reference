@@ -65,22 +65,22 @@ let $first_const_0 = Block 0 () in
    let Pmakeblock = %block.[`0`].my_alloc_region (is_empty) in
    goto ret (Pmakeblock)
  in
- (let descr = closure descr_0 @descr &toplevel in
-  let Pmakeblock = %block.[`0`].`toplevel` (descr) in
+ (let descr = closure descr_0 @descr &my_alloc_region in
+  let Pmakeblock = %block.[`0`].my_alloc_region (descr) in
   goto k1 (Pmakeblock))
    where k1 (Set0 : val) =
      let Tree_operations =
-       closure Tree_operations_1 @Tree_operations &toplevel
+       closure Tree_operations_1 @Tree_operations &my_alloc_region
      in
-     (apply direct(Tree_operations_1 &toplevel)
+     (apply direct(Tree_operations_1 &my_alloc_region)
         (Tree_operations : _ -> val) (Set0) -> k2
         where k2 (include : val) =
           let Pfield = %block_load.[`0`] (include) in
-          let Pmakeblock = %block.[`0`].`toplevel` (Pfield) in
+          let Pmakeblock = %block.[`0`].my_alloc_region (Pfield) in
           goto k1 (Pmakeblock)
         where k1 (Set : val) =
           let Pmakeblock =
-            %block.[`0`].`toplevel` (Set0, Tree_operations, Set)
+            %block.[`0`].my_alloc_region (Set0, Tree_operations, Set)
           in
           goto k (Pmakeblock)))
   where k define_root_symbol (module_block) =

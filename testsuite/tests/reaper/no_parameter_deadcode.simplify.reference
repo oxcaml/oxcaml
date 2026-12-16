@@ -45,7 +45,7 @@ let code inline(always) loopify(never) size(53) newer_version_of(make_0)
   let Pmakeblock = %block.[`0`].my_alloc_region (g, j) in
   goto ret (Pmakeblock)
 in
-let $make_1 = closure make_0_1 @make &toplevel in
+let $make_1 = closure make_0_1 @make &my_alloc_region in
 let code loopify(never) size(12) newer_version_of(j_2_1)
       j_2_2 my_closure &my_alloc_region my_depth : imm tagged =
   let stdout =
@@ -60,9 +60,9 @@ let code loopify(never) size(12) newer_version_of(j_2_1)
       goto ret (0)
 in
 let $g_2 =
-  closure g_1_2 @g &toplevel
+  closure g_1_2 @g &my_alloc_region
 and $j_3 =
-  closure j_2_2 @j &toplevel
+  closure j_2_2 @j &my_alloc_region
 and code rec loopify(never) size(21) newer_version_of(g_1_1)
       g_1_2 (x : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -87,24 +87,24 @@ let stdout =
   %project_value_slot.[print_string].[stdout]
     ($Stdlib.camlStdlib__print_string_43_94)
 in
-apply ccall &toplevel inlining_state(depth(22))
+apply ccall &my_alloc_region inlining_state(depth(22))
   ($`*extern*`.caml_ml_output : val? * val? * val? * val? -> val?)
     (stdout, $immstring_0, 0, 1)
     -> k1
   where k1 (param) =
     goto k
   where k =
-    (apply direct(g_1_2 &toplevel) inlined(never)
+    (apply direct(g_1_2 &my_alloc_region) inlined(never)
        ($g_2 : _ -> imm tagged) (1) -> k
        where k (apply_result : imm tagged) =
-         (apply ccall &toplevel inlining_state(depth(20))
+         (apply ccall &my_alloc_region inlining_state(depth(20))
             ($`*extern*`.caml_format_int : val? * val? -> val?)
               ($Stdlib.camlStdlib__immstring_19, apply_result)
               -> k
             where k (apply_result_1 : val) =
               let prim = %string_length (apply_result_1) in
               let Pstringlength = %tag_imm (prim) in
-              (apply ccall &toplevel inlining_state(depth(20))
+              (apply ccall &my_alloc_region inlining_state(depth(20))
                  ($`*extern*`.caml_ml_output
                   : val? * val? * val? * val? -> val?)
                    (stdout, apply_result_1, 0, Pstringlength)

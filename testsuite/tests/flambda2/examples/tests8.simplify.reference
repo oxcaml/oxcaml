@@ -8,7 +8,8 @@ let code loopify(never) size(1) newer_version_of(`fn[tests8.ml:20,62--77]_2`)
   goto ret (0)
 in
 let $`fn[tests8.ml:20,62--77]_2` =
-  closure `fn[tests8.ml:20,62--77]_2_1` @`fn[tests8.ml:20,62--77]` &toplevel
+  closure `fn[tests8.ml:20,62--77]_2_1` @`fn[tests8.ml:20,62--77]`
+    &my_alloc_region
 in
 let code loopify(never) size(1) newer_version_of(`fn[tests8.ml:20,49--61]_3`)
       `fn[tests8.ml:20,49--61]_3_1` (x : val)
@@ -17,10 +18,11 @@ let code loopify(never) size(1) newer_version_of(`fn[tests8.ml:20,49--61]_3`)
   goto ret (x)
 in
 let $`fn[tests8.ml:20,49--61]_3` =
-  closure `fn[tests8.ml:20,49--61]_3_1` @`fn[tests8.ml:20,49--61]` &toplevel
+  closure `fn[tests8.ml:20,49--61]_3_1` @`fn[tests8.ml:20,49--61]`
+    &my_alloc_region
 in
 let $map_foo_1 =
-  closure map_foo_0_1 @map_foo &toplevel
+  closure map_foo_0_1 @map_foo &my_alloc_region
 and code rec loopify(never) size(44) newer_version_of(map_foo_0)
       map_foo_0_1 (f : val, seq : val, param : imm tagged)
         my_closure &my_alloc_region my_depth

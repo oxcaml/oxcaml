@@ -8,9 +8,9 @@
          : int64 =
    invalid
  in
- let $s0 = closure test_0 @test &toplevel in
+ let $s0 = closure test_0 @test &my_alloc_region in
  let $s2 = Block 0 ($s0) in
- let $s1 = closure f_1 @f &toplevel in
+ let $s1 = closure f_1 @f &my_alloc_region in
  goto k ($s2))
   where k define_root_symbol (module_block) =
     let $. = Block 0 ($s0) in

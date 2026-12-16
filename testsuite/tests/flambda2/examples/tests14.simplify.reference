@@ -7,7 +7,7 @@ let code loopify(never) size(5) newer_version_of(set_0)
   let Psetfield = %block_set.`imm`.[`0`] (t, 42) in
   goto ret (0)
 in
-let $set_1 = closure set_0_1 @set &toplevel in
+let $set_1 = closure set_0_1 @set &my_alloc_region in
 let code loopify(never) size(7) newer_version_of(nth_char_1)
       nth_char_1_1 (s : val, n : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -17,7 +17,7 @@ let code loopify(never) size(7) newer_version_of(nth_char_1)
   let Pstringrefu = %tag_imm (prim_1) in
   goto ret (Pstringrefu)
 in
-let $nth_char_2 = closure nth_char_1_1 @nth_char &toplevel in
+let $nth_char_2 = closure nth_char_1_1 @nth_char &my_alloc_region in
 let code loopify(never) size(1) newer_version_of(needs_try_region_2)
       needs_try_region_2_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -26,7 +26,7 @@ let code loopify(never) size(1) newer_version_of(needs_try_region_2)
   goto ret (1)
 in
 let $needs_try_region_3 =
-  closure needs_try_region_2_1 @needs_try_region &toplevel
+  closure needs_try_region_2_1 @needs_try_region &my_alloc_region
 in
 let code loopify(never) size(12) newer_version_of(gadt_match_3)
       gadt_match_3_1 (x : [ 0 |1 | 0 of imm tagged ], n : val)
@@ -40,6 +40,6 @@ let code loopify(never) size(12) newer_version_of(gadt_match_3)
       let Popaque = %opaque (n) in
       goto ret (Popaque)
 in
-let $gadt_match_4 = closure gadt_match_3_1 @gadt_match &toplevel in
+let $gadt_match_4 = closure gadt_match_3_1 @gadt_match &my_alloc_region in
 let $. = Block 0 ($set_1, $nth_char_2, $needs_try_region_3, $gadt_match_4) in
 goto ret ($.)

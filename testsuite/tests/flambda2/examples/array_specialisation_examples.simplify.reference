@@ -19,7 +19,7 @@ let code loopify(never) size(22) newer_version_of(f_0)
     where k =
       goto exn pop(regular exn) ($block_1)
 in
-let $f_2 = closure f_0_1 @f &toplevel in
+let $f_2 = closure f_0_1 @f &my_alloc_region in
 let code loopify(never) size(8) newer_version_of(g_1)
       g_1_1 (x : [ 0 | 0 of imm tagged ])
         my_closure &my_alloc_region my_depth
@@ -28,7 +28,7 @@ let code loopify(never) size(8) newer_version_of(g_1)
   let ifnot_result = %array_load.mut (a, 0) in
   goto ret (ifnot_result)
 in
-let $g_3 = closure g_1_1 @g &toplevel in
+let $g_3 = closure g_1_1 @g &my_alloc_region in
 let code loopify(never) size(8) newer_version_of(h_2)
       h_2_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -37,7 +37,7 @@ let code loopify(never) size(8) newer_version_of(h_2)
   let Parrayrefs = %array_load.`imm`.mut (ifnot_result, 0) in
   goto ret (Parrayrefs)
 in
-let $h_4 = closure h_2_1 @h &toplevel in
+let $h_4 = closure h_2_1 @h &my_alloc_region in
 let code loopify(never) size(62) newer_version_of(i_3)
       i_3_1 (w : imm tagged, x : val)
         my_closure &my_alloc_region my_depth
@@ -78,6 +78,6 @@ let code loopify(never) size(62) newer_version_of(i_3)
       let `unit` = %end_region (`region`) in
       goto ret (region_return)
 in
-let $i_5 = closure i_3_1 @i &toplevel in
+let $i_5 = closure i_3_1 @i &my_alloc_region in
 let $. = Block 0 ($f_2, $g_3, $h_4, $i_5) in
 goto ret ($.)

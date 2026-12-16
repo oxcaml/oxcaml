@@ -10,7 +10,7 @@ let code inline(never) loopify(never) size(8) newer_version_of(index_0)
   let Popaque = %opaque (Pmakearray) in
   goto ret (Popaque)
 in
-let $index_3 = closure index_0_1 @index &toplevel in
+let $index_3 = closure index_0_1 @index &my_alloc_region in
 let code inline(always) loopify(never) size(60) newer_version_of(convert_fast_1)
       convert_fast_1_1 (offset : imm tagged, index : imm array)
         my_closure &my_alloc_region my_depth
@@ -46,7 +46,8 @@ let code inline(always) loopify(never) size(60) newer_version_of(convert_fast_1)
       let Pmakeblock = %block.[`0`].my_alloc_region (line, col) in
       goto ret (Pmakeblock)
 in
-let $convert_fast_4 = closure convert_fast_1_1 @convert_fast &toplevel in
+let $convert_fast_4 = closure convert_fast_1_1 @convert_fast &my_alloc_region
+in
 let $Pmakeblock_5 = Block 0 ($empty_array_0, $index_3, $convert_fast_4) in
 let code loopify(never) size(75) newer_version_of(f_2)
       f_2_1 (fast : imm tagged, source : val, offset : imm tagged)
@@ -92,6 +93,6 @@ let code loopify(never) size(75) newer_version_of(f_2)
            let Pmakeblock = %block.[`0`].my_alloc_region (line, col) in
            goto ret (Pmakeblock))
 in
-let $f_6 = closure f_2_1 @f &toplevel in
+let $f_6 = closure f_2_1 @f &my_alloc_region in
 let $. = Block 0 ($Pmakeblock_5, $f_6) in
 goto ret ($.)

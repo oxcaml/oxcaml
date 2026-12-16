@@ -22,7 +22,7 @@ let code loopify(never) size(3) newer_version_of(helper_0)
   let int_add = %int_barith.add (x, y) in
   goto ret (int_add)
 in
-let $helper_1 = closure helper_0_1 @helper &toplevel in
+let $helper_1 = closure helper_0_1 @helper &my_alloc_region in
 let code loopify(never) size(5) newer_version_of(f_2)
       f_2_2 (x : imm tagged, y : imm tagged)
         my_unboxed_closure &my_alloc_region my_depth
@@ -33,11 +33,11 @@ let code loopify(never) size(5) newer_version_of(f_2)
       goto ret (x, apply_result)
 in
 let $f_2 =
-  closure f_2_1 @f &toplevel
+  closure f_2_1 @f &my_alloc_region
 and $f_unboxed_3 =
-  closure f_2_2 @f_unboxed &toplevel
+  closure f_2_2 @f_unboxed &my_alloc_region
 in
-apply direct(helper_0_1 &toplevel) inlining_state(depth(1))
+apply direct(helper_0_1 &my_alloc_region) inlining_state(depth(1))
   ($helper_1 : _ -> imm tagged) (0, 0) -> k
   where k (apply_result : imm tagged) =
     let $. = Block 0 ($helper_1, $f_2, apply_result) in

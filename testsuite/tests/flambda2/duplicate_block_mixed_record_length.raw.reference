@@ -36,9 +36,11 @@ let $first_const_0 = Block 0 () in
        let Pobj_magic = %opaque (0) in
        goto ret (Pobj_magic)
  in
- let update = closure update_0 @update &toplevel in
- let update_inlined = closure update_inlined_1 @update_inlined &toplevel in
- let Pmakeblock = %block.[`0`].`toplevel` (update, update_inlined) in
+ let update = closure update_0 @update &my_alloc_region in
+ let update_inlined =
+   closure update_inlined_1 @update_inlined &my_alloc_region
+ in
+ let Pmakeblock = %block.[`0`].my_alloc_region (update, update_inlined) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`2`].[`0`] (module_block) in

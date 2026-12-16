@@ -34,20 +34,20 @@ let $first_const_0 = Block 0 () in
      (unbox_int_and_add_one_wrapper : _ -> imm tagged) (Pmakeblock) -> ret
  in
  let unbox_int_and_add_one =
-   closure unbox_int_and_add_one_0 @unbox_int_and_add_one &toplevel
+   closure unbox_int_and_add_one_0 @unbox_int_and_add_one &my_alloc_region
  in
  let unbox_int_and_add_one_wrapper =
    closure unbox_int_and_add_one_wrapper_1 @unbox_int_and_add_one_wrapper
-     &toplevel
+     &my_alloc_region
  with { unbox_int_and_add_one = unbox_int_and_add_one }
  in
  let box_int_then_call_unbox_int_and_add_one_wrapper =
    closure box_int_then_call_unbox_int_and_add_one_wrapper_2
-     @box_int_then_call_unbox_int_and_add_one_wrapper &toplevel
+     @box_int_then_call_unbox_int_and_add_one_wrapper &my_alloc_region
  with { unbox_int_and_add_one_wrapper = unbox_int_and_add_one_wrapper }
  in
  let Pmakeblock =
-   %block.[`0`].`toplevel`
+   %block.[`0`].my_alloc_region
      (unbox_int_and_add_one,
       unbox_int_and_add_one_wrapper,
       box_int_then_call_unbox_int_and_add_one_wrapper)

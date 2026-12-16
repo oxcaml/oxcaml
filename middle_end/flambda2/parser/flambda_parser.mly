@@ -188,7 +188,6 @@ let make_boxed_const_int (i, m) : static_data =
 %token KWD_SWITCH [@symbol "switch"]
 %token KWD_TAGGED [@symbol "tagged"]
 %token KWD_TAILREC [@symbol "tailrec"]
-%token KWD_TOPLEVEL [@symbol "toplevel"]
 %token KWD_TUPLED [@symbol "tupled"]
 %token KWD_UNIT   [@symbol "unit"]
 %token KWD_UNREACHABLE [@symbol "unreachable"]
@@ -220,10 +219,8 @@ let make_boxed_const_int (i, m) : static_data =
 
 %start flambda_unit
 %type <Fexpr.alloc_mode_for_allocations> alloc_mode_for_allocations
-%type <Fexpr.region Fexpr.alloc_mode_for_applications>
-  alloc_mode_for_applications
 %type <Fexpr.variable Fexpr.alloc_mode_for_applications>
-  alloc_mode_for_function_params
+  alloc_mode_for_applications
 %type <Fexpr.empty_array_kind> empty_array_kind
 %type <Fexpr.const> const
 %type <Fexpr.continuation> continuation
@@ -238,7 +235,6 @@ let make_boxed_const_int (i, m) : static_data =
 %type <Fexpr.named> named
 %type <Fexpr.rec_info> rec_info
 %type <Fexpr.rec_info> rec_info_atom
-%type <Fexpr.region> region
 %type <Fexpr.special_continuation> special_continuation
 %type <Fexpr.static_data> static_data
 %type <Fexpr.static_data_binding> static_data_binding
@@ -299,7 +295,7 @@ code:
   | header = code_header;
     params = kinded_args;
     closure_var = variable;
-    region_vars = alloc_mode_for_function_params;
+    region_vars = alloc_mode_for_applications;
     depth_var = variable;
     ret_arity = return_arity;
     result_mode = boption(KWD_STACK);
@@ -376,23 +372,16 @@ empty_array_kind:
   | KWD_PRODUCT { Unboxed_products }
 
 alloc_mode_for_allocations:
-  | AMP; alloc_region = region { Heap { alloc_region } }
-  | AMP; alloc_region = region; AMP; region = region
+  | AMP; alloc_region = variable { Heap { alloc_region } }
+  | AMP; alloc_region = variable; AMP; region = variable
     { Local { alloc_region; region } }
 
 alloc_mode_for_applications:
-  | AMP; alloc_region = region { Not_alloc_stack { alloc_region } }
-  | AMP; alloc_region = region;
-    AMP; region = region;
-    AMP;
-    ghost_region = region
-    { Maybe_alloc_stack { alloc_region; region; ghost_region } }
-
-alloc_mode_for_function_params:
   | AMP; alloc_region = variable { Not_alloc_stack { alloc_region } }
   | AMP; alloc_region = variable;
     AMP; region = variable;
-    AMP; ghost_region = variable
+    AMP;
+    ghost_region = variable
     { Maybe_alloc_stack { alloc_region; region; ghost_region } }
 
 prim_param_val:
@@ -726,11 +715,6 @@ loopify:
   | KWD_DONE { Already_loopified }
   | KWD_DEFAULT KWD_TAILREC { Default_loopify_and_tailrec }
   | KWD_DEFAULT { Default_loopify_and_not_tailrec }
-;
-
-region:
-  | v = variable { Named v }
-  | KWD_TOPLEVEL { Toplevel_alloc_region }
 ;
 
 result_continuation:

@@ -8,7 +8,7 @@ let code inline(always) loopify(never) size(5) newer_version_of(of_src_0)
   let tagged_scrutinee = %tag_imm (prim) in
   goto ret (tagged_scrutinee)
 in
-let $of_src_1 = closure of_src_0_1 @of_src &toplevel in
+let $of_src_1 = closure of_src_0_1 @of_src &my_alloc_region in
 let code loopify(never) size(29) newer_version_of(test_1)
       test_1_1 (src : [ 0 of imm tagged |1 of imm tagged ], f : val, g : val)
         my_closure &my_alloc_region my_depth =
@@ -28,6 +28,6 @@ let code loopify(never) size(29) newer_version_of(test_1)
     where k (dst : imm tagged) =
       apply &my_alloc_region g (dst) -> ret
 in
-let $test_2 = closure test_1_1 @test &toplevel in
+let $test_2 = closure test_1_1 @test &my_alloc_region in
 let $. = Block 0 ($of_src_1, $test_2) in
 goto ret ($.)

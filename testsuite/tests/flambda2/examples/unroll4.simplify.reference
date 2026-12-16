@@ -118,16 +118,16 @@ let code inline(always) loopify(never) size(222) newer_version_of(parity_is_0)
                             inlining_state(depth(30))
                        odd ~ depth 0 -> unroll 0 3 (int_sub_2) -> ret)))
 in
-let $parity_is_1 = closure parity_is_0_1 @parity_is &toplevel in
+let $parity_is_1 = closure parity_is_0_1 @parity_is &my_alloc_region in
 let code inline(always) loopify(never) size(1) newer_version_of(k_3)
       k_3_1 (b) my_closure &my_alloc_region my_depth =
   goto ret (b)
 in
-let $k_2 = closure k_3_1 @k &toplevel in
+let $k_2 = closure k_3_1 @k &my_alloc_region in
 let $even_5 =
-  closure even_1_2 @even &toplevel
+  closure even_1_2 @even &my_alloc_region
 and $odd_6 =
-  closure odd_2_2 @odd &toplevel
+  closure odd_2_2 @odd &my_alloc_region
 and code rec loopify(never) size(18) newer_version_of(odd_2_1)
       odd_2_2 (n : imm tagged) my_closure &my_alloc_region my_depth =
   let prim = %phys_eq (n, 0) in
@@ -150,10 +150,10 @@ and code rec loopify(never) size(18) newer_version_of(even_1_1)
         $odd_6 ~ depth my_depth -> succ my_depth (int_sub) -> ret
   with { k = $k_2 }
 in
-apply direct(k_3_1 &toplevel) inlined(hint) inlining_state(depth(21))
+apply direct(k_3_1 &my_alloc_region) inlined(hint) inlining_state(depth(21))
   $k_2 (0) -> k
   where k (one_is_even : imm tagged) =
-    (apply direct(odd_2_2 &toplevel) inlining_state(depth(41))
+    (apply direct(odd_2_2 &my_alloc_region) inlining_state(depth(41))
        $odd_6 ~ depth 0 -> unroll 0 4 (0) -> k
        where k (four_is_odd : imm tagged) =
          let $. = Block 0 ($parity_is_1, $k_2, one_is_even, four_is_odd) in

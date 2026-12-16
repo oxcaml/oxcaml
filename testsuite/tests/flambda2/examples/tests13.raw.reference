@@ -107,9 +107,11 @@ let $first_const_0 = Block 0 () in
                            in
                            goto ret (Pmakeblock)))))
  in
- let bar = closure bar_0 @bar &toplevel in
- let map_foo = closure map_foo_4 @map_foo &toplevel with { bar = bar } in
- let Pmakeblock = %block.[`0`].`toplevel` (map_foo) in
+ let bar = closure bar_0 @bar &my_alloc_region in
+ let map_foo = closure map_foo_4 @map_foo &my_alloc_region
+ with { bar = bar }
+ in
+ let Pmakeblock = %block.[`0`].my_alloc_region (map_foo) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`1`].[`0`] (module_block) in

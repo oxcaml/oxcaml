@@ -32,7 +32,7 @@ let code loopify(never) size(44) newer_version_of(f_0)
       let r_unboxed0 = float_add in
       goto ret (r_unboxed0)
 in
-let $f_2 = closure f_0_1 @f &toplevel in
+let $f_2 = closure f_0_1 @f &my_alloc_region in
 let $Pmakeblock_3 = Block 0 ($f_2) in
 let $. = Block 0 ($Pmakeblock_3) in
 goto ret ($.)

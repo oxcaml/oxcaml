@@ -42,6 +42,6 @@ let code loopify(never) size(82) newer_version_of(maxson_0)
          where k =
            goto exn pop(regular exn) ($block_1))
 in
-let $maxson_2 = closure maxson_0_1 @maxson &toplevel in
+let $maxson_2 = closure maxson_0_1 @maxson &my_alloc_region in
 let $. = Block 0 ($maxson_2) in
 goto ret ($.)

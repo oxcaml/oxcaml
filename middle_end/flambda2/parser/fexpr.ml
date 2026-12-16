@@ -52,10 +52,6 @@ type continuation_sort =
 (* There's also [Return] and [Toplevel_return], but those don't need to be
  * specified explicitly *)
 
-type region =
-  | Named of variable
-  | Toplevel_alloc_region
-
 type tag_scannable = int
 
 type nullable = Flambda_kind.With_subkind.Nullable.t =
@@ -233,10 +229,10 @@ type simple =
 type cont_extra_arg = simple * kind_with_subkind
 
 type alloc_mode_for_allocations =
-  | Heap of { alloc_region : region }
+  | Heap of { alloc_region : variable }
   | Local of
-      { alloc_region : region;
-        region : region
+      { alloc_region : variable;
+        region : variable
       }
 
 type 'a alloc_mode_for_applications =
@@ -325,7 +321,7 @@ type apply =
     exn_continuation : continuation * cont_extra_arg list;
     args : simple list;
     call_kind : call_kind;
-    alloc_mode : region alloc_mode_for_applications;
+    alloc_mode : variable alloc_mode_for_applications;
     arities : function_arities option;
     inlined : inlined_attribute option;
     inlining_state : inlining_state option;
@@ -466,3 +462,13 @@ and static_closure_binding =
   }
 
 type flambda_unit = { body : expr }
+
+module Implicit_variable = struct
+  type t = My_alloc_region
+
+  let all = [My_alloc_region]
+
+  let to_string = function My_alloc_region -> "my_alloc_region"
+end
+
+let my_alloc_region = Implicit_variable.to_string My_alloc_region

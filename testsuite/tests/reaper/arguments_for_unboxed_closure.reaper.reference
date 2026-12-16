@@ -17,12 +17,12 @@ let code inline(never) loopify(never) size(1)
       id_2_1 (z) my_closure &my_alloc_region my_depth =
   goto ret (z)
 in
-let $id_2 = closure id_2_1 @`id` &toplevel in
+let $id_2 = closure id_2_1 @`id` &my_alloc_region in
 let code inline(never) loopify(never) size(1) newer_version_of(unused_3)
       unused_3_1 (param) my_closure &my_alloc_region my_depth : imm tagged =
   goto ret (0)
 in
-let $unused_3 = closure unused_3_1 @unused &toplevel in
+let $unused_3 = closure unused_3_1 @unused &my_alloc_region in
 let code inline(never) loopify(never) size(7)
       u_4_1
         (u_into_my_closure_field_g_field_x, u_into_my_closure_field_g_field_y)
@@ -57,6 +57,6 @@ let code loopify(never) size(13) newer_version_of(f_0)
            let `unit` = %end_region (`region`) in
            goto ret (int_add))
 in
-let $f_1 = closure f_0_1 @f &toplevel in
+let $f_1 = closure f_0_1 @f &my_alloc_region in
 let $. = Block 0 ($f_1) in
 goto ret ($.)

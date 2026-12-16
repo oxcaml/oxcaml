@@ -58,13 +58,13 @@
        in
        goto ret (boxed_return)
  in
- let f = closure f_1_1 @f &toplevel
- and generated = closure f_1 @f_unboxed &toplevel
+ let f = closure f_1_1 @f &my_alloc_region
+ and generated = closure f_1 @f_unboxed &my_alloc_region
  in
- let g = closure g_3_1 @g &toplevel
- and generated_1 = closure g_3 @g_unboxed &toplevel
+ let g = closure g_3_1 @g &my_alloc_region
+ and generated_1 = closure g_3 @g_unboxed &my_alloc_region
  in
- let Pmakeblock = %block.[`0`].`toplevel` (f, g) in
+ let Pmakeblock = %block.[`0`].my_alloc_region (f, g) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`2`].[`0`] (module_block) in

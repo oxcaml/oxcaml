@@ -30,14 +30,14 @@ let code inline(never) loopify(never) size(10) newer_version_of(mk_0)
   let Pmakeblock = %block.[`0`].my_alloc_region (x, int_add) in
   goto ret (Pmakeblock)
 in
-let $mk_20 = closure mk_0_1 @mk &toplevel in
+let $mk_20 = closure mk_0_1 @mk &my_alloc_region in
 let code inline(never) loopify(never) size(1) newer_version_of(get_1) tupled 
       get_1_1 (param, param_1) my_closure &my_alloc_region my_depth =
   goto ret (param)
 in
-let $get_21 = closure get_1_1 @get &toplevel in
+let $get_21 = closure get_1_1 @get &my_alloc_region in
 let $g_22 =
-  closure g_2_1 @g &toplevel
+  closure g_2_1 @g &my_alloc_region
 and code rec loopify(never) size(18) newer_version_of(g_2)
       g_2_1 (n : imm tagged) my_closure &my_alloc_region my_depth =
   let prim = %int_comp.gt (n, 0) in
@@ -67,7 +67,7 @@ let code inline(never) loopify(never) size(25) newer_version_of(f_3)
       apply direct(get_1_1 &my_alloc_region)
         ($get_21 : _ -> imm tagged) (tuple_field, tuple_field_1) -> ret
 in
-let $f_24 = closure f_3_1 @f &toplevel in
+let $f_24 = closure f_3_1 @f &my_alloc_region in
 let code inline(never) loopify(never) size(48) newer_version_of(test_4)
       test_4_1 (b : imm tagged, x : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -112,22 +112,22 @@ let code inline(never) loopify(never) size(48) newer_version_of(test_4)
               where k (full_apply) =
                 apply &my_alloc_region full_apply (b, x) -> ret))
 in
-let $test_25 = closure test_4_1 @test &toplevel in
+let $test_25 = closure test_4_1 @test &my_alloc_region in
 let $. = Block 0 () in
 (let Popaque = %opaque (1) in
- apply direct(test_4_1 &toplevel)
+ apply direct(test_4_1 &my_alloc_region)
    ($test_25 : _ -> imm tagged) (Popaque, 3) -> k1
    where k1 (param : imm tagged) =
      goto k)
   where k =
     ((let Popaque = %opaque (0) in
-      apply direct(test_4_1 &toplevel)
+      apply direct(test_4_1 &my_alloc_region)
         ($test_25 : _ -> imm tagged) (Popaque, 5) -> k1
         where k1 (param : imm tagged) =
           goto k)
        where k =
          let Popaque = %opaque (1) in
-         (apply direct(test_4_1 &toplevel)
+         (apply direct(test_4_1 &my_alloc_region)
             ($test_25 : _ -> imm tagged) (Popaque, 7) -> k
             where k (param : imm tagged) =
               goto ret ($.)))

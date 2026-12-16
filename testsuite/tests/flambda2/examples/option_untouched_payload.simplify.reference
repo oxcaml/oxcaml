@@ -11,7 +11,7 @@ let code inline(never) loopify(never) size(6) newer_version_of(passthrough_any_0
   apply &my_alloc_region h (0) -> ret
 in
 let $passthrough_any_1 =
-  closure passthrough_any_0_1 @passthrough_any &toplevel
+  closure passthrough_any_0_1 @passthrough_any &my_alloc_region
 in
 let code inline(never) loopify(never) size(6) newer_version_of(passthrough_value_1)
       passthrough_value_1_1 (h : val)
@@ -20,7 +20,7 @@ let code inline(never) loopify(never) size(6) newer_version_of(passthrough_value
   apply &my_alloc_region h (0) -> ret
 in
 let $passthrough_value_2 =
-  closure passthrough_value_1_1 @passthrough_value &toplevel
+  closure passthrough_value_1_1 @passthrough_value &my_alloc_region
 in
 let code inline(never) loopify(never) size(21) newer_version_of(is_none_any_2)
       is_none_any_2_1 (p : imm tagged, h : val)
@@ -37,7 +37,7 @@ let code inline(never) loopify(never) size(21) newer_version_of(is_none_any_2)
       let Pisint = %tag_imm (prim) in
       goto ret (Pisint)
 in
-let $is_none_any_3 = closure is_none_any_2_1 @is_none_any &toplevel in
+let $is_none_any_3 = closure is_none_any_2_1 @is_none_any &my_alloc_region in
 let code inline(never) loopify(never) size(21) newer_version_of(is_none_value_3)
       is_none_value_3_1 (p : imm tagged, h : val)
         my_closure &my_alloc_region my_depth
@@ -53,7 +53,9 @@ let code inline(never) loopify(never) size(21) newer_version_of(is_none_value_3)
       let Pisint = %tag_imm (prim) in
       goto ret (Pisint)
 in
-let $is_none_value_4 = closure is_none_value_3_1 @is_none_value &toplevel in
+let $is_none_value_4 =
+  closure is_none_value_3_1 @is_none_value &my_alloc_region
+in
 let code inline(never) loopify(never) size(19) newer_version_of(caller_any_4)
       caller_any_4_1 (h : val)
         my_closure &my_alloc_region my_depth
@@ -70,7 +72,7 @@ let code inline(never) loopify(never) size(19) newer_version_of(caller_any_4)
            let int_add = %int_barith.add (Pfield, 1) in
            goto ret (int_add))
 in
-let $caller_any_5 = closure caller_any_4_1 @caller_any &toplevel in
+let $caller_any_5 = closure caller_any_4_1 @caller_any &my_alloc_region in
 let code inline(never) loopify(never) size(19) newer_version_of(caller_value_5)
       caller_value_5_1 (h : val)
         my_closure &my_alloc_region my_depth
@@ -87,7 +89,8 @@ let code inline(never) loopify(never) size(19) newer_version_of(caller_value_5)
            let int_add = %int_barith.add (Pfield, 1) in
            goto ret (int_add))
 in
-let $caller_value_6 = closure caller_value_5_1 @caller_value &toplevel in
+let $caller_value_6 = closure caller_value_5_1 @caller_value &my_alloc_region
+in
 let $. =
   Block 0 ($passthrough_any_1,
            $passthrough_value_2,

@@ -12,7 +12,7 @@ let code loopify(never) size(2) newer_version_of(switch_converted_to_lookup_tabl
 in
 let $switch_converted_to_lookup_table_1 =
   closure switch_converted_to_lookup_table_0_1
-    @switch_converted_to_lookup_table &toplevel
+    @switch_converted_to_lookup_table &my_alloc_region
 in
 let code loopify(never) size(4) newer_version_of(switch_converted_to_lookup_table'_1)
       switch_converted_to_lookup_table'_1_1 (x : imm tagged)
@@ -23,7 +23,7 @@ let code loopify(never) size(4) newer_version_of(switch_converted_to_lookup_tabl
 in
 let $switch_converted_to_lookup_table'_3 =
   closure switch_converted_to_lookup_table'_1_1
-    @switch_converted_to_lookup_table' &toplevel
+    @switch_converted_to_lookup_table' &my_alloc_region
 in
 let code loopify(never) size(3) newer_version_of(switch_converted_to_affine_2)
       switch_converted_to_affine_2_1 (x : imm tagged)
@@ -34,7 +34,7 @@ let code loopify(never) size(3) newer_version_of(switch_converted_to_affine_2)
 in
 let $switch_converted_to_affine_4 =
   closure switch_converted_to_affine_2_1 @switch_converted_to_affine
-    &toplevel
+    &my_alloc_region
 in
 let code loopify(never) size(4) newer_version_of(switch_converted_to_affine'_3)
       switch_converted_to_affine'_3_1 (x : imm tagged)
@@ -45,7 +45,7 @@ let code loopify(never) size(4) newer_version_of(switch_converted_to_affine'_3)
 in
 let $switch_converted_to_affine'_5 =
   closure switch_converted_to_affine'_3_1 @switch_converted_to_affine'
-    &toplevel
+    &my_alloc_region
 in
 let $. =
   Block 0 ($switch_converted_to_lookup_table_1,

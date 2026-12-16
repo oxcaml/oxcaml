@@ -3,7 +3,7 @@ let $immstring_0 = "foo" in
  let try_ghost_region = %begin_try_ghost_region () in
  goto k3 push(k2)
    where k3 =
-     (apply ccall &toplevel
+     (apply ccall &my_alloc_region
         ($`*extern*`.caml_sys_getenv : val? -> val?)
           ($immstring_0)
           -> k4 * k2

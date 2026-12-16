@@ -26,9 +26,9 @@ let code inline(never) loopify(never) size(3) newer_version_of(consume_1)
   goto ret (int_add)
 in
 let $consume_1 =
-  closure consume_1_1 @consume &toplevel
+  closure consume_1_1 @consume &my_alloc_region
 and $consume_unboxed_2 =
-  closure consume_1_2 @consume_unboxed &toplevel
+  closure consume_1_2 @consume_unboxed &my_alloc_region
 in
 let $. = Block 0 ($consume_1) in
 let phantom consume = $consume_1 in

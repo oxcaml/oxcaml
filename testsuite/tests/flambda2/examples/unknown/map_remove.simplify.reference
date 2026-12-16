@@ -22,7 +22,7 @@ let code inline(never) loopify(never) size(9) newer_version_of(bal_0)
   let Pmakeblock = %block.[`0`].my_alloc_region (l, v, r) in
   goto ret (Pmakeblock)
 in
-let $bal_1 = closure bal_0_1 @bal &toplevel in
+let $bal_1 = closure bal_0_1 @bal &my_alloc_region in
 let code loopify(done) size(26) newer_version_of(min_binding_1)
       min_binding_1_1
         (param :
@@ -51,12 +51,12 @@ let code loopify(done) size(26) newer_version_of(min_binding_1)
                 let Pfield = %block_load.[`1`] (param_1) in
                 goto ret (Pfield)))
 in
-let $min_binding_2 = closure min_binding_1_1 @min_binding &toplevel in
+let $min_binding_2 = closure min_binding_1_1 @min_binding &my_alloc_region in
 let $Pmakeblock_4 =
   Block 0 ($`*predef*`.caml_exn_Invalid_argument, $immstring_0)
 in
 let $remove_min_binding_3 =
-  closure remove_min_binding_2_1 @remove_min_binding &toplevel
+  closure remove_min_binding_2_1 @remove_min_binding &my_alloc_region
 and code rec loopify(never) size(35) newer_version_of(remove_min_binding_2)
       remove_min_binding_2_1
         (param :
@@ -161,7 +161,7 @@ let code loopify(never) size(34) newer_version_of(merge_3)
                          (t1, x, apply_result)
                          -> ret)))
 in
-let $merge_5 = closure merge_3_1 @merge &toplevel in
+let $merge_5 = closure merge_3_1 @merge &my_alloc_region in
 let code loopify(never) size(30) newer_version_of(remove_4)
       remove_4_1
         (x : imm tagged,
@@ -196,7 +196,7 @@ let code loopify(never) size(30) newer_version_of(remove_4)
                (l, Pfield_1)
                -> ret)
 in
-let $remove_6 = closure remove_4_1 @remove &toplevel in
+let $remove_6 = closure remove_4_1 @remove &my_alloc_region in
 let $. =
   Block 0 ($bal_1, $min_binding_2, $remove_min_binding_3, $merge_5, $remove_6)
 in

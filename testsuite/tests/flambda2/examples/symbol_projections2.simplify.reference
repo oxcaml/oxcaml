@@ -5,10 +5,11 @@ let code inline(never) loopify(never) size(1) newer_version_of(ignore_0)
       ignore_0_1 (param) my_closure &my_alloc_region my_depth : imm tagged =
   goto ret (0)
 in
-let $ignore_1 = closure ignore_0_1 @ignore &toplevel in
+let $ignore_1 = closure ignore_0_1 @ignore &my_alloc_region in
 let v = %opaque (33) in
 let v_1 = v in
-let set_of_closures $g_2 = closure g_1_1 @g &toplevel with { v = v } end
+let set_of_closures $g_2 = closure g_1_1 @g &my_alloc_region with { v = v }
+    end
 and code loopify(never) size(5) newer_version_of(g_1)
       g_1_1 (param : imm tagged) my_closure &my_alloc_region my_depth : val =
   apply direct(ignore_0_1 &my_alloc_region)
@@ -18,7 +19,7 @@ and code loopify(never) size(5) newer_version_of(g_1)
 and set_of_closures
       $`fn[symbol_projections2.ml:21,8--17]_3` =
       closure `fn[symbol_projections2.ml:21,8--17]_2_1`
-        @`fn[symbol_projections2.ml:21,8--17]` &toplevel
+        @`fn[symbol_projections2.ml:21,8--17]` &my_alloc_region
       with { v_1 = v_1 }
     end
 and code loopify(never) size(4) newer_version_of(`fn[symbol_projections2.ml:21,8--17]_2`)

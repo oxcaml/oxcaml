@@ -15,7 +15,7 @@ let code inline(never) loopify(never) size(5)
   let int_add_1 = %int_barith.add (int_add, Pmixedfield) in
   goto ret (int_add_1)
 in
-let $small_2 = closure small_1_1 @small &toplevel in
+let $small_2 = closure small_1_1 @small &my_alloc_region in
 let code inline(never) loopify(never) size(11)
       large_2_1
         (param : [ 0 of imm tagged * imm tagged * imm tagged * imm tagged ])
@@ -30,7 +30,7 @@ let code inline(never) loopify(never) size(11)
   let int_add_2 = %int_barith.add (int_add_1, Pmixedfield) in
   goto ret (int_add_2)
 in
-let $large_3 = closure large_2_1 @large &toplevel in
+let $large_3 = closure large_2_1 @large &my_alloc_region in
 let code loopify(never) size(36) newer_version_of(f_0)
       f_0_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -64,6 +64,6 @@ let code loopify(never) size(36) newer_version_of(f_0)
            let `unit` = %end_region (`region`) in
            goto ret (int_add))
 in
-let $f_1 = closure f_0_1 @f &toplevel in
+let $f_1 = closure f_0_1 @f &my_alloc_region in
 let $. = Block 0 ($f_1) in
 goto ret ($.)

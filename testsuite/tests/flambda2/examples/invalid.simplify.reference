@@ -15,7 +15,7 @@ let code inline(never) loopify(never) size(22) newer_version_of(check_0)
     | 0 -> ret (0)
     | 1 -> exn pop(reraise exn) ($Pmakeblock_5)
 in
-let $check_4 = closure check_0_1 @check &toplevel in
+let $check_4 = closure check_0_1 @check &my_alloc_region in
 let code inline(always) loopify(never) size(11) newer_version_of(bar_1)
       bar_1_1 (t1 : any array, t2 : float array)
         my_closure &my_alloc_region my_depth
@@ -30,7 +30,7 @@ let code inline(always) loopify(never) size(11) newer_version_of(bar_1)
       let float_ordered_and_equal = %tag_imm (prim_1) in
       goto ret (float_ordered_and_equal)
 in
-let $bar_6 = closure bar_1_1 @bar &toplevel in
+let $bar_6 = closure bar_1_1 @bar &my_alloc_region in
 let code loopify(never) size(11) newer_version_of(foo_2)
       foo_2_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -43,6 +43,6 @@ let code loopify(never) size(11) newer_version_of(foo_2)
     where k =
       invalid
 in
-let $foo_7 = closure foo_2_1 @foo &toplevel in
+let $foo_7 = closure foo_2_1 @foo &my_alloc_region in
 let $. = Block 0 ($check_4, $bar_6, $foo_7) in
 goto ret ($.)

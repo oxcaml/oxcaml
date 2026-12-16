@@ -15,7 +15,7 @@ let code loopify(never) size(21) newer_version_of(send_0)
       let Pfield_1 = %block_load.[`0`] (`*match*_1`) in
       apply &my_alloc_region c (Pfield_1, Pfield) -> ret
 in
-let $send_1 = closure send_0_1 @send &toplevel in
+let $send_1 = closure send_0_1 @send &my_alloc_region in
 let code loopify(never) size(7) newer_version_of(create_1)
       create_1_1 (_arity : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -23,7 +23,7 @@ let code loopify(never) size(7) newer_version_of(create_1)
   let Pmakeblock = %block.mut.[`0`].my_alloc_region (0) in
   goto ret (Pmakeblock)
 in
-let $create_2 = closure create_1_1 @create &toplevel in
+let $create_2 = closure create_1_1 @create &my_alloc_region in
 let $. = Block 0 (0, $send_1, $create_2) in
 let Pmakeblock_0 = 0 in
 let `*match*` = Pmakeblock_0 in

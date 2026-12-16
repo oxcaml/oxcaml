@@ -24,7 +24,7 @@ let code inline(always) loopify(never) size(20) newer_version_of(make_0)
   in
   goto ret (h)
 in
-let $make_1 = closure make_0_1 @make &toplevel in
+let $make_1 = closure make_0_1 @make &my_alloc_region in
 let code loopify(never) size(1) newer_version_of(g_1_1)
       g_1_2 (param : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -32,9 +32,9 @@ let code loopify(never) size(1) newer_version_of(g_1_1)
   goto ret (0)
 in
 let $g_2 =
-  closure g_1_2 @g &toplevel
+  closure g_1_2 @g &my_alloc_region
 and $h_3 =
-  closure h_2_2 @h &toplevel
+  closure h_2_2 @h &my_alloc_region
 and code rec loopify(never) size(5) newer_version_of(h_2_1)
       h_2_2 (param : imm tagged) my_closure &my_alloc_region my_depth =
   apply direct(g_1_2 &my_alloc_region) inlining_state(depth(1))

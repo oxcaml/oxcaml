@@ -12,7 +12,7 @@ let code inline(never) loopify(never) size(3)
   let int_add = %int_barith.add (z, 1) in
   goto ret (int_add)
 in
-let $f_3 = closure f_0_1 @f &toplevel in
+let $f_3 = closure f_0_1 @f &my_alloc_region in
 let code loopify(never) size(4) stub
       f_0_partial (param : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -31,9 +31,10 @@ let code inline(never) loopify(never) size(11) newer_version_of(test_3)
            let int_add = %int_barith.add (apply_result_1, apply_result) in
            goto ret (int_add))
 in
-let $test_6 = closure test_3_1 @test &toplevel in
+let $test_6 = closure test_3_1 @test &my_alloc_region in
 let $. = Block 0 ($test_6) in
-apply direct(test_3_1 &toplevel) ($test_6 : _ -> imm tagged) (1, 2, 3) -> k
+apply direct(test_3_1 &my_alloc_region)
+  ($test_6 : _ -> imm tagged) (1, 2, 3) -> k
   where k (apply_result : imm tagged) =
     let prim = %phys_eq (apply_result, 8) in
     switch prim

@@ -21,6 +21,6 @@ let code loopify(never) size(33) newer_version_of(main_0)
       let Pnot = %boolean_not (Pisint) in
       goto ret (Pnot)
 in
-let $main_1 = closure main_0_1 @main &toplevel in
+let $main_1 = closure main_0_1 @main &my_alloc_region in
 let $. = Block 0 ($main_1) in
 goto ret ($.)

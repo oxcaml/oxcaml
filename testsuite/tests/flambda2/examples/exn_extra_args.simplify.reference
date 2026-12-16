@@ -7,7 +7,7 @@ let code inline(never) loopify(never) size(1) newer_version_of(input_line_0)
         : val =
   goto ret ($immstring_0)
 in
-let $input_line_1 = closure input_line_0_1 @input_line &toplevel in
+let $input_line_1 = closure input_line_0_1 @input_line &my_alloc_region in
 let code loopify(never) size(49) newer_version_of(ld_conf_contents_1)
       ld_conf_contents_1_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -56,7 +56,7 @@ let code loopify(never) size(49) newer_version_of(ld_conf_contents_1)
       goto ret (path_unboxed0_1)
 in
 let $ld_conf_contents_2 =
-  closure ld_conf_contents_1_1 @ld_conf_contents &toplevel
+  closure ld_conf_contents_1_1 @ld_conf_contents &my_alloc_region
 in
 let $. = Block 0 ($input_line_1, $ld_conf_contents_2) in
 goto ret ($.)

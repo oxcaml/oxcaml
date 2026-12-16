@@ -21,7 +21,7 @@ let code loopify(never) size(2) newer_version_of(get0_0)
   let Pfield = %block_load.mut.[`0`] (x) in
   goto ret (Pfield)
 in
-let $get0_2 = closure get0_0_1 @get0 &toplevel in
+let $get0_2 = closure get0_0_1 @get0 &my_alloc_region in
 let $. = Block 0 ($get0_2) in
 goto ret ($.)
 |}]
@@ -39,7 +39,7 @@ let code loopify(never) size(5) newer_version_of(set0_1)
   let Psetfield = %block_set.[`0`] (x, a) in
   goto ret (0)
 in
-let $set0_5 = closure set0_1_1 @set0 &toplevel in
+let $set0_5 = closure set0_1_1 @set0 &my_alloc_region in
 let $. = Block 0 ($set0_5) in
 goto ret ($.)
 |}]
@@ -69,7 +69,8 @@ let code loopify(never) size(2) newer_version_of(`fn[:8,2--97]_4`)
   let Pfield = %block_load.[`0`] (x) in
   goto ret (Pfield)
 in
-let $`fn[:8,2--97]_11` = closure `fn[:8,2--97]_4_1` @`fn[:8,2--97]` &toplevel
+let $`fn[:8,2--97]_11` =
+  closure `fn[:8,2--97]_4_1` @`fn[:8,2--97]` &my_alloc_region
 in
 let $. = Block 0 ($`fn[:8,2--97]_11`) in
 goto ret ($.)

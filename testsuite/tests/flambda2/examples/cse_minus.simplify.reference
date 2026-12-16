@@ -30,6 +30,6 @@ let code loopify(never) size(43) newer_version_of(f_0)
       let Parraysets = %array_set (table_1, cse_param, Pmakeblock) in
       goto ret (0)
 in
-let $f_5 = closure f_0_1 @f &toplevel in
+let $f_5 = closure f_0_1 @f &my_alloc_region in
 let $. = Block 0 ($f_5) in
 goto ret ($.)

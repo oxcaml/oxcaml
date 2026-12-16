@@ -19,6 +19,6 @@ let code loopify(never) size(16) newer_version_of(always_0_0)
         | 0 -> exn pop(regular exn) ($Pmakeblock_2)
         | 1 -> ret (0)
 in
-let $always_0_3 = closure always_0_0_1 @always_0 &toplevel in
+let $always_0_3 = closure always_0_0_1 @always_0 &my_alloc_region in
 let $. = Block 0 ($always_0_3) in
 goto ret ($.)

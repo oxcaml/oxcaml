@@ -40,16 +40,18 @@ let $first_const_0 = Block 0 () in
            (int_sub)
            -> ret
  in
- let even = closure even_0 @even &toplevel
- and odd = closure odd_1 @odd &toplevel
+ let even = closure even_0 @even &my_alloc_region
+ and odd = closure odd_1 @odd &my_alloc_region
  in
- apply direct(even_0 &toplevel) unroll(4) (even : _ -> imm tagged) (3) -> k1
+ apply direct(even_0 &my_alloc_region) unroll(4)
+   (even : _ -> imm tagged) (3) -> k1
    where k1 (three_is_even : imm tagged) =
-     (apply direct(odd_1 &toplevel) unroll(2)
+     (apply direct(odd_1 &my_alloc_region) unroll(2)
         (odd : _ -> imm tagged) (4) -> k1
         where k1 (four_is_odd : imm tagged) =
           let Pmakeblock =
-            %block.[`0`].`toplevel` (even, odd, three_is_even, four_is_odd)
+            %block.[`0`].my_alloc_region
+              (even, odd, three_is_even, four_is_odd)
           in
           goto k (Pmakeblock)))
   where k define_root_symbol (module_block) =

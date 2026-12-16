@@ -3,7 +3,7 @@ let code test1_1 deleted in
 let code test2_2 deleted in
 let code test3_3 deleted in
 let $foo_1 =
-  closure foo_0_1 @foo &toplevel
+  closure foo_0_1 @foo &my_alloc_region
 and code rec loopify(never) size(80) newer_version_of(foo_0)
       foo_0_1 (x : imm tagged) my_closure &my_alloc_region my_depth =
   let Popaque = %opaque (1) in
@@ -69,7 +69,7 @@ let code loopify(never) size(4) newer_version_of(test1_1)
       test1_1_1 (x : imm tagged) my_closure &my_alloc_region my_depth =
   apply direct(foo_0_1 &my_alloc_region) $foo_1 (x) -> ret
 in
-let $test1_2 = closure test1_1_1 @test1 &toplevel in
+let $test1_2 = closure test1_1_1 @test1 &my_alloc_region in
 let code loopify(never) size(80) newer_version_of(test2_2)
       test2_2_1 (x : imm tagged) my_closure &my_alloc_region my_depth =
   let Popaque = %opaque (1) in
@@ -123,7 +123,7 @@ let code loopify(never) size(80) newer_version_of(test2_2)
       apply direct(foo_0_1 &my_alloc_region) inlining_state(depth(10))
         $foo_1 ~ depth unroll 1 0 -> unroll 0 1 (int_sub) -> ret
 in
-let $test2_3 = closure test2_2_1 @test2 &toplevel in
+let $test2_3 = closure test2_2_1 @test2 &my_alloc_region in
 let code loopify(never) size(232) newer_version_of(test3_3)
       test3_3_1 (x : imm tagged) my_closure &my_alloc_region my_depth =
   let Popaque = %opaque (1) in
@@ -290,6 +290,6 @@ let code loopify(never) size(232) newer_version_of(test3_3)
                        inlining_state(depth(30))
                   $foo_1 ~ depth unroll 1 2 -> unroll 0 3 (int_sub_2) -> ret))
 in
-let $test3_4 = closure test3_3_1 @test3 &toplevel in
+let $test3_4 = closure test3_3_1 @test3 &my_alloc_region in
 let $. = Block 0 ($foo_1, $test1_2, $test2_3, $test3_4) in
 goto ret ($.)

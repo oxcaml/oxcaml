@@ -12,7 +12,7 @@ let code loopify(never) size(13) newer_version_of(f_0)
       let Pfield = %block_load.[`0`] (param) in
       goto ret (Pfield)
 in
-let $f_1 = closure f_0_1 @f &toplevel in
+let $f_1 = closure f_0_1 @f &my_alloc_region in
 let code loopify(never) size(23) newer_version_of(baz_1)
       baz_1_1
         (p : imm tagged,
@@ -34,6 +34,6 @@ let code loopify(never) size(23) newer_version_of(baz_1)
       let Popaque = %opaque (a) in
       goto ret (Popaque)
 in
-let $baz_2 = closure baz_1_1 @baz &toplevel in
+let $baz_2 = closure baz_1_1 @baz &my_alloc_region in
 let $. = Block 0 ($f_1, $baz_2) in
 goto ret ($.)

@@ -43,7 +43,7 @@ let code loopify(never) size(72) newer_version_of(foo_0)
            let if_then_else_result = 0 in
            goto ret (if_then_else_result))
 in
-let $foo_2 = closure foo_0_1 @foo &toplevel in
+let $foo_2 = closure foo_0_1 @foo &my_alloc_region in
 let code loopify(never) size(33) newer_version_of(f_1)
       f_1_1 (c : imm tagged, m, n, x' : imm tagged, y' : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -67,6 +67,6 @@ let code loopify(never) size(33) newer_version_of(f_1)
            let int_add = %int_barith.add (x, y) in
            goto ret (int_add))
 in
-let $f_3 = closure f_1_1 @f &toplevel in
+let $f_3 = closure f_1_1 @f &my_alloc_region in
 let $. = Block 0 ($foo_2, $f_3) in
 goto ret ($.)

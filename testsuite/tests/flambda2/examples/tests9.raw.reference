@@ -1635,18 +1635,18 @@
    apply direct(sort_10 &my_alloc_region)
      (sort : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) (42, l) -> ret
  in
- let length_aux = closure length_aux_0 @length_aux &toplevel in
- let length = closure length_1 @length &toplevel
+ let length_aux = closure length_aux_0 @length_aux &my_alloc_region in
+ let length = closure length_1 @length &my_alloc_region
  with { length_aux = length_aux }
  in
- let rev_append = closure rev_append_2 @rev_append &toplevel in
- let chop = closure chop_3 @chop &toplevel in
- let sort_uniq = closure sort_uniq_4 @sort_uniq &toplevel
+ let rev_append = closure rev_append_2 @rev_append &my_alloc_region in
+ let chop = closure chop_3 @chop &my_alloc_region in
+ let sort_uniq = closure sort_uniq_4 @sort_uniq &my_alloc_region
  with { length = length; rev_append_2 = rev_append; chop_1 = chop }
  in
- let foo = closure foo_9 @foo &toplevel in
+ let foo = closure foo_9 @foo &my_alloc_region in
  let Pmakeblock =
-   %block.[`0`].`toplevel`
+   %block.[`0`].my_alloc_region
      (length_aux, length, rev_append, chop, sort_uniq, foo)
  in
  goto k (Pmakeblock))

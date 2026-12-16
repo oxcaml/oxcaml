@@ -7,6 +7,6 @@ let code loopify(never) size(12) newer_version_of(f_0)
       let Parraysetu = %array_set.gc_ign (a, 0, x) in
       goto ret (a)
 in
-let $f_1 = closure f_0_1 @f &toplevel in
+let $f_1 = closure f_0_1 @f &my_alloc_region in
 let $. = Block 0 ($f_1) in
 goto ret ($.)

@@ -21,7 +21,9 @@ let code loopify(never) size(11) newer_version_of(list_to_array_0)
     | 0 -> exn pop(regular exn) ($Pmakeblock_2)
     | 1 -> ret ($empty_array_3)
 in
-let $list_to_array_5 = closure list_to_array_0_1 @list_to_array &toplevel in
+let $list_to_array_5 =
+  closure list_to_array_0_1 @list_to_array &my_alloc_region
+in
 let code loopify(never) size(7) newer_version_of(is_c_1)
       is_c_1_1
         (x,
@@ -35,7 +37,7 @@ let code loopify(never) size(7) newer_version_of(is_c_1)
   let tagged_scrutinee = %tag_imm (eq) in
   goto ret (tagged_scrutinee)
 in
-let $is_c_6 = closure is_c_1_1 @is_c &toplevel in
+let $is_c_6 = closure is_c_1_1 @is_c &my_alloc_region in
 let code loopify(never) size(5) newer_version_of(set_to_x_2)
       set_to_x_2_1 (b : val, i : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -44,7 +46,7 @@ let code loopify(never) size(5) newer_version_of(set_to_x_2)
   let Pbytessetu = %bytes_or_bigstring_set.bytes.[`8`] (b, prim, 120s) in
   goto ret (0)
 in
-let $set_to_x_7 = closure set_to_x_2_1 @set_to_x &toplevel in
+let $set_to_x_7 = closure set_to_x_2_1 @set_to_x &my_alloc_region in
 let code loopify(never) size(3) newer_version_of(classical_id_3)
       classical_id_3_1 (b : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -53,14 +55,15 @@ let code loopify(never) size(3) newer_version_of(classical_id_3)
   let Pnot_1 = %boolean_not (Pnot) in
   goto ret (Pnot_1)
 in
-let $classical_id_8 = closure classical_id_3_1 @classical_id &toplevel in
+let $classical_id_8 = closure classical_id_3_1 @classical_id &my_alloc_region
+in
 let code loopify(never) size(1) newer_version_of(swapped_4)
       swapped_4_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   goto ret (17459)
 in
-let $swapped_9 = closure swapped_4_1 @swapped &toplevel in
+let $swapped_9 = closure swapped_4_1 @swapped &my_alloc_region in
 let code loopify(never) size(3) newer_version_of(negate_5)
       negate_5_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -68,7 +71,7 @@ let code loopify(never) size(3) newer_version_of(negate_5)
   let int_neg = %int_barith.sub (0, x) in
   goto ret (int_neg)
 in
-let $negate_10 = closure negate_5_1 @negate &toplevel in
+let $negate_10 = closure negate_5_1 @negate &my_alloc_region in
 let code loopify(never) size(2) newer_version_of(foo_6)
       foo_6_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -76,7 +79,7 @@ let code loopify(never) size(2) newer_version_of(foo_6)
   let int_or = %int_barith.or (x, 42) in
   goto ret (int_or)
 in
-let $foo_11 = closure foo_6_1 @foo &toplevel in
+let $foo_11 = closure foo_6_1 @foo &my_alloc_region in
 let $. =
   Block 0 ($list_to_array_5,
            $is_c_6,

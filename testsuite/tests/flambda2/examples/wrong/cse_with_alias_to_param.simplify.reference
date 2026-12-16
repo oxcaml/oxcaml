@@ -4,7 +4,7 @@ let code inline(never) loopify(never) size(1) newer_version_of(id_0)
       id_0_1 (lam) my_closure &my_alloc_region my_depth =
   goto ret (lam)
 in
-let $id_1 = closure id_0_1 @`id` &toplevel in
+let $id_1 = closure id_0_1 @`id` &my_alloc_region in
 let code loopify(never) size(42) newer_version_of(foo_1)
       foo_1_1 (v : val, opt : [ 0 | 0 of val? ])
         my_closure &my_alloc_region my_depth
@@ -25,6 +25,6 @@ let code loopify(never) size(42) newer_version_of(foo_1)
       let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock, x) in
       goto ret (Pmakeblock_1)
 in
-let $foo_2 = closure foo_1_1 @foo &toplevel in
+let $foo_2 = closure foo_1_1 @foo &my_alloc_region in
 let $. = Block 0 ($id_1, $foo_2) in
 goto ret ($.)

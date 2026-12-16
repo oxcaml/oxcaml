@@ -176,23 +176,23 @@ let or_variable f env (ov : _ Fexpr.or_variable) : _ Or_variable.t =
 let alloc_mode_for_allocations env (alloc : Fexpr.alloc_mode_for_allocations) =
   match alloc with
   | Heap { alloc_region } ->
-    let alloc_region = find_region env alloc_region in
+    let alloc_region = find_var env alloc_region in
     Alloc_mode.For_allocations.heap ~alloc_region
   | Local { alloc_region; region } ->
-    let alloc_region = find_region env alloc_region in
-    let region = find_region env region in
+    let alloc_region = find_var env alloc_region in
+    let region = find_var env region in
     Alloc_mode.For_allocations.local ~alloc_region ~region
 
 let alloc_mode_for_applications env
-    (alloc : Fexpr.region Fexpr.alloc_mode_for_applications) =
+    (alloc : Fexpr.variable Fexpr.alloc_mode_for_applications) =
   match alloc with
   | Not_alloc_stack { alloc_region } ->
-    let alloc_region = find_region env alloc_region in
+    let alloc_region = find_var env alloc_region in
     Alloc_mode.For_applications.not_alloc_stack ~alloc_region
   | Maybe_alloc_stack { alloc_region; region; ghost_region } ->
-    let alloc_region = find_region env alloc_region in
-    let region = find_region env region in
-    let ghost_region = find_region env ghost_region in
+    let alloc_region = find_var env alloc_region in
+    let region = find_var env region in
+    let ghost_region = find_var env ghost_region in
     Alloc_mode.For_applications.maybe_alloc_stack ~alloc_region ~region
       ~ghost_region
 
@@ -774,12 +774,14 @@ let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
             match region_vars with
             | Not_alloc_stack { alloc_region } ->
               let alloc_region, _duid, env =
-                fresh_var env alloc_region Flambda_kind.region
+                fresh_implicit_var env My_alloc_region alloc_region
+                  Flambda_kind.region
               in
               Alloc_mode.For_applications.not_alloc_stack ~alloc_region, env
             | Maybe_alloc_stack { alloc_region; region; ghost_region } ->
               let alloc_region, _duid, env =
-                fresh_var env alloc_region Flambda_kind.region
+                fresh_implicit_var env My_alloc_region alloc_region
+                  Flambda_kind.region
               in
               let region, _duid, env =
                 fresh_var env region Flambda_kind.region
@@ -1131,13 +1133,10 @@ let conv comp_unit (fexpr : Fexpr.flambda_unit) : conv_result =
     |> Symbol.create_wrapped
   in
   let env = init_env () in
-  let { done_continuation = return_continuation, _;
-        error_continuation;
-        toplevel_alloc_region;
-        _
-      } =
+  let { done_continuation = return_continuation, _; error_continuation; _ } =
     env
   in
+  let toplevel_alloc_region = VM.find Fexpr.my_alloc_region env.variables in
   let exn_continuation = Exn_continuation.exn_handler error_continuation in
   let env = bind_all_code_ids_and_function_slots env fexpr in
   let acc, body = expr env Acc.empty fexpr.body in

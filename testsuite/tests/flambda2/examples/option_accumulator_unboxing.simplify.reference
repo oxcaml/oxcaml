@@ -31,7 +31,7 @@ let code inline(never) loopify(never) size(47) newer_version_of(last_any_0)
         | 0 -> ret (unboxed_field_0_0)
         | 1 -> ret (`default`)
 in
-let $last_any_1 = closure last_any_0_1 @last_any &toplevel in
+let $last_any_1 = closure last_any_0_1 @last_any &my_alloc_region in
 let code inline(never) loopify(never) size(47) newer_version_of(last_value_1)
       last_value_1_1 (h : val, `default` : val, n : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -64,6 +64,6 @@ let code inline(never) loopify(never) size(47) newer_version_of(last_value_1)
         | 0 -> ret (unboxed_field_0_0)
         | 1 -> ret (`default`)
 in
-let $last_value_2 = closure last_value_1_1 @last_value &toplevel in
+let $last_value_2 = closure last_value_1_1 @last_value &my_alloc_region in
 let $. = Block 0 ($last_any_1, $last_value_2) in
 goto ret ($.)

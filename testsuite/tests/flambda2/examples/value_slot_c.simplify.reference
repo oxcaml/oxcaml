@@ -42,6 +42,6 @@ let code loopify(never) size(59) newer_version_of(f_2)
                   | 0 -> exn pop(regular exn) ($Pmakeblock_9)
                   | 1 -> ret (0)))
 in
-let $f_10 = closure f_2_1 @f &toplevel in
+let $f_10 = closure f_2_1 @f &my_alloc_region in
 let $. = Block 0 ($f_10) in
 goto ret ($.)

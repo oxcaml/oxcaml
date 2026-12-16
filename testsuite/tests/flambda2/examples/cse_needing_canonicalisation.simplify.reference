@@ -7,6 +7,6 @@ let code loopify(never) size(10) newer_version_of(f_0)
   let Pmakeblock = %block.[`0`].my_alloc_region (a, a) in
   goto ret (Pmakeblock)
 in
-let $f_1 = closure f_0_1 @f &toplevel in
+let $f_1 = closure f_0_1 @f &my_alloc_region in
 let $. = Block 0 ($f_1) in
 goto ret ($.)

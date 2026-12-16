@@ -8,6 +8,6 @@ let code loopify(never) size(9) newer_version_of(neg_0)
   let float_neg = %box_num.`float`.my_alloc_region (prim_1) in
   goto ret (float_neg)
 in
-let $neg_1 = closure neg_0_1 @neg &toplevel in
+let $neg_1 = closure neg_0_1 @neg &my_alloc_region in
 let $. = Block 0 ($neg_1) in
 goto ret ($.)

@@ -1,7 +1,7 @@
 let code foo_0 deleted in
 let code bar_1 deleted in
 let $foo_1 =
-  closure foo_0_1 @foo &toplevel
+  closure foo_0_1 @foo &my_alloc_region
 and code rec loopify(never) size(23) newer_version_of(foo_0)
       foo_0_1 (x : imm tagged) my_closure &my_alloc_region my_depth =
   let Popaque = %opaque (1) in
@@ -56,6 +56,6 @@ let code loopify(never) size(61) newer_version_of(bar_1)
            apply direct(foo_0_1 &my_alloc_region) inlining_state(depth(20))
              $foo_1 ~ depth unroll 1 1 -> unroll 0 2 (int_sub_1) -> ret)
 in
-let $bar_2 = closure bar_1_1 @bar &toplevel in
+let $bar_2 = closure bar_1_1 @bar &my_alloc_region in
 let $. = Block 0 ($foo_1, $bar_2) in
 goto ret ($.)

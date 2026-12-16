@@ -27,7 +27,7 @@ let code loopify(never) size(32) newer_version_of(descr_0)
       let Pmakeblock = %block.[`0`].my_alloc_region (Pfield, 0) in
       goto ret (Pmakeblock)
 in
-let $descr_1 = closure descr_0_1 @descr &toplevel in
+let $descr_1 = closure descr_0_1 @descr &my_alloc_region in
 let $Pmakeblock_2 = Block 0 ($descr_1) in
 let code loopify(never) size(12) newer_version_of(is_empty_2)
       is_empty_2_1 (t : val)
@@ -54,7 +54,7 @@ let code inline(always) loopify(never) size(27) newer_version_of(Tree_operations
   goto ret (Pmakeblock)
 in
 let $Tree_operations_3 =
-  closure Tree_operations_1_1 @Tree_operations &toplevel
+  closure Tree_operations_1_1 @Tree_operations &my_alloc_region
 in
 let code loopify(never) size(5) newer_version_of(is_empty_2_1)
       is_empty_2_2 (t : val)
@@ -67,7 +67,7 @@ let code loopify(never) size(5) newer_version_of(is_empty_2_1)
       goto ret (Pisint)
 in
 let $is_empty_4 =
-  closure is_empty_2_2 @is_empty &toplevel
+  closure is_empty_2_2 @is_empty &my_alloc_region
   with { Tree = $Pmakeblock_2 }
 in
 let $Pmakeblock_6 = Block 0 ($is_empty_4) in

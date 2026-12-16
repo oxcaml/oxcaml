@@ -262,14 +262,18 @@ let $first_const_0 = Block 0 () in
        apply direct(sum_10 &my_alloc_region)
          (sum : _ -> imm tagged) (apply_result) -> ret
  in
- (let fold_left = closure fold_left_0 @fold_left &toplevel in
-  let map = closure map_2 @map &toplevel in
-  let filter = closure filter_4 @filter &toplevel in
-  let unfold = closure unfold_6 @unfold &toplevel in
-  let square = closure square_7 @square &toplevel in
-  let ints = closure ints_8 @ints &toplevel with { unfold = unfold } in
-  let sum = closure sum_10 @sum &toplevel with { fold_left = fold_left } in
-  let foo = closure foo_12 @foo &toplevel
+ (let fold_left = closure fold_left_0 @fold_left &my_alloc_region in
+  let map = closure map_2 @map &my_alloc_region in
+  let filter = closure filter_4 @filter &my_alloc_region in
+  let unfold = closure unfold_6 @unfold &my_alloc_region in
+  let square = closure square_7 @square &my_alloc_region in
+  let ints = closure ints_8 @ints &my_alloc_region
+  with { unfold = unfold }
+  in
+  let sum = closure sum_10 @sum &my_alloc_region
+  with { fold_left = fold_left }
+  in
+  let foo = closure foo_12 @foo &my_alloc_region
   with {
     map = map;
     filter = filter;
@@ -278,10 +282,10 @@ let $first_const_0 = Block 0 () in
     sum = sum
   }
   in
-  let Pmakeblock = %block.[`0`].`toplevel` (foo) in
+  let Pmakeblock = %block.[`0`].my_alloc_region (foo) in
   goto k1 (Pmakeblock))
    where k1 (Seq : val) =
-     let Pmakeblock = %block.[`0`].`toplevel` (Seq) in
+     let Pmakeblock = %block.[`0`].my_alloc_region (Seq) in
      goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`1`].[`0`] (module_block) in

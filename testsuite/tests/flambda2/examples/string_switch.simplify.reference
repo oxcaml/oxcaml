@@ -55,6 +55,6 @@ let code loopify(never) size(60) newer_version_of(of_string_0)
                                       | 1 ->
                                         exn pop(regular exn) ($Pmakeblock_6)))))))
 in
-let $of_string_7 = closure of_string_0_1 @of_string &toplevel in
+let $of_string_7 = closure of_string_0_1 @of_string &my_alloc_region in
 let $. = Block 0 ($of_string_7) in
 goto ret ($.)

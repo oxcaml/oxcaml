@@ -67,16 +67,17 @@ let $first_const_0 = Block 0 () in
    let next_depth = rec_info (succ my_depth) in
    goto ret (b)
  in
- let parity_is = closure parity_is_0 @parity_is &toplevel in
- let k = closure k_3 @k &toplevel in
- apply direct(parity_is_0 &toplevel)
+ let parity_is = closure parity_is_0 @parity_is &my_alloc_region in
+ let k = closure k_3 @k &my_alloc_region in
+ apply direct(parity_is_0 &my_alloc_region)
    (parity_is : _ -> imm tagged) (0, 1, k) -> k1
    where k1 (one_is_even : imm tagged) =
-     (apply direct(parity_is_0 &toplevel)
+     (apply direct(parity_is_0 &my_alloc_region)
         (parity_is : _ -> imm tagged) (1, 4, k) -> k1
         where k1 (four_is_odd : imm tagged) =
           let Pmakeblock =
-            %block.[`0`].`toplevel` (parity_is, k, one_is_even, four_is_odd)
+            %block.[`0`].my_alloc_region
+              (parity_is, k, one_is_even, four_is_odd)
           in
           goto k (Pmakeblock)))
   where k define_root_symbol (module_block) =

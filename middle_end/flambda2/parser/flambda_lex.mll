@@ -104,7 +104,6 @@ let keyword_table =
     "switch", KWD_SWITCH;
     "tagged", KWD_TAGGED;
     "tailrec", KWD_TAILREC;
-    "toplevel", KWD_TOPLEVEL;
     "tupled", KWD_TUPLED;
     "unit", KWD_UNIT;
     "unreachable", KWD_UNREACHABLE;

@@ -270,67 +270,30 @@ let alloc_mode_for_allocation =
   let| local =
     ( param2 string (labeled "local" string),
       fun env (alloc_region, region) ->
-        let alloc_region =
-          if String.equal (unwrap_loc alloc_region) "toplevel"
-          then env.toplevel_alloc_region
-          else Fexpr_to_flambda_commons.find_var env alloc_region
-        in
-        let region =
-          if String.equal (unwrap_loc region) "toplevel"
-          then
-            Misc.fatal_errorf
-              "[toplevel] is an alloc region, but we are expecting a local \
-               region here."
-          else Fexpr_to_flambda_commons.find_var env region
-        in
+        let alloc_region = Fexpr_to_flambda_commons.find_var env alloc_region in
+        let region = Fexpr_to_flambda_commons.find_var env region in
         Alloc_mode.For_allocations.local ~alloc_region ~region )
   in
   let| heap =
     ( string,
       fun env alloc_region ->
-        let alloc_region =
-          if String.equal (unwrap_loc alloc_region) "toplevel"
-          then env.toplevel_alloc_region
-          else Fexpr_to_flambda_commons.find_var env alloc_region
-        in
+        let alloc_region = Fexpr_to_flambda_commons.find_var env alloc_region in
         Alloc_mode.For_allocations.heap ~alloc_region )
   in
   return_either (fun alloc env ->
+      let find_var_exn = Flambda_to_fexpr_commons.Env.find_var_exn env in
       match alloc with
       | Alloc_mode.For_allocations.Local { alloc_region; region } ->
-        let alloc_region =
-          match
-            Flambda_to_fexpr_commons.Env.find_region_exn env alloc_region
-          with
-          | Fexpr.Toplevel_alloc_region -> wrap_loc "toplevel"
-          | Named s -> s
-        in
-        let region =
-          match Flambda_to_fexpr_commons.Env.find_region_exn env region with
-          | Fexpr.Toplevel_alloc_region -> wrap_loc "toplevel"
-          | Named s -> s
-        in
-        local (alloc_region, region) env
+        local (find_var_exn alloc_region, find_var_exn region) env
       | Alloc_mode.For_allocations.Heap { alloc_region } ->
-        let alloc_region =
-          match
-            Flambda_to_fexpr_commons.Env.find_region_exn env alloc_region
-          with
-          | Fexpr.Toplevel_alloc_region -> wrap_loc "toplevel"
-          | Named s -> s
-        in
-        heap alloc_region env)
+        heap (find_var_exn alloc_region) env)
 
 let alloc_region =
   D.maps
     ~to_:(fun env alloc_region ->
-      match Flambda_to_fexpr_commons.Env.find_region_exn env alloc_region with
-      | Fexpr.Toplevel_alloc_region -> wrap_loc "toplevel"
-      | Named s -> s)
+      Flambda_to_fexpr_commons.Env.find_var_exn env alloc_region)
     ~from:(fun env alloc_region ->
-      if String.equal (unwrap_loc alloc_region) "toplevel"
-      then env.toplevel_alloc_region
-      else Fexpr_to_flambda_commons.find_var env alloc_region)
+      Fexpr_to_flambda_commons.find_var env alloc_region)
     D.string
 
 let alloc_mode_for_assignments =

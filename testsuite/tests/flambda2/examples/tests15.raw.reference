@@ -87,15 +87,16 @@
    goto ret (int_or)
  in
  let $immstring_4 = " \\ \n " in
- let list_to_array = closure list_to_array_0 @list_to_array &toplevel in
- let is_c = closure is_c_1 @is_c &toplevel in
- let set_to_x = closure set_to_x_2 @set_to_x &toplevel in
- let classical_id = closure classical_id_3 @classical_id &toplevel in
- let swapped = closure swapped_4 @swapped &toplevel in
- let negate = closure negate_5 @negate &toplevel in
- let foo = closure foo_6 @foo &toplevel in
+ let list_to_array = closure list_to_array_0 @list_to_array &my_alloc_region
+ in
+ let is_c = closure is_c_1 @is_c &my_alloc_region in
+ let set_to_x = closure set_to_x_2 @set_to_x &my_alloc_region in
+ let classical_id = closure classical_id_3 @classical_id &my_alloc_region in
+ let swapped = closure swapped_4 @swapped &my_alloc_region in
+ let negate = closure negate_5 @negate &my_alloc_region in
+ let foo = closure foo_6 @foo &my_alloc_region in
  let Pmakeblock =
-   %block.[`0`].`toplevel`
+   %block.[`0`].my_alloc_region
      (list_to_array,
       is_c,
       set_to_x,

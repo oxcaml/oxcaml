@@ -88,7 +88,7 @@ let code inline(always) loopify(never) size(103) newer_version_of(inline_0)
            in
            goto ret (h))
 in
-let $inline_1 = closure inline_0_1 @`inline` &toplevel in
+let $inline_1 = closure inline_0_1 @`inline` &my_alloc_region in
 let code loopify(never) size(1) newer_version_of(g_3_1)
       g_3_2 (x : imm tagged, y : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -113,14 +113,14 @@ let code loopify(never) size(1) newer_version_of(h_4_1)
         : imm tagged =
   goto ret (0)
 in
-apply direct(partial_apply1_44 &toplevel) inlined(never)
+apply direct(partial_apply1_44 &my_alloc_region) inlined(never)
        inlining_state(depth(11))
   ($Stdlib__Random.camlStdlib__Random__partial_apply1_44_73 : _ -> imm tagged
    )
     (10)
     -> k
   where k (r : imm tagged) =
-    (apply direct(partial_apply1_44 &toplevel) inlined(never)
+    (apply direct(partial_apply1_44 &my_alloc_region) inlined(never)
             inlining_state(depth(11))
        ($Stdlib__Random.camlStdlib__Random__partial_apply1_44_73
         : _ -> imm tagged)
@@ -128,11 +128,11 @@ apply direct(partial_apply1_44 &toplevel) inlined(never)
          -> k
        where k (s : imm tagged) =
          let $f_3 =
-           closure f_2_3 @f &toplevel
+           closure f_2_3 @f &my_alloc_region
          and $g_4 =
-           closure g_3_2 @g &toplevel
+           closure g_3_2 @g &my_alloc_region
          and $h_5 =
-           closure h_4_3 @h &toplevel
+           closure h_4_3 @h &my_alloc_region
          and code rec loopify(never) size(6) newer_version_of(h_4_1)
                h_4_3 (x : imm tagged, y : imm tagged)
                  my_closure &my_alloc_region my_depth
@@ -151,26 +151,26 @@ apply direct(partial_apply1_44 &toplevel) inlined(never)
            goto ret (int_add)
            with { a = 1; b = 0; r = r; s = s }
          in
-         (apply direct(partial_apply1_44 &toplevel) inlined(never)
+         (apply direct(partial_apply1_44 &my_alloc_region) inlined(never)
                  inlining_state(depth(11))
             ($Stdlib__Random.camlStdlib__Random__partial_apply1_44_73
              : _ -> imm tagged)
               (10)
               -> k
             where k (r_1 : imm tagged) =
-              (apply direct(partial_apply1_44 &toplevel) inlined(never)
-                      inlining_state(depth(11))
+              (apply direct(partial_apply1_44 &my_alloc_region)
+                      inlined(never) inlining_state(depth(11))
                  ($Stdlib__Random.camlStdlib__Random__partial_apply1_44_73
                   : _ -> imm tagged)
                    (10)
                    -> k
                  where k (s_1 : imm tagged) =
                    let $f_6 =
-                     closure f_2_2 @f &toplevel
+                     closure f_2_2 @f &my_alloc_region
                    and $g_7 =
-                     closure g_3_3 @g &toplevel
+                     closure g_3_3 @g &my_alloc_region
                    and $h_8 =
-                     closure h_4_2 @h &toplevel
+                     closure h_4_2 @h &my_alloc_region
                      with { a = 0; b = 0; r = r_1; s = s_1 }
                    in
                    let $. = Block 0 ($inline_1, $h_5, $h_8) in

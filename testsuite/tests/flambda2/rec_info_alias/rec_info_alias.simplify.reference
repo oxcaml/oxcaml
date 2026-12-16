@@ -24,6 +24,6 @@ let code loopify(never) size(34) newer_version_of(h_0)
   let g = closure g_2 @g &my_alloc_region with { f = f } in
   goto ret (g)
 in
-let $h_1 = closure h_0_1 @h &toplevel in
+let $h_1 = closure h_0_1 @h &my_alloc_region in
 let $. = Block 0 ($h_1) in
 goto ret ($.)

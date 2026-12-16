@@ -22,7 +22,7 @@ let code loopify(never) size(2) newer_version_of(all_boolean_simplifications_0)
 in
 let $all_boolean_simplifications_3 =
   closure all_boolean_simplifications_0_1 @all_boolean_simplifications
-    &toplevel
+    &my_alloc_region
 in
 let $. = Block 0 ($all_boolean_simplifications_3) in
 goto ret ($.)
@@ -47,7 +47,8 @@ let code loopify(never) size(4) newer_version_of(all_large_simplifications_1)
   goto ret (param, x, final_arg, arg)
 in
 let $all_large_simplifications_6 =
-  closure all_large_simplifications_1_1 @all_large_simplifications &toplevel
+  closure all_large_simplifications_1_1 @all_large_simplifications
+    &my_alloc_region
 in
 let $. = Block 0 ($all_large_simplifications_6) in
 goto ret ($.)
@@ -70,7 +71,8 @@ let code loopify(never) size(7) newer_version_of(shared_affine_functions_2)
   goto ret (scaled_arg, final_arg)
 in
 let $shared_affine_functions_10 =
-  closure shared_affine_functions_2_1 @shared_affine_functions &toplevel
+  closure shared_affine_functions_2_1 @shared_affine_functions
+    &my_alloc_region
 in
 let $. = Block 0 ($shared_affine_functions_10) in
 goto ret ($.)
@@ -95,7 +97,7 @@ let code loopify(never) size(2) newer_version_of(shared_lookup_table_3)
   goto ret (param, arg, arg)
 in
 let $shared_lookup_table_13 =
-  closure shared_lookup_table_3_1 @shared_lookup_table &toplevel
+  closure shared_lookup_table_3_1 @shared_lookup_table &my_alloc_region
 in
 let $. = Block 0 ($shared_lookup_table_13) in
 goto ret ($.)
@@ -120,7 +122,7 @@ let code loopify(never) size(3) newer_version_of(multiple_lookup_tables_4)
   goto ret (arg, arg_1)
 in
 let $multiple_lookup_tables_17 =
-  closure multiple_lookup_tables_4_1 @multiple_lookup_tables &toplevel
+  closure multiple_lookup_tables_4_1 @multiple_lookup_tables &my_alloc_region
 in
 let $. = Block 0 ($multiple_lookup_tables_17) in
 goto ret ($.)
@@ -162,7 +164,7 @@ let code loopify(never) size(30) newer_version_of(offset_lookup_table_5)
       goto ret (arg)
 in
 let $offset_lookup_table_24 =
-  closure offset_lookup_table_5_1 @offset_lookup_table &toplevel
+  closure offset_lookup_table_5_1 @offset_lookup_table &my_alloc_region
 in
 let $. = Block 0 ($offset_lookup_table_24) in
 goto ret ($.)
@@ -219,7 +221,7 @@ let code loopify(never) size(14) newer_version_of(poison_prevents_boolean_not_6)
 in
 let $poison_prevents_boolean_not_31 =
   closure poison_prevents_boolean_not_6_1 @poison_prevents_boolean_not
-    &toplevel
+    &my_alloc_region
 in
 let $. = Block 0 ($poison_prevents_boolean_not_31) in
 goto ret ($.)

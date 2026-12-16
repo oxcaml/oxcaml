@@ -30,23 +30,25 @@ let $first_const_0 = Block 0 () in
    in
    apply direct(g_1 &my_alloc_region) inlined(never) g (x) -> ret
  in
- let f = closure f_0 @f &toplevel in
- let g = closure g_1 @g &toplevel with { f = f } in
+ let f = closure f_0 @f &my_alloc_region in
+ let g = closure g_1 @g &my_alloc_region with { f = f } in
  let call_g_with_default_inlined =
    closure call_g_with_default_inlined_2 @call_g_with_default_inlined
-     &toplevel
+     &my_alloc_region
  with { g = g }
  in
  let call_g_with_always_inlined =
-   closure call_g_with_always_inlined_3 @call_g_with_always_inlined &toplevel
+   closure call_g_with_always_inlined_3 @call_g_with_always_inlined
+     &my_alloc_region
  with { g_1 = g }
  in
  let call_g_with_never_inlined =
-   closure call_g_with_never_inlined_4 @call_g_with_never_inlined &toplevel
+   closure call_g_with_never_inlined_4 @call_g_with_never_inlined
+     &my_alloc_region
  with { g_2 = g }
  in
  let Pmakeblock =
-   %block.[`0`].`toplevel`
+   %block.[`0`].my_alloc_region
      (f,
       g,
       call_g_with_default_inlined,
