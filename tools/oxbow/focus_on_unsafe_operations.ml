@@ -156,7 +156,7 @@ let rec shallow_name_of_expr : Model.Expr.t -> string = function
     "field_" ^ Int.to_string index ^ "_of_" ^ shallow_name_of_expr within
   | For _ -> "for_loop"
   | Function _ -> "function"
-  | In_context { ident } -> Ident.name ident
+  | In_context { ident } | Law { ident; _ } -> Ident.name ident
   | Let_binding { bound = { binder; value }; body }
   | Mutable_let { bound = { binder; value }; body } ->
     let value = shallow_name_of_expr value in
@@ -243,6 +243,20 @@ let name_free_variables
         ; body = under_binder f.body
         }
     | Function f -> Function { f with body = under_binder f.body }
+    | Law { decl; ident } ->
+      let inside =
+        name_free_variables_at_depth (depth + List.length decl.params)
+      in
+      let clause (c : Model.Type.law_clause) =
+        { c with lhs = inside c.lhs; rhs = inside c.rhs }
+      in
+      let decl =
+        { decl with
+          assumptions = List.map clause decl.assumptions
+        ; conclusion = clause decl.conclusion
+        }
+      in
+      Law { decl; ident }
     | Let_binding { bound; body } ->
       Let_binding
         { bound = { bound with value = here bound.value }

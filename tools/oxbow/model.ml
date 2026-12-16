@@ -375,6 +375,10 @@ module rec Expr : sig
     | In_context of
         { ident : Ident.t
         }
+    | Law of
+        { decl : Type.law_decl
+        ; ident : Ident.t
+        }
     | Let_binding of
         { bound : bound
         ; body : t

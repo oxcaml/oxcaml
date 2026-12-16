@@ -289,10 +289,14 @@ let de_bruijn (context : context) (ident : Ident.t) : int =
       (Error.Message
          (Format.asprintf "variable not in scope: %a" Ident.print ident))
 
-let variable (context : context) (ident : Ident.t) : Model.Expr.t =
+let variable
+    ?(if_not_found = fun ident -> Model.Expr.In_context { ident })
+    (context : context)
+    (ident : Ident.t)
+    : Model.Expr.t =
   match List.find_index (Ident.same ident) context.variables with
   | Some de_bruijn -> Var { de_bruijn }
-  | None -> In_context { ident }
+  | None -> if_not_found ident
 
 let nullability : Lambda.nullable -> Model.Layout.nullability = function
   | Nullable -> Nullable
@@ -507,18 +511,9 @@ let rec lambda (context : context)
       { de_bruijn = de_bruijn context ident; value = lambda context value }
   | Lconst (c : Lambda.structured_constant) ->
     Value (structured_constant c)
-  | Levent (body, _) | Lexclave body
-  | Lsequence (Llaw _, body) ->
+  | Levent (body, _) | Lexclave body ->
     (* CR wsturgeon: why? *)
     lambda context body
-  | Lsafe (Assumed, _) -> Stuck
-  | Lsafe (Proven ty, body) ->
-    Prove_me_safe
-      { expr = lambda context body
-      ; semantic_type =
-          Ctype.free_variables ty
-          |> poly ~type_context:context.type_context ty
-      }
   | Lfor { for_id; for_from; for_to; for_dir; for_body; _ } ->
     For
       { start = lambda context for_from
@@ -544,6 +539,15 @@ let rec lambda (context : context)
       Lswitch (cond, cases, Debuginfo.Scoped_location.Loc_unknown, layout)
     in
     lambda context equivalent_switch_statement
+  | Llaw ident ->
+    begin match
+      Scraped_types.find_law
+        context.type_context.scraped_types
+        ident
+    with
+    | Some ldecl -> Law { decl = law context ldecl; ident }
+    | None -> raise (Error.Message ("missing law: " ^ Ident.name ident))
+    end
   | Llet (_, layout, ident, uid, bound, body) ->
     Let_binding
       { bound =
@@ -589,6 +593,14 @@ let rec lambda (context : context)
       }
   | Lmutvar ident -> Mutable_var { de_bruijn = de_bruijn context ident }
   | Lprim (p, args, _) -> primitive context args p
+  | Lsafe (Assumed, _) -> Stuck
+  | Lsafe (Proven ty, body) ->
+    Prove_me_safe
+      { expr = lambda context body
+      ; semantic_type =
+          Ctype.free_variables ty
+          |> poly ~type_context:context.type_context ty
+      }
   | Lsend (kind, method_, obj, args, _, _, _, _, _) ->
     Send
       { kind =
@@ -1094,9 +1106,11 @@ and spec_expr ~(env : Env.t) (context : context)
          Model.Expr.Apply { func; arg = spec_expr ~env context arg })
       (spec_expr ~env context func)
       args
+  | Sexp_global (Pident ident as path) ->
+    variable ~if_not_found:(fun _ -> expr_path ~env context path) context ident
   | Sexp_global path -> expr_path ~env context path
 
-and val_type
+and type_expr
     ~(type_context : Type_context.t)
     (t : Types.type_expr)
     : Model.Type.t =
@@ -1104,13 +1118,13 @@ and val_type
   match Types.get_desc t with
   | Tarrow (_, domain, codomain, _) ->
     Arrow
-      { domain = val_type ~type_context domain
-      ; codomain = val_type ~type_context codomain
+      { domain = type_expr ~type_context domain
+      ; codomain = type_expr ~type_context codomain
       }
   | Tconstr (path, args, _) ->
     Constr
       { constr = type_constr ~type_context path
-      ; args = List.map (val_type ~type_context) args
+      ; args = List.map (type_expr ~type_context) args
       }
   | Tpackage package ->
     First_class_module
@@ -1124,7 +1138,7 @@ and val_type
     Product
       { components =
           List.map
-            (fun (_, t) -> val_type ~type_context t)
+            (fun (_, t) -> type_expr ~type_context t)
             components
       }
   | Tobject (fields, _) ->
@@ -1133,7 +1147,7 @@ and val_type
       List.filter_map
         (fun (name, kind, t) ->
            match Types.field_kind_repr kind with
-           | Fpublic -> Some (name, val_type ~type_context t)
+           | Fpublic -> Some (name, type_expr ~type_context t)
            | Fprivate | Fabsent -> None)
         fields
     in
@@ -1143,11 +1157,11 @@ and val_type
       ; rest =
           begin match Types.get_desc rest with
           | Tnil -> None
-          | _ -> Some (val_type ~type_context rest)
+          | _ -> Some (type_expr ~type_context rest)
           end
       }
   | Tquote body ->
-    Quote { body = val_type ~type_context body }
+    Quote { body = type_expr ~type_context body }
   | Tvar _ ->
     begin match
       List.find_index (Types.eq_type t) type_context.type_variables
@@ -1216,7 +1230,7 @@ and poly
     ~(type_context : Type_context.t)
     (body : Types.type_expr)
     : Types.type_expr list -> Model.Type.t = function
-  | [] -> val_type ~type_context body
+  | [] -> type_expr ~type_context body
   | var :: variables ->
     Poly
       { layout = layout_of_type_parameter ~env:type_context.env var
@@ -1233,7 +1247,7 @@ and type_decl
     (decl : Types.type_declaration)
     : Model.Type.decl =
   let type_context = { type_context with type_variables = decl.type_params } in
-  let field_type = val_type ~type_context in
+  let field_type = type_expr ~type_context in
   let definition : Model.Type.definition =
     match decl.type_private, decl.type_manifest with
     | Public, Some definition -> Manifest { definition = field_type definition }
@@ -1358,12 +1372,12 @@ and signature_item_absent_at_runtime
 and signature_item_present_at_runtime
     ~(type_context : Type_context.t)
     : Types.signature_item -> Model.Type.module_item_present_at_runtime = function
-  | Sig_value (_, { val_type = ty; _ }, _) ->
-    let free_variables = Ctype.free_variables ty in
+  | Sig_value (_, { val_type; _ }, _) ->
+    let free_variables = Ctype.free_variables val_type in
     Val
       (poly
          ~type_context:{ type_context with type_variables = [] }
-         ty
+         val_type
          free_variables)
   | Sig_module (_, _, { md_type }, _, _, _) ->
     Module (module_type ~type_context md_type)
@@ -1388,7 +1402,7 @@ and law
     }
   in
   let clause condition : Model.Type.law_clause =
-    { type_of_lhs_and_rhs = val_type ~type_context Predef.type_bool
+    { type_of_lhs_and_rhs = type_expr ~type_context Predef.type_bool
     ; lhs = spec_expr ~env:type_context.env context condition
     ; rhs = lambda context (Lambda.of_bool true)
     }
@@ -1399,7 +1413,7 @@ and law
         (layout_of_type_parameter ~env:type_context.env)
         type_context.type_variables
   ; params =
-      List.map (val_type ~type_context) law_param_types
+      List.map (type_expr ~type_context) law_param_types
   ; assumptions = List.map clause law_assumptions
   ; conclusion = clause law_conclusion
   }
@@ -1412,7 +1426,7 @@ and binder_type (context : context) ident uid : Model.Type.t option =
       poly ~type_context:context.type_context t (Ctype.free_variables t)
     with
     | converted -> Some converted
-    | exception (Error.Message _ | Not_found) -> None
+    | exception Not_found -> None
 
 let type_context scraped_types : Type_context.t =
   { env = Scraped_types.env scraped_types

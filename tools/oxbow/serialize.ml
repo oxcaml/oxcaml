@@ -245,6 +245,12 @@ let rec expr : Model.Expr.t -> Json.t = function
       ]
     |> tag "function"
   | In_context { ident } -> ident_and_name ident |> tag "inContext"
+  | Law { decl; ident } ->
+    Json.Object
+      [ "decl", law decl
+      ; "ident", ident_and_name ident
+      ]
+    |> tag "law"
   | Let_binding { bound; body } ->
     Json.Object
       [ "bound", expr_bound bound
