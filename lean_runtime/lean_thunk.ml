@@ -67,7 +67,7 @@ let rec force_slow t spins =
   match Atomic.Loc.get [%atomic.loc t.state] with
   | Value value -> value
   | Forcing ->
-    Lean_share.pause spins;
+    Lean_ref.pause spins;
     force_slow t (spins + 1)
   | Delayed f as delayed ->
     if Atomic.Loc.compare_and_set [%atomic.loc t.state] delayed Forcing

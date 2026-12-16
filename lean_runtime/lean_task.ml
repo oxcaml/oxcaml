@@ -37,10 +37,42 @@
 
     Waiting for a task ([Task.get]) from inside the pool must not starve it. A
     task that nothing has started is run by the domain that waits for it.
-    Otherwise the domain sleeps, and, as in Lean, the pool may run one more
-    worker while it does. *)
+    Otherwise the task is taken off its worker, if it runs in a fiber of its
+    own: the wait performs an effect, and the handler leaves the continuation
+    with the tasks that are waited for. The worker goes on with other tasks,
+    and any worker resumes the continuation once one of those tasks has
+    finished. So a task may go from one domain to another at each wait, and
+    whatever belongs to a task ([context]) goes with it.
+
+    The size of the stack of a fiber is fixed when the program starts: it is
+    the runtime's [Xfiber_stack_size] parameter. The tasks of the pool only
+    run in fibers if that gives them as much stack as a domain has
+    ([Xmain_stack_size]): Lean code recurses deeply. Otherwise a task runs on
+    the stack of its worker, which sleeps where the task waits, and, as in
+    Lean, the pool may run one more worker while it does; only once there are
+    no more domains to be had do tasks run in fibers, on the workers that
+    sleep. *)
+
+[@@@alert "-unstable"]
 
 type value = Lean_share.t
+
+(** The rest of a task that waits. Only the worker that takes it from a queue
+    ever resumes it, once, and what the stack of a task can reach is what the
+    task could reach while it ran: the worker that it leaves keeps nothing of
+    it. The type checker is not told any of this; it is what makes the mode
+    crossing sound. *)
+type fiber : value mod portable contended =
+  { continuation : (unit, unit) Effect.Deep.continuation }
+[@@unsafe_allow_any_mode_crossing]
+
+(** The standard streams that a task has replaced: see [Lean_io]. Each is a
+    [Lean_share.t] that only the task ever sees. *)
+type streams =
+  { input : Lean_share.t option;
+    output : Lean_share.t option;
+    error : Lean_share.t option
+  }
 
 type job =
   | Run of value  (** A closure to apply to [()]. *)
@@ -67,9 +99,25 @@ and state =
   | Failed of value  (** The exception that the task raised. *)
   | Pending of
       { stage : stage;
-        dependents : cell list
-            (** The tasks to start when this one finishes, last first. *)
+        dependents : item list
+            (** What to start when this task finishes, last first. *)
       }
+
+(** Something for the pool to run. *)
+and item =
+  | Start of cell
+  | Resume of suspended
+
+(** A task that waits, off the stack of any worker. *)
+and suspended =
+  { fiber : fiber;
+    rank : int;  (** The priority of the task. *)
+    current : cell option;
+    streams : streams;
+    mutable resumed : bool [@atomic]
+        (** Whether it is, or has been, in a queue: a task that waits for
+            several tasks is only resumed by the first to finish. *)
+  }
 
 and cell =
   { mutable mark : Lean_mark.t; [@atomic] [@warning "-unused-field"]
@@ -100,8 +148,8 @@ let priority_of_nat (priority : Obj.t) =
 (* The scheduler *)
 
 type queue =
-  { front : cell list;
-    back : cell list
+  { front : item list;
+    back : item list
   }
 
 type scheduler =
@@ -109,7 +157,8 @@ type scheduler =
     queued : int;
     workers : int;  (** The domains of the pool. *)
     idle : int;  (** Those not running a task. *)
-    blocked : int;  (** Those waiting, inside a task, for another task. *)
+    blocked : int;
+        (** Those asleep inside a task that could not be taken off them. *)
     dedicated_running : int;
     worker_limit : int;
         (** No more domains than this are made for the pool, whatever happens.
@@ -158,7 +207,14 @@ let[@inline] running s = s.workers - s.idle - s.blocked
     other domain exists yet. *)
 let started = Atomic.make false
 
-let init () = Atomic.set started true
+(** Whether the tasks of the pool run in fibers. *)
+let fibers = Atomic.make false
+
+let init () =
+  let limit = (Gc.get ()).stack_limit in
+  let size parameter = min limit (Gc.Tweak.get parameter) in
+  Atomic.set fibers (size "fiber_stack_size" >= size "main_stack_size");
+  Atomic.set started true
 
 (** Whether there is no pool: none was asked for, or the runtime cannot make
     domains (OxCaml must be configured with [--enable-multidomain] for that).
@@ -168,32 +224,43 @@ let[@inline] serial () =
   || max_workers = 0
   || (Atomic.get scheduler).worker_limit = 0
 
-let push queue cell = { queue with back = cell :: queue.back }
+let push queue item ~first =
+  if first
+  then { queue with front = item :: queue.front }
+  else { queue with back = item :: queue.back }
 
 let pop queue =
   match queue.front, queue.back with
-  | cell :: front, _ -> Some (cell, { queue with front })
+  | item :: front, _ -> Some (item, { queue with front })
   | [], [] -> None
   | [], (_ :: _ as back) -> (
     match List.rev back with
-    | cell :: front -> Some (cell, { front; back = [] })
+    | item :: front -> Some (item, { front; back = [] })
     | [] -> None)
 
 let rec pop_first = function
   | [] -> None
   | queue :: queues -> (
     match pop queue with
-    | Some (cell, queue) -> Some (cell, queue :: queues)
+    | Some (item, queue) -> Some (item, queue :: queues)
     | None ->
       Option.map
-        (fun (cell, queues) -> cell, queue :: queues)
+        (fun (item, queues) -> item, queue :: queues)
         (pop_first queues))
 
-let enqueued s cell =
-  let index = max 0 (max_priority - cell.priority) in
+(** [first] puts [item] before what is queued with its priority. *)
+let enqueued s item ~first =
+  let priority =
+    match item with
+    | Start cell -> cell.priority
+    | Resume suspended -> suspended.rank
+  in
+  let index = max 0 (max_priority - priority) in
   { s with
     queues =
-      List.mapi (fun i q -> if i = index then push q cell else q) s.queues;
+      List.mapi
+        (fun i q -> if i = index then push q item ~first else q)
+        s.queues;
     queued = s.queued + 1
   }
 
@@ -243,13 +310,51 @@ let sleep_until finished =
 
 type context =
   { mutable current : cell option; [@atomic]  (** The task being run. *)
+    mutable streams : streams; [@atomic]
+    mutable in_fiber : bool; [@atomic]
+        (** Whether what runs can be taken off the domain when it waits. *)
     mutable in_pool : bool [@atomic]  (** Whether the domain is a worker. *)
   }
 
-let context_key =
-  Domain.Safe.DLS.new_key (fun () -> { current = None; in_pool = false })
+let no_streams = { input = None; output = None; error = None }
 
+let context_key =
+  Domain.Safe.DLS.new_key (fun () ->
+      { current = None;
+        streams = no_streams;
+        in_fiber = false;
+        in_pool = false
+      })
+
+(** Not to be kept across anything that may wait: the task may go on in
+    another domain. *)
 let[@inline] context () = Domain.Safe.DLS.get context_key
+
+let streams () = Atomic.Loc.get [%atomic.loc (context ()).streams]
+
+let set_streams streams =
+  Atomic.Loc.set [%atomic.loc (context ()).streams] streams
+
+(* Fibers. The standard library does not say that these functions may be used
+   by any domain, as they may: they only touch the stack of the domain that
+   calls them. *)
+
+type _ Effect.t +=
+  | Suspend : cell list -> unit Effect.t
+        (** Performed by a task to wait until one of the tasks has finished.
+        *)
+
+let start_fiber :
+    ((unit -> unit) -> unit -> (unit, unit) Effect.Deep.handler -> unit)
+    @ portable =
+  Obj.magic_portable Effect.Deep.match_with
+
+let continue :
+    ((unit, unit) Effect.Deep.continuation -> unit -> unit) @ portable =
+  Obj.magic_portable Effect.Deep.continue
+
+let perform : (unit Effect.t -> unit) @ portable =
+  Obj.magic_portable (Effect.perform [@alert "-unsafe_effects"])
 
 (* Lean closures *)
 
@@ -298,7 +403,7 @@ type outcome =
   | Value of Obj.t
   | Task of cell
 
-let perform = function
+let perform_job = function
   | Run f -> Value (apply f (Obj.repr ()))
   | Map { f; source; io = false } -> Value (apply f (result source))
   | Map { f; source; io = true } -> Value (apply_io f (result source))
@@ -337,7 +442,7 @@ let rec drop cell =
 let[@inline] has_dropped () =
   match Atomic.get dropped with [] -> false | _ :: _ -> true
 
-(** How many domains that are not of the pool sleep in [wait_until]. *)
+(** How many domains that are not of the pool sleep in [wait_for]. *)
 let outside_waiting = Atomic.make 0
 
 (** Changes when the pool may have become quiet while such a domain sleeps. *)
@@ -355,29 +460,81 @@ let settled () =
   if quiet s && outside then Atomic.incr quiet_epoch;
   if s.shutting_down || (quiet s && outside) then wake_waiters ()
 
-(** Whether a task is queued that only a worker which is waiting inside another
-    task can run: there are no more domains to be had, and every worker waits.
-    Such a worker cannot go back to its own task before the one that it takes
-    has finished, so this is the last resort. *)
+(** Whether something is queued that only a worker which sleeps inside a task
+    can run: there are no more domains to be had, and every worker sleeps. *)
 let needs_help s =
   s.queued > 0 && s.idle = 0 && s.workers >= s.worker_limit && running s = 0
 
-(** Makes [cell] start: in the queue of its priority (waking or creating a
-    worker for it), in a domain of its own, or here and now. *)
-let rec start cell =
-  if cell.priority = synchronous || serial ()
-  then run cell
-  else if cell.priority = dedicated
-  then start_dedicated cell
-  else enqueue cell
+(** Runs [f], which starts or resumes a fiber, with what belongs to the task
+    [resumed] in the place of what belongs to this domain. *)
+let slice (resumed : suspended option) f =
+  let context = context () in
+  let current = Atomic.Loc.get [%atomic.loc context.current] in
+  let streams = Atomic.Loc.get [%atomic.loc context.streams] in
+  let in_fiber = Atomic.Loc.get [%atomic.loc context.in_fiber] in
+  (match resumed with
+  | None -> ()
+  | Some suspended ->
+    Atomic.Loc.set [%atomic.loc context.current] suspended.current;
+    Atomic.Loc.set [%atomic.loc context.streams] suspended.streams);
+  Atomic.Loc.set [%atomic.loc context.in_fiber] true;
+  let restore () =
+    Atomic.Loc.set [%atomic.loc context.current] current;
+    Atomic.Loc.set [%atomic.loc context.streams] streams;
+    Atomic.Loc.set [%atomic.loc context.in_fiber] in_fiber
+  in
+  match f () with
+  | () -> restore ()
+  | exception exn ->
+    restore ();
+    raise exn
 
-and enqueue (cell : cell) =
+(** The task that the fiber of this domain was running, which has just been
+    suspended as [continuation]. *)
+let suspended continuation ~priority ~resumed =
+  let context = context () in
+  { fiber = { continuation };
+    rank = priority;
+    current = Atomic.Loc.get [%atomic.loc context.current];
+    streams = Atomic.Loc.get [%atomic.loc context.streams];
+    resumed
+  }
+
+(** Claims [cell] if it can run and nothing else has started it. *)
+let rec claim (cell : cell) =
+  match Atomic.Loc.get [%atomic.loc cell.state] with
+  | Done _ | Failed _ | Pending { stage = Running | Promised; _ } -> None
+  | Pending { stage = Waiting job; dependents } as old ->
+    if not (ready job)
+    then None
+    else if
+      Atomic.Loc.compare_and_set [%atomic.loc cell.state] old
+        (Pending { stage = Running; dependents })
+    then Some job
+    else claim cell
+
+(** Makes [item] start: in the queue of its priority (waking or creating a
+    worker for it), in a domain of its own, or here and now. *)
+let rec start item =
+  match item with
+  | Start cell ->
+    if cell.priority = synchronous || serial ()
+    then run cell
+    else if cell.priority = dedicated
+    then start_dedicated cell
+    else enqueue item ~first:false
+  | Resume suspended ->
+    if
+      Atomic.Loc.compare_and_set [%atomic.loc suspended.resumed] false true
+    then enqueue item ~first:true
+
+and enqueue item ~first =
   let action =
     update (fun s ->
         if s.worker_limit = 0
         then s, `Run
         else
-          let s = enqueued s cell in
+          let s = enqueued s item ~first in
           if s.idle >= s.queued
           then s, `Wake
           else if
@@ -390,7 +547,7 @@ and enqueue (cell : cell) =
           else s, `Nothing)
   in
   match action with
-  | `Run -> run cell
+  | `Run -> run_item item ~fiber:false
   | `Wake -> wake_worker ()
   | `Spawn -> spawn_worker ()
   | `Ask -> wake_waiters ()
@@ -427,7 +584,7 @@ and start_dedicated (cell : cell) =
   | exception Failure _ ->
     (* Without a domain for it, the task goes first in the pool. *)
     finish ();
-    enqueue cell
+    enqueue (Start cell) ~first:false
 
 and worker () =
   Atomic.Loc.set [%atomic.loc (context ()).in_pool] true;
@@ -438,20 +595,20 @@ and work () =
      next poll. *)
   Sys.poll_actions ();
   drain_dropped ();
-  let cell =
+  let item =
     update (fun s ->
         if s.queued = 0 || running s >= max_workers
         then s, None
         else
           match pop_first s.queues with
           | None -> s, None
-          | Some (cell, queues) ->
+          | Some (item, queues) ->
             ( { s with queues; queued = s.queued - 1; idle = s.idle - 1 },
-              Some cell ))
+              Some item ))
   in
-  (match cell with
-  | Some cell ->
-    run cell;
+  (match item with
+  | Some item ->
+    run_item item ~fiber:(Atomic.get fibers);
     update (fun s -> { s with idle = s.idle + 1 }, ());
     settled ()
   | None ->
@@ -475,31 +632,74 @@ and drain_dropped () =
       (List.rev cells)
 
 and run_queued () =
-  let cell =
+  let item =
     update (fun s ->
         match pop_first s.queues with
         | None -> s, None
-        | Some (cell, queues) ->
-          { s with queues; queued = s.queued - 1 }, Some cell)
+        | Some (item, queues) ->
+          { s with queues; queued = s.queued - 1 }, Some item)
   in
-  match cell with
+  match item with
   | None -> ()
-  | Some cell ->
-    run cell;
+  | Some item ->
+    run_item item ~fiber:false;
     run_queued ()
+
+(** Runs [item], a task that starts in a fiber of its own if [fiber]. *)
+and run_item item ~fiber =
+  match item with
+  | Resume suspended ->
+    slice (Some suspended) (fun () -> continue suspended.fiber.continuation ())
+  | Start cell -> (
+    if not fiber
+    then run cell
+    else
+      match claim cell with
+      | None -> ()
+      | Some job -> run_in_fiber cell job)
+
+and run_in_fiber (cell : cell) job =
+  let started = Atomic.make false in
+  let body () =
+    Atomic.set started true;
+    run_claimed cell job
+  in
+  let handler = handler ~priority:cell.priority in
+  match slice None (fun () -> start_fiber body () handler) with
+  | () -> ()
+  | exception Effect.Out_of_fibers when not (Atomic.get started) ->
+    (* Without a stack for it, the task runs on that of this domain, which
+       sleeps where the task waits. *)
+    run_claimed cell job
+
+(** What the worker does when the task that it runs waits. *)
+and handler ~priority : (unit, unit) Effect.Deep.handler =
+  { retc = (fun () -> ());
+    exnc = (fun exn -> raise exn);
+    effc =
+      (fun (type a) (eff : a Effect.t) ->
+        match eff with
+        | Suspend cells ->
+          Some
+            (fun (continuation : (a, unit) Effect.Deep.continuation) ->
+              let suspended = suspended continuation ~priority ~resumed:false in
+              List.iter
+                (fun cell -> add_dependent cell (Resume suspended))
+                cells)
+        | Lean_ref.Yield ->
+          Some
+            (fun (continuation : (a, unit) Effect.Deep.continuation) ->
+              (* What the task waits for is not known: everything that is
+                 queued goes first. *)
+              let suspended = suspended continuation ~priority ~resumed:true in
+              if (Atomic.get scheduler).queued = 0 then Unix.sleepf 0.000_05;
+              enqueue (Resume suspended) ~first:false)
+        | _ -> None)
+  }
 
 (** Runs [cell] if it can run and nothing else has started it. *)
 and run (cell : cell) =
-  match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done _ | Failed _ | Pending { stage = Running | Promised; _ } -> ()
-  | Pending { stage = Waiting job; dependents } as old ->
-    if ready job
-    then
-      if
-        Atomic.Loc.compare_and_set [%atomic.loc cell.state] old
-          (Pending { stage = Running; dependents })
-      then run_claimed cell job
-      else run cell
+  match claim cell with None -> () | Some job -> run_claimed cell job
 
 and run_claimed (cell : cell) job =
   match source_failure job with
@@ -507,16 +707,17 @@ and run_claimed (cell : cell) job =
   | None -> perform_claimed cell job
 
 and perform_claimed (cell : cell) job =
-  let context = context () in
-  let outer = Atomic.Loc.exchange [%atomic.loc context.current] (Some cell) in
+  let outer =
+    Atomic.Loc.exchange [%atomic.loc (context ()).current] (Some cell)
+  in
   let outcome =
-    match perform job with
+    match perform_job job with
     | outcome -> Ok outcome
     | exception exn ->
       report_failure exn;
       Error exn
   in
-  Atomic.Loc.set [%atomic.loc context.current] outer;
+  Atomic.Loc.set [%atomic.loc (context ()).current] outer;
   match outcome with
   | Ok (Value value) -> finish cell (Done (Lean_share.share value))
   | Error exn -> finish cell (Failed (Lean_share.share (Obj.repr exn)))
@@ -531,19 +732,19 @@ and forward (cell : cell) next =
     if
       Atomic.Loc.compare_and_set [%atomic.loc cell.state] old
         (Pending { stage = Waiting (Forward next); dependents })
-    then add_dependent next cell
+    then add_dependent next (Start cell)
     else forward cell next
 
-(** Starts [cell] when [source] has finished. *)
-and add_dependent (source : cell) (cell : cell) =
+(** Starts [item] when [source] has finished. *)
+and add_dependent (source : cell) item =
   match Atomic.Loc.get [%atomic.loc source.state] with
-  | Done _ | Failed _ -> start cell
+  | Done _ | Failed _ -> start item
   | Pending { stage; dependents } as old ->
     if
       not
         (Atomic.Loc.compare_and_set [%atomic.loc source.state] old
-           (Pending { stage; dependents = cell :: dependents }))
-    then add_dependent source cell
+           (Pending { stage; dependents = item :: dependents }))
+    then add_dependent source item
 
 (** Finishes [cell], unless it has finished already (as a promise that is
     resolved twice has), and starts the tasks that depend on it. *)
@@ -556,19 +757,23 @@ and finish (cell : cell) (final : state) =
       wake_waiters ();
       let canceled = Atomic.Loc.get [%atomic.loc cell.canceled] in
       List.iter
-        (fun dependent ->
-          if canceled then Atomic.Loc.set [%atomic.loc dependent.canceled] true;
-          start dependent)
+        (fun item ->
+          (match item with
+          | Start dependent ->
+            if canceled
+            then Atomic.Loc.set [%atomic.loc dependent.canceled] true
+          | Resume _ -> ());
+          start item)
         (List.rev dependents))
     else finish cell final
 
 (* Waiting for tasks *)
 
-(** A worker is about to sleep inside a task: the pool may run another task in
-    its place, on a new worker if need be. Lean makes a thread for that without
-    limit. Here, when there are no more domains to be had, the worker is given
-    the task to run itself instead of sleeping, and is not counted as blocked.
-*)
+(** A worker is about to sleep inside a task that does not run in a fiber: the
+    pool may run another task in its place, on a new worker if need be. Lean
+    makes a thread for that without limit. Here, when there are no more
+    domains to be had, the worker is given something to run in a fiber
+    instead of sleeping, and is not counted as blocked. *)
 let worker_blocks () =
   let action =
     update (fun s ->
@@ -582,13 +787,13 @@ let worker_blocks () =
         else if needs_help blocked
         then
           match pop_first s.queues with
-          | Some (cell, queues) ->
-            { s with queues; queued = s.queued - 1 }, `Run cell
+          | Some (item, queues) ->
+            { s with queues; queued = s.queued - 1 }, `Run item
           | None -> blocked, `Sleep
         else blocked, `Sleep)
   in
   match action with
-  | `Run cell -> Some cell
+  | `Run item -> Some item
   | `Wake ->
     wake_worker ();
     settled ();
@@ -603,14 +808,15 @@ let worker_blocks () =
 
 let worker_resumes () = update (fun s -> { s with blocked = s.blocked - 1 }, ())
 
-(** A worker waits, inside a task, for [finished ()]. *)
+(** A worker sleeps, inside a task, until [finished ()]. What it runs meanwhile
+    leaves its stack on finishing or on waiting, whichever comes first. *)
 let rec worker_waits finished =
   drain_dropped ();
   if not (finished ())
   then
     match worker_blocks () with
-    | Some cell ->
-      run cell;
+    | Some item ->
+      run_item item ~fiber:true;
       worker_waits finished
     | None ->
       sleep_until (fun () ->
@@ -643,9 +849,21 @@ let rec outside_waits finished =
           || has_dropped ());
       outside_waits finished))
 
-(** Sleeps until [finished ()]; some task has to finish for that. Without a pool
-    only the dropping of a promise can make one finish. *)
-let wait_until finished =
+(** The domain sleeps until [finished ()]. *)
+let sleeps finished =
+  if Atomic.Loc.get [%atomic.loc (context ()).in_pool]
+  then worker_waits finished
+  else (
+    Atomic.incr outside_waiting;
+    outside_waits finished;
+    Atomic.decr outside_waiting)
+
+(** Waits until one of [cells] has finished. Without a pool only the dropping
+    of a promise can make one finish. A task in a fiber is suspended, unless
+    what waits was called from C, which no effect can cross: the domain sleeps
+    then, as it does for a task that runs on its stack. *)
+let rec wait_for (cells : cell list) =
+  let finished () = List.exists finished cells in
   drain_dropped ();
   if not (finished ())
   then
@@ -655,12 +873,12 @@ let wait_until finished =
       drain_dropped ();
       if not (finished ())
       then failwith "Lean runtime: waiting for a task that nothing can finish")
-    else if Atomic.Loc.get [%atomic.loc (context ()).in_pool]
-    then worker_waits finished
-    else (
-      Atomic.incr outside_waiting;
-      outside_waits finished;
-      Atomic.decr outside_waiting)
+    else if Atomic.Loc.get [%atomic.loc (context ()).in_fiber]
+    then (
+      match perform (Suspend cells) with
+      | () -> wait_for cells
+      | exception Effect.Unhandled (Suspend _) -> sleeps finished)
+    else sleeps finished
 
 (** Waits for [cell] to finish, running it here if nothing has started it. *)
 let rec wait cell =
@@ -669,8 +887,7 @@ let rec wait cell =
   | Pending { stage = Waiting job; _ } when ready job ->
     run cell;
     wait cell
-  | Pending { stage = Waiting _ | Running | Promised; _ } ->
-    wait_until (fun () -> finished cell)
+  | Pending { stage = Waiting _ | Running | Promised; _ } -> wait_for [cell]
 
 let get (cell : 'a t) : 'a =
   match Atomic.Loc.get [%atomic.loc cell.state] with
@@ -686,7 +903,7 @@ let shared (task : 'a t) : cell =
 
 let spawn_job job ~priority : cell =
   let cell = new_cell (Waiting job) ~priority in
-  start cell;
+  start (Start cell);
   cell
 
 let failed_here exn : cell =
@@ -715,7 +932,7 @@ let spawn (f : unit -> 'a) ~priority : 'a t =
 let after (source : cell) job ~priority ~sync : cell =
   let priority = if sync then synchronous else priority in
   let cell = new_cell (Waiting job) ~priority in
-  add_dependent source cell;
+  add_dependent source (Start cell);
   cell
 
 let[@inline] immediate source ~sync = (sync || serial ()) && finished source
@@ -760,8 +977,8 @@ let bind_io (source : 'a t) (f : 'a -> unit -> 'b t) ~priority ~sync : 'b t =
     be. *)
 let wait_any (tasks : 'a t list) : 'a =
   let first () = List.find_opt finished tasks in
-  if Option.is_none (first ())
-  then wait_until (fun () -> Option.is_some (first ()));
+  if Option.is_none (first ()) && not (List.is_empty tasks)
+  then wait_for tasks;
   match first () with
   | Some cell -> Obj.obj (result cell)
   | None -> failwith "Lean runtime: IO.waitAny of no tasks"

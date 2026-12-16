@@ -390,33 +390,44 @@ let input_stream channel =
   }
 
 (* The standard streams belong to the domain, as in Lean they belong to the
-   thread: replacing one does not affect the tasks that other domains run.
-   A stream is kept as a [Lean_share.t] that only its domain ever sees, and
-   is made when the domain first asks for it. *)
-type stream_slot : value mod portable contended =
-  { mutable stream : Lean_share.t option [@atomic] }
+   thread, and to the task of the pool that the domain runs (see [Lean_task]):
+   replacing one does not affect the tasks that other domains run, and it
+   follows a task that goes on in another domain. A stream is kept as a
+   [Lean_share.t] that nothing else ever sees, and is made when it is first
+   asked for. *)
+type stream_key =
+  | Stdin
+  | Stdout
+  | Stderr
 
-type stream_key = stream_slot Domain.Safe.DLS.key
+let stdin_stream = Stdin
 
-let stream_key () : stream_key =
-  Domain.Safe.DLS.new_key (fun () -> { stream = None })
+let stdout_stream = Stdout
 
-let stdin_stream = stream_key ()
+let stderr_stream = Stderr
 
-let stdout_stream = stream_key ()
-
-let stderr_stream = stream_key ()
-
-let[@inline] local_stream (stream : stream) =
-  Some (Lean_share.local (Obj.repr stream))
+let replaced (key : stream_key) (stream : stream) =
+  let stream = Some (Lean_share.local (Obj.repr stream)) in
+  let streams = Lean_task.streams () in
+  Lean_task.set_streams
+    (match key with
+    | Stdin -> { streams with input = stream }
+    | Stdout -> { streams with output = stream }
+    | Stderr -> { streams with error = stream })
 
 let current (key : stream_key) (default : unit -> stream) : stream =
-  let slot = Domain.Safe.DLS.get key in
-  match Atomic.Loc.get [%atomic.loc slot.stream] with
+  let streams = Lean_task.streams () in
+  let stream =
+    match key with
+    | Stdin -> streams.input
+    | Stdout -> streams.output
+    | Stderr -> streams.error
+  in
+  match stream with
   | Some stream -> Obj.obj (Lean_share.get stream)
   | None ->
     let stream = default () in
-    Atomic.Loc.set [%atomic.loc slot.stream] (local_stream stream);
+    replaced key stream;
     stream
 
 let default_stdin () = input_stream In_channel.stdin
@@ -433,8 +444,7 @@ let lean_get_stderr () = current stderr_stream default_stderr
 
 let set (key : stream_key) default (stream : stream) : stream =
   let old = current key default in
-  let slot = Domain.Safe.DLS.get key in
-  Atomic.Loc.set [%atomic.loc slot.stream] (local_stream stream);
+  replaced key stream;
   old
 
 let lean_get_set_stdin stream = set stdin_stream default_stdin stream

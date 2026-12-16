@@ -33,6 +33,8 @@
     that [take] followed by [put], which is how Lean implements [modify], is
     atomic. Whatever is written to a shared reference is shared first. *)
 
+[@@@alert "-unstable"]
+
 type t =
   { mutable mark : Lean_mark.t;
         (** The first field, where [Lean_share] looks for it. *)
@@ -44,6 +46,21 @@ let taken = Obj.repr Lean_mark.nothing
 
 let[@inline] is_shared t = t.mark == Lean_mark.ref_shared
 
+type _ Effect.t +=
+  | Yield : unit Effect.t
+        (** Performed by a task of the pool ([Lean_task]) that waits for what
+            another task is doing, with no way to be told when it is done: the
+            other task may itself be waiting for its turn in the pool. *)
+
+(** Waits a little for another task, the more the longer it has waited. *)
+let pause spins =
+  if spins < 1000
+  then Domain.cpu_relax ()
+  else
+    match (Effect.perform [@alert "-unsafe_effects"]) Yield with
+    | () -> ()
+    | exception Effect.Unhandled Yield -> Unix.sleepf 0.000_05
+
 let make value = { mark = Lean_mark.ref_local; value }
 
 let rec get_shared t spins =
@@ -51,7 +68,7 @@ let rec get_shared t spins =
   if value != taken
   then value
   else (
-    Lean_share.pause spins;
+    pause spins;
     get_shared t (spins + 1))
 
 let rec take_shared t spins =
@@ -59,7 +76,7 @@ let rec take_shared t spins =
   if value != taken
   then value
   else (
-    Lean_share.pause spins;
+    pause spins;
     take_shared t (spins + 1))
 
 let rec swap_shared t value spins =
@@ -67,7 +84,7 @@ let rec swap_shared t value spins =
   if old != taken && Atomic.Loc.compare_and_set [%atomic.loc t.value] old value
   then old
   else (
-    Lean_share.pause spins;
+    pause spins;
     swap_shared t value (spins + 1))
 
 let[@inline] get t =
