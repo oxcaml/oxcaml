@@ -118,8 +118,62 @@ END
     $ocamlopt $flags -c -o multi.cmx Multia.lean Multib.lean
 }
 
+# The order of the units in the archive of Lean's libraries, which is the
+# order in which they are initialised, depends only on which units there are:
+# every unit comes after those it depends on, and making the archive again
+# from a record of the units in another order gives the same archive order.
+check_archive_order() {
+  local unit import
+  echo 'def probe : Nat := 1' > Orderprobe.lean
+  compile -c Orderprobe.lean || return 1
+  ar t ../_lean/lean_lib.a | grep '\.o$' | sed 's/\.o$//' > archive.first
+  while read -r unit; do
+    for import in $(sed 's/\./__/g' "../_lean/$unit.deps"); do
+      # Unit names start with a capital letter.
+      import=$(echo "$import" | cut -c1 | tr a-z A-Z)$(echo "$import" | cut -c2-)
+      if ! sed "/^$unit\$/q" archive.first | grep -q "^$import\$"; then
+        echo "  $unit is archived before $import, which it depends on"
+        return 1
+      fi
+    done
+  done < archive.first
+  sort -r ../_lean/LIBRARY > LIBRARY.reversed
+  mv ../_lean/lean_lib.a lean_lib.first.a
+  mv LIBRARY.reversed ../_lean/LIBRARY
+  compile -c Orderprobe.lean || return 1
+  ar t ../_lean/lean_lib.a | grep '\.o$' | sed 's/\.o$//' > archive.second
+  if ! cmp -s archive.first archive.second; then
+    echo "  the archive order changed; compare $PWD/archive.first and" \
+      "$PWD/archive.second"
+    return 1
+  fi
+}
+
+# A module imported only for what its initialiser does has to be linked, and
+# is initialised before the module that imports it.
+check_imported_initialisers() {
+  echo 'initialize seen : IO.Ref (List String) ← IO.mkRef []' > Seen.lean
+  printf 'import Seen\ninitialize seen.modify ("one" :: ·)\n' > Seenone.lean
+  cat > Seenmain.lean <<END
+import Seen
+import Seenone
+def main : IO Unit := do IO.println (← seen.get)
+END
+  compile -c Seen.lean || return 1
+  compile -c Seenone.lean || return 1
+  compile -c Seenmain.lean || return 1
+  compile $libs Seen.cmx Seenone.cmx Seenmain.cmx -o seen.exe || return 1
+  if [ "$(./seen.exe)" != "[one]" ]; then
+    echo "  seen.exe prints something else than [one]"
+    return 1
+  fi
+  fails_with "No implementations provided" \
+    $ocamlopt $flags $libs Seen.cmx Seenmain.cmx -o seen.exe
+}
+
 failed=0
-for check in stale_interface several_inputs; do
+for check in stale_interface several_inputs archive_order \
+    imported_initialisers; do
   if "check_$check"; then
     echo "PASS $check"
   else

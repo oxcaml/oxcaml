@@ -143,22 +143,45 @@ let add_include_directory path =
     let dir : Clflags.include_dir = { path; cmx_guaranteed = false } in
     Clflags.include_dirs := dir :: !Clflags.include_dirs
 
-(** Adds to the library units recorded in [dir] those of [order] that are new,
-    and returns all of them, each after the units that it depends on. *)
+let unit_of_module name =
+  String.capitalize_ascii (String.concat "__" (String.split_on_char '.' name))
+
+(** The units that a unit depends on, as the exporter recorded them: first those
+    of the modules with initialisers that Lean initialises before the unit's
+    module, in the order of its imports, then the others that it refers to. *)
+let dependencies ~dir unit =
+  List.filter_map
+    (fun name ->
+      if String.equal name "" then None else Some (unit_of_module name))
+    (read_lines (dir / (unit ^ ".deps")))
+
+(** The order in which the given units are archived, and so initialised: each
+    after those among them that it depends on. It is a function of the set of
+    units and of their dependencies only, not of the order in which they were
+    compiled: the units are taken in alphabetical order, each preceded by its
+    dependencies in the order of {!dependencies}. *)
+let archive_order ~dir units =
+  let units = List.sort_uniq String.compare units in
+  let archived = Hashtbl.create 64 in
+  List.iter (fun unit -> Hashtbl.replace archived unit false) units;
+  let rec visit order unit =
+    match Hashtbl.find_opt archived unit with
+    | None | Some true -> order
+    | Some false ->
+        Hashtbl.replace archived unit true;
+        unit :: List.fold_left visit order (dependencies ~dir unit)
+  in
+  List.rev (List.fold_left visit [] units)
+
+(** Adds to the library units recorded in [dir] those of [units] that are new.
+    Returns all of them, and whether the record changed. *)
 let record_library_units ~dir units =
   let file = dir / "LIBRARY" in
   let recorded = read_lines file in
-  let fresh =
-    List.filter
-      (fun unit -> not (List.exists (String.equal unit) recorded))
-      units
-  in
-  match fresh with
-  | [] -> (recorded, false)
-  | _ :: _ ->
-      let all = recorded @ fresh in
-      write_lines file all;
-      (all, true)
+  let all = List.sort_uniq String.compare (recorded @ units) in
+  let changed = not (List.equal String.equal recorded all) in
+  if changed then write_lines file all;
+  (all, changed)
 
 (** Whether the unit has initialisers of its own to run. Lean runs those of
     every module that a program imports, so such a unit has to be linked even
@@ -172,9 +195,6 @@ let has_initialisers lcnf =
 (* Marks a unit of [dir] as made from a module of the user, not of Lean's
    libraries; once compiled, it holds the digest of the unit's object file. *)
 let user_marker ~dir unit = dir / (unit ^ ".user")
-
-let unit_of_module name =
-  String.capitalize_ascii (String.concat "__" (String.split_on_char '.' name))
 
 (* The units that Lean initialises before [unit] and that have initialisers
    of their own: a program with [unit] has to be linked with them, whether or
@@ -264,10 +284,15 @@ let compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file =
     library_units;
   let all_library_units, changed = record_library_units ~dir library_units in
   let archive = dir / ("lean_lib" ^ lib_ext) in
-  if changed || not (Sys.file_exists archive) then
+  if changed || not (Sys.file_exists archive) then (
+    (* The archiver finds its inputs through the load path, which has not been
+       set up if nothing was compiled above. *)
+    Compmisc.init_path ();
     create_archive
-      (List.map (fun unit -> (dir / unit) ^ obj_ext) all_library_units)
-      archive;
+      (List.map
+         (fun unit -> (dir / unit) ^ obj_ext)
+         (archive_order ~dir all_library_units))
+      archive);
   let output_prefix = Compenv.output_prefix (root / (unit ^ ".lean")) in
   compile_unit ~output_prefix unit;
   let object_file = output_prefix ^ obj_ext in

@@ -159,6 +159,14 @@ deeply recursive programs are 2 to 5 times slower, some much more.
   allocates, and each access goes through an indirection.
 - **The first build is slow**: a minute or two to compile the modules of
   Lean's library that a program uses.
+- **Initialisation order.** Lean modules are initialised in the order in
+  which their units are linked, as OxCaml units are: the modules of Lean's
+  libraries first, in a fixed order, then yours in the order of the command
+  line. A module always comes after the modules it imports that it refers to
+  or that have `initialize` declarations. Lean itself initialises the imports
+  of each module in the order in which they are written, so two modules
+  neither of which imports the other may be initialised here in the other
+  order than under Lean.
 - **Lean packages with C code** (`@[extern]` to C written against `lean.h`)
   do not work: Lean objects here are OxCaml values, not Lean's C objects.
 - **Not available**: Lean's elaborator, kernel and interpreter (so no
