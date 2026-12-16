@@ -407,6 +407,20 @@ let walk
       let name = shallow_name_of_expr expr in
       add_obligation ~context name expr semantic_type
       |> ignore
+    | Switch
+        { scrutinee
+        ; cases
+        ; failaction
+        ; _
+        } ->
+      visit_expr ~context scrutinee;
+      let context =
+        visit_cases_and_accumulate_what_didn't_match
+          ~scrutinee
+          ~context
+          cases
+      in
+      Option.iter (visit_expr ~context) failaction
     (* Then, a bunch of expressions that do nothing: *)
     | Arbitrary
     | In_context _
@@ -421,6 +435,26 @@ let walk
     | other ->
       let serialized = Serialize.expr other |> Json.to_string_pretty in
       raise (Error.Message ("Cannot yet focus within " ^ serialized))
+    end
+  and visit_cases_and_accumulate_what_didn't_match
+      ~(scrutinee : Model.Expr.t)
+      ~(context : context)
+      : Model.Expr.switch_case list -> context = begin function
+    | [] -> context
+    | { pattern; body_if_matched } :: subsequent_cases ->
+      visit_expr
+        ~context:(
+          extend_context
+            ~context
+            (fun () -> Matched { scrutinee; pattern }))
+        body_if_matched;
+      visit_cases_and_accumulate_what_didn't_match
+        ~scrutinee
+        ~context:(
+          extend_context
+            ~context
+            (fun () -> Didn't_match { scrutinee; pattern }))
+        subsequent_cases
     end
   in
   if !its_all_one_big_unsafe_operation

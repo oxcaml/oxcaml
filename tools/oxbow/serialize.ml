@@ -801,9 +801,21 @@ let precondition : Model.Focus.precondition -> Json.t = function
       ; "definition", expr definition
       ]
     |> tag "bind"
+  | Didn't_match { pattern = p; scrutinee } ->
+    Json.Object
+      [ "pattern", pattern p
+      ; "scrutinee", expr scrutinee
+      ]
+    |> tag "didn'tMatch"
   | Evaluated_to { expr = e; value = v } ->
     Json.Object [ "expr", expr e; "value", value v ]
     |> tag "evaluatedTo"
+  | Matched { pattern = p; scrutinee } ->
+    Json.Object
+      [ "pattern", pattern p
+      ; "scrutinee", expr scrutinee
+      ]
+    |> tag "match"
 
 let obligation : Model.Focus.obligation -> Json.t = function
   | Semantic_type_obligation { expr = e; semantic_type } ->

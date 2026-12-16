@@ -746,9 +746,17 @@ module Focus = struct
         ; ident : Ident.t
         ; semantic_type : Type.t
         }
+    | Didn't_match of
+        { pattern : Expr.switch_pattern
+        ; scrutinee : Expr.t
+        }
     | Evaluated_to of
         { expr : Expr.t
         ; value : Value.t
+        }
+    | Matched of
+        { pattern : Expr.switch_pattern
+        ; scrutinee : Expr.t
         }
 
   type obligation =
