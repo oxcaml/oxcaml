@@ -187,6 +187,7 @@ module Ty = struct
     | Bool
     | String
     | Arrow of t * t
+    | Unit_u
 
   and record =
     { id : int; (* Unique record ID. *)
@@ -218,11 +219,11 @@ module Ty = struct
     | Record l, Record r -> l.id = r.id && Bool.equal l.unboxed r.unboxed
     | Variant l, Variant r -> Int.equal l.variant_id r.variant_id
     | Or_null l, Or_null r -> equal l r
-    | Bool, Bool | String, String -> true
+    | Bool, Bool | String, String | Unit_u, Unit_u -> true
     | Arrow (l, l_result), Arrow (r, r_result) ->
       equal l r && equal l_result r_result
     | ( ( Number _ | Array _ | Unboxed_tuple _ | Record _ | Variant _
-        | Or_null _ | Bool | String | Arrow _ ),
+        | Or_null _ | Bool | String | Arrow _ | Unit_u ),
         _ ) ->
       false
 
@@ -234,7 +235,7 @@ module Ty = struct
       let params, result = uncurry result in
       param :: params, result
     | ( Number _ | Array _ | Unboxed_tuple _ | Record _ | Variant _ | Or_null _
-      | Bool | String ) as ty ->
+      | Bool | String | Unit_u ) as ty ->
       [], ty
 
   let variant_name variant = Format.sprintf "variant_%d" variant.variant_id
@@ -265,6 +266,7 @@ module Ty = struct
     | String -> Ast_helper.Typ.constr (lid "string") []
     | Arrow (param, result) ->
       Ast_helper.Typ.arrow Nolabel (to_code param) (to_code result) [] []
+    | Unit_u -> Ast_helper.Typ.constr (lid "unit#") []
 end
 
 module Sum = struct
@@ -530,7 +532,7 @@ module Un_op = struct
       else numeric @ [Bit_not]
     | Bool -> [Not]
     | String | Array _ | Unboxed_tuple _ | Record _ | Variant _ | Or_null _
-    | Arrow _ ->
+    | Arrow _ | Unit_u ->
       Misc.fatal_errorf "Un_op.ops_for_ty: expected a numeric or boolean type"
 
   let to_code ty unop ~arg =
@@ -539,7 +541,7 @@ module Un_op = struct
       | Ty.Number nty -> NumberTy.to_module nty
       | Ty.Bool -> "Bool"
       | Ty.String | Ty.Array _ | Ty.Unboxed_tuple _ | Ty.Record _ | Ty.Variant _
-      | Ty.Or_null _ | Ty.Arrow _ ->
+      | Ty.Or_null _ | Ty.Arrow _ | Ty.Unit_u ->
         Misc.fatal_errorf "Un_op.to_code: expected a numeric or boolean type"
     in
     let name =
@@ -613,7 +615,7 @@ module Bin_op = struct
       then floating_point_binops
       else integral_binops
     | Bool | String | Array _ | Unboxed_tuple _ | Record _ | Variant _
-    | Or_null _ | Arrow _ ->
+    | Or_null _ | Arrow _ | Unit_u ->
       Misc.fatal_errorf "Bin_op.numeric_ops_for_ty: expected a numeric type"
 
   let compare_ops_for_ty (ty : Ty.t) =
@@ -623,7 +625,8 @@ module Bin_op = struct
       then [Compare]
       else [Compare; Unsigned_compare]
     | Bool | String -> [Compare]
-    | Array _ | Unboxed_tuple _ | Record _ | Variant _ | Or_null _ | Arrow _ ->
+    | Array _ | Unboxed_tuple _ | Record _ | Variant _ | Or_null _ | Arrow _
+    | Unit_u ->
       Misc.fatal_errorf "Bin_op.compare_ops_for_ty: expected a scalar type"
 
   let to_code ty binop ~lhs ~rhs =
@@ -633,7 +636,7 @@ module Bin_op = struct
       | Ty.Bool -> "Bool"
       | Ty.String -> "String"
       | Ty.Array _ | Ty.Unboxed_tuple _ | Ty.Record _ | Ty.Variant _
-      | Ty.Or_null _ | Ty.Arrow _ ->
+      | Ty.Or_null _ | Ty.Arrow _ | Ty.Unit_u ->
         Misc.fatal_errorf "Bin_op.to_code: unexpected aggregate"
     in
     let call name = apply (qualified_ident module_name name) [lhs; rhs] in
@@ -731,6 +734,7 @@ module Expr = struct
         }
     | Bool_const of bool
     | String_const of string
+    | Unit_u_const
     | String_length of t
     | Bounded_string_concat of
         { lhs : t;
@@ -814,6 +818,7 @@ module Expr = struct
         }
     | Let_rec of
         { functions : (Name.t * t) list;
+          global : bool;
           body : t
         }
     | Perform of
@@ -904,6 +909,7 @@ module Expr = struct
     | Const { number; unboxed } -> Number.to_code ~unboxed number
     | Bool_const b -> Ast_helper.Exp.construct (lid (Bool.to_string b)) None
     | String_const s -> Ast_helper.Exp.constant (Ast_helper.Const.string s)
+    | Unit_u_const -> Ast_helper.Exp.unboxed_unit ()
     | String_length expr ->
       apply (qualified_ident "String" "length") [to_code expr]
     | Bounded_string_concat { lhs; rhs; result_name; max_length } ->
@@ -1020,12 +1026,13 @@ module Expr = struct
     | Apply { func; args } ->
       if List.is_empty args then Misc.fatal_errorf "Apply: no arguments";
       apply (to_code func) (List.map to_code args)
-    | Let_rec { functions; body } ->
+    | Let_rec { functions; global; body } ->
       if List.is_empty functions then Misc.fatal_errorf "Let_rec: no functions";
+      let modes = if global then [loc (Parsetree.Pmode "global")] else [] in
       let binding (name, lambda) =
         match lambda with
         | Lambda _ ->
-          Ast_helper.Vb.mk
+          Ast_helper.Vb.mk ~modes
             (Ast_helper.Pat.var (loc (Name.to_string name)))
             (to_code lambda)
         | _ -> Misc.fatal_errorf "Let_rec: expected a function"

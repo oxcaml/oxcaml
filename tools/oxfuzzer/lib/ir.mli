@@ -81,6 +81,7 @@ module Ty : sig
     | Bool
     | String
     | Arrow of t * t
+    | Unit_u
 
   and record =
     { id : int;
@@ -288,6 +289,7 @@ module Expr : sig
         }
     | Bool_const of bool
     | String_const of string
+    | Unit_u_const
     | String_length of t
     | Bounded_string_concat of
         { lhs : t;
@@ -373,6 +375,7 @@ module Expr : sig
     | Let_rec of
         { functions : (Name.t * t) list;
               (** Each function must be a [Lambda]. *)
+          global : bool;  (** Whether the closures are annotated as global. *)
           body : t
         }  (** Local mutually recursive functions. *)
     | Perform of
