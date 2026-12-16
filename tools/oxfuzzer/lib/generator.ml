@@ -606,8 +606,11 @@ let gen_array_index st (env : Env.t) size =
     let { Loop_variable.name; lower_bound; upper_bound } =
       random_element st variables
     in
+    (* For a variable close to [min_int] or [max_int], the offset overflows, and
+       so does adding it to the variable. *)
     let offset =
-      random_int_in_range st ~min:(-lower_bound) ~max:(size - 1 - upper_bound)
+      random_int_in_range st ~min:0 ~max:(size - 1 - (upper_bound - lower_bound))
+      - lower_bound
     in
     if offset = 0
     then Expr.Read (Place.Variable name)
@@ -2068,17 +2071,37 @@ and gen_fun_body (st : State.t) (env : Env.t) depth =
             (* We iterate 1-3 times, more iterations have diminishing returns of
                bugs found vs CPU time. *)
             let times = 1 + Random.State.int st.random_state 3 in
+            let for_loop =
+              st.swarm.for_loops
+              && with_probability st ~probability:Config.for_loop_probability
+            in
             (* Apply [i -> scale * i + offset] to [times; ...; 1], giving a
                stride of [-scale]. *)
             let scale =
-              random_int_in_range st ~min:1 ~max:Config.max_loop_stride
+              if for_loop
+              then 1
+              else random_int_in_range st ~min:1 ~max:Config.max_loop_stride
             in
             let scale =
               if Random.State.bool st.random_state then scale else -scale
             in
             let offset =
-              random_int_in_range st ~min:(-Config.max_loop_offset)
-                ~max:Config.max_loop_offset
+              (* The variable of a [for] loop can reach [max_int] and [min_int],
+                 as the loop does not increment it past its bound. *)
+              if
+                for_loop
+                && with_probability st
+                     ~probability:Config.extreme_loop_bound_probability
+              then
+                let first, last =
+                  if Random.State.bool st.random_state
+                  then min_int, min_int + times - 1
+                  else max_int - times + 1, max_int
+                in
+                if scale > 0 then first - scale else last - scale
+              else
+                random_int_in_range st ~min:(-Config.max_loop_offset)
+                  ~max:Config.max_loop_offset
             in
             let initial_value = (scale * times) + offset in
             let bound_value = scale + offset in
@@ -2104,6 +2127,7 @@ and gen_fun_body (st : State.t) (env : Env.t) depth =
                      Expr.Const
                        { number = Number.Int bound_value; unboxed = false };
                    stride = -scale;
+                   for_loop;
                    body = inner
                  }))
       in
