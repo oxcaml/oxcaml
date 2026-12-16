@@ -1695,7 +1695,7 @@ let lean_runtime_forget (_ : 'a) = ()
 
 let lean_runtime_hold (_ : 'a) = ()
 
-let lean_runtime_release_free_memory () = ()
+let lean_runtime_release_free_memory () = Gc.compact ()
 
 let lean_internal_is_stage0 () = of_bool false
 

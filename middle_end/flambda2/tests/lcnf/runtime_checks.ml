@@ -326,6 +326,17 @@ let check_identity () =
   done;
   check_addresses "in the end" objects addresses
 
+(* [Runtime.releaseFreeMemory] compacts the heap, which moves what is there. *)
+let check_release () =
+  let old = sparse 3000 in
+  let addresses = Array.map address old in
+  let before = (Gc.quick_stat ()).compactions in
+  R.lean_runtime_release_free_memory ();
+  check
+    ((Gc.quick_stat ()).compactions > before)
+    "releasing free memory did not compact";
+  check_addresses "when free memory was released" old addresses
+
 (* Raw substrings: positions that are not character boundaries, beyond the end,
    inverted or too big for a word. The expected results are those of Lean's
    definitions in [Init/Data/String/Substring.lean]. *)
@@ -837,4 +848,5 @@ let () =
   check_copy ();
   check_share ();
   check_identity ();
+  check_release ();
   check_frequent_compaction ()

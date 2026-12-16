@@ -29,8 +29,8 @@ What is not supported at all (the elaborator, C code written against
 - **Exclusivity.** `isExclusiveUnsafe` is false for every object; Lean
   answers whether the reference count is one. `dbgTraceIfShared` never
   prints. The `LEAN_ABORT_ON_NONLINEAR` checks do not exist.
-- **`Runtime.forget`, `hold` and `releaseFreeMemory`** do nothing.
-  `markMultiThreaded` and `markPersistent` both mark the value as shared.
+- **`Runtime.forget` and `hold`** do nothing. `markMultiThreaded` and
+  `markPersistent` both mark the value as shared.
 
 ## Object identity
 
