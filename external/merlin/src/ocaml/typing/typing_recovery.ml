@@ -32,9 +32,10 @@ let monitor_errors () =
   !ref_monitor_errors
 
 let log_or_raise exn =
-  !ref_monitor_errors := true;
   match !ref_errors with
-  | Some (l, _) -> l := exn :: !l
+  | Some (l, _) ->
+      !ref_monitor_errors := true;
+      l := exn :: !l
   | None -> raise exn
 
 let log_and_raise exn =
