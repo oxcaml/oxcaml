@@ -1,0 +1,123 @@
+(******************************************************************************
+ *                                  OxCaml                                    *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                               MIT License                                  *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Permission is hereby granted, free of charge, to any person obtaining a    *
+ * copy of this software and associated documentation files (the "Software"), *
+ * to deal in the Software without restriction, including without limitation  *
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,   *
+ * and/or sell copies of the Software, and to permit persons to whom the      *
+ * Software is furnished to do so, subject to the following conditions:       *
+ *                                                                            *
+ * The above copyright notice and this permission notice shall be included    *
+ * in all copies or substantial portions of the Software.                     *
+ *                                                                            *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR *
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,   *
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL    *
+ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER *
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING    *
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
+ * DEALINGS IN THE SOFTWARE.                                                  *
+ ******************************************************************************)
+
+(** What is known throughout the translation of a unit: its declarations and
+    those it refers to, the constructors of the inductive types, and what the
+    translation has come across so far. *)
+
+type global =
+  | Function of
+      { decl : Lcnf.decl;
+        code_id : Code_id.t;
+        function_slot : Function_slot.t;
+        closure_symbol : Symbol.t
+      }
+  | Constant of
+      { decl : Lcnf.decl;
+        symbol : Symbol.t
+      }  (** A constant of this unit or of another one. *)
+  | Imported of
+      { decl : Lcnf.decl;
+        closure_symbol : Symbol.t
+      }  (** A function compiled from another Lean module. *)
+  | Runtime of
+      { decl : Lcnf.decl;
+        field : int
+      }
+      (** A function of the Lean runtime implemented in OxCaml: a field of the
+          [Lean_runtime] module. *)
+  | External of
+      { decl : Lcnf.decl;
+        symbol : Symbol.t
+      }  (** A C function. *)
+  | Missing_extern of
+      { decl : Lcnf.decl;
+        c_name : string
+      }
+      (** A function that the Lean runtime lacks, under
+          [-lean-stub-missing-externs]: calling it fails. *)
+  | Missing_declaration
+      (** A declaration that the exporter found no code for: calling it fails.
+      *)
+  | Unsupported_global of string
+
+type t = private
+  { machine_width : Target_system.Machine_width.t;
+    compilation_unit : Compilation_unit.t;
+    globals : global Misc.Stdlib.String.Map.t;
+    inductives : Lcnf_ctor.t list Misc.Stdlib.String.Map.t;
+        (** The constructors of the inductive types, by name of the type. *)
+    constructors : Lcnf_ctor.t Misc.Stdlib.String.Map.t;
+        (** By name of the constructor. *)
+    mutable strings : Symbol.t Misc.Stdlib.String.Map.t;
+        (** The symbols of the string literals, by contents. *)
+    mutable string_count : int;
+    mutable unsupported : string list;  (** Last first, without duplicates. *)
+    mutable unsupported_set : Misc.Stdlib.String.Set.t;
+    mutable runtime_used : bool
+  }
+
+val create :
+  machine_width:Target_system.Machine_width.t ->
+  compilation_unit:Compilation_unit.t ->
+  Lcnf.t ->
+  t
+
+val find_global : t -> string -> global option
+
+(** The global of a declaration of the unit's file. *)
+val global_of_decl : t -> Lcnf.decl -> global
+
+val find_ctor : t -> string -> Lcnf_ctor.t option
+
+(** All constructors of a type that is in the table of inductive types. *)
+val find_inductive : t -> string -> Lcnf_ctor.t list option
+
+(** As {!find_inductive}, with no constructors if the type is not in the table.
+*)
+val ctors_of_type : t -> string -> Lcnf_ctor.t list
+
+val target_int : t -> int -> Target_ocaml_int.t
+
+val tagged_int : t -> int -> Simple.t
+
+(** The symbol of a string literal, which {!strings} will then include. *)
+val string_symbol : t -> string -> Symbol.t
+
+(** The string literals met so far, with their symbols. *)
+val strings : t -> (string * Symbol.t) list
+
+(** Notes that the unit has code that cannot be translated, for the reason
+    given. *)
+val record_unsupported : t -> string -> unit
+
+(** The reasons recorded, first first. *)
+val unsupported : t -> string list
+
+(** Notes that the unit refers to the [Lean_runtime] module. *)
+val record_runtime_use : t -> unit

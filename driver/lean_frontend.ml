@@ -1,0 +1,269 @@
+(******************************************************************************
+ *                                  OxCaml                                    *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                               MIT License                                  *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Permission is hereby granted, free of charge, to any person obtaining a    *
+ * copy of this software and associated documentation files (the "Software"), *
+ * to deal in the Software without restriction, including without limitation  *
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,   *
+ * and/or sell copies of the Software, and to permit persons to whom the      *
+ * Software is furnished to do so, subject to the following conditions:       *
+ *                                                                            *
+ * The above copyright notice and this permission notice shall be included    *
+ * in all copies or substantial portions of the Software.                     *
+ *                                                                            *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR *
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,   *
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL    *
+ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER *
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING    *
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
+ * DEALINGS IN THE SOFTWARE.                                                  *
+ ******************************************************************************)
+
+let fatal fmt =
+  Printf.ksprintf
+    (fun msg ->
+      prerr_endline msg;
+      raise (Compenv.Exit_with_status 2))
+    fmt
+
+let run command = if Ccomp.command command <> 0 then fatal "%s: failed" command
+let ( / ) = Filename.concat
+let quote = Filename.quote
+
+let read_lines file =
+  if Sys.file_exists file then
+    In_channel.with_open_text file In_channel.input_lines
+  else []
+
+let write_lines file lines =
+  Out_channel.with_open_text file (fun out ->
+      List.iter
+        (fun line ->
+          Out_channel.output_string out line;
+          Out_channel.output_char out '\n')
+        lines)
+
+let rec make_directory dir =
+  if not (Sys.file_exists dir) then (
+    make_directory (Filename.dirname dir);
+    Sys.mkdir dir 0o777)
+
+(** The components of the Lean module that [file] defines: its path below
+    [root], which is by default the directory that holds it. *)
+let rec without_current_directory path =
+  match String.starts_with ~prefix:"./" path with
+  | true ->
+      without_current_directory (String.sub path 2 (String.length path - 2))
+  | false -> path
+
+let module_components file =
+  let base = Filename.remove_extension (Filename.basename file) in
+  match !Oxcaml_flags.lean_root with
+  | None -> (Filename.dirname file, [ base ])
+  | Some root ->
+      let file = without_current_directory file in
+      let prefix =
+        match without_current_directory root with
+        | "" | "." -> ""
+        | root -> if String.ends_with ~suffix:"/" root then root else root ^ "/"
+      in
+      if not (String.starts_with ~prefix file) then
+        fatal "%s is not below the Lean root directory %s" file root;
+      let below =
+        String.sub file (String.length prefix)
+          (String.length file - String.length prefix)
+      in
+      ( root,
+        String.split_on_char '/' (Filename.remove_extension below)
+        |> List.filter (fun component -> not (String.equal component "")) )
+
+(* The exporter finds Lean's libraries by running [lean], so the directory of
+   the executable has to be on the path. *)
+let lean ~dir arguments =
+  let executable = !Oxcaml_flags.lean_executable in
+  let path =
+    if
+      Filename.is_implicit executable
+      && String.equal (Filename.basename executable) executable
+    then ""
+    else
+      Printf.sprintf "PATH=%s:\"$PATH\" " (quote (Filename.dirname executable))
+  in
+  Printf.sprintf "%sLEAN_PATH=%s %s %s" path (quote dir) (quote executable)
+    arguments
+
+(** The directory that holds the exporter, a Lean program: one of the include
+    directories, or the one it is installed in. *)
+let export_directory () =
+  let installed = Config.standard_library / "lean_export" in
+  let candidates =
+    List.map
+      (fun ({ path; _ } : Clflags.include_dir) ->
+        Misc.expand_directory Config.standard_library path)
+      (List.rev !Clflags.include_dirs)
+    @ [ installed ]
+  in
+  match
+    List.find_opt
+      (fun dir -> Sys.file_exists (dir / "LcnfExport.lean"))
+      candidates
+  with
+  | Some dir -> dir
+  | None ->
+      fatal "Cannot find LcnfExport.lean in the include directories or in %s"
+        installed
+
+(** What is in [dir] depends on the versions of Lean and of this compiler. *)
+let check_versions ~dir =
+  let found = dir / "VERSION.new" in
+  run (lean ~dir (Printf.sprintf "--version > %s" (quote found)));
+  let versions = Config.cmx_magic_number :: read_lines found in
+  let recorded = dir / "VERSION" in
+  if not (Sys.file_exists recorded) then write_lines recorded versions
+  else if not (List.equal String.equal (read_lines recorded) versions) then
+    fatal
+      "%s was made by another version of Lean or of this compiler: remove it, \
+       or name another directory with -lean-dir"
+      dir
+
+let add_include_directory path =
+  if
+    not
+      (List.exists
+         (fun (dir : Clflags.include_dir) -> String.equal dir.path path)
+         !Clflags.include_dirs)
+  then
+    let dir : Clflags.include_dir = { path; cmx_guaranteed = false } in
+    Clflags.include_dirs := dir :: !Clflags.include_dirs
+
+(** Adds to the library units recorded in [dir] those of [order] that are new,
+    and returns all of them, each after the units that it depends on. *)
+let record_library_units ~dir units =
+  let file = dir / "LIBRARY" in
+  let recorded = read_lines file in
+  let fresh =
+    List.filter
+      (fun unit -> not (List.exists (String.equal unit) recorded))
+      units
+  in
+  match fresh with
+  | [] -> (recorded, false)
+  | _ :: _ ->
+      let all = recorded @ fresh in
+      write_lines file all;
+      (all, true)
+
+(** Whether the unit has initialisers of its own to run. Lean runs those of
+    every module that a program imports, so such a unit has to be linked even
+    when no code refers to it. *)
+let has_initialisers lcnf =
+  List.exists
+    (fun line ->
+      String.starts_with ~prefix:"(init-order" line && String.contains line '"')
+    (read_lines lcnf)
+
+let unit_of_module name =
+  String.capitalize_ascii (String.concat "__" (String.split_on_char '.' name))
+
+(* The units that Lean initialises before [unit] and that have initialisers
+   of their own: a program with [unit] has to be linked with them, whether or
+   not its code refers to them. *)
+let initialised_imports ~dir =
+  let initialised = Hashtbl.create 16 in
+  let has_initialisers unit =
+    match Hashtbl.find_opt initialised unit with
+    | Some result -> result
+    | None ->
+        let result = has_initialisers (dir / (unit ^ ".lcnf")) in
+        Hashtbl.add initialised unit result;
+        result
+  in
+  fun unit ->
+    let seen = Hashtbl.create 16 in
+    let rec visit found unit =
+      if Hashtbl.mem seen unit then found
+      else (
+        Hashtbl.add seen unit ();
+        let deps = dir / (unit ^ ".deps") in
+        if not (Sys.file_exists deps) then found
+        else
+          List.fold_left
+            (fun found name ->
+              let import = unit_of_module name in
+              let found = visit found import in
+              if has_initialisers import && not (List.mem import found) then
+                import :: found
+              else found)
+            found (read_lines deps))
+    in
+    List.filter (fun import -> not (String.equal import unit)) (visit [] unit)
+
+let with_required_units units f =
+  Oxcaml_flags.lean_required_units := units;
+  Fun.protect f ~finally:(fun () -> Oxcaml_flags.lean_required_units := [])
+
+let compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file =
+  let dir = !Oxcaml_flags.lean_dir in
+  let root, components = module_components file in
+  let module_name = String.concat "." components in
+  let unit = String.capitalize_ascii (String.concat "__" components) in
+  let export = export_directory () in
+  make_directory dir;
+  check_versions ~dir;
+  add_include_directory dir;
+  List.iter add_include_directory [ "+unix"; "+lean_runtime" ];
+  if not (Sys.file_exists (dir / "LcnfInterface.olean")) then
+    run
+      (lean ~dir
+         (Printf.sprintf "--root=%s -o %s %s" (quote export)
+            (quote (dir / "LcnfInterface.olean"))
+            (quote (export / "LcnfInterface.lean"))));
+  let olean = List.fold_left ( / ) dir components ^ ".olean" in
+  make_directory (Filename.dirname olean);
+  run
+    (lean ~dir
+       (Printf.sprintf "%s --root=%s -o %s %s"
+          (String.concat " " (List.rev_map quote !Oxcaml_flags.lean_options))
+          (quote root) (quote olean) (quote file)));
+  (* The exporter skips a module whose [.deps] file is there. *)
+  let deps = dir / (unit ^ ".deps") in
+  if Sys.file_exists deps then Sys.remove deps;
+  write_lines (dir / (unit ^ ".user")) [];
+  run
+    (lean ~dir
+       (Printf.sprintf "--run %s --closure %s %s"
+          (quote (export / "LcnfExport.lean"))
+          (quote dir) (quote module_name)));
+  let library_units =
+    List.filter
+      (fun unit -> not (Sys.file_exists (dir / (unit ^ ".user"))))
+      (read_lines (dir / "ORDER"))
+  in
+  let initialised_imports = initialised_imports ~dir in
+  let compile_unit ~output_prefix unit =
+    interface ~source_file:(dir / (unit ^ ".mli")) ~output_prefix;
+    with_required_units (initialised_imports unit) (fun () ->
+        implementation ~source_file:(dir / (unit ^ ".lcnf")) ~output_prefix)
+  in
+  List.iter
+    (fun unit ->
+      let output_prefix = dir / unit in
+      if not (Sys.file_exists (output_prefix ^ obj_ext)) then
+        compile_unit ~output_prefix unit)
+    library_units;
+  let all_library_units, changed = record_library_units ~dir library_units in
+  let archive = dir / ("lean_lib" ^ lib_ext) in
+  if changed || not (Sys.file_exists archive) then
+    create_archive
+      (List.map (fun unit -> (dir / unit) ^ obj_ext) all_library_units)
+      archive;
+  let output_prefix = Compenv.output_prefix (root / (unit ^ ".lean")) in
+  compile_unit ~output_prefix unit;
+  output_prefix ^ obj_ext

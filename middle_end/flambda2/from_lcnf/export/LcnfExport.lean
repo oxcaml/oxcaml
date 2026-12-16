@@ -1,0 +1,769 @@
+/-
+                                OxCaml
+                             Jane Street
+
+                          Apache License 2.0
+
+  Copyright (c) 2026 Jane Street Group LLC
+  opensource-contacts@janestreet.com
+
+  Parts of this file are derived from Lean 4, which is
+  Copyright (c) Microsoft Corporation, Lean FRO, LLC, Amazon.com, Inc. or its
+  affiliates, and other contributors, and is released under the Apache
+  License, Version 2.0. Those parts have been modified.
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may
+  not use this file except in compliance with the License. You may obtain a
+  copy of the License in the file LICENSE in this directory, or at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+  WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+  License for the specific language governing permissions and limitations
+  under the License.
+-/
+
+/-
+Dumps the code of a Lean module, and everything it depends on, as
+s-expressions for [ocamlopt] to translate into Flambda 2.
+
+The code is taken from the end of the mono phase of the Lean compiler (so
+after lambda lifting) and then put through Lean's own [toImpure] and
+[explicitBoxing] passes, so that constructor layouts and boxing are decided
+by Lean; no reference counting has been inserted at that point.
+
+The file ends with a table of the inductive types whose constructors the code
+mentions: the constructors of each, in Lean's order, with Lean's layouts. Code
+refers to constructors by name; how they are numbered at run time is decided
+by the translator.
+
+An OxCaml interface for the module is written alongside (see
+LcnfInterface.lean): it has one value for each declaration marked [root], in
+the order they appear in the output.
+
+Usage: lean --run LcnfExport.lean MODULE OUTPUT.lcnf
+       lean --run LcnfExport.lean --closure DIR MODULE...
+(with LEAN_PATH giving the directories of MODULE.olean and
+LcnfInterface.olean; the first form also writes OUTPUT.mli, the second writes
+UNIT.lcnf, UNIT.mli and UNIT.deps for each module needed, and DIR/ORDER)
+-/
+import LcnfInterface
+import Lean
+open Lean Compiler LCNF
+open LcnfInterface
+
+namespace LcnfExport
+
+def hexDigit (n : Nat) : Char :=
+  if n < 10 then Char.ofNat (48 + n) else Char.ofNat (87 + n)
+
+def quote (s : String) : String := Id.run do
+  let mut out := "\""
+  for b in s.toUTF8.data do
+    if b == 34 then out := out ++ "\\\""
+    else if b == 92 then out := out ++ "\\\\"
+    else if b >= 32 && b < 127 then out := out.push (Char.ofNat b.toNat)
+    else
+      out := (out ++ "\\x").push (hexDigit (b.toNat / 16))
+        |>.push (hexDigit (b.toNat % 16))
+  return out ++ "\""
+
+def qname (n : Name) : String := quote (n.toString (escape := false))
+
+def tyStr (e : Expr) : String :=
+  match e with
+  | .const n _ => qname n
+  | _ => quote (toString e)
+
+structure State where
+  fvars : Std.HashMap FVarId Nat := {}
+  /-- Types being matched on, by scrutinee, recorded from the mono code. -/
+  casesTypes : Std.HashMap FVarId Name := {}
+  /-- The types of the arguments of [getObjTagNat], by the variable bound to
+  the result, recorded from the mono code. -/
+  ctorIdxTypes : Std.HashMap FVarId Name := {}
+  /-- The inductive types mentioned by the code printed so far. -/
+  inductives : NameSet := {}
+
+abbrev M := StateRefT State CoreM
+
+/-- What is computed once for all the modules exported by one run. -/
+structure Shared where
+  /-- See [initImports]. -/
+  initImports : Std.HashMap Nat (Array ModuleIdx) := {}
+  /-- The Lean declarations marked [@[export name]], by that name; [none] for
+  a name that more than one declaration is exported under. Computed when
+  first needed. -/
+  exported : Option (Std.HashMap String (Option Name)) := none
+
+abbrev ExportM := StateRefT Shared CoreM
+
+def fv (x : FVarId) : M String := do
+  match (← get).fvars[x]? with
+  | some n => return toString n
+  | none =>
+    let n := (← get).fvars.size
+    modify fun s => { s with fvars := s.fvars.insert x n }
+    return toString n
+
+def binder (x : FVarId) (name : Name) (type : Expr) : M String :=
+  return s!"{← fv x} {qname name} {tyStr type}"
+
+def arg : Arg .impure → M String
+  | .fvar x => fv x
+  | _ => pure "erased"
+
+def args (xs : Array (Arg .impure)) : M String := do
+  let mut out := ""
+  for x in xs do out := out ++ " " ++ (← arg x)
+  return out
+
+def mention (typeName : Name) : M Unit :=
+  modify fun s => { s with inductives := s.inductives.insert typeName }
+
+/-- The inductive type of a constructor. The objects that hold the fields
+which do not fit into a constructor object have the name of a constructor
+that does not exist. -/
+def ctorType? (ctorName : Name) : CoreM (Option Name) := do
+  let some (.ctorInfo info) := (← getEnv).find? ctorName | return none
+  return some info.induct
+
+def ctorRef (i : CtorInfo) : M String := do
+  if let some typeName ← ctorType? i.name then mention typeName
+  return qname i.name
+
+/-- The entry of an inductive type in the table: its constructors in Lean's
+order, each with its index, the sizes of its object (pointer fields,
+word-sized scalars, bytes of other scalars) and the byte offsets and types of
+those other scalars. Nothing for a type whose layouts Lean does not have. -/
+def inductiveDecl (typeName : Name) : CoreM String := do
+  let some (.inductInfo info) := (← getEnv).find? typeName | return ""
+  try
+    let mut out := s!"(inductive {qname typeName}"
+    for c in info.ctors do
+      let ⟨i, fields⟩ ← getCtorLayout c
+      let mut scalars := ""
+      for f in fields do
+        if let .scalar _ offset type := f then
+          scalars := scalars ++ s!" ({offset} {tyStr type})"
+      out := out ++ s!"\n(ctor {qname i.name} {i.cidx} {i.size} {i.usize} \
+        {i.ssize} (scalars{scalars}))"
+    return out ++ ")\n"
+  catch _ => return ""
+
+def lit : LitValue → String
+  | .nat n => s!"(nat {quote (toString n)})"
+  | .str s => s!"(str {quote s})"
+  | .uint8 n => s!"(u8 {n})"
+  | .uint16 n => s!"(u16 {n})"
+  | .uint32 n => s!"(u32 {n})"
+  | .uint64 n => s!"(u64 {n})"
+  | .usize n => s!"(usize {n})"
+  | .byteArray _ => "(bytes)"
+
+def value : LetValue .impure → M String
+  | .lit v => pure (lit v)
+  | .erased => pure "(erased)"
+  | .fvar f xs => return s!"(ap {← fv f}{← args xs})"
+  | .ctor i xs _ => do
+    match ← ctorType? i.name with
+    | some typeName =>
+      mention typeName
+      return s!"(mk {qname i.name}{← args xs})"
+    | none => return s!"(object {i.cidx}{← args xs})"
+  | .oproj i x _ => return s!"(oproj {i} {← fv x})"
+  | .uproj i x _ => return s!"(uproj {i} {← fv x})"
+  | .sproj n off x _ => return s!"(sproj {n} {off} {← fv x})"
+  | .fap f xs _ => return s!"(fap {qname f}{← args xs})"
+  | .pap f xs _ => return s!"(pap {qname f}{← args xs})"
+  | .box ty x _ => return s!"(box {tyStr ty} {← fv x})"
+  | .unbox x _ => return s!"(unbox {← fv x})"
+  | .reset .. | .reuse .. | .isShared .. | .proj .. | .const .. =>
+    pure "(unsupported)"
+
+/-- Text in pieces. Code is printed as pieces that are joined once, at the
+end: joining strings at each level of nesting would copy the text of a
+continuation once for every binding before it. -/
+inductive Text where
+  | str (s : String)
+  | cat (ts : Array Text)
+  deriving Inhabited
+
+instance : Coe String Text := ⟨.str⟩
+
+/-- [acc] followed by the pieces of a text. -/
+partial def Text.appendTo (acc : String) : Text → String
+  | .str s => acc ++ s
+  | .cat ts => ts.foldl appendTo acc
+
+/-- Variables are numbered in the order in which this function meets them,
+which is not always the order in which they are printed. -/
+partial def code : Code .impure → M Text
+  | .let d k => do
+    let v ← value d.value
+    -- A call that computes the constructor index of its argument says so.
+    let v ←
+      match (← get).ctorIdxTypes[d.fvarId]?, d.value with
+      | some typeName, .fap _ #[_, .fvar x] _ =>
+        mention typeName
+        pure s!"(ctoridx {qname typeName} {← fv x} {v})"
+      | _, _ => pure v
+    let head := s!"(let {← binder d.fvarId d.binderName d.type} {v}\n"
+    return .cat #[head, ← code k, ")"]
+  | .jp d k => do
+    let mut ps := ""
+    for p in d.params do
+      ps := ps ++ s!"({← binder p.fvarId p.binderName p.type})"
+    let head := s!"(jp {← fv d.fvarId} ({ps})\n"
+    let body ← code d.value
+    return .cat #[head, body, "\n", ← code k, ")"]
+  | .jmp j xs => return s!"(jmp {← fv j}{← args xs})"
+  | .cases c => do
+    -- The type matched on: that of the constructor of any alternative, or
+    -- failing that what the mono code said about the variable.
+    let fromAlts ← c.alts.findSomeM? fun a => do
+      match a with
+      | .ctorAlt i _ _ => ctorType? i.name
+      | _ => return none
+    let type ←
+      match fromAlts <|> (← get).casesTypes[c.discr]? with
+      | some typeName =>
+        mention typeName
+        pure s!" {qname typeName}"
+      | none => pure ""
+    let mut alts : Array Text := #[]
+    for a in c.alts do
+      match a with
+      | .ctorAlt i k _ =>
+        let head := s!"\n(alt {← ctorRef i} "
+        alts := alts ++ #[.str head, ← code k, ")"]
+      | .default k => alts := alts ++ #[.str "\n(default ", ← code k, ")"]
+    let head := s!"(cases {← fv c.discr}{type}"
+    return .cat (#[.str head] ++ alts ++ #[.str ")"])
+  | .return x => return s!"(ret {← fv x})"
+  | .unreach _ => return "(unreach)"
+  | .uset x i y k _ => do
+    let head := s!"(uset {← fv x} {i} {← fv y}\n"
+    return .cat #[head, ← code k, ")"]
+  | .sset x n off y ty k _ => do
+    let head := s!"(sset {← fv x} {n} {off} {← fv y} {tyStr ty}\n"
+    return .cat #[head, ← code k, ")"]
+  | .oset .. | .setTag .. | .inc .. | .dec .. | .del .. | .fun .. =>
+    return "(unsupported)"
+
+/-- The type whose constructor index a mono value computes: Lean implements
+[T.ctorIdx] as [getObjTagNat], the tag of the object, and inlines it. The type
+is that of the argument. Types implemented by the runtime are left to it. -/
+def ctorIdxType? (types : Std.HashMap FVarId Expr) :
+    LetValue .pure → Option Name
+  | .const ``getObjTagNat _ #[_, .fvar x] _ =>
+    match (types[x]?.map (·.getAppFn) : Option Expr) with
+    | some (.const typeName _) =>
+      if isRuntimeBuiltinType typeName then none else some typeName
+    | _ => none
+  | _ => none
+
+/-- Records what the mono code says that the lowered code no longer does.
+[types] has the types of the variables in scope. -/
+partial def collect (types : Std.HashMap FVarId Expr) (c : Code .pure) :
+    M Unit := do
+  let addParams (ps : Array (Param .pure)) :=
+    ps.foldl (init := types) fun types p => types.insert p.fvarId p.type
+  match c with
+  | .let d k =>
+    if let some typeName := ctorIdxType? types d.value then
+      modify fun s =>
+        { s with ctorIdxTypes := s.ctorIdxTypes.insert d.fvarId typeName }
+    collect (types.insert d.fvarId d.type) k
+  | .jp d k | .fun d k _ =>
+    collect (addParams d.params) d.value
+    collect types k
+  | .cases cs =>
+    modify fun s =>
+      { s with casesTypes := s.casesTypes.insert cs.discr cs.typeName }
+    for a in cs.alts do
+      match a with
+      | .alt _ ps k _ => collect (addParams ps) k
+      | .default k | .ctorAlt _ k _ => collect types k
+  | _ => pure ()
+
+partial def deps (c : Code .impure) (acc : Array Name) : Array Name :=
+  match c with
+  | .let d k =>
+    let acc :=
+      match d.value with
+      | .fap f _ _ | .pap f _ _ => acc.push f
+      | _ => acc
+    deps k acc
+  | .jp d k => deps k (deps d.value acc)
+  | .cases cs =>
+    cs.alts.foldl (init := acc) fun acc a =>
+      match a with
+      | .ctorAlt _ k _ | .default k => deps k acc
+  | .uset _ _ _ k _ | .sset _ _ _ _ _ k _ => deps k acc
+  | _ => acc
+
+def externName (d : ExternAttrData) : String :=
+  match getExternEntryFor d `c with
+  | some (.standard _ fn) => s!"(extern {quote fn})"
+  | some (.inline _ pat) => s!"(extern-inline {quote pat})"
+  | _ => "(extern-opaque)"
+
+def params (ps : Array (Param .impure)) : M String := do
+  let mut out := ""
+  for p in ps do out := out ++ s!"({← binder p.fvarId p.binderName p.type})"
+  return out
+
+/-- The source file of a module, relative to the root of its package. -/
+def moduleFile (modName : Name) : String :=
+  let parts := modName.components.map (·.toString (escape := false))
+  "/".intercalate parts ++ ".lean"
+
+/-- A name without its last component. The compiler adds suffixes to hygienic
+names before their macro scopes. -/
+def parentName (n : Name) : Name :=
+  if n.hasMacroScopes then
+    let view := extractMacroScopes n
+    if view.name.isAnonymous then .anonymous
+    else { view with name := view.name.getPrefix }.review
+  else n.getPrefix
+
+/-- Where an initialiser is declared in its module: the line and column of
+its declaration and 0, or, for one the compiler derived from a declaration
+(such as the action registering the documentation of a [builtin_initialize]),
+the position of that declaration and 1. -/
+partial def initPosition (n : Name) (derived : Nat := 0) : CoreM (Nat × Nat × Nat) := do
+  if n.isAnonymous then return (0, 0, derived)
+  let ranges? ← match ← findDeclarationRanges? n with
+    | some ranges => pure (some ranges)
+    | none => findDeclarationRanges? (privateToUserName n)
+  match ranges? with
+  | some ranges => return (ranges.range.pos.line, ranges.range.pos.column, derived)
+  | none => initPosition (parentName n) 1
+
+/-- Whether a module has declarations made with [initialize] or
+[builtin_initialize]. -/
+def hasInitialisers (env : Environment) (modIdx : ModuleIdx) : Bool :=
+  !(builtinInitAttr.ext.getModuleEntries env modIdx).isEmpty
+    || !(regularInitAttr.ext.getModuleEntries env modIdx).isEmpty
+
+/-- What [initialize] and [builtin_initialize] declare in a module, in the
+order in which Lean runs them, which is the order of declaration: constants,
+and actions run only for their effects (marked [true]).
+
+Lean records the declarations of each of the two kinds in order, and that is
+what is used; source positions would not do, since several declarations can
+come from one line or from one use of a macro. Positions are only used to
+interleave the two kinds when a module has both. -/
+def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
+  let env ← getEnv
+  let entries (attr : ParametricAttribute Name) :=
+    (attr.ext.getModuleEntries env modIdx).map fun (n, f) => (n, f.isAnonymous)
+  let builtin := entries builtinInitAttr
+  let regular := (entries regularInitAttr).filter fun (n, _) =>
+    !builtin.any (·.1 == n)
+  if builtin.isEmpty then return regular
+  if regular.isEmpty then return builtin
+  let position (ns : Array (Name × Bool)) := ns.mapM fun (n, _) => initPosition n
+  let builtinAt ← position builtin
+  let regularAt ← position regular
+  let before (a b : Nat × Nat × Nat) : Bool :=
+    a.1 < b.1 || (a.1 == b.1 && (a.2.1 < b.2.1 || (a.2.1 == b.2.1 && a.2.2 < b.2.2)))
+  let mut out := #[]
+  let mut i := 0
+  let mut j := 0
+  while i < builtin.size || j < regular.size do
+    if i < builtin.size && (j == regular.size || !before regularAt[j]! builtinAt[i]!) then
+      out := out.push builtin[i]!
+      i := i + 1
+    else
+      out := out.push regular[j]!
+      j := j + 1
+  return out
+
+/-- The modules with initialisers that a module imports, in the order of the
+imports, which is the order in which Lean initialises them. An imported module
+without initialisers stands for what this function gives for it; so every
+module whose initialisers Lean runs before those of [modIdx] is listed, or is
+found from one that is listed. -/
+partial def initImports (modIdx : ModuleIdx) : ExportM (Array ModuleIdx) := do
+  if let some found := (← get).initImports[modIdx.toNat]? then return found
+  let env ← getEnv
+  let mut out : Array ModuleIdx := #[]
+  for i in (env.header.moduleData[modIdx.toNat]?.map (·.imports)).getD #[] do
+    let some idx := env.getModuleIdx? i.module | continue
+    let found ← if hasInitialisers env idx then pure #[idx] else initImports idx
+    for idx in found do
+      if !out.contains idx then out := out.push idx
+  modify fun s => { s with initImports := s.initImports.insert modIdx.toNat out }
+  return out
+
+/-- The source range of a declaration as [(loc FILE LINE COL END_LINE END_COL)]
+(lines from 1, columns from 0), or [(noloc)]. A declaration made by the
+compiler, such as [f._lam_0], [f._boxed] or [f._at_.g.spec_0], gets the range
+of the declaration it was derived from: the longest prefix of its name that
+has one. -/
+partial def declLoc (n : Name) : CoreM String := do
+  if n.isAnonymous then return "(noloc)"
+  let some ranges ← findDeclarationRanges? n | declLoc (parentName n)
+  let env ← getEnv
+  let file := match env.getModuleIdxFor? n with
+    | some idx => (env.header.moduleNames[idx]?.map moduleFile).getD ""
+    | none => ""
+  if file.isEmpty then return "(noloc)"
+  let r := ranges.range
+  return s!"(loc {quote file} {r.pos.line} {r.pos.column} \
+    {r.endPos.line} {r.endPos.column})"
+
+def inlineAttrStr : Option InlineAttributeKind → String
+  | none => "default"
+  | some .inline => "inline"
+  | some .noinline => "noinline"
+  | some .macroInline => "macro_inline"
+  | some .inlineIfReduce => "inline_if_reduce"
+  | some .alwaysInline => "always_inline"
+
+/-- The functions that the OxCaml runtime ([Lean_runtime]) defines under a
+name that a Lean declaration of Lean's libraries is exported under
+([@[export name]]): for these the runtime is used and not the Lean
+declaration. To be kept in step with the runtime: the names common to
+  grep -rho '@\[[^]]*export [a-zA-Z_0-9]*' Init Std Lean | sed 's/.*export //'
+(in the sources of Lean) and
+  grep -oh '^let \(rec \)\?\(lean_[a-z0-9_]*\)' lean_runtime/*.ml
+A name missing here only means that the Lean declaration is used. -/
+def runtimeExports : List String :=
+  ["lean_decode_decimal_lit", "lean_int_trailing_zeros", "lean_nat_big_to_decimal",
+   "lean_nat_gcd", "lean_nat_log2", "lean_nat_pow", "lean_nat_powmod",
+   "lean_nat_trailing_zeros", "lean_string_any", "lean_string_capitalize",
+   "lean_string_contains", "lean_string_drop", "lean_string_dropright", "lean_string_foldl",
+   "lean_string_front", "lean_string_intercalate", "lean_string_isempty",
+   "lean_string_isprefixof", "lean_string_nextwhile", "lean_string_offsetofpos",
+   "lean_string_pos_min", "lean_string_pos_sub", "lean_string_posof", "lean_string_pushn",
+   "lean_string_slice_to_nat", "lean_string_trim", "lean_substring_all",
+   "lean_substring_beq", "lean_substring_drop", "lean_substring_extract",
+   "lean_substring_front", "lean_substring_get", "lean_substring_isempty",
+   "lean_substring_prev", "lean_substring_takewhile", "lean_substring_tostring"]
+
+/-- The Lean declaration exported under a name with [@[export name]], if
+there is exactly one among the modules loaded. -/
+def exportedAs? (name : String) : ExportM (Option Name) := do
+  let table ← match (← get).exported with
+    | some table => pure table
+    | none =>
+      let env ← getEnv
+      let mut table : Std.HashMap String (Option Name) := {}
+      for idx in [0:env.header.moduleNames.size] do
+        for (n, exportName) in exportAttr.ext.getModuleEntries env idx do
+          let key := exportName.toString (escape := false)
+          table := table.insert key (if table.contains key then none else some n)
+      modify fun s => { s with exported := some table }
+      pure table
+  return table[name]?.join
+
+/-- The modules that a module imports, directly or not, and the module. -/
+partial def importClosure (env : Environment) (modIdx : ModuleIdx) : Std.HashSet Nat :=
+  let rec go (idx : ModuleIdx) (seen : Std.HashSet Nat) : Std.HashSet Nat :=
+    if seen.contains idx.toNat then seen
+    else
+      let imports := (env.header.moduleData[idx.toNat]?.map (·.imports)).getD #[]
+      imports.foldl (init := seen.insert idx.toNat) fun seen i =>
+        match env.getModuleIdx? i.module with
+        | some idx => go idx seen
+        | none => seen
+  go modIdx {}
+
+/-- The Lean declaration to call in place of a declaration that is
+[@[extern "name"]], when [name] is not a function of the runtime but what a
+Lean declaration is exported as with [@[export name]] (Lean's way of declaring
+a function before the module that defines it).
+
+Only when the two have parameters and results of the same types, and when the
+Lean declaration belongs to the module being exported or to one of [imported]
+(the modules it imports, directly or not): units cannot depend on each other
+in a cycle, so a unit cannot call a declaration of a module that comes after
+it. In the other cases the declaration stays an external function. -/
+def exportTarget? (modIdx : ModuleIdx) (imported : Std.HashSet Nat) (d : Decl .impure) :
+    ExportM (Option Name) := do
+  let .extern data := d.value | return none
+  let some (.standard _ fn) := getExternEntryFor data `c | return none
+  if runtimeExports.contains fn then return none
+  let some target ← exportedAs? fn | return none
+  if target == d.name then return none
+  let some idx := (← getEnv).getModuleIdxFor? target | return none
+  if idx != modIdx && !imported.contains idx.toNat then return none
+  let some sig ← getImpureSignature? target | return none
+  let sameTypes := sig.params.size == d.params.size && sig.type == d.type
+    && (sig.params.zip d.params).all fun (p, q) => p.type == q.type
+  return if sameTypes then some target else none
+
+/-- [target] is the Lean declaration to call, for an external function that
+stands for one (see [exportTarget?]). -/
+def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none) : M String := do
+  let init ← if d.params.isEmpty then initFn? d.name else pure none
+  let body ←
+    match init, d.value, target with
+    | some f, _, _ => pure s!"(init {qname f})"
+    | none, .code c, _ => pure ((← code c).appendTo "(code\n" ++ ")")
+    | none, .extern _, some target =>
+      let xs ← args (d.params.map fun p => .fvar p.fvarId)
+      let result ← mkFreshFVarId
+      let bound ← binder result (.num `_x 1) d.type
+      pure s!"(code\n(let {bound} (fap {qname target}{xs})\n(ret {← fv result})))"
+    | none, .extern data, none => pure (externName data)
+  return s!"(decl {qname d.name} {if isRoot then "root" else "dep"} \
+    ({← params d.params}) {tyStr d.type} {← declLoc d.name} \
+    {inlineAttrStr d.inlineAttr?}\n{body})\n"
+
+/-- Lowers one mono declaration; may yield auxiliary declarations too. -/
+def lower (d : Decl .pure) : M (Array (Decl .impure)) := do
+  -- The declaration was loaded with the variable identifiers it was compiled
+  -- with, which the ones made by the passes below could clash with.
+  let d ← d.internalize.run (phase := .mono)
+  if let .code c := d.value then
+    collect (d.params.foldl (fun types p => types.insert p.fvarId p.type) {}) c
+  let act : CompilerM (Array (Decl .impure)) := do
+    let ds ← withPhase .mono (toImpure.run #[d])
+    -- Callers decide whether to use the [_boxed] version of a declaration from
+    -- its stored signature, which records borrowed parameters; make the
+    -- declaration agree, so that the same boxed versions get generated here.
+    let ds ← ds.mapM fun (d : Decl .impure) => do
+      match ← getImpureSignature? d.name with
+      | some sig =>
+        if sig.params.size == d.params.size then
+          let params := Array.zipWith
+            (fun (p q : Param .impure) => { p with borrow := q.borrow })
+            d.params sig.params
+          pure { d with params }
+        else pure d
+      | none => pure d
+    withPhase .impure (explicitBoxing.run ds)
+  act.run (phase := .mono)
+
+/-- The declaration that a [_boxed] version is of, or the declaration. -/
+def baseName (n : Name) : Name :=
+  match n with
+  | .str p "_boxed" => p
+  | _ => n
+
+/-- The unit that provides a declaration, when it is not compiled with the
+current module. -/
+def importedFrom? (current : ModuleIdx) (n : Name) : CoreM (Option String) := do
+  let env ← getEnv
+  let some idx := env.getModuleIdxFor? n | return none
+  if idx == current then return none
+  let some modName := env.header.moduleNames[idx]? | return none
+  -- A function of the runtime is called directly from every unit. A constant
+  -- that an [initialize] action computes also has no code, but belongs to its
+  -- module.
+  let base := baseName n
+  if let some d ← getMonoDecl? base then
+    if d.value matches .extern .. && (← initFn? base).isNone then return none
+  return some (unitName modName)
+
+/-- A reference to a declaration compiled in another unit. -/
+def importDecl (n : Name) (unit : String) : M (Option String) := do
+  let base := baseName n
+  let boxed := base != n
+  let some sig ← getImpureSignature? base | return none
+  -- As Lean does for boxed versions: scalars become objects.
+  let boxedType (type : Expr) :=
+    match boxed, type with
+    | false, _ => type
+    | true, .const n _ =>
+      if [`obj, `tobj, `tagged, `lcErased].contains n then type
+      else if n == `lcVoid then .const `tagged []
+      else .const `tobj []
+    | true, _ => type
+  let mut ps := ""
+  for p in sig.params do
+    ps := ps ++ s!"({← binder p.fvarId p.binderName (boxedType p.type)})"
+  return some s!"(decl {qname n} dep ({ps}) {tyStr (boxedType sig.type)} \
+    (noloc) default\n(import {quote unit}))\n"
+
+/-- Whether a declaration is a closed term that Lean's [extractClosed] pass
+moved out of a declaration, into a constant computed when it is first used.
+Lean stores these with the code of the mono phase, but the code stored for the
+declaration they come from is from before that pass, so nothing refers to
+them. -/
+def isClosedTerm (n : Name) : Bool :=
+  match n with
+  | .str _ s => s.startsWith "_closed_" && (s.drop 8).all Char.isDigit && s.length > 8
+  | _ => false
+
+/-- Exports one module. Returns the modules that its unit depends on: first
+those to be initialised before it (see [initImports]), in that order, then the
+others that it refers to. -/
+def exportModule (modName : Name) (out : System.FilePath) : ExportM (Array Name) := do
+  -- Auxiliary declarations made while lowering are shared by content; those
+  -- made for another module are not available to this one.
+  modifyEnv fun env => auxDeclCacheExt.toEnvExtension.setState env ([], {})
+  let env ← getEnv
+  let some modIdx := env.getModuleIdx? modName
+    | throwError "module {modName} is not loaded"
+  let (roots, mliState) ← selectRoots modIdx
+  let types : NameMap Root := roots.foldl (fun m root => m.insert root.decl root) {}
+  let h ← IO.FS.Handle.mk out .write
+  h.putStrLn s!"(lcnf 4 {qname modName})"
+  let initialisers ← initialisers modIdx
+  let actions := initialisers.filterMap fun (n, isAction) => if isAction then some n else none
+  -- Every declaration of the module is compiled, since other modules may
+  -- refer to any of them.
+  let own := (monoExt.getModuleIREntries env modIdx ++ monoExt.getModuleEntries env modIdx).map
+    (·.name) |>.filter (!isClosedTerm ·)
+  let mut vals := #[]
+  let mut todo := own.reverse ++ actions.reverse ++ roots.reverse.map (·.decl)
+  let mut done : NameSet := {}
+  let mut used : NameSet := {}
+  let mut inductives : NameSet := {}
+  let mut imported : Option (Std.HashSet Nat) := none
+  while !todo.isEmpty do
+    let n := todo.back!
+    todo := todo.pop
+    if done.contains n then continue
+    if let some unit ← importedFrom? modIdx n then
+      if let some idx := env.getModuleIdxFor? n then
+        used := used.insert env.header.moduleNames[idx]!
+      done := done.insert n
+      match ← (importDecl n unit).run' {} with
+      | some s => h.putStr s
+      | none => h.putStrLn s!"(missing {qname n})"
+      continue
+    let n := baseName n
+    if done.contains n then continue
+    done := done.insert n
+    match ← getMonoDecl? n with
+    | some d =>
+      let (ds, state) ← (lower d).run { inductives }
+      let mut state := state
+      for d' in ds do
+        let mut target := none
+        if d'.value matches .extern .. then
+          let closure := imported.getD (importClosure env modIdx)
+          imported := some closure
+          target ← exportTarget? modIdx closure d'
+        let root := types.get? d'.name
+        let (s, state') ← (decl root.isSome d' target).run state
+        state := state'
+        done := done.insert d'.name
+        h.putStr s
+        if let some root := root then
+          vals := vals.push (root.name, valTy root.ty d')
+        match ← if d'.params.isEmpty then initFn? d'.name else pure none with
+        | some f => todo := todo.push f
+        | none =>
+          match d'.value, target with
+          | .code c, _ => todo := todo ++ deps c #[]
+          | .extern .., some f => todo := todo.push f
+          | .extern .., none => pure ()
+      inductives := state.inductives
+    | none => h.putStrLn s!"(missing {qname n})"
+  -- An action is presented as a constant holding its (unit) result.
+  for n in actions do
+    h.putStrLn s!"(decl {qname (n ++ `_run)} dep () \"tobj\" {← declLoc n} \
+      default\n(init {qname n}))"
+  let order := initialisers.map fun (n, isAction) => qname (if isAction then n ++ `_run else n)
+  for typeName in inductives.toArray.qsort Name.lt do
+    h.putStr (← inductiveDecl typeName)
+  h.putStrLn s!"(init-order {" ".intercalate order.toList})"
+  h.flush
+  writeMli modName (out.withExtension "mli") mliState vals
+  for idx in mliState.foreignModules do
+    used := used.insert env.header.moduleNames[idx]!
+  let first := (← initImports modIdx).map fun idx => env.header.moduleNames[idx]!
+  return first ++ used.toArray.filter (!first.contains ·)
+
+/-- Units that the generated code and interfaces refer to, or that every
+OxCaml program contains. -/
+def reservedUnits : List String := ["Obj", "Stdlib", "Std_exit", "Unix", "UnixLabels"]
+
+/-- Fails if the unit of a module cannot be compiled or linked: its name is
+not the name of an OxCaml module, or it is the name of a unit of OxCaml's
+libraries or of the Lean runtime ([Lean_types], [Lean_runtime], ...). -/
+def checkUnitName (modName : Name) : CoreM Unit := do
+  let unit := unitName modName
+  let isIdent := unit.front.isUpper && unit.front.toNat < 128
+    && unit.all fun c => (c.isAlphanum && c.toNat < 128) || c == '_' || c == '\''
+  if !isIdent then
+    throwError "module {modName}: its OxCaml unit would be {unit}, which is not the name of \
+      an OxCaml module"
+  let isRuntime := unit.startsWith "Lean_" && !unit.startsWith "Lean__"
+  if reservedUnits.contains unit || unit.startsWith "Stdlib__" || isRuntime
+      || unit.startsWith "Camlinternal" then
+    throwError "module {modName}: its OxCaml unit would be {unit}, which is the name of a \
+      unit of OxCaml's libraries or of the Lean runtime"
+
+structure ClosureState where
+  /-- The modules visited, by the names of their units in lower case (files
+  whose names differ only in case can be one file). -/
+  units : Std.HashMap String Name := {}
+  /-- The units whose dependencies have all been visited, in that order. -/
+  order : Array String := #[]
+
+/-- Exports the given modules and every module their units depend on,
+transitively, into a directory, as [UNIT.lcnf] and [UNIT.mli]; a module is
+skipped when [UNIT.deps], which lists the modules its unit depends on (as
+[exportModule] returns them), is already there. Returns the units needed, in
+an order in which they can be compiled and linked; the modules that have
+initialisers are in the order in which Lean initialises them. -/
+partial def exportClosure (dir : System.FilePath) (roots : List Name) :
+    ExportM (Array String) := do
+  let rec visit (m : Name) : StateT ClosureState ExportM Unit := do
+    let unit := unitName m
+    match (← get).units[unit.toLower]? with
+    | some m' =>
+      if m' == m then return
+      throwError "modules {m'} and {m} would both be the OxCaml unit {unit}"
+    | none => pure ()
+    checkUnitName m
+    modify fun s => { s with units := s.units.insert unit.toLower m }
+    let deps := dir / s!"{unit}.deps"
+    let used ←
+      if ← deps.pathExists then
+        pure ((← IO.FS.lines deps).map String.toName)
+      else
+        let used ← exportModule m (dir / s!"{unit}.lcnf")
+        IO.FS.writeFile deps ("\n".intercalate (used.map toString).toList ++ "\n")
+        pure used
+    for d in used do
+      if !d.isAnonymous then visit d
+    modify fun s => { s with order := s.order.push unit }
+  let ((), state) ← (roots.forM visit).run {}
+  return state.order
+
+end LcnfExport
+
+unsafe def main (args : List String) : IO UInt32 := do
+  let (closure, modNames, out) ←
+    match args with
+    | "--closure" :: dir :: mods => pure (true, mods, dir)
+    | [modName, out] => pure (false, [modName], out)
+    | _ =>
+      IO.eprintln "usage: LcnfExport MODULE OUTPUT\n       LcnfExport --closure DIR MODULE..."
+      return 1
+  let modNames := modNames.map String.toName
+  let imports := modNames.toArray.map fun m => { module := m : Import }
+  let env? ←
+    try
+      enableInitializersExecution
+      initSearchPath (← findSysroot)
+      pure (some (← importModules (imports.push { module := `Lean }) {} (loadExts := true)))
+    catch e =>
+      IO.eprintln s!"LcnfExport: cannot load {" ".intercalate (modNames.map toString)}: {e}"
+      pure none
+  let some env := env? | return 1
+  let ctx : Core.Context :=
+    { fileName := "<lcnf-export>", fileMap := default, maxHeartbeats := 0 }
+  let act : LcnfExport.ExportM Unit :=
+    if closure then do
+      let order ← LcnfExport.exportClosure out modNames
+      IO.FS.writeFile (System.FilePath.mk out / "ORDER")
+        ("\n".intercalate order.toList ++ "\n")
+    else do
+      let _ ← LcnfExport.exportModule modNames.head! out
+  match ← ((act.run' {}).run ctx { env }).toBaseIO with
+  | .ok _ => return 0
+  | .error e =>
+    IO.eprintln s!"LcnfExport: {← e.toMessageData.toString}"
+    return 1

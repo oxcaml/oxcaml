@@ -1,0 +1,112 @@
+(******************************************************************************
+ *                                  OxCaml                                    *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                               MIT License                                  *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Permission is hereby granted, free of charge, to any person obtaining a    *
+ * copy of this software and associated documentation files (the "Software"), *
+ * to deal in the Software without restriction, including without limitation  *
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,   *
+ * and/or sell copies of the Software, and to permit persons to whom the      *
+ * Software is furnished to do so, subject to the following conditions:       *
+ *                                                                            *
+ * The above copyright notice and this permission notice shall be included    *
+ * in all copies or substantial portions of the Software.                     *
+ *                                                                            *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR *
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,   *
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL    *
+ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER *
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING    *
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
+ * DEALINGS IN THE SOFTWARE.                                                  *
+ ******************************************************************************)
+
+(** Applications: what a use of a declaration or of a closure is translated to,
+    and code that fails when it is run. *)
+
+module RE = Flambda2_simplify.Rebuilt_expr
+
+(** A closure, or a function of the runtime. *)
+type callee
+
+type call
+
+type application =
+  | Call of call
+  | Closure_value of callee
+      (** A partial application to no arguments: just the closure. *)
+  | Load_constant of
+      { symbol : Symbol.t;
+        ty : Lcnf.ty
+      }  (** The constant is held, boxed if it is a scalar, by the symbol. *)
+  | Failing_application of string
+      (** A call that fails when it is run, with a message starting with this.
+      *)
+  | Unsupported_application of string
+
+(** The application of the named declaration to as many arguments as it has
+    parameters. *)
+val full_application :
+  Lcnf_globals.t -> Lcnf_env.t -> string -> Lcnf.arg list -> application
+
+val partial_application :
+  Lcnf_globals.t -> Lcnf_env.t -> string -> Lcnf.arg list -> application
+
+(** The application of a closure about which nothing is known. Lean ensures that
+    such calls only pass and return boxed values. *)
+val closure_application :
+  Lcnf_globals.t -> Lcnf_env.t -> Lcnf.var -> Lcnf.arg list -> application
+
+(** A call of a function that every version of the runtime has, which takes and
+    returns values. *)
+val runtime_helper_call : string -> Simple.t list -> call
+
+val bind_callee :
+  Lcnf_globals.t -> Lcnf_env.t -> callee -> body:(Simple.t -> RE.t) -> RE.t
+
+(** Calls, with the given return continuation. *)
+val create_apply :
+  Lcnf_globals.t -> Lcnf_env.t -> call -> continuation:Continuation.t -> RE.t
+
+(** Calls, and passes the result to [body] in a variable of the given name. *)
+val bind_call :
+  Lcnf_globals.t ->
+  Lcnf_env.t ->
+  string ->
+  call ->
+  body:(Simple.t -> RE.t) ->
+  RE.t
+
+(** {1 Failing at run time}
+
+    [Invalid] would not do for these: it says that the code is never reached,
+    and Simplify removes the branches leading to it. *)
+
+(** Code that fails with a message starting with the one given, in place of code
+    that returns to the return continuation of the environment. *)
+val fail : Lcnf_globals.t -> Lcnf_env.t -> string -> RE.t
+
+(** As {!fail}, followed by [after] instead. *)
+val fail_then : Lcnf_globals.t -> Lcnf_env.t -> string -> after:RE.t -> RE.t
+
+(** Stands for code that cannot be translated, for the reason given: it is
+    recorded with {!Lcnf_globals.record_unsupported}, and the code fails as
+    {!fail} does. *)
+val unsupported :
+  Lcnf_globals.t ->
+  Lcnf_env.t ->
+  ('a, Format.formatter, unit, RE.t) format4 ->
+  'a
+
+(** As {!unsupported}, followed by [after]. *)
+val unsupported_then :
+  Lcnf_globals.t ->
+  Lcnf_env.t ->
+  after:RE.t ->
+  ('a, Format.formatter, unit, RE.t) format4 ->
+  'a

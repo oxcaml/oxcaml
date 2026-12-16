@@ -98,6 +98,14 @@ let cfg_copy_propagation = ref false    (* -[no]-cfg-copy-propagation *)
 
 let reorder_blocks_random = ref None    (* -reorder-blocks-random seed *)
 let align_loops = ref false             (* -[no-]align-loops *)
+(* -[no-]lean-stub-missing-externs *)
+let lean_stub_missing_externs = ref false
+let lean_executable = ref "lean"        (* -lean *)
+let lean_options = ref []               (* -leanopt, last first *)
+let lean_dir = ref "_lean"              (* -lean-dir *)
+let lean_root = ref None                (* -lean-root *)
+
+let lean_required_units = ref []
 (* -module-entry-functions-section *)
 let module_entry_functions_section = ref false
 

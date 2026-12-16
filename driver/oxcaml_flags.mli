@@ -75,6 +75,15 @@ val cfg_copy_propagation : bool ref
 
 val reorder_blocks_random : int option ref
 val align_loops : bool ref
+val lean_stub_missing_externs : bool ref
+val lean_executable : string ref
+val lean_options : string list ref
+val lean_dir : string ref
+val lean_root : string option ref
+
+(** Units that the Lean unit being compiled must be linked with although its
+    code need not refer to them (set by the driver). *)
+val lean_required_units : string list ref
 val module_entry_functions_section : bool ref
 
 val dasm_comments : bool ref

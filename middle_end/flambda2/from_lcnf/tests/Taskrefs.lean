@@ -1,0 +1,102 @@
+/-
+                                   OxCaml
+                                Jane Street
+
+                                MIT License
+
+  Copyright (c) 2026 Jane Street Group LLC
+  opensource-contacts@janestreet.com
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included
+  in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+  THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+  DEALINGS IN THE SOFTWARE.
+-/
+
+import Taskglobals
+
+/-! References and thunks that several tasks use. -/
+
+def expensive (n : Nat) : Nat := (List.range n).foldl (· + ·) 0
+
+def main : IO Unit := do
+  -- `modify` is atomic: no update may be lost.
+  let counter ← IO.mkRef 0
+  let tasks ← (List.range 32).mapM fun i => IO.asTask do
+    for _ in [0:2000] do
+      counter.modify (· + 1)
+      globalCounter.modify (· + 2)
+    return i
+  let ids ← tasks.mapM fun t => IO.ofExcept t.get
+  IO.println s!"counter {← counter.get} {← globalCounter.get} {ids.foldl (· + ·) 0}"
+  -- The same with a value that is an array: every push must be there.
+  let log ← IO.mkRef (#[] : Array Nat)
+  let tasks ← (List.range 16).mapM fun i => IO.asTask do
+    for j in [0:200] do
+      log.modify (·.push (i * 1000 + j))
+  for t in tasks do
+    let _ ← IO.ofExcept t.get
+  let entries ← log.get
+  IO.println s!"log {entries.size} {entries.foldl (· + ·) 0}"
+  -- References and arrays of another module.
+  let tasks ← (List.range 16).mapM fun i => IO.asTask do
+    for j in [0:100] do
+      globalLog.modify (·.push (i + j))
+    return (globalTable.push i).foldl (· + ·) 0
+  let mut sums := 0
+  for t in tasks do
+    sums := sums + (← IO.ofExcept t.get)
+  let entries ← globalLog.get
+  IO.println s!"global {entries.size} {entries.foldl (· + ·) 0} {sums} {globalTable.size}"
+  -- `modifyGet`, `swap` and `set` from several tasks.
+  let ticket ← IO.mkRef 0
+  let tasks ← (List.range 16).mapM fun _ => IO.asTask do
+    let mut mine := #[]
+    for _ in [0:100] do
+      mine := mine.push (← ticket.modifyGet fun n => (n, n + 1))
+    return mine
+  let mut all := #[]
+  for t in tasks do
+    all := all ++ (← IO.ofExcept t.get)
+  let sorted := all.qsort (· < ·)
+  IO.println s!"tickets {sorted.size} {sorted == Array.range 1600}"
+  let slot ← IO.mkRef 0
+  let tasks ← (List.range 16).mapM fun i => IO.asTask do
+    let mut seen := 0
+    for j in [0:100] do
+      seen := seen + (← slot.swap (i * 100 + j + 1))
+    return seen
+  let mut swapped := 0
+  for t in tasks do
+    swapped := swapped + (← IO.ofExcept t.get)
+  -- Every value written is read back exactly once, the last one by us.
+  IO.println s!"swap {swapped + (← slot.get)}"
+  -- A reference made by a task and returned.
+  let made ← IO.asTask do
+    let r ← IO.mkRef #[1, 2, 3]
+    r.modify (·.push 4)
+    return r
+  let r ← IO.ofExcept made.get
+  r.modify (·.push 5)
+  IO.println s!"returned {← r.get}"
+  -- A thunk forced by many tasks is computed once, and all see its value.
+  let thunk := Thunk.mk fun _ => expensive 100000
+  let tasks := (List.range 32).map fun i => Task.spawn fun _ => thunk.get + i
+  IO.println s!"thunk {(tasks.map Task.get).foldl (· + ·) 0} {thunk.get}"
+  let arrayThunk := Thunk.mk fun _ => Array.range 50
+  let tasks := (List.range 32).map fun i => Task.spawn fun _ =>
+    (arrayThunk.get.push i).foldl (· + ·) 0
+  IO.println s!"thunk {(tasks.map Task.get).foldl (· + ·) 0} {arrayThunk.get.size}"

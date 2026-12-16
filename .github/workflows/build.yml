@@ -60,6 +60,12 @@ jobs:
             os: warp-ubuntu-latest-x64-8x
             sysdeps: gdb
 
+          - name: multidomain lean (x86_64-linux)
+            config: --enable-poll-insertion --enable-multidomain
+            os: warp-ubuntu-latest-x64-8x
+            sysdeps: gdb
+            lean_tests: true
+
           - name: multidomain stack-checks (x86_64-linux)
             config: --enable-stack-checks --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
@@ -457,6 +463,32 @@ jobs:
       - name: Run upstream test-in-prefix harness
         if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && steps.build.conclusion == 'success' && always()
         run: make test-in-prefix-no-rebuild
+
+      - name: Install the Lean toolchain
+        if: matrix.lean_tests == true && steps.build.conclusion == 'success'
+        run: |
+          curl -sSfL \
+            https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain \
+              "$(cat middle_end/flambda2/from_lcnf/lean-toolchain)"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      # The benchmark programs of Lean's repository, at the commit that the
+      # toolchain was built from.
+      - name: Check out Lean's benchmark programs
+        if: matrix.lean_tests == true && steps.build.conclusion == 'success'
+        run: |
+          commit=$(lean --version | sed -n 's/.*commit \([0-9a-f]*\).*/\1/p')
+          git init -q "$RUNNER_TEMP/lean4"
+          cd "$RUNNER_TEMP/lean4"
+          git remote add origin https://github.com/leanprover/lean4
+          git sparse-checkout set tests/compile_bench
+          git fetch -q --depth 1 --filter=blob:none origin "$commit"
+          git checkout -q FETCH_HEAD
+
+      - name: Run the tests and benchmarks of Lean code
+        if: matrix.lean_tests == true && steps.build.conclusion == 'success'
+        run: make runtest-lean LEAN_SOURCES="$RUNNER_TEMP/lean4"
 
       - name: Check installed library metadata
         if: matrix.check_installed == true

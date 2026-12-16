@@ -1,0 +1,76 @@
+(include_subdirs unqualified)
+
+(library
+ (name flambda2_from_lcnf)
+ (wrapped true)
+ (modules
+  lcnf
+  lcnf_names
+  lcnf_types
+  lcnf_ctor
+  lcnf_runtime
+  lcnf_globals
+  lcnf_env
+  lcnf_build
+  lcnf_calls
+  lcnf_match
+  lcnf_dependencies
+  lcnf_unit
+  lcnf_to_flambda)
+ (instrumentation (backend bisect_ppx))
+ (flags
+  (:standard
+   -open
+   Flambda2_bound_identifiers
+   -open
+   Flambda2_identifiers
+   -open
+   Flambda2_kinds
+   -open
+   Flambda2_term_basics
+   -open
+   Flambda2_terms
+   -open
+   Flambda2_algorithms
+   -open
+   Flambda2_numbers
+   -open
+   Flambda2_lattices
+   -open
+   Flambda2_nominal
+   -open
+   Flambda2_simplify_shared
+   -open
+   Flambda2_ui))
+ (ocamlopt_flags
+  (:standard
+   (:include %{project_root}/ocamlopt_flags.sexp)
+   -O3
+   -open
+   Int_replace_polymorphic_compare))
+ (libraries
+  ocamlfrontend
+  flambda2_algorithms
+  flambda2_terms
+  flambda2_bound_identifiers
+  flambda2_identifiers
+  flambda2_kinds
+  flambda2_term_basics
+  flambda2_numbers
+  flambda2_lattices
+  flambda2_nominal
+  flambda2_simplify
+  flambda2_simplify_shared
+  flambda2_ui))
+
+; The exporter, which the driver runs with Lean on .lean files.
+
+(install
+ (enabled_if
+  (= %{context_name} main))
+ (files
+  (export/LcnfExport.lean as lean_export/LcnfExport.lean)
+  (export/LcnfInterface.lean as lean_export/LcnfInterface.lean)
+  (export/LICENSE as lean_export/LICENSE))
+ (section lib)
+ (package ocaml))

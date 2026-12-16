@@ -1,0 +1,132 @@
+/-
+                                   OxCaml
+                                Jane Street
+
+                                MIT License
+
+  Copyright (c) 2026 Jane Street Group LLC
+  opensource-contacts@janestreet.com
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of this software and associated documentation files (the "Software"),
+  to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included
+  in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+  THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+  DEALINGS IN THE SOFTWARE.
+-/
+import Lean.Expr
+
+/-! The functions of Lean's kernel on levels and expressions, which the
+runtime implements: cached data, equality, orderings, loose bound
+variables and printing. -/
+
+open Lean
+
+def nat : Expr := .const `Nat []
+
+def x : Expr := .fvar ⟨`x⟩
+
+def y : Expr := .fvar ⟨`y⟩
+
+def m : Expr := .mvar ⟨`m⟩
+
+def u : Level := .param `u
+
+def v : Level := .max (.succ u) (.imax (.mvar ⟨`w⟩) .zero)
+
+def f (a b : Expr) : Expr := mkApp2 (.const `f [u, v]) a b
+
+def exprs : List Expr :=
+  [ nat, x, y, m, .bvar 0, .bvar 3, .sort .zero, .sort (.succ .zero), .sort v,
+    .sort (.succ (.succ u)), .lit (.natVal 42), .lit (.strVal "a \"b\""),
+    .lit (.natVal (2 ^ 70)), f x y, f (.bvar 0) (.bvar 1),
+    .lam `a nat (f (.bvar 0) (.bvar 1)) .default,
+    .lam `b nat (f (.bvar 0) (.bvar 1)) .implicit,
+    .forallE `a nat (f (.bvar 0) x) .instImplicit,
+    .forallE `a nat nat .default,
+    .forallE `a nat nat .implicit,
+    .forallE `a nat (.forallE `b nat (.forallE `c nat (.bvar 1) .default)
+      .default) .default,
+    .forallE `a nat (.forallE `b (.bvar 0) (f (.bvar 3) (.bvar 0)) .default)
+      .strictImplicit,
+    .letE `z nat (.lit (.natVal 1)) (f (.bvar 0) m) false,
+    .letE `z nat (.lit (.natVal 1)) (f (.bvar 0) (.bvar 2)) true,
+    .mdata (KVMap.empty.insert `k (.ofNat 1) |>.insert `s (.ofString "t"))
+      (f x m),
+    .mdata (KVMap.empty.insert `k (.ofBool true)) (f x m),
+    .proj `Prod 1 (f x (.bvar 5)),
+    .lam `x nat (.lam `x nat (f (.bvar 0) (f (.bvar 1) x)) .default) .default,
+    .lam (.num .anonymous 3) nat (.bvar 0) .default,
+    mkAppN (.const `g []) #[x, y, m, nat, .bvar 2] ]
+
+def describe (e : Expr) : String :=
+  s!"{e.dbgToString} hash={e.hash} range={e.looseBVarRange} \
+     depth={e.approxDepth} flags={e.hasFVar},{e.hasExprMVar},\
+     {e.hasLevelMVar},{e.hasLevelParam}"
+
+def descriptions : List String := exprs.map describe
+
+/-- A row of the relation [r] over all pairs, as a string of bits. -/
+def table (r : Expr → Expr → Bool) : List String :=
+  exprs.map fun a =>
+    String.ofList (exprs.map fun b => if r a b then '1' else '0')
+
+def tables : List String :=
+  table (· == ·) ++ table Expr.equal ++ table Expr.lt ++ table Expr.quickLt
+
+def substitutions : List String :=
+  let subst := #[x, f y (.bvar 0), m]
+  exprs.flatMap fun e =>
+    [ (e.instantiate subst).dbgToString,
+      (e.instantiateRev subst).dbgToString,
+      (e.instantiate1 (f m (.bvar 1))).dbgToString,
+      (e.instantiateRange 1 3 subst).dbgToString,
+      (e.instantiateRevRange 0 2 subst).dbgToString,
+      (e.abstract #[x, m]).dbgToString,
+      (e.abstractRange 1 #[y, x]).dbgToString,
+      (e.liftLooseBVars 1 2).dbgToString,
+      (e.lowerLooseBVars 2 1).dbgToString,
+      toString ((List.range 6).map e.hasLooseBVar),
+      toString ((e.abstract #[x, m, y]).instantiateRev #[x, m, y] == e),
+      toString ((e.instantiate subst).hash) ]
+
+def levels : List Level :=
+  [.zero, .succ .zero, u, v, .max u v, .max v u, .imax u u, .mvar ⟨`w⟩,
+   .succ (.max u v), .param `v]
+
+def levelTable : List String :=
+  levels.map fun a =>
+    String.ofList (levels.map fun b => if a == b then '1' else '0') ++
+      s!" {a.hash} {a.depth} {a.hasMVar} {a.hasParam}"
+
+/-- A term with much sharing: a traversal that does not notice it does not
+end. -/
+def shared (n : Nat) : Expr := Id.run do
+  let mut e := f (.bvar 0) x
+  for _ in [0:n] do
+    e := mkApp2 (.const `h []) e e
+  return e
+
+def sharing : List String :=
+  let e := shared 200
+  let e' := shared 200
+  let i := e.instantiate1 y
+  [ toString (e == e'), toString (Expr.equal e e'), toString i.hash,
+    toString (i == e), toString (i.abstract #[y] == e),
+    toString (e.hasLooseBVar 0), toString (e.hasLooseBVar 1),
+    toString ((e.liftLooseBVars 0 1).looseBVarRange), toString (Expr.lt e e'),
+    toString (Expr.quickLt e i || Expr.quickLt i e) ]
+
+def results : List String :=
+  descriptions ++ tables ++ substitutions ++ levelTable ++ sharing

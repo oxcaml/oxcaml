@@ -912,11 +912,17 @@ let ocaml_ignored_flags =
     "-no-stubs-forward-inlining";
     "-djsir";
     "-link-jsir";
-    "-jsir-inlined-frames"
+    "-jsir-inlined-frames";
+    "-lean-stub-missing-externs";
+    "-no-lean-stub-missing-externs"
   ]
 
 let ocaml_ignored_parametrized_flags =
-  [ "-experimental-universe";
+  [ "-lean";
+    "-leanopt";
+    "-lean-dir";
+    "-lean-root";
+    "-experimental-universe";
     "-cc";
     "-cclib";
     "-ccopt";

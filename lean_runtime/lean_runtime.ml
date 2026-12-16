@@ -1,0 +1,1856 @@
+(******************************************************************************
+ *                                   OxCaml                                   *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                             Apache License 2.0                             *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Parts of this file are derived from Lean 4, which is                       *
+ * Copyright (c) Microsoft Corporation, Lean FRO, LLC, Amazon.com, Inc. or    *
+ * its affiliates, and other contributors, and is released under the Apache   *
+ * License, Version 2.0. Those parts have been modified.                      *
+ *                                                                            *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may    *
+ * not use this file except in compliance with the License. You may obtain a  *
+ * copy of the License in the file LICENSE in this directory, or at           *
+ *                                                                            *
+ *     http://www.apache.org/licenses/LICENSE-2.0                             *
+ *                                                                            *
+ * Unless required by applicable law or agreed to in writing, software        *
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT  *
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the   *
+ * License for the specific language governing permissions and limitations    *
+ * under the License.                                                         *
+ ******************************************************************************)
+
+(* The Lean runtime, for Lean code compiled by OxCaml.
+
+   Each function here implements the Lean runtime function of the same name
+   (see Lean's [lean.h]), with OxCaml values in place of Lean objects. The
+   compiler finds them by name, so their types must agree with the
+   corresponding [@[extern]] declarations in Lean:
+
+   - boxed Lean values are OxCaml values;
+
+   - [UInt8], [UInt16], [UInt32], [Bool] and [Char] are [int#], and the
+     signed [Int8], [Int16] and [Int32] are held in them as their bit
+     patterns;
+
+   - [UInt64] and [Int64] are [int64_u], [USize] and [ISize] are
+     [nativeint_u], [Float] is [float#] and [Float32] is [float32_u];
+
+   - erased and [Void] parameters are absent; a function left with no
+     parameters takes [unit].
+
+   Representations: for [Nat] and [Int] see [lean_nat.ml]; a [String] is an
+   OxCaml string of UTF-8, for a [ByteArray] and a [FloatArray] see
+   [lean_sarray.ml] and for an [Array] see [lean_array.ml]; a [Thunk] is a
+   lazy value. There is no reference counting, so every update of a string
+   makes a copy. *)
+
+include Lean_nat
+include Lean_io
+open Lean_hash
+
+external tag : int# -> int = "%tag_int"
+
+external untag : int -> int# = "%untag_int"
+
+external box_int64 : int64_u -> int64 = "%box_int64"
+
+external unbox_int64 : int64 -> int64_u = "%unbox_int64"
+
+external box_nativeint : nativeint_u -> nativeint = "%box_nativeint"
+
+external unbox_nativeint : nativeint -> nativeint_u = "%unbox_nativeint"
+
+external box_float : float# -> float = "%box_float"
+
+external unbox_float : float -> float# = "%unbox_float"
+
+external box_float32 : float32_u -> float32 = "%box_float32"
+
+external unbox_float32 : float32 -> float32_u = "%unbox_float32"
+
+type 'a lean_array = Lean_array.t
+
+(* Helpers *)
+
+let[@inline] of_bool b = untag (Bool.to_int b)
+
+let[@inline] to_bool b = tag b <> 0
+
+let[@inline] u8 x = untag (x land 0xff)
+
+let[@inline] u16 x = untag (x land 0xffff)
+
+let[@inline] u32 x = untag (x land 0xffff_ffff)
+
+let[@inline] s8 a = (tag a lxor 0x80) - 0x80
+
+let[@inline] s16 a = (tag a lxor 0x8000) - 0x8000
+
+let[@inline] s32 a = (tag a lxor 0x8000_0000) - 0x8000_0000
+
+let[@inline] b64 a = box_int64 a
+
+let[@inline] u64 a = unbox_int64 a
+
+let[@inline] bsz a = box_nativeint a
+
+let[@inline] usz a = unbox_nativeint a
+
+let[@inline] int64_u_of_int i = u64 (Int64.of_int i)
+
+let[@inline] nativeint_u_of_int i = usz (Nativeint.of_int i)
+
+(** A [USize] as an index: one above [max_int] is out of bounds. *)
+let[@inline] usize_to_int i =
+  let n = bsz i in
+  if Nativeint.compare n 0n < 0 then max_int
+  else
+    let i = Nativeint.to_int n in
+    if i < 0 then max_int else i
+
+(** A [Nat] as an index: a big one is out of bounds of everything. *)
+let[@inline] index (n : nat) =
+  if is_small n then small_nat_to_int n else max_int
+
+let out_of_memory () = failwith "Lean runtime: out of memory"
+
+(** A [Nat] as a size to allocate. *)
+let[@inline] count (n : nat) =
+  if is_small n then small_nat_to_int n else out_of_memory ()
+
+let rec log2_int n = if n < 2 then 0 else 1 + log2_int (n lsr 1)
+
+let log2_int64 n =
+  if Int64.compare n 0L < 0 then 63
+  else if Int64.compare n 2L < 0 then 0
+  else 1 + log2_int (Int64.to_int (Int64.shift_right_logical n 1))
+
+let log2_nativeint n = log2_int64 (Int64.of_nativeint n)
+
+(* Panics *)
+
+let lean_panic_fn default (msg : string) =
+  prerr_endline msg;
+  if Option.is_some (Sys.getenv_opt "LEAN_ABORT_ON_PANIC") then exit 1;
+  default
+
+let lean_panic_fn_borrowed default msg = lean_panic_fn default msg
+
+let index_panic default = lean_panic_fn default "Error: index out of bounds"
+
+let lean_sorry (_ : int#) =
+  prerr_endline "INTERNAL PANIC: executed 'sorry'";
+  exit 1
+
+(* Floats *)
+
+external float32_of_float : float -> float32 = "%float32offloat"
+
+external float_of_float32 : float32 -> float = "%floatoffloat32"
+
+external float32_of_int : int -> float32 = "%float32ofint"
+
+external float32_of_int64_boxed : int64 -> float32
+  = "caml_float32_of_int64_bytecode" "caml_float32_of_int64"
+  [@@unboxed] [@@noalloc]
+
+external float32_of_bits : int32 -> float32
+  = "caml_float32_of_bits_bytecode" "caml_float32_of_bits"
+  [@@unboxed] [@@noalloc]
+
+external float32_to_bits : float32 -> int32
+  = "caml_float32_to_bits_bytecode" "caml_float32_to_bits"
+  [@@unboxed] [@@noalloc]
+
+external f32_add : float32 -> float32 -> float32 = "%addfloat32"
+
+external f32_sub : float32 -> float32 -> float32 = "%subfloat32"
+
+external f32_mul : float32 -> float32 -> float32 = "%mulfloat32"
+
+external f32_div : float32 -> float32 -> float32 = "%divfloat32"
+
+external f32_neg : float32 -> float32 = "%negfloat32"
+
+external f32_abs : float32 -> float32 = "%absfloat32"
+
+external f32_eq : float32 -> float32 -> bool = "%eqfloat32"
+
+external f32_lt : float32 -> float32 -> bool = "%ltfloat32"
+
+external f32_le : float32 -> float32 -> bool = "%lefloat32"
+
+let[@inline] f a = box_float a
+
+let[@inline] uf a = unbox_float a
+
+let[@inline] f32 a = float_of_float32 (box_float32 a)
+
+let[@inline] uf32 a = unbox_float32 (float32_of_float a)
+
+let[@inline] float_of_int_u i = uf (Float.of_int i)
+
+let[@inline] float32_of_int_u i = unbox_float32 (float32_of_int i)
+
+let[@inline] float32_of_int64 i = unbox_float32 (float32_of_int64_boxed i)
+
+(* Unsigned conversions round once: halving keeps the lost bit sticky. *)
+let float_of_uint64 i =
+  if Int64.compare i 0L >= 0 then Int64.to_float i
+  else
+    let h = Int64.logor (Int64.shift_right_logical i 1) (Int64.logand i 1L) in
+    2. *. Int64.to_float h
+
+let float32_of_uint64 i =
+  if Int64.compare i 0L >= 0 then float32_of_int64 i
+  else
+    let h = Int64.logor (Int64.shift_right_logical i 1) (Int64.logand i 1L) in
+    let h = float32_of_int64_boxed h in
+    unbox_float32 (f32_add h h)
+
+let two63 = 9223372036854775808.
+
+let float_to_uint64 a =
+  if not (0. <= a) then 0L
+  else if a < two63 then Int64.of_float a
+  else if a < 2. *. two63 then
+    Int64.add (Int64.of_float (a -. two63)) Int64.min_int
+  else -1L
+
+let float_to_int64 a =
+  if Float.is_nan a then 0L
+  else if -.two63 < a then
+    if a < two63 then Int64.of_float a else Int64.max_int
+  else Int64.min_int
+
+let[@inline] float_to_unsigned a limit =
+  if 0. <= a then if a < Float.of_int limit then Float.to_int a else limit - 1
+  else 0
+
+let[@inline] float_to_signed a half =
+  if Float.is_nan a then 0
+  else if -.Float.of_int half -. 1. < a then
+    if a < Float.of_int half then Float.to_int a else half - 1
+  else -half
+
+let[@inline] lean_float_add a b = uf (Float.add (f a) (f b))
+let[@inline] lean_float_sub a b = uf (Float.sub (f a) (f b))
+let[@inline] lean_float_mul a b = uf (Float.mul (f a) (f b))
+let[@inline] lean_float_div a b = uf (Float.div (f a) (f b))
+let[@inline] lean_float_negate a = uf (Float.neg (f a))
+let[@inline] lean_float_beq a b = of_bool (f a = f b)
+let[@inline] lean_float_decLt a b = of_bool (f a < f b)
+let[@inline] lean_float_decLe a b = of_bool (f a <= f b)
+let[@inline] lean_float_isnan a = of_bool (Float.is_nan (f a))
+let[@inline] lean_float_isfinite a = of_bool (Float.is_finite (f a))
+let[@inline] lean_float_isinf a = of_bool (Float.abs (f a) = Float.infinity)
+let[@inline] lean_float_to_float32 a = uf32 (f a)
+let[@inline] lean_float32_to_float a = uf (f32 a)
+let[@inline] lean_float_to_uint8 a = untag (float_to_unsigned (f a) 0x100)
+let[@inline] lean_float_to_uint16 a = untag (float_to_unsigned (f a) 0x10000)
+
+let[@inline] lean_float_to_uint32 a =
+  untag (float_to_unsigned (f a) 0x1_0000_0000)
+
+let[@inline] lean_float_to_uint64 a = u64 (float_to_uint64 (f a))
+
+let[@inline] lean_float_to_usize a =
+  usz (Int64.to_nativeint (float_to_uint64 (f a)))
+
+let[@inline] lean_float_to_int8 a = u8 (float_to_signed (f a) 0x80)
+let[@inline] lean_float_to_int16 a = u16 (float_to_signed (f a) 0x8000)
+let[@inline] lean_float_to_int32 a = u32 (float_to_signed (f a) 0x8000_0000)
+let[@inline] lean_float_to_int64 a = u64 (float_to_int64 (f a))
+
+let[@inline] lean_float_to_isize a =
+  usz (Int64.to_nativeint (float_to_int64 (f a)))
+
+let lean_float_to_string a =
+  if Float.is_nan (f a) then "NaN" else Printf.sprintf "%f" (f a)
+
+let lean_float_of_bits a =
+  let x = Int64.float_of_bits (b64 a) in
+  uf (if Float.is_nan x then Float.nan else x)
+
+let lean_float_to_bits a =
+  let x = f a in
+  u64
+    (if Float.is_nan x then 0x7ff8_0000_0000_0000L
+     else Int64.bits_of_float x)
+
+(* Lean's small [Int]s are 32-bit; it treats a bigger one as big. *)
+let scaleb x (i : lean_int) =
+  let small =
+    if Obj.is_int (Obj.repr i) then
+      let n : int = Obj.obj (Obj.repr i) in
+      if n >= -0x8000_0000 && n <= 0x7fff_ffff then Some n else None
+    else None
+  in
+  match small with
+  | Some n -> Float.ldexp x n
+  | None ->
+    if Float.equal x 0. || to_bool (lean_int_dec_lt i (int_of_int 0))
+    then 0.
+    else x *. Float.infinity
+
+let lean_float_scaleb a i = uf (scaleb (f a) i)
+
+let frexp x : float * lean_int =
+  let m, e = Float.frexp x in
+  m, int_of_int (if Float.is_finite x then e else 0)
+
+let lean_float_frexp a = frexp (f a)
+
+let minimum a b =
+  if Float.is_nan a || Float.is_nan b then a +. b
+  else if a = b then if Float.sign_bit a then a else b
+  else if a < b then a
+  else b
+
+let maximum a b =
+  if Float.is_nan a || Float.is_nan b then a +. b
+  else if a = b then if Float.sign_bit a then b else a
+  else if a > b then a
+  else b
+
+let[@inline] number op a b =
+  match Float.is_nan a, Float.is_nan b with
+  | true, true -> a +. b
+  | true, false -> b
+  | false, true -> a
+  | false, false -> op a b
+
+let lean_float_minimum a b = uf (minimum (f a) (f b))
+let lean_float_maximum a b = uf (maximum (f a) (f b))
+let lean_float_minimum_number a b = uf (number minimum (f a) (f b))
+let lean_float_maximum_number a b = uf (number maximum (f a) (f b))
+
+(* [Float32]: conversions through [float] are exact. *)
+
+let[@inline] g a = box_float32 a
+
+let[@inline] lean_float32_add a b = unbox_float32 (f32_add (g a) (g b))
+let[@inline] lean_float32_sub a b = unbox_float32 (f32_sub (g a) (g b))
+let[@inline] lean_float32_mul a b = unbox_float32 (f32_mul (g a) (g b))
+let[@inline] lean_float32_div a b = unbox_float32 (f32_div (g a) (g b))
+let[@inline] lean_float32_negate a = unbox_float32 (f32_neg (g a))
+let[@inline] lean_float32_beq a b = of_bool (f32_eq (g a) (g b))
+let[@inline] lean_float32_decLt a b = of_bool (f32_lt (g a) (g b))
+let[@inline] lean_float32_decLe a b = of_bool (f32_le (g a) (g b))
+let[@inline] lean_float32_isnan a = of_bool (Float.is_nan (f32 a))
+let[@inline] lean_float32_isfinite a = of_bool (Float.is_finite (f32 a))
+let[@inline] lean_float32_isinf a =
+  of_bool (Float.abs (f32 a) = Float.infinity)
+let[@inline] lean_float32_to_uint8 a = untag (float_to_unsigned (f32 a) 0x100)
+
+let[@inline] lean_float32_to_uint16 a =
+  untag (float_to_unsigned (f32 a) 0x10000)
+
+let[@inline] lean_float32_to_uint32 a =
+  untag (float_to_unsigned (f32 a) 0x1_0000_0000)
+
+let[@inline] lean_float32_to_uint64 a = u64 (float_to_uint64 (f32 a))
+
+let[@inline] lean_float32_to_usize a =
+  usz (Int64.to_nativeint (float_to_uint64 (f32 a)))
+
+let[@inline] lean_float32_to_int8 a = u8 (float_to_signed (f32 a) 0x80)
+let[@inline] lean_float32_to_int16 a = u16 (float_to_signed (f32 a) 0x8000)
+
+let[@inline] lean_float32_to_int32 a =
+  u32 (float_to_signed (f32 a) 0x8000_0000)
+
+let[@inline] lean_float32_to_int64 a = u64 (float_to_int64 (f32 a))
+
+let[@inline] lean_float32_to_isize a =
+  usz (Int64.to_nativeint (float_to_int64 (f32 a)))
+
+let lean_float32_to_string a =
+  if Float.is_nan (f32 a) then "NaN" else Printf.sprintf "%f" (f32 a)
+
+let lean_float32_of_bits a =
+  let x = float32_of_bits (Int32.of_int (tag a)) in
+  if Float.is_nan (float_of_float32 x) then uf32 Float.nan
+  else unbox_float32 x
+
+let lean_float32_to_bits a =
+  let x = g a in
+  if Float.is_nan (float_of_float32 x) then untag 0x7fc0_0000
+  else u32 (Int32.to_int (float32_to_bits x))
+
+let lean_float32_scaleb a i = uf32 (scaleb (f32 a) i)
+
+let lean_float32_frexp a : float32 * lean_int =
+  let m, e = frexp (f32 a) in
+  float32_of_float m, e
+
+let lean_float32_minimum a b = uf32 (minimum (f32 a) (f32 b))
+let lean_float32_maximum a b = uf32 (maximum (f32 a) (f32 b))
+let lean_float32_minimum_number a b = uf32 (number minimum (f32 a) (f32 b))
+let lean_float32_maximum_number a b = uf32 (number maximum (f32 a) (f32 b))
+
+(* Fixed-width integers *)
+
+(* [UInt8] *)
+
+let[@inline] lean_uint8_add a b = u8 (tag a + tag b)
+let[@inline] lean_uint8_sub a b = u8 (tag a - tag b)
+let[@inline] lean_uint8_mul a b = u8 (tag a * tag b)
+
+let[@inline] lean_uint8_div a b =
+  if tag b = 0 then untag 0 else u8 (tag a / tag b)
+
+let[@inline] lean_uint8_mod a b = if tag b = 0 then a else u8 (tag a mod tag b)
+let[@inline] lean_uint8_land a b = u8 (tag a land tag b)
+let[@inline] lean_uint8_lor a b = u8 (tag a lor tag b)
+let[@inline] lean_uint8_xor a b = u8 (tag a lxor tag b)
+let[@inline] lean_uint8_shift_left a b = u8 (tag a lsl (tag b land 7))
+let[@inline] lean_uint8_shift_right a b = u8 (tag a lsr (tag b land 7))
+let[@inline] lean_uint8_complement a = u8 (lnot (tag a))
+let[@inline] lean_uint8_neg a = u8 (- tag a)
+let[@inline] lean_uint8_log2 a = untag (log2_int (tag a))
+let[@inline] lean_uint8_dec_eq a b = of_bool (tag a = tag b)
+let[@inline] lean_uint8_dec_lt a b = of_bool (tag a < tag b)
+let[@inline] lean_uint8_dec_le a b = of_bool (tag a <= tag b)
+let[@inline] lean_uint8_to_float a = float_of_int_u (tag a)
+let[@inline] lean_uint8_to_float32 a = float32_of_int_u (tag a)
+let[@inline] lean_uint8_to_uint16 (a : int#) = a
+let[@inline] lean_uint8_to_uint32 (a : int#) = a
+let[@inline] lean_uint8_to_uint64 a = int64_u_of_int (tag a)
+let[@inline] lean_uint8_to_usize a = nativeint_u_of_int (tag a)
+
+(* [UInt16] *)
+
+let[@inline] lean_uint16_add a b = u16 (tag a + tag b)
+let[@inline] lean_uint16_sub a b = u16 (tag a - tag b)
+let[@inline] lean_uint16_mul a b = u16 (tag a * tag b)
+
+let[@inline] lean_uint16_div a b =
+  if tag b = 0 then untag 0 else u16 (tag a / tag b)
+
+let[@inline] lean_uint16_mod a b =
+  if tag b = 0 then a else u16 (tag a mod tag b)
+
+let[@inline] lean_uint16_land a b = u16 (tag a land tag b)
+let[@inline] lean_uint16_lor a b = u16 (tag a lor tag b)
+let[@inline] lean_uint16_xor a b = u16 (tag a lxor tag b)
+let[@inline] lean_uint16_shift_left a b = u16 (tag a lsl (tag b land 15))
+let[@inline] lean_uint16_shift_right a b = u16 (tag a lsr (tag b land 15))
+let[@inline] lean_uint16_complement a = u16 (lnot (tag a))
+let[@inline] lean_uint16_neg a = u16 (- tag a)
+let[@inline] lean_uint16_log2 a = untag (log2_int (tag a))
+let[@inline] lean_uint16_dec_eq a b = of_bool (tag a = tag b)
+let[@inline] lean_uint16_dec_lt a b = of_bool (tag a < tag b)
+let[@inline] lean_uint16_dec_le a b = of_bool (tag a <= tag b)
+let[@inline] lean_uint16_to_float a = float_of_int_u (tag a)
+let[@inline] lean_uint16_to_float32 a = float32_of_int_u (tag a)
+let[@inline] lean_uint16_to_uint8 a = u8 (tag a)
+let[@inline] lean_uint16_to_uint32 (a : int#) = a
+let[@inline] lean_uint16_to_uint64 a = int64_u_of_int (tag a)
+let[@inline] lean_uint16_to_usize a = nativeint_u_of_int (tag a)
+
+(* [UInt32] *)
+
+let[@inline] lean_uint32_add a b = u32 (tag a + tag b)
+let[@inline] lean_uint32_sub a b = u32 (tag a - tag b)
+let[@inline] lean_uint32_mul a b = u32 (tag a * tag b)
+
+let[@inline] lean_uint32_div a b =
+  if tag b = 0 then untag 0 else u32 (tag a / tag b)
+
+let[@inline] lean_uint32_mod a b =
+  if tag b = 0 then a else u32 (tag a mod tag b)
+
+let[@inline] lean_uint32_land a b = u32 (tag a land tag b)
+let[@inline] lean_uint32_lor a b = u32 (tag a lor tag b)
+let[@inline] lean_uint32_xor a b = u32 (tag a lxor tag b)
+let[@inline] lean_uint32_shift_left a b = u32 (tag a lsl (tag b land 31))
+let[@inline] lean_uint32_shift_right a b = u32 (tag a lsr (tag b land 31))
+let[@inline] lean_uint32_complement a = u32 (lnot (tag a))
+let[@inline] lean_uint32_neg a = u32 (- tag a)
+let[@inline] lean_uint32_log2 a = untag (log2_int (tag a))
+let[@inline] lean_uint32_dec_eq a b = of_bool (tag a = tag b)
+let[@inline] lean_uint32_dec_lt a b = of_bool (tag a < tag b)
+let[@inline] lean_uint32_dec_le a b = of_bool (tag a <= tag b)
+let[@inline] lean_uint32_to_float a = float_of_int_u (tag a)
+let[@inline] lean_uint32_to_float32 a = float32_of_int_u (tag a)
+let[@inline] lean_uint32_to_uint8 a = u8 (tag a)
+let[@inline] lean_uint32_to_uint16 a = u16 (tag a)
+let[@inline] lean_uint32_to_uint64 a = int64_u_of_int (tag a)
+let[@inline] lean_uint32_to_usize a = nativeint_u_of_int (tag a)
+
+(* [UInt64] *)
+
+let[@inline] lean_uint64_add a b = u64 (Int64.add (b64 a) (b64 b))
+let[@inline] lean_uint64_sub a b = u64 (Int64.sub (b64 a) (b64 b))
+let[@inline] lean_uint64_mul a b = u64 (Int64.mul (b64 a) (b64 b))
+
+let[@inline] lean_uint64_div a b =
+  let b = b64 b in
+  u64
+    (if Int64.equal b Int64.zero then Int64.zero
+     else Int64.unsigned_div (b64 a) b)
+
+let[@inline] lean_uint64_mod a b =
+  let b = b64 b in
+  if Int64.equal b Int64.zero then a else u64 (Int64.unsigned_rem (b64 a) b)
+
+let[@inline] lean_uint64_land a b = u64 (Int64.logand (b64 a) (b64 b))
+let[@inline] lean_uint64_lor a b = u64 (Int64.logor (b64 a) (b64 b))
+let[@inline] lean_uint64_xor a b = u64 (Int64.logxor (b64 a) (b64 b))
+
+let[@inline] lean_uint64_shift_left a b =
+  u64 (Int64.shift_left (b64 a) (Int64.to_int (b64 b) land 63))
+
+let[@inline] lean_uint64_shift_right a b =
+  u64 (Int64.shift_right_logical (b64 a) (Int64.to_int (b64 b) land 63))
+
+let[@inline] lean_uint64_complement a = u64 (Int64.lognot (b64 a))
+let[@inline] lean_uint64_neg a = u64 (Int64.neg (b64 a))
+let[@inline] lean_uint64_log2 a = u64 (Int64.of_int (log2_int64 (b64 a)))
+let[@inline] lean_uint64_dec_eq a b = of_bool (Int64.equal (b64 a) (b64 b))
+
+let[@inline] lean_uint64_dec_lt a b =
+  of_bool (Int64.unsigned_compare (b64 a) (b64 b) < 0)
+
+let[@inline] lean_uint64_dec_le a b =
+  of_bool (Int64.unsigned_compare (b64 a) (b64 b) <= 0)
+
+let[@inline] lean_uint64_to_float a = unbox_float (float_of_uint64 (b64 a))
+let[@inline] lean_uint64_to_float32 a = float32_of_uint64 (b64 a)
+let[@inline] lean_uint64_to_uint8 a = u8 (Int64.to_int (b64 a))
+let[@inline] lean_uint64_to_uint16 a = u16 (Int64.to_int (b64 a))
+let[@inline] lean_uint64_to_uint32 a = u32 (Int64.to_int (b64 a))
+let[@inline] lean_uint64_to_usize a = usz (Int64.to_nativeint (b64 a))
+
+(* [USize] *)
+
+let[@inline] lean_usize_add a b = usz (Nativeint.add (bsz a) (bsz b))
+let[@inline] lean_usize_sub a b = usz (Nativeint.sub (bsz a) (bsz b))
+let[@inline] lean_usize_mul a b = usz (Nativeint.mul (bsz a) (bsz b))
+
+let[@inline] lean_usize_div a b =
+  let b = bsz b in
+  usz
+    (if Nativeint.equal b Nativeint.zero then Nativeint.zero
+     else Nativeint.unsigned_div (bsz a) b)
+
+let[@inline] lean_usize_mod a b =
+  let b = bsz b in
+  if Nativeint.equal b Nativeint.zero then a
+  else usz (Nativeint.unsigned_rem (bsz a) b)
+
+let[@inline] lean_usize_land a b = usz (Nativeint.logand (bsz a) (bsz b))
+let[@inline] lean_usize_lor a b = usz (Nativeint.logor (bsz a) (bsz b))
+let[@inline] lean_usize_xor a b = usz (Nativeint.logxor (bsz a) (bsz b))
+
+let[@inline] lean_usize_shift_left a b =
+  usz (Nativeint.shift_left (bsz a) (Nativeint.to_int (bsz b) land 63))
+
+let[@inline] lean_usize_shift_right a b =
+  usz
+    (Nativeint.shift_right_logical (bsz a) (Nativeint.to_int (bsz b) land 63))
+
+let[@inline] lean_usize_complement a = usz (Nativeint.lognot (bsz a))
+let[@inline] lean_usize_neg a = usz (Nativeint.neg (bsz a))
+
+let[@inline] lean_usize_log2 a =
+  usz (Nativeint.of_int (log2_nativeint (bsz a)))
+
+let[@inline] lean_usize_dec_eq a b = of_bool (Nativeint.equal (bsz a) (bsz b))
+
+let[@inline] lean_usize_dec_lt a b =
+  of_bool (Nativeint.unsigned_compare (bsz a) (bsz b) < 0)
+
+let[@inline] lean_usize_dec_le a b =
+  of_bool (Nativeint.unsigned_compare (bsz a) (bsz b) <= 0)
+
+let[@inline] lean_usize_to_float a =
+  unbox_float (float_of_uint64 (Int64.of_nativeint (bsz a)))
+
+let[@inline] lean_usize_to_float32 a =
+  float32_of_uint64 (Int64.of_nativeint (bsz a))
+
+let[@inline] lean_usize_to_uint8 a = u8 (Nativeint.to_int (bsz a))
+let[@inline] lean_usize_to_uint16 a = u16 (Nativeint.to_int (bsz a))
+let[@inline] lean_usize_to_uint32 a = u32 (Nativeint.to_int (bsz a))
+let[@inline] lean_usize_to_uint64 a = u64 (Int64.of_nativeint (bsz a))
+
+(* [Int8], held as [UInt8] *)
+
+let[@inline] lean_int8_add a b = u8 (tag a + tag b)
+let[@inline] lean_int8_sub a b = u8 (tag a - tag b)
+let[@inline] lean_int8_mul a b = u8 (tag a * tag b)
+
+let[@inline] lean_int8_div a b =
+  if tag b = 0 then untag 0 else u8 (s8 a / s8 b)
+
+let[@inline] lean_int8_mod a b = if tag b = 0 then a else u8 (s8 a mod s8 b)
+let[@inline] lean_int8_land a b = u8 (tag a land tag b)
+let[@inline] lean_int8_lor a b = u8 (tag a lor tag b)
+let[@inline] lean_int8_xor a b = u8 (tag a lxor tag b)
+let[@inline] lean_int8_shift_left a b = u8 (tag a lsl (tag b land 7))
+let[@inline] lean_int8_shift_right a b = u8 (s8 a asr (tag b land 7))
+let[@inline] lean_int8_complement a = u8 (lnot (tag a))
+let[@inline] lean_int8_neg a = u8 (- tag a)
+let[@inline] lean_int8_abs a = u8 (abs (s8 a))
+let[@inline] lean_int8_dec_eq a b = of_bool (tag a = tag b)
+let[@inline] lean_int8_dec_lt a b = of_bool (s8 a < s8 b)
+let[@inline] lean_int8_dec_le a b = of_bool (s8 a <= s8 b)
+let[@inline] lean_int8_to_float a = float_of_int_u (s8 a)
+let[@inline] lean_int8_to_float32 a = float32_of_int_u (s8 a)
+let[@inline] lean_int8_to_int16 a = u16 (s8 a)
+let[@inline] lean_int8_to_int32 a = u32 (s8 a)
+let[@inline] lean_int8_to_int64 a = int64_u_of_int (s8 a)
+let[@inline] lean_int8_to_isize a = nativeint_u_of_int (s8 a)
+
+(* [Int16], held as [UInt16] *)
+
+let[@inline] lean_int16_add a b = u16 (tag a + tag b)
+let[@inline] lean_int16_sub a b = u16 (tag a - tag b)
+let[@inline] lean_int16_mul a b = u16 (tag a * tag b)
+
+let[@inline] lean_int16_div a b =
+  if tag b = 0 then untag 0 else u16 (s16 a / s16 b)
+
+let[@inline] lean_int16_mod a b =
+  if tag b = 0 then a else u16 (s16 a mod s16 b)
+
+let[@inline] lean_int16_land a b = u16 (tag a land tag b)
+let[@inline] lean_int16_lor a b = u16 (tag a lor tag b)
+let[@inline] lean_int16_xor a b = u16 (tag a lxor tag b)
+let[@inline] lean_int16_shift_left a b = u16 (tag a lsl (tag b land 15))
+let[@inline] lean_int16_shift_right a b = u16 (s16 a asr (tag b land 15))
+let[@inline] lean_int16_complement a = u16 (lnot (tag a))
+let[@inline] lean_int16_neg a = u16 (- tag a)
+let[@inline] lean_int16_abs a = u16 (abs (s16 a))
+let[@inline] lean_int16_dec_eq a b = of_bool (tag a = tag b)
+let[@inline] lean_int16_dec_lt a b = of_bool (s16 a < s16 b)
+let[@inline] lean_int16_dec_le a b = of_bool (s16 a <= s16 b)
+let[@inline] lean_int16_to_float a = float_of_int_u (s16 a)
+let[@inline] lean_int16_to_float32 a = float32_of_int_u (s16 a)
+let[@inline] lean_int16_to_int8 a = u8 (s16 a)
+let[@inline] lean_int16_to_int32 a = u32 (s16 a)
+let[@inline] lean_int16_to_int64 a = int64_u_of_int (s16 a)
+let[@inline] lean_int16_to_isize a = nativeint_u_of_int (s16 a)
+
+(* [Int32], held as [UInt32] *)
+
+let[@inline] lean_int32_add a b = u32 (tag a + tag b)
+let[@inline] lean_int32_sub a b = u32 (tag a - tag b)
+let[@inline] lean_int32_mul a b = u32 (tag a * tag b)
+
+let[@inline] lean_int32_div a b =
+  if tag b = 0 then untag 0 else u32 (s32 a / s32 b)
+
+let[@inline] lean_int32_mod a b =
+  if tag b = 0 then a else u32 (s32 a mod s32 b)
+
+let[@inline] lean_int32_land a b = u32 (tag a land tag b)
+let[@inline] lean_int32_lor a b = u32 (tag a lor tag b)
+let[@inline] lean_int32_xor a b = u32 (tag a lxor tag b)
+let[@inline] lean_int32_shift_left a b = u32 (tag a lsl (tag b land 31))
+let[@inline] lean_int32_shift_right a b = u32 (s32 a asr (tag b land 31))
+let[@inline] lean_int32_complement a = u32 (lnot (tag a))
+let[@inline] lean_int32_neg a = u32 (- tag a)
+let[@inline] lean_int32_abs a = u32 (abs (s32 a))
+let[@inline] lean_int32_dec_eq a b = of_bool (tag a = tag b)
+let[@inline] lean_int32_dec_lt a b = of_bool (s32 a < s32 b)
+let[@inline] lean_int32_dec_le a b = of_bool (s32 a <= s32 b)
+let[@inline] lean_int32_to_float a = float_of_int_u (s32 a)
+let[@inline] lean_int32_to_float32 a = float32_of_int_u (s32 a)
+let[@inline] lean_int32_to_int8 a = u8 (s32 a)
+let[@inline] lean_int32_to_int16 a = u16 (s32 a)
+let[@inline] lean_int32_to_int64 a = int64_u_of_int (s32 a)
+let[@inline] lean_int32_to_isize a = nativeint_u_of_int (s32 a)
+
+(* [Int64], held as [UInt64] *)
+
+let[@inline] lean_int64_add a b = u64 (Int64.add (b64 a) (b64 b))
+let[@inline] lean_int64_sub a b = u64 (Int64.sub (b64 a) (b64 b))
+let[@inline] lean_int64_mul a b = u64 (Int64.mul (b64 a) (b64 b))
+
+let[@inline] lean_int64_div a b =
+  let b = b64 b in
+  u64 (if Int64.equal b Int64.zero then Int64.zero else Int64.div (b64 a) b)
+
+let[@inline] lean_int64_mod a b =
+  let b = b64 b in
+  if Int64.equal b Int64.zero then a else u64 (Int64.rem (b64 a) b)
+
+let[@inline] lean_int64_land a b = u64 (Int64.logand (b64 a) (b64 b))
+let[@inline] lean_int64_lor a b = u64 (Int64.logor (b64 a) (b64 b))
+let[@inline] lean_int64_xor a b = u64 (Int64.logxor (b64 a) (b64 b))
+
+let[@inline] lean_int64_shift_left a b =
+  u64 (Int64.shift_left (b64 a) (Int64.to_int (b64 b) land 63))
+
+let[@inline] lean_int64_shift_right a b =
+  u64 (Int64.shift_right (b64 a) (Int64.to_int (b64 b) land 63))
+
+let[@inline] lean_int64_complement a = u64 (Int64.lognot (b64 a))
+let[@inline] lean_int64_neg a = u64 (Int64.neg (b64 a))
+let[@inline] lean_int64_abs a = u64 (Int64.abs (b64 a))
+let[@inline] lean_int64_dec_eq a b = of_bool (Int64.equal (b64 a) (b64 b))
+
+let[@inline] lean_int64_dec_lt a b =
+  of_bool (Int64.compare (b64 a) (b64 b) < 0)
+
+let[@inline] lean_int64_dec_le a b =
+  of_bool (Int64.compare (b64 a) (b64 b) <= 0)
+
+let[@inline] lean_int64_to_float a = unbox_float (Int64.to_float (b64 a))
+let[@inline] lean_int64_to_float32 a = float32_of_int64 (b64 a)
+let[@inline] lean_int64_to_int8 a = u8 (Int64.to_int (b64 a))
+let[@inline] lean_int64_to_int16 a = u16 (Int64.to_int (b64 a))
+let[@inline] lean_int64_to_int32 a = u32 (Int64.to_int (b64 a))
+let[@inline] lean_int64_to_isize a = usz (Int64.to_nativeint (b64 a))
+
+(* [ISize], held as [USize] *)
+
+let[@inline] lean_isize_add a b = usz (Nativeint.add (bsz a) (bsz b))
+let[@inline] lean_isize_sub a b = usz (Nativeint.sub (bsz a) (bsz b))
+let[@inline] lean_isize_mul a b = usz (Nativeint.mul (bsz a) (bsz b))
+
+let[@inline] lean_isize_div a b =
+  let b = bsz b in
+  usz
+    (if Nativeint.equal b Nativeint.zero then Nativeint.zero
+     else Nativeint.div (bsz a) b)
+
+let[@inline] lean_isize_mod a b =
+  let b = bsz b in
+  if Nativeint.equal b Nativeint.zero then a else usz (Nativeint.rem (bsz a) b)
+
+let[@inline] lean_isize_land a b = usz (Nativeint.logand (bsz a) (bsz b))
+let[@inline] lean_isize_lor a b = usz (Nativeint.logor (bsz a) (bsz b))
+let[@inline] lean_isize_xor a b = usz (Nativeint.logxor (bsz a) (bsz b))
+
+let[@inline] lean_isize_shift_left a b =
+  usz (Nativeint.shift_left (bsz a) (Nativeint.to_int (bsz b) land 63))
+
+let[@inline] lean_isize_shift_right a b =
+  usz (Nativeint.shift_right (bsz a) (Nativeint.to_int (bsz b) land 63))
+
+let[@inline] lean_isize_complement a = usz (Nativeint.lognot (bsz a))
+let[@inline] lean_isize_neg a = usz (Nativeint.neg (bsz a))
+let[@inline] lean_isize_abs a = usz (Nativeint.abs (bsz a))
+let[@inline] lean_isize_dec_eq a b = of_bool (Nativeint.equal (bsz a) (bsz b))
+
+let[@inline] lean_isize_dec_lt a b =
+  of_bool (Nativeint.compare (bsz a) (bsz b) < 0)
+
+let[@inline] lean_isize_dec_le a b =
+  of_bool (Nativeint.compare (bsz a) (bsz b) <= 0)
+
+let[@inline] lean_isize_to_float a = unbox_float (Nativeint.to_float (bsz a))
+
+let[@inline] lean_isize_to_float32 a =
+  float32_of_int64 (Int64.of_nativeint (bsz a))
+
+let[@inline] lean_isize_to_int8 a = u8 (Nativeint.to_int (bsz a))
+let[@inline] lean_isize_to_int16 a = u16 (Nativeint.to_int (bsz a))
+let[@inline] lean_isize_to_int32 a = u32 (Nativeint.to_int (bsz a))
+let[@inline] lean_isize_to_int64 a = u64 (Int64.of_nativeint (bsz a))
+
+(* Wide multiplication and division of [UInt64] *)
+
+let mul_hi a b =
+  let lo32 x = Int64.logand x 0xffff_ffffL in
+  let a0 = lo32 a and a1 = Int64.shift_right_logical a 32 in
+  let b0 = lo32 b and b1 = Int64.shift_right_logical b 32 in
+  let p01 = Int64.mul a0 b1 and p10 = Int64.mul a1 b0 in
+  let mid =
+    Int64.add
+      (Int64.add (Int64.shift_right_logical (Int64.mul a0 b0) 32) (lo32 p01))
+      (lo32 p10)
+  in
+  Int64.add
+    (Int64.add (Int64.mul a1 b1) (Int64.shift_right_logical p01 32))
+    (Int64.add (Int64.shift_right_logical p10 32)
+       (Int64.shift_right_logical mid 32))
+
+(** The quotient and remainder of [hi * 2^64 + lo] by [d], which is not zero,
+    the quotient wrapped to 64 bits. *)
+let div_rem_wide hi lo d =
+  let hi = ref (Int64.unsigned_rem hi d) and lo = ref lo in
+  for _ = 1 to 64 do
+    let top = Int64.compare !hi 0L < 0 in
+    hi :=
+      Int64.logor (Int64.shift_left !hi 1) (Int64.shift_right_logical !lo 63);
+    lo := Int64.shift_left !lo 1;
+    if top || Int64.unsigned_compare !hi d >= 0 then begin
+      hi := Int64.sub !hi d;
+      lo := Int64.logor !lo 1L
+    end
+  done;
+  !lo, !hi
+
+let lean_uint64_mul_hi a b = u64 (mul_hi (b64 a) (b64 b))
+
+let lean_uint64_div_wide hi lo d =
+  let d = b64 d in
+  if Int64.equal d 0L then u64 0L
+  else u64 (fst (div_rem_wide (b64 hi) (b64 lo) d))
+
+let lean_uint64_mul_mod a b m =
+  let a = b64 a and b = b64 b and m = b64 m in
+  if Int64.equal m 0L then u64 (Int64.mul a b)
+  else if Int64.equal m 1L then u64 0L
+  else u64 (snd (div_rem_wide (mul_hi a b) (Int64.mul a b) m))
+
+(* [Bool] *)
+
+let[@inline] lean_bool_to_uint8 (a : int#) = a
+let[@inline] lean_bool_to_uint16 (a : int#) = a
+let[@inline] lean_bool_to_uint32 (a : int#) = a
+let[@inline] lean_bool_to_uint64 a = int64_u_of_int (tag a)
+let[@inline] lean_bool_to_usize a = nativeint_u_of_int (tag a)
+let[@inline] lean_bool_to_int8 (a : int#) = a
+let[@inline] lean_bool_to_int16 (a : int#) = a
+let[@inline] lean_bool_to_int32 (a : int#) = a
+let[@inline] lean_bool_to_int64 a = int64_u_of_int (tag a)
+let[@inline] lean_bool_to_isize a = nativeint_u_of_int (tag a)
+let[@inline] lean_strict_and a b = untag (tag a land tag b)
+let[@inline] lean_strict_or a b = untag (tag a lor tag b)
+
+(* Hashing *)
+
+let lean_uint64_mix_hash h k =
+  let m = 0xc6a4_a793_5bd1_e995L in
+  let k = Int64.mul (b64 k) m in
+  let k = Int64.logxor (Int64.logxor k (Int64.shift_right_logical k 47)) m in
+  u64 (Int64.mul (Int64.logxor (b64 h) k) m)
+
+let lean_uint32_mix_hash h k = u32 (mix_hash32 (tag h) (tag k))
+
+let lean_string_hash s = u64 (murmur_hash s ~pos:0 ~len:(String.length s) 11L)
+
+(* Strings *)
+
+let[@inline] byte s i = Char.code (String.unsafe_get s i)
+
+let[@inline] is_first_byte c =
+  c land 0x80 = 0
+  || c land 0xe0 = 0xc0
+  || c land 0xf0 = 0xe0
+  || c land 0xf8 = 0xf0
+
+let[@inline] char_width c =
+  if c land 0x80 = 0 then 1
+  else if c land 0xe0 = 0xc0 then 2
+  else if c land 0xf0 = 0xe0 then 3
+  else if c land 0xf8 = 0xf0 then 4
+  else 1
+
+let default_char = Char.code 'A'
+
+(** The character starting with byte [c] at [i], or [-1] if the encoding is
+    invalid. *)
+let decode_slow s i c =
+  let size = String.length s in
+  let cont k = byte s (i + k) land 0x3f in
+  if c land 0xe0 = 0xc0 then
+    if i + 1 >= size then -1
+    else
+      let r = ((c land 0x1f) lsl 6) lor cont 1 in
+      if r >= 0x80 then r else -1
+  else if c land 0xf0 = 0xe0 then
+    if i + 2 >= size then -1
+    else
+      let r = ((c land 0x0f) lsl 12) lor (cont 1 lsl 6) lor cont 2 in
+      if r >= 0x800 && (r < 0xd800 || r > 0xdfff) then r else -1
+  else if c land 0xf8 = 0xf0 then
+    if i + 3 >= size then -1
+    else
+      let r =
+        ((c land 0x07) lsl 18)
+        lor (cont 1 lsl 12)
+        lor (cont 2 lsl 6)
+        lor cont 3
+      in
+      if r >= 0x10000 && r <= 0x10ffff then r else -1
+  else -1
+
+let[@inline] decode s i =
+  let c = byte s i in
+  if c < 0x80 then c else decode_slow s i c
+
+let[@inline] get s i =
+  if i < 0 || i >= String.length s then default_char
+  else
+    let c = decode s i in
+    if c < 0 then default_char else c
+
+let add_char buf c = Buffer.add_utf_8_uchar buf (Uchar.unsafe_of_int c)
+
+(** [a + b] for non-negative [a] and [b], saturating at [max_int]. *)
+let[@inline] sat_add a b =
+  let r = a + b in
+  if r < 0 then max_int else r
+
+let[@inline] next s i =
+  if i >= String.length s then sat_add i 1 else i + char_width (byte s i)
+
+let prev s i =
+  if i = 0 then 0
+  else if i > String.length s then i - 1
+  else
+    let rec back i = if is_first_byte (byte s i) then i else back (i - 1) in
+    back (i - 1)
+
+let extract s b e =
+  let size = String.length s in
+  if b >= e || b >= size || not (is_first_byte (byte s b)) then ""
+  else
+    let e = if e > size then size else e in
+    let e = if e < size && not (is_first_byte (byte s e)) then size else e in
+    String.sub s b (e - b)
+
+let lean_string_length s =
+  let n = ref 0 in
+  String.iter (fun c -> if Char.code c land 0xc0 <> 0x80 then incr n) s;
+  nat_of_int !n
+
+let[@inline] lean_string_utf8_byte_size s = nat_of_int (String.length s)
+
+let[@inline] lean_string_append (a : string) (b : string) = a ^ b
+
+let lean_string_push s c =
+  let buf = Buffer.create (String.length s + 4) in
+  Buffer.add_string buf s;
+  add_char buf (tag c);
+  Buffer.contents buf
+
+let lean_string_mk (cs : int list) =
+  let buf = Buffer.create 16 in
+  List.iter (add_char buf) cs;
+  Buffer.contents buf
+
+let lean_string_utf8_get s i = untag (get s (index i))
+
+let lean_string_utf8_get_fast s i = untag (get s (index i))
+
+let lean_string_utf8_get_opt s i : int option =
+  let i = index i in
+  if i >= String.length s then None
+  else
+    let c = decode s i in
+    if c < 0 then None else Some c
+
+let lean_string_utf8_get_bang s i =
+  match lean_string_utf8_get_opt s i with
+  | Some c -> untag c
+  | None ->
+    untag
+      (lean_panic_fn default_char
+         "Error: invalid `String.Pos` at `String.get!`")
+
+let lean_string_utf8_next s i =
+  if is_small i && small_nat_to_int i < String.length s then
+    nat_of_int (next s (small_nat_to_int i))
+  else lean_nat_add i (nat_of_int 1)
+
+let[@inline] lean_string_utf8_next_fast s i = lean_string_utf8_next s i
+
+let lean_string_utf8_prev s i =
+  if is_small i then nat_of_int (prev s (small_nat_to_int i))
+  else lean_nat_sub i (nat_of_int 1)
+
+let[@inline] lean_string_utf8_at_end s i =
+  of_bool (index i >= String.length s)
+
+let lean_string_utf8_extract s b e = extract s (index b) (index e)
+
+let lean_string_utf8_extract_fast s b e =
+  let size = String.length s in
+  let b = min (index b) size and e = min (index e) size in
+  if b >= e then "" else String.sub s b (e - b)
+
+let lean_string_utf8_set s i c =
+  let i = index i and c = tag c in
+  let size = String.length s in
+  if i >= size then s
+  else
+    let old = byte s i in
+    if old < 0x80 && c < 0x80 then begin
+      let r = Bytes.of_string s in
+      Bytes.unsafe_set r i (Char.unsafe_chr c);
+      Bytes.unsafe_to_string r
+    end
+    else if not (is_first_byte old) then s
+    else
+      let w = min (char_width old) (size - i) in
+      let buf = Buffer.create (size + 4) in
+      Buffer.add_substring buf s 0 i;
+      add_char buf c;
+      Buffer.add_substring buf s (i + w) (size - i - w);
+      Buffer.contents buf
+
+let lean_string_is_valid_pos s i =
+  let i = index i and size = String.length s in
+  of_bool (i = size || (i < size && is_first_byte (byte s i)))
+
+let[@inline] string_byte s i =
+  if i >= 0 && i < String.length s then byte s i else 0
+
+let[@inline] lean_string_get_byte_fast s i = untag (string_byte s (index i))
+
+let[@inline] lean_string_uget_byte_fast s i =
+  untag (string_byte s (usize_to_int i))
+
+let[@inline] lean_string_dec_eq a b = of_bool (String.equal a b)
+
+let[@inline] lean_string_dec_lt a b = of_bool (String.compare a b < 0)
+
+(** An [Ordering]. *)
+let[@inline] ordering c = untag (if c < 0 then 0 else if c = 0 then 1 else 2)
+
+let lean_string_compare a b = ordering (String.compare a b)
+
+let rec memcmp_from a b apos bpos len i =
+  if i >= len then 0
+  else
+    let c = Int.compare (byte a (apos + i)) (byte b (bpos + i)) in
+    if c <> 0 then c else memcmp_from a b apos bpos len (i + 1)
+
+let memcmp a b apos bpos len =
+  if len > String.length a - apos || len > String.length b - bpos then 1
+  else memcmp_from a b apos bpos len 0
+
+let[@inline] nat_memcmp a b apos bpos len =
+  memcmp a b (index apos) (index bpos) (index len)
+
+let lean_string_memcmp a b apos bpos len =
+  of_bool (nat_memcmp a b apos bpos len = 0)
+
+let lean_string_memcmp_lt a b apos bpos len =
+  of_bool (nat_memcmp a b apos bpos len < 0)
+
+let lean_string_memcmp_compare a b apos bpos len =
+  ordering (nat_memcmp a b apos bpos len)
+
+let lean_string_of_usize n = Printf.sprintf "%nu" (bsz n)
+
+let[@inline] lean_string_mark_linear (s : string) = s
+
+let[@inline] lean_string_propagate_mark (_ : string) (s : string) = s
+
+(* A [String.Slice] or a [Substring.Raw]: a string and two positions. *)
+
+let[@inline] slice_string sl : string = Obj.obj (Obj.field (Obj.repr sl) 0)
+
+let[@inline] slice_start sl : nat = Obj.obj (Obj.field (Obj.repr sl) 1)
+
+let[@inline] slice_stop sl : nat = Obj.obj (Obj.field (Obj.repr sl) 2)
+
+let substring (s : string) (start : int) (stop : int) : Obj.t =
+  Obj.repr (s, nat_of_int start, nat_of_int stop)
+
+let lean_slice_hash sl =
+  let pos = small_nat_to_int (slice_start sl) in
+  let len = small_nat_to_int (slice_stop sl) - pos in
+  u64 (murmur_hash (slice_string sl) ~pos ~len 11L)
+
+(* Functions implemented in Lean by [String.Internal] *)
+
+(** The position after the characters from [i] satisfying [p]. *)
+let rec take_while (s : string) stop p i =
+  if i < stop && p (get s i) then take_while s stop p (next s i) else i
+
+let lean_string_any s (p : int -> bool) =
+  let size = String.length s in
+  of_bool (take_while s size (fun c -> not (p c)) 0 < size)
+
+let lean_string_contains s c =
+  let c = tag c in
+  lean_string_any s (fun c' -> c = c')
+
+let lean_string_foldl (f : 'a -> int -> 'a) (init : 'a) s =
+  let size = String.length s in
+  let rec go acc i =
+    if i >= size then acc else go (f acc (get s i)) (next s i)
+  in
+  go init 0
+
+let lean_string_isempty s = of_bool (String.length s = 0)
+
+let lean_string_front s = untag (get s 0)
+
+let lean_string_isprefixof p s = of_bool (String.starts_with ~prefix:p s)
+
+let lean_string_posof s c =
+  let c = tag c in
+  nat_of_int (take_while s (String.length s) (fun c' -> c <> c') 0)
+
+let lean_string_nextwhile s p i =
+  if is_small i then
+    nat_of_int (take_while s (String.length s) p (small_nat_to_int i))
+  else i
+
+let lean_string_offsetofpos s pos =
+  let pos = index pos and size = String.length s in
+  let rec go i n =
+    if i >= pos || i >= size then n else go (next s i) (n + 1)
+  in
+  nat_of_int (go 0 0)
+
+let rec skip_chars s i n =
+  if n = 0 || i >= String.length s then i
+  else skip_chars s (next s i) (n - 1)
+
+let rec skip_chars_back s i n =
+  if n = 0 || i = 0 then i else skip_chars_back s (prev s i) (n - 1)
+
+let lean_string_drop s n =
+  let i = skip_chars s 0 (index n) in
+  String.sub s i (String.length s - i)
+
+let lean_string_dropright s n =
+  String.sub s 0 (skip_chars_back s (String.length s) (index n))
+
+let lean_string_pushn s c n =
+  let n = count n in
+  let buf = Buffer.create (String.length s + n) in
+  Buffer.add_string buf s;
+  for _ = 1 to n do
+    add_char buf (tag c)
+  done;
+  Buffer.contents buf
+
+let lean_string_intercalate sep (l : string list) = String.concat sep l
+
+let[@inline] is_space c = c = 0x20 || c = 0x09 || c = 0x0a || c = 0x0d
+
+let lean_string_trim s =
+  let size = String.length s in
+  let rec first i =
+    if i < size && is_space (byte s i) then first (i + 1) else i
+  in
+  let rec last i =
+    if i > 0 && is_space (byte s (i - 1)) then last (i - 1) else i
+  in
+  let b = first 0 in
+  let e = last size in
+  if b >= e then "" else String.sub s b (e - b)
+
+let lean_string_capitalize s =
+  let c = get s 0 in
+  if c >= 0x61 && c <= 0x7a then
+    lean_string_utf8_set s (nat_of_int 0) (untag (c - 32))
+  else s
+
+let lean_string_pos_min a b = if to_bool (lean_nat_dec_le a b) then a else b
+
+let lean_string_pos_sub a b = lean_nat_sub a b
+
+(* Functions implemented in Lean by [Substring.Raw.Internal], with positions
+   relative to the start of the substring *)
+
+let[@inline] substring_bounds ss =
+  ( slice_string ss,
+    small_nat_to_int (slice_start ss),
+    small_nat_to_int (slice_stop ss) )
+
+let lean_substring_tostring ss =
+  let s, start, stop = substring_bounds ss in
+  extract s start stop
+
+let lean_substring_isempty ss =
+  let _, start, stop = substring_bounds ss in
+  of_bool (stop <= start)
+
+let lean_substring_get ss i =
+  let s, start, _ = substring_bounds ss in
+  untag (get s (sat_add start (index i)))
+
+let lean_substring_front ss = lean_substring_get ss (nat_of_int 0)
+
+let lean_substring_prev ss i =
+  let s, start, _ = substring_bounds ss in
+  if not (is_small i) then lean_nat_sub i (nat_of_int 1)
+  else
+    let i = small_nat_to_int i in
+    if i = 0 then nat_of_int 0
+    else if i > String.length s - start then nat_of_int (i - 1)
+    else nat_of_int (prev s (start + i) - start)
+
+let lean_substring_drop ss n =
+  let s, start, stop = substring_bounds ss in
+  let rec go i n = if n = 0 || i >= stop then i else go (next s i) (n - 1) in
+  substring s (go start (index n)) stop
+
+let lean_substring_extract ss b e =
+  let s, start, stop = substring_bounds ss in
+  let b = index b and e = index e in
+  if b >= e then substring "" 0 0
+  else substring s (min stop (sat_add start b)) (min stop (sat_add start e))
+
+let lean_substring_takewhile ss p =
+  let s, start, stop = substring_bounds ss in
+  substring s start (take_while s stop p start)
+
+let lean_substring_all ss p =
+  let s, start, stop = substring_bounds ss in
+  of_bool (take_while s stop p start >= stop)
+
+let lean_substring_beq ss1 ss2 =
+  let s1, start1, stop1 = substring_bounds ss1 in
+  let s2, start2, stop2 = substring_bounds ss2 in
+  let len = stop1 - start1 in
+  of_bool (len = stop2 - start2 && memcmp s1 s2 start1 start2 len = 0)
+
+(* Arrays *)
+
+let[@inline] lean_array_get_size (a : 'a lean_array) =
+  nat_of_int (Lean_array.size a)
+
+let[@inline] lean_array_size (a : 'a lean_array) =
+  nativeint_u_of_int (Lean_array.size a)
+
+(* Lean hoists closed terms out of the conditionals that guard them, so even
+   the unchecked accesses must survive being out of bounds; they then read a
+   [box(0)] and change nothing. *)
+
+let[@inline] array_get (a : 'a lean_array) i : 'a =
+  if i < Lean_array.size a then Obj.obj (Lean_array.get a i) else Obj.magic 0
+
+let[@inline] lean_array_fget (a : 'a lean_array) i : 'a = array_get a (index i)
+
+let[@inline] lean_array_fget_borrowed a i = lean_array_fget a i
+
+let[@inline] lean_array_uget (a : 'a lean_array) i : 'a =
+  array_get a (usize_to_int i)
+
+let[@inline] lean_array_uget_borrowed a i = lean_array_uget a i
+
+let[@inline] lean_array_get (default : 'a) (a : 'a lean_array) i : 'a =
+  let i = index i in
+  if i < Lean_array.size a
+  then Obj.obj (Lean_array.get a i)
+  else index_panic default
+
+let[@inline] lean_array_get_borrowed default a i = lean_array_get default a i
+
+let[@inline] array_update (a : 'a lean_array) i (v : 'a) : 'a lean_array =
+  if i < Lean_array.size a then Lean_array.set a i (Obj.repr v) else a
+
+let lean_array_fset (a : 'a lean_array) i (v : 'a) : 'a lean_array =
+  array_update a (index i) v
+
+let lean_array_uset (a : 'a lean_array) i (v : 'a) : 'a lean_array =
+  array_update a (usize_to_int i) v
+
+let lean_array_set (a : 'a lean_array) i (v : 'a) : 'a lean_array =
+  let i = index i in
+  if i < Lean_array.size a
+  then Lean_array.set a i (Obj.repr v)
+  else index_panic a
+
+let lean_array_push (a : 'a lean_array) (v : 'a) : 'a lean_array =
+  Lean_array.push a (Obj.repr v)
+
+let lean_array_pop (a : 'a lean_array) : 'a lean_array =
+  if Lean_array.size a = 0 then a else Lean_array.pop a
+
+let lean_array_swap (a : 'a lean_array) i j : 'a lean_array =
+  let i = index i and j = index j and n = Lean_array.size a in
+  if i < n && j < n
+  then
+    let x = Lean_array.get a i and y = Lean_array.get a j in
+    Lean_array.set (Lean_array.set a i y) j x
+  else a
+
+let lean_array_fswap a i j = lean_array_swap a i j
+
+let lean_mk_empty_array_with_capacity (n : nat) : 'a lean_array =
+  Lean_array.create ~capacity:(if is_small n then small_nat_to_int n else 0)
+
+let lean_mk_array n (v : 'a) : 'a lean_array =
+  Lean_array.make (count n) (Obj.repr v)
+
+let lean_array_mk (l : 'a list) : 'a lean_array =
+  Lean_array.of_list (Obj.magic l : Obj.t list)
+
+let lean_array_to_list (a : 'a lean_array) : 'a list =
+  (Obj.magic (Lean_array.to_list a : Obj.t list) : 'a list)
+
+let[@inline] lean_array_mark_linear (a : 'a lean_array) = a
+
+let[@inline] lean_array_propagate_mark (_ : 'a lean_array) (a : 'b lean_array)
+    =
+  a
+
+(* Byte arrays *)
+
+module Byte_array = Lean_sarray.Byte_array
+
+type byte_array = Byte_array.t
+
+let[@inline] byte v = Char.unsafe_chr (tag v)
+
+let[@inline] byte_size (b : byte_array) = Lean_sarray.size b
+
+let lean_mk_empty_byte_array (n : nat) : byte_array =
+  Byte_array.create ~capacity:(if is_small n then small_nat_to_int n else 0)
+
+let lean_byte_array_mk (a : int lean_array) =
+  Byte_array.of_buffer
+    (Bytes.init (Lean_array.size a) (fun i ->
+         Char.unsafe_chr (Obj.obj (Lean_array.get a i))))
+
+let lean_byte_array_data b : int lean_array =
+  let buffer = Byte_array.buffer b in
+  Lean_array.init (byte_size b) (fun i ->
+      Obj.repr (Char.code (Bytes.unsafe_get buffer i)))
+
+let[@inline] lean_byte_array_size b = nat_of_int (byte_size b)
+
+let[@inline] bytes_get b i =
+  if i < byte_size b then Char.code (Byte_array.get b i) else 0
+
+let[@inline] lean_byte_array_uget b i = untag (bytes_get b (usize_to_int i))
+
+let[@inline] lean_byte_array_fget b i = untag (bytes_get b (index i))
+
+let byte_array_get b i =
+  let i = index i in
+  if i < byte_size b then Char.code (Byte_array.get b i) else index_panic 0
+
+let[@inline] lean_byte_array_get b i = untag (byte_array_get b i)
+
+let[@inline] lean_byte_array_get_as_nat b i = nat_of_int (byte_array_get b i)
+
+let[@inline] bytes_update b i v =
+  if i < byte_size b then Byte_array.set b i (byte v) else b
+
+let lean_byte_array_uset b i v = bytes_update b (usize_to_int i) v
+
+let lean_byte_array_fset b i v = bytes_update b (index i) v
+
+let lean_byte_array_set b i v =
+  let i = index i in
+  if i < byte_size b then Byte_array.set b i (byte v) else index_panic b
+
+let lean_byte_array_push b v = Byte_array.push b (byte v)
+
+let lean_byte_array_replicate n v =
+  Byte_array.of_buffer (Bytes.make (count n) (byte v))
+
+let lean_byte_array_shrink b n =
+  let n = index n in
+  if n >= byte_size b
+  then b
+  else Byte_array.of_buffer (Bytes.sub (Byte_array.buffer b) 0 n)
+
+let lean_byte_array_copy_slice src src_off dest dest_off len (_ : int#) =
+  let ssz = byte_size src and dsz = byte_size dest in
+  let src_off = index src_off in
+  if src_off > ssz
+  then dest
+  else
+    let len = min (index len) (ssz - src_off) in
+    let pos = min (index dest_off) dsz in
+    let source = Byte_array.buffer src in
+    Byte_array.overwrite dest ~pos ~len
+      ~size:(max dsz (pos + len))
+      (fun buffer -> Bytes.blit source src_off buffer pos len)
+
+let[@inline] bytes_as_string b = Bytes.unsafe_to_string (Byte_array.buffer b)
+
+let lean_byte_array_hash b =
+  u64 (murmur_hash (bytes_as_string b) ~pos:0 ~len:(byte_size b) 11L)
+
+let byte_array_compare a b =
+  let asz = byte_size a and bsz = byte_size b in
+  let c = memcmp (bytes_as_string a) (bytes_as_string b) 0 0 (min asz bsz) in
+  if c <> 0 then c else Int.compare asz bsz
+
+let lean_byte_array_compare a b = ordering (byte_array_compare a b)
+
+let lean_byte_array_dec_lt a b = of_bool (byte_array_compare a b < 0)
+
+let lean_sarray_dec_eq a b =
+  of_bool (byte_size a = byte_size b && byte_array_compare a b = 0)
+
+(* Unchecked accesses tolerate being out of bounds: a read gives 0, a write
+   does nothing. *)
+let[@inline] bytes_in_bounds b pos ~len = pos <= byte_size b - len
+
+let lean_byte_array_uget_uint16_le b i =
+  let pos = usize_to_int i in
+  if bytes_in_bounds b pos ~len:2
+  then untag (Bytes.get_uint16_le (Byte_array.buffer b) pos)
+  else untag 0
+
+let lean_byte_array_uget_uint32_le b i =
+  let pos = usize_to_int i in
+  if bytes_in_bounds b pos ~len:4
+  then u32 (Int32.to_int (Bytes.get_int32_le (Byte_array.buffer b) pos))
+  else untag 0
+
+let lean_byte_array_uget_uint64_le b i =
+  let pos = usize_to_int i in
+  if bytes_in_bounds b pos ~len:8
+  then u64 (Bytes.get_int64_le (Byte_array.buffer b) pos)
+  else u64 0L
+
+let[@inline] bytes_overwrite b i ~len write =
+  let pos = usize_to_int i in
+  if not (bytes_in_bounds b pos ~len)
+  then b
+  else
+    Byte_array.overwrite b ~pos ~len ~size:(byte_size b) (fun buffer ->
+        write buffer pos)
+
+let lean_byte_array_uset_uint16_le b i v =
+  let v = tag v in
+  bytes_overwrite b i ~len:2 (fun buffer pos ->
+      Bytes.set_uint16_le buffer pos v)
+
+let lean_byte_array_uset_uint32_le b i v =
+  let v = Int32.of_int (tag v) in
+  bytes_overwrite b i ~len:4 (fun buffer pos ->
+      Bytes.set_int32_le buffer pos v)
+
+let lean_byte_array_uset_uint64_le b i v =
+  let v = b64 v in
+  bytes_overwrite b i ~len:8 (fun buffer pos ->
+      Bytes.set_int64_le buffer pos v)
+
+let lean_string_to_utf8 s = Byte_array.of_buffer (Bytes.of_string s)
+
+let lean_string_from_utf8_unchecked b =
+  Bytes.sub_string (Byte_array.buffer b) 0 (byte_size b)
+
+let lean_string_validate_utf8 b =
+  of_bool (Bytes.is_valid_utf_8 (Byte_array.exact_buffer b))
+
+(* Float arrays *)
+
+module Float_array = Lean_sarray.Float_array
+
+type float_array = Float_array.t
+
+let[@inline] floats_size (a : float_array) = Lean_sarray.size a
+
+let lean_mk_empty_float_array (n : nat) : float_array =
+  Float_array.create ~capacity:(if is_small n then small_nat_to_int n else 0)
+
+let lean_float_array_mk (a : float lean_array) =
+  Float_array.of_buffer
+    (Float.Array.init (Lean_array.size a) (fun i ->
+         Obj.obj (Lean_array.get a i)))
+
+let lean_float_array_data a : float lean_array =
+  let buffer = Float_array.buffer a in
+  Lean_array.init (floats_size a) (fun i ->
+      Obj.repr (Float.Array.unsafe_get buffer i))
+
+let[@inline] lean_float_array_size a = nat_of_int (floats_size a)
+
+let[@inline] floats_get a i =
+  if i < floats_size a then Float_array.get a i else 0.
+
+let[@inline] lean_float_array_uget a i = uf (floats_get a (usize_to_int i))
+
+let[@inline] lean_float_array_fget a i = uf (floats_get a (index i))
+
+let float_array_get a i =
+  let i = index i in
+  if i < floats_size a then Float_array.get a i else index_panic 0.
+
+let[@inline] lean_float_array_get a i = uf (float_array_get a i)
+
+let[@inline] floats_update a i x =
+  if i < floats_size a then Float_array.set a i x else a
+
+let lean_float_array_uset a i x = floats_update a (usize_to_int i) (f x)
+
+let lean_float_array_fset a i x = floats_update a (index i) (f x)
+
+let lean_float_array_set a i x =
+  let i = index i in
+  if i < floats_size a then Float_array.set a i (f x) else index_panic a
+
+let lean_float_array_push a x = Float_array.push a (f x)
+
+(** The size of a [ByteArray] or of a [FloatArray]. *)
+let lean_sarray_size (a : (_, _) Lean_sarray.t) =
+  nativeint_u_of_int (Lean_sarray.size a)
+
+let[@inline] lean_sarray_mark_linear (a : (_, _) Lean_sarray.t) = a
+
+let[@inline] lean_sarray_propagate_mark (_ : (_, _) Lean_sarray.t)
+    (a : (_, _) Lean_sarray.t) =
+  a
+
+(* Thunks *)
+
+let lean_mk_thunk (f : unit -> 'a) = Lean_thunk.make f
+
+let lean_thunk_pure (x : 'a) = Lean_thunk.pure x
+
+let[@inline] lean_thunk_get_own (t : 'a Lean_thunk.t) = Lean_thunk.force t
+
+(* Names *)
+
+(** [Lean.Name]: [anonymous], [str p s] (tag 0) or [num p n] (tag 1), the
+    prefix and the last component being the first two fields. *)
+let rec name_eq (a : Obj.t) (b : Obj.t) =
+  a == b
+  || (Obj.is_block a && Obj.is_block b
+     && Obj.tag a = Obj.tag b
+     && (if Obj.tag a = 0
+         then String.equal (Obj.obj (Obj.field a 1)) (Obj.obj (Obj.field b 1))
+         else to_bool (lean_nat_dec_eq (Obj.field a 1) (Obj.field b 1)))
+     && name_eq (Obj.field a 0) (Obj.field b 0))
+
+let lean_name_eq a b = of_bool (name_eq (Obj.repr a) (Obj.repr b))
+
+(* Levels and expressions: see [lean_expr.ml]. *)
+
+let lean_level_mk_data = Lean_expr.lean_level_mk_data
+
+let lean_level_eq = Lean_expr.lean_level_eq
+
+let lean_expr_data = Lean_expr.lean_expr_data
+
+let lean_expr_mk_data = Lean_expr.lean_expr_mk_data
+
+let lean_expr_mk_app_data = Lean_expr.lean_expr_mk_app_data
+
+let lean_expr_has_loose_bvar = Lean_expr.lean_expr_has_loose_bvar
+
+let lean_expr_lift_loose_bvars = Lean_expr.lean_expr_lift_loose_bvars
+
+let lean_expr_lower_loose_bvars = Lean_expr.lean_expr_lower_loose_bvars
+
+let lean_expr_instantiate1 = Lean_expr.lean_expr_instantiate1
+
+let lean_expr_instantiate = Lean_expr.lean_expr_instantiate
+
+let lean_expr_instantiate_rev = Lean_expr.lean_expr_instantiate_rev
+
+let lean_expr_instantiate_range = Lean_expr.lean_expr_instantiate_range
+
+let lean_expr_instantiate_rev_range = Lean_expr.lean_expr_instantiate_rev_range
+
+let lean_expr_abstract = Lean_expr.lean_expr_abstract
+
+let lean_expr_abstract_range = Lean_expr.lean_expr_abstract_range
+
+let lean_expr_eqv = Lean_expr.lean_expr_eqv
+
+let lean_expr_equal = Lean_expr.lean_expr_equal
+
+let lean_expr_eqv_budgeted = Lean_expr.lean_expr_eqv_budgeted
+
+let lean_expr_equal_budgeted = Lean_expr.lean_expr_equal_budgeted
+
+let lean_expr_quick_lt = Lean_expr.lean_expr_quick_lt
+
+let lean_expr_lt = Lean_expr.lean_expr_lt
+
+let lean_expr_dbg_to_string = Lean_expr.lean_expr_dbg_to_string
+
+(* Debugging *)
+
+let lean_dbg_trace (s : string) (f : unit -> 'a) =
+  prerr_endline s;
+  f ()
+
+let lean_dbg_trace_if_shared (_ : string) (a : 'a) = a
+
+let lean_dbg_stack_trace (f : unit -> 'a) = f ()
+
+(* The runtime and the platform *)
+
+let lean_runtime_mark_persistent (a : 'a) = Lean_share.persist a
+
+let lean_runtime_mark_multi_threaded (a : 'a) = Lean_share.persist a
+
+let lean_runtime_forget (_ : 'a) = ()
+
+let lean_runtime_hold (_ : 'a) = ()
+
+let lean_runtime_release_free_memory () = ()
+
+let lean_internal_is_stage0 () = of_bool false
+
+let lean_internal_has_llvm_backend () = of_bool false
+
+let lean_internal_get_hardware_concurrency () =
+  untag (Domain.recommended_domain_count ())
+
+let lean_system_platform_windows () = of_bool Sys.win32
+
+let lean_system_platform_emscripten () = of_bool false
+
+let is_osx =
+  (not Sys.win32) && Sys.file_exists "/System/Library/CoreServices"
+
+let lean_system_platform_osx () = of_bool is_osx
+
+let lean_system_platform_linux () = of_bool ((not Sys.win32) && not is_osx)
+
+let lean_runtime_deep_copy (a : 'a) : 'a io = Ok a
+
+(* The C mathematical functions *)
+
+let[@inline] acos x = uf (Float.acos (f x))
+let[@inline] acosh x = uf (Float.acosh (f x))
+let[@inline] asin x = uf (Float.asin (f x))
+let[@inline] asinh x = uf (Float.asinh (f x))
+let[@inline] atan x = uf (Float.atan (f x))
+let[@inline] atanh x = uf (Float.atanh (f x))
+let[@inline] cbrt x = uf (Float.cbrt (f x))
+let[@inline] ceil x = uf (Float.ceil (f x))
+let[@inline] cos x = uf (Float.cos (f x))
+let[@inline] cosh x = uf (Float.cosh (f x))
+let[@inline] exp x = uf (Float.exp (f x))
+let[@inline] exp2 x = uf (Float.exp2 (f x))
+let[@inline] floor x = uf (Float.floor (f x))
+let[@inline] log x = uf (Float.log (f x))
+let[@inline] log10 x = uf (Float.log10 (f x))
+let[@inline] log1p x = uf (Float.log1p (f x))
+let[@inline] log2 x = uf (Float.log2 (f x))
+let[@inline] round x = uf (Float.round (f x))
+let[@inline] sin x = uf (Float.sin (f x))
+let[@inline] sinh x = uf (Float.sinh (f x))
+let[@inline] sqrt x = uf (Float.sqrt (f x))
+let[@inline] tan x = uf (Float.tan (f x))
+let[@inline] tanh x = uf (Float.tanh (f x))
+let[@inline] fabs x = uf (Float.abs (f x))
+let[@inline] atan2 y x = uf (Float.atan2 (f y) (f x))
+let[@inline] pow x y = uf (Float.pow (f x) (f y))
+let[@inline] fma x y z = uf (Float.fma (f x) (f y) (f z))
+
+external c_acosf : float32_u -> float32_u
+  = "caml_acos_float32_bytecode" "acosf"
+  [@@noalloc]
+
+external c_acoshf : float32_u -> float32_u
+  = "caml_acosh_float32_bytecode" "acoshf"
+  [@@noalloc]
+
+external c_asinf : float32_u -> float32_u
+  = "caml_asin_float32_bytecode" "asinf"
+  [@@noalloc]
+
+external c_asinhf : float32_u -> float32_u
+  = "caml_asinh_float32_bytecode" "asinhf"
+  [@@noalloc]
+
+external c_atanf : float32_u -> float32_u
+  = "caml_atan_float32_bytecode" "atanf"
+  [@@noalloc]
+
+external c_atanhf : float32_u -> float32_u
+  = "caml_atanh_float32_bytecode" "atanhf"
+  [@@noalloc]
+
+external c_cbrtf : float32_u -> float32_u
+  = "caml_cbrt_float32_bytecode" "cbrtf"
+  [@@noalloc]
+
+external c_ceilf : float32_u -> float32_u
+  = "caml_ceil_float32_bytecode" "ceilf"
+  [@@noalloc]
+
+external c_cosf : float32_u -> float32_u
+  = "caml_cos_float32_bytecode" "cosf"
+  [@@noalloc]
+
+external c_coshf : float32_u -> float32_u
+  = "caml_cosh_float32_bytecode" "coshf"
+  [@@noalloc]
+
+external c_expf : float32_u -> float32_u
+  = "caml_exp_float32_bytecode" "expf"
+  [@@noalloc]
+
+external c_exp2f : float32_u -> float32_u
+  = "caml_exp2_float32_bytecode" "exp2f"
+  [@@noalloc]
+
+external c_floorf : float32_u -> float32_u
+  = "caml_floor_float32_bytecode" "floorf"
+  [@@noalloc]
+
+external c_logf : float32_u -> float32_u
+  = "caml_log_float32_bytecode" "logf"
+  [@@noalloc]
+
+external c_log10f : float32_u -> float32_u
+  = "caml_log10_float32_bytecode" "log10f"
+  [@@noalloc]
+
+external c_log1pf : float32_u -> float32_u
+  = "caml_log1p_float32_bytecode" "log1pf"
+  [@@noalloc]
+
+external c_log2f : float32_u -> float32_u
+  = "caml_log2_float32_bytecode" "log2f"
+  [@@noalloc]
+
+external c_roundf : float32_u -> float32_u
+  = "caml_round_float32_bytecode" "roundf"
+  [@@noalloc]
+
+external c_sinf : float32_u -> float32_u
+  = "caml_sin_float32_bytecode" "sinf"
+  [@@noalloc]
+
+external c_sinhf : float32_u -> float32_u
+  = "caml_sinh_float32_bytecode" "sinhf"
+  [@@noalloc]
+
+external c_sqrtf : float32_u -> float32_u
+  = "caml_sqrt_float32_bytecode" "sqrtf"
+  [@@noalloc]
+
+external c_tanf : float32_u -> float32_u
+  = "caml_tan_float32_bytecode" "tanf"
+  [@@noalloc]
+
+external c_tanhf : float32_u -> float32_u
+  = "caml_tanh_float32_bytecode" "tanhf"
+  [@@noalloc]
+
+external c_atan2f : float32_u -> float32_u -> float32_u
+  = "caml_atan2_float32_bytecode" "atan2f"
+  [@@noalloc]
+
+external c_powf : float32_u -> float32_u -> float32_u
+  = "caml_power_float32_bytecode" "powf"
+  [@@noalloc]
+
+external c_fmaf : float32_u -> float32_u -> float32_u -> float32_u
+  = "caml_fma_float32_bytecode" "fmaf"
+  [@@noalloc]
+
+let[@inline] acosf x = c_acosf x
+let[@inline] acoshf x = c_acoshf x
+let[@inline] asinf x = c_asinf x
+let[@inline] asinhf x = c_asinhf x
+let[@inline] atanf x = c_atanf x
+let[@inline] atanhf x = c_atanhf x
+let[@inline] cbrtf x = c_cbrtf x
+let[@inline] ceilf x = c_ceilf x
+let[@inline] cosf x = c_cosf x
+let[@inline] coshf x = c_coshf x
+let[@inline] expf x = c_expf x
+let[@inline] exp2f x = c_exp2f x
+let[@inline] floorf x = c_floorf x
+let[@inline] logf x = c_logf x
+let[@inline] log10f x = c_log10f x
+let[@inline] log1pf x = c_log1pf x
+let[@inline] log2f x = c_log2f x
+let[@inline] roundf x = c_roundf x
+let[@inline] sinf x = c_sinf x
+let[@inline] sinhf x = c_sinhf x
+let[@inline] sqrtf x = c_sqrtf x
+let[@inline] tanf x = c_tanf x
+let[@inline] tanhf x = c_tanhf x
+let[@inline] fabsf x = unbox_float32 (f32_abs (g x))
+let[@inline] atan2f y x = c_atan2f y x
+let[@inline] powf x y = c_powf x y
+let[@inline] fmaf x y z = c_fmaf x y z
+
+(* Input and output that needs arrays: see [lean_io.ml]. *)
+
+let lean_io_read_dir path =
+  Result.map lean_array_mk (read_dir_entries path)
+
+(* Lean's [IO.Process.SpawnArgs]. *)
+type spawn_args =
+  { stdio : stdio_config;
+    cmd : string;
+    args : string lean_array;
+    cwd : string option;
+    env : (string * string option) lean_array;
+    inherit_env : int#;
+    setsid : int#
+  }
+
+let lean_io_process_spawn (a : spawn_args) =
+  spawn a.stdio ~cmd:a.cmd ~args:(lean_array_to_list a.args) ~cwd:a.cwd
+    ~env:(lean_array_to_list a.env) ~inherit_env:(tag a.inherit_env <> 0)
+    ~setsid:(tag a.setsid <> 0)
+
+(* Sharing common subterms changes nothing that Lean code can observe
+   except through [ptrEq], so the value is returned as it is. *)
+let[@inline] lean_sharecommon_quick (a : 'a) = a
+
+let[@inline] lean_void_mk (_ : 'a) = ()
+
+(* What the compiler makes of a function that is not in this runtime, under
+   [-lean-stub-missing-externs]. *)
+
+let[@inline never] lean_missing_extern c_name : Obj.t =
+  if Sys.opaque_identity true
+  then failwith (c_name ^ ": not implemented in the OxCaml Lean runtime")
+  else Obj.repr 0
+
+let lean_missing_extern_closure c_name (_ : Obj.t) : Obj.t =
+  lean_missing_extern c_name
+
+(* Object identity *)
+
+let[@inline] lean_is_scalar (x : 'a) = of_bool (Obj.is_int (Obj.repr x))
+
+(* There are no reference counts. Arrays behave as if they were never
+   shared, and nothing else is updated in place. *)
+let[@inline] lean_is_exclusive_obj (_ : 'a) = of_bool true
+
+(* Lean code keeps addresses, as keys of hash tables for instance, and
+   expects the address of an object never to change: see [Lean_identity].
+   As in Lean, a scalar [n] is at the odd address [2n + 1]; an object gets
+   twice its number, which is even. *)
+let lean_ptr_addr (x : 'a) =
+  let x = Sys.opaque_identity (Obj.repr x) in
+  if Obj.is_int x
+  then
+    usz
+      (Nativeint.add
+         (Nativeint.shift_left (Nativeint.of_int (Obj.obj x : int)) 1)
+         1n)
+  else nativeint_u_of_int (2 * Lean_identity.id x)
+
+(* Numerals in syntax: decimal digits, with underscores anywhere. *)
+
+let lean_decode_decimal_lit s : nat option =
+  let valid = String.for_all (fun c -> (c >= '0' && c <= '9') || c = '_') s in
+  let digits = String.concat "" (String.split_on_char '_' s) in
+  if not valid
+  then None
+  else if digits = ""
+  then Some (nat_of_int 0)
+  else nat_of_decimal digits
+
+(* The version of Lean whose libraries this runtime goes with. *)
+
+let lean_version_get_major () = nat_of_int 4
+
+let lean_version_get_minor () = nat_of_int 38
+
+let lean_version_get_patch () = nat_of_int 0
+
+let lean_version_get_is_release () = of_bool false
+
+let lean_version_get_special_desc () = "nightly-2026-12-14"
+
+(* No reference manual is configured. *)
+let lean_manual_get_root () = ""
+
+let lean_get_githash () = "253896bd3a512273d1a65f9a2c1e137725feff79"
+
+(* The target of that version of Lean, as [lean --version] gives it. *)
+let lean_system_platform_target () = "arm64-apple-darwin24.6.0"

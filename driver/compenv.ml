@@ -869,6 +869,8 @@ type deferred_action =
 let c_object_of_filename name =
   Filename.chop_suffix (Filename.basename name) ".c" ^ Config.ext_obj
 
+let compile_lean_file = ref None
+
 let process_action
     (ppf, implementation, interface, ocaml_mod_ext, ocaml_lib_ext) action
     ~keep_symbol_tables =
@@ -938,6 +940,29 @@ let process_action
       else if not (target_is_native ())
            && Filename.check_suffix name Config.ext_dll then
         dllibs := (~suffixed:false, name) :: !dllibs
+      else if Filename.check_suffix name ".lean" then begin
+        match !compile_lean_file with
+        | None ->
+          raise (Arg.Bad ("This compiler cannot compile Lean files: " ^ name))
+        | Some compile ->
+          readenv ppf (Before_compile name);
+          Location.input_name := name;
+          let obj =
+            compile ~interface
+              ~implementation:(fun ~source_file ~output_prefix ->
+                implementation ~start_from:Compiler_pass.Parsing ~source_file
+                  ~output_prefix ~keep_symbol_tables:true)
+              name
+          in
+          objfiles := obj :: !objfiles
+      end
+      else if Filename.check_suffix name ".lcnf" then begin
+        (* Lean code exported as LCNF; see middle_end/flambda2/from_lcnf *)
+        if not (target_is_native ()) then
+          raise (Arg.Bad ("This compiler cannot compile LCNF files: " ^ name));
+        Location.input_name := name;
+        impl ~start_from:Compiler_pass.Parsing name
+      end
       else
         match Compiler_pass.of_input_filename name with
         | Some start_from ->

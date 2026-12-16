@@ -1,0 +1,59 @@
+(******************************************************************************
+ *                                  OxCaml                                    *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                               MIT License                                  *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Permission is hereby granted, free of charge, to any person obtaining a    *
+ * copy of this software and associated documentation files (the "Software"), *
+ * to deal in the Software without restriction, including without limitation  *
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,   *
+ * and/or sell copies of the Software, and to permit persons to whom the      *
+ * Software is furnished to do so, subject to the following conditions:       *
+ *                                                                            *
+ * The above copyright notice and this permission notice shall be included    *
+ * in all copies or substantial portions of the Software.                     *
+ *                                                                            *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR *
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,   *
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL    *
+ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER *
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING    *
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
+ * DEALINGS IN THE SOFTWARE.                                                  *
+ ******************************************************************************)
+
+(** The layout of Lean's constructors as OxCaml values.
+
+    Constructors are numbered as OxCaml numbers them: those without fields are
+    immediates, the others are blocks, and the number of a constructor is its
+    position among the constructors of its type that are of the same kind.
+
+    A block holds the pointer fields, then the unboxed fields, which make it a
+    mixed block: the word-sized scalars, then the others by byte offset in
+    Lean's layout. *)
+
+(** A constructor with its number at run time. *)
+type t =
+  { layout : Lcnf.ctor;
+    tag : int
+  }
+
+(** The constructors of a type, numbered. *)
+val number : Lcnf.inductive -> t list
+
+val is_block : Lcnf.ctor -> bool
+
+(** The scalars of a constructor that are not word-sized, with their byte
+    offsets, in the order they are stored. *)
+val sorted_scalars : Lcnf.ctor -> (int * Lcnf.ty) list
+
+(** The shape of the block, for a constructor with unboxed fields. *)
+val mixed_shape : Lcnf.ctor -> Flambda_kind.Mixed_block_shape.t option
+
+(** The field holding the scalar at byte [offset] of the scalar area, and its
+    type. *)
+val scalar_field : Lcnf.ctor -> offset:int -> (int * Lcnf.ty) option

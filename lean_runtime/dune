@@ -1,0 +1,91 @@
+;                                 OxCaml
+;                              Jane Street
+;
+;                           Apache License 2.0
+;
+; Copyright (c) 2026 Jane Street Group LLC
+; opensource-contacts@janestreet.com
+;
+; Parts of this file are derived from Lean 4, which is
+; Copyright (c) Microsoft Corporation, Lean FRO, LLC, Amazon.com, Inc. or its
+; affiliates, and other contributors, and is released under the Apache
+; License, Version 2.0. Those parts have been modified.
+;
+; Licensed under the Apache License, Version 2.0 (the "License"); you may
+; not use this file except in compliance with the License. You may obtain a
+; copy of the License in the file LICENSE in this directory, or at
+;
+;     http://www.apache.org/licenses/LICENSE-2.0
+;
+; Unless required by applicable law or agreed to in writing, software
+; distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+; WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+; License for the specific language governing permissions and limitations
+; under the License.
+
+; The runtime of Lean code compiled by OxCaml. The compiler looks Lean's
+; runtime functions up by name in the module Lean_runtime, so the library is
+; not wrapped. Like unix, which it uses, it is only built in the main
+; context, whose ocamlopt_flags include -O3.
+
+(library
+ (name lean_runtime)
+ (public_name ocaml.lean_runtime)
+ (enabled_if
+  (= %{context_name} main))
+ (wrapped false)
+ (modes native)
+ (flags
+  (:standard
+   -strict-sequence
+   -absname
+   -bin-annot
+   -safe-string
+   -strict-formats))
+ (ocamlopt_flags
+  (:standard
+   (:include %{project_root}/ocamlopt_flags.sexp)))
+ (libraries unix)
+ (foreign_stubs
+  (language c)
+  (names lean_spawn)
+  (flags
+   ((:include %{project_root}/oc_cflags.sexp)
+    (:include %{project_root}/sharedlib_cflags.sexp)
+    (:include %{project_root}/oc_cppflags.sexp))))
+ (modules
+  lean_mark
+  lean_identity
+  lean_hash
+  lean_nat
+  lean_sarray
+  lean_array
+  lean_share
+  lean_ref
+  lean_thunk
+  lean_task
+  lean_io
+  lean_expr
+  lean_runtime
+  lean_types))
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (action
+  (with-stdout-to
+   META
+   (progn
+    (echo "version = \"%{ocaml_version}\"\n")
+    (echo "description = \"Runtime of Lean code compiled by OxCaml\"\n")
+    (echo "requires = \"unix\"\n")
+    (echo "archive(native) = \"lean_runtime.cmxa\"\n")
+    (echo "plugin(native) = \"lean_runtime.cmxs\"\n")))))
+
+(install
+ (enabled_if
+  (= %{context_name} main))
+ (files
+  (META as lean_runtime/META))
+ (section lib)
+ (package ocaml))
