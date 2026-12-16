@@ -1301,8 +1301,7 @@ module Merge = struct
                 let sig_env = Env.add_signature sg_for_env sig_env in
                 Includemod.check_modtype_equiv ~loc sig_env id previous_mty mty
             | None, false ->
-                let sig_env = Env.add_signature sg_for_env sig_env in
-                Includemod.check_modtype_instantiation sig_env id mty
+                Includemod.check_modtype_instantiation env id mty
             | _, true -> ()
           in
           (* Create replacement item *)
