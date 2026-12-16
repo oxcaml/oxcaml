@@ -1283,7 +1283,7 @@ type lambda =
   | Lkindinstantiate of lkindinstantiate
   | Ltemplate of lfunction
   | Linstantiate of lambda_apply
-  | Llaw of Ident.t
+  | Llaw of Ident.t * lambda
 
 and rec_binding = {
   id : Ident.t;
@@ -1393,13 +1393,14 @@ let rec try_to_find_location lam =
   | Lstaticraise (_, lam :: _)
   | Lwhile { wh_cond = lam; _ }
   | Lsequence (lam, _)
+  | Llaw (_, lam)
   | Lassign (_, lam)
   | Lifused (_, lam)
   | Lregion (lam, _)
   | Lexclave lam
   | Ltrywith (lam, _, _, _, _) ->
     try_to_find_location lam
-  | Lvar _ | Lmutvar _ | Lconst _ | Llaw _ | Lletrec _ | Lstaticraise (_, []) ->
+  | Lvar _ | Lmutvar _ | Lconst _ | Lletrec _ | Lstaticraise (_, []) ->
     Debuginfo.Scoped_location.Loc_unknown
 
 let try_to_find_debuginfo lam =
@@ -1908,8 +1909,7 @@ let iter_opt f = function
 let shallow_iter ~tail ~non_tail:f = function
     Lvar _
   | Lmutvar _
-  | Lconst _
-  | Llaw _ -> ()
+  | Lconst _ -> ()
   | Lapply{ap_func = fn; ap_args = args} ->
       f fn; List.iter f args
   | Lfunction{body} ->
@@ -1945,6 +1945,7 @@ let shallow_iter ~tail ~non_tail:f = function
       f e1; tail e2; tail e3
   | Lsequence(e1, e2) ->
       f e1; tail e2
+  | Llaw (_, body) -> tail body
   | Lwhile {wh_cond; wh_body} ->
       f wh_cond; f wh_body
   | Lfor {for_from; for_to; for_body} ->
@@ -1980,7 +1981,7 @@ let is_evaluated = function
 let rec free_variables = function
   | Lvar id
   | Lmutvar id -> Ident.Set.singleton id
-  | Lconst _ | Llaw _ -> Ident.Set.empty
+  | Lconst _ -> Ident.Set.empty
   | Lapply{ap_func = fn; ap_args = args} ->
       free_variables_list (free_variables fn) args
   | Lfunction lfun ->
@@ -2039,6 +2040,7 @@ let rec free_variables = function
         (free_variables e3)
   | Lsequence(e1, e2) ->
       Ident.Set.union (free_variables e1) (free_variables e2)
+  | Llaw (_, body) -> free_variables body
   | Lwhile {wh_cond; wh_body} ->
       Ident.Set.union (free_variables wh_cond) (free_variables wh_body)
   | Lfor {for_id; for_from; for_to; for_body} ->
@@ -2227,7 +2229,7 @@ let sort_vars_of_primitive = function
       Layout_ident.Set.empty
 
 let rec free_sort_vars = function
-  | Lvar _ | Lmutvar _ | Llaw _ -> Layout_ident.Set.empty
+  | Lvar _ | Lmutvar _ -> Layout_ident.Set.empty
   | Lconst const -> sort_vars_of_structured_constant const
   | Lapply{ap_func = fn; ap_args = args; ap_result_layout = layout}
   | Linstantiate{ap_func = fn; ap_args = args; ap_result_layout = layout} ->
@@ -2279,6 +2281,7 @@ let rec free_sort_vars = function
       free_sort_vars_list (sort_vars_of_layout layout) [e1; e2; e3]
   | Lsequence(e1, e2) ->
       Layout_ident.Set.union (free_sort_vars e1) (free_sort_vars e2)
+  | Llaw (_, body) -> free_sort_vars body
   | Lwhile {wh_cond; wh_body} ->
       Layout_ident.Set.union (free_sort_vars wh_cond) (free_sort_vars wh_body)
   | Lfor {for_from; for_to; for_body} ->
@@ -2591,7 +2594,7 @@ let build_substs update_env ?(freshen_bound_variables = false) s =
                 Keeping the behavior of Lvar case for now. *)
              begin try Ident.Map.find id s with Not_found -> lam end
         end
-    | (Lconst _ | Llaw _) as l -> l
+    | Lconst _ -> lam
     | Lapply ap ->
         Lapply{ap with ap_func = subst s l ap.ap_func;
                       ap_args = subst_list s l ap.ap_args}
@@ -2642,6 +2645,7 @@ let build_substs update_env ?(freshen_bound_variables = false) s =
     | Lifthenelse(e1, e2, e3,kind) ->
         Lifthenelse(subst s l e1, subst s l e2, subst s l e3,kind)
     | Lsequence(e1, e2) -> Lsequence(subst s l e1, subst s l e2)
+    | Llaw (id, body) -> Llaw (id, subst s l body)
     | Lwhile lw -> Lwhile { wh_cond = subst s l lw.wh_cond;
                             wh_body = subst s l lw.wh_body}
     | Lfor lf ->
@@ -2750,8 +2754,7 @@ let shallow_map ~tail ~non_tail:f lam =
   match lam with
   | Lvar _
   | Lmutvar _
-  | Lconst _
-  | Llaw _ -> lam
+  | Lconst _ -> lam
   | Lapply { ap_func = old_func; ap_args = old_args; ap_result_layout;
              ap_region_close; ap_mode; ap_yielding; ap_loc; ap_tailcall;
              ap_inlined; ap_specialised; ap_probe } ->
@@ -2931,6 +2934,9 @@ let shallow_map ~tail ~non_tail:f lam =
       if old_e1 == new_e1 && old_e2 == new_e2
       then lam
       else Lsequence (new_e1, new_e2)
+  | Llaw (id, old_body) ->
+      let new_body = tail old_body in
+      if old_body == new_body then lam else Llaw (id, new_body)
   | Lwhile old_lw ->
       let new_cond = f old_lw.wh_cond in
       let new_body = f old_lw.wh_body in
@@ -4128,7 +4134,7 @@ let may_allocate_in_region lam =
       | lam -> loop_region lam
     ) ~non_tail:(fun lam -> loop_region lam) lam
   and loop = function
-    | Lvar _ | Lmutvar _ | Lconst _ | Llaw _ -> ()
+    | Lvar _ | Lmutvar _ | Lconst _ -> ()
 
     | Lfunction {mode=Alloc_heap} | Lkindtemplate {ktmpl_body={mode=Alloc_heap}}
     | Ltemplate {mode=Alloc_heap} -> ()
@@ -4160,7 +4166,7 @@ let may_allocate_in_region lam =
     | ( Lapply _  | Lkindinstantiate _ | Linstantiate _ | Llet _ | Lmutlet _
       | Lletrec _ | Lswitch _ | Lstringswitch _ | Lstaticraise _
       | Lstaticcatch _ | Ltrywith _ | Lifthenelse _ | Lsequence _ | Lassign _
-      | Lsend _ | Levent _ | Lifused _) as lam ->
+      | Llaw _ | Lsend _ | Levent _ | Lifused _) as lam ->
        iter_head_constructor loop lam
   in
   if not Config.stack_allocation then false

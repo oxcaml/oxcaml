@@ -4954,6 +4954,7 @@ let rec map_return f = function
   | Lifthenelse (lcond, lthen, lelse, k) ->
       Lifthenelse (lcond, map_return f lthen, map_return f lelse, k)
   | Lsequence (l1, l2) -> Lsequence (l1, map_return f l2)
+  | Llaw (id, body) -> Llaw (id, map_return f body)
   | Levent (l, ev) -> Levent (map_return f l, ev)
   | Ltrywith (l1, id, duid, l2, k) ->
     Ltrywith (map_return f l1, id, duid, map_return f l2, k)
@@ -4979,7 +4980,7 @@ let rec map_return f = function
           loc, k )
   | (Lstaticraise _ | Lprim (Praise _, _, _)) as l -> l
   | ( Lvar _ | Lmutvar _ | Lconst _ | Lapply _ | Lfunction _ | Lsend _ | Lprim _
-    | Lwhile _ | Lfor _ | Lassign _ | Lifused _ | Llaw _ | Lkindtemplate _
+    | Lwhile _ | Lfor _ | Lassign _ | Lifused _ | Lkindtemplate _
     | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ )
     as l ->
       f l

@@ -1178,9 +1178,8 @@ let rec eval_lam ?name ctx env old_lambda : halves =
          && new_layout == old_layout
        then old_lambda
        else Lifthenelse (new_cond, new_ifso, new_ifnot, new_layout))
-  | Llaw _ -> Lambda.fatal_error_invalid_constructor old_lambda
   (* Erase laws: *)
-  | Lsequence (Llaw _, body) -> eval_lam ?name ctx env body
+  | Llaw (_, body) -> eval_lam ?name ctx env body
   | Lsequence (old_left, old_right) ->
     (* left; right ~>
          let { c = _; r = left_r } = eval_lam env left in

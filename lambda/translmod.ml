@@ -86,7 +86,7 @@ let field_path path field =
 
 let transl_law decl body =
   match decl.law_law.law_flag with
-  | Provable -> Lsequence (Llaw decl.law_id, body)
+  | Provable -> Llaw (decl.law_id, body)
   | Testable -> body
 
 (* Compile type extensions *)
