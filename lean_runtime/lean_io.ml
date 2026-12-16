@@ -300,6 +300,36 @@ type stream =
 (* Called before reading from a channel that may block. *)
 let no_wait () = ()
 
+(* Text that comes from outside is made valid UTF-8 as Lean's
+   [lean_mk_string_from_bytes] makes it: each invalid sequence, which is a
+   byte that does not start a character and the continuation bytes after
+   it, becomes U+FFFD. *)
+let text bytes =
+  if String.is_valid_utf_8 bytes
+  then bytes
+  else
+    let size = String.length bytes in
+    let buffer = Buffer.create (size + 8) in
+    let rec valid pos =
+      if pos < size
+      then
+        let decoded = String.get_utf_8_uchar bytes pos in
+        if Uchar.utf_decode_is_valid decoded
+        then (
+          let length = Uchar.utf_decode_length decoded in
+          Buffer.add_substring buffer bytes pos length;
+          valid (pos + length))
+        else (
+          Buffer.add_utf_8_uchar buffer Uchar.rep;
+          invalid (pos + 1))
+    and invalid pos =
+      if pos < size && Char.code bytes.[pos] land 0xc0 = 0x80
+      then invalid (pos + 1)
+      else valid pos
+    in
+    valid 0;
+    Buffer.contents buffer
+
 (* A line with its terminator, or what is left at the end of the input. *)
 let input_line_raw ?(wait = no_wait) channel =
   wait ();
@@ -312,7 +342,7 @@ let input_line_raw ?(wait = no_wait) channel =
       if c <> '\n' then loop ()
   in
   loop ();
-  Buffer.contents buffer
+  text (Buffer.contents buffer)
 
 (* Like [fread], reads until there are [count] bytes or the input ends. As in
    Lean, a count too big for a byte array is [ENOMEM]. The buffer grows as
@@ -876,7 +906,7 @@ let lean_io_create_tempdir () =
 let lean_io_getenv name =
   if name = "" || String.contains name '=' || String.contains name '\000'
   then None
-  else Sys.getenv_opt name
+  else Option.map text (Sys.getenv_opt name)
 
 (* [Unix] has no monotonic clock: this is the time of day, in
    microseconds, prevented from going backwards. *)
