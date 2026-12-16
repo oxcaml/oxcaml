@@ -463,7 +463,13 @@ let lean_get_set_stderr stream = set stderr_stream default_stderr stream
    example, or to let a child process see the end of its input). There is no
    reference counting here, so writes are flushed immediately instead, and
    the channels are closed when the handle is collected. [pipe] is set for
-   the ends of the pipes to and from child processes. *)
+   the ends of the pipes to and from child processes.
+
+   A finaliser is run by the domain that made the handle, the next time it
+   polls, and that domain may be asleep. This will not do for the pipe to
+   the standard input of a child, which waits for the pipe to be closed: the
+   pipe is closed by whichever domain next finds ([close_child_inputs]) that
+   a collection has cleared a weak pointer to its handle. *)
 
 type handle =
   { input : In_channel.t option;
@@ -472,21 +478,54 @@ type handle =
     pipe : bool
   }
 
-(* The number of open pipes to the standard input of child processes. *)
-let child_inputs = Atomic.make 0
+type child_input =
+  { owner : handle Weak.t;
+    channel : Out_channel.t
+  }
+
+(* The open pipes to the standard input of child processes. *)
+let child_inputs : child_input list Atomic.t = Atomic.make []
+
+let[@inline] has_child_inputs () =
+  match Atomic.get child_inputs with [] -> false | _ :: _ -> true
+
+(* Closes the pipes whose handles have been collected. *)
+let rec close_child_inputs () =
+  let all = Atomic.get child_inputs in
+  let dropped, kept =
+    List.partition (fun input -> not (Weak.check input.owner 0)) all
+  in
+  match dropped with
+  | [] -> ()
+  | _ :: _ ->
+    if Atomic.compare_and_set child_inputs all kept
+    then List.iter (fun input -> Out_channel.close_noerr input.channel) dropped
+    else close_child_inputs ()
+
+let rec add_child_input input =
+  let all = Atomic.get child_inputs in
+  if not (Atomic.compare_and_set child_inputs all (input :: all))
+  then add_child_input input
+
+(* Collects, so that what is unreachable is closed: the pipes to children,
+   and whatever this domain made. *)
+let close_unreachable () =
+  Gc.full_major ();
+  close_child_inputs ()
 
 let close handle =
   Option.iter In_channel.close_noerr handle.input;
-  Option.iter
-    (fun output ->
-      if handle.pipe then Atomic.decr child_inputs;
-      Out_channel.close_noerr output)
-    handle.output
+  Option.iter Out_channel.close_noerr handle.output
 
 let make_handle ?(pipe = false) ~input ~output () =
   let handle = { input; output; reading = true; pipe } in
-  if pipe && Option.is_some output then Atomic.incr child_inputs;
-  Gc.finalise close handle;
+  (match output with
+  | Some channel when pipe ->
+    let owner = Weak.create 1 in
+    Weak.set owner 0 (Some handle);
+    close_child_inputs ();
+    add_child_input { owner; channel }
+  | Some _ | None -> Gc.finalise close handle);
   handle
 
 (* The channels of a handle are closed once the handle is collected, so the
@@ -514,17 +553,17 @@ let retry_out_of_files f =
   match f () with
   | result -> result
   | exception e when is_out_of_files e ->
-    Gc.full_major ();
+    close_unreachable ();
     f ()
 
 (* Before reading from a child process blocks while a pipe to the input of
    a child is open, the pipes that are unreachable are closed by collecting
    them: the child may be waiting for the end of its input. *)
 let wait_for_pipe channel () =
-  if Atomic.get child_inputs > 0
+  if has_child_inputs ()
   then
     match Unix.select [Unix.descr_of_in_channel channel] [] [] 0. with
-    | [], _, _ -> Gc.full_major ()
+    | [], _, _ -> close_unreachable ()
     | _ -> ()
     | exception Unix.Unix_error _ -> ()
 
@@ -1161,13 +1200,40 @@ let exit_code (status : Unix.process_status) =
   | WEXITED code -> code
   | WSIGNALED signal | WSTOPPED signal -> 128 + signal_code signal
 
+(* Waits for the child to exit. It may be waiting for the end of its
+   standard input, whose handle Lean would have closed when it was dropped:
+   while there are pipes to children, this collects now and then, after
+   twice as long each time, to close those that are unreachable. *)
+let wait_for_exit pid =
+  let rec poll ~delay ~until_collection ~interval =
+    match waitpid [WNOHANG] pid with
+    | 0, _ ->
+      if not (has_child_inputs ())
+      then waitpid [] pid
+      else if until_collection <= 0.
+      then (
+        close_unreachable ();
+        poll ~delay ~until_collection:interval ~interval:(2. *. interval))
+      else (
+        close_child_inputs ();
+        Unix.sleepf delay;
+        poll
+          ~delay:(Float.min 0.02 (1.5 *. delay))
+          ~until_collection:(until_collection -. delay)
+          ~interval)
+    | result -> result
+  in
+  if has_child_inputs ()
+  then poll ~delay:0.001 ~until_collection:0. ~interval:0.01
+  else waitpid [] pid
+
 let lean_io_process_child_wait (_ : stdio_config) child : int io =
   let process = child.process in
   match process.exit_code with
   | Some code -> Ok code
   | None ->
     protect (fun () ->
-        let _, status = waitpid [] process.pid in
+        let _, status = wait_for_exit process.pid in
         let code = exit_code status in
         process.exit_code <- Some code;
         code)
@@ -1203,8 +1269,12 @@ let lean_io_process_child_kill (_ : stdio_config) child force : unit io =
 let lean_io_process_child_pid (_ : stdio_config) child =
   untag child.process.pid
 
-let lean_io_process_child_take_stdin (_ : stdio_config) child =
-  Ok (child.child_stdin, { child with child_stdin = Obj.repr () })
+(* The child that this returns must be all that the caller goes on with: were
+   the call inlined, the caller would take the fields of the child that it
+   gave instead, which holds the handle and so would keep the pipe open. *)
+let[@inline never] lean_io_process_child_take_stdin (_ : stdio_config) child =
+  let rest = Sys.opaque_identity { child with child_stdin = Obj.repr () } in
+  Ok (child.child_stdin, rest)
 
 (* [exit] flushes the channels, as C's [exit] flushes [stdio]. *)
 let lean_io_exit code =
