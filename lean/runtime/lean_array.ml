@@ -36,11 +36,11 @@
     array that is used linearly is therefore never copied, and one that is not
     is copied about as often as Lean would copy it.
 
-    An array that several domains can reach is marked as shared by
-    [Lean_share], which is what makes it safe to use from them: it has a
-    buffer of its own from then on and is never again updated in place, so
-    nothing of it is written after it is marked. An array that is not marked
-    belongs to one domain. *)
+    An array that several domains can reach is marked as shared by [Lean_share],
+    which is what makes it safe to use from them: it has a buffer of its own
+    from then on and is never again updated in place, so nothing of it is
+    written after it is marked. An array that is not marked belongs to one
+    domain. *)
 
 type t =
   { mutable mark : Lean_mark.t;
@@ -135,8 +135,8 @@ let[@inline] get t index = Obj.field (buffer t) index
 (** The buffer of [t] for updating in place, after which [t] must be made to
     differ from the result. Now and then the buffer is a copy instead, so that
     an array which stays alive does not keep alive an unbounded number of
-    differences, and the buffer of a shared array always is; then [t] is
-    left alone. *)
+    differences, and the buffer of a shared array always is; then [t] is left
+    alone. *)
 let[@inline] buffer_to_update t ~capacity =
   let buffer = buffer t in
   if capacity > Obj.size buffer

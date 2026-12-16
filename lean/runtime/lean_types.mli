@@ -106,15 +106,15 @@ end
 
 (** What a program does once, before it calls the [main] of a Lean module. *)
 module Program : sig
-  (** To be called when the modules of the program have been initialised.
-      From then on Lean code sees that initialisation is over (which Lean's
+  (** To be called when the modules of the program have been initialised. From
+      then on Lean code sees that initialisation is over (which Lean's
       [IO.initializing] reports), and tasks run in parallel on other domains
       instead of where they are created.
 
-      As Lean does, this ignores [SIGPIPE], so that writing to a closed pipe
-      is an error rather than the end of the program. It also sets the size
-      of the minor heap to 8M words, unless [OCAMLRUNPARAM] or
-      [CAMLRUNPARAM] sets it ([s=]): Lean code recurses deeply, and each
-      minor collection scans the whole stack, so fewer of them help. *)
+      As Lean does, this ignores [SIGPIPE], so that writing to a closed pipe is
+      an error rather than the end of the program. It also sets the size of the
+      minor heap to 8M words, unless [OCAMLRUNPARAM] or [CAMLRUNPARAM] sets it
+      ([s=]): Lean code recurses deeply, and each minor collection scans the
+      whole stack, so fewer of them help. *)
   val start : unit -> unit
 end

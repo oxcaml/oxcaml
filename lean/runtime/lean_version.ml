@@ -28,12 +28,11 @@
 
 (** The version of Lean that this runtime goes with.
 
-    It is the version named in [lean/tools/lean-toolchain],
-    whose libraries are compiled against this runtime and whose compiler
-    interfaces the exporter uses. The values are those of that toolchain's
-    [include/lean/version.h], which [lean --version] prints; they change
-    together with that file. The test [Versions.lean] compares them with the
-    toolchain in use. *)
+    It is the version named in [lean/tools/lean-toolchain], whose libraries are
+    compiled against this runtime and whose compiler interfaces the exporter
+    uses. The values are those of that toolchain's [include/lean/version.h],
+    which [lean --version] prints; they change together with that file. The test
+    [Versions.lean] compares them with the toolchain in use. *)
 
 let major = 4
 
