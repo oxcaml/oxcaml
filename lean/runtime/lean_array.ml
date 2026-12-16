@@ -188,14 +188,13 @@ let[@inline] buffer t =
     update its buffer afterwards: the log says that no array may, and the arrays
     that still use the log only read it and the buffer. A log that says so is
     not written again, so it is left alone here; the array is given another, as
-    it also is so that sharing it does not visit the elements that its log
-    recorded. *)
+    it also is so that sharing it does not visit what its log recorded. *)
 let share t =
   let log = t.log in
   if may_update t
   then (
     log.size <- -1;
-    if log.length > 0
+    if Obj.size log.entries > 0
     then (
       t.log <- new_log log.buffer ~size:(-1) ~entries:(no_elements ());
       t.position <- 0))
