@@ -95,9 +95,12 @@ let init_env () =
   }
 
 let enter_code env =
+  (* CR bclement: we should bind the [done_continuation] and
+     [error_continuation] of the code here. *)
   { continuations = CM.empty;
     exn_continuations = CM.empty;
-    variables = env.variables;
+    variables = VM.empty;
+    (* toplevel variables from outside a code are not in scope inside it. *)
     done_continuation = env.done_continuation;
     error_continuation = env.error_continuation;
     code_ids = env.code_ids;
