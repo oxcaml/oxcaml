@@ -44,7 +44,7 @@ let () =
   let domains =
     List.map
       (fun seed ->
-        (Domain.spawn [@alert "-unsafe_multidomain-do_not_spawn_domains"])
+        (Domain.spawn [@alert "-unsafe_multidomain-use_multicore"])
           (fun () -> work seed))
       (List.tl seeds)
   in

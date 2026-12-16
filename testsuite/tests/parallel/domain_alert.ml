@@ -1,5 +1,5 @@
 (* TEST
- flags += "-alert +do_not_spawn_domains";
+ flags += "-alert +use_multicore";
  multicore;
  { bytecode; }
  { native; }
