@@ -4,402 +4,6 @@
    (LEAN_PATH ../../../tools/oxbow/lean:../../../stdlib/build:.))))
 
 (rule
- (target repr.ml)
- (action
-  (copy %{dep:../../../stdlib/repr.ml} repr.ml)))
-
-(rule
- (target repr.mli)
- (action
-  (copy %{dep:../../../stdlib/repr.mli} repr.mli)))
-
-(rule
- (targets repr.cmi repr.cmti repr.cmt)
- (deps
-  (:src repr.mli repr.ml)
-  (glob_files ../../../stdlib/build/*.cmi))
- (action
-  (run
-   %{exe:../../../main_native.exe}
-   -I
-   ../../../stdlib/build
-   -bin-annot
-   -stop-after
-   typing
-   -c
-   %{src})))
-
-(rule
- (targets repr.intf.json repr.impl.json extracted_oxcaml_repr.lean)
- (deps
-  (glob_files ../../../stdlib/build/*.cmi))
- (mode
-  (promote
-   (until-clean)
-   (only *.json)))
- (action
-  (run %{exe:../../../tools/oxbow/oxbow.exe} %{dep:repr.cmti} %{dep:repr.cmt})))
-
-(rule
- (targets extracted_oxcaml_repr.olean)
- (deps
-  (sandbox preserve_file_kind)
-  repr.intf.json
-  repr.impl.json
-  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
-  (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
- (action
-  (run
-   lean
-   -DautoImplicit=false
-   -o
-   %{targets}
-   %{dep:extracted_oxcaml_repr.lean})))
-
-(rule
- (alias repr)
- (deps
-  repr.intf.json
-  repr.impl.json
-  extracted_oxcaml_repr.olean
-  Repr.lean
-  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
-  (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
- (action
-  (progn
-   (diff repr.impl.json.expected repr.impl.json)
-   (diff repr.intf.json.expected repr.intf.json)
-   (run lean -DautoImplicit=false %{dep:Repr.lean}))))
-
-(rule
- (targets even.cmi even.cmti even.cmt)
- (deps
-  (:src even.mli even.ml)
-  (glob_files ../../../stdlib/build/*.cmi))
- (action
-  (run
-   %{exe:../../../main_native.exe}
-   -I
-   ../../../stdlib/build
-   -extension
-   laws
-   -bin-annot
-   -stop-after
-   typing
-   -c
-   %{src})))
-
-(rule
- (targets even.intf.json even.impl.json extracted_oxcaml_even.lean)
- (deps
-  (glob_files ../../../stdlib/build/*.cmi))
- (mode
-  (promote
-   (until-clean)
-   (only *.json)))
- (action
-  (run
-   %{exe:../../../tools/oxbow/oxbow.exe}
-   -full
-   %{dep:even.cmti}
-   %{dep:even.cmt})))
-
-(rule
- (targets extracted_oxcaml_even.olean)
- (deps
-  (sandbox preserve_file_kind)
-  even.intf.json
-  even.impl.json
-  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
-  ../../../stdlib/build/extracted_oxcaml_camlinternalLazy.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Atomic.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Either.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Int32.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Int64.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Lazy.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Obj.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Option.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Seq.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Sys.olean
-  (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
- (action
-  (run
-   lean
-   -DautoImplicit=false
-   -o
-   %{targets}
-   %{dep:extracted_oxcaml_even.lean})))
-
-(rule
- (alias even)
- (deps
-  even.intf.json
-  even.impl.json
-  extracted_oxcaml_even.olean
-  Even.lean
-  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
-  ../../../stdlib/build/extracted_oxcaml_camlinternalLazy.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Atomic.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Either.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Int32.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Int64.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Lazy.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Obj.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Option.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Seq.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Sys.olean
-  (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
- (action
-  (progn
-   (diff even.impl.json.expected even.impl.json)
-   (diff even.intf.json.expected even.intf.json)
-   (run lean -DautoImplicit=false %{dep:Even.lean}))))
-
-(rule
- (targets downstream.cmi downstream.cmt)
- (deps
-  (:src downstream.ml)
-  even.cmi
-  (glob_files ../../../stdlib/build/*.cmi))
- (action
-  (run
-   %{exe:../../../main_native.exe}
-   -I
-   ../../../stdlib/build
-   -I
-   .
-   -extension
-   laws
-   -bin-annot
-   -stop-after
-   typing
-   -c
-   %{src})))
-
-(rule
- (targets
-  downstream.intf.json
-  downstream.impl.json
-  extracted_oxcaml_downstream.lean)
- (deps
-  even.cmi
-  (glob_files ../../../stdlib/build/*.cmi))
- (mode
-  (promote
-   (until-clean)
-   (only *.json)))
- (action
-  (run
-   %{exe:../../../tools/oxbow/oxbow.exe}
-   -full
-   %{dep:downstream.cmt})))
-
-(rule
- (targets extracted_oxcaml_downstream.olean)
- (deps
-  (sandbox preserve_file_kind)
-  downstream.intf.json
-  downstream.impl.json
-  extracted_oxcaml_even.olean
-  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
-  ../../../stdlib/build/extracted_oxcaml_camlinternalLazy.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Atomic.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Either.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Int32.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Int64.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Lazy.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Obj.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Option.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Seq.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Sys.olean
-  (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
- (action
-  (run
-   lean
-   -DautoImplicit=false
-   -o
-   %{targets}
-   %{dep:extracted_oxcaml_downstream.lean})))
-
-(rule
- (alias downstream)
- (deps
-  downstream.intf.json
-  downstream.impl.json
-  extracted_oxcaml_even.olean
-  extracted_oxcaml_downstream.olean
-  Downstream.lean
-  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
-  ../../../stdlib/build/extracted_oxcaml_camlinternalLazy.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Atomic.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Either.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Int32.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Int64.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Lazy.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Obj.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Option.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Seq.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Sys.olean
-  (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
- (action
-  (progn
-   (diff downstream.impl.json.expected downstream.impl.json)
-   (diff downstream.intf.json.expected downstream.intf.json)
-   (run lean -DautoImplicit=false %{dep:Downstream.lean}))))
-
-(rule
- (targets polymorphism.cmi polymorphism.cmt)
- (deps
-  (:src polymorphism.ml)
-  (glob_files ../../../stdlib/build/*.cmi))
- (action
-  (run
-   %{exe:../../../main_native.exe}
-   -I
-   ../../../stdlib/build
-   -extension
-   laws
-   -bin-annot
-   -stop-after
-   typing
-   -c
-   %{src})))
-
-(rule
- (targets polymorphism.intf.json polymorphism.impl.json extracted_oxcaml_polymorphism.lean)
- (deps
-  (glob_files ../../../stdlib/build/*.cmi))
- (mode
-  (promote
-   (until-clean)
-   (only *.json)))
- (action
-  (run
-   %{exe:../../../tools/oxbow/oxbow.exe}
-   -full
-   %{dep:polymorphism.cmt})))
-
-(rule
- (targets extracted_oxcaml_polymorphism.olean)
- (deps
-  (sandbox preserve_file_kind)
-  polymorphism.intf.json
-  polymorphism.impl.json
-  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
-  ../../../stdlib/build/extracted_oxcaml_camlinternalLazy.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Atomic.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Either.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Int32.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Int64.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Lazy.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Obj.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Option.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Seq.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Sys.olean
-  (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
- (action
-  (run
-   lean
-   -DautoImplicit=false
-   -o
-   %{targets}
-   %{dep:extracted_oxcaml_polymorphism.lean})))
-
-(rule
- (alias polymorphism)
- (deps
-  polymorphism.intf.json
-  polymorphism.impl.json
-  extracted_oxcaml_polymorphism.olean
-  Polymorphism.lean
-  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
-  ../../../stdlib/build/extracted_oxcaml_camlinternalLazy.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Atomic.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Either.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Int32.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Int64.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Lazy.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Obj.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Option.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Seq.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib__Sys.olean
-  (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
- (action
-  (progn
-   (diff polymorphism.impl.json.expected polymorphism.impl.json)
-   (diff polymorphism.intf.json.expected polymorphism.intf.json)
-   (run lean -DautoImplicit=false %{dep:Polymorphism.lean}))))
-
-(rule
- (targets conditional.cmi conditional.cmt)
- (deps
-  (:src conditional.ml)
-  (glob_files ../../../stdlib/build/*.cmi))
- (action
-  (run
-   %{exe:../../../main_native.exe}
-   -I
-   ../../../stdlib/build
-   -extension
-   laws
-   -bin-annot
-   -stop-after
-   typing
-   -c
-   %{src})))
-
-(rule
- (targets conditional.intf.json conditional.impl.json extracted_oxcaml_conditional.lean)
- (deps
-  (glob_files ../../../stdlib/build/*.cmi))
- (mode
-  (promote
-   (until-clean)
-   (only *.json)))
- (action
-  (run
-   %{exe:../../../tools/oxbow/oxbow.exe}
-   %{dep:conditional.cmt})))
-
-(rule
- (targets extracted_oxcaml_conditional.olean)
- (deps
-  (sandbox preserve_file_kind)
-  conditional.intf.json
-  conditional.impl.json
-  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
-  (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
- (action
-  (run
-   lean
-   -DautoImplicit=false
-   -o
-   %{targets}
-   %{dep:extracted_oxcaml_conditional.lean})))
-
-(rule
- (alias conditional)
- (deps
-  conditional.intf.json
-  conditional.impl.json
-  extracted_oxcaml_conditional.olean
-  Conditional.lean
-  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
-  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
-  (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
- (action
-  (run lean -DautoImplicit=false %{dep:Conditional.lean})))
-
-(rule
  (targets obj_magic_1_bool.cmi obj_magic_1_bool.cmt)
  (deps
   (glob_files ../../../stdlib/build/*.cmi))
@@ -430,3 +34,43 @@
  (alias obj_magic_1_bool)
  (action
   (diff obj_magic_1_bool.json.expected obj_magic_1_bool.json)))
+
+(rule
+ (targets nested_law.cmi nested_law.cmt)
+ (deps
+  (glob_files ../../../stdlib/build/*.cmi))
+ (action
+  (run
+   %{exe:../../../main_native.exe}
+   -nopervasives
+   -nostdlib
+   -extension
+   laws
+   -I
+   ../../../stdlib/build
+   -bin-annot
+   -stop-after
+   typing
+   -c
+   %{dep:nested_law.ml})))
+
+(rule
+ (target nested_law.json)
+ (deps
+  (glob_files ../../../stdlib/build/*.cmi))
+ (action
+  (with-stdout-to %{target}
+   (run
+    %{exe:../../../tools/oxbow/oxbow.exe}
+    %{dep:nested_law.cmt}))))
+
+(rule
+ (alias nested_law)
+ (action
+  (diff nested_law.json.expected nested_law.json)))
+
+(alias
+ (name runtest)
+ (deps
+  (alias obj_magic_1_bool)
+  (alias nested_law)))
