@@ -1623,6 +1623,8 @@ Error: Signature mismatch:
        Type "'b @ write -> 'a * 'b @ immutable" is not compatible with type
          "'b @ write -> 'a * 'b @ read"
        The return mode was expected to be "read" or "read_write" but is "write"
+       because it is a tuple that contains the expression at line 4, characters 18-19
+       which is "write"
 |}]
 
 module _ : sig
@@ -1650,6 +1652,8 @@ Error: Signature mismatch:
        Type "'b @ write -> 'a * 'b @ write" is not compatible with type
          "'b @ write -> 'a * 'b"
        The return mode was expected to be "read_write" but is "write"
+       because it is a tuple that contains the expression at line 4, characters 18-19
+       which is "write"
 |}]
 
 module _ : sig
@@ -1678,6 +1682,8 @@ Error: Signature mismatch:
        Type "'b @ read -> 'a * 'b @ immutable" is not compatible with type
          "'b @ read -> 'a * 'b @ write"
        The return mode was expected to be "write" or "read_write" but is "read"
+       because it is a tuple that contains the expression at line 4, characters 18-19
+       which is "read"
 |}]
 
 module _ : sig
@@ -1733,6 +1739,8 @@ Error: Signature mismatch:
        Type "'b @ read -> 'a * 'b @ read" is not compatible with type
          "'b @ read -> 'a * 'b"
        The return mode was expected to be "read_write" but is "read"
+       because it is a tuple that contains the expression at line 4, characters 18-19
+       which is "read"
 |}]
 
 (* Lattice structure: [reading] and [writing] join to become [stateful].
@@ -1963,7 +1971,8 @@ Error: Signature mismatch:
        which is "read"
        because it is a record whose field "write" is the expression at line 4, characters 41-42
        which is "read"
-       because it is an element of the tuple at file "_none_", line 1
+       because it is an element of the tuple at line 4, characters 8-14
+       which is "read"
 |}]
 
 module _ : sig
@@ -1993,7 +2002,8 @@ Error: Signature mismatch:
        which is "write"
        because it is a record whose field "read" is the expression at line 4, characters 26-27
        which is "write"
-       because it is an element of the tuple at file "_none_", line 1
+       because it is an element of the tuple at line 4, characters 8-14
+       which is "write"
 |}]
 
 module _ : sig
