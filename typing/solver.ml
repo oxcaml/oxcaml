@@ -50,9 +50,13 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         | Adjoint_l :
             'b C.obj * ('a, 'b, 'l2 * allowed) t * H.Pinpoint.t option
             -> ('b, 'a, 'l * disallowed) t
+            (** [Adjoint_l (dst, h, pinpoint)] denotes the left adjoint of [h].
+                Unless [pinpoint] is supplied, the adjoint inherits its pinpoint
+                from its argument. *)
         | Adjoint_r :
             'b C.obj * ('a, 'b, allowed * 'r2) t * H.Pinpoint.t option
             -> ('b, 'a, disallowed * 'r) t
+            (** Same as [Adjoint_l], for the right adjoint. *)
         constraint 'd = _ * _
       [@@ocaml.warning "-62"]
 
@@ -146,6 +150,10 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       let apply_pinpoint pinpoint (ahint, pp) =
         ahint, Option.value pinpoint ~default:pp
 
+      (** [populate obj_a hint cont] expands [hint] into a chain of [Apply]
+          nodes, computing the bound at each step. [cont] supplies the initial
+          [ahint] and pinpoint at the source of [hint]. We return the resulting
+          [ahint] and pinpoint at the destination [obj_a]. *)
       let rec populate : type b a l r.
           a C.obj ->
           (b, a, l * r) t ->
@@ -168,6 +176,9 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           populate_adjoint_r obj_a dst h (fun obj ->
               apply_pinpoint pinpoint (cont obj))
 
+      (** Like [populate], but for the left adjoint of [h]. Taking adjoints
+          reverses composition, so for [Compose (f, g)] we apply the left
+          adjoint of [f] before that of [g]. *)
       and populate_adjoint_l : type b a l l2.
           a C.obj ->
           b C.obj ->
@@ -191,6 +202,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           populate_adjoint_l obj_a (src dst f) g (fun obj_mid ->
               populate_adjoint_l obj_mid dst f cont)
 
+      (** Like [populate_adjoint_l], but for the right adjoint of [h]. *)
       and populate_adjoint_r : type b a r r2.
           a C.obj ->
           b C.obj ->
