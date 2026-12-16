@@ -35,6 +35,7 @@ type error =
   | Wrong_layout_for_peek_or_poke of string
   | Layout_poly_arguments_unsupported of string
   | Invalid_floatarray_glb
+  | Template_array_unsupported of string
   | Invalid_array_kind_for_uninitialized_makearray_dynamic
   | Invalid_stack_primitive of invalid_stack_primitive
   | Unable_to_specialize_array_idx_primitive of Types.type_expr
@@ -42,7 +43,7 @@ type error =
 
 exception Error of Location.t * error
 
-let unboxed_product_uninitialized_array_check loc array_kind =
+let unboxed_product_uninitialized_array_check loc ~prim_name array_kind =
   (* See comments in lambda_to_lambda_transforms.ml in Flambda 2 for more
      details on this restriction. *)
   match array_kind with
@@ -55,6 +56,9 @@ let unboxed_product_uninitialized_array_check loc array_kind =
   | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
   | Pgcscannableproductarray _ | Pgcignorableproductarray _ ->
     raise (Error (loc, Invalid_array_kind_for_uninitialized_makearray_dynamic))
+  | Ptemplatearray _ ->
+    (* CR layout poly: consider delaying this check until after slambda eval *)
+    raise (Error (loc, Template_array_unsupported prim_name))
   | Punspecializedarray ->
     Misc.fatal_error
       "Translprim.unboxed_product_uninitialized_array_check: \
@@ -1479,10 +1483,10 @@ and glb_scannable_kind kind1 kind2 =
 
 (* The following function computes the greatest lower bound of array kinds:
 
-          unspecialized
-          /           \
-        gen      unboxed-{float,int,int8,int16,int32,int64,nativeint,vec*}
-         |
+             unspecialized
+          /        |        \
+        gen    template    unboxed-{float,int,int8,int16,int32,int64,
+         |                          nativeint,vec*}
       /------\
       |      |
     addr  float
@@ -1495,13 +1499,18 @@ and glb_scannable_kind kind1 kind2 =
    for primitives that have not been specialized yet. For product kinds, we
    take the product of this lattice.
 
+   [template] is the kind of arrays whose element layout is a layout variable
+   (e.g., inside a layout polymorphic function). It is resolved to a concrete
+   kind later, when the template is instantiated. It is incomparable with
+   every kind other than [unspecialized].
+
    Note that the GLB is not guaranteed to exist.
    In case of array kinds working with layout value, we return
    our first argument instead of raising a fatal error because, although
    it cannot happen in a well-typed program, (ab)use of Obj.magic can
    probably trigger it. For other layouts, we raise an error.
 *)
-let glb_array_type loc t1 t2 =
+let glb_array_type loc ~prim_name t1 t2 =
   let unexpected ?(what="unexpected array kind") () =
     Misc.fatal_errorf "%a: %s in glb: %s, %s"
       Location.print_loc loc
@@ -1513,6 +1522,11 @@ let glb_array_type loc t1 t2 =
      on primitives before specialization, and so the GLB with any other
      array kind is that other kind. *)
   | Punspecializedarray, x | x, Punspecializedarray -> x
+  (* There are no [Ptemplatearray]-specific array primitives *)
+  | Ptemplatearray _, _ -> unexpected ()
+  (* [Ptemplatearray] can only be used with generic array primitives *)
+  | _, Ptemplatearray _ ->
+    raise (Error (loc, Template_array_unsupported prim_name))
   (* Handle unboxed array kinds which can only match with themselves. *)
   | Pfloatarray, (Punboxedfloatarray _ | Punboxedoruntaggedintarray _
                  | Punboxedvectorarray _ | Punboxedmaskarray) ->
@@ -1592,7 +1606,7 @@ let glb_array_type loc t1 t2 =
   | Pintarray, Pintarray -> Pintarray
   | Pfloatarray, Pfloatarray -> Pfloatarray
 
-let glb_array_ref_type loc t1 t2 =
+let glb_array_ref_type loc ~prim_name t1 t2 =
   let unexpected ?(what="unexpected array kind") () =
     Misc.fatal_errorf "%a: %s in glb: %a, %s"
       Location.print_loc loc
@@ -1605,6 +1619,9 @@ let glb_array_ref_type loc t1 t2 =
      is therefore that other kind. *)
   | Punspecializedarray_ref m, t2 -> Lambda.array_ref_kind m t2
   | t1, Punspecializedarray -> t1
+  | Ptemplatearray_ref _, _ -> unexpected ()
+  | _, Ptemplatearray _ ->
+    raise (Error (loc, Template_array_unsupported prim_name))
   (* Handle unboxed array kinds which can only match with themselves. *)
   | Pfloatarray_ref _, (Punboxedfloatarray _ | Punboxedoruntaggedintarray _
                        | Punboxedvectorarray _ | Punboxedmaskarray) ->
@@ -1703,7 +1720,7 @@ let glb_array_ref_type loc t1 t2 =
   (* Pfloatarray is a minimum *)
   | (Pfloatarray_ref _ as x), Pfloatarray -> x
 
-let glb_array_set_type loc t1 t2 =
+let glb_array_set_type loc ~prim_name t1 t2 =
   let unexpected ?(what="unexpected array kind") () =
     Misc.fatal_errorf "%a: %s in glb: %a, %s"
       Location.print_loc loc
@@ -1716,6 +1733,9 @@ let glb_array_set_type loc t1 t2 =
      is therefore that other kind. *)
   | Punspecializedarray_set m, t2 -> Lambda.array_set_kind m t2
   | t1, Punspecializedarray -> t1
+  | Ptemplatearray_set _, _ -> unexpected ()
+  | _, Ptemplatearray _ ->
+    raise (Error (loc, Template_array_unsupported prim_name))
   (* Handle unboxed array kinds which can only match with themselves. *)
   | Pfloatarray_set, (Punboxedfloatarray _ | Punboxedoruntaggedintarray _
                      | Punboxedvectorarray _ | Punboxedmaskarray) ->
@@ -1924,7 +1944,8 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Primitive (Parraylength t, arity), [p] -> begin
       let loc = to_location loc in
       let array_type =
-        glb_array_type loc t (array_type_kind ~elt_ty:None env loc p)
+        glb_array_type loc ~prim_name:prim_desc.prim_name t
+          (array_type_kind ~elt_ty:None env loc p)
       in
       if t = array_type then None
       else Some (Primitive (Parraylength array_type, arity))
@@ -1932,7 +1953,7 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Primitive (Parrayrefu (rt, index_kind, mut), arity), p1 :: _ -> begin
       let loc = to_location loc in
       let array_ref_type =
-        glb_array_ref_type loc rt
+        glb_array_ref_type loc ~prim_name:prim_desc.prim_name rt
           (array_type_kind ~elt_ty:(Some res_ty) env loc p1)
       in
       let array_mut = array_type_mut env p1 in
@@ -1942,7 +1963,8 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Primitive (Parraysetu (st, index_kind), arity), p1 :: _ :: p3 :: _ -> begin
       let loc = to_location loc in
       let array_set_type =
-        glb_array_set_type loc st (array_type_kind ~elt_ty:(Some p3) env loc p1)
+        glb_array_set_type loc ~prim_name:prim_desc.prim_name st
+          (array_type_kind ~elt_ty:(Some p3) env loc p1)
       in
       if st = array_set_type then None
       else Some (Primitive (Parraysetu (array_set_type, index_kind), arity))
@@ -1950,7 +1972,7 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Primitive (Parrayrefs (rt, index_kind, mut), arity), p1 :: _ -> begin
       let loc = to_location loc in
       let array_ref_type =
-        glb_array_ref_type loc rt
+        glb_array_ref_type loc ~prim_name:prim_desc.prim_name rt
           (array_type_kind ~elt_ty:(Some res_ty) env loc p1)
       in
       let array_mut = array_type_mut env p1 in
@@ -1960,7 +1982,8 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Primitive (Parraysets (st, index_kind), arity), p1 :: _ :: p3 :: _ -> begin
       let loc = to_location loc in
       let array_set_type =
-        glb_array_set_type loc st (array_type_kind ~elt_ty:(Some p3) env loc p1)
+        glb_array_set_type loc ~prim_name:prim_desc.prim_name st
+          (array_type_kind ~elt_ty:(Some p3) env loc p1)
       in
       if st = array_set_type then None
       else Some (Primitive (Parraysets (array_set_type, index_kind), arity))
@@ -1970,7 +1993,7 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
       let loc = to_location loc in
       let new_array_kind =
         array_kind_of_elt env loc p2
-        |> glb_array_type loc array_kind
+        |> glb_array_type loc ~prim_name:prim_desc.prim_name array_kind
       in
       if array_kind = new_array_kind then None
       else
@@ -1982,9 +2005,10 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
       let loc = to_location loc in
       let new_array_kind =
         array_type_kind ~elt_ty:None env loc res_ty
-        |> glb_array_type loc array_kind
+        |> glb_array_type loc ~prim_name:prim_desc.prim_name array_kind
       in
-      unboxed_product_uninitialized_array_check loc new_array_kind;
+      unboxed_product_uninitialized_array_check loc
+        ~prim_name:prim_desc.prim_name new_array_kind;
       if array_kind = new_array_kind then None
       else
         Some (Primitive (Pmakearray_dynamic (
@@ -2004,7 +2028,8 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
        Pfloatarray) as to help you. *)
     let array_kind = array_type_kind ~elt_ty:None env loc p2 in
     let new_dst_array_set_kind =
-      glb_array_set_type loc dst_array_set_kind array_kind
+      glb_array_set_type loc ~prim_name:prim_desc.prim_name
+        dst_array_set_kind array_kind
     in
     if dst_array_set_kind = new_dst_array_set_kind then None
     else Some (Primitive (Parrayblit {
@@ -2824,9 +2849,10 @@ let lambda_primitive_needs_event_after = function
     can_raise || may_allocate
   | Pduprecord _ | Pccall _
   | Pstringrefs | Pbytesrefs
-  | Pbytessets | Pmakearray (Pgenarray, _, _) | Pduparray _
-  | Pmakearray_dynamic (Pgenarray, _, _)
-  | Parrayrefu ((Pgenarray_ref _ | Pfloatarray_ref _), _, _)
+  | Pbytessets | Pmakearray ((Pgenarray | Ptemplatearray _), _, _) | Pduparray _
+  | Pmakearray_dynamic ((Pgenarray | Ptemplatearray _), _, _)
+  | Parrayrefu ((Pgenarray_ref _ | Pfloatarray_ref _
+                 | Ptemplatearray_ref _), _, _)
   | Parrayrefs _ | Parraysets _
   | Pbigarrayref _ | Pbigarrayset _ | Pbigarraydim _
   | Pstring_load_i8 _ | Pstring_load_i16 _ | Pstring_load_16 _
@@ -3043,6 +3069,11 @@ let report_error_doc ppf = function
       fprintf ppf
         "@[Floatarray primitives can't be used on arrays containing@ \
          unboxed types.@]"
+  | Template_array_unsupported prim_name ->
+      fprintf ppf
+        "@[Primitive %a can't be used on arrays@ with variable element \
+         layouts.@]"
+        Style.inline_code prim_name
   | Invalid_array_kind_for_uninitialized_makearray_dynamic ->
       fprintf ppf
         "%%makearray_dynamic_uninit can only be used for GC-ignorable arrays@ \

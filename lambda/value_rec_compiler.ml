@@ -416,7 +416,7 @@ let compute_static_size lam =
     | Pmakearray (kind, _, _) ->
         let size = List.length args in
         begin match kind with
-        | Pgenarray ->
+        | Pgenarray | Ptemplatearray _ ->
             dynamic_size lam
         | Paddrarray | Pgcignorableaddrarray | Pintarray ->
             Block (Regular_block size)

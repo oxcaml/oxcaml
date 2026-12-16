@@ -210,6 +210,9 @@ let convert_array_kind dbg (kind : L.array_kind) : converted_array_kind =
         Unboxed_product (List.map convert_kind kinds)
     in
     Array_kind (Unboxed_product (List.map convert_kind kinds))
+  | Ptemplatearray _ ->
+    Misc.fatal_error
+      "Lambda_to_flambda_primitives.convert_array_kind: Ptemplatearray"
   | Punspecializedarray ->
     Misc.fatal_error
       "Lambda_to_flambda_primitives.convert_array_kind: Punspecializedarray"
@@ -315,6 +318,9 @@ let convert_array_ref_kind dbg (kind : L.array_ref_kind) :
     in
     Array_ref_kind
       (No_float_array_opt (Unboxed_product (List.map convert_kind kinds)))
+  | Ptemplatearray_ref _ ->
+    Misc.fatal_error
+      "Lambda_to_flambda_primitives.convert_array_ref_kind: Ptemplatearray_ref"
   | Punspecializedarray_ref _ ->
     Misc.fatal_error
       "Lambda_to_flambda_primitives.convert_array_ref_kind: \
@@ -491,6 +497,9 @@ let convert_array_set_kind dbg (kind : L.array_set_kind) :
     in
     Array_set_kind
       (No_float_array_opt (Unboxed_product (List.map convert_kind kinds)))
+  | Ptemplatearray_set _ ->
+    Misc.fatal_error
+      "Lambda_to_flambda_primitives.convert_array_set_kind: Ptemplatearray_set"
   | Punspecializedarray_set _ ->
     Misc.fatal_error
       "Lambda_to_flambda_primitives.convert_array_set_kind: \
@@ -605,6 +614,10 @@ let convert_array_kind_to_duplicate_array_kind dbg (kind : L.array_kind) :
     Misc.fatal_error
       "Lambda_to_flambda_primitives.convert_array_kind_to_duplicate_array_kind: \
        unimplemented"
+  | Ptemplatearray _ ->
+    Misc.fatal_error
+      "Lambda_to_flambda_primitives.convert_array_kind_to_duplicate_array_kind: \
+       Ptemplatearray"
   | Punspecializedarray ->
     Misc.fatal_error
       "Lambda_to_flambda_primitives.convert_array_kind_to_duplicate_array_kind: \
@@ -2272,6 +2285,9 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
         | Pgcignorableproductarray _ ->
           args
         | Pfloatarray -> List.map unbox_float args
+        | Ptemplatearray _ ->
+          Misc.fatal_error
+            "Lambda_to_flambda_primitives: Pmakearray Ptemplatearray"
         | Punspecializedarray ->
           Misc.fatal_error
             "Lambda_to_flambda_primitives: Pmakearray Punspecializedarray"
@@ -3698,7 +3714,8 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
             | Pintarray_ref | Pfloatarray_ref _ | Punboxedfloatarray_ref _
             | Punboxedoruntaggedintarray_ref _ | Punboxedvectorarray_ref _
             | Punboxedmaskarray_ref | Pgcscannableproductarray_ref _
-            | Pgcignorableproductarray_ref _ | Punspecializedarray_ref _ ),
+            | Pgcignorableproductarray_ref _ | Ptemplatearray_ref _
+            | Punspecializedarray_ref _ ),
             _,
             _ )
       | Parrayrefs
@@ -3706,7 +3723,8 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
             | Pintarray_ref | Pfloatarray_ref _ | Punboxedfloatarray_ref _
             | Punboxedoruntaggedintarray_ref _ | Punboxedvectorarray_ref _
             | Punboxedmaskarray_ref | Pgcscannableproductarray_ref _
-            | Pgcignorableproductarray_ref _ | Punspecializedarray_ref _ ),
+            | Pgcignorableproductarray_ref _ | Ptemplatearray_ref _
+            | Punspecializedarray_ref _ ),
             _,
             _ )
       | Patomic_load_field _ | Patomic_set_mixed_field _ | Ppoke _
@@ -3728,14 +3746,16 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
             | Pintarray_set | Pfloatarray_set | Punboxedfloatarray_set _
             | Punboxedoruntaggedintarray_set _ | Punboxedvectorarray_set _
             | Punboxedmaskarray_set | Pgcscannableproductarray_set _
-            | Pgcignorableproductarray_set _ | Punspecializedarray_set _ ),
+            | Pgcignorableproductarray_set _ | Ptemplatearray_set _
+            | Punspecializedarray_set _ ),
             _ )
       | Parraysets
           ( ( Pgenarray_set _ | Paddrarray_set _ | Pgcignorableaddrarray_set
             | Pintarray_set | Pfloatarray_set | Punboxedfloatarray_set _
             | Punboxedoruntaggedintarray_set _ | Punboxedvectorarray_set _
             | Punboxedmaskarray_set | Pgcscannableproductarray_set _
-            | Pgcignorableproductarray_set _ | Punspecializedarray_set _ ),
+            | Pgcignorableproductarray_set _ | Ptemplatearray_set _
+            | Punspecializedarray_set _ ),
             _ )
       | Pbytes_set_8 _ | Pbytes_set_16 _ | Pbytes_set_32 _ | Pbytes_set_f32 _
       | Pbytes_set_64 _ | Pbytes_set_vec _ | Pbigstring_set_8 _

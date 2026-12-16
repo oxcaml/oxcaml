@@ -54,6 +54,12 @@ val eval :
 type error =
   | Block_index_gap_overflow_possible
   | No_static_data of Compilation_unit.t
+  | Unsupported_vector_in_product_array
+  | Unsupported_void_in_array
+  | Mixed_product_array of
+      { elt_layout : Lambda.layout;
+        non_scannable : Lambda.layout
+      }
 
 exception Error of Location.t * error
 
