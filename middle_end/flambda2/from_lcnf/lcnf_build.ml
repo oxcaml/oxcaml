@@ -55,6 +55,7 @@ let literal (t : G.t) (lit : L.lit) =
   match lit with
   | Nat n -> Option.map (G.tagged_int t) (int_of_string_opt n)
   | Str s -> Some (Simple.symbol (G.string_symbol t s))
+  | Bytes _ -> None
   | U8 n | U16 n | U32 n ->
     Some (Simple.const (Reg_width_const.naked_immediate (G.target_int t n)))
   | U64 n -> Some (Simple.const (Reg_width_const.naked_int64 n))

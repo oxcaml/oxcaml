@@ -235,6 +235,12 @@ and bind_value t env (binder : L.binder) (value : L.value) ~(body : E.t -> RE.t)
         (Calls.runtime_helper_call "lean_cstr_to_nat"
            [Simple.symbol (G.string_symbol t digits)])
         ~body:define
+    | None, Bytes contents ->
+      (* A new array each time, made from a string with the same bytes. *)
+      Calls.bind_call t env binder.hint
+        (Calls.runtime_helper_call "lean_string_to_utf8"
+           [Simple.symbol (G.string_symbol t contents)])
+        ~body:define
     | None, (Str _ | U8 _ | U16 _ | U32 _ | U64 _ | Usize_lit _) ->
       unsupported t env "literal")
   | Erased_value -> define (G.erased t)

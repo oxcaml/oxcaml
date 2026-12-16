@@ -83,6 +83,7 @@ type inductive =
 type lit =
   | Nat of string
   | Str of string
+  | Bytes of string  (** A byte array. *)
   | U8 of int
   | U16 of int
   | U32 of int

@@ -59,9 +59,9 @@ namespace LcnfExport
 def hexDigit (n : Nat) : Char :=
   if n < 10 then Char.ofNat (48 + n) else Char.ofNat (87 + n)
 
-def quote (s : String) : String := Id.run do
+def quoteBytes (bytes : ByteArray) : String := Id.run do
   let mut out := "\""
-  for b in s.toUTF8.data do
+  for b in bytes.data do
     if b == 34 then out := out ++ "\\\""
     else if b == 92 then out := out ++ "\\\\"
     else if b >= 32 && b < 127 then out := out.push (Char.ofNat b.toNat)
@@ -69,6 +69,8 @@ def quote (s : String) : String := Id.run do
       out := (out ++ "\\x").push (hexDigit (b.toNat / 16))
         |>.push (hexDigit (b.toNat % 16))
   return out ++ "\""
+
+def quote (s : String) : String := quoteBytes s.toUTF8
 
 /-- A name for people to read: a hint, not an identifier. -/
 def display (n : Name) : String := quote (n.toString (escape := false))
@@ -182,7 +184,7 @@ def lit : LitValue → String
   | .uint32 n => s!"(u32 {n})"
   | .uint64 n => s!"(u64 {n})"
   | .usize n => s!"(usize {n})"
-  | .byteArray _ => "(bytes)"
+  | .byteArray bytes => s!"(bytes {quoteBytes bytes})"
 
 def value : LetValue .impure → M String
   | .lit v => pure (lit v)
@@ -626,7 +628,7 @@ def exportModule (modName : Name) (out : System.FilePath) : ExportM (Array Name)
   let (roots, mliState) ← selectRoots modIdx
   let types : NameMap Root := roots.foldl (fun m root => m.insert root.decl root) {}
   let h ← IO.FS.Handle.mk out .write
-  h.putStrLn s!"(lcnf 5 {display modName})"
+  h.putStrLn s!"(lcnf 6 {display modName})"
   let initialisers ← initialisers modIdx
   let actions := initialisers.filterMap fun (n, isAction) => if isAction then some n else none
   -- Every declaration of the module is compiled, since other modules may

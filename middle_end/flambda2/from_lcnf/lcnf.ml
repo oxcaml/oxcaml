@@ -69,6 +69,7 @@ type inductive =
 type lit =
   | Nat of string
   | Str of string
+  | Bytes of string
   | U8 of int
   | U16 of int
   | U32 of int
@@ -404,7 +405,7 @@ let value = function
   | List (Atom "pap" :: f :: args) -> Pap (string f, List.map arg args)
   | List [Atom "box"; t; x] -> Box (ty t, int x)
   | List [Atom "unbox"; x] -> Unbox (int x)
-  | List [Atom "bytes"] -> Unsupported_value "byte array literal"
+  | List [Atom "bytes"; s] -> Lit (Bytes (string s))
   | List [Atom "unsupported"] -> Unsupported_value "unexpected LCNF value"
   | (Atom _ | String _ | List _) as sexp -> fail "bad value %a" print_sexp sexp
 
@@ -539,7 +540,7 @@ let read_items ~file ~module_name ~line_of items =
     missing = List.rev missing
   }
 
-let format_version = "5"
+let format_version = "6"
 
 let read_file file =
   report_errors ~file (fun () ->
