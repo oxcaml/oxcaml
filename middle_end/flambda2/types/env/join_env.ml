@@ -784,6 +784,8 @@ module Joined_envs : sig
 
   val keys : t -> Index.Set.t
 
+  val exists_in_all_joined_envs : t -> _ Index.Map.t -> bool
+
   val get_alias_then_canonical_simple_ignoring_name_mode_exn :
     t -> Type_in_one_joined_env.t Index.Map.t -> Simples_in_joined_envs.t
 
@@ -823,6 +825,9 @@ end = struct
       Misc.fatal_errorf "Join does not include environment %a" Index.print index
 
   let keys t = Index.Map.keys (envs_and_equations t)
+
+  let exists_in_all_joined_envs t m =
+    Index.Map.subset_domain (envs_and_equations t) m
 
   let get_canonical_simple_ignoring_name_mode typing_env simple =
     Simple_in_one_joined_env.create
@@ -1485,7 +1490,8 @@ let add_to_inverse_relations_if_valid_in_all_joined_envs t inverse_relations var
       (Variable.Map.singleton var
          (TG.Relation.Map.singleton relation (Name.Set.singleton scrutinee)))
 
-let recover_inverse_relations t inverse_relations name ty ~meet_expanded_head =
+let recover_inverse_relations ~exists_in_all_joined_envs t inverse_relations
+    name ty ~meet_expanded_head =
   (* We can only recover inverse relations if they are true in all the joined
      environments where the target variable exists.
 
@@ -1524,6 +1530,7 @@ let recover_inverse_relations t inverse_relations name ty ~meet_expanded_head =
      that an equivalent (up to aliases) equation is present in all the joined
      environments where [y] is defined: if the equation is valid in all the
      joined environments, then it is also valid in the target environment. *)
+  assert exists_in_all_joined_envs;
   match TG.descr ty with
   | Value (Ok (No_alias { is_null = Not_null; non_null = Ok head })) -> (
     match head with
@@ -1648,10 +1655,16 @@ let n_way_join_round ~(n_way_join_type : n_way_join_type) ~meet_expanded_head t
              processed): %a@.From join of types:@ %a@."
             TG.print ty (Index.Map.print TG.print)
             (types : Type_in_one_joined_env.t Index.Map.t :> TG.t Index.Map.t);
+        let exists_in_all_joined_envs =
+          Joined_envs.exists_in_all_joined_envs t.joined_envs types
+        in
         let ty, inverse_relations =
-          recover_inverse_relations t inverse_relations
-            (name :> Name.t)
-            ty ~meet_expanded_head
+          if exists_in_all_joined_envs
+          then
+            recover_inverse_relations t inverse_relations
+              (name :> Name.t)
+              ~exists_in_all_joined_envs ty ~meet_expanded_head
+          else ty, inverse_relations
         in
         let ty = Type_in_target_env.create ty in
         inverse_relations, add_equation_in_target_env t name ty)
