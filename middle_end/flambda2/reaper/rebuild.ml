@@ -2114,33 +2114,45 @@ and rebuild_function_params_and_body env res code_metadata
       code_id
   in
   let rebuild_body env =
-    let region_vars =
-      match (my_alloc_mode : Alloc_mode.For_applications.t) with
-      | Not_alloc_stack { alloc_region } -> [alloc_region]
-      | Maybe_alloc_stack { alloc_region; region; ghost_region } ->
-        [alloc_region; region; ghost_region]
-    in
-    let all_vars = region_vars @ Bound_parameters.vars params in
-    let all_vars =
-      if Code_metadata.is_my_closure_used code_metadata
-      then my_closure :: all_vars
-      else all_vars
-    in
-    match List.filter (is_dead_var env) all_vars with
-    | [] -> rebuild_expr env res body
-    | _ :: _ as dead_vars ->
-      let msg =
-        Format.asprintf
-          "Function is never called because of dead parameters: [%a]."
-          (Format.pp_print_list
-             ~pp_sep:(fun fmt () -> Format.fprintf fmt "; ")
-             Variable.print)
-          dead_vars
-      in
+    let[@local] dead msg =
       ( RE.from_expr
           ~expr:(Expr.create_invalid (Message msg))
           ~free_names:Name_occurrences.empty ~code_size:Code_size.invalid,
         res )
+    in
+    if not (is_code_id_used env code_id)
+    then
+      let msg =
+        Format.asprintf
+          "[Should not appear in output] Body of removed code with code_id %a"
+          Code_id.print code_id
+      in
+      dead msg
+    else
+      let region_vars =
+        match (my_alloc_mode : Alloc_mode.For_applications.t) with
+        | Not_alloc_stack { alloc_region } -> [alloc_region]
+        | Maybe_alloc_stack { alloc_region; region; ghost_region } ->
+          [alloc_region; region; ghost_region]
+      in
+      let all_vars = region_vars @ Bound_parameters.vars params in
+      let all_vars =
+        if Code_metadata.is_my_closure_used code_metadata
+        then my_closure :: all_vars
+        else all_vars
+      in
+      match List.filter (is_dead_var env) all_vars with
+      | [] -> rebuild_expr env res body
+      | _ :: _ as dead_vars ->
+        let msg =
+          Format.asprintf
+            "Function is never called because of dead parameters: [%a]."
+            (Format.pp_print_list
+               ~pp_sep:(fun fmt () -> Format.fprintf fmt "; ")
+               Variable.print)
+            dead_vars
+        in
+        dead msg
   in
   let update_size code_metadata (body : RE.t) =
     let cost_metrics = Cost_metrics.from_size body.code_size in

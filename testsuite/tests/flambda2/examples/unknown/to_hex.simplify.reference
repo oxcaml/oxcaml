@@ -34,7 +34,7 @@ let $invalid_arg_7 = closure invalid_arg_1_1 @invalid_arg &toplevel in
 let code loopify(never) size(21) newer_version_of(min_2)
       min_2_1 (x : val, y : val) my_closure &my_alloc_region my_depth : val =
   apply ccall &my_alloc_region
-    ($`*extern*`.caml_lessequal : val * val -> val) (x, y) -> k
+    ($`*extern*`.caml_lessequal : val? * val? -> val?) (x, y) -> k
     where k (Pccall) =
       let untagged = %untag_imm (Pccall) in
       switch untagged
@@ -45,7 +45,7 @@ let $min_9 = closure min_2_1 @min &toplevel in
 let code loopify(never) size(21) newer_version_of(max_3)
       max_3_1 (x : val, y : val) my_closure &my_alloc_region my_depth : val =
   apply ccall &my_alloc_region
-    ($`*extern*`.caml_greaterequal : val * val -> val) (x, y) -> k
+    ($`*extern*`.caml_greaterequal : val? * val? -> val?) (x, y) -> k
     where k (Pccall) =
       let untagged = %untag_imm (Pccall) in
       switch untagged
@@ -101,7 +101,7 @@ let code loopify(never) size(97) newer_version_of(to_hex_7)
     where k (prim : imm) =
       let cse_param = prim in
       (apply ccall &my_alloc_region
-         ($`*extern*`.caml_create_bytes : val -> val) (32) -> k
+         ($`*extern*`.caml_create_bytes : val? -> val?) (32) -> k
          where k (result) =
            (goto k (0L)
               where rec k (for_counter_naked : int64) =
@@ -169,14 +169,14 @@ let code loopify(never) size(97) newer_version_of(to_hex_7)
 in
 let $to_hex_15 = closure to_hex_7_1 @to_hex &toplevel in
 apply ccall &toplevel
-  ($`*extern*`.caml_register_named_value : val * val -> val)
+  ($`*extern*`.caml_register_named_value : val? * val? -> val?)
     ($immstring_1, $Pmakeblock_5)
     -> k1
   where k1 (param) =
     goto k
   where k =
     (apply ccall noalloc &toplevel
-       ($`*extern*`.caml_fresh_oo_id : val -> val) (0) -> k
+       ($`*extern*`.caml_fresh_oo_id : val? -> val?) (0) -> k
        where k (Pccall) =
          let $Exit_8 = Block immutable_unique 248 ($immstring_2, Pccall) in
          let $Pmakeblock_13 =

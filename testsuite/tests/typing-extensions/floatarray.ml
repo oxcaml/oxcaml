@@ -71,3 +71,19 @@ Warning 18 [not-principal]: this type-based array disambiguation is not
 
 val f : Float.Array.t -> unit = <fun>
 |}]
+
+type 'a t = 'a
+let f : 'a -> 'a t -> unit = fun _ _ -> ()
+let () = f ([||] : floatarray) [||];;
+[%%expect{|
+type 'a t = 'a
+val f : 'a -> 'a t -> unit = <fun>
+|}, Principal{|
+type 'a t = 'a
+val f : 'a -> 'a t -> unit = <fun>
+Line 3, characters 31-35:
+3 | let () = f ([||] : floatarray) [||];;
+                                   ^^^^
+Warning 18 [not-principal]: this type-based array disambiguation is not
+  principal.
+|}]

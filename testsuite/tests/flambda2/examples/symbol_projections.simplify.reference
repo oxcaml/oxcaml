@@ -6,7 +6,9 @@ let $immstring_0 = "FOO" in
  goto k2 push(k1)
    where k2 =
      (apply ccall &toplevel
-        ($`*extern*`.caml_sys_getenv : val -> val) ($immstring_0) -> k3 * k1
+        ($`*extern*`.caml_sys_getenv : val? -> val?)
+          ($immstring_0)
+          -> k3 * k1
         where k3 (param) =
           goto k2
         where k2 =
@@ -20,7 +22,9 @@ let $immstring_0 = "FOO" in
     let set_of_closures $f_1 = closure f_0_1 @f &toplevel with { foo = foo }
         end
     and code loopify(never) size(8) newer_version_of(f_0)
-          f_0_1 (x) my_closure &my_alloc_region my_depth : [ 0 of val * val ] =
+          f_0_1 (x)
+            my_closure &my_alloc_region my_depth
+            : [ 0 of val? * val ] =
       let Pmakeblock = %block.[`0`].my_alloc_region (x, $g_2) in
       goto ret (Pmakeblock)
     and set_of_closures
