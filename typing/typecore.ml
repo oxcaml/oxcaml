@@ -10418,7 +10418,8 @@ and type_ident env ?(recarg=Rejected) lid =
        | ((Prim_poly | Prim_mode_poly), _), Some mode ->
            let mode = Locality.disallow_left mode in
            register_allocation_mode mode
-       | _ -> ()
+       | ((Prim_poly | Prim_mode_poly), _), None
+       | ((Prim_local | Prim_global), _), _ -> ()
        end;
        let yielding =
          prim_params_yielding env ty ~arity:prim.prim_type_arity
