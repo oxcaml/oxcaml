@@ -38,3 +38,36 @@ type expression =
   | Sexp_primitive of Path.t
   | Sexp_constant of constant
   | Sexp_apply of expression * (arg_label * expression) list
+
+(* Traversals *)
+
+let rec map_paths ~value_path e =
+  match e with
+  | Sexp_var _ | Sexp_constant _ -> e
+  | Sexp_global path -> Sexp_global (value_path path)
+  | Sexp_primitive path -> Sexp_primitive (value_path path)
+  | Sexp_apply (funct, args) ->
+    Sexp_apply
+      ( map_paths ~value_path funct,
+        List.map (fun (lbl, e) -> lbl, map_paths ~value_path e) args )
+
+let rec rename_vars ~rename e =
+  match e with
+  | Sexp_var id -> Sexp_var (rename id)
+  | Sexp_global _ | Sexp_primitive _ | Sexp_constant _ -> e
+  | Sexp_apply (funct, args) ->
+    Sexp_apply
+      ( rename_vars ~rename funct,
+        List.map (fun (lbl, e) -> lbl, rename_vars ~rename e) args )
+
+type namespace = Value
+
+let rec paths_rev acc = function
+  | Sexp_var _ | Sexp_constant _ -> acc
+  | Sexp_global path | Sexp_primitive path -> (Value, path) :: acc
+  | Sexp_apply (funct, args) ->
+    List.fold_left
+      (fun acc (_, e) -> paths_rev acc e)
+      (paths_rev acc funct) args
+
+let paths e = List.rev (paths_rev [] e)
