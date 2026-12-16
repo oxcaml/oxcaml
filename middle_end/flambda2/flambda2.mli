@@ -24,9 +24,9 @@ val lambda_to_cmm :
   Lambda.program ->
   Cmm.phrase list
 
-(** Translate a file of Lean's LCNF code (see [Flambda2_from_lcnf.Lcnf]) to Cmm
-    using Flambda 2, for the current compilation unit. Also returns the format
-    of the unit's module block. *)
+(** Translate a file of Lean's LCNF code (see [Lcnf]) to Cmm using Flambda 2,
+    for the current compilation unit. Also returns the format of the unit's
+    module block. *)
 val lcnf_to_cmm :
   ppf_dump:Format.formatter ->
   prefixname:string ->

@@ -454,7 +454,7 @@ name that a Lean declaration of Lean's libraries is exported under
 declaration. To be kept in step with the runtime: the names common to
   grep -rho '@\[[^]]*export [a-zA-Z_0-9]*' Init Std Lean | sed 's/.*export //'
 (in the sources of Lean) and
-  grep -oh '^let \(rec \)\?\(lean_[a-z0-9_]*\)' lean_runtime/*.ml
+  grep -oh '^let \(rec \)\?\(lean_[a-z0-9_]*\)' lean/runtime/*.ml
 A name missing here only means that the Lean declaration is used. -/
 def runtimeExports : List String :=
   ["lean_decode_decimal_lit", "lean_int_trailing_zeros", "lean_nat_big_to_decimal",

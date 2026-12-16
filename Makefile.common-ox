@@ -104,7 +104,8 @@ endef
 
 
 .DEFAULT_GOAL := compiler
-.PHONY: boot-compiler boot-runtest compiler runtest runtest-llvmize runtest-dwarf runtest-sancov runtest-lean
+.PHONY: boot-compiler boot-runtest compiler runtest runtest-llvmize runtest-dwarf runtest-sancov
+.PHONY: runtest-lean
 
 boot_targets = \
   $(boot_ocamlc) \
@@ -176,13 +177,13 @@ runtest-sancov: compiler
 	$(dune) build @runtest-sancov $(ws_main)
 
 # Lean code compiled by OxCaml, compared with Lean itself. This needs the Lean
-# toolchain named in middle_end/flambda2/from_lcnf/lean-toolchain (LEAN is its
+# toolchain named in lean/tools/lean-toolchain (LEAN is its
 # executable) and, to run the compile tests and the benchmark programs of
 # Lean's repository as well, a checkout of it at that version (LEAN_SOURCES).
 LEAN ?= lean
 LEAN_SOURCES ?=
 LEAN_TESTS_DIR ?= _lean_tests
-lean_tests = middle_end/flambda2/from_lcnf/tests
+lean_tests = middle_end/flambda2/tests/lcnf
 runtest-lean: _install
 	LEAN='$(LEAN)' \
 	  OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \

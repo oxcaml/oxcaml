@@ -1,0 +1,11 @@
+; The exporter, which the driver runs with Lean on .lean files.
+
+(install
+ (enabled_if
+  (= %{context_name} main))
+ (files
+  (LcnfExport.lean as lean_export/LcnfExport.lean)
+  (LcnfInterface.lean as lean_export/LcnfInterface.lean)
+  (LICENSE as lean_export/LICENSE))
+ (section lib)
+ (package ocaml))

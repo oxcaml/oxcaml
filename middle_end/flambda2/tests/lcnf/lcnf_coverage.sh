@@ -70,7 +70,7 @@ echo 'include Lean_runtime' > coverage/lean_runtime_interface.ml
 $ocamlopt -i coverage/lean_runtime_interface.ml \
   > coverage/lean_runtime_interface.txt
 
-perl - coverage/lean_runtime_interface.txt "$here/../lcnf.ml" "$@" \
+perl - coverage/lean_runtime_interface.txt "$here/../../../../lean/lcnf/lcnf.ml" "$@" \
   <<'END_OF_PERL'
 use strict;
 use warnings;

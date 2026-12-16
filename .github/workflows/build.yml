@@ -470,7 +470,7 @@ jobs:
           curl -sSfL \
             https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
             | sh -s -- -y --default-toolchain \
-              "$(cat middle_end/flambda2/from_lcnf/lean-toolchain)"
+              "$(cat lean/tools/lean-toolchain)"
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
       # The compile tests and benchmark programs of Lean's repository, at the

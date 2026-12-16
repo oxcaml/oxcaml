@@ -1,0 +1,16 @@
+; The reader of the files that hold Lean's LCNF code, as the exporter of
+; lean/tools writes them.
+
+(library
+ (name lcnf)
+ (wrapped false)
+ (modules lcnf)
+ (instrumentation
+  (backend bisect_ppx))
+ (ocamlopt_flags
+  (:standard
+   (:include %{project_root}/ocamlopt_flags.sexp)
+   -O3
+   -open
+   Int_replace_polymorphic_compare))
+ (libraries ocamlfrontend))

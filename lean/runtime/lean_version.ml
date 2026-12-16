@@ -28,7 +28,7 @@
 
 (** The version of Lean that this runtime goes with.
 
-    It is the version named in [middle_end/flambda2/from_lcnf/lean-toolchain],
+    It is the version named in [lean/tools/lean-toolchain],
     whose libraries are compiled against this runtime and whose compiler
     interfaces the exporter uses. The values are those of that toolchain's
     [include/lean/version.h], which [lean --version] prints; they change

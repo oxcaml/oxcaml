@@ -31,7 +31,7 @@
 #
 # Usage: run.sh [WORK_DIR]
 #
-# Environment, as for ../tests/run.sh: OCAMLOPT (default: ocamlopt -I +unix
+# Environment, as for ../run.sh: OCAMLOPT (default: ocamlopt -I +unix
 # -I +lean_runtime), LEAN (default: lean) and LEAN_TEST_LIBS (default:
 # none).
 #

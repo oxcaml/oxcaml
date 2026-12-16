@@ -72,7 +72,7 @@ $ocamlopt -i coverage/lean_runtime_interface.ml \
 
 # The functions that the compiler calls of its own accord.
 helpers=$(sed -n 's/.*runtime_helper_call "\([a-z0-9_]*\)".*/\1/p' \
-  "$here"/../*.ml 2> /dev/null | sort -u | tr '\n' ' ')
+  "$here"/../../from_lcnf/*.ml 2> /dev/null | sort -u | tr '\n' ' ')
 
 perl - coverage/lean_runtime_interface.txt "$helpers" "$@" <<'END_OF_PERL'
 use strict;

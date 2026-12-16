@@ -1,10 +1,9 @@
-(include_subdirs unqualified)
+(include_subdirs no)
 
 (library
  (name flambda2_from_lcnf)
  (wrapped true)
  (modules
-  lcnf
   lcnf_names
   lcnf_types
   lcnf_ctor
@@ -50,6 +49,7 @@
    Int_replace_polymorphic_compare))
  (libraries
   ocamlfrontend
+  lcnf
   flambda2_algorithms
   flambda2_terms
   flambda2_bound_identifiers
@@ -62,15 +62,3 @@
   flambda2_simplify
   flambda2_simplify_shared
   flambda2_ui))
-
-; The exporter, which the driver runs with Lean on .lean files.
-
-(install
- (enabled_if
-  (= %{context_name} main))
- (files
-  (export/LcnfExport.lean as lean_export/LcnfExport.lean)
-  (export/LcnfInterface.lean as lean_export/LcnfInterface.lean)
-  (export/LICENSE as lean_export/LICENSE))
- (section lib)
- (package ocaml))

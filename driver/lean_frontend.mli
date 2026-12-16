@@ -29,11 +29,11 @@
 (** Compilation of Lean source files given to the driver.
 
     A file [Foo.lean] is elaborated by Lean, its code after Lean's own
-    compilation to LCNF is exported (see [middle_end/flambda2/from_lcnf]), and
-    the resulting interface and code are compiled as the unit [Foo]. The modules
-    of Lean's libraries that it uses are compiled in the same way, when they
-    have not been already, into the directory given by [-lean-dir], where an
-    archive of them is kept to link against. *)
+    compilation to LCNF is exported (see [lean/tools]), and the resulting
+    interface and code are compiled as the unit [Foo]. The modules of Lean's
+    libraries that it uses are compiled in the same way, when they have not been
+    already, into the directory given by [-lean-dir], where an archive of them
+    is kept to link against. *)
 
 val compile :
   interface:(source_file:string -> output_prefix:string -> unit) ->
