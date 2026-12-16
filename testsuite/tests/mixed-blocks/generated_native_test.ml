@@ -139,56 +139,56 @@ let check_reachable_words expected actual message =
 ;;
 
 (* Type declarations *)
-type t0 = { mutable float0 : float; mutable float_u1 : float# }
-type t1 = { float0 : float; mutable float_u1 : float# }
-type t2 = { float_u1 : float#; mutable float0 : float }
-type t3 = { float0 : float; float_u1 : float# }
-type t4 = { mutable float_u0 : float#; mutable float1 : float }
-type t5 = { float_u0 : float#; mutable float1 : float }
-type t6 = { float1 : float; mutable float_u0 : float# }
-type t7 = { float_u0 : float#; float1 : float }
-type t8 = { mutable float_u2 : float#; mutable float0 : float; mutable float_u1 : float# }
-type t9 = { float0 : float; mutable float_u1 : float#; mutable float_u2 : float# }
-type t10 = { float_u1 : float#; mutable float_u2 : float#; mutable float0 : float }
-type t11 = { mutable float_u2 : float#; float_u1 : float#; float0 : float }
-type t12 = { mutable int64x4_u0 : int64x4# }
-type t13 = { mutable str0 : string; mutable int64x4_u1 : int64x4# }
-type t14 = { int64x4_u0 : int64x4# }
-type t15 = { str0 : string; mutable int64x4_u1 : int64x4# }
-type t16 = { int64x4_u1 : int64x4#; mutable str0 : string }
-type t17 = { mutable int64x2_u0 : int64x2# }
-type t18 = { mutable int64x4_u1 : int64x4#; mutable float0 : float }
-type t19 = { int64x4_u1 : int64x4#; str0 : string }
-type t20 = { mutable int64x2_u1 : int64x2#; mutable str0 : string }
-type t21 = { int64x2_u0 : int64x2# }
-type t22 = { mutable int64x4_u1 : int64x4#; float0 : float }
-type t23 = { int64x4_u1 : int64x4#; mutable float0 : float }
-type t24 = { mutable int64x2_u1 : int64x2#; str0 : string }
-type t25 = { mutable str0 : string; int64x2_u1 : int64x2# }
-type t26 = { mutable int64x4_u2 : int64x4#; mutable str0 : string; mutable str1 : string }
-type t27 = { int64x4_u1 : int64x4#; float0 : float }
-type t28 = { mutable int64x2_u1 : int64x2#; mutable float0 : float }
-type t29 = { int64x2_u1 : int64x2#; str0 : string }
-type t30 = { mutable float_u1 : float#; mutable str0 : string }
-type t31 = { str0 : string; mutable int64x4_u2 : int64x4#; mutable str1 : string }
-type t32 = { mutable str1 : string; int64x4_u2 : int64x4#; mutable str0 : string }
-type t33 = { mutable int64x2_u1 : int64x2#; float0 : float }
-type t34 = { mutable float0 : float; int64x2_u1 : int64x2# }
-type t35 = { str0 : string; mutable float_u1 : float# }
-type t36 = { mutable str0 : string; float_u1 : float# }
-type t37 = { mutable float32_u0 : float32_u }
-type t38 = { mutable str1 : string; mutable float0 : float; mutable int64x4_u2 : int64x4# }
-type t39 = { int64x4_u2 : int64x4#; mutable str1 : string; str0 : string }
-type t40 = { mutable str0 : string; mutable str1 : string; mutable int64x2_u2 : int64x2# }
-type t41 = { int64x2_u1 : int64x2#; float0 : float }
-type t42 = { str0 : string; float_u1 : float# }
-type t43 = { mutable str0 : string; mutable float32_u1 : float32_u }
-type t44 = { float32_u0 : float32_u }
-type t45 = { float0 : float; mutable int64x4_u2 : int64x4#; mutable str1 : string }
-type t46 = { mutable str1 : string; int64x4_u2 : int64x4#; mutable float0 : float }
-type t47 = { mutable int64x2_u2 : int64x2#; mutable str1 : string; str0 : string }
-type t48 = { mutable str1 : string; mutable str0 : string; int64x2_u2 : int64x2# }
-type t49 = { mutable float32_u1 : float32_u; str0 : string }
+type t0 = { mutable int64x4_u0 : int64x4# }
+type t1 = { mutable str0 : string; mutable int64x4_u1 : int64x4# }
+type t2 = { int64x4_u0 : int64x4# }
+type t3 = { str0 : string; mutable int64x4_u1 : int64x4# }
+type t4 = { int64x4_u1 : int64x4#; mutable str0 : string }
+type t5 = { mutable int64x2_u0 : int64x2# }
+type t6 = { mutable float0 : float; mutable int64x4_u1 : int64x4# }
+type t7 = { str0 : string; int64x4_u1 : int64x4# }
+type t8 = { mutable str0 : string; mutable int64x2_u1 : int64x2# }
+type t9 = { int64x2_u0 : int64x2# }
+type t10 = { mutable int64x4_u1 : int64x4#; float0 : float }
+type t11 = { mutable float0 : float; int64x4_u1 : int64x4# }
+type t12 = { str0 : string; mutable int64x2_u1 : int64x2# }
+type t13 = { int64x2_u1 : int64x2#; mutable str0 : string }
+type t14 = { mutable float_u0 : float# }
+type t15 = { mutable str0 : string; mutable str1 : string; mutable int64x4_u2 : int64x4# }
+type t16 = { int64x4_u1 : int64x4#; float0 : float }
+type t17 = { mutable int64x2_u1 : int64x2#; mutable float0 : float }
+type t18 = { int64x2_u1 : int64x2#; str0 : string }
+type t19 = { mutable str0 : string; mutable float_u1 : float# }
+type t20 = { float_u0 : float# }
+type t21 = { mutable int64x4_u2 : int64x4#; mutable str1 : string; str0 : string }
+type t22 = { int64x4_u2 : int64x4#; mutable str0 : string; mutable str1 : string }
+type t23 = { mutable int64x2_u1 : int64x2#; float0 : float }
+type t24 = { int64x2_u1 : int64x2#; mutable float0 : float }
+type t25 = { mutable float_u1 : float#; str0 : string }
+type t26 = { float_u1 : float#; mutable str0 : string }
+type t27 = { mutable float32_u0 : float32_u }
+type t28 = { mutable int64x4_u2 : int64x4#; mutable str1 : string; mutable float0 : float }
+type t29 = { int64x4_u2 : int64x4#; str0 : string; mutable str1 : string }
+type t30 = { mutable int64x2_u2 : int64x2#; mutable str0 : string; mutable str1 : string }
+type t31 = { int64x2_u1 : int64x2#; float0 : float }
+type t32 = { mutable float_u1 : float#; mutable float0 : float }
+type t33 = { str0 : string; float_u1 : float# }
+type t34 = { mutable str0 : string; mutable float32_u1 : float32_u }
+type t35 = { float32_u0 : float32_u }
+type t36 = { mutable str1 : string; mutable int64x4_u2 : int64x4#; float0 : float }
+type t37 = { mutable float0 : float; mutable str1 : string; int64x4_u2 : int64x4# }
+type t38 = { str0 : string; mutable int64x2_u2 : int64x2#; mutable str1 : string }
+type t39 = { mutable str1 : string; mutable str0 : string; int64x2_u2 : int64x2# }
+type t40 = { mutable float_u1 : float#; float0 : float }
+type t41 = { mutable float0 : float; float_u1 : float# }
+type t42 = { mutable float32_u1 : float32_u; str0 : string }
+type t43 = { mutable str0 : string; float32_u1 : float32_u }
+type t44 = { mutable i32_0 : int32_u }
+type t45 = { mutable int64x4_u2 : int64x4#; mutable str1 : string; mutable imm0 : int }
+type t46 = { float0 : float; int64x4_u2 : int64x4#; mutable str1 : string }
+type t47 = { mutable str1 : string; mutable float0 : float; mutable int64x2_u2 : int64x2# }
+type t48 = { mutable str1 : string; int64x2_u2 : int64x2#; str0 : string }
+type t49 = { mutable str1 : string; mutable float_u2 : float#; mutable str0 : string }
 type t50 =
   | A of int64x4#
 type t51 =
@@ -204,7 +204,7 @@ type t54 =
   | A of { mutable int64x4_u0 : int64x4# }
   | B of int64x4#
 type t55 =
-  | A of string * int64x4#
+  | A of int64x4# * string
 type t56 =
   | A of int64x4#
   | B of { mutable int64x4_u0 : int64x4# }
@@ -244,10 +244,10 @@ type t66 =
   | C of int64x4#
   | D of int64x4#
 type t67 =
-  | A of string * int64x4#
+  | A of int64x4# * string
   | B of { mutable int64x4_u0 : int64x4# }
 type t68 =
-  | A of { mutable int64x4_u1 : int64x4#; mutable str0 : string }
+  | A of { mutable str0 : string; mutable int64x4_u1 : int64x4# }
   | B of int64x4#
   | C of int64x4#
 type t69 =
@@ -257,7 +257,7 @@ type t70 =
   | A of { int64x4_u0 : int64x4# }
 type t71 =
   | A of int64x4#
-  | B of int64x4# * string
+  | B of string * int64x4#
 type t72 =
   | A of { mutable int64x4_u0 : int64x4# }
   | B of { mutable int64x4_u0 : int64x4# }
@@ -268,7 +268,7 @@ type t73 =
   | C of int64x4#
   | D of int64x4#
 type t74 =
-  | A of { mutable str0 : string; mutable int64x4_u1 : int64x4# }
+  | A of { mutable int64x4_u1 : int64x4#; mutable str0 : string }
   | B of { mutable int64x4_u0 : int64x4# }
 type t75 =
   | A of int64x2#
@@ -285,13 +285,13 @@ type t78 =
   | C of { mutable int64x4_u0 : int64x4# }
 type t79 =
   | A of { mutable int64x4_u0 : int64x4# }
-  | B of int64x4# * string
+  | B of string * int64x4#
 type t80 =
   | A of int64x4# * string
   | B of { mutable int64x4_u0 : int64x4# }
   | C of int64x4#
 type t81 =
-  | A of { mutable str0 : string; mutable int64x4_u1 : int64x4# }
+  | A of { mutable int64x4_u1 : int64x4#; mutable str0 : string }
   | B of int64x4#
   | C of int64x4#
   | D of int64x4#
@@ -303,10 +303,10 @@ type t83 =
   | B of int64x4#
   | C of int64x4#
 type t84 =
-  | A of float * int64x4#
+  | A of int64x4# * float
   | B of int64x4#
 type t85 =
-  | A of { mutable int64x4_u1 : int64x4#; str0 : string }
+  | A of { str0 : string; mutable int64x4_u1 : int64x4# }
 type t86 =
   | A of int64x4#
   | B of { mutable int64x4_u0 : int64x4# }
@@ -320,7 +320,7 @@ type t88 =
   | A of string * int64x4#
   | B of int64x4# * string
 type t89 =
-  | A of { mutable int64x4_u1 : int64x4#; mutable str0 : string }
+  | A of { mutable str0 : string; mutable int64x4_u1 : int64x4# }
   | B of { mutable int64x4_u0 : int64x4# }
   | C of int64x4#
 type t90 =
@@ -336,13 +336,13 @@ type t92 =
   | B of int64x4#
   | C of int64x4#
 type t93 =
-  | A of { str0 : string; mutable int64x4_u1 : int64x4# }
+  | A of { mutable int64x4_u1 : int64x4#; str0 : string }
   | B of int64x4#
 type t94 =
-  | A of string * int64x2#
+  | A of int64x2# * string
 type t95 =
   | A of int64x4#
-  | B of int64x4# * string
+  | B of string * int64x4#
   | C of int64x4#
 type t96 =
   | A of { mutable int64x4_u0 : int64x4# }
@@ -350,122 +350,122 @@ type t96 =
   | C of int64x4#
   | D of int64x4#
 type t97 =
-  | A of int64x4# * string
+  | A of string * int64x4#
   | B of int64x4#
   | C of { mutable int64x4_u0 : int64x4# }
 type t98 =
-  | A of { mutable str0 : string; mutable int64x4_u1 : int64x4# }
+  | A of { mutable int64x4_u1 : int64x4#; mutable str0 : string }
   | B of int64x4# * string
 type t99 =
   | A of int64x2#
   | B of { mutable int64x4_u0 : int64x4# }
   | C of int64x4#
-type t100 = int64x4_u0:int64x4# * str1:string
-type t101 = int64x4# * float1:float
-type t102 = int64x2# * str1:string
+type t100 = string * int64x4_u1:int64x4#
+type t101 = int64x4_u0:int64x4# * float
+type t102 = int64x2_u0:int64x2# * string
 type t103 = int64x4# * string * string
-type t104 = float0:float * int64x2_u1:int64x2#
-type t105 = string * float_u1:float#
-type t106 = int64x4# * float1:float * string
-type t107 = int64x2_u0:int64x2# * string * string
-type t108 = float# * float1:float
-type t109 = float32_u * string
-type t110 = str0:string * int * int64x4_u2:int64x4#
-type t111 = int64x2_u0:int64x2# * float1:float * string
-type t112 = string * string * float#
-type t113 = float32_u0:float32_u * float1:float
-type t114 = i32_0:int32_u * str1:string
-type t115 = str0:string * int64x4_u1:int64x4# * float
-type t116 = str0:string * int * int64x2_u2:int64x2#
-type t117 = float0:float * float_u1:float# * str2:string
-type t118 = str0:string * float32_u1:float32_u * string
-type t119 = int32_u * float
-type t120 = int64_u * str1:string
-type t121 = int64x4# * float * float
-type t122 = float * int64x2# * str2:string
-type t123 = float# * str1:string * imm2:int
-type t124 = string * float32_u * float2:float
-type t125 = i32_0:int32_u * str1:string * str2:string
+type t104 = float * int64x2_u1:int64x2#
+type t105 = float_u0:float# * str1:string
+type t106 = int64x4# * str1:string * float
+type t107 = int64x2# * string * str2:string
+type t108 = float * float_u1:float#
+type t109 = str0:string * float32_u
+type t110 = string * imm1:int * int64x4_u2:int64x4#
+type t111 = int64x2_u0:int64x2# * string * float2:float
+type t112 = float# * string * string
+type t113 = float32_u * float1:float
+type t114 = i32_0:int32_u * string
+type t115 = str0:string * int64x4_u1:int64x4# * float2:float
+type t116 = string * int64x2_u1:int64x2# * imm2:int
+type t117 = float0:float * float# * str2:string
+type t118 = string * string * float32_u2:float32_u
+type t119 = float * int32_u
+type t120 = string * int64_u
+type t121 = int64x4_u0:int64x4# * float * float
+type t122 = int64x2_u0:int64x2# * float * string
+type t123 = float_u0:float# * str1:string * int
+type t124 = string * float32_u * float
+type t125 = str0:string * i32_1:int32_u * str2:string
 type t126 = i64_0:int64_u * float1:float
-type t127 = string * nativeint_u
-type t128 = int64x4_u0:int64x4# * int64x4_u1:int64x4#
-type t129 = int64x4# * float * int
-type t130 = int64x2# * float * float2:float
-type t131 = float * float# * string
-type t132 = str0:string * float32_u * int
-type t133 = float * string * int32_u
-type t134 = string * str1:string * i64_2:int64_u
-type t135 = float * nativeint_u
-type t136 = int64x4_u0:int64x4# * int64x4# * str2:string
-type t137 = int64x4# * int64x2_u1:int64x2#
-type t138 = str0:string * str1:string * int64x4# * string
-type t139 = int * int64x2_u1:int64x2# * float2:float
-type t140 = float0:float * float * float#
-type t141 = str0:string * float1:float * float32_u
-type t142 = imm0:int * i32_1:int32_u * str2:string
-type t143 = str0:string * i64_1:int64_u * float
-type t144 = str0:string * str1:string * nativeint_u
-type t145 = int64x4_u0:int64x4# * float * int64x4#
-type t146 = int64x4# * int64x2_u1:int64x2# * str2:string
-type t147 = float# * int64x4#
-type t148 = str0:string * int64x4_u1:int64x4# * float2:float * string
-type t149 = string * str1:string * int64x2_u2:int64x2# * str3:string
+type t127 = str0:string * n1:nativeint_u
+type t128 = int64x4# * int64x4_u1:int64x4#
+type t129 = int64x4# * int * float
+type t130 = float * float1:float * int64x2#
+type t131 = float# * float * string
+type t132 = float32_u0:float32_u * imm1:int * str2:string
+type t133 = string * float * int32_u
+type t134 = int64_u * string * string
+type t135 = n0:nativeint_u * float
+type t136 = int64x4# * str1:string * int64x4_u2:int64x4#
+type t137 = int64x4_u0:int64x4# * int64x2_u1:int64x2#
+type t138 = string * str1:string * int64x4_u2:int64x4# * str3:string
+type t139 = int64x2_u0:int64x2# * imm1:int * float
+type t140 = float * float# * float2:float
+type t141 = float32_u0:float32_u * float1:float * str2:string
+type t142 = str0:string * imm1:int * i32_2:int32_u
+type t143 = string * int64_u * float2:float
+type t144 = str0:string * string * n2:nativeint_u
+type t145 = int64x4# * int64x4# * float2:float
+type t146 = int64x2_u0:int64x2# * int64x4# * string
+type t147 = int64x4_u0:int64x4# * float_u1:float#
+type t148 = float * str1:string * str2:string * int64x4_u3:int64x4#
+type t149 = string * string * string * int64x2_u3:int64x2#
 
 external opaque_ignore : ('a [@local_opt]) -> unit = "%opaque"
 
 let[@opaque] run () =
 (* Let declarations *)
 print_endline "Creating values";
-let t0 : t0 = { float0 = create_float (); float_u1 = create_float_u () } in
-let t1 : t1 = { float0 = create_float (); float_u1 = create_float_u () } in
-let t2 : t2 = { float_u1 = create_float_u (); float0 = create_float () } in
-let t3 : t3 = { float0 = create_float (); float_u1 = create_float_u () } in
-let t4 : t4 = { float_u0 = create_float_u (); float1 = create_float () } in
-let t5 : t5 = { float_u0 = create_float_u (); float1 = create_float () } in
-let t6 : t6 = { float1 = create_float (); float_u0 = create_float_u () } in
-let t7 : t7 = { float_u0 = create_float_u (); float1 = create_float () } in
-let t8 : t8 = { float_u2 = create_float_u (); float0 = create_float (); float_u1 = create_float_u () } in
-let t9 : t9 = { float0 = create_float (); float_u1 = create_float_u (); float_u2 = create_float_u () } in
-let t10 : t10 = { float_u1 = create_float_u (); float_u2 = create_float_u (); float0 = create_float () } in
-let t11 : t11 = { float_u2 = create_float_u (); float_u1 = create_float_u (); float0 = create_float () } in
-let t12 : t12 = { int64x4_u0 = create_int64x4 () } in
-let t13 : t13 = { str0 = create_string (); int64x4_u1 = create_int64x4 () } in
-let t14 : t14 = { int64x4_u0 = create_int64x4 () } in
-let t15 : t15 = { str0 = create_string (); int64x4_u1 = create_int64x4 () } in
-let t16 : t16 = { int64x4_u1 = create_int64x4 (); str0 = create_string () } in
-let t17 : t17 = { int64x2_u0 = create_int64x2 () } in
-let t18 : t18 = { int64x4_u1 = create_int64x4 (); float0 = create_float () } in
-let t19 : t19 = { int64x4_u1 = create_int64x4 (); str0 = create_string () } in
-let t20 : t20 = { int64x2_u1 = create_int64x2 (); str0 = create_string () } in
-let t21 : t21 = { int64x2_u0 = create_int64x2 () } in
-let t22 : t22 = { int64x4_u1 = create_int64x4 (); float0 = create_float () } in
-let t23 : t23 = { int64x4_u1 = create_int64x4 (); float0 = create_float () } in
-let t24 : t24 = { int64x2_u1 = create_int64x2 (); str0 = create_string () } in
-let t25 : t25 = { str0 = create_string (); int64x2_u1 = create_int64x2 () } in
-let t26 : t26 = { int64x4_u2 = create_int64x4 (); str0 = create_string (); str1 = create_string () } in
-let t27 : t27 = { int64x4_u1 = create_int64x4 (); float0 = create_float () } in
-let t28 : t28 = { int64x2_u1 = create_int64x2 (); float0 = create_float () } in
-let t29 : t29 = { int64x2_u1 = create_int64x2 (); str0 = create_string () } in
-let t30 : t30 = { float_u1 = create_float_u (); str0 = create_string () } in
-let t31 : t31 = { str0 = create_string (); int64x4_u2 = create_int64x4 (); str1 = create_string () } in
-let t32 : t32 = { str1 = create_string (); int64x4_u2 = create_int64x4 (); str0 = create_string () } in
-let t33 : t33 = { int64x2_u1 = create_int64x2 (); float0 = create_float () } in
-let t34 : t34 = { float0 = create_float (); int64x2_u1 = create_int64x2 () } in
-let t35 : t35 = { str0 = create_string (); float_u1 = create_float_u () } in
-let t36 : t36 = { str0 = create_string (); float_u1 = create_float_u () } in
-let t37 : t37 = { float32_u0 = create_float32_u () } in
-let t38 : t38 = { str1 = create_string (); float0 = create_float (); int64x4_u2 = create_int64x4 () } in
-let t39 : t39 = { int64x4_u2 = create_int64x4 (); str1 = create_string (); str0 = create_string () } in
-let t40 : t40 = { str0 = create_string (); str1 = create_string (); int64x2_u2 = create_int64x2 () } in
-let t41 : t41 = { int64x2_u1 = create_int64x2 (); float0 = create_float () } in
-let t42 : t42 = { str0 = create_string (); float_u1 = create_float_u () } in
+let t0 : t0 = { int64x4_u0 = create_int64x4 () } in
+let t1 : t1 = { str0 = create_string (); int64x4_u1 = create_int64x4 () } in
+let t2 : t2 = { int64x4_u0 = create_int64x4 () } in
+let t3 : t3 = { str0 = create_string (); int64x4_u1 = create_int64x4 () } in
+let t4 : t4 = { int64x4_u1 = create_int64x4 (); str0 = create_string () } in
+let t5 : t5 = { int64x2_u0 = create_int64x2 () } in
+let t6 : t6 = { float0 = create_float (); int64x4_u1 = create_int64x4 () } in
+let t7 : t7 = { str0 = create_string (); int64x4_u1 = create_int64x4 () } in
+let t8 : t8 = { str0 = create_string (); int64x2_u1 = create_int64x2 () } in
+let t9 : t9 = { int64x2_u0 = create_int64x2 () } in
+let t10 : t10 = { int64x4_u1 = create_int64x4 (); float0 = create_float () } in
+let t11 : t11 = { float0 = create_float (); int64x4_u1 = create_int64x4 () } in
+let t12 : t12 = { str0 = create_string (); int64x2_u1 = create_int64x2 () } in
+let t13 : t13 = { int64x2_u1 = create_int64x2 (); str0 = create_string () } in
+let t14 : t14 = { float_u0 = create_float_u () } in
+let t15 : t15 = { str0 = create_string (); str1 = create_string (); int64x4_u2 = create_int64x4 () } in
+let t16 : t16 = { int64x4_u1 = create_int64x4 (); float0 = create_float () } in
+let t17 : t17 = { int64x2_u1 = create_int64x2 (); float0 = create_float () } in
+let t18 : t18 = { int64x2_u1 = create_int64x2 (); str0 = create_string () } in
+let t19 : t19 = { str0 = create_string (); float_u1 = create_float_u () } in
+let t20 : t20 = { float_u0 = create_float_u () } in
+let t21 : t21 = { int64x4_u2 = create_int64x4 (); str1 = create_string (); str0 = create_string () } in
+let t22 : t22 = { int64x4_u2 = create_int64x4 (); str0 = create_string (); str1 = create_string () } in
+let t23 : t23 = { int64x2_u1 = create_int64x2 (); float0 = create_float () } in
+let t24 : t24 = { int64x2_u1 = create_int64x2 (); float0 = create_float () } in
+let t25 : t25 = { float_u1 = create_float_u (); str0 = create_string () } in
+let t26 : t26 = { float_u1 = create_float_u (); str0 = create_string () } in
+let t27 : t27 = { float32_u0 = create_float32_u () } in
+let t28 : t28 = { int64x4_u2 = create_int64x4 (); str1 = create_string (); float0 = create_float () } in
+let t29 : t29 = { int64x4_u2 = create_int64x4 (); str0 = create_string (); str1 = create_string () } in
+let t30 : t30 = { int64x2_u2 = create_int64x2 (); str0 = create_string (); str1 = create_string () } in
+let t31 : t31 = { int64x2_u1 = create_int64x2 (); float0 = create_float () } in
+let t32 : t32 = { float_u1 = create_float_u (); float0 = create_float () } in
+let t33 : t33 = { str0 = create_string (); float_u1 = create_float_u () } in
+let t34 : t34 = { str0 = create_string (); float32_u1 = create_float32_u () } in
+let t35 : t35 = { float32_u0 = create_float32_u () } in
+let t36 : t36 = { str1 = create_string (); int64x4_u2 = create_int64x4 (); float0 = create_float () } in
+let t37 : t37 = { float0 = create_float (); str1 = create_string (); int64x4_u2 = create_int64x4 () } in
+let t38 : t38 = { str0 = create_string (); int64x2_u2 = create_int64x2 (); str1 = create_string () } in
+let t39 : t39 = { str1 = create_string (); str0 = create_string (); int64x2_u2 = create_int64x2 () } in
+let t40 : t40 = { float_u1 = create_float_u (); float0 = create_float () } in
+let t41 : t41 = { float0 = create_float (); float_u1 = create_float_u () } in
+let t42 : t42 = { float32_u1 = create_float32_u (); str0 = create_string () } in
 let t43 : t43 = { str0 = create_string (); float32_u1 = create_float32_u () } in
-let t44 : t44 = { float32_u0 = create_float32_u () } in
-let t45 : t45 = { float0 = create_float (); int64x4_u2 = create_int64x4 (); str1 = create_string () } in
-let t46 : t46 = { str1 = create_string (); int64x4_u2 = create_int64x4 (); float0 = create_float () } in
-let t47 : t47 = { int64x2_u2 = create_int64x2 (); str1 = create_string (); str0 = create_string () } in
-let t48 : t48 = { str1 = create_string (); str0 = create_string (); int64x2_u2 = create_int64x2 () } in
-let t49 : t49 = { float32_u1 = create_float32_u (); str0 = create_string () } in
+let t44 : t44 = { i32_0 = create_int32_u () } in
+let t45 : t45 = { int64x4_u2 = create_int64x4 (); str1 = create_string (); imm0 = create_int () } in
+let t46 : t46 = { float0 = create_float (); int64x4_u2 = create_int64x4 (); str1 = create_string () } in
+let t47 : t47 = { str1 = create_string (); float0 = create_float (); int64x2_u2 = create_int64x2 () } in
+let t48 : t48 = { str1 = create_string (); int64x2_u2 = create_int64x2 (); str0 = create_string () } in
+let t49 : t49 = { str1 = create_string (); float_u2 = create_float_u (); str0 = create_string () } in
 let t50_A : t50 = (A (create_int64x4 ())) in
 let t51_A : t51 = (A (create_int64x4 ())) in
 let t51_B : t51 = (B (create_int64x4 ())) in
@@ -475,7 +475,7 @@ let t53_B : t53 = (B (create_int64x4 ())) in
 let t53_C : t53 = (C (create_int64x4 ())) in
 let t54_A : t54 = (A { int64x4_u0 = create_int64x4 () }) in
 let t54_B : t54 = (B (create_int64x4 ())) in
-let t55_A : t55 = (A (create_string (), create_int64x4 ())) in
+let t55_A : t55 = (A (create_int64x4 (), create_string ())) in
 let t56_A : t56 = (A (create_int64x4 ())) in
 let t56_B : t56 = (B { int64x4_u0 = create_int64x4 () }) in
 let t57_A : t57 = (A { int64x4_u0 = create_int64x4 () }) in
@@ -503,16 +503,16 @@ let t66_A : t66 = (A { int64x4_u0 = create_int64x4 () }) in
 let t66_B : t66 = (B (create_int64x4 ())) in
 let t66_C : t66 = (C (create_int64x4 ())) in
 let t66_D : t66 = (D (create_int64x4 ())) in
-let t67_A : t67 = (A (create_string (), create_int64x4 ())) in
+let t67_A : t67 = (A (create_int64x4 (), create_string ())) in
 let t67_B : t67 = (B { int64x4_u0 = create_int64x4 () }) in
-let t68_A : t68 = (A { int64x4_u1 = create_int64x4 (); str0 = create_string () }) in
+let t68_A : t68 = (A { str0 = create_string (); int64x4_u1 = create_int64x4 () }) in
 let t68_B : t68 = (B (create_int64x4 ())) in
 let t68_C : t68 = (C (create_int64x4 ())) in
 let t69_A : t69 = (A (create_int64x2 ())) in
 let t69_B : t69 = (B (create_int64x4 ())) in
 let t70_A : t70 = (A { int64x4_u0 = create_int64x4 () }) in
 let t71_A : t71 = (A (create_int64x4 ())) in
-let t71_B : t71 = (B (create_int64x4 (), create_string ())) in
+let t71_B : t71 = (B (create_string (), create_int64x4 ())) in
 let t72_A : t72 = (A { int64x4_u0 = create_int64x4 () }) in
 let t72_B : t72 = (B { int64x4_u0 = create_int64x4 () }) in
 let t72_C : t72 = (C (create_int64x4 ())) in
@@ -520,7 +520,7 @@ let t73_A : t73 = (A (create_int64x4 (), create_string ())) in
 let t73_B : t73 = (B (create_int64x4 ())) in
 let t73_C : t73 = (C (create_int64x4 ())) in
 let t73_D : t73 = (D (create_int64x4 ())) in
-let t74_A : t74 = (A { str0 = create_string (); int64x4_u1 = create_int64x4 () }) in
+let t74_A : t74 = (A { int64x4_u1 = create_int64x4 (); str0 = create_string () }) in
 let t74_B : t74 = (B { int64x4_u0 = create_int64x4 () }) in
 let t75_A : t75 = (A (create_int64x2 ())) in
 let t75_B : t75 = (B (create_int64x4 ())) in
@@ -532,11 +532,11 @@ let t78_A : t78 = (A (create_int64x4 ())) in
 let t78_B : t78 = (B (create_int64x4 ())) in
 let t78_C : t78 = (C { int64x4_u0 = create_int64x4 () }) in
 let t79_A : t79 = (A { int64x4_u0 = create_int64x4 () }) in
-let t79_B : t79 = (B (create_int64x4 (), create_string ())) in
+let t79_B : t79 = (B (create_string (), create_int64x4 ())) in
 let t80_A : t80 = (A (create_int64x4 (), create_string ())) in
 let t80_B : t80 = (B { int64x4_u0 = create_int64x4 () }) in
 let t80_C : t80 = (C (create_int64x4 ())) in
-let t81_A : t81 = (A { str0 = create_string (); int64x4_u1 = create_int64x4 () }) in
+let t81_A : t81 = (A { int64x4_u1 = create_int64x4 (); str0 = create_string () }) in
 let t81_B : t81 = (B (create_int64x4 ())) in
 let t81_C : t81 = (C (create_int64x4 ())) in
 let t81_D : t81 = (D (create_int64x4 ())) in
@@ -545,9 +545,9 @@ let t82_B : t82 = (B { int64x4_u0 = create_int64x4 () }) in
 let t83_A : t83 = (A { int64x4_u0 = create_int64x4 () }) in
 let t83_B : t83 = (B (create_int64x4 ())) in
 let t83_C : t83 = (C (create_int64x4 ())) in
-let t84_A : t84 = (A (create_float (), create_int64x4 ())) in
+let t84_A : t84 = (A (create_int64x4 (), create_float ())) in
 let t84_B : t84 = (B (create_int64x4 ())) in
-let t85_A : t85 = (A { int64x4_u1 = create_int64x4 (); str0 = create_string () }) in
+let t85_A : t85 = (A { str0 = create_string (); int64x4_u1 = create_int64x4 () }) in
 let t86_A : t86 = (A (create_int64x4 ())) in
 let t86_B : t86 = (B { int64x4_u0 = create_int64x4 () }) in
 let t86_C : t86 = (C (create_int64x4 ())) in
@@ -557,7 +557,7 @@ let t87_B : t87 = (B (create_int64x4 ())) in
 let t87_C : t87 = (C { int64x4_u0 = create_int64x4 () }) in
 let t88_A : t88 = (A (create_string (), create_int64x4 ())) in
 let t88_B : t88 = (B (create_int64x4 (), create_string ())) in
-let t89_A : t89 = (A { int64x4_u1 = create_int64x4 (); str0 = create_string () }) in
+let t89_A : t89 = (A { str0 = create_string (); int64x4_u1 = create_int64x4 () }) in
 let t89_B : t89 = (B { int64x4_u0 = create_int64x4 () }) in
 let t89_C : t89 = (C (create_int64x4 ())) in
 let t90_A : t90 = (A (create_int64x2 ())) in
@@ -569,129 +569,129 @@ let t91_B : t91 = (B { int64x4_u0 = create_int64x4 () }) in
 let t92_A : t92 = (A (create_int64x4 (), create_float ())) in
 let t92_B : t92 = (B (create_int64x4 ())) in
 let t92_C : t92 = (C (create_int64x4 ())) in
-let t93_A : t93 = (A { str0 = create_string (); int64x4_u1 = create_int64x4 () }) in
+let t93_A : t93 = (A { int64x4_u1 = create_int64x4 (); str0 = create_string () }) in
 let t93_B : t93 = (B (create_int64x4 ())) in
-let t94_A : t94 = (A (create_string (), create_int64x2 ())) in
+let t94_A : t94 = (A (create_int64x2 (), create_string ())) in
 let t95_A : t95 = (A (create_int64x4 ())) in
-let t95_B : t95 = (B (create_int64x4 (), create_string ())) in
+let t95_B : t95 = (B (create_string (), create_int64x4 ())) in
 let t95_C : t95 = (C (create_int64x4 ())) in
 let t96_A : t96 = (A { int64x4_u0 = create_int64x4 () }) in
 let t96_B : t96 = (B { int64x4_u0 = create_int64x4 () }) in
 let t96_C : t96 = (C (create_int64x4 ())) in
 let t96_D : t96 = (D (create_int64x4 ())) in
-let t97_A : t97 = (A (create_int64x4 (), create_string ())) in
+let t97_A : t97 = (A (create_string (), create_int64x4 ())) in
 let t97_B : t97 = (B (create_int64x4 ())) in
 let t97_C : t97 = (C { int64x4_u0 = create_int64x4 () }) in
-let t98_A : t98 = (A { str0 = create_string (); int64x4_u1 = create_int64x4 () }) in
+let t98_A : t98 = (A { int64x4_u1 = create_int64x4 (); str0 = create_string () }) in
 let t98_B : t98 = (B (create_int64x4 (), create_string ())) in
 let t99_A : t99 = (A (create_int64x2 ())) in
 let t99_B : t99 = (B { int64x4_u0 = create_int64x4 () }) in
 let t99_C : t99 = (C (create_int64x4 ())) in
-let t100 : t100 = (~int64x4_u0:(create_int64x4 ()), ~str1:(create_string ())) in
-let t101 : t101 = (create_int64x4 (), ~float1:(create_float ())) in
-let t102 : t102 = (create_int64x2 (), ~str1:(create_string ())) in
+let t100 : t100 = (create_string (), ~int64x4_u1:(create_int64x4 ())) in
+let t101 : t101 = (~int64x4_u0:(create_int64x4 ()), create_float ()) in
+let t102 : t102 = (~int64x2_u0:(create_int64x2 ()), create_string ()) in
 let t103 : t103 = (create_int64x4 (), create_string (), create_string ()) in
-let t104 : t104 = (~float0:(create_float ()), ~int64x2_u1:(create_int64x2 ())) in
-let t105 : t105 = (create_string (), ~float_u1:(create_float_u ())) in
-let t106 : t106 = (create_int64x4 (), ~float1:(create_float ()), create_string ()) in
-let t107 : t107 = (~int64x2_u0:(create_int64x2 ()), create_string (), create_string ()) in
-let t108 : t108 = (create_float_u (), ~float1:(create_float ())) in
-let t109 : t109 = (create_float32_u (), create_string ()) in
-let t110 : t110 = (~str0:(create_string ()), create_int (), ~int64x4_u2:(create_int64x4 ())) in
-let t111 : t111 = (~int64x2_u0:(create_int64x2 ()), ~float1:(create_float ()), create_string ()) in
-let t112 : t112 = (create_string (), create_string (), create_float_u ()) in
-let t113 : t113 = (~float32_u0:(create_float32_u ()), ~float1:(create_float ())) in
-let t114 : t114 = (~i32_0:(create_int32_u ()), ~str1:(create_string ())) in
-let t115 : t115 = (~str0:(create_string ()), ~int64x4_u1:(create_int64x4 ()), create_float ()) in
-let t116 : t116 = (~str0:(create_string ()), create_int (), ~int64x2_u2:(create_int64x2 ())) in
-let t117 : t117 = (~float0:(create_float ()), ~float_u1:(create_float_u ()), ~str2:(create_string ())) in
-let t118 : t118 = (~str0:(create_string ()), ~float32_u1:(create_float32_u ()), create_string ()) in
-let t119 : t119 = (create_int32_u (), create_float ()) in
-let t120 : t120 = (create_int64_u (), ~str1:(create_string ())) in
-let t121 : t121 = (create_int64x4 (), create_float (), create_float ()) in
-let t122 : t122 = (create_float (), create_int64x2 (), ~str2:(create_string ())) in
-let t123 : t123 = (create_float_u (), ~str1:(create_string ()), ~imm2:(create_int ())) in
-let t124 : t124 = (create_string (), create_float32_u (), ~float2:(create_float ())) in
-let t125 : t125 = (~i32_0:(create_int32_u ()), ~str1:(create_string ()), ~str2:(create_string ())) in
+let t104 : t104 = (create_float (), ~int64x2_u1:(create_int64x2 ())) in
+let t105 : t105 = (~float_u0:(create_float_u ()), ~str1:(create_string ())) in
+let t106 : t106 = (create_int64x4 (), ~str1:(create_string ()), create_float ()) in
+let t107 : t107 = (create_int64x2 (), create_string (), ~str2:(create_string ())) in
+let t108 : t108 = (create_float (), ~float_u1:(create_float_u ())) in
+let t109 : t109 = (~str0:(create_string ()), create_float32_u ()) in
+let t110 : t110 = (create_string (), ~imm1:(create_int ()), ~int64x4_u2:(create_int64x4 ())) in
+let t111 : t111 = (~int64x2_u0:(create_int64x2 ()), create_string (), ~float2:(create_float ())) in
+let t112 : t112 = (create_float_u (), create_string (), create_string ()) in
+let t113 : t113 = (create_float32_u (), ~float1:(create_float ())) in
+let t114 : t114 = (~i32_0:(create_int32_u ()), create_string ()) in
+let t115 : t115 = (~str0:(create_string ()), ~int64x4_u1:(create_int64x4 ()), ~float2:(create_float ())) in
+let t116 : t116 = (create_string (), ~int64x2_u1:(create_int64x2 ()), ~imm2:(create_int ())) in
+let t117 : t117 = (~float0:(create_float ()), create_float_u (), ~str2:(create_string ())) in
+let t118 : t118 = (create_string (), create_string (), ~float32_u2:(create_float32_u ())) in
+let t119 : t119 = (create_float (), create_int32_u ()) in
+let t120 : t120 = (create_string (), create_int64_u ()) in
+let t121 : t121 = (~int64x4_u0:(create_int64x4 ()), create_float (), create_float ()) in
+let t122 : t122 = (~int64x2_u0:(create_int64x2 ()), create_float (), create_string ()) in
+let t123 : t123 = (~float_u0:(create_float_u ()), ~str1:(create_string ()), create_int ()) in
+let t124 : t124 = (create_string (), create_float32_u (), create_float ()) in
+let t125 : t125 = (~str0:(create_string ()), ~i32_1:(create_int32_u ()), ~str2:(create_string ())) in
 let t126 : t126 = (~i64_0:(create_int64_u ()), ~float1:(create_float ())) in
-let t127 : t127 = (create_string (), create_nativeint_u ()) in
-let t128 : t128 = (~int64x4_u0:(create_int64x4 ()), ~int64x4_u1:(create_int64x4 ())) in
-let t129 : t129 = (create_int64x4 (), create_float (), create_int ()) in
-let t130 : t130 = (create_int64x2 (), create_float (), ~float2:(create_float ())) in
-let t131 : t131 = (create_float (), create_float_u (), create_string ()) in
-let t132 : t132 = (~str0:(create_string ()), create_float32_u (), create_int ()) in
-let t133 : t133 = (create_float (), create_string (), create_int32_u ()) in
-let t134 : t134 = (create_string (), ~str1:(create_string ()), ~i64_2:(create_int64_u ())) in
-let t135 : t135 = (create_float (), create_nativeint_u ()) in
-let t136 : t136 = (~int64x4_u0:(create_int64x4 ()), create_int64x4 (), ~str2:(create_string ())) in
-let t137 : t137 = (create_int64x4 (), ~int64x2_u1:(create_int64x2 ())) in
-let t138 : t138 = (~str0:(create_string ()), ~str1:(create_string ()), create_int64x4 (), create_string ()) in
-let t139 : t139 = (create_int (), ~int64x2_u1:(create_int64x2 ()), ~float2:(create_float ())) in
-let t140 : t140 = (~float0:(create_float ()), create_float (), create_float_u ()) in
-let t141 : t141 = (~str0:(create_string ()), ~float1:(create_float ()), create_float32_u ()) in
-let t142 : t142 = (~imm0:(create_int ()), ~i32_1:(create_int32_u ()), ~str2:(create_string ())) in
-let t143 : t143 = (~str0:(create_string ()), ~i64_1:(create_int64_u ()), create_float ()) in
-let t144 : t144 = (~str0:(create_string ()), ~str1:(create_string ()), create_nativeint_u ()) in
-let t145 : t145 = (~int64x4_u0:(create_int64x4 ()), create_float (), create_int64x4 ()) in
-let t146 : t146 = (create_int64x4 (), ~int64x2_u1:(create_int64x2 ()), ~str2:(create_string ())) in
-let t147 : t147 = (create_float_u (), create_int64x4 ()) in
-let t148 : t148 = (~str0:(create_string ()), ~int64x4_u1:(create_int64x4 ()), ~float2:(create_float ()), create_string ()) in
-let t149 : t149 = (create_string (), ~str1:(create_string ()), ~int64x2_u2:(create_int64x2 ()), ~str3:(create_string ())) in
+let t127 : t127 = (~str0:(create_string ()), ~n1:(create_nativeint_u ())) in
+let t128 : t128 = (create_int64x4 (), ~int64x4_u1:(create_int64x4 ())) in
+let t129 : t129 = (create_int64x4 (), create_int (), create_float ()) in
+let t130 : t130 = (create_float (), ~float1:(create_float ()), create_int64x2 ()) in
+let t131 : t131 = (create_float_u (), create_float (), create_string ()) in
+let t132 : t132 = (~float32_u0:(create_float32_u ()), ~imm1:(create_int ()), ~str2:(create_string ())) in
+let t133 : t133 = (create_string (), create_float (), create_int32_u ()) in
+let t134 : t134 = (create_int64_u (), create_string (), create_string ()) in
+let t135 : t135 = (~n0:(create_nativeint_u ()), create_float ()) in
+let t136 : t136 = (create_int64x4 (), ~str1:(create_string ()), ~int64x4_u2:(create_int64x4 ())) in
+let t137 : t137 = (~int64x4_u0:(create_int64x4 ()), ~int64x2_u1:(create_int64x2 ())) in
+let t138 : t138 = (create_string (), ~str1:(create_string ()), ~int64x4_u2:(create_int64x4 ()), ~str3:(create_string ())) in
+let t139 : t139 = (~int64x2_u0:(create_int64x2 ()), ~imm1:(create_int ()), create_float ()) in
+let t140 : t140 = (create_float (), create_float_u (), ~float2:(create_float ())) in
+let t141 : t141 = (~float32_u0:(create_float32_u ()), ~float1:(create_float ()), ~str2:(create_string ())) in
+let t142 : t142 = (~str0:(create_string ()), ~imm1:(create_int ()), ~i32_2:(create_int32_u ())) in
+let t143 : t143 = (create_string (), create_int64_u (), ~float2:(create_float ())) in
+let t144 : t144 = (~str0:(create_string ()), create_string (), ~n2:(create_nativeint_u ())) in
+let t145 : t145 = (create_int64x4 (), create_int64x4 (), ~float2:(create_float ())) in
+let t146 : t146 = (~int64x2_u0:(create_int64x2 ()), create_int64x4 (), create_string ()) in
+let t147 : t147 = (~int64x4_u0:(create_int64x4 ()), ~float_u1:(create_float_u ())) in
+let t148 : t148 = (create_float (), ~str1:(create_string ()), ~str2:(create_string ()), ~int64x4_u3:(create_int64x4 ())) in
+let t149 : t149 = (create_string (), create_string (), create_string (), ~int64x2_u3:(create_int64x2 ())) in
 print_endline " - Doing GC";
 Gc.full_major ();
 
 (* Copies *)
 print_endline "Copying values using [with] record update";
-let t_orig0 = { t0 with float0 = t0.float0 } in
-let t_orig1 = { t1 with float0 = t1.float0 } in
-let t_orig2 = { t2 with float_u1 = t2.float_u1 } in
-let t_orig3 = { t3 with float0 = t3.float0 } in
-let t_orig4 = { t4 with float_u0 = t4.float_u0 } in
-let t_orig5 = { t5 with float_u0 = t5.float_u0 } in
-let t_orig6 = { t6 with float1 = t6.float1 } in
-let t_orig7 = { t7 with float_u0 = t7.float_u0 } in
-let t_orig8 = { t8 with float_u2 = t8.float_u2 } in
-let t_orig9 = { t9 with float0 = t9.float0 } in
-let t_orig10 = { t10 with float_u1 = t10.float_u1 } in
-let t_orig11 = { t11 with float_u2 = t11.float_u2 } in
-let t_orig12 = { int64x4_u0 = t12.int64x4_u0 } in
-let t_orig13 = { t13 with str0 = t13.str0 } in
-let t_orig14 = { int64x4_u0 = t14.int64x4_u0 } in
+let t_orig0 = { int64x4_u0 = t0.int64x4_u0 } in
+let t_orig1 = { t1 with str0 = t1.str0 } in
+let t_orig2 = { int64x4_u0 = t2.int64x4_u0 } in
+let t_orig3 = { t3 with str0 = t3.str0 } in
+let t_orig4 = { t4 with int64x4_u1 = t4.int64x4_u1 } in
+let t_orig5 = { int64x2_u0 = t5.int64x2_u0 } in
+let t_orig6 = { t6 with float0 = t6.float0 } in
+let t_orig7 = { t7 with str0 = t7.str0 } in
+let t_orig8 = { t8 with str0 = t8.str0 } in
+let t_orig9 = { int64x2_u0 = t9.int64x2_u0 } in
+let t_orig10 = { t10 with int64x4_u1 = t10.int64x4_u1 } in
+let t_orig11 = { t11 with float0 = t11.float0 } in
+let t_orig12 = { t12 with str0 = t12.str0 } in
+let t_orig13 = { t13 with int64x2_u1 = t13.int64x2_u1 } in
+let t_orig14 = { float_u0 = t14.float_u0 } in
 let t_orig15 = { t15 with str0 = t15.str0 } in
 let t_orig16 = { t16 with int64x4_u1 = t16.int64x4_u1 } in
-let t_orig17 = { int64x2_u0 = t17.int64x2_u0 } in
-let t_orig18 = { t18 with int64x4_u1 = t18.int64x4_u1 } in
-let t_orig19 = { t19 with int64x4_u1 = t19.int64x4_u1 } in
-let t_orig20 = { t20 with int64x2_u1 = t20.int64x2_u1 } in
-let t_orig21 = { int64x2_u0 = t21.int64x2_u0 } in
-let t_orig22 = { t22 with int64x4_u1 = t22.int64x4_u1 } in
-let t_orig23 = { t23 with int64x4_u1 = t23.int64x4_u1 } in
+let t_orig17 = { t17 with int64x2_u1 = t17.int64x2_u1 } in
+let t_orig18 = { t18 with int64x2_u1 = t18.int64x2_u1 } in
+let t_orig19 = { t19 with str0 = t19.str0 } in
+let t_orig20 = { float_u0 = t20.float_u0 } in
+let t_orig21 = { t21 with int64x4_u2 = t21.int64x4_u2 } in
+let t_orig22 = { t22 with int64x4_u2 = t22.int64x4_u2 } in
+let t_orig23 = { t23 with int64x2_u1 = t23.int64x2_u1 } in
 let t_orig24 = { t24 with int64x2_u1 = t24.int64x2_u1 } in
-let t_orig25 = { t25 with str0 = t25.str0 } in
-let t_orig26 = { t26 with int64x4_u2 = t26.int64x4_u2 } in
-let t_orig27 = { t27 with int64x4_u1 = t27.int64x4_u1 } in
-let t_orig28 = { t28 with int64x2_u1 = t28.int64x2_u1 } in
-let t_orig29 = { t29 with int64x2_u1 = t29.int64x2_u1 } in
-let t_orig30 = { t30 with float_u1 = t30.float_u1 } in
-let t_orig31 = { t31 with str0 = t31.str0 } in
-let t_orig32 = { t32 with str1 = t32.str1 } in
-let t_orig33 = { t33 with int64x2_u1 = t33.int64x2_u1 } in
-let t_orig34 = { t34 with float0 = t34.float0 } in
-let t_orig35 = { t35 with str0 = t35.str0 } in
-let t_orig36 = { t36 with str0 = t36.str0 } in
-let t_orig37 = { float32_u0 = t37.float32_u0 } in
-let t_orig38 = { t38 with str1 = t38.str1 } in
-let t_orig39 = { t39 with int64x4_u2 = t39.int64x4_u2 } in
-let t_orig40 = { t40 with str0 = t40.str0 } in
-let t_orig41 = { t41 with int64x2_u1 = t41.int64x2_u1 } in
-let t_orig42 = { t42 with str0 = t42.str0 } in
+let t_orig25 = { t25 with float_u1 = t25.float_u1 } in
+let t_orig26 = { t26 with float_u1 = t26.float_u1 } in
+let t_orig27 = { float32_u0 = t27.float32_u0 } in
+let t_orig28 = { t28 with int64x4_u2 = t28.int64x4_u2 } in
+let t_orig29 = { t29 with int64x4_u2 = t29.int64x4_u2 } in
+let t_orig30 = { t30 with int64x2_u2 = t30.int64x2_u2 } in
+let t_orig31 = { t31 with int64x2_u1 = t31.int64x2_u1 } in
+let t_orig32 = { t32 with float_u1 = t32.float_u1 } in
+let t_orig33 = { t33 with str0 = t33.str0 } in
+let t_orig34 = { t34 with str0 = t34.str0 } in
+let t_orig35 = { float32_u0 = t35.float32_u0 } in
+let t_orig36 = { t36 with str1 = t36.str1 } in
+let t_orig37 = { t37 with float0 = t37.float0 } in
+let t_orig38 = { t38 with str0 = t38.str0 } in
+let t_orig39 = { t39 with str1 = t39.str1 } in
+let t_orig40 = { t40 with float_u1 = t40.float_u1 } in
+let t_orig41 = { t41 with float0 = t41.float0 } in
+let t_orig42 = { t42 with float32_u1 = t42.float32_u1 } in
 let t_orig43 = { t43 with str0 = t43.str0 } in
-let t_orig44 = { float32_u0 = t44.float32_u0 } in
-let t_orig45 = { t45 with float0 = t45.float0 } in
-let t_orig46 = { t46 with str1 = t46.str1 } in
-let t_orig47 = { t47 with int64x2_u2 = t47.int64x2_u2 } in
+let t_orig44 = { i32_0 = t44.i32_0 } in
+let t_orig45 = { t45 with int64x4_u2 = t45.int64x4_u2 } in
+let t_orig46 = { t46 with float0 = t46.float0 } in
+let t_orig47 = { t47 with str1 = t47.str1 } in
 let t_orig48 = { t48 with str1 = t48.str1 } in
-let t_orig49 = { t49 with float32_u1 = t49.float32_u1 } in
+let t_orig49 = { t49 with str1 = t49.str1 } in
 let t_orig50_A = t50_A in
 let t_orig51_A = t51_A in
 let t_orig51_B = t51_B in
@@ -1533,113 +1533,111 @@ let t_orig149 = t149 in
   compare_expect_failure t148 t149;
   compare_expect_failure t149 t0;
   print_endline "    - Checking field values";
-  check_float t0.float0 t_orig0.float0 ~message:"t0.float0";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t0.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig0.float_u1) ~message:"t0.float_u1";
-  check_float t1.float0 t_orig1.float0 ~message:"t1.float0";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t1.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig1.float_u1) ~message:"t1.float_u1";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t2.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig2.float_u1) ~message:"t2.float_u1";
-  check_float t2.float0 t_orig2.float0 ~message:"t2.float0";
-  check_float t3.float0 t_orig3.float0 ~message:"t3.float0";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t3.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig3.float_u1) ~message:"t3.float_u1";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t4.float_u0) (Stdlib_upstream_compatible.Float_u.to_float t_orig4.float_u0) ~message:"t4.float_u0";
-  check_float t4.float1 t_orig4.float1 ~message:"t4.float1";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t5.float_u0) (Stdlib_upstream_compatible.Float_u.to_float t_orig5.float_u0) ~message:"t5.float_u0";
-  check_float t5.float1 t_orig5.float1 ~message:"t5.float1";
-  check_float t6.float1 t_orig6.float1 ~message:"t6.float1";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t6.float_u0) (Stdlib_upstream_compatible.Float_u.to_float t_orig6.float_u0) ~message:"t6.float_u0";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t7.float_u0) (Stdlib_upstream_compatible.Float_u.to_float t_orig7.float_u0) ~message:"t7.float_u0";
-  check_float t7.float1 t_orig7.float1 ~message:"t7.float1";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t8.float_u2) (Stdlib_upstream_compatible.Float_u.to_float t_orig8.float_u2) ~message:"t8.float_u2";
-  check_float t8.float0 t_orig8.float0 ~message:"t8.float0";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t8.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig8.float_u1) ~message:"t8.float_u1";
-  check_float t9.float0 t_orig9.float0 ~message:"t9.float0";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t9.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig9.float_u1) ~message:"t9.float_u1";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t9.float_u2) (Stdlib_upstream_compatible.Float_u.to_float t_orig9.float_u2) ~message:"t9.float_u2";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t10.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig10.float_u1) ~message:"t10.float_u1";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t10.float_u2) (Stdlib_upstream_compatible.Float_u.to_float t_orig10.float_u2) ~message:"t10.float_u2";
+  check_int64x4 (box_int64x4 t0.int64x4_u0) (box_int64x4 t_orig0.int64x4_u0) ~message:"t0.int64x4_u0";
+  check_string t1.str0 t_orig1.str0 ~message:"t1.str0";
+  check_int64x4 (box_int64x4 t1.int64x4_u1) (box_int64x4 t_orig1.int64x4_u1) ~message:"t1.int64x4_u1";
+  check_int64x4 (box_int64x4 t2.int64x4_u0) (box_int64x4 t_orig2.int64x4_u0) ~message:"t2.int64x4_u0";
+  check_string t3.str0 t_orig3.str0 ~message:"t3.str0";
+  check_int64x4 (box_int64x4 t3.int64x4_u1) (box_int64x4 t_orig3.int64x4_u1) ~message:"t3.int64x4_u1";
+  check_int64x4 (box_int64x4 t4.int64x4_u1) (box_int64x4 t_orig4.int64x4_u1) ~message:"t4.int64x4_u1";
+  check_string t4.str0 t_orig4.str0 ~message:"t4.str0";
+  check_int64x2 (box_int64x2 t5.int64x2_u0) (box_int64x2 t_orig5.int64x2_u0) ~message:"t5.int64x2_u0";
+  check_float t6.float0 t_orig6.float0 ~message:"t6.float0";
+  check_int64x4 (box_int64x4 t6.int64x4_u1) (box_int64x4 t_orig6.int64x4_u1) ~message:"t6.int64x4_u1";
+  check_string t7.str0 t_orig7.str0 ~message:"t7.str0";
+  check_int64x4 (box_int64x4 t7.int64x4_u1) (box_int64x4 t_orig7.int64x4_u1) ~message:"t7.int64x4_u1";
+  check_string t8.str0 t_orig8.str0 ~message:"t8.str0";
+  check_int64x2 (box_int64x2 t8.int64x2_u1) (box_int64x2 t_orig8.int64x2_u1) ~message:"t8.int64x2_u1";
+  check_int64x2 (box_int64x2 t9.int64x2_u0) (box_int64x2 t_orig9.int64x2_u0) ~message:"t9.int64x2_u0";
+  check_int64x4 (box_int64x4 t10.int64x4_u1) (box_int64x4 t_orig10.int64x4_u1) ~message:"t10.int64x4_u1";
   check_float t10.float0 t_orig10.float0 ~message:"t10.float0";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t11.float_u2) (Stdlib_upstream_compatible.Float_u.to_float t_orig11.float_u2) ~message:"t11.float_u2";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t11.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig11.float_u1) ~message:"t11.float_u1";
   check_float t11.float0 t_orig11.float0 ~message:"t11.float0";
-  check_int64x4 (box_int64x4 t12.int64x4_u0) (box_int64x4 t_orig12.int64x4_u0) ~message:"t12.int64x4_u0";
+  check_int64x4 (box_int64x4 t11.int64x4_u1) (box_int64x4 t_orig11.int64x4_u1) ~message:"t11.int64x4_u1";
+  check_string t12.str0 t_orig12.str0 ~message:"t12.str0";
+  check_int64x2 (box_int64x2 t12.int64x2_u1) (box_int64x2 t_orig12.int64x2_u1) ~message:"t12.int64x2_u1";
+  check_int64x2 (box_int64x2 t13.int64x2_u1) (box_int64x2 t_orig13.int64x2_u1) ~message:"t13.int64x2_u1";
   check_string t13.str0 t_orig13.str0 ~message:"t13.str0";
-  check_int64x4 (box_int64x4 t13.int64x4_u1) (box_int64x4 t_orig13.int64x4_u1) ~message:"t13.int64x4_u1";
-  check_int64x4 (box_int64x4 t14.int64x4_u0) (box_int64x4 t_orig14.int64x4_u0) ~message:"t14.int64x4_u0";
+  check_float (Stdlib_upstream_compatible.Float_u.to_float t14.float_u0) (Stdlib_upstream_compatible.Float_u.to_float t_orig14.float_u0) ~message:"t14.float_u0";
   check_string t15.str0 t_orig15.str0 ~message:"t15.str0";
-  check_int64x4 (box_int64x4 t15.int64x4_u1) (box_int64x4 t_orig15.int64x4_u1) ~message:"t15.int64x4_u1";
+  check_string t15.str1 t_orig15.str1 ~message:"t15.str1";
+  check_int64x4 (box_int64x4 t15.int64x4_u2) (box_int64x4 t_orig15.int64x4_u2) ~message:"t15.int64x4_u2";
   check_int64x4 (box_int64x4 t16.int64x4_u1) (box_int64x4 t_orig16.int64x4_u1) ~message:"t16.int64x4_u1";
-  check_string t16.str0 t_orig16.str0 ~message:"t16.str0";
-  check_int64x2 (box_int64x2 t17.int64x2_u0) (box_int64x2 t_orig17.int64x2_u0) ~message:"t17.int64x2_u0";
-  check_int64x4 (box_int64x4 t18.int64x4_u1) (box_int64x4 t_orig18.int64x4_u1) ~message:"t18.int64x4_u1";
-  check_float t18.float0 t_orig18.float0 ~message:"t18.float0";
-  check_int64x4 (box_int64x4 t19.int64x4_u1) (box_int64x4 t_orig19.int64x4_u1) ~message:"t19.int64x4_u1";
+  check_float t16.float0 t_orig16.float0 ~message:"t16.float0";
+  check_int64x2 (box_int64x2 t17.int64x2_u1) (box_int64x2 t_orig17.int64x2_u1) ~message:"t17.int64x2_u1";
+  check_float t17.float0 t_orig17.float0 ~message:"t17.float0";
+  check_int64x2 (box_int64x2 t18.int64x2_u1) (box_int64x2 t_orig18.int64x2_u1) ~message:"t18.int64x2_u1";
+  check_string t18.str0 t_orig18.str0 ~message:"t18.str0";
   check_string t19.str0 t_orig19.str0 ~message:"t19.str0";
-  check_int64x2 (box_int64x2 t20.int64x2_u1) (box_int64x2 t_orig20.int64x2_u1) ~message:"t20.int64x2_u1";
-  check_string t20.str0 t_orig20.str0 ~message:"t20.str0";
-  check_int64x2 (box_int64x2 t21.int64x2_u0) (box_int64x2 t_orig21.int64x2_u0) ~message:"t21.int64x2_u0";
-  check_int64x4 (box_int64x4 t22.int64x4_u1) (box_int64x4 t_orig22.int64x4_u1) ~message:"t22.int64x4_u1";
-  check_float t22.float0 t_orig22.float0 ~message:"t22.float0";
-  check_int64x4 (box_int64x4 t23.int64x4_u1) (box_int64x4 t_orig23.int64x4_u1) ~message:"t23.int64x4_u1";
+  check_float (Stdlib_upstream_compatible.Float_u.to_float t19.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig19.float_u1) ~message:"t19.float_u1";
+  check_float (Stdlib_upstream_compatible.Float_u.to_float t20.float_u0) (Stdlib_upstream_compatible.Float_u.to_float t_orig20.float_u0) ~message:"t20.float_u0";
+  check_int64x4 (box_int64x4 t21.int64x4_u2) (box_int64x4 t_orig21.int64x4_u2) ~message:"t21.int64x4_u2";
+  check_string t21.str1 t_orig21.str1 ~message:"t21.str1";
+  check_string t21.str0 t_orig21.str0 ~message:"t21.str0";
+  check_int64x4 (box_int64x4 t22.int64x4_u2) (box_int64x4 t_orig22.int64x4_u2) ~message:"t22.int64x4_u2";
+  check_string t22.str0 t_orig22.str0 ~message:"t22.str0";
+  check_string t22.str1 t_orig22.str1 ~message:"t22.str1";
+  check_int64x2 (box_int64x2 t23.int64x2_u1) (box_int64x2 t_orig23.int64x2_u1) ~message:"t23.int64x2_u1";
   check_float t23.float0 t_orig23.float0 ~message:"t23.float0";
   check_int64x2 (box_int64x2 t24.int64x2_u1) (box_int64x2 t_orig24.int64x2_u1) ~message:"t24.int64x2_u1";
-  check_string t24.str0 t_orig24.str0 ~message:"t24.str0";
+  check_float t24.float0 t_orig24.float0 ~message:"t24.float0";
+  check_float (Stdlib_upstream_compatible.Float_u.to_float t25.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig25.float_u1) ~message:"t25.float_u1";
   check_string t25.str0 t_orig25.str0 ~message:"t25.str0";
-  check_int64x2 (box_int64x2 t25.int64x2_u1) (box_int64x2 t_orig25.int64x2_u1) ~message:"t25.int64x2_u1";
-  check_int64x4 (box_int64x4 t26.int64x4_u2) (box_int64x4 t_orig26.int64x4_u2) ~message:"t26.int64x4_u2";
+  check_float (Stdlib_upstream_compatible.Float_u.to_float t26.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig26.float_u1) ~message:"t26.float_u1";
   check_string t26.str0 t_orig26.str0 ~message:"t26.str0";
-  check_string t26.str1 t_orig26.str1 ~message:"t26.str1";
-  check_int64x4 (box_int64x4 t27.int64x4_u1) (box_int64x4 t_orig27.int64x4_u1) ~message:"t27.int64x4_u1";
-  check_float t27.float0 t_orig27.float0 ~message:"t27.float0";
-  check_int64x2 (box_int64x2 t28.int64x2_u1) (box_int64x2 t_orig28.int64x2_u1) ~message:"t28.int64x2_u1";
+  check_float32 (Stdlib_stable.Float32_u.to_float32 t27.float32_u0) (Stdlib_stable.Float32_u.to_float32 t_orig27.float32_u0) ~message:"t27.float32_u0";
+  check_int64x4 (box_int64x4 t28.int64x4_u2) (box_int64x4 t_orig28.int64x4_u2) ~message:"t28.int64x4_u2";
+  check_string t28.str1 t_orig28.str1 ~message:"t28.str1";
   check_float t28.float0 t_orig28.float0 ~message:"t28.float0";
-  check_int64x2 (box_int64x2 t29.int64x2_u1) (box_int64x2 t_orig29.int64x2_u1) ~message:"t29.int64x2_u1";
+  check_int64x4 (box_int64x4 t29.int64x4_u2) (box_int64x4 t_orig29.int64x4_u2) ~message:"t29.int64x4_u2";
   check_string t29.str0 t_orig29.str0 ~message:"t29.str0";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t30.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig30.float_u1) ~message:"t30.float_u1";
+  check_string t29.str1 t_orig29.str1 ~message:"t29.str1";
+  check_int64x2 (box_int64x2 t30.int64x2_u2) (box_int64x2 t_orig30.int64x2_u2) ~message:"t30.int64x2_u2";
   check_string t30.str0 t_orig30.str0 ~message:"t30.str0";
-  check_string t31.str0 t_orig31.str0 ~message:"t31.str0";
-  check_int64x4 (box_int64x4 t31.int64x4_u2) (box_int64x4 t_orig31.int64x4_u2) ~message:"t31.int64x4_u2";
-  check_string t31.str1 t_orig31.str1 ~message:"t31.str1";
-  check_string t32.str1 t_orig32.str1 ~message:"t32.str1";
-  check_int64x4 (box_int64x4 t32.int64x4_u2) (box_int64x4 t_orig32.int64x4_u2) ~message:"t32.int64x4_u2";
-  check_string t32.str0 t_orig32.str0 ~message:"t32.str0";
-  check_int64x2 (box_int64x2 t33.int64x2_u1) (box_int64x2 t_orig33.int64x2_u1) ~message:"t33.int64x2_u1";
-  check_float t33.float0 t_orig33.float0 ~message:"t33.float0";
-  check_float t34.float0 t_orig34.float0 ~message:"t34.float0";
-  check_int64x2 (box_int64x2 t34.int64x2_u1) (box_int64x2 t_orig34.int64x2_u1) ~message:"t34.int64x2_u1";
-  check_string t35.str0 t_orig35.str0 ~message:"t35.str0";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t35.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig35.float_u1) ~message:"t35.float_u1";
-  check_string t36.str0 t_orig36.str0 ~message:"t36.str0";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t36.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig36.float_u1) ~message:"t36.float_u1";
-  check_float32 (Stdlib_stable.Float32_u.to_float32 t37.float32_u0) (Stdlib_stable.Float32_u.to_float32 t_orig37.float32_u0) ~message:"t37.float32_u0";
+  check_string t30.str1 t_orig30.str1 ~message:"t30.str1";
+  check_int64x2 (box_int64x2 t31.int64x2_u1) (box_int64x2 t_orig31.int64x2_u1) ~message:"t31.int64x2_u1";
+  check_float t31.float0 t_orig31.float0 ~message:"t31.float0";
+  check_float (Stdlib_upstream_compatible.Float_u.to_float t32.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig32.float_u1) ~message:"t32.float_u1";
+  check_float t32.float0 t_orig32.float0 ~message:"t32.float0";
+  check_string t33.str0 t_orig33.str0 ~message:"t33.str0";
+  check_float (Stdlib_upstream_compatible.Float_u.to_float t33.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig33.float_u1) ~message:"t33.float_u1";
+  check_string t34.str0 t_orig34.str0 ~message:"t34.str0";
+  check_float32 (Stdlib_stable.Float32_u.to_float32 t34.float32_u1) (Stdlib_stable.Float32_u.to_float32 t_orig34.float32_u1) ~message:"t34.float32_u1";
+  check_float32 (Stdlib_stable.Float32_u.to_float32 t35.float32_u0) (Stdlib_stable.Float32_u.to_float32 t_orig35.float32_u0) ~message:"t35.float32_u0";
+  check_string t36.str1 t_orig36.str1 ~message:"t36.str1";
+  check_int64x4 (box_int64x4 t36.int64x4_u2) (box_int64x4 t_orig36.int64x4_u2) ~message:"t36.int64x4_u2";
+  check_float t36.float0 t_orig36.float0 ~message:"t36.float0";
+  check_float t37.float0 t_orig37.float0 ~message:"t37.float0";
+  check_string t37.str1 t_orig37.str1 ~message:"t37.str1";
+  check_int64x4 (box_int64x4 t37.int64x4_u2) (box_int64x4 t_orig37.int64x4_u2) ~message:"t37.int64x4_u2";
+  check_string t38.str0 t_orig38.str0 ~message:"t38.str0";
+  check_int64x2 (box_int64x2 t38.int64x2_u2) (box_int64x2 t_orig38.int64x2_u2) ~message:"t38.int64x2_u2";
   check_string t38.str1 t_orig38.str1 ~message:"t38.str1";
-  check_float t38.float0 t_orig38.float0 ~message:"t38.float0";
-  check_int64x4 (box_int64x4 t38.int64x4_u2) (box_int64x4 t_orig38.int64x4_u2) ~message:"t38.int64x4_u2";
-  check_int64x4 (box_int64x4 t39.int64x4_u2) (box_int64x4 t_orig39.int64x4_u2) ~message:"t39.int64x4_u2";
   check_string t39.str1 t_orig39.str1 ~message:"t39.str1";
   check_string t39.str0 t_orig39.str0 ~message:"t39.str0";
-  check_string t40.str0 t_orig40.str0 ~message:"t40.str0";
-  check_string t40.str1 t_orig40.str1 ~message:"t40.str1";
-  check_int64x2 (box_int64x2 t40.int64x2_u2) (box_int64x2 t_orig40.int64x2_u2) ~message:"t40.int64x2_u2";
-  check_int64x2 (box_int64x2 t41.int64x2_u1) (box_int64x2 t_orig41.int64x2_u1) ~message:"t41.int64x2_u1";
+  check_int64x2 (box_int64x2 t39.int64x2_u2) (box_int64x2 t_orig39.int64x2_u2) ~message:"t39.int64x2_u2";
+  check_float (Stdlib_upstream_compatible.Float_u.to_float t40.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig40.float_u1) ~message:"t40.float_u1";
+  check_float t40.float0 t_orig40.float0 ~message:"t40.float0";
   check_float t41.float0 t_orig41.float0 ~message:"t41.float0";
+  check_float (Stdlib_upstream_compatible.Float_u.to_float t41.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig41.float_u1) ~message:"t41.float_u1";
+  check_float32 (Stdlib_stable.Float32_u.to_float32 t42.float32_u1) (Stdlib_stable.Float32_u.to_float32 t_orig42.float32_u1) ~message:"t42.float32_u1";
   check_string t42.str0 t_orig42.str0 ~message:"t42.str0";
-  check_float (Stdlib_upstream_compatible.Float_u.to_float t42.float_u1) (Stdlib_upstream_compatible.Float_u.to_float t_orig42.float_u1) ~message:"t42.float_u1";
   check_string t43.str0 t_orig43.str0 ~message:"t43.str0";
   check_float32 (Stdlib_stable.Float32_u.to_float32 t43.float32_u1) (Stdlib_stable.Float32_u.to_float32 t_orig43.float32_u1) ~message:"t43.float32_u1";
-  check_float32 (Stdlib_stable.Float32_u.to_float32 t44.float32_u0) (Stdlib_stable.Float32_u.to_float32 t_orig44.float32_u0) ~message:"t44.float32_u0";
-  check_float t45.float0 t_orig45.float0 ~message:"t45.float0";
+  check_int32 (Stdlib_upstream_compatible.Int32_u.to_int32 t44.i32_0) (Stdlib_upstream_compatible.Int32_u.to_int32 t_orig44.i32_0) ~message:"t44.i32_0";
   check_int64x4 (box_int64x4 t45.int64x4_u2) (box_int64x4 t_orig45.int64x4_u2) ~message:"t45.int64x4_u2";
   check_string t45.str1 t_orig45.str1 ~message:"t45.str1";
-  check_string t46.str1 t_orig46.str1 ~message:"t46.str1";
-  check_int64x4 (box_int64x4 t46.int64x4_u2) (box_int64x4 t_orig46.int64x4_u2) ~message:"t46.int64x4_u2";
+  check_int t45.imm0 t_orig45.imm0 ~message:"t45.imm0";
   check_float t46.float0 t_orig46.float0 ~message:"t46.float0";
-  check_int64x2 (box_int64x2 t47.int64x2_u2) (box_int64x2 t_orig47.int64x2_u2) ~message:"t47.int64x2_u2";
+  check_int64x4 (box_int64x4 t46.int64x4_u2) (box_int64x4 t_orig46.int64x4_u2) ~message:"t46.int64x4_u2";
+  check_string t46.str1 t_orig46.str1 ~message:"t46.str1";
   check_string t47.str1 t_orig47.str1 ~message:"t47.str1";
-  check_string t47.str0 t_orig47.str0 ~message:"t47.str0";
+  check_float t47.float0 t_orig47.float0 ~message:"t47.float0";
+  check_int64x2 (box_int64x2 t47.int64x2_u2) (box_int64x2 t_orig47.int64x2_u2) ~message:"t47.int64x2_u2";
   check_string t48.str1 t_orig48.str1 ~message:"t48.str1";
-  check_string t48.str0 t_orig48.str0 ~message:"t48.str0";
   check_int64x2 (box_int64x2 t48.int64x2_u2) (box_int64x2 t_orig48.int64x2_u2) ~message:"t48.int64x2_u2";
-  check_float32 (Stdlib_stable.Float32_u.to_float32 t49.float32_u1) (Stdlib_stable.Float32_u.to_float32 t_orig49.float32_u1) ~message:"t49.float32_u1";
+  check_string t48.str0 t_orig48.str0 ~message:"t48.str0";
+  check_string t49.str1 t_orig49.str1 ~message:"t49.str1";
+  check_float (Stdlib_upstream_compatible.Float_u.to_float t49.float_u2) (Stdlib_upstream_compatible.Float_u.to_float t_orig49.float_u2) ~message:"t49.float_u2";
   check_string t49.str0 t_orig49.str0 ~message:"t49.str0";
   let () = match t50_A, t_orig50_A with
       | A (a0), A (b0) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t50_A.0";
@@ -1678,8 +1676,8 @@ let t_orig149 = t149 in
       | _ -> assert false
     in
   let () = match t55_A, t_orig55_A with
-      | A (a0, a1), A (b0, b1) -> check_string a0 b0 ~message:"t55_A.0";
-check_int64x4 (box_int64x4 a1) (box_int64x4 b1) ~message:"t55_A.1";
+      | A (a0, a1), A (b0, b1) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t55_A.0";
+check_string a1 b1 ~message:"t55_A.1";
       
     in
   let () = match t56_A, t_orig56_A with
@@ -1795,8 +1793,8 @@ check_int64x4 (box_int64x4 a.int64x4_u1) (box_int64x4 b.int64x4_u1) ~message:"t6
       | _ -> assert false
     in
   let () = match t67_A, t_orig67_A with
-      | A (a0, a1), A (b0, b1) -> check_string a0 b0 ~message:"t67_A.0";
-check_int64x4 (box_int64x4 a1) (box_int64x4 b1) ~message:"t67_A.1";
+      | A (a0, a1), A (b0, b1) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t67_A.0";
+check_string a1 b1 ~message:"t67_A.1";
       | _ -> assert false
     in
   let () = match t67_B, t_orig67_B with
@@ -1804,8 +1802,8 @@ check_int64x4 (box_int64x4 a1) (box_int64x4 b1) ~message:"t67_A.1";
       | _ -> assert false
     in
   let () = match t68_A, t_orig68_A with
-      | A a, A b -> check_int64x4 (box_int64x4 a.int64x4_u1) (box_int64x4 b.int64x4_u1) ~message:"t68_A.int64x4_u1";
-check_string a.str0 b.str0 ~message:"t68_A.str0";
+      | A a, A b -> check_string a.str0 b.str0 ~message:"t68_A.str0";
+check_int64x4 (box_int64x4 a.int64x4_u1) (box_int64x4 b.int64x4_u1) ~message:"t68_A.int64x4_u1";
       | _ -> assert false
     in
   let () = match t68_B, t_orig68_B with
@@ -1833,8 +1831,8 @@ check_string a.str0 b.str0 ~message:"t68_A.str0";
       | _ -> assert false
     in
   let () = match t71_B, t_orig71_B with
-      | B (a0, a1), B (b0, b1) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t71_B.0";
-check_string a1 b1 ~message:"t71_B.1";
+      | B (a0, a1), B (b0, b1) -> check_string a0 b0 ~message:"t71_B.0";
+check_int64x4 (box_int64x4 a1) (box_int64x4 b1) ~message:"t71_B.1";
       | _ -> assert false
     in
   let () = match t72_A, t_orig72_A with
@@ -1867,8 +1865,8 @@ check_string a1 b1 ~message:"t73_A.1";
       | _ -> assert false
     in
   let () = match t74_A, t_orig74_A with
-      | A a, A b -> check_string a.str0 b.str0 ~message:"t74_A.str0";
-check_int64x4 (box_int64x4 a.int64x4_u1) (box_int64x4 b.int64x4_u1) ~message:"t74_A.int64x4_u1";
+      | A a, A b -> check_int64x4 (box_int64x4 a.int64x4_u1) (box_int64x4 b.int64x4_u1) ~message:"t74_A.int64x4_u1";
+check_string a.str0 b.str0 ~message:"t74_A.str0";
       | _ -> assert false
     in
   let () = match t74_B, t_orig74_B with
@@ -1917,8 +1915,8 @@ check_float a1 b1 ~message:"t77_A.1";
       | _ -> assert false
     in
   let () = match t79_B, t_orig79_B with
-      | B (a0, a1), B (b0, b1) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t79_B.0";
-check_string a1 b1 ~message:"t79_B.1";
+      | B (a0, a1), B (b0, b1) -> check_string a0 b0 ~message:"t79_B.0";
+check_int64x4 (box_int64x4 a1) (box_int64x4 b1) ~message:"t79_B.1";
       | _ -> assert false
     in
   let () = match t80_A, t_orig80_A with
@@ -1935,8 +1933,8 @@ check_string a1 b1 ~message:"t80_A.1";
       | _ -> assert false
     in
   let () = match t81_A, t_orig81_A with
-      | A a, A b -> check_string a.str0 b.str0 ~message:"t81_A.str0";
-check_int64x4 (box_int64x4 a.int64x4_u1) (box_int64x4 b.int64x4_u1) ~message:"t81_A.int64x4_u1";
+      | A a, A b -> check_int64x4 (box_int64x4 a.int64x4_u1) (box_int64x4 b.int64x4_u1) ~message:"t81_A.int64x4_u1";
+check_string a.str0 b.str0 ~message:"t81_A.str0";
       | _ -> assert false
     in
   let () = match t81_B, t_orig81_B with
@@ -1972,8 +1970,8 @@ check_int64x4 (box_int64x4 a.int64x4_u1) (box_int64x4 b.int64x4_u1) ~message:"t8
       | _ -> assert false
     in
   let () = match t84_A, t_orig84_A with
-      | A (a0, a1), A (b0, b1) -> check_float a0 b0 ~message:"t84_A.0";
-check_int64x4 (box_int64x4 a1) (box_int64x4 b1) ~message:"t84_A.1";
+      | A (a0, a1), A (b0, b1) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t84_A.0";
+check_float a1 b1 ~message:"t84_A.1";
       | _ -> assert false
     in
   let () = match t84_B, t_orig84_B with
@@ -1981,8 +1979,8 @@ check_int64x4 (box_int64x4 a1) (box_int64x4 b1) ~message:"t84_A.1";
       | _ -> assert false
     in
   let () = match t85_A, t_orig85_A with
-      | A a, A b -> check_int64x4 (box_int64x4 a.int64x4_u1) (box_int64x4 b.int64x4_u1) ~message:"t85_A.int64x4_u1";
-check_string a.str0 b.str0 ~message:"t85_A.str0";
+      | A a, A b -> check_string a.str0 b.str0 ~message:"t85_A.str0";
+check_int64x4 (box_int64x4 a.int64x4_u1) (box_int64x4 b.int64x4_u1) ~message:"t85_A.int64x4_u1";
       
     in
   let () = match t86_A, t_orig86_A with
@@ -2024,8 +2022,8 @@ check_string a1 b1 ~message:"t88_B.1";
       | _ -> assert false
     in
   let () = match t89_A, t_orig89_A with
-      | A a, A b -> check_int64x4 (box_int64x4 a.int64x4_u1) (box_int64x4 b.int64x4_u1) ~message:"t89_A.int64x4_u1";
-check_string a.str0 b.str0 ~message:"t89_A.str0";
+      | A a, A b -> check_string a.str0 b.str0 ~message:"t89_A.str0";
+check_int64x4 (box_int64x4 a.int64x4_u1) (box_int64x4 b.int64x4_u1) ~message:"t89_A.int64x4_u1";
       | _ -> assert false
     in
   let () = match t89_B, t_orig89_B with
@@ -2074,8 +2072,8 @@ check_float a1 b1 ~message:"t92_A.1";
       | _ -> assert false
     in
   let () = match t93_A, t_orig93_A with
-      | A a, A b -> check_string a.str0 b.str0 ~message:"t93_A.str0";
-check_int64x4 (box_int64x4 a.int64x4_u1) (box_int64x4 b.int64x4_u1) ~message:"t93_A.int64x4_u1";
+      | A a, A b -> check_int64x4 (box_int64x4 a.int64x4_u1) (box_int64x4 b.int64x4_u1) ~message:"t93_A.int64x4_u1";
+check_string a.str0 b.str0 ~message:"t93_A.str0";
       | _ -> assert false
     in
   let () = match t93_B, t_orig93_B with
@@ -2083,8 +2081,8 @@ check_int64x4 (box_int64x4 a.int64x4_u1) (box_int64x4 b.int64x4_u1) ~message:"t9
       | _ -> assert false
     in
   let () = match t94_A, t_orig94_A with
-      | A (a0, a1), A (b0, b1) -> check_string a0 b0 ~message:"t94_A.0";
-check_int64x2 (box_int64x2 a1) (box_int64x2 b1) ~message:"t94_A.1";
+      | A (a0, a1), A (b0, b1) -> check_int64x2 (box_int64x2 a0) (box_int64x2 b0) ~message:"t94_A.0";
+check_string a1 b1 ~message:"t94_A.1";
       
     in
   let () = match t95_A, t_orig95_A with
@@ -2092,8 +2090,8 @@ check_int64x2 (box_int64x2 a1) (box_int64x2 b1) ~message:"t94_A.1";
       | _ -> assert false
     in
   let () = match t95_B, t_orig95_B with
-      | B (a0, a1), B (b0, b1) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t95_B.0";
-check_string a1 b1 ~message:"t95_B.1";
+      | B (a0, a1), B (b0, b1) -> check_string a0 b0 ~message:"t95_B.0";
+check_int64x4 (box_int64x4 a1) (box_int64x4 b1) ~message:"t95_B.1";
       | _ -> assert false
     in
   let () = match t95_C, t_orig95_C with
@@ -2117,8 +2115,8 @@ check_string a1 b1 ~message:"t95_B.1";
       | _ -> assert false
     in
   let () = match t97_A, t_orig97_A with
-      | A (a0, a1), A (b0, b1) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t97_A.0";
-check_string a1 b1 ~message:"t97_A.1";
+      | A (a0, a1), A (b0, b1) -> check_string a0 b0 ~message:"t97_A.0";
+check_int64x4 (box_int64x4 a1) (box_int64x4 b1) ~message:"t97_A.1";
       | _ -> assert false
     in
   let () = match t97_B, t_orig97_B with
@@ -2130,8 +2128,8 @@ check_string a1 b1 ~message:"t97_A.1";
       | _ -> assert false
     in
   let () = match t98_A, t_orig98_A with
-      | A a, A b -> check_string a.str0 b.str0 ~message:"t98_A.str0";
-check_int64x4 (box_int64x4 a.int64x4_u1) (box_int64x4 b.int64x4_u1) ~message:"t98_A.int64x4_u1";
+      | A a, A b -> check_int64x4 (box_int64x4 a.int64x4_u1) (box_int64x4 b.int64x4_u1) ~message:"t98_A.int64x4_u1";
+check_string a.str0 b.str0 ~message:"t98_A.str0";
       | _ -> assert false
     in
   let () = match t98_B, t_orig98_B with
@@ -2152,16 +2150,16 @@ check_string a1 b1 ~message:"t98_B.1";
       | _ -> assert false
     in
   let () = match t100, t_orig100 with
-      | (~int64x4_u0:a0, ~str1:a1), (~int64x4_u0:b0, ~str1:b1) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t100.int64x4_u0";
-check_string a1 b1 ~message:"t100.str1";
+      | (a0, ~int64x4_u1:a1), (b0, ~int64x4_u1:b1) -> check_string a0 b0 ~message:"t100.0";
+check_int64x4 (box_int64x4 a1) (box_int64x4 b1) ~message:"t100.int64x4_u1";
     in
   let () = match t101, t_orig101 with
-      | (a0, ~float1:a1), (b0, ~float1:b1) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t101.0";
-check_float a1 b1 ~message:"t101.float1";
+      | (~int64x4_u0:a0, a1), (~int64x4_u0:b0, b1) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t101.int64x4_u0";
+check_float a1 b1 ~message:"t101.1";
     in
   let () = match t102, t_orig102 with
-      | (a0, ~str1:a1), (b0, ~str1:b1) -> check_int64x2 (box_int64x2 a0) (box_int64x2 b0) ~message:"t102.0";
-check_string a1 b1 ~message:"t102.str1";
+      | (~int64x2_u0:a0, a1), (~int64x2_u0:b0, b1) -> check_int64x2 (box_int64x2 a0) (box_int64x2 b0) ~message:"t102.int64x2_u0";
+check_string a1 b1 ~message:"t102.1";
     in
   let () = match t103, t_orig103 with
       | (a0, a1, a2), (b0, b1, b2) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t103.0";
@@ -2169,105 +2167,105 @@ check_string a1 b1 ~message:"t103.1";
 check_string a2 b2 ~message:"t103.2";
     in
   let () = match t104, t_orig104 with
-      | (~float0:a0, ~int64x2_u1:a1), (~float0:b0, ~int64x2_u1:b1) -> check_float a0 b0 ~message:"t104.float0";
+      | (a0, ~int64x2_u1:a1), (b0, ~int64x2_u1:b1) -> check_float a0 b0 ~message:"t104.0";
 check_int64x2 (box_int64x2 a1) (box_int64x2 b1) ~message:"t104.int64x2_u1";
     in
   let () = match t105, t_orig105 with
-      | (a0, ~float_u1:a1), (b0, ~float_u1:b1) -> check_string a0 b0 ~message:"t105.0";
-check_float (Stdlib_upstream_compatible.Float_u.to_float a1) (Stdlib_upstream_compatible.Float_u.to_float b1) ~message:"t105.float_u1";
+      | (~float_u0:a0, ~str1:a1), (~float_u0:b0, ~str1:b1) -> check_float (Stdlib_upstream_compatible.Float_u.to_float a0) (Stdlib_upstream_compatible.Float_u.to_float b0) ~message:"t105.float_u0";
+check_string a1 b1 ~message:"t105.str1";
     in
   let () = match t106, t_orig106 with
-      | (a0, ~float1:a1, a2), (b0, ~float1:b1, b2) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t106.0";
-check_float a1 b1 ~message:"t106.float1";
-check_string a2 b2 ~message:"t106.2";
+      | (a0, ~str1:a1, a2), (b0, ~str1:b1, b2) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t106.0";
+check_string a1 b1 ~message:"t106.str1";
+check_float a2 b2 ~message:"t106.2";
     in
   let () = match t107, t_orig107 with
-      | (~int64x2_u0:a0, a1, a2), (~int64x2_u0:b0, b1, b2) -> check_int64x2 (box_int64x2 a0) (box_int64x2 b0) ~message:"t107.int64x2_u0";
+      | (a0, a1, ~str2:a2), (b0, b1, ~str2:b2) -> check_int64x2 (box_int64x2 a0) (box_int64x2 b0) ~message:"t107.0";
 check_string a1 b1 ~message:"t107.1";
-check_string a2 b2 ~message:"t107.2";
+check_string a2 b2 ~message:"t107.str2";
     in
   let () = match t108, t_orig108 with
-      | (a0, ~float1:a1), (b0, ~float1:b1) -> check_float (Stdlib_upstream_compatible.Float_u.to_float a0) (Stdlib_upstream_compatible.Float_u.to_float b0) ~message:"t108.0";
-check_float a1 b1 ~message:"t108.float1";
+      | (a0, ~float_u1:a1), (b0, ~float_u1:b1) -> check_float a0 b0 ~message:"t108.0";
+check_float (Stdlib_upstream_compatible.Float_u.to_float a1) (Stdlib_upstream_compatible.Float_u.to_float b1) ~message:"t108.float_u1";
     in
   let () = match t109, t_orig109 with
-      | (a0, a1), (b0, b1) -> check_float32 (Stdlib_stable.Float32_u.to_float32 a0) (Stdlib_stable.Float32_u.to_float32 b0) ~message:"t109.0";
-check_string a1 b1 ~message:"t109.1";
+      | (~str0:a0, a1), (~str0:b0, b1) -> check_string a0 b0 ~message:"t109.str0";
+check_float32 (Stdlib_stable.Float32_u.to_float32 a1) (Stdlib_stable.Float32_u.to_float32 b1) ~message:"t109.1";
     in
   let () = match t110, t_orig110 with
-      | (~str0:a0, a1, ~int64x4_u2:a2), (~str0:b0, b1, ~int64x4_u2:b2) -> check_string a0 b0 ~message:"t110.str0";
-check_int a1 b1 ~message:"t110.1";
+      | (a0, ~imm1:a1, ~int64x4_u2:a2), (b0, ~imm1:b1, ~int64x4_u2:b2) -> check_string a0 b0 ~message:"t110.0";
+check_int a1 b1 ~message:"t110.imm1";
 check_int64x4 (box_int64x4 a2) (box_int64x4 b2) ~message:"t110.int64x4_u2";
     in
   let () = match t111, t_orig111 with
-      | (~int64x2_u0:a0, ~float1:a1, a2), (~int64x2_u0:b0, ~float1:b1, b2) -> check_int64x2 (box_int64x2 a0) (box_int64x2 b0) ~message:"t111.int64x2_u0";
-check_float a1 b1 ~message:"t111.float1";
-check_string a2 b2 ~message:"t111.2";
+      | (~int64x2_u0:a0, a1, ~float2:a2), (~int64x2_u0:b0, b1, ~float2:b2) -> check_int64x2 (box_int64x2 a0) (box_int64x2 b0) ~message:"t111.int64x2_u0";
+check_string a1 b1 ~message:"t111.1";
+check_float a2 b2 ~message:"t111.float2";
     in
   let () = match t112, t_orig112 with
-      | (a0, a1, a2), (b0, b1, b2) -> check_string a0 b0 ~message:"t112.0";
+      | (a0, a1, a2), (b0, b1, b2) -> check_float (Stdlib_upstream_compatible.Float_u.to_float a0) (Stdlib_upstream_compatible.Float_u.to_float b0) ~message:"t112.0";
 check_string a1 b1 ~message:"t112.1";
-check_float (Stdlib_upstream_compatible.Float_u.to_float a2) (Stdlib_upstream_compatible.Float_u.to_float b2) ~message:"t112.2";
+check_string a2 b2 ~message:"t112.2";
     in
   let () = match t113, t_orig113 with
-      | (~float32_u0:a0, ~float1:a1), (~float32_u0:b0, ~float1:b1) -> check_float32 (Stdlib_stable.Float32_u.to_float32 a0) (Stdlib_stable.Float32_u.to_float32 b0) ~message:"t113.float32_u0";
+      | (a0, ~float1:a1), (b0, ~float1:b1) -> check_float32 (Stdlib_stable.Float32_u.to_float32 a0) (Stdlib_stable.Float32_u.to_float32 b0) ~message:"t113.0";
 check_float a1 b1 ~message:"t113.float1";
     in
   let () = match t114, t_orig114 with
-      | (~i32_0:a0, ~str1:a1), (~i32_0:b0, ~str1:b1) -> check_int32 (Stdlib_upstream_compatible.Int32_u.to_int32 a0) (Stdlib_upstream_compatible.Int32_u.to_int32 b0) ~message:"t114.i32_0";
-check_string a1 b1 ~message:"t114.str1";
+      | (~i32_0:a0, a1), (~i32_0:b0, b1) -> check_int32 (Stdlib_upstream_compatible.Int32_u.to_int32 a0) (Stdlib_upstream_compatible.Int32_u.to_int32 b0) ~message:"t114.i32_0";
+check_string a1 b1 ~message:"t114.1";
     in
   let () = match t115, t_orig115 with
-      | (~str0:a0, ~int64x4_u1:a1, a2), (~str0:b0, ~int64x4_u1:b1, b2) -> check_string a0 b0 ~message:"t115.str0";
+      | (~str0:a0, ~int64x4_u1:a1, ~float2:a2), (~str0:b0, ~int64x4_u1:b1, ~float2:b2) -> check_string a0 b0 ~message:"t115.str0";
 check_int64x4 (box_int64x4 a1) (box_int64x4 b1) ~message:"t115.int64x4_u1";
-check_float a2 b2 ~message:"t115.2";
+check_float a2 b2 ~message:"t115.float2";
     in
   let () = match t116, t_orig116 with
-      | (~str0:a0, a1, ~int64x2_u2:a2), (~str0:b0, b1, ~int64x2_u2:b2) -> check_string a0 b0 ~message:"t116.str0";
-check_int a1 b1 ~message:"t116.1";
-check_int64x2 (box_int64x2 a2) (box_int64x2 b2) ~message:"t116.int64x2_u2";
+      | (a0, ~int64x2_u1:a1, ~imm2:a2), (b0, ~int64x2_u1:b1, ~imm2:b2) -> check_string a0 b0 ~message:"t116.0";
+check_int64x2 (box_int64x2 a1) (box_int64x2 b1) ~message:"t116.int64x2_u1";
+check_int a2 b2 ~message:"t116.imm2";
     in
   let () = match t117, t_orig117 with
-      | (~float0:a0, ~float_u1:a1, ~str2:a2), (~float0:b0, ~float_u1:b1, ~str2:b2) -> check_float a0 b0 ~message:"t117.float0";
-check_float (Stdlib_upstream_compatible.Float_u.to_float a1) (Stdlib_upstream_compatible.Float_u.to_float b1) ~message:"t117.float_u1";
+      | (~float0:a0, a1, ~str2:a2), (~float0:b0, b1, ~str2:b2) -> check_float a0 b0 ~message:"t117.float0";
+check_float (Stdlib_upstream_compatible.Float_u.to_float a1) (Stdlib_upstream_compatible.Float_u.to_float b1) ~message:"t117.1";
 check_string a2 b2 ~message:"t117.str2";
     in
   let () = match t118, t_orig118 with
-      | (~str0:a0, ~float32_u1:a1, a2), (~str0:b0, ~float32_u1:b1, b2) -> check_string a0 b0 ~message:"t118.str0";
-check_float32 (Stdlib_stable.Float32_u.to_float32 a1) (Stdlib_stable.Float32_u.to_float32 b1) ~message:"t118.float32_u1";
-check_string a2 b2 ~message:"t118.2";
+      | (a0, a1, ~float32_u2:a2), (b0, b1, ~float32_u2:b2) -> check_string a0 b0 ~message:"t118.0";
+check_string a1 b1 ~message:"t118.1";
+check_float32 (Stdlib_stable.Float32_u.to_float32 a2) (Stdlib_stable.Float32_u.to_float32 b2) ~message:"t118.float32_u2";
     in
   let () = match t119, t_orig119 with
-      | (a0, a1), (b0, b1) -> check_int32 (Stdlib_upstream_compatible.Int32_u.to_int32 a0) (Stdlib_upstream_compatible.Int32_u.to_int32 b0) ~message:"t119.0";
-check_float a1 b1 ~message:"t119.1";
+      | (a0, a1), (b0, b1) -> check_float a0 b0 ~message:"t119.0";
+check_int32 (Stdlib_upstream_compatible.Int32_u.to_int32 a1) (Stdlib_upstream_compatible.Int32_u.to_int32 b1) ~message:"t119.1";
     in
   let () = match t120, t_orig120 with
-      | (a0, ~str1:a1), (b0, ~str1:b1) -> check_int64 (Stdlib_upstream_compatible.Int64_u.to_int64 a0) (Stdlib_upstream_compatible.Int64_u.to_int64 b0) ~message:"t120.0";
-check_string a1 b1 ~message:"t120.str1";
+      | (a0, a1), (b0, b1) -> check_string a0 b0 ~message:"t120.0";
+check_int64 (Stdlib_upstream_compatible.Int64_u.to_int64 a1) (Stdlib_upstream_compatible.Int64_u.to_int64 b1) ~message:"t120.1";
     in
   let () = match t121, t_orig121 with
-      | (a0, a1, a2), (b0, b1, b2) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t121.0";
+      | (~int64x4_u0:a0, a1, a2), (~int64x4_u0:b0, b1, b2) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t121.int64x4_u0";
 check_float a1 b1 ~message:"t121.1";
 check_float a2 b2 ~message:"t121.2";
     in
   let () = match t122, t_orig122 with
-      | (a0, a1, ~str2:a2), (b0, b1, ~str2:b2) -> check_float a0 b0 ~message:"t122.0";
-check_int64x2 (box_int64x2 a1) (box_int64x2 b1) ~message:"t122.1";
-check_string a2 b2 ~message:"t122.str2";
+      | (~int64x2_u0:a0, a1, a2), (~int64x2_u0:b0, b1, b2) -> check_int64x2 (box_int64x2 a0) (box_int64x2 b0) ~message:"t122.int64x2_u0";
+check_float a1 b1 ~message:"t122.1";
+check_string a2 b2 ~message:"t122.2";
     in
   let () = match t123, t_orig123 with
-      | (a0, ~str1:a1, ~imm2:a2), (b0, ~str1:b1, ~imm2:b2) -> check_float (Stdlib_upstream_compatible.Float_u.to_float a0) (Stdlib_upstream_compatible.Float_u.to_float b0) ~message:"t123.0";
+      | (~float_u0:a0, ~str1:a1, a2), (~float_u0:b0, ~str1:b1, b2) -> check_float (Stdlib_upstream_compatible.Float_u.to_float a0) (Stdlib_upstream_compatible.Float_u.to_float b0) ~message:"t123.float_u0";
 check_string a1 b1 ~message:"t123.str1";
-check_int a2 b2 ~message:"t123.imm2";
+check_int a2 b2 ~message:"t123.2";
     in
   let () = match t124, t_orig124 with
-      | (a0, a1, ~float2:a2), (b0, b1, ~float2:b2) -> check_string a0 b0 ~message:"t124.0";
+      | (a0, a1, a2), (b0, b1, b2) -> check_string a0 b0 ~message:"t124.0";
 check_float32 (Stdlib_stable.Float32_u.to_float32 a1) (Stdlib_stable.Float32_u.to_float32 b1) ~message:"t124.1";
-check_float a2 b2 ~message:"t124.float2";
+check_float a2 b2 ~message:"t124.2";
     in
   let () = match t125, t_orig125 with
-      | (~i32_0:a0, ~str1:a1, ~str2:a2), (~i32_0:b0, ~str1:b1, ~str2:b2) -> check_int32 (Stdlib_upstream_compatible.Int32_u.to_int32 a0) (Stdlib_upstream_compatible.Int32_u.to_int32 b0) ~message:"t125.i32_0";
-check_string a1 b1 ~message:"t125.str1";
+      | (~str0:a0, ~i32_1:a1, ~str2:a2), (~str0:b0, ~i32_1:b1, ~str2:b2) -> check_string a0 b0 ~message:"t125.str0";
+check_int32 (Stdlib_upstream_compatible.Int32_u.to_int32 a1) (Stdlib_upstream_compatible.Int32_u.to_int32 b1) ~message:"t125.i32_1";
 check_string a2 b2 ~message:"t125.str2";
     in
   let () = match t126, t_orig126 with
@@ -2275,169 +2273,169 @@ check_string a2 b2 ~message:"t125.str2";
 check_float a1 b1 ~message:"t126.float1";
     in
   let () = match t127, t_orig127 with
-      | (a0, a1), (b0, b1) -> check_string a0 b0 ~message:"t127.0";
-check_int (Stdlib_upstream_compatible.Nativeint_u.to_int a1) (Stdlib_upstream_compatible.Nativeint_u.to_int b1) ~message:"t127.1";
+      | (~str0:a0, ~n1:a1), (~str0:b0, ~n1:b1) -> check_string a0 b0 ~message:"t127.str0";
+check_int (Stdlib_upstream_compatible.Nativeint_u.to_int a1) (Stdlib_upstream_compatible.Nativeint_u.to_int b1) ~message:"t127.n1";
     in
   let () = match t128, t_orig128 with
-      | (~int64x4_u0:a0, ~int64x4_u1:a1), (~int64x4_u0:b0, ~int64x4_u1:b1) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t128.int64x4_u0";
+      | (a0, ~int64x4_u1:a1), (b0, ~int64x4_u1:b1) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t128.0";
 check_int64x4 (box_int64x4 a1) (box_int64x4 b1) ~message:"t128.int64x4_u1";
     in
   let () = match t129, t_orig129 with
       | (a0, a1, a2), (b0, b1, b2) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t129.0";
-check_float a1 b1 ~message:"t129.1";
-check_int a2 b2 ~message:"t129.2";
+check_int a1 b1 ~message:"t129.1";
+check_float a2 b2 ~message:"t129.2";
     in
   let () = match t130, t_orig130 with
-      | (a0, a1, ~float2:a2), (b0, b1, ~float2:b2) -> check_int64x2 (box_int64x2 a0) (box_int64x2 b0) ~message:"t130.0";
-check_float a1 b1 ~message:"t130.1";
-check_float a2 b2 ~message:"t130.float2";
+      | (a0, ~float1:a1, a2), (b0, ~float1:b1, b2) -> check_float a0 b0 ~message:"t130.0";
+check_float a1 b1 ~message:"t130.float1";
+check_int64x2 (box_int64x2 a2) (box_int64x2 b2) ~message:"t130.2";
     in
   let () = match t131, t_orig131 with
-      | (a0, a1, a2), (b0, b1, b2) -> check_float a0 b0 ~message:"t131.0";
-check_float (Stdlib_upstream_compatible.Float_u.to_float a1) (Stdlib_upstream_compatible.Float_u.to_float b1) ~message:"t131.1";
+      | (a0, a1, a2), (b0, b1, b2) -> check_float (Stdlib_upstream_compatible.Float_u.to_float a0) (Stdlib_upstream_compatible.Float_u.to_float b0) ~message:"t131.0";
+check_float a1 b1 ~message:"t131.1";
 check_string a2 b2 ~message:"t131.2";
     in
   let () = match t132, t_orig132 with
-      | (~str0:a0, a1, a2), (~str0:b0, b1, b2) -> check_string a0 b0 ~message:"t132.str0";
-check_float32 (Stdlib_stable.Float32_u.to_float32 a1) (Stdlib_stable.Float32_u.to_float32 b1) ~message:"t132.1";
-check_int a2 b2 ~message:"t132.2";
+      | (~float32_u0:a0, ~imm1:a1, ~str2:a2), (~float32_u0:b0, ~imm1:b1, ~str2:b2) -> check_float32 (Stdlib_stable.Float32_u.to_float32 a0) (Stdlib_stable.Float32_u.to_float32 b0) ~message:"t132.float32_u0";
+check_int a1 b1 ~message:"t132.imm1";
+check_string a2 b2 ~message:"t132.str2";
     in
   let () = match t133, t_orig133 with
-      | (a0, a1, a2), (b0, b1, b2) -> check_float a0 b0 ~message:"t133.0";
-check_string a1 b1 ~message:"t133.1";
+      | (a0, a1, a2), (b0, b1, b2) -> check_string a0 b0 ~message:"t133.0";
+check_float a1 b1 ~message:"t133.1";
 check_int32 (Stdlib_upstream_compatible.Int32_u.to_int32 a2) (Stdlib_upstream_compatible.Int32_u.to_int32 b2) ~message:"t133.2";
     in
   let () = match t134, t_orig134 with
-      | (a0, ~str1:a1, ~i64_2:a2), (b0, ~str1:b1, ~i64_2:b2) -> check_string a0 b0 ~message:"t134.0";
-check_string a1 b1 ~message:"t134.str1";
-check_int64 (Stdlib_upstream_compatible.Int64_u.to_int64 a2) (Stdlib_upstream_compatible.Int64_u.to_int64 b2) ~message:"t134.i64_2";
+      | (a0, a1, a2), (b0, b1, b2) -> check_int64 (Stdlib_upstream_compatible.Int64_u.to_int64 a0) (Stdlib_upstream_compatible.Int64_u.to_int64 b0) ~message:"t134.0";
+check_string a1 b1 ~message:"t134.1";
+check_string a2 b2 ~message:"t134.2";
     in
   let () = match t135, t_orig135 with
-      | (a0, a1), (b0, b1) -> check_float a0 b0 ~message:"t135.0";
-check_int (Stdlib_upstream_compatible.Nativeint_u.to_int a1) (Stdlib_upstream_compatible.Nativeint_u.to_int b1) ~message:"t135.1";
+      | (~n0:a0, a1), (~n0:b0, b1) -> check_int (Stdlib_upstream_compatible.Nativeint_u.to_int a0) (Stdlib_upstream_compatible.Nativeint_u.to_int b0) ~message:"t135.n0";
+check_float a1 b1 ~message:"t135.1";
     in
   let () = match t136, t_orig136 with
-      | (~int64x4_u0:a0, a1, ~str2:a2), (~int64x4_u0:b0, b1, ~str2:b2) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t136.int64x4_u0";
-check_int64x4 (box_int64x4 a1) (box_int64x4 b1) ~message:"t136.1";
-check_string a2 b2 ~message:"t136.str2";
+      | (a0, ~str1:a1, ~int64x4_u2:a2), (b0, ~str1:b1, ~int64x4_u2:b2) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t136.0";
+check_string a1 b1 ~message:"t136.str1";
+check_int64x4 (box_int64x4 a2) (box_int64x4 b2) ~message:"t136.int64x4_u2";
     in
   let () = match t137, t_orig137 with
-      | (a0, ~int64x2_u1:a1), (b0, ~int64x2_u1:b1) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t137.0";
+      | (~int64x4_u0:a0, ~int64x2_u1:a1), (~int64x4_u0:b0, ~int64x2_u1:b1) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t137.int64x4_u0";
 check_int64x2 (box_int64x2 a1) (box_int64x2 b1) ~message:"t137.int64x2_u1";
     in
   let () = match t138, t_orig138 with
-      | (~str0:a0, ~str1:a1, a2, a3), (~str0:b0, ~str1:b1, b2, b3) -> check_string a0 b0 ~message:"t138.str0";
+      | (a0, ~str1:a1, ~int64x4_u2:a2, ~str3:a3), (b0, ~str1:b1, ~int64x4_u2:b2, ~str3:b3) -> check_string a0 b0 ~message:"t138.0";
 check_string a1 b1 ~message:"t138.str1";
-check_int64x4 (box_int64x4 a2) (box_int64x4 b2) ~message:"t138.2";
-check_string a3 b3 ~message:"t138.3";
+check_int64x4 (box_int64x4 a2) (box_int64x4 b2) ~message:"t138.int64x4_u2";
+check_string a3 b3 ~message:"t138.str3";
     in
   let () = match t139, t_orig139 with
-      | (a0, ~int64x2_u1:a1, ~float2:a2), (b0, ~int64x2_u1:b1, ~float2:b2) -> check_int a0 b0 ~message:"t139.0";
-check_int64x2 (box_int64x2 a1) (box_int64x2 b1) ~message:"t139.int64x2_u1";
-check_float a2 b2 ~message:"t139.float2";
+      | (~int64x2_u0:a0, ~imm1:a1, a2), (~int64x2_u0:b0, ~imm1:b1, b2) -> check_int64x2 (box_int64x2 a0) (box_int64x2 b0) ~message:"t139.int64x2_u0";
+check_int a1 b1 ~message:"t139.imm1";
+check_float a2 b2 ~message:"t139.2";
     in
   let () = match t140, t_orig140 with
-      | (~float0:a0, a1, a2), (~float0:b0, b1, b2) -> check_float a0 b0 ~message:"t140.float0";
-check_float a1 b1 ~message:"t140.1";
-check_float (Stdlib_upstream_compatible.Float_u.to_float a2) (Stdlib_upstream_compatible.Float_u.to_float b2) ~message:"t140.2";
+      | (a0, a1, ~float2:a2), (b0, b1, ~float2:b2) -> check_float a0 b0 ~message:"t140.0";
+check_float (Stdlib_upstream_compatible.Float_u.to_float a1) (Stdlib_upstream_compatible.Float_u.to_float b1) ~message:"t140.1";
+check_float a2 b2 ~message:"t140.float2";
     in
   let () = match t141, t_orig141 with
-      | (~str0:a0, ~float1:a1, a2), (~str0:b0, ~float1:b1, b2) -> check_string a0 b0 ~message:"t141.str0";
+      | (~float32_u0:a0, ~float1:a1, ~str2:a2), (~float32_u0:b0, ~float1:b1, ~str2:b2) -> check_float32 (Stdlib_stable.Float32_u.to_float32 a0) (Stdlib_stable.Float32_u.to_float32 b0) ~message:"t141.float32_u0";
 check_float a1 b1 ~message:"t141.float1";
-check_float32 (Stdlib_stable.Float32_u.to_float32 a2) (Stdlib_stable.Float32_u.to_float32 b2) ~message:"t141.2";
+check_string a2 b2 ~message:"t141.str2";
     in
   let () = match t142, t_orig142 with
-      | (~imm0:a0, ~i32_1:a1, ~str2:a2), (~imm0:b0, ~i32_1:b1, ~str2:b2) -> check_int a0 b0 ~message:"t142.imm0";
-check_int32 (Stdlib_upstream_compatible.Int32_u.to_int32 a1) (Stdlib_upstream_compatible.Int32_u.to_int32 b1) ~message:"t142.i32_1";
-check_string a2 b2 ~message:"t142.str2";
+      | (~str0:a0, ~imm1:a1, ~i32_2:a2), (~str0:b0, ~imm1:b1, ~i32_2:b2) -> check_string a0 b0 ~message:"t142.str0";
+check_int a1 b1 ~message:"t142.imm1";
+check_int32 (Stdlib_upstream_compatible.Int32_u.to_int32 a2) (Stdlib_upstream_compatible.Int32_u.to_int32 b2) ~message:"t142.i32_2";
     in
   let () = match t143, t_orig143 with
-      | (~str0:a0, ~i64_1:a1, a2), (~str0:b0, ~i64_1:b1, b2) -> check_string a0 b0 ~message:"t143.str0";
-check_int64 (Stdlib_upstream_compatible.Int64_u.to_int64 a1) (Stdlib_upstream_compatible.Int64_u.to_int64 b1) ~message:"t143.i64_1";
-check_float a2 b2 ~message:"t143.2";
+      | (a0, a1, ~float2:a2), (b0, b1, ~float2:b2) -> check_string a0 b0 ~message:"t143.0";
+check_int64 (Stdlib_upstream_compatible.Int64_u.to_int64 a1) (Stdlib_upstream_compatible.Int64_u.to_int64 b1) ~message:"t143.1";
+check_float a2 b2 ~message:"t143.float2";
     in
   let () = match t144, t_orig144 with
-      | (~str0:a0, ~str1:a1, a2), (~str0:b0, ~str1:b1, b2) -> check_string a0 b0 ~message:"t144.str0";
-check_string a1 b1 ~message:"t144.str1";
-check_int (Stdlib_upstream_compatible.Nativeint_u.to_int a2) (Stdlib_upstream_compatible.Nativeint_u.to_int b2) ~message:"t144.2";
+      | (~str0:a0, a1, ~n2:a2), (~str0:b0, b1, ~n2:b2) -> check_string a0 b0 ~message:"t144.str0";
+check_string a1 b1 ~message:"t144.1";
+check_int (Stdlib_upstream_compatible.Nativeint_u.to_int a2) (Stdlib_upstream_compatible.Nativeint_u.to_int b2) ~message:"t144.n2";
     in
   let () = match t145, t_orig145 with
-      | (~int64x4_u0:a0, a1, a2), (~int64x4_u0:b0, b1, b2) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t145.int64x4_u0";
-check_float a1 b1 ~message:"t145.1";
-check_int64x4 (box_int64x4 a2) (box_int64x4 b2) ~message:"t145.2";
+      | (a0, a1, ~float2:a2), (b0, b1, ~float2:b2) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t145.0";
+check_int64x4 (box_int64x4 a1) (box_int64x4 b1) ~message:"t145.1";
+check_float a2 b2 ~message:"t145.float2";
     in
   let () = match t146, t_orig146 with
-      | (a0, ~int64x2_u1:a1, ~str2:a2), (b0, ~int64x2_u1:b1, ~str2:b2) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t146.0";
-check_int64x2 (box_int64x2 a1) (box_int64x2 b1) ~message:"t146.int64x2_u1";
-check_string a2 b2 ~message:"t146.str2";
+      | (~int64x2_u0:a0, a1, a2), (~int64x2_u0:b0, b1, b2) -> check_int64x2 (box_int64x2 a0) (box_int64x2 b0) ~message:"t146.int64x2_u0";
+check_int64x4 (box_int64x4 a1) (box_int64x4 b1) ~message:"t146.1";
+check_string a2 b2 ~message:"t146.2";
     in
   let () = match t147, t_orig147 with
-      | (a0, a1), (b0, b1) -> check_float (Stdlib_upstream_compatible.Float_u.to_float a0) (Stdlib_upstream_compatible.Float_u.to_float b0) ~message:"t147.0";
-check_int64x4 (box_int64x4 a1) (box_int64x4 b1) ~message:"t147.1";
+      | (~int64x4_u0:a0, ~float_u1:a1), (~int64x4_u0:b0, ~float_u1:b1) -> check_int64x4 (box_int64x4 a0) (box_int64x4 b0) ~message:"t147.int64x4_u0";
+check_float (Stdlib_upstream_compatible.Float_u.to_float a1) (Stdlib_upstream_compatible.Float_u.to_float b1) ~message:"t147.float_u1";
     in
   let () = match t148, t_orig148 with
-      | (~str0:a0, ~int64x4_u1:a1, ~float2:a2, a3), (~str0:b0, ~int64x4_u1:b1, ~float2:b2, b3) -> check_string a0 b0 ~message:"t148.str0";
-check_int64x4 (box_int64x4 a1) (box_int64x4 b1) ~message:"t148.int64x4_u1";
-check_float a2 b2 ~message:"t148.float2";
-check_string a3 b3 ~message:"t148.3";
+      | (a0, ~str1:a1, ~str2:a2, ~int64x4_u3:a3), (b0, ~str1:b1, ~str2:b2, ~int64x4_u3:b3) -> check_float a0 b0 ~message:"t148.0";
+check_string a1 b1 ~message:"t148.str1";
+check_string a2 b2 ~message:"t148.str2";
+check_int64x4 (box_int64x4 a3) (box_int64x4 b3) ~message:"t148.int64x4_u3";
     in
   let () = match t149, t_orig149 with
-      | (a0, ~str1:a1, ~int64x2_u2:a2, ~str3:a3), (b0, ~str1:b1, ~int64x2_u2:b2, ~str3:b3) -> check_string a0 b0 ~message:"t149.0";
-check_string a1 b1 ~message:"t149.str1";
-check_int64x2 (box_int64x2 a2) (box_int64x2 b2) ~message:"t149.int64x2_u2";
-check_string a3 b3 ~message:"t149.str3";
+      | (a0, a1, a2, ~int64x2_u3:a3), (b0, b1, b2, ~int64x2_u3:b3) -> check_string a0 b0 ~message:"t149.0";
+check_string a1 b1 ~message:"t149.1";
+check_string a2 b2 ~message:"t149.2";
+check_int64x2 (box_int64x2 a3) (box_int64x2 b3) ~message:"t149.int64x2_u3";
     in
   print_endline "    - Checking [Obj.reachable_words]";
-  check_reachable_words (Obj.reachable_words (Obj.repr t0)) (3 + 2) "Reachable words 0";
-  check_reachable_words (Obj.reachable_words (Obj.repr t1)) (3 + 2) "Reachable words 1";
-  check_reachable_words (Obj.reachable_words (Obj.repr t2)) (3 + 2) "Reachable words 2";
-  check_reachable_words (Obj.reachable_words (Obj.repr t3)) (3 + 2) "Reachable words 3";
-  check_reachable_words (Obj.reachable_words (Obj.repr t4)) (3 + 2) "Reachable words 4";
-  check_reachable_words (Obj.reachable_words (Obj.repr t5)) (3 + 2) "Reachable words 5";
-  check_reachable_words (Obj.reachable_words (Obj.repr t6)) (3 + 2) "Reachable words 6";
-  check_reachable_words (Obj.reachable_words (Obj.repr t7)) (3 + 2) "Reachable words 7";
-  check_reachable_words (Obj.reachable_words (Obj.repr t8)) (4 + 2) "Reachable words 8";
-  check_reachable_words (Obj.reachable_words (Obj.repr t9)) (4 + 2) "Reachable words 9";
-  check_reachable_words (Obj.reachable_words (Obj.repr t10)) (4 + 2) "Reachable words 10";
-  check_reachable_words (Obj.reachable_words (Obj.repr t11)) (4 + 2) "Reachable words 11";
-  check_reachable_words (Obj.reachable_words (Obj.repr t12)) (2 + 3) "Reachable words 12";
-  check_reachable_words (Obj.reachable_words (Obj.repr t13)) (3 + Obj.reachable_words (Obj.repr t13.str0) + 3) "Reachable words 13";
-  check_reachable_words (Obj.reachable_words (Obj.repr t14)) (2 + 3) "Reachable words 14";
-  check_reachable_words (Obj.reachable_words (Obj.repr t15)) (3 + Obj.reachable_words (Obj.repr t15.str0) + 3) "Reachable words 15";
-  check_reachable_words (Obj.reachable_words (Obj.repr t16)) (3 + 3 + Obj.reachable_words (Obj.repr t16.str0)) "Reachable words 16";
-  check_reachable_words (Obj.reachable_words (Obj.repr t17)) (2 + 1) "Reachable words 17";
-  check_reachable_words (Obj.reachable_words (Obj.repr t18)) (3 + 3 + 2) "Reachable words 18";
-  check_reachable_words (Obj.reachable_words (Obj.repr t19)) (3 + 3 + Obj.reachable_words (Obj.repr t19.str0)) "Reachable words 19";
-  check_reachable_words (Obj.reachable_words (Obj.repr t20)) (3 + 1 + Obj.reachable_words (Obj.repr t20.str0)) "Reachable words 20";
-  check_reachable_words (Obj.reachable_words (Obj.repr t21)) (2 + 1) "Reachable words 21";
-  check_reachable_words (Obj.reachable_words (Obj.repr t22)) (3 + 3 + 2) "Reachable words 22";
-  check_reachable_words (Obj.reachable_words (Obj.repr t23)) (3 + 3 + 2) "Reachable words 23";
-  check_reachable_words (Obj.reachable_words (Obj.repr t24)) (3 + 1 + Obj.reachable_words (Obj.repr t24.str0)) "Reachable words 24";
-  check_reachable_words (Obj.reachable_words (Obj.repr t25)) (3 + Obj.reachable_words (Obj.repr t25.str0) + 1) "Reachable words 25";
-  check_reachable_words (Obj.reachable_words (Obj.repr t26)) (4 + 3 + Obj.reachable_words (Obj.repr t26.str0) + Obj.reachable_words (Obj.repr t26.str1)) "Reachable words 26";
-  check_reachable_words (Obj.reachable_words (Obj.repr t27)) (3 + 3 + 2) "Reachable words 27";
-  check_reachable_words (Obj.reachable_words (Obj.repr t28)) (3 + 1 + 2) "Reachable words 28";
-  check_reachable_words (Obj.reachable_words (Obj.repr t29)) (3 + 1 + Obj.reachable_words (Obj.repr t29.str0)) "Reachable words 29";
-  check_reachable_words (Obj.reachable_words (Obj.repr t30)) (3 + Obj.reachable_words (Obj.repr t30.str0)) "Reachable words 30";
-  check_reachable_words (Obj.reachable_words (Obj.repr t31)) (4 + Obj.reachable_words (Obj.repr t31.str0) + 3 + Obj.reachable_words (Obj.repr t31.str1)) "Reachable words 31";
-  check_reachable_words (Obj.reachable_words (Obj.repr t32)) (4 + Obj.reachable_words (Obj.repr t32.str1) + 3 + Obj.reachable_words (Obj.repr t32.str0)) "Reachable words 32";
-  check_reachable_words (Obj.reachable_words (Obj.repr t33)) (3 + 1 + 2) "Reachable words 33";
-  check_reachable_words (Obj.reachable_words (Obj.repr t34)) (3 + 2 + 1) "Reachable words 34";
-  check_reachable_words (Obj.reachable_words (Obj.repr t35)) (3 + Obj.reachable_words (Obj.repr t35.str0)) "Reachable words 35";
-  check_reachable_words (Obj.reachable_words (Obj.repr t36)) (3 + Obj.reachable_words (Obj.repr t36.str0)) "Reachable words 36";
-  check_reachable_words (Obj.reachable_words (Obj.repr t37)) (2) "Reachable words 37";
-  check_reachable_words (Obj.reachable_words (Obj.repr t38)) (4 + Obj.reachable_words (Obj.repr t38.str1) + 2 + 3) "Reachable words 38";
-  check_reachable_words (Obj.reachable_words (Obj.repr t39)) (4 + 3 + Obj.reachable_words (Obj.repr t39.str1) + Obj.reachable_words (Obj.repr t39.str0)) "Reachable words 39";
-  check_reachable_words (Obj.reachable_words (Obj.repr t40)) (4 + Obj.reachable_words (Obj.repr t40.str0) + Obj.reachable_words (Obj.repr t40.str1) + 1) "Reachable words 40";
-  check_reachable_words (Obj.reachable_words (Obj.repr t41)) (3 + 1 + 2) "Reachable words 41";
+  check_reachable_words (Obj.reachable_words (Obj.repr t0)) (2 + 3) "Reachable words 0";
+  check_reachable_words (Obj.reachable_words (Obj.repr t1)) (3 + Obj.reachable_words (Obj.repr t1.str0) + 3) "Reachable words 1";
+  check_reachable_words (Obj.reachable_words (Obj.repr t2)) (2 + 3) "Reachable words 2";
+  check_reachable_words (Obj.reachable_words (Obj.repr t3)) (3 + Obj.reachable_words (Obj.repr t3.str0) + 3) "Reachable words 3";
+  check_reachable_words (Obj.reachable_words (Obj.repr t4)) (3 + 3 + Obj.reachable_words (Obj.repr t4.str0)) "Reachable words 4";
+  check_reachable_words (Obj.reachable_words (Obj.repr t5)) (2 + 1) "Reachable words 5";
+  check_reachable_words (Obj.reachable_words (Obj.repr t6)) (3 + 2 + 3) "Reachable words 6";
+  check_reachable_words (Obj.reachable_words (Obj.repr t7)) (3 + Obj.reachable_words (Obj.repr t7.str0) + 3) "Reachable words 7";
+  check_reachable_words (Obj.reachable_words (Obj.repr t8)) (3 + Obj.reachable_words (Obj.repr t8.str0) + 1) "Reachable words 8";
+  check_reachable_words (Obj.reachable_words (Obj.repr t9)) (2 + 1) "Reachable words 9";
+  check_reachable_words (Obj.reachable_words (Obj.repr t10)) (3 + 3 + 2) "Reachable words 10";
+  check_reachable_words (Obj.reachable_words (Obj.repr t11)) (3 + 2 + 3) "Reachable words 11";
+  check_reachable_words (Obj.reachable_words (Obj.repr t12)) (3 + Obj.reachable_words (Obj.repr t12.str0) + 1) "Reachable words 12";
+  check_reachable_words (Obj.reachable_words (Obj.repr t13)) (3 + 1 + Obj.reachable_words (Obj.repr t13.str0)) "Reachable words 13";
+  check_reachable_words (Obj.reachable_words (Obj.repr t14)) (2) "Reachable words 14";
+  check_reachable_words (Obj.reachable_words (Obj.repr t15)) (4 + Obj.reachable_words (Obj.repr t15.str0) + Obj.reachable_words (Obj.repr t15.str1) + 3) "Reachable words 15";
+  check_reachable_words (Obj.reachable_words (Obj.repr t16)) (3 + 3 + 2) "Reachable words 16";
+  check_reachable_words (Obj.reachable_words (Obj.repr t17)) (3 + 1 + 2) "Reachable words 17";
+  check_reachable_words (Obj.reachable_words (Obj.repr t18)) (3 + 1 + Obj.reachable_words (Obj.repr t18.str0)) "Reachable words 18";
+  check_reachable_words (Obj.reachable_words (Obj.repr t19)) (3 + Obj.reachable_words (Obj.repr t19.str0)) "Reachable words 19";
+  check_reachable_words (Obj.reachable_words (Obj.repr t20)) (2) "Reachable words 20";
+  check_reachable_words (Obj.reachable_words (Obj.repr t21)) (4 + 3 + Obj.reachable_words (Obj.repr t21.str1) + Obj.reachable_words (Obj.repr t21.str0)) "Reachable words 21";
+  check_reachable_words (Obj.reachable_words (Obj.repr t22)) (4 + 3 + Obj.reachable_words (Obj.repr t22.str0) + Obj.reachable_words (Obj.repr t22.str1)) "Reachable words 22";
+  check_reachable_words (Obj.reachable_words (Obj.repr t23)) (3 + 1 + 2) "Reachable words 23";
+  check_reachable_words (Obj.reachable_words (Obj.repr t24)) (3 + 1 + 2) "Reachable words 24";
+  check_reachable_words (Obj.reachable_words (Obj.repr t25)) (3 + Obj.reachable_words (Obj.repr t25.str0)) "Reachable words 25";
+  check_reachable_words (Obj.reachable_words (Obj.repr t26)) (3 + Obj.reachable_words (Obj.repr t26.str0)) "Reachable words 26";
+  check_reachable_words (Obj.reachable_words (Obj.repr t27)) (2) "Reachable words 27";
+  check_reachable_words (Obj.reachable_words (Obj.repr t28)) (4 + 3 + Obj.reachable_words (Obj.repr t28.str1) + 2) "Reachable words 28";
+  check_reachable_words (Obj.reachable_words (Obj.repr t29)) (4 + 3 + Obj.reachable_words (Obj.repr t29.str0) + Obj.reachable_words (Obj.repr t29.str1)) "Reachable words 29";
+  check_reachable_words (Obj.reachable_words (Obj.repr t30)) (4 + 1 + Obj.reachable_words (Obj.repr t30.str0) + Obj.reachable_words (Obj.repr t30.str1)) "Reachable words 30";
+  check_reachable_words (Obj.reachable_words (Obj.repr t31)) (3 + 1 + 2) "Reachable words 31";
+  check_reachable_words (Obj.reachable_words (Obj.repr t32)) (3 + 2) "Reachable words 32";
+  check_reachable_words (Obj.reachable_words (Obj.repr t33)) (3 + Obj.reachable_words (Obj.repr t33.str0)) "Reachable words 33";
+  check_reachable_words (Obj.reachable_words (Obj.repr t34)) (3 + Obj.reachable_words (Obj.repr t34.str0)) "Reachable words 34";
+  check_reachable_words (Obj.reachable_words (Obj.repr t35)) (2) "Reachable words 35";
+  check_reachable_words (Obj.reachable_words (Obj.repr t36)) (4 + Obj.reachable_words (Obj.repr t36.str1) + 3 + 2) "Reachable words 36";
+  check_reachable_words (Obj.reachable_words (Obj.repr t37)) (4 + 2 + Obj.reachable_words (Obj.repr t37.str1) + 3) "Reachable words 37";
+  check_reachable_words (Obj.reachable_words (Obj.repr t38)) (4 + Obj.reachable_words (Obj.repr t38.str0) + 1 + Obj.reachable_words (Obj.repr t38.str1)) "Reachable words 38";
+  check_reachable_words (Obj.reachable_words (Obj.repr t39)) (4 + Obj.reachable_words (Obj.repr t39.str1) + Obj.reachable_words (Obj.repr t39.str0) + 1) "Reachable words 39";
+  check_reachable_words (Obj.reachable_words (Obj.repr t40)) (3 + 2) "Reachable words 40";
+  check_reachable_words (Obj.reachable_words (Obj.repr t41)) (3 + 2) "Reachable words 41";
   check_reachable_words (Obj.reachable_words (Obj.repr t42)) (3 + Obj.reachable_words (Obj.repr t42.str0)) "Reachable words 42";
   check_reachable_words (Obj.reachable_words (Obj.repr t43)) (3 + Obj.reachable_words (Obj.repr t43.str0)) "Reachable words 43";
   check_reachable_words (Obj.reachable_words (Obj.repr t44)) (2) "Reachable words 44";
-  check_reachable_words (Obj.reachable_words (Obj.repr t45)) (4 + 2 + 3 + Obj.reachable_words (Obj.repr t45.str1)) "Reachable words 45";
-  check_reachable_words (Obj.reachable_words (Obj.repr t46)) (4 + Obj.reachable_words (Obj.repr t46.str1) + 3 + 2) "Reachable words 46";
-  check_reachable_words (Obj.reachable_words (Obj.repr t47)) (4 + 1 + Obj.reachable_words (Obj.repr t47.str1) + Obj.reachable_words (Obj.repr t47.str0)) "Reachable words 47";
-  check_reachable_words (Obj.reachable_words (Obj.repr t48)) (4 + Obj.reachable_words (Obj.repr t48.str1) + Obj.reachable_words (Obj.repr t48.str0) + 1) "Reachable words 48";
-  check_reachable_words (Obj.reachable_words (Obj.repr t49)) (3 + Obj.reachable_words (Obj.repr t49.str0)) "Reachable words 49";
+  check_reachable_words (Obj.reachable_words (Obj.repr t45)) (4 + 3 + Obj.reachable_words (Obj.repr t45.str1)) "Reachable words 45";
+  check_reachable_words (Obj.reachable_words (Obj.repr t46)) (4 + 2 + 3 + Obj.reachable_words (Obj.repr t46.str1)) "Reachable words 46";
+  check_reachable_words (Obj.reachable_words (Obj.repr t47)) (4 + Obj.reachable_words (Obj.repr t47.str1) + 2 + 1) "Reachable words 47";
+  check_reachable_words (Obj.reachable_words (Obj.repr t48)) (4 + Obj.reachable_words (Obj.repr t48.str1) + 1 + Obj.reachable_words (Obj.repr t48.str0)) "Reachable words 48";
+  check_reachable_words (Obj.reachable_words (Obj.repr t49)) (4 + Obj.reachable_words (Obj.repr t49.str1) + Obj.reachable_words (Obj.repr t49.str0)) "Reachable words 49";
   ()
 in
 print_endline " - Running checks";
@@ -2905,56 +2903,56 @@ let () = run_checks t0 t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t1
 
 (* Testing local allocation *)
 let go () =
-  let t0 : t0 @ local = { float0 = create_float (); float_u1 = create_float_u () } in
-  let t1 : t1 @ local = { float0 = create_float (); float_u1 = create_float_u () } in
-  let t2 : t2 @ local = { float_u1 = create_float_u (); float0 = create_float () } in
-  let t3 : t3 @ local = { float0 = create_float (); float_u1 = create_float_u () } in
-  let t4 : t4 @ local = { float_u0 = create_float_u (); float1 = create_float () } in
-  let t5 : t5 @ local = { float_u0 = create_float_u (); float1 = create_float () } in
-  let t6 : t6 @ local = { float1 = create_float (); float_u0 = create_float_u () } in
-  let t7 : t7 @ local = { float_u0 = create_float_u (); float1 = create_float () } in
-  let t8 : t8 @ local = { float_u2 = create_float_u (); float0 = create_float (); float_u1 = create_float_u () } in
-  let t9 : t9 @ local = { float0 = create_float (); float_u1 = create_float_u (); float_u2 = create_float_u () } in
-  let t10 : t10 @ local = { float_u1 = create_float_u (); float_u2 = create_float_u (); float0 = create_float () } in
-  let t11 : t11 @ local = { float_u2 = create_float_u (); float_u1 = create_float_u (); float0 = create_float () } in
-  let t12 : t12 @ local = { int64x4_u0 = create_int64x4 () } in
-  let t13 : t13 @ local = { str0 = create_string (); int64x4_u1 = create_int64x4 () } in
-  let t14 : t14 @ local = { int64x4_u0 = create_int64x4 () } in
-  let t15 : t15 @ local = { str0 = create_string (); int64x4_u1 = create_int64x4 () } in
-  let t16 : t16 @ local = { int64x4_u1 = create_int64x4 (); str0 = create_string () } in
-  let t17 : t17 @ local = { int64x2_u0 = create_int64x2 () } in
-  let t18 : t18 @ local = { int64x4_u1 = create_int64x4 (); float0 = create_float () } in
-  let t19 : t19 @ local = { int64x4_u1 = create_int64x4 (); str0 = create_string () } in
-  let t20 : t20 @ local = { int64x2_u1 = create_int64x2 (); str0 = create_string () } in
-  let t21 : t21 @ local = { int64x2_u0 = create_int64x2 () } in
-  let t22 : t22 @ local = { int64x4_u1 = create_int64x4 (); float0 = create_float () } in
-  let t23 : t23 @ local = { int64x4_u1 = create_int64x4 (); float0 = create_float () } in
-  let t24 : t24 @ local = { int64x2_u1 = create_int64x2 (); str0 = create_string () } in
-  let t25 : t25 @ local = { str0 = create_string (); int64x2_u1 = create_int64x2 () } in
-  let t26 : t26 @ local = { int64x4_u2 = create_int64x4 (); str0 = create_string (); str1 = create_string () } in
-  let t27 : t27 @ local = { int64x4_u1 = create_int64x4 (); float0 = create_float () } in
-  let t28 : t28 @ local = { int64x2_u1 = create_int64x2 (); float0 = create_float () } in
-  let t29 : t29 @ local = { int64x2_u1 = create_int64x2 (); str0 = create_string () } in
-  let t30 : t30 @ local = { float_u1 = create_float_u (); str0 = create_string () } in
-  let t31 : t31 @ local = { str0 = create_string (); int64x4_u2 = create_int64x4 (); str1 = create_string () } in
-  let t32 : t32 @ local = { str1 = create_string (); int64x4_u2 = create_int64x4 (); str0 = create_string () } in
-  let t33 : t33 @ local = { int64x2_u1 = create_int64x2 (); float0 = create_float () } in
-  let t34 : t34 @ local = { float0 = create_float (); int64x2_u1 = create_int64x2 () } in
-  let t35 : t35 @ local = { str0 = create_string (); float_u1 = create_float_u () } in
-  let t36 : t36 @ local = { str0 = create_string (); float_u1 = create_float_u () } in
-  let t37 : t37 @ local = { float32_u0 = create_float32_u () } in
-  let t38 : t38 @ local = { str1 = create_string (); float0 = create_float (); int64x4_u2 = create_int64x4 () } in
-  let t39 : t39 @ local = { int64x4_u2 = create_int64x4 (); str1 = create_string (); str0 = create_string () } in
-  let t40 : t40 @ local = { str0 = create_string (); str1 = create_string (); int64x2_u2 = create_int64x2 () } in
-  let t41 : t41 @ local = { int64x2_u1 = create_int64x2 (); float0 = create_float () } in
-  let t42 : t42 @ local = { str0 = create_string (); float_u1 = create_float_u () } in
+  let t0 : t0 @ local = { int64x4_u0 = create_int64x4 () } in
+  let t1 : t1 @ local = { str0 = create_string (); int64x4_u1 = create_int64x4 () } in
+  let t2 : t2 @ local = { int64x4_u0 = create_int64x4 () } in
+  let t3 : t3 @ local = { str0 = create_string (); int64x4_u1 = create_int64x4 () } in
+  let t4 : t4 @ local = { int64x4_u1 = create_int64x4 (); str0 = create_string () } in
+  let t5 : t5 @ local = { int64x2_u0 = create_int64x2 () } in
+  let t6 : t6 @ local = { float0 = create_float (); int64x4_u1 = create_int64x4 () } in
+  let t7 : t7 @ local = { str0 = create_string (); int64x4_u1 = create_int64x4 () } in
+  let t8 : t8 @ local = { str0 = create_string (); int64x2_u1 = create_int64x2 () } in
+  let t9 : t9 @ local = { int64x2_u0 = create_int64x2 () } in
+  let t10 : t10 @ local = { int64x4_u1 = create_int64x4 (); float0 = create_float () } in
+  let t11 : t11 @ local = { float0 = create_float (); int64x4_u1 = create_int64x4 () } in
+  let t12 : t12 @ local = { str0 = create_string (); int64x2_u1 = create_int64x2 () } in
+  let t13 : t13 @ local = { int64x2_u1 = create_int64x2 (); str0 = create_string () } in
+  let t14 : t14 @ local = { float_u0 = create_float_u () } in
+  let t15 : t15 @ local = { str0 = create_string (); str1 = create_string (); int64x4_u2 = create_int64x4 () } in
+  let t16 : t16 @ local = { int64x4_u1 = create_int64x4 (); float0 = create_float () } in
+  let t17 : t17 @ local = { int64x2_u1 = create_int64x2 (); float0 = create_float () } in
+  let t18 : t18 @ local = { int64x2_u1 = create_int64x2 (); str0 = create_string () } in
+  let t19 : t19 @ local = { str0 = create_string (); float_u1 = create_float_u () } in
+  let t20 : t20 @ local = { float_u0 = create_float_u () } in
+  let t21 : t21 @ local = { int64x4_u2 = create_int64x4 (); str1 = create_string (); str0 = create_string () } in
+  let t22 : t22 @ local = { int64x4_u2 = create_int64x4 (); str0 = create_string (); str1 = create_string () } in
+  let t23 : t23 @ local = { int64x2_u1 = create_int64x2 (); float0 = create_float () } in
+  let t24 : t24 @ local = { int64x2_u1 = create_int64x2 (); float0 = create_float () } in
+  let t25 : t25 @ local = { float_u1 = create_float_u (); str0 = create_string () } in
+  let t26 : t26 @ local = { float_u1 = create_float_u (); str0 = create_string () } in
+  let t27 : t27 @ local = { float32_u0 = create_float32_u () } in
+  let t28 : t28 @ local = { int64x4_u2 = create_int64x4 (); str1 = create_string (); float0 = create_float () } in
+  let t29 : t29 @ local = { int64x4_u2 = create_int64x4 (); str0 = create_string (); str1 = create_string () } in
+  let t30 : t30 @ local = { int64x2_u2 = create_int64x2 (); str0 = create_string (); str1 = create_string () } in
+  let t31 : t31 @ local = { int64x2_u1 = create_int64x2 (); float0 = create_float () } in
+  let t32 : t32 @ local = { float_u1 = create_float_u (); float0 = create_float () } in
+  let t33 : t33 @ local = { str0 = create_string (); float_u1 = create_float_u () } in
+  let t34 : t34 @ local = { str0 = create_string (); float32_u1 = create_float32_u () } in
+  let t35 : t35 @ local = { float32_u0 = create_float32_u () } in
+  let t36 : t36 @ local = { str1 = create_string (); int64x4_u2 = create_int64x4 (); float0 = create_float () } in
+  let t37 : t37 @ local = { float0 = create_float (); str1 = create_string (); int64x4_u2 = create_int64x4 () } in
+  let t38 : t38 @ local = { str0 = create_string (); int64x2_u2 = create_int64x2 (); str1 = create_string () } in
+  let t39 : t39 @ local = { str1 = create_string (); str0 = create_string (); int64x2_u2 = create_int64x2 () } in
+  let t40 : t40 @ local = { float_u1 = create_float_u (); float0 = create_float () } in
+  let t41 : t41 @ local = { float0 = create_float (); float_u1 = create_float_u () } in
+  let t42 : t42 @ local = { float32_u1 = create_float32_u (); str0 = create_string () } in
   let t43 : t43 @ local = { str0 = create_string (); float32_u1 = create_float32_u () } in
-  let t44 : t44 @ local = { float32_u0 = create_float32_u () } in
-  let t45 : t45 @ local = { float0 = create_float (); int64x4_u2 = create_int64x4 (); str1 = create_string () } in
-  let t46 : t46 @ local = { str1 = create_string (); int64x4_u2 = create_int64x4 (); float0 = create_float () } in
-  let t47 : t47 @ local = { int64x2_u2 = create_int64x2 (); str1 = create_string (); str0 = create_string () } in
-  let t48 : t48 @ local = { str1 = create_string (); str0 = create_string (); int64x2_u2 = create_int64x2 () } in
-  let t49 : t49 @ local = { float32_u1 = create_float32_u (); str0 = create_string () } in
+  let t44 : t44 @ local = { i32_0 = create_int32_u () } in
+  let t45 : t45 @ local = { int64x4_u2 = create_int64x4 (); str1 = create_string (); imm0 = create_int () } in
+  let t46 : t46 @ local = { float0 = create_float (); int64x4_u2 = create_int64x4 (); str1 = create_string () } in
+  let t47 : t47 @ local = { str1 = create_string (); float0 = create_float (); int64x2_u2 = create_int64x2 () } in
+  let t48 : t48 @ local = { str1 = create_string (); int64x2_u2 = create_int64x2 (); str0 = create_string () } in
+  let t49 : t49 @ local = { str1 = create_string (); float_u2 = create_float_u (); str0 = create_string () } in
   let t50_A : t50 @ local = (A (create_int64x4 ())) in
   let t51_A : t51 @ local = (A (create_int64x4 ())) in
   let t51_B : t51 @ local = (B (create_int64x4 ())) in
@@ -2964,7 +2962,7 @@ let go () =
   let t53_C : t53 @ local = (C (create_int64x4 ())) in
   let t54_A : t54 @ local = (A { int64x4_u0 = create_int64x4 () }) in
   let t54_B : t54 @ local = (B (create_int64x4 ())) in
-  let t55_A : t55 @ local = (A (create_string (), create_int64x4 ())) in
+  let t55_A : t55 @ local = (A (create_int64x4 (), create_string ())) in
   let t56_A : t56 @ local = (A (create_int64x4 ())) in
   let t56_B : t56 @ local = (B { int64x4_u0 = create_int64x4 () }) in
   let t57_A : t57 @ local = (A { int64x4_u0 = create_int64x4 () }) in
@@ -2992,16 +2990,16 @@ let go () =
   let t66_B : t66 @ local = (B (create_int64x4 ())) in
   let t66_C : t66 @ local = (C (create_int64x4 ())) in
   let t66_D : t66 @ local = (D (create_int64x4 ())) in
-  let t67_A : t67 @ local = (A (create_string (), create_int64x4 ())) in
+  let t67_A : t67 @ local = (A (create_int64x4 (), create_string ())) in
   let t67_B : t67 @ local = (B { int64x4_u0 = create_int64x4 () }) in
-  let t68_A : t68 @ local = (A { int64x4_u1 = create_int64x4 (); str0 = create_string () }) in
+  let t68_A : t68 @ local = (A { str0 = create_string (); int64x4_u1 = create_int64x4 () }) in
   let t68_B : t68 @ local = (B (create_int64x4 ())) in
   let t68_C : t68 @ local = (C (create_int64x4 ())) in
   let t69_A : t69 @ local = (A (create_int64x2 ())) in
   let t69_B : t69 @ local = (B (create_int64x4 ())) in
   let t70_A : t70 @ local = (A { int64x4_u0 = create_int64x4 () }) in
   let t71_A : t71 @ local = (A (create_int64x4 ())) in
-  let t71_B : t71 @ local = (B (create_int64x4 (), create_string ())) in
+  let t71_B : t71 @ local = (B (create_string (), create_int64x4 ())) in
   let t72_A : t72 @ local = (A { int64x4_u0 = create_int64x4 () }) in
   let t72_B : t72 @ local = (B { int64x4_u0 = create_int64x4 () }) in
   let t72_C : t72 @ local = (C (create_int64x4 ())) in
@@ -3009,7 +3007,7 @@ let go () =
   let t73_B : t73 @ local = (B (create_int64x4 ())) in
   let t73_C : t73 @ local = (C (create_int64x4 ())) in
   let t73_D : t73 @ local = (D (create_int64x4 ())) in
-  let t74_A : t74 @ local = (A { str0 = create_string (); int64x4_u1 = create_int64x4 () }) in
+  let t74_A : t74 @ local = (A { int64x4_u1 = create_int64x4 (); str0 = create_string () }) in
   let t74_B : t74 @ local = (B { int64x4_u0 = create_int64x4 () }) in
   let t75_A : t75 @ local = (A (create_int64x2 ())) in
   let t75_B : t75 @ local = (B (create_int64x4 ())) in
@@ -3021,11 +3019,11 @@ let go () =
   let t78_B : t78 @ local = (B (create_int64x4 ())) in
   let t78_C : t78 @ local = (C { int64x4_u0 = create_int64x4 () }) in
   let t79_A : t79 @ local = (A { int64x4_u0 = create_int64x4 () }) in
-  let t79_B : t79 @ local = (B (create_int64x4 (), create_string ())) in
+  let t79_B : t79 @ local = (B (create_string (), create_int64x4 ())) in
   let t80_A : t80 @ local = (A (create_int64x4 (), create_string ())) in
   let t80_B : t80 @ local = (B { int64x4_u0 = create_int64x4 () }) in
   let t80_C : t80 @ local = (C (create_int64x4 ())) in
-  let t81_A : t81 @ local = (A { str0 = create_string (); int64x4_u1 = create_int64x4 () }) in
+  let t81_A : t81 @ local = (A { int64x4_u1 = create_int64x4 (); str0 = create_string () }) in
   let t81_B : t81 @ local = (B (create_int64x4 ())) in
   let t81_C : t81 @ local = (C (create_int64x4 ())) in
   let t81_D : t81 @ local = (D (create_int64x4 ())) in
@@ -3034,9 +3032,9 @@ let go () =
   let t83_A : t83 @ local = (A { int64x4_u0 = create_int64x4 () }) in
   let t83_B : t83 @ local = (B (create_int64x4 ())) in
   let t83_C : t83 @ local = (C (create_int64x4 ())) in
-  let t84_A : t84 @ local = (A (create_float (), create_int64x4 ())) in
+  let t84_A : t84 @ local = (A (create_int64x4 (), create_float ())) in
   let t84_B : t84 @ local = (B (create_int64x4 ())) in
-  let t85_A : t85 @ local = (A { int64x4_u1 = create_int64x4 (); str0 = create_string () }) in
+  let t85_A : t85 @ local = (A { str0 = create_string (); int64x4_u1 = create_int64x4 () }) in
   let t86_A : t86 @ local = (A (create_int64x4 ())) in
   let t86_B : t86 @ local = (B { int64x4_u0 = create_int64x4 () }) in
   let t86_C : t86 @ local = (C (create_int64x4 ())) in
@@ -3046,7 +3044,7 @@ let go () =
   let t87_C : t87 @ local = (C { int64x4_u0 = create_int64x4 () }) in
   let t88_A : t88 @ local = (A (create_string (), create_int64x4 ())) in
   let t88_B : t88 @ local = (B (create_int64x4 (), create_string ())) in
-  let t89_A : t89 @ local = (A { int64x4_u1 = create_int64x4 (); str0 = create_string () }) in
+  let t89_A : t89 @ local = (A { str0 = create_string (); int64x4_u1 = create_int64x4 () }) in
   let t89_B : t89 @ local = (B { int64x4_u0 = create_int64x4 () }) in
   let t89_C : t89 @ local = (C (create_int64x4 ())) in
   let t90_A : t90 @ local = (A (create_int64x2 ())) in
@@ -3058,74 +3056,74 @@ let go () =
   let t92_A : t92 @ local = (A (create_int64x4 (), create_float ())) in
   let t92_B : t92 @ local = (B (create_int64x4 ())) in
   let t92_C : t92 @ local = (C (create_int64x4 ())) in
-  let t93_A : t93 @ local = (A { str0 = create_string (); int64x4_u1 = create_int64x4 () }) in
+  let t93_A : t93 @ local = (A { int64x4_u1 = create_int64x4 (); str0 = create_string () }) in
   let t93_B : t93 @ local = (B (create_int64x4 ())) in
-  let t94_A : t94 @ local = (A (create_string (), create_int64x2 ())) in
+  let t94_A : t94 @ local = (A (create_int64x2 (), create_string ())) in
   let t95_A : t95 @ local = (A (create_int64x4 ())) in
-  let t95_B : t95 @ local = (B (create_int64x4 (), create_string ())) in
+  let t95_B : t95 @ local = (B (create_string (), create_int64x4 ())) in
   let t95_C : t95 @ local = (C (create_int64x4 ())) in
   let t96_A : t96 @ local = (A { int64x4_u0 = create_int64x4 () }) in
   let t96_B : t96 @ local = (B { int64x4_u0 = create_int64x4 () }) in
   let t96_C : t96 @ local = (C (create_int64x4 ())) in
   let t96_D : t96 @ local = (D (create_int64x4 ())) in
-  let t97_A : t97 @ local = (A (create_int64x4 (), create_string ())) in
+  let t97_A : t97 @ local = (A (create_string (), create_int64x4 ())) in
   let t97_B : t97 @ local = (B (create_int64x4 ())) in
   let t97_C : t97 @ local = (C { int64x4_u0 = create_int64x4 () }) in
-  let t98_A : t98 @ local = (A { str0 = create_string (); int64x4_u1 = create_int64x4 () }) in
+  let t98_A : t98 @ local = (A { int64x4_u1 = create_int64x4 (); str0 = create_string () }) in
   let t98_B : t98 @ local = (B (create_int64x4 (), create_string ())) in
   let t99_A : t99 @ local = (A (create_int64x2 ())) in
   let t99_B : t99 @ local = (B { int64x4_u0 = create_int64x4 () }) in
   let t99_C : t99 @ local = (C (create_int64x4 ())) in
-  let t100 : t100 @ local = (~int64x4_u0:(create_int64x4 ()), ~str1:(create_string ())) in
-  let t101 : t101 @ local = (create_int64x4 (), ~float1:(create_float ())) in
-  let t102 : t102 @ local = (create_int64x2 (), ~str1:(create_string ())) in
+  let t100 : t100 @ local = (create_string (), ~int64x4_u1:(create_int64x4 ())) in
+  let t101 : t101 @ local = (~int64x4_u0:(create_int64x4 ()), create_float ()) in
+  let t102 : t102 @ local = (~int64x2_u0:(create_int64x2 ()), create_string ()) in
   let t103 : t103 @ local = (create_int64x4 (), create_string (), create_string ()) in
-  let t104 : t104 @ local = (~float0:(create_float ()), ~int64x2_u1:(create_int64x2 ())) in
-  let t105 : t105 @ local = (create_string (), ~float_u1:(create_float_u ())) in
-  let t106 : t106 @ local = (create_int64x4 (), ~float1:(create_float ()), create_string ()) in
-  let t107 : t107 @ local = (~int64x2_u0:(create_int64x2 ()), create_string (), create_string ()) in
-  let t108 : t108 @ local = (create_float_u (), ~float1:(create_float ())) in
-  let t109 : t109 @ local = (create_float32_u (), create_string ()) in
-  let t110 : t110 @ local = (~str0:(create_string ()), create_int (), ~int64x4_u2:(create_int64x4 ())) in
-  let t111 : t111 @ local = (~int64x2_u0:(create_int64x2 ()), ~float1:(create_float ()), create_string ()) in
-  let t112 : t112 @ local = (create_string (), create_string (), create_float_u ()) in
-  let t113 : t113 @ local = (~float32_u0:(create_float32_u ()), ~float1:(create_float ())) in
-  let t114 : t114 @ local = (~i32_0:(create_int32_u ()), ~str1:(create_string ())) in
-  let t115 : t115 @ local = (~str0:(create_string ()), ~int64x4_u1:(create_int64x4 ()), create_float ()) in
-  let t116 : t116 @ local = (~str0:(create_string ()), create_int (), ~int64x2_u2:(create_int64x2 ())) in
-  let t117 : t117 @ local = (~float0:(create_float ()), ~float_u1:(create_float_u ()), ~str2:(create_string ())) in
-  let t118 : t118 @ local = (~str0:(create_string ()), ~float32_u1:(create_float32_u ()), create_string ()) in
-  let t119 : t119 @ local = (create_int32_u (), create_float ()) in
-  let t120 : t120 @ local = (create_int64_u (), ~str1:(create_string ())) in
-  let t121 : t121 @ local = (create_int64x4 (), create_float (), create_float ()) in
-  let t122 : t122 @ local = (create_float (), create_int64x2 (), ~str2:(create_string ())) in
-  let t123 : t123 @ local = (create_float_u (), ~str1:(create_string ()), ~imm2:(create_int ())) in
-  let t124 : t124 @ local = (create_string (), create_float32_u (), ~float2:(create_float ())) in
-  let t125 : t125 @ local = (~i32_0:(create_int32_u ()), ~str1:(create_string ()), ~str2:(create_string ())) in
+  let t104 : t104 @ local = (create_float (), ~int64x2_u1:(create_int64x2 ())) in
+  let t105 : t105 @ local = (~float_u0:(create_float_u ()), ~str1:(create_string ())) in
+  let t106 : t106 @ local = (create_int64x4 (), ~str1:(create_string ()), create_float ()) in
+  let t107 : t107 @ local = (create_int64x2 (), create_string (), ~str2:(create_string ())) in
+  let t108 : t108 @ local = (create_float (), ~float_u1:(create_float_u ())) in
+  let t109 : t109 @ local = (~str0:(create_string ()), create_float32_u ()) in
+  let t110 : t110 @ local = (create_string (), ~imm1:(create_int ()), ~int64x4_u2:(create_int64x4 ())) in
+  let t111 : t111 @ local = (~int64x2_u0:(create_int64x2 ()), create_string (), ~float2:(create_float ())) in
+  let t112 : t112 @ local = (create_float_u (), create_string (), create_string ()) in
+  let t113 : t113 @ local = (create_float32_u (), ~float1:(create_float ())) in
+  let t114 : t114 @ local = (~i32_0:(create_int32_u ()), create_string ()) in
+  let t115 : t115 @ local = (~str0:(create_string ()), ~int64x4_u1:(create_int64x4 ()), ~float2:(create_float ())) in
+  let t116 : t116 @ local = (create_string (), ~int64x2_u1:(create_int64x2 ()), ~imm2:(create_int ())) in
+  let t117 : t117 @ local = (~float0:(create_float ()), create_float_u (), ~str2:(create_string ())) in
+  let t118 : t118 @ local = (create_string (), create_string (), ~float32_u2:(create_float32_u ())) in
+  let t119 : t119 @ local = (create_float (), create_int32_u ()) in
+  let t120 : t120 @ local = (create_string (), create_int64_u ()) in
+  let t121 : t121 @ local = (~int64x4_u0:(create_int64x4 ()), create_float (), create_float ()) in
+  let t122 : t122 @ local = (~int64x2_u0:(create_int64x2 ()), create_float (), create_string ()) in
+  let t123 : t123 @ local = (~float_u0:(create_float_u ()), ~str1:(create_string ()), create_int ()) in
+  let t124 : t124 @ local = (create_string (), create_float32_u (), create_float ()) in
+  let t125 : t125 @ local = (~str0:(create_string ()), ~i32_1:(create_int32_u ()), ~str2:(create_string ())) in
   let t126 : t126 @ local = (~i64_0:(create_int64_u ()), ~float1:(create_float ())) in
-  let t127 : t127 @ local = (create_string (), create_nativeint_u ()) in
-  let t128 : t128 @ local = (~int64x4_u0:(create_int64x4 ()), ~int64x4_u1:(create_int64x4 ())) in
-  let t129 : t129 @ local = (create_int64x4 (), create_float (), create_int ()) in
-  let t130 : t130 @ local = (create_int64x2 (), create_float (), ~float2:(create_float ())) in
-  let t131 : t131 @ local = (create_float (), create_float_u (), create_string ()) in
-  let t132 : t132 @ local = (~str0:(create_string ()), create_float32_u (), create_int ()) in
-  let t133 : t133 @ local = (create_float (), create_string (), create_int32_u ()) in
-  let t134 : t134 @ local = (create_string (), ~str1:(create_string ()), ~i64_2:(create_int64_u ())) in
-  let t135 : t135 @ local = (create_float (), create_nativeint_u ()) in
-  let t136 : t136 @ local = (~int64x4_u0:(create_int64x4 ()), create_int64x4 (), ~str2:(create_string ())) in
-  let t137 : t137 @ local = (create_int64x4 (), ~int64x2_u1:(create_int64x2 ())) in
-  let t138 : t138 @ local = (~str0:(create_string ()), ~str1:(create_string ()), create_int64x4 (), create_string ()) in
-  let t139 : t139 @ local = (create_int (), ~int64x2_u1:(create_int64x2 ()), ~float2:(create_float ())) in
-  let t140 : t140 @ local = (~float0:(create_float ()), create_float (), create_float_u ()) in
-  let t141 : t141 @ local = (~str0:(create_string ()), ~float1:(create_float ()), create_float32_u ()) in
-  let t142 : t142 @ local = (~imm0:(create_int ()), ~i32_1:(create_int32_u ()), ~str2:(create_string ())) in
-  let t143 : t143 @ local = (~str0:(create_string ()), ~i64_1:(create_int64_u ()), create_float ()) in
-  let t144 : t144 @ local = (~str0:(create_string ()), ~str1:(create_string ()), create_nativeint_u ()) in
-  let t145 : t145 @ local = (~int64x4_u0:(create_int64x4 ()), create_float (), create_int64x4 ()) in
-  let t146 : t146 @ local = (create_int64x4 (), ~int64x2_u1:(create_int64x2 ()), ~str2:(create_string ())) in
-  let t147 : t147 @ local = (create_float_u (), create_int64x4 ()) in
-  let t148 : t148 @ local = (~str0:(create_string ()), ~int64x4_u1:(create_int64x4 ()), ~float2:(create_float ()), create_string ()) in
-  let t149 : t149 @ local = (create_string (), ~str1:(create_string ()), ~int64x2_u2:(create_int64x2 ()), ~str3:(create_string ())) in
+  let t127 : t127 @ local = (~str0:(create_string ()), ~n1:(create_nativeint_u ())) in
+  let t128 : t128 @ local = (create_int64x4 (), ~int64x4_u1:(create_int64x4 ())) in
+  let t129 : t129 @ local = (create_int64x4 (), create_int (), create_float ()) in
+  let t130 : t130 @ local = (create_float (), ~float1:(create_float ()), create_int64x2 ()) in
+  let t131 : t131 @ local = (create_float_u (), create_float (), create_string ()) in
+  let t132 : t132 @ local = (~float32_u0:(create_float32_u ()), ~imm1:(create_int ()), ~str2:(create_string ())) in
+  let t133 : t133 @ local = (create_string (), create_float (), create_int32_u ()) in
+  let t134 : t134 @ local = (create_int64_u (), create_string (), create_string ()) in
+  let t135 : t135 @ local = (~n0:(create_nativeint_u ()), create_float ()) in
+  let t136 : t136 @ local = (create_int64x4 (), ~str1:(create_string ()), ~int64x4_u2:(create_int64x4 ())) in
+  let t137 : t137 @ local = (~int64x4_u0:(create_int64x4 ()), ~int64x2_u1:(create_int64x2 ())) in
+  let t138 : t138 @ local = (create_string (), ~str1:(create_string ()), ~int64x4_u2:(create_int64x4 ()), ~str3:(create_string ())) in
+  let t139 : t139 @ local = (~int64x2_u0:(create_int64x2 ()), ~imm1:(create_int ()), create_float ()) in
+  let t140 : t140 @ local = (create_float (), create_float_u (), ~float2:(create_float ())) in
+  let t141 : t141 @ local = (~float32_u0:(create_float32_u ()), ~float1:(create_float ()), ~str2:(create_string ())) in
+  let t142 : t142 @ local = (~str0:(create_string ()), ~imm1:(create_int ()), ~i32_2:(create_int32_u ())) in
+  let t143 : t143 @ local = (create_string (), create_int64_u (), ~float2:(create_float ())) in
+  let t144 : t144 @ local = (~str0:(create_string ()), create_string (), ~n2:(create_nativeint_u ())) in
+  let t145 : t145 @ local = (create_int64x4 (), create_int64x4 (), ~float2:(create_float ())) in
+  let t146 : t146 @ local = (~int64x2_u0:(create_int64x2 ()), create_int64x4 (), create_string ()) in
+  let t147 : t147 @ local = (~int64x4_u0:(create_int64x4 ()), ~float_u1:(create_float_u ())) in
+  let t148 : t148 @ local = (create_float (), ~str1:(create_string ()), ~str2:(create_string ()), ~int64x4_u3:(create_int64x4 ())) in
+  let t149 : t149 @ local = (create_string (), create_string (), create_string (), ~int64x2_u3:(create_int64x2 ())) in
   print_endline " - Doing GC";
   Gc.full_major ();
   opaque_ignore t0;
