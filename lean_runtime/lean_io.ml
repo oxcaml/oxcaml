@@ -174,6 +174,16 @@ let unix_errors : (Unix.error * int * int * string * error_kind) list =
       ELOOP, 62, 40, "too many symbolic links encountered", Invalid;
       EOVERFLOW, 84, 75, "value too large for defined data type", Other ]
 
+let error_of_errno code : Unix.error =
+  match
+    List.find_opt
+      (fun (_, macos, linux_code, _, _) ->
+        code = if linux then linux_code else macos)
+      unix_errors
+  with
+  | Some (error, _, _, _, _) -> error
+  | None -> EUNKNOWNERR code
+
 let make_error kind file code details : io_error =
   let code = untag code in
   let name = Option.value file ~default:"" in
@@ -730,41 +740,35 @@ let lean_io_prim_handle_is_tty handle =
   in
   untag (Bool.to_int tty)
 
-(* Lean uses [flock]; [Unix] only has [lockf], whose locks belong to the
-   process rather than to the handle and are released when any descriptor
-   of the file is closed. An exclusive lock needs a handle that can write
-   and a shared one a handle that can read. The whole file is locked, from
-   offset zero. *)
-let lock handle command =
-  using handle @@ fun () ->
-  let fd =
-    descriptor
-      ~output:
-        (match command with
-        | Unix.F_RLOCK | Unix.F_TRLOCK -> false
-        | _ -> true)
-      handle
-  in
-  let pos = Unix.LargeFile.lseek fd 0L SEEK_CUR in
-  ignore (Unix.LargeFile.lseek fd 0L SEEK_SET : int64);
-  Fun.protect
-    ~finally:(fun () -> ignore (Unix.LargeFile.lseek fd pos SEEK_SET : int64))
-    (fun () -> Unix.lockf fd command 0)
+(* [flock], which [Unix] does not have: see [lean_spawn.c]. The lock belongs
+   to the open file, so a handle with two channels always locks the same
+   one. *)
+external flock : Unix.file_descr -> int -> bool -> int = "lean_flock"
+
+let unlock = 0
+
+let lock_for ~exclusive = if tag exclusive <> 0 then 2 else 1
+
+(* Whether the lock was changed; if not, it is held through another handle,
+   and [wait] was not asked for. *)
+let lock handle operation ~wait =
+  using handle (fun () ->
+      match flock (descriptor ~output:false handle) operation wait with
+      | 0 -> true
+      | code -> (
+        match error_of_errno (-code) with
+        | (EAGAIN | EWOULDBLOCK) when not wait -> false
+        | error -> raise (Unix.Unix_error (error, "flock", ""))))
 
 let lean_io_prim_handle_lock handle exclusive : unit io =
   protect (fun () ->
-      lock handle (if tag exclusive <> 0 then Unix.F_LOCK else Unix.F_RLOCK))
+      ignore (lock handle (lock_for ~exclusive) ~wait:true : bool))
 
 let lean_io_prim_handle_try_lock handle exclusive : bool io =
-  match
-    lock handle (if tag exclusive <> 0 then Unix.F_TLOCK else Unix.F_TRLOCK)
-  with
-  | () -> Ok true
-  | exception Unix.Unix_error ((EAGAIN | EACCES), _, _) -> Ok false
-  | exception Unix.Unix_error (error, _, _) -> Error (decode_unix_error error)
+  protect (fun () -> lock handle (lock_for ~exclusive) ~wait:false)
 
 let lean_io_prim_handle_unlock handle : unit io =
-  protect (fun () -> lock handle Unix.F_ULOCK)
+  protect (fun () -> ignore (lock handle unlock ~wait:true : bool))
 
 (* Files and directories *)
 
@@ -1076,16 +1080,6 @@ external spawn_process :
   Unix.file_descr array ->
   bool ->
   int = "lean_spawn_process_bytecode" "lean_spawn_process"
-
-let error_of_errno code : Unix.error =
-  match
-    List.find_opt
-      (fun (_, macos, linux_code, _, _) ->
-        code = if linux then linux_code else macos)
-      unix_errors
-  with
-  | Some (error, _, _, _, _) -> error
-  | None -> EUNKNOWNERR code
 
 let rec waitpid flags pid =
   try Unix.waitpid flags pid

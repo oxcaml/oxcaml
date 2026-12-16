@@ -46,6 +46,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <unistd.h>
+#include <sys/file.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 
@@ -179,4 +180,27 @@ CAMLprim value lean_spawn_process_bytecode(value *argv, int argn)
   (void)argn;
   return lean_spawn_process(argv[0], argv[1], argv[2], argv[3], argv[4],
                             argv[5]);
+}
+
+/* The other system calls of Lean's runtime that [Unix] does not have. */
+
+/* [flock], as Lean uses it: the lock belongs to the open file, not to the
+   process as that of [Unix.lockf] does. [v_operation] is 0 to unlock, 1 for
+   a shared lock and 2 for an exclusive one; with [v_wait] the call waits for
+   the lock. Returns zero, or the negation of [errno]. */
+CAMLprim value lean_flock(value v_fd, value v_operation, value v_wait)
+{
+  int fd = Int_val(v_fd);
+  int operation =
+    Int_val(v_operation) == 0 ? LOCK_UN
+    : Int_val(v_operation) == 1 ? LOCK_SH : LOCK_EX;
+  int result;
+  if (!Bool_val(v_wait)) operation |= LOCK_NB;
+  caml_enter_blocking_section();
+  do {
+    result = flock(fd, operation);
+  } while (result < 0 && errno == EINTR);
+  result = result < 0 ? -errno : 0;
+  caml_leave_blocking_section();
+  return Val_long(result);
 }
