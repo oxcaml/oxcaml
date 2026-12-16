@@ -148,8 +148,8 @@ let base_type_constrs : type_constr list = [
   `Ptr_imm;
   `Addr;
   `Addr_imm;
-  `Slice;
   `Slice_imm;
+  `Slice;
 ]
 
 let or_null_extension_type_constrs : type_constr list = [

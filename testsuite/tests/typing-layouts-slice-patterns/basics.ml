@@ -2,6 +2,25 @@
    expect;
 *)
 
+(* Labels *)
+
+(* Without type annotations, the labels are those of [slice] *)
+let len s = s.#len
+let ptr s = s.#ptr
+[%%expect{|
+val len : ('a : any). 'a slice -> nativeint_u = <fun>
+val ptr : ('a : any). 'a slice -> 'a ptr = <fun>
+|}]
+
+(* Slices cannot be created with the labels *)
+let bad ptr len : 'a slice = #{ ptr; len }
+[%%expect{|
+Line 1, characters 29-42:
+1 | let bad ptr len : 'a slice = #{ ptr; len }
+                                 ^^^^^^^^^^^^^
+Error: Cannot create values of the private type "'a slice"
+|}]
+
 (* Variance *)
 
 type ab = [ `A | `B ]
