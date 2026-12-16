@@ -392,7 +392,6 @@ tail_call:
     value result = try_promote(v, p, hd, infix_offset, unscannable_prefix, st);
 
     if (result) {
-      CAMLassert(tag != Cont_tag);
       if (!Scannable_tag(tag)) {
         CAMLassert (infix_offset == 0);
         CAMLassert (unscannable_prefix == 0); /* not Closure_tag */
@@ -400,7 +399,7 @@ tail_call:
         for (mlsize_t i = 1; i < sz; i++) {
           Field(result, i) = Field(v, i);
         }
-      } else { /* Scannable, and neither Cont_tag nor Forward_tag */
+      } else { /* Scannable, and not Forward_tag */
         CAMLassert(tag < Infix_tag);
         /* Copy the non-scannable suffix of fields.
            There is some trickiness around the 0th field, which

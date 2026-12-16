@@ -1461,7 +1461,6 @@ static intnat mark_stack_push_block(struct mark_stack* stk, value block)
   CAMLassert(!Is_young(block));
   CAMLassert(Tag_val(block) != Infix_tag);
   CAMLassert(Scannable_val(block));
-  CAMLassert(Tag_val(block) != Cont_tag);
 
   uintnat block_scannable_wsz = Scannable_wosize_val(block);
 
@@ -1564,7 +1563,6 @@ static void mark_slice_darken(struct mark_stack* stk, value child,
     CAMLassert(!Has_status_hd(chd, caml_global_heap_state.GARBAGE));
     if (Has_status_hd(chd, caml_global_heap_state.UNMARKED)){
       Caml_state->stat_blocks_marked++;
-      CAMLassert(Tag_hd(chd) != Cont_tag);
       chd = mark_header(child, chd, caml_global_heap_state.MARKED);
       if(Scannable_hd(chd)) {
         *work -= mark_stack_push_block(stk, child);
@@ -1624,7 +1622,6 @@ Caml_noinline static intnat do_some_marking(struct mark_stack* stk,
         continue;
       }
       blocks_marked++;
-      CAMLassert(Tag_hd(hd) != Cont_tag);
       hd = mark_header(block, hd, heap_state.MARKED);
       budget--; /* header word */
       if (!Scannable_hd(hd)) {
@@ -1853,7 +1850,6 @@ void caml_darken(void* state, value v, volatile value* ignored) {
       (void)caml_atomic_counter_incr(&num_domains_to_mark);
       domain_state->marking_done = 0;
     }
-    CAMLassert(Tag_hd(hd) != Cont_tag);
     hd = mark_header(v, hd, caml_global_heap_state.MARKED);
     if (Scannable_hd(hd)) {
       mark_stack_push_block(domain_state->mark_stack, v);
