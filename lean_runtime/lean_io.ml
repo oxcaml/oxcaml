@@ -783,25 +783,23 @@ let lean_io_rename source target =
   protect ~file:(source ^ " and/or " ^ target) (fun () ->
       Sys.rename source target)
 
-(* Lean renames without replacing, atomically. [Unix] has no such call, so
-   a file is linked to its new name, which fails if that exists, then
-   unlinked from its old one. Anything else, or a file on a file system
-   without links, is checked for and then renamed, which is not atomic. *)
+(* Lean renames without replacing, atomically, which [Unix] cannot do: see
+   [lean_spawn.c]. On a system without such a call, the target is checked
+   for and the file is then renamed, which is not atomic. *)
+external rename_if_new : string -> string -> int = "lean_rename_if_new"
+
 let lean_io_rename_if_new source target =
-  let file = source ^ " and/or " ^ target in
-  let check_and_rename () =
-    match Unix.LargeFile.lstat target with
-    | _ -> raise (Unix.Unix_error (EEXIST, "rename", target))
-    | exception Unix.Unix_error (ENOENT, _, _) -> Unix.rename source target
-  in
-  protect ~file (fun () ->
-      match (Unix.LargeFile.lstat source).st_kind with
-      | S_REG -> (
-        match Unix.link source target with
-        | () -> Unix.unlink source
-        | exception Unix.Unix_error ((EPERM | EOPNOTSUPP | ENOSYS), _, _) ->
-          check_and_rename ())
-      | _ -> check_and_rename ())
+  protect ~file:(source ^ " and/or " ^ target) (fun () ->
+      match rename_if_new source target with
+      | 0 -> ()
+      | code -> (
+        match error_of_errno (-code) with
+        | ENOSYS -> (
+          match Unix.LargeFile.lstat target with
+          | _ -> raise (Unix.Unix_error (EEXIST, "rename", target))
+          | exception Unix.Unix_error (ENOENT, _, _) ->
+            Unix.rename source target)
+        | error -> raise (Unix.Unix_error (error, "rename", target))))
 
 let lean_io_hard_link source target =
   protect ~file:source (fun () -> Unix.link source target)

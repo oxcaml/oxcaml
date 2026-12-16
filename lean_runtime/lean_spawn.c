@@ -45,10 +45,14 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <stdio.h>
 #include <unistd.h>
 #include <sys/file.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#if defined(__linux__)
+#include <sys/syscall.h>
+#endif
 
 extern char **environ;
 
@@ -202,5 +206,30 @@ CAMLprim value lean_flock(value v_fd, value v_operation, value v_wait)
   } while (result < 0 && errno == EINTR);
   result = result < 0 ? -errno : 0;
   caml_leave_blocking_section();
+  return Val_long(result);
+}
+
+/* Renames a file unless something has the new name, atomically, as Lean
+   does. Returns zero, or the negation of [errno]: [ENOSYS] where the system
+   has no such call. */
+CAMLprim value lean_rename_if_new(value v_source, value v_target)
+{
+  char *source = caml_stat_strdup(String_val(v_source));
+  char *target = caml_stat_strdup(String_val(v_target));
+  int result;
+  caml_enter_blocking_section();
+#if defined(__APPLE__)
+  result = renameatx_np(AT_FDCWD, source, AT_FDCWD, target, RENAME_EXCL);
+#elif defined(__linux__) && defined(SYS_renameat2)
+  /* [RENAME_NOREPLACE], which old C libraries do not define. */
+  result = syscall(SYS_renameat2, AT_FDCWD, source, AT_FDCWD, target, 1);
+#else
+  result = -1;
+  errno = ENOSYS;
+#endif
+  result = result < 0 ? -errno : 0;
+  caml_leave_blocking_section();
+  caml_stat_free(source);
+  caml_stat_free(target);
   return Val_long(result);
 }
