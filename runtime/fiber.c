@@ -523,6 +523,9 @@ static void pending_free_push(struct stack_info* stack)
               memory_order_release, memory_order_relaxed));
 }
 
+static_assert(HEADER_RESERVED_BITS > 0,
+              "Embedded_cont_hd requires reserved header bits");
+
 /* Per-domain stack stats (see fiber.h). */
 static_assert(sizeof(struct caml_stack_stats) % 64 == 0, "");
 struct caml_stack_stats caml_domain_stack_stats[Max_domains_max];
@@ -926,7 +929,6 @@ static void scan_local_allocations(scanning_action f, void* fdata,
     hd = With_status_hd(hd, NOT_MARKABLE);
     *hp = hd;
     CAMLassert(Tag_hd(hd) != Infix_tag);  /* start of object, no infix */
-    CAMLassert(Tag_hd(hd) != Cont_tag);   /* no local continuations */
     if (!Scannable_hd(hd)) {
       sp += Bhsize_hd(hd);
       continue;
@@ -1939,7 +1941,7 @@ struct stack_info* caml_cont_idle_stacks_from_stw(value cont)
 {
   struct stack_info* head = Stack_of_embedded_cont(cont);
 
-  CAMLassert(Is_block(cont) && Tag_val(cont) == Cont_tag);
+  CAMLassert(Is_block(cont) && Is_embedded_cont(cont));
   CAMLassert(Ptr_val(Cont_last_fiber(cont)) != NULL);
 
   if (!caml_idle_stacks) return head;

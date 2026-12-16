@@ -1285,7 +1285,6 @@ static void verify_object(struct heap_verify_state* st, value v) {
   st->objs++;
 
   CAMLassert(Has_status_val(v, caml_global_heap_state.UNMARKED));
-  CAMLassert(Tag_val(v) != Cont_tag);
 
   if (Scannable_val(v)) {
     int i = 0;
@@ -1481,7 +1480,6 @@ static void compact_update_block(header_t* p)
     large allocations. We could find it in roots but those use
     [compact_update_value]. */
   CAMLassert(tag != Infix_tag);
-  CAMLassert(tag != Cont_tag);
 
   uintnat offset = 0;
 

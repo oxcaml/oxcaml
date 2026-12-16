@@ -155,7 +155,7 @@ function caml_perform_effect(eff, k0) {
   var handler = caml_current_stack.h[3];
   var last_fiber = caml_current_stack;
   last_fiber.k = k0;
-  var cont = [245 /*continuation*/, last_fiber, last_fiber];
+  var cont = [251 /*abstract*/, last_fiber, last_fiber];
   // Move to parent fiber and execute the effect handler there
   // The handler is defined in Stdlib.Effect, so we know that the arity matches
   var k1 = caml_pop_fiber();
@@ -179,7 +179,7 @@ function caml_perform_effect(eff, k0) {
   var handler = caml_current_stack.h[3];
   var last_fiber = caml_current_stack;
   last_fiber.k = k0;
-  var cont = [245 /*continuation*/, last_fiber, last_fiber];
+  var cont = [251 /*abstract*/, last_fiber, last_fiber];
   // Move to parent fiber and execute the effect handler there
   // The handler is defined in Stdlib.Effect, so we know that the arity matches
   var k1 = caml_pop_fiber();
