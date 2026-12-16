@@ -93,25 +93,23 @@ let check_is_available () =
        -I"
   | (_ : Path.t * Subst.Lazy.module_declaration) -> ()
 
-let field name =
+let find name =
   let env = Lazy.force Env.initial in
-  if not (is_runtime_name name)
-  then None
-  else
-    match Env.find_value_by_name (lid name) env with
-    | exception Not_found -> None
-    | ( _,
-        { val_kind =
-            Val_prim _ | Val_mut _ | Val_ivar _ | Val_self _ | Val_anc _;
-          _
-        } ) ->
-      None
-    | path, { val_kind = Val_reg _; _ } -> (
-      match Env.find_value_address ~loc:Location.none path env with
-      | Adot (Aunit _, _, field) -> Some field
-      | Adot ((Alocal _ | Adot _), _, _) | Aunit _ | Alocal _ -> None)
+  match Env.find_value_by_name (lid name) env with
+  | exception Not_found -> None
+  | ( _,
+      { val_kind = Val_prim _ | Val_mut _ | Val_ivar _ | Val_self _ | Val_anc _;
+        _
+      } ) ->
+    None
+  | path, { val_kind = Val_reg _; _ } -> (
+    match Env.find_value_address ~loc:Location.none path env with
+    | Adot (Aunit _, _, field) -> Some field
+    | Adot ((Alocal _ | Adot _), _, _) | Aunit _ | Alocal _ -> None)
+
+let field name = if is_runtime_name name then find name else None
 
 let required_field name =
-  match field name with
+  match find name with
   | Some field -> field
   | None -> L.error "the Lean runtime (%s) lacks %s" module_name name

@@ -162,7 +162,7 @@ let run_io_action t env name ~(body : Simple.t -> RE.t) =
   | Call call ->
     Calls.bind_call t env "io_result" call ~body:(fun result ->
         Calls.bind_call t env "io_value"
-          (Calls.runtime_helper_call "lean_run_init" [result])
+          (Calls.runtime_helper_call "oxcaml_run_init" [result])
           ~body)
   | Failing_application message ->
     Calls.fail_then t env message ~after:(body (G.tagged_int t 0))
@@ -172,14 +172,14 @@ let run_io_action t env name ~(body : Simple.t -> RE.t) =
 
 (** Every domain can reach a constant, so the runtime is told of each one that
     is an object when it has been computed, as Lean's initialisers call
-    [lean_mark_persistent]: it marks the arrays, references and so on that the
+    [oxcaml_mark_persistent]: it marks the arrays, references and so on that the
     constant refers to as shared. (The result of an [initialize] action is
-    handled by [lean_run_init].) [body] receives the constant. *)
+    handled by [oxcaml_run_init].) [body] receives the constant. *)
 let mark_persistent t env (ty : L.ty) value ~(body : Simple.t -> RE.t) =
   match ty with
   | Object | Tobject ->
     Calls.bind_call t env "persistent"
-      (Calls.runtime_helper_call "lean_mark_persistent" [value])
+      (Calls.runtime_helper_call "oxcaml_mark_persistent" [value])
       ~body
   | Tagged | Erased | Void | Uint8 | Uint16 | Uint32 | Uint64 | Usize | Float
   | Float32 ->

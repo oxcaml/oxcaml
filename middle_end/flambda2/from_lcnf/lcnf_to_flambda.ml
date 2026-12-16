@@ -236,7 +236,7 @@ and bind_value t env (binder : L.binder) (value : L.value) ~(body : E.t -> RE.t)
     | Some simple, _ -> define simple
     | None, Nat digits ->
       Calls.bind_call t env binder.hint
-        (Calls.runtime_helper_call "lean_cstr_to_nat"
+        (Calls.runtime_helper_call "oxcaml_cstr_to_nat"
            [Simple.symbol (G.string_symbol t digits)])
         ~body:define
     | None, Bytes contents ->

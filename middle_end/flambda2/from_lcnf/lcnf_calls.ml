@@ -140,7 +140,7 @@ let runtime_helper_call name args =
     [message]. *)
 let failing_closure t message =
   Call
-    (runtime_helper_call "lean_missing_extern_closure"
+    (runtime_helper_call "oxcaml_missing_extern_closure"
        [Simple.symbol (G.string_symbol t message)])
 
 let missing_declaration_message name = name ^ " (Lean gave no code for it)"
@@ -255,7 +255,7 @@ let bind_call t env name (call : call) ~(body : Simple.t -> RE.t) =
    definitions that follow it at toplevel stay. *)
 let fail_then t env message ~(after : RE.t) =
   bind_call t env "failed"
-    (runtime_helper_call "lean_missing_extern"
+    (runtime_helper_call "oxcaml_missing_extern"
        [Simple.symbol (G.string_symbol t message)])
     ~body:(fun (_ : Simple.t) -> after)
 

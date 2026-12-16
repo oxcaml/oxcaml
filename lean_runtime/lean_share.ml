@@ -230,7 +230,7 @@ let (share @ portable) value =
 (** Shares a constant of a module, or the result of an [initialize] declaration,
     which every domain can reach from then on. To be called where the constant
     is initialised, before any task is created. Lean calls this
-    [lean_mark_persistent]. *)
+    [oxcaml_mark_persistent]. *)
 let (persist @ portable) (value : 'a) : 'a =
   share_value (Obj.repr value);
   value

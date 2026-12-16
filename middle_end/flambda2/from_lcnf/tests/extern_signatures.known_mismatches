@@ -29,6 +29,3 @@
 # the name of a function and a diagnosis. A function is taken off this list
 # when the check finds nothing wrong with it.
 
-# Lean's interpreter declares a function of this name with four arguments.
-# The one of the runtime is the compiler's own helper for initialisers.
-lean_run_init is a helper of the compiler under the name of a Lean function

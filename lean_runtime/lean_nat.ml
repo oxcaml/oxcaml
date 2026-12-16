@@ -607,7 +607,7 @@ let nat_of_decimal s =
   then Some (nat_of_digits s 0 (String.length s))
   else None
 
-let lean_cstr_to_nat (s : string) : nat =
+let oxcaml_cstr_to_nat (s : string) : nat =
   match nat_of_decimal s with
   | Some n -> n
   | None -> panic "lean_cstr_to_nat/lean_cstr_to_int: not a decimal numeral"

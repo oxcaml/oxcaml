@@ -43,5 +43,8 @@ val check_is_available : unit -> unit
     functions of the C mathematical library that Lean uses, are looked up. *)
 val field : string -> int option
 
-(** As {!field}, for a function that every version of the runtime has. *)
+(** The position of a function that the compiler itself calls and that every
+    version of the runtime has. Such functions have names starting with
+    [oxcaml_] when Lean's runtime has no function like them, so that Lean code
+    cannot name them. *)
 val required_field : string -> int

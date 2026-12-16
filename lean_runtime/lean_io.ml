@@ -1426,14 +1426,14 @@ let describe_error (error : io_error) =
     with_file file details
   | Unexpected_eof -> "end of file"
 
-(* Not functions of Lean's runtime. The compiler calls [lean_run_init] on the
-   result of each action run when a module is initialised, and
-   [lean_mark_persistent] on each constant of a module when it has been
-   computed: every domain can reach these values, so they are shared (see
-   [Lean_share]). *)
-let lean_mark_persistent (value : Obj.t) = Lean_share.persist value
+(* Not functions of Lean's runtime, hence their names. The compiler calls
+   [oxcaml_run_init] on the result of each action run when a module is
+   initialised, and [oxcaml_mark_persistent] on each constant of a module when
+   it has been computed: every domain can reach these values, so they are
+   shared (see [Lean_share]). *)
+let oxcaml_mark_persistent (value : Obj.t) = Lean_share.persist value
 
-let lean_run_init (result : Obj.t io) =
+let oxcaml_run_init (result : Obj.t io) =
   match result with
   | Ok value -> Lean_share.persist value
   | Error error ->
