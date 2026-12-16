@@ -206,7 +206,7 @@ type ('a : float64) t = { i : 'a; j : 'a; }
 type floatu_t = float# t#
 |}]
 
-(* But not float, mixed float/float#, or [@@unboxed] records *)
+(* But not float, [@@unboxed], or [@@represent_as_float_array] records *)
 type r = { f : float ; f2 : float }
 type bad = r#
 [%%expect{|
