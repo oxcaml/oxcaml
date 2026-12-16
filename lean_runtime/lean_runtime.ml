@@ -1875,9 +1875,10 @@ let lean_missing_extern_closure c_name (_ : Obj.t) : Obj.t =
 
 let[@inline] lean_is_scalar (x : 'a) = of_bool (Obj.is_int (Obj.repr x))
 
-(* There are no reference counts. Arrays behave as if they were never
-   shared, and nothing else is updated in place. *)
-let[@inline] lean_is_exclusive_obj (_ : 'a) = of_bool true
+(* Lean answers from the reference count of an object. There is none here,
+   so any object may be referred to from elsewhere; a scalar is exclusive, as
+   in Lean. *)
+let[@inline] lean_is_exclusive_obj (x : 'a) = lean_is_scalar x
 
 (* Lean code keeps addresses, as keys of hash tables for instance, and
    expects the address of an object never to change: see [Lean_identity].

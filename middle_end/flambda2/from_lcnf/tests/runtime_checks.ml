@@ -593,7 +593,15 @@ let check_copy () =
   check (long = long') "a long list, after a collection";
   check (String.equal (f' 3) "env!") "a closure, after a collection"
 
+(* Nothing says that an object is referred to from one place only. *)
+let check_exclusive () =
+  check (to_bool (R.lean_is_exclusive_obj 5)) "a scalar is not exclusive";
+  check
+    (not (to_bool (R.lean_is_exclusive_obj (Sys.opaque_identity (ref 5)))))
+    "an object is exclusive"
+
 let () =
+  check_exclusive ();
   check_scaleb ();
   check_order ();
   check_budgets ();
