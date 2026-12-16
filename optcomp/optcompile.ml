@@ -222,10 +222,15 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
     | Some compile_lcnf ->
       Misc.try_finally ?always:None
         ~exceptionally:Misc.remove_successful_output_files (fun () ->
+          (* Lean's own compiler does not fuse floating-point operations, so
+             neither is done here: a fused multiply and add rounds once. *)
           let main_module_block_format =
-            compile_lcnf ~keep_symbol_tables ~source_file
-              ~prefixname:(Unit_info.prefix info.target)
-              ~ppf_dump:info.ppf_dump ~compilation_unit:info.module_name
+            Misc.protect_refs
+              [R (Oxcaml_flags.float_op_fusion, false)]
+              (fun () ->
+                compile_lcnf ~keep_symbol_tables ~source_file
+                  ~prefixname:(Unit_info.prefix info.target)
+                  ~ppf_dump:info.ppf_dump ~compilation_unit:info.module_name)
           in
           Compilenv.save_unit_info
             (Unit_info.Artifact.filename
