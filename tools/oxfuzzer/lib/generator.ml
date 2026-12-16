@@ -1,5 +1,6 @@
 (* Random generation of the IR, configurable through [Config]. *)
 module Bin_op = Ir.Bin_op
+module Byte_access = Ir.Byte_access
 module Eff = Ir.Eff
 module Binding = Ir.Binding
 module Exn = Ir.Exn
@@ -12,6 +13,7 @@ module Name = Ir.Name
 module Number = Ir.Number
 module NumberTy = Ir.NumberTy
 module Place = Ir.Place
+module Poly_op = Ir.Poly_op
 module Statement = Ir.Statement
 module Sum = Ir.Sum
 module Ty = Ir.Ty
@@ -38,7 +40,11 @@ module State = struct
       mutable handles_remaining : int;
       mutable conditional_expressions_remaining : int;
       mutable stack_functions_remaining : int;
-      mutable deep_recursions_remaining : int
+      mutable deep_recursions_remaining : int;
+      mutable byte_accesses_remaining : int;
+      mutable atomics_remaining : int;
+      mutable polymorphic_comparisons_remaining : int;
+      mutable array_copies_remaining : int
     }
 
   let create random_state =
@@ -63,7 +69,12 @@ module State = struct
       conditional_expressions_remaining =
         Config.max_conditional_expression_count;
       stack_functions_remaining = Config.max_stack_function_count;
-      deep_recursions_remaining = Config.max_deep_recursion_count
+      deep_recursions_remaining = Config.max_deep_recursion_count;
+      byte_accesses_remaining = Config.max_byte_access_count;
+      atomics_remaining = Config.max_atomic_count;
+      polymorphic_comparisons_remaining =
+        Config.max_polymorphic_comparison_count;
+      array_copies_remaining = Config.max_array_copy_count
     }
 
   let fresh t = Fresh.next t.names
@@ -367,12 +378,52 @@ let gen_scalar_type ?(value_only = false) (st : State.t) =
   then Ty.String
   else Ty.Number (random_number_ty ~value_only st)
 
+(* The components of the elements of an array of unboxed tuples are either all
+   values or all ignored by the GC. Immediates are both. *)
+let gen_product_array_element_type (st : State.t) =
+  let unboxed =
+    List.filter_map
+      (fun (nty : NumberTy.t) ->
+        if nty.unboxed then Some (Ty.Number nty) else None)
+      st.number_types
+  in
+  let gen_leaf =
+    if (not (List.is_empty unboxed)) && Random.State.bool st.random_state
+    then
+      fun () ->
+        random_element st (Ty.Bool :: Ty.Number (NumberTy.boxed Int) :: unboxed)
+    else fun () -> gen_scalar_type ~value_only:true st
+  in
+  let rec gen depth =
+    Ty.Unboxed_tuple
+      (List.init
+         (random_int_in_range st ~min:2 ~max:Config.max_unboxed_tuple_arity)
+         (fun _ ->
+           if
+             depth < Config.max_unboxed_tuple_depth
+             && with_probability st
+                  ~probability:Config.unboxed_tuple_probability
+           then gen (depth + 1)
+           else gen_leaf ()))
+  in
+  gen 1
+
+let gen_array_type (st : State.t) =
+  let element_ty =
+    if
+      st.swarm.unboxed_product_arrays
+      && with_probability st ~probability:Config.product_array_probability
+    then gen_product_array_element_type st
+    else gen_scalar_type st
+  in
+  Ty.Array (element_ty, gen_array_dimensions st)
+
 (* With [value_only], only types of layout value are generated. Arrays are
    values whatever their element type. *)
 let gen_scalar_or_array_type ?(value_only = false) (st : State.t) =
   if
     st.swarm.arrays && with_probability st ~probability:Config.array_probability
-  then Ty.Array (gen_scalar_type st, gen_array_dimensions st)
+  then gen_array_type st
   else gen_scalar_type ~value_only st
 
 let gen_type_with_unboxed_tuples (st : State.t) ~leaf =
@@ -510,7 +561,7 @@ let gen_variant_types (st : State.t) =
 let gen_or_null_payload_type (st : State.t) =
   if
     st.swarm.arrays && with_probability st ~probability:Config.array_probability
-  then Ty.Array (gen_scalar_type st, gen_array_dimensions st)
+  then gen_array_type st
   else
     let numbers =
       List.filter_map
@@ -657,10 +708,8 @@ let places (st : State.t) (env : Env.t) ~for_write =
         if for_write && not st.swarm.array_writes
         then []
         else
-          [ ( element_ty,
-              fun () ->
-                Place.Element (make (), gen_array_indices st env dimensions) )
-          ]
+          collect element_ty true (fun () ->
+              Place.Element (make (), gen_array_indices st env dimensions))
       | Ty.Unboxed_tuple components ->
         List.mapi
           (fun index ty ->
@@ -867,6 +916,14 @@ let gen_scalar_const (st : State.t) (ty : Ty.t) =
       (maybe_opaque st ~enabled:st.swarm.opaque_leaves
          ~probability:Config.opaque_leaf_probability)
 
+let rec gen_element_const (st : State.t) (ty : Ty.t) =
+  match ty with
+  | Unboxed_tuple components ->
+    Expr.Unboxed_tuple (List.map (gen_element_const st) components)
+  | Number _ | Bool | String | Array _ | Record _ | Variant _ | Or_null _
+  | Arrow _ | Unit_u ->
+    Gen.run_exn (gen_scalar_const st ty)
+
 (* CR-someday xclerc: Let arrays have arbitrary types, including records. *)
 let gen_array st env element_ty dimensions =
   if with_probability st ~probability:Config.array_literal_probability
@@ -875,7 +932,7 @@ let gen_array st env element_ty dimensions =
     let pool =
       List.init
         (random_int_in_range st ~min:1 ~max:(max 1 (count / 2)))
-        (fun _ -> Gen.run_exn (gen_scalar_const st element_ty))
+        (fun _ -> gen_element_const st element_ty)
     in
     let rec literal = function
       | [] -> random_element st pool
@@ -887,9 +944,40 @@ let gen_array st env element_ty dimensions =
     let init =
       match gen_var st env element_ty with
       | Some generate -> generate ()
-      | None -> Gen.run_exn (gen_scalar_const st element_ty)
+      | None -> gen_element_const st element_ty
     in
     Expr.Array_make { dimensions; init_name = State.fresh st; init }
+
+(* Whether the polymorphic comparisons apply to [ty] and give the same results
+   whatever the representation of the values: there are no functions, on which
+   they raise, and no unboxed fields or elements. *)
+let rec is_comparable (ty : Ty.t) =
+  match ty with
+  | Number { unboxed; _ } -> not unboxed
+  | Bool | String -> true
+  | Array (element_ty, _) -> is_comparable element_ty
+  | Record { unboxed; fields; _ } ->
+    (not unboxed)
+    && List.for_all (fun (field : Ty.field) -> is_comparable field.ty) fields
+  | Variant { constructors; _ } ->
+    List.for_all
+      (fun (constructor : Ty.constructor) ->
+        List.for_all is_comparable constructor.args)
+      constructors
+  | Unboxed_tuple _ | Or_null _ | Arrow _ | Unit_u -> false
+
+let gen_comparable_type (st : State.t) =
+  let aggregates =
+    List.filter is_comparable
+      (List.map (fun record -> Ty.Record record) st.record_types
+      @ List.map (fun variant -> Ty.Variant variant) st.variant_types)
+  in
+  if (not (List.is_empty aggregates)) && Random.State.bool st.random_state
+  then random_element st aggregates
+  else if
+    st.swarm.arrays && with_probability st ~probability:Config.array_probability
+  then Ty.Array (gen_scalar_type ~value_only:true st, gen_array_dimensions st)
+  else gen_scalar_type ~value_only:true st
 
 (* A number computed from [variables] without calls, loops or exceptions, so
    that it is cheap to evaluate many times. *)
@@ -1064,7 +1152,130 @@ let rec gen_number (st : State.t) (env : Env.t) (nty : NumberTy.t) =
          1, gen_let_stack_function st env (Ty.Number nty);
          1, gen_handle st env (Ty.Number nty);
          1, gen_try_expr st env (Ty.Number nty);
-         1, gen_match st env (Ty.Number nty) ])
+         1, gen_match st env (Ty.Number nty);
+         1, gen_string_load st env nty;
+         1, gen_bytes_store_and_load st env nty;
+         1, gen_atomic_ops st env nty;
+         ( 1,
+           Gen.map (gen_poly_compare st env Poly_op.Compare) ~f:(fun expr ->
+               Expr.Convert { expr; from = NumberTy.boxed Int; to_ = nty }) ) ])
+
+and can_gen_byte_access (st : State.t) =
+  st.swarm.byte_accesses && st.byte_accesses_remaining > 0
+
+and gen_string_load (st : State.t) env (nty : NumberTy.t) =
+  Gen.when_ (can_gen_byte_access st) (fun () ->
+      st.byte_accesses_remaining <- st.byte_accesses_remaining - 1;
+      let access = random_element st Byte_access.all in
+      let string = gen_value st env Ty.String in
+      let index = gen_value st env (Ty.Number (NumberTy.boxed Int)) in
+      Expr.Convert
+        { expr =
+            Expr.String_load { access; string; index; name = State.fresh st };
+          from = Byte_access.ty access;
+          to_ = nty
+        })
+
+and gen_bytes_store (st : State.t) env ~load =
+  st.byte_accesses_remaining <- st.byte_accesses_remaining - 1;
+  let access = random_element st Byte_access.all in
+  let string = gen_value st env Ty.String in
+  let index = gen_value st env (Ty.Number (NumberTy.boxed Int)) in
+  let value = gen_value st env (Ty.Number (Byte_access.ty access)) in
+  Expr.Bytes_store { access; string; index; value; load; name = State.fresh st }
+
+and gen_bytes_store_and_load (st : State.t) env (nty : NumberTy.t) =
+  Gen.when_ (can_gen_byte_access st) (fun () ->
+      let load = random_element st Byte_access.all in
+      Expr.Convert
+        { expr = gen_bytes_store st env ~load:(Some load);
+          from = Byte_access.ty load;
+          to_ = nty
+        })
+
+and gen_atomic_ops (st : State.t) env (nty : NumberTy.t) =
+  Gen.when_
+    (st.swarm.atomics && st.atomics_remaining > 0)
+    (fun () ->
+      st.atomics_remaining <- st.atomics_remaining - 1;
+      let gen_operand () =
+        if
+          with_probability st
+            ~probability:Config.small_atomic_operand_probability
+        then
+          Expr.Const
+            { number =
+                Number.Int (random_element st [0; 1; 2; -1; min_int; max_int]);
+              unboxed = false
+            }
+        else gen_value st env (Ty.Number (NumberTy.boxed Int))
+      in
+      let gen_two_operands make =
+        let expected = gen_operand () in
+        let desired = gen_operand () in
+        make ~expected ~desired
+      in
+      let gen_op () : Expr.atomic_op =
+        match Random.State.int st.random_state 14 with
+        | 0 -> Atomic_get
+        | 1 -> Atomic_set (gen_operand ())
+        | 2 -> Atomic_exchange (gen_operand ())
+        | 3 | 4 ->
+          gen_two_operands (fun ~expected ~desired ->
+              Expr.Atomic_compare_and_set { expected; desired })
+        | 5 ->
+          gen_two_operands (fun ~expected ~desired ->
+              Expr.Atomic_compare_exchange { expected; desired })
+        | 6 -> Atomic_fetch_and_add (gen_operand ())
+        | 7 -> Atomic_add (gen_operand ())
+        | 8 -> Atomic_sub (gen_operand ())
+        | 9 -> Atomic_logand (gen_operand ())
+        | 10 -> Atomic_logor (gen_operand ())
+        | 11 -> Atomic_logxor (gen_operand ())
+        | 12 -> Atomic_incr
+        | _ -> Atomic_decr
+      in
+      let init = gen_operand () in
+      let ops =
+        List.init
+          (random_int_in_range st ~min:1 ~max:Config.max_atomic_op_count)
+          (fun _ -> gen_op ())
+      in
+      Expr.Convert
+        { expr = Expr.Atomic_ops { init; ops; name = State.fresh st };
+          from = NumberTy.boxed Int;
+          to_ = nty
+        })
+
+and gen_poly_compare (st : State.t) env op =
+  Gen.when_
+    (st.swarm.polymorphic_comparisons
+    && st.polymorphic_comparisons_remaining > 0)
+    (fun () ->
+      st.polymorphic_comparisons_remaining
+        <- st.polymorphic_comparisons_remaining - 1;
+      let ty = gen_comparable_type st in
+      let lhs = gen_value st env ty in
+      let rhs = gen_value st env ty in
+      Expr.Poly_compare
+        { ty; op; lhs; rhs; opaque = Random.State.bool st.random_state })
+
+and gen_array_copy (st : State.t) env element_ty dimensions =
+  let ty = Ty.Array (element_ty, dimensions) in
+  match dimensions with
+  | length :: rest
+    when st.swarm.array_operations
+         && st.array_copies_remaining > 0
+         && (is_value element_ty || not (List.is_empty rest)) ->
+    Gen.create (fun () ->
+        st.array_copies_remaining <- st.array_copies_remaining - 1;
+        let array = gen_value st env ty in
+        if Random.State.bool st.random_state
+        then Expr.Array_copy array
+        else
+          let split = random_int_in_range st ~min:0 ~max:length in
+          Expr.Array_split { array; length; split; name = State.fresh st })
+  | _ :: _ | [] -> Gen.unavailable
 
 and gen_compare (st : State.t) env ty =
   let op = random_element st (Bin_op.compare_ops_for_ty ty) in
@@ -1208,7 +1419,10 @@ and gen_string (st : State.t) env =
          1, gen_fun_call st env Ty.String;
          1, gen_closure_call st env Ty.String;
          1, gen_try_expr st env Ty.String;
-         1, gen_match st env Ty.String ])
+         1, gen_match st env Ty.String;
+         ( 1,
+           Gen.when_ (can_gen_byte_access st) (fun () ->
+               gen_bytes_store st env ~load:None) ) ])
 
 (* Arguments of wide functions are mostly variables, to keep programs small. *)
 and gen_arguments (st : State.t) env params =
@@ -1895,7 +2109,10 @@ and gen_bool (st : State.t) env =
          1, gen_recursive_call st env Ty.Bool;
          1, gen_handle st env Ty.Bool;
          1, gen_try_expr st env Ty.Bool;
-         1, gen_match st env Ty.Bool ])
+         1, gen_match st env Ty.Bool;
+         ( 2,
+           gen_poly_compare st env
+             (random_element st Poly_op.[Equal; Less_than; Less_equal]) ) ])
 
 and gen_raise (st : State.t) (env : Env.t) : Expr.raise =
   let exn = random_element st env.catchable_exceptions in
@@ -1961,6 +2178,7 @@ and gen_value_of_type (st : State.t) env ty =
           (Gen.weighted st.random_state
              [ 3, gen_existing st env ty;
                2, Gen.create (fun () -> gen_array st env element_ty dimensions);
+               1, gen_array_copy st env element_ty dimensions;
                1, gen_fun_call st env ty;
                1, gen_closure_call st env ty;
                1, gen_try_expr st env ty;
@@ -2271,6 +2489,57 @@ and gen_fun_body (st : State.t) (env : Env.t) depth =
         Gen.when_ st.swarm.gc_calls (fun () ->
             continue env (Statement.Gc (gen_gc_call st)))
       in
+      (* Copies a part of an array to an array, which can be the same one, or
+         fills it with a value. *)
+      let gen_array_blit =
+        let arrays =
+          List.filter_map
+            (fun (ty, make) ->
+              match ty with
+              | Ty.Array (element_ty, length :: rest) ->
+                Some (ty, element_ty, length, rest, make)
+              | _ -> None)
+            (places st env ~for_write:false)
+        in
+        Gen.when_
+          (st.swarm.array_operations && st.swarm.array_writes
+          && not (List.is_empty arrays))
+          (fun () ->
+            let ty, element_ty, length, rest, make = random_element st arrays in
+            let dst = make () in
+            let count = random_int_in_range st ~min:0 ~max:length in
+            let dst_pos = random_int_in_range st ~min:0 ~max:(length - count) in
+            (* The functions of [Array] only take arrays of values. *)
+            let is_value_array =
+              is_value element_ty || not (List.is_empty rest)
+            in
+            if is_value_array && Random.State.int st.random_state 3 = 0
+            then
+              let value =
+                gen_value st env
+                  (if List.is_empty rest
+                   then element_ty
+                   else Ty.Array (element_ty, rest))
+              in
+              continue env
+                (Statement.Array_fill
+                   { array = dst; pos = dst_pos; length = count; value })
+            else
+              let src = gen_value st env ty in
+              let src_pos =
+                random_int_in_range st ~min:0 ~max:(length - count)
+              in
+              continue env
+                (Statement.Array_blit
+                   { src;
+                     src_pos;
+                     dst;
+                     dst_pos;
+                     length = count;
+                     stdlib =
+                       is_value_array && Random.State.bool st.random_state
+                   }))
+      in
       let allowed =
         if depth >= Config.max_block_depth
         then [4, gen_assign; 4, gen_empty; 1, gen_raise_stmt]
@@ -2281,7 +2550,8 @@ and gen_fun_body (st : State.t) (env : Env.t) depth =
             1, gen_local_decl;
             1, gen_try_stmt;
             1, gen_raise_stmt;
-            1, gen_gc ]
+            1, gen_gc;
+            1, gen_array_blit ]
       in
       match Gen.weighted st.random_state allowed with
       | Some generate -> generate ()

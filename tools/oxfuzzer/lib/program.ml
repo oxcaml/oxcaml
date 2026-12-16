@@ -238,7 +238,8 @@ let array_primitives =
   [ external_ "array_make" "%makearray_dynamic" [int; a] array;
     external_ "array_get" "%array_safe_get" [array; int] a;
     external_ "array_set" "%array_safe_set" [array; int; a] unit;
-    external_ "array_length" "%array_length" [array] int ]
+    external_ "array_length" "%array_length" [array] int;
+    external_ "array_blit" "%arrayblit" [array; int; array; int; int] unit ]
 
 let record_declarations records =
   let declaration (record : Ty.record) =
@@ -506,6 +507,9 @@ let to_code
   in
   let number_types = Config.Swarm.number_types swarm in
   let array_primitives = if swarm.arrays then array_primitives else [] in
+  let poly_ops =
+    if swarm.polymorphic_comparisons then Ir.Poly_op.opaque_definitions else []
+  in
   let float_helpers =
     if swarm.floats
     then
@@ -532,7 +536,7 @@ let to_code
                         (Ast_helper.Const.string "-unsafe_effects")) ]))
          :: List.concat_map Eff.to_code effects)
     @ variant_declarations variant_types
-    @ array_primitives @ conversions number_types @ float_helpers
+    @ array_primitives @ poly_ops @ conversions number_types @ float_helpers
     @ List.map Function.to_code functions
     @ [main; run]
   in
