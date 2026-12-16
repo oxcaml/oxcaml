@@ -259,9 +259,11 @@ let typecheck_phrase ppf oldenv oldsig sstr =
   let sg' = Typemod.Signature_names.simplify newenv sn sg in
   let modes = Includemod.modes_toplevel in
   Includemod.check_implementation oldenv ~modes sg sg';
+  let laws = Typemod.laws_of_toplevel_phrase oldenv sg' str in
   Typecore.force_delayed_checks ();
   let shape = Shape_reduce.local_reduce Env.empty shape in
   if !Clflags.dump_shape then Shape.print ppf shape;
+  if !Clflags.dump_laws then Laws_data.print ppf laws;
   (str, sg', newenv)
 
 (* Phrase buffer that stores the last toplevel phrase (see
