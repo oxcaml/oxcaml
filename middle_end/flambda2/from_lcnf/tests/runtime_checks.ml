@@ -238,6 +238,22 @@ let check_order () =
         all)
     orders
 
+(* Budgeted equality: what syntax costs. *)
+
+let budgeted a b budget =
+  R.tag (E.lean_expr_eqv_budgeted a b (R.unbox_nativeint budget))
+
+let check_budgets () =
+  let lbool_true = 1 and undefined = 2 in
+  let long () = E.Of_syntax (atom (String.make 256 'x')) in
+  let a = mdata [name "key", long ()] and b = mdata [name "key", long ()] in
+  check (budgeted a b 16n = undefined) "256 bytes of syntax fit a budget of 16";
+  (* One for the expression, one for the entry, and for each side one for the
+     value, two for the atom and 257 for its string. *)
+  check (budgeted a b 521n = undefined) "syntax is undercharged";
+  check (budgeted a b 522n = lbool_true) "syntax is overcharged";
+  check (budgeted a a 0n = lbool_true) "the same expression costs something"
+
 (* Raw substrings: positions that are not character boundaries, beyond the end,
    inverted or too big for a word. The expected results are those of Lean's
    definitions in [Init/Data/String/Substring.lean]. *)
@@ -370,4 +386,5 @@ let check_substrings () =
 let () =
   check_scaleb ();
   check_order ();
+  check_budgets ();
   check_substrings ()

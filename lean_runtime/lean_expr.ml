@@ -837,10 +837,11 @@ let byte_arrays_compare (a : Lean_sarray.Byte_array.t) b =
 (* What a comparison may do before it gives up: see [consume]. *)
 type budget =
   { mutable remaining : int;
-    mutable exhausted : bool
+    mutable exhausted : bool;
+    limited : bool
   }
 
-let no_budget () = { remaining = max_int; exhausted = false }
+let no_budget () = { remaining = max_int; exhausted = false; limited = false }
 
 let consume budget amount =
   if amount > budget.remaining
@@ -951,6 +952,90 @@ let rec syntaxes_compare a b =
   | (Atom _ | Ident _), Node _ -> 1
   | Ident _, Atom _ -> 1
 
+(* What Lean charges a budgeted comparison for syntax before it compares it:
+   every field of every object reachable from it, every element of an array and
+   every byte of a string and of a big number, with whatever is shared counted
+   each time it is reached. *)
+
+let charge_string budget s = consume budget (String.length s + 1)
+
+(* A big number is an array of 64-bit digits in Lean, where only a number of
+   more than 63 bits is big. *)
+let charge_nat budget (n : nat) =
+  is_small n
+  ||
+  let bits = small_nat_to_int (lean_nat_log2 n) + 1 in
+  bits <= 63 || consume budget (8 * ((bits + 63) / 64))
+
+let rec charge_name budget name =
+  match name with
+  | Anonymous -> true
+  | Str { prefix; string; _ } ->
+    consume budget 2 && charge_name budget prefix && charge_string budget string
+  | Num { prefix; number; _ } ->
+    consume budget 2 && charge_name budget prefix && charge_nat budget number
+
+let charge_substring budget (s : substring) =
+  consume budget 3 && charge_string budget s.str && charge_nat budget s.start
+  && charge_nat budget s.stop
+
+let rec charge_list budget charge l =
+  match l with
+  | [] -> true
+  | x :: l -> consume budget 2 && charge budget x && charge_list budget charge l
+
+let charge_preresolved budget preresolved =
+  match preresolved with
+  | Namespace name -> consume budget 1 && charge_name budget name
+  | Decl (name, fields) ->
+    consume budget 2 && charge_name budget name
+    && charge_list budget charge_string fields
+
+(* Lean's [SourceInfo]: [original], with a substring, a position, a substring
+   and a position, [synthetic], with two positions and a flag that is not an
+   object, or [none]. *)
+let charge_source_info budget (info : Obj.t) =
+  Obj.is_int info
+  ||
+  if Lean_share.scannable_fields info = 4
+  then
+    consume budget 4
+    && charge_substring budget (Obj.obj (Obj.field info 0))
+    && charge_nat budget (Obj.field info 1)
+    && charge_substring budget (Obj.obj (Obj.field info 2))
+    && charge_nat budget (Obj.field info 3)
+  else
+    consume budget 2
+    && charge_nat budget (Obj.field info 0)
+    && charge_nat budget (Obj.field info 1)
+
+let rec charge_syntax budget syntax =
+  match syntax with
+  | Missing -> true
+  | Node (info, kind, args) ->
+    let size = Lean_array.size args in
+    let rec go i =
+      i = size
+      || (charge_syntax budget (Obj.obj (Lean_array.get args i)) && go (i + 1))
+    in
+    consume budget 3
+    && charge_source_info budget info
+    && charge_name budget kind && consume budget size && go 0
+  | Atom (info, string) ->
+    consume budget 2
+    && charge_source_info budget info
+    && charge_string budget string
+  | Ident (info, raw, name, preresolved) ->
+    consume budget 4
+    && charge_source_info budget info
+    && charge_substring budget raw
+    && charge_name budget name
+    && charge_list budget charge_preresolved preresolved
+
+(* The value itself is an object with one field. *)
+let charge_syntax_value budget syntax =
+  (not budget.limited) || (consume budget 1 && charge_syntax budget syntax)
+
 let data_values_eq budget a b =
   a == b
   ||
@@ -961,7 +1046,9 @@ let data_values_eq budget a b =
   | Of_nat a, Of_nat b -> nat_eq a b
   | Of_int a, Of_int b -> tag (lean_int_dec_eq a b) <> 0
   | Of_syntax a, Of_syntax b ->
-    consume budget 1 && syntaxes_compare a b = 0
+    charge_syntax_value budget a
+    && charge_syntax_value budget b
+    && syntaxes_compare a b = 0
   | (Of_string _ | Of_bool _ | Of_name _ | Of_nat _ | Of_int _ | Of_syntax _), _
     ->
     false
@@ -1067,7 +1154,8 @@ let budgeted ~binders a b budget =
   let remaining = Nativeint.to_int (box_nativeint budget) in
   let budget =
     { remaining = (if remaining < 0 then max_int else remaining);
-      exhausted = false
+      exhausted = false;
+      limited = true
     }
   in
   if exprs_eq ~budget ~binders a b
