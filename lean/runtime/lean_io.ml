@@ -792,14 +792,10 @@ let lean_io_rename_if_new source target =
   protect ~file:(source ^ " and/or " ^ target) (fun () ->
       match rename_if_new source target with
       | 0 -> ()
-      | code -> (
-        match error_of_errno (-code) with
-        | ENOSYS -> (
-          match Unix.LargeFile.lstat target with
-          | _ -> raise (Unix.Unix_error (EEXIST, "rename", target))
-          | exception Unix.Unix_error (ENOENT, _, _) ->
-            Unix.rename source target)
-        | error -> raise (Unix.Unix_error (error, "rename", target))))
+      | code ->
+        (* As in Lean, there is no fallback that is not atomic: this fails
+           where neither the system nor the file system has such a rename. *)
+        raise (Unix.Unix_error (error_of_errno (-code), "rename", target)))
 
 let lean_io_hard_link source target =
   protect ~file:source (fun () -> Unix.link source target)
