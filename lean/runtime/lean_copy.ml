@@ -106,7 +106,7 @@ let is_unfinished_task value =
   && Obj.tag value = 0
   && Lean_share.scannable_fields value > 0
   &&
-  match (Lean_mark.find (Obj.field value 0)).kind with
+  match Lean_mark.kind (Lean_mark.find (Obj.field value 0)) with
   | Task -> not (Lean_task.finished (Obj.obj value : Obj.t Lean_task.t))
   | Array | Byte_array | Float_array | Ref | Thunk | Nothing -> false
 
@@ -136,7 +136,7 @@ let marked_object state source (mark : Lean_mark.t) ~into ~index =
     Lean_identity.Map.add state.copies source copy;
     Obj.set_field into index copy
   in
-  match mark.kind with
+  match Lean_mark.kind mark with
   | Nothing -> plain_block state source ~into ~index
   | Array ->
     let array : Lean_array.t = Obj.obj source in
@@ -164,13 +164,12 @@ let marked_object state source (mark : Lean_mark.t) ~into ~index =
   | Ref -> raise (Cannot_copy "Refs cannot be copied")
   | Thunk -> (
     let thunk : Obj.t Lean_thunk.t = Obj.obj source in
-    match thunk.state with
-    | Value value ->
+    match Lean_thunk.evaluated thunk with
+    | Some value ->
       wrapped state source value
         (fun value -> Obj.repr (Lean_thunk.pure value))
         ~into ~index
-    | Delayed _ | Forcing ->
-      raise (Cannot_copy "only evaluated Thunks can be copied"))
+    | None -> raise (Cannot_copy "only evaluated Thunks can be copied"))
   | Task ->
     wrapped state source
       (task_value (Obj.obj source))

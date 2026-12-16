@@ -38,8 +38,8 @@ type 'a state =
   | Value of 'a
 
 type 'a t =
-  { mutable mark : Lean_mark.t;
-        (** The first field, where [Lean_share] looks for it. *)
+  { mutable mark : Lean_mark.t; [@warning "-unused-field"]
+        (** The first field, where [Lean_share] looks for it, and sets it. *)
     mutable state : 'a state [@atomic]
   }
 
@@ -78,3 +78,8 @@ let[@inline] force t =
   match Atomic.Loc.get [%atomic.loc t.state] with
   | Value value -> value
   | Forcing | Delayed _ -> force_slow t 0
+
+let evaluated t =
+  match Atomic.Loc.get [%atomic.loc t.state] with
+  | Value value -> Some value
+  | Forcing | Delayed _ -> None

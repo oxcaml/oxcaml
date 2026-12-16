@@ -96,6 +96,10 @@ module type Buffer = sig
 end
 
 module Make (B : Buffer) = struct
+  type buffer = B.t
+
+  type element = B.element
+
   type nonrec t = (B.t, B.element) t
 
   (** The elements of [buffer] from [pos], at most [len] of them: whatever the
@@ -269,3 +273,30 @@ module Float_array = Make (struct
 
   let shared = Lean_mark.float_array_shared
 end)
+
+(* What the interface gives of each kind of array. *)
+module type S = sig
+  type buffer
+
+  type element
+
+  type nonrec t = (buffer, element) t
+
+  val of_buffer : buffer -> t @@ portable
+
+  val create : capacity:int -> t @@ portable
+
+  val buffer : t -> buffer @@ portable
+
+  val exact_buffer : t -> buffer
+
+  val get : t -> int -> element @@ portable
+
+  val set : t -> int -> element -> t
+
+  val push : t -> element -> t
+
+  val overwrite : t -> pos:int -> len:int -> size:int -> (buffer -> unit) -> t
+
+  val share : t -> unit @@ portable
+end

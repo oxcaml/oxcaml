@@ -163,7 +163,7 @@ let ident ?(resolved = []) str start stop n =
     (no_info, { E.str; start = nat start; stop = nat stop }, name n, resolved)
 
 let node kind args =
-  E.Node (no_info, name kind, R.lean_array_mk (List.map Obj.repr args))
+  E.Node (no_info, name kind, Lean_array.of_list (List.map Obj.repr args))
 
 (* Values in classes of equal ones, the classes in no particular order. *)
 let value_classes : E.data_value list list =
@@ -530,11 +530,14 @@ let check_copy () =
   check
     (bytes != bytes' && to_bool (R.lean_sarray_dec_eq bytes bytes'))
     "a byte array";
-  let floats = R.lean_float_array_mk (R.lean_array_mk [1.5; 2.5]) in
+  let floats =
+    R.lean_float_array_mk (Lean_array.of_list [Obj.repr 1.5; Obj.repr 2.5])
+  in
   let floats' = copy_exn "a float array" floats in
   check
     (floats != floats'
-    && R.lean_array_to_list (R.lean_float_array_data floats') = [1.5; 2.5])
+    && List.map Obj.obj (Lean_array.to_list (R.lean_float_array_data floats'))
+       = [1.5; 2.5])
     "a float array";
   (* Closures: the environment is copied, the code is shared. *)
   let captured = Sys.opaque_identity (String.concat "" ["en"; "v"]) in

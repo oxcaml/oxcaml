@@ -82,6 +82,7 @@ modules="lean_mark lean_target lean_version lean_identity lean_hash lean_nat \
   lean_io lean_expr lean_runtime"
 objects=
 for m in $modules; do
+  if [ -f "$m.mli" ]; then $ocamlopt -c -O3 "$m.mli"; fi
   $ocamlopt -c -O3 "$m.ml"
   objects="$objects $m.cmx"
 done

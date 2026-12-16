@@ -74,6 +74,10 @@ let task_local = { kind = Task; shared = false }
 
 let task_shared = { kind = Task; shared = true }
 
+let[@inline] kind t = t.kind
+
+let[@inline] is_shared t = t.shared
+
 (** What [find] gives for anything that is not a mark. *)
 let nothing = { kind = Nothing; shared = false }
 

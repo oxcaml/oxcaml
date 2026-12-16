@@ -66,10 +66,6 @@ let[@inline] get t = t.value
     sharing the object later shares the value. *)
 let[@inline] local value = { value }
 
-(** Waits a little for another domain, the more the longer it has waited. *)
-let pause spins =
-  if spins < 1000 then Domain.cpu_relax () else Unix.sleepf 0.000_05
-
 external address_bits : Obj.t -> int @@ portable = "%identity"
 
 (** A number for finding [block] again in a table. Nothing else is done with the
@@ -163,7 +159,7 @@ let scannable_fields block =
 (** Marks [block], whose first field is the mark [mark] of an object that is not
     shared, as shared. An array is given a buffer of its own first. *)
 let mark_shared block (mark : Lean_mark.t) =
-  match mark.kind with
+  match Lean_mark.kind mark with
   | Array -> Lean_array.share (Obj.obj block)
   | Byte_array -> Lean_sarray.Byte_array.share (Obj.obj block)
   | Float_array -> Lean_sarray.Float_array.share (Obj.obj block)
@@ -181,7 +177,7 @@ let tagged_zero visit block =
   then plain_block visit block
   else
     let mark = Lean_mark.find (Obj.field block 0) in
-    match mark.kind, mark.shared with
+    match Lean_mark.kind mark, Lean_mark.is_shared mark with
     | Nothing, _ -> plain_block visit block
     | (Array | Byte_array | Float_array | Ref | Thunk | Task), true -> ()
     | (Array | Byte_array | Float_array | Ref | Thunk | Task), false ->

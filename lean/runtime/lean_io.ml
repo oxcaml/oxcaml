@@ -73,8 +73,6 @@ let usize_to_int i =
     let i = Nativeint.to_int n in
     if i < 0 then max_int else i
 
-let other_error message : _ io = Error (Other_error (message, untag 0))
-
 (* Errors *)
 
 type error_kind =
@@ -1350,8 +1348,7 @@ let lean_init_task_manager = Lean_task.init
 
 let lean_finalize_task_manager = Lean_task.finalize
 
-let lean_task_pure (value : 'a) : 'a Lean_task.t =
-  Lean_task.pure (Obj.repr value)
+let lean_task_pure (value : 'a) : 'a Lean_task.t = Lean_task.pure value
 
 let[@inline] priority (prio : Lean_nat.nat) = Lean_task.priority_of_nat prio
 

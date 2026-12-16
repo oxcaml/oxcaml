@@ -1,0 +1,52 @@
+(******************************************************************************
+ *                                   OxCaml                                   *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                             Apache License 2.0                             *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Parts of this file are derived from Lean 4, which is                       *
+ * Copyright (c) Microsoft Corporation, Lean FRO, LLC, Amazon.com, Inc. or    *
+ * its affiliates, and other contributors, and is released under the Apache   *
+ * License, Version 2.0. Those parts have been modified.                      *
+ *                                                                            *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may    *
+ * not use this file except in compliance with the License. You may obtain a  *
+ * copy of the License in the file LICENSE in this directory, or at           *
+ *                                                                            *
+ *     http://www.apache.org/licenses/LICENSE-2.0                             *
+ *                                                                            *
+ * Unless required by applicable law or agreed to in writing, software        *
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT  *
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the   *
+ * License for the specific language governing permissions and limitations    *
+ * under the License.                                                         *
+ ******************************************************************************)
+
+(** Lean's references ([ST.Ref], [IO.Ref]). A reference that is shared (see
+    [Lean_share]) is read and written atomically, and shares what is written
+    to it. *)
+
+type t
+
+val make : Obj.t -> t @@ portable
+
+val get : t -> Obj.t
+
+(** Empties a shared reference, which every other operation then waits for
+    until [put] fills it. *)
+val take : t -> Obj.t
+
+val put : t -> Obj.t -> unit @@ portable
+
+val swap : t -> Obj.t -> Obj.t
+
+(** Performed by a task of the pool ([Lean_task]) that waits for what another
+    task is doing, with no way to be told when it is done. *)
+type _ Effect.t += Yield : unit Effect.t
+
+(** Waits a little for another task, the more the longer the caller has waited:
+    the argument counts the waits. For [Lean_thunk]. *)
+val pause : int -> unit

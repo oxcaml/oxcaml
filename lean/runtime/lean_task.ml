@@ -378,9 +378,9 @@ let new_cell stage ~priority =
     priority
   }
 
-let pure (value : Obj.t) : cell =
+let pure (value : 'a) : 'a t =
   { mark = Lean_mark.task_local;
-    state = Done (Lean_share.local value);
+    state = Done (Lean_share.local (Obj.repr value));
     canceled = false;
     priority = 0
   }

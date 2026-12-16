@@ -36,8 +36,8 @@
 [@@@alert "-unstable"]
 
 type t =
-  { mutable mark : Lean_mark.t;
-        (** The first field, where [Lean_share] looks for it. *)
+  { mutable mark : Lean_mark.t; [@warning "-unused-field"]
+        (** The first field, where [Lean_share] looks for it, and sets it. *)
     mutable value : Obj.t [@atomic]
         (** [taken] while a shared reference is empty. *)
   }
