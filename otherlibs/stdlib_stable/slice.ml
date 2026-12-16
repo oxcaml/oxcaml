@@ -12,7 +12,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
-type ('a : any) t : (value_or_null & bits64) & word = 'a slice
+type ('a : any) t : (value_or_null & bits64) & word =
+  'a slice = private #{ ptr : 'a Ptr.t; len : nativeint_u }
 
 external of_parts
   : ('a : any). (#('a Ptr.t * nativeint_u)[@local_opt]) -> ('a t[@local_opt])

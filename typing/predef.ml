@@ -654,6 +654,19 @@ let cstr id args =
     cd_uid = Uid.of_predef_id id;
   }
 
+let label_decl (field, field_type, field_sort) =
+  let id = Ident.create_predef field in
+  {
+    ld_id = id;
+    ld_mutable = Immutable;
+    ld_modalities = Mode.Modality.Const.id;
+    ld_type = field_type;
+    ld_sort = Jkind_types.Sort.Const.some field_sort;
+    ld_loc = Location.none;
+    ld_attributes = [];
+    ld_uid = Uid.of_predef_id id;
+  }
+
 let list_jkind param =
   Jkind.Builtin.immutable_data ~why:Boxed_variant |>
   Jkind.add_with_bounds ~modality:Mode.Modality.Const.id ~type_expr:param |>
@@ -701,9 +714,16 @@ let or_null_kind tvar =
       cstr ident_this [unrestricted tvar or_null_argument_sort]] in
   Type_variant (cstrs, Variant_with_null, None)
 
-(* [#('a type_ptr * nativeint#)] *)
-let slice_manifest type_ptr param =
-  newgenty (Tunboxed_tuple [None, type_ptr param; None, type_nativeint_u])
+(* [private #{ ptr : 'a type_ptr; len : nativeint_u }] *)
+let slice_kind type_ptr param =
+  let ptr_sort =
+    Jkind_types.Sort.Const.(product [scannable; bits64])
+  in
+  let labels =
+    [ label_decl ("ptr", type_ptr param, ptr_sort);
+      label_decl ("len", type_nativeint_u, Jkind_types.Sort.Const.word) ]
+  in
+  Type_record_unboxed_product (labels, Record_unboxed_product, None)
 
 let decl_of_type_constr type_constr =
   let type_ident = ident_of_type_constr type_constr in
@@ -1096,7 +1116,7 @@ let decl_of_type_constr type_constr =
        ()
   | `Slice ->
     decl1 ~variance:Variance.full
-       ~manifest:(slice_manifest type_ptr) ~private_:Asttypes.Private
+       ~kind:(slice_kind type_ptr) ~private_:Asttypes.Private
        ~param_jkind:(
          Jkind.Builtin.any ~why:(Type_argument {
            parent_path = Path.Pident ident_slice;
@@ -1113,7 +1133,7 @@ let decl_of_type_constr type_constr =
        ()
   | `Slice_imm ->
     decl1 ~variance:Variance.covariant
-       ~manifest:(slice_manifest type_ptr_imm) ~private_:Asttypes.Private
+       ~kind:(slice_kind type_ptr_imm) ~private_:Asttypes.Private
        ~param_jkind:(
          Jkind.Builtin.any ~why:(Type_argument {
            parent_path = Path.Pident ident_slice_imm;
@@ -1129,24 +1149,12 @@ let decl_of_type_constr type_constr =
   | `Lexing_position ->
     decl0
        ~kind:(
-         let lbl (field, field_type) =
-           let id = Ident.create_predef field in
-             {
-               ld_id=id;
-               ld_mutable=Immutable;
-               ld_modalities=Mode.Modality.Const.id;
-               ld_type=field_type;
-               ld_sort=Jkind_types.Sort.Const.(some scannable);
-               ld_loc=Location.none;
-               ld_attributes=[];
-               ld_uid=Uid.of_predef_id id;
-             }
-         in
-         let labels = List.map lbl [
-           ("pos_fname", type_string);
-           ("pos_lnum", type_int);
-           ("pos_bol", type_int);
-           ("pos_cnum", type_int) ]
+         let scannable = Jkind_types.Sort.Const.scannable in
+         let labels = List.map label_decl [
+           ("pos_fname", type_string, scannable);
+           ("pos_lnum", type_int, scannable);
+           ("pos_bol", type_int, scannable);
+           ("pos_cnum", type_int, scannable) ]
          in
          Type_record (labels, Record_boxed, None)
        )

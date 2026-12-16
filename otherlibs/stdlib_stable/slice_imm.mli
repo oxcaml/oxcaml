@@ -15,7 +15,7 @@
 type (+'a : any) t :
   (value_or_null & bits64) & word mod forkable unyielding many stateless
   immutable with 'a
-  = 'a slice_imm
+  = 'a slice_imm = private #{ ptr : 'a Ptr_imm.t; len : nativeint_u }
 
 val unsafe_of_ptr : ('a : any). 'a Ptr_imm.t -> len:nativeint_u -> 'a t
 [@@zero_alloc]
