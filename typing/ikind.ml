@@ -1652,7 +1652,7 @@ let best_effort_provenance_error ~fallback_error ~origin ~sub_jkind ~super_jkind
     | None -> Error error
     | Some fallback_error -> Error fallback_error
   in
-  let select_provenance_error () =
+  let provenance_error =
     match
       check_mode_crossing_polys ~origin ~sub_jkind ~super_jkind ~printing_env
         (make_polys ())
@@ -1663,7 +1663,6 @@ let best_effort_provenance_error ~fallback_error ~origin ~sub_jkind ~super_jkind
       then subjkind_error_with_provenance_residuals provenance_error
       else None
   in
-  let provenance_error = select_provenance_error () in
   match provenance_error with
   | None -> fallback actual_error
   | Some provenance_error -> Error provenance_error

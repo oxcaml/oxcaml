@@ -422,9 +422,7 @@ type prop = Variance.t list
 type req = surface_variance list
 let property : (prop, req) Typedecl_properties.property =
   let open Typedecl_properties in
-  let eq li1 li2 =
-    try List.for_all2 Variance.eq li1 li2 with Invalid_argument _ -> false
-  in
+  let eq li1 li2 = List.equal Variance.eq li1 li2 in
   let merge ~prop ~new_prop =
     List.map2 Variance.union prop new_prop in
   let default decl =

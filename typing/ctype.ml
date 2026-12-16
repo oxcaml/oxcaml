@@ -5880,9 +5880,9 @@ and unify_package uenv lvl1 pack1 lvl2 pack2 =
   with
   | Ok () -> ()
   | Error fm_err ->
-    Btype.backtrack snap;
     if not (in_pattern_mode uenv) then
       raise_for Unify (Errortrace.First_class_module fm_err);
+    Btype.backtrack snap;
     List.iter (fun (_n, ty) -> reify uenv ty)
       (pack1.pack_cstrs @ pack2.pack_cstrs);
   | exception Not_found ->
