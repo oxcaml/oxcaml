@@ -910,20 +910,9 @@ let lean_io_getenv name =
   then None
   else Option.map text (Sys.getenv_opt name)
 
-(* [Unix] has no monotonic clock: this is the time of day, in
-   microseconds, prevented from going backwards. *)
-let last_time = Atomic.make 0.
-
-let rec now () =
-  let t = Unix.gettimeofday () in
-  let last = Atomic.get last_time in
-  if t <= last
-  then last
-  else if Atomic.compare_and_set last_time last t
-  then t
-  else now ()
-
-let now_nanos () = Float.to_int (now () *. 1e9)
+(* A clock that is never set, which [Unix] does not have: see
+   [lean_spawn.c]. *)
+external now_nanos : unit -> int = "lean_monotonic_nanos" [@@noalloc]
 
 let lean_io_mono_nanos_now () = Lean_nat.nat_of_int (now_nanos ())
 
@@ -961,9 +950,9 @@ let lean_dbg_sleep ms (f : unit -> 'a) =
   f ()
 
 let lean_io_timeit message (f : unit -> 'a io) =
-  let start = now () in
+  let start = now_nanos () in
   let result = f () in
-  let seconds = now () -. start in
+  let seconds = Float.of_int (now_nanos () - start) /. 1e9 in
   Out_channel.flush Out_channel.stdout;
   let text =
     if seconds < 1.

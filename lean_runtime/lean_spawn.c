@@ -46,6 +46,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
+#include <time.h>
 #include <unistd.h>
 #include <sys/file.h>
 #include <sys/types.h>
@@ -232,4 +233,13 @@ CAMLprim value lean_rename_if_new(value v_source, value v_target)
   caml_stat_free(source);
   caml_stat_free(target);
   return Val_long(result);
+}
+
+/* Nanoseconds of a clock that is never set, as C++'s [steady_clock] is. */
+CAMLprim value lean_monotonic_nanos(value v_unit)
+{
+  struct timespec time;
+  (void)v_unit;
+  clock_gettime(CLOCK_MONOTONIC, &time);
+  return Val_long((long)time.tv_sec * 1000000000L + time.tv_nsec);
 }
