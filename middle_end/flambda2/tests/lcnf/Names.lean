@@ -73,8 +73,9 @@ def describe' : Shape.Kind → String
 
 def results : List String :=
   [toString Dotted.x, toString «Dotted.x», toString Dotted.«x.y».z,
-   toString Dotted.x.«y.z», toString Dotted.«x.y.z», toString «back\slash»,
-   toString «back\».slash, toString (Digits.«7» 1), toString («Digits.7» 1),
+   toString Dotted.x.«y.z», toString Dotted.«x.y.z»,
+   toString «back\slash», toString «back\».slash,
+   toString (Digits.«7» 1), toString («Digits.7» 1),
    toString (Twice.«f.g» (· + 1) 5), toString (Twice.f.g (· + 1) 5),
    describe .«round.flat», describe .square, describe' .round,
    describe' (.«flat.square» 3)]

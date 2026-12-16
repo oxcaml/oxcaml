@@ -68,7 +68,8 @@ opaque userErrorExtern (message : String) : IO.Error
 
 def main : IO Unit := do
   let compiled := (← IO.appPath).fileStem != some "lean"
-  let pick {α : Type} (extern direct : α) : α := if compiled then extern else direct
+  let pick {α : Type} (extern direct : α) : α :=
+    if compiled then extern else direct
   let describe' := pick describeExtern describe
   let scale' := pick scaleExtern scale
   let appendIndex := pick appendIndexExtern Name.appendIndexAfter

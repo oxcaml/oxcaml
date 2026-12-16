@@ -37,7 +37,8 @@ def Tree.sum : Tree → Nat
 def Tree.insert (t : Tree) (x : Nat) : Tree :=
   match t with
   | .leaf => .node .leaf x .leaf
-  | .node l v r => if x < v then .node (l.insert x) v r else .node l v (r.insert x)
+  | .node l v r =>
+    if x < v then .node (l.insert x) v r else .node l v (r.insert x)
 
 def Tree.toList : Tree → List Nat
   | .leaf => []

@@ -609,7 +609,9 @@ let[@inline never] chain length =
     Array.init 100 (fun i -> Sys.opaque_identity (string_of_int i))
   in
   let rec build acc i =
-    if i = length then acc else build (Link (i, labels.(i mod 100), acc)) (i + 1)
+    if i = length
+    then acc
+    else build (Link (i, labels.(i mod 100), acc)) (i + 1)
   in
   build End 0
 
@@ -632,7 +634,9 @@ let identities_while_compacting ~count ~rounds =
     Array.iteri
       (fun i x ->
         ignore (Sys.opaque_identity (Array.make 8 i));
-        check (address x = addresses.(i)) "an identity changed under compaction")
+        check
+          (address x = addresses.(i))
+          "an identity changed under compaction")
       objects
   done;
   check_addresses "under compaction" objects addresses

@@ -357,13 +357,15 @@ def parentName (n : Name) : Name :=
 its declaration and 0, or, for one the compiler derived from a declaration
 (such as the action registering the documentation of a [builtin_initialize]),
 the position of that declaration and 1. -/
-partial def initPosition (n : Name) (derived : Nat := 0) : CoreM (Nat × Nat × Nat) := do
+partial def initPosition (n : Name) (derived : Nat := 0) :
+    CoreM (Nat × Nat × Nat) := do
   if n.isAnonymous then return (0, 0, derived)
   let ranges? ← match ← findDeclarationRanges? n with
     | some ranges => pure (some ranges)
     | none => findDeclarationRanges? (privateToUserName n)
   match ranges? with
-  | some ranges => return (ranges.range.pos.line, ranges.range.pos.column, derived)
+  | some ranges =>
+    return (ranges.range.pos.line, ranges.range.pos.column, derived)
   | none => initPosition (parentName n) 1
 
 /-- Whether a module has declarations made with [initialize] or
@@ -389,16 +391,20 @@ def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
     !builtin.any (·.1 == n)
   if builtin.isEmpty then return regular
   if regular.isEmpty then return builtin
-  let position (ns : Array (Name × Bool)) := ns.mapM fun (n, _) => initPosition n
+  let position (ns : Array (Name × Bool)) :=
+    ns.mapM fun (n, _) => initPosition n
   let builtinAt ← position builtin
   let regularAt ← position regular
   let before (a b : Nat × Nat × Nat) : Bool :=
-    a.1 < b.1 || (a.1 == b.1 && (a.2.1 < b.2.1 || (a.2.1 == b.2.1 && a.2.2 < b.2.2)))
+    a.1 < b.1
+      || (a.1 == b.1
+        && (a.2.1 < b.2.1 || (a.2.1 == b.2.1 && a.2.2 < b.2.2)))
   let mut out := #[]
   let mut i := 0
   let mut j := 0
   while i < builtin.size || j < regular.size do
-    if i < builtin.size && (j == regular.size || !before regularAt[j]! builtinAt[i]!) then
+    if i < builtin.size
+        && (j == regular.size || !before regularAt[j]! builtinAt[i]!) then
       out := out.push builtin[i]!
       i := i + 1
     else
@@ -417,10 +423,12 @@ partial def initImports (modIdx : ModuleIdx) : ExportM (Array ModuleIdx) := do
   let mut out : Array ModuleIdx := #[]
   for i in (env.header.moduleData[modIdx.toNat]?.map (·.imports)).getD #[] do
     let some idx := env.getModuleIdx? i.module | continue
-    let found ← if hasInitialisers env idx then pure #[idx] else initImports idx
+    let found ←
+      if hasInitialisers env idx then pure #[idx] else initImports idx
     for idx in found do
       if !out.contains idx then out := out.push idx
-  modify fun s => { s with initImports := s.initImports.insert modIdx.toNat out }
+  modify fun s =>
+    { s with initImports := s.initImports.insert modIdx.toNat out }
   return out
 
 /-- The source range of a declaration as [(loc FILE LINE COL END_LINE END_COL)]
@@ -457,13 +465,16 @@ declaration. To be kept in step with the runtime: the names common to
   grep -oh '^let \(rec \)\?\(lean_[a-z0-9_]*\)' lean/runtime/*.ml
 A name missing here only means that the Lean declaration is used. -/
 def runtimeExports : List String :=
-  ["lean_decode_decimal_lit", "lean_int_trailing_zeros", "lean_nat_big_to_decimal",
+  ["lean_decode_decimal_lit", "lean_int_trailing_zeros",
+   "lean_nat_big_to_decimal",
    "lean_nat_gcd", "lean_nat_log2", "lean_nat_pow", "lean_nat_powmod",
    "lean_nat_trailing_zeros", "lean_string_any", "lean_string_capitalize",
-   "lean_string_contains", "lean_string_drop", "lean_string_dropright", "lean_string_foldl",
+   "lean_string_contains", "lean_string_drop", "lean_string_dropright",
+   "lean_string_foldl",
    "lean_string_front", "lean_string_intercalate", "lean_string_isempty",
    "lean_string_isprefixof", "lean_string_nextwhile", "lean_string_offsetofpos",
-   "lean_string_pos_min", "lean_string_pos_sub", "lean_string_posof", "lean_string_pushn",
+   "lean_string_pos_min", "lean_string_pos_sub", "lean_string_posof",
+   "lean_string_pushn",
    "lean_string_slice_to_nat", "lean_string_trim", "lean_substring_all",
    "lean_substring_beq", "lean_substring_drop", "lean_substring_extract",
    "lean_substring_front", "lean_substring_get", "lean_substring_isempty",
@@ -480,17 +491,20 @@ def exportedAs? (name : String) : ExportM (Option Name) := do
       for idx in [0:env.header.moduleNames.size] do
         for (n, exportName) in exportAttr.ext.getModuleEntries env idx do
           let key := exportName.toString (escape := false)
-          table := table.insert key (if table.contains key then none else some n)
+          table :=
+            table.insert key (if table.contains key then none else some n)
       modify fun s => { s with exported := some table }
       pure table
   return table[name]?.join
 
 /-- The modules that a module imports, directly or not, and the module. -/
-partial def importClosure (env : Environment) (modIdx : ModuleIdx) : Std.HashSet Nat :=
+partial def importClosure (env : Environment) (modIdx : ModuleIdx) :
+    Std.HashSet Nat :=
   let rec go (idx : ModuleIdx) (seen : Std.HashSet Nat) : Std.HashSet Nat :=
     if seen.contains idx.toNat then seen
     else
-      let imports := (env.header.moduleData[idx.toNat]?.map (·.imports)).getD #[]
+      let imports :=
+        (env.header.moduleData[idx.toNat]?.map (·.imports)).getD #[]
       imports.foldl (init := seen.insert idx.toNat) fun seen i =>
         match env.getModuleIdx? i.module with
         | some idx => go idx seen
@@ -507,8 +521,8 @@ Lean declaration belongs to the module being exported or to one of [imported]
 (the modules it imports, directly or not): units cannot depend on each other
 in a cycle, so a unit cannot call a declaration of a module that comes after
 it. In the other cases the declaration stays an external function. -/
-def exportTarget? (modIdx : ModuleIdx) (imported : Std.HashSet Nat) (d : Decl .impure) :
-    ExportM (Option Name) := do
+def exportTarget? (modIdx : ModuleIdx) (imported : Std.HashSet Nat)
+    (d : Decl .impure) : ExportM (Option Name) := do
   let .extern data := d.value | return none
   let some (.standard _ fn) := getExternEntryFor data `c | return none
   if runtimeExports.contains fn then return none
@@ -523,7 +537,8 @@ def exportTarget? (modIdx : ModuleIdx) (imported : Std.HashSet Nat) (d : Decl .i
 
 /-- [target] is the Lean declaration to call, for an external function that
 stands for one (see [exportTarget?]). -/
-def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none) : M String := do
+def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none) :
+    M String := do
   let init ← if d.params.isEmpty then initFn? d.name else pure none
   let body ←
     match init, d.value, target with
@@ -533,7 +548,8 @@ def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none) : M S
       let xs ← args (d.params.map fun p => .fvar p.fvarId)
       let result ← mkFreshFVarId
       let bound ← binder result (.num `_x 1) d.type
-      pure s!"(code\n(let {bound} (fap {qname target}{xs})\n(ret {← fv result})))"
+      pure s!"(code\n(let {bound} (fap {qname target}{xs})\n\
+        (ret {← fv result})))"
     | none, .extern data, none => pure (externName data)
   return s!"(decl {qname d.name} {if isRoot then "root" else "dep"} \
     ({← params d.params}) {tyStr d.type} {← declLoc d.name} \
@@ -612,13 +628,15 @@ declaration they come from is from before that pass, so nothing refers to
 them. -/
 def isClosedTerm (n : Name) : Bool :=
   match n with
-  | .str _ s => s.startsWith "_closed_" && (s.drop 8).all Char.isDigit && s.length > 8
+  | .str _ s =>
+    s.startsWith "_closed_" && (s.drop 8).all Char.isDigit && s.length > 8
   | _ => false
 
 /-- Exports one module. Returns the modules that its unit depends on: first
 those to be initialised before it (see [initImports]), in that order, then the
 others that it refers to. -/
-def exportModule (modName : Name) (out : System.FilePath) : ExportM (Array Name) := do
+def exportModule (modName : Name) (out : System.FilePath) :
+    ExportM (Array Name) := do
   -- Auxiliary declarations made while lowering are shared by content; those
   -- made for another module are not available to this one.
   modifyEnv fun env => auxDeclCacheExt.toEnvExtension.setState env ([], {})
@@ -626,14 +644,17 @@ def exportModule (modName : Name) (out : System.FilePath) : ExportM (Array Name)
   let some modIdx := env.getModuleIdx? modName
     | throwError "module {modName} is not loaded"
   let (roots, mliState) ← selectRoots modIdx
-  let types : NameMap Root := roots.foldl (fun m root => m.insert root.decl root) {}
+  let types : NameMap Root :=
+    roots.foldl (fun m root => m.insert root.decl root) {}
   let h ← IO.FS.Handle.mk out .write
   h.putStrLn s!"(lcnf 6 {display modName})"
   let initialisers ← initialisers modIdx
-  let actions := initialisers.filterMap fun (n, isAction) => if isAction then some n else none
+  let actions := initialisers.filterMap fun (n, isAction) =>
+    if isAction then some n else none
   -- Every declaration of the module is compiled, since other modules may
   -- refer to any of them.
-  let own := (monoExt.getModuleIREntries env modIdx ++ monoExt.getModuleEntries env modIdx).map
+  let own := (monoExt.getModuleIREntries env modIdx
+      ++ monoExt.getModuleEntries env modIdx).map
     (·.name) |>.filter (!isClosedTerm ·)
   let mut vals := #[]
   let mut todo := own.reverse ++ actions.reverse ++ roots.reverse.map (·.decl)
@@ -686,7 +707,8 @@ def exportModule (modName : Name) (out : System.FilePath) : ExportM (Array Name)
   for n in actions do
     h.putStrLn s!"(decl {qname (n ++ `_run)} dep () \"tobj\" {← declLoc n} \
       default\n(init {qname n}))"
-  let order := initialisers.map fun (n, isAction) => qname (if isAction then n ++ `_run else n)
+  let order := initialisers.map fun (n, isAction) =>
+    qname (if isAction then n ++ `_run else n)
   for typeName in inductives.toArray.qsort Name.lt do
     h.putStr (← inductiveDecl typeName)
   h.putStrLn s!"(init-order {" ".intercalate order.toList})"
@@ -694,12 +716,14 @@ def exportModule (modName : Name) (out : System.FilePath) : ExportM (Array Name)
   writeMli modName (out.withExtension "mli") mliState vals
   for idx in mliState.foreignModules do
     used := used.insert env.header.moduleNames[idx]!
-  let first := (← initImports modIdx).map fun idx => env.header.moduleNames[idx]!
+  let first := (← initImports modIdx).map fun idx =>
+    env.header.moduleNames[idx]!
   return first ++ used.toArray.filter (!first.contains ·)
 
 /-- Units that the generated code and interfaces refer to, or that every
 OxCaml program contains. -/
-def reservedUnits : List String := ["Obj", "Stdlib", "Std_exit", "Unix", "UnixLabels"]
+def reservedUnits : List String :=
+  ["Obj", "Stdlib", "Std_exit", "Unix", "UnixLabels"]
 
 /-- Fails if the unit of a module cannot be compiled or linked: its name is
 not the name of an OxCaml module, or it is the name of a unit of OxCaml's
@@ -707,15 +731,17 @@ libraries or of the Lean runtime ([Lean_types], [Lean_runtime], ...). -/
 def checkUnitName (modName : Name) : CoreM Unit := do
   let unit := unitName modName
   let isIdent := unit.front.isUpper && unit.front.toNat < 128
-    && unit.all fun c => (c.isAlphanum && c.toNat < 128) || c == '_' || c == '\''
+    && unit.all fun c =>
+      (c.isAlphanum && c.toNat < 128) || c == '_' || c == '\''
   if !isIdent then
-    throwError "module {modName}: its OxCaml unit would be {unit}, which is not the name of \
-      an OxCaml module"
+    throwError "module {modName}: its OxCaml unit would be {unit}, \
+      which is not the name of an OxCaml module"
   let isRuntime := unit.startsWith "Lean_" && !unit.startsWith "Lean__"
   if reservedUnits.contains unit || unit.startsWith "Stdlib__" || isRuntime
       || unit.startsWith "Camlinternal" then
-    throwError "module {modName}: its OxCaml unit would be {unit}, which is the name of a \
-      unit of OxCaml's libraries or of the Lean runtime"
+    throwError "module {modName}: its OxCaml unit would be {unit}, \
+      which is the name of a unit of OxCaml's libraries or of the Lean \
+      runtime"
 
 structure ClosureState where
   /-- The modules visited, by the names of their units in lower case (files
@@ -747,7 +773,8 @@ partial def exportClosure (dir : System.FilePath) (roots : List Name) :
         pure ((← IO.FS.lines deps).map String.toName)
       else
         let used ← exportModule m (dir / s!"{unit}.lcnf")
-        IO.FS.writeFile deps ("\n".intercalate (used.map toString).toList ++ "\n")
+        IO.FS.writeFile deps
+          ("\n".intercalate (used.map toString).toList ++ "\n")
         pure used
     for d in used do
       if !d.isAnonymous then visit d
@@ -763,7 +790,8 @@ unsafe def main (args : List String) : IO UInt32 := do
     | "--closure" :: dir :: mods => pure (true, mods, dir)
     | [modName, out] => pure (false, [modName], out)
     | _ =>
-      IO.eprintln "usage: LcnfExport MODULE OUTPUT\n       LcnfExport --closure DIR MODULE..."
+      IO.eprintln "usage: LcnfExport MODULE OUTPUT\
+        \n       LcnfExport --closure DIR MODULE..."
       return 1
   let modNames := modNames.map String.toName
   let imports := modNames.toArray.map fun m => { module := m : Import }
@@ -771,9 +799,11 @@ unsafe def main (args : List String) : IO UInt32 := do
     try
       enableInitializersExecution
       initSearchPath (← findSysroot)
-      pure (some (← importModules (imports.push { module := `Lean }) {} (loadExts := true)))
+      pure (some (← importModules (imports.push { module := `Lean }) {}
+        (loadExts := true)))
     catch e =>
-      IO.eprintln s!"LcnfExport: cannot load {" ".intercalate (modNames.map toString)}: {e}"
+      IO.eprintln s!"LcnfExport: cannot load \
+        {" ".intercalate (modNames.map toString)}: {e}"
       pure none
   let some env := env? | return 1
   let ctx : Core.Context :=

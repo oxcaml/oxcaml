@@ -39,7 +39,8 @@ def hashes : List String :=
    toString (hash (`foo.bar : Lean.Name)), toString (hash (-3 : Int)),
    toString (hash #[1, 2, 3])]
 
-def lazyCount : Thunk Nat := Thunk.mk fun _ => (List.range 1000).foldl (· + ·) 0
+def lazyCount : Thunk Nat :=
+  Thunk.mk fun _ => (List.range 1000).foldl (· + ·) 0
 
 def thunks : List String :=
   [toString lazyCount.get, toString lazyCount.get,
@@ -78,4 +79,5 @@ def misc : List String :=
    toString (strictAnd true false), toString (strictOr false true),
    toString (decide (USize.size > 0))]
 
-def results : List String := hashes ++ thunks ++ panics ++ names ++ arrays ++ misc
+def results : List String :=
+  hashes ++ thunks ++ panics ++ names ++ arrays ++ misc

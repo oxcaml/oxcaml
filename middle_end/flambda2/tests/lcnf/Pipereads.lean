@@ -44,4 +44,5 @@ def main : IO Unit := do
   let h ← IO.FS.Handle.mk "pipereads.tmp" .write
   h.putStrLn "written"
   h.flush
-  IO.println s!"{(← (← IO.FS.Handle.mk "pipereads.tmp" .read).getLine).trimAscii}"
+  IO.println
+    s!"{(← (← IO.FS.Handle.mk "pipereads.tmp" .read).getLine).trimAscii}"

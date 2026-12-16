@@ -41,7 +41,8 @@ def points (s : String) : List Nat :=
 
 def subs : List Substring.Raw :=
   strings.flatMap fun s =>
-    (points s).flatMap fun b => (points s).map fun e => ⟨s, ⟨b⟩, ⟨e⟩⟩
+    (points s).flatMap fun b =>
+      (points s).map fun e => ⟨s, ⟨b⟩, ⟨e⟩⟩
 
 def isA (c : Char) : Bool := c == 'A'
 
@@ -54,10 +55,13 @@ def one (ss : Substring.Raw) : String :=
   let valid :=
     ss.startPos.isValid ss.str && ss.stopPos.isValid ss.str
       && ss.startPos ≤ ss.stopPos
-  s!"{showSub ss}: {(Substring.Raw.Internal.toString ss).quote} {isEmpty ss} {front ss} \
-    {rel.map fun i => get ss ⟨i⟩} {rel.map fun i => (prev ss ⟨i⟩).byteIdx} \
+  s!"{showSub ss}: {(Substring.Raw.Internal.toString ss).quote} \
+    {isEmpty ss} {front ss} \
+    {rel.map fun i => get ss ⟨i⟩} \
+    {rel.map fun i => (prev ss ⟨i⟩).byteIdx} \
     {[0, 1, 2, 7, 300].map fun n => showSub (drop ss n)} \
-    {rel.flatMap fun b => rel.map fun e => showSub (extract ss ⟨b⟩ ⟨e⟩)} \
+    {rel.flatMap fun b =>
+      rel.map fun e => showSub (extract ss ⟨b⟩ ⟨e⟩)} \
     {showSub (takeWhile ss notA)} \
     {if ss.stopPos.byteIdx < 100 then showSub (takeWhile ss isA) else "-"} \
     {if valid then toString (all ss notA) else "-"} \
@@ -67,7 +71,8 @@ open Substring.Raw.Internal
   (isEmpty front get prev drop extract takeWhile all beq) in
 def equalities : List String :=
   let small := subs.filter fun ss =>
-    ss.startPos.byteIdx < 7 && ss.stopPos.byteIdx < 7 || ss.startPos.byteIdx == big
+    ss.startPos.byteIdx < 7 && ss.stopPos.byteIdx < 7
+      || ss.startPos.byteIdx == big
   small.map fun a =>
     s!"{showSub a} == {(small.filter (beq a)).map showSub}"
 

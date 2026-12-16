@@ -30,7 +30,8 @@
 comparisons and conversions. -/
 
 def ss : List String :=
-  ["", "a", "héllo wörld", "日本語テキスト", "😀x😀", "  padded\t\n",
+  ["", "a", "héllo wörld", "日本語テキスト", "😀x😀",
+   "  padded\t\n",
    "\x0b vt \x0c", "a,b,,c", "abc", "abd", "ab"]
 
 def positions (s : String) : List String :=
@@ -62,7 +63,8 @@ def showS (s : String) : List String :=
    toString (String.fromUTF8? s.toUTF8), toString s.toUTF8.size,
    toString (s.toRawSubstring.drop 1).toString,
    toString ((s.toRawSubstring.drop 1).takeWhile (· ≠ 'o')).toString,
-   toString (s.toRawSubstring.all Char.isAlpha), toString s.toRawSubstring.isEmpty,
+   toString (s.toRawSubstring.all Char.isAlpha),
+   toString s.toRawSubstring.isEmpty,
    toString (s.toRawSubstring.extract ⟨1⟩ ⟨4⟩).toString,
    toString (s.toRawSubstring == "abc".toRawSubstring),
    toString (s.toRawSubstring.front),
@@ -72,7 +74,8 @@ def showS (s : String) : List String :=
 
 def cmps : List String :=
   (ss.flatMap fun a => ss.map (a, ·)).map fun (a, b) =>
-    s!"{decide (a < b)} {a == b} {(compare a b).isLE} {(compare a b).isGE} {a ++ b} {a.endsWith b} \
+    s!"{decide (a < b)} {a == b} {(compare a b).isLE} {(compare a b).isGE} \
+      {a ++ b} {a.endsWith b} \
       {a.startsWith b}"
 
 def nums : List String :=

@@ -96,7 +96,8 @@ def main : IO Unit := do
       rows := (Array.range 20).map fun i => Array.range i
       bytes := ByteArray.mk ((Array.range 16).map Nat.toUInt8)
       floats := FloatArray.mk #[1.5, 2.5] }
-  let tasks := (List.range 64).map fun i => Task.spawn fun _ => tableWork table i
+  let tasks := (List.range 64).map fun i =>
+    Task.spawn fun _ => tableWork table i
   IO.println s!"table {checksum (tasks.map Task.get).toArray}"
   IO.println s!"table {tableWork table 0} {table.rows.size} {table.bytes.size} \
     {table.floats.size} {table.name}"

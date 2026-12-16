@@ -182,7 +182,8 @@ structure Wide where
     (b : β) : γ :=
   f a b
 
-@[noinline, nospecialize] def apply1 {α β} (f : α → β) (a : α) : β := f a
+@[noinline, nospecialize] def apply1 {α β} (f : α → β) (a : α) : β :=
+  f a
 
 def runtimeFunctions : List String :=
   [toString (apply2 Nat.add 3 4), toString (apply2 Nat.mul (2 ^ 70) 3),

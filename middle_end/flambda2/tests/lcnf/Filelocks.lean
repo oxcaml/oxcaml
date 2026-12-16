@@ -34,7 +34,8 @@ def main : IO Unit := do
   let h1 ← IO.FS.Handle.mk "filelocks.tmp" .readWrite
   let h2 ← IO.FS.Handle.mk "filelocks.tmp" .readWrite
   h1.lock
-  IO.println s!"exclusive: {← h2.tryLock} {← h2.tryLock (exclusive := false)} {← h1.tryLock}"
+  IO.println s!"exclusive: {← h2.tryLock} \
+    {← h2.tryLock (exclusive := false)} {← h1.tryLock}"
   h1.unlock
   IO.println s!"unlocked: {← h2.tryLock}"
   IO.println s!"other: {← h1.tryLock} {← h1.tryLock (exclusive := false)}"
@@ -47,8 +48,10 @@ def main : IO Unit := do
   IO.println s!"none: {← h2.tryLock}"
   h2.unlock
   let r ← IO.FS.Handle.mk "filelocks.tmp" .read
-  IO.println s!"read only: {← r.tryLock} {← h1.tryLock (exclusive := false)}"
+  IO.println s!"read only: {← r.tryLock} \
+    {← h1.tryLock (exclusive := false)}"
   r.unlock
   r.lock (exclusive := false)
-  IO.println s!"read only shared: {← h1.tryLock (exclusive := false)} {← h2.tryLock}"
+  IO.println s!"read only shared: {← h1.tryLock (exclusive := false)} \
+    {← h2.tryLock}"
   IO.println s!"position: {← h1.getLine}"

@@ -78,11 +78,14 @@ def main : IO Unit := do
     Task.spawn fun _ => String.join ((List.range i).map toString)
   IO.println s!"strings {strings.map Task.get}"
   let big := Task.spawn fun _ => 2 ^ 200 + 1
-  let point := big.map fun n => { x := n % 1000, y := 7, name := s!"p{n % 10}" : Point }
+  let point := big.map fun n =>
+    { x := n % 1000, y := 7, name := s!"p{n % 10}" : Point }
   IO.println s!"big {big.get} {point.get.x} {point.get.y} {point.get.name}"
-  let floats := (List.range 5).map fun i => Task.spawn fun _ => Float.sqrt i.toFloat
+  let floats := (List.range 5).map fun i =>
+    Task.spawn fun _ => Float.sqrt i.toFloat
   IO.println s!"floats {floats.map Task.get}"
-  let nested := Task.spawn fun _ => (List.range 10).map fun i => Task.spawn fun _ => i * i
+  let nested := Task.spawn fun _ =>
+    (List.range 10).map fun i => Task.spawn fun _ => i * i
   IO.println s!"nested {nested.get.map Task.get}"
   -- A closure that captures a task, and a task of tasks.
   let total := Task.spawn fun _ => (tasks.map Task.get).foldl (· + ·) 0

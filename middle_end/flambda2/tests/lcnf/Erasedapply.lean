@@ -37,12 +37,13 @@ def pairFamily (_ : Nat) (_ : String) : Type := Nat × String
 
 /-- [f] may be erased. -/
 @[noinline]
-def applyBoth (α : Type) (β : Type 1) (f : α → β) (a : α) : α × β × (α → β) :=
+def applyBoth (α : Type) (β : Type 1) (f : α → β) (a : α) :
+    α × β × (α → β) :=
   ⟨a, f a, f⟩
 
 @[noinline]
-def applyTwo {α : Type u} {β : Type v} {γ : Type w} (f : α → β → γ) (a : α)
-    (b : β) (k : γ → Nat) : Nat :=
+def applyTwo {α : Type u} {β : Type v} {γ : Type w} (f : α → β → γ)
+    (a : α) (b : β) (k : γ → Nat) : Nat :=
   k (f a b)
 
 @[noinline]
@@ -59,16 +60,18 @@ def pick {δ : Type u} (xs : List δ) (n : Nat) : δ → δ :=
   if n == 0 then fun d => xs.headD d else fun d => d
 
 @[noinline]
-def viaPick {β : Type} {γ : Type 1} (x : β → γ) (b : β) (n : Nat) : Nat :=
+def viaPick {β : Type} {γ : Type 1} (x : β → γ) (b : β) (n : Nat) :
+    Nat :=
   applyTwo (pick [x] n) x b (fun _ => 8)
 
 @[noinline]
-def partialThen {α β : Type} {γ : Type 1} (f : α → β → γ) (a : α) : β → γ :=
+def partialThen {α β : Type} {γ : Type 1} (f : α → β → γ) (a : α) :
+    β → γ :=
   f a
 
 @[noinline]
-def applyLater {β : Type} {γ : Type 1} (g : β → γ) (b : β) (k : γ → Nat) :
-    Nat :=
+def applyLater {β : Type} {γ : Type 1} (g : β → γ) (b : β)
+    (k : γ → Nat) : Nat :=
   k (g b)
 
 /-- Erased values stored in a structure and applied when taken out. -/

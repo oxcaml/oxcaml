@@ -47,7 +47,8 @@ namespace LcnfInterface
 of its name separated by double underscores, as Dune names the modules of a
 library. [Init.Data.List.Basic] is [Init__Data__List__Basic]. -/
 def unitName (modName : Name) : String :=
-  ("__".intercalate (modName.components.map (·.toString (escape := false)))).capitalize
+  ("__".intercalate
+    (modName.components.map (·.toString (escape := false)))).capitalize
 
 /-- The module and unit that provide a constant, when it is not compiled with
 the current module. -/
@@ -164,14 +165,15 @@ def fresh (used : String → Bool) (s : String) : String := Id.run do
 
 def tyVarName (used : String → Bool) (n : Name) : String :=
   let greek := [('α', "a"), ('β', "b"), ('γ', "c"), ('δ', "d"), ('ε', "e"),
-    ('σ', "s"), ('τ', "t"), ('ι', "i"), ('κ', "k"), ('μ', "m"), ('ρ', "r"),
-    ('φ', "f"), ('ψ', "p"), ('ω', "w")]
+    ('σ', "s"), ('τ', "t"), ('ι', "i"), ('κ', "k"), ('μ', "m"),
+    ('ρ', "r"), ('φ', "f"), ('ψ', "p"), ('ω', "w")]
   let s := n.eraseMacroScopes.toString (escape := false)
   let s := String.join (s.toList.map fun c =>
     match greek.lookup c with
     | some g => g
     | none => String.singleton c)
-  let s := String.ofList ((snake s).toList.filter fun c => c.isAlphanum || c == '_')
+  let s :=
+    String.ofList ((snake s).toList.filter fun c => c.isAlphanum || c == '_')
   let s := if s.isEmpty || !s.front.isLower then "t" ++ s else s
   fresh used (if keywords.contains s then s ++ "_" else s)
 
@@ -223,7 +225,8 @@ def isTypeBinder (type : Expr) : MetaM Bool := do
 
 /-- The trivial structure information of a type, if it can be determined.
 [toImpure] treats more structures as trivial than [toMono] does. -/
-def trivialStructure? (n : Name) : CoreM (Option (Option TrivialStructureInfo)) := do
+def trivialStructure? (n : Name) :
+    CoreM (Option (Option TrivialStructureInfo)) := do
   try
     match ← hasTrivialImpureStructure? n with
     | some info => return some (some info)
@@ -259,7 +262,8 @@ def typeVars (info : InductiveVal) : MetaM (Array (Option String)) :=
 
 /-- The inductive types of a module that its interface declares as variants
 and records, in the order in which they are named. -/
-def declaredTypes (modIdx : ModuleIdx) : CoreM (Array (Name × InductiveVal)) := do
+def declaredTypes (modIdx : ModuleIdx) :
+    CoreM (Array (Name × InductiveVal)) := do
   let env ← getEnv
   let mut out := #[]
   for n in moduleConstants env modIdx do
@@ -279,7 +283,8 @@ def loadForeignTypes (modIdx : ModuleIdx) (unit : String) : TyM Unit := do
   for (n, info) in ← declaredTypes modIdx do
     let name := fresh used.contains (lowerIdent (keywords ++ reservedTypes) n)
     used := used.insert name
-    entries := entries.push (n, { name := s!"{unit}.{name}", vars := ← typeVars info })
+    entries :=
+      entries.push (n, { name := s!"{unit}.{name}", vars := ← typeVars info })
   modify fun s =>
     { s with
       foreignModules := s.foreignModules.insert modIdx.toNat
@@ -287,10 +292,13 @@ def loadForeignTypes (modIdx : ModuleIdx) (unit : String) : TyM Unit := do
 
 def registerType (n : Name) (info : InductiveVal) : TyM TypeEntry := do
   let vars ← typeVars info
-  let name := fresh (← get).typeNames.contains (lowerIdent (keywords ++ reservedTypes) n)
+  let name := fresh (← get).typeNames.contains
+    (lowerIdent (keywords ++ reservedTypes) n)
   let entry := { name, vars }
   modify fun s =>
-    { s with types := s.types.insert n (some entry), typeNames := s.typeNames.insert name }
+    { s with
+      types := s.types.insert n (some entry)
+      typeNames := s.typeNames.insert name }
   return entry
 
 def ctorName (typeName : String) (n : Name) : TyM String := do
@@ -332,12 +340,15 @@ partial def toTy (type : Expr) : TyM Ty := do
     let bindVar ← pure ctx.bind <&&> isTypeBinder d
     Meta.withLocalDecl n bi d fun x => do
       let used s := ctx.vars.any (·.2 == s)
-      let vars := if bindVar then (x.fvarId!, tyVarName used n) :: ctx.vars else ctx.vars
+      let vars :=
+        if bindVar then (x.fvarId!, tyVarName used n) :: ctx.vars else ctx.vars
       -- As in [toMonoType], functions returning something erased are erased.
-      match ← withReader (fun c => { c with vars }) (toTy (b.instantiate1 x)) with
+      match ← withReader (fun c => { c with vars })
+          (toTy (b.instantiate1 x)) with
       | .erased => return .erased
       | cod => return .arrow dom cod
-  | .proj ``Subtype 0 (.app (.const ``ST.Internal.Void.nonemptyType _) _) => return .void
+  | .proj ``Subtype 0 (.app (.const ``ST.Internal.Void.nonemptyType _) _) =>
+    return .void
   | .fvar x =>
     match (← read).vars.lookup x with
     | some v => return .var v
@@ -347,7 +358,8 @@ partial def toTy (type : Expr) : TyM Ty := do
     | .const c us => constTy c us type.getAppArgs
     | _ => return .obj
 
-partial def constTy (c : Name) (us : List Level) (args : Array Expr) : TyM Ty := do
+partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
+    TyM Ty := do
   let arg (i : Nat) : TyM Ty :=
     withReader (fun c => { c with bind := false }) (toTy args[i]!)
   match c, args.size with
@@ -392,8 +404,10 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) : TyM Ty :=
       let some entry := entry | return .obj
       return ← apply entry
     let entry ← registerType c info
-    let body ← Meta.forallBoundedTelescope info.type (some info.numParams) fun ps _ => do
-      let vars := (ps.zip entry.vars).toList.filterMap fun (p, v) => v.map (p.fvarId!, ·)
+    let body ← Meta.forallBoundedTelescope info.type (some info.numParams)
+        fun ps _ => do
+      let vars := (ps.zip entry.vars).toList.filterMap fun (p, v) =>
+        v.map (p.fvarId!, ·)
       withReader (fun c => { c with vars, expand := true })
         (trivialTy trivial (info.levelParams.map mkLevelParam) ps)
     let decl := s!"type {typeParams entry.vars}{entry.name} = {body.print 0}"
@@ -431,29 +445,36 @@ partial def trivialTy (trivial : TrivialStructureInfo) (us : List Level)
 /-- The fields of the blocks of a constructor, in order: the pointers, then the
 word-sized scalars, then the other scalars by offset (see [make_block] in
 lcnf_to_flambda.ml). -/
-partial def ctorFields (ctor : ConstructorVal) (entry : TypeEntry) : TyM (Array Ty) := do
+partial def ctorFields (ctor : ConstructorVal) (entry : TypeEntry) :
+    TyM (Array Ty) := do
   let layout ← getCtorLayout ctor.name
   let arity := ctor.numParams + ctor.numFields
   Meta.forallBoundedTelescope ctor.type (some arity) fun xs _ => do
-    let vars := (xs.zip entry.vars).toList.filterMap fun (p, v) => v.map (p.fvarId!, ·)
+    let vars := (xs.zip entry.vars).toList.filterMap fun (p, v) =>
+      v.map (p.fvarId!, ·)
     let mut objects := #[]
     let mut usizes := #[]
     let mut scalars := #[]
     for i in [0:ctor.numFields] do
       let some x := xs[ctor.numParams + i]? | continue
-      let ty ← withReader (fun c => { c with vars, bind := false, expand := true })
-        (toTy (← Meta.inferType x))
+      let ty ←
+        withReader (fun c => { c with vars, bind := false, expand := true })
+          (toTy (← Meta.inferType x))
       let ty := if ty.isErased then .obj else ty
       match layout.fieldInfo[i]? with
       | some (.object index _) => objects := objects.push (index, ty)
-      | some (.usize index) => usizes := usizes.push (index, .con "nativeint_u" [])
-      | some (.scalar _ offset type) => scalars := scalars.push (offset, scalarTy type)
+      | some (.usize index) =>
+        usizes := usizes.push (index, .con "nativeint_u" [])
+      | some (.scalar _ offset type) =>
+        scalars := scalars.push (offset, scalarTy type)
       | _ => pure ()
-    let sorted (fields : Array (Nat × Ty)) := fields.qsort (·.1 < ·.1) |>.map (·.2)
+    let sorted (fields : Array (Nat × Ty)) :=
+      fields.qsort (·.1 < ·.1) |>.map (·.2)
     return sorted objects ++ sorted usizes ++ sorted scalars
 
 /-- The right-hand side of the declaration of a variant or record type. -/
-partial def dataBody (info : InductiveVal) (entry : TypeEntry) : TyM String := do
+partial def dataBody (info : InductiveVal) (entry : TypeEntry) :
+    TyM String := do
   let env ← getEnv
   let mut ctors := #[]
   for c in info.ctors do
@@ -526,7 +547,8 @@ auxiliary declaration made by Lean. -/
 def isUserDecl (n : Name) : CoreM Bool := do
   let env ← getEnv
   if n.isInternal || isPrivateName n || isInstanceAux env n then return false
-  if isAuxRecursor env n || isNoConfusion env n || isRecCore env n then return false
+  if isAuxRecursor env n || isNoConfusion env n || isRecCore env n then
+    return false
   if Meta.isMatcherCore env n then return false
   match env.find? n with
   | some (.defnInfo _) | some (.opaqueInfo _) => pure ()
@@ -578,7 +600,8 @@ def valDecl (name : String) (ty : Ty) : String :=
 def writeMli (modName : Name) (out : System.FilePath) (state : MliState)
     (vals : Array (Name × Ty)) : IO Unit := do
   let h ← IO.FS.Handle.mk out .write
-  h.putStrLn s!"(* The Lean module {mliComment modName}, as exported by LcnfExport.lean. *)"
+  h.putStrLn s!"(* The Lean module {mliComment modName}, \
+    as exported by LcnfExport.lean. *)"
   let mut keyword := "type"
   for d in state.datas do
     h.putStrLn s!"\n{keyword} {d}"

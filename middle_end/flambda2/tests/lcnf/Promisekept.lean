@@ -44,5 +44,6 @@ def main : IO Unit := do
   IO.println s!"dropped {← IO.wait (← dropped)}"
   IO.println s!"resolved {← p.isResolved}"
   p.resolve 5
-  IO.println s!"kept {(← IO.wait waiter).toOption} {(← IO.wait dedicated).toOption}"
+  IO.println s!"kept {(← IO.wait waiter).toOption} \
+    {(← IO.wait dedicated).toOption}"
   IO.println s!"resolved {← p.isResolved} {p.result?.get}"

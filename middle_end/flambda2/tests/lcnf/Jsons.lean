@@ -64,7 +64,8 @@ def decodePoint (s : String) : String :=
   | .error e => s!"error: {e}"
 
 def tree : Item :=
-  .group "root" [.leaf "a" 1, .group "sub" [.leaf "b" 2, .leaf "c" 3], .leaf "d" 4]
+  .group "root"
+    [.leaf "a" 1, .group "sub" [.leaf "b" 2, .leaf "c" 3], .leaf "d" 4]
 
 def results : List String :=
   inputs.map roundTrip ++ inputs.map decodePoint ++

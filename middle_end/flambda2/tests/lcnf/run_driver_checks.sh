@@ -130,7 +130,8 @@ check_archive_order() {
   while read -r unit; do
     for import in $(sed 's/\./__/g' "../_lean/$unit.deps"); do
       # Unit names start with a capital letter.
-      import=$(echo "$import" | cut -c1 | tr a-z A-Z)$(echo "$import" | cut -c2-)
+      import=$(echo "$import" | cut -c1 | tr a-z A-Z)$(echo "$import" \
+        | cut -c2-)
       if ! sed "/^$unit\$/q" archive.first | grep -q "^$import\$"; then
         echo "  $unit is archived before $import, which it depends on"
         return 1

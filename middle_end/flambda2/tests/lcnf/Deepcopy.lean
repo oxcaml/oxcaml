@@ -64,7 +64,8 @@ def refused (what : String) (act : IO Unit) : IO Unit := do
   | .ok _ => IO.println s!"{what}: copied"
   | .error e => IO.println s!"{what}: {e}"
 
-@[noinline] def delayed (s : String) : Thunk String := Thunk.mk fun _ => s ++ "!"
+@[noinline] def delayed (s : String) : Thunk String :=
+  Thunk.mk fun _ => s ++ "!"
 
 def main : IO Unit := do
   check "small Nat" (5 : Nat)
@@ -79,7 +80,8 @@ def main : IO Unit := do
   check "empty String" ""
   checkFresh "Array" (#[1, 2, 3].push 4 : Array Nat)
   check "empty Array" (#[] : Array Nat)
-  checkFresh "nested Array" (#[#["a"], #["b", "c"]].push #[] : Array (Array String))
+  checkFresh "nested Array"
+    (#[#["a"], #["b", "c"]].push #[] : Array (Array String))
   checkFresh "ByteArray" (fresh "scalar data").toUTF8
   checkFresh "FloatArray" (FloatArray.mk #[1.5, 2.5, 3.5])
   checkFresh "List" (List.range 10 |>.map (· + 1))
@@ -101,13 +103,14 @@ def main : IO Unit := do
   -- Tasks and thunks that have their values.
   let pure := Task.pure (fresh "pure")
   let pure' ← Runtime.deepCopy pure
-  IO.println s!"Task.pure: {pure'.get} {same pure pure'} {same pure.get pure'.get} \
-    {← IO.hasFinished pure'}"
+  IO.println s!"Task.pure: {pure'.get} {same pure pure'} \
+    {same pure.get pure'.get} {← IO.hasFinished pure'}"
   let spawned := Task.spawn fun _ => fresh "spawned"
   discard <| IO.wait spawned
   let (spawned', value') ← Runtime.deepCopy (spawned, spawned.get)
   IO.println s!"finished Task: {spawned'.get} {same spawned spawned'} \
-    {same spawned.get value'} {same spawned'.get value'} {← IO.hasFinished spawned'}"
+    {same spawned.get value'} {same spawned'.get value'} \
+    {← IO.hasFinished spawned'}"
   let thunk := delayed "lazy"
   refused "unevaluated Thunk" do discard <| Runtime.deepCopy (delayed "never")
   IO.println s!"Thunk: {thunk.get}"

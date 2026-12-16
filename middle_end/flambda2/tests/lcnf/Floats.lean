@@ -74,14 +74,16 @@ def small : List Float := [0, -0.0, 1, -1.5, nan, inf, -inf, 2.5]
 def pairsF : List String :=
   (small.flatMap fun a => small.map (a, ·)).map fun (a, b) =>
     s!"{a + b} {a - b} {a * b} {a / b} {a == b} {decide (a < b)} \
-      {decide (a ≤ b)} {a.pow b} {Float.atan2 a b} {a.minimum b} {a.maximum b} {a.minimumNumber b} {a.maximumNumber b} \
+      {decide (a ≤ b)} {a.pow b} {Float.atan2 a b} {a.minimum b} \
+      {a.maximum b} {a.minimumNumber b} {a.maximumNumber b} \
       {Float.fma a b 1}"
 
 def pairsF32 : List String :=
   let small := small.map Float.toFloat32
   (small.flatMap fun a => small.map (a, ·)).map fun (a, b) =>
     s!"{a + b} {a - b} {a * b} {a / b} {a == b} {decide (a < b)} \
-      {decide (a ≤ b)} {a.pow b} {Float32.atan2 a b} {a.minimum b} {a.maximum b} {a.minimumNumber b} {a.maximumNumber b} \
+      {decide (a ≤ b)} {a.pow b} {Float32.atan2 a b} {a.minimum b} \
+      {a.maximum b} {a.minimumNumber b} {a.maximumNumber b} \
       {Float32.fma a b 1}"
 
 def conv : List String :=

@@ -47,8 +47,9 @@ def isizes : List ISize := [0, 1, -1, isizemin - 1, isizemin]
 
 def pairs (l : List α) : List (α × α) := l.flatMap fun a => l.map (a, ·)
 
-def showOps [ToString α] [Add α] [Sub α] [Mul α] [Div α] [Mod α] [AndOp α]
-    [OrOp α] [XorOp α] [ShiftLeft α] [ShiftRight α] [Complement α] [Neg α]
+def showOps [ToString α] [Add α] [Sub α] [Mul α] [Div α] [Mod α]
+    [AndOp α] [OrOp α] [XorOp α] [ShiftLeft α] [ShiftRight α]
+    [Complement α] [Neg α]
     [DecidableEq α] [LT α] [LE α] [∀ a b : α, Decidable (a < b)]
     [∀ a b : α, Decidable (a ≤ b)] (l : List α) : List String :=
   (pairs l).map (fun (a, b) =>

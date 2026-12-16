@@ -29,7 +29,8 @@
 /-! A child process that reads its standard input to the end sees the end once
 the handle that `takeStdin` gave has been dropped. -/
 
-def feed (child : IO.Process.Child { stdin := .piped, stdout := .null }) (text : String) :
+def feed (child : IO.Process.Child { stdin := .piped, stdout := .null })
+    (text : String) :
     IO (IO.Process.Child { stdin := .null, stdout := .null }) := do
   let (stdin, child) ← child.takeStdin
   stdin.putStr text
@@ -37,16 +38,19 @@ def feed (child : IO.Process.Child { stdin := .piped, stdout := .null }) (text :
   return child
 
 def main : IO Unit := do
-  let child ← IO.Process.spawn { cmd := "cat", stdin := .piped, stdout := .null }
+  let child ←
+    IO.Process.spawn { cmd := "cat", stdin := .piped, stdout := .null }
   let child ← feed child "hello\n"
   IO.println s!"cat: {← child.wait}"
   -- The same from a task, which is not where the child was made.
-  let child ← IO.Process.spawn { cmd := "cat", stdin := .piped, stdout := .null }
+  let child ←
+    IO.Process.spawn { cmd := "cat", stdin := .piped, stdout := .null }
   let fed ← IO.asTask (prio := .dedicated) (feed child "hello\n")
   let child ← IO.ofExcept fed.get
   IO.println s!"task: {← child.wait}"
   -- Dropped while another task already waits for the child.
-  let child ← IO.Process.spawn { cmd := "cat", stdin := .piped, stdout := .null }
+  let child ←
+    IO.Process.spawn { cmd := "cat", stdin := .piped, stdout := .null }
   let (stdin, child) ← child.takeStdin
   let waiting ← IO.asTask (prio := .dedicated) child.wait
   IO.sleep 100

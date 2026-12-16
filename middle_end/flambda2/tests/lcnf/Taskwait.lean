@@ -41,25 +41,28 @@ def main : IO Unit := do
   let p : IO.Promise Nat ← IO.Promise.new
   let waiting := p.result?.map fun v => v.getD 0 + 1
   let mapped ← BaseIO.mapTask (t := waiting) fun v => pure (v * 2)
-  IO.println s!"states {← IO.getTaskState p.result?} {← IO.getTaskState waiting} \
-    {← IO.hasFinished mapped}"
+  IO.println s!"states {← IO.getTaskState p.result?} \
+    {← IO.getTaskState waiting} {← IO.hasFinished mapped}"
   let resolver ← IO.asTask do
     IO.sleep 20
     p.resolve 20
     p.resolve 30
-  IO.println s!"promise {p.result?.get} {waiting.get} {mapped.get} {← IO.wait mapped}"
+  IO.println s!"promise {p.result?.get} {waiting.get} {mapped.get} \
+    {← IO.wait mapped}"
   let _ ← IO.ofExcept resolver.get
-  IO.println s!"states {← IO.getTaskState p.result?} {← IO.getTaskState waiting} \
-    {← p.isResolved}"
+  IO.println s!"states {← IO.getTaskState p.result?} \
+    {← IO.getTaskState waiting} {← p.isResolved}"
   -- Many tasks waiting for one promise each, resolved in the opposite order.
-  let promises ← (List.range 50).mapM fun _ => (IO.Promise.new : BaseIO (IO.Promise Nat))
+  let promises ← (List.range 50).mapM fun _ =>
+    (IO.Promise.new : BaseIO (IO.Promise Nat))
   let sums := promises.map fun p => Task.spawn fun _ => p.result!.get + 1
   for (p, i) in promises.reverse.zipIdx do
     p.resolve i
   IO.println s!"promises {sums.map Task.get}"
   -- A promise whose value is an array, updated by everyone who gets it.
   let q : IO.Promise (Array Nat) ← IO.Promise.new
-  let users := (List.range 16).map fun i => q.result!.map fun a => (a.push i).foldl (· + ·) 0
+  let users := (List.range 16).map fun i =>
+    q.result!.map fun a => (a.push i).foldl (· + ·) 0
   q.resolve (Array.range 10)
   IO.println s!"array {users.map Task.get} {q.result!.get.size}"
   -- `IO.waitAny` returns a task that has finished.
@@ -90,9 +93,10 @@ def main : IO Unit := do
   let failing ← IO.asTask (throw (IO.userError "no") : IO Nat)
   let chained ← IO.mapTask (t := plain) fun v => pure (v + 1)
   let bound ← IO.bindTask plain fun v => IO.asTask (pure (v * 10))
-  let all ← IO.mapTasks (fun vs => pure (vs.foldl (· + ·) 0)) [plain, plain, plain]
-  IO.println s!"io {ok.get.toOption} {failing.get.toOption} {chained.get.toOption} \
-    {bound.get.toOption} {all.get.toOption}"
+  let all ←
+    IO.mapTasks (fun vs => pure (vs.foldl (· + ·) 0)) [plain, plain, plain]
+  IO.println s!"io {ok.get.toOption} {failing.get.toOption} \
+    {chained.get.toOption} {bound.get.toOption} {all.get.toOption}"
   -- Tasks with threads of their own may all wait at once.
   let gate : IO.Promise Nat ← IO.Promise.new
   let blocked ← (List.range 16).mapM fun i =>

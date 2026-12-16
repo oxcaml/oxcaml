@@ -50,7 +50,8 @@ def versions (seed steps : Nat) : Array (Array Nat) := Id.run do
     all := all.push b
   return all
 
-def checksum (a : Array Nat) : Nat := a.foldl (fun h x => (h * 31 + x) % 1000003) a.size
+def checksum (a : Array Nat) : Nat :=
+  a.foldl (fun h x => (h * 31 + x) % 1000003) a.size
 
 /-- Reads every version twice, in both orders. -/
 def summary (all : Array (Array Nat)) : List Nat :=

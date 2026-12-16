@@ -49,4 +49,5 @@ def main : IO Unit := do
   IO.println s!"both finished: {← IO.hasFinished both}"
   q.resolve "done"
   IO.println s!"{both.get}"
-  IO.println s!"{← IO.wait both} {← IO.waitAny [chained, doubled.map fun _ => 0]}"
+  IO.println
+    s!"{← IO.wait both} {← IO.waitAny [chained, doubled.map fun _ => 0]}"

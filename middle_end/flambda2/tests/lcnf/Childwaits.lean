@@ -30,11 +30,14 @@
 status. -/
 
 def main : IO Unit := do
-  let child ← IO.Process.spawn { cmd := "sh", args := #["-c", "sleep 0.3; exit 3"] }
-  let waits ← (List.range 6).mapM fun _ => IO.asTask (prio := .dedicated) child.wait
+  let child ←
+    IO.Process.spawn { cmd := "sh", args := #["-c", "sleep 0.3; exit 3"] }
+  let waits ← (List.range 6).mapM fun _ =>
+    IO.asTask (prio := .dedicated) child.wait
   IO.println s!"dedicated: {waits.map fun t => t.get.toOption}"
   IO.println s!"again: {← child.wait} {← child.tryWait}"
-  let child ← IO.Process.spawn { cmd := "sh", args := #["-c", "sleep 0.3; exit 4"] }
+  let child ←
+    IO.Process.spawn { cmd := "sh", args := #["-c", "sleep 0.3; exit 4"] }
   let waits ← (List.range 6).mapM fun _ => IO.asTask child.wait
   IO.sleep 50
   let early ← child.tryWait

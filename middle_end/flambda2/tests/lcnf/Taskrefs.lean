@@ -41,7 +41,8 @@ def main : IO Unit := do
       globalCounter.modify (· + 2)
     return i
   let ids ← tasks.mapM fun t => IO.ofExcept t.get
-  IO.println s!"counter {← counter.get} {← globalCounter.get} {ids.foldl (· + ·) 0}"
+  IO.println s!"counter {← counter.get} {← globalCounter.get} \
+    {ids.foldl (· + ·) 0}"
   -- The same with a value that is an array: every push must be there.
   let log ← IO.mkRef (#[] : Array Nat)
   let tasks ← (List.range 16).mapM fun i => IO.asTask do
@@ -60,7 +61,8 @@ def main : IO Unit := do
   for t in tasks do
     sums := sums + (← IO.ofExcept t.get)
   let entries ← globalLog.get
-  IO.println s!"global {entries.size} {entries.foldl (· + ·) 0} {sums} {globalTable.size}"
+  IO.println s!"global {entries.size} {entries.foldl (· + ·) 0} {sums} \
+    {globalTable.size}"
   -- `modifyGet`, `swap` and `set` from several tasks.
   let ticket ← IO.mkRef 0
   let tasks ← (List.range 16).mapM fun _ => IO.asTask do
@@ -99,4 +101,5 @@ def main : IO Unit := do
   let arrayThunk := Thunk.mk fun _ => Array.range 50
   let tasks := (List.range 32).map fun i => Task.spawn fun _ =>
     (arrayThunk.get.push i).foldl (· + ·) 0
-  IO.println s!"thunk {(tasks.map Task.get).foldl (· + ·) 0} {arrayThunk.get.size}"
+  IO.println s!"thunk {(tasks.map Task.get).foldl (· + ·) 0} \
+    {arrayThunk.get.size}"

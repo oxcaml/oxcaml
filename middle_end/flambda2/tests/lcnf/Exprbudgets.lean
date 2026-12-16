@@ -35,7 +35,8 @@ open Lean
 @[noinline] def text (n : Nat) (c : Char) : String := "".pushn c n
 
 def info (n : Nat) : SourceInfo :=
-  .original (text n ' ').toRawSubstring ⟨n⟩ (text 3 '\n').toRawSubstring ⟨n + 5⟩
+  .original (text n ' ').toRawSubstring ⟨n⟩
+    (text 3 '\n').toRawSubstring ⟨n + 5⟩
 
 /-- Syntax of every shape, built afresh from `n`. -/
 @[noinline] def syntaxes (n : Nat) : List (String × Syntax) :=
@@ -54,7 +55,8 @@ def info (n : Nat) : SourceInfo :=
 
 @[noinline] def values (n : Nat) : List (String × DataValue) :=
   [("string", .ofString (text (n + 10) 's')), ("nat", .ofNat (n + 2 ^ 70)),
-   ("int", .ofInt (-(n : Int) - 2 ^ 70)), ("name", .ofName (.str .anonymous (text n 'n'))),
+   ("int", .ofInt (-(n : Int) - 2 ^ 70)),
+   ("name", .ofName (.str .anonymous (text n 'n'))),
    ("bool", .ofBool (n > 2))]
     ++ (syntaxes n).map fun (what, s) => (what, .ofSyntax s)
 
