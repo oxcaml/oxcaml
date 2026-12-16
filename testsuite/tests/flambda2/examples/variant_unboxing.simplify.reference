@@ -34,8 +34,7 @@ let code loopify(never) size(94) newer_version_of(f2_1)
           | 0 -> k2
           | 1 -> k3)
          where k3 =
-           let Pmakeblock = %block.[`0`].my_alloc_region.local[`region`] (a)
-           in
+           let Pmakeblock = %block.[`0`].local[`region`] (a) in
            goto k1
                   (Pmakeblock,
                    0i,
@@ -50,9 +49,7 @@ let code loopify(never) size(94) newer_version_of(f2_1)
                | 0 -> k2
                | 1 -> k3)
               where k3 =
-                let Pmakeblock =
-                  %block.[`0`].my_alloc_region.local[`region`] (b)
-                in
+                let Pmakeblock = %block.[`0`].local[`region`] (b) in
                 goto k1
                        (Pmakeblock,
                         0i,
@@ -61,9 +58,7 @@ let code loopify(never) size(94) newer_version_of(f2_1)
                         poison.val.variant_unboxing_field,
                         b)
               where k2 =
-                let Pmakeblock =
-                  %block.[`1`].my_alloc_region.local[`region`] (a, b)
-                in
+                let Pmakeblock = %block.[`1`].local[`region`] (a, b) in
                 goto k1
                        (Pmakeblock,
                         1i,

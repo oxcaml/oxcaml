@@ -4,7 +4,7 @@ let $f_1 =
 and code rec loopify(never) size(8) newer_version_of(f_0)
       f_0_1 (param : imm tagged) : [ 0 of val * val ] =
   let Pmakeblock =
-    %block.[`0`].my_alloc_region
+    %block.[`0`]
       ($f_1 ~ depth my_depth -> succ my_depth,
        $f_1 ~ depth my_depth -> succ my_depth)
   in

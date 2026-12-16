@@ -61,24 +61,18 @@ let code loopify(never) size(86) newer_version_of(inv_borne_sup_1)
                      let Pmixedfield = %block_load.[`1`] (Pfield) in
                      let Popaque = %opaque (0) in
                      let Pobj_magic = %opaque (Popaque) in
-                     let Pmakeblock =
-                       %block.[`0`].my_alloc_region (Pobj_magic, Pmixedfield)
+                     let Pmakeblock = %block.[`0`] (Pobj_magic, Pmixedfield)
                      in
-                     let Pmakeblock_1 =
-                       %block.[`1`].my_alloc_region (Pmakeblock)
-                     in
+                     let Pmakeblock_1 = %block.[`1`] (Pmakeblock) in
                      goto ret (Pmakeblock_1)
                    where k =
                      let Pfield = %block_load.[`0`] (b) in
                      let Pmixedfield = %block_load.[`1`] (Pfield) in
                      let Popaque = %opaque (0) in
                      let Pobj_magic = %opaque (Popaque) in
-                     let Pmakeblock =
-                       %block.[`0`].my_alloc_region (Pobj_magic, Pmixedfield)
+                     let Pmakeblock = %block.[`0`] (Pobj_magic, Pmixedfield)
                      in
-                     let Pmakeblock_1 =
-                       %block.[`0`].my_alloc_region (Pmakeblock)
-                     in
+                     let Pmakeblock_1 = %block.[`0`] (Pmakeblock) in
                      goto ret (Pmakeblock_1))))
 in
 let $inv_borne_sup_10 = closure inv_borne_sup_1_1 @inv_borne_sup in
@@ -101,7 +95,7 @@ let code loopify(never) size(14) newer_version_of(inv_bornes_2)
             (apply_result :
                [ 0 |1 | 0 of [ 0 of imm tagged * imm tagged ]
                |1 of [ 0 of imm tagged * imm tagged ] ]) =
-      let Pmakeblock = %block.[`0`].my_alloc_region (apply_result, u) in
+      let Pmakeblock = %block.[`0`] (apply_result, u) in
       goto ret (Pmakeblock)
 in
 let $inv_bornes_11 = closure inv_bornes_2_1 @inv_bornes in
@@ -122,9 +116,7 @@ let code loopify(never) size(45) newer_version_of(inv_3) tupled
            let `*match*` = %block_load.[`0`] (param) in
            ((let Pmixedfield = %block_load.[`1`] (`*match*`) in
              let Pmixedfield_1 = %block_load.[`0`] (`*match*`) in
-             let Pmakeblock =
-               %block.[`0`].my_alloc_region (Pmixedfield_1, Pmixedfield)
-             in
+             let Pmakeblock = %block.[`0`] (Pmixedfield_1, Pmixedfield) in
              apply direct(inv_bornes_2_1)
                ($inv_bornes_11
                 : _ ->
@@ -137,9 +129,7 @@ let code loopify(never) size(45) newer_version_of(inv_3) tupled
                       (apply_result :
                          [ 0 of [ 0 |1 | 0 of val |1 of val ] *
                              [ 0 |1 | 0 of val |1 of val ] ]) =
-                let Pmakeblock =
-                  %block.[`0`].my_alloc_region (apply_result, 0)
-                in
+                let Pmakeblock = %block.[`0`] (apply_result, 0) in
                 goto ret (Pmakeblock)))
 in
 let $inv_12 = closure inv_3_1 @inv in

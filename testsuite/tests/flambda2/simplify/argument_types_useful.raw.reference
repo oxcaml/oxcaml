@@ -24,7 +24,7 @@ let $first_const_0 = Block 0 () in
      %project_value_slot.[box_int_then_call_unbox_int_and_add_one_wrapper].[unbox_int_and_add_one_wrapper]
        (my_closure)
    in
-   let Pmakeblock = %block.[`0`].my_alloc_region (x) in
+   let Pmakeblock = %block.[`0`] (x) in
    apply direct(unbox_int_and_add_one_wrapper_1)
      (unbox_int_and_add_one_wrapper : _ -> imm tagged) (Pmakeblock) -> ret
  in
@@ -41,7 +41,7 @@ let $first_const_0 = Block 0 () in
  with { unbox_int_and_add_one_wrapper = unbox_int_and_add_one_wrapper }
  in
  let Pmakeblock =
-   %block.[`0`].my_alloc_region
+   %block.[`0`]
      (unbox_int_and_add_one,
       unbox_int_and_add_one_wrapper,
       box_int_then_call_unbox_int_and_add_one_wrapper)

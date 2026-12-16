@@ -4,7 +4,7 @@ let code inline(never) loopify(never) size(9) newer_version_of(g_0)
       g_0_1 (x : float boxed) : float boxed =
   let prim = %unbox_num.`float` (x) in
   let prim_1 = %bfloat_arith.add (prim, 0x1.5p+5) in
-  let float_add = %box_num.`float`.my_alloc_region (prim_1) in
+  let float_add = %box_num.`float` (prim_1) in
   goto ret (float_add)
 in
 let $g_2 = closure g_0_1 @g in
@@ -14,7 +14,7 @@ let code loopify(never) size(13) newer_version_of(f_1)
     where k (y : float boxed) =
       let prim = %unbox_num.`float` (y) in
       let prim_1 = %bfloat_arith.add (prim, 0x0p+0) in
-      let float_add = %box_num.`float`.my_alloc_region (prim_1) in
+      let float_add = %box_num.`float` (prim_1) in
       goto ret (float_add)
 in
 let $f_3 = closure f_1_1 @f in

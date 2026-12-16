@@ -16,7 +16,7 @@ let $first_const_0 = Block 0 () in
        apply apply_result (0, 0) -> ret
  in
  let test = closure test_0 @test in
- let Pmakeblock = %block.[`0`].my_alloc_region (test) in
+ let Pmakeblock = %block.[`0`] (test) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`1`].[`0`] (module_block) in

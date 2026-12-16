@@ -11,13 +11,11 @@ and code rec loopify(never) size(26) newer_version_of(h_1)
     | 0 -> k
     | 1 -> k1
     where k1 =
-      let Pmakeblock =
-        %block.[`0`].my_alloc_region ($h_2 ~ depth my_depth -> succ my_depth)
+      let Pmakeblock = %block.[`0`] ($h_2 ~ depth my_depth -> succ my_depth)
       in
       goto ret (Pmakeblock)
     where k =
-      let Pmakeblock =
-        %block.[`1`].my_alloc_region ($h_2 ~ depth my_depth -> succ my_depth)
+      let Pmakeblock = %block.[`1`] ($h_2 ~ depth my_depth -> succ my_depth)
       in
       goto ret (Pmakeblock)
 in
@@ -30,13 +28,11 @@ and code rec loopify(never) size(26) newer_version_of(g_2)
     | 0 -> k
     | 1 -> k1
     where k1 =
-      let Pmakeblock =
-        %block.[`0`].my_alloc_region ($g_3 ~ depth my_depth -> succ my_depth)
+      let Pmakeblock = %block.[`0`] ($g_3 ~ depth my_depth -> succ my_depth)
       in
       goto ret (Pmakeblock)
     where k =
-      let Pmakeblock =
-        %block.[`1`].my_alloc_region ($g_3 ~ depth my_depth -> succ my_depth)
+      let Pmakeblock = %block.[`1`] ($g_3 ~ depth my_depth -> succ my_depth)
       in
       goto ret (Pmakeblock)
 in

@@ -3,8 +3,7 @@ let $foo_1 =
   closure foo_0_1 @foo
 and code rec loopify(never) size(8) newer_version_of(foo_0) foo_0_1 (x) : val =
   let Pmakeblock =
-    %block.[`0`].my_alloc_region
-      (3505894, $foo_1 ~ depth my_depth -> succ my_depth)
+    %block.[`0`] (3505894, $foo_1 ~ depth my_depth -> succ my_depth)
   in
   goto ret (Pmakeblock)
 in

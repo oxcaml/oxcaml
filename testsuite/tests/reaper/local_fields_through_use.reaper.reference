@@ -22,7 +22,7 @@ in
 let code inline(never) loopify(never) size(31) newer_version_of(g_1)
       g_1_1 (n : imm tagged) : val =
   let f = closure f_2_1 @f with { n = n } in
-  let a = %array.my_alloc_region (f) in
+  let a = %array (f) in
   let h = closure h_3_1 @h with { unboxed_field_a = a } in
   goto ret (h)
 in

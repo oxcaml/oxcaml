@@ -42,7 +42,7 @@ let $first_const_0 = Block 0 () in
  with { g_2 = g }
  in
  let Pmakeblock =
-   %block.[`0`].my_alloc_region
+   %block.[`0`]
      (f,
       g,
       call_g_with_default_inlined,

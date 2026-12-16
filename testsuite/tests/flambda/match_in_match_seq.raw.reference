@@ -59,9 +59,7 @@ let $first_const_0 = Block 0 () in
             ((let Pfield_1 = %block_load.[`0`] (`*match*`) in
               apply f (Pfield_1) -> k1)
                where k1 (apply_result : val) =
-                 let Pmakeblock =
-                   %block.[`0`].my_alloc_region (apply_result, Pfield)
-                 in
+                 let Pmakeblock = %block.[`0`] (apply_result, Pfield) in
                  goto ret (Pmakeblock)))
  in
  let code inline(always) size(65)
@@ -77,10 +75,9 @@ let $first_const_0 = Block 0 () in
    in
    let Pmixedfield = %block_load.[`0`] (`*match*`) in
    let Pmakeblock =
-     %block.[`0`].my_alloc_region
-       (Pmixedfield, `fn[match_in_match_seq.ml:35,14--125]`)
+     %block.[`0`] (Pmixedfield, `fn[match_in_match_seq.ml:35,14--125]`)
    in
-   let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock) in
+   let Pmakeblock_1 = %block.[`0`] (Pmakeblock) in
    goto ret (Pmakeblock_1)
  in
  let code rec inline(always) loopify(always) size(56)
@@ -118,7 +115,7 @@ let $first_const_0 = Block 0 () in
                      (s')
                      -> ret
                where k1 =
-                 let Pmakeblock = %block.[`0`].my_alloc_region (x, s') in
+                 let Pmakeblock = %block.[`0`] (x, s') in
                  goto ret (Pmakeblock)))
  in
  let code inline(always) size(82)
@@ -129,15 +126,15 @@ let $first_const_0 = Block 0 () in
    let next = %block_load.[`1`] (`*match*`) in
    let aux = closure aux_5 @aux_1 with { f_2 = f; next_2 = next } in
    let Pmixedfield = %block_load.[`0`] (`*match*`) in
-   let Pmakeblock = %block.[`0`].my_alloc_region (Pmixedfield, aux) in
-   let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock) in
+   let Pmakeblock = %block.[`0`] (Pmixedfield, aux) in
+   let Pmakeblock_1 = %block.[`0`] (Pmakeblock) in
    goto ret (Pmakeblock_1)
  in
  let code inline(always) size(14)
        unfold_6 (f : val, acc : val) : [ 0 of [ 0 of val * val ] ] =
    let next_depth = rec_info (succ my_depth) in
-   let Pmakeblock = %block.[`0`].my_alloc_region (acc, f) in
-   let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock) in
+   let Pmakeblock = %block.[`0`] (acc, f) in
+   let Pmakeblock_1 = %block.[`0`] (Pmakeblock) in
    goto ret (Pmakeblock_1)
  in
  let code inline(always) size(5) square_7 (x : imm tagged) : imm tagged =
@@ -163,7 +160,7 @@ let $first_const_0 = Block 0 () in
         goto k1)
      where k1 =
        let int_add = %int_barith.add (i, 1) in
-       let Pmakeblock = %block.[`0`].my_alloc_region (i, int_add) in
+       let Pmakeblock = %block.[`0`] (i, int_add) in
        goto ret (Pmakeblock)
  in
  let code inline(always) size(40)
@@ -251,10 +248,10 @@ let $first_const_0 = Block 0 () in
     sum = sum
   }
   in
-  let Pmakeblock = %block.[`0`].my_alloc_region (foo) in
+  let Pmakeblock = %block.[`0`] (foo) in
   goto k1 (Pmakeblock))
    where k1 (Seq : val) =
-     let Pmakeblock = %block.[`0`].my_alloc_region (Seq) in
+     let Pmakeblock = %block.[`0`] (Seq) in
      goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`1`].[`0`] (module_block) in

@@ -52,12 +52,12 @@ let code inline(always) loopify(never) size(29) newer_version_of(result_try_with
     where k1 =
       (apply f (0) -> k1 * k
          where k1 (apply_result : val) =
-           let Pmakeblock = %block.[`0`].my_alloc_region (apply_result) in
+           let Pmakeblock = %block.[`0`] (apply_result) in
            goto ret pop(k) (Pmakeblock))
     where k exn (`exn` : val) =
       let `unit` = %end_try_region (try_region) in
       let unit_1 = %end_try_ghost_region (try_ghost_region) in
-      let Pmakeblock = %block.[`1`].my_alloc_region (`exn`) in
+      let Pmakeblock = %block.[`1`] (`exn`) in
       goto ret (Pmakeblock)
 in
 let $result_try_with_11 = closure result_try_with_2_1 @result_try_with in

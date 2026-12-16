@@ -23,8 +23,7 @@ let code loopify(never) size(49) newer_version_of(ld_conf_contents_1)
             (apply direct(input_line_0_1)
                ($input_line_1 : _ -> val) (0) -> k5 * k3 (path_unboxed0 val?)
                where k5 (return_val0 : val) =
-                 let Pmakeblock =
-                   %block.[`0`].my_alloc_region (return_val0, path_unboxed0)
+                 let Pmakeblock = %block.[`0`] (return_val0, path_unboxed0)
                  in
                  goto k4 (Pmakeblock)))
      where k3 exn (`exn` : val, path_unboxed0) =

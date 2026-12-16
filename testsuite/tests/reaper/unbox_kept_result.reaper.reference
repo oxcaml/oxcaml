@@ -6,8 +6,7 @@ let code loopify(never) size(3) stub
 in
 let code inline(never) loopify(never) size(8)
       make_0_1 (x) : [ 0 of val? * val? ] =
-  let Pmakeblock =
-    %block.[`0`].my_alloc_region (x, poison.val.reaper_unused_field_of_block)
+  let Pmakeblock = %block.[`0`] (x, poison.val.reaper_unused_field_of_block)
   in
   goto ret (Pmakeblock)
 in

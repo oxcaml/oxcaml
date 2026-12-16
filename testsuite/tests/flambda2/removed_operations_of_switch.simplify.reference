@@ -7,10 +7,10 @@ let code loopify(never) size(27) newer_version_of(f_0)
      | 0 -> k
      | 1 -> k1)
     where k1 =
-      let Pmakeblock = %block.[`0`].my_alloc_region (x, y) in
+      let Pmakeblock = %block.[`0`] (x, y) in
       goto ret (Pmakeblock)
     where k =
-      let Pmakeblock = %block.[`0`].my_alloc_region (y, x) in
+      let Pmakeblock = %block.[`0`] (y, x) in
       goto ret (Pmakeblock)
 in
 let $f_1 = closure f_0_1 @f in

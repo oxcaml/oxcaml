@@ -1,10 +1,7 @@
 (let code size(10) f_1 (_x_unboxed : float) : imm tagged =
    let my_closure_1 = %project_function_slot.[f_unboxed].[f] (my_closure) in
    let unboxed_param_region = %begin_region () in
-   (let _x =
-      %box_num.`float`.my_alloc_region.local[unboxed_param_region]
-        (_x_unboxed)
-    in
+   (let _x = %box_num.`float`.local[unboxed_param_region] (_x_unboxed) in
     let next_depth = rec_info (succ my_depth) in
     goto return_wrapper (0))
      where return_wrapper (unboxed_param_result0 : imm tagged) =
@@ -20,10 +17,7 @@
  let code size(11) g_3 (_x_unboxed : float) : float =
    let my_closure_1 = %project_function_slot.[g_unboxed].[g] (my_closure) in
    let unboxed_param_region = %begin_region () in
-   (let _x =
-      %box_num.`float`.my_alloc_region.local[unboxed_param_region]
-        (_x_unboxed)
-    in
+   (let _x = %box_num.`float`.local[unboxed_param_region] (_x_unboxed) in
     let next_depth = rec_info (succ my_depth) in
     goto return_wrapper ($float_0))
      where return_wrapper (boxed_result : float boxed) =
@@ -36,13 +30,12 @@
     let g_unboxed = %project_function_slot.[g].[g_unboxed] (my_closure) in
     apply direct(g_3) (g_unboxed : _ -> float) (_x_unboxed) -> k1)
      where k1 (unboxed_return : float) =
-       let boxed_return = %box_num.`float`.my_alloc_region (unboxed_return)
-       in
+       let boxed_return = %box_num.`float` (unboxed_return) in
        goto ret (boxed_return)
  in
  let f = closure f_1_1 @f and generated = closure f_1 @f_unboxed in
  let g = closure g_3_1 @g and generated_1 = closure g_3 @g_unboxed in
- let Pmakeblock = %block.[`0`].my_alloc_region (f, g) in
+ let Pmakeblock = %block.[`0`] (f, g) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`2`].[`0`] (module_block) in

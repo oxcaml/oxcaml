@@ -50,13 +50,12 @@ let $first_const_0 = Block 0 () in
               apply f (Pfield) -> k1)
                where k1 (apply_result : val) =
                  let Pmakeblock =
-                   %block.[`0`].my_alloc_region
-                     (apply_result, `fn[tests8.ml:20,12--80]`)
+                   %block.[`0`] (apply_result, `fn[tests8.ml:20,12--80]`)
                  in
                  goto ret (Pmakeblock)))
  in
  let map_foo = closure map_foo_0 @map_foo in
- let Pmakeblock = %block.[`0`].my_alloc_region (map_foo) in
+ let Pmakeblock = %block.[`0`] (map_foo) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`1`].[`0`] (module_block) in

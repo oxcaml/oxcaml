@@ -13,9 +13,7 @@ let code loopify(never) size(15) newer_version_of(test_1)
     where k (apply_result : imm tagged) =
       let int_mul = %int_barith.mul (apply_result, 2) in
       let needed_by_phantom_let int_add = %int_barith.add (int_mul, 1) in
-      let phantom pair =
-        %block.[`0`].my_alloc_region.local[`region`] (int_add, x)
-      in
+      let phantom pair = %block.[`0`].local[`region`] (int_add, x) in
       let int_add_1 = %int_barith.add (int_add, x) in
       let `unit` = %end_region (`region`) in
       goto ret (int_add_1)

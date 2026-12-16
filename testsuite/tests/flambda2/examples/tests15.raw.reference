@@ -78,7 +78,7 @@
  let negate = closure negate_5 @negate in
  let foo = closure foo_6 @foo in
  let Pmakeblock =
-   %block.[`0`].my_alloc_region
+   %block.[`0`]
      (list_to_array,
       is_c,
       set_to_x,

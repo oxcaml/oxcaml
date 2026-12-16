@@ -26,10 +26,10 @@ let code inline(always) loopify(never) size(27) newer_version_of(help_desired_0)
      | 0 -> k
      | 1 -> k1)
     where k1 =
-      let Pmakeblock = %block.[`0`].my_alloc_region (b, a) in
+      let Pmakeblock = %block.[`0`] (b, a) in
       goto ret (Pmakeblock)
     where k =
-      let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
+      let Pmakeblock = %block.[`0`] (a, b) in
       goto ret (Pmakeblock)
 in
 let $help_desired_1 = closure help_desired_0_1 @help_desired in
@@ -42,7 +42,7 @@ let code inline(always) loopify(never) size(19) newer_version_of(help_wrap_1)
      | 0 -> k (a, b)
      | 1 -> k (b, a))
     where k (a_1 : imm tagged, b_1 : imm tagged) =
-      let Pmakeblock = %block.[`0`].my_alloc_region (a_1, b_1) in
+      let Pmakeblock = %block.[`0`] (a_1, b_1) in
       goto ret (Pmakeblock)
 in
 let $help_wrap_2 = closure help_wrap_1_1 @help_wrap in
@@ -55,10 +55,10 @@ let code inline(always) loopify(never) size(27) newer_version_of(help_variant_2)
      | 0 -> k
      | 1 -> k1)
     where k1 =
-      let Pmakeblock = %block.[`0`].my_alloc_region (b, a) in
+      let Pmakeblock = %block.[`0`] (b, a) in
       goto ret (Pmakeblock)
     where k =
-      let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
+      let Pmakeblock = %block.[`0`] (a, b) in
       goto ret (Pmakeblock)
 in
 let $help_variant_3 = closure help_variant_2_1 @help_variant in
@@ -71,7 +71,7 @@ let code inline(always) loopify(never) size(19) newer_version_of(help_wrap_varia
      | 0 -> k (a, b)
      | 1 -> k (b, a))
     where k (a_1 : imm tagged, b_1 : imm tagged) =
-      let Pmakeblock = %block.[`0`].my_alloc_region (a_1, b_1) in
+      let Pmakeblock = %block.[`0`] (a_1, b_1) in
       goto ret (Pmakeblock)
 in
 let $help_wrap_variant_4 = closure help_wrap_variant_3_1 @help_wrap_variant
@@ -83,10 +83,10 @@ let code inline(always) loopify(never) size(27) newer_version_of(help_tuple_4)
      | 0 -> k
      | 1 -> k1)
     where k1 =
-      let Pmakeblock = %block.[`0`].my_alloc_region (b, a) in
+      let Pmakeblock = %block.[`0`] (b, a) in
       goto ret (Pmakeblock)
     where k =
-      let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
+      let Pmakeblock = %block.[`0`] (a, b) in
       goto ret (Pmakeblock)
 in
 let $help_tuple_5 = closure help_tuple_4_1 @help_tuple in
@@ -104,22 +104,20 @@ let code inline(always) loopify(never) size(30) newer_version_of(help_interior_i
           | 0 -> k (a)
           | 1 -> k (b))
          where k (switch_result_1 : imm tagged) =
-           let Pmakeblock =
-             %block.[`0`].my_alloc_region (switch_result_1, switch_result)
-           in
+           let Pmakeblock = %block.[`0`] (switch_result_1, switch_result) in
            goto ret (Pmakeblock))
 in
 let $help_interior_if_6 = closure help_interior_if_5_1 @help_interior_if in
 let code inline(always) loopify(never) size(8) newer_version_of(help_no_if_6)
       help_no_if_6_1 (param, a : imm tagged, b : imm tagged)
         : [ 0 of imm tagged * imm tagged ] =
-  let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
+  let Pmakeblock = %block.[`0`] (a, b) in
   goto ret (Pmakeblock)
 in
 let $help_no_if_7 = closure help_no_if_6_1 @help_no_if in
 let code inline(always) loopify(never) size(8) newer_version_of(help_no_if_tuple_7)
       help_no_if_tuple_7_1 (param, a, b) : [ 0 of val? * val? ] =
-  let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
+  let Pmakeblock = %block.[`0`] (a, b) in
   goto ret (Pmakeblock)
 in
 let $help_no_if_tuple_8 = closure help_no_if_tuple_7_1 @help_no_if_tuple in

@@ -20,7 +20,7 @@ let code inline(never) loopify(never) size(11) newer_version_of(add_int64_0)
   let prim = %unbox_num.`int64` (y) in
   let prim_1 = %unbox_num.`int64` (x) in
   let prim_2 = %int_barith.`int64`.add (prim_1, prim) in
-  let int64_add = %box_num.`int64`.my_alloc_region (prim_2) in
+  let int64_add = %box_num.`int64` (prim_2) in
   goto ret (int64_add)
 in
 let $add_int64_1 = closure add_int64_0_1 @add_int64 in
@@ -29,7 +29,7 @@ let code inline(never) loopify(never) size(12) newer_version_of(add_int32_1)
   let prim = %unbox_num.`int32` (y) in
   let prim_1 = %unbox_num.`int32` (x) in
   let prim_2 = %int_barith.`int32`.add (prim_1, prim) in
-  let int32_add = %box_num.`int32`.my_alloc_region (prim_2) in
+  let int32_add = %box_num.`int32` (prim_2) in
   goto ret (int32_add)
 in
 let $add_int32_2 = closure add_int32_1_1 @add_int32 in
@@ -39,7 +39,7 @@ let code inline(never) loopify(never) size(11) newer_version_of(add_nativeint_2)
   let prim = %unbox_num.`nativeint` (y) in
   let prim_1 = %unbox_num.`nativeint` (x) in
   let prim_2 = %int_barith.`nativeint`.add (prim_1, prim) in
-  let nativeint_add = %box_num.`nativeint`.my_alloc_region (prim_2) in
+  let nativeint_add = %box_num.`nativeint` (prim_2) in
   goto ret (nativeint_add)
 in
 let $add_nativeint_3 = closure add_nativeint_2_1 @add_nativeint in
@@ -47,10 +47,10 @@ let code loopify(never) size(21) newer_version_of(test_int64_3)
       test_int64_3_1 (a : imm tagged, b : imm tagged) : imm tagged =
   (let prim = %untag_imm (b) in
    let prim_1 = %num_conv.[`imm`].[`int64`] (prim) in
-   let int64_of_int = %box_num.`int64`.my_alloc_region (prim_1) in
+   let int64_of_int = %box_num.`int64` (prim_1) in
    let prim_2 = %untag_imm (a) in
    let prim_3 = %num_conv.[`imm`].[`int64`] (prim_2) in
-   let int64_of_int_1 = %box_num.`int64`.my_alloc_region (prim_3) in
+   let int64_of_int_1 = %box_num.`int64` (prim_3) in
    apply direct(add_int64_0_1)
      ($add_int64_1 : _ -> int64 boxed) (int64_of_int_1, int64_of_int) -> k)
     where k (apply_result : int64 boxed) =
@@ -64,10 +64,10 @@ let code loopify(never) size(25) newer_version_of(test_int32_4)
       test_int32_4_1 (a : imm tagged, b : imm tagged) : imm tagged =
   (let prim = %untag_imm (b) in
    let prim_1 = %num_conv.[`imm`].[`int32`] (prim) in
-   let int32_of_int = %box_num.`int32`.my_alloc_region (prim_1) in
+   let int32_of_int = %box_num.`int32` (prim_1) in
    let prim_2 = %untag_imm (a) in
    let prim_3 = %num_conv.[`imm`].[`int32`] (prim_2) in
-   let int32_of_int_1 = %box_num.`int32`.my_alloc_region (prim_3) in
+   let int32_of_int_1 = %box_num.`int32` (prim_3) in
    apply direct(add_int32_1_1)
      ($add_int32_2 : _ -> int32 boxed) (int32_of_int_1, int32_of_int) -> k)
     where k (apply_result : int32 boxed) =
@@ -81,10 +81,10 @@ let code loopify(never) size(22) newer_version_of(test_nativeint_5)
       test_nativeint_5_1 (a : imm tagged, b : imm tagged) : imm tagged =
   (let prim = %untag_imm (b) in
    let prim_1 = %num_conv.[`imm`].[`nativeint`] (prim) in
-   let nativeint_of_int = %box_num.`nativeint`.my_alloc_region (prim_1) in
+   let nativeint_of_int = %box_num.`nativeint` (prim_1) in
    let prim_2 = %untag_imm (a) in
    let prim_3 = %num_conv.[`imm`].[`nativeint`] (prim_2) in
-   let nativeint_of_int_1 = %box_num.`nativeint`.my_alloc_region (prim_3) in
+   let nativeint_of_int_1 = %box_num.`nativeint` (prim_3) in
    apply direct(add_nativeint_2_1)
      ($add_nativeint_3 : _ -> nativeint boxed)
        (nativeint_of_int_1, nativeint_of_int)
@@ -101,7 +101,7 @@ let code inline(never) loopify(never) size(10) newer_version_of(add_float_6)
   let prim = %unbox_num.`float` (y) in
   let prim_1 = %unbox_num.`float` (x) in
   let prim_2 = %bfloat_arith.add (prim_1, prim) in
-  let float_add = %box_num.`float`.my_alloc_region (prim_2) in
+  let float_add = %box_num.`float` (prim_2) in
   goto ret (float_add)
 in
 let $add_float_7 = closure add_float_6_1 @add_float in
@@ -110,7 +110,7 @@ let code inline(never) loopify(never) size(10) newer_version_of(add_float32_7)
   let prim = %unbox_num.fnt32 (y) in
   let prim_1 = %unbox_num.fnt32 (x) in
   let prim_2 = %bfloat_arith.`float32`.add (prim_1, prim) in
-  let float32_add = %box_num.fnt32.my_alloc_region (prim_2) in
+  let float32_add = %box_num.fnt32 (prim_2) in
   goto ret (float32_add)
 in
 let $add_float32_8 = closure add_float32_7_1 @add_float32 in
@@ -118,10 +118,10 @@ let code loopify(never) size(23) newer_version_of(test_float_8)
       test_float_8_1 (a : imm tagged, b : imm tagged) : imm tagged =
   (let prim = %untag_imm (b) in
    let prim_1 = %num_conv.[`imm`].[`float`] (prim) in
-   let float_of_int = %box_num.`float`.my_alloc_region (prim_1) in
+   let float_of_int = %box_num.`float` (prim_1) in
    let prim_2 = %untag_imm (a) in
    let prim_3 = %num_conv.[`imm`].[`float`] (prim_2) in
-   let float_of_int_1 = %box_num.`float`.my_alloc_region (prim_3) in
+   let float_of_int_1 = %box_num.`float` (prim_3) in
    apply direct(add_float_6_1)
      ($add_float_7 : _ -> float boxed) (float_of_int_1, float_of_int) -> k)
     where k (apply_result : float boxed) =
@@ -135,10 +135,10 @@ let code loopify(never) size(23) newer_version_of(test_float32_9)
       test_float32_9_1 (a : imm tagged, b : imm tagged) : imm tagged =
   (let prim = %untag_imm (b) in
    let prim_1 = %num_conv.[`imm`].[`float32`] (prim) in
-   let float32_of_int = %box_num.fnt32.my_alloc_region (prim_1) in
+   let float32_of_int = %box_num.fnt32 (prim_1) in
    let prim_2 = %untag_imm (a) in
    let prim_3 = %num_conv.[`imm`].[`float32`] (prim_2) in
-   let float32_of_int_1 = %box_num.fnt32.my_alloc_region (prim_3) in
+   let float32_of_int_1 = %box_num.fnt32 (prim_3) in
    apply direct(add_float32_7_1)
      ($add_float32_8 : _ -> float32 boxed)
        (float32_of_int_1, float32_of_int)
@@ -163,7 +163,7 @@ let code loopify(never) size(29) newer_version_of(test_value_slot_10)
   let `region` = %begin_region () in
   let prim = %untag_imm (n) in
   let prim_1 = %num_conv.[`imm`].[`int64`] (prim) in
-  let b = %box_num.`int64`.my_alloc_region.local[`region`] (prim_1) in
+  let b = %box_num.`int64`.local[`region`] (prim_1) in
   let read = closure read_11_1 @read &my_alloc_region &`region`
   with { b = b }
   in
@@ -192,7 +192,7 @@ let code loopify(never) size(29) newer_version_of(test_value_slot_not_unboxed_12
   let `region` = %begin_region () in
   let prim = %untag_imm (n) in
   let prim_1 = %num_conv.[`imm`].[`int64`] (prim) in
-  let b = %box_num.`int64`.my_alloc_region.local[`region`] (prim_1) in
+  let b = %box_num.`int64`.local[`region`] (prim_1) in
   let read = closure read_13_1 @read_1 &my_alloc_region &`region`
   with { b_1 = b }
   in
@@ -218,13 +218,11 @@ let code loopify(never) size(23) newer_version_of(test_pair_16)
       test_pair_16_1 (a : imm tagged, b : imm tagged) : imm tagged =
   let prim = %untag_imm (b) in
   let prim_1 = %num_conv.[`imm`].[`int64`] (prim) in
-  let int64_of_int = %box_num.`int64`.my_alloc_region (prim_1) in
+  let int64_of_int = %box_num.`int64` (prim_1) in
   let prim_2 = %untag_imm (a) in
   let prim_3 = %num_conv.[`imm`].[`int64`] (prim_2) in
-  let int64_of_int_1 = %box_num.`int64`.my_alloc_region (prim_3) in
-  let Pmakeblock =
-    %block.[`0`].my_alloc_region (int64_of_int_1, int64_of_int)
-  in
+  let int64_of_int_1 = %box_num.`int64` (prim_3) in
+  let Pmakeblock = %block.[`0`] (int64_of_int_1, int64_of_int) in
   apply direct(pair_first_15_1)
     ($pair_first_14 : _ -> imm tagged) (Pmakeblock) -> ret
 in

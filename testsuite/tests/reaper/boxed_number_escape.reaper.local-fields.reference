@@ -1,6 +1,6 @@
 let code escape_0 deleted in
 let $int64_0 = 0L in
-let r = %block.mut.[`0`].my_alloc_region ($int64_0) in
+let r = %block.mut.[`0`] ($int64_0) in
 let $escape_1 =
   closure escape_0_1 @escape
 and code loopify(never) size(14) newer_version_of(escape_0)
@@ -8,7 +8,7 @@ and code loopify(never) size(14) newer_version_of(escape_0)
   let r_1 = %project_value_slot.[escape].[unboxed_field_r] ($escape_1) in
   let prim = %untag_imm (n) in
   let prim_1 = %num_conv.[`imm`].[`int64`] (prim) in
-  let b = %box_num.`int64`.my_alloc_region (prim_1) in
+  let b = %box_num.`int64` (prim_1) in
   let Psetfield = %block_set.[`0`] (r_1, b) in
   let prim_2 = %num_conv.[`int64`].[`imm`] (prim_1) in
   let int_of_int64 = %tag_imm (prim_2) in

@@ -21,15 +21,14 @@ let code loopify(never) size(82) newer_version_of(maxson_0)
          where k1 (prim_1) =
            let cse_param = prim_1 in
            let prim_2 = %array_load.`float`.mut (a, int_add_2) in
-           let Parrayrefs = %box_num.`float`.my_alloc_region (prim_2) in
+           let Parrayrefs = %box_num.`float` (prim_2) in
            ((let prim_3 = %int_comp.unsigned.lt (i31, cse_param) in
              switch prim_3
                | 0 -> k1
                | 1 -> k2)
               where k2 =
                 let prim_3 = %array_load.`float`.mut (a, i31) in
-                let Parrayrefs_1 = %box_num.`float`.my_alloc_region (prim_3)
-                in
+                let Parrayrefs_1 = %box_num.`float` (prim_3) in
                 (apply cmp (Parrayrefs_1, Parrayrefs) -> k2
                    where k2 (return_val0 : imm tagged) =
                      let prim_4 = %int_comp.lt (return_val0, 0) in

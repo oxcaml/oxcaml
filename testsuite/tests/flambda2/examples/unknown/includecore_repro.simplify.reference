@@ -49,11 +49,8 @@ let code inline(never) loopify(never) size(160) newer_version_of(f_0)
                 let Popaque = %opaque (Pfield) in
                 let Pfield_1 = %block_load.[`0`] (`*match*`) in
                 let Popaque_1 = %opaque (Pfield_1) in
-                let Pmakeblock =
-                  %block.[`0`].my_alloc_region (Popaque_1, Popaque)
-                in
-                let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock)
-                in
+                let Pmakeblock = %block.[`0`] (Popaque_1, Popaque) in
+                let Pmakeblock_1 = %block.[`0`] (Pmakeblock) in
                 goto ret (Pmakeblock_1))
          where k2 =
            ((let prim = %is_int (`*match*_1`) in
@@ -74,11 +71,8 @@ let code inline(never) loopify(never) size(160) newer_version_of(f_0)
                 let Pfield_3 = %block_load.[`0`] (`*match*`) in
                 let int_add_1 = %int_barith.add (Pfield_3, Pfield_2) in
                 let Popaque_1 = %opaque (int_add_1) in
-                let Pmakeblock =
-                  %block.[`0`].my_alloc_region (Popaque_1, Popaque)
-                in
-                let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock)
-                in
+                let Pmakeblock = %block.[`0`] (Popaque_1, Popaque) in
+                let Pmakeblock_1 = %block.[`0`] (Pmakeblock) in
                 goto ret (Pmakeblock_1))
          where k1 =
            let prim = %is_int (`*match*_1`) in
@@ -87,7 +81,7 @@ let code inline(never) loopify(never) size(160) newer_version_of(f_0)
              | 1 -> ret (0))
     where k =
       let Popaque = %opaque ($const_block_0) in
-      let Pmakeblock = %block.[`0`].my_alloc_region (Popaque) in
+      let Pmakeblock = %block.[`0`] (Popaque) in
       goto ret (Pmakeblock)
 in
 let $f_2 = closure f_0_1 @f in

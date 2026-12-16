@@ -7,7 +7,7 @@ let code inline(always) loopify(never) size(18) newer_version_of(maybe_0)
      | 0 -> ret (0)
      | 1 -> k)
     where k =
-      let Pmakeblock = %block.[`0`].my_alloc_region (x) in
+      let Pmakeblock = %block.[`0`] (x) in
       goto ret (Pmakeblock)
 in
 let $maybe_1 = closure maybe_0_1 @maybe in

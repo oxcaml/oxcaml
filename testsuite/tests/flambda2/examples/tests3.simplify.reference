@@ -19,7 +19,7 @@ let code loopify(never) size(72) newer_version_of(foo_0)
            goto k2 (ifnot_result)
          where k3 =
            let prim = %array_load.`float`.mut (arr, i) in
-           let ifso_result = %box_num.`float`.my_alloc_region (prim) in
+           let ifso_result = %box_num.`float` (prim) in
            goto k2 (ifso_result)
          where k2 (if_then_else_result) =
            apply f (if_then_else_result) -> k)

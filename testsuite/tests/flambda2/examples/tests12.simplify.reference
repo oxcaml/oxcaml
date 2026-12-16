@@ -79,9 +79,7 @@ and code rec loopify(never) size(75) newer_version_of(map_foo_4)
                      ((let Pfield = %block_load.[`0`] (`*match*`) in
                        apply f (Pfield) -> k)
                         where k (apply_result : val) =
-                          let Pmakeblock =
-                            %block.[`0`].my_alloc_region (apply_result, g)
-                          in
+                          let Pmakeblock = %block.[`0`] (apply_result, g) in
                           goto ret (Pmakeblock)))))
 and code loopify(never) size(4) newer_version_of(`fn[tests12.ml:25,2--70]_1_1`)
       `fn[tests12.ml:25,2--70]_1_2` (param : imm tagged) =

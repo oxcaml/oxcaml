@@ -85,7 +85,7 @@ and code rec loopify(never) size(77) newer_version_of(map_foo_4)
                        apply f (Pfield) -> k)
                         where k (apply_result : val) =
                           let Pmakeblock =
-                            %block.[`0`].my_alloc_region
+                            %block.[`0`]
                               (apply_result, $`fn[tests13.ml:41,15--28]_5`)
                           in
                           goto ret (Pmakeblock)))))

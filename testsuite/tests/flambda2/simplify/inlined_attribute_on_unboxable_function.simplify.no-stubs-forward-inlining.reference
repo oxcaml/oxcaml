@@ -9,9 +9,7 @@ let code loopify(never) size(15) stub
        (x, y)
        -> k)
     where k (unboxed_return : imm tagged, unboxed_return_1 : imm tagged) =
-      let boxed_return =
-        %block.[`0`].my_alloc_region (unboxed_return, unboxed_return_1)
-      in
+      let boxed_return = %block.[`0`] (unboxed_return, unboxed_return_1) in
       goto ret (boxed_return)
 in
 let code loopify(never) size(3) newer_version_of(helper_0)

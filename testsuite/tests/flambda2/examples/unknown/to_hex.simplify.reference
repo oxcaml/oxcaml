@@ -17,17 +17,13 @@ let $Pmakeblock_5 =
 in
 let code loopify(never) size(10) newer_version_of(failwith_0)
       failwith_0_1 (s : val) : val =
-  let Pmakeblock =
-    %block.[`0`].my_alloc_region ($`*predef*`.caml_exn_Failure, s)
-  in
+  let Pmakeblock = %block.[`0`] ($`*predef*`.caml_exn_Failure, s) in
   goto exn pop(regular exn) (Pmakeblock)
 in
 let $failwith_6 = closure failwith_0_1 @failwith in
 let code loopify(never) size(10) newer_version_of(invalid_arg_1)
       invalid_arg_1_1 (s : val) : val =
-  let Pmakeblock =
-    %block.[`0`].my_alloc_region ($`*predef*`.caml_exn_Invalid_argument, s)
-  in
+  let Pmakeblock = %block.[`0`] ($`*predef*`.caml_exn_Invalid_argument, s) in
   goto exn pop(regular exn) (Pmakeblock)
 in
 let $invalid_arg_7 = closure invalid_arg_1_1 @invalid_arg in

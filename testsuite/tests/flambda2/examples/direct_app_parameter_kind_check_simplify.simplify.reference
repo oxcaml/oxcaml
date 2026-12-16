@@ -16,7 +16,7 @@ in
 let $send_1 = closure send_0_1 @send in
 let code loopify(never) size(7) newer_version_of(create_1)
       create_1_1 (_arity : imm tagged) : val =
-  let Pmakeblock = %block.mut.[`0`].my_alloc_region (0) in
+  let Pmakeblock = %block.mut.[`0`] (0) in
   goto ret (Pmakeblock)
 in
 let $create_2 = closure create_1_1 @create in

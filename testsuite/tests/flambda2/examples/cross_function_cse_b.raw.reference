@@ -1,16 +1,16 @@
 let $first_const_0 = Block 0 () in
 (let code inline(always) size(7) some_0 (x) : [ 0 | 0 of val? ] =
    let next_depth = rec_info (succ my_depth) in
-   let Pmakeblock = %block.[`0`].my_alloc_region (x) in
+   let Pmakeblock = %block.[`0`] (x) in
    goto ret (Pmakeblock)
  in
  let code size(19) f_1 (x) : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
    let next_depth = rec_info (succ my_depth) in
    let some = %project_value_slot.[f].[some] (my_closure) in
-   let a = %block.[`0`].my_alloc_region (x) in
+   let a = %block.[`0`] (x) in
    apply direct(some_0) (some : _ -> [ 0 | 0 of val? ]) (x) -> k1
      where k1 (b : [ 0 | 0 of val? ]) =
-       let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
+       let Pmakeblock = %block.[`0`] (a, b) in
        goto ret (Pmakeblock)
  in
  let code size(19) g_2 (x) : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
@@ -18,8 +18,8 @@ let $first_const_0 = Block 0 () in
    let some = %project_value_slot.[g].[some_1] (my_closure) in
    apply direct(some_0) (some : _ -> [ 0 | 0 of val? ]) (x) -> k1
      where k1 (a : [ 0 | 0 of val? ]) =
-       let b = %block.[`0`].my_alloc_region (x) in
-       let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
+       let b = %block.[`0`] (x) in
+       let Pmakeblock = %block.[`0`] (a, b) in
        goto ret (Pmakeblock)
  in
  let code size(7)
@@ -39,9 +39,7 @@ let $first_const_0 = Block 0 () in
  let g = closure g_2 @g with { some_1 = some } in
  let f_classic = closure f_classic_3 @f_classic in
  let g_classic = closure g_classic_4 @g_classic in
- let Pmakeblock =
-   %block.[`0`].my_alloc_region (some, f, g, f_classic, g_classic)
- in
+ let Pmakeblock = %block.[`0`] (some, f, g, f_classic, g_classic) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`5`].[`0`] (module_block) in

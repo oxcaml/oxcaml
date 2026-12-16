@@ -19,7 +19,7 @@ let $first_const_0 = Block 0 () in
  in
  let make = closure make_0 @make in
  let h = closure h_2 @h with { make = make } in
- let Pmakeblock = %block.[`0`].my_alloc_region (make, h) in
+ let Pmakeblock = %block.[`0`] (make, h) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`2`].[`0`] (module_block) in

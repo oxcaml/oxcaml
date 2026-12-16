@@ -14,7 +14,7 @@ let code inline(never) loopify(never) size(1) newer_version_of(foo_1)
   goto ret (Popaque)
 in
 let $foo_3 = closure foo_1_1 @foo in
-let esc_8bits = %block.mut.[`0`].my_alloc_region (0) in
+let esc_8bits = %block.mut.[`0`] (0) in
 (let Pfield = %block_load.mut.[`0`] (esc_8bits) in
  (let untagged = %untag_imm (Pfield) in
   switch untagged
@@ -23,10 +23,8 @@ let esc_8bits = %block.mut.[`0`].my_alloc_region (0) in
    where k1 =
      (apply direct(foo_1_1) ($foo_3 : _ -> val) ($immstring_0) -> k1
         where k1 (apply_result : val) =
-          let Pmakeblock =
-            %block.[`0`].my_alloc_region (apply_result, $immstring_1)
-          in
-          let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock, 0) in
+          let Pmakeblock = %block.[`0`] (apply_result, $immstring_1) in
+          let Pmakeblock_1 = %block.[`0`] (Pmakeblock, 0) in
           goto k (Pmakeblock_1)))
   where k (y : [ 0 | 0 of [ 0 of val * val ] * [ 0 | 0 of val * val ] ]) =
     let $. = Block 0 ($`!_2`, esc_8bits, $foo_3, y) in

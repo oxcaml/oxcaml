@@ -9,7 +9,7 @@ let $const_block_3 = Block 0 ($const_block_2) in
 let $const_block_1 = Block 0 ($immstring_0, 13, 6) in
 let code loopify(never) size(7) newer_version_of(na_1)
       na_1_1 (x : val) : [ 0 | 0 of val ] =
-  let Pmakeblock = %block.[`0`].my_alloc_region (x) in
+  let Pmakeblock = %block.[`0`] (x) in
   goto ret (Pmakeblock)
 in
 let $na_6 = closure na_1_1 @na in
@@ -25,13 +25,13 @@ let code loopify(never) size(27) newer_version_of(foo_2)
         let Pfield_1 = %block_load.[`0`] (X) in
         apply Pfield_1 (Pfield) -> k)
          where k (apply_result : val) =
-           let Pmakeblock = %block.[`0`].my_alloc_region (apply_result) in
+           let Pmakeblock = %block.[`0`] (apply_result) in
            goto ret (Pmakeblock))
 in
 let code loopify(never) size(45) newer_version_of(Make_0)
       Make_0_1 (X : val) : val =
   let foo = closure foo_2_1 @foo with { X = X } in
-  let Pmakeblock = %block.[`0`].my_alloc_region (0, $na_6, foo) in
+  let Pmakeblock = %block.[`0`] (0, $na_6, foo) in
   goto ret (Pmakeblock)
 in
 let $Make_5 = closure Make_0_1 @Make in

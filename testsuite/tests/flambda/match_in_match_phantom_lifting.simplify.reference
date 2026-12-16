@@ -59,7 +59,7 @@ let code loopify(never) size(59) newer_version_of(f_2)
      | 0 -> k3
      | 1 -> k4)
     where k4 =
-      let phantom Pmakeblock = %block.[`0`].my_alloc_region (z) in
+      let phantom Pmakeblock = %block.[`0`] (z) in
       let phantom x = Pmakeblock in
       let phantom c2_1 = c2 in
       let phantom z_1 = z in

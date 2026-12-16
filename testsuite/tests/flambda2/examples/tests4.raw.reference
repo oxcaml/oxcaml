@@ -16,23 +16,23 @@
        let prim = %unbox_num.`float` ($float_0) in
        let prim_1 = %unbox_num.`float` (y) in
        let prim_2 = %bfloat_arith.add (prim_1, prim) in
-       let b = %box_num.`float`.my_alloc_region (prim_2) in
+       let b = %box_num.`float` (prim_2) in
        goto k1 (x, b)
      where k2 =
        let prim = %unbox_num.`float` ($float_1) in
        let prim_1 = %unbox_num.`float` (y) in
        let prim_2 = %bfloat_arith.mul (prim_1, prim) in
-       let b = %box_num.`float`.my_alloc_region (prim_2) in
+       let b = %box_num.`float` (prim_2) in
        let a = %int_barith.mul (x, 2) in
        goto k1 (a, b)
      where k1 (a : imm tagged, b : float boxed) =
        let prim = %untag_imm (a) in
        let prim_1 = %num_conv.[`imm`].[`float`] (prim) in
-       let float_of_int = %box_num.`float`.my_alloc_region (prim_1) in
+       let float_of_int = %box_num.`float` (prim_1) in
        let prim_2 = %unbox_num.`float` (b) in
        let prim_3 = %unbox_num.`float` (float_of_int) in
        let prim_4 = %bfloat_arith.sub (prim_3, prim_2) in
-       let float_sub = %box_num.`float`.my_alloc_region (prim_4) in
+       let float_sub = %box_num.`float` (prim_4) in
        goto ret (float_sub)
  in
  let code size(54)
@@ -51,23 +51,23 @@
        let prim = %unbox_num.`float` ($float_0) in
        let prim_1 = %unbox_num.`float` (y) in
        let prim_2 = %bfloat_arith.add (prim_1, prim) in
-       let b = %box_num.`float`.my_alloc_region (prim_2) in
+       let b = %box_num.`float` (prim_2) in
        goto k1 (x, b)
      where k2 =
        let prim = %unbox_num.`float` ($float_1) in
        let prim_1 = %unbox_num.`float` (y) in
        let prim_2 = %bfloat_arith.mul (prim_1, prim) in
-       let b = %box_num.`float`.my_alloc_region (prim_2) in
+       let b = %box_num.`float` (prim_2) in
        let a = %int_barith.mul (x, 2) in
        goto k1 (a, b)
      where k1 (a : imm tagged, b : float boxed) =
        let prim = %untag_imm (a) in
        let prim_1 = %num_conv.[`imm`].[`float`] (prim) in
-       let float_of_int = %box_num.`float`.my_alloc_region (prim_1) in
+       let float_of_int = %box_num.`float` (prim_1) in
        let prim_2 = %unbox_num.`float` (b) in
        let prim_3 = %unbox_num.`float` (float_of_int) in
        let prim_4 = %bfloat_arith.sub (prim_3, prim_2) in
-       let float_sub = %box_num.`float`.my_alloc_region (prim_4) in
+       let float_sub = %box_num.`float` (prim_4) in
        goto ret (float_sub)
  in
  let code size(70)
@@ -86,27 +86,27 @@
        let prim = %unbox_num.`float` ($float_0) in
        let prim_1 = %unbox_num.`float` (y) in
        let prim_2 = %bfloat_arith.add (prim_1, prim) in
-       let float_add = %box_num.`float`.my_alloc_region (prim_2) in
-       let Pmakeblock = %block.[`0`].my_alloc_region (x, float_add) in
+       let float_add = %box_num.`float` (prim_2) in
+       let Pmakeblock = %block.[`0`] (x, float_add) in
        goto k1 (Pmakeblock)
      where k2 =
        let prim = %unbox_num.`float` ($float_1) in
        let prim_1 = %unbox_num.`float` (y) in
        let prim_2 = %bfloat_arith.mul (prim_1, prim) in
-       let float_mul = %box_num.`float`.my_alloc_region (prim_2) in
+       let float_mul = %box_num.`float` (prim_2) in
        let int_mul = %int_barith.mul (x, 2) in
-       let Pmakeblock = %block.[`0`].my_alloc_region (int_mul, float_mul) in
+       let Pmakeblock = %block.[`0`] (int_mul, float_mul) in
        goto k1 (Pmakeblock)
      where k1 (pair : [ 0 of imm tagged * float boxed ]) =
        let Pmixedfield = %block_load.[`1`] (pair) in
        let Pmixedfield_1 = %block_load.[`0`] (pair) in
        let prim = %untag_imm (Pmixedfield_1) in
        let prim_1 = %num_conv.[`imm`].[`float`] (prim) in
-       let float_of_int = %box_num.`float`.my_alloc_region (prim_1) in
+       let float_of_int = %box_num.`float` (prim_1) in
        let prim_2 = %unbox_num.`float` (Pmixedfield) in
        let prim_3 = %unbox_num.`float` (float_of_int) in
        let prim_4 = %bfloat_arith.sub (prim_3, prim_2) in
-       let float_sub = %box_num.`float`.my_alloc_region (prim_4) in
+       let float_sub = %box_num.`float` (prim_4) in
        goto ret (float_sub)
  in
  let $int64_2 = 0L in
@@ -130,24 +130,22 @@
        let prim = %unbox_num.`int64` ($int64_2) in
        let prim_1 = %unbox_num.`int64` (y) in
        let prim_2 = %int_barith.`int64`.add (prim_1, prim) in
-       let int64_add = %box_num.`int64`.my_alloc_region (prim_2) in
-       let Pmakeblock = %block.[`0`].my_alloc_region ($int32_3, int64_add) in
-       let Pmakeblock_1 = %block.[`0`].my_alloc_region (x, Pmakeblock) in
+       let int64_add = %box_num.`int64` (prim_2) in
+       let Pmakeblock = %block.[`0`] ($int32_3, int64_add) in
+       let Pmakeblock_1 = %block.[`0`] (x, Pmakeblock) in
        goto k1 (Pmakeblock_1)
      where k2 =
        let prim = %unbox_num.`int64` ($int64_4) in
        let prim_1 = %unbox_num.`int64` (y) in
        let prim_2 = %int_barith.`int64`.mul (prim_1, prim) in
-       let int64_mul = %box_num.`int64`.my_alloc_region (prim_2) in
+       let int64_mul = %box_num.`int64` (prim_2) in
        let prim_3 = %unbox_num.`int32` ($int32_5) in
        let prim_4 = %unbox_num.`int32` (y') in
        let prim_5 = %int_barith.`int32`.mul (prim_4, prim_3) in
-       let int32_mul = %box_num.`int32`.my_alloc_region (prim_5) in
-       let Pmakeblock = %block.[`0`].my_alloc_region (int32_mul, int64_mul)
-       in
+       let int32_mul = %box_num.`int32` (prim_5) in
+       let Pmakeblock = %block.[`0`] (int32_mul, int64_mul) in
        let int_mul = %int_barith.mul (x, 2) in
-       let Pmakeblock_1 = %block.[`0`].my_alloc_region (int_mul, Pmakeblock)
-       in
+       let Pmakeblock_1 = %block.[`0`] (int_mul, Pmakeblock) in
        goto k1 (Pmakeblock_1)
      where k1
              (pair : [ 0 of imm tagged * [ 0 of int32 boxed * int64 boxed ] ]) =
@@ -156,21 +154,20 @@
        let Pmixedfield = %block_load.[`0`] (b) in
        let prim = %untag_imm (a) in
        let prim_1 = %num_conv.[`imm`].[`int32`] (prim) in
-       let int32_of_int = %box_num.`int32`.my_alloc_region (prim_1) in
+       let int32_of_int = %box_num.`int32` (prim_1) in
        let prim_2 = %unbox_num.`int32` (Pmixedfield) in
        let prim_3 = %unbox_num.`int32` (int32_of_int) in
        let prim_4 = %int_barith.`int32`.sub (prim_3, prim_2) in
-       let int32_sub = %box_num.`int32`.my_alloc_region (prim_4) in
+       let int32_sub = %box_num.`int32` (prim_4) in
        let Pmixedfield_1 = %block_load.[`1`] (b) in
        let prim_5 = %untag_imm (a) in
        let prim_6 = %num_conv.[`imm`].[`int64`] (prim_5) in
-       let int64_of_int = %box_num.`int64`.my_alloc_region (prim_6) in
+       let int64_of_int = %box_num.`int64` (prim_6) in
        let prim_7 = %unbox_num.`int64` (Pmixedfield_1) in
        let prim_8 = %unbox_num.`int64` (int64_of_int) in
        let prim_9 = %int_barith.`int64`.sub (prim_8, prim_7) in
-       let int64_sub = %box_num.`int64`.my_alloc_region (prim_9) in
-       let Pmakeblock = %block.[`0`].my_alloc_region (int64_sub, int32_sub)
-       in
+       let int64_sub = %box_num.`int64` (prim_9) in
+       let Pmakeblock = %block.[`0`] (int64_sub, int32_sub) in
        goto ret (Pmakeblock)
  in
  let pr2162_2_first = closure pr2162_2_first_0 @pr2162_2_first in
@@ -178,8 +175,7 @@
  let pr2162_3 = closure pr2162_3_2 @pr2162_3 in
  let pr2162_3_as_int64 = closure pr2162_3_as_int64_3 @pr2162_3_as_int64 in
  let Pmakeblock =
-   %block.[`0`].my_alloc_region
-     (pr2162_2_first, pr2162_2, pr2162_3, pr2162_3_as_int64)
+   %block.[`0`] (pr2162_2_first, pr2162_2, pr2162_3, pr2162_3_as_int64)
  in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =

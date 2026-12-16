@@ -54,7 +54,7 @@ let code loopify(done) size(22) newer_version_of(rev_append_2)
          | 1 -> ret (l2_1)
          where k =
            let Pfield = %block_load.[`0`] (l1_1) in
-           let Pmakeblock = %block.[`0`].my_alloc_region (Pfield, l2_1) in
+           let Pmakeblock = %block.[`0`] (Pfield, l2_1) in
            let Pfield_1 = %block_load.[`1`] (l1_1) in
            goto `self` (Pfield_1, Pmakeblock))
 in
@@ -127,9 +127,7 @@ let code loopify(done) size(90) newer_version_of(rev_merge_5)
                         | 0 -> k
                         | 1 -> k1
                         where k1 =
-                          let Pmakeblock =
-                            %block.[`0`].my_alloc_region (h1, accu_1)
-                          in
+                          let Pmakeblock = %block.[`0`] (h1, accu_1) in
                           goto `self` (t1, t2, Pmakeblock)
                         where k =
                           let prim_3 = %int_comp.lt (c, 0) in
@@ -137,14 +135,10 @@ let code loopify(done) size(90) newer_version_of(rev_merge_5)
                              | 0 -> k
                              | 1 -> k1
                              where k1 =
-                               let Pmakeblock =
-                                 %block.[`0`].my_alloc_region (h1, accu_1)
-                               in
+                               let Pmakeblock = %block.[`0`] (h1, accu_1) in
                                goto `self` (t1, l2_1, Pmakeblock)
                              where k =
-                               let Pmakeblock =
-                                 %block.[`0`].my_alloc_region (h2, accu_1)
-                               in
+                               let Pmakeblock = %block.[`0`] (h2, accu_1) in
                                goto `self` (l1_1, t2, Pmakeblock))))))
 in
 let code loopify(done) size(90) newer_version_of(rev_merge_rev_6)
@@ -192,9 +186,7 @@ let code loopify(done) size(90) newer_version_of(rev_merge_rev_6)
                         | 0 -> k
                         | 1 -> k1
                         where k1 =
-                          let Pmakeblock =
-                            %block.[`0`].my_alloc_region (h1, accu_1)
-                          in
+                          let Pmakeblock = %block.[`0`] (h1, accu_1) in
                           goto `self` (t1, t2, Pmakeblock)
                         where k =
                           let prim_3 = %int_comp.gt (c, 0) in
@@ -202,14 +194,10 @@ let code loopify(done) size(90) newer_version_of(rev_merge_rev_6)
                              | 0 -> k
                              | 1 -> k1
                              where k1 =
-                               let Pmakeblock =
-                                 %block.[`0`].my_alloc_region (h1, accu_1)
-                               in
+                               let Pmakeblock = %block.[`0`] (h1, accu_1) in
                                goto `self` (t1, l2_1, Pmakeblock)
                              where k =
-                               let Pmakeblock =
-                                 %block.[`0`].my_alloc_region (h2, accu_1)
-                               in
+                               let Pmakeblock = %block.[`0`] (h2, accu_1) in
                                goto `self` (l1_1, t2, Pmakeblock))))))
 in
 let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
@@ -264,8 +252,7 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                                              | 1 -> k4
                                              where k4 =
                                                let Pmakeblock =
-                                                 %block.[`0`].my_alloc_region
-                                                   (x2, 0)
+                                                 %block.[`0`] (x2, 0)
                                                in
                                                goto ret (Pmakeblock)
                                              where k3 =
@@ -277,21 +264,19 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                                                   | 1 -> k4
                                                   where k4 =
                                                     let Pmakeblock =
-                                                      %block.[`0`].my_alloc_region
-                                                        (x3, 0)
+                                                      %block.[`0`] (x3, 0)
                                                     in
                                                     let Pmakeblock_1 =
-                                                      %block.[`0`].my_alloc_region
+                                                      %block.[`0`]
                                                         (x2, Pmakeblock)
                                                     in
                                                     goto ret (Pmakeblock_1)
                                                   where k3 =
                                                     let Pmakeblock =
-                                                      %block.[`0`].my_alloc_region
-                                                        (x2, 0)
+                                                      %block.[`0`] (x2, 0)
                                                     in
                                                     let Pmakeblock_1 =
-                                                      %block.[`0`].my_alloc_region
+                                                      %block.[`0`]
                                                         (x3, Pmakeblock)
                                                     in
                                                     goto ret (Pmakeblock_1))))
@@ -310,11 +295,10 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                                                   | 1 -> k4
                                                   where k4 =
                                                     let Pmakeblock =
-                                                      %block.[`0`].my_alloc_region
-                                                        (x2, 0)
+                                                      %block.[`0`] (x2, 0)
                                                     in
                                                     let Pmakeblock_1 =
-                                                      %block.[`0`].my_alloc_region
+                                                      %block.[`0`]
                                                         (x1, Pmakeblock)
                                                     in
                                                     goto ret (Pmakeblock_1)
@@ -327,15 +311,15 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                                                        | 1 -> k4
                                                        where k4 =
                                                          let Pmakeblock =
-                                                           %block.[`0`].my_alloc_region
+                                                           %block.[`0`]
                                                              (x3, 0)
                                                          in
                                                          let Pmakeblock_1 =
-                                                           %block.[`0`].my_alloc_region
+                                                           %block.[`0`]
                                                              (x2, Pmakeblock)
                                                          in
                                                          let Pmakeblock_2 =
-                                                           %block.[`0`].my_alloc_region
+                                                           %block.[`0`]
                                                              (x1,
                                                               Pmakeblock_1)
                                                          in
@@ -360,11 +344,11 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                                                                  where 
                                                                    k4 =
                                                                    let Pmakeblock =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x2, 0)
                                                                    in
                                                                    let Pmakeblock_1 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x1,
                                                                     Pmakeblock)
                                                                    in
@@ -383,16 +367,16 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                                                                     where 
                                                                     k4 =
                                                                     let Pmakeblock =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x2, 0)
                                                                     in
                                                                     let Pmakeblock_1 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x3,
                                                                     Pmakeblock)
                                                                     in
                                                                     let Pmakeblock_2 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x1,
                                                                     Pmakeblock_1)
                                                                     in
@@ -402,16 +386,16 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                                                                     where 
                                                                     k3 =
                                                                     let Pmakeblock =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x2, 0)
                                                                     in
                                                                     let Pmakeblock_1 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x1,
                                                                     Pmakeblock)
                                                                     in
                                                                     let Pmakeblock_2 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x3,
                                                                     Pmakeblock_1)
                                                                     in
@@ -428,11 +412,10 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                                                   | 1 -> k3
                                                   where k3 =
                                                     let Pmakeblock =
-                                                      %block.[`0`].my_alloc_region
-                                                        (x1, 0)
+                                                      %block.[`0`] (x1, 0)
                                                     in
                                                     let Pmakeblock_1 =
-                                                      %block.[`0`].my_alloc_region
+                                                      %block.[`0`]
                                                         (x2, Pmakeblock)
                                                     in
                                                     goto ret (Pmakeblock_1)
@@ -445,15 +428,15 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                                                        | 1 -> k3
                                                        where k3 =
                                                          let Pmakeblock =
-                                                           %block.[`0`].my_alloc_region
+                                                           %block.[`0`]
                                                              (x3, 0)
                                                          in
                                                          let Pmakeblock_1 =
-                                                           %block.[`0`].my_alloc_region
+                                                           %block.[`0`]
                                                              (x1, Pmakeblock)
                                                          in
                                                          let Pmakeblock_2 =
-                                                           %block.[`0`].my_alloc_region
+                                                           %block.[`0`]
                                                              (x2,
                                                               Pmakeblock_1)
                                                          in
@@ -478,11 +461,11 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                                                                  where 
                                                                    k3 =
                                                                    let Pmakeblock =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x1, 0)
                                                                    in
                                                                    let Pmakeblock_1 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x2,
                                                                     Pmakeblock)
                                                                    in
@@ -501,16 +484,16 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                                                                     where 
                                                                     k3 =
                                                                     let Pmakeblock =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x1, 0)
                                                                     in
                                                                     let Pmakeblock_1 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x3,
                                                                     Pmakeblock)
                                                                     in
                                                                     let Pmakeblock_2 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x2,
                                                                     Pmakeblock_1)
                                                                     in
@@ -520,16 +503,16 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                                                                     where 
                                                                     k2 =
                                                                     let Pmakeblock =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x1, 0)
                                                                     in
                                                                     let Pmakeblock_1 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x2,
                                                                     Pmakeblock)
                                                                     in
                                                                     let Pmakeblock_2 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x3,
                                                                     Pmakeblock_1)
                                                                     in
@@ -557,9 +540,7 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                          | 0 -> k1
                          | 1 -> k2
                          where k2 =
-                           let Pmakeblock =
-                             %block.[`0`].my_alloc_region (x1, 0)
-                           in
+                           let Pmakeblock = %block.[`0`] (x1, 0) in
                            goto ret (Pmakeblock)
                          where k1 =
                            let prim_4 = %int_comp.gt (c, 0) in
@@ -567,21 +548,15 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                               | 0 -> k1
                               | 1 -> k2
                               where k2 =
-                                let Pmakeblock =
-                                  %block.[`0`].my_alloc_region (x2, 0)
-                                in
+                                let Pmakeblock = %block.[`0`] (x2, 0) in
                                 let Pmakeblock_1 =
-                                  %block.[`0`].my_alloc_region
-                                    (x1, Pmakeblock)
+                                  %block.[`0`] (x1, Pmakeblock)
                                 in
                                 goto ret (Pmakeblock_1)
                               where k1 =
-                                let Pmakeblock =
-                                  %block.[`0`].my_alloc_region (x1, 0)
-                                in
+                                let Pmakeblock = %block.[`0`] (x1, 0) in
                                 let Pmakeblock_1 =
-                                  %block.[`0`].my_alloc_region
-                                    (x2, Pmakeblock)
+                                  %block.[`0`] (x2, Pmakeblock)
                                 in
                                 goto ret (Pmakeblock_1)))))))
     where k =
@@ -662,8 +637,7 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                                              | 1 -> k4
                                              where k4 =
                                                let Pmakeblock =
-                                                 %block.[`0`].my_alloc_region
-                                                   (x2, 0)
+                                                 %block.[`0`] (x2, 0)
                                                in
                                                goto ret (Pmakeblock)
                                              where k3 =
@@ -675,21 +649,19 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                                                   | 1 -> k4
                                                   where k4 =
                                                     let Pmakeblock =
-                                                      %block.[`0`].my_alloc_region
-                                                        (x3, 0)
+                                                      %block.[`0`] (x3, 0)
                                                     in
                                                     let Pmakeblock_1 =
-                                                      %block.[`0`].my_alloc_region
+                                                      %block.[`0`]
                                                         (x2, Pmakeblock)
                                                     in
                                                     goto ret (Pmakeblock_1)
                                                   where k3 =
                                                     let Pmakeblock =
-                                                      %block.[`0`].my_alloc_region
-                                                        (x2, 0)
+                                                      %block.[`0`] (x2, 0)
                                                     in
                                                     let Pmakeblock_1 =
-                                                      %block.[`0`].my_alloc_region
+                                                      %block.[`0`]
                                                         (x3, Pmakeblock)
                                                     in
                                                     goto ret (Pmakeblock_1))))
@@ -708,11 +680,10 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                                                   | 1 -> k4
                                                   where k4 =
                                                     let Pmakeblock =
-                                                      %block.[`0`].my_alloc_region
-                                                        (x2, 0)
+                                                      %block.[`0`] (x2, 0)
                                                     in
                                                     let Pmakeblock_1 =
-                                                      %block.[`0`].my_alloc_region
+                                                      %block.[`0`]
                                                         (x1, Pmakeblock)
                                                     in
                                                     goto ret (Pmakeblock_1)
@@ -725,15 +696,15 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                                                        | 1 -> k4
                                                        where k4 =
                                                          let Pmakeblock =
-                                                           %block.[`0`].my_alloc_region
+                                                           %block.[`0`]
                                                              (x3, 0)
                                                          in
                                                          let Pmakeblock_1 =
-                                                           %block.[`0`].my_alloc_region
+                                                           %block.[`0`]
                                                              (x2, Pmakeblock)
                                                          in
                                                          let Pmakeblock_2 =
-                                                           %block.[`0`].my_alloc_region
+                                                           %block.[`0`]
                                                              (x1,
                                                               Pmakeblock_1)
                                                          in
@@ -758,11 +729,11 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                                                                  where 
                                                                    k4 =
                                                                    let Pmakeblock =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x2, 0)
                                                                    in
                                                                    let Pmakeblock_1 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x1,
                                                                     Pmakeblock)
                                                                    in
@@ -781,16 +752,16 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                                                                     where 
                                                                     k4 =
                                                                     let Pmakeblock =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x2, 0)
                                                                     in
                                                                     let Pmakeblock_1 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x3,
                                                                     Pmakeblock)
                                                                     in
                                                                     let Pmakeblock_2 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x1,
                                                                     Pmakeblock_1)
                                                                     in
@@ -800,16 +771,16 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                                                                     where 
                                                                     k3 =
                                                                     let Pmakeblock =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x2, 0)
                                                                     in
                                                                     let Pmakeblock_1 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x1,
                                                                     Pmakeblock)
                                                                     in
                                                                     let Pmakeblock_2 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x3,
                                                                     Pmakeblock_1)
                                                                     in
@@ -826,11 +797,10 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                                                   | 1 -> k3
                                                   where k3 =
                                                     let Pmakeblock =
-                                                      %block.[`0`].my_alloc_region
-                                                        (x1, 0)
+                                                      %block.[`0`] (x1, 0)
                                                     in
                                                     let Pmakeblock_1 =
-                                                      %block.[`0`].my_alloc_region
+                                                      %block.[`0`]
                                                         (x2, Pmakeblock)
                                                     in
                                                     goto ret (Pmakeblock_1)
@@ -843,15 +813,15 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                                                        | 1 -> k3
                                                        where k3 =
                                                          let Pmakeblock =
-                                                           %block.[`0`].my_alloc_region
+                                                           %block.[`0`]
                                                              (x3, 0)
                                                          in
                                                          let Pmakeblock_1 =
-                                                           %block.[`0`].my_alloc_region
+                                                           %block.[`0`]
                                                              (x1, Pmakeblock)
                                                          in
                                                          let Pmakeblock_2 =
-                                                           %block.[`0`].my_alloc_region
+                                                           %block.[`0`]
                                                              (x2,
                                                               Pmakeblock_1)
                                                          in
@@ -876,11 +846,11 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                                                                  where 
                                                                    k3 =
                                                                    let Pmakeblock =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x1, 0)
                                                                    in
                                                                    let Pmakeblock_1 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x2,
                                                                     Pmakeblock)
                                                                    in
@@ -899,16 +869,16 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                                                                     where 
                                                                     k3 =
                                                                     let Pmakeblock =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x1, 0)
                                                                     in
                                                                     let Pmakeblock_1 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x3,
                                                                     Pmakeblock)
                                                                     in
                                                                     let Pmakeblock_2 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x2,
                                                                     Pmakeblock_1)
                                                                     in
@@ -918,16 +888,16 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                                                                     where 
                                                                     k2 =
                                                                     let Pmakeblock =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x1, 0)
                                                                     in
                                                                     let Pmakeblock_1 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x2,
                                                                     Pmakeblock)
                                                                     in
                                                                     let Pmakeblock_2 =
-                                                                    %block.[`0`].my_alloc_region
+                                                                    %block.[`0`]
                                                                     (x3,
                                                                     Pmakeblock_1)
                                                                     in
@@ -955,9 +925,7 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                          | 0 -> k1
                          | 1 -> k2
                          where k2 =
-                           let Pmakeblock =
-                             %block.[`0`].my_alloc_region (x1, 0)
-                           in
+                           let Pmakeblock = %block.[`0`] (x1, 0) in
                            goto ret (Pmakeblock)
                          where k1 =
                            let prim_4 = %int_comp.lt (c, 0) in
@@ -965,21 +933,15 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                               | 0 -> k1
                               | 1 -> k2
                               where k2 =
-                                let Pmakeblock =
-                                  %block.[`0`].my_alloc_region (x2, 0)
-                                in
+                                let Pmakeblock = %block.[`0`] (x2, 0) in
                                 let Pmakeblock_1 =
-                                  %block.[`0`].my_alloc_region
-                                    (x1, Pmakeblock)
+                                  %block.[`0`] (x1, Pmakeblock)
                                 in
                                 goto ret (Pmakeblock_1)
                               where k1 =
-                                let Pmakeblock =
-                                  %block.[`0`].my_alloc_region (x1, 0)
-                                in
+                                let Pmakeblock = %block.[`0`] (x1, 0) in
                                 let Pmakeblock_1 =
-                                  %block.[`0`].my_alloc_region
-                                    (x2, Pmakeblock)
+                                  %block.[`0`] (x2, Pmakeblock)
                                 in
                                 goto ret (Pmakeblock_1)))))))
     where k =
@@ -1072,14 +1034,10 @@ let code rec loopify(never) size(77) newer_version_of(rev_sort_11)
                          | 0 -> k1
                          | 1 -> k2
                          where k2 =
-                           let Pmakeblock =
-                             %block.[`0`].my_alloc_region (x1, 0)
-                           in
+                           let Pmakeblock = %block.[`0`] (x1, 0) in
                            goto ret (Pmakeblock)
                          where k1 =
-                           let Pmakeblock =
-                             %block.[`0`].my_alloc_region (x2, 0)
-                           in
+                           let Pmakeblock = %block.[`0`] (x2, 0) in
                            goto ret (Pmakeblock))))))
     where k =
       apply direct(sort_10_1)

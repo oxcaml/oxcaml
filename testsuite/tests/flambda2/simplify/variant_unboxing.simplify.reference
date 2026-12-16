@@ -23,7 +23,7 @@ let code loopify(never) size(32) newer_version_of(descr_0)
         | 1 -> ret (param)
     where k =
       let Pfield = %block_load.[`0`] (param) in
-      let Pmakeblock = %block.[`0`].my_alloc_region (Pfield, 0) in
+      let Pmakeblock = %block.[`0`] (Pfield, 0) in
       goto ret (Pmakeblock)
 in
 let $descr_1 = closure descr_0_1 @descr in
@@ -43,7 +43,7 @@ in
 let code inline(always) loopify(never) size(27) newer_version_of(Tree_operations_1)
       Tree_operations_1_1 (Tree : val) : val =
   let is_empty = closure is_empty_2_1 @is_empty with { Tree = Tree } in
-  let Pmakeblock = %block.[`0`].my_alloc_region (is_empty) in
+  let Pmakeblock = %block.[`0`] (is_empty) in
   goto ret (Pmakeblock)
 in
 let $Tree_operations_3 = closure Tree_operations_1_1 @Tree_operations in

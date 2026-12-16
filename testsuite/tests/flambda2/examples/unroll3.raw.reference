@@ -40,8 +40,7 @@ let $first_const_0 = Block 0 () in
      (apply direct(odd_1) unroll(2) (odd : _ -> imm tagged) (4) -> k1
         where k1 (four_is_odd : imm tagged) =
           let Pmakeblock =
-            %block.[`0`].my_alloc_region
-              (even, odd, three_is_even, four_is_odd)
+            %block.[`0`] (even, odd, three_is_even, four_is_odd)
           in
           goto k (Pmakeblock)))
   where k define_root_symbol (module_block) =

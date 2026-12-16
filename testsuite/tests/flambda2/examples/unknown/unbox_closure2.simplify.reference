@@ -24,11 +24,11 @@ let code loopify(never) size(64) newer_version_of(foobar_0)
      | 1 -> k2)
     where k2 =
       let bar1 = closure bar1_2_1 @bar1 with { x_1 = x } in
-      let Pmakeblock = %block.[`0`].my_alloc_region (bar1) in
+      let Pmakeblock = %block.[`0`] (bar1) in
       goto k (Pmakeblock)
     where k1 =
       let bar2 = closure bar2_1_1 @bar2 with { x = x; z = z } in
-      let Pmakeblock = %block.[`1`].my_alloc_region (bar2) in
+      let Pmakeblock = %block.[`1`] (bar2) in
       goto k (Pmakeblock)
     where k (f : [ 0 of val |1 of val ]) =
       let Pfield = %block_load.[`0`] (f) in

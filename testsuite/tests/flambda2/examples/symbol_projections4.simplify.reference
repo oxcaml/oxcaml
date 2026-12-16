@@ -28,10 +28,10 @@ let $immstring_0 = "FOO" in
          | 0 -> k
          | 1 -> k1)
         where k1 =
-          let Pmakeblock = %block.[`0`].my_alloc_region (x, $g_3) in
+          let Pmakeblock = %block.[`0`] (x, $g_3) in
           goto ret (Pmakeblock)
         where k =
-          let Pmakeblock = %block.[`0`].my_alloc_region (x, $h_2) in
+          let Pmakeblock = %block.[`0`] (x, $h_2) in
           goto ret (Pmakeblock)
     and set_of_closures $g_3 = closure g_2_1 @g with { foo_1 = foo_1 } end
     and code loopify(never) size(15) newer_version_of(g_2)

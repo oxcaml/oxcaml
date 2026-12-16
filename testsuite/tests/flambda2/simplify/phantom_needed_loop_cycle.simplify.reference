@@ -23,8 +23,7 @@ let code inline(never) loopify(always) size(26) newer_version_of(iter_0)
            goto ret (int_add)
          where k =
            let phantom pair =
-             %block.[`0`].my_alloc_region.local[`region`]
-               (unboxed_field_0, unboxed_field_0)
+             %block.[`0`].local[`region`] (unboxed_field_0, unboxed_field_0)
            in
            let t = %int_barith.add (unboxed_field_0, unboxed_field_0) in
            let int_sub = %int_barith.sub (fuel_1, 1) in

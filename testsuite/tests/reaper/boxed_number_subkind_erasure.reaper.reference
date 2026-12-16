@@ -13,13 +13,13 @@ let code loopify(never) size(50) newer_version_of(f_0)
     where k2 =
       let prim = %unbox_num.`int64` (y) in
       let prim_1 = %int_barith.`int64`.add (prim, prim) in
-      let int64_add = %box_num.`int64`.my_alloc_region (prim_1) in
+      let int64_add = %box_num.`int64` (prim_1) in
       let int32_add = poison.val.reaper_unused_boxed_number in
       goto k (int32_add, int64_add)
     where k1 =
       let prim = %unbox_num.`int64` (y) in
       let prim_1 = %int_barith.`int64`.mul (prim, prim) in
-      let int64_mul = %box_num.`int64`.my_alloc_region (prim_1) in
+      let int64_mul = %box_num.`int64` (prim_1) in
       let int32_mul = poison.val.reaper_unused_boxed_number in
       goto k (int32_mul, int64_mul)
     where k (a : val, b_1 : int64 boxed) =
@@ -33,7 +33,7 @@ let code loopify(never) size(50) newer_version_of(f_0)
               where k (b_2 : int64 boxed) =
                 let prim = %unbox_num.`int64` (b_2) in
                 let prim_1 = %int_barith.`int64`.add (prim, prim) in
-                let int64_add = %box_num.`int64`.my_alloc_region (prim_1) in
+                let int64_add = %box_num.`int64` (prim_1) in
                 goto ret (int64_add)))
 in
 let $f_1 = closure f_0_1 @f in

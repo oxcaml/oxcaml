@@ -13,7 +13,7 @@ let $f_1 = closure f_0_1 @f in
 let code inline(never) loopify(never) size(11) newer_version_of(g_1)
       g_1_1 (n : imm tagged) : imm tagged =
   let Pmakeblock =
-    %block.[`0`].my_alloc_region
+    %block.[`0`]
       (poison.val.reaper_unused_field_of_block,
        poison.val.reaper_unused_field_of_block)
   in

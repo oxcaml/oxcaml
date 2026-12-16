@@ -26,7 +26,7 @@ let code loopify(never) size(23) newer_version_of(baz_1)
       apply direct(f_0_1)
         ($f_1 : _ -> [ 0 of float boxed |1 of imm tagged ]) (x) -> k
     where k1 =
-      let Pmakeblock = %block.[`1`].my_alloc_region (z) in
+      let Pmakeblock = %block.[`1`] (z) in
       goto k (Pmakeblock)
     where k (a : [ 0 of float boxed |1 of imm tagged ]) =
       let Popaque = %opaque (a) in

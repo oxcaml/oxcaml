@@ -43,20 +43,15 @@ let $immstring_0 = "FOO" in
                | 1 -> k1)
               where k1 =
                 let Pmakeblock =
-                  %block.[`0`].my_alloc_region
-                    ($g_3 ~ depth my_depth -> succ my_depth)
+                  %block.[`0`] ($g_3 ~ depth my_depth -> succ my_depth)
                 in
-                let Pmakeblock_1 =
-                  %block.[`0`].my_alloc_region (Pmakeblock, foo_2)
-                in
+                let Pmakeblock_1 = %block.[`0`] (Pmakeblock, foo_2) in
                 goto ret (Pmakeblock_1)))
         where k =
           let Pmakeblock =
-            %block.[`1`].my_alloc_region
-              ($g_3 ~ depth my_depth -> succ my_depth)
+            %block.[`1`] ($g_3 ~ depth my_depth -> succ my_depth)
           in
-          let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock, foo_2)
-          in
+          let Pmakeblock_1 = %block.[`0`] (Pmakeblock, foo_2) in
           goto ret (Pmakeblock_1)
     and set_of_closures $h_2 = closure h_1_1 @h with { foo_2 = foo_1 } end
     and code rec loopify(never) size(52) newer_version_of(h_1)
@@ -74,20 +69,15 @@ let $immstring_0 = "FOO" in
                | 1 -> k1)
               where k1 =
                 let Pmakeblock =
-                  %block.[`0`].my_alloc_region
-                    ($h_2 ~ depth my_depth -> succ my_depth)
+                  %block.[`0`] ($h_2 ~ depth my_depth -> succ my_depth)
                 in
-                let Pmakeblock_1 =
-                  %block.[`0`].my_alloc_region (Pmakeblock, foo_2)
-                in
+                let Pmakeblock_1 = %block.[`0`] (Pmakeblock, foo_2) in
                 goto ret (Pmakeblock_1)))
         where k =
           let Pmakeblock =
-            %block.[`1`].my_alloc_region
-              ($h_2 ~ depth my_depth -> succ my_depth)
+            %block.[`1`] ($h_2 ~ depth my_depth -> succ my_depth)
           in
-          let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock, foo_2)
-          in
+          let Pmakeblock_1 = %block.[`0`] (Pmakeblock, foo_2) in
           goto ret (Pmakeblock_1)
     in
     let $. = Block 0 (foo, $f_1) in

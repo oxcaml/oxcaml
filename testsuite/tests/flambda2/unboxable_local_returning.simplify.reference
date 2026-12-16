@@ -7,9 +7,7 @@ let code loopify(never) size(13) stub
    apply &my_alloc_region &my_region &my_ghost_region
      (ret_local_unboxed : imm tagged -> float) (param) -> k)
     where k (unboxed_return : float) =
-      let boxed_return =
-        %box_num.`float`.my_alloc_region.local[my_region] (unboxed_return)
-      in
+      let boxed_return = %box_num.`float`.local (unboxed_return) in
       goto ret (boxed_return)
 in
 let code ret_heap_3 deleted in
@@ -20,7 +18,7 @@ let code loopify(never) size(13) stub
    in
    apply (ret_heap_unboxed : imm tagged -> float) (param) -> k)
     where k (unboxed_return : float) =
-      let boxed_return = %box_num.`float`.my_alloc_region (unboxed_return) in
+      let boxed_return = %box_num.`float` (unboxed_return) in
       goto ret (boxed_return)
 in
 let $immstring_7 = "ok" in

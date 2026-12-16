@@ -53,8 +53,7 @@ let $first_const_0 = Block 0 () in
  let nth_char = closure nth_char_1 @nth_char in
  let needs_try_region = closure needs_try_region_2 @needs_try_region in
  let gadt_match = closure gadt_match_3 @gadt_match in
- let Pmakeblock =
-   %block.[`0`].my_alloc_region (set, nth_char, needs_try_region, gadt_match)
+ let Pmakeblock = %block.[`0`] (set, nth_char, needs_try_region, gadt_match)
  in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =

@@ -60,7 +60,7 @@ let $`fn[protect_refs.ml:41,26--40]_8` =
   closure `fn[protect_refs.ml:41,26--40]_5_1`
     @`fn[protect_refs.ml:41,26--40]`
 in
-let umode = %block.mut.[`0`].my_alloc_region (0) in
+let umode = %block.mut.[`0`] (0) in
 let umode_1 = umode in
 let $set_mode_pattern_5 =
   closure set_mode_pattern_4_1 @set_mode_pattern

@@ -19,8 +19,7 @@ let code loopify(never) size(34) newer_version_of(test_0)
             let phantom _i = %tag_imm (prim_2) in
             let region_1 = %begin_region (`region`) in
             let phantom pair =
-              %block.[`0`].my_alloc_region.local[region_1]
-                (acc_unboxed0, acc_unboxed0)
+              %block.[`0`].local[region_1] (acc_unboxed0, acc_unboxed0)
             in
             let int_add = %int_barith.add (acc_unboxed0, acc_unboxed0) in
             let `unit` = %end_region (region_1) in

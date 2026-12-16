@@ -67,9 +67,7 @@ apply ccall noalloc
     (apply ccall ($`*extern*`.caml_alloc_dummy_lazy : val? -> val?) (0) -> k
        where k (t) =
          let $. = Block 0 (region_return, $foo_1, t) in
-         let Pmakelazyblock =
-           %lazy.my_alloc_region ($`fn[lazy_invalid.ml:13,13--29]_2`)
-         in
+         let Pmakelazyblock = %lazy ($`fn[lazy_invalid.ml:13,13--29]_2`) in
          (apply ccall
             ($`*extern*`.caml_update_dummy_lazy : val? * val? -> val?)
               (t, Pmakelazyblock)

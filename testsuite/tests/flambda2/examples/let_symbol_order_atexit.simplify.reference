@@ -6,7 +6,7 @@ let code loopify(never) size(1) newer_version_of(id_0)
   goto ret (0)
 in
 let $id_1 = closure id_0_1 @`id` in
-let exit_function = %block.mut.[`0`].my_alloc_region ($id_1) in
+let exit_function = %block.mut.[`0`] ($id_1) in
 let $do_at_exit_2 =
   closure do_at_exit_1_1 @do_at_exit
 and code loopify(never) size(8) newer_version_of(do_at_exit_1)

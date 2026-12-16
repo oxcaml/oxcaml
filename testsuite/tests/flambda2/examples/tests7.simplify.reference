@@ -21,7 +21,7 @@ let code loopify(never) size(13) newer_version_of(foo_1)
   let prim_2 = %bfloat_arith.mul (prim_1, prim) in
   let prim_3 = %unbox_num.`float` (y) in
   let prim_4 = %bfloat_arith.add (prim_2, prim_3) in
-  let float_add = %box_num.`float`.my_alloc_region (prim_4) in
+  let float_add = %box_num.`float` (prim_4) in
   goto ret (float_add)
 in
 let $foo_4 = closure foo_1_1 @foo in

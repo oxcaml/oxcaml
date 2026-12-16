@@ -13,9 +13,9 @@ in
 let $id2_3 = closure id2_2_1 @id2 in
 let code inline(never) loopify(never) size(113) newer_version_of(run_0)
       run_0_1 (z : imm tagged) : imm tagged =
-  let Pmakeblock = %block.[`0`].my_alloc_region (z) in
-  let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock) in
-  let jb = %block.[`1`].my_alloc_region (Pmakeblock_1) in
+  let Pmakeblock = %block.[`0`] (z) in
+  let Pmakeblock_1 = %block.[`0`] (Pmakeblock) in
+  let jb = %block.[`1`] (Pmakeblock_1) in
   let Popaque = %opaque (1) in
   let w = %opaque (0) in
   (let untagged = %untag_imm (Popaque) in

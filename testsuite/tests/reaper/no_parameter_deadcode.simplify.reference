@@ -34,7 +34,7 @@ in
 let code inline(always) loopify(never) size(53) newer_version_of(make_0)
       make_0_1 (k : imm tagged) : [ 0 of val * val ] =
   let g = closure g_1_1 @g and j = closure j_2_1 @j with { k = k } in
-  let Pmakeblock = %block.[`0`].my_alloc_region (g, j) in
+  let Pmakeblock = %block.[`0`] (g, j) in
   goto ret (Pmakeblock)
 in
 let $make_1 = closure make_0_1 @make in

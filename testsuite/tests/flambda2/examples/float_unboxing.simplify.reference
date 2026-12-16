@@ -18,7 +18,7 @@ let code loopify(never) size(44) newer_version_of(f_0)
            let unboxed_float_2 = unboxed_float in
            let prim_2 = %bfloat_arith.add (unboxed_float_2, unboxed_float_1)
            in
-           let float_add = %box_num.`float`.my_alloc_region (prim_2) in
+           let float_add = %box_num.`float` (prim_2) in
            let for_next_naked =
              %int_barith.`int64`.add (for_counter_naked, 1L)
            in

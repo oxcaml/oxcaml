@@ -6,7 +6,7 @@ let code loopify(never) size(3) stub
 in
 let code inline(never) loopify(never) size(8) newer_version_of(make_0)
       make_0_1 (x) : [ 0 of val? * val? ] =
-  let Pmakeblock = %block.[`0`].my_alloc_region (x, x) in
+  let Pmakeblock = %block.[`0`] (x, x) in
   goto ret (Pmakeblock)
 in
 let $make_1 = closure make_0_1 @make in
