@@ -55,6 +55,8 @@
     (:include %{project_root}/oc_cppflags.sexp))))
  (modules
   lean_mark
+  lean_target
+  lean_version
   lean_identity
   lean_hash
   lean_nat
@@ -69,6 +71,19 @@
   lean_expr
   lean_runtime
   lean_types))
+
+; What the runtime is built for, from which Lean_version makes the target
+; that Lean reports.
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (action
+  (with-stdout-to
+   lean_target.ml
+   (progn
+    (echo "let architecture = \"%{architecture}\"\n")
+    (echo "let system = \"%{system}\"\n")))))
 
 (rule
  (enabled_if

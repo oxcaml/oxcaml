@@ -73,9 +73,13 @@ $cc -c -O2 -fno-strict-aliasing -fwrapv -I "$root/runtime" \
   -o lean_spawn.o lean_spawn.c
 ar rc liblean_runtime_stubs.a lean_spawn.o
 ranlib liblean_runtime_stubs.a
-modules="lean_mark lean_identity lean_hash lean_nat lean_sarray lean_array \
-  lean_share lean_ref lean_thunk lean_task lean_copy lean_io lean_expr \
-  lean_runtime"
+# What lean_runtime/dune generates.
+$ocamlopt -config | awk '
+  $1 == "architecture:" { printf "let architecture = \"%s\"\n", $2 }
+  $1 == "system:" { printf "let system = \"%s\"\n", $2 }' > lean_target.ml
+modules="lean_mark lean_target lean_version lean_identity lean_hash lean_nat \
+  lean_sarray lean_array lean_share lean_ref lean_thunk lean_task lean_copy \
+  lean_io lean_expr lean_runtime"
 objects=
 for m in $modules; do
   $ocamlopt -c -O3 "$m.ml"

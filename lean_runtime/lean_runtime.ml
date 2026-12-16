@@ -1904,22 +1904,22 @@ let lean_decode_decimal_lit s : nat option =
   then Some (nat_of_int 0)
   else nat_of_decimal digits
 
-(* The version of Lean whose libraries this runtime goes with. *)
+(* The version of Lean whose libraries this runtime goes with, and the
+   target of that version of Lean for this machine: see [Lean_version]. *)
 
-let lean_version_get_major () = nat_of_int 4
+let lean_version_get_major () = nat_of_int Lean_version.major
 
-let lean_version_get_minor () = nat_of_int 38
+let lean_version_get_minor () = nat_of_int Lean_version.minor
 
-let lean_version_get_patch () = nat_of_int 0
+let lean_version_get_patch () = nat_of_int Lean_version.patch
 
-let lean_version_get_is_release () = of_bool false
+let lean_version_get_is_release () = of_bool Lean_version.is_release
 
-let lean_version_get_special_desc () = "nightly-2026-12-14"
+let lean_version_get_special_desc () = Lean_version.special_desc
 
 (* No reference manual is configured. *)
 let lean_manual_get_root () = ""
 
-let lean_get_githash () = "253896bd3a512273d1a65f9a2c1e137725feff79"
+let lean_get_githash () = Lean_version.githash
 
-(* The target of that version of Lean, as [lean --version] gives it. *)
-let lean_system_platform_target () = "arm64-apple-darwin24.6.0"
+let lean_system_platform_target () = Lean_version.target
