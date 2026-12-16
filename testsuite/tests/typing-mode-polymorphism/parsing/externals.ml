@@ -121,7 +121,7 @@ module Foo : sig external id : 'a @ [< 'm] -> 'a @ [> 'm] = "%identity" end
 external add : int32 @ 'n -> int32 @ 'm -> int32 @ [> 'm | 'n]
   = "%int32_add"
 [%%expect{|
-external add : int32 @ [< 'n] -> int32 @ [< 'm] -> int32 @ [> 'm | 'n]
+external add : int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
   = "%int32_add"
 |}];;
 
@@ -147,9 +147,9 @@ external add : int32 @ [< 'n] -> int32 @ [< 'm] -> int32 @ [> 'm | 'n]
 
 (fun x -> add x);;
 [%%expect{|
-- : int32 @ [< 'n mod contended immutable & global] ->
-    (int32 @ [< 'm & global] ->
-     int32 @ [< global > 'm | 'n mod many portable forkable unyielding stateless]) @ [> nonportable stateful dynamic]
+- : int32 @ [< 'm mod contended immutable & global] ->
+    (int32 @ [< 'n & global] ->
+     int32 @ [< global > 'n | 'm mod many portable forkable unyielding stateless]) @ [> nonportable stateful dynamic]
 = <fun>
 |}];;
 
@@ -182,16 +182,16 @@ end
 [%%expect{|
 module M_stateless :
   sig
-    external add : int32 @ [< 'n] -> int32 @ [< 'm] -> int32 @ [> 'm | 'n]
+    external add : int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
       = "%int32_add"
   end
 |}];;
 
 (fun x -> M_stateless.add x);;
 [%%expect{|
-- : int32 @ [< 'n mod contended immutable & global] ->
-    (int32 @ [< 'm & global] ->
-     int32 @ [< global > 'm | 'n mod many portable forkable unyielding stateless]) @ [> nonportable stateful dynamic]
+- : int32 @ [< 'm mod contended immutable & global] ->
+    (int32 @ [< 'n & global] ->
+     int32 @ [< global > 'n | 'm mod many portable forkable unyielding stateless]) @ [> nonportable stateful dynamic]
 = <fun>
 |}];;
 
@@ -212,29 +212,29 @@ Error: Signature mismatch:
        Modules do not match:
          sig
            external add :
-             int32 @ [< 'n] -> int32 @ [< 'm] -> int32 @ [> 'm | 'n]
+             int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
              = "%int32_add"
          end
        is not included in
          sig
            val add :
-             int32 @ [< 'n & global] ->
-             int32 @ [< 'm & global] -> int32 @ [> 'm | 'n] @@ stateless
+             int32 @ [< 'm & global] ->
+             int32 @ [< 'n & global] -> int32 @ [> 'n | 'm] @@ stateless
          end
        Values do not match:
          external add :
-           int32 @ [< 'n] -> int32 @ [< 'm] -> int32 @ [> 'm | 'n]
+           int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
            = "%int32_add"
        is not included in
          val add :
-           int32 @ [< 'n & global] ->
-           int32 @ [< 'm & global] -> int32 @ [> 'm | 'n] @@ stateless
+           int32 @ [< 'm & global] ->
+           int32 @ [< 'n & global] -> int32 @ [> 'n | 'm] @@ stateless
        The type
-         "int32 @ [< 'n & global] ->
-         int32 @ [< 'm & global] -> int32 @ [< global > 'm | 'n]"
+         "int32 @ [< 'm & global] ->
+         int32 @ [< 'n & global] -> int32 @ [< global > 'n | 'm]"
        is not compatible with the type
-         "int32 @ [< 'p & global] ->
-         int32 @ [< 'o & global] -> int32 @ [> 'o | 'p]"
+         "int32 @ [< 'o & global] ->
+         int32 @ [< 'p & global] -> int32 @ [> 'p | 'o]"
        The return mode was expected to be "stateless" but is "stateful"
 |}];;
 
@@ -310,7 +310,7 @@ external add_global :
   int32 @ [< 'm & global] -> int32 @ [< 'm] -> int32 @ [> 'm] = "%int32_add"
 [%%expect{|
 external add_global :
-  int32 @ [< 'n & global] -> int32 @ [< 'm] -> int32 @ [> 'm | 'n]
+  int32 @ [< 'm & global] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
   = "%int32_add"
 |}];;
 
@@ -501,7 +501,7 @@ external opt_only :
 external set32 : bytes @ [< 'm] -> int @ [< 'm] -> int32 @ [< 'm] -> unit
   = "%caml_bytes_set32"
 [%%expect{|
-external set32 : bytes @ 'o -> int @ 'n -> int32 @ 'm -> unit
+external set32 : bytes @ 'm -> int @ 'n -> int32 @ 'o -> unit
   = "%caml_bytes_set32"
 |}];;
 
@@ -554,7 +554,7 @@ end = struct
 end
 [%%expect{|
 module Set32_val :
-  sig val set32 : bytes @ 'o -> int @ 'n -> int32 @ 'm -> unit end
+  sig val set32 : bytes @ 'm -> int @ 'n -> int32 @ 'o -> unit end
 |}];;
 
 let set32_val_one_arg = Set32_val.set32 (Bytes.create 4)
@@ -592,9 +592,9 @@ end
 [%%expect{|
 module type Same_type =
   sig
-    external e : bytes @ 'o -> int @ 'n -> int32 @ 'm -> unit
+    external e : bytes @ 'm -> int @ 'n -> int32 @ 'o -> unit
       = "%caml_bytes_set32"
-    val v : bytes @ 'o -> int @ 'n -> int32 @ 'm -> unit
+    val v : bytes @ 'm -> int @ 'n -> int32 @ 'o -> unit
   end
 |}];;
 
@@ -623,7 +623,7 @@ external set32_local_bytes :
   bytes @ local -> int @ [< 'm] -> int32 @ [< 'm] -> unit
   = "%caml_bytes_set32"
 [%%expect{|
-external set32_local_bytes : bytes @ local -> int @ 'n -> int32 @ 'm -> unit
+external set32_local_bytes : bytes @ local -> int @ 'm -> int32 @ 'n -> unit
   = "%caml_bytes_set32"
 |}];;
 
@@ -636,7 +636,7 @@ external set32_local_bytes : bytes @ local -> int @ 'n -> int32 @ 'm -> unit
 
 external eq : 'a @ [< 'm] -> 'a @ [< 'm] -> bool = "%equal"
 [%%expect{|
-external eq : 'a @ 'n -> 'a @ 'm -> bool = "%equal"
+external eq : 'a @ 'm -> 'a @ 'n -> bool = "%equal"
 |}];;
 
 let eq_one_arg = eq "a"
@@ -651,7 +651,7 @@ module Eq_val : sig val eq : 'a @ [< 'm] -> 'a @ [< 'm] -> bool end = struct
   external eq : 'a @ [< 'm] -> 'a @ [< 'm] -> bool = "%equal"
 end
 [%%expect{|
-module Eq_val : sig val eq : 'a @ 'n -> 'a @ 'm -> bool end
+module Eq_val : sig val eq : 'a @ 'm -> 'a @ 'n -> bool end
 |}];;
 
 let eq_val_one_arg = Eq_val.eq "a"
@@ -674,31 +674,10 @@ end = struct
   external eq : 'a @ [< 'm] -> 'a @ [< 'm] -> bool = "%equal"
 end
 [%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   external eq : 'a @ [< 'm] -> 'a @ [< 'm] -> bool = "%equal"
-5 | end
-Error: Signature mismatch:
-       Modules do not match:
-         sig external eq : 'a @ 'n -> 'a @ 'm -> bool = "%equal" end
-       is not included in
-         sig
-           val eq :
-             'a @ [< past('n)] ->
-             ('a @ [< past('m)] -> bool) @ [> past('m) | past('n)]
-         end
-       Values do not match:
-         external eq : 'a @ 'n -> 'a @ 'm -> bool = "%equal"
-       is not included in
-         val eq :
-           'a @ [< past('n)] ->
-           ('a @ [< past('m)] -> bool) @ [> past('m) | past('n)]
-       The type
-         "'a @ [> past('n) | local] -> 'a @ [> past('m) | local] -> bool"
-       is not compatible with the type
-         "'a @ [< past('p) & past('n)] ->
-         ('a @ [< past('o) & past('m)] -> bool) @ [> past('o) | past('p)]"
-       The return mode was expected to be "global" but is "local"
+Line 2, characters 53-58:
+2 |   val eq : 'a @ [< 'm] -> ('a @ [< 'm] -> bool) @ [> close('m)]
+                                                         ^^^^^
+Error: The mode morphism "close" is not yet supported.
 |}];;
 
 module Eq_val_shared : sig
@@ -713,18 +692,18 @@ Lines 3-5, characters 6-3:
 5 | end
 Error: Signature mismatch:
        Modules do not match:
-         sig external eq : 'a @ 'n -> 'a @ 'm -> bool = "%equal" end
+         sig external eq : 'a @ 'm -> 'a @ 'n -> bool = "%equal" end
        is not included in
-         sig val eq : 'a @ [< 'n] -> ('a @ [< 'm] -> bool) @ [> 'm | 'n] end
+         sig val eq : 'a @ [< 'm] -> ('a @ [< 'n] -> bool) @ [> 'n | 'm] end
        Values do not match:
-         external eq : 'a @ 'n -> 'a @ 'm -> bool = "%equal"
+         external eq : 'a @ 'm -> 'a @ 'n -> bool = "%equal"
        is not included in
-         val eq : 'a @ [< 'n] -> ('a @ [< 'm] -> bool) @ [> 'm | 'n]
+         val eq : 'a @ [< 'm] -> ('a @ [< 'n] -> bool) @ [> 'n | 'm]
        The type
-         "'a @ [> past('n) | local] -> 'a @ [> past('m) | local] -> bool"
+         "'a @ [> past('m) | local] -> 'a @ [> past('n) | local] -> bool"
        is not compatible with the type
-         "'a @ [< 'p & past('n)] ->
-         ('a @ [< 'o & past('m)] -> bool) @ [> 'o | 'p]"
+         "'a @ [< 'o & past('m)] ->
+         ('a @ [< 'p & past('n)] -> bool) @ [> 'p | 'o]"
        The return mode was expected to be "global" but is "local"
 |}];;
 
@@ -804,8 +783,8 @@ val eq_later_arg_global :
 let add_alias = add
 [%%expect{|
 val add_alias :
-  int32 @ [< 'n & global] ->
-  int32 @ [< 'm & global] -> int32 @ [< global > 'm | 'n] = <fun>
+  int32 @ [< 'm & global] ->
+  int32 @ [< 'n & global] -> int32 @ [< global > 'n | 'm] = <fun>
 |}];;
 
 (add_alias : int32 -> int32 -> int32);;
@@ -831,11 +810,11 @@ end
 [%%expect{|
 module type Of_struct =
   sig
-    external add : int32 @ [< 'n] -> int32 @ [< 'm] -> int32 @ [> 'm | 'n]
+    external add : int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
       = "%int32_add"
     val add_val :
-      int32 @ [< 'n & global] ->
-      int32 @ [< 'm & global] -> int32 @ [< global > 'm | 'n]
+      int32 @ [< 'm & global] ->
+      int32 @ [< 'n & global] -> int32 @ [< global > 'n | 'm]
   end
 |}];;
 
@@ -958,21 +937,20 @@ Error: Signature mismatch:
        is not included in
          sig
            external add :
-             int32 @ [< 'n] -> int32 @ [< 'm] -> int32 @ [> 'm | 'n]
+             int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
              = "%int32_add"
          end
        Values do not match:
          external add : int32 -> int32 -> int32 = "%int32_add"
        is not included in
          external add :
-           int32 @ [< 'n] -> int32 @ [< 'm] -> int32 @ [> 'm | 'n]
+           int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
            = "%int32_add"
        The type "int32 -> int32 -> int32" is not compatible with the type
-         "int32 @ [< 'n] -> int32 @ [< 'm] -> int32 @ [> 'm | 'n]"
+         "int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]"
        Type "int32 -> int32" is not compatible with type
-         "int32 @ [< 'm] -> int32 @ [> 'm | 'n]"
-       The argument mode was expected to be "global"
-       because it crosses with something but is "local"
+         "int32 @ [< 'n] -> int32 @ [> 'n | 'm]"
+       The argument mode was expected to be "global" but is "local"
 |}];;
 
 module Ext_from_local_opt : sig
@@ -1000,7 +978,7 @@ Error: Signature mismatch:
        is not included in
          sig
            external add :
-             int32 @ [< 'n] -> int32 @ [< 'm] -> int32 @ [> 'm | 'n]
+             int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
              = "%int32_add"
          end
        Values do not match:
@@ -1009,18 +987,18 @@ Error: Signature mismatch:
            (int32 [@local_opt]) -> (int32 [@local_opt]) = "%int32_add"
        is not included in
          external add :
-           int32 @ [< 'n] -> int32 @ [< 'm] -> int32 @ [> 'm | 'n]
+           int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]
            = "%int32_add"
        The type
          "int32 @ local forkable unyielding ->
          int32 @ local forkable unyielding -> int32 @ local forkable
          unyielding"
        is not compatible with the type
-         "int32 @ [< 'n] -> int32 @ [< 'm] -> int32 @ [> 'm | 'n]"
+         "int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]"
        Type
          "int32 @ local forkable unyielding -> int32 @ local forkable
          unyielding"
-       is not compatible with type "int32 @ [< 'm] -> int32 @ [> 'm | 'n]"
+       is not compatible with type "int32 @ [< 'n] -> int32 @ [> 'n | 'm]"
        The return mode was expected to be "global" but is "local"
 |}];;
 
@@ -1029,7 +1007,7 @@ Error: Signature mismatch:
 external returns_closure :
   int32 @ [< 'm] -> (int32 @ [< 'm] -> int32 -> int32) = "caml_returns_closure"
 [%%expect{|
-external returns_closure : int32 @ 'n -> (int32 @ 'm -> int32 -> int32)
+external returns_closure : int32 @ 'm -> (int32 @ 'n -> int32 -> int32)
   = "caml_returns_closure"
 |}];;
 
@@ -1040,6 +1018,6 @@ external takes_callback :
   = "caml_takes_callback"
 [%%expect{|
 external takes_callback :
-  (int32 @ [< 'n] -> int32 @ [< 'm] -> int32 @ [> 'm | 'n]) -> unit
+  (int32 @ [< 'm] -> int32 @ [< 'n] -> int32 @ [> 'n | 'm]) -> unit
   = "caml_takes_callback"
 |}];;
