@@ -44,6 +44,10 @@ structure View where
   spanX : Float
   samples : Nat
 
+/-- A count as a float. Counts here are far below `2 ^ 64`, and this is one
+machine instruction where `Float.ofNat` is a general decimal conversion. -/
+@[inline] def float (n : Nat) : Float := n.toUInt64.toFloat
+
 /-- Iterates `z := z * z + c` from `x + i y` at most `fuel` more times. This
 is written as a recursive function of floats, and not as a loop with mutable
 variables, so that no float is boxed. -/
@@ -54,7 +58,7 @@ def iterate (cx cy bailout : Float) (maxIter : Nat) :
     let x2 := x * x
     let y2 := y * y
     if x2 + y2 > bailout then
-      (maxIter - fuel).toFloat - Float.log2 (0.5 * Float.log (x2 + y2))
+      float (maxIter - fuel) - Float.log2 (0.5 * Float.log (x2 + y2))
     else iterate cx cy bailout maxIter fuel (x2 - y2 + cx) ((x + x) * y + cy)
 
 /-- The smooth escape count of the point `cx + i cy`: the number of
@@ -72,62 +76,78 @@ def escape (cx cy : Float) (maxIter : Nat) : Float :=
 def sampleRow (v : View) (row : Nat) : FloatArray := Id.run do
   let columns := v.width * v.samples
   let rows := v.height * v.samples
-  let step := v.spanX / columns.toFloat
+  let step := v.spanX / float columns
   let left := v.centreX - 0.5 * v.spanX
-  let top := v.centreY + 0.5 * step * rows.toFloat
-  let cy := top - (row.toFloat + 0.5) * step
+  let top := v.centreY + 0.5 * step * float rows
+  let cy := top - (float row + 0.5) * step
   let mut out := FloatArray.emptyWithCapacity columns
   for column in [0:columns] do
-    out := out.push (escape (left + (column.toFloat + 0.5) * step) cy v.maxIter)
+    let cx := left + (float column + 0.5) * step
+    out := out.push (escape cx cy v.maxIter)
   return out
-
-/-- All the rows of sample points, in bands computed by parallel tasks. -/
-def sampleRows (v : View) (bands : Nat) : Array FloatArray :=
-  let rows := v.height * v.samples
-  let perBand := (rows + bands - 1) / bands
-  let tasks := (List.range bands).map fun band =>
-    Task.spawn fun _ => Id.run do
-      let mut out : Array FloatArray := #[]
-      for row in [band * perBand : min rows ((band + 1) * perBand)] do
-        out := out.push (sampleRow v row)
-      return out
-  tasks.foldl (fun all task => all ++ task.get) #[]
 
 def bins : Nat := 4096
 
+/-- What the logarithm of an escape count is multiplied by to place it among
+the bins. -/
+def binScale (v : View) : Float :=
+  float bins / Float.log (2.0 + float v.maxIter)
+
 /-- Where an escape count falls among the bins: counts are spread by their
 logarithm, since most of the picture escapes early. -/
-def binPosition (maxIter : Nat) (count : Float) : Float :=
-  let scaled :=
-    Float.log (1.0 + count) / Float.log (2.0 + maxIter.toFloat) * bins.toFloat
-  min (max scaled 0.0) (bins.toFloat - 0.001)
+def binPosition (scale count : Float) : Float :=
+  min (max (Float.log (1.0 + count) * scale) 0.0) (float bins - 0.001)
+
+/-- Adds the escaping samples of a row to a histogram. -/
+def countRow (scale : Float) (row : FloatArray) (histogram : Array Nat) :
+    Array Nat := Id.run do
+  let mut histogram := histogram
+  for count in row do
+    if count >= 0.0 then
+      let bin := (binPosition scale count).toUSize.toNat
+      histogram := histogram.modify bin (· + 1)
+  return histogram
+
+/-- All the rows of sample points and the histogram of their escape counts,
+in bands computed by parallel tasks. -/
+def sampleRows (v : View) (bands : Nat) : Array FloatArray × Array Nat :=
+  let rows := v.height * v.samples
+  let perBand := (rows + bands - 1) / bands
+  let scale := binScale v
+  let tasks := (List.range bands).map fun band =>
+    Task.spawn fun _ => Id.run do
+      let mut out : Array FloatArray := #[]
+      let mut histogram := Array.replicate bins 0
+      for row in [band * perBand : min rows ((band + 1) * perBand)] do
+        let samples := sampleRow v row
+        histogram := countRow scale samples histogram
+        out := out.push samples
+      return (out, histogram)
+  tasks.foldl
+    (fun (all, histogram) task =>
+      let (rows, counts) := task.get
+      (all ++ rows, Array.zipWith (· + ·) histogram counts))
+    (#[], Array.replicate bins 0)
 
 /-- For each bin, the number of escaping samples in the bins before it. -/
-def cumulative (v : View) (rows : Array FloatArray) : Array Nat × Nat :=
-  Id.run do
-    let mut histogram := Array.replicate bins 0
-    for row in rows do
-      for count in row do
-        if count >= 0.0 then
-          let bin := (binPosition v.maxIter count).toUSize.toNat
-          histogram := histogram.modify bin (· + 1)
-    let mut before := Array.emptyWithCapacity (bins + 1)
-    let mut total := 0
-    for n in histogram do
-      before := before.push total
-      total := total + n
-    return (before.push total, total)
+def cumulative (histogram : Array Nat) : Array Nat × Nat := Id.run do
+  let mut before := Array.emptyWithCapacity (bins + 1)
+  let mut total := 0
+  for n in histogram do
+    before := before.push total
+    total := total + n
+  return (before.push total, total)
 
 /-- The fraction of the escaping samples that escape sooner than this one:
 colouring by it gives every colour the same share of the picture. -/
-def rank (v : View) (before : Array Nat) (total : Nat) (count : Float) :
+def rank (scale : Float) (before : Array Nat) (total : Nat) (count : Float) :
     Float :=
-  let position := binPosition v.maxIter count
+  let position := binPosition scale count
   let bin := position.toUSize.toNat
-  let within := position - bin.toFloat
-  let low := (before[bin]!).toFloat
-  let high := (before[bin + 1]!).toFloat
-  (low + within * (high - low)) / (max total 1).toFloat
+  let within := position - float bin
+  let low := float before[bin]!
+  let high := float before[bin + 1]!
+  (low + within * (high - low)) / float (max total 1)
 
 /-- A colour, or a sum of colours. The fields are floats, which a structure
 holds unboxed. -/
@@ -174,37 +194,45 @@ def colour (position : Float) : Colour :=
 
 /-- The colour of a sample: black inside the set; outside, the gradient is
 gone round `cycles` times from the earliest escape to the latest. -/
-def sampleColour (v : View) (before : Array Nat) (total : Nat)
+def sampleColour (scale : Float) (before : Array Nat) (total : Nat)
     (cycles : Float) (count : Float) : Colour :=
   if count < 0.0 then Colour.black
-  else colour (cycles * rank v before total count)
+  else colour (cycles * rank scale before total count)
 
 def toByte (x : Float) : UInt8 := (min (max x 0.0) 255.0).round.toUInt8
 
-/-- One row of pixels, each the average of its samples. -/
+/-- Adds one row of pixels, each the average of its samples, to `out`. -/
 def pixelRow (v : View) (rows : Array FloatArray) (before : Array Nat)
-    (total : Nat) (cycles : Float) (y : Nat) : ByteArray := Id.run do
+    (total : Nat) (scale cycles : Float) (y : Nat) (out : ByteArray) :
+    ByteArray := Id.run do
   let n := v.samples
-  let scale := 1.0 / (n * n).toFloat
-  let mut out := ByteArray.emptyWithCapacity (3 * v.width)
+  let weight := 1.0 / float (n * n)
+  let mut out := out
   for x in [0:v.width] do
     let mut sum := Colour.black
     for dy in [0:n] do
       let row := rows[y * n + dy]!
       for dx in [0:n] do
-        sum := sum.add (sampleColour v before total cycles row[x * n + dx]!)
-    out := ((out.push (toByte (sum.r * scale))).push
-      (toByte (sum.g * scale))).push (toByte (sum.b * scale))
+        sum := sum.add
+          (sampleColour scale before total cycles row[x * n + dx]!)
+    out := ((out.push (toByte (sum.r * weight))).push
+      (toByte (sum.g * weight))).push (toByte (sum.b * weight))
   return out
 
-/-- The picture, as `3 * width * height` bytes. The samples are computed by
-`bands` tasks, the histogram is taken over all of them, and the rows of
-pixels are then coloured by tasks again. -/
+/-- The picture, as `3 * width * height` bytes. Bands of sample rows are
+computed by `bands` tasks, each counting its own histogram; the histograms
+are added up, and bands of pixel rows are then coloured by tasks again. -/
 def renderView (v : View) (bands : Nat) (cycles : Float) : ByteArray :=
-  let rows := sampleRows v bands
-  let (before, total) := cumulative v rows
-  let tasks := (List.range v.height).map fun y =>
-    Task.spawn fun _ => pixelRow v rows before total cycles y
+  let (rows, histogram) := sampleRows v bands
+  let (before, total) := cumulative histogram
+  let scale := binScale v
+  let perBand := (v.height + bands - 1) / bands
+  let tasks := (List.range bands).map fun band =>
+    Task.spawn fun _ => Id.run do
+      let mut out := ByteArray.emptyWithCapacity (3 * v.width * perBand)
+      for y in [band * perBand : min v.height ((band + 1) * perBand)] do
+        out := pixelRow v rows before total scale cycles y out
+      return out
   tasks.foldl (fun all task => all ++ task.get)
     (ByteArray.emptyWithCapacity (3 * v.width * v.height))
 
