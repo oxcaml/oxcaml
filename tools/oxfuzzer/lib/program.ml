@@ -221,6 +221,13 @@ let array_primitives =
   in
   let a = Ast_helper.Typ.var "a" None in
   let array = Ast_helper.Typ.constr (lid "array") [a] in
+  (* An array that can be local. The primitives return global elements, as
+     programs only read elements that can be global from local arrays. *)
+  let array_arg =
+    Ast_helper.Typ.constr
+      ~attrs:[Ast_helper.Attr.mk (loc "local_opt") (PStr [])]
+      (lid "array") [a]
+  in
   let int = Ast_helper.Typ.constr (lid "int") [] in
   let unit = Ast_helper.Typ.constr (lid "unit") [] in
   let external_ name primitive args result =
@@ -236,9 +243,9 @@ let array_primitives =
          (Ast_helper.Typ.poly [loc "a", Some separable] typ))
   in
   [ external_ "array_make" "%makearray_dynamic" [int; a] array;
-    external_ "array_get" "%array_safe_get" [array; int] a;
-    external_ "array_set" "%array_safe_set" [array; int; a] unit;
-    external_ "array_length" "%array_length" [array] int;
+    external_ "array_get" "%array_safe_get" [array_arg; int] a;
+    external_ "array_set" "%array_safe_set" [array_arg; int; a] unit;
+    external_ "array_length" "%array_length" [array_arg] int;
     external_ "array_blit" "%arrayblit" [array; int; array; int; int] unit ]
 
 let record_declarations records =

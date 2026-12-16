@@ -92,6 +92,8 @@ let max_polymorphic_comparison_count = 16
 
 let max_array_copy_count = 8
 
+let max_stack_data_count = 8
+
 let max_probability = 10_000
 
 (* Probabilities out of [max_probability], conditional on reaching each
@@ -172,6 +174,12 @@ let small_atomic_operand_probability = 8_000
 
 let product_array_probability = 2_000
 
+let local_param_probability = 5_000
+
+let local_argument_probability = 7_500
+
+let local_field_probability = 5_000
+
 type assertion_mode =
   | Disabled
   | Unreachable_only
@@ -221,7 +229,8 @@ module Swarm = struct
       atomics : bool;
       polymorphic_comparisons : bool;
       array_operations : bool;
-      unboxed_product_arrays : bool
+      unboxed_product_arrays : bool;
+      stack_data : bool
     }
 
   let create random_state =
@@ -271,7 +280,8 @@ module Swarm = struct
       atomics = Random.State.bool random_state;
       polymorphic_comparisons = Random.State.bool random_state;
       array_operations = Random.State.bool random_state;
-      unboxed_product_arrays = Random.State.bool random_state
+      unboxed_product_arrays = Random.State.bool random_state;
+      stack_data = Random.State.bool random_state
     }
 
   let to_string t =
@@ -316,7 +326,8 @@ module Swarm = struct
       "atomics", t.atomics;
       "polymorphic_comparisons", t.polymorphic_comparisons;
       "array_operations", t.array_operations;
-      "unboxed_product_arrays", t.unboxed_product_arrays ]
+      "unboxed_product_arrays", t.unboxed_product_arrays;
+      "stack_data", t.stack_data ]
     |> List.map (fun (name, enabled) -> Format.sprintf "  %s = %b" name enabled)
     |> List.cons
          (Format.sprintf "  assertions = %s"
