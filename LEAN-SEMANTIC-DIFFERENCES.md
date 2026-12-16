@@ -59,6 +59,9 @@ What is not supported at all (the elaborator, C code written against
   shared table whose order can be observed.
 - **Which modules are initialised.** Only modules that are referred to, or
   that have `initialize` declarations, are linked.
+- **Fused multiply and add.** On arm64 OxCaml computes `a * b + c` on
+  floats with one fused instruction, which rounds once. Lean's compiler
+  does not fuse, so results can differ in the last bit.
 - **`@[export]`.** A function exported under a C name is found only in the
   module that names it or in its imports. Lean's linker finds it anywhere.
 - **A failing initialiser** raises an OxCaml `Failure`.
