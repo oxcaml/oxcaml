@@ -177,8 +177,8 @@ runtest-sancov: compiler
 
 # Lean code compiled by OxCaml, compared with Lean itself. This needs the Lean
 # toolchain named in middle_end/flambda2/from_lcnf/lean-toolchain (LEAN is its
-# executable) and, to run the benchmark programs of Lean's repository as
-# well, a checkout of it at that version (LEAN_SOURCES).
+# executable) and, to run the compile tests and the benchmark programs of
+# Lean's repository as well, a checkout of it at that version (LEAN_SOURCES).
 LEAN ?= lean
 LEAN_SOURCES ?=
 LEAN_TESTS_DIR ?= _lean_tests
@@ -194,6 +194,10 @@ runtest-lean: _install
 	  LEAN='$(LEAN)' \
 	    OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
 	    bash $(lean_tests)/run_benchmarks.sh '$(LEAN_SOURCES)' \
+	      '$(LEAN_TESTS_DIR)' && \
+	  LEAN='$(LEAN)' \
+	    OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
+	    bash $(lean_tests)/run_compile_tests.sh '$(LEAN_SOURCES)' \
 	      '$(LEAN_TESTS_DIR)'; \
 	fi
 

@@ -1,0 +1,224 @@
+#!/usr/bin/env bash
+
+# OxCaml
+# Jane Street
+#
+# MIT License
+#
+# Copyright (c) 2026 Jane Street Group LLC
+# opensource-contacts@janestreet.com
+#
+# Permission is hereby granted, free of charge, to any person obtaining a
+# copy of this software and associated documentation files (the "Software"),
+# to deal in the Software without restriction, including without limitation
+# the rights to use, copy, modify, merge, publish, distribute, sublicense,
+# and/or sell copies of the Software, and to permit persons to whom the
+# Software is furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included
+# in all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+# THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+# FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+# DEALINGS IN THE SOFTWARE.
+
+# Compiles the programs of the compile suite of Lean's own repository
+# (tests/compile) with OxCaml and runs each as Lean's test suite does: with
+# the arguments, environment and stack limit of its [.init.sh] file, its
+# standard output and error compared with the [.out.expected] file beside it
+# (no output is expected when there is none), and its exit status with
+# TEST_EXIT. Lean also runs each program in its interpreter; that is not
+# done here.
+#
+# The programs are compiled in WORK_DIR/compile_tests, and run in a copy of
+# Lean's directory below it, since some read the files there. What is
+# compiled from Lean's libraries is kept in WORK_DIR/_lean, as run.sh does.
+#
+# Usage: run_compile_tests.sh LEAN_SOURCES WORK_DIR [TEST...]
+# (LEAN_SOURCES is a checkout of Lean's repository at the version of the
+# toolchain; TEST is a file name of tests/compile without [.lean],
+# defaulting to all of them)
+#
+# Three lists beside this script, with one program per line, say what is
+# not expected to be as under Lean:
+#   compile_tests.skip            programs that cannot work here, with the
+#                                 reason; they are not run, unless named on
+#                                 the command line
+#   compile_tests.known_failures  programs that fail because of a defect of
+#                                 the compiler or of the runtime, with a
+#                                 diagnosis; they are run, and one that
+#                                 passes is reported
+#   compile_tests.normalise       programs part of whose output cannot be
+#                                 the same here, with a Perl substitution
+#                                 that is applied to each line of the
+#                                 output and of the expected output
+#
+# The exit status is 0 if every program does as expected.
+#
+# Environment: OCAMLOPT, LEAN, LEAN_TEST_LIBS and LEAN_TEST_TIMEOUT, as for
+# run.sh.
+
+set -eu -o pipefail
+
+if [ $# -lt 2 ]; then
+  echo "usage: $0 LEAN_SOURCES WORK_DIR [TEST...]" >&2
+  exit 2
+fi
+here=$(cd "$(dirname "$0")" && pwd)
+sources=$(cd "$1/tests/compile" && pwd)
+work=$2
+shift 2
+ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
+lean=${LEAN:-lean}
+libs=${LEAN_TEST_LIBS:-}
+timeout=${LEAN_TEST_TIMEOUT:-300}
+flags="-O3 -dflambda-invariants -flambda2-kind-checks -I ../_lean \
+  -lean-dir ../_lean -lean $lean"
+
+explicit=
+if [ $# -eq 0 ]; then
+  for file in "$sources"/*.lean; do
+    set -- "$@" "$(basename "$file" .lean)"
+  done
+else
+  explicit=1
+fi
+
+mkdir -p "$work/compile_tests/pile"
+cd "$work/compile_tests"
+work=$PWD
+for file in "$sources"/*; do
+  if [ -f "$file" ]; then cp "$file" pile; fi
+done
+
+# Some programs run Lean, which Lean's test suite has on the path.
+if command -v "$lean" > /dev/null; then
+  PATH=$(dirname "$(command -v "$lean")"):$PATH
+  export PATH
+fi
+
+limited() {
+  perl -e 'alarm shift; exec @ARGV or exit 127' "$timeout" "$@"
+}
+
+# The reason that a list gives for a program, if it is there.
+listed() {
+  awk -v name="$2" '$1 == name { $1 = ""; sub(/^ */, ""); print; exit }' \
+    "$here/$1"
+}
+
+# Lean's markers for the programs that it only interprets.
+not_compiled() {
+  if [ -f "$sources/$1.lean.do_compile_test" ]; then return 1; fi
+  if [ -f "$sources/$1.lean.no_compile_test" ]; then return 0; fi
+  if [ -f "$sources/$1.lean.do_compile" ]; then return 1; fi
+  [ -f "$sources/$1.lean.no_compile" ]
+}
+
+# Runs the program as Lean's run_test.sh does, in a subshell, since the
+# [.init.sh] file changes the environment.
+execute() (
+  TEST_ARGS=()
+  TEST_EXIT=0
+  if [ -f "$sources/$1.lean.init.sh" ]; then
+    . "$sources/$1.lean.init.sh"
+  fi
+  ulimit -S -s "${TEST_STACK_SIZE:-8192}"
+  status=0
+  cd pile
+  limited ../compile_test.exe ${TEST_ARGS[@]+"${TEST_ARGS[@]}"} \
+    < /dev/null > "../$2.out" 2>&1 || status=$?
+  echo "$status" > "../$2.status"
+  echo "$TEST_EXIT" > "../$2.status.expected"
+)
+
+run_test() {
+  local name=$1 module status expected rule
+  module=Compile_$(echo "$name" | tr '.-' '__')
+  cp "$sources/$name.lean" "$module.lean" || return 1
+  if ! $ocamlopt $flags -c "$module.lean" > "$module.compile.log" 2>&1; then
+    echo "  $name does not compile; see $work/$module.compile.log"
+    return 1
+  fi
+  # Every program is linked to the same file, so that only one is kept.
+  if ! $ocamlopt $flags -o compile_test.exe $libs "$module.cmx" \
+      > "$module.link.log" 2>&1; then
+    echo "  $name does not link; see $work/$module.link.log"
+    return 1
+  fi
+  if [ -f "$sources/$name.lean.before.sh" ]; then
+    (cd pile && bash -- "$name.lean.before.sh") || return 1
+  fi
+  execute "$name" "$module" || return 1
+  status=$(cat "$module.status")
+  expected=$(cat "$module.status.expected")
+  # Timings vary.
+  perl -p -i -e \
+    's/^measurement: (\S+) \S+( \S+)?$/measurement: $1 .../' "$module.out"
+  rule=$(listed compile_tests.normalise "$name")
+  if [ -f "$sources/$name.lean.out.ignored" ]; then
+    :
+  elif [ -f "$sources/$name.lean.out.expected" ]; then
+    perl -p -e "$rule" "$sources/$name.lean.out.expected" \
+      > "$module.out.expected"
+    perl -p -i -e "$rule" "$module.out"
+    if ! diff --strip-trailing-cr "$module.out.expected" "$module.out" \
+        > "$module.diff"; then
+      echo "  $name prints something unexpected; see $work/$module.diff"
+      return 1
+    fi
+  elif [ -s "$module.out" ]; then
+    echo "  $name prints something, and should not; see $work/$module.out"
+    return 1
+  fi
+  case $expected in
+    nonzero) if [ "$status" != 0 ]; then expected=$status; fi ;;
+  esac
+  if [ "$status" != "$expected" ]; then
+    echo "  $name exits with $status instead of $expected;" \
+      "see $work/$module.out"
+    return 1
+  fi
+  if [ -f "$sources/$name.lean.after.sh" ]; then
+    (cd pile && bash -- "$name.lean.after.sh") || return 1
+  fi
+}
+
+passed=0 skipped=0 known=0 failed=0 fixed=0
+for name in "$@"; do
+  reason=$(listed compile_tests.skip "$name")
+  if [ -z "$explicit" ] && not_compiled "$name"; then
+    reason=${reason:-Lean only interprets it}
+  elif [ -n "$explicit" ]; then
+    reason=
+  fi
+  if [ -n "$reason" ]; then
+    echo "SKIP $name: $reason"
+    skipped=$((skipped + 1))
+    continue
+  fi
+  diagnosis=$(listed compile_tests.known_failures "$name")
+  start=$(date +%s)
+  if run_test "$name"; then
+    if [ -n "$diagnosis" ]; then
+      echo "UNEXPECTED PASS $name (known failure: $diagnosis)"
+      fixed=$((fixed + 1))
+    else
+      echo "PASS $name ($(($(date +%s) - start))s)"
+      passed=$((passed + 1))
+    fi
+  elif [ -n "$diagnosis" ]; then
+    echo "KNOWN FAILURE $name: $diagnosis"
+    known=$((known + 1))
+  else
+    echo "FAIL $name"
+    failed=$((failed + 1))
+  fi
+done
+echo "$passed passed, $skipped skipped, $known known failures," \
+  "$failed failed, $fixed passed that are listed as known failures"
+[ "$failed" -eq 0 ] && [ "$fixed" -eq 0 ]

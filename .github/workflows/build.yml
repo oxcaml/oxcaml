@@ -473,16 +473,16 @@ jobs:
               "$(cat middle_end/flambda2/from_lcnf/lean-toolchain)"
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
-      # The benchmark programs of Lean's repository, at the commit that the
-      # toolchain was built from.
-      - name: Check out Lean's benchmark programs
+      # The compile tests and benchmark programs of Lean's repository, at the
+      # commit that the toolchain was built from.
+      - name: Check out Lean's compile tests and benchmark programs
         if: matrix.lean_tests == true && steps.build.conclusion == 'success'
         run: |
           commit=$(lean --version | sed -n 's/.*commit \([0-9a-f]*\).*/\1/p')
           git init -q "$RUNNER_TEMP/lean4"
           cd "$RUNNER_TEMP/lean4"
           git remote add origin https://github.com/leanprover/lean4
-          git sparse-checkout set tests/compile_bench
+          git sparse-checkout set tests/compile tests/compile_bench
           git fetch -q --depth 1 --filter=blob:none origin "$commit"
           git checkout -q FETCH_HEAD
 

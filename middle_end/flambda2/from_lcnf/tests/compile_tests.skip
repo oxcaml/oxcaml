@@ -1,0 +1,63 @@
+# OxCaml
+# Jane Street
+#
+# MIT License
+#
+# Copyright (c) 2026 Jane Street Group LLC
+# opensource-contacts@janestreet.com
+#
+# Permission is hereby granted, free of charge, to any person obtaining a
+# copy of this software and associated documentation files (the "Software"),
+# to deal in the Software without restriction, including without limitation
+# the rights to use, copy, modify, merge, publish, distribute, sublicense,
+# and/or sell copies of the Software, and to permit persons to whom the
+# Software is furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included
+# in all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+# THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+# FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+# DEALINGS IN THE SOFTWARE.
+
+# The programs of Lean's compile suite (tests/compile) that cannot work with
+# OxCaml, for run_compile_tests.sh: on each line the name of a program and
+# the reason. A program that fails because of a defect is not listed here,
+# but in compile_tests.known_failures.
+
+# Without reference counts, nothing can tell that a value is referred to
+# only once. These expect the program to be aborted when a value that was
+# marked as linear is updated while it is shared.
+array_mark_linear_panic needs reference counts (linearity is checked)
+hashmap_mark_linear_panic needs reference counts (linearity is checked)
+hashset_mark_linear_panic needs reference counts (linearity is checked)
+hashset_raw_mark_linear_panic needs reference counts (linearity is checked)
+sarray_mark_linear_grow_panic needs reference counts (linearity is checked)
+sarray_mark_linear_panic needs reference counts (linearity is checked)
+string_mark_linear_panic needs reference counts (linearity is checked)
+vector_mark_linear_panic needs reference counts (linearity is checked)
+vector_propagate_mark_panic needs reference counts (linearity is checked)
+
+# These print whether a value is referred to only once.
+issue15235 needs reference counts (prints whether values are exclusive)
+process_child_pid needs reference counts (prints whether a child is exclusive)
+
+# These import all of Lean, so that most of Lean's library, the elaborator
+# included, would have to be compiled and initialised.
+budgetedCache imports all of Lean
+ctor_many_fields imports all of Lean
+expr imports all of Lean
+exprBudgetedEq imports all of Lean
+large_closure_bug imports all of Lean
+module imports all of Lean
+link_lake imports Lake
+
+# The runtime cannot write objects in the format of Lean's .olean files, or
+# read them.
+compact_closure needs compacted regions, which the runtime does not have
+compact_closure_cross needs compacted regions, which the runtime does not have
+olean_truncated needs compacted regions, which the runtime does not have
