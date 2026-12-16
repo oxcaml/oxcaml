@@ -69,8 +69,43 @@
  (action
   (diff nested_law.json.expected nested_law.json)))
 
+(rule
+ (targets first_class_statics.cmi first_class_statics.cmt)
+ (deps
+  (glob_files ../../../stdlib/build/*.cmi))
+ (action
+  (run
+   %{exe:../../../main_native.exe}
+   -nopervasives
+   -nostdlib
+   -extension
+   laws
+   -I
+   ../../../stdlib/build
+   -bin-annot
+   -stop-after
+   typing
+   -c
+   %{dep:first_class_statics.ml})))
+
+(rule
+ (target first_class_statics.json)
+ (deps
+  (glob_files ../../../stdlib/build/*.cmi))
+ (action
+  (with-stdout-to %{target}
+   (run
+    %{exe:../../../tools/oxbow/oxbow.exe}
+    %{dep:first_class_statics.cmt}))))
+
+(rule
+ (alias first_class_statics)
+ (action
+  (diff first_class_statics.json.expected first_class_statics.json)))
+
 (alias
  (name runtest)
  (deps
   (alias obj_magic_1_bool)
-  (alias nested_law)))
+  (alias nested_law)
+  (alias first_class_statics)))
