@@ -35,6 +35,9 @@ after lambda lifting) and then put through Lean's own [extractClosed],
 the declarations that use them, and constructor layouts and boxing are decided,
 by Lean; no reference counting has been inserted at that point.
 
+A floating-point number that Lean's library computes from literals is
+computed here, by that library, and written as a literal.
+
 The file ends with a table of the inductive types whose constructors the code
 mentions: the constructors of each, in Lean's order, with Lean's layouts. Code
 refers to constructors by name; how they are numbered at run time is decided
@@ -101,8 +104,75 @@ def tyStr (e : Expr) : String :=
   | .const n _ => qname n
   | _ => quote (toString e)
 
+/-- A value that is known when exporting: a literal, or what a function of
+Lean's library gives for known values. -/
+inductive Known where
+  | nat (n : Nat)
+  | int (i : Int)
+  | bool (b : Bool)
+  | uint32 (n : UInt32)
+  | uint64 (n : UInt64)
+  | float (x : Float)
+  | float32 (x : Float32)
+
+/-- The value of a mono value whose arguments are all known, for the
+functions that make floating-point numbers out of literals. They are computed
+by calling the function itself, so the result is the one that the compiled
+call would give, bit for bit. [known] has the variables in scope and [consts]
+the closed terms whose values are known. -/
+def knownValue (known : Std.HashMap FVarId Known) (consts : NameMap Known) :
+    LetValue .pure → Option Known
+  | .lit (.nat n) => some (.nat n)
+  | .lit (.uint32 n) => some (.uint32 n)
+  | .lit (.uint64 n) => some (.uint64 n)
+  | .const f _ args _ => do
+    let args ← args.mapM fun (a : Arg .pure) =>
+      match a with
+      | .fvar x => known[x]?
+      | _ => none
+    match f, args with
+    | ``Bool.true, #[] => some (.bool true)
+    | ``Bool.false, #[] => some (.bool false)
+    | ``Int.ofNat, #[.nat n] => some (.int (Int.ofNat n))
+    | ``Int.negSucc, #[.nat n] => some (.int (Int.negSucc n))
+    | ``Int.neg, #[.int i] => some (.int (-i))
+    | ``Float.ofScientific, #[.nat m, .bool s, .nat e] =>
+      some (.float (Float.ofScientific m s e))
+    | ``Float.ofNat, #[.nat n] => some (.float (Float.ofNat n))
+    | ``Float.ofInt, #[.int i] => some (.float (Float.ofInt i))
+    | ``Float.neg, #[.float x] => some (.float (Float.neg x))
+    | ``Float.ofBits, #[.uint64 n] => some (.float (Float.ofBits n))
+    | ``Float.toFloat32, #[.float x] => some (.float32 x.toFloat32)
+    | ``Float32.ofScientific, #[.nat m, .bool s, .nat e] =>
+      some (.float32 (Float32.ofScientific m s e))
+    | ``Float32.ofNat, #[.nat n] => some (.float32 (Float32.ofNat n))
+    | ``Float32.ofInt, #[.int i] => some (.float32 (Float32.ofInt i))
+    | ``Float32.neg, #[.float32 x] => some (.float32 (Float32.neg x))
+    | ``Float32.ofBits, #[.uint32 n] => some (.float32 (Float32.ofBits n))
+    | ``Float32.toFloat, #[.float32 x] => some (.float x.toFloat)
+    | f, #[] => consts.find? f
+    | _, _ => none
+  | _ => none
+
+/-- A known floating-point number as a literal of the given type of the
+lowered code, which gives its bits. There is none for a NaN, whose bits Lean
+does not give. -/
+def Known.literal? (type : Expr) : Known → Option String
+  | .float x =>
+    if type == ImpureType.float && !x.isNaN then some s!"(f64 {x.toBits})"
+    else none
+  | .float32 x =>
+    if type == ImpureType.float32 && !x.isNaN then some s!"(f32 {x.toBits})"
+    else none
+  | _ => none
+
 structure State where
   fvars : Std.HashMap FVarId Nat := {}
+  /-- The variables bound to known values, recorded from the mono code. -/
+  known : Std.HashMap FVarId Known := {}
+  /-- The closed terms, among those moved out of the declarations printed so
+  far, whose values are known. -/
+  knownConsts : NameMap Known := {}
   /-- Types being matched on, by scrutinee, recorded from the mono code. -/
   casesTypes : Std.HashMap FVarId Name := {}
   /-- The types of the arguments of [getObjTagNat], by the variable bound to
@@ -234,6 +304,9 @@ partial def code : Code .impure → M Text
         mention typeName
         pure s!"(ctoridx {qname typeName} {← fv x} {v})"
       | _, _ => pure v
+    -- A floating-point number that is known is a literal.
+    let v :=
+      ((← get).known[d.fvarId]?.bind (Known.literal? d.type)).getD v
     let head := s!"(let {← binder d.fvarId d.binderName d.type} {v}\n"
     return .cat #[head, ← code k, ")"]
   | .jp d k => do
@@ -290,9 +363,13 @@ def ctorIdxType? (types : Std.HashMap FVarId Expr) :
   | _ => none
 
 /-- Records what the mono code says that the lowered code no longer does.
-[types] has the types of the variables in scope. -/
-partial def collect (types : Std.HashMap FVarId Expr) (c : Code .pure) :
-    M Unit := do
+[types] has the types of the variables in scope and [known] those whose
+values are known, which include a Boolean in the branches of a match on it
+(where Lean uses it for the constant). Returns the value of the code, if
+known. -/
+partial def collect (types : Std.HashMap FVarId Expr)
+    (known : Std.HashMap FVarId Known) (c : Code .pure) :
+    M (Option Known) := do
   let addParams (ps : Array (Param .pure)) :=
     ps.foldl (init := types) fun types p => types.insert p.fvarId p.type
   match c with
@@ -300,18 +377,32 @@ partial def collect (types : Std.HashMap FVarId Expr) (c : Code .pure) :
     if let some typeName := ctorIdxType? types d.value then
       modify fun s =>
         { s with ctorIdxTypes := s.ctorIdxTypes.insert d.fvarId typeName }
-    collect (types.insert d.fvarId d.type) k
+    let known ←
+      match knownValue known (← get).knownConsts d.value with
+      | some v =>
+        modify fun s => { s with known := s.known.insert d.fvarId v }
+        pure (known.insert d.fvarId v)
+      | none => pure known
+    collect (types.insert d.fvarId d.type) known k
   | .jp d k | .fun d k _ =>
-    collect (addParams d.params) d.value
-    collect types k
+    discard <| collect (addParams d.params) known d.value
+    collect types known k
   | .cases cs =>
     modify fun s =>
       { s with casesTypes := s.casesTypes.insert cs.discr cs.typeName }
     for a in cs.alts do
       match a with
-      | .alt _ ps k _ => collect (addParams ps) k
-      | .default k | .ctorAlt _ k _ => collect types k
-  | _ => pure ()
+      | .alt ctorName ps k _ =>
+        let known :=
+          if ctorName == ``Bool.true then known.insert cs.discr (.bool true)
+          else if ctorName == ``Bool.false then
+            known.insert cs.discr (.bool false)
+          else known
+        discard <| collect (addParams ps) known k
+      | .default k | .ctorAlt _ k _ => discard <| collect types known k
+    return none
+  | .return x => return known[x]?
+  | _ => return none
 
 partial def deps (c : Code .impure) (acc : Array Name) : Array Name :=
   match c with
@@ -586,8 +677,11 @@ def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
   let (closed, d) ← extract.run (phase := .mono)
   for d in closed.push d do
     if let .code c := d.value then
-      collect (d.params.foldl (fun types p => types.insert p.fvarId p.type) {})
-        c
+      let types :=
+        d.params.foldl (fun types p => types.insert p.fvarId p.type) {}
+      let result ← collect types {} c
+      if let (some v, true) := (result, d.params.isEmpty) then
+        modify fun s => { s with knownConsts := s.knownConsts.insert d.name v }
   let act : CompilerM (Array (Decl .impure)) := do
     let ds ← withPhase .mono (toImpure.run (closed.push d))
     -- Callers decide whether to use the [_boxed] version of a declaration from
@@ -685,7 +779,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let types : NameMap Root :=
     roots.foldl (fun m root => m.insert root.decl root) {}
   let h ← IO.FS.Handle.mk out .write
-  h.putStrLn s!"(lcnf 7 {display modName})"
+  h.putStrLn s!"(lcnf 8 {display modName})"
   let initialisers ← initialisers modIdx
   let actions := initialisers.filterMap fun (n, isAction) =>
     if isAction then some n else none
@@ -699,6 +793,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let mut done : NameSet := {}
   let mut used : NameSet := {}
   let mut inductives : NameSet := {}
+  let mut knownConsts : NameMap Known := {}
   let mut imported : Option (Std.HashSet Nat) := none
   while !todo.isEmpty do
     let n := todo.back!
@@ -717,7 +812,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
     done := done.insert n
     match ← getMonoDecl? n with
     | some d =>
-      let ((ds, closed), state) ← (lower d).run { inductives }
+      let ((ds, closed), state) ← (lower d).run { inductives, knownConsts }
       let mut state := state
       for d' in ds do
         let mut target := none
@@ -742,6 +837,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
           | .extern .., some f => todo := todo.push f
           | .extern .., none => pure ()
       inductives := state.inductives
+      knownConsts := state.knownConsts
     | none => h.putStrLn s!"(missing {qname n})"
   -- An action is presented as a constant holding its (unit) result.
   for n in actions do

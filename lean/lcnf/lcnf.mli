@@ -89,6 +89,8 @@ type lit =
   | U32 of int
   | U64 of int64
   | Usize_lit of int64
+  | F64 of int64  (** A [Float], by its bits. *)
+  | F32 of int32  (** A [Float32], by its bits. *)
 
 type value =
   | Lit of lit

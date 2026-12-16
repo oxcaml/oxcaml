@@ -75,6 +75,8 @@ type lit =
   | U32 of int
   | U64 of int64
   | Usize_lit of int64
+  | F64 of int64  (** A [Float], by its bits. *)
+  | F32 of int32  (** A [Float32], by its bits. *)
 
 type value =
   | Lit of lit
@@ -394,6 +396,8 @@ let value = function
   | List [Atom "u32"; n] -> Lit (U32 (int n))
   | List [Atom "u64"; n] -> Lit (U64 (unsigned_int64 n))
   | List [Atom "usize"; n] -> Lit (Usize_lit (unsigned_int64 n))
+  | List [Atom "f64"; n] -> Lit (F64 (unsigned_int64 n))
+  | List [Atom "f32"; n] -> Lit (F32 (Int32.of_int (int n)))
   | List [Atom "erased"] -> Erased_value
   | List (Atom "ap" :: f :: args) -> Ap (int f, List.map arg args)
   | List (Atom "mk" :: c :: args) -> Mk (string c, List.map arg args)
@@ -545,7 +549,7 @@ let read_items ~file ~module_name ~line_of items =
     missing = List.rev missing
   }
 
-let format_version = "7"
+let format_version = "8"
 
 let read_file file =
   report_errors ~file (fun () ->

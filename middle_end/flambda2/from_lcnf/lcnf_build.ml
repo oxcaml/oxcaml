@@ -64,6 +64,16 @@ let literal (t : G.t) (lit : L.lit) =
       (Simple.const
          (Reg_width_const.naked_nativeint
             (Targetint_32_64.of_int64 t.machine_width n)))
+  | F64 bits ->
+    Some
+      (Simple.const
+         (Reg_width_const.naked_float
+            (Numeric_types.Float_by_bit_pattern.of_bits bits)))
+  | F32 bits ->
+    Some
+      (Simple.const
+         (Reg_width_const.naked_float32
+            (Numeric_types.Float32_by_bit_pattern.of_bits bits)))
 
 let cost_metrics_of_named (t : G.t) (named : Flambda.Named.t) =
   match named with

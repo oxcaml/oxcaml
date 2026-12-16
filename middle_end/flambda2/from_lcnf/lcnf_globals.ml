@@ -107,7 +107,7 @@ let is_static_literal (lit : L.lit) =
   match lit with
   | Nat n -> Option.is_some (int_of_string_opt n)
   | Bytes _ -> false
-  | Str _ | U8 _ | U16 _ | U32 _ | U64 _ | Usize_lit _ -> true
+  | Str _ | U8 _ | U16 _ | U32 _ | U64 _ | Usize_lit _ | F64 _ | F32 _ -> true
 
 type function_identifiers =
   { code_id : Code_id.t;

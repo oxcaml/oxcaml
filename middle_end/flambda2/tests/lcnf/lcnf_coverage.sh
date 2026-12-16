@@ -146,7 +146,7 @@ expect(map { "constructor: $_" } 'immediate', 'block of values',
 expect(map { "scalar field of type $_" }
   grep { $scalar{$_} && $_ ne 'USize' } @types);
 expect(map { "literal: $_" } 'small nat', 'big nat', 'str', 'u8', 'u16',
-  'u32', 'u64', 'usize', 'bytes');
+  'u32', 'u64', 'usize', 'bytes', 'f64', 'f32');
 expect('erased value', 'erased argument', 'application of a closure',
   'plain object');
 expect(map { "allocation: $_" } 'immediate constructor', 'block of values',
@@ -280,7 +280,7 @@ sub closed_term {
     return 0 if ref $value ne 'ARRAY' || !@$value;
     my ($form, @rest) = @$value;
     return small_nat(string($rest[0])) if $form eq 'nat';
-    return 1 if $form =~ /^(?:str|u8|u16|u32|u64|usize|erased)$/;
+    return 1 if $form =~ /^(?:str|u8|u16|u32|u64|usize|f64|f32|erased)$/;
     return @rest == 1 && $function->($rest[0]) if $form eq 'pap';
     if ($form eq 'mk') {
       my $ctor = $ctor{ string($rest[0]) };
@@ -396,8 +396,8 @@ sub allocation {
         $between = 1 if $lets;
         $k = $k->[-1];
       } elsif (is_form($k, 'let') && ref $k->[4] eq 'ARRAY'
-          && $k->[4][0] =~ /^(?:nat|str|u8|u16|u32|u64|usize|bytes|box
-            |unbox)$/x) {
+          && $k->[4][0] =~ /^(?:nat|str|u8|u16|u32|u64|usize|bytes|f64|f32
+            |box|unbox)$/x) {
         $lets++;
         $k = $k->[5];
       } else {
@@ -421,7 +421,7 @@ sub value {
   if ($form eq 'nat') {
     hit(small_nat(string($rest[0])) ? 'literal: small nat'
       : 'literal: big nat');
-  } elsif ($form =~ /^(?:str|u8|u16|u32|u64|usize|bytes)$/) {
+  } elsif ($form =~ /^(?:str|u8|u16|u32|u64|usize|bytes|f64|f32)$/) {
     hit("literal: $form");
   } elsif ($form eq 'erased') {
     hit('erased value');
