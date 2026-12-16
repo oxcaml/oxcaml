@@ -186,6 +186,27 @@ def acrossTasks (kind : Nat) : List Nat :=
   tasks.flatMap (·.get) ++
     [checksum old, checksum new, byteChecksum bytes, byteChecksum bytes']
 
+/-- Two stores at one index, where the array in between is kept as well. -/
+@[noinline] def storeTwice (a : Array Nat) (i : Nat) (h : i < a.size) :
+    Array Nat × Array Nat × Nat :=
+  let v := a[i]
+  let b := a.set i 0
+  let c := b.set i (v + 1) (by rw [Array.size_set]; exact h)
+  (b, c, v)
+
+/-- [Array.modify] stores twice at one index, and nothing else has the array
+in between; the function reads the array that is being modified. -/
+@[noinline] def modifyReading (a : Array Nat) (i : Nat) : Array Nat :=
+  a.modify i (fun x => x + a[0]! + a[a.size - 1]!)
+
+def stores : List String := Id.run do
+  let a := (Array.range 6).map (element 2)
+  let (b, c, v) := storeTwice a 3 (by simp [a])
+  let d := modifyReading a 2
+  let e := modifyReading (modifyReading d 0) 5
+  return [toString a, toString b, toString c, toString v, toString d,
+    toString e, toString (modifyReading a 9)]
+
 def results : List String :=
   [ toString (summary (versions 0 8 1 150)),
     toString (summary (versions 1 8 2 150)),
@@ -198,4 +219,4 @@ def results : List String :=
     toString (byteVersions 8 1 300), toString (byteVersions 200 2 100),
     toString (floatVersions 8 3 300), toString (floatVersions 100 4 60),
     toString (acrossTasks 0), toString (acrossTasks 1),
-    toString (acrossTasks 2) ]
+    toString (acrossTasks 2) ] ++ stores
