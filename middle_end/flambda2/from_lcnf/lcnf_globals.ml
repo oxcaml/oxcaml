@@ -208,8 +208,8 @@ let force_decl (decl : L.decl) : L.decl =
     result = Tobject
   }
 
-let make_global compilation_unit ~constructors ~decls ~globals ~lazy_count
-    (decl : L.decl) =
+let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
+    ~lazy_count (decl : L.decl) =
   let unit_of_name = Lcnf_names.unit_of_name in
   match decl.params, decl.body with
   | [], Import unit ->
@@ -228,10 +228,10 @@ let make_global compilation_unit ~constructors ~decls ~globals ~lazy_count
   | [], Once c -> (
     match closed_term ~constructors ~decls ~globals c with
     | Atom value -> Inlined_constant { decl; value }
-    | Static ->
+    | Static when not (String_set.mem decl.name cyclic) ->
       Constant
         { decl; symbol = Lcnf_names.constant_symbol compilation_unit decl.name }
-    | Computed ->
+    | Static | Computed ->
       let force_decl = force_decl decl in
       let { code_id; function_slot; closure_symbol } =
         function_identifiers compilation_unit force_decl
@@ -279,11 +279,21 @@ let make_globals compilation_unit ~constructors (program : L.t) =
       (fun decls (decl : L.decl) -> String_map.add decl.name decl decls)
       String_map.empty program.decls
   in
+  (* A closed term holding a closure whose code leads back to the term cannot be
+     defined before that code: it is computed when first used instead. *)
+  let cyclic =
+    Lcnf_dependencies.components program.decls ~init_order:program.init_order
+    |> List.concat_map (fun (component : Lcnf_dependencies.component) ->
+        if component.recursive
+        then List.map (fun (decl : L.decl) -> decl.name) component.decls
+        else [])
+    |> String_set.of_list
+  in
   List.fold_left
     (fun (globals, lazy_count) (decl : L.decl) ->
       let global =
-        make_global compilation_unit ~constructors ~decls ~globals ~lazy_count
-          decl
+        make_global compilation_unit ~constructors ~decls ~globals ~cyclic
+          ~lazy_count decl
       in
       let lazy_count =
         match global with

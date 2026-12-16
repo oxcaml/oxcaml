@@ -665,7 +665,9 @@ def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
     let d ← d.internalize
     -- A constant is computed once in any case, when the module is
     -- initialised: moving its closed terms out would only add work then.
-    if d.params.isEmpty then return (#[], d)
+    -- Likewise for [main], which runs once: its closed terms would only stay
+    -- alive, and some programs build large ones there.
+    if d.params.isEmpty || d.name == `main then return (#[], d)
     -- Lean leaves in place the calls of functions defined together with [d],
     -- of which only [d] is known here. A call of another one is moved out,
     -- which changes nothing but when it is computed.
