@@ -161,10 +161,6 @@ type functor_dependency_error =
     Functor_applied
   | Functor_included
 
-type non_generalizable_item =
-  | Nongen_value of value_description
-  | Nongen_law_parameter of { param_type : type_expr; law_loc : Location.t }
-
 type error =
     Cannot_apply of module_type
   | Not_included of Includemod.explanation
@@ -186,8 +182,7 @@ type error =
   | Repeated_name of Sig_component_kind.t * string
   | Non_generalizable of { vars : type_expr list; expression : type_expr }
   | Non_generalizable_module of
-      { vars : type_expr list; item : non_generalizable_item;
-        mty : module_type }
+      { vars : type_expr list; item : value_description; mty : module_type }
   | Implementation_is_required of string
   | Interface_not_compiled of string
   | Pack_interface_is_static of string

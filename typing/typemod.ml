@@ -51,10 +51,6 @@ type functor_dependency_error =
     Functor_applied
   | Functor_included
 
-type non_generalizable_item =
-  | Nongen_value of value_description
-  | Nongen_law_parameter of { param_type : type_expr; law_loc : Location.t }
-
 type error =
     Cannot_apply of module_type
   | Not_included of Includemod.explanation
@@ -76,8 +72,7 @@ type error =
   | Repeated_name of Sig_component_kind.t * string
   | Non_generalizable of { vars : type_expr list; expression : type_expr }
   | Non_generalizable_module of
-      { vars : type_expr list; item : non_generalizable_item;
-        mty : module_type }
+      { vars : type_expr list; item : value_description; mty : module_type }
   | Implementation_is_required of string
   | Interface_not_compiled of string
   | Pack_interface_is_static of string
@@ -883,9 +878,7 @@ let rec remove_modality_and_zero_alloc_variables_sg env ~zap_modality sg =
         in
         let md = {md with md_type; md_modalities} in
         Sig_module (id, pres, md, re, vis, ment)
-    | ( Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_class _
-      | Sig_class_type _ | Sig_jkind _ | Sig_law _ ) as item ->
-        item
+    | item -> item
   in
   List.map sg_item sg
 
@@ -3004,28 +2997,20 @@ let rec nongen_modtype env f g = function
   | Mty_strengthen (mty,_ ,_) -> nongen_modtype env f g mty
 
 (** Recursively iterate a signature, and:
-- call [f] on all value description types and law parameter types, which
-  potentially contain non-generalized type variables.
+- call [f] on all value description types, which potentailly contain
+  non-generalized type variables.
 - call [g] on all module declaration types, which potentially contains loose
   mode variables. [g] is called on all module types, included nested ones.
   *)
 and nongen_signature_item env f g = function
   | Sig_value(_id, desc, _) ->
       f env desc.val_type
-      |> Option.map (fun vars -> (vars, Nongen_value desc))
+      |> Option.map (fun vars -> (vars, desc))
   | Sig_module(_id, _, md, _, _, _) ->
       nongen_modtype env f g md.md_type
-  | Sig_law(_id, ld, _) ->
-      List.find_map (fun (_, param_type) ->
-          f env param_type
-          |> Option.map (fun vars ->
-              let item =
-                Nongen_law_parameter { param_type; law_loc = ld.law_loc }
-              in
-              (vars, item)))
-        ld.law_params
-  | Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_class _
-  | Sig_class_type _ | Sig_jkind _ -> None
+  (* CR sspies: Laws are skipped here. Remove weak mode and sort variables
+     from law parameter types. *)
+  | _ -> None
 
 let remove_functor_mode_variables ~zap_scope = function
   | Mty_functor (arg_opt, _, mres, _) ->
@@ -3068,18 +3053,9 @@ let check_nongen_signature_item ~zap_scope env sig_item =
         )
   | Sig_module (_id, _, md, _, _, _) ->
       check_nongen_modtype ~zap_scope env md.md_loc md.md_type
-  | Sig_law (_id, ld, _) ->
-      List.iter (fun (_, param_type) ->
-          Ctype.nongen_vars_in_schema ~zap_scope env param_type
-          |> Option.iter (fun vars ->
-              let vars = Btype.TypeSet.elements vars in
-              let error =
-                Non_generalizable { vars; expression = param_type }
-              in
-              Error.log_and_raise ld.law_loc env error))
-        ld.law_params
-  | Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_class _
-  | Sig_class_type _ | Sig_jkind _ -> ()
+  (* CR sspies: Laws are skipped here. Check that law parameter types have no
+     weak mode and sort variables. *)
+  | _ -> ()
 
 let check_nongen_signature env sg =
   Mode.With_locality.with_zap_scope (fun ~zap_scope ->
@@ -4569,10 +4545,8 @@ and normalize_signature sg = List.iter normalize_signature_item sg
 and normalize_signature_item = function
     Sig_value(_id, desc, _) -> Ctype.normalize_type desc.val_type
   | Sig_module(_id, _, md, _, _, _) -> normalize_modtype md.md_type
-  | Sig_law(_id, ld, _) ->
-      List.iter (fun (_, ty) -> Ctype.normalize_type ty) ld.law_params
-  | Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_class _
-  | Sig_class_type _ | Sig_jkind _ -> ()
+  (* CR sspies: Laws are skipped here. Normalize law parameter types. *)
+  | _ -> ()
 
 (* Extract the module type of a module expression *)
 
@@ -5647,25 +5621,18 @@ let report_error ~loc env = function
         Misc.print_see_manual manual_ref
   | Non_generalizable_module { vars; mty; item } ->
       let[@manual.ref "ss:valuerestriction"] manual_ref = [ 6; 1; 2 ] in
-      let item_kind, item_type, item_loc =
-        match item with
-        | Nongen_value vd -> "value", vd.val_type, vd.val_loc
-        | Nongen_law_parameter { param_type; law_loc } ->
-            "law parameter", param_type, law_loc
-      in
       Out_type.prepare_for_printing vars;
-      Out_type.add_type_to_preparation item_type;
+      Out_type.add_type_to_preparation item.val_type;
       Location.errorf ~loc
         "@[The type of this module,@ %a,@ \
          contains non-generalizable type variable(s).@ %a@]"
         modtype mty
         Misc.print_see_manual manual_ref
-        ~sub:[ Location.msg ~loc:item_loc
-                 "The type of this %s,@ %a,@ \
+        ~sub:[ Location.msg ~loc:item.val_loc
+                 "The type of this value,@ %a,@ \
                   contains the non-generalizable type variable(s) %a."
-                 item_kind
                  (Style.as_inline_code Out_type.prepared_type_scheme)
-                 item_type
+                 item.val_type
                  (pp_print_list ~pp_sep:(fun f () -> fprintf f ",@ ")
                   @@ Style.as_inline_code Out_type.prepared_type_scheme) vars
              ]
