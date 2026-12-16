@@ -596,17 +596,6 @@ let check_copy () =
   check (long = long') "a long list, after a collection";
   check (String.equal (f' 3) "env!") "a closure, after a collection"
 
-(* Identities and copies while the collector compacts as often as it can, at the
-   end of every major collection and so wherever something is allocated: the
-   tables that find objects by their addresses have to keep up, and to stay
-   right when a compaction interrupts them. The collector only compacts by
-   itself when the heap has several chunks, which a program cannot arrange, so
-   an alarm asks for the compactions. *)
-
-type chain =
-  | End
-  | Link of int * string * chain
-
 (* Sharing of common subterms: the result is equal to the value, equal
    subterms of it are one block, and what Lean does not look into is kept. *)
 
@@ -754,6 +743,17 @@ let check_share () =
   Gc.compact ();
   check (a == b && a = fst pair) "long lists, after a collection"
 
+(* Identities and copies while the collector compacts as often as it can, at the
+   end of every major collection and so wherever something is allocated: the
+   tables that find objects by their addresses have to keep up, and to stay
+   right when a compaction interrupts them. The collector only compacts by
+   itself when the heap has several chunks, which a program cannot arrange, so
+   an alarm asks for the compactions. *)
+
+type chain =
+  | End
+  | Link of int * string * chain
+
 let[@inline never] chain length =
   let labels =
     Array.init 100 (fun i -> Sys.opaque_identity (string_of_int i))
@@ -835,6 +835,6 @@ let () =
   check_budgets ();
   check_substrings ();
   check_copy ();
+  check_share ();
   check_identity ();
   check_frequent_compaction ()
-  check_share ();

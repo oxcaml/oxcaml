@@ -1418,23 +1418,6 @@ let error_to_string (error : io_error) =
   in
   match error with
   | Unexpected_eof -> "end of file"
-
-(* Not functions of Lean's runtime, hence their names. The compiler calls
-   [oxcaml_run_init] on the result of each action run when a module is
-   initialised, and [oxcaml_mark_persistent] on each constant of a module when
-   it has been computed: every domain can reach these values, so they are
-   shared (see [Lean_share]). An initialiser that fails ends the program as
-   the [main] function that Lean generates does, whatever the entry point of
-   the program is: nothing can catch an exception raised while a unit is
-   initialised either. *)
-let oxcaml_mark_persistent (value : Obj.t) = Lean_share.persist value
-
-let oxcaml_run_init (result : Obj.t io) =
-  match result with
-  | Ok value -> Lean_share.persist value
-  | Error error ->
-    prerr_endline ("uncaught exception: " ^ error_to_string error);
-    exit 1
   | User_error message -> message
   | Inappropriate_type (file, details, code) ->
     with_file "inappropriate type" file code (Some details)
@@ -1467,3 +1450,20 @@ let oxcaml_run_init (result : Obj.t io) =
     described "directory not empty" code None
   | Unsupported_operation (details, code) ->
     described "unsupported operation" code (Some details)
+
+(* Not functions of Lean's runtime, hence their names. The compiler calls
+   [oxcaml_run_init] on the result of each action run when a module is
+   initialised, and [oxcaml_mark_persistent] on each constant of a module when
+   it has been computed: every domain can reach these values, so they are
+   shared (see [Lean_share]). An initialiser that fails ends the program as
+   the [main] function that Lean generates does, whatever the entry point of
+   the program is: nothing can catch an exception raised while a unit is
+   initialised either. *)
+let oxcaml_mark_persistent (value : Obj.t) = Lean_share.persist value
+
+let oxcaml_run_init (result : Obj.t io) =
+  match result with
+  | Ok value -> Lean_share.persist value
+  | Error error ->
+    prerr_endline ("uncaught exception: " ^ error_to_string error);
+    exit 1
