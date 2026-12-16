@@ -1403,43 +1403,67 @@ let lean_io_check_canceled () =
 
 (* Module initialisation *)
 
-let describe_error (error : io_error) =
-  let with_file file details =
-    match file with None -> details | Some file -> file ^ ": " ^ details
+(* Lean's [IO.Error.toString]. *)
+let error_to_string (error : io_error) =
+  let lower = String.uncapitalize_ascii in
+  let described gist code details =
+    let details =
+      match details with None -> "" | Some details -> ", " ^ lower details
+    in
+    Printf.sprintf "%s (error code: %d%s)" (lower gist) (tag code) details
+  in
+  let with_file gist file code details =
+    let text = described gist code details in
+    match file with None -> text | Some file -> text ^ "\n  file: " ^ file
   in
   match error with
-  | Other_error (details, _)
-  | Resource_busy (details, _)
-  | Resource_vanished (details, _)
-  | Unsupported_operation (details, _)
-  | Hardware_fault (details, _)
-  | Unsatisfied_constraints (details, _)
-  | Illegal_operation (details, _)
-  | Protocol_error (details, _)
-  | Time_expired (details, _)
-  | User_error details ->
-    details
-  | Interrupted (file, details, _) | No_file_or_directory (file, details, _) ->
-    with_file (Some file) details
-  | Already_exists (file, details, _)
-  | Invalid_argument (file, details, _)
-  | Permission_denied (file, details, _)
-  | Resource_exhausted (file, details, _)
-  | Inappropriate_type (file, details, _)
-  | No_such_thing (file, details, _) ->
-    with_file file details
   | Unexpected_eof -> "end of file"
 
 (* Not functions of Lean's runtime, hence their names. The compiler calls
    [oxcaml_run_init] on the result of each action run when a module is
    initialised, and [oxcaml_mark_persistent] on each constant of a module when
    it has been computed: every domain can reach these values, so they are
-   shared (see [Lean_share]). *)
+   shared (see [Lean_share]). An initialiser that fails ends the program as
+   the [main] function that Lean generates does, whatever the entry point of
+   the program is: nothing can catch an exception raised while a unit is
+   initialised either. *)
 let oxcaml_mark_persistent (value : Obj.t) = Lean_share.persist value
 
 let oxcaml_run_init (result : Obj.t io) =
   match result with
   | Ok value -> Lean_share.persist value
   | Error error ->
-    failwith
-      ("Lean runtime: a module initialiser failed: " ^ describe_error error)
+    prerr_endline ("uncaught exception: " ^ error_to_string error);
+    exit 1
+  | User_error message -> message
+  | Inappropriate_type (file, details, code) ->
+    with_file "inappropriate type" file code (Some details)
+  | Interrupted (file, details, code) ->
+    with_file "interrupted system call" (Some file) code (Some details)
+  | Invalid_argument (file, details, code) ->
+    with_file "invalid argument" file code (Some details)
+  | No_file_or_directory (file, _, code) ->
+    with_file "no such file or directory" (Some file) code None
+  | No_such_thing (file, details, code) ->
+    with_file "no such thing" file code (Some details)
+  | Permission_denied (file, details, code) -> with_file details file code None
+  | Resource_exhausted (file, details, code) ->
+    with_file "resource exhausted" file code (Some details)
+  | Already_exists (file, details, code) ->
+    with_file "already exists" file code (Some details)
+  | Other_error (details, code) -> described details code None
+  | Resource_busy (details, code) ->
+    described "resource busy" code (Some details)
+  | Resource_vanished (details, code) ->
+    described "resource vanished" code (Some details)
+  | Hardware_fault (_, code) -> described "hardware fault" code None
+  | Illegal_operation (details, code) ->
+    described "illegal operation" code (Some details)
+  | Protocol_error (details, code) ->
+    described "protocol error" code (Some details)
+  | Time_expired (details, code) ->
+    described "time expired" code (Some details)
+  | Unsatisfied_constraints (_, code) ->
+    described "directory not empty" code None
+  | Unsupported_operation (details, code) ->
+    described "unsupported operation" code (Some details)

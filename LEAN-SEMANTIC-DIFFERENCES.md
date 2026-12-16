@@ -66,7 +66,6 @@ What is not supported at all (the elaborator, C code written against
   that have `initialize` declarations, are linked.
 - **`@[export]`.** A function exported under a C name is found only in the
   module that names it or in its imports. Lean's linker finds it anywhere.
-- **A failing initialiser** raises an OxCaml `Failure`.
 - **Erased values.** An erased value is a function that returns itself
   when applied; in Lean it is the boxed number zero, and applying it
   returns it. OxCaml callers pass `()`.
