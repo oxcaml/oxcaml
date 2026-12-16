@@ -56,6 +56,12 @@ type application =
       { symbol : Symbol.t;
         ty : L.ty
       }
+  | Inline_value of L.value
+  | Force_constant of
+      { index : int;
+        force : call;
+        ty : L.ty
+      }
   | Failing_application of string
   | Unsupported_application of string
 
@@ -90,15 +96,17 @@ let imported_call closure_symbol (decl : L.decl) args =
       narrow_result = false
     }
 
-let direct_call ~callee code_id (decl : L.decl) args =
-  Call
-    { callee = Closure callee;
-      call_kind = Call_kind.direct_function_call code_id;
-      args = Ty.non_void_args decl.params args;
-      args_arity = Ty.param_arity decl.params;
-      result = decl.result;
-      narrow_result = false
-    }
+let direct_call' ~callee code_id (decl : L.decl) args =
+  { callee = Closure callee;
+    call_kind = Call_kind.direct_function_call code_id;
+    args = Ty.non_void_args decl.params args;
+    args_arity = Ty.param_arity decl.params;
+    result = decl.result;
+    narrow_result = false
+  }
+
+let direct_call ~callee code_id decl args =
+  Call (direct_call' ~callee code_id decl args)
 
 (** A call to a C function. *)
 let c_call symbol (decl : L.decl) args =
@@ -133,6 +141,24 @@ let runtime_call t field (decl : L.decl) args =
       narrow_result = false
     }
 
+let runtime_c_call name args =
+  { callee =
+      Closure
+        (Simple.symbol
+           (Symbol.create
+              (Symbol.external_symbols_compilation_unit ())
+              (Linkage_name.of_string name)));
+    call_kind =
+      Call_kind.c_call ~needs_caml_c_call:true ~is_c_builtin:false
+        ~effects:Arbitrary_effects ~coeffects:Has_coeffects
+        ~fat_ptr_arg_starts:[];
+    args;
+    args_arity =
+      Flambda_arity.create_singletons (List.map (fun _ -> KS.any_value) args);
+    result = Tobject;
+    narrow_result = false
+  }
+
 let runtime_helper_call name args =
   closure_call' ~callee:(Runtime_field (Lcnf_runtime.required_field name)) args
 
@@ -159,6 +185,18 @@ let full_application t env name args =
         direct_call ~callee code_id decl args)
   | Some (Constant { decl; symbol }) ->
     check_arity decl (fun () -> Load_constant { symbol; ty = decl.result })
+  | Some (Inlined_constant { decl; value }) ->
+    check_arity decl (fun () -> Inline_value value)
+  | Some
+      (Lazy_constant
+         { decl; index; force_decl; code_id; closure_symbol; function_slot = _ })
+    ->
+    check_arity decl (fun () ->
+        let callee = closure_reference env name closure_symbol in
+        let force =
+          direct_call' ~callee code_id force_decl [G.tagged_int t 0]
+        in
+        Force_constant { index; force; ty = decl.result })
   | Some (Imported { decl; closure_symbol }) ->
     check_arity decl (fun () -> imported_call closure_symbol decl args)
   | Some (Runtime { decl; field }) ->
@@ -191,7 +229,8 @@ let partial_application t env name args =
   | Some Missing_declaration ->
     failing_closure t (missing_declaration_message name)
   | Some
-      (Imported _ | Runtime _ | Constant _ | External _ | Unsupported_global _)
+      ( Imported _ | Runtime _ | Constant _ | Inlined_constant _
+      | Lazy_constant _ | External _ | Unsupported_global _ )
   | None ->
     Unsupported_application ("partial application of " ^ name)
 
@@ -249,6 +288,51 @@ let bind_call t env name (call : call) ~(body : Simple.t -> RE.t) =
   B.let_cont cont [param]
     ~handler:(body (Simple.var var))
     ~body:(create_apply t env call ~continuation:cont)
+
+(** Binds the value, boxed, of a closed term that is computed when first used:
+    what its place in the unit's array holds, unless that is still the block
+    that stands for a term not computed, in which case [force] computes it.
+    Several domains may find the place empty and compute the value, but only the
+    first to finish stores its own, and [force] returns that one to all of them.
+    The place is written once, atomically, so reading it gives either the block
+    or the value. *)
+let bind_forced t env name ~index (force : call) ~(body : Simple.t -> RE.t) =
+  let unit = t.G.compilation_unit in
+  let forced = Continuation.create ~name:"forced" () in
+  let compute = Continuation.create ~name:"compute" () in
+  let var, param = B.fresh_param name KS.any_value in
+  let arm cont args =
+    Switch_arm.from_apply_cont
+      (Flambda.Apply_cont.create cont ~args ~dbg:Debuginfo.none)
+  in
+  let switch cached is_unset =
+    let arms =
+      Target_ocaml_int.Map.of_list
+        [G.target_int t 0, arm forced [cached]; G.target_int t 1, arm compute []]
+    in
+    RE.create_switch B.are_rebuilding ~is_cold:false
+      (Flambda.Switch.create ~condition_dbg:Debuginfo.none ~scrutinee:is_unset
+         ~arms)
+  in
+  let lookup =
+    B.bind_prim t env "closed_terms"
+      (B.block_load t ~field:0 (Simple.symbol (Lcnf_names.cells_symbol unit)))
+      ~body:(fun cells ->
+        B.bind_prim t env "cached" (B.cell_load t ~index cells)
+          ~body:(fun cached ->
+            B.bind_prim t env "is_unset"
+              (Binary
+                 ( Phys_equal Eq,
+                   cached,
+                   Simple.symbol (Lcnf_names.unset_symbol unit) ))
+              ~body:(switch cached)))
+  in
+  B.let_cont forced [param]
+    ~handler:(body (Simple.var var))
+    ~body:
+      (B.let_cont compute []
+         ~handler:(create_apply t env force ~continuation:forced)
+         ~body:lookup)
 
 (* The function of the runtime called here does not return, but is called as one
    that does, so that nothing is deduced from the call; in particular the

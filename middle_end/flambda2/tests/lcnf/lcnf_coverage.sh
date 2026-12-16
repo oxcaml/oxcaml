@@ -120,11 +120,16 @@ sub hit {
 
 my @callees = ('a function of the module', 'an imported function',
   'a function of the runtime', 'a C function');
-my @constants = ('a constant of the module', 'an imported constant');
+my @closed = ('a closed term that is a literal or the like',
+  'a closed term that is static data',
+  'a closed term computed when first used');
+my @constants = ('a constant of the module', 'an imported constant',
+  @closed);
 my @failing = ('an unsupported external', 'a missing declaration',
   'an unknown declaration');
 
 expect(map { "declaration: $_" } 'function', 'computed constant',
+  'closed term', 'closed term with parameters (unsupported)',
   'constant set by an initialiser', 'function set by an initialiser',
   'imported function', 'imported constant', 'function of the runtime',
   'C function', 'external constant', 'inline external', 'opaque external',
@@ -245,6 +250,66 @@ sub boxed_only {
     @{ $decl->{params} }, $decl->{result};
 }
 
+sub small_nat {
+  my ($digits) = @_;
+  return length $digits < 19
+    || (length $digits == 19 && $digits le '4611686018427387903');
+}
+
+# How a closed term is compiled, as Lcnf_globals.closed_term decides; a
+# closed term that comes later in the file counts as computed.
+sub closed_term {
+  my ($decl) = @_;
+  return $decl->{closed} if $decl->{closed};
+  my ($k, %value, @values) = ($decl->{code});
+  while (is_form($k, 'let') || is_form($k, 'uset') || is_form($k, 'sset')) {
+    if (is_form($k, 'let')) {
+      $value{ $k->[1] } = $k->[4];
+      push @values, $k->[4];
+    }
+    $k = $k->[-1];
+  }
+  my $function = sub {
+    my $callee = $decl{ string($_[0]) };
+    return $callee && @{ $callee->{params} }
+      && ($callee->{body} eq 'code'
+        || ($callee->{body} eq 'import' && boxed_only($callee)));
+  };
+  my $atom = sub {
+    my ($value) = @_;
+    return 0 if ref $value ne 'ARRAY' || !@$value;
+    my ($form, @rest) = @$value;
+    return small_nat(string($rest[0])) if $form eq 'nat';
+    return 1 if $form =~ /^(?:str|u8|u16|u32|u64|usize|erased)$/;
+    return @rest == 1 && $function->($rest[0]) if $form eq 'pap';
+    if ($form eq 'mk') {
+      my $ctor = $ctor{ string($rest[0]) };
+      return $ctor && !is_block($ctor);
+    }
+    return 0;
+  };
+  my $static = sub {
+    my ($value) = @_;
+    return 0 if ref $value ne 'ARRAY' || !@$value;
+    my ($form, @rest) = @$value;
+    return defined $ctor{ string($rest[0]) } if $form eq 'mk';
+    return 1 if $form =~ /^(?:object|box|unbox)$/;
+    if ($form eq 'fap' && @rest == 1) {
+      my $callee = $decl{ string($rest[0]) };
+      return $callee && $callee->{body} eq 'once' && $callee->{closed}
+        && $callee->{closed} ne $closed[2];
+    }
+    return $atom->($value);
+  };
+  my $kind = $closed[2];
+  if (is_form($k, 'ret')) {
+    my $result = $value{ $k->[1] };
+    $kind = $result && $atom->($result) ? $closed[0]
+      : !(grep { !$static->($_) } @values) ? $closed[1] : $closed[2];
+  }
+  return $decl->{closed} = $kind;
+}
+
 # What a name refers to, as Lcnf_globals.make_global decides.
 sub global {
   my ($name) = @_;
@@ -260,6 +325,8 @@ sub global {
   } elsif ($body eq 'code') {
     return $params ? 'a function of the module'
       : 'a constant of the module';
+  } elsif ($body eq 'once') {
+    return $params ? 'an unsupported external' : closed_term($decl);
   } elsif ($body eq 'init') {
     return $params ? 'an unsupported external'
       : 'a constant of the module';
@@ -352,10 +419,8 @@ sub value {
   }
   my ($form, @rest) = @$value;
   if ($form eq 'nat') {
-    my $digits = string($rest[0]);
-    my $small = length $digits < 19
-      || (length $digits == 19 && $digits le '4611686018427387903');
-    hit($small ? 'literal: small nat' : 'literal: big nat');
+    hit(small_nat(string($rest[0])) ? 'literal: small nat'
+      : 'literal: big nat');
   } elsif ($form =~ /^(?:str|u8|u16|u32|u64|usize|bytes)$/) {
     hit("literal: $form");
   } elsif ($form eq 'erased') {
@@ -496,6 +561,7 @@ sub read_module {
       body => $body->[0],
       c_name => $body->[0] eq 'extern' ? string($body->[1]) : '',
       root => $root eq 'root',
+      code => $body->[1],
     };
   }
   for my $item (@$items) {
@@ -525,6 +591,10 @@ sub read_module {
     }
   }
   for my $item (@decls) {
+    my $decl = $decl{ string($item->[1]) };
+    closed_term($decl) if $decl->{body} eq 'once' && !@{ $decl->{params} };
+  }
+  for my $item (@decls) {
     my (undef, $name, $root, $params, $result, $loc, $inline, $body)
       = @$item;
     my $decl = $decl{ string($name) };
@@ -532,6 +602,8 @@ sub read_module {
     my $form = $body->[0];
     my $kind =
       $form eq 'code' ? ($has_params ? 'function' : 'computed constant')
+      : $form eq 'once' ? ($has_params
+        ? 'closed term with parameters (unsupported)' : 'closed term')
       : $form eq 'init' ? ($has_params ? 'function set by an initialiser'
         : 'constant set by an initialiser')
       : $form eq 'import'
@@ -544,7 +616,7 @@ sub read_module {
     hit("inline attribute: $inline");
     hit('declaration: ' . (is_form($loc, 'loc') ? 'with a location'
       : 'without a location'));
-    next unless $form eq 'code' || $form eq 'init';
+    next unless $form eq 'code' || $form eq 'once' || $form eq 'init';
     if ($decl->{root}) {
       hit('declaration: root');
       hit('declaration: root with unboxed parameters or result')
@@ -557,7 +629,7 @@ sub read_module {
       hit("parameter of type $type");
     }
     hit('result of type ' . type($result));
-    code($body->[1], \%types) if $form eq 'code';
+    code($body->[1], \%types) if $form eq 'code' || $form eq 'once';
   }
 }
 

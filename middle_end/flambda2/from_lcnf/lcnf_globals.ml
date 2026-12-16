@@ -41,6 +41,24 @@ type global =
       { decl : L.decl;
         symbol : Symbol.t
       }
+  | Inlined_constant of
+      { decl : L.decl;
+        value : L.value
+      }
+      (** A closed term that is a literal, a constructor without fields or a
+          function: each use is that value. *)
+  | Lazy_constant of
+      { decl : L.decl;
+        index : int;
+        force_decl : L.decl;
+        code_id : Code_id.t;
+        function_slot : Function_slot.t;
+        closure_symbol : Symbol.t
+      }
+      (** A closed term that is computed when it is first used, by the function
+          described here, which takes nothing and returns the value boxed;
+          [index] is where it is then kept in the unit's array of such
+          constants. *)
   | Imported of
       { decl : L.decl;
         closure_symbol : Symbol.t
@@ -75,6 +93,7 @@ type t =
     globals : global String_map.t;
     inductives : Lcnf_ctor.t list String_map.t;
     constructors : Lcnf_ctor.t String_map.t;
+    lazy_count : int;
     mutable strings : Symbol.t String_map.t;
     mutable string_count : int;
     mutable unsupported : string list;
@@ -84,7 +103,113 @@ type t =
     mutable erased_used : bool
   }
 
-let make_global compilation_unit (decl : L.decl) =
+let is_static_literal (lit : L.lit) =
+  match lit with
+  | Nat n -> Option.is_some (int_of_string_opt n)
+  | Bytes _ -> false
+  | Str _ | U8 _ | U16 _ | U32 _ | U64 _ | Usize_lit _ -> true
+
+type function_identifiers =
+  { code_id : Code_id.t;
+    function_slot : Function_slot.t;
+    closure_symbol : Symbol.t
+  }
+
+let function_identifiers compilation_unit (decl : L.decl) =
+  let name = Lcnf_names.mangle decl.name in
+  { code_id =
+      Code_id.create ~name ~slot_stamp:None ~debug:Debuginfo.none
+        compilation_unit;
+    function_slot =
+      Function_slot.create compilation_unit ~name
+        ~size:
+          (Function_slot.size_from_arity
+             ~num_complex_params:(List.length decl.params) ~is_tupled:false);
+    closure_symbol = Lcnf_names.closure_symbol compilation_unit decl.name
+  }
+
+(** The values bound by code that only binds values and then returns one of
+    them, and the variable returned. *)
+let rec straight_line (c : L.code) values =
+  match c with
+  | Let (binder, value, k) -> straight_line k ((binder.var, value) :: values)
+  | Uset (_, _, _, k) | Sset (_, _, _, k) -> straight_line k values
+  | Ret var -> Some (values, var)
+  | Jp _ | Jmp _ | Cases _ | Unreach | Unsupported _ -> None
+
+let is_closed_term (decl : L.decl) =
+  match decl.body with
+  | Once _ -> true
+  | Code _ | Init _ | Import _ | Extern _ | Extern_unsupported _ -> false
+
+type closed_term =
+  | Atom of L.value
+  | Static
+  | Computed
+
+(** How a closed term is compiled. [decls] has the declarations of the file and
+    [globals] the globals of those before the closed term. *)
+let closed_term ~constructors ~decls ~globals (c : L.code) =
+  let is_function name =
+    match (String_map.find_opt name decls : L.decl option) with
+    | Some ({ params = _ :: _; body; _ } as decl) -> (
+      match body with
+      | Code _ -> true
+      | Import _ -> Lcnf_types.is_boxed_only decl
+      | Once _ | Init _ | Extern _ | Extern_unsupported _ -> false)
+    | Some { params = []; _ } | None -> false
+  in
+  let is_atom (value : L.value) =
+    match value with
+    | Lit lit -> is_static_literal lit
+    | Erased_value -> true
+    | Pap (name, []) -> is_function name
+    | Mk (name, _) -> (
+      match String_map.find_opt name constructors with
+      | Some (ctor : Lcnf_ctor.t) -> not (Lcnf_ctor.is_block ctor.layout)
+      | None -> false)
+    | Pap (_, _ :: _)
+    | Ap _ | Plain_object _ | Oproj _ | Uproj _ | Sproj _ | Fap _ | Box _
+    | Unbox _ | Ctor_index _ | Unsupported_value _ ->
+      false
+  in
+  let is_static (value : L.value) =
+    match value with
+    | Mk (name, _) -> String_map.mem name constructors
+    | Plain_object _ | Box _ | Unbox _ -> true
+    | Fap (name, []) -> (
+      match String_map.find_opt name globals with
+      | Some (Inlined_constant _) -> true
+      | Some (Constant { decl; symbol = _ }) -> is_closed_term decl
+      | Some
+          ( Function _ | Lazy_constant _ | Imported _ | Runtime _ | External _
+          | Missing_extern _ | Missing_declaration | Unsupported_global _ )
+      | None ->
+        false)
+    | Lit _ | Erased_value | Pap _
+    | Fap (_, _ :: _)
+    | Ap _ | Oproj _ | Uproj _ | Sproj _ | Ctor_index _ | Unsupported_value _ ->
+      is_atom value
+  in
+  match straight_line c [] with
+  | None -> Computed
+  | Some (values, result) -> (
+    match List.assoc_opt result values with
+    | Some value when is_atom value -> Atom value
+    | Some _ | None ->
+      if List.for_all (fun (_, value) -> is_static value) values
+      then Static
+      else Computed)
+
+(** The declaration of the function that computes a closed term. *)
+let force_decl (decl : L.decl) : L.decl =
+  { decl with
+    params = [{ var = -1; hint = "unit"; ty = Void }];
+    result = Tobject
+  }
+
+let make_global compilation_unit ~constructors ~decls ~globals ~lazy_count
+    (decl : L.decl) =
   let unit_of_name = Lcnf_names.unit_of_name in
   match decl.params, decl.body with
   | [], Import unit ->
@@ -100,25 +225,32 @@ let make_global compilation_unit (decl : L.decl) =
   | [], (Code _ | Init _) ->
     Constant
       { decl; symbol = Lcnf_names.constant_symbol compilation_unit decl.name }
+  | [], Once c -> (
+    match closed_term ~constructors ~decls ~globals c with
+    | Atom value -> Inlined_constant { decl; value }
+    | Static ->
+      Constant
+        { decl; symbol = Lcnf_names.constant_symbol compilation_unit decl.name }
+    | Computed ->
+      let force_decl = force_decl decl in
+      let { code_id; function_slot; closure_symbol } =
+        function_identifiers compilation_unit force_decl
+      in
+      Lazy_constant
+        { decl;
+          index = lazy_count;
+          force_decl;
+          code_id;
+          function_slot;
+          closure_symbol
+        })
   | _ :: _, Init _ -> Unsupported_global "initialised function"
+  | _ :: _, Once _ -> Unsupported_global "closed term with parameters"
   | _ :: _, Code _ ->
-    let name = Lcnf_names.mangle decl.name in
-    let code_id =
-      Code_id.create ~name ~slot_stamp:None ~debug:Debuginfo.none
-        compilation_unit
+    let { code_id; function_slot; closure_symbol } =
+      function_identifiers compilation_unit decl
     in
-    let function_slot =
-      Function_slot.create compilation_unit ~name
-        ~size:
-          (Function_slot.size_from_arity
-             ~num_complex_params:(List.length decl.params) ~is_tupled:false)
-    in
-    Function
-      { decl;
-        code_id;
-        function_slot;
-        closure_symbol = Lcnf_names.closure_symbol compilation_unit decl.name
-      }
+    Function { decl; code_id; function_slot; closure_symbol }
   | _ :: _, Extern c_name -> (
     match Lcnf_runtime.field c_name with
     | Some field -> Runtime { decl; field }
@@ -135,16 +267,34 @@ let make_global compilation_unit (decl : L.decl) =
   | [], Extern c_name -> Unsupported_global ("extern constant " ^ c_name)
   | _, Extern_unsupported reason -> Unsupported_global reason
 
-let make_globals compilation_unit (program : L.t) =
+(** The globals, and the number of them that are [Lazy_constant]. *)
+let make_globals compilation_unit ~constructors (program : L.t) =
   let missing =
     List.fold_left
       (fun globals name -> String_map.add name Missing_declaration globals)
       String_map.empty program.missing
   in
+  let decls =
+    List.fold_left
+      (fun decls (decl : L.decl) -> String_map.add decl.name decl decls)
+      String_map.empty program.decls
+  in
   List.fold_left
-    (fun globals (decl : L.decl) ->
-      String_map.add decl.name (make_global compilation_unit decl) globals)
-    missing program.decls
+    (fun (globals, lazy_count) (decl : L.decl) ->
+      let global =
+        make_global compilation_unit ~constructors ~decls ~globals ~lazy_count
+          decl
+      in
+      let lazy_count =
+        match global with
+        | Lazy_constant _ -> lazy_count + 1
+        | Function _ | Constant _ | Inlined_constant _ | Imported _ | Runtime _
+        | External _ | Missing_extern _ | Missing_declaration
+        | Unsupported_global _ ->
+          lazy_count
+      in
+      String_map.add decl.name global globals, lazy_count)
+    (missing, 0) program.decls
 
 let make_erased compilation_unit =
   let name = "lean_erased" in
@@ -176,11 +326,15 @@ let create ~machine_width ~compilation_unit (program : L.t) =
           acc ctors)
       inductives String_map.empty
   in
+  let globals, lazy_count =
+    make_globals compilation_unit ~constructors program
+  in
   { machine_width;
     compilation_unit;
-    globals = make_globals compilation_unit program;
+    globals;
     inductives;
     constructors;
+    lazy_count;
     strings = String_map.empty;
     string_count = 0;
     unsupported = [];

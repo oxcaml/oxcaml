@@ -43,6 +43,7 @@ type t =
 type translators =
   { function_code :
       recursive_group:string list option ->
+      finish:(L.ty * (E.t -> Simple.t -> RE.t)) option ->
       L.decl ->
       Code_id.t ->
       L.code ->
@@ -55,11 +56,17 @@ type function_definition =
     code_id : Code_id.t;
     function_slot : Function_slot.t;
     closure_symbol : Symbol.t;
-    body : L.code
+    body : L.code;
+    cell : (int * L.ty) option
+        (** For the function that computes a closed term: where the value is
+            kept, and its type. *)
   }
 
 type constant_body =
   | Compute of L.code
+  | Compute_static of L.code
+      (** A closed term made of literals and constructors: nothing mutable, so
+          nothing for the runtime to mark as shared. *)
   | Initialise of string  (** The result of running an [IO] action. *)
 
 type constant_definition =
@@ -87,21 +94,38 @@ type definition =
 let function_definition t (decl : L.decl) =
   match G.global_of_decl t decl, decl.body with
   | Function { code_id; function_slot; closure_symbol; decl = _ }, Code body ->
-    Some { decl; code_id; function_slot; closure_symbol; body }
-  | ( ( Function _ | Imported _ | Constant _ | Runtime _ | External _
-      | Missing_extern _ | Missing_declaration | Unsupported_global _ ),
-      (Code _ | Init _ | Import _ | Extern _ | Extern_unsupported _) ) ->
+    Some { decl; code_id; function_slot; closure_symbol; body; cell = None }
+  | ( Lazy_constant
+        { force_decl; index; code_id; function_slot; closure_symbol; decl = _ },
+      Once body ) ->
+    Some
+      { decl = force_decl;
+        code_id;
+        function_slot;
+        closure_symbol;
+        body;
+        cell = Some (index, decl.result)
+      }
+  | ( ( Function _ | Imported _ | Constant _ | Inlined_constant _
+      | Lazy_constant _ | Runtime _ | External _ | Missing_extern _
+      | Missing_declaration | Unsupported_global _ ),
+      (Code _ | Once _ | Init _ | Import _ | Extern _ | Extern_unsupported _) )
+    ->
     None
 
 let constant_definition t (decl : L.decl) =
   match G.global_of_decl t decl, decl.body with
   | Constant { symbol; decl = _ }, Code body ->
     Some { decl; symbol; body = Compute body }
+  | Constant { symbol; decl = _ }, Once body ->
+    Some { decl; symbol; body = Compute_static body }
   | Constant { symbol; decl = _ }, Init action ->
     Some { decl; symbol; body = Initialise action }
-  | ( ( Function _ | Imported _ | Constant _ | Runtime _ | External _
-      | Missing_extern _ | Missing_declaration | Unsupported_global _ ),
-      (Code _ | Init _ | Import _ | Extern _ | Extern_unsupported _) ) ->
+  | ( ( Function _ | Imported _ | Constant _ | Inlined_constant _
+      | Lazy_constant _ | Runtime _ | External _ | Missing_extern _
+      | Missing_declaration | Unsupported_global _ ),
+      (Code _ | Once _ | Init _ | Import _ | Extern _ | Extern_unsupported _) )
+    ->
     None
 
 let definition t ({ recursive; decls } : Lcnf_dependencies.component) =
@@ -121,10 +145,50 @@ let definition t ({ recursive; decls } : Lcnf_dependencies.component) =
 
 (* Functions *)
 
-let static_code translators ~recursive_group (f : function_definition) =
+(** Every domain can reach a constant, so the runtime is told of each one that
+    is an object when it has been computed, as Lean's initialisers call
+    [oxcaml_mark_persistent]: it marks the arrays, references and so on that the
+    constant refers to as shared. (The result of an [initialize] action is
+    handled by [oxcaml_run_init].) [body] receives the constant. *)
+let mark_persistent t env (ty : L.ty) value ~(body : Simple.t -> RE.t) =
+  match ty with
+  | Object | Tobject ->
+    Calls.bind_call t env "persistent"
+      (Calls.runtime_helper_call "oxcaml_mark_persistent" [value])
+      ~body
+  | Tagged | Erased | Void | Uint8 | Uint16 | Uint32 | Uint64 | Usize | Float
+  | Float32 ->
+    body value
+
+(** The end of the function that computes a closed term: the value is boxed,
+    marked as shared, and kept in the unit's array unless another domain has put
+    one there meanwhile; what the array then holds is returned, so that every
+    use of the term gives the same object. The value is marked before it is
+    stored, since other domains can reach it from then on. *)
+let keep_closed_term (t : G.t) ~index ~ty (env : E.t) value =
+  let unit = t.compilation_unit in
+  let unset = Simple.symbol (Lcnf_names.unset_symbol unit) in
+  B.bind_boxed t env ty value ~body:(fun boxed ->
+      mark_persistent t env ty boxed ~body:(fun shared ->
+          B.bind_prim t env "closed_terms"
+            (B.block_load t ~field:0
+               (Simple.symbol (Lcnf_names.cells_symbol unit)))
+            ~body:(fun cells ->
+              B.bind_prim t env "stored"
+                (B.cell_store_if_unset t ~index cells ~unset shared)
+                ~body:(fun (_ : Simple.t) ->
+                  B.bind_prim t env "kept" (B.cell_load t ~index cells)
+                    ~body:(fun kept ->
+                      B.apply_cont env.return_continuation [kept])))))
+
+let static_code t translators ~recursive_group (f : function_definition) =
+  let finish =
+    Option.map (fun (index, ty) -> ty, keep_closed_term t ~index ~ty) f.cell
+  in
   ( Bound_static.Pattern.code f.code_id,
     Flambda.Static_const_or_code.create_code
-      (translators.function_code ~recursive_group f.decl f.code_id f.body) )
+      (translators.function_code ~recursive_group ~finish f.decl f.code_id
+         f.body) )
 
 (** Each function gets a set of closures of its own, with no environment. *)
 let static_closure t (f : function_definition) =
@@ -147,7 +211,7 @@ let define_functions t translators ~recursive_group functions ~body =
   | [] -> body
   | _ :: _ ->
     let patterns, consts =
-      List.map (static_code translators ~recursive_group) functions
+      List.map (static_code t translators ~recursive_group) functions
       @ List.map (static_closure t) functions
       |> List.split
     in
@@ -166,24 +230,10 @@ let run_io_action t env name ~(body : Simple.t -> RE.t) =
           ~body)
   | Failing_application message ->
     Calls.fail_then t env message ~after:(body (G.tagged_int t 0))
-  | Closure_value _ | Load_constant _ | Unsupported_application _ ->
+  | Closure_value _ | Load_constant _ | Inline_value _ | Force_constant _
+  | Unsupported_application _ ->
     Calls.unsupported_then t env "initialiser %s" name
       ~after:(body (G.tagged_int t 0))
-
-(** Every domain can reach a constant, so the runtime is told of each one that
-    is an object when it has been computed, as Lean's initialisers call
-    [oxcaml_mark_persistent]: it marks the arrays, references and so on that the
-    constant refers to as shared. (The result of an [initialize] action is
-    handled by [oxcaml_run_init].) [body] receives the constant. *)
-let mark_persistent t env (ty : L.ty) value ~(body : Simple.t -> RE.t) =
-  match ty with
-  | Object | Tobject ->
-    Calls.bind_call t env "persistent"
-      (Calls.runtime_helper_call "oxcaml_mark_persistent" [value])
-      ~body
-  | Tagged | Erased | Void | Uint8 | Uint16 | Uint32 | Uint64 | Usize | Float
-  | Float32 ->
-    body value
 
 (** A constant is computed when the module is initialised and stored (boxed if
     necessary) in a one-field block. [body] receives the stored value. *)
@@ -199,18 +249,22 @@ let define_constant t translators (env : E.t)
       [B.static_block [value]]
       ~body:(body value)
   in
-  match constant_body with
-  | Initialise action -> run_io_action t env action ~body:store
-  | Compute constant_code ->
+  let compute constant_code ~share =
     let cont = Continuation.create ~name:"constant" () in
     let var, param =
       B.fresh_param decl.name (Lcnf_types.kind_of_ty decl.result)
     in
-    let share value = mark_persistent t env decl.result value ~body:store in
     B.let_cont cont [param]
       ~handler:(B.bind_boxed t env decl.result (Simple.var var) ~body:share)
       ~body:
         (translators.code { env with return_continuation = cont } constant_code)
+  in
+  match constant_body with
+  | Initialise action -> run_io_action t env action ~body:store
+  | Compute constant_code ->
+    compute constant_code ~share:(fun value ->
+        mark_persistent t env decl.result value ~body:store)
+  | Compute_static constant_code -> compute constant_code ~share:store
 
 (** Stand-ins for constants that cannot be computed, so that their symbols are
     defined. *)
@@ -276,9 +330,12 @@ let defined_symbols t (decls : L.decl list) =
       match G.global_of_decl t decl, decl.body with
       | Function { closure_symbol; _ }, (Code _ | Init _) -> Some closure_symbol
       | Constant { symbol; _ }, (Code _ | Init _) -> Some symbol
-      | ( ( Function _ | Imported _ | Constant _ | Runtime _ | External _
-          | Missing_extern _ | Missing_declaration | Unsupported_global _ ),
-          (Code _ | Init _ | Import _ | Extern _ | Extern_unsupported _) ) ->
+      (* Closed terms are only referred to by the code of their unit. *)
+      | ( ( Function _ | Imported _ | Constant _ | Inlined_constant _
+          | Lazy_constant _ | Runtime _ | External _ | Missing_extern _
+          | Missing_declaration | Unsupported_global _ ),
+          (Code _ | Once _ | Init _ | Import _ | Extern _ | Extern_unsupported _)
+        ) ->
         None)
     decls
 
@@ -291,8 +348,9 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
     | Some (Function { closure_symbol; _ }) ->
       Some (Simple.symbol closure_symbol)
     | Some
-        ( Imported _ | Constant _ | Runtime _ | External _ | Missing_extern _
-        | Missing_declaration | Unsupported_global _ )
+        ( Imported _ | Constant _ | Inlined_constant _ | Lazy_constant _
+        | Runtime _ | External _ | Missing_extern _ | Missing_declaration
+        | Unsupported_global _ )
     | None ->
       None
   in
@@ -316,8 +374,8 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
       | None ->
         L.error "malformed LCNF: the root %s is not defined by this unit"
           decl.name)
-    | Imported _ | Runtime _ | External _ | Missing_extern _
-    | Missing_declaration | Unsupported_global _ ->
+    | Imported _ | Inlined_constant _ | Lazy_constant _ | Runtime _ | External _
+    | Missing_extern _ | Missing_declaration | Unsupported_global _ ->
       (* The exporter only makes roots of declarations that have code or are
          computed by an initialiser. *)
       L.error "malformed LCNF: the root %s has no value in this unit" decl.name
@@ -367,6 +425,33 @@ let define_erased (t : G.t) ~erased_code ~body =
                 ~dbg:Debuginfo.none function_decls)) ]
       ~body
 
+(** The closed terms that are computed when first used are kept in an array,
+    made when the unit is initialised, whose elements are at first a block that
+    is nothing else. The array is mutable, so it cannot be static data itself:
+    it is the field of a block that is. *)
+let define_closed_terms (t : G.t) env ~body =
+  if t.lazy_count = 0
+  then body
+  else
+    let unset = Lcnf_names.unset_symbol t.compilation_unit in
+    let make_array =
+      Calls.runtime_c_call "caml_make_vect"
+        [G.tagged_int t t.lazy_count; Simple.symbol unset]
+    in
+    B.create_static_let t
+      [Bound_static.Pattern.block_like unset]
+      [ Flambda.Static_const_or_code.create_static_const
+          (Static_const.block Tag.Scannable.zero Immutable_unique Value_only
+             [Simple.With_debuginfo.create (G.tagged_int t 0) Debuginfo.none])
+      ]
+      ~body:
+        (Calls.bind_call t env "closed_terms" make_array ~body:(fun cells ->
+             B.create_static_let t
+               [ Bound_static.Pattern.block_like
+                   (Lcnf_names.cells_symbol t.compilation_unit) ]
+               [B.static_block [cells]]
+               ~body))
+
 let create t env (program : L.t) ~module_symbol ~return_continuation
     ~function_code ~code ~erased_code =
   let translators = { function_code; code } in
@@ -380,7 +465,10 @@ let create t env (program : L.t) ~module_symbol ~return_continuation
           ~body:(B.apply_cont return_continuation [Simple.symbol module_symbol]))
   in
   (* These must come after the translation of all code. *)
-  let body = define_erased t ~erased_code ~body:(define_strings t ~body) in
+  let body =
+    define_erased t ~erased_code
+      ~body:(define_strings t ~body:(define_closed_terms t env ~body))
+  in
   { body;
     module_block_size = List.length roots + List.length hidden;
     exported_symbols = hidden
@@ -421,8 +509,9 @@ let required_globals (t : G.t) =
       match global with
       | Imported { closure_symbol = symbol; _ } | Constant { symbol; _ } ->
         Compilation_unit.Set.add (Symbol.compilation_unit symbol) units
-      | Function _ | Runtime _ | External _ | Missing_extern _
-      | Missing_declaration | Unsupported_global _ ->
+      | Function _ | Inlined_constant _ | Lazy_constant _ | Runtime _
+      | External _ | Missing_extern _ | Missing_declaration
+      | Unsupported_global _ ->
         units)
     t.globals runtime
   |> Compilation_unit.Set.remove t.compilation_unit
@@ -432,10 +521,10 @@ let code_slot_offsets (t : G.t) =
   String_map.fold
     (fun _ (global : G.global) offsets ->
       match global with
-      | Function { code_id; _ } ->
+      | Function { code_id; _ } | Lazy_constant { code_id; _ } ->
         Code_id.Map.add code_id Slot_offsets.empty offsets
-      | Imported _ | Constant _ | Runtime _ | External _ | Missing_extern _
-      | Missing_declaration | Unsupported_global _ ->
+      | Imported _ | Constant _ | Inlined_constant _ | Runtime _ | External _
+      | Missing_extern _ | Missing_declaration | Unsupported_global _ ->
         offsets)
     t.globals
     (if t.erased_used

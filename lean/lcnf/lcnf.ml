@@ -109,6 +109,10 @@ and alt =
 
 type body =
   | Code of code
+  | Once of code
+      (** A closed term that Lean moved out of the declarations that use it: a
+          constant whose computation has no effects, and which need not be
+          computed unless it is used. *)
   | Extern of string
   | Init of string
   | Import of string
@@ -451,6 +455,7 @@ and alt = function
 
 let body = function
   | List [Atom "code"; c] -> Code (code c)
+  | List [Atom "once"; c] -> Once (code c)
   | List [Atom "extern"; name] -> Extern (string name)
   | List [Atom "init"; name] -> Init (string name)
   | List [Atom "import"; unit_name] -> Import (string unit_name)
@@ -540,7 +545,7 @@ let read_items ~file ~module_name ~line_of items =
     missing = List.rev missing
   }
 
-let format_version = "6"
+let format_version = "7"
 
 let read_file file =
   report_errors ~file (fun () ->

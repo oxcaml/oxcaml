@@ -40,7 +40,28 @@ type global =
   | Constant of
       { decl : Lcnf.decl;
         symbol : Symbol.t
-      }  (** A constant of this unit or of another one. *)
+      }
+      (** A constant of this unit or of another one, computed when its unit is
+          initialised. A closed term is one of these if it is made of literals
+          and constructors only: it is then static data. *)
+  | Inlined_constant of
+      { decl : Lcnf.decl;
+        value : Lcnf.value
+      }
+      (** A closed term that is a literal, a constructor without fields or a
+          function: each use is that value. *)
+  | Lazy_constant of
+      { decl : Lcnf.decl;
+        index : int;
+        force_decl : Lcnf.decl;
+        code_id : Code_id.t;
+        function_slot : Function_slot.t;
+        closure_symbol : Symbol.t
+      }
+      (** A closed term that is computed when it is first used, by the function
+          described here, which takes nothing and returns the value boxed;
+          [index] is where it is then kept in the unit's array of such
+          constants. *)
   | Imported of
       { decl : Lcnf.decl;
         closure_symbol : Symbol.t
@@ -83,6 +104,7 @@ type t = private
         (** The constructors of the inductive types, by name of the type. *)
     constructors : Lcnf_ctor.t Misc.Stdlib.String.Map.t;
         (** By name of the constructor. *)
+    lazy_count : int;  (** The number of [Lazy_constant] globals. *)
     mutable strings : Symbol.t Misc.Stdlib.String.Map.t;
         (** The symbols of the string literals, by contents. *)
     mutable string_count : int;
@@ -120,6 +142,10 @@ val tagged_int : t -> int -> Simple.t
 
 (** An erased value, whose closure the unit will then define. *)
 val erased : t -> Simple.t
+
+(** Whether a literal is a constant of Flambda 2 or static data: the others are
+    made by the runtime. *)
+val is_static_literal : Lcnf.lit -> bool
 
 (** The symbol of a string literal, which {!strings} will then include. *)
 val string_symbol : t -> string -> Symbol.t

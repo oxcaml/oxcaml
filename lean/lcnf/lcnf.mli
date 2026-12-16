@@ -26,11 +26,11 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Lean's LCNF intermediate language, as written out by
-    [export/LcnfExport.lean]: code from the end of the mono phase (so after
-    lambda lifting) that has been through Lean's [toImpure] and [explicitBoxing]
-    passes. Constructor layouts and boxing are explicit; there is no reference
-    counting. *)
+(** Lean's LCNF intermediate language, as written out by [LcnfExport.lean]: code
+    from the end of the mono phase (so after lambda lifting) that has been
+    through Lean's [extractClosed], [toImpure] and [explicitBoxing] passes.
+    Constructor layouts and boxing are explicit; there is no reference counting.
+*)
 
 type ty =
   | Object
@@ -135,6 +135,10 @@ and alt =
 
 type body =
   | Code of code
+  | Once of code
+      (** A closed term that Lean moved out of the declarations that use it: a
+          constant whose computation has no effects, and which need not be
+          computed unless it is used. *)
   | Extern of string
   | Init of string
       (** A constant whose value is the result of running the named [IO] action

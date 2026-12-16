@@ -167,8 +167,8 @@ and let_ t (env : E.t) (binder : L.binder) (value : L.value) (k : L.code) : RE.t
     | Call call when is_return_of k binder.var ->
       (* A tail call. *)
       Calls.create_apply t env call ~continuation:env.return_continuation
-    | Call _ | Closure_value _ | Load_constant _ | Failing_application _
-    | Unsupported_application _ ->
+    | Call _ | Closure_value _ | Load_constant _ | Inline_value _
+    | Force_constant _ | Failing_application _ | Unsupported_application _ ->
       bind_application t env binder application ~body
   in
   match value with
@@ -195,6 +195,10 @@ and bind_application t env (binder : L.binder) (application : Calls.application)
     B.bind_prim t env binder.hint
       (B.block_load t ~field:0 (Simple.symbol symbol))
       ~body:(fun boxed -> B.bind_unboxed t env ty boxed ~body:define)
+  | Inline_value value -> bind_value t env binder value ~body
+  | Force_constant { index; force; ty } ->
+    Calls.bind_forced t env binder.hint ~index force ~body:(fun boxed ->
+        B.bind_unboxed t env ty boxed ~body:define)
   | Failing_application message -> Calls.fail t env message
   | Unsupported_application reason -> unsupported t env "%s" reason
 
@@ -421,8 +425,10 @@ let create_code (t : G.t) (decl : L.decl) code_id ~(recursive : Recursive.t)
 (** The code of a function. If it is defined recursively, [recursive_group]
     names the functions being defined with it; references to those are coerced
     to the next recursion depth, which is how Flambda 2 identifies recursive
-    uses. *)
-let function_code t ~(recursive_group : string list option) (decl : L.decl)
+    uses. With [finish], the body computes a value of the given type, which that
+    function turns into code returning the result of [decl]. *)
+let function_code t ~(recursive_group : string list option)
+    ~(finish : (L.ty * (E.t -> Simple.t -> RE.t)) option) (decl : L.decl)
     code_id (body : L.code) =
   let my_closure = Variable.create "my_closure" K.value in
   let alloc_region = Variable.create "my_region" K.region in
@@ -443,7 +449,17 @@ let function_code t ~(recursive_group : string list option) (decl : L.decl)
       ~dbg:(B.decl_debuginfo t decl)
   in
   let env, params = B.bind_params t env decl.params in
-  let body = code t env body in
+  let body =
+    match finish with
+    | None -> code t env body
+    | Some (ty, finish) ->
+      let cont = Continuation.create ~name:"computed" () in
+      let var, param = B.fresh_param "computed" (Ty.kind_of_ty ty) in
+      B.let_cont cont [param]
+        ~handler:(finish env (Simple.var var))
+        ~body:
+          (code t { env with return_continuation = cont; return_ty = ty } body)
+  in
   let body, (recursive : Recursive.t) =
     match recursive_group with
     | None -> body, Non_recursive

@@ -69,8 +69,10 @@ What is not supported at all (the elaborator, C code written against
 - **Erased values.** An erased value is a function that returns itself
   when applied; in Lean it is the boxed number zero, and applying it
   returns it. OxCaml callers pass `()`.
-- **Closed terms.** Lean computes a constant subterm once, at
-  initialisation. Here it is computed at each use. Only cost differs.
+- **Closed terms.** A constant subterm is computed when it is first used
+  and then kept, as in Lean. If several tasks first use one at the same
+  time, each may compute it, and all then use the value of the first to
+  finish; Lean makes the others wait. Only cost differs.
 - **Object layout.** Block tags number the constructors that have fields
   only, as OxCaml's do, and scalar fields are laid out as OxCaml lays them
   out. Only foreign code can tell.

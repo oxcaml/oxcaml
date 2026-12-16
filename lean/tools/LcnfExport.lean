@@ -30,8 +30,9 @@ Dumps the code of a Lean module, and everything it depends on, as
 s-expressions for [ocamlopt] to translate into Flambda 2.
 
 The code is taken from the end of the mono phase of the Lean compiler (so
-after lambda lifting) and then put through Lean's own [toImpure] and
-[explicitBoxing] passes, so that constructor layouts and boxing are decided
+after lambda lifting) and then put through Lean's own [extractClosed],
+[toImpure] and [explicitBoxing] passes, so that closed terms are moved out of
+the declarations that use them, and constructor layouts and boxing are decided,
 by Lean; no reference counting has been inserted at that point.
 
 The file ends with a table of the inductive types whose constructors the code
@@ -536,14 +537,18 @@ def exportTarget? (modIdx : ModuleIdx) (imported : Std.HashSet Nat)
   return if sameTypes then some target else none
 
 /-- [target] is the Lean declaration to call, for an external function that
-stands for one (see [exportTarget?]). -/
-def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none) :
-    M String := do
+stands for one (see [exportTarget?]). [isClosed] says that the declaration is
+a closed term moved out of another declaration: a constant without effects,
+which is only computed if it is used. -/
+def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none)
+    (isClosed : Bool := false) : M String := do
   let init ← if d.params.isEmpty then initFn? d.name else pure none
   let body ←
     match init, d.value, target with
     | some f, _, _ => pure s!"(init {qname f})"
-    | none, .code c, _ => pure ((← code c).appendTo "(code\n" ++ ")")
+    | none, .code c, _ =>
+      let head := if isClosed then "(once\n" else "(code\n"
+      pure ((← code c).appendTo head ++ ")")
     | none, .extern _, some target =>
       let xs ← args (d.params.map fun p => .fvar p.fvarId)
       let result ← mkFreshFVarId
@@ -555,15 +560,36 @@ def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none) :
     ({← params d.params}) {tyStr d.type} {← declLoc d.name} \
     {inlineAttrStr d.inlineAttr?}\n{body})\n"
 
-/-- Lowers one mono declaration; may yield auxiliary declarations too. -/
-def lower (d : Decl .pure) : M (Array (Decl .impure)) := do
-  -- The declaration was loaded with the variable identifiers it was compiled
-  -- with, which the ones made by the passes below could clash with.
-  let d ← d.internalize.run (phase := .mono)
-  if let .code c := d.value then
-    collect (d.params.foldl (fun types p => types.insert p.fvarId p.type) {}) c
+/-- Lowers one mono declaration; may yield auxiliary declarations too. Also
+returns the names of the closed terms that Lean's [extractClosed] pass moved
+out of the declaration, which are among the declarations returned.
+
+The closed terms of [d] are named [d._once._closed_N]: Lean stored its own
+closed terms with the code of the mono phase, as [d._closed_N], and what is
+stored for such a name need not be the term that gets that number here. -/
+def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
+  let extract : CompilerM (Array (Decl .pure) × Decl .pure) := do
+    -- The declaration was loaded with the variable identifiers it was compiled
+    -- with, which the ones made by the passes below could clash with.
+    let d ← d.internalize
+    -- A constant is computed once in any case, when the module is
+    -- initialised: moving its closed terms out would only add work then.
+    if d.params.isEmpty then return (#[], d)
+    -- Lean leaves in place the calls of functions defined together with [d],
+    -- of which only [d] is known here. A call of another one is moved out,
+    -- which changes nothing but when it is computed.
+    let context := { baseName := d.name ++ `_once, sccDecls := #[d] }
+    let (d, state) ← (ExtractClosed.visitDecl d).run context |>.run {}
+    -- As [Decl.extractClosed] does.
+    let d ← if state.decls.isEmpty then pure d else d.elimDeadVars
+    return (state.decls, d)
+  let (closed, d) ← extract.run (phase := .mono)
+  for d in closed.push d do
+    if let .code c := d.value then
+      collect (d.params.foldl (fun types p => types.insert p.fvarId p.type) {})
+        c
   let act : CompilerM (Array (Decl .impure)) := do
-    let ds ← withPhase .mono (toImpure.run #[d])
+    let ds ← withPhase .mono (toImpure.run (closed.push d))
     -- Callers decide whether to use the [_boxed] version of a declaration from
     -- its stored signature, which records borrowed parameters; make the
     -- declaration agree, so that the same boxed versions get generated here.
@@ -578,7 +604,8 @@ def lower (d : Decl .pure) : M (Array (Decl .impure)) := do
         else pure d
       | none => pure d
     withPhase .impure (explicitBoxing.run ds)
-  act.run (phase := .mono)
+  let ds ← act.run (phase := .mono)
+  return (ds, closed.foldl (fun names d => names.insert d.name) {})
 
 /-- The declaration that a [_boxed] version is of, or the declaration. -/
 def baseName (n : Name) : Name :=
@@ -622,14 +649,23 @@ def importDecl (n : Name) (unit : String) : M (Option String) := do
     (noloc) default\n(import {quote unit}))\n"
 
 /-- Whether a declaration is a closed term that Lean's [extractClosed] pass
-moved out of a declaration, into a constant computed when it is first used.
-Lean stores these with the code of the mono phase, but the code stored for the
-declaration they come from is from before that pass, so nothing refers to
-them. -/
+moved out of a declaration when the module was compiled, into a constant
+computed when it is first used. Lean stores these with the code of the mono
+phase, but the code stored for the declaration they come from is from before
+that pass, so nothing refers to them: they are not exported, and [lower] runs
+the pass again. -/
 def isClosedTerm (n : Name) : Bool :=
   match n with
   | .str _ s =>
     s.startsWith "_closed_" && (s.drop 8).all Char.isDigit && s.length > 8
+  | _ => false
+
+/-- Whether a declaration is one that Lean's [explicitBoxing] pass made to hold
+a constant scalar in a box: like a closed term, it has no effects and is only
+computed if it is used. -/
+def isBoxedConstant (n : Name) : Bool :=
+  match n with
+  | .str _ s => s.startsWith "_boxed_const_"
   | _ => false
 
 /-- Exports one module. Returns the modules that its unit depends on: first
@@ -640,6 +676,8 @@ def exportModule (modName : Name) (out : System.FilePath) :
   -- Auxiliary declarations made while lowering are shared by content; those
   -- made for another module are not available to this one.
   modifyEnv fun env => auxDeclCacheExt.toEnvExtension.setState env ([], {})
+  -- Likewise for closed terms, which are shared by content too.
+  modifyEnv fun env => closedTermCacheExt.setState env {}
   let env ← getEnv
   let some modIdx := env.getModuleIdx? modName
     | throwError "module {modName} is not loaded"
@@ -647,7 +685,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let types : NameMap Root :=
     roots.foldl (fun m root => m.insert root.decl root) {}
   let h ← IO.FS.Handle.mk out .write
-  h.putStrLn s!"(lcnf 6 {display modName})"
+  h.putStrLn s!"(lcnf 7 {display modName})"
   let initialisers ← initialisers modIdx
   let actions := initialisers.filterMap fun (n, isAction) =>
     if isAction then some n else none
@@ -679,7 +717,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
     done := done.insert n
     match ← getMonoDecl? n with
     | some d =>
-      let (ds, state) ← (lower d).run { inductives }
+      let ((ds, closed), state) ← (lower d).run { inductives }
       let mut state := state
       for d' in ds do
         let mut target := none
@@ -688,7 +726,9 @@ def exportModule (modName : Name) (out : System.FilePath) :
           imported := some closure
           target ← exportTarget? modIdx closure d'
         let root := types.get? d'.name
-        let (s, state') ← (decl root.isSome d' target).run state
+        let (s, state') ←
+          (decl root.isSome d' target
+            (closed.contains d'.name || isBoxedConstant d'.name)).run state
         state := state'
         done := done.insert d'.name
         h.putStr s

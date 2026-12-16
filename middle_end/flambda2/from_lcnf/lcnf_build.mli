@@ -116,6 +116,19 @@ val block_load :
   Simple.t ->
   Flambda_primitive.t
 
+(** Loads an element of a unit's array of closed terms. *)
+val cell_load : Lcnf_globals.t -> index:int -> Simple.t -> Flambda_primitive.t
+
+(** Sets an element of a unit's array of closed terms, atomically, if it is
+    [unset]. *)
+val cell_store_if_unset :
+  Lcnf_globals.t ->
+  index:int ->
+  Simple.t ->
+  unset:Simple.t ->
+  Simple.t ->
+  Flambda_primitive.t
+
 (** Loads an unboxed field of a constructor, which must have some. *)
 val unboxed_load :
   Lcnf_globals.t ->

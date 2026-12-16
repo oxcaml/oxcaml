@@ -185,6 +185,24 @@ let block_load t ?(ctor : Lcnf_ctor.t option) ~field block : P.t =
   Unary
     (Block_load { kind; mut = Immutable; field = G.target_int t field }, block)
 
+let cell_access : P.Block_access_kind.t =
+  Values { tag = Unknown; size = Unknown; field_kind = Any_value }
+
+let cell_load (t : G.t) ~index cells : P.t =
+  Unary
+    ( Block_load
+        { kind = cell_access; mut = Mutable; field = G.target_int t index },
+      cells )
+
+let cell_store_if_unset (t : G.t) ~index cells ~unset value : P.t =
+  Quaternary
+    ( Atomic_compare_and_set
+        (Field_index, Any_value, Alloc_mode.For_assignments.heap),
+      cells,
+      G.tagged_int t index,
+      unset,
+      value )
+
 let unboxed_load t (ctor : Lcnf_ctor.t) ~field ~(ty : L.ty) block : P.t option =
   Option.map
     (fun shape : P.t ->

@@ -49,5 +49,13 @@ val constant_symbol : Compilation_unit.t -> string -> Symbol.t
 (** The symbol of the closure that stands for erased values in a unit. *)
 val erased_symbol : Compilation_unit.t -> Symbol.t
 
+(** The symbol of the block that holds the array of the closed terms of a unit
+    that are computed when first used. *)
+val cells_symbol : Compilation_unit.t -> Symbol.t
+
+(** The symbol of the block that stands, in that array, for a closed term that
+    has not been computed. *)
+val unset_symbol : Compilation_unit.t -> Symbol.t
+
 (** The symbol of the string literal of a unit with the given number. *)
 val string_symbol : Compilation_unit.t -> int -> Symbol.t

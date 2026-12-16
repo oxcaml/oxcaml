@@ -52,7 +52,7 @@ let rec code_dependencies (c : L.code) acc =
 
 let dependencies (decl : L.decl) =
   match decl.body with
-  | Code c -> code_dependencies c []
+  | Code c | Once c -> code_dependencies c []
   | Init action -> [action]
   | Import _ | Extern _ | Extern_unsupported _ -> []
 

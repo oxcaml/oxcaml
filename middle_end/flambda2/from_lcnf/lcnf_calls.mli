@@ -44,6 +44,16 @@ type application =
       { symbol : Symbol.t;
         ty : Lcnf.ty
       }  (** The constant is held, boxed if it is a scalar, by the symbol. *)
+  | Inline_value of Lcnf.value
+      (** A closed term that is this value, which refers to no variable. *)
+  | Force_constant of
+      { index : int;
+        force : call;
+        ty : Lcnf.ty
+      }
+      (** A closed term that is computed when first used: it is kept, boxed if
+          it is a scalar, at [index] in the unit's array of such constants, and
+          computed by [force] if it is not there. *)
   | Failing_application of string
       (** A call that fails when it is run, with a message starting with this.
       *)
@@ -61,6 +71,20 @@ val partial_application :
     such calls only pass and return boxed values. *)
 val closure_application :
   Lcnf_globals.t -> Lcnf_env.t -> Lcnf.var -> Lcnf.arg list -> application
+
+(** A call of a C function of OxCaml's runtime that takes and returns values. *)
+val runtime_c_call : string -> Simple.t list -> call
+
+(** Binds the value of a [Force_constant], as it is kept: see
+    {!Lcnf_names.cells_symbol}. *)
+val bind_forced :
+  Lcnf_globals.t ->
+  Lcnf_env.t ->
+  string ->
+  index:int ->
+  call ->
+  body:(Simple.t -> RE.t) ->
+  RE.t
 
 (** A call of a function that every version of the runtime has, which takes and
     returns values. *)

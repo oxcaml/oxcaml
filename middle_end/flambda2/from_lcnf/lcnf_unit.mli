@@ -44,10 +44,12 @@ type t =
   }
 
 (** [function_code] gives the code of a function: if it is defined recursively,
-    [recursive_group] names the functions being defined with it. [code]
-    translates the code that computes a constant. [erased_code] gives the code
-    of the closure that stands for erased values. This is called once, after
-    which the functions below say what the translation came across. *)
+    [recursive_group] names the functions being defined with it; with [finish],
+    the body computes a value of the given type, which that function turns into
+    code returning the function's result. [code] translates the code that
+    computes a constant. [erased_code] gives the code of the closure that stands
+    for erased values. This is called once, after which the functions below say
+    what the translation came across. *)
 val create :
   Lcnf_globals.t ->
   Lcnf_env.t ->
@@ -56,6 +58,7 @@ val create :
   return_continuation:Continuation.t ->
   function_code:
     (recursive_group:string list option ->
+    finish:(Lcnf.ty * (Lcnf_env.t -> Simple.t -> RE.t)) option ->
     Lcnf.decl ->
     Code_id.t ->
     Lcnf.code ->
