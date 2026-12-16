@@ -1380,9 +1380,7 @@ let lean_array_pop (a : 'a lean_array) : 'a lean_array =
 let lean_array_swap (a : 'a lean_array) i j : 'a lean_array =
   let i = index i and j = index j and n = Lean_array.size a in
   if i < n && j < n
-  then
-    let x = Lean_array.get a i and y = Lean_array.get a j in
-    Lean_array.set (Lean_array.set a i y) j x
+  then Lean_array.swap a i j
   else a
 
 let lean_array_fswap a i j = lean_array_swap a i j

@@ -1,3 +1,4 @@
+runtime/lean_array.ml
 runtime/lean_array.mli
 runtime/lean_expr.ml
 runtime/lean_expr.mli

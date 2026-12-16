@@ -52,6 +52,9 @@ val get : t -> int -> Obj.t
 (** The index must be less than the size: it is not checked. *)
 val set : t -> int -> Obj.t -> t
 
+(** The indices must be less than the size: it is not checked. *)
+val swap : t -> int -> int -> t
+
 val push : t -> Obj.t -> t
 
 (** The array must not be empty: it is not checked. *)
