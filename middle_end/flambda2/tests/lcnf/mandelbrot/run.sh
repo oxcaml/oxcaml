@@ -27,7 +27,7 @@
 # DEALINGS IN THE SOFTWARE.
 
 # Compiles Mandel.lean with OxCaml, links it with an OxCaml client that
-# writes PNG files, and renders the Mandelbrot set.
+# writes PNG files, and renders two views of the Mandelbrot set.
 #
 # Usage: run.sh [WORK_DIR [WIDTH HEIGHT]]
 #
@@ -35,7 +35,7 @@
 # -I +lean_runtime), LEAN (default: lean) and LEAN_TEST_LIBS (default:
 # none).
 #
-# The picture is left in WORK_DIR/mandel.png.
+# The pictures are left in WORK_DIR: mandel.png and mandel_zoom.png.
 
 set -eu -o pipefail
 
@@ -51,4 +51,4 @@ mkdir -p "$work"
 cp "$here/Mandel.lean" "$here/main.ml" "$work"
 cd "$work"
 $ocamlopt -O3 -lean "$lean" -o mandel.exe $libs Mandel.lean main.ml
-./mandel.exe "$work/mandel.png" "$width" "$height"
+./mandel.exe . "$width" "$height"

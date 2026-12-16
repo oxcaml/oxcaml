@@ -100,26 +100,36 @@ let write_png file ~width ~height rgb =
       chunk out "IDAT" (zlib_stored raw);
       chunk out "IEND" Bytes.empty)
 
+let render name file ~width ~height compute =
+  let start = Unix.gettimeofday () in
+  let pixels = compute () in
+  let seconds = Unix.gettimeofday () -. start in
+  let rgb = Lean_types.Byte_array.to_bytes pixels in
+  if Bytes.length rgb <> 3 * width * height
+  then failwith "Mandel: wrong number of bytes";
+  write_png file ~width ~height rgb;
+  Printf.printf "%s: computed in %.2fs, %s written\n%!" name seconds file
+
+(* Usage: mandel.exe [DIRECTORY [WIDTH HEIGHT [SAMPLES [BANDS]]]] *)
 let () =
   Lean_types.Program.start ();
   let argument n default =
     if Array.length Sys.argv > n then int_of_string Sys.argv.(n) else default
   in
+  let directory = if Array.length Sys.argv > 1 then Sys.argv.(1) else "." in
   let width = argument 2 1200 in
   let height = argument 3 800 in
-  let max_iter = argument 4 2000 in
-  let samples = argument 5 2 in
-  let bands = argument 6 32 in
+  let samples = argument 4 2 in
+  let bands = argument 5 32 in
   let nat = Lean_types.Nat.of_int in
-  let start = Unix.gettimeofday () in
-  let pixels =
-    Mandel.mandel_render (nat width) (nat height) (nat max_iter) (nat samples)
-      (nat bands)
+  let view compute max_iter () =
+    compute (nat width) (nat height) (nat max_iter) (nat samples) (nat bands)
   in
-  let computed = Unix.gettimeofday () in
-  let rgb = Lean_types.Byte_array.to_bytes pixels in
-  assert (Bytes.length rgb = 3 * width * height);
-  let file = if Array.length Sys.argv > 1 then Sys.argv.(1) else "mandel.png" in
-  write_png file ~width ~height rgb;
-  Printf.printf "%dx%d, %d samples per pixel: computed in %.2fs, %s written\n"
-    width height (samples * samples) (computed -. start) file
+  render "whole set"
+    (Filename.concat directory "mandel.png")
+    ~width ~height
+    (view Mandel.mandel_render 2000);
+  render "zoom"
+    (Filename.concat directory "mandel_zoom.png")
+    ~width ~height
+    (view Mandel.mandel_render_zoom 20000)

@@ -27,8 +27,9 @@
 -/
 
 /-! The Mandelbrot set, computed in parallel and coloured by the histogram of
-the smooth escape count. `render` gives the pixels as bytes, three per pixel,
-row by row; assembling an image file is left to the caller. -/
+the smooth escape count. `render` and `renderZoom` give the pixels as bytes,
+three per pixel, row by row; assembling an image file is left to the caller.
+-/
 
 namespace Mandel
 
@@ -43,27 +44,29 @@ structure View where
   spanX : Float
   samples : Nat
 
+/-- Iterates `z := z * z + c` from `x + i y` at most `fuel` more times. This
+is written as a recursive function of floats, and not as a loop with mutable
+variables, so that no float is boxed. -/
+def iterate (cx cy bailout : Float) (maxIter : Nat) :
+    Nat → Float → Float → Float
+  | 0, _, _ => -1.0
+  | fuel + 1, x, y =>
+    let x2 := x * x
+    let y2 := y * y
+    if x2 + y2 > bailout then
+      (maxIter - fuel).toFloat - Float.log2 (0.5 * Float.log (x2 + y2))
+    else iterate cx cy bailout maxIter fuel (x2 - y2 + cx) ((x + x) * y + cy)
+
 /-- The smooth escape count of the point `cx + i cy`: the number of
 iterations, made continuous by how far the point had escaped. A point that
 does not escape gives `-1`. -/
-def escape (cx cy : Float) (maxIter : Nat) : Float := Id.run do
+def escape (cx cy : Float) (maxIter : Nat) : Float :=
   -- Points of the main cardioid and of the largest disc never escape.
   let x' := cx - 0.25
   let q := x' * x' + cy * cy
-  if q * (q + x') <= 0.25 * cy * cy then return -1.0
-  if (cx + 1.0) * (cx + 1.0) + cy * cy <= 0.0625 then return -1.0
-  let mut x := 0.0
-  let mut y := 0.0
-  let mut i := 0
-  while i < maxIter do
-    let x2 := x * x
-    let y2 := y * y
-    if x2 + y2 > 65536.0 then
-      return i.toFloat + 1.0 - Float.log2 (0.5 * Float.log (x2 + y2))
-    y := 2.0 * x * y + cy
-    x := x2 - y2 + cx
-    i := i + 1
-  return -1.0
+  if q * (q + x') <= 0.25 * cy * cy then -1.0
+  else if (cx + 1.0) * (cx + 1.0) + cy * cy <= 0.0625 then -1.0
+  else iterate cx cy 65536.0 maxIter maxIter 0.0 0.0
 
 /-- The escape counts of one row of sample points. -/
 def sampleRow (v : View) (row : Nat) : FloatArray := Id.run do
@@ -126,32 +129,54 @@ def rank (v : View) (before : Array Nat) (total : Nat) (count : Float) :
   let high := (before[bin + 1]!).toFloat
   (low + within * (high - low)) / (max total 1).toFloat
 
-/-- The control points of the gradient, which is cyclic: indigo, violet,
-blue, sea green, a pale mint and a deep green. -/
-def gradient : Array (Float × Float × Float × Float) :=
-  #[(0.0, 18.0, 8.0, 58.0), (0.2, 112.0, 48.0, 190.0),
-    (0.4, 52.0, 108.0, 232.0), (0.58, 38.0, 198.0, 168.0),
-    (0.75, 214.0, 250.0, 222.0), (0.88, 18.0, 104.0, 72.0),
-    (1.0, 18.0, 8.0, 58.0)]
+/-- A colour, or a sum of colours. The fields are floats, which a structure
+holds unboxed. -/
+structure Colour where
+  r : Float
+  g : Float
+  b : Float
 
-/-- The colour at a position around the gradient, eased between its control
-points so that it has no visible corners. -/
-def colour (position : Float) : Float × Float × Float := Id.run do
-  let p := position - position.floor
-  for i in [0 : gradient.size - 1] do
-    let (p0, r0, g0, b0) := gradient[i]!
-    let (p1, r1, g1, b1) := gradient[i + 1]!
-    if p <= p1 then
-      let t := (p - p0) / (p1 - p0)
+def Colour.black : Colour := ⟨0.0, 0.0, 0.0⟩
+
+def Colour.add (c d : Colour) : Colour := ⟨c.r + d.r, c.g + d.g, c.b + d.b⟩
+
+/-- A control point of the gradient. -/
+structure Stop where
+  position : Float
+  colour : Colour
+
+/-- The gradient, which is cyclic: indigo, violet, blue, sea green, a pale
+mint and a deep green. -/
+def gradient : Array Stop :=
+  #[⟨0.0, ⟨18.0, 8.0, 58.0⟩⟩, ⟨0.2, ⟨112.0, 48.0, 190.0⟩⟩,
+    ⟨0.4, ⟨52.0, 108.0, 232.0⟩⟩, ⟨0.58, ⟨38.0, 198.0, 168.0⟩⟩,
+    ⟨0.75, ⟨214.0, 250.0, 222.0⟩⟩, ⟨0.88, ⟨18.0, 104.0, 72.0⟩⟩,
+    ⟨1.0, ⟨18.0, 8.0, 58.0⟩⟩]
+
+/-- The colour at `p`, between zero and one, looking from stop `i` on. It is
+eased between the two stops around it so that it has no visible corners. -/
+def colourFrom (p : Float) (i : Nat) : Colour :=
+  if h : i + 1 < gradient.size then
+    let low := gradient[i]
+    let high := gradient[i + 1]
+    if p <= high.position then
+      let t := (p - low.position) / (high.position - low.position)
       let s := t * t * (3.0 - 2.0 * t)
-      return (r0 + s * (r1 - r0), g0 + s * (g1 - g0), b0 + s * (b1 - b0))
-  return (0.0, 0.0, 0.0)
+      ⟨low.colour.r + s * (high.colour.r - low.colour.r),
+       low.colour.g + s * (high.colour.g - low.colour.g),
+       low.colour.b + s * (high.colour.b - low.colour.b)⟩
+    else colourFrom p (i + 1)
+  else Colour.black
+
+/-- The colour at a position around the gradient. -/
+def colour (position : Float) : Colour :=
+  colourFrom (position - position.floor) 0
 
 /-- The colour of a sample: black inside the set; outside, the gradient is
 gone round `cycles` times from the earliest escape to the latest. -/
 def sampleColour (v : View) (before : Array Nat) (total : Nat)
-    (cycles : Float) (count : Float) : Float × Float × Float :=
-  if count < 0.0 then (0.0, 0.0, 0.0)
+    (cycles : Float) (count : Float) : Colour :=
+  if count < 0.0 then Colour.black
   else colour (cycles * rank v before total count)
 
 def toByte (x : Float) : UInt8 := (min (max x 0.0) 255.0).round.toUInt8
@@ -163,19 +188,13 @@ def pixelRow (v : View) (rows : Array FloatArray) (before : Array Nat)
   let scale := 1.0 / (n * n).toFloat
   let mut out := ByteArray.emptyWithCapacity (3 * v.width)
   for x in [0:v.width] do
-    let mut r := 0.0
-    let mut g := 0.0
-    let mut b := 0.0
+    let mut sum := Colour.black
     for dy in [0:n] do
       let row := rows[y * n + dy]!
       for dx in [0:n] do
-        let (r', g', b') :=
-          sampleColour v before total cycles row[x * n + dx]!
-        r := r + r'
-        g := g + g'
-        b := b + b'
-    out := ((out.push (toByte (r * scale))).push (toByte (g * scale))).push
-      (toByte (b * scale))
+        sum := sum.add (sampleColour v before total cycles row[x * n + dx]!)
+    out := ((out.push (toByte (sum.r * scale))).push
+      (toByte (sum.g * scale))).push (toByte (sum.b * scale))
   return out
 
 /-- The picture, as `3 * width * height` bytes. The samples are computed by
@@ -194,5 +213,12 @@ def render (width height maxIter samples bands : Nat) : ByteArray :=
   renderView
     { width, height, maxIter, samples, centreX := -0.75, centreY := 0.0,
       spanX := 3.6 } bands 1.75
+
+/-- A view into the valley between the main cardioid and the disc to its
+left, about seventy thousand times closer, where the spirals are. -/
+def renderZoom (width height maxIter samples bands : Nat) : ByteArray :=
+  renderView
+    { width, height, maxIter, samples, centreX := -0.743643887037151,
+      centreY := 0.131825904205330, spanX := 0.000051 } bands 5.0
 
 end Mandel
