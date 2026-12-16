@@ -350,6 +350,33 @@ let entry_point unit { arguments; exit_code } =
     "    exit 1";
   ]
 
+let check_link_flags ~linking =
+  match !Oxcaml_flags.lean_task_fibers with
+  | Some (_ : bool) when not linking ->
+      fatal
+        "-lean-task-fibers and -no-lean-task-fibers only apply when a program \
+         is linked"
+  | Some _ | None -> ()
+
+(* The stack of a fiber, in words: that of the main stack unless the limit
+   on stack size was raised. *)
+let task_fiber_stack = "Xfiber_stack_size=1M"
+
+let set_task_fibers () =
+  match !Oxcaml_flags.lean_task_fibers with
+  | Some false -> ()
+  | Some true | None ->
+      let given = !Clflags.ocamlrunparam in
+      let is_set =
+        List.exists
+          (String.starts_with ~prefix:"Xfiber_stack_size=")
+          (String.split_on_char ',' given)
+      in
+      if not is_set then
+        Clflags.ocamlrunparam :=
+          if String.equal given "" then task_fiber_stack
+          else given ^ "," ^ task_fiber_stack
+
 let link_inputs ~implementation ~obj_ext ~lib_ext objects =
   let dir = !Oxcaml_flags.lean_dir in
   let units = List.filter_map (lean_unit ~dir ~obj_ext) objects in
@@ -357,6 +384,7 @@ let link_inputs ~implementation ~obj_ext ~lib_ext objects =
   | [] -> objects
   | _ :: _ ->
       List.iter add_include_directory [ dir; "+unix"; "+lean_runtime" ];
+      set_task_fibers ();
       let given library =
         List.exists
           (fun file ->

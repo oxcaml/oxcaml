@@ -353,6 +353,19 @@ let mk_no_lean_stub_missing_externs f =
     " When compiling Lean code, call an extern that the OxCaml Lean runtime \
      does not implement as a C function (default)" )
 
+let mk_lean_task_fibers f =
+  ( "-lean-task-fibers",
+    Arg.Unit f,
+    " When linking a program that has Lean code, give fibers a stack as large \
+     as the main one, so that the Lean runtime runs each task in a fiber and a \
+     task that waits does not keep a domain (default)" )
+
+let mk_no_lean_task_fibers f =
+  ( "-no-lean-task-fibers",
+    Arg.Unit f,
+    " When linking a program that has Lean code, leave the size of fiber \
+     stacks alone: the Lean runtime then runs tasks on the stacks of domains" )
+
 let mk_lean f =
   ( "-lean",
     Arg.String f,
@@ -1631,6 +1644,8 @@ module type Oxcaml_options = sig
   val no_align_loops : unit -> unit
   val lean_stub_missing_externs : unit -> unit
   val no_lean_stub_missing_externs : unit -> unit
+  val lean_task_fibers : unit -> unit
+  val no_lean_task_fibers : unit -> unit
   val lean : string -> unit
   val leanopt : string -> unit
   val lean_dir : string -> unit
@@ -1866,6 +1881,8 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_no_align_loops F.no_align_loops;
       mk_lean_stub_missing_externs F.lean_stub_missing_externs;
       mk_no_lean_stub_missing_externs F.no_lean_stub_missing_externs;
+      mk_lean_task_fibers F.lean_task_fibers;
+      mk_no_lean_task_fibers F.no_lean_task_fibers;
       mk_lean F.lean;
       mk_leanopt F.leanopt;
       mk_lean_dir F.lean_dir;
@@ -2272,6 +2289,8 @@ module Oxcaml_options_impl = struct
   let no_lean_stub_missing_externs =
     clear' Oxcaml_flags.lean_stub_missing_externs
 
+  let lean_task_fibers () = Oxcaml_flags.lean_task_fibers := Some true
+  let no_lean_task_fibers () = Oxcaml_flags.lean_task_fibers := Some false
   let lean command = Oxcaml_flags.lean_executable := command
 
   let leanopt option =

@@ -48,6 +48,10 @@ val compile :
     its unit. [interface] and [implementation] compile one generated file;
     [create_archive objects target] makes a library. *)
 
+val check_link_flags : linking:bool -> unit
+(** Fails if an option that only applies when a program is linked was given and
+    nothing is being linked. *)
+
 val link_inputs :
   implementation:(source_file:string -> output_prefix:string -> unit) ->
   obj_ext:string ->

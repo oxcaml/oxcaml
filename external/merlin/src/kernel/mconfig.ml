@@ -914,7 +914,9 @@ let ocaml_ignored_flags =
     "-link-jsir";
     "-jsir-inlined-frames";
     "-lean-stub-missing-externs";
-    "-no-lean-stub-missing-externs"
+    "-no-lean-stub-missing-externs";
+    "-lean-task-fibers";
+    "-no-lean-task-fibers"
   ]
 
 let ocaml_ignored_parametrized_flags =

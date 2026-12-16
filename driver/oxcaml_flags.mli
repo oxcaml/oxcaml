@@ -76,6 +76,7 @@ val cfg_copy_propagation : bool ref
 val reorder_blocks_random : int option ref
 val align_loops : bool ref
 val lean_stub_missing_externs : bool ref
+val lean_task_fibers : bool option ref
 val lean_executable : string ref
 val lean_options : string list ref
 val lean_dir : string ref

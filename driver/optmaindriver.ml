@@ -156,6 +156,11 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
           (String.concat "|"
              (P.available_pass_names ~filter:(fun _ -> true) ~native:true))
     end;
+    Lean_frontend.check_link_flags
+      ~linking:
+        (not
+           (!make_archive || !make_package || !instantiate || !functorize
+           || !shared || !Compenv.stop_early));
     if !make_archive then begin
       Compmisc.init_path ();
       let target = Compenv.extract_output !output_name in

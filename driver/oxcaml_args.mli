@@ -92,6 +92,8 @@ module type Oxcaml_options = sig
   val no_align_loops : unit -> unit
   val lean_stub_missing_externs : unit -> unit
   val no_lean_stub_missing_externs : unit -> unit
+  val lean_task_fibers : unit -> unit
+  val no_lean_task_fibers : unit -> unit
   val lean : string -> unit
   val leanopt : string -> unit
   val lean_dir : string -> unit
