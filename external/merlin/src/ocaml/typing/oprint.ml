@@ -1216,6 +1216,7 @@ let _ = out_module_type := print_out_module_type
 let _ = out_signature := print_out_signature
 let _ = out_sig_item := print_out_sig_item
 let _ = out_type_extension := print_out_type_extension
+let out_spec = ref print_out_spec
 
 (* Phrases *)
 
