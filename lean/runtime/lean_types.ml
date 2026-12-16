@@ -83,11 +83,37 @@ module Array = struct
 end
 
 module Byte_array = struct
-  type t = Lean_sarray.Byte_array.t
+  module B = Lean_sarray.Byte_array
+
+  type t = B.t
+
+  let length = Lean_sarray.size
+
+  let get t i =
+    if i < 0 || i >= length t
+    then invalid_arg "Lean_types.Byte_array.get"
+    else B.get t i
+
+  let to_bytes t = Bytes.sub (B.buffer t) 0 (length t)
+
+  let of_bytes bytes = B.of_buffer (Bytes.copy bytes)
 end
 
 module Float_array = struct
-  type t = Lean_sarray.Float_array.t
+  module F = Lean_sarray.Float_array
+
+  type t = F.t
+
+  let length = Lean_sarray.size
+
+  let get t i =
+    if i < 0 || i >= length t
+    then invalid_arg "Lean_types.Float_array.get"
+    else F.get t i
+
+  let to_floatarray t = Float.Array.sub (F.buffer t) 0 (length t)
+
+  let of_floatarray floats = F.of_buffer (Float.Array.copy floats)
 end
 
 module Thunk = struct

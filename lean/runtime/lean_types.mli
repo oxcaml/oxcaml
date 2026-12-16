@@ -90,10 +90,32 @@ end
 
 module Byte_array : sig
   type t
+
+  val length : t -> int
+
+  (** Raises [Invalid_argument] if the index is out of bounds. *)
+  val get : t -> int -> char
+
+  (** A copy of the bytes of the array. *)
+  val to_bytes : t -> bytes
+
+  (** An array holding a copy of the bytes. *)
+  val of_bytes : bytes -> t
 end
 
 module Float_array : sig
   type t
+
+  val length : t -> int
+
+  (** Raises [Invalid_argument] if the index is out of bounds. *)
+  val get : t -> int -> float
+
+  (** A copy of the elements of the array. *)
+  val to_floatarray : t -> floatarray
+
+  (** An array holding a copy of the elements. *)
+  val of_floatarray : floatarray -> t
 end
 
 module Thunk : sig
