@@ -35,6 +35,8 @@ let srcdir_path p =
 
 let stdlib = srcdir_path ["stdlib"]
 
+let stdlib_cmi_only = srcdir_path ["stdlib.cmi-only"]
+
 let libunix = srcdir_path ["otherlibs"; "unix"]
 
 let toplevel = srcdir_path ["toplevel"]

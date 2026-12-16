@@ -240,7 +240,18 @@ let ocaml_dependency_paths : (string * string * Sexp.t list option) list=
               A "%{project_root}/stdlib/build/\
                  {*.{cmi,cmx,cmo},stdlib.{cma,cmxa,a},\
                   std_exit.{cmo,cmx,o},runtime-launch-info}"]]);
+    "stdlib.cmi-only", "stdlib/build",
+    Some ([S [A "glob_files";
+              A "%{project_root}/stdlib/build/*.cmi"]]);
     "tools/ocamlfilt", "tools/ocamlfilt.exe", None;
+    "testsuite/tools/oxpect", "oxcaml/testsuite/tools/oxpect.exe",
+    Some ([A "%{project_root}/main_native.exe";
+           A "%{project_root}/oxcaml/testsuite/tools/oxpect.exe";
+           S [A "glob_files";
+              A "%{project_root}/stdlib/build/libasmrun{,d}.a"]]);
+    "testsuite/tools/oxpect.type", "oxcaml/testsuite/tools/oxpect.exe",
+    Some ([A "%{project_root}/main_native.exe";
+           A "%{project_root}/oxcaml/testsuite/tools/oxpect.exe"]);
   ]
 
 let ocaml_dependency_table =

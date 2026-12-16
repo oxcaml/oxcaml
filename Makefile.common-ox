@@ -128,6 +128,7 @@ compiler: boot-compiler
           tools/regalloc/regalloc.exe \
           oxcaml/testsuite/tools/expect.exe \
           oxcaml/testsuite/tools/expectnat.exe \
+          oxcaml/testsuite/tools/oxpect.exe \
           oxcaml/testsuite/tools/codegen_main.exe \
           oxcaml/testsuite/tools/asmgen_$(ARCH).o \
           testsuite/lib/lib.cm{,x}a \
@@ -145,6 +146,7 @@ minimize-failure: boot-minimizer boot-compiler
           tools/regalloc/regalloc.exe \
           oxcaml/testsuite/tools/expect.exe \
           oxcaml/testsuite/tools/expectnat.exe \
+          oxcaml/testsuite/tools/oxpect.exe \
           oxcaml/testsuite/tools/codegen_main.exe \
           oxcaml/testsuite/tools/asmgen_$(ARCH).o \
           testsuite/lib/lib.cm{,x}a \
@@ -385,6 +387,10 @@ endif
 	chmod 755 _runtest/testsuite/tools/fexprformat
 	cp $(main_build)/oxcaml/testsuite/tools/expectnat.exe _runtest/testsuite/tools/expectnat
 	chmod 755 _runtest/testsuite/tools/expectnat
+	cp $(main_build)/oxcaml/testsuite/tools/oxpect.exe _runtest/testsuite/tools/oxpect
+	chmod 755 _runtest/testsuite/tools/oxpect
+	cp $(main_build)/oxcaml/testsuite/tools/oxpect.exe _runtest/testsuite/tools/oxpect.type
+	chmod 755 _runtest/testsuite/tools/oxpect.type
 	cp $(main_build)/oxcaml/testsuite/tools/codegen_main.exe \
           _runtest/testsuite/tools/codegen
 	chmod 755 _runtest/testsuite/tools/codegen
@@ -415,6 +421,7 @@ endif
          touch ocamlc.opt ocamlopt.opt; \
 	 done; \
 	 ln -s _install/lib/ocaml stdlib; \
+	 ln -s _install/lib/ocaml stdlib.cmi-only; \
 	 mkdir runtime; \
 	 for f in ocamlrun* stdlib/caml stdlib/stublibs/* runtime/caml/threads.h; do \
 	   ln -s ../$$f runtime/`basename $$f`; \

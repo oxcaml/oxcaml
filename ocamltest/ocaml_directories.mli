@@ -21,6 +21,8 @@ val srcdir_path : string list -> string
 
 val stdlib : string
 
+val stdlib_cmi_only : string
+
 val libunix : string
 
 val toplevel : string

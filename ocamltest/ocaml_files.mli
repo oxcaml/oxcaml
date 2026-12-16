@@ -63,6 +63,9 @@ val expect : string
 
 val expectnat : string
 
+val oxpect_type : string
+val oxpect : string
+
 val ocamllex : string
 
 val ocamlyacc : string

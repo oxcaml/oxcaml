@@ -42,6 +42,33 @@ faithfully pick up changes you've made to test files.
     $ make test-one-no-rebuild TEST=typing-local/local.ml
     $ make promote-one-no-rebuild DIR=typing-local
 
+### oxpect tests
+
+An oxpect test starts with
+
+    (* TEST
+     oxpect;
+    *)
+
+or
+    (* TEST
+     oxpect.type;
+    *)
+
+and each top-level item may be followed by expectations, which oxpect fills
+in:
+
+  - [%%expect.source]: the source code (as printed by Pprintast)
+  - [%%expect.error] and [%%expect.warn]: errors and warnings
+  - [%%expect.type]: the inferred type
+  - [%%expect.lambda] and [%%expect.rawlambda]: the Lambda code
+  - [%%expect.output]: output printed by the test
+
+Oxpect tests can be run by a polling dune build using 'make testing DIR=whatever'.
+Tests that purely test typechecking behaviour can specify 'oxpect.test' instead
+of 'oxpect': these will run faster on incremental compiler changes, but e.g.
+[%%expect.output] won't work since the program is not linked and run.
+
 ## Debugging
 
 We make several custom printers available so that we can print more values in

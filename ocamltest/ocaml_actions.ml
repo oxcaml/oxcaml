@@ -983,6 +983,48 @@ let run_expectnat =
     ~does_something:true
     (run_expect_with ~backend:Native)
 
+let run_oxpect ~type_only log env =
+  let input_file = Actions_helpers.testfile env in
+  let output_file =
+    Filename.make_path
+      [ Actions_helpers.test_build_directory env;
+        Filename.make_filename input_file "corrected" ]
+  in
+  let reference =
+    Filename.make_path
+      [ Actions_helpers.test_source_directory env; input_file ]
+  in
+  let env =
+    Environments.add_bindings
+      [ Builtin_variables.stdout, output_file;
+        Builtin_variables.reference, reference;
+        Builtin_variables.output, output_file ] env
+  in
+  let cmd =
+    if type_only then
+      [Ocaml_commands.oxpect_type; Ocaml_flags.toplevel_default_alerts;
+       "-nostdlib -I " ^ Ocaml_directories.stdlib_cmi_only;
+       flags env; "-stop-after lambda"; input_file]
+    else
+      [Ocaml_commands.oxpect; Ocaml_flags.toplevel_default_alerts;
+       Ocaml_flags.stdlib; flags env; input_file]
+  in
+  Actions_helpers.run_cmd
+    ~environment:default_ocaml_env
+    ~what:"oxpect" log env
+    cmd,
+  env
+
+let run_oxpect_type =
+  native_action
+    (Actions.make ~name:"run-oxpect" ~description:"Run oxpect on the test (typing only)"
+       ~does_something:true (run_oxpect ~type_only:true))
+
+let run_oxpect =
+  native_action
+    (Actions.make ~name:"run-oxpect" ~description:"Run oxpect on the test"
+       ~does_something:true (run_oxpect ~type_only:false))
+
 let make_check_tool_output name tool = Actions.make
   ~name
   ~description:(Printf.sprintf "Check tool output (%s)" name)
@@ -1722,6 +1764,8 @@ let init () =
     run_wasm;
     run_expect;
     run_expectnat;
+    run_oxpect;
+    run_oxpect_type;
     compare_bytecode_programs;
     compare_binary_files;
     setup_ocaml_build_env;

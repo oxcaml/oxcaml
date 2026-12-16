@@ -88,6 +88,14 @@ let expectnat =
   srcdir_path ["testsuite"; "tools";
      Filename.mkexe "expectnat"]
 
+let oxpect_type =
+  srcdir_path ["testsuite"; "tools";
+     Filename.mkexe "oxpect.type"]
+
+let oxpect =
+  srcdir_path ["testsuite"; "tools";
+     Filename.mkexe "oxpect"]
+
 let ocamllex =
   srcdir_path ["lex"; Filename.mkexe "ocamllex"]
 
