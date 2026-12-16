@@ -57,6 +57,90 @@ let two_to n = R.lean_nat_pow (nat 2) (nat n)
 
 let to_bool b = R.tag b <> 0
 
+(* [Float.scaleB]: IEEE scaling, whatever the size of the exponent. *)
+
+let huge_exponents =
+  List.concat_map
+    (fun n ->
+      let n = R.lean_nat_to_int n in
+      [n; R.lean_int_neg n])
+    [nat (1 lsl 31); nat ((1 lsl 31) + 1); two_to 40; two_to 62; two_to 70]
+
+let special_floats =
+  [ 0.;
+    -0.;
+    1.5;
+    -2.;
+    Float.nan;
+    Float.infinity;
+    Float.neg_infinity;
+    Float.min_float;
+    Float.max_float;
+    4.9e-324;
+    -4.9e-324 ]
+
+(* What scaling by an exponent beyond the range of every finite number must
+   give. *)
+let scaled_far x ~up =
+  if Float.is_nan x || (Float.is_integer x && x = 0.) || Float.abs x = infinity
+  then x
+  else if up
+  then Float.copy_sign Float.infinity x
+  else Float.copy_sign 0. x
+
+let same_float a b =
+  (Float.is_nan a && Float.is_nan b)
+  || Int64.equal (Int64.bits_of_float a) (Int64.bits_of_float b)
+
+let scaleb x i = R.box_float (R.lean_float_scaleb (R.unbox_float x) i)
+
+let float32_bits (x : float) =
+  R.tag (R.lean_float32_to_bits (R.lean_float_to_float32 (R.unbox_float x)))
+
+let scaleb32 x i =
+  let x = R.lean_float_to_float32 (R.unbox_float x) in
+  R.tag (R.lean_float32_to_bits (R.lean_float32_scaleb x i))
+
+let check_scaleb () =
+  List.iter
+    (fun x ->
+      List.iter
+        (fun i ->
+          let up = not (to_bool (R.lean_int_dec_lt i (R.int_of_int 0))) in
+          let expected = scaled_far x ~up in
+          let exponent = R.lean_int_big_to_decimal i in
+          check
+            (same_float (scaleb x i) expected)
+            "scaleB %h %s = %h, expected %h" x exponent (scaleb x i) expected;
+          let expected32 =
+            float32_bits
+              (scaled_far
+                 (Int32.float_of_bits (Int32.of_int (float32_bits x)))
+                 ~up)
+          in
+          check
+            (scaleb32 x i = expected32)
+            "Float32 scaleB %h %s = %#x, expected %#x" x exponent (scaleb32 x i)
+            expected32)
+        huge_exponents)
+    special_floats;
+  (* Within range, scaling a number with few digits is an exact product. *)
+  for n = -1000 to 1000 do
+    let expected = 1.5 *. Float.pow 2. (Float.of_int n) in
+    check (same_float (scaleb 1.5 (R.int_of_int n)) expected) "scaleB 1.5 %d" n
+  done;
+  for n = -120 to 120 do
+    let expected = float32_bits (-1.5 *. Float.pow 2. (Float.of_int n)) in
+    check (scaleb32 (-1.5) (R.int_of_int n) = expected) "Float32 scaleB %d" n
+  done;
+  (* Rounding happens once, to the nearest subnormal number, ties to even. *)
+  check (same_float (scaleb 5. (R.int_of_int (-1076))) 4.9e-324) "subnormal";
+  check
+    (same_float (scaleb 3. (R.int_of_int (-1075))) (Int64.float_of_bits 2L))
+    "tie to even, upwards";
+  check (same_float (scaleb 1. (R.int_of_int (-1075))) 0.) "tie to even";
+  check (same_float (scaleb (-1.) (R.int_of_int (-1075))) (-0.)) "negative tie"
+
 (* Raw substrings: positions that are not character boundaries, beyond the end,
    inverted or too big for a word. The expected results are those of Lean's
    definitions in [Init/Data/String/Substring.lean]. *)
@@ -186,4 +270,6 @@ let check_substrings () =
        (R.lean_substring_all (sub e_a (nat 0) (nat 3)) (fun c -> c <> 65)))
     "all"
 
-let () = check_substrings ()
+let () =
+  check_scaleb ();
+  check_substrings ()

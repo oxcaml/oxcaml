@@ -284,20 +284,20 @@ let lean_float_to_bits a =
     (if Float.is_nan x then 0x7ff8_0000_0000_0000L
      else Int64.bits_of_float x)
 
-(* Lean's small [Int]s are 32-bit; it treats a bigger one as big. *)
+(* [x] times two to the [i], rounded once. Lean's C function gives up on an
+   exponent that does not fit in 32 bits, losing NaNs, infinities and the sign
+   of zero; here such an exponent is brought within bounds beyond which every
+   finite number has overflowed or underflowed already. *)
 let scaleb x (i : lean_int) =
-  let small =
-    if Obj.is_int (Obj.repr i) then
-      let n : int = Obj.obj (Obj.repr i) in
-      if n >= -0x8000_0000 && n <= 0x7fff_ffff then Some n else None
-    else None
+  let bound = 4096 in
+  let n =
+    if is_small i
+    then max (-bound) (min bound (small i))
+    else if int_is_neg i
+    then -bound
+    else bound
   in
-  match small with
-  | Some n -> Float.ldexp x n
-  | None ->
-    if Float.equal x 0. || to_bool (lean_int_dec_lt i (int_of_int 0))
-    then 0.
-    else x *. Float.infinity
+  Float.ldexp x n
 
 let lean_float_scaleb a i = uf (scaleb (f a) i)
 

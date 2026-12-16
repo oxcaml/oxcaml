@@ -50,6 +50,9 @@ opaque pairAddr (x : Nat × String) : USize
 def floats : List Float :=
   [0.0, -0.0, 1.5, -2.0, 0.0 / 0.0, 1.0 / 0.0, -1.0 / 0.0]
 
+def smallExponents : List Int :=
+  [2 ^ 31 - 1, -(2 ^ 31), 2000, -2000, 1074, -1074, 149, -149, 0]
+
 def exponents : List Int :=
   [2 ^ 31 - 1, 2 ^ 31, -(2 ^ 31), -(2 ^ 31) - 1, 2 ^ 40, -(2 ^ 40), 2 ^ 70,
    -(2 ^ 70)]
@@ -87,9 +90,15 @@ def main : IO Unit := do
     IO.println s!"u32 {bytes.ugetUInt32LE 6 h}"
   if h : (8 : USize).toNat + 2 ≤ bytes.size then
     IO.println s!"u16 {bytes.ugetUInt16LE 8 h}"
-  -- Float.scaleB with exponents beyond 32 bits.
+  -- Float.scaleB with extreme exponents. Beyond 32 bits Lean's own runtime
+  -- is only right for numbers that are positive and finite, so the others
+  -- are left to runtime_checks.ml.
   for x in floats do
+    IO.println s!"scaleB {x}: {smallExponents.map x.scaleB}"
+    IO.println s!"scaleB32 {x}: {smallExponents.map x.toFloat32.scaleB}"
+  for x in [0.0, 1.5, 1e300, 5e-324] do
     IO.println s!"scaleB {x}: {exponents.map x.scaleB}"
+  for x in [0.0, 1.5, 1e30, 1e-40] do
     IO.println s!"scaleB32 {x}: {exponents.map x.toFloat32.scaleB}"
   -- Scalars are at odd addresses, objects at even ones.
   IO.println s!"addr {[0, 1, 2, 5, 1000].map addr}"
