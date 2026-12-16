@@ -971,13 +971,21 @@ let lean_io_mark_end_initialization () = Atomic.set initializing false
 
 let lean_io_initializing () = untag (Bool.to_int (Atomic.get initializing))
 
-(* Heartbeats count allocations in Lean, in each thread. Nothing counts them
-   here: the number is the one that was last set, by any task. *)
-let heartbeats = Atomic.make (Lean_nat.nat_of_int 0)
+(* Heartbeats count allocations in Lean, in each thread. Here they count the
+   words that the domain has allocated in its minor heap: the number is the
+   one last set, by any task, plus what the domain has allocated since. *)
+let heartbeats = Atomic.make (0, 0.)
 
-let lean_io_get_num_heartbeats () = Atomic.get heartbeats
+let lean_io_get_num_heartbeats () =
+  let count, words = Atomic.get heartbeats in
+  let allocated = Float.to_int (Gc.minor_words () -. words) in
+  Lean_nat.nat_of_int (count + Int.max 0 allocated)
 
-let lean_io_set_heartbeats (count : Lean_nat.nat) = Atomic.set heartbeats count
+let lean_io_set_heartbeats (count : Lean_nat.nat) =
+  let count =
+    if Lean_nat.is_small count then Lean_nat.small_nat_to_int count else max_int
+  in
+  Atomic.set heartbeats (count, Gc.minor_words ())
 
 let lean_io_process_get_current_dir () = lean_io_current_dir ()
 
