@@ -65,8 +65,9 @@ val create :
   t
 
 (** Without [-lean-stub-missing-externs], fails with {!Lcnf.Error} if there was
-    code that cannot be translated; with it, that code fails if it is reached,
-    and this only says so on the standard error. *)
+    code that cannot be translated or a declaration that Lean gave no code for;
+    with it, such code fails if it is reached, and this only says so on the
+    standard error. *)
 val report_problems : Lcnf_globals.t -> Lcnf.t -> unit
 
 (** The other units that this one refers to. *)

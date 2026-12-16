@@ -52,6 +52,10 @@ let unsupported = Calls.unsupported
 
 (* Allocation of constructors *)
 
+(* Lean gives no instruction for a scalar field whose value is erased, and
+   leaves that field of the object as it was allocated; here it is zero. (An
+   instruction that does not follow the allocation directly is not missed: it is
+   rejected, in [code].) *)
 let field_value t fields key ~(ty : L.ty) =
   match List.assoc_opt key fields with
   | Some value -> ty, value

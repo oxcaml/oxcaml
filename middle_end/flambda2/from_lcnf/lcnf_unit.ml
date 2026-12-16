@@ -251,6 +251,11 @@ let rec define_components t translators env components ~constant_values
           (fun (constant : constant_definition) -> constant.decl.name)
           constants
       in
+      let constant_values =
+        List.fold_left
+          (fun values name -> String_map.add name (G.tagged_int t 0) values)
+          constant_values names
+      in
       Calls.unsupported_then t env
         "constants defined in terms of themselves: %s"
         (String.concat ", " names)
@@ -294,21 +299,28 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
   let field (decl : L.decl) =
     match G.global_of_decl t decl with
     | Function { closure_symbol; _ } -> (
-      (* OxCaml code calls functions with boxed arguments only. *)
-      match
-        if Lcnf_types.is_boxed_only decl
-        then None
-        else closure (decl.name ^ "._boxed")
-      with
-      | Some boxed -> boxed
-      | None -> Simple.symbol closure_symbol)
+      if
+        (* OxCaml code calls functions with boxed arguments only. Lean makes a
+           boxed version of every function that takes or returns anything
+           else. *)
+        Lcnf_types.is_boxed_only decl
+      then Simple.symbol closure_symbol
+      else
+        match closure (decl.name ^ "._boxed") with
+        | Some boxed -> boxed
+        | None ->
+          L.error "malformed LCNF: the root %s has no boxed version" decl.name)
     | Constant _ -> (
       match String_map.find_opt decl.name constant_values with
       | Some value -> value
-      | None -> G.tagged_int t 0)
+      | None ->
+        L.error "malformed LCNF: the root %s is not defined by this unit"
+          decl.name)
     | Imported _ | Runtime _ | External _ | Missing_extern _
     | Missing_declaration | Unsupported_global _ ->
-      G.tagged_int t 0
+      (* The exporter only makes roots of declarations that have code or are
+         computed by an initialiser. *)
+      L.error "malformed LCNF: the root %s has no value in this unit" decl.name
   in
   B.create_static_let t
     [Bound_static.Pattern.block_like module_symbol]
@@ -374,12 +386,16 @@ let create t env (program : L.t) ~module_symbol ~return_continuation
     exported_symbols = hidden
   }
 
+(* Lean compiles a module only if everything its code refers to has code or is
+   an external function, so a declaration without code is an error like the
+   others. *)
 let report_problems t (program : L.t) =
-  List.iter
-    (fun name ->
-      Format.eprintf "LCNF: no code available for %s: calling it fails@." name)
-    program.missing;
-  match G.unsupported t with
+  let missing =
+    List.map
+      (fun name -> "the declaration " ^ name ^ ", which Lean gave no code for")
+      program.missing
+  in
+  match missing @ G.unsupported t with
   | [] -> ()
   | _ :: _ as reasons ->
     if !Oxcaml_flags.lean_stub_missing_externs
