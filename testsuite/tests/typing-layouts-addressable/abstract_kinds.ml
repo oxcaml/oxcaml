@@ -455,6 +455,8 @@ Error: Signature mismatch:
          because of the definition of t at line 2, characters 2-12.
 |}]
 
+(* CR layouts: The above error could include the hint to use [inherit]. *)
+
 type ('a : k) p = #{ a : 'a }
 
 type ('a : k addressable) req_ka
