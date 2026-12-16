@@ -42,11 +42,15 @@ module Provenance = struct
   module Id : sig
     type t = private int
 
+    val pp : Format.formatter -> t -> unit
+
     val create : unit -> t
 
     val equal : t -> t -> bool
   end = struct
     type t = int
+
+    let pp = Format.pp_print_int
 
     let next = ref 0
 
@@ -994,11 +998,12 @@ let provenance_residuals ~provenances ~violating_axes ~sub_poly ~super_poly =
       (fun (provenance : Provenance.t) ->
         Hashtbl.add provenances_by_id provenance.id provenance)
       provenances;
-    let exception Missing_provenance_parent of Provenance.Id.t in
     let find_provenance id =
       match Hashtbl.find_opt provenances_by_id id with
       | Some provenance -> provenance
-      | None -> raise (Missing_provenance_parent id)
+      | None ->
+        Misc.fatal_errorf "Ikind.provenance_residuals: missing provenance %a"
+          Provenance.Id.pp id
     in
     (* An enclosing entry only explains a nested requirement it ENTAILS:
        same axis and an at-least-as-strong required value. Requirements
@@ -1647,7 +1652,7 @@ let best_effort_provenance_error ~fallback_error ~origin ~sub_jkind ~super_jkind
     | None -> Error error
     | Some fallback_error -> Error fallback_error
   in
-  let select_provenance_error () =
+  let provenance_error =
     match
       check_mode_crossing_polys ~origin ~sub_jkind ~super_jkind ~printing_env
         (make_polys ())
@@ -1657,15 +1662,6 @@ let best_effort_provenance_error ~fallback_error ~origin ~sub_jkind ~super_jkind
       if subjkind_errors_have_same_violating_axes actual_error provenance_error
       then subjkind_error_with_provenance_residuals provenance_error
       else None
-  in
-  let provenance_error =
-    match select_provenance_error () with
-    | provenance_error -> provenance_error
-    | exception
-        ((Misc.Fatal_error | Stack_overflow | Out_of_memory | Sys.Break) as exn)
-      ->
-      raise exn
-    | exception _ -> None
   in
   match provenance_error with
   | None -> fallback actual_error

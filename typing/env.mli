@@ -292,6 +292,8 @@ type lookup_error =
   | No_unboxed_version of Longident.t * type_declaration * string option
   | Error_from_persistent_env of Persistent_env.error
   | Mutable_value_used_in_closure of Mode.Hint.pinpoint
+  | Value_used_in_closure of
+      Mode.Hint.pinpoint * Mode.With_regionality.Comonadic.error
   | Incompatible_stage of Longident.t * Location.t * stage * Location.t * stage
   | Unbound_in_stage of
       none_in_quotations_context * Longident.t * Location.t * stage * stage

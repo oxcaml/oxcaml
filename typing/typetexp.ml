@@ -718,11 +718,15 @@ end = struct
         if flavor = Unification || is_in_scope name then
           let v = new_global_var (Jkind.Builtin.any ~why:Dummy_jkind) in
           let snap = Btype.snapshot () in
-          if try unify env v ty; true
-            with
-                Unify err when is_in_scope name ->
-                  Error.log_and_raise loc env (Type_mismatch err)
-              | _ -> Btype.backtrack snap; false
+          if
+            try
+              unify env v ty;
+              true
+            with Unify err ->
+              Btype.backtrack snap;
+              if is_in_scope name
+              then Error.log_and_raise loc env (Type_mismatch err);
+              false
           then match lookup_global name with
             | type_expr, stage ->
               if s <> stage then

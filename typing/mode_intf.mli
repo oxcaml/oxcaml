@@ -373,6 +373,11 @@ module type S = sig
     Hint.pinpoint_desc ->
     (definite:bool -> capitalize:bool -> Fmt.formatter -> unit) option
 
+  (** [print_simple_context pp (print_error pp err)] is the user-facing error
+      for a submode error [err] of the thing described by [pp], as reported by
+      [submode_err]. *)
+  val print_simple_context : Hint.pinpoint -> print_error -> Location.error
+
   type nonrec 'a simple_error = 'a simple_error
 
   type changes

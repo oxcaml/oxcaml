@@ -72,6 +72,16 @@ let register_recoverable handler =
 let is_recoverable exn =
   List.exists (fun handler -> handler exn) !ref_recoverable_handlers
 
+let[@inline] try_ f ~with_ =
+  try f ()
+  with exn when !Clflags.typing_recovery && is_recoverable exn -> with_ ()
+
+let[@inline] match_ f ~with_ ~exception_ =
+  match f () with
+  | x -> with_ x
+  | exception exn when !Clflags.typing_recovery && is_recoverable exn ->
+    exception_ ()
+
 let monitor body ~with_ =
   let ctx = current_context () in
   Scheduler.Monitor.try_ body ~with_:(fun e ->

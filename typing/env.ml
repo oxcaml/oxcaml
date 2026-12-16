@@ -895,6 +895,8 @@ type lookup_error =
   | No_unboxed_version of Longident.t * type_declaration * string option
   | Error_from_persistent_env of Persistent_env.error
   | Mutable_value_used_in_closure of Mode.Hint.pinpoint
+  | Value_used_in_closure of
+      Mode.Hint.pinpoint * Mode.With_regionality.Comonadic.error
   | Incompatible_stage of Longident.t * Location.t * stage * Location.t * stage
   | Unbound_in_stage of
       none_in_quotations_context * Longident.t * Location.t * stage * stage
@@ -3823,16 +3825,22 @@ let lookup_ident_module (type a) (load : a load) ~errors ~use ~loc s env =
       path, (mode, locks), a
     end
 
-let closure_mode pp {Mode.monadic; comonadic} closure_context comonadic0 =
+let closure_mode ~errors ~env pp {Mode.monadic; comonadic} closure_context
+    comonadic0 =
   let hint_comonadic : _ Mode.Hint.morph =
     Is_closed_by (Comonadic, {closure = closure_context; closed = pp})
   in
-  Mode.With_regionality.Comonadic.submode_err
-    pp
-    comonadic
-    (Mode.With_regionality.Comonadic.apply_hint
-       hint_comonadic
-       comonadic0);
+  (match
+    Mode.With_regionality.Comonadic.submode
+      ~pp
+      comonadic
+      (Mode.With_regionality.Comonadic.apply_hint
+         hint_comonadic
+         comonadic0)
+   with
+  | Ok () -> ()
+  | Error err ->
+      may_lookup_error errors (fst pp) env (Value_used_in_closure (pp, err)));
   let hint_monadic : _ Mode.Hint.morph =
     Is_closed_by (Monadic, {closure = closure_context; closed = pp})
   in
@@ -3845,10 +3853,15 @@ let closure_mode pp {Mode.monadic; comonadic} closure_context comonadic0 =
   in
   {Mode.monadic; comonadic}
 
-let const_closure_mode pp {Mode.monadic; comonadic}
+let const_closure_mode ~errors ~env pp {Mode.monadic; comonadic}
   closure_context comonadic0 =
-  Mode.With_regionality.Comonadic.(submode_err pp comonadic
-    (of_const ~hint:(Is_used_in closure_context) comonadic0));
+  (match
+    Mode.With_regionality.Comonadic.(submode ~pp comonadic
+      (of_const ~hint:(Is_used_in closure_context) comonadic0))
+   with
+  | Ok () -> ()
+  | Error err ->
+      may_lookup_error errors (fst pp) env (Value_used_in_closure (pp, err)));
   let monadic =
     Mode.With_regionality.(Monadic.join
       [ monadic;
@@ -3906,20 +3919,19 @@ let unboxed_type ~errors ~env ~loc ty_and_lid =
 let walk_locks ~errors ~env ~pp mode ty_and_lid locks =
   List.fold_left
     (fun vmode lock ->
-      try match lock with
-      | Region_lock -> region_mode vmode
-      | Const_closure_lock (_, closure_context, comonadic) ->
-          const_closure_mode pp vmode closure_context comonadic
-      | Closure_lock (closure_context, comonadic) ->
-          closure_mode pp vmode closure_context comonadic
-      | Exclave_lock ->
-          exclave_mode ~errors ~env ~pp vmode
-      | Unboxed_lock ->
-          unboxed_type ~errors ~env ~loc:(fst pp) ty_and_lid;
-          vmode
-      with exn ->
-        Typing_recovery.log_or_raise exn;
-        vmode
+      Typing_recovery.try_
+        (fun () ->
+          match lock with
+          | Region_lock -> region_mode vmode
+          | Const_closure_lock (_, closure_context, comonadic) ->
+            const_closure_mode ~errors ~env pp vmode closure_context comonadic
+          | Closure_lock (closure_context, comonadic) ->
+            closure_mode ~errors ~env pp vmode closure_context comonadic
+          | Exclave_lock -> exclave_mode ~errors ~env ~pp vmode
+          | Unboxed_lock ->
+            unboxed_type ~errors ~env ~loc:(fst pp) ty_and_lid;
+            vmode)
+        ~with_:(fun () -> vmode)
     ) mode locks
 
 (** Registers a use of a construct that is at legacy comonadic modes,
@@ -5614,6 +5626,9 @@ let report_lookup_error_doc loc env = function
         "Mutable variable cannot be used inside %t."
         ((Mode.print_pinpoint ctx |> Option.get)
           ~definite:false ~capitalize:false)
+  | Value_used_in_closure (pp, err) ->
+      Mode.print_simple_context pp
+        (Mode.With_regionality.Comonadic.print_error pp err)
   | Incompatible_stage (lid, usage_loc, usage_stage, intro_loc, intro_stage) ->
       Location.errorf ~loc
         "Identifier %a is used at %a,@ \

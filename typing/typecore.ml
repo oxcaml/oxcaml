@@ -3678,38 +3678,31 @@ let rec type_pat
       Jkind.Sort.t -> k general_pattern
   = fun tps category ~no_existentials ~pat_mode ~mutable_flag ~penv sp
     expected_ty sort ->
-    let delayed () =
-      Builtin_attributes.warning_scope sp.ppat_attributes
-        (fun () ->
-           type_pat_aux tps category ~no_existentials
-             ~pat_mode ~mutable_flag ~penv sp expected_ty sort)
-    in
-    if !Clflags.typing_recovery then
-      Typing_recovery_state.with_saved_types (fun () ->
-          try delayed ()
-          with exn when Typing_recovery.is_recoverable exn ->
-            (* We only want to catch error, not internal exceptions
-               such as [Need_backtrack], etc.
+    Typing_recovery_state.try_
+      (fun () ->
+        Builtin_attributes.warning_scope sp.ppat_attributes (fun () ->
+            type_pat_aux tps category ~no_existentials ~pat_mode ~mutable_flag
+              ~penv sp expected_ty sort))
+      ~with_:(fun () ->
+        (* We only want to catch error, not internal exceptions
+           such as [Need_backtrack], etc.
 
-               N.B. the error has already been logged, we only need to recover
-               and mark the type to prevent warnings. *)
-            Typing_recovery.erroneous_type_register expected_ty;
-            let loc = sp.ppat_loc in
-            let pat = {
-              pat_desc = Tpat_any;
-              pat_loc = loc;
-              pat_extra = [];
-              pat_type = expected_ty;
-              pat_env = !!penv;
-              pat_unique_barrier =
-                Unique_barrier.not_computed ();
-              pat_attributes =
-                Typing_recovery_state.recovery_attributes
-                  sp.ppat_attributes
-            }
-            in
-            pure category pat)
-    else delayed ()
+           N.B. the error has already been logged, we only need to recover
+           and mark the type to prevent warnings. *)
+        Typing_recovery.erroneous_type_register expected_ty;
+        let loc = sp.ppat_loc in
+        let pat =
+          { pat_desc = Tpat_any;
+            pat_loc = loc;
+            pat_extra = [];
+            pat_type = expected_ty;
+            pat_env = !!penv;
+            pat_unique_barrier = Unique_barrier.not_computed ();
+            pat_attributes =
+              Typing_recovery_state.recovery_attributes sp.ppat_attributes
+          }
+        in
+        pure category pat)
 
 and type_pat_aux
   : type k . type_pat_state -> k pattern_category -> no_existentials:_ ->
@@ -7191,22 +7184,21 @@ and type_expect ?recarg ?(overwrite=No_overwrite) env
       (expected_mode : expected_mode) sexp ty_expected_explained =
   let save_part =
     if !Clflags.typing_recovery then None
-    else Some (fun e -> Cmt_format.Partial_expression e)
+    else Some Typing_recovery_state.Save_part.expression
   in
   Typing_recovery_state.with_saved_types ?save_part (fun () ->
-      try
-        Builtin_attributes.warning_scope sexp.pexp_attributes
-          (fun () ->
-             type_expect_ ?recarg ~overwrite env expected_mode
-               sexp ty_expected_explained)
-      with exn when !Clflags.typing_recovery
-                 && Typing_recovery.is_recoverable exn ->
-        Typing_recovery.erroneous_type_register ty_expected_explained.ty;
-        let loc = sexp.pexp_loc in
-        create_typing_recovery_error_node loc env ty_expected_explained.ty
-          ~attributes:(Typing_recovery_state.recovery_attributes
-                         sexp.pexp_attributes)
-    )
+      Typing_recovery.try_
+        (fun () ->
+          Builtin_attributes.warning_scope sexp.pexp_attributes (fun () ->
+              type_expect_ ?recarg ~overwrite env expected_mode sexp
+                ty_expected_explained))
+        ~with_:(fun () ->
+          Typing_recovery.erroneous_type_register ty_expected_explained.ty;
+          let loc = sexp.pexp_loc in
+          create_typing_recovery_error_node loc env ty_expected_explained.ty
+            ~attributes:
+              (Typing_recovery_state.recovery_attributes
+                 sexp.pexp_attributes)))
 
 and type_expect_
     ?(recarg=Rejected) ?(overwrite=No_overwrite)
@@ -7611,21 +7603,22 @@ and type_expect_
          Merlin will propose the record labels which are in scope,
          which it wouldn't if it didn't know that it was in a record
          expression context. *)
-    begin try delayed ()
-    with exn when !Clflags.typing_recovery
-               && Typing_recovery.is_recoverable exn ->
-      re {
-        exp_desc = Texp_record {
-            fields = [||]; representation = Record_boxed;
-            extended_expression = None;
-            locality_mode = None
-          };
-        exp_loc = loc; exp_extra = [];
-        exp_type = instance ty_expected;
-        exp_attributes =
-          Typing_recovery_state.recovery_attributes sexp.pexp_attributes;
-        exp_env = env }
-    end
+    Typing_recovery.try_ delayed ~with_:(fun () ->
+        re
+          { exp_desc =
+              Texp_record
+                { fields = [||];
+                  representation = Record_boxed;
+                  extended_expression = None;
+                  locality_mode = None
+                };
+            exp_loc = loc;
+            exp_extra = [];
+            exp_type = instance ty_expected;
+            exp_attributes =
+              Typing_recovery_state.recovery_attributes sexp.pexp_attributes;
+            exp_env = env
+          })
   in
   match sexp.pexp_desc with
   | Pexp_ident lid ->
@@ -8944,23 +8937,22 @@ and type_expect_
         end
         ~generalize:ignore
       in
-      begin match type_letmodule () with
-      | (id, pres, modl, _, body) ->
-          re {
-            exp_desc = Texp_letmodule(id, name, pres, modl, body);
-            exp_loc = loc; exp_extra = [];
-            exp_type = body.exp_type;
-            exp_attributes = sexp.pexp_attributes;
-            exp_env = env }
-      | exception exn when !Clflags.typing_recovery
-                        && Typing_recovery.is_recoverable exn ->
+      Typing_recovery.match_ type_letmodule
+        ~with_:(fun (id, pres, modl, _, body) ->
+          re
+            { exp_desc = Texp_letmodule (id, name, pres, modl, body);
+              exp_loc = loc;
+              exp_extra = [];
+              exp_type = body.exp_type;
+              exp_attributes = sexp.pexp_attributes;
+              exp_env = env
+            })
+        ~exception_:(fun () ->
           (* We're dropping the let module node and keeping only its body.
              We also don't report any error in the body, as there's no way to
              tell if it is due to the failed module. Like in Pexp_open. *)
-          Typing_recovery.catch_errors (ref [])
-            (fun () ->
-               type_expect env expected_mode sbody ty_expected_explained)
-      end
+          Typing_recovery.catch_errors (ref []) (fun () ->
+              type_expect env expected_mode sbody ty_expected_explained))
   | Pexp_letexception(cd, sbody) ->
       let (cd, newenv, _shape) =
         Typetexp.TyVarEnv.with_local_scope (fun () ->
@@ -9158,28 +9150,27 @@ and type_expect_
       | _ -> Env.check_no_open_quotations loc env Open_qt
       end;
       let tv = newvar (Jkind.Builtin.any ~why:Dummy_jkind) in
-      begin match !type_open_decl env od with
-      | (od, newenv) ->
+      Typing_recovery.match_
+        (fun () -> !type_open_decl env od)
+        ~with_:(fun (od, newenv) ->
           let exp = type_expect newenv expected_mode e ty_expected_explained in
           (* Force the return type to be well-formed in the original
              environment. *)
           unify_var newenv tv exp.exp_type;
-          re {
-            exp_desc = Texp_open (od, exp);
-            exp_type = exp.exp_type;
-            exp_loc = loc;
-            exp_extra = [];
-            exp_attributes = sexp.pexp_attributes;
-            exp_env = env;
-          }
-      | exception exn when !Clflags.typing_recovery
-                        && Typing_recovery.is_recoverable exn ->
+          re
+            { exp_desc = Texp_open (od, exp);
+              exp_type = exp.exp_type;
+              exp_loc = loc;
+              exp_extra = [];
+              exp_attributes = sexp.pexp_attributes;
+              exp_env = env
+            })
+        ~exception_:(fun () ->
           (* We're dropping the local open node and keeping only its body.
-           We also don't report any error in the body, as there's no way to
-           tell if it is due to the failed open. *)
-          Typing_recovery.catch_errors (ref [])
-            (fun () -> type_expect env expected_mode e ty_expected_explained)
-      end
+             We also don't report any error in the body, as there's no way to
+             tell if it is due to the failed open. *)
+          Typing_recovery.catch_errors (ref []) (fun () ->
+              type_expect env expected_mode e ty_expected_explained))
   | Pexp_letop{ let_ = slet; ands = sands; body = sbody } ->
       submode ~loc ~env With_regionality.legacy expected_mode;
       let rec loop spat_acc ty_acc sands =
@@ -10107,14 +10098,11 @@ and type_function
           exp_type)
       in
       let newtype = id, newtype_var, jkind_annot, uid in
-      begin
-        try
+      Typing_recovery.try_
+        (fun () ->
           with_explanation ty_fun.explanation (fun () ->
-              unify_exp_types loc env exp_type (instance ty_expected))
-        with exn when !Clflags.typing_recovery
-                   && Typing_recovery.is_recoverable exn ->
-            Typing_recovery.erroneous_type_register ty_expected
-      end;
+              unify_exp_types loc env exp_type (instance ty_expected)))
+        ~with_:(fun () -> Typing_recovery.erroneous_type_register ty_expected);
       { function_ = exp_type, params, body;
         params_contain_gadt = contains_gadt; newtypes = newtype :: newtypes;
         fun_alloc_mode; ret_info; calling_convention_sorts;
@@ -10342,13 +10330,14 @@ and type_function
          type for each new parameter. Now that functions are n-ary, we
          could possibly run this once.
       *)
-      if not (Typing_recovery.erroneous_type_check ty_expected) then
-        (try
-           with_explanation ty_fun.explanation (fun () ->
-               unify_exp_types loc env exp_type (instance ty_expected))
-         with exn when !Clflags.typing_recovery
-                    && Typing_recovery.is_recoverable exn ->
-             Typing_recovery.erroneous_type_register ty_expected);
+      if not (Typing_recovery.erroneous_type_check ty_expected)
+      then
+        Typing_recovery.try_
+          (fun () ->
+            with_explanation ty_fun.explanation (fun () ->
+                unify_exp_types loc env exp_type (instance ty_expected)))
+          ~with_:(fun () ->
+            Typing_recovery.erroneous_type_register ty_expected);
       (* This is quadratic, as it extracts all of the parameters from an arrow
          type for each parameter that's added. Now that functions are n-ary,
          there might be an opportunity to improve this.
@@ -10612,46 +10601,46 @@ and type_label_access
         let error = Expr_not_a_record_type (P record_form, ty_exp) in
         Error.log_and_raise record.exp_loc env error
   in
-  try
-  let labels =
-    Env.lookup_all_labels ~record_form ~loc:lid.loc usage lid.txt env in
-  let label, ambiguity =
-    wrap_disambiguate "This expression has" (mk_expected ty_exp)
-      (label_disambiguate record_form usage lid env expected_type) labels in
-  (record, record_sort, Mode.With_regionality.disallow_right mode,
-   label, expected_type, ambiguity)
-  with exn when !Clflags.typing_recovery
-             && Typing_recovery.is_recoverable exn ->
-    Typing_recovery.erroneous_type_register ty_exp;
-    let arg_kind, _ =
-      Jkind.of_new_sort_var ~why:Record_projection
-        ~level:(Ctype.get_current_level ())
-    in
-    let make_fake_label (type rep) (record_form : rep record_form)
-      : rep gen_label_description =
-      {
-        lbl_name = "";
-        lbl_res = ty_exp;
-        lbl_arg = newvar arg_kind;
-        lbl_mut =
-          Mutable { mode = Mode.With_regionality.Comonadic.legacy;
-                    atomic = Nonatomic };
-        lbl_modalities = Mode.Modality.Const.id;
-        lbl_pos = 0;
-        lbl_all = [||];
-        lbl_repres =
-          (match record_form with
-          | Legacy -> Record_boxed
-          | Unboxed_product -> Record_unboxed_product);
-        lbl_private = Public;
-        lbl_loc = lid.loc;
-        lbl_attributes = [];
-        lbl_uid = Uid.internal_not_actually_unique;
-        lbl_sort = None;
-      }
-    in
-    (record, record_sort, Mode.With_regionality.disallow_right mode,
-     make_fake_label record_form, expected_type, Unambiguous)
+  Typing_recovery.try_
+    (fun () ->
+      let labels =
+        Env.lookup_all_labels ~record_form ~loc:lid.loc usage lid.txt env in
+      let label, ambiguity =
+        wrap_disambiguate "This expression has" (mk_expected ty_exp)
+          (label_disambiguate record_form usage lid env expected_type) labels in
+      (record, record_sort, Mode.With_regionality.disallow_right mode,
+      label, expected_type, ambiguity))
+    ~with_:(fun () ->
+      Typing_recovery.erroneous_type_register ty_exp;
+      let arg_kind, _ =
+        Jkind.of_new_sort_var ~why:Record_projection
+          ~level:(Ctype.get_current_level ())
+      in
+      let make_fake_label (type rep) (record_form : rep record_form)
+        : rep gen_label_description =
+        {
+          lbl_name = "";
+          lbl_res = ty_exp;
+          lbl_arg = newvar arg_kind;
+          lbl_mut =
+            Mutable { mode = Mode.With_regionality.Comonadic.legacy;
+                      atomic = Nonatomic };
+          lbl_modalities = Mode.Modality.Const.id;
+          lbl_pos = 0;
+          lbl_all = [||];
+          lbl_repres =
+            (match record_form with
+            | Legacy -> Record_boxed
+            | Unboxed_product -> Record_unboxed_product);
+          lbl_private = Public;
+          lbl_loc = lid.loc;
+          lbl_attributes = [];
+          lbl_uid = Uid.internal_not_actually_unique;
+          lbl_sort = None;
+        }
+      in
+      (record, record_sort, Mode.With_regionality.disallow_right mode,
+      make_fake_label record_form, expected_type, Unambiguous))
 
 and solve_Pexp_field
   : 'rep . label_usage:_ -> _ -> _ -> _ -> _ -> 'rep record_form -> _ ->
@@ -11291,17 +11280,12 @@ and type_argument ?explanation ?recarg ~overwrite env mode sarg
     type_argument_ ?explanation ?recarg ~overwrite env mode
       sarg ty_expected' ty_expected
   in
-  if !Clflags.typing_recovery then
-    Typing_recovery_state.with_saved_types (fun () ->
-        try delayed ()
-        with exn when Typing_recovery.is_recoverable exn ->
-          Typing_recovery.erroneous_type_register ty_expected;
-          let loc = sarg.pexp_loc in
-          create_typing_recovery_error_node loc env ty_expected
-            ~attributes:(Typing_recovery_state.recovery_attributes
-                           sarg.pexp_attributes)
-      )
-  else delayed ()
+  Typing_recovery_state.try_ delayed ~with_:(fun () ->
+      Typing_recovery.erroneous_type_register ty_expected;
+      let loc = sarg.pexp_loc in
+      create_typing_recovery_error_node loc env ty_expected
+        ~attributes:
+          (Typing_recovery_state.recovery_attributes sarg.pexp_attributes))
 
 (* See Note [Type-checking applications] for an overview *)
 and type_apply_arg env ~app_loc ~funct ~index ~position_and_mode ~partial_app
@@ -12324,12 +12308,9 @@ and type_function_cases_expect
         (newgenty
            (Tarrow ((Nolabel, arg_mode, ret_mode), ty_arg, ty_ret, commu_ok)))
     in
-    begin try
-      unify_exp_types loc env ty_fun (instance ty_expected)
-    with exn when !Clflags.typing_recovery
-               && Typing_recovery.is_recoverable exn ->
-         Typing_recovery.erroneous_type_register ty_expected
-    end;
+    Typing_recovery.try_
+      (fun () -> unify_exp_types loc env ty_fun (instance ty_expected))
+      ~with_:(fun () -> Typing_recovery.erroneous_type_register ty_expected);
     let fc_arg_mode =
       create_allocation_mode_l arg_mode
       |> Typedtree.create_locality_mode_l
