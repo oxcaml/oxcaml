@@ -218,7 +218,8 @@ let prepare_error err =
         Style.inline_code ".idx_atomic"
   | Multiple_slice_rests loc ->
       Location.errorf ~loc
-        "Syntax error: A slice pattern can have at most one rest."
+        "Syntax error: A slice pattern can use %a at most once."
+        Style.inline_code ".."
 
 let () =
   Location.register_error_of_exn
