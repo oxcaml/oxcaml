@@ -1010,6 +1010,9 @@ let process_deferred_actions env =
               | ProcessCFile _
               | ProcessImplementation _
               | ProcessInterface _ -> true
+              | ProcessOtherFile name ->
+                Filename.check_suffix name ".lean"
+                || Filename.check_suffix name ".lcnf"
               | _ -> false) !deferred_actions) > 1 then
             fatal "Options -c -o are incompatible with compiling multiple files"
         end;

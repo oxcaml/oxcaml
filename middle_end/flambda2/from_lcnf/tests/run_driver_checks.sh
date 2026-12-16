@@ -92,8 +92,34 @@ END
     $ocamlopt $flags $libs Swap.cmx swap_client.cmx -o swap.exe
 }
 
+# Several Lean modules, or several files of their code, can be compiled by
+# one command; with -c -o they are refused, like several OxCaml files.
+check_several_inputs() {
+  echo 'def squareSucc (n : Nat) : Nat := n * n + 1' > Multia.lean
+  echo 'def cubeSucc (n : Nat) : Nat := n * n * n + 1' > Multib.lean
+  compile -c Multia.lean Multib.lean || return 1
+  cat > multi_client.ml <<END
+let () =
+  Lean_types.Program.start ();
+  let n = Lean_types.Nat.of_int 3 in
+  print_endline (Lean_types.Nat.to_string (Multia.square_succ n));
+  print_endline (Lean_types.Nat.to_string (Multib.cube_succ n))
+END
+  compile $libs Multia.cmx Multib.cmx multi_client.ml -o multi.exe || return 1
+  if [ "$(./multi.exe | tr '\n' ' ')" != "10 28 " ]; then
+    echo "  multi.exe prints something else than 10 and 28"
+    return 1
+  fi
+  cp ../_lean/Multia.lcnf ../_lean/Multib.lcnf . || return 1
+  compile -c Multia.lcnf Multib.lcnf || return 1
+  fails_with "incompatible with compiling multiple files" \
+    $ocamlopt $flags -c -o multi.cmx Multia.lcnf Multib.lcnf || return 1
+  fails_with "incompatible with compiling multiple files" \
+    $ocamlopt $flags -c -o multi.cmx Multia.lean Multib.lean
+}
+
 failed=0
-for check in stale_interface; do
+for check in stale_interface several_inputs; do
   if "check_$check"; then
     echo "PASS $check"
   else

@@ -35,12 +35,10 @@ let unit =
   Compilation_unit.create Compilation_unit.Prefix.empty
     (Compilation_unit.Name.of_string module_name)
 
-let symbol =
-  let symbol =
-    lazy
-      (Flambda2_import.Symbol.for_compilation_unit unit |> Symbol.create_wrapped)
-  in
-  fun () -> Lazy.force symbol
+(* Not kept from one unit to the next: Flambda's tables of symbols may be
+   emptied in between. *)
+let symbol () =
+  Flambda2_import.Symbol.for_compilation_unit unit |> Symbol.create_wrapped
 
 (** The functions of the C mathematical library that Lean's [Float] and
     [Float32] operations are declared with. *)
