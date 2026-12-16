@@ -360,6 +360,7 @@ type error =
   | Deref_pattern_bad_position
   | Deref_pattern_bad_argument
   | Slice_pattern_rest
+  | Record_pattern_on_slice
   | Invalid_continuation_pattern
   | Inlined_record_escape
   | Inlined_record_expected

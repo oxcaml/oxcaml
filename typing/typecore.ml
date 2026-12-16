@@ -270,6 +270,7 @@ type error =
   | Deref_pattern_bad_position
   | Deref_pattern_bad_argument
   | Slice_pattern_rest
+  | Record_pattern_on_slice
   | Invalid_continuation_pattern
   | Inlined_record_escape
   | Inlined_record_expected
@@ -4086,6 +4087,15 @@ and type_pat_aux
             (rep : rep)
             (lbl_pat_list : (_ * rep gen_label_description * _) list) amb =
         check_recordpat_labels loc lbl_pat_list closed record_form;
+        (* We don't allow record patterns on ['a slice] or ['a slice_imm]
+           because those overlap with slice patterns. *)
+        begin match get_desc (expand_head !!penv record_ty) with
+        | Tconstr (p, _, _)
+          when Path.same p Predef.path_slice
+               || Path.same p Predef.path_slice_imm ->
+            Error.log_and_raise loc !!penv Record_pattern_on_slice
+        | _ -> ()
+        end;
         List.iter (forbid_atomic_field_patterns loc penv) lbl_pat_list;
         let pat_desc = match record_form with
           | Legacy -> Tpat_record (lbl_pat_list, rep, closed)
@@ -14692,6 +14702,10 @@ let report_error ~loc env =
   | Slice_pattern_rest ->
       Location.errorf ~loc
         "@[Rests in slice patterns are not supported yet.@]"
+  | Record_pattern_on_slice ->
+      Location.errorf ~loc
+        "@[Slices cannot be matched with record patterns.@ \
+         Use a slice pattern instead.@]"
   | Invalid_continuation_pattern ->
       Location.errorf ~loc
         "@[Invalid continuation pattern: only variables and _ are allowed .@]"

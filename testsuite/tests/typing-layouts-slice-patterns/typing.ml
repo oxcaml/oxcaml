@@ -65,6 +65,37 @@ Line 1, characters 19-31:
 Error: Rests in slice patterns are not supported yet.
 |}]
 
+(* Slices can't be matched with record patterns *)
+let record (s : int slice) = match s with #{ ptr = _; len = _ } -> 0
+[%%expect{|
+Line 1, characters 42-63:
+1 | let record (s : int slice) = match s with #{ ptr = _; len = _ } -> 0
+                                              ^^^^^^^^^^^^^^^^^^^^^
+Error: Slices cannot be matched with record patterns.
+       Use a slice pattern instead.
+|}]
+
+let record_imm (s : int slice_imm) = match s with #{ ptr = _; len = _ } -> 0
+[%%expect{|
+Line 1, characters 50-71:
+1 | let record_imm (s : int slice_imm) = match s with #{ ptr = _; len = _ } -> 0
+                                                      ^^^^^^^^^^^^^^^^^^^^^
+Error: Slices cannot be matched with record patterns.
+       Use a slice pattern instead.
+|}]
+
+type 'a t = 'a slice = private #{ ptr : 'a ptr; len : nativeint_u }
+
+let record_reexport (s : int t) = match s with #{ ptr = _; len = _ } -> 0
+[%%expect{|
+type 'a t = 'a slice = private #{ ptr : 'a ptr; len : nativeint_u; }
+Line 3, characters 47-68:
+3 | let record_reexport (s : int t) = match s with #{ ptr = _; len = _ } -> 0
+                                                   ^^^^^^^^^^^^^^^^^^^^^
+Error: Slices cannot be matched with record patterns.
+       Use a slice pattern instead.
+|}]
+
 (***********)
 (* Layouts *)
 
