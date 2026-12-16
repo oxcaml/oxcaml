@@ -66,6 +66,15 @@ type global =
       *)
   | Unsupported_global of string
 
+(** What stands for the values that Lean erases (types, proofs): a closure that
+    takes one argument and returns itself. Lean code may apply such a value, to
+    any number of arguments, and expects it back. *)
+type erased =
+  { erased_code_id : Code_id.t;
+    erased_function_slot : Function_slot.t;
+    erased_symbol : Symbol.t
+  }
+
 type t = private
   { machine_width : Target_system.Machine_width.t;
     compilation_unit : Compilation_unit.t;
@@ -79,7 +88,10 @@ type t = private
     mutable string_count : int;
     mutable unsupported : string list;  (** Last first, without duplicates. *)
     mutable unsupported_set : Misc.Stdlib.String.Set.t;
-    mutable runtime_used : bool
+    mutable runtime_used : bool;
+    erased : erased;
+    mutable erased_used : bool
+        (** Whether the unit has to define the closure of [erased]. *)
   }
 
 val create :
@@ -105,6 +117,9 @@ val ctors_of_type : t -> string -> Lcnf_ctor.t list
 val target_int : t -> int -> Target_ocaml_int.t
 
 val tagged_int : t -> int -> Simple.t
+
+(** An erased value, whose closure the unit will then define. *)
+val erased : t -> Simple.t
 
 (** The symbol of a string literal, which {!strings} will then include. *)
 val string_symbol : t -> string -> Symbol.t

@@ -331,8 +331,32 @@ let define_strings t ~body =
     in
     B.create_static_let t patterns consts ~body
 
+(** The closure that stands for erased values is defined, when it is used, ahead
+    of everything else. *)
+let define_erased (t : G.t) ~erased_code ~body =
+  if not t.erased_used
+  then body
+  else
+    let { G.erased_code_id; erased_function_slot; erased_symbol } = t.erased in
+    let function_decls =
+      Function_declarations.create
+        (Function_slot.Lmap.singleton erased_function_slot
+           (Function_declarations.Code_id
+              { code_id = erased_code_id; only_full_applications = false }))
+    in
+    B.create_static_let t
+      [ Bound_static.Pattern.code erased_code_id;
+        Bound_static.Pattern.set_of_closures
+          (Function_slot.Lmap.singleton erased_function_slot erased_symbol) ]
+      [ Flambda.Static_const_or_code.create_code (erased_code ());
+        Flambda.Static_const_or_code.create_static_const
+          (Static_const.set_of_closures
+             (Set_of_closures.create ~value_slots:Value_slot.Map.empty
+                ~dbg:Debuginfo.none function_decls)) ]
+      ~body
+
 let create t env (program : L.t) ~module_symbol ~return_continuation
-    ~function_code ~code =
+    ~function_code ~code ~erased_code =
   let translators = { function_code; code } in
   let roots = List.filter (fun (decl : L.decl) -> decl.is_root) program.decls in
   let hidden = defined_symbols t program.decls in
@@ -397,4 +421,7 @@ let code_slot_offsets (t : G.t) =
       | Imported _ | Constant _ | Runtime _ | External _ | Missing_extern _
       | Missing_declaration | Unsupported_global _ ->
         offsets)
-    t.globals Code_id.Map.empty
+    t.globals
+    (if t.erased_used
+     then Code_id.Map.singleton t.erased.erased_code_id Slot_offsets.empty
+     else Code_id.Map.empty)

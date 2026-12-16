@@ -57,5 +57,7 @@ let closure_symbol unit name = symbol unit ("lean_" ^ mangle name)
 
 let constant_symbol unit name = symbol unit ("lean_" ^ mangle name ^ "_value")
 
+let erased_symbol unit = symbol unit "lean_erased_closure"
+
 let string_symbol unit index =
   symbol unit (Printf.sprintf "lean_string_%d" index)

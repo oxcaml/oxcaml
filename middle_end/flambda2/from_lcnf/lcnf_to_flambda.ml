@@ -237,7 +237,7 @@ and bind_value t env (binder : L.binder) (value : L.value) ~(body : E.t -> RE.t)
         ~body:define
     | None, (Str _ | U8 _ | U16 _ | U32 _ | U64 _ | Usize_lit _) ->
       unsupported t env "literal")
-  | Erased_value -> define (G.tagged_int t 0)
+  | Erased_value -> define (G.erased t)
   | Mk (name, args) -> (
     match G.find_ctor t name with
     | None -> unsupported t env "unknown constructor %s" name
@@ -456,6 +456,38 @@ let function_code t ~(recursive_group : string list option) (decl : L.decl)
     ~my_depth
   |> create_code t decl code_id ~recursive
 
+(** The code of the closure that stands for erased values: it takes one argument
+    and returns the closure, so applying it to any number of arguments gives it
+    back. *)
+let erased_code (t : G.t) =
+  let decl : L.decl =
+    { name = "erased";
+      is_root = false;
+      params = [{ var = 0; hint = "argument"; ty = Tobject }];
+      result = Tobject;
+      loc = None;
+      inline = Default_inline;
+      body = Code Unreach
+    }
+  in
+  let my_closure = Variable.create "my_closure" K.value in
+  let alloc_region = Variable.create "my_region" K.region in
+  let return_continuation = Continuation.create ~sort:Return () in
+  let exn_handler = Continuation.create () in
+  let env =
+    E.create ~return_continuation ~return_ty:decl.result ~exn_handler
+      ~alloc_region ~recursive_group:None ~dbg:Debuginfo.none
+  in
+  let (_ : E.t), params = B.bind_params t env decl.params in
+  RE.Function_params_and_body.create ~return_continuation
+    ~exn_continuation:exn_handler
+    (Bound_parameters.create params)
+    ~body:(B.apply_cont return_continuation [Simple.var my_closure])
+    ~my_closure
+    ~my_alloc_mode:(Alloc_mode.For_applications.not_alloc_stack ~alloc_region)
+    ~my_depth:(Variable.create "my_depth" K.rec_info)
+  |> create_code t decl t.erased.erased_code_id ~recursive:Non_recursive
+
 (* The compilation unit *)
 
 let check_unit_name compilation_unit (program : L.t) =
@@ -493,7 +525,8 @@ let convert ~machine_width ~compilation_unit (program : L.t) : result =
   in
   let { Lcnf_unit.body; module_block_size; exported_symbols } =
     Lcnf_unit.create t env program ~module_symbol ~return_continuation
-      ~function_code:(function_code t) ~code:(code t)
+      ~function_code:(function_code t) ~code:(code t) ~erased_code:(fun () ->
+        erased_code t)
   in
   Lcnf_unit.report_problems t program;
   let unit =

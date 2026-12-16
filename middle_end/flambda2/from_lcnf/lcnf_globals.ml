@@ -60,6 +60,15 @@ type global =
   | Missing_declaration
   | Unsupported_global of string
 
+(** What stands for the values that Lean erases (types, proofs): a closure that
+    returns itself, since Lean code may apply such a value, to any number of
+    arguments, and expects it back. *)
+type erased =
+  { erased_code_id : Code_id.t;
+    erased_function_slot : Function_slot.t;
+    erased_symbol : Symbol.t
+  }
+
 type t =
   { machine_width : Target_system.Machine_width.t;
     compilation_unit : Compilation_unit.t;
@@ -70,7 +79,9 @@ type t =
     mutable string_count : int;
     mutable unsupported : string list;
     mutable unsupported_set : String_set.t;
-    mutable runtime_used : bool
+    mutable runtime_used : bool;
+    erased : erased;
+    mutable erased_used : bool
   }
 
 let make_global compilation_unit (decl : L.decl) =
@@ -135,6 +146,18 @@ let make_globals compilation_unit (program : L.t) =
       String_map.add decl.name (make_global compilation_unit decl) globals)
     missing program.decls
 
+let make_erased compilation_unit =
+  let name = "lean_erased" in
+  { erased_code_id =
+      Code_id.create ~name ~slot_stamp:None ~debug:Debuginfo.none
+        compilation_unit;
+    erased_function_slot =
+      Function_slot.create compilation_unit ~name
+        ~size:
+          (Function_slot.size_from_arity ~num_complex_params:1 ~is_tupled:false);
+    erased_symbol = Lcnf_names.erased_symbol compilation_unit
+  }
+
 let create ~machine_width ~compilation_unit (program : L.t) =
   let inductives =
     List.fold_left
@@ -162,7 +185,9 @@ let create ~machine_width ~compilation_unit (program : L.t) =
     string_count = 0;
     unsupported = [];
     unsupported_set = String_set.empty;
-    runtime_used = false
+    runtime_used = false;
+    erased = make_erased compilation_unit;
+    erased_used = false
   }
 
 let find_global t name = String_map.find_opt name t.globals
@@ -180,6 +205,10 @@ let target_int t n = Target_ocaml_int.of_int t.machine_width n
 
 let tagged_int t n =
   Simple.const (Reg_width_const.tagged_immediate (target_int t n))
+
+let erased t =
+  t.erased_used <- true;
+  Simple.symbol t.erased.erased_symbol
 
 let string_symbol t contents =
   match String_map.find_opt contents t.strings with

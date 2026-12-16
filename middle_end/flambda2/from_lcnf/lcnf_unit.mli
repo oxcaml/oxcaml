@@ -45,7 +45,8 @@ type t =
 
 (** [function_code] gives the code of a function: if it is defined recursively,
     [recursive_group] names the functions being defined with it. [code]
-    translates the code that computes a constant. This is called once, after
+    translates the code that computes a constant. [erased_code] gives the code
+    of the closure that stands for erased values. This is called once, after
     which the functions below say what the translation came across. *)
 val create :
   Lcnf_globals.t ->
@@ -60,6 +61,7 @@ val create :
     Lcnf.code ->
     Code.t) ->
   code:(Lcnf_env.t -> Lcnf.code -> RE.t) ->
+  erased_code:(unit -> Code.t) ->
   t
 
 (** Without [-lean-stub-missing-externs], fails with {!Lcnf.Error} if there was

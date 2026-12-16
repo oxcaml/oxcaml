@@ -67,7 +67,7 @@ let simple_of_var env var = fst (find_var env var)
 let simple_of_arg globals env (arg : L.arg) =
   match arg with
   | Var var -> simple_of_var env var
-  | Erased_arg -> Lcnf_globals.tagged_int globals 0
+  | Erased_arg -> Lcnf_globals.erased globals
 
 let simples_of_args globals env args = List.map (simple_of_arg globals env) args
 
