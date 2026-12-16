@@ -1404,8 +1404,8 @@ let rec lam ppf = function
       fprintf ppf "*%a" Ident.print id
   | Lconst cst ->
       struct_const ppf cst
-  | Llaw id ->
-      fprintf ppf "(law %a)" Ident.print id
+  | Llaw (id, body) ->
+      fprintf ppf "@[<2>(law@ %a@ %a)@]" Ident.print id lam body
   | Lapply ap ->
       let lams ppf largs =
         List.iter (fun l -> fprintf ppf "@ %a" lam l) largs in

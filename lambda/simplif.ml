@@ -1025,6 +1025,7 @@ let annotated_result_layout ~recurse = function
   | Lmutlet (_, _, _, _, body)
   | Lletrec (_, body)
   | Lsequence (_, body)
+  | Llaw (_, body)
   | Levent (body, _)
   | Lifused (_, body)
   | Lexclave body
@@ -1036,7 +1037,6 @@ let annotated_result_layout ~recurse = function
       if Clflags.target_is_native () || Clflags.is_flambda2 ()
       then Some (Lambda.primitive_result_layout prim)
       else None
-  | Llaw _ -> Some Lambda.layout_void
   | Lvar _ | Lmutvar _ | Lconst _ | Lfunction _ | Lstaticraise _
   | Lwhile _ | Lfor _ | Lassign _ | Lkindtemplate _ | Lkindinstantiate _
   | Ltemplate _ | Linstantiate _ ->

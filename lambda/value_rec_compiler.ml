@@ -220,7 +220,6 @@ let compute_static_size lam =
           binding_size
       end
     | Lmutvar _ -> dynamic_size lam
-    | Llaw _ -> fatal_error_invalid_constructor lam
     | Lconst _ -> Constant
     | Lapply _ -> dynamic_size lam
     | Lfunction lfun -> Function lfun
@@ -260,7 +259,8 @@ let compute_static_size lam =
       compute_and_join_sizes env [body; handler]
     | Lifthenelse (_cond, ifso, ifnot, _) ->
       compute_and_join_sizes env [ifso; ifnot]
-    | Lsequence (_, e) ->
+    | Lsequence (_, e)
+    | Llaw (_, e) ->
       compute_expression_size env e
     | Lwhile _
     | Lfor _
@@ -872,6 +872,9 @@ let rec split_static_function lfun block_var local_idents lam :
   | Lsequence (e1, e2) ->
     let+ e2 = split_static_function lfun block_var local_idents e2 in
     Lsequence (e1, e2)
+  | Llaw (id, body) ->
+    let+ body = split_static_function lfun block_var local_idents body in
+    Llaw (id, body)
   | Levent (lam, lev) ->
     let+ lam = split_static_function lfun block_var local_idents lam in
     Levent (lam, lev)
@@ -893,7 +896,6 @@ let rec split_static_function lfun block_var local_idents lam :
       Reachable ({ lifted with lfun }, Lsafe (why, lam))
     end
   | Lmutvar _
-  | Llaw _
   | Lconst _
   | Lapply _
   | Lprim _
