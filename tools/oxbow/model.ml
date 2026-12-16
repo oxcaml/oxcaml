@@ -556,8 +556,8 @@ and Type : sig
   and law_decl =
     { flag : Asttypes.law_flag
     ; type_parameter_layouts : Layout.parameter list
-    ; params : t list
-    ; assumptions : law_clause list
+    ; parameters : t list
+    ; preconditions : law_clause list
     ; conclusion : law_clause
     }
 

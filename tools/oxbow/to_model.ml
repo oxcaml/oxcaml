@@ -1412,9 +1412,9 @@ and law
       List.map
         (layout_of_type_parameter ~env:type_context.env)
         type_context.type_variables
-  ; params =
+  ; parameters =
       List.map (type_expr ~type_context) law_param_types
-  ; assumptions = List.map clause law_assumptions
+  ; preconditions = List.map clause law_assumptions
   ; conclusion = clause law_conclusion
   }
 

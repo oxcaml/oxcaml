@@ -245,14 +245,14 @@ let name_free_variables
     | Function f -> Function { f with body = under_binder f.body }
     | Law { decl; ident } ->
       let inside =
-        name_free_variables_at_depth (depth + List.length decl.params)
+        name_free_variables_at_depth (depth + List.length decl.parameters)
       in
       let clause (c : Model.Type.law_clause) =
         { c with lhs = inside c.lhs; rhs = inside c.rhs }
       in
       let decl =
         { decl with
-          assumptions = List.map clause decl.assumptions
+          preconditions = List.map clause decl.preconditions
         ; conclusion = clause decl.conclusion
         }
       in

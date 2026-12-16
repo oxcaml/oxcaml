@@ -732,14 +732,14 @@ and law_flag : Asttypes.law_flag -> Json.t = function
   | Provable -> Json.String "provable"
 
 and law
-    ({ flag; type_parameter_layouts; params; assumptions; conclusion }
+    ({ flag; type_parameter_layouts; parameters; preconditions; conclusion }
      : Model.Type.law_decl)
     : Json.t =
   Json.Object
     [ "flag", law_flag flag
     ; "typeParameterLayouts", array parameter_layout type_parameter_layouts
-    ; "params", array type_expr params
-    ; "assumptions", array law_clause assumptions
+    ; "parameters", array type_expr parameters
+    ; "preconditions", array law_clause preconditions
     ; "conclusion", law_clause conclusion
     ]
 
