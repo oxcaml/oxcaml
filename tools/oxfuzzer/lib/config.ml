@@ -94,6 +94,12 @@ let max_array_copy_count = 8
 
 let max_stack_data_count = 8
 
+let max_specific_case_count = 2
+
+let max_pattern_depth = 3
+
+let max_record_pattern_fields = 3
+
 let max_probability = 10_000
 
 (* Probabilities out of [max_probability], conditional on reaching each
@@ -180,6 +186,18 @@ let local_argument_probability = 7_500
 
 let local_field_probability = 5_000
 
+let merged_case_probability = 5_000
+
+let pattern_leaf_probability = 3_000
+
+let or_pattern_probability = 2_500
+
+let guard_probability = 5_000
+
+let exception_case_probability = 2_500
+
+let general_match_probability = 3_000
+
 type assertion_mode =
   | Disabled
   | Unreachable_only
@@ -230,7 +248,8 @@ module Swarm = struct
       polymorphic_comparisons : bool;
       array_operations : bool;
       unboxed_product_arrays : bool;
-      stack_data : bool
+      stack_data : bool;
+      patterns : bool
     }
 
   let create random_state =
@@ -281,7 +300,8 @@ module Swarm = struct
       polymorphic_comparisons = Random.State.bool random_state;
       array_operations = Random.State.bool random_state;
       unboxed_product_arrays = Random.State.bool random_state;
-      stack_data = Random.State.bool random_state
+      stack_data = Random.State.bool random_state;
+      patterns = Random.State.bool random_state
     }
 
   let to_string t =
@@ -327,7 +347,8 @@ module Swarm = struct
       "polymorphic_comparisons", t.polymorphic_comparisons;
       "array_operations", t.array_operations;
       "unboxed_product_arrays", t.unboxed_product_arrays;
-      "stack_data", t.stack_data ]
+      "stack_data", t.stack_data;
+      "patterns", t.patterns ]
     |> List.map (fun (name, enabled) -> Format.sprintf "  %s = %b" name enabled)
     |> List.cons
          (Format.sprintf "  assertions = %s"

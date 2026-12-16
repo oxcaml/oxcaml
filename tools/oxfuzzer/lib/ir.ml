@@ -137,6 +137,19 @@ module Number = struct
     | Float | Float32 ->
       Misc.fatal_errorf "Number.of_integral_bits: expected an integral type"
 
+  let to_pattern number =
+    let integer value suffix =
+      Ast_helper.Pat.constant
+        (Ast_helper.Const.mk (Pconst_integer (value, suffix)))
+    in
+    match number with
+    | Int n -> integer (Int.to_string n) None
+    | Nativeint n -> integer (Nativeint.to_string n) (Some 'n')
+    | Int64 n -> integer (Int64.to_string n) (Some 'L')
+    | Int32 n -> integer (Int32.to_string n) (Some 'l')
+    | Float _ | Float32 _ | Int16 _ | Int8 _ ->
+      Misc.fatal_errorf "Number.to_pattern: unsupported type"
+
   let to_code ~unboxed number =
     let constant desc = Ast_helper.Exp.constant (Ast_helper.Const.mk desc) in
     let integer value suffix =
@@ -293,14 +306,10 @@ module Sum = struct
       | 1 -> "This"
       | _ -> Misc.fatal_errorf "Or_null: invalid constructor index")
 
-  let constructor_pattern sum (constructor : Ty.constructor) names =
-    if List.length names <> List.length constructor.args
+  let constructor_pattern_of_patterns sum (constructor : Ty.constructor)
+      patterns =
+    if List.length patterns <> List.length constructor.args
     then Misc.fatal_errorf "Constructor pattern: incorrect number of arguments";
-    let patterns =
-      List.map
-        (fun name -> Ast_helper.Pat.var (loc (Name.to_string name)))
-        names
-    in
     let arg =
       match patterns with
       | [] -> None
@@ -312,6 +321,12 @@ module Sum = struct
           )
     in
     Ast_helper.Pat.construct (lid (constructor_name sum constructor)) arg
+
+  let constructor_pattern sum constructor names =
+    constructor_pattern_of_patterns sum constructor
+      (List.map
+         (fun name -> Ast_helper.Pat.var (loc (Name.to_string name)))
+         names)
 end
 
 module Binding = struct
@@ -877,9 +892,10 @@ module Expr = struct
           args : t list
         }
     | Match of
-        { sum : Sum.t;
+        { ty : Ty.t;
           scrutinee : t;
-          cases : case list
+          cases : case list;
+          exception_cases : t Handler.t list
         }
     | Opaque of t
     | Un_op of
@@ -1010,10 +1026,19 @@ module Expr = struct
     }
 
   and case =
-    { constructor : Ty.constructor;
-      bindings : Binding.t list;
+    { pattern : pattern;
+      guard : t option;
       body : t
     }
+
+  and pattern =
+    | P_any
+    | P_var of Name.t
+    | P_literal of t
+    | P_construct of Sum.t * Ty.constructor * pattern list
+    | P_tuple of pattern list
+    | P_record of Ty.record * (Ty.field * pattern) list
+    | P_or of pattern * pattern
 
   and place =
     | Variable of Name.t
@@ -1065,6 +1090,38 @@ module Expr = struct
       else Ast_helper.Exp.record
     in
     constrain (Ty.Record record) (make fields source)
+
+  let rec pattern_to_code = function
+    | P_any -> Ast_helper.Pat.any ()
+    | P_var name -> Ast_helper.Pat.var (loc (Name.to_string name))
+    | P_literal (Const { number; unboxed = false }) -> Number.to_pattern number
+    | P_literal (Bool_const b) ->
+      Ast_helper.Pat.construct (lid (Bool.to_string b)) None
+    | P_literal (String_const s) ->
+      Ast_helper.Pat.constant (Ast_helper.Const.string s)
+    | P_literal _ -> Misc.fatal_errorf "Literal: expected a constant"
+    | P_construct (sum, constructor, args) ->
+      Sum.constructor_pattern_of_patterns sum constructor
+        (List.map pattern_to_code args)
+    | P_tuple components ->
+      Ast_helper.Pat.unboxed_tuple
+        (List.map (fun pattern -> None, pattern_to_code pattern) components)
+        Closed
+    | P_record (record, fields) ->
+      if List.is_empty fields then Misc.fatal_errorf "Record: no fields";
+      let make =
+        if record.unboxed
+        then Ast_helper.Pat.record_unboxed_product
+        else Ast_helper.Pat.record
+      in
+      make
+        (List.map
+           (fun (field, pattern) ->
+             lid (Ty.field_name record field), pattern_to_code pattern)
+           fields)
+        Open
+    | P_or (left, right) ->
+      Ast_helper.Pat.or_ (pattern_to_code left) (pattern_to_code right)
 
   let rec to_code : t -> Parsetree.expression = function
     | Const { number; unboxed } -> Number.to_code ~unboxed number
@@ -1149,18 +1206,20 @@ module Expr = struct
             (Ast_helper.Exp.tuple (List.map (fun value -> None, value) values))
       in
       Ast_helper.Exp.construct (lid (Sum.constructor_name sum constructor)) arg
-    | Match { sum; scrutinee; cases } ->
+    | Match { ty; scrutinee; cases; exception_cases } ->
+      let case { pattern; guard; body } =
+        Ast_helper.Exp.case (pattern_to_code pattern)
+          ?guard:(Option.map to_code guard) (to_code body)
+      in
+      let exception_case handler =
+        let case = Handler.to_case to_code handler in
+        { case with
+          Parsetree.pc_lhs = Ast_helper.Pat.exception_ case.Parsetree.pc_lhs
+        }
+      in
       Ast_helper.Exp.match_
-        (constrain (Sum.ty sum) (to_code scrutinee))
-        (List.map
-           (fun { constructor; bindings; body } ->
-             let names =
-               List.map (fun (binding : Binding.t) -> binding.name) bindings
-             in
-             Ast_helper.Exp.case
-               (Sum.constructor_pattern sum constructor names)
-               (to_code body))
-           cases)
+        (constrain ty (to_code scrutinee))
+        (List.map case cases @ List.map exception_case exception_cases)
     | Opaque expr ->
       apply (qualified_ident "Sys" "opaque_identity") [to_code expr]
     | Un_op { ty; op; arg } -> Un_op.to_code ty op ~arg:(to_code arg)
