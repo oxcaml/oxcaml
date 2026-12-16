@@ -185,6 +185,12 @@ LEAN_SOURCES ?=
 LEAN_TESTS_DIR ?= _lean_tests
 lean_tests = middle_end/flambda2/tests/lcnf
 runtest-lean: _install
+	mkdir -p '$(LEAN_TESTS_DIR)'
+	cp $(lean_tests)/runtime_checks.ml '$(LEAN_TESTS_DIR)'
+	cd '$(LEAN_TESTS_DIR)' && \
+	  '$(CURDIR)/_install/bin/ocamlopt' -I +unix -I +lean_runtime unix.cmxa \
+	    lean_runtime.cmxa runtime_checks.ml -o runtime_checks.exe && \
+	  ./runtime_checks.exe
 	LEAN='$(LEAN)' \
 	  OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
 	  bash $(lean_tests)/run.sh '$(LEAN_TESTS_DIR)'
