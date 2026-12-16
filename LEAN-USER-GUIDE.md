@@ -89,7 +89,8 @@ reading):
 | `def fooBar`, `Shape.area` | `foo_bar`, `shape_area` |
 | inductive type | variant type, constructors in the same order |
 | structure | record |
-| `List α`, `Option α`, `α × β`, `Bool`, `Unit`, `String` | `'a list`, `'a option`, `'a * 'b`, `bool`, `unit`, `string` |
+| `List α`, `Option α`, `α × β` | `'a list`, `'a option`, `'a * 'b` |
+| `Bool`, `Unit`, `String` | `bool`, `unit`, `string` |
 | `Nat`, `Int` | `Lean_types.Nat.t`, `Lean_types.Int.t` (arbitrary precision) |
 | `Array α` | `'a Lean_types.Array.t` |
 | `Float`, `UInt64`, ... | `float`, `int64`, ... |
@@ -114,9 +115,18 @@ imported modules first, as for OxCaml files.
 |---|---|
 | `-lean <command>` | the Lean executable (default `lean`) |
 | `-leanopt <opt>` | pass an option to Lean |
-| `-lean-dir <dir>` | where compiled Lean library modules are kept (default `_lean`) |
-| `-lean-root <dir>` | the directory below which a file's path gives its module name, for nested modules: `-lean-root . Render/Vec3.lean` is the module `Render.Vec3` |
-| `-lean-stub-missing-externs` | let code that uses a Lean primitive the runtime lacks compile, failing only if that primitive is called |
+| `-lean-dir <dir>` | where compiled library modules are kept (`_lean`) |
+| `-lean-root <dir>` | the directory that module names are relative to |
+| `-lean-stub-missing-externs` | fail at run time, not when compiling |
+| `-no-lean-task-fibers` | do not run tasks in fibers (link time only) |
+
+With `-lean-root . Render/Vec3.lean` is the module `Render.Vec3`; the
+default root is the directory of the file. With
+`-lean-stub-missing-externs`, code that uses a Lean primitive that the
+runtime lacks, or a construct that is not supported, compiles, and fails
+only if that code is run. By default each task runs in a fiber, so a task
+that waits for another does not keep a domain; see
+`LEAN-SEMANTIC-DIFFERENCES.md`.
 
 When one Lean file imports another, compile the imported one first (or list
 it first on the command line).
