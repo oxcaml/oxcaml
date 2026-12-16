@@ -108,7 +108,7 @@ let dacc_inside_function context ~outer_dacc ~params ~my_closure ~my_alloc_mode
     DE.enter_closure code_id denv ~return_continuation ~exn_continuation
       ~my_closure
       ~my_alloc_region:(Alloc_mode.For_applications.alloc_region my_alloc_mode)
-    |> DE.set_loopify_state loopify_state
+      ~loopify_state
     |> DE.increment_continuation_scope
   in
   let denv =
@@ -317,7 +317,6 @@ let compute_result_types ~is_a_functor ~is_opaque ~return_cont_uses
         (Continuation_uses.get_uses uses)
         ~is_recursive:false ~params:return_cont_params ~env_at_fork
         ~consts_lifted_after_fork:lifted_consts_this_function
-        ~previous_extra_params_and_args:EPA.empty
     in
     let bound_params_and_results =
       Bound_parameters.append params return_cont_params

@@ -509,12 +509,26 @@ module Functor_parameter : sig
   val of_parsetree : functor_parameter -> t
 end
 
+module With_constraint : sig
+  type t = with_constraint =
+    | Pwith_type of Astlib.Longident.t loc * type_declaration
+    | Pwith_module of Astlib.Longident.t loc * Astlib.Longident.t loc
+    | Pwith_modtype of Astlib.Longident.t loc * module_type
+    | Pwith_jkind of Astlib.Longident.t loc * jkind_declaration
+    | Pwith_modtypesubst of Astlib.Longident.t loc * module_type
+    | Pwith_typesubst of Astlib.Longident.t loc * type_declaration
+    | Pwith_modsubst of Astlib.Longident.t loc * Astlib.Longident.t loc
+    | Pwith_jkindsubst of Astlib.Longident.t loc * jkind_declaration
+
+  val of_parsetree : with_constraint -> t
+end
+
 module Module_type_desc : sig
   type t = module_type_desc =
     | Pmty_ident of Astlib.Longident.t loc
     | Pmty_signature of signature
     | Pmty_functor of functor_parameter * module_type * Modes.t
-    | Pmty_with of module_type * with_constraint list
+    | Pmty_with of module_type * With_constraint.t list
     | Pmty_typeof of module_expr
     | Pmty_extension of extension
     | Pmty_alias of Astlib.Longident.t loc

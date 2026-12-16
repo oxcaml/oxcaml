@@ -77,6 +77,11 @@ This axis has five possible values, with `non_pointer < non_pointer64 < non_floa
 - A type is `non_float` if none of its values are floats.
 - A type is `separable` if either all or none of its values are floats. In order for the float array optimization to be sound, only `separable` types may be stored in `array`s.
 
+A type that is `non_pointer` is always `mod external_`, and a type that
+is `non_pointer64` is always `mod external64`, because the GC can safely
+ignore non-pointers. The converse is not true; see
+[externality](../../kinds/non-modal#externality).
+
 The `value_or_null` layout is `maybe_separable`, since `float or_null` has both
 float and non-float elements. However, all types in vanilla OCaml are
 `separable`.

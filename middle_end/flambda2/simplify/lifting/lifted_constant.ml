@@ -283,50 +283,24 @@ let create_code code_id defining_expr =
     symbol_projections = Definition.symbol_projections definition
   }
 
-let create_definition definition =
-  let definitions = [definition] in
+let create_from_definitions definitions =
   { id = Id.mk ();
     definitions;
     bound_static = compute_bound_static definitions;
     defining_exprs = compute_defining_exprs definitions;
     is_fully_static =
-      Rebuilt_static_const.is_fully_static (Definition.defining_expr definition);
-    symbol_projections = Definition.symbol_projections definition
-  }
-
-let concat ts =
-  let definitions =
-    List.fold_left (fun definitions t -> t.definitions @ definitions) [] ts
-  in
-  let bound_static =
-    List.fold_left
-      (fun bound_static t -> Bound_static.concat t.bound_static bound_static)
-      Bound_static.empty ts
-  in
-  let defining_exprs =
-    List.fold_left
-      (fun defining_exprs t ->
-        Rebuilt_static_const.Group.concat t.defining_exprs defining_exprs)
-      Rebuilt_static_const.Group.empty ts
-  in
-  let is_fully_static =
-    List.fold_left
-      (fun is_fully_static t -> t.is_fully_static && is_fully_static)
-      true ts
-  in
-  let symbol_projections =
-    List.fold_left
-      (fun symbol_projections t ->
-        Variable.Map.disjoint_union ~eq:Symbol_projection.equal
-          t.symbol_projections symbol_projections)
-      Variable.Map.empty ts
-  in
-  { id = Id.mk ();
-    definitions;
-    bound_static;
-    defining_exprs;
-    is_fully_static;
-    symbol_projections
+      List.for_all
+        (fun definition ->
+          Rebuilt_static_const.is_fully_static
+            (Definition.defining_expr definition))
+        definitions;
+    symbol_projections =
+      List.fold_left
+        (fun symbol_projections definition ->
+          Variable.Map.disjoint_union ~eq:Symbol_projection.equal
+            (Definition.symbol_projections definition)
+            symbol_projections)
+        Variable.Map.empty definitions
   }
 
 let defining_exprs t =

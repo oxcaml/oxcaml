@@ -74,6 +74,15 @@ SetThreadDescription(HANDLE hThread, PCWSTR lpThreadDescription);
 #include <math.h>
 #include <stdbool.h>
 
+#ifdef __APPLE__
+#pragma push_macro("fallthrough")
+#undef fallthrough
+#include <dispatch/dispatch.h>
+#pragma pop_macro("fallthrough")
+#else
+#include <semaphore.h>
+#endif
+
 #include "caml/alloc.h"
 #include "caml/backtrace.h"
 #include "caml/backtrace_prim.h"
@@ -1204,4 +1213,84 @@ CAMLprim value caml_thread_fatal_spawn_outside_multicore(value unit) {
   /* CR-someday vkarvonen: Change [caml_fatal_error] to take [const char*] */
   caml_fatal_error("Multicore: domains have been spawned outside of Multicore");
   CAMLreturn(Val_unit);
+}
+
+#ifdef __APPLE__
+typedef dispatch_semaphore_t multicore_sem;
+#else
+typedef sem_t *multicore_sem;
+#endif
+#define Multicore_sem_val(v) (*(multicore_sem *)Data_custom_val(v))
+
+static void multicore_sem_finalize(value v)
+{
+  multicore_sem sem = Multicore_sem_val(v);
+  if (sem == NULL) return;
+#ifdef __APPLE__
+  dispatch_release(sem);
+#else
+  sem_destroy(sem);
+  caml_stat_free(sem);
+#endif
+}
+
+static const struct custom_operations multicore_sem_ops = {
+  .identifier = "_multicore_sem",
+  .finalize = multicore_sem_finalize,
+};
+
+CAMLprim value caml_multicore_sem_create(value unit)
+{
+  value v = caml_alloc_custom(&multicore_sem_ops, sizeof(multicore_sem), 0, 1);
+  Multicore_sem_val(v) = NULL;
+#ifdef __APPLE__
+  multicore_sem sem = dispatch_semaphore_create(0);
+  if (sem == NULL) caml_raise_out_of_memory();
+#else
+  multicore_sem sem = caml_stat_alloc_noexc(sizeof(*sem));
+  if (sem == NULL) caml_raise_out_of_memory();
+  if (sem_init(sem, 0, 0) != 0) {
+    int err = errno;
+    caml_stat_free(sem);
+    caml_check_error(err, "Multicore: sem_init");
+  }
+#endif
+  Multicore_sem_val(v) = sem;
+  return v;
+}
+
+CAMLprim value caml_multicore_sem_wait(value v)
+{
+  CAMLparam1(v);
+  multicore_sem sem = Multicore_sem_val(v);
+#ifdef __APPLE__
+  if (dispatch_semaphore_wait(sem, DISPATCH_TIME_NOW) != 0) {
+    caml_enter_blocking_section();
+    dispatch_semaphore_wait(sem, DISPATCH_TIME_FOREVER);
+    caml_leave_blocking_section();
+  }
+#else
+  int rc;
+  do { rc = sem_trywait(sem); } while (rc == -1 && errno == EINTR);
+  if (rc == -1) {
+    if (errno != EAGAIN) caml_check_error(errno, "Multicore: sem_trywait");
+    caml_enter_blocking_section();
+    do { rc = sem_wait(sem); } while (rc == -1 && errno == EINTR);
+    int err = rc == -1 ? errno : 0;
+    caml_leave_blocking_section();
+    caml_check_error(err, "Multicore: sem_wait");
+  }
+#endif
+  CAMLreturn(Val_unit);
+}
+
+CAMLprim value caml_multicore_sem_post(value v)
+{
+#ifdef __APPLE__
+  dispatch_semaphore_signal(Multicore_sem_val(v));
+#else
+  if (sem_post(Multicore_sem_val(v)) == -1)
+    caml_check_error(errno, "Multicore: sem_post");
+#endif
+  return Val_unit;
 }

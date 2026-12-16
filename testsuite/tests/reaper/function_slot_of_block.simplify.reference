@@ -84,14 +84,14 @@ apply direct(run_0_1 &toplevel) ($run_1 : _ -> imm tagged) (4) -> k1
         ($Stdlib.camlStdlib__print_int_45_96)
     in
     (apply ccall &toplevel inlining_state(depth(20))
-       ($`*extern*`.caml_format_int : val * val -> val)
+       ($`*extern*`.caml_format_int : val? * val? -> val?)
          ($Stdlib.camlStdlib__immstring_19, apply_result)
          -> k1
        where k1 (apply_result_1 : val) =
          let prim = %string_length (apply_result_1) in
          let Pstringlength = %tag_imm (prim) in
          (apply ccall &toplevel inlining_state(depth(20))
-            ($`*extern*`.caml_ml_output : val * val * val * val -> val)
+            ($`*extern*`.caml_ml_output : val? * val? * val? * val? -> val?)
               (stdout, apply_result_1, 0, Pstringlength)
               -> k1
             where k1 (param) =
@@ -102,13 +102,13 @@ apply direct(run_0_1 &toplevel) ($run_1 : _ -> imm tagged) (4) -> k1
         ($Stdlib.camlStdlib__print_newline_48_99)
     in
     (apply ccall &toplevel inlining_state(depth(10))
-       ($`*extern*`.caml_ml_output_char : val * val -> val)
+       ($`*extern*`.caml_ml_output_char : val? * val? -> val?)
          (stdout, 10)
          -> k1
        where k1 (param) =
          goto k
        where k =
          (apply ccall &toplevel inlining_state(depth(10))
-            ($`*extern*`.caml_ml_flush : val -> val) (stdout) -> k
+            ($`*extern*`.caml_ml_flush : val? -> val?) (stdout) -> k
             where k (param) =
               goto ret ($.)))
