@@ -679,6 +679,73 @@ let split_complex_binding ~env ~res (binding : complex binding) =
     in
     res, Split { new_bindings; split_binding }
 
+(* The stages of a variable bound to an expression with effects and coeffects
+   [effs] (for a binding that is not [Must_inline_and_duplicate]). *)
+
+let push_effect_stage env var effs =
+  match To_cmm_effects.classify_by_effects_and_coeffects effs with
+  (* CR gbury: Generative_immutable bindings are treated the same as pure
+     bindings. In particular this means that they can be moved across some
+     function calls, including GC ones, which may break some allocation tests.
+     However, that allows to sink down allocations that only occur in one branch
+     (when they are used linearly), which can help a lot. *)
+  | Pure | Generative_immutable -> env
+  | Effect -> { env with effect_stages = Effect var :: env.effect_stages }
+  | Coeffect_only ->
+    let effect_stages =
+      match env.effect_stages with
+      | Coeffect_only vars :: stages ->
+        (* Multiple coeffect-only bindings may be accumulated in the same
+           stage. *)
+        Coeffect_only (Variable.Set.add var vars) :: stages
+      | [] | Effect _ :: _ ->
+        Coeffect_only (Variable.Set.singleton var) :: env.effect_stages
+    in
+    { env with effect_stages }
+
+let push_validity_stage env var effs =
+  match Ece.validity effs with
+  | Validity.Can_move_anywhere -> env
+  | Validity.Can't_move_before_any_branch ->
+    let validity_stages =
+      match env.validity_stages with
+      | Depend_on_control_flow vars :: stages ->
+        Depend_on_control_flow (Variable.Set.add var vars) :: stages
+      | [] | Control_flow_point _ :: _ ->
+        Depend_on_control_flow (Variable.Set.singleton var)
+        :: env.validity_stages
+    in
+    { env with validity_stages }
+  | Validity.Control_flow_point ->
+    { env with validity_stages = Control_flow_point var :: env.validity_stages }
+
+(* Removal of [var] from the stages, wherever it is. *)
+let remove_from_stages env var =
+  let effect_stages =
+    List.filter_map
+      (fun stage ->
+        match stage with
+        | Effect var' -> if Variable.equal var var' then None else Some stage
+        | Coeffect_only vars ->
+          let vars = Variable.Set.remove var vars in
+          if Variable.Set.is_empty vars then None else Some (Coeffect_only vars))
+      env.effect_stages
+  in
+  let validity_stages =
+    List.filter_map
+      (fun stage ->
+        match stage with
+        | Control_flow_point var' ->
+          if Variable.equal var var' then None else Some stage
+        | Depend_on_control_flow vars ->
+          let vars = Variable.Set.remove var vars in
+          if Variable.Set.is_empty vars
+          then None
+          else Some (Depend_on_control_flow vars))
+      env.validity_stages
+  in
+  { env with effect_stages; validity_stages }
+
 (* Adding binding to the env and split them *)
 
 let rec add_binding_to_env ?extra env res var (Binding binding as b) =
@@ -699,9 +766,6 @@ let rec add_binding_to_env ?extra env res var (Binding binding as b) =
   env, res
 
 and add_to_effect_stages env res var (Binding binding) =
-  let classification =
-    To_cmm_effects.classify_by_effects_and_coeffects binding.effs
-  in
   let inline : _ inline = binding.inline in
   match inline with
   | Must_inline_and_duplicate -> (
@@ -715,32 +779,13 @@ and add_to_effect_stages env res var (Binding binding) =
        split some bindings late (particularly `must_inline_once` bindings), so
        always splitting `must_inline_and_duplicate` would not simplify the rest
        of the code much. *)
-    match classification with
+    match To_cmm_effects.classify_by_effects_and_coeffects binding.effs with
     | Pure | Generative_immutable -> env, res
     | Coeffect_only | Effect ->
       let env, res, _ = split_in_env env res var (binding : complex binding) in
       env, res)
-  | May_inline_once | Must_inline_once | Do_not_inline -> (
-    match classification with
-    (* CR gbury: Generative_immutable bindings are treated the same as pure
-       bindings. In particular this means that they can be moved across some
-       function calls, including GC ones, which may break some allocation tests.
-       However, that allows to sink down allocations that only occur in one
-       branch (when they are used linearly), which can help a lot. *)
-    | Pure | Generative_immutable -> env, res
-    | Effect ->
-      { env with effect_stages = Effect var :: env.effect_stages }, res
-    | Coeffect_only ->
-      let effect_stages =
-        match env.effect_stages with
-        | Coeffect_only vars :: stages ->
-          (* Multiple coeffect-only bindings may be accumulated in the same
-             stage. *)
-          Coeffect_only (Variable.Set.add var vars) :: stages
-        | [] | Effect _ :: _ ->
-          Coeffect_only (Variable.Set.singleton var) :: env.effect_stages
-      in
-      { env with effect_stages }, res)
+  | May_inline_once | Must_inline_once | Do_not_inline ->
+    push_effect_stage env var binding.effs, res
 
 and add_to_validity_stages env res var (Binding binding) =
   let inline : _ inline = binding.inline in
@@ -755,24 +800,8 @@ and add_to_validity_stages env res var (Binding binding) =
          binding because one of the arguments contains a control flow point *)
       let env, res, _ = split_in_env env res var (binding : complex binding) in
       env, res)
-  | May_inline_once | Must_inline_once | Do_not_inline -> (
-    match Ece.validity binding.effs with
-    | Validity.Can_move_anywhere -> env, res
-    | Validity.Can't_move_before_any_branch ->
-      let validity_stages =
-        match env.validity_stages with
-        | Depend_on_control_flow vars :: stages ->
-          Depend_on_control_flow (Variable.Set.add var vars) :: stages
-        | [] | Control_flow_point _ :: _ ->
-          Depend_on_control_flow (Variable.Set.singleton var)
-          :: env.validity_stages
-      in
-      { env with validity_stages }, res
-    | Validity.Control_flow_point ->
-      ( { env with
-          validity_stages = Control_flow_point var :: env.validity_stages
-        },
-        res ))
+  | May_inline_once | Must_inline_once | Do_not_inline ->
+    push_validity_stage env var binding.effs, res
 
 (* CR gbury: find a better name for this function *)
 and split_in_env env res var binding =
@@ -1029,6 +1058,33 @@ let inline_variable ?consider_inlining_effectful_expressions env res var =
       | Possible env ->
         let env = remove_binding env var in
         will_inline_simple env res binding))
+
+let after_unbound_expression env ~effs f =
+  (* A variable standing for the expression. It is bound to nothing, but it is
+     placed on the stages a binding with effects and coeffects [effs] would be,
+     so that [can_substitute] treats the delayed bindings as it would past such
+     a binding. *)
+  let var = Variable.create "*unbound*" Flambda_kind.value in
+  let env_with_var =
+    push_validity_stage (push_effect_stage env var effs) var effs
+  in
+  let env', result = f env_with_var in
+  let env' =
+    if
+      env'.effect_stages == env_with_var.effect_stages
+      && env'.validity_stages == env_with_var.validity_stages
+    then
+      (* The usual case: the stages are as the pushes left them, so removing
+         [var] gives back those of [env]. *)
+      { env' with
+        effect_stages = env.effect_stages;
+        validity_stages = env.validity_stages
+      }
+    else
+      (* [f] has pushed stages above [var] (a binding was split). *)
+      remove_from_stages env' var
+  in
+  env', result
 
 let find_pure_bound_cmm_expr env var =
   let var = resolve_alias env var in
