@@ -221,6 +221,6 @@ let decl_debuginfo (t : G.t) (decl : L.decl) =
         ~scopes:
           (S.enter_compilation_unit ~scopes:S.empty_scopes t.compilation_unit)
         ~assume_zero_alloc:Zero_alloc_utils.Assume_info.none
-        (Ident.create_local decl.name)
+        (Ident.create_local (L.display_name decl.name))
     in
     Debuginfo.from_location (S.of_location ~scopes (lean_location loc))

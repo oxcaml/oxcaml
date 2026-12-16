@@ -152,6 +152,26 @@ type t =
     missing : string list
   }
 
+let display_name name =
+  let len = String.length name in
+  let buf = Buffer.create len in
+  let rec go i =
+    if i < len
+    then
+      match name.[i] with
+      | '\\' when i + 1 < len ->
+        (match name.[i + 1] with
+        | '#' -> ()
+        | '@' -> Buffer.add_string buf "[anonymous]"
+        | c -> Buffer.add_char buf c);
+        go (i + 2)
+      | c ->
+        Buffer.add_char buf c;
+        go (i + 1)
+  in
+  go 0;
+  Buffer.contents buf
+
 let ty_is_scalar = function
   | Object | Tobject | Tagged | Erased | Void -> false
   | Uint8 | Uint16 | Uint32 | Uint64 | Usize | Float | Float32 -> true
@@ -519,7 +539,7 @@ let read_items ~file ~module_name ~line_of items =
     missing = List.rev missing
   }
 
-let format_version = "4"
+let format_version = "5"
 
 let read_file file =
   report_errors ~file (fun () ->

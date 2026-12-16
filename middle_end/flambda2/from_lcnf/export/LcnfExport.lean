@@ -70,7 +70,28 @@ def quote (s : String) : String := Id.run do
         |>.push (hexDigit (b.toNat % 16))
   return out ++ "\""
 
-def qname (n : Name) : String := quote (n.toString (escape := false))
+/-- A name for people to read: a hint, not an identifier. -/
+def display (n : Name) : String := quote (n.toString (escape := false))
+
+/-- A component of a name that is a string: a dot or a backslash gets a
+backslash before it, and [\#] comes first if there are only digits. -/
+def nameComponent (s : String) : String :=
+  let escaped := s.foldl (init := "") fun out c =>
+    if c == '.' || c == '\\' then (out.push '\\').push c else out.push c
+  if !s.isEmpty && s.all Char.isDigit then "\\#" ++ escaped else escaped
+
+/-- A name as text, such that different names give different texts: the
+components separated by dots, those that are numbers in decimal. Most names
+come out as Lean prints them. -/
+def nameText : Name → String
+  | .anonymous => "\\@"
+  | .str .anonymous s => nameComponent s
+  | .str p s => nameText p ++ "." ++ nameComponent s
+  | .num .anonymous n => toString n
+  | .num p n => nameText p ++ "." ++ toString n
+
+/-- The name of a declaration, a constructor or a type. -/
+def qname (n : Name) : String := quote (nameText n)
 
 def tyStr (e : Expr) : String :=
   match e with
@@ -109,7 +130,7 @@ def fv (x : FVarId) : M String := do
     return toString n
 
 def binder (x : FVarId) (name : Name) (type : Expr) : M String :=
-  return s!"{← fv x} {qname name} {tyStr type}"
+  return s!"{← fv x} {display name} {tyStr type}"
 
 def arg : Arg .impure → M String
   | .fvar x => fv x
@@ -605,7 +626,7 @@ def exportModule (modName : Name) (out : System.FilePath) : ExportM (Array Name)
   let (roots, mliState) ← selectRoots modIdx
   let types : NameMap Root := roots.foldl (fun m root => m.insert root.decl root) {}
   let h ← IO.FS.Handle.mk out .write
-  h.putStrLn s!"(lcnf 4 {qname modName})"
+  h.putStrLn s!"(lcnf 5 {display modName})"
   let initialisers ← initialisers modIdx
   let actions := initialisers.filterMap fun (n, isAction) => if isAction then some n else none
   -- Every declaration of the module is compiled, since other modules may

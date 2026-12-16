@@ -185,6 +185,14 @@ type t =
     missing : string list
   }
 
+(** The names of declarations, constructors and types are Lean names written so
+    that different names stay different: the components are separated by dots; a
+    component that is a number is written in decimal; in one that is a string, a
+    dot or a backslash has a backslash before it, and [\#] comes first if it is
+    made of digits only. The anonymous name is [\@]. This gives a name as Lean
+    prints it, for people to read: most names are unchanged. *)
+val display_name : string -> string
+
 val ty_is_scalar : ty -> bool
 
 (** Raised for input that cannot be compiled. *)
