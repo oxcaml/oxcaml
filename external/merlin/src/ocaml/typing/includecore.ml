@@ -525,11 +525,6 @@ type jkind_mismatch =
   | Manifest_missing
   | Manifest_mismatch
 
-<<<<<<< Merlin:simon-pbt-laws-type-checking
-||||||| Compiler:last-imported
-module Printtyp = Printtyp.Doc
-
-=======
 type law_mismatch =
   | Law_arity of { impl : int; intf : int }
   | Law_parameter_types of
@@ -538,9 +533,6 @@ type law_mismatch =
   | Law_clauses of { impl : Spec.expression; intf : Spec.expression }
   | Law_module_path of { path : Path.t; name : string }
 
-module Printtyp = Printtyp.Doc
-
->>>>>>> Compiler:HEAD
 let report_modality_sub_error first second ppf e =
   let Modality.Error (ax, {left; right}) = e in
   let print_modality id ppf m =
@@ -964,7 +956,7 @@ let report_type_mismatch first second decl env ppf err =
 let report_law_mismatch env ~impl:decl_impl ~intf:decl_intf ppf err =
   let pr fmt = Fmt.fprintf ppf fmt in
   let msg = Fmt.Doc.msg in
-  let path = Style.as_inline_code Printtyp.path in
+  let path = Style.as_inline_code Printtyp.Doc.path in
   pr "@ ";
   match err with
   | Law_arity { impl; intf } ->
