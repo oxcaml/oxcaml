@@ -982,10 +982,16 @@ type stdio_config =
     stderr_mode : int#
   }
 
+(* Several tasks may wait for a child. Only one of them can be told by the
+   system that it has exited, so the first to wait does that ([reaping]) and
+   the others wait for it, with [lock] held to look at the fields. *)
 type process =
   { pid : int;
     group : bool;
-    mutable exit_code : int option
+    mutable exit_code : int option;
+    mutable reaping : bool;
+    lock : Mutex.t;
+    reaped : Condition.t
   }
 
 type child =
@@ -1165,7 +1171,14 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
       { child_stdin = parent_stream 0 (parent_end 0);
         child_stdout = parent_stream 1 (parent_end 1);
         child_stderr = parent_stream 2 (parent_end 2);
-        process = { pid; group = setsid; exit_code = None }
+        process =
+          { pid;
+            group = setsid;
+            exit_code = None;
+            reaping = false;
+            lock = Mutex.create ();
+            reaped = Condition.create ()
+          }
       }
   in
   let failed error =
@@ -1227,29 +1240,52 @@ let wait_for_exit pid =
   then poll ~delay:0.001 ~until_collection:0. ~interval:0.01
   else waitpid [] pid
 
+(* Called with the lock of [process] held, which is released while this
+   waits for the child itself. *)
+let rec wait_for_code process =
+  match process.exit_code with
+  | Some code -> code
+  | None when process.reaping ->
+    Condition.wait process.reaped process.lock;
+    wait_for_code process
+  | None ->
+    process.reaping <- true;
+    Mutex.unlock process.lock;
+    let result =
+      match wait_for_exit process.pid with
+      | _, status -> Ok (exit_code status)
+      | exception exn -> Error exn
+    in
+    Mutex.lock process.lock;
+    process.reaping <- false;
+    Condition.broadcast process.reaped;
+    (match result with
+    | Ok code ->
+      process.exit_code <- Some code;
+      code
+    | Error exn -> raise exn)
+
 let lean_io_process_child_wait (_ : stdio_config) child : int io =
   let process = child.process in
-  match process.exit_code with
-  | Some code -> Ok code
-  | None ->
-    protect (fun () ->
-        let _, status = wait_for_exit process.pid in
-        let code = exit_code status in
-        process.exit_code <- Some code;
-        code)
+  protect (fun () ->
+      Mutex.protect process.lock (fun () -> wait_for_code process))
 
+(* While a task waits for the child, that task is the one to find out that
+   it has exited. *)
 let lean_io_process_child_try_wait (_ : stdio_config) child : int option io =
   let process = child.process in
-  match process.exit_code with
-  | Some _ as code -> Ok code
-  | None ->
-    protect (fun () ->
-        match waitpid [WNOHANG] process.pid with
-        | 0, _ -> None
-        | _, status ->
-          let code = exit_code status in
-          process.exit_code <- Some code;
-          Some code)
+  protect (fun () ->
+      Mutex.protect process.lock (fun () ->
+          match process.exit_code with
+          | Some _ as code -> code
+          | None when process.reaping -> None
+          | None -> (
+            match waitpid [WNOHANG] process.pid with
+            | 0, _ -> None
+            | _, status ->
+              let code = exit_code status in
+              process.exit_code <- Some code;
+              Some code)))
 
 (* A process group is signalled even after its leader has exited; a
    process that has exited and been waited for is not. *)
