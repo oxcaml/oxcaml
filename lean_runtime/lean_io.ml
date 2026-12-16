@@ -983,9 +983,12 @@ let lean_io_process_set_current_dir path =
 
 let lean_io_process_get_pid () = untag (Unix.getpid ())
 
-(* [Unix] has no [gettid]: this is the process identifier, which is that of
-   the main thread on Linux. *)
-let lean_io_get_tid () = unbox_int64 (Int64.of_int (Unix.getpid ()))
+(* [Unix] has no [gettid]. Each domain is a thread: this is the process
+   identifier, which is the identifier of the main thread on Linux, plus the
+   number of the domain. A task of the pool may go on in another domain
+   after it has waited for a task (see [Lean_task]). *)
+let lean_io_get_tid () =
+  unbox_int64 (Int64.of_int (Unix.getpid () + (Domain.self () :> int)))
 
 (* Child processes: Lean's [IO.Process.StdioConfig], whose fields are
    [piped], [inherit] or [null], and [IO.Process.Child], with the process
