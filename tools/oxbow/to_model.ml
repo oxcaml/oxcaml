@@ -351,7 +351,10 @@ and non_null_value_kind
   | Pintval -> Immediate
   | Pvariant { consts; non_consts } ->
     Variant
-      { immediates = consts
+      { immediates =
+          List.map
+            (fun bits_above_lsb -> Model.Value.{ bits_above_lsb })
+            consts
       ; blocks =
           List.map
             (fun (tag, c) -> block_constructor_kind tag c)
@@ -650,10 +653,13 @@ let rec lambda (context : context)
   | Lswitch (scrutinee, cases, _, _) ->
     Switch
       { scrutinee = lambda context scrutinee
-      ; n_consts = cases.sw_numconsts
-      ; n_blocks = cases.sw_numblocks
-      ; consts = List.map (switch_case context) cases.sw_consts
-      ; blocks = List.map (switch_case context) cases.sw_blocks
+      ; cases =
+          List.map
+            (switch_immediate context)
+            cases.sw_consts @
+          List.map
+            (switch_block_tag context)
+            cases.sw_blocks
       ; failaction = Option.map (lambda context) cases.sw_failaction
       }
   | Ltrywith (body, ident, _, handler, _) ->
@@ -1039,11 +1045,19 @@ and scalar_operation (context : context) (args : Lambda.lambda list)
         (Error.Message "Unary scalar operation requires exactly one argument")
     end
 
-and switch_case
+and switch_immediate
     (context : context)
-    ((case, body_if_matched) : (int * Lambda.lambda))
+    ((bits_above_lsb, body_if_matched) : (int * Lambda.lambda))
     : Model.Expr.switch_case =
-  { case
+  { pattern = Immediate { bits_above_lsb }
+  ; body_if_matched = lambda context body_if_matched
+  }
+
+and switch_block_tag
+    (context : context)
+    ((tag, body_if_matched) : (int * Lambda.lambda))
+    : Model.Expr.switch_case =
+  { pattern = Block_tag tag
   ; body_if_matched = lambda context body_if_matched
   }
 

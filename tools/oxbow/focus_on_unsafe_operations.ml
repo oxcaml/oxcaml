@@ -126,6 +126,11 @@ let shallow_name_of_scalar_operation : Model.Expr.Scalar_operation.t -> string =
   | Float_unary { operation; _ } -> float_unary operation
   | Float_binary { operation; _ } -> float_binary operation
 
+let shallow_name_of_immediate
+    ({ bits_above_lsb } : Model.Value.immediate)
+    : string =
+  "imm_" ^ Int.to_string bits_above_lsb
+
 let shallow_name_of_value : Model.Value.t -> string =
   let name_of_contents : Model.Value.contents -> string = function
     | Values _ -> "block"
@@ -135,7 +140,7 @@ let shallow_name_of_value : Model.Value.t -> string =
   in
   function
   | Block (No_mutable_fields { block }) -> name_of_contents block.contents
-  | Immediate { bits_above_lsb } -> Int.to_string bits_above_lsb
+  | Immediate imm -> shallow_name_of_immediate imm
   | Null -> "null"
 
 let rec shallow_name_of_expr : Model.Expr.t -> string = function
@@ -180,10 +185,18 @@ let rec shallow_name_of_expr : Model.Expr.t -> string = function
   | Value v -> shallow_name_of_value v
   | While _ -> "while_loop"
 
+let shallow_name_of_pattern : Model.Expr.switch_pattern -> string = function
+  | Immediate imm -> shallow_name_of_immediate imm
+  | Block_tag tag -> "tag_" ^ Int.to_string tag
+
 let shallow_name_of_precondition : Model.Focus.precondition -> string = function
   | Bind { ident; _ } -> Ident.name ident
+  | Matched { pattern; scrutinee } ->
+    shallow_name_of_expr scrutinee ^ "_matched_" ^ shallow_name_of_pattern pattern
   | Evaluated_to { expr; value } ->
     shallow_name_of_expr expr ^ "_eq_" ^ shallow_name_of_value value
+  | Didn't_match { pattern; scrutinee } ->
+    shallow_name_of_expr scrutinee ^ "_didn't_match_" ^ shallow_name_of_pattern pattern
 
 let dedup_name_and_add
     (name : string)
@@ -280,32 +293,39 @@ let name_free_variables
         }
     | Static_raise r -> Static_raise { r with args = List.map here r.args }
     | String_switch { scrutinee; cases; default } ->
-      let case (c : Model.Expr.string_switch_case) =
-        { c with body_if_string_matched = here c.body_if_string_matched }
-      in
       String_switch
         { scrutinee = here scrutinee
-        ; cases = List.map case cases
+        ; cases =
+            List.map
+              (fun c ->
+                 Model.Expr.{ c with
+                   body_if_string_matched = here c.body_if_string_matched })
+              cases
         ; default = Option.map here default
         }
-    | Switch s ->
-      let case (c : Model.Expr.switch_case) =
-        { c with body_if_matched = here c.body_if_matched }
-      in
+    | Switch { scrutinee; cases; failaction } ->
       Switch
-        { s with
-          scrutinee = here s.scrutinee
-        ; consts = List.map case s.consts
-        ; blocks = List.map case s.blocks
-        ; failaction = Option.map here s.failaction
+        { scrutinee = here scrutinee
+        ; cases =
+            List.map
+              (fun c ->
+                 Model.Expr.{ c with body_if_matched = here c.body_if_matched })
+              cases
+        ; failaction = Option.map here failaction
         }
     | Try_with t ->
       Try_with { t with body = here t.body; handler = under_binder t.handler }
     | While { condition; body } ->
       While { condition = here condition; body = here body }
-    (* Mutable binders are never lifted, and constant values are closed. *)
-    | Arbitrary | In_context _ | Mutable_var _ | Predef_exception _
-    | Primitive _ | Stuck | Value _ | Var _ -> expr
+    | Arbitrary
+    | In_context _
+    | Predef_exception _
+    | Primitive _
+    | Stuck
+    | Value _
+    | Var _
+      -> expr
+    | Mutable_var _ -> raise (Error.Message "focusing through a mutable variable")
   in
   match context.variables_in_scope with
   | [] -> expr

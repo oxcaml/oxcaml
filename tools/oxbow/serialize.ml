@@ -70,6 +70,13 @@ let value_kind_nullability (nullability : Model.Layout.nullability) : Json.t =
     | Non_null -> "nonNull"
     end
 
+let immediate ({ bits_above_lsb } : Model.Value.immediate) : Json.t =
+  Json.int bits_above_lsb |> tag "bitsAboveLsb"
+
+let pattern : Model.Expr.switch_pattern -> Json.t = function
+  | Immediate imm -> immediate imm |> tag "immediate"
+  | Block_tag t -> Json.int t |> tag "blockTag"
+
 let rec value_kind ({ non_null; nullability } : Model.Layout.value_kind)
     : Json.t =
   Json.Object
@@ -88,7 +95,7 @@ and non_null_value_kind : Model.Layout.non_null_value_kind -> Json.t = function
   | Variant { blocks; immediates } ->
     Json.Object
       [ ( "immediates"
-        , immediates |> array (fun i -> Json.int i |> tag "bitsAboveLsb")
+        , immediates |> array immediate
         )
       ; ( "blockCtorKinds"
         , blocks |> array block_constructor_kind
@@ -292,13 +299,10 @@ let rec expr : Model.Expr.t -> Json.t = function
       ]
     |> tag "stringSwitch"
   | Stuck -> Json.String "stuck"
-  | Switch { scrutinee; n_consts; n_blocks; consts; blocks; failaction } ->
+  | Switch { scrutinee; cases; failaction } ->
     Json.Object
       [ "scrutinee", expr scrutinee
-      ; "nImmediates", Json.int n_consts
-      ; "nBlocks", Json.int n_blocks
-      ; "immediates", array immediate_switch_case consts
-      ; "blocks", array block_switch_case blocks
+      ; "cases", array switch_case cases
       ; "failAction", option expr failaction
       ]
     |> tag "switch"
@@ -342,10 +346,7 @@ and value : Model.Value.t -> Json.t = function
       |> tag "noMutableFields"
     end
     |> tag "block"
-  | Immediate { bits_above_lsb } ->
-    Json.int bits_above_lsb
-    |> tag "bitsAboveLsb"
-    |> tag "immediate"
+  | Immediate imm -> immediate imm |> tag "immediate"
   | Null -> Json.String "null"
 
 and expr_binder
@@ -370,17 +371,11 @@ and string_switch_case
     : Json.t =
   Json.Object [ "bytes", bytes string; "body", expr body_if_string_matched ]
 
-and immediate_switch_case
-    ({ case; body_if_matched } : Model.Expr.switch_case) : Json.t =
+and switch_case
+    ({ pattern = p; body_if_matched } : Model.Expr.switch_case)
+    : Json.t =
   Json.Object
-    [ "immediate", Json.int case |> tag "bitsAboveLsb"
-    ; "body", expr body_if_matched
-    ]
-
-and block_switch_case
-    ({ case; body_if_matched } : Model.Expr.switch_case) : Json.t =
-  Json.Object
-    [ "tag", Json.int case
+    [ "pattern", pattern p
     ; "body", expr body_if_matched
     ]
 

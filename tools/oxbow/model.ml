@@ -14,66 +14,6 @@ type 'a named =
   ; item : 'a
   }
 
-module Layout = struct
-  type nullability =
-    | Non_null
-    | Nullable
-
-  type bit_width_32_or_64 =
-    | Bit_width_32
-    | Bit_width_64
-
-  type bit_width_32_or_64_or_native =
-    | Native_bit_width
-    | Platform_independent of bit_width_32_or_64
-
-  type array_kind =
-    | Floats
-    | General_values
-    | Immediates
-    | Non_floats
-
-  type value_kind =
-    { non_null : non_null_value_kind
-    ; nullability : nullability
-    }
-
-  and non_null_value_kind =
-    | Array of array_kind
-    | Boxed_float of
-        { bit_width : bit_width_32_or_64
-        }
-    | Boxed_int of
-        { bit_width : bit_width_32_or_64_or_native
-        }
-    | General_value
-    | Immediate
-    | Variant of
-        { blocks : block_constructor_kind list
-        ; immediates : int list
-        }
-
-  and block_constructor_kind =
-    { tag : int
-    ; shape : block_constructor_shape
-    }
-
-  and block_constructor_shape =
-    | Undetermined
-    | Uniform of value_kind list
-
-  type t =
-    | Top
-    | Value of
-        { value_kind : value_kind
-        }
-    | Void
-
-  type parameter =
-    | Fixed_layout of t
-    | Layout_polymorphic
-end
-
 type module_path =
   | Apply of
       { functor_ : module_path
@@ -485,10 +425,7 @@ module rec Expr : sig
     | Stuck
     | Switch of
         { scrutinee : t
-        ; n_consts : int
-        ; n_blocks : int
-        ; consts : switch_case list
-        ; blocks : switch_case list
+        ; cases : switch_case list
         ; failaction : t option
         }
     (* CR-soon wsturgeon: encode static raise/catch with this *)
@@ -525,18 +462,24 @@ module rec Expr : sig
     ; body_if_string_matched : t
     }
 
+  and switch_pattern =
+    | Immediate of Value.immediate
+    | Block_tag of int
+
   and switch_case =
-    { case : int
+    { pattern : switch_pattern
     ; body_if_matched : t
     }
 end = Expr
 
 and Value : sig
+  type immediate =
+    { bits_above_lsb : int
+    }
+
   type t =
     | Block of indirection
-    | Immediate of
-        { bits_above_lsb : int
-        }
+    | Immediate of immediate
     | Null
     (* CR wsturgeon: unboxed types as bit/byte vectors *)
 
@@ -736,12 +679,72 @@ and Type : sig
     | Unit
 end = Type
 
+and Layout : sig
+  type nullability =
+    | Non_null
+    | Nullable
+
+  type bit_width_32_or_64 =
+    | Bit_width_32
+    | Bit_width_64
+
+  type bit_width_32_or_64_or_native =
+    | Native_bit_width
+    | Platform_independent of bit_width_32_or_64
+
+  type array_kind =
+    | Floats
+    | General_values
+    | Immediates
+    | Non_floats
+
+  type value_kind =
+    { non_null : non_null_value_kind
+    ; nullability : nullability
+    }
+
+  and non_null_value_kind =
+    | Array of array_kind
+    | Boxed_float of
+        { bit_width : bit_width_32_or_64
+        }
+    | Boxed_int of
+        { bit_width : bit_width_32_or_64_or_native
+        }
+    | General_value
+    | Immediate
+    | Variant of
+        { blocks : block_constructor_kind list
+        ; immediates : Value.immediate list
+        }
+
+  and block_constructor_kind =
+    { tag : int
+    ; shape : block_constructor_shape
+    }
+
+  and block_constructor_shape =
+    | Undetermined
+    | Uniform of value_kind list
+
+  type t =
+    | Top
+    | Value of
+        { value_kind : value_kind
+        }
+    | Void
+
+  type parameter =
+    | Fixed_layout of t
+    | Layout_polymorphic
+end = Layout
+
 module Focus = struct
   type precondition =
     | Bind of
-        { ident : Ident.t
+        { definition : Expr.t
+        ; ident : Ident.t
         ; semantic_type : Type.t
-        ; definition : Expr.t
         }
     | Evaluated_to of
         { expr : Expr.t
@@ -749,14 +752,14 @@ module Focus = struct
         }
 
   type obligation =
+    | Equal of
+        { lhs : Expr.t
+        ; rhs : Expr.t
+        ; semantic_type : Type.t
+        }
     | Semantic_type_obligation of
         { expr : Expr.t
         ; semantic_type : Type.t
-        }
-    | Equal of
-        { semantic_type : Type.t
-        ; lhs : Expr.t
-        ; rhs : Expr.t
         }
 
   type 'a t =
