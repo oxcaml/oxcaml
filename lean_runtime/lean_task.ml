@@ -313,7 +313,9 @@ type context =
     mutable streams : streams; [@atomic]
     mutable in_fiber : bool; [@atomic]
         (** Whether what runs can be taken off the domain when it waits. *)
-    mutable in_pool : bool [@atomic]  (** Whether the domain is a worker. *)
+    mutable in_pool : bool; [@atomic]  (** Whether the domain is a worker. *)
+    mutable dedicated : bool [@atomic]
+        (** Whether the domain was made for one task. *)
   }
 
 let no_streams = { input = None; output = None; error = None }
@@ -323,7 +325,8 @@ let context_key =
       { current = None;
         streams = no_streams;
         in_fiber = false;
-        in_pool = false
+        in_pool = false;
+        dedicated = false
       })
 
 (** Not to be kept across anything that may wait: the task may go on in
@@ -448,7 +451,8 @@ let outside_waiting = Atomic.make 0
 (** Changes when the pool may have become quiet while such a domain sleeps. *)
 let quiet_epoch = Atomic.make 0
 
-(** Whether nothing is running or about to run that could finish a task. *)
+(** Whether nothing is running or about to run that could finish a task. The
+    tasks with domains of their own that sleep are not counted. *)
 let quiet s = s.queued = 0 && running s = 0 && s.dedicated_running = 0
 
 (** To be called by whoever may have made the pool quiet: a domain that waits
@@ -567,15 +571,18 @@ and spawn_worker () =
     in
     if workers = 0 then run_queued () else wake_waiters ()
 
+and count_dedicated change =
+  update (fun s ->
+      { s with dedicated_running = s.dedicated_running + change }, ())
+
 and start_dedicated (cell : cell) =
-  update (fun s -> { s with dedicated_running = s.dedicated_running + 1 }, ());
+  count_dedicated 1;
   let finish () =
-    update (fun s ->
-        let dedicated_running = s.dedicated_running - 1 in
-        { s with dedicated_running }, ());
+    count_dedicated (-1);
     settled ()
   in
   let body () =
+    Atomic.Loc.set [%atomic.loc (context ()).dedicated] true;
     run cell;
     finish ()
   in
@@ -849,14 +856,23 @@ let rec outside_waits finished =
           || has_dropped ());
       outside_waits finished))
 
-(** The domain sleeps until [finished ()]. *)
+(** The domain sleeps until [finished ()]. A task with a domain of its own is
+    not running meanwhile: the pool may be quiet while it sleeps, as it may
+    while the workers do. *)
 let sleeps finished =
-  if Atomic.Loc.get [%atomic.loc (context ()).in_pool]
+  let context = context () in
+  if Atomic.Loc.get [%atomic.loc context.in_pool]
   then worker_waits finished
-  else (
+  else
+    let dedicated = Atomic.Loc.get [%atomic.loc context.dedicated] in
     Atomic.incr outside_waiting;
+    if dedicated
+    then (
+      count_dedicated (-1);
+      settled ());
     outside_waits finished;
-    Atomic.decr outside_waiting)
+    if dedicated then count_dedicated 1;
+    Atomic.decr outside_waiting
 
 (** Waits until one of [cells] has finished. Without a pool only the dropping
     of a promise can make one finish. A task in a fiber is suspended, unless
