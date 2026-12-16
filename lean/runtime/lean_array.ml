@@ -190,21 +190,23 @@ let[@inline] buffer t =
     not written again, so it is left alone here; the array is given another, as
     it also is so that sharing it does not visit what its log recorded. *)
 let share t =
-  let log = t.log in
-  if may_update t
+  if t.mark != Lean_mark.array_shared
   then (
-    log.size <- -1;
-    if Obj.size log.entries > 0
+    let log = t.log in
+    if may_update t
     then (
-      t.log <- new_log log.buffer ~size:(-1) ~entries:(no_elements ());
-      t.position <- 0))
-  else (
-    t.log
-      <- new_log
-           (contents t ~capacity:t.size)
-           ~size:(-1) ~entries:(no_elements ());
-    t.position <- 0);
-  t.mark <- Lean_mark.array_shared
+      log.size <- -1;
+      if Obj.size log.entries > 0
+      then (
+        t.log <- new_log log.buffer ~size:(-1) ~entries:(no_elements ());
+        t.position <- 0))
+    else (
+      t.log
+        <- new_log
+             (contents t ~capacity:t.size)
+             ~size:(-1) ~entries:(no_elements ());
+      t.position <- 0);
+    t.mark <- Lean_mark.array_shared)
 
 (** [index] must be less than the size. *)
 let[@inline] get t index = field (buffer t) index

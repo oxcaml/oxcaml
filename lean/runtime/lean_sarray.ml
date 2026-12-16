@@ -156,18 +156,20 @@ module Make (B : Buffer) = struct
   (** Marks [t], which only the calling domain can reach, as shared: see
       [lean_array.ml]. *)
   let share (t : t) =
-    let log = t.log in
-    if may_update t
+    if t.mark != B.shared
     then (
-      log.size <- -1;
-      if Array.length log.indices > 0
+      let log = t.log in
+      if may_update t
       then (
-        t.log <- new_log log.buffer ~size:(-1);
-        t.position <- 0))
-    else (
-      t.log <- new_log (contents t ~capacity:t.size) ~size:(-1);
-      t.position <- 0);
-    t.mark <- B.shared
+        log.size <- -1;
+        if Array.length log.indices > 0
+        then (
+          t.log <- new_log log.buffer ~size:(-1);
+          t.position <- 0))
+      else (
+        t.log <- new_log (contents t ~capacity:t.size) ~size:(-1);
+        t.position <- 0);
+      t.mark <- B.shared)
 
   (** A buffer holding exactly the elements of [t], which must not be updated.
   *)
