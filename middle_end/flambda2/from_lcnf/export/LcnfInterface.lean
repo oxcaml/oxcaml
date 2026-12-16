@@ -294,7 +294,12 @@ def registerType (n : Name) (info : InductiveVal) : TyM TypeEntry := do
   return entry
 
 def ctorName (typeName : String) (n : Name) : TyM String := do
-  let short := upperIdent (.str .anonymous n.getString!)
+  -- A constructor that a macro made has a name that ends with a number.
+  let last := match n.eraseMacroScopes with
+    | .str _ s => s
+    | .num _ i => toString i
+    | .anonymous => ""
+  let short := upperIdent (.str .anonymous last)
   let used := (← get).ctorNames.contains
   let trimmed := (typeName.toList.reverse.dropWhile (· == '_')).reverse
   let typeName := String.ofList (trimmed.dropWhile (· == '_'))
