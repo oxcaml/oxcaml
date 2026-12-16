@@ -6,7 +6,7 @@ let code loopify(never) size(9) stub
   let consume_unboxed =
     %project_function_slot.[consume].[consume_unboxed] (my_closure)
   in
-  apply &my_alloc_region
+  apply
     (consume_unboxed : imm tagged * imm tagged -> imm tagged)
       (pair_field_0, pair_field_1)
       -> ret
@@ -23,9 +23,9 @@ let code inline(never) loopify(never) size(3) newer_version_of(consume_1)
   goto ret (int_add)
 in
 let $consume_1 =
-  closure consume_1_1 @consume &my_alloc_region
+  closure consume_1_1 @consume
 and $consume_unboxed_2 =
-  closure consume_1_2 @consume_unboxed &my_alloc_region
+  closure consume_1_2 @consume_unboxed
 in
 let $. = Block 0 ($consume_1) in
 let phantom consume = $consume_1 in

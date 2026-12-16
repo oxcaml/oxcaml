@@ -15,10 +15,10 @@ let $first_const_0 = Block 0 () in
         goto k2)
      where k2 =
        let int_sub = %int_barith.sub (n, 1) in
-       apply direct(odd_2 &my_alloc_region)
+       apply direct(odd_2)
          odd ~ depth my_depth -> next_depth (int_sub) -> ret
      where k1 =
-       apply &my_alloc_region inlined(hint) k (1) -> ret
+       apply inlined(hint) k (1) -> ret
  and code rec size(31) odd_2 (n : imm tagged) =
    let next_depth = rec_info (succ my_depth) in
    let k = %project_value_slot.[odd].[k] (my_closure) in
@@ -35,16 +35,16 @@ let $first_const_0 = Block 0 () in
         goto k2)
      where k2 =
        let int_sub = %int_barith.sub (n, 1) in
-       apply direct(even_1 &my_alloc_region)
+       apply direct(even_1)
          even ~ depth my_depth -> next_depth (int_sub) -> ret
      where k1 =
-       apply &my_alloc_region inlined(hint) k (0) -> ret
+       apply inlined(hint) k (0) -> ret
  in
  let code inline(always) size(94)
        parity_is_0 (p : imm tagged, n : imm tagged, k : val) =
    let next_depth = rec_info (succ my_depth) in
-   let even = closure even_1 @even &my_alloc_region
-   and odd = closure odd_2 @odd &my_alloc_region
+   let even = closure even_1 @even
+   and odd = closure odd_2 @odd
    with { k = k }
    in
    (let untagged = %untag_imm (p) in
@@ -56,21 +56,19 @@ let $first_const_0 = Block 0 () in
      where k3 =
        goto k2
      where k2 =
-       apply direct(even_1 &my_alloc_region) unroll(3) even (n) -> ret
+       apply direct(even_1) unroll(3) even (n) -> ret
      where k1 =
-       apply direct(odd_2 &my_alloc_region) unroll(4) odd (n) -> ret
+       apply direct(odd_2) unroll(4) odd (n) -> ret
  in
  let code inline(always) size(1) k_3 (b) =
    let next_depth = rec_info (succ my_depth) in
    goto ret (b)
  in
- let parity_is = closure parity_is_0 @parity_is &my_alloc_region in
- let k = closure k_3 @k &my_alloc_region in
- apply direct(parity_is_0 &my_alloc_region)
-   (parity_is : _ -> imm tagged) (0, 1, k) -> k1
+ let parity_is = closure parity_is_0 @parity_is in
+ let k = closure k_3 @k in
+ apply direct(parity_is_0) (parity_is : _ -> imm tagged) (0, 1, k) -> k1
    where k1 (one_is_even : imm tagged) =
-     (apply direct(parity_is_0 &my_alloc_region)
-        (parity_is : _ -> imm tagged) (1, 4, k) -> k1
+     (apply direct(parity_is_0) (parity_is : _ -> imm tagged) (1, 4, k) -> k1
         where k1 (four_is_odd : imm tagged) =
           let Pmakeblock =
             %block.[`0`].my_alloc_region

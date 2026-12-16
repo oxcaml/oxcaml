@@ -7,19 +7,18 @@ let code inline(always) loopify(never) size(1) newer_version_of(f_0)
       f_0_1 (x) =
   goto ret (x)
 in
-let $f_1 = closure f_0_1 @f &my_alloc_region in
+let $f_1 = closure f_0_1 @f in
 let code inline(always) loopify(never) size(4) newer_version_of(g_1)
       g_1_1 (x) =
-  apply direct(f_0_1 &my_alloc_region) inlined(forward) $f_1 (x) -> ret
+  apply direct(f_0_1) inlined(forward) $f_1 (x) -> ret
 in
-let $g_2 = closure g_1_1 @g &my_alloc_region in
+let $g_2 = closure g_1_1 @g in
 let code loopify(never) size(1) newer_version_of(call_g_with_default_inlined_2)
       call_g_with_default_inlined_2_1 (x) =
   goto ret (x)
 in
 let $call_g_with_default_inlined_3 =
   closure call_g_with_default_inlined_2_1 @call_g_with_default_inlined
-    &my_alloc_region
 in
 let code loopify(never) size(1) newer_version_of(call_g_with_always_inlined_3)
       call_g_with_always_inlined_3_1 (x) =
@@ -27,15 +26,13 @@ let code loopify(never) size(1) newer_version_of(call_g_with_always_inlined_3)
 in
 let $call_g_with_always_inlined_4 =
   closure call_g_with_always_inlined_3_1 @call_g_with_always_inlined
-    &my_alloc_region
 in
 let code loopify(never) size(4) newer_version_of(call_g_with_never_inlined_4)
       call_g_with_never_inlined_4_1 (x) =
-  apply direct(g_1_1 &my_alloc_region) inlined(never) $g_2 (x) -> ret
+  apply direct(g_1_1) inlined(never) $g_2 (x) -> ret
 in
 let $call_g_with_never_inlined_5 =
   closure call_g_with_never_inlined_4_1 @call_g_with_never_inlined
-    &my_alloc_region
 in
 let $. =
   Block 0 ($f_1,

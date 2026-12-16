@@ -10,7 +10,7 @@ in
 let code of_string_0 deleted in
 let code loopify(never) size(60) newer_version_of(of_string_0)
       of_string_0_1 (str : val) : imm tagged =
-  apply ccall noalloc &my_alloc_region
+  apply ccall noalloc
     ($`*extern*`.caml_string_notequal : val? * val? -> val?)
       (str, $immstring_0)
       -> k
@@ -20,7 +20,7 @@ let code loopify(never) size(60) newer_version_of(of_string_0)
           | 0 -> ret (1)
           | 1 -> k)
          where k =
-           (apply ccall noalloc &my_alloc_region
+           (apply ccall noalloc
               ($`*extern*`.caml_string_notequal : val? * val? -> val?)
                 (str, $immstring_1)
                 -> k
@@ -30,7 +30,7 @@ let code loopify(never) size(60) newer_version_of(of_string_0)
                     | 0 -> ret (2)
                     | 1 -> k)
                    where k =
-                     (apply ccall noalloc &my_alloc_region
+                     (apply ccall noalloc
                         ($`*extern*`.caml_string_notequal
                          : val? * val? -> val?)
                           (str, $immstring_2)
@@ -41,7 +41,7 @@ let code loopify(never) size(60) newer_version_of(of_string_0)
                               | 0 -> ret (3)
                               | 1 -> k)
                              where k =
-                               (apply ccall noalloc &my_alloc_region
+                               (apply ccall noalloc
                                   ($`*extern*`.caml_string_notequal
                                    : val? * val? -> val?)
                                     (str, $immstring_3)
@@ -53,6 +53,6 @@ let code loopify(never) size(60) newer_version_of(of_string_0)
                                       | 1 ->
                                         exn pop(regular exn) ($Pmakeblock_6)))))))
 in
-let $of_string_7 = closure of_string_0_1 @of_string &my_alloc_region in
+let $of_string_7 = closure of_string_0_1 @of_string in
 let $. = Block 0 ($of_string_7) in
 goto ret ($.)

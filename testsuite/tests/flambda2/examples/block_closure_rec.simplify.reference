@@ -1,6 +1,6 @@
 let code foo_0 deleted in
 let $foo_1 =
-  closure foo_0_1 @foo &my_alloc_region
+  closure foo_0_1 @foo
 and code rec loopify(never) size(8) newer_version_of(foo_0) foo_0_1 (x) : val =
   let Pmakeblock =
     %block.[`0`].my_alloc_region

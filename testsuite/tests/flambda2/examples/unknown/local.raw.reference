@@ -30,7 +30,7 @@
              -> k1)
           where k1 (apply_result : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
             ((let Pfield = %block_load.[`0`] (l) in
-              apply &my_alloc_region f (Pfield) -> k1)
+              apply f (Pfield) -> k1)
                where k1 (apply_result_1 : val) =
                  let Pmakeblock =
                    %block.[`0`].my_alloc_region.local[my_region]
@@ -51,7 +51,7 @@
         goto k1)
      where k1 =
        ((let Pfield = %block_load.[`1`] (l) in
-         apply direct(length_2 &my_alloc_region)
+         apply direct(length_2)
            (my_closure ~ depth my_depth -> next_depth : _ -> imm tagged)
              (Pfield)
              -> k1)
@@ -113,7 +113,7 @@
        let l_1 = %block_load.[`1`] (l) in
        let a = %block_load.[`0`] (l) in
        let acc_1 = %block.[`0`].my_alloc_region.local[my_region] (a, acc) in
-       (apply &my_alloc_region break_here (a) -> k4
+       (apply break_here (a) -> k4
           where k4 (apply_result : [ 0 |1 ]) =
             ((let untagged = %untag_imm (apply_result) in
               switch untagged
@@ -237,11 +237,10 @@
    Block 0 ($`*predef*`.caml_exn_Assert_failure, $const_block_5)
  in
  let $const_block_3 = Block 0 (1, 0) in
- let return_local = closure return_local_0 @return_local &my_alloc_region in
- let map_local = closure map_local_1 @map_local &my_alloc_region in
- let length = closure length_2 @length &my_alloc_region in
- apply direct(length_2 &my_alloc_region)
-   (length : _ -> imm tagged) ($const_block_3) -> k3
+ let return_local = closure return_local_0 @return_local in
+ let map_local = closure map_local_1 @map_local in
+ let length = closure length_2 @length in
+ apply direct(length_2) (length : _ -> imm tagged) ($const_block_3) -> k3
    where k3 (apply_result : imm tagged) =
      let prim = %phys_eq (apply_result, 1) in
      let eq = %tag_imm (prim) in
@@ -261,7 +260,7 @@
            (0)
            -> k5
          where k5 (apply_result : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
-           apply direct(length_2 &my_alloc_region) unroll(3)
+           apply direct(length_2) unroll(3)
              (length : _ -> imm tagged) (apply_result) -> k4
          where k4 (apply_result : imm tagged) =
            let prim = %phys_eq (apply_result, 3) in
@@ -300,7 +299,7 @@
                       (`fn[local.ml:32,27--43]`, ns)
                       -> k3)
                    where k3 (ms : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
-                     (apply direct(length_2 &my_alloc_region)
+                     (apply direct(length_2)
                         (length : _ -> imm tagged) (ms) -> k4
                         where k4 (apply_result : imm tagged) =
                           let prim = %phys_eq (apply_result, 3) in
@@ -318,13 +317,12 @@
                 let unit_1 = %end_ghost_region (ghost_region) in
                 goto k1 (region_return))
              where k1 (`*match*_2` : imm tagged) =
-               let rev_app = closure rev_app_4 @rev_app &my_alloc_region in
-               let spans = closure spans_5 @spans &my_alloc_region
-               and find_span =
-                 closure find_span_6 @find_span &my_alloc_region
+               let rev_app = closure rev_app_4 @rev_app in
+               let spans = closure spans_5 @spans
+               and find_span = closure find_span_6 @find_span
                with { rev_app = rev_app }
                in
-               let is_even = closure is_even_7 @is_even &my_alloc_region in
+               let is_even = closure is_even_7 @is_even in
                ((let `region` = %begin_region () in
                  let ghost_region = %begin_ghost_region () in
                  apply
@@ -336,7 +334,7 @@
                    where k3
                            (even_spans :
                               [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
-                     (apply direct(length_2 &my_alloc_region)
+                     (apply direct(length_2)
                         (length : _ -> imm tagged) (even_spans) -> k4
                         where k4 (apply_result : imm tagged) =
                           let prim = %phys_eq (apply_result, 3) in

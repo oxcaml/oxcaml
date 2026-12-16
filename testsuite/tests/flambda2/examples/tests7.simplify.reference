@@ -13,7 +13,7 @@ let code loopify(never) size(16) newer_version_of(f_0)
   let int_add_3 = %int_barith.add (int_add_2, Pstringlength) in
   goto ret (int_add_3)
 in
-let $f_3 = closure f_0_1 @f &my_alloc_region in
+let $f_3 = closure f_0_1 @f in
 let code loopify(never) size(13) newer_version_of(foo_1)
       foo_1_1 (af : float ^ 2, y : float boxed) : float boxed =
   let prim = %block_load.`float`.[`1`] (af) in
@@ -24,7 +24,7 @@ let code loopify(never) size(13) newer_version_of(foo_1)
   let float_add = %box_num.`float`.my_alloc_region (prim_4) in
   goto ret (float_add)
 in
-let $foo_4 = closure foo_1_1 @foo &my_alloc_region in
+let $foo_4 = closure foo_1_1 @foo in
 let $. = Block 0 ($empty_block_0, $immstring_1, $immstring_2, $f_3, $foo_4)
 in
 goto ret ($.)

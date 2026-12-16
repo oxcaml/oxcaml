@@ -6,7 +6,7 @@ let $immstring_0 = "FOO" in
  let try_ghost_region = %begin_try_ghost_region () in
  goto k2 push(k1)
    where k2 =
-     (apply ccall &my_alloc_region
+     (apply ccall
         ($`*extern*`.caml_sys_getenv : val? -> val?)
           ($immstring_0)
           -> k3 * k1
@@ -20,22 +20,14 @@ let $immstring_0 = "FOO" in
      goto k (0))
   where k (foo : imm tagged) =
     let foo_1 = foo in
-    let set_of_closures
-          $f_1 =
-          closure f_0_1 @f &my_alloc_region
-          with { foo = foo }
-        end
+    let set_of_closures $f_1 = closure f_0_1 @f with { foo = foo } end
     and code loopify(never) size(11) newer_version_of(f_0)
           f_0_1 (b : imm tagged) : val =
       let untagged = %untag_imm (b) in
       switch untagged
         | 0 -> ret ($h_2)
         | 1 -> ret ($g_3)
-    and set_of_closures
-          $g_3 =
-          closure g_2_1 @g &my_alloc_region
-          with { foo_1 = foo_1 }
-        end
+    and set_of_closures $g_3 = closure g_2_1 @g with { foo_1 = foo_1 } end
     and code rec loopify(never) size(52) newer_version_of(g_2)
           g_2_1 (y : imm tagged)
             : [ 0 of [ 0 of val |1 of val ] * imm tagged ] =
@@ -66,11 +58,7 @@ let $immstring_0 = "FOO" in
           let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock, foo_2)
           in
           goto ret (Pmakeblock_1)
-    and set_of_closures
-          $h_2 =
-          closure h_1_1 @h &my_alloc_region
-          with { foo_2 = foo_1 }
-        end
+    and set_of_closures $h_2 = closure h_1_1 @h with { foo_2 = foo_1 } end
     and code rec loopify(never) size(52) newer_version_of(h_1)
           h_1_1 (z : imm tagged)
             : [ 0 of [ 0 of val |1 of val ] * imm tagged ] =

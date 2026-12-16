@@ -10,10 +10,10 @@ let code inline(never) loopify(never) size(23) newer_version_of(g_0)
   let Pmakeblock = %block.[`0`].my_alloc_region (float_add_1, float_add) in
   goto ret (Pmakeblock)
 in
-let $g_2 = closure g_0_1 @g &my_alloc_region in
+let $g_2 = closure g_0_1 @g in
 let code loopify(never) size(16) newer_version_of(f_1)
       f_1_1 (b, x : float boxed) : float boxed =
-  apply direct(g_0_1 &my_alloc_region)
+  apply direct(g_0_1)
     ($g_2 : _ -> [ 0 of float boxed * float boxed ]) (x) -> k
     where k (`*match*` : [ 0 of float boxed * float boxed ]) =
       let Pmixedfield = %block_load.[`1`] (`*match*`) in
@@ -24,6 +24,6 @@ let code loopify(never) size(16) newer_version_of(f_1)
       let float_add = %box_num.`float`.my_alloc_region (prim_2) in
       goto ret (float_add)
 in
-let $f_3 = closure f_1_1 @f &my_alloc_region in
+let $f_3 = closure f_1_1 @f in
 let $. = Block 0 ($g_2, $f_3) in
 goto ret ($.)

@@ -6,16 +6,12 @@ let code loopify(never) size(1) newer_version_of(make_pos_float_0)
       make_pos_float_0_1 (param : imm tagged) : float boxed =
   goto ret ($float_sub_5)
 in
-let $make_pos_float_4 =
-  closure make_pos_float_0_1 @make_pos_float &my_alloc_region
-in
+let $make_pos_float_4 = closure make_pos_float_0_1 @make_pos_float in
 let $float_sub_7 = -0x1p+1 in
 let code loopify(never) size(1) newer_version_of(make_neg_float_1)
       make_neg_float_1_1 (param : imm tagged) : float boxed =
   goto ret ($float_sub_7)
 in
-let $make_neg_float_6 =
-  closure make_neg_float_1_1 @make_neg_float &my_alloc_region
-in
+let $make_neg_float_6 = closure make_neg_float_1_1 @make_neg_float in
 let $. = Block 0 ($float_0, $make_pos_float_4, $make_neg_float_6) in
 goto ret ($.)

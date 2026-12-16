@@ -12,7 +12,7 @@ let code inline(never) loopify(never) size(1) newer_version_of(out_0)
   let Popaque = %opaque (0) in
   goto ret (Popaque)
 in
-let $out_6 = closure out_0_1 @out &my_alloc_region in
+let $out_6 = closure out_0_1 @out in
 let code loopify(never) size(50) newer_version_of(emit_instr_1)
       emit_instr_1_1 (param : [ 0 |1 | 0 of imm tagged |1 of imm tagged ])
         : imm tagged =
@@ -31,19 +31,19 @@ let code loopify(never) size(50) newer_version_of(emit_instr_1)
         | 0 -> k2
         | 1 -> k3
     where k3 =
-      apply direct(out_0_1 &my_alloc_region)
+      apply direct(out_0_1)
         ($out_6 : _ -> imm tagged) ($const_block_0) -> ret
     where k2 =
-      apply direct(out_0_1 &my_alloc_region)
+      apply direct(out_0_1)
         ($out_6 : _ -> imm tagged) ($const_block_1) -> ret
     where k1 =
-      apply direct(out_0_1 &my_alloc_region)
+      apply direct(out_0_1)
         ($out_6 : _ -> imm tagged) ($const_block_2) -> ret
     where k =
-      apply direct(out_0_1 &my_alloc_region)
+      apply direct(out_0_1)
         ($out_6 : _ -> imm tagged) ($const_block_3) -> ret
 in
-let $emit_instr_7 = closure emit_instr_1_1 @emit_instr &my_alloc_region in
+let $emit_instr_7 = closure emit_instr_1_1 @emit_instr in
 let code loopify(done) size(115) newer_version_of(emit_2)
       emit_2_1
         (param :
@@ -78,7 +78,7 @@ let code loopify(done) size(115) newer_version_of(emit_2)
                   | 0 -> k
                   | 1 -> k2
               where k2 =
-                (apply direct(out_0_1 &my_alloc_region)
+                (apply direct(out_0_1)
                    ($out_6 : _ -> imm tagged) ($const_block_4) -> k3
                    where k3 (param_2 : imm tagged) =
                      goto k2
@@ -109,7 +109,7 @@ let code loopify(done) size(115) newer_version_of(emit_2)
                               | 0 -> k
                               | 1 -> k1)
                              where k1 =
-                               (apply direct(out_0_1 &my_alloc_region)
+                               (apply direct(out_0_1)
                                   ($out_6 : _ -> imm tagged)
                                     ($const_block_5)
                                     -> k2
@@ -121,7 +121,7 @@ let code loopify(done) size(115) newer_version_of(emit_2)
                                     in
                                     goto `self` (Pfield_1)))))
               where k =
-                (apply direct(emit_instr_1_1 &my_alloc_region)
+                (apply direct(emit_instr_1_1)
                    ($emit_instr_7 : _ -> imm tagged) (instr) -> k1
                    where k1 (param_2 : imm tagged) =
                      goto k
@@ -129,6 +129,6 @@ let code loopify(done) size(115) newer_version_of(emit_2)
                      let Pfield = %block_load.[`1`] (param_1) in
                      goto `self` (Pfield))))
 in
-let $emit_8 = closure emit_2_1 @emit &my_alloc_region in
+let $emit_8 = closure emit_2_1 @emit in
 let $. = Block 0 ($emit_8) in
 goto ret ($.)

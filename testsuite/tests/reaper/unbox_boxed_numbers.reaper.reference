@@ -26,7 +26,7 @@ let code inline(never) loopify(never) size(2)
   let int64_add_into_int64_add_field_unboxed_int64 = prim_2 in
   goto ret (int64_add_into_int64_add_field_unboxed_int64)
 in
-let $add_int64_1 = closure add_int64_0_1 @add_int64 &my_alloc_region in
+let $add_int64_1 = closure add_int64_0_1 @add_int64 in
 let code inline(never) loopify(never) size(2)
       add_int32_1_1
         (int32_of_int_into_x_field_unboxed_int32 : int32,
@@ -38,7 +38,7 @@ let code inline(never) loopify(never) size(2)
   let int32_add_into_int32_add_field_unboxed_int32 = prim_2 in
   goto ret (int32_add_into_int32_add_field_unboxed_int32)
 in
-let $add_int32_2 = closure add_int32_1_1 @add_int32 &my_alloc_region in
+let $add_int32_2 = closure add_int32_1_1 @add_int32 in
 let code inline(never) loopify(never) size(2)
       add_nativeint_2_1
         (nativeint_of_int_into_x_field_unboxed_nativeint : nativeint,
@@ -50,9 +50,7 @@ let code inline(never) loopify(never) size(2)
   let nativeint_add_into_nativeint_add_field_unboxed_nativeint = prim_2 in
   goto ret (nativeint_add_into_nativeint_add_field_unboxed_nativeint)
 in
-let $add_nativeint_3 =
-  closure add_nativeint_2_1 @add_nativeint &my_alloc_region
-in
+let $add_nativeint_3 = closure add_nativeint_2_1 @add_nativeint in
 let code loopify(never) size(9) newer_version_of(test_int64_3)
       test_int64_3_1 (a : imm tagged, b : imm tagged) : imm tagged =
   (let prim = %untag_imm (b) in
@@ -61,7 +59,7 @@ let code loopify(never) size(9) newer_version_of(test_int64_3)
    let prim_2 = %untag_imm (a) in
    let prim_3 = %num_conv.[`imm`].[`int64`] (prim_2) in
    let int64_of_int_into_int64_of_int_field_unboxed_int64_1 = prim_3 in
-   apply direct(add_int64_0_1 &my_alloc_region)
+   apply direct(add_int64_0_1)
      ($add_int64_1 : _ -> int64)
        (int64_of_int_into_int64_of_int_field_unboxed_int64_1,
         int64_of_int_into_int64_of_int_field_unboxed_int64)
@@ -72,7 +70,7 @@ let code loopify(never) size(9) newer_version_of(test_int64_3)
       let int_of_int64 = %tag_imm (prim_1) in
       goto ret (int_of_int64)
 in
-let $test_int64_4 = closure test_int64_3_1 @test_int64 &my_alloc_region in
+let $test_int64_4 = closure test_int64_3_1 @test_int64 in
 let code loopify(never) size(11) newer_version_of(test_int32_4)
       test_int32_4_1 (a : imm tagged, b : imm tagged) : imm tagged =
   (let prim = %untag_imm (b) in
@@ -81,7 +79,7 @@ let code loopify(never) size(11) newer_version_of(test_int32_4)
    let prim_2 = %untag_imm (a) in
    let prim_3 = %num_conv.[`imm`].[`int32`] (prim_2) in
    let int32_of_int_into_int32_of_int_field_unboxed_int32_1 = prim_3 in
-   apply direct(add_int32_1_1 &my_alloc_region)
+   apply direct(add_int32_1_1)
      ($add_int32_2 : _ -> int32)
        (int32_of_int_into_int32_of_int_field_unboxed_int32_1,
         int32_of_int_into_int32_of_int_field_unboxed_int32)
@@ -92,7 +90,7 @@ let code loopify(never) size(11) newer_version_of(test_int32_4)
       let int_of_int32 = %tag_imm (prim_1) in
       goto ret (int_of_int32)
 in
-let $test_int32_5 = closure test_int32_4_1 @test_int32 &my_alloc_region in
+let $test_int32_5 = closure test_int32_4_1 @test_int32 in
 let code loopify(never) size(10) newer_version_of(test_nativeint_5)
       test_nativeint_5_1 (a : imm tagged, b : imm tagged) : imm tagged =
   (let prim = %untag_imm (b) in
@@ -105,7 +103,7 @@ let code loopify(never) size(10) newer_version_of(test_nativeint_5)
    let nativeint_of_int_into_nativeint_of_int_field_unboxed_nativeint_1 =
      prim_3
    in
-   apply direct(add_nativeint_2_1 &my_alloc_region)
+   apply direct(add_nativeint_2_1)
      ($add_nativeint_3 : _ -> nativeint)
        (nativeint_of_int_into_nativeint_of_int_field_unboxed_nativeint_1,
         nativeint_of_int_into_nativeint_of_int_field_unboxed_nativeint)
@@ -118,9 +116,7 @@ let code loopify(never) size(10) newer_version_of(test_nativeint_5)
       let int_of_nativeint = %tag_imm (prim_1) in
       goto ret (int_of_nativeint)
 in
-let $test_nativeint_6 =
-  closure test_nativeint_5_1 @test_nativeint &my_alloc_region
-in
+let $test_nativeint_6 = closure test_nativeint_5_1 @test_nativeint in
 let code inline(never) loopify(never) size(3)
       add_float_6_1
         (float_of_int_into_x_field_unboxed_float : float,
@@ -132,7 +128,7 @@ let code inline(never) loopify(never) size(3)
   let float_add_into_float_add_field_unboxed_float = prim_2 in
   goto ret (float_add_into_float_add_field_unboxed_float)
 in
-let $add_float_7 = closure add_float_6_1 @add_float &my_alloc_region in
+let $add_float_7 = closure add_float_6_1 @add_float in
 let code inline(never) loopify(never) size(3)
       add_float32_7_1
         (float32_of_int_into_x_field_unboxed_float32 : float32,
@@ -144,7 +140,7 @@ let code inline(never) loopify(never) size(3)
   let float32_add_into_float32_add_field_unboxed_float32 = prim_2 in
   goto ret (float32_add_into_float32_add_field_unboxed_float32)
 in
-let $add_float32_8 = closure add_float32_7_1 @add_float32 &my_alloc_region in
+let $add_float32_8 = closure add_float32_7_1 @add_float32 in
 let code loopify(never) size(12) newer_version_of(test_float_8)
       test_float_8_1 (a : imm tagged, b : imm tagged) : imm tagged =
   (let prim = %untag_imm (b) in
@@ -153,7 +149,7 @@ let code loopify(never) size(12) newer_version_of(test_float_8)
    let prim_2 = %untag_imm (a) in
    let prim_3 = %num_conv.[`imm`].[`float`] (prim_2) in
    let float_of_int_into_float_of_int_field_unboxed_float_1 = prim_3 in
-   apply direct(add_float_6_1 &my_alloc_region)
+   apply direct(add_float_6_1)
      ($add_float_7 : _ -> float)
        (float_of_int_into_float_of_int_field_unboxed_float_1,
         float_of_int_into_float_of_int_field_unboxed_float)
@@ -164,7 +160,7 @@ let code loopify(never) size(12) newer_version_of(test_float_8)
       let int_of_float = %tag_imm (prim_1) in
       goto ret (int_of_float)
 in
-let $test_float_9 = closure test_float_8_1 @test_float &my_alloc_region in
+let $test_float_9 = closure test_float_8_1 @test_float in
 let code loopify(never) size(12) newer_version_of(test_float32_9)
       test_float32_9_1 (a : imm tagged, b : imm tagged) : imm tagged =
   (let prim = %untag_imm (b) in
@@ -173,7 +169,7 @@ let code loopify(never) size(12) newer_version_of(test_float32_9)
    let prim_2 = %untag_imm (a) in
    let prim_3 = %num_conv.[`imm`].[`float32`] (prim_2) in
    let float32_of_int_into_float32_of_int_field_unboxed_float32_1 = prim_3 in
-   apply direct(add_float32_7_1 &my_alloc_region)
+   apply direct(add_float32_7_1)
      ($add_float32_8 : _ -> float32)
        (float32_of_int_into_float32_of_int_field_unboxed_float32_1,
         float32_of_int_into_float32_of_int_field_unboxed_float32)
@@ -184,9 +180,7 @@ let code loopify(never) size(12) newer_version_of(test_float32_9)
       let int_of_float32 = %tag_imm (prim_1) in
       goto ret (int_of_float32)
 in
-let $test_float32_10 =
-  closure test_float32_9_1 @test_float32 &my_alloc_region
-in
+let $test_float32_10 = closure test_float32_9_1 @test_float32 in
 let code inline(never) loopify(never) size(3)
       read_11_1 (read_into_my_closure_field_b_field_unboxed_int64 : int64)
         : imm tagged =
@@ -207,16 +201,13 @@ let code loopify(never) size(10) newer_version_of(test_value_slot_10)
   let read_into_read_field_b_field_unboxed_int64 =
     b_into_b_field_unboxed_int64
   in
-  apply direct(read_11_1 &my_alloc_region)
-     (read_into_read_field_b_field_unboxed_int64) -> k
+  apply direct(read_11_1)  (read_into_read_field_b_field_unboxed_int64) -> k
     where k (apply_result : imm tagged) =
       let int_add = %int_barith.add (apply_result, 1) in
       let `unit` = %end_region (`region`) in
       goto ret (int_add)
 in
-let $test_value_slot_11 =
-  closure test_value_slot_10_1 @test_value_slot &my_alloc_region
-in
+let $test_value_slot_11 = closure test_value_slot_10_1 @test_value_slot in
 let code inline(never) loopify(never) size(4) newer_version_of(read_13)
       read_13_1 (param : imm tagged) : imm tagged =
   let b_into_b_field_unboxed_int64 =
@@ -229,9 +220,9 @@ let code inline(never) loopify(never) size(4) newer_version_of(read_13)
   goto ret (int_of_int64)
 in
 let code inline(never) loopify(never) size(6) indirect_14_1 (read : val) =
-  apply &my_alloc_region read (0) -> ret
+  apply read (0) -> ret
 in
-let $indirect_13 = closure indirect_14_1 @indirect &my_alloc_region in
+let $indirect_13 = closure indirect_14_1 @indirect in
 let code loopify(never) size(22) newer_version_of(test_value_slot_not_unboxed_12)
       test_value_slot_not_unboxed_12_1 (n : imm tagged) : imm tagged =
   let `region` = %begin_region () in
@@ -245,7 +236,7 @@ let code loopify(never) size(22) newer_version_of(test_value_slot_not_unboxed_12
       b_into_b_field_unboxed_int64
   }
   in
-  apply direct(indirect_14_1 &my_alloc_region) $indirect_13 (read) -> k
+  apply direct(indirect_14_1) $indirect_13 (read) -> k
     where k (apply_result : imm tagged) =
       let int_add = %int_barith.add (apply_result, 1) in
       let `unit` = %end_region (`region`) in
@@ -253,7 +244,6 @@ let code loopify(never) size(22) newer_version_of(test_value_slot_not_unboxed_12
 in
 let $test_value_slot_not_unboxed_12 =
   closure test_value_slot_not_unboxed_12_1 @test_value_slot_not_unboxed
-    &my_alloc_region
 in
 let code inline(never) loopify(never) size(3)
       pair_first_15_1 (Pmakeblock_into_p_field_0_field_unboxed_int64 : int64)
@@ -266,7 +256,7 @@ let code inline(never) loopify(never) size(3)
   let int_of_int64 = %tag_imm (prim_1) in
   goto ret (int_of_int64)
 in
-let $pair_first_14 = closure pair_first_15_1 @pair_first &my_alloc_region in
+let $pair_first_14 = closure pair_first_15_1 @pair_first in
 let code loopify(never) size(5) newer_version_of(test_pair_16)
       test_pair_16_1 (a : imm tagged, b : imm tagged) : imm tagged =
   let prim = %untag_imm (a) in
@@ -275,12 +265,12 @@ let code loopify(never) size(5) newer_version_of(test_pair_16)
   let Pmakeblock_into_Pmakeblock_field_0_field_unboxed_int64 =
     int64_of_int_into_int64_of_int_field_unboxed_int64
   in
-  apply direct(pair_first_15_1 &my_alloc_region)
+  apply direct(pair_first_15_1)
     ($pair_first_14 : _ -> imm tagged)
       (Pmakeblock_into_Pmakeblock_field_0_field_unboxed_int64)
       -> ret
 in
-let $test_pair_15 = closure test_pair_16_1 @test_pair &my_alloc_region in
+let $test_pair_15 = closure test_pair_16_1 @test_pair in
 let $. =
   Block 0 ($test_int64_4,
            $test_int32_5,

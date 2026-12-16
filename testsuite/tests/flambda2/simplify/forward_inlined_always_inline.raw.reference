@@ -6,42 +6,39 @@ let $first_const_0 = Block 0 () in
  let code inline(always) size(5) g_1 (x) =
    let next_depth = rec_info (succ my_depth) in
    let f = %project_value_slot.[g].[f] (my_closure) in
-   apply direct(f_0 &my_alloc_region) inlined(forward) f (x) -> ret
+   apply direct(f_0) inlined(forward) f (x) -> ret
  in
  let code size(5) call_g_with_default_inlined_2 (x) =
    let next_depth = rec_info (succ my_depth) in
    let g = %project_value_slot.[call_g_with_default_inlined].[g] (my_closure)
    in
-   apply direct(g_1 &my_alloc_region) g (x) -> ret
+   apply direct(g_1) g (x) -> ret
  in
  let code size(5) call_g_with_always_inlined_3 (x) =
    let next_depth = rec_info (succ my_depth) in
    let g =
      %project_value_slot.[call_g_with_always_inlined].[g_1] (my_closure)
    in
-   apply direct(g_1 &my_alloc_region) inlined(always) g (x) -> ret
+   apply direct(g_1) inlined(always) g (x) -> ret
  in
  let code size(5) call_g_with_never_inlined_4 (x) =
    let next_depth = rec_info (succ my_depth) in
    let g = %project_value_slot.[call_g_with_never_inlined].[g_2] (my_closure)
    in
-   apply direct(g_1 &my_alloc_region) inlined(never) g (x) -> ret
+   apply direct(g_1) inlined(never) g (x) -> ret
  in
- let f = closure f_0 @f &my_alloc_region in
- let g = closure g_1 @g &my_alloc_region with { f = f } in
+ let f = closure f_0 @f in
+ let g = closure g_1 @g with { f = f } in
  let call_g_with_default_inlined =
    closure call_g_with_default_inlined_2 @call_g_with_default_inlined
-     &my_alloc_region
  with { g = g }
  in
  let call_g_with_always_inlined =
    closure call_g_with_always_inlined_3 @call_g_with_always_inlined
-     &my_alloc_region
  with { g_1 = g }
  in
  let call_g_with_never_inlined =
    closure call_g_with_never_inlined_4 @call_g_with_never_inlined
-     &my_alloc_region
  with { g_2 = g }
  in
  let Pmakeblock =

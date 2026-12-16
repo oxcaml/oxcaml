@@ -3,7 +3,7 @@ let code g_2 deleted in
 let code f_0 deleted in
 let $immstring_0 = "FOO" in
 let $h_2 =
-  closure h_1_1 @h &my_alloc_region
+  closure h_1_1 @h
 and code rec loopify(never) size(26) newer_version_of(h_1)
       h_1_1 (z : imm tagged) : [ 0 of val |1 of val ] =
   let prim = %int_comp.lt (z, 0) in
@@ -22,7 +22,7 @@ and code rec loopify(never) size(26) newer_version_of(h_1)
       goto ret (Pmakeblock)
 in
 let $g_3 =
-  closure g_2_1 @g &my_alloc_region
+  closure g_2_1 @g
 and code rec loopify(never) size(26) newer_version_of(g_2)
       g_2_1 (y : imm tagged) : [ 0 of val |1 of val ] =
   let prim = %int_comp.lt (y, 0) in
@@ -47,12 +47,12 @@ let code loopify(never) size(11) newer_version_of(f_0)
     | 0 -> ret ($h_2)
     | 1 -> ret ($g_3)
 in
-let $f_1 = closure f_0_1 @f &my_alloc_region in
+let $f_1 = closure f_0_1 @f in
 (let try_region = %begin_try_region () in
  let try_ghost_region = %begin_try_ghost_region () in
  goto k2 push(k1)
    where k2 =
-     (apply ccall &my_alloc_region
+     (apply ccall
         ($`*extern*`.caml_sys_getenv : val? -> val?)
           ($immstring_0)
           -> k3 * k1

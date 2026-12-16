@@ -337,7 +337,7 @@ code:
 
 code_vars:
   | closure_var = variable;
-    region_vars = alloc_mode_for_applications;
+    region_vars = explicit_alloc_mode_for_applications;
     depth_var = variable;
     { closure_var, region_vars, depth_var }
 ;
@@ -397,17 +397,26 @@ empty_array_kind:
   | KWD_PRODUCT { Unboxed_products }
 
 alloc_mode_for_allocations:
+  | { Heap { alloc_region = make_located my_alloc_region ($startpos, $endpos) } }
   | AMP; alloc_region = variable { Heap { alloc_region } }
   | AMP; alloc_region = variable; AMP; region = variable
     { Local { alloc_region; region } }
 
-alloc_mode_for_applications:
-  | AMP; alloc_region = variable { Not_alloc_stack { alloc_region } }
+explicit_alloc_mode_for_applications:
+  | AMP; alloc_region = variable
+    { (Not_alloc_stack { alloc_region } : _ alloc_mode_for_applications) }
   | AMP; alloc_region = variable;
     AMP; region = variable;
     AMP;
     ghost_region = variable
-    { Maybe_alloc_stack { alloc_region; region; ghost_region } }
+    { (Maybe_alloc_stack { alloc_region; region; ghost_region }
+       : _ alloc_mode_for_applications) }
+
+alloc_mode_for_applications:
+  | { Not_alloc_stack
+      { alloc_region = make_located my_alloc_region ($startpos, $endpos) }
+    }
+  | alloc_mode = explicit_alloc_mode_for_applications { alloc_mode }
 
 prim_param_val:
   | i = IDENT { make_located i ($startpos, $endpos) }

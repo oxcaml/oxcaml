@@ -5,17 +5,17 @@ let code loopify(never) size(1) newer_version_of(id_0)
       id_0_1 (param : imm tagged) : imm tagged =
   goto ret (0)
 in
-let $id_1 = closure id_0_1 @`id` &my_alloc_region in
+let $id_1 = closure id_0_1 @`id` in
 let exit_function = %block.mut.[`0`].my_alloc_region ($id_1) in
 let $do_at_exit_2 =
-  closure do_at_exit_1_1 @do_at_exit &my_alloc_region
+  closure do_at_exit_1_1 @do_at_exit
 and code loopify(never) size(8) newer_version_of(do_at_exit_1)
       do_at_exit_1_1 (param : imm tagged) : imm tagged =
   let exit_function_1 =
     %project_value_slot.[do_at_exit].[exit_function] ($do_at_exit_2)
   in
   let Pfield = %block_load.mut.[`0`] (exit_function_1) in
-  apply &my_alloc_region Pfield (0) -> ret
+  apply Pfield (0) -> ret
   with { exit_function = exit_function }
 in
 let code loopify(never) size(19) newer_version_of(exit_3)
@@ -24,13 +24,12 @@ let code loopify(never) size(19) newer_version_of(exit_3)
      %project_value_slot.[do_at_exit].[exit_function] ($do_at_exit_2)
    in
    let Pfield = %block_load.mut.[`0`] (exit_function_1) in
-   apply &my_alloc_region inlining_state(depth(10)) Pfield (0) -> k1
+   apply inlining_state(depth(10)) Pfield (0) -> k1
      where k1 (param : imm tagged) =
        goto k)
     where k =
-      apply ccall &my_alloc_region
-        ($`*extern*`.caml_sys_exit : val? -> val?) (retcode) -> ret
+      apply ccall ($`*extern*`.caml_sys_exit : val? -> val?) (retcode) -> ret
 in
-let $exit_4 = closure exit_3_1 @exit &my_alloc_region in
+let $exit_4 = closure exit_3_1 @exit in
 let $. = Block 0 ($exit_4, $do_at_exit_2) in
 goto ret ($.)

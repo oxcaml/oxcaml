@@ -12,7 +12,7 @@
        let `*match*_1` = %block_load.[`0`] (`*match*`) in
        let Pfield = %block_load.[`1`] (`*match*_1`) in
        let Pfield_1 = %block_load.[`0`] (`*match*_1`) in
-       apply &my_alloc_region c (Pfield_1, Pfield) -> ret
+       apply c (Pfield_1, Pfield) -> ret
  in
  let code size(7) create_1 (_arity : imm tagged) : val =
    let Pmakeblock = %block.mut.[`0`].my_alloc_region (0) in
@@ -21,10 +21,10 @@
  let code size(1) fn_2 (param_unboxed0, param_unboxed1) : imm tagged =
    goto ret (0)
  in
- let $s0 = closure send_0 @send &my_alloc_region in
- let $s1 = closure create_1 @create &my_alloc_region in
+ let $s0 = closure send_0 @send in
+ let $s1 = closure create_1 @create in
  let $s3 = Block 0 (0, $s0, $s1) in
- let $s2 = closure fn_2 @fn &my_alloc_region in
+ let $s2 = closure fn_2 @fn in
  (let inlined_dbg = %inlined_apply () in
   let Pmakeblock = %block.mut.[`0`].my_alloc_region (0) in
   goto k2 (Pmakeblock))
@@ -45,7 +45,7 @@
           let `*match*_1` = %block_load.[`0`] (`*match*`) in
           let Pfield = %block_load.[`1`] (`*match*_1`) in
           let Pfield_1 = %block_load.[`0`] (`*match*_1`) in
-          apply &my_alloc_region c (Pfield_1, Pfield) -> k1)
+          apply c (Pfield_1, Pfield) -> k1)
    where k1 (`*match*` : imm tagged) =
      goto k ($s3))
   where k define_root_symbol (module_block) =

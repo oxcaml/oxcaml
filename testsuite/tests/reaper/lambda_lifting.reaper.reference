@@ -11,10 +11,10 @@ let code inline(never) loopify(never) size(4)
 in
 let code loopify(never) size(16) newer_version_of(f1_0)
       f1_0_1 (x : imm tagged) : imm tagged =
-  let g = closure g_1_1 @g &my_alloc_region with { unboxed_field_x = x } in
-  apply direct(g_1_1 &my_alloc_region) (g : _ -> imm tagged) (x) -> ret
+  let g = closure g_1_1 @g with { unboxed_field_x = x } in
+  apply direct(g_1_1) (g : _ -> imm tagged) (x) -> ret
 in
-let $f1_1 = closure f1_0_1 @f1 &my_alloc_region in
+let $f1_1 = closure f1_0_1 @f1 in
 let code g_3_1 deleted in
 let code inline(never) loopify(never) size(4)
       h_4_1 (y : imm tagged) : imm tagged =
@@ -28,11 +28,11 @@ in
 let code loopify(never) size(16) newer_version_of(f2_2)
       f2_2_1 (x : imm tagged) : imm tagged =
   let g_into_g_field_x = x in
-  let h = closure h_4_1 @h &my_alloc_region
+  let h = closure h_4_1 @h
   with { unboxed_field_g_field_x = g_into_g_field_x }
   in
-  apply direct(h_4_1 &my_alloc_region) (h : _ -> imm tagged) (x) -> ret
+  apply direct(h_4_1) (h : _ -> imm tagged) (x) -> ret
 in
-let $f2_2 = closure f2_2_1 @f2 &my_alloc_region in
+let $f2_2 = closure f2_2_1 @f2 in
 let $. = Block 0 ($f1_1, $f2_2) in
 goto ret ($.)

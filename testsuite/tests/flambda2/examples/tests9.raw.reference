@@ -15,7 +15,7 @@
      where k1 =
        let Pfield = %block_load.[`1`] (param) in
        let int_add = %int_barith.add (len, 1) in
-       apply direct(length_aux_0 &my_alloc_region)
+       apply direct(length_aux_0)
          (my_closure ~ depth my_depth -> next_depth : _ -> imm tagged)
            (int_add, Pfield)
            -> ret
@@ -25,8 +25,7 @@
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let length_aux = %project_value_slot.[length].[length_aux] (my_closure) in
-   apply direct(length_aux_0 &my_alloc_region)
-     (length_aux : _ -> imm tagged) (0, l) -> ret
+   apply direct(length_aux_0) (length_aux : _ -> imm tagged) (0, l) -> ret
  in
  let code rec loopify(default tailrec) size(28)
        rev_append_2
@@ -46,7 +45,7 @@
        let Pfield = %block_load.[`0`] (l1) in
        let Pmakeblock = %block.[`0`].my_alloc_region (Pfield, l2) in
        let Pfield_1 = %block_load.[`1`] (l1) in
-       apply direct(rev_append_2 &my_alloc_region)
+       apply direct(rev_append_2)
          (my_closure ~ depth my_depth -> next_depth
           : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
            (Pfield_1, Pmakeblock)
@@ -84,7 +83,7 @@
           where k2 =
             let Pfield = %block_load.[`1`] (l) in
             let int_sub = %int_barith.sub (k, 1) in
-            apply direct(chop_3 &my_alloc_region)
+            apply direct(chop_3)
               (my_closure ~ depth my_depth -> next_depth
                : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                 (int_sub, Pfield)
@@ -128,7 +127,7 @@
             let h2 = %block_load.[`0`] (l2) in
             let t1 = %block_load.[`1`] (l1) in
             let h1 = %block_load.[`0`] (l1) in
-            (apply &my_alloc_region cmp (h1, h2) -> k3
+            (apply cmp (h1, h2) -> k3
                where k3 (c : imm tagged) =
                  ((let prim = %phys_eq (c, 0) in
                    let eq = %tag_imm (prim) in
@@ -155,7 +154,7 @@
                            let Pmakeblock =
                              %block.[`0`].my_alloc_region (h2, accu)
                            in
-                           apply direct(rev_merge_5 &my_alloc_region)
+                           apply direct(rev_merge_5)
                              (my_closure ~ depth my_depth -> next_depth
                               : _ ->
                                 [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]
@@ -166,7 +165,7 @@
                            let Pmakeblock =
                              %block.[`0`].my_alloc_region (h1, accu)
                            in
-                           apply direct(rev_merge_5 &my_alloc_region)
+                           apply direct(rev_merge_5)
                              (my_closure ~ depth my_depth -> next_depth
                               : _ ->
                                 [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]
@@ -177,18 +176,18 @@
                       let Pmakeblock =
                         %block.[`0`].my_alloc_region (h1, accu)
                       in
-                      apply direct(rev_merge_5 &my_alloc_region)
+                      apply direct(rev_merge_5)
                         (my_closure ~ depth my_depth -> next_depth
                          : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                           (t1, t2, Pmakeblock)
                           -> ret))
           where k2 =
-            apply direct(rev_append_2 &my_alloc_region)
+            apply direct(rev_append_2)
               (rev_append : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                 (l1, accu)
                 -> ret)
      where k1 =
-       apply direct(rev_append_2 &my_alloc_region)
+       apply direct(rev_append_2)
          (rev_append : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
            (l2, accu)
            -> ret
@@ -230,7 +229,7 @@
             let h2 = %block_load.[`0`] (l2) in
             let t1 = %block_load.[`1`] (l1) in
             let h1 = %block_load.[`0`] (l1) in
-            (apply &my_alloc_region cmp (h1, h2) -> k3
+            (apply cmp (h1, h2) -> k3
                where k3 (c : imm tagged) =
                  ((let prim = %phys_eq (c, 0) in
                    let eq = %tag_imm (prim) in
@@ -257,7 +256,7 @@
                            let Pmakeblock =
                              %block.[`0`].my_alloc_region (h2, accu)
                            in
-                           apply direct(rev_merge_rev_6 &my_alloc_region)
+                           apply direct(rev_merge_rev_6)
                              (my_closure ~ depth my_depth -> next_depth
                               : _ ->
                                 [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]
@@ -268,7 +267,7 @@
                            let Pmakeblock =
                              %block.[`0`].my_alloc_region (h1, accu)
                            in
-                           apply direct(rev_merge_rev_6 &my_alloc_region)
+                           apply direct(rev_merge_rev_6)
                              (my_closure ~ depth my_depth -> next_depth
                               : _ ->
                                 [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]
@@ -279,18 +278,18 @@
                       let Pmakeblock =
                         %block.[`0`].my_alloc_region (h1, accu)
                       in
-                      apply direct(rev_merge_rev_6 &my_alloc_region)
+                      apply direct(rev_merge_rev_6)
                         (my_closure ~ depth my_depth -> next_depth
                          : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                           (t1, t2, Pmakeblock)
                           -> ret))
           where k2 =
-            apply direct(rev_append_2 &my_alloc_region)
+            apply direct(rev_append_2)
               (rev_append : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                 (l1, accu)
                 -> ret)
      where k1 =
-       apply direct(rev_append_2 &my_alloc_region)
+       apply direct(rev_append_2)
          (rev_append : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
            (l2, accu)
            -> ret
@@ -343,7 +342,7 @@
                where k3 =
                  let x2 = %block_load.[`0`] (`*match*`) in
                  let x1 = %block_load.[`0`] (l) in
-                 (apply &my_alloc_region cmp (x1, x2) -> k3
+                 (apply cmp (x1, x2) -> k3
                     where k3 (c : imm tagged) =
                       ((let prim = %phys_eq (c, 0) in
                         let eq = %tag_imm (prim) in
@@ -439,7 +438,7 @@
                            let x3 = %block_load.[`0`] (`*match*_1`) in
                            let x2 = %block_load.[`0`] (`*match*`) in
                            let x1 = %block_load.[`0`] (l) in
-                           (apply &my_alloc_region cmp (x1, x2) -> k2
+                           (apply cmp (x1, x2) -> k2
                               where k2 (c : imm tagged) =
                                 ((let prim = %phys_eq (c, 0) in
                                   let eq = %tag_imm (prim) in
@@ -465,8 +464,7 @@
                                          where k5 =
                                            goto k4)
                                         where k4 =
-                                          (apply &my_alloc_region
-                                             cmp (x1, x3) -> k4
+                                          (apply cmp (x1, x3) -> k4
                                              where k4 (c_1 : imm tagged) =
                                                ((let prim = %phys_eq (c_1, 0)
                                                  in
@@ -501,7 +499,6 @@
                                                           goto k6)
                                                        where k6 =
                                                          (apply
-                                                                 &my_alloc_region
                                                             cmp
                                                               (x2, x3)
                                                               -> k6
@@ -635,8 +632,7 @@
                                                     in
                                                     goto ret (Pmakeblock_1)))
                                         where k3 =
-                                          (apply &my_alloc_region
-                                             cmp (x2, x3) -> k3
+                                          (apply cmp (x2, x3) -> k3
                                              where k3 (c_1 : imm tagged) =
                                                ((let prim = %phys_eq (c_1, 0)
                                                  in
@@ -671,7 +667,6 @@
                                                           goto k5)
                                                        where k5 =
                                                          (apply
-                                                                 &my_alloc_region
                                                             cmp
                                                               (x1, x3)
                                                               -> k5
@@ -804,8 +799,7 @@
                                                     in
                                                     goto ret (Pmakeblock_1))))
                                    where k2 =
-                                     (apply &my_alloc_region
-                                        cmp (x2, x3) -> k2
+                                     (apply cmp (x2, x3) -> k2
                                         where k2 (c_1 : imm tagged) =
                                           ((let prim = %phys_eq (c_1, 0) in
                                             let eq = %tag_imm (prim) in
@@ -865,25 +859,25 @@
        let prim = %untag_imm (1) in
        let n1 = %int_shift.asr (n, prim) in
        let n2 = %int_barith.sub (n, n1) in
-       (apply direct(chop_3 &my_alloc_region)
+       (apply direct(chop_3)
           (chop : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
             (n1, l)
             -> k1
           where k1 (l2 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) =
-            (apply direct(rev_sort_8 &my_alloc_region)
+            (apply direct(rev_sort_8)
                (rev_sort ~ depth my_depth -> next_depth
                 : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                  (n1, l)
                  -> k1
                where k1 (s1 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) =
-                 (apply direct(rev_sort_8 &my_alloc_region)
+                 (apply direct(rev_sort_8)
                     (rev_sort ~ depth my_depth -> next_depth
                      : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                       (n2, l2)
                       -> k1
                     where k1
                             (s2 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) =
-                      apply direct(rev_merge_rev_6 &my_alloc_region)
+                      apply direct(rev_merge_rev_6)
                         (rev_merge_rev
                          : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                           (s1, s2, 0)
@@ -936,7 +930,7 @@
                where k3 =
                  let x2 = %block_load.[`0`] (`*match*`) in
                  let x1 = %block_load.[`0`] (l) in
-                 (apply &my_alloc_region cmp (x1, x2) -> k3
+                 (apply cmp (x1, x2) -> k3
                     where k3 (c : imm tagged) =
                       ((let prim = %phys_eq (c, 0) in
                         let eq = %tag_imm (prim) in
@@ -1032,7 +1026,7 @@
                            let x3 = %block_load.[`0`] (`*match*_1`) in
                            let x2 = %block_load.[`0`] (`*match*`) in
                            let x1 = %block_load.[`0`] (l) in
-                           (apply &my_alloc_region cmp (x1, x2) -> k2
+                           (apply cmp (x1, x2) -> k2
                               where k2 (c : imm tagged) =
                                 ((let prim = %phys_eq (c, 0) in
                                   let eq = %tag_imm (prim) in
@@ -1059,8 +1053,7 @@
                                          where k5 =
                                            goto k4)
                                         where k4 =
-                                          (apply &my_alloc_region
-                                             cmp (x1, x3) -> k4
+                                          (apply cmp (x1, x3) -> k4
                                              where k4 (c_1 : imm tagged) =
                                                ((let prim = %phys_eq (c_1, 0)
                                                  in
@@ -1095,7 +1088,6 @@
                                                           goto k6)
                                                        where k6 =
                                                          (apply
-                                                                 &my_alloc_region
                                                             cmp
                                                               (x2, x3)
                                                               -> k6
@@ -1229,8 +1221,7 @@
                                                     in
                                                     goto ret (Pmakeblock_1)))
                                         where k3 =
-                                          (apply &my_alloc_region
-                                             cmp (x2, x3) -> k3
+                                          (apply cmp (x2, x3) -> k3
                                              where k3 (c_1 : imm tagged) =
                                                ((let prim = %phys_eq (c_1, 0)
                                                  in
@@ -1265,7 +1256,6 @@
                                                           goto k5)
                                                        where k5 =
                                                          (apply
-                                                                 &my_alloc_region
                                                             cmp
                                                               (x1, x3)
                                                               -> k5
@@ -1398,8 +1388,7 @@
                                                     in
                                                     goto ret (Pmakeblock_1))))
                                    where k2 =
-                                     (apply &my_alloc_region
-                                        cmp (x2, x3) -> k2
+                                     (apply cmp (x2, x3) -> k2
                                         where k2 (c_1 : imm tagged) =
                                           ((let prim = %phys_eq (c_1, 0) in
                                             let eq = %tag_imm (prim) in
@@ -1460,25 +1449,25 @@
        let prim = %untag_imm (1) in
        let n1 = %int_shift.asr (n, prim) in
        let n2 = %int_barith.sub (n, n1) in
-       (apply direct(chop_3 &my_alloc_region)
+       (apply direct(chop_3)
           (chop : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
             (n1, l)
             -> k1
           where k1 (l2 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) =
-            (apply direct(sort_7 &my_alloc_region)
+            (apply direct(sort_7)
                (sort ~ depth my_depth -> next_depth
                 : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                  (n1, l)
                  -> k1
                where k1 (s1 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) =
-                 (apply direct(sort_7 &my_alloc_region)
+                 (apply direct(sort_7)
                     (sort ~ depth my_depth -> next_depth
                      : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                       (n2, l2)
                       -> k1
                     where k1
                             (s2 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) =
-                      apply direct(rev_merge_5 &my_alloc_region)
+                      apply direct(rev_merge_5)
                         (rev_merge
                          : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                           (s1, s2, 0)
@@ -1494,15 +1483,14 @@
      %project_value_slot.[sort_uniq].[rev_append_2] (my_closure)
    in
    let chop = %project_value_slot.[sort_uniq].[chop_1] (my_closure) in
-   let rev_merge = closure rev_merge_5 @rev_merge &my_alloc_region
+   let rev_merge = closure rev_merge_5 @rev_merge
    with { rev_append = rev_append; cmp = cmp }
    in
-   let rev_merge_rev =
-     closure rev_merge_rev_6 @rev_merge_rev &my_alloc_region
+   let rev_merge_rev = closure rev_merge_rev_6 @rev_merge_rev
    with { rev_append_1 = rev_append; cmp_1 = cmp }
    in
-   let sort = closure sort_7 @sort &my_alloc_region
-   and rev_sort = closure rev_sort_8 @rev_sort &my_alloc_region
+   let sort = closure sort_7 @sort
+   and rev_sort = closure rev_sort_8 @rev_sort
    with {
      chop = chop;
      cmp_2 = cmp;
@@ -1510,8 +1498,7 @@
      rev_merge_rev = rev_merge_rev
    }
    in
-   apply direct(length_1 &my_alloc_region)
-     (length : _ -> imm tagged) (l) -> k1
+   apply direct(length_1) (length : _ -> imm tagged) (l) -> k1
      where k1 (len : imm tagged) =
        ((let prim = %int_comp.lt (len, 2) in
          let int_lessthan = %tag_imm (prim) in
@@ -1522,7 +1509,7 @@
            where k2 =
              goto k1)
           where k1 =
-            apply direct(sort_7 &my_alloc_region)
+            apply direct(sort_7)
               (sort : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                 (len, l)
                 -> ret)
@@ -1535,7 +1522,7 @@
    let cmp = %project_value_slot.[sort_1].[cmp_3] (my_closure) in
    let rev_sort = %project_function_slot.[sort_1].[rev_sort_1] (my_closure)
    in
-   apply direct(rev_sort_11 &my_alloc_region)
+   apply direct(rev_sort_11)
      (rev_sort ~ depth my_depth -> next_depth
       : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
        (n, l)
@@ -1583,7 +1570,7 @@
                where k2 =
                  let x2 = %block_load.[`0`] (`*match*`) in
                  let x1 = %block_load.[`0`] (l) in
-                 (apply &my_alloc_region cmp (x1, x2) -> k2
+                 (apply cmp (x1, x2) -> k2
                     where k2 (c : imm tagged) =
                       ((let prim = %int_comp.lt (c, 0) in
                         let int_lessthan = %tag_imm (prim) in
@@ -1606,7 +1593,7 @@
                            in
                            goto ret (Pmakeblock)))))
      where k1 =
-       apply direct(sort_10 &my_alloc_region)
+       apply direct(sort_10)
          (sort ~ depth my_depth -> next_depth
           : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
            (n, l)
@@ -1616,23 +1603,21 @@
        foo_9 (cmp : val, l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
          : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
    let next_depth = rec_info (succ my_depth) in
-   let sort = closure sort_10 @sort_1 &my_alloc_region
-   and rev_sort = closure rev_sort_11 @rev_sort_1 &my_alloc_region
+   let sort = closure sort_10 @sort_1
+   and rev_sort = closure rev_sort_11 @rev_sort_1
    with { cmp_3 = cmp }
    in
-   apply direct(sort_10 &my_alloc_region)
+   apply direct(sort_10)
      (sort : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) (42, l) -> ret
  in
- let length_aux = closure length_aux_0 @length_aux &my_alloc_region in
- let length = closure length_1 @length &my_alloc_region
- with { length_aux = length_aux }
- in
- let rev_append = closure rev_append_2 @rev_append &my_alloc_region in
- let chop = closure chop_3 @chop &my_alloc_region in
- let sort_uniq = closure sort_uniq_4 @sort_uniq &my_alloc_region
+ let length_aux = closure length_aux_0 @length_aux in
+ let length = closure length_1 @length with { length_aux = length_aux } in
+ let rev_append = closure rev_append_2 @rev_append in
+ let chop = closure chop_3 @chop in
+ let sort_uniq = closure sort_uniq_4 @sort_uniq
  with { length = length; rev_append_2 = rev_append; chop_1 = chop }
  in
- let foo = closure foo_9 @foo &my_alloc_region in
+ let foo = closure foo_9 @foo in
  let Pmakeblock =
    %block.[`0`].my_alloc_region
      (length_aux, length, rev_append, chop, sort_uniq, foo)

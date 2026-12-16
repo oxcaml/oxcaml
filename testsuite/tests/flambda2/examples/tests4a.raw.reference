@@ -16,9 +16,7 @@ let $first_const_0 = Block 0 () in
        let eq = %tag_imm (prim) in
        goto ret (eq)
  in
- let pr2162_3_as_int64 =
-   closure pr2162_3_as_int64_0 @pr2162_3_as_int64 &my_alloc_region
- in
+ let pr2162_3_as_int64 = closure pr2162_3_as_int64_0 @pr2162_3_as_int64 in
  let Pmakeblock = %block.[`0`].my_alloc_region (pr2162_3_as_int64) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =

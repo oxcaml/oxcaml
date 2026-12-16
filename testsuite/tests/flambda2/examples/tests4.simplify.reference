@@ -26,9 +26,7 @@ let code loopify(never) size(34) newer_version_of(pr2162_2_first_0)
       let float_sub = %box_num.`float`.my_alloc_region (prim_1) in
       goto ret (float_sub)
 in
-let $pr2162_2_first_6 =
-  closure pr2162_2_first_0_1 @pr2162_2_first &my_alloc_region
-in
+let $pr2162_2_first_6 = closure pr2162_2_first_0_1 @pr2162_2_first in
 let code loopify(never) size(34) newer_version_of(pr2162_2_1)
       pr2162_2_1_1 (z : imm tagged, x : imm tagged, y : float boxed)
         : float boxed =
@@ -53,7 +51,7 @@ let code loopify(never) size(34) newer_version_of(pr2162_2_1)
       let float_sub = %box_num.`float`.my_alloc_region (prim_1) in
       goto ret (float_sub)
 in
-let $pr2162_2_7 = closure pr2162_2_1_1 @pr2162_2 &my_alloc_region in
+let $pr2162_2_7 = closure pr2162_2_1_1 @pr2162_2 in
 let code loopify(never) size(34) newer_version_of(pr2162_3_2)
       pr2162_3_2_1 (z : imm tagged, x : imm tagged, y : float boxed)
         : float boxed =
@@ -78,7 +76,7 @@ let code loopify(never) size(34) newer_version_of(pr2162_3_2)
       let float_sub = %box_num.`float`.my_alloc_region (prim_1) in
       goto ret (float_sub)
 in
-let $pr2162_3_8 = closure pr2162_3_2_1 @pr2162_3 &my_alloc_region in
+let $pr2162_3_8 = closure pr2162_3_2_1 @pr2162_3 in
 let code loopify(never) size(49) newer_version_of(pr2162_3_as_int64_3)
       pr2162_3_as_int64_3_1
         (z : imm tagged, x : imm tagged, y : int64 boxed, y' : int32 boxed)
@@ -112,8 +110,7 @@ let code loopify(never) size(49) newer_version_of(pr2162_3_as_int64_3)
       let Pmakeblock = %block.[`0`].my_alloc_region (int64_sub, int32_sub) in
       goto ret (Pmakeblock)
 in
-let $pr2162_3_as_int64_9 =
-  closure pr2162_3_as_int64_3_1 @pr2162_3_as_int64 &my_alloc_region
+let $pr2162_3_as_int64_9 = closure pr2162_3_as_int64_3_1 @pr2162_3_as_int64
 in
 let $. =
   Block 0 ($pr2162_2_first_6, $pr2162_2_7, $pr2162_3_8, $pr2162_3_as_int64_9)

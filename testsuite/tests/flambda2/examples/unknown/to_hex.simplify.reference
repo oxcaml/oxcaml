@@ -22,7 +22,7 @@ let code loopify(never) size(10) newer_version_of(failwith_0)
   in
   goto exn pop(regular exn) (Pmakeblock)
 in
-let $failwith_6 = closure failwith_0_1 @failwith &my_alloc_region in
+let $failwith_6 = closure failwith_0_1 @failwith in
 let code loopify(never) size(10) newer_version_of(invalid_arg_1)
       invalid_arg_1_1 (s : val) : val =
   let Pmakeblock =
@@ -30,21 +30,20 @@ let code loopify(never) size(10) newer_version_of(invalid_arg_1)
   in
   goto exn pop(regular exn) (Pmakeblock)
 in
-let $invalid_arg_7 = closure invalid_arg_1_1 @invalid_arg &my_alloc_region in
+let $invalid_arg_7 = closure invalid_arg_1_1 @invalid_arg in
 let code loopify(never) size(21) newer_version_of(min_2)
       min_2_1 (x : val, y : val) : val =
-  apply ccall &my_alloc_region
-    ($`*extern*`.caml_lessequal : val? * val? -> val?) (x, y) -> k
+  apply ccall ($`*extern*`.caml_lessequal : val? * val? -> val?) (x, y) -> k
     where k (Pccall) =
       let untagged = %untag_imm (Pccall) in
       switch untagged
         | 0 -> ret (y)
         | 1 -> ret (x)
 in
-let $min_9 = closure min_2_1 @min &my_alloc_region in
+let $min_9 = closure min_2_1 @min in
 let code loopify(never) size(21) newer_version_of(max_3)
       max_3_1 (x : val, y : val) : val =
-  apply ccall &my_alloc_region
+  apply ccall
     ($`*extern*`.caml_greaterequal : val? * val? -> val?) (x, y) -> k
     where k (Pccall) =
       let untagged = %untag_imm (Pccall) in
@@ -52,7 +51,7 @@ let code loopify(never) size(21) newer_version_of(max_3)
         | 0 -> ret (y)
         | 1 -> ret (x)
 in
-let $max_10 = closure max_3_1 @max &my_alloc_region in
+let $max_10 = closure max_3_1 @max in
 let code loopify(never) size(15) newer_version_of(abs_4)
       abs_4_1 (x : imm tagged) : imm tagged =
   let prim = %int_comp.ge (x, 0) in
@@ -63,13 +62,13 @@ let code loopify(never) size(15) newer_version_of(abs_4)
       let int_neg = %int_barith.sub (0, x) in
       goto ret (int_neg)
 in
-let $abs_11 = closure abs_4_1 @abs &my_alloc_region in
+let $abs_11 = closure abs_4_1 @abs in
 let code loopify(never) size(2) newer_version_of(lnot_5)
       lnot_5_1 (x : imm tagged) : imm tagged =
   let int_xor = %int_uarith.not (x) in
   goto ret (int_xor)
 in
-let $lnot_12 = closure lnot_5_1 @lnot &my_alloc_region in
+let $lnot_12 = closure lnot_5_1 @lnot in
 let code loopify(never) size(15) newer_version_of(char_hex_6)
       char_hex_6_1 (n : imm tagged) : imm tagged =
   (let prim = %int_comp.lt (n, 10) in
@@ -80,7 +79,7 @@ let code loopify(never) size(15) newer_version_of(char_hex_6)
       let int_add = %int_barith.add (n, staticcatch_result) in
       goto ret (int_add)
 in
-let $char_hex_14 = closure char_hex_6_1 @char_hex &my_alloc_region in
+let $char_hex_14 = closure char_hex_6_1 @char_hex in
 let code loopify(never) size(97) newer_version_of(to_hex_7)
       to_hex_7_1 (d : val) : val =
   (let prim = %string_length (d) in
@@ -90,12 +89,11 @@ let code loopify(never) size(97) newer_version_of(to_hex_7)
      | 0 -> k (prim)
      | 1 -> k1
      where k1 =
-       apply direct(invalid_arg_1_1 &my_alloc_region)
+       apply direct(invalid_arg_1_1)
          ($invalid_arg_7 : _ -> imm tagged) ($immstring_3) -> never)
     where k (prim : imm) =
       let cse_param = prim in
-      (apply ccall &my_alloc_region
-         ($`*extern*`.caml_create_bytes : val? -> val?) (32) -> k
+      (apply ccall ($`*extern*`.caml_create_bytes : val? -> val?) (32) -> k
          where k (result) =
            (goto k (0L)
               where rec k (for_counter_naked : int64) =
@@ -115,7 +113,7 @@ let code loopify(never) size(97) newer_version_of(to_hex_7)
                      let prim_3 = %string_load.[`8`] (d, cse_param_1) in
                      let x = %tag_imm (prim_3) in
                      ((let int_lsr = %int_shift.lsr (x, 4i) in
-                       apply direct(char_hex_6_1 &my_alloc_region)
+                       apply direct(char_hex_6_1)
                          ($char_hex_14 : _ -> imm tagged) (int_lsr) -> k2)
                         where k2 (apply_result : imm tagged) =
                           let int_mul = %int_barith.mul (i, 2) in
@@ -130,7 +128,7 @@ let code loopify(never) size(97) newer_version_of(to_hex_7)
                               (result, prim_5, prim_4)
                           in
                           ((let int_and = %int_barith.`and` (x, 15) in
-                            apply direct(char_hex_6_1 &my_alloc_region)
+                            apply direct(char_hex_6_1)
                               ($char_hex_14 : _ -> imm tagged)
                                 (int_and)
                                 -> k2)
@@ -161,15 +159,15 @@ let code loopify(never) size(97) newer_version_of(to_hex_7)
                    where k1 =
                      goto exn pop(regular exn) ($block_4))))
 in
-let $to_hex_15 = closure to_hex_7_1 @to_hex &my_alloc_region in
-apply ccall &my_alloc_region
+let $to_hex_15 = closure to_hex_7_1 @to_hex in
+apply ccall
   ($`*extern*`.caml_register_named_value : val? * val? -> val?)
     ($immstring_1, $Pmakeblock_5)
     -> k1
   where k1 (param) =
     goto k
   where k =
-    (apply ccall noalloc &my_alloc_region
+    (apply ccall noalloc
        ($`*extern*`.caml_fresh_oo_id : val? -> val?) (0) -> k
        where k (Pccall) =
          let $Exit_8 = Block immutable_unique 248 ($immstring_2, Pccall) in

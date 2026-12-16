@@ -173,14 +173,10 @@
        in
        goto ret (Pmakeblock)
  in
- let pr2162_2_first =
-   closure pr2162_2_first_0 @pr2162_2_first &my_alloc_region
- in
- let pr2162_2 = closure pr2162_2_1 @pr2162_2 &my_alloc_region in
- let pr2162_3 = closure pr2162_3_2 @pr2162_3 &my_alloc_region in
- let pr2162_3_as_int64 =
-   closure pr2162_3_as_int64_3 @pr2162_3_as_int64 &my_alloc_region
- in
+ let pr2162_2_first = closure pr2162_2_first_0 @pr2162_2_first in
+ let pr2162_2 = closure pr2162_2_1 @pr2162_2 in
+ let pr2162_3 = closure pr2162_3_2 @pr2162_3 in
+ let pr2162_3_as_int64 = closure pr2162_3_as_int64_3 @pr2162_3_as_int64 in
  let Pmakeblock =
    %block.[`0`].my_alloc_region
      (pr2162_2_first, pr2162_2, pr2162_3, pr2162_3_as_int64)

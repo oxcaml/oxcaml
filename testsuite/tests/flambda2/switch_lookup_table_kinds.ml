@@ -40,7 +40,7 @@ let code loopify(never) size(2) newer_version_of(match_tagged_immediate_0)
   goto ret (arg)
 in
 let $match_tagged_immediate_2 =
-  closure match_tagged_immediate_0_1 @match_tagged_immediate &my_alloc_region
+  closure match_tagged_immediate_0_1 @match_tagged_immediate
 in
 let $. = Block 0 ($match_tagged_immediate_2) in
 goto ret ($.)
@@ -69,7 +69,7 @@ let code loopify(never) size(2) newer_version_of(match_naked_immediate_1)
   goto ret (arg)
 in
 let $match_naked_immediate_7 =
-  closure match_naked_immediate_1_1 @match_naked_immediate &my_alloc_region
+  closure match_naked_immediate_1_1 @match_naked_immediate
 in
 let $. = Block 0 ($match_naked_immediate_7) in
 goto ret ($.)
@@ -96,8 +96,7 @@ let code loopify(never) size(2) newer_version_of(match_naked_float_2)
   let arg = %array_load.`float` ($switch_block_12, t) in
   goto ret (arg)
 in
-let $match_naked_float_11 =
-  closure match_naked_float_2_1 @match_naked_float &my_alloc_region
+let $match_naked_float_11 = closure match_naked_float_2_1 @match_naked_float
 in
 let $. = Block 0 ($match_naked_float_11) in
 goto ret ($.)
@@ -129,7 +128,7 @@ let code loopify(never) size(3) newer_version_of(match_naked_float32_3)
   goto ret (arg)
 in
 let $match_naked_float32_15 =
-  closure match_naked_float32_3_1 @match_naked_float32 &my_alloc_region
+  closure match_naked_float32_3_1 @match_naked_float32
 in
 let $. = Block 0 ($match_naked_float32_15) in
 goto ret ($.)
@@ -155,8 +154,7 @@ let code loopify(never) size(3) newer_version_of(match_naked_int32_4)
   let arg = %array_load.`int32` ($switch_block_20, t) in
   goto ret (arg)
 in
-let $match_naked_int32_19 =
-  closure match_naked_int32_4_1 @match_naked_int32 &my_alloc_region
+let $match_naked_int32_19 = closure match_naked_int32_4_1 @match_naked_int32
 in
 let $. = Block 0 ($match_naked_int32_19) in
 goto ret ($.)
@@ -182,8 +180,7 @@ let code loopify(never) size(2) newer_version_of(match_naked_int64_5)
   let arg = %array_load.`int64` ($switch_block_24, t) in
   goto ret (arg)
 in
-let $match_naked_int64_23 =
-  closure match_naked_int64_5_1 @match_naked_int64 &my_alloc_region
+let $match_naked_int64_23 = closure match_naked_int64_5_1 @match_naked_int64
 in
 let $. = Block 0 ($match_naked_int64_23) in
 goto ret ($.)
@@ -210,7 +207,7 @@ let code loopify(never) size(2) newer_version_of(match_naked_nativeint_6)
   goto ret (arg)
 in
 let $match_naked_nativeint_27 =
-  closure match_naked_nativeint_6_1 @match_naked_nativeint &my_alloc_region
+  closure match_naked_nativeint_6_1 @match_naked_nativeint
 in
 let $. = Block 0 ($match_naked_nativeint_27) in
 goto ret ($.)
@@ -237,9 +234,7 @@ let code loopify(never) size(3) newer_version_of(match_naked_int8_7)
   let arg = %array_load.`int8` ($switch_block_32, t) in
   goto ret (arg)
 in
-let $match_naked_int8_31 =
-  closure match_naked_int8_7_1 @match_naked_int8 &my_alloc_region
-in
+let $match_naked_int8_31 = closure match_naked_int8_7_1 @match_naked_int8 in
 let $. = Block 0 ($match_naked_int8_31) in
 goto ret ($.)
 |}]
@@ -264,8 +259,7 @@ let code loopify(never) size(3) newer_version_of(match_naked_int16_8)
   let arg = %array_load.`int16` ($switch_block_36, t) in
   goto ret (arg)
 in
-let $match_naked_int16_35 =
-  closure match_naked_int16_8_1 @match_naked_int16 &my_alloc_region
+let $match_naked_int16_35 = closure match_naked_int16_8_1 @match_naked_int16
 in
 let $. = Block 0 ($match_naked_int16_35) in
 goto ret ($.)
@@ -300,9 +294,7 @@ let code loopify(never) size(2) newer_version_of(match_symbol_9)
   let arg = %array_load ($switch_block_43, t) in
   goto ret (arg)
 in
-let $match_symbol_42 =
-  closure match_symbol_9_1 @match_symbol &my_alloc_region
-in
+let $match_symbol_42 = closure match_symbol_9_1 @match_symbol in
 let $. = Block 0 ($match_symbol_42) in
 goto ret ($.)
 |}]
@@ -340,7 +332,7 @@ let code loopify(never) size(2) newer_version_of(match_symbol_or_tagged_immediat
 in
 let $match_symbol_or_tagged_immediate_49 =
   closure match_symbol_or_tagged_immediate_10_1
-    @match_symbol_or_tagged_immediate &my_alloc_region
+    @match_symbol_or_tagged_immediate
 in
 let $. = Block 0 ($match_symbol_or_tagged_immediate_49) in
 goto ret ($.)
@@ -380,7 +372,6 @@ let code loopify(never) size(2) newer_version_of(match_symbol_tagged_or_null_11)
 in
 let $match_symbol_tagged_or_null_55 =
   closure match_symbol_tagged_or_null_11_1 @match_symbol_tagged_or_null
-    &my_alloc_region
 in
 let $. = Block 0 ($match_symbol_tagged_or_null_55) in
 goto ret ($.)

@@ -5,11 +5,10 @@ let code loopify(never) size(1) newer_version_of(foo_0)
       foo_0_1 (x : imm tagged) : imm tagged =
   goto ret (x)
 in
-let $foo_1 = closure foo_0_1 @foo &my_alloc_region in
+let $foo_1 = closure foo_0_1 @foo in
 let code loopify(never) size(44) newer_version_of(`fn[lazy_invalid.ml:13,13--29]_1`)
       `fn[lazy_invalid.ml:13,13--29]_1_1` (param : imm tagged) =
-  apply ccall noalloc &my_alloc_region
-    ($`*extern*`.caml_obj_tag : val? -> val?) ($foo_1) -> k
+  apply ccall noalloc ($`*extern*`.caml_obj_tag : val? -> val?) ($foo_1) -> k
     where k (tag) =
       let prim = %int_comp.eq (tag, 250) in
       (switch prim
@@ -29,17 +28,16 @@ let code loopify(never) size(44) newer_version_of(`fn[lazy_invalid.ml:13,13--29]
                    | 1 -> k)
               where k =
                 let Popaque = %opaque ($foo_1) in
-                apply direct(force_lazy_block_4 &my_alloc_region)
-                       inlined(never)
+                apply direct(force_lazy_block_4) inlined(never)
                   $CamlinternalLazy.camlCamlinternalLazy__force_lazy_block_4_5
                     (Popaque)
                     -> ret))
 in
 let $`fn[lazy_invalid.ml:13,13--29]_2` =
   closure `fn[lazy_invalid.ml:13,13--29]_1_1`
-    @`fn[lazy_invalid.ml:13,13--29]` &my_alloc_region
+    @`fn[lazy_invalid.ml:13,13--29]`
 in
-apply ccall noalloc &my_alloc_region
+apply ccall noalloc
   ($`*extern*`.caml_obj_tag : val? -> val?) ($immstring_0) -> k1
   where k1 (tag) =
     let prim = %int_comp.eq (tag, 250) in
@@ -61,20 +59,18 @@ apply ccall noalloc &my_alloc_region
                  | 1 -> k1)
             where k1 =
               let Popaque = %opaque ($immstring_0) in
-              apply direct(force_lazy_block_4 &my_alloc_region)
-                     inlined(never)
+              apply direct(force_lazy_block_4) inlined(never)
                 $CamlinternalLazy.camlCamlinternalLazy__force_lazy_block_4_5
                   (Popaque)
                   -> k))
   where k (region_return : val) =
-    (apply ccall &my_alloc_region
-       ($`*extern*`.caml_alloc_dummy_lazy : val? -> val?) (0) -> k
+    (apply ccall ($`*extern*`.caml_alloc_dummy_lazy : val? -> val?) (0) -> k
        where k (t) =
          let $. = Block 0 (region_return, $foo_1, t) in
          let Pmakelazyblock =
            %lazy.my_alloc_region ($`fn[lazy_invalid.ml:13,13--29]_2`)
          in
-         (apply ccall &my_alloc_region
+         (apply ccall
             ($`*extern*`.caml_update_dummy_lazy : val? * val? -> val?)
               (t, Pmakelazyblock)
               -> k

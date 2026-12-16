@@ -20,7 +20,7 @@ let code loopify(never) size(12) newer_version_of(eq_true_0)
     | 0 -> ret (7)
     | 1 -> ret (o)
 in
-let $eq_true_2 = closure eq_true_0_1 @eq_true &my_alloc_region in
+let $eq_true_2 = closure eq_true_0_1 @eq_true in
 let $. = Block 0 ($eq_true_2) in
 goto ret ($.)
 |}]
@@ -38,7 +38,7 @@ let code loopify(never) size(13) newer_version_of(eq_false_1)
     | 0 -> ret (7)
     | 1 -> ret (o)
 in
-let $eq_false_5 = closure eq_false_1_1 @eq_false &my_alloc_region in
+let $eq_false_5 = closure eq_false_1_1 @eq_false in
 let $. = Block 0 ($eq_false_5) in
 goto ret ($.)
 |}]
@@ -56,7 +56,7 @@ let code loopify(never) size(13) newer_version_of(neq_true_2)
     | 0 -> ret (7)
     | 1 -> ret (o)
 in
-let $neq_true_8 = closure neq_true_2_1 @neq_true &my_alloc_region in
+let $neq_true_8 = closure neq_true_2_1 @neq_true in
 let $. = Block 0 ($neq_true_8) in
 goto ret ($.)
 |}]
@@ -73,7 +73,7 @@ let code loopify(never) size(12) newer_version_of(neq_false_3)
     | 0 -> ret (7)
     | 1 -> ret (o)
 in
-let $neq_false_11 = closure neq_false_3_1 @neq_false &my_alloc_region in
+let $neq_false_11 = closure neq_false_3_1 @neq_false in
 let $. = Block 0 ($neq_false_11) in
 goto ret ($.)
 |}]
@@ -91,7 +91,7 @@ let code loopify(never) size(12) newer_version_of(true_eq_4)
     | 0 -> ret (7)
     | 1 -> ret (o)
 in
-let $true_eq_14 = closure true_eq_4_1 @true_eq &my_alloc_region in
+let $true_eq_14 = closure true_eq_4_1 @true_eq in
 let $. = Block 0 ($true_eq_14) in
 goto ret ($.)
 |}]
@@ -111,7 +111,7 @@ let code loopify(never) size(17) newer_version_of(not_a_bool_5)
     | 0 -> ret (y)
     | 1 -> ret (x)
 in
-let $not_a_bool_17 = closure not_a_bool_5_1 @not_a_bool &my_alloc_region in
+let $not_a_bool_17 = closure not_a_bool_5_1 @not_a_bool in
 let $. = Block 0 ($not_a_bool_17) in
 goto ret ($.)
 |}]
@@ -132,7 +132,7 @@ let code loopify(never) size(17) newer_version_of(not_a_bool_against_one_6)
     | 1 -> ret (x)
 in
 let $not_a_bool_against_one_20 =
-  closure not_a_bool_against_one_6_1 @not_a_bool_against_one &my_alloc_region
+  closure not_a_bool_against_one_6_1 @not_a_bool_against_one
 in
 let $. = Block 0 ($not_a_bool_against_one_20) in
 goto ret ($.)

@@ -13,8 +13,7 @@ let code loopify(never) size(21) newer_version_of(pr2162_3_as_int64_0)
       let eq = %tag_imm (prim) in
       goto ret (eq)
 in
-let $pr2162_3_as_int64_1 =
-  closure pr2162_3_as_int64_0_1 @pr2162_3_as_int64 &my_alloc_region
+let $pr2162_3_as_int64_1 = closure pr2162_3_as_int64_0_1 @pr2162_3_as_int64
 in
 let $. = Block 0 ($pr2162_3_as_int64_1) in
 goto ret ($.)

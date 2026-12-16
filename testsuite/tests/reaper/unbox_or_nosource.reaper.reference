@@ -26,13 +26,13 @@ let code inline(never) loopify(never) size(1) mk_0_1 (x : imm tagged) =
   let Pmakeblock_into_Pmakeblock_field_0 = x in
   goto ret (Pmakeblock_into_Pmakeblock_field_0)
 in
-let $mk_20 = closure mk_0_1 @mk &my_alloc_region in
+let $mk_20 = closure mk_0_1 @mk in
 let code inline(never) loopify(never) size(1) get_1_1 (param) =
   goto ret (param)
 in
-let $get_21 = closure get_1_1 @get &my_alloc_region in
+let $get_21 = closure get_1_1 @get in
 let $g_22 =
-  closure g_2_1 @g &my_alloc_region
+  closure g_2_1 @g
 and code rec loopify(never) size(18) g_2_1 (n : imm tagged) =
   let prim = %int_comp.gt (n, 0) in
   switch prim
@@ -40,7 +40,7 @@ and code rec loopify(never) size(18) g_2_1 (n : imm tagged) =
     | 1 -> k
     where k =
       let int_sub = %int_barith.sub (n, 1) in
-      apply direct(g_2_1 &my_alloc_region)
+      apply direct(g_2_1)
         $g_22 ~ depth my_depth -> succ my_depth (int_sub) -> never
 in
 let code inline(never) loopify(never) size(23)
@@ -50,36 +50,33 @@ let code inline(never) loopify(never) size(23)
      | 0 -> k1
      | 1 -> k2)
     where k2 =
-      apply direct(mk_0_1 &my_alloc_region) $mk_20 (x) -> k
+      apply direct(mk_0_1) $mk_20 (x) -> k
     where k1 =
-      apply direct(g_2_1 &my_alloc_region) $g_22 (x) -> never
+      apply direct(g_2_1) $g_22 (x) -> never
     where k (Pmakeblock_into_p_field_0) =
       let tuple_field = Pmakeblock_into_p_field_0 in
-      apply direct(get_1_1 &my_alloc_region) $get_21 (tuple_field) -> ret
+      apply direct(get_1_1) $get_21 (tuple_field) -> ret
 in
-let $f_24 = closure f_3_1 @f &my_alloc_region in
+let $f_24 = closure f_3_1 @f in
 let code inline(never) loopify(never) size(50)
       test_4_1 (b : imm tagged, x : imm tagged) : unit =
   let try_region = %begin_try_region () in
   let try_ghost_region = %begin_try_ghost_region () in
   goto k1 push(k)
     where k1 =
-      (apply direct(f_3_1 &my_alloc_region)
-         ($f_24 : _ -> imm tagged) (b, x) -> k1 * k
+      (apply direct(f_3_1) ($f_24 : _ -> imm tagged) (b, x) -> k1 * k
          where k1 (apply_result : imm tagged) =
            (goto k1 pop(k)
               where k1 =
                 ((let Pfield = %block_load.[`38`] ($Stdlib.) in
-                  apply direct(kfprintf_0 &my_alloc_region)
-                         inlining_state(depth(20))
+                  apply direct(kfprintf_0) inlining_state(depth(20))
                     $Stdlib__Printf.camlStdlib__Printf__kfprintf_0_1
                       ($Stdlib__Printf.`camlStdlib__Printf__fn[/workspace_root/stdlib/build/printf.ml:37,30--36]_6_5`,
                        Pfield,
                        $const_block_18)
                       -> k1)
                    where k1 (full_apply) =
-                     (apply &my_alloc_region
-                        full_apply (b, x, apply_result) -> k1
+                     (apply full_apply (b, x, apply_result) -> k1
                         where k1 (function_return : imm tagged) =
                           goto ret))))
     where k exn (`exn` : val) =
@@ -91,34 +88,30 @@ let code inline(never) loopify(never) size(50)
          | 1 -> k
          where k =
            ((let Pfield = %block_load.[`38`] ($Stdlib.) in
-             apply direct(kfprintf_0 &my_alloc_region)
-                    inlining_state(depth(20))
+             apply direct(kfprintf_0) inlining_state(depth(20))
                $Stdlib__Printf.camlStdlib__Printf__kfprintf_0_1
                  ($Stdlib__Printf.`camlStdlib__Printf__fn[/workspace_root/stdlib/build/printf.ml:37,30--36]_6_5`,
                   Pfield,
                   $const_block_8)
                  -> k)
               where k (full_apply) =
-                (apply &my_alloc_region full_apply (b, x) -> k
+                (apply full_apply (b, x) -> k
                    where k (function_return : imm tagged) =
                      goto ret)))
 in
-let $test_25 = closure test_4_1 @test &my_alloc_region in
+let $test_25 = closure test_4_1 @test in
 let $. = Block 0 () in
 (let Popaque = %opaque (1) in
- apply direct(test_4_1 &my_alloc_region)
-   ($test_25 : _ -> unit) (Popaque, 3) -> k1
+ apply direct(test_4_1) ($test_25 : _ -> unit) (Popaque, 3) -> k1
    where k1 =
      goto k)
   where k =
     ((let Popaque = %opaque (0) in
-      apply direct(test_4_1 &my_alloc_region)
-        ($test_25 : _ -> unit) (Popaque, 5) -> k1
+      apply direct(test_4_1) ($test_25 : _ -> unit) (Popaque, 5) -> k1
         where k1 =
           goto k)
        where k =
          let Popaque = %opaque (1) in
-         (apply direct(test_4_1 &my_alloc_region)
-            ($test_25 : _ -> unit) (Popaque, 7) -> k
+         (apply direct(test_4_1) ($test_25 : _ -> unit) (Popaque, 7) -> k
             where k =
               goto ret ($.)))

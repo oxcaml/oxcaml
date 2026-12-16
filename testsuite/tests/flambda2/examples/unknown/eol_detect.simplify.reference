@@ -7,7 +7,7 @@ let code loopify(never) size(48) newer_version_of(f_0)
     where k2 =
       (goto k3
          where rec k3 =
-           (apply &my_alloc_region read (0) -> k4 * k
+           (apply read (0) -> k4 * k
               where k4 (return_val0 : imm tagged) =
                 let prim = %phys_ne (return_val0, 10) in
                 switch prim
@@ -31,6 +31,6 @@ let code loopify(never) size(48) newer_version_of(f_0)
       let unit_1 = %end_try_ghost_region (try_ghost_region) in
       goto ret (0)
 in
-let $f_1 = closure f_0_1 @f &my_alloc_region in
+let $f_1 = closure f_0_1 @f in
 let $. = Block 0 ($f_1) in
 goto ret ($.)

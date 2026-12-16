@@ -12,32 +12,32 @@ let $first_const_0 = Block 0 () in
         goto k2)
      where k2 =
        let int_sub = %int_barith.sub (x, 1) in
-       apply direct(foo_0 &my_alloc_region)
+       apply direct(foo_0)
          my_closure ~ depth my_depth -> next_depth (int_sub) -> ret
      where k1 =
        let int_add = %int_barith.add (x, 1) in
-       apply direct(foo_0 &my_alloc_region) unroll(2)
+       apply direct(foo_0) unroll(2)
          my_closure ~ depth my_depth -> next_depth (int_add) -> ret
  in
  let code size(5) test1_1 (x : imm tagged) =
    let next_depth = rec_info (succ my_depth) in
    let foo = %project_value_slot.[test1].[foo] (my_closure) in
-   apply direct(foo_0 &my_alloc_region) foo (x) -> ret
+   apply direct(foo_0) foo (x) -> ret
  in
  let code size(5) test2_2 (x : imm tagged) =
    let next_depth = rec_info (succ my_depth) in
    let foo = %project_value_slot.[test2].[foo_1] (my_closure) in
-   apply direct(foo_0 &my_alloc_region) unroll(1) foo (x) -> ret
+   apply direct(foo_0) unroll(1) foo (x) -> ret
  in
  let code size(5) test3_3 (x : imm tagged) =
    let next_depth = rec_info (succ my_depth) in
    let foo = %project_value_slot.[test3].[foo_2] (my_closure) in
-   apply direct(foo_0 &my_alloc_region) unroll(3) foo (x) -> ret
+   apply direct(foo_0) unroll(3) foo (x) -> ret
  in
- let foo = closure foo_0 @foo &my_alloc_region in
- let test1 = closure test1_1 @test1 &my_alloc_region with { foo = foo } in
- let test2 = closure test2_2 @test2 &my_alloc_region with { foo_1 = foo } in
- let test3 = closure test3_3 @test3 &my_alloc_region with { foo_2 = foo } in
+ let foo = closure foo_0 @foo in
+ let test1 = closure test1_1 @test1 with { foo = foo } in
+ let test2 = closure test2_2 @test2 with { foo_1 = foo } in
+ let test3 = closure test3_3 @test3 with { foo_2 = foo } in
  let Pmakeblock = %block.[`0`].my_alloc_region (foo, test1, test2, test3) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =

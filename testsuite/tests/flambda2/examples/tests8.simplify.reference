@@ -8,7 +8,6 @@ let code loopify(never) size(1) newer_version_of(`fn[tests8.ml:20,62--77]_2`)
 in
 let $`fn[tests8.ml:20,62--77]_2` =
   closure `fn[tests8.ml:20,62--77]_2_1` @`fn[tests8.ml:20,62--77]`
-    &my_alloc_region
 in
 let code loopify(never) size(1) newer_version_of(`fn[tests8.ml:20,49--61]_3`)
       `fn[tests8.ml:20,49--61]_3_1` (x : val) : val =
@@ -16,14 +15,13 @@ let code loopify(never) size(1) newer_version_of(`fn[tests8.ml:20,49--61]_3`)
 in
 let $`fn[tests8.ml:20,49--61]_3` =
   closure `fn[tests8.ml:20,49--61]_3_1` @`fn[tests8.ml:20,49--61]`
-    &my_alloc_region
 in
 let $map_foo_1 =
-  closure map_foo_0_1 @map_foo &my_alloc_region
+  closure map_foo_0_1 @map_foo
 and code rec loopify(never) size(44) newer_version_of(map_foo_0)
       map_foo_0_1 (f : val, seq : val, param : imm tagged)
         : [ 0 | 0 of val * val ] =
-  apply &my_alloc_region seq (0) -> k
+  apply seq (0) -> k
     where k (`*match*` : [ 0 | 0 of val * val ]) =
       let prim = %is_int (`*match*`) in
       (switch prim
@@ -32,11 +30,10 @@ and code rec loopify(never) size(44) newer_version_of(map_foo_0)
          where k =
            let `fn[tests8.ml:20,12--80]` =
              closure `fn[tests8.ml:20,12--80]_1_1` @`fn[tests8.ml:20,12--80]`
-               &my_alloc_region
            with { my_closure = $map_foo_1 ~ depth my_depth -> succ my_depth }
            in
            ((let Pfield = %block_load.[`0`] (`*match*`) in
-             apply &my_alloc_region f (Pfield) -> k)
+             apply f (Pfield) -> k)
               where k (apply_result : val) =
                 let Pmakeblock =
                   %block.[`0`].my_alloc_region
@@ -46,7 +43,7 @@ and code rec loopify(never) size(44) newer_version_of(map_foo_0)
 and code loopify(never) size(4) newer_version_of(`fn[tests8.ml:20,12--80]_1`)
       `fn[tests8.ml:20,12--80]_1_1` (param : imm tagged)
         : [ 0 | 0 of val * val ] =
-  apply direct(map_foo_0_1 &my_alloc_region) inlined(never)
+  apply direct(map_foo_0_1) inlined(never)
     ($map_foo_1 ~ depth do_not_inline -> do_not_inline
      : _ -> [ 0 | 0 of val * val ])
       ($`fn[tests8.ml:20,49--61]_3`, $`fn[tests8.ml:20,62--77]_2`, 0)

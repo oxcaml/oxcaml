@@ -10,7 +10,7 @@ let code loopify(never) size(12) newer_version_of(f1_0)
         | 0 -> ret (unboxed_field_0_0)
         | 1 -> ret (1)
 in
-let $f1_1 = closure f1_0_1 @f1 &my_alloc_region in
+let $f1_1 = closure f1_0_1 @f1 in
 let code loopify(never) size(94) newer_version_of(f2_1)
       f2_1_1 (x : imm tagged, y : imm tagged, a : imm tagged, b : imm tagged)
         : imm tagged =
@@ -99,7 +99,7 @@ let code loopify(never) size(94) newer_version_of(f2_1)
       let `unit` = %end_region (`region`) in
       goto ret (region_return)
 in
-let $f2_2 = closure f2_1_1 @f2 &my_alloc_region in
+let $f2_2 = closure f2_1_1 @f2 in
 let code loopify(never) size(45) newer_version_of(f3_returning_a_2)
       f3_returning_a_2_1
         (x : imm tagged, y : imm tagged, a : imm tagged, b : imm tagged)
@@ -131,8 +131,6 @@ let code loopify(never) size(45) newer_version_of(f3_returning_a_2)
       let `unit` = %end_region (`region`) in
       goto ret (region_return)
 in
-let $f3_returning_a_3 =
-  closure f3_returning_a_2_1 @f3_returning_a &my_alloc_region
-in
+let $f3_returning_a_3 = closure f3_returning_a_2_1 @f3_returning_a in
 let $. = Block 0 ($f1_1, $f2_2, $f3_returning_a_3) in
 goto ret ($.)

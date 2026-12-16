@@ -19,7 +19,7 @@ let code loopify(never) size(18) newer_version_of(bar_1)
   let Popaque = %opaque (0) in
   let `fn[unbox_closure.ml:12,12--25]` =
     closure `fn[unbox_closure.ml:12,12--25]_2_1`
-      @`fn[unbox_closure.ml:12,12--25]` &my_alloc_region
+      @`fn[unbox_closure.ml:12,12--25]`
   with { x = x; y = y }
   in
   goto ret (`fn[unbox_closure.ml:12,12--25]`)
@@ -35,13 +35,13 @@ let code loopify(never) size(53) newer_version_of(foobar_0)
      | 0 -> k1
      | 1 -> k2)
     where k2 =
-      apply direct(bar_1_1 &my_alloc_region) (bar : _ -> val) (3) -> k
+      apply direct(bar_1_1) (bar : _ -> val) (3) -> k
     where k1 =
-      apply direct(bar_1_1 &my_alloc_region) (bar : _ -> val) (42) -> k
+      apply direct(bar_1_1) (bar : _ -> val) (42) -> k
     where k (f : val) =
       let `unit` = %end_region (`region`) in
-      apply &my_alloc_region f (x) -> ret
+      apply f (x) -> ret
 in
-let $foobar_1 = closure foobar_0_1 @foobar &my_alloc_region in
+let $foobar_1 = closure foobar_0_1 @foobar in
 let $. = Block 0 ($foobar_1) in
 goto ret ($.)

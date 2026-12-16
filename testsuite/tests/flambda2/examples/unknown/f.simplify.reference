@@ -30,7 +30,7 @@ let code loopify(never) size(82) newer_version_of(maxson_0)
                 let prim_3 = %array_load.`float`.mut (a, i31) in
                 let Parrayrefs_1 = %box_num.`float`.my_alloc_region (prim_3)
                 in
-                (apply &my_alloc_region cmp (Parrayrefs_1, Parrayrefs) -> k2
+                (apply cmp (Parrayrefs_1, Parrayrefs) -> k2
                    where k2 (return_val0 : imm tagged) =
                      let prim_4 = %int_comp.lt (return_val0, 0) in
                      switch prim_4
@@ -41,6 +41,6 @@ let code loopify(never) size(82) newer_version_of(maxson_0)
          where k =
            goto exn pop(regular exn) ($block_1))
 in
-let $maxson_2 = closure maxson_0_1 @maxson &my_alloc_region in
+let $maxson_2 = closure maxson_0_1 @maxson in
 let $. = Block 0 ($maxson_2) in
 goto ret ($.)

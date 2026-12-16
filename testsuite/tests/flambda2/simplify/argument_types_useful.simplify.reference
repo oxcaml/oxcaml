@@ -8,17 +8,16 @@ let code loopify(never) size(4) newer_version_of(unbox_int_and_add_one_0)
   goto ret (int_add)
 in
 let $unbox_int_and_add_one_1 =
-  closure unbox_int_and_add_one_0_1 @unbox_int_and_add_one &my_alloc_region
+  closure unbox_int_and_add_one_0_1 @unbox_int_and_add_one
 in
 let code inline(always) loopify(never) size(4) newer_version_of(unbox_int_and_add_one_wrapper_1)
       unbox_int_and_add_one_wrapper_1_1 (x : [ 0 of imm tagged ])
         : imm tagged =
-  apply direct(unbox_int_and_add_one_0_1 &my_alloc_region)
+  apply direct(unbox_int_and_add_one_0_1)
     ($unbox_int_and_add_one_1 : _ -> imm tagged) (x) -> ret
 in
 let $unbox_int_and_add_one_wrapper_2 =
   closure unbox_int_and_add_one_wrapper_1_1 @unbox_int_and_add_one_wrapper
-    &my_alloc_region
 in
 let code loopify(never) size(3) newer_version_of(box_int_then_call_unbox_int_and_add_one_wrapper_2)
       box_int_then_call_unbox_int_and_add_one_wrapper_2_1 (x : imm tagged)
@@ -28,7 +27,7 @@ let code loopify(never) size(3) newer_version_of(box_int_then_call_unbox_int_and
 in
 let $box_int_then_call_unbox_int_and_add_one_wrapper_3 =
   closure box_int_then_call_unbox_int_and_add_one_wrapper_2_1
-    @box_int_then_call_unbox_int_and_add_one_wrapper &my_alloc_region
+    @box_int_then_call_unbox_int_and_add_one_wrapper
 in
 let $. =
   Block 0 ($unbox_int_and_add_one_1,

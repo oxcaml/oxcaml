@@ -5,12 +5,11 @@ let code inline(never) loopify(never) size(1) newer_version_of(opaque_0)
       opaque_0_1 (x) =
   goto ret (x)
 in
-let $opaque_1 = closure opaque_0_1 @opaque &my_alloc_region in
+let $opaque_1 = closure opaque_0_1 @opaque in
 let $Pmakeblock_3 = Block 0 ($`*predef*`.caml_exn_Failure, $immstring_0) in
 let code loopify(never) size(16) newer_version_of(f_1)
       f_1_1 (param : imm tagged) : imm tagged =
-  apply direct(opaque_0_1 &my_alloc_region)
-    ($opaque_1 : _ -> [ 0 |1 ]) (1) -> k1
+  apply direct(opaque_0_1) ($opaque_1 : _ -> [ 0 |1 ]) (1) -> k1
     where k1 (param_1) =
       let unboxed_field = %untag_imm (param_1) in
       goto k (unboxed_field)
@@ -20,15 +19,14 @@ let code loopify(never) size(16) newer_version_of(f_1)
         | 0 -> exn pop(reraise exn) ($Pmakeblock_3)
         | 1 -> ret (42)
 in
-let $f_2 = closure f_1_1 @f &my_alloc_region in
+let $f_2 = closure f_1_1 @f in
 let `region` = %begin_region () in
 let ghost_region = %begin_ghost_region () in
 (let try_region = %begin_try_region (`region`) in
  let try_ghost_region = %begin_try_ghost_region (ghost_region) in
  goto k3 push(k1)
    where k3 =
-     apply direct(f_1_1 &my_alloc_region)
-       ($f_2 : _ -> imm tagged) (0) -> k2 * k1
+     apply direct(f_1_1) ($f_2 : _ -> imm tagged) (0) -> k2 * k1
    where k2 (body_result : imm tagged) =
      goto k pop(k1) (body_result)
    where k1 exn (`exn` : val) =

@@ -26,13 +26,13 @@ let code loopify(never) size(32) newer_version_of(descr_0)
       let Pmakeblock = %block.[`0`].my_alloc_region (Pfield, 0) in
       goto ret (Pmakeblock)
 in
-let $descr_1 = closure descr_0_1 @descr &my_alloc_region in
+let $descr_1 = closure descr_0_1 @descr in
 let $Pmakeblock_2 = Block 0 ($descr_1) in
 let code loopify(never) size(12) newer_version_of(is_empty_2)
       is_empty_2_1 (t : val) : imm tagged =
   let Tree = %project_value_slot.[is_empty].[Tree] (my_closure) in
   (let Pfield = %block_load.[`0`] (Tree) in
-   apply &my_alloc_region Pfield (t) -> k)
+   apply Pfield (t) -> k)
     where k
             (`*match*` :
                [ 0 | 0 of imm tagged * val |1 of imm tagged * val * val ]) =
@@ -42,15 +42,11 @@ let code loopify(never) size(12) newer_version_of(is_empty_2)
 in
 let code inline(always) loopify(never) size(27) newer_version_of(Tree_operations_1)
       Tree_operations_1_1 (Tree : val) : val =
-  let is_empty = closure is_empty_2_1 @is_empty &my_alloc_region
-  with { Tree = Tree }
-  in
+  let is_empty = closure is_empty_2_1 @is_empty with { Tree = Tree } in
   let Pmakeblock = %block.[`0`].my_alloc_region (is_empty) in
   goto ret (Pmakeblock)
 in
-let $Tree_operations_3 =
-  closure Tree_operations_1_1 @Tree_operations &my_alloc_region
-in
+let $Tree_operations_3 = closure Tree_operations_1_1 @Tree_operations in
 let code loopify(never) size(5) newer_version_of(is_empty_2_1)
       is_empty_2_2 (t : val) : imm tagged =
   (let prim = %is_int (t) in
@@ -60,7 +56,7 @@ let code loopify(never) size(5) newer_version_of(is_empty_2_1)
       goto ret (Pisint)
 in
 let $is_empty_4 =
-  closure is_empty_2_2 @is_empty &my_alloc_region
+  closure is_empty_2_2 @is_empty
   with { Tree = $Pmakeblock_2 }
 in
 let $Pmakeblock_6 = Block 0 ($is_empty_4) in

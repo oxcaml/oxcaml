@@ -5,7 +5,7 @@ let code loopify(never) size(15) stub
     %project_value_slot.[`fn[inlined_attribute_on_functors.ml:19,6--272]`].[Make]
       (my_closure)
   in
-  apply &my_alloc_region inlined(forward) (Make : val -> val) (funarg) -> k
+  apply inlined(forward) (Make : val -> val) (funarg) -> k
     where k (`let` : val) =
       let Pfield = %block_load.[`1`] (`let`) in
       let Pmakeblock = %block.[`0`].my_alloc_region (Pfield) in
@@ -17,10 +17,10 @@ let code loopify(never) size(9) newer_version_of(Make_0)
   let Pmakeblock = %block.[`0`].my_alloc_region (0, x) in
   goto ret (Pmakeblock)
 in
-let $Make_1 = closure Make_0_1 @Make &my_alloc_region in
+let $Make_1 = closure Make_0_1 @Make in
 let $`fn[inlined_attribute_on_functors.ml:19,6--272]_2` =
   closure `fn[inlined_attribute_on_functors.ml:19,6--272]_1`
-    @`fn[inlined_attribute_on_functors.ml:19,6--272]` &my_alloc_region
+    @`fn[inlined_attribute_on_functors.ml:19,6--272]`
   with { Make = $Make_1 }
 in
 let $Pmakeblock_3 =

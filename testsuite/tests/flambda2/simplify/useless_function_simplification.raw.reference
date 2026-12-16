@@ -9,16 +9,16 @@ let $first_const_0 = Block 0 () in
  let code inline(always) size(15)
        make_0 (x : imm tagged, y : imm tagged) : val =
    let next_depth = rec_info (succ my_depth) in
-   let g = closure g_1 @g &my_alloc_region with { x = x; y = y } in
+   let g = closure g_1 @g with { x = x; y = y } in
    goto ret (g)
  in
  let code size(5) h_2 (a : imm tagged, b : imm tagged) : val =
    let next_depth = rec_info (succ my_depth) in
    let make = %project_value_slot.[h].[make] (my_closure) in
-   apply direct(make_0 &my_alloc_region) (make : _ -> val) (a, b) -> ret
+   apply direct(make_0) (make : _ -> val) (a, b) -> ret
  in
- let make = closure make_0 @make &my_alloc_region in
- let h = closure h_2 @h &my_alloc_region with { make = make } in
+ let make = closure make_0 @make in
+ let h = closure h_2 @h with { make = make } in
  let Pmakeblock = %block.[`0`].my_alloc_region (make, h) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =

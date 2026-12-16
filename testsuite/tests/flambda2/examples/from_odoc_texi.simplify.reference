@@ -7,13 +7,13 @@ let code loopify(never) size(2) newer_version_of(`!_0`)
   let Pfield = %block_load.mut.[`0`] (param) in
   goto ret (Pfield)
 in
-let $`!_2` = closure `!_0_1` @`!` &my_alloc_region in
+let $`!_2` = closure `!_0_1` @`!` in
 let code inline(never) loopify(never) size(1) newer_version_of(foo_1)
       foo_1_1 (x : val) : val =
   let Popaque = %opaque (x) in
   goto ret (Popaque)
 in
-let $foo_3 = closure foo_1_1 @foo &my_alloc_region in
+let $foo_3 = closure foo_1_1 @foo in
 let esc_8bits = %block.mut.[`0`].my_alloc_region (0) in
 (let Pfield = %block_load.mut.[`0`] (esc_8bits) in
  (let untagged = %untag_imm (Pfield) in
@@ -21,8 +21,7 @@ let esc_8bits = %block.mut.[`0`].my_alloc_region (0) in
     | 0 -> k (0)
     | 1 -> k1)
    where k1 =
-     (apply direct(foo_1_1 &my_alloc_region)
-        ($foo_3 : _ -> val) ($immstring_0) -> k1
+     (apply direct(foo_1_1) ($foo_3 : _ -> val) ($immstring_0) -> k1
         where k1 (apply_result : val) =
           let Pmakeblock =
             %block.[`0`].my_alloc_region (apply_result, $immstring_1)

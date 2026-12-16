@@ -6,7 +6,7 @@ let code inline(never) loopify(never) size(1) newer_version_of(ignore_0)
       ignore_0_1 (_x : imm tagged) : imm tagged =
   goto ret (0)
 in
-let $ignore_2 = closure ignore_0_1 @ignore &my_alloc_region in
+let $ignore_2 = closure ignore_0_1 @ignore in
 let code inline(always) loopify(never) size(2) newer_version_of(f_2)
       f_2_1 (param : imm tagged) : imm tagged =
   let n = %project_value_slot.[f].[n] (my_closure) in
@@ -17,18 +17,15 @@ let code loopify(never) size(7) newer_version_of(h_3)
   let a = %project_value_slot.[h].[a] (my_closure) in
   let f' = %array_load (a, 0) in
   let n = %project_value_slot.[f].[n] (f') in
-  apply direct(ignore_0_1 &my_alloc_region)
-    ($ignore_2 : _ -> imm tagged) (n) -> ret
+  apply direct(ignore_0_1) ($ignore_2 : _ -> imm tagged) (n) -> ret
 in
 let code inline(never) loopify(never) size(33) newer_version_of(g_1)
       g_1_1 (n : imm tagged) : val =
-  let f = closure f_2_1 @f &my_alloc_region with { n = n } in
+  let f = closure f_2_1 @f with { n = n } in
   let a = %array.my_alloc_region (f) in
-  let h = closure h_3_1 @h &my_alloc_region
-  with { ignore = $ignore_2; a = a }
-  in
+  let h = closure h_3_1 @h with { ignore = $ignore_2; a = a } in
   goto ret (h)
 in
-let $g_3 = closure g_1_1 @g &my_alloc_region in
+let $g_3 = closure g_1_1 @g in
 let $. = Block 0 ($ignore_2, $g_3) in
 goto ret ($.)

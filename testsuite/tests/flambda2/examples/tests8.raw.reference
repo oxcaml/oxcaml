@@ -19,13 +19,11 @@ let $first_const_0 = Block 0 () in
    in
    let `fn[tests8.ml:20,62--77]` =
      closure `fn[tests8.ml:20,62--77]_2` @`fn[tests8.ml:20,62--77]`
-       &my_alloc_region
    in
    let `fn[tests8.ml:20,49--61]` =
      closure `fn[tests8.ml:20,49--61]_3` @`fn[tests8.ml:20,49--61]`
-       &my_alloc_region
    in
-   apply direct(map_foo_0 &my_alloc_region) inlined(never)
+   apply direct(map_foo_0) inlined(never)
      (map_foo : _ -> [ 0 | 0 of val * val ])
        (`fn[tests8.ml:20,49--61]`, `fn[tests8.ml:20,62--77]`, 0)
        -> ret
@@ -33,7 +31,7 @@ let $first_const_0 = Block 0 () in
        map_foo_0 (f : val, seq : val, param : imm tagged)
          : [ 0 | 0 of val * val ] =
    let next_depth = rec_info (succ my_depth) in
-   apply &my_alloc_region seq (0) -> k1
+   apply seq (0) -> k1
      where k1 (`*match*` : [ 0 | 0 of val * val ]) =
        ((let prim = %is_int (`*match*`) in
          let Pisint = %tag_imm (prim) in
@@ -46,11 +44,10 @@ let $first_const_0 = Block 0 () in
           where k1 =
             let `fn[tests8.ml:20,12--80]` =
               closure `fn[tests8.ml:20,12--80]_1` @`fn[tests8.ml:20,12--80]`
-                &my_alloc_region
             with { my_closure = my_closure ~ depth my_depth -> next_depth }
             in
             ((let Pfield = %block_load.[`0`] (`*match*`) in
-              apply &my_alloc_region f (Pfield) -> k1)
+              apply f (Pfield) -> k1)
                where k1 (apply_result : val) =
                  let Pmakeblock =
                    %block.[`0`].my_alloc_region
@@ -58,7 +55,7 @@ let $first_const_0 = Block 0 () in
                  in
                  goto ret (Pmakeblock)))
  in
- let map_foo = closure map_foo_0 @map_foo &my_alloc_region in
+ let map_foo = closure map_foo_0 @map_foo in
  let Pmakeblock = %block.[`0`].my_alloc_region (map_foo) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =

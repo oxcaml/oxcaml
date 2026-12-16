@@ -25,7 +25,7 @@
             let ifso_result = %box_num.`float`.my_alloc_region (prim) in
             goto k2 (ifso_result)
           where k2 (if_then_else_result) =
-            apply &my_alloc_region f (if_then_else_result) -> k1)
+            apply f (if_then_else_result) -> k1)
      where k1 (apply_result : val) =
        ((let prim = %array_length.generic (arr) in
          let prim_1 = %int_comp.unsigned.lt (i, prim) in
@@ -82,8 +82,8 @@
             let int_add = %int_barith.add (x, y) in
             goto ret (int_add))
  in
- let foo = closure foo_0 @foo &my_alloc_region in
- let f = closure f_1 @f &my_alloc_region in
+ let foo = closure foo_0 @foo in
+ let f = closure f_1 @f in
  let Pmakeblock = %block.[`0`].my_alloc_region (foo, f) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =

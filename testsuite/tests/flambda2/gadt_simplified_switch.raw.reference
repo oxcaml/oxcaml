@@ -27,10 +27,8 @@
      | 0 -> ret ($immstring_0)
      | 1 -> ret ($immstring_1)
  in
- let extract_int = closure extract_int_0 @extract_int &my_alloc_region in
- let extract_string =
-   closure extract_string_1 @extract_string &my_alloc_region
- in
+ let extract_int = closure extract_int_0 @extract_int in
+ let extract_string = closure extract_string_1 @extract_string in
  let Pmakeblock = %block.[`0`].my_alloc_region (extract_int, extract_string)
  in
  goto k (Pmakeblock))

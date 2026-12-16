@@ -16,14 +16,14 @@ let code loopify(done) size(22) newer_version_of(iter_0)
          | 1 -> ret (0)
          where k =
            ((let Pfield = %block_load.[`0`] (param_1) in
-             apply &my_alloc_region f_2 (Pfield) -> k1
+             apply f_2 (Pfield) -> k1
                where k1 (param_2) =
                  goto k)
               where k =
                 let Pfield = %block_load.[`1`] (param_1) in
                 goto `self` (Pfield)))
 in
-let $iter_1 = closure iter_0_1 @iter &my_alloc_region in
+let $iter_1 = closure iter_0_1 @iter in
 let code loopify(never) size(7) newer_version_of(`fn[protect_refs.ml:28,24--50]_2`)
       `fn[protect_refs.ml:28,24--50]_2_1` (param : [ 0 of val * val ])
         : imm tagged =
@@ -34,24 +34,23 @@ let code loopify(never) size(7) newer_version_of(`fn[protect_refs.ml:28,24--50]_
 in
 let $`fn[protect_refs.ml:28,24--50]_3` =
   closure `fn[protect_refs.ml:28,24--50]_2_1`
-    @`fn[protect_refs.ml:28,24--50]` &my_alloc_region
+    @`fn[protect_refs.ml:28,24--50]`
 in
 let code loopify(never) size(11) newer_version_of(`fn[protect_refs.ml:29,2--43]_3`)
       `fn[protect_refs.ml:29,2--43]_3_1`
         (refs : [ 0 | 0 of [ 0 of val * val ] * [ 0 | 0 of val * val ] ],
          f : val) =
-  apply direct(iter_0_1 &my_alloc_region) inlining_state(depth(10))
+  apply direct(iter_0_1) inlining_state(depth(10))
     ($iter_1 : _ -> imm tagged)
       ($`fn[protect_refs.ml:28,24--50]_3`, refs)
       -> k1
     where k1 (param : imm tagged) =
       goto k
     where k =
-      apply &my_alloc_region f (0) -> ret
+      apply f (0) -> ret
 in
 let $`fn[protect_refs.ml:29,2--43]_4` =
   closure `fn[protect_refs.ml:29,2--43]_3_1` @`fn[protect_refs.ml:29,2--43]`
-    &my_alloc_region
 in
 let code loopify(never) size(1) newer_version_of(`fn[protect_refs.ml:41,26--40]_5`)
       `fn[protect_refs.ml:41,26--40]_5_1` (param : imm tagged) : imm tagged =
@@ -59,15 +58,15 @@ let code loopify(never) size(1) newer_version_of(`fn[protect_refs.ml:41,26--40]_
 in
 let $`fn[protect_refs.ml:41,26--40]_8` =
   closure `fn[protect_refs.ml:41,26--40]_5_1`
-    @`fn[protect_refs.ml:41,26--40]` &my_alloc_region
+    @`fn[protect_refs.ml:41,26--40]`
 in
 let umode = %block.mut.[`0`].my_alloc_region (0) in
 let umode_1 = umode in
 let $set_mode_pattern_5 =
-  closure set_mode_pattern_4_1 @set_mode_pattern &my_alloc_region
+  closure set_mode_pattern_4_1 @set_mode_pattern
 and code inline(never) loopify(never) size(4) newer_version_of(set_mode_pattern_4)
       set_mode_pattern_4_1 (f : val) =
-  apply direct(`fn[protect_refs.ml:29,2--43]_3_1` &my_alloc_region)
+  apply direct(`fn[protect_refs.ml:29,2--43]_3_1`)
     $`fn[protect_refs.ml:29,2--43]_4` ($Pmakeblock_7, f) -> ret
 and $Pmakeblock_7 =
   Block 0 ($Pmakeblock_6, 0)
@@ -81,7 +80,7 @@ let $. =
            umode,
            $set_mode_pattern_5)
 in
-apply direct(set_mode_pattern_4_1 &my_alloc_region)
+apply direct(set_mode_pattern_4_1)
   ($set_mode_pattern_5 : _ -> imm tagged)
     ($`fn[protect_refs.ml:41,26--40]_8`)
     -> k

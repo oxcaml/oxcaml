@@ -1,7 +1,7 @@
 let $first_const_0 = Block 0 () in
 (let code inline(always) size(6) apply_0 (f : val, i) =
    let next_depth = rec_info (succ my_depth) in
-   apply &my_alloc_region inlined(hint) f (i) -> ret
+   apply inlined(hint) f (i) -> ret
  in
  let code rec size(28) fact_1 (n : imm tagged) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
@@ -16,7 +16,7 @@ let $first_const_0 = Block 0 () in
         goto k1)
      where k1 =
        ((let int_sub = %int_barith.sub (n, 1) in
-         apply direct(apply_0 &my_alloc_region)
+         apply direct(apply_0)
            (`apply` : _ -> imm tagged)
              (my_closure ~ depth my_depth -> next_depth, int_sub)
              -> k1)
@@ -24,12 +24,9 @@ let $first_const_0 = Block 0 () in
             let int_mul = %int_barith.mul (n, apply_result) in
             goto ret (int_mul))
  in
- let `apply` = closure apply_0 @`apply` &my_alloc_region in
- let fact = closure fact_1 @fact &my_alloc_region
- with { `apply` = `apply` }
- in
- apply direct(fact_1 &my_alloc_region)
-   (fact : _ -> imm tagged) (1000000) -> k1
+ let `apply` = closure apply_0 @`apply` in
+ let fact = closure fact_1 @fact with { `apply` = `apply` } in
+ apply direct(fact_1) (fact : _ -> imm tagged) (1000000) -> k1
    where k1 (i : imm tagged) =
      let Pmakeblock = %block.[`0`].my_alloc_region (`apply`, fact, i) in
      goto k (Pmakeblock))

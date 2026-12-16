@@ -1,8 +1,8 @@
 let code odd_1 deleted and code even_0 deleted in
 let $even_1 =
-  closure even_0_1 @even &my_alloc_region
+  closure even_0_1 @even
 and $odd_2 =
-  closure odd_1_1 @odd &my_alloc_region
+  closure odd_1_1 @odd
 and code rec loopify(never) size(18) newer_version_of(odd_1)
       odd_1_1 (n : imm tagged) : imm tagged =
   let prim = %phys_eq (n, 0) in
@@ -11,7 +11,7 @@ and code rec loopify(never) size(18) newer_version_of(odd_1)
     | 1 -> ret (0)
     where k =
       let int_sub = %int_barith.sub (n, 1) in
-      apply direct(even_0_1 &my_alloc_region)
+      apply direct(even_0_1)
         ($even_1 ~ depth my_depth -> succ my_depth : _ -> imm tagged)
           (int_sub)
           -> ret
@@ -23,12 +23,12 @@ and code rec loopify(never) size(18) newer_version_of(even_0)
     | 1 -> ret (1)
     where k =
       let int_sub = %int_barith.sub (n, 1) in
-      apply direct(odd_1_1 &my_alloc_region)
+      apply direct(odd_1_1)
         ($odd_2 ~ depth my_depth -> succ my_depth : _ -> imm tagged)
           (int_sub)
           -> ret
 in
-apply direct(odd_1_1 &my_alloc_region) inlining_state(depth(20))
+apply direct(odd_1_1) inlining_state(depth(20))
   ($odd_2 ~ depth unroll 1 1 -> unroll 0 2 : _ -> imm tagged) (2) -> k
   where k (four_is_odd : imm tagged) =
     let $. = Block 0 ($even_1, $odd_2, 0, four_is_odd) in

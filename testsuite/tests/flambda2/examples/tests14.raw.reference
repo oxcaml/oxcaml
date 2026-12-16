@@ -49,12 +49,10 @@ let $first_const_0 = Block 0 () in
        let Popaque = %opaque (n) in
        goto ret (Popaque)
  in
- let set = closure set_0 @set &my_alloc_region in
- let nth_char = closure nth_char_1 @nth_char &my_alloc_region in
- let needs_try_region =
-   closure needs_try_region_2 @needs_try_region &my_alloc_region
- in
- let gadt_match = closure gadt_match_3 @gadt_match &my_alloc_region in
+ let set = closure set_0 @set in
+ let nth_char = closure nth_char_1 @nth_char in
+ let needs_try_region = closure needs_try_region_2 @needs_try_region in
+ let gadt_match = closure gadt_match_3 @gadt_match in
  let Pmakeblock =
    %block.[`0`].my_alloc_region (set, nth_char, needs_try_region, gadt_match)
  in

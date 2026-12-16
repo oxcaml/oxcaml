@@ -11,7 +11,7 @@ let $first_const_0 = Block 0 () in
         goto k1)
      where k1 =
        ((let int_sub = %int_barith.sub (x, 1) in
-         apply direct(f_0 &my_alloc_region)
+         apply direct(f_0)
            (my_closure ~ depth my_depth -> next_depth : _ -> imm tagged)
              (int_sub)
              -> k1)
@@ -19,9 +19,8 @@ let $first_const_0 = Block 0 () in
             let int_add = %int_barith.add (1, apply_result) in
             goto ret (int_add))
  in
- let f = closure f_0 @f &my_alloc_region in
- apply direct(f_0 &my_alloc_region) unroll(10)
-   (f : _ -> imm tagged) (5) -> k1
+ let f = closure f_0 @f in
+ apply direct(f_0) unroll(10) (f : _ -> imm tagged) (5) -> k1
    where k1 (n : imm tagged) =
      let Pmakeblock = %block.[`0`].my_alloc_region (f, n) in
      goto k (Pmakeblock))

@@ -32,8 +32,7 @@ let code inline(always) loopify(never) size(27) newer_version_of(help_desired_0)
       let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
       goto ret (Pmakeblock)
 in
-let $help_desired_1 = closure help_desired_0_1 @help_desired &my_alloc_region
-in
+let $help_desired_1 = closure help_desired_0_1 @help_desired in
 let code inline(always) loopify(never) size(19) newer_version_of(help_wrap_1)
       help_wrap_1_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
@@ -46,7 +45,7 @@ let code inline(always) loopify(never) size(19) newer_version_of(help_wrap_1)
       let Pmakeblock = %block.[`0`].my_alloc_region (a_1, b_1) in
       goto ret (Pmakeblock)
 in
-let $help_wrap_2 = closure help_wrap_1_1 @help_wrap &my_alloc_region in
+let $help_wrap_2 = closure help_wrap_1_1 @help_wrap in
 let code inline(always) loopify(never) size(27) newer_version_of(help_variant_2)
       help_variant_2_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
@@ -62,8 +61,7 @@ let code inline(always) loopify(never) size(27) newer_version_of(help_variant_2)
       let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
       goto ret (Pmakeblock)
 in
-let $help_variant_3 = closure help_variant_2_1 @help_variant &my_alloc_region
-in
+let $help_variant_3 = closure help_variant_2_1 @help_variant in
 let code inline(always) loopify(never) size(19) newer_version_of(help_wrap_variant_3)
       help_wrap_variant_3_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
@@ -76,8 +74,7 @@ let code inline(always) loopify(never) size(19) newer_version_of(help_wrap_varia
       let Pmakeblock = %block.[`0`].my_alloc_region (a_1, b_1) in
       goto ret (Pmakeblock)
 in
-let $help_wrap_variant_4 =
-  closure help_wrap_variant_3_1 @help_wrap_variant &my_alloc_region
+let $help_wrap_variant_4 = closure help_wrap_variant_3_1 @help_wrap_variant
 in
 let code inline(always) loopify(never) size(27) newer_version_of(help_tuple_4)
       help_tuple_4_1 (should_swap : imm tagged, a, b) : [ 0 of val? * val? ] =
@@ -92,7 +89,7 @@ let code inline(always) loopify(never) size(27) newer_version_of(help_tuple_4)
       let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
       goto ret (Pmakeblock)
 in
-let $help_tuple_5 = closure help_tuple_4_1 @help_tuple &my_alloc_region in
+let $help_tuple_5 = closure help_tuple_4_1 @help_tuple in
 let code inline(always) loopify(never) size(30) newer_version_of(help_interior_if_5)
       help_interior_if_5_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
@@ -112,24 +109,20 @@ let code inline(always) loopify(never) size(30) newer_version_of(help_interior_i
            in
            goto ret (Pmakeblock))
 in
-let $help_interior_if_6 =
-  closure help_interior_if_5_1 @help_interior_if &my_alloc_region
-in
+let $help_interior_if_6 = closure help_interior_if_5_1 @help_interior_if in
 let code inline(always) loopify(never) size(8) newer_version_of(help_no_if_6)
       help_no_if_6_1 (param, a : imm tagged, b : imm tagged)
         : [ 0 of imm tagged * imm tagged ] =
   let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
   goto ret (Pmakeblock)
 in
-let $help_no_if_7 = closure help_no_if_6_1 @help_no_if &my_alloc_region in
+let $help_no_if_7 = closure help_no_if_6_1 @help_no_if in
 let code inline(always) loopify(never) size(8) newer_version_of(help_no_if_tuple_7)
       help_no_if_tuple_7_1 (param, a, b) : [ 0 of val? * val? ] =
   let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
   goto ret (Pmakeblock)
 in
-let $help_no_if_tuple_8 =
-  closure help_no_if_tuple_7_1 @help_no_if_tuple &my_alloc_region
-in
+let $help_no_if_tuple_8 = closure help_no_if_tuple_7_1 @help_no_if_tuple in
 let code loopify(never) size(14) newer_version_of(main_desired_8)
       main_desired_8_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
@@ -142,8 +135,7 @@ let code loopify(never) size(14) newer_version_of(main_desired_8)
       let int_sub = %int_barith.sub (unboxed_field_0, unboxed_field_1) in
       goto ret (int_sub)
 in
-let $main_desired_9 = closure main_desired_8_1 @main_desired &my_alloc_region
-in
+let $main_desired_9 = closure main_desired_8_1 @main_desired in
 let code loopify(never) size(14) newer_version_of(main_wrap_9)
       main_wrap_9_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
@@ -156,7 +148,7 @@ let code loopify(never) size(14) newer_version_of(main_wrap_9)
       let int_sub = %int_barith.sub (a_1, b_1) in
       goto ret (int_sub)
 in
-let $main_wrap_10 = closure main_wrap_9_1 @main_wrap &my_alloc_region in
+let $main_wrap_10 = closure main_wrap_9_1 @main_wrap in
 let code loopify(never) size(14) newer_version_of(main_variant_10)
       main_variant_10_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
@@ -169,9 +161,7 @@ let code loopify(never) size(14) newer_version_of(main_variant_10)
       let int_sub = %int_barith.sub (unboxed_field_0, unboxed_field_1) in
       goto ret (int_sub)
 in
-let $main_variant_11 =
-  closure main_variant_10_1 @main_variant &my_alloc_region
-in
+let $main_variant_11 = closure main_variant_10_1 @main_variant in
 let code loopify(never) size(14) newer_version_of(main_wrap_variant_11)
       main_wrap_variant_11_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
@@ -184,8 +174,7 @@ let code loopify(never) size(14) newer_version_of(main_wrap_variant_11)
       let int_sub = %int_barith.sub (a_1, b_1) in
       goto ret (int_sub)
 in
-let $main_wrap_variant_12 =
-  closure main_wrap_variant_11_1 @main_wrap_variant &my_alloc_region
+let $main_wrap_variant_12 = closure main_wrap_variant_11_1 @main_wrap_variant
 in
 let code loopify(never) size(14) newer_version_of(main_tuple_12)
       main_tuple_12_1
@@ -199,7 +188,7 @@ let code loopify(never) size(14) newer_version_of(main_tuple_12)
       let int_sub = %int_barith.sub (unboxed_field_0, unboxed_field_1) in
       goto ret (int_sub)
 in
-let $main_tuple_13 = closure main_tuple_12_1 @main_tuple &my_alloc_region in
+let $main_tuple_13 = closure main_tuple_12_1 @main_tuple in
 let code loopify(never) size(25) newer_version_of(main_interior_if_13)
       main_interior_if_13_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
@@ -217,25 +206,21 @@ let code loopify(never) size(25) newer_version_of(main_interior_if_13)
            let int_sub = %int_barith.sub (switch_result_1, switch_result) in
            goto ret (int_sub))
 in
-let $main_interior_if_14 =
-  closure main_interior_if_13_1 @main_interior_if &my_alloc_region
-in
+let $main_interior_if_14 = closure main_interior_if_13_1 @main_interior_if in
 let code loopify(never) size(3) newer_version_of(main_no_if_14)
       main_no_if_14_1 (should_swap, a : imm tagged, b : imm tagged)
         : imm tagged =
   let int_sub = %int_barith.sub (a, b) in
   goto ret (int_sub)
 in
-let $main_no_if_15 = closure main_no_if_14_1 @main_no_if &my_alloc_region in
+let $main_no_if_15 = closure main_no_if_14_1 @main_no_if in
 let code loopify(never) size(3) newer_version_of(main_no_if_tuple_15)
       main_no_if_tuple_15_1 (should_swap, a : imm tagged, b : imm tagged)
         : imm tagged =
   let int_sub = %int_barith.sub (a, b) in
   goto ret (int_sub)
 in
-let $main_no_if_tuple_16 =
-  closure main_no_if_tuple_15_1 @main_no_if_tuple &my_alloc_region
-in
+let $main_no_if_tuple_16 = closure main_no_if_tuple_15_1 @main_no_if_tuple in
 let code loopify(never) size(14) newer_version_of(main_hand_inline_16)
       main_hand_inline_16_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
@@ -248,9 +233,7 @@ let code loopify(never) size(14) newer_version_of(main_hand_inline_16)
       let int_sub = %int_barith.sub (unboxed_field_0, unboxed_field_1) in
       goto ret (int_sub)
 in
-let $main_hand_inline_17 =
-  closure main_hand_inline_16_1 @main_hand_inline &my_alloc_region
-in
+let $main_hand_inline_17 = closure main_hand_inline_16_1 @main_hand_inline in
 let code loopify(never) size(14) newer_version_of(main_hand_inline_tuple_17)
       main_hand_inline_tuple_17_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
@@ -265,7 +248,6 @@ let code loopify(never) size(14) newer_version_of(main_hand_inline_tuple_17)
 in
 let $main_hand_inline_tuple_18 =
   closure main_hand_inline_tuple_17_1 @main_hand_inline_tuple
-    &my_alloc_region
 in
 let $. =
   Block 0 ($empty_block_0,

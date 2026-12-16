@@ -20,13 +20,11 @@ let $first_const_0 = Block 0 () in
    let Popaque = %opaque (j) in
    let `fn[tests13.ml:30,44--59]` =
      closure `fn[tests13.ml:30,44--59]_2` @`fn[tests13.ml:30,44--59]`
-       &my_alloc_region
    in
    let `fn[tests13.ml:30,31--43]` =
      closure `fn[tests13.ml:30,31--43]_3` @`fn[tests13.ml:30,31--43]`
-       &my_alloc_region
    in
-   apply &my_alloc_region inlined(never)
+   apply inlined(never)
      map_foo
        (`fn[tests13.ml:30,31--43]`, `fn[tests13.ml:30,44--59]`, 0)
        -> ret
@@ -35,7 +33,6 @@ let $first_const_0 = Block 0 () in
    let next_depth = rec_info (succ my_depth) in
    let `fn[tests13.ml:27,2--118]` =
      closure `fn[tests13.ml:27,2--118]_1` @`fn[tests13.ml:27,2--118]`
-       &my_alloc_region
    with { i = i; map_foo = map_foo }
    in
    goto ret (`fn[tests13.ml:27,2--118]`)
@@ -51,7 +48,7 @@ let $first_const_0 = Block 0 () in
          : [ 0 | 0 of val * val ] =
    let next_depth = rec_info (succ my_depth) in
    let bar = %project_value_slot.[map_foo].[bar] (my_closure) in
-   apply &my_alloc_region seq (0) -> k1
+   apply seq (0) -> k1
      where k1 (`*match*` : [ 0 | 0 of val * val ]) =
        ((let prim = %is_int (`*match*`) in
          let Pisint = %tag_imm (prim) in
@@ -72,25 +69,25 @@ let $first_const_0 = Block 0 () in
                 where k4 =
                   goto k3)
                where k3 =
-                 apply direct(bar_0 &my_alloc_region)
+                 apply direct(bar_0)
                    (bar : _ -> val)
                      (20, my_closure ~ depth my_depth -> next_depth)
                      -> k1
                where k2 =
-                 apply direct(bar_0 &my_alloc_region)
+                 apply direct(bar_0)
                    (bar : _ -> val)
                      (10, my_closure ~ depth my_depth -> next_depth)
                      -> k1
                where k1 (g : val) =
-                 (apply &my_alloc_region inlined(always) g (0) -> k1
+                 (apply inlined(always) g (0) -> k1
                     where k1 (g_result : [ 0 | 0 of val * val ]) =
                       let Popaque = %opaque (g_result) in
                       let `fn[tests13.ml:41,15--28]` =
                         closure `fn[tests13.ml:41,15--28]_5`
-                          @`fn[tests13.ml:41,15--28]` &my_alloc_region
+                          @`fn[tests13.ml:41,15--28]`
                       in
                       ((let Pfield = %block_load.[`0`] (`*match*`) in
-                        apply &my_alloc_region f (Pfield) -> k1)
+                        apply f (Pfield) -> k1)
                          where k1 (apply_result : val) =
                            let Pmakeblock =
                              %block.[`0`].my_alloc_region
@@ -98,10 +95,8 @@ let $first_const_0 = Block 0 () in
                            in
                            goto ret (Pmakeblock)))))
  in
- let bar = closure bar_0 @bar &my_alloc_region in
- let map_foo = closure map_foo_4 @map_foo &my_alloc_region
- with { bar = bar }
- in
+ let bar = closure bar_0 @bar in
+ let map_foo = closure map_foo_4 @map_foo with { bar = bar } in
  let Pmakeblock = %block.[`0`].my_alloc_region (map_foo) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =

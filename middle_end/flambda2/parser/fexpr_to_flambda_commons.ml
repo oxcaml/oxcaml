@@ -136,13 +136,17 @@ let fresh_implicit_var env implicit name kind =
   (* [implicit] is the only implicit name we are allowed to bind here. *)
   let explicit_name = chop_stamp name.Fexpr.txt in
   let implicit_name = Fexpr.Implicit_variable.to_string implicit in
-  if not (String.equal explicit_name implicit_name)
-  then fresh_var env name kind
-  else
-    let v = Variable.create implicit_name ~user_visible:() kind in
-    ( v,
-      Flambda_debug_uid.none,
-      { env with variables = VM.add implicit_name v env.variables } )
+  (* We always bind using the implicit name so that it is in scope for optional
+     uses, which makes supporting optional uses much easier. *)
+  let v, v_duid, env =
+    if not (String.equal explicit_name implicit_name)
+    then fresh_var env name kind
+    else
+      ( Variable.create implicit_name ~user_visible:() kind,
+        Flambda_debug_uid.none,
+        env )
+  in
+  v, v_duid, { env with variables = VM.add implicit_name v env.variables }
 
 let fresh_or_existing_code_id env { Fexpr.txt = name; loc = _ } =
   match DM.find_opt env.code_ids name with

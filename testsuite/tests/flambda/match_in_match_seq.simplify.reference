@@ -22,7 +22,7 @@ let code loopify(never) size(35) newer_version_of(foo_12)
            let int_add_2 = %int_barith.add (acc, int_mul) in
            goto `self` (int_add_2, int_add_1))
 in
-let $foo_9 = closure foo_12_1 @foo &my_alloc_region in
+let $foo_9 = closure foo_12_1 @foo in
 let $Pmakeblock_20 = Block 0 ($foo_9) in
 let $. = Block 0 ($Pmakeblock_20) in
 goto ret ($.)

@@ -1,8 +1,7 @@
 let $immstring_1 = "" in
 let code foo_0 deleted in
 let $immstring_0 = "Genlex2.Error" in
-apply ccall noalloc &my_alloc_region
-  ($`*extern*`.caml_fresh_oo_id : val? -> val?) (0) -> k
+apply ccall noalloc ($`*extern*`.caml_fresh_oo_id : val? -> val?) (0) -> k
   where k (Pccall) =
     let $Error_2 = Block immutable_unique 248 ($immstring_0, Pccall) in
     let $Pmakeblock_4 = Block 0 ($Error_2, $immstring_1) in
@@ -18,7 +17,7 @@ apply ccall noalloc &my_alloc_region
           let try_ghost_region = %begin_try_ghost_region () in
           (goto k3 push(k1)
              where k3 =
-               (apply &my_alloc_region g (0) -> k3 * k1
+               (apply g (0) -> k3 * k1
                   where k3 (param : val) =
                     goto k2)
              where k2 =
@@ -35,6 +34,6 @@ apply ccall noalloc &my_alloc_region
              where k =
                goto exn pop(regular exn) ($Pmakeblock_5))
     in
-    let $foo_3 = closure foo_0_1 @foo &my_alloc_region in
+    let $foo_3 = closure foo_0_1 @foo in
     let $. = Block 0 ($Error_2, $foo_3) in
     goto ret ($.)

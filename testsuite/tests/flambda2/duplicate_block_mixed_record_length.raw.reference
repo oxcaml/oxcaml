@@ -34,10 +34,8 @@ let $first_const_0 = Block 0 () in
        let Pobj_magic = %opaque (0) in
        goto ret (Pobj_magic)
  in
- let update = closure update_0 @update &my_alloc_region in
- let update_inlined =
-   closure update_inlined_1 @update_inlined &my_alloc_region
- in
+ let update = closure update_0 @update in
+ let update_inlined = closure update_inlined_1 @update_inlined in
  let Pmakeblock = %block.[`0`].my_alloc_region (update, update_inlined) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =

@@ -572,7 +572,12 @@ let value_slots expr_or_static ppf = function
 
 let alloc_mode_for_allocations ppf (alloc_mode : alloc_mode_for_allocations) =
   match alloc_mode with
-  | Heap { alloc_region } -> Format.fprintf ppf "@ &%a" variable alloc_region
+  | Heap { alloc_region } ->
+    if
+      not
+        (String.equal alloc_region.txt
+           (Fexpr.Implicit_variable.to_string My_alloc_region))
+    then Format.fprintf ppf "@ &%a" variable alloc_region
   | Local { alloc_region; region = r } ->
     Format.fprintf ppf "@ &%a@ &%a" variable alloc_region variable r
 
@@ -603,14 +608,27 @@ let method_kind ppf mk =
   | Cached -> Format.pp_print_string ppf "cached"
 
 let call_kind_and_alloc_mode ~space ppf (ck, alloc_mode) =
+  let is_implicit implicit (v : variable) =
+    String.equal v.txt (Fexpr.Implicit_variable.to_string implicit)
+  in
+  let alloc_mode_is_implicit =
+    match (alloc_mode : _ alloc_mode_for_applications) with
+    | Not_alloc_stack { alloc_region } ->
+      is_implicit My_alloc_region alloc_region
+    | Maybe_alloc_stack _ -> false
+  in
+  let alloc_mode = if alloc_mode_is_implicit then None else Some alloc_mode in
   match ck with
   | Function Indirect ->
-    (alloc_mode_for_applications variable) ppf alloc_mode ~space
+    pp_option ~space
+      (alloc_mode_for_applications variable ~space:Neither)
+      ppf alloc_mode
   | Function (Direct { code_id = c; function_slot = cl }) ->
     pp_spaced ~space ppf "@[direct(%a%a%a)@]" code_id c
       (pp_option ~space:Before (pp_like "@@%a" function_slot))
       cl
-      (alloc_mode_for_applications variable ~space:Before)
+      (pp_option ~space:Neither
+         (alloc_mode_for_applications variable ~space:Before))
       alloc_mode
   | C_call { alloc; fat_ptr_arg_starts } ->
     let noalloc_kwd = if alloc then None else Some "noalloc" in
@@ -628,13 +646,15 @@ let call_kind_and_alloc_mode ~space ppf (ck, alloc_mode) =
       (match fat_ptr_arg_starts with
       | [] -> None
       | _ :: _ -> Some fat_ptr_arg_starts)
-      (alloc_mode_for_applications variable ~space:Before)
+      (pp_option ~space:Neither
+         (alloc_mode_for_applications variable ~space:Before))
       alloc_mode
   | Method { kind; obj } ->
     pp_spaced ~space ppf "mcall(%a%a)%a" method_kind kind
       (fun ppf -> pp_spaced ~space:Before ppf "%a" simple)
       obj
-      (alloc_mode_for_applications variable ~space:Before)
+      (pp_option ~space:Neither
+         (alloc_mode_for_applications variable ~space:Before))
       alloc_mode
 
 let inline_attribute ~space ppf (i : Inline_attribute.t) =

@@ -1,7 +1,6 @@
 let code f_0 deleted in
 let $immstring_0 = "Variants_and_if.Foo" in
-apply ccall noalloc &my_alloc_region
-  ($`*extern*`.caml_fresh_oo_id : val? -> val?) (0) -> k
+apply ccall noalloc ($`*extern*`.caml_fresh_oo_id : val? -> val?) (0) -> k
   where k (Pccall) =
     let $Foo_1 = Block immutable_unique 248 ($immstring_0, Pccall) in
     let code loopify(never) size(33) newer_version_of(f_0)
@@ -21,6 +20,6 @@ apply ccall noalloc &my_alloc_region
             | 0 -> ret (2)
             | 1 -> ret (1)
     in
-    let $f_2 = closure f_0_1 @f &my_alloc_region in
+    let $f_2 = closure f_0_1 @f in
     let $. = Block 0 ($Foo_1, $f_2) in
     goto ret ($.)

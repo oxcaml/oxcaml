@@ -11,12 +11,12 @@ let code loopify(never) size(27) stub
      | 0 -> k1
      | 1 -> k2
      where k2 =
-       apply &my_alloc_region (`default` : imm tagged -> imm tagged) (0) -> k
+       apply (`default` : imm tagged -> imm tagged) (0) -> k
      where k1 =
        let Pfield = %block_load.[`0`] (`*opt*x`) in
        goto k (Pfield))
     where k (x : imm tagged) =
-      apply &my_alloc_region
+      apply
         (f_inner : imm tagged * imm tagged * imm tagged -> imm tagged)
           (x, y, z)
           -> ret
@@ -24,13 +24,12 @@ in
 let code loopify(never) size(5) stub
       partial_f_3 (param2 : imm tagged) : imm tagged =
   let f = %project_value_slot.[partial_f].[f] (my_closure) in
-  apply direct(f_1 &my_alloc_region)
-    (f : _ -> imm tagged) (0, 0, param2) -> ret
+  apply direct(f_1) (f : _ -> imm tagged) (0, 0, param2) -> ret
 in
 let code loopify(never) size(1) newer_version_of(default_0) default_0_1 (x) =
   goto ret (x)
 in
-let $default_1 = closure default_0_1 @`default` &my_alloc_region in
+let $default_1 = closure default_0_1 @`default` in
 let code loopify(never) size(5) newer_version_of(f_inner_2)
       f_inner_2_1 (x : imm tagged, y : imm tagged, z : imm tagged)
         : imm tagged =
@@ -38,20 +37,15 @@ let code loopify(never) size(5) newer_version_of(f_inner_2)
   let int_add_1 = %int_barith.add (int_add, z) in
   goto ret (int_add_1)
 in
-let $f_inner_2 = closure f_inner_2_1 @f_inner &my_alloc_region in
+let $f_inner_2 = closure f_inner_2_1 @f_inner in
 let $f_3 =
-  closure f_1 @f &my_alloc_region
+  closure f_1 @f
   with { `default` = $default_1; f_inner = $f_inner_2 }
 in
-let $partial_f_4 =
-  closure partial_f_3 @partial_f &my_alloc_region
-  with { f = $f_3 }
-in
-apply direct(default_0_1 &my_alloc_region)
-  ($default_1 : _ -> imm tagged) (0) -> k1
+let $partial_f_4 = closure partial_f_3 @partial_f with { f = $f_3 } in
+apply direct(default_0_1) ($default_1 : _ -> imm tagged) (0) -> k1
   where k1 (x : imm tagged) =
-    apply direct(f_inner_2_1 &my_alloc_region)
-      ($f_inner_2 : _ -> imm tagged) (x, 0, 0) -> k
+    apply direct(f_inner_2_1) ($f_inner_2 : _ -> imm tagged) (x, 0, 0) -> k
   where k (h : imm tagged) =
     let $. = Block 0 ($default_1, $f_3, $partial_f_4, h) in
     goto ret ($.)

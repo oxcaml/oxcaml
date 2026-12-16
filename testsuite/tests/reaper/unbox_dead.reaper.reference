@@ -5,19 +5,18 @@ let $immstring_4 = "y" in
 let code f_0 deleted in
 let $immstring_5 = "z" in
 let code inline(never) loopify(never) size(1) go_1_1 : unit = goto ret in
-let $go_7 = closure go_1_1 @go &my_alloc_region in
+let $go_7 = closure go_1_1 @go in
 let code inline(never) loopify(never) size(1)
       go2_2_1 (a_into_b_field_unboxed_float : float) : float =
   goto ret (a_into_b_field_unboxed_float)
 in
-let $go2_8 = closure go2_2_1 @go2 &my_alloc_region in
+let $go2_8 = closure go2_2_1 @go2 in
 let code inline(never) loopify(never) size(65) newer_version_of(f_0)
       f_0_1 (x : imm tagged) : imm tagged =
-  apply ccall noalloc &my_alloc_region
-    ($`*extern*`.sqrt : float -> float) (0x1p+1) -> k
+  apply ccall noalloc ($`*extern*`.sqrt : float -> float) (0x1p+1) -> k
     where k (a : float) =
       let a_into_a_field_unboxed_float = a in
-      (apply direct(go2_2_1 &my_alloc_region)
+      (apply direct(go2_2_1)
          ($go2_8 : _ -> float) (a_into_a_field_unboxed_float) -> k
          where k (a_into_r1_field_unboxed_float : float) =
            ((let prim = a_into_r1_field_unboxed_float in
@@ -30,7 +29,7 @@ let code inline(never) loopify(never) size(65) newer_version_of(f_0)
                    %project_value_slot.[print_string].[stdout]
                      ($Stdlib.camlStdlib__print_string_43_94)
                  in
-                 (apply ccall &my_alloc_region inlining_state(depth(20))
+                 (apply ccall inlining_state(depth(20))
                     ($`*extern*`.caml_ml_output
                      : val? * val? * val? * val? -> val?)
                       (stdout, $immstring_2, 0, 1)
@@ -45,7 +44,7 @@ let code inline(never) loopify(never) size(65) newer_version_of(f_0)
                     | 0 -> k2
                     | 1 -> k1)
                    where k2 =
-                     (apply direct(go2_2_1 &my_alloc_region)
+                     (apply direct(go2_2_1)
                         ($go2_8 : _ -> float)
                           (a_into_a_field_unboxed_float)
                           -> k2
@@ -54,8 +53,7 @@ let code inline(never) loopify(never) size(65) newer_version_of(f_0)
                                    float) =
                           goto k1)
                    where k1 =
-                     (apply direct(go_1_1 &my_alloc_region)
-                        ($go_7 : _ -> unit) -> k1
+                     (apply direct(go_1_1) ($go_7 : _ -> unit) -> k1
                         where k1 =
                           goto k)
                    where k =
@@ -63,15 +61,15 @@ let code inline(never) loopify(never) size(65) newer_version_of(f_0)
                        %project_value_slot.[print_string].[stdout]
                          ($Stdlib.camlStdlib__print_string_43_94)
                      in
-                     apply ccall &my_alloc_region inlining_state(depth(20))
+                     apply ccall inlining_state(depth(20))
                        ($`*extern*`.caml_ml_output
                         : val? * val? * val? * val? -> imm tagged)
                          (stdout, $immstring_4, 0, 1)
                          -> ret)))
 in
-let $f_6 = closure f_0_1 @f &my_alloc_region in
+let $f_6 = closure f_0_1 @f in
 let $. = Block 0 ($f_6) in
-apply direct(f_0_1 &my_alloc_region) ($f_6 : _ -> imm tagged) (0) -> k2
+apply direct(f_0_1) ($f_6 : _ -> imm tagged) (0) -> k2
   where k2 (function_return : imm tagged) =
     goto k1
   where k1 =
@@ -81,7 +79,7 @@ apply direct(f_0_1 &my_alloc_region) ($f_6 : _ -> imm tagged) (0) -> k2
       %project_value_slot.[print_string].[stdout]
         ($Stdlib.camlStdlib__print_string_43_94)
     in
-    (apply ccall &my_alloc_region inlining_state(depth(20))
+    (apply ccall inlining_state(depth(20))
        ($`*extern*`.caml_ml_output : val? * val? * val? * val? -> val?)
          (stdout, $immstring_5, 0, 1)
          -> k1

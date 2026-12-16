@@ -18,7 +18,7 @@ let $first_const_0 = Block 0 () in
          | 0 -> ret (1)
          | 1 -> ret (2)
  in
- let f = closure f_0 @f &my_alloc_region in
+ let f = closure f_0 @f in
  let Pmakeblock = %block.[`0`].my_alloc_region (f) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =

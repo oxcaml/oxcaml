@@ -10,15 +10,15 @@ let code loopify(never) size(5) newer_version_of(g_1)
 in
 let code inline(always) loopify(never) size(15) newer_version_of(make_0)
       make_0_1 (x : imm tagged, y : imm tagged) : val =
-  let g = closure g_1_1 @g &my_alloc_region with { x = x; y = y } in
+  let g = closure g_1_1 @g with { x = x; y = y } in
   goto ret (g)
 in
-let $make_1 = closure make_0_1 @make &my_alloc_region in
+let $make_1 = closure make_0_1 @make in
 let code loopify(never) size(15) newer_version_of(h_2)
       h_2_1 (a : imm tagged, b : imm tagged) : val =
-  let g = closure g_1_1 @g &my_alloc_region with { x = a; y = b } in
+  let g = closure g_1_1 @g with { x = a; y = b } in
   goto ret (g)
 in
-let $h_2 = closure h_2_1 @h &my_alloc_region in
+let $h_2 = closure h_2_1 @h in
 let $. = Block 0 ($make_1, $h_2) in
 goto ret ($.)

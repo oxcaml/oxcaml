@@ -15,14 +15,14 @@ let code inline(always) loopify(never) size(2) newer_version_of(is_true_1)
   let Pfield = %block_load.mut.[`3`] (a) in
   goto ret (Pfield)
 in
-let $is_true_6 = closure is_true_1_1 @is_true &my_alloc_region in
+let $is_true_6 = closure is_true_1_1 @is_true in
 let code inline(always) loopify(never) size(3) newer_version_of(is_false_2)
       is_false_2_1 (a : val) : imm tagged =
   let Pfield = %block_load.[`2`] (a) in
   let Pfield_1 = %block_load.mut.[`3`] (Pfield) in
   goto ret (Pfield_1)
 in
-let $is_false_7 = closure is_false_2_1 @is_false &my_alloc_region in
+let $is_false_7 = closure is_false_2_1 @is_false in
 let code inline(always) loopify(never) size(56) newer_version_of(eval_level_3)
       eval_level_3_1 (_st, a : val) : [ 0 of imm tagged * imm tagged ] =
   let UndecidedLit =
@@ -103,21 +103,19 @@ let code loopify(never) size(77) newer_version_of(true_at_level0_4)
 in
 let code inline(always) loopify(never) size(176) newer_version_of(Make_0)
       Make_0_1 (F : val) : val =
-  apply ccall noalloc &my_alloc_region
-    ($`*extern*`.caml_fresh_oo_id : val? -> val?) (0) -> k
+  apply ccall noalloc ($`*extern*`.caml_fresh_oo_id : val? -> val?) (0) -> k
     where k (Pccall) =
       let UndecidedLit =
         %block.immut_uniq.[`248`].my_alloc_region ($immstring_0, Pccall)
       in
-      let eval_level = closure eval_level_3_1 @eval_level &my_alloc_region
+      let eval_level = closure eval_level_3_1 @eval_level
       with {
         UndecidedLit = UndecidedLit;
         is_true = $is_true_6;
         is_false = $is_false_7
       }
       in
-      let true_at_level0 =
-        closure true_at_level0_4_1 @true_at_level0 &my_alloc_region
+      let true_at_level0 = closure true_at_level0_4_1 @true_at_level0
       with { UndecidedLit_1 = UndecidedLit; eval_level = eval_level }
       in
       let Pmakeblock =
@@ -126,24 +124,23 @@ let code inline(always) loopify(never) size(176) newer_version_of(Make_0)
       in
       goto ret (Pmakeblock)
 in
-let $Make_5 = closure Make_0_1 @Make &my_alloc_region in
+let $Make_5 = closure Make_0_1 @Make in
 let code inline(always) loopify(never) size(176) newer_version_of(Make2_5)
       Make2_5_1 (F : val) : val =
-  apply ccall noalloc &my_alloc_region inlining_state(depth(1))
+  apply ccall noalloc inlining_state(depth(1))
     ($`*extern*`.caml_fresh_oo_id : val? -> val?) (0) -> k
     where k (Pccall) =
       let UndecidedLit =
         %block.immut_uniq.[`248`].my_alloc_region ($immstring_0, Pccall)
       in
-      let eval_level = closure eval_level_3_1 @eval_level &my_alloc_region
+      let eval_level = closure eval_level_3_1 @eval_level
       with {
         UndecidedLit = UndecidedLit;
         is_true = $is_true_6;
         is_false = $is_false_7
       }
       in
-      let true_at_level0 =
-        closure true_at_level0_4_1 @true_at_level0 &my_alloc_region
+      let true_at_level0 = closure true_at_level0_4_1 @true_at_level0
       with { UndecidedLit_1 = UndecidedLit; eval_level = eval_level }
       in
       let Pmakeblock =
@@ -152,6 +149,6 @@ let code inline(always) loopify(never) size(176) newer_version_of(Make2_5)
       in
       goto ret (Pmakeblock)
 in
-let $Make2_8 = closure Make2_5_1 @Make2 &my_alloc_region in
+let $Make2_8 = closure Make2_5_1 @Make2 in
 let $. = Block 0 ($Make_5, $Make2_8) in
 goto ret ($.)

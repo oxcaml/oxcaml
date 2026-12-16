@@ -14,8 +14,7 @@
  let code loopify(never) size(10) stub f_1_1 (_x : float boxed) : imm tagged =
    let _x_unboxed = %unbox_num.`float` (_x) in
    let f_unboxed = %project_function_slot.[f].[f_unboxed] (my_closure) in
-   apply direct(f_1 &my_alloc_region)
-     (f_unboxed : _ -> imm tagged) (_x_unboxed) -> ret
+   apply direct(f_1) (f_unboxed : _ -> imm tagged) (_x_unboxed) -> ret
  in
  let $float_0 = 0x0p+0 in
  let code size(11) g_3 (_x_unboxed : float) : float =
@@ -35,19 +34,14 @@
  let code loopify(never) size(11) stub g_3_1 (_x : float boxed) : float boxed =
    (let _x_unboxed = %unbox_num.`float` (_x) in
     let g_unboxed = %project_function_slot.[g].[g_unboxed] (my_closure) in
-    apply direct(g_3 &my_alloc_region)
-      (g_unboxed : _ -> float) (_x_unboxed) -> k1)
+    apply direct(g_3) (g_unboxed : _ -> float) (_x_unboxed) -> k1)
      where k1 (unboxed_return : float) =
        let boxed_return = %box_num.`float`.my_alloc_region (unboxed_return)
        in
        goto ret (boxed_return)
  in
- let f = closure f_1_1 @f &my_alloc_region
- and generated = closure f_1 @f_unboxed &my_alloc_region
- in
- let g = closure g_3_1 @g &my_alloc_region
- and generated_1 = closure g_3 @g_unboxed &my_alloc_region
- in
+ let f = closure f_1_1 @f and generated = closure f_1 @f_unboxed in
+ let g = closure g_3_1 @g and generated_1 = closure g_3 @g_unboxed in
  let Pmakeblock = %block.[`0`].my_alloc_region (f, g) in
  goto k (Pmakeblock))
   where k define_root_symbol (module_block) =

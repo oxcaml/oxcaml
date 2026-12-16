@@ -31,14 +31,14 @@ let code loopify(done) size(16) newer_version_of(length_aux_0)
            let int_add = %int_barith.add (len_1, 1) in
            goto `self` (int_add, Pfield))
 in
-let $length_aux_3 = closure length_aux_0_1 @length_aux &my_alloc_region in
+let $length_aux_3 = closure length_aux_0_1 @length_aux in
 let code loopify(never) size(4) newer_version_of(length_1)
       length_1_1 (l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
         : imm tagged =
-  apply direct(length_aux_0_1 &my_alloc_region)
+  apply direct(length_aux_0_1)
     ($length_aux_3 : _ -> imm tagged) (0, l) -> ret
 in
-let $length_4 = closure length_1_1 @length &my_alloc_region in
+let $length_4 = closure length_1_1 @length in
 let code loopify(done) size(22) newer_version_of(rev_append_2)
       rev_append_2_1
         (l1 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ],
@@ -58,7 +58,7 @@ let code loopify(done) size(22) newer_version_of(rev_append_2)
            let Pfield_1 = %block_load.[`1`] (l1_1) in
            goto `self` (Pfield_1, Pmakeblock))
 in
-let $rev_append_5 = closure rev_append_2_1 @rev_append &my_alloc_region in
+let $rev_append_5 = closure rev_append_2_1 @rev_append in
 let code loopify(done) size(28) newer_version_of(chop_3)
       chop_3_1
         (k : imm tagged, l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
@@ -81,7 +81,7 @@ let code loopify(done) size(28) newer_version_of(chop_3)
                 let int_sub = %int_barith.sub (k_1, 1) in
                 goto `self` (int_sub, Pfield)))
 in
-let $chop_6 = closure chop_3_1 @chop &my_alloc_region in
+let $chop_6 = closure chop_3_1 @chop in
 let code loopify(done) size(90) newer_version_of(rev_merge_5)
       rev_merge_5_1
         (l1 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ],
@@ -99,7 +99,7 @@ let code loopify(done) size(90) newer_version_of(rev_merge_5)
          | 0 -> k
          | 1 -> k1
          where k1 =
-           apply direct(rev_append_2_1 &my_alloc_region)
+           apply direct(rev_append_2_1)
              ($rev_append_5
               : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                (l2_1, accu_1)
@@ -110,7 +110,7 @@ let code loopify(done) size(90) newer_version_of(rev_merge_5)
               | 0 -> k
               | 1 -> k1
               where k1 =
-                apply direct(rev_append_2_1 &my_alloc_region)
+                apply direct(rev_append_2_1)
                   ($rev_append_5
                    : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                     (l1_1, accu_1)
@@ -120,7 +120,7 @@ let code loopify(done) size(90) newer_version_of(rev_merge_5)
                 let h2 = %block_load.[`0`] (l2_1) in
                 let t1 = %block_load.[`1`] (l1_1) in
                 let h1 = %block_load.[`0`] (l1_1) in
-                (apply &my_alloc_region cmp (h1, h2) -> k
+                (apply cmp (h1, h2) -> k
                    where k (c : imm tagged) =
                      let prim_2 = %phys_eq (c, 0) in
                      (switch prim_2
@@ -164,7 +164,7 @@ let code loopify(done) size(90) newer_version_of(rev_merge_rev_6)
          | 0 -> k
          | 1 -> k1
          where k1 =
-           apply direct(rev_append_2_1 &my_alloc_region)
+           apply direct(rev_append_2_1)
              ($rev_append_5
               : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                (l2_1, accu_1)
@@ -175,7 +175,7 @@ let code loopify(done) size(90) newer_version_of(rev_merge_rev_6)
               | 0 -> k
               | 1 -> k1
               where k1 =
-                apply direct(rev_append_2_1 &my_alloc_region)
+                apply direct(rev_append_2_1)
                   ($rev_append_5
                    : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                     (l1_1, accu_1)
@@ -185,7 +185,7 @@ let code loopify(done) size(90) newer_version_of(rev_merge_rev_6)
                 let h2 = %block_load.[`0`] (l2_1) in
                 let t1 = %block_load.[`1`] (l1_1) in
                 let h1 = %block_load.[`0`] (l1_1) in
-                (apply &my_alloc_region cmp (h1, h2) -> k
+                (apply cmp (h1, h2) -> k
                    where k (c : imm tagged) =
                      let prim_2 = %phys_eq (c, 0) in
                      (switch prim_2
@@ -249,15 +249,14 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                            let x3 = %block_load.[`0`] (`*match*_1`) in
                            let x2 = %block_load.[`0`] (`*match*`) in
                            let x1 = %block_load.[`0`] (l) in
-                           (apply &my_alloc_region cmp (x1, x2) -> k2
+                           (apply cmp (x1, x2) -> k2
                               where k2 (c : imm tagged) =
                                 let prim_5 = %phys_eq (c, 0) in
                                 (switch prim_5
                                    | 0 -> k2
                                    | 1 -> k3
                                    where k3 =
-                                     (apply &my_alloc_region
-                                        cmp (x2, x3) -> k3
+                                     (apply cmp (x2, x3) -> k3
                                         where k3 (c_1 : imm tagged) =
                                           let prim_6 = %phys_eq (c_1, 0) in
                                           (switch prim_6
@@ -302,8 +301,7 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                                         | 0 -> k2
                                         | 1 -> k3
                                         where k3 =
-                                          (apply &my_alloc_region
-                                             cmp (x2, x3) -> k3
+                                          (apply cmp (x2, x3) -> k3
                                              where k3 (c_1 : imm tagged) =
                                                let prim_7 = %phys_eq (c_1, 0)
                                                in
@@ -345,7 +343,6 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                                                                 (Pmakeblock_2)
                                                        where k3 =
                                                          (apply
-                                                                 &my_alloc_region
                                                             cmp
                                                               (x1, x3)
                                                               -> k3
@@ -422,8 +419,7 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                                                                     ret
                                                                     (Pmakeblock_2)))))))
                                         where k2 =
-                                          (apply &my_alloc_region
-                                             cmp (x1, x3) -> k2
+                                          (apply cmp (x1, x3) -> k2
                                              where k2 (c_1 : imm tagged) =
                                                let prim_7 = %phys_eq (c_1, 0)
                                                in
@@ -465,7 +461,6 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                                                                 (Pmakeblock_2)
                                                        where k2 =
                                                          (apply
-                                                                 &my_alloc_region
                                                             cmp
                                                               (x2, x3)
                                                               -> k2
@@ -555,7 +550,7 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
                where k1 =
                  let x2 = %block_load.[`0`] (`*match*`) in
                  let x1 = %block_load.[`0`] (l) in
-                 (apply &my_alloc_region cmp (x1, x2) -> k1
+                 (apply cmp (x1, x2) -> k1
                     where k1 (c : imm tagged) =
                       let prim_3 = %phys_eq (c, 0) in
                       (switch prim_3
@@ -592,24 +587,24 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
     where k =
       let n1 = %int_shift.asr (n, 1i) in
       let n2 = %int_barith.sub (n, n1) in
-      (apply direct(chop_3_1 &my_alloc_region)
+      (apply direct(chop_3_1)
          ($chop_6 : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
            (n1, l)
            -> k
          where k (l2 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) =
-           (apply direct(sort_7_1 &my_alloc_region)
+           (apply direct(sort_7_1)
               (sort ~ depth my_depth -> succ my_depth
                : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                 (n1, l)
                 -> k
               where k (s1 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) =
-                (apply direct(sort_7_1 &my_alloc_region)
+                (apply direct(sort_7_1)
                    (sort ~ depth my_depth -> succ my_depth
                     : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                      (n2, l2)
                      -> k
                    where k (s2 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) =
-                     apply direct(rev_merge_5_1 &my_alloc_region)
+                     apply direct(rev_merge_5_1)
                        (rev_merge
                         : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                          (s1, s2, 0)
@@ -652,15 +647,14 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                            let x3 = %block_load.[`0`] (`*match*_1`) in
                            let x2 = %block_load.[`0`] (`*match*`) in
                            let x1 = %block_load.[`0`] (l) in
-                           (apply &my_alloc_region cmp (x1, x2) -> k2
+                           (apply cmp (x1, x2) -> k2
                               where k2 (c : imm tagged) =
                                 let prim_5 = %phys_eq (c, 0) in
                                 (switch prim_5
                                    | 0 -> k2
                                    | 1 -> k3
                                    where k3 =
-                                     (apply &my_alloc_region
-                                        cmp (x2, x3) -> k3
+                                     (apply cmp (x2, x3) -> k3
                                         where k3 (c_1 : imm tagged) =
                                           let prim_6 = %phys_eq (c_1, 0) in
                                           (switch prim_6
@@ -705,8 +699,7 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                                         | 0 -> k2
                                         | 1 -> k3
                                         where k3 =
-                                          (apply &my_alloc_region
-                                             cmp (x2, x3) -> k3
+                                          (apply cmp (x2, x3) -> k3
                                              where k3 (c_1 : imm tagged) =
                                                let prim_7 = %phys_eq (c_1, 0)
                                                in
@@ -748,7 +741,6 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                                                                 (Pmakeblock_2)
                                                        where k3 =
                                                          (apply
-                                                                 &my_alloc_region
                                                             cmp
                                                               (x1, x3)
                                                               -> k3
@@ -825,8 +817,7 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                                                                     ret
                                                                     (Pmakeblock_2)))))))
                                         where k2 =
-                                          (apply &my_alloc_region
-                                             cmp (x1, x3) -> k2
+                                          (apply cmp (x1, x3) -> k2
                                              where k2 (c_1 : imm tagged) =
                                                let prim_7 = %phys_eq (c_1, 0)
                                                in
@@ -868,7 +859,6 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                                                                 (Pmakeblock_2)
                                                        where k2 =
                                                          (apply
-                                                                 &my_alloc_region
                                                             cmp
                                                               (x2, x3)
                                                               -> k2
@@ -958,7 +948,7 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
                where k1 =
                  let x2 = %block_load.[`0`] (`*match*`) in
                  let x1 = %block_load.[`0`] (l) in
-                 (apply &my_alloc_region cmp (x1, x2) -> k1
+                 (apply cmp (x1, x2) -> k1
                     where k1 (c : imm tagged) =
                       let prim_3 = %phys_eq (c, 0) in
                       (switch prim_3
@@ -995,24 +985,24 @@ and code rec loopify(never) size(588) newer_version_of(sort_7)
     where k =
       let n1 = %int_shift.asr (n, 1i) in
       let n2 = %int_barith.sub (n, n1) in
-      (apply direct(chop_3_1 &my_alloc_region)
+      (apply direct(chop_3_1)
          ($chop_6 : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
            (n1, l)
            -> k
          where k (l2 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) =
-           (apply direct(rev_sort_8_1 &my_alloc_region)
+           (apply direct(rev_sort_8_1)
               (rev_sort ~ depth my_depth -> succ my_depth
                : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                 (n1, l)
                 -> k
               where k (s1 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) =
-                (apply direct(rev_sort_8_1 &my_alloc_region)
+                (apply direct(rev_sort_8_1)
                    (rev_sort ~ depth my_depth -> succ my_depth
                     : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                      (n2, l2)
                      -> k
                    where k (s2 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) =
-                     apply direct(rev_merge_rev_6_1 &my_alloc_region)
+                     apply direct(rev_merge_rev_6_1)
                        (rev_merge_rev
                         : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                          (s1, s2, 0)
@@ -1022,15 +1012,14 @@ let code loopify(never) size(1412) newer_version_of(sort_uniq_4)
       sort_uniq_4_1
         (cmp : val, l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
         : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
-  let rev_merge = closure rev_merge_5_1 @rev_merge &my_alloc_region
+  let rev_merge = closure rev_merge_5_1 @rev_merge
   with { rev_append_1 = $rev_append_5; cmp = cmp }
   in
-  let rev_merge_rev =
-    closure rev_merge_rev_6_1 @rev_merge_rev &my_alloc_region
+  let rev_merge_rev = closure rev_merge_rev_6_1 @rev_merge_rev
   with { rev_append = $rev_append_5; cmp_1 = cmp }
   in
-  let sort = closure sort_7_1 @sort &my_alloc_region
-  and rev_sort = closure rev_sort_8_1 @rev_sort &my_alloc_region
+  let sort = closure sort_7_1 @sort
+  and rev_sort = closure rev_sort_8_1 @rev_sort
   with {
     chop = $chop_6;
     cmp_2 = cmp;
@@ -1038,7 +1027,7 @@ let code loopify(never) size(1412) newer_version_of(sort_uniq_4)
     rev_merge_rev = rev_merge_rev
   }
   in
-  apply direct(length_aux_0_1 &my_alloc_region) inlining_state(depth(10))
+  apply direct(length_aux_0_1) inlining_state(depth(10))
     ($length_aux_3 : _ -> imm tagged) (0, l) -> k
     where k (len : imm tagged) =
       let prim = %int_comp.lt (len, 2) in
@@ -1046,12 +1035,12 @@ let code loopify(never) size(1412) newer_version_of(sort_uniq_4)
          | 0 -> k
          | 1 -> ret (l)
          where k =
-           apply direct(sort_7_1 &my_alloc_region)
+           apply direct(sort_7_1)
              (sort : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                (len, l)
                -> ret)
 in
-let $sort_uniq_7 = closure sort_uniq_4_1 @sort_uniq &my_alloc_region in
+let $sort_uniq_7 = closure sort_uniq_4_1 @sort_uniq in
 let code rec loopify(never) size(77) newer_version_of(rev_sort_11)
       rev_sort_11_1
         (n : imm tagged, l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
@@ -1076,7 +1065,7 @@ let code rec loopify(never) size(77) newer_version_of(rev_sort_11)
                where k1 =
                  let x2 = %block_load.[`0`] (`*match*`) in
                  let x1 = %block_load.[`0`] (l) in
-                 (apply &my_alloc_region cmp (x1, x2) -> k1
+                 (apply cmp (x1, x2) -> k1
                     where k1 (c : imm tagged) =
                       let prim_3 = %int_comp.lt (c, 0) in
                       (switch prim_3
@@ -1093,7 +1082,7 @@ let code rec loopify(never) size(77) newer_version_of(rev_sort_11)
                            in
                            goto ret (Pmakeblock))))))
     where k =
-      apply direct(sort_10_1 &my_alloc_region)
+      apply direct(sort_10_1)
         (sort ~ depth my_depth -> succ my_depth
          : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
           (n, l)
@@ -1103,7 +1092,7 @@ and code rec loopify(never) size(5) newer_version_of(sort_10)
         (n : imm tagged, l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
         : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
   let rev_sort = %project_function_slot.[sort_1].[rev_sort_1] (my_closure) in
-  apply direct(rev_sort_11_1 &my_alloc_region)
+  apply direct(rev_sort_11_1)
     (rev_sort ~ depth my_depth -> succ my_depth
      : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
       (n, l)
@@ -1112,14 +1101,14 @@ in
 let code loopify(never) size(99) newer_version_of(foo_9)
       foo_9_1 (cmp : val, l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
         : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
-  let sort = closure sort_10_1 @sort_1 &my_alloc_region
-  and rev_sort = closure rev_sort_11_1 @rev_sort_1 &my_alloc_region
+  let sort = closure sort_10_1 @sort_1
+  and rev_sort = closure rev_sort_11_1 @rev_sort_1
   with { cmp_3 = cmp }
   in
-  apply direct(sort_10_1 &my_alloc_region)
+  apply direct(sort_10_1)
     (sort : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) (42, l) -> ret
 in
-let $foo_8 = closure foo_9_1 @foo &my_alloc_region in
+let $foo_8 = closure foo_9_1 @foo in
 let $. =
   Block 0 ($length_aux_3,
            $length_4,
