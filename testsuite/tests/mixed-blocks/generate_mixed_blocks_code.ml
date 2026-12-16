@@ -75,25 +75,13 @@ let nonempty_list_enumeration_of_list xs =
 type flat_element =
   | Float64
   | Float32
-  | Float
   | Bits32
   | Bits64
   | Word
   | Vec128
   | Vec256
 
-let allowed_in_flat_float_block = function
-  | Float64 | Float -> true
-  | Float32 | Bits32 | Bits64 | Word | Vec128 | Vec256 -> false
-
-let flat_element_is_unboxed = function
-  | Float64 | Float32 | Bits32 | Bits64 | Word | Vec128 | Vec256 -> true
-  | Float -> false
-
-let flat_element_is = ((=) : flat_element -> flat_element -> bool)
-let flat_element_is_not = ((<>) : flat_element -> flat_element -> bool)
-
-let all_flat_elements_bytecode = [ Float64; Float32; Float; Bits32; Bits64; Word ]
+let all_flat_elements_bytecode = [ Float64; Float32; Bits32; Bits64; Word ]
 
 let all_of_flat_element ~bytecode = if bytecode then all_flat_elements_bytecode else Vec256 :: Vec128 :: all_flat_elements_bytecode
 
@@ -101,8 +89,6 @@ type value_element =
   | Str
   | Float
   | Imm
-
-let value_element_is = ((=) : value_element -> value_element -> bool)
 
 let all_of_value_element = [ Str; Float; Imm ]
 
@@ -130,50 +116,15 @@ let enumeration_of_prefix all_of_mutability =
     | ((Str | Float), _) :: _ -> true)
 ;;
 
-let enumeration_of_suffix_except_all_floats_mixed ~bytecode
-    all_of_mutability
-  : _ Seq.t
-  =
+let enumeration_of_suffix ~bytecode all_of_mutability : _ Seq.t =
   nonempty_list_enumeration_of_list
     (list_product (all_of_flat_element ~bytecode) all_of_mutability)
-  |> Seq.filter (fun suffix ->
-    List.exists (Nonempty_list.to_list suffix) ~f:(fun (elem, _) ->
-      flat_element_is_unboxed elem))
 ;;
-
-let enumeration_of_all_floats_mixed_suffix ~bytecode =
-  let float_flat_element =
-    all_of_flat_element ~bytecode
-    |> List.filter ~f:allowed_in_flat_float_block
-  in
-  nonempty_list_enumeration_of_list
-    (list_product float_flat_element all_of_mutability)
-  |> Seq.filter (fun suffix ->
-      let suffix = Nonempty_list.to_list suffix in
-      List.exists suffix ~f:(fun (elem, _) -> flat_element_is Float64 elem)
-      && List.exists suffix ~f:(fun (elem, _) -> flat_element_is Float elem))
 
 type block =
   { prefix : prefix
   ; suffix : suffix
   }
-
-let enumeration_of_mixed_blocks_except_all_floats_mixed ~bytecode
-    all_of_mutability
-  =
-  Seq.product
-   (enumeration_of_prefix all_of_mutability)
-   (enumeration_of_suffix_except_all_floats_mixed ~bytecode all_of_mutability)
-  |> Seq.filter (fun (prefix, suffix) ->
-      let all_float_u_suffix =
-        List.for_all (Nonempty_list.to_list suffix)
-          ~f:(fun (elem, _) -> flat_element_is Float64 elem)
-      in
-      let all_float_prefix =
-        List.for_all prefix
-          ~f:(fun (elem, _) -> value_element_is Float elem)
-      in
-      not all_float_u_suffix || not all_float_prefix)
 
 (* Tuple elements (and constructor arguments) have no mutability. *)
 type tuple_prefix = value_element list
@@ -188,7 +139,7 @@ let enumeration_of_tuples ~bytecode =
   let all_of_mutability = [ `Mutability_not_relevant ] in
   Seq.product
     (enumeration_of_prefix all_of_mutability)
-    (enumeration_of_suffix_except_all_floats_mixed ~bytecode all_of_mutability)
+    (enumeration_of_suffix ~bytecode all_of_mutability)
   |> Seq.map (fun (prefix, suffix) ->
       let ignore_mut (x, `Mutability_not_relevant) = x in
       { tuple_prefix = List.map prefix ~f:ignore_mut;
@@ -214,7 +165,7 @@ let enumeration_of_cstr_tuples ~bytecode =
 let enumeration_of_cstr_records ~bytecode =
   Seq.product
     (enumeration_of_prefix all_of_mutability)
-    (enumeration_of_suffix_except_all_floats_mixed ~bytecode all_of_mutability)
+    (enumeration_of_suffix ~bytecode all_of_mutability)
   |> Seq.map (fun (prefix, suffix) ->
       Cstr_record { prefix; suffix })
 
@@ -222,16 +173,11 @@ let enumeration_of_mixed_variants ~bytecode =
   Seq.interleave (enumeration_of_cstr_tuples ~bytecode) (enumeration_of_cstr_records ~bytecode)
   |> nonempty_list_enumeration
 
-let enumeration_of_mixed_blocks_except_all_floats_mixed ~bytecode =
-  enumeration_of_mixed_blocks_except_all_floats_mixed ~bytecode
-    all_of_mutability
+let enumeration_of_mixed_blocks ~bytecode =
+  Seq.product
+    (enumeration_of_prefix all_of_mutability)
+    (enumeration_of_suffix ~bytecode all_of_mutability)
   |> Seq.map (fun (prefix, suffix) -> { prefix; suffix })
-
-
-let enumeration_of_all_floats_mixed_blocks ~bytecode =
-  enumeration_of_all_floats_mixed_suffix ~bytecode
-  |> Seq.map (fun suffix -> { prefix = []; suffix })
-;;
 
 type field_or_arg_type =
   | Imm
@@ -313,7 +259,6 @@ let value_element_to_type : value_element -> field_or_arg_type = function
   | Str -> Str
 
 let flat_element_to_type : flat_element -> field_or_arg_type = function
-  | Float -> Float
   | Float64 -> Float64
   | Float32 -> Float32
   | Bits64 -> Bits64
@@ -373,7 +318,6 @@ module Mixed_record = struct
             | Bits32 -> "i32_"
             | Bits64 -> "i64_"
             | Word -> "n"
-            | Float -> "float"
             | Float64 -> "float_u"
             | Float32 -> "float32_u"
             | Vec128 -> "int64x2_u"
@@ -697,14 +641,8 @@ module Type = struct
 end
 
 let main n ~bytecode =
-  (* Don't overrepresent all-float mixed blocks. *)
-  let n_all_floats_mixed = n / 4 in
   let records =
-    Seq.append
-      (Seq.take n_all_floats_mixed
-        (enumeration_of_all_floats_mixed_blocks ~bytecode))
-      (Seq.take (n - n_all_floats_mixed)
-        (enumeration_of_mixed_blocks_except_all_floats_mixed ~bytecode))
+    Seq.take n (enumeration_of_mixed_blocks ~bytecode)
     |> List.of_seq
     |> List.mapi ~f:Type.record_of_block
   in
