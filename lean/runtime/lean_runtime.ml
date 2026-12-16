@@ -140,9 +140,45 @@ let abort () =
   Unix.kill (Unix.getpid ()) Sys.sigabrt;
   exit 134
 
+external supports_backtrace : unit -> bool = "lean_supports_backtrace"
+[@@noalloc]
+
+(* Lean writes what a panic prints to its own standard error, which a program
+   can replace, unless the panic is about to end the process. *)
+let panic_eprintln ~direct line =
+  if direct
+  then prerr_endline line
+  else
+    let (_ : unit io) = (lean_get_stderr ()).put_str (line ^ "\n") () in
+    ()
+
+(* The frames are OxCaml's, and have names and positions only in what was
+   compiled with [-g]. *)
+let[@inline never] print_backtrace ~direct =
+  if not (supports_backtrace ())
+  then panic_eprintln ~direct "(stack trace unavailable)"
+  else
+    let frames =
+      match Printexc.backtrace_slots (Printexc.get_callstack 100) with
+      | None -> []
+      | Some slots ->
+        List.filter_map (Printexc.Slot.format 1) (Array.to_list slots)
+    in
+    match frames with
+    | [] -> panic_eprintln ~direct "(stack trace unavailable)"
+    | _ :: _ -> List.iter (panic_eprintln ~direct) frames
+
 let lean_panic_fn default (msg : string) =
-  prerr_endline msg;
-  if Option.is_some (Sys.getenv_opt "LEAN_ABORT_ON_PANIC") then abort ();
+  let direct = Option.is_some (Sys.getenv_opt "LEAN_ABORT_ON_PANIC") in
+  panic_eprintln ~direct msg;
+  (if supports_backtrace ()
+   then
+     match Sys.getenv_opt "LEAN_BACKTRACE" with
+     | Some "0" -> ()
+     | Some _ | None ->
+       panic_eprintln ~direct "backtrace:";
+       print_backtrace ~direct);
+  if direct then abort ();
   default
 
 let lean_panic_fn_borrowed default msg = lean_panic_fn default msg
@@ -1640,12 +1676,14 @@ let lean_expr_dbg_to_string = Lean_expr.lean_expr_dbg_to_string
 (* Debugging *)
 
 let lean_dbg_trace (s : string) (f : unit -> 'a) =
-  prerr_endline s;
+  panic_eprintln ~direct:false s;
   f ()
 
 let lean_dbg_trace_if_shared (_ : string) (a : 'a) = a
 
-let lean_dbg_stack_trace (f : unit -> 'a) = f ()
+let lean_dbg_stack_trace (f : unit -> 'a) =
+  print_backtrace ~direct:false;
+  f ()
 
 (* The runtime and the platform *)
 

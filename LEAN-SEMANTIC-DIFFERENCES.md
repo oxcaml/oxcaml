@@ -95,7 +95,9 @@ What is not supported at all (the elaborator, C code written against
 - **Child processes.** A child's exit status is collected by `wait` or
   `tryWait`, so a child nobody waits for stays a zombie. Lean's event loop
   collects it.
-- **Panics.** A panic prints its message without a backtrace.
+- **Backtraces.** The backtrace that a panic or `dbgStackTrace` prints
+  shows OxCaml's frames, in OxCaml's words, and only those that have
+  debugging information. `LEAN_BACKTRACE_RAW` changes nothing.
 - **Heartbeats.** `IO.getNumHeartbeats` counts the words the domain has
   allocated since the number was last set, by any task. Lean counts
   allocations, per thread.

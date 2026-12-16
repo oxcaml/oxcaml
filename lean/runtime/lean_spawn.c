@@ -243,3 +243,15 @@ CAMLprim value lean_monotonic_nanos(value v_unit)
   clock_gettime(CLOCK_MONOTONIC, &time);
   return Val_long((long)time.tv_sec * 1000000000L + time.tv_nsec);
 }
+
+/* Whether Lean's runtime prints backtraces here: it does where the C library
+   has [backtrace], and OxCaml code cannot tell which C library this is. */
+CAMLprim value lean_supports_backtrace(value v_unit)
+{
+  (void)v_unit;
+#if defined(__GLIBC__) || defined(__APPLE__)
+  return Val_true;
+#else
+  return Val_false;
+#endif
+}
