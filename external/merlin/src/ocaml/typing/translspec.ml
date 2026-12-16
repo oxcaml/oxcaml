@@ -80,6 +80,7 @@ type unsupported =
   | Source_positions
   | Stack_allocation
   | Tuples
+  | Typed_holes (* merlin-specific *)
   | Unrepresentable_values
   | Values_through_applications
 
@@ -277,6 +278,7 @@ and spectree_desc bound loc desc : spec_expression_desc =
   | Texp_src_pos -> unsupported loc Source_positions
   | Texp_overwrite _ | Texp_hole _ -> unsupported loc Overwrite
   | Texp_quote _ | Texp_splice _ -> unsupported loc Quotations
+  | Texp_typed_hole -> unsupported loc Typed_holes (* merlin-specific *)
 
 and ident_desc bound loc path (lid : Longident.t Location.loc)
     (val_kind : Types.value_kind) kind ident : spec_expression_desc =
@@ -452,6 +454,7 @@ let describe = function
   | Source_positions -> "source positions"
   | Stack_allocation -> "stack_"
   | Tuples -> "tuples"
+  | Typed_holes -> "typed holes" (* merlin-specific *)
   | Unrepresentable_values -> "unrepresentable values"
   | Values_through_applications -> "values through functor applications"
 
