@@ -57,10 +57,12 @@ let runtime_flags env backend c_files =
       end in
   rt_flags ^ " " ^ runtime_library_flags
 
-let toplevel_default_flags =
-  "-noinit -no-version -noprompt \
-   -alert -unsafe_multidomain \
+let toplevel_default_alerts =
+  "-alert -unsafe_multidomain \
    -alert -do_not_spawn_domains \
    -alert -unsafe_effects"
+
+let toplevel_default_flags =
+  "-noinit -no-version -noprompt " ^ toplevel_default_alerts
 
 let ocamlobjinfo_default_flags = "-null-crc"

@@ -25,6 +25,10 @@ val expect : string
 
 val expectnat : string
 
+val oxpect_type : string
+
+val oxpect : string
+
 val ocamlrun_ocamllex : string
 
 val ocamlrun_ocamldoc : string

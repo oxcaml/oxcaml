@@ -30,6 +30,12 @@ let expect =
 let expectnat =
   Ocaml_files.expectnat
 
+let oxpect_type =
+  Ocaml_files.oxpect_type
+
+let oxpect =
+  Ocaml_files.oxpect
+
 let ocamlrun_ocamllex = ocamlrun Ocaml_files.ocamllex
 
 let ocamlrun_ocamldoc =

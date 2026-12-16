@@ -27,6 +27,12 @@ end)
 let unused_attrs = Attribute_table.create 128
 let mark_used t = Attribute_table.remove unused_attrs t
 
+let relocate_attr name name' =
+  if Attribute_table.mem unused_attrs name then begin
+    mark_used name;
+    Attribute_table.replace unused_attrs name' ()
+  end
+
 (* [attr_order] is used to issue unused attribute warnings in the order the
    attributes occur in the file rather than the random order of the hash table
 *)

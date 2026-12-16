@@ -4022,8 +4022,8 @@ and type_open_decl_aux ?used_slot ?toplevel ~funct_body names env od =
    we're not in the toplevel (because it can incrementally type and cache parts of the
    module).  We don't want the typing tweaks that occur for the toplevel, so we need an
    extra argument (sig_acc), but leave `toplevel` alone to minimize the diff *)
-and type_structure ?(toplevel = None) ?(keep_warnings = false) ~funct_body
-    anchor env sig_acc sstr =
+and type_structure ?(toplevel = None) ?(keep_warnings = false)
+    ?(continue_on_error = false) ~funct_body anchor env sig_acc sstr =
   let names = Signature_names.create () in
   let loc_md = location_of_structure sstr in
   let _, md_mode = register_allocation loc_md in
@@ -4527,6 +4527,10 @@ and type_structure ?(toplevel = None) ?(keep_warnings = false) ~funct_body
             !Clflags.typing_recovery && Typing_recovery.is_recoverable exn ->
             type_struct env shape_map srem str_acc sig_acc
               sig_acc_include_functor
+        | exception e when continue_on_error ->
+            Location.report_exception !Location.formatter_for_warnings e;
+            type_struct env shape_map srem str_acc sig_acc
+              sig_acc_include_functor
       end
   in
   let delayed () =
@@ -4590,6 +4594,7 @@ let merlin_type_structure env sig_acc str =
     type_structure ~keep_warnings:true ~funct_body:false None env sig_acc str
   in
   str, sg, env
+let type_structure' = type_structure
 let type_structure env = type_structure ~funct_body:false None env []
 let merlin_transl_signature ?interface_toplevel ~md_mode env sig_acc sg =
   transl_signature ?interface_toplevel ~keep_warnings:true ~md_mode env sig_acc sg
@@ -4938,7 +4943,10 @@ let type_implementation target modulename initial_env ast =
         ignore @@ Warnings.parse_options false "-32-34-37-38-60-191";
       if !Clflags.as_parameter then
         error Cannot_compile_implementation_as_parameter;
-      let delayed () = type_structure initial_env ast
+      let delayed () =
+        let continue_on_error = !Clflags.continue_on_type_error in
+        type_structure' ~continue_on_error ~funct_body:false None initial_env []
+          ast
       in
       let (str, sg, mode, names, shape, finalenv) =
         (*
@@ -5108,7 +5116,9 @@ let type_implementation target modulename initial_env ast =
             (* Generating [cmi] without [mli]. This [cmi] could be on the RHS of
                inclusion check, so we zap to identity if mode extension is
                disabled. Otherwise, zapping to floor (strongest) is better. *)
-            Ctype.zap_modalities_to_floor_if_modes_enabled_at Stable
+            if !Clflags.zap_mliless_modality_to_id
+            then Mode.Modality.zap_to_id
+            else Ctype.zap_modalities_to_floor_if_modes_enabled_at Stable
           in
           let simple_sg =
             remove_modality_and_zero_alloc_variables_sg finalenv ~zap_modality
