@@ -112,7 +112,17 @@ module Program = struct
             (String.split_on_char ',' params))
       ["OCAMLRUNPARAM"; "CAMLRUNPARAM"]
 
+  (* Lean stops a program whose stack overflows, with this message. *)
+  let report_uncaught exn backtrace =
+    match exn with
+    | Stack_overflow ->
+      prerr_string "\nStack overflow detected. Aborting.\n";
+      flush stderr;
+      Unix.kill (Unix.getpid ()) Sys.sigabrt
+    | _ -> Printexc.default_uncaught_exception_handler exn backtrace
+
   let start () =
+    Printexc.Safe.set_uncaught_exception_handler report_uncaught;
     Sys.Safe.set_signal Sys.sigpipe Signal_ignore;
     if not (minor_heap_size_set ())
     then Gc.set { (Gc.get ()) with minor_heap_size = minor_heap_words };

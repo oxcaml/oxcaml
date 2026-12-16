@@ -101,10 +101,6 @@ if command -v "$lean" > /dev/null; then
   export PATH
 fi
 
-limited() {
-  perl -e 'alarm shift; exec @ARGV or exit 127' "$timeout" "$@"
-}
-
 # The reason that a list gives for a program, if it is there.
 listed() {
   awk -v name="$2" '$1 == name { $1 = ""; sub(/^ */, ""); print; exit }' \
@@ -130,8 +126,13 @@ execute() (
   ulimit -S -s "${TEST_STACK_SIZE:-8192}"
   status=0
   cd pile
-  limited ../compile_test.exe ${TEST_ARGS[@]+"${TEST_ARGS[@]}"} \
-    < /dev/null > "../$2.out" 2>&1 || status=$?
+  # The shell's own report of a program that a signal ended is not output
+  # of the program.
+  {
+    perl -e 'alarm shift; exec @ARGV or exit 127' "$timeout" \
+      ../compile_test.exe ${TEST_ARGS[@]+"${TEST_ARGS[@]}"} \
+      < /dev/null > "../$2.out" 2>&1 || status=$?
+  } 2> /dev/null
   echo "$status" > "../$2.status"
   echo "$TEST_EXIT" > "../$2.status.expected"
 )

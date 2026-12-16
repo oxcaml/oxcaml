@@ -28,8 +28,3 @@
 # because of a defect of the compiler or of the Lean runtime, for
 # run_compile_tests.sh: on each line the name of a program and a diagnosis.
 # A program is taken off this list when it passes.
-
-# Lean ends a program whose stack overflows with "Stack overflow detected.
-# Aborting."; here it ends with OxCaml's message for an uncaught exception.
-StackOverflow a stack overflow is not reported as Lean reports it
-StackOverflowTask a stack overflow in a task is not reported as Lean does
