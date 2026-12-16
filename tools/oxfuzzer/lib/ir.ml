@@ -818,12 +818,12 @@ module Poly_op = struct
       [Compare; Equal; Less_than; Less_equal]
 end
 
-let typed_param ({ name; ty; _ } : Binding.t) =
+let typed_param ?(local = false) ({ name; ty; _ } : Binding.t) =
   value_param
     (Ast_helper.Pat.constraint_
        (Ast_helper.Pat.var (loc (Name.to_string name)))
        (Some (Ty.to_code ty))
-       [])
+       (if local then [loc (Parsetree.Pmode "local")] else []))
 
 module Expr = struct
   (* CR-soon xclerc: Currently this type is constructed manually, but that is a
@@ -979,6 +979,8 @@ module Expr = struct
           split : int;
           name : Name.t
         }
+    | Stack of t
+    | Nontail of t
 
   and atomic_op =
     | Atomic_get
@@ -1347,6 +1349,11 @@ module Expr = struct
           apply
             (qualified_ident "Array" "append")
             [sub 0 split; sub split (length - split)])
+    | Stack expr -> Ast_helper.Exp.stack (to_code expr)
+    | Nontail expr ->
+      { (to_code expr) with
+        pexp_attributes = [Ast_helper.Attr.mk (loc "nontail") (PStr [])]
+      }
 
   and raise_to_code { exn; payload; notrace } =
     let payload =
@@ -1544,21 +1551,46 @@ module Function = struct
       body : Statement.t;
       return_ty : Ty.t;
       result : Expr.t;
-      raises : Exn.t list
+      raises : Exn.t list;
+      local_params : Name.t list;
+      returns_local : bool
     }
 
-  let to_code { name; params; inline; body; return_ty; result; raises = _ } =
+  let to_code
+      { name;
+        params;
+        inline;
+        body;
+        return_ty;
+        result;
+        raises = _;
+        local_params;
+        returns_local
+      } =
     let function_params =
       match params with
       | [] -> [value_param (Ast_helper.Pat.construct (lid "()") None)]
-      | _ -> List.map typed_param params
+      | _ ->
+        List.map
+          (fun (param : Binding.t) ->
+            typed_param param
+              ~local:(List.exists (Name.equal param.name) local_params))
+          params
     in
-    let body =
-      Ast_helper.Exp.sequence (Statement.to_code body)
-        (Ast_helper.Exp.constraint_ (Expr.to_code result)
-           (Some (Ty.to_code return_ty))
-           [])
+    let result =
+      Ast_helper.Exp.constraint_ (Expr.to_code result)
+        (Some (Ty.to_code return_ty))
+        []
     in
+    let result =
+      if returns_local
+      then
+        Ast_helper.Exp.apply
+          (Ast_helper.Exp.extension (loc "extension.exclave", PStr []))
+          [Nolabel, result]
+      else result
+    in
+    let body = Ast_helper.Exp.sequence (Statement.to_code body) result in
     let body =
       List.fold_right
         (fun (binding : Binding.t) body ->
