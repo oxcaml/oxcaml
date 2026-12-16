@@ -451,6 +451,10 @@ let outside_waiting = Atomic.make 0
 (** Changes when the pool may have become quiet while such a domain sleeps. *)
 let quiet_epoch = Atomic.make 0
 
+(** Whether the main domain sleeps in [wait_for], or waits for the tasks at the
+    end of the program: it does not resolve a promise meanwhile. *)
+let main_asleep = Atomic.make false
+
 (** Whether nothing is running or about to run that could finish a task. The
     tasks with domains of their own that sleep are not counted. *)
 let quiet s = s.queued = 0 && running s = 0 && s.dedicated_running = 0
@@ -841,6 +845,7 @@ let rec outside_waits finished =
   then (
     let epoch = Atomic.get quiet_epoch in
     if quiet (Atomic.get scheduler)
+       && (Atomic.get main_asleep || Domain.is_main_domain ())
     then (
       Gc.full_major ();
       Mutex.lock pool_lock;
@@ -865,12 +870,13 @@ let sleeps finished =
   then worker_waits finished
   else
     let dedicated = Atomic.Loc.get [%atomic.loc context.dedicated] in
+    let main = Domain.is_main_domain () in
     Atomic.incr outside_waiting;
-    if dedicated
-    then (
-      count_dedicated (-1);
-      settled ());
+    if dedicated then count_dedicated (-1);
+    if main then Atomic.set main_asleep true;
+    if dedicated || main then settled ();
     outside_waits finished;
+    if main then Atomic.set main_asleep false;
     if dedicated then count_dedicated 1;
     Atomic.decr outside_waiting
 
@@ -1027,8 +1033,12 @@ let state (cell : 'a t) =
 
 type 'a promise = { task : cell }
 
+(* The promise is kept until it has been resolved: all that the caller needs
+   of it otherwise is its task, which does not keep the promise from being
+   collected, and so from being taken for dropped, before this. *)
 let resolve_option (promise : 'a promise) (value : 'a option) =
-  finish promise.task (Done (Lean_share.share (Obj.repr value)))
+  finish promise.task (Done (Lean_share.share (Obj.repr value)));
+  ignore (Sys.opaque_identity promise : 'a promise)
 
 let new_promise () : 'a promise =
   let promise = { task = new_cell Promised ~priority:0 } in
@@ -1062,6 +1072,11 @@ let finalize () =
   if started && (not in_task) && not (Atomic.get exiting)
   then (
     update (fun s -> { s with shutting_down = true }, ());
+    if Domain.is_main_domain ()
+    then (
+      Atomic.set main_asleep true;
+      Atomic.incr quiet_epoch;
+      wake_waiters ());
     run_queued ();
     sleep_until (fun () -> quiet (Atomic.get scheduler)))
 
