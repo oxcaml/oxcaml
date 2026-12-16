@@ -1879,7 +1879,7 @@ let[@inline] lean_is_exclusive_obj (_ : 'a) = of_bool true
 (* Lean code keeps addresses, as keys of hash tables for instance, and
    expects the address of an object never to change: see [Lean_identity].
    As in Lean, a scalar [n] is at the odd address [2n + 1]; an object gets
-   twice its number, which is even. *)
+   eight times its number, as if it were aligned in memory. *)
 let lean_ptr_addr (x : 'a) =
   let x = Sys.opaque_identity (Obj.repr x) in
   if Obj.is_int x
@@ -1888,7 +1888,7 @@ let lean_ptr_addr (x : 'a) =
       (Nativeint.add
          (Nativeint.shift_left (Nativeint.of_int (Obj.obj x : int)) 1)
          1n)
-  else nativeint_u_of_int (2 * Lean_identity.id x)
+  else nativeint_u_of_int (8 * Lean_identity.id x)
 
 (* Numerals in syntax: decimal digits, with underscores anywhere. *)
 

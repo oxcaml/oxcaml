@@ -260,6 +260,72 @@ let check_budgets () =
         "a budget of %nu is taken for a small one" budget)
     [Nativeint.min_int; -1n; Nativeint.of_int max_int; Nativeint.max_int]
 
+(* Identities: the same for as long as an object lives, wherever the collector
+   moves it, and different for different objects. *)
+
+let address (x : Obj.t) = Nativeint.to_int (R.box_nativeint (R.lean_ptr_addr x))
+
+(* Fills the major heap and keeps a little of it, so that a compaction has
+   something to move. *)
+let[@inline never] sparse count =
+  let all = Array.init (count * 100) (fun i -> Obj.repr (ref i)) in
+  Gc.full_major ();
+  Array.init count (fun i -> all.(i * 100))
+
+let check_addresses when_ objects addresses =
+  let seen = Hashtbl.create 64 in
+  Array.iteri
+    (fun i x ->
+      check (address x = addresses.(i)) "an identity changed %s" when_;
+      check (address x land 1 = 0) "an object has the identity of a scalar";
+      check
+        (not (Hashtbl.mem seen addresses.(i)))
+        "two objects have the same identity %s" when_;
+      Hashtbl.replace seen addresses.(i) ())
+    objects
+
+let check_identity () =
+  check (address (Obj.repr 5) = 11) "the identity of a scalar";
+  let old = sparse 3000 in
+  let young = Array.init 1000 (fun i -> Obj.repr (ref (-i))) in
+  let objects = Array.append old young in
+  (* Half are identified before they move, and half after. *)
+  let early = Array.sub objects 0 2000 in
+  let early_addresses = Array.map address early in
+  Gc.minor ();
+  check_addresses "in a minor collection" early early_addresses;
+  let addresses = Array.map address objects in
+  let compactions () = (Gc.quick_stat ()).compactions in
+  let before = compactions () in
+  Gc.compact ();
+  check (compactions () > before) "Gc.compact did not compact";
+  check_addresses "in a compaction" objects addresses;
+  (* A compaction that the collector decides on by itself, which takes a heap of
+     several chunks. *)
+  let old = sparse 30_000 in
+  let addresses = Array.map address old in
+  let control = Gc.get () in
+  Gc.set { control with max_overhead = 1 };
+  let before = compactions () in
+  for _ = 1 to 5 do
+    Gc.major ()
+  done;
+  Gc.set control;
+  check (compactions () > before) "the collector did not compact by itself";
+  check_addresses "in an automatic compaction" old addresses;
+  (* Identities asked for while the collector runs. *)
+  let objects = Array.init 20_000 (fun i -> Obj.repr (ref i)) in
+  let addresses = Array.map address objects in
+  for round = 1 to 3 do
+    if round = 2 then Gc.compact ();
+    Array.iteri
+      (fun i x ->
+        ignore (Sys.opaque_identity (Array.make 30 i));
+        check (address x = addresses.(i)) "an identity changed at last")
+      objects
+  done;
+  check_addresses "in the end" objects addresses
+
 (* Raw substrings: positions that are not character boundaries, beyond the end,
    inverted or too big for a word. The expected results are those of Lean's
    definitions in [Init/Data/String/Substring.lean]. *)
@@ -393,4 +459,5 @@ let () =
   check_scaleb ();
   check_order ();
   check_budgets ();
-  check_substrings ()
+  check_substrings ();
+  check_identity ()
