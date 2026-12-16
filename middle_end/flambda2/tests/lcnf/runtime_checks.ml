@@ -832,6 +832,256 @@ let check_frequent_compaction () =
   check (compactions () - before >= 50) "the collector compacted too little";
   check (Sys.time () -. start < 20.) "compactions made identities slow"
 
+(* Arrays under pressure from the collector. Every version of an array is kept
+   for a while and compared with what it should hold, as the others are updated,
+   with a small minor heap and collections of every kind in between: the arrays
+   store into their buffers without the write barrier where they can show that
+   it is not needed, and a mistake there shows as an element that is lost or
+   wrong. *)
+
+type 'a versioned =
+  { make : int array -> 'a;
+    size : 'a -> int;
+    get : 'a -> int -> int;
+    (* Each gives a version made from the one given by a random update, and does
+       the same to the copy of its elements. *)
+    updates : (Random.State.t -> 'a -> int array -> 'a * int array) array;
+    share : 'a -> unit
+  }
+
+let collect state =
+  match Random.State.int state 4096 with
+  | 0 -> Gc.compact ()
+  | n when n < 8 -> Gc.full_major ()
+  | n when n < 64 -> ignore (Gc.major_slice 0 : int)
+  | n when n < 512 -> Gc.minor ()
+  | _ -> ()
+
+let check_versions name (v : _ versioned) ~seed ~size ~steps =
+  let state = Random.State.make [| seed; size |] in
+  let count = 48 in
+  let first = Array.init size (fun i -> i mod 250) in
+  let versions = Array.make count (v.make first, first) in
+  let newest = ref 0 in
+  let verify i =
+    let a, expected = versions.(i) in
+    check
+      (v.size a = Array.length expected)
+      "%s: the size of a version (seed %d)" name seed;
+    Array.iteri
+      (fun j x ->
+        check
+          (v.get a j = x)
+          "%s: element %d of a version (seed %d)" name j seed)
+      expected
+  in
+  for _ = 1 to steps do
+    (* Usually the version made last, which is updated in place. *)
+    let from =
+      if Random.State.int state 5 = 0
+      then Random.State.int state count
+      else !newest
+    in
+    let a, expected = versions.(from) in
+    let update = v.updates.(Random.State.int state (Array.length v.updates)) in
+    let next = update state a expected in
+    let into = Random.State.int state count in
+    versions.(into) <- next;
+    newest := into;
+    collect state;
+    if Random.State.int state 300 = 0
+    then v.share (fst versions.(Random.State.int state count));
+    if Random.State.int state 4 = 0 then verify (Random.State.int state count)
+  done;
+  for i = 0 to count - 1 do
+    verify i
+  done
+
+(* What an array of values holds for a number: the number itself, a block made
+   for it, a boxed float, or a block that the major heap has had for long. *)
+let old_blocks = Array.init 64 (fun i -> Obj.repr (ref i))
+
+let element state n =
+  match Random.State.int state 4 with
+  | 0 -> Obj.repr n
+  | 1 -> Obj.repr (Some n)
+  | 2 -> Obj.repr (float_of_int n)
+  | _ -> if n < 64 then old_blocks.(n) else Obj.repr (ref n)
+
+let number (x : Obj.t) : int =
+  if Obj.is_int x
+  then Obj.obj x
+  else if Obj.tag x = Obj.double_tag
+  then int_of_float (Obj.obj x)
+  else Obj.obj (Obj.field x 0)
+
+(* Of small numbers only if [scalars], to take the stores without barrier. *)
+let value_arrays ~scalars : Lean_array.t versioned =
+  let element state n = if scalars then Obj.repr n else element state n in
+  let fresh state = Random.State.int state 1000 in
+  let index state a = Random.State.int state (Lean_array.size a) in
+  let set state a expected =
+    if Lean_array.size a = 0
+    then a, expected
+    else
+      let i = index state a and n = fresh state in
+      let expected = Array.copy expected in
+      expected.(i) <- n;
+      Lean_array.set a i (element state n), expected
+  in
+  let push state a expected =
+    let n = fresh state in
+    Lean_array.push a (element state n), Array.append expected [| n |]
+  in
+  let pop _ a expected =
+    if Lean_array.size a = 0
+    then a, expected
+    else Lean_array.pop a, Array.sub expected 0 (Array.length expected - 1)
+  in
+  let swap state a expected =
+    if Lean_array.size a = 0
+    then a, expected
+    else
+      let i = index state a and j = index state a in
+      let expected = Array.copy expected in
+      expected.(i) <- expected.(j);
+      expected.(j) <- number (Lean_array.get a i);
+      Lean_array.swap a i j, expected
+  in
+  (* [Array.modify] as Lean has it: two updates of one element. *)
+  let modify state a expected =
+    if Lean_array.size a = 0
+    then a, expected
+    else
+      let i = index state a in
+      let n = number (Lean_array.get a i) + 1 in
+      let expected = Array.copy expected in
+      expected.(i) <- n;
+      let a = Lean_array.set a i (Obj.repr ()) in
+      Lean_array.set a i (element state n), expected
+  in
+  { make =
+      (fun numbers ->
+        Lean_array.of_list (Array.to_list (Array.map Obj.repr numbers)));
+    size = Lean_array.size;
+    get = (fun a i -> number (Lean_array.get a i));
+    updates = [| set; set; modify; push; push; pop; swap |];
+    share = (fun a -> ignore (Lean_share.share (Obj.repr a) : Lean_share.t))
+  }
+
+module Scalar_arrays
+    (A : Lean_sarray.S)
+    (E : sig
+      val make : int -> (int -> int) -> A.buffer
+
+      val set : A.buffer -> int -> int -> unit
+
+      val number : A.element -> int
+
+      val element : int -> A.element
+    end) =
+struct
+  let fresh state = Random.State.int state 250
+
+  let set state a expected =
+    if Lean_sarray.size a = 0
+    then a, expected
+    else
+      let i = Random.State.int state (Lean_sarray.size a) and n = fresh state in
+      let expected = Array.copy expected in
+      expected.(i) <- n;
+      A.set a i (E.element n), expected
+
+  let push state a expected =
+    let n = fresh state in
+    A.push a (E.element n), Array.append expected [| n |]
+
+  (* Some elements from a random place on, which may be the end. *)
+  let overwrite state a expected =
+    let size = Lean_sarray.size a in
+    let pos = Random.State.int state (size + 1) in
+    let len = Random.State.int state 6 in
+    let n = fresh state in
+    let expected =
+      Array.init
+        (max size (pos + len))
+        (fun i -> if i >= pos && i < pos + len then n else expected.(i))
+    in
+    ( A.overwrite a ~pos ~len
+        ~size:(max size (pos + len))
+        (fun buffer ->
+          for i = pos to pos + len - 1 do
+            E.set buffer i n
+          done),
+      expected )
+
+  (* A new array now and then, or they only grow. *)
+  let shrink _ a expected =
+    let size = Lean_sarray.size a in
+    if size < 60
+    then a, expected
+    else
+      let buffer = A.buffer a in
+      ( A.of_buffer (E.make 8 (fun i -> E.number (A.get a i))),
+        (ignore (Sys.opaque_identity buffer);
+         Array.sub expected 0 8) )
+
+  let versioned : A.t versioned =
+    { make =
+        (fun numbers ->
+          A.of_buffer (E.make (Array.length numbers) (fun i -> numbers.(i))));
+      size = Lean_sarray.size;
+      get = (fun a i -> E.number (A.get a i));
+      updates = [| set; set; set; push; push; overwrite; shrink |];
+      share = (fun a -> ignore (Lean_share.share (Obj.repr a) : Lean_share.t))
+    }
+end
+
+module Byte_arrays =
+  Scalar_arrays
+    (Lean_sarray.Byte_array)
+    (struct
+      let make n f = Bytes.init n (fun i -> Char.chr (f i))
+
+      let set buffer i n = Bytes.set buffer i (Char.chr n)
+
+      let number = Char.code
+
+      let element = Char.chr
+    end)
+
+module Float_arrays =
+  Scalar_arrays
+    (Lean_sarray.Float_array)
+    (struct
+      let make n f = Float.Array.init n (fun i -> float_of_int (f i))
+
+      let set buffer i n = Float.Array.set buffer i (float_of_int n)
+
+      let number = int_of_float
+
+      let element = float_of_int
+    end)
+
+(* The seed can be given on the command line, to run this many times over. *)
+let check_array_versions () =
+  let seed =
+    if Array.length Sys.argv > 1 then int_of_string Sys.argv.(1) else 0
+  in
+  let control = Gc.get () in
+  Gc.set { control with minor_heap_size = 4096; space_overhead = 20 };
+  (* The second size is of buffers that are not made in the minor heap. *)
+  List.iter
+    (fun (size, steps) ->
+      check_versions "arrays" (value_arrays ~scalars:false) ~seed ~size ~steps;
+      check_versions "arrays of scalars"
+        (value_arrays ~scalars:true)
+        ~seed ~size ~steps;
+      check_versions "byte arrays" Byte_arrays.versioned ~seed ~size ~steps;
+      check_versions "float arrays" Float_arrays.versioned ~seed ~size ~steps)
+    [6, 12_000; 300, 4_000; 0, 2_000];
+  Gc.set control
+
 (* Nothing says that an object is referred to from one place only. *)
 let check_exclusive () =
   check (to_bool (R.lean_is_exclusive_obj 5)) "a scalar is not exclusive";
@@ -849,4 +1099,5 @@ let () =
   check_share ();
   check_identity ();
   check_release ();
+  check_array_versions ();
   check_frequent_compaction ()
