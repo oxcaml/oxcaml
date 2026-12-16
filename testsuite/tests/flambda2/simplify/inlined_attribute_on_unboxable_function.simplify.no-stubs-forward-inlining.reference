@@ -25,7 +25,7 @@ in
 let $helper_1 = closure helper_0_1 @helper &my_alloc_region in
 let code loopify(never) size(5) newer_version_of(f_2)
       f_2_2 (x : imm tagged, y : imm tagged)
-        my_unboxed_closure &my_alloc_region my_depth
+        my_closure &my_alloc_region my_depth
         : imm tagged * imm tagged =
   apply direct(helper_0_1 &my_alloc_region)
     ($helper_1 : _ -> imm tagged) (x, y) -> k

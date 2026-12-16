@@ -17,7 +17,7 @@ let code inline(never) loopify(never) size(3) newer_version_of(consume_1)
       consume_1_2
         (needed_by_phantom_let pair_field_0 : imm tagged,
          needed_by_phantom_let pair_field_1 : imm tagged)
-        my_unboxed_closure &my_alloc_region my_depth
+        my_closure &my_alloc_region my_depth
         : imm tagged =
   let phantom pair =
     %block.[`0`].my_alloc_region (pair_field_0, pair_field_1)

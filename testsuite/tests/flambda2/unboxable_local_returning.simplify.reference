@@ -31,8 +31,7 @@ in
 let $immstring_7 = "ok" in
 let code loopify(never) size(1) newer_version_of(ret_local_1)
       ret_local_1_2 (param : imm tagged)
-        my_unboxed_closure &my_alloc_region &my_region &my_ghost_region
-          my_depth
+        my_closure &my_alloc_region &my_region &my_ghost_region my_depth
         : float stack =
   goto ret (0x1p+0)
 in
@@ -43,7 +42,7 @@ and $ret_local_unboxed_9 =
 in
 let code loopify(never) size(1) newer_version_of(ret_heap_3)
       ret_heap_3_2 (param : imm tagged)
-        my_unboxed_closure &my_alloc_region my_depth
+        my_closure &my_alloc_region my_depth
         : float =
   goto ret (0x1p+1)
 in

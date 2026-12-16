@@ -768,7 +768,7 @@ let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
               env params
           in
           let my_closure, _my_closure_duid, env =
-            fresh_var env closure_var Flambda_kind.value
+            fresh_implicit_var env My_closure closure_var Flambda_kind.value
           in
           let my_alloc_mode, env =
             match region_vars with
@@ -784,17 +784,18 @@ let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
                   Flambda_kind.region
               in
               let region, _duid, env =
-                fresh_var env region Flambda_kind.region
+                fresh_implicit_var env My_region region Flambda_kind.region
               in
               let ghost_region, _duid, env =
-                fresh_var env ghost_region Flambda_kind.region
+                fresh_implicit_var env My_ghost_region ghost_region
+                  Flambda_kind.region
               in
               ( Alloc_mode.For_applications.maybe_alloc_stack ~alloc_region
                   ~region ~ghost_region,
                 env )
           in
           let my_depth, _my_depth, env =
-            fresh_var env depth_var Flambda_kind.rec_info
+            fresh_implicit_var env My_depth depth_var Flambda_kind.rec_info
           in
           (* CR sspies: In the future, consider propagating these debug UIDs. *)
           let return_arity = Flambda_arity.cardinal_unarized result_arity in

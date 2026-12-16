@@ -511,7 +511,9 @@ and static_let_expr env bound_static defining_expr body : Fexpr.expr =
                 env
                 (Bound_parameters.to_list params)
             in
-            let closure_var, env = Env.bind_var env my_closure in
+            let closure_var, env =
+              Env.bind_implicit_var env My_closure my_closure
+            in
             let (region_vars : _ Fexpr.alloc_mode_for_applications), env =
               match my_alloc_mode with
               | Not_alloc_stack { alloc_region } ->
@@ -527,13 +529,16 @@ and static_let_expr env bound_static defining_expr body : Fexpr.expr =
                 let alloc_region, env =
                   Env.bind_implicit_var env My_alloc_region my_alloc_region
                 in
-                let region, env = Env.bind_var env my_region in
-                let ghost_region, env = Env.bind_var env my_ghost_region in
+                let region, env =
+                  Env.bind_implicit_var env My_region my_region
+                in
+                let ghost_region, env =
+                  Env.bind_implicit_var env My_ghost_region my_ghost_region
+                in
                 Maybe_alloc_stack { alloc_region; region; ghost_region }, env
             in
-            let depth_var, env = Env.bind_var env my_depth in
+            let depth_var, env = Env.bind_implicit_var env My_depth my_depth in
             let body = expr env body in
-            (* CR-someday lmaurer: Omit closure_var if not used *)
             { params; closure_var; region_vars; depth_var; body })
       in
       let code_size =

@@ -464,11 +464,21 @@ and static_closure_binding =
 type flambda_unit = { body : expr }
 
 module Implicit_variable = struct
-  type t = My_alloc_region
+  type t =
+    | My_closure
+    | My_depth
+    | My_region
+    | My_ghost_region
+    | My_alloc_region
 
-  let all = [My_alloc_region]
+  let all = [My_closure; My_depth; My_region; My_ghost_region; My_alloc_region]
 
-  let to_string = function My_alloc_region -> "my_alloc_region"
+  let to_string = function
+    | My_closure -> "my_closure"
+    | My_depth -> "my_depth"
+    | My_region -> "my_region"
+    | My_ghost_region -> "my_ghost_region"
+    | My_alloc_region -> "my_alloc_region"
 end
 
 let my_alloc_region = Implicit_variable.to_string My_alloc_region

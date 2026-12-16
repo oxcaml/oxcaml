@@ -1,10 +1,8 @@
 (let code size(10)
        f_1 (_x_unboxed : float)
-         my_unboxed_closure &my_alloc_region my_depth
+         my_closure &my_alloc_region my_depth
          : imm tagged =
-   let my_closure =
-     %project_function_slot.[f_unboxed].[f] (my_unboxed_closure)
-   in
+   let my_closure_1 = %project_function_slot.[f_unboxed].[f] (my_closure) in
    let unboxed_param_region = %begin_region () in
    (let _x =
       %box_num.`float`.my_alloc_region.local[unboxed_param_region]
@@ -27,12 +25,8 @@
  in
  let $float_0 = 0x0p+0 in
  let code size(11)
-       g_3 (_x_unboxed : float)
-         my_unboxed_closure &my_alloc_region my_depth
-         : float =
-   let my_closure =
-     %project_function_slot.[g_unboxed].[g] (my_unboxed_closure)
-   in
+       g_3 (_x_unboxed : float) my_closure &my_alloc_region my_depth : float =
+   let my_closure_1 = %project_function_slot.[g_unboxed].[g] (my_closure) in
    let unboxed_param_region = %begin_region () in
    (let _x =
       %box_num.`float`.my_alloc_region.local[unboxed_param_region]
