@@ -378,6 +378,7 @@ module rec Expr : sig
     | Law of
         { decl : Type.law_decl
         ; ident : Ident.t
+        ; body : t
         }
     | Let_binding of
         { bound : bound
@@ -400,7 +401,7 @@ module rec Expr : sig
     | Primitive of Primitive.t
     | Prove_me_safe of
         { expr : t
-        ; semantic_type : Type.t
+        ; syntactic_type : Type.t
         }
     | Scalar_operation of Scalar_operation.t
     | Send of
@@ -441,6 +442,7 @@ module rec Expr : sig
     | Value of Value.t
     | Var of
         { de_bruijn : int
+        ; ident : Ident.t
         }
     | While of
         { condition : t
@@ -519,6 +521,12 @@ and Value : sig
 end = Value
 
 and Type : sig
+  type equality =
+    { lhs : Expr.t
+    ; rhs : Expr.t
+    ; syntactic_type : Type.t
+    }
+
   type module_type =
     | Signature of signature
     | Functor of
@@ -556,15 +564,14 @@ and Type : sig
   and law_decl =
     { flag : Asttypes.law_flag
     ; type_parameter_layouts : Layout.parameter list
-    ; parameters : t list
-    ; preconditions : law_clause list
-    ; conclusion : law_clause
+    ; parameters : law_parameter list
+    ; preconditions : equality list
+    ; conclusion : equality
     }
 
-  and law_clause =
-    { type_of_lhs_and_rhs : t
-    ; lhs : Expr.t
-    ; rhs : Expr.t
+  and law_parameter =
+    { ident : Ident.t
+    ; syntactic_type : t
     }
 
   and module_item_absent_at_runtime =
@@ -748,34 +755,27 @@ module Focus = struct
     | Bind of
         { definition : Expr.t
         ; ident : Ident.t
-        ; semantic_type : Type.t
+        ; syntactic_type : Type.t
         }
     | Didn't_match of
         { pattern : Expr.switch_pattern
         ; scrutinee : Expr.t
         }
-    | Evaluated_to of
-        { expr : Expr.t
-        ; value : Value.t
-        }
+    | Equal of Type.equality
     | Matched of
         { pattern : Expr.switch_pattern
         ; scrutinee : Expr.t
         }
 
   type obligation =
-    | Equal of
-        { lhs : Expr.t
-        ; rhs : Expr.t
-        ; semantic_type : Type.t
-        }
+    | Equal of Type.equality
     | Semantic_type_obligation of
         { expr : Expr.t
-        ; semantic_type : Type.t
+        ; syntactic_type : Type.t
         }
 
   type 'a t =
-    { parent : string option
+    { precondition : string option
     ; item : 'a
     }
 

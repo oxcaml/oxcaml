@@ -245,12 +245,7 @@ let rec expr : Model.Expr.t -> Json.t = function
       ]
     |> tag "function"
   | In_context { ident } -> ident_and_name ident |> tag "inContext"
-  | Law { decl; ident } ->
-    Json.Object
-      [ "decl", law decl
-      ; "ident", ident_and_name ident
-      ]
-    |> tag "law"
+  | Law { body; _ } -> expr body
   | Let_binding { bound; body } ->
     Json.Object
       [ "bound", expr_bound bound
@@ -316,7 +311,7 @@ let rec expr : Model.Expr.t -> Json.t = function
   | Try_with { body; handler } ->
     Json.Object [ "body", expr body; "handler", expr handler ]
     |> tag "tryWith"
-  | Var { de_bruijn } -> Json.int de_bruijn |> tag "var"
+  | Var { de_bruijn; _ } -> Json.int de_bruijn |> tag "var"
   | While { condition; body } ->
     Json.Object [ "condition", expr condition; "body", expr body ]
     |> tag "whileLoop"
@@ -738,19 +733,25 @@ and law
   Json.Object
     [ "flag", law_flag flag
     ; "typeParameterLayouts", array parameter_layout type_parameter_layouts
-    ; "parameters", array type_expr parameters
-    ; "preconditions", array law_clause preconditions
-    ; "conclusion", law_clause conclusion
+    ; "parameters", array law_parameter parameters
+    ; "preconditions", array equality preconditions
+    ; "conclusion", equality conclusion
     ]
 
-and law_clause ({ type_of_lhs_and_rhs; lhs; rhs } : Model.Type.law_clause)
+and law_parameter ({ ident; syntactic_type } : Model.Type.law_parameter)
     : Json.t =
   Json.Object
-    [ "typeOfLhsAndRhs", type_expr type_of_lhs_and_rhs
+    [ "ident", ident_and_name ident
+    ; "syntacticType", type_expr syntactic_type
+    ]
+
+and equality ({ syntactic_type; lhs; rhs } : Model.Type.equality) : Json.t =
+  Json.Object
+    [ "syntacticType", type_expr syntactic_type
     ; "lhs", expr lhs
     ; "rhs", expr rhs
     ]
-  |> tag "comparesEqual"
+  |> tag "equal"
 
 and module_item_absent_at_runtime
     : Model.Type.module_item_absent_at_runtime -> Json.t = function
@@ -800,10 +801,10 @@ and type_expr : Model.Type.t -> Json.t = function
 let intf = module_type
 
 let precondition : Model.Focus.precondition -> Json.t = function
-  | Bind { ident; semantic_type; definition } ->
+  | Bind { ident; syntactic_type; definition } ->
     Json.Object
       [ "ident", ident_and_name ident
-      ; "semanticType", type_expr semantic_type
+      ; "syntacticType", type_expr syntactic_type
       ; "definition", expr definition
       ]
     |> tag "bind"
@@ -813,9 +814,7 @@ let precondition : Model.Focus.precondition -> Json.t = function
       ; "scrutinee", expr scrutinee
       ]
     |> tag "didn'tMatch"
-  | Evaluated_to { expr = e; value = v } ->
-    Json.Object [ "expr", expr e; "value", value v ]
-    |> tag "evaluatedTo"
+  | Equal e -> equality e
   | Matched { pattern = p; scrutinee } ->
     Json.Object
       [ "pattern", pattern p
@@ -824,19 +823,13 @@ let precondition : Model.Focus.precondition -> Json.t = function
     |> tag "match"
 
 let obligation : Model.Focus.obligation -> Json.t = function
-  | Semantic_type_obligation { expr = e; semantic_type } ->
-    Json.Object [ "expr", expr e; "semanticType", type_expr semantic_type ]
+  | Semantic_type_obligation { expr = e; syntactic_type } ->
+    Json.Object [ "expr", expr e; "syntacticType", type_expr syntactic_type ]
     |> tag "semanticTypeObligation"
-  | Equal { semantic_type; lhs; rhs } ->
-    Json.Object
-      [ "semanticType", type_expr semantic_type
-      ; "lhs", expr lhs
-      ; "rhs", expr rhs
-      ]
-    |> tag "equal"
+  | Equal e -> equality e
 
-let focus f ({ parent; item } : 'a Model.Focus.t) : Json.t =
-  Json.Object [ "parent", option string parent; "item", f item ]
+let focus f ({ precondition; item } : 'a Model.Focus.t) : Json.t =
+  Json.Object [ "precondition", option string precondition; "item", f item ]
 
 let foci ({ preconditions; obligations } : Model.Focus.collected) : Json.t =
   let table f items =
@@ -848,6 +841,6 @@ let foci ({ preconditions; obligations } : Model.Focus.collected) : Json.t =
     |> fun obj -> Json.Object obj
   in
   Json.Object
-    [ "preconditionsByName", table precondition preconditions
-    ; "obligations", table obligation obligations
+    [ "obligations", table obligation obligations
+    ; "preconditionsByName", table precondition preconditions
     ]

@@ -156,7 +156,8 @@ let rec shallow_name_of_expr : Model.Expr.t -> string = function
     "field_" ^ Int.to_string index ^ "_of_" ^ shallow_name_of_expr within
   | For _ -> "for_loop"
   | Function _ -> "function"
-  | In_context { ident } | Law { ident; _ } -> Ident.name ident
+  | In_context { ident } | Law { ident; _ } | Var { ident; _ } ->
+    Ident.name ident
   | Let_binding { bound = { binder; value }; body }
   | Mutable_let { bound = { binder; value }; body } ->
     let value = shallow_name_of_expr value in
@@ -168,9 +169,7 @@ let rec shallow_name_of_expr : Model.Expr.t -> string = function
     in
     before_body ^ body
   | Let_rec _ -> "let_rec"
-  | Mutable_var { de_bruijn }
-  | Var { de_bruijn } ->
-    "de_bruijn_" ^ Int.to_string de_bruijn
+  | Mutable_var { de_bruijn } -> "de_bruijn_" ^ Int.to_string de_bruijn
   | Predef_exception { name } -> name
   | Primitive p -> shallow_name_of_primitive p
   | Prove_me_safe { expr; _ } -> shallow_name_of_expr expr
@@ -193,8 +192,8 @@ let shallow_name_of_precondition : Model.Focus.precondition -> string = function
   | Bind { ident; _ } -> Ident.name ident
   | Matched { pattern; scrutinee } ->
     shallow_name_of_expr scrutinee ^ "_matched_" ^ shallow_name_of_pattern pattern
-  | Evaluated_to { expr; value } ->
-    shallow_name_of_expr expr ^ "_eq_" ^ shallow_name_of_value value
+  | Equal { lhs; rhs; _ } ->
+    shallow_name_of_expr lhs ^ "_eq_" ^ shallow_name_of_expr rhs
   | Didn't_match { pattern; scrutinee } ->
     shallow_name_of_expr scrutinee ^ "_didn't_match_" ^ shallow_name_of_pattern pattern
 
@@ -213,15 +212,13 @@ let dedup_name_and_add
   in
   try_add name 2
 
-type context =
-  { parent : string Lazy.t option
-  ; variables_in_scope : Ident.t list
-  }
+type context = string Lazy.t option
 
-let name_free_variables
-    ~(context : context)
-    (expr : Model.Expr.t)
-    : Model.Expr.t =
+let map_equality f ({ lhs; rhs; syntactic_type } : Model.Type.equality)
+    : Model.Type.equality =
+  { lhs = f lhs; rhs = f rhs; syntactic_type }
+
+let name_free_variables (expr : Model.Expr.t) : Model.Expr.t =
   let rec name_free_variables_at_depth
       (depth : int)
       (expr : Model.Expr.t)
@@ -229,9 +226,9 @@ let name_free_variables
     let under_binder = name_free_variables_at_depth (depth + 1) in
     let here = name_free_variables_at_depth depth in
     match expr with
-    | Var { de_bruijn } when de_bruijn >= depth ->
-      let ident = List.nth context.variables_in_scope (de_bruijn - depth) in
-      In_context { ident }
+    | Var { de_bruijn; ident } when de_bruijn >= depth -> In_context { ident }
+    | Mutable_var { de_bruijn } when de_bruijn >= depth ->
+      raise (Error.Message "focusing through a mutable variable")
     | Apply { func; arg } -> Apply { func = here func; arg = here arg }
     | Assign a -> Assign { a with value = here a.value }
     | Field f -> Field { f with within = here f.within }
@@ -243,12 +240,10 @@ let name_free_variables
         ; body = under_binder f.body
         }
     | Function f -> Function { f with body = under_binder f.body }
-    | Law { decl; ident } ->
-      let inside =
-        name_free_variables_at_depth (depth + List.length decl.parameters)
-      in
-      let clause (c : Model.Type.law_clause) =
-        { c with lhs = inside c.lhs; rhs = inside c.rhs }
+    | Law { decl; ident; body } ->
+      let clause =
+        map_equality
+          (name_free_variables_at_depth (depth + List.length decl.parameters))
       in
       let decl =
         { decl with
@@ -256,7 +251,7 @@ let name_free_variables
         ; conclusion = clause decl.conclusion
         }
       in
-      Law { decl; ident }
+      Law { decl; ident; body = here body }
     | Let_binding { bound; body } ->
       Let_binding
         { bound = { bound with value = here bound.value }
@@ -337,59 +332,69 @@ let name_free_variables
     | Primitive _
     | Stuck
     | Value _
+    | Mutable_var _
     | Var _
       -> expr
-    | Mutable_var _ -> raise (Error.Message "focusing through a mutable variable")
   in
-  match context.variables_in_scope with
-  | [] -> expr
-  | _ :: _ -> name_free_variables_at_depth 0 expr
+  name_free_variables_at_depth 0 expr
+
+let name_free_variables_in_precondition
+    : Model.Focus.precondition -> Model.Focus.precondition = function
+  | Bind b -> Bind { b with definition = name_free_variables b.definition }
+  | Didn't_match d ->
+    Didn't_match { d with scrutinee = name_free_variables d.scrutinee }
+  | Equal e -> Equal (map_equality name_free_variables e)
+  | Matched m -> Matched { m with scrutinee = name_free_variables m.scrutinee }
+
+let name_free_variables_in_obligation
+    : Model.Focus.obligation -> Model.Focus.obligation = function
+  | Equal e -> Equal (map_equality name_free_variables e)
+  | Semantic_type_obligation { expr; syntactic_type } ->
+    Semantic_type_obligation { expr = name_free_variables expr; syntactic_type }
 
 let walk
-    ({ expression; signature; dependencies } : To_model.implementation)
+    ({ expr; signature; dependencies } : To_model.implementation)
     : Model.Focus.collected =
   let all_live_preconditions_by_name = Misc.Stdlib.String.Tbl.create 0 in
   let all_obligations = Misc.Stdlib.String.Tbl.create 0 in
   let add_obligation
       ~(context : context)
       (name : string)
-      (expr : Model.Expr.t)
-      (semantic_type : Model.Type.t)
-      : string =
-    let parent = Option.map Lazy.force context.parent in
-    let item = Model.Focus.Semantic_type_obligation { expr; semantic_type } in
-    dedup_name_and_add name Model.Focus.{ parent; item } all_obligations
+      (item : Model.Focus.obligation)
+      : unit =
+    let precondition = Option.map Lazy.force context in
+    let item = name_free_variables_in_obligation item in
+    dedup_name_and_add name Model.Focus.{ precondition; item } all_obligations
+    |> ignore
   in
   let extend_context
       ~(context : context)
-      (precondition : unit -> Model.Focus.precondition)
+      (make_precondition : unit -> Model.Focus.precondition)
       : context =
     let name = lazy (
-      let parent = Option.map Lazy.force context.parent in
-      let item = precondition () in
+      let precondition = Option.map Lazy.force context in
+      let item = make_precondition () |> name_free_variables_in_precondition in
       dedup_name_and_add
         (shallow_name_of_precondition item)
-        Model.Focus.{ parent; item }
+        Model.Focus.{ precondition; item }
         all_live_preconditions_by_name)
     in
-    { context with parent = Some name }
+    Some name
   in
-  let bind
+  let bind_variable
       ~(context : context)
-      ({ ident; type_or_unknown; _ } : Model.Expr.binder)
+      ~ident
+      ~type_or_unknown
       definition
       : context =
-    let extended =
-      extend_context ~context (fun () ->
-        match type_or_unknown with
-        | Some semantic_type ->
-          let definition = name_free_variables ~context definition in
-          Bind { ident; semantic_type; definition }
-        | None ->
-          raise
-            (Error.Message ("Missing type for binding " ^ Ident.name ident)))
-    in
-    { extended with variables_in_scope = ident :: context.variables_in_scope }
+    extend_context ~context (fun () ->
+      match type_or_unknown with
+      | Some syntactic_type -> Bind { ident; syntactic_type; definition }
+      | None ->
+        raise (Error.Message ("Missing type for binding " ^ Ident.name ident)))
+  in
+  let bind ({ ident; type_or_unknown; _ } : Model.Expr.binder) =
+    bind_variable ~ident ~type_or_unknown
   in
   let context =
     List.fold_right
@@ -397,11 +402,12 @@ let walk
          extend_context ~context (fun () ->
            Bind
              { ident
-             ; semantic_type = First_class_module { signature = Signature signature }
+             ; syntactic_type =
+                 First_class_module { signature = Signature signature }
              ; definition = Arbitrary
              }))
       dependencies
-      { parent = None; variables_in_scope = [] }
+      None
   in
   let rec visit_expr
       ~(context : context)
@@ -413,14 +419,38 @@ let walk
     | Field { within; _ } -> visit_expr ~context within
     | Function { parameter; body } ->
       visit_expr ~context:(bind ~context parameter Arbitrary) body
+    | Law
+        { decl =
+            { flag
+            ; type_parameter_layouts
+            ; parameters
+            ; preconditions
+            ; conclusion
+            }
+        ; ident
+        ; body
+        } ->
+      begin match flag with
+      | Testable -> ()
+      | Provable ->
+        visit_law
+          ~ident
+          ~context
+          ~type_parameter_layouts
+          ~parameters
+          ~preconditions
+          ~conclusion
+      end;
+      List.iter (visit_clause ~context) preconditions;
+      visit_clause ~context conclusion;
+      visit_expr ~context body
     | Let_binding { bound = { binder; value }; body } ->
       visit_expr ~context value;
       visit_expr ~context:(bind ~context binder value) body
-    | Prove_me_safe { expr; semantic_type } ->
-      let expr = name_free_variables ~context expr in
+    | Prove_me_safe { expr; syntactic_type } ->
       let name = shallow_name_of_expr expr in
-      add_obligation ~context name expr semantic_type
-      |> ignore
+      Semantic_type_obligation { expr; syntactic_type }
+      |> add_obligation ~context name
     | Switch
         { scrutinee
         ; cases
@@ -458,25 +488,58 @@ let walk
     | { pattern; body_if_matched } :: subsequent_cases ->
       visit_expr
         ~context:(
-          extend_context
-            ~context
-            (fun () -> Matched { scrutinee; pattern }))
+          extend_context ~context (fun () -> Matched { scrutinee; pattern }))
         body_if_matched;
       visit_cases_and_accumulate_what_didn't_match
         ~scrutinee
         ~context:(
-          extend_context
-            ~context
-            (fun () -> Didn't_match { scrutinee; pattern }))
+          extend_context ~context (fun () -> Didn't_match { scrutinee; pattern }))
         subsequent_cases
     end
+  and visit_law
+      ~(ident : Ident.t)
+      ~(context : context)
+      ~(type_parameter_layouts : Model.Layout.parameter list)
+      ~(parameters : Model.Type.law_parameter list)
+      ~(preconditions : Model.Type.equality list)
+      ~(conclusion : Model.Type.equality)
+      : unit =
+    let name = Ident.name ident in
+    if not (List.is_empty type_parameter_layouts)
+    then
+      raise
+        (Error.Message ("Cannot yet focus within polymorphic law " ^ name));
+    let context =
+      List.fold_left
+        (fun context ({ ident; syntactic_type } : Model.Type.law_parameter) ->
+           bind_variable
+             ~context
+             ~ident
+             ~type_or_unknown:(Some syntactic_type)
+             Arbitrary)
+        context parameters
+    in
+    let assume context clause =
+      extend_context ~context (fun () -> Equal clause)
+    in
+    let context = List.fold_left assume context preconditions in
+    add_obligation ~context name (Equal conclusion)
+  and visit_clause
+      ~(context : context)
+      ({ lhs; rhs; _ } : Model.Type.equality)
+      : unit =
+    visit_expr ~context lhs;
+    visit_expr ~context rhs
   in
   if !its_all_one_big_unsafe_operation
   then
-    First_class_module { signature = Signature signature }
-    |> add_obligation ~context "full" expression
-    |> ignore
-  else visit_expr ~context expression;
+    Semantic_type_obligation
+      { expr
+      ; syntactic_type =
+          First_class_module { signature = Signature signature }
+      }
+    |> add_obligation ~context "full"
+  else visit_expr ~context expr;
   { preconditions = all_live_preconditions_by_name
   ; obligations = all_obligations
   }

@@ -295,7 +295,7 @@ let variable
     (ident : Ident.t)
     : Model.Expr.t =
   match List.find_index (Ident.same ident) context.variables with
-  | Some de_bruijn -> Var { de_bruijn }
+  | Some de_bruijn -> Var { de_bruijn; ident }
   | None -> if_not_found ident
 
 let nullability : Lambda.nullable -> Model.Layout.nullability = function
@@ -498,6 +498,10 @@ let variant_definition
         })
   | _ -> None
 
+type law_source =
+  | Implementation of Typedtree.law_declaration
+  | Signature of Types.law_declaration
+
 let rec lambda (context : context)
     : Lambda.lambda -> Model.Expr.t =
   begin function
@@ -539,13 +543,15 @@ let rec lambda (context : context)
       Lswitch (cond, cases, Debuginfo.Scoped_location.Loc_unknown, layout)
     in
     lambda context equivalent_switch_statement
-  | Llaw ident ->
+  | Llaw (ident, body) ->
     begin match
       Scraped_types.find_law
         context.type_context.scraped_types
         ident
     with
-    | Some ldecl -> Law { decl = law context ldecl; ident }
+    | Some decl ->
+      let decl = law context (Implementation decl) in
+      Law { decl; ident; body = lambda context body }
     | None -> raise (Error.Message ("missing law: " ^ Ident.name ident))
     end
   | Llet (_, layout, ident, uid, bound, body) ->
@@ -597,7 +603,7 @@ let rec lambda (context : context)
   | Lsafe (Proven ty, body) ->
     Prove_me_safe
       { expr = lambda context body
-      ; semantic_type =
+      ; syntactic_type =
           Ctype.free_variables ty
           |> poly ~type_context:context.type_context ty
       }
@@ -1355,7 +1361,7 @@ and signature_item_absent_at_runtime
           type_context.modules
           { variables = []; labels = []; type_context }
       in
-      Law (law fields_of_enclosing_modules decl)
+      Law (law fields_of_enclosing_modules (Signature decl))
     end
   | Sig_type (ident, decl, _, _) -> Type (type_decl ~type_context ident decl)
   | Sig_modtype _
@@ -1391,9 +1397,13 @@ and signature_item_present_at_runtime
 
 and law
     (context : context)
-    ({ law_flag; law_params; law_assumptions; law_conclusion; _ }
-     : Types.law_declaration)
+    (source : law_source)
     : Model.Type.law_decl =
+  let { Types.law_flag; law_params; _ } =
+    match source with
+    | Implementation decl -> decl.law_law
+    | Signature decl -> decl
+  in
   let law_param_ids, law_param_types = List.split law_params in
   let context = bind_variables law_param_ids context in
   let type_context =
@@ -1401,11 +1411,28 @@ and law
       type_variables = Ctype.free_variables_list law_param_types
     }
   in
-  let clause condition : Model.Type.law_clause =
-    { type_of_lhs_and_rhs = type_expr ~type_context Predef.type_bool
-    ; lhs = spec_expr ~env:type_context.env context condition
-    ; rhs = lambda context (Lambda.of_bool true)
-    }
+  let clauses translate assumptions conclusion =
+    let clause condition : Model.Type.equality =
+      { lhs = translate condition
+      ; rhs = lambda context (Lambda.of_bool true)
+      ; syntactic_type = type_expr ~type_context Predef.type_bool
+      }
+    in
+    List.map clause assumptions, clause conclusion
+  in
+  let preconditions, conclusion =
+    match source with
+    | Implementation decl ->
+      let translate condition =
+        Translspec.typedtree condition
+        |> Translcore.transl_exp ~scopes:Debuginfo.Scoped_location.empty_scopes
+             Lambda.layout_bool
+        |> lambda context
+      in
+      clauses translate decl.law_assumptions decl.law_conclusion
+    | Signature decl ->
+      clauses (spec_expr ~env:type_context.env context)
+        decl.law_assumptions decl.law_conclusion
   in
   { flag = law_flag
   ; type_parameter_layouts =
@@ -1413,9 +1440,12 @@ and law
         (layout_of_type_parameter ~env:type_context.env)
         type_context.type_variables
   ; parameters =
-      List.map (type_expr ~type_context) law_param_types
-  ; preconditions = List.map clause law_assumptions
-  ; conclusion = clause law_conclusion
+      List.map
+        (fun (ident, ty) ->
+           Model.Type.{ ident; syntactic_type = type_expr ~type_context ty })
+        law_params
+  ; preconditions
+  ; conclusion
   }
 
 and binder_type (context : context) ident uid : Model.Type.t option =
@@ -1436,7 +1466,7 @@ let type_context scraped_types : Type_context.t =
   }
 
 type implementation =
-  { expression : Model.Expr.t
+  { expr : Model.Expr.t
   ; signature : Model.Type.signature
   ; dependencies : (Ident.t * Model.Type.signature) list
   }
@@ -1444,7 +1474,7 @@ type implementation =
 let implementation ~scraped_types ~dependencies tlambda : implementation =
   let type_context = type_context scraped_types in
   let items = Scraped_types.signature scraped_types in
-  let expression =
+  let expr =
     let type_context =
       { type_context with modules = [ Module_indices.of_signature items ] }
     in
@@ -1455,4 +1485,4 @@ let implementation ~scraped_types ~dependencies tlambda : implementation =
       (fun (ident, items) -> ident, signature ~type_context items)
       dependencies
   in
-  { expression; signature = signature ~type_context items; dependencies }
+  { expr; signature = signature ~type_context items; dependencies }

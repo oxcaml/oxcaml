@@ -1,0 +1,83 @@
+{
+  "obligations": {
+    "x_is_42": {
+      "precondition": "b_eq_imm_1",
+      "item": {
+        "equal": {
+          "syntacticType": {
+            "constr": {"constructor": {"predef": "bool"}, "args": []}
+          },
+          "lhs": {
+            "apply": {
+              "func": {
+                "apply": {
+                  "func": {"primitive": "physicalEquality"},
+                  "arg": {"inContext": {"name": "x", "uniqueName": "x_7"}}
+                }
+              },
+              "arg": {"val": {"immediate": {"bitsAboveLsb": 42}}}
+            }
+          },
+          "rhs": {"val": {"immediate": {"bitsAboveLsb": 1}}}
+        }
+      }
+    }
+  },
+  "preconditionsByName": {
+    "b": {
+      "precondition": "x",
+      "item": {
+        "bind": {
+          "ident": {"name": "b", "uniqueName": "b_8"},
+          "syntacticType": {
+            "constr": {"constructor": {"predef": "bool"}, "args": []}
+          },
+          "definition": "arbitrary"
+        }
+      }
+    },
+    "b_eq_imm_1": {
+      "precondition": "physically_equal_of_x_of_imm_42_didn't_match_imm_0",
+      "item": {
+        "equal": {
+          "syntacticType": {
+            "constr": {"constructor": {"predef": "bool"}, "args": []}
+          },
+          "lhs": {"inContext": {"name": "b", "uniqueName": "b_8"}},
+          "rhs": {"val": {"immediate": {"bitsAboveLsb": 1}}}
+        }
+      }
+    },
+    "physically_equal_of_x_of_imm_42_didn't_match_imm_0": {
+      "precondition": "b",
+      "item": {
+        "didn'tMatch": {
+          "pattern": {"immediate": {"bitsAboveLsb": 0}},
+          "scrutinee": {
+            "apply": {
+              "func": {
+                "apply": {
+                  "func": {"primitive": "physicalEquality"},
+                  "arg": {"inContext": {"name": "x", "uniqueName": "x_7"}}
+                }
+              },
+              "arg": {"val": {"immediate": {"bitsAboveLsb": 42}}}
+            }
+          }
+        }
+      }
+    },
+    "x": {
+      "precondition": null,
+      "item": {
+        "bind": {
+          "ident": {"name": "x", "uniqueName": "x_7"},
+          "syntacticType": {
+            "constr": {"constructor": {"predef": "int"}, "args": []}
+          },
+          "definition": "arbitrary"
+        }
+      }
+    }
+  }
+}

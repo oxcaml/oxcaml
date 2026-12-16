@@ -1,5 +1,5 @@
 type implementation =
-  { expression : Model.Expr.t
+  { expr : Model.Expr.t
   ; signature : Model.Type.signature
   ; dependencies : (Ident.t * Model.Type.signature) list
   }

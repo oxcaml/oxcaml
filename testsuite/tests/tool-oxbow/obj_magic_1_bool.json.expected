@@ -1,21 +1,7 @@
 {
-  "preconditionsByName": {
-    "one": {
-      "parent": null,
-      "item": {
-        "bind": {
-          "ident": {"name": "one", "uniqueName": "one_5"},
-          "semanticType": {
-            "constr": {"constructor": {"predef": "int"}, "args": []}
-          },
-          "definition": {"val": {"immediate": {"bitsAboveLsb": 1}}}
-        }
-      }
-    }
-  },
   "obligations": {
     "obj_magic_of_one": {
-      "parent": "one",
+      "precondition": "one",
       "item": {
         "semanticTypeObligation": {
           "expr": {
@@ -24,9 +10,23 @@
               "arg": {"inContext": {"name": "one", "uniqueName": "one_5"}}
             }
           },
-          "semanticType": {
+          "syntacticType": {
             "constr": {"constructor": {"predef": "bool"}, "args": []}
           }
+        }
+      }
+    }
+  },
+  "preconditionsByName": {
+    "one": {
+      "precondition": null,
+      "item": {
+        "bind": {
+          "ident": {"name": "one", "uniqueName": "one_5"},
+          "syntacticType": {
+            "constr": {"constructor": {"predef": "int"}, "args": []}
+          },
+          "definition": {"val": {"immediate": {"bitsAboveLsb": 1}}}
         }
       }
     }

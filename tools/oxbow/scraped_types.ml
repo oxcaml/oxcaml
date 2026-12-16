@@ -1,7 +1,7 @@
 type t =
   { idents : Types.type_expr Ident.Tbl.t
   ; uids : Types.type_expr Shape.Uid.Tbl.t
-  ; laws : Types.law_declaration Ident.Tbl.t
+  ; laws : Typedtree.law_declaration Ident.Tbl.t
   ; env : Env.t
   ; signature : Types.signature
   }
@@ -125,7 +125,7 @@ let scrape_law_declaration
     (iter : Tast_iterator.iterator)
     (ldecl : Typedtree.law_declaration)
     : unit =
-  Ident.Tbl.replace t.laws ldecl.law_id ldecl.law_law;
+  Ident.Tbl.replace t.laws ldecl.law_id ldecl;
   List.iter
     (fun ({ lp_id; lp_type = { ctyp_type; _ }; _ } : Typedtree.law_param) ->
        add_ident t lp_id ctyp_type)
