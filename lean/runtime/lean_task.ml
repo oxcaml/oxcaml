@@ -171,7 +171,8 @@ type scheduler =
 let max_workers =
   match Option.bind (Sys.getenv_opt "LEAN_NUM_THREADS") int_of_string_opt with
   | Some n -> max 0 n
-  | None -> max 1 (Domain.recommended_domain_count () - 1)
+  | None ->
+    max 1 ((Domain.recommended_domain_count [@alert "-use_multicore"]) () - 1)
 
 (** OxCaml allows 128 domains by default. This leaves some for tasks with a
     domain of their own. *)
@@ -562,7 +563,7 @@ and enqueue item ~first =
   | `Nothing -> ()
 
 and spawn_worker () =
-  match (Domain.Safe.spawn [@alert "-do_not_spawn_domains"]) worker with
+  match (Domain.Safe.spawn [@alert "-use_multicore"]) worker with
   | (_ : unit Domain.t) -> ()
   | exception Failure _ ->
     (* There are no more domains to be had. If there are none at all, whatever
@@ -590,7 +591,7 @@ and start_dedicated (cell : cell) =
     run cell;
     finish ()
   in
-  match (Domain.Safe.spawn [@alert "-do_not_spawn_domains"]) body with
+  match (Domain.Safe.spawn [@alert "-use_multicore"]) body with
   | (_ : unit Domain.t) -> ()
   | exception Failure _ ->
     (* Without a domain for it, the task goes first in the pool. *)
