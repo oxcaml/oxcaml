@@ -276,22 +276,26 @@ let compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file =
     with_required_units (initialised_imports unit) (fun () ->
         implementation ~source_file:(dir / (unit ^ ".lcnf")) ~output_prefix)
   in
-  List.iter
-    (fun unit ->
-      let output_prefix = dir / unit in
-      if not (Sys.file_exists (output_prefix ^ obj_ext)) then
-        compile_unit ~output_prefix unit)
-    library_units;
+  let compiled = ref false in
+  let compile_if_missing unit =
+    let output_prefix = dir / unit in
+    if not (Sys.file_exists (output_prefix ^ obj_ext)) then (
+      compile_unit ~output_prefix unit;
+      compiled := true)
+  in
+  List.iter compile_if_missing library_units;
   let all_library_units, changed = record_library_units ~dir library_units in
+  let archived_units = archive_order ~dir all_library_units in
+  (* The archive also holds the units that other programs needed: their
+     object files may have been removed since. *)
+  List.iter compile_if_missing archived_units;
   let archive = dir / ("lean_lib" ^ lib_ext) in
-  if changed || not (Sys.file_exists archive) then (
+  if changed || !compiled || not (Sys.file_exists archive) then (
     (* The archiver finds its inputs through the load path, which has not been
        set up if nothing was compiled above. *)
     Compmisc.init_path ();
     create_archive
-      (List.map
-         (fun unit -> (dir / unit) ^ obj_ext)
-         (archive_order ~dir all_library_units))
+      (List.map (fun unit -> (dir / unit) ^ obj_ext) archived_units)
       archive);
   let output_prefix = Compenv.output_prefix (root / (unit ^ ".lean")) in
   compile_unit ~output_prefix unit;
