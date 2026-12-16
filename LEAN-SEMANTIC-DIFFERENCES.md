@@ -42,7 +42,12 @@ What is not supported at all (the elaborator, C code written against
   2^63 - 1 is a block here and a scalar in Lean, and an `Int` beyond 32
   bits is a scalar here and a block in Lean. Arithmetic is the same;
   `isScalar` and identity on such values are not.
-- **`ShareCommon.shareCommon'`** returns its argument unshared.
+- **`ShareCommon.shareCommon`** keeps a constructor or an array whose
+  subterms need no sharing as the object it is; Lean always makes a new
+  one. It shares equal strings whatever their capacities; Lean only shares
+  those of the same capacity. A value with one field that holds an
+  unfinished task is kept as it is and not looked into, as a promise is,
+  which looks the same here.
 - **Budgeted equality on `Expr`.** `eqvBudgeted` and `equalBudgeted` cache
   subterms by depth where Lean uses the reference count, so they can
   return `undef` where Lean gives a verdict, or the reverse.

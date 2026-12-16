@@ -30,3 +30,9 @@
     says what could not be copied (a reference, an external object, a thunk or a
     task that has no value yet). *)
 val copy : Obj.t -> (Obj.t, string) result
+
+(** Lean's [ShareCommon.shareCommon]: the value, with every two equal
+    constructors, arrays, strings or numbers within it made the same block.
+    Closures, thunks, tasks, references and external objects are kept as they
+    are and not looked into. *)
+val share_common : Obj.t -> Obj.t

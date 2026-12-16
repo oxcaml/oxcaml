@@ -1903,9 +1903,8 @@ let lean_io_process_spawn (a : spawn_args) =
     ~env:(lean_array_to_list a.env) ~inherit_env:(tag a.inherit_env <> 0)
     ~setsid:(tag a.setsid <> 0)
 
-(* Sharing common subterms changes nothing that Lean code can observe
-   except through [ptrEq], so the value is returned as it is. *)
-let[@inline] lean_sharecommon_quick (a : 'a) = a
+let lean_sharecommon_quick (a : 'a) : 'a =
+  Obj.obj (Lean_copy.share_common (Obj.repr a))
 
 let[@inline] lean_void_mk (_ : 'a) = ()
 

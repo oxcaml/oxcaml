@@ -607,6 +607,153 @@ type chain =
   | End
   | Link of int * string * chain
 
+(* Sharing of common subterms: the result is equal to the value, equal
+   subterms of it are one block, and what Lean does not look into is kept. *)
+
+let share (x : 'a) : 'a = R.lean_sharecommon_quick x
+
+let unshared s = Sys.opaque_identity (String.concat "" [s; ""])
+
+let check_share () =
+  check (share 5 = 5) "sharing a scalar";
+  let s = unshared "abc" in
+  check (share s == s) "a string alone is not kept";
+  let a, b = share (unshared "abc", unshared "abc") in
+  check (a == b && String.equal a "abc") "equal strings are not shared";
+  let a, b = share (unshared "abc", unshared "abd") in
+  check (a != b && String.equal b "abd") "different strings are shared";
+  let boxed n = Sys.opaque_identity (Int64.add n 0L) in
+  let a, b, c = share (boxed 77L, boxed 77L, boxed 78L) in
+  check (a == b && a != c && Int64.equal c 78L) "boxed numbers";
+  let a, b = share (boxed 0L, boxed Int64.min_int) in
+  check (a != b && Int64.equal b Int64.min_int) "the top bit of a number";
+  let narrow n = Sys.opaque_identity (Int32.add n 0l) in
+  let a, b, c = share (narrow 7l, narrow 7l, narrow (-7l)) in
+  check (a == b && a != c && Int32.equal c (-7l)) "boxed 32-bit numbers";
+  let float x = Sys.opaque_identity (x +. 0.) in
+  (* The compiler may box a float again where it is used as one. *)
+  let floats =
+    Obj.repr (share (float 2.5, float 2.5, float 0., -.float 0.))
+  in
+  let field = Obj.field floats in
+  check
+    (field 0 == field 1
+    && field 2 != field 3
+    && same_float (Obj.obj (field 3)) (-0.))
+    "floats";
+  (* A number of 64 bits and a float with the same bits stay apart. *)
+  let pair = Obj.repr (share (boxed (Int64.bits_of_float 2.5), float 2.5)) in
+  check (Obj.field pair 0 != Obj.field pair 1) "a number shared with a float";
+  let a, b, c = share (two_to 100, two_to 100, two_to 101) in
+  check (a == b && a != c) "big numbers";
+  check (to_bool (R.lean_nat_dec_eq c (two_to 101))) "a big number changed";
+  let record n = { text = unshared "t"; number = n; list = [unshared "t"] } in
+  let five = R.unbox_int64 5L and six = R.unbox_int64 6L in
+  let a, b, c = share (record five, record five, record six) in
+  check (a == b && a != c) "mixed blocks";
+  check
+    (a.text == List.hd a.list
+    && a.text == c.text
+    && Int64.equal (R.box_int64 c.number) 6L)
+    "the fields of mixed blocks";
+  (* Constructors with the same fields and different tags. *)
+  let a, b = share (Either.Left (unshared "e"), Either.Right (unshared "e")) in
+  check
+    (Obj.repr a != Obj.repr b
+    && Either.fold ~left:Fun.id ~right:Fun.id a
+       == Either.fold ~left:Fun.id ~right:Fun.id b)
+    "constructors";
+  (* Long lists: linear, and not by recursion. *)
+  let long () = List.init 500_000 (fun i -> i land 3, unshared "long") in
+  let pair = long (), long () in
+  let start = Sys.time () in
+  let a, b = share pair in
+  check (Sys.time () -. start < 20.) "sharing long lists is slow";
+  check (a == b && a = fst pair) "long lists";
+  check (snd (List.hd a) == snd (List.nth a 499_999)) "sharing in a list";
+  check (List.nth a 3 == List.nth a 7) "equal elements of a list";
+  (* A value that is shared already is kept, and so is its result. *)
+  check (share a == a) "a shared value is not kept";
+  let dag = List.init 40 (fun _ -> a) in
+  let start = Sys.time () in
+  check (List.hd (fst (share (dag, dag))) == a) "a value used many times";
+  check (Sys.time () -. start < 20.) "sharing is not linear";
+  (* Arrays. *)
+  let array () = R.lean_array_mk [unshared "x"; unshared "x"; unshared "y"] in
+  let a, b, c = share (array (), array (), R.lean_array_mk [unshared "x"]) in
+  check (a == b && a != c) "arrays";
+  (match R.lean_array_to_list a, R.lean_array_to_list c with
+  | [x; x'; "y"], [x''] when x == x' && x == x'' -> ()
+  | _ -> fail "the elements of arrays");
+  let pushed = R.lean_array_push a "z" in
+  check
+    (List.length (R.lean_array_to_list b) = 3
+    && List.length (R.lean_array_to_list pushed) = 4)
+    "updating a shared array";
+  (* An array that was updated, and so is not a root. *)
+  let old = R.lean_array_mk [unshared "o"; unshared "p"] in
+  let updated = R.lean_array_push old (unshared "o") in
+  let old', updated' = share (old, updated) in
+  (match R.lean_array_to_list old', R.lean_array_to_list updated' with
+  | [o; "p"], [o'; "p"; o''] when o == o' && o == o'' -> ()
+  | _ -> fail "an array that was updated");
+  let empty () = R.lean_array_mk [] in
+  let a, b = share (empty (), empty ()) in
+  check (a == b && R.lean_array_to_list a = []) "empty arrays";
+  let bytes s = R.lean_string_to_utf8 (unshared s) in
+  let a, b, c, d = share (bytes "by", bytes "by", bytes "bz", unshared "by") in
+  check (a == b && a != c && Obj.repr a != Obj.repr d) "byte arrays";
+  check (to_bool (R.lean_sarray_dec_eq c (bytes "bz"))) "a byte array";
+  let longer = R.lean_byte_array_push (bytes "b") (R.untag (Char.code 'y')) in
+  let a, b = share (longer, bytes "by") in
+  check (a == b) "byte arrays of different capacities";
+  let floats l =
+    R.lean_float_array_mk (Lean_array.of_list (List.map Obj.repr l))
+  in
+  let a, b, c = share (floats [1.5; 0.], floats [1.5; 0.], floats [1.5; -0.]) in
+  check (a == b && a != c) "float arrays";
+  (* What is kept: closures, thunks, tasks, references, external objects. *)
+  let captured = unshared "env" in
+  let f = Sys.opaque_identity (fun () -> captured, unshared "env") in
+  let g = Sys.opaque_identity (fun () -> captured, unshared "env") in
+  let f', g', s' = share (f, g, unshared "env") in
+  check (f' == f && g' == g && s' != captured) "closures";
+  let thunk () = R.lean_thunk_pure (unshared "th") in
+  let pair = thunk (), thunk () in
+  let a, b = share pair in
+  check (a == fst pair && b == snd pair) "thunks";
+  let task () = R.lean_task_pure (unshared "ta") in
+  let pair = task (), task () in
+  let a, b = share pair in
+  check (a == fst pair && b == snd pair) "tasks";
+  let reference () = R.lean_st_mk_ref (Obj.repr (unshared "r", unshared "r")) in
+  let pair = reference (), reference () in
+  let a, b = share pair in
+  check (a == fst pair && b == snd pair) "references";
+  let x, y = Obj.obj (R.lean_st_ref_get a) in
+  check (x != y && String.equal x y) "the value of a reference was shared";
+  let promise = R.lean_io_promise_new () in
+  (* The compiler would use the promise for [Some task]. *)
+  let task = Sys.opaque_identity (Lean_task.promise_result promise) in
+  let a, b, c = share (promise, Some task, Some task) in
+  check (a == promise && Obj.repr a != Obj.repr b) "a promise";
+  (match b, c with
+  | Some b, Some c when b == task && c == task -> ()
+  | _ -> fail "values that look like promises");
+  R.lean_io_promise_resolve (unshared "kept") promise;
+  (* An object of the runtime that has no mark stays the object it is. *)
+  let handle = Sys.opaque_identity (Some stdout, None, true) in
+  let handle' = Sys.opaque_identity (Some stderr, None, true) in
+  let a, b = share (handle, handle') in
+  check (a == handle && b == handle') "external objects";
+  let _, _, wrapped = share (unshared "w", unshared "w", (handle, [stderr])) in
+  check (fst wrapped == handle) "a nested external object";
+  (* The result survives the collector. *)
+  let pair = long (), long () in
+  let a, b = share pair in
+  Gc.compact ();
+  check (a == b && a = fst pair) "long lists, after a collection"
+
 let[@inline never] chain length =
   let labels =
     Array.init 100 (fun i -> Sys.opaque_identity (string_of_int i))
@@ -690,3 +837,4 @@ let () =
   check_copy ();
   check_identity ();
   check_frequent_compaction ()
+  check_share ();
