@@ -28,7 +28,7 @@
 import Lean.Expr
 
 /-! Budgeted equality of expressions: what metadata costs, syntax above
-all. -/
+all, and budgets beyond the range of a signed machine word. -/
 
 open Lean
 
@@ -90,3 +90,10 @@ def main : IO Unit := do
     let decided ← bs.mapM fun (_, b) =>
       return showLBool (← (wrap a).eqvBudgeted (wrap b) 100000)
     IO.println s!"{what}: {decided}"
+  -- Big budgets.
+  let (_, a) := as[2]!
+  let (_, b) := bs[2]!
+  for budget in [2 ^ 31, 2 ^ 62 - 1, 2 ^ 62, 2 ^ 63 - 1, 2 ^ 63, 2 ^ 63 + 1,
+      2 ^ 64 - 1] do
+    IO.println s!"budget {budget}: \
+      {showLBool (← (wrap a).eqvBudgeted (wrap b) (USize.ofNat budget))}"

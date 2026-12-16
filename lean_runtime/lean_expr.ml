@@ -1151,13 +1151,15 @@ let lean_expr_equal a b = untag (Bool.to_int (exprs_eq ~binders:true a b))
 
 (* [LBool]: false, true or undefined. *)
 let budgeted ~binders a b budget =
-  let remaining = Nativeint.to_int (box_nativeint budget) in
-  let budget =
-    { remaining = (if remaining < 0 then max_int else remaining);
-      exhausted = false;
-      limited = true
-    }
+  (* A [USize] beyond the largest [int] is as good as that. *)
+  let budget = box_nativeint budget in
+  let remaining =
+    if Nativeint.compare budget 0n < 0
+       || Nativeint.compare budget (Nativeint.of_int max_int) > 0
+    then max_int
+    else Nativeint.to_int budget
   in
+  let budget = { remaining; exhausted = false; limited = true } in
   if exprs_eq ~budget ~binders a b
   then untag 1
   else if budget.exhausted

@@ -238,7 +238,7 @@ let check_order () =
         all)
     orders
 
-(* Budgeted equality: what syntax costs. *)
+(* Budgeted equality: what syntax costs, and budgets beyond [max_int]. *)
 
 let budgeted a b budget =
   R.tag (E.lean_expr_eqv_budgeted a b (R.unbox_nativeint budget))
@@ -252,7 +252,13 @@ let check_budgets () =
      value, two for the atom and 257 for its string. *)
   check (budgeted a b 521n = undefined) "syntax is undercharged";
   check (budgeted a b 522n = lbool_true) "syntax is overcharged";
-  check (budgeted a a 0n = lbool_true) "the same expression costs something"
+  check (budgeted a a 0n = lbool_true) "the same expression costs something";
+  List.iter
+    (fun budget ->
+      check
+        (budgeted a b budget = lbool_true)
+        "a budget of %nu is taken for a small one" budget)
+    [Nativeint.min_int; -1n; Nativeint.of_int max_int; Nativeint.max_int]
 
 (* Raw substrings: positions that are not character boundaries, beyond the end,
    inverted or too big for a word. The expected results are those of Lean's
