@@ -367,8 +367,8 @@ let create t env (program : L.t) ~module_symbol ~return_continuation
         define_module_block t ~module_symbol roots ~hidden ~constant_values
           ~body:(B.apply_cont return_continuation [Simple.symbol module_symbol]))
   in
-  (* This must come after the translation of all code. *)
-  let body = define_strings t ~body in
+  (* These must come after the translation of all code. *)
+  let body = define_erased t ~erased_code ~body:(define_strings t ~body) in
   { body;
     module_block_size = List.length roots + List.length hidden;
     exported_symbols = hidden
