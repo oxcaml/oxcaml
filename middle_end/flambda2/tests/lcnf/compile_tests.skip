@@ -49,7 +49,6 @@ process_child_pid needs reference counts (prints whether a child is exclusive)
 # These import all of Lean, so that most of Lean's library, the elaborator
 # included, would have to be compiled and initialised.
 budgetedCache imports all of Lean
-ctor_many_fields imports all of Lean
 expr imports all of Lean
 exprBudgetedEq imports all of Lean
 large_closure_bug imports all of Lean
@@ -58,6 +57,7 @@ link_lake imports Lake
 
 # The runtime cannot write objects in the format of Lean's .olean files, or
 # read them.
+ctor_many_fields needs compacted regions, which the runtime does not have
 compact_closure needs compacted regions, which the runtime does not have
 compact_closure_cross needs compacted regions, which the runtime does not have
 olean_truncated needs compacted regions, which the runtime does not have
