@@ -593,6 +593,80 @@ let check_copy () =
   check (long = long') "a long list, after a collection";
   check (String.equal (f' 3) "env!") "a closure, after a collection"
 
+(* Identities and copies while the collector compacts as often as it can, at the
+   end of every major collection and so wherever something is allocated: the
+   tables that find objects by their addresses have to keep up, and to stay
+   right when a compaction interrupts them. The collector only compacts by
+   itself when the heap has several chunks, which a program cannot arrange, so
+   an alarm asks for the compactions. *)
+
+type chain =
+  | End
+  | Link of int * string * chain
+
+let[@inline never] chain length =
+  let labels =
+    Array.init 100 (fun i -> Sys.opaque_identity (string_of_int i))
+  in
+  let rec build acc i =
+    if i = length then acc else build (Link (i, labels.(i mod 100), acc)) (i + 1)
+  in
+  build End 0
+
+let rec check_chain_copy source copy labels remaining =
+  match source, copy with
+  | End, End -> check (remaining = 0) "a copied list is short"
+  | Link (i, label, source), Link (j, copied, copy) ->
+    check (i = j && String.equal label copied) "a copied list differs";
+    check (label != copied) "a copied list shares a string with the original";
+    (match labels.(i mod 100) with
+    | None -> labels.(i mod 100) <- Some copied
+    | Some first -> check (first == copied) "a copied list lost its sharing");
+    check_chain_copy source copy labels (remaining - 1)
+  | End, Link _ | Link _, End -> fail "a copied list has another length"
+
+let identities_while_compacting ~count ~rounds =
+  let objects = Array.init count (fun i -> Obj.repr (ref i)) in
+  let addresses = Array.map address objects in
+  for _ = 1 to rounds do
+    Array.iteri
+      (fun i x ->
+        ignore (Sys.opaque_identity (Array.make 8 i));
+        check (address x = addresses.(i)) "an identity changed under compaction")
+      objects
+  done;
+  check_addresses "under compaction" objects addresses
+
+let check_frequent_compaction () =
+  let control = Gc.get () in
+  let compactions () = (Gc.quick_stat ()).compactions in
+  let before = compactions () in
+  let start = Sys.time () in
+  Gc.set
+    { control with
+      minor_heap_size = 4096;
+      space_overhead = 1;
+      max_overhead = 0
+    };
+  let alarm = Gc.create_alarm Gc.compact in
+  identities_while_compacting ~count:50_000 ~rounds:5;
+  let source = chain 50_000 in
+  check_chain_copy source
+    (copy_exn "a long list" source)
+    (Array.make 100 None) 50_000;
+  (* Without the index of addresses, as when other domains make the collector
+     compact faster than the index can follow. *)
+  let patience = !Lean_identity.patience in
+  Lean_identity.patience := 0;
+  identities_while_compacting ~count:1000 ~rounds:3;
+  let source = chain 1000 in
+  check_chain_copy source (copy_exn "a list" source) (Array.make 100 None) 1000;
+  Lean_identity.patience := patience;
+  Gc.delete_alarm alarm;
+  Gc.set control;
+  check (compactions () - before >= 50) "the collector compacted too little";
+  check (Sys.time () -. start < 20.) "compactions made identities slow"
+
 (* Nothing says that an object is referred to from one place only. *)
 let check_exclusive () =
   check (to_bool (R.lean_is_exclusive_obj 5)) "a scalar is not exclusive";
@@ -607,4 +681,5 @@ let () =
   check_budgets ();
   check_substrings ();
   check_copy ();
-  check_identity ()
+  check_identity ();
+  check_frequent_compaction ()

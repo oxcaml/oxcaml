@@ -37,18 +37,29 @@
     a number that is not an address, which a table remembers for as long as the
     object lives.
 
-    The table finds objects by their addresses, which are good for a while:
-    those of the major heap until the next compaction, those of the minor heap
-    until the next minor collection. A compaction begins by emptying the minor
-    heaps, so a block that is still in the minor heap shows that nothing has
-    moved since it was allocated; the addresses are brought up to date
-    ([settle]) once it is found to have left.
+    The table numbers its entries, and has an index that finds an entry by the
+    address of its object. Addresses are good for a while: those of the major
+    heap until the next compaction, those of the minor heap until the next minor
+    collection. A compaction begins by emptying the minor heaps, so a block that
+    is still in the minor heap shows that nothing has moved since it was
+    allocated; the index is brought up to date ([settle]) once it is found to
+    have left.
 
-    The cost: the first request for an object allocates an entry and a weak
-    pointer, and later ones look the address up in a hash table, under a lock;
-    after a minor collection the next request moves the entries of the objects
-    that left the minor heap, and after a compaction it files every entry again.
-    Entries of dead objects are removed as the table grows. *)
+    A collection can happen wherever something is allocated and, when another
+    domain asks for it, in any loop. So what the index says counts only as
+    follows: an entry that it gives is compared with the object itself, and an
+    object is only taken to have no entry if nothing has moved since the index
+    was last right. Bringing the index up to date allocates nothing, so that it
+    does not bring the next compaction about however often the collector
+    compacts; and if other domains make the collector compact faster than the
+    index can follow, the entries are looked through one by one instead, which
+    needs no address.
+
+    The cost: an entry takes four words. The first request for an object appends
+    an entry, and later ones look the address up in the index, under a lock;
+    after a minor collection the next request indexes the entries added since
+    the last one, and after a compaction it indexes every entry again. Entries
+    of dead objects are removed as the table grows. *)
 
 external pointer_as_int : Obj.t -> int = "%identity"
 
@@ -59,165 +70,332 @@ let[@inline] address_bits x = Sys.opaque_identity (pointer_as_int x) lor 1
 
 external is_old : Obj.t -> bool = "caml_obj_is_shared" [@@noalloc]
 
-type entry =
-  { weak : Obj.t Weak.t;
-    id : int
-  }
-
-let[@inline] object_of entry = Weak.get entry.weak 0
-
-let next_id = Atomic.make 1
-
-let fresh_entry x =
-  let weak = Weak.create 1 in
-  Weak.set weak 0 (Some x);
-  { weak; id = Atomic.fetch_and_add next_id 1 }
-
-(* Everything below is only used with the lock held. *)
-
-let lock = Mutex.create ()
-
-(** The numbered objects that are not in a minor heap, by address. An entry
-    whose object has died may share its address with a later object: entries are
-    checked against the object, and replaced. *)
-let old : (int, entry) Hashtbl.t = Hashtbl.create 64
-
-(** The numbered objects of the minor heaps of all the domains, by address. A
-    minor collection empties the minor heap of every domain at once, so one
-    table does for all of them, and every domain gives an object the same
-    number. *)
-let young : (int, entry) Hashtbl.t = Hashtbl.create 64
-
 let fresh_canary () = Obj.repr (Sys.opaque_identity (ref 0))
-
-(** A block that was in the minor heap when the addresses in the two tables were
-    last known to be right, and stays there until something moves. *)
-let canary = ref (fresh_canary ())
-
-let[@inline] collected () = is_old !canary
 
 let compactions () = (Gc.quick_stat ()).compactions
 
-(** How many compactions there had been when [old] was last filed. *)
-let compactions_seen = ref (compactions ())
+(** The blocks that a table has entries for, by number of entry. Nothing here
+    allocates, except [create]. *)
+module type Keys = sig
+  type t
 
-(** Enters [entry] in [old] under the address of its object, which must not be
-    in a minor heap, if it is alive. *)
-let file entry =
-  match object_of entry with
-  | Some x -> Hashtbl.replace old (address_bits x) entry
-  | None -> ()
+  val create : int -> t
 
-let sweep_at = ref 1024
+  val set : t -> int -> Obj.t -> unit
 
-let sweep () =
-  if Hashtbl.length old > !sweep_at
-  then (
-    Hashtbl.filter_map_inplace
-      (fun _ entry -> if Weak.check entry.weak 0 then Some entry else None)
-      old;
-    sweep_at := (2 * Hashtbl.length old) + 1024)
+  (** Whether the block of an entry is alive; an entry stays alive for as long
+      as something else can reach its block, if not for ever. *)
+  val alive : t -> int -> bool
 
-(** After a minor collection: the objects in [young] that are alive are in the
-    major heap now, and those in [old] have moved if there was a compaction.
-    Should a compaction happen meanwhile, this starts again. *)
-let rec settle () =
-  let count = compactions () in
-  if count <> !compactions_seen
-  then (
-    let entries = Hashtbl.fold (fun _ entry acc -> entry :: acc) old [] in
-    Hashtbl.clear old;
-    List.iter file entries;
-    compactions_seen := count);
-  Hashtbl.iter (fun _ entry -> file entry) young;
-  Hashtbl.reset young;
-  sweep ();
-  let fresh = fresh_canary () in
-  if compactions () <> count then settle () else canary := fresh
+  (** [address_bits] of the block of an entry that is alive. *)
+  val address : t -> int -> int
 
-(** The number of [x], entered in [table] under its address, or [None] if a
-    collection got in the way. An entry found under the address of [x] whose
-    object is [x] is that of [x] whatever happened; a new one is only entered
-    under an address read with no collection since the last [settle]: if there
-    was one, [x] may have moved, with its number in [young] or filed under
-    another address. *)
-let find_or_add table x =
-  let found =
-    match Hashtbl.find_opt table (address_bits x) with
-    | None -> None
-    | Some entry -> (
-      match object_of entry with
-      | Some found when found == x -> Some entry.id
-      | Some _ | None -> None)
-  in
-  match found with
-  | Some _ -> found
-  | None ->
-    let entry = fresh_entry x in
+  (** Whether an entry is that of a block. *)
+  val is : t -> int -> Obj.t -> bool
+
+  val move : t -> src:int -> dst:int -> unit
+
+  (** [copy src dst n] copies the first [n] entries. *)
+  val copy : t -> t -> int -> unit
+
+  (** [forget t first n] empties [n] entries. *)
+  val forget : t -> int -> int -> unit
+
+  (** Whether entries can die. *)
+  val die : bool
+end
+
+(** Keys that the table does not keep alive. *)
+module Weak_keys : Keys = struct
+  type t = Obj.t Weak.t
+
+  (* Reading a weak array through [Weak.get] allocates, so the keys are read
+     where the runtime keeps them (see [CAML_EPHE_FIRST_KEY] in
+     runtime/caml/weak.h), for an address or a comparison only: a key is never
+     held on to. A key that [Weak.check] accepts is a live block. *)
+  let first_key = 2
+
+  let[@inline] key (t : t) e = Obj.field (Obj.repr t) (first_key + e)
+
+  let create n : t = Weak.create n
+
+  let set t e x = Weak.set t e (Some x)
+
+  let alive t e = Weak.check t e
+
+  let[@inline] address t e = address_bits (key t e)
+
+  let[@inline] is t e x = key t e == x && Weak.check t e
+
+  let move t ~src ~dst = Weak.blit t src t dst 1
+
+  let copy src dst n = Weak.blit src 0 dst 0 n
+
+  let forget t first n = Weak.fill t first n None
+
+  let die = true
+
+  let () =
+    let block = fresh_canary () in
+    let t = create 2 in
+    set t 1 block;
+    if not (is t 1 block && not (alive t 0))
+    then failwith "Lean_identity: weak arrays are not laid out as expected"
+end
+
+(** Keys that the table keeps alive. *)
+module Strong_keys : Keys = struct
+  type t = Obj.t array
+
+  let create n : t = Array.make n (Obj.repr 0)
+
+  let set (t : t) e x = t.(e) <- x
+
+  let alive _ _ = true
+
+  let[@inline] address (t : t) e = address_bits t.(e)
+
+  let[@inline] is (t : t) e x = t.(e) == x
+
+  let move (t : t) ~src ~dst = t.(dst) <- t.(src)
+
+  let copy (src : t) (dst : t) n = Array.blit src 0 dst 0 n
+
+  let forget (t : t) first n = Array.fill t first n (Obj.repr 0)
+
+  let die = false
+end
+
+(** Tables from blocks to values, for one domain at a time. *)
+module Table (Keys : Keys) = struct
+  type t =
+    { mutable keys : Keys.t;
+      mutable values : Obj.t array;
+      mutable count : int;
+          (** The entries below [indexed] are in [index], under the addresses
+              that their blocks had when [compactions_seen] was last read, or
+              later. The others are the entries added since [canary] was
+              allocated, whose blocks may be in a minor heap. *)
+      mutable indexed : int;
+          (** Open addressing, at most half full: an entry number plus one, or
+              zero. An entry whose block has died may share its address with a
+              later block. *)
+      mutable index : int array;
+      mutable shift : int;
+          (** The entries that are not in [index], by the address their blocks
+              had when [canary] was last seen in the minor heap. *)
+      recent : (int, int) Hashtbl.t;
+          (** A block that was in the minor heap when the addresses in [index]
+              and [recent] were last known to be right, and stays there until
+              something moves. *)
+      mutable canary : Obj.t;
+      mutable compactions_seen : int;
+      mutable sweep_at : int
+    }
+
+  let no_value = Obj.repr 0
+
+  let initial_bits = 6
+
+  let create () =
+    let capacity = 1 lsl initial_bits in
+    { keys = Keys.create capacity;
+      values = Array.make capacity no_value;
+      count = 0;
+      indexed = 0;
+      index = Array.make (2 * capacity) 0;
+      shift = Sys.int_size - initial_bits - 1;
+      recent = Hashtbl.create 16;
+      canary = fresh_canary ();
+      compactions_seen = compactions ();
+      sweep_at = 1024
+    }
+
+  let[@inline] value t e = t.values.(e)
+
+  (** Whether a block may have moved since the addresses were last right. *)
+  let[@inline] moved t = is_old t.canary
+
+  let[@inline] slot t address =
+    ((address lsr 3) * 0x9E3779B97F4A7C1) lsr t.shift
+
+  let[@inline] next_slot t i = (i + 1) land (Array.length t.index - 1)
+
+  (** Enters an entry in [index] under the address its block has now. *)
+  let file t e =
+    if Keys.alive t.keys e
+    then (
+      let i = ref (slot t (Keys.address t.keys e)) in
+      while t.index.(!i) <> 0 do
+        i := next_slot t !i
+      done;
+      t.index.(!i) <- e + 1)
+
+  let clear_index t =
+    Array.fill t.index 0 (Array.length t.index) 0;
+    t.indexed <- 0
+
+  (** Makes room for one more entry. *)
+  let reserve t =
+    let capacity = Array.length t.values in
+    if t.count = capacity
+    then (
+      let keys = Keys.create (2 * capacity) in
+      let values = Array.make (2 * capacity) no_value in
+      let index = Array.make (4 * capacity) 0 in
+      Keys.copy t.keys keys t.count;
+      Array.blit t.values 0 values 0 t.count;
+      t.keys <- keys;
+      t.values <- values;
+      t.index <- index;
+      t.shift <- t.shift - 1;
+      for e = 0 to t.indexed - 1 do
+        file t e
+      done)
+
+  (** Removes the entries of dead blocks, which leaves nothing in the index.
+      Only when no entry is in [recent]. *)
+  let sweep t =
+    let kept = ref 0 in
+    for e = 0 to t.count - 1 do
+      if Keys.alive t.keys e
+      then (
+        if !kept < e
+        then (
+          Keys.move t.keys ~src:e ~dst:!kept;
+          t.values.(!kept) <- t.values.(e));
+        incr kept)
+    done;
+    Keys.forget t.keys !kept (t.count - !kept);
+    Array.fill t.values !kept (t.count - !kept) no_value;
+    t.count <- !kept;
+    clear_index t
+
+  (** After a collection: the blocks of the entries that are not in the index
+      have left the minor heaps, and those of the others have moved if there was
+      a compaction. Nothing is allocated once the number of compactions is
+      known, so only a collection that another domain asks for can leave [moved]
+      true again. *)
+  let settle t =
+    Hashtbl.reset t.recent;
+    if Keys.die && t.count > t.sweep_at
+    then (
+      sweep t;
+      t.sweep_at <- (2 * t.count) + 1024);
+    t.canary <- fresh_canary ();
+    let compactions = compactions () in
+    if compactions <> t.compactions_seen
+    then (
+      clear_index t;
+      t.compactions_seen <- compactions);
+    while t.indexed < t.count do
+      file t t.indexed;
+      t.indexed <- t.indexed + 1
+    done
+
+  (** The entry of [x] according to the index, or a negative number. *)
+  let probe t x =
     let address = address_bits x in
-    if collected ()
-    then None
-    else (
-      Hashtbl.replace table address entry;
-      Some entry.id)
+    let i = ref (slot t address) in
+    let found = ref (-1) in
+    while !found < 0 && t.index.(!i) <> 0 do
+      let e = t.index.(!i) - 1 in
+      if Keys.is t.keys e x then found := e else i := next_slot t !i
+    done;
+    if !found >= 0 || t.indexed = t.count
+    then !found
+    else
+      match Hashtbl.find t.recent address with
+      | e -> if Keys.is t.keys e x then e else -1
+      | exception Not_found -> -1
+
+  (** The entry of [x], or a negative number, whatever moves meanwhile. *)
+  let scan t x =
+    let found = ref (-1) in
+    let e = ref 0 in
+    while !found < 0 && !e < t.count do
+      if Keys.is t.keys !e x then found := !e else incr e
+    done;
+    !found
+
+  let absent = -1
+
+  let absent_unsettled = -2
+
+  (** The entry of [x], or else [absent] if nothing has moved since the index
+      was last right, and [absent_unsettled] otherwise. The index is given up on
+      after [patience] attempts that a collection disturbed. *)
+  let rec locate t x patience =
+    if moved t
+    then
+      if patience <= 0
+      then
+        let e = scan t x in
+        if e >= 0 then e else absent_unsettled
+      else (
+        settle t;
+        locate t x (patience - 1))
+    else
+      let e = probe t x in
+      if e >= 0 || not (moved t) then e else locate t x (patience - 1)
+
+  (** Adds an entry for [x], which has none, after [reserve] and [locate t x] =
+      [where]. Whatever moves meanwhile, the entry is indexed in the next
+      [settle], when its block must have left the minor heap. *)
+  let add t x value where =
+    let e = t.count in
+    Keys.set t.keys e x;
+    t.values.(e) <- value;
+    t.count <- e + 1;
+    if where = absent
+    then Hashtbl.replace t.recent (address_bits x) e
+    else if not (is_old x)
+    then Gc.minor ()
+end
+
+(** How many times a request brings the index up to date before it looks through
+    the entries instead. Tests set it to zero. *)
+let patience = ref 3
+
+module Weak_table = Table (Weak_keys)
+
+let table = Weak_table.create ()
+
+let lock = Mutex.create ()
+
+let next_id = ref 1
 
 let locked_id x =
-  if collected () then settle ();
-  find_or_add (if is_old x then old else young) x
+  Weak_table.reserve table;
+  let e = Weak_table.locate table x !patience in
+  if e >= 0
+  then (Obj.obj (Weak_table.value table e) : int)
+  else
+    let id = !next_id in
+    next_id := id + 1;
+    Weak_table.add table x (Obj.repr id) e;
+    id
 
 (** A number that identifies the block [x] for as long as it lives, the same in
     every domain. *)
-let rec id (x : Obj.t) : int =
-  match Mutex.protect lock (fun () -> locked_id x) with
-  | Some id -> id
-  | None -> id x
+let id (x : Obj.t) : int = Mutex.protect lock (fun () -> locked_id x)
 
 (** A table from blocks to values, for one traversal by one domain. It holds on
-    to its keys, and finds them by address in the same way as above; a key costs
-    it a few words, and no weak pointer. *)
+    to its keys, and finds them by address in the same way as above. *)
 module Map = struct
-  type 'a t =
-    { old : (int, Obj.t * 'a) Hashtbl.t;
-      young : (int, Obj.t * 'a) Hashtbl.t;
-      mutable canary : Obj.t;
-      mutable compactions_seen : int
-    }
+  module Strong_table = Table (Strong_keys)
 
-  let create () =
-    { old = Hashtbl.create 64;
-      young = Hashtbl.create 64;
-      canary = fresh_canary ();
-      compactions_seen = compactions ()
-    }
+  type 'a t = Strong_table.t
 
-  let file t ((key, _) as binding) =
-    Hashtbl.replace t.old (address_bits key) binding
+  let create () : 'a t = Strong_table.create ()
 
-  let rec settle t =
-    let count = compactions () in
-    if count <> t.compactions_seen
-    then (
-      let bindings = Hashtbl.fold (fun _ b acc -> b :: acc) t.old [] in
-      Hashtbl.clear t.old;
-      List.iter (file t) bindings;
-      t.compactions_seen <- count);
-    Hashtbl.iter (fun _ binding -> file t binding) t.young;
-    Hashtbl.reset t.young;
-    let fresh = fresh_canary () in
-    if compactions () <> count then settle t else t.canary <- fresh
+  let find (t : 'a t) key : 'a option =
+    let e = Strong_table.locate t key !patience in
+    if e >= 0 then Some (Obj.obj (Strong_table.value t e)) else None
 
-  let find t key =
-    if is_old t.canary then settle t;
-    let table = if is_old key then t.old else t.young in
-    match Hashtbl.find_opt table (address_bits key) with
-    | Some (found, value) when found == key -> Some value
-    | Some _ | None -> None
-
-  (** Adds a key that is not in the table. Should a collection move the key
-      while it is being entered, the next [settle] files it again. *)
-  let add t key value =
-    let binding = key, value in
-    if is_old t.canary then settle t;
-    let table = if is_old key then t.old else t.young in
-    Hashtbl.replace table (address_bits key) binding
+  (** Adds a key that is not in the table. *)
+  let add (t : 'a t) key (value : 'a) =
+    Strong_table.reserve t;
+    let e = Strong_table.locate t key !patience in
+    if e < 0 then Strong_table.add t key (Obj.repr value) e
 end
