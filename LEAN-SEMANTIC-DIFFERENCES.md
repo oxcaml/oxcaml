@@ -1,0 +1,121 @@
+# Where Lean code compiled by OxCaml behaves differently
+
+Lean code compiled by `ocamlopt` should behave as it does when compiled by
+Lean itself. This file lists the places where it does not, and cannot for
+now. Most follow from one fact: Lean values are ordinary OxCaml blocks,
+managed by OxCaml's garbage collector, with no reference counts. Within
+each section the most important differences come first.
+
+What is not supported at all (the elaborator, C code written against
+`lean.h`, and so on) is listed in `LEAN-USER-GUIDE.md`, not here.
+
+## No reference counts
+
+- **Handles.** A file handle is closed when it is collected, not at its
+  last use. Writes are flushed at once.
+- **Dropped tasks.** A task that nothing refers to still runs. Lean
+  discards it if it is queued and asks it to cancel if it is running.
+- **Dropped promises.** A promise that is dropped unresolved resolves to
+  `none` once a collection finds it unreachable and a domain next waits;
+  in Lean, at the drop. For a dedicated task waiting on one, the collection
+  is only triggered once the main domain sleeps or the program ends.
+- **A child's standard input.** A dropped pipe to a child is closed when
+  some domain next waits for a child or reads from one, so the child sees
+  end of input then, not at the drop.
+- **In-place updates.** An array update is in place when the old version is
+  not used again, whoever else holds it; Lean decides by the reference
+  count. The results are the same. Whether two values are physically the
+  same object after an update is not. Strings are never updated in place.
+- **Exclusivity.** `isExclusiveUnsafe` is false for every object; Lean
+  answers whether the reference count is one. `dbgTraceIfShared` never
+  prints. The `LEAN_ABORT_ON_NONLINEAR` checks do not exist.
+- **`Runtime.forget`, `hold` and `releaseFreeMemory`** do nothing.
+  `markMultiThreaded` and `markPersistent` both mark the value as shared.
+
+## Object identity
+
+- **Addresses.** `ptrAddrUnsafe` returns eight times a counter given to the
+  object when first asked: stable for the object's life and never reused,
+  but not an address and unrelated to allocation order. Hashes made from it
+  differ numerically from Lean's.
+- **Scalars.** OxCaml integers have 63 bits, so a `Nat` from 2^62 to
+  2^63 - 1 is a block here and a scalar in Lean, and an `Int` beyond 32
+  bits is a scalar here and a block in Lean. Arithmetic is the same;
+  `isScalar` and identity on such values are not.
+- **`ShareCommon.shareCommon'`** returns its argument unshared.
+- **Budgeted equality on `Expr`.** `eqvBudgeted` and `equalBudgeted` cache
+  subterms by depth where Lean uses the reference count, so they can
+  return `undef` where Lean gives a verdict, or the reverse.
+
+## Compilation
+
+- **Initialisation order.** Modules are initialised in link order, as
+  OxCaml units are: Lean's library modules first, in a fixed order that
+  depends only on which are present and on their dependencies, then your
+  modules in command-line order. A module always comes after the modules
+  it imports. Lean initialises each module's imports in the order written,
+  so two modules of which neither imports the other may be initialised in
+  the opposite order here. This shows when both register something in a
+  shared table whose order can be observed.
+- **Which modules are initialised.** Only modules that are referred to, or
+  that have `initialize` declarations, are linked.
+- **`@[export]`.** A function exported under a C name is found only in the
+  module that names it or in its imports. Lean's linker finds it anywhere.
+- **A failing initialiser** raises an OxCaml `Failure`.
+- **Erased values.** An erased value is a function that returns itself
+  when applied; in Lean it is the boxed number zero, and applying it
+  returns it. OxCaml callers pass `()`.
+- **Closed terms.** Lean computes a constant subterm once, at
+  initialisation. Here it is computed at each use. Only cost differs.
+- **Object layout.** Block tags number the constructors that have fields
+  only, as OxCaml's do, and scalar fields are laid out as OxCaml lays them
+  out. Only foreign code can tell.
+
+## Tasks
+
+- **Scheduling.** Tasks run on a pool of domains. With `-lean-task-fibers`,
+  the default, each runs in a fiber, and one that waits gives its domain
+  to another task. Without it a waiting task keeps its domain and the pool
+  grows, up to 96 workers. Lean grows its pool without that bound.
+- **Stack size.** A fiber's stack is fixed when the program starts, at one
+  million words (8 MiB, the usual size of the main stack) unless
+  `-ocamlrunparam` or `OCAMLRUNPARAM` sets `Xfiber_stack_size`. If the main
+  stack is larger than that, tasks do not run in fibers.
+- **Redirected standard streams** belong to the task and move with it; a
+  new task starts with none. In Lean they belong to the thread.
+- **`IO.getTID`** is the process identifier plus the domain's number, and
+  can change across a wait when tasks run in fibers.
+- **End of program.** A worker asleep on something that can no longer
+  happen is abandoned.
+- **`LEAN_NUM_THREADS=0`** runs each task where it is started; waiting for
+  something unresolved is then an error.
+
+## Input, output and the system
+
+- **Child processes.** A child's exit status is collected by `wait` or
+  `tryWait`, so a child nobody waits for stays a zombie. Lean's event loop
+  collects it.
+- **Panics.** A panic prints its message without a backtrace.
+- **Heartbeats.** `IO.getNumHeartbeats` counts the words the domain has
+  allocated since the number was last set, by any task. Lean counts
+  allocations, per thread.
+- **Version.** The Lean version and Git hash are those of the toolchain
+  named in `lean/tools/lean-toolchain`, whatever toolchain is in use.
+  `Lean.Internal.isStage0` and `hasLLVMBackend` are false.
+
+## `Runtime.deepCopy`
+
+- A task that ended with an exception is refused as unfinished.
+- An OxCaml custom block other than a boxed number is refused as an
+  external object.
+- Mutable OxCaml data captured by an OxCaml closure is copied as it is.
+- A value with one field that holds an unfinished task is refused with the
+  message for promises, which look the same here.
+
+## Where Lean's runtime is wrong and this one is not
+
+- **`Float.scaleB` and `Float32.scaleB`** with an exponent beyond 32 bits
+  follow IEEE 754. Lean returns `+0` for every such negative exponent, even
+  for NaN and infinities, and loses the sign of zero.
+- **`Expr.lt` and `Expr.quickLt`** order integers and syntax in metadata.
+  Lean leaves them unordered, so its order is not total.
