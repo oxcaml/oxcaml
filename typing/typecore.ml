@@ -269,7 +269,6 @@ type error =
   | Effect_pattern_below_toplevel
   | Deref_pattern_bad_position
   | Deref_pattern_bad_argument
-  | Slice_pattern_rest
   | Record_pattern_on_slice
   | Invalid_continuation_pattern
   | Inlined_record_escape
@@ -4700,7 +4699,7 @@ and type_pat_aux
         pat_unique_barrier = Unique_barrier.not_computed () }
   | Ppat_slice (mut, selements) ->
       begin match selements with
-      | Pslice_open _ -> Error.log_and_raise loc !!penv Slice_pattern_rest
+      | Pslice_open _ -> Language_extension.assert_enabled ~loc Slice_rest ()
       | Pslice_closed _ -> ()
       end;
       let ty_arg, arg_sort = solve_Ppat_slice loc penv mut expected_ty in
@@ -14699,9 +14698,6 @@ let report_error ~loc env =
       Location.errorf ~loc
         "@[Dereference patterns must bind a variable,@ as in %a.@]"
         Style.inline_code "deref_ x"
-  | Slice_pattern_rest ->
-      Location.errorf ~loc
-        "@[Rests in slice patterns are not supported yet.@]"
   | Record_pattern_on_slice ->
       Location.errorf ~loc
         "@[Slices cannot be matched with record patterns.@ \
