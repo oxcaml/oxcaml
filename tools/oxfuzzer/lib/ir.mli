@@ -465,6 +465,7 @@ module Statement : sig
           init : Expr.t;
           bound : Expr.t;
           stride : int;
+          for_loop : bool;
           body : t
         }
     | Raise of Expr.raise
