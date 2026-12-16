@@ -17,3 +17,36 @@ type ('a : any) t :
   value_or_null & bits64 mod forkable unyielding many stateless immutable
   with 'a
   = 'a ptr_imm
+
+val of_idx
+  : ('a : value) ('b : any).
+  'a -> ('a, 'b) idx_imm -> 'b t
+[@@zero_alloc]
+val of_idx_local
+  : ('a : value) ('b : any).
+  'a @ local -> ('a, 'b) idx_imm -> 'b t @ local
+[@@zero_alloc]
+val of_idx_read
+  : ('a : value) ('b : any).
+  'a @ read -> ('a, 'b) idx_imm -> 'b t @ read
+[@@zero_alloc]
+val of_idx_read_local
+  : ('a : value) ('b : any).
+  'a @ local read -> ('a, 'b) idx_imm -> 'b t @ local read
+[@@zero_alloc]
+val of_idx_write
+  : ('a : value) ('b : any).
+  'a @ write -> ('a, 'b) idx_imm -> 'b t @ write
+[@@zero_alloc]
+val of_idx_write_local
+  : ('a : value) ('b : any).
+  'a @ local write -> ('a, 'b) idx_imm -> 'b t @ local write
+[@@zero_alloc]
+val of_idx_immutable
+  : ('a : value) ('b : any).
+  'a @ immutable -> ('a, 'b) idx_imm -> 'b t @ immutable
+[@@zero_alloc]
+val of_idx_immutable_local
+  : ('a : value) ('b : any).
+  'a @ local immutable -> ('a, 'b) idx_imm -> 'b t @ local immutable
+[@@zero_alloc]

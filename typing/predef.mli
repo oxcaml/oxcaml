@@ -58,6 +58,8 @@ type abstract_non_value_type_constr = [
   | `Ptr_imm
   | `Addr
   | `Addr_imm
+  | `Slice
+  | `Slice_imm
   | `Int8x16
   | `Int16x8
   | `Int32x4
@@ -148,6 +150,8 @@ val type_ptr : type_expr -> type_expr
 val type_ptr_imm : type_expr -> type_expr
 val type_addr : type_expr -> type_expr
 val type_addr_imm : type_expr -> type_expr
+val type_slice : type_expr -> type_expr
+val type_slice_imm : type_expr -> type_expr
 
 val type_int8x16: type_expr
 val type_int16x8: type_expr
@@ -248,6 +252,8 @@ val path_ptr: Path.t
 val path_ptr_imm: Path.t
 val path_addr: Path.t
 val path_addr_imm: Path.t
+val path_slice: Path.t
+val path_slice_imm: Path.t
 
 val path_int8x16: Path.t
 val path_int16x8: Path.t
@@ -316,6 +322,8 @@ val ident_ptr : Ident.t
 val ident_ptr_imm : Ident.t
 val ident_addr : Ident.t
 val ident_addr_imm : Ident.t
+val ident_slice : Ident.t
+val ident_slice_imm : Ident.t
 
 (* The jkind used for optional function argument types *)
 val optional_argument_jkind : jkind_lr
