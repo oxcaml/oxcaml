@@ -209,24 +209,26 @@ let share t =
 (** [index] must be less than the size. *)
 let[@inline] get t index = field (buffer t) index
 
-(** Makes room in the log for [count] more entries, if it may have them. *)
+(** Makes room in the log for [count] more entries, which it may have. *)
 let[@inline never] extend log ~size ~count =
-  let limit = limit ~size in
   let length = log.length in
-  length + count <= limit
-  &&
-  let entries = new_block (2 * min limit (max 8 (2 * (length + count)))) in
+  let entries =
+    new_block (2 * min (limit ~size) (max 8 (2 * (length + count))))
+  in
   Array.blit (slots log.entries) 0 (slots entries) 0 (2 * length);
-  log.entries <- entries;
-  true
+  log.entries <- entries
 
 (** Whether an update of [t] that records [count] entries may happen in its
-    buffer. *)
+    buffer; the log has room for them then. The array may have become smaller
+    since the log was made, so the limit is that of its size now. *)
 let[@inline] in_place t ~count =
   let log = t.log in
+  let length = t.position + count in
   may_update t
-  && (2 * (t.position + count) <= Obj.size log.entries
-     || extend log ~size:t.size ~count)
+  && length <= limit ~size:t.size
+  &&
+  (if 2 * length > Obj.size log.entries then extend log ~size:t.size ~count;
+   true)
 
 (** A new log for an update of [t] that cannot happen in its buffer: the array
     is not the one that may update it, or the log or the buffer is full. The

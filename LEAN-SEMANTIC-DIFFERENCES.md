@@ -26,6 +26,11 @@ What is not supported at all (the elaborator, C code written against
   not used again, whoever else holds it; Lean decides by the reference
   count. The results are the same. Whether two values are physically the
   same object after an update is not. Strings are never updated in place.
+- **Replaced elements.** An array keeps the elements that its last updates
+  replaced or popped, in case an older version is used again: at most as
+  many as it has elements, and 16 more. They are released as it is updated
+  further, when it is shared with other tasks, or with the array. Lean
+  releases an element when it is replaced.
 - **Exclusivity.** `isExclusiveUnsafe` is false for every object; Lean
   answers whether the reference count is one. `dbgTraceIfShared` never
   prints. The `LEAN_ABORT_ON_NONLINEAR` checks do not exist.
