@@ -171,3 +171,53 @@ let rec id (x : Obj.t) : int =
   match Mutex.protect lock (fun () -> locked_id x) with
   | Some id -> id
   | None -> id x
+
+(** A table from blocks to values, for one traversal by one domain. It holds on
+    to its keys, and finds them by address in the same way as above; a key costs
+    it a few words, and no weak pointer. *)
+module Map = struct
+  type 'a t =
+    { old : (int, Obj.t * 'a) Hashtbl.t;
+      young : (int, Obj.t * 'a) Hashtbl.t;
+      mutable canary : Obj.t;
+      mutable compactions_seen : int
+    }
+
+  let create () =
+    { old = Hashtbl.create 64;
+      young = Hashtbl.create 64;
+      canary = fresh_canary ();
+      compactions_seen = compactions ()
+    }
+
+  let file t ((key, _) as binding) =
+    Hashtbl.replace t.old (address_bits key) binding
+
+  let rec settle t =
+    let count = compactions () in
+    if count <> t.compactions_seen
+    then (
+      let bindings = Hashtbl.fold (fun _ b acc -> b :: acc) t.old [] in
+      Hashtbl.clear t.old;
+      List.iter (file t) bindings;
+      t.compactions_seen <- count);
+    Hashtbl.iter (fun _ binding -> file t binding) t.young;
+    Hashtbl.reset t.young;
+    let fresh = fresh_canary () in
+    if compactions () <> count then settle t else t.canary <- fresh
+
+  let find t key =
+    if is_old t.canary then settle t;
+    let table = if is_old key then t.old else t.young in
+    match Hashtbl.find_opt table (address_bits key) with
+    | Some (found, value) when found == key -> Some value
+    | Some _ | None -> None
+
+  (** Adds a key that is not in the table. Should a collection move the key
+      while it is being entered, the next [settle] files it again. *)
+  let add t key value =
+    let binding = key, value in
+    if is_old t.canary then settle t;
+    let table = if is_old key then t.old else t.young in
+    Hashtbl.replace table (address_bits key) binding
+end

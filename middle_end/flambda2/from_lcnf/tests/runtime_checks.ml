@@ -455,9 +455,148 @@ let check_substrings () =
        (R.lean_substring_all (sub e_a (nat 0) (nat 3)) (fun c -> c <> 65)))
     "all"
 
+(* Deep copies: nothing in common with the original, the same sharing, and what
+   cannot be copied refused as Lean refuses it. *)
+
+let copy (x : 'a) : ('a, string) result =
+  match R.lean_runtime_deep_copy x with
+  | Ok copy -> Ok copy
+  | Error (R.User_error message) -> Error message
+  | Error _ -> Error "another error"
+
+let copy_exn what x =
+  match copy x with
+  | Ok copy -> copy
+  | Error message -> fail "%s is not copied: %s" what message
+
+let refused what x message =
+  match copy x with
+  | Ok _ -> fail "%s is copied" what
+  | Error actual -> expect what actual message
+
+let fresh what a b =
+  check (a = b) "the copy of %s differs" what;
+  check (Obj.repr a != Obj.repr b) "the copy of %s is the original" what
+
+type record =
+  { text : string;
+    number : int64_u;
+    list : string list
+  }
+
+let check_copy () =
+  check (copy_exn "a scalar" 5 = 5) "the copy of a scalar";
+  let s = String.concat "" ["a"; "b"; "c"] in
+  fresh "a string" s (copy_exn "a string" s);
+  fresh "the empty string" "" (copy_exn "the empty string" "");
+  fresh "a boxed number" 77L (copy_exn "a boxed number" 77L);
+  fresh "a float" 2.5 (copy_exn "a float" 2.5);
+  let big = two_to 100 in
+  let big' = copy_exn "a big number" big in
+  check (big != big' && to_bool (R.lean_nat_dec_eq big big')) "a big number";
+  let pair = Sys.opaque_identity (s, s) in
+  let first, second = copy_exn "a pair" pair in
+  check (first != s && String.equal first s) "the copy of a field is not fresh";
+  check (first == second) "sharing is not preserved";
+  let record = { text = s; number = R.unbox_int64 5L; list = [s; "x"] } in
+  let record' = copy_exn "a mixed block" record in
+  check
+    (record' != record
+    && String.equal record'.text s
+    && record'.text != s
+    && Int64.equal (R.box_int64 record'.number) 5L
+    && List.hd record'.list == record'.text)
+    "a mixed block";
+  let long = List.init 500_000 (fun i -> i, s) in
+  let long' = copy_exn "a long list" long in
+  check (long = long') "a long list";
+  check
+    (snd (List.hd long') == snd (List.nth long' 499_999))
+    "sharing in a list";
+  let array = R.lean_array_mk [s; s; "y"] in
+  let array' = copy_exn "an array" array in
+  check (array != array') "the copy of an array is the original";
+  (match R.lean_array_to_list array' with
+  | [a; b; "y"] when a == b && a != s && String.equal a s -> ()
+  | _ -> fail "an array");
+  (* Updating the original must not show in the copy, nor the reverse. *)
+  let updated = R.lean_array_push array "z" in
+  check
+    (List.length (R.lean_array_to_list array') = 3)
+    "the copy of an array changed";
+  check (List.length (R.lean_array_to_list updated) = 4) "an array";
+  let bytes = R.lean_string_to_utf8 "bytes" in
+  let bytes' = copy_exn "a byte array" bytes in
+  check
+    (bytes != bytes' && to_bool (R.lean_sarray_dec_eq bytes bytes'))
+    "a byte array";
+  let floats = R.lean_float_array_mk (R.lean_array_mk [1.5; 2.5]) in
+  let floats' = copy_exn "a float array" floats in
+  check
+    (floats != floats'
+    && R.lean_array_to_list (R.lean_float_array_data floats') = [1.5; 2.5])
+    "a float array";
+  (* Closures: the environment is copied, the code is shared. *)
+  let captured = Sys.opaque_identity (String.concat "" ["en"; "v"]) in
+  let rec f x = if x = 0 then captured else g (x - 1)
+  and g x = if x = 0 then captured ^ "!" else f (x - 1) in
+  let f = Sys.opaque_identity f and g = Sys.opaque_identity g in
+  let f', g' = copy_exn "closures" (f, g) in
+  check (f' != f && g' != g) "the copy of a closure is the original";
+  check (String.equal (f' 3) "env!" && String.equal (g' 3) "env") "a closure";
+  check (f' 0 != captured && f' 0 == f' 2) "the environment of a closure";
+  let partial = Sys.opaque_identity (fun a b -> a ^ b) captured in
+  let partial' = copy_exn "a partial application" partial in
+  check (String.equal (partial' "?") "env?") "a partial application";
+  (* Thunks and tasks, once they have their values. *)
+  let thunk = R.lean_mk_thunk (fun () -> s ^ "!") in
+  refused "a thunk that is not evaluated" thunk
+    "only evaluated Thunks can be copied";
+  let value = R.lean_thunk_get_own thunk in
+  let thunk', value' = copy_exn "a thunk" (thunk, value) in
+  check (thunk' != thunk) "the copy of a thunk is the original";
+  check (R.lean_thunk_get_own thunk' == value' && value' != value) "a thunk";
+  let task = R.lean_task_pure s in
+  let task', s' = copy_exn "a task" (task, s) in
+  check (task' != task && R.lean_task_get task' == s' && s' != s) "a task";
+  let promise = R.lean_io_promise_new () in
+  refused "a promise that is not resolved" promise
+    "only resolved Promises can be copied";
+  refused "a task that has not finished"
+    (Lean_task.promise_result promise)
+    "only finished Tasks can be copied";
+  refused "a nested task that has not finished"
+    (s, [Lean_task.promise_result promise])
+    "only finished Tasks can be copied";
+  R.lean_io_promise_resolve s promise;
+  let promise', result' =
+    copy_exn "a promise" (promise, Lean_task.promise_result promise)
+  in
+  check
+    (promise' != promise && Lean_task.promise_result promise' == result')
+    "a promise";
+  (match R.lean_task_get result' with
+  | Some copied when copied != s && String.equal copied s -> ()
+  | Some _ | None -> fail "the value of a promise");
+  (* References and external objects. *)
+  refused "a reference" (R.lean_st_mk_ref (Obj.repr s)) "Refs cannot be copied";
+  refused "a nested reference"
+    (s, [R.lean_st_mk_ref (Obj.repr s)])
+    "Refs cannot be copied";
+  let captured_ref = R.lean_st_mk_ref (Obj.repr s) in
+  refused "a reference in a closure"
+    (fun () -> R.lean_st_ref_get captured_ref)
+    "Refs cannot be copied";
+  refused "a channel" (s, stdout) "external objects cannot be copied";
+  (* A copy survives the collector, and so does the original. *)
+  Gc.compact ();
+  check (long = long') "a long list, after a collection";
+  check (String.equal (f' 3) "env!") "a closure, after a collection"
+
 let () =
   check_scaleb ();
   check_order ();
   check_budgets ();
   check_substrings ();
+  check_copy ();
   check_identity ()

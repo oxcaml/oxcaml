@@ -1666,7 +1666,10 @@ let lean_system_platform_osx () = of_bool is_osx
 
 let lean_system_platform_linux () = of_bool ((not Sys.win32) && not is_osx)
 
-let lean_runtime_deep_copy (a : 'a) : 'a io = Ok a
+let lean_runtime_deep_copy (a : 'a) : 'a io =
+  match Lean_copy.copy (Obj.repr a) with
+  | Ok copy -> Ok (Obj.obj copy)
+  | Error message -> Error (User_error message)
 
 (* The C mathematical functions *)
 

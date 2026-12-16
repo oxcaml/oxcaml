@@ -64,6 +64,7 @@
   lean_ref
   lean_thunk
   lean_task
+  lean_copy
   lean_io
   lean_expr
   lean_runtime
