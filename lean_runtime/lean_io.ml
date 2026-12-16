@@ -489,6 +489,17 @@ let make_handle ?(pipe = false) ~input ~output () =
   Gc.finalise close handle;
   handle
 
+(* The channels of a handle are closed once the handle is collected, so the
+   handle has to be reachable for as long as [f] uses them. *)
+let[@inline] using (handle : handle) f =
+  match f () with
+  | result ->
+    ignore (Sys.opaque_identity handle : handle);
+    result
+  | exception exn ->
+    ignore (Sys.opaque_identity handle : handle);
+    raise exn
+
 let is_out_of_files = function
   | Unix.Unix_error ((EMFILE | ENFILE), _, _) -> true
   | Sys_error message ->
@@ -567,28 +578,30 @@ let input_of handle f : _ io =
   match handle.input with
   | None -> bad_file_descriptor ()
   | Some input ->
-    protect (fun () ->
-        (match handle.output with
-        | Some output when not handle.reading ->
-          Out_channel.flush output;
-          resync_input input (Out_channel.pos output)
-        | _ -> ());
-        handle.reading <- true;
-        let wait = if handle.pipe then wait_for_pipe input else no_wait in
-        f ~wait input)
+    using handle (fun () ->
+        protect (fun () ->
+            (match handle.output with
+            | Some output when not handle.reading ->
+              Out_channel.flush output;
+              resync_input input (Out_channel.pos output)
+            | _ -> ());
+            handle.reading <- true;
+            let wait = if handle.pipe then wait_for_pipe input else no_wait in
+            f ~wait input))
 
 let output_of handle f : _ io =
   match handle.output with
   | None -> bad_file_descriptor ()
   | Some output ->
-    protect (fun () ->
-        (match handle.input with
-        | Some input when handle.reading ->
-          Out_channel.seek output (In_channel.pos input)
-        | _ -> ());
-        handle.reading <- false;
-        f output;
-        Out_channel.flush output)
+    using handle (fun () ->
+        protect (fun () ->
+            (match handle.input with
+            | Some input when handle.reading ->
+              Out_channel.seek output (In_channel.pos input)
+            | _ -> ());
+            handle.reading <- false;
+            f output;
+            Out_channel.flush output))
 
 let position handle =
   match handle.input, handle.output with
@@ -619,28 +632,32 @@ let lean_io_prim_handle_put_str handle string =
   output_of handle (fun output -> Out_channel.output_string output string)
 
 let lean_io_prim_handle_flush handle =
-  protect (fun () -> Option.iter Out_channel.flush handle.output)
+  using handle (fun () ->
+      protect (fun () -> Option.iter Out_channel.flush handle.output))
 
 let lean_io_prim_handle_rewind handle =
-  protect (fun () ->
-      Option.iter (fun output -> Out_channel.seek output 0L) handle.output;
-      Option.iter (fun input -> resync_input input 0L) handle.input;
-      handle.reading <- true)
+  using handle (fun () ->
+      protect (fun () ->
+          Option.iter (fun output -> Out_channel.seek output 0L) handle.output;
+          Option.iter (fun input -> resync_input input 0L) handle.input;
+          handle.reading <- true))
 
 (* [ftruncate] at the current position. *)
 let lean_io_prim_handle_truncate handle =
-  protect (fun () ->
-      Option.iter Out_channel.flush handle.output;
-      let pos = position handle in
-      Unix.LargeFile.ftruncate (descriptor ~output:true handle) pos;
-      Option.iter (fun input -> resync_input input pos) handle.input)
+  using handle (fun () ->
+      protect (fun () ->
+          Option.iter Out_channel.flush handle.output;
+          let pos = position handle in
+          Unix.LargeFile.ftruncate (descriptor ~output:true handle) pos;
+          Option.iter (fun input -> resync_input input pos) handle.input))
 
 let lean_io_prim_handle_is_tty handle =
   let tty =
-    match handle.input, handle.output with
-    | Some input, _ -> In_channel.isatty input
-    | None, Some output -> Out_channel.isatty output
-    | None, None -> false
+    using handle (fun () ->
+        match handle.input, handle.output with
+        | Some input, _ -> In_channel.isatty input
+        | None, Some output -> Out_channel.isatty output
+        | None, None -> false)
   in
   untag (Bool.to_int tty)
 
@@ -650,6 +667,7 @@ let lean_io_prim_handle_is_tty handle =
    and a shared one a handle that can read. The whole file is locked, from
    offset zero. *)
 let lock handle command =
+  using handle @@ fun () ->
   let fd =
     descriptor
       ~output:
