@@ -99,7 +99,9 @@ let constant loc (c : Typedtree.constant) : Spec.constant =
   | Const_int8 _ | Const_int16 _ | Const_int32 _ | Const_int64 _
   | Const_nativeint _ | Const_untagged_int _ | Const_untagged_int8 _
   | Const_untagged_int16 _ | Const_unboxed_int32 _ | Const_unboxed_int64 _
-  | Const_unboxed_nativeint _ ->
+  | Const_unboxed_nativeint _ | Const_untagged_uint8 _ | Const_untagged_uint16 _
+  | Const_unboxed_uint32 _ | Const_unboxed_uint64 _ | Const_unboxed_unativeint _
+    ->
     unsupported loc Non_integer_constants
 
 (* Labels *)
