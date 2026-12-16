@@ -971,10 +971,13 @@ let lean_io_mark_end_initialization () = Atomic.set initializing false
 
 let lean_io_initializing () = untag (Bool.to_int (Atomic.get initializing))
 
-(* There are no heartbeats, which count allocations in Lean. *)
-let lean_io_get_num_heartbeats () = Lean_nat.nat_of_int 0
+(* Heartbeats count allocations in Lean, in each thread. Nothing counts them
+   here: the number is the one that was last set, by any task. *)
+let heartbeats = Atomic.make (Lean_nat.nat_of_int 0)
 
-let lean_io_set_heartbeats (_ : Lean_nat.nat) = ()
+let lean_io_get_num_heartbeats () = Atomic.get heartbeats
+
+let lean_io_set_heartbeats (count : Lean_nat.nat) = Atomic.set heartbeats count
 
 let lean_io_process_get_current_dir () = lean_io_current_dir ()
 
