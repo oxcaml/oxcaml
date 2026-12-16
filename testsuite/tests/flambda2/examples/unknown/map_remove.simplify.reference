@@ -15,7 +15,6 @@ let code inline(never) loopify(never) size(9) newer_version_of(bal_0)
            [ 0
            | 0 of [ 0 | 0 of val * imm tagged * val ] * imm tagged *
                [ 0 | 0 of val * imm tagged * val ] ])
-        my_closure &my_alloc_region my_depth
         : [ 0
           | 0 of [ 0 | 0 of val * imm tagged * val ] * imm tagged *
               [ 0 | 0 of val * imm tagged * val ] ] =
@@ -29,7 +28,6 @@ let code loopify(done) size(26) newer_version_of(min_binding_1)
            [ 0
            | 0 of [ 0 | 0 of val * imm tagged * val ] * imm tagged *
                [ 0 | 0 of val * imm tagged * val ] ])
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   goto `self` (param)
     where rec `self`
@@ -63,7 +61,6 @@ and code rec loopify(never) size(35) newer_version_of(remove_min_binding_2)
            [ 0
            | 0 of [ 0 | 0 of val * imm tagged * val ] * imm tagged *
                [ 0 | 0 of val * imm tagged * val ] ])
-        my_closure &my_alloc_region my_depth
         : [ 0
           | 0 of [ 0 | 0 of val * imm tagged * val ] * imm tagged *
               [ 0 | 0 of val * imm tagged * val ] ] =
@@ -118,7 +115,6 @@ let code loopify(never) size(34) newer_version_of(merge_3)
            [ 0
            | 0 of [ 0 | 0 of val * imm tagged * val ] * imm tagged *
                [ 0 | 0 of val * imm tagged * val ] ])
-        my_closure &my_alloc_region my_depth
         : [ 0
           | 0 of [ 0 | 0 of val * imm tagged * val ] * imm tagged *
               [ 0 | 0 of val * imm tagged * val ] ] =
@@ -169,7 +165,6 @@ let code loopify(never) size(30) newer_version_of(remove_4)
            [ 0
            | 0 of [ 0 | 0 of val * imm tagged * val ] * imm tagged *
                [ 0 | 0 of val * imm tagged * val ] ])
-        my_closure &my_alloc_region my_depth
         : [ 0
           | 0 of [ 0 | 0 of val * imm tagged * val ] * imm tagged *
               [ 0 | 0 of val * imm tagged * val ] ] =

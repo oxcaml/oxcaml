@@ -3,9 +3,7 @@ let $block_1 = Block 0 ($`*predef*`.caml_exn_Invalid_argument, $string_0) in
 let code foo_0 deleted in
 let code f_1 deleted in
 let code loopify(never) size(29) newer_version_of(foo_0)
-      foo_0_1 (arr : val array, f : val, i : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      foo_0_1 (arr : val array, f : val, i : imm tagged) : imm tagged =
   (let prim = %array_length (arr) in
    let prim_1 = %int_comp.unsigned.lt (i, prim) in
    switch prim_1
@@ -23,7 +21,6 @@ in
 let $foo_2 = closure foo_0_1 @foo &my_alloc_region in
 let code loopify(never) size(33) newer_version_of(f_1)
       f_1_1 (c : imm tagged, m, n, x' : imm tagged, y' : imm tagged)
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   (let prim = %int_comp.lt (c, 0) in
    switch prim

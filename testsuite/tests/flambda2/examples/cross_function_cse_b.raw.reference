@@ -1,14 +1,10 @@
 let $first_const_0 = Block 0 () in
-(let code inline(always) size(7)
-       some_0 (x) my_closure &my_alloc_region my_depth : [ 0 | 0 of val? ] =
+(let code inline(always) size(7) some_0 (x) : [ 0 | 0 of val? ] =
    let next_depth = rec_info (succ my_depth) in
    let Pmakeblock = %block.[`0`].my_alloc_region (x) in
    goto ret (Pmakeblock)
  in
- let code size(19)
-       f_1 (x)
-         my_closure &my_alloc_region my_depth
-         : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
+ let code size(19) f_1 (x) : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
    let next_depth = rec_info (succ my_depth) in
    let some = %project_value_slot.[f].[some] (my_closure) in
    let a = %block.[`0`].my_alloc_region (x) in
@@ -18,10 +14,7 @@ let $first_const_0 = Block 0 () in
        let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
        goto ret (Pmakeblock)
  in
- let code size(19)
-       g_2 (x)
-         my_closure &my_alloc_region my_depth
-         : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
+ let code size(19) g_2 (x) : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
    let next_depth = rec_info (succ my_depth) in
    let some = %project_value_slot.[g].[some_1] (my_closure) in
    apply direct(some_0 &my_alloc_region)
@@ -32,17 +25,13 @@ let $first_const_0 = Block 0 () in
        goto ret (Pmakeblock)
  in
  let code size(7)
-       f_classic_3 (x)
-         my_closure &my_alloc_region my_depth
-         : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
+       f_classic_3 (x) : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
    let next_depth = rec_info (succ my_depth) in
    let Pfield = %block_load.[`1`] ($Cross_function_cse_a.) in
    apply &my_alloc_region inlined(always) Pfield (x) -> ret
  in
  let code size(7)
-       g_classic_4 (x)
-         my_closure &my_alloc_region my_depth
-         : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
+       g_classic_4 (x) : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
    let next_depth = rec_info (succ my_depth) in
    let Pfield = %block_load.[`2`] ($Cross_function_cse_a.) in
    apply &my_alloc_region inlined(always) Pfield (x) -> ret

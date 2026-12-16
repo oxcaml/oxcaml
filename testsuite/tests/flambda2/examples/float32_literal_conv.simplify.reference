@@ -3,16 +3,12 @@ let code a_0 deleted in
 let $float32_1 = 0x1.000002p+55s in
 let code b_1 deleted in
 let code loopify(never) size(1) newer_version_of(a_0)
-      a_0_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : float32 boxed =
+      a_0_1 (param : imm tagged) : float32 boxed =
   goto ret ($float32_0)
 in
 let $a_2 = closure a_0_1 @a &my_alloc_region in
 let code loopify(never) size(1) newer_version_of(b_1)
-      b_1_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : float32 boxed =
+      b_1_1 (param : imm tagged) : float32 boxed =
   goto ret ($float32_1)
 in
 let $b_3 = closure b_1_1 @b &my_alloc_region in

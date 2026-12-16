@@ -1,9 +1,7 @@
 let code g_0 deleted in
 let code f_1 deleted in
 let code inline(never) loopify(never) size(9) newer_version_of(g_0)
-      g_0_1 (x : float boxed)
-        my_closure &my_alloc_region my_depth
-        : float boxed =
+      g_0_1 (x : float boxed) : float boxed =
   let prim = %unbox_num.`float` (x) in
   let prim_1 = %bfloat_arith.add (prim, 0x1.5p+5) in
   let float_add = %box_num.`float`.my_alloc_region (prim_1) in
@@ -11,9 +9,7 @@ let code inline(never) loopify(never) size(9) newer_version_of(g_0)
 in
 let $g_2 = closure g_0_1 @g &my_alloc_region in
 let code loopify(never) size(13) newer_version_of(f_1)
-      f_1_1 (b, x : float boxed)
-        my_closure &my_alloc_region my_depth
-        : float boxed =
+      f_1_1 (b, x : float boxed) : float boxed =
   apply direct(g_0_1 &my_alloc_region) ($g_2 : _ -> float boxed) (x) -> k
     where k (y : float boxed) =
       let prim = %unbox_num.`float` (y) in

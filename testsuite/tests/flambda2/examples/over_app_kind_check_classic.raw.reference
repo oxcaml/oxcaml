@@ -1,11 +1,5 @@
-(let code inline(never) size(1)
-       f_1 (param) my_closure &my_alloc_region my_depth : int64 =
-   goto ret (0L)
- in
- let code inline(never) size(0)
-       test_0 (u : imm tagged, a, b)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+(let code inline(never) size(1) f_1 (param) : int64 = goto ret (0L) in
+ let code inline(never) size(0) test_0 (u : imm tagged, a, b) : imm tagged =
    invalid
  in
  let $s0 = closure test_0 @test &my_alloc_region in

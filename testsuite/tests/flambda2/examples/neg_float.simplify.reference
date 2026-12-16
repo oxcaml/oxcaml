@@ -3,9 +3,7 @@ let code make_neg_float_1 deleted in
 let $float_0 = -0x1.5p+5 in
 let $float_sub_5 = 0x1p+1 in
 let code loopify(never) size(1) newer_version_of(make_pos_float_0)
-      make_pos_float_0_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : float boxed =
+      make_pos_float_0_1 (param : imm tagged) : float boxed =
   goto ret ($float_sub_5)
 in
 let $make_pos_float_4 =
@@ -13,9 +11,7 @@ let $make_pos_float_4 =
 in
 let $float_sub_7 = -0x1p+1 in
 let code loopify(never) size(1) newer_version_of(make_neg_float_1)
-      make_neg_float_1_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : float boxed =
+      make_neg_float_1_1 (param : imm tagged) : float boxed =
   goto ret ($float_sub_7)
 in
 let $make_neg_float_6 =

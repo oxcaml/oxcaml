@@ -1,6 +1,5 @@
 let $first_const_0 = Block 0 () in
-(let code inline(always) size(1)
-       to_inline_0 (_x, _y) my_closure &my_alloc_region my_depth : imm tagged =
+(let code inline(always) size(1) to_inline_0 (_x, _y) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    goto ret (42)
  in
@@ -11,7 +10,6 @@ let $first_const_0 = Block 0 () in
           n : [ 0 | 0 of imm tagged ],
           x' : imm tagged,
           y' : imm tagged)
-         my_closure &my_alloc_region my_depth
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let to_inline = %project_value_slot.[f].[to_inline] (my_closure) in

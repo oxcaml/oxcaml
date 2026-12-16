@@ -2,7 +2,6 @@
  let $float_1 = 0x1.8p+1 in
  let code size(54)
        pr2162_2_first_0 (z : imm tagged, x : imm tagged, y : float boxed)
-         my_closure &my_alloc_region my_depth
          : float boxed =
    let next_depth = rec_info (succ my_depth) in
    (let untagged = %untag_imm (z) in
@@ -38,7 +37,6 @@
  in
  let code size(54)
        pr2162_2_1 (z : imm tagged, x : imm tagged, y : float boxed)
-         my_closure &my_alloc_region my_depth
          : float boxed =
    let next_depth = rec_info (succ my_depth) in
    (let untagged = %untag_imm (z) in
@@ -74,7 +72,6 @@
  in
  let code size(70)
        pr2162_3_2 (z : imm tagged, x : imm tagged, y : float boxed)
-         my_closure &my_alloc_region my_depth
          : float boxed =
    let next_depth = rec_info (succ my_depth) in
    (let untagged = %untag_imm (z) in
@@ -119,7 +116,6 @@
  let code size(125)
        pr2162_3_as_int64_3
          (z : imm tagged, x : imm tagged, y : int64 boxed, y' : int32 boxed)
-         my_closure &my_alloc_region my_depth
          : [ 0 of int64 boxed * int32 boxed ] =
    let next_depth = rec_info (succ my_depth) in
    (let untagged = %untag_imm (z) in

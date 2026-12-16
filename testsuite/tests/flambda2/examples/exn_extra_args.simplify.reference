@@ -2,15 +2,12 @@ let $immstring_0 = "bar" in
 let code input_line_0 deleted in
 let code ld_conf_contents_1 deleted in
 let code inline(never) loopify(never) size(1) newer_version_of(input_line_0)
-      input_line_0_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : val =
+      input_line_0_1 (param : imm tagged) : val =
   goto ret ($immstring_0)
 in
 let $input_line_1 = closure input_line_0_1 @input_line &my_alloc_region in
 let code loopify(never) size(49) newer_version_of(ld_conf_contents_1)
       ld_conf_contents_1_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] =
   let try_region = %begin_try_region () in
   let try_ghost_region = %begin_try_ghost_region () in

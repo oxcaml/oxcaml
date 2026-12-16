@@ -5,9 +5,7 @@ let $Pmakeblock_3 =
 in
 let code f_0 deleted in
 let code loopify(never) size(35) newer_version_of(f_0)
-      f_0_1 (r : [ 0 of imm tagged |1 of val ])
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      f_0_1 (r : [ 0 of imm tagged |1 of val ]) : imm tagged =
   (let prim = %get_tag (r) in
    switch prim
      | 0 -> k

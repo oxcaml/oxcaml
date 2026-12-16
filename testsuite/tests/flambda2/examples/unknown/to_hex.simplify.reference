@@ -16,7 +16,7 @@ let $Pmakeblock_5 =
   Block 0 ($`*predef*`.caml_exn_Invalid_argument, $immstring_0)
 in
 let code loopify(never) size(10) newer_version_of(failwith_0)
-      failwith_0_1 (s : val) my_closure &my_alloc_region my_depth : val =
+      failwith_0_1 (s : val) : val =
   let Pmakeblock =
     %block.[`0`].my_alloc_region ($`*predef*`.caml_exn_Failure, s)
   in
@@ -24,7 +24,7 @@ let code loopify(never) size(10) newer_version_of(failwith_0)
 in
 let $failwith_6 = closure failwith_0_1 @failwith &my_alloc_region in
 let code loopify(never) size(10) newer_version_of(invalid_arg_1)
-      invalid_arg_1_1 (s : val) my_closure &my_alloc_region my_depth : val =
+      invalid_arg_1_1 (s : val) : val =
   let Pmakeblock =
     %block.[`0`].my_alloc_region ($`*predef*`.caml_exn_Invalid_argument, s)
   in
@@ -32,7 +32,7 @@ let code loopify(never) size(10) newer_version_of(invalid_arg_1)
 in
 let $invalid_arg_7 = closure invalid_arg_1_1 @invalid_arg &my_alloc_region in
 let code loopify(never) size(21) newer_version_of(min_2)
-      min_2_1 (x : val, y : val) my_closure &my_alloc_region my_depth : val =
+      min_2_1 (x : val, y : val) : val =
   apply ccall &my_alloc_region
     ($`*extern*`.caml_lessequal : val? * val? -> val?) (x, y) -> k
     where k (Pccall) =
@@ -43,7 +43,7 @@ let code loopify(never) size(21) newer_version_of(min_2)
 in
 let $min_9 = closure min_2_1 @min &my_alloc_region in
 let code loopify(never) size(21) newer_version_of(max_3)
-      max_3_1 (x : val, y : val) my_closure &my_alloc_region my_depth : val =
+      max_3_1 (x : val, y : val) : val =
   apply ccall &my_alloc_region
     ($`*extern*`.caml_greaterequal : val? * val? -> val?) (x, y) -> k
     where k (Pccall) =
@@ -54,9 +54,7 @@ let code loopify(never) size(21) newer_version_of(max_3)
 in
 let $max_10 = closure max_3_1 @max &my_alloc_region in
 let code loopify(never) size(15) newer_version_of(abs_4)
-      abs_4_1 (x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      abs_4_1 (x : imm tagged) : imm tagged =
   let prim = %int_comp.ge (x, 0) in
   switch prim
     | 0 -> k
@@ -67,17 +65,13 @@ let code loopify(never) size(15) newer_version_of(abs_4)
 in
 let $abs_11 = closure abs_4_1 @abs &my_alloc_region in
 let code loopify(never) size(2) newer_version_of(lnot_5)
-      lnot_5_1 (x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      lnot_5_1 (x : imm tagged) : imm tagged =
   let int_xor = %int_uarith.not (x) in
   goto ret (int_xor)
 in
 let $lnot_12 = closure lnot_5_1 @lnot &my_alloc_region in
 let code loopify(never) size(15) newer_version_of(char_hex_6)
-      char_hex_6_1 (n : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      char_hex_6_1 (n : imm tagged) : imm tagged =
   (let prim = %int_comp.lt (n, 10) in
    switch prim
      | 0 -> k (87)
@@ -88,7 +82,7 @@ let code loopify(never) size(15) newer_version_of(char_hex_6)
 in
 let $char_hex_14 = closure char_hex_6_1 @char_hex &my_alloc_region in
 let code loopify(never) size(97) newer_version_of(to_hex_7)
-      to_hex_7_1 (d : val) my_closure &my_alloc_region my_depth : val =
+      to_hex_7_1 (d : val) : val =
   (let prim = %string_length (d) in
    let Pstringlength = %tag_imm (prim) in
    let prim_1 = %phys_ne (Pstringlength, 16) in

@@ -4,7 +4,7 @@ let code g_1 deleted in
 let code r1_3 deleted in
 let code r2_4 deleted in
 let code inline(never) loopify(never) size(15) newer_version_of(use_0)
-      use_0_1 (f : val) my_closure &my_alloc_region my_depth : imm tagged =
+      use_0_1 (f : val) : imm tagged =
   apply &my_alloc_region f (0) -> k
     where k (apply_result : imm tagged) =
       (apply &my_alloc_region f (0) -> k
@@ -14,9 +14,7 @@ let code inline(never) loopify(never) size(15) newer_version_of(use_0)
 in
 let $use_1 = closure use_0_1 @use &my_alloc_region in
 let code loopify(never) size(36) newer_version_of(f_2)
-      f_2_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      f_2_1 (param : imm tagged) : imm tagged =
   let x = %project_value_slot.[f].[x] (my_closure) in
   let y = %opaque (x) in
   let int_mul = %int_barith.mul (y, 12) in
@@ -33,18 +31,14 @@ let code loopify(never) size(36) newer_version_of(f_2)
   goto ret (int_add_4)
 in
 let code loopify(never) size(48) newer_version_of(g_1)
-      g_1_1 (x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      g_1_1 (x : imm tagged) : imm tagged =
   let f = closure f_2_1 @f &my_alloc_region with { x = x } in
   apply direct(use_0_1 &my_alloc_region)
     ($use_1 : _ -> imm tagged) (f) -> ret
 in
 let $g_2 = closure g_1_1 @g &my_alloc_region in
 let code loopify(never) size(35) newer_version_of(f_2_1)
-      f_2_2 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      f_2_2 (param : imm tagged) : imm tagged =
   let y = %opaque (1) in
   let int_mul = %int_barith.mul (y, 12) in
   let int_mul_1 = %int_barith.mul (y, 10) in
@@ -61,17 +55,13 @@ let code loopify(never) size(35) newer_version_of(f_2_1)
 in
 let $f_5 = closure f_2_2 @f &my_alloc_region with { x = 1 } in
 let code loopify(never) size(4) newer_version_of(r1_3)
-      r1_3_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      r1_3_1 (param : imm tagged) : imm tagged =
   apply direct(use_0_1 &my_alloc_region) inlining_state(depth(10))
     ($use_1 : _ -> imm tagged) ($f_5) -> ret
 in
 let $r1_3 = closure r1_3_1 @r1 &my_alloc_region in
 let code loopify(never) size(48) newer_version_of(r2_4)
-      r2_4_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      r2_4_1 (param : imm tagged) : imm tagged =
   let Popaque = %opaque (1) in
   let f = closure f_2_1 @f &my_alloc_region with { x = Popaque } in
   apply direct(use_0_1 &my_alloc_region) inlining_state(depth(10))

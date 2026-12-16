@@ -1,8 +1,6 @@
 let code foo_0 deleted in
 let code loopify(never) size(10) newer_version_of(foo_0)
-      foo_0_1 (b : imm tagged, x : imm tagged, y : float boxed)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      foo_0_1 (b : imm tagged, x : imm tagged, y : float boxed) : imm tagged =
   (let prim = %unbox_num.`float` (y) in
    let prim_1 = %bfloat_arith.add (prim, 0x1p+0) in
    goto k (prim_1))

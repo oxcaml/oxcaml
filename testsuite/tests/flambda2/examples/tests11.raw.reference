@@ -1,19 +1,15 @@
 let $first_const_0 = Block 0 () in
 (let code size(1)
        `fn[tests11.ml:23,52--67]_2` (param : imm tagged)
-         my_closure &my_alloc_region my_depth
          : [ 0 | 0 of val * val ] =
    let next_depth = rec_info (succ my_depth) in
    goto ret (0)
  in
- let code size(1)
-       `fn[tests11.ml:23,39--51]_3` (x) my_closure &my_alloc_region my_depth =
+ let code size(1) `fn[tests11.ml:23,39--51]_3` (x) =
    let next_depth = rec_info (succ my_depth) in
    goto ret (x)
  in
- let code size(23)
-       `fn[tests11.ml:23,2--70]_1` (param : imm tagged)
-         my_closure &my_alloc_region my_depth =
+ let code size(23) `fn[tests11.ml:23,2--70]_1` (param : imm tagged) =
    let next_depth = rec_info (succ my_depth) in
    let map_foo =
      %project_value_slot.[`fn[tests11.ml:23,2--70]`].[map_foo] (my_closure)
@@ -31,8 +27,7 @@ let $first_const_0 = Block 0 () in
        (`fn[tests11.ml:23,39--51]`, `fn[tests11.ml:23,52--67]`, 0)
        -> ret
  in
- let code inline(always) size(32)
-       bar_0 (map_foo : val) my_closure &my_alloc_region my_depth : val =
+ let code inline(always) size(32) bar_0 (map_foo : val) : val =
    let next_depth = rec_info (succ my_depth) in
    let `fn[tests11.ml:23,2--70]` =
      closure `fn[tests11.ml:23,2--70]_1` @`fn[tests11.ml:23,2--70]`
@@ -43,7 +38,6 @@ let $first_const_0 = Block 0 () in
  in
  let code rec size(58)
        map_foo_4 (f : val, seq : val, param : imm tagged)
-         my_closure &my_alloc_region my_depth
          : [ 0 | 0 of val * val ] =
    let next_depth = rec_info (succ my_depth) in
    let bar = %project_value_slot.[map_foo].[bar] (my_closure) in

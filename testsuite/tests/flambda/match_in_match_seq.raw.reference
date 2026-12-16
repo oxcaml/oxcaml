@@ -1,6 +1,5 @@
 let $first_const_0 = Block 0 () in
-(let code rec inline(always) loopify(always) size(35)
-       aux_1 (acc, s : val) my_closure &my_alloc_region my_depth =
+(let code rec inline(always) loopify(always) size(35) aux_1 (acc, s : val) =
    let next_depth = rec_info (succ my_depth) in
    let f = %project_value_slot.[aux].[f] (my_closure) in
    let next = %project_value_slot.[aux].[next] (my_closure) in
@@ -25,8 +24,7 @@ let $first_const_0 = Block 0 () in
                      -> ret))
  in
  let code inline(always) size(52)
-       fold_left_0 (f : val, acc, param : [ 0 of [ 0 of val * val ] ])
-         my_closure &my_alloc_region my_depth =
+       fold_left_0 (f : val, acc, param : [ 0 of [ 0 of val * val ] ]) =
    let next_depth = rec_info (succ my_depth) in
    let `*match*` = %block_load.[`0`] (param) in
    let next = %block_load.[`1`] (`*match*`) in
@@ -38,7 +36,6 @@ let $first_const_0 = Block 0 () in
  in
  let code size(39)
        `fn[match_in_match_seq.ml:35,14--125]_3` (s : val)
-         my_closure &my_alloc_region my_depth
          : [ 0 | 0 of val * val ] =
    let next_depth = rec_info (succ my_depth) in
    let f =
@@ -71,7 +68,6 @@ let $first_const_0 = Block 0 () in
  in
  let code inline(always) size(65)
        map_2 (f : val, param : [ 0 of [ 0 of val * val ] ])
-         my_closure &my_alloc_region my_depth
          : [ 0 of [ 0 of val * val ] ] =
    let next_depth = rec_info (succ my_depth) in
    let `*match*` = %block_load.[`0`] (param) in
@@ -90,9 +86,7 @@ let $first_const_0 = Block 0 () in
    goto ret (Pmakeblock_1)
  in
  let code rec inline(always) loopify(always) size(56)
-       aux_5 (s : val)
-         my_closure &my_alloc_region my_depth
-         : [ 0 | 0 of val * val ] =
+       aux_5 (s : val) : [ 0 | 0 of val * val ] =
    let next_depth = rec_info (succ my_depth) in
    let f = %project_value_slot.[aux_1].[f_2] (my_closure) in
    let next = %project_value_slot.[aux_1].[next_2] (my_closure) in
@@ -131,7 +125,6 @@ let $first_const_0 = Block 0 () in
  in
  let code inline(always) size(82)
        filter_4 (f : val, param : [ 0 of [ 0 of val * val ] ])
-         my_closure &my_alloc_region my_depth
          : [ 0 of [ 0 of val * val ] ] =
    let next_depth = rec_info (succ my_depth) in
    let `*match*` = %block_load.[`0`] (param) in
@@ -145,25 +138,19 @@ let $first_const_0 = Block 0 () in
    goto ret (Pmakeblock_1)
  in
  let code inline(always) size(14)
-       unfold_6 (f : val, acc : val)
-         my_closure &my_alloc_region my_depth
-         : [ 0 of [ 0 of val * val ] ] =
+       unfold_6 (f : val, acc : val) : [ 0 of [ 0 of val * val ] ] =
    let next_depth = rec_info (succ my_depth) in
    let Pmakeblock = %block.[`0`].my_alloc_region (acc, f) in
    let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock) in
    goto ret (Pmakeblock_1)
  in
- let code inline(always) size(5)
-       square_7 (x : imm tagged)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+ let code inline(always) size(5) square_7 (x : imm tagged) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let int_mul = %int_barith.mul (x, x) in
    goto ret (int_mul)
  in
  let code size(27)
        `fn[match_in_match_seq.ml:55,11--63]_9` (i : imm tagged)
-         my_closure &my_alloc_region my_depth
          : [ 0 | 0 of val * val ] =
    let next_depth = rec_info (succ my_depth) in
    let hi =
@@ -185,7 +172,6 @@ let $first_const_0 = Block 0 () in
  in
  let code inline(always) size(40)
        ints_8 (lo : imm tagged, hi : imm tagged)
-         my_closure &my_alloc_region my_depth
          : [ 0 of [ 0 of val * val ] ] =
    let next_depth = rec_info (succ my_depth) in
    let unfold = %project_value_slot.[ints].[unfold] (my_closure) in
@@ -202,16 +188,13 @@ let $first_const_0 = Block 0 () in
  let code size(3) stub
        `fn[match_in_match_seq.ml:57,33--36]_11`
          (prim : imm tagged, prim_1 : imm tagged)
-         my_closure &my_alloc_region my_depth
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let int_add = %int_barith.add (prim, prim_1) in
    goto ret (int_add)
  in
  let code inline(always) size(16)
-       sum_10 (s : [ 0 of [ 0 of val * val ] ])
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+       sum_10 (s : [ 0 of [ 0 of val * val ] ]) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let fold_left = %project_value_slot.[sum].[fold_left] (my_closure) in
    let `fn[match_in_match_seq.ml:57,33--36]` =
@@ -224,18 +207,13 @@ let $first_const_0 = Block 0 () in
        -> ret
  in
  let code size(5)
-       `fn[match_in_match_seq.ml:60,28--44]_13` (i : imm tagged)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+       `fn[match_in_match_seq.ml:60,28--44]_13` (i : imm tagged) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let prim = %int_comp.gt (i, 5) in
    let int_greaterthan = %tag_imm (prim) in
    goto ret (int_greaterthan)
  in
- let code size(33)
-       foo_12 (param : imm tagged)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+ let code size(33) foo_12 (param : imm tagged) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let map = %project_value_slot.[foo].[map] (my_closure) in
    let filter = %project_value_slot.[foo].[filter] (my_closure) in

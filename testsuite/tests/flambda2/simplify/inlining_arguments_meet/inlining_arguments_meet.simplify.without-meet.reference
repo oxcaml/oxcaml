@@ -1,18 +1,14 @@
 let code h_0 deleted in
 let code q_1 deleted in
 let code loopify(never) size(9) newer_version_of(h_0)
-      h_0_1 (x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      h_0_1 (x : imm tagged) : imm tagged =
   let int_mul = %int_barith.mul (x, x) in
   let int_mul_1 = %int_barith.mul (int_mul, x) in
   goto ret (int_mul_1)
 in
 let $h_1 = closure h_0_1 @h &my_alloc_region in
 let code loopify(never) size(17) newer_version_of(g_with_code_size_between_11_and_20_3_1)
-      g_with_code_size_between_11_and_20_3 (y : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      g_with_code_size_between_11_and_20_3 (y : imm tagged) : imm tagged =
   let int_mul = %int_barith.mul (42, y) in
   let int_mul_1 = %int_barith.mul (int_mul, y) in
   let int_mul_2 = %int_barith.mul (int_mul_1, y) in
@@ -25,9 +21,7 @@ let $g_with_code_size_between_11_and_20_2 =
   with { x = 42 }
 in
 let code loopify(never) size(17) newer_version_of(q_1)
-      q_1_1 (x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      q_1_1 (x : imm tagged) : imm tagged =
   let int_mul = %int_barith.mul (42, x) in
   let int_mul_1 = %int_barith.mul (int_mul, x) in
   let int_mul_2 = %int_barith.mul (int_mul_1, x) in

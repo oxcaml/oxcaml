@@ -1,6 +1,5 @@
 let $first_const_0 = Block 0 () in
-(let code rec size(25)
-       f_0 (x : imm tagged) my_closure &my_alloc_region my_depth : imm tagged =
+(let code rec size(25) f_0 (x : imm tagged) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    (let prim = %int_comp.gt (x, 0) in
     let int_greaterthan = %tag_imm (prim) in

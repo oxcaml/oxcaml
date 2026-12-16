@@ -9,9 +9,7 @@ let $Pmakeblock_9 =
 in
 let code f_2 deleted in
 let code loopify(never) size(59) newer_version_of(f_2)
-      f_2_1 (b : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      f_2_1 (b : imm tagged) : imm tagged =
   (let untagged = %untag_imm (b) in
    switch untagged
      | 0 -> k1

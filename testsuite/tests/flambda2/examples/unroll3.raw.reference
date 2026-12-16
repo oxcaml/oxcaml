@@ -1,8 +1,5 @@
 let $first_const_0 = Block 0 () in
-(let code rec size(23)
-       even_0 (n : imm tagged)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+(let code rec size(23) even_0 (n : imm tagged) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let odd = %project_function_slot.[even].[odd] (my_closure) in
    (let prim = %phys_eq (n, 0) in
@@ -19,10 +16,7 @@ let $first_const_0 = Block 0 () in
          (odd ~ depth my_depth -> next_depth : _ -> imm tagged)
            (int_sub)
            -> ret
- and code rec size(23)
-       odd_1 (n : imm tagged)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+ and code rec size(23) odd_1 (n : imm tagged) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let even = %project_function_slot.[odd].[even] (my_closure) in
    (let prim = %phys_eq (n, 0) in

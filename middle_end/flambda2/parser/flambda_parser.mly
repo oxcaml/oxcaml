@@ -294,9 +294,7 @@ deleted_code:
 code:
   | header = code_header;
     params = kinded_args;
-    closure_var = variable;
-    region_vars = alloc_mode_for_applications;
-    depth_var = variable;
+    code_vars = option(code_vars);
     ret_arity = return_arity;
     result_mode = boption(KWD_STACK);
     EQUAL; body = expr;
@@ -309,12 +307,39 @@ code:
       let result_mode : alloc_mode_for_return =
         if result_mode then Maybe_alloc_stack else Not_alloc_stack
       in
+      let closure_var, region_vars, depth_var =
+        match code_vars with
+        | Some vars -> vars
+        | None ->
+          (* If no variables are provided, use their implicit names. *)
+          let make name =
+            make_located name ($startpos(code_vars), $endpos(code_vars))
+          in
+          let region_vars : variable alloc_mode_for_applications =
+            match result_mode with
+            | Not_alloc_stack ->
+              Not_alloc_stack { alloc_region = make my_alloc_region }
+            | Maybe_alloc_stack ->
+              Maybe_alloc_stack
+                { alloc_region = make my_alloc_region
+                ; region = make my_region
+                ; ghost_region = make my_ghost_region }
+          in
+          make my_closure, region_vars, make my_depth
+      in
       { id; newer_version_of; param_arity = None; ret_arity; recursive; inline;
         params_and_body = { params; closure_var; region_vars; depth_var;
                             body };
         code_size; is_tupled; stub; loopify; result_mode;
         (* CR yusumez: parse FDO annotations *)
         fdo_entry_annotation = None; } }
+;
+
+code_vars:
+  | closure_var = variable;
+    region_vars = alloc_mode_for_applications;
+    depth_var = variable;
+    { closure_var, region_vars, depth_var }
 ;
 
 code_header:

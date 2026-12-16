@@ -17,7 +17,6 @@ let code loopify(done) size(16) newer_version_of(length_aux_0)
       length_aux_0_1
         (len : imm tagged,
          param : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   goto `self` (len, param)
     where rec `self`
@@ -35,7 +34,6 @@ in
 let $length_aux_3 = closure length_aux_0_1 @length_aux &my_alloc_region in
 let code loopify(never) size(4) newer_version_of(length_1)
       length_1_1 (l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   apply direct(length_aux_0_1 &my_alloc_region)
     ($length_aux_3 : _ -> imm tagged) (0, l) -> ret
@@ -45,7 +43,6 @@ let code loopify(done) size(22) newer_version_of(rev_append_2)
       rev_append_2_1
         (l1 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ],
          l2 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
   goto `self` (l1, l2)
     where rec `self`
@@ -65,7 +62,6 @@ let $rev_append_5 = closure rev_append_2_1 @rev_append &my_alloc_region in
 let code loopify(done) size(28) newer_version_of(chop_3)
       chop_3_1
         (k : imm tagged, l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
   goto `self` (k, l)
     where rec `self`
@@ -91,7 +87,6 @@ let code loopify(done) size(90) newer_version_of(rev_merge_5)
         (l1 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ],
          l2 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ],
          accu : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
   goto `self` (l1, l2, accu)
     where rec `self`
@@ -157,7 +152,6 @@ let code loopify(done) size(90) newer_version_of(rev_merge_rev_6)
         (l1 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ],
          l2 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ],
          accu : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
   goto `self` (l1, l2, accu)
     where rec `self`
@@ -221,7 +215,6 @@ in
 let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
       rev_sort_8_1
         (n : imm tagged, l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
   let cmp = %project_value_slot.[rev_sort].[cmp_2] (my_closure) in
   let rev_merge = %project_value_slot.[rev_sort].[rev_merge] (my_closure) in
@@ -624,7 +617,6 @@ let code rec loopify(never) size(588) newer_version_of(rev_sort_8)
 and code rec loopify(never) size(588) newer_version_of(sort_7)
       sort_7_1
         (n : imm tagged, l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
   let cmp = %project_value_slot.[sort].[cmp_2] (my_closure) in
   let rev_merge_rev = %project_value_slot.[sort].[rev_merge_rev] (my_closure)
@@ -1029,7 +1021,6 @@ in
 let code loopify(never) size(1412) newer_version_of(sort_uniq_4)
       sort_uniq_4_1
         (cmp : val, l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
   let rev_merge = closure rev_merge_5_1 @rev_merge &my_alloc_region
   with { rev_append_1 = $rev_append_5; cmp = cmp }
@@ -1064,7 +1055,6 @@ let $sort_uniq_7 = closure sort_uniq_4_1 @sort_uniq &my_alloc_region in
 let code rec loopify(never) size(77) newer_version_of(rev_sort_11)
       rev_sort_11_1
         (n : imm tagged, l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
   let cmp = %project_value_slot.[rev_sort_1].[cmp_3] (my_closure) in
   let sort = %project_function_slot.[rev_sort_1].[sort_1] (my_closure) in
@@ -1111,7 +1101,6 @@ let code rec loopify(never) size(77) newer_version_of(rev_sort_11)
 and code rec loopify(never) size(5) newer_version_of(sort_10)
       sort_10_1
         (n : imm tagged, l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
   let rev_sort = %project_function_slot.[sort_1].[rev_sort_1] (my_closure) in
   apply direct(rev_sort_11_1 &my_alloc_region)
@@ -1122,7 +1111,6 @@ and code rec loopify(never) size(5) newer_version_of(sort_10)
 in
 let code loopify(never) size(99) newer_version_of(foo_9)
       foo_9_1 (cmp : val, l : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
   let sort = closure sort_10_1 @sort_1 &my_alloc_region
   and rev_sort = closure rev_sort_11_1 @rev_sort_1 &my_alloc_region

@@ -9,9 +9,7 @@ let $Pmakeblock_6 =
 in
 let code of_string_0 deleted in
 let code loopify(never) size(60) newer_version_of(of_string_0)
-      of_string_0_1 (str : val)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      of_string_0_1 (str : val) : imm tagged =
   apply ccall noalloc &my_alloc_region
     ($`*extern*`.caml_string_notequal : val? * val? -> val?)
       (str, $immstring_0)

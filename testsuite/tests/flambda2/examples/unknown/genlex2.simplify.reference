@@ -8,9 +8,7 @@ apply ccall noalloc &my_alloc_region
     let $Pmakeblock_4 = Block 0 ($Error_2, $immstring_1) in
     let $Pmakeblock_5 = Block 0 ($Error_2, $immstring_1) in
     let code loopify(never) size(45) newer_version_of(foo_0)
-          foo_0_1 (f : imm tagged, g : val)
-            my_closure &my_alloc_region my_depth
-            : [ 0 | 0 of any ] =
+          foo_0_1 (f : imm tagged, g : val) : [ 0 | 0 of any ] =
       let prim = %int_comp.ne (f, 97) in
       switch prim
         | 0 -> k

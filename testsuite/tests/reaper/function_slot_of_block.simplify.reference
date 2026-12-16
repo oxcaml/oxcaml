@@ -2,19 +2,17 @@ let code id1_1 deleted in
 let code id2_2 deleted in
 let code run_0 deleted in
 let code inline(never) loopify(never) size(1) newer_version_of(id1_1)
-      id1_1_1 (x) my_closure &my_alloc_region my_depth =
+      id1_1_1 (x) =
   goto ret (x)
 in
 let $id1_2 = closure id1_1_1 @id1 &my_alloc_region in
 let code inline(never) loopify(never) size(1) newer_version_of(id2_2)
-      id2_2_1 (x) my_closure &my_alloc_region my_depth =
+      id2_2_1 (x) =
   goto ret (x)
 in
 let $id2_3 = closure id2_2_1 @id2 &my_alloc_region in
 let code inline(never) loopify(never) size(113) newer_version_of(run_0)
-      run_0_1 (z : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      run_0_1 (z : imm tagged) : imm tagged =
   let Pmakeblock = %block.[`0`].my_alloc_region (z) in
   let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock) in
   let jb = %block.[`1`].my_alloc_region (Pmakeblock_1) in

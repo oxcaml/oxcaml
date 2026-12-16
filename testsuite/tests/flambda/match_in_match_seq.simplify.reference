@@ -1,8 +1,6 @@
 let code foo_12 deleted in
 let code loopify(never) size(35) newer_version_of(foo_12)
-      foo_12_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      foo_12_1 (param : imm tagged) : imm tagged =
   goto `self` (0, 0)
     where rec `self` (acc, s : val) =
       (goto self_1 (s)

@@ -481,4 +481,12 @@ module Implicit_variable = struct
     | My_alloc_region -> "my_alloc_region"
 end
 
+let my_closure = Implicit_variable.to_string My_closure
+
+let my_depth = Implicit_variable.to_string My_depth
+
 let my_alloc_region = Implicit_variable.to_string My_alloc_region
+
+let my_region = Implicit_variable.to_string My_region
+
+let my_ghost_region = Implicit_variable.to_string My_ghost_region

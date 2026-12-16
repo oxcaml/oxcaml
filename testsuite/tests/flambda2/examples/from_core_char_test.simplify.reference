@@ -16,9 +16,7 @@ let $Pmakeblock_8 =
 in
 let code top_5 deleted in
 let code inline(always) loopify(never) size(40) newer_version_of(char_of_string_0)
-      char_of_string_0_1 (s : val)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      char_of_string_0_1 (s : val) : imm tagged =
   let prim = %string_length (s) in
   let `*match*` = %tag_imm (prim) in
   let prim_1 = %int_comp.ne (`*match*`, 1) in
@@ -42,9 +40,7 @@ let $char_of_string_9 =
   closure char_of_string_0_1 @char_of_string &my_alloc_region
 in
 let code inline(always) loopify(never) size(5) newer_version_of(result_is_error_1)
-      result_is_error_1_1 (r : [ 0 of val |1 of val ])
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      result_is_error_1_1 (r : [ 0 of val |1 of val ]) : imm tagged =
   let prim = %get_tag (r) in
   let tagged_scrutinee = %tag_imm (prim) in
   goto ret (tagged_scrutinee)
@@ -53,9 +49,7 @@ let $result_is_error_10 =
   closure result_is_error_1_1 @result_is_error &my_alloc_region
 in
 let code inline(always) loopify(never) size(29) newer_version_of(result_try_with_2)
-      result_try_with_2_1 (f : val)
-        my_closure &my_alloc_region my_depth
-        : [ 0 of val |1 of val ] =
+      result_try_with_2_1 (f : val) : [ 0 of val |1 of val ] =
   let try_region = %begin_try_region () in
   let try_ghost_region = %begin_try_ghost_region () in
   goto k1 push(k)
@@ -74,9 +68,7 @@ let $result_try_with_11 =
   closure result_try_with_2_1 @result_try_with &my_alloc_region
 in
 let code inline(always) loopify(never) size(20) newer_version_of(test_3)
-      test_3_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      test_3_1 (param : imm tagged) : imm tagged =
   let prim = %string_load.[`8`] ($immstring_5, 0n) in
   let Pstringrefs = %tag_imm (prim) in
   let prim_1 = %phys_eq (Pstringrefs, 99) in
@@ -92,9 +84,7 @@ let code inline(always) loopify(never) size(20) newer_version_of(test_3)
 in
 let $test_12 = closure test_3_1 @test &my_alloc_region in
 let code loopify(never) size(30) newer_version_of(top_5)
-      top_5_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      top_5_1 (param : imm tagged) : imm tagged =
   (let prim = %string_load.[`8`] ($immstring_5, 0n) in
    let Pstringrefs = %tag_imm (prim) in
    let prim_1 = %phys_eq (Pstringrefs, 99) in

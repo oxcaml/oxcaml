@@ -1,7 +1,6 @@
 let code test_0 deleted in
 let code loopify(never) size(24) newer_version_of(test_0)
       test_0_1 (b : imm tagged, needed_by_phantom_let x : imm tagged)
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   let `region` = %begin_region () in
   (let untagged = %untag_imm (b) in

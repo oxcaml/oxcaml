@@ -1,16 +1,14 @@
 let code apply_0 deleted in
 let code fact_1 deleted in
 let code inline(always) loopify(never) size(6) newer_version_of(apply_0)
-      apply_0_1 (f : val, i) my_closure &my_alloc_region my_depth =
+      apply_0_1 (f : val, i) =
   apply &my_alloc_region inlined(hint) f (i) -> ret
 in
 let $apply_1 = closure apply_0_1 @`apply` &my_alloc_region in
 let $fact_2 =
   closure fact_1_1 @fact &my_alloc_region
 and code rec loopify(never) size(42) newer_version_of(fact_1)
-      fact_1_1 (n : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      fact_1_1 (n : imm tagged) : imm tagged =
   let prim = %int_comp.ne (n, 0) in
   switch prim
     | 0 -> ret (1)

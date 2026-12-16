@@ -1,9 +1,7 @@
 (let $string_0 = "index out of bounds" in
  let $block_1 = Block 0 ($`*predef*`.caml_exn_Invalid_argument, $string_0) in
  let code size(48)
-       foo_0 (arr : val array, f : val, i : imm tagged)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+       foo_0 (arr : val array, f : val, i : imm tagged) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    (let prim = %array_length (arr) in
     let prim_1 = %int_comp.unsigned.lt (i, prim) in
@@ -33,7 +31,6 @@
  in
  let code size(41)
        f_1 (c : imm tagged, m, n, x' : imm tagged, y' : imm tagged)
-         my_closure &my_alloc_region my_depth
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    (let prim = %int_comp.lt (c, 0) in

@@ -1,8 +1,6 @@
 let code f_0 deleted in
 let code loopify(never) size(5) newer_version_of(f_0)
-      f_0_1 (a : imm tagged, v : float boxed)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      f_0_1 (a : imm tagged, v : float boxed) : imm tagged =
   let Pobj_magic = %opaque (a) in
   let Parraysetu = %array_set (Pobj_magic, 0, v) in
   goto ret (0)

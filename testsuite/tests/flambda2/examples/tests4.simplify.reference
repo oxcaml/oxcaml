@@ -4,7 +4,6 @@ let code pr2162_3_2 deleted in
 let code pr2162_3_as_int64_3 deleted in
 let code loopify(never) size(34) newer_version_of(pr2162_2_first_0)
       pr2162_2_first_0_1 (z : imm tagged, x : imm tagged, y : float boxed)
-        my_closure &my_alloc_region my_depth
         : float boxed =
   (let untagged = %untag_imm (z) in
    switch untagged
@@ -32,7 +31,6 @@ let $pr2162_2_first_6 =
 in
 let code loopify(never) size(34) newer_version_of(pr2162_2_1)
       pr2162_2_1_1 (z : imm tagged, x : imm tagged, y : float boxed)
-        my_closure &my_alloc_region my_depth
         : float boxed =
   (let untagged = %untag_imm (z) in
    switch untagged
@@ -58,7 +56,6 @@ in
 let $pr2162_2_7 = closure pr2162_2_1_1 @pr2162_2 &my_alloc_region in
 let code loopify(never) size(34) newer_version_of(pr2162_3_2)
       pr2162_3_2_1 (z : imm tagged, x : imm tagged, y : float boxed)
-        my_closure &my_alloc_region my_depth
         : float boxed =
   (let untagged = %untag_imm (z) in
    switch untagged
@@ -85,7 +82,6 @@ let $pr2162_3_8 = closure pr2162_3_2_1 @pr2162_3 &my_alloc_region in
 let code loopify(never) size(49) newer_version_of(pr2162_3_as_int64_3)
       pr2162_3_as_int64_3_1
         (z : imm tagged, x : imm tagged, y : int64 boxed, y' : int32 boxed)
-        my_closure &my_alloc_region my_depth
         : [ 0 of int64 boxed * int32 boxed ] =
   (let untagged = %untag_imm (z) in
    switch untagged

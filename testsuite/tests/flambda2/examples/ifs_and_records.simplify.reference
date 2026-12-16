@@ -20,7 +20,6 @@ let $empty_block_0 = Block 0 () in
 let code inline(always) loopify(never) size(27) newer_version_of(help_desired_0)
       help_desired_0_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
-        my_closure &my_alloc_region my_depth
         : [ 0 of imm tagged * imm tagged ] =
   (let untagged = %untag_imm (should_swap) in
    switch untagged
@@ -38,7 +37,6 @@ in
 let code inline(always) loopify(never) size(19) newer_version_of(help_wrap_1)
       help_wrap_1_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
-        my_closure &my_alloc_region my_depth
         : [ 0 of imm tagged * imm tagged ] =
   (let untagged = %untag_imm (should_swap) in
    switch untagged
@@ -52,7 +50,6 @@ let $help_wrap_2 = closure help_wrap_1_1 @help_wrap &my_alloc_region in
 let code inline(always) loopify(never) size(27) newer_version_of(help_variant_2)
       help_variant_2_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
-        my_closure &my_alloc_region my_depth
         : [ 0 of imm tagged * imm tagged ] =
   (let untagged = %untag_imm (should_swap) in
    switch untagged
@@ -70,7 +67,6 @@ in
 let code inline(always) loopify(never) size(19) newer_version_of(help_wrap_variant_3)
       help_wrap_variant_3_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
-        my_closure &my_alloc_region my_depth
         : [ 0 of imm tagged * imm tagged ] =
   (let untagged = %untag_imm (should_swap) in
    switch untagged
@@ -84,9 +80,7 @@ let $help_wrap_variant_4 =
   closure help_wrap_variant_3_1 @help_wrap_variant &my_alloc_region
 in
 let code inline(always) loopify(never) size(27) newer_version_of(help_tuple_4)
-      help_tuple_4_1 (should_swap : imm tagged, a, b)
-        my_closure &my_alloc_region my_depth
-        : [ 0 of val? * val? ] =
+      help_tuple_4_1 (should_swap : imm tagged, a, b) : [ 0 of val? * val? ] =
   (let untagged = %untag_imm (should_swap) in
    switch untagged
      | 0 -> k
@@ -102,7 +96,6 @@ let $help_tuple_5 = closure help_tuple_4_1 @help_tuple &my_alloc_region in
 let code inline(always) loopify(never) size(30) newer_version_of(help_interior_if_5)
       help_interior_if_5_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
-        my_closure &my_alloc_region my_depth
         : [ 0 of imm tagged * imm tagged ] =
   (let untagged = %untag_imm (should_swap) in
    switch untagged
@@ -124,16 +117,13 @@ let $help_interior_if_6 =
 in
 let code inline(always) loopify(never) size(8) newer_version_of(help_no_if_6)
       help_no_if_6_1 (param, a : imm tagged, b : imm tagged)
-        my_closure &my_alloc_region my_depth
         : [ 0 of imm tagged * imm tagged ] =
   let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
   goto ret (Pmakeblock)
 in
 let $help_no_if_7 = closure help_no_if_6_1 @help_no_if &my_alloc_region in
 let code inline(always) loopify(never) size(8) newer_version_of(help_no_if_tuple_7)
-      help_no_if_tuple_7_1 (param, a, b)
-        my_closure &my_alloc_region my_depth
-        : [ 0 of val? * val? ] =
+      help_no_if_tuple_7_1 (param, a, b) : [ 0 of val? * val? ] =
   let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
   goto ret (Pmakeblock)
 in
@@ -143,7 +133,6 @@ in
 let code loopify(never) size(14) newer_version_of(main_desired_8)
       main_desired_8_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   (let untagged = %untag_imm (should_swap) in
    switch untagged
@@ -158,7 +147,6 @@ in
 let code loopify(never) size(14) newer_version_of(main_wrap_9)
       main_wrap_9_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   (let untagged = %untag_imm (should_swap) in
    switch untagged
@@ -172,7 +160,6 @@ let $main_wrap_10 = closure main_wrap_9_1 @main_wrap &my_alloc_region in
 let code loopify(never) size(14) newer_version_of(main_variant_10)
       main_variant_10_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   (let untagged = %untag_imm (should_swap) in
    switch untagged
@@ -188,7 +175,6 @@ in
 let code loopify(never) size(14) newer_version_of(main_wrap_variant_11)
       main_wrap_variant_11_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   (let untagged = %untag_imm (should_swap) in
    switch untagged
@@ -204,7 +190,6 @@ in
 let code loopify(never) size(14) newer_version_of(main_tuple_12)
       main_tuple_12_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   (let untagged = %untag_imm (should_swap) in
    switch untagged
@@ -218,7 +203,6 @@ let $main_tuple_13 = closure main_tuple_12_1 @main_tuple &my_alloc_region in
 let code loopify(never) size(25) newer_version_of(main_interior_if_13)
       main_interior_if_13_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   (let untagged = %untag_imm (should_swap) in
    switch untagged
@@ -238,7 +222,6 @@ let $main_interior_if_14 =
 in
 let code loopify(never) size(3) newer_version_of(main_no_if_14)
       main_no_if_14_1 (should_swap, a : imm tagged, b : imm tagged)
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   let int_sub = %int_barith.sub (a, b) in
   goto ret (int_sub)
@@ -246,7 +229,6 @@ in
 let $main_no_if_15 = closure main_no_if_14_1 @main_no_if &my_alloc_region in
 let code loopify(never) size(3) newer_version_of(main_no_if_tuple_15)
       main_no_if_tuple_15_1 (should_swap, a : imm tagged, b : imm tagged)
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   let int_sub = %int_barith.sub (a, b) in
   goto ret (int_sub)
@@ -257,7 +239,6 @@ in
 let code loopify(never) size(14) newer_version_of(main_hand_inline_16)
       main_hand_inline_16_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   (let untagged = %untag_imm (should_swap) in
    switch untagged
@@ -273,7 +254,6 @@ in
 let code loopify(never) size(14) newer_version_of(main_hand_inline_tuple_17)
       main_hand_inline_tuple_17_1
         (should_swap : imm tagged, a : imm tagged, b : imm tagged)
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   (let untagged = %untag_imm (should_swap) in
    switch untagged

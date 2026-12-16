@@ -1,24 +1,17 @@
 let $first_const_0 = Block 0 () in
-(let code size(5)
-       set_0 (t : val) my_closure &my_alloc_region my_depth : imm tagged =
+(let code size(5) set_0 (t : val) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let Psetfield = %block_set.`imm`.[`0`] (t, 42) in
    goto ret (Psetfield)
  in
- let code size(7)
-       nth_char_1 (s : val, n : imm tagged)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+ let code size(7) nth_char_1 (s : val, n : imm tagged) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let prim = %num_conv.[tagged_imm].[`nativeint`] (n) in
    let prim_1 = %string_load.[`8`] (s, prim) in
    let Pstringrefu = %tag_imm (prim_1) in
    goto ret (Pstringrefu)
  in
- let code size(32)
-       needs_try_region_2 (param : imm tagged)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+ let code size(32) needs_try_region_2 (param : imm tagged) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    (let try_region = %begin_try_region () in
     let try_ghost_region = %begin_try_ghost_region () in
@@ -46,9 +39,7 @@ let $first_const_0 = Block 0 () in
        goto ret (1)
  in
  let code size(12)
-       gadt_match_3 (x : [ 0 |1 | 0 of imm tagged ], n : val)
-         my_closure &my_alloc_region my_depth
-         : val =
+       gadt_match_3 (x : [ 0 |1 | 0 of imm tagged ], n : val) : val =
    let next_depth = rec_info (succ my_depth) in
    (let untagged = %untag_imm (x) in
     switch untagged

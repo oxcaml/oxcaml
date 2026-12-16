@@ -5,9 +5,7 @@ apply ccall noalloc &my_alloc_region
   where k (Pccall) =
     let $Foo_1 = Block immutable_unique 248 ($immstring_0, Pccall) in
     let code loopify(never) size(33) newer_version_of(f_0)
-          f_0_1 (x : imm tagged, t : [ 0 | 0 of imm tagged ])
-            my_closure &my_alloc_region my_depth
-            : imm tagged =
+          f_0_1 (x : imm tagged, t : [ 0 | 0 of imm tagged ]) : imm tagged =
       (let untagged = %untag_imm (x) in
        switch untagged
          | 0 -> k

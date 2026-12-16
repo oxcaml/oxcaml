@@ -1,7 +1,4 @@
-(let code size(25)
-       send_0 (t : val, c : val)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+(let code size(25) send_0 (t : val, c : val) : imm tagged =
    let `*match*` = %block_load.mut.[`0`] (t) in
    (let prim = %is_int (`*match*`) in
     let Pisint = %tag_imm (prim) in
@@ -17,17 +14,11 @@
        let Pfield_1 = %block_load.[`0`] (`*match*_1`) in
        apply &my_alloc_region c (Pfield_1, Pfield) -> ret
  in
- let code size(7)
-       create_1 (_arity : imm tagged)
-         my_closure &my_alloc_region my_depth
-         : val =
+ let code size(7) create_1 (_arity : imm tagged) : val =
    let Pmakeblock = %block.mut.[`0`].my_alloc_region (0) in
    goto ret (Pmakeblock)
  in
- let code size(1)
-       fn_2 (param_unboxed0, param_unboxed1)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+ let code size(1) fn_2 (param_unboxed0, param_unboxed1) : imm tagged =
    goto ret (0)
  in
  let $s0 = closure send_0 @send &my_alloc_region in

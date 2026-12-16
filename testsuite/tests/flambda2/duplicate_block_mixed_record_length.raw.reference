@@ -1,6 +1,5 @@
 let $first_const_0 = Block 0 () in
-(let code inline(never) size(19)
-       update_0 (x : val) my_closure &my_alloc_region my_depth : val =
+(let code inline(never) size(19) update_0 (x : val) : val =
    let next_depth = rec_info (succ my_depth) in
    let r = %opaque (x) in
    let newrecord = %duplicate_block.`0`.`385`.my_alloc_region (r) in
@@ -10,8 +9,7 @@ let $first_const_0 = Block 0 () in
    let Pobj_magic = %opaque (newrecord) in
    goto ret (Pobj_magic)
  in
- let code inline(never) size(36)
-       update_inlined_1 (x : val) my_closure &my_alloc_region my_depth : val =
+ let code inline(never) size(36) update_inlined_1 (x : val) : val =
    let next_depth = rec_info (succ my_depth) in
    let `*match*` = %opaque (x) in
    (let prim = %is_int (`*match*`) in

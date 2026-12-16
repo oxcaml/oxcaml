@@ -1,6 +1,5 @@
 let $first_const_0 = Block 0 () in
-(let code rec size(31)
-       even_1 (n : imm tagged) my_closure &my_alloc_region my_depth =
+(let code rec size(31) even_1 (n : imm tagged) =
    let next_depth = rec_info (succ my_depth) in
    let k = %project_value_slot.[even].[k] (my_closure) in
    let odd = %project_function_slot.[even].[odd] (my_closure) in
@@ -20,8 +19,7 @@ let $first_const_0 = Block 0 () in
          odd ~ depth my_depth -> next_depth (int_sub) -> ret
      where k1 =
        apply &my_alloc_region inlined(hint) k (1) -> ret
- and code rec size(31)
-       odd_2 (n : imm tagged) my_closure &my_alloc_region my_depth =
+ and code rec size(31) odd_2 (n : imm tagged) =
    let next_depth = rec_info (succ my_depth) in
    let k = %project_value_slot.[odd].[k] (my_closure) in
    let even = %project_function_slot.[odd].[even] (my_closure) in
@@ -43,8 +41,7 @@ let $first_const_0 = Block 0 () in
        apply &my_alloc_region inlined(hint) k (0) -> ret
  in
  let code inline(always) size(94)
-       parity_is_0 (p : imm tagged, n : imm tagged, k : val)
-         my_closure &my_alloc_region my_depth =
+       parity_is_0 (p : imm tagged, n : imm tagged, k : val) =
    let next_depth = rec_info (succ my_depth) in
    let even = closure even_1 @even &my_alloc_region
    and odd = closure odd_2 @odd &my_alloc_region
@@ -63,7 +60,7 @@ let $first_const_0 = Block 0 () in
      where k1 =
        apply direct(odd_2 &my_alloc_region) unroll(4) odd (n) -> ret
  in
- let code inline(always) size(1) k_3 (b) my_closure &my_alloc_region my_depth =
+ let code inline(always) size(1) k_3 (b) =
    let next_depth = rec_info (succ my_depth) in
    goto ret (b)
  in

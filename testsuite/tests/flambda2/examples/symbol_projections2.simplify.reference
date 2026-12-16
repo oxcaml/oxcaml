@@ -2,7 +2,7 @@ let code ignore_0 deleted in
 let code `fn[symbol_projections2.ml:21,8--17]_2` deleted in
 let code g_1 deleted in
 let code inline(never) loopify(never) size(1) newer_version_of(ignore_0)
-      ignore_0_1 (param) my_closure &my_alloc_region my_depth : imm tagged =
+      ignore_0_1 (param) : imm tagged =
   goto ret (0)
 in
 let $ignore_1 = closure ignore_0_1 @ignore &my_alloc_region in
@@ -11,7 +11,7 @@ let v_1 = v in
 let set_of_closures $g_2 = closure g_1_1 @g &my_alloc_region with { v = v }
     end
 and code loopify(never) size(5) newer_version_of(g_1)
-      g_1_1 (param : imm tagged) my_closure &my_alloc_region my_depth : val =
+      g_1_1 (param : imm tagged) : val =
   apply direct(ignore_0_1 &my_alloc_region)
     ($ignore_1 : _ -> imm tagged) (0) -> k
     where k (param_1 : imm tagged) =
@@ -23,9 +23,7 @@ and set_of_closures
       with { v_1 = v_1 }
     end
 and code loopify(never) size(4) newer_version_of(`fn[symbol_projections2.ml:21,8--17]_2`)
-      `fn[symbol_projections2.ml:21,8--17]_2_1` (x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      `fn[symbol_projections2.ml:21,8--17]_2_1` (x : imm tagged) : imm tagged =
   let v_2 =
     %project_value_slot.[`fn[symbol_projections2.ml:21,8--17]`].[v_1]
       ($`fn[symbol_projections2.ml:21,8--17]_3`)

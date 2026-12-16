@@ -6,7 +6,6 @@ let $first_const_0 = Block 0 () in
             |1 of imm tagged *
                [ 0 | 0 of imm tagged |1 of imm tagged * val * val ] *
                [ 0 | 0 of imm tagged |1 of imm tagged * val * val ] ])
-         my_closure &my_alloc_region my_depth
          : [ 0 | 0 of imm tagged * val
            |1 of imm tagged *
               [ 0 | 0 of imm tagged |1 of imm tagged * val * val ] *
@@ -41,8 +40,7 @@ let $first_const_0 = Block 0 () in
        let Pmakeblock = %block.[`0`].my_alloc_region (Pfield, 0) in
        goto ret (Pmakeblock)
  in
- let code size(12)
-       is_empty_2 (t : val) my_closure &my_alloc_region my_depth : imm tagged =
+ let code size(12) is_empty_2 (t : val) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let Tree = %project_value_slot.[is_empty].[Tree] (my_closure) in
    (let Pfield = %block_load.[`0`] (Tree) in
@@ -55,9 +53,7 @@ let $first_const_0 = Block 0 () in
        goto ret (Pisint)
  in
  let code inline(always) loopify(never) size(27)
-       Tree_operations_1 (Tree : val)
-         my_closure &my_alloc_region my_depth
-         : val =
+       Tree_operations_1 (Tree : val) : val =
    let next_depth = rec_info (succ my_depth) in
    let is_empty = closure is_empty_2 @is_empty &my_alloc_region
    with { Tree = Tree }

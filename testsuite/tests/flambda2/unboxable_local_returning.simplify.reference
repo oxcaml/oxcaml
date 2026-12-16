@@ -1,8 +1,6 @@
 let code ret_local_1 deleted in
 let code loopify(never) size(13) stub
-      ret_local_1_1 (param : imm tagged)
-        my_closure &my_alloc_region &my_region &my_ghost_region my_depth
-        : float boxed stack =
+      ret_local_1_1 (param : imm tagged) : float boxed stack =
   (let ret_local_unboxed =
      %project_function_slot.[ret_local].[ret_local_unboxed] (my_closure)
    in
@@ -16,9 +14,7 @@ let code loopify(never) size(13) stub
 in
 let code ret_heap_3 deleted in
 let code loopify(never) size(13) stub
-      ret_heap_3_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : float boxed =
+      ret_heap_3_1 (param : imm tagged) : float boxed =
   (let ret_heap_unboxed =
      %project_function_slot.[ret_heap].[ret_heap_unboxed] (my_closure)
    in
@@ -30,9 +26,7 @@ let code loopify(never) size(13) stub
 in
 let $immstring_7 = "ok" in
 let code loopify(never) size(1) newer_version_of(ret_local_1)
-      ret_local_1_2 (param : imm tagged)
-        my_closure &my_alloc_region &my_region &my_ghost_region my_depth
-        : float stack =
+      ret_local_1_2 (param : imm tagged) : float stack =
   goto ret (0x1p+0)
 in
 let $ret_local_8 =
@@ -41,9 +35,7 @@ and $ret_local_unboxed_9 =
   closure ret_local_1_2 @ret_local_unboxed &my_alloc_region
 in
 let code loopify(never) size(1) newer_version_of(ret_heap_3)
-      ret_heap_3_2 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : float =
+      ret_heap_3_2 (param : imm tagged) : float =
   goto ret (0x1p+1)
 in
 let $ret_heap_10 =

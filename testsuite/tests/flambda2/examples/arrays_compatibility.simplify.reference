@@ -5,7 +5,7 @@ let code convert_fast_1 deleted in
 let $empty_array_0 = Empty_array in
 let code f_2 deleted in
 let code inline(never) loopify(never) size(8) newer_version_of(index_0)
-      index_0_1 (source) my_closure &my_alloc_region my_depth : imm array =
+      index_0_1 (source) : imm array =
   let Pmakearray = %array.`imm`.mut.my_alloc_region (0, 0) in
   let Popaque = %opaque (Pmakearray) in
   goto ret (Popaque)
@@ -13,7 +13,6 @@ in
 let $index_3 = closure index_0_1 @index &my_alloc_region in
 let code inline(always) loopify(never) size(60) newer_version_of(convert_fast_1)
       convert_fast_1_1 (offset : imm tagged, index : imm array)
-        my_closure &my_alloc_region my_depth
         : [ 0 of imm tagged * imm tagged ] =
   let line = %opaque (0) in
   (let prim = %phys_eq (line, 0) in
@@ -51,7 +50,6 @@ in
 let $Pmakeblock_5 = Block 0 ($empty_array_0, $index_3, $convert_fast_4) in
 let code loopify(never) size(75) newer_version_of(f_2)
       f_2_1 (fast : imm tagged, source : val, offset : imm tagged)
-        my_closure &my_alloc_region my_depth
         : [ 0 of imm tagged * imm tagged ] =
   (let untagged = %untag_imm (fast) in
    switch untagged

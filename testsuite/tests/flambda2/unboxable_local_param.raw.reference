@@ -1,7 +1,4 @@
-(let code size(10)
-       f_1 (_x_unboxed : float)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+(let code size(10) f_1 (_x_unboxed : float) : imm tagged =
    let my_closure_1 = %project_function_slot.[f_unboxed].[f] (my_closure) in
    let unboxed_param_region = %begin_region () in
    (let _x =
@@ -14,18 +11,14 @@
        let `unit` = %end_region (unboxed_param_region) in
        goto ret (unboxed_param_result0)
  in
- let code loopify(never) size(10) stub
-       f_1_1 (_x : float boxed)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+ let code loopify(never) size(10) stub f_1_1 (_x : float boxed) : imm tagged =
    let _x_unboxed = %unbox_num.`float` (_x) in
    let f_unboxed = %project_function_slot.[f].[f_unboxed] (my_closure) in
    apply direct(f_1 &my_alloc_region)
      (f_unboxed : _ -> imm tagged) (_x_unboxed) -> ret
  in
  let $float_0 = 0x0p+0 in
- let code size(11)
-       g_3 (_x_unboxed : float) my_closure &my_alloc_region my_depth : float =
+ let code size(11) g_3 (_x_unboxed : float) : float =
    let my_closure_1 = %project_function_slot.[g_unboxed].[g] (my_closure) in
    let unboxed_param_region = %begin_region () in
    (let _x =
@@ -39,10 +32,7 @@
        let `unit` = %end_region (unboxed_param_region) in
        goto ret (result_unboxed)
  in
- let code loopify(never) size(11) stub
-       g_3_1 (_x : float boxed)
-         my_closure &my_alloc_region my_depth
-         : float boxed =
+ let code loopify(never) size(11) stub g_3_1 (_x : float boxed) : float boxed =
    (let _x_unboxed = %unbox_num.`float` (_x) in
     let g_unboxed = %project_function_slot.[g].[g_unboxed] (my_closure) in
     apply direct(g_3 &my_alloc_region)

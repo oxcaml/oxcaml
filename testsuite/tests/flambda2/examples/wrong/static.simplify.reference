@@ -2,9 +2,7 @@ let code g_1 deleted in
 let code h_2 deleted in
 let code f_0 deleted in
 let code loopify(never) size(12) newer_version_of(g_1)
-      g_1_1 (b : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      g_1_1 (b : imm tagged) : imm tagged =
   let x = %project_value_slot.[g].[x] (my_closure) in
   let untagged = %untag_imm (b) in
   switch untagged
@@ -12,9 +10,7 @@ let code loopify(never) size(12) newer_version_of(g_1)
     | 1 -> ret (x)
 in
 let code loopify(never) size(10) newer_version_of(h_2)
-      h_2_1 (acc : imm tagged, x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      h_2_1 (acc : imm tagged, x : imm tagged) : imm tagged =
   let g = %project_value_slot.[h].[g] (my_closure) in
   apply direct(g_1_1 &my_alloc_region) (g : _ -> imm tagged) (0) -> k
     where k (apply_result : imm tagged) =
@@ -26,7 +22,6 @@ let code loopify(never) size(58) newer_version_of(f_0)
       f_0_1
         (x : imm tagged,
          l : [ 0 | 0 of imm tagged * [ 0 | 0 of imm tagged * val ] ])
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   let g = closure g_1_1 @g &my_alloc_region with { x = x } in
   let h = closure h_2_1 @h &my_alloc_region with { g = g } in

@@ -8,7 +8,6 @@ in
 let code f_0 deleted in
 let code loopify(never) size(43) newer_version_of(f_0)
       f_0_1 (table, table_1 : val array, c : imm tagged, min : imm tagged, t)
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   (let int_sub = %int_barith.sub (c, min) in
    (let prim = %array_length (table_1) in

@@ -8,9 +8,7 @@ let set_of_closures
       with { env = env }
     end
 and code loopify(never) size(4) newer_version_of(foobar_0)
-      foobar_0_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      foobar_0_1 (param : imm tagged) : imm tagged =
   apply direct(aux_1_1 &my_alloc_region)
     ($aux_2 : _ -> imm tagged) (0) -> ret
 and set_of_closures
@@ -19,9 +17,7 @@ and set_of_closures
       with { env_1 = env_1 }
     end
 and code loopify(done) size(15) newer_version_of(aux_1)
-      aux_1_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      aux_1_1 (param : imm tagged) : imm tagged =
   goto `self`
     where rec `self` =
       let env_2 = %project_value_slot.[aux].[env_1] ($aux_2) in

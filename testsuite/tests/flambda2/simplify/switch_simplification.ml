@@ -15,7 +15,6 @@ let all_boolean_simplifications x = function
 let code all_boolean_simplifications_0 deleted in
 let code loopify(never) size(2) newer_version_of(all_boolean_simplifications_0)
       all_boolean_simplifications_0_1 (x, param : imm tagged)
-        my_closure &my_alloc_region my_depth
         : val? * val? * val? =
   let not_scrutinee = %boolean_not (param) in
   goto ret (param, not_scrutinee, x)
@@ -40,7 +39,6 @@ let code all_large_simplifications_1 deleted in
 let $switch_block_7 = Value_array [|0; 0; $const_block_5; $const_block_5|] in
 let code loopify(never) size(4) newer_version_of(all_large_simplifications_1)
       all_large_simplifications_1_1 (x, param : imm tagged)
-        my_closure &my_alloc_region my_depth
         : val? * val? * val? * val? =
   let final_arg = %int_barith.add (1, param) in
   let arg = %array_load ($switch_block_7, param) in
@@ -63,9 +61,7 @@ let shared_affine_functions = function
 [%%expect_fexpr Simplify{|
 let code shared_affine_functions_2 deleted in
 let code loopify(never) size(7) newer_version_of(shared_affine_functions_2)
-      shared_affine_functions_2_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : val? * val? =
+      shared_affine_functions_2_1 (param : imm tagged) : val? * val? =
   let scaled_arg = %int_barith.mul (param, 2) in
   let final_arg = %int_barith.add (1, scaled_arg) in
   goto ret (scaled_arg, final_arg)
@@ -90,9 +86,7 @@ let code shared_lookup_table_3 deleted in
 let $switch_block_14 = Value_array [|0; 0; $const_block_12; $const_block_12|]
 in
 let code loopify(never) size(2) newer_version_of(shared_lookup_table_3)
-      shared_lookup_table_3_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : val? * val? * val? =
+      shared_lookup_table_3_1 (param : imm tagged) : val? * val? * val? =
   let arg = %array_load ($switch_block_14, param) in
   goto ret (param, arg, arg)
 in
@@ -114,9 +108,7 @@ let code multiple_lookup_tables_4 deleted in
 let $switch_block_18 = Value_array [|0; 1; 0; 1|] in
 let $switch_block_19 = Value_array [|1; 1; 0; 0|] in
 let code loopify(never) size(3) newer_version_of(multiple_lookup_tables_4)
-      multiple_lookup_tables_4_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : val? * val? =
+      multiple_lookup_tables_4_1 (param : imm tagged) : val? * val? =
   let arg = %array_load.`imm` ($switch_block_18, param) in
   let arg_1 = %array_load.`imm` ($switch_block_19, param) in
   goto ret (arg, arg_1)
@@ -145,9 +137,7 @@ let offset_lookup_table i =
 let code offset_lookup_table_5 deleted in
 let $switch_block_25 = Value_array [|0; 2; 1|] in
 let code loopify(never) size(30) newer_version_of(offset_lookup_table_5)
-      offset_lookup_table_5_1 (i : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      offset_lookup_table_5_1 (i : imm tagged) : imm tagged =
   (let prim = %int_comp.ne (i, 0) in
    switch prim
      | 0 -> k (1i)
@@ -208,9 +198,7 @@ let poison_prevents_boolean_not b =
 let code poison_prevents_boolean_not_6 deleted in
 let $switch_block_32 = Int_array [|0; 0; 1|] in
 let code loopify(never) size(14) newer_version_of(poison_prevents_boolean_not_6)
-      poison_prevents_boolean_not_6_1 (b : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      poison_prevents_boolean_not_6_1 (b : imm tagged) : imm tagged =
   (let arg = %array_load.`int` ($switch_block_32, b) in
    let final_arg = %int_barith.sub (1, b) in
    goto k (arg, final_arg))

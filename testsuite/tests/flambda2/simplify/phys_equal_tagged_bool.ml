@@ -14,9 +14,7 @@ let eq_true o =
 [%%expect_fexpr Simplify{|
 let code eq_true_0 deleted in
 let code loopify(never) size(12) newer_version_of(eq_true_0)
-      eq_true_0_1 (o : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      eq_true_0_1 (o : imm tagged) : imm tagged =
   let prim = %phys_ne (o, 0) in
   switch prim
     | 0 -> ret (7)
@@ -33,9 +31,7 @@ let eq_false o =
 [%%expect_fexpr Simplify{|
 let code eq_false_1 deleted in
 let code loopify(never) size(13) newer_version_of(eq_false_1)
-      eq_false_1_1 (o : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      eq_false_1_1 (o : imm tagged) : imm tagged =
   let prim = %phys_ne (o, 0) in
   let prim_1 = %boolean_not.`imm` (prim) in
   switch prim_1
@@ -53,9 +49,7 @@ let neq_true o =
 [%%expect_fexpr Simplify{|
 let code neq_true_2 deleted in
 let code loopify(never) size(13) newer_version_of(neq_true_2)
-      neq_true_2_1 (o : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      neq_true_2_1 (o : imm tagged) : imm tagged =
   let prim = %phys_ne (o, 0) in
   let prim_1 = %boolean_not.`imm` (prim) in
   switch prim_1
@@ -73,9 +67,7 @@ let neq_false o =
 [%%expect_fexpr Simplify{|
 let code neq_false_3 deleted in
 let code loopify(never) size(12) newer_version_of(neq_false_3)
-      neq_false_3_1 (o : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      neq_false_3_1 (o : imm tagged) : imm tagged =
   let prim = %phys_ne (o, 0) in
   switch prim
     | 0 -> ret (7)
@@ -93,9 +85,7 @@ let true_eq o =
 [%%expect_fexpr Simplify{|
 let code true_eq_4 deleted in
 let code loopify(never) size(12) newer_version_of(true_eq_4)
-      true_eq_4_1 (o : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      true_eq_4_1 (o : imm tagged) : imm tagged =
   let prim = %phys_ne (o, 0) in
   switch prim
     | 0 -> ret (7)
@@ -113,7 +103,7 @@ let not_a_bool s x y =
 [%%expect_fexpr Simplify{|
 let code not_a_bool_5 deleted in
 let code loopify(never) size(17) newer_version_of(not_a_bool_5)
-      not_a_bool_5_1 (s : val, x, y) my_closure &my_alloc_region my_depth =
+      not_a_bool_5_1 (s : val, x, y) =
   let prim = %string_load.[`8`] (s, 0n) in
   let c = %tag_imm (prim) in
   let prim_1 = %phys_eq (c, 99) in
@@ -133,8 +123,7 @@ let not_a_bool_against_one s x y =
 [%%expect_fexpr Simplify{|
 let code not_a_bool_against_one_6 deleted in
 let code loopify(never) size(17) newer_version_of(not_a_bool_against_one_6)
-      not_a_bool_against_one_6_1 (s : val, x, y)
-        my_closure &my_alloc_region my_depth =
+      not_a_bool_against_one_6_1 (s : val, x, y) =
   let prim = %string_load.[`8`] (s, 0n) in
   let c = %tag_imm (prim) in
   let prim_1 = %phys_eq (c, 1) in

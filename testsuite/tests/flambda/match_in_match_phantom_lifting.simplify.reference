@@ -2,7 +2,7 @@ let code g_0 deleted in
 let code h_1 deleted in
 let code f_2 deleted in
 let code inline(never) loopify(never) size(1) newer_version_of(g_0)
-      g_0_1 (x : val) my_closure &my_alloc_region my_depth : val =
+      g_0_1 (x : val) : val =
   let Popaque = %opaque (x) in
   goto ret (Popaque)
 in
@@ -12,7 +12,6 @@ let code inline(always) loopify(never) size(53) newer_version_of(h_1)
         (x : [ 0 | 0 of imm tagged ],
          c2 : imm tagged,
          needed_by_phantom_let z : imm tagged)
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   let phantom dbg = %int_barith.add (z, 1) in
   (let prim = %is_int (x) in
@@ -59,7 +58,6 @@ let code loopify(never) size(59) newer_version_of(f_2)
         (c1 : imm tagged,
          needed_by_phantom_let c2 : imm tagged,
          needed_by_phantom_let z : imm tagged)
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   (let untagged = %untag_imm (c1) in
    switch untagged

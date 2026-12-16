@@ -3,7 +3,7 @@ let code bar_1 deleted in
 let $foo_1 =
   closure foo_0_1 @foo &my_alloc_region
 and code rec loopify(never) size(23) newer_version_of(foo_0)
-      foo_0_1 (x : imm tagged) my_closure &my_alloc_region my_depth =
+      foo_0_1 (x : imm tagged) =
   let Popaque = %opaque (1) in
   (let untagged = %untag_imm (Popaque) in
    switch untagged
@@ -19,7 +19,7 @@ and code rec loopify(never) size(23) newer_version_of(foo_0)
         $foo_1 ~ depth my_depth -> succ my_depth (int_sub) -> ret
 in
 let code loopify(never) size(61) newer_version_of(bar_1)
-      bar_1_1 (x : imm tagged) my_closure &my_alloc_region my_depth =
+      bar_1_1 (x : imm tagged) =
   let Popaque = %opaque (1) in
   (let untagged = %untag_imm (Popaque) in
    switch untagged

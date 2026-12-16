@@ -25,9 +25,7 @@ let $immstring_0 = "FOO" in
           with { foo = foo }
         end
     and code loopify(never) size(9) newer_version_of(f_0)
-          f_0_1 (x)
-            my_closure &my_alloc_region my_depth
-            : [ 0 of val? * val * [ 0 of imm tagged * imm tagged ] ] =
+          f_0_1 (x) : [ 0 of val? * val * [ 0 of imm tagged * imm tagged ] ] =
       let Pmakeblock =
         %block.[`0`].my_alloc_region (x, $g_2, $block_to_lift_3)
       in
@@ -40,9 +38,7 @@ let $immstring_0 = "FOO" in
           with { foo_1 = foo_1 }
         end
     and code loopify(never) size(15) newer_version_of(g_1)
-          g_1_1 (y : imm tagged)
-            my_closure &my_alloc_region my_depth
-            : imm tagged =
+          g_1_1 (y : imm tagged) : imm tagged =
       let foo_2 = %project_value_slot.[g].[foo_1] ($g_2) in
       (let untagged = %untag_imm (foo_2) in
        switch untagged

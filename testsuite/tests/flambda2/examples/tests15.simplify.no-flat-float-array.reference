@@ -14,7 +14,6 @@ let code foo_6 deleted in
 let $immstring_4 = " \\ \n " in
 let code loopify(never) size(11) newer_version_of(list_to_array_0)
       list_to_array_0_1 (param : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
-        my_closure &my_alloc_region my_depth
         : val array =
   let prim = %is_int (param) in
   switch prim
@@ -30,7 +29,6 @@ let code loopify(never) size(7) newer_version_of(is_c_1)
          param :
            [ 0 of imm tagged |1 of imm tagged |2 of imm tagged
            |3 of imm tagged ])
-        my_closure &my_alloc_region my_depth
         : imm tagged =
   let prim = %get_tag (param) in
   let eq = %int_comp.`imm`.eq (prim, 2i) in
@@ -39,18 +37,14 @@ let code loopify(never) size(7) newer_version_of(is_c_1)
 in
 let $is_c_6 = closure is_c_1_1 @is_c &my_alloc_region in
 let code loopify(never) size(5) newer_version_of(set_to_x_2)
-      set_to_x_2_1 (b : val, i : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      set_to_x_2_1 (b : val, i : imm tagged) : imm tagged =
   let prim = %num_conv.[tagged_imm].[`nativeint`] (i) in
   let Pbytessetu = %bytes_or_bigstring_set.bytes.[`8`] (b, prim, 120s) in
   goto ret (0)
 in
 let $set_to_x_7 = closure set_to_x_2_1 @set_to_x &my_alloc_region in
 let code loopify(never) size(3) newer_version_of(classical_id_3)
-      classical_id_3_1 (b : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      classical_id_3_1 (b : imm tagged) : imm tagged =
   let Pnot = %boolean_not (b) in
   let Pnot_1 = %boolean_not (Pnot) in
   goto ret (Pnot_1)
@@ -58,24 +52,18 @@ in
 let $classical_id_8 = closure classical_id_3_1 @classical_id &my_alloc_region
 in
 let code loopify(never) size(1) newer_version_of(swapped_4)
-      swapped_4_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      swapped_4_1 (param : imm tagged) : imm tagged =
   goto ret (17459)
 in
 let $swapped_9 = closure swapped_4_1 @swapped &my_alloc_region in
 let code loopify(never) size(3) newer_version_of(negate_5)
-      negate_5_1 (x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      negate_5_1 (x : imm tagged) : imm tagged =
   let int_neg = %int_barith.sub (0, x) in
   goto ret (int_neg)
 in
 let $negate_10 = closure negate_5_1 @negate &my_alloc_region in
 let code loopify(never) size(2) newer_version_of(foo_6)
-      foo_6_1 (x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      foo_6_1 (x : imm tagged) : imm tagged =
   let int_or = %int_barith.or (x, 42) in
   goto ret (int_or)
 in

@@ -923,11 +923,38 @@ and code_binding ppf
        (pp_like "fdo_entry_annotation%a" Fdo_annotation.With_body_hash.print))
     fdo_entry_annotation Flambda_colours.pop code_id id;
   let { params; closure_var; region_vars; depth_var; body } = params_and_body in
-  Format.fprintf ppf "%a@]@ @[<hov 2>%a%a@ %a@]%a%s@]@] =@ %a"
+  let is_implicit implicit (v : variable) =
+    String.equal v.txt (Fexpr.Implicit_variable.to_string implicit)
+  in
+  let all_vars_are_implicit =
+    is_implicit My_closure closure_var
+    && is_implicit My_depth depth_var
+    &&
+    (* NB: in the absence of explicit vars, we use the [result_mode] to
+       determine whether stack allocation is allowed -- make sure the printing
+       is consistent! *)
+    match region_vars, result_mode with
+    | Not_alloc_stack { alloc_region }, Not_alloc_stack ->
+      is_implicit My_alloc_region alloc_region
+    | ( Maybe_alloc_stack { alloc_region; region; ghost_region },
+        Maybe_alloc_stack ) ->
+      is_implicit My_alloc_region alloc_region
+      && is_implicit My_region region
+      && is_implicit My_ghost_region ghost_region
+    | Not_alloc_stack _, Maybe_alloc_stack
+    | Maybe_alloc_stack _, Not_alloc_stack ->
+      false
+  in
+  let code_vars ppf =
+    if not all_vars_are_implicit
+    then
+      Format.fprintf ppf "@ @[<hov 2>%a%a@ %a@]" variable closure_var
+        (alloc_mode_for_applications variable ~space:Before)
+        region_vars variable depth_var
+  in
+  Format.fprintf ppf "%a@]%t%a%s@]@] =@ %a"
     (kinded_parameters ~space:Before)
-    params variable closure_var
-    (alloc_mode_for_applications variable ~space:Before)
-    region_vars variable depth_var
+    params code_vars
     (pp_option ~space:Before (pp_like ": %a" arity))
     ret_arity
     (match result_mode with

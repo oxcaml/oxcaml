@@ -3,15 +3,13 @@ let code nth_char_1 deleted in
 let code needs_try_region_2 deleted in
 let code gadt_match_3 deleted in
 let code loopify(never) size(5) newer_version_of(set_0)
-      set_0_1 (t : val) my_closure &my_alloc_region my_depth : imm tagged =
+      set_0_1 (t : val) : imm tagged =
   let Psetfield = %block_set.`imm`.[`0`] (t, 42) in
   goto ret (0)
 in
 let $set_1 = closure set_0_1 @set &my_alloc_region in
 let code loopify(never) size(7) newer_version_of(nth_char_1)
-      nth_char_1_1 (s : val, n : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      nth_char_1_1 (s : val, n : imm tagged) : imm tagged =
   let prim = %num_conv.[tagged_imm].[`nativeint`] (n) in
   let prim_1 = %string_load.[`8`] (s, prim) in
   let Pstringrefu = %tag_imm (prim_1) in
@@ -19,9 +17,7 @@ let code loopify(never) size(7) newer_version_of(nth_char_1)
 in
 let $nth_char_2 = closure nth_char_1_1 @nth_char &my_alloc_region in
 let code loopify(never) size(1) newer_version_of(needs_try_region_2)
-      needs_try_region_2_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      needs_try_region_2_1 (param : imm tagged) : imm tagged =
   let Popaque = %opaque (42) in
   goto ret (1)
 in
@@ -29,9 +25,7 @@ let $needs_try_region_3 =
   closure needs_try_region_2_1 @needs_try_region &my_alloc_region
 in
 let code loopify(never) size(12) newer_version_of(gadt_match_3)
-      gadt_match_3_1 (x : [ 0 |1 | 0 of imm tagged ], n : val)
-        my_closure &my_alloc_region my_depth
-        : val =
+      gadt_match_3_1 (x : [ 0 |1 | 0 of imm tagged ], n : val) : val =
   (let untagged = %untag_imm (x) in
    switch untagged
      | 0 -> ret (n)

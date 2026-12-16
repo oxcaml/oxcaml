@@ -4,9 +4,7 @@ let $f_1 =
 and $g_2 =
   closure g_1_1 @g &my_alloc_region
 and code rec loopify(never) size(18) newer_version_of(g_1)
-      g_1_1 (y : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      g_1_1 (y : imm tagged) : imm tagged =
   let prim = %int_comp.gt (y, 3) in
   switch prim
     | 0 -> ret (7)
@@ -18,9 +16,7 @@ and code rec loopify(never) size(18) newer_version_of(g_1)
           (int_sub)
           -> ret
 and code rec loopify(never) size(18) newer_version_of(f_0)
-      f_0_1 (x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      f_0_1 (x : imm tagged) : imm tagged =
   let prim = %int_comp.lt (x, 4) in
   switch prim
     | 0 -> ret (42)

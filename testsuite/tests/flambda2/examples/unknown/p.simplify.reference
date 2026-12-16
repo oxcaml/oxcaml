@@ -3,25 +3,24 @@ let code `fn[p.ml:11,19--31]_2` deleted in
 let code bar_1 deleted in
 let code f_3 deleted in
 let code inline(never) loopify(never) size(1) newer_version_of(foo_0)
-      foo_0_1 (k, o, param) my_closure &my_alloc_region my_depth : imm tagged =
+      foo_0_1 (k, o, param) : imm tagged =
   goto ret (0)
 in
 let $foo_1 = closure foo_0_1 @foo &my_alloc_region in
 let code loopify(never) size(1) newer_version_of(`fn[p.ml:11,19--31]_2`)
-      `fn[p.ml:11,19--31]_2_1` (x) my_closure &my_alloc_region my_depth =
+      `fn[p.ml:11,19--31]_2_1` (x) =
   goto ret (x)
 in
 let $`fn[p.ml:11,19--31]_3` =
   closure `fn[p.ml:11,19--31]_2_1` @`fn[p.ml:11,19--31]` &my_alloc_region
 in
 let code loopify(never) size(4) newer_version_of(bar_1)
-      bar_1_1 (oc, z) my_closure &my_alloc_region my_depth : imm tagged =
+      bar_1_1 (oc, z) : imm tagged =
   apply direct(foo_0_1 &my_alloc_region)
     ($foo_1 : _ -> imm tagged) ($`fn[p.ml:11,19--31]_3`, oc, z) -> ret
 in
 let $bar_2 = closure bar_1_1 @bar &my_alloc_region in
-let code loopify(never) size(4) newer_version_of(f_3)
-      f_3_1 (z) my_closure &my_alloc_region my_depth : imm tagged =
+let code loopify(never) size(4) newer_version_of(f_3) f_3_1 (z) : imm tagged =
   apply direct(foo_0_1 &my_alloc_region) inlining_state(depth(10))
     ($foo_1 : _ -> imm tagged) ($`fn[p.ml:11,19--31]_3`, 0, z) -> ret
 in

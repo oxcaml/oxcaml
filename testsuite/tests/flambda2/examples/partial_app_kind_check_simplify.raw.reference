@@ -1,20 +1,13 @@
 let $first_const_0 = Block 0 () in
-(let code inline(always) size(1)
-       cast_1 (param : imm tagged, x : val)
-         my_closure &my_alloc_region my_depth
-         : val =
+(let code inline(always) size(1) cast_1 (param : imm tagged, x : val) : val =
    let next_depth = rec_info (succ my_depth) in
    goto ret (x)
  in
- let code inline(never) size(1)
-       f_2 (param, param_1) my_closure &my_alloc_region my_depth : imm tagged =
+ let code inline(never) size(1) f_2 (param, param_1) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    goto ret (0)
  in
- let code size(28)
-       test_0 (u : imm tagged, a, b)
-         my_closure &my_alloc_region my_depth
-         : int64 =
+ let code size(28) test_0 (u : imm tagged, a, b) : int64 =
    let next_depth = rec_info (succ my_depth) in
    let cast = closure cast_1 @cast &my_alloc_region in
    let f = closure f_2 @f &my_alloc_region in

@@ -1,9 +1,6 @@
 (let $immstring_1 = "Cow" in
  let $immstring_2 = "Sheep" in
- let code size(37)
-       f_0 (x : imm tagged, str : val)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+ let code size(37) f_0 (x : imm tagged, str : val) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let prim = %string_length (str) in
    let Pstringlength = %tag_imm (prim) in
@@ -19,10 +16,7 @@
    let int_add_3 = %int_barith.add (int_add_2, Pstringlength) in
    goto ret (int_add_3)
  in
- let code size(31)
-       foo_1 (af : float ^ 2, y : float boxed)
-         my_closure &my_alloc_region my_depth
-         : float boxed =
+ let code size(31) foo_1 (af : float ^ 2, y : float boxed) : float boxed =
    let next_depth = rec_info (succ my_depth) in
    let prim = %block_load.`float`.[`1`] (af) in
    let Pfloatfield = %box_num.`float`.my_alloc_region (prim) in

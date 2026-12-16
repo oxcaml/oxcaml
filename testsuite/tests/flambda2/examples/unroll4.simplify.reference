@@ -2,7 +2,7 @@ let code odd_2 deleted and code even_1 deleted in
 let code parity_is_0 deleted in
 let code k_3 deleted in
 let code rec loopify(never) size(26) newer_version_of(odd_2)
-      odd_2_1 (n : imm tagged) my_closure &my_alloc_region my_depth =
+      odd_2_1 (n : imm tagged) =
   let k = %project_value_slot.[odd].[k] (my_closure) in
   let even = %project_function_slot.[odd].[even] (my_closure) in
   let prim = %phys_eq (n, 0) in
@@ -16,7 +16,7 @@ let code rec loopify(never) size(26) newer_version_of(odd_2)
       apply direct(even_1_1 &my_alloc_region)
         even ~ depth my_depth -> succ my_depth (int_sub) -> ret
 and code rec loopify(never) size(26) newer_version_of(even_1)
-      even_1_1 (n : imm tagged) my_closure &my_alloc_region my_depth =
+      even_1_1 (n : imm tagged) =
   let k = %project_value_slot.[even].[k] (my_closure) in
   let odd = %project_function_slot.[even].[odd] (my_closure) in
   let prim = %phys_eq (n, 0) in
@@ -31,8 +31,7 @@ and code rec loopify(never) size(26) newer_version_of(even_1)
         odd ~ depth my_depth -> succ my_depth (int_sub) -> ret
 in
 let code inline(always) loopify(never) size(222) newer_version_of(parity_is_0)
-      parity_is_0_1 (p : imm tagged, n : imm tagged, k : val)
-        my_closure &my_alloc_region my_depth =
+      parity_is_0_1 (p : imm tagged, n : imm tagged, k : val) =
   let even = closure even_1_1 @even &my_alloc_region
   and odd = closure odd_2_1 @odd &my_alloc_region
   with { k = k }
@@ -120,7 +119,7 @@ let code inline(always) loopify(never) size(222) newer_version_of(parity_is_0)
 in
 let $parity_is_1 = closure parity_is_0_1 @parity_is &my_alloc_region in
 let code inline(always) loopify(never) size(1) newer_version_of(k_3)
-      k_3_1 (b) my_closure &my_alloc_region my_depth =
+      k_3_1 (b) =
   goto ret (b)
 in
 let $k_2 = closure k_3_1 @k &my_alloc_region in
@@ -129,7 +128,7 @@ let $even_5 =
 and $odd_6 =
   closure odd_2_2 @odd &my_alloc_region
 and code rec loopify(never) size(18) newer_version_of(odd_2_1)
-      odd_2_2 (n : imm tagged) my_closure &my_alloc_region my_depth =
+      odd_2_2 (n : imm tagged) =
   let prim = %phys_eq (n, 0) in
   switch prim
     | 0 -> k
@@ -139,7 +138,7 @@ and code rec loopify(never) size(18) newer_version_of(odd_2_1)
       apply direct(even_1_2 &my_alloc_region) inlining_state(depth(1))
         $even_5 ~ depth my_depth -> succ my_depth (int_sub) -> ret
 and code rec loopify(never) size(18) newer_version_of(even_1_1)
-      even_1_2 (n : imm tagged) my_closure &my_alloc_region my_depth =
+      even_1_2 (n : imm tagged) =
   let prim = %phys_eq (n, 0) in
   switch prim
     | 0 -> k

@@ -5,9 +5,7 @@ let code f4_3 deleted in
 let $immstring_1 = "Local_exns_to_jumps.Exit2" in
 let $immstring_0 = "Local_exns_to_jumps.Exit" in
 let code loopify(never) size(48) newer_version_of(f2_1)
-      f2_1_1 (x : imm tagged, g : val)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      f2_1_1 (x : imm tagged, g : val) : imm tagged =
   let try_region = %begin_try_region () in
   let try_ghost_region = %begin_try_ghost_region () in
   goto k1 (x)
@@ -50,9 +48,7 @@ let code loopify(never) size(48) newer_version_of(f2_1)
 in
 let $f2_4 = closure f2_1_1 @f2 &my_alloc_region in
 let code loopify(never) size(48) newer_version_of(f3_2)
-      f3_2_1 (x : imm tagged, g : val)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      f3_2_1 (x : imm tagged, g : val) : imm tagged =
   let try_region = %begin_try_region () in
   let try_ghost_region = %begin_try_ghost_region () in
   goto k1 (x)
@@ -95,9 +91,7 @@ let code loopify(never) size(48) newer_version_of(f3_2)
 in
 let $f3_5 = closure f3_2_1 @f3 &my_alloc_region in
 let code loopify(never) size(55) newer_version_of(f4_3)
-      f4_3_1 (x : imm tagged, g : val)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      f4_3_1 (x : imm tagged, g : val) : imm tagged =
   let try_region = %begin_try_region () in
   let try_ghost_region = %begin_try_ghost_region () in
   goto k1 (x)
@@ -151,9 +145,7 @@ apply ccall noalloc &my_alloc_region
   where k (Pccall) =
     let $Exit_2 = Block immutable_unique 248 ($immstring_0, Pccall) in
     let code loopify(never) size(53) newer_version_of(f1_0)
-          f1_0_1 (x : imm tagged, g : val)
-            my_closure &my_alloc_region my_depth
-            : imm tagged =
+          f1_0_1 (x : imm tagged, g : val) : imm tagged =
       let try_region = %begin_try_region () in
       let try_ghost_region = %begin_try_ghost_region () in
       goto k1 push(k)

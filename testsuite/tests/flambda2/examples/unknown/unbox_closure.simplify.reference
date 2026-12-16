@@ -2,9 +2,7 @@ let code `fn[unbox_closure.ml:12,12--25]_2` deleted in
 let code bar_1 deleted in
 let code foobar_0 deleted in
 let code loopify(never) size(7) newer_version_of(`fn[unbox_closure.ml:12,12--25]_2`)
-      `fn[unbox_closure.ml:12,12--25]_2_1` (z : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      `fn[unbox_closure.ml:12,12--25]_2_1` (z : imm tagged) : imm tagged =
   let x =
     %project_value_slot.[`fn[unbox_closure.ml:12,12--25]`].[x] (my_closure)
   in
@@ -16,7 +14,7 @@ let code loopify(never) size(7) newer_version_of(`fn[unbox_closure.ml:12,12--25]
   goto ret (int_add_1)
 in
 let code loopify(never) size(18) newer_version_of(bar_1)
-      bar_1_1 (y : imm tagged) my_closure &my_alloc_region my_depth : val =
+      bar_1_1 (y : imm tagged) : val =
   let x = %project_value_slot.[bar].[x_1] (my_closure) in
   let Popaque = %opaque (0) in
   let `fn[unbox_closure.ml:12,12--25]` =
@@ -27,9 +25,7 @@ let code loopify(never) size(18) newer_version_of(bar_1)
   goto ret (`fn[unbox_closure.ml:12,12--25]`)
 in
 let code loopify(never) size(53) newer_version_of(foobar_0)
-      foobar_0_1 (b : imm tagged, x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      foobar_0_1 (b : imm tagged, x : imm tagged) : imm tagged =
   let `region` = %begin_region () in
   let bar = closure bar_1_1 @bar &my_alloc_region &`region`
   with { x_1 = x }

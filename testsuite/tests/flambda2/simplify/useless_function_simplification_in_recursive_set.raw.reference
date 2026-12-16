@@ -1,15 +1,11 @@
 let $first_const_0 = Block 0 () in
-(let code size(3)
-       g_1 (param : imm tagged)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+(let code size(3) g_1 (param : imm tagged) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let x = %project_value_slot.[g].[x] (my_closure) in
    let h = %project_function_slot.[g].[h] (my_closure) in
    goto ret (0)
  in
- let code size(7)
-       h_2 (param : imm tagged) my_closure &my_alloc_region my_depth =
+ let code size(7) h_2 (param : imm tagged) =
    let next_depth = rec_info (succ my_depth) in
    let x = %project_value_slot.[h].[x] (my_closure) in
    let g = %project_function_slot.[h].[g] (my_closure) in
@@ -18,8 +14,7 @@ let $first_const_0 = Block 0 () in
      where k1 (apply_result : imm tagged) =
        goto ret (x)
  in
- let code inline(always) size(22)
-       make_0 (x) my_closure &my_alloc_region my_depth : val =
+ let code inline(always) size(22) make_0 (x) : val =
    let next_depth = rec_info (succ my_depth) in
    let g = closure g_1 @g &my_alloc_region
    and h = closure h_2 @h &my_alloc_region

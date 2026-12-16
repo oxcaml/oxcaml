@@ -1,8 +1,7 @@
 let code last_any_0 deleted in
 let code last_value_1 deleted in
 let code inline(never) loopify(never) size(47) newer_version_of(last_any_0)
-      last_any_0_1 (h : val, `default`, n : imm tagged)
-        my_closure &my_alloc_region my_depth =
+      last_any_0_1 (h : val, `default`, n : imm tagged) =
   let for_stop = %int_barith.sub (n, 1) in
   (let prim = %int_comp.le (0, for_stop) in
    switch prim
@@ -33,9 +32,7 @@ let code inline(never) loopify(never) size(47) newer_version_of(last_any_0)
 in
 let $last_any_1 = closure last_any_0_1 @last_any &my_alloc_region in
 let code inline(never) loopify(never) size(47) newer_version_of(last_value_1)
-      last_value_1_1 (h : val, `default` : val, n : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : val =
+      last_value_1_1 (h : val, `default` : val, n : imm tagged) : val =
   let for_stop = %int_barith.sub (n, 1) in
   (let prim = %int_comp.le (0, for_stop) in
    switch prim

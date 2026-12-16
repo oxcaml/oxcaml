@@ -3,14 +3,12 @@ let code consume_1 deleted in
 let code Make_2 deleted in
 let $Pmakeblock_0 = Block 0 (0) in
 let code inline(never) loopify(never) size(1) newer_version_of(print_int_0)
-      print_int_0_1 (x) my_closure &my_alloc_region my_depth : imm tagged =
+      print_int_0_1 (x) : imm tagged =
   goto ret (0)
 in
 let $print_int_1 = closure print_int_0_1 @print_int &my_alloc_region in
 let code inline(never) loopify(never) size(5)
-      consume_1_1 (Pmakeblock_into_m_field_0)
-        my_closure &my_alloc_region my_depth
-        : unit =
+      consume_1_1 (Pmakeblock_into_m_field_0) : unit =
   let Pfield = Pmakeblock_into_m_field_0 in
   apply direct(print_int_0_1 &my_alloc_region)
     ($print_int_1 : _ -> imm tagged) (Pfield) -> k
@@ -18,8 +16,7 @@ let code inline(never) loopify(never) size(5)
       goto ret
 in
 let $consume_2 = closure consume_1_1 @consume &my_alloc_region in
-let code inline(never) loopify(never) size(6)
-      Make_2_1 (N : val) my_closure &my_alloc_region my_depth : unit =
+let code inline(never) loopify(never) size(6) Make_2_1 (N : val) : unit =
   let x = %block_load.[`0`] (N) in
   let Pmakeblock_into_Pmakeblock_field_0 = x in
   apply direct(consume_1_1 &my_alloc_region)

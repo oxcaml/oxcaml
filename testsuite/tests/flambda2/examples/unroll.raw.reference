@@ -1,8 +1,5 @@
 let $first_const_0 = Block 0 () in
-(let code rec size(27)
-       fact_0 (n : imm tagged)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
+(let code rec size(27) fact_0 (n : imm tagged) : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    (let prim = %phys_eq (n, 0) in
     let eq = %tag_imm (prim) in

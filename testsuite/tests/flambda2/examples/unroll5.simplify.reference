@@ -5,7 +5,7 @@ let code test3_3 deleted in
 let $foo_1 =
   closure foo_0_1 @foo &my_alloc_region
 and code rec loopify(never) size(80) newer_version_of(foo_0)
-      foo_0_1 (x : imm tagged) my_closure &my_alloc_region my_depth =
+      foo_0_1 (x : imm tagged) =
   let Popaque = %opaque (1) in
   (let untagged = %untag_imm (Popaque) in
    switch untagged
@@ -66,12 +66,12 @@ and code rec loopify(never) size(80) newer_version_of(foo_0)
         $foo_1 ~ depth my_depth -> succ my_depth (int_sub) -> ret
 in
 let code loopify(never) size(4) newer_version_of(test1_1)
-      test1_1_1 (x : imm tagged) my_closure &my_alloc_region my_depth =
+      test1_1_1 (x : imm tagged) =
   apply direct(foo_0_1 &my_alloc_region) $foo_1 (x) -> ret
 in
 let $test1_2 = closure test1_1_1 @test1 &my_alloc_region in
 let code loopify(never) size(80) newer_version_of(test2_2)
-      test2_2_1 (x : imm tagged) my_closure &my_alloc_region my_depth =
+      test2_2_1 (x : imm tagged) =
   let Popaque = %opaque (1) in
   (let untagged = %untag_imm (Popaque) in
    switch untagged
@@ -125,7 +125,7 @@ let code loopify(never) size(80) newer_version_of(test2_2)
 in
 let $test2_3 = closure test2_2_1 @test2 &my_alloc_region in
 let code loopify(never) size(232) newer_version_of(test3_3)
-      test3_3_1 (x : imm tagged) my_closure &my_alloc_region my_depth =
+      test3_3_1 (x : imm tagged) =
   let Popaque = %opaque (1) in
   (let untagged = %untag_imm (Popaque) in
    switch untagged

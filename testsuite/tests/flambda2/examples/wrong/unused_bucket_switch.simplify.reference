@@ -2,15 +2,13 @@ let code opaque_0 deleted in
 let $immstring_0 = "urk" in
 let code f_1 deleted in
 let code inline(never) loopify(never) size(1) newer_version_of(opaque_0)
-      opaque_0_1 (x) my_closure &my_alloc_region my_depth =
+      opaque_0_1 (x) =
   goto ret (x)
 in
 let $opaque_1 = closure opaque_0_1 @opaque &my_alloc_region in
 let $Pmakeblock_3 = Block 0 ($`*predef*`.caml_exn_Failure, $immstring_0) in
 let code loopify(never) size(16) newer_version_of(f_1)
-      f_1_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      f_1_1 (param : imm tagged) : imm tagged =
   apply direct(opaque_0_1 &my_alloc_region)
     ($opaque_1 : _ -> [ 0 |1 ]) (1) -> k1
     where k1 (param_1) =

@@ -26,9 +26,7 @@ let $immstring_0 = "FOO" in
           with { foo = foo }
         end
     and code loopify(never) size(27) newer_version_of(f_0)
-          f_0_1 (x, b : imm tagged)
-            my_closure &my_alloc_region my_depth
-            : [ 0 of val? * val ] =
+          f_0_1 (x, b : imm tagged) : [ 0 of val? * val ] =
       (let untagged = %untag_imm (b) in
        switch untagged
          | 0 -> k
@@ -45,9 +43,7 @@ let $immstring_0 = "FOO" in
           with { foo_1 = foo_1 }
         end
     and code loopify(never) size(15) newer_version_of(g_2)
-          g_2_1 (y : imm tagged)
-            my_closure &my_alloc_region my_depth
-            : imm tagged =
+          g_2_1 (y : imm tagged) : imm tagged =
       let foo_2 = %project_value_slot.[g].[foo_1] ($g_3) in
       (let untagged = %untag_imm (foo_2) in
        switch untagged
@@ -62,9 +58,7 @@ let $immstring_0 = "FOO" in
           with { foo_2 = foo_1 }
         end
     and code loopify(never) size(17) newer_version_of(h_1)
-          h_1_1 (y : imm tagged)
-            my_closure &my_alloc_region my_depth
-            : imm tagged =
+          h_1_1 (y : imm tagged) : imm tagged =
       let foo_2 = %project_value_slot.[h].[foo_2] ($h_2) in
       (let untagged = %untag_imm (foo_2) in
        switch untagged

@@ -2,25 +2,19 @@ let code x_0 deleted in
 let code id_switch_1 deleted in
 let code not_switch_2 deleted in
 let code inline(always) loopify(never) size(5) newer_version_of(x_0)
-      x_0_1 (xt0 : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      x_0_1 (xt0 : imm tagged) : imm tagged =
   let prim = %int_comp.ne (xt0, 0) in
   let int_notequal = %tag_imm (prim) in
   goto ret (int_notequal)
 in
 let $x_1 = closure x_0_1 @x &my_alloc_region in
 let code loopify(never) size(1) newer_version_of(id_switch_1)
-      id_switch_1_1 (t0 : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      id_switch_1_1 (t0 : imm tagged) : imm tagged =
   goto ret (t0)
 in
 let $id_switch_2 = closure id_switch_1_1 @id_switch &my_alloc_region in
 let code loopify(never) size(2) newer_version_of(not_switch_2)
-      not_switch_2_1 (t2 : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      not_switch_2_1 (t2 : imm tagged) : imm tagged =
   let Pnot = %boolean_not (t2) in
   goto ret (Pnot)
 in

@@ -1,8 +1,6 @@
 let code f_0 deleted in
 let code loopify(never) size(50) newer_version_of(f_0)
-      f_0_1 (g : val, x : [ 0 | 0 of val ])
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      f_0_1 (g : val, x : [ 0 | 0 of val ]) : imm tagged =
   (let prim = %is_int (x) in
    switch prim
      | 0 -> k3

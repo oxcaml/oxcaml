@@ -3,7 +3,6 @@ let code `fn[tests8.ml:20,49--61]_3` deleted in
 let code map_foo_0 deleted and code `fn[tests8.ml:20,12--80]_1` deleted in
 let code loopify(never) size(1) newer_version_of(`fn[tests8.ml:20,62--77]_2`)
       `fn[tests8.ml:20,62--77]_2_1` (param : imm tagged)
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val * val ] =
   goto ret (0)
 in
@@ -12,9 +11,7 @@ let $`fn[tests8.ml:20,62--77]_2` =
     &my_alloc_region
 in
 let code loopify(never) size(1) newer_version_of(`fn[tests8.ml:20,49--61]_3`)
-      `fn[tests8.ml:20,49--61]_3_1` (x : val)
-        my_closure &my_alloc_region my_depth
-        : val =
+      `fn[tests8.ml:20,49--61]_3_1` (x : val) : val =
   goto ret (x)
 in
 let $`fn[tests8.ml:20,49--61]_3` =
@@ -25,7 +22,6 @@ let $map_foo_1 =
   closure map_foo_0_1 @map_foo &my_alloc_region
 and code rec loopify(never) size(44) newer_version_of(map_foo_0)
       map_foo_0_1 (f : val, seq : val, param : imm tagged)
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val * val ] =
   apply &my_alloc_region seq (0) -> k
     where k (`*match*` : [ 0 | 0 of val * val ]) =
@@ -49,7 +45,6 @@ and code rec loopify(never) size(44) newer_version_of(map_foo_0)
                 goto ret (Pmakeblock)))
 and code loopify(never) size(4) newer_version_of(`fn[tests8.ml:20,12--80]_1`)
       `fn[tests8.ml:20,12--80]_1_1` (param : imm tagged)
-        my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val * val ] =
   apply direct(map_foo_0_1 &my_alloc_region) inlined(never)
     ($map_foo_1 ~ depth do_not_inline -> do_not_inline

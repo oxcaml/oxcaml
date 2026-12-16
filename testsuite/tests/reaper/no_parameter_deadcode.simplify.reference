@@ -3,9 +3,7 @@ let $immstring_0 = "j" in
 let code j_2 deleted in
 let code make_0 deleted in
 let code rec loopify(never) size(22) newer_version_of(g_1)
-      g_1_1 (x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      g_1_1 (x : imm tagged) : imm tagged =
   let k = %project_value_slot.[g].[k] (my_closure) in
   let prim = %int_comp.gt (x, 10) in
   switch prim
@@ -21,8 +19,7 @@ let code rec loopify(never) size(22) newer_version_of(g_1)
           (int_add)
           -> ret
 in
-let code loopify(never) size(12) newer_version_of(j_2)
-      j_2_1 my_closure &my_alloc_region my_depth : imm tagged =
+let code loopify(never) size(12) newer_version_of(j_2) j_2_1 : imm tagged =
   let stdout =
     %project_value_slot.[print_string].[stdout]
       ($Stdlib.camlStdlib__print_string_43_94)
@@ -35,9 +32,7 @@ let code loopify(never) size(12) newer_version_of(j_2)
       goto ret (0)
 in
 let code inline(always) loopify(never) size(53) newer_version_of(make_0)
-      make_0_1 (k : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : [ 0 of val * val ] =
+      make_0_1 (k : imm tagged) : [ 0 of val * val ] =
   let g = closure g_1_1 @g &my_alloc_region
   and j = closure j_2_1 @j &my_alloc_region
   with { k = k }
@@ -46,8 +41,7 @@ let code inline(always) loopify(never) size(53) newer_version_of(make_0)
   goto ret (Pmakeblock)
 in
 let $make_1 = closure make_0_1 @make &my_alloc_region in
-let code loopify(never) size(12) newer_version_of(j_2_1)
-      j_2_2 my_closure &my_alloc_region my_depth : imm tagged =
+let code loopify(never) size(12) newer_version_of(j_2_1) j_2_2 : imm tagged =
   let stdout =
     %project_value_slot.[print_string].[stdout]
       ($Stdlib.camlStdlib__print_string_43_94)
@@ -64,9 +58,7 @@ let $g_2 =
 and $j_3 =
   closure j_2_2 @j &my_alloc_region
 and code rec loopify(never) size(21) newer_version_of(g_1_1)
-      g_1_2 (x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      g_1_2 (x : imm tagged) : imm tagged =
   let prim = %int_comp.gt (x, 10) in
   switch prim
     | 0 -> k

@@ -4,9 +4,7 @@ let $even_1 =
 and $odd_2 =
   closure odd_1_1 @odd &my_alloc_region
 and code rec loopify(never) size(18) newer_version_of(odd_1)
-      odd_1_1 (n : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      odd_1_1 (n : imm tagged) : imm tagged =
   let prim = %phys_eq (n, 0) in
   switch prim
     | 0 -> k
@@ -18,9 +16,7 @@ and code rec loopify(never) size(18) newer_version_of(odd_1)
           (int_sub)
           -> ret
 and code rec loopify(never) size(18) newer_version_of(even_0)
-      even_0_1 (n : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      even_0_1 (n : imm tagged) : imm tagged =
   let prim = %phys_eq (n, 0) in
   switch prim
     | 0 -> k

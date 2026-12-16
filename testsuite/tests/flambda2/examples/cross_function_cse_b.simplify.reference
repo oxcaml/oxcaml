@@ -4,42 +4,34 @@ let code g_2 deleted in
 let code f_classic_3 deleted in
 let code g_classic_4 deleted in
 let code inline(always) loopify(never) size(7) newer_version_of(some_0)
-      some_0_1 (x) my_closure &my_alloc_region my_depth : [ 0 | 0 of val? ] =
+      some_0_1 (x) : [ 0 | 0 of val? ] =
   let Pmakeblock = %block.[`0`].my_alloc_region (x) in
   goto ret (Pmakeblock)
 in
 let $some_1 = closure some_0_1 @some &my_alloc_region in
 let code loopify(never) size(14) newer_version_of(f_1)
-      f_1_1 (x)
-        my_closure &my_alloc_region my_depth
-        : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
+      f_1_1 (x) : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
   let a = %block.[`0`].my_alloc_region (x) in
   let Pmakeblock = %block.[`0`].my_alloc_region (a, a) in
   goto ret (Pmakeblock)
 in
 let $f_2 = closure f_1_1 @f &my_alloc_region in
 let code loopify(never) size(14) newer_version_of(g_2)
-      g_2_1 (x)
-        my_closure &my_alloc_region my_depth
-        : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
+      g_2_1 (x) : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
   let Pmakeblock = %block.[`0`].my_alloc_region (x) in
   let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock, Pmakeblock) in
   goto ret (Pmakeblock_1)
 in
 let $g_3 = closure g_2_1 @g &my_alloc_region in
 let code loopify(never) size(14) newer_version_of(f_classic_3)
-      f_classic_3_1 (x)
-        my_closure &my_alloc_region my_depth
-        : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
+      f_classic_3_1 (x) : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
   let a = %block.[`0`].my_alloc_region (x) in
   let Pmakeblock = %block.[`0`].my_alloc_region (a, a) in
   goto ret (Pmakeblock)
 in
 let $f_classic_4 = closure f_classic_3_1 @f_classic &my_alloc_region in
 let code loopify(never) size(14) newer_version_of(g_classic_4)
-      g_classic_4_1 (x)
-        my_closure &my_alloc_region my_depth
-        : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
+      g_classic_4_1 (x) : [ 0 of [ 0 | 0 of val? ] * [ 0 | 0 of val? ] ] =
   let Pmakeblock = %block.[`0`].my_alloc_region (x) in
   let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock, Pmakeblock) in
   goto ret (Pmakeblock_1)

@@ -5,27 +5,21 @@ let code is_none_value_3 deleted in
 let code caller_any_4 deleted in
 let code caller_value_5 deleted in
 let code inline(never) loopify(never) size(6) newer_version_of(passthrough_any_0)
-      passthrough_any_0_1 (h : val)
-        my_closure &my_alloc_region my_depth
-        : [ 0 | 0 of any ] =
+      passthrough_any_0_1 (h : val) : [ 0 | 0 of any ] =
   apply &my_alloc_region h (0) -> ret
 in
 let $passthrough_any_1 =
   closure passthrough_any_0_1 @passthrough_any &my_alloc_region
 in
 let code inline(never) loopify(never) size(6) newer_version_of(passthrough_value_1)
-      passthrough_value_1_1 (h : val)
-        my_closure &my_alloc_region my_depth
-        : [ 0 | 0 of val ] =
+      passthrough_value_1_1 (h : val) : [ 0 | 0 of val ] =
   apply &my_alloc_region h (0) -> ret
 in
 let $passthrough_value_2 =
   closure passthrough_value_1_1 @passthrough_value &my_alloc_region
 in
 let code inline(never) loopify(never) size(21) newer_version_of(is_none_any_2)
-      is_none_any_2_1 (p : imm tagged, h : val)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      is_none_any_2_1 (p : imm tagged, h : val) : imm tagged =
   (let untagged = %untag_imm (p) in
    switch untagged
      | 0 -> k1
@@ -39,9 +33,7 @@ let code inline(never) loopify(never) size(21) newer_version_of(is_none_any_2)
 in
 let $is_none_any_3 = closure is_none_any_2_1 @is_none_any &my_alloc_region in
 let code inline(never) loopify(never) size(21) newer_version_of(is_none_value_3)
-      is_none_value_3_1 (p : imm tagged, h : val)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      is_none_value_3_1 (p : imm tagged, h : val) : imm tagged =
   (let untagged = %untag_imm (p) in
    switch untagged
      | 0 -> k1
@@ -57,9 +49,7 @@ let $is_none_value_4 =
   closure is_none_value_3_1 @is_none_value &my_alloc_region
 in
 let code inline(never) loopify(never) size(19) newer_version_of(caller_any_4)
-      caller_any_4_1 (h : val)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      caller_any_4_1 (h : val) : imm tagged =
   apply direct(passthrough_any_0_1 &my_alloc_region)
     ($passthrough_any_1 : _ -> [ 0 | 0 of imm tagged ]) (h) -> k
     where k (`*match*` : [ 0 | 0 of imm tagged ]) =
@@ -74,9 +64,7 @@ let code inline(never) loopify(never) size(19) newer_version_of(caller_any_4)
 in
 let $caller_any_5 = closure caller_any_4_1 @caller_any &my_alloc_region in
 let code inline(never) loopify(never) size(19) newer_version_of(caller_value_5)
-      caller_value_5_1 (h : val)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
+      caller_value_5_1 (h : val) : imm tagged =
   apply direct(passthrough_value_1_1 &my_alloc_region)
     ($passthrough_value_2 : _ -> [ 0 | 0 of val ]) (h) -> k
     where k (`*match*` : [ 0 | 0 of val ]) =
