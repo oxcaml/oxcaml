@@ -857,54 +857,99 @@ let strings_eq budget a b =
      && consume budget (String.length a)
      && String.equal a b
 
-let substrings_eq (a : substring) (b : substring) =
-  let bounds (s : substring) =
-    let size = String.length s.str in
-    let clamp (n : nat) =
-      if is_small n then min (small_nat_to_int n) size else size
-    in
-    let start = clamp s.start in
-    start, max start (clamp s.stop)
+(** The part of its string that a raw substring stands for, as Lean's
+    [Substring.Raw.beq] sees it: an end that is not a valid position is taken to
+    be the end of the string, and an inverted substring is empty. *)
+let substring_bounds (s : substring) =
+  let size = String.length s.str in
+  let repair (n : nat) =
+    if not (is_small n)
+    then size
+    else
+      let i = small_nat_to_int n in
+      if i >= size
+      then size
+      else
+        let c = Char.code (String.unsafe_get s.str i) in
+        if
+          c land 0x80 = 0
+          || c land 0xe0 = 0xc0
+          || c land 0xf0 = 0xe0
+          || c land 0xf8 = 0xf0
+        then i
+        else size
   in
-  let a_start, a_stop = bounds a and b_start, b_stop = bounds b in
-  let len = a_stop - a_start in
+  let start = repair s.start in
+  start, max start (repair s.stop)
+
+let substrings_compare (a : substring) (b : substring) =
+  let a_start, a_stop = substring_bounds a in
+  let b_start, b_stop = substring_bounds b in
+  let a_len = a_stop - a_start and b_len = b_stop - b_start in
   let rec go i =
-    i = len
-    || Char.equal
-         (String.unsafe_get a.str (a_start + i))
-         (String.unsafe_get b.str (b_start + i))
-       && go (i + 1)
+    if i = min a_len b_len
+    then Int.compare a_len b_len
+    else
+      let c =
+        Char.compare
+          (String.unsafe_get a.str (a_start + i))
+          (String.unsafe_get b.str (b_start + i))
+      in
+      if c <> 0 then c else go (i + 1)
   in
-  len = b_stop - b_start && go 0
+  go 0
 
-let preresolved_eq a b =
+let preresolved_compare a b =
   match a, b with
-  | Namespace a, Namespace b -> name_eq a b
+  | Namespace a, Namespace b -> name_compare a b
   | Decl (a, fields), Decl (b, fields') ->
-    name_eq a b && List.equal String.equal fields fields'
-  | (Namespace _ | Decl _), _ -> false
+    let c = name_compare a b in
+    if c <> 0 then c else List.compare String.compare fields fields'
+  | Namespace _, Decl _ -> -1
+  | Decl _, Namespace _ -> 1
 
-(* Lean's [Syntax.structEq], charged one unit for each node. *)
-let rec syntaxes_eq budget a b =
-  consume budget 1
-  &&
+(** A total order on syntax whose equivalence is Lean's [Syntax.structEq], which
+    ignores source positions: [missing], then nodes by kind, number of arguments
+    and arguments, then atoms by their text, then identifiers by their raw text,
+    name and resolutions. *)
+let rec syntaxes_compare a b =
   match a, b with
-  | Missing, Missing -> true
+  | Missing, Missing -> 0
   | Node (_, kind, args), Node (_, kind', args') ->
     let size = Lean_array.size args in
     let rec go i =
-      i = size
-      || syntaxes_eq budget
-           (Obj.obj (Lean_array.get args i))
-           (Obj.obj (Lean_array.get args' i))
-         && go (i + 1)
+      if i = size
+      then 0
+      else
+        let c =
+          syntaxes_compare
+            (Obj.obj (Lean_array.get args i))
+            (Obj.obj (Lean_array.get args' i))
+        in
+        if c <> 0 then c else go (i + 1)
     in
-    name_eq kind kind' && size = Lean_array.size args' && go 0
-  | Atom (_, a), Atom (_, b) -> String.equal a b
+    let c = name_compare kind kind' in
+    if c <> 0
+    then c
+    else
+      let c = Int.compare size (Lean_array.size args') in
+      if c <> 0 then c else go 0
+  | Atom (_, a), Atom (_, b) -> String.compare a b
   | Ident (_, raw, name, preresolved), Ident (_, raw', name', preresolved') ->
-    substrings_eq raw raw' && name_eq name name'
-    && List.equal preresolved_eq preresolved preresolved'
-  | (Missing | Node _ | Atom _ | Ident _), _ -> false
+    let c = substrings_compare raw raw' in
+    if c <> 0
+    then c
+    else
+      let c = name_compare name name' in
+      if c <> 0
+      then c
+      else List.compare preresolved_compare preresolved preresolved'
+  | Missing, (Node _ | Atom _ | Ident _) -> -1
+  | Node _, (Atom _ | Ident _) -> -1
+  | Atom _, Ident _ -> -1
+  | (Node _ | Atom _ | Ident _), Missing -> 1
+  | (Atom _ | Ident _), Node _ -> 1
+  | Ident _, Atom _ -> 1
 
 let data_values_eq budget a b =
   a == b
@@ -915,7 +960,8 @@ let data_values_eq budget a b =
   | Of_name a, Of_name b -> name_eq a b
   | Of_nat a, Of_nat b -> nat_eq a b
   | Of_int a, Of_int b -> tag (lean_int_dec_eq a b) <> 0
-  | Of_syntax a, Of_syntax b -> syntaxes_eq budget a b
+  | Of_syntax a, Of_syntax b ->
+    consume budget 1 && syntaxes_compare a b = 0
   | (Of_string _ | Of_bool _ | Of_name _ | Of_nat _ | Of_int _ | Of_syntax _), _
     ->
     false
@@ -1056,14 +1102,16 @@ let data_value_kind value =
   | Of_int _ -> 4
   | Of_syntax _ -> 5
 
-(* Integers and syntax are not ordered. *)
+(* Lean's C++ leaves integers and syntax unordered, so that its orders on
+   expressions are not total; here they are ordered. *)
 let data_value_lt a b =
   match a, b with
   | Of_string a, Of_string b -> String.compare a b < 0
   | Of_bool a, Of_bool b -> tag a < tag b
   | Of_name a, Of_name b -> name_lt a b
   | Of_nat a, Of_nat b -> nat_lt a b
-  | Of_int _, Of_int _ | Of_syntax _, Of_syntax _ -> false
+  | Of_int a, Of_int b -> tag (lean_int_dec_lt a b) <> 0
+  | Of_syntax a, Of_syntax b -> syntaxes_compare a b < 0
   | (Of_string _ | Of_bool _ | Of_name _ | Of_nat _ | Of_int _ | Of_syntax _), _
     ->
     data_value_kind a < data_value_kind b

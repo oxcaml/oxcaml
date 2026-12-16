@@ -141,6 +141,103 @@ let check_scaleb () =
   check (same_float (scaleb 1. (R.int_of_int (-1075))) 0.) "tie to even";
   check (same_float (scaleb (-1.) (R.int_of_int (-1075))) (-0.)) "negative tie"
 
+(* Orders on expressions: [lt] and [quickLt] are strict total orders whose
+   equivalence is [==] on expressions. *)
+
+let name s = E.mk_str E.Anonymous s
+
+let mdata entries =
+  match E.mk_bvar (nat 0) with
+  | Bvar { data; _ } as expr -> E.Mdata { mdata = entries; expr; data }
+  | _ -> fail "mk_bvar"
+
+let no_info = Obj.repr 0
+
+(* [SourceInfo.synthetic], with two positions. *)
+let synthetic_info = Obj.repr (nat 1, nat 2)
+
+let atom s = E.Atom (no_info, s)
+
+let ident ?(resolved = []) str start stop n =
+  E.Ident
+    (no_info, { E.str; start = nat start; stop = nat stop }, name n, resolved)
+
+let node kind args =
+  E.Node (no_info, name kind, R.lean_array_mk (List.map Obj.repr args))
+
+(* Values in classes of equal ones, the classes in no particular order. *)
+let value_classes : E.data_value list list =
+  [ [E.Of_int (R.int_of_int 1); E.Of_int (R.int_of_int 1)];
+    [E.Of_int (R.int_of_int 2)];
+    [E.Of_int (R.int_of_int (-3))];
+    [E.Of_int (R.lean_nat_to_int (two_to 80))];
+    [E.Of_int (R.lean_int_neg (R.lean_nat_to_int (two_to 80)))];
+    [E.Of_nat (nat 1)];
+    [E.Of_string "a"];
+    [E.Of_syntax E.Missing];
+    [E.Of_syntax (atom "a"); E.Of_syntax (E.Atom (synthetic_info, "a"))];
+    [E.Of_syntax (atom "b")];
+    [E.Of_syntax (atom "")];
+    [ E.Of_syntax (ident "xab" 1 3 "n");
+      E.Of_syntax (ident "ab" 0 2 "n");
+      (* An end that is not a character boundary is the end of the string. *)
+      E.Of_syntax (ident "zzab" 2 77 "n") ];
+    [E.Of_syntax (ident "ab" 0 2 "m")];
+    [E.Of_syntax (ident "ab" 0 1 "n")];
+    [E.Of_syntax (ident "ab" 0 2 "n" ~resolved:[E.Namespace (name "n")])];
+    [E.Of_syntax (ident "ab" 0 2 "n" ~resolved:[E.Decl (name "n", [])])];
+    [E.Of_syntax (ident "ab" 0 2 "n" ~resolved:[E.Decl (name "n", ["f"])])];
+    [E.Of_syntax (node "k" [])];
+    [E.Of_syntax (node "k" [atom "a"]); E.Of_syntax (node "k" [atom "a"])];
+    [E.Of_syntax (node "k" [atom "b"])];
+    [E.Of_syntax (node "k" [atom "a"; E.Missing])];
+    [E.Of_syntax (node "l" [atom "a"])] ]
+
+let exprs_of values =
+  List.concat_map
+    (fun value ->
+      [ mdata [name "key", value];
+        (* A later entry must still be compared when the first ones tie. *)
+        mdata [name "key", value; name "z", E.Of_nat (nat 0)];
+        mdata [name "first", E.Of_nat (nat 0); name "key", value] ])
+    values
+
+let check_order () =
+  let classes = List.mapi (fun i values -> i, exprs_of values) value_classes in
+  let all =
+    List.concat_map
+      (fun (i, exprs) -> List.mapi (fun j e -> (i, j mod 3), e) exprs)
+      classes
+  in
+  let orders =
+    [ ("lt", fun a b -> to_bool (E.lean_expr_lt a b));
+      ("quickLt", fun a b -> to_bool (E.lean_expr_quick_lt a b)) ]
+  in
+  List.iter
+    (fun (order, lt) ->
+      List.iter
+        (fun (ka, a) ->
+          List.iter
+            (fun (kb, b) ->
+              let equal = to_bool (E.lean_expr_eqv a b) in
+              check
+                (equal = (ka = kb))
+                "eqv on metadata classes %d.%d %d.%d" (fst ka) (snd ka) (fst kb)
+                (snd kb);
+              let related = Bool.to_int (lt a b) + Bool.to_int (lt b a) in
+              check
+                (related = if equal then 0 else 1)
+                "%s is not total or not strict on metadata classes %d.%d %d.%d"
+                order (fst ka) (snd ka) (fst kb) (snd kb);
+              List.iter
+                (fun (_, c) ->
+                  if lt a b && lt b c
+                  then check (lt a c) "%s is not transitive" order)
+                all)
+            all)
+        all)
+    orders
+
 (* Raw substrings: positions that are not character boundaries, beyond the end,
    inverted or too big for a word. The expected results are those of Lean's
    definitions in [Init/Data/String/Substring.lean]. *)
@@ -272,4 +369,5 @@ let check_substrings () =
 
 let () =
   check_scaleb ();
+  check_order ();
   check_substrings ()
