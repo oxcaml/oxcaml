@@ -158,6 +158,7 @@ let run :
   let buckets : Cfg.basic_block list Int.Tbl.t =
     Int.Tbl.create (Label.Tbl.length cfg.blocks)
   in
+  (* Use the layout order here to be robust against label numbering in tests. *)
   Cfg_with_layout.iter_blocks cfg_with_layout ~f:(fun block ->
       (* CR-soon xclerc for xclerc: can the trap handler restriction be
          lifted? *)
