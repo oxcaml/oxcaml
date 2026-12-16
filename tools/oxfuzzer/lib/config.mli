@@ -78,6 +78,16 @@ val deep_recursion_max_depth : int
 
 val max_simple_expression_depth : int
 
+val max_byte_access_count : int
+
+val max_atomic_count : int
+
+val max_atomic_op_count : int
+
+val max_polymorphic_comparison_count : int
+
+val max_array_copy_count : int
+
 val max_probability : int
 
 (* Probabilities out of [max_probability]. *)
@@ -157,6 +167,10 @@ val fuelless_recursive_function_probability : int
     returning [c]. *)
 val recursive_function_result_probability : int
 
+val small_atomic_operand_probability : int
+
+val product_array_probability : int
+
 type assertion_mode =
   | Disabled
   | Unreachable_only
@@ -201,7 +215,12 @@ module Swarm : sig
       deep_recursion : bool;
       for_loops : bool;
       unboxed_unit : bool;
-      let_rec_shapes : bool
+      let_rec_shapes : bool;
+      byte_accesses : bool;
+      atomics : bool;
+      polymorphic_comparisons : bool;
+      array_operations : bool;
+      unboxed_product_arrays : bool
     }
 
   val create : Random.State.t -> t
