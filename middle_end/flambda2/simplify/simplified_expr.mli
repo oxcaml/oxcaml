@@ -40,19 +40,16 @@ and simplified_lets_and_let_conts = private
   | Simplified_let of simplified_defining_expr * simplified_lets_and_let_conts
   | Simplified_let_cont of
       simplified_let_cont_handlers * simplified_lets_and_let_conts
+  | Lifted_let_cont of lifted_let_cont * simplified_lets_and_let_conts
 
 and simplified_defining_expr =
   private
   (* CR-soon bclement: it seems like some fields don't actually have their place
      here. [removed_operations] could be accumulated in the basic block
-     directly, and [at_unit_toplevel] and [closure_info] could be stored there
-     as well (something went very wrong if these change in the middle of a basic
-     block). *)
+     directly, and [closure_info] could be stored there as well (something went
+     very wrong if these change in the middle of a basic block). *)
   { bindings_to_place : Simplified_named.binding_to_place list;
     removed_operations : Removed_operations.t;
-    lifted_constants_from_defining_expr : Lifted_constant_state.t;
-    at_unit_toplevel : bool;
-    closure_info : Closure_info.t;
     rewrite_id : Named_rewrite_id.t
   }
 
@@ -79,10 +76,16 @@ and simplified_handlers_group =
       }
 
 and simplified_let_cont_handlers =
-  { at_unit_toplevel : bool;
-    handlers_from_the_outside_to_the_inside : simplified_handlers_group list;
+  { handlers_from_the_outside_to_the_inside : simplified_handlers_group list;
     original_invariant_params : Bound_parameters.t;
     invariant_extra_params : Bound_parameters.t
+  }
+
+and lifted_let_cont =
+  { denv : Downwards_env.t;
+        (** The environment just before the let cont, at the time of lifting
+            (inside the generic continuation it is being lifted out of). *)
+    handlers : Original_handlers.t
   }
 
 and simplified_apply = private
@@ -130,14 +133,13 @@ val mark_as_cold : t -> t
 val simplified_let :
   bindings_to_place:Simplified_named.binding_to_place list ->
   removed_operations:Removed_operations.t ->
-  lifted_constants_from_defining_expr:Lifted_constant_state.t ->
-  at_unit_toplevel:bool ->
-  closure_info:Closure_info.t ->
   rewrite_id:Named_rewrite_id.t ->
   t ->
   t
 
 val simplified_let_cont : simplified_let_cont_handlers -> t -> t
+
+val lifted_let_cont : denv:Downwards_env.t -> Original_handlers.t -> t -> t
 
 val simplified_apply :
   ?result_arity:[`Complex] Flambda_arity.t ->

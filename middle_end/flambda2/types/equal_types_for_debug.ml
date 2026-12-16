@@ -166,7 +166,7 @@ let equal_row_like_case ~equal_type ~equal_maps_to ~equal_lattice ~equal_shape
          t2.env_extension
 
 let equal_array eq a1 a2 =
-  Array.length a1 = Array.length a2 && Array.for_all2 eq a1 a2
+  Iarray.length a1 = Iarray.length a2 && Iarray.for_all2 eq a1 a2
 
 let equal_row_like_block_case ~equal_type env (t1 : TG.row_like_block_case)
     (t2 : TG.row_like_block_case) =

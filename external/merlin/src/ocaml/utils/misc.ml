@@ -508,6 +508,21 @@ module Stdlib = struct
         array |> Array.to_list |> List.filteri f |> Array.of_list
   end
 
+  module Iarray = struct
+
+    let map_sharing f a =
+      let same = ref true in
+      let f' x =
+        let x' = f x in
+        if x != x' then
+          same := false;
+        x'
+      in
+      let a' = (Iarray.map [@inlined hint]) f' a in
+      if !same then a else a'
+
+  end
+
   module String = struct
     include String
     module Set = Set.Make(String)
@@ -1433,7 +1448,8 @@ module Int_literal_converter = struct
     let lower_limit, upper_limit =
       if parse_signedness str
       then min_int, max_int
-      else -max_uint, max_uint
+      else if str.[0] = '-' then -max_uint, 0
+      else 0, max_uint
     in
     if i < lower_limit || i > upper_limit
     then failwith "small int overflow";

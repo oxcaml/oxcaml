@@ -719,12 +719,7 @@ and let_expr env res let_expr =
 
 and let_cont env res (let_cont : Flambda.Let_cont.t) =
   match let_cont with
-  | Non_recursive
-      { handler;
-        num_free_occurrences;
-        is_applied_with_traps;
-        can_be_lifted = _
-      } ->
+  | Non_recursive { handler; num_free_occurrences; is_applied_with_traps } ->
     Non_recursive_let_cont_handler.pattern_match handler ~f:(fun k ~body ->
         let handler = Non_recursive_let_cont_handler.handler handler in
         match
@@ -887,7 +882,8 @@ and let_cont_rec env res invariant_params ~num_occurrences_of_invariant_params
            top-level, and the handler of a loop is clearly not top-level *)
         if not (Env.Symbol_inits.is_empty symbol_inits)
         then
-          Format.eprintf "Found leftover symbol inits in the body of a loop: %a"
+          Misc.fatal_errorf
+            "Found leftover symbol inits in the body of a loop:@ %a"
             Env.Symbol_inits.print symbol_inits;
         ( Continuation.Map.add k
             (invariant_vars @ vars, handler, free_vars_of_handler)

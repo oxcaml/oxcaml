@@ -67,15 +67,12 @@ val add_variable : t -> Bound_var.t -> Flambda2_types.t -> t
 val no_lifted_constants : t -> bool
 
 val add_to_lifted_constant_accumulator :
+  ?also_add_to_env:unit -> t -> Lifted_constant.t list -> t
+
+val fast_forward_lifted_constant_accumulator :
   ?also_add_to_env:unit -> t -> Lifted_constant_state.t -> t
 
 val get_lifted_constants : t -> Lifted_constant_state.t
-
-val get_and_clear_lifted_constants : t -> t * Lifted_constant_state.t
-
-val clear_lifted_constants : t -> t
-
-val set_lifted_constants : t -> Lifted_constant_state.t -> t
 
 val find_shareable_constant : t -> Static_const.t -> Symbol.t option
 
@@ -125,11 +122,6 @@ val find_debuginfo_rewrite : t -> bound_to:Simple.t -> Debuginfo.t option
 val are_lifting_conts : t -> Are_lifting_conts.t
 
 val with_are_lifting_conts : t -> Are_lifting_conts.t -> t
-
-val get_and_clear_lifted_continuations :
-  t -> t * (Downwards_env.t * Original_handlers.t) list
-
-val add_lifted_continuation : Downwards_env.t -> Original_handlers.t -> t -> t
 
 val get_continuation_lifting_budget : t -> int
 

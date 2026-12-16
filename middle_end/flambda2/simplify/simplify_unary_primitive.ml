@@ -73,7 +73,9 @@ let simplify_project_value_slot function_slot value_slot ~min_name_mode dacc
         if Coercion.is_id (Simple.coercion simple)
         then simple
         else
-          let _ty, simple = S.simplify_simple dacc simple ~min_name_mode in
+          let _ty, simple =
+            S.simplify_simple (DA.typing_env dacc) simple ~min_name_mode
+          in
           simple
       in
       let dacc =
@@ -820,7 +822,7 @@ let simplify_duplicate_array ~kind:_ ~(source_mutability : Mutability.t)
     | Known_result (element_kind, fields, alloc_mode) ->
       let length =
         T.this_tagged_immediate
-          (Array.length fields |> Target_ocaml_int.of_int machine_width)
+          (Iarray.length fields |> Target_ocaml_int.of_int machine_width)
       in
       let ty = T.mutable_array ~element_kind ~length alloc_mode in
       let dacc = DA.add_variable dacc result_var ty in

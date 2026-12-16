@@ -34,7 +34,7 @@ let empty () =
     { stack = [];
       map = Continuation.Map.empty;
       extra = Continuation.Map.empty;
-      lifted_constants = Lifted_constant_state.empty;
+      lifted_constants = [];
       dummy_toplevel_cont = wrong_dummy_toplevel_cont
     }
   in
@@ -97,6 +97,26 @@ let exit_continuation cont (t : t) =
     assert (Continuation.equal cont continuation);
     let map = Continuation.Map.add cont elt t.map in
     { t with stack; map }
+
+let forget_continuation cont (t : t) =
+  if
+    Flambda_features.check_invariants ()
+    && List.exists
+         (fun (elt : cont_info) -> Continuation.equal cont elt.continuation)
+         t.stack
+  then
+    Misc.fatal_errorf "Cannot forget continuation %a: it is still on the stack"
+      Continuation.print cont;
+  if not (Continuation.Map.mem cont t.map)
+  then
+    Misc.fatal_errorf "Cannot forget unknown continuation %a" Continuation.print
+      cont;
+  if Continuation.Map.mem cont t.extra
+  then
+    Misc.fatal_errorf
+      "Cannot forget continuation %a: it has extra params and args"
+      Continuation.print cont;
+  { t with map = Continuation.Map.remove cont t.map }
 
 let update_top_of_stack ~(t : t) ~f =
   match t.stack with
@@ -480,16 +500,16 @@ let normalize_lifted_constant_aux lifted_constant (elt : cont_info) =
   in
   elt
 
-let normalize_lifted_constants_aux lifted_constants elt =
-  Lifted_constant_state.fold lifted_constants ~init:elt
-    ~f:(fun elt lifted_constant ->
-      normalize_lifted_constant_aux lifted_constant elt)
+let normalize_lifted_constants_aux lifted_constants_list elt =
+  List.fold_left
+    (fun acc lifted_constants ->
+      Lifted_constant_state.fold lifted_constants ~init:acc
+        ~f:(fun elt lifted_constant ->
+          normalize_lifted_constant_aux lifted_constant elt))
+    elt lifted_constants_list
 
 let record_lifted_constants lifted_constants (t : t) =
-  { t with
-    lifted_constants =
-      Lifted_constant_state.union lifted_constants t.lifted_constants
-  }
+  { t with lifted_constants = lifted_constants :: t.lifted_constants }
 
 (* Normalisation *)
 (* ************* *)

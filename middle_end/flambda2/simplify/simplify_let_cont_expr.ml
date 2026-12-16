@@ -44,10 +44,6 @@ open! Simplify_import
 (* For each stage, the information received by this stage is of type
    stage_data. *)
 
-type one_original_handler =
-  | Rec of One_recursive_handler.t
-  | Non_rec of Non_recursive_handler.t
-
 type simplify_let_cont_data =
   { body : Expr.t;
     handlers : Original_handlers.t
@@ -55,13 +51,12 @@ type simplify_let_cont_data =
 
 type after_downwards_traversal_of_body_data =
   { denv_for_join : DE.t;
-    prior_lifted_constants : LCS.t;
-    handlers : Original_handlers.t
+    handlers : Original_handlers.t;
+    lifted_constants_before_body : LCS.t
   }
 
 type handler_after_downwards_traversal =
-  { original : one_original_handler;
-    params : Bound_parameters.t;
+  { params : Bound_parameters.t;
     simplified_handler : Simplified_expr.t;
     is_exn_handler : bool;
     is_cold : bool;
@@ -78,22 +73,10 @@ type after_downwards_traversal_of_body_and_handlers_data =
   { after_downwards_traversal_of_body : after_downwards_traversal_of_body_data;
     cont_uses_env_after_body : CUE.t;
     (* used for specialization *)
-    dacc_after_body : DA.t;
     simplified_body : Simplified_expr.t;
     cont_uses_env : CUE.t;
     (* total cont uses env in body + handlers, including the uses of the
        continuations currently being bound *)
-    at_unit_toplevel : bool;
-    consts_lifted_during_body : Lifted_constant_state.t;
-    consts_lifted_after_fork : Lifted_constant_state.t;
-    (* We need to keep a copy of the constants lifted during the body, separate
-       from the constants lifted after the fork (i.e. those from the body
-       **and** the handlers (there may be multiple handlers, e.g. during
-       specialization, or for recursive continuations)), because when
-       specializing a continuation, the consts lifted from the first downwards
-       pass on the handler must be dropped (but those from the body must be
-       kept), since we forget everything that happened during that pass. *)
-    lifted_params : Lifted_cont_params.t;
     invariant_params : Bound_parameters.t;
     invariant_extra_params_and_args : EPA.t;
     handlers : handler_after_downwards_traversal Continuation.Map.t
@@ -122,7 +105,7 @@ type rebuild_let_cont_data =
 
 (* Helpers *)
 
-let split_non_recursive_let_cont ~can_be_lifted handler =
+let split_non_recursive_let_cont handler =
   let cont, body =
     Non_recursive_let_cont_handler.pattern_match handler ~f:(fun cont ~body ->
         cont, body)
@@ -135,7 +118,7 @@ let split_non_recursive_let_cont ~can_be_lifted handler =
   in
   ( body,
     Non_recursive_handler.create ~cont ~params ~handler
-      ~lifted_params:Lifted_cont_params.empty ~is_exn_handler ~can_be_lifted
+      ~lifted_params:Bound_parameters.empty ~lifted_free_vars:[] ~is_exn_handler
       ~is_cold )
 
 let split_recursive_let_cont handlers =
@@ -156,64 +139,7 @@ let split_recursive_let_cont handlers =
   in
   body, invariant_params, continuation_handlers
 
-let extra_params_and_args_for_lifting callee_lifted_params uses =
-  let epa =
-    EPA.init_with_params_only
-      (Lifted_cont_params.bound_parameters callee_lifted_params)
-  in
-  List.fold_left
-    (fun epa one_use ->
-      let id = One_continuation_use.id one_use in
-      let env_at_use = One_continuation_use.env_at_use one_use in
-      let caller_stack_lifted_params =
-        DE.defined_variables_by_scope env_at_use
-      in
-      let args =
-        Lifted_cont_params.args ~callee_lifted_params
-          ~caller_stack_lifted_params
-      in
-      let extra_args =
-        List.map (fun arg -> EPA.Extra_arg.Already_in_scope arg) args
-      in
-      EPA.add_args_for_all_params epa id extra_args)
-    epa uses
-
-let arg_types_by_use_id_for_lifting callee_lifted_params uses =
-  let bound_callee_params =
-    Bound_parameters.to_list
-      (Lifted_cont_params.bound_parameters callee_lifted_params)
-  in
-  List.fold_left
-    (fun arg_types_by_use_id one_use ->
-      let id = One_continuation_use.id one_use in
-      let env_at_use = One_continuation_use.env_at_use one_use in
-      let caller_stack_lifted_params =
-        DE.defined_variables_by_scope env_at_use
-      in
-      let args =
-        Lifted_cont_params.args ~callee_lifted_params
-          ~caller_stack_lifted_params
-      in
-      let lifted_arg_types =
-        List.map2
-          (fun arg param ->
-            Continuation_uses.
-              { typing_env = DE.typing_env env_at_use;
-                arg_type =
-                  Flambda2_types.alias_type_of
-                    (KS.kind (Bound_parameter.kind param))
-                    arg
-              })
-          args bound_callee_params
-      in
-      List.map2
-        (fun arg_type_by_use_id arg_type ->
-          Apply_cont_rewrite_id.Map.add id arg_type arg_type_by_use_id)
-        arg_types_by_use_id lifted_arg_types)
-    (List.map (fun _ -> Apply_cont_rewrite_id.Map.empty) bound_callee_params)
-    uses
-
-let decide_param_usage_non_recursive ~free_names ~required_names
+let decide_param_usage_non_recursive ~handler ~art ~required_names
     ~removed_aliased ~exn_bucket param : Apply_cont_rewrite.used =
   (* The free_names computation is the reference here, because it records
      precisely what is actually used in the term being rebuilt. The required
@@ -225,6 +151,7 @@ let decide_param_usage_non_recursive ~free_names ~required_names
      accumulated are an over-approximation of the actual use constraints), we
      check here that all actually-used variables were also marked as used by the
      data_flow analysis. *)
+  let free_names = RE.free_names handler in
   let param_var = BP.var param in
   let is_used =
     match NO.count_variable_normal_mode free_names param_var with
@@ -234,17 +161,21 @@ let decide_param_usage_non_recursive ~free_names ~required_names
   if is_used && not (Name.Set.mem (Name.var param_var) required_names)
   then
     Misc.fatal_errorf
-      "The data_flow analysis marked the param %a@ as not required, but the \
-       free_names indicate it is actually used:@ \n\
-       free_names = %a"
-      BP.print param NO.print free_names;
+      "The data_flow analysis marked the following param as not required, but \
+       the free_names indicate it is actually used::@\n\
+       %a@\n\
+       free_names = %a@\n\
+       handler: %a"
+      BP.print param NO.print free_names (Rebuilt_expr.print art) handler;
   if is_used && Variable.Set.mem param_var removed_aliased
   then
     Misc.fatal_errorf
-      "The alias analysis marked the param %a@ as removed, but the free_names \
-       indicate it is actually used:@ \n\
-       free_names = %a"
-      BP.print param NO.print free_names;
+      "The alias analysis marked the following param as removed, but the \
+       free_names indicate it is actually used:@\n\
+       %a@\n\
+       free_names = %a@\n\
+       handler: %a"
+      BP.print param NO.print free_names (Rebuilt_expr.print art) handler;
   if is_used then Used else Unused
 
 let decide_param_usage_recursive ~required_names ~invariant_set ~removed_aliased
@@ -468,7 +399,19 @@ let prepare_to_rebuild_body ~rebuild_body
   rebuild_body simplified_body uacc ~after_rebuild:(fun body uacc ->
       rebuild_let_cont data ~after_rebuild body uacc)
 
-let add_lets_around_handler cont at_unit_toplevel uacc handler =
+let add_lets_around_handler ~bound_params cont uacc handler =
+  (* Lifted constant should be placed first, before the aliases of the Flow
+     analysis.
+
+     Indeed, if a lifted constant uses a parameter that is aliased by the Flow
+     analysis, we need the constant to use the aliased version, and thus be in
+     scope of the alias. Otherwise, the lifted constant can keep alive some
+     parameters that the Flow analysis aliased and has thus marked as
+     deleted. *)
+  let handler, uacc =
+    Simplify_common.place_required_lifted_constants handler uacc
+      ~bound_names:bound_params
+  in
   let Flow_types.Alias_result.{ continuation_parameters; _ } =
     UA.continuation_param_aliases uacc
   in
@@ -479,22 +422,6 @@ let add_lets_around_handler cont at_unit_toplevel uacc handler =
         "Continuation %a not found in the continuation param aliases map from \
          the Flow Analysis results."
         Continuation.print cont
-  in
-  let handler, uacc =
-    (* We might need to place lifted constants now, as they could depend on
-       continuation parameters. As such we must also compute the unused
-       parameters after placing any constants! *)
-    if not at_unit_toplevel
-    then handler, uacc
-    else
-      let uacc, lifted_constants_from_body =
-        UA.get_and_clear_lifted_constants uacc
-      in
-      EB.place_lifted_constants uacc
-        ~lifted_constants_from_defining_expr:LCS.empty
-        ~lifted_constants_from_body
-        ~put_bindings_around_body:(fun uacc ~body -> body, uacc)
-        ~body:handler
   in
   (* The [lets_to_introduce] rebind parameters that the alias analysis has
      removed from the continuation. These lets must be placed outside any lifted
@@ -545,8 +472,8 @@ let add_phantom_params_bindings uacc handler new_phantom_params =
   EB.make_new_let_bindings uacc ~body:handler
     ~bindings_outermost_first:new_phantom_param_bindings_outermost_first
 
-let rebuild_single_non_recursive_handler ~rebuild_expr ~at_unit_toplevel
-    ~is_single_inlinable_use ~original_invariant_params cont
+let rebuild_single_non_recursive_handler ~rebuild_expr ~is_single_inlinable_use
+    ~original_invariant_params cont
     (handler_to_rebuild : Simplified_expr.simplified_handler) uacc k =
   let { Simplified_expr.is_exn_handler;
         is_cold;
@@ -566,15 +493,37 @@ let rebuild_single_non_recursive_handler ~rebuild_expr ~at_unit_toplevel
       ~outer:extra_params_and_args
   in
   rebuild_expr simplified_handler uacc ~after_rebuild:(fun handler uacc ->
-      let handler, uacc =
-        add_lets_around_handler cont at_unit_toplevel uacc handler
-      in
-      let free_names_of_handler = RE.free_names handler in
       let extra_params_and_args =
         EPA.concat ~inner:extra_params_and_args
           ~outer:
             (extra_params_for_continuation_param_aliases cont uacc rewrite_ids)
         |> add_extra_params_for_mutable_unboxing cont uacc
+      in
+      (* The aliases added by the flow_analysis re-use the exact same variable,
+         name and stamp as the original dominator variable, which can throw off
+         the lifted constant placement analysis, so we exclude those from the
+         names we consider for lifted constant placement. *)
+      let bound_aliases =
+        let Flow_types.Alias_result.{ continuation_parameters; _ } =
+          UA.continuation_param_aliases uacc
+        in
+        let required_extra_args =
+          Continuation.Map.find cont continuation_parameters
+        in
+        Name_occurrences.create_variables
+          required_extra_args.extra_args_for_aliases Name_mode.normal
+      in
+      let bound_params =
+        Name_occurrences.diff
+          (Name_occurrences.union
+             (Bound_parameters.free_names params)
+             (Bound_parameters.free_names
+                (Continuation_extra_params_and_args.extra_params
+                   extra_params_and_args)))
+          ~without:bound_aliases
+      in
+      let handler, uacc =
+        add_lets_around_handler cont uacc handler ~bound_params
       in
       let exn_bucket =
         if is_exn_handler
@@ -584,7 +533,8 @@ let rebuild_single_non_recursive_handler ~rebuild_expr ~at_unit_toplevel
       in
       let removed_aliased = get_removed_aliased_params uacc cont in
       let decide_param_usage =
-        decide_param_usage_non_recursive ~free_names:free_names_of_handler
+        decide_param_usage_non_recursive ~handler
+          ~art:(UA.are_rebuilding_terms uacc)
           ~required_names:(UA.required_names uacc) ~removed_aliased ~exn_bucket
       in
       let rewrite =
@@ -600,7 +550,7 @@ let rebuild_single_non_recursive_handler ~rebuild_expr ~at_unit_toplevel
           Apply_cont_rewrite.print rewrite;
       let new_phantom_params =
         Bound_parameters.filter
-          (fun param -> NO.mem_var free_names_of_handler (BP.var param))
+          (fun param -> NO.mem_var (RE.free_names handler) (BP.var param))
           (Apply_cont_rewrite.get_unused_params rewrite)
       in
       let handler, uacc =
@@ -694,7 +644,6 @@ let rebuild_single_recursive_handler ~rebuild_expr cont
       let handler =
         if handler_to_rebuild.is_cold then RE.mark_as_cold handler else handler
       in
-      let handler, uacc = add_lets_around_handler cont false uacc handler in
       let rewrite =
         match UE.find_apply_cont_rewrite (UA.uenv uacc) cont with
         | None ->
@@ -705,6 +654,24 @@ let rebuild_single_recursive_handler ~rebuild_expr cont
         | Some rewrite -> rewrite
       in
       let free_names_of_handler = RE.free_names handler in
+      let handler, uacc =
+        let bound_aliases =
+          let Flow_types.Alias_result.{ continuation_parameters; _ } =
+            UA.continuation_param_aliases uacc
+          in
+          let required_extra_args =
+            Continuation.Map.find cont continuation_parameters
+          in
+          Name_occurrences.create_variables
+            required_extra_args.extra_args_for_aliases Name_mode.normal
+        in
+        let bound_params =
+          Name_occurrences.diff
+            (Apply_cont_rewrite.all_params_free_names rewrite)
+            ~without:bound_aliases
+        in
+        add_lets_around_handler cont uacc handler ~bound_params
+      in
       let new_phantom_params =
         Bound_parameters.filter
           (fun param -> NO.mem_var free_names_of_handler (BP.var param))
@@ -723,8 +690,8 @@ let rebuild_single_recursive_handler ~rebuild_expr cont
       k invariant_params cont_handler uacc)
 
 let rec rebuild_continuation_handlers_loop ~rebuild_body ~rebuild_expr
-    ~simplified_body ~uenv_of_subsequent_exprs ~at_unit_toplevel
-    ~original_invariant_params ~invariant_extra_params uacc ~after_rebuild
+    ~simplified_body ~uenv_of_subsequent_exprs ~original_invariant_params
+    ~invariant_extra_params uacc ~after_rebuild
     (groups_to_rebuild : Simplified_expr.simplified_handlers_group list)
     rebuilt_groups =
   match groups_to_rebuild with
@@ -738,13 +705,12 @@ let rec rebuild_continuation_handlers_loop ~rebuild_body ~rebuild_expr
     prepare_to_rebuild_body ~rebuild_body data uacc ~after_rebuild
   | Non_recursive { cont; handler; is_single_inlinable_use }
     :: groups_to_rebuild ->
-    rebuild_single_non_recursive_handler ~rebuild_expr ~at_unit_toplevel
+    rebuild_single_non_recursive_handler ~rebuild_expr
       ~original_invariant_params ~is_single_inlinable_use cont handler uacc
       (fun rebuilt_handler uacc ->
         rebuild_continuation_handlers_loop ~rebuild_body ~rebuild_expr
-          ~simplified_body ~uenv_of_subsequent_exprs ~at_unit_toplevel
-          ~original_invariant_params ~invariant_extra_params uacc ~after_rebuild
-          groups_to_rebuild
+          ~simplified_body ~uenv_of_subsequent_exprs ~original_invariant_params
+          ~invariant_extra_params uacc ~after_rebuild groups_to_rebuild
           (Non_recursive { cont; handler = rebuilt_handler } :: rebuilt_groups))
   | Recursive { simplified_continuation_handlers } :: groups_to_rebuild ->
     (* Common setup for recursive handlers: add rewrites; for now: always add
@@ -795,9 +761,8 @@ let rec rebuild_continuation_handlers_loop ~rebuild_body ~rebuild_expr
       (fun invariant_params rebuilt_handlers uacc ->
         (* Add all rewrites and continue rebuilding *)
         rebuild_continuation_handlers_loop ~rebuild_body ~rebuild_expr
-          ~simplified_body ~uenv_of_subsequent_exprs ~at_unit_toplevel
-          ~original_invariant_params ~invariant_extra_params uacc ~after_rebuild
-          groups_to_rebuild
+          ~simplified_body ~uenv_of_subsequent_exprs ~original_invariant_params
+          ~invariant_extra_params uacc ~after_rebuild groups_to_rebuild
           (Recursive
              { continuation_handlers = rebuilt_handlers; invariant_params }
           :: rebuilt_groups))
@@ -832,8 +797,7 @@ let prepare_to_rebuild_handlers ~rebuild_body ~rebuild_expr
      metrics corresponding to each handler when rebuilding later. *)
   let uenv_of_subsequent_exprs = UA.uenv uacc in
   rebuild_continuation_handlers_loop ~rebuild_body ~rebuild_expr
-    ~simplified_body ~at_unit_toplevel:data.at_unit_toplevel
-    ~original_invariant_params:data.original_invariant_params
+    ~simplified_body ~original_invariant_params:data.original_invariant_params
     ~invariant_extra_params:data.invariant_extra_params
     ~uenv_of_subsequent_exprs uacc ~after_rebuild
     data.handlers_from_the_outside_to_the_inside []
@@ -852,7 +816,7 @@ let get_uses (data : after_downwards_traversal_of_body_and_handlers_data) cont =
       Continuation.print cont
   | Some cont -> cont
 
-let create_handler_to_rebuild
+let create_handler_to_rebuild ~machine_width
     (data : after_downwards_traversal_of_body_and_handlers_data) cont
     (handler : handler_after_downwards_traversal) :
     Simplified_expr.simplified_handler =
@@ -887,34 +851,14 @@ let create_handler_to_rebuild
       invariant_extra_args
   in
   let extra_params_and_args =
-    let machine_width = DE.machine_width (DA.denv data.dacc_after_body) in
     let arg_types_by_use_id = Continuation_uses.get_arg_types_by_use_id uses in
     let _, arg_types_by_use_id =
       Misc.Stdlib.List.split_at
         (List.length (Bound_parameters.to_list data.invariant_params))
         arg_types_by_use_id
     in
-    match handler.original with
-    | Non_rec _ ->
-      (* For non-rec continuations, we need to add the lifted params, since the
-         unboxing decision was made while taking those into account *)
-      let arg_types_by_use_id =
-        arg_types_by_use_id
-        @ arg_types_by_use_id_for_lifting data.lifted_params
-            (Continuation_uses.get_uses uses)
-      in
-      Unbox_continuation_params.compute_extra_params_and_args ~machine_width
-        handler.unbox_decisions ~arg_types_by_use_id
-        handler.extra_params_and_args
-    | Rec _ ->
-      (* In the recursive case, we must *not* add the lifted params, since they
-         ahve already been added when making the unboxing decisions on the
-         invariant params, and this decision as well as the extra args required
-         have all been put into the EPA for invariant params (this is why the
-         unboxing decision for invariant params is not propagated up to here) *)
-      Unbox_continuation_params.compute_extra_params_and_args ~machine_width
-        handler.unbox_decisions ~arg_types_by_use_id
-        handler.extra_params_and_args
+    Unbox_continuation_params.compute_extra_params_and_args ~machine_width
+      handler.unbox_decisions ~arg_types_by_use_id handler.extra_params_and_args
   in
   { params = handler.params;
     simplified_handler = handler.simplified_handler;
@@ -967,282 +911,526 @@ let sort_handlers data handlers =
       group :: inner)
     [] sorted_handlers_from_the_inside_to_the_outside
 
+let add_lifted_continuations denv (lifted_conts : Original_handlers.t list) =
+  List.fold_left
+    (fun denv (handlers : Original_handlers.t) ->
+      match handlers with
+      | Non_recursive { cont; lifted_free_vars = free_vars; is_exn_handler; _ }
+        ->
+        DE.add_lifted_continuation denv cont ~free_vars ~is_exn_handler
+      | Recursive { lifted_free_vars = free_vars; continuation_handlers; _ } ->
+        Continuation.Lmap.fold
+          (fun cont _ denv ->
+            DE.add_lifted_continuation denv cont ~free_vars
+              ~is_exn_handler:false)
+          continuation_handlers denv)
+    denv lifted_conts
+
+let lifted_free_var var debug_uid =
+  Lifted_free_var.create
+    (BP.create var (K.With_subkind.anything (Variable.kind var)) debug_uid)
+
+let expr_of_generic_handler ~params (simplified_handler : SE.t) =
+  (* Partial rebuild of a generic handler, used as a base for simplified the
+     specialized handlers.
+
+     This returns a tuple [expr, removed_operations, lifted_conts] where:
+
+     - [expr] is the rebuilt generic handler, as a basic block (i.e. it does not
+     contain any [let cont]s);
+
+     - [removed_operations] contains the operations removed during the
+     simplification of the generic handler, that will not be seen by the
+     specialized traversals;
+
+     - [lifted_conts] contains the [SE.lifted_let_cont] entries for the lifted
+     continuations, with their lifted parameters (computed here).
+
+     Note that the continuations in the switch of the rebuild handler already
+     have lifted arguments: if the current environment already has lifted
+     continuations, the lifted args have been added when simplifying the switch,
+     and [expr_of_generic_handler] adds lifted args for the continuations lifted
+     out of the one we are specializing. *)
+  let add_lifted_args lifted_conts apply_cont =
+    match
+      Continuation.Map.find_opt (AC.continuation apply_cont) lifted_conts
+    with
+    | None -> apply_cont
+    | Some (free_vars, ~is_exn_handler) ->
+      let args = AC.args apply_cont in
+      let lifted_args = List.map Lifted_free_var.simple free_vars in
+      AC.update_args apply_cont
+        ~args:
+          (Lifted_free_var.place_lifted ~is_exn_handler ~lifted:lifted_args args)
+  in
+  let terminator lifted_conts =
+    match simplified_handler.simplified_terminator with
+    | Simplified_switch { arms; condition_dbg; scrutinee; _ } ->
+      let arms =
+        Target_ocaml_int.Map.map
+          (fun (apply_cont, ~annotations, _, _, _) ->
+            Switch_arm.create ~annotations
+              (add_lifted_args lifted_conts apply_cont))
+          arms
+      in
+      Expr.create_switch (Switch.create ~condition_dbg ~scrutinee ~arms)
+    | Simplified_apply _ | Simplified_apply_cont _ | Simplified_invalid _ ->
+      (* The decision to specialize is made when simplifying a switch. *)
+      Misc.fatal_errorf
+        "Unexpected terminator at the end of a handler being specialized:@ %a"
+        SE.print simplified_handler
+  in
+  let rec rebuild rev_free_vars rev_phantom_bindings lifted_conts
+      (lets_and_let_conts : SE.simplified_lets_and_let_conts) =
+    match lets_and_let_conts with
+    | Simplified_terminator ->
+      terminator lifted_conts, simplified_handler.removed_operations, []
+    | Simplified_let
+        ( { bindings_to_place; removed_operations; rewrite_id = _ },
+          lets_and_let_conts ) ->
+      let bindings =
+        List.map
+          (fun (binding : Simplified_named.binding_to_place) ->
+            match binding with
+            | Keep_binding
+                { let_bound = Singleton bound_var; simplified_defining_expr; _ }
+              ->
+              ( bound_var,
+                Simplified_named.to_named simplified_defining_expr.named )
+            | Keep_binding { let_bound = Set_of_closures _ | Static _; _ }
+            | Delete_binding _ ->
+              (* CR bclement: consider specializing non-lifted sets of closures,
+                 but this would require modelling them accurately in the lifting
+                 cost (lifted sets of closures are already dealt with: they are
+                 replaced with an alias binding).
+
+                 Static consts can only appear at toplevel and we don't
+                 specialize at toplevel. *)
+              Misc.fatal_errorf
+                "Unexpected binding in a handler being specialized:@ %a@ in@ %a"
+                Simplified_named.print_binding_to_place binding SE.print
+                simplified_handler)
+          bindings_to_place
+      in
+      let rev_free_vars, rev_phantom_bindings =
+        List.fold_left
+          (fun (rev_free_vars, rev_phantom_bindings) (bound_var, defining_expr)
+             ->
+            if Name_mode.is_normal (Bound_var.name_mode bound_var)
+            then
+              ( lifted_free_var (Bound_var.var bound_var)
+                  (Bound_var.debug_uid bound_var)
+                :: rev_free_vars,
+                rev_phantom_bindings )
+            else
+              rev_free_vars, (bound_var, defining_expr) :: rev_phantom_bindings)
+          (rev_free_vars, rev_phantom_bindings)
+          bindings
+      in
+      let body, removed_operations_in_body, lifted_let_conts =
+        rebuild rev_free_vars rev_phantom_bindings lifted_conts
+          lets_and_let_conts
+      in
+      let expr =
+        List.fold_right
+          (fun (bound_var, named) body ->
+            Let.create
+              (Bound_pattern.singleton bound_var)
+              named ~body ~free_names_of_body:Unknown
+            |> Expr.create_let)
+          bindings body
+      in
+      ( expr,
+        Removed_operations.( + ) removed_operations removed_operations_in_body,
+        lifted_let_conts )
+    | Lifted_let_cont ({ denv; handlers }, lets_and_let_conts) ->
+      let free_vars = List.rev rev_free_vars in
+      let lifted_conts =
+        match handlers with
+        | Non_recursive { cont; is_exn_handler; _ } ->
+          Continuation.Map.add cont (free_vars, ~is_exn_handler) lifted_conts
+        | Recursive { continuation_handlers; _ } ->
+          Continuation.Lmap.fold
+            (fun cont _ lifted_conts ->
+              Continuation.Map.add cont
+                (free_vars, ~is_exn_handler:false)
+                lifted_conts)
+            continuation_handlers lifted_conts
+      in
+      let body, removed_operations, lifted_let_conts =
+        rebuild rev_free_vars rev_phantom_bindings lifted_conts
+          lets_and_let_conts
+      in
+      let lifted_let_cont : SE.lifted_let_cont =
+        { denv;
+          handlers =
+            Original_handlers.add_params_to_lift handlers free_vars
+              ~phantom_bindings:(List.rev rev_phantom_bindings)
+        }
+      in
+      body, removed_operations, lifted_let_cont :: lifted_let_conts
+    | Simplified_let_cont _ ->
+      Misc.fatal_errorf
+        "Unexpected non-lifted let cont in a handler being specialized:@ %a"
+        SE.print simplified_handler
+  in
+  let rev_free_vars =
+    List.rev_map Lifted_free_var.create (Bound_parameters.to_list params)
+  in
+  rebuild rev_free_vars [] Continuation.Map.empty
+    simplified_handler.simplified_lets_and_let_conts
+
+type generic_handler =
+  { generic_params : Bound_parameters.t;
+    generic_extra_params_and_args : EPA.t;
+    generic_handler : Expr.t;
+    generic_is_cold : bool
+  }
+
 (* CR pchambart/gbury: All of those functions don't need to be recursive, it
    would be nice to split some of them out (e.g. prepare_dacc_for_handlers). *)
-let rec compute_specialized_continuation ~replay ~simplify_expr ~original_cont
-    ~(handler : handler_after_downwards_traversal) dacc data use k =
+let rec compute_specialized_continuation ~simplify_expr ~original_cont
+    ~(generic : generic_handler) dacc data use k =
   let cont = Continuation.rename original_cont in
-  (* Compute the specialized handler *)
-  match handler.original with
-  | Rec one_rec_handler ->
-    Misc.fatal_errorf "Cannot specialize recursive continuation: %a"
-      One_recursive_handler.print one_rec_handler
-  | Non_rec original ->
-    let original = Non_recursive_handler.rename_params original in
-    let is_recursive = false in
-    let params = original.params in
-    let lifted_params = original.lifted_params in
-    let is_exn_handler = original.is_exn_handler in
-    let denv = data.after_downwards_traversal_of_body.denv_for_join in
-    let arg_types_by_use_id =
-      let uses =
-        Continuation_uses.create cont (Bound_parameters.arity params)
+  (* The specialized handler starts from a fresh copy of the generic handler,
+     with fresh params. The extra params of the generic handler become
+     (non-unboxed) params of the specialized handler. *)
+  let params = Bound_parameters.rename generic.generic_params in
+  let params_renaming =
+    Bound_parameters.renaming generic.generic_params ~guaranteed_fresh:params
+  in
+  let generic_extra_params =
+    EPA.extra_params generic.generic_extra_params_and_args
+  in
+  let extra_params = Bound_parameters.rename generic_extra_params in
+  let extra_params_renaming =
+    Bound_parameters.renaming generic_extra_params
+      ~guaranteed_fresh:extra_params
+  in
+  let renaming =
+    (* The order of composition does not matter, since the params and the extra
+       params are distinct. *)
+    Renaming.compose ~first:params_renaming ~second:extra_params_renaming
+  in
+  let handler = Expr.apply_renaming generic.generic_handler renaming in
+  let use_id = One_continuation_use.id use in
+  let extra_args : _ Or_invalid.t =
+    match
+      Apply_cont_rewrite_id.Map.find_or_null use_id
+        (EPA.extra_args generic.generic_extra_params_and_args)
+    with
+    | This extra_args -> extra_args
+    | Null ->
+      if Bound_parameters.is_empty extra_params
+      then Ok []
+      else
+        Misc.fatal_errorf "No extra args for use %a of %a"
+          Apply_cont_rewrite_id.print use_id Continuation.print original_cont
+  in
+  let extra_params_and_args_from_generic_handler =
+    if Bound_parameters.is_empty extra_params
+    then EPA.empty
+    else
+      EPA.replace_extra_args
+        (EPA.init_with_params_only extra_params)
+        (Apply_cont_rewrite_id.Map.singleton use_id extra_args)
+  in
+  let use_with_extra_args =
+    let extra_arg_types =
+      match extra_args with
+      | Invalid ->
+        (* CR bclement and ncourant: This should cause the use to become
+           invalid. *)
+        List.map
+          (fun param ->
+            let kind = K.With_subkind.kind (Bound_parameter.kind param) in
+            T.bottom kind)
+          (Bound_parameters.to_list extra_params)
+      | Ok extra_args ->
+        List.map2
+          (fun param (arg : EPA.Extra_arg.t) ->
+            let kind = K.With_subkind.kind (Bound_parameter.kind param) in
+            match arg with
+            | Already_in_scope simple -> T.alias_type_of kind simple
+            | New_let_binding _ | New_let_binding_with_named_args _ ->
+              (* CR bclement and ncourant: this will lose some equations in the
+                 types in case of unboxing, which we could recover with an
+                 annotation on the parameters ("computed extra parameters"). *)
+              T.unknown kind)
+          (Bound_parameters.to_list extra_params)
+          extra_args
+    in
+    One_continuation_use.create
+      (One_continuation_use.use_kind use)
+      ~env_at_use:(One_continuation_use.env_at_use use)
+      use_id
+      ~arg_types:(One_continuation_use.arg_types use @ extra_arg_types)
+  in
+  let arg_types_by_use_id =
+    let uses = Continuation_uses.create cont (Bound_parameters.arity params) in
+    let uses = Continuation_uses.add_use uses use in
+    Continuation_uses.get_arg_types_by_use_id uses
+  in
+  let dacc, unbox_decisions, is_exn_handler, extra_params_and_args_from_join =
+    prepare_dacc_for_handlers dacc
+      ~env_at_fork:data.after_downwards_traversal_of_body.denv_for_join ~params
+      ~extra_params ~lifted_params:Bound_parameters.empty ~lifted_free_vars:[]
+      ~consts_lifted_after_fork:
+        (LCS.diff
+           ~ancestor:
+             data.after_downwards_traversal_of_body.lifted_constants_before_body
+           (DA.get_lifted_constants dacc))
+      ~is_recursive:false (Continuation.sort cont) None
+      (* Exception handlers are not specialized; see comment in
+         simplify_switch_expr.ml *)
+      [use_with_extra_args]
+      ~arg_types_by_use_id
+  in
+  let extra_params_and_args =
+    EPA.concat ~outer:extra_params_and_args_from_generic_handler
+      ~inner:extra_params_and_args_from_join
+  in
+  (* Set the adequate state for lifting. Note that this must be done **after**
+     the call to {prepare_dacc_for_handlers} as that function can sometimes set
+     some of these values for the generic case. The arguments of the lifted
+     params have already been added to the uses of lifted continuations in the
+     generic handler. *)
+  let dacc =
+    DA.with_are_lifting_conts dacc
+      (Are_lifting_conts.no_lifting In_continuation_specialization)
+    |> DA.map_denv ~f:DE.forget_lifted_continuations
+  in
+  simplify_handler ~simplify_expr ~is_recursive:false ~is_exn_handler ~params
+    cont dacc handler ~invariant_params:Bound_parameters.empty
+    (fun dacc simplified_handler cont_uses_env_in_handler ->
+      let cont_uses_env =
+        CUE.union data.cont_uses_env cont_uses_env_in_handler
       in
-      let uses = Continuation_uses.add_use uses use in
-      Continuation_uses.get_arg_types_by_use_id uses
-    in
-    let dacc, unbox_decisions, is_exn_handler, extra_params_and_args =
-      prepare_dacc_for_handlers dacc ~env_at_fork:denv ~params ~replay
-        ~lifted_params ~consts_lifted_after_fork:data.consts_lifted_after_fork
-        ~is_recursive (Continuation.sort cont)
-        (if is_exn_handler then Some cont else None)
-        [use] ~arg_types_by_use_id
-    in
-    (* Set the adequate state for lifting. Note that this must be done **after**
-       the call to {prepare_dacc_for_handlers} as that function can sometimes
-       set some of these values for the generic case. *)
-    let dacc =
-      DA.with_are_lifting_conts dacc
-        (Are_lifting_conts.no_lifting In_continuation_specialization)
-    in
-    simplify_handler ~simplify_expr ~is_recursive ~is_exn_handler ~params cont
-      dacc original.handler ~invariant_params:Bound_parameters.empty
-      (fun dacc simplified_handler cont_uses_env_in_handler ->
-        let dacc, consts_lifted_in_handler =
-          DA.get_and_clear_lifted_constants dacc
-        in
-        let consts_lifted_after_fork =
-          LCS.union data.consts_lifted_after_fork consts_lifted_in_handler
-        in
-        let cont_uses_env =
-          CUE.union data.cont_uses_env cont_uses_env_in_handler
-        in
-        (* create the new handler *)
-        let rebuild =
-          { original = Non_rec original;
-            params;
-            simplified_handler;
-            is_exn_handler;
-            is_cold = handler.is_cold;
-            continuations_used = Continuation.Set.empty;
-            (* this is only used for sorting mutually recursive continuation, so
-               this does not matter for non-recursive continuations *)
-            unbox_decisions;
-            extra_params_and_args
-          }
-        in
-        (* set things up so that the specialized continuations are rewritten on
-           the way up *)
-        let dacc =
-          DA.add_specialization dacc
-            (One_continuation_use.id use)
-            ~old:original_cont ~specialized:cont
-        in
-        let cont_uses_env =
-          CUE.record_continuation cont_uses_env cont
-            (Bound_parameters.arity params)
-        in
-        let data =
-          { data with
-            consts_lifted_after_fork;
-            handlers = Continuation.Map.add cont rebuild data.handlers;
-            cont_uses_env =
-              CUE.add_continuation_use cont_uses_env cont
-                (One_continuation_use.use_kind use)
-                ~id:(One_continuation_use.id use)
-                ~env_at_use:(One_continuation_use.env_at_use use)
-                ~arg_types:(One_continuation_use.arg_types use)
-          }
-        in
-        k dacc data)
+      (* create the new handler *)
+      let rebuild =
+        { params;
+          simplified_handler;
+          is_exn_handler;
+          is_cold = generic.generic_is_cold;
+          continuations_used = Continuation.Set.empty;
+          (* this is only used for sorting mutually recursive continuation, so
+             this does not matter for non-recursive continuations *)
+          unbox_decisions;
+          extra_params_and_args
+        }
+      in
+      (* set things up so that uses of the specialized continuation (in the body
+         of the let cont) are rewritten on the way up *)
+      let dacc =
+        DA.add_specialization dacc
+          (One_continuation_use.id use)
+          ~old:original_cont ~specialized:cont
+      in
+      let cont_uses_env =
+        CUE.record_continuation cont_uses_env cont
+          (Bound_parameters.arity params)
+      in
+      let data =
+        { data with
+          handlers = Continuation.Map.add cont rebuild data.handlers;
+          cont_uses_env =
+            CUE.add_continuation_use cont_uses_env cont
+              (One_continuation_use.use_kind use)
+              ~id:(One_continuation_use.id use)
+              ~env_at_use:(One_continuation_use.env_at_use use)
+              ~arg_types:(One_continuation_use.arg_types use)
+        }
+      in
+      k dacc data)
 
-and compute_specialized_continuation_handlers ~replay ~simplify_expr
-    ~original_cont ~handler dacc data uses k =
+and compute_specialized_continuation_handlers ~simplify_expr ~original_cont
+    ~generic dacc data uses k =
   match uses with
   | [] -> k dacc data
   | use :: other_uses ->
-    compute_specialized_continuation ~replay ~simplify_expr ~original_cont
-      ~handler dacc data use (fun dacc data ->
-        compute_specialized_continuation_handlers ~replay ~simplify_expr
-          ~original_cont ~handler dacc data other_uses k)
+    compute_specialized_continuation ~simplify_expr ~original_cont ~generic dacc
+      data use (fun dacc data ->
+        compute_specialized_continuation_handlers ~simplify_expr ~original_cont
+          ~generic dacc data other_uses k)
 
-and specialize_continuation_if_needed ~simplify_expr dacc
-    (data : after_downwards_traversal_of_body_and_handlers_data) k =
+and specialize_continuation_if_needed ~simplify_expr ~denv_for_join ~down_to_up
+    dacc (data : after_downwards_traversal_of_body_and_handlers_data) =
   match Continuation.Map.get_singleton data.handlers with
   | Some (cont, handler)
     when Continuation.Set.mem cont (DA.continuations_to_specialize dacc) -> (
+    if handler.is_exn_handler
+    then
+      (* see comment in simplify_switch_expr.ml *)
+      Misc.fatal_errorf "Exception handler %a cannot be specialized"
+        Continuation.print cont;
+    (* At this point we have done a downwards traversal on the body and the
+       generic handler. We do a partial rebuild of the generic handler, which we
+       will use for the specialized per-use handlers. *)
+    let generic_handler, removed_operations, lifted_conts =
+      expr_of_generic_handler ~params:handler.params handler.simplified_handler
+    in
+    (* We need to record the arity of the lifted continuations now, because they
+       will be used in the specialized handler, even though we haven't really
+       seen their let-cont. Also, remove the uses of the generic continuation:
+       they will be rewritten to uses of the appropriate specialized
+       continuation. *)
+    let cont_uses_env_after_body =
+      List.fold_left
+        (fun cont_uses_env_after_body
+             ({ handlers; denv = _ } : SE.lifted_let_cont) ->
+          CUE.record_continuation_arity cont_uses_env_after_body handlers)
+        data.cont_uses_env_after_body lifted_conts
+    in
+    let cont_uses_env_after_body = CUE.remove cont_uses_env_after_body cont in
+    let down_to_up =
+      down_to_up_for_lifted_continuations ~simplify_expr ~denv_for_join
+        ~lifted_constants_before_body:
+          data.after_downwards_traversal_of_body.lifted_constants_before_body
+        ~outer_lifted_conts:[] lifted_conts ~down_to_up
+    in
     match CUE.get_continuation_uses data.cont_uses_env cont with
     | None ->
       Misc.fatal_errorf "No uses for continuation %a to be specialized"
         Continuation.print cont
     | Some uses -> (
-      match Continuation_uses.get_uses uses with
-      | [] ->
-        Misc.fatal_errorf "Empty uses for continuation %a to be specialized"
-          Continuation.print cont
-      | [_] ->
-        (* only a single use, the continuation is already specialized *)
-        k dacc data
-      | uses ->
-        (* We need to save a few values from the dacc, because the
-           specialization can reset the dacc to the one after the traversal of
-           the body. For most values in the dacc, this is not a problem since
-           they relate to the simplified handler that we throw away (and replace
-           by the specialized handlers). However, some values in the dacc
-           instead keep track of some budgets/amount of work done/to do, and
-           these values should be kept so that these budgets are accurately
-           respected. *)
-        let lifting_budget = DA.get_continuation_lifting_budget dacc in
-        (* Save the replay history from the handler, using the dacc after
-           traversal of the handler *)
-        let replay =
-          let always_inline = true in
-          let denv = DA.denv dacc in
-          let replay_history = DE.replay_history denv in
-          Some (replay_history, always_inline)
+      let extra_params_and_args =
+        let arg_types_by_use_id =
+          Continuation_uses.get_arg_types_by_use_id uses
         in
-        (* Remove the (generic) continuation uses from the CUE, since we will
-           then add uses for each of the specialized continuation. *)
-        let cont_uses_env = CUE.remove data.cont_uses_env_after_body cont in
-        (* Use the dacc after the body to ignore any lifted constants or other
-           information coming from the first traversal of the handler. We still
-           reset a few values that come from the dacc after simplification of
-           the handler, see comment above. *)
-        let dacc = data.dacc_after_body in
-        let dacc = DA.with_continuation_lifting_budget dacc lifting_budget in
-        let dacc = DA.with_continuation_uses_env dacc ~cont_uses_env in
-        (* We need to drop the constants lifted during the first downwards
-           traversal of the handler. *)
-        let consts_lifted_after_fork = data.consts_lifted_during_body in
+        Unbox_continuation_params.compute_extra_params_and_args
+          ~machine_width:(DE.machine_width (DA.denv dacc))
+          handler.unbox_decisions ~arg_types_by_use_id
+          handler.extra_params_and_args
+      in
+      match Continuation_uses.get_uses uses with
+      | [] | [_] ->
+        Misc.fatal_errorf
+          "Empty uses or single use for continuation %a to be specialized"
+          Continuation.print cont
+      | uses ->
+        (* We keep the dacc after the generic handler, including the constants
+           lifted in it, which the specialized handlers and the lifted
+           continuations may refer to, except for the uses of continuations in
+           the generic handler, which are discarded, as is the generic handler
+           for the flow analysis. *)
+        let dacc =
+          DA.with_continuation_uses_env dacc
+            ~cont_uses_env:cont_uses_env_after_body
+          |> DA.map_flow_acc ~f:(Flow.Acc.forget_continuation cont)
+        in
+        (* The operations removed while simplifying the generic handler are
+           counted once, along with those of the body of the let cont. *)
         let data =
           { data with
             handlers = Continuation.Map.empty;
-            cont_uses_env;
-            cont_uses_env_after_body = cont_uses_env;
-            consts_lifted_after_fork
+            cont_uses_env = cont_uses_env_after_body;
+            cont_uses_env_after_body;
+            simplified_body =
+              SE.notify_removed ~operation:removed_operations
+                data.simplified_body
           }
         in
-        compute_specialized_continuation_handlers ~simplify_expr ~replay
-          ~original_cont:cont ~handler dacc data uses k))
-  | _ -> k dacc data
+        let generic =
+          { generic_params = handler.params;
+            generic_extra_params_and_args = extra_params_and_args;
+            generic_handler;
+            generic_is_cold = handler.is_cold
+          }
+        in
+        let previous_are_lifting_conts = DA.are_lifting_conts dacc in
+        compute_specialized_continuation_handlers ~simplify_expr
+          ~original_cont:cont ~generic dacc data uses (fun dacc data ->
+            let dacc =
+              DA.with_are_lifting_conts dacc previous_are_lifting_conts
+            in
+            after_downwards_traversal_of_body_and_handlers data ~down_to_up dacc)
+      ))
+  | _ -> after_downwards_traversal_of_body_and_handlers data ~down_to_up dacc
 
-and after_downwards_traversal_of_body_and_handlers ~simplify_expr ~denv_for_join
+and after_downwards_traversal_of_body_and_handlers
     (data : after_downwards_traversal_of_body_and_handlers_data) ~down_to_up
     dacc =
-  (* At this point we have done a downwards traversal on the body and all the
-     handlers. *)
-  let dacc, lifted_conts = DA.get_and_clear_lifted_continuations dacc in
-  (* We need to record the arity of the lifted continuations now, because they
-     will be used in the specialized handler, even though we haven't really seen
-     their let-cont. *)
-  let data =
-    match lifted_conts with
-    | [] -> data
-    | _ :: _ ->
-      let cont_uses_env_after_body =
-        List.fold_left
-          (fun cont_uses_env_after_body (_denv, lifted_cont) ->
-            CUE.record_continuation_arity cont_uses_env_after_body lifted_cont)
-          data.cont_uses_env_after_body lifted_conts
-      in
-      { data with cont_uses_env_after_body }
+  (* Here, we want to actually rebuild the let-cont, so we need to call the
+     global [down_to_up] function. First however, we have to take care of
+     several things:
+
+     - We need to compute the extra params and args related to unboxed
+     parameters. This could not be done earlier, as we might not have seen every
+     use of the continuations (particularly in the recursive case) (done in the
+     [create_handler_to_rebuild] function).
+
+     - Now that we were able to compute the extra params and args, we add this
+     information to the flow analysis, so that it can correctly compute all the
+     information we need when going up.
+
+     - We perform a strongly-connected components analysis of the continuations
+     to be able to turn mutually-recursive continuations into several
+     independant blocks of recursive or non-recursive continuations. In case one
+     of those is non-recursive, we can check whether the continuation is
+     inlinable if it is used a single time. *)
+  (* We need to reset the [dacc.cont_uses_env] for the rest of the traversal.
+     Here, [data.cont_uses_env] contains the total CUE for the body + handler,
+     so we only need to remove the continuations that we bind from it to reset
+     the [cont_uses_env] correctly. *)
+  let cont_uses_env =
+    Continuation.Map.fold
+      (fun cont _ cont_uses_env -> CUE.remove cont_uses_env cont)
+      data.handlers data.cont_uses_env
   in
-  let down_to_up =
-    down_to_up_for_lifted_continuations ~simplify_expr ~denv_for_join
-      lifted_conts ~down_to_up
+  let dacc = DA.with_continuation_uses_env dacc ~cont_uses_env in
+  let handlers =
+    Continuation.Map.mapi
+      (create_handler_to_rebuild
+         ~machine_width:(DE.machine_width (DA.denv dacc))
+         data)
+      data.handlers
   in
-  specialize_continuation_if_needed ~simplify_expr dacc data
-    (fun dacc (data : after_downwards_traversal_of_body_and_handlers_data) ->
-      (* Here, we want to actually rebuild the let-cont, so we need to call the
-         global [down_to_up] function. First however, we have to take care of
-         several things:
-
-         - We need to compute the extra params and args related to unboxed
-         parameters. This could not be done earlier, as we might not have seen
-         every use of the continuations (particularly in the recursive case)
-         (done in the [create_handler_to_rebuild] function).
-
-         - Now that we were able to compute the extra params and args, we add
-         this information to the flow analysis, so that it can correctly compute
-         all the information we need when going up.
-
-         - We perform a strongly-connected components analysis of the
-         continuations to be able to turn mutually-recursive continuations into
-         several independant blocks of recursive or non-recursive continuations.
-         In case one of those is non-recursive, we can check whether the
-         continuation is inlinable if it is used a single time. *)
-      (* We need to restore the lifted constant state so that the lifted
-         constants can be placed as needed when rebuilding. *)
-      let dacc =
-        DA.add_to_lifted_constant_accumulator dacc data.consts_lifted_after_fork
-      in
-      let dacc =
-        DA.add_to_lifted_constant_accumulator dacc
-          data.after_downwards_traversal_of_body.prior_lifted_constants
-      in
-      (* We need to reset the [dacc.cont_uses_env] for the rest of the
-         traversal. Here, [data.cont_uses_env] contains the total CUE for the
-         body + handler, so we only need to remove the continuations that we
-         bind from it to reset the [cont_uses_env] correctly. *)
-      let cont_uses_env =
+  let dacc =
+    DA.map_flow_acc dacc ~f:(fun flow_acc ->
         Continuation.Map.fold
-          (fun cont _ cont_uses_env -> CUE.remove cont_uses_env cont)
-          data.handlers data.cont_uses_env
-      in
-      let dacc = DA.with_continuation_uses_env dacc ~cont_uses_env in
-      let handlers =
-        Continuation.Map.mapi (create_handler_to_rebuild data) data.handlers
-      in
-      let dacc =
-        DA.map_flow_acc dacc ~f:(fun flow_acc ->
-            Continuation.Map.fold
-              (fun cont (handler : Simplified_expr.simplified_handler) flow_acc
-                 ->
-                Flow.Acc.add_extra_params_and_args cont
-                  (EPA.concat ~inner:handler.invariant_extra_params_and_args
-                     ~outer:handler.extra_params_and_args)
-                  flow_acc)
-              handlers flow_acc)
-      in
-      let handlers_from_the_outside_to_the_inside =
-        sort_handlers data handlers
-      in
-      let simplified_body = data.simplified_body in
-      let data : Simplified_expr.simplified_let_cont_handlers =
-        { handlers_from_the_outside_to_the_inside;
-          at_unit_toplevel = data.at_unit_toplevel;
-          original_invariant_params = data.invariant_params;
-          invariant_extra_params =
-            EPA.extra_params data.invariant_extra_params_and_args
-        }
-      in
-      down_to_up dacc (SE.simplified_let_cont data simplified_body))
-
-and prepare_dacc_for_handlers dacc ~replay ~env_at_fork ~params ~is_recursive
-    ~consts_lifted_after_fork continuation_sort is_exn_handler_cont uses
-    ~lifted_params ~arg_types_by_use_id =
-  (* In the recursive case, [params] are actually the invariant params, as we
-     prepare a common dacc for all handlers. *)
-  let env_at_fork = DE.enter_continuation_handler lifted_params env_at_fork in
-  let lifted_cont_extra_params_and_args =
-    extra_params_and_args_for_lifting lifted_params uses
+          (fun cont (handler : Simplified_expr.simplified_handler) flow_acc ->
+            Flow.Acc.add_extra_params_and_args cont
+              (EPA.concat ~inner:handler.invariant_extra_params_and_args
+                 ~outer:handler.extra_params_and_args)
+              flow_acc)
+          handlers flow_acc)
   in
-  let params_including_lifted_params =
-    Bound_parameters.append params
-      (Lifted_cont_params.bound_parameters lifted_params)
+  let handlers_from_the_outside_to_the_inside = sort_handlers data handlers in
+  let simplified_body = data.simplified_body in
+  let data : Simplified_expr.simplified_let_cont_handlers =
+    { handlers_from_the_outside_to_the_inside;
+      original_invariant_params = data.invariant_params;
+      invariant_extra_params =
+        EPA.extra_params data.invariant_extra_params_and_args
+    }
+  in
+  down_to_up dacc (SE.simplified_let_cont data simplified_body)
+
+and prepare_dacc_for_handlers dacc ~env_at_fork ~params
+    ?(extra_params = Bound_parameters.empty) ~is_recursive
+    ~consts_lifted_after_fork continuation_sort is_exn_handler_cont uses
+    ~lifted_params ~lifted_free_vars ~arg_types_by_use_id =
+  (* In the recursive case, [params] are actually the invariant params, as we
+     prepare a common dacc for all handlers. If the continuation has been
+     lifted, [params] include its lifted params, [lifted_params], for the free
+     variables [lifted_free_vars].
+
+     [extra_params] are additional params, after [params], which are
+     joined like the others (the [arg_types] of the [uses] include them) but
+     never unboxed ([arg_types_by_use_id] does not include them). *)
+  (* CR gbury: Some of the lifted params need not be unboxed (the ones that come
+     from continuation original parameters), but others may benefit from being
+     unboxed, for example variables that are let-bound in a continuations's
+     handler. We should look into whether it's actually useful, and try enabling
+     unboxing for those (while avoiding re-unboxing parameters that have already
+     been unboxed). *)
+  let env_at_fork =
+    DE.enter_set_of_handlers env_at_fork ~lifted_free_vars ~lifted_params
   in
   let join_result =
-    (* We add to the continuation uses (and therefore to the handler env) the
-       params added by the eventual lifting of continuations. *)
-    (* CR gbury: Some of those params need not be unboxed (the ones that come
-       from continuation original parameters), but others may benefit from being
-       unboxed, for example variables that are let-bound in a continuations's
-       handler. We should look into whether it's actually useful, and try
-       enabling unboxing for those (while avoiding re-unboxing parameters that
-       have already been unboxed). *)
-    Join_points.compute_handler_env uses ?replay ~params ~is_recursive
-      ~env_at_fork ~consts_lifted_after_fork
-      ~previous_extra_params_and_args:lifted_cont_extra_params_and_args
+    Join_points.compute_handler_env uses
+      ~params:(Bound_parameters.append params extra_params)
+      ~is_recursive ~env_at_fork ~consts_lifted_after_fork
   in
   let code_age_relation = TE.code_age_relation (DA.typing_env dacc) in
   let handler_env =
@@ -1250,8 +1438,7 @@ and prepare_dacc_for_handlers dacc ~replay ~env_at_fork ~params ~is_recursive
     |> DE.bump_current_level_scope
   in
   let do_not_unbox () =
-    Unbox_continuation_params.make_do_not_unbox_decisions
-      params_including_lifted_params
+    Unbox_continuation_params.make_do_not_unbox_decisions params
   in
   let handler_env, unbox_decisions, is_exn_handler, dacc =
     match (continuation_sort : Continuation.Sort.t) with
@@ -1286,19 +1473,11 @@ and prepare_dacc_for_handlers dacc ~replay ~env_at_fork ~params ~is_recursive
         (* Unbox the parameters of the continuation if possible. Any such
            unboxing will induce a rewrite (or wrapper) on the application sites
            of the continuation. *)
-        let arg_types_by_use_id =
-          arg_types_by_use_id
-          @ arg_types_by_use_id_for_lifting lifted_params uses
-        in
-        let param_types_including_lifted =
-          TE.find_params
-            (DE.typing_env handler_env)
-            params_including_lifted_params
-        in
+        let param_types = TE.find_params (DE.typing_env handler_env) params in
         let handler_env, decisions =
           Unbox_continuation_params.make_decisions handler_env
-            ~continuation_arg_types:(Non_recursive arg_types_by_use_id)
-            params_including_lifted_params param_types_including_lifted
+            ~continuation_arg_types:(Non_recursive arg_types_by_use_id) params
+            param_types
         in
         handler_env, decisions, false, dacc
     | Return | Toplevel_return -> (
@@ -1340,10 +1519,10 @@ and simplify_handler ~simplify_expr ~is_recursive ~is_exn_handler
       in
       k dacc simplified_handler cont_uses_env_in_handler)
 
-and simplify_single_recursive_handler ~simplify_expr cont_uses_env_so_far
-    ~invariant_params ~consts_lifted_after_fork all_handlers_set denv_to_reset
-    dacc cont
-    ({ params; handler; is_cold } as original : One_recursive_handler.t) k =
+and simplify_single_recursive_handler ~simplify_expr
+    ~lifted_constants_before_body cont_uses_env_so_far ~invariant_params
+    all_handlers_set denv_to_reset dacc cont
+    ({ params; handler; is_cold } : One_recursive_handler.t) k =
   (* Here we perform the downwards traversal on a single handler.
 
      We also make unboxing decisions at this step, which are necessary to
@@ -1359,7 +1538,9 @@ and simplify_single_recursive_handler ~simplify_expr cont_uses_env_so_far
   in
   let is_cold = DE.is_cold handler_env in
   let handler_env =
-    DE.add_lifted_constant_state handler_env consts_lifted_after_fork
+    DE.add_lifted_constant_state handler_env
+      (LCS.diff ~ancestor:lifted_constants_before_body
+         (DA.get_lifted_constants dacc))
   in
   let code_age_relation = TE.code_age_relation (DA.typing_env dacc) in
   let handler_env = DE.with_code_age_relation code_age_relation handler_env in
@@ -1387,8 +1568,7 @@ and simplify_single_recursive_handler ~simplify_expr cont_uses_env_so_far
           (CUE.all_continuations_used cont_uses_env_in_handler)
       in
       k dacc
-        { original = Rec original;
-          params;
+        { params;
           simplified_handler;
           is_exn_handler = false;
           is_cold;
@@ -1399,13 +1579,11 @@ and simplify_single_recursive_handler ~simplify_expr cont_uses_env_so_far
         cont_uses_env_so_far)
 
 and simplify_recursive_handlers ~down_to_up ~data ~simplified_body
-    ~dacc_after_body ~denv_for_join ~previous_are_lifting_conts
-    ~cont_uses_env_after_body ~lifted_params ~invariant_params ~invariant_epa
-    ~continuation_handlers ~simplify_expr ~consts_lifted_during_body
-    ~all_conts_set ~common_denv =
-  let rec loop consts_lifted_after_fork cont_uses_env_so_far
-      reachable_handlers_to_simplify simplified_handlers_set simplified_handlers
-      dacc =
+    ~previous_are_lifting_conts ~cont_uses_env_after_body ~invariant_params
+    ~invariant_epa ~continuation_handlers ~simplify_expr ~all_conts_set
+    ~common_denv =
+  let rec loop cont_uses_env_so_far reachable_handlers_to_simplify
+      simplified_handlers_set simplified_handlers dacc =
     (* This is the core loop to simplify all handlers defined by a recursive let
        cont. We loop over all handlers, each time taking the first handler that
        we have not yet processed and that has at least one use, until we have
@@ -1419,36 +1597,25 @@ and simplify_recursive_handlers ~down_to_up ~data ~simplified_body
       (* all remaining_handlers are unreachable *)
       let data : after_downwards_traversal_of_body_and_handlers_data =
         { simplified_body;
-          dacc_after_body;
           cont_uses_env_after_body;
           after_downwards_traversal_of_body = data;
           cont_uses_env = cont_uses_env_so_far;
-          lifted_params;
           invariant_params;
           invariant_extra_params_and_args = invariant_epa;
-          handlers = simplified_handlers;
-          at_unit_toplevel = false;
-          consts_lifted_during_body;
-          consts_lifted_after_fork
+          handlers = simplified_handlers
         }
       in
       let dacc = DA.with_are_lifting_conts dacc previous_are_lifting_conts in
-      after_downwards_traversal_of_body_and_handlers data dacc ~simplify_expr
-        ~denv_for_join ~down_to_up
+      after_downwards_traversal_of_body_and_handlers data ~down_to_up dacc
     | Some cont ->
       let reachable_handlers_to_simplify =
         Continuation.Set.remove cont reachable_handlers_to_simplify
       in
       let handler = Continuation.Lmap.find cont continuation_handlers in
       simplify_single_recursive_handler ~simplify_expr ~invariant_params
-        cont_uses_env_so_far ~consts_lifted_after_fork all_conts_set common_denv
-        dacc cont handler (fun dacc rebuild cont_uses_env_so_far ->
-          let dacc, consts_lifted_in_handler =
-            DA.get_and_clear_lifted_constants dacc
-          in
-          let consts_lifted_after_fork =
-            LCS.union consts_lifted_after_fork consts_lifted_in_handler
-          in
+        ~lifted_constants_before_body:data.lifted_constants_before_body
+        cont_uses_env_so_far all_conts_set common_denv dacc cont handler
+        (fun dacc rebuild cont_uses_env_so_far ->
           let simplified_handlers_set =
             Continuation.Set.add cont simplified_handlers_set
           in
@@ -1460,11 +1627,10 @@ and simplify_recursive_handlers ~down_to_up ~data ~simplified_body
           let simplified_handlers =
             Continuation.Map.add cont rebuild simplified_handlers
           in
-          loop consts_lifted_after_fork cont_uses_env_so_far
-            reachable_handlers_to_simplify simplified_handlers_set
-            simplified_handlers dacc)
+          loop cont_uses_env_so_far reachable_handlers_to_simplify
+            simplified_handlers_set simplified_handlers dacc)
   in
-  loop consts_lifted_during_body
+  loop
 
 and simplify_handlers ~simplify_expr ~down_to_up ~denv_for_join ~simplified_body
     (data : after_downwards_traversal_of_body_data) dacc =
@@ -1472,23 +1638,19 @@ and simplify_handlers ~simplify_expr ~down_to_up ~denv_for_join ~simplified_body
      outside of its context. So the remaining thing to do is setup the dacc, and
      later decide whether to lift the continuations defined inside the
      continuation being currently let-bound. *)
-  let dacc, consts_lifted_during_body =
-    DA.get_and_clear_lifted_constants dacc
-  in
-  let dacc_after_body = dacc in
   let body_continuation_uses_env = DA.continuation_uses_env dacc in
   let denv = data.denv_for_join in
   let previous_are_lifting_conts = DA.are_lifting_conts dacc in
   match data.handlers with
   | Non_recursive
-      ({ cont;
-         params;
-         lifted_params;
-         handler;
-         is_exn_handler;
-         is_cold;
-         can_be_lifted = _
-       } as original) -> (
+      { cont;
+        params;
+        lifted_params;
+        lifted_free_vars;
+        handler;
+        is_exn_handler;
+        is_cold
+      } -> (
     match
       Continuation_uses_env.get_continuation_uses body_continuation_uses_env
         cont
@@ -1497,21 +1659,15 @@ and simplify_handlers ~simplify_expr ~down_to_up ~denv_for_join ~simplified_body
       (* Continuation unused, no need to traverse its handler *)
       let data : after_downwards_traversal_of_body_and_handlers_data =
         { simplified_body;
-          dacc_after_body;
           cont_uses_env_after_body = body_continuation_uses_env;
           after_downwards_traversal_of_body = data;
           cont_uses_env = body_continuation_uses_env;
-          lifted_params = Lifted_cont_params.empty;
           invariant_params = Bound_parameters.empty;
           invariant_extra_params_and_args = EPA.empty;
-          handlers = Continuation.Map.empty;
-          at_unit_toplevel = false;
-          consts_lifted_during_body;
-          consts_lifted_after_fork = consts_lifted_during_body
+          handlers = Continuation.Map.empty
         }
       in
-      after_downwards_traversal_of_body_and_handlers data dacc ~simplify_expr
-        ~denv_for_join ~down_to_up
+      after_downwards_traversal_of_body_and_handlers data ~down_to_up dacc
     | Some uses ->
       let dacc =
         DA.with_are_lifting_conts dacc
@@ -1537,8 +1693,11 @@ and simplify_handlers ~simplify_expr ~down_to_up ~denv_for_join ~simplified_body
       let is_cold = DE.is_cold denv in
       let dacc, unbox_decisions, is_exn_handler, extra_params_and_args =
         prepare_dacc_for_handlers dacc ~env_at_fork:denv ~params ~lifted_params
-          ~consts_lifted_after_fork:consts_lifted_during_body
-          ~is_recursive:false ~replay:None (Continuation.sort cont)
+          ~lifted_free_vars
+          ~consts_lifted_after_fork:
+            (LCS.diff ~ancestor:data.lifted_constants_before_body
+               (DA.get_lifted_constants dacc))
+          ~is_recursive:false (Continuation.sort cont)
           (if is_exn_handler then Some cont else None)
           (Continuation_uses.get_uses uses)
           ~arg_types_by_use_id:(Continuation_uses.get_arg_types_by_use_id uses)
@@ -1546,19 +1705,12 @@ and simplify_handlers ~simplify_expr ~down_to_up ~denv_for_join ~simplified_body
       simplify_handler ~simplify_expr ~is_recursive:false ~is_exn_handler
         ~params cont dacc handler ~invariant_params:Bound_parameters.empty
         (fun dacc simplified_handler cont_uses_env_in_handler ->
-          let dacc, consts_lifted_in_handler =
-            DA.get_and_clear_lifted_constants dacc
-          in
-          let consts_lifted_after_fork =
-            LCS.union consts_lifted_during_body consts_lifted_in_handler
-          in
           let cont_uses_env_so_far =
             CUE.union body_continuation_uses_env cont_uses_env_in_handler
           in
           let continuations_used = Continuation.Set.empty in
           let rebuild =
-            { original = Non_rec original;
-              params;
+            { params;
               simplified_handler;
               is_exn_handler;
               is_cold;
@@ -1572,26 +1724,21 @@ and simplify_handlers ~simplify_expr ~down_to_up ~denv_for_join ~simplified_body
           in
           let data : after_downwards_traversal_of_body_and_handlers_data =
             { simplified_body;
-              dacc_after_body;
               cont_uses_env_after_body = body_continuation_uses_env;
               after_downwards_traversal_of_body = data;
               cont_uses_env = cont_uses_env_so_far;
-              lifted_params;
               invariant_params = Bound_parameters.empty;
               invariant_extra_params_and_args = EPA.empty;
-              handlers = Continuation.Map.singleton cont rebuild;
-              at_unit_toplevel;
-              consts_lifted_during_body;
-              consts_lifted_after_fork
+              handlers = Continuation.Map.singleton cont rebuild
             }
           in
-          after_downwards_traversal_of_body_and_handlers data dacc
-            ~simplify_expr ~down_to_up ~denv_for_join))
+          specialize_continuation_if_needed ~simplify_expr ~denv_for_join
+            ~down_to_up dacc data))
   | Recursive
       { continuation_handlers;
         invariant_params;
         lifted_params;
-        can_be_lifted = _
+        lifted_free_vars
       } ->
     (* CR gbury: we currently do not lift any continuation out of a recursive
      * continuation. For instance it would be useful on the following example:
@@ -1631,29 +1778,26 @@ and simplify_handlers ~simplify_expr ~down_to_up ~denv_for_join ~simplified_body
     let uses = List.concat_map Continuation_uses.get_uses all_uses in
     let dacc, unbox_decisions, is_exn_handler, extra_params_and_args =
       prepare_dacc_for_handlers dacc ~env_at_fork:denv ~params:invariant_params
-        ~lifted_params ~is_recursive:true ~replay:None
-        ~consts_lifted_after_fork:consts_lifted_during_body
+        ~lifted_params ~lifted_free_vars ~is_recursive:true
+        ~consts_lifted_after_fork:
+          (LCS.diff ~ancestor:data.lifted_constants_before_body
+             (DA.get_lifted_constants dacc))
         (Normal_or_exn : Continuation.Sort.t)
         None uses ~arg_types_by_use_id
-    in
-    let arg_types_by_use_id_including_lifted =
-      arg_types_by_use_id @ arg_types_by_use_id_for_lifting lifted_params uses
     in
     let machine_width = DE.machine_width denv in
     let invariant_epa =
       Unbox_continuation_params.compute_extra_params_and_args ~machine_width
-        unbox_decisions extra_params_and_args
-        ~arg_types_by_use_id:arg_types_by_use_id_including_lifted
+        unbox_decisions extra_params_and_args ~arg_types_by_use_id
     in
     let common_denv = DA.denv dacc in
     assert (not is_exn_handler);
-    simplify_recursive_handlers ~down_to_up ~data ~denv_for_join
-      ~simplified_body ~dacc_after_body ~previous_are_lifting_conts
-      ~cont_uses_env_after_body:body_continuation_uses_env ~lifted_params
-      ~invariant_params ~invariant_epa ~continuation_handlers ~simplify_expr
-      ~consts_lifted_during_body ~all_conts_set ~common_denv
-      body_continuation_uses_env used_handlers_in_body Continuation.Set.empty
-      Continuation.Map.empty dacc
+    simplify_recursive_handlers ~down_to_up ~data ~simplified_body
+      ~previous_are_lifting_conts
+      ~cont_uses_env_after_body:body_continuation_uses_env ~invariant_params
+      ~invariant_epa ~continuation_handlers ~simplify_expr ~all_conts_set
+      ~common_denv body_continuation_uses_env used_handlers_in_body
+      Continuation.Set.empty Continuation.Map.empty dacc
 
 and after_downwards_traversal_of_body ~simplify_expr ~down_to_up
     (data : after_downwards_traversal_of_body_data) dacc simplified_body =
@@ -1662,38 +1806,20 @@ and after_downwards_traversal_of_body ~simplify_expr ~down_to_up
   let denv_for_join = data.denv_for_join in
   match DA.are_lifting_conts dacc with
   | Lifting_out_of { continuation = _ } ->
-    if not (Original_handlers.can_be_lifted data.handlers)
-    then
-      (* wrapper continuations are not lifted, and will be duplicated and
-         re-simplified for each specialized continuation, so we can just not
-         simplify their handler *)
-      down_to_up dacc simplified_body
-    else
-      (* In this case, we have decided to lift the continuation being bound out
-         of its defining handler. Therefore we save the non-simplified version
-         of the continuation in the dacc, so that we can simplify during the
-         `down_to_up` later. *)
-      let params_to_lift =
-        DE.variables_defined_in_current_continuation denv_for_join
-      in
-      let handlers =
-        Original_handlers.add_params_to_lift data.handlers params_to_lift
-      in
-      let dacc = DA.add_lifted_continuation data.denv_for_join handlers dacc in
-      (* Restore lifted constants in dacc *)
-      let dacc =
-        DA.add_to_lifted_constant_accumulator dacc data.prior_lifted_constants
-      in
-      down_to_up dacc simplified_body
+    (* In this case, we have decided to lift the continuations of the handler
+       out of it (see [Simplify_switch_expr]): their let conts are recorded in
+       the simplified handler, and simplified after it. *)
+    down_to_up dacc
+      (SE.lifted_let_cont ~denv:denv_for_join data.handlers simplified_body)
   | Not_lifting _ | Analyzing _ ->
     simplify_handlers data dacc ~simplify_expr ~down_to_up ~denv_for_join
       ~simplified_body
 
 and down_to_up_for_lifted_continuations ~simplify_expr ~denv_for_join
-    lifted_conts ~down_to_up =
+    ~lifted_constants_before_body ~outer_lifted_conts lifted_conts ~down_to_up =
   match lifted_conts with
   | [] -> down_to_up
-  | (denv, handlers) :: other_lifted_handlers ->
+  | ({ denv; handlers } : SE.lifted_let_cont) :: other_lifted_handlers ->
     (* At this point, we are lifting a continuation k' with handler [handlers],
        out of a continuation k, and:
 
@@ -1704,16 +1830,21 @@ and down_to_up_for_lifted_continuations ~simplify_expr ~denv_for_join
        And we need to decide which parts of denv to use to simplify the handlers
        of k' after there are lifted out from the handler of k. *)
     let actual_denv = DE.denv_for_lifted_continuation ~denv_for_join ~denv in
+    (* The handlers of k' can use the lifted continuations that were in scope
+       where k' was defined: the ones lifted from the let conts around it, which
+       precede it in the list, and its own continuations if it is recursive. *)
+    let lifted_conts_in_scope = handlers :: outer_lifted_conts in
+    let actual_denv =
+      add_lifted_continuations actual_denv lifted_conts_in_scope
+    in
     let data : after_downwards_traversal_of_body_data =
-      { denv_for_join = actual_denv;
-        prior_lifted_constants = LCS.empty;
-        handlers
-      }
+      { denv_for_join = actual_denv; handlers; lifted_constants_before_body }
     in
     let down_to_up =
       after_downwards_traversal_of_body ~simplify_expr data ~down_to_up
     in
     down_to_up_for_lifted_continuations ~simplify_expr ~denv_for_join
+      ~lifted_constants_before_body ~outer_lifted_conts:lifted_conts_in_scope
       other_lifted_handlers ~down_to_up
 
 let simplify_let_cont0 ~(simplify_expr : _ Simplify_common.expr_simplifier) dacc
@@ -1722,14 +1853,8 @@ let simplify_let_cont0 ~(simplify_expr : _ Simplify_common.expr_simplifier) dacc
      all external calls to the handler in the non-recursive case, and so that we
      can know the values of all invariant arguments in the recursive case. We
      reset the [continuation_uses_env] so we can have precise information on
-     continuations called by the body, and we reset the lifted constants because
-     we need to add them to the handler's denv. *)
-  let dacc, prior_lifted_constants = DA.get_and_clear_lifted_constants dacc in
+     continuations called by the body. *)
   let denv_before_body = DA.denv dacc in
-  let can_be_lifted =
-    Original_handlers.can_be_lifted data.handlers
-    && not (DE.has_seen_a_non_liftable_continuation denv_before_body)
-  in
   (* About scopes: supposing we are at scope 'n' before the let-cont, we will:
 
      - use scope 'n + 2' to inspect the body
@@ -1743,127 +1868,23 @@ let simplify_let_cont0 ~(simplify_expr : _ Simplify_common.expr_simplifier) dacc
      the scope will be bumped to `n + 2`, so that further lifted continuations
      can also perform their join at level `n + 1`. *)
   let denv_for_join = DE.increment_continuation_scope denv_before_body in
-  let denv_for_body = DE.increment_continuation_scope denv_for_join in
   let denv_for_body =
-    let lifting_cost =
-      Lifted_cont_params.length
-        (DE.variables_defined_in_current_continuation denv_for_body)
-    in
-    let bound_continuations =
-      Original_handlers.bound_continuations data.handlers
-    in
-    DE.map_specialization_cost
-      ~f:
-        (Specialization_cost.add_continuations data.handlers
-           ~can_be_lifted:(Original_handlers.can_be_lifted data.handlers))
-      (DE.add_lifting_cost lifting_cost
-         (DE.define_continuations denv_for_body bound_continuations
-            ~can_be_lifted))
+    DE.add_liftable_let_cont (DE.increment_continuation_scope denv_for_join)
   in
-  (* During specialization, we must take care of correctly handling let-bound
-     continuations that have been lifted during the first downwards pass, and
-     whose handlers must be replaced on subsequent passes, so that they can
-     refer to the lifted ones.
-
-     Note that the `can_be_lifted` of the `handlers` bound by this let-binding
-     does not matter: instead we use the `can_be_lifted` from the original
-     handlers and the denv to decide what we will simplify: either the original
-     handlers, or new handlers that are apply_conts toward the lifted ones. *)
-  let handlers =
-    match
-      Replay_history.replay_continuation_mapping
-        (DE.replay_history denv_for_body)
-    with
-    | Still_recording -> data.handlers
-    | Replayed continuation_mapping -> (
-      match data.handlers with
-      | Non_recursive non_rec_handler ->
-        if not can_be_lifted
-        then
-          (* wrapper continuations (such as the ones introduced for
-             over-applications), are not lifted, and are duplicated.
-
-             CR gbury: this might end up duplicating a fair bit of code, e.g. if
-             an application in a wrapper continuation (such as the ones
-             introduced for over-application wrapper continuations) is inlined.
-             The "correct" way to solve this is to either better handle symbols
-             introduced while simplifying downwards, or partially rebuild the
-             generic handler to use as base for the specialized handlers. *)
-          data.handlers
-        else
-          let lifted_cont =
-            Continuation.Map.find non_rec_handler.cont continuation_mapping
-          in
-          let new_handler =
-            let args =
-              List.map
-                (fun bp -> Simple.var (Bound_parameter.var bp))
-                (Bound_parameters.to_list non_rec_handler.params)
-            in
-            let apply_cont =
-              Apply_cont.create lifted_cont ~dbg:Debuginfo.none ~args
-            in
-            Flambda.Expr.create_apply_cont apply_cont
-          in
-          let new_non_rec_handler =
-            Non_recursive_handler.with_handler new_handler non_rec_handler
-          in
-          Original_handlers.create_non_recursive new_non_rec_handler
-      | Recursive
-          { invariant_params;
-            lifted_params;
-            continuation_handlers;
-            can_be_lifted = _
-          } ->
-        assert (Lifted_cont_params.is_empty lifted_params);
-        if not can_be_lifted
-        then data.handlers
-        else
-          let continuation_handlers =
-            Continuation.Lmap.mapi
-              (fun cont (one_recursive_handler : One_recursive_handler.t) ->
-                let lifted_cont =
-                  Continuation.Map.find cont continuation_mapping
-                in
-                let new_handler =
-                  let args =
-                    List.map
-                      (fun bp -> Simple.var (Bound_parameter.var bp))
-                      (Bound_parameters.to_list invariant_params
-                      @ Bound_parameters.to_list one_recursive_handler.params)
-                  in
-                  let apply_cont =
-                    Apply_cont.create lifted_cont ~dbg:Debuginfo.none ~args
-                  in
-                  Flambda.Expr.create_apply_cont apply_cont
-                in
-                One_recursive_handler.with_handler new_handler
-                  one_recursive_handler)
-              continuation_handlers
-          in
-          let ret =
-            Original_handlers.create_recursive ~invariant_params ~lifted_params
-              ~continuation_handlers ~can_be_lifted
-          in
-          ret)
-  in
+  let handlers = data.handlers in
   let dacc = DA.with_denv dacc denv_for_body in
-  let dacc =
-    if can_be_lifted
-    then dacc
-    else DA.map_denv dacc ~f:DE.set_has_seen_a_non_liftable_continuation
-  in
   let cont_uses_env =
     CUE.record_continuation_arity (DA.continuation_uses_env dacc) handlers
   in
   let dacc = DA.with_continuation_uses_env dacc ~cont_uses_env in
   let body = data.body in
-  let data : after_downwards_traversal_of_body_data =
-    { denv_for_join; prior_lifted_constants; handlers }
-  in
-  simplify_expr dacc body
-    ~down_to_up:
-      (after_downwards_traversal_of_body ~simplify_expr data ~down_to_up)
+  let lifted_constants_before_body = DA.get_lifted_constants dacc in
+  simplify_expr dacc body ~down_to_up:(fun dacc simplified_body ->
+      let data : after_downwards_traversal_of_body_data =
+        { denv_for_join; handlers; lifted_constants_before_body }
+      in
+      after_downwards_traversal_of_body ~simplify_expr data ~down_to_up dacc
+        simplified_body)
 
 let simplify_let_cont ~simplify_expr dacc let_cont ~down_to_up =
   (* This is the entry point to simplify a let cont expression. The only thing
@@ -1871,22 +1892,20 @@ let simplify_let_cont ~simplify_expr dacc let_cont ~down_to_up =
      call [simplify_let_cont_stage1]. *)
   let body, handlers =
     match (let_cont : Let_cont.t) with
-    | Non_recursive { handler; can_be_lifted; _ } ->
-      let body, non_rec_handler =
-        split_non_recursive_let_cont ~can_be_lifted handler
-      in
+    | Non_recursive { handler; _ } ->
+      let body, non_rec_handler = split_non_recursive_let_cont handler in
       let original_handlers =
         Original_handlers.create_non_recursive non_rec_handler
       in
       body, original_handlers
     | Recursive handlers ->
-      let lifted_params = Lifted_cont_params.empty in
       let body, invariant_params, continuation_handlers =
         split_recursive_let_cont handlers
       in
       let original_handlers =
-        Original_handlers.create_recursive ~invariant_params ~lifted_params
-          ~continuation_handlers ~can_be_lifted:true
+        Original_handlers.create_recursive ~invariant_params
+          ~lifted_params:Bound_parameters.empty ~lifted_free_vars:[]
+          ~continuation_handlers
       in
       body, original_handlers
   in
@@ -1911,8 +1930,8 @@ let simplify_as_recursive_let_cont ~simplify_expr dacc (body, handlers)
       handlers =
         Original_handlers.create_recursive
           ~invariant_params:Bound_parameters.empty
-          ~lifted_params:Lifted_cont_params.empty ~continuation_handlers
-          ~can_be_lifted:true
+          ~lifted_params:Bound_parameters.empty ~lifted_free_vars:[]
+          ~continuation_handlers
     }
   in
   simplify_let_cont0 ~simplify_expr dacc data ~down_to_up

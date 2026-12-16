@@ -275,6 +275,20 @@ module Patt = Make (struct
           ppat_extension ~loc:(loc_of_extension ext)
             (Location.error_extensionf ~loc:(loc_of_extension ext)
                "pattern expected"))
+
+  (* TODO: Syntactic function arity doesn't interact well with metaquot
+     patterns, and not in a way that we can handle with [on_expression]. With
+     syntactic arity, there's no way to write a metaquot pattern that matches any
+     function -- in the old world, you'd write:
+
+     {[
+       [%expr fun [%p? _] -> [%e? _]]
+     ]},
+
+     but this only matches 1-arg functions in the new world. The new world
+     requires writing separate patterns for 1-arg, 2-arg, etc. functions.
+     Something that could help with this is introducing a new metaquot syntactic
+     class for parameter list or function body. *)
 end)
 
 let () =

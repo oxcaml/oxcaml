@@ -143,15 +143,17 @@ let main argv ppf =
     n
   | exception Continue
   | () ->
+    if Clflags.profile_action_trace () then
+      Profile.output_to_action_trace (Clflags.profile_columns ());
     (* Prevents outputting when using make install to dump CSVs for whole compiler.
        Example use case: scripts/profile-compiler-build.sh *)
-    if not !Clflags.dump_into_csv then begin
+    if Clflags.print_profile () && not !Clflags.dump_into_csv then begin
       let file_prefix =
         Compmisc.get_profile_file_prefix
           ~expected_suffix:".dump" ~default_name:"profile"
       in
       Compmisc.with_ppf_dump ~stdout:() ~file_prefix
-        (fun ppf -> Profile.print ppf !Clflags.profile_columns
+        (fun ppf -> Profile.print ppf (Clflags.profile_columns ())
           ~timings_precision:!Clflags.timings_precision)
     end;
     0

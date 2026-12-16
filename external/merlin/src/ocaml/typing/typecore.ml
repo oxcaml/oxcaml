@@ -292,6 +292,7 @@ type error =
   | Int8_literal of string
   | Int16_literal of string
   | Untagged_char_literal of char
+  | Unsigned_literal of string
   | Illegal_letrec_pat
   | Illegal_letrec_expr
   | Illegal_mutable_pat
@@ -1337,89 +1338,155 @@ let type_constant: Typedtree.constant -> type_expr = function
   | Const_unboxed_int32 _ -> instance Predef.type_int32_u
   | Const_unboxed_int64 _ -> instance Predef.type_int64_u
   | Const_unboxed_nativeint _ -> instance Predef.type_nativeint_u
+  | Const_untagged_uint8 _ -> instance Predef.type_uint8_u
+  | Const_untagged_uint16 _ -> instance Predef.type_uint16_u
+  | Const_unboxed_uint32 _ -> instance Predef.type_uint32_u
+  | Const_unboxed_uint64 _ -> instance Predef.type_uint64_u
+  | Const_unboxed_unativeint _ -> instance Predef.type_unativeint_u
 
-type constant_integer_result =
-  | Int8 of Numbers.Int8.t
-  | Int16 of Numbers.Int16.t
-  | Int32 of int32
-  | Int64 of int64
-  | Nativeint of Targetint.t
-  | Int of int
+type int_literal_type =
+  | Int
+  | Int64
+  | Int32
+  | Int16
+  | Int8
+  | Nativeint
+  | Int_u
+  | Int64_u
+  | Int32_u
+  | Int16_u
+  | Int8_u
+  | Nativeint_u
+  | Uint64_u
+  | Uint32_u
+  | Uint16_u
+  | Uint8_u
+  | Unativeint_u
 
-type constant_integer_error =
-  | Int8_literal_not_enabled
-  | Int16_literal_not_enabled
-  | Int8_literal_overflow
-  | Int16_literal_overflow
-  | Int32_literal_overflow
-  | Int64_literal_overflow
-  | Nativeint_literal_overflow
-  | Int_literal_overflow
-  | Unknown_constant_literal of char
+let int_literal_type_of_path = function
+  | p when Path.same p Predef.path_int64 -> Some Int64
+  | p when Path.same p Predef.path_int32 -> Some Int32
+  | p when Path.same p Predef.path_int16 -> Some Int16
+  | p when Path.same p Predef.path_int8 -> Some Int8
+  | p when Path.same p Predef.path_nativeint -> Some Nativeint
+  | p when Path.same p Predef.path_unboxed_int -> Some Int_u
+  | p when Path.same p Predef.path_int64_u -> Some Int64_u
+  | p when Path.same p Predef.path_int32_u -> Some Int32_u
+  | p when Path.same p Predef.path_unboxed_int16 -> Some Int16_u
+  | p when Path.same p Predef.path_unboxed_int8 -> Some Int8_u
+  | p when Path.same p Predef.path_nativeint_u -> Some Nativeint_u
+  | p when Path.same p Predef.path_uint64_u -> Some Uint64_u
+  | p when Path.same p Predef.path_uint32_u -> Some Uint32_u
+  | p when Path.same p Predef.path_uint16_u -> Some Uint16_u
+  | p when Path.same p Predef.path_uint8_u -> Some Uint8_u
+  | p when Path.same p Predef.path_unativeint_u -> Some Unativeint_u
+  | _ -> None
 
-let constant_integer i ~suffix :
-    (constant_integer_result, constant_integer_error) result =
-  match suffix with
-  | Some 's' ->
-    if Language_extension.is_enabled Small_numbers then
-    begin
-      match Misc.Int_literal_converter.int8 i with
-      | i -> Ok (Int8 (Numbers.Int8.of_int_exn i))
-      | exception Failure _ -> Error Int8_literal_overflow
-    end
-    else Error (Int8_literal_not_enabled)
-  | Some 'S' ->
-    if Language_extension.is_enabled Small_numbers then
-    begin
-      match Misc.Int_literal_converter.int16 i with
-      | i -> Ok (Int16 (Numbers.Int16.of_int_exn i))
-      | exception Failure _ -> Error Int16_literal_overflow
-    end
-    else Error (Int16_literal_not_enabled)
-  | Some 'l' ->
-    begin
-      try Ok (Int32 (Misc.Int_literal_converter.int32 i))
-      with Failure _ -> Error Int32_literal_overflow
-    end
-  | Some 'L' ->
-    begin
-      try Ok (Int64 (Misc.Int_literal_converter.int64 i))
-      with Failure _ -> Error Int64_literal_overflow
-    end
-  | Some 'n' ->
-    begin
-      try Ok (Nativeint (Targetint.of_string i))
-      with Failure _ -> Error Nativeint_literal_overflow
-    end
-  | Some 'm' | None ->
-    begin
-      try Ok (Int (Misc.Int_literal_converter.int i))
-      with Failure _ -> Error Int_literal_overflow
-    end
-  | Some suffix -> Error (Unknown_constant_literal suffix)
+let int_literal_type_to_string = function
+  | Int -> "int"
+  | Int64 -> "int64"
+  | Int32 -> "int32"
+  | Int16 -> "int16"
+  | Int8 -> "int8"
+  | Nativeint -> "nativeint"
+  | Int_u -> "int#"
+  | Int64_u -> "int64_u"
+  | Int32_u -> "int32_u"
+  | Int16_u -> "int16#"
+  | Int8_u -> "int8#"
+  | Nativeint_u -> "nativeint_u"
+  | Uint64_u -> "uint64_u"
+  | Uint32_u -> "uint32_u"
+  | Uint16_u -> "uint16_u"
+  | Uint8_u -> "uint8_u"
+  | Unativeint_u -> "unativeint_u"
+
+let int_constant_of_string (literal_type : int_literal_type) i : _ result =
+  let module I = Misc.Int_literal_converter in
+  (* int_of_string interprets strings with prefixes (like "0x" and "0b") as
+     unsigned. Thus, to interpret an unsigned int literal, before passing it to
+     of_string, we check for a prefix and prepend "0u" if there is none.
+     Precondition: [s] does not start with "-". *)
+  let unsigned_literal s =
+    let char_at i =
+      if String.length s > i
+      then Some s.[i]
+      else None
+    in
+    match char_at 0, char_at 1 with
+    | Some '0', Some ('x' | 'X' | 'o' | 'O' | 'b' | 'B' | 'u' | 'U') -> s
+    | _ -> "0u" ^ s
+  in
+  try
+    match literal_type with
+    | Int8 | Uint8_u when not (Language_extension.is_enabled Small_numbers) ->
+      Error (Int8_literal i)
+    | Int8_u when not (Language_extension.is_enabled Small_numbers) ->
+      Error (Int8_literal (Misc.format_as_unboxed_literal i))
+    | Int16 | Uint16_u when not (Language_extension.is_enabled Small_numbers) ->
+      Error (Int16_literal i)
+    | Int16_u when not (Language_extension.is_enabled Small_numbers) ->
+      Error (Int16_literal (Misc.format_as_unboxed_literal i))
+    | Uint8_u | Uint16_u | Uint32_u | Uint64_u | Unativeint_u
+      when String.starts_with ~prefix:"-" i ->
+      Error (Unsigned_literal (int_literal_type_to_string literal_type))
+    | Int8 -> Ok (Const_int8 (I.int8 i |> Numbers.Int8.of_int_exn))
+    | Int8_u -> Ok (Const_untagged_int8 (I.int8 i |> Numbers.Int8.of_int_exn))
+    | Uint8_u ->
+      Ok (Const_untagged_uint8
+            (I.int8 (unsigned_literal i) |> Numbers.Int8.of_int_exn))
+    | Int16 -> Ok (Const_int16 (I.int16 i |> Numbers.Int16.of_int_exn))
+    | Int16_u ->
+      Ok (Const_untagged_int16 (I.int16 i |> Numbers.Int16.of_int_exn))
+    | Uint16_u ->
+      Ok (Const_untagged_uint16
+            (I.int16 (unsigned_literal i) |> Numbers.Int16.of_int_exn))
+    | Int -> Ok (Const_int (I.int i))
+    | Int_u -> Ok (Const_untagged_int (I.int i))
+    | Int32 -> Ok (Const_int32 (I.int32 i))
+    | Int32_u -> Ok (Const_unboxed_int32 (I.int32 i))
+    | Uint32_u -> Ok (Const_unboxed_uint32 (I.int32 (unsigned_literal i)))
+    | Int64 -> Ok (Const_int64 (I.int64 i))
+    | Int64_u -> Ok (Const_unboxed_int64 (I.int64 i))
+    | Uint64_u -> Ok (Const_unboxed_uint64 (I.int64 (unsigned_literal i)))
+    | Nativeint -> Ok (Const_nativeint (Targetint.of_string i))
+    | Nativeint_u -> Ok (Const_unboxed_nativeint (Targetint.of_string i))
+    | Unativeint_u ->
+      Ok (Const_unboxed_unativeint (Targetint.of_string (unsigned_literal i)))
+  with
+  | Failure _ ->
+    Error (Literal_overflow (int_literal_type_to_string literal_type))
+
+type naked_flag =
+  | Naked
+  | Value
+
+let parse_integer_with_suffix naked i ~suffix : _ result =
+  match naked, suffix with
+  | Value, Some 's' -> int_constant_of_string Int8 i
+  | Naked, Some 's' -> int_constant_of_string Int8_u i
+  | Value, Some 'S' -> int_constant_of_string Int16 i
+  | Naked, Some 'S' -> int_constant_of_string Int16_u i
+  | Value, (Some 'm' | None) -> int_constant_of_string Int i
+  | Naked, (Some 'm' | None) -> int_constant_of_string Int_u i
+  | Value, Some 'l' -> int_constant_of_string Int32 i
+  | Naked, Some 'l' -> int_constant_of_string Int32_u i
+  | Value, Some 'L' -> int_constant_of_string Int64 i
+  | Naked, Some 'L' -> int_constant_of_string Int64_u i
+  | Value, Some 'n' -> int_constant_of_string Nativeint i
+  | Naked, Some 'n' -> int_constant_of_string Nativeint_u i
+  | _, Some suffix ->
+    let literal =
+      match naked with
+      | Value -> i
+      | Naked -> Misc.format_as_unboxed_literal i
+    in
+    Error (Unknown_literal (literal, suffix))
 
 let constant_desc
   : Parsetree.constant_desc -> (Typedtree.constant, error) result =
   function
-  | Pconst_integer (i, suffix) ->
-    begin match constant_integer i ~suffix with
-      | Ok (Int8 v) -> Ok (Const_int8 v)
-      | Ok (Int16 v) -> Ok (Const_int16 v)
-      | Ok (Int32 v) -> Ok (Const_int32 v)
-      | Ok (Int64 v) -> Ok (Const_int64 v)
-      | Ok (Nativeint v) -> Ok (Const_nativeint v)
-      | Ok (Int v) -> Ok (Const_int v)
-      | Error Int8_literal_not_enabled -> Error (Int8_literal i)
-      | Error Int16_literal_not_enabled -> Error (Int16_literal i)
-      | Error Int8_literal_overflow -> Error (Literal_overflow "int8")
-      | Error Int16_literal_overflow -> Error (Literal_overflow "int16")
-      | Error Int32_literal_overflow -> Error (Literal_overflow "int32")
-      | Error Int64_literal_overflow -> Error (Literal_overflow "int64")
-      | Error Nativeint_literal_overflow -> Error (Literal_overflow "nativeint")
-      | Error Int_literal_overflow -> Error (Literal_overflow "int")
-      | Error Unknown_constant_literal suffix ->
-        Error (Unknown_literal (i, suffix))
-    end
+  | Pconst_integer (i, suffix) -> parse_integer_with_suffix Value i ~suffix
   | Pconst_char c -> Ok (Const_char c)
   | Pconst_untagged_char c ->
       if Language_extension.is_enabled Small_numbers
@@ -1443,32 +1510,12 @@ let constant_desc
   | Pconst_unboxed_float (x, Some c) ->
       Error (Unknown_literal (Misc.format_as_unboxed_literal x, c))
   | Pconst_unboxed_integer (i, suffix) ->
-      begin match constant_integer i ~suffix:(Some suffix) with
-      | Ok (Int8 v) -> Ok (Const_untagged_int8 v)
-      | Ok (Int16 v) -> Ok (Const_untagged_int16 v)
-      | Ok (Int32 v) -> Ok (Const_unboxed_int32 v)
-      | Ok (Int64 v) -> Ok (Const_unboxed_int64 v)
-      | Ok (Nativeint v) -> Ok (Const_unboxed_nativeint v)
-      | Ok (Int v) -> Ok (Const_untagged_int v)
-      | Error Int8_literal_not_enabled ->
-        Error (Int8_literal (Misc.format_as_unboxed_literal i))
-      | Error Int16_literal_not_enabled ->
-        Error (Int16_literal (Misc.format_as_unboxed_literal i))
-      | Error Int8_literal_overflow -> Error (Literal_overflow "int8#")
-      | Error Int16_literal_overflow -> Error (Literal_overflow "int16#")
-      | Error Int32_literal_overflow -> Error (Literal_overflow "int32_u")
-      | Error Int64_literal_overflow -> Error (Literal_overflow "int64_u")
-      | Error Nativeint_literal_overflow ->
-        Error (Literal_overflow "nativeint_u")
-      | Error Int_literal_overflow -> Error (Literal_overflow "int#")
-      | Error Unknown_constant_literal suffix ->
-          Error (Unknown_literal (Misc.format_as_unboxed_literal i, suffix))
-      end
+    parse_integer_with_suffix Naked i ~suffix:(Some suffix)
 
 let constant const = constant_desc const.pconst_desc
 
-let constant_or_raise env loc cst =
-  match constant cst with
+let constant_result_or_raise env loc (result : _ result) =
+  match result with
   | Ok c ->
       (match c with
        | Const_untagged_char _
@@ -1478,6 +1525,11 @@ let constant_or_raise env loc cst =
        | Const_unboxed_int32 _
        | Const_unboxed_int64 _
        | Const_unboxed_nativeint _
+       | Const_untagged_uint8 _
+       | Const_untagged_uint16 _
+       | Const_unboxed_uint32 _
+       | Const_unboxed_uint64 _
+       | Const_unboxed_unativeint _
        | Const_unboxed_float _
        | Const_unboxed_float32 _ ->
            Language_extension.assert_enabled ~loc Layouts
@@ -1488,6 +1540,9 @@ let constant_or_raise env loc cst =
            ());
       c
   | Error err -> Error.log_and_raise loc env err
+
+let constant_or_raise env loc cst =
+  constant_result_or_raise env loc (constant cst)
 
 (* Specific version of type_option, using newty rather than newgenty *)
 
@@ -1508,21 +1563,6 @@ let extract_option_type env ty =
   match get_desc (expand_head env ty) with
     Tconstr(path, [ty], _) when Path.same path Predef.path_option -> ty
   | _ -> assert false
-
-let is_floatarray_type env ty =
-  match get_desc (expand_head env ty) with
-    Tconstr(path, [], _) -> Path.same path Predef.path_floatarray
-  | _ -> false
-
-let is_iarray_type env ty =
-  match get_desc (expand_head env ty) with
-  | Tconstr(path, [_], _) -> Path.same path Predef.path_iarray
-  | _ -> false
-
-let is_unboxed_unit_type env ty =
-  match get_desc (expand_head env ty) with
-  | Tconstr(path, [], _) -> Path.same path Predef.path_unboxed_unit
-  | _ -> false
 
 let protect_expansion env ty =
   if Env.has_local_constraints env then generic_instance ty else ty
@@ -1892,16 +1932,83 @@ type array_info =
     mut : mutable_flag }
 
 let disambiguate_array_literal ~loc env expected_ty =
+  let expected_ty = expand_head env expected_ty in
   let return (ty_elt : (type_expr * Jkind.sort) option) (mut : mutable_flag) =
     check_disambiguation_principality ~loc ~name:"array" expected_ty;
     { ty_elt; mut }
   in
-  if is_floatarray_type env expected_ty then
+  match get_desc expected_ty with
+  | Tconstr(path, [], _) when Path.same path Predef.path_floatarray ->
     return (Some (instance Predef.type_float, Jkind.Sort.scannable)) Mutable
-  else if is_iarray_type env expected_ty then
+  | Tconstr(path, [_], _) when Path.same path Predef.path_iarray ->
     return None Immutable
-  else
+  | _ ->
     { ty_elt = None; mut = Mutable }
+
+let disambiguate_scalar_literal ~loc ~name env ty_expected
+      ~constant_of_ty_expected_path =
+  if not
+     (Language_extension.is_enabled Type_directed_scalar_literal_disambiguation)
+  then None
+  else
+    let ty_expected = expand_head env (protect_expansion env ty_expected) in
+    let disambiguated_constant =
+      match get_desc ty_expected with
+      | Tconstr (path, _, _) -> constant_of_ty_expected_path path
+      | _ -> None
+    in
+    if Option.is_some disambiguated_constant
+    then check_disambiguation_principality ~loc ~name ty_expected;
+    disambiguated_constant
+
+let disambiguate_integer_literal ~loc env ty_expected i =
+  disambiguate_scalar_literal ~loc ~name:"integer literal" env ty_expected
+    ~constant_of_ty_expected_path:(fun path ->
+      int_literal_type_of_path path
+      |> Option.map (fun literal_type ->
+          constant_result_or_raise env loc
+            (int_constant_of_string literal_type i)))
+
+let disambiguate_char_literal ~loc env ty_expected c =
+  disambiguate_scalar_literal ~loc ~name:"char literal" env ty_expected
+    ~constant_of_ty_expected_path:(fun path ->
+      match path with
+      | p when Path.same p Predef.path_uint8_u
+            && Language_extension.is_enabled Small_numbers ->
+        Some (Const_untagged_uint8
+                (Numbers.Uint8.to_int8_wrapping
+                   (Numbers.Uint8.of_nonnegative_int_exn (Char.code c))))
+      | _ -> None)
+
+let disambiguate_float_literal ~loc env ty_expected f =
+  disambiguate_scalar_literal ~loc ~name:"float literal" env ty_expected
+    ~constant_of_ty_expected_path:(fun path ->
+      match path with
+      | p when Path.same p Predef.path_float32
+            && Language_extension.is_enabled Small_numbers ->
+        Some (Const_float32 f)
+      | p when Path.same p Predef.path_unboxed_float
+            && Language_extension.is_enabled Layouts ->
+        Some (Const_unboxed_float f)
+      | p when Path.same p Predef.path_float32_u
+            && Language_extension.is_enabled Layouts
+            && Language_extension.is_enabled Small_numbers ->
+        Some (Const_unboxed_float32 f)
+      | _ -> None)
+
+let disambiguated_constant_or_raise env loc cst ~ty_expected =
+  let disambiguated =
+    match cst.pconst_desc with
+    | Pconst_integer (i, None) ->
+      disambiguate_integer_literal ~loc env ty_expected i
+    | Pconst_char c -> disambiguate_char_literal ~loc env ty_expected c
+    | Pconst_float (f, None) ->
+      disambiguate_float_literal ~loc env ty_expected f
+    | _ -> None
+  in
+  match disambiguated with
+  | Some constant -> constant
+  | None -> constant_or_raise env loc cst
 
 (* Typing of patterns *)
 
@@ -4276,7 +4383,9 @@ and type_pat_aux
         pat_env = !!penv;
         pat_unique_barrier = Unique_barrier.not_computed () }
   | Ppat_constant cst ->
-      let cst = constant_or_raise !!penv loc cst in
+      let cst =
+        disambiguated_constant_or_raise !!penv loc cst ~ty_expected:expected_ty
+      in
       rvp @@ solve_expected {
         pat_desc = Tpat_constant cst;
         pat_loc = loc; pat_extra=[];
@@ -4285,6 +4394,8 @@ and type_pat_aux
         pat_env = !!penv;
         pat_unique_barrier = Unique_barrier.not_computed () }
   | Ppat_interval (l, r) ->
+      (* CR frontend: this method of expanding intervals can result in
+         duplicated nonprincipal errors (e.g. with type-based disambiguation) *)
       let open Ast_helper in
       let expand_interval lo hi ~make =
         let gloc = {loc with Location.loc_ghost=true} in
@@ -5168,7 +5279,6 @@ let rec check_counter_example_pat
       solve_expected
         (mp (Tpat_unboxed_bool b) ~pat_type:(instance Predef.type_unboxed_bool))
   | Tpat_constant cst ->
-      let cst = constant_or_raise !!penv loc (Untypeast.constant cst) in
       k @@ solve_expected (mp (Tpat_constant cst) ~pat_type:(type_constant cst))
   | Tpat_tuple tpl ->
       type_tuple_pats ~is_unboxed:false tpl
@@ -6332,21 +6442,18 @@ let rec approx_type env sty =
       let p = Typetexp.transl_label p (Some arg_sty) in
       if is_optional p then newvar Predef.optional_argument_jkind
       else begin
-        let arg_mode = Typemode.transl_mode_with_locality arg_mode in
-        let arg_ty =
+        let marg, arg_ty =
           (* Polymorphic types will only unify with types that match all of their
            polymorphic parts, so we need to fully translate the type here
            unlike in the monomorphic case *)
-          Typetexp.transl_simple_type ~new_var_jkind:Any env ~closed:false
-            arg_mode.mode_modes arg_sty
+          Typetexp.transl_simple_type_with_mode env arg_mode arg_sty
         in
         let ret = approx_type env sty in
-        let marg = With_locality.of_const arg_mode.mode_modes in
         let mret = With_locality.newvar (get_current_level ()) in
         newty (Tarrow ((p,marg,mret), arg_ty.ctyp_type, ret, commu_ok))
       end
   | Ptyp_arrow (p, arg_sty, sty, arg_mode, _) ->
-      let arg_mode = Typemode.transl_mode_with_locality arg_mode in
+      let marg = Typetexp.transl_simple_mode env arg_mode in
       let p = Typetexp.transl_label p (Some arg_sty) in
       let arg =
         if is_optional p
@@ -6354,7 +6461,6 @@ let rec approx_type env sty =
         else newvar (Jkind.Builtin.any ~why:Inside_of_Tarrow)
       in
       let ret = approx_type env sty in
-      let marg = With_locality.of_const arg_mode.mode_modes in
       let mret = With_locality.newvar (get_current_level ()) in
       newty (Tarrow ((p,marg,mret), newmono arg, ret, commu_ok))
   | Ptyp_tuple args ->
@@ -6387,7 +6493,8 @@ let type_pattern_approx env spat ty_expected =
             Typemode.transl_mode_with_locality arg_type_mode
           in
           let inferred_ty =
-            Typetexp.transl_simple_type ~new_var_jkind:Any env ~closed:false
+            Typetexp.transl_simple_type ~new_var_jkind:Any env
+              ~forbid_mode_variables:false ~closed:false
               arg_type_mode.mode_modes sty
           in
           inferred_ty.ctyp_type
@@ -8090,7 +8197,7 @@ and type_expect_
         exp_attributes = sexp.pexp_attributes;
         exp_env = env }
   | Pexp_constant cst ->
-      let cst = constant_or_raise env loc cst in
+      let cst = disambiguated_constant_or_raise env loc cst ~ty_expected in
       rue {
         exp_desc = Texp_constant cst;
         exp_loc = loc; exp_extra = [];
@@ -10179,8 +10286,8 @@ and type_constraint env sty type_mode =
     with_local_level_generalize_structure
       ~before_generalize:(fun cty -> generalize_structure cty.ctyp_type)
       begin fun () ->
-      Typetexp.transl_simple_type ~new_var_jkind:Any env ~closed:false type_mode
-        sty
+      Typetexp.transl_simple_type ~new_var_jkind:Any env
+        ~forbid_mode_variables:false ~closed:false type_mode sty
     end
   in
   cty.ctyp_type, Texp_constraint cty
@@ -12262,10 +12369,11 @@ and type_statement ?explanation ?(position=RNontail) env sexp =
         Warnings.Nonreturning_statement;
     if !Clflags.strict_sequence then begin
       let disambiguated_unit_ty =
-        if is_unboxed_unit_type env ty then begin
+        match get_desc ty with
+        | Tconstr(path, [], _) when Path.same path Predef.path_unboxed_unit ->
           check_disambiguation_principality ~loc:exp.exp_loc ~name:"unit#" ty;
           instance Predef.type_unboxed_unit
-        end else
+        | _ ->
           instance Predef.type_unit
       in
       begin
@@ -14718,6 +14826,10 @@ let report_error ~loc env =
   | Literal_overflow ty ->
       Location.errorf ~loc
         "Integer literal exceeds the range of representable integers of type %a"
+        Style.inline_code ty
+  | Unsigned_literal ty ->
+      Location.errorf ~loc
+        "Found signed literal, but expected a literal of type %a."
         Style.inline_code ty
   | Unknown_literal (n, m) ->
       let pp_lit ppf (n,m) = fprintf ppf "%s%c" n m in

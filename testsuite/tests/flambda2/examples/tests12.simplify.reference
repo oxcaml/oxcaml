@@ -3,14 +3,6 @@ let code `fn[tests12.ml:25,39--51]_3` deleted in
 let code `fn[tests12.ml:25,2--70]_1` deleted in
 let code bar_0 deleted in
 let code map_foo_4 deleted in
-let code loopify(never) size(1) newer_version_of(`fn[tests12.ml:25,39--51]_3`)
-      `fn[tests12.ml:25,39--51]_3_1` (x) my_closure &my_alloc_region my_depth =
-  goto ret (x)
-in
-let $`fn[tests12.ml:25,39--51]_3` =
-  closure `fn[tests12.ml:25,39--51]_3_1` @`fn[tests12.ml:25,39--51]`
-    &toplevel
-in
 let code loopify(never) size(1) newer_version_of(`fn[tests12.ml:25,52--67]_2`)
       `fn[tests12.ml:25,52--67]_2_1` (param : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -19,6 +11,14 @@ let code loopify(never) size(1) newer_version_of(`fn[tests12.ml:25,52--67]_2`)
 in
 let $`fn[tests12.ml:25,52--67]_2` =
   closure `fn[tests12.ml:25,52--67]_2_1` @`fn[tests12.ml:25,52--67]`
+    &toplevel
+in
+let code loopify(never) size(1) newer_version_of(`fn[tests12.ml:25,39--51]_3`)
+      `fn[tests12.ml:25,39--51]_3_1` (x) my_closure &my_alloc_region my_depth =
+  goto ret (x)
+in
+let $`fn[tests12.ml:25,39--51]_3` =
+  closure `fn[tests12.ml:25,39--51]_3_1` @`fn[tests12.ml:25,39--51]`
     &toplevel
 in
 let code loopify(never) size(7) newer_version_of(`fn[tests12.ml:25,2--70]_1`)
@@ -62,7 +62,7 @@ and code rec loopify(never) size(75) newer_version_of(map_foo_4)
                 | 1 -> k2)
                where k2 =
                  let `fn[tests12.ml:25,2--70]` =
-                   closure `fn[tests12.ml:25,2--70]_1_3`
+                   closure `fn[tests12.ml:25,2--70]_1_2`
                      @`fn[tests12.ml:25,2--70]` &my_alloc_region
                  with {
                    map_foo = $map_foo_4 ~ depth my_depth -> succ my_depth
@@ -71,7 +71,7 @@ and code rec loopify(never) size(75) newer_version_of(map_foo_4)
                  goto k (`fn[tests12.ml:25,2--70]`)
                where k1 =
                  let `fn[tests12.ml:25,2--70]` =
-                   closure `fn[tests12.ml:25,2--70]_1_2`
+                   closure `fn[tests12.ml:25,2--70]_1_3`
                      @`fn[tests12.ml:25,2--70]` &my_alloc_region
                  with {
                    map_foo = $map_foo_4 ~ depth my_depth -> succ my_depth

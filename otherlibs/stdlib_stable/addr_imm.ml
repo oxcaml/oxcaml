@@ -60,6 +60,16 @@ let[@zero_alloc] of_idx_immutable_local : ('a : value) ('b : any).
   'a @ local immutable -> ('a, 'b) idx_imm -> 'b t @ local immutable =
  fun obj idx -> exclave_ of_parts_immutable #(obj, idx)
 
+external to_ptr
+  : ('a : any).
+  ('a t[@local_opt]) -> ('a Ptr_imm.t[@local_opt])
+  = "%identity"
+
+external unsafe_of_ptr
+  : ('a : any).
+  ('a Ptr_imm.t[@local_opt]) -> ('a t[@local_opt])
+  = "%identity"
+
 external get
   : ('a : any).
   ('a t[@local_opt]) -> ('a[@local_opt])
