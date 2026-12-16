@@ -226,9 +226,16 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
           | Some name -> name
           | None -> Compiler.default_executable_name
       in
+      let objs =
+        Lean_frontend.link_inputs
+          ~implementation:(fun ~source_file ~output_prefix ->
+            Compiler.implementation ~start_from:Clflags.Compiler_pass.Parsing
+              ~source_file ~output_prefix ~keep_symbol_tables:false)
+          ~obj_ext:Compiler.ext_flambda_obj ~lib_ext:Compiler.ext_flambda_lib
+          (Compenv.get_objfiles ~with_ocamlparam:true)
+      in
       Compmisc.init_path ();
       Compmisc.with_ppf_dump ~file_prefix:target (fun ppf_dump ->
-          let objs = Compenv.get_objfiles ~with_ocamlparam:true in
           Compiler.link
             ~ppf_dump objs target);
       Warnings.check_fatal ();

@@ -33,7 +33,7 @@
 #
 # Environment, as for ../tests/run.sh: OCAMLOPT (default: ocamlopt -I +unix
 # -I +lean_runtime), LEAN (default: lean) and LEAN_TEST_LIBS (default:
-# unix.cmxa lean_runtime.cmxa).
+# none).
 #
 # The generated interface of the Lean module is left in WORK_DIR/_lean.
 
@@ -43,11 +43,10 @@ work=${1:-$(mktemp -d)}
 here=$(cd "$(dirname "$0")" && pwd)
 ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
 lean=${LEAN:-lean}
-libs=${LEAN_TEST_LIBS:-unix.cmxa lean_runtime.cmxa}
+libs=${LEAN_TEST_LIBS:-}
 
 mkdir -p "$work"
 cp "$here/Demo.lean" "$here/main.ml" "$work"
 cd "$work"
-$ocamlopt -O3 -I _lean -lean "$lean" -o demo.exe $libs _lean/lean_lib.cmxa \
-  Demo.lean main.ml
+$ocamlopt -O3 -lean "$lean" -o demo.exe $libs Demo.lean main.ml
 ./demo.exe

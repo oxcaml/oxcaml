@@ -6,7 +6,24 @@ program. This is a prototype: see "Limitations" before relying on it.
 
 ## Quick start
 
-`Hi.lean`:
+A Lean program, `Hello.lean`:
+
+```lean
+def main (args : List String) : IO UInt32 := do
+  IO.println s!"hello, {args}"
+  return 0
+```
+
+```
+ocamlopt -O3 Hello.lean -o hello
+./hello world
+```
+
+When the last file of a program is a Lean module that defines `main`, the
+compiler adds the entry point: it runs `main` with the command line, exits
+with the code it returns, and reports an uncaught error as Lean does.
+
+Lean code called from OxCaml, `Hi.lean`:
 
 ```lean
 def fib : Nat → Nat
@@ -27,17 +44,18 @@ let () =
   print_endline (Lean_types.Nat.to_string n)
 ```
 
-Build and run:
-
 ```
-ocamlopt -O3 -I +unix -I +lean_runtime -I _lean \
-  unix.cmxa lean_runtime.cmxa _lean/lean_lib.cmxa \
-  Hi.lean main.ml -o hi
+ocamlopt -O3 Hi.lean main.ml -o hi
 ./hi
 ```
 
+The libraries that Lean code needs (`unix`, `lean_runtime` and
+`_lean/lean_lib.cmxa`, below) are added to the link, and their directories
+to the include path.
+
 Files can also be compiled one at a time with `-c`, as for OxCaml sources:
-`ocamlopt -c Hi.lean` leaves `Hi.cmi`, `Hi.cmx` and `Hi.o`.
+`ocamlopt -c Hi.lean` leaves `Hi.cmi`, `Hi.cmx` and `Hi.o`. An OxCaml file
+compiled by a separate command needs `-I +lean_runtime -I _lean`.
 
 ## What you need
 
@@ -83,8 +101,9 @@ collector: a Lean list is an OxCaml list, and OxCaml code can build Lean
 data with constructors and pattern-match on it. OxCaml closures can be
 passed where Lean expects functions.
 
-A program calls `Lean_types.Program.start ()` once before running Lean code.
-A Lean `main` is called as `Foo.main args ()` (or `Foo.main ()`).
+A program whose entry point is OxCaml code calls
+`Lean_types.Program.start ()` once before running Lean code. A Lean `main`
+can be called from OxCaml as `Foo.main args ()` (or `Foo.main ()`).
 
 A program made of several Lean modules lists them on the command line with
 imported modules first, as for OxCaml files.

@@ -31,8 +31,9 @@
 #
 # Each test is a Lean module defining either [results : List String], whose
 # elements are printed, or [main : IO Unit], whose standard output is
-# compared. A main-style test reads its standard input from NAME.stdin in
-# this directory if there is one (and from /dev/null otherwise), and runs in
+# compared, and its exit status. A main-style test reads its standard input
+# from NAME.stdin in this directory if there is one (and from /dev/null
+# otherwise), and runs in
 # WORK_DIR, so it may use relative paths there. A test may import other
 # modules of this directory.
 #
@@ -44,8 +45,8 @@
 #              lean_runtime libraries and the exporter (default: ocamlopt
 #              -I +unix -I +lean_runtime, for an installed compiler)
 #   LEAN       the Lean executable (default: lean)
-#   LEAN_TEST_LIBS  the libraries to link with before those made from Lean
-#              (default: unix.cmxa lean_runtime.cmxa)
+#   LEAN_TEST_LIBS  libraries to link with first (default: none; the
+#              driver adds those that Lean code needs)
 #   LEAN_TEST_TIMEOUT  seconds allowed to each test program (default: 300)
 #
 # WORK_DIR keeps what is compiled from Lean's libraries (in WORK_DIR/_lean)
@@ -62,7 +63,7 @@ shift
 here=$(cd "$(dirname "$0")" && pwd)
 ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
 lean=${LEAN:-lean}
-libs=${LEAN_TEST_LIBS:-unix.cmxa lean_runtime.cmxa}
+libs=${LEAN_TEST_LIBS:-}
 timeout=${LEAN_TEST_TIMEOUT:-300}
 flags="-O3 -dflambda-invariants -flambda2-kind-checks -I _lean -lean $lean"
 
@@ -115,7 +116,7 @@ unique() {
 }
 
 run_test() {
-  local test=$1 input=/dev/null program
+  local test=$1 input=/dev/null program client expected=0 actual=0
   if [ -f "$here/$test.stdin" ]; then input=$here/$test.stdin; fi
   compile "$test" || return 1
   if grep -q '^def results ' "$test.lean"; then
@@ -129,30 +130,26 @@ let () = Lean_types.Program.start ()
 let () = List.iter print_endline $test.results
 END
     program="Run$test.lean"
+    client="${test}_main.ml"
   else
-    cat > "${test}_main.ml" <<END
-let () =
-  Lean_types.Program.start ();
-  match $test.main () with
-  | Ok () -> ()
-  | Error _ -> prerr_endline "main failed"; exit 1
-END
+    # The driver makes the entry point of a program whose last unit is a
+    # Lean module that defines [main].
     program="$test.lean"
+    client=
   fi
-  if ! LEAN_PATH=_lean limited "$lean" --run "$program" < "$input" \
-      > "$test.expected" 2> "$test.lean.stderr"; then
-    echo "  Lean fails on $program; see $work/$test.lean.stderr"
-    return 1
-  fi
-  if ! $ocamlopt $flags -o "$test.exe" $libs _lean/lean_lib.cmxa \
-      $(objects "$test" | tr '\n' ' ' | unique) "${test}_main.ml" \
+  LEAN_PATH=_lean limited "$lean" --run "$program" < "$input" \
+    > "$test.expected" 2> "$test.lean.stderr" || expected=$?
+  if ! $ocamlopt $flags -o "$test.exe" $libs \
+      $(objects "$test" | tr '\n' ' ' | unique) $client \
       > "$test.link.log" 2>&1; then
     echo "  $test does not link; see $work/$test.link.log"
     return 1
   fi
-  if ! limited "./$test.exe" < "$input" > "$test.actual" \
-      2> "$test.stderr"; then
-    echo "  $test.exe fails; see $work/$test.stderr"
+  limited "./$test.exe" < "$input" > "$test.actual" 2> "$test.stderr" \
+    || actual=$?
+  if [ "$expected" != "$actual" ]; then
+    echo "  $test exits with $actual, and with $expected under Lean;" \
+      "see $work/$test.stderr and $work/$test.lean.stderr"
     return 1
   fi
   if ! diff "$test.expected" "$test.actual" > "$test.diff"; then

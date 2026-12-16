@@ -169,6 +169,10 @@ let has_initialisers lcnf =
       String.starts_with ~prefix:"(init-order" line && String.contains line '"')
     (read_lines lcnf)
 
+(* Marks a unit of [dir] as made from a module of the user, not of Lean's
+   libraries; once compiled, it holds the digest of the unit's object file. *)
+let user_marker ~dir unit = dir / (unit ^ ".user")
+
 let unit_of_module name =
   String.capitalize_ascii (String.concat "__" (String.split_on_char '.' name))
 
@@ -235,7 +239,7 @@ let compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file =
   (* The exporter skips a module whose [.deps] file is there. *)
   let deps = dir / (unit ^ ".deps") in
   if Sys.file_exists deps then Sys.remove deps;
-  write_lines (dir / (unit ^ ".user")) [];
+  write_lines (user_marker ~dir unit) [];
   run
     (lean ~dir
        (Printf.sprintf "--run %s --closure %s %s"
@@ -266,4 +270,105 @@ let compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file =
       archive;
   let output_prefix = Compenv.output_prefix (root / (unit ^ ".lean")) in
   compile_unit ~output_prefix unit;
-  output_prefix ^ obj_ext
+  let object_file = output_prefix ^ obj_ext in
+  write_lines (user_marker ~dir unit)
+    [ Digest.to_hex (Digest.file object_file) ];
+  object_file
+
+(* The unit of an object file that this compiler made from a Lean module. *)
+let lean_unit ~dir ~obj_ext file =
+  if not (Filename.check_suffix file obj_ext && Sys.file_exists file) then None
+  else
+    let unit =
+      String.capitalize_ascii
+        (Filename.basename (Filename.chop_suffix file obj_ext))
+    in
+    match read_lines (user_marker ~dir unit) with
+    | [ digest ] when String.equal digest (Digest.to_hex (Digest.file file)) ->
+        Some unit
+    | _ -> None
+
+type main = { arguments : bool; exit_code : bool }
+
+(* How the Lean module's [main] is called, going by its generated
+   interface. *)
+let main_of_unit ~dir unit =
+  let rec declaration = function
+    | [] -> None
+    | line :: rest when String.starts_with ~prefix:"val main :" line ->
+        let rec body = function
+          | [] | "" :: _ -> []
+          | line :: rest -> line :: body rest
+        in
+        Some (String.concat " " (line :: body rest))
+    | _ :: rest -> declaration rest
+  in
+  Option.map
+    (fun declaration ->
+      let mentions substring =
+        Misc.Stdlib.String.is_substring declaration ~substring
+      in
+      { arguments = mentions "string list"; exit_code = mentions "(int," })
+    (declaration (read_lines (dir / (unit ^ ".mli"))))
+
+let entry_point unit { arguments; exit_code } =
+  [
+    "let () =";
+    "  Lean_types.Program.start ();";
+    Printf.sprintf "  match %s.main %s() with" unit
+      (if arguments then "(List.tl (Array.to_list Sys.argv)) " else "");
+    (if exit_code then "  | Ok code -> exit code" else "  | Ok () -> ()");
+    "  | Error error ->";
+    "    prerr_endline";
+    "      (\"uncaught exception: \"";
+    "      ^ Init__System__IOError.io_error_to_string error);";
+    "    exit 1";
+  ]
+
+let link_inputs ~implementation ~obj_ext ~lib_ext objects =
+  let dir = !Oxcaml_flags.lean_dir in
+  let units = List.filter_map (lean_unit ~dir ~obj_ext) objects in
+  match units with
+  | [] -> objects
+  | _ :: _ ->
+      List.iter add_include_directory [ dir; "+unix"; "+lean_runtime" ];
+      let given library =
+        List.exists
+          (fun file ->
+            String.equal (Filename.basename file) (Filename.basename library))
+          objects
+      in
+      let libraries =
+        List.filter
+          (fun library -> not (given library))
+          [
+            "unix" ^ lib_ext;
+            "lean_runtime" ^ lib_ext;
+            dir / ("lean_lib" ^ lib_ext);
+          ]
+      in
+      (* The libraries go just before the first unit made from Lean. *)
+      let rec with_libraries = function
+        | [] -> libraries
+        | file :: rest as files -> (
+            match lean_unit ~dir ~obj_ext file with
+            | Some _ -> libraries @ files
+            | None -> file :: with_libraries rest)
+      in
+      let entry =
+        match List.rev objects with
+        | last :: _ -> (
+            match lean_unit ~dir ~obj_ext last with
+            | None -> []
+            | Some unit -> (
+                match main_of_unit ~dir unit with
+                | None -> []
+                | Some main ->
+                    let output_prefix = dir / ("Lean_main_of_" ^ unit) in
+                    let source_file = output_prefix ^ ".ml" in
+                    write_lines source_file (entry_point unit main);
+                    implementation ~source_file ~output_prefix;
+                    [ output_prefix ^ obj_ext ]))
+        | [] -> []
+      in
+      with_libraries objects @ entry

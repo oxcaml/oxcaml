@@ -50,7 +50,7 @@ work=$2
 shift 2
 ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
 lean=${LEAN:-lean}
-libs=${LEAN_TEST_LIBS:-unix.cmxa lean_runtime.cmxa}
+libs=${LEAN_TEST_LIBS:-}
 timeout=${LEAN_TEST_TIMEOUT:-300}
 flags="-O3 -I _lean -lean $lean"
 
@@ -89,7 +89,7 @@ arguments() {
 }
 
 run_benchmark() {
-  local name=$1 module args type call ok file
+  local name=$1 module file
   module=Bench_$(echo "$name" | tr '.-' '__')
   cp "$sources/$name.lean" "$module.lean" || return 1
   # Data files that the program reads.
@@ -103,33 +103,13 @@ run_benchmark() {
     echo "  $name does not compile; see $work/$module.compile.log"
     return 1
   fi
-  args=$(arguments "$name")
-  type=$(awk '/^val main/ { on = 1 } on { print } on && /^$/ { exit }' \
-    "_lean/$module.mli" | tr '\n' ' ')
-  case $type in
-    *"string list"*)
-      call="$module.main [$(for a in $args; do printf '"%s"; ' "$a"; done)] ()"
-      ;;
-    *) call="$module.main ()" ;;
-  esac
-  case $type in
-    *"(int32,"* | *"(int,"*) ok="Ok code -> exit (Obj.magic code : int)" ;;
-    *) ok="Ok _ -> ()" ;;
-  esac
-  cat > "${module}_main.ml" <<END
-let () =
-  Lean_types.Program.start ();
-  match $call with
-  | $ok
-  | Error _ -> prerr_endline "main failed"; exit 1
-END
-  if ! $ocamlopt $flags -o "$module.exe" $libs _lean/lean_lib.cmxa \
-      "$module.cmx" "${module}_main.ml" > "$module.link.log" 2>&1; then
+  if ! $ocamlopt $flags -o "$module.exe" $libs "$module.cmx" \
+      > "$module.link.log" 2>&1; then
     echo "  $name does not link; see $work/$module.link.log"
     return 1
   fi
-  if ! limited "./$module.exe" < /dev/null > "$module.out" \
-      2> "$module.err"; then
+  if ! limited "./$module.exe" $(arguments "$name") < /dev/null \
+      > "$module.out" 2> "$module.err"; then
     echo "  $name fails; see $work/$module.err"
     return 1
   fi

@@ -47,3 +47,16 @@ val compile :
     compiles the Lean source [file] and returns the name of the object file of
     its unit. [interface] and [implementation] compile one generated file;
     [create_archive objects target] makes a library. *)
+
+val link_inputs :
+  implementation:(source_file:string -> output_prefix:string -> unit) ->
+  obj_ext:string ->
+  lib_ext:string ->
+  string list ->
+  string list
+(** The files to link an executable from, given those on the command line. If
+    some are units that {!compile} made, the libraries that Lean code needs are
+    added unless they are given already: [unix], [lean_runtime] and the archive
+    of the units made from Lean's libraries. If the last one is such a unit and
+    its Lean module defines [main], a generated unit that runs it as the program
+    is compiled and added. *)
