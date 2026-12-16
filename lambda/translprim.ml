@@ -1423,6 +1423,9 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
     | "%unsafe_set_ext_ptr" ->
       let layout = List.nth (get_arg_layouts ()) 1 in
       Primitive(Pset_ext_ptr (layout, get_first_arg_mode ()), 2)
+    | "%unsafe_set_pinned_ptr" ->
+      let layout = List.nth (get_arg_layouts ()) 1 in
+      Primitive(Pset_pinned_ptr layout, 2)
     | "%peek" -> Peek None
     | "%poke" -> Poke None
     | "%box" ->
@@ -2136,6 +2139,9 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Primitive (Pset_ext_ptr (_, m), arity), (_ :: p2 :: _) ->
     let l = layout_of_ty_for_idx_set env loc p2 in
     Some (Primitive (Pset_ext_ptr (l, m), arity))
+  | Primitive (Pset_pinned_ptr _, arity), (_ :: p2 :: _) ->
+    let l = layout_of_ty_for_idx_set env loc p2 in
+    Some (Primitive (Pset_pinned_ptr l, arity))
   | Primitive (Pmake_idx_array (_, ik, _mbe, path), arity), _ ->
     let loc = to_location loc in
     let err () =
@@ -2859,7 +2865,7 @@ let lambda_primitive_needs_event_after = function
   | Pjoin_vec256 | Psplit_vec256
   | Pget_idx _ | Pset_idx _
   | Pget_ptr _ | Pset_ptr _
-  | Pget_ext_ptr _ | Pset_ext_ptr _
+  | Pget_ext_ptr _ | Pset_ext_ptr _ | Pset_pinned_ptr _
   | Pwith_stack | Pwith_stack_preemptible
   | Pperform | Preperform
   | Pcontinue | Pdiscontinue | Pdiscontinue_with_backtrace

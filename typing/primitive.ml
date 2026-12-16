@@ -1261,7 +1261,7 @@ let prim_has_valid_reprs ~loc prim =
         is (Same_as_ocaml_repr C.bits64);
         any
       ]
-    | "%unsafe_set_ext_ptr" ->
+    | "%unsafe_set_ext_ptr" | "%unsafe_set_pinned_ptr" ->
       check [
         is (Same_as_ocaml_repr C.bits64);
         any;
