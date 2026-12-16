@@ -93,6 +93,8 @@ Line 7, characters 13-23:
                  ^^^^^^^^^^
 Error: This value is "aliased"
          because it is the field "j" of the record at line 7, characters 13-21
+         which is "aliased"
+         because it is a record whose field "j" is the expression at line 2, characters 21-22
          which is "aliased".
        However, the highlighted expression is expected to be "unique".
 |}]
