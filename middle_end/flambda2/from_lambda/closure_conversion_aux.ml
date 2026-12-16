@@ -63,9 +63,13 @@ module IR = struct
           obj : simple
         }
 
+  type callee =
+    | Ident of Ident.t
+    | Code of Code_id.t
+
   type apply =
     { kind : apply_kind;
-      func : Ident.t;
+      func : callee;
       args : simple list;
       continuation : Continuation.t;
       exn_continuation : exn_continuation;
@@ -103,6 +107,11 @@ module IR = struct
     match simple with
     | Var id -> Ident.print ppf id
     | Const cst -> Printlambda.structured_constant ppf cst
+
+  let print_callee ppf callee =
+    match callee with
+    | Ident id -> Ident.print ppf id
+    | Code code_id -> Code_id.print ppf code_id
 
   let print_named ppf (named : named) =
     match named with
@@ -174,7 +183,8 @@ module Env = struct
       big_endian : bool;
       path_to_root : Debuginfo.Scoped_location.t;
       inlining_history_tracker : Inlining_history.Tracker.t;
-      at_toplevel : bool
+      at_toplevel : bool;
+      lcodes : Code_id.t Ident.Map.t
     }
 
   let current_unit t = t.current_unit
@@ -194,7 +204,8 @@ module Env = struct
       big_endian;
       path_to_root = Debuginfo.Scoped_location.Loc_unknown;
       inlining_history_tracker = Inlining_history.Tracker.empty current_unit;
-      at_toplevel = true
+      at_toplevel = true;
+      lcodes = Ident.Map.empty
     }
 
   let set_not_at_toplevel t = { t with at_toplevel = false }
@@ -211,7 +222,8 @@ module Env = struct
         big_endian;
         path_to_root;
         inlining_history_tracker;
-        at_toplevel
+        at_toplevel;
+        lcodes
       } =
     let simples_to_substitute =
       Ident.Map.filter
@@ -227,8 +239,21 @@ module Env = struct
       big_endian;
       path_to_root;
       inlining_history_tracker;
-      at_toplevel
+      at_toplevel;
+      lcodes
     }
+
+  let declare_lcode t id ~code_id =
+    { t with lcodes = Ident.Map.add id code_id t.lcodes }
+
+  let find_lcode_code_id t id = Ident.Map.find_opt id t.lcodes
+
+  let lcode_code_id t id =
+    match find_lcode_code_id t id with
+    | Some code_id -> code_id
+    | None -> Misc.fatal_errorf "%a is not bound to [Lcode]" Ident.print id
+
+  let is_lcode t id = Ident.Map.mem id t.lcodes
 
   let with_depth t depth_var = { t with current_depth = Some depth_var }
 
@@ -385,7 +410,8 @@ module Acc = struct
       slot_offsets : Slot_offsets.t;
       code_slot_offsets : Slot_offsets.t Code_id.Map.t;
       closure_infos : closure_info list;
-      needs_standard_library_default : bool
+      needs_standard_library_default : bool;
+      lcode_approximations : Env.value_approximation Code_id.Map.t
     }
 
   let cost_metrics t = t.cost_metrics
@@ -428,11 +454,18 @@ module Acc = struct
                  "Closure_conversion: approximation loader returned an \
                   approximation of kind %a for symbol %a"
                  Flambda_kind.print kind Symbol.print symbol
+           | Lcode_approximation { code_id; code = _ } ->
+             Misc.fatal_errorf
+               "Closure_conversion: approximation loader returned the code %a \
+                of a template's instantiation for symbol %a"
+               Code_id.print code_id Symbol.print symbol
            | Value_const _ | Closure_approximation _ | Block_approximation _ ->
              ());
         let rec filter_inlinable approx =
           match (approx : Env.value_approximation) with
-          | Unknown _ | Value_symbol _ | Value_const _ -> approx
+          | Unknown _ | Value_symbol _ | Value_const _ | Lcode_approximation _
+            ->
+            approx
           | Block_approximation (tag, shape, approxs, alloc_mode) ->
             let approxs = Array.map filter_inlinable approxs in
             Value_approximation.Block_approximation
@@ -482,7 +515,8 @@ module Acc = struct
       slot_offsets = Slot_offsets.empty;
       code_slot_offsets = Code_id.Map.empty;
       closure_infos = [];
-      needs_standard_library_default = false
+      needs_standard_library_default = false;
+      lcode_approximations = Code_id.Map.empty
     }
 
   let declared_symbols t = t.declared_symbols
@@ -566,6 +600,10 @@ module Acc = struct
          indirection *)
       Misc.fatal_errorf "Symbol %a approximated to symbol %a" Symbol.print
         symbol Symbol.print s
+    | Lcode_approximation { code_id; code = _ } ->
+      Misc.fatal_errorf
+        "Symbol %a approximated to the code %a of a template's instantiation"
+        Symbol.print symbol Code_id.print code_id
     | Unknown _ | Closure_approximation _ | Block_approximation _
     | Value_const _ ->
       (* We need all defined symbols to be present in [symbol_approximations],
@@ -574,6 +612,19 @@ module Acc = struct
         symbol_approximations =
           Symbol.Map.add symbol approx t.symbol_approximations
       }
+
+  let add_lcode_approximation t code_id approx =
+    { t with
+      lcode_approximations =
+        Code_id.Map.add code_id approx t.lcode_approximations
+    }
+
+  let lcode_approximation t code_id =
+    match Code_id.Map.find_opt code_id t.lcode_approximations with
+    | Some approx -> approx
+    | None ->
+      Misc.fatal_errorf "No approximation for the code %a of an [Lcode]"
+        Code_id.print code_id
 
   let symbol_approximations t = t.symbol_approximations
 
