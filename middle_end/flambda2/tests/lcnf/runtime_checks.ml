@@ -1594,6 +1594,32 @@ let check_minor_heap () =
   expect "start" "OCAMLRUNPARAM" (Some 65536);
   expect "start_in_host" "nothing" None
 
+(* The errors of the conversions of [Lean_types] name the function and the
+   value, and say what was expected. *)
+let check_conversion_errors () =
+  let raises what f expected =
+    match f () with
+    | (_ : int) -> fail "%s raises nothing" what
+    | exception (Invalid_argument message | Failure message) ->
+      check
+        (String.equal message expected)
+        "%s raises %S, not %S" what message expected
+  in
+  let two_to_64 = "18446744073709551616" in
+  let parse of_string s = Option.get (of_string s) in
+  raises "Nat.of_int (-1)"
+    (fun () -> ignore (Lean_types.Nat.of_int (-1) : Lean_types.Nat.t); 0)
+    "Lean_types.Nat.of_int: expected a nonnegative integer, got -1";
+  raises "Nat.to_int (2^64)"
+    (fun () -> Lean_types.Nat.to_int (parse Lean_types.Nat.of_string two_to_64))
+    (Printf.sprintf "Lean_types.Nat.to_int: %s outside 0..%d" two_to_64
+       max_int);
+  raises "Int.to_int (-2^64)"
+    (fun () ->
+      Lean_types.Int.to_int (parse Lean_types.Int.of_string ("-" ^ two_to_64)))
+    (Printf.sprintf "Lean_types.Int.to_int: -%s outside %d..%d" two_to_64
+       min_int max_int)
+
 let check_all () =
   check_exclusive ();
   check_heartbeats ();
@@ -1614,7 +1640,8 @@ let check_all () =
   check_release ();
   check_array_versions ();
   check_frequent_compaction ();
-  check_minor_heap ()
+  check_minor_heap ();
+  check_conversion_errors ()
 
 let () =
   match Array.to_list Sys.argv with

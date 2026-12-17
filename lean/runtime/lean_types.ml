@@ -30,16 +30,24 @@ module Nat = struct
   type t = Lean_nat.nat
 
   let of_int n =
-    if n < 0 then invalid_arg "Lean_types.Nat.of_int" else Lean_nat.nat_of_int n
+    if n < 0
+    then
+      invalid_arg
+        (Printf.sprintf
+           "Lean_types.Nat.of_int: expected a nonnegative integer, got %d" n)
+    else Lean_nat.nat_of_int n
 
   let to_int_opt = Lean_nat.to_int_opt
+
+  let to_string = Lean_nat.nat_to_decimal
 
   let to_int n =
     match to_int_opt n with
     | Some n -> n
-    | None -> failwith "Lean_types.Nat.to_int"
-
-  let to_string = Lean_nat.nat_to_decimal
+    | None ->
+      failwith
+        (Printf.sprintf "Lean_types.Nat.to_int: %s outside 0..%d" (to_string n)
+           max_int)
 
   let of_string = Lean_nat.nat_of_decimal
 end
@@ -51,12 +59,15 @@ module Int = struct
 
   let to_int_opt = Lean_nat.to_int_opt
 
+  let to_string = Lean_nat.int_to_decimal
+
   let to_int n =
     match to_int_opt n with
     | Some n -> n
-    | None -> failwith "Lean_types.Int.to_int"
-
-  let to_string = Lean_nat.int_to_decimal
+    | None ->
+      failwith
+        (Printf.sprintf "Lean_types.Int.to_int: %s outside %d..%d"
+           (to_string n) min_int max_int)
 
   let of_string = Lean_nat.int_of_decimal
 end
