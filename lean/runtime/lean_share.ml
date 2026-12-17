@@ -209,15 +209,20 @@ let rec drain visit =
     visit_block visit block;
     drain visit
 
+let[@inline never] (share_block @ portable) (block : Obj.t) =
+  if Obj.tag block < Obj.no_scan_tag
+  then
+    let visit = { visited = Visited.create (); todo = [block] } in
+    drain visit
+
 (** Marks every mutable object of the runtime reachable from [value], which the
     calling domain must be entitled to use, as shared. Blocks that hold no
     values (strings, boxed numbers, channels) and immediate values need nothing.
-*)
-let (share_value @ portable) (value : Obj.t) =
-  if Obj.is_block value && Obj.tag value < Obj.no_scan_tag
-  then
-    let visit = { visited = Visited.create (); todo = [value] } in
-    drain visit
+    Only the test for a block is worth having at each use: this is called
+    where every constant of a module is initialised, and on each write to a
+    reference. *)
+let[@inline] (share_value @ portable) (value : Obj.t) =
+  if Obj.is_block value then share_block value
 
 let (share @ portable) value =
   share_value value;
