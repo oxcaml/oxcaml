@@ -350,7 +350,7 @@ let run filename =
                     Printtyp.wrap_printing_env ~error:false
                       incl.incl_mod.mod_env (fun () ->
                         Format.fprintf ppf "%a@."
-                          (Printtyp.printed_signature "_")
+                          (Printtyp.printed_signature loc.loc_start.pos_fname)
                           incl.incl_type))
             | _ -> ())
       end);
