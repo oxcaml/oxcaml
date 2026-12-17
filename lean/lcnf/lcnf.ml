@@ -180,6 +180,11 @@ exception Error of string
 
 let error fmt = Format.kasprintf (fun msg -> raise (Error msg)) fmt
 
+let in_declaration name f =
+  match f () with
+  | result -> result
+  | exception Error msg -> error "In declaration %s: %s" (display_name name) msg
+
 let report_errors ~file f =
   match f () with
   | result -> result

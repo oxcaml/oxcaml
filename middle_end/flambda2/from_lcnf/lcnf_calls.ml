@@ -361,14 +361,21 @@ let fail t (env : E.t) message =
   fail_then t env message
     ~after:(B.apply_cont env.return_continuation [B.zero_of_ty t env.return_ty])
 
-let record_unsupported t reason =
+let record_unsupported t (env : E.t) reason =
+  let reason =
+    match env.decl_name with
+    | None -> reason
+    | Some name -> "in " ^ L.display_name name ^ ": " ^ reason
+  in
   G.record_unsupported t reason;
   "unsupported LCNF (" ^ reason ^ ")"
 
 let unsupported t env fmt =
-  Format.kasprintf (fun reason -> fail t env (record_unsupported t reason)) fmt
+  Format.kasprintf
+    (fun reason -> fail t env (record_unsupported t env reason))
+    fmt
 
 let unsupported_then t env ~after fmt =
   Format.kasprintf
-    (fun reason -> fail_then t env (record_unsupported t reason) ~after)
+    (fun reason -> fail_then t env (record_unsupported t env reason) ~after)
     fmt

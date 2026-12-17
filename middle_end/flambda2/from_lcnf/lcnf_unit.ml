@@ -253,7 +253,11 @@ let define_constant t translators (env : E.t)
     ({ decl; symbol; body = constant_body } : constant_definition)
     ~(body : Simple.t -> RE.t) =
   let env =
-    { env with dbg = B.decl_debuginfo t decl; return_ty = decl.result }
+    { env with
+      decl_name = Some decl.name;
+      dbg = B.decl_debuginfo t decl;
+      return_ty = decl.result
+    }
   in
   let store value =
     B.create_static_let t
@@ -269,7 +273,10 @@ let define_constant t translators (env : E.t)
     B.let_cont cont [param]
       ~handler:(B.bind_boxed t env decl.result (Simple.var var) ~body:share)
       ~body:
-        (translators.code { env with return_continuation = cont } constant_code)
+        (L.in_declaration decl.name (fun () ->
+             translators.code
+               { env with return_continuation = cont }
+               constant_code))
   in
   match constant_body with
   | Initialise action -> run_io_action t env action ~body:store
@@ -379,19 +386,25 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
         match closure (decl.name ^ "._boxed") with
         | Some boxed -> boxed
         | None ->
-          L.error "malformed LCNF: the root %s has no boxed version" decl.name)
+          L.error
+            "The root %s takes or returns unboxed values, and there is no \
+             declaration %s._boxed of its boxed version"
+            (L.display_name decl.name) (L.display_name decl.name))
     | Constant _ -> (
       match String_map.find_opt decl.name constant_values with
       | Some value -> value
       | None ->
-        L.error "malformed LCNF: the root %s is not defined by this unit"
-          decl.name)
+        L.error "The root %s is a constant that this unit does not define"
+          (L.display_name decl.name))
     | Imported _ | Inlined_constant _ | Lazy_constant _ | Recomputed_constant _
     | Runtime _ | External _ | Missing_extern _ | Missing_declaration
     | Unsupported_global _ ->
       (* The exporter only makes roots of declarations that have code or are
          computed by an initialiser. *)
-      L.error "malformed LCNF: the root %s has no value in this unit" decl.name
+      L.error
+        "The root %s is imported or external; expected a declaration with code \
+         or computed by an initialiser"
+        (L.display_name decl.name)
   in
   B.create_static_let t
     [Bound_static.Pattern.block_like module_symbol]
@@ -493,7 +506,7 @@ let create t env (program : L.t) ~module_symbol ~return_continuation
 let report_problems t (program : L.t) =
   let missing =
     List.map
-      (fun name -> "the declaration " ^ name ^ ", which Lean gave no code for")
+      (fun name -> L.display_name name ^ ", for which Lean gave no code")
       program.missing
   in
   match missing @ G.unsupported t with
@@ -503,12 +516,17 @@ let report_problems t (program : L.t) =
     then
       List.iter
         (fun reason ->
-          Format.eprintf "LCNF: unsupported, fails if reached: %s@." reason)
+          Format.eprintf
+            "Warning: Lean module %s: unsupported, and the program fails if it \
+             reaches it: %s@."
+            program.module_name reason)
         reasons
     else
       L.error
-        "this Lean code cannot be compiled (with -lean-stub-missing-externs it \
-         is, and fails if what is listed here is reached):%s"
+        "Cannot compile the Lean module %s:%s\n\
+         With -lean-stub-missing-externs it compiles, and the program fails if \
+         it reaches one of these."
+        program.module_name
         (String.concat "" (List.map (fun reason -> "\n  " ^ reason) reasons))
 
 let required_globals (t : G.t) =

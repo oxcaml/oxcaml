@@ -38,11 +38,12 @@ type t =
     exn_continuation : Exn_continuation.t;
     alloc_region : Variable.t;
     recursive_group : (string list * Coercion.t) option;
+    decl_name : string option;
     dbg : Debuginfo.t
   }
 
 let create ~return_continuation ~return_ty ~exn_handler ~alloc_region
-    ~recursive_group ~dbg =
+    ~recursive_group ~decl_name ~dbg =
   { vars = Int.Map.empty;
     ctors = Int.Map.empty;
     join_points = Int.Map.empty;
@@ -51,6 +52,7 @@ let create ~return_continuation ~return_ty ~exn_handler ~alloc_region
     exn_continuation = Exn_continuation.create ~exn_handler ~extra_args:[];
     alloc_region;
     recursive_group;
+    decl_name;
     dbg
   }
 
@@ -60,7 +62,7 @@ let add_var env (binder : L.binder) simple =
 let find_var env var =
   match Int.Map.find_opt var env.vars with
   | Some binding -> binding
-  | None -> L.error "malformed LCNF: unbound variable %d" var
+  | None -> L.error "Variable %d is used before it is bound" var
 
 let simple_of_var env var = fst (find_var env var)
 

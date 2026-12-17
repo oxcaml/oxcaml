@@ -95,7 +95,9 @@ let flat_suffix_element (ty : L.ty) : K.Flat_suffix_element.t =
   | Float -> Naked_float
   | Float32 -> Naked_float32
   | Object | Tobject | Tagged | Erased | Void ->
-    L.error "malformed LCNF: boxed type for an unboxed constructor field"
+    Misc.fatal_errorf
+      "Lcnf_types: boxed type for an unboxed constructor field (Lcnf.read_file \
+       checks the types of scalar fields)"
 
 let narrow_mask (ty : L.ty) =
   match ty with

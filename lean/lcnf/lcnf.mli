@@ -205,6 +205,9 @@ exception Error of string
 
 val error : ('a, Format.formatter, unit, 'b) format4 -> 'a
 
+(** Runs the function, adding the name of the declaration to any {!Error}. *)
+val in_declaration : string -> (unit -> 'a) -> 'a
+
 (** Runs the function, reporting any {!Error} as an error in [file] to the user
     of the compiler. *)
 val report_errors : file:string -> (unit -> 'a) -> 'a

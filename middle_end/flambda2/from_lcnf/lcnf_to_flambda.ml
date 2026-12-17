@@ -146,12 +146,13 @@ let rec code t (env : E.t) (c : L.code) : RE.t =
     B.let_cont cont bound ~handler ~body:(code t env k)
   | Jmp (join_point, args) -> (
     match E.find_join_point env join_point with
-    | None -> L.error "malformed LCNF: unbound join point %d" join_point
+    | None ->
+      L.error "Jump to join point %d, which is not bound here" join_point
     | Some (cont, params) ->
       if List.compare_lengths params args <> 0
       then
-        L.error "malformed LCNF: wrong number of arguments for join point %d"
-          join_point
+        L.error "Jump to join point %d with %d arguments; it has %d parameters"
+          join_point (List.length args) (List.length params)
       else
         B.apply_cont cont
           (Ty.non_void_args params (E.simples_of_args t env args)))
@@ -426,6 +427,7 @@ let create_code (t : G.t) (decl : L.decl) code_id ~(recursive : Recursive.t)
 let function_code t ~(recursive_group : string list option)
     ~(finish : (L.ty * (E.t -> Simple.t -> RE.t)) option) (decl : L.decl)
     code_id (body : L.code) =
+  L.in_declaration decl.name @@ fun () ->
   let my_closure = Variable.create "my_closure" K.value in
   let alloc_region = Variable.create "my_region" K.region in
   let my_depth = Variable.create "my_depth" K.rec_info in
@@ -442,7 +444,7 @@ let function_code t ~(recursive_group : string list option)
       ~alloc_region
       ~recursive_group:
         (Option.map (fun names -> names, to_next_depth) recursive_group)
-      ~dbg:(B.decl_debuginfo t decl)
+      ~decl_name:(Some decl.name) ~dbg:(B.decl_debuginfo t decl)
   in
   let env, params = B.bind_params t env decl.params in
   let body =
@@ -496,7 +498,7 @@ let erased_code (t : G.t) =
   let exn_handler = Continuation.create () in
   let env =
     E.create ~return_continuation ~return_ty:decl.result ~exn_handler
-      ~alloc_region ~recursive_group:None ~dbg:Debuginfo.none
+      ~alloc_region ~recursive_group:None ~decl_name:None ~dbg:Debuginfo.none
   in
   let (_ : E.t), params = B.bind_params t env decl.params in
   RE.Function_params_and_body.create ~return_continuation
@@ -516,9 +518,9 @@ let check_unit_name compilation_unit (program : L.t) =
   if not (String.equal expected actual)
   then
     L.error
-      "this file holds the Lean module %s, which must be compiled as the unit \
-       %s, not %s"
-      program.module_name expected actual
+      "This file holds the Lean module %s, which must be compiled as the unit \
+       %s (%s.cmx), not %s"
+      program.module_name expected expected actual
 
 let convert ~machine_width ~compilation_unit (program : L.t) : result =
   L.report_errors ~file:program.file @@ fun () ->
@@ -538,7 +540,7 @@ let convert ~machine_width ~compilation_unit (program : L.t) : result =
   let env =
     E.create ~return_continuation ~return_ty:Tobject ~exn_handler
       ~alloc_region:toplevel_my_alloc_region ~recursive_group:None
-      ~dbg:Debuginfo.none
+      ~decl_name:None ~dbg:Debuginfo.none
   in
   let module_symbol =
     Flambda2_import.Symbol.for_compilation_unit compilation_unit

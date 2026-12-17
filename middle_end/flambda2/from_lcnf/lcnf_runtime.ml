@@ -89,8 +89,8 @@ let check_is_available () =
   with
   | exception Not_found ->
     L.error
-      "cannot find the Lean runtime (lean_runtime.cmi): add its directory with \
-       -I"
+      "Cannot find the Lean runtime (lean_runtime.cmi): add -I +lean_runtime, \
+       or reinstall the runtime of this compiler"
   | (_ : Path.t * Subst.Lazy.module_declaration) -> ()
 
 let find name =
@@ -112,4 +112,8 @@ let field name = if is_runtime_name name then find name else None
 let required_field name =
   match find name with
   | Some field -> field
-  | None -> L.error "the Lean runtime (%s) lacks %s" module_name name
+  | None ->
+    L.error
+      "The Lean runtime (%s) lacks %s, which this compiler calls: the runtime \
+       does not match the compiler"
+      module_name name
