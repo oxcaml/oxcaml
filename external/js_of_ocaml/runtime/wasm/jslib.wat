@@ -159,6 +159,9 @@
                      (i64.trunc_sat_f64_s (local.get $f))))))
          (return (struct.new $js (local.get $v)))))
 
+   (@string $integer_not_safe
+      "integer does not fit in a JavaScript safe integer")
+
    ;; Integers beyond 2^53 - 1 in absolute value cannot all be represented
    ;; exactly as JavaScript numbers. Rather than silently rounding them, fail.
    (func $safe_integer_to_float (param $n i64) (result f64)
@@ -169,9 +172,6 @@
             (call $caml_invalid_argument
                (global.get $integer_not_safe))))
       (f64.convert_i64_s (local.get $n)))
-
-   (@string $integer_not_safe
-      "integer does not fit in a JavaScript safe integer")
 
    (func $unwrap (export "unwrap") (param $v (ref eq)) (result anyref)
       (drop (block $not_large_int (result (ref eq))
