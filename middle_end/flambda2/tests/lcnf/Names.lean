@@ -100,6 +100,36 @@ def Derived.greet (name : String) : String := name ++ ", hello"
 @[noinline]
 def Derived.greet._once._closed_0 : String := "mine"
 
+/-! Declarations whose names are keywords of OxCaml, or would give in the
+interface a constructor name that is not an identifier, or a comment with what
+OxCaml reads as the start of a string. -/
+
+def effect : Nat := 8
+
+def «layout_» : Nat := 9
+
+def «borrow_» : Nat := 10
+
+inductive Token where
+  | tok (s : String)
+  | x
+
+inductive «_12» where
+  | tok (s : String)
+  | y
+
+@[noinline]
+def Token.text : Token → String
+  | .tok s => s
+  | .x => "x"
+
+@[noinline]
+def «_12».text : «_12» → String
+  | .tok s => s
+  | .y => "y"
+
+def «{|» : Nat := 11
+
 def results : List String :=
   [toString Dotted.x, toString «Dotted.x», toString Dotted.«x.y».z,
    toString Dotted.x.«y.z», toString Dotted.«x.y.z»,
@@ -112,4 +142,6 @@ def results : List String :=
    toString ((List.range 2).map Derived._boxed),
    toString ([5].map Derived.scalar._boxed),
    toString (Derived.boxes 0), toString (Derived.boxes 1),
-   Derived.greet "you", Derived.greet._once._closed_0]
+   Derived.greet "you", Derived.greet._once._closed_0,
+   toString effect, toString «layout_», toString «borrow_»,
+   Token.text (.tok "t"), «_12».text (.tok "12"), toString «{|»]

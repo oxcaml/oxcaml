@@ -106,15 +106,19 @@ def Ty.isErased : Ty → Bool
   | .erased | .void => true
   | _ => false
 
+/-- The keywords of OxCaml ([all_keywords] in parsing/lexer.mll), and a few
+that earlier versions had. -/
 def keywords : List String :=
-  ["and", "as", "asr", "assert", "begin", "class", "constraint", "do", "done",
-   "downto", "else", "end", "exception", "exclave_", "external", "false",
-   "for", "fun", "function", "functor", "global_", "if", "in", "include",
-   "inherit", "initializer", "kind_abbrev_", "kind_of_", "land", "lazy", "let",
-   "local_", "lor", "lsl", "lsr", "lxor", "match", "method", "mod", "module",
-   "mutable", "new", "nonrec", "object", "of", "once_", "open", "or",
-   "overwrite_", "private", "rec", "sig", "stack_", "struct", "then", "to",
-   "true", "try", "type", "unique_", "val", "virtual", "when", "while", "with"]
+  ["addr_", "addr_imm_", "and", "as", "asr", "assert", "begin", "borrow_",
+   "class", "constraint", "deref_", "do", "done", "downto", "effect", "else",
+   "end", "exception", "exclave_", "external", "false", "for", "fun",
+   "function", "functor", "global_", "if", "implies_", "in", "include",
+   "inherit", "initializer", "kind_", "kind_abbrev_", "kind_of_", "land",
+   "law_", "layout_", "lazy", "let", "local_", "lor", "lsl", "lsr", "lxor",
+   "match", "method", "mod", "module", "mutable", "new", "nonrec", "object",
+   "of", "once_", "open", "or", "overwrite_", "poly_", "private", "rec",
+   "repr_", "sig", "stack_", "struct", "then", "to", "true", "try", "type",
+   "unique_", "val", "virtual", "when", "while", "with"]
 
 /-- Names of OxCaml types that the generated types must not shadow: among them
 every type that an interface names without a module, which a type of the same
@@ -157,9 +161,13 @@ def lowerIdent (reserved : List String) (n : Name) : String :=
     then "x" ++ s else s
   if reserved.contains s then s ++ "_" else s
 
+/-- [s] if it is an uppercase OxCaml identifier, else [s] after a [C]. -/
+def capitalIdent (s : String) : String :=
+  if s.front.isUpper then s else "C" ++ s
+
 def upperIdent (n : Name) : String :=
   let s := lowerIdent [] n
-  if s.front.isLower then s.capitalize else "C" ++ s
+  if s.front.isLower then s.capitalize else capitalIdent s
 
 /-- [s], or [s] with the first numeric suffix that makes [used] false. -/
 def fresh (used : String → Bool) (s : String) : String := Id.run do
@@ -326,7 +334,7 @@ def ctorName (typeName : String) (n : Name) : TyM String := do
   let used := (← get).ctorNames.contains
   let trimmed := (typeName.toList.reverse.dropWhile (· == '_')).reverse
   let typeName := String.ofList (trimmed.dropWhile (· == '_'))
-  let prefixed := s!"{typeName.capitalize}_{snake short}"
+  let prefixed := capitalIdent s!"{typeName.capitalize}_{snake short}"
   let name := if used short then fresh used prefixed else short
   modify fun s => { s with ctorNames := s.ctorNames.insert name }
   return name
@@ -610,9 +618,13 @@ structure Root where
   /-- The translation of the Lean type of [name]. -/
   ty : Ty
 
+/-- A name in a comment of the interface. OxCaml reads string literals in
+comments, quoted ([{id|...|id}]) or not, and ends a comment at [*)]: the
+characters that would start or end one are replaced. -/
 def mliComment (n : Name) : String :=
   let s := n.toString (escape := false)
-  String.ofList (s.toList.map fun c => if c == '"' || c == '*' then '?' else c)
+  String.ofList (s.toList.map fun c =>
+    if c == '"' || c == '*' || c == '{' then '?' else c)
 
 /-- The parameter types and the result type of a function type. -/
 def Ty.spine : Ty → List Ty
