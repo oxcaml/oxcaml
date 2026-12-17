@@ -168,38 +168,42 @@ let check_bound_variables () =
   check (lift (two_to 63) == var) "lifting by 2^63";
   check (lift ~start:1 (two_to 62) == var) "lifting no variable by 2^62"
 
-(* A number of elements that no array can hold is refused, as Lean refuses
-   it for want of memory: it is not taken for a smaller one, and no block is
-   made whose size it does not fit in. *)
+(* A number of elements that no array can hold ends the program with status
+   1, as Lean ends it for want of memory: it is not taken for a smaller
+   number, and no block is made whose size it does not fit in. As nothing
+   can catch that, each array is made by this program run again, with
+   [size], the name of the array and the exponent as its arguments. *)
+let sized : (string * (R.nat -> unit)) list =
+  [ ( "an empty array",
+      fun n ->
+        ignore (R.lean_mk_empty_array_with_capacity n : unit R.lean_array) );
+    ( "an empty byte array",
+      fun n -> ignore (R.lean_mk_empty_byte_array n : R.byte_array) );
+    ( "an empty float array",
+      fun n -> ignore (R.lean_mk_empty_float_array n : R.float_array) );
+    "an array", (fun n -> ignore (R.lean_mk_array n () : unit R.lean_array));
+    ( "a byte array",
+      fun n ->
+        ignore (R.lean_byte_array_replicate n (R.untag 1) : R.byte_array) );
+    ( "a string",
+      fun n -> ignore (R.lean_string_pushn "a" (R.untag 98) n : string) ) ]
+
 let check_sizes () =
-  let refused what f =
-    match f () with
-    | () -> fail "%s is not refused" what
-    | exception Failure _ -> ()
-  in
-  let array n =
-    ignore (R.lean_mk_empty_array_with_capacity n : unit R.lean_array)
-  and bytes n = ignore (R.lean_mk_empty_byte_array n : R.byte_array)
-  and floats n = ignore (R.lean_mk_empty_float_array n : R.float_array)
-  and filled n = ignore (R.lean_mk_array n () : unit R.lean_array)
-  and filled_bytes n =
-    ignore (R.lean_byte_array_replicate n (R.untag 1) : R.byte_array)
-  and pushed n = ignore (R.lean_string_pushn "a" (R.untag 98) n : string) in
   List.iter
     (fun (what, make) ->
       make (nat 3);
       List.iter
         (fun exponent ->
-          refused
-            (Printf.sprintf "%s of 2^%d elements" what exponent)
-            (fun () -> make (two_to exponent)))
+          let command =
+            Filename.quote_command Sys.executable_name ~stderr:Filename.null
+              ["size"; what; Int.to_string exponent]
+          in
+          check
+            (Sys.command command = 1)
+            "%s of 2^%d elements does not end the program with status 1" what
+            exponent)
         [58; 61; 62; 63; 64; 70])
-    [ "an empty array", array;
-      "an empty byte array", bytes;
-      "an empty float array", floats;
-      "an array", filled;
-      "a byte array", filled_bytes;
-      "a string", pushed ]
+    sized
 
 (* Orders on expressions: [lt] and [quickLt] are strict total orders whose
    equivalence is [==] on expressions. *)
@@ -1217,7 +1221,7 @@ let check_heartbeats () =
     "heartbeats that wrap at 2^64: %s"
     (R.lean_nat_big_to_decimal wrapped)
 
-let () =
+let check_all () =
   check_exclusive ();
   check_heartbeats ();
   check_scaleb ();
@@ -1232,3 +1236,9 @@ let () =
   check_release ();
   check_array_versions ();
   check_frequent_compaction ()
+
+let () =
+  match Array.to_list Sys.argv with
+  | [_; "size"; what; exponent] ->
+    (List.assoc what sized) (two_to (int_of_string exponent))
+  | _ -> check_all ()

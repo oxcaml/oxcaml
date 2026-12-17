@@ -214,7 +214,11 @@ let[@inline] usize_to_int i =
 let[@inline] index (n : nat) =
   if is_small n then small_nat_to_int n else max_int
 
-let out_of_memory () = failwith "Lean runtime: out of memory"
+(* Lean's runtime stops the program where it cannot allocate, and so does
+   this: nothing catches it, in a task or elsewhere. *)
+let[@inline never] out_of_memory () =
+  prerr_endline "INTERNAL PANIC: out of memory";
+  exit 1
 
 (** A [Nat] as a number of elements to allocate, where no block holds more
     than [limit]: Lean is out of memory for any number that it cannot allocate,
