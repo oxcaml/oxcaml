@@ -55,6 +55,12 @@ type io_error =
 
 type 'a io = ('a, io_error) result
 
+(** Bytes from outside the program as a valid UTF-8 string, as Lean's
+    [lean_mk_string_from_bytes] makes one: each invalid sequence, a byte that
+    does not start a character and the continuation bytes after it, becomes
+    U+FFFD. *)
+val make_valid_utf_8 : string -> string
+
 val lean_st_mk_ref : Obj.t -> Lean_ref.t
 
 val lean_st_ref_get : Lean_ref.t -> Obj.t

@@ -327,7 +327,7 @@ let blocked wait =
    [lean_mk_string_from_bytes] makes it: each invalid sequence, which is a
    byte that does not start a character and the continuation bytes after
    it, becomes U+FFFD. *)
-let text bytes =
+let make_valid_utf_8 bytes =
   if String.is_valid_utf_8 bytes
   then bytes
   else
@@ -367,7 +367,7 @@ let input_line_raw ?wait channel =
       loop ()
   in
   loop ();
-  text (Buffer.contents buffer)
+  make_valid_utf_8 (Buffer.contents buffer)
 
 (* Like [fread], reads until there are [count] bytes or the input ends. As in
    Lean, a count too big for a byte array is [ENOMEM]. The buffer grows as
@@ -973,7 +973,7 @@ let lean_io_getenv name =
      || String.contains name '='
      || String.contains name '\000'
   then None
-  else Option.map text (Sys.getenv_opt name)
+  else Option.map make_valid_utf_8 (Sys.getenv_opt name)
 
 (* A clock that is never set, which [Unix] does not have: see
    [lean_spawn.c]. *)
