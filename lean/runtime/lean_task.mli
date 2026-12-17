@@ -84,6 +84,16 @@ val check_canceled : unit -> bool @@ portable
 (** [IO.TaskState]: 0 if the task waits, 1 if it runs, 2 if it has finished. *)
 val state : 'a t -> int @@ portable
 
+(** A full collection, which finds the promises that have been dropped, and
+    lets every domain run the finalisers that it found to run (those that close
+    the handles of [Lean_io], for example). *)
+val collect : unit -> unit
+
+(** [collect ()], unless a collection ended recently: then collections take at
+    most about a tenth of the time, and come at most every hundredth of a
+    second. Returns whether it collected. *)
+val collect_if_due : unit -> bool
+
 type 'a promise
 
 val new_promise : unit -> 'a promise

@@ -302,54 +302,91 @@ let enqueued s item ~first =
     queued = s.queued + 1
   }
 
-(* Sleeping. [pool_lock] and [work_available] are for workers with nothing to
-   run; [done_lock] and [task_done] for whoever waits for a task to finish, or
-   for the pool to become quiet. A state is always changed first, and those who
-   might be waiting for the change are woken with the lock held; they look at
-   the state with the lock held before they sleep. *)
+(* Sleeping. [pool] is where workers with nothing to run sleep; [done_] is
+   where whoever waits for a task to finish, or for the pool to become quiet,
+   sleeps. Each is a mutex and a condition variable, whose wait can end after
+   a while (see [lean_spawn.c]). A state is always changed first, and those
+   who might be waiting for the change are woken with the mutex held; they
+   look at the state with the mutex held before they sleep. *)
 
-let pool_lock = Mutex.create ()
+type sleep_place = int
 
-let work_available = Condition.create ()
+let pool : sleep_place = 0
 
-let done_lock = Mutex.create ()
+let done_ : sleep_place = 1
 
-let task_done = Condition.create ()
+external sleep_lock : sleep_place -> unit @@ portable = "lean_sleep_lock"
 
-(** How many domains are, or are about to be, asleep on [task_done]. *)
+external sleep_unlock : sleep_place -> unit @@ portable
+  = "lean_sleep_unlock"
+
+(** Waits to be woken, or for at most [nanos] nanoseconds unless that is
+    negative, with the mutex held. *)
+external sleep_wait : sleep_place -> int -> unit @@ portable
+  = "lean_sleep_wait"
+
+external sleep_signal : sleep_place -> unit @@ portable
+  = "lean_sleep_signal"
+
+external sleep_broadcast : sleep_place -> unit @@ portable
+  = "lean_sleep_broadcast"
+
+external now_nanos : unit -> (int64[@unboxed]) @@ portable
+  = "lean_monotonic_nanos_bytecode" "lean_monotonic_nanos"
+
+(** Nanoseconds of a clock that is never set, for differences. *)
+let now () = Int64.to_int (now_nanos ())
+
+(** How many domains are, or are about to be, asleep in [done_]. *)
 let waiters = Atomic.make 0
 
 let wake_worker () =
-  Mutex.lock pool_lock;
-  Condition.signal work_available;
-  Mutex.unlock pool_lock
+  sleep_lock pool;
+  sleep_signal pool;
+  sleep_unlock pool
+
+let wake_workers () =
+  sleep_lock pool;
+  sleep_broadcast pool;
+  sleep_unlock pool
 
 let wake_waiters () =
   if Atomic.get waiters > 0
   then (
-    Mutex.lock done_lock;
-    Condition.broadcast task_done;
-    Mutex.unlock done_lock)
+    sleep_lock done_;
+    sleep_broadcast done_;
+    sleep_unlock done_)
 
-(** Counts the collections run to find the promises that have been dropped
-    ([outside_waits]). A collection that another domain runs leaves the
-    finalisers of this one to be run at its next poll: a domain that has
-    polled since the count was last read is not to sleep before polling again,
-    and the domain that ran the collection wakes those that sleep. *)
+(** Counts the collections run to find the promises that have been dropped. A
+    domain that has polled since the count was last read is not to sleep before
+    polling again: the finalisers of the domain, which a collection that
+    another domain ran has left to be run then, may have done something. *)
 let collections = Atomic.make 0
 
-(** Sleeps until [finished ()]. *)
-let sleep_until finished =
+(** Sleeps until [finished ()], or for at most [nanos] nanoseconds if given. *)
+let sleep_until ?nanos finished =
+  let deadline = Option.map (fun nanos -> now () + nanos) nanos in
   Atomic.incr waiters;
   let rec sleep () =
     let seen = Atomic.get collections in
     Sys.poll_actions ();
-    Mutex.lock done_lock;
+    sleep_lock done_;
     let finished = finished () in
+    (* How long to sleep for, if at all: -1 is until woken. *)
+    let left =
+      match deadline with
+      | None -> Some (-1)
+      | Some deadline ->
+        let left = deadline - now () in
+        if left > 0 then Some left else None
+    in
     if (not finished) && Atomic.get collections = seen
-    then Condition.wait task_done done_lock;
-    Mutex.unlock done_lock;
-    if not finished then sleep ()
+    then Option.iter (sleep_wait done_) left;
+    sleep_unlock done_;
+    let over =
+      match deadline with None -> false | Some deadline -> now () >= deadline
+    in
+    if not (finished || over) then sleep ()
   in
   sleep ();
   Atomic.decr waiters
@@ -533,6 +570,109 @@ let rec drop cell =
 let[@inline] has_dropped () =
   match Atomic.get dropped with [] -> false | _ :: _ -> true
 
+(** How many dropped promises have been resolved to [none]. *)
+let dropped_resolved = Atomic.make 0
+
+(* The promises that may not be resolved yet, each with a weak pointer to it.
+   The finaliser of a promise is run by the domain that made it, at its next
+   poll, which may be a long time coming for a domain that sleeps; but once a
+   collection has found a promise unreachable, any domain sees that its weak
+   pointer is empty ([collect]). The promises that have been resolved are
+   taken off from time to time. *)
+type registered : value mod portable contended =
+  { promise : Obj.t Weak.t;
+    task : cell
+  }
+[@@unsafe_allow_any_mode_crossing
+  "The weak pointer is set before the entry is published, and only checked
+   afterwards, which any domain may do."]
+
+let promises : registered list Atomic.t = Atomic.make []
+
+(** How many promises [promises] holds, and how many it held when it was last
+    swept. *)
+let registered = Atomic.make 0
+
+let swept = Atomic.make 0
+
+(** Takes the promises that have been resolved off [promises], and puts those
+    that have been found unreachable with the dropped ones. *)
+let sweep_promises () =
+  let all = Atomic.exchange promises [] in
+  let kept =
+    List.filter
+      (fun r ->
+        if finished r.task
+        then false
+        else if Weak.check r.promise 0
+        then true
+        else (
+          drop r.task;
+          false))
+      all
+  in
+  let rec put_back () =
+    let added = Atomic.get promises in
+    if not (Atomic.compare_and_set promises added (kept @ added))
+    then put_back ()
+  in
+  put_back ();
+  let count = List.length kept in
+  Atomic.set registered count;
+  Atomic.set swept count
+
+let register (promise : Obj.t) task =
+  let weak = Weak.create 1 in
+  Weak.set weak 0 (Some promise);
+  let entry = { promise = weak; task } in
+  let rec push () =
+    let old = Atomic.get promises in
+    if not (Atomic.compare_and_set promises old (entry :: old)) then push ()
+  in
+  push ();
+  if Atomic.fetch_and_add registered 1 > 2 * Int.max 1000 (Atomic.get swept)
+  then sweep_promises ()
+
+(** When the last collection ended, and how long it took, in nanoseconds. *)
+let last_collection = Atomic.make (0, 0)
+
+(** A full collection, after which the promises that it found unreachable
+    are with the dropped ones, and the handles of [Lean_io] that it found
+    unreachable are closed or will be when the domains that made them poll,
+    which they are woken to do. *)
+let collect () =
+  let start = now () in
+  Gc.full_major ();
+  sweep_promises ();
+  Atomic.incr collections;
+  wake_workers ();
+  wake_waiters ();
+  let stop = now () in
+  Atomic.set last_collection (stop, stop - start)
+
+(** [collect ()], unless a collection ended recently: then they take at most
+    about a tenth of the time, and come at most every hundredth of a second.
+    Returns whether it collected. *)
+let collect_if_due () =
+  let ended, took = Atomic.get last_collection in
+  if now () - ended >= Int.max 10_000_000 (10 * took)
+  then (
+    collect ();
+    true)
+  else false
+
+(** The longest that a domain that waits for something that only a collection
+    may bring goes without one, in nanoseconds; it starts at a hundredth of a
+    second, and is doubled each time. *)
+let longest_wait = 1_000_000_000
+
+let first_wait = 10_000_000
+
+let next_wait wait = Int.min longest_wait (2 * wait)
+
+(** How many tasks are suspended in [wait_for], off any domain. *)
+let suspended_tasks = Atomic.make 0
+
 (** How many domains that are not of the pool sleep in [wait_for]. *)
 let outside_waiting = Atomic.make 0
 
@@ -647,6 +787,7 @@ and wake waiter =
   match Atomic.Loc.exchange [%atomic.loc waiter.waiting] None with
   | None -> ()
   | Some (suspended, sources) ->
+    Atomic.decr suspended_tasks;
     List.iter (fun source -> unlink source waiter) sources;
     start (Resume suspended)
 
@@ -734,9 +875,13 @@ and start_dedicated (cell : cell) =
 and worker () =
   adopt_minor_heap ();
   Atomic.Loc.set [%atomic.loc (context ()).in_pool] true;
-  work ()
+  work ~wait:first_wait
 
-and work () =
+(** A worker with nothing to run sleeps until there is something. While tasks
+    are suspended, one of which may wait for a promise that only a collection
+    can find dropped, it sleeps for [wait] at most, and then collects, unless
+    another domain has just done so, and sleeps twice as long next time. *)
+and work ~wait =
   let seen = Atomic.get collections in
   Sys.poll_actions ();
   drain_dropped ();
@@ -751,13 +896,16 @@ and work () =
             ( { s with queues; queued = s.queued - 1; idle = s.idle - 1 },
               Some item ))
   in
-  (match item with
+  match item with
   | Some item ->
     run_item item ~fiber:(Atomic.get fibers);
     update (fun s -> { s with idle = s.idle + 1 }, ());
-    settled ()
+    settled ();
+    work ~wait:first_wait
   | None ->
-    Mutex.lock pool_lock;
+    let timed = Atomic.get suspended_tasks > 0 in
+    let start = now () in
+    sleep_lock pool;
     let s = Atomic.get scheduler in
     (* The dropped promises are looked at last: a finaliser of this domain can
        only add one at a poll, and there is none from here to the wait. *)
@@ -765,9 +913,13 @@ and work () =
       (s.queued = 0 || running s >= max_workers)
       && Atomic.get collections = seen
       && not (has_dropped ())
-    then Condition.wait work_available pool_lock;
-    Mutex.unlock pool_lock);
-  work ()
+    then sleep_wait pool (if timed then wait else -1);
+    sleep_unlock pool;
+    if timed && now () - start >= wait
+    then (
+      ignore (collect_if_due () : bool);
+      work ~wait:(next_wait wait))
+    else work ~wait
 
 (** Resolves the promises that have been dropped, as Lean does, to [none]. Not
     to be called with a lock held. *)
@@ -776,7 +928,9 @@ and drain_dropped () =
   | [] -> ()
   | cells ->
     List.iter
-      (fun cell -> finish cell (Done (Lean_share.share (Obj.repr None))))
+      (fun cell ->
+        if not (finished cell) then Atomic.incr dropped_resolved;
+        finish cell (Done (Lean_share.share (Obj.repr None))))
       (List.rev cells)
 
 and run_queued () =
@@ -830,6 +984,7 @@ and handler ~priority : (unit, unit) Effect.Deep.handler =
         | Suspend cells ->
           Some
             (fun (continuation : (a, unit) Effect.Deep.continuation) ->
+              Atomic.incr suspended_tasks;
               let waiter =
                 { waiting = Some (suspended continuation ~priority, cells) }
               in
@@ -991,21 +1146,35 @@ let worker_blocks () =
 
 let worker_resumes () = update (fun s -> { s with blocked = s.blocked - 1 }, ())
 
+(** Sleeps for [wait] at most, until [woken ()]. If the time is up, which a
+    promise dropped meanwhile may be why, collects unless another domain has
+    just done so. Returns how long to sleep for next time. *)
+let sleep_or_collect ~wait woken =
+  let start = now () in
+  sleep_until ~nanos:wait woken;
+  if now () - start >= wait
+  then (
+    ignore (collect_if_due () : bool);
+    next_wait wait)
+  else wait
+
 (** A worker sleeps, inside a task, until [finished ()]. What it runs meanwhile
     leaves its stack on finishing or on waiting, whichever comes first. *)
-let rec worker_waits (finished : unit -> bool) =
+let rec worker_waits ~wait (finished : unit -> bool) =
   drain_dropped ();
   if not (finished ())
   then
     match worker_blocks () with
     | Some item ->
       run_item item ~fiber:true;
-      worker_waits finished
+      worker_waits ~wait finished
     | None ->
-      sleep_until (fun () ->
-          finished () || needs_help (Atomic.get scheduler) || has_dropped ());
+      let wait =
+        sleep_or_collect ~wait (fun () ->
+            finished () || needs_help (Atomic.get scheduler) || has_dropped ())
+      in
       worker_resumes ();
-      worker_waits finished
+      worker_waits ~wait finished
 
 (** A worker spins, inside a task that it cannot leave, until [ready ()]:
     [Lean_ref] waits so for a reference or a thunk that another task holds,
@@ -1040,9 +1209,9 @@ let () =
 
 (** A domain that is not of the pool waits for [finished ()]. If the pool is
     quiet, only another such domain can still finish a task, or the dropping of
-    a promise: the collector finds the promises that have been dropped, and each
-    is put with the others by the domain that made it, which may be asleep. *)
-let rec outside_waits finished =
+    a promise, which a collection finds: one is run at once. Otherwise, one is
+    run now and then, as in [worker_waits]. *)
+let rec outside_waits ~wait finished =
   drain_dropped ();
   if not (finished ())
   then (
@@ -1050,20 +1219,17 @@ let rec outside_waits finished =
     if quiet (Atomic.get scheduler)
        && (Atomic.get main_asleep || Domain.is_main_domain ())
     then (
-      Gc.full_major ();
-      Atomic.incr collections;
-      Mutex.lock pool_lock;
-      Condition.broadcast work_available;
-      Mutex.unlock pool_lock;
-      wake_waiters ();
+      collect ();
       drain_dropped ());
     if not (finished ())
-    then (
-      sleep_until (fun () ->
-          finished ()
-          || (not (Int.equal (Atomic.get quiet_epoch) epoch))
-          || has_dropped ());
-      outside_waits finished))
+    then
+      let wait =
+        sleep_or_collect ~wait (fun () ->
+            finished ()
+            || (not (Int.equal (Atomic.get quiet_epoch) epoch))
+            || has_dropped ())
+      in
+      outside_waits ~wait finished)
 
 (** The domain sleeps until [finished ()]. A task with a domain of its own is
     not running meanwhile: the pool may be quiet while it sleeps, as it may
@@ -1072,7 +1238,7 @@ let sleeps finished =
   asleep_until finished @@ fun () ->
   let context = context () in
   if Atomic.Loc.get [%atomic.loc context.in_pool]
-  then worker_waits finished
+  then worker_waits ~wait:first_wait finished
   else
     let dedicated = Atomic.Loc.get [%atomic.loc context.dedicated] in
     let main = Domain.is_main_domain () in
@@ -1080,7 +1246,7 @@ let sleeps finished =
     if dedicated then count_dedicated (-1);
     if main then Atomic.set main_asleep true;
     if dedicated || main then settled ();
-    outside_waits finished;
+    outside_waits ~wait:first_wait finished;
     if main then Atomic.set main_asleep false;
     if dedicated then count_dedicated 1;
     Atomic.decr outside_waiting
@@ -1096,7 +1262,7 @@ let rec wait_for (cells : cell list) =
   then
     if serial ()
     then (
-      Gc.full_major ();
+      collect ();
       drain_dropped ();
       if not (finished ())
       then
@@ -1263,11 +1429,11 @@ let state (cell : 'a t) =
   | Done _ | Failed _ -> 2
 
 (* Promises. Lean resolves a promise that is dropped to [none] when its
-   reference count reaches zero. Here that happens after the collector has found
-   that the promise is unreachable, which is later: when the domain that made
-   the promise next runs its finalisers, and some domain then waits for a task,
-   asks for the state of one, or is a worker between two tasks. A domain that
-   waits while nothing else can finish a task runs the collector for this. *)
+   reference count reaches zero. Here that happens after a collection has found
+   that the promise is unreachable, which is later: the collections that the
+   program makes anyway, or one that a domain makes because it has waited for
+   a task for a while ([sleep_or_collect], [work]), or at the end of the
+   program ([finalize]). *)
 
 type 'a promise = { task : cell }
 
@@ -1278,17 +1444,24 @@ let resolve_option (promise : 'a promise) (value : 'a option) =
   finish promise.task (Done (Lean_share.share (Obj.repr value)));
   ignore (Sys.opaque_identity promise : 'a promise)
 
+(* The finaliser does not take the promise, so that the weak pointer of
+   [promises] is emptied by the collection that finds the promise
+   unreachable. *)
 let new_promise () : 'a promise =
-  let promise = { task = new_cell Promised ~priority:0 } in
-  Gc.finalise
-    (fun promise -> if not (finished promise.task) then drop promise.task)
-    promise;
+  let task = new_cell Promised ~priority:0 in
+  let promise = { task } in
+  Gc.finalise_last (fun () -> if not (finished task) then drop task) promise;
+  register (Obj.repr promise) task;
   promise
 
 let resolve (promise : 'a promise) (value : 'a) =
   resolve_option promise (Some value)
 
-let promise_result (promise : 'a promise) : 'a option t = promise.task
+(* Not inlined, so that the caller keeps the promise until here: the field
+   could otherwise be read earlier, and the promise taken for dropped while
+   the program still has it. *)
+let[@inline never] promise_result (promise : 'a promise) : 'a option t =
+  promise.task
 
 (* The end of the program. Lean's [lean_finalize_task_manager] lets the workers
    finish everything that is queued or running, tasks that nothing waits for
@@ -1317,7 +1490,17 @@ let finalize () =
       Atomic.incr quiet_epoch;
       wake_waiters ());
     run_queued ();
-    sleep_until (fun () ->
-        quiet (Atomic.get scheduler) && not (sleeper_woken ())))
+    (* Lean resolves a promise to [none] as soon as it is dropped, which may
+       let tasks go on: a collection finds those that have been, until it
+       finds no more. *)
+    let rec settle () =
+      sleep_until (fun () ->
+          quiet (Atomic.get scheduler) && not (sleeper_woken ()));
+      let resolved = Atomic.get dropped_resolved in
+      collect ();
+      drain_dropped ();
+      if Atomic.get dropped_resolved <> resolved then settle ()
+    in
+    settle ())
 
 let () = Domain.Safe.at_exit finalize

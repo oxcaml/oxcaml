@@ -632,28 +632,17 @@ let rec add_child_input input =
   then add_child_input input
 
 (* Collects, so that what is unreachable is closed: the pipes to children,
-   and whatever this domain made. *)
+   and the handles, those that other domains made once these have polled. *)
 let close_unreachable () =
-  Gc.full_major ();
+  Lean_task.collect ();
   close_child_inputs ()
 
-(* When the last collection of [close_unreachable_if_due] ended, and how long
-   it took, in nanoseconds. *)
-let last_collection = Atomic.make (0, 0)
-
 (* The same for a domain that waits for a child (see [wait_for_pipe] and
-   [wait_for_exit]), unless one of these collections ended recently: the
-   collections take at most about a tenth of the time, and come at most every
-   hundredth of a second. *)
+   [wait_for_exit]), unless a collection ended recently (see
+   [Lean_task.collect_if_due]). *)
 let close_unreachable_if_due () =
-  let ended, took = Atomic.get last_collection in
-  let start = nanos () in
-  if start - ended >= Int.max 10_000_000 (10 * took)
-  then (
-    close_unreachable ();
-    let now = nanos () in
-    Atomic.set last_collection (now, now - start))
-  else close_child_inputs ()
+  ignore (Lean_task.collect_if_due () : bool);
+  close_child_inputs ()
 
 (* The longest that a domain that waits for a child goes without looking
    for pipes to close, in seconds. *)

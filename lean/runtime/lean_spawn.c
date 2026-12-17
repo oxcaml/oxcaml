@@ -46,6 +46,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
@@ -311,6 +312,89 @@ CAMLprim value lean_child_exited(value v_pid, value v_block)
   result = result < 0 ? -errno : info.si_pid != 0;
   caml_leave_blocking_section();
   return Val_long(result);
+}
+
+/* Where the domains of the task pool sleep ([Lean_task]): 0 for the workers
+   with nothing to run, 1 for those that wait for a task. These are a mutex
+   and a condition variable each, as [Mutex] and [Condition] would be, with a
+   wait that can end after a while, which [Condition] does not have. */
+#define SLEEPS 2
+static pthread_mutex_t sleep_mutex[SLEEPS] =
+  { PTHREAD_MUTEX_INITIALIZER, PTHREAD_MUTEX_INITIALIZER };
+static pthread_cond_t sleep_cond[SLEEPS];
+static pthread_once_t sleep_once = PTHREAD_ONCE_INIT;
+
+static void sleep_init(void)
+{
+  pthread_condattr_t attr;
+  pthread_condattr_init(&attr);
+#if !defined(__APPLE__)
+  pthread_condattr_setclock(&attr, CLOCK_MONOTONIC);
+#endif
+  for (int i = 0; i < SLEEPS; i++) pthread_cond_init(&sleep_cond[i], &attr);
+  pthread_condattr_destroy(&attr);
+}
+
+/* The domain is in a blocking section while it waits for the mutex, so
+   that the others can collect meanwhile. */
+CAMLprim value lean_sleep_lock(value v_which)
+{
+  int which = Int_val(v_which);
+  pthread_once(&sleep_once, sleep_init);
+  caml_enter_blocking_section();
+  pthread_mutex_lock(&sleep_mutex[which]);
+  caml_leave_blocking_section();
+  return Val_unit;
+}
+
+CAMLprim value lean_sleep_unlock(value v_which)
+{
+  pthread_mutex_unlock(&sleep_mutex[Int_val(v_which)]);
+  return Val_unit;
+}
+
+/* Waits, with the mutex held, until woken, or for at most [v_nanos]
+   nanoseconds unless that is negative. */
+CAMLprim value lean_sleep_wait(value v_which, value v_nanos)
+{
+  int which = Int_val(v_which);
+  long nanos = Long_val(v_nanos);
+  caml_enter_blocking_section();
+  if (nanos < 0) {
+    pthread_cond_wait(&sleep_cond[which], &sleep_mutex[which]);
+  } else {
+    struct timespec time;
+#if defined(__APPLE__)
+    time.tv_sec = nanos / 1000000000L;
+    time.tv_nsec = nanos % 1000000000L;
+    pthread_cond_timedwait_relative_np(&sleep_cond[which],
+                                       &sleep_mutex[which], &time);
+#else
+    clock_gettime(CLOCK_MONOTONIC, &time);
+    time.tv_sec += nanos / 1000000000L;
+    time.tv_nsec += nanos % 1000000000L;
+    if (time.tv_nsec >= 1000000000L) {
+      time.tv_sec++;
+      time.tv_nsec -= 1000000000L;
+    }
+    pthread_cond_timedwait(&sleep_cond[which], &sleep_mutex[which], &time);
+#endif
+  }
+  caml_leave_blocking_section();
+  return Val_unit;
+}
+
+/* To be called with the mutex held. */
+CAMLprim value lean_sleep_signal(value v_which)
+{
+  pthread_cond_signal(&sleep_cond[Int_val(v_which)]);
+  return Val_unit;
+}
+
+CAMLprim value lean_sleep_broadcast(value v_which)
+{
+  pthread_cond_broadcast(&sleep_cond[Int_val(v_which)]);
+  return Val_unit;
 }
 
 /* Nanoseconds of a clock that is never set, as C++'s [steady_clock] is, as
