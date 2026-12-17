@@ -130,8 +130,10 @@ end
 module Program : sig
   (** To be called when the modules of the program have been initialised, by the
       entry point of a Lean program. From then on Lean code sees that
-      initialisation is over (which Lean's [IO.initializing] reports), and tasks
-      run in parallel on other domains instead of where they are created.
+      initialisation is over (which Lean's [IO.initializing] reports), and the
+      task manager starts: tasks can run in parallel on other domains rather
+      than where they are created, unless the OxCaml runtime cannot make
+      domains.
 
       It also sets up the process as Lean does: [SIGPIPE] is ignored, so that
       writing to a closed pipe is an error rather than the end of the program;
@@ -145,10 +147,10 @@ module Program : sig
 
   (** [start] for an OxCaml program that calls Lean code and keeps its own
       settings of the process: Lean code sees that initialisation is over and
-      tasks run in parallel, but the signals, the handler of uncaught exceptions
-      and the minor heap are left as they are. The domains that run tasks have
-      the minor heap of the domain that calls this, or the one that the program
-      started with if that is larger. *)
+      the task manager starts, but the signals, the handler of uncaught
+      exceptions and the minor heap are left as they are. The domains that run
+      tasks have the minor heap of the domain that calls this, or the one that
+      the program started with if that is larger. *)
   val start_in_host : unit -> unit
 
   (** The arguments of the program, without its name, as Lean's [main] takes
