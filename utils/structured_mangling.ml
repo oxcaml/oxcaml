@@ -280,7 +280,12 @@ module Parse = struct
     let rec aux n p =
       match str.[p] with
       | 'A' .. 'Z' ->
-        aux ((n * 26) + (Char.code str.[p] - Char.code 'A')) (p + 1)
+        let d = Char.code str.[p] - Char.code 'A' in
+        (* Reject a position that does not fit in an [int] instead of letting
+           the arithmetic wrap around: a wrapped position can be negative, which
+           [decode_split_parts] would silently treat as zero. *)
+        if n > (max_int - d) / 26 then invalid_arg "base26 number too large";
+        aux ((n * 26) + d) (p + 1)
       | _ -> n, p - pos
       | exception Invalid_argument _ -> invalid_arg "no base26 number to decode"
     in

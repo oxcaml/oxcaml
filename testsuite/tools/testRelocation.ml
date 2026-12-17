@@ -105,8 +105,9 @@ let bindir_rules config file =
          make portable, and we don't need them at the moment, since -output-obj,
          -output-complete-obj or -output-complete-exe are not used by the
          compiler distribution. OxCaml breaks the naming "convention":
-         dumpobj.opt is bytecode linked by dune with -output-complete-exe and
-         other ocamlopt-produced tools don't have a .opt suffix. *)
+         dumpobj.opt and ocamlfilt.byte (which has C stubs) are bytecode linked
+         by dune with -output-complete-exe and other ocamlopt-produced tools
+         don't have a .opt suffix. *)
       let oxcaml_native_tools =
         ["chamelon";
          "generate_cached_generic_functions";
@@ -114,7 +115,7 @@ let bindir_rules config file =
          "oxfuzzer"]
       in
       let oxcaml_complete_exe_tools =
-        ["dumpobj.opt"]
+        ["dumpobj.opt"; "ocamlfilt.byte"]
       in
       if List.mem basename oxcaml_complete_exe_tools then
         `Bytecode_ocaml, true
