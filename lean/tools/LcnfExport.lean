@@ -388,10 +388,11 @@ def ctorIdxType? (types : Std.HashMap FVarId Expr) :
 
 /-- Whether a type that has been recovered says more than [lcAny] does to
 what goes by the types of variables: it is an inductive type, applied or
-not. -/
-def isInductiveType (env : Environment) (type : Expr) : Bool :=
+not, or a function type, whose result may be one (see [matchType]). -/
+def isKnownType (env : Environment) (type : Expr) : Bool :=
   match type.getAppFn with
   | .const typeName _ => (env.find? typeName matches some (.inductInfo _))
+  | .forallE .. => true
   | _ => false
 
 /-- The types of the fields of a constructor in a value of type [type]: those
@@ -422,9 +423,9 @@ def fieldTypes? (ctorName : Name) (type : Expr) :
 match on [discr]. Where Lean makes the match itself, for a projection, it gives
 the type [lcAny] to every field whose type mentions a parameter of the
 inductive type: the second component of a [Nat × Paint] is one. Such a field
-gets the type that the constructor gives it at the type of [discr], if that is
-an inductive type, so that what the code computes from the field knows what it
-is (see [ctorIdxType?]). -/
+gets the type that the constructor gives it at the type of [discr], if that
+says more (see [isKnownType]), so that what the code computes from the field
+knows what it is (see [ctorIdxType?]). -/
 def addFields (types : Std.HashMap FVarId Expr) (discr : FVarId)
     (ctorName : Name) (ps : Array (Param .pure)) :
     CoreM (Std.HashMap FVarId Expr) := do
@@ -437,7 +438,7 @@ def addFields (types : Std.HashMap FVarId Expr) (discr : FVarId)
   let env ← getEnv
   let mut out := declared
   for p in ps, field in fields do
-    if p.type.isAny && isInductiveType env field then
+    if p.type.isAny && isKnownType env field then
       out := out.insert p.fvarId field
   return out
 
@@ -543,7 +544,7 @@ partial def collect (types : Std.HashMap FVarId Expr)
       | true, .const f _ args =>
         match ← callResultType? types f args with
         | some type =>
-          pure (if isInductiveType (← getEnv) type then type else d.type)
+          pure (if isKnownType (← getEnv) type then type else d.type)
         | none => pure d.type
       | _, _ => pure d.type
     collect (types.insert d.fvarId type) known k

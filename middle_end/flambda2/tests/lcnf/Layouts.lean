@@ -284,6 +284,21 @@ structure Outer (α : Type) where
 type of the function argument gives. -/
 @[noinline] def appliedIndex (f : Nat → Mixed) : Nat := (applyTo f 3).ctorIdx
 
+@[noinline, nospecialize] def applyFn {α β : Type} (f : α → β) (x : α) : β :=
+  f x
+
+@[noinline, nospecialize] def funcOf {β : Type} (f : Nat → β) : Nat → β := f
+
+@[noinline, nospecialize] def via {α : Type} (x : α) : α := x
+
+/-- The same for a function that is itself recovered: projected from a pair,
+returned by a polymorphic function, or taken from a list. -/
+@[noinline] def appliedIndices (p : (Nat → Mixed) × Nat) (f : Nat → Mixed)
+    (fs : List (Nat → Mixed)) : List Nat :=
+  [(applyFn p.1 p.2).ctorIdx, (applyFn (funcOf f) 3).ctorIdx,
+   (applyFn (via f) 3).ctorIdx, (p.1 p.2).ctorIdx,
+   (applyFn (fs.headD fun _ => .none) 3).ctorIdx]
+
 /-- Values that are types or propositions, which Lean erases. -/
 def IsSmall : Nat → Prop := fun n => n < 10
 
@@ -353,6 +368,8 @@ def results : List String :=
    toString (wrappedIndex ⟨⟨.two 1 2⟩, 0⟩),
    toString (appliedIndex fun _ => .some),
    toString (appliedIndex fun n => .two n n),
+   toString (appliedIndices (fun _ => .some, 0) (fun n => .one n)
+     [fun n => .two n n]),
    l.label, toString (l.test 4), toString (l.test 5),
    describe IsSmall [1, 20] toString, describe l.property [] toString,
    toString (sumWithState [1, 2, 3, 2 ^ 64]), toString (sumWithState []),
