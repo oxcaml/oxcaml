@@ -749,6 +749,10 @@ and module_coercion =
       { input_repr : Types.module_representation
       ; output_repr : Types.module_representation
       ; pos_cc_list : (int * module_coercion) list
+      ; output_names : string list
+      (* The names of the runtime components of the signature coerced to, in
+         the order of [pos_cc_list], or [] when unknown; they name the
+         wrapper functions that the coercions create. *)
       ; id_pos_list : (Ident.t * int * module_coercion) list
       }
   | Tcoerce_functor of
@@ -789,6 +793,9 @@ and primitive_coercion =
     pc_kindtemplate: kindtemplate_coercion;
     pc_env: Env.t;
     pc_loc : Location.t;
+    pc_name : string;
+    (** The name of the value that the coerced primitive implements, as
+        declared in the signature; it names the wrapper function. *)
   }
 
 and kindtemplate_coercion =
@@ -1016,6 +1023,7 @@ and label_declaration =
      ld_id: Ident.t;
      ld_name: string loc;
      ld_uid: Uid.t;
+     ld_inherit: inherit_flag;
      ld_mutable: mutability;
      ld_modalities: modalities;
      ld_type: core_type;

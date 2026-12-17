@@ -316,9 +316,11 @@ endif
 	cp _build/main/parser.cmly _install/lib/ocaml/compiler-libs/
 # Dune cannot yet build the C stub libraries suffixed (cf. MKLIB -suffixed in
 # otherlibs/Makefile.otherlibs.common), so the installed ones are renamed and
-# the bytecode libraries and executables changed to match.
+# the bytecode libraries and executables changed to match. ocamlfilt.byte is
+# left alone: its C stubs make it a complete executable, which names no DLL.
 	_build/main/$(ocamldir)/tools/merge_archives.exe -suffixed \
-	  `find _install -name '*.cma' -o -name '*.byte'` \
+	  `find _install -name '*.cma' \
+	     -o -name '*.byte' ! -name ocamlfilt.byte` \
 	  _install/bin/ocaml _install/bin/ocamldebug _install/lib/ocaml/expunge
 	cd _install/lib/ocaml/stublibs && for f in *$(EXT_DLL); do \
 	  mv $$f $${f%$(EXT_DLL)}-$(TARGET)-$(BYTECODE_RUNTIME_ID)$(EXT_DLL); \

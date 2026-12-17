@@ -119,6 +119,20 @@ module Typing_env_extension : sig
   end
 end
 
+module Typing_acc : sig
+  type t
+
+  val create : Code_age_relation.t -> t
+
+  val code_age_relation : t -> Code_age_relation.t
+
+  val with_code_age_relation : t -> Code_age_relation.t -> t
+
+  val print : Format.formatter -> t -> unit
+
+  val empty : t
+end
+
 module Typing_env : sig
   type t = typing_env
 
@@ -250,9 +264,9 @@ module Typing_env : sig
     flambda_type ->
     Simple.t
 
-  val code_age_relation : t -> Code_age_relation.t
+  val typing_acc : t -> Typing_acc.t
 
-  val with_code_age_relation : t -> Code_age_relation.t -> t
+  val with_typing_acc : t -> Typing_acc.t -> t
 
   val add_to_code_age_relation :
     t -> new_code_id:Code_id.t -> old_code_id:Code_id.t option -> t

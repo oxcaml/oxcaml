@@ -11058,6 +11058,7 @@ and type_label_access
         lbl_name = "";
         lbl_res = ty_exp;
         lbl_arg = newvar arg_kind;
+        lbl_inherit = Not_inherited;
         lbl_mut;
         lbl_modalities = Typemode.mutable_modalities lbl_mut;
         lbl_pos = 0;
@@ -11642,11 +11643,24 @@ and type_argument_ ?explanation ?recarg ~overwrite ?is_lpoly env
         in
         let e = {texp with exp_type = ty_res; exp_desc = Texp_exclave e} in
         let cases = [ case eta_pat e ] in
-        let cases_loc = { texp.exp_loc with loc_ghost = true } in
+        (* In the structured name-mangling scheme, the function stands for
+           the argument at its location, and the attribute lets the
+           translation to Lambda name it as the partial application it is. *)
+        let exp_loc, exp_attributes =
+          match Compilation_unit.name_mangling_scheme_for_current_unit () with
+          | Structured ->
+            { sarg.pexp_loc with loc_ghost = true },
+            [Builtin_attributes.eta_expansion_attribute]
+          | Flat -> texp.exp_loc, texp.exp_attributes
+        in
+        let cases_loc = { exp_loc with loc_ghost = true } in
         let param, param_uid =
           name_cases ~pattern_kind:Synthetic_eta_expansion "param" cases
         in
-        { texp with exp_type = ty_fun; exp_desc =
+        { texp with exp_type = ty_fun;
+          exp_loc;
+          exp_attributes;
+          exp_desc =
           Texp_function
             { params = [];
               body =
