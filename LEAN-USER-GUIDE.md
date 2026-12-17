@@ -282,8 +282,9 @@ A module that imports `Foo` lists Foo's eight files among its `deps`.
   `bind`, promises, cancellation) run on OxCaml domains. The runtime's task
   code is checked by OxCaml's `portable`/`contended` modes.
 - **Arrays without reference counting**: Lean updates an array in place when
-  it holds the only reference. Here arrays are versioned instead: an update
-  is still constant time when the old array is not used again.
+  it holds the only reference. Here an array is an immutable tree: an update
+  copies the blocks on the way to the element, in time logarithmic in the
+  size, whether or not the old array is used again.
 - **Debugging**: `-g` backtraces name Lean source lines.
 
 Measured on one machine (arm64 macOS), against Lean's own native compiler:
@@ -301,8 +302,12 @@ deeply recursive programs are 2 to 5 times slower, some much more.
   OxCaml collector scans the whole stack at each minor collection. Such
   programs may also need a larger stack (`ulimit -s`, and
   `OCAMLRUNPARAM=Xmain_stack_size=...`).
-- **Array-heavy code is slower** than Lean's, by 2 to 5 times: each update
-  allocates, and each access goes through an indirection.
+- **Array-heavy code is slower** than Lean's. An update copies a few small
+  blocks where Lean writes one word: `push` costs 3 to 4 times Lean's, and
+  `set!` about 7 times on a thousand elements and 25 times on a million.
+  Reads cost the same on small arrays and 2 to 3 times as much on large
+  ones. Lean's `qsort` benchmark, which does little but swap elements, takes
+  5 times as long as when Lean compiles it.
 - **The first build is slow**: a minute or two to compile the modules of
   Lean's library that a program uses.
 - **Initialisation order.** Lean modules are initialised in the order in

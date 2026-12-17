@@ -28,8 +28,9 @@
 
 @@ portable
 
-(** Marks of the runtime's mutable objects: each has one as its first field,
-    which says what the object is and whether several domains may reach it. *)
+(** Marks of the runtime's mutable objects, and of arrays: each has one as its
+    first field, which says what the object is and whether several domains may
+    reach it. *)
 
 type kind = private
   | Array

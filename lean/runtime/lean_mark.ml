@@ -26,14 +26,15 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Marks of the runtime's mutable objects.
+(** Marks of the runtime's mutable objects, and of arrays.
 
     Lean marks an object as shared between threads in its header. There is no
-    such header here, so every mutable object of the runtime (an array, a
-    reference, a thunk, a task) has a mark as its first field, which says what
-    the object is and whether it may be reached from several domains.
-    [Lean_share] finds these objects, among everything else that Lean code
-    builds, by comparing the first field of a block with the marks, which
+    such header here, so every mutable object of the runtime (a reference, a
+    thunk, a task) has a mark as its first field, which says what the object is
+    and whether it may be reached from several domains. An array has one too,
+    though nothing else of it is ever written, for the sake of what it holds:
+    see [Lean_share], which finds these objects, among everything else that Lean
+    code builds, by comparing the first field of a block with the marks, which
     nothing else holds. *)
 
 type kind =

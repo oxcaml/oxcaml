@@ -22,29 +22,24 @@ What is not supported at all (the elaborator, C code written against
 - **A child's standard input.** A dropped pipe to a child is closed when
   some domain next waits for a child or reads from one, so the child sees
   end of input then, not at the drop.
-- **In-place updates.** An array update is in place when the old version is
-  not used again, whoever else holds it; Lean decides by the reference
-  count. The results are the same. Whether two values are physically the
-  same object after an update is not. Strings are never updated in place.
-  An array reached through a reference or a task that is shared between
-  tasks is copied at each update, as in Lean, where an object that several
-  threads can reach never counts as exclusive.
-- **Replaced elements.** An array that has ever held a pointer keeps the
-  elements that its last updates replaced or popped, in case an older
-  version is used again: at most as many as it has elements, and 16 more.
-  One that has only held small values keeps none, but its log occupies up
-  to twice its size and 32 more words. They are released as it is updated
-  further, when it is shared with other tasks, or with the array. An older
-  version keeps the buffer and log it was made from until it is read or
-  dropped. One that has only been pushed to since also keeps the elements
-  pushed after it, and reading it does not release them: updating it or
-  dropping it does. Lean releases an element when it is replaced.
-- **What an array keeps alive is not finalised.** This follows from the two
-  entries above and from those on promises and handles. A promise whose last
-  reference was an element that has been replaced or popped, or that was
-  pushed after an older version that is still held, does not resolve to
-  `none` while the array keeps it: a task that waits for it waits until
-  then, which can be for ever. A handle so kept stays open.
+- **Array updates.** An `Array`, `ByteArray` or `FloatArray` is never
+  updated in place. It is an immutable tree, and an update makes a new
+  array that shares most of the tree with the old one. The results are the
+  same as Lean's. The cost is not: an update takes time in proportion to
+  the logarithm of the size, and allocates, whether or not the old array is
+  used again; Lean's takes constant time when the reference count is one,
+  and copies the array otherwise. Whether two arrays are physically the
+  same object after an update differs too. Strings are never updated in
+  place.
+- **Elements of arrays.** An array keeps its own elements alive and nothing
+  else. An element that was replaced or popped is released when the last
+  array that still holds it is collected: when the collector runs, not at
+  the update as in Lean. So a promise or a handle whose last reference was
+  such an element is treated as the entries on dropped promises and handles
+  above say.
+- **Capacities.** `Array.emptyWithCapacity`, `ByteArray.emptyWithCapacity`
+  and the like reserve nothing. A capacity that Lean could not allocate but
+  that an array could have is therefore accepted.
 - **Exclusivity.** `isExclusiveUnsafe` is false for every object; Lean
   answers whether the reference count is one. `dbgTraceIfShared` never
   prints. The `LEAN_ABORT_ON_NONLINEAR` checks do not exist.
