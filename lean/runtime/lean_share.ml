@@ -71,8 +71,11 @@ external address_bits : Obj.t -> int @@ portable = "%identity"
 (** A number for finding [block] again in a table. Nothing else is done with the
     address, and the tables compare what they find with [==], so that a block
     which the collector has moved is only looked for in the wrong place: it is
-    then visited again, which is harmless. *)
-let[@inline] address_hash block = (address_bits block * 0x9e37_79b9) lsr 4
+    then visited again, which is harmless. The result of [address_bits] is
+    still the pointer, which is not a valid [int]; setting its lowest bit
+    makes it one. *)
+let[@inline] address_hash block =
+  ((Sys.opaque_identity (address_bits block) lor 1) * 0x9e37_79b9) lsr 4
 
 (** The blocks already visited, once there are many of them: marks stop the
     visit at the runtime's objects, but data without marks can share subterms,
