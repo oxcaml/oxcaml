@@ -62,9 +62,13 @@ type big =
 
 let[@inline] is_small (x : Obj.t) = Obj.is_int x
 
-let[@inline] small (x : Obj.t) : int = Obj.obj x
+(* These are the identity and not [Obj.obj] and [Obj.repr], which the
+   optimiser will not see through: with them the results of small arithmetic,
+   and [zero] and [one], would not be known to be immediate. [small] is only to
+   be applied to what [is_small] holds of. *)
+external small : Obj.t -> int = "%identity"
 
-let[@inline] of_small (n : int) : Obj.t = Obj.repr n
+external of_small : int -> Obj.t = "%identity"
 
 let[@inline] to_big (x : Obj.t) : big = Obj.obj x
 
@@ -426,7 +430,7 @@ let[@inline never] nat_sub_slow a b =
 
 let[@inline] lean_nat_sub (a : nat) (b : nat) : nat =
   if is_small a && is_small b
-  then if small a < small b then zero else of_small (small a - small b)
+  then if small a >= small b then of_small (small a - small b) else zero
   else nat_sub_slow a b
 
 let[@inline] lean_nat_pred (a : nat) : nat = lean_nat_sub a one
