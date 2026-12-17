@@ -616,12 +616,13 @@ def hasValue (n : Name) : CoreM Bool := do
 /-- The declaration compiled in place of one marked [implemented_by], when the
 interface can present it under the name of the latter: it belongs to the same
 module and has code, and the interface would not have a value for it under its
-own name. -/
+own name, as it always has for [main] (see [selectRoots]). -/
 def implementation? (modIdx : ModuleIdx) (n : Name) : CoreM (Option Name) := do
   let env ← getEnv
   let some impl := getImplementedBy? env n | return none
   if env.getModuleIdxFor? impl != some modIdx then return none
-  if (← isUserDecl impl) || !(← hasValue impl) then return none
+  if impl == `main || (← isUserDecl impl) || !(← hasValue impl) then
+    return none
   return some impl
 
 /-- A declaration that the interface of a module has a value for. -/
