@@ -158,7 +158,8 @@ let rec code t (env : E.t) (c : L.code) : RE.t =
   | Ret var -> B.apply_cont env.return_continuation [E.simple_of_var env var]
   | Unreach -> RE.create_invalid (Message "LCNF unreach")
   | Uset _ | Sset _ ->
-    unsupported t env "scalar field update not following an allocation"
+    unsupported t env
+      "uset or sset that does not directly follow the allocation of its block"
   | Unsupported reason -> unsupported t env "%s" reason
 
 and let_ t (env : E.t) (binder : L.binder) (value : L.value) (k : L.code) : RE.t
@@ -220,7 +221,11 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
   in
   let load_unboxed ~field block ~ty =
     match E.known_ctor env block with
-    | None -> unsupported t env "scalar projection from an unknown constructor"
+    | None ->
+      unsupported t env
+        "projection of an unboxed field of variable %d, whose constructor is \
+         not known"
+        block
     | Some (ctor : Ctor.t) -> (
       match B.unboxed_load t ctor ~field ~ty (E.simple_of_var env block) with
       | None ->
@@ -249,7 +254,9 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
   | Erased_value -> define (G.erased t)
   | Mk (name, args) -> (
     match G.find_ctor t name with
-    | None -> unsupported t env "unknown constructor %s" name
+    | None ->
+      unsupported t env "constructor %s, whose type has no layout in the file"
+        name
     | Some ctor ->
       if Ctor.is_block ctor.layout
       then bind_block t env binder ctor args ~usets:[] ~ssets:[] ~body
@@ -281,11 +288,15 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
   | Uproj (field, block) -> load_unboxed ~field block ~ty:Usize
   | Sproj (offset, block) -> (
     match E.known_ctor env block with
-    | None -> unsupported t env "scalar projection from an unknown constructor"
+    | None ->
+      unsupported t env
+        "projection of the scalar at byte %d of variable %d, whose constructor \
+         is not known"
+        offset block
     | Some (ctor : Ctor.t) -> (
       match Ctor.scalar_field ctor.layout ~offset with
       | None ->
-        unsupported t env "constructor %s has no scalar at offset %d"
+        unsupported t env "constructor %s has no scalar at byte %d"
           ctor.layout.ctor_name offset
       | Some (field, ty) -> load_unboxed ~field block ~ty))
   | Box (ty, var) ->
@@ -345,8 +356,16 @@ and cases t env var type_name (alts : L.alt list) : RE.t =
       ~default_cont:(Option.map snd default)
   in
   match explicit, Option.bind explicit arms with
-  | None, _ -> unsupported t env "match on an unknown constructor"
-  | Some _, None -> unsupported t env "match with a default on an unknown type"
+  | None, _ ->
+    unsupported t env
+      "match on variable %d with an alternative for a constructor whose type \
+       has no layout in the file"
+      var
+  | Some _, None ->
+    unsupported t env
+      "match on variable %d with a default, whose type has no layout in the \
+       file"
+      var
   | Some explicit, Some arms ->
     let body = Match.dispatch t env ~scrutinee ~ty arms in
     let body =

@@ -247,7 +247,8 @@ let run_io_action t env name ~(body : Simple.t -> RE.t) =
     Calls.fail_then t env message ~after:(body (G.tagged_int t 0))
   | Closure_value _ | Load_constant _ | Inline_value _ | Force_constant _
   | Unsupported_application _ ->
-    Calls.unsupported_then t env "initialiser %s" name
+    Calls.unsupported_then t env
+      "initialiser %s, which cannot be called as an IO action" name
       ~after:(body (G.tagged_int t 0))
 
 (** A constant is computed when the module is initialised and stored (boxed if
