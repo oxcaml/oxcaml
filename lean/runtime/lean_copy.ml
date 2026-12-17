@@ -67,8 +67,10 @@ let[@inline] later state source ~into ~index =
   if Obj.is_block source
   then state.todo <- Copy { source; into; index } :: state.todo
 
+(** The last field is copied first, as in Lean: if two fields hold something
+    that cannot be copied, the error is about the last. *)
 let fields state source ~into ~first ~last =
-  for index = last downto first do
+  for index = first to last do
     later state (Obj.field source index) ~into ~index
   done
 

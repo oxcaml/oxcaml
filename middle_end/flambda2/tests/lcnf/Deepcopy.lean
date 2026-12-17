@@ -125,6 +125,9 @@ def main : IO Unit := do
   refused "unfinished Task" do discard <| Runtime.deepCopy promise.result?
   refused "nested unfinished Task" do
     discard <| Runtime.deepCopy ("abc", #[1, 2, 3], promise.result?)
+  -- The last field is copied first, so what it holds is what is reported.
+  refused "Ref, then unfinished Task" do
+    discard <| Runtime.deepCopy (← IO.mkRef 0, promise.result?)
   promise.resolve (fresh "resolved")
   let (promise', result') ← Runtime.deepCopy (promise, promise.result?)
   IO.println s!"Promise: {← promise'.isResolved} {promise'.result?.get} \
