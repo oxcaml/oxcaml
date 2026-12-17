@@ -471,17 +471,14 @@ let check_sizes () =
 (* Orders on expressions: [lt] and [quickLt] are strict total orders whose
    equivalence is [==] on expressions. *)
 
-let name s = E.mk_str E.Anonymous s
+let name s = E.mk_str E.anonymous s
 
-let mdata entries =
-  match E.mk_bvar (nat 0) with
-  | Bvar { data; _ } as expr -> E.Mdata { mdata = entries; expr; data }
-  | _ -> fail "mk_bvar"
+let mdata entries = E.mk_mdata entries (E.mk_bvar (nat 0))
 
-let no_info = Obj.repr 0
+let no_info = E.No_info
 
-(* [SourceInfo.synthetic], with two positions. *)
-let synthetic_info = Obj.repr (nat 1, nat 2)
+let synthetic_info =
+  E.Synthetic { pos = nat 1; end_pos = nat 2; canonical = R.untag 0 }
 
 let atom s = E.Atom (no_info, s)
 

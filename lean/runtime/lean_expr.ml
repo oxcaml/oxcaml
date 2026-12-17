@@ -95,12 +95,26 @@ type preresolved =
   | Namespace of name
   | Decl of name * string list
 
-(* The first field of each constructor is a [SourceInfo]. *)
+(* Lean's [SourceInfo]. *)
+type source_info =
+  | No_info
+  | Original of
+      { leading : substring;
+        pos : nat;
+        trailing : substring;
+        end_pos : nat
+      }
+  | Synthetic of
+      { pos : nat;
+        end_pos : nat;
+        canonical : int#
+      }
+
 type syntax =
   | Missing
-  | Node of Obj.t * name * Lean_array.t
-  | Atom of Obj.t * string
-  | Ident of Obj.t * substring * name * preresolved list
+  | Node of source_info * name * Lean_array.t
+  | Atom of source_info * string
+  | Ident of source_info * substring * name * preresolved list
 
 type data_value =
   | Of_string of string
@@ -195,6 +209,8 @@ let name_hash name =
   | Anonymous -> 1723L
   | Str { hash; _ } -> box_int64 hash
   | Num { hash; _ } -> box_int64 hash
+
+let anonymous = Anonymous
 
 let mk_str prefix string =
   let hash = mix_hash (name_hash prefix) (string_hash string) in
@@ -545,6 +561,9 @@ let wrapper_data ~hash e =
 
 let mdata_data e = wrapper_data ~hash:(mix_hash32 19 (expr_hash e)) e
 
+let mk_mdata mdata expr =
+  Mdata { mdata; expr; data = unbox_int64 (mdata_data expr) }
+
 let proj_data struct_name (idx : nat) e =
   let seed = mix_hash 23L (mix_hash (name_hash struct_name) (nat_low64 idx)) in
   wrapper_data ~hash:(mix_hash32 (low32 seed) (expr_hash e)) e
@@ -585,7 +604,7 @@ let update_mdata e mdata expr =
   | Mdata m when m.expr == expr -> e
   | Bvar _ | Fvar _ | Mvar _ | Sort _ | Const _ | App _ | Lam _ | Forall _
   | Let _ | Lit _ | Mdata _ | Proj _ ->
-    Mdata { mdata; expr; data = unbox_int64 (mdata_data expr) }
+    mk_mdata mdata expr
 
 let update_proj e struct_name idx expr =
   match e with
@@ -1021,23 +1040,18 @@ let charge_preresolved budget preresolved =
     consume budget 2 && charge_name budget name
     && charge_list budget charge_string fields
 
-(* Lean's [SourceInfo]: [original], with a substring, a position, a substring
-   and a position, [synthetic], with two positions and a flag that is not an
-   object, or [none]. *)
-let charge_source_info budget (info : Obj.t) =
-  Obj.is_int info
-  ||
-  if Lean_share.scannable_fields info = 4
-  then
+(* The flag of [synthetic] is not an object. *)
+let charge_source_info budget info =
+  match info with
+  | No_info -> true
+  | Original { leading; pos; trailing; end_pos } ->
     consume budget 4
-    && charge_substring budget (Obj.obj (Obj.field info 0))
-    && charge_nat budget (Obj.field info 1)
-    && charge_substring budget (Obj.obj (Obj.field info 2))
-    && charge_nat budget (Obj.field info 3)
-  else
-    consume budget 2
-    && charge_nat budget (Obj.field info 0)
-    && charge_nat budget (Obj.field info 1)
+    && charge_substring budget leading
+    && charge_nat budget pos
+    && charge_substring budget trailing
+    && charge_nat budget end_pos
+  | Synthetic { pos; end_pos; canonical = _ } ->
+    consume budget 2 && charge_nat budget pos && charge_nat budget end_pos
 
 let rec charge_syntax budget syntax =
   match syntax with

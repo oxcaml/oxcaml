@@ -29,10 +29,11 @@
     code calls. [Lean_runtime] exports those named [lean_...]. *)
 
 (** The types below are Lean's, constructor for constructor and field for
-    field: Lean code builds the values, and the tests of the runtime do. The
-    [data] and [hash] fields are Lean's computed fields. *)
+    field. The [data] and [hash] fields are Lean's computed fields, on which the
+    functions below rely: names, levels and terms are private, and OxCaml code
+    makes them with the functions that compute those fields. *)
 
-type name =
+type name = private
   | Anonymous
   | Str of
       { prefix : name;
@@ -45,7 +46,7 @@ type name =
         hash : int64_u
       }
 
-type level =
+type level = private
   | Zero
   | Succ of
       { level : level;
@@ -85,12 +86,26 @@ type preresolved =
   | Namespace of name
   | Decl of name * string list
 
-(* The first field of each constructor is a [SourceInfo]. *)
+(* Lean's [SourceInfo]. *)
+type source_info =
+  | No_info
+  | Original of
+      { leading : substring;
+        pos : Lean_nat.nat;
+        trailing : substring;
+        end_pos : Lean_nat.nat
+      }
+  | Synthetic of
+      { pos : Lean_nat.nat;
+        end_pos : Lean_nat.nat;
+        canonical : int#
+      }
+
 type syntax =
   | Missing
-  | Node of Obj.t * name * Lean_array.t
-  | Atom of Obj.t * string
-  | Ident of Obj.t * substring * name * preresolved list
+  | Node of source_info * name * Lean_array.t
+  | Atom of source_info * string
+  | Ident of source_info * substring * name * preresolved list
 
 type data_value =
   | Of_string of string
@@ -102,7 +117,7 @@ type data_value =
 
 type kvmap = (name * data_value) list
 
-type expr =
+type expr = private
   | Bvar of
       { idx : Lean_nat.nat;
         data : int64_u
@@ -167,9 +182,11 @@ type expr =
         data : int64_u
       }
 
-(** [mk_str] and [mk_bvar] make a name and a term with their computed fields,
-    for the tests. *)
+val anonymous : name
+
 val mk_str : name -> String.t -> name
+
+val mk_num : name -> Lean_nat.nat -> name
 
 (** Whether two names are equal. Their hashes are compared first, as in Lean. *)
 val name_eq : name -> name -> bool
@@ -186,6 +203,12 @@ val lean_expr_mk_data :
 val lean_expr_mk_app_data : int64_u -> int64_u -> int64_u
 
 val mk_bvar : Lean_nat.nat -> expr
+
+val mk_fvar : name -> expr
+
+val mk_app : expr -> expr -> expr
+
+val mk_mdata : kvmap -> expr -> expr
 
 val lean_expr_has_loose_bvar : expr -> Lean_nat.nat -> int#
 
