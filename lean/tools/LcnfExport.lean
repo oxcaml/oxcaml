@@ -1171,7 +1171,9 @@ partial def exportClosure (dir : System.FilePath) (roots : List Name) :
     match (← get).units[unit.toLower]? with
     | some m' =>
       if m' == m then return
-      throwError "modules {m'} and {m} would both be the OxCaml unit {unit}"
+      throwError "modules {m'} (unit {unitName m'}) and {m} (unit {unit}) \
+        would have files of the same name on a file system that does not \
+        tell upper case from lower case: rename one of them"
     | none => pure ()
     checkUnitName m
     modify fun s => { s with units := s.units.insert unit.toLower m }
@@ -1190,14 +1192,29 @@ partial def exportClosure (dir : System.FilePath) (roots : List Name) :
   let ((), state) ← (roots.forM visit).run {}
   return state.order
 
-/-- The given modules and all those that they import, directly or not, in
-the order of their names. -/
+/-- The modules that a module imports at run time, directly or not, and the
+module, added to [seen]: not those imported with [meta import], which Lean
+needs only to compile the modules that import them (see [initImports]). -/
+partial def runtimeImports (env : Environment) (idx : Nat)
+    (seen : Std.HashSet Nat) : Std.HashSet Nat :=
+  if seen.contains idx then seen
+  else
+    let imports := (env.header.moduleData[idx]?.map (·.imports)).getD #[]
+    imports.foldl (init := seen.insert idx) fun seen i =>
+      if i.isMeta then seen
+      else
+        match env.getModuleIdx? i.module with
+        | some j => runtimeImports env j.toNat seen
+        | none => seen
+
+/-- The given modules and all those that they import at run time, directly
+or not, in the order of their names. -/
 def withImports (modNames : List Name) : CoreM (List Name) := do
   let env ← getEnv
   let mut indices : Std.HashSet Nat := {}
   for m in modNames do
     match env.getModuleIdx? m with
-    | some idx => indices := indices.union (importClosure env idx)
+    | some idx => indices := runtimeImports env idx.toNat indices
     | none => throwError "module {m} is not loaded"
   let names := indices.toList.filterMap fun i => env.header.moduleNames[i]?
   return (names.toArray.qsort Name.lt).toList
@@ -1250,18 +1267,19 @@ def parseKnown : List String → Option (List String × String)
 unsafe def main (args : List String) : IO UInt32 := do
   let parsed : Option (Mode × List String) :=
     match args with
-    | "--closure" :: dir :: "--imports" :: mods =>
+    | "--closure" :: dir :: "--imports" :: mods@(_ :: _) =>
       some (.closure dir true, mods)
-    | "--closure" :: dir :: mods => some (.closure dir false, mods)
+    | "--closure" :: dir :: mods@(m :: _) =>
+      if m == "--imports" then none else some (.closure dir false, mods)
     | "--only" :: out :: "--library" :: library :: rest =>
       (parseKnown rest).map fun (known, m) => (.only out library known, [m])
+    | "--closure" :: _ | "--only" :: _ => none
     | [modName, out] => some (.single out, [modName])
     | _ => none
   let some (mode, modNames) := parsed
-    | IO.eprintln "usage: LcnfExport MODULE OUTPUT\
-        \n       LcnfExport --closure DIR [--imports] MODULE...\
-        \n       LcnfExport --only OUTPUT --library DIR [--known DIR]... \
-        MODULE"
+    | IO.eprintln s!"LcnfExport: expected MODULE OUTPUT.lcnf, \
+        --closure DIR [--imports] MODULE [MODULE ...] or --only OUTPUT.lcnf \
+        --library DIR [--known DIR]... MODULE; got {" ".intercalate args}"
       return 1
   let modNames := modNames.map String.toName
   let imports := modNames.toArray.map fun m => { module := m : Import }
@@ -1272,8 +1290,8 @@ unsafe def main (args : List String) : IO UInt32 := do
       pure (some (← importModules (imports.push { module := `Lean }) {}
         (loadExts := true)))
     catch e =>
-      IO.eprintln s!"LcnfExport: cannot load \
-        {" ".intercalate (modNames.map toString)}: {e}"
+      IO.eprintln s!"LcnfExport: while importing \
+        {" ".intercalate (modNames.map toString)} for export: {e}"
       pure none
   let some env := env? | return 1
   let ctx : Core.Context :=
@@ -1291,8 +1309,13 @@ unsafe def main (args : List String) : IO UInt32 := do
         modNames.head!
     | .single out => do
       let _ ← LcnfExport.exportModule modNames.head! out
+  let stage :=
+    match mode with
+    | .closure dir _ => s!"while exporting into {dir}"
+    | .only out .. | .single out =>
+      s!"while exporting {modNames.head!} into {out}"
   match ← ((act.run' {}).run ctx { env }).toBaseIO with
   | .ok _ => return 0
   | .error e =>
-    IO.eprintln s!"LcnfExport: {← e.toMessageData.toString}"
+    IO.eprintln s!"LcnfExport: {stage}: {← e.toMessageData.toString}"
     return 1
