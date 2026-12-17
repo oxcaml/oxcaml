@@ -163,6 +163,10 @@ What is not supported at all (the elaborator, C code written against
   exits, without running the functions that an OxCaml host program gave to
   `at_exit`. Lean's C `exit` runs the functions given to `atexit` on the
   thread that calls it.
+- **SIGPIPE in an initialiser.** A program ignores SIGPIPE from the start
+  of its `main`, and from the first child that an `initialize` declaration
+  starts. An initialiser that writes to a closed pipe before either ends
+  the program with SIGPIPE; in Lean it gets an error that it can catch.
 - **File times** from `metadata` lose their nanoseconds below about a
   quarter of a microsecond, since they pass through a float.
 - **Backtraces.** The backtrace that a panic or `dbgStackTrace` prints
