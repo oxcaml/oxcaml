@@ -1610,12 +1610,12 @@ and spec_expression_desc =
       { path: Path.unapplied;
         lid: Longident.t loc;
         prim: Primitive.description;
-        locality: Mode.Locality.l option;
+        modes: prim_instance_modes;
         sort: Jkind.sort option;
         yielding: Mode.Yielding.l;
         ident: spec_ident;
       }
-        (** [locality], [sort] and [yielding] as in [Id_prim]. *)
+        (** [modes], [sort] and [yielding] as in [Id_prim]. *)
   | Stexp_constant of Spec.constant
   | Stexp_apply of
       { funct: spec_expression;
