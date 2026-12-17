@@ -153,6 +153,8 @@ module Task = struct
 end
 
 module Program = struct
+  (* Lean code recurses deeply, and each minor collection scans the whole stack,
+     so fewer of them help. *)
   let minor_heap_words = 8 * 1024 * 1024
 
   (* [Minor_heap_def] of the OxCaml runtime ([runtime/caml/config.h]). A link

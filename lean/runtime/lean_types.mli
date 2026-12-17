@@ -138,9 +138,9 @@ module Program : sig
       an uncaught [Stack_overflow] aborts and an uncaught [Out_of_memory] is an
       internal panic. And it sets the size of the minor heap to 8M words, unless
       the program has chosen a size: with [s=] in [OCAMLRUNPARAM] or
-      [CAMLRUNPARAM], with [-ocamlrunparam] at link time, or with [Gc.set]. Lean
-      code recurses deeply, and each minor collection scans the whole stack, so
-      fewer of them help. *)
+      [CAMLRUNPARAM], with [-ocamlrunparam] at link time, or with [Gc.set]. A
+      size chosen at link time or with [Gc.set] that is the OxCaml runtime's
+      default, 1M words, cannot be told from no choice, and is replaced. *)
   val start : unit -> unit
 
   (** [start] for an OxCaml program that calls Lean code and keeps its own
