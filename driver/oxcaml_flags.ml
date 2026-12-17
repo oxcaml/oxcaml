@@ -103,8 +103,11 @@ let lean_stub_missing_externs = ref false
 let lean_task_fibers = ref None         (* -[no-]lean-task-fibers *)
 let lean_executable = ref "lean"        (* -lean *)
 let lean_options = ref []               (* -leanopt, last first *)
-let lean_dir = ref "_lean"              (* -lean-dir *)
+let lean_dir = ref None                 (* -lean-dir, by default _lean *)
 let lean_root = ref None                (* -lean-root *)
+let lean_library = ref None             (* -lean-library *)
+let lean_make_library = ref None        (* -lean-make-library *)
+let lean_modules = ref []               (* -lean-modules *)
 
 let lean_required_units = ref []
 (* -module-entry-functions-section *)

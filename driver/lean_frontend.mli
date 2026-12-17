@@ -33,7 +33,9 @@
     interface and code are compiled as the unit [Foo]. The modules of Lean's
     libraries that it uses are compiled in the same way, when they have not been
     already, into the directory given by [-lean-dir], where an archive of them
-    is kept to link against. *)
+    is kept to link against. Or, with [-lean-library], they are taken from a
+    library made beforehand by [-lean-make-library], and nothing is written but
+    the outputs of the module, as a build system needs. *)
 
 val compile :
   interface:(source_file:string -> output_prefix:string -> unit) ->
@@ -46,7 +48,26 @@ val compile :
 (** [compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file]
     compiles the Lean source [file] and returns the name of the object file of
     its unit. [interface] and [implementation] compile one generated file;
-    [create_archive objects target] makes a library. *)
+    [create_archive objects target] makes a library. With [-lean-library], the
+    units of Lean's libraries come from that library, and the files made for the
+    module go beside its output and nowhere else. *)
+
+val make_library :
+  interface:(source_file:string -> output_prefix:string -> unit) ->
+  implementation:(source_file:string -> output_prefix:string -> unit) ->
+  create_archive:(string list -> string -> unit) ->
+  obj_ext:string ->
+  lib_ext:string ->
+  string ->
+  unit
+(** [make_library ... dir] makes the Lean library [dir] of [-lean-make-library]:
+    the units of the modules of [-lean-modules] and of all that they import, and
+    the archive of them. [dir] must not exist or be empty. The file [COMPLETE]
+    is written last; the library is not changed afterwards. *)
+
+val check_flags : inputs:string list -> unit
+(** Fails if options for Lean that cannot go together are given, or if
+    [-lean-make-library] is given with the files [inputs]. *)
 
 val check_link_flags : linking:bool -> unit
 (** Fails if an option that only applies when a program is linked was given and
@@ -63,4 +84,4 @@ val link_inputs :
     added unless they are given already: [unix], [lean_runtime] and the archive
     of the units made from Lean's libraries. If the last one is such a unit and
     its Lean module defines [main], a generated unit that runs it as the program
-    is compiled and added. *)
+    is compiled, in a temporary directory, and added. *)

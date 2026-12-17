@@ -924,6 +924,9 @@ let ocaml_ignored_parametrized_flags =
     "-leanopt";
     "-lean-dir";
     "-lean-root";
+    "-lean-library";
+    "-lean-make-library";
+    "-lean-modules";
     "-experimental-universe";
     "-cc";
     "-cclib";

@@ -387,6 +387,27 @@ let mk_lean_root f =
     "<dir>  The directory below which the path of a .lean file gives the name \
      of its module (default: the directory of the file)" )
 
+let mk_lean_library f =
+  ( "-lean-library",
+    Arg.String f,
+    "<dir>  Compile .lean files and link against the Lean library <dir>, made \
+     with -lean-make-library, instead of keeping what is made from Lean's \
+     libraries in the directory of -lean-dir; write nothing but the outputs of \
+     each module beside its output prefix" )
+
+let mk_lean_make_library f =
+  ( "-lean-make-library",
+    Arg.String f,
+    "<dir>  Make in <dir>, which must not exist or be empty, a Lean library of \
+     the modules of -lean-modules and of all that they import, for \
+     -lean-library; compile or link nothing else" )
+
+let mk_lean_modules f =
+  ( "-lean-modules",
+    Arg.String f,
+    "<m1>,<m2>,...  The Lean modules of the library that -lean-make-library \
+     makes (with those that they import)" )
+
 let mk_module_entry_functions_section f =
   if Config.function_sections then
     ( "-module-entry-functions-section",
@@ -1650,6 +1671,9 @@ module type Oxcaml_options = sig
   val leanopt : string -> unit
   val lean_dir : string -> unit
   val lean_root : string -> unit
+  val lean_library : string -> unit
+  val lean_make_library : string -> unit
+  val lean_modules : string -> unit
   val module_entry_functions_section : unit -> unit
   val dasm_comments : unit -> unit
   val dno_asm_comments : unit -> unit
@@ -1887,6 +1911,9 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_leanopt F.leanopt;
       mk_lean_dir F.lean_dir;
       mk_lean_root F.lean_root;
+      mk_lean_library F.lean_library;
+      mk_lean_make_library F.lean_make_library;
+      mk_lean_modules F.lean_modules;
       mk_module_entry_functions_section F.module_entry_functions_section;
       mk_dasm_comments F.dasm_comments;
       mk_dno_asm_comments F.dno_asm_comments;
@@ -2296,8 +2323,17 @@ module Oxcaml_options_impl = struct
   let leanopt option =
     Oxcaml_flags.lean_options := option :: !Oxcaml_flags.lean_options
 
-  let lean_dir dir = Oxcaml_flags.lean_dir := dir
+  let lean_dir dir = Oxcaml_flags.lean_dir := Some dir
   let lean_root dir = Oxcaml_flags.lean_root := Some dir
+  let lean_library dir = Oxcaml_flags.lean_library := Some dir
+  let lean_make_library dir = Oxcaml_flags.lean_make_library := Some dir
+
+  let lean_modules modules =
+    Oxcaml_flags.lean_modules :=
+      !Oxcaml_flags.lean_modules
+      @ List.filter
+          (fun m -> not (String.equal m ""))
+          (String.split_on_char ',' modules)
 
   let reorder_blocks_random seed =
     Oxcaml_flags.reorder_blocks_random := Some seed

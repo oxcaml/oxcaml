@@ -49,11 +49,17 @@ the order they appear in the output. So is a file that says how a program
 runs the module's [main] (see [entryPoint] there), or that it has none.
 
 Usage: lean --run LcnfExport.lean MODULE OUTPUT.lcnf
-       lean --run LcnfExport.lean --closure DIR MODULE...
+       lean --run LcnfExport.lean --closure DIR [--imports] MODULE...
+       lean --run LcnfExport.lean --only OUTPUT.lcnf --library DIR
+         [--known DIR]... MODULE
 (with LEAN_PATH giving the directories of MODULE.olean and
 LcnfInterface.olean; the first form also writes OUTPUT.mli and OUTPUT.main;
 the second writes UNIT.lcnf, UNIT.mli, UNIT.main and UNIT.deps for each
-module needed, and DIR/ORDER)
+module needed, and DIR/ORDER, and with --imports the modules needed include
+all those that the named modules import, directly or not; the third writes
+OUTPUT.mli, OUTPUT.main and OUTPUT.deps for MODULE only, and fails unless
+every module that MODULE needs has its UNIT.deps in the library or in one of
+the known directories)
 -/
 import LcnfInterface
 import Lean
@@ -1131,16 +1137,78 @@ partial def exportClosure (dir : System.FilePath) (roots : List Name) :
   let ((), state) ← (roots.forM visit).run {}
   return state.order
 
+/-- The given modules and all those that they import, directly or not, in
+the order of their names. -/
+def withImports (modNames : List Name) : CoreM (List Name) := do
+  let env ← getEnv
+  let mut indices : Std.HashSet Nat := {}
+  for m in modNames do
+    match env.getModuleIdx? m with
+    | some idx => indices := indices.union (importClosure env idx)
+    | none => throwError "module {m} is not loaded"
+  let names := indices.toList.filterMap fun i => env.header.moduleNames[i]?
+  return (names.toArray.qsort Name.lt).toList
+
+/-- Exports one module into [out], with [UNIT.deps] beside it, whatever is
+already on disk; every other module that it needs must have been exported,
+which its [UNIT.deps] in [library] or in one of [known] shows. -/
+def exportOnly (out library : System.FilePath) (known : List System.FilePath)
+    (m : Name) : ExportM Unit := do
+  checkUnitName m
+  let used ← exportModule m out
+  for d in used do
+    if d.isAnonymous then continue
+    let unit := unitName d
+    let found ← (library :: known).anyM fun dir =>
+      (dir / s!"{unit}.deps").pathExists
+    if found then continue
+    let olean ← try some <$> findOLean d catch _ => pure none
+    let isUsers := olean.any fun olean =>
+      known.any fun dir => olean.toString.startsWith s!"{dir}/"
+    if isUsers then
+      throwError "module {m} needs the module {d}, which was compiled by \
+        Lean ({olean.getD ""}) but not by ocamlopt -c: compile it with \
+        ocamlopt -c -lean-library {library} first."
+    else
+      throwError "module {m} needs the module {d}, which is not in the Lean \
+        library {library} ({unit}.deps is not there) nor compiled by \
+        ocamlopt in a directory given with -I. If it is a module of Lean's \
+        libraries, make a library that has it, with -lean-make-library and \
+        -lean-modules naming it or a module that imports it; if it is a \
+        module of yours, compile it first and name its directory with -I."
+  IO.FS.writeFile (out.withExtension "deps")
+    ("\n".intercalate (used.map toString).toList ++ "\n")
+
 end LcnfExport
 
+/-- What to export, and where: see the usage at the top. -/
+inductive Mode where
+  | single (out : String)
+  | closure (dir : String) (imports : Bool)
+  | only (out library : String) (known : List String)
+
+/-- The [--known DIR] options, then the module. -/
+def parseKnown : List String → Option (List String × String)
+  | "--known" :: dir :: rest =>
+    (parseKnown rest).map fun (known, m) => (dir :: known, m)
+  | [m] => some ([], m)
+  | _ => none
+
 unsafe def main (args : List String) : IO UInt32 := do
-  let (closure, modNames, out) ←
+  let parsed : Option (Mode × List String) :=
     match args with
-    | "--closure" :: dir :: mods => pure (true, mods, dir)
-    | [modName, out] => pure (false, [modName], out)
-    | _ =>
-      IO.eprintln "usage: LcnfExport MODULE OUTPUT\
-        \n       LcnfExport --closure DIR MODULE..."
+    | "--closure" :: dir :: "--imports" :: mods =>
+      some (.closure dir true, mods)
+    | "--closure" :: dir :: mods => some (.closure dir false, mods)
+    | "--only" :: out :: "--library" :: library :: rest =>
+      (parseKnown rest).map fun (known, m) => (.only out library known, [m])
+    | [modName, out] => some (.single out, [modName])
+    | _ => none
+  let some (mode, modNames) := parsed
+    | IO.eprintln "usage: LcnfExport MODULE OUTPUT\
+        \n       LcnfExport --closure DIR [--imports] MODULE...\
+        \n       LcnfExport --only OUTPUT --library DIR [--known DIR]... \
+        MODULE"
       return 1
   let modNames := modNames.map String.toName
   let imports := modNames.toArray.map fun m => { module := m : Import }
@@ -1158,11 +1226,17 @@ unsafe def main (args : List String) : IO UInt32 := do
   let ctx : Core.Context :=
     { fileName := "<lcnf-export>", fileMap := default, maxHeartbeats := 0 }
   let act : LcnfExport.ExportM Unit :=
-    if closure then do
-      let order ← LcnfExport.exportClosure out modNames
-      IO.FS.writeFile (System.FilePath.mk out / "ORDER")
+    match mode with
+    | .closure dir imports => do
+      let roots ←
+        if imports then LcnfExport.withImports modNames else pure modNames
+      let order ← LcnfExport.exportClosure dir roots
+      IO.FS.writeFile (System.FilePath.mk dir / "ORDER")
         ("\n".intercalate order.toList ++ "\n")
-    else do
+    | .only out library known =>
+      LcnfExport.exportOnly out library (known.map System.FilePath.mk)
+        modNames.head!
+    | .single out => do
       let _ ← LcnfExport.exportModule modNames.head! out
   match ← ((act.run' {}).run ctx { env }).toBaseIO with
   | .ok _ => return 0

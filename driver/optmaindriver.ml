@@ -59,7 +59,10 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
       ["-depend", Arg.Unit Makedepend.main_from_option,
        "<options> Compute dependencies \
         (use 'ocamlopt -depend -help' for details)"];
-    Compenv.parse_arguments (ref argv) Compenv.anonymous "ocamlopt";
+    let inputs = ref [] in
+    Compenv.parse_arguments (ref argv)
+      (fun name -> inputs := name :: !inputs; Compenv.anonymous name)
+      "ocamlopt";
     Location.read_clflags_from_env ();
     (* Set platform-appropriate DWARF fission default when oxcaml-dwarf is
        enabled *)
@@ -118,6 +121,19 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
       Some
         (Lean_frontend.compile ~create_archive:Compiler.create_archive
            ~obj_ext:Compiler.ext_flambda_obj ~lib_ext:Compiler.ext_flambda_lib);
+    Lean_frontend.check_flags ~inputs:(List.rev !inputs);
+    begin match !Oxcaml_flags.lean_make_library with
+    | None -> ()
+    | Some dir ->
+      Lean_frontend.make_library ~interface:Compiler.interface
+        ~implementation:(fun ~source_file ~output_prefix ->
+          Compiler.implementation ~start_from:Clflags.Compiler_pass.Parsing
+            ~source_file ~output_prefix ~keep_symbol_tables:true)
+        ~create_archive:Compiler.create_archive
+        ~obj_ext:Compiler.ext_flambda_obj ~lib_ext:Compiler.ext_flambda_lib
+        dir;
+      raise (Compenv.Exit_with_status 0)
+    end;
     begin try
       Compenv.process_deferred_actions
         (ppf,

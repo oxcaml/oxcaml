@@ -98,6 +98,9 @@ module type Oxcaml_options = sig
   val leanopt : string -> unit
   val lean_dir : string -> unit
   val lean_root : string -> unit
+  val lean_library : string -> unit
+  val lean_make_library : string -> unit
+  val lean_modules : string -> unit
   val module_entry_functions_section : unit -> unit
   val dasm_comments : unit -> unit
   val dno_asm_comments : unit -> unit

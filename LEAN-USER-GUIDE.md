@@ -148,6 +148,9 @@ imported modules first, as for OxCaml files.
 | `-lean-root <dir>` | the directory that module names are relative to |
 | `-lean-stub-missing-externs` | fail at run time, not when compiling |
 | `-no-lean-task-fibers` | do not run tasks in fibers (link time only) |
+| `-lean-library <dir>` | use a library made beforehand, not `-lean-dir` |
+| `-lean-make-library <dir>` | make such a library, and nothing else |
+| `-lean-modules <m1>,<m2>,...` | the modules of the library |
 
 With `-lean-root . Render/Vec3.lean` is the module `Render.Vec3`; the
 default root is the directory of the file. With
@@ -166,6 +169,87 @@ command line says: floating-point operations are not fused
 passes `-cfg-block-layout`, `-cfg-merge-blocks`, `-cfg-copy-propagation`,
 `-cfg-value-propagation-float`, `-cfg-value-propagation-flow` and
 `-align-loops` are on. `-O3` is recommended.
+
+## Compiling under a build system
+
+The Lean directory is a cache: what one command writes there depends on
+what earlier commands left. A build system such as Dune, where each action
+declares the files it reads and writes, cannot use it. With `-lean-library`
+the modules of Lean's libraries come instead from a library made once, and
+each command writes only files that follow from its command line. Below,
+`P` is the output prefix of a Lean file (as for an `.ml` file), `O` the
+directory of `P`, `U` the unit and `A/B` the path of the module `A.B`.
+
+**Make a library, once.**
+
+```
+ocamlopt -O3 -lean-make-library lean_lib -lean-modules Init
+```
+
+This writes the directory `lean_lib`, which must not exist or be empty, and
+nothing else. It gets, for each module named and each module that they
+import, directly or not, `U.lcnf`, `U.mli`, `U.main`, `U.deps`, `U.cmi`,
+`U.cmx` and `U.o`; the archive `lean_lib.cmxa` and `lean_lib.a`;
+`LcnfInterface.olean`, `VERSION`, `ORDER`, `LIBRARY` and
+`MADE-BY-OCAMLOPT`; and last `COMPLETE`. The units are compiled with the
+options given (`-O3`, `-g`, ...). A library is never changed afterwards: if
+the command fails, remove the directory before running it again. A module
+whose imports are all in the library can only use modules of the library,
+so `-lean-modules Init` gives a library for every Lean file that imports
+nothing explicitly. The units are compiled one after another: for `Init`
+(687 units) at `-O3` this took 24 minutes on a Linux x86-64 machine.
+
+**Compile a module against it.**
+
+```
+ocamlopt -O3 -c -lean-library lean_lib [-I dir]... [-lean-root R] \
+  [-o P.cmx] Foo.lean
+```
+
+This writes exactly `O/A/B.olean`, `P.lcnf`, `P.mli`, `P.deps`, `P.user`,
+`P.cmi`, `P.cmx` and `P.o`, all eight on every success; anything else goes
+to a temporary directory that is removed. The base name of `P` must be `U`.
+It reads `Foo.lean`, the library, and, for each module of the user that
+`Foo` imports, directly or not, the same eight files, found in `O` or in
+the directories of `-I`. If `Foo` needs a module that is in neither, the
+command fails and names it. Commands for different modules can run at the
+same time.
+
+**Link.**
+
+```
+ocamlopt -lean-library lean_lib [-I dir]... Foo.cmx main.cmx -o prog
+```
+
+This writes `prog` only; the entry point that runs a Lean `main` is compiled
+in a temporary directory. A `.cmx` is a unit made from Lean if `P.user` is
+beside it; that file holds the digests of `P.cmx` and `P.o`, and the link
+fails if they are not those of the files given.
+`ocamlopt -lean-library lean_lib Foo.lean main.ml -o prog` compiles and
+links in one command.
+
+A Dune project could write (with `(using directory-targets 0.1)` in its
+`dune-project`):
+
+```
+(rule
+ (targets (dir lean_lib))
+ (action (run %{ocamlopt} -O3 -lean-make-library lean_lib -lean-modules Init)))
+
+(rule
+ (targets Foo.olean Foo.lcnf Foo.mli Foo.deps Foo.user
+          Foo.cmi Foo.cmx Foo.o)
+ (deps Foo.lean lean_lib)
+ (action (run %{ocamlopt} -O3 -c -lean-library lean_lib Foo.lean)))
+
+(rule
+ (targets prog)
+ (deps Foo.cmx Foo.o Foo.user main.cmx main.o lean_lib)
+ (action
+  (run %{ocamlopt} -lean-library lean_lib Foo.cmx main.cmx -o prog)))
+```
+
+A module that imports `Foo` lists Foo's eight files among its `deps`.
 
 ## What works
 
@@ -222,9 +306,12 @@ deeply recursive programs are 2 to 5 times slower, some much more.
 - **Interfaces are approximate**: types that OxCaml cannot express are
   abstract or `Obj.t`, and nothing checks that OxCaml code respects Lean
   invariants (a `Fin n` is just a number).
-- **Build integration is minimal**: no Dune or Lake support; `_lean` must be
-  removed when the Lean toolchain or the compiler changes (the driver says
-  so); a prebuilt Lean library is not shipped.
+- **Build integration is basic**: a build system can use `-lean-library`
+  (see "Compiling under a build system"), but there is no Dune or Lake
+  support that writes the rules, a library is compiled by one process, one
+  unit after another, and a prebuilt Lean library is not shipped. `_lean`
+  must be removed when the Lean toolchain or the compiler changes (the
+  driver says so).
 - **Native code only.**
 - Lean's internal compiler interfaces are not stable; the exporter is tied
   to one Lean version.
