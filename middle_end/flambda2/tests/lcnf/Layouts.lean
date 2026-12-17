@@ -226,7 +226,7 @@ inductive Verdict where
 
 inductive Colour where
   | red | green | blue
-  deriving Repr
+  deriving Repr, DecidableEq
 
 inductive Mixed where
   | none
@@ -236,6 +236,37 @@ inductive Mixed where
 
 @[noinline] def indices (c : Colour) (v : Verdict) (m : Mixed) : List Nat :=
   [c.ctorIdx, v.ctorIdx, m.ctorIdx]
+
+/-! The constructor index of a value whose type the code no longer gives.
+Lean types as it types anything the field of a structure whose type is one of
+the parameters of the structure, where it makes the match on the structure
+itself, and the result of a function whose type parameters it has dropped
+from the call. -/
+
+/-- A field of a pair, in the copy of [List.filter] that Lean makes for the
+function that reads it. -/
+@[noinline] def countBlue (xs : List (Nat × Colour)) : Nat :=
+  (xs.filter fun x => decide (x.2 = .blue)).length
+
+@[noinline] def pairIndices (xs : List (Nat × (Mixed × Colour))) : List Nat :=
+  xs.map fun x => x.2.1.ctorIdx * 10 + x.2.2.ctorIdx
+
+structure Tagged (α β : Type) where
+  label : String
+  value : α
+  other : β
+
+@[noinline] def taggedIndices (xs : Array (Tagged Mixed Colour)) : List Nat :=
+  xs.toList.map fun t => t.value.ctorIdx * 10 + t.other.ctorIdx
+
+@[noinline] def lastOr {α : Type} (xs : List α) (fallback : α) : α :=
+  xs.getLastD fallback
+
+/-- The results of a function of Lean's library and of one of this module. -/
+@[noinline] def resultIndices (xs : List Mixed) (ys : Array Colour) :
+    List Nat :=
+  [(xs.getD 1 .none).ctorIdx, (lastOr xs .some).ctorIdx,
+   (ys.getD 0 .green).ctorIdx, if ys.getD 1 .red = .blue then 1 else 0]
 
 /-- Values that are types or propositions, which Lean erases. -/
 def IsSmall : Nat → Prop := fun n => n < 10
@@ -298,6 +329,11 @@ def results : List String :=
    toString (indices .blue .unknown (.two 1 2)),
    toString (indices .green (.because rfl) (.one 4)),
    toString (indices .green .no .some),
+   toString (countBlue [(1, .red), (2, .blue), (3, .green), (4, .blue)]),
+   toString (pairIndices [(1, (.two 1 2, .blue)), (2, (.some, .red))]),
+   toString (taggedIndices #[⟨"a", .one 1, .green⟩, ⟨"b", .none, .blue⟩]),
+   toString (resultIndices [.none, .two 1 2, .one 3] #[.red, .blue]),
+   toString (resultIndices [] #[]),
    l.label, toString (l.test 4), toString (l.test 5),
    describe IsSmall [1, 20] toString, describe l.property [] toString,
    toString (sumWithState [1, 2, 3, 2 ^ 64]), toString (sumWithState []),

@@ -364,35 +364,126 @@ def ctorIdxType? (types : Std.HashMap FVarId Expr) :
     | _ => none
   | _ => none
 
-/-- The types of the fields of [ctorName] in [ty], those that depend on other
-fields excepted. -/
-partial def fieldTypes (env : Environment) (ty : Expr) (ctorName : Name) :
-    Array (Option Expr) :=
-  match env.find? ctorName with
-  | some (.ctorInfo info) =>
-    let args := ty.getAppArgs
-    -- A field type that has loose variables refers to an earlier field.
-    let rec fields (t : Expr) (acc : Array (Option Expr)) :=
-      match t with
-      | .forallE _ d b _ =>
-        fields b (acc.push (if d.hasLooseBVars then none else some d))
-      | _ => acc
-    let rec params (t : Expr) (i : Nat) :=
-      match t, args[i]? with
-      | .forallE _ _ b _, some a =>
-        if i < info.numParams then params (b.instantiate1 a) (i + 1)
-        else fields t #[]
-      | t, _ => if i == info.numParams then fields t #[] else #[]
-    params info.type 0
-  | _ => #[]
+/-- Whether a type that has been recovered says more than [lcAny] does to
+what goes by the types of variables: it is an inductive type, applied or
+not. -/
+def isInductiveType (env : Environment) (type : Expr) : Bool :=
+  match type.getAppFn with
+  | .const typeName _ => (env.find? typeName matches some (.inductInfo _))
+  | _ => false
 
-/-- [type], or, if erased, the type of field [i] of [ctorName] in [ty]. -/
-def refineType (env : Environment) (type : Expr) (ty? : Option Expr)
-    (ctorName : Name) (i : Nat) : Expr :=
-  match type.getAppFn, ty? with
-  | .const ``lcAny _, some ty =>
-    ((fieldTypes env ty ctorName)[i]?.join).getD type
-  | _, _ => type
+/-- The types of the fields of a constructor in a value of type [type]: those
+that the type of the constructor gives them, with the parameters of [type] in
+place of its own. Nothing if [type] is not the type of the constructor applied
+to its parameters. -/
+def fieldTypes? (ctorName : Name) (type : Expr) :
+    CoreM (Option (Array Expr)) := do
+  let some (.ctorInfo info) := (← getEnv).find? ctorName | return none
+  let args := type.getAppArgs
+  if !type.getAppFn.isConstOf info.induct || args.size < info.numParams then
+    return none
+  let mut ctorType := info.type
+  for i in [0:info.numParams] do
+    let .forallE _ _ body _ := ctorType | return none
+    ctorType := body.instantiate1 args[i]!
+  let mut fields := #[]
+  for _ in [0:info.numFields] do
+    let .forallE _ fieldType body _ := ctorType | return none
+    fields := fields.push fieldType
+    -- A later field may depend on this one, whose value is not known.
+    ctorType := body.instantiate1 anyExpr
+  return some fields
+
+/-- [types] with the fields [ps] of the alternative for a constructor in a
+match on [discr]. Where Lean makes the match itself, for a projection, it gives
+the type [lcAny] to every field whose type mentions a parameter of the
+inductive type: the second component of a [Nat × Paint] is one. Such a field
+gets the type that the constructor gives it at the type of [discr], if that is
+an inductive type, so that what the code computes from the field knows what it
+is (see [ctorIdxType?]). -/
+def addFields (types : Std.HashMap FVarId Expr) (discr : FVarId)
+    (ctorName : Name) (ps : Array (Param .pure)) :
+    CoreM (Std.HashMap FVarId Expr) := do
+  let declared :=
+    ps.foldl (init := types) fun types p => types.insert p.fvarId p.type
+  if !ps.any (·.type.isAny) then return declared
+  let some discrType := types[discr]? | return declared
+  let some fields ← fieldTypes? ctorName discrType | return declared
+  if fields.size != ps.size then return declared
+  let env ← getEnv
+  let mut out := declared
+  for p in ps, field in fields do
+    if p.type.isAny && isInductiveType env field then
+      out := out.insert p.fvarId field
+  return out
+
+/-- What the variables of [pattern] stand for if it is the type [actual], added
+to [found]: the two are compared where both apply the same type to as many
+arguments. A variable keeps what was found for it first, and nothing is found
+in a type that is not known. -/
+partial def matchType (pattern actual : Expr)
+    (found : Std.HashMap FVarId Expr) : Std.HashMap FVarId Expr :=
+  let pattern := pattern.consumeMData
+  let actual := actual.consumeMData
+  match pattern with
+  | .fvar x =>
+    if actual.isAny || actual.isErased || found.contains x then found
+    else found.insert x actual
+  | _ =>
+    match pattern.getAppFn, actual.getAppFn with
+    | .const f _, .const g _ =>
+      let ps := pattern.getAppArgs
+      let as := actual.getAppArgs
+      if f != g || ps.size != as.size then found
+      else (ps.zip as).foldl (fun found (p, a) => matchType p a found) found
+    | _, _ => found
+
+/-- The function that [f] is the version of without the parameters that are
+not used, if it is one ([f._redArg], which Lean calls in place of [f]), and for
+each argument of that version the parameter of the function that it is for;
+or [f], with its parameters in order. -/
+def calledFunction (f : Name) (arity : Nat) : CoreM (Name × Array Nat) := do
+  let whole := (f, Array.range arity)
+  let .str g "_redArg" := f | return whole
+  let some wrapper ← getMonoDecl? g | return whole
+  let .code (.let call _) := wrapper.value | return whole
+  let .const f' _ args := call.value | return whole
+  if f' != f || args.size != arity then return whole
+  let mut positions := #[]
+  for arg in args do
+    let .fvar x := arg | return whole
+    let some i := wrapper.params.findIdx? (·.fvarId == x) | return whole
+    positions := positions.push i
+  return (g, positions)
+
+/-- The type of the result of a call of [f] whose arguments have the types
+that [types] gives, where the code only says [lcAny]: Lean says so for the
+result of a function whose type depends on its type parameters once it has
+dropped them from the call, as it does in [List.head!._redArg]. The type is
+then what the function was declared to return, with what the types of the
+arguments say about its type parameters; nothing if that leaves any of them
+unknown. -/
+def callResultType? (types : Std.HashMap FVarId Expr) (f : Name)
+    (args : Array (Arg .pure)) : CoreM (Option Expr) := do
+  let (g, positions) ← calledFunction f args.size
+  let some decl ← getDeclAt? g .base | return none
+  let mut found : Std.HashMap FVarId Expr := {}
+  for arg in args, i in positions do
+    let .fvar x := arg | continue
+    let some param := decl.params[i]? | return none
+    let some type := types[x]? | continue
+    found := matchType param.type type found
+  -- The type of a declaration is that of the function: its result comes
+  -- after its parameters.
+  let mut result := decl.type
+  for param in decl.params do
+    let .forallE _ _ body _ := result | return none
+    result := body.instantiate1 (.fvar param.fvarId)
+  result := result.headBeta.replace fun e =>
+    match e with
+    | .fvar x => found[x]?
+    | _ => none
+  return if result.hasFVar then none else some result
 
 /-- Records what the mono code says that the lowered code no longer does.
 [types] has the types of the variables in scope and [known] those whose
@@ -409,22 +500,20 @@ partial def collect (types : Std.HashMap FVarId Expr)
     if let some typeName := ctorIdxType? types d.value then
       modify fun s =>
         { s with ctorIdxTypes := s.ctorIdxTypes.insert d.fvarId typeName }
-    -- The type of a projection from a value of known type is known.
-    let type ←
-      match d.value with
-      | .proj typeName i s => do
-        let env ← getEnv
-        pure <| match env.find? typeName with
-          | some (.inductInfo { ctors := [c], .. }) =>
-            refineType env d.type types[s]? c i
-          | _ => d.type
-      | _ => pure d.type
     let known ←
       match knownValue known (← get).knownConsts d.value with
       | some v =>
         modify fun s => { s with known := s.known.insert d.fvarId v }
         pure (known.insert d.fvarId v)
       | none => pure known
+    let type ←
+      match d.type.isAny, d.value with
+      | true, .const f _ args =>
+        match ← callResultType? types f args with
+        | some type =>
+          pure (if isInductiveType (← getEnv) type then type else d.type)
+        | none => pure d.type
+      | _, _ => pure d.type
     collect (types.insert d.fvarId type) known k
   | .jp d k | .fun d k _ =>
     discard <| collect (addParams d.params) known d.value
@@ -435,18 +524,12 @@ partial def collect (types : Std.HashMap FVarId Expr)
     for a in cs.alts do
       match a with
       | .alt ctorName ps k _ =>
-        -- Fields that the mono code types as [lcAny] have the types that
-        -- the discriminant's type gives them.
-        let env ← getEnv
-        let ps := ps.mapIdx fun i p =>
-          { p with
-            type := refineType env p.type types[cs.discr]? ctorName i }
         let known :=
           if ctorName == ``Bool.true then known.insert cs.discr (.bool true)
           else if ctorName == ``Bool.false then
             known.insert cs.discr (.bool false)
           else known
-        discard <| collect (addParams ps) known k
+        discard <| collect (← addFields types cs.discr ctorName ps) known k
       | .default k | .ctorAlt _ k _ => discard <| collect types known k
     return none
   | .return x => return known[x]?
