@@ -1249,6 +1249,10 @@ let[@inline] lean_string_propagate_mark (_ : string) (s : string) = s
 
 (* A [String.Slice] or a [Substring.Raw]: a string and two positions. *)
 
+type slice = Obj.t
+
+type substring = Obj.t
+
 let[@inline] slice_string sl : string = Obj.obj (Obj.field (Obj.repr sl) 0)
 
 let[@inline] slice_start sl : nat = Obj.obj (Obj.field (Obj.repr sl) 1)
@@ -1776,8 +1780,7 @@ let[@inline] lean_thunk_get_own (t : 'a Lean_thunk.t) = Lean_thunk.force t
 
 (* Names *)
 
-let lean_name_eq (a : 'a) (b : 'b) =
-  of_bool (Lean_expr.name_eq (Obj.magic a) (Obj.magic b))
+let lean_name_eq a b = of_bool (Lean_expr.name_eq a b)
 
 (* Levels and expressions: see [lean_expr.ml]. *)
 

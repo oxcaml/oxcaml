@@ -690,12 +690,12 @@ let check_release () =
    inverted or too big for a word. The expected results are those of Lean's
    definitions in [Init/Data/String/Substring.lean]. *)
 
-let sub s start stop : Obj.t = Obj.repr (s, start, stop)
+let sub s start stop : R.substring = Obj.obj (Obj.repr (s, start, stop))
 
 let position (n : Obj.t) = R.lean_nat_big_to_decimal n
 
 let show ss =
-  let s, start, stop = (Obj.obj ss : string * Obj.t * Obj.t) in
+  let s, start, stop = (Obj.obj (Obj.repr ss) : string * Obj.t * Obj.t) in
   Printf.sprintf "%S[%s,%s]" s (position start) (position stop)
 
 let expect what actual expected =

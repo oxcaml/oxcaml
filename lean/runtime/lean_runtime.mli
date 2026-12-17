@@ -58,6 +58,12 @@ type nat = Obj.t
 
 type lean_int = Obj.t
 
+(** A Lean [String.Slice]. *)
+type slice
+
+(** A Lean [Substring.Raw]. *)
+type substring
+
 val lean_nat_add : nat -> nat -> nat
 
 val lean_nat_succ : nat -> nat
@@ -106,7 +112,7 @@ val lean_nat_big_to_decimal : nat -> string
 
 val oxcaml_cstr_to_nat : string -> nat
 
-val lean_string_slice_to_nat : Obj.t -> nat option
+val lean_string_slice_to_nat : slice -> nat option
 
 val lean_system_platform_nbits : unit -> nat
 
@@ -1073,7 +1079,7 @@ val lean_string_mark_linear : string -> string
 
 val lean_string_propagate_mark : string -> string -> string
 
-val lean_slice_hash : 'a -> int64_u
+val lean_slice_hash : slice -> int64_u
 
 val lean_string_any : string -> (int -> bool) -> int#
 
@@ -1109,25 +1115,25 @@ val lean_string_pos_min : nat -> nat -> nat
 
 val lean_string_pos_sub : nat -> nat -> nat
 
-val lean_substring_tostring : 'a -> string
+val lean_substring_tostring : substring -> string
 
-val lean_substring_isempty : 'a -> int#
+val lean_substring_isempty : substring -> int#
 
-val lean_substring_get : 'a -> nat -> int#
+val lean_substring_get : substring -> nat -> int#
 
-val lean_substring_front : 'a -> int#
+val lean_substring_front : substring -> int#
 
-val lean_substring_prev : 'a -> nat -> nat
+val lean_substring_prev : substring -> nat -> nat
 
-val lean_substring_drop : 'a -> nat -> Obj.t
+val lean_substring_drop : substring -> nat -> substring
 
-val lean_substring_extract : 'a -> nat -> nat -> Obj.t
+val lean_substring_extract : substring -> nat -> nat -> substring
 
-val lean_substring_takewhile : 'a -> (int -> bool) -> Obj.t
+val lean_substring_takewhile : substring -> (int -> bool) -> substring
 
-val lean_substring_all : 'a -> (int -> bool) -> int#
+val lean_substring_all : substring -> (int -> bool) -> int#
 
-val lean_substring_beq : 'a -> 'b -> int#
+val lean_substring_beq : substring -> substring -> int#
 
 val lean_array_get_size : 'a lean_array -> nat
 
@@ -1273,7 +1279,7 @@ val lean_thunk_pure : 'a -> 'a Lean_thunk.t
 
 val lean_thunk_get_own : 'a Lean_thunk.t -> 'a
 
-val lean_name_eq : 'a -> 'b -> int#
+val lean_name_eq : Lean_expr.name -> Lean_expr.name -> int#
 
 val lean_level_mk_data : int64_u -> nat -> int# -> int# -> int64_u
 
