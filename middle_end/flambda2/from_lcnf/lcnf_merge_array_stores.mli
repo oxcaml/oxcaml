@@ -26,20 +26,11 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Merges two stores at one index of an array into one.
+(** Leaves out a store into an array whose result is used only as the array of a
+    second store at the same index, by the same function: the second store is
+    made into the array that the first was given instead. Both are unchecked
+    stores, and the first is only left out after an unchecked read of the same
+    array at the same index.
 
-    Lean's library takes an element out of an array before it computes the one
-    to put back, as [Array.modify] does, by storing a placeholder in its place:
-    with reference counts the element can then be updated in place. Here that is
-    one more update of the array for nothing. So where an array made by storing
-    at an index is only ever used to store at that index again, the first store
-    is left out and the second is made in the array that the first was given.
-    Nothing else could have seen the array in between.
-
-    The unchecked stores of the runtime stop the program if the index is out of
-    bounds. So that the program stops no later than it did, the first store is
-    only left out after an unchecked read of the same array at the same index:
-    the index is then known to be in bounds. *)
-
-(** The program with such stores merged in the code of its declarations. *)
+    Each variable must be bound only once in a declaration. *)
 val run : Lcnf.t -> Lcnf.t

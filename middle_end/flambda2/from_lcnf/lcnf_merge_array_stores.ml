@@ -26,7 +26,22 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
+(* Lean's library takes an element out of an array before it computes the one to
+   put back, as [Array.modify] does, by storing a placeholder in its place. An
+   update of an array copies a path of its tree, so that store costs one copy
+   for nothing: [set (set a i x) i y] is [set a i y] when the array in between
+   is used for nothing else, since a store at an index does not change the size
+   of the array or the other elements.
+
+   The unchecked stores of the runtime stop the program if the index is out of
+   bounds. The first store is only left out after an unchecked read of the same
+   array at the same index, which would have stopped the program first: the
+   index is then in bounds and neither store stops it. Without the read, the
+   program would stop later than it did, or not at all if the second store is
+   not reached. *)
+
 module L = Lcnf
+module Int = Numbers.Int
 
 type array_index =
   | Nat_index
@@ -44,50 +59,8 @@ let array_access_of_extern c_name =
   | "lean_array_uset" -> Some (Store Usize_index)
   | _ -> None
 
-let same_index (a : array_index) (b : array_index) =
-  match a, b with
-  | Nat_index, Nat_index | Usize_index, Usize_index -> true
-  | (Nat_index | Usize_index), _ -> false
-
 let var_of_arg (arg : L.arg) =
   match arg with Var var -> Some var | Erased_arg -> None
-
-let arg_uses var arg =
-  match var_of_arg arg with Some v when v = var -> 1 | Some _ | None -> 0
-
-let args_uses var args =
-  List.fold_left (fun uses arg -> uses + arg_uses var arg) 0 args
-
-let var_uses var v = if v = var then 1 else 0
-
-let value_uses var (value : L.value) =
-  match value with
-  | Lit _ | Erased_value | Unsupported_value _ -> 0
-  | Ap (closure, args) -> var_uses var closure + args_uses var args
-  | Mk (_, args) | Plain_object (_, args) | Fap (_, args) | Pap (_, args) ->
-    args_uses var args
-  | Oproj (_, v, _)
-  | Uproj (_, v, _)
-  | Sproj (_, v, _)
-  | Box (_, v)
-  | Unbox v
-  | Ctor_index (_, v) ->
-    var_uses var v
-
-let rec code_uses var (c : L.code) =
-  match c with
-  | Let (_, value, k) -> value_uses var value + code_uses var k
-  | Jp (_, _, handler, k) -> code_uses var handler + code_uses var k
-  | Jmp (_, args) -> args_uses var args
-  | Cases (v, _, alts) ->
-    List.fold_left
-      (fun uses (alt : L.alt) ->
-        match alt with Alt (_, k) | Default k -> uses + code_uses var k)
-      (var_uses var v) alts
-  | Ret v -> var_uses var v
-  | Uset (block, _, v, k) | Sset (block, _, v, k) ->
-    var_uses var block + var_uses var v + code_uses var k
-  | Unreach | Unsupported _ -> 0
 
 type array_operation =
   { name : string;
@@ -113,92 +86,142 @@ let array_operation ~access (value : L.value) =
   | Sproj _ | Pap _ | Box _ | Unbox _ | Ctor_index _ | Unsupported_value _ ->
     None
 
-(** [c] with its store by [first.name] at [first.index] into [stored] made in
-    [first.array] instead, if it has one. *)
-let rec store_into ~access ~(first : array_operation) ~stored (c : L.code) :
-    L.code option =
-  let store_into = store_into ~access ~first ~stored in
+(** What is known of the variables of the code of a declaration: how many times
+    each is used, and, for one that is the array of a store, the variable bound
+    to the result of that store and the store. As each variable is bound once,
+    all its uses are in the scope of its binding. *)
+type uses =
+  { counts : int Int.Tbl.t;
+    stored_into : (L.var * array_operation) Int.Tbl.t
+  }
+
+let count uses var = Option.value (Int.Tbl.find_opt uses.counts var) ~default:0
+
+let use uses var = Int.Tbl.replace uses.counts var (count uses var + 1)
+
+let use_arg uses (arg : L.arg) =
+  match arg with Var var -> use uses var | Erased_arg -> ()
+
+let use_value uses (value : L.value) =
+  match value with
+  | Lit _ | Erased_value | Unsupported_value _ -> ()
+  | Ap (closure, args) ->
+    use uses closure;
+    List.iter (use_arg uses) args
+  | Mk (_, args) | Plain_object (_, args) | Fap (_, args) | Pap (_, args) ->
+    List.iter (use_arg uses) args
+  | Oproj (_, var, _)
+  | Uproj (_, var, _)
+  | Sproj (_, var, _)
+  | Box (_, var)
+  | Unbox var
+  | Ctor_index (_, var) ->
+    use uses var
+
+let rec find_uses ~access uses (c : L.code) =
+  match c with
+  | Let (binder, value, k) ->
+    use_value uses value;
+    (match array_operation ~access value with
+    | Some ({ access = Store _; array; _ } as store) ->
+      Int.Tbl.replace uses.stored_into array (binder.var, store)
+    | Some { access = Read _; _ } | None -> ());
+    find_uses ~access uses k
+  | Jp (_, _, handler, k) ->
+    find_uses ~access uses handler;
+    find_uses ~access uses k
+  | Jmp (_, args) -> List.iter (use_arg uses) args
+  | Cases (var, _, alts) ->
+    use uses var;
+    List.iter
+      (fun (alt : L.alt) ->
+        match alt with Alt (_, k) | Default k -> find_uses ~access uses k)
+      alts
+  | Ret var -> use uses var
+  | Uset (block, _, var, k) | Sset (block, _, var, k) ->
+    use uses block;
+    use uses var;
+    find_uses ~access uses k
+  | Unreach | Unsupported _ -> ()
+
+(** An unchecked read: the array, the index and how the index is given. *)
+module Read = struct
+  type t = L.var * L.var * array_index
+
+  let compare ((array1, index1, by1) : t) ((array2, index2, by2) : t) =
+    let c = Int.compare array1 array2 in
+    if c <> 0
+    then c
+    else
+      let c = Int.compare index1 index2 in
+      if c <> 0
+      then c
+      else
+        match by1, by2 with
+        | Nat_index, Nat_index | Usize_index, Usize_index -> 0
+        | Nat_index, Usize_index -> -1
+        | Usize_index, Nat_index -> 1
+end
+
+module Read_set = Set.Make (Read)
+
+(** [read] holds the unchecked reads made where [c] runs. [redirected] maps the
+    variable bound by a store that is to be made into another array to the
+    variable it stores into, which is bound by a store left out, and to that
+    other array. *)
+let rec merge_code ~access ~uses ~redirected ~read (c : L.code) : L.code =
+  let merge = merge_code ~access ~uses ~redirected in
   match c with
   | Let (binder, value, k) -> (
+    let value : L.value =
+      match Int.Tbl.find_opt redirected binder.var with
+      | None -> value
+      | Some (stored, array) -> (
+        match value with
+        | Fap (name, args) ->
+          Fap
+            ( name,
+              List.map
+                (fun (arg : L.arg) : L.arg ->
+                  match var_of_arg arg with
+                  | Some var when Int.equal var stored -> Var array
+                  | Some _ | None -> arg)
+                args )
+        | Lit _ | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _
+        | Uproj _ | Sproj _ | Pap _ | Box _ | Unbox _ | Ctor_index _
+        | Unsupported_value _ ->
+          value)
+    in
+    let operation = array_operation ~access value in
     let second =
-      match array_operation ~access value with
-      | Some { name; access = Store _; array; index; args }
-        when String.equal name first.name
-             && array = stored && index = first.index ->
-        Some
-          (List.map
-             (fun (arg : L.arg) : L.arg ->
-               match var_of_arg arg with
-               | Some v when v = stored -> Var first.array
-               | Some _ | None -> arg)
-             args)
+      match operation with
+      | Some { access = Store by; array; index; name; args = _ }
+        when Read_set.mem (array, index, by) read && count uses binder.var = 1
+        -> (
+        match Int.Tbl.find_opt uses.stored_into binder.var with
+        | Some (second, store)
+          when String.equal store.name name && Int.equal store.index index ->
+          Some (second, array)
+        | Some _ | None -> None)
       | Some { access = Store _ | Read _; _ } | None -> None
     in
     match second with
-    | Some args -> Some (Let (binder, Fap (first.name, args), k))
-    | None ->
-      Option.map (fun k : L.code -> Let (binder, value, k)) (store_into k))
-  | Jp (jp, params, handler, k) -> (
-    match store_into handler with
-    | Some handler -> Some (Jp (jp, params, handler, k))
-    | None ->
-      Option.map (fun k : L.code -> Jp (jp, params, handler, k)) (store_into k))
-  | Cases (v, type_name, alts) ->
-    (* The store is in one alternative at most, as it is the only use. *)
-    let found = ref false in
-    let alts =
-      List.map
-        (fun (alt : L.alt) : L.alt ->
-          let k = match alt with Alt (_, k) | Default k -> k in
-          match store_into k, alt with
-          | None, _ -> alt
-          | Some k, Alt (ctor, _) ->
-            found := true;
-            Alt (ctor, k)
-          | Some k, Default _ ->
-            found := true;
-            Default k)
-        alts
-    in
-    if !found then Some (Cases (v, type_name, alts)) else None
-  | Uset (block, field, v, k) ->
-    Option.map (fun k : L.code -> Uset (block, field, v, k)) (store_into k)
-  | Sset (block, offset, v, k) ->
-    Option.map (fun k : L.code -> Sset (block, offset, v, k)) (store_into k)
-  | Jmp _ | Ret _ | Unreach | Unsupported _ -> None
-
-(** [read] lists the unchecked reads that have been made where [c] runs: the
-    array, the index and how the index is given. *)
-let rec merge_code ~access ~read (c : L.code) : L.code =
-  let merge = merge_code ~access in
-  match c with
-  | Let (binder, value, k) -> (
-    let operation = array_operation ~access value in
-    let merged =
-      match operation with
-      | Some ({ access = Store by; array; index; name = _; args = _ } as first)
-        when List.exists
-               (fun (a, i, by') -> a = array && i = index && same_index by by')
-               read
-             && code_uses binder.var k = 1 ->
-        store_into ~access ~first ~stored:binder.var k
-      | Some { access = Store _ | Read _; _ } | None -> None
-    in
-    match merged with
-    | Some k -> merge ~read k
+    | Some (second, array) ->
+      Int.Tbl.replace redirected second (binder.var, array);
+      merge ~read k
     | None ->
       let read =
         match operation with
         | Some { access = Read by; array; index; name = _; args = _ } ->
-          (array, index, by) :: read
+          Read_set.add (array, index, by) read
         | Some { access = Store _; _ } | None -> read
       in
       Let (binder, value, merge ~read k))
   | Jp (jp, params, handler, k) ->
     Jp (jp, params, merge ~read handler, merge ~read k)
-  | Cases (v, type_name, alts) ->
+  | Cases (var, type_name, alts) ->
     Cases
-      ( v,
+      ( var,
         type_name,
         List.map
           (fun (alt : L.alt) : L.alt ->
@@ -206,8 +229,8 @@ let rec merge_code ~access ~read (c : L.code) : L.code =
             | Alt (ctor, k) -> Alt (ctor, merge ~read k)
             | Default k -> Default (merge ~read k))
           alts )
-  | Uset (block, field, v, k) -> Uset (block, field, v, merge ~read k)
-  | Sset (block, offset, v, k) -> Sset (block, offset, v, merge ~read k)
+  | Uset (block, field, var, k) -> Uset (block, field, var, merge ~read k)
+  | Sset (block, offset, var, k) -> Sset (block, offset, var, merge ~read k)
   | Jmp _ | Ret _ | Unreach | Unsupported _ -> c
 
 let run (program : L.t) : L.t =
@@ -223,7 +246,14 @@ let run (program : L.t) : L.t =
       Misc.Stdlib.String.Map.empty program.decls
   in
   let access name = Misc.Stdlib.String.Map.find_opt name externs in
-  let merge c = merge_code ~access ~read:[] c in
+  let merge c =
+    let uses =
+      { counts = Int.Tbl.create 16; stored_into = Int.Tbl.create 16 }
+    in
+    find_uses ~access uses c;
+    merge_code ~access ~uses ~redirected:(Int.Tbl.create 16)
+      ~read:Read_set.empty c
+  in
   let decls =
     List.map
       (fun (decl : L.decl) ->
