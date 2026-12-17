@@ -1,3 +1,8 @@
+# The files below use OxCaml syntax that this version of ocamlformat cannot
+# parse (layout annotations such as [type t : value mod portable], unboxed
+# types such as [int#], modes): it would skip them with a syntax error. They
+# are formatted by hand, in the style that ocamlformat gives the other files
+# of this directory.
 runtime/lean_array.ml
 runtime/lean_array.mli
 runtime/lean_expr.ml
