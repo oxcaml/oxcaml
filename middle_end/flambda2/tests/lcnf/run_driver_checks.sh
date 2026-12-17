@@ -1133,6 +1133,91 @@ check_link_lookup() {
   runs lookup.exe 0 'looked up\n'
 }
 
+# The two initialisers that one use of a macro declares, one with
+# [initialize] and one with [builtin_initialize], run in the order in which
+# the macro declares them, as in Lean (which prints first, second, main).
+check_macro_initialisers() {
+  cat > Bothinits.lean <<'END'
+macro "makeBoth" : command => `(
+    initialize IO.println "first"
+    builtin_initialize IO.println "second")
+makeBoth
+def main : IO Unit := IO.println "main"
+END
+  compile -c Bothinits.lean || return 1
+  compile $libs Bothinits.cmx -o bothinits.exe || return 1
+  runs bothinits.exe 0 'first\nsecond\nmain\n'
+}
+
+# A module that is imported with [meta import] is only needed to compile the
+# module that imports it: a program made of the latter does not contain it
+# and does not run its initialisers, as in Lean (which prints hello).
+check_meta_imports() {
+  cat > Metadep.lean <<'END'
+module
+initialize IO.println "not runtime"
+public def dep := 2
+END
+  cat > Metamain.lean <<'END'
+module
+meta import Metadep
+public def main : IO Unit := IO.println "hello"
+END
+  compile -c Metadep.lean || return 1
+  compile -c Metamain.lean || return 1
+  if grep -qx Metadep ../_lean/Metamain.deps; then
+    echo "  $check: Metamain.deps lists Metadep, which it only meta-imports"
+    return 1
+  fi
+  compile $libs Metamain.cmx -o metamain.exe || return 1
+  runs metamain.exe 0 'hello\n'
+}
+
+# [runtimeExports] in LcnfExport.lean lists exactly the functions of
+# [Lean_runtime] that have the name under which a declaration of Lean's
+# libraries is exported ([@[export name]]): for those the runtime is called
+# in place of the Lean declaration.
+check_runtime_exports() {
+  local root=$here/../../../..
+  cat > Exportnames.lean <<'END'
+import Lean
+open Lean
+def main : IO Unit := do
+  initSearchPath (← findSysroot)
+  let env ← importModules #[{ module := `Lean }] {} (loadExts := false)
+  for idx in [0:env.header.moduleNames.size] do
+    for (_, n) in exportAttr.ext.getModuleEntries env idx do
+      IO.println (n.toString (escape := false))
+END
+  PATH="$(dirname "$lean"):$PATH" "$lean" --run Exportnames.lean \
+    > exportnames.out || return 1
+  sort -u exportnames.out > exported.names || return 1
+  grep -ohE '^\s*(val|external) lean_[a-z0-9_]*' \
+    "$root/lean/runtime/lean_runtime.mli" | awk '{ print $2 }' \
+    | sort -u > runtime.names || return 1
+  comm -12 exported.names runtime.names > expected.names || return 1
+  sed -n '/^def runtimeExports/,/]$/p' "$root/lean/tools/LcnfExport.lean" \
+    | grep -o '"lean_[a-z0-9_]*"' | tr -d '"' | sort > listed.names \
+    || return 1
+  if ! diff expected.names listed.names > runtime_exports.diff; then
+    echo "  $check: runtimeExports in LcnfExport.lean is not the set of" \
+      "exported names that Lean_runtime defines; see" \
+      "$PWD/runtime_exports.diff"
+    return 1
+  fi
+}
+
+# A module whose unit cannot be an OxCaml unit is refused with a message
+# that names the module and the unit and says what to do.
+check_unit_names() {
+  echo 'def x : Nat := 1' > Lean_probe.lean
+  fails_with "unit Lean_probe, a name reserved for OxCaml's libraries" \
+    $ocamlopt $flags -c Lean_probe.lean || return 1
+  echo 'def x : Nat := 1' > _probe.lean
+  fails_with "module _probe maps to the OxCaml unit _probe; expected" \
+    $ocamlopt $flags -c _probe.lean
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
     imported_initialisers scalar_type_names array_element_types \
@@ -1142,7 +1227,8 @@ for check in stale_interface several_inputs archive_order \
     library_parallel lean_deps closed_standard_streams malformed_lcnf \
     too_many_parameters stubbed_extern descriptors_of_dropped_children \
     nonblocking_standard_input host_sigpipe cache_repairs root_paths \
-    unsupported_modes link_lookup; do
+    unsupported_modes link_lookup macro_initialisers meta_imports \
+    runtime_exports unit_names; do
   if "check_$check"; then
     echo "PASS $check"
   else
