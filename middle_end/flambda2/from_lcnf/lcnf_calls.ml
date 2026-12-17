@@ -108,15 +108,17 @@ let direct_call' ~callee code_id (decl : L.decl) args =
 let direct_call ~callee code_id decl args =
   Call (direct_call' ~callee code_id decl args)
 
+(** How C functions are called: through [caml_c_call], with any effects. *)
+let c_call_kind =
+  Call_kind.c_call ~needs_caml_c_call:true ~is_c_builtin:false
+    ~effects:Arbitrary_effects ~coeffects:Has_coeffects ~fat_ptr_arg_starts:[]
+
 (** A call to a C function. *)
 let c_call symbol (decl : L.decl) args =
   let params, args = Ty.extern_params_and_args decl.params args in
   Call
     { callee = Closure (Simple.symbol symbol);
-      call_kind =
-        Call_kind.c_call ~needs_caml_c_call:true ~is_c_builtin:false
-          ~effects:Arbitrary_effects ~coeffects:Has_coeffects
-          ~fat_ptr_arg_starts:[];
+      call_kind = c_call_kind;
       args;
       args_arity = Ty.param_arity params;
       result = decl.result;
@@ -148,10 +150,7 @@ let runtime_c_call name args =
            (Symbol.create
               (Symbol.external_symbols_compilation_unit ())
               (Linkage_name.of_string name)));
-    call_kind =
-      Call_kind.c_call ~needs_caml_c_call:true ~is_c_builtin:false
-        ~effects:Arbitrary_effects ~coeffects:Has_coeffects
-        ~fat_ptr_arg_starts:[];
+    call_kind = c_call_kind;
     args;
     args_arity =
       Flambda_arity.create_singletons (List.map (fun _ -> KS.any_value) args);

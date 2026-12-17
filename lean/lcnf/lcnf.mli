@@ -63,7 +63,7 @@ type binder = private
 
     The layout of a constructor object: [size] pointer fields, then [usize]
     word-sized scalars, then [ssize] bytes of other scalars, whose byte offsets
-    and types are given by [scalars]. *)
+    and types are given by [scalars], in increasing order of offset. *)
 type ctor = private
   { ctor_name : string;
     cidx : int;

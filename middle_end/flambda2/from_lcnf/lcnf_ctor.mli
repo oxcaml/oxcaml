@@ -47,10 +47,6 @@ val number : Lcnf.inductive -> t list
 
 val is_block : Lcnf.ctor -> bool
 
-(** The scalars of a constructor that are not word-sized, with their byte
-    offsets, in the order they are stored. *)
-val sorted_scalars : Lcnf.ctor -> (int * Lcnf.ty) list
-
 (** The shape of the block, for a constructor with unboxed fields. *)
 val mixed_shape : Lcnf.ctor -> Flambda_kind.Mixed_block_shape.t option
 

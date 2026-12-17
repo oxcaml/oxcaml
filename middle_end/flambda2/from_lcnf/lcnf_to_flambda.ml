@@ -70,9 +70,7 @@ let make_block t env ({ layout = ctor; tag } : Ctor.t) obj_args ~usets ~ssets
         field_value t usets (ctor.size + i) ~ty:Usize)
   in
   let scalar_fields =
-    List.map
-      (fun (offset, ty) -> field_value t ssets offset ~ty)
-      (Ctor.sorted_scalars ctor)
+    List.map (fun (offset, ty) -> field_value t ssets offset ~ty) ctor.scalars
   in
   if List.compare_length_with obj_args ctor.size <> 0
   then
@@ -166,27 +164,15 @@ let rec code t (env : E.t) (c : L.code) : RE.t =
 and let_ t (env : E.t) (binder : L.binder) (value : L.value) (k : L.code) : RE.t
     =
   let body env = code t env k in
-  let apply (application : Calls.application) =
-    match application with
-    | Call call when is_return_of k binder.var ->
-      (* A tail call. *)
-      Calls.create_apply t env call ~continuation:env.return_continuation
-    | Call _ | Closure_value _ | Load_constant _ | Inline_value _
-    | Force_constant _ | Failing_application _ | Unsupported_application _ ->
-      bind_application t env binder application ~body
-  in
   match value with
   | Mk (name, args) -> (
     match G.find_ctor t name with
     | Some ctor when ctor.layout.usize > 0 || ctor.layout.ssize > 0 ->
       let_block_with_scalars t env binder ctor args k
     | Some _ | None -> bind_value t env binder value ~body)
-  | Fap (name, args) -> apply (Calls.full_application t env name args)
-  | Pap (name, args) -> apply (Calls.partial_application t env name args)
-  | Ap (closure, args) -> apply (Calls.closure_application t env closure args)
-  | Lit _ | Erased_value | Plain_object _ | Oproj _ | Uproj _ | Sproj _ | Box _
-  | Unbox _ | Ctor_index _ | Unsupported_value _ ->
-    bind_value t env binder value ~body
+  | Fap _ | Pap _ | Ap _ | Lit _ | Erased_value | Plain_object _ | Oproj _
+  | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ | Unsupported_value _ ->
+    bind_value t env binder value ~tail:(is_return_of k binder.var) ~body
 
 (** Binds [binder] to the result of an application. *)
 and bind_application t env (binder : L.binder) (application : Calls.application)
@@ -220,9 +206,18 @@ and let_block_with_scalars t env (binder : L.binder) ctor args k =
   in
   bind_hoisted env hoisted
 
-and bind_value t env (binder : L.binder) (value : L.value) ~(body : E.t -> RE.t)
-    : RE.t =
+(** With [tail], [body] returns the value, so that a call is a tail call. *)
+and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
+    (value : L.value) ~(body : E.t -> RE.t) : RE.t =
   let define simple = body (E.add_var env binder simple) in
+  let apply (application : Calls.application) =
+    match application with
+    | Call call when tail ->
+      Calls.create_apply t env call ~continuation:env.return_continuation
+    | Call _ | Closure_value _ | Load_constant _ | Inline_value _
+    | Force_constant _ | Failing_application _ | Unsupported_application _ ->
+      bind_application t env binder application ~body
+  in
   let load_unboxed ~field block ~ty =
     match E.known_ctor env block with
     | None -> unsupported t env "scalar projection from an unknown constructor"
@@ -298,16 +293,9 @@ and bind_value t env (binder : L.binder) (value : L.value) ~(body : E.t -> RE.t)
   | Unbox var ->
     B.bind_unboxed t env binder.ty (E.simple_of_var env var) ~body:define
   | Unsupported_value reason -> unsupported t env "%s" reason
-  | Fap (name, args) ->
-    bind_application t env binder (Calls.full_application t env name args) ~body
-  | Pap (name, args) ->
-    bind_application t env binder
-      (Calls.partial_application t env name args)
-      ~body
-  | Ap (closure, args) ->
-    bind_application t env binder
-      (Calls.closure_application t env closure args)
-      ~body
+  | Fap (name, args) -> apply (Calls.full_application t env name args)
+  | Pap (name, args) -> apply (Calls.partial_application t env name args)
+  | Ap (closure, args) -> apply (Calls.closure_application t env closure args)
 
 (** Binds [binder] to the index of the constructor of [var] among [ctors], all
     the constructors of its type, as a natural number. *)

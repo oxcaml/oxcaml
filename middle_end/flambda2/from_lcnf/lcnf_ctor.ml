@@ -37,25 +37,19 @@ type t =
 
 let is_block (ctor : L.ctor) = ctor.size > 0 || ctor.usize > 0 || ctor.ssize > 0
 
-let tag (ctors : L.ctor list) (ctor : L.ctor) =
-  let same_kind_before (other : L.ctor) =
-    other.cidx < ctor.cidx && Bool.equal (is_block other) (is_block ctor)
-  in
-  List.length (List.filter same_kind_before ctors)
-
 let number (inductive : L.inductive) =
-  List.map
-    (fun layout -> { layout; tag = tag inductive.ctors layout })
-    inductive.ctors
-
-let sorted_scalars (ctor : L.ctor) =
-  List.sort
-    (fun (offset1, _) (offset2, _) -> Int.compare offset1 offset2)
-    ctor.scalars
+  let (_ : int * int), ctors =
+    List.fold_left_map
+      (fun (immediates, blocks) layout ->
+        if is_block layout
+        then (immediates, blocks + 1), { layout; tag = blocks }
+        else (immediates + 1, blocks), { layout; tag = immediates })
+      (0, 0) inductive.ctors
+  in
+  ctors
 
 let unboxed_field_types (ctor : L.ctor) : L.ty list =
-  List.init ctor.usize (fun _ : L.ty -> Usize)
-  @ List.map snd (sorted_scalars ctor)
+  List.init ctor.usize (fun _ : L.ty -> Usize) @ List.map snd ctor.scalars
 
 let mixed_shape (ctor : L.ctor) =
   match unboxed_field_types ctor with
@@ -73,4 +67,4 @@ let scalar_field (ctor : L.ctor) ~offset =
       then Some (index, ty)
       else find (index + 1) rest
   in
-  find (ctor.size + ctor.usize) (sorted_scalars ctor)
+  find (ctor.size + ctor.usize) ctor.scalars

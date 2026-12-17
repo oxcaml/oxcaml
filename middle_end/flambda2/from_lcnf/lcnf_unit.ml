@@ -203,19 +203,18 @@ let static_code t translators ~recursive_group (f : function_definition) =
          f.body) )
 
 (** Each function gets a set of closures of its own, with no environment. *)
-let static_closure t (f : function_definition) =
+let static_closure code_id function_slot closure_symbol ~dbg =
   let function_decls =
     Function_declarations.create
-      (Function_slot.Lmap.singleton f.function_slot
+      (Function_slot.Lmap.singleton function_slot
          (Function_declarations.Code_id
-            { code_id = f.code_id; only_full_applications = false }))
+            { code_id; only_full_applications = false }))
   in
   ( Bound_static.Pattern.set_of_closures
-      (Function_slot.Lmap.singleton f.function_slot f.closure_symbol),
+      (Function_slot.Lmap.singleton function_slot closure_symbol),
     Flambda.Static_const_or_code.create_static_const
       (Static_const.set_of_closures
-         (Set_of_closures.create ~value_slots:Value_slot.Map.empty
-            ~dbg:(B.decl_debuginfo t f.decl)
+         (Set_of_closures.create ~value_slots:Value_slot.Map.empty ~dbg
             function_decls)) )
 
 let define_functions t translators ~recursive_group functions ~body =
@@ -224,7 +223,11 @@ let define_functions t translators ~recursive_group functions ~body =
   | _ :: _ ->
     let patterns, consts =
       List.map (static_code t translators ~recursive_group) functions
-      @ List.map (static_closure t) functions
+      @ List.map
+          (fun (f : function_definition) ->
+            static_closure f.code_id f.function_slot f.closure_symbol
+              ~dbg:(B.decl_debuginfo t f.decl))
+          functions
       |> List.split
     in
     B.create_static_let t patterns consts ~body
@@ -426,21 +429,13 @@ let define_erased (t : G.t) ~erased_code ~body =
   then body
   else
     let { G.erased_code_id; erased_function_slot; erased_symbol } = t.erased in
-    let function_decls =
-      Function_declarations.create
-        (Function_slot.Lmap.singleton erased_function_slot
-           (Function_declarations.Code_id
-              { code_id = erased_code_id; only_full_applications = false }))
+    let closure_pattern, closure =
+      static_closure erased_code_id erased_function_slot erased_symbol
+        ~dbg:Debuginfo.none
     in
     B.create_static_let t
-      [ Bound_static.Pattern.code erased_code_id;
-        Bound_static.Pattern.set_of_closures
-          (Function_slot.Lmap.singleton erased_function_slot erased_symbol) ]
-      [ Flambda.Static_const_or_code.create_code (erased_code ());
-        Flambda.Static_const_or_code.create_static_const
-          (Static_const.set_of_closures
-             (Set_of_closures.create ~value_slots:Value_slot.Map.empty
-                ~dbg:Debuginfo.none function_decls)) ]
+      [Bound_static.Pattern.code erased_code_id; closure_pattern]
+      [Flambda.Static_const_or_code.create_code (erased_code ()); closure]
       ~body
 
 (** The closed terms that are computed when first used are kept in an array,
@@ -470,14 +465,13 @@ let define_closed_terms (t : G.t) env ~body =
                [B.static_block [cells]]
                ~body))
 
-let create t env (program : L.t) ~module_symbol ~return_continuation
+let create (t : G.t) env (program : L.t) ~module_symbol ~return_continuation
     ~function_code ~code ~erased_code =
   let translators = { function_code; code } in
   let roots = List.filter (fun (decl : L.decl) -> decl.is_root) program.decls in
   let hidden = defined_symbols t program.decls in
   let body =
-    define_components t translators env
-      (Lcnf_dependencies.components program.decls ~init_order:program.init_order)
+    define_components t translators env t.components
       ~constant_values:String_map.empty ~body:(fun ~constant_values ->
         define_module_block t ~module_symbol roots ~hidden ~constant_values
           ~body:(B.apply_cont return_continuation [Simple.symbol module_symbol]))

@@ -467,7 +467,9 @@ let scalar_width ty =
   | Uint64 | Float -> Some 8
   | Object | Tobject | Tagged | Erased | Void | Usize -> None
 
-let check_scalars sexp ~ssize scalars =
+(** The scalars, in increasing order of offset, if they fit in [ssize] bytes
+    without overlapping. *)
+let sorted_scalars sexp ~ssize scalars =
   let sorted =
     List.sort
       (fun (offset1, _) (offset2, _) -> Int.compare offset1 offset2)
@@ -491,7 +493,8 @@ let check_scalars sexp ~ssize scalars =
                offset (ty_name ty) ssize
            else offset + width)
        0 sorted
-      : int)
+      : int);
+  sorted
 
 let ctor ~position sexp =
   match sexp.form with
@@ -526,8 +529,7 @@ let ctor ~position sexp =
       fail_at cidx "Constructor %s has index %d; expected %d, its position"
         (display_name ctor.ctor_name)
         ctor.cidx position;
-    check_scalars sexp ~ssize:ctor.ssize scalars;
-    ctor
+    { ctor with scalars = sorted_scalars sexp ~ssize:ctor.ssize scalars }
   | Atom _ | String _ | List _ ->
     expected sexp "(ctor \"name\" index size usize ssize (scalars ...))"
 

@@ -92,6 +92,7 @@ type t =
     inductives : Lcnf_ctor.t list String_map.t;
     constructors : Lcnf_ctor.t String_map.t;
     lazy_count : int;
+    components : Lcnf_dependencies.component list;
     erased : erased;
     found : found
   }
@@ -353,7 +354,7 @@ let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
   | _, Extern_unsupported reason -> Unsupported_global reason
 
 (** The globals, and the number of them that are [Lazy_constant]. *)
-let make_globals compilation_unit ~constructors (program : L.t) =
+let make_globals compilation_unit ~constructors ~components (program : L.t) =
   let missing =
     List.fold_left
       (fun globals name -> String_map.add name Missing_declaration globals)
@@ -367,7 +368,7 @@ let make_globals compilation_unit ~constructors (program : L.t) =
   (* A closed term holding a closure whose code leads back to the term cannot be
      defined before that code: it is computed when first used instead. *)
   let cyclic =
-    Lcnf_dependencies.components program.decls ~init_order:program.init_order
+    components
     |> List.concat_map (fun (component : Lcnf_dependencies.component) ->
         if component.recursive
         then List.map (fun (decl : L.decl) -> decl.name) component.decls
@@ -421,8 +422,11 @@ let create ~machine_width ~compilation_unit (program : L.t) =
           acc ctors)
       inductives String_map.empty
   in
+  let components =
+    Lcnf_dependencies.components program.decls ~init_order:program.init_order
+  in
   let globals, lazy_count =
-    make_globals compilation_unit ~constructors program
+    make_globals compilation_unit ~constructors ~components program
   in
   { machine_width;
     compilation_unit;
@@ -430,6 +434,7 @@ let create ~machine_width ~compilation_unit (program : L.t) =
     inductives;
     constructors;
     lazy_count;
+    components;
     erased = make_erased compilation_unit;
     found =
       { strings = String_map.empty;

@@ -116,6 +116,8 @@ type t = private
     constructors : Lcnf_ctor.t Misc.Stdlib.String.Map.t;
         (** By name of the constructor. *)
     lazy_count : int;  (** The number of [Lazy_constant] globals. *)
+    components : Lcnf_dependencies.component list;
+        (** The declarations of the unit, in the order they are defined. *)
     erased : erased;
     found : found
   }
