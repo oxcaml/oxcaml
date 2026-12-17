@@ -697,11 +697,18 @@ let oxcaml_cstr_to_nat (s : string) : nat =
   | None ->
     internal_panic "lean_cstr_to_nat/lean_cstr_to_int: not a decimal numeral"
 
-(* [String.Slice.toNat?]: digits, with single underscores between them. A
-   slice is a block holding a string and its start and stop byte offsets. *)
-let lean_string_slice_to_nat (slice : Obj.t) : nat option =
-  let s : string = Obj.obj (Obj.field slice 0) in
-  let start = small (Obj.field slice 1) and stop = small (Obj.field slice 2) in
+(* A Lean [String.Slice]: a string and the byte offsets of its start and stop,
+   which are positions of the string. *)
+type slice =
+  { str : string;
+    start : nat;
+    stop : nat
+  }
+
+(* [String.Slice.toNat?]: digits, with single underscores between them. *)
+let lean_string_slice_to_nat (slice : slice) : nat option =
+  let s = slice.str in
+  let start = small slice.start and stop = small slice.stop in
   let rec valid i prev_digit =
     if i >= stop
     then prev_digit

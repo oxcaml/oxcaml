@@ -1238,9 +1238,8 @@ let[@inline] lean_string_mark_linear (s : string) = s
 
 let[@inline] lean_string_propagate_mark (_ : string) (s : string) = s
 
-(* A [String.Slice] or a [Substring.Raw]: a string and two positions. *)
-
-type slice = Obj.t
+(* A [String.Slice] ([Lean_nat.slice]) or a [Substring.Raw]: a string and two
+   positions. *)
 
 type substring = Obj.t
 

@@ -138,7 +138,10 @@ val nat_of_decimal : string -> nat option
 
 val oxcaml_cstr_to_nat : string -> nat
 
-val lean_string_slice_to_nat : Obj.t -> nat option
+(** A Lean [String.Slice]. *)
+type slice
+
+val lean_string_slice_to_nat : slice -> nat option
 
 val lean_system_platform_nbits : unit -> nat
 

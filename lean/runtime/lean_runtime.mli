@@ -59,7 +59,7 @@ type nat = Obj.t
 type lean_int = Obj.t
 
 (** A Lean [String.Slice]. *)
-type slice
+type slice = Lean_nat.slice
 
 (** A Lean [Substring.Raw]. *)
 type substring
