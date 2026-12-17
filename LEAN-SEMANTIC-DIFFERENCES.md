@@ -26,11 +26,17 @@ What is not supported at all (the elaborator, C code written against
   not used again, whoever else holds it; Lean decides by the reference
   count. The results are the same. Whether two values are physically the
   same object after an update is not. Strings are never updated in place.
-- **Replaced elements.** An array keeps the elements that its last updates
-  replaced or popped, in case an older version is used again: at most as
-  many as it has elements, and 16 more. They are released as it is updated
-  further, when it is shared with other tasks, or with the array. Lean
-  releases an element when it is replaced.
+  An array reached through a reference or a task that is shared between
+  tasks is copied at each update; Lean updates it in place when it holds
+  the only reference.
+- **Replaced elements.** An array that has ever held a pointer keeps the
+  elements that its last updates replaced or popped, in case an older
+  version is used again: at most as many as it has elements, and 16 more.
+  One that has only held small values keeps none, but its log occupies up
+  to twice its size and 32 more words. They are released as it is updated
+  further, when it is shared with other tasks, or with the array. An older
+  version keeps the buffer and log it was made from until it is read or
+  dropped. Lean releases an element when it is replaced.
 - **Exclusivity.** `isExclusiveUnsafe` is false for every object; Lean
   answers whether the reference count is one. `dbgTraceIfShared` never
   prints. The `LEAN_ABORT_ON_NONLINEAR` checks do not exist.
@@ -67,6 +73,10 @@ What is not supported at all (the elaborator, C code written against
   so two modules of which neither imports the other may be initialised in
   the opposite order here. This shows when both register something in a
   shared table whose order can be observed.
+- **Constants and `initialize` within a module.** A constant is computed
+  after the declarations it depends on, not in declaration order among the
+  `initialize` actions of its module, so a constant that reads a reference
+  set by an earlier `initialize` can see the value from before.
 - **Which modules are initialised.** Only modules that are referred to, or
   that have `initialize` declarations, are linked.
 - **`@[export]`.** A function exported under a C name is found only in the
@@ -79,7 +89,10 @@ What is not supported at all (the elaborator, C code written against
   time, each may compute it, and all then use the value of the first to
   finish; Lean makes the others wait. Those of `main` and of constants
   are computed where they stand instead, since that code runs once. Only
-  cost differs.
+  cost differs. A boxed constant (`_boxed_const`) is computed at first use;
+  Lean computes it when its module is initialised. A closed call to
+  another function of the same mutual block is computed once; Lean
+  computes it at each use.
 - **Object layout.** Block tags number the constructors that have fields
   only, as OxCaml's do, and scalar fields are laid out as OxCaml lays them
   out. Only foreign code can tell.
@@ -100,6 +113,9 @@ What is not supported at all (the elaborator, C code written against
   can change across a wait when tasks run in fibers.
 - **End of program.** A worker asleep on something that can no longer
   happen is abandoned.
+- **`Task.get` on a task that has not started** may run it on the waiting
+  stack, which shows through `IO.getTID` and stack depth. `Task.get` from
+  a synchronous task waits; Lean panics.
 - **`LEAN_NUM_THREADS=0`** runs each task where it is started; waiting for
   something unresolved is then an error.
 
@@ -109,6 +125,8 @@ What is not supported at all (the elaborator, C code written against
   is collected when the program next starts a child or waits for one, and
   kept; until then the child stays a zombie. Lean's event loop collects it
   when the child exits.
+- **File times** from `metadata` lose their nanoseconds below about a
+  quarter of a microsecond, since they pass through a float.
 - **Backtraces.** The backtrace that a panic or `dbgStackTrace` prints
   shows OxCaml's frames, in OxCaml's words, and only those that have
   debugging information. `LEAN_BACKTRACE_RAW` changes nothing.
