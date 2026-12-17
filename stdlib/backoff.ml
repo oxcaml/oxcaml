@@ -24,7 +24,11 @@ open! Stdlib
 
 type t = int
 
-let single_mask = Bool.to_int (Domain.recommended_domain_count () = 1) - 1
+let single_mask =
+  Bool.to_int
+    ((Domain.recommended_domain_count [@alert "-use_multicore"]) () = 1)
+  - 1
+
 let bits = 5
 let max_wait_log = 30 (* [Random.bits] returns 30 random bits. *)
 let mask = (1 lsl bits) - 1

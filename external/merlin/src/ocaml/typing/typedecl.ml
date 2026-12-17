@@ -90,6 +90,8 @@ type error =
   | Too_many_constructors
   | Duplicate_label of string
   | Unboxed_atomic_label
+  | Inherit_unsupported
+  | Inherit_mutable_label
   | Recursive_abbrev of string * Env.t * reaching_type_path
   | Cycle_in_def of string * Env.t * reaching_type_path
   | Unboxed_recursion of string * Env.t * reaching_type_path
@@ -105,6 +107,7 @@ type error =
     }
   | Null_arity_external
   | Missing_native_external
+  | Local_opt_with_mode_variable
   | Unbound_type_var of type_expr * type_declaration
   | Cannot_extend_private_type of Path.t
   | Not_extensible_type of Path.t
@@ -124,7 +127,12 @@ type error =
   | Bad_native_repr_attr of native_repr_kind
   | Deep_unbox_or_untag_attribute of native_repr_kind
   | Jkind_mismatch_of_type of Env.t * type_expr * Ikind.subjkind_error
-  | Jkind_mismatch_of_path of Env.t * Path.t * Ikind.subjkind_error
+  | Jkind_mismatch_of_path of
+      { env : Env.t;
+        path : Path.t;
+        err : Ikind.subjkind_error;
+        inherit_hint : bool
+      }
   | Jkind_mismatch_due_to_bad_inference of
       Env.t * type_expr * Jkind.Violation.t * bad_jkind_inference_location
   | Jkind_sort of
@@ -595,11 +603,25 @@ let transl_labels (type rep) ~(record_form : rep record_form) ~new_var_jkind
          Error.log_and_raise loc (Duplicate_label name);
        all_labels := String.Set.add name !all_labels)
     lbls;
-  let mk {pld_name=name;pld_mutable=mut;pld_modalities=modalities;
-          pld_type=arg;pld_loc=loc;pld_attributes=attrs} =
+  let inherit_allowed =
+    match record_form with
+    | Legacy -> false
+    | Unboxed_product -> List.compare_length_with lbls 1 = 0
+  in
+  let mk {pld_name=name;pld_inherit=inherit_;pld_mutable=mut;
+          pld_modalities=modalities;pld_type=arg;pld_loc=loc;
+          pld_attributes=attrs} =
     Builtin_attributes.warning_scope attrs
       (fun () ->
          let is_atomic = Builtin_attributes.has_atomic attrs in
+         (match inherit_ with
+          | Not_inherited -> ()
+          | Inherited ->
+            if not inherit_allowed then
+              Error.log_and_raise loc Inherit_unsupported;
+            (match mut with
+             | Mutable -> Error.log_and_raise loc Inherit_mutable_label
+             | Immutable -> ()));
          let mut : mutability =
           let mode = Mode.With_regionality.Comonadic.legacy in
           match mut, is_atomic with
@@ -630,6 +652,7 @@ let transl_labels (type rep) ~(record_form : rep record_form) ~new_var_jkind
          {ld_id = Ident.create_local name.txt;
           ld_name = name;
           ld_uid = Uid.mk ~current_unit:(Env.get_current_unit ());
+          ld_inherit = inherit_;
           ld_mutable = mut;
           ld_modalities = modalities;
           ld_type = cty; ld_loc = loc; ld_attributes = attrs}
@@ -647,6 +670,7 @@ let transl_labels (type rep) ~(record_form : rep record_form) ~new_var_jkind
              env ld.ld_loc kloc ty
          end;
          {Types.ld_id = ld.ld_id;
+          ld_inherit = ld.ld_inherit;
           ld_mutable = ld.ld_mutable;
           ld_modalities = ld.ld_modalities.moda_modalities;
           ld_sort = None;
@@ -1280,7 +1304,8 @@ let transl_declaration env sdecl (id, uid) =
             Record_unboxed_product
           in
           let jkind =
-            Jkind.Builtin.product_of_any ~why:Unboxed_record (List.length lbls)
+            Jkind.Builtin.product_of_any ~why:Unboxed_record
+              (List.map Types.field_kind_operator lbls')
           in
           Ttype_record_unboxed_product lbls,
           Type_record_unboxed_product(lbls', rep, None), jkind
@@ -1480,6 +1505,7 @@ let derive_unboxed_version env path_in_group_has_unboxed_version decl =
       List.map
         (fun (ld : Types.label_declaration) ->
             { Types.ld_id = Ident.create_local (Ident.name ld.ld_id);
+            ld_inherit = ld.ld_inherit;
             ld_mutable = ld.ld_mutable;
             ld_modalities = ld.ld_modalities;
               (* Inherit modalities from the boxed version. Note that these
@@ -1497,7 +1523,8 @@ let derive_unboxed_version env path_in_group_has_unboxed_version decl =
     let rep = Types.Record_unboxed_product in
     (* CR layouts v11: update type_jkind once we have [layout_of] layouts *)
     let jkind =
-      Jkind.Builtin.product_of_any ~why:Unboxed_record (List.length lbls)
+      Jkind.Builtin.product_of_any ~why:Unboxed_record
+        (List.map Types.field_kind_operator lbls)
     in
     let kind =
       Type_record_unboxed_product(lbls_unboxed, rep, umc)
@@ -2572,6 +2599,30 @@ let instance_record_representation
   in
   rep
 
+(* We give the inherit hint when adding or removing [inherit] would fix the
+   kind error. *)
+let inherit_hint_applies env ~context decl new_decl =
+  match new_decl.type_kind, new_decl.type_manifest with
+  | Type_record_unboxed_product
+      ([({ ld_mutable = Immutable; _ } as lbl)], _, _),
+    None ->
+    let ld_inherit =
+      match lbl.ld_inherit with
+      | Inherited -> Not_inherited
+      | Not_inherited -> Inherited
+    in
+    let _, _, jkind =
+      compute_record_kind env decl.type_loc Unboxed_product
+        [{ lbl with ld_inherit }]
+        Types.Record_unboxed_product ~warn:false
+    in
+    Result.is_ok
+      (Jkind.sub_layout_or_error ~context env jkind decl.type_jkind)
+  | ( ( Type_record_unboxed_product _ | Type_record _ | Type_variant _
+      | Type_abstract _ | Type_open ),
+      _ ) ->
+    false
+
 (* This function updates jkind stored in kinds with more accurate jkinds.
    It is called after the circularity checks and the delayed jkind checks
    have happened, so we can fully compute jkinds of types.
@@ -2848,8 +2899,10 @@ let rec update_decl_jkind env dpath decl =
   with
   | Ok () -> new_decl
   | Error err ->
+    let inherit_hint = inherit_hint_applies env ~context decl new_decl in
     Error.log_and_raise decl.type_loc
-      (Jkind_mismatch_of_path (env, dpath, Jkind_error err))
+      (Jkind_mismatch_of_path
+         { env; path = dpath; err = Jkind_error err; inherit_hint })
 
 let update_decls_jkind_reason decls =
   List.map
@@ -3718,7 +3771,7 @@ let normalize_decl_jkinds env decls =
         else decl
       | Error err ->
         Error.log_and_raise decl.type_loc
-          (Jkind_mismatch_of_path (env, path, err))
+          (Jkind_mismatch_of_path { env; path; err; inherit_hint = false })
     end
     else decl
   in
@@ -4478,6 +4531,23 @@ let error_if_has_deep_native_repr_attributes core_type =
   in
   default_iterator.typ this_iterator core_type
 
+let has_mode_variables core_type =
+  let open Ast_iterator in
+  let found = ref false in
+  let this_iterator =
+    { default_iterator with typ = fun iterator core_type ->
+      begin match core_type.ptyp_desc with
+      | Ptyp_arrow (_, _, _, marg, mret)
+        when Option.is_some (Typemode.transl_modepoly_annot marg)
+          || Option.is_some (Typemode.transl_modepoly_annot mret) ->
+        found := true
+      | _ -> ()
+      end;
+      default_iterator.typ iterator core_type }
+  in
+  this_iterator.typ this_iterator core_type;
+  !found
+
 (* Note that [typ] is guaranteed not to contain sort variables because it was
    produced by [type_scheme], which defaults them.
 
@@ -4537,8 +4607,9 @@ let make_native_repr
         sort_or_poly with
   | Native_repr_attr_absent, Poly ->
     Repr_poly
-  | Native_repr_attr_absent, Sort (Base (Scannable | Void) as base) ->
-    Same_as_ocaml_repr base
+  | Native_repr_attr_absent,
+    Sort ((Base (Scannable | Void) | Addressable (Base Void)) as sort) ->
+    Same_as_ocaml_repr sort
   | Native_repr_attr_absent, Sort (Univar _) ->
     Misc.fatal_error "typedecl: Univar in concrete type"
   | Native_repr_attr_absent, Sort (Genvar _) ->
@@ -4585,10 +4656,12 @@ let make_native_repr
   | Native_repr_attr_present Unboxed, Sort (Genvar _) ->
     Misc.fatal_error "typedecl: Genvar in concrete type"
   | Native_repr_attr_present Unboxed,
-    (Sort (Product _ | Base Void | Addressable _)) ->
+    (Sort (Product _ | Base Void | Addressable (Product _ | Base Void))) ->
     Error.log_and_raise core_type.ptyp_loc
       (Bad_native_repr_attr Unboxed)
-  | Native_repr_attr_present Unboxed, (Sort (Base sort as c)) ->
+  | Native_repr_attr_present Unboxed,
+    (Sort ((Base sort | Addressable (Base sort)) as c)) ->
+    (* Addressability does not affect the unboxed representation *)
     (* We allow [@unboxed] on upstream-compatible numerical sorts. To enable
        upstream-compatibility, we want the code to still work when all the
        layout annotations and unboxed types get erased.
@@ -4616,6 +4689,9 @@ let make_native_repr
         (Warnings.Incompatible_with_upstream
               (Warnings.Non_value_sort layout)));
     Same_as_ocaml_repr c
+  | Native_repr_attr_present Unboxed,
+    Sort (Addressable (Addressable _ | Univar _ | Genvar _)) ->
+    Misc.fatal_error "typedecl: unexpected Addressable in concrete type"
   | Native_repr_attr_present Unpacked,
     Sort ((Product _ | Addressable (Product _)) as sort) ->
     (* Addressability does not affect the non-boxed representation *)
@@ -4657,9 +4733,8 @@ let prim_const_mode m =
   match Mode.Locality.Guts.check_const m with
   | Some Global -> Prim_global
   | Some Local -> Prim_local
-  | None ->
-    Misc.fatal_errorf
-      "Mode variables in primitives are not supported yet."
+  | None when Mode.Locality.check_generic m -> Prim_mode_poly
+  | None -> assert false
 
 let rec parse_native_repr_attributes env core_type ty rmode
         ~global_repr ~is_layout_poly =
@@ -4698,7 +4773,8 @@ let rec parse_native_repr_attributes env core_type ty rmode
       | None -> Native_repr repr_arg
       | Some {loc; _} ->
         match repr_arg with
-        | Same_as_ocaml_repr (Base Void) -> Elided_void
+        | Same_as_ocaml_repr (Base Void | Addressable (Base Void)) ->
+          Elided_void
         | Same_as_ocaml_repr _ | Repr_poly | Unboxed_float _
         | Unboxed_vector _ | Unboxed_mask | Unboxed_or_untagged_integer _
         | Unpacked_product _ | Unextended_bits8 | Unextended_bits16
@@ -4923,7 +4999,9 @@ let transl_value_decl env loc ~modal ~why valdecl =
     if valdecl.pval_poly then Typetexp.Lpoly else Typetexp.Lmono
   in
   let lpoly, cty =
-    Typetexp.transl_type_scheme env curry_mode valdecl.pval_type lpoly_flag
+    Typetexp.transl_type_scheme env
+      ~primitive:(not (List.is_empty valdecl.pval_prim))
+      curry_mode valdecl.pval_type lpoly_flag
   in
   let sort =
     match Ctype.type_sort ~why ~allow_mutation:true env cty.ctyp_type with
@@ -5010,6 +5088,12 @@ let transl_value_decl env loc ~modal ~why valdecl =
         parse_native_repr_attributes
           env valdecl.pval_type ty Prim_global ~global_repr ~is_layout_poly
       in
+      let is_local_opt = function Prim_poly, _ -> true | _ -> false in
+      if (is_local_opt native_repr_res
+          || List.exists is_local_opt native_repr_args)
+      && has_mode_variables valdecl.pval_type then
+        Error.log_and_raise valdecl.pval_type.ptyp_loc
+          Local_opt_with_mode_variable;
       let prim =
         Primitive.parse_declaration valdecl
           ~native_repr_args
@@ -5812,6 +5896,13 @@ let report_error ~loc = function
       Location.errorf "Two labels are named %a" Style.inline_code s
   | Unboxed_atomic_label ->
       Location.errorf ~loc "Unboxed record labels cannot be atomic"
+  | Inherit_unsupported ->
+      Location.errorf ~loc
+        "%a is only supported on the sole field of an unboxed record"
+        Style.inline_code "inherit"
+  | Inherit_mutable_label ->
+      Location.errorf ~loc "%a fields cannot be mutable"
+        Style.inline_code "inherit"
   | Recursive_abbrev (s, env, reaching_path) ->
       let reaching_path = Reaching_path.simplify reaching_path in
       Printtyp.wrap_printing_env ~error:true env @@ fun () ->
@@ -5918,6 +6009,10 @@ let report_error ~loc = function
         "An external function with more than 5 arguments \
          requires a second stub function@
          for native-code compilation"
+  | Local_opt_with_mode_variable ->
+      Location.errorf ~loc
+        "%a cannot be combined with mode variables."
+        Style.inline_code "[@local_opt]"
   | Unbound_type_var (ty, decl) ->
       Location.errorf ~loc
         "A type variable is unbound in this type declaration%t"
@@ -6053,7 +6148,7 @@ let report_error ~loc = function
          | Unpacked -> "@unpacked"
          | Unsafe_unextended -> "@unsafe_unextended"
          | Fat_ptr -> "@fat_ptr")
-  | Jkind_mismatch_of_path (env, dpath, v) ->
+  | Jkind_mismatch_of_path { env; path = dpath; err = v; inherit_hint } ->
     (* the type is always printed just above, so print out just the head of the
        path instead of something like [t/3] *)
     let offender ppf =
@@ -6065,7 +6160,11 @@ let report_error ~loc = function
     in
     Location.errorf ~loc "%t" (fun ppf ->
       let report () =
-        Ikind.report_subjkind_error_with_offender ~offender env ppf v
+        Ikind.report_subjkind_error_with_offender ~offender env ppf v;
+        if inherit_hint then
+          fprintf ppf
+            "@;@[Hint: Record fields marked %a are not stored addressably.@]"
+            Style.inline_code "inherit"
       in
       match Ikind.subjkind_error_printing_env v with
       | None -> report ()

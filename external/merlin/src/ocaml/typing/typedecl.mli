@@ -183,6 +183,8 @@ type error =
   | Too_many_constructors
   | Duplicate_label of string
   | Unboxed_atomic_label
+  | Inherit_unsupported
+  | Inherit_mutable_label
   | Recursive_abbrev of string * Env.t * reaching_type_path
   | Cycle_in_def of string * Env.t * reaching_type_path
   | Unboxed_recursion of string * Env.t * reaching_type_path
@@ -198,6 +200,7 @@ type error =
     }
   | Null_arity_external
   | Missing_native_external
+  | Local_opt_with_mode_variable
   | Unbound_type_var of type_expr * type_declaration
   | Cannot_extend_private_type of Path.t
   | Not_extensible_type of Path.t
@@ -217,7 +220,12 @@ type error =
   | Bad_native_repr_attr of native_repr_kind
   | Deep_unbox_or_untag_attribute of native_repr_kind
   | Jkind_mismatch_of_type of Env.t * type_expr * Ikind.subjkind_error
-  | Jkind_mismatch_of_path of Env.t * Path.t * Ikind.subjkind_error
+  | Jkind_mismatch_of_path of
+      { env : Env.t;
+        path : Path.t;
+        err : Ikind.subjkind_error;
+        inherit_hint : bool
+      }
   | Jkind_mismatch_due_to_bad_inference of
       Env.t * type_expr * Jkind.Violation.t * bad_jkind_inference_location
   | Jkind_sort of

@@ -7,7 +7,7 @@ include $(PARENT)/Makefile.config
 
 dune = $(opam_exec) $(DUNE)
 
-only_packages = --only-packages dot-merlin-reader,merlin,merlin-lib,ocaml-index
+only_packages = --only-packages merlin,merlin-lib,ocaml-index
 
 export RUNTIME_DIR
 

@@ -244,7 +244,7 @@ val set_inlining_history_tracker : Inlining_history.Tracker.t -> t -> t
 
 val relative_history : t -> Inlining_history.Relative.t
 
-val with_code_age_relation : Code_age_relation.t -> t -> t
+val with_typing_acc : Flambda2_types.Typing_acc.t -> t -> t
 
 val enter_set_of_handlers :
   t ->

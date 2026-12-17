@@ -76,6 +76,8 @@
       "caml_set_idx_bytecode: attempted to write to an invalid index")
    (data $unimplemented_ext_ptr
       "External ptrs are unimplemented on bytecode")
+   (data $unimplemented_pinned_ptr
+      "Pinned ptrs are unimplemented on bytecode")
    (data $invalid_atomic_idx
       "caml_check_atomic_idx: attempted to access an invalid index")
 
@@ -498,6 +500,14 @@
    (func (export "caml_set_ext_ptr_bytecode")
       (param $idx (ref eq)) (param $v (ref eq)) (result (ref eq))
       (return_call $unimplemented_ext_ptr))
+
+   ;; caml_set_pinned_ptr_bytecode : idx -> value -> unit
+   (func (export "caml_set_pinned_ptr_bytecode")
+      (param $idx (ref eq)) (param $v (ref eq)) (result (ref eq))
+      (call $caml_failwith
+         (array.new_data $string $unimplemented_pinned_ptr
+            (i32.const 0) (i32.const 41)))
+      (ref.i31 (i32.const 0)))
 
    ;; caml_deepen_idx_bytecode : idx_prefix -> idx_suffix -> idx
    ;; Concatenates two block indices into a new one.

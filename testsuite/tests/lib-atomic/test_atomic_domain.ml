@@ -4,7 +4,7 @@
    bytecode;
 *)
 
-let[@alert "-unsafe_parallelism"] () = Domain.spawn (fun () ->
+let () = Domain.spawn (fun () ->
   let r = Atomic.make 1 in
   let () = assert (Atomic.get r = 1) in
 

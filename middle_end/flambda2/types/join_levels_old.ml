@@ -57,12 +57,14 @@ let join_types ~env_at_fork envs_with_levels =
             (TEL.variables_by_binding_time level)
             base_env
         in
-        let code_age_relation =
-          Code_age_relation.union
-            (TE.code_age_relation base_env)
-            (TE.code_age_relation env_at_use)
+        let typing_acc = TE.typing_acc base_env in
+        let typing_acc =
+          Typing_acc.with_code_age_relation typing_acc
+            (Code_age_relation.union
+               (Typing_acc.code_age_relation typing_acc)
+               (Typing_acc.code_age_relation (TE.typing_acc env_at_use)))
         in
-        TE.with_code_age_relation base_env code_age_relation)
+        TE.with_typing_acc base_env typing_acc)
       env_at_fork envs_with_levels
   in
   (* Find the actual domain of the join of the levels

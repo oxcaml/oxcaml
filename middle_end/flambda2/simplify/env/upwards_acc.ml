@@ -18,6 +18,7 @@ module ART = Are_rebuilding_terms
 module DA = Downwards_acc
 module DE = Downwards_env
 module LCS = Lifted_constant_state
+module TA = Flambda2_types.Typing_acc
 module TE = Flambda2_types.Typing_env
 module UE = Upwards_env
 
@@ -113,7 +114,8 @@ let creation_dacc t = t.creation_dacc
 
 let uenv t = t.uenv
 
-let code_age_relation t = TE.code_age_relation (DA.typing_env t.creation_dacc)
+let code_age_relation t =
+  TA.code_age_relation (TE.typing_acc (DA.typing_env t.creation_dacc))
 
 let lifted_constants t = t.lifted_constants
 

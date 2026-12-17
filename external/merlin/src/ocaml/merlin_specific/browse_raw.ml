@@ -775,6 +775,7 @@ let of_jkind_annotation_desc : Parsetree.jkind_annotation_desc -> _ =
     of_jkind_annotation jkind ** of_core_type ct ** of_modalities modalities
   | Pjk_kind_of ct -> of_core_type ct
   | Pjk_product jkinds -> list_fold of_jkind_annotation jkinds
+  | Pjk_inherit jkind -> of_jkind_annotation jkind
 
 let of_attribute (attr : attribute) =
   let name = attr.attr_name.txt in
