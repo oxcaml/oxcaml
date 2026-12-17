@@ -1740,6 +1740,17 @@ static intnat mark(intnat budget, enum mark_flag flag) {
         }
       } else if (flag == MARK_NO_FINISH) {
         break;
+      } else if (caml_global_roots_pending()) {
+        /* This domain has nothing left to mark, but some static data
+           has not been scanned in this cycle. Scan some of it. Until
+           all of it has been claimed, no domain finishes marking.
+           Scanning static data is marking work: it uses the slice's
+           budget, so a slice scans as much of it as it would have
+           marked of the heap. (Do not limit it to less than that: a
+           slice which leaves its budget unused only moves the work to
+           a later slice, which is then longer.) */
+        budget -= caml_scan_some_global_roots(&caml_darken, domain_state,
+                                              budget);
       } else {
         domain_state->marking_done = 1;
         /* If we are the last domain with marking work left,
@@ -1864,6 +1875,7 @@ void caml_mark_roots_stw (int participant_count, caml_domain_state** barrier_par
     latest_sweep_work =
       diffmod (atomic_load (&total_work_completed), work_completed_at_sweep_start);
     atomic_store_relaxed(&global_roots_scanned, WORK_UNSTARTED);
+    caml_global_roots_start_marking();
 
     /* Any work incurred before the start of the marking phase prior
        to this one is definitely done by now. */
@@ -1897,8 +1909,10 @@ void caml_mark_roots_stw (int participant_count, caml_domain_state** barrier_par
     if (atomic_load_relaxed(&global_roots_scanned) == WORK_UNSTARTED &&
         atomic_compare_exchange_strong(&global_roots_scanned,
                                        &work_unstarted, WORK_STARTED)) {
-      /* This domain did the CAS, so this domain marks the roots */
-      caml_scan_global_roots(&caml_darken, domain);
+      /* This domain did the CAS, so this domain marks the global roots
+         which must be marked now. Static data is marked later, in major
+         slices: see [mark]. */
+      caml_scan_global_roots_start_marking(&caml_darken, domain);
       atomic_store_release(&global_roots_scanned, WORK_COMPLETE);
     }
   }
@@ -2261,6 +2275,10 @@ static bool is_complete_phase_sweep_and_mark_main (void)
     caml_gc_phase == Phase_sweep_and_mark_main &&
     caml_atomic_counter_value (&num_domains_to_sweep) == 0 &&
     caml_atomic_counter_value (&num_domains_to_mark) == 0 &&
+
+    /* All static data has been claimed for marking (and so marked,
+       because the domains which claimed it have finished marking). */
+    !caml_global_roots_pending() &&
 
     /* No domains are orphaning finalisers. */
     caml_atomic_counter_value (&num_domains_orphaning_finalisers) == 0 &&
