@@ -29,17 +29,21 @@ import Std.Data.HashSet
 
 /-! The address of an object identifies it for as long as it lives. -/
 
-unsafe def addrsImpl (xs : Array (Nat × String)) (_ : Nat) : Array USize :=
-  xs.map ptrAddrUnsafe
+/-! Every step is an action, so that Lean's compiler cannot make two of them
+one: each allocation and each reading of addresses happens once, where it
+is written. -/
+
+unsafe def addrsImpl (xs : Array (Nat × String)) : BaseIO (Array USize) :=
+  pure (xs.map ptrAddrUnsafe)
 
 @[implemented_by addrsImpl]
-opaque addrs (xs : Array (Nat × String)) (salt : Nat) : Array USize
+opaque addrs (xs : Array (Nat × String)) : BaseIO (Array USize)
 
-@[noinline] def fresh (n : Nat) : Array (Nat × String) :=
-  (Array.range n).map fun i => (i, toString i)
+@[noinline] def fresh (n : Nat) : BaseIO (Array (Nat × String)) :=
+  pure ((Array.range n).map fun i => (i, toString i))
 
 /-- Allocates enough for the objects made before it to be moved. -/
-@[noinline] def churn (n : Nat) : Nat := Id.run do
+@[noinline] def churn (n : Nat) : BaseIO Nat := pure <| Id.run do
   let mut kept : List String := []
   let mut total := 0
   for i in [0:n] do
@@ -54,19 +58,22 @@ def distinct (xs : Array USize) : Nat := Id.run do
     seen := seen.insert x
   return seen.size
 
-def results : List String :=
-  let xs := fresh 3000
-  let first := addrs xs 0
-  let total := churn 400000
-  let second := addrs xs total
-  let ys := fresh 3000
-  let others := addrs ys total
-  let total' := churn 400000
-  let third := addrs xs total'
-  let others' := addrs ys total'
-  [ s!"churned {total} {total'}",
-    s!"same after allocation: {first == second}",
-    s!"same again: {second == third}",
-    s!"others the same: {others == others'}",
-    s!"distinct: {distinct (first ++ others)}",
-    s!"sizes: {xs.size} {ys.size}" ]
+def main : IO Unit := do
+  let size ← IO.mkRef 3000
+  let xs ← fresh (← size.get)
+  let ys ← fresh (← size.get)
+  let first ← addrs xs
+  let others ← addrs ys
+  -- Two arrays of 3000 objects each, all of them distinct.
+  IO.println s!"distinct before: {distinct (first ++ others)}"
+  let total ← churn 400000
+  let second ← addrs xs
+  let others' ← addrs ys
+  let total' ← churn 400000
+  let third ← addrs xs
+  IO.println s!"churned {total} {total'}"
+  IO.println s!"same after allocation: {first == second}"
+  IO.println s!"same again: {second == third}"
+  IO.println s!"others the same: {others == others'}"
+  IO.println s!"distinct after: {distinct (third ++ others')}"
+  IO.println s!"sizes: {xs.size} {ys.size}"
