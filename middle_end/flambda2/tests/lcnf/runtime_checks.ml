@@ -1532,6 +1532,38 @@ struct
       "scalar arrays: the %d elements from %d of %d" len pos size;
     a, expected
 
+  (* Compares the array with others: one with the same elements, its first
+     elements, and one that differs at one index. The order is that of the
+     elements at the first index where they differ, or 0. *)
+  let compare state a expected =
+    let size = Array.length expected in
+    let order a b =
+      A.compare_leaves a b (fun x y ~len ->
+          let rec from i =
+            if i = len
+            then 0
+            else
+              let c = Int.compare (E.get x i) (E.get y i) in
+              if c <> 0 then c else from (i + 1)
+          in
+          from 0)
+    in
+    let same = A.of_buffer (A.to_buffer a) in
+    let first = A.truncate a (Random.State.int state (size + 1)) in
+    check
+      (order a same = 0 && order a first = 0 && order first a = 0)
+      "scalar arrays: an array of %d elements differs from itself" size;
+    if size > 0
+    then (
+      let i = Random.State.int state size in
+      let n = (expected.(i) + 1 + Random.State.int state 249) mod 250 in
+      let other = A.set a i (E.element n) in
+      check
+        (order a other = Int.compare expected.(i) n
+        && order other a = Int.compare n expected.(i))
+        "scalar arrays: two arrays of %d elements that differ at %d" size i);
+    a, expected
+
   (* An array without its last elements: they do not only grow. *)
   let truncate state a expected =
     let size = Array.length expected in
@@ -1582,6 +1614,7 @@ struct
            write;
            write;
            sub;
+           compare;
            truncate;
            prefix;
            rebuild

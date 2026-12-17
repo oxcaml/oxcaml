@@ -136,6 +136,14 @@ module type S = sig
   (** Applies the function to the leaves, in the order of their elements. It
       must not write them. *)
   val iter_leaves : t -> (leaf -> unit) -> unit
+
+  (** Compares the elements that two arrays have at the same indices, a leaf
+      at a time. The function is applied, in the order of the elements, to
+      the leaves of the two arrays that hold the same indices and to how many
+      elements both have there, which are their first ones; it must not write
+      them. The result is the first that the function gives that is not 0, or
+      0 once the shorter array has no more elements. *)
+  val compare_leaves : t -> t -> (leaf -> leaf -> len:int -> int) -> int
 end
 
 module Make (L : Leaf) : S with type leaf = L.t and type element = L.element

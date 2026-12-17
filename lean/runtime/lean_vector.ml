@@ -141,6 +141,8 @@ module type S = sig
   val write : t -> pos:int -> leaf -> t
 
   val iter_leaves : t -> (leaf -> unit) -> unit
+
+  val compare_leaves : t -> t -> (leaf -> leaf -> len:int -> int) -> int
 end
 
 module Make (L : Leaf) = struct
@@ -466,6 +468,21 @@ module Make (L : Leaf) = struct
     in
     iter t.root t.shift;
     f t.tail
+
+  (* The leaves of two arrays start at the same indices. If one is shorter
+     than the other, it is the tail of its array, which ends there. *)
+  let compare_leaves (a : t) (b : t) compare =
+    let common = Int.min a.size b.size in
+    let rec from pos =
+      if pos >= common
+      then 0
+      else
+        let leaf = leaf_at a pos and leaf' = leaf_at b pos in
+        let len = Int.min (L.length leaf) (L.length leaf') in
+        let order = compare leaf leaf' ~len in
+        if order <> 0 then order else from (pos + len)
+    in
+    from 0
 
   let to_buffer (t : t) =
     let buffer = L.create t.size in

@@ -876,17 +876,20 @@ let lean_expr_abstract_range e (count : nat) (vars : Lean_array.t) =
 (* Equality *)
 
 let byte_arrays_compare (a : Lean_sarray.Byte_array.t) b =
-  let module B = Lean_sarray.Byte_array in
-  let asz = Lean_sarray.size a and bsz = Lean_sarray.size b in
-  let a = B.to_buffer a and b = B.to_buffer b in
-  let rec go i =
-    if i = min asz bsz
-    then Int.compare asz bsz
-    else
-      let c = Char.compare (Bytes.unsafe_get a i) (Bytes.unsafe_get b i) in
-      if c <> 0 then c else go (i + 1)
+  let c =
+    Lean_sarray.Byte_array.compare_leaves a b (fun x y ~len ->
+        let rec go i =
+          if i = len
+          then 0
+          else
+            let c =
+              Char.compare (Bytes.unsafe_get x i) (Bytes.unsafe_get y i)
+            in
+            if c <> 0 then c else go (i + 1)
+        in
+        go 0)
   in
-  go 0
+  if c <> 0 then c else Int.compare (Lean_sarray.size a) (Lean_sarray.size b)
 
 (* What a comparison may do before it gives up: see [consume]. *)
 type budget =

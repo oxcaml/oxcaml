@@ -66,6 +66,8 @@ module type S = sig
   val write : t -> pos:int -> buffer -> t
 
   val iter_leaves : t -> (buffer -> unit) -> unit
+
+  val compare_leaves : t -> t -> (buffer -> buffer -> len:int -> int) -> int
 end
 
 module Make (L : Lean_vector.Leaf) = struct

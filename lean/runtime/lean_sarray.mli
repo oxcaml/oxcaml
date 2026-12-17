@@ -82,6 +82,14 @@ module type S = sig
   (** Applies the function to buffers that between them hold the elements of
       the array, in order. It must not write them. *)
   val iter_leaves : t -> (buffer -> unit) -> unit
+
+  (** Compares the elements that two arrays have at the same indices. The
+      function is applied, in the order of the elements, to two buffers that
+      start with the elements of the two arrays from one index on, and to how
+      many of them to compare; it must not write the buffers. The result is
+      the first that the function gives that is not 0, or 0 once the shorter
+      array has no more elements. *)
+  val compare_leaves : t -> t -> (buffer -> buffer -> len:int -> int) -> int
 end
 
 module Byte_array : S with type buffer = bytes and type element = char

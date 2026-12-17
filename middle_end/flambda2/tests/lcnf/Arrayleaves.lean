@@ -88,6 +88,23 @@ def setWords (b : ByteArray) (i : USize) : ByteArray :=
     b.usetUInt32LE i 0xa1a2a3a4 h else b
   if h : i.toNat + 2 ≤ b.size then b.usetUInt16LE i 0xfffe h else b
 
+/-- How two byte arrays compare, in each of the three ways. -/
+def order (a b : ByteArray) : Nat :=
+  (match compare a b with | .lt => 100 | .eq => 200 | .gt => 300)
+    + (if a < b then 10 else 0) + (if a == b then 1 else 0)
+
+/-- Arrays that differ from [a] at one index, or only in size. -/
+@[noinline] def orders (a : ByteArray) : List Nat :=
+  let n := a.size
+  let changed := [0, 255, 256, 257, n / 2, n - 1].filterMap fun i =>
+    if h : i < n then
+      let b := a.set! i (a[i] + 1)
+      some (order a b * 1000 + order b a)
+    else none
+  changed ++ [order a a, order a (a.extract 0 n), order a (a.push 0),
+    order (a.push 0) a, order a (a.shrink (n / 2)), order (a.shrink 255) a,
+    order a ((a.shrink 256).push 255), order ByteArray.empty a]
+
 @[noinline] def byteChecks (n : Nat) : List Nat :=
   let a := buildB n
   let viaGet := Id.run do
@@ -177,6 +194,8 @@ def main : IO Unit := do
   for n in [0, 1, 255, 256, 257, 512, 513, 8191, 8192, 8193, 8448, 8449,
       70000, 262400, 262401, 300000] do
     IO.println s!"bytes {n}: {byteChecks n}"
+  for n in [0, 1, 255, 256, 257, 513, 8449, 70000] do
+    IO.println s!"orders {n}: {orders (buildB n)}"
   for n in [0, 1, 85, 86, 255, 256, 257, 6000] do
     IO.println s!"string {n}: {stringChecks n}"
   for n in [0, 1, 32, 33, 1056, 1057, 33000] do

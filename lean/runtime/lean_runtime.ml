@@ -1656,9 +1656,11 @@ let lean_byte_array_hash b =
   murmur_hash (bytes_as_string b) ~pos:0 ~len:(byte_size b) #11L
 
 let byte_array_compare a b =
-  let asz = byte_size a and bsz = byte_size b in
-  let c = memcmp (bytes_as_string a) (bytes_as_string b) 0 0 (min asz bsz) in
-  if c <> 0 then c else Int.compare asz bsz
+  let c =
+    Byte_array.compare_leaves a b (fun a b ~len ->
+        memcmp (Bytes.unsafe_to_string a) (Bytes.unsafe_to_string b) 0 0 len)
+  in
+  if c <> 0 then c else Int.compare (byte_size a) (byte_size b)
 
 let lean_byte_array_compare a b = ordering (byte_array_compare a b)
 
