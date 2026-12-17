@@ -131,6 +131,13 @@ that waits for another does not keep a domain; see
 When one Lean file imports another, compile the imported one first (or list
 it first on the command line).
 
+Lean files are compiled with some settings of their own, whatever the
+command line says: floating-point operations are not fused
+(`-no-float-op-fusion`), so that results are those of Lean, and the backend
+passes `-cfg-block-layout`, `-cfg-merge-blocks`, `-cfg-copy-propagation`,
+`-cfg-value-propagation-float`, `-cfg-value-propagation-flow` and
+`-align-loops` are on. `-O3` is recommended.
+
 ## What works
 
 - **The language**: inductive types, structures, type classes, pattern

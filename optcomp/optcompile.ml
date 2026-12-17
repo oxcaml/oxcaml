@@ -223,10 +223,18 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
       Misc.try_finally ?always:None
         ~exceptionally:Misc.remove_successful_output_files (fun () ->
           (* Lean's own compiler does not fuse floating-point operations, so
-             neither is done here: a fused multiply and add rounds once. *)
+             neither is done here: a fused multiply and add rounds once. The
+             passes over the CFG that are not yet on by default are worth having
+             for the loops that Lean code is made of. *)
           let main_module_block_format =
             Misc.protect_refs
-              [R (Oxcaml_flags.float_op_fusion, false)]
+              [ R (Oxcaml_flags.float_op_fusion, false);
+                R (Oxcaml_flags.cfg_block_layout, true);
+                R (Oxcaml_flags.cfg_merge_blocks, true);
+                R (Oxcaml_flags.cfg_value_propagation_float, true);
+                R (Oxcaml_flags.cfg_value_propagation_flow, true);
+                R (Oxcaml_flags.cfg_copy_propagation, true);
+                R (Oxcaml_flags.align_loops, true) ]
               (fun () ->
                 compile_lcnf ~keep_symbol_tables ~source_file
                   ~prefixname:(Unit_info.prefix info.target)
