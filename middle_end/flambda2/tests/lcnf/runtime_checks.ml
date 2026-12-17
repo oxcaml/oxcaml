@@ -1938,6 +1938,31 @@ let check_failing_spawn_hook () =
       (describe_status status) text wanted
   | None, _ -> fail "tasks after a failing spawn hook: the program does not end"
 
+(* The error of a conversion of a large number gives its number of bits rather
+   than its digits, which take quadratic time to write. *)
+let check_large_conversion_errors () =
+  let digits = R.lean_nat_big_to_decimal (two_to 2000) in
+  let expect what f expected =
+    match f () with
+    | (_ : int) -> fail "%s raises nothing" what
+    | exception Failure message ->
+      check
+        (String.equal message expected)
+        "%s raises %S, not %S" what message expected
+  in
+  expect "Nat.to_int (2^2000)"
+    (fun () ->
+      Lean_types.Nat.to_int (Option.get (Lean_types.Nat.of_string digits)))
+    (Printf.sprintf "Lean_types.Nat.to_int: a number of 2001 bits outside 0..%d"
+       max_int);
+  expect "Int.to_int (-2^2000)"
+    (fun () ->
+      Lean_types.Int.to_int
+        (Option.get (Lean_types.Int.of_string ("-" ^ digits))))
+    (Printf.sprintf
+       "Lean_types.Int.to_int: a negative number of 2001 bits outside %d..%d"
+       min_int max_int)
+
 let check_all () =
   check_exclusive ();
   check_heartbeats ();
@@ -1964,7 +1989,8 @@ let check_all () =
   check_conversion_errors ();
   check_priorities ();
   check_heartbeats_per_domain ();
-  check_failing_spawn_hook ()
+  check_failing_spawn_hook ();
+  check_large_conversion_errors ()
 
 let () =
   match Array.to_list Sys.argv with

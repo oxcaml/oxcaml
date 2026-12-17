@@ -26,6 +26,21 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
+(* A number in an error message: in decimal, unless writing it out would take
+   long (the conversion is quadratic) and make a long message. *)
+let describe_number n ~to_string =
+  let bits =
+    1
+    + Lean_nat.small_nat_to_int
+        (Lean_nat.lean_nat_log2 (Lean_nat.lean_nat_abs n))
+  in
+  if bits <= 1024
+  then to_string n
+  else
+    Printf.sprintf "a %snumber of %d bits"
+      (if Lean_nat.int_is_neg n then "negative " else "")
+      bits
+
 module Nat = struct
   type t = Lean_nat.nat
 
@@ -46,7 +61,8 @@ module Nat = struct
     | Some n -> n
     | None ->
       failwith
-        (Printf.sprintf "Lean_types.Nat.to_int: %s outside 0..%d" (to_string n)
+        (Printf.sprintf "Lean_types.Nat.to_int: %s outside 0..%d"
+           (describe_number n ~to_string)
            max_int)
 
   let of_string = Lean_nat.nat_of_decimal
@@ -66,7 +82,8 @@ module Int = struct
     | Some n -> n
     | None ->
       failwith
-        (Printf.sprintf "Lean_types.Int.to_int: %s outside %d..%d" (to_string n)
+        (Printf.sprintf "Lean_types.Int.to_int: %s outside %d..%d"
+           (describe_number n ~to_string)
            min_int max_int)
 
   let of_string = Lean_nat.int_of_decimal
