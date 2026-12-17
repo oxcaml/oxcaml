@@ -46,8 +46,6 @@ type t =
     flat : Byte_count.t
   }
 
-val block_index_offset_bits : int
-
 val zero : t
 
 val add : t -> t -> t
@@ -55,15 +53,6 @@ val add : t -> t -> t
 val count : _ Lambda.mixed_block_element -> t
 
 val count_types_shape : Types.mixed_product_shape -> t
-
-val has_value_and_flat : t -> bool
-
-val value_prefix_len : t -> int
-
-(** Whether a native-code mixed block with these contents has a layout word
-    before its first field: that is, whether its value prefix is too long for
-    the scan mask in the block's header. *)
-val has_layout_word : t -> bool
 
 val size_in_words : t -> int
 
@@ -104,16 +93,7 @@ module Wrt_path : sig
 
   val all : t -> mpb
 
-  type offset_and_gap_bytes =
-    { offset_bytes : Byte_count.t;
-      gap_bytes : Byte_count.t
-    }
-
-  (** Compute the offset and gap in bytes for an index to [here]. Returns [None]
-      if the index could lead to an "illegal" gap of 2^16 or greater bytes,
-      which is the case if either:
-      - An index to [here] would have an illegal gap.
-      - Conservatively, whether an index to [here] could be deepened to have an
-        illegal gap. *)
-  val offset_and_gap : t -> offset_and_gap_bytes option
+  (** The offset in bytes of [here] from the start of the outer element: the
+      size of everything to its left. *)
+  val offset_bytes : t -> Byte_count.t
 end

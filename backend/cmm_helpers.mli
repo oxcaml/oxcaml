@@ -17,8 +17,8 @@
 
 open Cmm
 
-(** Tags for unboxed or untagged arrays using mixed block headers with
-    scannable_prefix = 0 *)
+(** Tags for unboxed or untagged arrays using mixed block headers with no
+    scannable words *)
 module Unboxed_or_untagged_array_tags : sig
   val untagged_int_array_tag : int
 
@@ -105,18 +105,18 @@ val block_header : int -> int -> nativeint
 (** Same as block_header, but with GC bits set to black *)
 val black_block_header : int -> int -> nativeint
 
-(** Same as black_block_header, but for a mixed block *)
-val black_mixed_block_header :
-  int -> int -> scannable_prefix_len:int -> nativeint
+(** Same as black_block_header, but for a mixed block with no layout word, whose
+    word [i] is unscannable iff [unscannable.(i)]. *)
+val black_mixed_block_header : int -> int -> unscannable:bool array -> nativeint
+
+(** Same as black_block_header, but for a block with a scannable tag none of
+    whose words are scanned. *)
+val black_unscannable_block_header : int -> int -> nativeint
 
 (** The scan words of the layout block for a block whose user word [i] is
     unscannable iff [unscannable.(i)], in the canonical form which the runtime
     requires. *)
 val mixed_block_layout_words : unscannable:bool array -> nativeint list
-
-(** Whether a mixed block with this many values before its flat suffix needs a
-    layout block. *)
-val mixed_block_has_layout_block : value_prefix_size:int -> bool
 
 (** The header of a static mixed block of [sz] words, the first being its layout
     word, pointing to [layout]. *)
@@ -480,9 +480,11 @@ val make_closure_alloc :
   memory_chunk list ->
   expression
 
-(** Allocate an mixed block of the corresponding tag and scannable prefix size.
-    The [memory_chunk] list should give the memory_chunk corresponding to each
-    element from the [expression] list.
+(** Allocate a mixed block of the corresponding tag, whose word [i] (not
+    counting any layout word) is unscannable iff [unscannable.(i)]; [None] means
+    that every word is unscannable. [layout] is the layout block, if the block
+    needs one. The [memory_chunk] list should give the memory_chunk
+    corresponding to each element from the [expression] list.
 
     See {!make_alloc} for information about [~strict_init]. *)
 val make_mixed_alloc :
@@ -490,7 +492,7 @@ val make_mixed_alloc :
   mode:Cmm.Alloc_mode.t ->
   Debuginfo.t ->
   tag:int ->
-  value_prefix_size:int ->
+  unscannable:bool array option ->
   layout:Cmm.symbol option ->
   expression list ->
   memory_chunk list ->

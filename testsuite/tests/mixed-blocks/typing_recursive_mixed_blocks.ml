@@ -12,7 +12,7 @@ type rec_t = { rec_t : rec_t; x1 : float#; }
 type t = { t : rec_t; x2 : float#; }
 |}];;
 
-(* OK: the recursive use is for a field in the value prefix. *)
+(* OK: the recursive use is for a value field. *)
 let rec rec_t = { rec_t; x1 = #4.0 }
 
 [%%expect {|
@@ -49,7 +49,7 @@ type cstr = A of cstr * float#
 type cstr = A of cstr * float#
 |}];;
 
-(* OK: the recursive use is for a field in the value prefix. *)
+(* OK: the recursive use is for a value field. *)
 let rec rec_cstr = A (rec_cstr, #4.0)
 [%%expect {|
 val rec_cstr : cstr = A (<cycle>, <abstr>)
@@ -84,7 +84,7 @@ type cstr = A of { cstr : cstr; flt : float# }
 type cstr = A of { cstr : cstr; flt : float#; }
 |}];;
 
-(* OK: the recursive use is for a field in the value prefix. *)
+(* OK: the recursive use is for a value field. *)
 let rec rec_cstr = A { cstr = rec_cstr; flt = #4.0 }
 [%%expect {|
 val rec_cstr : cstr = A {cstr = <cycle>; flt = <abstr>}
@@ -113,7 +113,7 @@ let rec good_block = let _ = A { cstr = good_block; flt = #4.0 } in
 val good_block : cstr = A {cstr = <cycle>; flt = <abstr>}
 |}];;
 
-(* OK: the recursive variable is stored in the value prefix of a mixed block,
+(* OK: the recursive variable is stored in a value field of a mixed block,
    reached through an unboxed product. *)
 
 type t2 = { t2 : #(t2 option * float#); i : int }

@@ -181,9 +181,8 @@ let () =
 (*******************************************************)
 (* Test 5: fields of a mixed block.
 
-   The value fields of a mixed block are reordered before the flat suffix, so
-   rather than hard-coding the field offsets we take them from block indices
-   (a block index to a single value field is just a byte offset). *)
+   Rather than hard-coding the field offsets we take them from block indices
+   (a block index is just a byte offset). *)
 
 type pt_mixed = { f : int64_u; x : int; mutable y : int; mutable z : string }
 

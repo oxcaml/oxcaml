@@ -65,49 +65,39 @@ module Singleton_mixed_block_element = struct
     | Untagged_immediate -> Format.fprintf ppf "Untagged_immediate"
 end
 
-type 'a shape = 'a Singleton_mixed_block_element.t array
-
 type 'a shape_with_paths = ('a Singleton_mixed_block_element.t * path) array
 
 type 'a tree =
   | Leaf of
       { element : 'a Singleton_mixed_block_element.t;
-        new_index : int
+        flattened_index : int
       }
   | Node of { children : 'a tree array }
 
 type 'a t =
-  { prefix : 'a shape;
-    suffix : 'a shape;
-    flattened_reordered_shape : 'a shape_with_paths;
+  { flattened_shape : 'a shape_with_paths;
     forest : 'a tree array;
     print_locality : Format.formatter -> 'a -> unit
   }
 
-let value_prefix t = t.prefix
-
-let flat_suffix t = t.suffix
-
-let value_prefix_len t = Array.length t.prefix
-
-let flattened_reordered_shape t = Array.map fst t.flattened_reordered_shape
+let flattened_shape t = Array.map fst t.flattened_shape
 
 let print_indentation ppf k =
   for _ = 1 to k do
     Format.fprintf ppf "  "
   done
 
-let print_element print_locality ppf element new_index =
-  Format.fprintf ppf "%a (new_index=%d)\n%!"
+let print_element print_locality ppf element flattened_index =
+  Format.fprintf ppf "%a (flattened_index=%d)\n%!"
     (Singleton_mixed_block_element.print print_locality)
-    element new_index
+    element flattened_index
 
 let rec print_tree print_locality ~indent ~index ppf tree =
   match tree with
-  | Leaf { element; new_index } ->
+  | Leaf { element; flattened_index } ->
     print_indentation ppf indent;
     Format.fprintf ppf "[%d] " index;
-    print_element print_locality ppf element new_index
+    print_element print_locality ppf element flattened_index
   | Node { children } ->
     print_indentation ppf indent;
     Format.fprintf ppf "[%d]\n%!" index;
@@ -126,23 +116,161 @@ let rec flatten_tree_array arr =
   Array.to_list arr
   |> List.concat_map (fun tree ->
       match tree with
-      | Leaf { new_index; _ } -> [new_index]
+      | Leaf { flattened_index; _ } -> [flattened_index]
       | Node { children } -> flatten_tree_array children)
 
-let new_indexes_to_old_indexes t =
-  let old_indexes_to_new_indexes =
-    flatten_tree_array t.forest |> Array.of_list
+let path_of_flattened_index t flattened_index =
+  snd t.flattened_shape.(flattened_index)
+
+let flattened_length t = Array.length t.flattened_shape
+
+let size_in_words : _ Singleton_mixed_block_element.t -> int = function
+  | Value _ | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
+  | Bits64 | Mask | Word | Untagged_immediate ->
+    1
+  | Vec128 -> 2
+  | Vec256 -> 4
+  | Vec512 -> 8
+
+let is_value : _ Singleton_mixed_block_element.t -> bool = function
+  | Value _ -> true
+  | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
+  | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
+    false
+
+let unscannable_words t =
+  Array.to_list t.flattened_shape
+  |> List.concat_map (fun (element, _) ->
+      List.init (size_in_words element) (fun _ -> not (is_value element)))
+  |> Array.of_list
+
+(* A scan mask can have a repeat of [n] (its final [n] bits describing, tiled,
+   the words beyond it) iff the scannability of every word beyond the mask is
+   the same as the word [n] before that word. This is the number of words such
+   a mask must cover, for a block of [len] words whose word [i] is unscannable
+   iff [unscannable i]. *)
+let mask_words_for_repeat ~unscannable ~len n =
+  let rec last_difference i =
+    if i < n
+    then -1
+    else if Bool.equal (unscannable i) (unscannable (i - n))
+    then last_difference (i - 1)
+    else i
   in
-  let result = Array.make (Array.length old_indexes_to_new_indexes) (-1) in
-  Array.iteri
-    (fun old_index new_index -> result.(new_index) <- old_index)
-    old_indexes_to_new_indexes;
-  result
+  last_difference (len - 1) + 1
 
-let new_index_to_old_path t new_index =
-  snd t.flattened_reordered_shape.(new_index)
+(* The inline (01) format: a 16-bit scan mask in the header (bit i = word i,
+   1 = unscannable; bits beyond the block are 1), and a repeat. Only a block
+   longer than the mask has a repeat: the smallest which describes it, so that
+   a block with no scannable word has a repeat of 1, as
+   [Reserved_unscannable_block] in mlvalues.h gives it.
+   [None] if no repeat describes the block. *)
+let inline_repeat ~unscannable ~wosize =
+  let bits = Header_bits.scan_mask_bits in
+  if wosize <= bits
+  then Some 0
+  else
+    Seq.find
+      (fun n -> mask_words_for_repeat ~unscannable ~len:wosize n <= bits)
+      (Seq.init ((1 lsl Header_bits.repeat_bits) - 1) (fun n -> n + 1))
 
-let new_block_length t = Array.length t.flattened_reordered_shape
+let needs_layout_word ~unscannable =
+  Array.exists Fun.id unscannable
+  && Option.is_none
+       (inline_repeat ~unscannable:(Array.get unscannable)
+          ~wosize:(Array.length unscannable))
+
+(* A block with no unscannable word is not a mixed block: it has the legacy
+   (00) format, whose reserved bits are zero. *)
+let inline_reserved ~unscannable ~wosize =
+  if not (Seq.exists unscannable (Seq.init wosize Fun.id))
+  then 0
+  else
+    let repeat =
+      match inline_repeat ~unscannable ~wosize with
+      | Some repeat -> repeat
+      | None ->
+        Misc.fatal_errorf "Mixed block of %d words needs a layout block" wosize
+    in
+    let mask =
+      Seq.fold_left
+        (fun mask i ->
+          if i >= wosize || unscannable i then mask lor (1 lsl i) else mask)
+        0
+        (Seq.init Header_bits.scan_mask_bits Fun.id)
+    in
+    Header_bits.format_inline
+    lsl (Header_bits.format_shift - Header_bits.scan_mask_shift)
+    lor (repeat lsl (Header_bits.repeat_shift - Header_bits.scan_mask_shift))
+    lor mask
+
+(* The external (11) format: no scan mask or repeat in the header. *)
+let external_reserved =
+  Header_bits.format_external
+  lsl (Header_bits.format_shift - Header_bits.scan_mask_shift)
+
+(* The scan words of a layout block, for a block whose user word [i] is
+   unscannable iff [unscannable.(i)]. Each scan word has a mask for the next
+   [Header_bits.scan_word_mask_bits] user words (1 = unscannable); the last
+   may also have a repeat (see [mask_words_for_repeat]), describing the user
+   words beyond the masks. The result is the canonical form
+   which the runtime checks: as few scan words as possible; a repeat only if
+   the masks don't reach the end of the block; and ones in any mask bits
+   beyond the end of the block. *)
+let layout_words ~unscannable =
+  let len = Array.length unscannable in
+  let bits = Header_bits.scan_word_mask_bits in
+  let scan_word j ~repeat =
+    let mask =
+      Seq.fold_left
+        (fun mask b ->
+          let i = (j * bits) + b in
+          if i >= len || unscannable.(i)
+          then Nativeint.logor mask (Nativeint.shift_left 1n b)
+          else mask)
+        0n (Seq.init bits Fun.id)
+    in
+    Nativeint.logor mask
+      (Nativeint.shift_left (Nativeint.of_int repeat)
+         Header_bits.scan_word_repeat_shift)
+  in
+  (* The fewest scan words which can have a repeat of [n]: one backward scan
+     of the block for each repeat. *)
+  let words_for_repeat n =
+    let mask_words =
+      mask_words_for_repeat ~unscannable:(Array.get unscannable) ~len n
+    in
+    max 1 ((mask_words + bits - 1) / bits)
+  in
+  let k, n =
+    List.init Header_bits.scan_word_repeat_max (fun i ->
+        let n = i + 1 in
+        words_for_repeat n, n)
+    |> List.fold_left
+         (fun ((best_k, _) as best) ((k, _) as candidate) ->
+           if k < best_k then candidate else best)
+         (max_int, 0)
+  in
+  let exact = ((len - 1) / bits) + 1 in
+  if k < exact
+  then List.init k (fun j -> scan_word j ~repeat:(if j = k - 1 then n else 0))
+  else List.init exact (fun j -> scan_word j ~repeat:0)
+
+(* Only native code has layout words: in bytecode and JSIR, a block's fields
+   start at its first word. *)
+let has_layout_word t =
+  Clflags.target_is_native ()
+  && needs_layout_word ~unscannable:(unscannable_words t)
+
+let words_before t flattened_index =
+  let words = ref 0 in
+  for i = 0 to flattened_index - 1 do
+    words := !words + size_in_words (fst t.flattened_shape.(i))
+  done;
+  !words
+
+let offset_in_words t flattened_index =
+  (if has_layout_word t then 1 else 0) + words_before t flattened_index
 
 module Field_for_printing = struct
   type 'a t =
@@ -153,30 +281,16 @@ module Field_for_printing = struct
           offset_in_words : int
         }
 
-  let size_in_words : _ Singleton_mixed_block_element.t -> int = function
-    | Value _ | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
-    | Bits64 | Mask | Word | Untagged_immediate ->
-      1
-    | Vec128 -> 2
-    | Vec256 -> 4
-    | Vec512 -> 8
-
-  let offset_in_words t new_index =
-    let offset = ref 0 in
-    for i = 0 to new_index - 1 do
-      offset := !offset + size_in_words (fst t.flattened_reordered_shape.(i))
-    done;
-    !offset
-
   let of_shape shape ~index =
     match shape.forest.(index) with
     | Node { children = [||] } -> Void
     | Node _ -> Unboxed_product
-    | Leaf { element; new_index } ->
-      Singleton { element; offset_in_words = offset_in_words shape new_index }
+    | Leaf { element; flattened_index } ->
+      Singleton
+        { element; offset_in_words = words_before shape flattened_index }
 end
 
-let lookup_path_producing_new_indexes ({ forest; _ } as t) path =
+let lookup_path ({ forest; _ } as t) path =
   let original_path = path in
   match path with
   | [] -> Misc.fatal_errorf "No path provided:@ %a" print t
@@ -184,7 +298,7 @@ let lookup_path_producing_new_indexes ({ forest; _ } as t) path =
     let tree = forest.(index) in
     let rec lookup_path' path tree =
       match path, tree with
-      | [], Leaf { new_index; _ } -> [new_index]
+      | [], Leaf { flattened_index; _ } -> [flattened_index]
       | index :: path, Node { children; _ } ->
         lookup_path' path children.(index)
       | [], Node { children } -> flatten_tree_array children
@@ -196,8 +310,8 @@ let lookup_path_producing_new_indexes ({ forest; _ } as t) path =
     lookup_path' path tree
 
 let lookup_singleton_field t index =
-  match lookup_path_producing_new_indexes t [index] with
-  | [new_index] -> new_index
+  match lookup_path t [index] with
+  | [flattened_index] -> flattened_index
   | _ ->
     Misc.fatal_errorf
       "lookup_singleton_field: expected exactly one flattened index for field \
@@ -253,72 +367,32 @@ and flatten_list : 'a Lambda.mixed_block_element array -> 'a shape_with_paths =
  fun sub_elements ->
   Array.mapi flatten_one sub_elements |> Misc.Stdlib.Array.concat_arrays
 
-let rec build_tree_one :
-    (path, int) Hashtbl.t ->
-    path ->
-    int ->
-    'a Lambda.mixed_block_element ->
-    'a tree =
- fun old_path_to_new_index path index element ->
+(* Builds the trees for [sub_elements], whose first flattened element has index
+   [next]; returns them with the index after their last flattened element. *)
+let rec build_tree_one : int -> 'a Lambda.mixed_block_element -> 'a tree * int =
+ fun next element ->
   match singleton_or_product_of_mixed_block_element element with
-  | Singleton element -> (
-    let path = List.rev (index :: path) in
-    match Hashtbl.find_opt old_path_to_new_index path with
-    | None ->
-      Misc.fatal_errorf "build_tree_one: path=%s\n%!"
-        (String.concat ", " (List.map string_of_int path))
-    | Some new_index -> Leaf { element; new_index })
+  | Singleton element -> Leaf { element; flattened_index = next }, next + 1
   | Product sub_elements ->
-    let children =
-      build_tree_list old_path_to_new_index (index :: path) sub_elements
-    in
-    Node { children }
+    let children, next = build_tree_list next sub_elements in
+    Node { children }, next
 
 and build_tree_list :
-    (path, int) Hashtbl.t ->
-    path ->
-    'a Lambda.mixed_block_element array ->
-    'a tree array =
- fun old_path_to_new_index path sub_elements ->
-  Array.mapi
-    (fun i sub_element ->
-      build_tree_one old_path_to_new_index path i sub_element)
-    sub_elements
+    int -> 'a Lambda.mixed_block_element array -> 'a tree array * int =
+ fun next sub_elements ->
+  let next = ref next in
+  let trees =
+    Array.map
+      (fun sub_element ->
+        let tree, next' = build_tree_one !next sub_element in
+        next := next';
+        tree)
+      sub_elements
+  in
+  trees, !next
 
 let of_mixed_block_elements ~print_locality
     (original_shape : 'a Lambda.mixed_block_element array) : 'a t =
-  let flattened_shape_with_paths = flatten_list original_shape in
-  let prefix = ref [] in
-  let suffix = ref [] in
-  for idx = Array.length flattened_shape_with_paths - 1 downto 0 do
-    let elem, path = flattened_shape_with_paths.(idx) in
-    let is_value =
-      match elem with
-      | Value _ -> true
-      | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
-      | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
-        false
-    in
-    if is_value
-    then prefix := (elem, path) :: !prefix
-    else suffix := (elem, path) :: !suffix
-  done;
-  let prefix = Array.of_list !prefix in
-  let suffix = Array.of_list !suffix in
-  let flattened_reordered_shape = Array.append prefix suffix in
-  let new_index_to_old_path =
-    Array.make (Array.length flattened_reordered_shape) []
-  in
-  let old_path_to_new_index = Hashtbl.create (Array.length original_shape) in
-  Array.iteri
-    (fun new_index (_elem, old_path) ->
-      new_index_to_old_path.(new_index) <- old_path;
-      Hashtbl.replace old_path_to_new_index old_path new_index)
-    flattened_reordered_shape;
-  let forest = build_tree_list old_path_to_new_index [] original_shape in
-  { prefix = Array.map fst prefix;
-    suffix = Array.map fst suffix;
-    flattened_reordered_shape;
-    forest;
-    print_locality
-  }
+  let flattened_shape = flatten_list original_shape in
+  let forest, _ = build_tree_list 0 original_shape in
+  { flattened_shape; forest; print_locality }

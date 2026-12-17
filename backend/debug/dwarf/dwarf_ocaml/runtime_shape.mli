@@ -272,7 +272,7 @@ val map_mixed_block_field_label :
 (** Create a constructor with tuple-style arguments for use in variants.
 
     Note that in [args], the order matters for the runtime memory layout. Ensure
-    fields are in the correct order (i.e., values occur before non-values). *)
+    fields are in the order in which the block stores them. *)
 val constructor_with_tuple_arg :
   name:string ->
   is_constant:bool ->
@@ -282,7 +282,7 @@ val constructor_with_tuple_arg :
 (** Create a constructor with record-style arguments for use in variants.
 
     Note that in [args], the order matters for the runtime memory layout. Ensure
-    fields are in the correct order (i.e., values occur before non-values). *)
+    fields are in the order in which the block stores them. *)
 val constructor_with_record_arg :
   name:string ->
   is_constant:bool ->

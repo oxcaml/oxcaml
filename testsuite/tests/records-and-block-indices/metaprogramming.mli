@@ -58,7 +58,7 @@ module Layout : sig
 
   val all_ignorable : t -> bool
 
-  val reordered_in_block : t -> bool
+  val has_value_after_flat : t -> bool
 
   val contains_vec128 : t -> bool
 

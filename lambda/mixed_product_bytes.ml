@@ -43,8 +43,6 @@ type t =
     flat : int
   }
 
-let block_index_offset_bits = 52
-
 let zero = { value = 0; flat = 0 }
 
 let add { value; flat } { value = value'; flat = flat' } =
@@ -88,16 +86,9 @@ let rec count_types_element (elt : Types.mixed_block_element) : t =
 let count_types_shape shape =
   Array.fold_left (fun acc elt -> add acc (count_types_element elt)) zero shape
 
-let has_value_and_flat { value; flat } = value > 0 && flat > 0
-
 let all_value { flat; _ } = Byte_count.is_zero flat
 
 let shape_is_all_value shape = all_value (count (Product shape))
-
-let value_prefix_len t = Byte_count.on_64_bit_arch t.value / 8
-
-let has_layout_word t =
-  (not (all_value t)) && value_prefix_len t >= Header_bits.scan_mask_bits
 
 let size_in_words t =
   Byte_count.on_64_bit_arch (Byte_count.add t.value t.flat) / 8
@@ -152,35 +143,6 @@ module Wrt_path = struct
     let flat = Byte_count.(add (add here.flat left.flat) right.flat) in
     { value; flat }
 
-  let lowest_invalid_gap_on_64_bit_arch = 1 lsl (64 - block_index_offset_bits)
-
-  type offset_and_gap_bytes =
-    { offset_bytes : Byte_count.t;
-      gap_bytes : Byte_count.t
-    }
-
-  let offset_and_gap { here; left; right } =
-    let offset_bytes =
-      if Byte_count.is_zero here.value
-      then
-        (* If the element is all flats, then the offset points to the first flat
-           element rather than the first value element *)
-        Byte_count.(add (add left.value left.flat) right.value)
-      else left.value
-    in
-    if has_value_and_flat here
-    then
-      let gap_bytes = Byte_count.add left.flat right.value in
-      (* Conservatively assumes that *all* values and flats in [here] can become
-          part of the gap upon deepening (but really, if the deepened pointer
-          still has a gap, it must have at least one value and one flat.) *)
-      let deepened_gap_upper_bound =
-        Byte_count.(add (add gap_bytes here.value) here.flat)
-      in
-      if
-        Byte_count.on_64_bit_arch deepened_gap_upper_bound
-        >= lowest_invalid_gap_on_64_bit_arch
-      then None
-      else Some { offset_bytes; gap_bytes }
-    else Some { offset_bytes; gap_bytes = Byte_count.zero }
+  let offset_bytes { here = _; left; right = _ } =
+    Byte_count.add left.value left.flat
 end

@@ -1381,8 +1381,8 @@ module Big_module_with_big_coercion :
 
 
 module Big_module_with_small_coercion : sig
-  (* Will compile since the struct is coerced into having a small enough
-     scannable prefix *)
+  (* Compiles. It once needed the coercion, which made the scannable prefix
+     small enough *)
   val f_0 : float#
   val a_0 : string
   val a_1 : string
@@ -2204,8 +2204,8 @@ module Big_include :
 |}]
 
 module type Big_module_type = sig
-  (* Does not follow the scannable prefix restriction, but we still allow it
-     since it is a signature. *)
+  (* Does not follow the former scannable prefix restriction. It was always
+     allowed, since it is a signature. *)
   val f_0 : float#
   val a_0 : string
   val a_1 : string

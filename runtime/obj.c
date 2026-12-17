@@ -394,8 +394,8 @@ struct queue_chunk {
 
 #ifdef NATIVE_CODE
 /* The number of scannable fields at the start of block [v], which has
-   header [hd]: its scannable prefix, while the compiler lays mixed
-   blocks out that way. Any layout word is not a field. */
+   header [hd]: those before its first unscannable field. Any layout
+   word is not a field. */
 static mlsize_t scannable_prefix_len(value v, header_t hd)
 {
   mlsize_t first = Has_layout_word_hd(hd) ? 1 : 0;
@@ -461,77 +461,52 @@ CAMLprim value caml_alloc_dummy_float (value size)
 }
 
 #ifdef NATIVE_CODE
-/* Allocate a layout block for blocks of [wosize] words (not counting
-   their layout word), of which the first [scannable_wosize] are
-   scannable. This must be the layout block which the compiler emits
-   for that shape (see [Mixed_block_support.layout_words] in
-   cmm_helpers.ml): as few scan words as possible, the last having a
-   repeat only if the scan masks don't reach the end of the block. */
-static value alloc_prefix_layout_block(mlsize_t wosize,
-                                       mlsize_t scannable_wosize)
+/* The [i]th word of the string [layout], which holds 8-byte
+   little-endian words. */
+static uintnat dummy_layout_word(value layout, mlsize_t i)
 {
-  /* Scan words to hold the whole mask, or to reach past the end of
-     the prefix so that the last mask bit can repeat. */
-  mlsize_t exact = (wosize - 1) / SCAN_WORD_MASK_BITS + 1;
-  mlsize_t repeating = scannable_wosize / SCAN_WORD_MASK_BITS + 1;
-  mlsize_t words = repeating < exact ? repeating : exact;
-  value layout = caml_alloc_shr(words, Abstract_tag);
-
-  for (mlsize_t j = 0; j < words; j++) {
-    /* The number of scannable words which this scan word's mask covers. */
-    mlsize_t start = j * SCAN_WORD_MASK_BITS;
-    mlsize_t scannable = 0;
-    if (scannable_wosize > start) {
-      scannable = scannable_wosize - start;
-      if (scannable > SCAN_WORD_MASK_BITS) scannable = SCAN_WORD_MASK_BITS;
-    }
-    Field(layout, j) = (value)(Low_bits_mask(SCAN_WORD_MASK_BITS)
-                               & ~Low_bits_mask(scannable));
-  }
-  if (repeating < exact) {
-    Field(layout, words - 1) |=
-      (value)((uintnat)1 << SCAN_WORD_REPEAT_SHIFT);
-  }
-  return layout;
+  uintnat word = 0;
+  for (int b = 7; b >= 0; b--)
+    word = (word << 8) | Byte_u(layout, 8 * i + b);
+  return word;
 }
 #endif
 
-/* [size] is a [value] representing the number of words taken by the
-   block's fields (not necessarily the number of fields).
-   [scannable_size] is a [value] representing the length of the prefix
-   of fields that contains pointer values.
+/* [size] is a [value] representing the number of words of fields.
+
+   In native code, [layout] is a string of 8-byte little-endian words,
+   from the compiler, saying which of the fields the GC scans: the
+   block's reserved header bits, then the scan words of its layout
+   block, if it has one.
 */
-CAMLprim value caml_alloc_dummy_mixed (value size, value scannable_size)
+CAMLprim value caml_alloc_dummy_mixed(value size, value layout)
 {
   mlsize_t wosize = Long_val(size);
 #ifdef NATIVE_CODE
-  mlsize_t scannable_wosize = Long_val(scannable_size);
-  /* The below code runs for bytecode and native code, and critically assumes
-     that a double record field can be stored in one word. That's true both for
-     32-bit and 64-bit bytecode (as a double record field in a mixed record is
-     always boxed), and for 64-bit native code (as the double record field is
-     stored flat, taking up 1 word).
-  */
+  CAMLparam1(layout);
+  CAMLlocal1(layout_block);
+  /* The below code critically assumes that a double record field can
+     be stored in one word, as it is in 64-bit native code. */
   static_assert(Double_wosize == 1, "");
-  if (scannable_wosize >= HEADER_SCAN_MASK_BITS && scannable_wosize < wosize) {
-    /* The prefix is too long for the header's scan mask, so the block
-       starts with a layout word, as the compiler's blocks of this
-       shape do. [caml_update_dummy] replaces this layout block with
-       the compiler's. */
-    layout_t layout =
-      (layout_t)alloc_prefix_layout_block(wosize, scannable_wosize);
-    reserved_t reserved =
-      Reserved_hd((header_t)HEADER_FORMAT_EXTERNAL << HEADER_FORMAT_SHIFT);
-    return caml_alloc_with_layout(wosize + 1, 0, reserved, layout);
+  mlsize_t words = caml_string_length(layout) / 8;
+  CAMLassert(words >= 1);
+  reserved_t reserved = (reserved_t)dummy_layout_word(layout, 0);
+  if (words > 1) {
+    /* The block starts with a layout word, as the compiler's blocks
+       of this shape do. [caml_update_dummy] replaces this layout
+       block with the compiler's. */
+    layout_block = caml_alloc_shr(words - 1, Abstract_tag);
+    for (mlsize_t j = 1; j < words; j++)
+      Field(layout_block, j - 1) = (value)dummy_layout_word(layout, j);
+    CAMLreturn(caml_alloc_with_layout(wosize + 1, 0, reserved,
+                                      (layout_t)layout_block));
   }
-  reserved_t reserved =
-    Reserved_mixed_block_scannable_wosize_native(scannable_wosize, wosize);
+  CAMLreturn(caml_alloc_with_reserved(wosize, 0, reserved));
 #else
-  /* [scannable_size] can't be used meaningfully in bytecode */
-  (void)scannable_size;
-  reserved_t reserved = Faux_mixed_block_sentinel;
+  /* [layout] can't be used meaningfully in bytecode */
+  (void)layout;
+  return caml_alloc_with_reserved(wosize, 0, Faux_mixed_block_sentinel);
 #endif // NATIVE_CODE
-  return caml_alloc_with_reserved (wosize, 0, reserved);
 }
 
 /* This is a specialized primitive despite being expressible in terms

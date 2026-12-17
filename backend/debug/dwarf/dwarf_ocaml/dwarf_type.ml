@@ -365,21 +365,23 @@ let create_unboxed_base_layout_die ~reference ~parent_proto_die ?name ~byte_size
     ()
 
 (* The size in bytes of the layout word, if any, at the start of a block whose
-   fields have the given layouts. A mixed block has one if more values precede
-   its first non-value than the scan mask in its header can describe. *)
+   fields have the given layouts (see [Mixed_block_shape.needs_layout_word]). *)
 let layout_word_size (layouts : RL.t list) =
-  let rec value_prefix_len len (layouts : RL.t list) =
-    match layouts with
-    | [] -> None
-    | Value :: layouts -> value_prefix_len (len + 1) layouts
-    | ( Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Vec128 | Vec256
-      | Vec512 | Mask | Word | Untagged_immediate )
-      :: _ ->
-      Some len
+  let unscannable =
+    List.concat_map
+      (fun (layout : RL.t) ->
+        let words flat =
+          List.init (RL.size_in_memory layout / 8) (fun _ -> flat)
+        in
+        match layout with
+        | Value -> words false
+        | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Vec128 | Vec256
+        | Vec512 | Mask | Word | Untagged_immediate ->
+          words true)
+      layouts
+    |> Array.of_list
   in
-  match value_prefix_len 0 layouts with
-  | Some len when len >= Header_bits.scan_mask_bits -> Arch.size_addr
-  | Some _ | None -> 0
+  if Mixed_block_shape.needs_layout_word ~unscannable then Arch.size_addr else 0
 
 let create_record_die ~reference ~parent_proto_die ?name
     ?(first_field_offset = 0) ~fields () =

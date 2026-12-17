@@ -92,7 +92,7 @@ module Layout = struct
       last_value_after_flat : bool
     }
 
-  let reordered_in_block t =
+  let has_value_after_flat t =
     let rec aux t acc =
       match t with
       | Value _ -> { acc with last_value_after_flat = acc.seen_flat }
@@ -342,7 +342,7 @@ module Type_structure = struct
         && not (Layout.contains_void ty_layout)
       in
       let supported_by_block_indices =
-        (not (Layout.reordered_in_block ty_layout))
+        (not (Layout.has_value_after_flat ty_layout))
         && Layout.is_non_float ty_layout
       in
       if supported_in_arrays && supported_by_block_indices

@@ -199,14 +199,14 @@ type unboxed_int64 = { a : int; b : int64_u; c : int }
 let get_unboxed_int64 (r : unboxed_int64) = r.b
 [%%expect_asm X86_64{|
 get_unboxed_int64:
-  movq  16(%rax), %rax
+  movq  8(%rax), %rax
   ret
 |}]
 
 let get_after_unboxed (r : unboxed_int64) = r.c
 [%%expect_asm X86_64{|
 get_after_unboxed:
-  movq  8(%rax), %rax
+  movq  16(%rax), %rax
   ret
 |}]
 
@@ -215,14 +215,14 @@ type unboxed_float = { x : float#; y : int }
 let get_unboxed_float (r : unboxed_float) = r.x
 [%%expect_asm X86_64{|
 get_unboxed_float:
-  vmovsd 8(%rax), %xmm0
+  vmovsd (%rax), %xmm0
   ret
 |}]
 
 let get_after_float (r : unboxed_float) = r.y
 [%%expect_asm X86_64{|
 get_after_float:
-  movq  (%rax), %rax
+  movq  8(%rax), %rax
   ret
 |}]
 
@@ -231,7 +231,7 @@ type unboxed_int32 = { i : int32_u; j : int }
 let get_unboxed_int32 (r : unboxed_int32) = r.i
 [%%expect_asm X86_64{|
 get_unboxed_int32:
-  movslq 8(%rax), %rax
+  movslq (%rax), %rax
   ret
 |}]
 
@@ -240,14 +240,14 @@ type mutable_unboxed = { mutable p : int64_u; q : int }
 let get_mut_unboxed (r : mutable_unboxed) = r.p
 [%%expect_asm X86_64{|
 get_mut_unboxed:
-  movq  8(%rax), %rax
+  movq  (%rax), %rax
   ret
 |}]
 
 let set_mut_unboxed (r : mutable_unboxed) (v : int64_u) = r.p <- v
 [%%expect_asm X86_64{|
 set_mut_unboxed:
-  movq  %rbx, 8(%rax)
+  movq  %rbx, (%rax)
   movl  $1, %eax
   ret
 |}]
@@ -258,7 +258,7 @@ set_mut_unboxed:
 let set_mut_unboxed_min_int32 (r : mutable_unboxed) = r.p <- -#0x80000000L
 [%%expect_asm X86_64{|
 set_mut_unboxed_min_int32:
-  movq  $-2147483648, 8(%rax)
+  movq  $-2147483648, (%rax)
   movl  $1, %eax
   ret
 |}]
@@ -267,7 +267,7 @@ let set_mut_unboxed_below_min_int32 (r : mutable_unboxed) = r.p <- -#0x80000001L
 [%%expect_asm X86_64{|
 set_mut_unboxed_below_min_int32:
   movabsq $-2147483649, %rbx
-  movq  %rbx, 8(%rax)
+  movq  %rbx, (%rax)
   movl  $1, %eax
   ret
 |}]

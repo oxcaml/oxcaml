@@ -942,11 +942,10 @@ and tag = Ordinary of {src_index: int;  (* Unique name (per type) *)
         | Extension of Path.t
         | Null (* Null pointer *)
 
-(* A mixed product contains a possibly-empty prefix of values followed by a
-   non-empty suffix of "flat" elements. Intuitively, a flat element is one that
-   need not be scanned by the garbage collector. The front-end allows elements
-   to appear in any order in a record, and later stages of the compiler
-   re-arrange the block. *)
+(* A mixed product contains at least one "flat" element. Intuitively, a flat
+   element is one that need not be scanned by the garbage collector. Value and
+   flat elements can appear in any order. The block stores them in that order,
+   with unboxed products flattened and voids erased. *)
 and mixed_block_element =
   | Scannable of Jkind_types.Scannable_axes.t
   | Float_boxed
@@ -1061,7 +1060,7 @@ and constructor_representation =
      all-flat-float records.
   *)
   | Constructor_mixed of mixed_product_shape
-  (* A constructor that has some non-value fields. *)
+  (* A constructor that has some flat fields. *)
   | Constructor_immediate_all_void
   (* A constructor with all-void args, represented as a constant rather than a
      block: one annotated with [@immediate_all_void_constructor], or the null

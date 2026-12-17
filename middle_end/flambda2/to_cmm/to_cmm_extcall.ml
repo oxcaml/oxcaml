@@ -255,8 +255,7 @@ let callee_symbol_name apply callee_simple =
    Such calls bypass the struct-passing ABI below: the typing layer only lets
    scalars through as the other arguments of a [@fat_ptr] external.
 
-   The offset is passed verbatim: [@fat_ptr] requires a plain byte offset (a
-   non-mixed pointee), so there are no mixed-block "gap" bits to strip. *)
+   The offset is passed verbatim: it is a plain byte offset. *)
 let translate_fat_pointer_external_call env res ~free_vars apply ~callee_simple
     ~args ~return_arity ~return_ty dbg ~needs_caml_c_call ~is_c_builtin ~effects
     ~coeffects ~fat_ptr_arg_starts =

@@ -73,8 +73,8 @@ let () =
     let len = 1 + Random.int (if Random.bool () then 70 else 400) in
     (* arbitrary *)
     check "random" (Array.init len (fun _ -> Random.bool ()));
-    (* a scannable prefix, then all unscannable: what the compiler
-       emits while it still reorders fields *)
+    (* a run of scannable words, then unscannable words to the end
+       of the block *)
     let prefix = Random.int len in
     check "prefix" (Array.init len (fun i -> i >= prefix))
       ~most_words:((prefix / mask_bits) + 1);

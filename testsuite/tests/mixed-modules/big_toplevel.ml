@@ -7,8 +7,8 @@
  }
 *)
 
-(* The scannable prefix is bigger than was once allowed: in native code, the
-   module block has a layout block. *)
+(* More values than were once allowed in a mixed block. In native code, the
+   last bit of the scan mask in the module block's header repeats. *)
 let f_0 = #42.0
 let a_0 = "a"
 let a_1 = "a"

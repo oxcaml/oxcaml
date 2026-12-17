@@ -132,7 +132,7 @@ Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}];;
 
-(* [float] appearing as a non-flat field in the value prefix. *)
+(* [float] appearing as a non-flat field, before a flat field. *)
 type t_cstr_boxed_float = A of float * float# * int
 
 [%%expect{|
@@ -155,8 +155,8 @@ Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}];;
 
-(* This record will be reordered, and the the [float] fields still won't be
-   flat because there's a non-[float]/[float#] field. *)
+(* The [float] fields won't be flat, because there's a non-[float]/[float#]
+   field. *)
 type t_cstr_multi_boxed_float_reordered = A of float * float# * float * int
 
 [%%expect{|
@@ -181,7 +181,7 @@ Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}];;
 
-(* String can't appear in the flat suffix *)
+(* String can't be a flat field *)
 type t_cstr_flat_string_reordered1 = A of float# * string
 
 [%%expect{|
@@ -204,7 +204,7 @@ Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}];;
 
-(* The string can't appear in the flat suffix. *)
+(* The string can't be a flat field. *)
 type t_cstr_flat_string_reordered2 = A of float# * float# * string
 
 [%%expect{|
@@ -358,8 +358,8 @@ type 'a t_cstr_reordered_value_after_float_record =
     C of { x : float#; y : 'a; }
 |}];;
 
-(* Even values with external mode are reordered into the flat prefix, so that
-   the ordering is consistent if we weaken the kind. *)
+(* Even values with external mode are value fields, so that the representation
+   is consistent if we weaken the kind. *)
 
 type ('a : value mod external_) t = A of float# * 'a
 type ('a : immediate) t = A of float# * 'a

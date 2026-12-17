@@ -23,7 +23,7 @@ update_same:
   movq  caml_obj_dup@GOTPCREL(%rip), %rax
   call  caml_c_call@PLT
 .L0:
-  movq  $2001, 8(%rax)
+  movq  $2001, 2048(%rax)
   addq  $8, %rsp
   ret
 |}]
@@ -41,7 +41,7 @@ update_scannable_axes:
   call  caml_c_call@PLT
 .L0:
   movq  %rax, %rbx
-  movq  %rbx, %rdi
+  leaq  8(%rbx), %rdi
   movq  (%rsp), %rsi
   call  caml_modify@PLT
   movq  %rbx, %rax

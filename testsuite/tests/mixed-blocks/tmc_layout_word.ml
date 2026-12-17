@@ -8,8 +8,8 @@
 *)
 
 (* Tail-modulo-cons into mixed constructor blocks, with and without a
-   layout word. A block gets a layout word when its value prefix is
-   too long for the header's scan mask (16 or more values). *)
+   layout word. A block gets a layout word when the header's scan mask
+   cannot describe it: here, when 16 or more values precede the flat field. *)
 
 module Float_u = Stdlib_upstream_compatible.Float_u
 

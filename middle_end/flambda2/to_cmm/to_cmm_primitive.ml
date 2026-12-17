@@ -93,31 +93,26 @@ let check_alloc_fields = function
   | _ -> ()
 
 let mixed_block_kinds shape =
-  let value_prefix =
-    (* CR mshinwell: We should propagate information about whether a field is a
-       tagged immediate. *)
-    List.init (K.Mixed_block_shape.value_prefix_size shape) (fun _ ->
-        K.With_subkind.any_value)
-  in
-  let flat_suffix =
-    List.map
-      (fun (flat_suffix_element : K.flat_suffix_element) ->
-        match flat_suffix_element with
-        | Naked_float -> KS.naked_float
-        | Naked_float32 -> KS.naked_float32
-        | Naked_int8 -> KS.naked_int8
-        | Naked_int16 -> KS.naked_int16
-        | Naked_int32 -> KS.naked_int32
-        | Naked_int64 -> KS.naked_int64
-        | Naked_vec128 -> KS.naked_vec128
-        | Naked_vec256 -> KS.naked_vec256
-        | Naked_vec512 -> KS.naked_vec512
-        | Naked_mask -> KS.naked_mask
-        | Naked_nativeint -> KS.naked_nativeint
-        | Naked_immediate -> KS.naked_immediate)
-      (Array.to_list (K.Mixed_block_shape.flat_suffix shape))
-  in
-  value_prefix @ flat_suffix
+  List.map
+    (fun (field : K.flat_element option) ->
+      match field with
+      | None ->
+        (* CR mshinwell: We should propagate information about whether a field
+           is a tagged immediate. *)
+        K.With_subkind.any_value
+      | Some Naked_float -> KS.naked_float
+      | Some Naked_float32 -> KS.naked_float32
+      | Some Naked_int8 -> KS.naked_int8
+      | Some Naked_int16 -> KS.naked_int16
+      | Some Naked_int32 -> KS.naked_int32
+      | Some Naked_int64 -> KS.naked_int64
+      | Some Naked_vec128 -> KS.naked_vec128
+      | Some Naked_vec256 -> KS.naked_vec256
+      | Some Naked_vec512 -> KS.naked_vec512
+      | Some Naked_mask -> KS.naked_mask
+      | Some Naked_nativeint -> KS.naked_nativeint
+      | Some Naked_immediate -> KS.naked_immediate)
+    (Array.to_list (K.Mixed_block_shape.fields shape))
 
 let make_block ~dbg res kind alloc_mode args =
   check_alloc_fields args;
@@ -130,18 +125,17 @@ let make_block ~dbg res kind alloc_mode args =
     let tag = Tag.to_int Tag.double_array_tag in
     res, C.make_float_alloc ~mode dbg ~tag args
   | Mixed (tag, shape) ->
-    let value_prefix_size = K.Mixed_block_shape.value_prefix_size shape in
+    let unscannable = K.Mixed_block_shape.unscannable_words shape in
     let args_memory_chunks =
       List.map C.memory_chunk_of_kind (mixed_block_kinds shape)
     in
     let tag = Tag.Scannable.to_int tag in
     let layout, res = To_cmm_shared.mixed_block_layout res shape in
     ( res,
-      C.make_mixed_alloc ~strict_init:false ~mode dbg ~tag ~value_prefix_size
-        ~layout args args_memory_chunks )
+      C.make_mixed_alloc ~strict_init:false ~mode dbg ~tag
+        ~unscannable:(Some unscannable) ~layout args args_memory_chunks )
 
-let memory_chunk_of_flat_suffix_element :
-    K.flat_suffix_element -> Cmm.memory_chunk = function
+let memory_chunk_of_flat_element : K.flat_element -> Cmm.memory_chunk = function
   | Naked_float -> Double
   | Naked_float32 -> Single { reg = Float32 }
   | Naked_int8 -> Byte_signed
@@ -174,16 +168,16 @@ let block_load ~dbg (kind : P.Block_access_kind.t) (mutability : Mutability.t)
     C.get_field_unboxed ~dbg memory_chunk mutability block ~index_in_words
   in
   match kind with
-  | Mixed { field_kind = Value_prefix Any_value; _ }
+  | Mixed { field_kind = Value_field Any_value; _ }
   | Values { field_kind = Any_value; _ } ->
     get_field_computed Pointer
-  | Mixed { field_kind = Value_prefix Immediate; _ }
+  | Mixed { field_kind = Value_field Immediate; _ }
   | Values { field_kind = Immediate; _ } ->
     get_field_computed Immediate
   | Naked_floats _ -> get_field_unboxed Double ~offset_in_words:field
-  | Mixed { field_kind = Flat_suffix field_kind; _ } ->
+  | Mixed { field_kind = Flat_field field_kind; _ } ->
     get_field_unboxed
-      (memory_chunk_of_flat_suffix_element field_kind)
+      (memory_chunk_of_flat_element field_kind)
       ~offset_in_words:field
 
 let block_set ~dbg (kind : P.Block_access_kind.t) (init : P.Init_or_assign.t)
@@ -196,18 +190,18 @@ let block_set ~dbg (kind : P.Block_access_kind.t) (init : P.Init_or_assign.t)
        C.setfield_computed is_ptr init_or_assign block index new_value dbg
      in
      match kind with
-     | Mixed { field_kind = Value_prefix Any_value; _ }
+     | Mixed { field_kind = Value_field Any_value; _ }
      | Values { field_kind = Any_value; _ } ->
        setfield_computed Pointer
-     | Mixed { field_kind = Value_prefix Immediate; _ }
+     | Mixed { field_kind = Value_field Immediate; _ }
      | Values { field_kind = Immediate; _ } ->
        setfield_computed Immediate
      | Naked_floats _ ->
        let index = C.int_const dbg field in
        C.float_array_set block index new_value dbg
-     | Mixed { field_kind = Flat_suffix field_kind; _ } ->
+     | Mixed { field_kind = Flat_field field_kind; _ } ->
        C.set_field_unboxed ~dbg
-         (memory_chunk_of_flat_suffix_element field_kind)
+         (memory_chunk_of_flat_element field_kind)
          block ~index_in_words:(C.int_const dbg field) new_value)
 
 (* Array creation and access. For these functions, [index] is a tagged
@@ -243,7 +237,7 @@ let make_non_scannable_unboxed_product_array ~dbg kind mode args =
         mem_chunks_per_non_unarized_element.(index))
       args
   in
-  C.make_mixed_alloc ~strict_init:false ~mode dbg ~tag:0 ~value_prefix_size:0
+  C.make_mixed_alloc ~strict_init:false ~mode dbg ~tag:0 ~unscannable:None
     ~layout:None args mem_chunks
 
 let make_array ~dbg kind alloc_mode args =

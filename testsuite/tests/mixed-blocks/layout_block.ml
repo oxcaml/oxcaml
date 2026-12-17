@@ -236,8 +236,8 @@ type f8 =
 
 type f64 = #(f8 * f8 * f8 * f8 * f8 * f8 * f8 * f8)
 
-(* A recursive value with a long flat suffix, for which the layout block
-   uses a repeat. *)
+(* A recursive value which ends with many flat fields, for which the layout
+   block uses a repeat. *)
 type d =
   { d0 : string; d1 : string; d2 : string; d3 : string; d4 : string;
     d5 : string; d6 : string; d7 : string; d8 : string; d9 : string;

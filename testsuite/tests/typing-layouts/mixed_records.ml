@@ -167,7 +167,7 @@ type t =
 type t = { a : float#; b : float; c : int; }
 |}];;
 
-(* [float] appearing as a non-flat field in the value prefix. *)
+(* [float] appearing as a non-flat field, before a flat field. *)
 type t =
   { a : float;
     b : float#;
@@ -190,7 +190,7 @@ type t =
 type t = { a : float; b : float#; c : float; d : int; }
 |}];;
 
-(* Reordered mixed block: the compiler moves the string to before the flat suffix *)
+(* A value field after a flat field. *)
 type t =
   { a : float#;
     b : string;
@@ -201,7 +201,7 @@ type t = { a : float#; b : string; }
 |}];;
 
 (* [f3] can be flat because all other fields are float/float#,
-   so it can appear in the flat suffix.
+   so it is stored as a flat field.
  *)
 type t =
   { f1 : float#;
@@ -213,8 +213,8 @@ type t =
 type t = { f1 : float#; f2 : float#; f3 : float; }
 |}];;
 
-(* The string [f3] can't appear in the flat suffix, thus it will be moved
-   by the middle end into the value prefix. *)
+(* The string [f3] can't be a flat field. It is a value field, stored after
+   the flat fields. *)
 type t =
   { f1 : float#;
     f2 : float#;
@@ -225,7 +225,7 @@ type t =
 type t = { f1 : float#; f2 : float#; f3 : string; }
 |}];;
 
-(* The int [c] can appear in the flat suffix. *)
+(* The int [c] can appear after the flat fields. *)
 type t =
   { a : float#;
     b : float#;
@@ -248,7 +248,7 @@ type ('a : float64, 'b : immediate) t = { x : string; y : 'a; z : 'b }
 type ('a : float64, 'b : immediate) t = { x : string; y : 'a; z : 'b; }
 |}];;
 
-(* Types with external mode are allowed in flat suffix *)
+(* Types with external mode are allowed after a flat field *)
 
 type ('a : value mod external_) t = { x : float#; y : 'a }
 type ('a : immediate) t = { x : float#; y : 'a }
@@ -271,7 +271,7 @@ type u : immediate
 type t = { x : float#; y : u; }
 |}]
 
-(* Types with external mode and value layout are allowed in scannable prefix *)
+(* Types with external mode and value layout are allowed before a value field *)
 
 type ('a : value mod external_) t = { x : 'a; y : string }
 type ('a : immediate) t = { x : 'a; y : string }
@@ -710,7 +710,7 @@ Error: The "[@@flatten_floats]" attribute is only allowed on records with one or
 |}];;
 
 (* [@@flatten_floats] on mixed record with non-float value fields is an error:
-   the float is in the value prefix, not flat. *)
+   the float is a value field, not flat. *)
 type t = { a : float; b : float#; c : int } [@@flatten_floats]
 [%%expect{|
 Line 1, characters 0-62:

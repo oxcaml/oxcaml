@@ -227,7 +227,7 @@ let rec layout_to_types_layout (ly : Layout.t) : Types.mixed_block_element =
     | Scannable -> Scannable Jkind_types.Scannable_axes.max
     | Float64 -> Float64
     (* This is a case, where we potentially have mapped [Float_boxed] to
-       [Float64], but that is fine, because they are reordered like other mixed
+       [Float64], but that is fine, because they are laid out like other mixed
        fields. *)
     | Float32 -> Float32
     | Bits8 -> Bits8
@@ -282,15 +282,15 @@ let rec lay_out_into_mixed_block_exn
   in
   let source_level_fields_array = Array.of_list source_level_fields in
   let mixed_block_shapes = List.map layout_to_types_layout layouts in
-  let reordering =
+  let block_shape =
     Mixed_block_shape.of_mixed_block_elements
       ~print_locality:(fun _ _ -> ())
       (Lambda.transl_mixed_product_shape (Array.of_list mixed_block_shapes))
   in
   let fields =
-    Array.init (Mixed_block_shape.new_block_length reordering) (fun i ->
-        let old_path = Mixed_block_shape.new_index_to_old_path reordering i in
-        if List.compare_length_with old_path 0 = 0
+    Array.init (Mixed_block_shape.flattened_length block_shape) (fun i ->
+        let path = Mixed_block_shape.path_of_flattened_index block_shape i in
+        if List.compare_length_with path 0 = 0
         then
           err_exn (fun f ->
               let pp =
@@ -302,10 +302,10 @@ let rec lay_out_into_mixed_block_exn
               f "layout_mixed_block: empty path encountered when laying out %a"
                 pp source_level_fields);
         let projected_shape, label_components =
-          project_field_given_path_exn source_level_fields_array [] old_path
+          project_field_given_path_exn source_level_fields_array [] path
         in
-        (* After projection, we should not have a void field. The new indices
-           should only point to non-void fields of the record. *)
+        (* After projection, we should not have a void field. The flattened
+           indices only point to non-void fields of the record. *)
         let shape =
           match runtime_shape projected_shape with
           | Some s -> s

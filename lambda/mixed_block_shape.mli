@@ -26,9 +26,9 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** A mixed block shape is essentially the runtime representation of a block
-    ({i i.e.}) value prefix and flat suffix), and the permutation from the type
-    definition in the surface language to that representation. *)
+(** A mixed block shape describes the runtime representation of a block: its
+    fields are those of the type definition in the surface language, in the same
+    order, with unboxed products flattened and voids erased. *)
 type 'a t
 
 type path
@@ -61,26 +61,54 @@ val of_mixed_block_elements :
   'a Lambda.mixed_block_element array ->
   'a t
 
-val value_prefix : 'a t -> 'a Singleton_mixed_block_element.t array
+(** The fields of the block, in order. *)
+val flattened_shape : 'a t -> 'a Singleton_mixed_block_element.t array
 
-val flat_suffix : 'a t -> 'a Singleton_mixed_block_element.t array
+(** The indexes in the flattened shape of the fields at a path of source field
+    indexes. *)
+val lookup_path : 'a t -> int list -> int list
 
-val value_prefix_len : 'a t -> int
-
-(** Access to the shape, as flattened and following the runtime restriction. *)
-val flattened_reordered_shape : 'a t -> 'a Singleton_mixed_block_element.t array
-
-val lookup_path_producing_new_indexes : 'a t -> int list -> int list
-
-(** Translate a top-level source field index to its flattened, reordered index.
-    Fails loudly if the field does not flatten to exactly one element. *)
+(** Translate a top-level source field index to its flattened index. Fails
+    loudly if the field does not flatten to exactly one element. *)
 val lookup_singleton_field : 'a t -> int -> int
 
-val new_indexes_to_old_indexes : 'a t -> int array
+val flattened_length : 'a t -> int
 
-val new_block_length : 'a t -> int
+(** The path of source field indexes to a field of the flattened shape. *)
+val path_of_flattened_index : 'a t -> int -> int list
 
-val new_index_to_old_path : 'a t -> int -> int list
+(** For each word of the block's fields, in order, whether the GC must not scan
+    it. *)
+val unscannable_words : 'a t -> bool array
+
+(** Whether a block whose fields' words are [unscannable] has a layout word
+    before its first field: that is, whether it is a mixed block whose scan mask
+    does not fit in the header. The header mask has [Header_bits.scan_mask_bits]
+    bits; a longer block fits if some number of the mask's final bits (at most
+    15), repeated, describe every later word. *)
+val needs_layout_word : unscannable:bool array -> bool
+
+(** The reserved header bits of a block of [wosize] words with no layout word,
+    whose word [i] is unscannable iff [unscannable i]: zero if no word is
+    unscannable. *)
+val inline_reserved : unscannable:(int -> bool) -> wosize:int -> int
+
+(** The reserved header bits of a mixed block with a layout word pointing to a
+    layout block. *)
+val external_reserved : int
+
+(** The scan words of the layout block for a block whose word [i] (not counting
+    its layout word) is unscannable iff [unscannable.(i)], in the canonical form
+    which the runtime requires. *)
+val layout_words : unscannable:bool array -> Nativeint.t list
+
+(** Whether blocks of this shape have a layout word before their first field.
+    Only native code has layout words. *)
+val has_layout_word : 'a t -> bool
+
+(** The offset in words of a field of the flattened shape from the start of the
+    block, allowing for any layout word. *)
+val offset_in_words : 'a t -> int -> int
 
 module Field_for_printing : sig
   type 'a shape := 'a t
@@ -91,6 +119,8 @@ module Field_for_printing : sig
     | Singleton of
         { element : 'a Singleton_mixed_block_element.t;
           offset_in_words : int
+              (** From the block's first field, as for [Obj.field]: any layout
+                  word is not counted. *)
         }
 
   val of_shape : 'a shape -> index:int -> 'a t

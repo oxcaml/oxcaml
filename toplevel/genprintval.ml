@@ -459,7 +459,7 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
           | Void -> Void_field
           | Unboxed_product | Singleton _
             when not (Clflags.target_is_native ()) ->
-              (* Only native code reorders a mixed block's fields; bytecode
+              (* Only native code flattens a mixed block's fields; bytecode
                  lays them out uniformly. *)
               Field (O.field obj pos)
           | Unboxed_product -> Abstract_field

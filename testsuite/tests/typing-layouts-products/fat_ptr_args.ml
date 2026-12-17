@@ -12,9 +12,8 @@
 
 (* Tests for the [@fat_ptr] attribute on external arguments: a fat pointer
    (unboxed pair of a [value] base and a [bits64] byte offset) is passed to
-   C as a single raw pointer, base + offset.  The offset must be a plain byte
-   offset (a non-mixed pointee); it is added verbatim, with no gap-bit
-   handling. *)
+   C as a single raw pointer, base + offset.  The offset is a plain byte
+   offset; it is added verbatim. *)
 
 external unbox_int64 : (int64[@local_opt]) -> int64_u = "%unbox_int64"
 

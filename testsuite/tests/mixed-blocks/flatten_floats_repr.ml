@@ -7,7 +7,7 @@
 
    Without [@@flatten_floats], the [float] field is stored as a pointer to a
    separately-allocated double block; with [@@flatten_floats], the [float] is
-   stored inline in the record's flat suffix. Bytecode does not implement
+   stored inline in the record, as a flat field. Bytecode does not implement
    flattening, so this test is native-only. *)
 
 type t_non_flat = { f : float; u : float# }

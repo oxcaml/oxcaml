@@ -92,7 +92,7 @@ val is_naked_float : t -> bool
 
 include Container_types.S with type t := t
 
-type flat_suffix_element =
+type flat_element =
   | Naked_float
   | Naked_float32
   | Naked_int8
@@ -113,15 +113,17 @@ module Mixed_block_shape : sig
 
   val field_kinds : t -> kind array
 
-  val value_prefix_size : t -> int
+  (** The fields in block order; [None] is a value field. *)
+  val fields : t -> flat_element option array
 
-  val flat_suffix : t -> flat_suffix_element array
+  (** For each word of the fields, in order, whether the GC must not scan it. *)
+  val unscannable_words : t -> bool array
 
   (** The number of words taken by the fields. *)
   val size_in_words : t -> int
 
   (** Whether blocks of this shape have a layout word before their first field
-      (see [Mixed_product_bytes.has_layout_word]). *)
+      (see [Mixed_block_lambda_shape.needs_layout_word]). *)
   val has_layout_word : t -> bool
 
   (** The offset of a field from the start of the block, allowing for any layout
@@ -134,8 +136,7 @@ module Mixed_block_shape : sig
 
   val print : Format.formatter -> t -> unit
 
-  val from_prefix_size_and_suffix_elements :
-    int -> flat_suffix_element list -> t
+  val from_fields : flat_element option array -> t
 end
 
 module Scannable_block_shape : sig
@@ -377,8 +378,8 @@ module With_subkind : sig
   val must_be_gc_scannable : t -> bool
 end
 
-module Flat_suffix_element : sig
-  type t = flat_suffix_element
+module Flat_element : sig
+  type t = flat_element
 
   val naked_float : t
 

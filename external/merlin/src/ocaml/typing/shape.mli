@@ -334,8 +334,8 @@ and record_kind =
   | Record_boxed
   | Record_mixed of mixed_product_shape
   | Record_floats
-      (** Basically the same as [Record_mixed], but we don't reorder the
-          fields. *)
+      (** A record whose fields are all floats, stored flat. It is laid out
+          in the same way as [Record_mixed]. *)
 
 and 'a constructors = 'a constructor list
 

@@ -238,9 +238,7 @@ let immutable_unboxed_int_array env res updates int_type ~symbol ~elts ~to_int64
     | Int64_u -> num_elts, UK.naked_int64s, Tags.unboxed_int64_array_tag
     | Nativeint_u -> num_elts, UK.naked_int64s, Tags.unboxed_nativeint_array_tag
   in
-  let header =
-    C.black_mixed_block_header tag num_fields ~scannable_prefix_len:0
-  in
+  let header = C.black_unscannable_block_header tag num_fields in
   let static_fields =
     immutable_unboxed_int_array_payload int_type num_fields ~elts ~to_int64
   in
@@ -259,9 +257,7 @@ let immutable_unboxed_float32_array env res updates ~symbol ~elts =
     then Tags.unboxed_float32_array_zero_tag
     else Tags.unboxed_float32_array_one_tag
   in
-  let header =
-    C.black_mixed_block_header tag num_fields ~scannable_prefix_len:0
-  in
+  let header = C.black_unscannable_block_header tag num_fields in
   let static_fields =
     (* If the array has odd length, the last 32 bits are implicitly initialized
        to zero because the array is a static block. *)
@@ -281,9 +277,7 @@ let immutable_unboxed_vector_array ~default ~to_cmm ~update_kind ~tag
   let sym = R.symbol res symbol in
   let num_elts = List.length elts in
   let num_fields = num_elts * words_per_element in
-  let header =
-    C.black_mixed_block_header tag num_fields ~scannable_prefix_len:0
-  in
+  let header = C.black_unscannable_block_header tag num_fields in
   let static_fields =
     List.map (Or_variable.value_map ~default ~f:to_cmm) elts
   in
@@ -355,7 +349,7 @@ let static_const0 env res ~updates (bound_static : Bound_static.Pattern.t)
     | Immutable | Immutable_unique -> ()
     | Mutable ->
       (* CR mshinwell: actually we could probably permit updates on the flat
-         suffix even now *)
+         fields even now *)
       Misc.fatal_errorf
         "Symbol %a: the GC does not currently support mutable fields in \
          statically-allocated values"
@@ -379,7 +373,7 @@ let static_const0 env res ~updates (bound_static : Bound_static.Pattern.t)
           ( res,
             field_kinds,
             C.black_mixed_block_header tag size
-              ~scannable_prefix_len:(MBS.value_prefix_size shape),
+              ~unscannable:(MBS.unscannable_words shape),
             [] )
         | Some layout, res ->
           ( res,
@@ -396,27 +390,22 @@ let static_const0 env res ~updates (bound_static : Bound_static.Pattern.t)
       match shape with
       | Value_only -> List.map (fun _ -> UK.pointers) fields
       | Mixed_record shape ->
-        let value_prefix =
-          List.init (MBS.value_prefix_size shape) (fun _ -> UK.pointers)
-        in
-        let flat_suffix =
-          List.map
-            (fun (flat_suffix_elt : Flambda_kind.flat_suffix_element) ->
-              match flat_suffix_elt with
-              | Naked_float -> UK.naked_floats
-              | Naked_float32 -> UK.naked_float32_fields
-              | Naked_int8 -> UK.naked_int8_fields
-              | Naked_int16 -> UK.naked_int16_fields
-              | Naked_int32 -> UK.naked_int32_fields
-              | Naked_vec128 -> UK.naked_vec128_fields
-              | Naked_vec256 -> UK.naked_vec256_fields
-              | Naked_vec512 -> UK.naked_vec512_fields
-              | Naked_mask -> UK.naked_mask_fields
-              | Naked_int64 | Naked_nativeint | Naked_immediate ->
-                UK.naked_int64s)
-            (Flambda_kind.Mixed_block_shape.flat_suffix shape |> Array.to_list)
-        in
-        value_prefix @ flat_suffix
+        List.map
+          (fun (field : Flambda_kind.flat_element option) ->
+            match field with
+            | None -> UK.pointers
+            | Some Naked_float -> UK.naked_floats
+            | Some Naked_float32 -> UK.naked_float32_fields
+            | Some Naked_int8 -> UK.naked_int8_fields
+            | Some Naked_int16 -> UK.naked_int16_fields
+            | Some Naked_int32 -> UK.naked_int32_fields
+            | Some Naked_vec128 -> UK.naked_vec128_fields
+            | Some Naked_vec256 -> UK.naked_vec256_fields
+            | Some Naked_vec512 -> UK.naked_vec512_fields
+            | Some Naked_mask -> UK.naked_mask_fields
+            | Some (Naked_int64 | Naked_nativeint | Naked_immediate) ->
+              UK.naked_int64s)
+          (Flambda_kind.Mixed_block_shape.fields shape |> Array.to_list)
     in
     let env, res, updates =
       static_block_updates sym env res updates (List.length layout_word)

@@ -113,7 +113,7 @@ So a parameter of a function (or an argument of a call to a closure) whose compo
 Parameters with a non-void component, such as `#(int * void)`, and the arguments of `external`s get no placeholder (see [External stub behaviour](#external-stub-behaviour)).
 
 ## Block indices
-JSIR blocks have the same flattened and reordered layout as native blocks. However, these blocks
+JSIR blocks have the same flattened layout as native blocks, without any layout word. However, these blocks
 are represented as JavaScript arrays, and thus each (unarised) element always occupies one slot.
 In particular, arrays are never packed, and so always occupy the same number of slots as their length.
 
