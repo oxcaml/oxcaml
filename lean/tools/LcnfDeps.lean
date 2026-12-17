@@ -29,8 +29,9 @@
 The modules that Lean files import directly, as Lean's own parser of headers
 finds them, printed for each file on one line in the form of
 [ocamldep -modules]: the file, a colon, then the modules in the order of the
-header, each once. The imports need not be compiled. A file whose header does
-not parse is an error, and then nothing is printed.
+header, each once, preceded by the word module for a file under Lean's module
+system. The imports need not be compiled. A file whose header does not parse
+is an error, and then nothing is printed.
 
 Usage: lean --run LcnfDeps.lean FILE...
 -/
@@ -49,7 +50,10 @@ def main (files : List String) : IO UInt32 := do
     let mut modules : Array Name := #[]
     for i in header.imports do
       unless modules.contains i.module do modules := modules.push i.module
-    lines := lines.push
-      (String.join (s!"{file}:" :: modules.toList.map (s!" {·}")))
+    -- The keyword [module], which cannot be the name of a module, marks a
+    -- file under Lean's module system.
+    let words := (if header.isModule then ["module"] else [])
+      ++ modules.toList.map toString
+    lines := lines.push (String.join (s!"{file}:" :: words.map (s!" {·}")))
   for line in lines do IO.println line
   return 0

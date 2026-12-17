@@ -860,13 +860,16 @@ check_lean_deps() {
     > deps/Two.lean
   printf 'def y : Nat := 2\n' > deps/None.lean
   printf 'prelude\nimport Init.Core\ndef z : Nat := 3\n' > deps/Prelude.lean
+  printf 'module\nimport Init.Core\npublic def w : Nat := 4\n' \
+    > deps/Modfile.lean
   files_below deps > deps.before || return 1
   output=$(cd deps && $ocamlopt -lean $lean -lean-deps Two.lean None.lean \
-    Prelude.lean 2> ../deps.log) \
+    Prelude.lean Modfile.lean 2> ../deps.log) \
     || { echo "  -lean-deps fails; see $PWD/deps.log"; return 1; }
   expected="Two.lean: Init Std.Data.HashMap Mine.Helper
 None.lean: Init
-Prelude.lean: Init.Core"
+Prelude.lean: Init.Core
+Modfile.lean: module Init Init.Core"
   if [ "$output" != "$expected" ]; then
     echo "  -lean-deps prints something else than the imports"
     return 1

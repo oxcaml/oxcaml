@@ -112,9 +112,9 @@ compiler does not yet check one against the Lean code, and would otherwise
 ignore it and replace its `.cmi`. Remove or rename it.
 
 What `ocamlopt -c Foo.lean` writes for the module itself follows from the
-command line, and from whether the file starts with `module`. With `P` the output prefix (as for an `.ml` file), `D`
-the Lean directory, `U` the unit and `A/B` the path of the module `A.B`,
-every successful invocation writes:
+command line, and from whether the file starts with `module`. With `P` the
+output prefix (as for an `.ml` file), `D` the Lean directory, `U` the unit
+and `A/B` the path of the module `A.B`, every successful invocation writes:
 
 - `P.cmi`, `P.cmx` and `P.o`;
 - `D/A/B.olean`, made by Lean, and for a file that starts with `module`
@@ -154,7 +154,7 @@ imported modules first, as for OxCaml files.
 | `-lean-make-library <dir>` | make such a library, and nothing else |
 | `-lean-modules <m1>,<m2>,...` | the modules of the library |
 | `-lean-deps` | print what each `.lean` file imports, and nothing else |
-| `-lean-module` | with `-lean-library`, the file starts with `module` |
+| `-lean-module` | with `-lean-library`: the file starts with `module` |
 
 With `-lean-root . Render/Vec3.lean` is the module `Render.Vec3`; the
 default root is the directory of the file. With
@@ -256,9 +256,19 @@ ocamlopt -lean-deps [-lean-root R] Foo.lean Bar.lean ...
 This writes nothing. It prints one line for each file, as
 `ocamldep -modules` does: the file, a colon, and the Lean modules that the
 file imports directly, in order, each once (`Init` among them unless the
-file starts with `prelude`). It reads the files and parses only their
-headers, with Lean's own parser, so the imports need not be compiled: a build system can
-run it first to find the order in which to compile the modules. The module
+file starts with `prelude`). For a file that starts with `module`, the
+modules are preceded by the word `module`, a keyword of Lean and so not the
+name of a module: that file is compiled with `-lean-module`. For instance:
+
+```
+Foo.lean: Init Bar
+Bar.lean: module Init Std.Data.HashMap
+```
+
+It reads the files and parses only their headers, with Lean's own parser,
+so the imports need not be compiled: a build system can run it first to
+find the order in which to compile the modules, and which of them are
+compiled with `-lean-module`. The module
 `A.B` is a module of the user if it is the file `R/A/B.lean`; otherwise it
 must be in the library.
 
@@ -295,7 +305,8 @@ compiled into one output directory: Lean looks for the modules of a root
 in the first directory that has a directory of that name.
 
 A module that imports `Foo` lists Foo's eight files among its `deps`. If
-`Foo.lean` starts with `module`, its rule also has the targets
+`Foo.lean` starts with `module` (the line of `-lean-deps` for it starts
+with `module`), its rule also has the targets
 `Foo.olean.server`, `Foo.olean.private`, `Foo.ir` and `Foo.ir.sig`, and
 passes `-lean-module`. When the last unit linked is a Lean module with a
 `main` (`Foo.cmx` alone, say), the link also depends on its `.cmi`.
