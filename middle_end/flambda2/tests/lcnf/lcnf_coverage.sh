@@ -63,6 +63,10 @@ if [ $# -eq 0 ]; then
   for file in _lean/*.user; do
     if [ -f "$file" ]; then set -- "$@" "$(basename "$file" .user)"; fi
   done
+  if [ $# -eq 0 ]; then
+    echo "no test module is compiled in $work/_lean; run run.sh first" >&2
+    exit 2
+  fi
 fi
 
 mkdir -p coverage
@@ -186,14 +190,25 @@ expect('unreachable code', 'unsupported value', 'unsupported code',
   'missing declaration listed');
 
 # Atoms are strings, Lean strings are references to strings, and lists are
-# references to arrays.
+# references to arrays. FILE is named in errors.
 sub parse {
-  my ($text) = @_;
+  my ($file, $text) = @_;
   my @stack = ([]);
+  my $error = sub {
+    my ($expected) = @_;
+    my $offset = pos($text) // 0;
+    my $found = $offset < length $text
+      ? '"' . (substr($text, $offset, 20) =~ s/\n/\\n/gr) . '"' : 'the end';
+    die "$file:$offset: expected $expected, found $found\n";
+  };
   while ($text =~ /\G\s*(?:(\()|(\))|"((?:[^"\\]|\\.)*)"|([^\s()"]+))/gc) {
     if (defined $1) {
       push @stack, [];
     } elsif (defined $2) {
+      if (@stack == 1) {
+        pos($text) = $-[2];
+        $error->('an atom, a string or "("');
+      }
       my $list = pop @stack;
       push @{ $stack[-1] }, $list;
     } elsif (defined $3) {
@@ -207,6 +222,9 @@ sub parse {
       $atom_modules{$atom}{$module} = 1;
     }
   }
+  $text =~ /\G\s*/gc;
+  $error->(@stack > 1 ? 'an item or ")"' : 'an item or the end')
+    if pos($text) != length $text || @stack > 1;
   return $stack[0];
 }
 
@@ -549,7 +567,8 @@ sub code {
 }
 
 sub read_module {
-  my $items = parse(slurp("_lean/$module.lcnf"));
+  my $file = "_lean/$module.lcnf";
+  my $items = parse($file, slurp($file));
   (%decl, %ctor, %ctors_of, %missing, %initialising) = ();
   my @decls = grep { is_form($_, 'decl') } @$items;
   for my $item (@decls) {
@@ -635,7 +654,11 @@ sub read_module {
 
 for my $test (@tests) {
   $module = $test;
-  read_module() if -f "_lean/$module.lcnf";
+  die "$module: _lean/$module.lcnf not found\n" unless -f "_lean/$module.lcnf";
+}
+for my $test (@tests) {
+  $module = $test;
+  read_module();
 }
 
 printf "Test modules: %d\n\nAtoms:\n", scalar @tests;

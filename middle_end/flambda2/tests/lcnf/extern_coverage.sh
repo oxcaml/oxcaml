@@ -38,7 +38,9 @@
 #   - declared by a module there, and unreachable from the test modules;
 #   - declared by no module there.
 # The last two are listed by area. Reachability is that of the static call
-# graph: a function that is reachable need not be called by any test.
+# graph: a function that is reachable need not be called by any test. A
+# declaration is known by its unit and its name: a declaration that a unit
+# imports is followed to the unit that its LCNF file names.
 #
 # Usage: extern_coverage.sh WORK_DIR [MODULE...]
 # (MODULE is the OxCaml unit name of a test module compiled in WORK_DIR,
@@ -63,6 +65,10 @@ if [ $# -eq 0 ]; then
   for file in _lean/*.user; do
     if [ -f "$file" ]; then set -- "$@" "$(basename "$file" .user)"; fi
   done
+  if [ $# -eq 0 ]; then
+    echo "no test module is compiled in $work/_lean; run run.sh first" >&2
+    exit 2
+  fi
 fi
 
 mkdir -p coverage
@@ -91,43 +97,62 @@ my %runtime;
   local $/;
   open my $in, '<', $interface or die "$interface: $!";
   my $text = <$in>;
-  while ($text =~ /^val (\S+) :(.*?)(?=^\S)/gms) {
+  while ($text =~ /^val (\S+) :(.*?)(?=^\S|\z)/gms) {
     my ($name, $type) = ($1, $2);
     next unless $name =~ /^lean_/ || $name =~ /^(?:$math)f?$/;
     $runtime{$name} = 1 if $type =~ /->/ && !$helper{$name};
   }
 }
 
-# The declarations: the names that the code of each refers to, and the C
-# names of those that are external.
-my (%refs, %c_name, %of_test, %declared);
+# The declarations, each known as "UNIT NAME": the names that the code of
+# each refers to (declarations of the same unit), the C names of those that
+# are external, and the unit of those that are imported.
+my (%refs, %c_name, %imported_from, %of_test, %declared, %read);
 my $string = qr/"(?:[^"\\]|\\.)*"/;
 for my $file (glob '_lean/*.lcnf') {
   my ($module) = $file =~ m{([^/]*)\.lcnf$};
   local $/;
   open my $in, '<', $file or die "$file: $!";
   my $text = <$in>;
+  $read{$module} = 1;
   my $decl;
-  while ($text =~ /$string|\((decl|fap|pap|extern|init)\s+($string)/g) {
+  while ($text =~ /$string|\((decl|fap|pap|extern|init|import)\s+($string)/g)
+  {
     next unless defined $1;
     my ($form, $name) = ($1, $2);
     if ($form eq 'decl') {
-      $decl = $name;
+      $decl = "$module $name";
+      $of_test{$decl} = 1 if $test{$module};
+    } elsif (!defined $decl) {
+      die "$file: a ($form ...) before the first declaration\n";
     } elsif ($form eq 'extern') {
       $c_name{$decl} = substr $name, 1, -1;
       $declared{$c_name{$decl}} = 1;
+    } elsif ($form eq 'import') {
+      $imported_from{$decl} = substr $name, 1, -1;
     } else {
       $refs{$decl}{$name} = 1;
-      $of_test{$decl} = 1 if $test{$module};
     }
   }
+}
+for my $module (@tests) {
+  die "$module: _lean/$module.lcnf not found\n" unless $read{$module};
+}
+
+# The declaration that the name NAME in the unit MODULE stands for.
+sub resolve {
+  my ($module, $name) = @_;
+  my $decl = "$module $name";
+  my $unit = $imported_from{$decl};
+  return defined $unit ? "$unit $name" : $decl;
 }
 
 my (%direct, %reached, %seen);
 my @queue = keys %of_test;
 for my $decl (@queue) {
+  my ($module) = split ' ', $decl;
   for my $name (keys %{ $refs{$decl} }) {
-    my $c = $c_name{$name};
+    my $c = $c_name{ resolve($module, $name) };
     $direct{$c} = 1 if defined $c;
   }
 }
@@ -135,7 +160,8 @@ while (defined(my $decl = shift @queue)) {
   next if $seen{$decl}++;
   my $c = $c_name{$decl};
   $reached{$c} = 1 if defined $c;
-  push @queue, keys %{ $refs{$decl} || {} };
+  my ($module) = split ' ', $decl;
+  push @queue, map { resolve($module, $_) } keys %{ $refs{$decl} || {} };
 }
 
 my @areas = (
