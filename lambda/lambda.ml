@@ -1249,6 +1249,13 @@ type pop_region =
   | Popped_region
   | Same_region
 
+type proof_obligation =
+  | Semantic_type of Types.type_expr
+
+type why_safe =
+  | Assumed_safe
+  | Proven_safe of Env.summary * proof_obligation
+
 type lambda =
     Lvar of Ident.t
   | Lmutvar of Ident.t
@@ -1284,6 +1291,7 @@ type lambda =
   | Lkindinstantiate of lkindinstantiate
   | Ltemplate of lfunction
   | Linstantiate of lambda_apply
+  | Lsafe of why_safe * lambda
 
 and rec_binding = {
   id : Ident.t;
@@ -1397,6 +1405,7 @@ let rec try_to_find_location lam =
   | Lifused (_, lam)
   | Lregion (lam, _)
   | Lexclave lam
+  | Lsafe (_, lam)
   | Ltrywith (lam, _, _, _, _) ->
     try_to_find_location lam
   | Lvar _ | Lmutvar _ | Lconst _ | Lletrec _ | Lstaticraise (_, []) ->
@@ -1438,6 +1447,7 @@ let fatal_error_invalid_constructor lambda =
     | Lkindinstantiate _ -> "Lkindinstantiate"
     | Ltemplate _ -> "Ltemplate"
     | Linstantiate _ -> "Linstantiate"
+    | Lsafe _ -> "Lsafe"
   in
   Misc.fatal_errorf "Lambda constructor %s is not valid at this stage: %a"
     name Location.print_loc loc
@@ -1853,11 +1863,11 @@ let make_key e =
     | Lifused (id,e) -> Lifused (id,tr_rec env e)
     | Lregion (e,layout) -> Lregion (tr_rec env e,layout)
     | Lexclave e -> Lexclave (tr_rec env e)
-    | Lletrec _|Lfunction _ | Lkindtemplate _ | Ltemplate _
+    | Lletrec _ | Lfunction _ | Lkindtemplate _ | Ltemplate _
     | Lfor _ | Lwhile _
 (* Beware: (PR#6412) the event argument to Levent
    may include cyclic structure of type Type.typexpr *)
-    | Levent _ ->
+    | Levent _ | Lsafe _ ->
         raise Not_simple
 
   and tr_recs env es = List.map (tr_rec env) es
@@ -1967,6 +1977,8 @@ let shallow_iter ~tail ~non_tail:f = function
       f body
   | Linstantiate {ap_func = fn; ap_args = args} ->
       f fn; List.iter f args
+  | Lsafe (_, e) ->
+      tail e
 
 let iter_head_constructor f l =
   shallow_iter ~tail:f ~non_tail:f l
@@ -2066,6 +2078,8 @@ let rec free_variables = function
       free_variables_lfun tmpl
   | Linstantiate {ap_func = fn; ap_args = args} ->
       free_variables_list (free_variables fn) args
+  | Lsafe (_, e) ->
+      free_variables e
 
 and free_variables_list set exprs =
   List.fold_left (fun set expr -> Ident.Set.union (free_variables expr) set)
@@ -2302,6 +2316,8 @@ let rec free_sort_vars = function
         (sort_vars_of_list sort_vars_of_layout
            (kinst_result_layout :: kinst_args))
         (free_sort_vars fn)
+  | Lsafe (_, e) ->
+      free_sort_vars e
 
 and free_sort_vars_list set exprs =
   List.fold_left
@@ -2703,6 +2719,8 @@ let build_substs update_env ?(freshen_bound_variables = false) s =
         Lregion (subst s l e, layout)
     | Lexclave e ->
         Lexclave (subst s l e)
+    | Lsafe (why, e) ->
+        Lsafe (why, subst s l e)
   and subst_list s l li = List.map (subst s l) li
   and subst_decl s l decl = { decl with def = subst_lfun s l decl.def }
   and subst_lfun s l lf =
@@ -2969,6 +2987,9 @@ let shallow_map ~tail ~non_tail:f lam =
   | Lexclave old_e ->
       let new_e = tail old_e in
       if old_e == new_e then lam else Lexclave new_e
+  | Lsafe (why, old_e) ->
+      let new_e = tail old_e in
+      if old_e == new_e then lam else Lsafe (why, new_e)
 
 let map f =
   let rec g lam = f (shallow_map ~tail:g ~non_tail:g lam) in
@@ -4166,7 +4187,7 @@ let may_allocate_in_region lam =
     | ( Lapply _  | Lkindinstantiate _ | Linstantiate _ | Llet _ | Lmutlet _
       | Lletrec _ | Lswitch _ | Lstringswitch _ | Lstaticraise _
       | Lstaticcatch _ | Ltrywith _ | Lifthenelse _ | Lsequence _ | Lassign _
-      | Lsend _ | Levent _ | Lifused _) as lam ->
+      | Lsend _ | Levent _ | Lifused _ | Lsafe _) as lam ->
        iter_head_constructor loop lam
   in
   if not Config.stack_allocation then false

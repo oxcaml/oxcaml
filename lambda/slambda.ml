@@ -168,7 +168,8 @@ let rec assert_no_splices (lam : Lambda.lambda) =
   | Levent _ | Lifused _ -> ()
   | Lregion (_, layout) -> assert_layout_contains_no_splices layout
   | Lexclave _ -> ()
-  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ ->
+  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _
+  | Lsafe _ ->
     Lambda.fatal_error_invalid_constructor lam);
   Lambda.iter_head_constructor assert_no_splices lam
 
@@ -1315,6 +1316,7 @@ let rec eval_lam ?name ctx env old_lambda : halves =
           }
     }
   | Linstantiate old_apply -> eval_instantiate ctx env old_apply
+  | Lsafe (_, body) -> eval_lam ?name ctx env body
 
 and eval_lfunction ctx env
     ({ kind;
@@ -2083,6 +2085,7 @@ let eval ~cu_static_data template_lam =
          evaluation). *)
       if
         (not Language_extension.(is_at_least Layout_poly Alpha))
+        && (not Language_extension.(is_enabled Laws))
         && not (template_lam == lambda)
       then
         Misc.fatal_error
