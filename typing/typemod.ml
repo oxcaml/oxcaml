@@ -2894,7 +2894,31 @@ and nongen_signature_item env f g = function
       |> Option.map (fun vars -> (vars, desc))
   | Sig_module(_id, _, md, _, _) ->
       nongen_modtype env f g md.md_type
-  | _ -> None
+  | Sig_class (_id, cd, _, _) ->
+      (* Non-generalized type variables in classes are reported when the class
+         is defined, so we only call [f] for its effect on mode variables. We
+         use [Env.empty] to prevent expansion of recursively defined object
+         types, as in [Ctype.nongen_class_type]. *)
+      List.iter (fun ty -> ignore (f Env.empty ty)) cd.cty_params;
+      iter_class_type_types (fun ty -> ignore (f Env.empty ty)) cd.cty_type;
+      Option.iter (fun ty -> ignore (f Env.empty ty)) cd.cty_new;
+      None
+  | Sig_class_type (_id, ctd, _, _) ->
+      List.iter (fun ty -> ignore (f Env.empty ty)) ctd.clty_params;
+      iter_class_type_types (fun ty -> ignore (f Env.empty ty)) ctd.clty_type;
+      None
+  | Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_jkind _ -> None
+
+and iter_class_type_types f = function
+  | Cty_constr (_, params, _) -> List.iter f params
+  | Cty_signature sign ->
+      f sign.csig_self;
+      f sign.csig_self_row;
+      Meths.iter (fun _ (_, _, ty) -> f ty) sign.csig_meths;
+      Vars.iter (fun _ (_, _, ty) -> f ty) sign.csig_vars
+  | Cty_arrow (_, ty, cty) ->
+      f ty;
+      iter_class_type_types f cty
 
 let remove_functor_mode_variables ~zap_scope = function
   | Mty_functor (arg_opt, _, mres) ->
@@ -4464,38 +4488,42 @@ let type_module_type_of env smod =
     Mode.With_locality.with_zap_scope (fun ~zap_scope ->
        check_nongen_modtype ~zap_scope env smod.pmod_loc mty)
   in
-  let tmty, mty =
-    match smod.pmod_desc with
-    | Pmod_ident lid -> (* turn off strengthening in this case *)
-        let path, md, (mode, locks) =
-          Env.lookup_module ~loc:smod.pmod_loc lid.txt env
-        in
-        let tmty =
-          { mod_desc = Tmod_ident (path, lid);
-            mod_type = md.md_type;
-            mod_mode = mode, Some (locks, lid.txt, lid.loc);
-            mod_env = env;
-            mod_attributes = smod.pmod_attributes;
-            mod_loc = smod.pmod_loc }
-        in
-        let mty = scrape tmty in
-        if not (List.for_all Ident.is_global (Path.heads path))
-        then check_nongen mty;
-        tmty, mty
-    | _ ->
+  let zap_modalities mty =
+    let zap_modality =
+      Ctype.zap_modalities_to_floor_if_modes_enabled_at Stable
+    in
+    remove_modality_and_zero_alloc_variables_mty env ~zap_modality mty
+  in
+  match smod.pmod_desc with
+  | Pmod_ident lid -> (* turn off strengthening in this case *)
+      let path, md, (mode, locks) =
+        Env.lookup_module ~loc:smod.pmod_loc lid.txt env
+      in
+      let tmty =
+        { mod_desc = Tmod_ident (path, lid);
+          mod_type = md.md_type;
+          mod_mode = mode, Some (locks, lid.txt, lid.loc);
+          mod_env = env;
+          mod_attributes = smod.pmod_attributes;
+          mod_loc = smod.pmod_loc }
+      in
+      let mty = scrape tmty in
+      if not (List.for_all Ident.is_global (Path.heads path))
+      then check_nongen mty;
+      tmty, zap_modalities mty
+  | _ ->
+      let tmty, mty =
         Ctype.with_local_level_generalize
           (fun () ->
              let me, _shape = type_module env smod in
-             me, scrape me)
+             let mty = scrape me in
+             me, lazy (check_nongen mty; zap_modalities mty))
           (* After defaulting, and before generalizing would hide weak
-             variables. *)
-          ~generalize:(fun (_, mty) -> check_nongen mty)
-  in
-  let zap_modality = Ctype.zap_modalities_to_floor_if_modes_enabled_at Stable in
-  let mty =
-    remove_modality_and_zero_alloc_variables_mty env ~zap_modality mty
-  in
-  tmty, mty
+             variables. Like weak type variables, the mode variables of
+             the modalities must not be generalized, so zap them now. *)
+          ~generalize:(fun (_, mty) -> ignore (Lazy.force mty))
+      in
+      tmty, Lazy.force mty
 
 (* For Typecore *)
 
