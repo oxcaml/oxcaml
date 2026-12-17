@@ -42,7 +42,7 @@ type t = private
         (** The declarations being defined together with the current one, and
             the coercion to apply to references to their closures (which is how
             Flambda 2 tracks recursive uses). *)
-    decl_name : string option;  (** The declaration being translated. *)
+    decl : Lcnf.decl option;  (** The declaration being translated. *)
     dbg : Debuginfo.t
         (** That of the declaration being translated: LCNF code has no finer
             locations. *)
@@ -54,7 +54,7 @@ val create :
   exn_handler:Continuation.t ->
   alloc_region:Variable.t ->
   recursive_group:(string list * Coercion.t) option ->
-  decl_name:string option ->
+  decl:Lcnf.decl option ->
   dbg:Debuginfo.t ->
   t
 

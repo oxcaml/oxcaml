@@ -161,14 +161,31 @@ let runtime_c_call name args =
 let runtime_helper_call name args =
   closure_call' ~callee:(Runtime_field (Lcnf_runtime.required_field name)) args
 
-(** A closure that fails when it is called, with a message starting with
-    [message]. *)
+(** A closure that fails with [message] when it is called. *)
 let failing_closure t message =
   Call
     (runtime_helper_call "oxcaml_missing_extern_closure"
        [Simple.symbol (G.string_symbol t message)])
 
-let missing_declaration_message name = name ^ " (Lean gave no code for it)"
+let site (env : E.t) =
+  match env.decl with
+  | None -> "in the initialisation of the module"
+  | Some decl -> (
+    "in " ^ L.display_name decl.name
+    ^
+    match decl.loc with
+    | None -> ""
+    | Some loc -> Printf.sprintf " (%s:%d)" loc.file loc.line)
+
+let stubbed = "; it was compiled with -lean-stub-missing-externs"
+
+let missing_extern_message env c_name =
+  Printf.sprintf "%s, used %s, is not implemented in the OxCaml Lean runtime%s"
+    c_name (site env) stubbed
+
+let missing_declaration_message env name =
+  Printf.sprintf "%s, used %s, has no code: Lean gave none%s"
+    (L.display_name name) (site env) stubbed
 
 let full_application t env name args =
   let args = E.simples_of_args t env args in
@@ -212,9 +229,10 @@ let full_application t env name args =
   | Some (External { decl; symbol }) ->
     check_arity decl (fun () -> c_call symbol decl args)
   | Some (Missing_extern { decl; c_name }) ->
-    check_arity decl (fun () -> Failing_application c_name)
+    check_arity decl (fun () ->
+        Failing_application (missing_extern_message env c_name))
   | Some Missing_declaration ->
-    Failing_application (missing_declaration_message name)
+    Failing_application (missing_declaration_message env name)
   | Some (Unsupported_global reason) ->
     Unsupported_application (L.display_name name ^ " " ^ reason)
   | None ->
@@ -237,9 +255,10 @@ let partial_application t env name args =
   | Some (Runtime { decl; field }) when Ty.is_closure_compatible decl ->
     apply (Runtime_field field)
   (* A closure that fails when it is called, so the arguments are dropped. *)
-  | Some (Missing_extern { c_name; decl = _ }) -> failing_closure t c_name
+  | Some (Missing_extern { c_name; decl = _ }) ->
+    failing_closure t (missing_extern_message env c_name)
   | Some Missing_declaration ->
-    failing_closure t (missing_declaration_message name)
+    failing_closure t (missing_declaration_message env name)
   | Some
       ( Imported _ | Runtime _ | Constant _ | Inlined_constant _
       | Lazy_constant _ | Recomputed_constant _ | External _
@@ -361,13 +380,11 @@ let fail t (env : E.t) message =
     ~after:(B.apply_cont env.return_continuation [B.zero_of_ty t env.return_ty])
 
 let record_unsupported t (env : E.t) reason =
-  let reason =
-    match env.decl_name with
+  G.record_unsupported t
+    (match env.decl with
     | None -> reason
-    | Some name -> "in " ^ L.display_name name ^ ": " ^ reason
-  in
-  G.record_unsupported t reason;
-  "unsupported LCNF (" ^ reason ^ ")"
+    | Some decl -> "in " ^ L.display_name decl.name ^ ": " ^ reason);
+  Printf.sprintf "Unsupported LCNF code %s: %s" (site env) reason
 
 let unsupported t env fmt =
   Format.kasprintf

@@ -54,8 +54,7 @@ type application = private
       (** A use of a {!Lcnf_globals.Lazy_constant}, which [force] computes if it
           is not yet at [index]. *)
   | Failing_application of string
-      (** A call that fails when it is run, with a message starting with this.
-      *)
+      (** A call that fails with this message when it is run. *)
   | Unsupported_application of string
 
 (** The application of the named declaration to as many arguments as it has
@@ -110,8 +109,12 @@ val bind_call :
     [Invalid] would not do for these: it says that the code is never reached,
     and Simplify removes the branches leading to it. *)
 
-(** Code that fails with a message starting with the one given, in place of code
-    that returns to the return continuation of the environment. *)
+(** Where the code being translated comes from, as messages say it: its
+    declaration and the location of that in the Lean source. *)
+val site : Lcnf_env.t -> string
+
+(** Code that fails with the given message, in place of code that returns to the
+    return continuation of the environment. *)
 val fail : Lcnf_globals.t -> Lcnf_env.t -> string -> RE.t
 
 (** As {!fail}, followed by [after] instead. *)

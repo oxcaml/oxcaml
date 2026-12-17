@@ -2071,13 +2071,11 @@ let[@inline] lean_void_mk (_ : 'a) = ()
 (* What the compiler makes of a function that is not in this runtime, under
    [-lean-stub-missing-externs]. *)
 
-let[@inline never] oxcaml_missing_extern c_name : Obj.t =
-  if Sys.opaque_identity true
-  then failwith (c_name ^ ": not implemented in the OxCaml Lean runtime")
-  else Obj.repr 0
+let[@inline never] oxcaml_missing_extern message : Obj.t =
+  if Sys.opaque_identity true then failwith message else Obj.repr 0
 
-let oxcaml_missing_extern_closure c_name (_ : Obj.t) : Obj.t =
-  oxcaml_missing_extern c_name
+let oxcaml_missing_extern_closure message (_ : Obj.t) : Obj.t =
+  oxcaml_missing_extern message
 
 (* Object identity *)
 

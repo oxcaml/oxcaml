@@ -38,12 +38,12 @@ type t =
     exn_continuation : Exn_continuation.t;
     alloc_region : Variable.t;
     recursive_group : (string list * Coercion.t) option;
-    decl_name : string option;
+    decl : L.decl option;
     dbg : Debuginfo.t
   }
 
 let create ~return_continuation ~return_ty ~exn_handler ~alloc_region
-    ~recursive_group ~decl_name ~dbg =
+    ~recursive_group ~decl ~dbg =
   { vars = Int.Map.empty;
     ctors = Int.Map.empty;
     join_points = Int.Map.empty;
@@ -52,7 +52,7 @@ let create ~return_continuation ~return_ty ~exn_handler ~alloc_region
     exn_continuation = Exn_continuation.create ~exn_handler ~extra_args:[];
     alloc_region;
     recursive_group;
-    decl_name;
+    decl;
     dbg
   }
 
@@ -60,7 +60,7 @@ let with_return env return_continuation return_ty =
   { env with return_continuation; return_ty }
 
 let with_declaration env (decl : L.decl) ~dbg =
-  { env with decl_name = Some decl.name; dbg; return_ty = decl.result }
+  { env with decl = Some decl; dbg; return_ty = decl.result }
 
 let add_var env (binder : L.binder) simple =
   { env with vars = Int.Map.add binder.var (simple, binder.ty) env.vars }

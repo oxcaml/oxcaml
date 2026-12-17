@@ -278,7 +278,11 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
         type_name
     | Some [] ->
       (* No value has this type. *)
-      Calls.fail t env ("constructor index at the empty type " ^ type_name)
+      Calls.fail t env
+        (Printf.sprintf
+           "The constructor index of a value of the empty type %s is asked for \
+            %s"
+           (L.display_name type_name) (Calls.site env))
     | Some (_ :: _ as ctors) -> ctor_index t env binder var ctors ~body)
   | Oproj (field, block) ->
     B.bind_prim t env binder.hint
@@ -451,7 +455,7 @@ let function_code t ~(recursive_group : string list option)
       ~alloc_region
       ~recursive_group:
         (Option.map (fun names -> names, to_next_depth) recursive_group)
-      ~decl_name:(Some decl.name) ~dbg:(B.decl_debuginfo t decl)
+      ~decl:(Some decl) ~dbg:(B.decl_debuginfo t decl)
   in
   let env, params = B.bind_params t env decl.params in
   let body =
@@ -504,7 +508,7 @@ let erased_code (t : G.t) =
   let exn_handler = Continuation.create () in
   let env =
     E.create ~return_continuation ~return_ty:decl.result ~exn_handler
-      ~alloc_region ~recursive_group:None ~decl_name:None ~dbg:Debuginfo.none
+      ~alloc_region ~recursive_group:None ~decl:None ~dbg:Debuginfo.none
   in
   let (_ : E.t), params = B.bind_params t env decl.params in
   RE.Function_params_and_body.create ~return_continuation
@@ -545,8 +549,8 @@ let convert ~machine_width ~compilation_unit (program : L.t) : result =
      gives the code of each constant its own. *)
   let env =
     E.create ~return_continuation ~return_ty:Tobject ~exn_handler
-      ~alloc_region:toplevel_my_alloc_region ~recursive_group:None
-      ~decl_name:None ~dbg:Debuginfo.none
+      ~alloc_region:toplevel_my_alloc_region ~recursive_group:None ~decl:None
+      ~dbg:Debuginfo.none
   in
   let module_symbol =
     Flambda2_import.Symbol.for_compilation_unit compilation_unit

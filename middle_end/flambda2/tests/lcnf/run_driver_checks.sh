@@ -964,6 +964,21 @@ check_too_many_parameters() {
     $ocamlopt $flags -c Wideparams.lean
 }
 
+# Under -lean-stub-missing-externs, a call of a function that the runtime
+# lacks compiles, and fails when it is run with a message that names the
+# function, where it is used and the option.
+check_stubbed_extern() {
+  cat > Stubbed.lean <<END
+@[extern "lean_no_such_function"] opaque noSuchFunction : Nat → Nat
+def main : IO Unit := IO.println (noSuchFunction 3)
+END
+  compile -lean-stub-missing-externs -c Stubbed.lean || return 1
+  compile $libs Stubbed.cmx -o stubbed.exe || return 1
+  fails_with "lean_no_such_function, used in main (Stubbed.lean:2), is not \
+implemented in the OxCaml Lean runtime; it was compiled with \
+-lean-stub-missing-externs\")" ./stubbed.exe
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
     imported_initialisers scalar_type_names array_element_types \
@@ -971,7 +986,7 @@ for check in stale_interface several_inputs archive_order \
     lean_directory_owner entry_point_record string_scan_bound \
     handwritten_interface library_make library_compile_link library_errors \
     library_parallel lean_deps closed_standard_streams malformed_lcnf \
-    too_many_parameters; do
+    too_many_parameters stubbed_extern; do
   if "check_$check"; then
     echo "PASS $check"
   else
