@@ -312,9 +312,15 @@ type stream =
 (* A channel whose descriptor does not block, as that of a pipe from a child
    process, raises [Sys_blocked_io] when there is nothing to read yet, and has
    then read nothing. What reads from one is given a function to call then,
-   which returns once there may be something to read, and reads again. *)
-let blocked wait =
-  match wait with Some wait -> wait () | None -> raise Sys_blocked_io
+   which returns once there may be something to read, and reads again.
+   Without one, a read that has some bytes already returns them, as [fread]
+   and [getline] do; one that has none fails ([protect]). *)
+let blocked wait ~some =
+  match wait with
+  | Some wait ->
+    wait ();
+    true
+  | None -> if some then false else raise Sys_blocked_io
 
 (* Text that comes from outside is made valid UTF-8 as Lean's
    [lean_mk_string_from_bytes] makes it: each invalid sequence, which is a
@@ -356,8 +362,7 @@ let input_line_raw ?wait channel =
       Buffer.add_char buffer c;
       if c <> '\n' then loop ()
     | exception Sys_blocked_io ->
-      blocked wait;
-      loop ()
+      if blocked wait ~some:(Buffer.length buffer > 0) then loop ()
   in
   loop ();
   make_valid_utf_8 (Buffer.contents buffer)
@@ -383,8 +388,9 @@ let read_bytes ?wait channel count =
       | 0 -> buffer, read
       | n -> loop buffer (read + n)
       | exception Sys_blocked_io ->
-        blocked wait;
-        loop buffer read
+        if blocked wait ~some:(read > 0)
+        then loop buffer read
+        else buffer, read
   in
   let buffer, read = loop (Bytes.create (min count 65536)) 0 in
   Lean_sarray.Byte_array.of_buffer

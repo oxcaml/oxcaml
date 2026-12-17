@@ -943,14 +943,21 @@ END
 
 # Reading a standard input that does not block, with nothing to read yet,
 # fails with EAGAIN as in Lean; the read used to raise Sys_blocked_io out of
-# the program.
+# the program. A read that has some bytes when the next would block returns
+# them, as in Lean: they used to be lost, with the read failing.
 check_nonblocking_standard_input() {
   local log ending wanted
   cat > Nonblocking.lean <<END
-def main : IO Unit := do
+def main (args : List String) : IO Unit := do
   let s ← IO.getStdin
-  try IO.println s!"line: {← s.getLine}"
-  catch e => IO.println s!"caught: {e}"
+  if args == ["partial"] then
+    for _ in [0:2] do
+      try IO.println (← s.read 8)
+      catch e => IO.println s!"caught: {e}"
+      IO.sleep 400
+  else
+    try IO.println s!"line: {← s.getLine}"
+    catch e => IO.println s!"caught: {e}"
 END
   compile -c Nonblocking.lean || return 1
   compile $libs Nonblocking.cmx -o nonblocking.exe || return 1
@@ -966,6 +973,20 @@ unavailable)"
       "$(describe_ending "$timeout" "$ending"), output" \
       "\"$(escaped < "$log")\"; expected exit 0 and \"$wanted\";" \
       "see $PWD/$log"
+    return 1
+  fi
+  new_log nonblocking_partial.out
+  run_limited "$timeout" "$log.ending" sh -c '{ printf 123; sleep 0.2;
+    printf "4567\n"; } | perl -MFcntl=F_SETFL,O_NONBLOCK -e "fcntl(STDIN,
+    F_SETFL, O_NONBLOCK) or die; exec @ARGV" ./nonblocking.exe partial' \
+    > "$log" 2>&1
+  ending=$(cat "$log.ending")
+  wanted=$(printf '[49, 50, 51]\n[52, 53, 54, 55, 10]')
+  if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != "$wanted" ]; then
+    echo "  $check: nonblocking.exe partial with 3 bytes, then 5" \
+      "$(describe_ending "$timeout" "$ending"), output" \
+      "\"$(escaped < "$log")\"; expected exit 0 and the 3 bytes, then" \
+      "the 5: \"$(printf '%s' "$wanted" | escaped)\"; see $PWD/$log"
     return 1
   fi
 }
