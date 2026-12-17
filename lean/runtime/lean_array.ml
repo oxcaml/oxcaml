@@ -349,7 +349,7 @@ let[@inline] record log n index old =
 
 (** To be called before [value] is stored in the buffer, and before what the
     store replaces is recorded. *)
-let[@inline] admit log value =
+let[@inline] admit (log : log) value =
   if Obj.is_block value && log.scalars then make_general log ~size:log.size
 
 (** Stores [value] at [index] in the buffer, which the array at [position] may
