@@ -980,7 +980,7 @@ let lean_uint64_mix_hash h k =
 
 let lean_uint32_mix_hash h k = u32 (mix_hash32 (tag h) (tag k))
 
-let lean_string_hash s = u64 (murmur_hash s ~pos:0 ~len:(String.length s) 11L)
+let lean_string_hash s = murmur_hash s ~pos:0 ~len:(String.length s) #11L
 
 (* Strings *)
 
@@ -1210,7 +1210,7 @@ let substring (s : string) (start : int) (stop : int) : Obj.t =
 let lean_slice_hash sl =
   let pos = small_nat_to_int (slice_start sl) in
   let len = small_nat_to_int (slice_stop sl) - pos in
-  u64 (murmur_hash (slice_string sl) ~pos ~len 11L)
+  murmur_hash (slice_string sl) ~pos ~len #11L
 
 (* Functions implemented in Lean by [String.Internal] *)
 
@@ -1583,7 +1583,7 @@ let lean_byte_array_copy_slice src src_off dest dest_off len (_ : int#) =
 let[@inline] bytes_as_string b = Bytes.unsafe_to_string (Byte_array.buffer b)
 
 let lean_byte_array_hash b =
-  u64 (murmur_hash (bytes_as_string b) ~pos:0 ~len:(byte_size b) 11L)
+  murmur_hash (bytes_as_string b) ~pos:0 ~len:(byte_size b) #11L
 
 let byte_array_compare a b =
   let asz = byte_size a and bsz = byte_size b in
