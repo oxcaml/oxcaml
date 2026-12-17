@@ -44,11 +44,14 @@
 #
 # The mismatches that are known are listed with a diagnosis in
 # extern_signatures.known_mismatches, beside this script: they are reported
-# apart, and one that is no longer there is reported too. So that a change
-# of the format of either file cannot make the check vacuous, fewer
-# functions checked than LEAN_EXTERN_SIGNATURES_MIN (default 500; a run of
-# all the tests checks some 675) is reported too. The exit status is 0 if
-# there is nothing else to report.
+# apart, and one that is no longer there is reported too. Every function of
+# the runtime that Lean code can name (those named lean_..., and the
+# functions of C's maths library) must be checked, unless it is listed in
+# extern_signatures.unchecked, which a function that is checked must not
+# be. So that a change of the format of either file cannot make the check
+# vacuous, fewer functions checked than LEAN_EXTERN_SIGNATURES_MIN (default
+# 500; a run of all the tests checks some 675) is reported too. The exit
+# status is 0 if there is nothing else to report.
 #
 # Usage: check_extern_signatures.sh WORK_DIR
 #
@@ -73,19 +76,25 @@ $ocamlopt -i coverage/lean_runtime_interface.ml \
   > coverage/lean_runtime_interface.txt
 
 perl - coverage/lean_runtime_interface.txt \
-  "$here/extern_signatures.known_mismatches" "$minimum" <<'END_OF_PERL'
+  "$here/extern_signatures.known_mismatches" \
+  "$here/extern_signatures.unchecked" "$minimum" <<'END_OF_PERL'
 use strict;
 use warnings;
 
-my ($interface, $known_mismatches, $minimum) = @ARGV;
+my ($interface, $known_mismatches, $unchecked, $minimum) = @ARGV;
 
-my %known;
-{
-  open my $in, '<', $known_mismatches or die "$known_mismatches: $!";
+# The functions that a file lists, with the reason given for each.
+sub listed {
+  my ($file) = @_;
+  my %listed;
+  open my $in, '<', $file or die "$file: $!";
   while (<$in>) {
-    $known{$1} = $2 if /^(\w+)\s+(.*)$/;
+    $listed{$1} = $2 if /^(\w+)\s+(.*)$/;
   }
+  return %listed;
 }
+my %known = listed($known_mismatches);
+my %unchecked = listed($unchecked);
 
 my %unboxed = (
   'int#' => 'int#',
@@ -149,8 +158,11 @@ for my $file (glob '_lean/*.lcnf') {
   local $/;
   open my $in, '<', $file or die "$file: $!";
   my $text = <$in>;
+  my ($line, $counted) = (1, 0);
   while ($text =~ /$decl/g) {
     my ($name, $params, $result, $c_name) = ($1, $2, $3, $4);
+    $line += substr($text, $counted, $-[0] - $counted) =~ tr/\n//;
+    $counted = $-[0];
     my $type = $runtime{$c_name} or next;
     my @lean = map { $of_lean{$_} // 'value' }
       grep { $_ ne 'lcErased' && $_ ne 'lcVoid' }
@@ -164,7 +176,7 @@ for my $file (glob '_lean/*.lcnf') {
     $type =~ s/\s+/ /g;
     $mismatched{$c_name} = 1;
     my $problem =
-      "$c_name\n  Lean declares $name, which is called as\n    $lean\n"
+      "$file:$line: extern $name ($c_name)\n  is called as\n    $lean\n"
       . "  the runtime has\n   $type\n";
     if (exists $known{$c_name}) {
       print "KNOWN MISMATCH $problem  ($known{$c_name})\n";
@@ -178,6 +190,20 @@ for my $c_name (sort keys %known) {
   push @problems, "UNEXPECTED MATCH $c_name (known mismatch: "
     . "$known{$c_name})\n"
     if $checked{$c_name} && !$mismatched{$c_name};
+}
+
+my $math = join '|', qw(acos acosh asin asinh atan atan2 atanh cbrt ceil
+  cos cosh exp exp2 fabs floor fma log log10 log1p log2 pow round sin sinh
+  sqrt tan tanh);
+for my $c_name (sort keys %runtime) {
+  next unless $c_name =~ /^lean_|^(?:$math)f?$/ && $runtime{$c_name} =~ /->/;
+  if ($checked{$c_name} && exists $unchecked{$c_name}) {
+    push @problems, "CHECKED $c_name, listed in extern_signatures.unchecked "
+      . "($unchecked{$c_name})\n";
+  } elsif (!$checked{$c_name} && !exists $unchecked{$c_name}) {
+    push @problems, "NOT CHECKED $c_name: no LCNF file declares it, and it "
+      . "is not listed in extern_signatures.unchecked\n";
+  }
 }
 
 printf "%d signatures of %d functions of the runtime checked\n",

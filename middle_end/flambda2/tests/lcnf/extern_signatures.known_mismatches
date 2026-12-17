@@ -28,4 +28,3 @@
 # declarations naming them say, for check_extern_signatures.sh: on each line
 # the name of a function and a diagnosis. A function is taken off this list
 # when the check finds nothing wrong with it.
-
