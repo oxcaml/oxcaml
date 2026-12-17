@@ -48,13 +48,12 @@ let compute_hot_labels (cfg : Cfg.t) =
   done;
   !hot
 
-(* The number of loops each block is in. Loop information from
-   [Cfg_loop_infos] is not available here, since the CFG may be irreducible by
-   now; what follows only guides a heuristic, so on irreducible flow any answer
-   will do. A back edge is an edge to a block on the stack of a depth-first
-   traversal, and the loop of a header is made of the blocks from which the
-   source of one of its back edges can be reached without going through the
-   header. *)
+(* The number of loops each block is in. Loop information from [Cfg_loop_infos]
+   is not available here, since the CFG may be irreducible by now; what follows
+   only guides a heuristic, so on irreducible flow any answer will do. A back
+   edge is an edge to a block on the stack of a depth-first traversal, and the
+   loop of a header is made of the blocks from which the source of one of its
+   back edges can be reached without going through the header. *)
 let compute_loop_depths (cfg : Cfg.t) =
   let successors label =
     Cfg.successor_labels ~normal:true ~exn:true (Cfg.get_block_exn cfg label)
@@ -81,8 +80,7 @@ let compute_loop_depths (cfg : Cfg.t) =
       | Some true ->
         back_edges
           := Label.Map.update succ
-               (fun sources ->
-                 Some (label :: Option.value sources ~default:[]))
+               (fun sources -> Some (label :: Option.value sources ~default:[]))
                !back_edges;
         traverse stack
       | Some false -> traverse stack)
@@ -140,9 +138,7 @@ let preferred_successors (block : Cfg.basic_block) ~position ~loop_depths =
     List.sort_uniq
       (fun left right ->
         let c = compare (depth right) (depth left) in
-        if c <> 0
-        then c
-        else compare (find_position left) (find_position right))
+        if c <> 0 then c else compare (find_position left) (find_position right))
       labels
   in
   match block.terminator.desc with
