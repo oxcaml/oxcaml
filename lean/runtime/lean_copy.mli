@@ -32,7 +32,8 @@
 val copy : Obj.t -> (Obj.t, string) result
 
 (** Lean's [ShareCommon.shareCommon]: the value, with every two equal
-    constructors, arrays, strings or numbers within it made the same block.
-    Closures, thunks, tasks, references and external objects are kept as they
-    are and not looked into. *)
+    constructors, arrays, strings or numbers within it made the same block,
+    except that two equal constructors with a [Float32] field may stay distinct
+    (the unused half of the field's word can differ). Closures, thunks, tasks,
+    references and external objects are kept as they are and not looked into. *)
 val share_common : Obj.t -> Obj.t
