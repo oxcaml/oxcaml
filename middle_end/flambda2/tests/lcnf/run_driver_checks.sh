@@ -32,10 +32,13 @@
 #
 # Usage: run_driver_checks.sh WORK_DIR
 #
-# Environment: OCAMLOPT, LEAN and LEAN_TEST_LIBS, as for run.sh.
+# Environment: OCAMLOPT, LEAN, LEAN_TEST_LIBS and LEAN_TEST_TIMEOUT, as for
+# run.sh.
 #
 # The checks run in WORK_DIR/driver_checks and keep what is compiled from
-# Lean's libraries in WORK_DIR/_lean, as run.sh does.
+# Lean's libraries in WORK_DIR/_lean, as run.sh does. Each command that a
+# check runs leaves its output in a file of its own there, named after the
+# check.
 
 set -eu -o pipefail
 
@@ -44,9 +47,13 @@ if [ $# -ne 1 ]; then
   exit 2
 fi
 work=$1
+here=$(cd "$(dirname "$0")" && pwd)
+. "$here/common.sh"
 ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
 lean=${LEAN:-lean}
 libs=${LEAN_TEST_LIBS:-}
+timeout=${LEAN_TEST_TIMEOUT:-300}
+positive_integer LEAN_TEST_TIMEOUT "$timeout" || exit 2
 flags="-O3 -I ../_lean -lean-dir ../_lean -lean $lean"
 
 mkdir -p "$work/driver_checks"
@@ -54,26 +61,65 @@ cd "$work/driver_checks"
 
 # The checks are functions called as conditions, where a failing command does
 # not end the script: each step that has to succeed is followed by
-# [|| return 1].
+# [|| return 1]. [check] is the name of the check that runs.
+
+# Sets [log] to the name of a new file for the output of a command of the
+# check: NAME after the check and the number of the command.
+logs=0
+new_log() {
+  logs=$((logs + 1))
+  log=$check.$logs.$1
+}
+
 compile() {
-  if ! $ocamlopt $flags "$@" > compile.log 2>&1; then
-    echo "  it fails: ocamlopt $*; see $PWD/compile.log"
+  local log status=0
+  new_log compile.log
+  $ocamlopt $flags "$@" > "$log" 2>&1 || status=$?
+  if [ "$status" != 0 ]; then
+    echo "  $check: ocamlopt $* exited $status, expected 0; see $PWD/$log"
     return 1
   fi
 }
 
-# Runs a command that has to fail with a message containing the given text.
+# Runs a command that has to exit with a nonzero status and a diagnostic
+# containing the given text.
 fails_with() {
-  local text=$1
+  local text=$1 log ending
   shift
-  if "$@" > failure.log 2>&1; then
-    echo "  it succeeds: $*"
+  new_log failure.log
+  run_limited "$timeout" "$log.ending" "$@" > "$log" 2>&1
+  ending=$(cat "$log.ending")
+  case $ending in
+    "exit 0" | signal* | timeout | not*) ;;
+    *) if grep -q -F -e "$text" "$log"; then return 0; fi ;;
+  esac
+  echo "  $check: $* $(describe_ending "$timeout" "$ending"), expected a" \
+    "nonzero exit and a diagnostic containing \"$text\"; see $PWD/$log"
+  return 1
+}
+
+# Runs ./EXE with the arguments given, which has to exit with STATUS and to
+# print exactly EXPECTED, read with printf's escapes (\n), on standard output.
+runs() {
+  local exe=$1 status=$2 expected=$3 log out ending
+  shift 3
+  new_log "$exe.out"
+  out=$log
+  printf '%b' "$expected" > "$out.expected"
+  run_limited "$timeout" "$out.ending" "./$exe" "$@" < /dev/null \
+    > "$out" 2> "$out.stderr"
+  ending=$(cat "$out.ending")
+  if [ "$ending" != "exit $status" ] || ! cmp -s "$out.expected" "$out"; then
+    echo "  $check: $exe${*:+ $*} $(describe_ending "$timeout" "$ending")," \
+      "stdout \"$(escaped < "$out")\"; expected exit $status, stdout" \
+      "\"$(escaped < "$out.expected")\"; see $PWD/$out.stderr"
     return 1
   fi
-  if ! grep -q -e "$text" failure.log; then
-    echo "  it fails otherwise than with \"$text\"; see $PWD/failure.log"
-    return 1
-  fi
+}
+
+# Its standard input with backslashes and newlines escaped.
+escaped() {
+  perl -0777 -p -e 's/\\/\\\\/g; s/\n/\\n/g'
 }
 
 # A client compiled against an interface of a Lean module that has changed
@@ -107,12 +153,17 @@ let () =
   print_endline (Lean_types.Nat.to_string (Multib.cube_succ n))
 END
   compile $libs Multia.cmx Multib.cmx multi_client.ml -o multi.exe || return 1
-  if [ "$(./multi.exe | tr '\n' ' ')" != "10 28 " ]; then
-    echo "  multi.exe prints something else than 10 and 28"
+  runs multi.exe 0 '10\n28\n' || return 1
+  cp ../_lean/Multia.lcnf ../_lean/Multib.lcnf . || return 1
+  # What is compiled from the LCNF files is all that there is.
+  rm -f Multia.cmx Multia.o Multib.cmx Multib.o || return 1
+  compile -c Multia.lcnf Multib.lcnf || return 1
+  if ! [ -f Multia.cmx ] || ! [ -f Multia.o ] || ! [ -f Multib.cmx ] \
+      || ! [ -f Multib.o ]; then
+    echo "  $check: compiling Multia.lcnf and Multib.lcnf did not make" \
+      "their .cmx and .o files"
     return 1
   fi
-  cp ../_lean/Multia.lcnf ../_lean/Multib.lcnf . || return 1
-  compile -c Multia.lcnf Multib.lcnf || return 1
   fails_with "incompatible with compiling multiple files" \
     $ocamlopt $flags -c -o multi.cmx Multia.lcnf Multib.lcnf || return 1
   fails_with "incompatible with compiling multiple files" \
@@ -131,7 +182,7 @@ archived_units() {
 # from a record of the units in another order (the reverse) gives the same
 # archive order.
 check_archive_order() {
-  local unit import
+  local unit import imports objinfo
   echo 'def probe : Nat := 1' > Orderprobe.lean
   compile -c Orderprobe.lean || return 1
   archived_units ../_lean/lean_lib.a > archive.first || return 1
@@ -139,8 +190,27 @@ check_archive_order() {
     echo "  the archive has fewer than two units; see $PWD/archive.first"
     return 1
   fi
+  # The record of the units is what the archive has.
+  if ! sort ../_lean/LIBRARY | cmp -s - <(sort archive.first); then
+    echo "  ../_lean/LIBRARY does not list the units of" \
+      "../_lean/lean_lib.a; compare it with $PWD/archive.first"
+    return 1
+  fi
+  # And the units of the library of OxCaml are in the same order.
+  objinfo=$(dirname "$(command -v "${ocamlopt%% *}")")/ocamlobjinfo
+  "$objinfo" ../_lean/lean_lib.cmxa > cmxa.info || return 1
+  sed -n 's/^Name: //p' cmxa.info > cmxa.units || return 1
+  if ! cmp -s archive.first cmxa.units; then
+    echo "  the units of ../_lean/lean_lib.cmxa are not in the order of" \
+      "../_lean/lean_lib.a; compare $PWD/cmxa.units and $PWD/archive.first"
+    return 1
+  fi
   while read -r unit; do
-    for import in $(sed 's/\./__/g' "../_lean/$unit.deps"); do
+    if ! imports=$(sed 's/\./__/g' "../_lean/$unit.deps"); then
+      echo "  $unit: cannot read ../_lean/$unit.deps"
+      return 1
+    fi
+    for import in $imports; do
       # Unit names start with a capital letter.
       import=$(echo "$import" | cut -c1 | tr a-z A-Z)$(echo "$import" \
         | cut -c2-)
@@ -152,14 +222,15 @@ check_archive_order() {
           $0 == unit { exit }
           END { exit !found }' archive.first
       then
-        echo "  $unit is archived before $import, which it depends on"
+        echo "  $unit: $import missing or not earlier in ../_lean/lean_lib.a"
         return 1
       fi
     done
   done < archive.first
   sort -r ../_lean/LIBRARY > LIBRARY.reversed || return 1
   if cmp -s LIBRARY.reversed ../_lean/LIBRARY; then
-    echo "  reversing the record of the units does not change it"
+    echo "  ../_lean/LIBRARY is already sorted in reverse: the check would" \
+      "not change the order of its input"
     return 1
   fi
   mv ../_lean/lean_lib.a lean_lib.first.a || return 1
@@ -187,10 +258,7 @@ END
   compile -c Seenone.lean || return 1
   compile -c Seenmain.lean || return 1
   compile $libs Seen.cmx Seenone.cmx Seenmain.cmx -o seen.exe || return 1
-  if [ "$(./seen.exe)" != "[one]" ]; then
-    echo "  seen.exe prints something else than [one]"
-    return 1
-  fi
+  runs seen.exe 0 '[one]\n' || return 1
   fails_with "No implementations provided" \
     $ocamlopt $flags $libs Seen.cmx Seenmain.cmx -o seen.exe
 }
@@ -250,11 +318,8 @@ END
   compile -c Scalarnames.lean || return 1
   compile $libs Scalarnames.cmx scalarnames_client.ml -o scalarnames.exe \
     || return 1
-  if [ "$(./scalarnames.exe)" != "scalars 5000000000 6 7.5 a unsized double" ]
-  then
-    echo "  scalarnames.exe prints something else than the fields and names"
-    return 1
-  fi
+  runs scalarnames.exe 0 'scalars 5000000000 6 7.5 a unsized double\n' \
+    || return 1
 }
 
 # The arrays in the interface of the runtime all say what they hold, so
@@ -327,7 +392,6 @@ END
 # one by another name. A module that does not declare [main] is not a
 # program, even if it has such a declaration.
 check_entry_point() {
-  local output status=0
   cat > Entry.lean <<END
 def Main : IO Unit := IO.println "not the entry point"
 
@@ -335,23 +399,19 @@ def main : IO Unit := IO.println "the entry point"
 END
   compile -c Entry.lean || return 1
   compile $libs Entry.cmx -o entry.exe || return 1
-  if [ "$(./entry.exe)" != "the entry point" ]; then
-    echo "  entry.exe does not run main, and only main"
-    return 1
-  fi
+  runs entry.exe 0 'the entry point\n' || return 1
   cat > entry_client.ml <<END
 let () =
   Lean_types.Program.start ();
-  match Entry.main_2 (), Entry.main () with
+  let first = Entry.main_2 () in
+  let second = Entry.main () in
+  match first, second with
   | Ok (), Ok () -> ()
   | (Ok () | Error _), (Ok () | Error _) -> exit 1
 END
   compile $libs Entry.cmx entry_client.ml -o entry_client.exe || return 1
-  output=$(./entry_client.exe | tr '\n' ' ')
-  if [ "$output" != "not the entry point the entry point " ]; then
-    echo "  entry_client.exe does not run Main and then main"
-    return 1
-  fi
+  runs entry_client.exe 0 'not the entry point\nthe entry point\n' \
+    || return 1
   cat > Entryargs.lean <<END
 def Main (args : List String) : IO UInt32 := do
   IO.println s!"not the entry point {args}"
@@ -363,19 +423,12 @@ def main (args : List String) : IO UInt32 := do
 END
   compile -c Entryargs.lean || return 1
   compile $libs Entryargs.cmx -o entryargs.exe || return 1
-  output=$(./entryargs.exe a b) || status=$?
-  if [ "$output" != "the entry point [a, b]" ] || [ "$status" != 7 ]; then
-    echo "  entryargs.exe does not run main with its arguments and exit" \
-      "with 7"
-    return 1
-  fi
+  runs entryargs.exe 7 'the entry point [a, b]\n' a b || return 1
   echo 'def Main : IO Unit := IO.println "not the entry point"' > Entry.lean
   compile -c Entry.lean || return 1
   compile $libs Entry.cmx -o entry.exe || return 1
-  if [ -n "$(./entry.exe)" ]; then
-    echo "  entry.exe runs a declaration of a module that has no main"
-    return 1
-  fi
+  # A module with no main: the program runs no declaration.
+  runs entry.exe 0 '' || return 1
 }
 
 # A Lean type with computed fields is abstract in the interface: Lean stores
@@ -417,10 +470,7 @@ let () =
 END
   compile $libs Computedtype.cmx computedtype_client.ml \
     -o computedtype.exe || return 1
-  if [ "$(./computedtype.exe | tr '\n' ' ')" != "x cached " ]; then
-    echo "  computedtype.exe prints something else than x and cached"
-    return 1
-  fi
+  runs computedtype.exe 0 'x\ncached\n' || return 1
   while IFS= read -r use; do
     echo "let _ = $use" > computedtype_ill_typed.ml
     fails_with "Unbound constructor" \
@@ -456,10 +506,7 @@ let () =
 END
   compile $libs Unsafedecls.cmx unsafedecls_client.ml -o unsafedecls.exe \
     || return 1
-  if [ "$(./unsafedecls.exe | tr '\n' ' ')" != "safe 4 " ]; then
-    echo "  unsafedecls.exe prints something else than safe and 4"
-    return 1
-  fi
+  runs unsafedecls.exe 0 'safe\n4\n' || return 1
   while IFS= read -r use; do
     echo "let _ = $use" > unsafedecls_ill_typed.ml
     fails_with "Unbound value" \
@@ -513,10 +560,7 @@ check_lean_directory_owner() {
     return 1
   fi
   rm ../_lean/Lean_main_of_Handmain.ml || return 1
-  if [ "$(./handmain.exe)" != compiled ]; then
-    echo "  handmain.exe prints something else than compiled"
-    return 1
-  fi
+  runs handmain.exe 0 'compiled\n' || return 1
 }
 
 # How a program runs the [main] of a Lean module is recorded with the digests
@@ -541,10 +585,7 @@ check_entry_point_record() {
     $ocamlopt $flags $libs -I saved saved/Record.cmx -o record.exe || return 1
   rm ../_lean/Record.main || return 1
   compile $libs Record.cmx -o record.exe || return 1
-  if [ "$(./record.exe)" != third ]; then
-    echo "  record.exe prints something else than third"
-    return 1
-  fi
+  runs record.exe 0 'third\n' || return 1
   echo 'cmx 0' > ../_lean/Record.user
   fails_with "Record.user: not what ocamlopt writes" \
     $ocamlopt $flags $libs Record.cmx -o record.exe
@@ -563,10 +604,8 @@ let () =
 END
   compile unix.cmxa lean_runtime.cmxa scan_bound.ml -o scan_bound.exe \
     || return 1
-  if [ "$(./scan_bound.exe)" != 0 ]; then
-    echo "  the position before 3 in three continuation bytes is not 0"
-    return 1
-  fi
+  # The position before 3 in three continuation bytes.
+  runs scan_bound.exe 0 '0\n' || return 1
 }
 
 # A hand-written interface of a Lean module, beside the source or where the
@@ -574,17 +613,19 @@ END
 # interface is generated from the Lean code, and nothing yet checks a
 # hand-written one against it.
 check_handwritten_interface() {
-  local mli
+  local mli log
   local command="cd handiface && $ocamlopt -O3 -I ../../_lean \
     -lean-dir ../../_lean -lean $lean -lean-root . -c Handdir/Iface.lean"
   rm -rf handiface || return 1
+  # What an earlier run compiled.
+  rm -rf ../_lean/Handdir ../_lean/Handdir__* || return 1
   mkdir -p handiface/Handdir || return 1
   echo 'def word : String := "generated"' > handiface/Handdir/Iface.lean
   for mli in Handdir/Iface.mli Handdir__Iface.mli; do
     echo 'val word : int' > "handiface/$mli"
     cp "handiface/$mli" handiface.mli || return 1
     (cd handiface && find . | sort) > handiface.before || return 1
-    fails_with "there is an interface .*$mli for this Lean module" \
+    fails_with "$mli for this Lean module" \
       sh -c "$command" || return 1
     (cd handiface && find . | sort) > handiface.after || return 1
     if ! cmp -s handiface.before handiface.after \
@@ -595,8 +636,9 @@ check_handwritten_interface() {
     fi
     rm "handiface/$mli" || return 1
   done
-  if ! sh -c "$command" > compile.log 2>&1; then
-    echo "  it fails: $command; see $PWD/compile.log"
+  new_log compile.log
+  if ! sh -c "$command" > "$log" 2>&1; then
+    echo "  $check: $command failed; see $PWD/$log"
     return 1
   fi
   if ! grep -q '^val word : string$' ../_lean/Handdir__Iface.mli; then
