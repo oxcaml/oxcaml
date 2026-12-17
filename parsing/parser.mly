@@ -1018,6 +1018,7 @@ let maybe_pmod_constraint mode expr =
 %token COLONRBRACKET          ":]"
 %token COMMA                  ","
 %token CONSTRAINT             "constraint"
+%token CONTINUE               "continue_"
 %token DEREF                  "deref_"
 %token DO                     "do"
 %token DOLLAR                 "$"
@@ -1233,7 +1234,7 @@ The precedences must be listed from low to high.
           HASH_CHAR HASH_FLOAT HASH_INT
           LBRACKETCOLON LESSLBRACKET DOLLAR
           HASHLBRACE HASHLPAREN UNDERSCORE
-          HASHFALSE HASHTRUE BREAK
+          HASHFALSE HASHTRUE BREAK CONTINUE
 
 /* Entry points */
 
@@ -3274,6 +3275,8 @@ block_access:
       { Pexp_hole }
   | BREAK
       { Pexp_break }
+  | CONTINUE
+      { Pexp_continue }
 ;
 labeled_simple_expr:
     simple_expr %prec below_HASH
