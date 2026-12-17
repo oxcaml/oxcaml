@@ -70,6 +70,13 @@ external small : Obj.t -> int = "%identity"
 
 external of_small : int -> Obj.t = "%identity"
 
+(* Division that does not check for a zero divisor: only to be applied where
+   the divisor has just been compared with zero, which the optimiser does not
+   remember when it meets the check of [/] and [mod]. *)
+external unsafe_div : int -> int -> int = "%int_unsafe_div"
+
+external unsafe_rem : int -> int -> int = "%int_unsafe_mod"
+
 let[@inline] to_big (x : Obj.t) : big = Obj.obj x
 
 let[@inline] of_big (b : big) : Obj.t = Obj.repr b
@@ -126,7 +133,10 @@ let word64 m off =
   let w k = Int64.of_int (bits_at m (off + (k * bits))) in
   Int64.(logor (w 0) (logor (shift_left (w 1) bits) (shift_left (w 2) 62)))
 
-let rec bit_length n = if n = 0 then 0 else 1 + bit_length (n lsr 1)
+let bit_length n =
+  let step (n, r) k = if n lsr k <> 0 then n lsr k, r + k else n, r in
+  let n, r = step (step (step (step (step (step (n, 0) 32) 16) 8) 4) 2) 1 in
+  r + n
 
 let mag_bit_length m =
   match Array.length m with
@@ -461,7 +471,7 @@ let[@inline never] nat_div_slow a b =
 
 let[@inline] lean_nat_div (a : nat) (b : nat) : nat =
   if is_small a && is_small b
-  then if small b = 0 then zero else of_small (small a / small b)
+  then if small b = 0 then zero else of_small (unsafe_div (small a) (small b))
   else nat_div_slow a b
 
 let lean_nat_div_exact = lean_nat_div
@@ -473,7 +483,7 @@ let[@inline never] nat_mod_slow a b =
 
 let[@inline] lean_nat_mod (a : nat) (b : nat) : nat =
   if is_small a && is_small b
-  then if small b = 0 then a else of_small (small a mod small b)
+  then if small b = 0 then a else of_small (unsafe_rem (small a) (small b))
   else nat_mod_slow a b
 
 let[@inline never] nat_compare_slow a b = mag_compare (nat_mag a) (nat_mag b)
@@ -580,7 +590,10 @@ let rec lean_nat_gcd (a : nat) (b : nat) : nat =
   else lean_nat_gcd b (lean_nat_mod a b)
 
 let lean_nat_log2 (a : nat) : nat =
-  of_small (Int.max 0 (mag_bit_length (nat_mag a) - 1))
+  let length =
+    if is_small a then bit_length (small a) else mag_bit_length (to_big a).mag
+  in
+  of_small (Int.max 0 (length - 1))
 
 let lean_nat_trailing_zeros (a : nat) : nat =
   if is_zero a then zero else of_small (mag_trailing_zeros (nat_mag a))
@@ -716,7 +729,7 @@ let[@inline never] int_div_slow a b =
 
 let[@inline] lean_int_div (a : lean_int) (b : lean_int) : lean_int =
   if is_small a && is_small b && small b <> 0 && small b <> -1
-  then of_small (small a / small b)
+  then of_small (unsafe_div (small a) (small b))
   else int_div_slow a b
 
 let lean_int_div_exact = lean_int_div
@@ -730,7 +743,7 @@ let[@inline never] int_mod_slow a b =
 
 let[@inline] lean_int_mod (a : lean_int) (b : lean_int) : lean_int =
   if is_small a && is_small b && small b <> 0 && small b <> -1
-  then of_small (small a mod small b)
+  then of_small (unsafe_rem (small a) (small b))
   else int_mod_slow a b
 
 let[@inline never] int_ediv_slow a b =
@@ -748,8 +761,9 @@ let[@inline] lean_int_ediv (a : lean_int) (b : lean_int) : lean_int =
   if is_small a && is_small b && small b <> 0 && small b <> -1
   then
     let x = small a and y = small b in
-    let q = x / y in
-    of_small (if x mod y >= 0 then q else if y > 0 then q - 1 else q + 1)
+    let q = unsafe_div x y in
+    of_small
+      (if unsafe_rem x y >= 0 then q else if y > 0 then q - 1 else q + 1)
   else int_ediv_slow a b
 
 let[@inline never] int_emod_slow a b =
@@ -765,7 +779,7 @@ let[@inline] lean_int_emod (a : lean_int) (b : lean_int) : lean_int =
   if is_small a && is_small b && small b <> 0 && small b <> -1
   then
     let x = small a and y = small b in
-    let r = x mod y in
+    let r = unsafe_rem x y in
     of_small (if r >= 0 then r else if y > 0 then r + y else r - y)
   else int_emod_slow a b
 
@@ -833,21 +847,21 @@ let lean_cstr_to_int (s : string) : lean_int =
 (* Fixed-width integers. Signed ones are passed as their two's complement
    bits, like unsigned ones. *)
 
-let low_bits_int (a : lean_int) =
-  if is_small a
-  then small a
-  else
-    let b = to_big a in
-    let l = low63 b.mag in
-    if b.neg then -l else l
+let[@inline never] low_bits_big (a : lean_int) =
+  let b = to_big a in
+  let l = low63 b.mag in
+  if b.neg then -l else l
 
-let low64 (a : lean_int) =
-  if is_small a
-  then Int64.of_int (small a)
-  else
-    let b = to_big a in
-    let w = word64 b.mag 0 in
-    if b.neg then Int64.neg w else w
+let[@inline] low_bits_int (a : lean_int) =
+  if is_small a then small a else low_bits_big a
+
+let[@inline never] low64_big (a : lean_int) =
+  let b = to_big a in
+  let w = word64 b.mag 0 in
+  if b.neg then Int64.neg w else w
+
+let[@inline] low64 (a : lean_int) =
+  if is_small a then Int64.of_int (small a) else low64_big a
 
 let[@inline] lean_uint8_of_nat (n : nat) = untag (low_bits_int n land 0xff)
 
@@ -897,17 +911,21 @@ let[@inline] lean_uint16_to_nat (x : int#) : nat = of_small (tag x)
 
 let[@inline] lean_uint32_to_nat (x : int#) : nat = of_small (tag x)
 
-let nat_of_uint64 x =
+let[@inline never] nat_of_big_uint64 x = nat_of_mag (mag_of_uint64 x)
+
+let[@inline] nat_of_uint64 x =
   if Int64.shift_right_logical x 62 = 0L
   then of_small (Int64.to_int x)
-  else nat_of_mag (mag_of_uint64 x)
+  else nat_of_big_uint64 x
 
-let int_of_int64 x =
+let[@inline never] int_of_big_int64 x =
+  let neg = Int64.compare x 0L < 0 in
+  int_of_mag neg (mag_of_uint64 (if neg then Int64.neg x else x))
+
+let[@inline] int_of_int64 x =
   match Int64.shift_right x 62 with
   | 0L | -1L -> of_small (Int64.to_int x)
-  | _ ->
-    let neg = Int64.compare x 0L < 0 in
-    int_of_mag neg (mag_of_uint64 (if neg then Int64.neg x else x))
+  | _ -> int_of_big_int64 x
 
 let[@inline] lean_uint64_to_nat x : nat = nat_of_uint64 (box_int64 x)
 
