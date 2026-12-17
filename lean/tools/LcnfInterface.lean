@@ -238,6 +238,14 @@ def trivialStructure? (n : Name) :
     | none => return some (← hasTrivialStructure? n)
   catch _ => return none
 
+/-- Whether Lean stores the values of [computed_field]s of an inductive type in
+its blocks: it builds them with the constructors of another type, which have
+these values as extra fields, and matches on them through an overridden
+[casesOn] (as in [toMono]). The constructors of the type do not describe its
+blocks, so OxCaml code must neither match on them nor build them. -/
+def hasComputedFields (env : Environment) (n : Name) : Bool :=
+  (getImplementedBy? env (mkCasesOnName n)).isSome
+
 /-- Whether all constructors of a type have a layout that can be described. -/
 def hasSimpleLayout (info : InductiveVal) : CoreM Bool := do
   try
@@ -265,8 +273,8 @@ def typeVars (info : InductiveVal) : MetaM (Array (Option String)) :=
       else vars := vars.push none
     return vars
 
-/-- The inductive types of a module that its interface declares as variants
-and records, in the order in which they are named. -/
+/-- The inductive types of a module that its interface declares as variants,
+records or abstract types, in the order in which they are named. -/
 def declaredTypes (modIdx : ModuleIdx) :
     CoreM (Array (Name × InductiveVal)) := do
   let env ← getEnv
@@ -276,7 +284,8 @@ def declaredTypes (modIdx : ModuleIdx) :
     if env.getModuleIdxFor? n != some modIdx then continue
     if isRuntimeBuiltinType n || info.numIndices != 0 then continue
     let some none ← trivialStructure? n | continue
-    if ← hasSimpleLayout info then out := out.push (n, info)
+    if hasComputedFields env n || (← hasSimpleLayout info) then
+      out := out.push (n, info)
   return out.qsort fun a b => Name.lt a.1 b.1
 
 /-- Records the types declared by the interface of another unit, under the
@@ -427,12 +436,12 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
       if let some (idx, unit) ← foreignUnit? c then
         loadForeignTypes idx unit
         if let some entry := (← get).foreign[c]? then return ← apply entry
-    if !inModule || !(← hasSimpleLayout info) then
+    let abstract := hasComputedFields (← getEnv) c
+    if !inModule || !(abstract || (← hasSimpleLayout info)) then
       modify fun s => { s with types := s.types.insert c none }
       return .obj
     let entry ← registerType c info
-    let body ← dataBody info entry
-    let decl := s!"{typeParams entry.vars}{entry.name} ={body}"
+    let decl ← dataDecl info entry
     modify fun s => { s with datas := s.datas.push decl }
     apply entry
 
@@ -518,6 +527,15 @@ partial def dataBody (info : InductiveVal) (entry : TypeEntry) :
     if !tys.isEmpty then
       out := out ++ " of " ++ " * ".intercalate (tys.toList.map (·.print 2))
   return out
+
+/-- The declaration of a variant or record type, without [type] or [and]: an
+abstract type for a type with computed fields, whose values OxCaml code can
+only pass around. -/
+partial def dataDecl (info : InductiveVal) (entry : TypeEntry) :
+    TyM String := do
+  let lhs := s!"{typeParams entry.vars}{entry.name}"
+  if hasComputedFields (← getEnv) info.name then return lhs
+  return s!"{lhs} ={← dataBody info entry}"
 
 end
 
@@ -669,8 +687,7 @@ def selectRoots (modIdx : ModuleIdx) : CoreM (Array Root × MliState) := do
     let declared ← declaredTypes modIdx
     let entries ← declared.mapM fun (n, info) => registerType n info
     for (_, info) in declared, entry in entries do
-      let body ← dataBody info entry
-      let decl := s!"{typeParams entry.vars}{entry.name} ={body}"
+      let decl ← dataDecl info entry
       modify fun s => { s with datas := s.datas.push decl }
   let ((), mliState') ← (declare.run { modIdx } |>.run mliState).run'
   mliState := mliState'

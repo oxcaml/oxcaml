@@ -370,10 +370,64 @@ END
   fi
 }
 
+# A Lean type with computed fields is abstract in the interface: Lean stores
+# the computed values in its blocks as extra fields, which its constructors
+# do not have, so OxCaml code that matched on a value would read the wrong
+# field and code that built one would make a block too small. Values of the
+# type can still be passed around, also in fields of other types. [Lean.Name]
+# is such a type.
+check_computed_field_types() {
+  local use
+  cat > Computedtype.lean <<END
+inductive Node where
+  | leaf
+  | mark (s : String)
+with
+  @[computed_field] desc : Node → String
+    | .leaf => "leaf"
+    | .mark _ => "cached"
+
+structure Holder where
+  node : Node
+  count : Nat
+
+@[noinline] def make (s : String) : Node := .mark s
+
+def holder (s : String) : Holder := { node := make s, count := 1 }
+
+def text : Node → String
+  | .leaf => "leaf"
+  | .mark s => s
+END
+  compile -c Computedtype.lean || return 1
+  cat > computedtype_client.ml <<END
+let () =
+  Lean_types.Program.start ();
+  let h = Computedtype.holder "x" in
+  print_endline (Computedtype.text h.Computedtype.node);
+  print_endline (Computedtype.node_desc (Computedtype.make "y"))
+END
+  compile $libs Computedtype.cmx computedtype_client.ml \
+    -o computedtype.exe || return 1
+  if [ "$(./computedtype.exe | tr '\n' ' ')" != "x cached " ]; then
+    echo "  computedtype.exe prints something else than x and cached"
+    return 1
+  fi
+  while IFS= read -r use; do
+    echo "let _ = $use" > computedtype_ill_typed.ml
+    fails_with "Unbound constructor" \
+      $ocamlopt $flags -c computedtype_ill_typed.ml || return 1
+  done <<END
+match Computedtype.make "x" with Computedtype.Mark s -> s | _ -> ""
+Computedtype.text (Computedtype.Mark "x")
+(Init__Prelude.Anonymous : Init__Prelude.lean_name)
+END
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
     imported_initialisers scalar_type_names array_element_types \
-    entry_point; do
+    entry_point computed_field_types; do
   if "check_$check"; then
     echo "PASS $check"
   else
