@@ -74,9 +74,8 @@ let fresh_canary () = Obj.repr (Sys.opaque_identity (ref 0))
 
 let compactions () = (Gc.quick_stat ()).compactions
 
-(** The blocks that a table has entries for, by number of entry. [alive],
-    [address], [move] and [forget] must not allocate: they bring the index up to
-    date (see [settle]). *)
+(** The blocks that a table has entries for, by number of entry. [alive] and
+    [address], which bring the index up to date, must not allocate. *)
 module type Keys = sig
   type t
 
@@ -95,13 +94,13 @@ module type Keys = sig
   (** Whether an entry is that of a block. *)
   val is : t -> int -> Obj.t -> bool
 
-  val move : t -> src:int -> dst:int -> unit
+  (** [transfer src e dst d] copies entry [e] of [src] to entry [d] of [dst],
+      which is empty. *)
+  val transfer : t -> int -> t -> int -> unit
 
-  (** [copy src dst n] copies the first [n] entries. *)
+  (** [copy src dst n] copies the first [n] entries to entries of [dst] that are
+      empty. *)
   val copy : t -> t -> int -> unit
-
-  (** [forget t first n] empties [n] entries. *)
-  val forget : t -> int -> int -> unit
 
   (** Whether entries can die. *)
   val die : bool
@@ -139,11 +138,9 @@ module Weak_keys : Keys = struct
     then Weak.check t e
     else Obj.is_block k && Obj.size k = 0 && Weak.check t e && key t e == x
 
-  let move t ~src ~dst = Weak.blit t src t dst 1
+  let transfer src e dst d = Weak.blit src e dst d 1
 
   let copy src dst n = Weak.blit src 0 dst 0 n
-
-  let forget t first n = Weak.fill t first n None
 
   let die = true
 
@@ -178,11 +175,9 @@ module Strong_keys : Keys = struct
 
   let[@inline] is (t : t) e x = t.(e) == x
 
-  let move (t : t) ~src ~dst = t.(dst) <- t.(src)
+  let transfer (src : t) e (dst : t) d = dst.(d) <- src.(e)
 
   let copy (src : t) (dst : t) n = Array.blit src 0 dst 0 n
-
-  let forget (t : t) first n = Array.fill t first n (Obj.repr 0)
 
   let die = false
 end
@@ -277,17 +272,20 @@ module Table (Keys : Keys) = struct
   (** Removes the entries of dead blocks, which leaves nothing in the index.
       Only when no entry is in [recent]. *)
   let sweep t =
+    (* The keys that are kept go to a new weak array, not to other entries of
+       this one: in a major collection another domain may be clearing a dead key
+       of this array, and would clear a live key put in its place. Keys are only
+       ever written to empty entries, here as in [add] and [reserve]. *)
+    let keys = Keys.create (Array.length t.values) in
     let kept = ref 0 in
     for e = 0 to t.count - 1 do
       if Keys.alive t.keys e
       then (
-        if !kept < e
-        then (
-          Keys.move t.keys ~src:e ~dst:!kept;
-          t.values.(!kept) <- t.values.(e));
+        Keys.transfer t.keys e keys !kept;
+        t.values.(!kept) <- t.values.(e);
         incr kept)
     done;
-    Keys.forget t.keys !kept (t.count - !kept);
+    t.keys <- keys;
     Array.fill t.values !kept (t.count - !kept) no_value;
     t.count <- !kept;
     clear_index t
