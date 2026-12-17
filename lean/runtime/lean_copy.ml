@@ -42,6 +42,11 @@
 
 exception Cannot_copy of string
 
+(** The fields that are to hold the copy of a thunk or a task whose value is
+    being copied: it is made once its value has been, and these are the edges
+    back to it from within the value. *)
+type pending = { mutable back_edges : (Obj.t * int) list }
+
 type item =
   | Copy of
       { source : Obj.t;
@@ -53,13 +58,15 @@ type item =
         value : Obj.t;
         wrap : Obj.t -> Obj.t;
         into : Obj.t;
-        index : int
+        index : int;
+        pending : pending
       }
       (** The same, for a thunk or a task: the copy is [wrap] of the only field
           of [value], once that has been copied. *)
 
 type state =
   { copies : Obj.t Lean_identity.Map.t;
+    pending : pending Lean_identity.Map.t;
     mutable todo : item list
   }
 
@@ -123,9 +130,15 @@ let refuse_promise block ~scannable =
   then raise (Cannot_copy "only resolved Promises can be copied")
 
 let wrapped state source value wrap ~into ~index =
-  let value = Obj.repr (ref value) in
-  state.todo <- Wrap { source; value; wrap; into; index } :: state.todo;
-  later state (Obj.field value 0) ~into:value ~index:0
+  match Lean_identity.Map.find state.pending source with
+  | Some pending -> pending.back_edges <- (into, index) :: pending.back_edges
+  | None ->
+    let pending = { back_edges = [] } in
+    Lean_identity.Map.add state.pending source pending;
+    let value = Obj.repr (ref value) in
+    state.todo
+      <- Wrap { source; value; wrap; into; index; pending } :: state.todo;
+    later state (Obj.field value 0) ~into:value ~index:0
 
 let plain_block state source ~into ~index =
   let scannable = Lean_share.scannable_fields source in
@@ -235,15 +248,23 @@ let rec drain state =
     state.todo <- todo;
     (match item with
     | Copy { source; into; index } -> copy_block state source ~into ~index
-    | Wrap { source; value; wrap; into; index } ->
+    | Wrap { source; value; wrap; into; index; pending } ->
       let copy = wrap (Obj.field value 0) in
       Lean_identity.Map.add state.copies source copy;
-      Obj.set_field into index copy);
+      Obj.set_field into index copy;
+      List.iter
+        (fun (into, index) -> Obj.set_field into index copy)
+        pending.back_edges);
     drain state
 
 let copy (value : Obj.t) : (Obj.t, string) result =
   let root = Obj.repr (ref value) in
-  let state = { copies = Lean_identity.Map.create (); todo = [] } in
+  let state =
+    { copies = Lean_identity.Map.create ();
+      pending = Lean_identity.Map.create ();
+      todo = []
+    }
+  in
   later state value ~into:root ~index:0;
   match drain state with
   | () -> Ok (Obj.field root 0)

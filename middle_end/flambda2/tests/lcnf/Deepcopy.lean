@@ -64,6 +64,12 @@ def refused (what : String) (act : IO Unit) : IO Unit := do
   | .ok _ => IO.println s!"{what}: copied"
   | .error e => IO.println s!"{what}: {e}"
 
+/-- A value that a task holds and that holds the task. -/
+inductive Tree where
+  | leaf
+  | node (t : Task (Option Tree))
+  deriving Inhabited
+
 @[noinline] def delayed (s : String) : Thunk String :=
   Thunk.mk fun _ => s ++ "!"
 
@@ -135,6 +141,15 @@ def main : IO Unit := do
     {same promise.result? result'}"
   let (result', promise') ← Runtime.deepCopy (promise.result?, promise)
   IO.println s!"Promise, the other way: {same promise'.result? result'}"
+  -- A cycle through a task: the copy of the task is in the copy of its value.
+  let cyclic ← IO.Promise.new (α := Tree)
+  cyclic.resolve (.node cyclic.result?)
+  let task' ← Runtime.deepCopy cyclic.result?
+  match task'.get with
+  | some (.node inner) =>
+    IO.println s!"cycle through a Task: {same task' cyclic.result?} \
+      {same task' inner}"
+  | _ => IO.println "cycle through a Task: not a node"
   -- What cannot be copied.
   refused "Ref" do discard <| Runtime.deepCopy (← IO.mkRef 0)
   refused "nested Ref" do discard <| Runtime.deepCopy [some (← IO.mkRef 0)]
