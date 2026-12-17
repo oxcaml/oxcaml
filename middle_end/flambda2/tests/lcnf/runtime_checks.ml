@@ -1979,6 +1979,38 @@ let check_unchecked_out_of_bounds () =
     "an unchecked access out of bounds %s and prints %S, not SIGABRT and %S"
     (describe_status status) text wanted
 
+(* The error of [get] in [Lean_types] for an index out of bounds gives the index
+   and the length. *)
+let check_get_errors () =
+  let raises what f expected =
+    match f () with
+    | () -> fail "%s raises nothing" what
+    | exception Invalid_argument message ->
+      check
+        (String.equal message expected)
+        "%s raises %S, not %S" what message expected
+  in
+  raises "Array.get"
+    (fun () ->
+      ignore (Lean_types.Array.get (Lean_types.Array.of_list [1; 2]) 5 : int))
+    "Lean_types.Array.get: index 5, length 2 (expected 0 <= 5 < 2)";
+  raises "Byte_array.get"
+    (fun () ->
+      ignore
+        (Lean_types.Byte_array.get
+           (Lean_types.Byte_array.of_bytes (Bytes.of_string "ab"))
+           (-1)
+          : char))
+    "Lean_types.Byte_array.get: index -1, length 2 (expected 0 <= -1 < 2)";
+  raises "Float_array.get"
+    (fun () ->
+      ignore
+        (Lean_types.Float_array.get
+           (Lean_types.Float_array.of_floatarray (Float.Array.make 1 0.))
+           1
+          : float))
+    "Lean_types.Float_array.get: index 1, length 1 (expected 0 <= 1 < 1)"
+
 let check_all () =
   check_exclusive ();
   check_heartbeats ();
@@ -2007,7 +2039,8 @@ let check_all () =
   check_heartbeats_per_domain ();
   check_failing_spawn_hook ();
   check_large_conversion_errors ();
-  check_unchecked_out_of_bounds ()
+  check_unchecked_out_of_bounds ();
+  check_get_errors ()
 
 let () =
   match Array.to_list Sys.argv with

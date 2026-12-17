@@ -93,6 +93,13 @@ module Char = struct
   type t = Uchar.t
 end
 
+(* The error of [get] for an index out of bounds. *)
+let index_out_of_bounds what i length =
+  invalid_arg
+    (Printf.sprintf
+       "Lean_types.%s.get: index %d, length %d (expected 0 <= %d < %d)" what i
+       length i length)
+
 (* A Lean array is a block with tag zero, whatever its elements are: it is never
    a flat float array. *)
 module Array = struct
@@ -102,7 +109,7 @@ module Array = struct
 
   let get (a : 'a t) i : 'a =
     if i < 0 || i >= Lean_array.size a
-    then invalid_arg "Lean_types.Array.get"
+    then index_out_of_bounds "Array" i (Lean_array.size a)
     else Obj.obj (Lean_array.get a i)
 
   let of_list (l : 'a list) : 'a t = Lean_array.of_list (List.map Obj.repr l)
@@ -119,7 +126,7 @@ module Byte_array = struct
 
   let get t i =
     if i < 0 || i >= length t
-    then invalid_arg "Lean_types.Byte_array.get"
+    then index_out_of_bounds "Byte_array" i (length t)
     else B.get t i
 
   let to_bytes = B.to_buffer
@@ -136,7 +143,7 @@ module Float_array = struct
 
   let get t i =
     if i < 0 || i >= length t
-    then invalid_arg "Lean_types.Float_array.get"
+    then index_out_of_bounds "Float_array" i (length t)
     else F.get t i
 
   let to_floatarray = F.to_buffer
