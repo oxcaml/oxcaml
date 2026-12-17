@@ -241,21 +241,22 @@ def ctorRef (i : CtorInfo) : M String := do
 /-- The entry of an inductive type in the table: its constructors in Lean's
 order, each with its index, the sizes of its object (pointer fields,
 word-sized scalars, bytes of other scalars) and the byte offsets and types of
-those other scalars. Nothing for a type whose layouts Lean does not have. -/
+those other scalars. Fails if Lean cannot give the layout of a constructor:
+the code builds or matches on its values. -/
 def inductiveDecl (typeName : Name) : CoreM String := do
   let some (.inductInfo info) := (← getEnv).find? typeName | return ""
-  try
-    let mut out := s!"(inductive {qname typeName}"
-    for c in info.ctors do
-      let ⟨i, fields⟩ ← getCtorLayout c
-      let mut scalars := ""
-      for f in fields do
-        if let .scalar _ offset type := f then
-          scalars := scalars ++ s!" ({offset} {tyStr type})"
-      out := out ++ s!"\n(ctor {qname i.name} {i.cidx} {i.size} {i.usize} \
-        {i.ssize} (scalars{scalars}))"
-    return out ++ ")\n"
-  catch _ => return ""
+  let mut out := s!"(inductive {qname typeName}"
+  for c in info.ctors do
+    let ⟨i, fields⟩ ← try getCtorLayout c catch e =>
+      throwError "no layout for the constructor {c} of the type {typeName}, \
+        which the code uses: {e.toMessageData}"
+    let mut scalars := ""
+    for f in fields do
+      if let .scalar _ offset type := f then
+        scalars := scalars ++ s!" ({offset} {tyStr type})"
+    out := out ++ s!"\n(ctor {qname i.name} {i.cidx} {i.size} {i.usize} \
+      {i.ssize} (scalars{scalars}))"
+  return out ++ ")\n"
 
 def lit : LitValue → String
   | .nat n => s!"(nat {quote (toString n)})"
@@ -266,6 +267,12 @@ def lit : LitValue → String
   | .uint64 n => s!"(u64 {n})"
   | .usize n => s!"(usize {n})"
   | .byteArray bytes => s!"(bytes {quoteBytes bytes})"
+
+/-- Fails on an operation that the lowered code cannot contain: Lean's passes
+up to [explicitBoxing] make none, as they insert no reference counting and
+reuse no memory. -/
+def unexpected (operation : String) : M α :=
+  throwError "unexpected {operation} in the code after explicitBoxing"
 
 def value : LetValue .impure → M String
   | .lit v => pure (lit v)
@@ -284,8 +291,11 @@ def value : LetValue .impure → M String
   | .pap f xs _ => return s!"(pap {qname f}{← args xs})"
   | .box ty x _ => return s!"(box {tyStr ty} {← fv x})"
   | .unbox x _ => return s!"(unbox {← fv x})"
-  | .reset .. | .reuse .. | .isShared .. | .proj .. | .const .. =>
-    pure "(unsupported)"
+  | .reset .. => unexpected "reset"
+  | .reuse .. => unexpected "reuse"
+  | .isShared .. => unexpected "isShared"
+  | .proj .. => unexpected "projection of a structure"
+  | .const .. => unexpected "reference to a constant (not a call)"
 
 /-- Text in pieces. Code is printed as pieces that are joined once, at the
 end: joining strings at each level of nesting would copy the text of a
@@ -357,8 +367,12 @@ partial def code : Code .impure → M Text
   | .sset x n off y ty k _ => do
     let head := s!"(sset {← fv x} {n} {off} {← fv y} {tyStr ty}\n"
     return .cat #[head, ← code k, ")"]
-  | .oset .. | .setTag .. | .inc .. | .dec .. | .del .. | .fun .. =>
-    return "(unsupported)"
+  | .oset .. => unexpected "oset"
+  | .setTag .. => unexpected "setTag"
+  | .inc .. => unexpected "inc"
+  | .dec .. => unexpected "dec"
+  | .del .. => unexpected "del"
+  | .fun .. => unexpected "local function"
 
 /-- The type whose constructor index a mono value computes: Lean implements
 [T.ctorIdx] as [getObjTagNat], the tag of the object, and inlines it. The type
@@ -697,16 +711,31 @@ compiler, such as [f._lam_0], [f._boxed] or [f._at_.g.spec_0], gets the range
 of the declaration it was derived from: the longest prefix of its name that
 has one. -/
 partial def declLoc (n : Name) : CoreM String := do
-  if n.isAnonymous then return "(noloc)"
-  let some ranges ← findDeclarationRanges? n | declLoc (parentName n)
-  let env ← getEnv
-  let file := match env.getModuleIdxFor? n with
-    | some idx => (env.header.moduleNames[idx]?.map moduleFile).getD ""
-    | none => ""
-  if file.isEmpty then return "(noloc)"
-  let r := ranges.range
-  return s!"(loc {quote file} {r.pos.line} {r.pos.column} \
-    {r.endPos.line} {r.endPos.column})"
+  match ← declRange? n with
+  | some (file, r) =>
+    return s!"(loc {quote file} {r.pos.line} {r.pos.column} \
+      {r.endPos.line} {r.endPos.column})"
+  | none => return "(noloc)"
+where
+  declRange? (n : Name) : CoreM (Option (String × DeclarationRange)) := do
+    if n.isAnonymous then return none
+    let some ranges ← findDeclarationRanges? n | declRange? (parentName n)
+    let env ← getEnv
+    let file := match env.getModuleIdxFor? n with
+      | some idx => (env.header.moduleNames[idx]?.map moduleFile).getD ""
+      | none => ""
+    if file.isEmpty then return none
+    return some (file, ranges.range)
+
+/-- Runs [act], which exports the declaration [n] of the module [modName], or
+what is derived from it, adding to its errors which declaration that is and
+where it is declared. -/
+def inDecl (modName n : Name) (act : CoreM α) : CoreM α := do
+  try act catch e =>
+    let place ← match ← declLoc.declRange? n with
+      | some (file, r) => pure s!"{file}:{r.pos.line}:{r.pos.column}: "
+      | none => pure ""
+    throwError "{place}module {modName}, declaration {n}: {e.toMessageData}"
 
 def inlineAttrStr : Option InlineAttributeKind → String
   | none => "default"
@@ -1003,7 +1032,8 @@ def exportModule (modName : Name) (out : System.FilePath) :
   modifyEnv fun env => closedTermCacheExt.setState env {}
   let env ← getEnv
   let some modIdx := env.getModuleIdx? modName
-    | throwError "module {modName} is not loaded"
+    | throwError "module {modName} is not loaded; check that {modName}.olean \
+      is in LEAN_PATH"
   let (roots, mliState) ← selectRoots modIdx
   let types : NameMap Root :=
     roots.foldl (fun m root => m.insert root.decl root) {}
@@ -1045,7 +1075,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
     | some d =>
       let base :=
         freshUnder (onceBases.contains ·.eraseMacroScopes) d.name "_once"
-      let ((ds, once), state) ←
+      let ((ds, once), state) ← inDecl modName d.name <|
         (lower d base).run { inductives, knownConsts }
       let mut state := state
       for d' in ds do
@@ -1055,7 +1085,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
           imported := some closure
           target ← exportTarget? modIdx closure d'
         let root := types.get? d'.name
-        let (s, state') ←
+        let (s, state') ← inDecl modName d'.name <|
           (decl root.isSome d' target (once.contains d'.name)).run state
         state := state'
         done := done.insert d'.name
@@ -1081,7 +1111,8 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let order := initialisers.map fun (n, isAction) =>
     qname (if isAction then runName env n else n)
   for typeName in inductives.toArray.qsort Name.lt do
-    h.putStr (← inductiveDecl typeName)
+    h.putStr (← try inductiveDecl typeName catch e =>
+      throwError "module {modName}: {e.toMessageData}")
   h.putStrLn s!"(init-order {" ".intercalate order.toList})"
   h.flush
   writeMli modName (out.withExtension "mli") mliState vals
@@ -1108,14 +1139,15 @@ def checkUnitName (modName : Name) : CoreM Unit := do
     && unit.all fun c =>
       (c.isAlphanum && c.toNat < 128) || c == '_' || c == '\''
   if !isIdent then
-    throwError "module {modName}: its OxCaml unit would be {unit}, \
-      which is not the name of an OxCaml module"
+    throwError "module {modName} maps to the OxCaml unit {unit}; expected \
+      an ASCII letter, then letters, digits, underscores or apostrophes: \
+      rename the module"
   let isRuntime := unit.startsWith "Lean_" && !unit.startsWith "Lean__"
   if reservedUnits.contains unit || unit.startsWith "Stdlib__" || isRuntime
       || unit.startsWith "Camlinternal" then
-    throwError "module {modName}: its OxCaml unit would be {unit}, \
-      which is the name of a unit of OxCaml's libraries or of the Lean \
-      runtime"
+    throwError "module {modName} maps to the OxCaml unit {unit}, a name \
+      reserved for OxCaml's libraries and the Lean runtime (Stdlib, Unix, \
+      Lean_..., ...): rename the module"
 
 structure ClosureState where
   /-- The modules visited, by the names of their units in lower case (files
