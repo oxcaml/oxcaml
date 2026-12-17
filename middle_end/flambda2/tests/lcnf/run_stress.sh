@@ -58,8 +58,11 @@ fi
 work=$1
 shift
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/common.sh"
 runs=${LEAN_STRESS_RUNS:-3}
 timeout=${LEAN_TEST_TIMEOUT:-300}
+positive_integer LEAN_STRESS_RUNS "$runs" || exit 2
+positive_integer LEAN_TEST_TIMEOUT "$timeout" || exit 2
 
 # s is the size of the minor heap in words: with a small one, minor
 # collections are constant and what survives them moves early. (Unless it is
@@ -74,53 +77,25 @@ timeout=${LEAN_TEST_TIMEOUT:-300}
 # of identities is filed again from the start whenever the heap is
 # compacted meanwhile.
 compacting=s=4k,O=0,Xpool_min_chunk_size=262144
-settings=${LEAN_STRESS_SETTINGS:-s=512 $compacting}
+read -r -a settings <<< "${LEAN_STRESS_SETTINGS-s=512 $compacting}" || true
+if [ ${#settings[@]} -eq 0 ]; then
+  echo "LEAN_STRESS_SETTINGS must name at least one setting" >&2
+  exit 2
+fi
 
 if [ $# -eq 0 ]; then
   # Those that mention one of these, and the tests of shared arrays.
-  set -- $(cd "$here" && grep -l -e '^def results ' -e '^def main ' *.lean \
-    | xargs grep -l -E -e 'Task|Promise|IO\.Process|ptrAddr|ptrEq' \
-      -e 'ShareCommon|Runtime\.|Mutex|IO\.sleep|used again after' \
-    | sed 's/\.lean$//')
+  modules=$(test_modules 'Task|Promise|IO\.Process|ptrAddr|ptrEq' \
+    'ShareCommon|Runtime\.|Mutex|IO\.sleep|used again after') || exit 2
+  set -- $modules
 fi
 
 mkdir -p "$work"
 cd "$work"
 work=$PWD
 
-# Runs a program for the time allowed at most, and says on descriptor 3
-# how it ended: "exit N", "signal N" or "timeout". An exit status alone
-# does not tell a program that exits with 142 from one that the alarm
-# stopped.
-ending() {
-  perl -e '
-    use POSIX ();
-    my $timeout = shift;
-    open(my $report, ">&=", 3) or die "descriptor 3: $!";
-    my $pid = fork();
-    defined $pid or die "fork: $!";
-    if ($pid == 0) {
-      POSIX::close(3);
-      exec { $ARGV[0] } @ARGV or POSIX::_exit(127);
-    }
-    local $SIG{ALRM} = sub {
-      kill "KILL", $pid;
-      waitpid($pid, 0);
-      print $report "timeout\n";
-      exit 0;
-    };
-    alarm $timeout;
-    waitpid($pid, 0);
-    alarm 0;
-    if ($? & 127) {
-      printf $report "signal %d\n", $? & 127;
-    } else {
-      printf $report "exit %d\n", $? >> 8;
-    }' "$timeout" "$@"
-}
-
 run_test() {
-  local test=$1 input=/dev/null expected ending setting run arg
+  local test=$1 input=/dev/null expected ending setting run arg stream
   local args=()
   if [ -f "$here/$test.stdin" ]; then input=$here/$test.stdin; fi
   if [ -f "$here/$test.args" ]; then
@@ -130,33 +105,36 @@ run_test() {
   # not what is run.
   if ! bash "$here/run.sh" "$work" "$test" > "$test.stress.build" 2>&1
   then
-    echo "  $test fails as an ordinary test; see $work/$test.stress.build"
+    echo "  $test (build): run.sh $test failed; see $work/$test.stress.build"
     return 1
   fi
-  # What Lean exited with: run.sh has just checked that the program does
-  # the same with the usual settings.
-  expected="exit $(cat "$test.expected.status")"
-  for setting in $settings; do
-    for run in $(seq "$runs"); do
-      ending=$(OCAMLRUNPARAM=$setting ending "./$test.exe" \
-        ${args[@]+"${args[@]}"} 3>&1 < "$input" \
-        > "$test.stress.out" 2> "$test.stress.err")
+  # How Lean ended: run.sh has just checked that the program does the same
+  # with the usual settings.
+  expected=$(cat "$test.expected.status")
+  for setting in "${settings[@]}"; do
+    for ((run = 1; run <= runs; run++)); do
+      OCAMLRUNPARAM=$setting run_limited "$timeout" "$test.stress.ending" \
+        "./$test.exe" ${args[@]+"${args[@]}"} < "$input" \
+        > "$test.stress.out" 2> "$test.stress.err"
+      ending=$(cat "$test.stress.ending")
       if [ "$ending" != "$expected" ]; then
-        echo "  $test ends with '$ending' instead of '$expected' in run" \
-          "$run with OCAMLRUNPARAM=$setting; see $work/$test.stress.err"
+        echo "  $test run $run, OCAMLRUNPARAM=$setting: ./$test.exe" \
+          "$(describe_ending "$timeout" "$ending"), expected $expected;" \
+          "see $work/$test.stress.err"
         return 1
       fi
-      if ! cmp -s "$test.expected" "$test.stress.out"; then
-        echo "  $test prints something else than Lean in run $run with" \
-          "OCAMLRUNPARAM=$setting; see $work/$test.stress.out"
+      if ! diff "$test.expected" "$test.stress.out" > "$test.stress.diff"
+      then
+        echo "  $test run $run, OCAMLRUNPARAM=$setting: standard output" \
+          "differs from Lean's; see $work/$test.stress.diff"
         return 1
       fi
       if [ -f "$here/$test.stderr.expected" ] \
-          && ! cmp -s "$here/$test.stderr.expected" "$test.stress.err"
+          && ! diff "$here/$test.stderr.expected" "$test.stress.err" \
+            > "$test.stress.diff"
       then
-        echo "  $test prints something else than expected on standard" \
-          "error in run $run with OCAMLRUNPARAM=$setting; see" \
-          "$work/$test.stress.err"
+        echo "  $test run $run, OCAMLRUNPARAM=$setting: standard error" \
+          "differs from $test.stderr.expected; see $work/$test.stress.diff"
         return 1
       fi
     done

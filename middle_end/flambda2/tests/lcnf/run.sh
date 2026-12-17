@@ -38,8 +38,8 @@
 # there. If there is a file NAME.stderr.expected, the standard error of
 # the program compiled by OxCaml must be what it holds (that of Lean,
 # which interprets the program, can differ). A program that runs out of
-# time fails, under Lean as here. A test may import other modules of this
-# directory.
+# time, that a signal ends or that cannot be started fails, under Lean as
+# here. A test may import other modules of this directory.
 #
 # Usage: run.sh WORK_DIR [TEST...]
 # (TEST is a module name such as Data, defaulting to all of them)
@@ -65,25 +65,22 @@ fi
 work=$1
 shift
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/common.sh"
 ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
 lean=${LEAN:-lean}
 libs=${LEAN_TEST_LIBS:-}
 timeout=${LEAN_TEST_TIMEOUT:-300}
+positive_integer LEAN_TEST_TIMEOUT "$timeout" || exit 2
 flags="-O3 -dflambda-invariants -flambda2-kind-checks -I _lean -lean $lean"
 
 if [ $# -eq 0 ]; then
-  # Every module that defines [results] or [main] is a test.
-  set -- $(cd "$here" && grep -l -e '^def results ' -e '^def main ' *.lean \
-    | sed 's/\.lean$//')
+  modules=$(test_modules) || exit 2
+  set -- $modules
 fi
 
 mkdir -p "$work"
 cd "$work"
 cp "$here"/*.lean .
-
-limited() {
-  perl -e 'alarm shift; exec @ARGV or exit 127' "$timeout" "$@"
-}
 
 # The modules of this directory that a module imports.
 imports() {
@@ -96,13 +93,15 @@ imports() {
 # object files, in link order, to [objects].
 compiled=" "
 compile() {
-  local module
+  local module status=0
   case $compiled in *" $1 "*) return 0 ;; esac
   for module in $(imports "$1"); do
     compile "$module" || return 1
   done
-  if ! $ocamlopt $flags -c "$1.lean" > "$1.compile.log" 2>&1; then
-    echo "  $1.lean does not compile; see $work/$1.compile.log"
+  $ocamlopt $flags -c "$1.lean" > "$1.compile.log" 2>&1 || status=$?
+  if [ "$status" != 0 ]; then
+    echo "  $1 (compile): ocamlopt -c $1.lean exited $status, expected 0;" \
+      "see $work/$1.compile.log"
     return 1
   fi
   compiled="$compiled$1 "
@@ -119,11 +118,8 @@ unique() {
   awk '{ for (i = 1; i <= NF; i++) if (!seen[$i]++) printf "%s ", $i }'
 }
 
-# The exit status of a program that [limited] stopped.
-timed_out=142
-
 run_test() {
-  local test=$1 input=/dev/null program client expected=0 actual=0 arg
+  local test=$1 input=/dev/null program client expected actual arg status=0
   local args=()
   if [ -f "$here/$test.stdin" ]; then input=$here/$test.stdin; fi
   if [ -f "$here/$test.args" ]; then
@@ -148,42 +144,51 @@ END
     program="$test.lean"
     client=
   fi
-  LEAN_PATH=_lean limited "$lean" --run "$program" \
-    ${args[@]+"${args[@]}"} < "$input" \
-    > "$test.expected" 2> "$test.lean.stderr" || expected=$?
-  if [ "$expected" = "$timed_out" ]; then
-    echo "  $test runs out of time under Lean"
+  # Removed first, so that run_stress.sh never takes what an earlier run
+  # left for what Lean does.
+  rm -f "$test.expected.status"
+  LEAN_PATH=_lean run_limited "$timeout" "$test.lean.ending" \
+    "$lean" --run "$program" ${args[@]+"${args[@]}"} < "$input" \
+    > "$test.expected" 2> "$test.lean.stderr"
+  expected=$(cat "$test.lean.ending")
+  case $expected in
+    "exit "*) ;;
+    *)
+      echo "  $test (Lean): lean --run $program" \
+        "$(describe_ending "$timeout" "$expected");" \
+        "see $work/$test.lean.stderr"
+      return 1 ;;
+  esac
+  $ocamlopt $flags -o "$test.exe" $libs \
+    $(objects "$test" | tr '\n' ' ' | unique) $client \
+    > "$test.link.log" 2>&1 || status=$?
+  if [ "$status" != 0 ]; then
+    echo "  $test (link): ocamlopt -o $test.exe exited $status, expected 0;" \
+      "see $work/$test.link.log"
     return 1
   fi
-  # For run_stress.sh.
+  run_limited "$timeout" "$test.ending" "./$test.exe" \
+    ${args[@]+"${args[@]}"} < "$input" > "$test.actual" 2> "$test.stderr"
+  actual=$(cat "$test.ending")
+  if [ "$actual" != "$expected" ]; then
+    echo "  $test (run): ./$test.exe $(describe_ending "$timeout" "$actual")," \
+      "expected $expected as under Lean; see $work/$test.stderr and" \
+      "$work/$test.lean.stderr"
+    return 1
+  fi
+  # For run_stress.sh: how Lean ends, now that the program does the same.
   echo "$expected" > "$test.expected.status"
-  if ! $ocamlopt $flags -o "$test.exe" $libs \
-      $(objects "$test" | tr '\n' ' ' | unique) $client \
-      > "$test.link.log" 2>&1; then
-    echo "  $test does not link; see $work/$test.link.log"
-    return 1
-  fi
-  limited "./$test.exe" ${args[@]+"${args[@]}"} < "$input" \
-    > "$test.actual" 2> "$test.stderr" || actual=$?
-  if [ "$actual" = "$timed_out" ]; then
-    echo "  $test runs out of time; see $work/$test.stderr"
-    return 1
-  fi
-  if [ "$expected" != "$actual" ]; then
-    echo "  $test exits with $actual, and with $expected under Lean;" \
-      "see $work/$test.stderr and $work/$test.lean.stderr"
-    return 1
-  fi
   if ! diff "$test.expected" "$test.actual" > "$test.diff"; then
-    echo "  $test prints something else than Lean; see $work/$test.diff"
+    echo "  $test (run): standard output differs from Lean's; see" \
+      "$work/$test.diff"
     return 1
   fi
   if [ -f "$here/$test.stderr.expected" ] \
       && ! diff "$here/$test.stderr.expected" "$test.stderr" \
         > "$test.stderr.diff"
   then
-    echo "  $test prints something else than expected on standard error;" \
-      "see $work/$test.stderr.diff"
+    echo "  $test (run): standard error differs from" \
+      "$test.stderr.expected; see $work/$test.stderr.diff"
     return 1
   fi
 }
