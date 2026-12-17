@@ -156,9 +156,9 @@ let disallowed_by_locality () x =
   let r = stack_ { x = ""; y = "" } in
   overwrite_ r with { x }
 [%%expect{|
-Line 3, characters 13-14:
+Lines 2-3, characters 2-25:
+2 | ..let r = stack_ { x = ""; y = "" } in
 3 |   overwrite_ r with { x }
-                 ^
 Error: This value is "local" because it is "stack_"-allocated.
        However, the highlighted expression is expected to be "local" to the parent region or "global"
          because it is a function return value.
