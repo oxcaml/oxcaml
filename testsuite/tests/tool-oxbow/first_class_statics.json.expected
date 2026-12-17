@@ -59,7 +59,7 @@
       }
     },
     "lhs_eq_rhs_3": {
-      "precondition": "M",
+      "precondition": "this_type_is_difficult_to_name",
       "item": {
         "equal": {
           "syntacticType": {
@@ -1325,6 +1325,34 @@
                   "uniqueName": "LeftOrRight_31"
                 }
               }
+            }
+          }
+        }
+      }
+    },
+    "this_type_is_difficult_to_name": {
+      "precondition": "M",
+      "item": {
+        "bind": {
+          "ident": {
+            "name": "this_type_is_difficult_to_name",
+            "uniqueName": "this_type_is_difficult_to_name_42"
+          },
+          "syntacticType": {
+            "constr": {
+              "constructor": {
+                "dot": {
+                  "prefix": {"name": "M", "uniqueName": "M_41"},
+                  "field": "t"
+                }
+              },
+              "args": []
+            }
+          },
+          "definition": {
+            "field": {
+              "indexInto": {"inContext": {"name": "M", "uniqueName": "M_41"}},
+              "index": 0
             }
           }
         }

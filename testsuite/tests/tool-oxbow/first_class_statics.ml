@@ -43,6 +43,7 @@ let () =
               then (module LeftOrRight : EquivalentPair)
               else (module Unit : EquivalentPair)))
         in
+        let this_type_is_difficult_to_name : M.t = M.lhs in
         let module _ = struct
           law_ lhs_eq_rhs : M.equal M.lhs M.rhs
         end in
