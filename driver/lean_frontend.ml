@@ -480,7 +480,7 @@ let entry_point unit { arguments; exit_code } =
     "let () =";
     "  Lean_types.Program.start ();";
     Printf.sprintf "  match %s.main %s() with" unit
-      (if arguments then "(List.tl (Array.to_list Sys.argv)) " else "");
+      (if arguments then "(Lean_types.Program.arguments ()) " else "");
     (if exit_code then "  | Ok code -> exit code" else "  | Ok () -> ()");
     "  | Error error ->";
     "    prerr_endline";

@@ -543,11 +543,30 @@ check_entry_point_record() {
     $ocamlopt $flags $libs Record.cmx -o record.exe
 }
 
+# The position before a position of a string is found by going back to the
+# first byte of a character, and not before the start of the string, which
+# OxCaml code can give with no such byte.
+check_string_scan_bound() {
+  cat > scan_bound.ml <<END
+let () =
+  let three = Lean_runtime.nat_of_int 3 in
+  let before = Lean_runtime.lean_string_utf8_prev "\\x80\\x80\\x80" three in
+  print_endline
+    (if Obj.is_int before then string_of_int (Obj.obj before) else "big")
+END
+  compile unix.cmxa lean_runtime.cmxa scan_bound.ml -o scan_bound.exe \
+    || return 1
+  if [ "$(./scan_bound.exe)" != 0 ]; then
+    echo "  the position before 3 in three continuation bytes is not 0"
+    return 1
+  fi
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
     imported_initialisers scalar_type_names array_element_types \
     entry_point computed_field_types unsafe_declarations \
-    lean_directory_owner entry_point_record; do
+    lean_directory_owner entry_point_record string_scan_bound; do
   if "check_$check"; then
     echo "PASS $check"
   else

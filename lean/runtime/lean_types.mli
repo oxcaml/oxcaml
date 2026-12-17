@@ -139,4 +139,9 @@ module Program : sig
       ([s=]): Lean code recurses deeply, and each minor collection scans the
       whole stack, so fewer of them help. *)
   val start : unit -> unit
+
+  (** The arguments of the program, without its name, as Lean's [main] takes
+      them: valid UTF-8, each invalid sequence of bytes having become U+FFFD, as
+      Lean's [lean_mk_string] makes them. *)
+  val arguments : unit -> string list
 end

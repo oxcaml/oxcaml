@@ -154,4 +154,38 @@ module Program = struct
     then Gc.set { (Gc.get ()) with minor_heap_size = minor_heap_words };
     Lean_runtime.lean_io_mark_end_initialization ();
     Lean_runtime.lean_init_task_manager ()
+
+  (* As [text] in lean_io.ml: each invalid sequence, which is a byte that does
+     not start a character and the continuation bytes after it, becomes
+     U+FFFD. *)
+  let text bytes =
+    if String.is_valid_utf_8 bytes
+    then bytes
+    else
+      let size = String.length bytes in
+      let buffer = Buffer.create (size + 8) in
+      let rec valid pos =
+        if pos < size
+        then
+          let decoded = String.get_utf_8_uchar bytes pos in
+          if Uchar.utf_decode_is_valid decoded
+          then (
+            let length = Uchar.utf_decode_length decoded in
+            Buffer.add_substring buffer bytes pos length;
+            valid (pos + length))
+          else (
+            Buffer.add_utf_8_uchar buffer Uchar.rep;
+            invalid (pos + 1))
+      and invalid pos =
+        if pos < size && Stdlib.Char.code bytes.[pos] land 0xc0 = 0x80
+        then invalid (pos + 1)
+        else valid pos
+      in
+      valid 0;
+      Buffer.contents buffer
+
+  let arguments () =
+    match Stdlib.Array.to_list Sys.argv with
+    | [] -> []
+    | _program :: arguments -> List.map text arguments
 end

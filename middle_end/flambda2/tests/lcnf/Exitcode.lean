@@ -27,8 +27,12 @@
 -/
 
 /-! A [main] that takes the command line and returns an exit code. The
-arguments, one with a space and one empty, come from Exitcode.args. -/
+arguments, one with a space, one empty and three that are not valid UTF-8,
+come from Exitcode.args. Lean makes each invalid sequence of an argument
+U+FFFD. -/
 
 def main (args : List String) : IO UInt32 := do
   IO.println s!"{args.length} arguments: {repr args}"
+  for arg in args do
+    IO.println s!"{arg.length} {arg.utf8ByteSize} {arg.toUTF8.data}"
   return 3

@@ -1077,7 +1077,10 @@ let prev s i =
   if i = 0 then 0
   else if i > String.length s then i - 1
   else
-    let rec back i = if is_first_byte (byte s i) then i else back (i - 1) in
+    (* A string that is not valid UTF-8 may have no first byte before [i]. *)
+    let rec back i =
+      if i = 0 || is_first_byte (byte s i) then i else back (i - 1)
+    in
     back (i - 1)
 
 let extract s b e =
