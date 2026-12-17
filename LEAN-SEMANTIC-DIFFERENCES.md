@@ -161,3 +161,6 @@ What is not supported at all (the elaborator, C code written against
   for NaN and infinities, and loses the sign of zero.
 - **`Expr.lt` and `Expr.quickLt`** order integers and syntax in metadata.
   Lean leaves them unordered, so its order is not total.
+- **`IO.Process.setCurrentDir`** refuses a path with a NUL byte, with the
+  error that the other functions on paths give. Lean does not check this
+  one, and changes to the directory named by what precedes the byte.
