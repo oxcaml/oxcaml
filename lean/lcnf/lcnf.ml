@@ -92,7 +92,6 @@ type value =
   | Box of ty * var
   | Unbox of var
   | Ctor_index of string * var
-  | Unsupported_value of string
 
 type code =
   | Let of binder * value * code
@@ -103,7 +102,6 @@ type code =
   | Unreach
   | Uset of var * int * var * code
   | Sset of var * int * var * code
-  | Unsupported of string
 
 and alt =
   | Alt of string * code
@@ -625,7 +623,6 @@ let value_grammar op =
   | "fap" | "pap" -> Some ("(" ^ op ^ " \"declaration\" arg ...)")
   | "box" -> Some "(box \"type\" var)"
   | "unbox" -> Some "(unbox var)"
-  | "unsupported" -> Some "(unsupported)"
   | _ -> None
 
 let rec value st sexp =
@@ -677,8 +674,7 @@ let rec value st sexp =
              | Erased_arg :: _ | [] -> false ->
         Ctor_index (type_name, x')
       | Fap _ | Lit _ | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _
-      | Uproj _ | Sproj _ | Pap _ | Box _ | Unbox _ | Ctor_index _
-      | Unsupported_value _ ->
+      | Uproj _ | Sproj _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
         fail_at call "Expected a call whose last argument is %d, got %a" x'
           print_sexp call)
     | "fap", f :: args -> (
@@ -708,7 +704,6 @@ let rec value st sexp =
       | Some _ | None -> Pap (name, args))
     | "box", [t; x] -> Box (ty t, var x)
     | "unbox", [x] -> Unbox (var x)
-    | "unsupported", [] -> Unsupported_value "unexpected LCNF value"
     | _, _ -> (
       match value_grammar op with
       | Some grammar -> expected sexp grammar
@@ -765,7 +760,6 @@ let code_grammar op =
   | "cases" -> Some "(cases var [\"type\"] alternative ...)"
   | "ret" -> Some "(ret var)"
   | "unreach" -> Some "(unreach)"
-  | "unsupported" -> Some "(unsupported)"
   | _ -> None
 
 (* A chain of instructions nests once for each of them, so it is read with a
@@ -783,16 +777,14 @@ let rec code st sexp =
           (ty_name (lit_ty lit))
           binder.var (ty_name binder.ty)
       | Lit _ | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _ | Uproj _
-      | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ | Ctor_index _
-      | Unsupported_value _ ->
+      | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
         ());
       (match value with
       | Mk (name, _) ->
         Hashtbl.replace st.allocated binder.var
           (String_map.find name st.tables.ctors)
       | Lit _ | Erased_value | Ap _ | Plain_object _ | Oproj _ | Uproj _
-      | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ | Ctor_index _
-      | Unsupported_value _ ->
+      | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
         ());
       chain ((fun k -> Let (binder, value, k)) :: instructions) k
     | List [{ form = Atom "uset"; _ }; x; i; y; k] ->
@@ -840,8 +832,6 @@ and final st sexp =
     Cases (var x, None, alternatives st None alts)
   | List [{ form = Atom "ret"; _ }; x] -> Ret (var x)
   | List [{ form = Atom "unreach"; _ }] -> Unreach
-  | List [{ form = Atom "unsupported"; _ }] ->
-    Unsupported "unexpected LCNF code"
   | List ({ form = Atom op; _ } :: _) when Option.is_some (code_grammar op) ->
     expected sexp (Option.get (code_grammar op))
   | Atom _ | String _ | List _ -> expected sexp "code"
@@ -869,10 +859,6 @@ and alternatives st type_name alts =
         | List [{ form = Atom "default"; _ }; k] ->
           if has_default then fail_at alt "Second default in this match";
           Default (code st k) :: alts, seen, true
-        | List [{ form = Atom "unsupported"; _ }] ->
-          ( Default (Unsupported "unexpected LCNF alternative") :: alts,
-            seen,
-            true )
         | Atom _ | String _ | List _ ->
           expected alt "(alt \"constructor\" code) or (default code)")
       ([], String_set.empty, false)

@@ -113,7 +113,6 @@ type value =
   | Ctor_index of string * var
       (** The index of the constructor of a variable of the named type among all
           constructors of that type, as a natural number. *)
-  | Unsupported_value of string
 
 type code =
   | Let of binder * value * code
@@ -128,7 +127,6 @@ type code =
   | Sset of var * int * var * code
       (** Sets the scalar at the given byte offset of the scalar area of a new
           block. *)
-  | Unsupported of string
 
 and alt =
   | Alt of string * code

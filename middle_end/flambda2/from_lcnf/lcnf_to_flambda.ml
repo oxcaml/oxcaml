@@ -118,9 +118,9 @@ let split_scalar_initialisation ~block (k : L.code) =
       | Lit _ | Box _ | Unbox _ ->
         split k' ((binder, value) :: hoisted) usets ssets
       | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _ | Uproj _
-      | Sproj _ | Fap _ | Pap _ | Ctor_index _ | Unsupported_value _ ->
+      | Sproj _ | Fap _ | Pap _ | Ctor_index _ ->
         stop ())
-    | Jp _ | Jmp _ | Cases _ | Ret _ | Unreach | Unsupported _ -> stop ()
+    | Jp _ | Jmp _ | Cases _ | Ret _ | Unreach -> stop ()
   in
   split k [] [] []
 
@@ -129,9 +129,7 @@ let split_scalar_initialisation ~block (k : L.code) =
 let is_return_of (k : L.code) var =
   match k with
   | Ret var' -> Int.equal var var'
-  | Let _ | Jp _ | Jmp _ | Cases _ | Unreach | Uset _ | Sset _ | Unsupported _
-    ->
-    false
+  | Let _ | Jp _ | Jmp _ | Cases _ | Unreach | Uset _ | Sset _ -> false
 
 let rec code t (env : E.t) (c : L.code) : RE.t =
   match c with
@@ -160,7 +158,6 @@ let rec code t (env : E.t) (c : L.code) : RE.t =
   | Uset _ | Sset _ ->
     unsupported t env
       "uset or sset that does not directly follow the allocation of its block"
-  | Unsupported reason -> unsupported t env "%s" reason
 
 and let_ t (env : E.t) (binder : L.binder) (value : L.value) (k : L.code) : RE.t
     =
@@ -172,7 +169,7 @@ and let_ t (env : E.t) (binder : L.binder) (value : L.value) (k : L.code) : RE.t
       let_block_with_scalars t env binder ctor args k
     | Some _ | None -> bind_value t env binder value ~body)
   | Fap _ | Pap _ | Ap _ | Lit _ | Erased_value | Plain_object _ | Oproj _
-  | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ | Unsupported_value _ ->
+  | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ ->
     bind_value t env binder value ~tail:(is_return_of k binder.var) ~body
 
 (** Binds [binder] to the result of an application. *)
@@ -294,7 +291,6 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
     B.bind_boxed t env ty (E.simple_of_var env var) ~body:define
   | Unbox var ->
     B.bind_unboxed t env binder.ty (E.simple_of_var env var) ~body:define
-  | Unsupported_value reason -> unsupported t env "%s" reason
   | Fap (name, args) -> apply (Calls.full_application t env name args)
   | Pap (name, args) -> apply (Calls.partial_application t env name args)
   | Ap (closure, args) -> apply (Calls.closure_application t env closure args)

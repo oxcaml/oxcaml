@@ -139,7 +139,7 @@ let rec straight_line (c : L.code) values =
   | Let (binder, value, k) -> straight_line k ((binder.var, value) :: values)
   | Uset (_, _, _, k) | Sset (_, _, _, k) -> straight_line k values
   | Ret var -> Some (values, var)
-  | Jp _ | Jmp _ | Cases _ | Unreach | Unsupported _ -> None
+  | Jp _ | Jmp _ | Cases _ | Unreach -> None
 
 let is_closed_term (decl : L.decl) =
   match decl.body with
@@ -202,7 +202,7 @@ let closed_term ~constructors ~decls ~globals (c : L.code) =
       | None -> false)
     | Pap (_, _ :: _)
     | Ap _ | Plain_object _ | Oproj _ | Uproj _ | Sproj _ | Fap _ | Box _
-    | Unbox _ | Ctor_index _ | Unsupported_value _ ->
+    | Unbox _ | Ctor_index _ ->
       false
   in
   let is_static (value : L.value) =
@@ -221,7 +221,7 @@ let closed_term ~constructors ~decls ~globals (c : L.code) =
         false)
     | Lit _ | Erased_value | Pap _
     | Fap (_, _ :: _)
-    | Ap _ | Oproj _ | Uproj _ | Sproj _ | Ctor_index _ | Unsupported_value _ ->
+    | Ap _ | Oproj _ | Uproj _ | Sproj _ | Ctor_index _ ->
       is_atom value
   in
   let is_recomputable (value : L.value) =
@@ -247,8 +247,7 @@ let closed_term ~constructors ~decls ~globals (c : L.code) =
       | None ->
         false)
     | Lit _ | Erased_value | Mk _ | Pap _ | Ap _ | Plain_object _ | Oproj _
-    | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ | Unsupported_value _
-      ->
+    | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ ->
       is_atom value
   in
   match straight_line c [] with

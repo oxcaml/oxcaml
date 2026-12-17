@@ -185,8 +185,7 @@ expect(map { "object told apart: $_" } 'immediate constructors only',
   'block constructors only', 'immediate and block constructors');
 expect(map { "inline attribute: $_" } qw(default inline noinline
   macro_inline inline_if_reduce always_inline));
-expect('unreachable code', 'unsupported value', 'unsupported code',
-  'unsupported alternative', 'initialisation order given',
+expect('unreachable code', 'initialisation order given',
   'missing declaration listed');
 
 # Atoms are strings, Lean strings are references to strings, and lists are
@@ -432,7 +431,7 @@ sub allocation {
 sub value {
   my ($binder_type, $var, $value, $k, $types) = @_;
   if (!ref $value || !@$value) {
-    hit('unsupported value');
+    hit('unknown value');
     return;
   }
   my ($form, @rest) = @$value;
@@ -470,7 +469,7 @@ sub value {
   } elsif ($form eq 'unbox') {
     hit("unbox to type $binder_type");
   } else {
-    hit('unsupported value');
+    hit('unknown value');
   }
 }
 
@@ -502,7 +501,7 @@ sub cases {
     } elsif (is_form($alt, 'default')) {
       $default = 1;
     } else {
-      hit('unsupported alternative');
+      hit('unknown alternative');
     }
   }
   hit('match: with a default') if $default;
@@ -562,7 +561,7 @@ sub code {
   } elsif (is_form($node, 'unreach')) {
     hit('unreachable code');
   } else {
-    hit('unsupported code');
+    hit('unknown code');
   }
 }
 

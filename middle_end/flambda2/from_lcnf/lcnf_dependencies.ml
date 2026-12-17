@@ -35,7 +35,7 @@ let value_dependencies (value : L.value) acc =
   match value with
   | Fap (name, _) | Pap (name, _) -> name :: acc
   | Lit _ | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _ | Uproj _
-  | Sproj _ | Box _ | Unbox _ | Ctor_index _ | Unsupported_value _ ->
+  | Sproj _ | Box _ | Unbox _ | Ctor_index _ ->
     acc
 
 let rec code_dependencies (c : L.code) acc =
@@ -48,7 +48,7 @@ let rec code_dependencies (c : L.code) acc =
         match alt with Alt (_, k) | Default k -> code_dependencies k acc)
       acc alts
   | Uset (_, _, _, k) | Sset (_, _, _, k) -> code_dependencies k acc
-  | Jmp _ | Ret _ | Unreach | Unsupported _ -> acc
+  | Jmp _ | Ret _ | Unreach -> acc
 
 let dependencies (decl : L.decl) =
   match decl.body with
