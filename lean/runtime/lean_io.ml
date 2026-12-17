@@ -415,10 +415,10 @@ let output_stream ?(unbuffered = false) channel =
 (* As C's line-buffered standard output does, standard output is flushed
    before reading from standard input, so that prompts appear. One task at a
    time reads, as C's streams are locked for a whole [getline] or [fread]: a
-   line is not made of the characters that several tasks happened to get. *)
-let input_stream channel =
+   line is not made of the characters that several tasks happened to get.
+   [reads] is the lock of the channel, whatever streams there are for it. *)
+let input_stream ~reads channel =
   let before () = Out_channel.flush Out_channel.stdout in
-  let reads = Mutex.create () in
   let reading f = protect (fun () -> Mutex.protect reads f) in
   { flush = (fun () -> Ok ());
     read =
@@ -480,7 +480,11 @@ let current (key : stream_key) (default : unit -> stream) : stream =
     replaced key stream;
     stream
 
-let default_stdin () = input_stream In_channel.stdin
+(* A task that asks for standard input gets a stream of its own (see
+   [current]): all of them read the one channel, under the one lock. *)
+let stdin_reads = Mutex.create ()
+
+let default_stdin () = input_stream ~reads:stdin_reads In_channel.stdin
 
 let default_stdout () = output_stream Out_channel.stdout
 

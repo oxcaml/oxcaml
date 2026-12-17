@@ -1221,6 +1221,45 @@ let check_heartbeats () =
     "heartbeats that wrap at 2^64: %s"
     (R.lean_nat_big_to_decimal wrapped)
 
+(* Domains that read lines from standard input at once each get whole lines:
+   each has a stream of its own for it, and they read one channel. The
+   program is run again with [stdin] as its argument and a file of lines as
+   its standard input, which four domains read to the end. *)
+let input_line n = Printf.sprintf "line %d of the input\n" n
+
+let input_lines = List.init 20_000 input_line
+
+let read_stdin () =
+  let read () =
+    let stream = Lean_io.lean_get_stdin () in
+    let rec lines read =
+      match stream.get_line () with
+      | Ok "" -> read
+      | Ok line -> lines (line :: read)
+      | Error _ -> fail "standard input cannot be read"
+    in
+    lines []
+  in
+  let spawn = (Domain.spawn [@alert "-use_multicore-unsafe_multidomain"]) in
+  let domains = List.init 4 (fun _ -> spawn read) in
+  let read = List.concat_map Domain.join domains in
+  check
+    (List.equal String.equal
+       (List.sort String.compare read)
+       (List.sort String.compare input_lines))
+    "domains that read standard input together do not each get whole lines"
+
+let check_stdin () =
+  let file = Filename.temp_file "runtime_checks" ".stdin" in
+  Out_channel.with_open_bin file (fun out ->
+      List.iter (fun line -> Out_channel.output_string out line) input_lines);
+  let command =
+    Filename.quote_command Sys.executable_name ~stdin:file ["stdin"]
+  in
+  let status = Sys.command command in
+  Sys.remove file;
+  check (status = 0) "the lines of standard input, read by several domains"
+
 let check_all () =
   check_exclusive ();
   check_heartbeats ();
@@ -1229,6 +1268,7 @@ let check_all () =
   check_budgets ();
   check_bound_variables ();
   check_sizes ();
+  check_stdin ();
   check_substrings ();
   check_copy ();
   check_share ();
@@ -1241,4 +1281,5 @@ let () =
   match Array.to_list Sys.argv with
   | [_; "size"; what; exponent] ->
     (List.assoc what sized) (two_to (int_of_string exponent))
+  | [_; "stdin"] -> read_stdin ()
   | _ -> check_all ()
