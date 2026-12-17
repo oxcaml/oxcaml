@@ -43,12 +43,13 @@ read that already has the start is the one that has to let the child see the
 end. -/
 def partialLine : IO String := do
   let child ← IO.Process.spawn {
-    cmd := "sh", args := #["-c", "printf x; cat > /dev/null; echo y"],
+    cmd := "sh",
+    args := #["-c", "printf 'ready\\nx'; cat > /dev/null; echo y"],
     stdin := .piped, stdout := .piped }
   let (_, child) ← child.takeStdin
-  -- Until the start of the line has been written.
-  IO.sleep 300
-  child.stdout.getLine
+  -- Once this line has been read, the start of the next has been written.
+  let ready ← child.stdout.getLine
+  return ready ++ (← child.stdout.getLine)
 
 def main : IO Unit := do
   let child ←

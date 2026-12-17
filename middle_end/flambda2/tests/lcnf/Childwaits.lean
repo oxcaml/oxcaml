@@ -56,11 +56,14 @@ def main : IO Unit := do
     IO.asTask (prio := .dedicated) child.wait
   IO.println s!"dedicated: {waits.map fun t => t.get.toOption}"
   IO.println s!"again: {← child.wait} {← child.tryWait}"
-  let child ←
-    IO.Process.spawn { cmd := "sh", args := #["-c", "sleep 0.3; exit 4"] }
+  -- A child that exits once it has read a line, which it is given after
+  -- `tryWait`.
+  let child ← IO.Process.spawn {
+    cmd := "sh", args := #["-c", "read line; exit 4"], stdin := .piped }
   let waits ← (List.range 6).mapM fun _ => IO.asTask child.wait
-  IO.sleep 50
   let early ← child.tryWait
+  child.stdin.putStrLn "go"
+  child.stdin.flush
   IO.println s!"pool: {early} {waits.map fun t => t.get.toOption}"
   let sleeper : IO.Process.SpawnArgs := { cmd := "sleep", args := #["10"] }
   IO.println s!"terminated: {← waitAndKill sleeper false 10}"

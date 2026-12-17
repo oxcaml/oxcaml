@@ -91,15 +91,20 @@ def main : IO Unit := do
   let never : IO.Promise Nat ← IO.Promise.new
   let quick := Task.spawn fun _ => 7
   IO.println s!"waitAny {← IO.waitAny [never.result!, quick]}"
-  let slow ← IO.asTask (spin 100000)
-  let other ← IO.asTask (do IO.sleep 10; return 5)
+  -- `slow` runs until it is cancelled, which takes 100 s otherwise.
+  let started : IO.Promise Unit ← IO.Promise.new
+  let slow ← IO.asTask do
+    started.resolve ()
+    spin 100000
+  let _ ← IO.wait started.result?
+  let other ← IO.asTask (pure 5)
   let first ← IO.waitAny [slow, other]
   IO.println s!"waitAny {first.toOption}"
   -- Cancellation is seen by the task, and by tasks made from it afterwards.
   IO.println s!"running {← IO.getTaskState slow}"
   IO.cancel slow
   let ran ← IO.ofExcept slow.get
-  IO.println s!"cancelled {ran > 0 && ran < 100000} {← IO.getTaskState slow}"
+  IO.println s!"cancelled {decide (ran < 100000)} {← IO.getTaskState slow}"
   let source : IO.Promise Nat ← IO.Promise.new
   let result := source.result!
   let dependent ← BaseIO.mapTask (t := result) fun v => do

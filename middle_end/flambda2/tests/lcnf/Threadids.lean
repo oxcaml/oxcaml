@@ -30,10 +30,17 @@
 
 def main : IO Unit := do
   let here ← IO.getTID
+  -- The four tasks are all running before any of them ends.
+  let running ← IO.mkRef 0
+  let gate : IO.Promise Unit ← IO.Promise.new
   let tasks ← (List.range 4).mapM fun _ => IO.asTask (prio := .dedicated) do
     let tid ← IO.getTID
-    IO.sleep 100
+    running.modify (· + 1)
+    let _ ← IO.wait gate.result?
     return (tid, ← IO.getTID)
+  while (← running.get) < 4 do
+    IO.sleep 1
+  gate.resolve ()
   let ids := tasks.filterMap fun t => t.get.toOption
   IO.println s!"{ids.length} {ids.all fun (a, b) => a == b && a != here} \
     {(ids.map (·.1)).eraseDups.length} {here == (← IO.getTID)}"
