@@ -945,6 +945,32 @@ unavailable)"
   fi
 }
 
+# A host that starts the runtime with Program.start_in_host keeps its own
+# handling of SIGPIPE when Lean code starts a child: it used to be set to
+# ignored at each child.
+check_host_sigpipe() {
+  cat > Hostchild.lean <<END
+def startChild : IO UInt32 := do
+  let child ← IO.Process.spawn { cmd := "true" }
+  child.wait
+END
+  cat > host_child.ml <<END
+let () =
+  Sys.Safe.set_signal Sys.sigpipe Sys.Signal_default;
+  Lean_types.Program.start_in_host ();
+  (match Hostchild.start_child () with
+   | Ok _ -> ()
+   | Error _ -> print_endline "the child failed");
+  print_endline
+    (if Sys.Safe.signal Sys.sigpipe Sys.Signal_default = Sys.Signal_default
+     then "default"
+     else "changed")
+END
+  compile -c Hostchild.lean || return 1
+  compile $libs Hostchild.cmx host_child.ml -o host_child.exe || return 1
+  runs host_child.exe 0 'default\n' || return 1
+}
+
 # A file of LCNF code that is not what the exporter writes is refused, with a
 # message that points at the offending form, whatever the options.
 malformed_lcnf_case() {
@@ -1045,7 +1071,7 @@ for check in stale_interface several_inputs archive_order \
     handwritten_interface library_make library_compile_link library_errors \
     library_parallel lean_deps closed_standard_streams malformed_lcnf \
     too_many_parameters stubbed_extern descriptors_of_dropped_children \
-    nonblocking_standard_input; do
+    nonblocking_standard_input host_sigpipe; do
   if "check_$check"; then
     echo "PASS $check"
   else

@@ -1303,10 +1303,6 @@ type child =
     process : process
   }
 
-(* Lean ignores [SIGPIPE], so that writing to a child that has exited is an
-   error rather than the end of the program. *)
-let ignore_sigpipe () = Sys.Safe.set_signal Sys.sigpipe Signal_ignore
-
 let is_env_var_name name =
   not (String.equal name "" || String.contains name '=')
 
@@ -1542,7 +1538,6 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
       raise exn
   in
   without_nul strings @@ fun () ->
-  ignore_sigpipe ();
   reap_children ();
   match retry_out_of_files attempt with
   | pid -> finish pid
