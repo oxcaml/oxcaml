@@ -1629,6 +1629,26 @@ let check_conversion_errors () =
     (Printf.sprintf "Lean_types.Int.to_int: -%s outside %d..%d" two_to_64
        min_int max_int)
 
+(* A task of any priority that a client gives runs, and the program then
+   ends: a priority below those of Lean used to be counted as queued without
+   being in a queue, and the end of the program waited for it for ever. *)
+let spawn_with_priority priority =
+  Lean_task.init ();
+  let task = Lean_task.spawn (fun () -> 42) ~priority in
+  exit (if Lean_task.get task = 42 then 0 else 3)
+
+let check_priorities () =
+  List.iter
+    (fun priority ->
+      match run_again_for_a_while ["priority"; string_of_int priority] with
+      | Some (WEXITED 0), _ -> ()
+      | Some status, text ->
+        fail "a task of priority %d: the program %s (%S)" priority
+          (describe_status status) text
+      | None, _ ->
+        fail "a task of priority %d: the program does not end" priority)
+    [-2; -1; 0; 8; 9; 100]
+
 let check_all () =
   check_exclusive ();
   check_heartbeats ();
@@ -1650,7 +1670,8 @@ let check_all () =
   check_array_versions ();
   check_frequent_compaction ();
   check_minor_heap ();
-  check_conversion_errors ()
+  check_conversion_errors ();
+  check_priorities ()
 
 let () =
   match Array.to_list Sys.argv with
@@ -1668,4 +1689,5 @@ let () =
   | [_; "stdin"] -> read_stdin ()
   | [_; "minor-heap"; start; chosen_by] ->
     minor_heap_after_start start chosen_by
+  | [_; "priority"; priority] -> spawn_with_priority (int_of_string priority)
   | _ -> check_all ()

@@ -446,7 +446,16 @@ let result cell =
   match Atomic.Loc.get [%atomic.loc cell.state] with
   | Done value -> Lean_share.get value
   | Failed exn -> raise (Obj.obj (Lean_share.get exn) : exn)
-  | Pending _ -> failwith "Lean runtime: the task has not finished"
+  | Pending { stage; _ } ->
+    failwith
+      (Printf.sprintf
+         "Lean_task.result: expected a finished task, found one that %s \
+          (priority %d)"
+         (match stage with
+         | Waiting _ -> "waits for its turn or for another task"
+         | Running -> "runs"
+         | Promised -> "is a promise not yet resolved")
+         cell.priority)
 
 (** Whether a job can be run now. *)
 let ready = function
@@ -465,17 +474,32 @@ let perform_job = function
   | Bind { f; source; io = true } -> Task (Obj.obj (apply_io f (result source)))
   | Forward source -> Value (result source)
 
-(** Nothing escapes: a report that cannot be written (standard error may be
-    closed) must not stop the task from finishing. A task that runs out of
-    memory ends the program, as in Lean. *)
-let report_failure exn =
+(** Reports an exception that a task raised, which Lean code does not do:
+    OxCaml code that Lean code called raised it. [what] says which operation
+    made the task. Nothing escapes: a report that cannot be written (standard
+    error may be closed) must not stop the task from finishing. A task that
+    runs out of memory ends the program, as in Lean. *)
+let report_failure exn ~what ~priority =
   match exn with
   | Out_of_memory -> Lean_nat.internal_panic "out of memory"
   | _ -> (
+    let backtrace =
+      match Printexc.get_backtrace () with
+      | "" -> ""
+      | backtrace -> "\n" ^ backtrace
+    in
     try
       prerr_endline
-        ("Lean runtime: a task raised an exception: " ^ Printexc.to_string exn)
+        (Printf.sprintf "Lean runtime: a task (%s, priority %d) raised %s%s"
+           what priority (Printexc.to_string exn) backtrace)
     with _ -> ())
+
+let job_name = function
+  | Run _ -> "Task.spawn"
+  | Map { io = false; _ } -> "Task.map"
+  | Map { io = true; _ } -> "IO.mapTask"
+  | Bind { io = false; _ } | Forward _ -> "Task.bind"
+  | Bind { io = true; _ } -> "IO.bindTask"
 
 (** The failure of the task whose value [job] uses, which is then the failure of
     [job] too: it has been reported. *)
@@ -835,7 +859,7 @@ and perform_claimed (cell : cell) job =
     match perform_job job with
     | outcome -> Ok outcome
     | exception exn ->
-      report_failure exn;
+      report_failure exn ~what:(job_name job) ~priority:cell.priority;
       Error exn
   in
   Atomic.Loc.set [%atomic.loc (context ()).current] outer;
@@ -1065,7 +1089,12 @@ let rec wait_for (cells : cell list) =
       Gc.full_major ();
       drain_dropped ();
       if not (finished ())
-      then failwith "Lean runtime: waiting for a task that nothing can finish")
+      then
+        failwith
+          "Lean runtime: waiting for a task that can never finish: there is \
+           no pool of workers to run it (the task manager is not started, \
+           LEAN_NUM_THREADS is 0, or domains cannot be made), and no \
+           promise that it waits for has been dropped")
     else if Atomic.Loc.get [%atomic.loc (context ()).in_fiber]
     then (
       match perform (Suspend cells) with
@@ -1121,22 +1150,29 @@ let failed_here exn : cell =
 
 (** The task of [f ()], run here and now. As for a task of the pool, an
     exception is reported and kept for whoever gets the value. *)
-let[@inline] now (f : unit -> cell) : cell =
+let[@inline] now ~what ~priority (f : unit -> cell) : cell =
   match f () with
   | cell -> cell
   | exception exn ->
-    report_failure exn;
+    report_failure exn ~what ~priority;
     failed_here exn
 
+(** A priority that a client gives, as [priority_of_nat] makes it: one that is
+    too high gets a domain of its own, and one that is negative, which Lean's
+    [Task.Priority] cannot be, the lowest priority of the queues. *)
+let checked priority =
+  if priority > max_priority then dedicated else Int.max 0 priority
+
 let spawn (f : unit -> 'a) ~priority : 'a t =
+  let priority = checked priority in
   if serial ()
-  then now (fun () -> pure (Obj.repr (f ())))
+  then now ~what:"Task.spawn" ~priority (fun () -> pure (Obj.repr (f ())))
   else spawn_job (Run (Lean_share.share (Obj.repr f))) ~priority
 
 (** A task for [job], which uses the value of [source]. With [sync], it runs
     where [source] finishes. *)
 let after (source : cell) job ~priority ~sync : cell =
-  let priority = if sync then synchronous else priority in
+  let priority = if sync then synchronous else checked priority in
   let cell = new_cell (Waiting job) ~priority in
   add_dependent source (Then cell);
   cell
@@ -1153,30 +1189,38 @@ let bind_job f source ~io ~priority ~sync =
 
 (** The task of [f] applied to the value of [source], which has finished, run
     here and now. The failure of [source] has been reported. *)
-let[@inline] now_after (source : 'a t) (f : 'a -> cell) : cell =
+let[@inline] now_after ~what ~priority ~sync (source : 'a t) (f : 'a -> cell)
+    : cell =
+  let priority = if sync then synchronous else checked priority in
   match get source with
   | exception exn -> failed_here exn
-  | value -> now (fun () -> f value)
+  | value -> now ~what ~priority (fun () -> f value)
 
 let map (f : 'a -> 'b) (source : 'a t) ~priority ~sync : 'b t =
   if immediate source ~sync
-  then now_after source (fun value -> pure (Obj.repr (f value)))
+  then
+    now_after ~what:"Task.map" ~priority ~sync source (fun value ->
+        pure (Obj.repr (f value)))
   else map_job (Obj.repr f) source ~io:false ~priority ~sync
 
 let bind (source : 'a t) (f : 'a -> 'b t) ~priority ~sync : 'b t =
   if immediate source ~sync
-  then now_after source f
+  then now_after ~what:"Task.bind" ~priority ~sync source f
   else bind_job (Obj.repr f) source ~io:false ~priority ~sync
 
 (** The same for functions that return [BaseIO] actions. *)
 let map_io (f : 'a -> unit -> 'b) (source : 'a t) ~priority ~sync : 'b t =
   if immediate source ~sync
-  then now_after source (fun value -> pure (Obj.repr (f value ())))
+  then
+    now_after ~what:"IO.mapTask" ~priority ~sync source (fun value ->
+        pure (Obj.repr (f value ())))
   else map_job (Obj.repr f) source ~io:true ~priority ~sync
 
 let bind_io (source : 'a t) (f : 'a -> unit -> 'b t) ~priority ~sync : 'b t =
   if immediate source ~sync
-  then now_after source (fun value -> f value ())
+  then
+    now_after ~what:"IO.bindTask" ~priority ~sync source (fun value ->
+        f value ())
   else bind_job (Obj.repr f) source ~io:true ~priority ~sync
 
 (** The value of the first of [tasks] that has finished, waiting for one if need
@@ -1187,7 +1231,7 @@ let wait_any (tasks : 'a t list) : 'a =
   then wait_for tasks;
   match first () with
   | Some cell -> Obj.obj (result cell)
-  | None -> failwith "Lean runtime: IO.waitAny of no tasks"
+  | None -> failwith "IO.waitAny: expected a nonempty list of tasks, got []"
 
 let cancel (cell : 'a t) =
   if not (finished cell) then Atomic.Loc.set [%atomic.loc cell.canceled] true
