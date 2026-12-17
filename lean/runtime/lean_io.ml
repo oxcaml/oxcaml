@@ -386,9 +386,8 @@ let read_bytes ?wait channel count =
     (if read = Bytes.length buffer then buffer else Bytes.sub buffer 0 read)
 
 let output_byte_array channel bytes =
-  Out_channel.output channel
-    (Lean_sarray.Byte_array.buffer bytes)
-    0 (Lean_sarray.size bytes)
+  Lean_sarray.Byte_array.iter_leaves bytes (fun leaf ->
+      Out_channel.output channel leaf 0 (Bytes.length leaf))
 
 (* What Lean's runtime, which reads and writes the standard streams and the
    handles with C's [FILE]s, gives where the stream does not go that way. As

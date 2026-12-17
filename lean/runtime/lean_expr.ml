@@ -877,7 +877,7 @@ let lean_expr_abstract_range e (count : nat) (vars : Lean_array.t) =
 let byte_arrays_compare (a : Lean_sarray.Byte_array.t) b =
   let module B = Lean_sarray.Byte_array in
   let asz = Lean_sarray.size a and bsz = Lean_sarray.size b in
-  let a = B.buffer a and b = B.buffer b in
+  let a = B.to_buffer a and b = B.to_buffer b in
   let rec go i =
     if i = min asz bsz
     then Int.compare asz bsz

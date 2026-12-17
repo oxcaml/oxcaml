@@ -1480,9 +1480,8 @@ let[@inline] lean_array_get_size (a : 'a lean_array) =
 let[@inline] lean_array_size (a : 'a lean_array) =
   nativeint_u_of_int (Lean_array.size a)
 
-(* Lean hoists closed terms out of the conditionals that guard them, so even
-   the unchecked accesses must survive being out of bounds; they then read a
-   [box(0)] and change nothing. *)
+(* The unchecked accesses compare the index with the size too: see
+   [out_of_bounds]. *)
 
 let[@inline] array_get (a : 'a lean_array) i : 'a =
   if i < Lean_array.size a
@@ -1576,12 +1575,11 @@ let lean_mk_empty_byte_array (n : nat) : byte_array =
   Byte_array.create ~capacity:(count n ~limit:Sys.max_string_length)
 
 let lean_byte_array_mk (a : int lean_array) =
-  Byte_array.of_buffer
-    (Bytes.init (Lean_array.size a) (fun i ->
-         Char.unsafe_chr (Obj.obj (Lean_array.get a i))))
+  Byte_array.init (Lean_array.size a) (fun i ->
+      Char.unsafe_chr (Obj.obj (Lean_array.get a i)))
 
 let lean_byte_array_data b : int lean_array =
-  let buffer = Byte_array.buffer b in
+  let buffer = Byte_array.to_buffer b in
   Lean_array.init (byte_size b) (fun i ->
       Obj.repr (Char.code (Bytes.unsafe_get buffer i)))
 
@@ -1616,14 +1614,13 @@ let lean_byte_array_set b i v =
 let lean_byte_array_push b v = Byte_array.push b (byte v)
 
 let lean_byte_array_replicate n v =
-  Byte_array.of_buffer
-    (Bytes.make (count n ~limit:Sys.max_string_length) (byte v))
+  Byte_array.make (count n ~limit:Sys.max_string_length) (byte v)
 
 let lean_byte_array_shrink b n =
   let n = index n in
   if n >= byte_size b
   then b
-  else Byte_array.of_buffer (Bytes.sub (Byte_array.buffer b) 0 n)
+  else Byte_array.of_buffer (Byte_array.sub b ~pos:0 ~len:n)
 
 let lean_byte_array_copy_slice src src_off dest dest_off len (_ : int#) =
   let ssz = byte_size src and dsz = byte_size dest in
@@ -1633,12 +1630,11 @@ let lean_byte_array_copy_slice src src_off dest dest_off len (_ : int#) =
   else
     let len = min (index len) (ssz - src_off) in
     let pos = min (index dest_off) dsz in
-    let source = Byte_array.buffer src in
-    Byte_array.overwrite dest ~pos ~len
-      ~size:(max dsz (pos + len))
-      (fun buffer -> Bytes.blit source src_off buffer pos len)
+    Byte_array.write dest ~pos (Byte_array.sub src ~pos:src_off ~len)
 
-let[@inline] bytes_as_string b = Bytes.unsafe_to_string (Byte_array.buffer b)
+(* The string is of a new buffer, which nothing writes. *)
+let[@inline] bytes_as_string b =
+  Bytes.unsafe_to_string (Byte_array.to_buffer b)
 
 let lean_byte_array_hash b =
   murmur_hash (bytes_as_string b) ~pos:0 ~len:(byte_size b) #11L
@@ -1660,48 +1656,47 @@ let[@inline] bytes_in_bounds b pos ~len = pos <= byte_size b - len
 let lean_byte_array_uget_uint16_le b i =
   let pos = usize_to_int i in
   if not (bytes_in_bounds b pos ~len:2) then out_of_bounds ();
-  untag (Bytes.get_uint16_le (Byte_array.buffer b) pos)
+  untag (Bytes.get_uint16_le (Byte_array.sub b ~pos ~len:2) 0)
 
 let lean_byte_array_uget_uint32_le b i =
   let pos = usize_to_int i in
   if not (bytes_in_bounds b pos ~len:4) then out_of_bounds ();
-  u32 (Int32.to_int (Bytes.get_int32_le (Byte_array.buffer b) pos))
+  u32 (Int32.to_int (Bytes.get_int32_le (Byte_array.sub b ~pos ~len:4) 0))
 
 let lean_byte_array_uget_uint64_le b i =
   let pos = usize_to_int i in
   if not (bytes_in_bounds b pos ~len:8) then out_of_bounds ();
-  u64 (Bytes.get_int64_le (Byte_array.buffer b) pos)
+  u64 (Bytes.get_int64_le (Byte_array.sub b ~pos ~len:8) 0)
 
+(** [b] with the [len] bytes that [write] sets in a buffer in place of those
+    from [i]. *)
 let[@inline] bytes_overwrite b i ~len write =
   let pos = usize_to_int i in
   if not (bytes_in_bounds b pos ~len)
   then out_of_bounds ()
   else
-    Byte_array.overwrite b ~pos ~len ~size:(byte_size b) (fun buffer ->
-        write buffer pos)
+    let buffer = Bytes.create len in
+    write buffer;
+    Byte_array.write b ~pos buffer
 
 let lean_byte_array_uset_uint16_le b i v =
   let v = tag v in
-  bytes_overwrite b i ~len:2 (fun buffer pos ->
-      Bytes.set_uint16_le buffer pos v)
+  bytes_overwrite b i ~len:2 (fun buffer -> Bytes.set_uint16_le buffer 0 v)
 
 let lean_byte_array_uset_uint32_le b i v =
   let v = Int32.of_int (tag v) in
-  bytes_overwrite b i ~len:4 (fun buffer pos ->
-      Bytes.set_int32_le buffer pos v)
+  bytes_overwrite b i ~len:4 (fun buffer -> Bytes.set_int32_le buffer 0 v)
 
 let lean_byte_array_uset_uint64_le b i v =
   let v = b64 v in
-  bytes_overwrite b i ~len:8 (fun buffer pos ->
-      Bytes.set_int64_le buffer pos v)
+  bytes_overwrite b i ~len:8 (fun buffer -> Bytes.set_int64_le buffer 0 v)
 
 let lean_string_to_utf8 s = Byte_array.of_buffer (Bytes.of_string s)
 
-let lean_string_from_utf8_unchecked b =
-  Bytes.sub_string (Byte_array.buffer b) 0 (byte_size b)
+let lean_string_from_utf8_unchecked b = bytes_as_string b
 
 let lean_string_validate_utf8 b =
-  of_bool (Bytes.is_valid_utf_8 (Byte_array.exact_buffer b))
+  of_bool (Bytes.is_valid_utf_8 (Byte_array.to_buffer b))
 
 (* Float arrays *)
 
@@ -1716,12 +1711,10 @@ let lean_mk_empty_float_array (n : nat) : float_array =
     ~capacity:(count_words n ~limit:Sys.max_floatarray_length ~below_bits:63)
 
 let lean_float_array_mk (a : float lean_array) =
-  Float_array.of_buffer
-    (Float.Array.init (Lean_array.size a) (fun i ->
-         Obj.obj (Lean_array.get a i)))
+  Float_array.init (Lean_array.size a) (fun i -> Obj.obj (Lean_array.get a i))
 
 let lean_float_array_data a : float lean_array =
-  let buffer = Float_array.buffer a in
+  let buffer = Float_array.to_buffer a in
   Lean_array.init (floats_size a) (fun i ->
       Obj.repr (Float.Array.unsafe_get buffer i))
 

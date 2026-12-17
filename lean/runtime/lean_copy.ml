@@ -159,19 +159,11 @@ let marked_object state source (mark : Lean_mark.t) ~into ~index =
     Lean_array.iter_leaves elements (fun leaf ->
         fields state leaf ~into:leaf ~first:0 ~last:(Obj.size leaf - 1))
   | Byte_array ->
-    let bytes : Lean_sarray.Byte_array.t = Obj.obj source in
-    let buffer = Lean_sarray.Byte_array.buffer bytes in
-    copy
-      (Obj.repr
-         (Lean_sarray.Byte_array.of_buffer
-            (Bytes.sub buffer 0 (Lean_sarray.size bytes))))
+    let module B = Lean_sarray.Byte_array in
+    copy (Obj.repr (B.of_buffer (B.to_buffer (Obj.obj source))))
   | Float_array ->
-    let floats : Lean_sarray.Float_array.t = Obj.obj source in
-    let buffer = Lean_sarray.Float_array.buffer floats in
-    copy
-      (Obj.repr
-         (Lean_sarray.Float_array.of_buffer
-            (Float.Array.sub buffer 0 (Lean_sarray.size floats))))
+    let module F = Lean_sarray.Float_array in
+    copy (Obj.repr (F.of_buffer (F.to_buffer (Obj.obj source))))
   | Ref -> raise (Cannot_copy "Refs cannot be copied")
   | Thunk -> (
     let thunk : Obj.t Lean_thunk.t = Obj.obj source in
@@ -398,34 +390,35 @@ let same_leaf a b =
     && Nativeint.equal (number_bits a) (number_bits b)
   else Obj.size a = Obj.size b && same_words a b ~first:0 ~last:(Obj.size a - 1)
 
+(* Equal arrays have equal leaves: all are full but the last. *)
 let hash_bytes (bytes : Lean_sarray.Byte_array.t) =
-  let buffer = Lean_sarray.Byte_array.buffer bytes in
-  Hashtbl.hash (Bytes.sub_string buffer 0 (Lean_sarray.size bytes))
+  let hash = ref (Lean_sarray.size bytes) in
+  Lean_sarray.Byte_array.iter_leaves bytes (fun leaf ->
+      hash := mix !hash (Hashtbl.hash leaf));
+  !hash
 
 let same_bytes (a : Lean_sarray.Byte_array.t) (b : Lean_sarray.Byte_array.t) =
-  let size = Lean_sarray.size a in
-  let a = Lean_sarray.Byte_array.buffer a in
-  let b' = Lean_sarray.Byte_array.buffer b in
-  size = Lean_sarray.size b
-  && same_elements size (fun i -> Char.equal (Bytes.get a i) (Bytes.get b' i)) 0
+  Lean_sarray.size a = Lean_sarray.size b
+  && Bytes.equal
+       (Lean_sarray.Byte_array.to_buffer a)
+       (Lean_sarray.Byte_array.to_buffer b)
 
 let hash_floats (floats : Lean_sarray.Float_array.t) =
-  let buffer = Lean_sarray.Float_array.buffer floats in
   let hash = ref 0 in
-  for i = 0 to Lean_sarray.size floats - 1 do
-    hash := mix !hash (Int64.to_int (float_bits buffer i))
-  done;
+  Lean_sarray.Float_array.iter_leaves floats (fun leaf ->
+      for i = 0 to Float.Array.length leaf - 1 do
+        hash := mix !hash (Int64.to_int (float_bits leaf i))
+      done);
   !hash
 
 let same_floats (a : Lean_sarray.Float_array.t) (b : Lean_sarray.Float_array.t)
     =
   let size = Lean_sarray.size a in
-  let a = Lean_sarray.Float_array.buffer a in
-  let b' = Lean_sarray.Float_array.buffer b in
   size = Lean_sarray.size b
-  && same_elements size
-       (fun i -> Int64.equal (float_bits a i) (float_bits b' i))
-       0
+  &&
+  let a = Lean_sarray.Float_array.to_buffer a in
+  let b = Lean_sarray.Float_array.to_buffer b in
+  same_elements size (fun i -> Int64.equal (float_bits a i) (float_bits b i)) 0
 
 let fresh_id sharing =
   let id = sharing.next_id in

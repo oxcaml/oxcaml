@@ -35,18 +35,26 @@
     or anything written to a reference or computed by a thunk that is itself
     shared) everything reachable from it is visited and every mutable object of
     the runtime is marked as shared (see [Lean_mark]). An object so marked
-    protects itself: a shared array is never updated in place, a shared
-    reference is read and written atomically and shares what is written to it,
-    and so on. Lean calls this [lean_mark_mt].
+    protects itself: a shared reference is read and written atomically and
+    shares what is written to it, and so on. Lean calls this [lean_mark_mt].
+
+    An array is immutable (see [lean_vector.ml]), so it has nothing to protect,
+    but what it holds may have. It is marked like the others so that the visit
+    stops at an array that is shared already: all that such an array reaches was
+    visited when it was marked, and never changes. Only the array has a mark,
+    not the blocks that it is made of, which two arrays may have in common. So
+    the visit of one array never stops because of the mark of another: an array
+    that is still local is visited in full when its turn comes, though some of
+    what it reaches is shared already.
 
     The invariant is that an object that is not marked can be reached from one
     domain only. It holds because a value only ever becomes reachable from
     another domain through a shared object, or through a task, and all of those
     share what they are given first. So the domain that shares a value is the
     only one that can reach the unmarked objects it finds, and it may write
-    their marks, and give an array a buffer of its own, without any other domain
-    seeing it happen; the other domains see the objects only after the value is
-    published through an atomic field or a queue.
+    their marks without any other domain seeing it happen; the other domains see
+    the objects only after the value is published through an atomic field or a
+    queue.
 
     The constants of a module are reachable from every domain without going
     through any of this, so they must be shared when they are initialised
@@ -161,13 +169,10 @@ let scannable_fields block =
   | Mixed { scannable_prefix_len } -> scannable_prefix_len
 
 (** Marks [block], whose first field is the mark [mark] of an object that is not
-    shared, as shared. A byte or float array is given a buffer of its own
-    first. *)
+    shared, as shared. *)
 let mark_shared block (mark : Lean_mark.t) =
   match Lean_mark.kind mark with
-  | Array -> Lean_vector.share (Obj.obj block)
-  | Byte_array -> Lean_sarray.Byte_array.share (Obj.obj block)
-  | Float_array -> Lean_sarray.Float_array.share (Obj.obj block)
+  | Array | Byte_array | Float_array -> Lean_vector.share (Obj.obj block)
   | Ref | Thunk | Task ->
     Obj.set_field block 0 (Obj.repr (Lean_mark.shared mark))
   | Nothing -> ()
@@ -185,7 +190,14 @@ let tagged_zero visit block =
     match Lean_mark.kind mark, Lean_mark.is_shared mark with
     | Nothing, _ -> plain_block visit block
     | (Array | Byte_array | Float_array | Ref | Thunk | Task), true -> ()
-    | (Array | Byte_array | Float_array | Ref | Thunk | Task), false ->
+    | (Byte_array | Float_array), false ->
+      (* They hold no values. *)
+      mark_shared block mark
+    | Array, false ->
+      mark_shared block mark;
+      Lean_array.iter_leaves (Obj.obj block) (fun leaf ->
+          fields visit leaf ~first:0 ~last:(Obj.size leaf - 1))
+    | (Ref | Thunk | Task), false ->
       mark_shared block mark;
       fields visit block ~first:1 ~last:(scannable - 1)
 

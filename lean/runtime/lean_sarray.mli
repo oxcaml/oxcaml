@@ -26,52 +26,57 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Lean scalar arrays: [ByteArray] and [FloatArray]. They work as Lean's
-    arrays do here: see [Lean_array]. *)
+(** Lean scalar arrays: [ByteArray] and [FloatArray]. They are persistent
+    vectors, as Lean's arrays are here: see [Lean_vector]. *)
 
 type ('buffer, 'element) t
 
 val size : (_, _) t -> int @@ portable
 
 module type S = sig
+  @@ portable
+
   type buffer
 
   type element
 
   type nonrec t = (buffer, element) t
 
+  (** The empty array: no capacity is reserved. *)
+  val create : capacity:int -> t
+
+  val make : int -> element -> t
+
+  (** The function is applied to the indices in increasing order. *)
+  val init : int -> (int -> element) -> t
+
   (** The array of all the elements of the buffer, which must not be used
       afterwards. *)
-  val of_buffer : buffer -> t @@ portable
+  val of_buffer : buffer -> t
 
-  val create : capacity:int -> t @@ portable
+  (** A new buffer with the elements of the array. *)
+  val to_buffer : t -> buffer
 
-  (** The buffer of the array, which may be longer than the array and must not
-      be updated. *)
-  val buffer : t -> buffer @@ portable
-
-  (** A buffer holding exactly the elements of the array, which must not be
-      updated. *)
-  val exact_buffer : t -> buffer
+  (** A new buffer with the [len] elements from [pos], which must all be
+      elements of the array: it is not checked. *)
+  val sub : t -> pos:int -> len:int -> buffer
 
   (** The index must be less than the size: it is not checked. *)
-  val get : t -> int -> element @@ portable
+  val get : t -> int -> element
 
   (** The index must be less than the size: it is not checked. *)
   val set : t -> int -> element -> t
 
   val push : t -> element -> t
 
-  (** The array of the given size, which must not be less than that of the
-      array given, whose buffer is that of the latter after the function has
-      set the [len] elements from [pos] in it. If those elements would not all
-      be within that size, the array is returned as it is and the function is
-      not called. *)
-  val overwrite : t -> pos:int -> len:int -> size:int -> (buffer -> unit) -> t
+  (** The array with the elements of the buffer in place of its own from
+      [pos] on, and after them if there are more. [pos] must not be more than
+      the size: it is not checked. The buffer is only read. *)
+  val write : t -> pos:int -> buffer -> t
 
-  (** Marks the array, which only the calling domain can reach, as shared. Only
-      for [Lean_share]. *)
-  val share : t -> unit @@ portable
+  (** Applies the function to buffers that between them hold the elements of
+      the array, in order. It must not write them. *)
+  val iter_leaves : t -> (buffer -> unit) -> unit
 end
 
 module Byte_array : S with type buffer = bytes and type element = char

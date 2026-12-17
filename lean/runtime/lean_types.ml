@@ -105,7 +105,7 @@ module Byte_array = struct
     then invalid_arg "Lean_types.Byte_array.get"
     else B.get t i
 
-  let to_bytes t = Bytes.sub (B.buffer t) 0 (length t)
+  let to_bytes = B.to_buffer
 
   let of_bytes bytes = B.of_buffer (Bytes.copy bytes)
 end
@@ -122,7 +122,7 @@ module Float_array = struct
     then invalid_arg "Lean_types.Float_array.get"
     else F.get t i
 
-  let to_floatarray t = Float.Array.sub (F.buffer t) 0 (length t)
+  let to_floatarray = F.to_buffer
 
   let of_floatarray floats = F.of_buffer (Float.Array.copy floats)
 end

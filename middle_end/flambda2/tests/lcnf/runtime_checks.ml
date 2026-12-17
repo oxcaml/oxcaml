@@ -1176,18 +1176,24 @@ let check_frequent_compaction () =
   check (compactions () - before >= 50) "the collector compacted too little";
   check (Sys.time () -. start < 20.) "compactions made identities slow"
 
-(* Arrays under pressure from the collector. 48 versions of an array are kept
+(* Arrays under pressure from the collector. An array is a tree of blocks (see
+   [lean_vector.ml]): leaves of [width] elements under inner nodes of up to 32
+   children, with the last elements in a tail. 48 versions of an array are kept
    and updated, with a small minor heap and collections of every kind in
    between; at about every fourth update one of them, at random, is compared
-   with what it should hold, and all of them are at the end. The arrays store
-   into their buffers without the write barrier where they can show that it is
-   not needed, and a mistake there shows as an element that is lost or
-   wrong. *)
+   with what it should hold, and all of them are at the end. The sizes are
+   those around which an array gains or loses a leaf, an inner node or a level,
+   and the updates keep the arrays near the size that they start with. *)
 
 type 'a versioned =
   { make : int array -> 'a;
     size : 'a -> int;
     get : 'a -> int -> int;
+    (* All the elements, read otherwise than with [get]. *)
+    elements : ('a -> int array) array;
+    (* How many elements a full leaf has, and how many a leaf has. *)
+    width : int;
+    leaf_length : Obj.t -> int;
     (* Each gives a version made from the one given by a random update, and does
        the same to the copy of its elements, which alone says what the version
        should hold: nothing read from an array goes into a copy. *)
@@ -1203,6 +1209,40 @@ let collect state =
   | n when n < 512 -> Gc.minor ()
   | _ -> ()
 
+(* Every block of an array has exactly the fields that it needs. The array
+   is a record of its mark, its size, the depth of its tree in bits of the
+   number of a leaf, the root of the tree and the tail. *)
+let check_shape name ~width ~leaf_length (a : Obj.t) =
+  let size : int = Obj.obj (Obj.field a 1) in
+  let shift : int = Obj.obj (Obj.field a 2) in
+  let root = Obj.field a 3 in
+  let in_tree = if size <= width then 0 else (size - 1) / width * width in
+  check
+    (Obj.size a = 5 && leaf_length (Obj.field a 4) = size - in_tree)
+    "%s: a tail of %d elements in an array of %d" name
+    (leaf_length (Obj.field a 4))
+    size;
+  (* [node] holds [leaves] leaves, each child but the last as many as it
+     can. *)
+  let rec check_node node shift ~leaves =
+    let each = 1 lsl shift in
+    let children = Obj.size node in
+    check
+      (Obj.tag node = 0 && children = (leaves + each - 1) / each)
+      "%s: a node of %d children for %d leaves" name children leaves;
+    for i = 0 to children - 1 do
+      let child = Obj.field node i in
+      if shift = 0
+      then
+        check (leaf_length child = width) "%s: a leaf that is not full" name
+      else check_node child (shift - 5) ~leaves:(min each (leaves - (i * each)))
+    done
+  in
+  check_node root shift ~leaves:(in_tree / width);
+  check
+    (shift = 0 || Obj.size root >= 2)
+    "%s: a root of %d children above other nodes" name (Obj.size root)
+
 let check_versions name (v : _ versioned) ~seed ~size ~steps =
   let state = Random.State.make [| seed; size |] in
   let count = 48 in
@@ -1215,6 +1255,7 @@ let check_versions name (v : _ versioned) ~seed ~size ~steps =
       (v.size a = Array.length expected)
       "%s (seed %d, size %d), version %d after step %d: size %d; expected %d"
       name seed size i step (v.size a) (Array.length expected);
+    check_shape name ~width:v.width ~leaf_length:v.leaf_length (Obj.repr a);
     Array.iteri
       (fun j x ->
         check
@@ -1222,10 +1263,16 @@ let check_versions name (v : _ versioned) ~seed ~size ~steps =
           "%s (seed %d, size %d), version %d after step %d: element %d is %d; \
            expected %d"
           name seed size i step j (v.get a j) x)
-      expected
+      expected;
+    let how = Random.State.int state (Array.length v.elements) in
+    check
+      (v.elements.(how) a = expected)
+      "%s (seed %d, size %d), version %d after step %d: its elements, read in \
+       way %d"
+      name seed size i step how
   in
   for step = 1 to steps do
-    (* Usually the version made last, which is updated in place. *)
+    (* Usually the version made last. *)
     let from =
       if Random.State.int state 5 = 0
       then Random.State.int state count
@@ -1253,6 +1300,20 @@ let check_versions name (v : _ versioned) ~seed ~size ~steps =
     verify ~step:steps i
   done
 
+(* The sizes to start with, for leaves of [width] elements, and how many
+   updates to make: an empty array and a small one; a full tail, and one more;
+   a tree of 32 leaves, which is one inner node, and one more; and a tree of
+   1024, which is a full level, and one more. *)
+let sizes ~width =
+  [ 0, 2_000;
+    6, 6_000;
+    width, 6_000;
+    width + 1, 3_000;
+    33 * width, 3_000;
+    (33 * width) + 1, 3_000;
+    1025 * width, 250;
+    (1025 * width) + 1, 250 ]
+
 (* What an array of values holds for a number: the number itself, a block made
    for it, a boxed float, or a block that the major heap has had for long. *)
 let old_blocks = Array.init 64 (fun i -> Obj.repr (ref i))
@@ -1271,22 +1332,14 @@ let number (x : Obj.t) : int =
   then int_of_float (Obj.obj x)
   else Obj.obj (Obj.field x 0)
 
-(* What the arrays hold: anything; small numbers only, to take the stores
-   without barrier; or small numbers and now and then something else, when an
-   array that the collector has not been looking into has to become one that it
-   does, with the versions of it that there are. *)
+(* What the arrays hold: anything, or small numbers only. *)
 type elements =
   | Any
   | Small
-  | Late
 
 let value_arrays elements : Lean_array.t versioned =
   let element state n =
-    match elements with
-    | Any -> element state n
-    | Small -> Obj.repr n
-    | Late ->
-      if Random.State.int state 150 = 0 then element state n else Obj.repr n
+    match elements with Any -> element state n | Small -> Obj.repr n
   in
   let fresh state = Random.State.int state 1000 in
   let index state expected = Random.State.int state (Array.length expected) in
@@ -1308,11 +1361,32 @@ let value_arrays elements : Lean_array.t versioned =
     then a, expected
     else Lean_array.pop a, Array.sub expected 0 (Array.length expected - 1)
   in
+  (* Across a leaf or two, by one element at a time. *)
+  let grow state a expected =
+    let added = Array.init (Random.State.int state 70) (fun _ -> fresh state) in
+    ( Array.fold_left (fun a n -> Lean_array.push a (element state n)) a added,
+      Array.append expected added )
+  in
+  let shrink state a expected =
+    let size = Array.length expected in
+    let count = min size (Random.State.int state 70) in
+    let a = ref a in
+    for _ = 1 to count do
+      a := Lean_array.pop !a
+    done;
+    !a, Array.sub expected 0 (size - count)
+  in
+  (* Elements anywhere, or in one leaf. *)
   let swap state a expected =
     if Array.length expected = 0
     then a, expected
     else
-      let i = index state expected and j = index state expected in
+      let i = index state expected in
+      let j =
+        if Random.State.bool state
+        then index state expected
+        else min (Array.length expected - 1) (i + Random.State.int state 32)
+      in
       let at_i = expected.(i) in
       let expected = Array.copy expected in
       expected.(i) <- expected.(j);
@@ -1334,35 +1408,50 @@ let value_arrays elements : Lean_array.t versioned =
       let a = Lean_array.set a i (Obj.repr ()) in
       Lean_array.set a i (element state n), expected
   in
-  (* Now and then an array of small numbers that has nothing to do with the one
-     given. *)
-  let start_again state a expected =
-    if Random.State.int state 30 = 0
-    then
-      let size = Array.length expected in
-      if Random.State.bool state
-      then Lean_array.make size (Obj.repr 7), Array.make size 7
-      else Lean_array.init size (fun i -> Obj.repr expected.(i)), expected
-    else set state a expected
+  (* An array made at once, with the same elements or not. *)
+  let rebuild state a expected =
+    let size = Array.length expected in
+    match Random.State.int state 4 with
+    | 0 ->
+      let x = element state 7 in
+      Lean_array.make size x, Array.make size 7
+    | 1 -> Lean_array.init size (fun i -> element state expected.(i)), expected
+    | 2 -> Lean_array.of_list (Lean_array.to_list a), expected
+    | _ -> Lean_array.copy a, expected
+  in
+  let of_leaves a =
+    let numbers = ref [] in
+    Lean_array.iter_leaves a (fun leaf ->
+        for i = 0 to Obj.size leaf - 1 do
+          numbers := number (Obj.field leaf i) :: !numbers
+        done);
+    Array.of_list (List.rev !numbers)
   in
   { make =
       (fun numbers ->
         Lean_array.of_list (Array.to_list (Array.map Obj.repr numbers)));
     size = Lean_array.size;
     get = (fun a i -> number (Lean_array.get a i));
+    elements =
+      [| (fun a -> Array.of_list (List.map number (Lean_array.to_list a)));
+         of_leaves |];
+    width = 32;
+    leaf_length = Obj.size;
     updates =
-      (match elements with
-      | Any | Small -> [| set; set; modify; push; push; pop; swap |]
-      | Late -> [| set; set; modify; push; push; pop; swap; start_again |]);
+      [| set; set; modify; push; pop; grow; shrink; swap; swap; rebuild |];
     share = (fun a -> ignore (Lean_share.share (Obj.repr a) : Lean_share.t))
   }
 
 module Scalar_arrays
     (A : Lean_sarray.S)
     (E : sig
+      val width : int
+
+      val length : A.buffer -> int
+
       val make : int -> (int -> int) -> A.buffer
 
-      val set : A.buffer -> int -> int -> unit
+      val get : A.buffer -> int -> int
 
       val number : A.element -> int
 
@@ -1370,6 +1459,10 @@ module Scalar_arrays
     end) =
 struct
   let fresh state = Random.State.int state 250
+
+  let buffer numbers = E.make (Array.length numbers) (fun i -> numbers.(i))
+
+  let numbers buffer = Array.init (E.length buffer) (E.get buffer)
 
   let set state a expected =
     if Array.length expected = 0
@@ -1385,42 +1478,68 @@ struct
     let n = fresh state in
     A.push a (E.element n), Array.append expected [| n |]
 
-  (* Some elements from a random place on, which may be the end. *)
-  let overwrite state a expected =
+  (* Some elements from a random place on, which may be the end: a few, or
+     enough to end in another leaf, or to cover whole leaves. *)
+  let write state a expected =
     let size = Array.length expected in
     let pos = Random.State.int state (size + 1) in
-    let len = Random.State.int state 6 in
-    let n = fresh state in
+    let len =
+      match Random.State.int state 3 with
+      | 0 -> Random.State.int state 6
+      | 1 -> Random.State.int state (E.width + 2)
+      | _ -> Random.State.int state (3 * E.width)
+    in
+    let written = Array.init len (fun _ -> fresh state) in
     let expected =
       Array.init
         (max size (pos + len))
-        (fun i -> if i >= pos && i < pos + len then n else expected.(i))
+        (fun i ->
+          if i >= pos && i < pos + len then written.(i - pos) else expected.(i))
     in
-    ( A.overwrite a ~pos ~len
-        ~size:(max size (pos + len))
-        (fun buffer ->
-          for i = pos to pos + len - 1 do
-            E.set buffer i n
-          done),
-      expected )
+    let source = buffer written in
+    let a = A.write a ~pos source in
+    check (numbers source = written) "scalar arrays: write writes its buffer";
+    a, expected
 
-  (* A new array now and then, or they only grow. *)
-  let shrink _ a expected =
-    if Array.length expected < 60
-    then a, expected
-    else
-      let buffer = A.buffer a in
-      ( A.of_buffer (E.make 8 (fun i -> E.number (A.get a i))),
-        (ignore (Sys.opaque_identity buffer);
-         Array.sub expected 0 8) )
+  (* Reads a range, and leaves the array as it is. *)
+  let sub state a expected =
+    let size = Array.length expected in
+    let pos = Random.State.int state (size + 1) in
+    let len = Random.State.int state (min (size - pos) (3 * E.width) + 1) in
+    check
+      (numbers (A.sub a ~pos ~len) = Array.sub expected pos len)
+      "scalar arrays: the %d elements from %d of %d" len pos size;
+    a, expected
+
+  (* An array without its last elements: they do not only grow. *)
+  let truncate state a expected =
+    let size = Array.length expected in
+    let len = size - min size (Random.State.int state (5 * E.width)) in
+    A.of_buffer (A.sub a ~pos:0 ~len), Array.sub expected 0 len
+
+  (* An array made at once, with the same elements or not. *)
+  let rebuild state a expected =
+    let size = Array.length expected in
+    match Random.State.int state 4 with
+    | 0 -> A.make size (E.element 7), Array.make size 7
+    | 1 -> A.init size (fun i -> E.element expected.(i)), expected
+    | 2 -> A.of_buffer (A.to_buffer a), expected
+    | _ -> A.write (A.create ~capacity:size) ~pos:0 (buffer expected), expected
+
+  let of_leaves a =
+    let leaves = ref [] in
+    A.iter_leaves a (fun leaf -> leaves := numbers leaf :: !leaves);
+    Array.concat (List.rev !leaves)
 
   let versioned : A.t versioned =
-    { make =
-        (fun numbers ->
-          A.of_buffer (E.make (Array.length numbers) (fun i -> numbers.(i))));
+    { make = (fun numbers -> A.of_buffer (buffer numbers));
       size = Lean_sarray.size;
       get = (fun a i -> E.number (A.get a i));
-      updates = [| set; set; set; push; push; overwrite; shrink |];
+      elements = [| (fun a -> numbers (A.to_buffer a)); of_leaves |];
+      width = E.width;
+      leaf_length = (fun leaf -> E.length (Obj.obj leaf));
+      updates =
+        [| set; set; set; push; push; write; write; sub; truncate; rebuild |];
       share = (fun a -> ignore (Lean_share.share (Obj.repr a) : Lean_share.t))
     }
 end
@@ -1429,9 +1548,13 @@ module Byte_arrays =
   Scalar_arrays
     (Lean_sarray.Byte_array)
     (struct
+      let width = 256
+
+      let length = Bytes.length
+
       let make n f = Bytes.init n (fun i -> Char.chr (f i))
 
-      let set buffer i n = Bytes.set buffer i (Char.chr n)
+      let get buffer i = Char.code (Bytes.get buffer i)
 
       let number = Char.code
 
@@ -1442,9 +1565,13 @@ module Float_arrays =
   Scalar_arrays
     (Lean_sarray.Float_array)
     (struct
+      let width = 32
+
+      let length = Float.Array.length
+
       let make n f = Float.Array.init n (fun i -> float_of_int (f i))
 
-      let set buffer i n = Float.Array.set buffer i (float_of_int n)
+      let get buffer i = int_of_float (Float.Array.get buffer i)
 
       let number = int_of_float
 
@@ -1458,18 +1585,75 @@ let check_array_versions () =
   in
   let control = Gc.get () in
   Gc.set { control with minor_heap_size = 4096; space_overhead = 20 };
-  (* The second size is of buffers that are not made in the minor heap. *)
   List.iter
     (fun (size, steps) ->
       check_versions "arrays" (value_arrays Any) ~seed ~size ~steps;
       check_versions "arrays of scalars" (value_arrays Small) ~seed ~size
         ~steps;
-      check_versions "arrays of scalars, then not" (value_arrays Late) ~seed
-        ~size ~steps;
-      check_versions "byte arrays" Byte_arrays.versioned ~seed ~size ~steps;
       check_versions "float arrays" Float_arrays.versioned ~seed ~size ~steps)
-    [6, 12_000; 300, 4_000; 0, 2_000];
+    (sizes ~width:32);
+  List.iter
+    (fun (size, steps) ->
+      check_versions "byte arrays" Byte_arrays.versioned ~seed ~size ~steps)
+    (sizes ~width:256);
   Gc.set control
+
+(* An array reaches its own elements and nothing else: one that [set] replaced
+   or [pop] removed is collected once the array that held it is dropped, and
+   so is one that was pushed onto an array to make another that is dropped,
+   while the shorter array is kept. In Lean such an element is released at
+   once, which a program can see: a promise that is dropped resolves to
+   [none]. *)
+
+let weak_of elements =
+  let weak = Weak.create (List.length elements) in
+  List.iteri (fun i x -> Weak.set weak i (Some x)) elements;
+  weak
+
+(* An array of [size] blocks without the one that was at [index], which is
+   replaced, and the last, which is popped; and those two and the first, held
+   weakly. The arrays made on the way are dropped. *)
+let[@inline never] replaced_and_popped ~size ~index =
+  let a = Lean_array.init size (fun i -> Obj.repr (ref i)) in
+  let weak =
+    weak_of
+      [Lean_array.get a index; Lean_array.get a (size - 1); Lean_array.get a 0]
+  in
+  let a = Lean_array.set a index (Obj.repr 0) in
+  Lean_array.pop a, weak
+
+(* An array of [size] blocks, and held weakly a block that was pushed onto it
+   to make an array that is dropped, and its own last block. *)
+let[@inline never] pushed_and_dropped ~size =
+  let a = Lean_array.init size (fun i -> Obj.repr (ref i)) in
+  let pushed = Obj.repr (ref size) in
+  let longer = Lean_array.push a pushed in
+  check (Lean_array.get longer size == pushed) "arrays: what was pushed";
+  a, weak_of [pushed; Lean_array.get a (size - 1)]
+
+let check_released () =
+  List.iter
+    (fun (size, index) ->
+      let what = Printf.sprintf "of %d elements" size in
+      let a, weak = replaced_and_popped ~size ~index in
+      Gc.full_major ();
+      check (not (Weak.check weak 0))
+        "an array %s keeps the element that set replaced at %d" what index;
+      check (not (Weak.check weak 1))
+        "an array %s keeps the element that pop removed" what;
+      check (Weak.check weak 2) "an array %s loses its first element" what;
+      check
+        (Lean_array.size (Sys.opaque_identity a) = size - 1)
+        "an array %s after set and pop" what;
+      let a, weak = pushed_and_dropped ~size in
+      Gc.full_major ();
+      check (not (Weak.check weak 0))
+        "an array %s keeps what was pushed onto it" what;
+      check (Weak.check weak 1) "an array %s loses its last element" what;
+      check
+        (Lean_array.size (Sys.opaque_identity a) = size)
+        "an array %s after a push onto it" what)
+    [3, 1; 32, 30; 33, 1; 70, 5; 70, 68; 1100, 500; 40_000, 7]
 
 (* Nothing says that an object is referred to from one place only. *)
 let check_exclusive () =
@@ -1686,6 +1870,7 @@ let check_all () =
   check_identity ();
   check_release ();
   check_array_versions ();
+  check_released ();
   check_frequent_compaction ();
   check_minor_heap ();
   check_conversion_errors ();
