@@ -95,7 +95,7 @@ type error_kind =
   | Other
 
 (* Some [errno] values differ between Linux and macOS. *)
-let linux = Sys.file_exists "/proc/self"
+let linux = String.starts_with ~prefix:"linux" Lean_target.system
 
 (* For each [Unix.error]: [errno] on macOS and on Linux, libuv's description
    (which Lean uses) and the constructor that Lean's [decode_io_error]

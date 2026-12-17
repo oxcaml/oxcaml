@@ -1808,12 +1808,13 @@ let lean_system_platform_windows () = of_bool Sys.win32
 
 let lean_system_platform_emscripten () = of_bool false
 
-let is_osx =
-  (not Sys.win32) && Sys.file_exists "/System/Library/CoreServices"
+(* What the runtime is built for, as in Lean, rather than what the machine
+   that it runs on looks like. *)
+let lean_system_platform_osx () =
+  of_bool (String.equal Lean_target.system "macosx")
 
-let lean_system_platform_osx () = of_bool is_osx
-
-let lean_system_platform_linux () = of_bool ((not Sys.win32) && not is_osx)
+let lean_system_platform_linux () =
+  of_bool (String.starts_with ~prefix:"linux" Lean_target.system)
 
 let lean_runtime_deep_copy (a : 'a) : 'a io =
   match Lean_copy.copy (Obj.repr a) with
