@@ -65,7 +65,7 @@ in:
   - [%%expect.output]: output printed by the test
 
 Oxpect tests can be run by a polling dune build using 'make testing DIR=whatever'.
-Tests that purely test typechecking behaviour can specify 'oxpect.test' instead
+Tests that purely test typechecking behaviour can specify 'oxpect.type' instead
 of 'oxpect': these will run faster on incremental compiler changes, but e.g.
 [%%expect.output] won't work since the program is not linked and run.
 
