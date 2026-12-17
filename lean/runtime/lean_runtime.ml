@@ -355,17 +355,27 @@ let frexp x : float * lean_int =
 
 let lean_float_frexp a = frexp (f a)
 
-let minimum a b =
-  if Float.is_nan a || Float.is_nan b then a +. b
-  else if a = b then if Float.sign_bit a then a else b
-  else if a < b then a
-  else b
+(* The comparisons that settle the usual case come first, and the sign of a
+   zero is read from its bits: [Float.sign_bit] is a call to C. *)
+let[@inline] negative a = Int64.compare (Int64.bits_of_float a) 0L < 0
 
-let maximum a b =
-  if Float.is_nan a || Float.is_nan b then a +. b
-  else if a = b then if Float.sign_bit a then b else a
-  else if a > b then a
-  else b
+let[@inline] minimum a b =
+  if a < b
+  then a
+  else if b < a
+  then b
+  else if a = b
+  then if negative a then a else b
+  else a +. b
+
+let[@inline] maximum a b =
+  if a > b
+  then a
+  else if b > a
+  then b
+  else if a = b
+  then if negative a then b else a
+  else a +. b
 
 let[@inline] number op a b =
   match Float.is_nan a, Float.is_nan b with
