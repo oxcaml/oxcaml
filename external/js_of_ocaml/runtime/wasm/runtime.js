@@ -321,7 +321,11 @@
       // ZZZ not supported in Safari yet
       new WebAssembly.Tag({ parameters: ["externref"], results: [] }),
     identity: (x) => x,
-    number_as_int: (x) => (Number.isSafeInteger(x) ? x : Number.NaN),
+    number_as_int: (x) =>
+      Number.isSafeInteger(x) &&
+      !Object.is(x, -0) // -0 is integral but stays a float, as engines do
+        ? x
+        : Number.NaN,
     from_bool: (x) => !!x,
     get: (x, y) => x[y],
     set: (x, y, z) => (x[y] = z),
