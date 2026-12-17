@@ -820,3 +820,36 @@ Warning 216 [use-during-borrowing]: This value is used while being borrowed.
 
 val foo : r -> unit = <fun>
 |}]
+
+(* A borrow region has no runtime counterpart, so [exclave_] at its tail would
+   end the enclosing region while its locals are still in use *)
+let exclave_in_borrow_let (x : string) =
+  let l = stack_ (ref 0) in
+  let y = borrow_ x in
+  local_aliased_use y;
+  exclave_ local_aliased_use l
+[%%expect{|
+Line 5, characters 2-30:
+5 |   exclave_ local_aliased_use l
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Exclave expression should only be in tail position of the current region.
+|}]
+
+let exclave_in_borrow_match (x : string) =
+  let l = stack_ (ref 0) in
+  match borrow_ x with
+  | y -> exclave_ local_aliased_use l
+[%%expect{|
+Line 4, characters 9-37:
+4 |   | y -> exclave_ local_aliased_use l
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Exclave expression should only be in tail position of the current region.
+|}]
+
+let exclave_after_borrow_region (x : string) =
+  (let y = borrow_ x in
+   local_aliased_use y);
+  exclave_ local_aliased_use x
+[%%expect{|
+val exclave_after_borrow_region : string -> unit @ local = <fun>
+|}]
