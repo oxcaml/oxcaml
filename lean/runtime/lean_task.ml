@@ -507,14 +507,15 @@ let needs_help s =
   s.queued > 0 && s.idle = 0 && s.workers >= s.worker_limit && running s = 0
 
 (** Runs [f], which starts or resumes a fiber, with what belongs to the task
-    [resumed] in the place of what belongs to this domain. *)
+    [resumed] in the place of what belongs to this domain, or, for a new task,
+    with no redirected streams. *)
 let slice (resumed : suspended option) f =
   let context = context () in
   let current = Atomic.Loc.get [%atomic.loc context.current] in
   let streams = Atomic.Loc.get [%atomic.loc context.streams] in
   let in_fiber = Atomic.Loc.get [%atomic.loc context.in_fiber] in
   (match resumed with
-  | None -> ()
+  | None -> Atomic.Loc.set [%atomic.loc context.streams] no_streams
   | Some suspended ->
     Atomic.Loc.set [%atomic.loc context.current] suspended.current;
     Atomic.Loc.set [%atomic.loc context.streams] suspended.streams);
@@ -529,6 +530,27 @@ let slice (resumed : suspended option) f =
   | exception exn ->
     restore ();
     raise exn
+
+(** [f ()], run with no redirected streams by what has them: a new task starts
+    with none, even where it runs on the stack of a task that waits for it.
+    The streams are given back afterwards to whatever runs then, which may be
+    in another domain. *)
+let without_streams f =
+  let streams = streams () in
+  set_streams no_streams;
+  match f () with
+  | result ->
+    set_streams streams;
+    result
+  | exception exn ->
+    set_streams streams;
+    raise exn
+
+(** The same for the start of [cell] on the stack of this domain. As in Lean,
+    a synchronous task runs with the streams of where the task that it depends
+    on finishes, and, without a pool, a task with those of where it starts. *)
+let starting (cell : cell) f =
+  if cell.priority = synchronous || serial () then f () else without_streams f
 
 (** The task that the fiber of this domain was running, which has just been
     suspended as [continuation]. *)
@@ -738,7 +760,7 @@ and run_in_fiber (cell : cell) job =
   | exception Effect.Out_of_fibers when not (Atomic.get started) ->
     (* Without a stack for it, the task runs on that of this domain, which
        sleeps where the task waits. *)
-    run_claimed cell job
+    starting cell (fun () -> run_claimed cell job)
 
 (** What the worker does when the task that it runs waits. *)
 and handler ~priority : (unit, unit) Effect.Deep.handler =
@@ -772,7 +794,9 @@ and handler ~priority : (unit, unit) Effect.Deep.handler =
 
 (** Runs [cell] if it can run and nothing else has started it. *)
 and run (cell : cell) =
-  match claim cell with None -> () | Some job -> run_claimed cell job
+  match claim cell with
+  | None -> ()
+  | Some job -> starting cell (fun () -> run_claimed cell job)
 
 and run_claimed (cell : cell) job =
   match source_failure job with

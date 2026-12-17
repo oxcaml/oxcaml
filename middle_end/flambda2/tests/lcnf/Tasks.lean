@@ -42,6 +42,11 @@ partial def parFib (n : Nat) : Nat :=
     let b := Task.spawn fun _ => parFib (n - 2)
     a.get + b.get
 
+/-- Keeps a worker busy until `stop` is set. -/
+@[noinline] def occupy (stop : IO.Ref Bool) : BaseIO Unit := do
+  while !(← stop.get) do
+    IO.sleep 1
+
 structure Point where
   x : Nat
   y : Nat
@@ -92,3 +97,25 @@ def main : IO Unit := do
   IO.println s!"total {total.get}"
   let joined := Task.mapList (fun xs => xs.foldl (· + ·) 0) (tasks.take 50)
   IO.println s!"mapList {joined.get}"
+  -- A task that waits for one that no worker has started may run it, which
+  -- then starts with no redirected streams all the same, unless it is
+  -- synchronous: as in Lean, that runs with those of where its promise is
+  -- resolved. More tasks than there are workers keep them all busy for a
+  -- while.
+  let stop ← IO.mkRef false
+  let busy ← (List.range 100).mapM fun _ =>
+    BaseIO.asTask (prio := .max) (occupy stop)
+  let stopper ← BaseIO.asTask (prio := .dedicated) do
+    IO.sleep 200
+    stop.set true
+  let (out, _) ← IO.FS.withIsolatedStreams (m := IO) do
+    let printer ← IO.asTask (IO.println "pooled")
+    discard <| IO.wait printer
+    let p : IO.Promise Unit ← IO.Promise.new
+    let echo ← IO.mapTask (sync := true) (fun _ => IO.println "sync") p.result?
+    p.resolve ()
+    discard <| IO.wait echo
+  for t in busy do
+    IO.wait t
+  IO.wait stopper
+  IO.println s!"isolated {repr out}"
