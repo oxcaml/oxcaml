@@ -92,12 +92,17 @@ type t =
     inductives : Lcnf_ctor.t list String_map.t;
     constructors : Lcnf_ctor.t String_map.t;
     lazy_count : int;
-    mutable strings : Symbol.t String_map.t;
+    erased : erased;
+    found : found
+  }
+
+and found =
+  { mutable strings : Symbol.t String_map.t;
+        (** The symbols of the string literals, by contents. *)
     mutable string_count : int;
-    mutable unsupported : string list;
+    mutable unsupported : string list;  (** Last first, without duplicates. *)
     mutable unsupported_set : String_set.t;
     mutable runtime_used : bool;
-    erased : erased;
     mutable erased_used : bool
   }
 
@@ -259,16 +264,13 @@ let closed_term ~constructors ~decls ~globals (c : L.code) =
 
 (** The declaration of the function that computes a closed term. *)
 let force_decl (decl : L.decl) : L.decl =
-  { decl with
-    params = [{ var = -1; hint = "unit"; ty = Void }];
-    result = Tobject
-  }
+  { decl with params = [L.synthetic_param ~hint:"unit" Void]; result = Tobject }
 
 (** The same for a closed term that is computed at each use. Lean marks closed
     terms as not to be inlined, which is about its own inliner. *)
 let compute_decl (decl : L.decl) : L.decl =
   { decl with
-    params = [{ var = -1; hint = "unit"; ty = Void }];
+    params = [L.synthetic_param ~hint:"unit" Void];
     inline = Always_inline
   }
 
@@ -428,13 +430,15 @@ let create ~machine_width ~compilation_unit (program : L.t) =
     inductives;
     constructors;
     lazy_count;
-    strings = String_map.empty;
-    string_count = 0;
-    unsupported = [];
-    unsupported_set = String_set.empty;
-    runtime_used = false;
     erased = make_erased compilation_unit;
-    erased_used = false
+    found =
+      { strings = String_map.empty;
+        string_count = 0;
+        unsupported = [];
+        unsupported_set = String_set.empty;
+        runtime_used = false;
+        erased_used = false
+      }
   }
 
 let find_global t name = String_map.find_opt name t.globals
@@ -454,26 +458,34 @@ let tagged_int t n =
   Simple.const (Reg_width_const.tagged_immediate (target_int t n))
 
 let erased t =
-  t.erased_used <- true;
+  t.found.erased_used <- true;
   Simple.symbol t.erased.erased_symbol
 
 let string_symbol t contents =
-  match String_map.find_opt contents t.strings with
+  let found = t.found in
+  match String_map.find_opt contents found.strings with
   | Some symbol -> symbol
   | None ->
-    let symbol = Lcnf_names.string_symbol t.compilation_unit t.string_count in
-    t.string_count <- t.string_count + 1;
-    t.strings <- String_map.add contents symbol t.strings;
+    let symbol =
+      Lcnf_names.string_symbol t.compilation_unit found.string_count
+    in
+    found.string_count <- found.string_count + 1;
+    found.strings <- String_map.add contents symbol found.strings;
     symbol
 
-let strings t = String_map.bindings t.strings
+let strings t = String_map.bindings t.found.strings
 
 let record_unsupported t reason =
-  if not (String_set.mem reason t.unsupported_set)
+  let found = t.found in
+  if not (String_set.mem reason found.unsupported_set)
   then (
-    t.unsupported_set <- String_set.add reason t.unsupported_set;
-    t.unsupported <- reason :: t.unsupported)
+    found.unsupported_set <- String_set.add reason found.unsupported_set;
+    found.unsupported <- reason :: found.unsupported)
 
-let unsupported t = List.rev t.unsupported
+let unsupported t = List.rev t.found.unsupported
 
-let record_runtime_use t = t.runtime_used <- true
+let record_runtime_use t = t.found.runtime_used <- true
+
+let runtime_used t = t.found.runtime_used
+
+let erased_used t = t.found.erased_used

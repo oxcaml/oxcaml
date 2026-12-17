@@ -455,8 +455,7 @@ let function_code t ~(recursive_group : string list option)
       let var, param = B.fresh_param "computed" (Ty.kind_of_ty ty) in
       B.let_cont cont [param]
         ~handler:(finish env (Simple.var var))
-        ~body:
-          (code t { env with return_continuation = cont; return_ty = ty } body)
+        ~body:(code t (E.with_return env cont ty) body)
   in
   let body, (recursive : Recursive.t) =
     match recursive_group with
@@ -485,7 +484,7 @@ let erased_code (t : G.t) =
   let decl : L.decl =
     { name = "erased";
       is_root = false;
-      params = [{ var = 0; hint = "argument"; ty = Tobject }];
+      params = [L.synthetic_param ~hint:"argument" Tobject];
       result = Tobject;
       loc = None;
       inline = Default_inline;

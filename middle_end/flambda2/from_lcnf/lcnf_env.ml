@@ -56,6 +56,12 @@ let create ~return_continuation ~return_ty ~exn_handler ~alloc_region
     dbg
   }
 
+let with_return env return_continuation return_ty =
+  { env with return_continuation; return_ty }
+
+let with_declaration env (decl : L.decl) ~dbg =
+  { env with decl_name = Some decl.name; dbg; return_ty = decl.result }
+
 let add_var env (binder : L.binder) simple =
   { env with vars = Int.Map.add binder.var (simple, binder.ty) env.vars }
 

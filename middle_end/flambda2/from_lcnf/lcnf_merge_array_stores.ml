@@ -246,21 +246,10 @@ let run (program : L.t) : L.t =
       Misc.Stdlib.String.Map.empty program.decls
   in
   let access name = Misc.Stdlib.String.Map.find_opt name externs in
-  let merge c =
-    let uses =
-      { counts = Int.Tbl.create 16; stored_into = Int.Tbl.create 16 }
-    in
-    find_uses ~access uses c;
-    merge_code ~access ~uses ~redirected:(Int.Tbl.create 16)
-      ~read:Read_set.empty c
-  in
-  let decls =
-    List.map
-      (fun (decl : L.decl) ->
-        match decl.body with
-        | Code c -> { decl with body = Code (merge c) }
-        | Once c -> { decl with body = Once (merge c) }
-        | Init _ | Import _ | Extern _ | Extern_unsupported _ -> decl)
-      program.decls
-  in
-  { program with decls }
+  L.map_code program ~f:(fun c ->
+      let uses =
+        { counts = Int.Tbl.create 16; stored_into = Int.Tbl.create 16 }
+      in
+      find_uses ~access uses c;
+      merge_code ~access ~uses ~redirected:(Int.Tbl.create 16)
+        ~read:Read_set.empty c)

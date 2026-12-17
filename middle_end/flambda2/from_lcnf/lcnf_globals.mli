@@ -30,7 +30,7 @@
     those it refers to, the constructors of the inductive types, and what the
     translation has come across so far. *)
 
-type global =
+type global = private
   | Function of
       { decl : Lcnf.decl;
         code_id : Code_id.t;
@@ -101,7 +101,7 @@ type global =
 (** What stands for the values that Lean erases (types, proofs): a closure that
     takes one argument and returns itself. Lean code may apply such a value, to
     any number of arguments, and expects it back. *)
-type erased =
+type erased = private
   { erased_code_id : Code_id.t;
     erased_function_slot : Function_slot.t;
     erased_symbol : Symbol.t
@@ -116,16 +116,12 @@ type t = private
     constructors : Lcnf_ctor.t Misc.Stdlib.String.Map.t;
         (** By name of the constructor. *)
     lazy_count : int;  (** The number of [Lazy_constant] globals. *)
-    mutable strings : Symbol.t Misc.Stdlib.String.Map.t;
-        (** The symbols of the string literals, by contents. *)
-    mutable string_count : int;
-    mutable unsupported : string list;  (** Last first, without duplicates. *)
-    mutable unsupported_set : Misc.Stdlib.String.Set.t;
-    mutable runtime_used : bool;
     erased : erased;
-    mutable erased_used : bool
-        (** Whether the unit has to define the closure of [erased]. *)
+    found : found
   }
+
+(** What the translation has come across so far. *)
+and found
 
 val create :
   machine_width:Target_system.Machine_width.t ->
@@ -173,3 +169,8 @@ val unsupported : t -> string list
 
 (** Notes that the unit refers to the [Lean_runtime] module. *)
 val record_runtime_use : t -> unit
+
+val runtime_used : t -> bool
+
+(** Whether the unit has to define the closure of [erased]. *)
+val erased_used : t -> bool

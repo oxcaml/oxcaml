@@ -36,7 +36,7 @@ type callee
 
 type call
 
-type application =
+type application = private
   | Call of call
   | Closure_value of callee
       (** A partial application to no arguments: just the closure. *)

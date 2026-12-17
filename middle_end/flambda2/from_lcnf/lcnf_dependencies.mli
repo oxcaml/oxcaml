@@ -28,7 +28,7 @@
 
 (** The order in which the declarations of a unit are defined. *)
 
-type component =
+type component = private
   { recursive : bool;  (** Whether the declarations depend on themselves. *)
     decls : Lcnf.decl list
   }

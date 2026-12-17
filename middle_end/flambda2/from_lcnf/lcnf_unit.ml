@@ -252,13 +252,7 @@ let run_io_action t env name ~(body : Simple.t -> RE.t) =
 let define_constant t translators (env : E.t)
     ({ decl; symbol; body = constant_body } : constant_definition)
     ~(body : Simple.t -> RE.t) =
-  let env =
-    { env with
-      decl_name = Some decl.name;
-      dbg = B.decl_debuginfo t decl;
-      return_ty = decl.result
-    }
-  in
+  let env = E.with_declaration env decl ~dbg:(B.decl_debuginfo t decl) in
   let store value =
     B.create_static_let t
       [Bound_static.Pattern.block_like symbol]
@@ -274,9 +268,7 @@ let define_constant t translators (env : E.t)
       ~handler:(B.bind_boxed t env decl.result (Simple.var var) ~body:share)
       ~body:
         (L.in_declaration decl.name (fun () ->
-             translators.code
-               { env with return_continuation = cont }
-               constant_code))
+             translators.code (E.with_return env cont decl.result) constant_code))
   in
   match constant_body with
   | Initialise action -> run_io_action t env action ~body:store
@@ -430,7 +422,7 @@ let define_strings t ~body =
 (** The closure that stands for erased values is defined, when it is used, ahead
     of everything else. *)
 let define_erased (t : G.t) ~erased_code ~body =
-  if not t.erased_used
+  if not (G.erased_used t)
   then body
   else
     let { G.erased_code_id; erased_function_slot; erased_symbol } = t.erased in
@@ -531,7 +523,7 @@ let report_problems t (program : L.t) =
 
 let required_globals (t : G.t) =
   let runtime =
-    if t.runtime_used
+    if G.runtime_used t
     then Compilation_unit.Set.singleton Lcnf_runtime.unit
     else Compilation_unit.Set.empty
   in
@@ -560,6 +552,6 @@ let code_slot_offsets (t : G.t) =
       | Missing_extern _ | Missing_declaration | Unsupported_global _ ->
         offsets)
     t.globals
-    (if t.erased_used
+    (if G.erased_used t
      then Code_id.Map.singleton t.erased.erased_code_id Slot_offsets.empty
      else Code_id.Map.empty)

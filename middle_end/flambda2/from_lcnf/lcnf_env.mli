@@ -28,7 +28,7 @@
 
 (** What is in scope at a point of the code being translated. *)
 
-type t =
+type t = private
   { vars : (Simple.t * Lcnf.ty) Numbers.Int.Map.t;
     ctors : Lcnf_ctor.t Numbers.Int.Map.t;
         (** Variables known to hold a block made by a given constructor. *)
@@ -57,6 +57,14 @@ val create :
   decl_name:string option ->
   dbg:Debuginfo.t ->
   t
+
+(** For code that returns to the given continuation, which takes the given type.
+*)
+val with_return : t -> Continuation.t -> Lcnf.ty -> t
+
+(** For the code of the given declaration, at the given location, which returns
+    its type. *)
+val with_declaration : t -> Lcnf.decl -> dbg:Debuginfo.t -> t
 
 val add_var : t -> Lcnf.binder -> Simple.t -> t
 

@@ -37,7 +37,7 @@
     Lean's layout. *)
 
 (** A constructor with its number at run time. *)
-type t =
+type t = private
   { layout : Lcnf.ctor;
     tag : int
   }

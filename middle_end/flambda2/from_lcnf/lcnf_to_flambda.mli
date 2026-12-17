@@ -33,7 +33,7 @@
     {!Lcnf}. With [-lean-stub-missing-externs] it is instead compiled to code
     that fails when it is reached. *)
 
-type result =
+type result = private
   { unit : Flambda_unit.t;
     code_slot_offsets : Slot_offsets.t Code_id.Map.t;
     module_block_size : int;  (** See {!Lcnf_unit.t}. *)

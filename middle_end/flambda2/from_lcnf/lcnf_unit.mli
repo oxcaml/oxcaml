@@ -32,7 +32,7 @@
 
 module RE = Flambda2_simplify.Rebuilt_expr
 
-type t =
+type t = private
   { body : RE.t;  (** Ends by returning the module block. *)
     module_block_size : int;
         (** The module block has one field for each root declaration, in the

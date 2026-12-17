@@ -52,7 +52,7 @@ type arg =
   | Var of var
   | Erased_arg
 
-type binder =
+type binder = private
   { var : var;
     hint : string;
     ty : ty
@@ -64,7 +64,7 @@ type binder =
     The layout of a constructor object: [size] pointer fields, then [usize]
     word-sized scalars, then [ssize] bytes of other scalars, whose byte offsets
     and types are given by [scalars]. *)
-type ctor =
+type ctor = private
   { ctor_name : string;
     cidx : int;
     size : int;
@@ -75,12 +75,12 @@ type ctor =
 
 (** An inductive type whose constructors the code mentions, with all its
     constructors in Lean's order. Code refers to constructors by name. *)
-type inductive =
+type inductive = private
   { type_name : string;
     ctors : ctor list
   }
 
-type lit =
+type lit = private
   | Nat of string
   | Str of string
   | Bytes of string  (** A byte array. *)
@@ -150,7 +150,7 @@ type body =
   | Extern_unsupported of string
 
 (** A source range: lines are counted from 1, columns from 0. *)
-type location =
+type location = private
   { file : string;
     line : int;
     column : int;
@@ -179,7 +179,7 @@ type decl =
     body : body
   }
 
-type t =
+type t = private
   { file : string;  (** The file this was read from. *)
     module_name : string;  (** The Lean module, such as [A.B]. *)
     decls : decl list;
@@ -199,6 +199,14 @@ type t =
 val display_name : string -> string
 
 val ty_is_scalar : ty -> bool
+
+(** A parameter that is not in a file, for a declaration that the translation
+    makes up. *)
+val synthetic_param : hint:string -> ty -> binder
+
+(** [t] with [f] applied to the code of each declaration. [f] must keep it as
+    {!read_file} checks it. *)
+val map_code : t -> f:(code -> code) -> t
 
 (** Raised for input that cannot be compiled. *)
 exception Error of string
