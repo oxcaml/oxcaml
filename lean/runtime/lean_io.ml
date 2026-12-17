@@ -448,12 +448,11 @@ let input_stream ~reads channel =
     is_tty = (fun () -> In_channel.isatty channel)
   }
 
-(* The standard streams belong to the domain, as in Lean they belong to the
-   thread, and to the task of the pool that the domain runs (see [Lean_task]):
-   replacing one does not affect the tasks that other domains run, and it
-   follows a task that goes on in another domain. A stream is kept as a
-   [Lean_share.t] that nothing else ever sees, and is made when it is first
-   asked for. *)
+(* The standard streams belong to the task being run, as in Lean they belong
+   to the thread: replacing one does not affect the tasks that other domains
+   run, and it follows a task that goes on in another domain. They are kept
+   in [Lean_task.streams], which says who may use them, and the default ones
+   are made when they are first asked for. *)
 type stream_key =
   | Stdin
   | Stdout
@@ -1572,9 +1571,12 @@ let lean_io_process_child_kill (_ : stdio_config) child force : unit io =
 let lean_io_process_child_pid (_ : stdio_config) child =
   untag child.process.pid
 
-(* The child that this returns must be all that the caller goes on with: were
-   the call inlined, the caller would take the fields of the child that it
-   gave instead, which holds the handle and so would keep the pipe open. *)
+(* The caller is to keep [rest], the child without its standard input, and
+   drop [child], which holds the handle of that input: once the handle is
+   unreachable the pipe is closed, and the child sees the end of its input.
+   Inlined, this would let the compiler read the other fields from [child]
+   instead of [rest], keeping [child] and the pipe alive. Childinput waits
+   for a child that reads its input to the end. *)
 let[@inline never] lean_io_process_child_take_stdin (_ : stdio_config) child =
   let rest = Sys.opaque_identity { child with child_stdin = Obj.repr () } in
   Ok (child.child_stdin, rest)
