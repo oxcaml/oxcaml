@@ -73,6 +73,14 @@ let usize_to_int i =
     let i = Nativeint.to_int n in
     if i < 0 then max_int else i
 
+(* A clock that is never set, which [Unix] does not have: see
+   [lean_spawn.c]. The number of nanoseconds is unsigned. *)
+external now_nanos : unit -> (int64[@unboxed])
+  = "lean_monotonic_nanos_bytecode" "lean_monotonic_nanos"
+
+(* For differences, which fit. *)
+let nanos () = Int64.to_int (now_nanos ())
+
 (* Errors *)
 
 type error_kind =
@@ -979,13 +987,13 @@ let lean_io_getenv name =
   then None
   else Option.map make_valid_utf_8 (Sys.getenv_opt name)
 
-(* A clock that is never set, which [Unix] does not have: see
-   [lean_spawn.c]. *)
-external now_nanos : unit -> int = "lean_monotonic_nanos" [@@noalloc]
+let lean_io_mono_nanos_now () =
+  Lean_nat.lean_uint64_to_nat (unbox_int64 (now_nanos ()))
 
-let lean_io_mono_nanos_now () = Lean_nat.nat_of_int (now_nanos ())
+let lean_io_mono_ms_now () =
+  Lean_nat.lean_uint64_to_nat
+    (unbox_int64 (Int64.unsigned_div (now_nanos ()) 1_000_000L))
 
-let lean_io_mono_ms_now () = Lean_nat.nat_of_int (now_nanos () / 1_000_000)
 
 let lean_io_get_random_bytes count =
   let count = usize_to_int count in
@@ -1006,9 +1014,9 @@ let lean_io_get_random_bytes count =
 (* [IO.sleep] and [dbgSleep]: at least [ms] milliseconds by the clock of
    [lean_io_mono_ms_now]. *)
 let lean_dbg_sleep ms (f : unit -> 'a) =
-  let until = now_nanos () + (tag ms * 1_000_000) in
+  let until = nanos () + (tag ms * 1_000_000) in
   let rec wait () =
-    let left = until - now_nanos () in
+    let left = until - nanos () in
     if left > 0
     then (
       (try Unix.sleepf (Float.of_int left /. 1e9)
@@ -1019,9 +1027,9 @@ let lean_dbg_sleep ms (f : unit -> 'a) =
   f ()
 
 let lean_io_timeit message (f : unit -> 'a io) =
-  let start = now_nanos () in
+  let start = nanos () in
   let result = f () in
-  let seconds = Float.of_int (now_nanos () - start) /. 1e9 in
+  let seconds = Float.of_int (nanos () - start) /. 1e9 in
   Out_channel.flush Out_channel.stdout;
   let text =
     if seconds < 1.

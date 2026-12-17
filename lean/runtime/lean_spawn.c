@@ -26,10 +26,9 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************/
 
+/* The system calls of Lean's runtime that [Unix] does not have.
 
-/* Starts a child process.
-
-   This is in C because OxCaml's [Unix.fork] refuses to work once a domain
+   The first starts a child process. It is in C because OxCaml's [Unix.fork] refuses to work once a domain
    has been created, as the child could not go on running OxCaml code, and
    Lean's tasks run on domains. [Unix.create_process] cannot change the
    working directory or the session of the child, restore its handling of
@@ -38,6 +37,8 @@
 
 #define _GNU_SOURCE
 #define CAML_NAME_SPACE
+#include <caml/alloc.h>
+#include <caml/fail.h>
 #include <caml/mlvalues.h>
 #include <caml/memory.h>
 #include <caml/signals.h>
@@ -83,23 +84,44 @@ static int report_pipe(int fds[2])
   return pipe2(fds, O_CLOEXEC);
 #else
   if (pipe(fds) < 0) return -1;
-  fcntl(fds[0], F_SETFD, FD_CLOEXEC);
-  fcntl(fds[1], F_SETFD, FD_CLOEXEC);
+  if (fcntl(fds[0], F_SETFD, FD_CLOEXEC) < 0
+      || fcntl(fds[1], F_SETFD, FD_CLOEXEC) < 0) {
+    int error = errno;
+    close(fds[0]);
+    close(fds[1]);
+    errno = error;
+    return -1;
+  }
   return 0;
 #endif
+}
+
+/* Tells the parent why the child could not run the command, and exits. */
+static void report_failure(int report, int error)
+{
+  const char *bytes = (const char *)&error;
+  size_t left = sizeof(error);
+  while (left > 0) {
+    ssize_t n = write(report, bytes, left);
+    if (n < 0 && errno == EINTR) continue;
+    if (n <= 0) break;
+    bytes += n;
+    left -= (size_t)n;
+  }
+  _exit(127);
 }
 
 static void child(const char *cmd, char **argv, char **env, const char *cwd,
                   const int *fds, int new_session, int report)
 {
-  int error;
   int from[3];
-  /* A descriptor below 3 that is not already in its place (the parent may
-     have closed its own standard streams) would be overwritten before it
-     is used. */
+  /* A descriptor below 3 that is not already in its place (the runtime
+     connects closed standard streams to the null device, but a client may
+     close them later) would be overwritten before it is used. */
   if (report < 3) {
-    report = fcntl(report, F_DUPFD_CLOEXEC, 3);
-    if (report < 0) _exit(127);
+    int moved = fcntl(report, F_DUPFD_CLOEXEC, 3);
+    if (moved < 0) report_failure(report, errno);
+    report = moved;
   }
   for (int i = 0; i < 3; i++) {
     from[i] = fds[i];
@@ -116,14 +138,12 @@ static void child(const char *cmd, char **argv, char **env, const char *cwd,
     }
   }
   if (cwd != NULL && chdir(cwd) < 0) goto failed;
-  if (new_session) setsid();
-  signal(SIGPIPE, SIG_DFL);
+  if (new_session && setsid() < 0) goto failed;
+  if (signal(SIGPIPE, SIG_DFL) == SIG_ERR) goto failed;
   if (env != NULL) environ = env;
   execvp(cmd, argv);
 failed:
-  error = errno;
-  if (write(report, &error, sizeof(error)) < 0) _exit(127);
-  _exit(127);
+  report_failure(report, errno);
 }
 
 /* [fds] are the standard input, output and error of the child. Returns the
@@ -159,13 +179,28 @@ CAMLprim value lean_spawn_process(value v_cmd, value v_argv, value v_env,
     if (pid < 0) error = errno;
     close(report[1]);
     if (pid > 0) {
-      ssize_t n;
+      char *bytes = (char *)&error;
+      size_t got = 0;
+      ssize_t n = 0;
       /* No signal handler is run on the way in, so nothing is raised. */
       caml_enter_blocking_section_no_pending();
-      do {
-        n = read(report[0], &error, sizeof(error));
-      } while (n < 0 && errno == EINTR);
-      if (n != (ssize_t)sizeof(error)) error = 0;
+      /* The end of the pipe, with nothing in it, is a successful [exec]. */
+      while (got < sizeof(error)) {
+        n = read(report[0], bytes + got, sizeof(error) - got);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) break;
+        got += (size_t)n;
+      }
+      if (n < 0) {
+        /* Whether the command runs is not known: the child is stopped. */
+        error = errno;
+        kill(pid, SIGKILL);
+      } else if (got > 0 && got < sizeof(error)) {
+        /* The child exits without having said why. */
+        error = EIO;
+      } else if (got == 0) {
+        error = 0;
+      }
       if (error != 0) {
         while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) { }
       }
@@ -187,7 +222,7 @@ CAMLprim value lean_spawn_process_bytecode(value *argv, int argn)
                             argv[5]);
 }
 
-/* The other system calls of Lean's runtime that [Unix] does not have. */
+/* The other system calls. */
 
 /* [flock], as Lean uses it: the lock belongs to the open file, not to the
    process as that of [Unix.lockf] does. [v_operation] is 0 to unlock, 1 for
@@ -256,13 +291,25 @@ CAMLprim value lean_child_exited(value v_pid, value v_block)
   return Val_long(result);
 }
 
-/* Nanoseconds of a clock that is never set, as C++'s [steady_clock] is. */
-CAMLprim value lean_monotonic_nanos(value v_unit)
+/* Nanoseconds of a clock that is never set, as C++'s [steady_clock] is, as
+   an unsigned 64-bit number. */
+CAMLprim int64_t lean_monotonic_nanos(value v_unit)
 {
   struct timespec time;
   (void)v_unit;
-  clock_gettime(CLOCK_MONOTONIC, &time);
-  return Val_long((long)time.tv_sec * 1000000000L + time.tv_nsec);
+  if (clock_gettime(CLOCK_MONOTONIC, &time) < 0) {
+    char message[128];
+    snprintf(message, sizeof(message), "clock_gettime (CLOCK_MONOTONIC): %s",
+             strerror(errno));
+    caml_failwith(message);
+  }
+  return (int64_t)((uint64_t)time.tv_sec * 1000000000u
+                   + (uint64_t)time.tv_nsec);
+}
+
+CAMLprim value lean_monotonic_nanos_bytecode(value v_unit)
+{
+  return caml_copy_int64(lean_monotonic_nanos(v_unit));
 }
 
 /* Whether Lean's runtime prints backtraces here: it does where the C library
