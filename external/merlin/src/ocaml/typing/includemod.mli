@@ -126,6 +126,7 @@ module Error: sig
     | Not_less_than of module_type_diff
     | Incomparable of
         {less_than:module_type_diff; greater_than: module_type_diff}
+    | Large_instantiation of Mtype.large_witness
 
   type compilation_unit_comparison =
     | Implementation_vs_interface
@@ -217,6 +218,10 @@ val check_functor_application :
 
 val check_modtype_equiv:
   loc:Location.t -> Env.t -> Ident.t -> module_type -> module_type -> unit
+
+(** [check_modtype_instantiation env id mty] checks that the abstract module
+    type [id] can be instantiated by [mty], that is, that [mty] is small. *)
+val check_modtype_instantiation: Env.t -> Ident.t -> module_type -> unit
 
 val signatures: Env.t -> mark:bool -> modes:modes ->
   signature -> signature -> module_coercion

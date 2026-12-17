@@ -994,6 +994,20 @@ let module_type_declarations id {Err.got=d1 ; expected=d2} =
     !Oprint.out_sig_item
       (Out_type.tree_of_modtype_declaration ~abbrev:true id d2)
 
+let large_instantiation : Mtype.large_witness -> _ = function
+  | Declares_abstract abstract ->
+      Location.msg
+        "@[An@ abstract@ module@ type@ can@ only@ be@ instantiated@ by@ a@ \
+         small@ module@ type,@ but@ this@ module@ type@ is@ large@ because@ \
+         it@ contains@ the@ abstract@ module@ type@ %a.@]"
+        Style.inline_code (Ident.name abstract)
+  | Unknown path ->
+      Location.msg
+        "@[An@ abstract@ module@ type@ can@ only@ be@ instantiated@ by@ a@ \
+         small@ module@ type,@ but@ this@ module@ type@ may@ be@ large@ \
+         because@ the@ definition@ of@ %a@ is@ not@ available.@]"
+        (Style.as_inline_code Printtyp.Doc.path) path
+
 let interface_mismatch ppf (diff: _ Err.diff) =
   Fmt.fprintf ppf
     "The implementation %a@ does not match the interface %a:@ "
@@ -1232,6 +1246,8 @@ and module_type_decl ~expansion_token ~env ~before ~ctx id diff =
   | Incomparable mts ->
       module_type ~expansion_token ~eqmode:true ~env ~before
         ~ctx:(Context.Modtype id :: ctx) mts.less_than
+  | Large_instantiation abstract ->
+      large_instantiation abstract :: before
   | Illegal_permutation c ->
       begin match diff.got.Types.mtd_type with
       | None -> assert false
@@ -1276,6 +1292,7 @@ let functor_app_diff ~expansion_token env  (patch: _ Diffing.change) =
 
 let module_type_subst ~env id diff =
   match diff.symptom with
+  | Large_instantiation abstract -> [large_instantiation abstract]
   | Not_less_than mts ->
       module_type ~expansion_token:true ~eqmode:true ~before:[] ~env
         ~ctx:[Modtype id] mts
