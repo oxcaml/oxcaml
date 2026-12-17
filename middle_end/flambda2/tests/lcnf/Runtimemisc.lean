@@ -74,12 +74,19 @@ def references : IO (List String) := do
   return [toString same, toString different, toString afterSet, viaTask,
     toString (← strings.ptrEq strings), toString (← strings.ptrEq strings')]
 
-/-- Heartbeats count allocations, so only a bound is printed. -/
+/-- Heartbeats count allocations, so only bounds are printed. The number is a
+`UInt64`: one that does not fit is set modulo `2 ^ 64`. -/
 def heartbeats : IO (List String) := do
   IO.setNumHeartbeats 1000000
   IO.setNumHeartbeats 0
   let reset ← IO.getNumHeartbeats
-  return [toString (decide (reset < 1000000))]
+  IO.setNumHeartbeats (2 ^ 62)
+  let large ← IO.getNumHeartbeats
+  IO.setNumHeartbeats (2 ^ 64 + 5)
+  let reduced ← IO.getNumHeartbeats
+  return [toString (decide (reset < 1000000)),
+    toString (decide (2 ^ 62 ≤ large ∧ large < 2 ^ 62 + 2 ^ 40)),
+    toString (decide (5 ≤ reduced ∧ reduced < 2 ^ 40))]
 
 def platform : List String :=
   [toString System.Platform.isOSX, toString System.Platform.isWindows,

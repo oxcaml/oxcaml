@@ -1118,8 +1118,44 @@ let check_exclusive () =
     (not (to_bool (R.lean_is_exclusive_obj (Sys.opaque_identity (ref 5)))))
     "an object is exclusive"
 
+(* The number of heartbeats is a [UInt64], as in Lean, whatever it is set to:
+   what is read is that number and what has been allocated since, modulo
+   2^64, and so never a negative number, which would index an array below its
+   start. *)
+let check_heartbeats () =
+  let slack = nat 1_000_000 in
+  let le a b = to_bool (R.lean_nat_dec_le a b) in
+  let read_after count =
+    R.lean_io_set_heartbeats count;
+    ignore (Sys.opaque_identity (Array.make 100 0) : int array);
+    R.lean_io_get_num_heartbeats ()
+  in
+  let check_from count ~expected what =
+    let read = read_after count in
+    check
+      (le expected read && le read (R.lean_nat_add expected slack))
+      "heartbeats %s: %s" what
+      (R.lean_nat_big_to_decimal read)
+  in
+  let two_to_64 = two_to 64 in
+  check_from (nat 0) ~expected:(nat 0) "from zero";
+  check_from (nat max_int) ~expected:(nat max_int) "from the largest scalar";
+  check_from (two_to 62) ~expected:(two_to 62) "from 2^62";
+  check_from (two_to 63) ~expected:(two_to 63) "from 2^63";
+  check_from
+    (R.lean_nat_add two_to_64 (nat 5))
+    ~expected:(nat 5) "modulo 2^64";
+  check_from (two_to 200) ~expected:(nat 0) "of a multiple of 2^64";
+  (* The count wraps: what has been allocated is at least the array. *)
+  let wrapped = read_after (R.lean_nat_sub two_to_64 (nat 1)) in
+  check
+    (le (nat 100) wrapped && le wrapped slack)
+    "heartbeats that wrap at 2^64: %s"
+    (R.lean_nat_big_to_decimal wrapped)
+
 let () =
   check_exclusive ();
+  check_heartbeats ();
   check_scaleb ();
   check_order ();
   check_budgets ();

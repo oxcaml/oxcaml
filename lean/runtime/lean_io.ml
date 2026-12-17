@@ -841,6 +841,8 @@ type metadata =
     file_type : int#
   }
 
+external box_int64 : int64_u -> int64 = "%box_int64"
+
 external unbox_int64 : int64 -> int64_u = "%unbox_int64"
 
 (* Times are rounded to what a [float] holds, about a tenth of a
@@ -969,18 +971,21 @@ let lean_io_initializing () = untag (Bool.to_int (Atomic.get initializing))
 
 (* Heartbeats count allocations in Lean, in each thread. Here they count the
    words that the domain has allocated in its minor heap: the number is the
-   one last set, by any task, plus what the domain has allocated since. *)
-let heartbeats = Atomic.make (0, 0.)
+   one last set, by any task, plus what the domain has allocated since. As in
+   Lean it is a [UInt64]: a number that is set is taken modulo 2^64, and the
+   count wraps there. Kept in an [int] it could overflow into a negative
+   number, which is not a [Nat]: the runtime relies on a [Nat] that is an
+   immediate value being at least zero, to index arrays among other things. *)
+let heartbeats = Atomic.make (0L, 0.)
 
 let lean_io_get_num_heartbeats () =
   let count, words = Atomic.get heartbeats in
   let allocated = Float.to_int (Gc.minor_words () -. words) in
-  Lean_nat.nat_of_int (count + Int.max 0 allocated)
+  let count = Int64.add count (Int64.of_int (Int.max 0 allocated)) in
+  Lean_nat.lean_uint64_to_nat (unbox_int64 count)
 
 let lean_io_set_heartbeats (count : Lean_nat.nat) =
-  let count =
-    if Lean_nat.is_small count then Lean_nat.small_nat_to_int count else max_int
-  in
+  let count = box_int64 (Lean_nat.lean_uint64_of_nat count) in
   Atomic.set heartbeats (count, Gc.minor_words ())
 
 let lean_io_process_get_current_dir () = lean_io_current_dir ()
