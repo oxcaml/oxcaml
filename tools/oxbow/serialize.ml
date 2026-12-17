@@ -759,13 +759,29 @@ let focus f ({ precondition; item } : 'a Model.Focus.t) : Json.t =
   Json.Object [ "precondition", option string precondition; "item", f item ]
 
 let foci ({ preconditions; obligations } : Model.Focus.collected) : Json.t =
-  let table f items =
-    Misc.Stdlib.String.Tbl.fold
-      (fun name item acc -> (name, focus f item) :: acc)
-      items
-      []
+  (* Toposort so preconditions can be naively printed in order: *)
+  let module Tbl = Misc.Stdlib.String.Tbl in
+  let obligations =
+    Tbl.to_seq obligations
+    |> List.of_seq
     |> List.sort (fun (a, _) (b, _) -> String.compare a b)
-    |> fun obj -> Json.Object obj
+  in
+  let seen = Tbl.create (Tbl.length preconditions) in
+  let rec chain acc = function
+    | None -> acc
+    | Some name when Tbl.mem seen name -> acc
+    | Some name ->
+      let node = Tbl.find preconditions name in
+      Tbl.add seen name ();
+      chain ((name, node) :: acc) node.precondition
+  in
+  let preconditions =
+    List.concat_map
+      (fun (_, node) -> chain [] node.Model.Focus.precondition)
+      obligations
+  in
+  let table f entries =
+    Json.Object (List.map (fun (name, node) -> name, focus f node) entries)
   in
   Json.Object
     [ "obligations", table obligation obligations

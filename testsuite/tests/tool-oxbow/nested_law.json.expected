@@ -5,7 +5,10 @@
       "item": {
         "equal": {
           "syntacticType": {
-            "constr": {"constructor": {"predef": "bool"}, "args": []}
+            "constr": {
+              "constructor": {"name": "bool", "uniqueName": "bool"},
+              "args": []
+            }
           },
           "lhs": {
             "apply": {
@@ -24,27 +27,33 @@
     }
   },
   "preconditionsByName": {
+    "x": {
+      "precondition": null,
+      "item": {
+        "bind": {
+          "ident": {"name": "x", "uniqueName": "x_7"},
+          "syntacticType": {
+            "constr": {
+              "constructor": {"name": "int", "uniqueName": "int"},
+              "args": []
+            }
+          },
+          "definition": "arbitrary"
+        }
+      }
+    },
     "b": {
       "precondition": "x",
       "item": {
         "bind": {
           "ident": {"name": "b", "uniqueName": "b_8"},
           "syntacticType": {
-            "constr": {"constructor": {"predef": "bool"}, "args": []}
+            "constr": {
+              "constructor": {"name": "bool", "uniqueName": "bool"},
+              "args": []
+            }
           },
           "definition": "arbitrary"
-        }
-      }
-    },
-    "b_eq_imm_1": {
-      "precondition": "physically_equal_of_x_of_imm_42_didn't_match_imm_0",
-      "item": {
-        "equal": {
-          "syntacticType": {
-            "constr": {"constructor": {"predef": "bool"}, "args": []}
-          },
-          "lhs": {"inContext": {"name": "b", "uniqueName": "b_8"}},
-          "rhs": {"val": {"immediate": {"bitsAboveLsb": 1}}}
         }
       }
     },
@@ -67,15 +76,18 @@
         }
       }
     },
-    "x": {
-      "precondition": null,
+    "b_eq_imm_1": {
+      "precondition": "physically_equal_of_x_of_imm_42_didn't_match_imm_0",
       "item": {
-        "bind": {
-          "ident": {"name": "x", "uniqueName": "x_7"},
+        "equal": {
           "syntacticType": {
-            "constr": {"constructor": {"predef": "int"}, "args": []}
+            "constr": {
+              "constructor": {"name": "bool", "uniqueName": "bool"},
+              "args": []
+            }
           },
-          "definition": "arbitrary"
+          "lhs": {"inContext": {"name": "b", "uniqueName": "b_8"}},
+          "rhs": {"val": {"immediate": {"bitsAboveLsb": 1}}}
         }
       }
     }
