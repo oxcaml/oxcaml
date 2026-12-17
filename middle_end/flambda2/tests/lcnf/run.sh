@@ -35,11 +35,13 @@
 # NAME.stdin in this directory if there is one (and from /dev/null
 # otherwise), gets the arguments listed in NAME.args, one per line, if
 # there is such a file, and runs in WORK_DIR, so it may use relative paths
-# there. If there is a file NAME.stderr.expected, the standard error of
-# the program compiled by OxCaml must be what it holds (that of Lean,
-# which interprets the program, can differ). A program that runs out of
-# time, that a signal ends or that cannot be started fails, under Lean as
-# here. A test may import other modules of this directory.
+# there. Its standard error must be that of Lean, or what the file
+# NAME.stderr.expected holds if there is one (for a test whose standard
+# error is not the same when Lean interprets the program as when Lean
+# compiles it), both changed as normalise_stderr (in common.sh) says. A
+# program that runs out of time, that a signal ends or that cannot be
+# started fails, under Lean as here. A test may import other modules of
+# this directory.
 #
 # Usage: run.sh WORK_DIR [TEST...]
 # (TEST is a module name such as Data, defaulting to all of them)
@@ -183,12 +185,21 @@ END
       "$work/$test.diff"
     return 1
   fi
-  if [ -f "$here/$test.stderr.expected" ] \
-      && ! diff "$here/$test.stderr.expected" "$test.stderr" \
-        > "$test.stderr.diff"
+  # What run_stress.sh compares with too.
+  if [ -f "$here/$test.stderr.expected" ]; then
+    normalise_stderr "$test" "$here/$test.stderr.expected" \
+      > "$test.stderr.wanted"
+  else
+    normalise_stderr "$test" "$test.lean.stderr" > "$test.stderr.wanted"
+  fi
+  normalise_stderr "$test" "$test.stderr" > "$test.stderr.normalised"
+  if ! diff "$test.stderr.wanted" "$test.stderr.normalised" \
+      > "$test.stderr.diff"
   then
     echo "  $test (run): standard error differs from" \
-      "$test.stderr.expected; see $work/$test.stderr.diff"
+      "$(if [ -f "$here/$test.stderr.expected" ]; then
+           echo "$test.stderr.expected"; else echo "Lean's"; fi);" \
+      "see $work/$test.stderr.diff"
     return 1
   fi
 }

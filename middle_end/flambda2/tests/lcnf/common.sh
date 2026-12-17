@@ -115,3 +115,23 @@ test_modules() {
   fi
   echo "$modules" | sed 's/\.lean$//'
 }
+
+# normalise_stderr TEST FILE
+# What the standard error FILE of the program of the test TEST must be:
+# without the backtraces that Lean's and OxCaml's runtimes print (the lines
+# "backtrace:" and the frames of either), and changed by the rule for TEST
+# in stderr.normalise, if there is one.
+normalise_stderr() {
+  local here rule
+  here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  rule=$(awk -v name="$1" \
+    '$1 == name { $1 = ""; sub(/^ */, ""); print; exit }' \
+    "$here/stderr.normalise")
+  perl -n -e '
+    next if /^backtrace:$/
+      || /^(?:Called from|Raised at|Re-raised at) /
+      || /^Raised by primitive operation at /
+      || /\(.*\) \[0x[0-9a-f]+\]$/;
+    '"$rule"';
+    print;' "$2"
+}

@@ -31,8 +31,8 @@
 # runtime that make collections far more frequent than usual, and checks
 # that each run prints what Lean printed and exits with the status that
 # Lean exited with. A run that a signal ends, or that runs out of time,
-# fails whatever it printed. If there is a file NAME.stderr.expected, the
-# standard error of each run must be what it holds.
+# fails whatever it printed. The standard error of each run must be what
+# run.sh requires.
 #
 # Usage: run_stress.sh WORK_DIR [TEST...]
 # (WORK_DIR is that of run.sh: each program is built and checked by run.sh
@@ -129,12 +129,13 @@ run_test() {
           "differs from Lean's; see $work/$test.stress.diff"
         return 1
       fi
-      if [ -f "$here/$test.stderr.expected" ] \
-          && ! diff "$here/$test.stderr.expected" "$test.stress.err" \
-            > "$test.stress.diff"
+      normalise_stderr "$test" "$test.stress.err" \
+        > "$test.stress.err.normalised"
+      if ! diff "$test.stderr.wanted" "$test.stress.err.normalised" \
+          > "$test.stress.diff"
       then
         echo "  $test run $run, OCAMLRUNPARAM=$setting: standard error" \
-          "differs from $test.stderr.expected; see $work/$test.stress.diff"
+          "differs from what run.sh expects; see $work/$test.stress.diff"
         return 1
       fi
     done
