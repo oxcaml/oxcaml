@@ -193,6 +193,8 @@ structure Shared where
   a name that more than one declaration is exported under. Computed when
   first needed. -/
   exported : Option (Std.HashMap String (Option Name)) := none
+  /-- See [onceBases]. Computed when first needed. -/
+  onceBases : Option NameSet := none
 
 abbrev ExportM := StateRefT Shared CoreM
 
@@ -793,6 +795,42 @@ def isBoxedConstantName (n : Name) : Bool :=
   | .str _ s => s.startsWith "_boxed_const_"
   | _ => false
 
+/-- [n.stem], or failing that the first of [n.stem_1], [n.stem_2] and so on,
+that is not [taken]: a name for what the exporter makes for the declaration
+[n], which nothing else has. As for the names that the compiler derives, the
+new component comes before the macro scopes of a hygienic name. -/
+def freshUnder (taken : Name → Bool) (n : Name) (stem : String) : Name :=
+  Id.run do
+    let mut name := n ++ Name.mkSimple stem
+    let mut i := 0
+    while taken name do
+      i := i + 1
+      name := n ++ Name.mkSimple s!"{stem}_{i}"
+    return name
+
+/-- The names that the declarations loaded are under, of those that end as the
+name does under which the closed terms of a declaration are made (see
+[lower]): [_once], or [_once_] and something. A program may declare
+[f._once._closed_0] itself; the closed terms of [f] are then made under
+another name. -/
+def onceBases : ExportM NameSet := do
+  if let some bases := (← get).onceBases then return bases
+  let rec add (n : Name) (bases : NameSet) : NameSet :=
+    match n with
+    | .str p s =>
+      let bases := add p bases
+      if s == "_once" || s.startsWith "_once_" then bases.insert n else bases
+    | .num p _ => add p bases
+    | .anonymous => bases
+  let bases := (← getEnv).constants.fold (fun bases n _ => add n bases) {}
+  modify fun s => { s with onceBases := some bases }
+  return bases
+
+/-- The constant that stands for the result of an [initialize] action: named
+after the action, as nothing that is declared is. -/
+def runName (env : Environment) (action : Name) : Name :=
+  freshUnder env.contains action "_run"
+
 /-- Lowers one mono declaration; may yield auxiliary declarations too. Also
 returns the names of those among the declarations returned that are constants
 without effects, only computed if they are used: the closed terms that Lean's
@@ -801,10 +839,13 @@ that its [explicitBoxing] pass put in boxes. They are known by the pass that
 made them and not by their names, which a declaration of the program can
 have too.
 
-The closed terms of [d] are named [d._once._closed_N]: Lean stored its own
-closed terms with the code of the mono phase, as [d._closed_N], and what is
-stored for such a name need not be the term that gets that number here. -/
-def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
+The closed terms of [d] are named [base._closed_N], where [base] is
+[d._once] unless something is declared under that name (see [onceBases]):
+Lean stored its own closed terms with the code of the mono phase, as
+[d._closed_N], and what is stored for such a name need not be the term that
+gets that number here. -/
+def lower (d : Decl .pure) (base : Name) :
+    M (Array (Decl .impure) × NameSet) := do
   let extract : CompilerM (Array (Decl .pure) × Decl .pure) := do
     -- The declaration was loaded with the variable identifiers it was compiled
     -- with, which the ones made by the passes below could clash with.
@@ -817,7 +858,7 @@ def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
     -- Lean leaves in place the calls of functions defined together with [d],
     -- of which only [d] is known here. A call of another one is moved out,
     -- which changes nothing but when it is computed.
-    let context := { baseName := d.name ++ `_once, sccDecls := #[d] }
+    let context := { baseName := base, sccDecls := #[d] }
     let (d, state) ← (ExtractClosed.visitDecl d).run context |>.run {}
     -- As [Decl.extractClosed] does.
     let d ← if state.decls.isEmpty then pure d else d.elimDeadVars
@@ -952,6 +993,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let mut inductives : NameSet := {}
   let mut knownConsts : NameMap Known := {}
   let mut imported : Option (Std.HashSet Nat) := none
+  let onceBases ← onceBases
   while !todo.isEmpty do
     let n := todo.back!
     todo := todo.pop
@@ -969,7 +1011,10 @@ def exportModule (modName : Name) (out : System.FilePath) :
     done := done.insert n
     match ← getMonoDecl? n with
     | some d =>
-      let ((ds, once), state) ← (lower d).run { inductives, knownConsts }
+      let base :=
+        freshUnder (onceBases.contains ·.eraseMacroScopes) d.name "_once"
+      let ((ds, once), state) ←
+        (lower d base).run { inductives, knownConsts }
       let mut state := state
       for d' in ds do
         let mut target := none
@@ -999,10 +1044,10 @@ def exportModule (modName : Name) (out : System.FilePath) :
     | none => h.putStrLn s!"(missing {qname n})"
   -- An action is presented as a constant holding its (unit) result.
   for n in actions do
-    h.putStrLn s!"(decl {qname (n ++ `_run)} dep () \"tobj\" {← declLoc n} \
-      default\n(init {qname n}))"
+    h.putStrLn s!"(decl {qname (runName env n)} dep () \"tobj\" \
+      {← declLoc n} default\n(init {qname n}))"
   let order := initialisers.map fun (n, isAction) =>
-    qname (if isAction then n ++ `_run else n)
+    qname (if isAction then runName env n else n)
   for typeName in inductives.toArray.qsort Name.lt do
     h.putStr (← inductiveDecl typeName)
   h.putStrLn s!"(init-order {" ".intercalate order.toList})"

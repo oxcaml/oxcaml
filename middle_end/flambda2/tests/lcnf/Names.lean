@@ -91,6 +91,15 @@ def Derived._boxed_const_2 : UInt64 := 60
 def Derived.boxes (x : UInt64) : Option UInt64 :=
   if x == 0 then some 123456789012 else some Derived._boxed_const_2
 
+/-! A declaration named as the exporter names the closed terms that it moves
+out of another, here the text that [Derived.greet] appends. -/
+
+@[noinline]
+def Derived.greet (name : String) : String := name ++ ", hello"
+
+@[noinline]
+def Derived.greet._once._closed_0 : String := "mine"
+
 def results : List String :=
   [toString Dotted.x, toString «Dotted.x», toString Dotted.«x.y».z,
    toString Dotted.x.«y.z», toString Dotted.«x.y.z»,
@@ -102,4 +111,5 @@ def results : List String :=
    toString (Derived._boxed 1), toString (Derived._boxed_const_1 1),
    toString ((List.range 2).map Derived._boxed),
    toString ([5].map Derived.scalar._boxed),
-   toString (Derived.boxes 0), toString (Derived.boxes 1)]
+   toString (Derived.boxes 0), toString (Derived.boxes 1),
+   Derived.greet "you", Derived.greet._once._closed_0]
