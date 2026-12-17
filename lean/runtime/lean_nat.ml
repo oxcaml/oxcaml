@@ -706,8 +706,11 @@ let lean_string_slice_to_nat (slice : Obj.t) : Obj.t =
 
 let lean_system_platform_nbits () : nat = of_small 64
 
+(* Lean's tag is an [unsigned], of 32 bits, that of an immediate included. *)
 let lean_obj_tag_nat (x : Obj.t) : nat =
-  if Obj.is_int x then x else of_small (Obj.tag x)
+  if Obj.is_int x
+  then of_small (small x land 0xffff_ffff)
+  else of_small (Obj.tag x)
 
 (* Integers *)
 

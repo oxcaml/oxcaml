@@ -37,6 +37,13 @@ def sign (i : Int) : Int := match i with
   | .ofNat _ => 1
   | .negSucc _ => -1
 
+/-- The tag of the object that represents `x`. That of an immediate is the
+immediate itself, as a number of 32 bits. -/
+@[noinline] unsafe def intTagImpl (x : Int) : Nat := getObjTagNat x
+@[implemented_by intTagImpl] opaque intTag (x : Int) : Nat
+@[noinline] unsafe def natTagImpl (x : Nat) : Nat := getObjTagNat x
+@[implemented_by natTagImpl] opaque natTag (x : Nat) : Nat
+
 def results : List String :=
   [ toString i1, toString (i1 + i2), toString (i1 - i2), toString (i1 * i2),
     toString (i1 * i1), toString (-i1), toString (-minI), toString (-(-minI)),
@@ -75,4 +82,7 @@ def results : List String :=
     toString (Int.lcm (-12) 18),
     toString ((-3 : Int) ^ 41), toString (Int.toNat? (-3)).isNone,
     toString ((Int.toNat? 3).getD 0), toString (Int.emod (-2 ^ 100) 7),
-    toString (Int.ediv (-2 ^ 100) (-7)) ]
+    toString (Int.ediv (-2 ^ 100) (-7)),
+    toString (intTag (-1)), toString (intTag (-1)).toUInt64,
+    toString (intTag (-5)), toString (intTag 7), toString (natTag (2 ^ 40 + 3)),
+    toString (natTag (2 ^ 62 - 1)) ]
