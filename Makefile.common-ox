@@ -180,38 +180,54 @@ runtest-sancov: compiler
 # toolchain named in lean/tools/lean-toolchain (LEAN is its
 # executable) and, to run the compile tests and the benchmark programs of
 # Lean's repository as well, a checkout of it at that version (LEAN_SOURCES).
+#
+# The tests run in a sub-directory of LEAN_TESTS_DIR named after a checksum
+# of the installed compiler, runtime and exporter and of Lean's version, so
+# that what is compiled from Lean's libraries is kept between runs but not
+# reused once any of them has changed. Older sub-directories are left for
+# you to remove.
 LEAN ?= lean
 LEAN_SOURCES ?=
 LEAN_TESTS_DIR ?= _lean_tests
 lean_tests = middle_end/flambda2/tests/lcnf
+lean_tests_work = $(LEAN_TESTS_DIR)/$(shell \
+  { cat _install/bin/ocamlopt.opt _install/lib/ocaml/lean_runtime/* \
+      _install/lib/ocaml/lean_export/*; '$(LEAN)' --version; } \
+  | cksum | cut -d ' ' -f 1)
 runtest-lean: _install
-	mkdir -p '$(LEAN_TESTS_DIR)'
-	cp $(lean_tests)/runtime_checks.ml '$(LEAN_TESTS_DIR)'
-	cd '$(LEAN_TESTS_DIR)' && \
+	mkdir -p '$(lean_tests_work)'
+	cp $(lean_tests)/runtime_checks.ml '$(lean_tests_work)'
+	cd '$(lean_tests_work)' && \
 	  '$(CURDIR)/_install/bin/ocamlopt' -I +unix -I +lean_runtime unix.cmxa \
 	    lean_runtime.cmxa runtime_checks.ml -o runtime_checks.exe && \
 	  ./runtime_checks.exe
 	LEAN='$(LEAN)' \
 	  OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
-	  bash $(lean_tests)/run.sh '$(LEAN_TESTS_DIR)'
+	  bash $(lean_tests)/run.sh '$(lean_tests_work)'
 	LEAN='$(LEAN)' \
 	  OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
-	  bash $(lean_tests)/run_stress.sh '$(LEAN_TESTS_DIR)'
+	  bash $(lean_tests)/run_stress.sh '$(lean_tests_work)'
 	LEAN='$(LEAN)' \
 	  OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
-	  bash $(lean_tests)/run_driver_checks.sh '$(LEAN_TESTS_DIR)'
+	  bash $(lean_tests)/run_driver_checks.sh '$(lean_tests_work)'
+	LEAN='$(LEAN)' \
+	  OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
+	  bash $(lean_tests)/demo/run.sh '$(lean_tests_work)'
+	LEAN='$(LEAN)' \
+	  OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
+	  bash $(lean_tests)/mandelbrot/run.sh '$(lean_tests_work)' 120 80
 	if [ -n '$(LEAN_SOURCES)' ]; then \
 	  LEAN='$(LEAN)' \
 	    OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
 	    bash $(lean_tests)/run_benchmarks.sh '$(LEAN_SOURCES)' \
-	      '$(LEAN_TESTS_DIR)' && \
+	      '$(lean_tests_work)' && \
 	  LEAN='$(LEAN)' \
 	    OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
 	    bash $(lean_tests)/run_compile_tests.sh '$(LEAN_SOURCES)' \
-	      '$(LEAN_TESTS_DIR)'; \
+	      '$(lean_tests_work)'; \
 	fi
 	OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
-	  bash $(lean_tests)/check_extern_signatures.sh '$(LEAN_TESTS_DIR)'
+	  bash $(lean_tests)/check_extern_signatures.sh '$(lean_tests_work)'
 
 # This Makefile supports old versions that don't have $(file), so we're using
 # environment var trickery to get a multiline string into a file.
