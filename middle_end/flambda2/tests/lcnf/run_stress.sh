@@ -32,8 +32,8 @@
 # that each run prints what Lean printed and exits with the same status.
 #
 # Usage: run_stress.sh WORK_DIR [TEST...]
-# (WORK_DIR is that of run.sh, whose programs and expected output are used;
-# a program that is not there is built by run.sh first. TEST is a module
+# (WORK_DIR is that of run.sh: each program is built and checked by run.sh
+# first, whose program and expected output are then used. TEST is a module
 # name such as Tasks, defaulting to the tests that use tasks, promises,
 # processes, object identities or shared arrays)
 #
@@ -82,24 +82,28 @@ fi
 
 mkdir -p "$work"
 cd "$work"
+work=$PWD
 
 limited() {
   perl -e 'alarm shift; exec @ARGV or exit 127' "$timeout" "$@"
 }
 
 run_test() {
-  local test=$1 input=/dev/null expected=0 status setting run
+  local test=$1 input=/dev/null expected=0 status setting run arg
+  local args=()
   if [ -f "$here/$test.stdin" ]; then input=$here/$test.stdin; fi
-  if [ ! -x "$test.exe" ] || [ ! -f "$test.expected" ]; then
-    if ! bash "$here/run.sh" "$work" "$test" > "$test.stress.build" 2>&1
-    then
-      echo "  $test fails as an ordinary test;" \
-        "see $work/$test.stress.build"
-      return 1
-    fi
+  if [ -f "$here/$test.args" ]; then
+    while IFS= read -r arg; do args+=("$arg"); done < "$here/$test.args"
   fi
-  limited "./$test.exe" < "$input" > "$test.stress.out" \
-    2> "$test.stress.err" || expected=$?
+  # Always built again, so that a program left by an earlier compiler is
+  # not what is run.
+  if ! bash "$here/run.sh" "$work" "$test" > "$test.stress.build" 2>&1
+  then
+    echo "  $test fails as an ordinary test; see $work/$test.stress.build"
+    return 1
+  fi
+  limited "./$test.exe" ${args[@]+"${args[@]}"} < "$input" \
+    > "$test.stress.out" 2> "$test.stress.err" || expected=$?
   if ! cmp -s "$test.expected" "$test.stress.out"; then
     echo "  $test prints something else than Lean with the usual" \
       "settings; see $work/$test.stress.out"
@@ -108,7 +112,8 @@ run_test() {
   for setting in $settings; do
     for run in $(seq "$runs"); do
       status=0
-      OCAMLRUNPARAM=$setting limited "./$test.exe" < "$input" \
+      OCAMLRUNPARAM=$setting limited "./$test.exe" \
+        ${args[@]+"${args[@]}"} < "$input" \
         > "$test.stress.out" 2> "$test.stress.err" || status=$?
       if [ "$status" != "$expected" ]; then
         echo "  $test exits with $status instead of $expected in run" \
