@@ -235,6 +235,27 @@ CAMLprim value lean_rename_if_new(value v_source, value v_target)
   return Val_long(result);
 }
 
+/* Whether the child [v_pid] has exited, waiting for it to if [v_block]. Its
+   exit status is left for [waitpid] to collect: until then, the child stays
+   a zombie, whose identifier is not given to another process. Returns 1 if
+   the child has exited, 0 if not, or the negation of [errno]. */
+CAMLprim value lean_child_exited(value v_pid, value v_block)
+{
+  pid_t pid = Int_val(v_pid);
+  int options = WEXITED | WNOWAIT | (Bool_val(v_block) ? 0 : WNOHANG);
+  siginfo_t info;
+  int result;
+  caml_enter_blocking_section();
+  do {
+    /* With [WNOHANG], [si_pid] stays zero if the child has not exited. */
+    info.si_pid = 0;
+    result = waitid(P_PID, pid, &info, options);
+  } while (result < 0 && errno == EINTR);
+  result = result < 0 ? -errno : info.si_pid != 0;
+  caml_leave_blocking_section();
+  return Val_long(result);
+}
+
 /* Nanoseconds of a clock that is never set, as C++'s [steady_clock] is. */
 CAMLprim value lean_monotonic_nanos(value v_unit)
 {

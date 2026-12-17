@@ -1088,7 +1088,10 @@ type stdio_config =
 
 (* Several tasks may wait for a child. Only one of them can be told by the
    system that it has exited, so the first to wait does that ([reaping]) and
-   the others wait for it, with [lock] held to look at the fields. *)
+   the others wait for it, with [lock] held to look at the fields. The exit
+   status of the child is only ever collected with [lock] held, which
+   [lean_io_process_child_kill] holds too: until it is collected, the
+   identifier of the child is not given to another process. *)
 type process =
   { pid : int;
     group : bool;
@@ -1351,16 +1354,27 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
   | exception Unix.Unix_error (error, _, _) ->
     failed (Error (decode_unix_error error))
 
-(* Waits for the child to exit. It may be waiting for the end of its
-   standard input, whose handle Lean would have closed when it was dropped:
-   while there are pipes to children, this collects now and then, after
-   twice as long each time, to close those that are unreachable. *)
+(* Whether the child has exited, waiting for it to if [block], without
+   collecting its exit status: see [lean_spawn.c]. *)
+external child_exited : int -> bool -> int = "lean_child_exited"
+
+let exited ~block pid =
+  match child_exited pid block with
+  | 0 -> false
+  | 1 -> true
+  | code -> raise (Unix.Unix_error (error_of_errno (-code), "waitid", ""))
+
+(* Waits for the child to exit, without collecting its exit status. It may
+   be waiting for the end of its standard input, whose handle Lean would
+   have closed when it was dropped: while there are pipes to children, this
+   collects now and then, after twice as long each time, to close those that
+   are unreachable. *)
 let wait_for_exit pid =
   let rec poll ~delay ~until_collection ~interval =
-    match waitpid [WNOHANG] pid with
-    | 0, _ ->
+    if not (exited ~block:false pid)
+    then
       if not (has_child_inputs ())
-      then waitpid [] pid
+      then ignore (exited ~block:true pid : bool)
       else if until_collection <= 0.
       then (
         close_unreachable ();
@@ -1372,14 +1386,14 @@ let wait_for_exit pid =
           ~delay:(Float.min 0.02 (1.5 *. delay))
           ~until_collection:(until_collection -. delay)
           ~interval)
-    | result -> result
   in
   if has_child_inputs ()
   then poll ~delay:0.001 ~until_collection:0. ~interval:0.01
-  else waitpid [] pid
+  else ignore (exited ~block:true pid : bool)
 
 (* Called with the lock of [process] held, which is released while this
-   waits for the child itself. *)
+   waits for the child itself, and taken again to collect its exit
+   status. *)
 let rec wait_for_code process =
   match process.exit_code with
   | Some code -> code
@@ -1391,16 +1405,17 @@ let rec wait_for_code process =
     Mutex.unlock process.lock;
     let result =
       match wait_for_exit process.pid with
-      | _, status -> Ok (exit_code status)
+      | () -> Ok ()
       | exception exn -> Error exn
     in
     Mutex.lock process.lock;
     process.reaping <- false;
     Condition.broadcast process.reaped;
     (match result with
-    | Ok code ->
-      process.exit_code <- Some code;
-      code
+    | Ok () -> (
+      match exit_code_now process with
+      | Some code -> code
+      | None -> wait_for_code process)
     | Error exn -> raise exn)
 
 let lean_io_process_child_wait (_ : stdio_config) child : int io =
@@ -1422,9 +1437,8 @@ let lean_io_process_child_try_wait (_ : stdio_config) child : int option io =
 let lean_io_process_child_kill (_ : stdio_config) child force : unit io =
   let process = child.process in
   let signal = if tag force <> 0 then Sys.sigkill else Sys.sigterm in
-  (* With the lock, the exit code is not being recorded meanwhile: once the
-     child has been waited for, its identifier may be that of another
-     process. *)
+  (* With the lock, the exit status is not being collected meanwhile: once it
+     has been, the identifier of the child may be that of another process. *)
   Mutex.protect process.lock (fun () ->
       match process.group, process.exit_code with
       | false, Some _ -> Ok ()
