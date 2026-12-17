@@ -749,9 +749,12 @@ moved out of a declaration when the module was compiled, into a constant
 computed when it is first used. Lean stores these with the code of the mono
 phase, but the code stored for the declaration they come from is from before
 that pass, so nothing refers to them: they are not exported, and [lower] runs
-the pass again. -/
+the pass again.
+
+The compiler adds the suffix of a declaration it derives from a hygienic one,
+such as the action of an [initialize], before the macro scopes of the name. -/
 def isClosedTerm (n : Name) : Bool :=
-  match n with
+  match n.eraseMacroScopes with
   | .str _ s =>
     s.startsWith "_closed_" && (s.drop 8).all Char.isDigit && s.length > 8
   | _ => false

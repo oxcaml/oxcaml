@@ -44,3 +44,20 @@ macro_rules
 
 declare_counter first 1
 declare_counter second 2 declare_counter third 3
+
+/-! A closed term of an initialiser is computed where it is used, like that of
+any other declaration: it is not computed here, where the condition is
+false. -/
+
+unsafe def tickImpl (n : Nat) : Nat :=
+  unsafeBaseIO do
+    let _ ← (IO.println s!"tick {n}").toBaseIO
+    pure (n + 1)
+
+@[implemented_by tickImpl, noinline]
+def tick (n : Nat) : Nat := n + 1
+
+initialize guarded : Nat ← do
+  if (← IO.getEnv "LEAN_TEST_VARIABLE_THAT_IS_NOT_SET").isSome then
+    pure (tick 5)
+  else pure 0
