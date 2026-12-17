@@ -44,13 +44,16 @@
 #
 # The mismatches that are known are listed with a diagnosis in
 # extern_signatures.known_mismatches, beside this script: they are reported
-# apart, and one that is no longer there is reported too. The exit status
-# is 0 if there is nothing else to report.
+# apart, and one that is no longer there is reported too. So that a change
+# of the format of either file cannot make the check vacuous, fewer
+# functions checked than LEAN_EXTERN_SIGNATURES_MIN (default 500; a run of
+# all the tests checks some 675) is reported too. The exit status is 0 if
+# there is nothing else to report.
 #
 # Usage: check_extern_signatures.sh WORK_DIR
 #
 # Environment: OCAMLOPT, as for run.sh; it is used to print the interface
-# of the runtime.
+# of the runtime. LEAN_EXTERN_SIGNATURES_MIN, as above.
 
 set -eu -o pipefail
 
@@ -61,6 +64,7 @@ fi
 work=$1
 here=$(cd "$(dirname "$0")" && pwd)
 ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
+minimum=${LEAN_EXTERN_SIGNATURES_MIN:-500}
 
 cd "$work"
 mkdir -p coverage
@@ -69,11 +73,11 @@ $ocamlopt -i coverage/lean_runtime_interface.ml \
   > coverage/lean_runtime_interface.txt
 
 perl - coverage/lean_runtime_interface.txt \
-  "$here/extern_signatures.known_mismatches" <<'END_OF_PERL'
+  "$here/extern_signatures.known_mismatches" "$minimum" <<'END_OF_PERL'
 use strict;
 use warnings;
 
-my ($interface, $known_mismatches) = @ARGV;
+my ($interface, $known_mismatches, $minimum) = @ARGV;
 
 my %known;
 {
@@ -118,7 +122,7 @@ my (%alias, %runtime);
   open my $in, '<', $interface or die "$interface: $!";
   my $text = <$in>;
   $alias{$1} = $2 while $text =~ /^type (\S+) = ([^\n=]*)$/gm;
-  $runtime{$1} = $2 while $text =~ /^val (\S+) :(.*?)(?=^\S)/gms;
+  $runtime{$1} = $2 while $text =~ /^val (\S+) :(.*?)(?=^\S|\z)/gms;
 }
 
 # How a value of an OxCaml type is represented: one of the unboxed
@@ -178,6 +182,10 @@ for my $c_name (sort keys %known) {
 
 printf "%d signatures of %d functions of the runtime checked\n",
   scalar keys %seen, scalar keys %checked;
+push @problems, sprintf "TOO FEW CHECKED: %d functions, fewer than %d; "
+  . "has the format of the LCNF files or of the interface changed?\n",
+  scalar keys %checked, $minimum
+  if keys %checked < $minimum;
 print for sort @problems;
 exit(@problems ? 1 : 0);
 END_OF_PERL
