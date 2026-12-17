@@ -13,6 +13,7 @@
   lcnf_build
   lcnf_calls
   lcnf_match
+  lcnf_merge_array_stores
   lcnf_dependencies
   lcnf_unit
   lcnf_to_flambda)
