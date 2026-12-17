@@ -26,7 +26,7 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(* An OxCaml client of the Lean module [Demo]. Its interface, [demo.mli], is
+(* An OxCaml client of the Lean module [Demo]. Its interface, _lean/Demo.mli, is
    written by the exporter: Lean's inductive types are OxCaml variants and
    records, and [List] is [list]. *)
 

@@ -237,11 +237,9 @@ inductive Mixed where
 @[noinline] def indices (c : Colour) (v : Verdict) (m : Mixed) : List Nat :=
   [c.ctorIdx, v.ctorIdx, m.ctorIdx]
 
-/-! The constructor index of a value whose type the code no longer gives.
-Lean types as it types anything the field of a structure whose type is one of
-the parameters of the structure, where it makes the match on the structure
-itself, and the result of a function whose type parameters it has dropped
-from the call. -/
+/-! The constructor index of a value whose mono type a polymorphic
+projection or call has reduced to lcAny: the type of the constructor must be
+recovered. -/
 
 /-- A field of a pair, in the copy of [List.filter] that Lean makes for the
 function that reads it. -/

@@ -28,8 +28,8 @@
 
 /-! Floating-point literals of many shapes, by their bits: the compiler
 writes them as constants, which must be the numbers that Lean's library
-computes. Each is also computed when the program runs, from a mantissa and
-an exponent that the compiler does not know. -/
+computes. Some of them, in [scientific], are also computed when the program
+runs, from a mantissa and an exponent that the compiler does not know. -/
 
 def doubles : List Float :=
   [0.0, -0.0, 1.0, -1.0, 0.1, 0.25, 0.5, 65536.0, 1.5e3, -2.5e-3,

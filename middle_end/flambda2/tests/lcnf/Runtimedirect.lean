@@ -37,7 +37,8 @@ def bytes (b : ByteArray) : String := toString b.toList
 
 def floats (a : FloatArray) : String := toString a.data.toList
 
-/-- An update at an index that is checked here, not by the runtime. -/
+/-- An update at an index that is proved in range here, which Lean's runtime
+then does not check (OxCaml's runtime does). -/
 def uset (b : ByteArray) (i : USize) (v : UInt8) : ByteArray :=
   if h : i.toNat < b.size then b.uset i v h else b
 
@@ -57,7 +58,7 @@ def byteUpdates : List String :=
   let wide := uset64 (uset32 (uset16 b 0 0xBEEF) 2 0xDEADBEEF) 1
     0x0102030405060708
   [bytes set, bytes unchecked, bytes b, bytes wide,
-   -- The original is still used: every update above copies.
+   -- The original is still used: no update above may change it.
    bytes (uset64 b 1 0xFFFFFFFFFFFFFFFF), bytes (uset16 b 7 0x0100),
    bytes (uset32 b 5 0x80000001), bytes (uset b 9 1), bytes (uset64 b 2 0),
    bytes (b.shrink 3), bytes (b.shrink 0), bytes (b.shrink 9),
