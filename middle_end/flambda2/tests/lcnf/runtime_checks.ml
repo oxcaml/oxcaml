@@ -141,6 +141,33 @@ let check_scaleb () =
   check (same_float (scaleb 1. (R.int_of_int (-1075))) 0.) "tie to even";
   check (same_float (scaleb (-1.) (R.int_of_int (-1075))) (-0.)) "negative tie"
 
+(* A bound variable whose index the cached data of an expression cannot hold
+   stops the program, as under Lean, whether the index is given or comes from
+   lifting a variable; Lean lifts by any number below 2^63 and leaves the
+   expression as it is for a larger one. *)
+let check_bound_variables () =
+  let panics what f =
+    match f () with
+    | (_ : E.expr) -> fail "%s does not panic" what
+    | exception Failure _ -> ()
+  in
+  let var = E.mk_bvar (nat 0) in
+  let lift ?(start = 0) by = E.lean_expr_lift_loose_bvars var (nat start) by in
+  let largest = (1 lsl 20) - 2 in
+  ignore (E.mk_bvar (nat largest) : E.expr);
+  ignore (lift (nat largest) : E.expr);
+  panics "the bound variable 2^20 - 1" (fun () ->
+      E.mk_bvar (nat (largest + 1)));
+  panics "the bound variable 2^62 - 1" (fun () -> E.mk_bvar (nat max_int));
+  panics "the bound variable 2^62" (fun () -> E.mk_bvar (two_to 62));
+  panics "lifting by 2^20 - 1" (fun () -> lift (nat (largest + 1)));
+  panics "lifting by 2^62 - 1" (fun () -> lift (nat max_int));
+  panics "lifting by 2^62" (fun () -> lift (two_to 62));
+  panics "lifting by 2^63 - 1" (fun () ->
+      lift (R.lean_nat_sub (two_to 63) (nat 1)));
+  check (lift (two_to 63) == var) "lifting by 2^63";
+  check (lift ~start:1 (two_to 62) == var) "lifting no variable by 2^62"
+
 (* Orders on expressions: [lt] and [quickLt] are strict total orders whose
    equivalence is [==] on expressions. *)
 
@@ -1163,6 +1190,7 @@ let () =
   check_scaleb ();
   check_order ();
   check_budgets ();
+  check_bound_variables ();
   check_substrings ();
   check_copy ();
   check_share ();

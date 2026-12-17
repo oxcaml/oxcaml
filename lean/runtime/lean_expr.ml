@@ -453,8 +453,11 @@ let expr_kind e =
   | Mdata _ -> 10
   | Proj _ -> 11
 
+(* The largest loose bound variable range that the cached data can hold. *)
+let max_range = 0xf_ffff
+
 let mk_data ~hash ~range ~depth ~flags =
-  if range > 0xf_ffff
+  if range > max_range
   then internal_panic "too many bound variables"
   else
     Int64.logor
@@ -487,7 +490,9 @@ let lean_expr_mk_app_data f a =
 (* Constructors *)
 
 let mk_bvar (idx : nat) =
-  if not (is_small idx)
+  (* The index is compared before one is added to it, which overflows for the
+     largest small number. *)
+  if not (is_small idx && small_nat_to_int idx < max_range)
   then internal_panic "too many bound variables"
   else
     let hash = low32 (mix_hash 7L (nat_low64 idx)) in
@@ -712,10 +717,21 @@ let lower_loose_bvars e ~start ~by =
         | Let _ | Lit _ | Mdata _ | Proj _ ->
           None)
 
+(* Lean's runtime lifts by a number that it holds unboxed, which is one below
+   this, and leaves the expression as it is for a larger one. *)
+let lean_scalar_bound = lean_nat_shiftl (nat_of_int 1) (nat_of_int 63)
+
 let lean_expr_lift_loose_bvars e (start : nat) (by : nat) =
   if is_small start && is_small by
   then
     lift_loose_bvars e ~start:(small_nat_to_int start) ~by:(small_nat_to_int by)
+  else if
+    is_small start
+    && small_nat_to_int start < loose_bvar_range e
+    && nat_lt by lean_scalar_bound
+  then
+    (* A variable is lifted, by more than any index can be. *)
+    internal_panic "too many bound variables"
   else e
 
 let lean_expr_lower_loose_bvars e (start : nat) (by : nat) =
