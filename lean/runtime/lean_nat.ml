@@ -27,8 +27,8 @@
  ******************************************************************************)
 
 
-(* Natural numbers and integers for the Lean runtime: see [lean_runtime.ml],
-   which includes this module, for the conventions.
+(* Natural numbers and integers for the Lean runtime, which [Lean_runtime]
+   includes: see [lean_runtime.mli] for the conventions.
 
    A [Nat] or an [Int] that fits an OxCaml [int] is that immediate. Any other
    is a [big]: a block holding a sign and a magnitude, which is an array of
@@ -1018,7 +1018,7 @@ let[@inline] lean_int64_to_int_sint x : lean_int = int_of_int64 (box_int64 x)
 let[@inline] lean_isize_to_int x : lean_int =
   int_of_int64 (Int64.of_nativeint (box_nativeint x))
 
-(* For OxCaml code using Lean values, via [Lean] *)
+(* Conversions, for the rest of the runtime and for [Lean_types] *)
 
 let[@inline] nat_of_int (n : int) : nat = of_small n
 

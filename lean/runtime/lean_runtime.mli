@@ -50,9 +50,9 @@
     how values are represented and little about what they are. OxCaml code
     uses [Lean_types] and the interfaces that the exporter generates.
 
-    The signature is the one that the compiler infers for the implementation
-    ([ocamlopt -i]), less what is not such a function, and with every array
-    written as a ['a lean_array] of what it holds. *)
+    Some types here are more precise than those of the implementation, which
+    takes any value: every array is an ['a lean_array] of what it holds, and
+    slices and substrings have abstract types. *)
 
 type nat = Obj.t
 

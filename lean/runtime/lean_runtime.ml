@@ -25,30 +25,14 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(* The Lean runtime, for Lean code compiled by OxCaml.
-
-   Each function here implements the Lean runtime function of the same name
-   (see Lean's [lean.h]), with OxCaml values in place of Lean objects. The
-   compiler finds them by name, so their types must agree with the
-   corresponding [@[extern]] declarations in Lean:
-
-   - boxed Lean values are OxCaml values;
-
-   - [UInt8], [UInt16], [UInt32], [Bool] and [Char] are [int#], and the
-     signed [Int8], [Int16] and [Int32] are held in them as their bit
-     patterns;
-
-   - [UInt64] and [Int64] are [int64_u], [USize] and [ISize] are
-     [nativeint_u], [Float] is [float#] and [Float32] is [float32_u];
-
-   - erased and [Void] parameters are absent; a function left with no
-     parameters takes [unit].
+(* The Lean runtime, for Lean code compiled by OxCaml: [lean_runtime.mli] says
+   how the compiler calls these functions.
 
    Representations: for [Nat] and [Int] see [lean_nat.ml]; a [String] is an
    OxCaml string of UTF-8, for a [ByteArray] and a [FloatArray] see
-   [lean_sarray.ml] and for an [Array] see [lean_array.ml]; a [Thunk] is a
-   lazy value. There is no reference counting, so every update of a string
-   makes a copy. *)
+   [lean_sarray.ml] and for an [Array] see [lean_array.ml]; for a [Thunk] see
+   [lean_thunk.ml]. There is no reference counting, so every update of a
+   string makes a copy. *)
 
 include Lean_nat
 include Lean_io
@@ -1446,7 +1430,9 @@ let lean_substring_takewhile ss p =
 let[@inline] valid_pos s i = to_bool (lean_string_is_valid_pos s i)
 
 (* Lean takes the substring as a slice, which panics unless its positions are
-   valid and in order, and then goes on with the empty slice. *)
+   valid and in order, and then goes on with the empty slice. The message is
+   that of [Option.get!] in the Lean that this runtime goes with, with its
+   position in Lean's sources. *)
 let lean_substring_all ss p =
   let s = slice_string ss in
   let start = slice_start ss and stop = slice_stop ss in
