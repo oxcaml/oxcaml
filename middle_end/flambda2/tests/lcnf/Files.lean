@@ -46,6 +46,27 @@ def attempt (name : String) (x : IO String) : IO Unit := do
   try IO.println s!"{name}: {← x}"
   catch e => IO.println s!"{name}: error {describe e}"
 
+/-- Tasks that read lines from one handle each get whole lines: a line is
+not made of the characters that several of them happened to read. -/
+def sharedLines (file : FilePath) (count : Nat) : IO String := do
+  let lines := (Array.range count).map fun i => s!"line {i} of the file\n"
+  IO.FS.writeFile file (lines.foldl (· ++ ·) "")
+  let h ← IO.FS.Handle.mk file .read
+  let reader : IO (Array String) := do
+    let mut read := #[]
+    repeat
+      let line ← h.getLine
+      if line.isEmpty then break
+      read := read.push line
+    return read
+  let tasks ← (List.range 4).mapM fun _ =>
+    IO.asTask (prio := .dedicated) reader
+  let mut all : Array String := #[]
+  for task in tasks do
+    all := all ++ (← IO.ofExcept task.get)
+  let whole := all.qsort (· < ·) == lines.qsort (· < ·)
+  return s!"{all.size} lines, {if whole then "whole" else "broken"}"
+
 def main : IO Unit := do
   let dir : FilePath := "files_test_dir"
   if ← dir.pathExists then IO.FS.removeDirAll dir
@@ -152,6 +173,7 @@ def main : IO Unit := do
     IO.println s!"shared tryLock {← h.tryLock (exclusive := false)}"
     h.unlock
     IO.println s!"after locks {← h.getLine}"
+  IO.println s!"shared handle: {← sharedLines (dir / "lines.txt") 20000}"
   -- Errors.
   attempt "missing" (IO.FS.readFile (dir / "missing"))
   attempt "directory" (IO.FS.readFile dir)

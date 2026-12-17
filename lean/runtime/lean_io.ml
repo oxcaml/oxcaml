@@ -305,8 +305,12 @@ type stream =
     is_tty : unit -> bool
   }
 
-(* Called before reading from a channel that may block. *)
-let no_wait () = ()
+(* A channel whose descriptor does not block, as that of a pipe from a child
+   process, raises [Sys_blocked_io] when there is nothing to read yet, and has
+   then read nothing. What reads from one is given a function to call then,
+   which returns once there may be something to read, and reads again. *)
+let blocked wait =
+  match wait with Some wait -> wait () | None -> raise Sys_blocked_io
 
 (* Text that comes from outside is made valid UTF-8 as Lean's
    [lean_mk_string_from_bytes] makes it: each invalid sequence, which is a
@@ -339,8 +343,7 @@ let text bytes =
     Buffer.contents buffer
 
 (* A line with its terminator, or what is left at the end of the input. *)
-let input_line_raw ?(wait = no_wait) channel =
-  wait ();
+let input_line_raw ?wait channel =
   let buffer = Buffer.create 80 in
   let rec loop () =
     match In_channel.input_char channel with
@@ -348,6 +351,9 @@ let input_line_raw ?(wait = no_wait) channel =
     | Some c ->
       Buffer.add_char buffer c;
       if c <> '\n' then loop ()
+    | exception Sys_blocked_io ->
+      blocked wait;
+      loop ()
   in
   loop ();
   text (Buffer.contents buffer)
@@ -355,7 +361,7 @@ let input_line_raw ?(wait = no_wait) channel =
 (* Like [fread], reads until there are [count] bytes or the input ends. As in
    Lean, a count too big for a byte array is [ENOMEM]. The buffer grows as
    the bytes come. *)
-let read_bytes ?(wait = no_wait) channel count =
+let read_bytes ?wait channel count =
   if count < 0 || count > Sys.max_string_length
   then raise (Unix.Unix_error (ENOMEM, "read", ""));
   let rec loop buffer read =
@@ -367,12 +373,14 @@ let read_bytes ?(wait = no_wait) channel count =
         then buffer
         else Bytes.extend buffer 0 (min (count - read) (Bytes.length buffer))
       in
-      wait ();
       match
         In_channel.input channel buffer read (Bytes.length buffer - read)
       with
       | 0 -> buffer, read
       | n -> loop buffer (read + n)
+      | exception Sys_blocked_io ->
+        blocked wait;
+        loop buffer read
   in
   let buffer, read = loop (Bytes.create (min count 65536)) 0 in
   Lean_sarray.Byte_array.of_buffer
@@ -405,13 +413,17 @@ let output_stream ?(unbuffered = false) channel =
   }
 
 (* As C's line-buffered standard output does, standard output is flushed
-   before reading from standard input, so that prompts appear. *)
+   before reading from standard input, so that prompts appear. One task at a
+   time reads, as C's streams are locked for a whole [getline] or [fread]: a
+   line is not made of the characters that several tasks happened to get. *)
 let input_stream channel =
   let before () = Out_channel.flush Out_channel.stdout in
+  let reads = Mutex.create () in
+  let reading f = protect (fun () -> Mutex.protect reads f) in
   { flush = (fun () -> Ok ());
     read =
       (fun count () ->
-        protect (fun () ->
+        reading (fun () ->
             before ();
             read_bytes channel
               (if Nativeint.compare count 0n < 0
@@ -420,7 +432,7 @@ let input_stream channel =
     write = (fun _ () -> unsupported ());
     get_line =
       (fun () ->
-        protect (fun () ->
+        reading (fun () ->
             before ();
             input_line_raw channel));
     put_str = (fun _ () -> unsupported ());
@@ -509,11 +521,14 @@ let lean_get_set_stderr stream = set stderr_stream default_stderr stream
    pipe is closed by whichever domain next finds ([close_child_inputs]) that
    a collection has cleared a weak pointer to its handle. *)
 
+(* [reads] is held by the task that reads, for a whole line or a whole
+   [read], as C's streams are locked for a whole [getline] or [fread]. *)
 type handle =
   { input : In_channel.t option;
     output : Out_channel.t option;
     mutable reading : bool;
-    pipe : bool
+    pipe : bool;
+    reads : Mutex.t
   }
 
 type child_input =
@@ -556,7 +571,9 @@ let close handle =
   Option.iter Out_channel.close_noerr handle.output
 
 let make_handle ?(pipe = false) ~input ~output () =
-  let handle = { input; output; reading = true; pipe } in
+  let handle =
+    { input; output; reading = true; pipe; reads = Mutex.create () }
+  in
   (match output with
   | Some channel when pipe ->
     let owner = Weak.create 1 in
@@ -594,16 +611,33 @@ let retry_out_of_files f =
     close_unreachable ();
     f ()
 
-(* Before reading from a child process blocks while a pipe to the input of
-   a child is open, the pipes that are unreachable are closed by collecting
-   them: the child may be waiting for the end of its input. *)
-let wait_for_pipe channel () =
-  if has_child_inputs ()
-  then
-    match Unix.select [Unix.descr_of_in_channel channel] [] [] 0. with
-    | [], _, _ -> close_unreachable ()
-    | _ -> ()
-    | exception Unix.Unix_error _ -> ()
+(* What a read from a child process calls each time there is nothing to
+   read yet (see [blocked]): it waits a while for the child to write or to
+   end, and returns in any case. The child may be waiting for the end of its
+   own input, whose handle Lean would have closed when it was dropped: so if
+   nothing has come and a pipe to the input of a child is open, the pipes
+   that are unreachable are closed by collecting them. That is done at once,
+   and then now and then for as long as the read waits, after twice as long
+   each time, since another task may drop a handle meanwhile. *)
+let wait_for_pipe channel =
+  let descriptor = Unix.descr_of_in_channel channel in
+  let interval = ref 0. in
+  let rec readable () =
+    match Unix.select [descriptor] [] [] !interval with
+    | [], _, _ -> false
+    | _ :: _, _, _ -> true
+    | exception Unix.Unix_error (EINTR, _, _) -> readable ()
+    | exception Unix.Unix_error _ ->
+      (* The descriptor cannot be waited for: it is read again after a
+         while. *)
+      Unix.sleepf !interval;
+      false
+  in
+  fun () ->
+    if not (readable ())
+    then (
+      if has_child_inputs () then close_unreachable ();
+      interval := Float.max 0.01 (2. *. !interval))
 
 let bad_file_descriptor () : _ io =
   Error (Invalid_argument (None, "bad file descriptor", untag 9))
@@ -657,14 +691,17 @@ let input_of handle f : _ io =
   | Some input ->
     using handle (fun () ->
         protect (fun () ->
-            (match handle.output with
-            | Some output when not handle.reading ->
-              Out_channel.flush output;
-              resync_input input (Out_channel.pos output)
-            | _ -> ());
-            handle.reading <- true;
-            let wait = if handle.pipe then wait_for_pipe input else no_wait in
-            f ~wait input))
+            Mutex.protect handle.reads (fun () ->
+                (match handle.output with
+                | Some output when not handle.reading ->
+                  Out_channel.flush output;
+                  resync_input input (Out_channel.pos output)
+                | _ -> ());
+                handle.reading <- true;
+                let wait =
+                  if handle.pipe then Some (wait_for_pipe input) else None
+                in
+                f ?wait input)))
 
 let output_of handle f : _ io =
   match handle.output with
@@ -696,11 +733,11 @@ let descriptor ~output handle =
   | None, None -> raise (Unix.Unix_error (Unix.EBADF, "", ""))
 
 let lean_io_prim_handle_read handle count =
-  input_of handle (fun ~wait input ->
-      read_bytes ~wait input (usize_to_int count))
+  input_of handle (fun ?wait input ->
+      read_bytes ?wait input (usize_to_int count))
 
 let lean_io_prim_handle_get_line handle =
-  input_of handle (fun ~wait input -> input_line_raw ~wait input)
+  input_of handle (fun ?wait input -> input_line_raw ?wait input)
 
 let lean_io_prim_handle_write handle bytes =
   output_of handle (fun output -> output_byte_array output bytes)
@@ -1110,7 +1147,10 @@ let nul_error s =
 let close_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
 
 (* The parent's end of a pipe to or from stream [i] of a child, as a handle;
-   [()] if the stream is not piped. *)
+   [()] if the stream is not piped. Reading from a child does not block in
+   the channel, where nothing could be done for a child that waits for the
+   end of its own input: see [wait_for_pipe]. Only this process has the end
+   that it reads from, so the child is not affected. *)
 let parent_stream i = function
   | None -> Obj.repr ()
   | Some fd when i = 0 ->
@@ -1119,6 +1159,7 @@ let parent_stream i = function
          ~output:(Some (Unix.out_channel_of_descr fd))
          ())
   | Some fd ->
+    Unix.set_nonblock fd;
     Obj.repr
       (make_handle ~pipe:true
          ~input:(Some (Unix.in_channel_of_descr fd))

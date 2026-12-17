@@ -37,6 +37,19 @@ def feed (child : IO.Process.Child { stdin := .piped, stdout := .null })
   stdin.flush
   return child
 
+/-- A child that has written the start of a line and then waits for the end
+of its input, whose handle has been dropped, before it writes the rest: the
+read that already has the start is the one that has to let the child see the
+end. -/
+def partialLine : IO String := do
+  let child ← IO.Process.spawn {
+    cmd := "sh", args := #["-c", "printf x; cat > /dev/null; echo y"],
+    stdin := .piped, stdout := .piped }
+  let (_, child) ← child.takeStdin
+  -- Until the start of the line has been written.
+  IO.sleep 300
+  child.stdout.getLine
+
 def main : IO Unit := do
   let child ←
     IO.Process.spawn { cmd := "cat", stdin := .piped, stdout := .null }
@@ -57,3 +70,4 @@ def main : IO Unit := do
   stdin.putStr "hello\n"
   stdin.flush
   IO.println s!"waiting: {(← IO.wait waiting).toOption}"
+  IO.println s!"partial line: {repr (← partialLine)}"
