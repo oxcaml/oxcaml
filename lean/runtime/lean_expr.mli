@@ -30,8 +30,9 @@
 
 (** The types below are Lean's, constructor for constructor and field for
     field. The [data] and [hash] fields are Lean's computed fields, on which the
-    functions below rely: names, levels and terms are private, and OxCaml code
-    makes them with the functions that compute those fields. *)
+    functions below rely, so names, levels and terms are private. OxCaml code
+    makes names and terms with the functions below, which compute those fields;
+    only compiled Lean code makes levels. *)
 
 type name = private
   | Anonymous

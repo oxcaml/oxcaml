@@ -556,7 +556,8 @@ let let_data ~nondep ty value body =
     ~depth:(max (max (data_depth ty) (data_depth value)) (data_depth body) + 1)
     ~flags:(data_flags ty lor data_flags value lor data_flags body)
 
-(** The data of a term which has that of [e] but for its hash. *)
+(** The data of a term whose only subterm is [e]: the range and flags of [e],
+    one more than its depth, and [hash]. *)
 let wrapper_data ~hash e =
   let e = expr_data e in
   mk_data ~hash ~range:(data_range e)
