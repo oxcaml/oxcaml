@@ -74,8 +74,9 @@ let fresh_canary () = Obj.repr (Sys.opaque_identity (ref 0))
 
 let compactions () = (Gc.quick_stat ()).compactions
 
-(** The blocks that a table has entries for, by number of entry. Nothing here
-    allocates, except [create]. *)
+(** The blocks that a table has entries for, by number of entry. [alive],
+    [address], [move] and [forget] must not allocate: they bring the index up to
+    date (see [settle]). *)
 module type Keys = sig
   type t
 
