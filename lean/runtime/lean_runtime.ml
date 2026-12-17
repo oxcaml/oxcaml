@@ -1471,13 +1471,13 @@ let[@inline] array_update (a : 'a lean_array) i (v : 'a) : 'a lean_array =
   then Lean_array.set a i (Obj.repr v)
   else out_of_bounds ()
 
-let lean_array_fset (a : 'a lean_array) i (v : 'a) : 'a lean_array =
+let[@inline] lean_array_fset (a : 'a lean_array) i (v : 'a) : 'a lean_array =
   array_update a (index i) v
 
-let lean_array_uset (a : 'a lean_array) i (v : 'a) : 'a lean_array =
+let[@inline] lean_array_uset (a : 'a lean_array) i (v : 'a) : 'a lean_array =
   array_update a (usize_to_int i) v
 
-let lean_array_set (a : 'a lean_array) i (v : 'a) : 'a lean_array =
+let[@inline] lean_array_set (a : 'a lean_array) i (v : 'a) : 'a lean_array =
   let i = index i in
   if i < Lean_array.size a
   then Lean_array.set a i (Obj.repr v)
