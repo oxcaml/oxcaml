@@ -342,10 +342,10 @@ let mk_no_align_loops f =
 let mk_lean_stub_missing_externs f =
   ( "-lean-stub-missing-externs",
     Arg.Unit f,
-    " When compiling Lean code, make a call to an extern that the OxCaml Lean \
-     runtime does not implement, and any construct that is not supported, fail \
-     when it is run, instead of a call to a C function and a compilation error"
-  )
+    " When compiling Lean code, compile a call to an extern that the OxCaml \
+     Lean runtime does not implement, and a construct that the translator does \
+     not support, as code that fails when it is run; by default the first is a \
+     call to a C function of that name and the second an error" )
 
 let mk_no_lean_stub_missing_externs f =
   ( "-no-lean-stub-missing-externs",
@@ -357,14 +357,17 @@ let mk_lean_task_fibers f =
   ( "-lean-task-fibers",
     Arg.Unit f,
     " When linking a program that has Lean code, give fibers a stack as large \
-     as the main one, so that the Lean runtime runs each task in a fiber and a \
-     task that waits does not keep a domain (default)" )
+     as the main one (Xfiber_stack_size in -ocamlrunparam, unless it is \
+     given): the Lean runtime runs tasks in fibers when their stack is as \
+     large as the main one, and a task that waits then does not keep a domain \
+     (default)" )
 
 let mk_no_lean_task_fibers f =
   ( "-no-lean-task-fibers",
     Arg.Unit f,
     " When linking a program that has Lean code, leave the size of fiber \
-     stacks alone: the Lean runtime then runs tasks on the stacks of domains" )
+     stacks as it is set otherwise: the Lean runtime runs tasks on the stacks \
+     of domains unless that size is as large as that of the main stack" )
 
 let mk_lean f =
   ( "-lean",

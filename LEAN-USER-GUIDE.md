@@ -287,11 +287,17 @@ A module that imports `Foo` lists Foo's eight files among its `deps`.
   size, whether or not the old array is used again.
 - **Debugging**: `-g` backtraces name Lean source lines.
 
-Measured on one machine (arm64 macOS), against Lean's own native compiler:
-a ray tracer written in Lean renders its 500x333 test scene in 128s on ten
-tasks, where Lean's build takes 596s, and single-threaded in 15s against 25s
-for a small scene; a red-black tree benchmark is level; array-heavy and
-deeply recursive programs are 2 to 5 times slower, some much more.
+Measured against Lean's own native compiler, on the benchmarks of Lean's
+test suite (`handover/benchmarks` in the history of the branch, December
+2026): from a quarter of Lean's time (bit and iterator benchmarks) to about
+the same (red-black trees and maps) to 2 to 15 times Lean's (formatting,
+IO, hash maps), and 40 to 226 times Lean's where Lean code builds strings
+or converts large numbers to decimal, which is quadratic here; two
+benchmarks of very large numbers failed. A ray tracer
+written in Lean rendered its 500x333 test scene in 128s on ten tasks (arm64
+macOS), where Lean's build took 596s; but Lean's build of that program is
+slowed by a known problem of Lean's reset and reuse of objects, which a
+borrow annotation avoids, and the comparison has not been made with it.
 
 ## Limitations
 
@@ -325,14 +331,36 @@ deeply recursive programs are 2 to 5 times slower, some much more.
   Programs that depend on registrations made by Lean modules they do not
   import (Lean's own parser, for example) do not work.
 - **Interfaces are approximate**: types that OxCaml cannot express are
-  abstract or `Obj.t`, and nothing checks that OxCaml code respects Lean
-  invariants (a `Fin n` is just a number).
+  abstract or `Obj.t`. OxCaml code that uses a Lean module is type-checked
+  against the OxCaml translation of its Lean types, and nothing more: the
+  propositions in Lean types (the bound of a `Fin n`, the property of a
+  subtype `{ x // p x }`, the invariants of a structure) are not checked,
+  and values of abstract types or of `Obj.t` must come from Lean code.
 - **Build integration is basic**: a build system can use `-lean-library`
   (see "Compiling under a build system"), but there is no Dune or Lake
   support that writes the rules, a library is compiled by one process, one
-  unit after another, and a prebuilt Lean library is not shipped. `_lean`
-  must be removed when the Lean toolchain or the compiler changes (the
-  driver says so).
+  unit after another, and a prebuilt Lean library is not shipped.
+- **The Lean directory is a cache for interactive use.** It is not safe for
+  two compilers at once, and an interrupted command can leave it
+  inconsistent: remove it then. It records the version of Lean, the Lean
+  runtime, the exporter and the format of `.cmx` files (which stays the same
+  across versions of the compiler that can read each other's files), and
+  the driver refuses it when one of them changes. It does not record the
+  options that the units of Lean's libraries were compiled with: remove it,
+  or name another with `-lean-dir`, after changing options such as `-O3`,
+  `-g`, `-opaque`, `-for-pack` or `-lean-stub-missing-externs`. Builds that
+  must be exact use `-lean-library`.
+- **Only programs are linked with what Lean code needs.** The driver adds
+  the libraries that Lean code needs, and the entry point that runs a Lean
+  `main`, when it links an executable. With `-a`, `-pack`, `-shared` or
+  `-output-obj`, units made from Lean are taken like other units: a program
+  linked later with such an archive needs `unix.cmxa`, `lean_runtime.cmxa`
+  and the archive `lean_lib.cmxa` of the Lean directory or library given
+  explicitly, and does not run a Lean `main` in it.
+- **Some options do not apply to Lean files**: `-i`, `-stop-after`,
+  `-Oclassic` and targets other than native code are refused. The passes of
+  the backend that Lean files are compiled with (see "Options") are on
+  whatever the command line says.
 - **Native code only.**
 - Lean's internal compiler interfaces are not stable; the exporter is tied
   to one Lean version.

@@ -48,9 +48,25 @@ val compile :
 (** [compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file]
     compiles the Lean source [file] and returns the name of the object file of
     its unit. [interface] and [implementation] compile one generated file;
-    [create_archive objects target] makes a library. With [-lean-library], the
-    units of Lean's libraries come from that library, and the files made for the
-    module go beside its output and nowhere else. *)
+    [create_archive objects target] makes a library.
+
+    With the cache, it writes the [.cmi], [.cmx] and object file of the unit at
+    its output prefix, and in the Lean directory the module's [.olean] and the
+    unit's [.lcnf], [.mli], [.main], [.deps] and [.user] files, the last
+    recording the digests of the [.cmx] and object file. What else it writes
+    there (the units of Lean's libraries, their archive and records) depends on
+    what the directory holds. With [-lean-library], the units of Lean's
+    libraries come from that library, and the module's [.olean] and the unit's
+    [.lcnf], [.mli], [.deps], [.user], [.cmi], [.cmx] and object files go beside
+    its output, and nothing else is written but in a temporary directory.
+
+    Errors that can be found before anything is run (options and modes that do
+    not apply to Lean files, a hand-written interface, an output that is not
+    named after the unit, a file outside [-lean-root]) are reported before
+    anything is written. A compilation that fails later leaves the [.user]
+    record of the unit empty, so that the files of an earlier compilation are
+    not linked. Failures are reported on standard error, and end the compiler
+    with [Compenv.Exit_with_status 2]. *)
 
 val make_library :
   interface:(source_file:string -> output_prefix:string -> unit) ->
@@ -86,6 +102,10 @@ val link_inputs :
 (** The files to link an executable from, given those on the command line. If
     some are units that {!compile} made, the libraries that Lean code needs are
     added unless they are given already: [unix], [lean_runtime] and the archive
-    of the units made from Lean's libraries. If the last one is such a unit and
-    its Lean module defines [main], a generated unit that runs it as the program
-    is compiled, in a temporary directory, and added. *)
+    of the units made from Lean's libraries, before all the others. A unit is
+    found as the linker finds it, and is taken to be made from Lean if there is
+    a record of it ([.user]): it must then be the [.cmx] and object file that
+    the record names, or the link fails. If the last one is such a unit and its
+    Lean module defines [main], a generated unit that runs it as the program is
+    compiled, in a temporary directory, and added. Nothing is written elsewhere.
+*)
