@@ -91,7 +91,6 @@ def heartbeats : IO (List String) := do
 def platform : List String :=
   [toString System.Platform.isOSX, toString System.Platform.isWindows,
    toString System.Platform.isEmscripten, toString System.Platform.numBits,
-   toString (System.Platform.isOSX || !System.Platform.isOSX),
    toString
      (decide (System.Platform.Internal.getHardwareConcurrency () > 0)),
    toString (Lean.Internal.isStage0 ()),

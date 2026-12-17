@@ -40,7 +40,10 @@ def main : IO Unit := do
   IO.println s!"clocks {decide (t0 ≤ (← IO.monoMsNow))} {
     decide (n0 ≤ (← IO.monoNanosNow))}"
   let bytes ← IO.getRandomBytes 16
-  IO.println s!"random bytes {bytes.size}"
+  let others ← IO.getRandomBytes 16
+  -- Either is all zeros, or both are the same, with a probability of 2^-128.
+  IO.println s!"random bytes {bytes.size} {bytes.toList.any (· != 0)} {
+    bytes.toList != others.toList}"
   IO.println s!"no random bytes {(← IO.getRandomBytes 0).size}"
   let r ← IO.rand 10 20
   IO.println s!"rand in range {decide (10 ≤ r ∧ r ≤ 20)}"
@@ -63,11 +66,12 @@ def main : IO Unit := do
   IO.println s!"state {repr (← IO.getTaskState (Task.pure 1))}"
   IO.println s!"canceled {← IO.checkCanceled}"
   let before ← IO.monoMsNow
+  let nanosBefore ← IO.monoNanosNow
   IO.sleep 20
-  IO.println s!"slept {decide (before + 20 ≤ (← IO.monoMsNow))}"
+  IO.println s!"slept {decide (before + 20 ≤ (← IO.monoMsNow))} {
+    decide (nanosBefore + 20000000 ≤ (← IO.monoNanosNow))}"
   let timed ← timeit "timing (on stderr)" (pure 5)
   IO.println s!"timed {timed}"
-  IO.println s!"heartbeats {decide ((← IO.getNumHeartbeats) ≥ 0)}"
   let cwd ← IO.Process.getCurrentDir
   IO.Process.setCurrentDir "."
   IO.println s!"same dir {cwd == (← IO.currentDir)}"

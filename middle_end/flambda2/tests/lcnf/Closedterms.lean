@@ -66,3 +66,6 @@ def main : IO Unit := do
   IO.println (guardedOption false)
   IO.println (guarded true)
   IO.println (guardedOption true)
+  -- Computed once: no tick again.
+  IO.println (guarded true)
+  IO.println (guardedOption true)
