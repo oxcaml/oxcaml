@@ -36,7 +36,9 @@ the declarations, following the reductions and erasures the Lean compiler
 does ([toLCNFType], [toMonoType] and [toImpureType]); anything whose
 representation is not known to match an OxCaml type becomes [Obj.t].
 
-Nothing here affects the code that is exported.
+What is chosen here also shapes the unit: the declarations with values here
+are its roots, the units whose types the interface names are among those it
+depends on, and the type of [main] here says how a program runs it.
 -/
 import Lean
 open Lean Compiler LCNF

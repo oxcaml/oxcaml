@@ -719,11 +719,9 @@ def inlineAttrStr : Option InlineAttributeKind → String
 /-- The functions that the OxCaml runtime ([Lean_runtime]) defines under a
 name that a Lean declaration of Lean's libraries is exported under
 ([@[export name]]): for these the runtime is used and not the Lean
-declaration. To be kept in step with the runtime: the names common to
-  grep -rho '@\[[^]]*export [a-zA-Z_0-9]*' Init Std Lean | sed 's/.*export //'
-(in the sources of Lean) and
-  grep -oh '^let \(rec \)\?\(lean_[a-z0-9_]*\)' lean/runtime/*.ml
-A name missing here only means that the Lean declaration is used. -/
+declaration. A name missing here only means that the Lean declaration is
+used. [check_runtime_exports] in tests/lcnf/run_driver_checks.sh checks that
+this is the list. -/
 def runtimeExports : List String :=
   ["lean_decode_decimal_lit", "lean_int_trailing_zeros",
    "lean_nat_big_to_decimal",
@@ -867,9 +865,11 @@ def runName (env : Environment) (action : Name) : Name :=
 returns the names of those among the declarations returned that are constants
 without effects, only computed if they are used: the closed terms that Lean's
 [extractClosed] pass moved out of the declaration, and the constant scalars
-that its [explicitBoxing] pass put in boxes. They are known by the pass that
-made them and not by their names, which a declaration of the program can
-have too.
+that its [explicitBoxing] pass put in boxes. The closed terms are those that
+the pass returns; the boxed constants are the declarations that
+[explicitBoxing] adds (it adds no others but boxed versions, [f._boxed])
+whose names start with [_boxed_const_]. So a declaration of the program
+with such a name is not taken for one.
 
 The closed terms of [d] are named [base._closed_N], where [base] is
 [d._once] unless something is declared under that name (see [onceBases]):
