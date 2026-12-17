@@ -31,22 +31,28 @@
 
 type 'a t
 
-(** [init] starts the pool: until then a task runs where it is created. *)
+(** Lets tasks run in parallel: until then a task runs where it is created.
+    The workers of the pool are made when there are tasks for them. *)
 val init : unit -> unit
 
-(** Lets the tasks that are queued or running finish. It is also run when the
-    program exits. *)
+(** Lets the tasks that are queued or running finish, with [check_canceled]
+    true in them, and ends the pool for good: it is run when the program
+    exits. *)
 val finalize : unit -> unit @@ portable
 
-(** The priority that Lean's [Task.Priority] stands for. *)
+(** The priority that Lean's [Task.Priority] stands for: 0 to 8 for the queues
+    of the pool, the highest first, and 9 for a task with a domain of its own.
+    A priority given to [spawn], [map] and so on is taken so, a negative one as
+    0. *)
 val priority_of_nat : Obj.t -> int @@ portable
 
 val pure : 'a -> 'a t @@ portable
 
 val spawn : (unit -> 'a) -> priority:int -> 'a t @@ portable
 
-(** With [sync], the function runs where the task that it waits for finishes.
-*)
+(** With [sync], the function runs where the task that it waits for finishes,
+    in turn with the other synchronous tasks that wait for it, the last made
+    first; if that task has finished already, it runs here and now. *)
 val map : ('a -> 'b) -> 'a t -> priority:int -> sync:bool -> 'b t
 
 val bind : 'a t -> ('a -> 'b t) -> priority:int -> sync:bool -> 'b t
@@ -57,8 +63,8 @@ val map_io : ('a -> unit -> 'b) -> 'a t -> priority:int -> sync:bool -> 'b t
 val bind_io :
   'a t -> ('a -> unit -> 'b t) -> priority:int -> sync:bool -> 'b t
 
-(** Waits for the task, running it here if nothing has started it. An exception
-    that the task raised is raised again. *)
+(** Waits for the task, running it here if nothing has started it and it is
+    not synchronous. An exception that the task raised is raised again. *)
 val get : 'a t -> 'a
 
 (** The value of the first of the tasks that has finished, waiting for one if
@@ -88,9 +94,9 @@ val resolve : 'a promise -> 'a -> unit @@ portable
     before it is resolved. *)
 val promise_result : 'a promise -> 'a option t @@ portable
 
-(** The standard streams that a task has replaced, which go with the task from
-    one domain to another. [Lean_io] makes and reads them: each is a
-    [Lean_share.t] that only the task ever sees. *)
+(** The standard streams that the task being run has replaced, which go with
+    the task from one domain to another. [Lean_io] makes and reads them; only
+    one domain at a time uses them (see [lean_task.ml]). *)
 type streams =
   { input : Lean_share.t option;
     output : Lean_share.t option;

@@ -25,33 +25,27 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(** Lean's tasks, run by a pool of domains.
+(** Lean's tasks, run by a pool of domains, as the task manager of Lean's
+    runtime runs them.
 
-    This follows the task manager of Lean's runtime. A task is a cell whose
-    state changes atomically; the scheduler's state is one immutable record
-    behind an [Atomic.t]; mutexes and condition variables are only used to
-    sleep. Everything that the domains of the pool share is therefore of a type
-    that crosses portability and contention, and the type checker checks this
-    file against data races, the Lean values that it carries excepted: those are
-    of type [Lean_share.t], which is where their own safety is argued.
+    A task is a [cell]. Its [state] is [Pending] (waiting for its turn or for
+    the task that it depends on, running, or a promise not yet resolved) until
+    it becomes [Done] or [Failed], once ([finish]), which starts the tasks that
+    depend on it. The state of the scheduler is one immutable record that
+    [update] replaces; mutexes and condition variables are only used to sleep.
 
-    Waiting for a task ([Task.get]) from inside the pool must not starve it. A
-    task that nothing has started is run by the domain that waits for it.
-    Otherwise the task is taken off its worker, if it runs in a fiber of its
-    own: the wait performs an effect, and the handler leaves the continuation
-    with the tasks that are waited for. The worker goes on with other tasks,
-    and any worker resumes the continuation once one of those tasks has
-    finished. So a task may go from one domain to another at each wait, and
-    whatever belongs to a task ([context]) goes with it.
+    A domain that waits for a task ([Task.get]) runs it if nothing has started
+    it. Otherwise a task that runs in a fiber is taken off its worker: the wait
+    performs [Suspend], the worker goes on with other tasks, and any worker
+    resumes the task once one of the tasks that it waits for has finished. So
+    a task may go from one domain to another at each wait, and what belongs to
+    it ([context]) goes with it. A task that runs on the stack of its worker
+    sleeps there instead.
 
-    The size of the stack of a fiber is fixed when the program starts: it is
-    the runtime's [Xfiber_stack_size] parameter. The tasks of the pool only
-    run in fibers if that gives them as much stack as a domain has
-    ([Xmain_stack_size]): Lean code recurses deeply. Otherwise a task runs on
-    the stack of its worker, which sleeps where the task waits, and, as in
-    Lean, the pool may run one more worker while it does; only once there are
-    no more domains to be had do tasks run in fibers, on the workers that
-    sleep. *)
+    The type checker checks this file against data races, except where a mode
+    crossing is argued ([fiber], [start_fiber]) and for the Lean values that
+    the tasks carry, which are of type [Lean_share.t]: what makes it safe to
+    give those to another domain is argued there. *)
 
 [@@@alert "-unstable"]
 
@@ -66,8 +60,13 @@ type fiber : value mod portable contended =
   { continuation : (unit, unit) Effect.Deep.continuation }
 [@@unsafe_allow_any_mode_crossing]
 
-(** The standard streams that a task has replaced: see [Lean_io]. Each is a
-    [Lean_share.t] that only the task ever sees. *)
+(** The standard streams that the task being run has replaced (see
+    [Lean_io]). One domain at a time uses them: the one that runs the task.
+    That domain hands them to the synchronous tasks that it runs on its own
+    stack (and, without a pool, to every task that it runs), and takes them
+    back afterwards; a new task of the pool starts without any ([slice],
+    [without_streams]). So each is a [Lean_share.t] that only one domain at a
+    time can reach. *)
 type streams =
   { input : Lean_share.t option;
     output : Lean_share.t option;
@@ -101,8 +100,10 @@ and state =
       { stage : stage;
         dependents : dependent list
             (** What to start when this task finishes, the last one added
-                first: the order in which they are started, as in Lean, which
-                tasks that run where this one finishes can show. *)
+                first: the order in which they are started, as in Lean. The
+                synchronous ones run in that order where this one finishes;
+                the others are queued in that order, and run as the pool
+                takes them. *)
       }
 
 (** What to do when a task finishes. *)
@@ -238,6 +239,14 @@ let started = Atomic.make false
 (** Whether the tasks of the pool run in fibers. *)
 let fibers = Atomic.make false
 
+(** The size of the stack of a fiber is fixed when the program starts: it is
+    the runtime's [Xfiber_stack_size] parameter. The tasks of the pool only run
+    in fibers if that gives them as much stack as a domain has
+    ([Xmain_stack_size]): Lean code recurses deeply. Otherwise a task runs on
+    the stack of its worker, which sleeps where the task waits, and, as in
+    Lean, the pool may run one more worker while it does; only once there are
+    no more domains to be had do tasks run in fibers, on the workers that
+    sleep. *)
 let init () =
   record_minor_heap ();
   let limit = (Gc.get ()).stack_limit in
@@ -717,7 +726,8 @@ and start_dedicated (cell : cell) =
   match (Domain.Safe.spawn [@alert "-use_multicore"]) (in_domain body) with
   | (_ : unit Domain.t) -> ()
   | exception Failure _ ->
-    (* Without a domain for it, the task goes first in the pool. *)
+    (* Without a domain for it, the task is queued in the pool, with the
+       highest priority. *)
     finish ();
     enqueue (Start cell) ~first:false
 

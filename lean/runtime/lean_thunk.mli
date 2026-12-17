@@ -25,8 +25,10 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(** Lean's thunks. The closure of a thunk is run once, by the domain that first
-    claims it; any other domain that wants the value meanwhile waits for it. *)
+(** Lean's thunks. The closure of a thunk is run by the domain that first
+    claims it, and once it has returned a value it is not run again; any other
+    domain that wants the value meanwhile waits for it. If the closure raises,
+    the next [force] runs it again. *)
 
 type 'a t
 

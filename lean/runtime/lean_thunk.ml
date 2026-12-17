@@ -27,10 +27,10 @@
 
 (** Lean's thunks.
 
-    The closure of a thunk is run once, by the domain that first claims it; any
-    other domain that wants the value meanwhile waits for it, as in Lean's
-    runtime. The value of a shared thunk (see [Lean_share]) is shared before it
-    is stored. *)
+    The closure of a thunk is run by the domain that first claims it, until it
+    returns a value; any other domain that wants the value meanwhile waits for
+    it, as in Lean's runtime. The value of a shared thunk (see [Lean_share]) is
+    shared before it is stored. *)
 
 type 'a state =
   | Delayed of (unit -> 'a)
