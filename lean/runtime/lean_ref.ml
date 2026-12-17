@@ -104,9 +104,8 @@ let rec swap_shared t value spins =
     pause spins ~ready:(filled t);
     swap_shared t value (spins + 1))
 
-(** A reference that is not shared is empty only between a [take] and its
-    [put], when nothing else can use it: reading it then is an error, as in
-    Lean. *)
+(** A reference that is not shared is empty only between a [take] and its [put],
+    when nothing else can use it: reading it then is an error, as in Lean. *)
 let[@inline] get_local t =
   let value = Atomic.Loc.get [%atomic.loc t.value] in
   if value == taken then Lean_nat.internal_panic "null reference read";
