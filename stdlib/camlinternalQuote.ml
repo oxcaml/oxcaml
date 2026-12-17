@@ -1521,7 +1521,7 @@ module Ast = struct
       pp fmt "{@[";
       List.iter
         (fun (field, pat) ->
-          pp fmt "%a=%a;@ " (print_field env) field (print_pat env) pat)
+          pp fmt "@[%a@ =@ %a;@]@ " (print_field env) field (print_pat env) pat)
         entries;
       if rec_flag = OpenRec then pp fmt "_";
       pp fmt "@]}"
