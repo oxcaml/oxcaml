@@ -382,12 +382,18 @@ let check_dropped () =
     "PANIC: Promise.result!: promise has been dropped without ever being \
      resolved\n"
   in
-  let status, text = run_again ~abort:true ["dropped"] in
-  check
-    (status = WSIGNALED Sys.sigabrt && String.equal text wanted)
-    "Waiting for a dropped promise under LEAN_ABORT_ON_PANIC %s and prints %S, \
-     not SIGABRT and %S"
-    (describe_status status) text wanted;
+  (match run_again_for_a_while ~abort:true ["dropped"] with
+  | Some status, text ->
+    check
+      (status = WSIGNALED Sys.sigabrt && String.equal text wanted)
+      "Waiting for a dropped promise under LEAN_ABORT_ON_PANIC %s and prints \
+       %S, not SIGABRT and %S"
+      (describe_status status) text wanted
+  | None, text ->
+    fail
+      "Waiting for a dropped promise under LEAN_ABORT_ON_PANIC does not end \
+       the program (%S)"
+      text);
   let pid, file = start_again ~abort:false ["dropped"] in
   let rec running tries =
     match Unix.waitpid [WNOHANG] pid with
@@ -400,7 +406,19 @@ let check_dropped () =
         running (tries - 1))
     | _, status -> Error status
   in
-  let outcome = running 1000 in
+  (* Once it has printed the panic, the child must still be waiting a little
+     later: a child that printed it and went on would end. *)
+  let rec stays tries =
+    match Unix.waitpid [WNOHANG] pid with
+    | 0, _ when tries = 0 -> Ok ()
+    | 0, _ ->
+      Unix.sleepf 0.01;
+      stays (tries - 1)
+    | _, status -> Error status
+  in
+  let outcome =
+    match running 1000 with Ok _ -> stays 20 | Error status -> Error status
+  in
   (match outcome with
   | Ok _ ->
     Unix.kill pid Sys.sigkill;

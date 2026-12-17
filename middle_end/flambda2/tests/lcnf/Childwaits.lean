@@ -31,23 +31,28 @@ status. -/
 
 /-- Threads that wait for a child and threads that signal it, all at once:
 the waiters all get the one exit code, and signalling a child that has
-exited does nothing. The distinct codes of all the rounds. -/
+exited does nothing. The distinct codes of all the rounds, and whether in
+each round every wait got the same code. -/
 def waitAndKill (args : IO.Process.SpawnArgs) (force : Bool) (rounds : Nat) :
-    IO (List UInt32) := do
+    IO (List UInt32 × Bool) := do
   let mut codes : List UInt32 := []
+  let mut agreed := true
   for _ in [0:rounds] do
     let child ← IO.Process.spawn args
     let tasks ← (List.range 8).mapM fun i =>
       IO.asTask (prio := .dedicated) do
         if i % 2 == 0 then child.wait
         else do child.kill force; return 0
+    let mut round : List UInt32 := []
     for (task, i) in tasks.zipIdx do
       let code ← IO.ofExcept task.get
-      if i % 2 == 0 && !codes.contains code then codes := codes ++ [code]
+      if i % 2 == 0 then round := code :: round
     child.kill force
-    let code ← child.wait
-    if !codes.contains code then codes := codes ++ [code]
-  return codes
+    round := (← child.wait) :: round
+    if round.eraseDups.length != 1 then agreed := false
+    for code in round do
+      if !codes.contains code then codes := codes ++ [code]
+  return (codes, agreed)
 
 def main : IO Unit := do
   let child ←
@@ -68,6 +73,9 @@ def main : IO Unit := do
   let sleeper : IO.Process.SpawnArgs := { cmd := "sleep", args := #["10"] }
   IO.println s!"terminated: {← waitAndKill sleeper false 10}"
   IO.println s!"killed: {← waitAndKill sleeper true 10}"
-  -- The child may exit before or after it is signalled.
-  let codes ← waitAndKill { cmd := "sh", args := #["-c", "exit 7"] } false 20
-  IO.println s!"exiting: {codes.all fun code => code == 7 || code == 143}"
+  -- The child may exit before or after it is signalled, but every wait of a
+  -- round gets the same code.
+  let (codes, agreed) ←
+    waitAndKill { cmd := "sh", args := #["-c", "exit 7"] } false 20
+  IO.println s!"exiting: {codes.all fun code => code == 7 || code == 143} \
+    {agreed}"
