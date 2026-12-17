@@ -586,6 +586,28 @@ let close_unreachable () =
   Gc.full_major ();
   close_child_inputs ()
 
+(* When the last collection of [close_unreachable_if_due] ended, and how long
+   it took, in nanoseconds. *)
+let last_collection = Atomic.make (0, 0)
+
+(* The same for a domain that waits for a child (see [wait_for_pipe] and
+   [wait_for_exit]), unless one of these collections ended recently: the
+   collections take at most about a tenth of the time, and come at most every
+   hundredth of a second. *)
+let close_unreachable_if_due () =
+  let ended, took = Atomic.get last_collection in
+  let start = nanos () in
+  if start - ended >= Int.max 10_000_000 (10 * took)
+  then (
+    close_unreachable ();
+    let now = nanos () in
+    Atomic.set last_collection (now, now - start))
+  else close_child_inputs ()
+
+(* The longest that a domain that waits for a child goes without looking
+   for pipes to close, in seconds. *)
+let longest_wait = 1.
+
 let close handle =
   Option.iter In_channel.close_noerr handle.input;
   Option.iter Out_channel.close_noerr handle.output
@@ -631,6 +653,17 @@ let retry_out_of_files f =
     close_unreachable ();
     f ()
 
+(* Whether there is something to read from [fd], or its end, waiting at
+   most [timeout] seconds; [poll], which [Unix] does not have, works for any
+   descriptor. See [lean_spawn.c]. *)
+external wait_readable : Unix.file_descr -> int -> int = "lean_wait_readable"
+
+let readable fd ~timeout =
+  match wait_readable fd (Float.to_int (timeout *. 1000.)) with
+  | 0 -> false
+  | 1 -> true
+  | code -> raise (Unix.Unix_error (error_of_errno (-code), "poll", ""))
+
 (* What a read from a child process calls each time there is nothing to
    read yet (see [blocked]): it waits a while for the child to write or to
    end, and returns in any case. The child may be waiting for the end of its
@@ -638,26 +671,16 @@ let retry_out_of_files f =
    nothing has come and a pipe to the input of a child is open, the pipes
    that are unreachable are closed by collecting them. That is done at once,
    and then now and then for as long as the read waits, after twice as long
-   each time, since another task may drop a handle meanwhile. *)
+   each time up to [longest_wait], since another task may drop a handle
+   meanwhile. *)
 let wait_for_pipe channel =
   let descriptor = Unix.descr_of_in_channel channel in
-  let interval = ref 0. in
-  let rec readable () =
-    match Unix.select [descriptor] [] [] !interval with
-    | [], _, _ -> false
-    | _ :: _, _, _ -> true
-    | exception Unix.Unix_error (EINTR, _, _) -> readable ()
-    | exception Unix.Unix_error _ ->
-      (* The descriptor cannot be waited for: it is read again after a
-         while. *)
-      Unix.sleepf !interval;
-      false
-  in
+  let timeout = ref 0. in
   fun () ->
-    if not (readable ())
+    if not (readable descriptor ~timeout:!timeout)
     then (
-      if has_child_inputs () then close_unreachable ();
-      interval := Float.max 0.01 (2. *. !interval))
+      if has_child_inputs () then close_unreachable_if_due ();
+      timeout := Float.min longest_wait (Float.max 0.01 (2. *. !timeout)))
 
 let bad_file_descriptor () : _ io =
   Error (Invalid_argument (None, "bad file descriptor", untag 9))
@@ -1397,8 +1420,8 @@ let exited ~block pid =
 (* Waits for the child to exit, without collecting its exit status. It may
    be waiting for the end of its standard input, whose handle Lean would
    have closed when it was dropped: while there are pipes to children, this
-   collects now and then, after twice as long each time, to close those that
-   are unreachable. *)
+   collects now and then, after twice as long each time up to
+   [longest_wait], to close those that are unreachable. *)
 let wait_for_exit pid =
   let rec poll ~delay ~until_collection ~interval =
     if not (exited ~block:false pid)
@@ -1407,8 +1430,9 @@ let wait_for_exit pid =
       then ignore (exited ~block:true pid : bool)
       else if until_collection <= 0.
       then (
-        close_unreachable ();
-        poll ~delay ~until_collection:interval ~interval:(2. *. interval))
+        close_unreachable_if_due ();
+        poll ~delay ~until_collection:interval
+          ~interval:(Float.min longest_wait (2. *. interval)))
       else (
         close_child_inputs ();
         Unix.sleepf delay;

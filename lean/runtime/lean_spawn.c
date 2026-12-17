@@ -45,8 +45,10 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdio.h>
+#include <string.h>
 #include <time.h>
 #include <unistd.h>
 #include <sys/file.h>
@@ -267,6 +269,26 @@ CAMLprim value lean_rename_if_new(value v_source, value v_target)
   caml_leave_blocking_section();
   caml_stat_free(source);
   caml_stat_free(target);
+  return Val_long(result);
+}
+
+/* Whether there is something to read from [v_fd], or its end, waiting for at
+   most [v_timeout] milliseconds. Unlike [select], [poll] works for a
+   descriptor of any number. Returns 1 if so, 0 if not, or the negation of
+   [errno]. */
+CAMLprim value lean_wait_readable(value v_fd, value v_timeout)
+{
+  struct pollfd fd;
+  int result;
+  fd.fd = Int_val(v_fd);
+  fd.events = POLLIN;
+  fd.revents = 0;
+  caml_enter_blocking_section();
+  do {
+    result = poll(&fd, 1, Int_val(v_timeout));
+  } while (result < 0 && errno == EINTR);
+  result = result < 0 ? -errno : result > 0;
+  caml_leave_blocking_section();
   return Val_long(result);
 }
 
