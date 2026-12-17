@@ -911,7 +911,7 @@ check_malformed_lcnf() {
   malformed_lcnf_case "Expected root or dep, got rot" \
     "$ret" '(decl "other" rot () "tobj" (noloc) default (code (unreach)))' \
     || return 1
-  malformed_lcnf_case 'Expected a decimal UInt8 in \[0, 255\], got 300' \
+  malformed_lcnf_case 'Expected a decimal UInt8 in [0, 255], got 300' \
     '(code (let 1 "i" "UInt8" (u8 300) (ret 0)))' || return 1
   malformed_lcnf_case "Expected a decimal variable, got 0x1" \
     '(code (ret 0x1))' || return 1
@@ -927,7 +927,7 @@ check_malformed_lcnf() {
     '(inductive "T" (ctor "T.c" 0 0 0 0 (scalars)))' || return 1
   malformed_lcnf_case "init-order names nonesuch, which is not declared" \
     "$ret" '(init-order "nonesuch")' || return 1
-  malformed_lcnf_case "Expected a decimal tag in \[0, 243\], got 300" \
+  malformed_lcnf_case "Expected a decimal tag in [0, 243], got 300" \
     '(code (let 1 "v" "tobj" (object 300 0) (ret 1)))' || return 1
   malformed_lcnf_case "Constructor T.a has 0 object fields; got 1" \
     '(code (let 1 "v" "tobj" (mk "T.a" 0) (ret 1)))' || return 1

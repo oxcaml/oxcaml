@@ -100,12 +100,13 @@ positive_integer() {
 
 # test_modules PATTERN...
 # The test modules of this directory, those that define [results] or
-# [main], that also match one of the extended regular expressions PATTERN
+# [main] (which may be unsafe), that also match one of the extended regular expressions PATTERN
 # (or all of them if there is none). Fails if there is none.
 test_modules() {
   local here modules
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-  modules=$(cd "$here" && grep -l -e '^def results ' -e '^def main ' -- *.lean)
+  modules=$(cd "$here" && grep -l -e '^def results ' -e '^def main ' \
+    -e '^unsafe def main ' -- *.lean)
   if [ $# -gt 0 ]; then
     modules=$(cd "$here" && grep -l -E "${@/#/-e}" -- $modules) || modules=
   fi
