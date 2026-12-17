@@ -192,8 +192,14 @@ module Make (Id : Id) = struct
       dependencies
 
   let number ?(stable = false) (bindings : (Id.t * Id.Set.t) list) =
-    let size = List.length bindings in
-    let a = Array.of_list bindings in
+    let a =
+      (* The implementation of the Kosaraju algorithm we use effectively emits
+         unrelated SCC components in reverse order compared to the input list,
+         so if the user requested a stable numbering, we reverse it first. *)
+      if stable then Misc.Stdlib.Array.of_rev_list bindings
+      else Array.of_list bindings
+    in
+    let size = Array.length a in
     let forth = Array.map fst a in
     let back =
       let back = ref Id.Map.empty in
