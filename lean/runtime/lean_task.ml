@@ -1193,12 +1193,8 @@ let promise_result (promise : 'a promise) : 'a option t = promise.task
    finish everything that is queued or running, tasks that nothing waits for
    included, while [IO.checkCanceled] is true. A worker that sleeps for
    something that can no longer happen is abandoned (Lean would not exit).
-   [IO.Process.exit] does not wait, as in Lean. *)
-
-let exiting = Atomic.make false
-
-(** To be called before [exit] where Lean calls C's [exit]. *)
-let exit_without_waiting () = Atomic.set exiting true
+   [IO.Process.exit] and an internal panic do not wait, as in Lean (see
+   [Lean_nat.exit_without_waiting]). *)
 
 let finalize () =
   let s = Atomic.get scheduler in
@@ -1206,7 +1202,7 @@ let finalize () =
   let in_task =
     Option.is_some (Atomic.Loc.get [%atomic.loc (context ()).current])
   in
-  if started && (not in_task) && not (Atomic.get exiting)
+  if started && (not in_task) && not (Lean_nat.exiting_without_waiting ())
   then (
     update (fun s -> { s with shutting_down = true }, ());
     if Domain.is_main_domain ()

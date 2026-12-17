@@ -60,9 +60,12 @@ val stack_overflow : unit -> 'a @@ portable
 (** Ends the program with SIGABRT, as C's [abort]. *)
 val abort : unit -> 'a @@ portable
 
-(** [f] is to be called before an internal panic exits, instead of the
-    function given before. *)
-val at_internal_panic_exit : (unit -> unit) @ portable -> unit @@ portable
+(** To be called before [exit] where Lean calls C's [exit], which does not
+    wait for the tasks to finish. An internal panic calls it. *)
+val exit_without_waiting : unit -> unit @@ portable
+
+(** Whether [exit_without_waiting] has been called. *)
+val exiting_without_waiting : unit -> bool @@ portable
 
 (** A [Nat] or an [Int] that fits an OxCaml [int] is that immediate, and any
     other is a block that only this module reads. The rest of the runtime

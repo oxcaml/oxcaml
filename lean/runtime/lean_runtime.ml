@@ -214,10 +214,6 @@ let[@inline] usize_to_int i =
 let[@inline] index (n : nat) =
   if is_small n then small_nat_to_int n else max_int
 
-(* An internal panic stops the program, from any task, and [exit] does not
-   then wait for the tasks to finish. *)
-let () = at_internal_panic_exit Lean_task.exit_without_waiting
-
 (* Lean's runtime stops the program where it cannot allocate, and so does
    this. *)
 let[@inline never] out_of_memory () = internal_panic "out of memory"

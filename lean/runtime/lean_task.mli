@@ -38,9 +38,6 @@ val init : unit -> unit
     program exits. *)
 val finalize : unit -> unit @@ portable
 
-(** To be called before [exit] where Lean would not wait for the tasks. *)
-val exit_without_waiting : unit -> unit @@ portable
-
 (** The priority that Lean's [Task.Priority] stands for. *)
 val priority_of_nat : Obj.t -> int @@ portable
 

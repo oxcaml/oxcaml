@@ -115,11 +115,13 @@ let[@inline never] abort () =
   Unix.kill (Unix.getpid ()) Sys.sigabrt;
   sleep_forever ()
 
-type hook = { run : unit -> unit @@ portable } [@@unboxed]
+(* Whether the program exits without letting the tasks finish, as where Lean
+   calls C's [exit]: [Lean_task.finalize] waits for them otherwise. *)
+let exiting = Atomic.make false
 
-let before_internal_panic_exit = Atomic.make { run = (fun () -> ()) }
+let exit_without_waiting () = Atomic.set exiting true
 
-let at_internal_panic_exit f = Atomic.set before_internal_panic_exit { run = f }
+let exiting_without_waiting () = Atomic.get exiting
 
 (* [exit] flushes the channels, as C's [exit] flushes [stdio], and runs the
    functions given to [at_exit] here, as C's [exit] runs those given to
@@ -144,7 +146,7 @@ let[@inline never] internal_panic message =
   let self = (Domain.self () :> int) in
   if Atomic.compare_and_set ending (-1) self
   then (
-    (Atomic.get before_internal_panic_exit).run ();
+    exit_without_waiting ();
     (try exit_here 1 with _ -> ());
     sys_exit 1)
   else if Atomic.get ending = self

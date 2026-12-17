@@ -148,13 +148,22 @@ let check_scaleb () =
    is that of this program run again: with [panic], the name of the panic in
    [panicking] and the place, or as [check_sizes] says. *)
 
-(* Where the panic happens: on the main domain, in a task of the pool or in a
-   dedicated one. A program that goes on says so on standard output. *)
-let places = ["main"; "task"; "dedicated"]
+(* Where the panic happens: on the main domain, also while a task runs that
+   never ends, in a task of the pool or in a dedicated one. A program that goes
+   on says so on standard output. *)
+let places = ["main"; "main, beside a task"; "task"; "dedicated"]
 
 let in_place place f =
   match place with
   | "main" -> f ()
+  | "main, beside a task" ->
+    Lean_task.init ();
+    let rec forever () =
+      Unix.sleepf 0.01;
+      forever ()
+    in
+    ignore (Lean_task.spawn forever ~priority:9 : unit Lean_task.t);
+    f ()
   | "task" | "dedicated" ->
     Lean_task.init ();
     let priority = if place = "task" then 0 else 9 in
@@ -237,11 +246,14 @@ let check_panics ?(places = places) what args message =
   let wanted = "INTERNAL PANIC: " ^ message ^ "\n" in
   List.iter
     (fun place ->
-      let status, text = run_again (args @ [place]) in
-      check
-        (status = WEXITED 1 && String.equal text wanted)
-        "%s in %s %s and prints %S on standard error, not status 1 and %S" what
-        place (describe_status status) text wanted)
+      match run_again_for_a_while (args @ [place]) with
+      | Some status, text ->
+        check
+          (status = WEXITED 1 && String.equal text wanted)
+          "%s in %s %s and prints %S on standard error, not status 1 and %S"
+          what place (describe_status status) text wanted
+      | None, text ->
+        fail "%s in %s does not end the program (%S)" what place text)
     places
 
 (* A bound variable whose index the cached data of an expression cannot hold
