@@ -2078,6 +2078,33 @@ let check_escaping_main () =
       "Out_of_memory", WEXITED 1, "INTERNAL PANIC: out of memory\n";
       "Failure", WEXITED 2, "Fatal error: exception Failure(\"escaping\")\n" ]
 
+(* An internal panic runs the functions given to [at_exit] only if it is on
+   the main domain: the standard library runs them nowhere else. Each panic is
+   that of this program run again, with [at-exit] and the place, after it has
+   given such a function. *)
+let panic_after_at_exit place =
+  at_exit (fun () ->
+      Printf.eprintf "at_exit on the main domain: %b\n%!"
+        (Domain.is_main_domain ()));
+  in_place place (List.assoc "2^(2^32)" panicking)
+
+let check_at_exit_after_panic () =
+  let panic = "INTERNAL PANIC: Nat.pow exponent is too big\n" in
+  List.iter
+    (fun (place, wanted) ->
+      match run_again_for_a_while ["at-exit"; place] with
+      | Some status, text ->
+        check
+          (status = WEXITED 1 && String.equal text wanted)
+          "A panic in %s after at_exit %s and prints %S, not status 1 and %S"
+          place (describe_status status) text wanted
+      | None, text ->
+        fail "A panic in %s after at_exit does not end the program (%S)" place
+          text)
+    [ "main", panic ^ "at_exit on the main domain: true\n";
+      "task", panic;
+      "dedicated", panic ]
+
 let check_all () =
   check_exclusive ();
   check_heartbeats ();
@@ -2108,13 +2135,15 @@ let check_all () =
   check_large_conversion_errors ();
   check_unchecked_out_of_bounds ();
   check_get_errors ();
-  check_escaping_main ()
+  check_escaping_main ();
+  check_at_exit_after_panic ()
 
 let () =
   match Array.to_list Sys.argv with
   | [_; "panic"; what; place] -> in_place place (List.assoc what panicking)
   | [_; "dropped"] -> wait_for_dropped ()
   | [_; "run"; what] -> run_main_beside_a_task what
+  | [_; "at-exit"; place] -> panic_after_at_exit place
   | [_; "overflow"; place] ->
     in_place place (fun () -> ignore (deep (Sys.opaque_identity max_int) : int))
   | _ :: "uncaught" :: what :: _ ->

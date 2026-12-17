@@ -124,9 +124,14 @@ let exit_without_waiting () = Atomic.set exiting true
 let exiting_without_waiting () = Atomic.get exiting
 
 (* [exit] flushes the channels, as C's [exit] flushes [stdio], and runs the
-   functions given to [at_exit] here, as C's [exit] runs those given to
-   [atexit] on the thread that calls it. It raises only what they raise. *)
-let exit_here : int -> 'a = Obj.magic_portable Stdlib.exit
+   functions given to [at_exit]. It raises only what they raise. The standard
+   library runs those functions on the main domain only, so it is only called
+   there. *)
+let exit_on_main_domain : int -> 'a = Obj.magic_portable Stdlib.exit
+
+let flush_standard_channels () =
+  flush_stdout ();
+  try Out_channel.flush Out_channel.stderr with _ -> ()
 
 (* The domain that is ending the program for an internal panic, or -1. *)
 let ending = Atomic.make (-1)
@@ -147,7 +152,8 @@ let[@inline never] internal_panic message =
   if Atomic.compare_and_set ending (-1) self
   then (
     exit_without_waiting ();
-    (try exit_here 1 with _ -> ());
+    if Domain.is_main_domain () then (try exit_on_main_domain 1 with _ -> ());
+    flush_standard_channels ();
     sys_exit 1)
   else if Atomic.get ending = self
   then (* A function given to [at_exit] panics. *)
