@@ -70,9 +70,13 @@ dropped: the second waits for the first, which holds the thunk. -/
   discard <| gate.isResolved
   return (low, high)
 
-@[noinline] def report (t : Task (Option Nat)) (ready : IO.Promise Unit) :
-    IO Unit := do
+/-- Prints whether a promise was resolved while main had it, then what its
+task gives once main has dropped it. Main prints nothing then, as the order
+of its output and the task's would not be fixed, in Lean either. -/
+@[noinline] def report (t : Task (Option Nat)) (resolved : Task (Option Bool))
+    (ready : IO.Promise Unit) : IO Unit := do
   ready.resolve ()
+  IO.println s!"resolved: {← IO.wait resolved}"
   IO.println s!"at the end: {← IO.wait t}"
 
 def main : IO Unit := do
@@ -91,8 +95,9 @@ def main : IO Unit := do
   IO.println s!"dedicated: {← IO.ofExcept (← IO.wait own)}"
   -- At the end of the program: the promise is dropped when main returns.
   let ready ← IO.Promise.new (α := Unit)
+  let resolved ← IO.Promise.new (α := Bool)
   let p ← IO.Promise.new (α := Nat)
-  let _ ← IO.asTask (report p.result? ready)
+  let _ ← IO.asTask (report p.result? resolved.result? ready)
   discard <| IO.wait ready.result?
   IO.sleep 50
-  IO.println s!"resolved: {← p.isResolved}"
+  resolved.resolve (← p.isResolved)
