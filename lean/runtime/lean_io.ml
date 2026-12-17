@@ -1350,15 +1350,19 @@ let lean_io_process_child_try_wait (_ : stdio_config) child : int option io =
 let lean_io_process_child_kill (_ : stdio_config) child force : unit io =
   let process = child.process in
   let signal = if tag force <> 0 then Sys.sigkill else Sys.sigterm in
-  match process.group, process.exit_code with
-  | false, Some _ -> Ok ()
-  | group, _ -> (
-    let pid = if group then -process.pid else process.pid in
-    match Unix.kill pid signal with
-    | () -> Ok ()
-    | exception Unix.Unix_error (ESRCH, _, _) -> Ok ()
-    | exception Unix.Unix_error (error, _, _) ->
-      Error (decode_unix_error error))
+  (* With the lock, the exit code is not being recorded meanwhile: once the
+     child has been waited for, its identifier may be that of another
+     process. *)
+  Mutex.protect process.lock (fun () ->
+      match process.group, process.exit_code with
+      | false, Some _ -> Ok ()
+      | group, _ -> (
+        let pid = if group then -process.pid else process.pid in
+        match Unix.kill pid signal with
+        | () -> Ok ()
+        | exception Unix.Unix_error (ESRCH, _, _) -> Ok ()
+        | exception Unix.Unix_error (error, _, _) ->
+          Error (decode_unix_error error)))
 
 let lean_io_process_child_pid (_ : stdio_config) child =
   untag child.process.pid
