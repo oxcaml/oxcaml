@@ -3590,7 +3590,8 @@ let layout_of_extern_repr : extern_repr -> _ = function
 
 let extern_repr_involves_unboxed_products_or_void extern_repr =
   match extern_repr with
-  | Same_as_ocaml_repr (Product _ | Base Void)
+  | Same_as_ocaml_repr
+      (Product _ | Base Void | Addressable (Product _ | Base Void))
   | Unpacked_product _ ->
     true
   | Same_as_ocaml_repr (Base _)
