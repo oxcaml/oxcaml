@@ -158,9 +158,10 @@ let definition t ({ recursive; decls } : Lcnf_dependencies.component) =
 
 (** Every domain can reach a constant, so the runtime is told of each one that
     is an object when it has been computed, as Lean's initialisers call
-    [oxcaml_mark_persistent]: it marks the arrays, references and so on that the
-    constant refers to as shared. (The result of an [initialize] action is
-    handled by [oxcaml_run_init].) [body] receives the constant. *)
+    [lean_mark_persistent]: [oxcaml_mark_persistent] marks the arrays,
+    references and so on that the constant refers to as shared. (The result of
+    an [initialize] action is handled by [oxcaml_run_init].) [body] receives the
+    constant. *)
 let mark_persistent t env (ty : L.ty) value ~(body : Simple.t -> RE.t) =
   match ty with
   | Object | Tobject ->
@@ -350,8 +351,8 @@ let defined_symbols t (decls : L.decl list) =
         None)
     decls
 
-(** The module block has one field for each root declaration, as the unit's
-    interface says, followed by [hidden] fields. *)
+(** The module block, laid out as {!t} says; [hidden] are the exported symbols.
+*)
 let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
     ~constant_values ~body =
   let closure name =

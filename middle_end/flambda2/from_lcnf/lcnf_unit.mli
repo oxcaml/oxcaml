@@ -40,16 +40,17 @@ type t =
         *)
     exported_symbols : Symbol.t list
         (** The symbols that units compiled from other Lean modules may refer
-            to: those of every function and constant that this unit defines. *)
+            to: those of the functions and constants that this unit defines,
+            other than closed terms. *)
   }
 
 (** [function_code] gives the code of a function: if it is defined recursively,
     [recursive_group] names the functions being defined with it; with [finish],
     the body computes a value of the given type, which that function turns into
     code returning the function's result. [code] translates the code that
-    computes a constant. [erased_code] gives the code of the closure that stands
-    for erased values. This is called once, after which the functions below say
-    what the translation came across. *)
+    computes a constant. [erased_code] gives the code of {!Lcnf_globals.erased}.
+    This is called once, after which the functions below say what the
+    translation came across. *)
 val create :
   Lcnf_globals.t ->
   Lcnf_env.t ->

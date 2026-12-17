@@ -51,9 +51,8 @@ type application =
         force : call;
         ty : Lcnf.ty
       }
-      (** A closed term that is computed when first used: it is kept, boxed if
-          it is a scalar, at [index] in the unit's array of such constants, and
-          computed by [force] if it is not there. *)
+      (** A use of a {!Lcnf_globals.Lazy_constant}, which [force] computes if it
+          is not yet at [index]. *)
   | Failing_application of string
       (** A call that fails when it is run, with a message starting with this.
       *)

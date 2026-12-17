@@ -182,8 +182,7 @@ type decl =
 
 type t =
   { file : string;  (** The file this was read from. *)
-    module_name : string;
-        (** The name of the OxCaml compilation unit the file is for. *)
+    module_name : string;  (** The Lean module, such as [A.B]. *)
     decls : decl list;
     inductives : inductive list;
     init_order : string list;

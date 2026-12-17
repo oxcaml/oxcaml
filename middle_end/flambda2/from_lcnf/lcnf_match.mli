@@ -44,9 +44,9 @@ val arms_with_default :
   default_cont:Continuation.t option ->
   arm list option
 
-(** Jumps to the arm for the constructor of [scrutinee]. A scalar holds the
-    constructor index; otherwise constructors without fields are immediates and
-    the others are blocks, numbered as {!Lcnf_ctor} says. *)
+(** Jumps to the arm for the constructor of [scrutinee]: a value represented as
+    {!Lcnf_ctor} says or, if [ty] is a scalar type, the index of the
+    constructor. *)
 val dispatch :
   Lcnf_globals.t ->
   Lcnf_env.t ->

@@ -45,8 +45,6 @@ type global =
       { decl : L.decl;
         value : L.value
       }
-      (** A closed term that is a literal, a constructor without fields or a
-          function: each use is that value. *)
   | Lazy_constant of
       { decl : L.decl;
         index : int;
@@ -55,10 +53,6 @@ type global =
         function_slot : Function_slot.t;
         closure_symbol : Symbol.t
       }
-      (** A closed term that is computed when it is first used, by the function
-          described here, which takes nothing and returns the value boxed;
-          [index] is where it is then kept in the unit's array of such
-          constants. *)
   | Recomputed_constant of
       { decl : L.decl;
         compute_decl : L.decl;
@@ -66,10 +60,6 @@ type global =
         function_slot : Function_slot.t;
         closure_symbol : Symbol.t
       }
-      (** A closed term that only applies cheap functions of the runtime, which
-          have no effects, to literals: it is computed at each use, by the
-          function described here, which takes nothing and is always inlined, so
-          that the optimiser sees its value instead of a load. *)
   | Imported of
       { decl : L.decl;
         closure_symbol : Symbol.t
@@ -89,9 +79,6 @@ type global =
   | Missing_declaration
   | Unsupported_global of string
 
-(** What stands for the values that Lean erases (types, proofs): a closure that
-    returns itself, since Lean code may apply such a value, to any number of
-    arguments, and expects it back. *)
 type erased =
   { erased_code_id : Code_id.t;
     erased_function_slot : Function_slot.t;

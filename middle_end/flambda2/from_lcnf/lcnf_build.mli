@@ -36,7 +36,8 @@ val are_rebuilding : Are_rebuilding_terms.t
 
 val zero_of_ty : Lcnf_globals.t -> Lcnf.ty -> Simple.t
 
-(** Returns [None] for natural numbers that do not fit in an immediate. *)
+(** Returns [None] for byte arrays and for natural numbers that do not fit in an
+    immediate: those are made by the runtime. *)
 val literal : Lcnf_globals.t -> Lcnf.lit -> Simple.t option
 
 (** {1 Bindings} *)
@@ -75,8 +76,8 @@ val let_cont :
 val fresh_param :
   string -> Flambda_kind.With_subkind.t -> Variable.t * Bound_parameter.t
 
-(** Binds parameters to fresh variables. Parameters of type [Void] have no
-    variable; Lean replaces their uses by "erased", so they are bound to that.
+(** Binds parameters to fresh variables. Parameters of type [Void] are not
+    passed (see {!Lcnf_types.param_arity}): they are bound to the immediate 0.
 *)
 val bind_params :
   Lcnf_globals.t ->

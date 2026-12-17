@@ -75,8 +75,8 @@ type lit =
   | U32 of int
   | U64 of int64
   | Usize_lit of int64
-  | F64 of int64  (** A [Float], by its bits. *)
-  | F32 of int32  (** A [Float32], by its bits. *)
+  | F64 of int64
+  | F32 of int32
 
 type value =
   | Lit of lit
@@ -112,15 +112,11 @@ and alt =
 type body =
   | Code of code
   | Once of code
-      (** A closed term that Lean moved out of the declarations that use it: a
-          constant whose computation has no effects, and which need not be
-          computed unless it is used. *)
   | Extern of string
   | Init of string
   | Import of string
   | Extern_unsupported of string
 
-(** A source range: lines are counted from 1, columns from 0. *)
 type location =
   { file : string;
     line : int;
@@ -129,7 +125,6 @@ type location =
     end_column : int
   }
 
-(** Lean's inlining attributes. *)
 type inline_attribute =
   | Default_inline
   | Inline
@@ -144,8 +139,6 @@ type decl =
     params : binder list;
     result : ty;
     loc : location option;
-        (** For a declaration made by the Lean compiler, that of the declaration
-            it derives from. *)
     inline : inline_attribute;
     body : body
   }
@@ -215,7 +208,7 @@ let hex_value c =
   | _ -> fail "bad hex digit %c" c
 
 (** The top-level s-expressions of [s], each with the offset it starts at. The
-    nesting depth of the input does not bound the stack used. *)
+    stack used does not grow with the nesting depth of the input. *)
 let parse_sexps (s : string) : (int * sexp) list =
   let len = String.length s in
   let fail_at i msg =

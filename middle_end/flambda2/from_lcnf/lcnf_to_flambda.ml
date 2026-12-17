@@ -61,9 +61,8 @@ let field_value t fields key ~(ty : L.ty) =
   | Some value -> ty, value
   | None -> ty, B.zero_of_ty t ty
 
-(** Allocates a block for [ctor]: the pointer fields, then the word-sized
-    scalars given by [usets] (indexed by field), then the other scalars given by
-    [ssets] (indexed by byte offset). *)
+(** Allocates a block for [ctor], with the word-sized scalars given by [usets]
+    (by field) and the other scalars given by [ssets] (by byte offset). *)
 let make_block t env ({ layout = ctor; tag } : Ctor.t) obj_args ~usets ~ssets
     ~body =
   let usize_fields =
@@ -423,11 +422,9 @@ let create_code (t : G.t) (decl : L.decl) code_id ~(recursive : Recursive.t)
     ~relative_history:Inlining_history.Relative.empty
     ~loopify:Default_loopify_and_not_tailrec
 
-(** The code of a function. If it is defined recursively, [recursive_group]
-    names the functions being defined with it; references to those are coerced
-    to the next recursion depth, which is how Flambda 2 identifies recursive
-    uses. With [finish], the body computes a value of the given type, which that
-    function turns into code returning the result of [decl]. *)
+(** The [function_code] of {!Lcnf_unit.create}. References to the functions of
+    [recursive_group] are coerced to the next recursion depth, which is how
+    Flambda 2 identifies recursive uses. *)
 let function_code t ~(recursive_group : string list option)
     ~(finish : (L.ty * (E.t -> Simple.t -> RE.t)) option) (decl : L.decl)
     code_id (body : L.code) =
@@ -483,9 +480,7 @@ let function_code t ~(recursive_group : string list option)
     ~my_depth
   |> create_code t decl code_id ~recursive
 
-(** The code of the closure that stands for erased values: it takes one argument
-    and returns the closure, so applying it to any number of arguments gives it
-    back. *)
+(** The code of {!Lcnf_globals.erased}. *)
 let erased_code (t : G.t) =
   let decl : L.decl =
     { name = "erased";
