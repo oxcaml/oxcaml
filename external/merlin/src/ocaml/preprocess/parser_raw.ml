@@ -87473,7 +87473,7 @@ module Tables = struct
           (
 # 3168 "external/merlin/src/ocaml/preprocess/parser_raw.mly"
       ( let (t, m) = _3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:_sloc ~modes:m _2
+        mkexp_opt_type_constraint_with_modes ~loc:_sloc ~modes:m _2
           t )
 # 87479 "external/merlin/src/ocaml/preprocess/parser_raw.ml"
            : (Parsetree.expression))
@@ -87566,7 +87566,7 @@ module Tables = struct
           (
 # 3168 "external/merlin/src/ocaml/preprocess/parser_raw.mly"
       ( let (t, m) = _3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:_sloc ~modes:m _2
+        mkexp_opt_type_constraint_with_modes ~loc:_sloc ~modes:m _2
           t )
 # 87572 "external/merlin/src/ocaml/preprocess/parser_raw.ml"
            : (Parsetree.expression))
@@ -87666,7 +87666,7 @@ module Tables = struct
           (
 # 3168 "external/merlin/src/ocaml/preprocess/parser_raw.mly"
       ( let (t, m) = _3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:_sloc ~modes:m _2
+        mkexp_opt_type_constraint_with_modes ~loc:_sloc ~modes:m _2
           t )
 # 87672 "external/merlin/src/ocaml/preprocess/parser_raw.ml"
            : (Parsetree.expression))
@@ -87773,7 +87773,7 @@ module Tables = struct
           (
 # 3168 "external/merlin/src/ocaml/preprocess/parser_raw.mly"
       ( let (t, m) = _3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:_sloc ~modes:m _2
+        mkexp_opt_type_constraint_with_modes ~loc:_sloc ~modes:m _2
           t )
 # 87779 "external/merlin/src/ocaml/preprocess/parser_raw.ml"
            : (Parsetree.expression))
@@ -87859,7 +87859,7 @@ module Tables = struct
           (
 # 3168 "external/merlin/src/ocaml/preprocess/parser_raw.mly"
       ( let (t, m) = _3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:_sloc ~modes:m _2
+        mkexp_opt_type_constraint_with_modes ~loc:_sloc ~modes:m _2
           t )
 # 87865 "external/merlin/src/ocaml/preprocess/parser_raw.ml"
            : (Parsetree.expression))
@@ -87952,7 +87952,7 @@ module Tables = struct
           (
 # 3168 "external/merlin/src/ocaml/preprocess/parser_raw.mly"
       ( let (t, m) = _3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:_sloc ~modes:m _2
+        mkexp_opt_type_constraint_with_modes ~loc:_sloc ~modes:m _2
           t )
 # 87958 "external/merlin/src/ocaml/preprocess/parser_raw.ml"
            : (Parsetree.expression))
@@ -88020,7 +88020,7 @@ module Tables = struct
           (
 # 3168 "external/merlin/src/ocaml/preprocess/parser_raw.mly"
       ( let (t, m) = _3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:_sloc ~modes:m _2
+        mkexp_opt_type_constraint_with_modes ~loc:_sloc ~modes:m _2
           t )
 # 88026 "external/merlin/src/ocaml/preprocess/parser_raw.ml"
            : (Parsetree.expression))
@@ -99092,7 +99092,7 @@ module Tables = struct
           (
 # 3149 "external/merlin/src/ocaml/preprocess/parser_raw.mly"
       ( let (t, m) = _3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:_sloc ~modes:m _2
+        mkexp_opt_type_constraint_with_modes ~loc:_sloc ~modes:m _2
           t )
 # 99098 "external/merlin/src/ocaml/preprocess/parser_raw.ml"
            : (Parsetree.expression))
@@ -99185,7 +99185,7 @@ module Tables = struct
           (
 # 3149 "external/merlin/src/ocaml/preprocess/parser_raw.mly"
       ( let (t, m) = _3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:_sloc ~modes:m _2
+        mkexp_opt_type_constraint_with_modes ~loc:_sloc ~modes:m _2
           t )
 # 99191 "external/merlin/src/ocaml/preprocess/parser_raw.ml"
            : (Parsetree.expression))
@@ -99285,7 +99285,7 @@ module Tables = struct
           (
 # 3149 "external/merlin/src/ocaml/preprocess/parser_raw.mly"
       ( let (t, m) = _3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:_sloc ~modes:m _2
+        mkexp_opt_type_constraint_with_modes ~loc:_sloc ~modes:m _2
           t )
 # 99291 "external/merlin/src/ocaml/preprocess/parser_raw.ml"
            : (Parsetree.expression))
@@ -99392,7 +99392,7 @@ module Tables = struct
           (
 # 3149 "external/merlin/src/ocaml/preprocess/parser_raw.mly"
       ( let (t, m) = _3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:_sloc ~modes:m _2
+        mkexp_opt_type_constraint_with_modes ~loc:_sloc ~modes:m _2
           t )
 # 99398 "external/merlin/src/ocaml/preprocess/parser_raw.ml"
            : (Parsetree.expression))
@@ -99478,7 +99478,7 @@ module Tables = struct
           (
 # 3149 "external/merlin/src/ocaml/preprocess/parser_raw.mly"
       ( let (t, m) = _3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:_sloc ~modes:m _2
+        mkexp_opt_type_constraint_with_modes ~loc:_sloc ~modes:m _2
           t )
 # 99484 "external/merlin/src/ocaml/preprocess/parser_raw.ml"
            : (Parsetree.expression))
@@ -99571,7 +99571,7 @@ module Tables = struct
           (
 # 3149 "external/merlin/src/ocaml/preprocess/parser_raw.mly"
       ( let (t, m) = _3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:_sloc ~modes:m _2
+        mkexp_opt_type_constraint_with_modes ~loc:_sloc ~modes:m _2
           t )
 # 99577 "external/merlin/src/ocaml/preprocess/parser_raw.ml"
            : (Parsetree.expression))
@@ -99639,7 +99639,7 @@ module Tables = struct
           (
 # 3149 "external/merlin/src/ocaml/preprocess/parser_raw.mly"
       ( let (t, m) = _3 in
-        mkexp_opt_type_constraint_with_modes ~ghost:true ~loc:_sloc ~modes:m _2
+        mkexp_opt_type_constraint_with_modes ~loc:_sloc ~modes:m _2
           t )
 # 99645 "external/merlin/src/ocaml/preprocess/parser_raw.ml"
            : (Parsetree.expression))
