@@ -394,6 +394,8 @@ let walk
       : context =
     extend_context ~context (fun () ->
       match type_or_unknown with
+      | Some (Model.Type.First_class_module _ as syntactic_type) ->
+        Bind { ident; syntactic_type; definition = Arbitrary }
       | Some syntactic_type -> Bind { ident; syntactic_type; definition }
       | None ->
         raise (Error.Message ("Missing type for binding " ^ Ident.name ident)))
