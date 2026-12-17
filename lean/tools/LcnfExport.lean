@@ -364,6 +364,36 @@ def ctorIdxType? (types : Std.HashMap FVarId Expr) :
     | _ => none
   | _ => none
 
+/-- The types of the fields of [ctorName] in [ty], those that depend on other
+fields excepted. -/
+partial def fieldTypes (env : Environment) (ty : Expr) (ctorName : Name) :
+    Array (Option Expr) :=
+  match env.find? ctorName with
+  | some (.ctorInfo info) =>
+    let args := ty.getAppArgs
+    -- A field type that has loose variables refers to an earlier field.
+    let rec fields (t : Expr) (acc : Array (Option Expr)) :=
+      match t with
+      | .forallE _ d b _ =>
+        fields b (acc.push (if d.hasLooseBVars then none else some d))
+      | _ => acc
+    let rec params (t : Expr) (i : Nat) :=
+      match t, args[i]? with
+      | .forallE _ _ b _, some a =>
+        if i < info.numParams then params (b.instantiate1 a) (i + 1)
+        else fields t #[]
+      | t, _ => if i == info.numParams then fields t #[] else #[]
+    params info.type 0
+  | _ => #[]
+
+/-- [type], or, if erased, the type of field [i] of [ctorName] in [ty]. -/
+def refineType (env : Environment) (type : Expr) (ty? : Option Expr)
+    (ctorName : Name) (i : Nat) : Expr :=
+  match type.getAppFn, ty? with
+  | .const ``lcAny _, some ty =>
+    ((fieldTypes env ty ctorName)[i]?.join).getD type
+  | _, _ => type
+
 /-- Records what the mono code says that the lowered code no longer does.
 [types] has the types of the variables in scope and [known] those whose
 values are known, which include a Boolean in the branches of a match on it
@@ -379,13 +409,23 @@ partial def collect (types : Std.HashMap FVarId Expr)
     if let some typeName := ctorIdxType? types d.value then
       modify fun s =>
         { s with ctorIdxTypes := s.ctorIdxTypes.insert d.fvarId typeName }
+    -- The type of a projection from a value of known type is known.
+    let type ←
+      match d.value with
+      | .proj typeName i s => do
+        let env ← getEnv
+        pure <| match env.find? typeName with
+          | some (.inductInfo { ctors := [c], .. }) =>
+            refineType env d.type types[s]? c i
+          | _ => d.type
+      | _ => pure d.type
     let known ←
       match knownValue known (← get).knownConsts d.value with
       | some v =>
         modify fun s => { s with known := s.known.insert d.fvarId v }
         pure (known.insert d.fvarId v)
       | none => pure known
-    collect (types.insert d.fvarId d.type) known k
+    collect (types.insert d.fvarId type) known k
   | .jp d k | .fun d k _ =>
     discard <| collect (addParams d.params) known d.value
     collect types known k
@@ -395,6 +435,12 @@ partial def collect (types : Std.HashMap FVarId Expr)
     for a in cs.alts do
       match a with
       | .alt ctorName ps k _ =>
+        -- Fields that the mono code types as [lcAny] have the types that
+        -- the discriminant's type gives them.
+        let env ← getEnv
+        let ps := ps.mapIdx fun i p =>
+          { p with
+            type := refineType env p.type types[cs.discr]? ctorName i }
         let known :=
           if ctorName == ``Bool.true then known.insert cs.discr (.bool true)
           else if ctorName == ``Bool.false then
