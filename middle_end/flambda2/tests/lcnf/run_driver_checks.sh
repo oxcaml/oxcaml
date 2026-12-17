@@ -1050,11 +1050,20 @@ check_malformed_lcnf() {
   malformed_lcnf_case "Second alternative for T.a in this match" \
     '(code (cases 0 "T" (alt "T.a" (ret 0)) (alt "T.a" (ret 0))))' \
     || return 1
-  malformed_lcnf_case "Alternative T.c is not a constructor of T" \
+  malformed_lcnf_case "Alternative T.c is a constructor of U, not of T" \
     '(code (cases 0 "T" (alt "T.c" (ret 0))))' \
     '(inductive "U" (ctor "T.c" 0 0 0 0 (scalars)))' || return 1
   malformed_lcnf_case "Second default in this match" \
-    '(code (cases 0 "T" (default (ret 0)) (default (ret 0))))'
+    '(code (cases 0 "T" (default (ret 0)) (default (ret 0))))' || return 1
+  malformed_lcnf_case "Unknown type Typo: not in the file" \
+    '(code (cases 0 "Typo" (alt "T.a" (ret 0))))' || return 1
+  malformed_lcnf_case "Unknown constructor T.z: no type of the file has it" \
+    '(code (let 1 "v" "tobj" (mk "T.z") (ret 1)))' || return 1
+  malformed_lcnf_case \
+    "The initialiser act must take one parameter (the IO world); it has 2" \
+    "$ret" '(decl "act" dep ((0 "a" "tobj")(1 "b" "tobj")) "tobj" (noloc)
+ default (code (ret 0)))
+(decl "x" dep () "tobj" (noloc) default (init "act"))'
 }
 
 # A function with more parameters than OxCaml allows is refused with a message

@@ -542,6 +542,7 @@ type tables =
         (** The declarations that take and return only boxed values. *)
     missing_names : String_set.t;
     ctors : ctor String_map.t;
+    ctor_types : string String_map.t;  (** The type of each constructor. *)
     inductives : inductive String_map.t
   }
 
@@ -584,9 +585,16 @@ let arg sexp =
     | var -> Var var
     | exception Error_at _ -> expected sexp "a variable or erased")
 
-(* The exporter leaves out the types whose layouts Lean does not have: the
-   translation reports their constructors as unsupported. *)
-let find_ctor st name = String_map.find_opt name st.tables.ctors
+let find_ctor st sexp name =
+  match String_map.find_opt name st.tables.ctors with
+  | Some ctor -> ctor
+  | None ->
+    fail_at sexp "Unknown constructor %s: no type of the file has it"
+      (display_name name)
+
+let check_type st sexp name =
+  if not (String_map.mem name st.tables.inductives)
+  then fail_at sexp "Unknown type %s: not in the file" (display_name name)
 
 (** The parameters of a declaration that the code applies, or [None] if Lean
     gave no code for it. *)
@@ -643,12 +651,12 @@ let rec value st sexp =
     | "mk", c :: args ->
       let name = string ~what:"constructor" c in
       let args = List.map arg args in
-      (match find_ctor st name with
-      | Some ctor when List.compare_length_with args ctor.size <> 0 ->
+      let ctor = find_ctor st c name in
+      if List.compare_length_with args ctor.size <> 0
+      then
         fail_at sexp "Constructor %s has %s; got %d" (display_name name)
           (plural ctor.size "object field")
-          (List.length args)
-      | Some _ | None -> ());
+          (List.length args);
       Mk (name, args)
     | "object", tag :: args ->
       Plain_object
@@ -658,8 +666,9 @@ let rec value st sexp =
     | "sproj", [base; offset; x] ->
       ignore (int ~what:"base" base : int);
       Sproj (int ~what:"byte offset" offset, var x)
-    | "ctoridx", [type_name; x; call] -> (
-      let type_name = string ~what:"type name" type_name in
+    | "ctoridx", [type_sexp; x; call] -> (
+      let type_name = string ~what:"type name" type_sexp in
+      check_type st type_sexp type_name;
       let x' = var x in
       match value st call with
       | Fap (_, args)
@@ -778,10 +787,9 @@ let rec code st sexp =
       | Unsupported_value _ ->
         ());
       (match value with
-      | Mk (name, _) -> (
-        match find_ctor st name with
-        | Some ctor -> Hashtbl.replace st.allocated binder.var ctor
-        | None -> ())
+      | Mk (name, _) ->
+        Hashtbl.replace st.allocated binder.var
+          (String_map.find name st.tables.ctors)
       | Lit _ | Erased_value | Ap _ | Plain_object _ | Oproj _ | Uproj _
       | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ | Ctor_index _
       | Unsupported_value _ ->
@@ -822,8 +830,11 @@ and final st sexp =
   | List ({ form = Atom "jmp"; _ } :: j :: args) ->
     Jmp (var j, List.map arg args)
   | List
-      ({ form = Atom "cases"; _ } :: x :: { form = String type_name; _ } :: alts)
-    ->
+      ({ form = Atom "cases"; _ }
+      :: x
+      :: ({ form = String type_name; _ } as type_sexp)
+      :: alts) ->
+    check_type st type_sexp type_name;
     Cases (var x, Some type_name, alternatives st (Some type_name) alts)
   | List ({ form = Atom "cases"; _ } :: x :: alts) ->
     Cases (var x, None, alternatives st None alts)
@@ -836,13 +847,6 @@ and final st sexp =
   | Atom _ | String _ | List _ -> expected sexp "code"
 
 and alternatives st type_name alts =
-  let ctors_of_type =
-    Option.map
-      (fun (inductive : inductive) ->
-        List.map (fun (ctor : ctor) -> ctor.ctor_name) inductive.ctors)
-      (Option.bind type_name (fun name ->
-           String_map.find_opt name st.tables.inductives))
-  in
   let alts, (_ : String_set.t), (_ : bool) =
     List.fold_left
       (fun (alts, seen, has_default) alt ->
@@ -853,11 +857,13 @@ and alternatives st type_name alts =
           then
             fail_at alt "Second alternative for %s in this match"
               (display_name name);
-          (match ctors_of_type, type_name with
-          | Some ctors, Some type_name
-            when not (List.exists (String.equal name) ctors) ->
-            fail_at alt "Alternative %s is not a constructor of %s"
-              (display_name name) (display_name type_name)
+          ignore (find_ctor st c name : ctor);
+          (match String_map.find_opt name st.tables.ctor_types, type_name with
+          | Some ctor_type, Some type_name
+            when not (String.equal ctor_type type_name) ->
+            fail_at alt "Alternative %s is a constructor of %s, not of %s"
+              (display_name name) (display_name ctor_type)
+              (display_name type_name)
           | (Some _ | None), _ -> ());
           Alt (name, code st k) :: alts, String_set.add name seen, has_default
         | List [{ form = Atom "default"; _ }; k] ->
@@ -946,7 +952,12 @@ let body st (decl : decl) sexp =
   | List [{ form = Atom "init"; _ }; f] ->
     no_parameters "A declaration computed by an initialiser";
     let name = string ~what:"declaration" f in
-    ignore (callee st f name : binder list option);
+    (match callee st f name with
+    | Some params when List.compare_length_with params 1 <> 0 ->
+      fail_at f
+        "The initialiser %s must take one parameter (the IO world); it has %d"
+        (display_name name) (List.length params)
+    | Some _ | None -> ());
     Init name
   | List [{ form = Atom "import"; _ }; unit_name] ->
     Import (string ~what:"unit name" unit_name)
@@ -1066,6 +1077,14 @@ let read_items ~file ~module_name ~line_of items =
           (fun map (inductive : inductive) ->
             List.fold_left
               (fun map (ctor : ctor) -> String_map.add ctor.ctor_name ctor map)
+              map inductive.ctors)
+          String_map.empty inductives;
+      ctor_types =
+        List.fold_left
+          (fun map (inductive : inductive) ->
+            List.fold_left
+              (fun map (ctor : ctor) ->
+                String_map.add ctor.ctor_name inductive.type_name map)
               map inductive.ctors)
           String_map.empty inductives;
       inductives =

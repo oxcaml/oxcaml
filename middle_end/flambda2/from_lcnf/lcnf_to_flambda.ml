@@ -255,7 +255,9 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
   | Mk (name, args) -> (
     match G.find_ctor t name with
     | None ->
-      unsupported t env "constructor %s, whose type has no layout in the file"
+      Misc.fatal_errorf
+        "Lcnf_to_flambda: unknown constructor %s (Lcnf.read_file checks that \
+         each is in the file)"
         name
     | Some ctor ->
       if Ctor.is_block ctor.layout
@@ -273,8 +275,9 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
   | Ctor_index (type_name, var) -> (
     match G.find_inductive t type_name with
     | None ->
-      unsupported t env
-        "constructor index at the type %s, whose constructors are not given"
+      Misc.fatal_errorf
+        "Lcnf_to_flambda: unknown type %s (Lcnf.read_file checks that each is \
+         in the file)"
         type_name
     | Some [] ->
       (* No value has this type. *)
@@ -361,14 +364,14 @@ and cases t env var type_name (alts : L.alt list) : RE.t =
   in
   match explicit, Option.bind explicit arms with
   | None, _ ->
-    unsupported t env
-      "match on variable %d with an alternative for a constructor whose type \
-       has no layout in the file"
+    Misc.fatal_errorf
+      "Lcnf_to_flambda: match on variable %d with an alternative for an \
+       unknown constructor (Lcnf.read_file checks that each is in the file)"
       var
   | Some _, None ->
     unsupported t env
-      "match on variable %d with a default, whose type has no layout in the \
-       file"
+      "match on variable %d with a default, whose type is not given or has no \
+       constructors"
       var
   | Some explicit, Some arms ->
     let body = Match.dispatch t env ~scrutinee ~ty arms in

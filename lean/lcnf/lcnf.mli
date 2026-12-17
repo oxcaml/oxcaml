@@ -217,10 +217,13 @@ val in_declaration : string -> (unit -> 'a) -> 'a
 val report_errors : file:string -> (unit -> 'a) -> 'a
 
 (** Reads a file, and checks the syntax of each form and what the translation
-    relies on: the declarations, types and constructors have distinct names,
-    each variable is bound once in a declaration, the scalar fields set after an
-    allocation match the layout of the constructor, applications have the
-    arities of the declarations they apply, matches have one alternative for
-    each constructor at most, and [init_order] names declarations of the file.
-    Errors are reported at the offending form. *)
+    relies on: the declarations, types and constructors have distinct names, the
+    types and constructors that code names are in the file, each variable is
+    bound once in a declaration, the scalar fields set after an allocation match
+    the layout of the constructor, applications have the arities of the
+    declarations they apply, an initialiser takes one parameter, matches have
+    one alternative for each constructor of their type at most, and [init_order]
+    names declarations of the file. Errors are reported at the offending form.
+    That variables are used in their scope and at the types they are bound at is
+    not checked. *)
 val read_file : string -> t
