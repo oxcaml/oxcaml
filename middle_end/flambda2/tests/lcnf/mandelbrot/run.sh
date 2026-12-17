@@ -29,7 +29,8 @@
 # Compiles Mandel.lean with OxCaml, links it with an OxCaml client that
 # writes PNG files, and renders two views of the Mandelbrot set. Then
 # renders both again, small, and checks that the pixels are those that
-# Lean computes, and that the files are PNG files of the size asked for.
+# Lean computes, both those that the client receives and those that it
+# writes into the files, which are decoded again.
 #
 # Usage: run.sh [WORK_DIR [WIDTH HEIGHT]]
 #
@@ -58,15 +59,55 @@ $ocamlopt -O3 -lean "$lean" -lean-dir ../_lean -I ../_lean -o mandel.exe \
   $libs Mandel.lean main.ml
 ./mandel.exe . "$width" "$height"
 
-# The width and the height of a PNG file, from its signature and header.
-png_size() {
-  local bytes
-  bytes=$(od -A n -t x1 -N 24 "$1" | tr -d ' \n')
-  case $bytes in
-    89504e470d0a1a0a0000000d49484452*) ;;
-    *) echo "not a PNG file"; return 0 ;;
-  esac
-  echo "$((16#${bytes:32:8})) $((16#${bytes:40:8}))"
+# "W H A" for a PNG file of W by H pixels of 8-bit RGB, where A is the
+# Adler-32 checksum of its pixels, decoded from the file; or what is wrong
+# with it. Only filter 0 (none), which main.ml writes, is decoded.
+png_pixels() {
+  perl -e '
+    use strict;
+    use warnings;
+    use Compress::Zlib ();
+    my ($file) = @ARGV;
+    open my $in, "<:raw", $file or die "$file: $!\n";
+    my $data = do { local $/; <$in> };
+    my $error = sub { print "$file: $_[0]\n"; exit 0 };
+    $error->("no PNG signature") unless substr($data, 0, 8, "")
+      eq "\x89PNG\r\n\x1a\n";
+    my ($header, $idat, $end) = (undef, "", 0);
+    while (length $data >= 12 && !$end) {
+      my ($length, $kind) = unpack "Na4", $data;
+      $error->("chunk $kind is cut short") if length $data < 12 + $length;
+      my $body = substr $data, 8, $length;
+      my $crc = unpack "N", substr($data, 8 + $length, 4);
+      $error->("chunk $kind has a wrong CRC")
+        if $crc != Compress::Zlib::crc32($kind . $body);
+      substr($data, 0, 12 + $length) = "";
+      if ($kind eq "IHDR") { $header = $body }
+      elsif ($kind eq "IDAT") { $idat .= $body }
+      elsif ($kind eq "IEND") { $end = 1 }
+    }
+    $error->("no IEND chunk") unless $end;
+    $error->("something after IEND") if length $data;
+    $error->("no IHDR chunk") unless defined $header && length $header == 13;
+    my ($width, $height, $depth, $colour, @methods) = unpack "NNC5", $header;
+    $error->("not 8-bit RGB without interlacing")
+      unless $depth == 8 && $colour == 2 && "@methods" eq "0 0 0";
+    my $raw = Compress::Zlib::uncompress($idat);
+    $error->("the pixels do not decompress") unless defined $raw;
+    my $stride = 3 * $width;
+    $error->(sprintf "%d bytes of pixel rows; expected %d",
+      length $raw, $height * ($stride + 1))
+      unless length $raw == $height * ($stride + 1);
+    my ($a, $b) = (1, 0);
+    for my $y (0 .. $height - 1) {
+      my $row = substr $raw, $y * ($stride + 1), $stride + 1;
+      $error->("row $y has filter " . ord $row) if ord $row != 0;
+      for my $byte (unpack "C*", substr $row, 1) {
+        $a = ($a + $byte) % 65521;
+        $b = ($b + $a) % 65521;
+      }
+    }
+    print "$width $height ", $b * 65536 + $a, "\n";' "$1"
 }
 
 # Small enough for Lean's interpreter.
@@ -99,9 +140,14 @@ if ! diff check/expected check/actual; then
   echo "FAIL mandelbrot: the pixels are not those that Lean computes" >&2
   failed=1
 fi
-for file in check/mandel.png check/mandel_zoom.png; do
-  if [ "$(png_size "$file")" != "$size" ]; then
-    echo "FAIL mandelbrot: $file is not a PNG file of $size pixels" >&2
+for view in "whole set:check/mandel.png" "zoom:check/mandel_zoom.png"; do
+  file=${view#*:}
+  wanted="$size $(sed -n "s/^${view%%:*}: Adler-32 of the pixels //p" \
+    check/expected)"
+  found=$(png_pixels "$file")
+  if [ "$found" != "$wanted" ]; then
+    echo "FAIL mandelbrot: $file holds $found (width, height, Adler-32" \
+      "of the pixels); expected $wanted, from Lean" >&2
     failed=1
   fi
 done

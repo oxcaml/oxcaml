@@ -106,7 +106,11 @@ let render name file ~width ~height compute =
   let seconds = Unix.gettimeofday () -. start in
   let rgb = Lean_types.Byte_array.to_bytes pixels in
   if Bytes.length rgb <> 3 * width * height
-  then failwith "Mandel: wrong number of bytes";
+  then
+    failwith
+      (Printf.sprintf "%s %dx%d returned %d RGB bytes; expected 3*%d*%d=%d" name
+         width height (Bytes.length rgb) width height
+         (3 * width * height));
   write_png file ~width ~height rgb;
   Printf.printf "%s: computed in %.2fs, %s written\n%!" name seconds file;
   (* For run.sh, which compares it with what Lean computes. *)
@@ -115,14 +119,22 @@ let render name file ~width ~height compute =
 (* Usage: mandel.exe [DIRECTORY [WIDTH HEIGHT [SAMPLES [BANDS]]]] *)
 let () =
   Lean_types.Program.start ();
-  let argument n default =
-    if Array.length Sys.argv > n then int_of_string Sys.argv.(n) else default
+  let argument n name default =
+    if Array.length Sys.argv <= n
+    then default
+    else
+      match int_of_string_opt Sys.argv.(n) with
+      | Some value when value > 0 -> value
+      | Some _ | None ->
+        failwith
+          (Printf.sprintf "%s must be a positive integer; got %S" name
+             Sys.argv.(n))
   in
   let directory = if Array.length Sys.argv > 1 then Sys.argv.(1) else "." in
-  let width = argument 2 1200 in
-  let height = argument 3 800 in
-  let samples = argument 4 2 in
-  let bands = argument 5 32 in
+  let width = argument 2 "WIDTH" 1200 in
+  let height = argument 3 "HEIGHT" 800 in
+  let samples = argument 4 "SAMPLES" 2 in
+  let bands = argument 5 "BANDS" 32 in
   let nat = Lean_types.Nat.of_int in
   let view compute max_iter () =
     compute (nat width) (nat height) (nat max_iter) (nat samples) (nat bands)
