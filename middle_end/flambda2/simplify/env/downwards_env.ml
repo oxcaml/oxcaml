@@ -23,8 +23,7 @@ module TE = Flambda2_types.Typing_env
 module LCS = Lifted_constant_state
 module LC = Lifted_constant
 
-type resolver =
-  Compilation_unit.t -> Flambda2_types.Typing_env.Serializable.t option
+type resolver = Compilation_unit.t -> Flambda2_types.Serializable_env.t option
 
 type get_imported_code = unit -> Exported_code.t
 
@@ -544,7 +543,7 @@ let find_code_metadata_exn t id =
     | exception Not_found ->
       (* Sometimes the metadata is not properly reexported; try to force loading
          it. *)
-      let (_ : TE.Serializable.t option) =
+      let (_ : T.Serializable_env.t option) =
         TE.resolver t.typing_env (Code_id.get_compilation_unit id)
       in
       Code_or_metadata.code_metadata
@@ -558,7 +557,7 @@ let find_code_exn t id =
        references it. However we force loading of the corresponding .cmx to make
        sure that we will have access to the actual code (assuming the .cmx isn't
        missing). *)
-    let (_ : TE.Serializable.t option) =
+    let (_ : T.Serializable_env.t option) =
       TE.resolver t.typing_env (Code_id.get_compilation_unit id)
     in
     Exported_code.find_exn (t.get_imported_code ()) id

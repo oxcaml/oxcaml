@@ -23,7 +23,7 @@ type raw
 val from_raw : sections:File_sections.t -> raw -> t
 
 val create_raw :
-  final_typing_env:Flambda2_types.Typing_env.Serializable.t ->
+  final_typing_env:Flambda2_types.Serializable_env.t ->
   all_code:Exported_code.t ->
   exported_offsets:Exported_offsets.t ->
   used_value_slots:Value_slot.Set.t ->
@@ -31,7 +31,7 @@ val create_raw :
   raw
 
 val import_typing_env_and_code :
-  t -> Flambda2_types.Typing_env.Serializable.t * Exported_code.t
+  t -> Flambda2_types.Serializable_env.t * Exported_code.t
 
 val exported_offsets : t -> Exported_offsets.t
 

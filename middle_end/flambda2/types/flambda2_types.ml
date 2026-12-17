@@ -14,6 +14,7 @@
 (*                                                                        *)
 (**************************************************************************)
 
+module Serializable_env = Serializable_env
 module Typing_acc = Typing_acc
 
 module Typing_env = struct
