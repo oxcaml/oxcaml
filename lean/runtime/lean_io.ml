@@ -279,6 +279,17 @@ let[@inline] protect ?file f : _ io =
     Error (decode_unix_error ?file error)
   | exception End_of_file -> Error Unexpected_eof
 
+let nul_error s =
+  Invalid_argument (Some s, "string contains NUL bytes", untag 22)
+
+(* As in Lean, a path (or another string for the system) with a NUL byte is
+   refused before it reaches the system, which would take it to end at that
+   byte: a path would name another file. *)
+let[@inline] without_nul strings f : _ io =
+  match List.find_opt (fun s -> String.contains s '\000') strings with
+  | Some s -> Error (nul_error s)
+  | None -> f ()
+
 (* References *)
 
 let[@inline] lean_st_mk_ref (a : Obj.t) = Lean_ref.make a
@@ -673,6 +684,7 @@ let open_handle path ~input ~output =
 (* [Handle.mk]: the modes are [read], [write], [writeNew], [readWrite] and
    [append]. *)
 let lean_io_prim_handle_mk path mode =
+  without_nul [path] @@ fun () ->
   match tag mode with
   | 0 -> open_handle path ~input:true ~output:None
   | 1 -> open_handle path ~input:false ~output:(Some [Open_creat; Open_trunc])
@@ -815,14 +827,19 @@ let lean_io_prim_handle_unlock handle : unit io =
 
 (* Files and directories *)
 
-let lean_io_remove_file path = protect ~file:path (fun () -> Sys.remove path)
+let lean_io_remove_file path =
+  without_nul [path] @@ fun () ->
+  protect ~file:path (fun () -> Sys.remove path)
 
 let lean_io_create_dir path =
+  without_nul [path] @@ fun () ->
   protect ~file:path (fun () -> Sys.mkdir path 0o777)
 
-let lean_io_remove_dir path = protect ~file:path (fun () -> Sys.rmdir path)
+let lean_io_remove_dir path =
+  without_nul [path] @@ fun () -> protect ~file:path (fun () -> Sys.rmdir path)
 
 let lean_io_rename source target =
+  without_nul [source; target] @@ fun () ->
   protect ~file:(source ^ " and/or " ^ target) (fun () ->
       Sys.rename source target)
 
@@ -832,6 +849,7 @@ let lean_io_rename source target =
 external rename_if_new : string -> string -> int = "lean_rename_if_new"
 
 let lean_io_rename_if_new source target =
+  without_nul [source; target] @@ fun () ->
   protect ~file:(source ^ " and/or " ^ target) (fun () ->
       match rename_if_new source target with
       | 0 -> ()
@@ -841,14 +859,17 @@ let lean_io_rename_if_new source target =
         raise (Unix.Unix_error (error_of_errno (-code), "rename", target)))
 
 let lean_io_hard_link source target =
+  without_nul [source; target] @@ fun () ->
   protect ~file:source (fun () -> Unix.link source target)
 
 let lean_chmod path mode =
+  without_nul [path] @@ fun () ->
   protect ~file:path (fun () -> Unix.chmod path (tag mode))
 
 (* [IO.FS.DirEntry]s, as root and file name, in the order of [readdir];
    [lean_runtime.ml] makes the array. *)
 let read_dir_entries path =
+  without_nul [path] @@ fun () ->
   protect ~file:path (fun () ->
       Array.to_list (Array.map (fun name -> path, name) (Sys.readdir path)))
 
@@ -861,7 +882,7 @@ let realpath path =
   | exception Unix.Unix_error _ ->
     Error (No_file_or_directory (path, "", untag 2))
 
-let lean_io_realpath path = realpath path
+let lean_io_realpath path = without_nul [path] @@ fun () -> realpath path
 
 let lean_io_app_path () =
   match realpath Sys.executable_name with
@@ -898,6 +919,7 @@ let system_time t =
   { sec = Lean_nat.int_of_int (Float.to_int sec); nsec = untag nsec }
 
 let metadata ~lstat path =
+  without_nul [path] @@ fun () ->
   protect ~file:path (fun () ->
       let stat = if lstat then Unix.LargeFile.lstat else Unix.LargeFile.stat in
       let st = stat path in
@@ -1036,6 +1058,7 @@ let lean_io_set_heartbeats (count : Lean_nat.nat) =
 let lean_io_process_get_current_dir () = lean_io_current_dir ()
 
 let lean_io_process_set_current_dir path =
+  without_nul [path] @@ fun () ->
   protect ~file:path (fun () -> Sys.chdir path)
 
 let lean_io_process_get_pid () = untag (Unix.getpid ())
@@ -1148,9 +1171,6 @@ let spawn_error ~cmd ~cwd error =
   match cwd_error with
   | Some (dir, e) -> decode_unix_error ~file:dir e
   | None -> decode_unix_error ~file:cmd error
-
-let nul_error s =
-  Invalid_argument (Some s, "string contains NUL bytes", untag 22)
 
 let close_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
 
@@ -1321,17 +1341,15 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
       pipes;
     error
   in
-  match List.find_opt (fun s -> String.contains s '\000') strings with
-  | Some s -> Error (nul_error s)
-  | None -> (
-    ignore_sigpipe ();
-    reap_children ();
-    match start () with
-    | pid -> finish pid
-    | exception Unix.Unix_error (error, "exec", _) ->
-      failed (Error (spawn_error ~cmd ~cwd error))
-    | exception Unix.Unix_error (error, _, _) ->
-      failed (Error (decode_unix_error error)))
+  without_nul strings @@ fun () ->
+  ignore_sigpipe ();
+  reap_children ();
+  match start () with
+  | pid -> finish pid
+  | exception Unix.Unix_error (error, "exec", _) ->
+    failed (Error (spawn_error ~cmd ~cwd error))
+  | exception Unix.Unix_error (error, _, _) ->
+    failed (Error (decode_unix_error error))
 
 (* Waits for the child to exit. It may be waiting for the end of its
    standard input, whose handle Lean would have closed when it was dropped:

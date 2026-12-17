@@ -204,6 +204,31 @@ def main : IO Unit := do
   attempt "realPath missing"
     (do let _ ← IO.FS.realPath (dir / "missing"); pure "")
   attempt "user error" (throw (IO.userError "boom"))
+  -- A path with a NUL byte is refused: it does not name the file whose name
+  -- is what comes before that byte.
+  let nul : FilePath := file.toString ++ "\x00x"
+  let other := dir / "other.txt"
+  let refused (name : String) (x : IO Unit) : IO Unit := do
+    try x; IO.println s!"{name}: done"
+    catch e => IO.println s!"{name}: {(describe e).replace "\x00" "\\0"}"
+  refused "mk" (discard <| IO.FS.Handle.mk nul .read)
+  refused "mk append" (discard <| IO.FS.Handle.mk nul .append)
+  refused "removeFile" (IO.FS.removeFile nul)
+  refused "createDir" (IO.FS.createDir nul)
+  refused "removeDir" (IO.FS.removeDir nul)
+  refused "rename" (IO.FS.rename nul other)
+  refused "rename to" (IO.FS.rename other nul)
+  refused "renameIfNew" (IO.FS.renameIfNew nul other)
+  refused "renameIfNew to" (IO.FS.renameIfNew other nul)
+  refused "hardLink" (IO.FS.hardLink nul other)
+  refused "hardLink to" (IO.FS.hardLink file nul)
+  refused "setAccessRights" (IO.setAccessRights nul {})
+  refused "readDir" (discard nul.readDir)
+  refused "realPath" (discard <| IO.FS.realPath nul)
+  refused "metadata" (discard nul.metadata)
+  refused "symlinkMetadata" (discard nul.symlinkMetadata)
+  IO.println s!"after NUL {← file.pathExists} {← other.pathExists} {
+    (← file.metadata).numLinks} {← IO.FS.readFile file}"
   IO.FS.removeFile file
   IO.println s!"removed {← file.pathExists}"
   IO.FS.removeDirAll dir
