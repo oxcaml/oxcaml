@@ -140,5 +140,18 @@ def sharing : List String :=
     toString ((e.liftLooseBVars 0 1).looseBVarRange), toString (Expr.lt e e'),
     toString (Expr.quickLt e i || Expr.quickLt i e) ]
 
+unsafe def sameImpl {α : Type} (a b : α) : Bool := ptrEq a b
+
+/-- Whether two values are the same object. -/
+@[implemented_by sameImpl]
+def same {α : Type} (_ _ : α) : Bool := false
+
+/-- An empty substitution leaves a term as it is, but only the reverse ones
+make its loose bound variables again. -/
+def identities : List String :=
+  exprs.map fun e =>
+    s!"{same e (e.instantiate #[])} {same e (e.instantiateRange 0 0 #[])} \
+      {same e (e.instantiateRev #[])} {same e (e.instantiateRevRange 0 0 #[])}"
+
 def results : List String :=
-  descriptions ++ tables ++ substitutions ++ levelTable ++ sharing
+  descriptions ++ tables ++ substitutions ++ levelTable ++ sharing ++ identities

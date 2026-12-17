@@ -753,9 +753,11 @@ let lean_expr_lower_loose_bvars e (start : nat) (by : nat) =
   else e
 
 (** [e] with its loose bound variables [0] to [count - 1] replaced by [subst 0]
-    to [subst (count - 1)], and the others lowered by [count]. *)
-let instantiate e ~count ~subst =
-  if loose_bvar_range e = 0 || count = 0
+    to [subst (count - 1)], and the others lowered by [count]. As in Lean, only
+    [~rev:false] returns [e] itself for an empty substitution; with [~rev:true]
+    its loose bound variables are made again. *)
+let instantiate e ~rev ~count ~subst =
+  if loose_bvar_range e = 0 || (count = 0 && not rev)
   then e
   else
     replace e ~skip:(below_range ~start:0) ~f:(fun e offset ->
@@ -774,14 +776,16 @@ let[@inline] array_get (a : Lean_array.t) i : expr =
   Obj.obj (Lean_array.get a i)
 
 let lean_expr_instantiate1 e (value : expr) =
-  instantiate e ~count:1 ~subst:(fun _ -> value)
+  instantiate e ~rev:false ~count:1 ~subst:(fun _ -> value)
 
 let lean_expr_instantiate e (subst : Lean_array.t) =
-  instantiate e ~count:(Lean_array.size subst) ~subst:(array_get subst)
+  instantiate e ~rev:false ~count:(Lean_array.size subst)
+    ~subst:(array_get subst)
 
 let lean_expr_instantiate_rev e (subst : Lean_array.t) =
   let count = Lean_array.size subst in
-  instantiate e ~count ~subst:(fun i -> array_get subst (count - i - 1))
+  instantiate e ~rev:true ~count ~subst:(fun i ->
+      array_get subst (count - i - 1))
 
 (** The range of [subst] from [start] to [stop], which must be one. *)
 let range ~what (start : nat) (stop : nat) (subst : Lean_array.t) =
@@ -794,12 +798,12 @@ let range ~what (start : nat) (stop : nat) (subst : Lean_array.t) =
 
 let lean_expr_instantiate_range e start stop (subst : Lean_array.t) =
   let start, stop = range ~what:"instantiateRange" start stop subst in
-  instantiate e ~count:(stop - start) ~subst:(fun i ->
+  instantiate e ~rev:false ~count:(stop - start) ~subst:(fun i ->
       array_get subst (start + i))
 
 let lean_expr_instantiate_rev_range e start stop (subst : Lean_array.t) =
   let start, stop = range ~what:"instantiateRevRange" start stop subst in
-  instantiate e ~count:(stop - start) ~subst:(fun i ->
+  instantiate e ~rev:true ~count:(stop - start) ~subst:(fun i ->
       array_get subst (stop - i - 1))
 
 (** [e] with the free and meta variables that are among the first [count]
