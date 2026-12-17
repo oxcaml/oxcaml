@@ -4,9 +4,8 @@
 # compared. A line that the statement empties is dropped.
 Misc s/^timing \(on stderr\) \S+ms$/timing (on stderr) ...ms/
 # dbgTraceIfShared never prints (see "Exclusivity" in
-# LEAN-SEMANTIC-DIFFERENCES.md). allocprof prints nothing, where Lean
-# prints its label and that it has no data: a defect, not yet fixed.
-Runtimemisc $_ = "" if /^shared RC |^(allocations|failing|)$|^Allocation p/
+# LEAN-SEMANTIC-DIFFERENCES.md).
+Runtimemisc $_ = "" if /^shared RC /
 # Lean's panics end with a line of two spaces, which the expected file has
 # without them.
 Bytearrays s/ +$//

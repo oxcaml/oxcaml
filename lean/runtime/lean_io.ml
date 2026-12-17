@@ -1027,8 +1027,17 @@ let lean_io_timeit message (f : unit -> 'a io) =
   let (_ : unit io) = (lean_get_stderr ()).put_str text () in
   result
 
-(* Allocations are not profiled. *)
-let lean_io_allocprof (_message : string) (f : unit -> 'a io) = f ()
+(* Allocations are not profiled: as Lean built without [RUNTIME_STATS] does,
+   this says so on the standard error of the task, after [f] has run. *)
+let lean_io_allocprof message (f : unit -> 'a io) =
+  let result = f () in
+  let text =
+    message
+    ^ "\nAllocation profiling data is not available, compile lean using `-D \
+       RUNTIME_STATS=ON`\n\n"
+  in
+  let (_ : unit io) = (lean_get_stderr ()).put_str text () in
+  result
 
 let initializing = Atomic.make true
 
