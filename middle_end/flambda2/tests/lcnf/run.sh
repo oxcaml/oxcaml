@@ -129,12 +129,12 @@ run_test() {
   fi
   compile "$test" || return 1
   if grep -q '^def results ' "$test.lean"; then
-    cat > "Run$test.lean" <<END
+    cat > "Run$test.lean" <<END || return 1
 import $test
 def main : IO Unit := do
   for line in results do IO.println line
 END
-    cat > "${test}_main.ml" <<END
+    cat > "${test}_main.ml" <<END || return 1
 let () = Lean_types.Program.start ()
 let () = List.iter print_endline $test.results
 END
@@ -146,13 +146,18 @@ END
     program="$test.lean"
     client=
   fi
-  # Removed first, so that run_stress.sh never takes what an earlier run
-  # left for what Lean does.
-  rm -f "$test.expected.status"
+  # What an earlier run left is removed first, so that it can never be taken
+  # for what this run gives. This function runs as the condition of an [if],
+  # where [set -e] does nothing: every step that has to succeed is followed
+  # by [|| return 1].
+  rm -f "$test.expected.status" "$test.lean.ending" "$test.expected" \
+    "$test.lean.stderr" "$test.ending" "$test.actual" "$test.stderr" \
+    "$test.diff" "$test.stderr.wanted" "$test.stderr.normalised" \
+    "$test.stderr.diff" || return 1
   LEAN_PATH=_lean run_limited "$timeout" "$test.lean.ending" \
     "$lean" --run "$program" ${args[@]+"${args[@]}"} < "$input" \
-    > "$test.expected" 2> "$test.lean.stderr"
-  expected=$(cat "$test.lean.ending")
+    > "$test.expected" 2> "$test.lean.stderr" || return 1
+  expected=$(cat "$test.lean.ending") || return 1
   case $expected in
     "exit "*) ;;
     *)
@@ -170,16 +175,15 @@ END
     return 1
   fi
   run_limited "$timeout" "$test.ending" "./$test.exe" \
-    ${args[@]+"${args[@]}"} < "$input" > "$test.actual" 2> "$test.stderr"
-  actual=$(cat "$test.ending")
+    ${args[@]+"${args[@]}"} < "$input" > "$test.actual" 2> "$test.stderr" \
+    || return 1
+  actual=$(cat "$test.ending") || return 1
   if [ "$actual" != "$expected" ]; then
     echo "  $test (run): ./$test.exe $(describe_ending "$timeout" "$actual")," \
       "expected $expected as under Lean; see $work/$test.stderr and" \
       "$work/$test.lean.stderr"
     return 1
   fi
-  # For run_stress.sh: how Lean ends, now that the program does the same.
-  echo "$expected" > "$test.expected.status"
   if ! diff "$test.expected" "$test.actual" > "$test.diff"; then
     echo "  $test (run): standard output differs from Lean's; see" \
       "$work/$test.diff"
@@ -188,11 +192,13 @@ END
   # What run_stress.sh compares with too.
   if [ -f "$here/$test.stderr.expected" ]; then
     normalise_stderr "$test" "$here/$test.stderr.expected" \
-      > "$test.stderr.wanted"
+      > "$test.stderr.wanted" || return 1
   else
-    normalise_stderr "$test" "$test.lean.stderr" > "$test.stderr.wanted"
+    normalise_stderr "$test" "$test.lean.stderr" > "$test.stderr.wanted" \
+      || return 1
   fi
-  normalise_stderr "$test" "$test.stderr" > "$test.stderr.normalised"
+  normalise_stderr "$test" "$test.stderr" > "$test.stderr.normalised" \
+    || return 1
   if ! diff "$test.stderr.wanted" "$test.stderr.normalised" \
       > "$test.stderr.diff"
   then
@@ -202,6 +208,9 @@ END
       "see $work/$test.stderr.diff"
     return 1
   fi
+  # For run_stress.sh: how Lean ends, now that the program does the same and
+  # prints the same.
+  echo "$expected" > "$test.expected.status" || return 1
 }
 
 failed=0

@@ -135,10 +135,11 @@ execute() (
     . "$sources/$1.lean.init.sh"
   fi
   ulimit -S -s "${TEST_STACK_SIZE:-8192}"
-  cd pile
+  cd pile || exit 1
   run_limited "$timeout" "../$2.ending" ../compile_test.exe \
-    ${TEST_ARGS[@]+"${TEST_ARGS[@]}"} < /dev/null > "../$2.out" 2>&1
-  echo "$TEST_EXIT" > "../$2.status.expected"
+    ${TEST_ARGS[@]+"${TEST_ARGS[@]}"} < /dev/null > "../$2.out" 2>&1 \
+    || exit 1
+  echo "$TEST_EXIT" > "../$2.status.expected" || exit 1
 )
 
 run_test() {
@@ -169,19 +170,25 @@ run_test() {
       return 1
     fi
   fi
+  # As in run.sh: nothing of an earlier run is taken for this one, and
+  # each step that has to succeed is followed by [|| return 1] (or, in
+  # [execute], [|| exit 1]).
+  rm -f "$module.ending" "$module.out" "$module.status.expected" \
+    "$module.out.expected" "$module.diff" || return 1
   execute "$name" "$module" || return 1
-  ending=$(cat "$module.ending")
-  expected=$(cat "$module.status.expected")
+  ending=$(cat "$module.ending") || return 1
+  expected=$(cat "$module.status.expected") || return 1
   # Timings vary.
   perl -p -i -e \
-    's/^measurement: (\S+) \S+( \S+)?$/measurement: $1 .../' "$module.out"
-  rule=$(listed compile_tests.normalise "$name")
+    's/^measurement: (\S+) \S+( \S+)?$/measurement: $1 .../' "$module.out" \
+    || return 1
+  rule=$(listed compile_tests.normalise "$name") || return 1
   if [ -f "$sources/$name.lean.out.ignored" ]; then
     :
   elif [ -f "$sources/$name.lean.out.expected" ]; then
     perl -p -e "$rule" "$sources/$name.lean.out.expected" \
-      > "$module.out.expected"
-    perl -p -i -e "$rule" "$module.out"
+      > "$module.out.expected" || return 1
+    perl -p -i -e "$rule" "$module.out" || return 1
     if ! diff --strip-trailing-cr "$module.out.expected" "$module.out" \
         > "$module.diff"; then
       echo "  $name (run): standard output and error differ from" \

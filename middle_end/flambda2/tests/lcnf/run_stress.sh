@@ -110,13 +110,17 @@ run_test() {
   fi
   # How Lean ended: run.sh has just checked that the program does the same
   # with the usual settings.
-  expected=$(cat "$test.expected.status")
+  expected=$(cat "$test.expected.status") || return 1
   for setting in "${settings[@]}"; do
     for ((run = 1; run <= runs; run++)); do
+      # As in run.sh: nothing of an earlier run is taken for this one, and
+      # each step that has to succeed is followed by [|| return 1].
+      rm -f "$test.stress.ending" "$test.stress.out" "$test.stress.err" \
+        "$test.stress.diff" "$test.stress.err.normalised" || return 1
       OCAMLRUNPARAM=$setting run_limited "$timeout" "$test.stress.ending" \
         "./$test.exe" ${args[@]+"${args[@]}"} < "$input" \
-        > "$test.stress.out" 2> "$test.stress.err"
-      ending=$(cat "$test.stress.ending")
+        > "$test.stress.out" 2> "$test.stress.err" || return 1
+      ending=$(cat "$test.stress.ending") || return 1
       if [ "$ending" != "$expected" ]; then
         echo "  $test run $run, OCAMLRUNPARAM=$setting: ./$test.exe" \
           "$(describe_ending "$timeout" "$ending"), expected $expected;" \
@@ -130,7 +134,7 @@ run_test() {
         return 1
       fi
       normalise_stderr "$test" "$test.stress.err" \
-        > "$test.stress.err.normalised"
+        > "$test.stress.err.normalised" || return 1
       if ! diff "$test.stderr.wanted" "$test.stress.err.normalised" \
           > "$test.stress.diff"
       then

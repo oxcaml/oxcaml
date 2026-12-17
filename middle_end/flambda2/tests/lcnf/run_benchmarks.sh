@@ -119,9 +119,13 @@ run_benchmark() {
       "expected 0; see $work/$module.link.log"
     return 1
   fi
+  # As in run.sh: nothing of an earlier run is taken for this one, and
+  # each step that has to succeed is followed by [|| return 1].
+  rm -f "$module.ending" "$module.out" "$module.out.normalised" \
+    "$module.diff" || return 1
   run_limited "$timeout" "$module.ending" "./$module.exe" \
-    $(arguments "$name") < /dev/null > "$module.out" 2>&1
-  ending=$(cat "$module.ending")
+    $(arguments "$name") < /dev/null > "$module.out" 2>&1 || return 1
+  ending=$(cat "$module.ending") || return 1
   if [ "$ending" != "exit 0" ]; then
     echo "  $name (run): ./$module.exe $(describe_ending "$timeout" \
       "$ending"), expected exit 0; see $work/$module.out"
@@ -132,7 +136,7 @@ run_benchmark() {
   fi
   # Timings vary.
   sed 's/^\(measurement: [^ ]*\) .*/\1 .../' "$module.out" \
-    > "$module.out.normalised"
+    > "$module.out.normalised" || return 1
   if [ -f "$sources/$name.lean.out.expected" ]; then
     if ! diff "$sources/$name.lean.out.expected" "$module.out.normalised" \
         > "$module.diff"; then

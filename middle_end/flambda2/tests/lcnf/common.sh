@@ -124,10 +124,10 @@ test_modules() {
 # in stderr.normalise, if there is one.
 normalise_stderr() {
   local here rule
-  here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || return 1
   rule=$(awk -v name="$1" \
     '$1 == name { $1 = ""; sub(/^ */, ""); print; exit }' \
-    "$here/stderr.normalise")
+    "$here/stderr.normalise") || return 1
   perl -n -e '
     next if /^backtrace:$/
       || /^(?:Called from|Raised at|Re-raised at) /
