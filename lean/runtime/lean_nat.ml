@@ -620,7 +620,7 @@ let nat_of_digits s start stop =
   else nat_of_mag (mag_of_digits s start stop)
 
 let nat_of_decimal s =
-  if s <> "" && String.for_all is_digit s
+  if (not (String.equal s "")) && String.for_all is_digit s
   then Some (nat_of_digits s 0 (String.length s))
   else None
 

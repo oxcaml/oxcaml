@@ -2060,7 +2060,7 @@ let lean_decode_decimal_lit s : nat option =
   let digits = String.concat "" (String.split_on_char '_' s) in
   if not valid
   then None
-  else if digits = ""
+  else if String.equal digits ""
   then Some (nat_of_int 0)
   else nat_of_decimal digits
 

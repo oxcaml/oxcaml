@@ -900,7 +900,9 @@ let lean_io_create_tempdir () =
 (* The environment, the clock, randomness and exiting *)
 
 let lean_io_getenv name =
-  if name = "" || String.contains name '=' || String.contains name '\000'
+  if String.equal name ""
+     || String.contains name '='
+     || String.contains name '\000'
   then None
   else Option.map text (Sys.getenv_opt name)
 
@@ -1034,7 +1036,8 @@ type child =
    error rather than the end of the program. *)
 let ignore_sigpipe () = Sys.Safe.set_signal Sys.sigpipe Signal_ignore
 
-let is_env_var_name name = name <> "" && not (String.contains name '=')
+let is_env_var_name name =
+  not (String.equal name "" || String.contains name '=')
 
 (* The environment of the child, from that of this process if [inherit],
    with [changes] made. *)

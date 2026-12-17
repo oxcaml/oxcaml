@@ -258,7 +258,7 @@ let rec add_name buffer name =
   | Str { prefix; string; _ } ->
     add_prefix prefix;
     Buffer.add_string buffer
-      (if string = "" then "\xc2\xab\xc2\xbb" else string)
+      (if String.equal string "" then "\xc2\xab\xc2\xbb" else string)
   | Num { prefix; number; _ } ->
     add_prefix prefix;
     Buffer.add_string buffer (nat_to_decimal number)
