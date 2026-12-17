@@ -554,6 +554,8 @@ and expression i ppf x =
       expression i ppf e
   | Pexp_break ->
     line i ppf "Pexp_break\n"
+  | Pexp_continue ->
+    line i ppf "Pexp_continue\n"
 
 and block_access i ppf = function
   | Baccess_field lid ->

@@ -1337,6 +1337,7 @@ and simple_expr ctxt f x =
         pp f fmt (pattern ctxt) s expression e1 direction_flag
           df expression e2 expression e3
     | Pexp_break -> pp f "break_"
+    | Pexp_continue -> pp f "continue_"
     | Pexp_let _ | Pexp_function _ | Pexp_apply _ | Pexp_match _ | Pexp_try _
     | Pexp_construct _ | Pexp_variant (_, Some _)
     | Pexp_field _ | Pexp_unboxed_field _ | Pexp_setfield _

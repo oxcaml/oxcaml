@@ -595,6 +595,7 @@ and expression_desc =
   | Pexp_borrow of expression
     (** borrow_ exp *)
   | Pexp_break (** break_ *)
+  | Pexp_continue (** continue_ *)
 
 and case =
     {

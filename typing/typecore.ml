@@ -9738,6 +9738,7 @@ and type_expect_
         exp_attributes = sexp.pexp_attributes;
         exp_env = env;
       }
+  | Pexp_continue -> fatal_error "unimplemented"
 
 and type_block_access env expected_base_ty principal
     (ba : Parsetree.block_access) : type_block_access_result =

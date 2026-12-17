@@ -312,6 +312,8 @@ module Exp = struct
   let borrow ?loc ?attrs a = mk ?loc ?attrs (Pexp_borrow a)
 
   let break ?loc ?attrs () = mk ?loc ?attrs Pexp_break
+
+  let continue ?loc ?attrs () = mk ?loc ?attrs Pexp_continue
 end
 
 module Mty = struct

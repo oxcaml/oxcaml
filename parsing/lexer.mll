@@ -60,6 +60,7 @@ let all_keywords =
     "break_", BREAK, oxcaml;
     "class", CLASS, v1_0;
     "constraint", CONSTRAINT, v1_0;
+    "continue_", CONTINUE, oxcaml;
     "do", DO, always;
     "done", DONE, always;
     "downto", DOWNTO, always;
