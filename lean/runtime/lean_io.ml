@@ -721,10 +721,14 @@ let output_of handle f : _ io =
             f output;
             Out_channel.flush output))
 
+(* The position of a flushed handle. That of the output is asked of the
+   system: in append mode, the system writes at the end of the file, wherever
+   that is then, and the channel does not know where that was. *)
 let position handle =
   match handle.input, handle.output with
   | Some input, _ when handle.reading -> In_channel.pos input
-  | _, Some output -> Out_channel.pos output
+  | _, Some output ->
+    Unix.LargeFile.lseek (Unix.descr_of_out_channel output) 0L SEEK_CUR
   | Some input, None -> In_channel.pos input
   | None, None -> 0L
 

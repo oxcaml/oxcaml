@@ -108,6 +108,23 @@ def main : IO Unit := do
     let _ ← h.getLine
     h.truncate
   IO.println s!"truncated {repr (← IO.FS.readFile (dir / "c.txt"))}"
+  -- In append mode, the position is the end of the file, which another
+  -- handle may have moved.
+  let appended := dir / "appended.txt"
+  IO.FS.writeFile appended "abc"
+  IO.FS.withFile appended .append fun h => do
+    h.putStr "xy"
+    h.flush
+    h.truncate
+    IO.println s!"append truncated {repr (← IO.FS.readFile appended)}"
+    IO.FS.withFile appended .append fun h => h.putStr "z"
+    h.putStr "w"
+    h.flush
+    h.truncate
+    IO.println s!"after other {repr (← IO.FS.readFile appended)}"
+    h.rewind
+    h.truncate
+    IO.println s!"rewound {repr (← IO.FS.readFile appended)}"
   attempt "writeNew existing"
     (do let _ ← IO.FS.Handle.mk (dir / "c.txt") .writeNew; pure "")
   IO.FS.withFile (dir / "d.txt") .writeNew fun h => h.putStr "new"
