@@ -47,6 +47,15 @@ def v : Level := .max (.succ u) (.imax (.mvar ⟨`w⟩) .zero)
 
 def f (a b : Expr) : Expr := mkApp2 (.const `f [u, v]) a b
 
+/-- Names with macro scopes, in the current module and imported. -/
+def hygienic : Name := addMacroScope `M `x 1
+
+def imported : Name := addMacroScope `M (addMacroScope `N `x.y 2) 3
+
+/-- A binder whose name its body uses as a free variable. -/
+def clash (n : Name) : Expr :=
+  .lam n (.sort .zero) (.app (.bvar 0) (.fvar ⟨n⟩)) .default
+
 def exprs : List Expr :=
   [ nat, x, y, m, .bvar 0, .bvar 3, .sort .zero, .sort (.succ .zero), .sort v,
     .sort (.succ (.succ u)), .lit (.natVal 42), .lit (.strVal "a \"b\""),
@@ -68,7 +77,10 @@ def exprs : List Expr :=
     .proj `Prod 1 (f x (.bvar 5)),
     .lam `x nat (.lam `x nat (f (.bvar 0) (f (.bvar 1) x)) .default) .default,
     .lam (.num .anonymous 3) nat (.bvar 0) .default,
-    mkAppN (.const `g []) #[x, y, m, nat, .bvar 2] ]
+    mkAppN (.const `g []) #[x, y, m, nat, .bvar 2],
+    clash hygienic, clash imported, clash `x,
+    .mdata (KVMap.empty.insert `k (.ofString "A\x00B")) (.bvar 0),
+    .lit (.strVal "C\x00D") ]
 
 def describe (e : Expr) : String :=
   s!"{e.dbgToString} hash={e.hash} range={e.looseBVarRange} \

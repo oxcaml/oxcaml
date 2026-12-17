@@ -200,6 +200,17 @@ let mk_str prefix string =
   let hash = mix_hash (name_hash prefix) (string_hash string) in
   Str { prefix; string; hash = unbox_int64 hash }
 
+let uint64_size = lean_nat_shiftl (nat_of_int 1) (nat_of_int 64)
+
+let mk_num prefix number =
+  let number_hash =
+    if tag (lean_nat_dec_lt number uint64_size) <> 0
+    then nat_low64 number
+    else 17L
+  in
+  let hash = mix_hash (name_hash prefix) number_hash in
+  Num { prefix; number; hash = unbox_int64 hash }
+
 let rec name_eq a b =
   a == b
   ||
@@ -1312,13 +1323,47 @@ let rec uses_name e name =
   | Let { ty; value; body; _ } ->
     uses_name ty name || uses_name value name || uses_name body name
 
-(* Lean's [Name.appendIndexAfter], without its treatment of names that have
-   macro scopes. *)
+let rec has_macro_scopes name =
+  match name with
+  | Str { string; _ } -> String.equal string "_hyg"
+  | Num { prefix; _ } -> has_macro_scopes prefix
+  | Anonymous -> false
+
+(** Lean's [Name.modifyBase]: [f] applied to the part of a name that comes
+    before its macro scopes, which are then put back. They start at the last
+    component [_@]. As in Lean, a name that ends as one with macro scopes does
+    but has no [_@] is taken to be the anonymous name (Lean also panics), and
+    one that ends with [_hyg] has no scopes to put back. *)
+let modify_base name f =
+  let rec split name =
+    match name with
+    | Anonymous -> None
+    | Str { prefix; string = "_@" as string; _ } ->
+      Some (prefix, fun base -> mk_str base string)
+    | Str { prefix; string; _ } ->
+      Option.map
+        (fun (base, rebuild) -> base, fun base -> mk_str (rebuild base) string)
+        (split prefix)
+    | Num { prefix; number; _ } ->
+      Option.map
+        (fun (base, rebuild) -> base, fun base -> mk_num (rebuild base) number)
+        (split prefix)
+  in
+  if not (has_macro_scopes name)
+  then f name
+  else
+    match split name, name with
+    | None, _ -> f Anonymous
+    | Some (base, _), (Anonymous | Str _) -> f base
+    | Some (base, rebuild), Num _ -> rebuild (f base)
+
+(** Lean's [Name.appendIndexAfter]. *)
 let append_index name i =
   let suffix = "_" ^ Int.to_string i in
-  match name with
-  | Str { prefix; string; _ } -> mk_str prefix (string ^ suffix)
-  | Anonymous | Num _ -> mk_str name suffix
+  modify_base name (fun name ->
+      match name with
+      | Str { prefix; string; _ } -> mk_str prefix (string ^ suffix)
+      | Anonymous | Num _ -> mk_str name suffix)
 
 (** The body of a binder named [name], with a free variable that [body] does not
     have in place of the bound one, and that variable's name. *)
@@ -1341,16 +1386,16 @@ let rec fix_name name =
   | Str { prefix; string; _ } ->
     let fixed = fix_name prefix in
     if fixed == prefix then name else mk_str fixed string
-  | Num { prefix; number; hash = _ } ->
+  | Num { prefix; number; _ } ->
     let fixed = fix_name prefix in
-    if fixed == prefix
-    then name
-    else
-      let number_hash = if is_small number then nat_low64 number else 17L in
-      let hash = mix_hash (name_hash fixed) number_hash in
-      Num { prefix = fixed; number; hash = unbox_int64 hash }
+    if fixed == prefix then name else mk_num fixed number
 
+(** Lean's [escaped], which prints a string as a C string: up to its first NUL
+    character. *)
 let add_escaped buffer s =
+  let s =
+    match String.index_opt s '\000' with Some i -> String.sub s 0 i | None -> s
+  in
   String.iter
     (fun c ->
       if Char.equal c '"' then Buffer.add_char buffer '\\';
@@ -1488,11 +1533,6 @@ let rec add_expr buffer e =
   | Sort { level; _ } -> add_sort buffer level
   | Lit { literal = Nat_val n; _ } -> add (nat_to_decimal n)
   | Lit { literal = Str_val s; _ } ->
-    let s =
-      match String.index_opt s '\000' with
-      | Some i -> String.sub s 0 i
-      | None -> s
-    in
     add "\"";
     add_escaped buffer s;
     add "\""
