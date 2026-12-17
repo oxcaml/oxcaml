@@ -116,11 +116,16 @@ def keywords : List String :=
    "overwrite_", "private", "rec", "sig", "stack_", "struct", "then", "to",
    "true", "try", "type", "unique_", "val", "virtual", "when", "while", "with"]
 
-/-- Names of OxCaml types that the generated types must not shadow. -/
+/-- Names of OxCaml types that the generated types must not shadow: among them
+every type that an interface names without a module, which a type of the same
+name declared before it would replace. That includes the types of unboxed
+constructor fields (see [scalarTy]), where the type declared instead would
+also say that the field holds a pointer. -/
 def reservedTypes : List String :=
-  ["array", "bool", "bytes", "char", "exn", "float", "float32", "floatarray",
-   "iarray", "int", "int8", "int16", "int32", "int64", "lazy_t", "list",
-   "nativeint", "option", "or_null", "result", "string", "unit"]
+  ["array", "bool", "bytes", "char", "exn", "float", "float32", "float32_u",
+   "floatarray", "iarray", "int", "int8", "int16", "int32", "int64",
+   "int64_u", "lazy_t", "list", "nativeint", "nativeint_u", "option",
+   "or_null", "result", "string", "unit"]
 
 /-- Converts camel case to snake case and replaces the characters that cannot
 appear in an OxCaml identifier. -/
@@ -317,7 +322,8 @@ def ctorName (typeName : String) (n : Name) : TyM String := do
   return name
 
 /-- The OxCaml type of an unboxed constructor field. Such fields are stored
-unboxed, after the others. -/
+unboxed, after the others. The names used here are in [reservedTypes], as are
+those of the types that [float#] and [int#] are the unboxed versions of. -/
 def scalarTy (type : Expr) : Ty :=
   match type with
   | .const ``UInt64 _ => .con "int64_u" []
