@@ -114,6 +114,16 @@ for my $file (glob '_lean/*.lcnf') {
   local $/;
   open my $in, '<', $file or die "$file: $!";
   my $text = <$in>;
+  # A file that is cut short, or is not an LCNF file, would give a part of
+  # the graph.
+  die "$file: not an LCNF file\n" unless $text =~ /\A\(lcnf \d+ $string\)/;
+  my $depth = 0;
+  for my $paren ($text =~ /$string(*SKIP)(*FAIL)|[()]/g) {
+    $depth += $paren eq '(' ? 1 : -1;
+    die "$file: a \")\" closes no list\n" if $depth < 0;
+  }
+  die "$file: $depth lists are not closed; is the file cut short?\n"
+    if $depth;
   $read{$module} = 1;
   my $decl;
   while ($text =~ /$string|\((decl|fap|pap|extern|init|import)\s+($string)/g)
