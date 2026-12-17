@@ -45,13 +45,15 @@ by the translator.
 
 An OxCaml interface for the module is written alongside (see
 LcnfInterface.lean): it has one value for each declaration marked [root], in
-the order they appear in the output.
+the order they appear in the output. For a module that declares [main], so is
+a file that says how a program runs it: see [entryPoint] there.
 
 Usage: lean --run LcnfExport.lean MODULE OUTPUT.lcnf
        lean --run LcnfExport.lean --closure DIR MODULE...
 (with LEAN_PATH giving the directories of MODULE.olean and
-LcnfInterface.olean; the first form also writes OUTPUT.mli, the second writes
-UNIT.lcnf, UNIT.mli and UNIT.deps for each module needed, and DIR/ORDER)
+LcnfInterface.olean; the first form also writes OUTPUT.mli, and OUTPUT.main
+for a module that declares [main]; the second writes UNIT.lcnf, UNIT.mli,
+UNIT.deps and likewise UNIT.main for each module needed, and DIR/ORDER)
 -/
 import LcnfInterface
 import Lean
@@ -794,6 +796,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
       ++ monoExt.getModuleEntries env modIdx).map
     (·.name) |>.filter (!isClosedTerm ·)
   let mut vals := #[]
+  let mut entry : Option String := none
   let mut todo := own.reverse ++ actions.reverse ++ roots.reverse.map (·.decl)
   let mut done : NameSet := {}
   let mut used : NameSet := {}
@@ -833,7 +836,9 @@ def exportModule (modName : Name) (out : System.FilePath) :
         done := done.insert d'.name
         h.putStr s
         if let some root := root then
-          vals := vals.push (root.name, valTy root.ty d')
+          let ty := valTy root.ty d'
+          vals := vals.push (root.name, ty)
+          if root.name == `main then entry := some (entryPoint ty)
         match ← if d'.params.isEmpty then initFn? d'.name else pure none with
         | some f => todo := todo.push f
         | none =>
@@ -855,6 +860,12 @@ def exportModule (modName : Name) (out : System.FilePath) :
   h.putStrLn s!"(init-order {" ".intercalate order.toList})"
   h.flush
   writeMli modName (out.withExtension "mli") mliState vals
+  -- The driver goes by this file, and by nothing else, to run [main].
+  let entryFile := out.withExtension "main"
+  match entry with
+  | some line => IO.FS.writeFile entryFile (line ++ "\n")
+  | none =>
+    if ← entryFile.pathExists then IO.FS.removeFile entryFile
   for idx in mliState.foreignModules do
     used := used.insert env.header.moduleNames[idx]!
   let first := (← initImports modIdx).map fun idx =>

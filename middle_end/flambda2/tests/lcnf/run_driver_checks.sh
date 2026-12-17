@@ -306,9 +306,67 @@ Result.map (fun a -> (R.lean_array_fget_borrowed a zero : int)) entries
 END
 }
 
+# The program made of a Lean module runs the declaration that Lean calls
+# [main], with the command line and the exit status if it has them, whatever
+# other declaration would be named [main] in OxCaml: OxCaml code calls that
+# one by another name. A module that does not declare [main] is not a
+# program, even if it has such a declaration.
+check_entry_point() {
+  local output status=0
+  cat > Entry.lean <<END
+def Main : IO Unit := IO.println "not the entry point"
+
+def main : IO Unit := IO.println "the entry point"
+END
+  compile -c Entry.lean || return 1
+  compile $libs Entry.cmx -o entry.exe || return 1
+  if [ "$(./entry.exe)" != "the entry point" ]; then
+    echo "  entry.exe does not run main, and only main"
+    return 1
+  fi
+  cat > entry_client.ml <<END
+let () =
+  Lean_types.Program.start ();
+  match Entry.main_2 (), Entry.main () with
+  | Ok (), Ok () -> ()
+  | (Ok () | Error _), (Ok () | Error _) -> exit 1
+END
+  compile $libs Entry.cmx entry_client.ml -o entry_client.exe || return 1
+  output=$(./entry_client.exe | tr '\n' ' ')
+  if [ "$output" != "not the entry point the entry point " ]; then
+    echo "  entry_client.exe does not run Main and then main"
+    return 1
+  fi
+  cat > Entryargs.lean <<END
+def Main (args : List String) : IO UInt32 := do
+  IO.println s!"not the entry point {args}"
+  return 3
+
+def main (args : List String) : IO UInt32 := do
+  IO.println s!"the entry point {args}"
+  return 7
+END
+  compile -c Entryargs.lean || return 1
+  compile $libs Entryargs.cmx -o entryargs.exe || return 1
+  output=$(./entryargs.exe a b) || status=$?
+  if [ "$output" != "the entry point [a, b]" ] || [ "$status" != 7 ]; then
+    echo "  entryargs.exe does not run main with its arguments and exit" \
+      "with 7"
+    return 1
+  fi
+  echo 'def Main : IO Unit := IO.println "not the entry point"' > Entry.lean
+  compile -c Entry.lean || return 1
+  compile $libs Entry.cmx -o entry.exe || return 1
+  if [ -n "$(./entry.exe)" ]; then
+    echo "  entry.exe runs a declaration of a module that has no main"
+    return 1
+  fi
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
-    imported_initialisers scalar_type_names array_element_types; do
+    imported_initialisers scalar_type_names array_element_types \
+    entry_point; do
   if "check_$check"; then
     echo "PASS $check"
   else

@@ -319,26 +319,28 @@ let lean_unit ~dir ~obj_ext file =
 
 type main = { arguments : bool; exit_code : bool }
 
-(* How the Lean module's [main] is called, going by its generated
-   interface. *)
+(* How the Lean module's [main] is called, if it declares one: the exporter
+   says so in a file that it writes for such a module only (see [entryPoint]
+   in LcnfInterface.lean), and always names the value for that declaration
+   [main] in the interface of the unit. That the interface has a value of
+   that name does not tell: in a module without [main] it is another
+   declaration that has it, [Main] for one. *)
 let main_of_unit ~dir unit =
-  let rec declaration = function
-    | [] -> None
-    | line :: rest when String.starts_with ~prefix:"val main :" line ->
-        let rec body = function
-          | [] | "" :: _ -> []
-          | line :: rest -> line :: body rest
-        in
-        Some (String.concat " " (line :: body rest))
-    | _ :: rest -> declaration rest
+  let file = dir / (unit ^ ".main") in
+  let flag word ~set ~unset =
+    if String.equal word set then true
+    else if String.equal word unset then false
+    else fatal "%s: %s is neither %s nor %s" file word set unset
   in
-  Option.map
-    (fun declaration ->
-      let mentions substring =
-        Misc.Stdlib.String.is_substring declaration ~substring
-      in
-      { arguments = mentions "string list"; exit_code = mentions "(int," })
-    (declaration (read_lines (dir / (unit ^ ".mli"))))
+  match List.map (String.split_on_char ' ') (read_lines file) with
+  | [] -> None
+  | [ [ arguments; exit_code ] ] ->
+      Some
+        {
+          arguments = flag arguments ~set:"args" ~unset:"no-args";
+          exit_code = flag exit_code ~set:"exit-code" ~unset:"no-exit-code";
+        }
+  | _ :: _ -> fatal "%s: not what the Lean exporter writes" file
 
 let entry_point unit { arguments; exit_code } =
   [

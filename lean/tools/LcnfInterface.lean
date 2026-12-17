@@ -603,6 +603,34 @@ def valDecl (name : String) (ty : Ty) : String :=
   if line.length ≤ 80 then line
   else s!"val {name} :\n  " ++ " ->\n  ".intercalate (ty.spine.map (·.print 1))
 
+/-- The names of the values of an interface, in order. The declaration [main]
+is always named [main], whatever other declaration would have had that name
+([Main], say): a program runs it under that name, and so can OxCaml code. -/
+def valNames (vals : Array (Name × Ty)) : Array String := Id.run do
+  let mut used : Std.HashSet String := {}
+  if vals.any (·.1 == `main) then used := used.insert "main"
+  let mut names := #[]
+  for (n, _) in vals do
+    let name :=
+      if n == `main then "main" else fresh used.contains (lowerIdent keywords n)
+    used := used.insert name
+    names := names.push name
+  return names
+
+/-- How a program runs the value that an interface has for the declaration
+[main], going by its type there: [args] if it takes the command line and
+[no-args] if not, then [exit-code] if it returns the status that the program
+exits with and [no-exit-code] if it returns nothing. Lean only accepts a
+[main] of one of these four types. -/
+def entryPoint (ty : Ty) : String :=
+  let spine := ty.spine
+  let args := if spine.length > 2 then "args" else "no-args"
+  let exitCode :=
+    match spine.getLast? with
+    | some (.con "result" [.con "int" [], _]) => "exit-code"
+    | _ => "no-exit-code"
+  s!"{args} {exitCode}"
+
 def writeMli (modName : Name) (out : System.FilePath) (state : MliState)
     (vals : Array (Name × Ty)) : IO Unit := do
   let h ← IO.FS.Handle.mk out .write
@@ -613,10 +641,7 @@ def writeMli (modName : Name) (out : System.FilePath) (state : MliState)
     h.putStrLn s!"\n{keyword} {d}"
     keyword := "and"
   for d in state.aliases do h.putStrLn s!"\n{d}"
-  let mut used : Std.HashSet String := {}
-  for (n, ty) in vals do
-    let name := fresh used.contains (lowerIdent keywords n)
-    used := used.insert name
+  for (n, ty) in vals, name in valNames vals do
     h.putStrLn s!"\n(* {mliComment n} *)\n{valDecl name ty}"
   h.flush
 
