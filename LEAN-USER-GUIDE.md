@@ -78,6 +78,14 @@ way, once, into the directory `_lean`, and collected in the archive
 two for a program using a few dozen library modules); later ones reuse the
 directory.
 
+That directory belongs to the compiler, which writes, replaces and removes
+files there. It is used only if the compiler made it (it then holds a file
+`MADE-BY-OCAMLOPT`) or if it is empty; otherwise the compiler stops and
+says so. In particular `-lean-dir .` is refused when the current directory
+holds anything, such as the Lean source: name a directory of its own. Even
+in its own directory, the compiler does not replace a hand-written `.mli` or
+`.ml` file where it would put a generated one.
+
 ## Using Lean definitions from OxCaml
 
 Each Lean module gets a generated interface (kept in `_lean/Foo.mli`, worth
