@@ -1004,10 +1004,11 @@ let run_oxpect ~type_only log env =
     if type_only then
       [Ocaml_commands.oxpect_type; Ocaml_flags.toplevel_default_alerts;
        "-nostdlib -I " ^ Ocaml_directories.stdlib_cmi_only;
-       flags env; "-stop-after lambda"; input_file]
+       directory_flags env; flags env; "-stop-after lambda"; input_file]
     else
       [Ocaml_commands.oxpect; Ocaml_flags.toplevel_default_alerts;
-       Ocaml_flags.stdlib; flags env; input_file]
+       Ocaml_flags.stdlib; directory_flags env; flags env;
+       libraries Ocaml_backends.Native env; input_file]
   in
   Actions_helpers.run_cmd
     ~environment:default_ocaml_env

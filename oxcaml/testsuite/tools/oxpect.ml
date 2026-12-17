@@ -279,7 +279,7 @@ let instrument (ss : Parsetree.structure) =
           Format.fprintf ppf "%a@." Pprintast.structure_item si));
   (file, ss)
 
-let run filename =
+let run ~libraries filename =
   Clflags.set_target Native;
   Clflags.continue_on_type_error := true;
   Clflags.zap_mliless_modality_to_id := true;
@@ -406,7 +406,7 @@ let run filename =
     let exe_name = Filename.temp_file "oxpect_program" ".exe" in
     Compmisc.with_ppf_dump ~file_prefix:exe_name (fun ppf_dump ->
         Compiler.link ~ppf_dump
-          [ "./program" ^ Compiler.ext_flambda_obj ]
+          (libraries @ [ "./program" ^ Compiler.ext_flambda_obj ])
           exe_name);
     let open Unix in
     let input_rd, input_wr = pipe ~cloexec:true () in
@@ -471,8 +471,12 @@ let () =
   let files = ref [] in
   Clflags.Opt_flag_handler.set Oxcaml_flags.opt_flag_handler;
   Arg.parse (Arg.align Options.list) (fun f -> files := f :: !files) usage;
-  match !files with
-  | [ filename ] -> run filename
+  (* Library files on the command line are linked with the test *)
+  let libraries, files =
+    List.partition (fun f -> Filename.check_suffix f ".cmxa") (List.rev !files)
+  in
+  match files with
+  | [ filename ] -> run ~libraries filename
   | _ ->
       Arg.usage (Arg.align Options.list) usage;
       exit 2
