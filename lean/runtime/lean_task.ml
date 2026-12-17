@@ -570,8 +570,13 @@ let rec drop cell =
 let[@inline] has_dropped () =
   match Atomic.get dropped with [] -> false | _ :: _ -> true
 
-(** How many dropped promises have been resolved to [none]. *)
+(** How many dropped promises have been resolved to [none], and how many
+    domains are resolving some ([drain_dropped]). A promise is counted once
+    whatever it lets go on can be seen to be running or queued: [finalize]
+    relies on that. *)
 let dropped_resolved = Atomic.make 0
+
+let draining = Atomic.make 0
 
 (* The promises that may not be resolved yet, each with a weak pointer to it.
    The finaliser of a promise is run by the domain that made it, at its next
@@ -946,14 +951,19 @@ and work ~wait =
 (** Resolves the promises that have been dropped, as Lean does, to [none]. Not
     to be called with a lock held. *)
 and drain_dropped () =
-  match Atomic.exchange dropped [] with
-  | [] -> ()
-  | cells ->
-    List.iter
-      (fun cell ->
-        if not (finished cell) then Atomic.incr dropped_resolved;
-        finish cell (Done (Lean_share.share (Obj.repr None))))
-      (List.rev cells)
+  if has_dropped ()
+  then (
+    Atomic.incr draining;
+    (match Atomic.exchange dropped [] with
+    | [] -> ()
+    | cells ->
+      List.iter
+        (fun cell ->
+          let resolved = not (finished cell) in
+          finish cell (Done (Lean_share.share (Obj.repr None)));
+          if resolved then Atomic.incr dropped_resolved)
+        (List.rev cells));
+    Atomic.decr draining)
 
 and run_queued () =
   let item =
@@ -1514,15 +1524,21 @@ let finalize () =
     run_queued ();
     (* Lean resolves a promise to [none] as soon as it is dropped, which may
        let tasks go on: a collection finds those that have been, until it
-       finds no more. *)
-    let rec settle () =
+       finds no more. The count is read before the pool is seen to be quiet:
+       a domain that waits in a task, or a worker, may itself find promises
+       dropped, and let tasks go on, between that and the collection. *)
+    let rec settle resolved =
       sleep_until (fun () ->
           quiet (Atomic.get scheduler) && not (sleeper_woken ()));
-      let resolved = Atomic.get dropped_resolved in
       collect ();
       drain_dropped ();
-      if Atomic.get dropped_resolved <> resolved then settle ()
+      (* A domain that the collection woke may be resolving some itself. *)
+      while Atomic.get draining > 0 do
+        Unix.sleepf 0.000_05
+      done;
+      let now_resolved = Atomic.get dropped_resolved in
+      if now_resolved <> resolved then settle now_resolved
     in
-    settle ())
+    settle (Atomic.get dropped_resolved))
 
 let () = Domain.Safe.at_exit finalize
