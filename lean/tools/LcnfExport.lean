@@ -1286,6 +1286,13 @@ unsafe def main (args : List String) : IO UInt32 := do
   let env? ←
     try
       enableInitializersExecution
+      -- Lean runs the initialisers of the modules that a file imports when
+      -- it compiles the file, not those of the file. The modules to export
+      -- are taken as initialised already, so that loading them runs only the
+      -- initialisers of their imports (see [runInitAttrForMod]); this does
+      -- not concern modules compiled into [lean], whose initialisers it has
+      -- run.
+      interpretedModInits.modify fun done => modNames.foldl (·.insert ·) done
       initSearchPath (← findSysroot)
       pure (some (← importModules (imports.push { module := `Lean }) {}
         (loadExts := true)))
