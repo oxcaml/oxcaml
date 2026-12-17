@@ -16,7 +16,7 @@ let g x =
   match x with
   | Either.Left (a, b) -> a + b
 [%%expect.warn {|
-File "_", lines 1-2, characters 2-31:
+File "_", lines 2-3, characters 2-31:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Right _
 |}]

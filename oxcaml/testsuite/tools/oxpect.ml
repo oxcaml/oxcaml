@@ -201,7 +201,7 @@ let instrument (ss : Parsetree.structure) =
     let open Parsetree in
     let line = si.pstr_loc.loc_start.pos_lnum in
     let pos (p : Lexing.position) =
-      { p with pos_fname = tag; pos_lnum = p.pos_lnum - line }
+      { p with pos_fname = tag; pos_lnum = p.pos_lnum - line + 1 }
     in
     let location _ l =
       { l with loc_start = pos l.loc_start; loc_end = pos l.loc_end }

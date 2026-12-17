@@ -23,7 +23,7 @@ f =
   (function {nlocal = 0}
     param[value<(consts (0)) (non_consts ([0: value<int>]))>] : int
     (if (isint param)
-      (raise (makeblock 0 (getpredef Match_failure!!) [0: "<phrase_1>" 0 6]))
+      (raise (makeblock 0 (getpredef Match_failure!!) [0: "<phrase_1>" 1 6]))
       (%int_add (field_imm 0 param) 10)))
 |}]
 
