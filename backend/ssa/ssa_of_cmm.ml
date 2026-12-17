@@ -320,8 +320,8 @@ and emit env c (exp : Cmm.expression) ~tail : result =
            | Calloc (_, _)
            | Cstore (_, _)
            | Cmulhi _ | Cmuli64 _ | Cbswap _ | Ccsel _ | Cprefetch _ | Catomic _
-           | Ccmpi _ | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
-           | Creinterpret_cast _ | Cstatic_cast _
+           | Ccmpi _ | Ccmpv _ | Cget_tag_bit | Cnegf _ | Cabsf _ | Caddf _
+           | Csubf _ | Cmulf _ | Cdivf _ | Creinterpret_cast _ | Cstatic_cast _
            | Ccmpf (_, _)
            | Cprobe _ | Cprobe_is_enabled _ | Copaque _ ) as op),
           args,

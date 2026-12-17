@@ -156,7 +156,7 @@ let matches_binop (binop : binop) (cop : Cmm.operation) =
   | Asr, Casr -> true
   | Or, Cor -> true
   | And, Cand -> true
-  | Comparison, (Ccmpi _ | Ccmpf _) -> true
+  | Comparison, (Ccmpi _ | Ccmpv _ | Ccmpf _) -> true
   | Bitwise_op, (Cand | Cor | Cxor) -> true
   | _, _ -> false
 
