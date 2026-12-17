@@ -1942,9 +1942,8 @@ let memory_chunk_width_in_bytes : memory_chunk -> int = function
   | Twofiftysix_unaligned | Twofiftysix_aligned -> size_vec256
   | Fivetwelve_unaligned | Fivetwelve_aligned -> size_vec512
 
-(* The operation adding an offset to [ptr]. Symbols of static blocks and
-   out-of-heap data do not point into the heap, so neither do offsets from them:
-   they are not derived pointers, and can be live across a GC. *)
+(* The operation adding an offset to [ptr]. This is to avoid forcing them to be
+   [Addr]s when they're not visible to the GC. *)
 let add_to_pointer ptr =
   match ptr with
   | Cconst_symbol
