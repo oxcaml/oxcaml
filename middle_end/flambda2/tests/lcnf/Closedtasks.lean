@@ -79,9 +79,10 @@ end
     {(floats t).data} {(root 1.0).toBits} {name t} {lookup t} {big + t} \
     {evens (t + 4)}"
 
-def results : List String :=
+def main : IO Unit := do
+  -- Spawned once the program has started, when tasks run in parallel.
   let tasks := (List.range 16).map fun t => Task.spawn fun _ => work t
-  let fromTasks := tasks.map Task.get
+  for line in tasks.map Task.get do IO.println line
   -- And again, now that every closed term has been computed.
-  fromTasks ++ (List.range 4).map work
-    ++ [toString (pushed 7), toString (table 50).size, toString (triangle 1000)]
+  for line in (List.range 4).map work do IO.println line
+  IO.println s!"{pushed 7} {(table 50).size} {triangle 1000}"

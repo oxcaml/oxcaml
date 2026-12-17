@@ -66,6 +66,8 @@ def main : IO Unit := do
   IO.println (guardedOption false)
   IO.println (guarded true)
   IO.println (guardedOption true)
-  -- Computed once: no tick again.
-  IO.println (guarded true)
-  IO.println (guardedOption true)
+  -- Computed once: no tick again. The argument is read from a reference,
+  -- so that these calls are not the ones above.
+  let again ← IO.mkRef true
+  IO.println (guarded (← again.get))
+  IO.println (guardedOption (← again.get))
