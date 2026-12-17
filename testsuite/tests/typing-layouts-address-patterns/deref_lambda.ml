@@ -7,7 +7,7 @@
    memory. It is then allocated once and matched like any other value. *)
 
 (* A single dereference pattern *)
-let single x y = match x, y with deref_ a, _ -> a
+let single x y = match x, y with !^a, _ -> a
 [%%expect{|
 (let
   (single =
@@ -24,8 +24,8 @@ val single : 'a -> 'b -> 'a addr_imm = <fun>
 (* The tuple is shared by dereference patterns and aliases of the tuple *)
 let shared x y =
   match x, y with
-  | (deref_ a, 0) as t -> #(a, t)
-  | (deref_ a, _) as t -> #(a, t)
+  | (!^a, 0) as t -> #(a, t)
+  | (!^a, _) as t -> #(a, t)
 [%%expect{|
 (let
   (shared =
@@ -51,7 +51,7 @@ val shared : 'a -> int -> #('a addr_imm * ('a * int)) = <fun>
 |}]
 
 (* Let-bound syntactic tuples are allocated *)
-let let_tuple x y = let (deref_ a, _) = (x, y) in a
+let let_tuple x y = let (!^a, _) = (x, y) in a
 [%%expect{|
 (let
   (let_tuple =
@@ -67,7 +67,7 @@ val let_tuple : 'a -> 'b -> 'a addr_imm = <fun>
 
 (* The tuple is allocated on the stack if the address does not escape *)
 let stack_match (x : int) y =
-  match x, y with (deref_ a, _) -> (match a with addr_imm_ v -> v)
+  match x, y with (!^a, _) -> (match a with addr_imm_ v -> v)
 [%%expect{|
 (let
   (stack_match =
@@ -84,7 +84,7 @@ val stack_match : int -> 'a -> int = <fun>
 |}]
 
 let stack_let (x : int) y =
-  let (deref_ a, _) = (x, y) in match a with addr_imm_ v -> v
+  let (!^a, _) = (x, y) in match a with addr_imm_ v -> v
 [%%expect{|
 (let
   (stack_let =
@@ -103,7 +103,7 @@ val stack_let : int -> 'a -> int = <fun>
 (* Dereference patterns on syntactic tuples only allocate the tuple if they
    are on its elements *)
 type r = { mutable f : float#; g : string }
-let in_element r y = match r, y with ({ f = deref_ a; _ }, _) -> a
+let in_element r y = match r, y with ({ f = !^a; _ }, _) -> a
 [%%expect{|
 (makeblock 0)
 type r = { mutable f : float#; g : string; }
@@ -116,7 +116,7 @@ val in_element : r -> 'a -> float# addr = <fun>
 |}]
 
 (* Tupled functions are not flattened *)
-let tupled (deref_ a, _) = a
+let tupled (!^a, _) = a
 [%%expect{|
 (let
   (tupled =
@@ -130,8 +130,8 @@ val tupled : 'a * 'b -> 'a addr_imm = <fun>
 (* Fields of mixed records and positions below address patterns *)
 type p = #{ x : string; y : float# }
 type m = { mutable mp : p }
-let mixed { mp = #{ y = deref_ a; _ } } = a
-let deepen (addr_ #{ y = deref_ a; _ } : p addr) = a
+let mixed { mp = #{ y = !^a; _ } } = a
+let deepen (&^#{ y = !^a; _ } : p addr) = a
 [%%expect{|
 (makeblock 0)
 type p = #{ x : string; y : float#; }
@@ -159,8 +159,8 @@ val deepen : p addr -> float# addr = <fun>
    value at the position *)
 type o = { mutable oo : int option }
 let alias = function
-  | { oo = Some v as deref_ a } -> #(v, a)
-  | { oo = None as deref_ a } -> #(0, a)
+  | { oo = Some v as !^a } -> #(v, a)
+  | { oo = None as !^a } -> #(0, a)
 [%%expect{|
 (makeblock 0)
 type o = { mutable oo : int option; }
@@ -179,7 +179,7 @@ val alias : o -> #(int * int option addr) = <fun>
 |}]
 
 (* On elements of syntactic tuples, they need the tuple in memory *)
-let alias_single x y = match x, y with ((v as deref_ a), _) -> #(v, a)
+let alias_single x y = match x, y with ((v as !^a), _) -> #(v, a)
 [%%expect{|
 (let
   (alias_single =

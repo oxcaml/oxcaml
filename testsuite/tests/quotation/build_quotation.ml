@@ -335,9 +335,9 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 <[function | lazy (x) as l -> Stdlib.Lazy.force l]>
 |}];;
 
-<[ fun (addr_ x) -> x ]>;;
+<[ fun (&^x) -> x ]>;;
 [%%expect {|
-- : <[$('a) addr -> $('a)]> expr = <[fun (addr_ (x)) -> x]>
+- : <[$('a) addr -> $('a)]> expr = <[fun (&^(x)) -> x]>
 |}];;
 
 <[ fun (addr_imm_ x) -> x ]>;;
@@ -345,22 +345,20 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 - : <[$('a) addr_imm -> $('a)]> expr = <[fun (addr_imm_ (x)) -> x]>
 |}];;
 
-<[ fun (addr_ (addr_imm_ x)) -> x ]>;;
+<[ fun (&^(addr_imm_ x)) -> x ]>;;
 [%%expect {|
-- : <[$('a) addr_imm addr -> $('a)]> expr =
-<[fun (addr_ (addr_imm_ (x))) -> x]>
+- : <[$('a) addr_imm addr -> $('a)]> expr = <[fun (&^(addr_imm_ (x))) -> x]>
 |}];;
 
-<[ fun (addr_imm_ (addr_ x)) -> x ]>;;
+<[ fun (addr_imm_ (&^x)) -> x ]>;;
 [%%expect {|
-- : <[$('a) addr addr_imm -> $('a)]> expr =
-<[fun (addr_imm_ (addr_ (x))) -> x]>
+- : <[$('a) addr addr_imm -> $('a)]> expr = <[fun (addr_imm_ (&^(x))) -> x]>
 |}];;
 
-<[ function | addr_ (Some x) -> x | addr_ None -> 0 ]>;;
+<[ function | &^(Some x) -> x | &^None -> 0 ]>;;
 [%%expect {|
 - : <[int option addr -> int]> expr =
-<[function | addr_ (Some (x)) -> x | addr_ (None) -> 0]>
+<[function | &^(Some (x)) -> x | &^(None) -> 0]>
 |}];;
 
 <[ function | addr_imm_ (Some x) -> x | addr_imm_ None -> 0 ]>;;
@@ -369,9 +367,9 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 <[function | addr_imm_ (Some (x)) -> x | addr_imm_ (None) -> 0]>
 |}];;
 
-<[ fun a -> let addr_ x = a in x ]>;;
+<[ fun a -> let &^x = a in x ]>;;
 [%%expect {|
-- : <[$('a) addr -> $('a)]> expr = <[fun a -> let addr_ (x) = a in x]>
+- : <[$('a) addr -> $('a)]> expr = <[fun a -> let &^(x) = a in x]>
 |}];;
 
 <[ fun a -> let addr_imm_ x = a in x ]>;;
@@ -380,15 +378,15 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 ]>
 |}];;
 
-<[ fun (deref_ a, _) -> a ]>;;
+<[ fun (!^a, _) -> a ]>;;
 [%%expect {|
-- : <[$('a) * $('b) -> $('a) addr_imm]> expr = <[fun (deref_ (a), _) -> a]>
+- : <[$('a) * $('b) -> $('a) addr_imm]> expr = <[fun (!^(a), _) -> a]>
 |}];;
 
-<[ fun ((x as deref_ a), _) -> (x, a) ]>;;
+<[ fun ((x as !^a), _) -> (x, a) ]>;;
 [%%expect {|
 - : <[$('a) * $('b) -> $('a) * $('a) addr_imm]> expr =
-<[fun (x as deref_ a, _) -> (x, a)]>
+<[fun (x as !^a, _) -> (x, a)]>
 |}];;
 
 <[ fun f x d -> match f x with | res -> res | exception e -> d ]>;;

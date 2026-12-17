@@ -17,10 +17,10 @@ open Stdlib_stable;;
 
 let f (a : int option addr) b =
   match #(b, a) with
-  | #(false, addr_ None) -> -1
-  | #(true, addr_ None) -> 0
+  | #(false, &^None) -> -1
+  | #(true, &^None) -> 0
   | #(_, _) when (Addr.set a None; false) -> 1
-  | #(_, addr_ (Some n)) -> n
+  | #(_, &^(Some n)) -> n
 ;;
 (* Correctness condition: there should either be a single
    (get_ptr) access, or the second access should include
@@ -28,12 +28,12 @@ let f (a : int option addr) b =
 
    PASS: the second access includes a Match_failure case. *)
 [%%expect {|
-Lines 2-6, characters 2-29:
+Lines 2-6, characters 2-25:
 2 | ..match #(b, a) with
-3 |   | #(false, addr_ None) -> -1
-4 |   | #(true, addr_ None) -> 0
+3 |   | #(false, &^None) -> -1
+4 |   | #(true, &^None) -> 0
 5 |   | #(_, _) when (Addr.set a None; false) -> 1
-6 |   | #(_, addr_ (Some n)) -> n
+6 |   | #(_, &^(Some n)) -> n
 Warning 74 [degraded-to-partial-match]: This pattern-matching is compiled as
   partial, even if it appears to be total. It may generate a "Match_failure"
   exception. This typically occurs due to complex matches on mutable fields.
@@ -79,8 +79,8 @@ val f : int option addr -> bool -> int = <fun>
    on the value at a mutable address. *)
 let simple (a : int option addr) =
   match a with
-  | addr_ None -> 0
-  | addr_ (Some n) -> n
+  | &^None -> 0
+  | &^(Some n) -> n
 ;;
 (* Performance expectation: there should not be a Match_failure case.
 
@@ -144,7 +144,7 @@ let f_deref x =
   match x with
   | { a = false; b = _ } -> 0
   | { a = _; b = None } -> 1
-  | { a = _; b = deref_ p } when (Addr.set p None; false) -> 2
+  | { a = _; b = !^p } when (Addr.set p None; false) -> 2
   | { a = true; b = Some y } -> y
 ;;
 (* Correctness condition: there should either be a single
@@ -159,7 +159,7 @@ Lines 4-8, characters 2-33:
 4 | ..match x with
 5 |   | { a = false; b = _ } -> 0
 6 |   | { a = _; b = None } -> 1
-7 |   | { a = _; b = deref_ p } when (Addr.set p None; false) -> 2
+7 |   | { a = _; b = !^p } when (Addr.set p None; false) -> 2
 8 |   | { a = true; b = Some y } -> y
 Warning 74 [degraded-to-partial-match]: This pattern-matching is compiled as
   partial, even if it appears to be total. It may generate a "Match_failure"
@@ -193,7 +193,7 @@ val f_deref : t -> int = <fun>
 let simple_deref x =
   match x with
   | { b = None } -> 0
-  | { b = deref_ p } -> Addr.set p None; 1
+  | { b = !^p } -> Addr.set p None; 1
 ;;
 (* Performance expectation: there should not be a Match_failure case.
 
@@ -217,10 +217,10 @@ val simple_deref : t -> int = <fun>
    by a dereference pattern below the address pattern. *)
 let f_addr_deref (a : int option addr) b =
   match #(b, a) with
-  | #(false, addr_ None) -> -1
-  | #(true, addr_ None) -> 0
-  | #(_, addr_ (deref_ p)) when (Addr.set p None; false) -> 1
-  | #(_, addr_ (Some n)) -> n
+  | #(false, &^None) -> -1
+  | #(true, &^None) -> 0
+  | #(_, &^(!^p)) when (Addr.set p None; false) -> 1
+  | #(_, &^(Some n)) -> n
 ;;
 (* Correctness condition: there should either be a single
    (get_ptr) access, or the second access should include
@@ -230,12 +230,12 @@ let f_addr_deref (a : int option addr) b =
    row matches below the address pattern, that access happens before the
    guard runs. *)
 [%%expect {|
-Lines 2-6, characters 2-29:
+Lines 2-6, characters 2-25:
 2 | ..match #(b, a) with
-3 |   | #(false, addr_ None) -> -1
-4 |   | #(true, addr_ None) -> 0
-5 |   | #(_, addr_ (deref_ p)) when (Addr.set p None; false) -> 1
-6 |   | #(_, addr_ (Some n)) -> n
+3 |   | #(false, &^None) -> -1
+4 |   | #(true, &^None) -> 0
+5 |   | #(_, &^(!^p)) when (Addr.set p None; false) -> 1
+6 |   | #(_, &^(Some n)) -> n
 Warning 74 [degraded-to-partial-match]: This pattern-matching is compiled as
   partial, even if it appears to be total. It may generate a "Match_failure"
   exception. This typically occurs due to complex matches on mutable fields.
