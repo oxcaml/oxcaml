@@ -87,8 +87,8 @@ fails_with() {
   local text=$1 log ending
   shift
   new_log failure.log
-  run_limited "$timeout" "$log.ending" "$@" > "$log" 2>&1
-  ending=$(cat "$log.ending")
+  run_limited "$timeout" "$log.ending" "$@" > "$log" 2>&1 || return 1
+  ending=$(cat "$log.ending") || return 1
   case $ending in
     "exit 0" | signal* | timeout | not*) ;;
     *) if grep -q -F -e "$text" "$log"; then return 0; fi ;;
@@ -105,10 +105,10 @@ runs() {
   shift 3
   new_log "$exe.out"
   out=$log
-  printf '%b' "$expected" > "$out.expected"
+  printf '%b' "$expected" > "$out.expected" || return 1
   run_limited "$timeout" "$out.ending" "./$exe" "$@" < /dev/null \
-    > "$out" 2> "$out.stderr"
-  ending=$(cat "$out.ending")
+    > "$out" 2> "$out.stderr" || return 1
+  ending=$(cat "$out.ending") || return 1
   if [ "$ending" != "exit $status" ] || ! cmp -s "$out.expected" "$out"; then
     echo "  $check: $exe${*:+ $*} $(describe_ending "$timeout" "$ending")," \
       "stdout \"$(escaped < "$out")\"; expected exit $status, stdout" \
@@ -898,8 +898,8 @@ END
   compile $libs Closedstreams.cmx -o closed_streams.exe || return 1
   new_log closed_streams.out
   run_limited "$timeout" "$log.ending" \
-    sh -c 'exec ./closed_streams.exe <&-' > "$log" 2>&1
-  ending=$(cat "$log.ending")
+    sh -c 'exec ./closed_streams.exe <&-' > "$log" 2>&1 || return 1
+  ending=$(cat "$log.ending") || return 1
   if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != 42 ]; then
     echo "  $check: closed_streams.exe with standard input closed" \
       "$(describe_ending "$timeout" "$ending"), output" \
