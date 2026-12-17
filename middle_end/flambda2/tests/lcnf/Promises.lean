@@ -64,3 +64,19 @@ def main : IO Unit := do
   r.resolve 0
   IO.println s!"order: {← order.get} {← IO.hasFinished first} {
     ← IO.hasFinished second} {← IO.hasFinished third}"
+  -- A task that depends on a cancelled task is cancelled before anything
+  -- can start it, even a wait for it before the task that runs where the
+  -- promise is resolved has started it.
+  let p : IO.Promise Unit ← IO.Promise.new
+  let started : IO.Promise Unit ← IO.Promise.new
+  let canceled ← BaseIO.mapTask (sync := true) (t := p.result?) fun _ =>
+    IO.checkCanceled
+  let holder ← BaseIO.mapTask (sync := true) (t := p.result?) fun _ => do
+    started.resolve ()
+    IO.sleep 300
+  IO.cancel p.result?
+  let resolver ← BaseIO.asTask (prio := .dedicated) (p.resolve ())
+  let _ ← IO.wait started.result?
+  IO.println s!"cancelled: {← IO.wait canceled}"
+  let _ ← IO.wait holder
+  let _ ← IO.wait resolver

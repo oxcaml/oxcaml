@@ -873,18 +873,19 @@ and finish (cell : cell) (final : state) =
   match Atomic.Loc.get [%atomic.loc cell.state] with
   | Done _ | Failed _ -> ()
   | Pending { dependents; _ } as old ->
+    (* The tasks that depend on [cell] are cancelled with it before any of
+       them can be seen to be ready to run. *)
+    if Atomic.Loc.get [%atomic.loc cell.canceled]
+    then
+      List.iter
+        (function
+          | Then next -> Atomic.Loc.set [%atomic.loc next.canceled] true
+          | Wake _ -> ())
+        dependents;
     if Atomic.Loc.compare_and_set [%atomic.loc cell.state] old final
     then (
       wake_waiters ();
-      let canceled = Atomic.Loc.get [%atomic.loc cell.canceled] in
-      List.iter
-        (fun dependent ->
-          (match dependent with
-          | Then next ->
-            if canceled then Atomic.Loc.set [%atomic.loc next.canceled] true
-          | Wake _ -> ());
-          notify dependent)
-        dependents)
+      List.iter notify dependents)
     else finish cell final
 
 (* Waiting for tasks *)
@@ -1039,11 +1040,24 @@ let rec wait_for (cells : cell list) =
       | exception Effect.Unhandled (Suspend _) -> sleeps finished)
     else sleeps finished
 
+(** Whether the task being run is synchronous. *)
+let in_synchronous_task () =
+  match Atomic.Loc.get [%atomic.loc (context ()).current] with
+  | Some cell -> cell.priority = synchronous
+  | None -> false
+
+(** Whether [cell], which can run, may be run by a domain that waits for it. A
+    synchronous task is left to whatever finishes the task that it depends on,
+    which starts such tasks in turn, as Lean does. Only another synchronous task
+    runs it, which may be running in that very turn: Lean panics then. *)
+let may_run_here (cell : cell) =
+  cell.priority <> synchronous || in_synchronous_task ()
+
 (** Waits for [cell] to finish, running it here if nothing has started it. *)
 let rec wait cell =
   match Atomic.Loc.get [%atomic.loc cell.state] with
   | Done _ | Failed _ -> ()
-  | Pending { stage = Waiting job; _ } when ready job ->
+  | Pending { stage = Waiting job; _ } when ready job && may_run_here cell ->
     run cell;
     wait cell
   | Pending { stage = Waiting _ | Running | Promised; _ } -> wait_for [cell]
