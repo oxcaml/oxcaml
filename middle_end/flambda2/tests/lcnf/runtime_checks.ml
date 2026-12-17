@@ -1697,6 +1697,70 @@ let check_heartbeats () =
     "heartbeats that wrap at 2^64: %s"
     (R.lean_nat_big_to_decimal wrapped)
 
+(* Domains that write byte arrays to standard output, or to standard error,
+   at once each get every write out whole. A byte array is in leaves of 256
+   bytes, which must not come out among those of the writes of another
+   domain. The program is run again with [writes] and the stream as its
+   arguments; there four domains each write a line of [written_length]
+   bytes, all one letter, [writes_each] times. *)
+let written_length = 1000
+
+let writes_each = 500
+
+let write_lines stream =
+  let stream : Lean_io.stream =
+    match stream with
+    | "stdout" -> Lean_io.lean_get_stdout ()
+    | _ -> Lean_io.lean_get_stderr ()
+  in
+  let write letter () =
+    let line =
+      Lean_sarray.Byte_array.of_buffer
+        (Bytes.init (written_length + 1) (fun i ->
+             if i = written_length then '\n' else letter))
+    in
+    for _ = 1 to writes_each do
+      match stream.write line () with
+      | Ok () -> ()
+      | Error _ -> fail "a standard stream cannot be written"
+    done
+  in
+  let spawn = (Domain.spawn [@alert "-use_multicore-unsafe_multidomain"]) in
+  List.iter Domain.join
+    (List.map (fun letter -> spawn (write letter)) ['a'; 'b'; 'c'; 'd'])
+
+let check_writes () =
+  List.iter
+    (fun stream ->
+      let file = Filename.temp_file "runtime_checks" ("." ^ stream) in
+      let command =
+        if stream = "stdout"
+        then
+          Filename.quote_command Sys.executable_name ~stdout:file
+            ["writes"; stream]
+        else
+          Filename.quote_command Sys.executable_name ~stderr:file
+            ["writes"; stream]
+      in
+      let status = Sys.command command in
+      let lines = String.split_on_char '\n' (read_and_remove file) in
+      check (status = 0) "byte arrays written to %s by several domains" stream;
+      (* The text ends with a newline. *)
+      check
+        (List.length lines = (4 * writes_each) + 1)
+        "%d lines on %s for %d writes of a line" (List.length lines - 1) stream
+        (4 * writes_each);
+      List.iteri
+        (fun n line ->
+          check
+            (line = ""
+            || String.length line = written_length
+               && String.for_all (Char.equal line.[0]) line)
+            "write %d to %s by one of several domains did not come out whole"
+            n stream)
+        lines)
+    ["stdout"; "stderr"]
+
 (* Domains that read lines from standard input at once each get whole lines:
    each has a stream of its own for it, and they read one channel. The
    program is run again with [stdin] as its argument and a file of lines as
@@ -1864,6 +1928,7 @@ let check_all () =
   check_task_overflow ();
   check_sizes ();
   check_stdin ();
+  check_writes ();
   check_substrings ();
   check_copy ();
   check_share ();
@@ -1891,6 +1956,7 @@ let () =
     in_place place (fun () ->
         make (two_to_minus (int_of_string e) (int_of_string d)))
   | [_; "stdin"] -> read_stdin ()
+  | [_; "writes"; stream] -> write_lines stream
   | [_; "minor-heap"; start; chosen_by] ->
     minor_heap_after_start start chosen_by
   | [_; "priority"; priority] -> spawn_with_priority (int_of_string priority)

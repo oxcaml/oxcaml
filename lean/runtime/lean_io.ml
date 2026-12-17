@@ -385,6 +385,8 @@ let read_bytes ?wait channel count =
   Lean_sarray.Byte_array.of_buffer
     (if read = Bytes.length buffer then buffer else Bytes.sub buffer 0 read)
 
+(* The bytes go to the channel a leaf of the array at a time: for a channel
+   that the caller has locked, or that nothing else writes. *)
 let output_byte_array channel bytes =
   Lean_sarray.Byte_array.iter_leaves bytes (fun leaf ->
       Out_channel.output channel leaf 0 (Bytes.length leaf))
@@ -402,7 +404,10 @@ let no_reads count : _ io =
 
 let no_writes ~size : _ io = if size = 0 then Ok () else bad_file_descriptor ()
 
-(* An [unbuffered] stream flushes after each write, as C's [stderr] does. *)
+(* An [unbuffered] stream flushes after each write, as C's [stderr] does. A
+   write is one call of the channel, which locks it: what several tasks write
+   at once comes out one write after another, as with C's [fwrite], and not
+   in pieces. So a byte array is written from one buffer, not leaf by leaf. *)
 let output_stream ?(unbuffered = false) channel =
   let output f =
     protect (fun () ->
@@ -412,7 +417,10 @@ let output_stream ?(unbuffered = false) channel =
   { flush = (fun () -> protect (fun () -> Out_channel.flush channel));
     read = (fun count () -> no_reads count);
     write =
-      (fun bytes () -> output (fun channel -> output_byte_array channel bytes));
+      (fun bytes () ->
+        let buffer = Lean_sarray.Byte_array.to_buffer bytes in
+        output (fun channel ->
+            Out_channel.output channel buffer 0 (Bytes.length buffer)));
     get_line = (fun () -> bad_file_descriptor ());
     put_str =
       (fun string () ->
