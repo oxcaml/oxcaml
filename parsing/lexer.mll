@@ -50,7 +50,6 @@ let all_keywords =
   let always = None in
   let oxcaml = None in
   [
-    "addr_", ADDR, oxcaml;
     "addr_imm_", ADDR_IMM, oxcaml;
     "and", AND, always;
     "as", AS, always;
@@ -874,6 +873,7 @@ rule token = parse
       }
   | "&"  { AMPERSAND }
   | "&&" { AMPERAMPER }
+  | "&^" { AMPERCARET }
   | "`"  { BACKQUOTE }
   | "\'" { QUOTE }
   | "("  { LPAREN }

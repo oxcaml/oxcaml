@@ -4199,7 +4199,7 @@ and type_pat_aux
       rvp @@ solve_expected (make_record_pat rep lbl_a_list ambiguity)
   in
   (* CR address-patterns: [deref_] should be allowed while deepening an
-     [addr_] at [write] and [immutable], too. Currently, this is only
+     [&^] at [write] and [immutable], too. Currently, this is only
      accepted if the ['a addr] is at least read. Similarly, [deref_] on
      a mutable field should be allowed in records at [write], [immutable]
      or [contended]. *)

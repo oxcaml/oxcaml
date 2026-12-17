@@ -363,7 +363,7 @@ and 'k pattern_desc =
   | Tpat_addr :
       Types.mutability * Jkind.sort * value general_pattern ->
       value pattern_desc
-        (** addr_ P        (flag = Mutable)
+        (** &^P            (flag = Mutable)
             addr_imm_ P    (flag = Immutable) *)
   | Tpat_deref : {
       pattern: value general_pattern option;

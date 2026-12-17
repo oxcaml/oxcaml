@@ -1541,8 +1541,8 @@ module Ast = struct
           pp fmt "%a@ :@ %a%a" (print_pat env) pat (print_core_type env) ty
             print_mode_constraint modes)
     | PatAddr (pat, mutable_) ->
-      pp fmt "%s@ (%a)"
-        (if mutable_ then "addr_" else "addr_imm_")
+      pp fmt "%s(%a)"
+        (if mutable_ then "&^" else "addr_imm_ ")
         (print_pat env) pat
     | PatDeref pat -> pp fmt "deref_@ (%a)" (print_pat env) pat
     | PatAliasDeref (pat, v) ->

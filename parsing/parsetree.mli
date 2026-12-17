@@ -395,7 +395,7 @@ and pattern_desc =
   | Ppat_type of Longident.t loc  (** Pattern [#tconst] *)
   | Ppat_addr of mutable_flag * pattern
       (** [Ppat_addr(flag, P)] represents:
-          - [addr_ P]     when [flag] is [Mutable]
+          - [&^P]         when [flag] is [Mutable]
           - [addr_imm_ P] when [flag] is [Immutable]
        *)
   | Ppat_deref of pattern  (** Pattern [deref_ P] *)

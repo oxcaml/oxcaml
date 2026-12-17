@@ -993,9 +993,9 @@ let maybe_pmod_constraint mode expr =
    string that will not trigger a syntax error; see how [not_expecting]
    is used in the definition of [type_variance]. */
 
-%token ADDR                   "addr_"
 %token ADDR_IMM               "addr_imm_"
 %token AMPERAMPER             "&&"
+%token AMPERCARET             "&^"
 %token AMPERSAND              "&"
 %token AND                    "and"
 %token AS                     "as"
@@ -1204,7 +1204,7 @@ The precedences must be listed from low to high.
 %nonassoc below_AMPERSAND
 %right    AMPERSAND AMPERAMPER          /* expr (e && e && e) */
 %nonassoc below_EQUAL
-%left     INFIXOP0 EQUAL LESS GREATER   /* expr (e OP e OP e) */
+%left     INFIXOP0 AMPERCARET EQUAL LESS GREATER /* expr (e OP e OP e) */
 %right    ATAT AT INFIXOP1              /* expr (e OP e OP e) */
 %nonassoc below_LBRACKETAT
 %nonassoc LBRACKETAT
@@ -3765,8 +3765,8 @@ pattern_gen:
     | name_tag pattern %prec prec_constr_appl
         { Ppat_variant($1, Some $2) }
     ) { $1 }
-  | addr_pattern_keyword ext_attributes simple_pattern
-      { mkpat_attrs ~loc:$sloc (Ppat_addr ($1, $3)) $2}
+  | ADDR_IMM ext_attributes simple_pattern
+      { mkpat_attrs ~loc:$sloc (Ppat_addr (Immutable, $3)) $2}
   | DEREF ext_attributes simple_pattern
       { mkpat_attrs ~loc:$sloc (Ppat_deref $3) $2}
   | LAZY ext_attributes simple_pattern
@@ -3794,6 +3794,8 @@ simple_pattern_not_ident:
   | simple_pattern_not_ident_
       { $1 }
   | signed_constant { mkpat (Ppat_constant $1) ~loc:$sloc }
+  | AMPERCARET simple_pattern
+      { mkpat ~loc:$sloc (Ppat_addr (Mutable, $2)) }
 ;
 %inline simple_pattern_not_ident_:
   mkpat(
@@ -5312,6 +5314,7 @@ operator:
 ;
 %inline infix_operator:
   | op = INFIXOP0 { op }
+  | AMPERCARET    {"&^"}
   /* Still support the two symbols as infix operators */
   | AT            {"@"}
   | ATAT          {"@@"}
@@ -5478,10 +5481,6 @@ mutable_flag:
     /* empty */                                 { Immutable }
   | MUTABLE                                     { Mutable }
 ;
-%inline addr_pattern_keyword:
-    ADDR                                        { Mutable }
-  | ADDR_IMM                                    { Immutable }
-;
 poly_flag:
     /* empty */                                 { false }
   | POLY                                        { true }
@@ -5551,7 +5550,6 @@ optlabel:
 single_attr_id:
     LIDENT { $1 }
   | UIDENT { $1 }
-  | ADDR { "addr_" }
   | ADDR_IMM { "addr_imm_" }
   | AND { "and" }
   | AS { "as" }

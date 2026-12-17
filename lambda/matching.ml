@@ -1583,7 +1583,7 @@ let can_group discr pat =
       true
   | Addr (mut1, _), Addr (mut2, _) -> mut1 = mut2
   | Addr _, Any ->
-      (* [addr_ _] and [_] can be grouped together: this might cause [Pget_ptr]
+      (* [&^_] and [_] can be grouped together: this might cause [Pget_ptr]
          to be executed even in the [_] branch. That's okay because addresses
          are always safe to read. *)
       true
