@@ -409,23 +409,29 @@ let no_reads count : _ io =
 
 let no_writes ~size : _ io = if size = 0 then Ok () else bad_file_descriptor ()
 
-(* An [unbuffered] stream flushes after each write, as C's [stderr] does. A
-   write is one call of the channel, which locks it: what several tasks write
-   at once comes out one write after another, as with C's [fwrite], and not
-   in pieces. So a byte array is written from one buffer, not leaf by leaf. *)
-let output_stream ?(unbuffered = false) channel =
+(* An [unbuffered] stream flushes after each write, as C's [stderr] does.
+
+   [writes] is the lock of the channel, whatever streams there are for it. It
+   is held for a whole write, so that what several tasks write at once comes
+   out one write after another, as with C's [fwrite], and not in pieces. The
+   channel's own lock does not ensure that: it is given up between two calls,
+   and within one that empties the buffer of the channel on the way.
+
+   Only the channel is used with the lock held: no Lean code runs, and an
+   error gives the lock up. What an internal panic prints does not go through
+   here, so it never waits for the lock. A flush does not take it: it only
+   sends sooner what has been written. *)
+let output_stream ?(unbuffered = false) ~writes channel =
   let output f =
     protect (fun () ->
-        f channel;
-        if unbuffered then Out_channel.flush channel)
+        Mutex.protect writes (fun () ->
+            f channel;
+            if unbuffered then Out_channel.flush channel))
   in
   { flush = (fun () -> protect (fun () -> Out_channel.flush channel));
     read = (fun count () -> no_reads count);
     write =
-      (fun bytes () ->
-        let buffer = Lean_sarray.Byte_array.to_buffer bytes in
-        output (fun channel ->
-            Out_channel.output channel buffer 0 (Bytes.length buffer)));
+      (fun bytes () -> output (fun channel -> output_byte_array channel bytes));
     get_line = (fun () -> bad_file_descriptor ());
     put_str =
       (fun string () ->
@@ -517,15 +523,20 @@ let () =
       | exception Unix.Unix_error _ -> ())
     [Unix.stdin; Unix.stdout; Unix.stderr]
 
-(* A task that asks for standard input gets a stream of its own (see
-   [current]): all of them read the one channel, under the one lock. *)
+(* A task that asks for a standard stream gets a stream of its own (see
+   [current]): all those for one channel use it under the one lock. *)
 let stdin_reads = Mutex.create ()
+
+let stdout_writes = Mutex.create ()
+
+let stderr_writes = Mutex.create ()
 
 let default_stdin () = input_stream ~reads:stdin_reads In_channel.stdin
 
-let default_stdout () = output_stream Out_channel.stdout
+let default_stdout () = output_stream ~writes:stdout_writes Out_channel.stdout
 
-let default_stderr () = output_stream ~unbuffered:true Out_channel.stderr
+let default_stderr () =
+  output_stream ~unbuffered:true ~writes:stderr_writes Out_channel.stderr
 
 let lean_get_stdin () = current stdin_stream default_stdin
 

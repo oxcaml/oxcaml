@@ -1697,30 +1697,30 @@ let check_heartbeats () =
     "heartbeats that wrap at 2^64: %s"
     (R.lean_nat_big_to_decimal wrapped)
 
-(* Domains that write byte arrays to standard output, or to standard error,
-   at once each get every write out whole. A byte array is in leaves of 256
-   bytes, which must not come out among those of the writes of another
-   domain. The program is run again with [writes] and the stream as its
-   arguments; there four domains each write a line of [written_length]
-   bytes, all one letter, [writes_each] times. *)
-let written_length = 1000
+(* Domains that write to standard output, or to standard error, at once each
+   get every write out whole, as with C's [fwrite]. A byte array is in leaves
+   of 256 bytes, which must not come out among those of the writes of another
+   domain; and a write that is longer than what is left of the buffer of the
+   channel, which holds 65536 bytes, must not let another in when the buffer
+   is emptied on the way.
 
-let writes_each = 500
-
-let write_lines stream =
+   The program is run again with [writes], the stream, the length of a line
+   and how many lines each domain writes. There four domains each write
+   lines that are all one letter: two as byte arrays, two as strings. *)
+let write_lines stream ~length ~count =
   let stream : Lean_io.stream =
     match stream with
     | "stdout" -> Lean_io.lean_get_stdout ()
     | _ -> Lean_io.lean_get_stderr ()
   in
   let write letter () =
-    let line =
-      Lean_sarray.Byte_array.of_buffer
-        (Bytes.init (written_length + 1) (fun i ->
-             if i = written_length then '\n' else letter))
-    in
-    for _ = 1 to writes_each do
-      match stream.write line () with
+    let line = String.make length letter ^ "\n" in
+    let bytes = Lean_sarray.Byte_array.of_buffer (Bytes.of_string line) in
+    for _ = 1 to count do
+      let written =
+        if letter < 'c' then stream.write bytes () else stream.put_str line ()
+      in
+      match written with
       | Ok () -> ()
       | Error _ -> fail "a standard stream cannot be written"
     done
@@ -1729,36 +1729,52 @@ let write_lines stream =
   List.iter Domain.join
     (List.map (fun letter -> spawn (write letter)) ['a'; 'b'; 'c'; 'd'])
 
+(* Short lines, of which many fit in the buffer, and lines longer than the
+   buffer; with the usual minor heap and with a small one, with which the
+   domains are interrupted far more often, several times over. *)
 let check_writes () =
+  let check_run ~stream ~length ~count ~runparam =
+    let what =
+      Printf.sprintf "of %d bytes to %s%s" length stream
+        (if runparam = "" then "" else " with OCAMLRUNPARAM=" ^ runparam)
+    in
+    let file = Filename.temp_file "runtime_checks" ("." ^ stream) in
+    let args = ["writes"; stream; string_of_int length; string_of_int count] in
+    let command =
+      if stream = "stdout"
+      then Filename.quote_command Sys.executable_name ~stdout:file args
+      else Filename.quote_command Sys.executable_name ~stderr:file args
+    in
+    let command =
+      if runparam = ""
+      then command
+      else Printf.sprintf "OCAMLRUNPARAM=%s %s" runparam command
+    in
+    let status = Sys.command command in
+    let lines = String.split_on_char '\n' (read_and_remove file) in
+    check (status = 0) "writes %s by several domains fail" what;
+    (* The text ends with a newline. *)
+    check
+      (List.length lines = (4 * count) + 1)
+      "%d lines for %d writes %s" (List.length lines - 1) (4 * count) what;
+    List.iteri
+      (fun n line ->
+        check
+          (line = ""
+          || String.length line = length
+             && String.for_all (Char.equal line.[0]) line)
+          "line %d of the writes %s by several domains is not one write" n what)
+      lines
+  in
   List.iter
     (fun stream ->
-      let file = Filename.temp_file "runtime_checks" ("." ^ stream) in
-      let command =
-        if stream = "stdout"
-        then
-          Filename.quote_command Sys.executable_name ~stdout:file
-            ["writes"; stream]
-        else
-          Filename.quote_command Sys.executable_name ~stderr:file
-            ["writes"; stream]
-      in
-      let status = Sys.command command in
-      let lines = String.split_on_char '\n' (read_and_remove file) in
-      check (status = 0) "byte arrays written to %s by several domains" stream;
-      (* The text ends with a newline. *)
-      check
-        (List.length lines = (4 * writes_each) + 1)
-        "%d lines on %s for %d writes of a line" (List.length lines - 1) stream
-        (4 * writes_each);
-      List.iteri
-        (fun n line ->
-          check
-            (line = ""
-            || String.length line = written_length
-               && String.for_all (Char.equal line.[0]) line)
-            "write %d to %s by one of several domains did not come out whole"
-            n stream)
-        lines)
+      List.iter
+        (fun (runparam, runs) ->
+          for _ = 1 to runs do
+            check_run ~stream ~length:1000 ~count:500 ~runparam;
+            check_run ~stream ~length:1_048_579 ~count:6 ~runparam
+          done)
+        ["", 1; "s=4k", 5])
     ["stdout"; "stderr"]
 
 (* Domains that read lines from standard input at once each get whole lines:
@@ -2056,7 +2072,9 @@ let () =
     in_place place (fun () ->
         make (two_to_minus (int_of_string e) (int_of_string d)))
   | [_; "stdin"] -> read_stdin ()
-  | [_; "writes"; stream] -> write_lines stream
+  | [_; "writes"; stream; length; count] ->
+    write_lines stream ~length:(int_of_string length)
+      ~count:(int_of_string count)
   | [_; "minor-heap"; start; chosen_by] ->
     minor_heap_after_start start chosen_by
   | [_; "priority"; priority] -> spawn_with_priority (int_of_string priority)
