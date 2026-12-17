@@ -138,13 +138,17 @@ module Program = struct
             (String.split_on_char ',' params))
       ["OCAMLRUNPARAM"; "CAMLRUNPARAM"]
 
-  (* Lean stops a program whose stack overflows, with this message. *)
+  (* Lean aborts a program whose stack overflows, with this message, and ends
+     one that runs out of memory with an internal panic. *)
   let report_uncaught exn backtrace =
     match exn with
     | Stack_overflow ->
-      prerr_string "\nStack overflow detected. Aborting.\n";
-      flush stderr;
-      Unix.kill (Unix.getpid ()) Sys.sigabrt
+      (try
+         prerr_string "\nStack overflow detected. Aborting.\n";
+         flush stderr
+       with _ -> ());
+      Lean_nat.abort ()
+    | Out_of_memory -> Lean_nat.internal_panic "out of memory"
     | _ -> Printexc.default_uncaught_exception_handler exn backtrace
 
   let start () =

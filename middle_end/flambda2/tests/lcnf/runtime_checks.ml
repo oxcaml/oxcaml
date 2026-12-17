@@ -259,6 +259,31 @@ let check_internal_panics () =
         (describe_status status) text)
     ["main"; "dedicated"]
 
+(* An exception that escapes a program that Lean_types.Program.start set up,
+   as the entry point of a Lean program does: Lean aborts a program whose
+   stack overflows, and ends one that runs out of memory with an internal
+   panic. Each is raised by this program run again, with [uncaught] and the
+   name of the exception. *)
+let rec deep n = if n = 0 then 0 else 1 + deep (n - 1)
+
+let uncaught : (string * (unit -> unit)) list =
+  [ "Out_of_memory", (fun () -> raise Out_of_memory);
+    ( "Stack_overflow",
+      fun () -> ignore (deep (Sys.opaque_identity max_int) : int) ) ]
+
+let check_uncaught () =
+  check_panics ~places:["main"] "An uncaught Out_of_memory"
+    ["uncaught"; "Out_of_memory"] "out of memory";
+  let aborts ~abort what wanted =
+    let status, text = run_again ~abort ["uncaught"; what] in
+    check
+      (status = WSIGNALED Sys.sigabrt && String.equal text wanted)
+      "An uncaught %s %s and prints %S, not SIGABRT and %S" what
+      (describe_status status) text wanted
+  in
+  aborts ~abort:true "Out_of_memory" "INTERNAL PANIC: out of memory\n";
+  aborts ~abort:false "Stack_overflow" "\nStack overflow detected. Aborting.\n"
+
 (* A number of elements that no array can hold ends the program as Lean ends it
    for want of memory: it is not taken for a smaller number, and no block is
    made whose size it does not fit in. Each array is made by this program run
@@ -1377,6 +1402,7 @@ let check_all () =
   check_budgets ();
   check_bound_variables ();
   check_internal_panics ();
+  check_uncaught ();
   check_sizes ();
   check_stdin ();
   check_substrings ();
@@ -1390,6 +1416,9 @@ let check_all () =
 let () =
   match Array.to_list Sys.argv with
   | [_; "panic"; what; place] -> in_place place (List.assoc what panicking)
+  | _ :: "uncaught" :: what :: _ ->
+    Lean_types.Program.start ();
+    (List.assoc what uncaught) ()
   | [_; "size"; what; e; d; place] ->
     let _, _, make = List.find (fun (name, _, _) -> name = what) sized in
     in_place place (fun () ->
