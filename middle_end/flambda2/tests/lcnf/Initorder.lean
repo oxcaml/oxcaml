@@ -35,4 +35,4 @@ does not use is not computed. -/
 def main : IO Unit := do
   IO.println (← log.get)
   IO.println s!"{← first.get} {← second.get} {← third.get}"
-  IO.println s!"{guarded}"
+  IO.println s!"{guarded} {guardedBox}"

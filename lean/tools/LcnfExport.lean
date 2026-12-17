@@ -763,7 +763,7 @@ def isClosedTerm (n : Name) : Bool :=
 a constant scalar in a box: like a closed term, it has no effects and is only
 computed if it is used. -/
 def isBoxedConstant (n : Name) : Bool :=
-  match n with
+  match n.eraseMacroScopes with
   | .str _ s => s.startsWith "_boxed_const_"
   | _ => false
 
