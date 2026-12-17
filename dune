@@ -146,7 +146,10 @@
     parser)
    ((action
      (run sed -f %{dep:boot_primitives.sed} %{input-file}))
-    profile)))
+    profile)
+   ((action
+     (run %{exe:tools/utf8_source_bytes/copy.exe} %{input-file}))
+    build_path_prefix_map)))
  (modules_without_implementation parsetree)
  (modules
   ;; UTILS
