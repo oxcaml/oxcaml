@@ -133,6 +133,13 @@ let flush_standard_channels () =
   flush_stdout ();
   try Out_channel.flush Out_channel.stderr with _ -> ()
 
+let exit_now status =
+  exit_without_waiting ();
+  if Domain.is_main_domain ()
+  then (try exit_on_main_domain status with _ -> ());
+  flush_standard_channels ();
+  sys_exit status
+
 (* The domain that is ending the program for an internal panic, or -1. *)
 let ending = Atomic.make (-1)
 
@@ -150,11 +157,7 @@ let[@inline never] internal_panic message =
   if Option.is_some (Sys.getenv_opt "LEAN_ABORT_ON_PANIC") then abort ();
   let self = (Domain.self () :> int) in
   if Atomic.compare_and_set ending (-1) self
-  then (
-    exit_without_waiting ();
-    if Domain.is_main_domain () then (try exit_on_main_domain 1 with _ -> ());
-    flush_standard_channels ();
-    sys_exit 1)
+  then exit_now 1
   else if Atomic.get ending = self
   then (* A function given to [at_exit] panics. *)
     sys_exit 1

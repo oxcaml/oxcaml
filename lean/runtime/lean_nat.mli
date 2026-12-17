@@ -64,6 +64,14 @@ val abort : unit -> 'a @@ portable
     wait for the tasks to finish. An internal panic calls it. *)
 val exit_without_waiting : unit -> unit @@ portable
 
+(** Ends the process with [status] as Lean's C [exit] does, without waiting
+    for the tasks. On the main domain it calls [exit], which flushes the
+    channels and runs the functions given to [at_exit]. The standard library
+    runs those on the main domain only, so on another domain it flushes
+    standard output and standard error and ends the process, running no such
+    function. *)
+val exit_now : int -> 'a @@ portable
+
 (** Whether [exit_without_waiting] has been called. *)
 val exiting_without_waiting : unit -> bool @@ portable
 

@@ -1668,10 +1668,7 @@ let[@inline never] lean_io_process_child_take_stdin (_ : stdio_config) child =
   let rest = Sys.opaque_identity { child with child_stdin = Obj.repr () } in
   Ok (child.child_stdin, rest)
 
-(* [exit] flushes the channels, as C's [exit] flushes [stdio]. *)
-let lean_io_exit code =
-  Lean_nat.exit_without_waiting ();
-  exit (tag code)
+let lean_io_exit code = Lean_nat.exit_now (tag code)
 
 external sys_exit : int -> 'a = "caml_sys_exit"
 

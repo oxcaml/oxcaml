@@ -2274,6 +2274,34 @@ let check_unwritable () =
       "internal panic", false, WEXITED 1;
       "uncaught error", false, WEXITED 1 ]
 
+(* [IO.Process.exit] likewise: on the main domain it runs the functions given
+   to [at_exit], and elsewhere it only flushes the standard channels. The
+   child, run with [exit-at-exit] and the place, writes a line to standard
+   error without flushing it, and exits with 42. *)
+let exit_after_at_exit place =
+  at_exit (fun () ->
+      Printf.eprintf "at_exit on the main domain: %b\n%!"
+        (Domain.is_main_domain ()));
+  in_place place (fun () ->
+      Out_channel.output_string Out_channel.stderr "not flushed\n";
+      R.lean_io_exit (R.untag 42))
+
+let check_at_exit_after_process_exit () =
+  List.iter
+    (fun (place, wanted) ->
+      match run_again_for_a_while ["exit-at-exit"; place] with
+      | Some status, text ->
+        check
+          (status = WEXITED 42 && String.equal text wanted)
+          "IO.Process.exit in %s after at_exit %s and prints %S, not status \
+           42 and %S"
+          place (describe_status status) text wanted
+      | None, text ->
+        fail "IO.Process.exit in %s does not end the program (%S)" place text)
+    [ "main", "not flushed\nat_exit on the main domain: true\n";
+      "task", "not flushed\n";
+      "dedicated", "not flushed\n" ]
+
 let check_all () =
   check_exclusive ();
   check_heartbeats ();
@@ -2306,7 +2334,8 @@ let check_all () =
   check_get_errors ();
   check_escaping_main ();
   check_at_exit_after_panic ();
-  check_unwritable ()
+  check_unwritable ();
+  check_at_exit_after_process_exit ()
 
 let () =
   match Array.to_list Sys.argv with
@@ -2315,6 +2344,7 @@ let () =
   | [_; "run"; what] -> run_main_beside_a_task what
   | [_; "at-exit"; place] -> panic_after_at_exit place
   | [_; "unwritable"; case] -> unwritable case
+  | [_; "exit-at-exit"; place] -> exit_after_at_exit place
   | [_; "overflow"; place] ->
     in_place place (fun () -> ignore (deep (Sys.opaque_identity max_int) : int))
   | _ :: "uncaught" :: what :: _ ->
