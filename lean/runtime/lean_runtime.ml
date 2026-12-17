@@ -294,20 +294,41 @@ let[@inline never] print_backtrace ~direct =
     | [] -> panic_eprintln ~direct "(stack trace unavailable)"
     | _ :: _ -> List.iter (panic_eprintln ~direct) frames
 
-let lean_panic_fn default (msg : string) =
-  let direct = Option.is_some (Sys.getenv_opt "LEAN_ABORT_ON_PANIC") in
+(* What a panic prints: its message, then a backtrace unless [LEAN_BACKTRACE]
+   is [0]. *)
+let report_panic ~direct msg =
   panic_eprintln ~direct msg;
-  (if supports_backtrace ()
-   then
-     match Sys.getenv_opt "LEAN_BACKTRACE" with
-     | Some "0" -> ()
-     | Some _ | None ->
-       panic_eprintln ~direct "backtrace:";
-       print_backtrace ~direct);
+  if supports_backtrace ()
+  then
+    match Sys.getenv_opt "LEAN_BACKTRACE" with
+    | Some "0" -> ()
+    | Some _ | None ->
+      panic_eprintln ~direct "backtrace:";
+      print_backtrace ~direct
+
+let abort_on_panic () = Option.is_some (Sys.getenv_opt "LEAN_ABORT_ON_PANIC")
+
+let lean_panic_fn default (msg : string) =
+  let direct = abort_on_panic () in
+  report_panic ~direct msg;
   if direct then abort ();
   default
 
 let lean_panic_fn_borrowed default msg = lean_panic_fn default msg
+
+(* [Promise.result!] of a promise dropped without being resolved. Lean prints
+   the panic on the standard error of the process, then aborts, or blocks the
+   thread for ever. *)
+let lean_option_get_or_block (value : Obj.t option) =
+  match value with
+  | Some value -> value
+  | None ->
+    (try Out_channel.flush Out_channel.stdout with _ -> ());
+    report_panic ~direct:true
+      "PANIC: Promise.result!: promise has been dropped without ever being \
+       resolved";
+    if abort_on_panic () then abort ();
+    sleep_forever ()
 
 let index_panic default = lean_panic_fn default "Error: index out of bounds"
 

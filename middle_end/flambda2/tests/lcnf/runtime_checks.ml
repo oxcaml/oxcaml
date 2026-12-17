@@ -168,15 +168,20 @@ let in_place place f =
 
 (* How this program ends when run again with [args]: its status and what it
    writes on standard error. *)
-let run_again ?(abort = false) args =
+(* This program run again with [args], [LEAN_ABORT_ON_PANIC] set only with
+   [~abort] and [LEAN_BACKTRACE] set to [0], its standard error going to a new
+   file. *)
+let start_again ~abort args =
   let file = Filename.temp_file "runtime_checks" ".stderr" in
   let stderr = Unix.openfile file [O_WRONLY; O_TRUNC] 0o600 in
+  let set var entry = String.starts_with ~prefix:(var ^ "=") entry in
   let env =
     List.filter
       (fun entry ->
-        not (String.starts_with ~prefix:"LEAN_ABORT_ON_PANIC=" entry))
+        not (set "LEAN_ABORT_ON_PANIC" entry || set "LEAN_BACKTRACE" entry))
       (Array.to_list (Unix.environment ()))
   in
+  let env = "LEAN_BACKTRACE=0" :: env in
   let env = if abort then "LEAN_ABORT_ON_PANIC=1" :: env else env in
   let pid =
     Unix.create_process_env Sys.executable_name
@@ -184,10 +189,17 @@ let run_again ?(abort = false) args =
       (Array.of_list env) Unix.stdin Unix.stdout stderr
   in
   Unix.close stderr;
-  let _, status = Unix.waitpid [] pid in
+  pid, file
+
+let read_and_remove file =
   let text = In_channel.with_open_bin file In_channel.input_all in
   Sys.remove file;
-  status, text
+  text
+
+let run_again ?(abort = false) args =
+  let pid, file = start_again ~abort args in
+  let _, status = Unix.waitpid [] pid in
+  status, read_and_remove file
 
 let describe_status : Unix.process_status -> string = function
   | WEXITED n -> Printf.sprintf "exits with status %d" n
@@ -283,6 +295,60 @@ let check_uncaught () =
   in
   aborts ~abort:true "Out_of_memory" "INTERNAL PANIC: out of memory\n";
   aborts ~abort:false "Stack_overflow" "\nStack overflow detected. Aborting.\n"
+
+(* [Promise.result!] of a promise dropped without being resolved: as in Lean,
+   the panic is printed on the standard error of the process, and then the
+   program aborts under [LEAN_ABORT_ON_PANIC] or blocks for ever. The child,
+   run with [dropped], waits for such a result. *)
+let wait_for_dropped () =
+  Lean_task.init ();
+  let result =
+    let promise : Obj.t Lean_task.promise = Lean_task.new_promise () in
+    Lean_task.map R.lean_option_get_or_block
+      (Lean_task.promise_result promise)
+      ~priority:0 ~sync:true
+  in
+  Gc.full_major ();
+  ignore (Lean_task.get result : Obj.t);
+  print_endline "the program goes on"
+
+let check_dropped () =
+  let wanted =
+    "PANIC: Promise.result!: promise has been dropped without ever being \
+     resolved\n"
+  in
+  let status, text = run_again ~abort:true ["dropped"] in
+  check
+    (status = WSIGNALED Sys.sigabrt && String.equal text wanted)
+    "Waiting for a dropped promise under LEAN_ABORT_ON_PANIC %s and prints %S, \
+     not SIGABRT and %S"
+    (describe_status status) text wanted;
+  let pid, file = start_again ~abort:false ["dropped"] in
+  let rec running tries =
+    match Unix.waitpid [WNOHANG] pid with
+    | 0, _ ->
+      let text = In_channel.with_open_bin file In_channel.input_all in
+      if String.equal text wanted || tries = 0
+      then Ok text
+      else (
+        Unix.sleepf 0.01;
+        running (tries - 1))
+    | _, status -> Error status
+  in
+  let outcome = running 1000 in
+  (match outcome with
+  | Ok _ ->
+    Unix.kill pid Sys.sigkill;
+    ignore (Unix.waitpid [] pid : int * Unix.process_status)
+  | Error _ -> ());
+  let text = read_and_remove file in
+  match outcome with
+  | Ok _ ->
+    check (String.equal text wanted)
+      "Waiting for a dropped promise prints %S, not %S" text wanted
+  | Error status ->
+    fail "Waiting for a dropped promise %s and prints %S, not blocks"
+      (describe_status status) text
 
 (* A number of elements that no array can hold ends the program as Lean ends it
    for want of memory: it is not taken for a smaller number, and no block is
@@ -1403,6 +1469,7 @@ let check_all () =
   check_bound_variables ();
   check_internal_panics ();
   check_uncaught ();
+  check_dropped ();
   check_sizes ();
   check_stdin ();
   check_substrings ();
@@ -1416,6 +1483,7 @@ let check_all () =
 let () =
   match Array.to_list Sys.argv with
   | [_; "panic"; what; place] -> in_place place (List.assoc what panicking)
+  | [_; "dropped"] -> wait_for_dropped ()
   | _ :: "uncaught" :: what :: _ ->
     Lean_types.Program.start ();
     (List.assoc what uncaught) ()

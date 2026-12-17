@@ -50,6 +50,9 @@ external unbox_nativeint : nativeint -> nativeint_u = "%unbox_nativeint"
     if [LEAN_ABORT_ON_PANIC] is set, and otherwise exits with status 1. *)
 val internal_panic : string -> 'a @@ portable
 
+(** Blocks this domain for ever. *)
+val sleep_forever : unit -> 'a @@ portable
+
 (** Ends the program with SIGABRT, as C's [abort]. *)
 val abort : unit -> 'a @@ portable
 

@@ -273,8 +273,6 @@ val lean_io_promise_resolve : 'a -> 'a Lean_task.promise -> unit
 val lean_io_promise_result_opt :
   'a Lean_task.promise -> 'a option Lean_task.t
 
-val lean_option_get_or_block : Obj.t option -> Obj.t
-
 val lean_io_check_canceled : unit -> int#
 
 val oxcaml_mark_persistent : Obj.t -> Obj.t

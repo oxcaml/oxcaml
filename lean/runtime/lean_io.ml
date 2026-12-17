@@ -1519,14 +1519,6 @@ let lean_io_promise_resolve value promise = Lean_task.resolve promise value
 
 let lean_io_promise_result_opt = Lean_task.promise_result
 
-let lean_option_get_or_block (value : Obj.t option) =
-  match value with
-  | Some value -> value
-  | None ->
-    failwith
-      "PANIC: Promise.result!: promise has been dropped without ever being \
-       resolved"
-
 let lean_io_check_canceled () =
   untag (Bool.to_int (Lean_task.check_canceled ()))
 
