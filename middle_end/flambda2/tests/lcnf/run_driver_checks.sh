@@ -512,11 +512,42 @@ check_lean_directory_owner() {
   fi
 }
 
+# How a program runs the [main] of a Lean module is recorded with the digests
+# of the .cmx and object files that the compilation made, and checked against
+# both when they are linked: under -opaque, modules with different [main]s
+# can have the same .cmx, and the files of one are not linked as the program
+# of the other. Nothing else is needed to run [main].
+check_entry_point_record() {
+  echo 'def main : IO Unit := IO.println "first"' > Record.lean
+  compile -c -opaque Record.lean || return 1
+  rm -rf saved || return 1
+  mkdir saved || return 1
+  cp Record.cmx Record.cmi Record.o saved/ || return 1
+  echo 'def Main : IO Unit := IO.println "second"' > Record.lean
+  compile -c -opaque Record.lean || return 1
+  fails_with "are not the files that it made then" \
+    $ocamlopt $flags $libs -I saved saved/Record.cmx -o record.exe || return 1
+  cp Record.cmx Record.cmi Record.o saved/ || return 1
+  echo 'def main : IO Unit := IO.println "third"' > Record.lean
+  compile -c -opaque Record.lean || return 1
+  fails_with "are not the files that it made then" \
+    $ocamlopt $flags $libs -I saved saved/Record.cmx -o record.exe || return 1
+  rm ../_lean/Record.main || return 1
+  compile $libs Record.cmx -o record.exe || return 1
+  if [ "$(./record.exe)" != third ]; then
+    echo "  record.exe prints something else than third"
+    return 1
+  fi
+  echo 'cmx 0' > ../_lean/Record.user
+  fails_with "Record.user: not what ocamlopt writes" \
+    $ocamlopt $flags $libs Record.cmx -o record.exe
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
     imported_initialisers scalar_type_names array_element_types \
     entry_point computed_field_types unsafe_declarations \
-    lean_directory_owner; do
+    lean_directory_owner entry_point_record; do
   if "check_$check"; then
     echo "PASS $check"
   else
