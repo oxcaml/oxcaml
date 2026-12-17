@@ -32,9 +32,13 @@
     every domain. *)
 val id : Obj.t -> int
 
-(** How many times a request brings the index of addresses up to date before it
-    looks through the entries instead. Only for tests, which set it to zero. *)
-val patience : int ref
+module For_testing : sig
+  (** Runs the function with every request looking through the entries rather
+      than the index of addresses, as it does when other domains make the
+      collector compact faster than the index can follow. Not for use while
+      other domains make requests. *)
+  val without_index : (unit -> 'a) -> 'a
+end
 
 (** A table from blocks to values, for one traversal by one domain. It holds on
     to its keys. *)

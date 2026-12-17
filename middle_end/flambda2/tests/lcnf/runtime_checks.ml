@@ -1141,14 +1141,12 @@ let check_frequent_compaction () =
   check_chain_copy source
     (copy_exn "a long list" source)
     (Array.make 100 None) 50_000;
-  (* Without the index of addresses, as when other domains make the collector
-     compact faster than the index can follow. *)
-  let patience = !Lean_identity.patience in
-  Lean_identity.patience := 0;
-  identities_while_compacting ~count:1000 ~rounds:3;
-  let source = chain 1000 in
-  check_chain_copy source (copy_exn "a list" source) (Array.make 100 None) 1000;
-  Lean_identity.patience := patience;
+  Lean_identity.For_testing.without_index (fun () ->
+      identities_while_compacting ~count:1000 ~rounds:3;
+      let source = chain 1000 in
+      check_chain_copy source
+        (copy_exn "a list" source)
+        (Array.make 100 None) 1000);
   Gc.delete_alarm alarm;
   Gc.set control;
   check (compactions () - before >= 50) "the collector compacted too little";

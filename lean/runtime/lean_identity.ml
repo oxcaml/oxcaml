@@ -374,8 +374,15 @@ module Table (Keys : Keys) = struct
 end
 
 (** How many times a request brings the index up to date before it looks through
-    the entries instead. Tests set it to zero. *)
+    the entries instead. *)
 let patience = ref 3
+
+module For_testing = struct
+  let without_index f =
+    let saved = !patience in
+    patience := 0;
+    Fun.protect f ~finally:(fun () -> patience := saved)
+end
 
 module Weak_table = Table (Weak_keys)
 
