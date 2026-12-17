@@ -49,8 +49,15 @@ let mix_hash32 h k =
   let h = (h lsl 13) lor (h lsr 19) land 0xffff_ffff in
   ((h * 5) + 0xe654_6b64) land 0xffff_ffff
 
-(** MurmurHash64A, as in Lean's runtime. *)
+(** MurmurHash64A, as in Lean's runtime. The seed and the hash are unboxed: this
+    is not inlined, and would otherwise allocate the hash of each string. *)
 let murmur_hash (s : string) ~pos ~len (seed : int64_u) : int64_u =
+  if pos < 0 || len < 0 || pos > String.length s - len
+  then
+    invalid_arg
+      (Printf.sprintf
+         "Lean_hash.murmur_hash: %d bytes from %d are not within a string of %d"
+         len pos (String.length s));
   let seed = box_int64 seed in
   let m = 0xc6a4_a793_5bd1_e995L in
   let h = ref (Int64.logxor seed (Int64.mul (Int64.of_int len) m)) in
