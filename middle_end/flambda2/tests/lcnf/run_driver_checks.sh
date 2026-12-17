@@ -424,10 +424,49 @@ Computedtype.text (Computedtype.Mark "x")
 END
 }
 
+# The interface of a Lean module has no value for a declaration marked
+# unsafe, whose type does not say what it can do: [unsafeCast] would cast
+# anything to anything. A safe declaration implemented by an unsafe one is
+# there, with its own type.
+check_unsafe_declarations() {
+  local use
+  cat > Unsafedecls.lean <<END
+unsafe def forge (n : Nat) : String := unsafeCast n
+
+unsafe def countImpl (s : String) : Nat := s.length
+
+@[implemented_by countImpl] def count (s : String) : Nat := s.length
+
+def word : String := "safe"
+END
+  compile -c Unsafedecls.lean || return 1
+  cat > unsafedecls_client.ml <<END
+let () =
+  Lean_types.Program.start ();
+  print_endline Unsafedecls.word;
+  print_endline (Lean_types.Nat.to_string (Unsafedecls.count "four"))
+END
+  compile $libs Unsafedecls.cmx unsafedecls_client.ml -o unsafedecls.exe \
+    || return 1
+  if [ "$(./unsafedecls.exe | tr '\n' ' ')" != "safe 4 " ]; then
+    echo "  unsafedecls.exe prints something else than safe and 4"
+    return 1
+  fi
+  while IFS= read -r use; do
+    echo "let _ = $use" > unsafedecls_ill_typed.ml
+    fails_with "Unbound value" \
+      $ocamlopt $flags -c unsafedecls_ill_typed.ml || return 1
+  done <<END
+Unsafedecls.forge
+Unsafedecls.count_impl
+Init__Prelude.unsafe_cast
+END
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
     imported_initialisers scalar_type_names array_element_types \
-    entry_point computed_field_types; do
+    entry_point computed_field_types unsafe_declarations; do
   if "check_$check"; then
     echo "PASS $check"
   else

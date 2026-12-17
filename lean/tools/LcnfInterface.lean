@@ -282,7 +282,8 @@ def declaredTypes (modIdx : ModuleIdx) :
   for n in moduleConstants env modIdx do
     let some (.inductInfo info) := env.find? n | continue
     if env.getModuleIdxFor? n != some modIdx then continue
-    if isRuntimeBuiltinType n || info.numIndices != 0 then continue
+    if isRuntimeBuiltinType n || info.numIndices != 0 || info.isUnsafe then
+      continue
     let some none ← trivialStructure? n | continue
     if hasComputedFields env n || (← hasSimpleLayout info) then
       out := out.push (n, info)
@@ -402,7 +403,8 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
   | _, _ =>
   if isRuntimeBuiltinType c then return .obj
   let some (.inductInfo info) := (← getEnv).find? c | return .obj
-  if info.numIndices != 0 || args.size != info.numParams then return .obj
+  if info.numIndices != 0 || args.size != info.numParams || info.isUnsafe then
+    return .obj
   let ctx ← read
   let inModule := (← getEnv).getModuleIdxFor? c == some ctx.modIdx
   let apply (entry : TypeEntry) : TyM Ty := do
@@ -567,16 +569,17 @@ def isInstanceAux (env : Environment) : Name → Bool
   | .anonymous => false
 
 /-- Whether a declaration is something the user defined, as opposed to an
-auxiliary declaration made by Lean. -/
+auxiliary declaration made by Lean, and is not marked [unsafe]: the type of an
+unsafe declaration does not say what its value can do ([unsafeCast]). -/
 def isUserDecl (n : Name) : CoreM Bool := do
   let env ← getEnv
   if n.isInternal || isPrivateName n || isInstanceAux env n then return false
   if isAuxRecursor env n || isNoConfusion env n || isRecCore env n then
     return false
   if Meta.isMatcherCore env n then return false
-  match env.find? n with
-  | some (.defnInfo _) | some (.opaqueInfo _) => pure ()
-  | _ => return false
+  let some info := env.find? n | return false
+  unless info matches .defnInfo _ | .opaqueInfo _ do return false
+  if info.isUnsafe then return false
   return (← findDeclarationRanges? n).isSome
 
 /-- Whether a declaration has a value in the unit: it has code, or it is a
