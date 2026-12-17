@@ -137,7 +137,7 @@ let simplify_toplevel_common dacc simplify ~params ~implicit_params
         Code_age_relation.empty, Or_unknown.Unknown, Code_id.name code_id
       | In_a_set_of_closures_but_not_yet_in_a_specific_closure -> assert false
       | Not_in_a_closure ->
-        ( DA.code_age_relation dacc,
+        ( TA.code_age_relation (DA.typing_acc dacc),
           Or_unknown.Known (DA.used_value_slots dacc),
           "toplevel" )
     in

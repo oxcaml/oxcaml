@@ -1432,9 +1432,9 @@ and prepare_dacc_for_handlers dacc ~env_at_fork ~params
       ~params:(Bound_parameters.append params extra_params)
       ~is_recursive ~env_at_fork ~consts_lifted_after_fork
   in
-  let code_age_relation = TE.code_age_relation (DA.typing_env dacc) in
+  let typing_acc = TE.typing_acc (DA.typing_env dacc) in
   let handler_env =
-    DE.with_code_age_relation code_age_relation join_result.handler_env
+    DE.with_typing_acc typing_acc join_result.handler_env
     |> DE.bump_current_level_scope
   in
   let do_not_unbox () =
@@ -1542,8 +1542,8 @@ and simplify_single_recursive_handler ~simplify_expr
       (LCS.diff ~ancestor:lifted_constants_before_body
          (DA.get_lifted_constants dacc))
   in
-  let code_age_relation = TE.code_age_relation (DA.typing_env dacc) in
-  let handler_env = DE.with_code_age_relation code_age_relation handler_env in
+  let typing_acc = TE.typing_acc (DA.typing_env dacc) in
+  let handler_env = DE.with_typing_acc typing_acc handler_env in
   let handler_env, unbox_decisions, dacc =
     (* Unbox the parameters of the continuation if possible. Any such unboxing
        will induce a rewrite (or wrapper) on the application sites of the
