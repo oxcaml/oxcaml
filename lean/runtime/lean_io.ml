@@ -491,6 +491,23 @@ let current (key : stream_key) (default : unit -> stream) : stream =
     replaced key stream;
     stream
 
+(* As in Lean, a standard stream that is closed when the program starts is
+   connected to the null device. Otherwise the next descriptor to be opened,
+   such as a pipe to a child, would take its number, and be read, written and
+   given to children as that stream. *)
+let () =
+  List.iter
+    (fun fd ->
+      match Unix.fstat fd with
+      | (_ : Unix.stats) -> ()
+      | exception Unix.Unix_error (EBADF, _, _) -> (
+        (* The lowest free descriptor is [fd]: no other domain exists yet. *)
+        match Unix.openfile "/dev/null" [O_RDWR] 0 with
+        | null -> if null <> fd then Unix.close null
+        | exception Unix.Unix_error _ -> ())
+      | exception Unix.Unix_error _ -> ())
+    [Unix.stdin; Unix.stdout; Unix.stderr]
+
 (* A task that asks for standard input gets a stream of its own (see
    [current]): all of them read the one channel, under the one lock. *)
 let stdin_reads = Mutex.create ()

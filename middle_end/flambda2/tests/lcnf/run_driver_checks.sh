@@ -859,13 +859,41 @@ Prelude.lean: Init.Core"
     sh -c "cd deps && $ocamlopt -lean $lean -lean-deps None.lean Bad.lean"
 }
 
+# A standard stream that is closed when a program starts is connected to the
+# null device, as in Lean: otherwise a pipe to a child made later would take
+# its number, and the child would be given that pipe as the stream.
+check_closed_standard_streams() {
+  local log ending
+  cat > Closedstreams.lean <<END
+def main : IO Unit := do
+  let child ← IO.Process.spawn {
+    cmd := "sh"
+    args := #["-c", "if test -c /dev/stdin; then exit 42; else exit 43; fi"]
+    stdout := .piped }
+  IO.println (← child.wait)
+END
+  compile -c Closedstreams.lean || return 1
+  compile $libs Closedstreams.cmx -o closed_streams.exe || return 1
+  new_log closed_streams.out
+  run_limited "$timeout" "$log.ending" \
+    sh -c 'exec ./closed_streams.exe <&-' > "$log" 2>&1
+  ending=$(cat "$log.ending")
+  if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != 42 ]; then
+    echo "  $check: closed_streams.exe with standard input closed" \
+      "$(describe_ending "$timeout" "$ending"), output" \
+      "\"$(escaped < "$log")\"; expected exit 0 and 42, the status of a" \
+      "child whose standard input is the null device; see $PWD/$log"
+    return 1
+  fi
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
     imported_initialisers scalar_type_names array_element_types \
     entry_point computed_field_types unsafe_declarations \
     lean_directory_owner entry_point_record string_scan_bound \
     handwritten_interface library_make library_compile_link library_errors \
-    library_parallel lean_deps; do
+    library_parallel lean_deps closed_standard_streams; do
   if "check_$check"; then
     echo "PASS $check"
   else
