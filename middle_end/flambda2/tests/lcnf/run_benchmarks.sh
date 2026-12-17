@@ -28,8 +28,11 @@
 
 # Compiles the benchmark programs of Lean's own repository
 # (tests/compile_bench) with OxCaml, runs each with the arguments that
-# Lean's test suite gives it, and compares its output with the expected
-# output kept beside it. A program without expected output only has to run.
+# Lean's test suite gives it, and checks it as Lean's test suite does: its
+# standard output and error together must be the expected output kept
+# beside it, or nothing when there is none, and it must exit with 0. A
+# program that Lean's test suite does not run (with a [.no_test] file) only
+# has to exit with 0, and is reported as RAN, not PASS.
 #
 # Usage: run_benchmarks.sh LEAN_SOURCES WORK_DIR [BENCHMARK...]
 # (LEAN_SOURCES is a checkout of Lean's repository at the version of the
@@ -45,6 +48,8 @@ if [ $# -lt 2 ]; then
   echo "usage: $0 LEAN_SOURCES WORK_DIR [BENCHMARK...]" >&2
   exit 2
 fi
+here=$(cd "$(dirname "$0")" && pwd)
+. "$here/common.sh"
 sources=$(cd "$1/tests/compile_bench" && pwd)
 work=$2
 shift 2
@@ -52,6 +57,7 @@ ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
 lean=${LEAN:-lean}
 libs=${LEAN_TEST_LIBS:-}
 timeout=${LEAN_TEST_TIMEOUT:-300}
+positive_integer LEAN_TEST_TIMEOUT "$timeout" || exit 2
 flags="-O3 -I _lean -lean $lean"
 
 # These need parts of Lean that the runtime does not have: the elaborator,
@@ -65,6 +71,10 @@ if [ $# -eq 0 ]; then
     name=$(basename "$file" .lean)
     case $skipped in *" $name "*) ;; *) set -- "$@" "$name" ;; esac
   done
+  if [ $# -eq 0 ]; then
+    echo "no benchmark program in $sources" >&2
+    exit 2
+  fi
 fi
 
 mkdir -p "$work"
@@ -74,10 +84,6 @@ cd "$work"
 ulimit -s "$(ulimit -H -s)" 2> /dev/null || true
 OCAMLRUNPARAM=${OCAMLRUNPARAM:-Xmain_stack_size=2000000000}
 export OCAMLRUNPARAM
-
-limited() {
-  perl -e 'alarm shift; exec @ARGV or exit 127' "$timeout" "$@"
-}
 
 # The arguments that Lean's test suite passes: the first TEST_ARGS of the
 # [.init.sh] file of the benchmark.
@@ -89,7 +95,7 @@ arguments() {
 }
 
 run_benchmark() {
-  local name=$1 module file
+  local name=$1 module file status=0 ending
   module=Bench_$(echo "$name" | tr '.-' '__')
   cp "$sources/$name.lean" "$module.lean" || return 1
   # Data files that the program reads.
@@ -99,29 +105,45 @@ run_benchmark() {
       *) if [ -f "$file" ]; then cp "$file" . || return 1; fi ;;
     esac
   done
-  if ! $ocamlopt $flags -c "$module.lean" > "$module.compile.log" 2>&1; then
-    echo "  $name does not compile; see $work/$module.compile.log"
+  $ocamlopt $flags -c "$module.lean" > "$module.compile.log" 2>&1 \
+    || status=$?
+  if [ "$status" != 0 ]; then
+    echo "  $name (compile): ocamlopt -c $module.lean exited $status," \
+      "expected 0; see $work/$module.compile.log"
     return 1
   fi
-  if ! $ocamlopt $flags -o "$module.exe" $libs "$module.cmx" \
-      > "$module.link.log" 2>&1; then
-    echo "  $name does not link; see $work/$module.link.log"
+  $ocamlopt $flags -o "$module.exe" $libs "$module.cmx" \
+    > "$module.link.log" 2>&1 || status=$?
+  if [ "$status" != 0 ]; then
+    echo "  $name (link): ocamlopt -o $module.exe exited $status," \
+      "expected 0; see $work/$module.link.log"
     return 1
   fi
-  if ! limited "./$module.exe" $(arguments "$name") < /dev/null \
-      > "$module.out" 2> "$module.err"; then
-    echo "  $name fails; see $work/$module.err"
+  run_limited "$timeout" "$module.ending" "./$module.exe" \
+    $(arguments "$name") < /dev/null > "$module.out" 2>&1
+  ending=$(cat "$module.ending")
+  if [ "$ending" != "exit 0" ]; then
+    echo "  $name (run): ./$module.exe $(describe_ending "$timeout" \
+      "$ending"), expected exit 0; see $work/$module.out"
     return 1
   fi
+  if [ -f "$sources/$name.lean.no_test" ]; then
+    return 0
+  fi
+  # Timings vary.
+  sed 's/^\(measurement: [^ ]*\) .*/\1 .../' "$module.out" \
+    > "$module.out.normalised"
   if [ -f "$sources/$name.lean.out.expected" ]; then
-    # Timings vary.
-    sed 's/^\(measurement: [^ ]*\) .*/\1 .../' "$module.out" \
-      > "$module.out.normalised"
     if ! diff "$sources/$name.lean.out.expected" "$module.out.normalised" \
         > "$module.diff"; then
-      echo "  $name prints something unexpected; see $work/$module.diff"
+      echo "  $name (run): standard output and error differ from" \
+        "$name.lean.out.expected; see $work/$module.diff"
       return 1
     fi
+  elif [ -s "$module.out" ]; then
+    echo "  $name (run): prints something, and there is no" \
+      "$name.lean.out.expected; see $work/$module.out"
+    return 1
   fi
 }
 
@@ -129,7 +151,12 @@ failed=0
 for name in "$@"; do
   start=$(date +%s)
   if run_benchmark "$name"; then
-    echo "PASS $name ($(($(date +%s) - start))s)"
+    if [ -f "$sources/$name.lean.no_test" ]; then
+      echo "RAN $name ($(($(date +%s) - start))s; Lean's test suite does" \
+        "not check its output)"
+    else
+      echo "PASS $name ($(($(date +%s) - start))s)"
+    fi
   else
     echo "FAIL $name"
     failed=1
