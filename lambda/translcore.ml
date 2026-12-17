@@ -402,6 +402,57 @@ let partial_application_callee env (path : Path.t) :
     (head :: List.map (fun m -> Structured_mangling.Module m) modules)
     @ [Structured_mangling.Function name]
 
+(* The scopes in which each module and primitive of the current unit is bound,
+   recorded as they are translated, for [scopes_of_value_path]. *)
+let binding_scopes : scopes Ident.Tbl.t = Ident.Tbl.create 16
+
+let record_binding_scopes id ~scopes =
+  Ident.Tbl.replace binding_scopes id scopes
+
+let clear_binding_scopes () = Ident.Tbl.reset binding_scopes
+
+(* The scopes of the value at [path], used to name a closure that stands for
+   that value. Module aliases and [open]s are expanded, as in
+   [partial_application_callee]. The path is rooted at the compilation unit
+   declaring it when that is another unit, and otherwise at the scopes in which
+   its first component was bound in this unit, so that every use of a primitive
+   gives the same name wherever it is written. A first component bound
+   otherwise (e.g. a functor parameter), or a path through a functor
+   application, is named relative to [scopes], the use site. The closures of
+   one primitive in different units thus share a name, and an FDO identity,
+   which suits closures that all do the same thing. *)
+let scopes_of_value_path ~scopes env (path : Path.t) name =
+  let value scopes name =
+    enter_value_definition ~scopes
+      ~assume_zero_alloc:Zero_alloc_utils.Assume_info.none
+      (Ident.create_local name)
+  in
+  let under scopes modules name =
+    value
+      (List.fold_left
+         (fun scopes m ->
+           enter_module_definition ~scopes (Ident.create_local m))
+         scopes modules)
+      name
+  in
+  match Path.flatten (Env.normalize_value_path None env path) with
+  | `Contains_apply -> value scopes name
+  | `Ok (head, []) ->
+    let scopes =
+      Option.value (Ident.Tbl.find_opt binding_scopes head) ~default:scopes
+    in
+    value scopes (Ident.name head)
+  | `Ok (head, names) ->
+    let modules, name = Misc.split_last names in
+    match Env.find_module_address ~loc:Location.none (Pident head) env with
+    | Env.Aunit (cu, _) ->
+      under (enter_compilation_unit ~scopes:empty_scopes cu) modules name
+    | Env.Alocal _ | Env.Adot _ | exception Not_found ->
+      match Ident.Tbl.find_opt binding_scopes head with
+      | Some scopes ->
+        under (enter_module_definition ~scopes head) modules name
+      | None -> under scopes (Ident.name head :: modules) name
+
 (* The number of parameters in the declared type of the function [path],
    which an application of it supplying fewer arguments leaves partially
    applied. The type is taken from the environment, as the one recorded by
@@ -425,11 +476,43 @@ let supplied_arguments (args : (arg_label * apply_arg) list) =
     (List.filter (fun (_, (arg : apply_arg)) ->
        match arg with Arg _ -> true | Omitted _ -> false) args)
 
-let transl_ident loc env ty path desc kind =
+let transl_ident ?(in_new_scope = false) loc env ty path desc kind =
   match desc.val_kind, kind with
-  | Val_prim p, Id_prim (poly_mode, poly_sort, yielding) ->
+  | Val_prim p, Id_prim (poly_mode, poly_sort, yielding)
+    when in_new_scope || p.prim_type_arity = 0
+         || not (names_partial_applications ()) ->
+      (* Either the primitive is the right-hand side of a binding, [let f =
+         prim], and the closure that eta-expands it is the value being defined
+         and is named after it, or it has no arguments (e.g. [__FUNCTION__],
+         which reads the current scopes) and there is no closure to name, or
+         the name-mangling scheme is the flat one, in which the closure is
+         translated as it always was. *)
       Translprim.transl_primitive loc p env ty ~poly_mode ~poly_sort ~yielding
         ~zero_alloc_check:None (Some path)
+  | Val_prim p, Id_prim (poly_mode, poly_sort, yielding) ->
+      (* A primitive used as a value elsewhere (e.g. passed as an argument) is
+         eta-expanded into a closure. Every such closure of a given primitive
+         does the same thing, so it is named after the primitive's declaration
+         ([Stdlib.Fun.id], [M.bump]) rather than after the use site, through
+         scopes built from the declaration's path and a let-binding that the
+         middle end names it after. A declaration in another compilation unit
+         yields the path of a copy from that unit, which the demangler shows
+         at its definition site. *)
+      let name = Path.last path in
+      let id = Ident.create_local name in
+      let loc =
+        map_scopes (fun scopes -> scopes_of_value_path ~scopes env path name)
+          loc
+      in
+      begin match
+        Translprim.transl_primitive loc p env ty ~poly_mode ~poly_sort
+          ~yielding ~zero_alloc_check:None (Some path)
+      with
+      | Lfunction _ as wrapper ->
+          Llet (Strict, Lambda.layout_function, id, Lambda.debug_uid_none,
+                wrapper, Lvar id)
+      | lam -> lam
+      end
   | Val_anc _, Id_value ->
       raise(Error(to_location loc, Free_super_var))
   | (Val_reg _ | Val_self _), Id_value ->
@@ -513,7 +596,7 @@ and transl_exp1 ~scopes ~in_new_scope layout e =
 and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
   match e.exp_desc with
   | Texp_ident { path; desc; kind; _ } ->
-      transl_ident (of_location ~scopes e.exp_loc)
+      transl_ident ~in_new_scope (of_location ~scopes e.exp_loc)
         e.exp_env e.exp_type path desc kind
   | Texp_apply_layout (func, args) ->
       Lkindinstantiate {
@@ -1416,6 +1499,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
       Lsequence(Lprim(Pignore, [lam], of_location ~scopes loc.loc),
                 transl_exp ~scopes layout body)
   | Texp_letmodule(Some id, _loc, Mp_present, modl, body) ->
+      record_binding_scopes id ~scopes;
       let defining_expr =
         let mod_scopes = enter_module_definition ~scopes id in
         !transl_module ~scopes:mod_scopes Tcoerce_none None modl
@@ -2411,7 +2495,15 @@ and transl_curried_function ~scopes loc repr params body
           chunk { body; return_layout; return_mode; nlocal; region }
         =
         let chunk_length = List.length chunk in
-        let loc = of_location ~scopes loc in
+        (* The inner chunks are compiler-generated: in the structured
+           name-mangling scheme, the [curry] marker names them under the
+           function. *)
+        let chunk_scopes =
+          match Compilation_unit.name_mangling_scheme_for_current_unit () with
+          | Structured -> enter_compiler_generated ~scopes "curry"
+          | Flat -> scopes
+        in
+        let loc = of_location ~scopes:chunk_scopes loc in
         (* The current function is locally-allocated (and thus its
            enclosing chunk doesn't have a region) when nlocal isn't
            yet exhausted in the current chunk.
