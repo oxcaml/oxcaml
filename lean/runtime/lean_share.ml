@@ -153,7 +153,8 @@ let start_of_environment closure =
 let enclosing_closure infix =
   Obj.add_offset infix (Int32.of_int (-(Obj.size infix * (Sys.word_size / 8))))
 
-(** How many of the fields of [block] hold values. *)
+(** How many of the fields of [block], whose tag is below [Obj.no_scan_tag],
+    hold values. *)
 let scannable_fields block =
   match Obj.Uniform_or_mixed.(repr (of_block block)) with
   | Uniform -> Obj.size block
@@ -231,10 +232,9 @@ let (share @ portable) value =
   share_value value;
   { value }
 
-(** Shares a constant of a module, or the result of an [initialize] declaration,
-    which every domain can reach from then on. To be called where the constant
-    is initialised, before any task is created. Lean calls this
-    [oxcaml_mark_persistent]. *)
+(** Lean's [lean_mark_persistent]: for a constant of a module, the result of an
+    [initialize] declaration ([Lean_io.oxcaml_mark_persistent]), and the value
+    of [Runtime.markPersistent] and [Runtime.markMultiThreaded]. *)
 let (persist @ portable) (value : 'a) : 'a =
   share_value (Obj.repr value);
   value

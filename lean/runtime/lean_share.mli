@@ -49,14 +49,15 @@ val share_value : Obj.t -> unit
     can reach. Nothing checks this. Only for [Lean_task] and [Lean_io]. *)
 val local : Obj.t -> t
 
-(** Shares a constant of a module, which every domain can reach from then on.
-    To be called where the constant is initialised, before any task is
-    created. *)
+(** Shares a value that every domain can reach from then on, such as a constant
+    of a module. To be called before the value is published: before any other
+    domain can reach it. *)
 val persist : 'a -> 'a
 
 (** How blocks are laid out, for [Lean_copy] and [Lean_expr]. *)
 
-(** How many of the fields of the block hold values. *)
+(** How many of the fields of the block, whose tag is below [Obj.no_scan_tag],
+    hold values. *)
 val scannable_fields : Obj.t -> int
 
 (** The first field of the environment of a closure. *)
