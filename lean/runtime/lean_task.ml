@@ -166,6 +166,21 @@ type scheduler =
     shutting_down : bool
   }
 
+(* A new domain starts with the minor heap that the program was started with,
+   whatever the first domain has since been given: one that runs tasks takes
+   the size of the domain that started the task manager. Small minor heaps make
+   every domain stop for collections far more often. *)
+let minor_heap_words = Atomic.make 0
+
+let record_minor_heap () =
+  Atomic.set minor_heap_words (Gc.get ()).minor_heap_size
+
+let adopt_minor_heap () =
+  let words = Atomic.get minor_heap_words in
+  let params = Gc.get () in
+  if words > params.minor_heap_size
+  then Gc.set { params with minor_heap_size = words }
+
 (** The number of workers that may run tasks at once: [LEAN_NUM_THREADS], or one
     fewer than the processors, the main domain being one more. *)
 let max_workers =
@@ -212,6 +227,7 @@ let started = Atomic.make false
 let fibers = Atomic.make false
 
 let init () =
+  record_minor_heap ();
   let limit = (Gc.get ()).stack_limit in
   let size parameter = min limit (Gc.Tweak.get parameter) in
   Atomic.set fibers (size "fiber_stack_size" >= size "main_stack_size");
@@ -587,6 +603,7 @@ and start_dedicated (cell : cell) =
     settled ()
   in
   let body () =
+    adopt_minor_heap ();
     Atomic.Loc.set [%atomic.loc (context ()).dedicated] true;
     run cell;
     finish ()
@@ -599,6 +616,7 @@ and start_dedicated (cell : cell) =
     enqueue (Start cell) ~first:false
 
 and worker () =
+  adopt_minor_heap ();
   Atomic.Loc.set [%atomic.loc (context ()).in_pool] true;
   work ()
 
