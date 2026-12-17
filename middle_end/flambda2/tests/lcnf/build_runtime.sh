@@ -38,9 +38,14 @@
 
 set -eu -o pipefail
 
-root=$1
+if [ $# -lt 2 ] || [ $# -gt 3 ]; then
+  echo "usage: $0 OXCAML_ROOT DIR [RUNTIME_SOURCE_DIR]" >&2
+  exit 2
+fi
+# Absolute, since they are used after changing to DIR.
+root=$(cd "$1" && pwd)
 dir=$2
-runtime=${3:-$root/lean/runtime}
+runtime=$(cd "${3:-$root/lean/runtime}" && pwd)
 unix=$root/otherlibs/unix
 
 ocamlopt="$root/_build/_bootinstall/bin/ocamlopt -nostdlib \
