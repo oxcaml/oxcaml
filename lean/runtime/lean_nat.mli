@@ -44,6 +44,19 @@ external box_nativeint : nativeint_u -> nativeint = "%box_nativeint"
 
 external unbox_nativeint : nativeint -> nativeint_u = "%unbox_nativeint"
 
+(** Ends the program for an internal error of the runtime, as Lean's
+    [lean_internal_panic] does, from any domain: prints
+    [INTERNAL PANIC: message] on the standard error of the process, then aborts
+    if [LEAN_ABORT_ON_PANIC] is set, and otherwise exits with status 1. *)
+val internal_panic : string -> 'a @@ portable
+
+(** Ends the program with SIGABRT, as C's [abort]. *)
+val abort : unit -> 'a @@ portable
+
+(** [f] is to be called before an internal panic exits, instead of the
+    function given before. *)
+val at_internal_panic_exit : (unit -> unit) @ portable -> unit @@ portable
+
 (** A [Nat] or an [Int] that fits an OxCaml [int] is that immediate, and any
     other is a block that only this module reads. The rest of the runtime
     tests for the immediates itself, so the types are not abstract. *)

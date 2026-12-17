@@ -87,7 +87,64 @@ let zero = of_small 0
 
 let one = of_small 1
 
-let panic msg = failwith ("INTERNAL PANIC: " ^ msg)
+(* Internal panics. Lean's [lean_internal_panic] prints its message on the
+   standard error that the process started with, whatever Lean code has put in
+   its place, then aborts if the environment variable [LEAN_ABORT_ON_PANIC] is
+   set, with any value, and otherwise calls C's [exit] with status 1, on
+   whatever thread it is. Nothing can catch it. *)
+
+external sys_exit : int -> 'a @@ portable = "caml_sys_exit"
+
+let rec sleep_forever () =
+  (try Unix.sleep 1 with Unix.Unix_error _ -> ());
+  sleep_forever ()
+
+(* What Lean code writes on standard output is written before a panic, as in
+   Lean, even one that aborts. *)
+let flush_stdout () = try Out_channel.flush Out_channel.stdout with _ -> ()
+
+(* As C's [abort], but SIGABRT goes to the process, and so to a thread that
+   need not be this one, which waits for it. A handler that the program set is
+   not run. *)
+let[@inline never] abort () =
+  flush_stdout ();
+  (try
+     Sys.Safe.set_signal Sys.sigabrt Signal_default;
+     ignore (Unix.sigprocmask SIG_UNBLOCK [Sys.sigabrt] : int list)
+   with _ -> ());
+  Unix.kill (Unix.getpid ()) Sys.sigabrt;
+  sleep_forever ()
+
+type hook = { run : unit -> unit @@ portable } [@@unboxed]
+
+let before_internal_panic_exit = Atomic.make { run = (fun () -> ()) }
+
+let at_internal_panic_exit f = Atomic.set before_internal_panic_exit { run = f }
+
+(* [exit] flushes the channels, as C's [exit] flushes [stdio], and runs the
+   functions given to [at_exit] here, as C's [exit] runs those given to
+   [atexit] on the thread that calls it. It raises only what they raise. *)
+let exit_here : int -> 'a = Obj.magic_portable Stdlib.exit
+
+(* The domain that is ending the program for an internal panic, or -1. *)
+let ending = Atomic.make (-1)
+
+let[@inline never] internal_panic message =
+  flush_stdout ();
+  (try prerr_endline ("INTERNAL PANIC: " ^ message) with _ -> ());
+  if Option.is_some (Sys.getenv_opt "LEAN_ABORT_ON_PANIC") then abort ();
+  let self = (Domain.self () :> int) in
+  if Atomic.compare_and_set ending (-1) self
+  then (
+    (Atomic.get before_internal_panic_exit).run ();
+    (try exit_here 1 with _ -> ());
+    sys_exit 1)
+  else if Atomic.get ending = self
+  then (* A function given to [at_exit] panics. *)
+    sys_exit 1
+  else (* Another domain is ending the program. *)
+    sleep_forever ()
+
 
 (* Magnitudes *)
 
@@ -528,7 +585,7 @@ let[@inline never] nat_shiftl_slow a b =
   if is_zero a
   then zero
   else if (not (is_small b)) || small b > max_exponent
-  then panic "Nat.shiftl exponent is too big"
+  then internal_panic "Nat.shiftl exponent is too big"
   else nat_of_mag (mag_shift_left (nat_mag a) (small b))
 
 let[@inline] lean_nat_shiftl (a : nat) (b : nat) : nat =
@@ -560,7 +617,7 @@ let lean_nat_pow (a : nat) (b : nat) : nat =
   then
     if is_small a && small a <= 1
     then a
-    else panic "Nat.pow exponent is too big"
+    else internal_panic "Nat.pow exponent is too big"
   else pow_loop a (small b)
 
 let lean_nat_powmod (b : nat) (e : nat) (m : nat) : nat =
@@ -627,7 +684,8 @@ let nat_of_decimal s =
 let oxcaml_cstr_to_nat (s : string) : nat =
   match nat_of_decimal s with
   | Some n -> n
-  | None -> panic "lean_cstr_to_nat/lean_cstr_to_int: not a decimal numeral"
+  | None ->
+    internal_panic "lean_cstr_to_nat/lean_cstr_to_int: not a decimal numeral"
 
 (* [String.Slice.toNat?]: digits, with single underscores between them. A
    slice is a block holding a string and its start and stop byte offsets. *)
@@ -842,7 +900,8 @@ let int_of_decimal s =
 let lean_cstr_to_int (s : string) : lean_int =
   match int_of_decimal s with
   | Some n -> n
-  | None -> panic "lean_cstr_to_nat/lean_cstr_to_int: not a decimal numeral"
+  | None ->
+    internal_panic "lean_cstr_to_nat/lean_cstr_to_int: not a decimal numeral"
 
 (* Fixed-width integers. Signed ones are passed as their two's complement
    bits, like unsigned ones. *)

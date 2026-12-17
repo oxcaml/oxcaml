@@ -214,11 +214,13 @@ let[@inline] usize_to_int i =
 let[@inline] index (n : nat) =
   if is_small n then small_nat_to_int n else max_int
 
+(* An internal panic stops the program, from any task, and [exit] does not
+   then wait for the tasks to finish. *)
+let () = at_internal_panic_exit Lean_task.exit_without_waiting
+
 (* Lean's runtime stops the program where it cannot allocate, and so does
-   this: nothing catches it, in a task or elsewhere. *)
-let[@inline never] out_of_memory () =
-  prerr_endline "INTERNAL PANIC: out of memory";
-  exit 1
+   this. *)
+let[@inline never] out_of_memory () = internal_panic "out of memory"
 
 (** A [Nat] as a number of elements to allocate, where no block holds more
     than [limit]: Lean is out of memory for any number that it cannot allocate,
@@ -227,6 +229,24 @@ let[@inline] count (n : nat) ~limit =
   if is_small n && small_nat_to_int n <= limit
   then small_nat_to_int n
   else out_of_memory ()
+
+(* Lean computes the size in bytes of a block of [n] words after a header of
+   three, if [n] is below [2^below_bits], and that overflows from
+   [2^61 - 3]. *)
+let[@inline never] count_words_failed (n : nat) ~below_bits =
+  let two_to bits = lean_nat_shiftl (nat_of_int 1) (nat_of_int bits) in
+  if
+    to_bool (lean_nat_dec_le (lean_nat_sub (two_to 61) (nat_of_int 3)) n)
+    && to_bool (lean_nat_dec_lt n (two_to below_bits))
+  then internal_panic "integer overflow in runtime computation"
+  else out_of_memory ()
+
+(** [count] for elements of a word each, whose number Lean takes from a [Nat]
+    below [2^below_bits]. *)
+let[@inline] count_words (n : nat) ~limit ~below_bits =
+  if is_small n && small_nat_to_int n <= limit
+  then small_nat_to_int n
+  else count_words_failed n ~below_bits
 
 (* The position of the highest bit set of [n], which is not negative, and zero
    for zero. *)
@@ -245,11 +265,6 @@ let log2_int64 n =
 let log2_nativeint n = log2_int64 (Int64.of_nativeint n)
 
 (* Panics *)
-
-let abort () =
-  flush stderr;
-  Unix.kill (Unix.getpid ()) Sys.sigabrt;
-  exit 134
 
 external supports_backtrace : unit -> bool = "lean_supports_backtrace"
 [@@noalloc]
@@ -303,9 +318,7 @@ let[@inline never] out_of_bounds () =
   prerr_endline "INTERNAL PANIC: out of bounds in an unchecked array access";
   abort ()
 
-let lean_sorry (_ : int#) =
-  prerr_endline "INTERNAL PANIC: executed 'sorry'";
-  exit 1
+let lean_sorry (_ : int#) = internal_panic "executed 'sorry'"
 
 (* Floats *)
 
@@ -1509,10 +1522,14 @@ let lean_array_fswap (a : 'a lean_array) i j : 'a lean_array =
   lean_array_swap a i j
 
 let lean_mk_empty_array_with_capacity (n : nat) : 'a lean_array =
-  Lean_array.create ~capacity:(count n ~limit:Sys.max_array_length)
+  Lean_array.create
+    ~capacity:(count_words n ~limit:Sys.max_array_length ~below_bits:63)
 
+(* Lean takes the size from any [Nat] below [2^64]. *)
 let lean_mk_array n (v : 'a) : 'a lean_array =
-  Lean_array.make (count n ~limit:Sys.max_array_length) (Obj.repr v)
+  Lean_array.make
+    (count_words n ~limit:Sys.max_array_length ~below_bits:64)
+    (Obj.repr v)
 
 let lean_array_mk (l : 'a list) : 'a lean_array =
   Lean_array.of_list (Obj.magic l : Obj.t list)
@@ -1676,7 +1693,8 @@ type float_array = Float_array.t
 let[@inline] floats_size (a : float_array) = Lean_sarray.size a
 
 let lean_mk_empty_float_array (n : nat) : float_array =
-  Float_array.create ~capacity:(count n ~limit:Sys.max_floatarray_length)
+  Float_array.create
+    ~capacity:(count_words n ~limit:Sys.max_floatarray_length ~below_bits:63)
 
 let lean_float_array_mk (a : float lean_array) =
   Float_array.of_buffer

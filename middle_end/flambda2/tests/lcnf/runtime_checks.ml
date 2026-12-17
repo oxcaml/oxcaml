@@ -141,68 +141,177 @@ let check_scaleb () =
   check (same_float (scaleb 1. (R.int_of_int (-1075))) 0.) "tie to even";
   check (same_float (scaleb (-1.) (R.int_of_int (-1075))) (-0.)) "negative tie"
 
+(* An internal panic of the runtime ends the program as Lean's does, from the
+   main domain or a task: it prints [INTERNAL PANIC: ] and the message on
+   standard error, then aborts if the environment variable [LEAN_ABORT_ON_PANIC]
+   is set and otherwise exits with status 1. As nothing can catch it, each panic
+   is that of this program run again: with [panic], the name of the panic in
+   [panicking] and the place, or as [check_sizes] says. *)
+
+(* Where the panic happens: on the main domain, in a task of the pool or in a
+   dedicated one. A program that goes on says so on standard output. *)
+let places = ["main"; "task"; "dedicated"]
+
+let in_place place f =
+  match place with
+  | "main" -> f ()
+  | "task" | "dedicated" ->
+    Lean_task.init ();
+    let priority = if place = "task" then 0 else 9 in
+    let task = Lean_task.spawn f ~priority in
+    (* Not [Lean_task.get], which could run the task here. *)
+    while not (Lean_task.finished task) do
+      Unix.sleepf 0.001
+    done;
+    print_endline "the program goes on"
+  | _ -> fail "no place %s" place
+
+(* How this program ends when run again with [args]: its status and what it
+   writes on standard error. *)
+let run_again ?(abort = false) args =
+  let file = Filename.temp_file "runtime_checks" ".stderr" in
+  let stderr = Unix.openfile file [O_WRONLY; O_TRUNC] 0o600 in
+  let env =
+    List.filter
+      (fun entry ->
+        not (String.starts_with ~prefix:"LEAN_ABORT_ON_PANIC=" entry))
+      (Array.to_list (Unix.environment ()))
+  in
+  let env = if abort then "LEAN_ABORT_ON_PANIC=1" :: env else env in
+  let pid =
+    Unix.create_process_env Sys.executable_name
+      (Array.of_list (Sys.executable_name :: args))
+      (Array.of_list env) Unix.stdin Unix.stdout stderr
+  in
+  Unix.close stderr;
+  let _, status = Unix.waitpid [] pid in
+  let text = In_channel.with_open_bin file In_channel.input_all in
+  Sys.remove file;
+  status, text
+
+let describe_status : Unix.process_status -> string = function
+  | WEXITED n -> Printf.sprintf "exits with status %d" n
+  | WSIGNALED n -> Printf.sprintf "is killed by signal %d" n
+  | WSTOPPED n -> Printf.sprintf "is stopped by signal %d" n
+
+let check_panics ?(places = places) what args message =
+  let wanted = "INTERNAL PANIC: " ^ message ^ "\n" in
+  List.iter
+    (fun place ->
+      let status, text = run_again (args @ [place]) in
+      check
+        (status = WEXITED 1 && String.equal text wanted)
+        "%s in %s %s and prints %S on standard error, not status 1 and %S" what
+        place (describe_status status) text wanted)
+    places
+
 (* A bound variable whose index the cached data of an expression cannot hold
    stops the program, as under Lean, whether the index is given or comes from
    lifting a variable; Lean lifts by any number below 2^63 and leaves the
    expression as it is for a larger one. *)
+let var = E.mk_bvar (nat 0)
+
+let lift ?(start = 0) by = E.lean_expr_lift_loose_bvars var (nat start) by
+
+let largest_bvar = (1 lsl 20) - 2
+
+let bound_variable_panics : (string * (unit -> unit)) list =
+  let expr f () = ignore (f () : E.expr) in
+  [ ( "the bound variable 2^20 - 1",
+      expr (fun () -> E.mk_bvar (nat (largest_bvar + 1))) );
+    "the bound variable 2^62 - 1", expr (fun () -> E.mk_bvar (nat max_int));
+    "the bound variable 2^62", expr (fun () -> E.mk_bvar (two_to 62));
+    "lifting by 2^20 - 1", expr (fun () -> lift (nat (largest_bvar + 1)));
+    "lifting by 2^62 - 1", expr (fun () -> lift (nat max_int));
+    "lifting by 2^62", expr (fun () -> lift (two_to 62));
+    ( "lifting by 2^63 - 1",
+      expr (fun () -> lift (R.lean_nat_sub (two_to 63) (nat 1))) ) ]
+
+let panicking =
+  ("2^(2^32)", fun () -> ignore (two_to (1 lsl 32) : R.nat))
+  :: ("Out_of_memory", fun () -> raise Out_of_memory)
+  :: bound_variable_panics
+
 let check_bound_variables () =
-  let panics what f =
-    match f () with
-    | (_ : E.expr) -> fail "%s does not panic" what
-    | exception Failure _ -> ()
-  in
-  let var = E.mk_bvar (nat 0) in
-  let lift ?(start = 0) by = E.lean_expr_lift_loose_bvars var (nat start) by in
-  let largest = (1 lsl 20) - 2 in
-  ignore (E.mk_bvar (nat largest) : E.expr);
-  ignore (lift (nat largest) : E.expr);
-  panics "the bound variable 2^20 - 1" (fun () ->
-      E.mk_bvar (nat (largest + 1)));
-  panics "the bound variable 2^62 - 1" (fun () -> E.mk_bvar (nat max_int));
-  panics "the bound variable 2^62" (fun () -> E.mk_bvar (two_to 62));
-  panics "lifting by 2^20 - 1" (fun () -> lift (nat (largest + 1)));
-  panics "lifting by 2^62 - 1" (fun () -> lift (nat max_int));
-  panics "lifting by 2^62" (fun () -> lift (two_to 62));
-  panics "lifting by 2^63 - 1" (fun () ->
-      lift (R.lean_nat_sub (two_to 63) (nat 1)));
+  ignore (E.mk_bvar (nat largest_bvar) : E.expr);
+  ignore (lift (nat largest_bvar) : E.expr);
+  List.iter
+    (fun (what, _) ->
+      check_panics what ["panic"; what] "too many bound variables")
+    bound_variable_panics;
   check (lift (two_to 63) == var) "lifting by 2^63";
   check (lift ~start:1 (two_to 62) == var) "lifting no variable by 2^62"
 
-(* A number of elements that no array can hold ends the program with status
-   1, as Lean ends it for want of memory: it is not taken for a smaller
-   number, and no block is made whose size it does not fit in. As nothing
-   can catch that, each array is made by this program run again, with
-   [size], the name of the array and the exponent as its arguments. *)
-let sized : (string * (R.nat -> unit)) list =
+(* The panics of [Nat] are internal ones, which abort under
+   [LEAN_ABORT_ON_PANIC], whatever its value. *)
+let check_internal_panics () =
+  check_panics "2^(2^32)" ["panic"; "2^(2^32)"] "Nat.pow exponent is too big";
+  (* As in Lean, a task that runs out of memory ends the program. *)
+  check_panics ~places:["task"; "dedicated"] "Out_of_memory"
+    ["panic"; "Out_of_memory"] "out of memory";
+  List.iter
+    (fun place ->
+      let status, text = run_again ~abort:true ["panic"; "2^(2^32)"; place] in
+      check
+        (status = WSIGNALED Sys.sigabrt
+        && String.equal text "INTERNAL PANIC: Nat.pow exponent is too big\n")
+        "2^(2^32) in %s under LEAN_ABORT_ON_PANIC %s and prints %S" place
+        (describe_status status) text)
+    ["main"; "dedicated"]
+
+(* A number of elements that no array can hold ends the program as Lean ends it
+   for want of memory: it is not taken for a smaller number, and no block is
+   made whose size it does not fit in. Each array is made by this program run
+   again, with [size], the name of the array, [e] and [d] for the number [2^e -
+   d], and the place. Lean computes the size in bytes of an array of [n] words
+   after a header of three, and it panics for an integer overflow rather than
+   memory from [n = 2^61 - 3], up to the numbers it takes as sizes: scalars,
+   below 2^63, or for [Array.replicate] any number below 2^64. *)
+let sized : (string * int option * (R.nat -> unit)) list =
   [ ( "an empty array",
+      Some 63,
       fun n ->
         ignore (R.lean_mk_empty_array_with_capacity n : unit R.lean_array) );
     ( "an empty byte array",
+      None,
       fun n -> ignore (R.lean_mk_empty_byte_array n : R.byte_array) );
     ( "an empty float array",
+      Some 63,
       fun n -> ignore (R.lean_mk_empty_float_array n : R.float_array) );
-    "an array", (fun n -> ignore (R.lean_mk_array n () : unit R.lean_array));
+    ( "an array",
+      Some 64,
+      fun n -> ignore (R.lean_mk_array n () : unit R.lean_array) );
     ( "a byte array",
-      fun n ->
-        ignore (R.lean_byte_array_replicate n (R.untag 1) : R.byte_array) );
+      None,
+      fun n -> ignore (R.lean_byte_array_replicate n (R.untag 1) : R.byte_array)
+    );
     ( "a string",
+      None,
       fun n -> ignore (R.lean_string_pushn "a" (R.untag 98) n : string) ) ]
+
+let two_to_minus e d = R.lean_nat_sub (two_to e) (nat d)
 
 let check_sizes () =
   List.iter
-    (fun (what, make) ->
+    (fun (what, words_below, make) ->
       make (nat 3);
       List.iter
-        (fun exponent ->
-          let command =
-            Filename.quote_command Sys.executable_name ~stderr:Filename.null
-              ["size"; what; Int.to_string exponent]
+        (fun (e, d) ->
+          let n = two_to_minus e d in
+          let overflows =
+            match words_below with
+            | None -> false
+            | Some bits ->
+              to_bool (R.lean_nat_dec_le (two_to_minus 61 3) n)
+              && to_bool (R.lean_nat_dec_lt n (two_to bits))
           in
-          check
-            (Sys.command command = 1)
-            "%s of 2^%d elements does not end the program with status 1" what
-            exponent)
-        [58; 61; 62; 63; 64; 70])
+          check_panics
+            (Printf.sprintf "%s of 2^%d - %d elements" what e d)
+            ["size"; what; Int.to_string e; Int.to_string d]
+            (if overflows
+             then "integer overflow in runtime computation"
+             else "out of memory"))
+        [58, 0; 61, 4; 61, 3; 62, 0; 63, 1; 63, 0; 64, 1; 64, 0; 70, 0])
     sized
 
 (* Orders on expressions: [lt] and [quickLt] are strict total orders whose
@@ -1267,6 +1376,7 @@ let check_all () =
   check_order ();
   check_budgets ();
   check_bound_variables ();
+  check_internal_panics ();
   check_sizes ();
   check_stdin ();
   check_substrings ();
@@ -1279,7 +1389,10 @@ let check_all () =
 
 let () =
   match Array.to_list Sys.argv with
-  | [_; "size"; what; exponent] ->
-    (List.assoc what sized) (two_to (int_of_string exponent))
+  | [_; "panic"; what; place] -> in_place place (List.assoc what panicking)
+  | [_; "size"; what; e; d; place] ->
+    let _, _, make = List.find (fun (name, _, _) -> name = what) sized in
+    in_place place (fun () ->
+        make (two_to_minus (int_of_string e) (int_of_string d)))
   | [_; "stdin"] -> read_stdin ()
   | _ -> check_all ()

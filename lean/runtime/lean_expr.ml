@@ -177,8 +177,6 @@ type expr =
         data : int64_u
       }
 
-let internal_panic message = failwith ("INTERNAL PANIC: " ^ message)
-
 let[@inline] low32 (x : int64) = Int64.to_int x land 0xffff_ffff
 
 let[@inline] nat_eq (a : nat) (b : nat) = tag (lean_nat_dec_eq a b) <> 0

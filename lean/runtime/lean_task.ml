@@ -434,12 +434,16 @@ let perform_job = function
   | Forward source -> Value (result source)
 
 (** Nothing escapes: a report that cannot be written (standard error may be
-    closed) must not stop the task from finishing. *)
+    closed) must not stop the task from finishing. A task that runs out of
+    memory ends the program, as in Lean. *)
 let report_failure exn =
-  try
-    prerr_endline
-      ("Lean runtime: a task raised an exception: " ^ Printexc.to_string exn)
-  with _ -> ()
+  match exn with
+  | Out_of_memory -> Lean_nat.internal_panic "out of memory"
+  | _ -> (
+    try
+      prerr_endline
+        ("Lean runtime: a task raised an exception: " ^ Printexc.to_string exn)
+    with _ -> ())
 
 (** The failure of the task whose value [job] uses, which is then the failure of
     [job] too: it has been reported. *)
