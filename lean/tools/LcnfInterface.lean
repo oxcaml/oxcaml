@@ -78,7 +78,8 @@ inductive Ty where
   | con (name : String) (args : List Ty)
   | arrow (dom cod : Ty)
   | tuple (tys : List Ty)
-  /-- Types, proofs and the like, which are all represented as [()]. -/
+  /-- Types, proofs and the like, which carry nothing at run time: OxCaml
+  callers pass [()] for them. -/
   | erased
   /-- The "world" token of [ST] and [IO]: passed as [()], never stored. -/
   | void
@@ -700,8 +701,8 @@ translations of their Lean types: the user's declarations that are values,
 except for instances whose types cannot be described, and [main], which a
 program runs even if it is [unsafe] or has no source range (made by a
 metaprogram, say). A declaration marked [implemented_by] stands for its
-implementation. Every inductive type of the
-module is declared, named in a fixed order, so that the interfaces of other
+implementation. The types that [declaredTypes] selects are declared, under the
+names that [declaredTypeNames] gives them, so that the interfaces of other
 units can refer to them. -/
 def selectRoots (modIdx : ModuleIdx) : CoreM (Array Root × MliState) := do
   let env ← getEnv
