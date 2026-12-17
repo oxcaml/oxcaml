@@ -118,15 +118,26 @@ END
     $ocamlopt $flags -c -o multi.cmx Multia.lean Multib.lean
 }
 
+# The units of an archive, in order.
+archived_units() {
+  ar t "$1" > archive.members || return 1
+  grep '\.o$' archive.members | sed 's/\.o$//'
+}
+
 # The order of the units in the archive of Lean's libraries, which is the
 # order in which they are initialised, depends only on which units there are:
 # every unit comes after those it depends on, and making the archive again
-# from a record of the units in another order gives the same archive order.
+# from a record of the units in another order (the reverse) gives the same
+# archive order.
 check_archive_order() {
   local unit import
   echo 'def probe : Nat := 1' > Orderprobe.lean
   compile -c Orderprobe.lean || return 1
-  ar t ../_lean/lean_lib.a | grep '\.o$' | sed 's/\.o$//' > archive.first
+  archived_units ../_lean/lean_lib.a > archive.first || return 1
+  if [ "$(wc -l < archive.first)" -lt 2 ]; then
+    echo "  the archive has fewer than two units; see $PWD/archive.first"
+    return 1
+  fi
   while read -r unit; do
     for import in $(sed 's/\./__/g' "../_lean/$unit.deps"); do
       # Unit names start with a capital letter.
@@ -138,11 +149,15 @@ check_archive_order() {
       fi
     done
   done < archive.first
-  sort -r ../_lean/LIBRARY > LIBRARY.reversed
-  mv ../_lean/lean_lib.a lean_lib.first.a
-  mv LIBRARY.reversed ../_lean/LIBRARY
+  sort -r ../_lean/LIBRARY > LIBRARY.reversed || return 1
+  if cmp -s LIBRARY.reversed ../_lean/LIBRARY; then
+    echo "  reversing the record of the units does not change it"
+    return 1
+  fi
+  mv ../_lean/lean_lib.a lean_lib.first.a || return 1
+  mv LIBRARY.reversed ../_lean/LIBRARY || return 1
   compile -c Orderprobe.lean || return 1
-  ar t ../_lean/lean_lib.a | grep '\.o$' | sed 's/\.o$//' > archive.second
+  archived_units ../_lean/lean_lib.a > archive.second || return 1
   if ! cmp -s archive.first archive.second; then
     echo "  the archive order changed; compare $PWD/archive.first and" \
       "$PWD/archive.second"
