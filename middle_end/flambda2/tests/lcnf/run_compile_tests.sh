@@ -31,8 +31,8 @@
 # the arguments, environment and stack limit of its [.init.sh] file, its
 # standard output and error compared with the [.out.expected] file beside it
 # (no output is expected when there is none), and its exit status with
-# TEST_EXIT (for "nonzero", a status from 1 to 126, or SIGABRT for the
-# programs that Lean aborts). Lean also runs each program in its
+# TEST_EXIT (for "nonzero", an exit with a status from 1 to 255, or SIGABRT
+# for the programs that Lean aborts). Lean also runs each program in its
 # interpreter; that is not done here.
 #
 # The programs are compiled in WORK_DIR/compile_tests, and run in a copy of
@@ -70,6 +70,7 @@ if [ $# -lt 2 ]; then
   exit 2
 fi
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/common.sh"
 sources=$(cd "$1/tests/compile" && pwd)
 work=$2
 shift 2
@@ -77,14 +78,19 @@ ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
 lean=${LEAN:-lean}
 libs=${LEAN_TEST_LIBS:-}
 timeout=${LEAN_TEST_TIMEOUT:-300}
+positive_integer LEAN_TEST_TIMEOUT "$timeout" || exit 2
 flags="-O3 -dflambda-invariants -flambda2-kind-checks -I ../_lean \
   -lean-dir ../_lean -lean $lean"
 
 explicit=
 if [ $# -eq 0 ]; then
   for file in "$sources"/*.lean; do
-    set -- "$@" "$(basename "$file" .lean)"
+    if [ -f "$file" ]; then set -- "$@" "$(basename "$file" .lean)"; fi
   done
+  if [ $# -eq 0 ]; then
+    echo "no test program in $sources" >&2
+    exit 2
+  fi
 else
   explicit=1
 fi
@@ -97,10 +103,8 @@ for file in "$sources"/*; do
 done
 
 # The programs that Lean aborts (SIGABRT) when their stack overflows, as
-# the runtime does here: their status is that of a program that a signal
-# ended.
+# the runtime does here.
 aborting=" StackOverflow StackOverflowTask "
-aborted=134
 
 # Some programs run Lean, which Lean's test suite has on the path.
 if command -v "$lean" > /dev/null; then
@@ -131,38 +135,42 @@ execute() (
     . "$sources/$1.lean.init.sh"
   fi
   ulimit -S -s "${TEST_STACK_SIZE:-8192}"
-  status=0
   cd pile
-  # The shell's own report of a program that a signal ended is not output
-  # of the program.
-  {
-    perl -e 'alarm shift; exec @ARGV or exit 127' "$timeout" \
-      ../compile_test.exe ${TEST_ARGS[@]+"${TEST_ARGS[@]}"} \
-      < /dev/null > "../$2.out" 2>&1 || status=$?
-  } 2> /dev/null
-  echo "$status" > "../$2.status"
+  run_limited "$timeout" "../$2.ending" ../compile_test.exe \
+    ${TEST_ARGS[@]+"${TEST_ARGS[@]}"} < /dev/null > "../$2.out" 2>&1
   echo "$TEST_EXIT" > "../$2.status.expected"
 )
 
 run_test() {
-  local name=$1 module status expected rule
+  local name=$1 module ending expected rule status=0
   module=Compile_$(echo "$name" | tr '.-' '__')
   cp "$sources/$name.lean" "$module.lean" || return 1
-  if ! $ocamlopt $flags -c "$module.lean" > "$module.compile.log" 2>&1; then
-    echo "  $name does not compile; see $work/$module.compile.log"
+  $ocamlopt $flags -c "$module.lean" > "$module.compile.log" 2>&1 \
+    || status=$?
+  if [ "$status" != 0 ]; then
+    echo "  $name (compile): ocamlopt -c $module.lean exited $status," \
+      "expected 0; see $work/$module.compile.log"
     return 1
   fi
   # Every program is linked to the same file, so that only one is kept.
-  if ! $ocamlopt $flags -o compile_test.exe $libs "$module.cmx" \
-      > "$module.link.log" 2>&1; then
-    echo "  $name does not link; see $work/$module.link.log"
+  rm -f compile_test.exe
+  $ocamlopt $flags -o compile_test.exe $libs "$module.cmx" \
+    > "$module.link.log" 2>&1 || status=$?
+  if [ "$status" != 0 ]; then
+    echo "  $name (link): ocamlopt -o compile_test.exe exited $status," \
+      "expected 0; see $work/$module.link.log"
     return 1
   fi
   if [ -f "$sources/$name.lean.before.sh" ]; then
-    (cd pile && bash -- "$name.lean.before.sh") || return 1
+    (cd pile && bash -- "$name.lean.before.sh") || status=$?
+    if [ "$status" != 0 ]; then
+      echo "  $name (before): $name.lean.before.sh exited $status," \
+        "expected 0"
+      return 1
+    fi
   fi
   execute "$name" "$module" || return 1
-  status=$(cat "$module.status")
+  ending=$(cat "$module.ending")
   expected=$(cat "$module.status.expected")
   # Timings vary.
   perl -p -i -e \
@@ -176,31 +184,39 @@ run_test() {
     perl -p -i -e "$rule" "$module.out"
     if ! diff --strip-trailing-cr "$module.out.expected" "$module.out" \
         > "$module.diff"; then
-      echo "  $name prints something unexpected; see $work/$module.diff"
+      echo "  $name (run): standard output and error differ from" \
+        "$name.lean.out.expected; see $work/$module.diff"
       return 1
     fi
   elif [ -s "$module.out" ]; then
-    echo "  $name prints something, and should not; see $work/$module.out"
+    echo "  $name (run): prints something, and there is no" \
+      "$name.lean.out.expected; see $work/$module.out"
     return 1
   fi
-  # A program that could not be run (127) or that a signal or the time
-  # limit ended (128 and above) does not exit with a status of its own,
-  # unless it is one of those that abort as Lean does.
   case $expected in
     nonzero)
-      if [ "$status" -ge 1 ] && [ "$status" -le 126 ]; then
-        expected=$status
-      elif [ "$status" = "$aborted" ]; then
-        case $aborting in *" $name "*) expected=$status ;; esac
-      fi ;;
+      expected="an exit with a status from 1 to 255"
+      case $aborting in *" $name "*) expected="$expected, or signal 6" ;; esac
+      case $ending in
+        "exit 0") ;;
+        "exit "*) expected=$ending ;;
+        "signal 6")
+          case $aborting in *" $name "*) expected=$ending ;; esac ;;
+      esac ;;
+    *) expected="exit $expected" ;;
   esac
-  if [ "$status" != "$expected" ]; then
-    echo "  $name exits with $status instead of $expected;" \
-      "see $work/$module.out"
+  if [ "$ending" != "$expected" ]; then
+    echo "  $name (run): compile_test.exe $(describe_ending "$timeout" \
+      "$ending"), expected $expected; see $work/$module.out"
     return 1
   fi
   if [ -f "$sources/$name.lean.after.sh" ]; then
-    (cd pile && bash -- "$name.lean.after.sh") || return 1
+    (cd pile && bash -- "$name.lean.after.sh") || status=$?
+    if [ "$status" != 0 ]; then
+      echo "  $name (after): $name.lean.after.sh exited $status," \
+        "expected 0"
+      return 1
+    fi
   fi
 }
 
