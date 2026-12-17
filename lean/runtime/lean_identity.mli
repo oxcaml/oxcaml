@@ -33,10 +33,11 @@
 val id : Obj.t -> int
 
 module For_testing : sig
-  (** Runs the function with every request looking through the entries rather
-      than the index of addresses, as it does when other domains make the
-      collector compact faster than the index can follow. Not for use while
-      other domains make requests. *)
+  (** Runs the function with requests that never bring the index of addresses up
+      to date: one that finds it out of date looks through the entries, as when
+      other domains make the collector compact faster than the index can follow.
+      This changes a setting of the whole process: use it only while no other
+      domain makes requests. *)
   val without_index : (unit -> 'a) -> 'a
 end
 
