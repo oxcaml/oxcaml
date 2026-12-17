@@ -1724,18 +1724,8 @@ let[@inline] lean_thunk_get_own (t : 'a Lean_thunk.t) = Lean_thunk.force t
 
 (* Names *)
 
-(** [Lean.Name]: [anonymous], [str p s] (tag 0) or [num p n] (tag 1), the
-    prefix and the last component being the first two fields. *)
-let rec name_eq (a : Obj.t) (b : Obj.t) =
-  a == b
-  || (Obj.is_block a && Obj.is_block b
-     && Obj.tag a = Obj.tag b
-     && (if Obj.tag a = 0
-         then String.equal (Obj.obj (Obj.field a 1)) (Obj.obj (Obj.field b 1))
-         else to_bool (lean_nat_dec_eq (Obj.field a 1) (Obj.field b 1)))
-     && name_eq (Obj.field a 0) (Obj.field b 0))
-
-let lean_name_eq a b = of_bool (name_eq (Obj.repr a) (Obj.repr b))
+let lean_name_eq (a : 'a) (b : 'b) =
+  of_bool (Lean_expr.name_eq (Obj.magic a) (Obj.magic b))
 
 (* Levels and expressions: see [lean_expr.ml]. *)
 

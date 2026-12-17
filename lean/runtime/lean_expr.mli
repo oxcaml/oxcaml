@@ -171,6 +171,9 @@ type expr =
     for the tests. *)
 val mk_str : name -> String.t -> name
 
+(** Whether two names are equal. Their hashes are compared first, as in Lean. *)
+val name_eq : name -> name -> bool
+
 val lean_level_mk_data : int64_u -> Lean_nat.nat -> int# -> int# -> int64_u
 
 val lean_level_eq : level -> level -> int#
