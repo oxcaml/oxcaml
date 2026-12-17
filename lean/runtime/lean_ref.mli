@@ -48,5 +48,10 @@ val swap : t -> Obj.t -> Obj.t
 type _ Effect.t += Yield : unit Effect.t
 
 (** Waits a little for another task, the more the longer the caller has waited:
-    the argument counts the waits. For [Lean_thunk]. *)
-val pause : int -> unit
+    the argument counts the waits. Where no task can yield, it waits until
+    [ready ()], when the caller is worth trying again. For [Lean_thunk]. *)
+val pause : int -> ready:(unit -> bool) -> unit
+
+(** Makes [spin ready] how a domain waits for [ready ()] where no task can
+    yield. For [Lean_task]. *)
+val set_spinner : ((unit -> bool) -> unit) @ portable -> unit

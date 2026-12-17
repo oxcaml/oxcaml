@@ -726,8 +726,11 @@ and handler ~priority : (unit, unit) Effect.Deep.handler =
           Some
             (fun (continuation : (a, unit) Effect.Deep.continuation) ->
               (* What the task waits for is not known: everything that is
-                 queued goes first. *)
-              let suspended = suspended continuation ~priority ~resumed:true in
+                 queued goes first, whatever its priority. The task that it
+                 waits for may be one of those, with a lower priority. *)
+              let suspended =
+                suspended continuation ~priority:0 ~resumed:true
+              in
               if (Atomic.get scheduler).queued = 0 then Unix.sleepf 0.000_05;
               enqueue (Resume suspended) ~first:false)
         | _ -> None)
@@ -859,6 +862,33 @@ let rec worker_waits finished =
           finished () || needs_help (Atomic.get scheduler) || has_dropped ());
       worker_resumes ();
       worker_waits finished
+
+(** A worker spins, inside a task that it cannot leave, until [ready ()]:
+    [Lean_ref] waits so for a reference or a thunk that another task holds,
+    with no way to be told when it is given up. Meanwhile the pool runs other
+    tasks, the one that holds it perhaps, as it does in [worker_waits]. *)
+let rec worker_spins ready =
+  if not (ready ())
+  then
+    match worker_blocks () with
+    | Some item ->
+      run_item item ~fiber:true;
+      worker_spins ready
+    | None ->
+      while not (ready () || needs_help (Atomic.get scheduler)) do
+        Unix.sleepf 0.000_05
+      done;
+      worker_resumes ();
+      worker_spins ready
+
+let () =
+  Lean_ref.set_spinner (fun ready ->
+      if Atomic.Loc.get [%atomic.loc (context ()).in_pool]
+      then worker_spins ready
+      else
+        while not (ready ()) do
+          Unix.sleepf 0.000_05
+        done)
 
 (** A domain that is not of the pool waits for [finished ()]. If the pool is
     quiet, only another such domain can still finish a task, or the dropping of

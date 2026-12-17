@@ -52,23 +52,40 @@ type _ Effect.t +=
             another task is doing, with no way to be told when it is done: the
             other task may itself be waiting for its turn in the pool. *)
 
-(** Waits a little for another task, the more the longer it has waited. *)
-let pause spins =
+(** How a domain waits for [ready ()] when no handler of [Yield] can take its
+    task off it. [Lean_task] replaces this so that a worker of its pool tells
+    the pool that it is blocked meanwhile. *)
+let rec sleep_until ready =
+  if not (ready ())
+  then (
+    Unix.sleepf 0.000_05;
+    sleep_until ready)
+
+let spinner = Atomic.make sleep_until
+
+let set_spinner spin = Atomic.set spinner spin
+
+(** Waits a little for another task, the more the longer it has waited, or, with
+    no task to yield, until [ready ()]. *)
+let pause spins ~ready =
   if spins < 1000
   then Domain.cpu_relax ()
   else
     match (Effect.perform [@alert "-unsafe_effects"]) Yield with
     | () -> ()
-    | exception Effect.Unhandled Yield -> Unix.sleepf 0.000_05
+    | exception Effect.Unhandled Yield -> (Atomic.get spinner) ready
 
 let make value = { mark = Lean_mark.ref_local; value }
+
+(** Whether a shared reference is worth trying again. *)
+let filled t () = Atomic.Loc.get [%atomic.loc t.value] != taken
 
 let rec get_shared t spins =
   let value = Atomic.Loc.get [%atomic.loc t.value] in
   if value != taken
   then value
   else (
-    pause spins;
+    pause spins ~ready:(filled t);
     get_shared t (spins + 1))
 
 let rec take_shared t spins =
@@ -76,7 +93,7 @@ let rec take_shared t spins =
   if value != taken
   then value
   else (
-    pause spins;
+    pause spins ~ready:(filled t);
     take_shared t (spins + 1))
 
 let rec swap_shared t value spins =
@@ -84,7 +101,7 @@ let rec swap_shared t value spins =
   if old != taken && Atomic.Loc.compare_and_set [%atomic.loc t.value] old value
   then old
   else (
-    pause spins;
+    pause spins ~ready:(filled t);
     swap_shared t value (spins + 1))
 
 let[@inline] get t =

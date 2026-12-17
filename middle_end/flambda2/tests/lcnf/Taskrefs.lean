@@ -32,6 +32,17 @@ import Taskglobals
 
 def expensive (n : Nat) : Nat := (List.range n).foldl (· + ·) 0
 
+unsafe def awaitImpl (started : IO.Promise Unit) (gate : Task (Option Nat)) :
+    Nat :=
+  unsafeBaseIO do
+    started.resolve ()
+    return (← IO.wait gate).getD 0
+
+/-- The value of `gate`, once `started` has been resolved: what a task
+computes while it holds a thunk or a reference. -/
+@[implemented_by awaitImpl]
+opaque await (started : IO.Promise Unit) (gate : Task (Option Nat)) : Nat
+
 def main : IO Unit := do
   -- `modify` is atomic: no update may be lost.
   let counter ← IO.mkRef 0
@@ -103,3 +114,31 @@ def main : IO Unit := do
     (arrayThunk.get.push i).foldl (· + ·) 0
   IO.println s!"thunk {(tasks.map Task.get).foldl (· + ·) 0} \
     {arrayThunk.get.size}"
+  -- A task of low priority that holds a thunk or a reference while it waits
+  -- for a promise goes on once the promise is resolved, while more tasks of
+  -- a higher priority than there are workers wait for the thunk or the
+  -- reference.
+  let gate : IO.Promise Nat ← IO.Promise.new
+  let started : IO.Promise Unit ← IO.Promise.new
+  let held := Thunk.mk fun _ => await started gate.result?
+  let owner := Task.spawn (prio := .default) fun _ => held.get
+  let _ ← IO.wait started.result?
+  let waiters := (List.range 100).map fun i =>
+    Task.spawn (prio := .max) fun _ => held.get + i
+  gate.resolve 42
+  IO.println s!"held thunk {owner.get} \
+    {(waiters.map Task.get).foldl (· + ·) 0}"
+  let gate : IO.Promise Nat ← IO.Promise.new
+  let started : IO.Promise Unit ← IO.Promise.new
+  let cell ← IO.mkRef 1
+  let owner ← IO.asTask (prio := .default) do
+    cell.modify fun v => v + await started gate.result?
+  let _ ← IO.wait started.result?
+  let waiters ← (List.range 100).mapM fun _ =>
+    IO.asTask (prio := .max) cell.get
+  gate.resolve 42
+  let _ ← IO.ofExcept owner.get
+  let mut seen := 0
+  for t in waiters do
+    seen := seen + (← IO.ofExcept t.get)
+  IO.println s!"held reference {← cell.get} {seen}"
