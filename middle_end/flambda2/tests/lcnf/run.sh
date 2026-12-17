@@ -30,12 +30,16 @@
 # with what Lean itself computes.
 #
 # Each test is a Lean module defining either [results : List String], whose
-# elements are printed, or [main : IO Unit], whose standard output is
-# compared, and its exit status. A main-style test reads its standard input
-# from NAME.stdin in this directory if there is one (and from /dev/null
-# otherwise), and runs in
-# WORK_DIR, so it may use relative paths there. A test may import other
-# modules of this directory.
+# elements are printed, or [main], whose standard output is compared, and
+# its exit status. A main-style test reads its standard input from
+# NAME.stdin in this directory if there is one (and from /dev/null
+# otherwise), gets the arguments listed in NAME.args, one per line, if
+# there is such a file, and runs in WORK_DIR, so it may use relative paths
+# there. If there is a file NAME.stderr.expected, the standard error of
+# the program compiled by OxCaml must be what it holds (that of Lean,
+# which interprets the program, can differ). A program that runs out of
+# time fails, under Lean as here. A test may import other modules of this
+# directory.
 #
 # Usage: run.sh WORK_DIR [TEST...]
 # (TEST is a module name such as Data, defaulting to all of them)
@@ -115,9 +119,16 @@ unique() {
   awk '{ for (i = 1; i <= NF; i++) if (!seen[$i]++) printf "%s ", $i }'
 }
 
+# The exit status of a program that [limited] stopped.
+timed_out=142
+
 run_test() {
-  local test=$1 input=/dev/null program client expected=0 actual=0
+  local test=$1 input=/dev/null program client expected=0 actual=0 arg
+  local args=()
   if [ -f "$here/$test.stdin" ]; then input=$here/$test.stdin; fi
+  if [ -f "$here/$test.args" ]; then
+    while IFS= read -r arg; do args+=("$arg"); done < "$here/$test.args"
+  fi
   compile "$test" || return 1
   if grep -q '^def results ' "$test.lean"; then
     cat > "Run$test.lean" <<END
@@ -137,16 +148,25 @@ END
     program="$test.lean"
     client=
   fi
-  LEAN_PATH=_lean limited "$lean" --run "$program" < "$input" \
+  LEAN_PATH=_lean limited "$lean" --run "$program" \
+    ${args[@]+"${args[@]}"} < "$input" \
     > "$test.expected" 2> "$test.lean.stderr" || expected=$?
+  if [ "$expected" = "$timed_out" ]; then
+    echo "  $test runs out of time under Lean"
+    return 1
+  fi
   if ! $ocamlopt $flags -o "$test.exe" $libs \
       $(objects "$test" | tr '\n' ' ' | unique) $client \
       > "$test.link.log" 2>&1; then
     echo "  $test does not link; see $work/$test.link.log"
     return 1
   fi
-  limited "./$test.exe" < "$input" > "$test.actual" 2> "$test.stderr" \
-    || actual=$?
+  limited "./$test.exe" ${args[@]+"${args[@]}"} < "$input" \
+    > "$test.actual" 2> "$test.stderr" || actual=$?
+  if [ "$actual" = "$timed_out" ]; then
+    echo "  $test runs out of time; see $work/$test.stderr"
+    return 1
+  fi
   if [ "$expected" != "$actual" ]; then
     echo "  $test exits with $actual, and with $expected under Lean;" \
       "see $work/$test.stderr and $work/$test.lean.stderr"
@@ -154,6 +174,14 @@ END
   fi
   if ! diff "$test.expected" "$test.actual" > "$test.diff"; then
     echo "  $test prints something else than Lean; see $work/$test.diff"
+    return 1
+  fi
+  if [ -f "$here/$test.stderr.expected" ] \
+      && ! diff "$here/$test.stderr.expected" "$test.stderr" \
+        > "$test.stderr.diff"
+  then
+    echo "  $test prints something else than expected on standard error;" \
+      "see $work/$test.stderr.diff"
     return 1
   fi
 }

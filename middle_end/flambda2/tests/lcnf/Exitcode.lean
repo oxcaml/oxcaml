@@ -26,8 +26,9 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! A [main] that takes the command line and returns an exit code. -/
+/-! A [main] that takes the command line and returns an exit code. The
+arguments, one with a space and one empty, come from Exitcode.args. -/
 
 def main (args : List String) : IO UInt32 := do
-  IO.println s!"{args.length} arguments"
+  IO.println s!"{args.length} arguments: {repr args}"
   return 3
