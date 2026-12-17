@@ -39,7 +39,8 @@ type t =
   { mutable mark : Lean_mark.t; [@warning "-unused-field"]
         (** The first field, where [Lean_share] looks for it, and sets it. *)
     mutable value : Obj.t [@atomic]
-        (** [taken] while a shared reference is empty. *)
+        (** [taken] while the reference is empty, between a [take] and its
+            [put], whether it is shared or not. *)
   }
 
 let taken = Obj.repr Lean_mark.nothing

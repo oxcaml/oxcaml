@@ -28,12 +28,13 @@
 
 /* The system calls of Lean's runtime that [Unix] does not have.
 
-   The first starts a child process. It is in C because OxCaml's [Unix.fork] refuses to work once a domain
-   has been created, as the child could not go on running OxCaml code, and
-   Lean's tasks run on domains. [Unix.create_process] cannot change the
-   working directory or the session of the child, restore its handling of
-   [SIGPIPE], or tell why the command could not be run. The child here only
-   makes system calls between [fork] and [exec]. */
+   The first starts a child process. It is in C because OxCaml's [Unix.fork]
+   refuses to work once a domain has been created, as the child could not go
+   on running OxCaml code, and Lean's tasks run on domains.
+   [Unix.create_process] cannot change the working directory or the session
+   of the child, restore its handling of [SIGPIPE], or tell why the command
+   could not be run. The child here only makes system calls between [fork]
+   and [exec]. */
 
 #define _GNU_SOURCE
 #define CAML_NAME_SPACE

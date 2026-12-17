@@ -25,8 +25,9 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(* Input and output for the Lean runtime: see [lean_runtime.ml], which
-   includes this module, for the conventions.
+(* Input and output for the Lean runtime, which [lean_runtime.ml] includes:
+   see [lean_runtime.mli] for how the functions named [lean_...] are called
+   and how their arguments are represented.
 
    An [IO] action takes the "world", which has no runtime representation and
    so is not passed to the functions here; as a closure (in the fields of a
@@ -716,11 +717,12 @@ let retry_out_of_files f =
     close_unreachable ();
     f ()
 
-(* Whether there is something to read from [fd], or its end, waiting at
-   most [timeout] seconds; [poll], which [Unix] does not have, works for any
-   descriptor. See [lean_spawn.c]. *)
+(* [poll], which [Unix] does not have and which works for any descriptor:
+   whether there is something to read from the descriptor, or its end,
+   waiting at most the number of milliseconds given. See [lean_spawn.c]. *)
 external wait_readable : Unix.file_descr -> int -> int = "lean_wait_readable"
 
+(* The same, waiting at most [timeout] seconds. *)
 let readable fd ~timeout =
   match wait_readable fd (Float.to_int (timeout *. 1000.)) with
   | 0 -> false
