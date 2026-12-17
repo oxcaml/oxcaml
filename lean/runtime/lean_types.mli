@@ -157,8 +157,8 @@ module Program : sig
       [start]. As in Lean, a stack overflow on the main domain aborts and
       [Out_of_memory] is an internal panic, and the program does not wait for
       the tasks if [main] raises any other exception: it ends as OxCaml ends a
-      program for an uncaught exception, but without letting the tasks
-      finish. *)
+      program for an uncaught exception, but without letting the tasks finish.
+  *)
   val run : (unit -> unit) -> unit
 
   (** Ends the program as Lean does when [main] returns an error, whose text is
