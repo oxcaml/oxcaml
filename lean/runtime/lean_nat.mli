@@ -82,6 +82,10 @@ val small : Obj.t -> int
 
 val int_is_neg : Obj.t -> bool
 
+(** The number of bits of a non-negative [int] up to its highest bit set:
+    zero for zero. *)
+val bit_length : int -> int
+
 val is_zero : Obj.t -> bool
 
 val lean_nat_add : nat -> nat -> nat
