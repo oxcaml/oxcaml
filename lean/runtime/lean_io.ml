@@ -266,6 +266,10 @@ let[@inline] protect ?file f : _ io =
   | exception Unix.Unix_error (error, _, _) ->
     Error (decode_unix_error ?file error)
   | exception End_of_file -> Error Unexpected_eof
+  (* A channel whose descriptor does not block, such as a standard input that
+     the program's parent has made so, with nothing to read yet: Lean's read
+     fails with EAGAIN then. *)
+  | exception Sys_blocked_io -> Error (decode_unix_error ?file EAGAIN)
 
 let nul_error s =
   Invalid_argument (Some s, "string contains NUL bytes", untag 22)

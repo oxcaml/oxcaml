@@ -916,6 +916,35 @@ END
   fi
 }
 
+# Reading a standard input that does not block, with nothing to read yet,
+# fails with EAGAIN as in Lean; the read used to raise Sys_blocked_io out of
+# the program.
+check_nonblocking_standard_input() {
+  local log ending wanted
+  cat > Nonblocking.lean <<END
+def main : IO Unit := do
+  let s ← IO.getStdin
+  try IO.println s!"line: {← s.getLine}"
+  catch e => IO.println s!"caught: {e}"
+END
+  compile -c Nonblocking.lean || return 1
+  compile $libs Nonblocking.cmx -o nonblocking.exe || return 1
+  new_log nonblocking.out
+  run_limited "$timeout" "$log.ending" sh -c 'sleep 1 | perl \
+    -MFcntl=F_SETFL,O_NONBLOCK -e "fcntl(STDIN, F_SETFL, O_NONBLOCK) or die;
+    exec @ARGV" ./nonblocking.exe' > "$log" 2>&1
+  ending=$(cat "$log.ending")
+  wanted="caught: resource exhausted (error code: 11, resource temporarily \
+unavailable)"
+  if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != "$wanted" ]; then
+    echo "  $check: nonblocking.exe with nothing to read" \
+      "$(describe_ending "$timeout" "$ending"), output" \
+      "\"$(escaped < "$log")\"; expected exit 0 and \"$wanted\";" \
+      "see $PWD/$log"
+    return 1
+  fi
+}
+
 # A file of LCNF code that is not what the exporter writes is refused, with a
 # message that points at the offending form, whatever the options.
 malformed_lcnf_case() {
@@ -1015,7 +1044,8 @@ for check in stale_interface several_inputs archive_order \
     lean_directory_owner entry_point_record string_scan_bound \
     handwritten_interface library_make library_compile_link library_errors \
     library_parallel lean_deps closed_standard_streams malformed_lcnf \
-    too_many_parameters stubbed_extern descriptors_of_dropped_children; do
+    too_many_parameters stubbed_extern descriptors_of_dropped_children \
+    nonblocking_standard_input; do
   if "check_$check"; then
     echo "PASS $check"
   else
