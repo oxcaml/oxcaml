@@ -61,6 +61,8 @@ module type S = sig
 
   val push : t -> element -> t
 
+  val truncate : t -> int -> t
+
   val write : t -> pos:int -> buffer -> t
 
   val iter_leaves : t -> (buffer -> unit) -> unit

@@ -130,6 +130,8 @@ module type S = sig
 
   val pop : t -> t
 
+  val truncate : t -> int -> t
+
   val of_buffer : leaf -> t
 
   val to_buffer : t -> leaf
@@ -360,6 +362,49 @@ module Make (L : Leaf) = struct
           ~root:(children (Array.unsafe_get root 0))
           ~tail
       else vector ~size ~shift:t.shift ~root ~tail
+
+  (** A copy of [node] with only its first [leaves] leaves, of which there is
+      at least one. *)
+  let rec first_leaves node shift leaves =
+    (* How many children it keeps whole, and how many leaves of the next. *)
+    let whole = leaves lsr shift in
+    let rest = leaves land ((1 lsl shift) - 1) in
+    if rest = 0
+    then Array.sub node 0 whole
+    else
+      let copy = Array.sub node 0 (whole + 1) in
+      Array.unsafe_set copy whole
+        (of_children
+           (first_leaves
+              (children (Array.unsafe_get node whole))
+              (shift - 5) rest));
+      copy
+
+  (** [size] must be from 0 to the size of [t]. *)
+  let truncate (t : t) size =
+    if size = t.size
+    then t
+    else
+      let offset = tail_offset size in
+      (* The leaf that holds the last element becomes the tail. *)
+      let tail =
+        if size = 0
+        then L.empty ()
+        else L.sub (leaf_at t (size - 1)) 0 (size - offset)
+      in
+      let leaves = offset lsr L.bits in
+      if leaves = tail_offset t.size lsr L.bits
+      then vector ~size ~shift:t.shift ~root:t.root ~tail
+      else if leaves = 0
+      then vector ~size ~shift:0 ~root:[||] ~tail
+      else
+        (* A root with one child gives way to it. *)
+        let rec lower root shift =
+          if shift > 0 && Array.length root = 1
+          then lower (children (Array.unsafe_get root 0)) (shift - 5)
+          else vector ~size ~shift ~root ~tail
+        in
+        lower (first_leaves t.root t.shift leaves) t.shift
 
   (** The root over [nodes], which are [shift / 5] levels above the leaves,
       and its shift. *)

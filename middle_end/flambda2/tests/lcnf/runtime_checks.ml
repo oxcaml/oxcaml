@@ -1536,7 +1536,21 @@ struct
   let truncate state a expected =
     let size = Array.length expected in
     let len = size - min size (Random.State.int state (5 * E.width)) in
-    A.of_buffer (A.sub a ~pos:0 ~len), Array.sub expected 0 len
+    A.truncate a len, Array.sub expected 0 len
+
+  (* The first elements, any number of them, which may leave a tree of fewer
+     levels; the array goes on as it is. *)
+  let prefix state a expected =
+    let size = Array.length expected in
+    let len = Random.State.int state (size + 1) in
+    let first = A.truncate a len in
+    check_shape "scalar arrays" ~width:E.width
+      ~leaf_length:(fun leaf -> E.length (Obj.obj leaf))
+      (Obj.repr first);
+    check
+      (numbers (A.to_buffer first) = Array.sub expected 0 len)
+      "scalar arrays: the first %d elements of %d" len size;
+    a, expected
 
   (* An array made at once, with the same elements or not. *)
   let rebuild state a expected =
@@ -1560,7 +1574,18 @@ struct
       width = E.width;
       leaf_length = (fun leaf -> E.length (Obj.obj leaf));
       updates =
-        [| set; set; set; push; push; write; write; sub; truncate; rebuild |];
+        [| set;
+           set;
+           set;
+           push;
+           push;
+           write;
+           write;
+           sub;
+           truncate;
+           prefix;
+           rebuild
+        |];
       share = (fun a -> ignore (Lean_share.share (Obj.repr a) : Lean_share.t))
     }
 end

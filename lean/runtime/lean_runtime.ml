@@ -1636,9 +1636,7 @@ let lean_byte_array_replicate n v =
 
 let lean_byte_array_shrink b n =
   let n = index n in
-  if n >= byte_size b
-  then b
-  else Byte_array.of_buffer (Byte_array.sub b ~pos:0 ~len:n)
+  if n >= byte_size b then b else Byte_array.truncate b n
 
 let lean_byte_array_copy_slice src src_off dest dest_off len (_ : int#) =
   let ssz = byte_size src and dsz = byte_size dest in

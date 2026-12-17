@@ -112,6 +112,11 @@ module type S = sig
   (** The array must not be empty: it is not checked. *)
   val pop : t -> t
 
+  (** The array of the first elements of the one given, as many as the
+      number, which must be from 0 to the size: it is not checked. As [pop]
+      it costs in proportion to the depth of the tree, not to the size. *)
+  val truncate : t -> int -> t
+
   (** The array of the elements of a buffer, which is a leaf of any length.
       The buffer must not be used afterwards. *)
   val of_buffer : leaf -> t

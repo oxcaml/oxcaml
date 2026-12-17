@@ -69,6 +69,11 @@ module type S = sig
 
   val push : t -> element -> t
 
+  (** The array of the first elements of the one given, as many as the
+      number, which must be from 0 to the size: it is not checked. It costs
+      in proportion to the logarithm of the size. *)
+  val truncate : t -> int -> t
+
   (** The array with the elements of the buffer in place of its own from
       [pos] on, and after them if there are more. [pos] must not be more than
       the size: it is not checked. The buffer is only read. *)
