@@ -43,7 +43,10 @@ type 'buffer log =
         (** The size of the array that may update the buffer, or -1 if none may.
             With [length] unchanged it only grows. *)
     mutable length : int;  (** How many updates have been recorded. *)
-    mutable indices : int array;  (** Where the update of each number wrote. *)
+    mutable indices : int array;
+        (** Where the update of each number wrote. Unless it is empty this is a
+            block that the collector does not look into, and what has not been
+            written is not initialised. *)
     mutable saved : 'buffer  (** The element that was there. *)
   }
 
@@ -59,6 +62,23 @@ type ('buffer, 'element) t =
   }
 
 let[@inline] size t = t.size
+
+(** Room for the indices of [count] updates. The collector neither fills the
+    block nor looks into it, which is sound as integers are all that is ever
+    stored there, without a write barrier as for any [int array]. *)
+let new_indices count : int array =
+  if count = 0 then [||] else Obj.obj (Obj.new_block Obj.abstract_tag count)
+
+(** Copies the first [count] of [source] to [target]. They are copied as bytes
+    are: [Array.blit] would apply the write barrier to what [target] holds,
+    which is not initialised. *)
+let copy_indices ~(source : int array) ~(target : int array) ~count =
+  Bytes.unsafe_blit
+    (Obj.magic source : bytes)
+    0
+    (Obj.magic target : bytes)
+    0
+    (count * (Sys.word_size / 8))
 
 module type Buffer = sig
   @@ portable
@@ -103,7 +123,7 @@ module Make (B : Buffer) = struct
     if pos < 0 || pos >= length || len <= 0
     then B.empty
     else
-      let len = min len (length - pos) in
+      let len = Int.min len (length - pos) in
       let copy = B.create len in
       B.blit buffer pos copy 0 len;
       copy
@@ -186,9 +206,9 @@ module Make (B : Buffer) = struct
     let length = log.length in
     length + count <= limit
     &&
-    let capacity = min limit (max 8 (2 * (length + count))) in
-    let indices = Array.make capacity 0 in
-    Array.blit log.indices 0 indices 0 length;
+    let capacity = Int.min limit (Int.max 8 (2 * (length + count))) in
+    let indices = new_indices capacity in
+    copy_indices ~source:log.indices ~target:indices ~count:length;
     let saved = B.create capacity in
     B.blit log.saved 0 saved 0 length;
     log.indices <- indices;
@@ -218,13 +238,14 @@ module Make (B : Buffer) = struct
       { buffer = contents t ~capacity:(B.length log.buffer);
         size;
         length = 0;
-        indices = Array.make limit 0;
+        indices = new_indices limit;
         saved = B.create limit
       }
     else new_log (contents t ~capacity:size) ~size
 
-  (** [index] must be less than the size. *)
-  let set (t : t) index value : t =
+  (** Does what [set] does when the update cannot happen in the buffer as things
+      are. *)
+  let[@inline never] set_slowly (t : t) index value : t =
     if in_place t ~count:1
     then (
       let log = t.log in
@@ -239,6 +260,24 @@ module Make (B : Buffer) = struct
       let log = renew t ~capacity:t.size in
       B.unsafe_set log.buffer index value;
       first log ~size:t.size
+
+  (** [index] must be less than the size. *)
+  let set (t : t) index value : t =
+    let log = t.log in
+    let position = t.position in
+    let indices = log.indices in
+    if
+      position = log.length && t.size = log.size
+      && position < Array.length indices
+    then (
+      (* The array may update the buffer and the log has room. *)
+      let buffer = log.buffer in
+      Array.unsafe_set indices position index;
+      B.unsafe_set log.saved position (B.unsafe_get buffer index);
+      B.unsafe_set buffer index value;
+      log.length <- position + 1;
+      { mark = B.local; log; position = position + 1; size = t.size })
+    else set_slowly t index value
 
   (* The earlier versions of the array do not have the element that [push]
      writes, so it records nothing: the size of the log is what stops them from
@@ -269,7 +308,7 @@ module Make (B : Buffer) = struct
     then t
     else
       (* How many elements of [t] are overwritten: only those are recorded. *)
-      let count = max 0 (min (pos + len) t.size - pos) in
+      let count = Int.max 0 (Int.min (pos + len) t.size - pos) in
       if in_place t ~count && size <= B.length t.log.buffer
       then (
         let log = t.log in
