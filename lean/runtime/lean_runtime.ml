@@ -1321,11 +1321,13 @@ let lean_string_dropright s n =
   String.sub s 0 (skip_chars_back s (String.length s) (index n))
 
 let lean_string_pushn s c n =
-  let n = count n ~limit:(Sys.max_string_length - String.length s) in
-  let buf = Buffer.create (String.length s + n) in
+  let c = tag c and size = String.length s in
+  let width = utf8_size c in
+  let n = count n ~limit:((Sys.max_string_length - size) / width) in
+  let buf = Buffer.create (size + (n * width)) in
   Buffer.add_string buf s;
   for _ = 1 to n do
-    add_char buf (tag c)
+    add_char buf c
   done;
   Buffer.contents buf
 
