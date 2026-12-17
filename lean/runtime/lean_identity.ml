@@ -150,8 +150,17 @@ module Weak_keys : Keys = struct
     let block = fresh_canary () in
     let t = create 2 in
     set t 1 block;
-    if not (is t 1 block && not (alive t 0))
-    then failwith "Lean_identity: weak arrays are not laid out as expected"
+    let found = is t 1 block and empty = not (alive t 0) in
+    if not (found && empty)
+    then
+      failwith
+        (Printf.sprintf
+           "Lean_identity: incompatible Weak.t layout in OCaml %s: expected \
+            key 1 (field %d of the block) to be the key just set and key 0 to \
+            be empty; key 1 is %s and key 0 is %s"
+           Sys.ocaml_version (first_key + 1)
+           (if found then "that key" else "not that key")
+           (if empty then "empty" else "not empty"))
 end
 
 (** Keys that the table keeps alive. *)
