@@ -15,7 +15,17 @@ let promoted_output (files : Filecompare.files) =
   in
   Filename.concat ref_dir name
 
-let run_task_item ~log : Actions.task_item -> Result.t = function
+(* Under -no-diff, each check of the same output (e.g. in each variant of an
+   oxpect test) is copied to a file of its own, so that dune compares them
+   all rather than only the last. [seen] counts the checks of each output so
+   far in the test. *)
+let next_promoted_output seen files =
+  let name = promoted_output files in
+  let n = Option.value (Hashtbl.find_opt seen name) ~default:0 in
+  Hashtbl.replace seen name (n + 1);
+  if n = 0 then name else Printf.sprintf "%s.%d" name n
+
+let run_task_item ~log ~seen : Actions.task_item -> Result.t = function
   | Predicate_pass _ ->
      Result.pass
   | Chdir dir  ->
@@ -38,7 +48,8 @@ let run_task_item ~log : Actions.task_item -> Result.t = function
          (fun () -> in_channel_length ch = 0)
      in
      if Options.no_diff then
-       (if not (Sys.file_exists files.output_filename) then
+       (let dst = next_promoted_output seen files in
+        if not (Sys.file_exists files.output_filename) then
          Result.fail_with_reason
            ("Failed to produce output " ^ files.output_filename)
         else if is_empty files.output_filename && not reference_exists then
@@ -47,26 +58,27 @@ let run_task_item ~log : Actions.task_item -> Result.t = function
         else
           Builtin_actions.do_copy_file log
             ~src:files.output_filename
-            ~dst:(promoted_output files))
+            ~dst)
      else
        Actions_helpers.do_compare_files
          ~kind_of_output ~files ~tool ~promote log
 
-let rec run_tasks ~log tasks =
+let rec run_tasks ~log ~seen tasks =
   match tasks with
   | [] -> Result.pass
   | t :: ts ->
-     match run_task_item ~log t with
+     match run_task_item ~log ~seen t with
      | r when ts = [] -> r
-     | { status = Pass | Predicate true; _ } -> run_tasks ~log ts
+     | { status = Pass | Predicate true; _ } -> run_tasks ~log ~seen ts
      | { status = Skip | Fail | Predicate false; _ } as r -> r
 
 let run_task ~log = function
   | Actions.Static r -> r
-  | Actions.Task tasks -> run_tasks ~log tasks
+  | Actions.Task tasks -> run_tasks ~log ~seen:(Hashtbl.create 1) tasks
 
 let run log testenv actions =
   let total = List.length actions in
+  let seen = Hashtbl.create 1 in
   let rec run_actions_aux action_number env = function
     | [] -> (Result.pass, env)
     | action::remaining_actions ->
@@ -77,7 +89,7 @@ let run log testenv actions =
         let result =
           match task with
           | Static r -> r
-          | Task tasks -> run_tasks ~log tasks
+          | Task tasks -> run_tasks ~log ~seen tasks
         in
         Printf.fprintf log "Action %d/%d (%s) %s\n%!"
           action_number total (Actions.name action)
@@ -279,6 +291,7 @@ let generate_dune_dependencies ~dir:relative_dir env its =
   let dep_dirs = ref [] in
   let dep_ocaml = ref [] in
   let cmp = ref [] in
+  let seen = Hashtbl.create 1 in
   let check_path path =
     (match String.remove_prefix ~prefix:src_dir path with
      | Some dep when not (String.starts_with ~prefix:build_dir path) ->
@@ -310,7 +323,7 @@ let generate_dune_dependencies ~dir:relative_dir env its =
        let reference =
          Filename.concat relative_dir
            (maybe_strip_src files.reference_filename) in
-       let output = maybe_strip_src (promoted_output files) in
+       let output = maybe_strip_src (next_promoted_output seen files) in
        cmp := (reference, output) :: !cmp;
   in
   List.iter collect_deps its;
