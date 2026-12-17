@@ -306,6 +306,23 @@ module Join_analysis : sig
 
   val print : Format.formatter -> 'a t -> unit
 
+  val define_is_int : 'a t -> Variable.t -> arg:Simple.t -> 'a t
+
+  val define_get_tag : 'a t -> Variable.t -> arg:Simple.t -> 'a t
+
+  val define_untag : 'a t -> Variable.t -> arg:Simple.t -> 'a t
+
+  val define_block_load :
+    Target_ocaml_int.t ->
+    Flambda_kind.t ->
+    'a t ->
+    Variable.t ->
+    arg:Simple.t ->
+    'a t
+
+  val define_unbox_number :
+    Flambda_kind.Boxable_number.t -> 'a t -> Variable.t -> arg:Simple.t -> 'a t
+
   module Variable_refined_at_join : sig
     type 'a t
 

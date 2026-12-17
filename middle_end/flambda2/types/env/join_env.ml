@@ -2014,19 +2014,99 @@ let cut_and_n_way_join0 ~n_way_join_type ~meet_expanded_head ~cut_after
 (* Join analysis *)
 
 module Analysis = struct
+  type definition =
+    { known : TG.t Index.Map.t;
+      other : Index.Set.t
+    }
+
   type 'a t =
-    { definitions_in_joined_envs :
-        (Simples_in_joined_envs.t * K.t) Variable_in_target_env.Map.t;
+    { definitions_in_joined_envs : definition Variable_in_target_env.Map.t;
       canonical_definitions_at_normal_mode :
         (Simples_in_joined_envs.t * K.t) Variable_in_target_env.Map.t;
+      joined_envs : TE.t Index.Map.t;
       external_ids : 'a Index.Map.t
     }
 
+  let print_definition ppf { known; other } =
+    Format.fprintf ppf "@[<hov>(@[(known@ %a)@]@ @[(unknown@ %a)@])@]"
+      (Index.Map.print TG.print) known Index.Set.print other
+
   let print ppf { definitions_in_joined_envs; _ } =
-    Variable_in_target_env.Map.print
-      (fun ppf (simples, _) ->
-        Index.Map.print Simple_in_one_joined_env.print ppf simples)
-      ppf definitions_in_joined_envs
+    Variable_in_target_env.Map.print print_definition ppf
+      definitions_in_joined_envs
+
+  let define_projection prover t projected ~arg =
+    Simple.pattern_match' arg
+      ~const:(fun _const -> t)
+      ~symbol:(fun _symbol ~coercion:_ -> t)
+      ~var:(fun var ~coercion:_ ->
+        match
+          Variable_in_target_env.Map.find_or_null
+            (Variable_in_target_env.create var)
+            t.definitions_in_joined_envs
+        with
+        | Null -> t
+        | This _
+        (* If the projection is already defined at the join, no need to
+           recompute it (the best we could do would be detect an inconsistency,
+           and we are not equipped to deal with it here). *)
+          when Variable_in_target_env.Map.mem
+                 (Variable_in_target_env.create projected)
+                 t.definitions_in_joined_envs ->
+          t
+        | This { known; other } ->
+          let other = ref other in
+          let known =
+            Index.Map.filter_map
+              (fun index ty ->
+                let[@local] move_to_unknown () =
+                  other := Index.Set.add index !other;
+                  None
+                in
+                let env =
+                  try Index.Map.find index t.joined_envs
+                  with Not_found ->
+                    Misc.fatal_errorf "Join does not include environment %a"
+                      Index.print index
+                in
+                match prover env ty with
+                | Provers.Proved ty ->
+                  if TG.is_obviously_unknown ty
+                  then move_to_unknown ()
+                  else Some ty
+                | Provers.Unknown -> move_to_unknown ())
+              known
+          in
+          if Index.Map.is_empty known
+          then
+            (* Don't record a definition that is unknown in all the joined
+               envs. *)
+            t
+          else
+            let definition_of_projected = { known; other = !other } in
+            let definitions_in_joined_envs =
+              Variable_in_target_env.Map.add
+                (Variable_in_target_env.create projected)
+                definition_of_projected t.definitions_in_joined_envs
+            in
+            { t with definitions_in_joined_envs })
+
+  let define_is_int t projected ~arg =
+    define_projection Provers.prove_is_int_type t projected ~arg
+
+  let define_get_tag t projected ~arg =
+    define_projection Provers.prove_get_tag_type t projected ~arg
+
+  let define_untag t projected ~arg =
+    define_projection Provers.prove_untag_type t projected ~arg
+
+  let define_block_load index kind t projected ~arg =
+    define_projection
+      (Provers.prove_block_load_type index kind)
+      t projected ~arg
+
+  let define_unbox_number kind t projected ~arg =
+    define_projection (Provers.prove_unbox_number_type kind) t projected ~arg
 
   let create ~external_ids ~joined_envs ~params definitions_in_joined_envs =
     let param_simples =
@@ -2063,28 +2143,66 @@ module Analysis = struct
           | simples_at_normal_mode -> Some (simples_at_normal_mode, kind))
         definitions_in_joined_envs
     in
+    let definitions_in_joined_envs =
+      Variable_in_target_env.Map.map
+        (fun (simples, kind) ->
+          let known =
+            Index.Map.map
+              (fun simple ->
+                TG.alias_type_of kind
+                  (simple : Simple_in_one_joined_env.t :> Simple.t))
+              simples
+          in
+          { known; other = Index.Set.empty })
+        definitions_in_joined_envs
+    in
     { definitions_in_joined_envs;
       canonical_definitions_at_normal_mode;
-      external_ids
+      external_ids;
+      joined_envs
     }
 
   module Variable_refined_at_join = struct
     type 'a t =
-      { canonicals_in_joined_envs : Simple_in_one_joined_env.t Index.Map.t;
-        kind : K.t;
+      { definition : definition;
+        joined_envs : TE.t Index.Map.t;
         external_ids : 'a Index.Map.t
       }
 
     let fold_values_at_uses f t init =
-      Index.Map.fold
-        (fun index simple acc ->
+      let { known; other } = t.definition in
+      let acc =
+        Index.Map.fold
+          (fun index ty acc ->
+            match Index.Map.find_opt index t.external_ids with
+            | None -> Misc.fatal_error "Missing environment for use"
+            | Some external_id -> (
+              let typing_env =
+                match Index.Map.find_opt index t.joined_envs with
+                | Some typing_env -> typing_env
+                | None ->
+                  Misc.fatal_errorf "Join does not include environment %a"
+                    Index.print index
+              in
+              match
+                Provers.prove_equals_to_simple_of_kind typing_env ty
+                  (TG.kind ty)
+              with
+              | Unknown -> f external_id Or_unknown.Unknown acc
+              | Proved simple ->
+                Simple.pattern_match simple
+                  ~const:(fun const ->
+                    f external_id (Or_unknown.Known const) acc)
+                  ~name:(fun _ ~coercion:_ ->
+                    f external_id Or_unknown.Unknown acc)))
+          known init
+      in
+      Index.Set.fold
+        (fun index acc ->
           match Index.Map.find_opt index t.external_ids with
           | None -> Misc.fatal_error "Missing environment for use"
-          | Some external_id ->
-            Simple_in_one_joined_env.pattern_match simple
-              ~const:(fun const -> f external_id (Or_unknown.Known const) acc)
-              ~name:(fun _ ~coercion:_ -> f external_id Or_unknown.Unknown acc))
-        t.canonicals_in_joined_envs init
+          | Some external_id -> f external_id Or_unknown.Unknown acc)
+        other acc
   end
 
   type 'a simple_refined_at_join =
@@ -2112,10 +2230,10 @@ module Analysis = struct
              [Latest_bound_source_var] / [Canonical_in_source_env] case in
              [join_aliases_into_bindings]. *)
           Not_refined_at_join
-        | Some (canonicals_in_joined_envs, kind) ->
+        | Some definition ->
           Variable_refined_at_these_uses
-            { Variable_refined_at_join.canonicals_in_joined_envs;
-              kind;
+            { definition;
+              joined_envs = t.joined_envs;
               external_ids = t.external_ids
             })
 

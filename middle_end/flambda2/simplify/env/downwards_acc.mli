@@ -146,3 +146,10 @@ val add_specialization :
   old:Continuation.t ->
   specialized:Continuation.t ->
   t
+
+val map_join_analysis :
+  t ->
+  f:
+    (Apply_cont_rewrite_id.t Join_analysis.t ->
+    Apply_cont_rewrite_id.t Join_analysis.t) ->
+  t

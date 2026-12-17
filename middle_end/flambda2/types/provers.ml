@@ -113,12 +113,10 @@ let prove_equals_to_simple_of_kind env t kind : Simple.t proof_of_property =
   else
     (* CR pchambart: add TE.get_alias_opt *)
     match TG.get_alias_exn t with
-    | exception Not_found ->
-      (* CR vlaviron: We could try to turn singleton types into constants here.
-         I think there are already a few hacks to generate constant aliases
-         instead of singleton types when possible, so we might never end up here
-         with a singleton type in practice. *)
-      Unknown
+    | exception Not_found -> (
+      match TG.must_be_singleton t with
+      | None -> Unknown
+      | Some const -> Proved (Simple.const const))
     | simple -> (
       match
         TE.get_canonical_simple_exn env simple ~min_name_mode:Name_mode.normal
@@ -932,7 +930,7 @@ let meet_strings env t = gen_value_to_meet prove_strings_value env t
 
 let prove_strings env t = gen_value_to_proof prove_strings_value env t
 
-type tagging_proof_kind =
+type proof_kind =
   | Prove
   | Meet
 
@@ -1640,3 +1638,226 @@ let prove_relation env relation ty : _ proof_of_property =
       | None -> Unknown
       | Some tag -> Proved (Tag.to_targetint_31_63 (TE.machine_width env) tag))
     | Unknown -> Unknown)
+
+let prove_is_int_type_generic_value ~variant_only env
+    (value_head : TG.head_of_kind_value_non_null) : _ generic_proof =
+  let[@local] const_true () =
+    Proved
+      (TG.alias_type_of K.naked_immediate
+         (Simple.untagged_const_true (TE.machine_width env)))
+  in
+  let[@local] const_false () =
+    Proved
+      (TG.alias_type_of K.naked_immediate
+         (Simple.untagged_const_false (TE.machine_width env)))
+  in
+  match value_head with
+  | Variant blocks_imms -> (
+    let[@local] try_var () =
+      match blocks_imms.is_int with
+      | None -> Unknown
+      | Some var -> Proved (TG.alias_type_of K.naked_immediate (Simple.var var))
+    in
+    match blocks_imms.blocks, blocks_imms.immediates with
+    | Unknown, Unknown -> try_var ()
+    | Unknown, Known imms ->
+      if is_bottom env imms then const_false () else try_var ()
+    | Known blocks, Unknown ->
+      if TG.Row_like_for_blocks.is_bottom blocks
+      then const_true ()
+      else try_var ()
+    | Known blocks, Known imms ->
+      if TG.Row_like_for_blocks.is_bottom blocks
+      then if is_bottom env imms then Invalid else const_true ()
+      else if is_bottom env imms
+      then const_false ()
+      else try_var ())
+  | Mutable_block _ -> const_false ()
+  | Boxed_float _ | Boxed_float32 _ | Boxed_int32 _ | Boxed_int64 _
+  | Boxed_vec128 _ | Boxed_vec256 _ | Boxed_vec512 _ | Boxed_mask _
+  | Boxed_nativeint _ | Closures _ | String _ | Array _ ->
+    if variant_only then Invalid else const_false ()
+
+let prove_is_int_type env t =
+  gen_value_to_proof (prove_is_int_type_generic_value ~variant_only:false) env t
+
+let meet_is_int_type env t =
+  gen_value_to_meet (prove_is_int_type_generic_value ~variant_only:false) env t
+
+let prove_untag_type_generic_value proof_kind _env
+    (value_head : TG.head_of_kind_value_non_null) : _ generic_proof =
+  match value_head with
+  | Variant
+      { immediates;
+        blocks;
+        extensions = _;
+        is_unique = _;
+        is_int = _;
+        get_tag = _
+      } -> (
+    let[@local] inspect_immediates () =
+      match immediates with Unknown -> Unknown | Known t -> Proved t
+    in
+    match proof_kind, blocks with
+    | Prove, Known blocks when TG.Row_like_for_blocks.is_bottom blocks ->
+      inspect_immediates ()
+    | Prove, (Known _ | Unknown) ->
+      (* CR bclement: Consider checking if [is_int] is an alias to [true], which
+         we could sometime know without having performed the reduction, if the
+         inverse relation is absent. *)
+      Unknown
+    | Meet, _ -> inspect_immediates ())
+  | Mutable_block _ | Boxed_float _ | Boxed_float32 _ | Boxed_int32 _
+  | Boxed_vec128 _ | Boxed_vec256 _ | Boxed_vec512 _ | Boxed_int64 _
+  | Boxed_mask _ | Boxed_nativeint _ | String _ | Array _ | Closures _ ->
+    Invalid
+
+let prove_untag_type env t =
+  gen_value_to_proof (prove_untag_type_generic_value Prove) env t
+
+let meet_untag_type env t =
+  gen_value_to_meet (prove_untag_type_generic_value Meet) env t
+
+let prove_unbox_number_type_generic_value
+    (boxable_number_kind : K.Boxable_number.t) _env
+    (value_head : TG.head_of_kind_value_non_null) : _ generic_proof =
+  match boxable_number_kind, value_head with
+  | Naked_float32, Boxed_float32 (ty, _)
+  | Naked_float, Boxed_float (ty, _)
+  | Naked_int32, Boxed_int32 (ty, _)
+  | Naked_int64, Boxed_int64 (ty, _)
+  | Naked_nativeint, Boxed_nativeint (ty, _)
+  | Naked_vec128, Boxed_vec128 (ty, _)
+  | Naked_vec256, Boxed_vec256 (ty, _)
+  | Naked_vec512, Boxed_vec512 (ty, _)
+  | Naked_mask, Boxed_mask (ty, _) ->
+    Proved ty
+  | ( _,
+      ( Boxed_float32 _ | Boxed_float _ | Boxed_int32 _ | Boxed_int64 _
+      | Boxed_nativeint _ | Boxed_vec128 _ | Boxed_vec256 _ | Boxed_vec512 _
+      | Boxed_mask _ ) )
+  | ( ( Naked_float32 | Naked_float | Naked_int32 | Naked_int64
+      | Naked_nativeint | Naked_vec128 | Naked_vec256 | Naked_vec512
+      | Naked_mask ),
+      (Variant _ | Mutable_block _ | Closures _ | String _ | Array _) ) ->
+    Invalid
+
+let prove_unbox_number_type boxable_number_kind env t =
+  gen_value_to_proof
+    (prove_unbox_number_type_generic_value boxable_number_kind)
+    env t
+
+let meet_unbox_number_type boxable_number_kind env t =
+  gen_value_to_meet
+    (prove_unbox_number_type_generic_value boxable_number_kind)
+    env t
+
+let prove_get_tag_type_generic_value proof_kind env
+    (value_head : TG.head_of_kind_value_non_null) : _ generic_proof =
+  match value_head with
+  | Variant
+      { immediates; blocks; extensions = _; is_unique = _; is_int = _; get_tag }
+    -> (
+    let can_be_block () =
+      (* CR bclement: Consider checking if [is_int] is an alias to [false],
+         which we could sometime know without having performed the reduction, if
+         the inverse relation is absent. *)
+      match blocks with
+      | Known blocks when TG.Row_like_for_blocks.is_bottom blocks -> false
+      | Unknown | Known _ -> true
+    in
+    let inspect_blocks () =
+      (* Careful: can only inspect the blocks if we have proven (through a call
+         to [Meet] or from the type) that we are a block. *)
+      let[@local] try_var () =
+        match get_tag with
+        | None -> Unknown
+        | Some var ->
+          Proved (TG.alias_type_of K.naked_immediate (Simple.var var))
+      in
+      match blocks with
+      | Unknown -> try_var ()
+      | Known blocks -> (
+        if TG.Row_like_for_blocks.is_bottom blocks
+        then Invalid
+        else
+          match TG.Row_like_for_blocks.get_singleton blocks with
+          | None -> try_var ()
+          | Some (tag, _, _, _, _) ->
+            Proved
+              (Simple.untagged_const_int
+                 (Tag.to_targetint_31_63 (TE.machine_width env) tag)
+              |> TG.alias_type_of K.naked_immediate))
+    in
+    match proof_kind, immediates with
+    | Prove, Known immediates when TG.is_obviously_bottom immediates ->
+      inspect_blocks ()
+    | Prove, (Unknown | Known _) -> if can_be_block () then Unknown else Invalid
+    | Meet, _ -> inspect_blocks ())
+  | Mutable_block _ | Closures _ | String _ | Array _ ->
+    (* Right kind, but we don't know the tag. *)
+    Unknown
+  | Boxed_float _ | Boxed_float32 _ | Boxed_int32 _ | Boxed_int64 _
+  | Boxed_nativeint _ | Boxed_vec128 _ | Boxed_vec256 _ | Boxed_vec512 _
+  | Boxed_mask _ ->
+    (* Wrong kind *)
+    Unknown
+
+let prove_get_tag_type env t =
+  gen_value_to_proof (prove_get_tag_type_generic_value Prove) env t
+
+let meet_get_tag_type env t =
+  gen_value_to_meet (prove_get_tag_type_generic_value Meet) env t
+
+let prove_block_load_type_generic_value proof_kind field kind _env
+    (value_head : TG.head_of_kind_value_non_null) : _ generic_proof =
+  match value_head with
+  | Variant
+      { immediates;
+        blocks;
+        extensions = _;
+        is_unique = _;
+        is_int = _;
+        get_tag = _
+      } -> (
+    let can_be_block () =
+      (* CR bclement: Consider checking if [is_int] is an alias to [false],
+         which we could sometime know without having performed the reduction, if
+         the inverse relation is absent. *)
+      match blocks with
+      | Known blocks when TG.Row_like_for_blocks.is_bottom blocks -> false
+      | Unknown | Known _ -> true
+    in
+    let[@local] inspect_blocks () =
+      match blocks with
+      | Unknown -> Unknown
+      | Known blocks -> (
+        if TG.Row_like_for_blocks.is_bottom blocks
+        then Invalid
+        else
+          (* CR bclement: switch to a more precise implementation for
+             [get_field], which actually makes use of the kind information. *)
+          match TG.Row_like_for_blocks.get_field blocks field with
+          | Bottom -> Invalid
+          | Unknown -> Unknown
+          | Ok ty -> if K.equal (TG.kind ty) kind then Proved ty else Invalid)
+    in
+    match proof_kind, immediates with
+    | Prove, Known immediates when TG.is_obviously_bottom immediates ->
+      inspect_blocks ()
+    | Prove, (Unknown | Known _) -> if can_be_block () then Unknown else Invalid
+    | Meet, _ -> inspect_blocks ())
+  | Mutable_block _ | Boxed_float _ | Boxed_float32 _ | Boxed_int32 _
+  | Boxed_vec128 _ | Boxed_vec256 _ | Boxed_vec512 _ | Boxed_int64 _
+  | Boxed_mask _ | Boxed_nativeint _ | String _ | Array _ | Closures _ ->
+    (* CR-someday bclement: we could be a bit more precise here, by considering
+       the kind of the load. *)
+    Unknown
+
+let prove_block_load_type field kind env t =
+  gen_value_to_proof
+    (prove_block_load_type_generic_value Prove field kind)
+    env t
+
+let meet_block_load_type field kind env t =
+  gen_value_to_meet (prove_block_load_type_generic_value Meet field kind) env t

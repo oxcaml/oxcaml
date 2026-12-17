@@ -46,7 +46,7 @@ let simplify_project_function_slot ~move_from ~move_to ~min_name_mode dacc
       |> Function_slot.Map.add move_to (Simple.var (Bound_var.var result_var))
     in
     Simplify_common.simplify_projection dacc ~original_term
-      ~deconstructing:closure_ty
+      ~deconstructing_simple:closure ~deconstructing:closure_ty
       ~shape:
         (T.closure_with_at_least_these_function_slots
            ~this_function_slot:move_from closures)
@@ -85,7 +85,7 @@ let simplify_project_value_slot function_slot value_slot ~min_name_mode dacc
     | Need_meet ->
       let result =
         Simplify_common.simplify_projection dacc ~original_term
-          ~deconstructing:closure_ty
+          ~deconstructing_simple:closure ~deconstructing:closure_ty
           ~shape:
             (T.closure_with_at_least_this_value_slot
                ~this_function_slot:function_slot value_slot
@@ -148,7 +148,10 @@ let simplify_unbox_number (boxable_number_kind : K.Boxable_number.t) dacc
   in
   let result =
     Simplify_common.simplify_projection dacc ~original_term
-      ~deconstructing:boxed_number_ty ~shape ~result_var ~result_kind
+      ~deconstructing_simple:arg ~deconstructing:boxed_number_ty ~shape
+      ~result_var ~result_kind
+      ~define_in_join_analysis:
+        (Join_analysis.define_unbox_number boxable_number_kind)
   in
   SPR.map_dacc result (fun dacc ->
       (* We can only add the inverse CSE equation if we know the alloc mode for
@@ -177,7 +180,9 @@ let simplify_untag_immediate dacc ~original_term ~arg ~arg_ty:boxed_number_ty
   in
   let result =
     Simplify_common.simplify_projection dacc ~original_term
-      ~deconstructing:boxed_number_ty ~shape ~result_var ~result_kind
+      ~deconstructing_simple:arg ~deconstructing:boxed_number_ty ~shape
+      ~result_var ~result_kind
+      ~define_in_join_analysis:Join_analysis.define_untag
   in
   SPR.map_dacc result (fun dacc ->
       DA.map_denv dacc ~f:(fun denv ->
@@ -218,7 +223,7 @@ let simplify_tag_immediate dacc ~original_term ~arg:_ ~arg_ty:naked_number_ty
   SPR.create original_term ~try_reify:true dacc
 
 let simplify_relational_primitive dacc ~original_term ~scrutinee ~scrutinee_ty:_
-    ~result_var ~add_relation =
+    ~result_var ~add_relation ~define_in_join_analysis =
   (* CR vlaviron: We could use prover functions to simplify but it's probably
      not going to help that much.
 
@@ -231,8 +236,18 @@ let simplify_relational_primitive dacc ~original_term ~scrutinee ~scrutinee_ty:_
   let dacc =
     DA.map_denv dacc ~f:(fun denv ->
         let denv = DE.define_variable denv result_var K.naked_immediate in
-        DE.map_typing_env denv ~f:(fun tenv ->
-            add_relation tenv (Name.var (Bound_var.var result_var)) ~scrutinee))
+        let tenv = DE.typing_env denv in
+        let name = Name.var (Bound_var.var result_var) in
+        let tenv = add_relation tenv name ~scrutinee in
+        let denv = DE.with_typing_env denv tenv in
+        if
+          Simple.equal (Simple.name name)
+            (TE.get_canonical_simple_exn tenv (Simple.name name))
+        then
+          DE.map_join_analysis denv ~f:(fun join_analysis ->
+              define_in_join_analysis join_analysis (Bound_var.var result_var)
+                ~arg:scrutinee)
+        else denv)
   in
   SPR.create original_term ~try_reify:true dacc
 
@@ -242,6 +257,7 @@ let simplify_is_int ~variant_only dacc ~original_term ~arg:scrutinee
   then
     simplify_relational_primitive dacc ~original_term ~scrutinee ~scrutinee_ty
       ~result_var ~add_relation:TE.add_is_int_relation
+      ~define_in_join_analysis:Join_analysis.define_is_int
   else
     match T.prove_is_int (DA.typing_env dacc) scrutinee_ty with
     | Proved b ->
@@ -256,15 +272,16 @@ let simplify_get_tag dacc ~original_term ~arg:scrutinee ~arg_ty:scrutinee_ty
     ~result_var =
   simplify_relational_primitive dacc ~original_term ~scrutinee ~scrutinee_ty
     ~result_var ~add_relation:TE.add_get_tag_relation
+    ~define_in_join_analysis:Join_analysis.define_get_tag
 
-let simplify_array_length _array_kind dacc ~original_term ~arg:_
+let simplify_array_length _array_kind dacc ~original_term ~arg:array
     ~arg_ty:array_ty ~result_var =
   (* CR mshinwell: we could make use of [array_kind], but maybe not for much.
      Need to be careful in the float case because of the float array
      optimisation (see lambda_to_flambda_primitives.ml and flambda2.ml). *)
   let result = Simple.var (Bound_var.var result_var) in
   Simplify_common.simplify_projection dacc ~original_term
-    ~deconstructing:array_ty
+    ~deconstructing_simple:array ~deconstructing:array_ty
     ~shape:
       (T.array_of_length ~element_kind:Unknown
          ~length:(T.alias_type_of K.value result)
@@ -973,7 +990,10 @@ let[@inline always] simplify_immutable_block_load0
           K.Block_shape.Scannable (Mixed_record shape) )
     in
     let result =
-      Simplify_common.simplify_projection dacc ~original_term
+      Simplify_common.simplify_projection
+        ~define_in_join_analysis:
+          (Join_analysis.define_block_load field result_kind)
+        dacc ~original_term ~deconstructing_simple:block
         ~deconstructing:block_ty
         ~shape:
           (T.immutable_block_with_size_at_least ~tag ~n ~shape
@@ -1076,6 +1096,8 @@ let simplify_is_null dacc ~original_term ~arg:scrutinee ~arg_ty:scrutinee_ty
     ~result_var =
   simplify_relational_primitive dacc ~original_term ~scrutinee ~scrutinee_ty
     ~result_var ~add_relation:TE.add_is_null_relation
+    ~define_in_join_analysis:(fun join_analysis _result_var ~arg:_ ->
+      join_analysis)
 
 let simplify_peek ~original_prim dacc ~original_term ~arg:_ ~arg_ty:_
     ~result_var =
