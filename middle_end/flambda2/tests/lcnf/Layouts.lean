@@ -280,6 +280,12 @@ structure Outer (α : Type) where
   [(xs.getD 1 .none).ctorIdx, (lastOr xs .some).ctorIdx,
    (ys.getD 0 .green).ctorIdx, if ys.getD 1 .red = .blue then 1 else 0]
 
+@[noinline] def applyTo {α β : Type} (f : α → β) (x : α) : β := f x
+
+/-- The result of a function of a function type, whose type parameters the
+type of the function argument gives. -/
+@[noinline] def appliedIndex (f : Nat → Mixed) : Nat := (applyTo f 3).ctorIdx
+
 /-- Values that are types or propositions, which Lean erases. -/
 def IsSmall : Nat → Prop := fun n => n < 10
 
@@ -347,6 +353,8 @@ def results : List String :=
    toString (resultIndices [.none, .two 1 2, .one 3] #[.red, .blue]),
    toString (resultIndices [] #[]),
    toString (wrappedIndex ⟨⟨.two 1 2⟩, 0⟩),
+   toString (appliedIndex fun _ => .some),
+   toString (appliedIndex fun n => .two n n),
    l.label, toString (l.test 4), toString (l.test 5),
    describe IsSmall [1, 20] toString, describe l.property [] toString,
    toString (sumWithState [1, 2, 3, 2 ^ 64]), toString (sumWithState []),

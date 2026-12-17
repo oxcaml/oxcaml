@@ -423,7 +423,8 @@ def addFields (types : Std.HashMap FVarId Expr) (discr : FVarId)
 
 /-- What the variables of [pattern] stand for if it is the type [actual], added
 to [found]: the two are compared where both apply the same type to as many
-arguments. A variable keeps what was found for it first, and nothing is found
+arguments, and where both are functions whose result does not depend on their
+argument. A variable keeps what was found for it first, and nothing is found
 in a type that is not known. -/
 partial def matchType (pattern actual : Expr)
     (found : Std.HashMap FVarId Expr) : Std.HashMap FVarId Expr :=
@@ -433,6 +434,12 @@ partial def matchType (pattern actual : Expr)
   | .fvar x =>
     if actual.isAny || actual.isErased || found.contains x then found
     else found.insert x actual
+  | .forallE _ d b _ =>
+    match actual with
+    | .forallE _ d' b' _ =>
+      if b.hasLooseBVars || b'.hasLooseBVars then found
+      else matchType b b' (matchType d d' found)
+    | _ => found
   | _ =>
     match pattern.getAppFn, actual.getAppFn with
     | .const f _, .const g _ =>
