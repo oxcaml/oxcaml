@@ -154,14 +154,10 @@ let marked_object state source (mark : Lean_mark.t) ~into ~index =
   match Lean_mark.kind mark with
   | Nothing -> plain_block state source ~into ~index
   | Array ->
-    let array : Lean_array.t = Obj.obj source in
-    let elements =
-      Lean_array.init (Lean_array.size array) (Lean_array.get array)
-    in
+    let elements = Lean_array.copy (Obj.obj source) in
     copy (Obj.repr elements);
-    let buffer = Lean_array.buffer elements in
-    fields state buffer ~into:buffer ~first:0
-      ~last:(Lean_array.size elements - 1)
+    Lean_array.iter_leaves elements (fun leaf ->
+        fields state leaf ~into:leaf ~first:0 ~last:(Obj.size leaf - 1))
   | Byte_array ->
     let bytes : Lean_sarray.Byte_array.t = Obj.obj source in
     let buffer = Lean_sarray.Byte_array.buffer bytes in

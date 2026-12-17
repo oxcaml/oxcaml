@@ -17,3 +17,5 @@ runtime/lean_share.mli
 runtime/lean_task.ml
 runtime/lean_task.mli
 runtime/lean_thunk.mli
+runtime/lean_vector.ml
+runtime/lean_vector.mli

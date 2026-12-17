@@ -161,10 +161,11 @@ let scannable_fields block =
   | Mixed { scannable_prefix_len } -> scannable_prefix_len
 
 (** Marks [block], whose first field is the mark [mark] of an object that is not
-    shared, as shared. An array is given a buffer of its own first. *)
+    shared, as shared. A byte or float array is given a buffer of its own
+    first. *)
 let mark_shared block (mark : Lean_mark.t) =
   match Lean_mark.kind mark with
-  | Array -> Lean_array.share (Obj.obj block)
+  | Array -> Lean_vector.share (Obj.obj block)
   | Byte_array -> Lean_sarray.Byte_array.share (Obj.obj block)
   | Float_array -> Lean_sarray.Float_array.share (Obj.obj block)
   | Ref | Thunk | Task ->

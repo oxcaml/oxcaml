@@ -1,0 +1,443 @@
+(******************************************************************************
+ *                                  OxCaml                                    *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                               MIT License                                  *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Permission is hereby granted, free of charge, to any person obtaining a    *
+ * copy of this software and associated documentation files (the "Software"), *
+ * to deal in the Software without restriction, including without limitation  *
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,   *
+ * and/or sell copies of the Software, and to permit persons to whom the      *
+ * Software is furnished to do so, subject to the following conditions:       *
+ *                                                                            *
+ * The above copyright notice and this permission notice shall be included    *
+ * in all copies or substantial portions of the Software.                     *
+ *                                                                            *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR *
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,   *
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL    *
+ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER *
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING    *
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
+ * DEALINGS IN THE SOFTWARE.                                                  *
+ ******************************************************************************)
+
+(** Persistent vectors, of which Lean's arrays are made.
+
+    Lean updates an array in place when its reference count says that nothing
+    else refers to it, and copies it otherwise. There are no reference counts
+    here, so nothing can say that an array will not be used again, and an
+    array is never updated in place. Instead it is a tree, and an update makes
+    a new array that shares with the old one everything but the blocks on the
+    way from the root to the element: this is the persistent vector of
+    Clojure. Reading and updating an element cost in proportion to the depth
+    of the tree, which is the logarithm of the size in base 32.
+
+    The elements are in leaves of [width] elements each, where [width] is
+    [2^L.bits], except for the last ones, which are in the tail: a leaf of 1
+    to [width] elements, or none if the array is empty. The full leaves hang
+    from a tree of inner nodes of up to 32 children, all at the same depth.
+    The leaf numbered [n], from 0, holds the elements from [n * width] on, and
+    is found from the root by taking the bits of [n] five at a time, from the
+    highest.
+
+    Every block has exactly the fields that it needs, and none is written once
+    an array that the program can use holds it. So an array reaches its own
+    elements and nothing else: an element that was replaced or removed is
+    collected once the arrays that still have it are. And several domains may
+    use an array at once: the mark is all that is ever written, by [share]. *)
+
+(** An inner node, which is a [node array], or a leaf: the depth says which. *)
+type node : value mod non_float
+
+type 'leaf t =
+  { mutable mark : Lean_mark.t;
+        (** The first field, where [Lean_share] looks for it. *)
+    size : int;
+    shift : int;
+        (** Five times the depth of the tree below the root: the children of
+            the root are leaves if it is 0. *)
+    root : node array;
+        (** The full leaves that are not the tail. It has at least two
+            children unless [shift] is 0, when it may have none. *)
+    tail : 'leaf
+  }
+
+let[@inline] size t = t.size
+
+let share t = t.mark <- Lean_mark.shared t.mark
+
+external of_children : node array -> node @@ portable = "%identity"
+
+external children : node -> node array @@ portable = "%identity"
+
+module type Leaf = sig
+  @@ portable
+
+  type t
+
+  type element
+
+  val bits : int
+
+  val mark : Lean_mark.t
+
+  val empty : unit -> t
+
+  val length : t -> int
+
+  val unsafe_get : t -> int -> element
+
+  val create : int -> t
+
+  val make : int -> element -> t
+
+  val sub : t -> int -> int -> t
+
+  val snoc : t -> element -> t
+
+  val unsafe_set : t -> int -> element -> unit
+
+  val blit : t -> int -> t -> int -> int -> unit
+end
+
+module type S = sig
+  @@ portable
+
+  type leaf
+
+  type element
+
+  type nonrec t = leaf t
+
+  val empty : unit -> t
+
+  val make : int -> element -> t
+
+  val init : int -> (int -> element) -> t
+
+  val get : t -> int -> element
+
+  val set : t -> int -> element -> t
+
+  val swap : t -> int -> int -> t
+
+  val push : t -> element -> t
+
+  val pop : t -> t
+
+  val of_buffer : leaf -> t
+
+  val to_buffer : t -> leaf
+
+  val sub : t -> pos:int -> len:int -> leaf
+
+  val write : t -> pos:int -> leaf -> t
+
+  val iter_leaves : t -> (leaf -> unit) -> unit
+end
+
+module Make (L : Leaf) = struct
+  type leaf = L.t
+
+  type element = L.element
+
+  type nonrec t = L.t t
+
+  external of_leaf : L.t -> node @@ portable = "%identity"
+
+  external to_leaf : node -> L.t @@ portable = "%identity"
+
+  let width = 1 lsl L.bits
+
+  let mask = width - 1
+
+  let[@inline] vector ~size ~shift ~root ~tail : t =
+    { mark = L.mark; size; shift; root; tail }
+
+  let empty () = vector ~size:0 ~shift:0 ~root:[||] ~tail:(L.empty ())
+
+  (** The index of the first element of the tail of an array of this size. *)
+  let[@inline] tail_offset size =
+    if size <= width then 0 else (size - 1) land lnot mask
+
+  (** The leaf of the tree that holds the element at [index]. *)
+  let[@inline] tree_leaf (t : t) index =
+    let number = index lsr L.bits in
+    let rec find node shift =
+      let child = Array.unsafe_get node ((number lsr shift) land 31) in
+      if shift = 0 then to_leaf child else find (children child) (shift - 5)
+    in
+    find t.root t.shift
+
+  (** The leaf that holds the element at [index], which is less than the
+      size. The element is at [index land mask] there, in the tail too, which
+      starts at a multiple of [width]. *)
+  let[@inline] leaf_at (t : t) index =
+    if index >= tail_offset t.size then t.tail else tree_leaf t index
+
+  (** [index] must be less than the size. *)
+  let[@inline] get (t : t) index =
+    L.unsafe_get (leaf_at t index) (index land mask)
+
+  (** A copy of [node], whose children are [shift / 5] levels above the
+      leaves, in which [leaf] is the leaf numbered [number]. *)
+  let rec with_leaf node shift number leaf =
+    let slot = (number lsr shift) land 31 in
+    let child =
+      if shift = 0
+      then of_leaf leaf
+      else
+        of_children
+          (with_leaf
+             (children (Array.unsafe_get node slot))
+             (shift - 5) number leaf)
+    in
+    let copy = Array.copy node in
+    Array.unsafe_set copy slot child;
+    copy
+
+  (** [t] with [leaf] in place of the leaf that holds the element at
+      [index]. *)
+  let replace_leaf (t : t) index leaf =
+    if index >= tail_offset t.size
+    then vector ~size:t.size ~shift:t.shift ~root:t.root ~tail:leaf
+    else
+      vector ~size:t.size ~shift:t.shift
+        ~root:(with_leaf t.root t.shift (index lsr L.bits) leaf)
+        ~tail:t.tail
+
+  (** [index] must be less than the size. *)
+  let set (t : t) index value =
+    let leaf = leaf_at t index in
+    let copy = L.sub leaf 0 (L.length leaf) in
+    L.unsafe_set copy (index land mask) value;
+    replace_leaf t index copy
+
+  (** [i] and [j] must be less than the size. *)
+  let swap (t : t) i j =
+    if i = j
+    then t
+    else
+      let x = get t i and y = get t j in
+      if i lsr L.bits = j lsr L.bits
+      then (
+        (* Both are in one leaf. *)
+        let leaf = leaf_at t i in
+        let copy = L.sub leaf 0 (L.length leaf) in
+        L.unsafe_set copy (i land mask) y;
+        L.unsafe_set copy (j land mask) x;
+        replace_leaf t i copy)
+      else set (set t i y) j x
+
+  (** A node whose children are [shift / 5] levels above the leaves, with one
+      leaf. *)
+  let rec path shift leaf =
+    if shift = 0
+    then [| of_leaf leaf |]
+    else [| of_children (path (shift - 5) leaf) |]
+
+  (** A copy of [node], which lacks the leaf numbered [number] but has those
+      before it, with [leaf] added as that one. *)
+  let rec with_new_leaf node shift number leaf =
+    let slot = (number lsr shift) land 31 in
+    if shift = 0
+    then Array.append node [| of_leaf leaf |]
+    else if slot = Array.length node
+    then Array.append node [| of_children (path (shift - 5) leaf) |]
+    else
+      let child =
+        with_new_leaf
+          (children (Array.unsafe_get node slot))
+          (shift - 5) number leaf
+      in
+      let copy = Array.copy node in
+      Array.unsafe_set copy slot (of_children child);
+      copy
+
+  (** The array of [size] elements whose first ones are those of [t], whose
+      tail is full, and whose others are in [tail], which is not empty. *)
+  let with_new_tail (t : t) ~size tail =
+    (* How many leaves the tree has. *)
+    let number = tail_offset t.size lsr L.bits in
+    if number = 32 lsl t.shift
+    then
+      (* The tree is full: it becomes the first child of a new root. *)
+      vector ~size ~shift:(t.shift + 5)
+        ~root:[| of_children t.root; of_children (path t.shift t.tail) |]
+        ~tail
+    else
+      vector ~size ~shift:t.shift
+        ~root:(with_new_leaf t.root t.shift number t.tail)
+        ~tail
+
+  let push (t : t) value =
+    let count = L.length t.tail in
+    if count < width
+    then
+      vector ~size:(t.size + 1) ~shift:t.shift ~root:t.root
+        ~tail:(L.snoc t.tail value)
+    else with_new_tail t ~size:(t.size + 1) (L.make 1 value)
+
+  (** A copy of [node] without its last leaf: an inner node that would have
+      no children is left out. *)
+  let rec without_last_leaf node shift =
+    let last = Array.length node - 1 in
+    if shift = 0
+    then Array.sub node 0 last
+    else
+      let child =
+        without_last_leaf (children (Array.unsafe_get node last)) (shift - 5)
+      in
+      if Array.length child = 0
+      then Array.sub node 0 last
+      else
+        let copy = Array.copy node in
+        Array.unsafe_set copy last (of_children child);
+        copy
+
+  (** The array must not be empty. *)
+  let pop (t : t) =
+    let count = L.length t.tail in
+    let size = t.size - 1 in
+    if count > 1 || size = 0
+    then
+      vector ~size ~shift:t.shift ~root:t.root
+        ~tail:(L.sub t.tail 0 (count - 1))
+    else
+      (* The last leaf of the tree becomes the tail. *)
+      let tail = tree_leaf t (size - 1) in
+      let root = without_last_leaf t.root t.shift in
+      if t.shift > 0 && Array.length root = 1
+      then
+        vector ~size ~shift:(t.shift - 5)
+          ~root:(children (Array.unsafe_get root 0))
+          ~tail
+      else vector ~size ~shift:t.shift ~root ~tail
+
+  (** The root over [nodes], which are [shift / 5] levels above the leaves,
+      and its shift. *)
+  let rec root_over nodes shift =
+    let count = Array.length nodes in
+    if count <= 32
+    then nodes, shift
+    else
+      let parents =
+        Array.init
+          ((count + 31) / 32)
+          (fun n ->
+            of_children
+              (Array.sub nodes (32 * n) (Int.min 32 (count - (32 * n)))))
+      in
+      root_over parents (shift + 5)
+
+  (** The array of [size] elements whose leaves [leaf] gives, each for the
+      [len] elements from [pos], in the order of the elements. *)
+  let build size ~leaf =
+    let offset = tail_offset size in
+    let leaves =
+      Array.init (offset lsr L.bits) (fun n ->
+          of_leaf (leaf ~pos:(n lsl L.bits) ~len:width))
+    in
+    let tail = leaf ~pos:offset ~len:(size - offset) in
+    let root, shift = root_over leaves 0 in
+    vector ~size ~shift ~root ~tail
+
+  (* The full leaves are one block, which costs nothing as nothing writes
+     it. *)
+  let make size value =
+    let full = L.make (Int.min size width) value in
+    build size ~leaf:(fun ~pos:_ ~len ->
+        if len = L.length full then full else L.make len value)
+
+  let init size f =
+    build size ~leaf:(fun ~pos ~len ->
+        if len = 0
+        then L.empty ()
+        else
+          let leaf = L.make len (f pos) in
+          for i = 1 to len - 1 do
+            L.unsafe_set leaf i (f (pos + i))
+          done;
+          leaf)
+
+  let of_buffer buffer =
+    let size = L.length buffer in
+    if size <= width
+    then vector ~size ~shift:0 ~root:[||] ~tail:buffer
+    else build size ~leaf:(fun ~pos ~len -> L.sub buffer pos len)
+
+  let iter_leaves (t : t) f =
+    let rec iter node shift =
+      if shift = 0
+      then Array.iter (fun child -> f (to_leaf child)) node
+      else Array.iter (fun child -> iter (children child) (shift - 5)) node
+    in
+    iter t.root t.shift;
+    f t.tail
+
+  let to_buffer (t : t) =
+    let buffer = L.create t.size in
+    let pos = ref 0 in
+    iter_leaves t (fun leaf ->
+        let count = L.length leaf in
+        L.blit leaf 0 buffer !pos count;
+        pos := !pos + count);
+    buffer
+
+  let sub (t : t) ~pos ~len =
+    let buffer = L.create len in
+    let rec copy copied =
+      if copied < len
+      then (
+        let index = pos + copied in
+        let leaf = leaf_at t index in
+        let start = index land mask in
+        let count = Int.min (len - copied) (L.length leaf - start) in
+        L.blit leaf start buffer copied count;
+        copy (copied + count))
+    in
+    copy 0;
+    buffer
+
+  let write (t : t) ~pos buffer =
+    let len = L.length buffer in
+    (* [t] has the elements of the buffer before [written]. *)
+    let rec write (t : t) written =
+      if written = len
+      then t
+      else
+        let index = pos + written in
+        let left = len - written in
+        if index < t.size
+        then (
+          let leaf = leaf_at t index in
+          let start = index land mask in
+          let count = Int.min left (L.length leaf - start) in
+          let copy = L.sub leaf 0 (L.length leaf) in
+          L.blit buffer written copy start count;
+          write (replace_leaf t index copy) (written + count))
+        else
+          let held = L.length t.tail in
+          if held < width
+          then (
+            let count = Int.min left (width - held) in
+            let tail = L.create (held + count) in
+            L.blit t.tail 0 tail 0 held;
+            L.blit buffer written tail held count;
+            write
+              (vector ~size:(t.size + count) ~shift:t.shift ~root:t.root ~tail)
+              (written + count))
+          else
+            let count = Int.min left width in
+            write
+              (with_new_tail t ~size:(t.size + count)
+                 (L.sub buffer written count))
+              (written + count)
+    in
+    write t 0
+end

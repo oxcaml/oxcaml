@@ -28,16 +28,19 @@
 
 @@ portable
 
-(** Lean arrays. An update happens in place, and the array that was updated
-    is copied if it is used again. The elements are of any type: what types
-    them is the code that uses the array. *)
+(** Lean arrays. They are persistent vectors (see [Lean_vector]): an array is
+    never updated in place, and an update costs in proportion to the logarithm
+    of the size. The elements are of any type: what types them is the code
+    that uses the array. *)
 
 type t
 
+(** The empty array: no capacity is reserved. *)
 val create : capacity:int -> t
 
 val make : int -> Obj.t -> t
 
+(** The function is applied to the indices in increasing order. *)
 val init : int -> (int -> Obj.t) -> t
 
 val of_list : Obj.t list -> t
@@ -60,12 +63,12 @@ val push : t -> Obj.t -> t
 (** The array must not be empty: it is not checked. *)
 val pop : t -> t
 
-(** The block of the elements, which may be longer than the array. Only for
-    [Lean_copy], which fills the buffer of an array that it has just made, and
-    which may put a block there only where there is one: where all are
-    immediate values, the collector may not be looking into the buffer. *)
-val buffer : t -> Obj.t
+(** An array with the same elements that has no block in common with any
+    other. *)
+val copy : t -> t
 
-(** Marks the array, which only the calling domain can reach, as shared. Only
-    for [Lean_share]. *)
-val share : t -> unit
+(** Applies the function to each block that holds elements of the array,
+    which are its fields. Only for [Lean_copy], which replaces the elements
+    of an array that [copy] has just given it, and that nothing else can
+    reach, by copies of them. *)
+val iter_leaves : t -> (Obj.t -> unit) -> unit

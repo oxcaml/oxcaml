@@ -60,6 +60,7 @@
   lean_identity
   lean_hash
   lean_nat
+  lean_vector
   lean_sarray
   lean_array
   lean_share
