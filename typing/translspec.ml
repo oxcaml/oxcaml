@@ -287,10 +287,10 @@ and ident_desc bound loc path (lid : Longident.t Location.loc)
       Stexp_var { id; name_loc = lid.loc; sort; ident }
     | _ -> Stexp_global { path = global loc path; lid; sort; ident }
     end
-  | Val_prim prim, Id_prim (locality, sort, yielding) ->
+  | Val_prim prim, Id_prim (modes, sort, yielding) ->
     check_primitive loc prim;
     Stexp_primitive
-      { path = global loc path; lid; prim; locality; sort; yielding; ident }
+      { path = global loc path; lid; prim; modes; sort; yielding; ident }
   | Val_mut _, _ -> unsupported loc Mutable_variables
   | (Val_ivar _ | Val_self _ | Val_anc _), _ -> unsupported loc Objects
   | Val_reg Unrepresentable, _ -> unsupported loc Unrepresentable_values
@@ -314,14 +314,8 @@ let rec spec (e : spec_expression) : Spec.expression =
   | Stexp_global { path; lid = _; sort = _; ident = _ } ->
     Sexp_global (Path.of_unapplied path)
   | Stexp_primitive
-      { path;
-        lid = _;
-        prim = _;
-        locality = _;
-        sort = _;
-        yielding = _;
-        ident = _
-      } ->
+      { path; lid = _; prim = _; modes = _; sort = _; yielding = _; ident = _ }
+    ->
     Sexp_primitive (Path.of_unapplied path)
   | Stexp_constant c -> Sexp_constant c
   | Stexp_apply { funct; args; ret_mode = _; yielding = _ } ->
@@ -382,9 +376,9 @@ and typedtree_desc : spec_expression_desc -> Typedtree.expression_desc =
   | Stexp_global { path; lid; sort; ident } ->
     typedtree_ident (Path.of_unapplied path) lid (Val_reg (Representable sort))
       Id_value ident
-  | Stexp_primitive { path; lid; prim; locality; sort; yielding; ident } ->
+  | Stexp_primitive { path; lid; prim; modes; sort; yielding; ident } ->
     typedtree_ident (Path.of_unapplied path) lid (Types.Val_prim prim)
-      (Id_prim (locality, sort, yielding))
+      (Id_prim (modes, sort, yielding))
       ident
   | Stexp_constant (Const_int n) -> Texp_constant (Typedtree.Const_int n)
   | Stexp_apply { funct; args; ret_mode; yielding } ->

@@ -1181,7 +1181,7 @@ and spec_expression_desc =
       { path: Path.unapplied;
         lid: Longident.t loc;
         prim: Primitive.description;
-        locality: Mode.Locality.l option;
+        modes: prim_instance_modes;
         sort: Jkind.sort option;
         yielding: Mode.Yielding.l;
         ident: spec_ident;
