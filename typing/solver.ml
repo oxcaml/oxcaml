@@ -2363,7 +2363,14 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       (* generalize_structure might have already created a copy, cached in [gencopy].
          If such a copy exist, we return it *)
       let target_level = Option.value copy_to_level ~default:v.level in
-      let gencopy = trace_gencopy ~target_level v in
+      let gencopy =
+        (* The cached copy stands in for [v] when instantiating it at another
+           level. Saving and restoring copy [v] itself (into persistent
+           variables for a cmi), so must not use it. *)
+        match cause with
+        | `Neither -> trace_gencopy ~target_level v
+        | `Save | `Restore -> None
+      in
       begin match gencopy with
       | Some v' -> v'
       | None -> (
