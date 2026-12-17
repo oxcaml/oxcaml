@@ -126,19 +126,30 @@ module Task : sig
   type 'a t
 end
 
-(** What a program does once, before it calls the [main] of a Lean module. *)
+(** What a program does once, before it runs Lean code. *)
 module Program : sig
-  (** To be called when the modules of the program have been initialised. From
-      then on Lean code sees that initialisation is over (which Lean's
-      [IO.initializing] reports), and tasks run in parallel on other domains
-      instead of where they are created.
+  (** To be called when the modules of the program have been initialised, by
+      the entry point of a Lean program. From then on Lean code sees that
+      initialisation is over (which Lean's [IO.initializing] reports), and
+      tasks run in parallel on other domains instead of where they are
+      created.
 
-      As Lean does, this ignores [SIGPIPE], so that writing to a closed pipe is
-      an error rather than the end of the program. It also sets the size of the
-      minor heap to 8M words, unless [OCAMLRUNPARAM] or [CAMLRUNPARAM] sets it
-      ([s=]): Lean code recurses deeply, and each minor collection scans the
-      whole stack, so fewer of them help. *)
+      It also sets up the process as Lean does: [SIGPIPE] is ignored, so that
+      writing to a closed pipe is an error rather than the end of the program;
+      an uncaught [Stack_overflow] aborts and an uncaught [Out_of_memory] is an
+      internal panic. And it sets the size of the minor heap to 8M words,
+      unless the program has chosen a size: with [s=] in [OCAMLRUNPARAM] or
+      [CAMLRUNPARAM], with [-ocamlrunparam] at link time, or with [Gc.set].
+      Lean code recurses deeply, and each minor collection scans the whole
+      stack, so fewer of them help. *)
   val start : unit -> unit
+
+  (** [start] for an OxCaml program that calls Lean code and keeps its own
+      settings of the process: Lean code sees that initialisation is over and
+      tasks run in parallel, but the signals, the handler of uncaught
+      exceptions and the minor heap are left as they are. Tasks run with the
+      minor heap of the domain that calls this. *)
+  val start_in_host : unit -> unit
 
   (** The arguments of the program, without its name, as Lean's [main] takes
       them: valid UTF-8, each invalid sequence of bytes having become U+FFFD, as

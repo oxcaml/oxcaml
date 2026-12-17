@@ -127,16 +127,21 @@ end
 module Program = struct
   let minor_heap_words = 8 * 1024 * 1024
 
+  (* [Minor_heap_def] of the OxCaml runtime ([runtime/caml/config.h]). A link
+     time setting cannot be told apart from it otherwise. *)
+  let default_minor_heap_words = 1024 * 1024
+
   let minor_heap_size_set () =
-    List.exists
-      (fun var ->
-        match Sys.getenv_opt var with
-        | None -> false
-        | Some params ->
-          List.exists
-            (String.starts_with ~prefix:"s=")
-            (String.split_on_char ',' params))
-      ["OCAMLRUNPARAM"; "CAMLRUNPARAM"]
+    (Gc.get ()).minor_heap_size <> default_minor_heap_words
+    || List.exists
+         (fun var ->
+           match Sys.getenv_opt var with
+           | None -> false
+           | Some params ->
+             List.exists
+               (String.starts_with ~prefix:"s=")
+               (String.split_on_char ',' params))
+         ["OCAMLRUNPARAM"; "CAMLRUNPARAM"]
 
   (* Lean aborts a program whose stack overflows, with this message, and ends
      one that runs out of memory with an internal panic. *)
@@ -146,13 +151,16 @@ module Program = struct
     | Out_of_memory -> Lean_nat.internal_panic "out of memory"
     | _ -> Printexc.default_uncaught_exception_handler exn backtrace
 
+  let start_in_host () =
+    Lean_runtime.lean_io_mark_end_initialization ();
+    Lean_runtime.lean_init_task_manager ()
+
   let start () =
     Printexc.Safe.set_uncaught_exception_handler report_uncaught;
     Sys.Safe.set_signal Sys.sigpipe Signal_ignore;
     if not (minor_heap_size_set ())
     then Gc.set { (Gc.get ()) with minor_heap_size = minor_heap_words };
-    Lean_runtime.lean_io_mark_end_initialization ();
-    Lean_runtime.lean_init_task_manager ()
+    start_in_host ()
 
   let arguments () =
     match Stdlib.Array.to_list Sys.argv with

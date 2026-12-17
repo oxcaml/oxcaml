@@ -1518,6 +1518,57 @@ let check_stdin () =
   Sys.remove file;
   check (status = 0) "the lines of standard input, read by several domains"
 
+(* The size of the minor heap that [Lean_types.Program.start] leaves: 8M words,
+   unless the program has chosen a size, which stays; [start_in_host] leaves
+   it as it is. The child, run with [minor-heap], the function and how the
+   size is chosen, prints the size before and after. *)
+let minor_heap_words () = (Gc.get ()).minor_heap_size
+
+let minor_heap_after_start start chosen_by =
+  if chosen_by = "Gc.set"
+  then Gc.set { (Gc.get ()) with minor_heap_size = 65536 };
+  let before = minor_heap_words () in
+  (if start = "start"
+   then Lean_types.Program.start ()
+   else Lean_types.Program.start_in_host ());
+  Printf.printf "%d %d" before (minor_heap_words ())
+
+let check_minor_heap () =
+  let run start chosen_by =
+    let set entry =
+      String.starts_with ~prefix:"OCAMLRUNPARAM=" entry
+      || String.starts_with ~prefix:"CAMLRUNPARAM=" entry
+    in
+    let env =
+      List.filter (fun entry -> not (set entry))
+        (Array.to_list (Unix.environment ()))
+    in
+    let env =
+      if chosen_by = "OCAMLRUNPARAM" then "OCAMLRUNPARAM=s=64k" :: env else env
+    in
+    let ((out, _, _) as child) =
+      Unix.open_process_args_full Sys.executable_name
+        [| Sys.executable_name; "minor-heap"; start; chosen_by |]
+        (Array.of_list env)
+    in
+    let text = In_channel.input_all out in
+    let status = Unix.close_process_full child in
+    check (status = WEXITED 0) "the child that calls %s %s" start
+      (describe_status status);
+    Scanf.sscanf text "%d %d" (fun before after -> before, after)
+  in
+  let expect start chosen_by wanted =
+    let before, after = run start chosen_by in
+    let wanted = Option.value wanted ~default:before in
+    check (after = wanted)
+      "the minor heap has %d words after %s, the size chosen by %s, not %d"
+      after start chosen_by wanted
+  in
+  expect "start" "nothing" (Some (8 * 1024 * 1024));
+  expect "start" "Gc.set" (Some 65536);
+  expect "start" "OCAMLRUNPARAM" (Some 65536);
+  expect "start_in_host" "nothing" None
+
 let check_all () =
   check_exclusive ();
   check_heartbeats ();
@@ -1537,7 +1588,8 @@ let check_all () =
   check_identity ();
   check_release ();
   check_array_versions ();
-  check_frequent_compaction ()
+  check_frequent_compaction ();
+  check_minor_heap ()
 
 let () =
   match Array.to_list Sys.argv with
@@ -1553,4 +1605,6 @@ let () =
     in_place place (fun () ->
         make (two_to_minus (int_of_string e) (int_of_string d)))
   | [_; "stdin"] -> read_stdin ()
+  | [_; "minor-heap"; start; chosen_by] ->
+    minor_heap_after_start start chosen_by
   | _ -> check_all ()
