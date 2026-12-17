@@ -142,17 +142,17 @@ val read_dir_entries : string -> (string * string) list io
 
 val lean_io_current_dir : unit -> string io
 
-val lean_io_realpath : string -> (string, io_error) result
+val lean_io_realpath : string -> string io
 
-val lean_io_app_path : unit -> (string, io_error) result
+val lean_io_app_path : unit -> string io
 
 (** Lean's [IO.FS.SystemTime] and [IO.FS.Metadata], which Lean code reads. *)
-type system_time =
+type system_time = private
   { sec : Lean_nat.lean_int;
     nsec : int#
   }
 
-type metadata =
+type metadata = private
   { accessed : system_time;
     modified : system_time;
     byte_size : int64_u;
@@ -164,9 +164,9 @@ val lean_io_metadata : string -> metadata io
 
 val lean_io_symlink_metadata : string -> metadata io
 
-val lean_io_create_tempfile : unit -> (handle * string, io_error) result
+val lean_io_create_tempfile : unit -> (handle * string) io
 
-val lean_io_create_tempdir : unit -> (string, io_error) result
+val lean_io_create_tempdir : unit -> string io
 
 val lean_io_getenv : string -> String.t option
 
@@ -203,7 +203,7 @@ type stdio_config
 type process
 
 (** Lean's [IO.Process.Child], which Lean code reads. *)
-type child =
+type child = private
   { child_stdin : Obj.t;
     child_stdout : Obj.t;
     child_stderr : Obj.t;
