@@ -1832,6 +1832,17 @@ let lean_runtime_deep_copy (a : 'a) : 'a io =
 
 (* The C mathematical functions *)
 
+(* Rounding down and up is one instruction where the processor has it; the
+   compiler calls the C functions where it does not. *)
+
+external round_down : float# -> float#
+  = "caml_simd_float64_round_neg_inf_bytecode" "caml_simd_float64_round_neg_inf"
+  [@@noalloc] [@@builtin]
+
+external round_up : float# -> float#
+  = "caml_simd_float64_round_pos_inf_bytecode" "caml_simd_float64_round_pos_inf"
+  [@@noalloc] [@@builtin]
+
 let[@inline] acos x = uf (Float.acos (f x))
 let[@inline] acosh x = uf (Float.acosh (f x))
 let[@inline] asin x = uf (Float.asin (f x))
@@ -1839,12 +1850,12 @@ let[@inline] asinh x = uf (Float.asinh (f x))
 let[@inline] atan x = uf (Float.atan (f x))
 let[@inline] atanh x = uf (Float.atanh (f x))
 let[@inline] cbrt x = uf (Float.cbrt (f x))
-let[@inline] ceil x = uf (Float.ceil (f x))
+let[@inline] ceil x = round_up x
 let[@inline] cos x = uf (Float.cos (f x))
 let[@inline] cosh x = uf (Float.cosh (f x))
 let[@inline] exp x = uf (Float.exp (f x))
 let[@inline] exp2 x = uf (Float.exp2 (f x))
-let[@inline] floor x = uf (Float.floor (f x))
+let[@inline] floor x = round_down x
 let[@inline] log x = uf (Float.log (f x))
 let[@inline] log10 x = uf (Float.log10 (f x))
 let[@inline] log1p x = uf (Float.log1p (f x))
@@ -1889,8 +1900,8 @@ external c_cbrtf : float32_u -> float32_u
   [@@noalloc]
 
 external c_ceilf : float32_u -> float32_u
-  = "caml_ceil_float32_bytecode" "ceilf"
-  [@@noalloc]
+  = "caml_simd_float32_round_pos_inf_bytecode" "caml_simd_float32_round_pos_inf"
+  [@@noalloc] [@@builtin]
 
 external c_cosf : float32_u -> float32_u
   = "caml_cos_float32_bytecode" "cosf"
@@ -1909,8 +1920,8 @@ external c_exp2f : float32_u -> float32_u
   [@@noalloc]
 
 external c_floorf : float32_u -> float32_u
-  = "caml_floor_float32_bytecode" "floorf"
-  [@@noalloc]
+  = "caml_simd_float32_round_neg_inf_bytecode" "caml_simd_float32_round_neg_inf"
+  [@@noalloc] [@@builtin]
 
 external c_logf : float32_u -> float32_u
   = "caml_log_float32_bytecode" "logf"
