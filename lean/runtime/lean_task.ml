@@ -890,6 +890,34 @@ and finish (cell : cell) (final : state) =
 
 (* Waiting for tasks *)
 
+(** What each domain that sleeps inside a task waits for. Such a domain is not
+    counted as running, so the pool may look quiet while one of them has been
+    told that it can go on but has not yet woken up: the end of the program
+    ([finalize]) waits for those. *)
+type sleeper = { woken : unit -> bool @@ portable }
+
+let sleepers : sleeper list Atomic.t = Atomic.make []
+
+let rec change_sleepers f =
+  let old = Atomic.get sleepers in
+  if not (Atomic.compare_and_set sleepers old (f old)) then change_sleepers f
+
+(** [f ()], run while the domain is among those that sleep until [woken ()]. *)
+let asleep_until (woken : unit -> bool) f =
+  let sleeper = { woken } in
+  change_sleepers (fun all -> sleeper :: all);
+  match f () with
+  | result ->
+    change_sleepers (List.filter (fun other -> other != sleeper));
+    result
+  | exception exn ->
+    change_sleepers (List.filter (fun other -> other != sleeper));
+    raise exn
+
+(** Whether a domain that sleeps inside a task is about to go on. *)
+let sleeper_woken () =
+  List.exists (fun sleeper -> sleeper.woken ()) (Atomic.get sleepers)
+
 (** A worker is about to sleep inside a task that does not run in a fiber: the
     pool may run another task in its place, on a new worker if need be. Lean
     makes a thread for that without limit. Here, when there are no more
@@ -931,7 +959,7 @@ let worker_resumes () = update (fun s -> { s with blocked = s.blocked - 1 }, ())
 
 (** A worker sleeps, inside a task, until [finished ()]. What it runs meanwhile
     leaves its stack on finishing or on waiting, whichever comes first. *)
-let rec worker_waits finished =
+let rec worker_waits (finished : unit -> bool) =
   drain_dropped ();
   if not (finished ())
   then
@@ -966,7 +994,11 @@ let rec worker_spins ready =
 let () =
   Lean_ref.set_spinner (fun ready ->
       if Atomic.Loc.get [%atomic.loc (context ()).in_pool]
-      then worker_spins ready
+      then
+        (* [ready] cannot be called from another domain, so the end of the
+           program waits for this task to go on, as it does in Lean, whose
+           workers spin there. *)
+        asleep_until (fun () -> true) (fun () -> worker_spins ready)
       else
         while not (ready ()) do
           Unix.sleepf 0.000_05
@@ -1003,6 +1035,7 @@ let rec outside_waits finished =
     not running meanwhile: the pool may be quiet while it sleeps, as it may
     while the workers do. *)
 let sleeps finished =
+  asleep_until finished @@ fun () ->
   let context = context () in
   if Atomic.Loc.get [%atomic.loc context.in_pool]
   then worker_waits finished
@@ -1212,7 +1245,12 @@ let promise_result (promise : 'a promise) : 'a option t = promise.task
 
 let finalize () =
   let s = Atomic.get scheduler in
-  let started = s.workers > 0 || s.dedicated_running > 0 || s.queued > 0 in
+  let started =
+    s.workers > 0
+    || s.dedicated_running > 0
+    || s.queued > 0
+    || not (List.is_empty (Atomic.get sleepers))
+  in
   let in_task =
     Option.is_some (Atomic.Loc.get [%atomic.loc (context ()).current])
   in
@@ -1225,6 +1263,7 @@ let finalize () =
       Atomic.incr quiet_epoch;
       wake_waiters ());
     run_queued ();
-    sleep_until (fun () -> quiet (Atomic.get scheduler)))
+    sleep_until (fun () ->
+        quiet (Atomic.get scheduler) && not (sleeper_woken ())))
 
 let () = Domain.Safe.at_exit finalize
