@@ -155,6 +155,8 @@ END
     echo "  $test runs out of time under Lean"
     return 1
   fi
+  # For run_stress.sh.
+  echo "$expected" > "$test.expected.status"
   if ! $ocamlopt $flags -o "$test.exe" $libs \
       $(objects "$test" | tr '\n' ' ' | unique) $client \
       > "$test.link.log" 2>&1; then

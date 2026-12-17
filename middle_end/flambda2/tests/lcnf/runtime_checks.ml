@@ -839,7 +839,8 @@ type 'a versioned =
     size : 'a -> int;
     get : 'a -> int -> int;
     (* Each gives a version made from the one given by a random update, and does
-       the same to the copy of its elements. *)
+       the same to the copy of its elements, which alone says what the version
+       should hold: nothing read from an array goes into a copy. *)
     updates : (Random.State.t -> 'a -> int array -> 'a * int array) array;
     share : 'a -> unit
   }
@@ -878,6 +879,10 @@ let check_versions name (v : _ versioned) ~seed ~size ~steps =
       else !newest
     in
     let a, expected = versions.(from) in
+    (* The updates go by the size of the copy. *)
+    check
+      (v.size a = Array.length expected)
+      "%s: the size of a version to update (seed %d)" name seed;
     let update = v.updates.(Random.State.int state (Array.length v.updates)) in
     let next = update state a expected in
     let into = Random.State.int state count in
@@ -928,12 +933,12 @@ let value_arrays elements : Lean_array.t versioned =
       if Random.State.int state 150 = 0 then element state n else Obj.repr n
   in
   let fresh state = Random.State.int state 1000 in
-  let index state a = Random.State.int state (Lean_array.size a) in
+  let index state expected = Random.State.int state (Array.length expected) in
   let set state a expected =
-    if Lean_array.size a = 0
+    if Array.length expected = 0
     then a, expected
     else
-      let i = index state a and n = fresh state in
+      let i = index state expected and n = fresh state in
       let expected = Array.copy expected in
       expected.(i) <- n;
       Lean_array.set a i (element state n), expected
@@ -943,27 +948,31 @@ let value_arrays elements : Lean_array.t versioned =
     Lean_array.push a (element state n), Array.append expected [| n |]
   in
   let pop _ a expected =
-    if Lean_array.size a = 0
+    if Array.length expected = 0
     then a, expected
     else Lean_array.pop a, Array.sub expected 0 (Array.length expected - 1)
   in
   let swap state a expected =
-    if Lean_array.size a = 0
+    if Array.length expected = 0
     then a, expected
     else
-      let i = index state a and j = index state a in
+      let i = index state expected and j = index state expected in
+      let at_i = expected.(i) in
       let expected = Array.copy expected in
       expected.(i) <- expected.(j);
-      expected.(j) <- number (Lean_array.get a i);
+      expected.(j) <- at_i;
       Lean_array.swap a i j, expected
   in
-  (* [Array.modify] as Lean has it: two updates of one element. *)
+  (* [Array.modify] as Lean has it: an element is read, and updated twice. *)
   let modify state a expected =
-    if Lean_array.size a = 0
+    if Array.length expected = 0
     then a, expected
     else
-      let i = index state a in
-      let n = number (Lean_array.get a i) + 1 in
+      let i = index state expected in
+      check
+        (number (Lean_array.get a i) = expected.(i))
+        "arrays: the element that is modified";
+      let n = expected.(i) + 1 in
       let expected = Array.copy expected in
       expected.(i) <- n;
       let a = Lean_array.set a i (Obj.repr ()) in
@@ -1007,10 +1016,11 @@ struct
   let fresh state = Random.State.int state 250
 
   let set state a expected =
-    if Lean_sarray.size a = 0
+    if Array.length expected = 0
     then a, expected
     else
-      let i = Random.State.int state (Lean_sarray.size a) and n = fresh state in
+      let i = Random.State.int state (Array.length expected)
+      and n = fresh state in
       let expected = Array.copy expected in
       expected.(i) <- n;
       A.set a i (E.element n), expected
@@ -1021,7 +1031,7 @@ struct
 
   (* Some elements from a random place on, which may be the end. *)
   let overwrite state a expected =
-    let size = Lean_sarray.size a in
+    let size = Array.length expected in
     let pos = Random.State.int state (size + 1) in
     let len = Random.State.int state 6 in
     let n = fresh state in
@@ -1040,8 +1050,7 @@ struct
 
   (* A new array now and then, or they only grow. *)
   let shrink _ a expected =
-    let size = Lean_sarray.size a in
-    if size < 60
+    if Array.length expected < 60
     then a, expected
     else
       let buffer = A.buffer a in

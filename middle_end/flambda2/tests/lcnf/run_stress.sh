@@ -29,13 +29,17 @@
 # Runs the test programs that depend on the collector or on how tasks and
 # processes are scheduled several times over, with settings of the OxCaml
 # runtime that make collections far more frequent than usual, and checks
-# that each run prints what Lean printed and exits with the same status.
+# that each run prints what Lean printed and exits with the status that
+# Lean exited with. A run that a signal ends, or that runs out of time,
+# fails whatever it printed. If there is a file NAME.stderr.expected, the
+# standard error of each run must be what it holds.
 #
 # Usage: run_stress.sh WORK_DIR [TEST...]
 # (WORK_DIR is that of run.sh: each program is built and checked by run.sh
-# first, whose program and expected output are then used. TEST is a module
-# name such as Tasks, defaulting to the tests that use tasks, promises,
-# processes, object identities or shared arrays)
+# first, whose program and what it has from Lean, the expected output and
+# exit status, are then used. TEST is a module name such as Tasks,
+# defaulting to the tests that use tasks, promises, processes, object
+# identities or shared arrays)
 #
 # Environment:
 #   LEAN_STRESS_RUNS      how many times each program runs with each setting
@@ -84,12 +88,39 @@ mkdir -p "$work"
 cd "$work"
 work=$PWD
 
-limited() {
-  perl -e 'alarm shift; exec @ARGV or exit 127' "$timeout" "$@"
+# Runs a program for the time allowed at most, and says on descriptor 3
+# how it ended: "exit N", "signal N" or "timeout". An exit status alone
+# does not tell a program that exits with 142 from one that the alarm
+# stopped.
+ending() {
+  perl -e '
+    use POSIX ();
+    my $timeout = shift;
+    open(my $report, ">&=", 3) or die "descriptor 3: $!";
+    my $pid = fork();
+    defined $pid or die "fork: $!";
+    if ($pid == 0) {
+      POSIX::close(3);
+      exec { $ARGV[0] } @ARGV or POSIX::_exit(127);
+    }
+    local $SIG{ALRM} = sub {
+      kill "KILL", $pid;
+      waitpid($pid, 0);
+      print $report "timeout\n";
+      exit 0;
+    };
+    alarm $timeout;
+    waitpid($pid, 0);
+    alarm 0;
+    if ($? & 127) {
+      printf $report "signal %d\n", $? & 127;
+    } else {
+      printf $report "exit %d\n", $? >> 8;
+    }' "$timeout" "$@"
 }
 
 run_test() {
-  local test=$1 input=/dev/null expected=0 status setting run arg
+  local test=$1 input=/dev/null expected ending setting run arg
   local args=()
   if [ -f "$here/$test.stdin" ]; then input=$here/$test.stdin; fi
   if [ -f "$here/$test.args" ]; then
@@ -102,27 +133,30 @@ run_test() {
     echo "  $test fails as an ordinary test; see $work/$test.stress.build"
     return 1
   fi
-  limited "./$test.exe" ${args[@]+"${args[@]}"} < "$input" \
-    > "$test.stress.out" 2> "$test.stress.err" || expected=$?
-  if ! cmp -s "$test.expected" "$test.stress.out"; then
-    echo "  $test prints something else than Lean with the usual" \
-      "settings; see $work/$test.stress.out"
-    return 1
-  fi
+  # What Lean exited with: run.sh has just checked that the program does
+  # the same with the usual settings.
+  expected="exit $(cat "$test.expected.status")"
   for setting in $settings; do
     for run in $(seq "$runs"); do
-      status=0
-      OCAMLRUNPARAM=$setting limited "./$test.exe" \
-        ${args[@]+"${args[@]}"} < "$input" \
-        > "$test.stress.out" 2> "$test.stress.err" || status=$?
-      if [ "$status" != "$expected" ]; then
-        echo "  $test exits with $status instead of $expected in run" \
+      ending=$(OCAMLRUNPARAM=$setting ending "./$test.exe" \
+        ${args[@]+"${args[@]}"} 3>&1 < "$input" \
+        > "$test.stress.out" 2> "$test.stress.err")
+      if [ "$ending" != "$expected" ]; then
+        echo "  $test ends with '$ending' instead of '$expected' in run" \
           "$run with OCAMLRUNPARAM=$setting; see $work/$test.stress.err"
         return 1
       fi
       if ! cmp -s "$test.expected" "$test.stress.out"; then
         echo "  $test prints something else than Lean in run $run with" \
           "OCAMLRUNPARAM=$setting; see $work/$test.stress.out"
+        return 1
+      fi
+      if [ -f "$here/$test.stderr.expected" ] \
+          && ! cmp -s "$here/$test.stderr.expected" "$test.stress.err"
+      then
+        echo "  $test prints something else than expected on standard" \
+          "error in run $run with OCAMLRUNPARAM=$setting; see" \
+          "$work/$test.stress.err"
         return 1
       fi
     done
