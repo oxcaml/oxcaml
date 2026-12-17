@@ -1076,11 +1076,21 @@ let[@inline] lean_string_utf8_byte_size s = nat_of_int (String.length s)
 
 let[@inline] lean_string_append (a : string) (b : string) = a ^ b
 
+(* There is no buffer to copy out of when the character is one byte. *)
 let lean_string_push s c =
-  let buf = Buffer.create (String.length s + 4) in
-  Buffer.add_string buf s;
-  add_char buf (tag c);
-  Buffer.contents buf
+  let c = tag c and size = String.length s in
+  if c < 0x80
+  then begin
+    let r = Bytes.create (size + 1) in
+    Bytes.unsafe_blit_string s 0 r 0 size;
+    Bytes.unsafe_set r size (Char.unsafe_chr c);
+    Bytes.unsafe_to_string r
+  end
+  else
+    let buf = Buffer.create (size + 4) in
+    Buffer.add_string buf s;
+    add_char buf c;
+    Buffer.contents buf
 
 let lean_string_mk (cs : int list) =
   let buf = Buffer.create 16 in
@@ -1106,7 +1116,7 @@ let lean_string_utf8_get_bang s i =
       (lean_panic_fn default_char
          "Error: invalid `String.Pos` at `String.get!`")
 
-let lean_string_utf8_next s i =
+let[@inline] lean_string_utf8_next s i =
   if is_small i && small_nat_to_int i < String.length s then
     nat_of_int (next s (small_nat_to_int i))
   else lean_nat_add i (nat_of_int 1)
