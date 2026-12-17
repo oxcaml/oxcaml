@@ -38,6 +38,8 @@ module type Common_options = sig
   val _no_alias_deps : unit -> unit
   val _app_funct : unit -> unit
   val _no_app_funct : unit -> unit
+  val _pure_app_funct : unit -> unit
+  val _pure_app_funct_args : unit -> unit
   val _directory : string -> unit
   val _disable_all_extensions : unit -> unit
   val _only_erasable_extensions : unit -> unit

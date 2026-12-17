@@ -308,6 +308,7 @@ type lookup_error =
   | Functor_used_as_structure of Longident.t * structure_components_reason
   | Abstract_used_as_structure of Longident.t * Path.t * structure_components_reason
   | Generative_used_as_applicative of Longident.t
+  | Impure_functor_argument_in_type of Longident.t
   | Illegal_reference_to_recursive_module of
       { container : string option; unbound : string }
   | Illegal_reference_to_recursive_class_type of

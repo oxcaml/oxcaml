@@ -91,6 +91,8 @@ val mk_expected:
   type_expected
 
 val is_nonexpansive: Typedtree.expression -> bool
+val is_pure_value: Typedtree.expression -> bool
+val is_pure_module: Typedtree.module_expr -> bool
 
 module Datatype_kind : sig
   type t = Record | Record_unboxed_product | Variant

@@ -51,6 +51,13 @@ type functor_dependency_error =
     Functor_applied
   | Functor_included
 
+type impure_functor_body_reason =
+  | Impure_binding
+  | Generative_extension_constructor
+  | Generative_functor_application
+  | Impure_unpack
+  | Impure_class
+
 type error =
     Cannot_apply of module_type
   | Not_included of Includemod.explanation
@@ -288,6 +295,49 @@ let resolve_value_sorts ~why ~error ~loc env sg =
     | Ok _, _ -> item
     | Error unrep, _ -> Error.log_and_raise loc sort_env (error unrep))
     sg
+
+(* [-pure-app-funct]: the bodies of applicative functors must be pure: if
+   such a functor returns then the resulting module is always the same. Every
+   expression whose result is bound must either be a pure value (see
+   [Typecore.is_pure_value]) or be typed as [stateless], in which case the
+   bound values are also required to be [stateless] and are made
+   [immutable]. *)
+let pure_functor_body ~funct_body =
+  funct_body
+  && !Clflags.pure_applicative_functors
+  && !Clflags.applicative_functors
+
+let impure_functor_body loc reason =
+  let what =
+    match reason with
+    | Impure_binding ->
+        "This expression is neither a pure value nor stateless."
+    | Generative_extension_constructor ->
+        "This defines a fresh extension constructor."
+    | Generative_functor_application ->
+        "This applies a generative functor."
+    | Impure_unpack ->
+        "This unpacks an expression that is neither a pure value nor \
+         stateless."
+    | Impure_class ->
+        "This class definition performs computation."
+  in
+  Location.prerr_warning loc (Warnings.Impure_applicative_functor_body what)
+
+let stateless_env loc env =
+  Env.add_const_closure_lock ~ghost:true (loc, Expression)
+    { Mode.With_regionality.Comonadic.Const.max with
+      statefulness = Mode.Statefulness.Const.Stateless }
+    env
+
+(* Run [f], backtracking type and mode changes and returning [None] if it
+   fails. *)
+let try_typing f =
+  let snap = Btype.snapshot () in
+  match Warnings.without_warnings f with
+  | x -> Some x
+  | exception (Out_of_memory | Stack_overflow | Sys.Break as exn) -> raise exn
+  | exception _ -> Btype.backtrack snap; None
 
 let check_for_generated_type_or_jkind ~funct_body env loc mty exn =
   if funct_body then
@@ -2953,15 +3003,27 @@ let rec path_of_module mexp =
   | Tmod_ident (p,_) -> p
   | Tmod_apply (funct, arg, _coercion, _, _)
     when !Clflags.applicative_functors ->
-      Papply(path_of_module funct, path_of_module arg)
+      Papply(path_of_module funct, path_of_module_arg arg)
   | Tmod_constraint (mexp, _, _, _) ->
       path_of_module mexp
   | (Tmod_structure _ | Tmod_functor _ | Tmod_apply_unit _ | Tmod_unpack _ |
     Tmod_apply _) ->
     raise Not_a_path
 
+(* With [-pure-app-funct-args], a functor application is only applicative if
+   its argument contains no functor applications. *)
+and path_of_module_arg mexp =
+  let path = path_of_module mexp in
+  match Path.flatten path with
+  | `Contains_apply when !Clflags.pure_applicative_functor_args ->
+      raise Not_a_path
+  | `Contains_apply | `Ok _ -> path
+
 let path_of_module mexp =
  try Some (path_of_module mexp) with Not_a_path -> None
+
+let path_of_module_arg mexp =
+ try Some (path_of_module_arg mexp) with Not_a_path -> None
 
 (* Check that all core type schemes in a structure
    do not contain non-generalized type variable *)
@@ -3591,11 +3653,29 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
       final_shape
   | Pmod_unpack sexp ->
       let mode = With_regionality.newvar 0 in
-      let exp =
+      let type_exp env =
         Ctype.with_local_level_generalize_structure_if_principal
           ~before_generalize:Typecore.generalize_structure_exp
           (fun () -> Typecore.type_exp env sexp
             ~mode:(With_regionality.disallow_left mode))
+      in
+      let exp =
+        if not (pure_functor_body ~funct_body) then type_exp env
+        else begin
+          let snap = Btype.snapshot () in
+          let exp = type_exp env in
+          if Typecore.is_pure_value exp then exp
+          else begin
+            Btype.backtrack snap;
+            match
+              try_typing (fun () -> type_exp (stateless_env sexp.pexp_loc env))
+            with
+            | Some exp -> exp
+            | None ->
+                impure_functor_body sexp.pexp_loc Impure_unpack;
+                Warnings.without_warnings (fun () -> type_exp env)
+          end
+        end
       in
       let mode =
         With_regionality.join
@@ -3710,7 +3790,7 @@ and type_application loc ~strengthen ~funct_body env smod =
           arg = Some {
             is_syntactic_unit = sarg.pmod_desc = Pmod_structure [];
             arg;
-            path = path_of_module arg;
+            path = path_of_module_arg arg;
             shape;
           }
         } in
@@ -3775,6 +3855,8 @@ and type_one_application ~ctx:(apply_loc,sfunct,md_f,args)
   match Mtype.scrape_alias env funct.mod_type with
   | Mty_functor (Unit, mty_res, mm_res, staticity) ->
       assert (staticity = Staticity.Dynamic);
+      if pure_functor_body ~funct_body then
+        impure_functor_body app_view.loc Generative_functor_application;
       begin match app_view.arg with
         | None -> ()
         | Some arg ->
@@ -4030,6 +4112,12 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
         Staticity.submode_err (loc, Functor)
           (With_regionality.proj_monadic Staticity funct_mode)
           (Staticity.of_const ~hint:Template_inst staticity);
+        begin match incl_kind with
+        | Tincl_gen_functor _ when pure_functor_body ~funct_body ->
+            impure_functor_body smodl.pmod_loc
+              Generative_functor_application
+        | Tincl_gen_functor _ | Tincl_functor _ | Tincl_structure -> ()
+        end;
         incl_kind, sg, With_regionality.disallow_right mode
       | Structure ->
         Tincl_structure, extract_sig_open env smodl.pmod_loc modl.mod_type,
@@ -4087,8 +4175,62 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
         in
         Tstr_eval (expr, sort, attrs), [], shape_map, env
     | Pstr_value (rec_flag, sdefs) ->
+        let type_binding env =
+          Typecore.type_binding env Immutable rec_flag ~force_toplevel sdefs
+        in
         let (defs, newenv) =
-          Typecore.type_binding env Immutable rec_flag ~force_toplevel sdefs in
+          if not (pure_functor_body ~funct_body) then type_binding env
+          else begin
+            let snap = Btype.snapshot () in
+            let (defs, _) as res = type_binding env in
+            let is_impure vb = not (Typecore.is_pure_value vb.vb_expr) in
+            match List.find_opt is_impure defs with
+            | None -> res
+            | Some _ when let_bound_idents defs = [] ->
+                (* No values are bound, so any effects cannot change the
+                   resulting module. *)
+                res
+            | Some impure_vb ->
+                Btype.backtrack snap;
+                let type_stateless () =
+                  let defs, lnewenv = type_binding (stateless_env loc env) in
+                  let newenv =
+                    List.fold_left
+                      (fun newenv id ->
+                         let vd, mode =
+                           Env.find_value_no_locks_exn id lnewenv
+                         in
+                         let vd = Subst.Lazy.force_value_description vd in
+                         begin match
+                           Statefulness.submode
+                             (With_regionality.proj_comonadic
+                                Statefulness mode)
+                             Statefulness.stateless
+                         with
+                         | Ok () -> ()
+                         | Error _ -> raise Exit
+                         end;
+                         let mode =
+                           With_regionality.join
+                             [ mode;
+                               With_regionality.min_with_monadic Visibility
+                                 Visibility.immutable ]
+                         in
+                         Env.add_value
+                           ~check:(fun s -> Warnings.Unused_value_declaration s)
+                           ~mode id vd newenv)
+                      env (let_bound_idents defs)
+                  in
+                  defs, newenv
+                in
+                match try_typing type_stateless with
+                | Some res -> res
+                | None ->
+                    impure_functor_body impure_vb.vb_expr.exp_loc
+                      Impure_binding;
+                    Warnings.without_warnings (fun () -> type_binding env)
+          end
+        in
         let defs = match rec_flag with
           | Recursive -> Typecore.annotate_recursive_bindings env defs
           | Nonrecursive -> defs
@@ -4183,6 +4325,15 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
           Typedecl.transl_type_extension true env loc styext
         in
         let constructors = tyext.tyext_constructors in
+        if pure_functor_body ~funct_body then
+          List.iter
+            (fun ext ->
+               match ext.ext_kind with
+               | Text_decl _ ->
+                   impure_functor_body ext.ext_loc
+                     Generative_extension_constructor
+               | Text_rebind _ -> ())
+            constructors;
         let shape_map = List.fold_left2 (fun shape_map ext shape ->
             Signature_names.check_typext names ext.ext_loc ext.ext_id;
             Shape.Map.add_extcons shape_map ext.ext_id shape
@@ -4197,6 +4348,12 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
     | Pstr_exception sext ->
         let (ext, newenv, shape) = Typedecl.transl_type_exception env sext in
         let constructor = ext.tyexn_constructor in
+        begin match constructor.ext_kind with
+        | Text_decl _ when pure_functor_body ~funct_body ->
+            impure_functor_body constructor.ext_loc
+              Generative_extension_constructor
+        | Text_decl _ | Text_rebind _ -> ()
+        end;
         Signature_names.check_typext names constructor.ext_loc
           constructor.ext_id;
         Tstr_exception ext,
@@ -4385,6 +4542,24 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
         Tstr_open od, sg, shape_map, newenv
     | Pstr_class cl ->
         let (classes, new_env) = Typeclass.class_declarations env cl in
+        if pure_functor_body ~funct_body then
+          List.iter
+            (fun (cls : _ Typeclass.class_info) ->
+               let rec is_pure (cexp : class_expr) =
+                 match cexp.cl_desc with
+                 | Tcl_ident _ | Tcl_structure _ | Tcl_fun _ -> true
+                 | Tcl_apply _ -> false
+                 | Tcl_let (_, vbs, _, cexp) ->
+                     List.for_all
+                       (fun vb -> Typecore.is_pure_value vb.vb_expr) vbs
+                     && is_pure cexp
+                 | Tcl_constraint (cexp, _, _, _, _)
+                 | Tcl_open (_, cexp) -> is_pure cexp
+               in
+               let decl = cls.cls_info in
+               if not (is_pure decl.ci_expr) then
+                 impure_functor_body decl.ci_loc Impure_class)
+            classes;
         let first_id, first_loc =
           classes
           |> List.hd

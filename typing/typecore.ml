@@ -5937,7 +5937,15 @@ let type_omitted_parameters_and_build_result_type expected_mode env loc ty_ret
 
 (* Generalization criterion for expressions *)
 
-let rec is_nonexpansive exp =
+(* With [~pure:true], this instead checks that an expression is a "pure
+   value": if it returns, it always returns the same value, independently of
+   any mutable state. This is used by [-pure-app-funct]. *)
+let rec is_nonexpansive_gen ~pure exp =
+  let is_nonexpansive = is_nonexpansive_gen ~pure in
+  let is_nonexpansive_opt = is_nonexpansive_opt_gen ~pure in
+  let is_nonexpansive_arg = is_nonexpansive_arg_gen ~pure in
+  let is_nonexpansive_mod = is_nonexpansive_mod_gen ~pure in
+  let is_nonexpansive_prim = is_nonexpansive_prim_gen ~pure in
   match exp.exp_desc with
   | Texp_apply_layout (e, _) -> is_nonexpansive e
   | Texp_ident _
@@ -6000,8 +6008,10 @@ let rec is_nonexpansive exp =
         fields
       && is_nonexpansive_opt (Option.map fst extended_expression)
   | Texp_atomic_loc { record = exp; _ } -> is_nonexpansive exp
-  | Texp_field { record = exp; _ } -> is_nonexpansive exp
-  | Texp_unboxed_field { record = exp; _ } -> is_nonexpansive exp
+  | Texp_field { record = exp; label; _ } ->
+      (not pure || label.lbl_mut = Immutable) && is_nonexpansive exp
+  | Texp_unboxed_field { record = exp; label; _ } ->
+      (not pure || label.lbl_mut = Immutable) && is_nonexpansive exp
   | Texp_idx (ba, _uas) ->
       let block_access = function
         | Baccess_field _ -> true
@@ -6011,8 +6021,9 @@ let rec is_nonexpansive exp =
          in case we add new unboxed access types *)
       let _unboxed_access = function Uaccess_unboxed_field _ -> true in
       block_access ba
-  | Texp_ifthenelse(_cond, ifso, ifnot) ->
-      is_nonexpansive ifso && is_nonexpansive_opt ifnot
+  | Texp_ifthenelse(cond, ifso, ifnot) ->
+      (not pure || is_nonexpansive cond)
+      && is_nonexpansive ifso && is_nonexpansive_opt ifnot
   | Texp_sequence (_e1, _jkind, e2) -> is_nonexpansive e2  (* PR#4354 *)
   | Texp_new (_, _, cl_decl, _) -> Btype.class_type_arity cl_decl.cty_type > 0
   (* Note: nonexpansive only means no _observable_ side effects *)
@@ -6079,7 +6090,8 @@ let rec is_nonexpansive exp =
      which is non-expansive: *)
   | Texp_hole _ -> true
 
-and is_nonexpansive_prim (prim : Primitive.description) args =
+and is_nonexpansive_prim_gen ~pure (prim : Primitive.description) args =
+  let is_nonexpansive = is_nonexpansive_gen ~pure in
   let via_first_non_elided () =
     let rec loop unelided_arg
         (prim_args : (_ * Primitive.native_repr_or_elided) list) args =
@@ -6117,7 +6129,9 @@ and is_nonexpansive_prim (prim : Primitive.description) args =
     via_first_non_elided ()
   | _ -> false
 
-and is_nonexpansive_mod mexp =
+and is_nonexpansive_mod_gen ~pure mexp =
+  let is_nonexpansive = is_nonexpansive_gen ~pure in
+  let is_nonexpansive_mod = is_nonexpansive_mod_gen ~pure in
   match mexp.mod_desc with
   | Tmod_ident _
   | Tmod_functor _ -> true
@@ -6129,7 +6143,9 @@ and is_nonexpansive_mod mexp =
           | Tstr_eval _ | Tstr_primitive _ | Tstr_type _
           | Tstr_modtype _ | Tstr_class_type _  -> true
           | Tstr_value (_, pat_exp_list) ->
-              List.for_all (fun vb -> is_nonexpansive vb.vb_expr) pat_exp_list
+              (pure && let_bound_idents pat_exp_list = [])
+              || List.for_all (fun vb -> is_nonexpansive vb.vb_expr)
+                   pat_exp_list
           | Tstr_module {mb_expr=m;_}
           | Tstr_open {open_expr=m;_} -> is_nonexpansive_mod m
           | Tstr_include {incl_mod=m;incl_kind=k;_} ->
@@ -6154,15 +6170,22 @@ and is_nonexpansive_mod mexp =
           | Tstr_jkind _ -> true
         )
         str.str_items
+  | Tmod_apply (f, arg, _, _, _) when pure ->
+      (* Applicative functor bodies are checked to be pure *)
+      is_nonexpansive_mod f && is_nonexpansive_mod arg
   | Tmod_apply _ | Tmod_apply_unit _ -> false
 
-and is_nonexpansive_opt = function
+and is_nonexpansive_opt_gen ~pure = function
   | None -> true
-  | Some e -> is_nonexpansive e
+  | Some e -> is_nonexpansive_gen ~pure e
 
-and is_nonexpansive_arg = function
+and is_nonexpansive_arg_gen ~pure = function
   | Omitted _ -> true
-  | Arg (e, _) -> is_nonexpansive e
+  | Arg (e, _) -> is_nonexpansive_gen ~pure e
+
+let is_nonexpansive = is_nonexpansive_gen ~pure:false
+let is_pure_value = is_nonexpansive_gen ~pure:true
+let is_pure_module = is_nonexpansive_mod_gen ~pure:true
 
 let maybe_expansive e = not (is_nonexpansive e)
 

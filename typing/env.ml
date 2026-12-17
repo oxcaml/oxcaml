@@ -904,6 +904,7 @@ type lookup_error =
   | Functor_used_as_structure of Longident.t * structure_components_reason
   | Abstract_used_as_structure of Longident.t * Path.t * structure_components_reason
   | Generative_used_as_applicative of Longident.t
+  | Impure_functor_argument_in_type of Longident.t
   | Illegal_reference_to_recursive_module of
       { container: string option; unbound : string }
   | Illegal_reference_to_recursive_class_type of
@@ -4308,6 +4309,12 @@ and lookup_all_args ~errors ~use lid0 env =
          *)
         let { txt = arg_lid; loc } = arg_lid in
         let arg_path, arg_md, _ = lookup_module ~errors ~use ~loc arg_lid env in
+        begin match Path.flatten arg_path with
+        | `Contains_apply when !Clflags.pure_applicative_functor_args ->
+            may_lookup_error errors loc env
+              (Impure_functor_argument_in_type arg_lid)
+        | `Contains_apply | `Ok _ -> ()
+        end;
         loop_lid_arg ((f_lid,arg_path,arg_md.md_type)::args) f_lid.txt
   in
   loop_lid_arg [] lid0
@@ -5737,6 +5744,12 @@ let report_lookup_error_doc loc env = function
      Location.errorf ~loc
        "The functor %a is generative,@ it@ cannot@ be@ \
         applied@ in@ type@ expressions"
+        quoted_longident lid
+  | Impure_functor_argument_in_type lid ->
+     Location.errorf ~loc
+       "The module %a contains a functor application,@ it@ cannot@ be@ \
+        used@ as@ a@ functor@ argument@ in@ type@ expressions@ \
+        (because -pure-app-funct-args is enabled)"
         quoted_longident lid
   | Cannot_scrape_alias(lid, p) ->
       let cause =

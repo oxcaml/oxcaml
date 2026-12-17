@@ -172,6 +172,7 @@ type t =
   | Redundant_modality                      (* 220 *)
   | Unused_alert_disable of string          (* 221 *)
   | Tmc_breaks_tailcall_region              (* 222 *)
+  | Impure_applicative_functor_body of string (* 223 *)
 
 (* If you remove a warning, leave a hole in the numbering.  NEVER change
    the numbers of existing warnings.
@@ -276,6 +277,7 @@ let number = function
   | Redundant_modality -> 220
   | Unused_alert_disable _ -> 221
   | Tmc_breaks_tailcall_region -> 222
+  | Impure_applicative_functor_body _ -> 223
 ;;
 (* DO NOT REMOVE the ;; above: it is used by
    the testsuite/ests/warnings/mnemonics.mll test to determine where
@@ -724,6 +726,11 @@ let descriptions = [
     \    @tail_mod_cons transformation, because it is enclosed in a\n\
     \    local-allocation region that cannot be closed at the call.";
     since = since 5 4 };
+  { number = 223;
+    names = ["impure-applicative-functor-body"];
+    description = "The body of an applicative functor is not pure\n\
+    \    (only checked with -pure-app-funct).";
+    since = since 5 4 };
 ]
 
 let name_to_number =
@@ -1137,7 +1144,7 @@ let parse_options errflag s =
 
 (* If you change these, don't forget to change them in man/ocamlc.m *)
 let defaults_w = "+a-4-7-9-27-29-30-32..42-44-45-48-50-60-66..70-74-221"
-let defaults_warn_error = "-a"
+let defaults_warn_error = "-a+223"
 let default_disabled_alerts = [ "unstable"; "unsynchronized_access" ]
 
 let () = ignore @@ parse_options false defaults_w
@@ -1519,6 +1526,9 @@ let message = function
            non-allocating@ projections@ of@ parameters,@ immediates,@ and@ \
            values@ at@ the@ %a@ mode@ are@ allowed.@]"
         Style.inline_code "local" Style.inline_code "global"
+  | Impure_applicative_functor_body s ->
+      msg "%s@ The@ bodies@ of@ applicative@ functors@ must@ be@ pure@ \
+           (-pure-app-funct)." s
   | Generative_application_expects_unit ->
       msg "A generative functor@ \
            should be applied@ to@ %a;@ using@ %a@ is deprecated."

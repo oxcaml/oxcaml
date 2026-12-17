@@ -387,6 +387,10 @@ let read_one_param ppf position name v =
 
   | "compact" -> clear "compact" [ optimize_for_speed ] v
   | "no-app-funct" -> clear "no-app-funct" [ applicative_functors ] v
+  | "pure-app-funct" ->
+    set "pure-app-funct" [ pure_applicative_functors ] v
+  | "pure-app-funct-args" ->
+    set "pure-app-funct-args" [ pure_applicative_functor_args ] v
   | "nodynlink" -> clear "nodynlink" [ dlcode ] v
   | "short-paths" -> clear "short-paths" [ real_paths ] v
   | "no-alias-deps" -> set "no-alias-deps" [ no_alias_deps ] v
