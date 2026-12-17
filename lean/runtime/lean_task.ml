@@ -322,17 +322,27 @@ let wake_waiters () =
     Condition.broadcast task_done;
     Mutex.unlock done_lock)
 
+(** Counts the collections run to find the promises that have been dropped
+    ([outside_waits]). A collection that another domain runs leaves the
+    finalisers of this one to be run at its next poll: a domain that has
+    polled since the count was last read is not to sleep before polling again,
+    and the domain that ran the collection wakes those that sleep. *)
+let collections = Atomic.make 0
+
 (** Sleeps until [finished ()]. *)
 let sleep_until finished =
   Atomic.incr waiters;
-  Mutex.lock done_lock;
-  while not (finished ()) do
-    Condition.wait task_done done_lock;
-    (* A collection meanwhile leaves the finalisers of this domain to be run at
-       its next poll. *)
-    Sys.poll_actions ()
-  done;
-  Mutex.unlock done_lock;
+  let rec sleep () =
+    let seen = Atomic.get collections in
+    Sys.poll_actions ();
+    Mutex.lock done_lock;
+    let finished = finished () in
+    if (not finished) && Atomic.get collections = seen
+    then Condition.wait task_done done_lock;
+    Mutex.unlock done_lock;
+    if not finished then sleep ()
+  in
+  sleep ();
   Atomic.decr waiters
 
 (* What each domain is doing *)
@@ -681,8 +691,7 @@ and worker () =
   work ()
 
 and work () =
-  (* A collection while this domain slept leaves its finalisers to be run at its
-     next poll. *)
+  let seen = Atomic.get collections in
   Sys.poll_actions ();
   drain_dropped ();
   let item =
@@ -706,7 +715,10 @@ and work () =
     let s = Atomic.get scheduler in
     (* The dropped promises are looked at last: a finaliser of this domain can
        only add one at a poll, and there is none from here to the wait. *)
-    if (s.queued = 0 || running s >= max_workers) && not (has_dropped ())
+    if
+      (s.queued = 0 || running s >= max_workers)
+      && Atomic.get collections = seen
+      && not (has_dropped ())
     then Condition.wait work_available pool_lock;
     Mutex.unlock pool_lock);
   work ()
@@ -960,6 +972,7 @@ let rec outside_waits finished =
        && (Atomic.get main_asleep || Domain.is_main_domain ())
     then (
       Gc.full_major ();
+      Atomic.incr collections;
       Mutex.lock pool_lock;
       Condition.broadcast work_available;
       Mutex.unlock pool_lock;
