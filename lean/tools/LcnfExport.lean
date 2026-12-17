@@ -615,6 +615,12 @@ def hasInitialisers (env : Environment) (modIdx : ModuleIdx) : Bool :=
   !(builtinInitAttr.ext.getModuleEntries env modIdx).isEmpty
     || !(regularInitAttr.ext.getModuleEntries env modIdx).isEmpty
 
+/-- The last macro scope of a name, or 0. Macro scopes are numbered in the
+order in which a module is elaborated, and [initialize] gives one to the
+action that it declares. -/
+def lastMacroScope (n : Name) : Nat :=
+  if n.hasMacroScopes then (extractMacroScopes n).scopes.foldl max 0 else 0
+
 /-- What [initialize] and [builtin_initialize] declare in a module, in the
 order in which Lean runs them, which is the order of declaration: constants,
 and actions run only for their effects (marked [true]).
@@ -622,24 +628,28 @@ and actions run only for their effects (marked [true]).
 Lean records the declarations of each of the two kinds in order, and that is
 what is used; source positions would not do, since several declarations can
 come from one line or from one use of a macro. Positions are only used to
-interleave the two kinds when a module has both. -/
+interleave the two kinds when a module has both, and at one position, the
+macro scopes of the actions: one use of a macro can declare both kinds. -/
 def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
   let env ← getEnv
   let entries (attr : ParametricAttribute Name) :=
-    (attr.ext.getModuleEntries env modIdx).map fun (n, f) => (n, f.isAnonymous)
+    attr.ext.getModuleEntries env modIdx
   let builtin := entries builtinInitAttr
   let regular := (entries regularInitAttr).filter fun (n, _) =>
     !builtin.any (·.1 == n)
-  if builtin.isEmpty then return regular
-  if regular.isEmpty then return builtin
-  let position (ns : Array (Name × Bool)) :=
-    ns.mapM fun (n, _) => initPosition n
+  let kinds (ns : Array (Name × Name)) := ns.map fun (n, f) => (n, f.isAnonymous)
+  if builtin.isEmpty then return kinds regular
+  if regular.isEmpty then return kinds builtin
+  let position (ns : Array (Name × Name)) :=
+    ns.mapM fun (n, f) => do
+      let (line, column, derived) ← initPosition n
+      return [line, column, derived,
+        lastMacroScope (if f.isAnonymous then n else f)]
   let builtinAt ← position builtin
   let regularAt ← position regular
-  let before (a b : Nat × Nat × Nat) : Bool :=
-    a.1 < b.1
-      || (a.1 == b.1
-        && (a.2.1 < b.2.1 || (a.2.1 == b.2.1 && a.2.2 < b.2.2)))
+  let rec before : List Nat → List Nat → Bool
+    | a :: as, b :: bs => a < b || (a == b && before as bs)
+    | _, _ => false
   let mut out := #[]
   let mut i := 0
   let mut j := 0
@@ -651,7 +661,7 @@ def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
     else
       out := out.push regular[j]!
       j := j + 1
-  return out
+  return kinds out
 
 /-- The modules with initialisers that a module imports, in the order of the
 imports, which is the order in which Lean initialises them. An imported module
