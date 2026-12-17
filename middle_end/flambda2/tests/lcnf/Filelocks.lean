@@ -44,7 +44,21 @@ then, which releases the lock. -/
     h.putStrLn "locked"
     h.flush
 
+/-- Whether `b` gets the lock of a file while another handle holds it. -/
+@[noinline] def tryWhileHeld (b : IO.FS.Handle) : IO Bool := do
+  IO.FS.withFile "filelocks.try" .readWrite fun a => do
+    a.lock
+    let taken ← b.tryLock
+    a.flush
+    return taken
+
 def main : IO Unit := do
+  -- A lock is free once the handle that held it is dropped. This comes
+  -- first, so that no other handle holds a lock then.
+  IO.FS.writeFile "filelocks.try" "x"
+  let b ← IO.FS.Handle.mk "filelocks.try" .readWrite
+  let taken ← tryWhileHeld b
+  IO.println s!"while held, then dropped: {taken} {← b.tryLock}"
   IO.FS.writeFile "filelocks.tmp" "x"
   let h1 ← IO.FS.Handle.mk "filelocks.tmp" .readWrite
   let h2 ← IO.FS.Handle.mk "filelocks.tmp" .readWrite

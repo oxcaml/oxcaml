@@ -613,19 +613,15 @@ type handle =
     lock : Mutex.t
   }
 
-(* How many open handles hold a file lock, and how many times that has
-   changed; how many pipes to the standard input of children are open. *)
+(* How many open handles hold a file lock, and how many pipes to the
+   standard input of children are open. *)
 let held_locks = Atomic.make 0
-
-let lock_changes = Atomic.make 0
 
 let child_inputs = Atomic.make 0
 
 let holds_lock files holds =
   if Atomic.Loc.exchange [%atomic.loc files.file_lock] holds <> holds
-  then (
-    Atomic.incr lock_changes;
-    if holds then Atomic.incr held_locks else Atomic.decr held_locks)
+  then if holds then Atomic.incr held_locks else Atomic.decr held_locks
 
 (* Whether some open handle may be what something outside the program waits
    for: a child, for the end of its input, or a process, for a file lock.
@@ -981,14 +977,13 @@ let try_flock handle operation =
     | EAGAIN | EWOULDBLOCK -> false
     | error -> raise (Unix.Unix_error (error, "flock", "")))
 
-(* The value of [lock_changes] at the last collection made for a lock. *)
-let collected_at = Atomic.make (-1)
-
 (* The lock may be held by a handle that the program has dropped, which Lean
    would have closed, releasing the lock. So if it is held and another handle
    of this process holds a lock, the unreachable handles are closed by
-   collecting them before trying again, unless nothing has changed since the
-   last time that this was done. With [wait], the lock is then tried again
+   collecting them before trying again: whether that handle has been dropped
+   meanwhile cannot be known otherwise, so a program that tries again and
+   again for a lock that another process holds, while it holds another lock
+   itself, collects each time. With [wait], the lock is then tried again
    and again, after a little longer each time, collecting now and then as
    [wait_for_exit] does, since another task may drop a handle meanwhile.
    Nothing that other tasks need is held. Returns whether the lock was
@@ -996,9 +991,7 @@ let collected_at = Atomic.make (-1)
 let lock handle operation ~wait =
   using handle (fun () ->
       let collected () =
-        let changes = Atomic.get lock_changes in
         if Atomic.get held_locks > (if handle.files.file_lock then 1 else 0)
-           && Atomic.exchange collected_at changes <> changes
         then close_unreachable ()
         else close_unreachable_if_due ()
       in
