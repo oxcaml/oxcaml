@@ -31,8 +31,9 @@
 # the arguments, environment and stack limit of its [.init.sh] file, its
 # standard output and error compared with the [.out.expected] file beside it
 # (no output is expected when there is none), and its exit status with
-# TEST_EXIT. Lean also runs each program in its interpreter; that is not
-# done here.
+# TEST_EXIT (for "nonzero", a status from 1 to 126, or SIGABRT for the
+# programs that Lean aborts). Lean also runs each program in its
+# interpreter; that is not done here.
 #
 # The programs are compiled in WORK_DIR/compile_tests, and run in a copy of
 # Lean's directory below it, since some read the files there. What is
@@ -94,6 +95,12 @@ work=$PWD
 for file in "$sources"/*; do
   if [ -f "$file" ]; then cp "$file" pile; fi
 done
+
+# The programs that Lean aborts (SIGABRT) when their stack overflows, as
+# the runtime does here: their status is that of a program that a signal
+# ended.
+aborting=" StackOverflow StackOverflowTask "
+aborted=134
 
 # Some programs run Lean, which Lean's test suite has on the path.
 if command -v "$lean" > /dev/null; then
@@ -176,8 +183,16 @@ run_test() {
     echo "  $name prints something, and should not; see $work/$module.out"
     return 1
   fi
+  # A program that could not be run (127) or that a signal or the time
+  # limit ended (128 and above) does not exit with a status of its own,
+  # unless it is one of those that abort as Lean does.
   case $expected in
-    nonzero) if [ "$status" != 0 ]; then expected=$status; fi ;;
+    nonzero)
+      if [ "$status" -ge 1 ] && [ "$status" -le 126 ]; then
+        expected=$status
+      elif [ "$status" = "$aborted" ]; then
+        case $aborting in *" $name "*) expected=$status ;; esac
+      fi ;;
   esac
   if [ "$status" != "$expected" ]; then
     echo "  $name exits with $status instead of $expected;" \
