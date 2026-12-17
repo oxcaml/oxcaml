@@ -417,6 +417,13 @@ let mk_lean_deps f =
     " Print the Lean modules that each .lean file imports, one line per file \
      as ocamldep -modules does, and compile nothing" )
 
+let mk_lean_module f =
+  ( "-lean-module",
+    Arg.Unit f,
+    " With -lean-library, say that the .lean file starts with module (Lean's \
+     module system): Lean then writes four more files beside the .olean file, \
+     which are among the outputs" )
+
 let mk_module_entry_functions_section f =
   if Config.function_sections then
     ( "-module-entry-functions-section",
@@ -1684,6 +1691,7 @@ module type Oxcaml_options = sig
   val lean_make_library : string -> unit
   val lean_modules : string -> unit
   val lean_deps : unit -> unit
+  val lean_module : unit -> unit
   val module_entry_functions_section : unit -> unit
   val dasm_comments : unit -> unit
   val dno_asm_comments : unit -> unit
@@ -1925,6 +1933,7 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_lean_make_library F.lean_make_library;
       mk_lean_modules F.lean_modules;
       mk_lean_deps F.lean_deps;
+      mk_lean_module F.lean_module;
       mk_module_entry_functions_section F.module_entry_functions_section;
       mk_dasm_comments F.dasm_comments;
       mk_dno_asm_comments F.dno_asm_comments;
@@ -2347,6 +2356,7 @@ module Oxcaml_options_impl = struct
           (String.split_on_char ',' modules)
 
   let lean_deps () = Oxcaml_flags.lean_deps := true
+  let lean_module () = Oxcaml_flags.lean_module := true
 
   let reorder_blocks_random seed =
     Oxcaml_flags.reorder_blocks_random := Some seed

@@ -112,12 +112,14 @@ compiler does not yet check one against the Lean code, and would otherwise
 ignore it and replace its `.cmi`. Remove or rename it.
 
 What `ocamlopt -c Foo.lean` writes for the module itself follows from the
-command line alone. With `P` the output prefix (as for an `.ml` file), `D`
+command line, and from whether the file starts with `module`. With `P` the output prefix (as for an `.ml` file), `D`
 the Lean directory, `U` the unit and `A/B` the path of the module `A.B`,
 every successful invocation writes:
 
 - `P.cmi`, `P.cmx` and `P.o`;
-- `D/A/B.olean`, made by Lean;
+- `D/A/B.olean`, made by Lean, and for a file that starts with `module`
+  also `D/A/B.olean.server`, `D/A/B.olean.private`, `D/A/B.ir` and
+  `D/A/B.ir.sig`;
 - `D/U.lcnf`, `D/U.mli`, `D/U.main` and `D/U.deps`, made by the exporter;
 - `D/U.user`, which records the digests of `P.cmx` and `P.o` and how to
   run the module's `main`.
@@ -152,6 +154,7 @@ imported modules first, as for OxCaml files.
 | `-lean-make-library <dir>` | make such a library, and nothing else |
 | `-lean-modules <m1>,<m2>,...` | the modules of the library |
 | `-lean-deps` | print what each `.lean` file imports, and nothing else |
+| `-lean-module` | with `-lean-library`, the file starts with `module` |
 
 With `-lean-root . Render/Vec3.lean` is the module `Render.Vec3`; the
 default root is the directory of the file. With
@@ -210,11 +213,22 @@ ocamlopt -O3 -c -lean-library lean_lib [-I dir]... [-lean-root R] \
 This writes exactly `O/A/B.olean`, `P.lcnf`, `P.mli`, `P.deps`, `P.user`,
 `P.cmi`, `P.cmx` and `P.o`, all eight on every success; anything else goes
 to a temporary directory that is removed. The base name of `P` must be `U`.
+A file that starts with `module` (Lean's module system) makes Lean write
+four more files, `O/A/B.olean.server`, `O/A/B.olean.private`, `O/A/B.ir`
+and `O/A/B.ir.sig`, which a module that imports it needs: compile it with
+`-lean-module`, which says that these are outputs too. The command fails
+if `-lean-module` is missing for such a file, or given for another one.
+
 It reads `Foo.lean`, the library, and, for each module of the user that
-`Foo` imports, directly or not, the same eight files, found in `O` or in
-the directories of `-I`. If `Foo` needs a module that is in neither, the
-command fails and names it. Commands for different modules can run at the
-same time.
+`Foo` imports, directly or not, its outputs, found in `O` or in the
+directories of `-I`. If `Foo` needs a module that is in neither, the
+command fails and names it; if it imports a module that is compiled in
+two of these directories, it fails too, since Lean and OxCaml could take
+different ones. Commands for different modules can run at the same time.
+The rule for `Foo` has to depend on the outputs of each module of the user
+that it imports, directly or not, so that it is run again when one of them
+changes: the compiler checks no more at link time than OxCaml's own
+consistency checks, which `-opaque` switches off.
 
 **Link.**
 
@@ -222,10 +236,14 @@ same time.
 ocamlopt -lean-library lean_lib [-I dir]... Foo.cmx main.cmx -o prog
 ```
 
-This writes `prog` only; the entry point that runs a Lean `main` is compiled
-in a temporary directory. A `.cmx` is a unit made from Lean if `P.user` is
-beside it; that file holds the digests of `P.cmx` and `P.o`, and the link
-fails if they are not those of the files given.
+This writes `prog` only. It reads the objects given, with `P.o` and
+`P.user` beside each `.cmx` made from Lean, and the library. The entry point
+that runs a Lean `main` is compiled, in a temporary directory, as an OxCaml
+client of the last unit given: it reads that unit's `P.cmi` too. A `.cmx`
+is a unit made from Lean if `P.user` is beside it; that file holds the
+digests of `P.cmx` and `P.o`, and the link fails if they are not those of
+the files given, or if `P.user` is missing beside a `.cmx` whose `P.deps`
+or `P.lcnf` is there.
 `ocamlopt -lean-library lean_lib Foo.lean main.ml -o prog` compiles and
 links in one command.
 
@@ -238,8 +256,8 @@ ocamlopt -lean-deps [-lean-root R] Foo.lean Bar.lean ...
 This writes nothing. It prints one line for each file, as
 `ocamldep -modules` does: the file, a colon, and the Lean modules that the
 file imports directly, in order, each once (`Init` among them unless the
-file starts with `prelude`). It reads only the headers of the files, with
-Lean's own parser, so the imports need not be compiled: a build system can
+file starts with `prelude`). It reads the files and parses only their
+headers, with Lean's own parser, so the imports need not be compiled: a build system can
 run it first to find the order in which to compile the modules. The module
 `A.B` is a module of the user if it is the file `R/A/B.lean`; otherwise it
 must be in the library.
@@ -265,7 +283,22 @@ A Dune project could write (with `(using directory-targets 0.1)` in its
   (run %{ocamlopt} -lean-library lean_lib Foo.cmx main.cmx -o prog)))
 ```
 
-A module that imports `Foo` lists Foo's eight files among its `deps`.
+With `-bin-annot`, compiling a module also writes `P.cmti` for its interface,
+as for an OxCaml file.
+
+The library way has two limits. A library is made from modules that Lean
+finds in its own toolchain: `LEAN_PATH` is set to the directories of the
+command (the output directory, those of `-I` and the library), so modules
+of a Lean package elsewhere cannot be put in a library, nor imported. And
+all the modules below one root, such as `Pkg.A` and `Pkg.B`, have to be
+compiled into one output directory: Lean looks for the modules of a root
+in the first directory that has a directory of that name.
+
+A module that imports `Foo` lists Foo's eight files among its `deps`. If
+`Foo.lean` starts with `module`, its rule also has the targets
+`Foo.olean.server`, `Foo.olean.private`, `Foo.ir` and `Foo.ir.sig`, and
+passes `-lean-module`. When the last unit linked is a Lean module with a
+`main` (`Foo.cmx` alone, say), the link also depends on its `.cmi`.
 
 ## What works
 
@@ -324,9 +357,10 @@ borrow annotation avoids, and the comparison has not been made with it.
   of each module in the order in which they are written, so two modules
   neither of which imports the other may be initialised here in the other
   order than under Lean.
-- **Compiling runs initialisers.** Compiling a Lean module runs the
-  `initialize` declarations of the module and of the modules that it
-  imports once, at compile time; Lean's own compiler does not run them.
+- **Compiling runs initialisers twice.** Compiling a Lean module runs the
+  `initialize` declarations of the modules that it imports twice, once when
+  Lean elaborates the module and once when it is exported; Lean runs them
+  once. Those of the module itself are not run, as in Lean.
 - **Lean packages with C code** (`@[extern]` to C written against `lean.h`)
   do not work: Lean objects here are OxCaml values, not Lean's C objects.
 - **Not available**: Lean's elaborator, kernel and interpreter (so no

@@ -647,15 +647,16 @@ check_handwritten_interface() {
   fi
 }
 
-# The Lean library for the checks of -lean-library, made once in WORK_DIR.
+# The Lean library for the checks of -lean-library, made once in
+# WORK_DIR/driver_checks, under a name that only these checks use.
 # It is small, so as to be made quickly (Init is much larger): the Lean
 # modules of the checks start with prelude and import only modules of it.
 make_test_library() {
-  if [ -f ../lean_library/COMPLETE ]; then return 0; fi
-  rm -rf ../lean_library || return 1
-  if ! $ocamlopt -lean $lean -lean-make-library ../lean_library \
+  if [ -f checks_lean_library/COMPLETE ]; then return 0; fi
+  rm -rf checks_lean_library || return 1
+  if ! $ocamlopt -lean $lean -lean-make-library checks_lean_library \
       -lean-modules Init.Data.Repr > make_library.log 2>&1; then
-    echo "  it fails: making the library ../lean_library; see" \
+    echo "  it fails: making the library checks_lean_library; see" \
       "$PWD/make_library.log"
     return 1
   fi
@@ -665,9 +666,9 @@ make_test_library() {
 # that does not exist or is empty.
 check_library_make() {
   make_test_library || return 1
-  if [ ! -f ../lean_library/lean_lib.cmxa ] \
-      || [ ! -f ../lean_library/Init__Prelude.cmx ]; then
-    echo "  the library ../lean_library is not complete"
+  if [ ! -f checks_lean_library/lean_lib.cmxa ] \
+      || [ ! -f checks_lean_library/Init__Prelude.cmx ]; then
+    echo "  the library checks_lean_library is not complete"
     return 1
   fi
   rm -rf notempty || return 1
@@ -689,10 +690,11 @@ files_below() {
 
 # Runs ocamlopt in a directory, as [compile] does in this one.
 compile_in() {
-  local dir=$1
+  local dir=$1 log
   shift
-  if ! (cd "$dir" && $ocamlopt "$@") > compile.log 2>&1; then
-    echo "  it fails: ocamlopt $* in $dir; see $PWD/compile.log"
+  new_log compile.log
+  if ! (cd "$dir" && $ocamlopt "$@") > "$log" 2>&1; then
+    echo "  $check: ocamlopt $* in $dir failed; see $PWD/$log"
     return 1
   fi
 }
@@ -709,7 +711,7 @@ module_files() {
 }
 
 compile_and_link_with_library() {
-  local lflags="-O3 -lean $lean -lean-library ../../lean_library"
+  local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
   local output expected
   compile_in libuse $lflags -lean-root a -c a/Text/Greeting.lean || return 1
   compile_in libuse $lflags -I a -c b/Greet.lean || return 1
@@ -762,9 +764,9 @@ END
 import Greet
 def main : IO Unit := IO.println message
 END
-  chmod -R a-w ../lean_library || return 1
+  chmod -R a-w checks_lean_library || return 1
   compile_and_link_with_library || status=1
-  chmod -R u+w ../lean_library || return 1
+  chmod -R u+w checks_lean_library || return 1
   return $status
 }
 
@@ -773,7 +775,7 @@ END
 # the one compiled, a library that is not complete, a library named as the
 # directory of -lean-dir.
 check_library_errors() {
-  local lflags="-O3 -lean $lean -lean-library ../lean_library"
+  local lflags="-O3 -lean $lean -lean-library checks_lean_library"
   make_test_library || return 1
   rm -rf liberr || return 1
   mkdir liberr || return 1
@@ -782,7 +784,7 @@ import Std.Data.HashMap
 def table : Std.HashMap Nat Nat := ({} : Std.HashMap Nat Nat).insert 1 2
 def size : Nat := table.size
 END
-  fails_with "which is not in the Lean library ../lean_library" \
+  fails_with "which is not in the Lean library checks_lean_library" \
     $ocamlopt $lflags -c liberr/Table.lean || return 1
   printf 'prelude\nimport Init.Data.Repr\ndef changed : Nat := 1\n' \
     > liberr/Changed.lean
@@ -795,16 +797,36 @@ END
     $ocamlopt -O3 -lean $lean -lean-library ../_lean -c liberr/Changed.lean \
     || return 1
   fails_with "is a Lean library made by -lean-make-library" \
-    $ocamlopt -O3 -lean $lean -lean-dir ../lean_library \
+    $ocamlopt -O3 -lean $lean -lean-dir checks_lean_library \
       -c liberr/Changed.lean || return 1
   fails_with "-lean-library cannot be given with -lean-dir" \
-    $ocamlopt $lflags -lean-dir ../_lean -c liberr/Changed.lean
+    $ocamlopt $lflags -lean-dir ../_lean -c liberr/Changed.lean || return 1
+  # An output in the library, which is never changed.
+  fails_with "would be in the Lean library" \
+    $ocamlopt $lflags -o checks_lean_library/Changed.cmx \
+      -c liberr/Changed.lean || return 1
+  # An imported module that Lean compiled but ocamlopt did not, even when
+  # its only use is optimised away.
+  printf 'prelude\nimport Init.Data.Repr\n@[inline] def k : Nat := 42\n' \
+    > liberr/Inline.lean
+  printf 'prelude\nimport Inline\ndef cont : Nat := k\n' > liberr/Cont.lean
+  "$lean" -o liberr/Inline.olean liberr/Inline.lean || return 1
+  fails_with "but not by ocamlopt -c" \
+    $ocamlopt $lflags -I liberr -c liberr/Cont.lean || return 1
+  # A library of another version, at link time too.
+  rm -rf vlib && cp -R checks_lean_library vlib && chmod -R u+w vlib \
+    || return 1
+  echo 'lean another version' >> vlib/VERSION
+  compile_in . $lflags -c liberr/Changed.lean || return 1
+  fails_with "was made by another version" \
+    $ocamlopt -O3 -lean $lean -lean-library vlib $libs liberr/Changed.cmx \
+      -o liberr/changed.exe
 }
 
 # Modules can be compiled against a library at the same time, even when
 # each makes the same directory for its .olean file.
 check_library_parallel() {
-  local lflags="-O3 -lean $lean -lean-library ../../lean_library"
+  local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
   local name pids=() pid failed=0
   make_test_library || return 1
   rm -rf libpar || return 1
@@ -1218,6 +1240,126 @@ check_unit_names() {
     $ocamlopt $flags -c _probe.lean
 }
 
+# Compiling a module does not run its own initialisers, as Lean's own
+# compiler does not; the program does.
+check_export_runs_nothing() {
+  rm -f note.txt || return 1
+  printf '%s\n' 'initialize IO.FS.writeFile "note.txt" "initialised"' \
+    'def main : IO Unit := IO.println "start"' > Initprobe.lean
+  compile -c Initprobe.lean || return 1
+  if [ -e note.txt ]; then
+    echo "  $check: compiling Initprobe.lean ran its initialiser"
+    return 1
+  fi
+  compile $libs Initprobe.cmx -o initprobe.exe || return 1
+  runs initprobe.exe 0 'start\n' || return 1
+  if [ "$(cat note.txt)" != initialised ]; then
+    echo "  $check: initprobe.exe did not run its initialiser"
+    return 1
+  fi
+}
+
+# A file under [module] (Lean's module system) makes Lean write four more
+# files beside the .olean file, which a module that imports it needs: they
+# are kept with the cache, and with -lean-library they are outputs that
+# -lean-module declares.
+check_module_files() {
+  local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
+  local extension
+  printf '%s\n' module prelude 'public import Init.Data.Repr' \
+    'public def square (n : Nat) : Nat := n * n + 1' > Modone.lean
+  printf '%s\n' module prelude 'public import Modone' \
+    'public import Init.Data.Repr' \
+    'public def message : String := Std.Format.pretty (repr [square 3])' \
+    > Modtwo.lean
+  echo 'let () = Lean_types.Program.start (); print_endline Modtwo.message' \
+    > modmain.ml
+  compile -c Modone.lean Modtwo.lean || return 1
+  compile $libs Modone.cmx Modtwo.cmx modmain.ml -o modcache.exe || return 1
+  runs modcache.exe 0 '[10]\n' || return 1
+  make_test_library || return 1
+  rm -rf libmod || return 1
+  mkdir -p libmod/a libmod/b || return 1
+  cp Modone.lean libmod/a/ && cp Modtwo.lean libmod/b/ \
+    && cp modmain.ml libmod/ || return 1
+  fails_with "Give -lean-module" \
+    sh -c "cd libmod && $ocamlopt $lflags -c a/Modone.lean" || return 1
+  compile_in libmod $lflags -lean-module -c a/Modone.lean || return 1
+  compile_in libmod $lflags -lean-module -I a -c b/Modtwo.lean || return 1
+  compile_in libmod $lflags -I b -c modmain.ml || return 1
+  compile_in libmod $lflags $libs a/Modone.cmx b/Modtwo.cmx modmain.cmx \
+    -o ../modlib.exe || return 1
+  if [ "$(files_below libmod/b)" != "$( { module_files Modtwo Modtwo
+      for extension in olean.server olean.private ir ir.sig; do
+        echo "Modtwo.$extension"
+      done; } | sort)" ]; then
+    echo "  $check: compiling a module under module wrote other files than" \
+      "its outputs: see $PWD/libmod/b"
+    return 1
+  fi
+  runs modlib.exe 0 '[10]\n' || return 1
+  printf '%s\n' prelude 'import Init.Data.Repr' 'def plain : Nat := 1' \
+    > libmod/Plain.lean
+  fails_with "the file does not start with module" \
+    sh -c "cd libmod && $ocamlopt $lflags -lean-module -c Plain.lean"
+}
+
+# An interface whose first line only looks like that of a generated one is
+# taken for a hand-written one, and refused.
+check_lookalike_interface() {
+  echo 'def myValue : Bool := true' > Lookalike.lean
+  printf '%s\n' \
+    '(* The Lean module Lookalike is maintained by our project. *)' \
+    'val my_value : bool' > Lookalike.mli
+  cp Lookalike.mli lookalike.expected || return 1
+  fails_with "Lookalike.mli for this Lean module" \
+    $ocamlopt $flags -c Lookalike.lean || return 1
+  if ! cmp -s Lookalike.mli lookalike.expected; then
+    echo "  $check: Lookalike.mli was changed"
+    return 1
+  fi
+  rm Lookalike.mli
+}
+
+# A unit that was made from Lean, but whose record is missing, is not linked
+# as if it were not from Lean (without its libraries and its main).
+check_missing_record() {
+  local lflags="-O3 -lean $lean -lean-library checks_lean_library"
+  echo 'def main : IO Unit := IO.println "recorded"' > Missrec.lean
+  compile -c Missrec.lean || return 1
+  rm ../_lean/Missrec.user || return 1
+  fails_with "Missrec.user, the record of how it was compiled, is missing" \
+    $ocamlopt $flags $libs Missrec.cmx -o missrec.exe || return 1
+  make_test_library || return 1
+  rm -rf libmiss || return 1
+  mkdir libmiss || return 1
+  printf 'prelude\nimport Init.Data.Repr\ndef missing : Nat := 1\n' \
+    > libmiss/Libmiss.lean
+  compile_in . $lflags -c libmiss/Libmiss.lean || return 1
+  rm libmiss/Libmiss.user || return 1
+  fails_with "Libmiss.user, the record of how it was compiled, is missing" \
+    $ocamlopt $lflags $libs libmiss/Libmiss.cmx -o libmiss.exe
+}
+
+# A module that is compiled in two directories of the search path is not
+# imported: Lean and OxCaml could each take another of the two.
+check_library_duplicates() {
+  local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
+  local dir
+  make_test_library || return 1
+  rm -rf libdup || return 1
+  mkdir -p libdup/dupi libdup/dupo || return 1
+  for dir in dupi dupo; do
+    printf 'prelude\nimport Init.Data.Repr\ndef one : Nat := 1\n' \
+      > libdup/$dir/Dupa.lean
+    compile_in libdup $lflags -c $dir/Dupa.lean || return 1
+  done
+  printf 'prelude\nimport Dupa\ndef two : Nat := one + 1\n' \
+    > libdup/dupo/Dupb.lean
+  fails_with "which is compiled in both dupo and dupi" \
+    sh -c "cd libdup && $ocamlopt $lflags -I dupi -c dupo/Dupb.lean"
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
     imported_initialisers scalar_type_names array_element_types \
@@ -1228,7 +1370,8 @@ for check in stale_interface several_inputs archive_order \
     too_many_parameters stubbed_extern descriptors_of_dropped_children \
     nonblocking_standard_input host_sigpipe cache_repairs root_paths \
     unsupported_modes link_lookup macro_initialisers meta_imports \
-    runtime_exports unit_names; do
+    runtime_exports unit_names export_runs_nothing module_files \
+    lookalike_interface missing_record library_duplicates; do
   if "check_$check"; then
     echo "PASS $check"
   else

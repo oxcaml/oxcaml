@@ -60,6 +60,12 @@ val compile :
     [.lcnf], [.mli], [.deps], [.user], [.cmi], [.cmx] and object files go beside
     its output, and nothing else is written but in a temporary directory.
 
+    A file that starts with [module] makes Lean write four more files beside the
+    [.olean] file; with [-lean-library] they are outputs only under
+    [-lean-module], and the compilation fails if that option does not match the
+    file. The record of the unit ([.user]) is in the Lean directory with the
+    cache, beside the [.cmx] with a library.
+
     Errors that can be found before anything is run (options and modes that do
     not apply to Lean files, a hand-written interface, an output that is not
     named after the unit, a file outside [-lean-root]) are reported before
@@ -107,5 +113,8 @@ val link_inputs :
     a record of it ([.user]): it must then be the [.cmx] and object file that
     the record names, or the link fails. If the last one is such a unit and its
     Lean module defines [main], a generated unit that runs it as the program is
-    compiled, in a temporary directory, and added. Nothing is written elsewhere.
-*)
+    compiled, in a temporary directory, as an OxCaml client of that unit: it
+    reads the unit's [.cmi]. Nothing is written elsewhere. A unit whose record
+    is missing but whose module's other files show that it was made from Lean is
+    refused. With [-lean-library], the version of the library is checked as when
+    compiling. *)

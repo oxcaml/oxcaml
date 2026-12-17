@@ -1220,18 +1220,36 @@ def withImports (modNames : List Name) : CoreM (List Name) := do
   return (names.toArray.qsort Name.lt).toList
 
 /-- Exports one module into [out], with [UNIT.deps] beside it, whatever is
-already on disk; every other module that it needs must have been exported,
-which its [UNIT.deps] in [library] or in one of [known] shows. -/
+already on disk. Every other module that it imports at run time or needs must
+have been exported, which its [UNIT.deps] in [library] or in one of [known]
+shows, and in only one of them: Lean and OxCaml could each take another
+copy. The imports are checked as the header names them, since a use that is
+optimised away leaves no trace in what the module needs. -/
 def exportOnly (out library : System.FilePath) (known : List System.FilePath)
     (m : Name) : ExportM Unit := do
   checkUnitName m
   let used ← exportModule m out
-  for d in used do
-    if d.isAnonymous then continue
+  let env ← getEnv
+  let imports :=
+    match env.getModuleIdx? m with
+    | some idx =>
+      ((env.header.moduleData[idx.toNat]?.map (·.imports)).getD #[]).filterMap
+        fun i => if i.isMeta then none else some i.module
+    | none => #[]
+  let mut checked : Std.HashSet Name := {}
+  for d in imports ++ used do
+    if d.isAnonymous || checked.contains d then continue
+    checked := checked.insert d
     let unit := unitName d
-    let found ← (library :: known).anyM fun dir =>
+    let found ← (library :: known).filterM fun dir =>
       (dir / s!"{unit}.deps").pathExists
-    if found then continue
+    match found with
+    | [_] => continue
+    | first :: second :: _ =>
+      throwError "module {m} imports or needs the module {d}, which is \
+        compiled in both {first} and {second} ({unit}.deps is in both): Lean \
+        and OxCaml could each take another of them. Keep only one."
+    | [] =>
     let olean ← try some <$> findOLean d catch _ => pure none
     let isUsers := olean.any fun olean =>
       known.any fun dir => olean.toString.startsWith s!"{dir}/"
