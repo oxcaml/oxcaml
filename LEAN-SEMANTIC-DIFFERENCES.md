@@ -158,10 +158,11 @@ What is not supported at all (the elaborator, C code written against
 - **Stack overflow.** A stack overflow ends the program with Lean's message
   and SIGABRT, as in Lean. On the main domain while another domain is
   starting, it may end it with SIGBUS instead.
-- **Internal panics in a task.** An internal panic on a domain other than
-  the main one flushes the standard channels and exits, without running the
-  functions that an OxCaml host program gave to `at_exit`. Lean's C `exit`
-  runs `atexit` functions on the thread that panics.
+- **Exit from a task.** An internal panic or `IO.Process.exit` on a domain
+  other than the main one flushes standard output and standard error and
+  exits, without running the functions that an OxCaml host program gave to
+  `at_exit`. Lean's C `exit` runs the functions given to `atexit` on the
+  thread that calls it.
 - **File times** from `metadata` lose their nanoseconds below about a
   quarter of a microsecond, since they pass through a float.
 - **Backtraces.** The backtrace that a panic or `dbgStackTrace` prints
