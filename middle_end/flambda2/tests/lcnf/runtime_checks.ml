@@ -168,6 +168,39 @@ let check_bound_variables () =
   check (lift (two_to 63) == var) "lifting by 2^63";
   check (lift ~start:1 (two_to 62) == var) "lifting no variable by 2^62"
 
+(* A number of elements that no array can hold is refused, as Lean refuses
+   it for want of memory: it is not taken for a smaller one, and no block is
+   made whose size it does not fit in. *)
+let check_sizes () =
+  let refused what f =
+    match f () with
+    | () -> fail "%s is not refused" what
+    | exception Failure _ -> ()
+  in
+  let array n =
+    ignore (R.lean_mk_empty_array_with_capacity n : unit R.lean_array)
+  and bytes n = ignore (R.lean_mk_empty_byte_array n : R.byte_array)
+  and floats n = ignore (R.lean_mk_empty_float_array n : R.float_array)
+  and filled n = ignore (R.lean_mk_array n () : unit R.lean_array)
+  and filled_bytes n =
+    ignore (R.lean_byte_array_replicate n (R.untag 1) : R.byte_array)
+  and pushed n = ignore (R.lean_string_pushn "a" (R.untag 98) n : string) in
+  List.iter
+    (fun (what, make) ->
+      make (nat 3);
+      List.iter
+        (fun exponent ->
+          refused
+            (Printf.sprintf "%s of 2^%d elements" what exponent)
+            (fun () -> make (two_to exponent)))
+        [58; 61; 62; 63; 64; 70])
+    [ "an empty array", array;
+      "an empty byte array", bytes;
+      "an empty float array", floats;
+      "an array", filled;
+      "a byte array", filled_bytes;
+      "a string", pushed ]
+
 (* Orders on expressions: [lt] and [quickLt] are strict total orders whose
    equivalence is [==] on expressions. *)
 
@@ -1191,6 +1224,7 @@ let () =
   check_order ();
   check_budgets ();
   check_bound_variables ();
+  check_sizes ();
   check_substrings ();
   check_copy ();
   check_share ();

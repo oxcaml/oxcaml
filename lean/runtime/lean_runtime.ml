@@ -216,9 +216,13 @@ let[@inline] index (n : nat) =
 
 let out_of_memory () = failwith "Lean runtime: out of memory"
 
-(** A [Nat] as a size to allocate. *)
-let[@inline] count (n : nat) =
-  if is_small n then small_nat_to_int n else out_of_memory ()
+(** A [Nat] as a number of elements to allocate, where no block holds more
+    than [limit]: Lean is out of memory for any number that it cannot allocate,
+    and never takes it for a smaller one. *)
+let[@inline] count (n : nat) ~limit =
+  if is_small n && small_nat_to_int n <= limit
+  then small_nat_to_int n
+  else out_of_memory ()
 
 (* The position of the highest bit set of [n], which is not negative, and zero
    for zero. *)
@@ -1280,7 +1284,7 @@ let lean_string_dropright s n =
   String.sub s 0 (skip_chars_back s (String.length s) (index n))
 
 let lean_string_pushn s c n =
-  let n = count n in
+  let n = count n ~limit:(Sys.max_string_length - String.length s) in
   let buf = Buffer.create (String.length s + n) in
   Buffer.add_string buf s;
   for _ = 1 to n do
@@ -1501,10 +1505,10 @@ let lean_array_fswap (a : 'a lean_array) i j : 'a lean_array =
   lean_array_swap a i j
 
 let lean_mk_empty_array_with_capacity (n : nat) : 'a lean_array =
-  Lean_array.create ~capacity:(if is_small n then small_nat_to_int n else 0)
+  Lean_array.create ~capacity:(count n ~limit:Sys.max_array_length)
 
 let lean_mk_array n (v : 'a) : 'a lean_array =
-  Lean_array.make (count n) (Obj.repr v)
+  Lean_array.make (count n ~limit:Sys.max_array_length) (Obj.repr v)
 
 let lean_array_mk (l : 'a list) : 'a lean_array =
   Lean_array.of_list (Obj.magic l : Obj.t list)
@@ -1529,7 +1533,7 @@ let[@inline] byte v = Char.unsafe_chr (tag v)
 let[@inline] byte_size (b : byte_array) = Lean_sarray.size b
 
 let lean_mk_empty_byte_array (n : nat) : byte_array =
-  Byte_array.create ~capacity:(if is_small n then small_nat_to_int n else 0)
+  Byte_array.create ~capacity:(count n ~limit:Sys.max_string_length)
 
 let lean_byte_array_mk (a : int lean_array) =
   Byte_array.of_buffer
@@ -1572,7 +1576,8 @@ let lean_byte_array_set b i v =
 let lean_byte_array_push b v = Byte_array.push b (byte v)
 
 let lean_byte_array_replicate n v =
-  Byte_array.of_buffer (Bytes.make (count n) (byte v))
+  Byte_array.of_buffer
+    (Bytes.make (count n ~limit:Sys.max_string_length) (byte v))
 
 let lean_byte_array_shrink b n =
   let n = index n in
@@ -1667,7 +1672,7 @@ type float_array = Float_array.t
 let[@inline] floats_size (a : float_array) = Lean_sarray.size a
 
 let lean_mk_empty_float_array (n : nat) : float_array =
-  Float_array.create ~capacity:(if is_small n then small_nat_to_int n else 0)
+  Float_array.create ~capacity:(count n ~limit:Sys.max_floatarray_length)
 
 let lean_float_array_mk (a : float lean_array) =
   Float_array.of_buffer
