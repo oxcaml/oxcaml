@@ -32,10 +32,11 @@
    The program prints nothing and exits with 0 if all is well; otherwise it
    reports the first failure and exits with 1.
 
-   To run it, with a compiler that finds the [unix] and [lean_runtime]
-   libraries:
+   To run it, with an installed compiler:
 
-   {v ocamlopt unix.cmxa lean_runtime.cmxa runtime_checks.ml -o checks ./checks
+   {v
+ocamlopt -I +unix -I +lean_runtime unix.cmxa lean_runtime.cmxa \
+  runtime_checks.ml -o checks && ./checks
    v} *)
 
 (* The runtime's functions, with what these checks need to make and read their
@@ -638,8 +639,9 @@ let check_identity () =
   let old = sparse 3000 in
   let young = Array.init 1000 (fun i -> Obj.repr (ref (-i))) in
   let objects = Array.append old young in
-  (* Half are identified before they move, and half after. *)
-  let early = Array.sub objects 0 2000 in
+  (* Half, the young objects among them, are identified before the minor
+     collection moves those, and half after. *)
+  let early = Array.sub objects 2000 2000 in
   let early_addresses = Array.map address early in
   Gc.minor ();
   check_addresses "in a minor collection" early early_addresses;
@@ -1174,11 +1176,12 @@ let check_frequent_compaction () =
   check (compactions () - before >= 50) "the collector compacted too little";
   check (Sys.time () -. start < 20.) "compactions made identities slow"
 
-(* Arrays under pressure from the collector. Every version of an array is kept
-   for a while and compared with what it should hold, as the others are updated,
-   with a small minor heap and collections of every kind in between: the arrays
-   store into their buffers without the write barrier where they can show that
-   it is not needed, and a mistake there shows as an element that is lost or
+(* Arrays under pressure from the collector. 48 versions of an array are kept
+   and updated, with a small minor heap and collections of every kind in
+   between; at about every fourth update one of them, at random, is compared
+   with what it should hold, and all of them are at the end. The arrays store
+   into their buffers without the write barrier where they can show that it is
+   not needed, and a mistake there shows as an element that is lost or
    wrong. *)
 
 type 'a versioned =
@@ -1206,19 +1209,22 @@ let check_versions name (v : _ versioned) ~seed ~size ~steps =
   let first = Array.init size (fun i -> i mod 250) in
   let versions = Array.make count (v.make first, first) in
   let newest = ref 0 in
-  let verify i =
+  let verify ~step i =
     let a, expected = versions.(i) in
     check
       (v.size a = Array.length expected)
-      "%s: the size of a version (seed %d)" name seed;
+      "%s (seed %d, size %d), version %d after step %d: size %d; expected %d"
+      name seed size i step (v.size a) (Array.length expected);
     Array.iteri
       (fun j x ->
         check
           (v.get a j = x)
-          "%s: element %d of a version (seed %d)" name j seed)
+          "%s (seed %d, size %d), version %d after step %d: element %d is %d; \
+           expected %d"
+          name seed size i step j (v.get a j) x)
       expected
   in
-  for _ = 1 to steps do
+  for step = 1 to steps do
     (* Usually the version made last, which is updated in place. *)
     let from =
       if Random.State.int state 5 = 0
@@ -1229,7 +1235,9 @@ let check_versions name (v : _ versioned) ~seed ~size ~steps =
     (* The updates go by the size of the copy. *)
     check
       (v.size a = Array.length expected)
-      "%s: the size of a version to update (seed %d)" name seed;
+      "%s (seed %d, size %d), version %d to update at step %d: size %d; \
+       expected %d"
+      name seed size from step (v.size a) (Array.length expected);
     let update = v.updates.(Random.State.int state (Array.length v.updates)) in
     let next = update state a expected in
     let into = Random.State.int state count in
@@ -1238,10 +1246,11 @@ let check_versions name (v : _ versioned) ~seed ~size ~steps =
     collect state;
     if Random.State.int state 300 = 0
     then v.share (fst versions.(Random.State.int state count));
-    if Random.State.int state 4 = 0 then verify (Random.State.int state count)
+    if Random.State.int state 4 = 0
+    then verify ~step (Random.State.int state count)
   done;
   for i = 0 to count - 1 do
-    verify i
+    verify ~step:steps i
   done
 
 (* What an array of values holds for a number: the number itself, a block made
