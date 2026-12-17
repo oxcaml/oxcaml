@@ -61,7 +61,9 @@ val push : t -> Obj.t -> t
 val pop : t -> t
 
 (** The block of the elements, which may be longer than the array. Only for
-    [Lean_copy], which fills the buffer of an array that it has just made. *)
+    [Lean_copy], which fills the buffer of an array that it has just made, and
+    which may put a block there only where there is one: where all are
+    immediate values, the collector may not be looking into the buffer. *)
 val buffer : t -> Obj.t
 
 (** Marks the array, which only the calling domain can reach, as shared. Only

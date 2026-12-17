@@ -47,23 +47,41 @@
     has elements, and 16 more: an array keeps alive at most that many elements
     besides its own.
 
+    An array whose buffer has only ever held immediate values, as that of an
+    array of small numbers does, is known as such. Its log, and the copy of its
+    buffer that a new log comes with, are blocks that the collector neither
+    fills when they are made nor looks into, and the copy is made as one of so
+    many words is; nothing is kept alive by either.
+
     An array that several domains can reach is marked as shared by [Lean_share],
     which is what makes it safe to use from them: from then on nothing can
     update its buffer or its log in place, so nothing of it is written after it
     is marked. An array that is not marked belongs to one domain. *)
 
 type log =
-  { buffer : Obj.t;
-        (** The elements, in a block that may be longer than the arrays. The
-            fields from [size] on hold immediate values. *)
+  { mutable buffer : Obj.t;
+        (** The elements, in a block that may be longer than the arrays. Either
+            it is a block of values, and the fields that are not elements of
+            any array of the log hold immediate values; or, if [scalars], it may
+            be a block that the collector does not look into, and these are not
+            initialised. Replaced only by [make_general]. *)
     mutable size : int;
         (** The size of the array that may update the buffer, or -1 if none may.
             With [length] unchanged it only grows. *)
     mutable length : int;  (** How many updates have been recorded. *)
-    mutable entries : Obj.t
+    mutable capacity : int;
+        (** How many may be recorded before [entries] has to be replaced or the
+            log given up: no more than [entries] has room for, nor than the
+            limit for the size of the array. *)
+    mutable entries : Obj.t;
         (** For the update numbered [n], the index it wrote at in field [2 * n]
-            and the element that was there in the next. Each field is written
-            once, having held 0 until then. *)
+            and the element that was there in the next. A block of values, of
+            which each field is written once, having held 0 until then; or, if
+            [scalars], one that the collector does not look into, whose fields
+            are not initialised. *)
+    mutable scalars : bool
+        (** Whether every field of the buffer has held immediate values only
+            since the buffer was made. It does not become true again. *)
   }
 
 type t =
@@ -102,10 +120,11 @@ let[@inline] field block index = value (Array.unsafe_get (slots block) index)
 let[@inline] set_field block index value =
   Array.unsafe_set (slots block) index (slot value)
 
-(** Stores without the write barrier, which is sound only when the field holds
-    an immediate value and is given one: the barrier does nothing then, as it
-    only acts on an old value that is a block (which it may have to mark) and on
-    a new one that is a young block (which it has to remember). *)
+(** Stores without the write barrier, which is sound only when the word holds
+    an immediate value, or is in a block that the collector does not look into,
+    and is given an immediate value: the barrier does nothing then, as it only
+    acts on an old value that is a block (which it may have to mark) and on a
+    new one that is a young block (which it has to remember). *)
 let[@inline] set_immediate (block : Obj.t) index (value : Obj.t) =
   Array.unsafe_set (Obj.obj block : int array) index (Obj.obj value : int)
 
@@ -121,16 +140,41 @@ let[@inline] initialise block index value =
 
 let new_block size = if size = 0 then no_elements () else Obj.new_block 0 size
 
-let[@inline] new_log buffer ~size ~entries =
-  { buffer; size; length = 0; entries }
+(** A block for immediate values only, that the collector does not look into.
+    Its fields are not initialised. *)
+let new_unscanned size =
+  if size = 0 then no_elements () else Obj.new_block Obj.abstract_tag size
+
+(** Copies the first [words] fields of [source], all of them immediate values,
+    to [target], which either is a block that the collector does not look into
+    or holds immediate values in these fields. As for [set_immediate] there is
+    nothing for the write barrier to do, so they are copied as bytes are; and
+    should the collector read a field that is half written, what it reads has
+    the lowest byte of one immediate value or of the other, and so is one. *)
+let[@inline] copy_immediates ~source ~target ~words =
+  Bytes.unsafe_blit
+    (Obj.obj source : bytes)
+    0
+    (Obj.obj target : bytes)
+    0
+    (words * (Sys.word_size / 8))
+
+let[@inline] new_log buffer ~size ~scalars =
+  { buffer;
+    size;
+    length = 0;
+    capacity = 0;
+    entries = no_elements ();
+    scalars
+  }
 
 let[@inline] first log ~size =
   { mark = Lean_mark.array_local; log; position = 0; size }
 
-let[@inline] root buffer ~size =
-  first (new_log buffer ~size ~entries:(no_elements ())) ~size
+let[@inline] root buffer ~size ~scalars =
+  first (new_log buffer ~size ~scalars) ~size
 
-let create ~capacity = root (new_block capacity) ~size:0
+let create ~capacity = root (new_block capacity) ~size:0 ~scalars:true
 
 let[@inline] size t = t.size
 
@@ -145,36 +189,48 @@ let[@inline] may_update t = is_current t && t.size = t.log.size
 (** How many entries a log of an array of this size may have. *)
 let[@inline] limit ~size = size + 16
 
-(** A new buffer of the given capacity that holds the elements of [t]. *)
+(** A new buffer of the given capacity, which is at least the size of [t], that
+    holds the elements of [t]. *)
 let contents t ~capacity =
   let log = t.log in
   let size = t.size in
   let buffer = log.buffer in
-  let copy =
-    if capacity = Obj.size buffer && may_update t
-    then
-      (* The fields from [size] on hold immediate values, which need not be
-         cleared. *)
-      Obj.repr (Array.sub (slots buffer) 0 capacity)
-    else if capacity = size
-    then Obj.repr (Array.sub (slots buffer) 0 size)
-    else
-      let copy = new_block capacity in
-      Array.blit (slots buffer) 0 (slots copy) 0 size;
-      copy
-  in
   let entries = log.entries in
-  for n = log.length - 1 downto t.position do
-    let index : int = Obj.obj (field entries (2 * n)) in
-    if index < size then set_field copy index (field entries ((2 * n) + 1))
-  done;
-  copy
+  if log.scalars
+  then (
+    let copy = new_unscanned capacity in
+    copy_immediates ~source:buffer ~target:copy ~words:size;
+    for n = log.length - 1 downto t.position do
+      let index : int = Obj.obj (field entries (2 * n)) in
+      if index < size
+      then set_immediate copy index (field entries ((2 * n) + 1))
+    done;
+    copy)
+  else
+    let copy =
+      if capacity = Obj.size buffer && may_update t
+      then
+        (* The fields from [size] on hold immediate values, which need not be
+           cleared. *)
+        Obj.repr (Array.sub (slots buffer) 0 capacity)
+      else if capacity = size
+      then Obj.repr (Array.sub (slots buffer) 0 size)
+      else
+        let copy = new_block capacity in
+        Array.blit (slots buffer) 0 (slots copy) 0 size;
+        copy
+    in
+    for n = log.length - 1 downto t.position do
+      let index : int = Obj.obj (field entries (2 * n)) in
+      if index < size then set_field copy index (field entries ((2 * n) + 1))
+    done;
+    copy
 
 (** Gives [t], whose elements the buffer no longer holds, a buffer and a log of
     its own. *)
 let[@inline never] detach t =
   let log =
-    new_log (contents t ~capacity:t.size) ~size:t.size ~entries:(no_elements ())
+    new_log (contents t ~capacity:t.size) ~size:t.size ~scalars:t.log.scalars
   in
   t.log <- log;
   t.position <- 0
@@ -198,39 +254,66 @@ let share t =
       log.size <- -1;
       if Obj.size log.entries > 0
       then (
-        t.log <- new_log log.buffer ~size:(-1) ~entries:(no_elements ());
+        t.log <- new_log log.buffer ~size:(-1) ~scalars:log.scalars;
         t.position <- 0))
     else (
       t.log
         <- new_log
              (contents t ~capacity:t.size)
-             ~size:(-1) ~entries:(no_elements ());
+             ~size:(-1) ~scalars:log.scalars;
       t.position <- 0);
     t.mark <- Lean_mark.array_shared)
 
 (** [index] must be less than the size. *)
 let[@inline] get t index = field (buffer t) index
 
-(** Makes room in the log for [count] more entries, which it may have. *)
+(** Applies the limit to the log of an array that has become smaller. *)
+let[@inline] restrict log ~size =
+  if log.capacity > limit ~size then log.capacity <- limit ~size
+
+(** Makes room in the log of an array of the given size for [count] more
+    entries, unless that is more than it may have. *)
 let[@inline never] extend log ~size ~count =
   let length = log.length in
-  let entries =
-    new_block (2 * min (limit ~size) (max 8 (2 * (length + count))))
-  in
-  Array.blit (slots log.entries) 0 (slots entries) 0 (2 * length);
-  log.entries <- entries
+  let limit = limit ~size in
+  length + count <= limit
+  &&
+  let capacity = Int.min limit (Int.max 8 (2 * (length + count))) in
+  (if log.scalars
+   then (
+     let entries = new_unscanned (2 * capacity) in
+     copy_immediates ~source:log.entries ~target:entries ~words:(2 * length);
+     log.entries <- entries)
+   else
+     let entries = new_block (2 * capacity) in
+     Array.blit (slots log.entries) 0 (slots entries) 0 (2 * length);
+     log.entries <- entries);
+  log.capacity <- capacity;
+  true
+
+(** Makes the log of an array of the given size, which may update the buffer,
+    one that may record any value, and the buffer one that may hold any. The
+    fields of the buffer from the size on are not copied: none of them is an
+    element of an array of the log, unless that array was made before a [pop],
+    which stored 0 there. *)
+let[@inline never] make_general log ~size =
+  let entries = new_block (2 * log.capacity) in
+  copy_immediates ~source:log.entries ~target:entries ~words:(2 * log.length);
+  log.entries <- entries;
+  let buffer = log.buffer in
+  if Obj.tag buffer <> 0
+  then (
+    let copy = new_block (Obj.size buffer) in
+    copy_immediates ~source:buffer ~target:copy ~words:size;
+    log.buffer <- copy);
+  log.scalars <- false
 
 (** Whether an update of [t] that records [count] entries may happen in its
-    buffer; the log has room for them then. The array may have become smaller
-    since the log was made, so the limit is that of its size now. *)
+    buffer; the log has room for them then. *)
 let[@inline] in_place t ~count =
   let log = t.log in
-  let length = t.position + count in
   may_update t
-  && length <= limit ~size:t.size
-  &&
-  (if 2 * length > Obj.size log.entries then extend log ~size:t.size ~count;
-   true)
+  && (t.position + count <= log.capacity || extend log ~size:t.size ~count)
 
 (** A new log for an update of [t] that cannot happen in its buffer: the array
     is not the one that may update it, or the log or the buffer is full. The
@@ -238,25 +321,36 @@ let[@inline] in_place t ~count =
 let[@inline never] renew t ~capacity =
   let log = t.log in
   let size = t.size in
+  let scalars = log.scalars in
   if capacity > size
-  then
-    new_log
-      (contents t ~capacity:((2 * capacity) + 4))
-      ~size ~entries:(no_elements ())
+  then new_log (contents t ~capacity:((2 * capacity) + 4)) ~size ~scalars
   else if may_update t
-  then
+  then (
     (* The log is full, so the next one is likely to fill too. *)
-    new_log
-      (contents t ~capacity:(Obj.size log.buffer))
-      ~size
-      ~entries:(new_block (2 * limit ~size))
-  else new_log (contents t ~capacity:size) ~size ~entries:(no_elements ())
+    let renewed =
+      new_log (contents t ~capacity:(Obj.size log.buffer)) ~size ~scalars
+    in
+    let capacity = limit ~size in
+    renewed.entries
+      <- (if scalars
+          then new_unscanned (2 * capacity)
+          else new_block (2 * capacity));
+    renewed.capacity <- capacity;
+    renewed)
+  else new_log (contents t ~capacity:size) ~size ~scalars
 
-(** Records that the update numbered [n] wrote at [index], where [old] was. *)
+(** Records that the update numbered [n] wrote at [index], where [old] was. If
+    the entries are a byte sequence then [old] is an immediate value, and is
+    stored as one. *)
 let[@inline] record log n index old =
   let entries = log.entries in
   set_immediate entries (2 * n) (Obj.repr index);
   initialise entries ((2 * n) + 1) old
+
+(** To be called before [value] is stored in the buffer, and before what the
+    store replaces is recorded. *)
+let[@inline] admit log value =
+  if Obj.is_block value && log.scalars then make_general log ~size:log.size
 
 (** [index] must be less than the size. *)
 let set t index value =
@@ -264,6 +358,7 @@ let set t index value =
   then (
     let log = t.log in
     let position = t.position in
+    admit log value;
     let buffer = log.buffer in
     let old = field buffer index in
     record log position index old;
@@ -276,7 +371,9 @@ let set t index value =
     })
   else
     let log = renew t ~capacity:t.size in
-    set_field log.buffer index value;
+    admit log value;
+    let buffer = log.buffer in
+    store buffer index ~old:(field buffer index) value;
     first log ~size:t.size
 
 (** [i] and [j] must be less than the size. *)
@@ -303,8 +400,8 @@ let swap t i j =
     let log = renew t ~capacity:t.size in
     let buffer = log.buffer in
     let x = field buffer i and y = field buffer j in
-    set_field buffer i y;
-    set_field buffer j x;
+    store buffer i ~old:x y;
+    store buffer j ~old:y x;
     first log ~size:t.size
 
 (* The earlier versions of the array do not have the field that [push] writes,
@@ -315,6 +412,7 @@ let push t value =
   let size = t.size in
   if may_update t && size < Obj.size log.buffer
   then (
+    admit log value;
     initialise log.buffer size value;
     log.size <- size + 1;
     { mark = Lean_mark.array_local;
@@ -324,6 +422,7 @@ let push t value =
     })
   else
     let log = renew t ~capacity:(size + 1) in
+    admit log value;
     initialise log.buffer size value;
     log.size <- size + 1;
     first log ~size:(size + 1)
@@ -331,7 +430,8 @@ let push t value =
 (** The array must not be empty. *)
 let pop t =
   let last = t.size - 1 in
-  if in_place t ~count:1
+  (* The limit is that of the size that the array is to have. *)
+  if t.position < limit ~size:last && in_place t ~count:1
   then (
     let log = t.log in
     let position = t.position in
@@ -341,30 +441,41 @@ let pop t =
     store buffer last ~old (unused ());
     log.size <- last;
     log.length <- position + 1;
+    restrict log ~size:last;
     { mark = Lean_mark.array_local; log; position = position + 1; size = last })
   else
     let log = renew t ~capacity:t.size in
-    set_field log.buffer last (unused ());
+    let buffer = log.buffer in
+    store buffer last ~old:(field buffer last) (unused ());
     log.size <- last;
+    restrict log ~size:last;
     first log ~size:last
 
 let make size value =
   let buffer = new_block size in
   if size > 0 then Array.fill (slots buffer) 0 size (slot value);
-  root buffer ~size
+  root buffer ~size ~scalars:(Obj.is_int value)
 
 let init size f =
   let buffer = new_block size in
+  let scalars = ref true in
   for i = 0 to size - 1 do
-    initialise buffer i (f i)
+    let value = f i in
+    if not (Obj.is_int value) then scalars := false;
+    initialise buffer i value
   done;
-  root buffer ~size
+  root buffer ~size ~scalars:!scalars
 
 let of_list list =
   let size = List.length list in
   let buffer = new_block size in
-  List.iteri (fun i value -> initialise buffer i value) list;
-  root buffer ~size
+  let scalars = ref true in
+  List.iteri
+    (fun i value ->
+      if not (Obj.is_int value) then scalars := false;
+      initialise buffer i value)
+    list;
+  root buffer ~size ~scalars:!scalars
 
 let to_list t =
   let buffer = buffer t in
