@@ -211,12 +211,47 @@ module Make (L : Leaf) = struct
         ~root:(with_leaf t.root t.shift (index lsr L.bits) leaf)
         ~tail:t.tail
 
-  (** [index] must be less than the size. *)
-  let set (t : t) index value =
+  (** A copy of the leaf that holds the element at [index], with [value]
+      there. *)
+  let[@inline] updated_leaf (t : t) index value =
     let leaf = leaf_at t index in
     let copy = L.sub leaf 0 (L.length leaf) in
     L.unsafe_set copy (index land mask) value;
-    replace_leaf t index copy
+    copy
+
+  (** [index] must be less than the size. *)
+  let set (t : t) index value =
+    replace_leaf t index (updated_leaf t index value)
+
+  (** [with_leaf] for two leaves, of different numbers: the nodes above both
+      are copied once. *)
+  let rec with_two_leaves node shift number leaf number' leaf' =
+    let slot = (number lsr shift) land 31 in
+    let slot' = (number' lsr shift) land 31 in
+    let copy = Array.copy node in
+    if shift = 0
+    then (
+      Array.unsafe_set copy slot (of_leaf leaf);
+      Array.unsafe_set copy slot' (of_leaf leaf'))
+    else if slot = slot'
+    then
+      Array.unsafe_set copy slot
+        (of_children
+           (with_two_leaves
+              (children (Array.unsafe_get node slot))
+              (shift - 5) number leaf number' leaf'))
+    else (
+      Array.unsafe_set copy slot
+        (of_children
+           (with_leaf
+              (children (Array.unsafe_get node slot))
+              (shift - 5) number leaf));
+      Array.unsafe_set copy slot'
+        (of_children
+           (with_leaf
+              (children (Array.unsafe_get node slot'))
+              (shift - 5) number' leaf')));
+    copy
 
   (** [i] and [j] must be less than the size. *)
   let swap (t : t) i j =
@@ -227,12 +262,19 @@ module Make (L : Leaf) = struct
       if i lsr L.bits = j lsr L.bits
       then (
         (* Both are in one leaf. *)
-        let leaf = leaf_at t i in
-        let copy = L.sub leaf 0 (L.length leaf) in
-        L.unsafe_set copy (i land mask) y;
-        L.unsafe_set copy (j land mask) x;
-        replace_leaf t i copy)
-      else set (set t i y) j x
+        let leaf = updated_leaf t i y in
+        L.unsafe_set leaf (j land mask) x;
+        replace_leaf t i leaf)
+      else if Int.max i j >= tail_offset t.size
+      then
+        (* One is in the tail, which has nothing above it to copy. *)
+        set (set t i y) j x
+      else
+        vector ~size:t.size ~shift:t.shift
+          ~root:
+            (with_two_leaves t.root t.shift (i lsr L.bits)
+               (updated_leaf t i y) (j lsr L.bits) (updated_leaf t j x))
+          ~tail:t.tail
 
   (** A node whose children are [shift / 5] levels above the leaves, with one
       leaf. *)
