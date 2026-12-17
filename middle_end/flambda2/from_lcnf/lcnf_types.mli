@@ -55,9 +55,6 @@ val is_passed_to_extern : Lcnf.ty -> bool
 val extern_params_and_args :
   Lcnf.binder list -> 'a list -> Lcnf.binder list * 'a list
 
-(** Whether a function takes and returns only boxed values. *)
-val is_boxed_only : Lcnf.decl -> bool
-
 (** Whether a runtime function can be used as a closure by Lean code, which
     passes every parameter of the Lean declaration. *)
 val is_closure_compatible : Lcnf.decl -> bool

@@ -200,6 +200,10 @@ val display_name : string -> string
 
 val ty_is_scalar : ty -> bool
 
+(** Whether a declaration takes and returns only boxed values: no parameter or
+    result is a scalar, and no parameter is [Void]. *)
+val is_boxed_only : decl -> bool
+
 (** A parameter that is not in a file, for a declaration that the translation
     makes up. *)
 val synthetic_param : hint:string -> ty -> binder

@@ -187,7 +187,7 @@ let closed_term ~constructors ~decls ~globals (c : L.code) =
     | Some ({ params = _ :: _; body; _ } as decl) -> (
       match body with
       | Code _ -> true
-      | Import _ -> Lcnf_types.is_boxed_only decl
+      | Import _ -> L.is_boxed_only decl
       | Once _ | Init _ | Extern _ | Extern_unsupported _ -> false)
     | Some { params = []; _ } | None -> false
   in

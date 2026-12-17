@@ -376,7 +376,7 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
         (* OxCaml code calls functions with boxed arguments only. Lean makes a
            boxed version of every function that takes or returns anything
            else. *)
-        Lcnf_types.is_boxed_only decl
+        L.is_boxed_only decl
       then Simple.symbol closure_symbol
       else
         match closure (decl.name ^ "._boxed") with

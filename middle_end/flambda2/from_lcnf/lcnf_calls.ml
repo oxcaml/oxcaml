@@ -250,7 +250,7 @@ let partial_application t env name args =
   match G.find_global t name with
   | Some (Function { closure_symbol; _ }) ->
     apply (Closure (closure_reference env name closure_symbol))
-  | Some (Imported { decl; closure_symbol }) when Ty.is_boxed_only decl ->
+  | Some (Imported { decl; closure_symbol }) when L.is_boxed_only decl ->
     apply (Closure (Simple.symbol closure_symbol))
   | Some (Runtime { decl; field }) when Ty.is_closure_compatible decl ->
     apply (Runtime_field field)
@@ -321,6 +321,26 @@ let bind_call t env name (call : call) ~(body : Simple.t -> RE.t) =
     ~handler:(body (Simple.var var))
     ~body:(create_apply t env call ~continuation:cont)
 
+let bind_literal t env name (lit : L.lit) ~body =
+  match B.literal t lit, lit with
+  | Some simple, _ -> body simple
+  | None, Nat digits ->
+    bind_call t env name
+      (runtime_helper_call "oxcaml_cstr_to_nat"
+         [Simple.symbol (G.string_symbol t digits)])
+      ~body
+  | None, Bytes contents ->
+    (* A new array each time, made from a string with the same bytes. *)
+    bind_call t env name
+      (runtime_helper_call "lean_string_to_utf8"
+         [Simple.symbol (G.string_symbol t contents)])
+      ~body
+  | None, (Str _ | U8 _ | U16 _ | U32 _ | U64 _ | Usize_lit _ | F64 _ | F32 _)
+    ->
+    Misc.fatal_errorf
+      "Lcnf_calls: Lcnf_build.literal gives a constant for every literal of \
+       this type"
+
 (** Binds the value, boxed, of a closed term that is computed when first used:
     what its place in the unit's array holds, unless that is still the block
     that stands for a term not computed, in which case [force] computes it.
@@ -366,9 +386,11 @@ let bind_forced t env name ~index (force : call) ~(body : Simple.t -> RE.t) =
          ~handler:(create_apply t env force ~continuation:forced)
          ~body:lookup)
 
-(* The function of the runtime called here does not return, but is called as one
-   that does, so that nothing is deduced from the call; in particular the
-   definitions that follow it at toplevel stay. *)
+(* [Invalid] would not do here: it says that the code is never reached, and
+   Simplify removes the branches leading to it. The function of the runtime
+   called instead does not return, but is called as one that does, so that
+   nothing is deduced from the call; in particular the definitions that follow
+   it at toplevel stay. *)
 let fail_then t env message ~(after : RE.t) =
   bind_call t env "failed"
     (runtime_helper_call "oxcaml_missing_extern"
@@ -380,10 +402,7 @@ let fail t (env : E.t) message =
     ~after:(B.apply_cont env.return_continuation [B.zero_of_ty t env.return_ty])
 
 let record_unsupported t (env : E.t) reason =
-  G.record_unsupported t
-    (match env.decl with
-    | None -> reason
-    | Some decl -> "in " ^ L.display_name decl.name ^ ": " ^ reason);
+  G.record_unsupported t (site env ^ ": " ^ reason);
   Printf.sprintf "Unsupported LCNF code %s: %s" (site env) reason
 
 let unsupported t env fmt =

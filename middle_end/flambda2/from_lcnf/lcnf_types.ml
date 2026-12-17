@@ -74,15 +74,8 @@ let non_void_args (params : L.binder list) args =
   |> List.filter_map (fun ((param : L.binder), arg) ->
       if is_void param.ty then None else Some arg)
 
-let is_boxed_only (decl : L.decl) =
-  (not (L.ty_is_scalar decl.result))
-  && List.for_all
-       (fun (param : L.binder) ->
-         not (L.ty_is_scalar param.ty || is_void param.ty))
-       decl.params
-
 let is_closure_compatible (decl : L.decl) =
-  is_boxed_only decl
+  L.is_boxed_only decl
   && List.for_all
        (fun (param : L.binder) -> is_passed_to_extern param.ty)
        decl.params

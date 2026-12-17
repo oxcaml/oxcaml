@@ -88,6 +88,16 @@ val bind_forced :
     returns values. *)
 val runtime_helper_call : string -> Simple.t list -> call
 
+(** Binds a literal, in a variable of the given name if the runtime makes it (a
+    natural number too large for an immediate, a byte array). *)
+val bind_literal :
+  Lcnf_globals.t ->
+  Lcnf_env.t ->
+  string ->
+  Lcnf.lit ->
+  body:(Simple.t -> RE.t) ->
+  RE.t
+
 val bind_callee :
   Lcnf_globals.t -> Lcnf_env.t -> callee -> body:(Simple.t -> RE.t) -> RE.t
 
@@ -104,10 +114,7 @@ val bind_call :
   body:(Simple.t -> RE.t) ->
   RE.t
 
-(** {1 Failing at run time}
-
-    [Invalid] would not do for these: it says that the code is never reached,
-    and Simplify removes the branches leading to it. *)
+(** {1 Failing at run time} *)
 
 (** Where the code being translated comes from, as messages say it: its
     declaration and the location of that in the Lean source. *)

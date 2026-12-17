@@ -234,23 +234,7 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
       | Some prim -> B.bind_prim t env binder.hint prim ~body:define)
   in
   match value with
-  | Lit lit -> (
-    match B.literal t lit, lit with
-    | Some simple, _ -> define simple
-    | None, Nat digits ->
-      Calls.bind_call t env binder.hint
-        (Calls.runtime_helper_call "oxcaml_cstr_to_nat"
-           [Simple.symbol (G.string_symbol t digits)])
-        ~body:define
-    | None, Bytes contents ->
-      (* A new array each time, made from a string with the same bytes. *)
-      Calls.bind_call t env binder.hint
-        (Calls.runtime_helper_call "lean_string_to_utf8"
-           [Simple.symbol (G.string_symbol t contents)])
-        ~body:define
-    | None, (Str _ | U8 _ | U16 _ | U32 _ | U64 _ | Usize_lit _ | F64 _ | F32 _)
-      ->
-      unsupported t env "literal")
+  | Lit lit -> Calls.bind_literal t env binder.hint lit ~body:define
   | Erased_value -> define (G.erased t)
   | Mk (name, args) -> (
     match G.find_ctor t name with

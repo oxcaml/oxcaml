@@ -907,6 +907,16 @@ let inline_attribute sexp =
       "default, inline, noinline, macro_inline, inline_if_reduce or \
        always_inline"
 
+(** Runs [f], naming the declaration in its errors. *)
+let in_declaration_at name f =
+  try f ()
+  with Error_at (start, stop, msg) ->
+    raise
+      (Error_at
+         ( start,
+           stop,
+           Printf.sprintf "In declaration %s: %s" (display_name name) msg ))
+
 (** A declaration whose body has not been read yet. *)
 type decl_header =
   { header : decl;
@@ -915,6 +925,8 @@ type decl_header =
   }
 
 let decl_header sexp name root params result loc inline body =
+  let name = string ~what:"declaration name" name in
+  in_declaration_at name @@ fun () ->
   let is_root =
     match root.form with
     | Atom "root" -> true
@@ -922,7 +934,7 @@ let decl_header sexp name root params result loc inline body =
     | Atom _ | String _ | List _ -> expected root "root or dep"
   in
   { header =
-      { name = string ~what:"declaration name" name;
+      { name;
         is_root;
         params = List.map param params;
         result = ty result;
@@ -1105,18 +1117,11 @@ let read_items ~file ~module_name ~line_of items =
             ssets = Hashtbl.create 16
           }
         in
-        try
-          List.iter
-            (fun (param : binder) -> bind st decl_sexp param.var)
-            header.params;
-          { header with body = body st header body_sexp }
-        with Error_at (start, stop, msg) ->
-          raise
-            (Error_at
-               ( start,
-                 stop,
-                 Printf.sprintf "In declaration %s: %s"
-                   (display_name header.name) msg )))
+        in_declaration_at header.name (fun () ->
+            List.iter
+              (fun (param : binder) -> bind st decl_sexp param.var)
+              header.params;
+            { header with body = body st header body_sexp }))
       headers
   in
   let init_order =
