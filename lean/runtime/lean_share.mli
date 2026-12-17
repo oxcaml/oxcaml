@@ -54,10 +54,11 @@ val local : Obj.t -> t
     domain can reach it. *)
 val persist : 'a -> 'a
 
-(** How blocks are laid out, for [Lean_copy] and [Lean_expr]. *)
+(** How blocks are laid out, for [Lean_copy]. *)
 
-(** How many of the fields of the block, whose tag is below [Obj.no_scan_tag],
-    hold values. *)
+(** The length of the scanned prefix of a constructor block: all its fields,
+    unless it is mixed. Not for a closure, whose first fields hold code (see
+    [start_of_environment]). *)
 val scannable_fields : Obj.t -> int
 
 (** The first field of the environment of a closure. *)

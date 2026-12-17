@@ -161,8 +161,7 @@ let start_of_environment closure =
 let enclosing_closure infix =
   Obj.add_offset infix (Int32.of_int (-(Obj.size infix * (Sys.word_size / 8))))
 
-(** How many of the fields of [block], whose tag is below [Obj.no_scan_tag],
-    hold values. *)
+(** The length of the scanned prefix of [block], a constructor block. *)
 let scannable_fields block =
   match Obj.Uniform_or_mixed.(repr (of_block block)) with
   | Uniform -> Obj.size block
