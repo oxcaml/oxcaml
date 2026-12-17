@@ -130,11 +130,22 @@ def shared (n : Nat) : Expr := Id.run do
     e := mkApp2 (.const `h []) e e
   return e
 
-def sharing : List String :=
-  let e := shared 200
-  let e' := shared 200
+unsafe def sameObjectImpl (a b : Expr) : BaseIO Bool :=
+  pure (ptrAddrUnsafe a == ptrAddrUnsafe b)
+
+@[implemented_by sameObjectImpl]
+opaque sameObject (a b : Expr) : BaseIO Bool
+
+def sharing : IO (List String) := do
+  -- The sizes come from references, so that the two terms are made
+  -- separately and share nothing.
+  let size₁ ← IO.mkRef 200
+  let size₂ ← IO.mkRef 200
+  let e := shared (← size₁.get)
+  let e' := shared (← size₂.get)
   let i := e.instantiate1 y
-  [ toString (e == e'), toString (Expr.equal e e'), toString i.hash,
+  return [ toString (!(← sameObject e e')),
+    toString (e == e'), toString (Expr.equal e e'), toString i.hash,
     toString (i == e), toString (i.abstract #[y] == e),
     toString (e.hasLooseBVar 0), toString (e.hasLooseBVar 1),
     toString ((e.liftLooseBVars 0 1).looseBVarRange), toString (Expr.lt e e'),
@@ -153,5 +164,10 @@ def identities : List String :=
     s!"{same e (e.instantiate #[])} {same e (e.instantiateRange 0 0 #[])} \
       {same e (e.instantiateRev #[])} {same e (e.instantiateRevRange 0 0 #[])}"
 
-def results : List String :=
-  descriptions ++ tables ++ substitutions ++ levelTable ++ sharing ++ identities
+def main : IO Unit := do
+  for line in descriptions ++ tables ++ substitutions ++ levelTable do
+    IO.println line
+  for line in ← sharing do
+    IO.println line
+  for line in identities do
+    IO.println line
