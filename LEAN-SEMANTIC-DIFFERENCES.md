@@ -12,13 +12,19 @@ What is not supported at all (the elaborator, C code written against
 ## No reference counts
 
 - **Handles.** A file handle is closed when it is collected, not at its
-  last use. Writes are flushed at once.
+  last use. Writes are flushed at once. Where an unclosed handle would
+  block the program, the runtime collects and tries again: when a file lock
+  is held by another handle of the program, and when the system has no file
+  descriptor left.
 - **Dropped tasks.** A task that nothing refers to still runs. Lean
   discards it if it is queued and asks it to cancel if it is running.
 - **Dropped promises.** A promise that is dropped unresolved resolves to
-  `none` once a collection finds it unreachable and a domain next waits;
-  in Lean, at the drop. For a dedicated task waiting on one, the collection
-  is only triggered once the main domain sleeps or the program ends.
+  `none` once a collection finds it unreachable; in Lean, at the drop. A
+  domain that waits for a task, or an idle worker while tasks wait,
+  collects after 10 ms of waiting and then after twice as long each time,
+  up to a second, and the end of the program collects until it finds no
+  more. So a task that waits for a dropped promise goes on within about
+  that time, or when the program ends.
 - **A child's standard input.** A dropped pipe to a child is closed when
   some domain next waits for a child or reads from one, so the child sees
   end of input then, not at the drop.
@@ -63,7 +69,9 @@ What is not supported at all (the elaborator, C code written against
   one. It shares equal strings whatever their capacities; Lean only shares
   those of the same capacity. A value with one field that holds an
   unfinished task is kept as it is and not looked into, as a promise is,
-  which looks the same here.
+  which looks the same here. Two equal structures with a `Float32` field
+  may be left as distinct objects, because the unused half of the field's
+  word can differ.
 - **Budgeted equality on `Expr`.** `eqvBudgeted` and `equalBudgeted` cache
   subterms by depth where Lean uses the reference count, so they can
   return `undef` where Lean gives a verdict, or the reverse.
@@ -98,6 +106,16 @@ What is not supported at all (the elaborator, C code written against
   Lean computes it when its module is initialised. A closed call to
   another function of the same mutual block is computed once; Lean
   computes it at each use.
+- **Code marked `meta`.** Under `module`, code marked `meta` is still part
+  of the program: a module that a `meta` declaration uses through `meta
+  import` is linked and initialised when the program starts, and a named
+  `meta initialize` runs then. Lean runs both only while compiling. When
+  the main module is not under `module`, Lean also initialises, when the
+  program starts, the modules that the imported modules bring in only
+  through `meta import`, and runs their anonymous `meta initialize`
+  actions; a program compiled here does neither.
+- **Unreachable code.** Unsafe code that reaches code that Lean's compiler
+  marked unreachable has undefined behaviour here; Lean panics.
 - **Object layout.** Block tags number the constructors that have fields
   only, as OxCaml's do, and scalar fields are laid out as OxCaml lays them
   out. Only foreign code can tell.
@@ -123,6 +141,9 @@ What is not supported at all (the elaborator, C code written against
   a synchronous task waits; Lean panics.
 - **`LEAN_NUM_THREADS=0`** runs each task where it is started; waiting for
   something unresolved is then an error.
+- **`IO.Promise.new` before the task manager runs** (in an `initialize`
+  declaration), or with `LEAN_NUM_THREADS=0`, makes a promise that can be
+  resolved; Lean stops with an internal panic.
 
 ## Input, output and the system
 
@@ -130,6 +151,17 @@ What is not supported at all (the elaborator, C code written against
   is collected when the program next starts a child or waits for one, and
   kept; until then the child stays a zombie. Lean's event loop collects it
   when the child exits.
+- **Running out of memory.** An allocation whose size the Lean runtime
+  checks first fails as in Lean. One that OxCaml's own runtime cannot make
+  ends the program with `Fatal error: Out of memory` and SIGABRT; Lean
+  prints `INTERNAL PANIC: out of memory` and exits with status 1.
+- **Stack overflow.** A stack overflow ends the program with Lean's message
+  and SIGABRT, as in Lean. On the main domain while another domain is
+  starting, it may end it with SIGBUS instead.
+- **Internal panics in a task.** An internal panic on a domain other than
+  the main one flushes the standard channels and exits, without running the
+  functions that an OxCaml host program gave to `at_exit`. Lean's C `exit`
+  runs `atexit` functions on the thread that panics.
 - **File times** from `metadata` lose their nanoseconds below about a
   quarter of a microsecond, since they pass through a float.
 - **Backtraces.** The backtrace that a panic or `dbgStackTrace` prints
@@ -150,6 +182,11 @@ What is not supported at all (the elaborator, C code written against
 - Mutable OxCaml data captured by an OxCaml closure is copied as it is.
 - A value with one field that holds an unfinished task is refused with the
   message for promises, which look the same here.
+- A cycle from a task or a thunk back to itself through constructors is
+  kept. Where the cycle also goes through a second task or thunk, such as
+  one made by `Task.pure` or `Thunk.pure`, the copy of that second one
+  points to the original, not to the copy. The copy is equal to the
+  original; only which objects are physically the same differs.
 
 ## Where Lean's runtime is wrong and this one is not
 
