@@ -1,0 +1,12 @@
+Tree.sum = 17
+Tree.toList = [1; 3; 5; 8]
+depth = 3
+sum of an OxCaml-built tree = 42
+addAll = [11; 12; 13]
+useTwice 5 = 20
+adder 4 38 = 42
+twice succ 0 = 2
+answer = 42
+greeting = hello from Lean
+twiceIO 40 = 42
+P.f = 3.5

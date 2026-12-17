@@ -26,8 +26,8 @@
 # FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 # DEALINGS IN THE SOFTWARE.
 
-# Compiles Demo.lean with OxCaml, links it with an OxCaml client and runs
-# the result.
+# Compiles Demo.lean with OxCaml, links it with an OxCaml client, runs the
+# result and compares what it prints with main.expected.
 #
 # Usage: run.sh [WORK_DIR]
 #
@@ -35,7 +35,9 @@
 # -I +lean_runtime), LEAN (default: lean) and LEAN_TEST_LIBS (default:
 # none).
 #
-# The generated interface of the Lean module is left in WORK_DIR/_lean.
+# The program is made in WORK_DIR/demo. What is compiled from Lean's
+# libraries is kept in WORK_DIR/_lean, as ../run.sh does, and the generated
+# interface of the Lean module is left there.
 
 set -eu -o pipefail
 
@@ -45,8 +47,14 @@ ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
 lean=${LEAN:-lean}
 libs=${LEAN_TEST_LIBS:-}
 
-mkdir -p "$work"
-cp "$here/Demo.lean" "$here/main.ml" "$work"
-cd "$work"
-$ocamlopt -O3 -lean "$lean" -o demo.exe $libs Demo.lean main.ml
-./demo.exe
+mkdir -p "$work/demo"
+cp "$here/Demo.lean" "$here/main.ml" "$work/demo"
+cd "$work/demo"
+$ocamlopt -O3 -lean "$lean" -lean-dir ../_lean -I ../_lean -o demo.exe \
+  $libs Demo.lean main.ml
+./demo.exe > demo.out
+if ! diff "$here/main.expected" demo.out; then
+  echo "FAIL demo: it prints something else than main.expected" >&2
+  exit 1
+fi
+echo "PASS demo"

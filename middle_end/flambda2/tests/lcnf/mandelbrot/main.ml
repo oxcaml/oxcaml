@@ -108,7 +108,9 @@ let render name file ~width ~height compute =
   if Bytes.length rgb <> 3 * width * height
   then failwith "Mandel: wrong number of bytes";
   write_png file ~width ~height rgb;
-  Printf.printf "%s: computed in %.2fs, %s written\n%!" name seconds file
+  Printf.printf "%s: computed in %.2fs, %s written\n%!" name seconds file;
+  (* For run.sh, which compares it with what Lean computes. *)
+  Printf.printf "%s: Adler-32 of the pixels %d\n%!" name (adler32 rgb)
 
 (* Usage: mandel.exe [DIRECTORY [WIDTH HEIGHT [SAMPLES [BANDS]]]] *)
 let () =
