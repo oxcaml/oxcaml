@@ -1543,8 +1543,15 @@ let lean_array_swap (a : 'a lean_array) i j : 'a lean_array =
   then Lean_array.swap a i j
   else a
 
+(* [Array.swap], which takes proofs that the indices are in bounds: unchecked
+   in Lean. *)
 let lean_array_fswap (a : 'a lean_array) i j : 'a lean_array =
-  lean_array_swap a i j
+  let i = index i and j = index j and n = Lean_array.size a in
+  if i >= n
+  then out_of_bounds i ~size:n
+  else if j >= n
+  then out_of_bounds j ~size:n
+  else Lean_array.swap a i j
 
 let lean_mk_empty_array_with_capacity (n : nat) : 'a lean_array =
   Lean_array.create

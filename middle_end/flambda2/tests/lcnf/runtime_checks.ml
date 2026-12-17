@@ -2001,20 +2001,40 @@ let check_large_conversion_errors () =
        min_int max_int)
 
 (* An unchecked access out of bounds, which Lean never makes, stops the program
-   and says which index and size. The child is run with [unchecked]. *)
-let unchecked_out_of_bounds () =
-  ignore (R.lean_array_fget (R.lean_array_mk [1; 2; 3]) (R.nat_of_int 7) : int)
+   and says which index and size. The child is run with [unchecked] and the
+   name of the access. Each is of an array of three elements, at the index
+   given. *)
+let unchecked_out_of_bounds : (string * int * (unit -> unit)) list =
+  let array () = R.lean_array_mk [1; 2; 3] in
+  let nat = R.nat_of_int in
+  [ ("fget", 7, fun () -> ignore (R.lean_array_fget (array ()) (nat 7) : int));
+    ( "fswap, at its first index",
+      5,
+      fun () ->
+        ignore
+          (R.lean_array_fswap (array ()) (nat 5) (nat 1) : int R.lean_array) );
+    ( "fswap, at its second index",
+      4,
+      fun () ->
+        ignore
+          (R.lean_array_fswap (array ()) (nat 1) (nat 4) : int R.lean_array) )
+  ]
 
 let check_unchecked_out_of_bounds () =
-  let status, text = run_again ["unchecked"] in
-  let wanted =
-    "INTERNAL PANIC: out of bounds in an unchecked array access: index 7 \
-     outside [0,3)\n"
-  in
-  check
-    (status = WSIGNALED Sys.sigabrt && String.equal text wanted)
-    "an unchecked access out of bounds %s and prints %S, not SIGABRT and %S"
-    (describe_status status) text wanted
+  List.iter
+    (fun (access, index, _) ->
+      let status, text = run_again ["unchecked"; access] in
+      let wanted =
+        Printf.sprintf
+          "INTERNAL PANIC: out of bounds in an unchecked array access: index \
+           %d outside [0,3)\n"
+          index
+      in
+      check
+        (status = WSIGNALED Sys.sigabrt && String.equal text wanted)
+        "%s out of bounds %s and prints %S, not SIGABRT and %S" access
+        (describe_status status) text wanted)
+    unchecked_out_of_bounds
 
 (* The error of [get] in [Lean_types] for an index out of bounds gives the index
    and the length. *)
@@ -2198,5 +2218,9 @@ let () =
   | [_; "priority"; priority] -> spawn_with_priority (int_of_string priority)
   | [_; "failing-hook"] -> spawn_after_failing_hook ()
 
-  | [_; "unchecked"] -> unchecked_out_of_bounds ()
+  | [_; "unchecked"; access] ->
+    let _, _, run =
+      List.find (fun (name, _, _) -> name = access) unchecked_out_of_bounds
+    in
+    run ()
   | _ -> check_all ()
