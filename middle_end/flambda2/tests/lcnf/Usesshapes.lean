@@ -51,5 +51,6 @@ def results : List String :=
   shapes.map describe ++
     [ toString (total shapes), toString (doubled.apply 1.5), doubled.label,
       toString ((shapes.map Shape.area).map (· + 1)), toString registered,
-      toString registrySizeSeen ] ++
+      toString registrySizeSeen, toString (Fixed._closed_1 1),
+      toString Fixed._closed_2 ] ++
     summary

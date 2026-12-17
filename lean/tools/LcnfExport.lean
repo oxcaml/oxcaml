@@ -653,9 +653,21 @@ def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none)
     ({← params d.params}) {tyStr d.type} {← declLoc d.name} \
     {inlineAttrStr d.inlineAttr?}\n{body})\n"
 
+/-- Whether a name is one that Lean's [explicitBoxing] pass gives to a
+declaration it makes to hold a constant scalar in a box. A program may give
+such a name to a declaration of its own: see [lower]. -/
+def isBoxedConstantName (n : Name) : Bool :=
+  match n.eraseMacroScopes with
+  | .str _ s => s.startsWith "_boxed_const_"
+  | _ => false
+
 /-- Lowers one mono declaration; may yield auxiliary declarations too. Also
-returns the names of the closed terms that Lean's [extractClosed] pass moved
-out of the declaration, which are among the declarations returned.
+returns the names of those among the declarations returned that are constants
+without effects, only computed if they are used: the closed terms that Lean's
+[extractClosed] pass moved out of the declaration, and the constant scalars
+that its [explicitBoxing] pass put in boxes. They are known by the pass that
+made them and not by their names, which a declaration of the program can
+have too.
 
 The closed terms of [d] are named [d._once._closed_N]: Lean stored its own
 closed terms with the code of the mono phase, as [d._closed_N], and what is
@@ -686,7 +698,7 @@ def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
       let result ← collect types {} c
       if let (some v, true) := (result, d.params.isEmpty) then
         modify fun s => { s with knownConsts := s.knownConsts.insert d.name v }
-  let act : CompilerM (Array (Decl .impure)) := do
+  let act : CompilerM (Array (Decl .impure) × NameSet) := do
     let ds ← withPhase .mono (toImpure.run (closed.push d))
     -- Callers decide whether to use the [_boxed] version of a declaration from
     -- its stored signature, which records borrowed parameters; make the
@@ -701,14 +713,26 @@ def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
           pure { d with params }
         else pure d
       | none => pure d
-    withPhase .impure (explicitBoxing.run ds)
-  let ds ← act.run (phase := .mono)
-  return (ds, closed.foldl (fun names d => names.insert d.name) {})
+    let boxed ← withPhase .impure (explicitBoxing.run ds)
+    let given := ds.foldl (fun names d => names.insert d.name) ({} : NameSet)
+    let once := boxed.foldl (init := ({} : NameSet)) fun names d =>
+      if isBoxedConstantName d.name && !given.contains d.name then
+        names.insert d.name
+      else names
+    return (boxed, once)
+  let (ds, once) ← act.run (phase := .mono)
+  return (ds, closed.foldl (fun names d => names.insert d.name) once)
 
-/-- The declaration that a [_boxed] version is of, or the declaration. -/
-def baseName (n : Name) : Name :=
+/-- Whether the program declares the name. What the compiler derives from a
+declaration, such as its boxed version or its closed terms, has code but is
+no constant of the environment. -/
+def isDeclared (env : Environment) (n : Name) : Bool := env.contains n
+
+/-- The declaration that a [_boxed] version is of, or the declaration. A
+declaration that the program itself names [f._boxed] is no boxed version. -/
+def baseName (env : Environment) (n : Name) : Name :=
   match n with
-  | .str p "_boxed" => p
+  | .str p "_boxed" => if isDeclared env n then n else p
   | _ => n
 
 /-- The unit that provides a declaration, when it is not compiled with the
@@ -721,14 +745,14 @@ def importedFrom? (current : ModuleIdx) (n : Name) : CoreM (Option String) := do
   -- A function of the runtime is called directly from every unit. A constant
   -- that an [initialize] action computes also has no code, but belongs to its
   -- module.
-  let base := baseName n
+  let base := baseName env n
   if let some d ← getMonoDecl? base then
     if d.value matches .extern .. && (← initFn? base).isNone then return none
   return some (unitName modName)
 
 /-- A reference to a declaration compiled in another unit. -/
 def importDecl (n : Name) (unit : String) : M (Option String) := do
-  let base := baseName n
+  let base := baseName (← getEnv) n
   let boxed := base != n
   let some sig ← getImpureSignature? base | return none
   -- As Lean does for boxed versions: scalars become objects.
@@ -751,23 +775,16 @@ moved out of a declaration when the module was compiled, into a constant
 computed when it is first used. Lean stores these with the code of the mono
 phase, but the code stored for the declaration they come from is from before
 that pass, so nothing refers to them: they are not exported, and [lower] runs
-the pass again.
+the pass again. A declaration of the program with such a name is none.
 
 The compiler adds the suffix of a declaration it derives from a hygienic one,
 such as the action of an [initialize], before the macro scopes of the name. -/
-def isClosedTerm (n : Name) : Bool :=
-  match n.eraseMacroScopes with
-  | .str _ s =>
-    s.startsWith "_closed_" && (s.drop 8).all Char.isDigit && s.length > 8
-  | _ => false
-
-/-- Whether a declaration is one that Lean's [explicitBoxing] pass made to hold
-a constant scalar in a box: like a closed term, it has no effects and is only
-computed if it is used. -/
-def isBoxedConstant (n : Name) : Bool :=
-  match n.eraseMacroScopes with
-  | .str _ s => s.startsWith "_boxed_const_"
-  | _ => false
+def isClosedTerm (env : Environment) (n : Name) : Bool :=
+  !isDeclared env n
+    && match n.eraseMacroScopes with
+      | .str _ s =>
+        s.startsWith "_closed_" && (s.drop 8).all Char.isDigit && s.length > 8
+      | _ => false
 
 /-- Exports one module. Returns the modules that its unit depends on: first
 those to be initialised before it (see [initImports]), in that order, then the
@@ -794,7 +811,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
   -- refer to any of them.
   let own := (monoExt.getModuleIREntries env modIdx
       ++ monoExt.getModuleEntries env modIdx).map
-    (·.name) |>.filter (!isClosedTerm ·)
+    (·.name) |>.filter (!isClosedTerm env ·)
   let mut vals := #[]
   let mut entry : Option String := none
   let mut todo := own.reverse ++ actions.reverse ++ roots.reverse.map (·.decl)
@@ -815,12 +832,12 @@ def exportModule (modName : Name) (out : System.FilePath) :
       | some s => h.putStr s
       | none => h.putStrLn s!"(missing {qname n})"
       continue
-    let n := baseName n
+    let n := baseName env n
     if done.contains n then continue
     done := done.insert n
     match ← getMonoDecl? n with
     | some d =>
-      let ((ds, closed), state) ← (lower d).run { inductives, knownConsts }
+      let ((ds, once), state) ← (lower d).run { inductives, knownConsts }
       let mut state := state
       for d' in ds do
         let mut target := none
@@ -830,8 +847,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
           target ← exportTarget? modIdx closure d'
         let root := types.get? d'.name
         let (s, state') ←
-          (decl root.isSome d' target
-            (closed.contains d'.name || isBoxedConstant d'.name)).run state
+          (decl root.isSome d' target (once.contains d'.name)).run state
         state := state'
         done := done.insert d'.name
         h.putStr s

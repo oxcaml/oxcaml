@@ -71,6 +71,26 @@ def describe' : Shape.Kind → String
   | .round => "round"
   | .«flat.square» side => s!"flat square of side {side}"
 
+/-! Declarations named as the compiler names what it derives from a
+declaration: the boxed version of a function and a scalar put in a box.
+[Derived] and [Derived.scalar] are not declared. -/
+
+@[noinline]
+def Derived._boxed (n : Nat) : Nat := n + 30
+
+@[noinline]
+def Derived._boxed_const_1 (n : Nat) : Nat := n + 40
+
+@[noinline]
+def Derived.scalar._boxed (x : UInt64) : UInt64 := x + 50
+
+def Derived._boxed_const_2 : UInt64 := 60
+
+/-- A scalar that the compiler puts in a box, and the one declared above. -/
+@[noinline]
+def Derived.boxes (x : UInt64) : Option UInt64 :=
+  if x == 0 then some 123456789012 else some Derived._boxed_const_2
+
 def results : List String :=
   [toString Dotted.x, toString «Dotted.x», toString Dotted.«x.y».z,
    toString Dotted.x.«y.z», toString Dotted.«x.y.z»,
@@ -78,4 +98,8 @@ def results : List String :=
    toString (Digits.«7» 1), toString («Digits.7» 1),
    toString (Twice.«f.g» (· + 1) 5), toString (Twice.f.g (· + 1) 5),
    describe .«round.flat», describe .square, describe' .round,
-   describe' (.«flat.square» 3)]
+   describe' (.«flat.square» 3),
+   toString (Derived._boxed 1), toString (Derived._boxed_const_1 1),
+   toString ((List.range 2).map Derived._boxed),
+   toString ([5].map Derived.scalar._boxed),
+   toString (Derived.boxes 0), toString (Derived.boxes 1)]

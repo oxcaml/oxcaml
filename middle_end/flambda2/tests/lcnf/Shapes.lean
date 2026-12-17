@@ -56,4 +56,12 @@ def registrySize : IO Nat := return (← registry.get).length
 def summary : List String :=
   [toString (total [.circle 2, .rect 3 4]), unitScale.label]
 
+/-! Named as the compiler names the closed terms it moves out of a
+declaration, and not used in this module; [Fixed] is not declared. -/
+
+@[noinline]
+def Fixed._closed_1 (n : Nat) : Nat := n + 1000
+
+def Fixed._closed_2 : Nat := 2000
+
 end Geo
