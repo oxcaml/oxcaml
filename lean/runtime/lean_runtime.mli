@@ -51,7 +51,8 @@
     uses [Lean_types] and the interfaces that the exporter generates.
 
     The signature is the one that the compiler infers for the implementation
-    ([ocamlopt -i]), less what is not such a function. *)
+    ([ocamlopt -i]), less what is not such a function, and with every array
+    written as a ['a lean_array] of what it holds. *)
 
 type nat = Obj.t
 
@@ -450,7 +451,10 @@ external box_float32 : float32_u -> float32 = "%box_float32"
 
 external unbox_float32 : float32 -> float32_u = "%unbox_float32"
 
-(** A Lean [Array]: a [Lean_array.t]. *)
+(** A Lean [Array] of elements of the given type: a [Lean_array.t], which
+    does not say what it holds. Every array in this interface has this type,
+    so that what is read from an array has the type of what was stored
+    there. *)
 type 'a lean_array
 
 val lean_panic_fn : 'a -> string -> 'a
@@ -1178,11 +1182,11 @@ val lean_array_size : 'a lean_array -> nativeint_u
 
 val lean_array_fget : 'a lean_array -> nat -> 'a
 
-val lean_array_fget_borrowed : Lean_array.t -> nat -> 'a
+val lean_array_fget_borrowed : 'a lean_array -> nat -> 'a
 
 val lean_array_uget : 'a lean_array -> nativeint_u -> 'a
 
-val lean_array_uget_borrowed : Lean_array.t -> nativeint_u -> 'a
+val lean_array_uget_borrowed : 'a lean_array -> nativeint_u -> 'a
 
 val lean_array_get : 'a -> 'a lean_array -> nat -> 'a
 
@@ -1200,7 +1204,7 @@ val lean_array_pop : 'a lean_array -> 'a lean_array
 
 val lean_array_swap : 'a lean_array -> nat -> nat -> 'a lean_array
 
-val lean_array_fswap : Lean_array.t -> nat -> nat -> Lean_array.t
+val lean_array_fswap : 'a lean_array -> nat -> nat -> 'a lean_array
 
 val lean_mk_empty_array_with_capacity : nat -> 'a lean_array
 
@@ -1219,9 +1223,9 @@ type byte_array = Lean_sarray.Byte_array.t
 
 val lean_mk_empty_byte_array : nat -> byte_array
 
-val lean_byte_array_mk : Lean_array.t -> byte_array
+val lean_byte_array_mk : int lean_array -> byte_array
 
-val lean_byte_array_data : byte_array -> Lean_array.t
+val lean_byte_array_data : byte_array -> int lean_array
 
 val lean_byte_array_size : byte_array -> nat
 
@@ -1281,9 +1285,9 @@ type float_array = Lean_sarray.Float_array.t
 
 val lean_mk_empty_float_array : nat -> float_array
 
-val lean_float_array_mk : Lean_array.t -> float_array
+val lean_float_array_mk : float lean_array -> float_array
 
-val lean_float_array_data : float_array -> Lean_array.t
+val lean_float_array_data : float_array -> float lean_array
 
 val lean_float_array_size : float_array -> nat
 
@@ -1340,23 +1344,26 @@ val lean_expr_lower_loose_bvars :
 val lean_expr_instantiate1 :
   Lean_expr.expr -> Lean_expr.expr -> Lean_expr.expr
 
-val lean_expr_instantiate : Lean_expr.expr -> Lean_array.t -> Lean_expr.expr
+val lean_expr_instantiate :
+  Lean_expr.expr -> Lean_expr.expr lean_array -> Lean_expr.expr
 
 val lean_expr_instantiate_rev :
-  Lean_expr.expr -> Lean_array.t -> Lean_expr.expr
+  Lean_expr.expr -> Lean_expr.expr lean_array -> Lean_expr.expr
 
 val lean_expr_instantiate_range :
   Lean_expr.expr ->
-  Lean_nat.nat -> Lean_nat.nat -> Lean_array.t -> Lean_expr.expr
+  Lean_nat.nat -> Lean_nat.nat -> Lean_expr.expr lean_array -> Lean_expr.expr
 
 val lean_expr_instantiate_rev_range :
   Lean_expr.expr ->
-  Lean_nat.nat -> Lean_nat.nat -> Lean_array.t -> Lean_expr.expr
+  Lean_nat.nat -> Lean_nat.nat -> Lean_expr.expr lean_array -> Lean_expr.expr
 
-val lean_expr_abstract : Lean_expr.expr -> Lean_array.t -> Lean_expr.expr
+val lean_expr_abstract :
+  Lean_expr.expr -> Lean_expr.expr lean_array -> Lean_expr.expr
 
 val lean_expr_abstract_range :
-  Lean_expr.expr -> Lean_nat.nat -> Lean_array.t -> Lean_expr.expr
+  Lean_expr.expr ->
+  Lean_nat.nat -> Lean_expr.expr lean_array -> Lean_expr.expr
 
 val lean_expr_eqv : Lean_expr.expr -> Lean_expr.expr -> int#
 
@@ -1514,7 +1521,7 @@ val powf : float32_u -> float32_u -> float32_u
 
 val fmaf : float32_u -> float32_u -> float32_u -> float32_u
 
-val lean_io_read_dir : string -> (Lean_array.t, io_error) result
+val lean_io_read_dir : string -> (string * string) lean_array io
 
 (** Lean's [IO.Process.SpawnArgs]. *)
 type spawn_args

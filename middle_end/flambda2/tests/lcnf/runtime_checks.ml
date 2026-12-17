@@ -541,14 +541,11 @@ let check_copy () =
   check
     (bytes != bytes' && to_bool (R.lean_sarray_dec_eq bytes bytes'))
     "a byte array";
-  let floats =
-    R.lean_float_array_mk (Lean_array.of_list [Obj.repr 1.5; Obj.repr 2.5])
-  in
+  let floats = R.lean_float_array_mk (R.lean_array_mk [1.5; 2.5]) in
   let floats' = copy_exn "a float array" floats in
   check
     (floats != floats'
-    && List.map Obj.obj (Lean_array.to_list (R.lean_float_array_data floats'))
-       = [1.5; 2.5])
+    && R.lean_array_to_list (R.lean_float_array_data floats') = [1.5; 2.5])
     "a float array";
   (* Closures: the environment is copied, the code is shared. *)
   let captured = Sys.opaque_identity (String.concat "" ["en"; "v"]) in
@@ -707,9 +704,7 @@ let check_share () =
   let longer = R.lean_byte_array_push (bytes "b") (R.untag (Char.code 'y')) in
   let a, b = share (longer, bytes "by") in
   check (a == b) "byte arrays of different capacities";
-  let floats l =
-    R.lean_float_array_mk (Lean_array.of_list (List.map Obj.repr l))
-  in
+  let floats l = R.lean_float_array_mk (R.lean_array_mk l) in
   let a, b, c = share (floats [1.5; 0.], floats [1.5; 0.], floats [1.5; -0.]) in
   check (a == b && a != c) "float arrays";
   (* What is kept: closures, thunks, tasks, references, external objects. *)

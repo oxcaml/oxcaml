@@ -1451,12 +1451,14 @@ let[@inline] array_get (a : 'a lean_array) i : 'a =
 
 let[@inline] lean_array_fget (a : 'a lean_array) i : 'a = array_get a (index i)
 
-let[@inline] lean_array_fget_borrowed a i = lean_array_fget a i
+let[@inline] lean_array_fget_borrowed (a : 'a lean_array) i : 'a =
+  lean_array_fget a i
 
 let[@inline] lean_array_uget (a : 'a lean_array) i : 'a =
   array_get a (usize_to_int i)
 
-let[@inline] lean_array_uget_borrowed a i = lean_array_uget a i
+let[@inline] lean_array_uget_borrowed (a : 'a lean_array) i : 'a =
+  lean_array_uget a i
 
 let[@inline] lean_array_get (default : 'a) (a : 'a lean_array) i : 'a =
   let i = index i in
@@ -1495,7 +1497,8 @@ let lean_array_swap (a : 'a lean_array) i j : 'a lean_array =
   then Lean_array.swap a i j
   else a
 
-let lean_array_fswap a i j = lean_array_swap a i j
+let lean_array_fswap (a : 'a lean_array) i j : 'a lean_array =
+  lean_array_swap a i j
 
 let lean_mk_empty_array_with_capacity (n : nat) : 'a lean_array =
   Lean_array.create ~capacity:(if is_small n then small_nat_to_int n else 0)
@@ -1996,7 +1999,7 @@ let[@inline] fmaf x y z = c_fmaf x y z
 
 (* Input and output that needs arrays: see [lean_io.ml]. *)
 
-let lean_io_read_dir path =
+let lean_io_read_dir path : (string * string) lean_array io =
   Result.map lean_array_mk (read_dir_entries path)
 
 (* Lean's [IO.Process.SpawnArgs]. *)
