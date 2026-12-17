@@ -51,3 +51,16 @@ def main : IO Unit := do
   IO.println s!"{both.get}"
   IO.println
     s!"{← IO.wait both} {← IO.waitAny [chained, doubled.map fun _ => 0]}"
+  -- Tasks that run where the promise is resolved, in the order in which
+  -- Lean runs them: the one made last comes first.
+  let r : IO.Promise Nat ← IO.Promise.new
+  let order ← IO.mkRef ""
+  let first ← BaseIO.mapTask (sync := true) (t := r.result?) fun _ =>
+    order.modify (· ++ "1")
+  let second ← BaseIO.mapTask (sync := true) (t := r.result?) fun _ =>
+    order.modify (· ++ "2")
+  let third ← BaseIO.mapTask (sync := true) (t := r.result?) fun _ =>
+    order.modify (· ++ "3")
+  r.resolve 0
+  IO.println s!"order: {← order.get} {← IO.hasFinished first} {
+    ← IO.hasFinished second} {← IO.hasFinished third}"

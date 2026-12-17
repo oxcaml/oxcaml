@@ -100,7 +100,9 @@ and state =
   | Pending of
       { stage : stage;
         dependents : item list
-            (** What to start when this task finishes, last first. *)
+            (** What to start when this task finishes, the last one added
+                first: the order in which they are started, as in Lean, which
+                tasks that run where this one finishes can show. *)
       }
 
 (** Something for the pool to run. *)
@@ -794,7 +796,7 @@ and finish (cell : cell) (final : state) =
             then Atomic.Loc.set [%atomic.loc dependent.canceled] true
           | Resume _ -> ());
           start item)
-        (List.rev dependents))
+        dependents)
     else finish cell final
 
 (* Waiting for tasks *)
