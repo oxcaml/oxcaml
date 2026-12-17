@@ -199,6 +199,21 @@ module Program = struct
     then Gc.set { (Gc.get ()) with minor_heap_size = minor_heap_words };
     start_in_host ()
 
+  (* [Printexc] runs the functions given to [at_exit], [Lean_task.finalize]
+     among them, before it reports an uncaught exception, and [finalize] waits
+     for the tasks: a [main] that fails does not wait for them in Lean. A stack
+     overflow is an asynchronous exception, which only [Sys.with_async_exns]
+     catches. *)
+  let run main =
+    match Sys.with_async_exns main with
+    | () -> ()
+    | exception Stack_overflow -> Lean_nat.stack_overflow ()
+    | exception Out_of_memory -> Lean_nat.internal_panic "out of memory"
+    | exception exn ->
+      let backtrace = Printexc.get_raw_backtrace () in
+      Lean_nat.exit_without_waiting ();
+      Printexc.raise_with_backtrace exn backtrace
+
   let arguments () =
     match Stdlib.Array.to_list Sys.argv with
     | [] -> []

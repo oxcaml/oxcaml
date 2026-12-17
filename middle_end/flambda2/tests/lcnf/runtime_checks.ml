@@ -184,11 +184,18 @@ let in_place place f =
   | "main" -> f ()
   | "main, beside a task" ->
     Lean_task.init ();
+    let running = Atomic.make false in
     let rec forever () =
+      Atomic.set running true;
       Unix.sleepf 0.01;
       forever ()
     in
     ignore (Lean_task.spawn forever ~priority:9 : unit Lean_task.t);
+    (* The domain of the task has started: a domain that starts stops the
+       world, which a stack about to overflow may not survive. *)
+    while not (Atomic.get running) do
+      Unix.sleepf 0.001
+    done;
     f ()
   | "task" | "dedicated" ->
     Lean_task.init ();
@@ -2037,6 +2044,40 @@ let check_get_errors () =
           : float))
     "Lean_types.Float_array.get: index 1, length 1 (expected 0 <= 1 < 1)"
 
+(* What escapes Lean's [main], which [Lean_types.Program.run] runs, while a
+   task runs that never ends: a stack overflow aborts with Lean's message and
+   [Out_of_memory] is an internal panic, as in Lean, and any other exception
+   ends the program as OxCaml ends it, all without waiting for the task. Each
+   is raised by this program run again, with [run] and the name of the
+   exception. *)
+let escaping : (string * (unit -> unit)) list =
+  ("Failure", fun () -> failwith "escaping") :: uncaught
+
+let run_main_beside_a_task what =
+  Lean_types.Program.start ();
+  Lean_types.Program.run (fun () ->
+      in_place "main, beside a task" (List.assoc what escaping))
+
+let check_escaping_main () =
+  List.iter
+    (fun (what, wanted_status, wanted) ->
+      match run_again_for_a_while ["run"; what] with
+      | Some status, text ->
+        check
+          (status = wanted_status && String.equal text wanted)
+          "%s escaping main beside a task %s and prints %S, not %s and %S" what
+          (describe_status status) text
+          (describe_status wanted_status)
+          wanted
+      | None, text ->
+        fail "%s escaping main beside a task does not end the program (%S)"
+          what text)
+    [ ( "Stack_overflow",
+        Unix.WSIGNALED Sys.sigabrt,
+        "\nStack overflow detected. Aborting.\n" );
+      "Out_of_memory", WEXITED 1, "INTERNAL PANIC: out of memory\n";
+      "Failure", WEXITED 2, "Fatal error: exception Failure(\"escaping\")\n" ]
+
 let check_all () =
   check_exclusive ();
   check_heartbeats ();
@@ -2066,12 +2107,14 @@ let check_all () =
   check_failing_spawn_hook ();
   check_large_conversion_errors ();
   check_unchecked_out_of_bounds ();
-  check_get_errors ()
+  check_get_errors ();
+  check_escaping_main ()
 
 let () =
   match Array.to_list Sys.argv with
   | [_; "panic"; what; place] -> in_place place (List.assoc what panicking)
   | [_; "dropped"] -> wait_for_dropped ()
+  | [_; "run"; what] -> run_main_beside_a_task what
   | [_; "overflow"; place] ->
     in_place place (fun () -> ignore (deep (Sys.opaque_identity max_int) : int))
   | _ :: "uncaught" :: what :: _ ->

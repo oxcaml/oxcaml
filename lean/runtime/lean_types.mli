@@ -153,6 +153,14 @@ module Program : sig
       the program started with if that is larger. *)
   val start_in_host : unit -> unit
 
+  (** [run main] runs [main], what the entry point of a Lean program does after
+      [start]. As in Lean, a stack overflow on the main domain aborts and
+      [Out_of_memory] is an internal panic, and the program does not wait for
+      the tasks if [main] raises any other exception: it ends as OxCaml ends a
+      program for an uncaught exception, but without letting the tasks
+      finish. *)
+  val run : (unit -> unit) -> unit
+
   (** The arguments of the program, without its name, as Lean's [main] takes
       them: valid UTF-8, each invalid sequence of bytes having become U+FFFD, as
       Lean's [lean_mk_string] makes them. *)

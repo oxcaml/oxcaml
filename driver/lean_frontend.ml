@@ -939,14 +939,15 @@ let entry_point unit { arguments; exit_code } =
       unit;
     "let () =";
     "  Lean_types.Program.start ();";
-    Printf.sprintf "  match %s.main %s() with" unit
+    "  Lean_types.Program.run (fun () ->";
+    Printf.sprintf "    match %s.main %s() with" unit
       (if arguments then "(Lean_types.Program.arguments ()) " else "");
-    (if exit_code then "  | Ok code -> exit code" else "  | Ok () -> ()");
-    "  | Error error ->";
-    "    prerr_endline";
-    "      (\"uncaught exception: \"";
-    "      ^ Init__System__IOError.io_error_to_string error);";
-    "    exit 1";
+    (if exit_code then "    | Ok code -> exit code" else "    | Ok () -> ()");
+    "    | Error error ->";
+    "      prerr_endline";
+    "        (\"uncaught exception: \"";
+    "        ^ Init__System__IOError.io_error_to_string error);";
+    "      exit 1)";
   ]
 
 (* The [.cmx] file, as the linker finds it, and the unit, of a [.cmx] file
