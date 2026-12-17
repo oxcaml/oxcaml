@@ -207,7 +207,7 @@ let f : _ @ local -> int =
 val f : (int, 'a) foo0 @ local -> int = <fun>
 |}]
 
-(* expression crosses mode when prefixed with local_ *)
+(* expression crosses mode when annotated with [@ local] *)
 let g : int -> int
   = fun x -> x + 42
 

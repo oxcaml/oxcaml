@@ -85,7 +85,7 @@ internal module `CamlinternalComprehension`):
 ```ocaml
   type 'a rev_list =
     | Nil
-    | Snoc of { init : 'a rev_list; global_ last : 'a }
+    | Snoc of { init : 'a rev_list; last : 'a @@ global }
 
   type 'a rev_dlist = 'a rev_list @ local -> 'a rev_list @ local
 ```

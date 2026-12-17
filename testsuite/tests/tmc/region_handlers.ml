@@ -26,7 +26,7 @@ let[@tail_mod_cons] rec try_body_local n =
     n :: try_body_local (n - 1)
   with Exit when n = 2 -> [ fst p * 100 ]
 
-(* As above, but without [local_]: [p] does not escape, so it is inferred to
+(* As above, but without [stack_]: [p] does not escape, so it is inferred to
    be stack-allocated and the function still has a region. *)
 let[@tail_mod_cons] rec try_body_inferred n =
   let p = (n, n) in
