@@ -56,8 +56,9 @@ let murmur_hash (s : string) ~pos ~len (seed : int64_u) : int64_u =
   then
     invalid_arg
       (Printf.sprintf
-         "Lean_hash.murmur_hash: %d bytes from %d are not within a string of %d"
-         len pos (String.length s));
+         "Lean_hash.murmur_hash: pos=%d, len=%d, string length=%d; expected 0 \
+          <= pos <= pos + len <= string length"
+         pos len (String.length s));
   let seed = box_int64 seed in
   let m = 0xc6a4_a793_5bd1_e995L in
   let h = ref (Int64.logxor seed (Int64.mul (Int64.of_int len) m)) in
