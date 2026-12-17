@@ -943,7 +943,8 @@ let process_action
       else if Filename.check_suffix name ".lean" then begin
         match !compile_lean_file with
         | None ->
-          raise (Arg.Bad ("This compiler cannot compile Lean files: " ^ name))
+          fatalf "%s: this compiler cannot compile Lean files: use ocamlopt, \
+                  which compiles them to native code" name
         | Some compile ->
           readenv ppf (Before_compile name);
           Location.input_name := name;
@@ -959,7 +960,8 @@ let process_action
       else if Filename.check_suffix name ".lcnf" then begin
         (* Lean code exported as LCNF; see middle_end/flambda2/from_lcnf *)
         if not (target_is_native ()) then
-          raise (Arg.Bad ("This compiler cannot compile LCNF files: " ^ name));
+          fatalf "%s: LCNF files are compiled to native code only: use \
+                  ocamlopt for native code" name;
         Location.input_name := name;
         impl ~start_from:Compiler_pass.Parsing name
       end
