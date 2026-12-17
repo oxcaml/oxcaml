@@ -352,17 +352,23 @@ let[@inline] record log n index old =
 let[@inline] admit log value =
   if Obj.is_block value && log.scalars then make_general log ~size:log.size
 
-(** [index] must be less than the size. *)
-let set t index value =
+(** Stores [value] at [index] in the buffer, which the array at [position] may
+    update, and records what was there in the log, which has room for it. *)
+let[@inline never] replace log position index value =
+  admit log value;
+  let buffer = log.buffer in
+  let old = field buffer index in
+  record log position index old;
+  store buffer index ~old value
+
+(** Does what [set] does when the update cannot happen in the buffer as things
+    are. *)
+let[@inline never] set_slowly t index value =
   if in_place t ~count:1
   then (
     let log = t.log in
     let position = t.position in
-    admit log value;
-    let buffer = log.buffer in
-    let old = field buffer index in
-    record log position index old;
-    store buffer index ~old value;
+    replace log position index value;
     log.length <- position + 1;
     { mark = Lean_mark.array_local;
       log;
@@ -376,20 +382,47 @@ let set t index value =
     store buffer index ~old:(field buffer index) value;
     first log ~size:t.size
 
-(** [i] and [j] must be less than the size. *)
-let swap t i j =
-  if i = j
-  then t
-  else if in_place t ~count:2
+(** [index] must be less than the size. *)
+let set t index value =
+  let log = t.log in
+  let position = t.position in
+  if position = log.length && t.size = log.size && position < log.capacity
+  then (
+    (* The array may update the buffer and the log has room. *)
+    let buffer = log.buffer in
+    let old = field buffer index in
+    if Obj.is_int value && Obj.is_int old
+    then (
+      (* The two fields of the log hold immediate values too, as nothing has
+         been recorded there yet. *)
+      let entries = log.entries in
+      set_immediate entries (2 * position) (Obj.repr index);
+      set_immediate entries ((2 * position) + 1) old;
+      set_immediate buffer index value)
+    else replace log position index value;
+    log.length <- position + 1;
+    { mark = Lean_mark.array_local;
+      log;
+      position = position + 1;
+      size = t.size
+    })
+  else set_slowly t index value
+
+(** The same for two updates, which exchange the elements at [i] and [j]. *)
+let[@inline never] exchange log position i j =
+  let buffer = log.buffer in
+  let x = field buffer i and y = field buffer j in
+  record log position i x;
+  record log (position + 1) j y;
+  store buffer i ~old:x y;
+  store buffer j ~old:y x
+
+let[@inline never] swap_slowly t i j =
+  if in_place t ~count:2
   then (
     let log = t.log in
     let position = t.position in
-    let buffer = log.buffer in
-    let x = field buffer i and y = field buffer j in
-    record log position i x;
-    record log (position + 1) j y;
-    store buffer i ~old:x y;
-    store buffer j ~old:y x;
+    exchange log position i j;
     log.length <- position + 2;
     { mark = Lean_mark.array_local;
       log;
@@ -403,6 +436,35 @@ let swap t i j =
     store buffer i ~old:x y;
     store buffer j ~old:y x;
     first log ~size:t.size
+
+(** [i] and [j] must be less than the size. *)
+let swap t i j =
+  let log = t.log in
+  let position = t.position in
+  if i = j
+  then t
+  else if
+    position = log.length && t.size = log.size && position + 1 < log.capacity
+  then (
+    let buffer = log.buffer in
+    let x = field buffer i and y = field buffer j in
+    if Obj.is_int x && Obj.is_int y
+    then (
+      let entries = log.entries in
+      set_immediate entries (2 * position) (Obj.repr i);
+      set_immediate entries ((2 * position) + 1) x;
+      set_immediate entries ((2 * position) + 2) (Obj.repr j);
+      set_immediate entries ((2 * position) + 3) y;
+      set_immediate buffer i y;
+      set_immediate buffer j x)
+    else exchange log position i j;
+    log.length <- position + 2;
+    { mark = Lean_mark.array_local;
+      log;
+      position = position + 2;
+      size = t.size
+    })
+  else swap_slowly t i j
 
 (* The earlier versions of the array do not have the field that [push] writes,
    so it records nothing: the size of the log is what stops them from pushing
