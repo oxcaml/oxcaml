@@ -1,46 +1,8 @@
-module Module_indices = struct
-  type t =
-    { absent : Ident.t list
-    ; present : Ident.t list
-    }
-
-  let push (item : Types.signature_item) ({ absent; present } : t) : t =
-    let ident = Types.signature_item_id item in
-    if Includemod.is_runtime_component item
-    then { absent; present = ident :: present }
-    else { absent = ident :: absent; present }
-
-  let of_signature (signature : Types.signature) : t =
-    List.fold_right push signature { absent = []; present = [] }
-
-  let of_module_type (modtype : Types.module_type) : t =
-    match modtype with
-    | Mty_signature signature -> of_signature signature
-    | _ ->
-      raise
-        (Error.Message
-           (Format.asprintf
-              "Module type to indices not yet implemented: %a"
-              Printtyp.modtype modtype))
-
-  let find_present (matches : Ident.t -> bool) ({ present; _ } : t)
-      : int option =
-    List.find_mapi
-      (fun index ident -> if matches ident then Some index else None)
-      present
-
-  let find_absent (matches : Ident.t -> bool) ({ absent; _ } : t)
-      : int option =
-    List.find_mapi
-      (fun index ident -> if matches ident then Some index else None)
-      absent
-end
-
 module Type_context = struct
   type t =
     { env : Env.t
     ; scraped_types : Scraped_types.t
-    ; modules : Module_indices.t list
+    ; enclosing_values : Ident.t list
     ; type_variables : Types.type_expr list
     }
 
@@ -50,90 +12,20 @@ module Type_context = struct
   let enter_signature (items : Types.signature) (t : t) : t =
     { t with
       env = Env.add_signature items t.env
-    ; modules = Module_indices.of_signature items :: t.modules
+    ; enclosing_values =
+        List.rev_append (Types.bound_value_identifiers items) t.enclosing_values
     }
 
-  let enter_functor_parameter
+  let enter_module_binding
       (ident : Ident.t)
-      (parameter : Types.module_type)
+      (modtype : Types.module_type)
       (t : t)
       : t =
     { t with
-      env = Env.add_module ident Mp_present parameter t.env
-    ; modules = Module_indices.{ absent = []; present = [ ident ] } :: t.modules
+      env = Env.add_module ident Mp_present modtype t.env
+    ; enclosing_values = ident :: t.enclosing_values
     }
 end
-
-let predef : string -> Model.Type.predef = function
-  | "addr" -> Addr
-  | "addr_imm" -> Addr_imm
-  | "array" -> Array
-  | "atomic_loc" -> Atomic_loc
-  | "bool" -> Bool
-  | "box" -> Box
-  | "bytes" -> Bytes
-  | "char" -> Char
-  | "continuation" -> Continuation
-  | "eff" -> Eff
-  | "eval" -> Eval
-  | "exn" -> Exn
-  | "expr" -> Expr
-  | "extension_constructor" -> Extension_constructor
-  | "float" -> Float
-  | "float16x16" -> Float16x16
-  | "float16x32" -> Float16x32
-  | "float16x8" -> Float16x8
-  | "float32" -> Float32
-  | "float32_u" -> Float32_u
-  | "float32x16" -> Float32x16
-  | "float32x4" -> Float32x4
-  | "float32x8" -> Float32x8
-  | "float64x2" -> Float64x2
-  | "float64x4" -> Float64x4
-  | "float64x8" -> Float64x8
-  | "floatarray" -> Floatarray
-  | "iarray" -> Iarray
-  | "idx_atomic" -> Idx_atomic
-  | "idx_imm" -> Idx_imm
-  | "idx_mut" -> Idx_mut
-  | "int" -> Int
-  | "int16" -> Int16
-  | "int16x16" -> Int16x16
-  | "int16x32" -> Int16x32
-  | "int16x8" -> Int16x8
-  | "int32" -> Int32
-  | "int32_u" -> Int32_u
-  | "int32x16" -> Int32x16
-  | "int32x4" -> Int32x4
-  | "int32x8" -> Int32x8
-  | "int64" -> Int64
-  | "int64_u" -> Int64_u
-  | "int64x2" -> Int64x2
-  | "int64x4" -> Int64x4
-  | "int64x8" -> Int64x8
-  | "int8" -> Int8
-  | "int8x16" -> Int8x16
-  | "int8x32" -> Int8x32
-  | "int8x64" -> Int8x64
-  | "lazy_t" -> Lazy_t
-  | "lexing_position" -> Lexing_position
-  | "list" -> List
-  | "mask" -> Mask
-  | "nativeint" -> Nativeint
-  | "nativeint_u" -> Nativeint_u
-  | "option" -> Option
-  | "or_null" -> Or_null
-  | "string" -> String
-  | "uint16_u" -> Uint16_u
-  | "uint32_u" -> Uint32_u
-  | "uint64_u" -> Uint64_u
-  | "uint8_u" -> Uint8_u
-  | "unativeint_u" -> Unativeint_u
-  | "unit" -> Unit
-  | other ->
-    raise
-      (Error.Message
-         (Format.sprintf "predef not yet implemented: %s" other))
 
 type context =
   { variables : Ident.t list
@@ -417,55 +309,6 @@ let rec expr_address (context : context)
     Field { within = expr_address context prefix; index }
   | Alocal ident -> variable context ident
 
-let local_module ~(type_context : Type_context.t) (ident : Ident.t)
-    : Model.module_path =
-  let find (de_bruijn : int) (module_indices : Module_indices.t) =
-    Module_indices.find_present (Ident.same ident) module_indices
-    |> Option.map (fun index ->
-         Model.Submodule { within = In_context { de_bruijn }; index })
-  in
-  match List.find_mapi find type_context.modules with
-  | Some submodule -> submodule
-  | None ->
-    raise
-      (Error.Message
-         (Format.asprintf "module not in scope: %a" Ident.print ident))
-
-let rec module_path
-    ~(type_context : Type_context.t)
-    (path : Path.t)
-    : Model.module_path =
-  match Env.normalize_module_path None type_context.env path with
-  | Pident ident when Ident.is_global ident ->
-    Compilation_unit { name = Ident.to_global_exn ident }
-  | Pident ident -> local_module ~type_context ident
-  | Pdot (prefix, name) as path ->
-    let Types.{ md_type; _ } = Env.find_module prefix type_context.env in
-    let named ident = String.equal (Ident.name ident) name in
-    let module_indices =
-      Mtype.scrape_alias type_context.env md_type
-      |> Module_indices.of_module_type
-    in
-    begin match Module_indices.find_present named module_indices with
-    | Some index ->
-      Submodule { within = module_path ~type_context prefix; index }
-    | None ->
-      raise
-        (Error.Message
-           (Format.asprintf "module not in scope: %a"
-              (Format_doc.compat Path.print) path))
-    end
-  | Papply (functor_, argument) ->
-    Apply
-      { functor_ = module_path ~type_context functor_
-      ; argument = module_path ~type_context argument
-      }
-  | Pextra_ty _ as path ->
-    raise
-      (Error.Message
-         (Format.asprintf "module path not yet supported: %a"
-            (Format_doc.compat Path.print) path))
-
 let spec_constant : Spec.constant -> Model.Value.t = function
   | Const_int bits_above_lsb -> Immediate { bits_above_lsb }
 
@@ -554,17 +397,29 @@ let rec lambda (context : context)
       Law { decl; ident; body = lambda context body }
     | None -> raise (Error.Message ("missing law: " ^ Ident.name ident))
     end
-  | Llet (_, layout, ident, uid, bound, body) ->
+  | Llet (_, layout, ident, _, bound, body) ->
+    let type_context = context.type_context in
+    let binding = Scraped_types.find type_context.scraped_types ident in
+    let body_context =
+      let context = bind_variables [ident] context in
+      match binding with
+      | Some (Module modtype) ->
+        let type_context =
+          Type_context.enter_module_binding ident modtype type_context
+        in
+        { context with type_context }
+      | Some (Value _) | None -> context
+    in
     Let_binding
       { bound =
           { binder =
               { ident
               ; layout = lambda_layout layout
-              ; type_or_unknown = binder_type context ident uid
+              ; type_or_unknown = of_scraped_type ~type_context binding
               }
           ; value = lambda context bound
           }
-      ; body = lambda (bind_variables [ident] context) body
+      ; body = lambda body_context body
       }
   | Lletrec (bindings, body) ->
     let context =
@@ -572,11 +427,11 @@ let rec lambda (context : context)
         (List.map (fun ({ id; _ } : Lambda.rec_binding) -> id) bindings)
         context
     in
-    let binding ({ debug_uid; def; id } : Lambda.rec_binding) : Model.Expr.bound =
+    let binding ({ def; id; _ } : Lambda.rec_binding) : Model.Expr.bound =
       { binder =
         { layout = lambda_layout Lambda.layout_function
         ; ident = id
-        ; type_or_unknown = binder_type context id debug_uid
+        ; type_or_unknown = binder_type context id
         }
       ; value = Lambda.Lfunction def |> lambda context
       }
@@ -585,13 +440,13 @@ let rec lambda (context : context)
       { bindings = List.map binding bindings
       ; body = lambda context body
       }
-  | Lmutlet (layout, ident, uid, bound, body) ->
+  | Lmutlet (layout, ident, _, bound, body) ->
     Mutable_let
       { bound =
           { binder =
               { ident
               ; layout = lambda_layout layout
-              ; type_or_unknown = binder_type context ident uid
+              ; type_or_unknown = binder_type context ident
               }
           ; value = lambda context bound
           }
@@ -687,7 +542,7 @@ let rec lambda (context : context)
           { ident
           ; layout = lambda_layout Lambda.layout_exception
           ; type_or_unknown =
-              Some (Model.Type.Constr { constr = Predef Exn; args = [] })
+              Some (Model.Type.Constr { constr = Predef.path_exn; args = [] })
           }
       ; handler = lambda (bind_variables [ident] context) handler
       }
@@ -718,12 +573,12 @@ and lfunction_destructured
     (body : Lambda.lambda)
     : Lambda.lparam list -> Model.Expr.t = function
   | [] -> lambda context body
-  | { name = ident; layout; debug_uid; _ } :: params ->
+  | { name = ident; layout; _ } :: params ->
     Function
       { parameter =
           { ident
           ; layout = lambda_layout layout
-          ; type_or_unknown = binder_type context ident debug_uid
+          ; type_or_unknown = binder_type context ident
           }
       ; body =
           lfunction_destructured (bind_variables [ident] context) body params
@@ -1127,11 +982,8 @@ and type_expr
       { domain = type_expr ~type_context domain
       ; codomain = type_expr ~type_context codomain
       }
-  | Tconstr (path, args, _) ->
-    Constr
-      { constr = type_constr ~type_context path
-      ; args = List.map (type_expr ~type_context) args
-      }
+  | Tconstr (constr, args, _) ->
+    Constr { constr; args = List.map (type_expr ~type_context) args }
   | Tpackage package ->
     First_class_module
       { signature =
@@ -1187,51 +1039,6 @@ and type_expr
             "Type expression not yet implemented: %a"
             Printtyp.type_expr t))
 
-and type_constr
-    ~(type_context : Type_context.t)
-    : Path.t -> Model.Type.constr = function
-  | Pident ident when Ident.is_predef ident ->
-    Predef (predef (Ident.name ident))
-  | Pident ident ->
-    let find (de_bruijn : int) (module_indices : Module_indices.t) =
-      Module_indices.find_absent (Ident.same ident) module_indices
-      |> Option.map (fun index ->
-           Model.Type.In_module
-             { within = In_context { de_bruijn }; index })
-    in
-    begin match List.find_mapi find type_context.modules with
-    | Some submodule -> submodule
-    | None ->
-      raise
-        (Error.Message
-           (Format.asprintf "type constructor not in scope: %a"
-              Ident.print ident))
-    end
-  | (Pdot (prefix, name) as qualified) ->
-    let Types.{ md_type; _ } = Env.find_module prefix type_context.env in
-    let module_indices =
-      Mtype.scrape_alias type_context.env md_type
-      |> Module_indices.of_module_type
-    in
-    let named ident = String.equal (Ident.name ident) name in
-    begin match Module_indices.find_absent named module_indices with
-    | Some index ->
-      In_module
-        { within = module_path ~type_context prefix; index }
-    | None ->
-      raise
-        (Error.Message
-           (Format.asprintf
-              "type constructor not in scope: %a"
-              (Format_doc.compat Path.print) qualified))
-    end
-  | other ->
-    raise
-      (Error.Message
-         (Format.asprintf
-            "type constructor not yet supported: %a"
-            (Format_doc.compat Path.print) other))
-
 and poly
     ~(type_context : Type_context.t)
     (body : Types.type_expr)
@@ -1286,10 +1093,7 @@ and module_type
         ; result =
             module_type
               ~type_context:
-                (Type_context.enter_functor_parameter
-                   ident
-                   parameter
-                   type_context)
+                (Type_context.enter_module_binding ident parameter type_context)
               result
         }
     | Unit ->
@@ -1355,13 +1159,10 @@ and signature_item_absent_at_runtime
     begin match decl.law_flag with
     | Testable -> Erased
     | Provable ->
-      let fields_of_enclosing_modules =
-        List.fold_right
-          (fun Module_indices.{ present; _ } -> bind_variables present)
-          type_context.modules
-          { variables = []; labels = []; type_context }
+      let context =
+        { variables = type_context.enclosing_values; labels = []; type_context }
       in
-      Law (law fields_of_enclosing_modules (Signature decl))
+      Law (law context (Signature decl))
     end
   | Sig_type (ident, decl, _, _) -> Type (type_decl ~type_context ident decl)
   | Sig_modtype _
@@ -1448,20 +1249,25 @@ and law
   ; conclusion
   }
 
-and binder_type (context : context) ident uid : Model.Type.t option =
-  match Scraped_types.find context.type_context.scraped_types ident uid with
+and binder_type (context : context) ident : Model.Type.t option =
+  let type_context = context.type_context in
+  Scraped_types.find type_context.scraped_types ident
+  |> of_scraped_type ~type_context
+
+and of_scraped_type ~type_context
+    : Scraped_types.binding_type option -> Model.Type.t option = function
   | None -> None
-  | Some t ->
-    match
-      poly ~type_context:context.type_context t (Ctype.free_variables t)
-    with
+  | Some (Module modtype) ->
+    Some (First_class_module { signature = module_type ~type_context modtype })
+  | Some (Value t) ->
+    match poly ~type_context t (Ctype.free_variables t) with
     | converted -> Some converted
     | exception Not_found -> None
 
 let type_context scraped_types : Type_context.t =
-  { env = Scraped_types.env scraped_types
+  { env = Scraped_types.declarations scraped_types
   ; scraped_types
-  ; modules = []
+  ; enclosing_values = []
   ; type_variables = []
   }
 
@@ -1476,7 +1282,9 @@ let implementation ~scraped_types ~dependencies tlambda : implementation =
   let items = Scraped_types.signature scraped_types in
   let expr =
     let type_context =
-      { type_context with modules = [ Module_indices.of_signature items ] }
+      { type_context with
+        enclosing_values = List.rev (Types.bound_value_identifiers items)
+      }
     in
     lambda { variables = []; labels = []; type_context } tlambda
   in

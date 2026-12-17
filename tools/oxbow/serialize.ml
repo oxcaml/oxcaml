@@ -28,9 +28,6 @@ let named (f : 'a -> Json.t) ({ kind = k; name; item } : 'a Model.named)
 let bytes (s : string) : Json.t =
   array (fun c -> Json.int (Char.code c)) (List.of_seq (String.to_seq s))
 
-let global_module_name (name : Global_module.Name.t) : Json.t =
-  name |> Global_module.Name.to_string |> string
-
 let ident_and_name (ident : Ident.t) : Json.t =
   Json.Object
     [ "name", string (Ident.name ident)
@@ -124,84 +121,6 @@ let expr_layout : Model.Layout.t -> Json.t = function
 let parameter_layout : Model.Layout.parameter -> Json.t = function
   | Fixed_layout layout -> expr_layout layout |> tag "fixedLayout"
   | Layout_polymorphic -> Json.String "layoutPolymorphic"
-
-let predef : Model.Type.predef -> Json.t = function
-  | Addr -> Json.String "addr"
-  | Addr_imm -> Json.String "addrImm"
-  | Array -> Json.String "array"
-  | Atomic_loc -> Json.String "atomicLoc"
-  | Bool -> Json.String "bool"
-  | Box -> Json.String "box"
-  | Bytes -> Json.String "bytes"
-  | Char -> Json.String "char"
-  | Continuation -> Json.String "continuation"
-  | Eff -> Json.String "eff"
-  | Eval -> Json.String "eval"
-  | Exn -> Json.String "exn"
-  | Expr -> Json.String "expr"
-  | Extension_constructor -> Json.String "extensionConstructor"
-  | Float -> Json.String "float"
-  | Float16x16 -> Json.String "float16x16"
-  | Float16x32 -> Json.String "float16x32"
-  | Float16x8 -> Json.String "float16x8"
-  | Float32 -> Json.String "float32"
-  | Float32_u -> Json.String "float32U"
-  | Float32x16 -> Json.String "float32x16"
-  | Float32x4 -> Json.String "float32x4"
-  | Float32x8 -> Json.String "float32x8"
-  | Float64x2 -> Json.String "float64x2"
-  | Float64x4 -> Json.String "float64x4"
-  | Float64x8 -> Json.String "float64x8"
-  | Floatarray -> Json.String "floatarray"
-  | Iarray -> Json.String "iarray"
-  | Idx_atomic -> Json.String "idxAtomic"
-  | Idx_imm -> Json.String "idxImm"
-  | Idx_mut -> Json.String "idxMut"
-  | Int -> Json.String "int"
-  | Int16 -> Json.String "int16"
-  | Int16x16 -> Json.String "int16x16"
-  | Int16x32 -> Json.String "int16x32"
-  | Int16x8 -> Json.String "int16x8"
-  | Int32 -> Json.String "int32"
-  | Int32_u -> Json.String "int32U"
-  | Int32x16 -> Json.String "int32x16"
-  | Int32x4 -> Json.String "int32x4"
-  | Int32x8 -> Json.String "int32x8"
-  | Int64 -> Json.String "int64"
-  | Int64_u -> Json.String "int64U"
-  | Int64x2 -> Json.String "int64x2"
-  | Int64x4 -> Json.String "int64x4"
-  | Int64x8 -> Json.String "int64x8"
-  | Int8 -> Json.String "int8"
-  | Int8x16 -> Json.String "int8x16"
-  | Int8x32 -> Json.String "int8x32"
-  | Int8x64 -> Json.String "int8x64"
-  | Lazy_t -> Json.String "lazyT"
-  | Lexing_position -> Json.String "lexingPosition"
-  | List -> Json.String "list"
-  | Mask -> Json.String "mask"
-  | Nativeint -> Json.String "nativeint"
-  | Nativeint_u -> Json.String "nativeintU"
-  | Option -> Json.String "option"
-  | Or_null -> Json.String "orNull"
-  | String -> Json.String "string"
-  | Uint16_u -> Json.String "uint16U"
-  | Uint32_u -> Json.String "uint32U"
-  | Uint64_u -> Json.String "uint64U"
-  | Uint8_u -> Json.String "uint8U"
-  | Unativeint_u -> Json.String "unativeintU"
-  | Unit -> Json.String "unit"
-
-let rec module_path : Model.module_path -> Json.t = function
-  | Apply { functor_; argument } ->
-    Json.Object
-      [ "functor", module_path functor_; "argument", module_path argument ]
-    |> tag "apply"
-  | Compilation_unit { name } -> global_module_name name |> tag "compilationUnit"
-  | In_context { de_bruijn } -> Json.int de_bruijn |> tag "inContext"
-  | Submodule { within; index } ->
-    Json.Object [ "within", module_path within; "index", Json.int index ]
-    |> tag "submodule"
 
 let rec expr : Model.Expr.t -> Json.t = function
   | Apply { func; arg } ->
@@ -678,12 +597,6 @@ and load_store_container
   | String -> Json.String "string"
   | Bytes -> Json.String "bytes"
 
-and type_constr : Model.Type.constr -> Json.t = function
-  | In_module { within; index } ->
-    Json.Object [ "within", module_path within; "index", Json.int index ]
-    |> tag "inModule"
-  | Predef p -> predef p |> tag "predef"
-
 and module_type : Model.Type.module_type -> Json.t = function
   | Signature { absent; present } ->
     Json.Object
@@ -765,6 +678,22 @@ and module_item_present_at_runtime
   | Module m -> module_type m |> tag "mod"
   | Val v -> type_expr v |> tag "val"
 
+and path : Path.t -> Json.t = function
+  | Pident ident -> ident_and_name ident
+  | Pdot (prefix, field) ->
+    Json.Object
+      [ "prefix", path prefix
+      ; "field", Json.String field
+      ]
+    |> tag "dot"
+  | Papply (func, arg) ->
+    Json.Object
+      [ "functor", path func
+      ; "arg", path arg
+      ]
+    |> tag "apply"
+  | Pextra_ty _ -> raise (Error.Message "Pextra_ty")
+
 and type_expr : Model.Type.t -> Json.t = function
   | Arrow { domain; codomain } ->
     Json.Object
@@ -774,7 +703,7 @@ and type_expr : Model.Type.t -> Json.t = function
     |> tag "arrow"
   | Constr { constr; args } ->
     Json.Object
-      [ "constructor", type_constr constr
+      [ "constructor", path constr
       ; "args", array type_expr args
       ]
     |> tag "constr"
@@ -797,8 +726,6 @@ and type_expr : Model.Type.t -> Json.t = function
     array type_expr components |> tag "product"
   | Quote { body } -> type_expr body |> tag "quote"
   | Type_var { de_bruijn } -> Json.int de_bruijn |> tag "var"
-
-let intf = module_type
 
 let precondition : Model.Focus.precondition -> Json.t = function
   | Bind { ident; syntactic_type; definition } ->

@@ -14,22 +14,6 @@ type 'a named =
   ; item : 'a
   }
 
-type module_path =
-  | Apply of
-      { functor_ : module_path
-      ; argument : module_path
-      }
-  | Compilation_unit of
-      { name : Global_module.Name.t
-      }
-  | In_context of
-      { de_bruijn : int
-      }
-  | Submodule of
-      { within : module_path
-      ; index : int
-      }
-
 module rec Expr : sig
   type mutability =
     | Immutable
@@ -454,11 +438,6 @@ module rec Expr : sig
     ; value : t
     }
 
-  and closure =
-    { parameter : binder
-    ; body : t
-    }
-
   and direction =
     | Upto
     | Downto
@@ -590,7 +569,7 @@ and Type : sig
         ; codomain : t
         }
     | Constr of
-        { constr : constr
+        { constr : Path.t
         ; args : t list
         }
     | First_class_module of
@@ -614,80 +593,6 @@ and Type : sig
     | Type_var of
         { de_bruijn : int
         }
-
-  and constr =
-    | In_module of
-        { within : module_path
-        ; index : int
-        }
-    | Predef of predef
-
-  and predef =
-    | Addr
-    | Addr_imm
-    | Array
-    | Atomic_loc
-    | Bool
-    | Box
-    | Bytes
-    | Char
-    | Continuation
-    | Eff
-    | Eval
-    | Exn
-    | Expr
-    | Extension_constructor
-    | Float
-    | Float16x16
-    | Float16x32
-    | Float16x8
-    | Float32
-    | Float32_u
-    | Float32x16
-    | Float32x4
-    | Float32x8
-    | Float64x2
-    | Float64x4
-    | Float64x8
-    | Floatarray
-    | Iarray
-    | Idx_atomic
-    | Idx_imm
-    | Idx_mut
-    | Int
-    | Int16
-    | Int16x16
-    | Int16x32
-    | Int16x8
-    | Int32
-    | Int32_u
-    | Int32x16
-    | Int32x4
-    | Int32x8
-    | Int64
-    | Int64_u
-    | Int64x2
-    | Int64x4
-    | Int64x8
-    | Int8
-    | Int8x16
-    | Int8x32
-    | Int8x64
-    | Lazy_t
-    | Lexing_position
-    | List
-    | Mask
-    | Nativeint
-    | Nativeint_u
-    | Option
-    | Or_null
-    | String
-    | Uint16_u
-    | Uint32_u
-    | Uint64_u
-    | Uint8_u
-    | Unativeint_u
-    | Unit
 end = Type
 
 and Layout : sig

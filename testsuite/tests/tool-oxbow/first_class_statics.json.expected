@@ -1,0 +1,1007 @@
+{
+  "obligations": {
+    "lhs_eq_rhs": {
+      "precondition": "equal",
+      "item": {
+        "equal": {
+          "syntacticType": {
+            "constr": {"constructor": {"predef": "bool"}, "args": []}
+          },
+          "lhs": {
+            "apply": {
+              "func": {
+                "apply": {
+                  "func": {
+                    "inContext": {"name": "equal", "uniqueName": "equal_15"}
+                  },
+                  "arg": {
+                    "inContext": {"name": "lhs", "uniqueName": "lhs_13"}
+                  }
+                }
+              },
+              "arg": {"inContext": {"name": "rhs", "uniqueName": "rhs_14"}}
+            }
+          },
+          "rhs": {"val": {"immediate": {"bitsAboveLsb": 1}}}
+        }
+      }
+    },
+    "lhs_eq_rhs_2": {
+      "precondition": "rhs_2",
+      "item": {
+        "equal": {
+          "syntacticType": {
+            "constr": {"constructor": {"predef": "bool"}, "args": []}
+          },
+          "lhs": {
+            "apply": {
+              "func": {
+                "apply": {
+                  "func": {"primitive": "physicalEquality"},
+                  "arg": {
+                    "inContext": {"name": "lhs", "uniqueName": "lhs_22"}
+                  }
+                }
+              },
+              "arg": {"inContext": {"name": "rhs", "uniqueName": "rhs_23"}}
+            }
+          },
+          "rhs": {"val": {"immediate": {"bitsAboveLsb": 1}}}
+        }
+      }
+    },
+    "lhs_eq_rhs_3": {
+      "precondition": "M",
+      "item": {
+        "equal": {
+          "syntacticType": {
+            "constr": {"constructor": {"predef": "bool"}, "args": []}
+          },
+          "lhs": {
+            "apply": {
+              "func": {
+                "apply": {
+                  "func": {
+                    "field": {
+                      "indexInto": {
+                        "inContext": {"name": "M", "uniqueName": "M_36"}
+                      },
+                      "index": 2
+                    }
+                  },
+                  "arg": {
+                    "field": {
+                      "indexInto": {
+                        "inContext": {"name": "M", "uniqueName": "M_36"}
+                      },
+                      "index": 0
+                    }
+                  }
+                }
+              },
+              "arg": {
+                "field": {
+                  "indexInto": {
+                    "inContext": {"name": "M", "uniqueName": "M_36"}
+                  },
+                  "index": 1
+                }
+              }
+            }
+          },
+          "rhs": {"val": {"immediate": {"bitsAboveLsb": 1}}}
+        }
+      }
+    }
+  },
+  "preconditionsByName": {
+    "Condition": {
+      "precondition": "Int",
+      "item": {
+        "bind": {
+          "ident": {"name": "Condition", "uniqueName": "Condition_29"},
+          "syntacticType": {
+            "firstClassModule": {
+              "signature": {
+                "absent": [],
+                "present": [
+                  {
+                    "kind": "Val",
+                    "name": "either",
+                    "item": {
+                      "val": {
+                        "constr": {
+                          "constructor": {"predef": "bool"},
+                          "args": []
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "definition": {
+            "letBinding": {
+              "bound": {
+                "binder": {
+                  "ident": {"name": "either", "uniqueName": "either_27"},
+                  "layout": {
+                    "value": {
+                      "nullability": "nonNull",
+                      "nonNull": "immediate"
+                    }
+                  },
+                  "typeOrUnknown": {
+                    "constr": {"constructor": {"predef": "bool"}, "args": []}
+                  }
+                },
+                "value": {"val": {"immediate": {"bitsAboveLsb": 1}}}
+              },
+              "body": {
+                "apply": {
+                  "func": {
+                    "primitive": {
+                      "makeBlock": {
+                        "mutability": "immutable",
+                        "nFields": 1,
+                        "tag": 0
+                      }
+                    }
+                  },
+                  "arg": {"var": 0}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Int": {
+      "precondition": "Unit",
+      "item": {
+        "bind": {
+          "ident": {"name": "Int", "uniqueName": "Int_26"},
+          "syntacticType": {
+            "firstClassModule": {
+              "signature": {
+                "absent": [
+                  {
+                    "kind": "Type",
+                    "name": "t",
+                    "item": {
+                      "typeDecl": {
+                        "definition": {
+                          "abstract": {
+                            "fixedLayout": {
+                              "value": {
+                                "nullability": "nonNull",
+                                "nonNull": "generalValue"
+                              }
+                            }
+                          }
+                        },
+                        "params": []
+                      }
+                    }
+                  },
+                  {
+                    "kind": "Law",
+                    "name": "lhs_eq_rhs",
+                    "item": {
+                      "law": {
+                        "flag": "provable",
+                        "typeParameterLayouts": [],
+                        "parameters": [],
+                        "preconditions": [],
+                        "conclusion": {
+                          "equal": {
+                            "syntacticType": {
+                              "constr": {
+                                "constructor": {"predef": "bool"},
+                                "args": []
+                              }
+                            },
+                            "lhs": {
+                              "apply": {
+                                "func": {
+                                  "apply": {
+                                    "func": {"var": 0},
+                                    "arg": {"var": 2}
+                                  }
+                                },
+                                "arg": {"var": 1}
+                              }
+                            },
+                            "rhs": {
+                              "val": {"immediate": {"bitsAboveLsb": 1}}
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ],
+                "present": [
+                  {
+                    "kind": "Val",
+                    "name": "lhs",
+                    "item": {
+                      "val": {
+                        "constr": {
+                          "constructor": {
+                            "inModule": {
+                              "within": {"inContext": 0},
+                              "index": 0
+                            }
+                          },
+                          "args": []
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "kind": "Val",
+                    "name": "rhs",
+                    "item": {
+                      "val": {
+                        "constr": {
+                          "constructor": {
+                            "inModule": {
+                              "within": {"inContext": 0},
+                              "index": 0
+                            }
+                          },
+                          "args": []
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "kind": "Val",
+                    "name": "equal",
+                    "item": {
+                      "val": {
+                        "arrow": {
+                          "domain": {
+                            "constr": {
+                              "constructor": {
+                                "inModule": {
+                                  "within": {"inContext": 0},
+                                  "index": 0
+                                }
+                              },
+                              "args": []
+                            }
+                          },
+                          "codomain": {
+                            "arrow": {
+                              "domain": {
+                                "constr": {
+                                  "constructor": {
+                                    "inModule": {
+                                      "within": {"inContext": 0},
+                                      "index": 0
+                                    }
+                                  },
+                                  "args": []
+                                }
+                              },
+                              "codomain": {
+                                "constr": {
+                                  "constructor": {"predef": "bool"},
+                                  "args": []
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "definition": {
+            "letBinding": {
+              "bound": {
+                "binder": {
+                  "ident": {"name": "lhs", "uniqueName": "lhs_22"},
+                  "layout": {
+                    "value": {
+                      "nullability": "nonNull",
+                      "nonNull": "immediate"
+                    }
+                  },
+                  "typeOrUnknown": {
+                    "constr": {"constructor": {"predef": "int"}, "args": []}
+                  }
+                },
+                "value": {"val": {"immediate": {"bitsAboveLsb": 42}}}
+              },
+              "body": {
+                "letBinding": {
+                  "bound": {
+                    "binder": {
+                      "ident": {"name": "rhs", "uniqueName": "rhs_23"},
+                      "layout": {
+                        "value": {
+                          "nullability": "nonNull",
+                          "nonNull": "immediate"
+                        }
+                      },
+                      "typeOrUnknown": {
+                        "constr": {
+                          "constructor": {"predef": "int"},
+                          "args": []
+                        }
+                      }
+                    },
+                    "value": {"val": {"immediate": {"bitsAboveLsb": 42}}}
+                  },
+                  "body": {
+                    "apply": {
+                      "func": {
+                        "apply": {
+                          "func": {
+                            "apply": {
+                              "func": {
+                                "primitive": {
+                                  "makeBlock": {
+                                    "mutability": "immutable",
+                                    "nFields": 3,
+                                    "tag": 0
+                                  }
+                                }
+                              },
+                              "arg": {"var": 1}
+                            }
+                          },
+                          "arg": {"var": 0}
+                        }
+                      },
+                      "arg": {
+                        "function": {
+                          "parameter": {
+                            "ident": {
+                              "name": "prim",
+                              "uniqueName": "prim_560"
+                            },
+                            "layout": {
+                              "value": {
+                                "nullability": "nonNull",
+                                "nonNull": "immediate"
+                              }
+                            },
+                            "typeOrUnknown": null
+                          },
+                          "body": {
+                            "function": {
+                              "parameter": {
+                                "ident": {
+                                  "name": "prim",
+                                  "uniqueName": "prim_559"
+                                },
+                                "layout": {
+                                  "value": {
+                                    "nullability": "nonNull",
+                                    "nonNull": "immediate"
+                                  }
+                                },
+                                "typeOrUnknown": null
+                              },
+                              "body": {
+                                "apply": {
+                                  "func": {
+                                    "apply": {
+                                      "func": {
+                                        "primitive": "physicalEquality"
+                                      },
+                                      "arg": {"var": 1}
+                                    }
+                                  },
+                                  "arg": {"var": 0}
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "M": {
+      "precondition": "Condition",
+      "item": {
+        "bind": {
+          "ident": {"name": "M", "uniqueName": "M_36"},
+          "syntacticType": {
+            "firstClassModule": {
+              "signature": {
+                "absent": [
+                  {
+                    "kind": "Type",
+                    "name": "t",
+                    "item": {
+                      "typeDecl": {
+                        "definition": {
+                          "abstract": {
+                            "fixedLayout": {
+                              "value": {
+                                "nullability": "nonNull",
+                                "nonNull": "generalValue"
+                              }
+                            }
+                          }
+                        },
+                        "params": []
+                      }
+                    }
+                  },
+                  {
+                    "kind": "Law",
+                    "name": "lhs_eq_rhs",
+                    "item": {
+                      "law": {
+                        "flag": "provable",
+                        "typeParameterLayouts": [],
+                        "parameters": [],
+                        "preconditions": [],
+                        "conclusion": {
+                          "equal": {
+                            "syntacticType": {
+                              "constr": {
+                                "constructor": {"predef": "bool"},
+                                "args": []
+                              }
+                            },
+                            "lhs": {
+                              "apply": {
+                                "func": {
+                                  "apply": {
+                                    "func": {"var": 0},
+                                    "arg": {"var": 2}
+                                  }
+                                },
+                                "arg": {"var": 1}
+                              }
+                            },
+                            "rhs": {
+                              "val": {"immediate": {"bitsAboveLsb": 1}}
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ],
+                "present": [
+                  {
+                    "kind": "Val",
+                    "name": "lhs",
+                    "item": {
+                      "val": {
+                        "constr": {
+                          "constructor": {
+                            "inModule": {
+                              "within": {"inContext": 0},
+                              "index": 0
+                            }
+                          },
+                          "args": []
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "kind": "Val",
+                    "name": "rhs",
+                    "item": {
+                      "val": {
+                        "constr": {
+                          "constructor": {
+                            "inModule": {
+                              "within": {"inContext": 0},
+                              "index": 0
+                            }
+                          },
+                          "args": []
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "kind": "Val",
+                    "name": "equal",
+                    "item": {
+                      "val": {
+                        "arrow": {
+                          "domain": {
+                            "constr": {
+                              "constructor": {
+                                "inModule": {
+                                  "within": {"inContext": 0},
+                                  "index": 0
+                                }
+                              },
+                              "args": []
+                            }
+                          },
+                          "codomain": {
+                            "arrow": {
+                              "domain": {
+                                "constr": {
+                                  "constructor": {
+                                    "inModule": {
+                                      "within": {"inContext": 0},
+                                      "index": 0
+                                    }
+                                  },
+                                  "args": []
+                                }
+                              },
+                              "codomain": {
+                                "constr": {
+                                  "constructor": {"predef": "bool"},
+                                  "args": []
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "definition": {
+            "switch": {
+              "scrutinee": {
+                "field": {
+                  "indexInto": {
+                    "inContext": {
+                      "name": "Condition",
+                      "uniqueName": "Condition_29"
+                    }
+                  },
+                  "index": 0
+                }
+              },
+              "cases": [
+                {
+                  "pattern": {"immediate": {"bitsAboveLsb": 0}},
+                  "body": {
+                    "inContext": {"name": "Unit", "uniqueName": "Unit_20"}
+                  }
+                }
+              ],
+              "failAction": {
+                "inContext": {"name": "Int", "uniqueName": "Int_26"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "Unit": {
+      "precondition": null,
+      "item": {
+        "bind": {
+          "ident": {"name": "Unit", "uniqueName": "Unit_20"},
+          "syntacticType": {
+            "firstClassModule": {
+              "signature": {
+                "absent": [
+                  {
+                    "kind": "Type",
+                    "name": "t",
+                    "item": {
+                      "typeDecl": {
+                        "definition": {
+                          "abstract": {
+                            "fixedLayout": {
+                              "value": {
+                                "nullability": "nonNull",
+                                "nonNull": "generalValue"
+                              }
+                            }
+                          }
+                        },
+                        "params": []
+                      }
+                    }
+                  },
+                  {
+                    "kind": "Law",
+                    "name": "lhs_eq_rhs",
+                    "item": {
+                      "law": {
+                        "flag": "provable",
+                        "typeParameterLayouts": [],
+                        "parameters": [],
+                        "preconditions": [],
+                        "conclusion": {
+                          "equal": {
+                            "syntacticType": {
+                              "constr": {
+                                "constructor": {"predef": "bool"},
+                                "args": []
+                              }
+                            },
+                            "lhs": {
+                              "apply": {
+                                "func": {
+                                  "apply": {
+                                    "func": {"var": 0},
+                                    "arg": {"var": 2}
+                                  }
+                                },
+                                "arg": {"var": 1}
+                              }
+                            },
+                            "rhs": {
+                              "val": {"immediate": {"bitsAboveLsb": 1}}
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ],
+                "present": [
+                  {
+                    "kind": "Val",
+                    "name": "lhs",
+                    "item": {
+                      "val": {
+                        "constr": {
+                          "constructor": {
+                            "inModule": {
+                              "within": {"inContext": 0},
+                              "index": 0
+                            }
+                          },
+                          "args": []
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "kind": "Val",
+                    "name": "rhs",
+                    "item": {
+                      "val": {
+                        "constr": {
+                          "constructor": {
+                            "inModule": {
+                              "within": {"inContext": 0},
+                              "index": 0
+                            }
+                          },
+                          "args": []
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "kind": "Val",
+                    "name": "equal",
+                    "item": {
+                      "val": {
+                        "arrow": {
+                          "domain": {
+                            "constr": {
+                              "constructor": {
+                                "inModule": {
+                                  "within": {"inContext": 0},
+                                  "index": 0
+                                }
+                              },
+                              "args": []
+                            }
+                          },
+                          "codomain": {
+                            "arrow": {
+                              "domain": {
+                                "constr": {
+                                  "constructor": {
+                                    "inModule": {
+                                      "within": {"inContext": 0},
+                                      "index": 0
+                                    }
+                                  },
+                                  "args": []
+                                }
+                              },
+                              "codomain": {
+                                "constr": {
+                                  "constructor": {"predef": "bool"},
+                                  "args": []
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "definition": {
+            "letBinding": {
+              "bound": {
+                "binder": {
+                  "ident": {"name": "lhs", "uniqueName": "lhs_13"},
+                  "layout": {
+                    "value": {
+                      "nullability": "nonNull",
+                      "nonNull": "immediate"
+                    }
+                  },
+                  "typeOrUnknown": {
+                    "constr": {"constructor": {"predef": "unit"}, "args": []}
+                  }
+                },
+                "value": {"val": {"immediate": {"bitsAboveLsb": 0}}}
+              },
+              "body": {
+                "letBinding": {
+                  "bound": {
+                    "binder": {
+                      "ident": {"name": "rhs", "uniqueName": "rhs_14"},
+                      "layout": {
+                        "value": {
+                          "nullability": "nonNull",
+                          "nonNull": "immediate"
+                        }
+                      },
+                      "typeOrUnknown": {
+                        "constr": {
+                          "constructor": {"predef": "unit"},
+                          "args": []
+                        }
+                      }
+                    },
+                    "value": {"val": {"immediate": {"bitsAboveLsb": 0}}}
+                  },
+                  "body": {
+                    "letBinding": {
+                      "bound": {
+                        "binder": {
+                          "ident": {
+                            "name": "equal",
+                            "uniqueName": "equal_15"
+                          },
+                          "layout": {
+                            "value": {
+                              "nullability": "nonNull",
+                              "nonNull": "generalValue"
+                            }
+                          },
+                          "typeOrUnknown": {
+                            "arrow": {
+                              "domain": {
+                                "constr": {
+                                  "constructor": {"predef": "unit"},
+                                  "args": []
+                                }
+                              },
+                              "codomain": {
+                                "arrow": {
+                                  "domain": {
+                                    "constr": {
+                                      "constructor": {"predef": "unit"},
+                                      "args": []
+                                    }
+                                  },
+                                  "codomain": {
+                                    "constr": {
+                                      "constructor": {"predef": "bool"},
+                                      "args": []
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "value": {
+                          "function": {
+                            "parameter": {
+                              "ident": {
+                                "name": "param",
+                                "uniqueName": "param_18"
+                              },
+                              "layout": {
+                                "value": {
+                                  "nullability": "nonNull",
+                                  "nonNull": "immediate"
+                                }
+                              },
+                              "typeOrUnknown": {
+                                "constr": {
+                                  "constructor": {"predef": "unit"},
+                                  "args": []
+                                }
+                              }
+                            },
+                            "body": {
+                              "function": {
+                                "parameter": {
+                                  "ident": {
+                                    "name": "param",
+                                    "uniqueName": "param_17"
+                                  },
+                                  "layout": {
+                                    "value": {
+                                      "nullability": "nonNull",
+                                      "nonNull": "immediate"
+                                    }
+                                  },
+                                  "typeOrUnknown": {
+                                    "constr": {
+                                      "constructor": {"predef": "unit"},
+                                      "args": []
+                                    }
+                                  }
+                                },
+                                "body": {
+                                  "val": {"immediate": {"bitsAboveLsb": 1}}
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "body": {
+                        "apply": {
+                          "func": {
+                            "apply": {
+                              "func": {
+                                "apply": {
+                                  "func": {
+                                    "primitive": {
+                                      "makeBlock": {
+                                        "mutability": "immutable",
+                                        "nFields": 3,
+                                        "tag": 0
+                                      }
+                                    }
+                                  },
+                                  "arg": {"var": 2}
+                                }
+                              },
+                              "arg": {"var": 1}
+                            }
+                          },
+                          "arg": {"var": 0}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "equal": {
+      "precondition": "rhs",
+      "item": {
+        "bind": {
+          "ident": {"name": "equal", "uniqueName": "equal_15"},
+          "syntacticType": {
+            "arrow": {
+              "domain": {
+                "constr": {"constructor": {"predef": "unit"}, "args": []}
+              },
+              "codomain": {
+                "arrow": {
+                  "domain": {
+                    "constr": {"constructor": {"predef": "unit"}, "args": []}
+                  },
+                  "codomain": {
+                    "constr": {"constructor": {"predef": "bool"}, "args": []}
+                  }
+                }
+              }
+            }
+          },
+          "definition": {
+            "function": {
+              "parameter": {
+                "ident": {"name": "param", "uniqueName": "param_18"},
+                "layout": {
+                  "value": {"nullability": "nonNull", "nonNull": "immediate"}
+                },
+                "typeOrUnknown": {
+                  "constr": {"constructor": {"predef": "unit"}, "args": []}
+                }
+              },
+              "body": {
+                "function": {
+                  "parameter": {
+                    "ident": {"name": "param", "uniqueName": "param_17"},
+                    "layout": {
+                      "value": {
+                        "nullability": "nonNull",
+                        "nonNull": "immediate"
+                      }
+                    },
+                    "typeOrUnknown": {
+                      "constr": {
+                        "constructor": {"predef": "unit"},
+                        "args": []
+                      }
+                    }
+                  },
+                  "body": {"val": {"immediate": {"bitsAboveLsb": 1}}}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "lhs": {
+      "precondition": null,
+      "item": {
+        "bind": {
+          "ident": {"name": "lhs", "uniqueName": "lhs_13"},
+          "syntacticType": {
+            "constr": {"constructor": {"predef": "unit"}, "args": []}
+          },
+          "definition": {"val": {"immediate": {"bitsAboveLsb": 0}}}
+        }
+      }
+    },
+    "lhs_2": {
+      "precondition": "Unit",
+      "item": {
+        "bind": {
+          "ident": {"name": "lhs", "uniqueName": "lhs_22"},
+          "syntacticType": {
+            "constr": {"constructor": {"predef": "int"}, "args": []}
+          },
+          "definition": {"val": {"immediate": {"bitsAboveLsb": 42}}}
+        }
+      }
+    },
+    "rhs": {
+      "precondition": "lhs",
+      "item": {
+        "bind": {
+          "ident": {"name": "rhs", "uniqueName": "rhs_14"},
+          "syntacticType": {
+            "constr": {"constructor": {"predef": "unit"}, "args": []}
+          },
+          "definition": {"val": {"immediate": {"bitsAboveLsb": 0}}}
+        }
+      }
+    },
+    "rhs_2": {
+      "precondition": "lhs_2",
+      "item": {
+        "bind": {
+          "ident": {"name": "rhs", "uniqueName": "rhs_23"},
+          "syntacticType": {
+            "constr": {"constructor": {"predef": "int"}, "args": []}
+          },
+          "definition": {"val": {"immediate": {"bitsAboveLsb": 42}}}
+        }
+      }
+    }
+  }
+}

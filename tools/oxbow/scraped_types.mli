@@ -1,8 +1,12 @@
+type binding_type =
+  | Value of Types.type_expr
+  | Module of Types.module_type
+
 type t
 
 val scrape : Typedtree.structure -> t
 
-val env : t -> Env.t
-val signature : t -> Types.signature
-val find : t -> Ident.t -> Shape.Uid.t -> Types.type_expr option
+val declarations : t -> Env.t
+val find : t -> Ident.t -> binding_type option
 val find_law : t -> Ident.t -> Typedtree.law_declaration option
+val signature : t -> Types.signature
