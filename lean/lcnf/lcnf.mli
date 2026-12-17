@@ -101,12 +101,11 @@ type value =
       (** An object with the given tag that is not a constructor of an inductive
           type: Lean makes these to hold the fields that do not fit into a
           constructor object. *)
-  | Oproj of int * var * string option
-      (** Projections give the constructor of the block when it is known from
-          the type. *)
-  | Uproj of int * var * string option
-  | Sproj of int * var * string option
-      (** The scalar at the given byte offset of the scalar area. *)
+  | Oproj of int * var
+  | Uproj of int * var
+  | Sproj of int * var
+      (** The scalar at the given byte offset of the scalar area. The block of a
+          projection holds a constructor known from a [Mk] or a [Cases]. *)
   | Fap of string * arg list  (** Full application of a declaration. *)
   | Pap of string * arg list  (** Partial application of a declaration. *)
   | Box of ty * var
@@ -210,6 +209,11 @@ val error : ('a, Format.formatter, unit, 'b) format4 -> 'a
     of the compiler. *)
 val report_errors : file:string -> (unit -> 'a) -> 'a
 
-(** Reads a file, whose declarations are known to have distinct names. Errors
-    are reported as by {!report_errors}. *)
+(** Reads a file, and checks the syntax of each form and what the translation
+    relies on: the declarations, types and constructors have distinct names,
+    each variable is bound once in a declaration, the scalar fields set after an
+    allocation match the layout of the constructor, applications have the
+    arities of the declarations they apply, matches have one alternative for
+    each constructor at most, and [init_order] names declarations of the file.
+    Errors are reported at the offending form. *)
 val read_file : string -> t

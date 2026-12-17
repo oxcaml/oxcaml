@@ -176,7 +176,10 @@ let full_application t env name args =
   let check_arity (decl : L.decl) call =
     if List.compare_lengths args decl.params = 0
     then call ()
-    else Unsupported_application ("wrong number of arguments for " ^ name)
+    else
+      Misc.fatal_errorf
+        "Lcnf_calls: %s applied to %d arguments (Lcnf.read_file checks arities)"
+        name (List.length args)
   in
   match G.find_global t name with
   | Some (Function { decl; code_id; closure_symbol; function_slot = _ }) ->
@@ -214,8 +217,12 @@ let full_application t env name args =
   | Some Missing_declaration ->
     Failing_application (missing_declaration_message name)
   | Some (Unsupported_global reason) ->
-    Unsupported_application (name ^ ": " ^ reason)
-  | None -> Unsupported_application ("unknown declaration " ^ name)
+    Unsupported_application (L.display_name name ^ " " ^ reason)
+  | None ->
+    Misc.fatal_errorf
+      "Lcnf_calls: unknown declaration %s (Lcnf.read_file checks that each is \
+       declared or missing)"
+      name
 
 let partial_application t env name args =
   let apply callee =

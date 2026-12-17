@@ -887,13 +887,91 @@ END
   fi
 }
 
+# A file of LCNF code that is not what the exporter writes is refused, with a
+# message that points at the offending form, whatever the options.
+malformed_lcnf_case() {
+  local text=$1 body=$2 extra=${3:-}
+  {
+    echo '(lcnf 8 "Badlcnf")'
+    echo "(decl \"test\" dep ((0 \"n\" \"tobj\")) \"tobj\" (noloc) default"
+    echo " $body)"
+    echo '(inductive "T" (ctor "T.a" 0 0 0 0 (scalars))'
+    echo ' (ctor "T.b" 1 1 0 1 (scalars (0 "UInt8"))))'
+    echo "$extra"
+  } > Badlcnf.lcnf
+  fails_with "$text" $ocamlopt $flags -c Badlcnf.lcnf || return 1
+  fails_with "$text" \
+    $ocamlopt $flags -lean-stub-missing-externs -c Badlcnf.lcnf
+}
+
+check_malformed_lcnf() {
+  local ret='(code (ret 0))'
+  : > Badlcnf.mli
+  compile -c Badlcnf.mli || return 1
+  malformed_lcnf_case "Expected root or dep, got rot" \
+    "$ret" '(decl "other" rot () "tobj" (noloc) default (code (unreach)))' \
+    || return 1
+  malformed_lcnf_case 'Expected a decimal UInt8 in \[0, 255\], got 300' \
+    '(code (let 1 "i" "UInt8" (u8 300) (ret 0)))' || return 1
+  malformed_lcnf_case "Expected a decimal variable, got 0x1" \
+    '(code (ret 0x1))' || return 1
+  malformed_lcnf_case "Expected a quoted decimal number" \
+    '(code (let 1 "i" "tobj" (nat "-42") (ret 1)))' || return 1
+  malformed_lcnf_case "Literal of type obj bound to variable 1 of type UInt64" \
+    '(code (let 1 "i" "UInt64" (nat "1") (ret 0)))' || return 1
+  malformed_lcnf_case "Unknown escape in a string" \
+    '(code (let 1 "s" "tobj" (str "a\q") (ret 1)))' || return 1
+  malformed_lcnf_case "Variable 0 is bound twice in this declaration" \
+    '(code (let 0 "e" "tobj" (erased) (ret 0)))' || return 1
+  malformed_lcnf_case "Type T is given twice" "$ret" \
+    '(inductive "T" (ctor "T.c" 0 0 0 0 (scalars)))' || return 1
+  malformed_lcnf_case "init-order names nonesuch, which is not declared" \
+    "$ret" '(init-order "nonesuch")' || return 1
+  malformed_lcnf_case "Expected a decimal tag in \[0, 243\], got 300" \
+    '(code (let 1 "v" "tobj" (object 300 0) (ret 1)))' || return 1
+  malformed_lcnf_case "Constructor T.a has 0 object fields; got 1" \
+    '(code (let 1 "v" "tobj" (mk "T.a" 0) (ret 1)))' || return 1
+  malformed_lcnf_case "T.b has no scalar of type UInt8 at byte 700" \
+    '(code (let 1 "v" "obj" (mk "T.b" 0) (sset 1 1 700 0 "UInt8" (ret 1))))' \
+    || return 1
+  malformed_lcnf_case "sset of T.b with base 0; expected 1" \
+    '(code (let 1 "v" "obj" (mk "T.b" 0) (sset 1 0 0 0 "UInt8" (ret 1))))' \
+    || return 1
+  malformed_lcnf_case "Call to test expects 1 argument, got 2" \
+    '(code (let 1 "v" "tobj" (fap "test" 0 0) (ret 1)))' || return 1
+  malformed_lcnf_case "Partial application of test to 1 argument" \
+    '(code (let 1 "v" "tobj" (pap "test" 0) (ret 1)))' || return 1
+  malformed_lcnf_case "Second alternative for T.a in this match" \
+    '(code (cases 0 "T" (alt "T.a" (ret 0)) (alt "T.a" (ret 0))))' \
+    || return 1
+  malformed_lcnf_case "Alternative T.c is not a constructor of T" \
+    '(code (cases 0 "T" (alt "T.c" (ret 0))))' \
+    '(inductive "U" (ctor "T.c" 0 0 0 0 (scalars)))' || return 1
+  malformed_lcnf_case "Second default in this match" \
+    '(code (cases 0 "T" (default (ret 0)) (default (ret 0))))'
+}
+
+# A function with more parameters than OxCaml allows is refused with a message
+# that names it.
+check_too_many_parameters() {
+  local i params="" sum="0"
+  for i in $(seq 1 130); do
+    params="$params (x$i : Nat)"
+    sum="$sum + x$i"
+  done
+  echo "@[noinline] def wide$params : Nat := $sum" > Wideparams.lean
+  fails_with "declaration wide has 130 parameters; at most 126 are supported" \
+    $ocamlopt $flags -c Wideparams.lean
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
     imported_initialisers scalar_type_names array_element_types \
     entry_point computed_field_types unsafe_declarations \
     lean_directory_owner entry_point_record string_scan_bound \
     handwritten_interface library_make library_compile_link library_errors \
-    library_parallel lean_deps closed_standard_streams; do
+    library_parallel lean_deps closed_standard_streams malformed_lcnf \
+    too_many_parameters; do
   if "check_$check"; then
     echo "PASS $check"
   else

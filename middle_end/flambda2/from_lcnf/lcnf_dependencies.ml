@@ -79,11 +79,7 @@ let components (decls : L.decl list) ~init_order =
       predecessors names (String_map.add name previous map)
     | [] | [_] -> map
   in
-  let predecessors =
-    predecessors
-      (List.filter (fun name -> String_map.mem name index_of_name) init_order)
-      String_map.empty
-  in
+  let predecessors = predecessors init_order String_map.empty in
   let dependencies (decl : L.decl) =
     Option.to_list (String_map.find_opt decl.name predecessors)
     @ dependencies decl

@@ -32,5 +32,6 @@
     stores, and the first is only left out after an unchecked read of the same
     array at the same index.
 
-    Each variable must be bound only once in a declaration. *)
+    Each variable must be bound only once in a declaration, as {!Lcnf.read_file}
+    checks. *)
 val run : Lcnf.t -> Lcnf.t

@@ -315,9 +315,18 @@ let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
           function_slot;
           closure_symbol
         })
-  | _ :: _, Init _ -> Unsupported_global "initialised function"
-  | _ :: _, Once _ -> Unsupported_global "closed term with parameters"
+  | _ :: _, (Init _ | Once _) ->
+    Misc.fatal_errorf
+      "Lcnf_globals: %s is a closed term or computed by an initialiser, and \
+       has parameters (Lcnf.read_file checks that it has none)"
+      decl.name
   | _ :: _, Code _ ->
+    let arity = List.length decl.params in
+    if arity > Lambda.max_arity ()
+    then
+      L.error
+        "The Lean declaration %s has %d parameters; at most %d are supported"
+        (L.display_name decl.name) arity (Lambda.max_arity ());
     let { code_id; function_slot; closure_symbol } =
       function_identifiers compilation_unit decl
     in
@@ -335,7 +344,10 @@ let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
               (Symbol.external_symbols_compilation_unit ())
               (Linkage_name.of_string c_name)
         })
-  | [], Extern c_name -> Unsupported_global ("extern constant " ^ c_name)
+  | [], Extern c_name ->
+    Unsupported_global
+      ("names the external constant " ^ c_name
+     ^ "; only external functions are supported")
   | _, Extern_unsupported reason -> Unsupported_global reason
 
 (** The globals, and the number of them that are [Lazy_constant]. *)

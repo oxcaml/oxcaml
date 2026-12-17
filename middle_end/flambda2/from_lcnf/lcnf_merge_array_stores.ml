@@ -110,9 +110,9 @@ let use_value uses (value : L.value) =
     List.iter (use_arg uses) args
   | Mk (_, args) | Plain_object (_, args) | Fap (_, args) | Pap (_, args) ->
     List.iter (use_arg uses) args
-  | Oproj (_, var, _)
-  | Uproj (_, var, _)
-  | Sproj (_, var, _)
+  | Oproj (_, var)
+  | Uproj (_, var)
+  | Sproj (_, var)
   | Box (_, var)
   | Unbox var
   | Ctor_index (_, var) ->

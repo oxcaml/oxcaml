@@ -75,7 +75,11 @@ let make_block t env ({ layout = ctor; tag } : Ctor.t) obj_args ~usets ~ssets
       (Ctor.sorted_scalars ctor)
   in
   if List.compare_length_with obj_args ctor.size <> 0
-  then unsupported t env "constructor %s: wrong number of fields" ctor.ctor_name
+  then
+    Misc.fatal_errorf
+      "Lcnf_to_flambda: %s applied to %d fields (Lcnf.read_file checks their \
+       number)"
+      ctor.ctor_name (List.length obj_args)
   else
     let tag = Tag.Scannable.create_exn tag in
     let block_kind : P.Block_kind.t =
@@ -218,13 +222,8 @@ and let_block_with_scalars t env (binder : L.binder) ctor args k =
 and bind_value t env (binder : L.binder) (value : L.value) ~(body : E.t -> RE.t)
     : RE.t =
   let define simple = body (E.add_var env binder simple) in
-  let ctor_of_block block name : Ctor.t option =
-    match Option.bind name (G.find_ctor t) with
-    | Some _ as ctor -> ctor
-    | None -> E.known_ctor env block
-  in
-  let load_unboxed ~field block ctor ~ty =
-    match ctor_of_block block ctor with
+  let load_unboxed ~field block ~ty =
+    match E.known_ctor env block with
     | None -> unsupported t env "scalar projection from an unknown constructor"
     | Some (ctor : Ctor.t) -> (
       match B.unboxed_load t ctor ~field ~ty (E.simple_of_var env block) with
@@ -278,22 +277,21 @@ and bind_value t env (binder : L.binder) (value : L.value) ~(body : E.t -> RE.t)
       (* No value has this type. *)
       Calls.fail t env ("constructor index at the empty type " ^ type_name)
     | Some (_ :: _ as ctors) -> ctor_index t env binder var ctors ~body)
-  | Oproj (field, block, ctor) ->
+  | Oproj (field, block) ->
     B.bind_prim t env binder.hint
-      (B.block_load t ?ctor:(ctor_of_block block ctor) ~field
+      (B.block_load t ?ctor:(E.known_ctor env block) ~field
          (E.simple_of_var env block))
       ~body:define
-  | Uproj (field, block, ctor) -> load_unboxed ~field block ctor ~ty:Usize
-  | Sproj (offset, block, ctor) -> (
-    match ctor_of_block block ctor with
+  | Uproj (field, block) -> load_unboxed ~field block ~ty:Usize
+  | Sproj (offset, block) -> (
+    match E.known_ctor env block with
     | None -> unsupported t env "scalar projection from an unknown constructor"
     | Some (ctor : Ctor.t) -> (
       match Ctor.scalar_field ctor.layout ~offset with
       | None ->
         unsupported t env "constructor %s has no scalar at offset %d"
           ctor.layout.ctor_name offset
-      | Some (field, ty) ->
-        load_unboxed ~field block (Some ctor.layout.ctor_name) ~ty))
+      | Some (field, ty) -> load_unboxed ~field block ~ty))
   | Box (ty, var) ->
     B.bind_boxed t env ty (E.simple_of_var env var) ~body:define
   | Unbox var ->
