@@ -74,9 +74,10 @@ let update_lazy_prim =
 (** {1. Sizing} *)
 
 (* [layout] describes which words the GC scans, for
-   [caml_alloc_dummy_mixed]: the block's reserved header bits, then the scan
-   words of its layout block if it has one, each as 8 little-endian bytes.
-   It's empty when not compiling to native code. *)
+   [caml_alloc_dummy_mixed]: the block's reserved header bits, then its layout
+   word if that is a scan word, or the scan words of its layout block if it has
+   one, each as 8 little-endian bytes. It's empty when not compiling to native
+   code. *)
 type mixed_block_size = { size : int; layout : string }
 
 (* Simple blocks *)
@@ -210,14 +211,16 @@ let compute_mixed_block_size shape =
     in
     let size = Array.length unscannable in
     let words =
-      if Mixed_block_shape.needs_layout_word ~unscannable
-      then
-        Nativeint.of_int Mixed_block_shape.external_reserved
-        :: Mixed_block_shape.layout_words ~unscannable
-      else
+      match Mixed_block_shape.layout_word ~unscannable with
+      | None ->
         [ Nativeint.of_int
             (Mixed_block_shape.inline_reserved
                ~unscannable:(Array.get unscannable) ~wosize:size) ]
+      | Some (Scan_word scan_word) ->
+        [ Nativeint.of_int (Mixed_block_shape.extended_reserved ~unscannable);
+          scan_word ]
+      | Some (Layout_block scan_words) ->
+        Nativeint.of_int Mixed_block_shape.external_reserved :: scan_words
     in
     let layout = Bytes.create (8 * List.length words) in
     List.iteri

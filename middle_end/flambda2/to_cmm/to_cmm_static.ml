@@ -368,14 +368,20 @@ let static_const0 env res ~updates (bound_static : Bound_static.Pattern.t)
       | Mixed_record shape -> (
         let field_kinds = MBS.field_kinds shape |> Array.to_list in
         let size = MBS.size_in_words shape in
-        match To_cmm_shared.mixed_block_layout res shape with
-        | None, res ->
+        let unscannable = MBS.unscannable_words shape in
+        match
+          Flambda_kind.Mixed_block_lambda_shape.layout_word ~unscannable
+        with
+        | None ->
+          res, field_kinds, C.black_mixed_block_header tag size ~unscannable, []
+        | Some (Scan_word scan_word) ->
           ( res,
             field_kinds,
-            C.black_mixed_block_header tag size
-              ~unscannable:(MBS.unscannable_words shape),
-            [] )
-        | Some layout, res ->
+            C.black_mixed_block_header_with_scan_word tag (size + 1)
+              ~unscannable ~scan_word,
+            [C.cint scan_word] )
+        | Some (Layout_block words) ->
+          let layout, res = To_cmm_shared.layout_block res ~words in
           ( res,
             field_kinds,
             C.black_mixed_block_header_with_layout_block tag (size + 1) ~layout,

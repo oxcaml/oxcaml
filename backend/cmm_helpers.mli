@@ -119,6 +119,12 @@ val black_unscannable_block_header : int -> int -> nativeint
 val mixed_block_layout_words : unscannable:bool array -> nativeint list
 
 (** The header of a static mixed block of [sz] words, the first being its layout
+    word, the scan word [scan_word]. The block's word [i] after the layout word
+    is unscannable iff [unscannable.(i)]. *)
+val black_mixed_block_header_with_scan_word :
+  int -> int -> unscannable:bool array -> scan_word:nativeint -> nativeint
+
+(** The header of a static mixed block of [sz] words, the first being its layout
     word, pointing to [layout]. *)
 val black_mixed_block_header_with_layout_block :
   int -> int -> layout:Cmm.symbol -> nativeint
@@ -483,8 +489,9 @@ val make_closure_alloc :
 (** Allocate a mixed block of the corresponding tag, whose word [i] (not
     counting any layout word) is unscannable iff [unscannable.(i)]; [None] means
     that every word is unscannable. [layout] is the layout block, if the block
-    needs one. The [memory_chunk] list should give the memory_chunk
-    corresponding to each element from the [expression] list.
+    needs one (see [Mixed_block_shape.layout_word]). The [memory_chunk] list
+    should give the memory_chunk corresponding to each element from the
+    [expression] list.
 
     See {!make_alloc} for information about [~strict_init]. *)
 val make_mixed_alloc :

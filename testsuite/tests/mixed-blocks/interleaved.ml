@@ -62,8 +62,8 @@ let chk_tiled i r =
   chk 6 r.p6; chk 7 r.p7; chk 8 r.p8; chk 9 r.p9;
   assert (String.length r.last > 0)
 
-(* A record which the header can't describe, so it has a layout word
-   and a layout block: no repeat of the mask's last bits gives sixteen
+(* A record which the header can't describe, so it has a layout word,
+   which is a scan word: no repeat of the mask's last bits gives sixteen
    values and then a non-value. *)
 
 type v4 = #(string * string * string * string)

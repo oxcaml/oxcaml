@@ -437,9 +437,11 @@ let mixed_block_layout res shape =
   if MBS.has_layout_word shape
   then
     let unscannable = MBS.unscannable_words shape in
-    let words = Cmm_helpers.mixed_block_layout_words ~unscannable in
-    let layout, res = layout_block res ~words in
-    Some layout, res
+    match Flambda_kind.Mixed_block_lambda_shape.layout_word ~unscannable with
+    | Some (Layout_block words) ->
+      let layout, res = layout_block res ~words in
+      Some layout, res
+    | None | Some (Scan_word _) -> None, res
   else None, res
 
 module Update_kind = struct
