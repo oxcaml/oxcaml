@@ -216,9 +216,10 @@ let decode_unix_error ?file (error : Unix.error) =
       make_error kind file code details
     | None -> Other_error (Unix.error_message error, untag 0))
 
-(* The stdlib reports a failed system call with the C library's [strerror]
-   text, from which this table recovers the error. Texts that it does not
-   list become [Other_error] with code zero. *)
+(* The channels of the stdlib report a failed system call with the C
+   library's [strerror] text alone, from which this table recovers the error.
+   Texts that it does not list become [Other_error] with code zero. Everything
+   else is done with [Unix], whose errors say what the system said. *)
 let strerror_texts =
   Unix.
     [ "Operation not permitted", EPERM;
@@ -244,29 +245,8 @@ let strerror_texts =
       "File name too long", ENAMETOOLONG;
       "Directory not empty", ENOTEMPTY ]
 
-let strip_prefix prefix s =
-  let n = String.length prefix in
-  if String.length s >= n && String.sub s 0 n = prefix
-  then Some (String.sub s n (String.length s - n))
-  else None
-
-(* [message] is the text of a [Sys_error], which may start with a file name
-   and a colon. *)
+(* [message] is the text of a [Sys_error] that a channel raised. *)
 let decode_error ?file message =
-  let message =
-    match file with
-    | None -> message
-    | Some file -> (
-      match strip_prefix (file ^ ": ") message with
-      | Some rest -> rest
-      | None -> message)
-  in
-  let message =
-    match String.rindex_opt message ':' with
-    | Some i when not (List.mem_assoc message strerror_texts) ->
-      String.trim (String.sub message (i + 1) (String.length message - i - 1))
-    | _ -> message
-  in
   match List.assoc_opt message strerror_texts with
   | Some error -> decode_unix_error ?file error
   | None -> Other_error (message, untag 0)
@@ -846,23 +826,23 @@ let lean_io_prim_handle_unlock handle : unit io =
 
 let lean_io_remove_file path =
   without_nul [path] @@ fun () ->
-  protect ~file:path (fun () -> Sys.remove path)
+  protect ~file:path (fun () -> Unix.unlink path)
 
 let lean_io_create_dir path =
   without_nul [path] @@ fun () ->
-  protect ~file:path (fun () -> Sys.mkdir path 0o777)
+  protect ~file:path (fun () -> Unix.mkdir path 0o777)
 
 let lean_io_remove_dir path =
-  without_nul [path] @@ fun () -> protect ~file:path (fun () -> Sys.rmdir path)
+  without_nul [path] @@ fun () -> protect ~file:path (fun () -> Unix.rmdir path)
 
 let lean_io_rename source target =
   without_nul [source; target] @@ fun () ->
   protect ~file:(source ^ " and/or " ^ target) (fun () ->
-      Sys.rename source target)
+      Unix.rename source target)
 
 (* Lean renames without replacing, atomically, which [Unix] cannot do: see
-   [lean_spawn.c]. On a system without such a call, the target is checked
-   for and the file is then renamed, which is not atomic. *)
+   [lean_spawn.c]. As in Lean, there is no fallback that is not atomic: this
+   fails where neither the system nor the file system has such a rename. *)
 external rename_if_new : string -> string -> int = "lean_rename_if_new"
 
 let lean_io_rename_if_new source target =
@@ -871,8 +851,6 @@ let lean_io_rename_if_new source target =
       match rename_if_new source target with
       | 0 -> ()
       | code ->
-        (* As in Lean, there is no fallback that is not atomic: this fails
-           where neither the system nor the file system has such a rename. *)
         raise (Unix.Unix_error (error_of_errno (-code), "rename", target)))
 
 let lean_io_hard_link source target =
@@ -884,18 +862,27 @@ let lean_chmod path mode =
   protect ~file:path (fun () -> Unix.chmod path (tag mode))
 
 (* [IO.FS.DirEntry]s, as root and file name, in the order of [readdir];
-   [lean_runtime.ml] makes the array. *)
+   [lean_runtime.ml] makes the array. The names that the system gives, here
+   and below, are made valid UTF-8, as Lean makes them. *)
 let read_dir_entries path =
   without_nul [path] @@ fun () ->
   protect ~file:path (fun () ->
-      Array.to_list (Array.map (fun name -> path, name) (Sys.readdir path)))
+      let dir = Unix.opendir path in
+      let rec entries acc =
+        match Unix.readdir dir with
+        | "." | ".." -> entries acc
+        | name -> entries ((path, make_valid_utf_8 name) :: acc)
+        | exception End_of_file -> List.rev acc
+      in
+      Fun.protect ~finally:(fun () -> Unix.closedir dir) (fun () -> entries []))
 
-let lean_io_current_dir () = protect (fun () -> Sys.getcwd ())
+let lean_io_current_dir () =
+  protect (fun () -> make_valid_utf_8 (Unix.getcwd ()))
 
 (* As in Lean, any failure is reported as no such file. *)
 let realpath path =
   match Unix.realpath path with
-  | result -> Ok result
+  | result -> Ok (make_valid_utf_8 result)
   | exception Unix.Unix_error _ ->
     Error (No_file_or_directory (path, "", untag 2))
 
@@ -1094,7 +1081,7 @@ let lean_io_process_get_current_dir () = lean_io_current_dir ()
 
 let lean_io_process_set_current_dir path =
   without_nul [path] @@ fun () ->
-  protect ~file:path (fun () -> Sys.chdir path)
+  protect ~file:path (fun () -> Unix.chdir path)
 
 let lean_io_process_get_pid () = untag (Unix.getpid ())
 
