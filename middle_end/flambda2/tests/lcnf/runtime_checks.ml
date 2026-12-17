@@ -915,9 +915,23 @@ let number (x : Obj.t) : int =
   then int_of_float (Obj.obj x)
   else Obj.obj (Obj.field x 0)
 
-(* Of small numbers only if [scalars], to take the stores without barrier. *)
-let value_arrays ~scalars : Lean_array.t versioned =
-  let element state n = if scalars then Obj.repr n else element state n in
+(* What the arrays hold: anything; small numbers only, to take the stores
+   without barrier; or small numbers and now and then something else, when an
+   array that the collector has not been looking into has to become one that it
+   does, with the versions of it that there are. *)
+type elements =
+  | Any
+  | Small
+  | Late
+
+let value_arrays elements : Lean_array.t versioned =
+  let element state n =
+    match elements with
+    | Any -> element state n
+    | Small -> Obj.repr n
+    | Late ->
+      if Random.State.int state 150 = 0 then element state n else Obj.repr n
+  in
   let fresh state = Random.State.int state 1000 in
   let index state a = Random.State.int state (Lean_array.size a) in
   let set state a expected =
@@ -960,12 +974,26 @@ let value_arrays ~scalars : Lean_array.t versioned =
       let a = Lean_array.set a i (Obj.repr ()) in
       Lean_array.set a i (element state n), expected
   in
+  (* Now and then an array of small numbers that has nothing to do with the one
+     given. *)
+  let start_again state a expected =
+    if Random.State.int state 30 = 0
+    then
+      let size = Array.length expected in
+      if Random.State.bool state
+      then Lean_array.make size (Obj.repr 7), Array.make size 7
+      else Lean_array.init size (fun i -> Obj.repr expected.(i)), expected
+    else set state a expected
+  in
   { make =
       (fun numbers ->
         Lean_array.of_list (Array.to_list (Array.map Obj.repr numbers)));
     size = Lean_array.size;
     get = (fun a i -> number (Lean_array.get a i));
-    updates = [| set; set; modify; push; push; pop; swap |];
+    updates =
+      (match elements with
+      | Any | Small -> [| set; set; modify; push; push; pop; swap |]
+      | Late -> [| set; set; modify; push; push; pop; swap; start_again |]);
     share = (fun a -> ignore (Lean_share.share (Obj.repr a) : Lean_share.t))
   }
 
@@ -1073,10 +1101,11 @@ let check_array_versions () =
   (* The second size is of buffers that are not made in the minor heap. *)
   List.iter
     (fun (size, steps) ->
-      check_versions "arrays" (value_arrays ~scalars:false) ~seed ~size ~steps;
-      check_versions "arrays of scalars"
-        (value_arrays ~scalars:true)
-        ~seed ~size ~steps;
+      check_versions "arrays" (value_arrays Any) ~seed ~size ~steps;
+      check_versions "arrays of scalars" (value_arrays Small) ~seed ~size
+        ~steps;
+      check_versions "arrays of scalars, then not" (value_arrays Late) ~seed
+        ~size ~steps;
       check_versions "byte arrays" Byte_arrays.versioned ~seed ~size ~steps;
       check_versions "float arrays" Float_arrays.versioned ~seed ~size ~steps)
     [6, 12_000; 300, 4_000; 0, 2_000];

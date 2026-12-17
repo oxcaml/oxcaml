@@ -36,12 +36,14 @@ def next (state : Nat) : Nat := (state * 1103515245 + 12345) % 2147483648
 def checksum (a : Array Nat) : Nat :=
   a.foldl (fun h x => (h * 31 + x) % 1000003) a.size
 
-/-- The elements: scalars, numbers that are not, or one or the other. -/
+/-- The elements: scalars, numbers that are not, one or the other, or scalars
+with now and then a number that is not. -/
 def element (kind i : Nat) : Nat :=
   match kind with
   | 0 => i
   | 1 => 2 ^ 70 + i
-  | _ => if i % 3 == 0 then 2 ^ 65 * (i + 1) else i
+  | 2 => if i % 3 == 0 then 2 ^ 65 * (i + 1) else i
+  | _ => if i % 211 == 210 then 2 ^ 66 + i else i
 
 /-- Every version made along the way. Most steps update the newest version
 many times over, which is where updates happen in place; the others go back
@@ -98,6 +100,34 @@ def longLived (kind size : Nat) : List Nat := Id.run do
     if i % (3 * size + 1) == 0 then
       seen := (seen * 31 + checksum keep + checksum middle) % 1000003
   return [checksum keep, checksum middle, checksum work, seen]
+
+/-- An array of small numbers that is updated far more often than it has
+elements, with versions of it kept along the way, before a number that is not
+small is stored in it; then the same from versions that were kept. -/
+def lateBig (size : Nat) : List Nat := Id.run do
+  let mut a := Array.replicate size 1
+  let mut kept := #[a]
+  for i in [0:5 * size + 50] do
+    a := a.modify (i % size) (· + i)
+    if i % (size / 2 + 3) == 0 then kept := kept.push a
+    if i % (2 * size + 1) == 0 then a := (a.push i).swapIfInBounds 0 (i % size)
+  let small := a
+  a := a.setIfInBounds (size / 2) (2 ^ 80)
+  kept := kept.push a
+  for i in [0:3 * size + 50] do
+    a := a.modify ((7 * i) % size) (· + i)
+    if i % (size + 5) == 0 then kept := kept.push a
+  let mut b := (kept[1]!.push (2 ^ 70)).pop
+  let mut c := kept[kept.size / 2]!
+  for i in [0:2 * size + 40] do
+    b := b.modify (i % size) (· * 2)
+    c := c.swapIfInBounds (i % size) ((3 * i) % size)
+    if i == size + 20 then
+      b := b.setIfInBounds 0 (2 ^ 90 + i)
+      c := c.push (2 ^ 64)
+      kept := (kept.push b).push c
+  return kept.toList.map checksum ++
+    [checksum small, checksum a, checksum b, checksum c]
 
 def byteChecksum (a : ByteArray) : Nat :=
   a.foldl (fun h x => (h * 31 + x.toNat) % 1000003) a.size
@@ -214,6 +244,9 @@ def results : List String :=
     toString (summary (versions 0 0 4 100)),
     toString (summary (versions 2 300 5 40)),
     toString (summary (versions 1 40 6 300)),
+    toString (summary (versions 3 8 7 200)),
+    toString (summary (versions 3 150 8 60)),
+    toString (lateBig 5), toString (lateBig 100), toString (lateBig 700),
     toString (longLived 0 5), toString (longLived 1 7),
     toString (longLived 2 300), toString (longLived 0 1000),
     toString (byteVersions 8 1 300), toString (byteVersions 200 2 100),
