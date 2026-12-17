@@ -887,6 +887,35 @@ END
   fi
 }
 
+# A program that starts many children one after the other, as Lean programs
+# do, does not run out of descriptors: Lean closes the pipes of a child as
+# soon as the program drops them, and here they are closed when descriptors
+# run out. Under a limit of 64 descriptors, the 28th child failed.
+check_descriptors_of_dropped_children() {
+  local log ending
+  cat > Manychildren.lean <<END
+def main : IO Unit := do
+  for i in [0:200] do
+    try
+      let out ← IO.Process.output { cmd := "true" }
+      if out.exitCode != 0 then throw (IO.userError "true failed")
+    catch e => IO.println s!"failed at {i}: {e}"; return
+  IO.println "done"
+END
+  compile -c Manychildren.lean || return 1
+  compile $libs Manychildren.cmx -o many_children.exe || return 1
+  new_log many_children.out
+  LEAN_NUM_THREADS=1 run_limited "$timeout" "$log.ending" \
+    sh -c 'ulimit -n 64 && exec ./many_children.exe' > "$log" 2>&1
+  ending=$(cat "$log.ending")
+  if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != done ]; then
+    echo "  $check: many_children.exe under ulimit -n 64" \
+      "$(describe_ending "$timeout" "$ending"), output" \
+      "\"$(escaped < "$log")\"; expected exit 0 and done; see $PWD/$log"
+    return 1
+  fi
+}
+
 # A file of LCNF code that is not what the exporter writes is refused, with a
 # message that points at the offending form, whatever the options.
 malformed_lcnf_case() {
@@ -986,7 +1015,7 @@ for check in stale_interface several_inputs archive_order \
     lean_directory_owner entry_point_record string_scan_bound \
     handwritten_interface library_make library_compile_link library_errors \
     library_parallel lean_deps closed_standard_streams malformed_lcnf \
-    too_many_parameters stubbed_extern; do
+    too_many_parameters stubbed_extern descriptors_of_dropped_children; do
   if "check_$check"; then
     echo "PASS $check"
   else

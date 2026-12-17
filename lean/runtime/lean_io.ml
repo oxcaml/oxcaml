@@ -685,8 +685,9 @@ let is_out_of_files = function
   | _ -> false
 
 (* Lean closes a handle once it is unreachable, so a program may open many
-   files one after the other. When the descriptors run out, collecting
-   closes those of the unreachable handles. *)
+   files, or start many children, one after the other. Every function that
+   makes descriptors goes through this: when they run out, collecting closes
+   those of the unreachable handles, and [f] is tried once more. *)
 let retry_out_of_files f =
   match f () with
   | result -> result
@@ -958,7 +959,7 @@ let lean_chmod path mode =
 let read_dir_entries path =
   without_nul [path] @@ fun () ->
   protect ~file:path (fun () ->
-      let dir = Unix.opendir path in
+      let dir = retry_out_of_files (fun () -> Unix.opendir path) in
       let rec entries acc =
         match Unix.readdir dir with
         | "." | ".." -> entries acc
@@ -1452,24 +1453,31 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
         process = new_process ~pid ~group:setsid
       }
   in
-  let failed error =
-    close_null ();
-    Array.iter
-      (Option.iter (fun (r, w) ->
-           close_noerr r;
-           close_noerr w))
-      pipes;
-    error
+  (* [start], which leaves no descriptor open if it fails. *)
+  let attempt () =
+    match start () with
+    | pid -> pid
+    | exception (Unix.Unix_error _ as exn) ->
+      close_null ();
+      Array.iteri
+        (fun i pipe ->
+          Option.iter
+            (fun (r, w) ->
+              close_noerr r;
+              close_noerr w)
+            pipe;
+          pipes.(i) <- None)
+        pipes;
+      raise exn
   in
   without_nul strings @@ fun () ->
   ignore_sigpipe ();
   reap_children ();
-  match start () with
+  match retry_out_of_files attempt with
   | pid -> finish pid
   | exception Unix.Unix_error (error, "exec", _) ->
-    failed (Error (spawn_error ~cmd ~cwd error))
-  | exception Unix.Unix_error (error, _, _) ->
-    failed (Error (decode_unix_error error))
+    Error (spawn_error ~cmd ~cwd error)
+  | exception Unix.Unix_error (error, _, _) -> Error (decode_unix_error error)
 
 (* Whether the child has exited, waiting for it to if [block], without
    collecting its exit status: see [lean_spawn.c]. *)
