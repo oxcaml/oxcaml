@@ -211,8 +211,12 @@ let in_place place f =
 (* This program run again with [args], [LEAN_ABORT_ON_PANIC] set only with
    [~abort] and [LEAN_BACKTRACE] set to [0], its standard error going to a new
    file. *)
-let start_again ?(runparam = "") ~abort args =
-  let file = Filename.temp_file "runtime_checks" ".stderr" in
+let start_again ?(runparam = "") ?file ~abort args =
+  let file =
+    match file with
+    | Some file -> file
+    | None -> Filename.temp_file "runtime_checks" ".stderr"
+  in
   let stderr = Unix.openfile file [O_WRONLY; O_TRUNC] 0o600 in
   let set var entry = String.starts_with ~prefix:(var ^ "=") entry in
   let env =
@@ -2105,6 +2109,36 @@ let check_at_exit_after_panic () =
       "task", panic;
       "dedicated", panic ]
 
+(* A panic whose message cannot be written still aborts, under
+   [LEAN_ABORT_ON_PANIC], or exits, and so does a [main] that returns an
+   error. Each is that of this program run again with standard error on
+   /dev/full, with [unwritable] and the case. *)
+let unwritable = function
+  | "panic!" -> ignore (R.lean_panic_fn 0 "a panic" : int)
+  | "panic! in a task" ->
+    in_place "dedicated" (fun () -> ignore (R.lean_panic_fn 0 "a panic" : int))
+  | "internal panic" -> (List.assoc "2^(2^32)" panicking) ()
+  | "uncaught error" -> Lean_types.Program.uncaught_error "an error"
+  | case -> fail "no case %s" case
+
+let check_unwritable () =
+  List.iter
+    (fun (case, abort, wanted) ->
+      let pid, _ =
+        start_again ~file:"/dev/full" ~abort ["unwritable"; case]
+      in
+      let _, status = Unix.waitpid [] pid in
+      check (status = wanted)
+        "%s with standard error on /dev/full%s %s, not %s" case
+        (if abort then " under LEAN_ABORT_ON_PANIC" else "")
+        (describe_status status) (describe_status wanted))
+    [ "panic!", true, Unix.WSIGNALED Sys.sigabrt;
+      "panic! in a task", true, WSIGNALED Sys.sigabrt;
+      "panic!", false, WEXITED 0;
+      "internal panic", true, WSIGNALED Sys.sigabrt;
+      "internal panic", false, WEXITED 1;
+      "uncaught error", false, WEXITED 1 ]
+
 let check_all () =
   check_exclusive ();
   check_heartbeats ();
@@ -2136,7 +2170,8 @@ let check_all () =
   check_unchecked_out_of_bounds ();
   check_get_errors ();
   check_escaping_main ();
-  check_at_exit_after_panic ()
+  check_at_exit_after_panic ();
+  check_unwritable ()
 
 let () =
   match Array.to_list Sys.argv with
@@ -2144,6 +2179,7 @@ let () =
   | [_; "dropped"] -> wait_for_dropped ()
   | [_; "run"; what] -> run_main_beside_a_task what
   | [_; "at-exit"; place] -> panic_after_at_exit place
+  | [_; "unwritable"; case] -> unwritable case
   | [_; "overflow"; place] ->
     in_place place (fun () -> ignore (deep (Sys.opaque_identity max_int) : int))
   | _ :: "uncaught" :: what :: _ ->

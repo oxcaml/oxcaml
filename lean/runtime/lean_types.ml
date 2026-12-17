@@ -214,6 +214,10 @@ module Program = struct
       Lean_nat.exit_without_waiting ();
       Printexc.raise_with_backtrace exn backtrace
 
+  let uncaught_error message =
+    (try prerr_endline ("uncaught exception: " ^ message) with _ -> ());
+    exit 1
+
   let arguments () =
     match Stdlib.Array.to_list Sys.argv with
     | [] -> []

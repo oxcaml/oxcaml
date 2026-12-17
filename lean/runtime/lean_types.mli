@@ -161,6 +161,11 @@ module Program : sig
       finish. *)
   val run : (unit -> unit) -> unit
 
+  (** Ends the program as Lean does when [main] returns an error, whose text is
+      [message]: prints [uncaught exception: message] on standard error, if it
+      can, and exits with status 1. *)
+  val uncaught_error : string -> 'a
+
   (** The arguments of the program, without its name, as Lean's [main] takes
       them: valid UTF-8, each invalid sequence of bytes having become U+FFFD, as
       Lean's [lean_mk_string] makes them. *)

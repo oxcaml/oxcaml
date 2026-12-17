@@ -944,10 +944,8 @@ let entry_point unit { arguments; exit_code } =
       (if arguments then "(Lean_types.Program.arguments ()) " else "");
     (if exit_code then "    | Ok code -> exit code" else "    | Ok () -> ()");
     "    | Error error ->";
-    "      prerr_endline";
-    "        (\"uncaught exception: \"";
-    "        ^ Init__System__IOError.io_error_to_string error);";
-    "      exit 1)";
+    "      Lean_types.Program.uncaught_error";
+    "        (Init__System__IOError.io_error_to_string error))";
   ]
 
 (* The [.cmx] file, as the linker finds it, and the unit, of a [.cmx] file

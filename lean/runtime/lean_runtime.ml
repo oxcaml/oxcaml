@@ -249,13 +249,16 @@ external supports_backtrace : unit -> bool = "lean_supports_backtrace"
 [@@noalloc]
 
 (* Lean writes what a panic prints to its own standard error, which a program
-   can replace, unless the panic is about to end the process. *)
+   can replace, unless the panic is about to end the process. A line that
+   cannot be written is lost, and the panic goes on, as in Lean. *)
 let panic_eprintln ~direct line =
-  if direct
-  then prerr_endline line
-  else
-    let (_ : unit io) = (lean_get_stderr ()).put_str (line ^ "\n") () in
-    ()
+  try
+    if direct
+    then prerr_endline line
+    else
+      let (_ : unit io) = (lean_get_stderr ()).put_str (line ^ "\n") () in
+      ()
+  with _ -> ()
 
 (* The frames are OxCaml's, and have names and positions only in what was
    compiled with [-g]. *)
