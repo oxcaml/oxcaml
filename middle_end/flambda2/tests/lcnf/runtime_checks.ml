@@ -1915,6 +1915,29 @@ let check_priorities () =
         fail "a task of priority %d: the program does not end" priority)
     [-2; -1; 0; 8; 9; 100]
 
+(* A domain that cannot be made for a reason other than there being no more,
+   such as a hook that the host installed failing, is reported once on
+   standard error; the tasks still run. *)
+let spawn_after_failing_hook () =
+  Domain.before_first_spawn (fun () -> failwith "hook failed");
+  Lean_task.init ();
+  let tasks =
+    List.init 3 (fun i -> Lean_task.spawn (fun () -> i) ~priority:0)
+  in
+  exit (if List.map Lean_task.get tasks = [0; 1; 2] then 0 else 3)
+
+let check_failing_spawn_hook () =
+  let wanted =
+    "Lean runtime: a domain for tasks could not be made: hook failed\n"
+  in
+  match run_again_for_a_while ["failing-hook"] with
+  | Some (WEXITED 0), text when String.equal text wanted -> ()
+  | Some status, text ->
+    fail "tasks after a failing spawn hook: the program %s and prints %S, not \
+          status 0 and %S"
+      (describe_status status) text wanted
+  | None, _ -> fail "tasks after a failing spawn hook: the program does not end"
+
 let check_all () =
   check_exclusive ();
   check_heartbeats ();
@@ -1940,7 +1963,8 @@ let check_all () =
   check_minor_heap ();
   check_conversion_errors ();
   check_priorities ();
-  check_heartbeats_per_domain ()
+  check_heartbeats_per_domain ();
+  check_failing_spawn_hook ()
 
 let () =
   match Array.to_list Sys.argv with
@@ -1960,4 +1984,5 @@ let () =
   | [_; "minor-heap"; start; chosen_by] ->
     minor_heap_after_start start chosen_by
   | [_; "priority"; priority] -> spawn_with_priority (int_of_string priority)
+  | [_; "failing-hook"] -> spawn_after_failing_hook ()
   | _ -> check_all ()

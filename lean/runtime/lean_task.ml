@@ -770,6 +770,26 @@ let rec claim (cell : cell) =
     then Some job
     else claim cell
 
+(** Says on standard error, once, that a domain could not be made, unless
+    [message], that of the [Failure] that [Domain.spawn] raised, says that
+    there are no more domains to be had ([caml_domain_spawn]): a hook that the
+    host installed with [Domain.before_first_spawn] may have failed. The pool
+    makes do without the domain in any case. *)
+let spawn_failed =
+  let reported = Atomic.make false in
+  fun message ->
+    let capacity =
+      String.equal message "failed to allocate domain"
+      || String.equal message "domain creation not allowed during shutdown"
+      || String.starts_with ~prefix:"failed to create domain thread" message
+    in
+    if (not capacity) && not (Atomic.exchange reported true)
+    then
+      try
+        prerr_endline
+          ("Lean runtime: a domain for tasks could not be made: " ^ message)
+      with _ -> ()
+
 (** Makes [item] start: in the queue of its priority (waking or creating a
     worker for it), in a domain of its own, or here and now. *)
 let rec start item =
@@ -837,7 +857,8 @@ and enqueue item ~first =
 and spawn_worker () =
   match (Domain.Safe.spawn [@alert "-use_multicore"]) (in_domain worker) with
   | (_ : unit Domain.t) -> ()
-  | exception Failure _ ->
+  | exception Failure message ->
+    spawn_failed message;
     (* There are no more domains to be had. If there are none at all, whatever
        is queued is run here. *)
     let workers =
@@ -866,7 +887,8 @@ and start_dedicated (cell : cell) =
   in
   match (Domain.Safe.spawn [@alert "-use_multicore"]) (in_domain body) with
   | (_ : unit Domain.t) -> ()
-  | exception Failure _ ->
+  | exception Failure message ->
+    spawn_failed message;
     (* Without a domain for it, the task is queued in the pool, with the
        highest priority. *)
     finish ();
