@@ -657,9 +657,13 @@ let close handle =
   Option.iter In_channel.close_noerr (input handle);
   Option.iter Out_channel.close_noerr (output handle)
 
+(* Whether the channels of a handle may seek: on a regular file or a block
+   device. [lseek] succeeds on other files too, /dev/null for one, without
+   going where it was asked, which a channel takes for a failure. *)
 let is_seekable fd =
-  match Unix.LargeFile.lseek fd 0L SEEK_CUR with
-  | (_ : int64) -> true
+  match (Unix.LargeFile.fstat fd).st_kind with
+  | S_REG | S_BLK -> true
+  | S_DIR | S_CHR | S_LNK | S_FIFO | S_SOCK -> false
   | exception Unix.Unix_error _ -> false
 
 let make_handle ?(pipe = false) channels =
@@ -871,15 +875,21 @@ let lean_io_prim_handle_flush handle =
       | Writes output | Both { output; _ } -> Out_channel.flush output
       | Reads _ -> ())
 
+(* A handle that cannot seek is only asked to by the system, which fails, as
+   C's [fseek] does, for a pipe, and succeeds for /dev/null, for example. *)
 let lean_io_prim_handle_rewind handle =
   locked handle (fun channels ->
-      match channels with
-      | Reads input -> resync_input input 0L
-      | Writes output -> Out_channel.seek output 0L
-      | Both ({ input; output; _ } as both) ->
-        Out_channel.seek output 0L;
-        resync_input input 0L;
-        both.reading <- true)
+      if not handle.seekable
+      then
+        ignore (Unix.LargeFile.lseek (descriptor channels) 0L SEEK_SET : int64)
+      else
+        match channels with
+        | Reads input -> resync_input input 0L
+        | Writes output -> Out_channel.seek output 0L
+        | Both ({ input; output; _ } as both) ->
+          Out_channel.seek output 0L;
+          resync_input input 0L;
+          both.reading <- true)
 
 (* [ftruncate] at the current position. *)
 let lean_io_prim_handle_truncate handle =

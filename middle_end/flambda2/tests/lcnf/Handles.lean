@@ -103,4 +103,13 @@ def main : IO Unit := do
   let (err, _) ← IO.FS.withIsolatedStreams (isolateStderr := true) do
     allocprof "profiled" (IO.println "in allocprof")
   IO.println (repr err)
+  -- A device that is not a file of contents: writing then reading, and
+  -- rewinding, succeed on /dev/null, which no position is kept for.
+  let null ← IO.FS.Handle.mk "/dev/null" .readWrite
+  null.putStr "ok"
+  null.flush
+  IO.println (← outcome do return s!"{repr (← null.getLine)}")
+  IO.println (← outcome do null.rewind; return "rewound")
+  let nullRead ← IO.FS.Handle.mk "/dev/null" .read
+  IO.println (← outcome do nullRead.rewind; return "rewound")
   remove
