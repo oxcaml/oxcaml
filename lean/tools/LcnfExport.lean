@@ -623,7 +623,9 @@ def lastMacroScope (n : Name) : Nat :=
 
 /-- What [initialize] and [builtin_initialize] declare in a module, in the
 order in which Lean runs them, which is the order of declaration: constants,
-and actions run only for their effects (marked [true]).
+and actions run only for their effects (marked [true]). An action marked
+[meta] is left out: as for a module imported with [meta import] (see
+[initImports]), Lean runs it only to compile the modules that import this one.
 
 Lean records the declarations of each of the two kinds in order, and that is
 what is used; source positions would not do, since several declarations can
@@ -633,7 +635,8 @@ macro scopes of the actions: one use of a macro can declare both kinds. -/
 def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
   let env ← getEnv
   let entries (attr : ParametricAttribute Name) :=
-    attr.ext.getModuleEntries env modIdx
+    (attr.ext.getModuleEntries env modIdx).filter fun (n, f) =>
+      !(f.isAnonymous && isMarkedMeta env n)
   let builtin := entries builtinInitAttr
   let regular := (entries regularInitAttr).filter fun (n, _) =>
     !builtin.any (·.1 == n)
@@ -667,12 +670,18 @@ def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
 imports, which is the order in which Lean initialises them. An imported module
 without initialisers stands for what this function gives for it; so every
 module whose initialisers Lean runs before those of [modIdx] is listed, or is
-found from one that is listed. -/
+found from one that is listed.
+
+A module imported with [meta import] is left out: the program that Lean
+makes of a module (under [module]) initialises it only if it is also imported
+at run time. (Lean also initialises it when the program's own module is not
+under [module], which a unit cannot depend on.) -/
 partial def initImports (modIdx : ModuleIdx) : ExportM (Array ModuleIdx) := do
   if let some found := (← get).initImports[modIdx.toNat]? then return found
   let env ← getEnv
   let mut out : Array ModuleIdx := #[]
   for i in (env.header.moduleData[modIdx.toNat]?.map (·.imports)).getD #[] do
+    if i.isMeta then continue
     let some idx := env.getModuleIdx? i.module | continue
     let found ←
       if hasInitialisers env idx then pure #[idx] else initImports idx
