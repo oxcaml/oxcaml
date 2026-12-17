@@ -174,18 +174,6 @@ let display_name name =
 
 let synthetic_param ~hint ty = { var = -1; hint; ty }
 
-let map_code t ~f =
-  let decls =
-    List.map
-      (fun decl ->
-        match decl.body with
-        | Code c -> { decl with body = Code (f c) }
-        | Once c -> { decl with body = Once (f c) }
-        | Init _ | Import _ | Extern _ | Extern_unsupported _ -> decl)
-      t.decls
-  in
-  { t with decls }
-
 let ty_is_scalar = function
   | Object | Tobject | Tagged | Erased | Void -> false
   | Uint8 | Uint16 | Uint32 | Uint64 | Usize | Float | Float32 -> true

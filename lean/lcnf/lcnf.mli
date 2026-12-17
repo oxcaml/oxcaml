@@ -204,10 +204,6 @@ val ty_is_scalar : ty -> bool
     makes up. *)
 val synthetic_param : hint:string -> ty -> binder
 
-(** [t] with [f] applied to the code of each declaration. [f] must keep it as
-    {!read_file} checks it. *)
-val map_code : t -> f:(code -> code) -> t
-
 (** Raised for input that cannot be compiled. *)
 exception Error of string
 

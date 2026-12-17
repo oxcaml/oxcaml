@@ -536,7 +536,6 @@ let convert ~machine_width ~compilation_unit (program : L.t) : result =
   L.report_errors ~file:program.file @@ fun () ->
   check_unit_name compilation_unit program;
   Lcnf_runtime.check_is_available ();
-  let program = Lcnf_merge_array_stores.run program in
   let t = G.create ~machine_width ~compilation_unit program in
   let return_continuation =
     Continuation.create ~sort:Toplevel_return ~name:"ret" ()

@@ -31,7 +31,9 @@
 type t = private
   { vars : (Simple.t * Lcnf.ty) Numbers.Int.Map.t;
     ctors : Lcnf_ctor.t Numbers.Int.Map.t;
-        (** Variables known to hold a block made by a given constructor. *)
+        (** Variables known to hold a block made by a given constructor. An
+            entry is not removed when its variable is bound again: it relies on
+            each variable being bound once, as {!Lcnf.read_file} checks. *)
     join_points : (Continuation.t * Lcnf.binder list) Numbers.Int.Map.t;
         (** With their parameters. *)
     return_continuation : Continuation.t;
