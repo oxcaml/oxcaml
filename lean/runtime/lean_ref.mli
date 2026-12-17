@@ -35,10 +35,13 @@ val make : Obj.t -> t @@ portable
 
 val get : t -> Obj.t
 
-(** Empties a shared reference, which every other operation then waits for
-    until [put] fills it. *)
+(** Empties the reference until [put] fills it again. Meanwhile [get],
+    [take] and [swap] wait if the reference is shared, and end the program
+    with Lean's internal panic "null reference read" if it is not. *)
 val take : t -> Obj.t
 
+(** Fills the reference, which does not wait: after a [take], this is how the
+    reference is given back. *)
 val put : t -> Obj.t -> unit @@ portable
 
 val swap : t -> Obj.t -> Obj.t

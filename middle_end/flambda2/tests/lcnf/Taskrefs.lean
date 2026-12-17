@@ -52,6 +52,17 @@ unsafe def countedImpl (forces : IO.Ref Nat) (n : Nat) : Nat :=
 @[implemented_by countedImpl]
 opaque counted (forces : IO.Ref Nat) (n : Nat) : Nat
 
+unsafe def takeImpl (r : IO.Ref Nat) : BaseIO Nat := ST.Ref.take r
+
+unsafe def putImpl (r : IO.Ref Nat) (a : Nat) : BaseIO Unit := ST.Ref.put r a
+
+/-- `ST.Ref.take`, which empties `r` until `put` fills it. -/
+@[implemented_by takeImpl]
+opaque take (r : IO.Ref Nat) : BaseIO Nat
+
+@[implemented_by putImpl]
+opaque put (r : IO.Ref Nat) (a : Nat) : BaseIO Unit
+
 def main : IO Unit := do
   -- `modify` is atomic: no update may be lost.
   let counter ← IO.mkRef 0
@@ -160,3 +171,15 @@ def main : IO Unit := do
   for t in waiters do
     seen := seen + (← IO.ofExcept t.get)
   IO.println s!"held reference {← cell.get} {seen}"
+  -- A reference taken before any other task can reach it, then given to a
+  -- task that reads it: the task waits for the value that is put back.
+  let cell ← IO.mkRef 1
+  let old ← take cell
+  let started : IO.Promise Unit ← IO.Promise.new
+  let reader ← IO.asTask (prio := .dedicated) do
+    started.resolve ()
+    cell.get
+  let _ ← IO.wait started.result?
+  IO.sleep 50
+  put cell (old + 1)
+  IO.println s!"taken reference {← IO.ofExcept reader.get}"
