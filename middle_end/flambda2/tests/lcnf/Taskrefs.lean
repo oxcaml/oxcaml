@@ -43,6 +43,15 @@ computes while it holds a thunk or a reference. -/
 @[implemented_by awaitImpl]
 opaque await (started : IO.Promise Unit) (gate : Task (Option Nat)) : Nat
 
+unsafe def countedImpl (forces : IO.Ref Nat) (n : Nat) : Nat :=
+  unsafeBaseIO do
+    forces.modify (· + 1)
+    return expensive n
+
+/-- `expensive n`, counting in `forces` how many times it is computed. -/
+@[implemented_by countedImpl]
+opaque counted (forces : IO.Ref Nat) (n : Nat) : Nat
+
 def main : IO Unit := do
   -- `modify` is atomic: no update may be lost.
   let counter ← IO.mkRef 0
@@ -62,7 +71,10 @@ def main : IO Unit := do
   for t in tasks do
     let _ ← IO.ofExcept t.get
   let entries ← log.get
-  IO.println s!"log {entries.size} {entries.foldl (· + ·) 0}"
+  let expected := (List.range 16).flatMap fun i =>
+    (List.range 200).map (i * 1000 + ·)
+  IO.println s!"log {entries.size} \
+    {entries.qsort (· < ·) == expected.toArray.qsort (· < ·)}"
   -- References and arrays of another module.
   let tasks ← (List.range 16).mapM fun i => IO.asTask do
     for j in [0:100] do
@@ -72,7 +84,9 @@ def main : IO Unit := do
   for t in tasks do
     sums := sums + (← IO.ofExcept t.get)
   let entries ← globalLog.get
-  IO.println s!"global {entries.size} {entries.foldl (· + ·) 0} {sums} \
+  let expected := (List.range 16).flatMap fun i => (List.range 100).map (i + ·)
+  IO.println s!"global {entries.size} \
+    {entries.qsort (· < ·) == expected.toArray.qsort (· < ·)} {sums} \
     {globalTable.size}"
   -- `modifyGet`, `swap` and `set` from several tasks.
   let ticket ← IO.mkRef 0
@@ -88,15 +102,16 @@ def main : IO Unit := do
   IO.println s!"tickets {sorted.size} {sorted == Array.range 1600}"
   let slot ← IO.mkRef 0
   let tasks ← (List.range 16).mapM fun i => IO.asTask do
-    let mut seen := 0
+    let mut seen := #[]
     for j in [0:100] do
-      seen := seen + (← slot.swap (i * 100 + j + 1))
+      seen := seen.push (← slot.swap (i * 100 + j + 1))
     return seen
-  let mut swapped := 0
+  let mut swapped := #[]
   for t in tasks do
-    swapped := swapped + (← IO.ofExcept t.get)
+    swapped := swapped ++ (← IO.ofExcept t.get)
   -- Every value written is read back exactly once, the last one by us.
-  IO.println s!"swap {swapped + (← slot.get)}"
+  let read := (swapped.push (← slot.get)).qsort (· < ·)
+  IO.println s!"swap {read == Array.range 1601}"
   -- A reference made by a task and returned.
   let made ← IO.asTask do
     let r ← IO.mkRef #[1, 2, 3]
@@ -106,9 +121,12 @@ def main : IO Unit := do
   r.modify (·.push 5)
   IO.println s!"returned {← r.get}"
   -- A thunk forced by many tasks is computed once, and all see its value.
-  let thunk := Thunk.mk fun _ => expensive 100000
+  let forces ← IO.mkRef 0
+  let thunk := Thunk.mk fun _ => counted forces 100000
   let tasks := (List.range 32).map fun i => Task.spawn fun _ => thunk.get + i
   IO.println s!"thunk {(tasks.map Task.get).foldl (· + ·) 0} {thunk.get}"
+  -- Read once the line above, and so every task, has been computed.
+  IO.println s!"computed {← forces.get} times"
   let arrayThunk := Thunk.mk fun _ => Array.range 50
   let tasks := (List.range 32).map fun i => Task.spawn fun _ =>
     (arrayThunk.get.push i).foldl (· + ·) 0
