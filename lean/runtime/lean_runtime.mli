@@ -106,7 +106,7 @@ val lean_nat_big_to_decimal : nat -> string
 
 val oxcaml_cstr_to_nat : string -> nat
 
-val lean_string_slice_to_nat : Obj.t -> Obj.t
+val lean_string_slice_to_nat : Obj.t -> nat option
 
 val lean_system_platform_nbits : unit -> nat
 
@@ -182,15 +182,15 @@ val lean_int64_of_nat : nat -> int64_u
 
 val lean_isize_of_nat : nat -> nativeint_u
 
-val lean_int8_of_int : nat -> int#
+val lean_int8_of_int : lean_int -> int#
 
-val lean_int16_of_int : nat -> int#
+val lean_int16_of_int : lean_int -> int#
 
-val lean_int32_of_int : nat -> int#
+val lean_int32_of_int : lean_int -> int#
 
-val lean_int64_of_int : nat -> int64_u
+val lean_int64_of_int : lean_int -> int64_u
 
-val lean_isize_of_int : nat -> nativeint_u
+val lean_isize_of_int : lean_int -> nativeint_u
 
 val lean_uint8_to_nat : int# -> nat
 
@@ -212,33 +212,7 @@ val lean_int64_to_int_sint : int64_u -> lean_int
 
 val lean_isize_to_int : nativeint_u -> lean_int
 
-(** [nat_of_int] and [int_of_int] are for the tests of the runtime. The
-    argument of [nat_of_int] must not be negative. *)
-val nat_of_int : int -> nat
-
-val int_of_int : int -> lean_int
-
-type io_error =
-  Lean_io.io_error =
-  | Already_exists of string option * string * int#
-  | Other_error of string * int#
-  | Resource_busy of string * int#
-  | Resource_vanished of string * int#
-  | Unsupported_operation of string * int#
-  | Hardware_fault of string * int#
-  | Unsatisfied_constraints of string * int#
-  | Illegal_operation of string * int#
-  | Protocol_error of string * int#
-  | Time_expired of string * int#
-  | Interrupted of string * string * int#
-  | No_file_or_directory of string * string * int#
-  | Invalid_argument of string option * string * int#
-  | Permission_denied of string option * string * int#
-  | Resource_exhausted of string option * string * int#
-  | Inappropriate_type of string option * string * int#
-  | No_such_thing of string option * string * int#
-  | Unexpected_eof
-  | User_error of string
+type io_error = Lean_io.io_error
 
 type 'a io = ('a, io_error) result
 
@@ -275,7 +249,7 @@ val lean_io_prim_handle_mk : string -> int# -> handle io
 val lean_io_prim_handle_read :
   handle -> nativeint_u -> Lean_sarray.Byte_array.t io
 
-val lean_io_prim_handle_get_line : handle -> String.t io
+val lean_io_prim_handle_get_line : handle -> string io
 
 val lean_io_prim_handle_write : handle -> Lean_sarray.Byte_array.t -> unit io
 
@@ -327,11 +301,11 @@ val lean_io_create_tempfile : unit -> (handle * string, io_error) result
 
 val lean_io_create_tempdir : unit -> (string, io_error) result
 
-val lean_io_getenv : string -> String.t option
+val lean_io_getenv : string -> string option
 
-val lean_io_mono_nanos_now : unit -> Lean_nat.nat
+val lean_io_mono_nanos_now : unit -> nat
 
-val lean_io_mono_ms_now : unit -> Lean_nat.nat
+val lean_io_mono_ms_now : unit -> nat
 
 val lean_io_get_random_bytes : nativeint_u -> Lean_sarray.Byte_array.t io
 
@@ -345,9 +319,9 @@ val lean_io_mark_end_initialization : unit -> unit
 
 val lean_io_initializing : unit -> int#
 
-val lean_io_get_num_heartbeats : unit -> Lean_nat.nat
+val lean_io_get_num_heartbeats : unit -> nat
 
-val lean_io_set_heartbeats : Lean_nat.nat -> unit
+val lean_io_set_heartbeats : nat -> unit
 
 val lean_io_process_get_current_dir : unit -> string io
 
@@ -384,28 +358,28 @@ val lean_finalize_task_manager : unit -> unit
 
 val lean_task_pure : 'a -> 'a Lean_task.t
 
-val lean_task_spawn : (unit -> 'a) -> Lean_nat.nat -> 'a Lean_task.t
+val lean_task_spawn : (unit -> 'a) -> nat -> 'a Lean_task.t
 
 val lean_task_get : 'a Lean_task.t -> 'a
 
 val lean_task_get_own : 'a Lean_task.t -> 'a
 
 val lean_task_map :
-  ('a -> 'b) -> 'a Lean_task.t -> Lean_nat.nat -> int# -> 'b Lean_task.t
+  ('a -> 'b) -> 'a Lean_task.t -> nat -> int# -> 'b Lean_task.t
 
 val lean_task_bind :
   'a Lean_task.t ->
-  ('a -> 'b Lean_task.t) -> Lean_nat.nat -> int# -> 'b Lean_task.t
+  ('a -> 'b Lean_task.t) -> nat -> int# -> 'b Lean_task.t
 
-val lean_io_as_task : (unit -> 'a) -> Lean_nat.nat -> 'a Lean_task.t
+val lean_io_as_task : (unit -> 'a) -> nat -> 'a Lean_task.t
 
 val lean_io_map_task :
   ('a -> unit -> 'b) ->
-  'a Lean_task.t -> Lean_nat.nat -> int# -> 'b Lean_task.t
+  'a Lean_task.t -> nat -> int# -> 'b Lean_task.t
 
 val lean_io_bind_task :
   'a Lean_task.t ->
-  ('a -> unit -> 'b Lean_task.t) -> Lean_nat.nat -> int# -> 'b Lean_task.t
+  ('a -> unit -> 'b Lean_task.t) -> nat -> int# -> 'b Lean_task.t
 
 val lean_io_wait : 'a Lean_task.t -> 'a
 
@@ -429,27 +403,6 @@ val lean_io_check_canceled : unit -> int#
 val oxcaml_mark_persistent : Obj.t -> Obj.t
 
 val oxcaml_run_init : Obj.t io -> Obj.t
-
-(** How unboxed numbers are boxed, for the tests of the runtime. *)
-external tag : int# -> int = "%tag_int"
-
-external untag : int -> int# = "%untag_int"
-
-external box_int64 : int64_u -> int64 = "%box_int64"
-
-external unbox_int64 : int64 -> int64_u = "%unbox_int64"
-
-external box_nativeint : nativeint_u -> nativeint = "%box_nativeint"
-
-external unbox_nativeint : nativeint -> nativeint_u = "%unbox_nativeint"
-
-external box_float : float# -> float = "%box_float"
-
-external unbox_float : float -> float# = "%unbox_float"
-
-external box_float32 : float32_u -> float32 = "%box_float32"
-
-external unbox_float32 : float32 -> float32_u = "%unbox_float32"
 
 (** A Lean [Array] of elements of the given type: a [Lean_array.t], which
     does not say what it holds. Every array in this interface has this type,
@@ -1061,58 +1014,58 @@ val lean_uint64_mix_hash : int64_u -> int64_u -> int64_u
 
 val lean_uint32_mix_hash : int# -> int# -> int#
 
-val lean_string_hash : String.t -> int64_u
+val lean_string_hash : string -> int64_u
 
 val lean_string_length : string -> nat
 
-val lean_string_utf8_byte_size : String.t -> nat
+val lean_string_utf8_byte_size : string -> nat
 
 val lean_string_append : string -> string -> string
 
-val lean_string_push : String.t -> int# -> string
+val lean_string_push : string -> int# -> string
 
 val lean_string_mk : int list -> string
 
-val lean_string_utf8_get : String.t -> nat -> int#
+val lean_string_utf8_get : string -> nat -> int#
 
-val lean_string_utf8_get_fast : String.t -> nat -> int#
+val lean_string_utf8_get_fast : string -> nat -> int#
 
-val lean_string_utf8_get_opt : String.t -> nat -> int option
+val lean_string_utf8_get_opt : string -> nat -> int option
 
-val lean_string_utf8_get_bang : String.t -> nat -> int#
+val lean_string_utf8_get_bang : string -> nat -> int#
 
-val lean_string_utf8_next : String.t -> Obj.t -> nat
+val lean_string_utf8_next : string -> nat -> nat
 
-val lean_string_utf8_next_fast : String.t -> Obj.t -> nat
+val lean_string_utf8_next_fast : string -> nat -> nat
 
-val lean_string_utf8_prev : String.t -> Obj.t -> nat
+val lean_string_utf8_prev : string -> nat -> nat
 
-val lean_string_utf8_at_end : String.t -> nat -> int#
+val lean_string_utf8_at_end : string -> nat -> int#
 
-val lean_string_utf8_extract : String.t -> nat -> nat -> string
+val lean_string_utf8_extract : string -> nat -> nat -> string
 
-val lean_string_utf8_extract_fast : String.t -> nat -> nat -> string
+val lean_string_utf8_extract_fast : string -> nat -> nat -> string
 
-val lean_string_utf8_set : String.t -> nat -> int# -> String.t
+val lean_string_utf8_set : string -> nat -> int# -> string
 
-val lean_string_is_valid_pos : String.t -> nat -> int#
+val lean_string_is_valid_pos : string -> nat -> int#
 
-val lean_string_get_byte_fast : String.t -> nat -> int#
+val lean_string_get_byte_fast : string -> nat -> int#
 
-val lean_string_uget_byte_fast : String.t -> nativeint_u -> int#
+val lean_string_uget_byte_fast : string -> nativeint_u -> int#
 
-val lean_string_dec_eq : String.t -> String.t -> int#
+val lean_string_dec_eq : string -> string -> int#
 
-val lean_string_dec_lt : String.t -> String.t -> int#
+val lean_string_dec_lt : string -> string -> int#
 
-val lean_string_compare : String.t -> String.t -> int#
+val lean_string_compare : string -> string -> int#
 
-val lean_string_memcmp : String.t -> String.t -> nat -> nat -> nat -> int#
+val lean_string_memcmp : string -> string -> nat -> nat -> nat -> int#
 
-val lean_string_memcmp_lt : String.t -> String.t -> nat -> nat -> nat -> int#
+val lean_string_memcmp_lt : string -> string -> nat -> nat -> nat -> int#
 
 val lean_string_memcmp_compare :
-  String.t -> String.t -> nat -> nat -> nat -> int#
+  string -> string -> nat -> nat -> nat -> int#
 
 val lean_string_of_usize : nativeint_u -> string
 
@@ -1122,35 +1075,35 @@ val lean_string_propagate_mark : string -> string -> string
 
 val lean_slice_hash : 'a -> int64_u
 
-val lean_string_any : String.t -> (int -> bool) -> int#
+val lean_string_any : string -> (int -> bool) -> int#
 
-val lean_string_contains : String.t -> int# -> int#
+val lean_string_contains : string -> int# -> int#
 
-val lean_string_foldl : ('a -> int -> 'a) -> 'a -> String.t -> 'a
+val lean_string_foldl : ('a -> int -> 'a) -> 'a -> string -> 'a
 
-val lean_string_isempty : String.t -> int#
+val lean_string_isempty : string -> int#
 
-val lean_string_front : String.t -> int#
+val lean_string_front : string -> int#
 
 val lean_string_isprefixof : string -> string -> int#
 
-val lean_string_posof : String.t -> int# -> nat
+val lean_string_posof : string -> int# -> nat
 
-val lean_string_nextwhile : String.t -> (int -> bool) -> Obj.t -> nat
+val lean_string_nextwhile : string -> (int -> bool) -> nat -> nat
 
-val lean_string_offsetofpos : String.t -> nat -> nat
+val lean_string_offsetofpos : string -> nat -> nat
 
-val lean_string_drop : String.t -> nat -> string
+val lean_string_drop : string -> nat -> string
 
-val lean_string_dropright : String.t -> nat -> string
+val lean_string_dropright : string -> nat -> string
 
-val lean_string_pushn : String.t -> int# -> nat -> string
+val lean_string_pushn : string -> int# -> nat -> string
 
 val lean_string_intercalate : string -> string list -> string
 
-val lean_string_trim : String.t -> string
+val lean_string_trim : string -> string
 
-val lean_string_capitalize : String.t -> String.t
+val lean_string_capitalize : string -> string
 
 val lean_string_pos_min : nat -> nat -> nat
 
@@ -1164,9 +1117,9 @@ val lean_substring_get : 'a -> nat -> int#
 
 val lean_substring_front : 'a -> int#
 
-val lean_substring_prev : 'a -> Obj.t -> Obj.t
+val lean_substring_prev : 'a -> nat -> nat
 
-val lean_substring_drop : 'a -> Obj.t -> Obj.t
+val lean_substring_drop : 'a -> nat -> Obj.t
 
 val lean_substring_extract : 'a -> nat -> nat -> Obj.t
 
@@ -1322,24 +1275,24 @@ val lean_thunk_get_own : 'a Lean_thunk.t -> 'a
 
 val lean_name_eq : 'a -> 'b -> int#
 
-val lean_level_mk_data : int64_u -> Lean_nat.nat -> int# -> int# -> int64_u
+val lean_level_mk_data : int64_u -> nat -> int# -> int# -> int64_u
 
 val lean_level_eq : Lean_expr.level -> Lean_expr.level -> int#
 
 val lean_expr_data : Lean_expr.expr -> int64_u
 
 val lean_expr_mk_data :
-  int# -> Lean_nat.nat -> int# -> int# -> int# -> int# -> int# -> int64_u
+  int# -> nat -> int# -> int# -> int# -> int# -> int# -> int64_u
 
 val lean_expr_mk_app_data : int64_u -> int64_u -> int64_u
 
-val lean_expr_has_loose_bvar : Lean_expr.expr -> Lean_nat.nat -> int#
+val lean_expr_has_loose_bvar : Lean_expr.expr -> nat -> int#
 
 val lean_expr_lift_loose_bvars :
-  Lean_expr.expr -> Lean_nat.nat -> Lean_nat.nat -> Lean_expr.expr
+  Lean_expr.expr -> nat -> nat -> Lean_expr.expr
 
 val lean_expr_lower_loose_bvars :
-  Lean_expr.expr -> Lean_nat.nat -> Lean_nat.nat -> Lean_expr.expr
+  Lean_expr.expr -> nat -> nat -> Lean_expr.expr
 
 val lean_expr_instantiate1 :
   Lean_expr.expr -> Lean_expr.expr -> Lean_expr.expr
@@ -1352,18 +1305,18 @@ val lean_expr_instantiate_rev :
 
 val lean_expr_instantiate_range :
   Lean_expr.expr ->
-  Lean_nat.nat -> Lean_nat.nat -> Lean_expr.expr lean_array -> Lean_expr.expr
+  nat -> nat -> Lean_expr.expr lean_array -> Lean_expr.expr
 
 val lean_expr_instantiate_rev_range :
   Lean_expr.expr ->
-  Lean_nat.nat -> Lean_nat.nat -> Lean_expr.expr lean_array -> Lean_expr.expr
+  nat -> nat -> Lean_expr.expr lean_array -> Lean_expr.expr
 
 val lean_expr_abstract :
   Lean_expr.expr -> Lean_expr.expr lean_array -> Lean_expr.expr
 
 val lean_expr_abstract_range :
   Lean_expr.expr ->
-  Lean_nat.nat -> Lean_expr.expr lean_array -> Lean_expr.expr
+  nat -> Lean_expr.expr lean_array -> Lean_expr.expr
 
 val lean_expr_eqv : Lean_expr.expr -> Lean_expr.expr -> int#
 

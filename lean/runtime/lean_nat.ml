@@ -699,7 +699,7 @@ let oxcaml_cstr_to_nat (s : string) : nat =
 
 (* [String.Slice.toNat?]: digits, with single underscores between them. A
    slice is a block holding a string and its start and stop byte offsets. *)
-let lean_string_slice_to_nat (slice : Obj.t) : Obj.t =
+let lean_string_slice_to_nat (slice : Obj.t) : nat option =
   let s : string = Obj.obj (Obj.field slice 0) in
   let start = small (Obj.field slice 1) and stop = small (Obj.field slice 2) in
   let rec valid i prev_digit =
@@ -710,9 +710,8 @@ let lean_string_slice_to_nat (slice : Obj.t) : Obj.t =
     else s.[i] = '_' && prev_digit && valid (i + 1) false
   in
   if start < stop && valid start false
-  then
-    Obj.repr (Some (nat_of_mag (mag_of_digits s start stop)))
-  else Obj.repr None
+  then Some (nat_of_mag (mag_of_digits s start stop))
+  else None
 
 let lean_system_platform_nbits () : nat = of_small 64
 

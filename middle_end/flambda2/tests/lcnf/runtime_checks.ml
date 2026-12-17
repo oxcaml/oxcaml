@@ -38,7 +38,32 @@
    {v ocamlopt unix.cmxa lean_runtime.cmxa runtime_checks.ml -o checks ./checks
    v} *)
 
-module R = Lean_runtime
+(* The runtime's functions, with what these checks need to make and read their
+   arguments and results. *)
+module R = struct
+  include Lean_runtime
+
+  external tag : int# -> int = "%tag_int"
+
+  external untag : int -> int# = "%untag_int"
+
+  external box_int64 : int64_u -> int64 = "%box_int64"
+
+  external unbox_int64 : int64 -> int64_u = "%unbox_int64"
+
+  external box_nativeint : nativeint_u -> nativeint = "%box_nativeint"
+
+  external unbox_nativeint : nativeint -> nativeint_u = "%unbox_nativeint"
+
+  external box_float : float# -> float = "%box_float"
+
+  external unbox_float : float -> float# = "%unbox_float"
+
+  (* The argument of [nat_of_int] must not be negative. *)
+  let nat_of_int = Lean_nat.nat_of_int
+
+  let int_of_int = Lean_nat.int_of_int
+end
 module E = Lean_expr
 
 let fail fmt =
@@ -796,7 +821,7 @@ let check_substrings () =
 let copy (x : 'a) : ('a, string) result =
   match R.lean_runtime_deep_copy x with
   | Ok copy -> Ok copy
-  | Error (R.User_error message) -> Error message
+  | Error (Lean_io.User_error message) -> Error message
   | Error _ -> Error "another error"
 
 let copy_exn what x =

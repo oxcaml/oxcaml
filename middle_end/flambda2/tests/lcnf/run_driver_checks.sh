@@ -264,7 +264,15 @@ END
 check_array_element_types() {
   local use
   cat > elements_arrays.ml <<END
-module R = Lean_runtime
+module R = struct
+  include Lean_runtime
+
+  external untag : int -> int# = "%untag_int"
+
+  external unbox_float : float -> float# = "%unbox_float"
+
+  let nat_of_int = Lean_nat.nat_of_int
+end
 
 let zero = R.nat_of_int 0
 
@@ -548,7 +556,7 @@ check_entry_point_record() {
 check_string_scan_bound() {
   cat > scan_bound.ml <<END
 let () =
-  let three = Lean_runtime.nat_of_int 3 in
+  let three = Lean_nat.nat_of_int 3 in
   let before = Lean_runtime.lean_string_utf8_prev "\\x80\\x80\\x80" three in
   print_endline
     (if Obj.is_int before then string_of_int (Obj.obj before) else "big")

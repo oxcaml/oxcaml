@@ -130,11 +130,11 @@ val lean_nat_hash : nat -> int64_u
 
 val lean_nat_big_to_decimal : nat -> string
 
-val nat_of_decimal : String.t -> Obj.t option
+val nat_of_decimal : string -> nat option
 
 val oxcaml_cstr_to_nat : string -> nat
 
-val lean_string_slice_to_nat : Obj.t -> Obj.t
+val lean_string_slice_to_nat : Obj.t -> nat option
 
 val lean_system_platform_nbits : unit -> nat
 
@@ -178,7 +178,7 @@ val lean_int_trailing_zeros : lean_int -> nat
 
 val lean_int_big_to_decimal : lean_int -> string
 
-val int_of_decimal : String.t -> lean_int option
+val int_of_decimal : string -> lean_int option
 
 val lean_cstr_to_int : string -> lean_int
 
@@ -212,15 +212,15 @@ val lean_int64_of_nat : nat -> int64_u
 
 val lean_isize_of_nat : nat -> nativeint_u
 
-val lean_int8_of_int : nat -> int#
+val lean_int8_of_int : lean_int -> int#
 
-val lean_int16_of_int : nat -> int#
+val lean_int16_of_int : lean_int -> int#
 
-val lean_int32_of_int : nat -> int#
+val lean_int32_of_int : lean_int -> int#
 
-val lean_int64_of_int : nat -> int64_u
+val lean_int64_of_int : lean_int -> int64_u
 
-val lean_isize_of_int : nat -> nativeint_u
+val lean_isize_of_int : lean_int -> nativeint_u
 
 val lean_uint8_to_nat : int# -> nat
 
