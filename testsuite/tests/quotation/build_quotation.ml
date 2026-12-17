@@ -389,6 +389,23 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 <[fun (x as !^a, _) -> (x, a)]>
 |}];;
 
+<[ fun a -> let (&^x : int addr) = a in x ]>;;
+[%%expect {|
+- : <[int addr -> int]> expr = <[fun a -> let &^(x) : (int) addr = a in x]>
+|}];;
+
+<[ fun { contents = !^a } -> a ]>;;
+[%%expect {|
+- : <[$('a) ref -> $('a) addr]> expr = <[fun {Stdlib.contents = !^(a); } -> a
+]>
+|}];;
+
+<[ fun { contents = &^x } -> x ]>;;
+[%%expect {|
+- : <[$('a) addr ref -> $('a)]> expr = <[fun {Stdlib.contents = &^(x); } -> x
+]>
+|}];;
+
 <[ fun f x d -> match f x with | res -> res | exception e -> d ]>;;
 [%%expect {|
 - : <[($('a) -> $('b)) -> $('a) -> $('b) -> $('b)]> expr =

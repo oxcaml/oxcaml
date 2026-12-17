@@ -193,6 +193,17 @@ val f : 'a addr -> 'a = <fun>
 val f_imm : 'a addr_imm -> 'a = <fun>
 |}]
 
+let param &^x = x
+let params &^x &^y = x + y
+let lambda = fun &^x -> x
+let below_address &^ &^x = x
+[%%expect{|
+val param : 'a addr -> 'a = <fun>
+val params : int addr -> int addr -> int = <fun>
+val lambda : 'a addr -> 'a = <fun>
+val below_address : 'a addr addr -> 'a = <fun>
+|}]
+
 (* Address patterns can contain arbitrary patterns *)
 let tuple (&^(x, y)) = x + y
 let tuple_imm (addr_imm_ (x, y)) = x + y

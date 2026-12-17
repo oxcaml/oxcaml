@@ -234,6 +234,20 @@ Line 1, characters 14-19:
 Error: Dereference patterns must bind a variable, as in "!^x".
 |}]
 
+let below_address &^ !^a = a
+[%%expect{|
+val below_address : 'a addr -> 'a addr = <fun>
+|}]
+
+(* In expressions, [&^] and [!^] are still ordinary operators *)
+let operators x y =
+  let ( &^ ) a b = a land lnot b in
+  let ( !^ ) a = a + 1 in
+  !^x &^ y &^ !^y
+[%%expect{|
+val operators : int -> int -> int = <fun>
+|}]
+
 (*************************************************************)
 (* Restrictions on the path to the position, as for indices *)
 
