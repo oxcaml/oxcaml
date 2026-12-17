@@ -1063,6 +1063,76 @@ implemented in the OxCaml Lean runtime; it was compiled with \
 -lean-stub-missing-externs\")" ./stubbed.exe
 }
 
+# A unit of the Lean directory, or its archive, that has lost one of its
+# files is made again; an error that can be found before anything is written
+# leaves the earlier build of a module as it was.
+check_cache_repairs() {
+  echo 'def main : IO Unit := IO.println "repaired"' > Repair.lean
+  compile -c Repair.lean || return 1
+  rm ../_lean/lean_lib.a ../_lean/Init__System__IOError.o || return 1
+  compile -c Repair.lean || return 1
+  if [ ! -f ../_lean/lean_lib.a ] \
+      || [ ! -f ../_lean/Init__System__IOError.o ]; then
+    echo "  $check: a file removed from the Lean directory is not made again"
+    return 1
+  fi
+  fails_with "must be named after its unit Repair" \
+    $ocamlopt $flags -c -o Other.cmx Repair.lean || return 1
+  compile $libs Repair.cmx -o repair.exe || return 1
+  runs repair.exe 0 'repaired\n'
+}
+
+# The module of a file is its path below -lean-root, whether the two are
+# named by relative or absolute paths; a file that is not below the root is
+# refused.
+check_root_paths() {
+  rm -rf rooted || return 1
+  mkdir -p rooted/Deep || return 1
+  echo 'def deep : Nat := 7' > rooted/Deep/Absolute.lean
+  compile -lean-root rooted -c "$PWD/rooted/Deep/Absolute.lean" || return 1
+  compile -lean-root "$PWD/rooted" -c rooted/Deep/Absolute.lean || return 1
+  if [ ! -f rooted/Deep__Absolute.cmx ]; then
+    echo "  $check: rooted/Deep/Absolute.lean is not the module Deep.Absolute"
+    return 1
+  fi
+  fails_with "is not below the Lean root directory rooted/Deep" \
+    $ocamlopt $flags -lean-root rooted/Deep -c Repair.lean
+}
+
+# What the driver cannot do with a Lean or LCNF file is refused before
+# anything is run or written.
+check_unsupported_modes() {
+  rm -f ../_lean/Unsupported.* || return 1
+  echo 'def value : Nat := 123' > Unsupported.lean
+  fails_with "Unsupported.lean: -i is not supported for Lean files" \
+    $ocamlopt $flags -i -c Unsupported.lean || return 1
+  fails_with "Unsupported.lean: -stop-after typing is not supported" \
+    $ocamlopt $flags -stop-after typing -c Unsupported.lean || return 1
+  fails_with "Unsupported.lean: Lean files cannot be compiled in classic" \
+    $ocamlopt $flags -Oclassic -c Unsupported.lean || return 1
+  if ls ../_lean/Unsupported.* > /dev/null 2>&1; then
+    echo "  $check: a refused compilation wrote into the Lean directory"
+    return 1
+  fi
+  compile -c Unsupported.lean || return 1
+  cp ../_lean/Unsupported.lcnf . || return 1
+  fails_with "-stop-after typing is not supported for LCNF files" \
+    $ocamlopt $flags -stop-after typing -c Unsupported.lcnf
+}
+
+# Linking finds a unit made from Lean in the load path, as the linker does,
+# and the libraries that Lean code needs come before the OxCaml code that
+# precedes the first such unit, which can use them too.
+check_link_lookup() {
+  rm -rf lookup || return 1
+  mkdir lookup || return 1
+  echo 'def main : IO Unit := IO.println "looked up"' > lookup/Lookup.lean
+  compile -c lookup/Lookup.lean || return 1
+  echo 'let () = ignore (Lean_types.Nat.of_int 1)' > early.ml
+  compile $libs -I lookup early.ml Lookup.cmx -o lookup.exe || return 1
+  runs lookup.exe 0 'looked up\n'
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
     imported_initialisers scalar_type_names array_element_types \
@@ -1071,7 +1141,8 @@ for check in stale_interface several_inputs archive_order \
     handwritten_interface library_make library_compile_link library_errors \
     library_parallel lean_deps closed_standard_streams malformed_lcnf \
     too_many_parameters stubbed_extern descriptors_of_dropped_children \
-    nonblocking_standard_input host_sigpipe; do
+    nonblocking_standard_input host_sigpipe cache_repairs root_paths \
+    unsupported_modes link_lookup; do
   if "check_$check"; then
     echo "PASS $check"
   else

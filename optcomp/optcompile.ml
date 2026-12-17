@@ -194,6 +194,20 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
 
   (** Native compilation of files of Lean's LCNF code. *)
   let lcnf_implementation ~source_file ~output_prefix ~keep_symbol_tables =
+    (match !Clflags.stop_after with
+    | Some pass ->
+      Location.raise_errorf
+        ~loc:(Location.in_file source_file)
+        "-stop-after %s is not supported for LCNF files, which are always \
+         compiled to the end"
+        (Clflags.Compiler_pass.to_string pass)
+    | None -> ());
+    if !Clflags.print_types
+    then
+      Location.raise_errorf
+        ~loc:(Location.in_file source_file)
+        "-i is not supported for LCNF files: the interface of their unit is \
+         the .mli file that the exporter writes with them";
     let unit_info =
       unit_info_from_cu_or_output_prefix ~source_file Impl ~output_prefix
         ~compilation_unit:Inferred_from_output_prefix
@@ -209,7 +223,8 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
     then
       Location.raise_errorf
         ~loc:(Location.in_file source_file)
-        "Could not find the .cmi file for the interface of this unit (%s)"
+        "Could not find %s, the compiled interface of this unit: compile its \
+         .mli file first"
         (Unit_info.Artifact.filename cmi);
     let (_ : Types.signature * Mode.Staticity.Const.t) =
       Env.read_signature (Compilation_unit.name info.module_name) cmi

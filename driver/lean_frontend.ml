@@ -33,7 +33,15 @@ let fatal fmt =
       raise (Compenv.Exit_with_status 2))
     fmt
 
-let run command = if Ccomp.command command <> 0 then fatal "%s: failed" command
+(* Runs a command that does [what], which says that it failed after what the
+   command printed. *)
+let run ~what command =
+  match Ccomp.command command with
+  | 0 -> ()
+  | status ->
+      fatal "%s failed (exit status %d). The command was:\n  %s" what status
+        command
+
 let ( / ) = Filename.concat
 let quote = Filename.quote
 
@@ -181,34 +189,51 @@ let check_generated file ~header =
        ocamlopt would replace it: move it out of the Lean directory"
       file header
 
-(** The components of the Lean module that [file] defines: its path below
-    [root], which is by default the directory that holds it. *)
-let rec without_current_directory path =
-  match String.starts_with ~prefix:"./" path with
-  | true ->
-      without_current_directory (String.sub path 2 (String.length path - 2))
-  | false -> path
+(* The components of a path, made absolute, without [.] and with each [..]
+   taking out the component before it. *)
+let path_components path =
+  let path = if Filename.is_relative path then Sys.getcwd () / path else path in
+  List.rev
+    (List.fold_left
+       (fun components component ->
+         match (component, components) with
+         | ("" | "."), _ -> components
+         | "..", [] -> []
+         | "..", _ :: components -> components
+         | component, _ -> component :: components)
+       []
+       (String.split_on_char '/' path))
 
+(** The directory that module names are relative to and the components of the
+    Lean module that [file] defines: its path below that directory, which is
+    [-lean-root] if given and otherwise the directory that holds the file. *)
 let module_components file =
   let base = Filename.remove_extension (Filename.basename file) in
   match !Oxcaml_flags.lean_root with
   | None -> (Filename.dirname file, [ base ])
-  | Some root ->
-      let file = without_current_directory file in
-      let prefix =
-        match without_current_directory root with
-        | "" | "." -> ""
-        | root -> if String.ends_with ~suffix:"/" root then root else root ^ "/"
+  | Some root -> (
+      let rec below root_components file_components =
+        match (root_components, file_components) with
+        | [], _ :: _ -> Some file_components
+        | r :: root_components, f :: file_components when String.equal r f ->
+            below root_components file_components
+        | _, _ -> None
       in
-      if not (String.starts_with ~prefix file) then
-        fatal "%s is not below the Lean root directory %s" file root;
-      let below =
-        String.sub file (String.length prefix)
-          (String.length file - String.length prefix)
-      in
-      ( root,
-        String.split_on_char '/' (Filename.remove_extension below)
-        |> List.filter (fun component -> not (String.equal component "")) )
+      match below (path_components root) (path_components file) with
+      | Some components ->
+          ( root,
+            List.mapi
+              (fun i component ->
+                if i = List.length components - 1 then
+                  Filename.remove_extension component
+                else component)
+              components )
+      | None ->
+          fatal
+            "%s is not below the Lean root directory %s (named by -lean-root), \
+             and the name of its module is its path below that directory: name \
+             with -lean-root a directory that holds %s."
+            file root file)
 
 (* Lean finds the modules that a module imports in the directories of [path].
    The exporter finds Lean's libraries by running [lean], so the directory of
@@ -238,35 +263,99 @@ let export_directory () =
       (List.rev !Clflags.include_dirs)
     @ [ installed ]
   in
+  let files = [ "LcnfExport.lean"; "LcnfInterface.lean" ] in
   match
     List.find_opt
-      (fun dir -> Sys.file_exists (dir / "LcnfExport.lean"))
+      (fun dir -> List.for_all (fun file -> Sys.file_exists (dir / file)) files)
       candidates
   with
   | Some dir -> dir
   | None ->
-      fatal "Cannot find LcnfExport.lean in the include directories or in %s"
-        installed
+      fatal
+        "Cannot find both LcnfExport.lean and LcnfInterface.lean, the Lean \
+         exporter, in %s: add -I DIR for a directory that has them, or install \
+         the exporter again."
+        (String.concat ", " candidates)
 
-(** What is in [dir] depends on the versions of Lean and of this compiler. They
-    are recorded there, if [record] and they are not yet. *)
-let check_versions ~dir ~record =
+(* The directories of -I, in the order given. *)
+let include_directories () =
+  List.rev_map
+    (fun ({ path; _ } : Clflags.include_dir) ->
+      Misc.expand_directory Config.standard_library path)
+    !Clflags.include_dirs
+
+(* The digest of the first of [files] that is in one of [dirs]. *)
+let digest_found ~dirs files =
+  match
+    List.find_map
+      (fun dir ->
+        List.find_map
+          (fun file ->
+            let path = dir / file in
+            if Sys.file_exists path then Some path else None)
+          files)
+      dirs
+  with
+  | Some path -> Digest.to_hex (Digest.file path)
+  | None -> "none"
+
+(** What is in [dir] depends on the version of Lean, on the Lean runtime and the
+    exporter, and on the format of [.cmx] files (its magic number, which stays
+    the same across versions of this compiler that can read each other's files).
+    They are recorded there, if [record] and they are not yet. *)
+let check_versions ~dir ~export ~record =
   let found = temporary "VERSION" in
-  run (lean ~path:[] (Printf.sprintf "--version > %s" (quote found)));
-  let versions = Config.cmx_magic_number :: read_lines found in
+  run ~what:"Asking Lean its version"
+    (lean ~path:[] (Printf.sprintf "--version > %s" (quote found)));
+  let versions =
+    [
+      "cmx-format " ^ Config.cmx_magic_number;
+      "runtime "
+      ^ digest_found
+          ~dirs:
+            (include_directories ()
+            @ [ Misc.expand_directory Config.standard_library "+lean_runtime" ]
+            )
+          [ "lean_runtime" ^ Config.ext_lib ];
+      "exporter "
+      ^ Digest.to_hex
+          (Digest.string
+             (String.concat ""
+                (List.map
+                   (fun file -> Digest.file (export / file))
+                   [ "LcnfExport.lean"; "LcnfInterface.lean" ])));
+    ]
+    @ List.map (fun line -> "lean " ^ line) (read_lines found)
+  in
   let recorded = dir / "VERSION" in
   if record && not (Sys.file_exists recorded) then write_lines recorded versions
-  else if not (List.equal String.equal (read_lines recorded) versions) then
-    if record then
-      fatal
-        "%s was made by another version of Lean or of this compiler: remove \
-         it, or name another directory with -lean-dir"
-        dir
-    else
-      fatal
-        "The Lean library %s was made by another version of Lean or of this \
-         compiler: make it again with -lean-make-library"
-        dir
+  else
+    let found = read_lines recorded in
+    if not (List.equal String.equal found versions) then
+      let indent = List.map (fun line -> "    " ^ line) in
+      if record then
+        fatal "%s"
+          (String.concat "\n"
+             ([
+                Printf.sprintf
+                  "%s/VERSION records another version of Lean, of the Lean \
+                   runtime, of the exporter or of the format of .cmx files \
+                   than this compiler has."
+                  dir;
+                "  Found:";
+              ]
+             @ indent found @ [ "  Expected:" ] @ indent versions
+             @ [
+                 Printf.sprintf
+                   "Remove %s, or name another directory with -lean-dir." dir;
+               ]))
+      else
+        fatal
+          "The Lean library %s was made by another version of Lean, of the \
+           Lean runtime, of the exporter or of the format of .cmx files than \
+           this compiler has (see %s/VERSION): make it again with \
+           -lean-make-library."
+          dir dir
 
 let add_include_directory path =
   if
@@ -277,13 +366,6 @@ let add_include_directory path =
   then
     let dir : Clflags.include_dir = { path; cmx_guaranteed = false } in
     Clflags.include_dirs := dir :: !Clflags.include_dirs
-
-(* The directories of -I, in the order given. *)
-let include_directories () =
-  List.rev_map
-    (fun ({ path; _ } : Clflags.include_dir) ->
-      Misc.expand_directory Config.standard_library path)
-    !Clflags.include_dirs
 
 let unit_of_module name =
   String.capitalize_ascii (String.concat "__" (String.split_on_char '.' name))
@@ -479,10 +561,27 @@ let compile_unit compilers ~search ~source_prefix ~output_prefix unit =
       compilers.implementation ~source_file:(source_prefix ^ ".lcnf")
         ~output_prefix)
 
+(* The lines of a file that a command that does [what] has to have made. *)
+let read_made ~what file =
+  if not (Sys.file_exists file) then
+    fatal "%s is missing after %s, which makes it." file what;
+  read_lines file
+
+let elaborating ~file components =
+  Printf.sprintf "%s: Lean's elaboration of the module %s" file
+    (String.concat "." components)
+
+let exporting ~file components =
+  Printf.sprintf "%s: the export of the module %s from Lean" file
+    (String.concat "." components)
+
 (* Makes the exporter's own module, which it needs, in [dir]. *)
 let make_interface_olean ~dir ~export =
   if not (Sys.file_exists (dir / "LcnfInterface.olean")) then
     run
+      ~what:
+        (Printf.sprintf "Compiling the exporter's LcnfInterface.lean into %s"
+           dir)
       (lean ~path:[ dir ]
          (Printf.sprintf "--root=%s -o %s %s" (quote export)
             (quote (dir / "LcnfInterface.olean"))
@@ -496,7 +595,12 @@ let compile_library_units compilers ~dir units =
   let compiled = ref false in
   let compile_if_missing unit =
     let output_prefix = dir / unit in
-    if not (Sys.file_exists (output_prefix ^ compilers.obj_ext)) then (
+    if
+      not
+        (List.for_all
+           (fun extension -> Sys.file_exists (output_prefix ^ extension))
+           [ ".cmi"; compilers.obj_ext; Config.ext_obj ])
+    then (
       compile_unit compilers ~search ~source_prefix:output_prefix ~output_prefix
         unit;
       compiled := true)
@@ -508,7 +612,12 @@ let compile_library_units compilers ~dir units =
      object files may have been removed since. *)
   List.iter compile_if_missing archived_units;
   let archive = dir / ("lean_lib" ^ compilers.lib_ext) in
-  if changed || !compiled || not (Sys.file_exists archive) then (
+  if
+    changed || !compiled
+    || not
+         (Sys.file_exists archive
+         && Sys.file_exists (dir / ("lean_lib" ^ Config.ext_lib)))
+  then (
     (* The archiver finds its inputs through the load path, which has not been
        set up if nothing was compiled above. *)
     Compmisc.init_path ();
@@ -525,13 +634,14 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
     ~output_prefix =
   let dir = lean_dir () in
   claim_directory dir;
-  check_versions ~dir ~record:true;
+  check_versions ~dir ~export ~record:true;
   add_include_directory dir;
   List.iter add_include_directory [ "+unix"; "+lean_runtime" ];
   make_interface_olean ~dir ~export;
   let olean = List.fold_left ( / ) dir components ^ ".olean" in
   make_directory (Filename.dirname olean);
   run
+    ~what:(elaborating ~file components)
     (lean ~path:[ dir ]
        (Printf.sprintf "%s --root=%s -o %s %s"
           (String.concat " " (List.rev_map quote !Oxcaml_flags.lean_options))
@@ -544,7 +654,8 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
   if Sys.file_exists main_file then Sys.remove main_file;
   let record = dir / (unit ^ ".user") in
   write_lines record [];
-  run
+  let export_what = exporting ~file components in
+  run ~what:export_what
     (lean ~path:[ dir ]
        (Printf.sprintf "--run %s --closure %s %s"
           (quote (export / "LcnfExport.lean"))
@@ -554,7 +665,7 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
   compile_library_units compilers ~dir
     (List.filter
        (fun unit -> not (Sys.file_exists (dir / (unit ^ ".user"))))
-       (read_lines (dir / "ORDER")));
+       (read_made ~what:export_what (dir / "ORDER")));
   compile_unit compilers ~search:[ dir ] ~source_prefix:(dir / unit)
     ~output_prefix unit;
   write_record record ~output_prefix ~obj_ext:compilers.obj_ext main
@@ -565,15 +676,7 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
 let compile_with_library compilers ~library ~export ~file ~root ~components
     ~unit ~output_prefix =
   check_library library;
-  check_versions ~dir:library ~record:false;
-  if not (String.equal (Filename.basename output_prefix) unit) then
-    fatal
-      "%s: with -lean-library, the output of the Lean module %s must be named \
-       after its unit %s, not %s: its other files are found by that name."
-      file
-      (String.concat "." components)
-      unit
-      (Filename.basename output_prefix);
+  check_versions ~dir:library ~export ~record:false;
   let output_dir = Filename.dirname output_prefix in
   let known = output_dir :: include_directories () in
   let search = known @ [ library ] in
@@ -586,12 +689,14 @@ let compile_with_library compilers ~library ~export ~file ~root ~components
   let olean = List.fold_left ( / ) output_dir components ^ ".olean" in
   make_directory (Filename.dirname olean);
   run
+    ~what:(elaborating ~file components)
     (lean ~path:search
        (Printf.sprintf "%s --root=%s -o %s %s"
           (String.concat " " (List.rev_map quote !Oxcaml_flags.lean_options))
           (quote root) (quote olean) (quote file)));
   let exported = temporary unit in
-  run
+  let export_what = exporting ~file components in
+  run ~what:export_what
     (lean ~path:search
        (Printf.sprintf "--run %s --only %s --library %s %s %s"
           (quote (export / "LcnfExport.lean"))
@@ -603,13 +708,53 @@ let compile_with_library compilers ~library ~export ~file ~root ~components
   let main = read_main (exported ^ ".main") in
   List.iter
     (fun extension ->
+      ignore (read_made ~what:export_what (exported ^ extension) : string list);
       copy_file (exported ^ extension) (output_prefix ^ extension))
     [ ".lcnf"; ".mli"; ".deps" ];
   compile_unit compilers ~search ~source_prefix:output_prefix ~output_prefix
     unit;
   write_record record ~output_prefix ~obj_ext:compilers.obj_ext main
 
+(* What the driver cannot do with a Lean file is refused before anything is
+   run or written. *)
+let check_supported file =
+  let classic =
+    match !Oxcaml_flags.Flambda2.classic_mode with
+    | Set classic -> classic
+    | Default ->
+        (Oxcaml_flags.Flambda2.default_for_opt_level !Oxcaml_flags.opt_level)
+          .classic_mode
+  in
+  if classic then
+    fatal
+      "%s: Lean files cannot be compiled in classic mode (-Oclassic): use the \
+       normal Flambda 2 mode, as with -O3."
+      file;
+  (match Clflags.jsir_target () with
+  | Some target ->
+      fatal
+        "%s: %s cannot compile Lean files: use ocamlopt for native code, in \
+         the normal Flambda 2 mode."
+        file
+        (Clflags.Jsir_target.program_name target)
+  | None -> ());
+  if !Clflags.print_types then
+    fatal
+      "%s: -i is not supported for Lean files: the interface of a Lean module \
+       is generated from it, as UNIT.mli in the Lean directory or beside the \
+       output with -lean-library."
+      file;
+  match !Clflags.stop_after with
+  | Some pass ->
+      fatal
+        "%s: -stop-after %s is not supported for Lean files, which are always \
+         compiled to the end."
+        file
+        (Clflags.Compiler_pass.to_string pass)
+  | None -> ()
+
 let compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file =
+  check_supported file;
   let compilers =
     { interface; implementation; create_archive; obj_ext; lib_ext }
   in
@@ -617,14 +762,26 @@ let compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file =
   let unit = String.capitalize_ascii (String.concat "__" components) in
   let export = export_directory () in
   let output_prefix = Compenv.output_prefix (root / (unit ^ ".lean")) in
+  if not (String.equal (Filename.basename output_prefix) unit) then
+    fatal
+      "%s: the output of the Lean module %s must be named after its unit %s \
+       (with -o %s.cmx, or no -o), not %s: the unit of a file is named after \
+       its output, and the files that the exporter makes for the module are \
+       named after the unit."
+      file
+      (String.concat "." components)
+      unit unit
+      (Filename.basename output_prefix);
   check_no_interface ~file ~output_prefix;
-  (match !Oxcaml_flags.lean_library with
-  | None ->
-      compile_with_cache compilers ~export ~file ~root ~components ~unit
-        ~output_prefix
-  | Some library ->
-      compile_with_library compilers ~library ~export ~file ~root ~components
-        ~unit ~output_prefix);
+  (try
+     match !Oxcaml_flags.lean_library with
+     | None ->
+         compile_with_cache compilers ~export ~file ~root ~components ~unit
+           ~output_prefix
+     | Some library ->
+         compile_with_library compilers ~library ~export ~file ~root ~components
+           ~unit ~output_prefix
+   with Sys_error message -> fatal "%s: %s" file message);
   output_prefix ^ obj_ext
 
 let make_library ~interface ~implementation ~create_archive ~obj_ext ~lib_ext
@@ -652,16 +809,20 @@ let make_library ~interface ~implementation ~create_archive ~obj_ext ~lib_ext
       dir dir;
   let export = export_directory () in
   claim_directory dir;
-  check_versions ~dir ~record:true;
+  check_versions ~dir ~export ~record:true;
   List.iter add_include_directory [ dir; "+unix"; "+lean_runtime" ];
   make_interface_olean ~dir ~export;
-  run
+  let export_what =
+    Printf.sprintf "the export of the modules of the library %s from Lean" dir
+  in
+  run ~what:export_what
     (lean ~path:[ dir ]
        (Printf.sprintf "--run %s --closure %s --imports %s"
           (quote (export / "LcnfExport.lean"))
           (quote dir)
           (String.concat " " (List.map quote modules))));
-  compile_library_units compilers ~dir (read_lines (dir / "ORDER"));
+  compile_library_units compilers ~dir
+    (read_made ~what:export_what (dir / "ORDER"));
   write_lines (dir / complete_marker)
     [ "This Lean library is complete, and is never changed." ]
 
@@ -739,43 +900,53 @@ let entry_point unit { arguments; exit_code } =
     "    exit 1";
   ]
 
-(* The unit of a [.cmx] file that this compiler made from a Lean module, with
-   how to run the module's [main], if its record says that the [.cmx] and the
-   object file beside it are the files made. *)
+(* The [.cmx] file, as the linker finds it, and the unit, of a [.cmx] file
+   that this compiler made from a Lean module, with how to run the module's
+   [main], if its record says that the [.cmx] and the object file beside it
+   are the files made. *)
 let lean_unit ~record_of ~obj_ext file =
-  if not (Filename.check_suffix file obj_ext && Sys.file_exists file) then None
-  else
-    let prefix = Filename.chop_suffix file obj_ext in
-    let unit = String.capitalize_ascii (Filename.basename prefix) in
-    let record = record_of ~prefix unit in
-    let object_file = prefix ^ Config.ext_obj in
-    match List.map (String.split_on_char ' ') (read_lines record) with
-    | [] when not (Sys.file_exists record) -> None
-    | [] ->
-        fatal
-          "Cannot link %s: %s records that ocamlopt started to compile the \
-           Lean module of unit %s and did not finish. Compile the module \
-           again. If %s was not made from Lean, remove %s."
-          file record unit file record
-    | [ [ "cmx"; cmx ]; [ "object"; obj ]; "main" :: main ] ->
-        let main = main_of_words ~file:record main in
-        if
-          String.equal cmx (digest file)
-          && Sys.file_exists object_file
-          && String.equal obj (digest object_file)
-        then Some (unit, main)
-        else
+  (* The linker finds a file that is not there in the load path. *)
+  let file =
+    if not (Filename.check_suffix file obj_ext) then None
+    else if Sys.file_exists file then Some file
+    else try Some (Load_path.find file) with Not_found -> None
+  in
+  match file with
+  | None -> None
+  | Some file -> (
+      let prefix = Filename.chop_suffix file obj_ext in
+      let unit = String.capitalize_ascii (Filename.basename prefix) in
+      let record = record_of ~prefix unit in
+      let object_file = prefix ^ Config.ext_obj in
+      match List.map (String.split_on_char ' ') (read_lines record) with
+      | [] when not (Sys.file_exists record) -> None
+      | [] ->
           fatal
-            "Cannot link %s: %s records how to run the Lean module of unit %s \
-             as ocamlopt last compiled it, and %s and %s are not the files \
-             that it made then. Compile the module again, and link the files \
-             that this makes. If %s was not made from Lean, remove %s."
-            file record unit file object_file file record
-    | _ :: _ ->
-        fatal
-          "%s: not what ocamlopt writes (expected the lines cmx DIGEST, object \
-           DIGEST and main, then how to run main)"
-          record
+            "Cannot link %s: %s records that ocamlopt started to compile the \
+             Lean module of unit %s and did not finish. Compile the module \
+             again. If %s was not made from Lean, remove %s."
+            file record unit file record
+      | [ [ "cmx"; cmx ]; [ "object"; obj ]; "main" :: main ] ->
+          let main = main_of_words ~file:record main in
+          if
+            String.equal cmx (digest file)
+            && Sys.file_exists object_file
+            && String.equal obj (digest object_file)
+          then Some (file, unit, main)
+          else
+            fatal
+              "Cannot link %s: %s records how to run the Lean module of unit \
+               %s as ocamlopt last compiled it, and %s and %s are not the \
+               files that it made then. Compile the module again, and link the \
+               files that this makes; compiling the .lcnf file of a Lean \
+               module directly, which is for the driver and for tests only, \
+               does not update %s. If %s was not made from Lean, remove %s."
+              file record unit file object_file record file record
+      | _ :: _ ->
+          fatal
+            "%s: not what ocamlopt writes (expected the lines cmx DIGEST, \
+             object DIGEST and main, then how to run main)"
+            record)
 
 let check_link_flags ~linking =
   match !Oxcaml_flags.lean_task_fibers with
@@ -814,6 +985,7 @@ let link_inputs ~implementation ~obj_ext ~lib_ext objects =
         ((fun ~prefix:_ unit -> dir / (unit ^ ".user")), dir)
     | Some library -> ((fun ~prefix _ -> prefix ^ ".user"), library)
   in
+  Compmisc.init_path ();
   let found =
     List.map (fun file -> (file, lean_unit ~record_of ~obj_ext file)) objects
   in
@@ -842,21 +1014,17 @@ let link_inputs ~implementation ~obj_ext ~lib_ext objects =
             lean_lib / ("lean_lib" ^ lib_ext);
           ]
       in
-      (* The libraries go just before the first unit made from Lean. *)
-      let rec with_libraries = function
-        | [] -> libraries
-        | (_, Some _) :: _ as found -> libraries @ List.map fst found
-        | (file, None) :: rest -> file :: with_libraries rest
-      in
       let entry =
         match List.rev found with
-        | (file, Some (unit, Some main)) :: _ ->
+        | (_, Some (file, unit, Some main)) :: _ ->
             let output_prefix = temporary ("Lean_main_of_" ^ unit) in
             let source_file = output_prefix ^ ".ml" in
             write_lines source_file (entry_point unit main);
             add_include_directory (Filename.dirname file);
             implementation ~source_file ~output_prefix;
             [ output_prefix ^ obj_ext ]
-        | (_, (None | Some (_, None))) :: _ | [] -> []
+        | (_, (None | Some (_, _, None))) :: _ | [] -> []
       in
-      with_libraries found @ entry
+      (* The libraries go first: OxCaml code before the first unit made from
+         Lean can use them too. *)
+      libraries @ objects @ entry
