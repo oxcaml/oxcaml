@@ -390,8 +390,18 @@ let output_byte_array channel bytes =
     (Lean_sarray.Byte_array.buffer bytes)
     0 (Lean_sarray.size bytes)
 
-let unsupported () : _ io =
-  Error (Unsupported_operation ("unsupported operation", untag 0))
+(* What Lean's runtime, which reads and writes the standard streams and the
+   handles with C's [FILE]s, gives where the stream does not go that way. As
+   there, reading nothing and writing nothing succeed in any case. *)
+let bad_file_descriptor () : _ io =
+  Error (Invalid_argument (None, "bad file descriptor", untag 9))
+
+let no_reads count : _ io =
+  if Nativeint.equal count 0n
+  then Ok (Lean_sarray.Byte_array.create ~capacity:0)
+  else bad_file_descriptor ()
+
+let no_writes ~size : _ io = if size = 0 then Ok () else bad_file_descriptor ()
 
 (* An [unbuffered] stream flushes after each write, as C's [stderr] does. *)
 let output_stream ?(unbuffered = false) channel =
@@ -401,10 +411,10 @@ let output_stream ?(unbuffered = false) channel =
         if unbuffered then Out_channel.flush channel)
   in
   { flush = (fun () -> protect (fun () -> Out_channel.flush channel));
-    read = (fun _ () -> unsupported ());
+    read = (fun count () -> no_reads count);
     write =
       (fun bytes () -> output (fun channel -> output_byte_array channel bytes));
-    get_line = (fun () -> unsupported ());
+    get_line = (fun () -> bad_file_descriptor ());
     put_str =
       (fun string () ->
         output (fun channel -> Out_channel.output_string channel string));
@@ -428,13 +438,13 @@ let input_stream ~reads channel =
               (if Nativeint.compare count 0n < 0
                then max_int
                else Nativeint.to_int count)));
-    write = (fun _ () -> unsupported ());
+    write = (fun bytes () -> no_writes ~size:(Lean_sarray.size bytes));
     get_line =
       (fun () ->
         reading (fun () ->
             before ();
             input_line_raw channel));
-    put_str = (fun _ () -> unsupported ());
+    put_str = (fun string () -> no_writes ~size:(String.length string));
     is_tty = (fun () -> In_channel.isatty channel)
   }
 
@@ -524,9 +534,10 @@ let lean_get_set_stdout stream = set stdout_stream default_stdout stream
 let lean_get_set_stderr stream = set stderr_stream default_stderr stream
 
 (* Handles: Lean's [IO.FS.Handle]. A handle has an input channel if it can
-   read and an output channel if it can write, each with its own file
-   descriptor, so a handle that does both keeps the two positions together
-   itself: [reading] says which channel has the current one.
+   read and an output channel if it can write. A handle that does both has
+   two descriptors for the one open file, which share its position, and the
+   channels buffer each on its own: the handle keeps the position that Lean
+   sees itself, and [reading] says which channel has it.
 
    Lean closes a handle (flushing it) as soon as it is unreachable, which
    programs rely on (to read back a file written with [IO.FS.withFile], for
@@ -541,15 +552,35 @@ let lean_get_set_stderr stream = set stderr_stream default_stderr stream
    pipe is closed by whichever domain next finds ([close_child_inputs]) that
    a collection has cleared a weak pointer to its handle. *)
 
-(* [reads] is held by the task that reads, for a whole line or a whole
-   [read], as C's streams are locked for a whole [getline] or [fread]. *)
+type channels =
+  | Reads of In_channel.t
+  | Writes of Out_channel.t
+  | Both of
+      { input : In_channel.t;
+        output : Out_channel.t;
+        mutable reading : bool
+      }
+
+(* [lock] is held for each operation on the channels, for a whole line or a
+   whole [read], as C's streams are locked for a whole [getline] or
+   [fread]. [seekable] is false for a pipe, a terminal and so on, whose
+   position the handle does not keep. *)
 type handle =
-  { input : In_channel.t option;
-    output : Out_channel.t option;
-    mutable reading : bool;
+  { channels : channels;
     pipe : bool;
-    reads : Mutex.t
+    seekable : bool;
+    lock : Mutex.t
   }
+
+let input handle =
+  match handle.channels with
+  | Reads input | Both { input; _ } -> Some input
+  | Writes _ -> None
+
+let output handle =
+  match handle.channels with
+  | Writes output | Both { output; _ } -> Some output
+  | Reads _ -> None
 
 type child_input =
   { owner : handle Weak.t;
@@ -609,20 +640,31 @@ let close_unreachable_if_due () =
 let longest_wait = 1.
 
 let close handle =
-  Option.iter In_channel.close_noerr handle.input;
-  Option.iter Out_channel.close_noerr handle.output
+  Option.iter In_channel.close_noerr (input handle);
+  Option.iter Out_channel.close_noerr (output handle)
 
-let make_handle ?(pipe = false) ~input ~output () =
-  let handle =
-    { input; output; reading = true; pipe; reads = Mutex.create () }
+let is_seekable fd =
+  match Unix.LargeFile.lseek fd 0L SEEK_CUR with
+  | (_ : int64) -> true
+  | exception Unix.Unix_error _ -> false
+
+let make_handle ?(pipe = false) channels =
+  let seekable =
+    (not pipe)
+    &&
+    match channels with
+    | Reads input | Both { input; _ } ->
+      is_seekable (Unix.descr_of_in_channel input)
+    | Writes output -> is_seekable (Unix.descr_of_out_channel output)
   in
-  (match output with
-  | Some channel when pipe ->
+  let handle = { channels; pipe; seekable; lock = Mutex.create () } in
+  (match channels with
+  | Writes channel when pipe ->
     let owner = Weak.create 1 in
     Weak.set owner 0 (Some handle);
     close_child_inputs ();
     add_child_input { owner; channel }
-  | Some _ | None -> Gc.finalise close handle);
+  | Writes _ | Reads _ | Both _ -> Gc.finalise close handle);
   handle
 
 (* The channels of a handle are closed once the handle is collected, so the
@@ -682,45 +724,51 @@ let wait_for_pipe channel =
       if has_child_inputs () then close_unreachable_if_due ();
       timeout := Float.min longest_wait (Float.max 0.01 (2. *. !timeout)))
 
-let bad_file_descriptor () : _ io =
-  Error (Invalid_argument (None, "bad file descriptor", untag 9))
+(* Channels for a descriptor of any kind, as [Stdlib] makes them:
+   [Unix.in_channel_of_descr] refuses a directory, which C's [fopen] opens
+   (reading from it then fails). *)
+external in_channel_of_descr : Unix.file_descr -> In_channel.t
+  = "caml_ml_open_descriptor_in"
 
-let open_handle path ~input ~output =
-  let open_input () =
-    if input
-    then Some (In_channel.open_gen [Open_rdonly; Open_binary] 0 path)
-    else None
-  in
-  let open_output flags () =
-    Option.map
-      (fun flags ->
-        Out_channel.open_gen (Open_wronly :: Open_binary :: flags) 0o666 path)
-      flags
-  in
+external out_channel_of_descr : Unix.file_descr -> Out_channel.t
+  = "caml_ml_open_descriptor_out"
+
+(* A handle for [fd], which is closed if that cannot be made. *)
+let handle_of_descr fd (flags : Unix.open_flag list) =
+  match
+    if List.mem Unix.O_RDWR flags
+    then
+      let output = Unix.dup ~cloexec:true fd in
+      Both
+        { input = in_channel_of_descr fd;
+          output = out_channel_of_descr output;
+          reading = true
+        }
+    else if List.mem Unix.O_WRONLY flags
+    then Writes (out_channel_of_descr fd)
+    else Reads (in_channel_of_descr fd)
+  with
+  | channels -> make_handle channels
+  | exception exn ->
+    Unix.close fd;
+    raise exn
+
+let open_handle path flags =
   protect ~file:path (fun () ->
       retry_out_of_files (fun () ->
-          let input = open_input () in
-          let output =
-            match open_output output () with
-            | output -> output
-            | exception e ->
-              Option.iter In_channel.close_noerr input;
-              raise e
-          in
-          make_handle ~input ~output ()))
+          let fd = Unix.openfile path (Unix.O_CLOEXEC :: flags) 0o666 in
+          handle_of_descr fd flags))
 
 (* [Handle.mk]: the modes are [read], [write], [writeNew], [readWrite] and
-   [append]. *)
+   [append], opened as C's [fopen] opens them. *)
 let lean_io_prim_handle_mk path mode =
   without_nul [path] @@ fun () ->
   match tag mode with
-  | 0 -> open_handle path ~input:true ~output:None
-  | 1 -> open_handle path ~input:false ~output:(Some [Open_creat; Open_trunc])
-  | 2 ->
-    open_handle path ~input:false
-      ~output:(Some [Open_creat; Open_trunc; Open_excl])
-  | 3 -> open_handle path ~input:true ~output:(Some [])
-  | _ -> open_handle path ~input:false ~output:(Some [Open_creat; Open_append])
+  | 0 -> open_handle path [O_RDONLY]
+  | 1 -> open_handle path [O_WRONLY; O_CREAT; O_TRUNC]
+  | 2 -> open_handle path [O_WRONLY; O_CREAT; O_TRUNC; O_EXCL]
+  | 3 -> open_handle path [O_RDWR]
+  | _ -> open_handle path [O_WRONLY; O_CREAT; O_APPEND]
 
 (* Moves the input channel to [pos], discarding what it has buffered, which
    the output channel may have overwritten. Seeking within the buffer would
@@ -729,103 +777,116 @@ let resync_input channel pos =
   In_channel.seek channel (Int64.add pos (Int64.of_int 65537));
   In_channel.seek channel pos
 
+(* [f], run on the channels of the handle with its lock held. *)
+let locked handle f : _ io =
+  using handle (fun () ->
+      protect (fun () ->
+          Mutex.protect handle.lock (fun () -> f handle.channels)))
+
 let input_of handle f : _ io =
-  match handle.input with
-  | None -> bad_file_descriptor ()
-  | Some input ->
-    using handle (fun () ->
-        protect (fun () ->
-            Mutex.protect handle.reads (fun () ->
-                (match handle.output with
-                | Some output when not handle.reading ->
-                  Out_channel.flush output;
-                  resync_input input (Out_channel.pos output)
-                | _ -> ());
-                handle.reading <- true;
-                let wait =
-                  if handle.pipe then Some (wait_for_pipe input) else None
-                in
-                f ?wait input)))
+  locked handle (fun channels ->
+      let input =
+        match channels with
+        | Reads input -> input
+        | Both ({ input; output; reading } as both) ->
+          if (not reading) && handle.seekable
+          then (
+            Out_channel.flush output;
+            resync_input input (Out_channel.pos output));
+          both.reading <- true;
+          input
+        | Writes _ -> raise (Unix.Unix_error (EBADF, "read", ""))
+      in
+      let wait = if handle.pipe then Some (wait_for_pipe input) else None in
+      f ?wait input)
 
 let output_of handle f : _ io =
-  match handle.output with
-  | None -> bad_file_descriptor ()
-  | Some output ->
-    using handle (fun () ->
-        protect (fun () ->
-            (match handle.input with
-            | Some input when handle.reading ->
-              Out_channel.seek output (In_channel.pos input)
-            | _ -> ());
-            handle.reading <- false;
-            f output;
-            Out_channel.flush output))
+  locked handle (fun channels ->
+      let output =
+        match channels with
+        | Writes output -> output
+        | Both ({ input; output; reading } as both) ->
+          if reading && handle.seekable
+          then Out_channel.seek output (In_channel.pos input);
+          both.reading <- false;
+          output
+        | Reads _ -> raise (Unix.Unix_error (EBADF, "write", ""))
+      in
+      f output;
+      Out_channel.flush output)
 
 (* The position of a flushed handle. That of the output is asked of the
    system: in append mode, the system writes at the end of the file, wherever
    that is then, and the channel does not know where that was. *)
-let position handle =
-  match handle.input, handle.output with
-  | Some input, _ when handle.reading -> In_channel.pos input
-  | _, Some output ->
+let position = function
+  | Reads input | Both { input; reading = true; _ } -> In_channel.pos input
+  | Writes output | Both { output; reading = false; _ } ->
     Unix.LargeFile.lseek (Unix.descr_of_out_channel output) 0L SEEK_CUR
-  | Some input, None -> In_channel.pos input
-  | None, None -> 0L
 
-(* A file descriptor of the handle, that of the output if [output]. *)
-let descriptor ~output handle =
-  match handle.input, handle.output with
-  | _, Some channel when output -> Unix.descr_of_out_channel channel
-  | Some channel, _ -> Unix.descr_of_in_channel channel
-  | None, Some channel -> Unix.descr_of_out_channel channel
-  | None, None -> raise (Unix.Unix_error (Unix.EBADF, "", ""))
+(* The file descriptor that writes, if any. *)
+let descriptor = function
+  | Writes output | Both { output; _ } -> Unix.descr_of_out_channel output
+  | Reads input -> Unix.descr_of_in_channel input
 
 let lean_io_prim_handle_read handle count =
-  input_of handle (fun ?wait input ->
-      read_bytes ?wait input (usize_to_int count))
+  match usize_to_int count with
+  | 0 -> Ok (Lean_sarray.Byte_array.create ~capacity:0)
+  | count -> input_of handle (fun ?wait input -> read_bytes ?wait input count)
 
 let lean_io_prim_handle_get_line handle =
   input_of handle (fun ?wait input -> input_line_raw ?wait input)
 
 let lean_io_prim_handle_write handle bytes =
-  output_of handle (fun output -> output_byte_array output bytes)
+  match handle.channels with
+  | Reads _ -> no_writes ~size:(Lean_sarray.size bytes)
+  | Writes _ | Both _ ->
+    output_of handle (fun output -> output_byte_array output bytes)
 
 let lean_io_prim_handle_put_str handle string =
-  output_of handle (fun output -> Out_channel.output_string output string)
+  match handle.channels with
+  | Reads _ -> no_writes ~size:(String.length string)
+  | Writes _ | Both _ ->
+    output_of handle (fun output -> Out_channel.output_string output string)
 
 let lean_io_prim_handle_flush handle =
-  using handle (fun () ->
-      protect (fun () -> Option.iter Out_channel.flush handle.output))
+  locked handle (fun channels ->
+      match channels with
+      | Writes output | Both { output; _ } -> Out_channel.flush output
+      | Reads _ -> ())
 
 let lean_io_prim_handle_rewind handle =
-  using handle (fun () ->
-      protect (fun () ->
-          Option.iter (fun output -> Out_channel.seek output 0L) handle.output;
-          Option.iter (fun input -> resync_input input 0L) handle.input;
-          handle.reading <- true))
+  locked handle (fun channels ->
+      match channels with
+      | Reads input -> resync_input input 0L
+      | Writes output -> Out_channel.seek output 0L
+      | Both ({ input; output; _ } as both) ->
+        Out_channel.seek output 0L;
+        resync_input input 0L;
+        both.reading <- true)
 
 (* [ftruncate] at the current position. *)
 let lean_io_prim_handle_truncate handle =
-  using handle (fun () ->
-      protect (fun () ->
-          Option.iter Out_channel.flush handle.output;
-          let pos = position handle in
-          Unix.LargeFile.ftruncate (descriptor ~output:true handle) pos;
-          Option.iter (fun input -> resync_input input pos) handle.input))
+  locked handle (fun channels ->
+      (match channels with
+      | Writes output | Both { output; _ } -> Out_channel.flush output
+      | Reads _ -> ());
+      let pos = position channels in
+      Unix.LargeFile.ftruncate (descriptor channels) pos;
+      match channels with
+      | Reads input | Both { input; _ } -> resync_input input pos
+      | Writes _ -> ())
 
 let lean_io_prim_handle_is_tty handle =
   let tty =
     using handle (fun () ->
-        match handle.input, handle.output with
-        | Some input, _ -> In_channel.isatty input
-        | None, Some output -> Out_channel.isatty output
-        | None, None -> false)
+        match handle.channels with
+        | Reads input | Both { input; _ } -> In_channel.isatty input
+        | Writes output -> Out_channel.isatty output)
   in
   untag (Bool.to_int tty)
 
 (* [flock], which [Unix] does not have: see [lean_spawn.c]. The lock belongs
-   to the open file, so a handle with two channels always locks the same
-   one. *)
+   to the open file, which the two descriptors of a handle share. *)
 external flock : Unix.file_descr -> int -> bool -> int = "lean_flock"
 
 let unlock = 0
@@ -836,7 +897,7 @@ let lock_for ~exclusive = if tag exclusive <> 0 then 2 else 1
    and [wait] was not asked for. *)
 let lock handle operation ~wait =
   using handle (fun () ->
-      match flock (descriptor ~output:false handle) operation wait with
+      match flock (descriptor handle.channels) operation wait with
       | 0 -> true
       | code -> (
         match error_of_errno (-code) with
@@ -974,32 +1035,42 @@ let lean_io_symlink_metadata path = metadata ~lstat:true path
 
 let temp_dir_name () = Filename.get_temp_dir_name ()
 
-let lean_io_create_tempfile () =
-  match
-    protect (fun () ->
-        retry_out_of_files (fun () ->
-            Filename.temp_file ~temp_dir:(temp_dir_name ()) "tmp." ""))
-  with
-  | Error _ as error -> error
-  | Ok path -> (
-    match open_handle path ~input:true ~output:(Some []) with
-    | Ok handle -> Ok (handle, path)
-    | Error _ as error -> error)
-
-let lean_io_create_tempdir () =
+(* Makes [tmp.XXXXXXXX] in the directory for temporary files with [make],
+   trying other names while one is taken, as [mkstemp] and [mkdtemp] do. *)
+let make_temporary make =
   let random = Random.State.make_self_init () in
+  let dir = temp_dir_name () in
   let rec attempt tries =
     let name =
       Printf.sprintf "tmp.%08x" (Random.State.bits random land 0xffff_ffff)
     in
-    let path = Filename.concat (temp_dir_name ()) name in
-    match Sys.mkdir path 0o700 with
-    | () -> Ok path
-    | exception Sys_error _ when tries > 0 && Sys.file_exists path ->
+    let path = Filename.concat dir name in
+    match make path with
+    | result -> path, result
+    | exception Unix.Unix_error (EEXIST, _, _) when tries > 0 ->
       attempt (tries - 1)
-    | exception Sys_error message -> Error (decode_error message)
   in
   attempt 100
+
+(* The handle is made from the descriptor that made the file, as Lean makes
+   it, and the file is removed if the handle cannot be made. *)
+let lean_io_create_tempfile () =
+  protect (fun () ->
+      retry_out_of_files (fun () ->
+          let flags = Unix.[O_RDWR; O_CREAT; O_EXCL; O_CLOEXEC] in
+          let path, fd =
+            make_temporary (fun path -> Unix.openfile path flags 0o600)
+          in
+          match handle_of_descr fd flags with
+          | handle -> handle, make_valid_utf_8 path
+          | exception exn ->
+            (try Unix.unlink path with Unix.Unix_error _ -> ());
+            raise exn))
+
+let lean_io_create_tempdir () =
+  protect (fun () ->
+      let path, () = make_temporary (fun path -> Unix.mkdir path 0o700) in
+      make_valid_utf_8 path)
 
 (* The environment, the clock, randomness and exiting *)
 
@@ -1238,16 +1309,10 @@ let close_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
 let parent_stream i = function
   | None -> Obj.repr ()
   | Some fd when i = 0 ->
-    Obj.repr
-      (make_handle ~pipe:true ~input:None
-         ~output:(Some (Unix.out_channel_of_descr fd))
-         ())
+    Obj.repr (make_handle ~pipe:true (Writes (Unix.out_channel_of_descr fd)))
   | Some fd ->
     Unix.set_nonblock fd;
-    Obj.repr
-      (make_handle ~pipe:true
-         ~input:(Some (Unix.in_channel_of_descr fd))
-         ~output:None ())
+    Obj.repr (make_handle ~pipe:true (Reads (Unix.in_channel_of_descr fd)))
 
 (* The platform's number for the signal. *)
 let signal_code signal =
