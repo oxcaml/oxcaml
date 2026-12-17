@@ -259,6 +259,18 @@ structure Tagged (α β : Type) where
 @[noinline] def taggedIndices (xs : Array (Tagged Mixed Colour)) : List Nat :=
   xs.toList.map fun t => t.value.ctorIdx * 10 + t.other.ctorIdx
 
+/-- A structure with one field is, in the code, a value of the type of that
+field: here the field of the pair is a [Mixed], not a [Wrapped]. -/
+structure Wrapped (α : Type) where
+  inner : α
+
+structure Outer (α : Type) where
+  primary : Wrapped α
+  count : Nat
+
+@[noinline] def wrappedIndex (o : Outer Mixed) : Nat :=
+  o.primary.inner.ctorIdx
+
 @[noinline] def lastOr {α : Type} (xs : List α) (fallback : α) : α :=
   xs.getLastD fallback
 
@@ -334,6 +346,7 @@ def results : List String :=
    toString (taggedIndices #[⟨"a", .one 1, .green⟩, ⟨"b", .none, .blue⟩]),
    toString (resultIndices [.none, .two 1 2, .one 3] #[.red, .blue]),
    toString (resultIndices [] #[]),
+   toString (wrappedIndex ⟨⟨.two 1 2⟩, 0⟩),
    l.label, toString (l.test 4), toString (l.test 5),
    describe IsSmall [1, 20] toString, describe l.property [] toString,
    toString (sumWithState [1, 2, 3, 2 ^ 64]), toString (sumWithState []),

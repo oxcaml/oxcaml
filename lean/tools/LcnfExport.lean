@@ -374,22 +374,24 @@ def isInductiveType (env : Environment) (type : Expr) : Bool :=
 
 /-- The types of the fields of a constructor in a value of type [type]: those
 that the type of the constructor gives them, with the parameters of [type] in
-place of its own. Nothing if [type] is not the type of the constructor applied
-to its parameters. -/
+place of its own, as the mono code has types. That matters: a field whose type
+is a structure with one field is, in that code, a value of the type of that
+field. Nothing if [type] is not the type of the constructor applied to its
+parameters. -/
 def fieldTypes? (ctorName : Name) (type : Expr) :
     CoreM (Option (Array Expr)) := do
   let some (.ctorInfo info) := (← getEnv).find? ctorName | return none
   let args := type.getAppArgs
   if !type.getAppFn.isConstOf info.induct || args.size < info.numParams then
     return none
-  let mut ctorType := info.type
+  let mut ctorType ← getOtherDeclBaseType ctorName []
   for i in [0:info.numParams] do
     let .forallE _ _ body _ := ctorType | return none
     ctorType := body.instantiate1 args[i]!
   let mut fields := #[]
   for _ in [0:info.numFields] do
     let .forallE _ fieldType body _ := ctorType | return none
-    fields := fields.push fieldType
+    fields := fields.push (← toMonoType fieldType)
     -- A later field may depend on this one, whose value is not known.
     ctorType := body.instantiate1 anyExpr
   return some fields
@@ -461,8 +463,8 @@ that [types] gives, where the code only says [lcAny]: Lean says so for the
 result of a function whose type depends on its type parameters once it has
 dropped them from the call, as it does in [List.head!._redArg]. The type is
 then what the function was declared to return, with what the types of the
-arguments say about its type parameters; nothing if that leaves any of them
-unknown. -/
+arguments say about its type parameters, as the mono code has types (see
+[fieldTypes?]); nothing if that leaves any of them unknown. -/
 def callResultType? (types : Std.HashMap FVarId Expr) (f : Name)
     (args : Array (Arg .pure)) : CoreM (Option Expr) := do
   let (g, positions) ← calledFunction f args.size
@@ -483,7 +485,8 @@ def callResultType? (types : Std.HashMap FVarId Expr) (f : Name)
     match e with
     | .fvar x => found[x]?
     | _ => none
-  return if result.hasFVar then none else some result
+  if result.hasFVar then return none
+  return some (← toMonoType result)
 
 /-- Records what the mono code says that the lowered code no longer does.
 [types] has the types of the variables in scope and [known] those whose
