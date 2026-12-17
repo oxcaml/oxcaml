@@ -190,11 +190,18 @@ LEAN ?= lean
 LEAN_SOURCES ?=
 LEAN_TESTS_DIR ?= _lean_tests
 lean_tests = middle_end/flambda2/tests/lcnf
-lean_tests_work = $(LEAN_TESTS_DIR)/$(shell \
+# Computed once, when the recipe starts (once _install is up to date), and
+# empty if any of what it reads cannot be read.
+lean_tests_key = $(shell mkdir -p '$(LEAN_TESTS_DIR)' && \
   { cat _install/bin/ocamlopt.opt _install/lib/ocaml/lean_runtime/* \
-      _install/lib/ocaml/lean_export/*; '$(LEAN)' --version; } \
-  | cksum | cut -d ' ' -f 1)
+      _install/lib/ocaml/lean_export/* && '$(LEAN)' --version; } \
+    > '$(LEAN_TESTS_DIR)/key' && cksum < '$(LEAN_TESTS_DIR)/key' \
+    | cut -d ' ' -f 1)
 runtest-lean: _install
+	$(eval lean_tests_key := $(lean_tests_key))
+	$(if $(lean_tests_key),,$(error cannot read the installed compiler, \
+	  runtime and exporter, or run $(LEAN) --version))
+	$(eval lean_tests_work := $(LEAN_TESTS_DIR)/$(lean_tests_key))
 	mkdir -p '$(lean_tests_work)'
 	cp $(lean_tests)/runtime_checks.ml '$(lean_tests_work)'
 	cd '$(lean_tests_work)' && \

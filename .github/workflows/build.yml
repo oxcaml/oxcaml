@@ -466,11 +466,15 @@ jobs:
 
       - name: Install the Lean toolchain
         if: matrix.lean_tests == true && steps.build.conclusion == 'success'
+        # elan 4.5.0, checked against the digest of its release.
         run: |
-          curl -sSfL \
-            https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
-            | sh -s -- -y --default-toolchain \
-              "$(cat lean/tools/lean-toolchain)"
+          curl -sSfL -o "$RUNNER_TEMP/elan.tar.gz" \
+            https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz
+          echo "797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4  $RUNNER_TEMP/elan.tar.gz" \
+            | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/elan.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/elan-init" -y --default-toolchain \
+            "$(cat lean/tools/lean-toolchain)"
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
       # The compile tests and benchmark programs of Lean's repository, at the
@@ -478,13 +482,22 @@ jobs:
       - name: Check out Lean's compile tests and benchmark programs
         if: matrix.lean_tests == true && steps.build.conclusion == 'success'
         run: |
-          commit=$(lean --version | sed -n 's/.*commit \([0-9a-f]*\).*/\1/p')
+          version=$(lean --version)
+          commit=$(echo "$version" | sed -n 's/.*commit \([0-9a-f]*\).*/\1/p')
+          if ! [[ $commit =~ ^[0-9a-f]{40}$ ]]; then
+            echo "no full commit hash in 'lean --version': $version" >&2
+            exit 1
+          fi
           git init -q "$RUNNER_TEMP/lean4"
           cd "$RUNNER_TEMP/lean4"
           git remote add origin https://github.com/leanprover/lean4
           git sparse-checkout set tests/compile tests/compile_bench
           git fetch -q --depth 1 --filter=blob:none origin "$commit"
           git checkout -q FETCH_HEAD
+          if [ "$(git rev-parse HEAD)" != "$commit" ]; then
+            echo "checked out $(git rev-parse HEAD), not $commit" >&2
+            exit 1
+          fi
 
       - name: Run the tests and benchmarks of Lean code
         if: matrix.lean_tests == true && steps.build.conclusion == 'success'
