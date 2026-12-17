@@ -654,7 +654,8 @@ def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
   let builtin := entries builtinInitAttr
   let regular := (entries regularInitAttr).filter fun (n, _) =>
     !builtin.any (·.1 == n)
-  let kinds (ns : Array (Name × Name)) := ns.map fun (n, f) => (n, f.isAnonymous)
+  let kinds (ns : Array (Name × Name)) :=
+    ns.map fun (n, f) => (n, f.isAnonymous)
   if builtin.isEmpty then return kinds regular
   if regular.isEmpty then return kinds builtin
   let position (ns : Array (Name × Name)) :=

@@ -299,15 +299,28 @@ def declaredTypes (modIdx : ModuleIdx) :
       out := out.push (n, info)
   return out.qsort fun a b => Name.lt a.1 b.1
 
-/-- Records the types declared by the interface of another unit, under the
-names that the export of that unit gives them. -/
+/-- The name of an OxCaml type for a Lean type, other than those in [used]. -/
+def typeIdent (used : String → Bool) (n : Name) : String :=
+  fresh used (lowerIdent (keywords ++ reservedTypes) n)
+
+/-- The types of [declaredTypes], with the names that the interface of the
+module gives them. The interface of the module declares them under these
+names, before any other type, and those of other units refer to them so. -/
+def declaredTypeNames (modIdx : ModuleIdx) :
+    CoreM (Array (Name × InductiveVal × String)) := do
+  let mut used : Std.HashSet String := {}
+  let mut out := #[]
+  for (n, info) in ← declaredTypes modIdx do
+    let name := typeIdent used.contains n
+    used := used.insert name
+    out := out.push (n, info, name)
+  return out
+
+/-- Records the types declared by the interface of another unit. -/
 def loadForeignTypes (modIdx : ModuleIdx) (unit : String) : TyM Unit := do
   if (← get).foreignModules.contains modIdx.toNat then return
-  let mut used : Std.HashSet String := {}
   let mut entries := #[]
-  for (n, info) in ← declaredTypes modIdx do
-    let name := fresh used.contains (lowerIdent (keywords ++ reservedTypes) n)
-    used := used.insert name
+  for (n, info, name) in ← declaredTypeNames modIdx do
     entries :=
       entries.push (n, { name := s!"{unit}.{name}", vars := ← typeVars info })
   modify fun s =>
@@ -315,10 +328,11 @@ def loadForeignTypes (modIdx : ModuleIdx) (unit : String) : TyM Unit := do
       foreignModules := s.foreignModules.insert modIdx.toNat
       foreign := entries.foldl (fun m (n, e) => m.insert n e) s.foreign }
 
-def registerType (n : Name) (info : InductiveVal) : TyM TypeEntry := do
+/-- Declares a type of the module under [name], or under a new name. -/
+def registerType (n : Name) (info : InductiveVal)
+    (name? : Option String := none) : TyM TypeEntry := do
   let vars ← typeVars info
-  let name := fresh (← get).typeNames.contains
-    (lowerIdent (keywords ++ reservedTypes) n)
+  let name := name?.getD (typeIdent (← get).typeNames.contains n)
   let entry := { name, vars }
   modify fun s =>
     { s with
@@ -703,9 +717,9 @@ def selectRoots (modIdx : ModuleIdx) : CoreM (Array Root × MliState) := do
   let mut roots := #[]
   let mut mliState : MliState := {}
   let declare : TyM Unit := do
-    let declared ← declaredTypes modIdx
-    let entries ← declared.mapM fun (n, info) => registerType n info
-    for (_, info) in declared, entry in entries do
+    let declared ← declaredTypeNames modIdx
+    let entries ← declared.mapM fun (n, info, name) => registerType n info name
+    for (_, info, _) in declared, entry in entries do
       let decl ← dataDecl info entry
       modify fun s => { s with datas := s.datas.push decl }
   let ((), mliState') ← (declare.run { modIdx } |>.run mliState).run'
