@@ -142,7 +142,7 @@ let synchronous = -1
 
 let priority_of_nat (priority : Obj.t) =
   if Obj.is_int priority && (Obj.obj priority : int) <= max_priority
-  then max 0 (Obj.obj priority : int)
+  then Int.max 0 (Obj.obj priority : int)
   else dedicated
 
 (* The scheduler *)
@@ -272,7 +272,7 @@ let enqueued s item ~first =
     | Start cell -> cell.priority
     | Resume suspended -> suspended.rank
   in
-  let index = max 0 (max_priority - priority) in
+  let index = Int.max 0 (max_priority - priority) in
   { s with
     queues =
       List.mapi
