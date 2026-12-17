@@ -214,6 +214,11 @@ let dedup_name_and_add
 
 type context = string Lazy.t option
 
+type handler =
+  { parameters : Model.Expr.binder list
+  ; handler : Model.Expr.t
+  }
+
 let map_equality f ({ lhs; rhs; syntactic_type } : Model.Type.equality)
     : Model.Type.equality =
   { lhs = f lhs; rhs = f rhs; syntactic_type }
@@ -410,15 +415,16 @@ let walk
       None
   in
   let rec visit_expr
+      ~(handlers : handler list)
       ~(context : context)
       : Model.Expr.t -> unit = begin function
     | Apply { func; arg } ->
-      visit_expr ~context func;
-      visit_expr ~context arg
-    | Assign { value; _ } -> visit_expr ~context value
-    | Field { within; _ } -> visit_expr ~context within
+      visit_expr ~handlers ~context func;
+      visit_expr ~handlers ~context arg
+    | Assign { value; _ } -> visit_expr ~handlers ~context value
+    | Field { within; _ } -> visit_expr ~handlers ~context within
     | Function { parameter; body } ->
-      visit_expr ~context:(bind ~context parameter Arbitrary) body
+      visit_expr ~handlers:[] ~context:(bind ~context parameter Arbitrary) body
     | Law
         { decl =
             { flag
@@ -443,28 +449,43 @@ let walk
       end;
       List.iter (visit_clause ~context) preconditions;
       visit_clause ~context conclusion;
-      visit_expr ~context body
+      visit_expr ~handlers ~context body
     | Let_binding { bound = { binder; value }; body } ->
-      visit_expr ~context value;
-      visit_expr ~context:(bind ~context binder value) body
+      visit_expr ~handlers ~context value;
+      visit_expr ~handlers ~context:(bind ~context binder value) body
     | Prove_me_safe { expr; syntactic_type } ->
       let name = shallow_name_of_expr expr in
       Semantic_type_obligation { expr; syntactic_type }
       |> add_obligation ~context name
+    | Static_catch { body; parameters; handler } ->
+      visit_expr ~handlers:({ parameters; handler } :: handlers) ~context body
+    | Static_raise { label; args } ->
+      List.iter (visit_expr ~handlers ~context) args;
+      begin match List.drop label handlers with
+      | [] -> raise (Error.Message "Static raise outside its catch")
+      | { parameters; handler } :: outer_handlers ->
+        let context =
+          List.fold_right2
+            (fun parameter arg context -> bind ~context parameter arg)
+            parameters args context
+        in
+        visit_expr ~handlers:outer_handlers ~context handler
+      end
     | Switch
         { scrutinee
         ; cases
         ; failaction
         ; _
         } ->
-      visit_expr ~context scrutinee;
+      visit_expr ~handlers ~context scrutinee;
       let context =
         visit_cases_and_accumulate_what_didn't_match
+          ~handlers
           ~scrutinee
           ~context
           cases
       in
-      Option.iter (visit_expr ~context) failaction
+      Option.iter (visit_expr ~handlers ~context) failaction
     (* Then, a bunch of expressions that do nothing: *)
     | Arbitrary
     | In_context _
@@ -481,16 +502,19 @@ let walk
       raise (Error.Message ("Cannot yet focus within " ^ serialized))
     end
   and visit_cases_and_accumulate_what_didn't_match
+      ~handlers
       ~(scrutinee : Model.Expr.t)
       ~(context : context)
       : Model.Expr.switch_case list -> context = begin function
     | [] -> context
     | { pattern; body_if_matched } :: subsequent_cases ->
       visit_expr
+        ~handlers
         ~context:(
           extend_context ~context (fun () -> Matched { scrutinee; pattern }))
         body_if_matched;
       visit_cases_and_accumulate_what_didn't_match
+        ~handlers
         ~scrutinee
         ~context:(
           extend_context ~context (fun () -> Didn't_match { scrutinee; pattern }))
@@ -528,8 +552,8 @@ let walk
       ~(context : context)
       ({ lhs; rhs; _ } : Model.Type.equality)
       : unit =
-    visit_expr ~context lhs;
-    visit_expr ~context rhs
+    visit_expr ~handlers:[] ~context lhs;
+    visit_expr ~handlers:[] ~context rhs
   in
   if !its_all_one_big_unsafe_operation
   then
@@ -539,7 +563,7 @@ let walk
           First_class_module { signature = Signature signature }
       }
     |> add_obligation ~context "full"
-  else visit_expr ~context expr;
+  else visit_expr ~handlers:[] ~context expr;
   { preconditions = all_live_preconditions_by_name
   ; obligations = all_obligations
   }

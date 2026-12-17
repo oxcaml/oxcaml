@@ -498,7 +498,7 @@ let rec lambda (context : context)
           let binder_of_param (ident, _, layout) : Model.Expr.binder =
             { ident
             ; layout = lambda_layout layout
-            ; type_or_unknown = None
+            ; type_or_unknown = binder_type context ident
             }
           in
           List.map binder_of_param params
