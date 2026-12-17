@@ -29,6 +29,14 @@
 /-! File locks belong to the handle: another handle of the same file, in the
 same process, does not have the lock. -/
 
+/-- Locks the file in a handle that is dropped at the end: Lean closes it
+then, which releases the lock. -/
+@[noinline] def lockAndDrop (exclusive : Bool) : IO Unit := do
+  IO.FS.withFile "filelocks.tmp" .readWrite fun h => do
+    h.lock exclusive
+    h.putStrLn "locked"
+    h.flush
+
 def main : IO Unit := do
   IO.FS.writeFile "filelocks.tmp" "x"
   let h1 ← IO.FS.Handle.mk "filelocks.tmp" .readWrite
@@ -55,3 +63,10 @@ def main : IO Unit := do
   IO.println s!"read only shared: {← h1.tryLock (exclusive := false)} \
     {← h2.tryLock}"
   IO.println s!"position: {← h1.getLine}"
+  -- A lock held by a handle that the program has dropped is not held.
+  lockAndDrop true
+  lockAndDrop true
+  IO.println "locked twice"
+  lockAndDrop false
+  let h3 ← IO.FS.Handle.mk "filelocks.tmp" .readWrite
+  IO.println s!"after a dropped shared lock: {← h3.tryLock}"

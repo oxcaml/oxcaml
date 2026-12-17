@@ -563,13 +563,27 @@ type channels =
 (* [lock] is held for each operation on the channels, for a whole line or a
    whole [read], as C's streams are locked for a whole [getline] or
    [fread]. [seekable] is false for a pipe, a terminal and so on, whose
-   position the handle does not keep. *)
+   position the handle does not keep. [holds_lock] says whether the file
+   lock ([flock]) of the handle is taken. *)
 type handle =
   { channels : channels;
     pipe : bool;
     seekable : bool;
-    lock : Mutex.t
+    lock : Mutex.t;
+    mutable holds_lock : bool [@atomic]
   }
+
+(* How many handles that are not closed hold a file lock, and how many times
+   that has changed. *)
+let held_locks = Atomic.make 0
+
+let lock_changes = Atomic.make 0
+
+let holds_lock handle holds =
+  if Atomic.Loc.exchange [%atomic.loc handle.holds_lock] holds <> holds
+  then (
+    Atomic.incr lock_changes;
+    if holds then Atomic.incr held_locks else Atomic.decr held_locks)
 
 let input handle =
   match handle.channels with
@@ -639,6 +653,7 @@ let close_unreachable_if_due () =
 let longest_wait = 1.
 
 let close handle =
+  holds_lock handle false;
   Option.iter In_channel.close_noerr (input handle);
   Option.iter Out_channel.close_noerr (output handle)
 
@@ -656,7 +671,9 @@ let make_handle ?(pipe = false) channels =
       is_seekable (Unix.descr_of_in_channel input)
     | Writes output -> is_seekable (Unix.descr_of_out_channel output)
   in
-  let handle = { channels; pipe; seekable; lock = Mutex.create () } in
+  let handle =
+    { channels; pipe; seekable; lock = Mutex.create (); holds_lock = false }
+  in
   (match channels with
   | Writes channel when pipe ->
     let owner = Weak.create 1 in
@@ -893,16 +910,60 @@ let unlock = 0
 
 let lock_for ~exclusive = if tag exclusive <> 0 then 2 else 1
 
-(* Whether the lock was changed; if not, it is held through another handle,
-   and [wait] was not asked for. *)
+(* Whether [operation] could be done at once: if not, the lock is held through
+   another open file. *)
+let try_flock handle operation =
+  match flock (descriptor handle.channels) operation false with
+  | 0 ->
+    holds_lock handle (operation <> unlock);
+    true
+  | code -> (
+    match error_of_errno (-code) with
+    | EAGAIN | EWOULDBLOCK -> false
+    | error -> raise (Unix.Unix_error (error, "flock", "")))
+
+(* The value of [lock_changes] at the last collection made for a lock. *)
+let collected_at = Atomic.make (-1)
+
+(* The lock may be held by a handle that the program has dropped, which Lean
+   would have closed, releasing the lock. So if it is held and another handle
+   of this process holds a lock, the unreachable handles are closed by
+   collecting them before trying again, unless nothing has changed since the
+   last time that this was done. With [wait], the lock is then tried again
+   and again, after a little longer each time, collecting now and then as
+   [wait_for_exit] does, since another task may drop a handle meanwhile.
+   Nothing that other tasks need is held. Returns whether the lock was
+   taken. *)
 let lock handle operation ~wait =
   using handle (fun () ->
-      match flock (descriptor handle.channels) operation wait with
-      | 0 -> true
-      | code -> (
-        match error_of_errno (-code) with
-        | (EAGAIN | EWOULDBLOCK) when not wait -> false
-        | error -> raise (Unix.Unix_error (error, "flock", ""))))
+      let collected () =
+        let changes = Atomic.get lock_changes in
+        if Atomic.get held_locks > (if handle.holds_lock then 1 else 0)
+           && Atomic.exchange collected_at changes <> changes
+        then close_unreachable ()
+        else close_unreachable_if_due ()
+      in
+      let rec poll ~delay ~until_collection ~interval =
+        if not (try_flock handle operation)
+        then
+          if until_collection <= 0.
+          then (
+            close_unreachable_if_due ();
+            poll ~delay ~until_collection:interval
+              ~interval:(Float.min longest_wait (2. *. interval)))
+          else (
+            Unix.sleepf delay;
+            poll
+              ~delay:(Float.min 0.02 (1.5 *. delay))
+              ~until_collection:(until_collection -. delay)
+              ~interval)
+      in
+      try_flock handle operation
+      || (collected ();
+          try_flock handle operation)
+      || wait
+         && (poll ~delay:0.001 ~until_collection:0.01 ~interval:0.02;
+             true))
 
 let lean_io_prim_handle_lock handle exclusive : unit io =
   protect (fun () ->
@@ -912,7 +973,7 @@ let lean_io_prim_handle_try_lock handle exclusive : bool io =
   protect (fun () -> lock handle (lock_for ~exclusive) ~wait:false)
 
 let lean_io_prim_handle_unlock handle : unit io =
-  protect (fun () -> ignore (lock handle unlock ~wait:true : bool))
+  protect (fun () -> ignore (try_flock handle unlock : bool))
 
 (* Files and directories *)
 
