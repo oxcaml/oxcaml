@@ -144,7 +144,14 @@ check_archive_order() {
       # Unit names start with a capital letter.
       import=$(echo "$import" | cut -c1 | tr a-z A-Z)$(echo "$import" \
         | cut -c2-)
-      if ! sed "/^$unit\$/q" archive.first | grep -q "^$import\$"; then
+      # One process reads the archive: of two joined by a pipe, the one
+      # that finds the import can leave before the other has written all
+      # it has, and the signal that stops the writer fails the pipeline.
+      if ! awk -v unit="$unit" -v import="$import" '
+          $0 == import { found = 1 }
+          $0 == unit { exit }
+          END { exit !found }' archive.first
+      then
         echo "  $unit is archived before $import, which it depends on"
         return 1
       fi

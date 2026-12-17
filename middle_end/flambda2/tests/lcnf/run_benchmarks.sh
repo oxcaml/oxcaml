@@ -83,8 +83,8 @@ limited() {
 # [.init.sh] file of the benchmark.
 arguments() {
   if [ -f "$sources/$1.lean.init.sh" ]; then
-    sed -n 's/^TEST_ARGS=( *\(.*[^ ]\) *)$/\1/p' "$sources/$1.lean.init.sh" \
-      | head -n 1
+    sed -n '/^TEST_ARGS=( *\(.*[^ ]\) *)$/{s//\1/p;q;}' \
+      "$sources/$1.lean.init.sh"
   fi
 }
 
