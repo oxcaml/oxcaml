@@ -1665,6 +1665,38 @@ module Byte_arrays =
       let element = Char.chr
     end)
 
+(* The floats that stand for the numbers from 240 on, which have only their
+   bits to tell them from others: zero with a sign, NaNs of several payloads
+   and signs, the infinities, and the ends of the range. *)
+let special_floats_bits =
+  [| Int64.bits_of_float (-0.);
+     0x7FF8_0000_0000_0000L;
+     0x7FF8_0000_0000_0001L;
+     0xFFF8_0000_0000_0000L;
+     0x7FF0_0000_0000_0001L;
+     Int64.bits_of_float infinity;
+     Int64.bits_of_float neg_infinity;
+     1L;
+     Int64.bits_of_float max_float;
+     Int64.bits_of_float (-.epsilon_float)
+  |]
+
+let float_of_number n =
+  if n < 240
+  then float_of_int n
+  else Int64.float_of_bits special_floats_bits.(n - 240)
+
+let number_of_float x =
+  let bits = Int64.bits_of_float x in
+  let rec find i =
+    if i = Array.length special_floats_bits
+    then int_of_float x
+    else if Int64.equal bits special_floats_bits.(i)
+    then 240 + i
+    else find (i + 1)
+  in
+  find 0
+
 module Float_arrays =
   Scalar_arrays
     (Lean_sarray.Float_array)
@@ -1673,13 +1705,13 @@ module Float_arrays =
 
       let length = Float.Array.length
 
-      let make n f = Float.Array.init n (fun i -> float_of_int (f i))
+      let make n f = Float.Array.init n (fun i -> float_of_number (f i))
 
-      let get buffer i = int_of_float (Float.Array.get buffer i)
+      let get buffer i = number_of_float (Float.Array.get buffer i)
 
-      let number = int_of_float
+      let number = number_of_float
 
-      let element = float_of_int
+      let element = float_of_number
     end)
 
 (* The seed can be given on the command line, to run this many times over. *)

@@ -137,15 +137,32 @@ def order (a b : ByteArray) : Nat :=
    words a (n - 8).toUSize, sumB (setWords a 250), sumB (setWords a 255),
    sumB (setWords a (n - 8).toUSize), sumB a]
 
+/-- Characters of one to four bytes, at distances that put each kind across
+the end of a block of 256 bytes somewhere in a long string. -/
+def character (i : Nat) : Char :=
+  if i % 4 == 0 then 'é' else if i % 7 == 3 then '€'
+  else if i % 11 == 5 then '😀' else Char.ofNat (97 + i % 26)
+
 @[noinline] def stringChecks (n : Nat) : List Nat :=
-  let s := String.ofList ((List.range n).map fun i =>
-    if i % 3 == 0 then 'é' else Char.ofNat (97 + i % 26))
+  let s := String.ofList ((List.range n).map character)
   let bytes := s.toUTF8
   let back := String.fromUTF8? bytes
   let broken := if bytes.isEmpty then none else
     String.fromUTF8? (bytes.set! (bytes.size / 2) 255)
+  -- Which of the first bytes, up to each of the 16 around the ends of the
+  -- first blocks, are whole characters, and so are text.
+  let whole (stop : Nat) : Nat := (List.range 16).foldl
+    (fun bits d =>
+      2 * bits + if (String.fromUTF8? (bytes.extract 0 (stop - 8 + d))).isSome
+        then 1 else 0)
+    0
+  -- The text from the first character that starts in the second block.
+  let rest := (List.range 4).filterMap fun d =>
+    String.fromUTF8? (bytes.extract (256 + d) bytes.size)
   [bytes.size, sumB bytes, (back.map (·.length)).getD 0,
-   if back == some s then 1 else 0, if broken.isSome then 1 else 0]
+   if back == some s then 1 else 0, if broken.isSome then 1 else 0,
+   whole 256, whole 512, whole 768, whole 1024, whole 4096,
+   rest.length, (rest.head?.map (·.length)).getD 0]
 
 @[noinline] def buildF (n : Nat) : FloatArray := Id.run do
   let mut a := FloatArray.empty
@@ -196,7 +213,7 @@ def main : IO Unit := do
     IO.println s!"bytes {n}: {byteChecks n}"
   for n in [0, 1, 255, 256, 257, 513, 8449, 70000] do
     IO.println s!"orders {n}: {orders (buildB n)}"
-  for n in [0, 1, 85, 86, 255, 256, 257, 6000] do
+  for n in [0, 1, 85, 86, 139, 140, 141, 255, 256, 257, 6000] do
     IO.println s!"string {n}: {stringChecks n}"
   for n in [0, 1, 32, 33, 1056, 1057, 33000] do
     IO.println s!"floats {n}: {floatChecks n}"
