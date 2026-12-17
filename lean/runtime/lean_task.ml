@@ -99,11 +99,16 @@ and state =
   | Failed of value  (** The exception that the task raised. *)
   | Pending of
       { stage : stage;
-        dependents : item list
+        dependents : dependent list
             (** What to start when this task finishes, the last one added
                 first: the order in which they are started, as in Lean, which
                 tasks that run where this one finishes can show. *)
       }
+
+(** What to do when a task finishes. *)
+and dependent =
+  | Then of cell  (** Start this task. *)
+  | Wake of waiter  (** Resume the task that waits, unless it has been. *)
 
 (** Something for the pool to run. *)
 and item =
@@ -115,10 +120,15 @@ and suspended =
   { fiber : fiber;
     rank : int;  (** The priority of the task. *)
     current : cell option;
-    streams : streams;
-    mutable resumed : bool [@atomic]
-        (** Whether it is, or has been, in a queue: a task that waits for
-            several tasks is only resumed by the first to finish. *)
+    streams : streams
+  }
+
+(** A task that waits for one of several tasks to finish, with each of them. *)
+and waiter =
+  { mutable waiting : (suspended * cell list) option [@atomic]
+        (** The task and those that it waits for, taken by the first of them
+            to finish, which resumes the task: the others, which may live on,
+            then keep nothing of it. *)
   }
 
 and cell =
@@ -522,13 +532,12 @@ let slice (resumed : suspended option) f =
 
 (** The task that the fiber of this domain was running, which has just been
     suspended as [continuation]. *)
-let suspended continuation ~priority ~resumed =
+let suspended continuation ~priority =
   let context = context () in
   { fiber = { continuation };
     rank = priority;
     current = Atomic.Loc.get [%atomic.loc context.current];
-    streams = Atomic.Loc.get [%atomic.loc context.streams];
-    resumed
+    streams = Atomic.Loc.get [%atomic.loc context.streams]
   }
 
 (** Claims [cell] if it can run and nothing else has started it. *)
@@ -554,10 +563,33 @@ let rec start item =
     else if cell.priority = dedicated
     then start_dedicated cell
     else enqueue item ~first:false
-  | Resume suspended ->
-    if
-      Atomic.Loc.compare_and_set [%atomic.loc suspended.resumed] false true
-    then enqueue item ~first:true
+  | Resume _ -> enqueue item ~first:true
+
+(** Resumes the task of [waiter] if it still waits. *)
+and wake waiter =
+  match Atomic.Loc.exchange [%atomic.loc waiter.waiting] None with
+  | None -> ()
+  | Some (suspended, sources) ->
+    List.iter (fun source -> unlink source waiter) sources;
+    start (Resume suspended)
+
+(** Takes [waiter] off the tasks to resume when [source] finishes. *)
+and unlink (source : cell) waiter =
+  match Atomic.Loc.get [%atomic.loc source.state] with
+  | Done _ | Failed _ -> ()
+  | Pending { stage; dependents } as old ->
+    let other = function Wake w -> w != waiter | Then _ -> true in
+    if not (List.for_all other dependents)
+    then
+      if
+        not
+          (Atomic.Loc.compare_and_set [%atomic.loc source.state] old
+             (Pending { stage; dependents = List.filter other dependents }))
+      then unlink source waiter
+
+and notify = function
+  | Then cell -> start (Start cell)
+  | Wake waiter -> wake waiter
 
 and enqueue item ~first =
   let action =
@@ -718,19 +750,21 @@ and handler ~priority : (unit, unit) Effect.Deep.handler =
         | Suspend cells ->
           Some
             (fun (continuation : (a, unit) Effect.Deep.continuation) ->
-              let suspended = suspended continuation ~priority ~resumed:false in
-              List.iter
-                (fun cell -> add_dependent cell (Resume suspended))
-                cells)
+              let waiter =
+                { waiting = Some (suspended continuation ~priority, cells) }
+              in
+              List.iter (fun cell -> add_dependent cell (Wake waiter)) cells;
+              (* If one of [cells] had finished, the task may have been
+                 resumed before the last of them were told. *)
+              if Option.is_none (Atomic.Loc.get [%atomic.loc waiter.waiting])
+              then List.iter (fun cell -> unlink cell waiter) cells)
         | Lean_ref.Yield ->
           Some
             (fun (continuation : (a, unit) Effect.Deep.continuation) ->
               (* What the task waits for is not known: everything that is
                  queued goes first, whatever its priority. The task that it
                  waits for may be one of those, with a lower priority. *)
-              let suspended =
-                suspended continuation ~priority:0 ~resumed:true
-              in
+              let suspended = suspended continuation ~priority:0 in
               if (Atomic.get scheduler).queued = 0 then Unix.sleepf 0.000_05;
               enqueue (Resume suspended) ~first:false)
         | _ -> None)
@@ -771,19 +805,19 @@ and forward (cell : cell) next =
     if
       Atomic.Loc.compare_and_set [%atomic.loc cell.state] old
         (Pending { stage = Waiting (Forward next); dependents })
-    then add_dependent next (Start cell)
+    then add_dependent next (Then cell)
     else forward cell next
 
-(** Starts [item] when [source] has finished. *)
-and add_dependent (source : cell) item =
+(** Does what [dependent] says when [source] has finished. *)
+and add_dependent (source : cell) dependent =
   match Atomic.Loc.get [%atomic.loc source.state] with
-  | Done _ | Failed _ -> start item
+  | Done _ | Failed _ -> notify dependent
   | Pending { stage; dependents } as old ->
     if
       not
         (Atomic.Loc.compare_and_set [%atomic.loc source.state] old
-           (Pending { stage; dependents = item :: dependents }))
-    then add_dependent source item
+           (Pending { stage; dependents = dependent :: dependents }))
+    then add_dependent source dependent
 
 (** Finishes [cell], unless it has finished already (as a promise that is
     resolved twice has), and starts the tasks that depend on it. *)
@@ -796,13 +830,12 @@ and finish (cell : cell) (final : state) =
       wake_waiters ();
       let canceled = Atomic.Loc.get [%atomic.loc cell.canceled] in
       List.iter
-        (fun item ->
-          (match item with
-          | Start dependent ->
-            if canceled
-            then Atomic.Loc.set [%atomic.loc dependent.canceled] true
-          | Resume _ -> ());
-          start item)
+        (fun dependent ->
+          (match dependent with
+          | Then next ->
+            if canceled then Atomic.Loc.set [%atomic.loc next.canceled] true
+          | Wake _ -> ());
+          notify dependent)
         dependents)
     else finish cell final
 
@@ -1009,7 +1042,7 @@ let spawn (f : unit -> 'a) ~priority : 'a t =
 let after (source : cell) job ~priority ~sync : cell =
   let priority = if sync then synchronous else priority in
   let cell = new_cell (Waiting job) ~priority in
-  add_dependent source (Start cell);
+  add_dependent source (Then cell);
   cell
 
 let[@inline] immediate source ~sync = (sync || serial ()) && finished source

@@ -36,6 +36,28 @@ def spin (limit : Nat) : BaseIO Nat := do
     IO.sleep 1
   return n
 
+/-- Waits for `winner` or `loser` with a standard output that alone reaches
+a new promise, whose task it gives through `started`. -/
+@[noinline] def waitWith (started : IO.Promise (Task (Option Nat)))
+    (winner loser : Task (Option Unit)) : BaseIO Unit := do
+  let p : IO.Promise Nat ← IO.Promise.new
+  let stream := { ← IO.getStdout with putStr := fun _ => p.resolve 1 }
+  IO.withStdout stream do
+    started.resolve p.result?
+    discard <| IO.waitAny [winner, loser]
+
+/-- The task of the promise of `waitWith`, once its wait has ended. -/
+@[noinline] def waitEnded (loser : Task (Option Unit)) :
+    BaseIO (Task (Option Nat)) := do
+  let started : IO.Promise (Task (Option Nat)) ← IO.Promise.new
+  let winner : IO.Promise Unit ← IO.Promise.new
+  let work ← BaseIO.asTask (waitWith started winner.result? loser)
+  let some result ← IO.wait started.result? | return Task.pure (some 99)
+  IO.sleep 100
+  winner.resolve ()
+  discard <| IO.wait work
+  return result
+
 def main : IO Unit := do
   -- A promise resolved by another task.
   let p : IO.Promise Nat ← IO.Promise.new
@@ -111,3 +133,10 @@ def main : IO Unit := do
   let sum (ts : List (Task (Except IO.Error Nat))) :=
     (ts.map fun t => (t.get.toOption).getD 0).foldl (· + ·) 0
   IO.println s!"gate {sum blocked} {sum pooled}"
+  -- A task that waited for several tasks leaves nothing of it with those
+  -- that did not finish first: the promise that only its standard output
+  -- reached is dropped, while the task that it also waited for lives on.
+  let loser : IO.Promise Unit ← IO.Promise.new
+  let result ← waitEnded loser.result?
+  IO.println s!"dropped {← IO.wait result}"
+  loser.resolve ()
