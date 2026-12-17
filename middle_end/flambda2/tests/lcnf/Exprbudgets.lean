@@ -92,6 +92,12 @@ def main : IO Unit := do
     let decided ← bs.mapM fun (_, b) =>
       return showLBool (← (wrap a).eqvBudgeted (wrap b) 100000)
     IO.println s!"{what}: {decided}"
+  -- Terms of different kinds with the same hash differ before anything is
+  -- charged.
+  let a : Expr := .app (.bvar 9338) (.bvar 0)
+  let b : Expr := .mdata {} (.bvar 40513)
+  IO.println s!"collision: {a.hash == b.hash} \
+    {showLBool (← a.eqvBudgeted b 0)} {showLBool (← a.equalBudgeted b 0)}"
   -- Big budgets.
   let (_, a) := as[2]!
   let (_, b) := bs[2]!

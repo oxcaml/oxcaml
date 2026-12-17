@@ -1118,8 +1118,10 @@ let exprs_eq ?(budget = no_budget ()) ~binders a b =
        | Sort a, Sort b -> level_eq a.level b.level
        | ( (Const _ | App _ | Lam _ | Forall _ | Let _ | Mdata _ | Proj _),
            (Const _ | App _ | Lam _ | Forall _ | Let _ | Mdata _ | Proj _) ) ->
-         ((not root) && seen_before a b)
-         || (consume budget 1 && structure_eq a b)
+         (* Terms of different kinds differ before anything is charged. *)
+         expr_kind a = expr_kind b
+         && (((not root) && seen_before a b)
+            || (consume budget 1 && structure_eq a b))
        | ( ( Bvar _ | Fvar _ | Mvar _ | Sort _ | Const _ | App _ | Lam _
            | Forall _ | Let _ | Lit _ | Mdata _ | Proj _ ),
            _ ) ->
