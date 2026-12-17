@@ -79,6 +79,8 @@ type level =
       { name : name;
         data : int64_u
       }
+[@@warning "-unused-constructor"]
+(* Levels are only made by compiled Lean code: the runtime reads them. *)
 
 type literal =
   | Nat_val of nat
@@ -190,6 +192,8 @@ type expr =
         expr : expr;
         data : int64_u
       }
+[@@warning "-unused-constructor"]
+(* As for levels: some terms are only made by compiled Lean code. *)
 
 let[@inline] low32 (x : int64) = Int64.to_int x land 0xffff_ffff
 
