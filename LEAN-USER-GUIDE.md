@@ -135,7 +135,10 @@ passed where Lean expects functions.
 
 A program whose entry point is OxCaml code calls
 `Lean_types.Program.start ()` once before running Lean code. A Lean `main`
-can be called from OxCaml as `Foo.main args ()` (or `Foo.main ()`).
+can be called from OxCaml as `Foo.main args ()` (or `Foo.main ()`). An
+OxCaml program that keeps its own process settings (its handler of uncaught
+exceptions, its signals and its minor heap) calls
+`Lean_types.Program.start_in_host ()` instead.
 
 A program made of several Lean modules lists them on the command line with
 imported modules first, as for OxCaml files.
@@ -383,7 +386,19 @@ borrow annotation avoids, and the comparison has not been made with it.
   against the OxCaml translation of its Lean types, and nothing more: the
   propositions in Lean types (the bound of a `Fin n`, the property of a
   subtype `{ x // p x }`, the invariants of a structure) are not checked,
-  and values of abstract types or of `Obj.t` must come from Lean code.
+  and values of abstract types or of `Obj.t` must come from Lean code. A
+  string given to Lean code, also in a field or as the result of a
+  function, must be valid UTF-8.
+- **Use `Lean_types`, not the runtime's other modules.** The modules that
+  compiled Lean code calls (`Lean_runtime`, `Lean_share`, `Lean_array` and
+  so on) are installed beside `Lean_types`, and OxCaml code can name them.
+  They are not an interface for it: their functions do not check what they
+  are given, and misuse can break what Lean code relies on.
+- **Functions with more than 126 parameters** are refused, with an error
+  that names the function.
+- **`.lcnf` files are the compiler's own.** The driver compiles the files
+  that the exporter writes. A file written or changed by hand is not fully
+  checked, and no interface is checked against it.
 - **Build integration is basic**: a build system can use `-lean-library`
   (see "Compiling under a build system"), but there is no Dune or Lake
   support that writes the rules, a library is compiled by one process, one
