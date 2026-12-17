@@ -1629,6 +1629,24 @@ let check_conversion_errors () =
     (Printf.sprintf "Lean_types.Int.to_int: -%s outside %d..%d" two_to_64
        min_int max_int)
 
+(* The number of heartbeats is that of the domain, as in Lean it is that of
+   the thread: another domain that sets its own, and what it allocates, change
+   nothing here. *)
+let check_heartbeats_per_domain () =
+  let start = two_to 62 in
+  R.lean_io_set_heartbeats start;
+  let spawn = (Domain.spawn [@alert "-use_multicore-unsafe_multidomain"]) in
+  Domain.join
+    (spawn (fun () ->
+         R.lean_io_set_heartbeats (nat 5);
+         ignore (Sys.opaque_identity (Array.make 1000 0) : int array)));
+  let read = R.lean_io_get_num_heartbeats () in
+  check
+    (to_bool (R.lean_nat_dec_le start read)
+    && to_bool (R.lean_nat_dec_le read (R.lean_nat_add start (nat 1_000_000))))
+    "heartbeats of a domain after another has set its own: %s"
+    (R.lean_nat_big_to_decimal read)
+
 (* A task of any priority that a client gives runs, and the program then
    ends: a priority below those of Lean used to be counted as queued without
    being in a queue, and the end of the program waited for it for ever. *)
@@ -1671,7 +1689,8 @@ let check_all () =
   check_frequent_compaction ();
   check_minor_heap ();
   check_conversion_errors ();
-  check_priorities ()
+  check_priorities ();
+  check_heartbeats_per_domain ()
 
 let () =
   match Array.to_list Sys.argv with

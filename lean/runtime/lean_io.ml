@@ -1038,22 +1038,31 @@ let lean_io_initializing () = untag (Bool.to_int (Atomic.get initializing))
 
 (* Heartbeats count allocations in Lean, in each thread. Here they count the
    words that the domain has allocated in its minor heap: the number is the
-   one last set, by any task, plus what the domain has allocated since. As in
-   Lean it is a [UInt64]: a number that is set is taken modulo 2^64, and the
-   count wraps there. Kept in an [int] it could overflow into a negative
-   number, which is not a [Nat]: the runtime relies on a [Nat] that is an
-   immediate value being at least zero, to index arrays among other things. *)
-let heartbeats = Atomic.make (0L, 0.)
+   one last set in the domain, by any task, plus what the domain has
+   allocated since. As in Lean it is a [UInt64]: a number that is set is
+   taken modulo 2^64, and the count wraps there. *)
+type heartbeats =
+  { mutable count : int64; [@atomic]
+    mutable words : float [@atomic]
+        (** [Gc.minor_words ()] when [count] was set. *)
+  }
+
+let heartbeats_key =
+  Domain.Safe.DLS.new_key (fun () -> { count = 0L; words = 0. })
 
 let lean_io_get_num_heartbeats () =
-  let count, words = Atomic.get heartbeats in
+  let heartbeats = Domain.Safe.DLS.get heartbeats_key in
+  let words = Atomic.Loc.get [%atomic.loc heartbeats.words] in
   let allocated = Float.to_int (Gc.minor_words () -. words) in
+  let count = Atomic.Loc.get [%atomic.loc heartbeats.count] in
   let count = Int64.add count (Int64.of_int (Int.max 0 allocated)) in
   Lean_nat.lean_uint64_to_nat (unbox_int64 count)
 
 let lean_io_set_heartbeats (count : Lean_nat.nat) =
-  let count = box_int64 (Lean_nat.lean_uint64_of_nat count) in
-  Atomic.set heartbeats (count, Gc.minor_words ())
+  let heartbeats = Domain.Safe.DLS.get heartbeats_key in
+  Atomic.Loc.set [%atomic.loc heartbeats.count]
+    (box_int64 (Lean_nat.lean_uint64_of_nat count));
+  Atomic.Loc.set [%atomic.loc heartbeats.words] (Gc.minor_words ())
 
 let lean_io_process_get_current_dir () = lean_io_current_dir ()
 
