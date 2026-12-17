@@ -1061,7 +1061,7 @@ let check_share () =
     (List.length (R.lean_array_to_list b) = 3
     && List.length (R.lean_array_to_list pushed) = 4)
     "updating a shared array";
-  (* An array that was updated, and so is not a root. *)
+  (* An array and one made from it by an update. *)
   let old = R.lean_array_mk [unshared "o"; unshared "p"] in
   let updated = R.lean_array_push old (unshared "o") in
   let old', updated' = share (old, updated) in
@@ -1077,7 +1077,7 @@ let check_share () =
   check (to_bool (R.lean_sarray_dec_eq c (bytes "bz"))) "a byte array";
   let longer = R.lean_byte_array_push (bytes "b") (R.untag (Char.code 'y')) in
   let a, b = share (longer, bytes "by") in
-  check (a == b) "byte arrays of different capacities";
+  check (a == b) "a byte array made by a push and one made at once";
   let floats l = R.lean_float_array_mk (R.lean_array_mk l) in
   let a, b, c = share (floats [1.5; 0.], floats [1.5; 0.], floats [1.5; -0.]) in
   check (a == b && a != c) "float arrays";

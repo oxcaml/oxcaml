@@ -61,7 +61,8 @@ module type Leaf = sig
 
   val length : t -> int
 
-  (** The index must be less than the length: it is not checked. *)
+  (** The index must be at least 0 and less than the length: it is not
+      checked. *)
   val unsafe_get : t -> int -> element
 
   (** A new leaf of the given length, whose elements are still to be set. *)
@@ -98,13 +99,16 @@ module type S = sig
   (** The function is applied to the indices in increasing order. *)
   val init : int -> (int -> element) -> t
 
-  (** The index must be less than the size: it is not checked. *)
+  (** The index must be at least 0 and less than the size: it is not
+      checked. *)
   val get : t -> int -> element
 
-  (** The index must be less than the size: it is not checked. *)
+  (** The index must be at least 0 and less than the size: it is not
+      checked. *)
   val set : t -> int -> element -> t
 
-  (** The indices must be less than the size: it is not checked. *)
+  (** The indices must be at least 0 and less than the size: it is not
+      checked. *)
   val swap : t -> int -> int -> t
 
   val push : t -> element -> t
@@ -121,16 +125,17 @@ module type S = sig
       The buffer must not be used afterwards. *)
   val of_buffer : leaf -> t
 
-  (** A new buffer with the elements of the array. *)
+  (** A new buffer with the elements of the array. An array can have more
+      elements than a buffer can hold: making the buffer fails then. *)
   val to_buffer : t -> leaf
 
-  (** A new buffer with the [len] elements from [pos], which must all be
-      elements of the array. *)
+  (** A new buffer with the [len] elements from [pos]. Neither may be
+      negative, nor their sum more than the size: it is not checked. *)
   val sub : t -> pos:int -> len:int -> leaf
 
   (** The array with the elements of the buffer in place of its own from
-      [pos] on, and after them if there are more. [pos] must not be more than
-      the size. The buffer is only read. *)
+      [pos] on, and after them if there are more. [pos] must be from 0 to the
+      size: it is not checked. The buffer is only read. *)
   val write : t -> pos:int -> leaf -> t
 
   (** Applies the function to the leaves, in the order of their elements. It

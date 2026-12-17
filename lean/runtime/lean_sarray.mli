@@ -54,17 +54,20 @@ module type S = sig
       afterwards. *)
   val of_buffer : buffer -> t
 
-  (** A new buffer with the elements of the array. *)
+  (** A new buffer with the elements of the array. An array can have more
+      elements than a buffer can hold: making the buffer fails then. *)
   val to_buffer : t -> buffer
 
-  (** A new buffer with the [len] elements from [pos], which must all be
-      elements of the array: it is not checked. *)
+  (** A new buffer with the [len] elements from [pos]. Neither may be
+      negative, nor their sum more than the size: it is not checked. *)
   val sub : t -> pos:int -> len:int -> buffer
 
-  (** The index must be less than the size: it is not checked. *)
+  (** The index must be at least 0 and less than the size: it is not
+      checked. *)
   val get : t -> int -> element
 
-  (** The index must be less than the size: it is not checked. *)
+  (** The index must be at least 0 and less than the size: it is not
+      checked. *)
   val set : t -> int -> element -> t
 
   val push : t -> element -> t
@@ -75,8 +78,8 @@ module type S = sig
   val truncate : t -> int -> t
 
   (** The array with the elements of the buffer in place of its own from
-      [pos] on, and after them if there are more. [pos] must not be more than
-      the size: it is not checked. The buffer is only read. *)
+      [pos] on, and after them if there are more. [pos] must be from 0 to the
+      size: it is not checked. The buffer is only read. *)
   val write : t -> pos:int -> buffer -> t
 
   (** Applies the function to buffers that between them hold the elements of

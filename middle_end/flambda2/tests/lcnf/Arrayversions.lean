@@ -46,7 +46,7 @@ def element (kind i : Nat) : Nat :=
   | _ => if i % 211 == 210 then 2 ^ 66 + i else i
 
 /-- Every version made along the way. Most steps update the newest version
-many times over, which is where updates happen in place; the others go back
+many times over, which is where Lean updates in place; the others go back
 to an older one. Versions are read as the others are being updated. -/
 def versions (kind size seed steps : Nat) : Array (Array Nat) × Nat :=
   Id.run do

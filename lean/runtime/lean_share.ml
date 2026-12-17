@@ -40,12 +40,13 @@
 
     An array is immutable (see [lean_vector.ml]), so it has nothing to protect,
     but what it holds may have. It is marked like the others so that the visit
-    stops at an array that is shared already: all that such an array reaches was
-    visited when it was marked, and never changes. Only the array has a mark,
-    not the blocks that it is made of, which two arrays may have in common. So
-    the visit of one array never stops because of the mark of another: an array
-    that is still local is visited in full when its turn comes, though some of
-    what it reaches is shared already.
+    stops at an array that is shared already: its elements were visited when it
+    was marked, and it has the same ones ever since. What they hold in turn can
+    change, but only in an object that is shared, which shares what it is
+    given. Only the array has a mark, not the blocks that it is made of, which
+    two arrays may have in common. So the visit of one array never stops
+    because of the mark of another: an array that is still local is visited in
+    full when its turn comes, though some of what it reaches is shared already.
 
     The invariant is that an object that is not marked can be reached from one
     domain only. It holds because a value only ever becomes reachable from

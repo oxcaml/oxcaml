@@ -35,7 +35,7 @@ task does with such a value must not show in another. -/
 
 @[noinline] def table (n : Nat) : Array Nat := (Array.range n).map (· * 3)
 
-/-- Each use of an array below pushes onto it, which is done in place when
+/-- Each use of an array below pushes onto it, which Lean does in place when
 nothing else holds the array: the array that is kept must not change. -/
 @[noinline] def pushed (t : Nat) : Array Nat :=
   (#[10, 20, 30] : Array Nat).push t

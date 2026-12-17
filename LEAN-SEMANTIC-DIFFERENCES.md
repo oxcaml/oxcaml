@@ -25,12 +25,14 @@ What is not supported at all (the elaborator, C code written against
 - **Array updates.** An `Array`, `ByteArray` or `FloatArray` is never
   updated in place. It is an immutable tree, and an update makes a new
   array that shares most of the tree with the old one. The results are the
-  same as Lean's. The cost is not: an update takes time in proportion to
-  the logarithm of the size, and allocates, whether or not the old array is
-  used again; Lean's takes constant time when the reference count is one,
-  and copies the array otherwise. Whether two arrays are physically the
-  same object after an update differs too. Strings are never updated in
-  place.
+  same as Lean's. The cost is not. An update of one element (`set`, `push`,
+  `pop`, `swap`) and `ByteArray.shrink` take time in proportion to the
+  logarithm of the size, and allocate, whether or not the old array is used
+  again; Lean's take constant time when the reference count is one, and
+  copy the array otherwise. What works on many elements (`append`,
+  `extract`, `copySlice`) costs in proportion to them, as in Lean. Whether
+  two arrays are physically the same object after an update differs too.
+  Strings are never updated in place.
 - **Elements of arrays.** An array keeps its own elements alive and nothing
   else. An element that was replaced or popped is released when the last
   array that still holds it is collected: when the collector runs, not at

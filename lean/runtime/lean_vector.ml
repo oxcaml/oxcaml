@@ -184,7 +184,7 @@ module Make (L : Leaf) = struct
   let[@inline] leaf_at (t : t) index =
     if index >= tail_offset t.size then t.tail else tree_leaf t index
 
-  (** [index] must be less than the size. *)
+  (** [index] must be at least 0 and less than the size. *)
   let[@inline] get (t : t) index =
     L.unsafe_get (leaf_at t index) (index land mask)
 
@@ -223,7 +223,7 @@ module Make (L : Leaf) = struct
     L.unsafe_set copy (index land mask) value;
     copy
 
-  (** [index] must be less than the size. *)
+  (** [index] must be at least 0 and less than the size. *)
   let set (t : t) index value =
     replace_leaf t index (updated_leaf t index value)
 
@@ -257,7 +257,7 @@ module Make (L : Leaf) = struct
               (shift - 5) number' leaf')));
     copy
 
-  (** [i] and [j] must be less than the size. *)
+  (** [i] and [j] must be at least 0 and less than the size. *)
   let swap (t : t) i j =
     if i = j
     then t

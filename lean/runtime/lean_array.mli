@@ -49,13 +49,14 @@ val to_list : t -> Obj.t list
 
 val size : t -> int
 
-(** The index must be less than the size: it is not checked. *)
+(** The index must be at least 0 and less than the size: it is not checked. *)
 val get : t -> int -> Obj.t
 
-(** The index must be less than the size: it is not checked. *)
+(** The index must be at least 0 and less than the size: it is not checked. *)
 val set : t -> int -> Obj.t -> t
 
-(** The indices must be less than the size: it is not checked. *)
+(** The indices must be at least 0 and less than the size: it is not
+    checked. *)
 val swap : t -> int -> int -> t
 
 val push : t -> Obj.t -> t
@@ -63,12 +64,15 @@ val push : t -> Obj.t -> t
 (** The array must not be empty: it is not checked. *)
 val pop : t -> t
 
-(** An array with the same elements that has no block in common with any
-    other. *)
+(** An array with the same elements, each in a field of a new block that no
+    other array has, and that this one has once. *)
 val copy : t -> t
 
-(** Applies the function to each block that holds elements of the array,
-    which are its fields. Only for [Lean_copy], which replaces the elements
-    of an array that [copy] has just given it, and that nothing else can
-    reach, by copies of them. *)
+(** Applies the function to the blocks that hold the elements of the array,
+    which are their fields, in the order of the elements. An array of [make]
+    holds many of its elements in one block, which the function is given as
+    many times as the array has it. [Lean_share] reads the blocks. Nothing
+    may write them but [Lean_copy], which replaces the elements of an array
+    that [copy] has just given it, and that nothing else can reach, by copies
+    of them. *)
 val iter_leaves : t -> (Obj.t -> unit) -> unit
