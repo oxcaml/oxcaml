@@ -62,6 +62,17 @@ type global =
           described here, which takes nothing and returns the value boxed;
           [index] is where it is then kept in the unit's array of such
           constants. *)
+  | Recomputed_constant of
+      { decl : Lcnf.decl;
+        compute_decl : Lcnf.decl;
+        code_id : Code_id.t;
+        function_slot : Function_slot.t;
+        closure_symbol : Symbol.t
+      }
+      (** A closed term that only applies cheap functions of the runtime, which
+          have no effects, to literals: it is computed at each use, by the
+          function described here, which takes nothing and is always inlined, so
+          that the optimiser sees its value instead of a load. *)
   | Imported of
       { decl : Lcnf.decl;
         closure_symbol : Symbol.t

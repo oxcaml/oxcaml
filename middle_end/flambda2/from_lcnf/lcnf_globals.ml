@@ -59,6 +59,17 @@ type global =
           described here, which takes nothing and returns the value boxed;
           [index] is where it is then kept in the unit's array of such
           constants. *)
+  | Recomputed_constant of
+      { decl : L.decl;
+        compute_decl : L.decl;
+        code_id : Code_id.t;
+        function_slot : Function_slot.t;
+        closure_symbol : Symbol.t
+      }
+      (** A closed term that only applies cheap functions of the runtime, which
+          have no effects, to literals: it is computed at each use, by the
+          function described here, which takes nothing and is always inlined, so
+          that the optimiser sees its value instead of a load. *)
   | Imported of
       { decl : L.decl;
         closure_symbol : Symbol.t
@@ -145,7 +156,35 @@ let is_closed_term (decl : L.decl) =
 type closed_term =
   | Atom of L.value
   | Static
+  | Recomputed
   | Computed
+
+(** The functions of the runtime that a closed term may apply and still be
+    computed at each use: they have no effects, cannot fail, and are small
+    enough to be inlined, so that applied to literals they leave a constant. *)
+let recomputable_externs =
+  let widths = ["8"; "16"; "32"; "64"] in
+  let sized prefix names =
+    List.concat_map
+      (fun width -> List.map (fun name -> prefix ^ width ^ "_" ^ name) names)
+      widths
+  in
+  String_set.of_list
+    (sized "lean_uint" ["of_nat"; "neg"]
+    @ sized "lean_int" ["of_nat"; "of_int"; "neg"]
+    @ [ "lean_usize_of_nat";
+        "lean_usize_neg";
+        "lean_isize_of_nat";
+        "lean_isize_of_int";
+        "lean_isize_neg";
+        "lean_nat_to_int";
+        "lean_int_neg";
+        "lean_uint64_to_float";
+        "lean_float_add";
+        "lean_float_sub";
+        "lean_float_mul";
+        "lean_float_div";
+        "lean_float_negate" ])
 
 (** How a closed term is compiled. [decls] has the declarations of the file and
     [globals] the globals of those before the closed term. *)
@@ -182,13 +221,41 @@ let closed_term ~constructors ~decls ~globals (c : L.code) =
       | Some (Inlined_constant _) -> true
       | Some (Constant { decl; symbol = _ }) -> is_closed_term decl
       | Some
-          ( Function _ | Lazy_constant _ | Imported _ | Runtime _ | External _
-          | Missing_extern _ | Missing_declaration | Unsupported_global _ )
+          ( Function _ | Lazy_constant _ | Recomputed_constant _ | Imported _
+          | Runtime _ | External _ | Missing_extern _ | Missing_declaration
+          | Unsupported_global _ )
       | None ->
         false)
     | Lit _ | Erased_value | Pap _
     | Fap (_, _ :: _)
     | Ap _ | Oproj _ | Uproj _ | Sproj _ | Ctor_index _ | Unsupported_value _ ->
+      is_atom value
+  in
+  let is_recomputable (value : L.value) =
+    match value with
+    | Fap (name, []) -> (
+      match String_map.find_opt name globals with
+      | Some (Inlined_constant _ | Recomputed_constant _) -> true
+      | Some
+          ( Function _ | Constant _ | Lazy_constant _ | Imported _ | Runtime _
+          | External _ | Missing_extern _ | Missing_declaration
+          | Unsupported_global _ )
+      | None ->
+        false)
+    | Fap (name, _ :: _) -> (
+      match (String_map.find_opt name decls : L.decl option) with
+      | Some { body = Extern c_name; _ } ->
+        String_set.mem c_name recomputable_externs
+        && Option.is_some (Lcnf_runtime.field c_name)
+      | Some
+          { body = Code _ | Once _ | Init _ | Import _ | Extern_unsupported _;
+            _
+          }
+      | None ->
+        false)
+    | Lit _ | Erased_value | Mk _ | Pap _ | Ap _ | Plain_object _ | Oproj _
+    | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ | Unsupported_value _
+      ->
       is_atom value
   in
   match straight_line c [] with
@@ -199,6 +266,8 @@ let closed_term ~constructors ~decls ~globals (c : L.code) =
     | Some _ | None ->
       if List.for_all (fun (_, value) -> is_static value) values
       then Static
+      else if List.for_all (fun (_, value) -> is_recomputable value) values
+      then Recomputed
       else Computed)
 
 (** The declaration of the function that computes a closed term. *)
@@ -206,6 +275,14 @@ let force_decl (decl : L.decl) : L.decl =
   { decl with
     params = [{ var = -1; hint = "unit"; ty = Void }];
     result = Tobject
+  }
+
+(** The same for a closed term that is computed at each use. Lean marks closed
+    terms as not to be inlined, which is about its own inliner. *)
+let compute_decl (decl : L.decl) : L.decl =
+  { decl with
+    params = [{ var = -1; hint = "unit"; ty = Void }];
+    inline = Always_inline
   }
 
 let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
@@ -228,6 +305,13 @@ let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
   | [], Once c -> (
     match closed_term ~constructors ~decls ~globals c with
     | Atom value -> Inlined_constant { decl; value }
+    | Recomputed ->
+      let compute_decl = compute_decl decl in
+      let { code_id; function_slot; closure_symbol } =
+        function_identifiers compilation_unit compute_decl
+      in
+      Recomputed_constant
+        { decl; compute_decl; code_id; function_slot; closure_symbol }
     | Static when not (String_set.mem decl.name cyclic) ->
       Constant
         { decl; symbol = Lcnf_names.constant_symbol compilation_unit decl.name }
@@ -298,9 +382,9 @@ let make_globals compilation_unit ~constructors (program : L.t) =
       let lazy_count =
         match global with
         | Lazy_constant _ -> lazy_count + 1
-        | Function _ | Constant _ | Inlined_constant _ | Imported _ | Runtime _
-        | External _ | Missing_extern _ | Missing_declaration
-        | Unsupported_global _ ->
+        | Function _ | Constant _ | Inlined_constant _ | Recomputed_constant _
+        | Imported _ | Runtime _ | External _ | Missing_extern _
+        | Missing_declaration | Unsupported_global _ ->
           lazy_count
       in
       String_map.add decl.name global globals, lazy_count)

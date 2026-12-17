@@ -46,8 +46,22 @@ def tick (n : Nat) : Nat := n + 1
 @[noinline] def guardedOption (b : Bool) : Option Nat :=
   if b then some (tick 7) else none
 
+/-! Closed terms that only convert and combine numbers are computed at each
+use instead, which must give what computing them once would. -/
+
+@[noinline] def scaled (x : Float) : Float :=
+  x * ((4096 : UInt64).toFloat - 0.001) / (-(3 : UInt64).toFloat)
+
+@[noinline] def shifted (i : Int) (j : Int8) (k : Int64) (l : ISize) :
+    Int × Int8 × Int64 × ISize :=
+  (i - (-5 : Int), j + (-7 : Int8), k * (-9 : Int64), l + (-11 : ISize))
+
 def main : IO Unit := do
   IO.println "start"
+  IO.println (scaled 2.5)
+  IO.println (scaled (-0.0))
+  IO.println (repr (shifted 3 100 (-4) 9))
+  IO.println (repr (shifted (-(2 ^ 70)) (-128) 1 (-12)))
   IO.println (guarded false)
   IO.println (guardedOption false)
   IO.println (guarded true)

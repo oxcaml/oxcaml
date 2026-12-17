@@ -106,9 +106,20 @@ let function_definition t (decl : L.decl) =
         body;
         cell = Some (index, decl.result)
       }
+  | ( Recomputed_constant
+        { compute_decl; code_id; function_slot; closure_symbol; decl = _ },
+      Once body ) ->
+    Some
+      { decl = compute_decl;
+        code_id;
+        function_slot;
+        closure_symbol;
+        body;
+        cell = None
+      }
   | ( ( Function _ | Imported _ | Constant _ | Inlined_constant _
-      | Lazy_constant _ | Runtime _ | External _ | Missing_extern _
-      | Missing_declaration | Unsupported_global _ ),
+      | Lazy_constant _ | Recomputed_constant _ | Runtime _ | External _
+      | Missing_extern _ | Missing_declaration | Unsupported_global _ ),
       (Code _ | Once _ | Init _ | Import _ | Extern _ | Extern_unsupported _) )
     ->
     None
@@ -122,8 +133,8 @@ let constant_definition t (decl : L.decl) =
   | Constant { symbol; decl = _ }, Init action ->
     Some { decl; symbol; body = Initialise action }
   | ( ( Function _ | Imported _ | Constant _ | Inlined_constant _
-      | Lazy_constant _ | Runtime _ | External _ | Missing_extern _
-      | Missing_declaration | Unsupported_global _ ),
+      | Lazy_constant _ | Recomputed_constant _ | Runtime _ | External _
+      | Missing_extern _ | Missing_declaration | Unsupported_global _ ),
       (Code _ | Once _ | Init _ | Import _ | Extern _ | Extern_unsupported _) )
     ->
     None
@@ -332,8 +343,8 @@ let defined_symbols t (decls : L.decl list) =
       | Constant { symbol; _ }, (Code _ | Init _) -> Some symbol
       (* Closed terms are only referred to by the code of their unit. *)
       | ( ( Function _ | Imported _ | Constant _ | Inlined_constant _
-          | Lazy_constant _ | Runtime _ | External _ | Missing_extern _
-          | Missing_declaration | Unsupported_global _ ),
+          | Lazy_constant _ | Recomputed_constant _ | Runtime _ | External _
+          | Missing_extern _ | Missing_declaration | Unsupported_global _ ),
           (Code _ | Once _ | Init _ | Import _ | Extern _ | Extern_unsupported _)
         ) ->
         None)
@@ -349,8 +360,8 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
       Some (Simple.symbol closure_symbol)
     | Some
         ( Imported _ | Constant _ | Inlined_constant _ | Lazy_constant _
-        | Runtime _ | External _ | Missing_extern _ | Missing_declaration
-        | Unsupported_global _ )
+        | Recomputed_constant _ | Runtime _ | External _ | Missing_extern _
+        | Missing_declaration | Unsupported_global _ )
     | None ->
       None
   in
@@ -374,8 +385,9 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
       | None ->
         L.error "malformed LCNF: the root %s is not defined by this unit"
           decl.name)
-    | Imported _ | Inlined_constant _ | Lazy_constant _ | Runtime _ | External _
-    | Missing_extern _ | Missing_declaration | Unsupported_global _ ->
+    | Imported _ | Inlined_constant _ | Lazy_constant _ | Recomputed_constant _
+    | Runtime _ | External _ | Missing_extern _ | Missing_declaration
+    | Unsupported_global _ ->
       (* The exporter only makes roots of declarations that have code or are
          computed by an initialiser. *)
       L.error "malformed LCNF: the root %s has no value in this unit" decl.name
@@ -509,9 +521,9 @@ let required_globals (t : G.t) =
       match global with
       | Imported { closure_symbol = symbol; _ } | Constant { symbol; _ } ->
         Compilation_unit.Set.add (Symbol.compilation_unit symbol) units
-      | Function _ | Inlined_constant _ | Lazy_constant _ | Runtime _
-      | External _ | Missing_extern _ | Missing_declaration
-      | Unsupported_global _ ->
+      | Function _ | Inlined_constant _ | Lazy_constant _
+      | Recomputed_constant _ | Runtime _ | External _ | Missing_extern _
+      | Missing_declaration | Unsupported_global _ ->
         units)
     t.globals runtime
   |> Compilation_unit.Set.remove t.compilation_unit
@@ -521,7 +533,9 @@ let code_slot_offsets (t : G.t) =
   String_map.fold
     (fun _ (global : G.global) offsets ->
       match global with
-      | Function { code_id; _ } | Lazy_constant { code_id; _ } ->
+      | Function { code_id; _ }
+      | Lazy_constant { code_id; _ }
+      | Recomputed_constant { code_id; _ } ->
         Code_id.Map.add code_id Slot_offsets.empty offsets
       | Imported _ | Constant _ | Inlined_constant _ | Runtime _ | External _
       | Missing_extern _ | Missing_declaration | Unsupported_global _ ->

@@ -197,6 +197,12 @@ let full_application t env name args =
           direct_call' ~callee code_id force_decl [G.tagged_int t 0]
         in
         Force_constant { index; force; ty = decl.result })
+  | Some
+      (Recomputed_constant
+         { decl; compute_decl; code_id; closure_symbol; function_slot = _ }) ->
+    check_arity decl (fun () ->
+        let callee = closure_reference env name closure_symbol in
+        direct_call ~callee code_id compute_decl [G.tagged_int t 0])
   | Some (Imported { decl; closure_symbol }) ->
     check_arity decl (fun () -> imported_call closure_symbol decl args)
   | Some (Runtime { decl; field }) ->
@@ -230,7 +236,8 @@ let partial_application t env name args =
     failing_closure t (missing_declaration_message name)
   | Some
       ( Imported _ | Runtime _ | Constant _ | Inlined_constant _
-      | Lazy_constant _ | External _ | Unsupported_global _ )
+      | Lazy_constant _ | Recomputed_constant _ | External _
+      | Unsupported_global _ )
   | None ->
     Unsupported_application ("partial application of " ^ name)
 
