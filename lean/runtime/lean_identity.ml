@@ -87,7 +87,8 @@ module type Keys = sig
       as something else can reach its block, if not for ever. *)
   val alive : t -> int -> bool
 
-  (** [address_bits] of the block of an entry that is alive. *)
+  (** [address_bits] of the block of an entry that [alive] has just found
+      alive, with nothing allocated since. *)
   val address : t -> int -> int
 
   (** Whether an entry is that of a block. *)
@@ -112,7 +113,13 @@ module Weak_keys : Keys = struct
   (* Reading a weak array through [Weak.get] allocates, so the keys are read
      where the runtime keeps them (see [CAML_EPHE_FIRST_KEY] in
      runtime/caml/weak.h), for an address or a comparison only: a key is never
-     held on to. A key that [Weak.check] accepts is a live block. *)
+     held on to. A key that [Weak.check] accepts is a live block.
+
+     A minor collection may leave a key locked, as [caml_ephe_locked], while
+     the domain that collects puts it back, even after the others have resumed.
+     [Weak.check] waits until it is put back, and nothing can lock it again
+     before the next allocation. A locked key is a block of size zero, which
+     is why one that is not [x] but is such a block is looked at again. *)
   let first_key = 2
 
   let[@inline] key (t : t) e = Obj.field (Obj.repr t) (first_key + e)
@@ -125,7 +132,11 @@ module Weak_keys : Keys = struct
 
   let[@inline] address t e = address_bits (key t e)
 
-  let[@inline] is t e x = key t e == x && Weak.check t e
+  let[@inline] is t e x =
+    let k = key t e in
+    if k == x
+    then Weak.check t e
+    else Obj.is_block k && Obj.size k = 0 && Weak.check t e && key t e == x
 
   let move t ~src ~dst = Weak.blit t src t dst 1
 
