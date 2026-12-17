@@ -142,12 +142,7 @@ module Program = struct
      one that runs out of memory with an internal panic. *)
   let report_uncaught exn backtrace =
     match exn with
-    | Stack_overflow ->
-      (try
-         prerr_string "\nStack overflow detected. Aborting.\n";
-         flush stderr
-       with _ -> ());
-      Lean_nat.abort ()
+    | Stack_overflow -> Lean_nat.stack_overflow ()
     | Out_of_memory -> Lean_nat.internal_panic "out of memory"
     | _ -> Printexc.default_uncaught_exception_handler exn backtrace
 

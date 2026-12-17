@@ -171,18 +171,27 @@ let in_place place f =
 (* This program run again with [args], [LEAN_ABORT_ON_PANIC] set only with
    [~abort] and [LEAN_BACKTRACE] set to [0], its standard error going to a new
    file. *)
-let start_again ~abort args =
+let start_again ?(runparam = "") ~abort args =
   let file = Filename.temp_file "runtime_checks" ".stderr" in
   let stderr = Unix.openfile file [O_WRONLY; O_TRUNC] 0o600 in
   let set var entry = String.starts_with ~prefix:(var ^ "=") entry in
   let env =
     List.filter
       (fun entry ->
-        not (set "LEAN_ABORT_ON_PANIC" entry || set "LEAN_BACKTRACE" entry))
+        not
+          (set "LEAN_ABORT_ON_PANIC" entry
+          || set "LEAN_BACKTRACE" entry
+          || set "OCAMLRUNPARAM" entry))
       (Array.to_list (Unix.environment ()))
   in
   let env = "LEAN_BACKTRACE=0" :: env in
   let env = if abort then "LEAN_ABORT_ON_PANIC=1" :: env else env in
+  let env =
+    match Sys.getenv_opt "OCAMLRUNPARAM", runparam with
+    | None, "" -> env
+    | Some params, "" | None, params -> ("OCAMLRUNPARAM=" ^ params) :: env
+    | Some params, more -> ("OCAMLRUNPARAM=" ^ params ^ "," ^ more) :: env
+  in
   let pid =
     Unix.create_process_env Sys.executable_name
       (Array.of_list (Sys.executable_name :: args))
@@ -195,6 +204,24 @@ let read_and_remove file =
   let text = In_channel.with_open_bin file In_channel.input_all in
   Sys.remove file;
   text
+
+(* How this program ends when run again, or [None] if it does not within a
+   minute, in which case it is killed. *)
+let run_again_for_a_while ?runparam ?(abort = false) args =
+  let pid, file = start_again ?runparam ~abort args in
+  let rec wait tries =
+    match Unix.waitpid [WNOHANG] pid with
+    | 0, _ when tries = 0 ->
+      Unix.kill pid Sys.sigkill;
+      ignore (Unix.waitpid [] pid : int * Unix.process_status);
+      None
+    | 0, _ ->
+      Unix.sleepf 0.01;
+      wait (tries - 1)
+    | _, status -> Some status
+  in
+  let status = wait 6000 in
+  status, read_and_remove file
 
 let run_again ?(abort = false) args =
   let pid, file = start_again ~abort args in
@@ -349,6 +376,30 @@ let check_dropped () =
   | Error status ->
     fail "Waiting for a dropped promise %s and prints %S, not blocks"
       (describe_status status) text
+
+(* A stack overflow in a task ends the program as Lean ends it: it prints
+   [Stack overflow detected. Aborting.] and aborts. The task runs in a fiber,
+   or on the stack of its domain with [Xmain_stack_size] above
+   [Xfiber_stack_size]. The child is run with [overflow] and the place. *)
+let check_task_overflow () =
+  let wanted = "\nStack overflow detected. Aborting.\n" in
+  List.iter
+    (fun (stacks, runparam) ->
+      List.iter
+        (fun place ->
+          match run_again_for_a_while ~runparam ["overflow"; place] with
+          | Some status, text ->
+            check
+              (status = WSIGNALED Sys.sigabrt && String.equal text wanted)
+              "A stack overflow in %s, %s, %s and prints %S, not SIGABRT and \
+               %S"
+              place stacks (describe_status status) text wanted
+          | None, text ->
+            fail "A stack overflow in %s, %s, does not end the program (%S)"
+              place stacks text)
+        ["task"; "dedicated"])
+    [ "in a fiber", "";
+      "on the stack of a domain", "Xmain_stack_size=2M,Xfiber_stack_size=1M" ]
 
 (* A number of elements that no array can hold ends the program as Lean ends it
    for want of memory: it is not taken for a smaller number, and no block is
@@ -1470,6 +1521,7 @@ let check_all () =
   check_internal_panics ();
   check_uncaught ();
   check_dropped ();
+  check_task_overflow ();
   check_sizes ();
   check_stdin ();
   check_substrings ();
@@ -1484,6 +1536,8 @@ let () =
   match Array.to_list Sys.argv with
   | [_; "panic"; what; place] -> in_place place (List.assoc what panicking)
   | [_; "dropped"] -> wait_for_dropped ()
+  | [_; "overflow"; place] ->
+    in_place place (fun () -> ignore (deep (Sys.opaque_identity max_int) : int))
   | _ :: "uncaught" :: what :: _ ->
     Lean_types.Program.start ();
     (List.assoc what uncaught) ()

@@ -398,6 +398,18 @@ let continue :
 let perform : (unit Effect.t -> unit) @ portable =
   Obj.magic_portable (Effect.perform [@alert "-unsafe_effects"])
 
+(* A stack overflow is an asynchronous exception, which only a handler set up by
+   [Sys.with_async_exns] catches, for the whole domain whatever fiber it runs.
+   Lean aborts the program whose stack overflows on any thread, so the body of
+   each domain of the pool is run in one. *)
+let with_async_exns : ((unit -> unit) -> unit) @ portable =
+  Obj.magic_portable Sys.with_async_exns
+
+let in_domain (body : unit -> unit) () =
+  match with_async_exns body with
+  | () -> ()
+  | exception Stack_overflow -> Lean_nat.stack_overflow ()
+
 (* Lean closures *)
 
 (** [f], a Lean closure, applied to [x]. *)
@@ -649,7 +661,7 @@ and enqueue item ~first =
   | `Nothing -> ()
 
 and spawn_worker () =
-  match (Domain.Safe.spawn [@alert "-use_multicore"]) worker with
+  match (Domain.Safe.spawn [@alert "-use_multicore"]) (in_domain worker) with
   | (_ : unit Domain.t) -> ()
   | exception Failure _ ->
     (* There are no more domains to be had. If there are none at all, whatever
@@ -678,7 +690,7 @@ and start_dedicated (cell : cell) =
     run cell;
     finish ()
   in
-  match (Domain.Safe.spawn [@alert "-use_multicore"]) body with
+  match (Domain.Safe.spawn [@alert "-use_multicore"]) (in_domain body) with
   | (_ : unit Domain.t) -> ()
   | exception Failure _ ->
     (* Without a domain for it, the task goes first in the pool. *)

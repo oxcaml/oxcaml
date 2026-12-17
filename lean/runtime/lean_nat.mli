@@ -53,6 +53,10 @@ val internal_panic : string -> 'a @@ portable
 (** Blocks this domain for ever. *)
 val sleep_forever : unit -> 'a @@ portable
 
+(** Ends the program as Lean does when the stack of any thread overflows: prints
+    [Stack overflow detected. Aborting.] on standard error and aborts. *)
+val stack_overflow : unit -> 'a @@ portable
+
 (** Ends the program with SIGABRT, as C's [abort]. *)
 val abort : unit -> 'a @@ portable
 

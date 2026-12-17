@@ -129,6 +129,14 @@ let exit_here : int -> 'a = Obj.magic_portable Stdlib.exit
 (* The domain that is ending the program for an internal panic, or -1. *)
 let ending = Atomic.make (-1)
 
+(* Lean's message for a stack that overflows, after which it aborts. *)
+let[@inline never] stack_overflow () =
+  (try
+     prerr_string "\nStack overflow detected. Aborting.\n";
+     flush stderr
+   with _ -> ());
+  abort ()
+
 let[@inline never] internal_panic message =
   flush_stdout ();
   (try prerr_endline ("INTERNAL PANIC: " ^ message) with _ -> ());
