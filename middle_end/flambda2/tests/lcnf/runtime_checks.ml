@@ -1963,6 +1963,22 @@ let check_large_conversion_errors () =
        "Lean_types.Int.to_int: a negative number of 2001 bits outside %d..%d"
        min_int max_int)
 
+(* An unchecked access out of bounds, which Lean never makes, stops the program
+   and says which index and size. The child is run with [unchecked]. *)
+let unchecked_out_of_bounds () =
+  ignore (R.lean_array_fget (R.lean_array_mk [1; 2; 3]) (R.nat_of_int 7) : int)
+
+let check_unchecked_out_of_bounds () =
+  let status, text = run_again ["unchecked"] in
+  let wanted =
+    "INTERNAL PANIC: out of bounds in an unchecked array access: index 7 \
+     outside [0,3)\n"
+  in
+  check
+    (status = WSIGNALED Sys.sigabrt && String.equal text wanted)
+    "an unchecked access out of bounds %s and prints %S, not SIGABRT and %S"
+    (describe_status status) text wanted
+
 let check_all () =
   check_exclusive ();
   check_heartbeats ();
@@ -1990,7 +2006,8 @@ let check_all () =
   check_priorities ();
   check_heartbeats_per_domain ();
   check_failing_spawn_hook ();
-  check_large_conversion_errors ()
+  check_large_conversion_errors ();
+  check_unchecked_out_of_bounds ()
 
 let () =
   match Array.to_list Sys.argv with
@@ -2011,4 +2028,6 @@ let () =
     minor_heap_after_start start chosen_by
   | [_; "priority"; priority] -> spawn_with_priority (int_of_string priority)
   | [_; "failing-hook"] -> spawn_after_failing_hook ()
+
+  | [_; "unchecked"] -> unchecked_out_of_bounds ()
   | _ -> check_all ()

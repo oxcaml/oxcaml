@@ -313,9 +313,14 @@ let index_panic default = lean_panic_fn default "Error: index out of bounds"
 
 (* Lean only uses the unchecked operations on arrays where it has a proof that
    the index is in bounds, and its own runtime does not check. Here they are
-   checked, and an index out of bounds stops the program. *)
-let[@inline never] out_of_bounds () =
-  prerr_endline "INTERNAL PANIC: out of bounds in an unchecked array access";
+   checked, and an index out of bounds stops the program. The valid indices
+   are those below [size]. *)
+let[@inline never] out_of_bounds i ~size =
+  prerr_endline
+    (Printf.sprintf
+       "INTERNAL PANIC: out of bounds in an unchecked array access: index %d \
+        outside [0,%d)"
+       i size);
   abort ()
 
 let lean_sorry (_ : int#) = internal_panic "executed 'sorry'"
@@ -1485,7 +1490,7 @@ let[@inline] lean_array_size (a : 'a lean_array) =
 let[@inline] array_get (a : 'a lean_array) i : 'a =
   if i < Lean_array.size a
   then Obj.obj (Lean_array.get a i)
-  else out_of_bounds ()
+  else out_of_bounds i ~size:(Lean_array.size a)
 
 let[@inline] lean_array_fget (a : 'a lean_array) i : 'a = array_get a (index i)
 
@@ -1509,7 +1514,7 @@ let[@inline] lean_array_get_borrowed default a i = lean_array_get default a i
 let[@inline] array_update (a : 'a lean_array) i (v : 'a) : 'a lean_array =
   if i < Lean_array.size a
   then Lean_array.set a i (Obj.repr v)
-  else out_of_bounds ()
+  else out_of_bounds i ~size:(Lean_array.size a)
 
 let[@inline] lean_array_fset (a : 'a lean_array) i (v : 'a) : 'a lean_array =
   array_update a (index i) v
@@ -1585,7 +1590,9 @@ let lean_byte_array_data b : int lean_array =
 let[@inline] lean_byte_array_size b = nat_of_int (byte_size b)
 
 let[@inline] bytes_get b i =
-  if i < byte_size b then Char.code (Byte_array.get b i) else out_of_bounds ()
+  if i < byte_size b
+  then Char.code (Byte_array.get b i)
+  else out_of_bounds i ~size:(byte_size b)
 
 let[@inline] lean_byte_array_uget b i = untag (bytes_get b (usize_to_int i))
 
@@ -1600,7 +1607,9 @@ let[@inline] lean_byte_array_get b i = untag (byte_array_get b i)
 let[@inline] lean_byte_array_get_as_nat b i = nat_of_int (byte_array_get b i)
 
 let[@inline] bytes_update b i v =
-  if i < byte_size b then Byte_array.set b i (byte v) else out_of_bounds ()
+  if i < byte_size b
+  then Byte_array.set b i (byte v)
+  else out_of_bounds i ~size:(byte_size b)
 
 let lean_byte_array_uset b i v = bytes_update b (usize_to_int i) v
 
@@ -1652,19 +1661,24 @@ let lean_sarray_dec_eq a b =
 
 let[@inline] bytes_in_bounds b pos ~len = pos <= byte_size b - len
 
+(** The positions of [len] bytes in [b] are those below [byte_size b - len + 1].
+*)
+let[@inline never] bytes_out_of_bounds b pos ~len =
+  out_of_bounds pos ~size:(max 0 (byte_size b - len + 1))
+
 let lean_byte_array_uget_uint16_le b i =
   let pos = usize_to_int i in
-  if not (bytes_in_bounds b pos ~len:2) then out_of_bounds ();
+  if not (bytes_in_bounds b pos ~len:2) then bytes_out_of_bounds b pos ~len:2;
   untag (Bytes.get_uint16_le (Byte_array.sub b ~pos ~len:2) 0)
 
 let lean_byte_array_uget_uint32_le b i =
   let pos = usize_to_int i in
-  if not (bytes_in_bounds b pos ~len:4) then out_of_bounds ();
+  if not (bytes_in_bounds b pos ~len:4) then bytes_out_of_bounds b pos ~len:4;
   u32 (Int32.to_int (Bytes.get_int32_le (Byte_array.sub b ~pos ~len:4) 0))
 
 let lean_byte_array_uget_uint64_le b i =
   let pos = usize_to_int i in
-  if not (bytes_in_bounds b pos ~len:8) then out_of_bounds ();
+  if not (bytes_in_bounds b pos ~len:8) then bytes_out_of_bounds b pos ~len:8;
   u64 (Bytes.get_int64_le (Byte_array.sub b ~pos ~len:8) 0)
 
 (** [b] with the [len] bytes that [write] sets in a buffer in place of those
@@ -1672,7 +1686,7 @@ let lean_byte_array_uget_uint64_le b i =
 let[@inline] bytes_overwrite b i ~len write =
   let pos = usize_to_int i in
   if not (bytes_in_bounds b pos ~len)
-  then out_of_bounds ()
+  then bytes_out_of_bounds b pos ~len
   else
     let buffer = Bytes.create len in
     write buffer;
@@ -1720,7 +1734,9 @@ let lean_float_array_data a : float lean_array =
 let[@inline] lean_float_array_size a = nat_of_int (floats_size a)
 
 let[@inline] floats_get a i =
-  if i < floats_size a then Float_array.get a i else out_of_bounds ()
+  if i < floats_size a
+  then Float_array.get a i
+  else out_of_bounds i ~size:(floats_size a)
 
 let[@inline] lean_float_array_uget a i = uf (floats_get a (usize_to_int i))
 
@@ -1733,7 +1749,9 @@ let float_array_get a i =
 let[@inline] lean_float_array_get a i = uf (float_array_get a i)
 
 let[@inline] floats_update a i x =
-  if i < floats_size a then Float_array.set a i x else out_of_bounds ()
+  if i < floats_size a
+  then Float_array.set a i x
+  else out_of_bounds i ~size:(floats_size a)
 
 let lean_float_array_uset a i x = floats_update a (usize_to_int i) (f x)
 
