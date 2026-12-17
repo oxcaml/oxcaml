@@ -777,13 +777,45 @@ Two.olean" ]; then
   fi
 }
 
+# -lean-deps prints the modules that each Lean file imports, as
+# ocamldep -modules does, and writes nothing, even where nothing that the
+# files import is compiled and there is no Lean directory or library.
+check_lean_deps() {
+  local output expected
+  rm -rf deps || return 1
+  mkdir deps || return 1
+  printf 'import Std.Data.HashMap\nimport Mine.Helper\ndef x : Nat := 1\n' \
+    > deps/Two.lean
+  printf 'def y : Nat := 2\n' > deps/None.lean
+  printf 'prelude\nimport Init.Core\ndef z : Nat := 3\n' > deps/Prelude.lean
+  files_below deps > deps.before || return 1
+  output=$(cd deps && $ocamlopt -lean $lean -lean-deps Two.lean None.lean \
+    Prelude.lean 2> ../deps.log) \
+    || { echo "  -lean-deps fails; see $PWD/deps.log"; return 1; }
+  expected="Two.lean: Init Std.Data.HashMap Mine.Helper
+None.lean: Init
+Prelude.lean: Init.Core"
+  if [ "$output" != "$expected" ]; then
+    echo "  -lean-deps prints something else than the imports"
+    return 1
+  fi
+  files_below deps > deps.after || return 1
+  if ! cmp -s deps.before deps.after; then
+    echo "  -lean-deps wrote into $PWD/deps"
+    return 1
+  fi
+  printf 'import\n' > deps/Bad.lean
+  fails_with "Bad.lean" \
+    sh -c "cd deps && $ocamlopt -lean $lean -lean-deps None.lean Bad.lean"
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
     imported_initialisers scalar_type_names array_element_types \
     entry_point computed_field_types unsafe_declarations \
     lean_directory_owner entry_point_record string_scan_bound \
     handwritten_interface library_make library_compile_link library_errors \
-    library_parallel; do
+    library_parallel lean_deps; do
   if "check_$check"; then
     echo "PASS $check"
   else

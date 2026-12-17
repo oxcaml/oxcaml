@@ -84,6 +84,7 @@ val lean_root : string option ref
 val lean_library : string option ref
 val lean_make_library : string option ref
 val lean_modules : string list ref
+val lean_deps : bool ref
 
 (** Units that the Lean unit being compiled must be linked with although its
     code need not refer to them (set by the driver). *)

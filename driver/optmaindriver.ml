@@ -122,6 +122,10 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
         (Lean_frontend.compile ~create_archive:Compiler.create_archive
            ~obj_ext:Compiler.ext_flambda_obj ~lib_ext:Compiler.ext_flambda_lib);
     Lean_frontend.check_flags ~inputs:(List.rev !inputs);
+    if !Oxcaml_flags.lean_deps then begin
+      Lean_frontend.print_dependencies (List.rev !inputs);
+      raise (Compenv.Exit_with_status 0)
+    end;
     begin match !Oxcaml_flags.lean_make_library with
     | None -> ()
     | Some dir ->

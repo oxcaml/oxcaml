@@ -665,6 +665,30 @@ let make_library ~interface ~implementation ~create_archive ~obj_ext ~lib_ext
   write_lines (dir / complete_marker)
     [ "This Lean library is complete, and is never changed." ]
 
+let print_dependencies files =
+  if files = [] then
+    fatal "-lean-deps prints the imports of .lean files: give at least one.";
+  List.iter
+    (fun file ->
+      if not (Filename.check_suffix file ".lean") then
+        fatal
+          "-lean-deps prints the imports of .lean files only: %s is not one."
+          file;
+      if not (Sys.file_exists file) then
+        fatal "-lean-deps: the file %s does not exist." file;
+      ignore (module_components file : string * string list))
+    files;
+  let export = export_directory () in
+  (* The program says what is wrong if it fails. *)
+  if
+    Ccomp.command
+      (lean ~path:[]
+         (Printf.sprintf "--run %s %s"
+            (quote (export / "LcnfDeps.lean"))
+            (String.concat " " (List.map quote files))))
+    <> 0
+  then raise (Compenv.Exit_with_status 2)
+
 let check_flags ~inputs =
   let given flag = function Some (_ : string) -> [ flag ] | None -> [] in
   let fail_with_others flag ~why others =
@@ -677,7 +701,8 @@ let check_flags ~inputs =
       fail_with_others "-lean-make-library"
         ~why:"it makes a Lean library, and does nothing else"
         (given "-lean-dir" !Oxcaml_flags.lean_dir
-        @ given "-lean-library" !Oxcaml_flags.lean_library);
+        @ given "-lean-library" !Oxcaml_flags.lean_library
+        @ if !Oxcaml_flags.lean_deps then [ "-lean-deps" ] else []);
       if inputs <> [] then
         fatal
           "-lean-make-library makes a Lean library and compiles nothing else: \

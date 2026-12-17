@@ -65,6 +65,10 @@ val make_library :
     the archive of them. [dir] must not exist or be empty. The file [COMPLETE]
     is written last; the library is not changed afterwards. *)
 
+val print_dependencies : string list -> unit
+(** Prints, for each of the given [.lean] files, the Lean modules that it
+    imports, as [-lean-deps] does. *)
+
 val check_flags : inputs:string list -> unit
 (** Fails if options for Lean that cannot go together are given, or if
     [-lean-make-library] is given with the files [inputs]. *)

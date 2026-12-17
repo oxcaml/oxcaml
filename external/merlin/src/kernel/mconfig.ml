@@ -916,7 +916,8 @@ let ocaml_ignored_flags =
     "-lean-stub-missing-externs";
     "-no-lean-stub-missing-externs";
     "-lean-task-fibers";
-    "-no-lean-task-fibers"
+    "-no-lean-task-fibers";
+    "-lean-deps"
   ]
 
 let ocaml_ignored_parametrized_flags =

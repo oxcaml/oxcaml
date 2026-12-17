@@ -151,6 +151,7 @@ imported modules first, as for OxCaml files.
 | `-lean-library <dir>` | use a library made beforehand, not `-lean-dir` |
 | `-lean-make-library <dir>` | make such a library, and nothing else |
 | `-lean-modules <m1>,<m2>,...` | the modules of the library |
+| `-lean-deps` | print what each `.lean` file imports, and nothing else |
 
 With `-lean-root . Render/Vec3.lean` is the module `Render.Vec3`; the
 default root is the directory of the file. With
@@ -227,6 +228,21 @@ beside it; that file holds the digests of `P.cmx` and `P.o`, and the link
 fails if they are not those of the files given.
 `ocamlopt -lean-library lean_lib Foo.lean main.ml -o prog` compiles and
 links in one command.
+
+**Ask what a Lean file imports.**
+
+```
+ocamlopt -lean-deps [-lean-root R] Foo.lean Bar.lean ...
+```
+
+This writes nothing. It prints one line for each file, as
+`ocamldep -modules` does: the file, a colon, and the Lean modules that the
+file imports directly, in order, each once (`Init` among them unless the
+file starts with `prelude`). It reads only the headers of the files, with
+Lean's own parser, so the imports need not be compiled: a build system can
+run it first to find the order in which to compile the modules. The module
+`A.B` is a module of the user if it is the file `R/A/B.lean`; otherwise it
+must be in the library.
 
 A Dune project could write (with `(using directory-targets 0.1)` in its
 `dune-project`):
