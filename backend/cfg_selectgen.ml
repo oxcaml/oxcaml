@@ -134,11 +134,11 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         (* The remaining operations are simple if their args are *)
       | Cload _ | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _
       | Caddi128 | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Clsl | Clsr
-      | Casr | Ccmpi _ | Caddv | Cadda | Cadd_pointer | Cnegf _ | Cclz | Cctz
-      | Cpopcnt | Cbswap _ | Ccsel _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _
-      | Cdivf _ | Cpackf32 | Creinterpret_cast _ | Cstatic_cast _
-      | Ctuple_field _ | Ccmpf _ | Cdls_get | Ctls_get | Cdomain_index
-      | Cthread_self_id ->
+      | Casr | Ccmpi _ | Ccmpv _ | Cget_tag_bit | Caddv | Cadda | Cadd_pointer
+      | Cnegf _ | Cclz | Cctz | Cpopcnt | Cbswap _ | Ccsel _ | Cabsf _ | Caddf _
+      | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32 | Creinterpret_cast _
+      | Cstatic_cast _ | Ctuple_field _ | Ccmpf _ | Cdls_get | Ctls_get
+      | Cdomain_index | Cthread_self_id ->
         List.for_all is_simple_expr args)
     | Cifthenelse _ | Cswitch _ | Ccatch _ | Cexit _ | Cinvalid _ -> false
 
@@ -205,9 +205,10 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         | Cprobe_is_enabled _ -> EC.coeffect_only Arbitrary
         | Ctuple_field _ | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _
         | Caddi128 | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Cbswap _
-        | Ccsel _ | Cclz | Cctz | Cpopcnt | Clsl | Clsr | Casr | Ccmpi _ | Caddv
-        | Cadda | Cadd_pointer | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _
-        | Cdivf _ | Cpackf32 | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ ->
+        | Ccsel _ | Cclz | Cctz | Cpopcnt | Clsl | Clsr | Casr | Ccmpi _
+        | Ccmpv _ | Cget_tag_bit | Caddv | Cadda | Cadd_pointer | Cnegf _
+        | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
+        | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ ->
           EC.none
       in
       EC.join from_op (EC.join_list_map args effects_of)
@@ -254,20 +255,34 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
 
   (* Instruction selection for conditionals *)
 
-  let select_condition (arg : Cmm.expression) : Operation.test * Cmm.expression
-      =
-    match[@ocaml.warning "-fragile-match"] arg with
-    | Cop (Ccmpi cmp, [arg1; arg2], _) -> (
-      match normalize_int_constant arg1, normalize_int_constant arg2 with
+  let integer_comparison_of_val_comparison :
+      Cmm.val_comparison -> Cmm.integer_comparison = function
+    | CVeq -> Ceq
+    | CVneq -> Cne
+
+  let select_int_condition cmp args : Operation.test * Cmm.expression =
+    match args with
+    | [arg1; arg2] -> (
+      match[@ocaml.warning "-fragile-match"]
+        normalize_int_constant arg1, normalize_int_constant arg2
+      with
       | arg1, Cconst_int (n, _) when is_immediate_test cmp n ->
         Iinttest_imm (cmp, n), arg1
       | Cconst_int (n, _), arg2
         when is_immediate_test (Cmm.swap_integer_comparison cmp) n ->
         Iinttest_imm (Cmm.swap_integer_comparison cmp, n), arg2
       | arg1, arg2 -> Iinttest cmp, Ctuple [arg1; arg2])
-    | Cop (Ccmpi cmp, args, _) -> Iinttest cmp, Ctuple args
+    | _ -> Iinttest cmp, Ctuple args
+
+  let select_condition (arg : Cmm.expression) : Operation.test * Cmm.expression
+      =
+    match[@ocaml.warning "-fragile-match"] arg with
+    | Cop (Ccmpi cmp, args, _) -> select_int_condition cmp args
+    | Cop (Ccmpv cmp, args, _) ->
+      select_int_condition (integer_comparison_of_val_comparison cmp) args
     | Cop (Ccmpf (width, cmp), args, _) -> Ifloattest (width, cmp), Ctuple args
-    | Cop (Cand, [arg1; Cconst_int (1, _)], _) -> Ioddtest, arg1
+    | Cop (Cget_tag_bit, [arg], _) | Cop (Cand, [arg; Cconst_int (1, _)], _) ->
+      Ioddtest, arg
     | _ -> Itruetest, arg
 
   let is_store (op : Operation.t) =
@@ -476,6 +491,9 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     | Cctz -> SU.basic_op (Intop Ictz), args
     | Cpopcnt -> SU.basic_op (Intop Ipopcnt), args
     | Ccmpi comp -> select_arith_comp comp args
+    | Ccmpv cmp ->
+      select_arith_comp (integer_comparison_of_val_comparison cmp) args
+    | Cget_tag_bit -> SU.basic_op (Intop_imm (Iand, 1)), [single_arg ()]
     | Caddv -> select_arith_comm Iadd args
     | Cadda -> select_arith_comm Iadd args
     | Cadd_pointer -> select_arith_comm Iadd args
@@ -939,11 +957,11 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
            | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Caddi128 | Csubi128
            | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr
            | Cbswap _ | Ccsel _ | Cclz | Cctz | Cpopcnt | Cprefetch _
-           | Catomic _ | Ccmpi _ | Caddv | Cadda | Cadd_pointer | Cnegf _
-           | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
-           | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ | Cprobe _
-           | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
-           | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index
+           | Catomic _ | Ccmpi _ | Ccmpv _ | Cget_tag_bit | Caddv | Cadda
+           | Cadd_pointer | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _
+           | Cdivf _ | Cpackf32 | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _
+           | Cprobe _ | Cprobe_is_enabled _ | Copaque _ | Cbeginregion
+           | Cendregion | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index
            | Cthread_self_id | Cpoll | Cpause ) as op),
           args,
           dbg ) ->
@@ -1008,12 +1026,13 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
           | Cextcall _ | Cload _ | Calloc _ | Cstore _ | Caddi | Csubi | Cmuli
           | Cmulhi _ | Cdivi _ | Cmodi _ | Caddi128 | Csubi128 | Cmuli64 _
           | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr | Cbswap _ | Ccsel _
-          | Cclz | Cctz | Cpopcnt | Cprefetch _ | Catomic _ | Ccmpi _ | Caddv
-          | Cadda | Cadd_pointer | Cnegf _ | Cabsf _ | Caddf _ | Csubf _
-          | Cmulf _ | Cdivf _ | Cpackf32 | Creinterpret_cast _ | Cstatic_cast _
-          | Ccmpf _ | Craise _ | Cprobe _ | Cprobe_is_enabled _ | Copaque _
-          | Cbeginregion | Cendregion | Ctuple_field _ | Cdls_get | Ctls_get
-          | Cdomain_index | Cthread_self_id | Cpoll | Cpause ),
+          | Cclz | Cctz | Cpopcnt | Cprefetch _ | Catomic _ | Ccmpi _ | Ccmpv _
+          | Cget_tag_bit | Caddv | Cadda | Cadd_pointer | Cnegf _ | Cabsf _
+          | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
+          | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _
+          | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
+          | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index
+          | Cthread_self_id | Cpoll | Cpause ),
           _,
           _ )
     | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _

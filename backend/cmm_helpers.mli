@@ -983,6 +983,12 @@ val float32_of_float : dbg:Debuginfo.t -> expression -> expression
 
 val float_of_float32 : dbg:Debuginfo.t -> expression -> expression
 
+val eq_val : dbg:Debuginfo.t -> expression -> expression -> expression
+
+val neq_val : dbg:Debuginfo.t -> expression -> expression -> expression
+
+val get_tag_bit : dbg:Debuginfo.t -> expression -> expression
+
 val eq : dbg:Debuginfo.t -> expression -> expression -> expression
 
 (** Integer arithmetic (dis)equality of cmm expressions. Returns an untagged

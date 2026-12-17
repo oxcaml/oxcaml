@@ -17,6 +17,17 @@
 
 [@@@ocaml.warning "+a-40-41-42"]
 
+type int_width =
+  | Int64
+  | Int63
+  | Int32
+  | Int16
+  | Int8
+
+val string_of_int_width : int_width -> string
+
+val bits_of_int_width : int_width -> int
+
 type machtype_component = Cmx_format.machtype_component =
   | Val
   | Addr
@@ -161,6 +172,12 @@ type integer_comparison = Scalar.Integer_comparison.t =
 val negate_integer_comparison : integer_comparison -> integer_comparison
 
 val swap_integer_comparison : integer_comparison -> integer_comparison
+
+type val_comparison =
+  | CVeq
+  | CVneq
+
+val negate_val_comparison : val_comparison -> val_comparison
 
 type float_comparison = Scalar.Float_comparison.t =
   | CFeq
@@ -395,9 +412,22 @@ type reinterpret_cast =
   | V256_of_vec of vector_width
   | V512_of_vec of vector_width
 
+(* Converts between naked integers. *)
+type int_conv =
+  { src : int_width;
+    dst : int_width;
+    signedness : Scalar.Signedness.t
+  }
+
 (* These casts may require a particular value-preserving operation, e.g.
    truncating a float to an int. *)
 type static_cast =
+  | Int_conv of int_conv
+  | Tagged_int_of_int64
+      (** Could be [Tagged_int_of_int63], but that would require the input to be
+          sign-extended, resulting in worse codegen. When we accept garbage in
+          the upper bits, we change the input to int63. *)
+  | Int63_of_tagged_int
   | Float_of_int64 of float_width
   | Int64_of_float of float_width
   | Float_of_float32
@@ -408,6 +438,16 @@ type static_cast =
   | Scalar_of_v256 of vec256_type
   | V512_of_scalar of vec512_type
   | Scalar_of_v512 of vec512_type
+
+(* Describes how to perform an [Int_conv] cast. This is separate from [int_conv]
+   so the convention on upper bits of small ints is encapsulated in a single
+   function: [class_of_int_conv]. *)
+type int_conv_class =
+  | Sign_extend of int_width
+  | Zero_extend of int_width
+  | Identity
+
+val class_of_int_conv : int_conv -> int_conv_class
 
 module Alloc_mode : sig
   type t =
@@ -524,6 +564,8 @@ type operation =
         size : atomic_bitwidth
       }
   | Ccmpi of integer_comparison
+  | Ccmpv of val_comparison
+  | Cget_tag_bit
   | Caddv (* pointer addition that produces a [Val] (well-formed Caml value) *)
   | Cadda (* pointer addition that produces a [Addr] (derived heap pointer) *)
   | Cadd_pointer
