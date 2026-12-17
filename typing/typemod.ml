@@ -4941,6 +4941,10 @@ let type_implementation target modulename initial_env ast =
           Location.prerr_warning
             (Location.in_file sourcefile)
             Warnings.Missing_mli;
+          (* Default weak mode variables before the self-inclusion check below,
+             so that [simple_sg] is a closed scheme when used as the expected
+             side of [moregeneral]. *)
+          check_nongen_signature finalenv simple_sg;
           let coercion, shape =
             (* No [.mli], so the inferred signature has no file-level [@@]
                and is at [Dynamic] on both sides. *)
@@ -4954,7 +4958,6 @@ let type_implementation target modulename initial_env ast =
               Includemod.compunit initial_env ~mark:true sourcefile ~modes
                 sg "(inferred signature)" simple_sg shape)
           in
-          check_nongen_signature finalenv simple_sg;
           let zap_modality =
             (* Generating [cmi] without [mli]. This [cmi] could be on the RHS of
                inclusion check, so we zap to identity if mode extension is
