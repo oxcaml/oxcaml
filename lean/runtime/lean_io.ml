@@ -569,16 +569,17 @@ let lean_get_set_stderr stream = set stderr_stream default_stderr stream
 
    Lean closes a handle (flushing it) as soon as it is unreachable, which
    programs rely on (to read back a file written with [IO.FS.withFile], for
-   example, or to let a child process see the end of its input). There is no
-   reference counting here, so writes are flushed immediately instead, and
-   the channels are closed when the handle is collected. [pipe] is set for
-   the ends of the pipes to and from child processes.
+   example, to take again a file lock that the handle held, or to let a
+   child process see the end of its input). There is no reference counting
+   here, so writes are flushed immediately instead, and the descriptors of a
+   handle are closed once it is collected. [pipe] is set for the ends of the
+   pipes to and from child processes.
 
    A finaliser is run by the domain that made the handle, the next time it
-   polls, and that domain may be asleep. This will not do for the pipe to
-   the standard input of a child, which waits for the pipe to be closed: the
-   pipe is closed by whichever domain next finds ([close_child_inputs]) that
-   a collection has cleared a weak pointer to its handle. *)
+   polls, and that domain may be asleep, or blocked on something that waits
+   for the descriptor to be closed. So every open handle is also in
+   [handles], weakly, and whichever domain collects closes those that the
+   collection found unreachable ([sweep]). *)
 
 type channels =
   | Reads of In_channel.t
@@ -589,91 +590,117 @@ type channels =
         mutable reading : bool
       }
 
+(* The descriptors of a handle, which its finaliser and [handles] both refer
+   to, without the handle: whichever comes first closes them ([release]),
+   once. [file_lock] says whether the file lock ([flock]) is taken;
+   [child_input] is set for the pipe to the standard input of a child. *)
+type files =
+  { open_channels : channels;
+    child_input : bool;
+    mutable closed : bool [@atomic];
+    mutable file_lock : bool [@atomic]
+  }
+
 (* [lock] is held for each operation on the channels, for a whole line or a
    whole [read], as C's streams are locked for a whole [getline] or
    [fread]. [seekable] is false for a pipe, a terminal and so on, whose
-   position the handle does not keep. [holds_lock] says whether the file
-   lock ([flock]) of the handle is taken. *)
+   position the handle does not keep. *)
 type handle =
   { channels : channels;
+    files : files;
     pipe : bool;
     seekable : bool;
-    lock : Mutex.t;
-    mutable holds_lock : bool [@atomic]
+    lock : Mutex.t
   }
 
-(* How many handles that are not closed hold a file lock, and how many times
-   that has changed. *)
+(* How many open handles hold a file lock, and how many times that has
+   changed; how many pipes to the standard input of children are open. *)
 let held_locks = Atomic.make 0
 
 let lock_changes = Atomic.make 0
 
-let holds_lock handle holds =
-  if Atomic.Loc.exchange [%atomic.loc handle.holds_lock] holds <> holds
+let child_inputs = Atomic.make 0
+
+let holds_lock files holds =
+  if Atomic.Loc.exchange [%atomic.loc files.file_lock] holds <> holds
   then (
     Atomic.incr lock_changes;
     if holds then Atomic.incr held_locks else Atomic.decr held_locks)
 
-let input handle =
-  match handle.channels with
+(* Whether some open handle may be what something outside the program waits
+   for: a child, for the end of its input, or a process, for a file lock.
+   While there is one, what waits for the outside collects now and then. *)
+let[@inline] awaited () =
+  Atomic.get child_inputs > 0 || Atomic.get held_locks > 0
+
+let input_of_channels = function
   | Reads input | Both { input; _ } -> Some input
   | Writes _ -> None
 
-let output handle =
-  match handle.channels with
+let output_of_channels = function
   | Writes output | Both { output; _ } -> Some output
   | Reads _ -> None
 
-type child_input =
+let release files =
+  if not (Atomic.Loc.exchange [%atomic.loc files.closed] true)
+  then (
+    holds_lock files false;
+    if files.child_input then Atomic.decr child_inputs;
+    Option.iter In_channel.close_noerr (input_of_channels files.open_channels);
+    Option.iter Out_channel.close_noerr
+      (output_of_channels files.open_channels))
+
+type registered =
   { owner : handle Weak.t;
-    channel : Out_channel.t
+    owned : files
   }
 
-(* The open pipes to the standard input of child processes. *)
-let child_inputs : child_input list Atomic.t = Atomic.make []
+(* The open handles, and how many there were at the last [sweep] and have
+   been added since. *)
+let handles : registered list Atomic.t = Atomic.make []
 
-let[@inline] has_child_inputs () =
-  match Atomic.get child_inputs with [] -> false | _ :: _ -> true
+let kept_handles = Atomic.make 0
 
-(* Closes the pipes whose handles have been collected. *)
-let rec close_child_inputs () =
-  let all = Atomic.get child_inputs in
+let added_handles = Atomic.make 0
+
+(* Closes the handles that a collection has found unreachable. *)
+let rec sweep () =
+  let all = Atomic.get handles in
   let dropped, kept =
-    List.partition (fun input -> not (Weak.check input.owner 0)) all
+    List.partition (fun entry -> not (Weak.check entry.owner 0)) all
   in
-  match dropped with
-  | [] -> ()
-  | _ :: _ ->
-    if Atomic.compare_and_set child_inputs all kept
-    then List.iter (fun input -> Out_channel.close_noerr input.channel) dropped
-    else close_child_inputs ()
+  if Atomic.compare_and_set handles all kept
+  then (
+    Atomic.set kept_handles (List.length kept);
+    Atomic.set added_handles 0;
+    List.iter (fun entry -> release entry.owned) dropped)
+  else sweep ()
 
-let rec add_child_input input =
-  let all = Atomic.get child_inputs in
-  if not (Atomic.compare_and_set child_inputs all (input :: all))
-  then add_child_input input
+(* [handles] is swept when it has grown to twice what it was. *)
+let rec register entry =
+  let all = Atomic.get handles in
+  if not (Atomic.compare_and_set handles all (entry :: all))
+  then register entry
+  else if Atomic.fetch_and_add added_handles 1
+          > Int.max 100 (Atomic.get kept_handles)
+  then sweep ()
 
-(* Collects, so that what is unreachable is closed: the pipes to children,
-   and the handles, those that other domains made once these have polled. *)
+(* Collects, so that what is unreachable is closed, whichever domain made
+   it. *)
 let close_unreachable () =
   Lean_task.collect ();
-  close_child_inputs ()
+  sweep ()
 
-(* The same for a domain that waits for a child (see [wait_for_pipe] and
-   [wait_for_exit]), unless a collection ended recently (see
+(* The same for a domain that waits for something outside the program (see
+   [awaited]), unless a collection ended recently (see
    [Lean_task.collect_if_due]). *)
 let close_unreachable_if_due () =
   ignore (Lean_task.collect_if_due () : bool);
-  close_child_inputs ()
+  sweep ()
 
-(* The longest that a domain that waits for a child goes without looking
-   for pipes to close, in seconds. *)
+(* The longest that a domain that waits for something outside the program
+   goes without collecting, in seconds. *)
 let longest_wait = 1.
-
-let close handle =
-  holds_lock handle false;
-  Option.iter In_channel.close_noerr (input handle);
-  Option.iter Out_channel.close_noerr (output handle)
 
 (* Whether the channels of a handle may seek: on a regular file or a block
    device. [lseek] succeeds on other files too, /dev/null for one, without
@@ -693,16 +720,19 @@ let make_handle ?(pipe = false) channels =
       is_seekable (Unix.descr_of_in_channel input)
     | Writes output -> is_seekable (Unix.descr_of_out_channel output)
   in
-  let handle =
-    { channels; pipe; seekable; lock = Mutex.create (); holds_lock = false }
+  let child_input = pipe && Option.is_some (output_of_channels channels) in
+  let files =
+    { open_channels = channels; child_input; closed = false; file_lock = false }
   in
-  (match channels with
-  | Writes channel when pipe ->
-    let owner = Weak.create 1 in
-    Weak.set owner 0 (Some handle);
-    close_child_inputs ();
-    add_child_input { owner; channel }
-  | Writes _ | Reads _ | Both _ -> Gc.finalise close handle);
+  if child_input then Atomic.incr child_inputs;
+  let handle = { channels; files; pipe; seekable; lock = Mutex.create () } in
+  let owner = Weak.create 1 in
+  Weak.set owner 0 (Some handle);
+  register { owner; owned = files };
+  (* Run once the weak pointer is cleared, unlike [Gc.finalise], whose
+     finaliser keeps the handle, so that [sweep] does not see it dropped
+     until the domain that made it has polled. *)
+  Gc.finalise_last (fun () -> release files) handle;
   handle
 
 (* The channels of a handle are closed once the handle is collected, so the
@@ -750,8 +780,8 @@ let readable fd ~timeout =
    read yet (see [blocked]): it waits a while for the child to write or to
    end, and returns in any case. The child may be waiting for the end of its
    own input, whose handle Lean would have closed when it was dropped: so if
-   nothing has come and a pipe to the input of a child is open, the pipes
-   that are unreachable are closed by collecting them. That is done at once,
+   nothing has come and an open handle may be awaited ([awaited]), the
+   unreachable handles are closed by collecting them. That is done at once,
    and then now and then for as long as the read waits, after twice as long
    each time up to [longest_wait], since another task may drop a handle
    meanwhile. *)
@@ -761,7 +791,7 @@ let wait_for_pipe channel =
   fun () ->
     if not (readable descriptor ~timeout:!timeout)
     then (
-      if has_child_inputs () then close_unreachable_if_due ();
+      if awaited () then close_unreachable_if_due ();
       timeout := Float.min longest_wait (Float.max 0.01 (2. *. !timeout)))
 
 (* Channels for a descriptor of any kind, as [Stdlib] makes them:
@@ -944,7 +974,7 @@ let lock_for ~exclusive = if tag exclusive <> 0 then 2 else 1
 let try_flock handle operation =
   match flock (descriptor handle.channels) operation false with
   | 0 ->
-    holds_lock handle (operation <> unlock);
+    holds_lock handle.files (operation <> unlock);
     true
   | code -> (
     match error_of_errno (-code) with
@@ -967,7 +997,7 @@ let lock handle operation ~wait =
   using handle (fun () ->
       let collected () =
         let changes = Atomic.get lock_changes in
-        if Atomic.get held_locks > (if handle.holds_lock then 1 else 0)
+        if Atomic.get held_locks > (if handle.files.file_lock then 1 else 0)
            && Atomic.exchange collected_at changes <> changes
         then close_unreachable ()
         else close_unreachable_if_due ()
@@ -1589,15 +1619,16 @@ let exited ~block pid =
   | code -> raise (Unix.Unix_error (error_of_errno (-code), "waitid", ""))
 
 (* Waits for the child to exit, without collecting its exit status. It may
-   be waiting for the end of its standard input, whose handle Lean would
-   have closed when it was dropped: while there are pipes to children, this
-   collects now and then, after twice as long each time up to
-   [longest_wait], to close those that are unreachable. *)
+   be waiting for the end of its standard input, or for a file lock, which
+   Lean would have closed or released when the handle was dropped: while an
+   open handle may be awaited ([awaited]), this collects now and then, after
+   twice as long each time up to [longest_wait], to close those that are
+   unreachable. *)
 let wait_for_exit pid =
   let rec poll ~delay ~until_collection ~interval =
     if not (exited ~block:false pid)
     then
-      if not (has_child_inputs ())
+      if not (awaited ())
       then ignore (exited ~block:true pid : bool)
       else if until_collection <= 0.
       then (
@@ -1605,14 +1636,14 @@ let wait_for_exit pid =
         poll ~delay ~until_collection:interval
           ~interval:(Float.min longest_wait (2. *. interval)))
       else (
-        close_child_inputs ();
+        sweep ();
         Unix.sleepf delay;
         poll
           ~delay:(Float.min 0.02 (1.5 *. delay))
           ~until_collection:(until_collection -. delay)
           ~interval)
   in
-  if has_child_inputs ()
+  if awaited ()
   then poll ~delay:0.001 ~until_collection:0. ~interval:0.01
   else ignore (exited ~block:true pid : bool)
 

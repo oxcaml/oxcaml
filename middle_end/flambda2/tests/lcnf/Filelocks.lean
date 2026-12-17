@@ -37,6 +37,13 @@ then, which releases the lock. -/
     h.putStrLn "locked"
     h.flush
 
+/-- The same for any file, with an exclusive lock. -/
+@[noinline] def dropLocked (file : String) : IO Unit := do
+  IO.FS.withFile file .readWrite fun h => do
+    h.lock
+    h.putStrLn "locked"
+    h.flush
+
 def main : IO Unit := do
   IO.FS.writeFile "filelocks.tmp" "x"
   let h1 ← IO.FS.Handle.mk "filelocks.tmp" .readWrite
@@ -70,3 +77,22 @@ def main : IO Unit := do
   lockAndDrop false
   let h3 ← IO.FS.Handle.mk "filelocks.tmp" .readWrite
   IO.println s!"after a dropped shared lock: {← h3.tryLock}"
+  -- A child waits for the lock of a dropped handle.
+  IO.FS.writeFile "filelocks.child" "x"
+  dropLocked "filelocks.child"
+  let child ← IO.Process.spawn
+    { cmd := "flock", args := #["-w", "5", "filelocks.child", "true"] }
+  IO.println s!"child takes a dropped lock: {← child.wait}"
+  -- A task needs the lock of a handle that the main thread dropped, while
+  -- the main thread is blocked opening a FIFO that the task opens then.
+  try IO.FS.removeFile "filelocks.fifo" catch _ => pure ()
+  discard <| IO.Process.output { cmd := "mkfifo", args := #["filelocks.fifo"] }
+  IO.FS.writeFile "filelocks.cross" "x"
+  dropLocked "filelocks.cross"
+  let task ← IO.asTask (prio := .dedicated) do
+    IO.sleep 75
+    dropLocked "filelocks.cross"
+    IO.FS.writeFile "filelocks.fifo" "lock taken\n"
+  let fifo ← IO.FS.Handle.mk "filelocks.fifo" .read
+  IO.println s!"across threads: {(← fifo.getLine).trimAscii}"
+  IO.ofExcept (← IO.wait task)

@@ -941,6 +941,66 @@ END
   fi
 }
 
+# Handles and pipes that the main thread dropped are closed when a task runs
+# out of descriptors, while the main thread sleeps: a collection on the
+# domain of the task could not run the finalisers of what the main domain
+# had made, and the task failed with EMFILE under a limit of 64 descriptors.
+# Across drops handles of files, Handover the pipes of children.
+check_descriptors_across_domains() {
+  local log ending
+  cat > Across.lean <<END
+@[noinline] def readOnce : IO Unit := discard <| IO.FS.readFile "across.txt"
+
+def main : IO Unit := do
+  IO.FS.writeFile "across.txt" "small"
+  let start ← IO.mkRef false
+  let t ← IO.asTask (prio := .dedicated) do
+    while !(← start.get) do IO.sleep 1
+    IO.sleep 40
+    let result ← IO.Process.output { cmd := "true" }
+    IO.println s!"child: {result.exitCode}"
+  for _ in [0:55] do readOnce
+  start.set true
+  IO.sleep 500
+  IO.ofExcept (← IO.wait t)
+END
+  cat > Handover.lean <<END
+@[noinline] def runOne : IO Unit := do
+  let out ← IO.Process.output { cmd := "true" }
+  unless out.exitCode == 0 do throw <| IO.userError "child failed"
+
+def main : IO Unit := do
+  let start ← IO.mkRef false
+  let t ← IO.asTask (prio := .dedicated) do
+    while !(← start.get) do IO.sleep 1
+    IO.sleep 40
+    runOne
+  for _ in [0:28] do runOne
+  start.set true
+  IO.sleep 500
+  IO.ofExcept (← IO.wait t)
+  IO.println "done"
+END
+  compile -c Across.lean || return 1
+  compile $libs Across.cmx -o across.exe || return 1
+  compile -c Handover.lean || return 1
+  compile $libs Handover.cmx -o handover.exe || return 1
+  for case in "across.exe child: 0" "handover.exe done"; do
+    set -- $case
+    local exe=$1 wanted=${case#* }
+    new_log "$exe.out"
+    LEAN_NUM_THREADS=1 run_limited "$timeout" "$log.ending" \
+      sh -c "ulimit -n 64 && exec ./$exe" > "$log" 2>&1
+    ending=$(cat "$log.ending")
+    if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != "$wanted" ]; then
+      echo "  $check: $exe under ulimit -n 64" \
+        "$(describe_ending "$timeout" "$ending"), output" \
+        "\"$(escaped < "$log")\"; expected exit 0 and $wanted; see $PWD/$log"
+      return 1
+    fi
+  done
+}
+
 # Reading a standard input that does not block, with nothing to read yet,
 # fails with EAGAIN as in Lean; the read used to raise Sys_blocked_io out of
 # the program. A read that has some bytes when the next would block returns
@@ -1401,6 +1461,7 @@ for check in stale_interface several_inputs archive_order \
     handwritten_interface library_make library_compile_link library_errors \
     library_parallel lean_deps closed_standard_streams malformed_lcnf \
     too_many_parameters stubbed_extern descriptors_of_dropped_children \
+    descriptors_across_domains \
     nonblocking_standard_input host_sigpipe cache_repairs root_paths \
     unsupported_modes link_lookup macro_initialisers meta_imports \
     runtime_exports unit_names export_runs_nothing module_files \
