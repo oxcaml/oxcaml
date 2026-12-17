@@ -31,7 +31,7 @@
 (** Marks of the runtime's mutable objects: each has one as its first field,
     which says what the object is and whether several domains may reach it. *)
 
-type kind =
+type kind = private
   | Array
   | Byte_array
   | Float_array
