@@ -1081,6 +1081,31 @@ let check_share () =
   let floats l = R.lean_float_array_mk (R.lean_array_mk l) in
   let a, b, c = share (floats [1.5; 0.], floats [1.5; 0.], floats [1.5; -0.]) in
   check (a == b && a != c) "float arrays";
+  (* Float arrays that differ only in the signs of their elements are told
+     apart at once, not by comparing each with every other: 512 arrays of 64
+     elements, each twice. *)
+  let signs n =
+    Lean_sarray.Float_array.of_buffer
+      (Float.Array.init 64 (fun i ->
+           if (n lsr (i mod 9)) land 1 = 1 then -1. else 1.))
+  in
+  let rows () = List.init 512 signs in
+  let both = rows (), rows () in
+  let allocated = Gc.allocated_bytes () in
+  let a, b = share both in
+  let allocated = Gc.allocated_bytes () -. allocated in
+  check
+    (List.for_all2 ( == ) a b
+    && List.for_all2
+         (fun row n ->
+           Lean_sarray.Float_array.to_buffer row
+           = Lean_sarray.Float_array.to_buffer (signs n))
+         a
+         (List.init 512 Fun.id))
+    "float arrays that differ in signs";
+  check (allocated < 2e7)
+    "sharing float arrays that differ in signs allocates %.0f MB"
+    (allocated /. 1e6);
   (* What is kept: closures, thunks, tasks, references, external objects. *)
   let captured = unshared "env" in
   let f = Sys.opaque_identity (fun () -> captured, unshared "env") in

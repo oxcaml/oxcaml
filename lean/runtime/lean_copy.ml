@@ -397,28 +397,36 @@ let hash_bytes (bytes : Lean_sarray.Byte_array.t) =
       hash := mix !hash (Hashtbl.hash leaf));
   !hash
 
+(* Arrays of one size are the same if their leaves are, pair by pair. *)
 let same_bytes (a : Lean_sarray.Byte_array.t) (b : Lean_sarray.Byte_array.t) =
   Lean_sarray.size a = Lean_sarray.size b
-  && Bytes.equal
-       (Lean_sarray.Byte_array.to_buffer a)
-       (Lean_sarray.Byte_array.to_buffer b)
+  && Lean_sarray.Byte_array.compare_leaves a b (fun a b ~len:_ ->
+         if Bytes.equal a b then 0 else 1)
+     = 0
 
+(* All 64 bits of a float count, the sign too, which [Int64.to_int] drops:
+   arrays that differ only in signs are common. *)
 let hash_floats (floats : Lean_sarray.Float_array.t) =
   let hash = ref 0 in
   Lean_sarray.Float_array.iter_leaves floats (fun leaf ->
       for i = 0 to Float.Array.length leaf - 1 do
-        hash := mix !hash (Int64.to_int (float_bits leaf i))
+        let bits = float_bits leaf i in
+        hash := mix !hash (Int64.to_int bits);
+        hash := mix !hash (Int64.to_int (Int64.shift_right_logical bits 32))
       done);
   !hash
 
 let same_floats (a : Lean_sarray.Float_array.t) (b : Lean_sarray.Float_array.t)
     =
-  let size = Lean_sarray.size a in
-  size = Lean_sarray.size b
-  &&
-  let a = Lean_sarray.Float_array.to_buffer a in
-  let b = Lean_sarray.Float_array.to_buffer b in
-  same_elements size (fun i -> Int64.equal (float_bits a i) (float_bits b i)) 0
+  Lean_sarray.size a = Lean_sarray.size b
+  && Lean_sarray.Float_array.compare_leaves a b (fun a b ~len ->
+         if
+           same_elements len
+             (fun i -> Int64.equal (float_bits a i) (float_bits b i))
+             0
+         then 0
+         else 1)
+     = 0
 
 let fresh_id sharing =
   let id = sharing.next_id in
