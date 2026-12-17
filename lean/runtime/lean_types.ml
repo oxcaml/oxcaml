@@ -188,16 +188,20 @@ module Program = struct
     | Out_of_memory -> Lean_nat.internal_panic "out of memory"
     | _ -> Printexc.default_uncaught_exception_handler exn backtrace
 
-  let start_in_host () =
+  let start_tasks () =
     Lean_runtime.lean_io_mark_end_initialization ();
     Lean_runtime.lean_init_task_manager ()
+
+  let start_in_host () =
+    Lean_io.keep_signals ();
+    start_tasks ()
 
   let start () =
     Printexc.Safe.set_uncaught_exception_handler report_uncaught;
     Sys.Safe.set_signal Sys.sigpipe Signal_ignore;
     if not (minor_heap_size_set ())
     then Gc.set { (Gc.get ()) with minor_heap_size = minor_heap_words };
-    start_in_host ()
+    start_tasks ()
 
   (* [Printexc] runs the functions given to [at_exit], [Lean_task.finalize]
      among them, before it reports an uncaught exception, and [finalize] waits

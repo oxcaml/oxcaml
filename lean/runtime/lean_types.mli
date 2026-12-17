@@ -150,7 +150,13 @@ module Program : sig
       the task manager starts, but the signals, the handler of uncaught
       exceptions and the minor heap are left as they are. The domains that run
       tasks have the minor heap of the domain that calls this, or the one that
-      the program started with if that is larger. *)
+      the program started with if that is larger.
+
+      Until this is called, Lean code that starts a process sets [SIGPIPE] to be
+      ignored, as Lean does when a program starts: the initialisers of Lean
+      modules run before the entry point of a Lean program calls [start]. A host
+      whose Lean modules start processes as they are initialised finds [SIGPIPE]
+      ignored, and can set it again after calling this. *)
   val start_in_host : unit -> unit
 
   (** [run main] runs [main], what the entry point of a Lean program does after

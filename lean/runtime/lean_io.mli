@@ -210,6 +210,10 @@ type child = private
     process : process
   }
 
+(** From now on, starting a process leaves [SIGPIPE] as it is. Until then each
+    start sets it to be ignored, as Lean does when a program starts. *)
+val keep_signals : unit -> unit
+
 (** Starts a process. For [Lean_runtime], which reads the arguments from
     Lean's [IO.Process.SpawnArgs]. *)
 val spawn :

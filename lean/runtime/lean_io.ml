@@ -1462,6 +1462,19 @@ let new_process ~pid ~group =
    pipe would wait for that child too. *)
 let spawn_lock = Mutex.create ()
 
+(* Whether the program is a host that keeps its own handling of [SIGPIPE]. *)
+let host_keeps_signals = Atomic.make false
+
+let keep_signals () = Atomic.set host_keeps_signals true
+
+(* Lean ignores [SIGPIPE] when a program starts, so that writing to a child
+   that has exited is an error rather than the end of the program. The
+   initialisers of Lean modules run before [Lean_types.Program.start], and may
+   start children too. *)
+let ignore_sigpipe () =
+  if not (Atomic.get host_keeps_signals)
+  then Sys.Safe.set_signal Sys.sigpipe Signal_ignore
+
 (* [IO.Process.spawn], with [args] and [env] as lists. *)
 let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
   let strings =
@@ -1551,6 +1564,7 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
       raise exn
   in
   without_nul strings @@ fun () ->
+  ignore_sigpipe ();
   reap_children ();
   match retry_out_of_files attempt with
   | pid -> finish pid
