@@ -475,8 +475,12 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
   | Lifused (_, exp) | Lregion (exp, _) | Lexclave exp -> comp_expr exp
   | Lprim (primitive, args, loc) -> (
     let simd_is_not_supported () =
-      let args = List.map comp_expr args in
-      Blambda.Prim (Ccall "caml_simd_bytecode_not_supported", args)
+      (* Bytecode has no zero-argument C call (e.g. for an empty SIMD array),
+         and Wasm imports need a single arity. Evaluate the operands in the
+         usual right-to-left order before calling the stub with unit. *)
+      seqs
+        (List.rev_map comp_expr args)
+        (Prim (Ccall "caml_simd_bytecode_not_supported", [unit]))
     in
     let wrong_arity ~expected =
       Misc.fatal_errorf "Blambda_of_lambda: %a takes exactly %d %s"
