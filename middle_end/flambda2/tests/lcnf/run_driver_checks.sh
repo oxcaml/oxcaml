@@ -562,11 +562,48 @@ END
   fi
 }
 
+# A hand-written interface of a Lean module, beside the source or where the
+# interface of its unit goes, is refused before anything is written: the
+# interface is generated from the Lean code, and nothing yet checks a
+# hand-written one against it.
+check_handwritten_interface() {
+  local mli
+  local command="cd handiface && $ocamlopt -O3 -I ../../_lean \
+    -lean-dir ../../_lean -lean $lean -lean-root . -c Handdir/Iface.lean"
+  rm -rf handiface || return 1
+  mkdir -p handiface/Handdir || return 1
+  echo 'def word : String := "generated"' > handiface/Handdir/Iface.lean
+  for mli in Handdir/Iface.mli Handdir__Iface.mli; do
+    echo 'val word : int' > "handiface/$mli"
+    cp "handiface/$mli" handiface.mli || return 1
+    (cd handiface && find . | sort) > handiface.before || return 1
+    fails_with "there is an interface .*$mli for this Lean module" \
+      sh -c "$command" || return 1
+    (cd handiface && find . | sort) > handiface.after || return 1
+    if ! cmp -s handiface.before handiface.after \
+        || ! cmp -s handiface.mli "handiface/$mli" \
+        || [ -n "$(ls ../_lean | grep '^Handdir')" ]; then
+      echo "  compiling with $mli there wrote something"
+      return 1
+    fi
+    rm "handiface/$mli" || return 1
+  done
+  if ! sh -c "$command" > compile.log 2>&1; then
+    echo "  it fails: $command; see $PWD/compile.log"
+    return 1
+  fi
+  if ! grep -q '^val word : string$' ../_lean/Handdir__Iface.mli; then
+    echo "  the generated interface ../_lean/Handdir__Iface.mli is not used"
+    return 1
+  fi
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
     imported_initialisers scalar_type_names array_element_types \
     entry_point computed_field_types unsafe_declarations \
-    lean_directory_owner entry_point_record string_scan_bound; do
+    lean_directory_owner entry_point_record string_scan_bound \
+    handwritten_interface; do
   if "check_$check"; then
     echo "PASS $check"
   else

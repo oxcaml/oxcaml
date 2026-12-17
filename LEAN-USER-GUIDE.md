@@ -105,6 +105,27 @@ reading):
 | `IO α` | `unit -> ('a, io_error) result` |
 | a type OxCaml cannot express | an abstract type or `Obj.t` |
 
+The interface is always the generated one. A hand-written interface,
+`Foo.mli` beside `Foo.lean` or one where the interface of the unit goes
+(`Foo__Bar.mli` for `Foo/Bar.lean` under `-lean-root .`), is refused: the
+compiler does not yet check one against the Lean code, and would otherwise
+ignore it and replace its `.cmi`. Remove or rename it.
+
+What `ocamlopt -c Foo.lean` writes for the module itself follows from the
+command line alone. With `P` the output prefix (as for an `.ml` file), `D`
+the Lean directory, `U` the unit and `A/B` the path of the module `A.B`,
+every successful invocation writes:
+
+- `P.cmi`, `P.cmx` and `P.o`;
+- `D/A/B.olean`, made by Lean;
+- `D/U.lcnf`, `D/U.mli`, `D/U.main` and `D/U.deps`, made by the exporter;
+- `D/U.user`, which records the digests of `P.cmx` and `P.o` and how to
+  run the module's `main`.
+
+It never writes an `.mli` elsewhere. What else it writes in `D` (the units
+of Lean's library modules, `ORDER`, `LIBRARY`, the archive, the record of
+versions) depends on what `D` already holds.
+
 Lean values are ordinary OxCaml heap values, managed by the OxCaml garbage
 collector: a Lean list is an OxCaml list, and OxCaml code can build Lean
 data with constructors and pattern-match on it. OxCaml closures can be
