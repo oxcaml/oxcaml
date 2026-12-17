@@ -78,6 +78,7 @@
   local_store
   config
   compression
+  header_bits
   build_path_prefix_map
   with_backtracking_intf
   with_backtracking
@@ -240,6 +241,8 @@
 ; (see the comment in that file) that avoids the caml_zstd_initialize
 ; primitive, so that dynlink.cmxa does not need -lcomprmarsh.
 (copy_files ../../utils/compression.mli)
+
+(copy_files ../../utils/header_bits.ml)
 
 (copy_files ../../utils/build_path_prefix_map.ml)
 
@@ -461,6 +464,8 @@
 (copy_files ../../utils/local_store.mli)
 
 (copy_files ../../utils/config.mli)
+
+(copy_files ../../utils/header_bits.mli)
 
 (copy_files ../../utils/build_path_prefix_map.mli)
 
@@ -763,6 +768,7 @@
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Build_path_prefix_map.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Config.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Compression.cmo
+  .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Header_bits.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Format_doc.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__With_backtracking_intf.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__With_backtracking.cmo
@@ -910,6 +916,7 @@
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Build_path_prefix_map.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Config.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Compression.cmx
+  .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Header_bits.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Format_doc.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__With_backtracking_intf.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__With_backtracking.cmx
