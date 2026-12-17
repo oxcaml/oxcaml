@@ -66,8 +66,8 @@ module Int = struct
     | Some n -> n
     | None ->
       failwith
-        (Printf.sprintf "Lean_types.Int.to_int: %s outside %d..%d"
-           (to_string n) min_int max_int)
+        (Printf.sprintf "Lean_types.Int.to_int: %s outside %d..%d" (to_string n)
+           min_int max_int)
 
   let of_string = Lean_nat.int_of_decimal
 end

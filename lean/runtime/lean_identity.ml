@@ -88,8 +88,8 @@ module type Keys = sig
       as something else can reach its block, if not for ever. *)
   val alive : t -> int -> bool
 
-  (** [address_bits] of the block of an entry that [alive] has just found
-      alive, with nothing allocated since. *)
+  (** [address_bits] of the block of an entry that [alive] has just found alive,
+      with nothing allocated since. *)
   val address : t -> int -> int
 
   (** Whether an entry is that of a block. *)
@@ -116,11 +116,11 @@ module Weak_keys : Keys = struct
      runtime/caml/weak.h), for an address or a comparison only: a key is never
      held on to. A key that [Weak.check] accepts is a live block.
 
-     A minor collection may leave a key locked, as [caml_ephe_locked], while
-     the domain that collects puts it back, even after the others have resumed.
+     A minor collection may leave a key locked, as [caml_ephe_locked], while the
+     domain that collects puts it back, even after the others have resumed.
      [Weak.check] waits until it is put back, and nothing can lock it again
-     before the next allocation. A locked key is a block of size zero, which
-     is why one that is not [x] but is such a block is looked at again. *)
+     before the next allocation. A locked key is a block of size zero, which is
+     why one that is not [x] but is such a block is looked at again. *)
   let first_key = 2
 
   let[@inline] key (t : t) e = Obj.field (Obj.repr t) (first_key + e)
