@@ -680,8 +680,10 @@ def writeMli (modName : Name) (out : System.FilePath) (state : MliState)
 
 /-- The declarations of a module that its interface has values for, with the
 translations of their Lean types: the user's declarations that are values,
-except for instances whose types cannot be described. A declaration marked
-[implemented_by] stands for its implementation. Every inductive type of the
+except for instances whose types cannot be described, and [main], which a
+program runs even if it is [unsafe] or has no source range (made by a
+metaprogram, say). A declaration marked [implemented_by] stands for its
+implementation. Every inductive type of the
 module is declared, named in a fixed order, so that the interfaces of other
 units can refer to them. -/
 def selectRoots (modIdx : ModuleIdx) : CoreM (Array Root × MliState) := do
@@ -690,7 +692,7 @@ def selectRoots (modIdx : ModuleIdx) : CoreM (Array Root × MliState) := do
   let mut implementations : NameSet := {}
   for n in moduleConstants env modIdx do
     if env.getModuleIdxFor? n == some modIdx then
-      if ← isUserDecl n then
+      if n == `main || (← isUserDecl n) then
         if ← hasValue n then candidates := candidates.push (n, n)
         else if let some impl ← implementation? modIdx n then
           -- Sorted below, so the first name wins whatever the order here.
