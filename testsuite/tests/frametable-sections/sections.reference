@@ -1,9 +1,13 @@
 2 105 10
-function pieces: some
-plain pieces: 0
-code_begin pieces: 1
+function index entries: some
+plain index entries: 0
+code_begin index entries: 1
 headers: 1
 descriptors in No_frames: 0
 hidden: 2
-object pieces: some
-unlinked object pieces: 0
+object index entries: some
+unlinked object index entries: 0
+empty object index entries: 1
+object index entries that are not one pointer: 0
+object pieces: one per pointer
+object pieces with other flags: 0

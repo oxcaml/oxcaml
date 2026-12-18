@@ -66,14 +66,19 @@
  * -frametable-sections instead has a header, a
  * [caml_frametable_sections_header] (see below).
  *
- * Each function's descriptors form a "piece" in a section linked to
- * the function's code (SHF_LINK_ORDER), so the linker keeps the piece
- * exactly when it keeps the code. The unit's pieces have a section
- * name of their own, so the linker merges them into one section, in no
- * particular order, and the unit's header points to it (via the
- * linker-defined __start_ and __stop_ symbols). The pieces are
- * byte-contiguous, with no count or padding, and each starts with an
- * escaped descriptor.
+ * Each function's descriptors are then a "piece" in a read-only data
+ * section of their own: a count of descriptors (unsigned LEB128), then
+ * that many descriptors, the first of them escaped. The only reference
+ * to a piece is its "index entry": a native-word offset, from the entry
+ * itself to the piece's count, in a section linked to the function's
+ * code (SHF_LINK_ORDER), so that the linker keeps the entry exactly
+ * when it keeps the code, and can drop a piece that has lost its
+ * entry. The unit's index entries have a section name of their own, so
+ * the linker merges them into one section, the unit's "index", in no
+ * particular order and with no padding, and the unit's header points
+ * to it (via the linker-defined __start_ and __stop_ symbols). The
+ * linker may place the index far from the rest of the unit, which is
+ * why the offsets into and out of it are native words.
  *
  * There are three descriptor layouts: "short", "medium", and "long".
  *
@@ -172,9 +177,9 @@ typedef unsigned char frame_descr;
    field holds the offset from the field itself to its target. */
 typedef struct {
   intnat tag;               /* FRAMETABLE_SECTIONS_TAG */
-  intnat num_descr;         /* as compiled: the linker may have dropped some */
-  int32_t pieces_start_rel; /* the unit's pieces section */
-  int32_t pieces_stop_rel;  /* its end */
+  intnat num_descr;       /* as compiled: the linker may have dropped some */
+  intnat index_start_rel; /* the unit's index */
+  intnat index_stop_rel;  /* its end */
 } caml_frametable_sections_header;
 
 /* The eight most common GC-root registers. The compiler

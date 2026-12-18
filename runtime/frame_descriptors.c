@@ -159,48 +159,67 @@ void caml_decode_frame_descr(frame_descr *d, struct frame_descr_decoded *out)
 typedef struct {
   const unsigned char *next; /* points at the next descriptor's delta byte */
   uintnat retaddr;           /* running absolute return address */
-  bool has_pieces;           /* as for the table: selects the union's field */
-  union {
-    const unsigned char *end_of_pieces; /* if [has_pieces] */
-    intnat remaining; /* descriptors left to yield, if count-prefixed */
-  };
+  intnat remaining;          /* descriptors left to yield from the
+                                count-prefixed table or the current piece */
+  /* The index entries whose pieces have not been started (both NULL for
+     a count-prefixed table) */
+  const unsigned char *next_entry;
+  const unsigned char *end_of_index;
 } frametable_iter;
 
-static bool has_pieces(intnat *tbl)
+static bool has_index(intnat *tbl)
 {
   return tbl[0] == FRAMETABLE_SECTIONS_TAG;
 }
 
-/* [tbl] must have pieces */
-static const caml_frametable_sections_header *pieces_header(intnat *tbl)
+/* [tbl] must have an index */
+static const caml_frametable_sections_header *index_header(intnat *tbl)
 {
-  CAMLassert(has_pieces(tbl));
+  CAMLassert(has_index(tbl));
   return (const caml_frametable_sections_header *)tbl;
 }
 
-/* The address that a header's [_rel] field points to */
-static const unsigned char *rel_target(const int32_t *field)
+/* The address that a native-word offset points to, counted from the
+   offset's own address: a header's [_rel] field or an index entry */
+static const unsigned char *rel_target(const void *offset)
 {
-  return (const unsigned char *)field + *field;
+  return (const unsigned char *)offset
+         + (intnat)caml_read_unaligned_uintnat(offset);
+}
+
+/* Read an unsigned LEB128 value at [*p], and advance [*p] past it */
+Caml_inline uintnat read_uleb128(const unsigned char **p)
+{
+  uintnat value = 0;
+  int shift = 0;
+  unsigned char byte;
+  do {
+    byte = *(*p)++;
+    value |= (uintnat)(byte & 0x7f) << shift;
+    shift += 7;
+  } while (byte & 0x80);
+  return value;
 }
 
 static void frametable_iter_start(frametable_iter *it, intnat *tbl)
 {
-  it->has_pieces = has_pieces(tbl);
-  if (it->has_pieces) {
-    const caml_frametable_sections_header *h = pieces_header(tbl);
-    it->next = rel_target(&h->pieces_start_rel);
-    it->end_of_pieces = rel_target(&h->pieces_stop_rel);
+  if (has_index(tbl)) {
+    const caml_frametable_sections_header *h = index_header(tbl);
+    it->remaining = 0;
+    it->next = NULL;
+    it->next_entry = rel_target(&h->index_start_rel);
+    it->end_of_index = rel_target(&h->index_stop_rel);
   } else {
     it->remaining = (intnat)caml_read_unaligned_uintnat(tbl);
     it->next = (const unsigned char *)(tbl + 1);
+    it->next_entry = it->end_of_index = NULL;
   }
   it->retaddr = 0;
 }
 
 static bool frametable_iter_more(frametable_iter *it)
 {
-  return it->has_pieces ? it->next < it->end_of_pieces : it->remaining > 0;
+  return it->remaining > 0 || it->next_entry < it->end_of_index;
 }
 
 /* Yield the next descriptor body and its absolute return address. Must
@@ -208,6 +227,14 @@ static bool frametable_iter_more(frametable_iter *it)
 Caml_inline frame_descr *frametable_iter_next(frametable_iter *it,
                                               uintnat *retaddr_out)
 {
+  if (it->remaining == 0) {
+    /* Start the next entry's piece */
+    const unsigned char *piece = rel_target(it->next_entry);
+    it->next_entry += sizeof(intnat);
+    it->remaining = (intnat)read_uleb128(&piece);
+    CAMLassert(it->remaining > 0);
+    it->next = piece;
+  }
   const unsigned char *p = it->next;
   frame_descr *d;
   if (*p == FRAME_DELTA_ESCAPE) {
@@ -215,21 +242,13 @@ Caml_inline frame_descr *frametable_iter_next(frametable_iter *it,
     it->retaddr = Retaddr_frame(d);
   } else {
     /* Unsigned LEB128 delta (>= 1, so it never starts with a 0 byte). */
-    uintnat delta = 0;
-    int shift = 0;
-    unsigned char byte;
-    do {
-      byte = *p++;
-      delta |= (uintnat)(byte & 0x7f) << shift;
-      shift += 7;
-    } while (byte & 0x80);
-    it->retaddr += delta;
+    it->retaddr += read_uleb128(&p);
     d = (frame_descr *)p;
   }
   struct frame_descr_decoded dec;
   decode_frame_descr(d, &dec);
   it->next = dec.end;
-  if (!it->has_pieces) it->remaining--;
+  it->remaining--;
   *retaddr_out = it->retaddr;
   return d;
 }
@@ -240,7 +259,7 @@ Caml_inline frame_descr *frametable_iter_next(frametable_iter *it,
    hashtable could instead grow as it is filled, which would need no count. */
 static intnat frametable_num_descr(intnat *tbl)
 {
-  return has_pieces(tbl) ? pieces_header(tbl)->num_descr
+  return has_index(tbl) ? index_header(tbl)->num_descr
                          : (intnat)caml_read_unaligned_uintnat(tbl);
 }
 
@@ -1138,14 +1157,20 @@ static void add_frametable_to_stats(intnat *frametable,
   ++ stats->frametables;
   frametable_iter it;
   frametable_iter_start(&it, frametable);
-  /* Pieces are away from their header, in the pieces section */
-  unsigned char *start =
-    it.has_pieces ? (unsigned char *)it.next : (unsigned char *)frametable;
-  if (!stats->min_descr || (start < stats->min_descr)) {
-    stats->min_descr = start;
-  }
-  if (!stats->max_descr || (start > stats->max_descr)) {
-    stats->max_descr = (unsigned char *)it.next;
+  if (has_index(frametable)) {
+    /* The header and the index are away from the descriptors, so they
+       are counted here */
+    stats->total_ft_size += sizeof(caml_frametable_sections_header)
+                            + (it.end_of_index - it.next_entry);
+  } else {
+    if (!stats->min_descr ||
+        ((unsigned char*)frametable < stats->min_descr)) {
+      stats->min_descr = (unsigned char*)frametable;
+    }
+    if (!stats->max_descr ||
+        ((unsigned char*)frametable > stats->max_descr)) {
+      stats->max_descr = (unsigned char*)(frametable+1);
+    }
   }
   while (frametable_iter_more(&it)) {
     uintnat retaddr;

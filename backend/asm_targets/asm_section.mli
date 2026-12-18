@@ -67,13 +67,17 @@ type t =
           [-gated-trace-pc-guard], see [Cfg_trace_pc_guard] *)
   | Trace_pc_guard_init_array
       (** The entry for that constructor in the array of constructors *)
-  | Frametable_piece of
+  | Frametable_index_entry of
       { code : Asm_symbol.t;
         unit : Compilation_unit.t
       }
+      (** A pointer to the [Frametable_piece] for [code], a symbol of [unit].
+          The entry is linked (SHF_LINK_ORDER) to the section that defines
+          [code], for [-frametable-sections] (ELF only). *)
+  | Frametable_piece of { code : Asm_symbol.t }
       (** The frame descriptors for the code in the section that defines [code],
-          a symbol of [unit]. The piece is linked (SHF_LINK_ORDER) to that
-          section, for [-frametable-sections] (ELF only). *)
+          in a read-only data section that only the [Frametable_index_entry] for
+          [code] refers to *)
   | Custom of
       { names : string list;
         flags : string option;

@@ -61,10 +61,11 @@ type t =
   | Trace_pc_guard_gate
   | Trace_pc_guard_constructor
   | Trace_pc_guard_init_array
-  | Frametable_piece of
+  | Frametable_index_entry of
       { code : Asm_symbol.t;
         unit : Compilation_unit.t
       }
+  | Frametable_piece of { code : Asm_symbol.t }
   | Custom of
       { names : string list;
         flags : string option;
@@ -98,8 +99,8 @@ let is_delayed = function
   | Thirtytwo_byte_literals | Sixtyfour_byte_literals | Jump_tables | Text
   | Function_text _ | Stapsdt_base | Stapsdt_note | Probes | Note_ocaml_eh
   | Note_gnu_stack | Debuginfo_strings | Trace_pc_guards | Trace_pc_guard_gate
-  | Trace_pc_guard_constructor | Trace_pc_guard_init_array | Frametable_piece _
-    ->
+  | Trace_pc_guard_constructor | Trace_pc_guard_init_array
+  | Frametable_index_entry _ | Frametable_piece _ ->
     false
   | Custom { is_delayed; _ } -> is_delayed
 
@@ -135,9 +136,12 @@ let print ppf t =
     | Trace_pc_guard_constructor -> "Trace_pc_guard_constructor"
     | Trace_pc_guard_init_array -> "Trace_pc_guard_init_array"
     | Trace_pc_guard_gate -> "Trace_pc_guard_gate"
-    | Frametable_piece { code; unit } ->
-      Printf.sprintf "(Frametable_piece %s in %s)" (Asm_symbol.encode code)
+    | Frametable_index_entry { code; unit } ->
+      Printf.sprintf "(Frametable_index_entry %s in %s)"
+        (Asm_symbol.encode code)
         (Compilation_unit.full_path_as_string unit)
+    | Frametable_piece { code } ->
+      Printf.sprintf "(Frametable_piece %s)" (Asm_symbol.encode code)
     | Custom { names; _ } ->
       Printf.sprintf "(Custom %s)" (String.concat " " names)
   in
@@ -145,16 +149,19 @@ let print ppf t =
 
 let compare t1 t2 =
   match t1, t2 with
-  | ( Frametable_piece { code = code1; unit = unit1 },
-      Frametable_piece { code = code2; unit = unit2 } ) ->
+  | ( Frametable_index_entry { code = code1; unit = unit1 },
+      Frametable_index_entry { code = code2; unit = unit2 } ) ->
     let c = Asm_symbol.compare code1 code2 in
     if c <> 0 then c else Compilation_unit.compare unit1 unit2
-  | ( ( Frametable_piece _ | DWARF _ | Data | Read_only_data
-      | Eight_byte_literals | Sixteen_byte_literals | Thirtytwo_byte_literals
-      | Sixtyfour_byte_literals | Jump_tables | Text | Function_text _
-      | Stapsdt_base | Stapsdt_note | Probes | Note_ocaml_eh | Note_gnu_stack
-      | Debuginfo_strings | Trace_pc_guards | Trace_pc_guard_gate
-      | Trace_pc_guard_constructor | Trace_pc_guard_init_array | Custom _ ),
+  | Frametable_piece { code = code1 }, Frametable_piece { code = code2 } ->
+    Asm_symbol.compare code1 code2
+  | ( ( Frametable_index_entry _ | Frametable_piece _ | DWARF _ | Data
+      | Read_only_data | Eight_byte_literals | Sixteen_byte_literals
+      | Thirtytwo_byte_literals | Sixtyfour_byte_literals | Jump_tables | Text
+      | Function_text _ | Stapsdt_base | Stapsdt_note | Probes | Note_ocaml_eh
+      | Note_gnu_stack | Debuginfo_strings | Trace_pc_guards
+      | Trace_pc_guard_gate | Trace_pc_guard_constructor
+      | Trace_pc_guard_init_array | Custom _ ),
       _ ) ->
     Stdlib.compare t1 t2
 
@@ -162,8 +169,9 @@ let equal t1 t2 = compare t1 t2 = 0
 
 let hash t =
   match t with
-  | Frametable_piece { code; unit } ->
+  | Frametable_index_entry { code; unit } ->
     Hashtbl.hash (Asm_symbol.hash code, Compilation_unit.hash unit)
+  | Frametable_piece { code } -> Asm_symbol.hash code
   | DWARF _ | Data | Read_only_data | Eight_byte_literals
   | Sixteen_byte_literals | Thirtytwo_byte_literals | Sixtyfour_byte_literals
   | Jump_tables | Text | Function_text _ | Stapsdt_base | Stapsdt_note | Probes
@@ -186,7 +194,7 @@ let section_is_text = function
   | Thirtytwo_byte_literals | Sixtyfour_byte_literals | Jump_tables | DWARF _
   | Stapsdt_base | Stapsdt_note | Probes | Note_ocaml_eh | Note_gnu_stack
   | Debuginfo_strings | Trace_pc_guards | Trace_pc_guard_gate
-  | Trace_pc_guard_init_array | Frametable_piece _ ->
+  | Trace_pc_guard_init_array | Frametable_index_entry _ | Frametable_piece _ ->
     false
   | Custom { flags; _ } -> (
     (* Check if the section is executable based on flags *)
@@ -354,18 +362,25 @@ let details t first_occurrence =
         [ elf_section_type arch "init_array";
           trace_pc_guard_constructor;
           "comdat" ] )
-    | ( Frametable_piece _,
+    | ( (Frametable_index_entry _ | Frametable_piece _),
         _,
         (MacOS_like | Win32 | Win64 | MinGW_32 | MinGW_64 | Cygwin) ) ->
       Misc.fatal_error "Frametable sections are only supported on ELF targets"
     (* "ao" = SHF_ALLOC | SHF_LINK_ORDER; the linker drops the section together
        with the section defining [code]. The name is particular to the unit and
-       is a C identifier, so that the unit's pieces have start and stop
+       is a C identifier, so that the unit's index has start and stop
        symbols. *)
-    | Frametable_piece { code; unit }, arch, _ ->
-      ( ["caml_frametable_pieces" ^ Structured_mangling.mangle_ident unit []],
+    | Frametable_index_entry { code; unit }, arch, _ ->
+      ( ["caml_frametable_index" ^ Structured_mangling.mangle_ident unit []],
         Some "ao",
         [progbits arch; Asm_symbol.encode code] )
+    (* "a" = SHF_ALLOC. The name starts with ".rodata." so that the linker
+       places the section with the rest of the read-only data, and is particular
+       to [code] so that the linker can drop the section alone. *)
+    | Frametable_piece { code }, arch, _ ->
+      ( [".rodata.caml_frametable." ^ Asm_symbol.encode code],
+        Some "a",
+        [progbits arch] )
     | Custom { names; flags; args; _ }, _, _ -> names, flags, args
   in
   let is_delayed = is_delayed t in

@@ -8,40 +8,42 @@ ${program}
 asm=${test_build_directory}/sections.s
 obj=${test_build_directory}/sections.o
 
-# The unit's pieces section, named for the unit
-section=caml_frametable_pieces_CamlU8Sections
-piece='\.section[[:space:]]+'"$section"',"ao",[@%]progbits,'
+# The unit's index section, named for the unit
+section=caml_frametable_index_CamlU8Sections
+entry='\.section[[:space:]]+'"$section"',"ao",[@%]progbits,'
 
 count () {
   grep -c -E "$1" "$asm"
 }
 
-# Pieces linked to the unit's functions.
-n=$(count "${piece}camlSections__.*_code\$")
-if [ "$n" -ge 1 ]; then echo "function pieces: some"; \
-  else echo "function pieces: NONE"; fi
+# Index entries linked to the unit's functions.
+n=$(count "${entry}camlSections__.*_code\$")
+if [ "$n" -ge 1 ]; then echo "function index entries: some"; \
+  else echo "function index entries: NONE"; fi
 
-# No plain (non link-order) piece: the linker would keep it whether or not
-# the function it describes is kept.
-plain=$(grep -E '^[[:space:]]*\.section[[:space:]]+caml_frametable_pieces' \
+# No plain (non link-order) index entry: the linker would keep it, and with it
+# the piece it points to, whether or not the function it describes is kept.
+plain=$(grep -E '^[[:space:]]*\.section[[:space:]]+caml_frametable_index' \
   "$asm" | grep -vc '"ao"')
-echo "plain pieces: $plain"
+echo "plain index entries: $plain"
 
-# Exactly one piece linked to code_begin, which keeps the section alive.
-echo "code_begin pieces: $(count "${piece}camlSections__code_begin\$")"
+# Exactly one index entry linked to code_begin, which keeps the section alive.
+echo "code_begin index entries: $(count "${entry}camlSections__code_begin\$")"
 
 # The unit's frametable symbol names a header: the -1 tag, the number of
-# descriptors, then the offsets to the start and end of the pieces section.
+# descriptors, then the offsets to the start and end of the index section,
+# which are 64 bits wide because the linker may place that section far away.
 n=$(awk -v section="$section" '
   hdr == 1 && $NF == "-1" { hdr = 2; next }
   hdr == 2 && $NF ~ /^[1-9][0-9]*$/ { hdr = 3; next }
-  hdr == 3 && index($0, "__start_" section) { hdr = 4; next }
-  hdr == 4 && index($0, "__stop_" section) { n++ }
+  hdr == 3 && $1 == ".8byte" && index($0, "__start_" section) {
+    hdr = 4; next }
+  hdr == 4 && $1 == ".8byte" && index($0, "__stop_" section) { n++ }
   { hdr = (/^camlSections__frametable:/) ? 1 : 0 }
   END { print n + 0 }' "$asm")
 echo "headers: $n"
 
-# [No_frames] has no descriptors, so its pieces section is empty.
+# [No_frames] has no descriptors, so its index section is empty.
 n=$(awk '
   hdr == 1 && $NF == "-1" { hdr = 2; next }
   hdr == 2 { print $NF }
@@ -53,18 +55,33 @@ echo "descriptors in No_frames: $n"
 # object refers to its own sections.
 echo "hidden: $(count '\.hidden[[:space:]]+__(start|stop)_'"$section"'$')"
 
-# In the object file, every piece is link-order (flag L) and linked to a text
-# section.
+# In the object file, every index entry is link-order (flag L) and linked to a
+# text section. Apart from the empty one, each is one 64-bit pointer, to a
+# piece that is ordinary read-only data (flag A alone), so that linkers place
+# it as they do the rest of the unit's read-only data.
 readelf -S -W "$obj" | sed 's/\[ */[/' | awk -v section="$section" '
   $1 ~ /^\[[0-9]+\]$/ {
     idx = substr($1, 2, length($1) - 2)
     name[idx] = $2
-    if ($2 == section) { n++; flags[n] = $8; link[n] = $9 }
+    if ($2 == section) { n++; size[n] = $6; flags[n] = $8; link[n] = $9 }
+    if ($2 ~ /^\.rodata\.caml_frametable\./) {
+      pieces++
+      if ($8 != "A") bad_pieces++
+    }
   }
   END {
     bad = 0
-    for (i = 1; i <= n; i++)
+    for (i = 1; i <= n; i++) {
       if (flags[i] !~ /L/ || name[link[i]] !~ /^\.text\.caml\./) bad++
-    print "object pieces: " (n > 0 ? "some" : "NONE")
-    print "unlinked object pieces: " bad
+      if (size[i] == "000000") empty++
+      else if (size[i] == "000008") pointers++
+      else other++
+    }
+    print "object index entries: " (n > 0 ? "some" : "NONE")
+    print "unlinked object index entries: " bad
+    print "empty object index entries: " empty + 0
+    print "object index entries that are not one pointer: " other + 0
+    print "object pieces: " \
+      (pieces > 0 && pieces == pointers ? "one per pointer" : "MISMATCH")
+    print "object pieces with other flags: " bad_pieces + 0
   }'

@@ -11,11 +11,12 @@
    include verify-binary-emitter=1, which rejects -frametable-sections. *)
 
 (* Check the shape of the assembly and object file emitted under
-   -frametable-sections: every frame descriptor is in the unit's pieces
-   section, in a piece linked (SHF_LINK_ORDER) to a function's text section,
+   -frametable-sections: each function's frame descriptors are a piece, in a
+   read-only data section of its own; the unit's index section holds a pointer
+   to each, in an entry linked (SHF_LINK_ORDER) to the function's text section;
    and the unit's frametable symbol names a header holding the number of
-   descriptors and pointing to the pieces section. [No_frames] has no
-   descriptors, so the program also links and runs with an empty pieces
+   descriptors and pointing to the index section. [No_frames] has no
+   descriptors, so the program also links and runs with an empty index
    section. *)
 
 exception Boom of int

@@ -44,8 +44,9 @@ type frame_debuginfo =
 (* Where a frame descriptor goes *)
 type frame_descr_section =
   | Linked of { linked_to_symbol : Asm_targets.Asm_symbol.t }
-  (* Under [-frametable-sections], in a piece linked to the given symbol's
-     section. If that symbol is dropped, so is the whole piece. *)
+  (* Under [-frametable-sections], in a piece that only an index entry linked to
+     the given symbol's section refers to. If the linker drops that symbol's
+     section, it drops the index entry, and can then drop the piece. *)
   | Common (* With the rest of the unit's frametable *)
 
 type frame_section =
@@ -569,10 +570,6 @@ let emit_frames ~debug_strings_section ~code_begin a =
      is emitted), so the prepended list is in decreasing order. Reverse it to
      emit the frame table in increasing return-address order. *)
   let descrs = List.rev !frame_descriptors in
-  let unit = Current_unit.get_cu_exn () in
-  let piece linked_to_symbol =
-    Asm_section.Frametable_piece { code = linked_to_symbol; unit }
-  in
   (* Emit each descriptor preceded by retaddr delta. The first descriptor of the
      frametable, and any descriptor that does not fit the short format, escapes:
      a 0 delta byte followed by the existing normal/long descriptor (which
@@ -601,10 +598,6 @@ let emit_frames ~debug_strings_section ~code_begin a =
       | Some _ | None ->
         (* First descriptor of the frametable, or first of a new text section
            (no same-section previous return address for a delta): escape. *)
-        (match fd.fd_section.fds_descr_section with
-        | Common -> ()
-        | Linked { linked_to_symbol } ->
-          D.switch_to_section (piece linked_to_symbol));
         escape ()
   in
   if not !Oxcaml_flags.frametable_sections
@@ -613,33 +606,71 @@ let emit_frames ~debug_strings_section ~code_begin a =
     ignore (List.fold_left emit_descr None descrs)
   end
   else begin
-    (* Under [-frametable-sections], the frametable is in two parts:
+    (* Under [-frametable-sections], the frametable is in three parts:
 
-       - a header: a -1 tag, the number of descriptors, then 32-bit
-       self-relative offsets to the start and end of the unit's pieces section;
+       - a header: a -1 tag, the number of descriptors, then 64-bit
+       self-relative offsets to the start and end of the unit's index section;
 
-       - in the pieces section, a piece for each text section, holding the
-       descriptors for that section's code.
+       - for each text section, a piece: a read-only data section holding the
+       number of descriptors for that section's code (ULEB128), then those
+       descriptors;
 
-       The linker merges the unit's pieces into one section, without those for
-       any code that it drops. *)
+       - in the index section, an entry for each piece: a 64-bit self-relative
+       offset to it.
+
+       The linker merges the unit's index entries into one section, without
+       those for any code that it drops, and can then drop the pieces that no
+       entry refers to. Nothing guarantees where it places the index section,
+       which is why every offset into and out of it is 64 bits wide. *)
+    let unit = Current_unit.get_cu_exn () in
+    let index_entry code = Asm_section.Frametable_index_entry { code; unit } in
     (* Link it to [code_begin] to be sure the linker doesn't drop it. *)
-    let empty_piece = piece code_begin in
+    let empty_entry = index_entry code_begin in
     (* The linker defines these at the bounds of the merged section. *)
     let bounds =
-      [Asm_section.start_symbol empty_piece; Asm_section.stop_symbol empty_piece]
+      [Asm_section.start_symbol empty_entry; Asm_section.stop_symbol empty_entry]
     in
     a.efa_word (-1);
     a.efa_word (List.length descrs);
-    List.iter D.between_this_and_symbol_32bit_expr bounds;
+    List.iter D.between_this_and_symbol_64bit_expr bounds;
     (* Keep each executable or shared object's bounds private to it. *)
     List.iter D.hidden bounds;
     (* Must be true as a precondition of this function. *)
     assert (Asm_section.equal (D.current_section ()) Read_only_data);
-    (* Emit the empty piece, so that the pieces section, and hence its bounds,
-       exist even if no other piece does. *)
-    D.switch_to_section empty_piece;
-    ignore (List.fold_left emit_descr None descrs);
+    (* Emit the empty entry, so that the index section, and hence its bounds,
+       exist even if no other entry does. *)
+    D.switch_to_section empty_entry;
+    (* The descriptors of each text section, with its epoch and the symbol that
+       its index entry is linked to. *)
+    let pieces =
+      List.fold_right
+        (fun fd pieces ->
+          let epoch = fd.fd_section.fds_epoch in
+          match pieces with
+          | (epoch', code, descrs) :: pieces when epoch' = epoch ->
+            (epoch, code, fd :: descrs) :: pieces
+          | [] | _ :: _ ->
+            let code =
+              match fd.fd_section.fds_descr_section with
+              | Linked { linked_to_symbol } -> linked_to_symbol
+              | Common ->
+                Misc.fatal_error
+                  "Frame descriptor without a -frametable-sections piece"
+            in
+            (epoch, code, [fd]) :: pieces)
+        descrs []
+    in
+    List.iter
+      (fun (_epoch, code, descrs) ->
+        let piece = Asm_section.Frametable_piece { code } in
+        let start = L.create piece in
+        D.switch_to_section (index_entry code);
+        D.between_this_and_label_64bit_expr start;
+        D.switch_to_section piece;
+        D.define_label start;
+        D.uleb128 (Numbers.Uint64.of_nonnegative_int_exn (List.length descrs));
+        ignore (List.fold_left emit_descr None descrs))
+      pieces;
     (* Switch back. *)
     D.switch_to_section Asm_section.Read_only_data
   end;
