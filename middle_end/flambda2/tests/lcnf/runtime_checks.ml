@@ -2304,6 +2304,40 @@ let check_at_exit_after_process_exit () =
       "task", "not flushed\n";
       "dedicated", "not flushed\n" ]
 
+(* A promise that has been resolved, and then dropped, keeps nothing alive: the
+   promises that may yet be dropped do not hold the value of one, and nor does
+   its finaliser. A program that makes many promises keeps none of their
+   values. *)
+let[@inline never] resolve_and_drop weak i =
+  let promise = R.lean_io_promise_new () in
+  let value = String.make 65536 'a' in
+  Weak.set weak i (Some value);
+  R.lean_io_promise_resolve value promise;
+  match Lean_task.get (Lean_task.promise_result promise) with
+  | Some value -> check (String.length value = 65536) "the value of a promise"
+  | None -> fail "a promise that has been resolved has no value"
+
+let check_resolved_promises () =
+  let count = 1000 in
+  let live_words () =
+    Gc.full_major ();
+    Gc.full_major ();
+    (Gc.stat ()).live_words
+  in
+  let before = live_words () in
+  let weak = Weak.create count in
+  for i = 0 to count - 1 do
+    resolve_and_drop weak i
+  done;
+  let grown = live_words () - before in
+  let kept = List.filter (Weak.check weak) (List.init count Fun.id) in
+  check (List.is_empty kept)
+    "%d of %d promises resolved and dropped keep their values"
+    (List.length kept) count;
+  check (grown < 65536)
+    "%d promises resolved with 64 KiB each and dropped keep %d words alive"
+    count grown
+
 let check_all () =
   check_exclusive ();
   check_heartbeats ();
@@ -2337,7 +2371,8 @@ let check_all () =
   check_escaping_main ();
   check_at_exit_after_panic ();
   check_unwritable ();
-  check_at_exit_after_process_exit ()
+  check_at_exit_after_process_exit ();
+  check_resolved_promises ()
 
 let () =
   match Array.to_list Sys.argv with

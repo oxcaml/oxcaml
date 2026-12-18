@@ -110,6 +110,9 @@ and state =
 and dependent =
   | Then of cell  (** Start this task. *)
   | Wake of waiter  (** Resume the task that waits, unless it has been. *)
+  | Forget of registration
+      (** The task of a promise: take it off the promises that may be
+          dropped, which are not to keep its value alive. *)
 
 (** Something for the pool to run. *)
 and item =
@@ -131,6 +134,10 @@ and waiter =
             to finish, which resumes the task: the others, which may live on,
             then keep nothing of it. *)
   }
+
+(** What the promises that may be dropped ([promises]) hold of one of them:
+    its task, until it has finished. *)
+and registration = { mutable pending : cell option [@atomic] }
 
 and cell =
   { mutable mark : Lean_mark.t; [@atomic] [@warning "-unused-field"]
@@ -582,11 +589,12 @@ let draining = Atomic.make 0
    The finaliser of a promise is run by the domain that made it, at its next
    poll, which may be a long time coming for a domain that sleeps; but once a
    collection has found a promise unreachable, any domain sees that its weak
-   pointer is empty ([collect]). The promises that have been resolved are
-   taken off from time to time. *)
+   pointer is empty ([collect]). A promise that has been resolved lets go of
+   its task at once, so that its value is not kept alive, and is taken off
+   later. *)
 type registered : value mod portable contended =
   { promise : Obj.t Weak.t;
-    task : cell
+    registration : registration
   }
 [@@unsafe_allow_any_mode_crossing
   "The weak pointer is set before the entry is published, and only checked
@@ -607,13 +615,16 @@ let sweep_promises () =
   let kept =
     List.filter
       (fun r ->
-        if finished r.task
-        then false
-        else if Weak.check r.promise 0
-        then true
-        else (
-          drop r.task;
-          false))
+        match Atomic.Loc.get [%atomic.loc r.registration.pending] with
+        | None -> false
+        | Some task ->
+          if finished task
+          then false
+          else if Weak.check r.promise 0
+          then true
+          else (
+            drop task;
+            false))
       all
   in
   let rec put_back () =
@@ -626,10 +637,10 @@ let sweep_promises () =
   Atomic.set registered count;
   Atomic.set swept count
 
-let register (promise : Obj.t) task =
+let register (promise : Obj.t) registration =
   let weak = Weak.create 1 in
   Weak.set weak 0 (Some promise);
-  let entry = { promise = weak; task } in
+  let entry = { promise = weak; registration } in
   let rec push () =
     let old = Atomic.get promises in
     if not (Atomic.compare_and_set promises old (entry :: old)) then push ()
@@ -821,7 +832,10 @@ and unlink (source : cell) waiter =
   match Atomic.Loc.get [%atomic.loc source.state] with
   | Done _ | Failed _ -> ()
   | Pending { stage; dependents } as old ->
-    let other = function Wake w -> w != waiter | Then _ -> true in
+    let other = function
+      | Wake w -> w != waiter
+      | Then _ | Forget _ -> true
+    in
     if not (List.for_all other dependents)
     then
       if
@@ -833,6 +847,8 @@ and unlink (source : cell) waiter =
 and notify = function
   | Then cell -> start (Start cell)
   | Wake waiter -> wake waiter
+  | Forget registration ->
+    Atomic.Loc.set [%atomic.loc registration.pending] None
 
 and enqueue item ~first =
   let action =
@@ -1101,7 +1117,7 @@ and finish (cell : cell) (final : state) =
       List.iter
         (function
           | Then next -> Atomic.Loc.set [%atomic.loc next.canceled] true
-          | Wake _ -> ())
+          | Wake _ | Forget _ -> ())
         dependents;
     if Atomic.Loc.compare_and_set [%atomic.loc cell.state] old final
     then (
@@ -1478,12 +1494,24 @@ let resolve_option (promise : 'a promise) (value : 'a option) =
 
 (* The finaliser does not take the promise, so that the weak pointer of
    [promises] is emptied by the collection that finds the promise
-   unreachable. *)
+   unreachable. Like [promises], it only reaches the task through the
+   registration, which lets go of it when the promise is resolved: what a
+   resolved promise holds can be collected as soon as the promise is. *)
 let new_promise () : 'a promise =
   let task = new_cell Promised ~priority:0 in
+  (* Not [Some task] as it stands: the promise is a block of the same shape,
+     which the compiler may then take for the same block, which the
+     registration would keep alive. *)
+  let registration = { pending = Some (Sys.opaque_identity task) } in
+  add_dependent task (Forget registration);
   let promise = { task } in
-  Gc.finalise_last (fun () -> if not (finished task) then drop task) promise;
-  register (Obj.repr promise) task;
+  Gc.finalise_last
+    (fun () ->
+      match Atomic.Loc.get [%atomic.loc registration.pending] with
+      | Some task -> drop task
+      | None -> ())
+    promise;
+  register (Obj.repr promise) registration;
   promise
 
 let resolve (promise : 'a promise) (value : 'a) =

@@ -1642,6 +1642,39 @@ END
   fi
 }
 
+# Handles sent through promises that have been resolved and dropped are
+# closed when descriptors run out: the promises that may yet be dropped do
+# not keep the values of the others alive. Under a limit of 64 descriptors,
+# the program used to fail with EMFILE.
+check_handles_sent_through_promises() {
+  local log ending
+  cat > Handlebatch.lean <<END
+@[noinline] def receive : IO Unit := do
+  let p ← IO.Promise.new (α := Option IO.FS.Handle)
+  let h ← IO.FS.Handle.mk "/dev/null" .read
+  p.resolve (some h)
+  if let some (some f) ← IO.wait p.result? then
+    discard <| f.read 1
+
+def main : IO Unit := do
+  for _ in [0:200] do receive
+  IO.println "done"
+END
+  compile -c Handlebatch.lean || return 1
+  compile $libs Handlebatch.cmx -o handle_batch.exe || return 1
+  new_log handle_batch.out
+  LEAN_NUM_THREADS=1 run_limited "$timeout" "$log.ending" \
+    sh -c 'ulimit -n 64 && exec ./handle_batch.exe' > "$log" 2>&1 \
+    || return 1
+  ending=$(cat "$log.ending") || return 1
+  if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != done ]; then
+    echo "  $check: handle_batch.exe under ulimit -n 64" \
+      "$(describe_ending "$timeout" "$ending"), output" \
+      "\"$(escaped < "$log")\"; expected exit 0 and done; see $PWD/$log"
+    return 1
+  fi
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
     imported_initialisers scalar_type_names array_element_types \
@@ -1656,7 +1689,8 @@ for check in stale_interface several_inputs archive_order \
     runtime_exports unit_names export_runs_nothing module_files \
     lookalike_interface missing_record library_duplicates \
     undeclared_companions search_scope outputs_outside_library \
-    unit_versions failed_elaboration lost_ctoridx_type; do
+    unit_versions failed_elaboration lost_ctoridx_type \
+    handles_sent_through_promises; do
   if "check_$check"; then
     echo "PASS $check"
   else
