@@ -1143,6 +1143,14 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
             value_kind_immutable_record env ~loc ~visited ~depth
               ~num_nodes_visited ~params ~args labels (make_rep shape)
   in
+  let mixed_block shape =
+    let types = List.map (fun label -> Some label.Types.ld_type) labels in
+    let num_nodes_visited, fields =
+      value_kind_mixed_block env ~loc ~visited ~depth ~num_nodes_visited
+        ~shape types
+    in
+    of_shape num_nodes_visited fields
+  in
   match rep with
   | Record_undetermined ->
       recompute ~operator:Types.field_kind_operator (function
@@ -1175,51 +1183,32 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
     Misc.fatal_error
       "Typeopt.value_kind_record: unexpected variable representation"
   | Record_inlined (_, _, Variant_with_null) -> assert false
-  | Record_inlined (_, _, (Variant_boxed _ | Variant_extensible))
-  | Record_boxed | Record_float | Record_ufloat | Record_mixed _ -> begin
+  | Record_mixed shape | Record_inlined (_, Constructor_mixed shape, _) ->
+      mixed_block shape
+  | Record_inlined (_, Constructor_immediate_all_void, _) -> assert false
+  | Record_inlined (_, Constructor_uniform_value, _)
+  | Record_boxed | Record_float | Record_ufloat -> begin
       let num_nodes_visited, fields =
-        match rep with
-        | Record_unboxed | Record_dummy _ | Record_undetermined
-        | Record_variable _
-        | Record_inlined (_, (Constructor_undetermined
-                             | Constructor_variable _
-                             | Constructor_immediate_all_void), _) ->
-            (* The outer match guards against this *)
-            assert false
-        | Record_inlined (_, Constructor_uniform_value, _)
-        | Record_boxed | Record_float | Record_ufloat ->
-            let num_nodes_visited, fields =
-              List.fold_left_map
-                (fun num_nodes_visited (label:Types.label_declaration) ->
-                  let num_nodes_visited = num_nodes_visited + 1 in
-                  let num_nodes_visited, field =
-                    (* We're using the `Pboxedfloatval` value kind for unboxed
-                      floats inside of records. This is kind of a lie, but
-                       that was already happening here due to the float record
-                      optimization. *)
-                    match rep with
-                    | Record_float | Record_ufloat ->
-                      num_nodes_visited,
-                      non_nullable (Pboxedfloatval Boxed_float64)
-                    | Record_inlined _ | Record_boxed ->
-                        value_kind env ~loc ~visited ~depth ~num_nodes_visited
-                          label.ld_type
-                    | Record_mixed _ | Record_unboxed | Record_dummy _
-                    | Record_undetermined | Record_variable _ ->
-                        (* The outer match guards against this *)
-                        assert false
-                  in
-                  num_nodes_visited, field)
-                num_nodes_visited labels
-            in
-            num_nodes_visited, Constructor_shape_uniform fields
-        | Record_inlined (_, Constructor_mixed shape, _)
-        | Record_mixed shape ->
-          let types = List.map (fun label -> label.Types.ld_type) labels in
-          value_kind_mixed_block env ~loc ~visited ~depth ~num_nodes_visited
-            ~shape (List.map (fun t -> Some t) types)
+        List.fold_left_map
+          (fun num_nodes_visited (label : Types.label_declaration) ->
+            let num_nodes_visited = num_nodes_visited + 1 in
+            match rep with
+            | Record_float | Record_ufloat ->
+                (* We're using the `Pboxedfloatval` value kind for unboxed
+                   floats inside of records. This is kind of a lie, but
+                   that was already happening here due to the float record
+                   optimization. *)
+                num_nodes_visited, non_nullable (Pboxedfloatval Boxed_float64)
+            | Record_inlined _ | Record_boxed ->
+                value_kind env ~loc ~visited ~depth ~num_nodes_visited
+                  label.ld_type
+            | Record_mixed _ | Record_unboxed | Record_dummy _
+            | Record_undetermined | Record_variable _ ->
+                (* The outer match guards against this *)
+                assert false)
+          num_nodes_visited labels
       in
-      of_shape num_nodes_visited fields
+      of_shape num_nodes_visited (Constructor_shape_uniform fields)
     end
 
 and value_kind_tuple env ~loc ~visited ~depth ~num_nodes_visited elements =
