@@ -1129,6 +1129,29 @@ let rec mixed_block_element_of_const_sort (sort : Jkind_types.Sort.Const.t) =
   | Univar _ -> Misc.fatal_error "mixed_block_element_of_const_sort: Univar"
   | Genvar _ -> Misc.fatal_error "mixed_block_element_of_const_sort: Genvar"
 
+let rec mixed_block_element_of_const_layout
+    (layout : Jkind_types.Layout.Const.t) =
+  match layout with
+  | Any _ | Genvar _ -> None
+  | Base (base, sa) -> Some (mixed_block_element_of_base base sa)
+  | Box (_, sa) -> Some (Scannable sa)
+  | Product layouts ->
+    Misc.Stdlib.List.some_if_all_elements_are_some
+      (List.map mixed_block_element_of_const_layout layouts)
+    |> Option.map (fun elts -> Product (Array.of_list elts))
+  | Addressable layout ->
+    Option.map
+      (fun elt -> Addressable elt)
+      (mixed_block_element_of_const_layout layout)
+  | Univar _ -> Misc.fatal_error "mixed_block_element_of_const_layout: Univar"
+
+let rec is_scannable_element = function
+  | Scannable _ -> true
+  | Addressable elt -> is_scannable_element elt
+  | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Vec128 | Vec256
+  | Vec512 | Mask | Word | Untagged_immediate | Void | Product _ ->
+    false
+
 let field_kind_operator ld : Jkind_types.Kind_operator.t =
   match ld.ld_inherit with
   | Not_inherited -> Addressable

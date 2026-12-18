@@ -201,7 +201,7 @@ type ('a, 'b) singleton_or_product =
   | Singleton of 'a
   | Product of 'b
 
-let singleton_or_product_of_layout (layout : Lambda.layout) :
+let rec singleton_or_product_of_layout (layout : Lambda.layout) :
     (Singleton_mixed_block_element.t, _) singleton_or_product =
   let vec128 = Lambda.Punboxed_vector Unboxed_vec128 in
   match layout with
@@ -225,6 +225,7 @@ let singleton_or_product_of_layout (layout : Lambda.layout) :
     if Lambda.split_vectors then Singleton Bits64 else Singleton Mask
   | Pvoid -> Product []
   | Punboxed_product sub_layouts -> Product sub_layouts
+  | Paddressable layout -> singleton_or_product_of_layout layout
   | Psplicevar _ ->
     Misc.fatal_error "singleton_or_product_of_layout: Psplicevar"
   | Ptop | Pbottom ->

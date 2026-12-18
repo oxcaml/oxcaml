@@ -552,6 +552,7 @@ and layout =
   | Punboxed_mask
   | Pvoid
   | Punboxed_product of layout list
+  | Paddressable of layout
   | Pbottom
   | Psplicevar of Layout_ident.t
 
@@ -772,10 +773,13 @@ and equal_mixed_block_field ~equal_value_kind l1 l2 =
   | Pvoid, Pvoid -> true
   | Punboxed_product ls1, Punboxed_product ls2 ->
     List.equal (equal_mixed_block_field ~equal_value_kind) ls1 ls2
+  | Paddressable l1, Paddressable l2 ->
+    (* Correctness relies on non-redundancy invariant *)
+    equal_mixed_block_field ~equal_value_kind l1 l2
   | Psplicevar id1, Psplicevar id2 -> Layout_ident.equal id1 id2
   | (Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
      | Punboxed_vector _ | Punboxed_mask | Pvoid | Punboxed_product _
-     | Pbottom | Psplicevar _), _ -> false
+     | Paddressable _ | Pbottom | Psplicevar _), _ -> false
 
 and equal_mixed_block_shape shape1 shape2 =
   List.equal (equal_mixed_block_field ~equal_value_kind) shape1 shape2
@@ -872,11 +876,13 @@ and join_mixed_block_field l1 l2 =
   | Punboxed_product ls1, Punboxed_product ls2 ->
       Option.map (fun ls -> Punboxed_product ls)
         (join_mixed_block_shape ls1 ls2)
+  | Paddressable l1, Paddressable l2 ->
+      Option.map (fun l -> Paddressable l) (join_mixed_block_field l1 l2)
   | ( ( Ptop | Punboxed_float _ | Punboxed_or_untagged_integer _
       | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom | Psplicevar _ ),
       _ ) ->
       if equal_mixed_block_field ~equal_value_kind l1 l2 then Some l1 else None
-  | (Pvalue _ | Punboxed_product _), _ -> None
+  | (Pvalue _ | Punboxed_product _ | Paddressable _), _ -> None
 
 and join_non_consts non_consts1 non_consts2 =
   let sorted = List.sort (fun (tag1, _) (tag2, _) -> Int.compare tag1 tag2) in
@@ -910,6 +916,7 @@ let rec is_value_or_void_layout : layout -> bool = function
   | Pvalue _ -> true
   | Pvoid -> true
   | Punboxed_product elts -> List.for_all is_value_or_void_layout elts
+  | Paddressable layout -> is_value_or_void_layout layout
   | Psplicevar var -> fatal_error_unevaluated_splice_var var
   | Punboxed_float _ | Punboxed_or_untagged_integer _ | Punboxed_vector _
   | Punboxed_mask ->
@@ -931,7 +938,9 @@ let is_uniform_block_shape (shape : block_shape) : bool =
 
 let singleton_product_shape_for_bytecode (shape : layout list) =
   match shape with
-  | [ Punboxed_product elements ] -> Some elements
+  | [ (Punboxed_product elements | Paddressable (Punboxed_product elements)) ]
+    ->
+    Some elements
   | _ -> None
 
 let equal_layout x y =
@@ -950,6 +959,7 @@ let rec join_layout x y =
   | Punboxed_product layouts1, Punboxed_product layouts2
     when List.length layouts1 = List.length layouts2 ->
       Punboxed_product (List.map2 join_layout layouts1 layouts2)
+  | Paddressable l1, Paddressable l2 -> Paddressable (join_layout l1 l2)
   | Punboxed_float f1, Punboxed_float f2
     when Primitive.equal_unboxed_float f1 f2 ->
       x
@@ -962,9 +972,31 @@ let rec join_layout x y =
   | Punboxed_mask, Punboxed_mask -> x
   | Psplicevar id1, Psplicevar id2 when Layout_ident.equal id1 id2 -> x
   | ( ( Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _ | Pvoid
-      | Punboxed_vector _ | Punboxed_mask | Punboxed_product _ | Psplicevar _ ),
+      | Punboxed_vector _ | Punboxed_mask | Punboxed_product _ | Paddressable _
+      | Psplicevar _ ),
       _ ) ->
       Misc.fatal_error "Lambda.join_layout: layouts of different sorts"
+
+let rec is_addressable = function
+  | Pvalue _ | Punboxed_mask | Punboxed_vector _ | Pbottom -> true
+  | Punboxed_or_untagged_integer i -> (
+    match i with
+    | Unboxed_int64 | Unboxed_nativeint -> true
+    | Unboxed_int32 | Untagged_int16 | Untagged_int8 | Untagged_int -> false)
+  | Punboxed_float (Unboxed_float64 | Unboxed_float32) -> false
+  | Pvoid | Ptop | Psplicevar _ -> false
+  | Punboxed_product layouts -> List.for_all is_addressable layouts
+  | Paddressable _ -> true
+
+let addressable layout =
+  if is_addressable layout then layout else Paddressable layout
+
+let unboxed_tuple_component_layout layout = addressable layout
+
+let record_field_layout (inherit_ : inherit_flag) layout =
+  match inherit_ with
+  | Not_inherited -> addressable layout
+  | Inherited -> layout
 
 let rec equal_ignorable_product_element_kind k1 k2 =
   match k1, k2 with
@@ -2029,6 +2061,7 @@ let sort_vars_of_list f xs =
 let rec sort_vars_of_layout = function
   | Psplicevar var -> Layout_ident.Set.singleton var
   | Punboxed_product layouts -> sort_vars_of_list sort_vars_of_layout layouts
+  | Paddressable l -> sort_vars_of_layout l
   | Pvalue value_kind -> sort_vars_of_value_kind value_kind
   | Ptop | Punboxed_float _ | Punboxed_or_untagged_integer _
   | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom ->
@@ -2311,10 +2344,7 @@ let rec transl_mixed_product_element (element : Types.mixed_block_element)
   | Untagged_immediate -> Punboxed_or_untagged_integer Untagged_int
   | Void -> Pvoid
   | Product shape -> Punboxed_product (transl_mixed_product_shape shape)
-  | Addressable elt ->
-    (* CR box: Addressability should be preserved here once it affects boxed
-       representations *)
-    transl_mixed_product_element elt
+  | Addressable elt -> addressable (transl_mixed_product_element elt)
 
 and transl_mixed_product_shape shape =
   Array.to_list (Array.map transl_mixed_product_element shape)
@@ -2323,6 +2353,7 @@ let mixed_block_shape_has_splices shape =
   let rec has_splices : layout -> bool = function
     | Psplicevar _ -> true
     | Punboxed_product layouts -> List.exists has_splices layouts
+    | Paddressable layout -> has_splices layout
     | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
     | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom -> false
   in
@@ -2338,7 +2369,7 @@ let rec transl_layout (layout : Jkind_types.Layout.Const.t) : layout =
   match layout with
   | Genvar (var, _axes) -> Psplicevar (Layout_ident.of_sort_var var)
   | Product layouts -> Punboxed_product (List.map transl_layout layouts)
-  | Addressable layout -> transl_layout layout
+  | Addressable layout -> addressable (transl_layout layout)
   | Base (base, axes) ->
       Types.mixed_block_element_of_base base axes
       |> transl_mixed_product_element
@@ -2989,6 +3020,8 @@ let project_from_mixed_block_shape shape ~path =
                for (nested) shape of %d elements"
               field (List.length shape);
           project_from_mixed_block_field_by_path (List.nth shape field) path
+        | Paddressable layout ->
+          project_from_mixed_block_field_by_path layout (field :: path)
         | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
         | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom | Psplicevar _ ->
           Misc.fatal_error "project_from_mixed_block_field: path too long \
@@ -3435,9 +3468,7 @@ let rec layout_of_const_sort (c : Jkind.Sort.Const.t) : layout =
   | Base Void -> layout_void
   | Product sorts ->
     layout_unboxed_product (List.map layout_of_const_sort sorts)
-  | Addressable sort ->
-    (* Addressability does not affect the non-boxed representation *)
-    layout_of_const_sort sort
+  | Addressable sort -> addressable (layout_of_const_sort sort)
   | Univar _ ->
     Misc.fatal_error "layout_of_const_sort: unexpected univar"
   | Genvar var -> Psplicevar (Layout_ident.of_sort_var var)
@@ -3551,6 +3582,7 @@ let rec layout_for_idx_set ext (layout : layout) : layout =
   | Punboxed_product layouts ->
     (* Propagate known externality to components *)
     Punboxed_product (List.map (layout_for_idx_set ext) layouts)
+  | Paddressable layout -> addressable (layout_for_idx_set ext layout)
   | Pvalue ({ raw_kind = Pgenval; _ } as value_kind) ->
     let raw_kind =
       value_kind_of_pointerness (pointerness_of_scannable_with_externality ext)
@@ -3564,6 +3596,7 @@ let rec layout_leaves (layout : layout) : layout list =
   match layout with
   | Pvoid -> []
   | Punboxed_product layouts -> List.concat_map layout_leaves layouts
+  | Paddressable layout -> layout_leaves layout
   | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
   | Punboxed_vector _ | Punboxed_mask | Pbottom | Psplicevar _ ->
     [layout]
@@ -3574,7 +3607,8 @@ let will_be_reordered (layout : layout) =
     List.fold_left
       (fun acc (leaf : layout) ->
         match leaf with
-        | Pvoid | Punboxed_product _ | Ptop | Pbottom -> assert false
+        | Pvoid | Punboxed_product _ | Paddressable _ | Ptop | Pbottom ->
+          assert false
         | Psplicevar _ ->
           (* CR layout poly: Treat variables as potentially both, that causes
              this function to be maximally pessimistic. *)
@@ -3841,13 +3875,30 @@ let primitive_result_layout (p : primitive) =
   | Pget_ext_ptr (layout, _) -> layout
   | Pset_ext_ptr _ -> layout_unit
   | Pset_pinned_ptr _ -> layout_unit
-  | Pbox (_layout, _) ->
-    (* CR box: Once we box some things as tagged immediates, we should compute
-       a more precise layout here. For instance, a [bits8 box] could get
-       [layout_int]. If we add mutability tracking (depending on when
-       specialization happens), we could compute more precise layouts too,
-       like that of a tuple. *)
-    layout_block
+  | Pbox (layout, _) -> (
+    match layout with
+    | Pvoid -> layout_unit
+    | Punboxed_or_untagged_integer
+        (Untagged_int | Untagged_int8 | Untagged_int16) ->
+      layout_int
+    | Punboxed_float Unboxed_float64 -> layout_boxed_float Boxed_float64
+    | Punboxed_vector Unboxed_vec128 -> layout_boxed_vector Boxed_vec128
+    | Punboxed_vector Unboxed_vec256 -> layout_boxed_vector Boxed_vec256
+    | Punboxed_vector Unboxed_vec512 -> layout_boxed_vector Boxed_vec512
+    (* CR box: If we add mutability tracking (depending on when specialization
+       happens), we could compute more precise layouts for blocks, like that
+       of a tuple. *)
+    | Pvalue _
+    | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
+    | Punboxed_mask | Punboxed_product _ | Paddressable _ ->
+      layout_block
+    (* Unknown how we will box: either an immediate or a block, depending on
+       the target platform. *)
+    | Punboxed_or_untagged_integer Unboxed_int32
+    | Punboxed_float Unboxed_float32 ->
+      non_null_value Pgenval
+    | Ptop | Pbottom -> Misc.fatal_error "cannot box top/bottom layout"
+    | Psplicevar id -> fatal_error_unevaluated_splice_var id)
   | Punbox layout -> layout
 
 let array_ref_kind mode = function

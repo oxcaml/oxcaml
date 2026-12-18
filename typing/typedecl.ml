@@ -1914,7 +1914,7 @@ let update_label_sorts env lbls =
     let sort = Jkind.sort_option_of_jkind env jkind in
     let ld_sort =
       (* CR-soon rtjoa: Declaration checking (this function, and
-          [Element_repr.classify ~default_to_scannable:true]) defaults unfilled
+          [mixed_block_element_of_jkind]) defaults unfilled
           sort variables to scannable, but shouldn't need to.
 
         In [transl_type_decl], sort variables are already defaulted with
@@ -1987,173 +1987,69 @@ let assert_mixed_product_support =
 let assert_any_args_support loc =
   Language_extension.assert_enabled ~loc Layouts Language_extension.Stable
 
-(* [Element_repr] is used to classify whether something is a "mixed product"
-   (a mixed record or mixed variant constructor), meaning that some of the
-   fields are unboxed in a way that isnt encoded in the usual short numeric tag.
-   "Element" refers to a constructor argument or record field.
-*)
-module Element_repr = struct
-  type unboxed_element =
-    | Float64
-    | Float32
-    | Bits8
-    | Bits16
-    | Bits32
-    | Bits64
-    | Vec128
-    | Vec256
-    | Vec512
-    | Mask
-    | Word
-    | Untagged_immediate
-    | Product of t array
+(* If [default_to_scannable] is true, unfilled sort variables are defaulted;
+   otherwise the element is classified as [None]. See the CR in
+   [update_label_sorts]. *)
+let classify_element env jkind ~default_to_scannable =
+  let layout =
+    if default_to_scannable
+    then Jkind.get_layout_defaulting_to_scannable env jkind
+    else Jkind.get_layout env jkind
+  in
+  Option.bind layout Types.mixed_block_element_of_const_layout
 
-  and t =
-    | Unboxed_element of unboxed_element
-    | Float_element
-    | Value_element of Jkind_types.Scannable_axes.t
-    | Void
-    | Addressable of t
-    (* This type technically permits [Float_element] to appear in an unboxed
-       product, but we never generate that and make no attempt to apply the
-       float record optimization to records of unboxed products of floats. Kinds
-       don't give us enough information to do this reliably, and you could just
-       use unboxed floats instead. *)
+let mixed_block_element_of_jkind env jkind =
+  classify_element env jkind ~default_to_scannable:true
 
-  let to_shape_element t : mixed_block_element =
-    let rec of_t : t -> mixed_block_element = function
-    | Unboxed_element unboxed -> of_unboxed_element unboxed
-    | Float_element ->
-      (* A (boxed) [float] is separable and not null *)
-      Scannable Jkind_types.Scannable_axes.value_axes
-    | Value_element sa -> Scannable sa
-    | Void -> Void
-    | Addressable t -> Addressable (of_t t)
-    and of_unboxed_element : unboxed_element -> mixed_block_element = function
-      | Float64 -> Float64
-      | Float32 -> Float32
-      | Bits8 -> Bits8
-      | Bits16 -> Bits16
-      | Bits32 -> Bits32
-      | Bits64 -> Bits64
-      | Vec128 -> Vec128
-      | Vec256 -> Vec256
-      | Vec512 -> Vec512
-      | Mask -> Mask
-      | Word -> Word
-      | Untagged_immediate -> Untagged_immediate
-      | Product l -> Product (Array.map of_t l)
-    in
-    of_t t
+let mixed_product_shape_known elts =
+  if List.for_all Types.is_scannable_element elts
+  then `Not_mixed
+  else `Mixed (Array.of_list elts)
 
-  let classify_base (base : Jkind_types.Sort.base) sa =
-    match base with
-    | Scannable -> Value_element sa
-    | Float64 -> Unboxed_element Float64
-    | Float32 -> Unboxed_element Float32
-    | Word -> Unboxed_element Word
-    | Bits8 -> Unboxed_element Bits8
-    | Bits16 -> Unboxed_element Bits16
-    | Bits32 -> Unboxed_element Bits32
-    | Bits64 -> Unboxed_element Bits64
-    | Untagged_immediate -> Unboxed_element Untagged_immediate
-    | Vec128 -> Unboxed_element Vec128
-    | Vec256 -> Unboxed_element Vec256
-    | Vec512 -> Unboxed_element Vec512
-    | Mask -> Unboxed_element Mask
-    | Void -> Void
+let check_mixed_product_shape loc shape kind =
+  match shape with
+  | `Not_mixed -> ()
+  | `Mixed shape ->
+    (* All-value/void shapes will compile to uniform blocks, so the
+       scannable prefix length limit doesn't apply. *)
+    let mpb = Mixed_product_bytes.count_types_shape shape in
+    if not (Mixed_product_bytes.all_value mpb)
+    then
+      assert_mixed_product_support loc kind
+        ~value_prefix_len:(Mixed_product_bytes.value_prefix_len mpb)
 
-  (* If [default_to_scannable] is true, unfilled sort variables are defaulted;
-     otherwise the element is classified as [None]. See the CR in
-     [update_label_sorts]. *)
-  let classify env ty jkind ~default_to_scannable =
-    if is_float env ty
-    then Some Float_element
-    else
-      let layout =
-        if default_to_scannable
-        then Jkind.get_layout_defaulting_to_scannable env jkind
-        else Jkind.get_layout env jkind
-      in
-      let rec layout_to_t : Jkind_types.Layout.Const.t -> t option = function
-      | Any _ -> None
-      | Base (base, sa) -> Some (classify_base base sa)
-      | Box (_, sa) -> Some (Value_element sa)
-      | Product l ->
-        Misc.Stdlib.List.some_if_all_elements_are_some
-          (List.map layout_to_t l)
-        |> Option.map (fun ts -> Unboxed_element (Product (Array.of_list ts)))
-      | Addressable layout ->
-        Option.map (fun t -> Addressable t) (layout_to_t layout)
-      | Univar _ -> Misc.fatal_error "sort_to_t: unexpected univar"
-      | Genvar _ -> None
-      in
-      Option.bind layout layout_to_t
+type unrepresentable_element =
+  Unrepresentable_element of int
 
-  let mixed_product_shape_known ts =
-    let mixed =
-      let rec is_mixed_element : t -> bool = function
-        | Unboxed_element _ | Void -> true
-        | Value_element _ | Float_element -> false
-        | Addressable t -> is_mixed_element t
-      in
-      List.exists is_mixed_element ts
-    in
-    if not mixed then `Not_mixed else
-      let shape = List.map to_shape_element ts |> Array.of_list in
-      `Mixed shape
-
-  let check_mixed_product_shape loc shape kind =
-    match shape with
-    | `Not_mixed -> ()
-    | `Mixed shape ->
-      (* All-value/void shapes will compile to uniform blocks, so the
-         scannable prefix length limit doesn't apply. *)
-      let mpb = Mixed_product_bytes.count_types_shape shape in
-      if not (Mixed_product_bytes.all_value mpb)
-      then
-        assert_mixed_product_support loc kind
-          ~value_prefix_len:(Mixed_product_bytes.value_prefix_len mpb)
-
-  type unrepresentable_element =
-    Unrepresentable_element of int
-
-  let mixed_product_shape loc ts kind =
-    let ts =
-      Misc.Stdlib.List.mapi_result
-        (fun i t ->
-           match t with
-           | Some t -> Ok t
-           | None -> Error (Unrepresentable_element i))
-        ts
-    in
-    Result.map (fun ts ->
-      let shape = mixed_product_shape_known ts in
-      check_mixed_product_shape loc shape kind;
-      shape) ts
-end
+let mixed_product_shape loc elts kind =
+  let elts =
+    Misc.Stdlib.List.mapi_result
+      (fun i elt ->
+         match elt with
+         | Some elt -> Ok elt
+         | None -> Error (Unrepresentable_element i))
+      elts
+  in
+  Result.map (fun elts ->
+    let shape = mixed_product_shape_known elts in
+    check_mixed_product_shape loc shape kind;
+    shape) elts
 
 let compute_block_shape env types =
   let ts =
     Misc.Stdlib.List.map_option
       (fun ty ->
         let jkind = Ctype.type_jkind env ty in
-        Element_repr.classify env ty jkind ~default_to_scannable:false)
+        classify_element env jkind ~default_to_scannable:false)
       types
   in
   match ts with
   | None -> `Undetermined
-  | Some ts -> Element_repr.mixed_product_shape_known ts
+  | Some ts -> mixed_product_shape_known ts
 
 type unrepresentable_constructor =
   | Unrepresentable_argument of int
   | Unrepresentable_argument_field of string
-
-let mixed_block_element env ty jkind =
-  let unboxed_element =
-    Element_repr.classify env ty jkind ~default_to_scannable:true
-  in
-  Option.map Element_repr.to_shape_element unboxed_element
 
 (* Everything computed about a record label that is needed to choose the
    record's representation and jkind. Produced by [compute_repr_summary]. *)
@@ -2161,20 +2057,14 @@ type label_repr =
   { jkind : jkind_l;
     lbl : Types.label_declaration;
     (* With its [ld_sort] updated by [update_label_sorts]. *)
-    repr : Element_repr.t option;
+    repr : mixed_block_element option;
     (* [None] if the label's layout is not representable, e.g. [any]. *)
   }
 
 (* Atomic fields must have layout value. *)
 let check_atomic_fields reprs lbls =
-  let is_value (repr : Element_repr.t option) =
-    let rec of_repr : Element_repr.t -> bool = function
-      | Value_element _ | Float_element -> true
-      | Addressable repr -> of_repr repr
-      | Unboxed_element _ | Void -> false
-    in
-    match repr with
-    | Some repr -> of_repr repr
+  let is_value = function
+    | Some elt -> Types.is_scannable_element elt
     | None -> false
   in
   List.iter2
@@ -2187,28 +2077,17 @@ let update_constructor_representation
     env (cd_args : Types.constructor_arguments) arg_jkinds ~loc
     ~is_extension_constructor
   =
+  let arg_reprs = List.map (mixed_block_element_of_jkind env) arg_jkinds in
   let flat_suffix =
     match cd_args with
-    | Cstr_tuple arg_types_and_modes ->
-        let arg_reprs =
-          List.map2 (fun {Types.ca_type=arg_type; _} arg_jkind ->
-            Element_repr.classify env arg_type arg_jkind
-              ~default_to_scannable:true)
-            arg_types_and_modes arg_jkinds
-        in
-        Element_repr.mixed_product_shape loc arg_reprs Cstr_tuple
-        |> Result.map_error (fun (Element_repr.Unrepresentable_element i) ->
+    | Cstr_tuple _ ->
+        mixed_product_shape loc arg_reprs Cstr_tuple
+        |> Result.map_error (fun (Unrepresentable_element i) ->
              Unrepresentable_argument i)
     | Cstr_record fields ->
-        let arg_reprs =
-          List.map2 (fun ld arg_jkind ->
-            Element_repr.classify env ld.Types.ld_type arg_jkind
-              ~default_to_scannable:true)
-            fields arg_jkinds
-        in
         check_atomic_fields arg_reprs fields;
-        Element_repr.mixed_product_shape loc arg_reprs Cstr_record
-        |> Result.map_error (fun (Element_repr.Unrepresentable_element i) ->
+        mixed_product_shape loc arg_reprs Cstr_record
+        |> Result.map_error (fun (Unrepresentable_element i) ->
              let bad_field = List.nth fields i in
              Unrepresentable_argument_field (Ident.name bad_field.ld_id))
   in
@@ -2249,7 +2128,7 @@ let compute_record_repr
   check_atomic_fields reprs (List.map (fun { lbl; _ } -> lbl) lbl_reprs);
   let mixed_record () =
     let shape =
-      Element_repr.mixed_product_shape loc reprs Record
+      mixed_product_shape loc reprs Record
     in
     let shape =
       match shape with
@@ -2323,9 +2202,7 @@ let compute_repr_summary env lbls =
   let reprs =
     List.map
       (fun ((lbl : Types.label_declaration), jkind) ->
-        let repr =
-          Element_repr.classify env lbl.ld_type jkind ~default_to_scannable:true
-        in
+        let repr = mixed_block_element_of_jkind env jkind in
         { lbl; jkind; repr })
       (update_label_sorts env lbls)
   in
@@ -2344,27 +2221,27 @@ let compute_repr_summary env lbls =
     (fun { lbl; repr } ->
         match repr with
         | None -> add_any lbl.Types.ld_id
-        | Some repr -> begin
-          let rec summarize (repr : Element_repr.t) =
-            match repr with
-            | Float_element ->
-                repr_summary.floats <- true;
-                if Types.is_atomic lbl.Types.ld_mutable
-                then repr_summary.atomic_floats <- true;
-            | Unboxed_element Float64 -> repr_summary.float64s <- true
-            | Unboxed_element ( Float32 | Bits8 | Bits16 | Bits32 | Bits64
-                              | Vec128 | Vec256 | Vec512 | Mask | Word
-                              | Untagged_immediate | Product _ ) ->
+        | Some elt -> begin
+          let rec summarize : mixed_block_element -> unit = function
+            | Float64 -> repr_summary.float64s <- true
+            | Float32 | Bits8 | Bits16 | Bits32 | Bits64
+            | Vec128 | Vec256 | Vec512 | Mask | Word
+            | Untagged_immediate | Product _ ->
                 repr_summary.non_float64_unboxed_fields <- true
-            | Value_element _ -> repr_summary.values <- true
+            | Scannable _ -> repr_summary.values <- true
             | Void ->
                 repr_summary.voids <- true
-            | Addressable repr ->
-              (* CR box: This may have to be updated once addressability affects
-                 boxed representations *)
-              summarize repr
+            | Addressable elt ->
+                summarize elt
           in
-          summarize repr
+          (* Fields of type [float] are tracked separately so that all-float
+             records can be [Record_float]. *)
+          if is_float env lbl.Types.ld_type then begin
+            repr_summary.floats <- true;
+            if Types.is_atomic lbl.Types.ld_mutable
+            then repr_summary.atomic_floats <- true
+          end
+          else summarize elt
           end)
     reprs;
   reprs, repr_summary
@@ -4355,7 +4232,9 @@ let is_upstream_compatible_non_value_unbox env ty =
   | _ ->
     false
 
-type sort_or_poly = Sort of Jkind.Sort.Const.t | Poly
+type sort_or_poly =
+  | Sort of Jkind.Sort.Const.t
+  | Poly of Jkind_types.Kind_operator.t
 
 let native_repr_of_type ~loc env kind ty sort_or_poly ~is_return =
   match kind, get_desc (Ctype.expand_head_opt env ty) with
@@ -4367,7 +4246,7 @@ let native_repr_of_type ~loc env kind ty sort_or_poly ~is_return =
     let is_non_nullable = Ctype.check_type_nullability env ty Non_null in
     let is_scannable =
       match sort_or_poly with
-      | Poly -> false
+      | Poly _ -> false
       | Sort s -> Jkind.Sort.Const.is_scannable s
     in
     if is_immediate && is_non_nullable && is_scannable
@@ -4505,8 +4384,9 @@ let sort_is_fat_pointer (sort : Jkind_types.Sort.Const.t) =
 let make_native_repr
       env core_type ty ~global_repr ~is_layout_poly ~why ~is_return =
   error_if_has_deep_native_repr_attributes core_type;
-  let sort_or_poly =
-    match get_desc (Ctype.get_unboxed_type_approximation env ty).ty with
+  let unwrapped = Ctype.get_unboxed_type_approximation env ty in
+  let layout_poly_operator =
+    match get_desc unwrapped.ty with
     (* This only captures tvars with layout [any] explicitly quantified within
        the declaration.
 
@@ -4516,9 +4396,16 @@ let make_native_repr
          transl)
     *)
     | Tvar {jkind} when is_layout_poly
-                      && Jkind.has_layout_any env jkind
-                      && get_level ty = Btype.generic_level -> Poly
-    | _ ->
+                      && get_level ty = Btype.generic_level ->
+      Jkind.any_layout_operator env
+        (* reapply the wrapping we stripped off, for its type operators. *)
+        (Jkind.Unboxed_field_transformation.apply_l unwrapped.wrapping jkind)
+    | _ -> None
+  in
+  let sort_or_poly =
+    match layout_poly_operator with
+    | Some operator -> Poly operator
+    | None ->
       let sort =
         type_sort_external ~is_layout_poly ~why env core_type.ptyp_loc ty
       in
@@ -4527,8 +4414,8 @@ let make_native_repr
   match get_native_repr_attribute
           core_type.ptyp_attributes ~global_repr,
         sort_or_poly with
-  | Native_repr_attr_absent, Poly ->
-    Repr_poly
+  | Native_repr_attr_absent, Poly operator ->
+    Repr_poly operator
   | Native_repr_attr_absent,
     Sort ((Base (Scannable | Void) | Addressable (Base Void)) as sort) ->
     Same_as_ocaml_repr sort
@@ -4562,7 +4449,7 @@ let make_native_repr
             (Warnings.Non_value_sort sort)));
     Same_as_ocaml_repr c
   | Native_repr_attr_present ((Unboxed | Untagged) as kind),
-    (Poly | Sort (Base Scannable))
+    (Poly _ | Sort (Base Scannable))
   | Native_repr_attr_present (Untagged as kind), Sort _ ->
     begin match
       native_repr_of_type
@@ -4623,7 +4510,7 @@ let make_native_repr
          (Warnings.Incompatible_with_upstream
             Warnings.Unpacked_attribute));
     Unpacked_product sort
-  | Native_repr_attr_present Unpacked, (Sort (Base _ | Addressable _) | Poly)
+  | Native_repr_attr_present Unpacked, (Sort (Base _ | Addressable _) | Poly _)
     ->
     Error.log_and_raise core_type.ptyp_loc
       (Bad_native_repr_attr Unpacked)
@@ -4636,9 +4523,9 @@ let make_native_repr
     Sort (Base Bits16 | Addressable (Base Bits16)) ->
     Unextended_bits16
   | Native_repr_attr_present Unsafe_unextended,
-    (Poly | Sort (Product _ | Addressable _ | Base (Scannable | Void | Bits32 |
-      Bits64 | Word | Untagged_immediate | Float32 | Float64 | Vec128 | Vec256 |
-      Vec512 | Mask))) ->
+    (Poly _ | Sort (Product _ | Addressable _ | Base (Scannable | Void |
+      Bits32 | Bits64 | Word | Untagged_immediate | Float32 | Float64 |
+      Vec128 | Vec256 | Vec512 | Mask))) ->
     Error.log_and_raise core_type.ptyp_loc
       (Bad_native_repr_attr Unsafe_unextended)
   | Native_repr_attr_present Unsafe_unextended, Sort (Univar _ | Genvar _) ->
@@ -4648,7 +4535,7 @@ let make_native_repr
   | Native_repr_attr_present Fat_ptr, Sort sort
     when sort_is_fat_pointer sort ->
     Raw_pointer
-  | Native_repr_attr_present Fat_ptr, (Sort _ | Poly) ->
+  | Native_repr_attr_present Fat_ptr, (Sort _ | Poly _) ->
     Error.log_and_raise core_type.ptyp_loc (Bad_native_repr_attr Fat_ptr)
 
 let prim_const_mode m =
@@ -4697,7 +4584,7 @@ let rec parse_native_repr_attributes env core_type ty rmode
         match repr_arg with
         | Same_as_ocaml_repr (Base Void | Addressable (Base Void)) ->
           Elided_void
-        | Same_as_ocaml_repr _ | Repr_poly | Unboxed_float _
+        | Same_as_ocaml_repr _ | Repr_poly _ | Unboxed_float _
         | Unboxed_vector _ | Unboxed_mask | Unboxed_or_untagged_integer _
         | Unpacked_product _ | Unextended_bits8 | Unextended_bits16
         | Raw_pointer ->

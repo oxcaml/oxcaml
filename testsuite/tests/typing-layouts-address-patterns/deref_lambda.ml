@@ -141,7 +141,7 @@ type m = { mutable mp : p; }
   (mixed =
      (function {nlocal = 0} param : #(?, int64)
        (make_unboxed_product #(?, int64) param
-         (idx_mixed_field  (product  (?,float64)) 0 1))))
+         (idx_mixed_field  (product  (?,addressable float64)) 0 1))))
   (makeblock 0 mixed))
 val mixed : m -> float# addr = <fun>
 (let
@@ -149,7 +149,7 @@ val mixed : m -> float# addr = <fun>
      (function {nlocal = 0} param[#(?, int64)] : #(?, int64)
        (make_unboxed_product #(?, int64)
          (unboxed_product_field 0 #(?, int64) param)
-         (idx_deepen product  (?,float64) 1
+         (idx_deepen product  (?,addressable float64) 1
            (unboxed_product_field 1 #(?, int64) param)))))
   (makeblock 0 deepen))
 val deepen : p addr -> float# addr = <fun>
