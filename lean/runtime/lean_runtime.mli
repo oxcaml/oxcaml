@@ -2571,8 +2571,9 @@ val lean_internal_is_stage0 : unit -> int#
     [Lean.Internal.hasLLVMBackend]. *)
 val lean_internal_has_llvm_backend : unit -> int#
 
-(** The number of domains that the machine can run in parallel:
-    [System.Platform.Internal.getHardwareConcurrency]. *)
+(** The number of processors that are online, or 0 if it is unknown:
+    [System.Platform.Internal.getHardwareConcurrency]. As in Lean, the
+    processors that the process is not allowed to run on are counted. *)
 val lean_internal_get_hardware_concurrency : unit -> int#
 
 (** Whether the runtime is built for Windows: [System.Platform.getIsWindows]. *)

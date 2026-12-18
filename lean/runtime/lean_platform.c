@@ -42,6 +42,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 /* The time in nanoseconds since the start of 1970, like C++'s
    [system_clock]. [Unix.gettimeofday] is only precise to a microsecond. */
@@ -61,6 +62,17 @@ CAMLprim int64_t lean_realtime_nanos(value v_unit)
 CAMLprim value lean_realtime_nanos_bytecode(value v_unit)
 {
   return caml_copy_int64(lean_realtime_nanos(v_unit));
+}
+
+/* The number of processors that are online, like C++'s
+   [std::thread::hardware_concurrency], or 0 if it is unknown. Unlike
+   [Domain.recommended_domain_count], it does not depend on the processors
+   that the process is allowed to run on. */
+CAMLprim value lean_online_processors(value v_unit)
+{
+  long count = sysconf(_SC_NPROCESSORS_ONLN);
+  (void)v_unit;
+  return Val_long(count > 0 ? count : 0);
 }
 
 /* The number that the runtime gave to the stack on which the calling OxCaml

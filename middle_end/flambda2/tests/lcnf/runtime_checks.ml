@@ -2322,6 +2322,57 @@ let check_net_addresses () =
       [0xfe80; 0; 0; 0; 0; 0; 0; 0xffff], "fe80::ffff";
       [0; 0; 0; 0; 0; 0xffff; 0x102; 0x304], "::ffff:1.2.3.4" ]
 
+(* [getHardwareConcurrency] is the number of processors that are online, as in
+   Lean, even when the program may only run on some of them. The check runs the
+   program again on a single processor, with the argument [concurrency]. It
+   needs [taskset] and the list of the processors on which this process may
+   run, which only Linux provides, and does nothing without them. *)
+let print_hardware_concurrency () =
+  print_int (R.tag (R.lean_internal_get_hardware_concurrency ()))
+
+let first_allowed_processor () =
+  let status = "/proc/self/status" in
+  match In_channel.with_open_text status In_channel.input_lines with
+  | exception Sys_error _ -> None
+  | lines ->
+    List.find_map
+      (fun line ->
+        try Scanf.sscanf line "Cpus_allowed_list: %d" Option.some
+        with Scanf.Scan_failure _ | End_of_file | Failure _ -> None)
+      lines
+
+let check_hardware_concurrency () =
+  let online = R.tag (R.lean_internal_get_hardware_concurrency ()) in
+  check (online > 0) "getHardwareConcurrency is %d" online;
+  match first_allowed_processor () with
+  | None -> ()
+  | Some processor -> (
+    let null = Unix.openfile "/dev/null" [O_RDWR] 0 in
+    let read, write = Unix.pipe ~cloexec:true () in
+    let args =
+      [| "taskset";
+         "-c";
+         string_of_int processor;
+         Sys.executable_name;
+         "concurrency"
+      |]
+    in
+    let pid =
+      try Some (Unix.create_process "taskset" args null write null)
+      with Unix.Unix_error _ -> None
+    in
+    Unix.close null;
+    Unix.close write;
+    let output = Unix.in_channel_of_descr read in
+    let text = In_channel.input_all output in
+    In_channel.close output;
+    match Option.map (fun pid -> snd (Unix.waitpid [] pid)) pid with
+    | Some (WEXITED 0) ->
+      check
+        (String.equal text (string_of_int online))
+        "getHardwareConcurrency is %s on one processor of %d" text online
+    | Some (WEXITED _ | WSIGNALED _ | WSTOPPED _) | None -> ())
+
 (* The error of [get] in [Lean_types] for an index out of bounds gives the index
    and the length. *)
 let check_get_errors () =
@@ -2891,6 +2942,7 @@ let check_all () =
   check_large_conversion_errors ();
   check_unchecked_out_of_bounds ();
   check_net_addresses ();
+  check_hardware_concurrency ();
   check_get_errors ();
   check_escaping_main ();
   check_at_exit_after_panic ();
@@ -2940,4 +2992,5 @@ let () =
       List.find (fun (name, _, _) -> name = access) unchecked_out_of_bounds
     in
     run ()
+  | [_; "concurrency"] -> print_hardware_concurrency ()
   | _ -> check_all ()

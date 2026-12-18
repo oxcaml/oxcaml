@@ -2096,8 +2096,12 @@ let lean_internal_is_stage0 () = of_bool false
 
 let lean_internal_has_llvm_backend () = of_bool false
 
-let lean_internal_get_hardware_concurrency () =
-  untag ((Domain.recommended_domain_count [@alert "-use_multicore"]) ())
+(* The processors that are online, as in Lean, including those that the process
+   is not allowed to run on (see [lean_platform.c]). *)
+external online_processors : unit -> int = "lean_online_processors"
+[@@noalloc]
+
+let lean_internal_get_hardware_concurrency () = untag (online_processors ())
 
 let lean_system_platform_windows () = of_bool Sys.win32
 
