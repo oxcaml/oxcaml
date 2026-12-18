@@ -585,6 +585,9 @@ let dropped_resolved = Atomic.make 0
 
 let draining = Atomic.make 0
 
+(** How many promises have not finished. *)
+let unresolved = Atomic.make 0
+
 (* The promises that may not be resolved yet, each with a weak pointer to it.
    The finaliser of a promise is run by the domain that made it, at its next
    poll, which may be a long time coming for a domain that sleeps; but once a
@@ -847,8 +850,10 @@ and unlink (source : cell) waiter =
 and notify = function
   | Then cell -> start (Start cell)
   | Wake waiter -> wake waiter
-  | Forget registration ->
-    Atomic.Loc.set [%atomic.loc registration.pending] None
+  | Forget registration -> (
+    match Atomic.Loc.exchange [%atomic.loc registration.pending] None with
+    | Some _ -> Atomic.decr unresolved
+    | None -> ())
 
 and enqueue item ~first =
   let action =
@@ -979,7 +984,8 @@ and drain_dropped () =
           finish cell (Done (Lean_share.share (Obj.repr None)));
           if resolved then Atomic.incr dropped_resolved)
         (List.rev cells));
-    Atomic.decr draining)
+    Atomic.decr draining;
+    wake_waiters ())
 
 and run_queued () =
   let item =
@@ -1503,6 +1509,7 @@ let new_promise () : 'a promise =
      which the compiler may then take for the same block, which the
      registration would keep alive. *)
   let registration = { pending = Some (Sys.opaque_identity task) } in
+  Atomic.incr unresolved;
   add_dependent task (Forget registration);
   let promise = { task } in
   Gc.finalise_last
@@ -1528,7 +1535,22 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
    included, while [IO.checkCanceled] is true. A worker that sleeps for
    something that can no longer happen is abandoned (Lean would not exit).
    [IO.Process.exit] and an internal panic do not wait, as in Lean (see
-   [Lean_nat.exit_without_waiting]). *)
+   [Lean_nat.exit_without_waiting]).
+
+   Lean also resolves a promise to [none] as soon as it is dropped, which may
+   let tasks go on, or run callbacks where it is dropped, even if no task was
+   ever started. Here a collection finds the promises that have been dropped,
+   so the end of the program goes by this rule. Work in progress is a task
+   that is queued, a worker that runs a task, a task with a domain of its own
+   that runs, a domain that sleeps inside a task and has been told to go on,
+   and a domain that resolves dropped promises ([draining]), which includes
+   the callbacks that it runs. While there is work in progress, this waits,
+   and collects after a hundredth of a second, then twice as long each time
+   up to a second, as a task that waits does: a task may only stop once a
+   promise has been dropped. Once there is none, it collects, resolves what
+   that found, and waits again for whatever that let go on. The program ends
+   when no dropped promise has been resolved, by any domain, since the count
+   was read before the first of those waits. *)
 
 let finalize () =
   let s = Atomic.get scheduler in
@@ -1536,7 +1558,8 @@ let finalize () =
     s.workers > 0
     || s.dedicated_running > 0
     || s.queued > 0
-    || not (List.is_empty (Atomic.get sleepers))
+    || (not (List.is_empty (Atomic.get sleepers)))
+    || Atomic.get unresolved > 0
   in
   let in_task =
     Option.is_some (Atomic.Loc.get [%atomic.loc (context ()).current])
@@ -1550,20 +1573,23 @@ let finalize () =
       Atomic.incr quiet_epoch;
       wake_waiters ());
     run_queued ();
-    (* Lean resolves a promise to [none] as soon as it is dropped, which may
-       let tasks go on: a collection finds those that have been, until it
-       finds no more. The count is read before the pool is seen to be quiet:
-       a domain that waits in a task, or a worker, may itself find promises
-       dropped, and let tasks go on, between that and the collection. *)
+    let quiet_now () =
+      quiet (Atomic.get scheduler)
+      && (not (sleeper_woken ()))
+      && Atomic.get draining = 0
+    in
+    let rec wait_until_quiet ~wait =
+      if not (quiet_now ())
+      then (
+        let wait = sleep_or_collect ~wait quiet_now in
+        drain_dropped ();
+        wait_until_quiet ~wait)
+    in
     let rec settle resolved =
-      sleep_until (fun () ->
-          quiet (Atomic.get scheduler) && not (sleeper_woken ()));
+      wait_until_quiet ~wait:first_wait;
       collect ();
       drain_dropped ();
-      (* A domain that the collection woke may be resolving some itself. *)
-      while Atomic.get draining > 0 do
-        Unix.sleepf 0.000_05
-      done;
+      wait_until_quiet ~wait:first_wait;
       let now_resolved = Atomic.get dropped_resolved in
       if now_resolved <> resolved then settle now_resolved
     in
