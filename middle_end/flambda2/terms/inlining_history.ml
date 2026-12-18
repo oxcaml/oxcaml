@@ -197,6 +197,9 @@ module Relative = struct
       | Loc_known { scopes; _ } -> scopes
     in
     aux ~parent ~child
+
+  let inside_inlined_apply ~dbg ~callee ~apply_relative_history =
+    inline (call ~dbg ~callee apply_relative_history)
 end
 
 let extend_absolute (compilation_unit, absolute) relative =
@@ -221,6 +224,8 @@ module Tracker = struct
   let empty compilation_unit =
     { absolute = Absolute.empty compilation_unit; relative = Relative.empty }
 
+  let create ~absolute ~relative = { absolute; relative }
+
   let inside_function absolute = { absolute; relative = Relative.empty }
 
   let absolute { absolute; _ } = absolute
@@ -239,14 +244,6 @@ module Tracker = struct
     let relative = Relative.unknown relative in
     let absolute = extend_absolute absolute relative in
     absolute, relative
-
-  let enter_inlined_apply ~dbg ~callee ~apply_relative_history t =
-    (* Discard the relative history from the tracker as it should already be
-       present on the apply node. *)
-    let relative =
-      Relative.inline (Relative.call ~dbg ~callee apply_relative_history)
-    in
-    { t with relative }
 
   let unknown_call ~dbg ~relative { absolute; _ } =
     extend_absolute absolute

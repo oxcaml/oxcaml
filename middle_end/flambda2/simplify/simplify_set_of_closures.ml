@@ -36,8 +36,8 @@ let dacc_inside_function context ~outer_dacc ~params ~my_closure ~my_alloc_mode
     DE.add_parameters_with_unknown_types ~extra:false ~alloc_modes
       (DA.denv dacc) params
     |> DE.set_inlining_arguments inlining_arguments
-    |> DE.set_inlining_history_tracker
-         (Inlining_history.Tracker.inside_function absolute_history)
+    |> DE.set_absolute_inlining_history absolute_history
+    (* NB: the relative history has been cleared by [enter_set_of_closures] *)
   in
   let denv =
     if Code_metadata.stub code_metadata
