@@ -27,8 +27,8 @@
 -/
 
 /-! An array with more elements than can be allocated ends the program with
-status 1, after printing the message in Outofmemory.stderr.expected on
-standard error. The requested capacity is not treated as a smaller one. -/
+status 1, after printing `INTERNAL PANIC: out of memory` on standard error.
+The requested capacity is not treated as a smaller one. -/
 
 def main : IO Unit := do
   IO.println "before"

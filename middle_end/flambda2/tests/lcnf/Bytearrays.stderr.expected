@@ -1,8 +1,0 @@
-Error: index out of bounds
-Error: index out of bounds
-PANIC at ByteArray.toUInt64LE! Init.Data.ByteArray.Extra:21:2: assertion violation: bs.size == 8
-
-PANIC at ByteArray.toUInt64BE! Init.Data.ByteArray.Extra:37:2: assertion violation: bs.size == 8
-
-Error: index out of bounds
-Error: index out of bounds

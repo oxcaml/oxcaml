@@ -130,9 +130,11 @@ test_modules() {
 
 # normalise_stderr TEST FILE
 # Prints FILE, the standard error of the program of test TEST, in the form
-# used for comparison. The backtraces printed by the Lean and OxCaml
-# runtimes are removed (the "backtrace:" lines and the frames of either).
-# The rule for TEST in stderr.normalise, if there is one, is then applied.
+# used for comparison. The frames of a backtrace differ between the Lean
+# and OxCaml runtimes, so each run of consecutive frames of either is
+# replaced by the single line "(frames)". Whether a backtrace is printed
+# is therefore still compared. The rule for TEST in stderr.normalise, if
+# there is one, is then applied to the other lines.
 normalise_stderr() {
   local here rule
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || return 1
@@ -140,10 +142,13 @@ normalise_stderr() {
     '$1 == name { $1 = ""; sub(/^ */, ""); print; exit }' \
     "$here/stderr.normalise") || return 1
   perl -n -e '
-    next if /^backtrace:$/
-      || /^(?:Called from|Raised at|Re-raised at) /
-      || /^Raised by primitive operation at /
-      || /\(.*\) \[0x[0-9a-f]+\]$/;
+    if (/^(?:Called from|Raised at|Re-raised at) /
+        || /^Raised by primitive operation at /
+        || /\(.*\) \[0x[0-9a-f]+\]$/) {
+      print "(frames)\n" unless $frames++;
+      next;
+    }
+    $frames = 0;
     '"$rule"';
     print;' "$2"
 }

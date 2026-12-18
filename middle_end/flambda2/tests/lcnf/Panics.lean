@@ -61,5 +61,6 @@ def main : IO Unit := do
   report "panic" do IO.println (← fail "a panic")
   report "trace" do IO.println (← traced "tracing")
   IO.println ((← captured (pure ())).length)
-  -- On the real standard error, which is not compared.
+  -- On the real standard error, which run.sh compares with that of Lean. The
+  -- frames of the two backtraces are compared as a single line.
   IO.println (← lookup #[1, 2, 3] 8)

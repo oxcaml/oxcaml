@@ -27,7 +27,8 @@
 # DEALINGS IN THE SOFTWARE.
 
 # Compiles each Lean test module with OxCaml and compares its results with
-# those that Lean computes.
+# those of the program that Lean's native backend builds from the same
+# module (lean -c, then leanc).
 #
 # Each test is a Lean module that defines either [results : List String],
 # whose elements are printed, or [main], whose standard output and exit
@@ -36,13 +37,16 @@
 # receives the arguments listed in NAME.args, one per line, if that file
 # exists. It runs in WORK_DIR, so it may use relative paths there.
 #
-# The standard error of a test must match that of Lean, or the contents of
-# NAME.stderr.expected if that file exists. (Such a file is for a test whose
-# standard error differs between interpreted and compiled Lean.) Both are
-# normalised by normalise_stderr, in common.sh, before the comparison.
+# The standard error of a test must match that of Lean. Both are normalised
+# by normalise_stderr, in common.sh, before the comparison.
+#
+# A test of a difference from Lean that LEAN-SEMANTIC-DIFFERENCES.md
+# describes has a file NAME.stdout.expected or NAME.stderr.expected. The
+# output of the OxCaml program on that stream is compared with the contents
+# of the file, and not with the output of Lean.
 #
 # A test fails if its program times out, is killed by a signal or cannot be
-# started, whether under Lean or under OxCaml. A test may import other
+# started, whether built by Lean or by OxCaml. A test may import other
 # modules of this directory.
 #
 # Usage: run.sh WORK_DIR [TEST...]
@@ -53,6 +57,9 @@
 #              and lean_runtime libraries and the exporter (default: ocamlopt
 #              -I +unix -I +lean_runtime, for an installed compiler)
 #   LEAN       the Lean executable (default: lean)
+#   LEANC      the command of Lean's toolchain that compiles and links the C
+#              code that Lean generates (default: bin/leanc below the
+#              directory that LEAN --print-prefix names)
 #   LEAN_TEST_LIBS  libraries to link, placed before the object files of the
 #              test (default: none; the driver adds the libraries that Lean
 #              code needs)
@@ -60,7 +67,8 @@
 #              (default: 300)
 #
 # The code compiled from Lean's libraries is kept in WORK_DIR/_lean between
-# runs. Use a new WORK_DIR after changing the compiler or the exporter.
+# runs. Use a new WORK_DIR after changing the compiler or the exporter. The
+# files of Lean's native backend are kept in WORK_DIR/native.
 
 set -eu -o pipefail
 
@@ -74,6 +82,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/common.sh"
 ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
 lean=${LEAN:-lean}
+leanc=${LEANC:-$("$lean" --print-prefix)/bin/leanc}
 libs=${LEAN_TEST_LIBS:-}
 timeout=${LEAN_TEST_TIMEOUT:-300}
 positive_integer LEAN_TEST_TIMEOUT "$timeout" || exit 2
@@ -84,7 +93,7 @@ if [ $# -eq 0 ]; then
   set -- $modules
 fi
 
-mkdir -p "$work"
+mkdir -p "$work/native"
 cd "$work"
 cp "$here"/*.lean .
 
@@ -119,6 +128,31 @@ objects() {
   echo "$1.cmx"
 }
 
+# Translates a module to C with Lean, after the modules that it imports, at
+# most once per run. [c_files] lists the C files of all of them.
+translated=" "
+translate() {
+  local module status=0
+  case $translated in *" $1 "*) return 0 ;; esac
+  for module in $(imports "$1"); do
+    translate "$module" || return 1
+  done
+  LEAN_PATH=native "$lean" -o "native/$1.olean" -c "native/$1.c" "$1.lean" \
+    > "$1.lean.log" 2>&1 || status=$?
+  if [ "$status" != 0 ]; then
+    echo "  $1 (Lean): lean -c $1.lean exited $status, expected 0;" \
+      "see $work/$1.lean.log"
+    return 1
+  fi
+  translated="$translated$1 "
+}
+
+c_files() {
+  local module
+  for module in $(imports "$1"); do c_files "$module"; done
+  echo "native/$1.c"
+}
+
 # Removes repeated words, keeping the first occurrence of each.
 unique() {
   awk '{ for (i = 1; i <= NF; i++) if (!seen[$i]++) printf "%s ", $i }'
@@ -142,34 +176,48 @@ END
 let () = Lean_types.Program.start ()
 let () = List.iter print_endline $test.results
 END
-    program="Run$test.lean"
+    program="Run$test"
     client="${test}_main.ml"
   else
     # The driver generates the entry point when the last unit of a program
     # is a Lean module that defines [main].
-    program="$test.lean"
+    program="$test"
     client=
+  fi
+  translate "$program" || return 1
+  "$leanc" -O3 -o "$test.native" \
+    $(c_files "$program" | tr '\n' ' ' | unique) > "$test.leanc.log" 2>&1 \
+    || status=$?
+  if [ "$status" != 0 ]; then
+    echo "  $test (Lean): leanc -o $test.native exited $status, expected 0;" \
+      "see $work/$test.leanc.log"
+    return 1
   fi
   # The files of an earlier run are removed first, so that they cannot be
   # mistaken for the output of this run. This function runs as the condition
   # of an [if], where [set -e] has no effect, so every step that must succeed
   # is followed by [|| return 1].
   rm -f "$test.expected.status" "$test.lean.ending" "$test.expected" \
-    "$test.lean.stderr" "$test.ending" "$test.actual" "$test.stderr" \
-    "$test.diff" "$test.stderr.wanted" "$test.stderr.normalised" \
-    "$test.stderr.diff" || return 1
-  LEAN_PATH=_lean run_limited "$timeout" "$test.lean.ending" \
-    "$lean" --run "$program" ${args[@]+"${args[@]}"} < "$input" \
-    > "$test.expected" 2> "$test.lean.stderr" || return 1
+    "$test.lean.stdout" "$test.lean.stderr" "$test.ending" "$test.actual" \
+    "$test.stderr" "$test.diff" "$test.stderr.wanted" \
+    "$test.stderr.normalised" "$test.stderr.diff" || return 1
+  run_limited "$timeout" "$test.lean.ending" "./$test.native" \
+    ${args[@]+"${args[@]}"} < "$input" > "$test.expected" \
+    2> "$test.lean.stderr" || return 1
   expected=$(cat "$test.lean.ending") || return 1
   case $expected in
     "exit "*) ;;
     *)
-      echo "  $test (Lean): lean --run $program" \
+      echo "  $test (Lean): ./$test.native" \
         "$(describe_ending "$timeout" "$expected");" \
         "see $work/$test.lean.stderr"
       return 1 ;;
   esac
+  # run_stress.sh also compares with $test.expected.
+  if [ -f "$here/$test.stdout.expected" ]; then
+    mv "$test.expected" "$test.lean.stdout" || return 1
+    cp "$here/$test.stdout.expected" "$test.expected" || return 1
+  fi
   $ocamlopt $flags -o "$test.exe" $libs \
     $(objects "$test" | tr '\n' ' ' | unique) $client \
     > "$test.link.log" 2>&1 || status=$?
@@ -184,13 +232,15 @@ END
   actual=$(cat "$test.ending") || return 1
   if [ "$actual" != "$expected" ]; then
     echo "  $test (run): ./$test.exe $(describe_ending "$timeout" "$actual")," \
-      "expected $expected as under Lean; see $work/$test.stderr and" \
+      "expected $expected as with Lean; see $work/$test.stderr and" \
       "$work/$test.lean.stderr"
     return 1
   fi
   if ! diff "$test.expected" "$test.actual" > "$test.diff"; then
-    echo "  $test (run): standard output differs from Lean's; see" \
-      "$work/$test.diff"
+    echo "  $test (run): standard output differs from" \
+      "$(if [ -f "$here/$test.stdout.expected" ]; then
+           echo "$test.stdout.expected"; else echo "Lean's"; fi);" \
+      "see $work/$test.diff"
     return 1
   fi
   # run_stress.sh also compares with $test.stderr.wanted.

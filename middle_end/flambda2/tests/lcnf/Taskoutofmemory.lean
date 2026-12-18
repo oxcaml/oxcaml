@@ -27,8 +27,8 @@
 -/
 
 /-! An attempt by a pool task to create an array with more elements than can
-be allocated ends the program with status 1, after printing the message in
-Taskoutofmemory.stderr.expected on standard error. The behaviour is the same
+be allocated ends the program with status 1, after printing
+`INTERNAL PANIC: out of memory` on standard error. The behaviour is the same
 as on the main thread. -/
 
 def main : IO Unit := do

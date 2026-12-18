@@ -27,9 +27,9 @@
 -/
 
 /-! An internal panic of the runtime in a task ends the program with status 1,
-after printing the message in Taskpanic.stderr.expected on standard error, as
-on the main thread. The panic does not merely cause the task to fail, and the
-program does not continue. -/
+after printing `INTERNAL PANIC: Nat.pow exponent is too big` on standard
+error, as on the main thread. The panic does not merely cause the task to
+fail, and the program does not continue. -/
 
 @[noinline] def pow (exponent : Nat) : Nat := 2 ^ exponent
 

@@ -46,9 +46,9 @@ declare_counter first 1
 declare_counter second 2 declare_counter third 3
 
 /-! A closed term of an initialiser is computed where it is used, like that of
-any other declaration. The same applies to a constant scalar that the
-initialiser boxes. Neither is computed here, because the condition is
-false. -/
+any other declaration. It is not computed here, because the condition is
+false. (Initboxed.lean has the case of a constant scalar that the initialiser
+boxes, in which Lean differs.) -/
 
 unsafe def tickImpl (n : Nat) : Nat :=
   unsafeBaseIO do
@@ -62,8 +62,3 @@ initialize guarded : Nat ← do
   if (← IO.getEnv "LEAN_TEST_VARIABLE_THAT_IS_NOT_SET").isSome then
     pure (tick 5)
   else pure 0
-
-initialize guardedBox : Option UInt64 ← do
-  if (← IO.getEnv "LEAN_TEST_VARIABLE_THAT_IS_NOT_SET").isSome then
-    pure (some (UInt64.ofNat (tick 7)))
-  else pure none
