@@ -230,8 +230,8 @@ type nonrec block_access = block_access =
 type nonrec unboxed_access = unboxed_access = Uaccess_unboxed_field of Astlib.Longident.t loc
 
 type nonrec why_safe = why_safe =
-  | Assumed
-  | Proven
+  | Assumed_safe
+  | Proven_safe
 
 module Core_type_desc = struct
   type t = core_type_desc =

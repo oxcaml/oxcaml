@@ -9915,7 +9915,7 @@ and type_expect_
   | Pexp_safe (why, e) ->
       Language_extension.assert_enabled ~loc Laws ();
       (* CR-soon wsturgeon: remove this check when proofs are supported *)
-      if why = Proven then
+      if why = Proven_safe then
         Location.raise_errorf ~loc
           "Proofs are not yet supported. Consider assume_safe_, which has no \
            effect";

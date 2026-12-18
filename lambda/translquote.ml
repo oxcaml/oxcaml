@@ -3844,9 +3844,9 @@ and quote_expression_desc ~scopes ~transl stage e : Exp_desc.t =
     | Texp_src_pos -> Exp_desc.src_pos
     | Texp_exclave e ->
       Exp_desc.exclave loc (quote_expression ~scopes ~transl stage e)
-    | Texp_safe (Assumed, e) ->
+    | Texp_safe (Assumed_safe, e) ->
       Exp_desc.assume_safe loc (quote_expression ~scopes ~transl stage e)
-    | Texp_safe (Proven, e) ->
+    | Texp_safe (Proven_safe, e) ->
       Exp_desc.proven_safe loc (quote_expression ~scopes ~transl stage e)
     | Texp_extension_constructor (_, path) ->
       let name = Name.wrap (Name.mk loc (Path.name path)) in

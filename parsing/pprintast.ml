@@ -1139,8 +1139,8 @@ and expression ctxt f x =
         else
           let keyword =
             match why with
-            | Proven -> "proven_safe_"
-            | Assumed -> "assume_safe_"
+            | Proven_safe -> "proven_safe_"
+            | Assumed_safe -> "assume_safe_"
           in
           pp f "@[<2>%s %a@]" keyword (expression ctxt) e
     | Pexp_apply (e, l) ->

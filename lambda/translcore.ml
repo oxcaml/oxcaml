@@ -1776,8 +1776,9 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
   | Texp_safe (why, body) ->
     let why =
       match why with
-      | Assumed -> Assumed_safe
-      | Proven -> Proven_safe (Env.summary e.exp_env, Semantic_type e.exp_type)
+      | Asttypes.Assumed_safe -> Lambda.Assumed_safe
+      | Asttypes.Proven_safe ->
+        Lambda.Proven_safe (Env.summary e.exp_env, Semantic_type e.exp_type)
     in
     Lsafe (why, transl_exp ~scopes layout body)
   | Texp_src_pos ->
