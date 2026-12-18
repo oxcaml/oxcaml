@@ -110,9 +110,9 @@ type error_kind =
 (* Some [errno] values differ between Linux and macOS. *)
 let linux = String.starts_with ~prefix:"linux" Lean_target.system
 
-(* For each [Unix.error]: [errno] on macOS and on Linux, libuv's description
-   (which Lean uses) and the constructor that Lean's [decode_io_error] chooses
-   after translating some codes into others. *)
+(* For each [Unix.error] that libuv describes: [errno] on macOS and on Linux,
+   libuv's description (which Lean uses) and the constructor that Lean's
+   [decode_io_error] chooses after translating some codes into others. *)
 let unix_errors : (Unix.error * int * int * string * error_kind) list =
   Unix.
     [ E2BIG, 7, 7, "argument list too long", Exhausted;
@@ -163,7 +163,6 @@ let unix_errors : (Unix.error * int * int * string * error_kind) list =
       EPROTONOSUPPORT, 43, 93, "protocol not supported", Protocol;
       ESOCKTNOSUPPORT, 44, 94, "socket type not supported", Other;
       EOPNOTSUPP, 102, 95, "operation not supported on socket", Unsupported;
-      EPFNOSUPPORT, 46, 96, "protocol family not supported", Other;
       EAFNOSUPPORT, 47, 97, "address family not supported", Unsupported;
       EADDRINUSE, 48, 98, "address already in use", Busy;
       EADDRNOTAVAIL, 49, 99, "address not available", Unsupported;
@@ -177,13 +176,47 @@ let unix_errors : (Unix.error * int * int * string * error_kind) list =
       ENOTCONN, 57, 107, "socket is not connected", Invalid;
       ESHUTDOWN, 58, 108, "cannot send after transport endpoint shutdown",
       Other;
-      ETOOMANYREFS, 59, 109, "too many references: cannot splice", Other;
       ETIMEDOUT, 60, 110, "connection timed out", Timeout;
       ECONNREFUSED, 61, 111, "connection refused", No_such;
       EHOSTDOWN, 64, 112, "host is down", Other;
       EHOSTUNREACH, 65, 113, "host is unreachable", No_such;
       ELOOP, 62, 40, "too many symbolic links encountered", Invalid;
       EOVERFLOW, 84, 75, "value too large for defined data type", Other ]
+
+(* The same for the codes that have no constructor in [Unix.error] and that Lean
+   translates into a code that libuv describes, or that libuv describes itself.
+   The code on macOS is -1 if macOS has no such code. *)
+let other_errors : (int * int * string * error_kind) list =
+  [ (* ETXTBSY *)
+    26, 26, "text file is busy", Busy;
+    (* ENOMSG *)
+    91, 42, "no data available", No_such;
+    (* EIDRM *)
+    90, 43, "broken pipe", Vanished;
+    (* EUNATCH *)
+    -1, 49, "protocol driver not attached", Other;
+    (* ENOSTR *)
+    99, 60, "invalid argument", Invalid;
+    (* ENODATA *)
+    96, 61, "no data available", No_such;
+    (* ETIME *)
+    101, 62, "connection timed out", Timeout;
+    (* ENOSR *)
+    98, 63, "no buffer space available", Exhausted;
+    (* ENONET *)
+    -1, 64, "machine is not on the network", Other;
+    (* ENOLINK *)
+    97, 67, "connection reset by peer", Vanished;
+    (* EPROTO *)
+    100, 71, "protocol error", Protocol;
+    (* EBADMSG *)
+    94, 74, "protocol error", Protocol;
+    (* EILSEQ *)
+    92, 84, "illegal byte sequence", Invalid;
+    (* EREMOTEIO *)
+    -1, 121, "remote I/O error", Other;
+    (* ECANCELED *)
+    89, 125, "operation canceled", Other ]
 
 let error_of_errno code : Unix.error =
   match
@@ -220,8 +253,17 @@ let make_error kind file code details : io_error =
 (* [file] is the name that Lean attaches to the error, if any. *)
 let decode_unix_error ?file (error : Unix.error) =
   match error with
-  | EUNKNOWNERR code ->
-    Other_error (Printf.sprintf "Unknown system error %d" (-code), untag code)
+  | EUNKNOWNERR code -> (
+    match
+      List.find_opt
+        (fun (macos, linux_code, _, _) ->
+          code = if linux then linux_code else macos)
+        other_errors
+    with
+    | Some (_, _, details, kind) -> make_error kind file code details
+    | None ->
+      Other_error (Printf.sprintf "Unknown system error %d" (-code), untag code)
+    )
   | _ -> (
     match List.find_opt (fun (e, _, _, _, _) -> e = error) unix_errors with
     | Some (_, macos, linux_code, details, kind) ->
@@ -230,34 +272,15 @@ let decode_unix_error ?file (error : Unix.error) =
     | None -> Other_error (Unix.error_message error, untag 0))
 
 (* The channels of the standard library report a failed system call only by the
-   C library's [strerror] text, from which this table recovers the error. A text
-   that the table does not list becomes [Other_error] with code zero. All other
-   operations use [Unix], whose errors carry the error that the system
-   reported. *)
+   C library's [strerror] text, from which this table recovers the error. The
+   table contains the text that the C library in use has for each code up to
+   133, the largest on Linux. Any other text becomes [Other_error] with code
+   zero. All other operations use [Unix], whose errors carry the error that the
+   system reported. *)
 let strerror_texts =
-  Unix.
-    [ "Operation not permitted", EPERM;
-      "No such file or directory", ENOENT;
-      "Interrupted system call", EINTR;
-      "Input/output error", EIO;
-      "Bad file descriptor", EBADF;
-      "Cannot allocate memory", ENOMEM;
-      "Permission denied", EACCES;
-      "Resource busy", EBUSY;
-      "Device or resource busy", EBUSY;
-      "File exists", EEXIST;
-      "Not a directory", ENOTDIR;
-      "Is a directory", EISDIR;
-      "Invalid argument", EINVAL;
-      "Too many open files", EMFILE;
-      "File too large", EFBIG;
-      "No space left on device", ENOSPC;
-      "Illegal seek", ESPIPE;
-      "Read-only file system", EROFS;
-      "Broken pipe", EPIPE;
-      "Too many levels of symbolic links", ELOOP;
-      "File name too long", ENAMETOOLONG;
-      "Directory not empty", ENOTEMPTY ]
+  List.init 133 (fun code ->
+      let error = error_of_errno (code + 1) in
+      Unix.error_message error, error)
 
 (* [message] is the text of a [Sys_error] raised by a channel. *)
 let decode_error ?file message =
@@ -1440,21 +1463,38 @@ let lean_io_mono_ms_now () =
     (unbox_int64 (Int64.unsigned_div (now_nanos ()) 1_000_000L))
 
 
+(* As in Lean, a count too large for a byte array is an [ENOMEM] error, the
+   whole array is allocated before it is filled, and only a failure to open the
+   device names the device. *)
 let lean_io_get_random_bytes count =
-  let count = usize_to_int count in
-  if count = 0
-  then Ok (Lean_sarray.Byte_array.create ~capacity:0)
-  else
-    protect ~file:"/dev/urandom" (fun () ->
-        let input =
-          retry_out_of_files (fun () -> In_channel.open_bin "/dev/urandom")
-        in
-        Fun.protect
-          ~finally:(fun () -> In_channel.close_noerr input)
-          (fun () ->
-            let bytes = read_bytes input count in
-            if Lean_sarray.size bytes < count then raise End_of_file;
-            bytes))
+  match usize_to_int count with
+  | 0 -> Ok (Lean_sarray.Byte_array.create ~capacity:0)
+  | count when count > Sys.max_string_length -> Error (decode_unix_error ENOMEM)
+  | count -> (
+    let buffer = Bytes.create count in
+    let opened =
+      protect ~file:"/dev/urandom" (fun () ->
+          retry_out_of_files (fun () ->
+              Unix.openfile "/dev/urandom" [O_RDONLY; O_CLOEXEC] 0))
+    in
+    match opened with
+    | Error _ as error -> error
+    | Ok fd ->
+      let rec fill pos =
+        if pos < count
+        then
+          match Unix.read fd buffer pos (count - pos) with
+          | 0 -> raise End_of_file
+          | n -> fill (pos + n)
+          | exception Unix.Unix_error (EINTR, _, _) -> fill pos
+      in
+      protect (fun () ->
+          Fun.protect
+            ~finally:(fun () ->
+              try Unix.close fd with Unix.Unix_error _ -> ())
+            (fun () ->
+              fill 0;
+              Lean_sarray.Byte_array.of_buffer buffer)))
 
 (* [IO.sleep] and [dbgSleep]: sleeps for at least [ms] milliseconds, measured by
    the clock of [lean_io_mono_ms_now]. *)
