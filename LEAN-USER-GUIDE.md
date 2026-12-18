@@ -272,12 +272,13 @@ newer version of the import is not refused, with or without `-opaque`.
 ocamlopt -lean-library lean_lib [-I dir]... Foo.cmx main.cmx -o prog
 ```
 
-This writes `prog` only, which must not be in the library. It reads the objects given, found as the linker finds
-them (an object that the same command compiles is given to the linker by
-an explicit path), with `P.o` and `P.user` beside each `.cmx` made from
-Lean, and the library. The entry point that runs a Lean `main` is
-compiled, in a temporary directory, as an OxCaml client of the last unit
-given: it reads that unit's `P.cmi`, from the directory of its `.cmx`
+This writes `prog` only, which must not be in the library. It reads the
+objects given, found as the linker finds them (an object that the same
+command compiles is given to the linker by an explicit path), with `P.o`
+and `P.user` beside each `.cmx` made from Lean, and the library. The entry
+point that runs a Lean `main` is compiled, in a temporary directory, as an
+OxCaml client of the last unit given: it reads that unit's `P.cmi`, from
+the directory of its `.cmx`
 before any other. A `.cmx` is a unit made from Lean if it imports the
 interface of the runtime's module `Lean_from_lcnf` with the digest of the
 `lean_from_lcnf.cmi` beside the `lean_runtime` archive that the link uses
