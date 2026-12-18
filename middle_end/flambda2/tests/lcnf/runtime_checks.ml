@@ -2338,6 +2338,59 @@ let check_resolved_promises () =
     "%d promises resolved with 64 KiB each and dropped keep %d words alive"
     count grown
 
+(* Domains that wait for a promise which may be dropped collect now and then,
+   but one at a time, less and less often, and only for a small share of the
+   time and of a processor, whatever the number of domains and of promises:
+   twelve domains that waited for a second, with 25,000 promises alive, used
+   to make some ten collections, of 0.8 s of processor time. Run in a
+   process of its own, which starts the task manager. *)
+let wait_with_many_promises () =
+  Lean_task.init ();
+  let live = Array.init 25_000 (fun _ -> R.lean_io_promise_new ()) in
+  let promise = R.lean_io_promise_new () in
+  let task = Lean_task.promise_result promise in
+  let waiting = Atomic.make 0 in
+  let waiters =
+    List.init 12 (fun _ ->
+        Lean_task.spawn ~priority:9 (fun () ->
+            Atomic.incr waiting;
+            Lean_task.get task))
+  in
+  while Atomic.get waiting < 12 do
+    Unix.sleepf 0.001
+  done;
+  Gc.full_major ();
+  let cycles = (Gc.quick_stat ()).major_collections in
+  let cpu = Sys.time () in
+  Unix.sleepf 1.;
+  let cpu = Sys.time () -. cpu in
+  let cycles = (Gc.quick_stat ()).major_collections - cycles in
+  R.lean_io_promise_resolve 1 promise;
+  List.iter (fun t -> ignore (Lean_task.get t : int option)) waiters;
+  ignore (Sys.opaque_identity live : int Lean_task.promise array);
+  (* A full collection is three major cycles. *)
+  if cycles > 12 || cpu > 0.4
+  then (
+    prerr_string
+      (Printf.sprintf "%d major cycles and %.2f s of processor time" cycles
+         cpu);
+    exit 1)
+  else exit 0
+
+let check_waits_with_many_promises () =
+  match run_again_for_a_while ["many-promises"] with
+  | Some (WEXITED 0), _ -> ()
+  | Some status, text ->
+    fail
+      "twelve domains that wait for a second with 25,000 promises alive: the \
+       program %s (%s), expected at most four collections and 0.4 s of \
+       processor time"
+      (describe_status status) text
+  | None, _ ->
+    fail
+      "twelve domains that wait with 25,000 promises alive: the program does \
+       not end"
+
 let check_all () =
   check_exclusive ();
   check_heartbeats ();
@@ -2372,7 +2425,8 @@ let check_all () =
   check_at_exit_after_panic ();
   check_unwritable ();
   check_at_exit_after_process_exit ();
-  check_resolved_promises ()
+  check_resolved_promises ();
+  check_waits_with_many_promises ()
 
 let () =
   match Array.to_list Sys.argv with
@@ -2399,6 +2453,7 @@ let () =
     minor_heap_after_start start chosen_by
   | [_; "priority"; priority] -> spawn_with_priority (int_of_string priority)
   | [_; "failing-hook"] -> spawn_after_failing_hook ()
+  | [_; "many-promises"] -> wait_with_many_promises ()
 
   | [_; "unchecked"; access] ->
     let _, _, run =

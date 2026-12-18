@@ -85,13 +85,19 @@ val check_canceled : unit -> bool @@ portable
 val state : 'a t -> int @@ portable
 
 (** A full collection, which finds the promises that have been dropped, and
-    lets every domain run the finalisers that it found to run (those that close
-    the handles of [Lean_io], for example). *)
+    wakes the domains that sleep in this module, so that they run the
+    finalisers that it found for them to run (those that close the handles of
+    [Lean_io], for example). A domain that is blocked elsewhere, in a system
+    call say, only runs its own once it polls again. *)
 val collect : unit -> unit
 
-(** [collect ()], unless a collection ended recently: then collections take at
-    most about a tenth of the time, and come at most every hundredth of a
-    second. Returns whether it collected. *)
+(** [collect ()], unless a collection ended less than a hundredth of a second
+    ago, or less than ten times as long as it took (or as the processor time
+    that the program used meanwhile), or another domain has just claimed one:
+    the collections that go through here, and those that waits for dropped
+    promises make, take at most about a tenth of the time, and of one
+    processor, for the whole program. [collect] itself is not limited.
+    Returns whether it collected. *)
 val collect_if_due : unit -> bool
 
 type 'a promise

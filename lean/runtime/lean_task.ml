@@ -187,9 +187,10 @@ type scheduler =
   }
 
 (* A new domain starts with the minor heap that the program was started with,
-   whatever the first domain has since been given: one that runs tasks takes
-   the size of the domain that started the task manager. Small minor heaps make
-   every domain stop for collections far more often. *)
+   whatever the first domain has since been given. One that runs tasks grows
+   it to the size that the domain that started the task manager had then, if
+   that is larger, and never makes it smaller. Small minor heaps make every
+   domain stop for collections far more often. *)
 let minor_heap_words = Atomic.make 0
 
 let record_minor_heap () =
@@ -612,8 +613,10 @@ let registered = Atomic.make 0
 let swept = Atomic.make 0
 
 (** Takes the promises that have been resolved off [promises], and puts those
-    that have been found unreachable with the dropped ones. *)
+    that have been found unreachable with the dropped ones, whose number it
+    returns. *)
 let sweep_promises () =
+  let found = ref 0 in
   let all = Atomic.exchange promises [] in
   let kept =
     List.filter
@@ -627,18 +630,21 @@ let sweep_promises () =
           then true
           else (
             drop task;
+            incr found;
             false))
       all
   in
-  let rec put_back () =
-    let added = Atomic.get promises in
-    if not (Atomic.compare_and_set promises added (kept @ added))
-    then put_back ()
+  (* What was registered meanwhile is added to what is kept, not the other
+     way round: only that is copied. *)
+  let rec put_back kept =
+    if not (Atomic.compare_and_set promises [] kept)
+    then put_back (List.rev_append (Atomic.exchange promises []) kept)
   in
-  put_back ();
+  put_back kept;
   let count = List.length kept in
   Atomic.set registered count;
-  Atomic.set swept count
+  Atomic.set swept count;
+  !found
 
 let register (promise : Obj.t) registration =
   let weak = Weak.create 1 in
@@ -650,35 +656,7 @@ let register (promise : Obj.t) registration =
   in
   push ();
   if Atomic.fetch_and_add registered 1 > 2 * Int.max 1000 (Atomic.get swept)
-  then sweep_promises ()
-
-(** When the last collection ended, and how long it took, in nanoseconds. *)
-let last_collection = Atomic.make (0, 0)
-
-(** A full collection, after which the promises that it found unreachable
-    are with the dropped ones, and the handles of [Lean_io] that it found
-    unreachable are closed or will be when the domains that made them poll,
-    which they are woken to do. *)
-let collect () =
-  let start = now () in
-  Gc.full_major ();
-  sweep_promises ();
-  Atomic.incr collections;
-  wake_workers ();
-  wake_waiters ();
-  let stop = now () in
-  Atomic.set last_collection (stop, stop - start)
-
-(** [collect ()], unless a collection ended recently: then they take at most
-    about a tenth of the time, and come at most every hundredth of a second.
-    Returns whether it collected. *)
-let collect_if_due () =
-  let ended, took = Atomic.get last_collection in
-  if now () - ended >= Int.max 10_000_000 (10 * took)
-  then (
-    collect ();
-    true)
-  else false
+  then ignore (sweep_promises () : int)
 
 (** The longest that a domain that waits for something that only a collection
     may bring goes without one, in nanoseconds; it starts at a hundredth of a
@@ -688,6 +666,62 @@ let longest_wait = 1_000_000_000
 let first_wait = 10_000_000
 
 let next_wait wait = Int.min longest_wait (2 * wait)
+
+(** When the last collection ended, or when the one that runs was claimed,
+    and how long the last one took, in nanoseconds: the time that it took, or
+    the processor time of the program meanwhile, if that is longer, as it is
+    when many domains take part in the collection. *)
+let last_collection = Atomic.make (0, 0)
+
+(** How long after the last collection the next one that waits for a dropped
+    promise is due ([collect_for_promises]), for the whole program. *)
+let promise_wait = Atomic.make first_wait
+
+(** A full collection, after which the promises that it found unreachable
+    are with the dropped ones, and the handles of [Lean_io] that it found
+    unreachable are closed or will be when the domains that made them poll,
+    which they are woken to do. *)
+let collect () =
+  let start = now () in
+  let start_cpu = Sys.time () in
+  Gc.full_major ();
+  if sweep_promises () > 0 then Atomic.set promise_wait first_wait;
+  Atomic.incr collections;
+  wake_workers ();
+  wake_waiters ();
+  let stop = now () in
+  let cpu = Float.to_int ((Sys.time () -. start_cpu) *. 1e9) in
+  Atomic.set last_collection (stop, Int.max cpu (stop - start))
+
+(** [collect ()], if [wait] nanoseconds have passed since the last collection
+    ended, and ten times as long as that took, so that collections take at
+    most about a tenth of the time, and of one processor. One domain at a
+    time claims it. Returns whether it collected. *)
+let collect_after ~wait =
+  let ((ended, took) as last) = Atomic.get last_collection in
+  let start = now () in
+  if start - ended >= Int.max wait (10 * took)
+     && Atomic.compare_and_set last_collection last (start, took)
+  then (
+    collect ();
+    true)
+  else false
+
+(** [collect_after] at most every hundredth of a second. *)
+let collect_if_due () = collect_after ~wait:first_wait
+
+(** [collect_after] for whoever waits, or polls, for something that only a
+    dropped promise may bring: once a hundredth of a second has passed, then
+    twice as long each time, up to a second, for the whole program, until a
+    collection finds a dropped promise. *)
+let collect_for_promises () =
+  let wait = Atomic.get promise_wait in
+  if collect_after ~wait
+  then (
+    ignore
+      (Atomic.compare_and_set promise_wait wait (next_wait wait) : bool);
+    true)
+  else false
 
 (** How many tasks are suspended in [wait_for], off any domain. *)
 let suspended_tasks = Atomic.make 0
@@ -965,7 +999,7 @@ and work ~wait =
     sleep_unlock pool;
     if timed && now () - start >= wait
     then (
-      ignore (collect_if_due () : bool);
+      ignore (collect_for_promises () : bool);
       work ~wait:(next_wait wait))
     else work ~wait
 
@@ -1208,7 +1242,7 @@ let sleep_or_collect ~wait woken =
   sleep_until ~nanos:wait woken;
   if now () - start >= wait
   then (
-    ignore (collect_if_due () : bool);
+    ignore (collect_for_promises () : bool);
     next_wait wait)
   else wait
 
@@ -1263,8 +1297,9 @@ let () =
 
 (** A domain that is not of the pool waits for [finished ()]. If the pool is
     quiet, only another such domain can still finish a task, or the dropping of
-    a promise, which a collection finds: one is run at once. Otherwise, one is
-    run now and then, as in [worker_waits]. *)
+    a promise, which a collection finds: one is run at once, unless one has
+    just been ([collect_if_due]). Otherwise, one is run now and then, as in
+    [worker_waits]. *)
 let rec outside_waits ~wait finished =
   drain_dropped ();
   if not (finished ())
@@ -1272,9 +1307,8 @@ let rec outside_waits ~wait finished =
     let epoch = Atomic.get quiet_epoch in
     if quiet (Atomic.get scheduler)
        && (Atomic.get main_asleep || Domain.is_main_domain ())
-    then (
-      collect ();
-      drain_dropped ());
+       && collect_if_due ()
+    then drain_dropped ();
     if not (finished ())
     then
       let wait =
@@ -1573,6 +1607,7 @@ let finalize () =
       Atomic.incr quiet_epoch;
       wake_waiters ());
     run_queued ();
+    Atomic.set promise_wait first_wait;
     let quiet_now () =
       quiet (Atomic.get scheduler)
       && (not (sleeper_woken ()))
