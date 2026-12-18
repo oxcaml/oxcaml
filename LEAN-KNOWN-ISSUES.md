@@ -222,19 +222,24 @@ Smaller:
   then not wait for the tasks, or may wait indefinitely (review 8, TK-10,
   `runtime-expr/items/item1.ml`). Programs whose entry point is generated
   by the driver are not affected.
-- `IO.Process.output` and `IO.Process.run` with an input are slow: by ten
-  milliseconds with a small heap, and by seconds with a large one. The
-  handle of the child's input is given to a task with a dedicated domain.
-  A new domain enlarges its minor heap when it starts
-  (`Lean_task.adopt_minor_heap`), which runs a minor collection while the
-  task still has the handle. The handle is then found only by a major
-  collection, and the child waits for that collection before it sees the
-  end of its input (review 8, IO-17, `runtime-io/dropped/Slow.lean`). If
-  new domains started with the minor heap that the runtime wants, the
-  collection that a domain runs when it ends would find the handle. This
-  would be the case, for example, if the driver linked the program with
-  `-ocamlrunparam s=8M`. With `OCAMLRUNPARAM=s=8M`, ten calls take 17 ms
-  instead of 123 ms, and 158 ms instead of 12 s with 100 MB of live data.
+- In a program whose entry point is OxCaml code that calls
+  `Lean_types.Program.start`, `IO.Process.output` and `IO.Process.run`
+  with an input are slow: by ten milliseconds with a small heap, and by
+  seconds with a large one. The handle of the child's input is given to a
+  task with a dedicated domain. A new domain starts with the minor heap
+  that the program started with, and enlarges it to the size that
+  `Program.start` set (`Lean_task.adopt_minor_heap`). This runs a minor
+  collection while the task still has the handle. The handle is then found
+  only by a major collection, and the child waits for that collection
+  before it sees the end of its input (review 8, IO-17,
+  `runtime-io/dropped/Slow.lean`). When new domains start with the minor
+  heap that the runtime chooses, the collection that a domain runs when it
+  ends finds the handle. The driver therefore links a program whose entry
+  point it generates with `-ocamlrunparam s=8M`. Ten calls then take 15 ms
+  instead of 123 ms, and 106 ms instead of 12 s with 100 MB of live data.
+  Another program must be linked with that option to get the same result.
+  The runtime cannot set the size of the minor heap of a new domain
+  without a collection.
 - A recursive mutex (`Std.RecursiveMutex`) can be granted to a task that
   runs on the stack of its holder. This happens when the holder waited
   for that task before a worker had started it, or when tasks run where

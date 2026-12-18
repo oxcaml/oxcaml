@@ -318,6 +318,11 @@ is as large as the main stack, and otherwise on the stacks of domains. See
 `LEAN-SEMANTIC-DIFFERENCES.md`. Both options are rejected, before anything
 is compiled, by a command that does not link a program.
 
+When the driver generates the entry point of the program, the link also
+gives every domain, from its start, the minor heap that
+`Lean_types.Program.start` sets (by adding `s=8M` to `-ocamlrunparam`,
+unless `s` is already set there).
+
 When one Lean file imports another, compile the imported file first, or
 list it first on the command line.
 

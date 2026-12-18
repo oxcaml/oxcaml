@@ -1590,17 +1590,26 @@ let lean_unit ~record_of ~marker ~obj_ext file =
    unless the limit on the stack size has been raised. *)
 let task_fiber_stack = "Xfiber_stack_size=1M"
 
-let set_task_fibers () =
+(* The size of the minor heap, in words, that [Lean_types.Program.start]
+   sets. A domain created later starts with the size that the program
+   started with, and would otherwise run a collection to enlarge its minor
+   heap as it starts (see [Lean_task.adopt_minor_heap]). *)
+let minor_heap = "s=8M"
+
+(* Adds [parameter], of the form [NAME=VALUE], to the runtime parameters of
+   the program, unless -ocamlrunparam already sets NAME. *)
+let add_runtime_parameter parameter =
   let given = !Clflags.ocamlrunparam in
   let is_set =
     List.exists
-      (String.starts_with ~prefix:"Xfiber_stack_size=")
+      (String.starts_with ~prefix:name)
       (String.split_on_char ',' given)
   in
   if not is_set then
     Clflags.ocamlrunparam :=
-      if String.equal given "" then task_fiber_stack
-      else given ^ "," ^ task_fiber_stack
+      if String.equal given "" then parameter else given ^ "," ^ parameter
+
+let set_task_fibers () = add_runtime_parameter task_fiber_stack
 
 (* The driver adds an entry point for the [main] of the last unit of the
    link only. When that unit is compiled from Lean, no OxCaml code follows
@@ -1623,6 +1632,7 @@ let warn_about_mains_not_run found =
             "Warning: this program does not run main of the Lean %s. The \
              driver only runs the main of the last unit linked, %s\n\
              %!"
+  let name = String.sub parameter 0 (String.index parameter '=' + 1) in
             (match not_run with
             | [ unit ] -> "module of unit " ^ unit
             | units -> "modules of units " ^ String.concat ", " units)
@@ -1750,4 +1760,5 @@ let link_inputs ~implementation ~obj_ext ~lib_ext objects =
       in
       (* The libraries come first, so that OxCaml code before the first unit
          compiled from Lean can use them too. *)
+            add_runtime_parameter minor_heap;
       libraries @ objects @ entry

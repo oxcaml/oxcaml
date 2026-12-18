@@ -1616,6 +1616,40 @@ END
   runs host_child.exe 0 'default\n' || return 1
 }
 
+# The link of a program whose entry point the driver generates gives every
+# domain, from its start, the minor heap that the runtime chooses, unless
+# -ocamlrunparam sets the size. A domain would otherwise run a collection to
+# enlarge its minor heap as it starts. The link of a program whose entry
+# point is OxCaml code does not set the size.
+check_minor_heap_at_link() {
+  echo 'def main : IO Unit := IO.println "heap"' > Heapmain.lean
+  echo 'def heapGreeting : String := "host"' > Heaplib.lean
+  cat > heap_host.ml <<END
+let () =
+  Lean_types.Program.start_in_host ();
+  print_endline Heaplib.heap_greeting
+END
+  compile $libs Heapmain.lean -o heapmain.exe || return 1
+  compile $libs -ocamlrunparam s=4M Heapmain.cmx -o heapset.exe || return 1
+  compile $libs Heaplib.lean heap_host.ml -o heaphost.exe || return 1
+  runs heapmain.exe 0 'heap\n' || return 1
+  runs heapset.exe 0 'heap\n' || return 1
+  runs heaphost.exe 0 'host\n' || return 1
+  if ! grep -q -a 'Xfiber_stack_size=1M,s=8M' heapmain.exe; then
+    echo "  $check: the link of a Lean main did not set the minor heap"
+    return 1
+  fi
+  if ! grep -q -a 's=4M,Xfiber_stack_size=1M' heapset.exe \
+      || grep -q -a ',s=8M' heapset.exe; then
+    echo "  $check: the link changed the minor heap set by -ocamlrunparam"
+    return 1
+  fi
+  if grep -q -a ',s=8M' heaphost.exe; then
+    echo "  $check: the link of an OxCaml entry point set the minor heap"
+    return 1
+  fi
+}
+
 # A file of LCNF code that does not match what the exporter writes is
 # rejected, with a message that points at the offending form, regardless of
 # the options.
@@ -3009,7 +3043,8 @@ for check in stale_interface several_inputs archive_order \
     installed_licence \
     needed_units \
     ordinary_link \
-    queued_reader_at_the_end; do
+    queued_reader_at_the_end \
+    minor_heap_at_link; do
   if "check_$check"; then
     if [ -n "$skipped" ]; then
       echo "SKIP $check: $skipped"

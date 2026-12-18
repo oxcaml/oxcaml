@@ -49,13 +49,17 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     name that starts with `.nfs`, and `removeDir` can fail because the
     directory is not empty. A child that writes to a pipe whose handle the
     program has dropped keeps running.
-  - A handle given to a task with a dedicated thread survives a collection
-    before the task runs, because a new domain collects when it starts.
+  - In a program whose entry point is OxCaml code that calls
+    `Lean_types.Program.start`, a handle given to a task with a dedicated
+    thread survives a collection before the task runs, because a new
+    domain collects when it enlarges its minor heap.
     `IO.Process.output` and `IO.Process.run` give the input of the child
     to such a task. A child that reads its input to the end therefore
     takes at least a hundredth of a second. With a large heap it takes up
     to ten times as long as a major collection: more than a second with
-    100 MB of live data, where Lean takes a few milliseconds.
+    100 MB of live data, where Lean takes a few milliseconds. Linking the
+    program with `-ocamlrunparam s=8M` prevents this. The driver does so
+    for a program whose entry point it generates.
   - A minor heap smaller than the one that the runtime chooses
     (`OCAMLRUNPARAM=s=...`) makes it less likely that a handle is dropped
     before its first collection.
