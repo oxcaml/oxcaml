@@ -430,9 +430,9 @@ module Parsetree = struct
             - [&^P]         when [flag] is [Mutable]
             - [addr_imm_ P] when [flag] is [Immutable]
          *)
-    | Ppat_deref of pattern  (** Pattern [deref_ P] *)
+    | Ppat_deref of pattern  (** Pattern [!^P] *)
     | Ppat_alias_deref of pattern * string loc
-        (** Pattern [P as deref_ x] *)
+        (** Pattern [P as !^x] *)
     | Ppat_lazy of pattern  (** Pattern [lazy P] *)
     | Ppat_unpack of string option loc
         (** [Ppat_unpack(s)] represents:

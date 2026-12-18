@@ -186,8 +186,8 @@ let fatal_var_lpoly lpoly =
 
 (* Dereference patterns
 
-   A dereference pattern [deref_ x] matches a value stored in a block and binds
-   [x] to the address of its position. A [deref_address] tracks what [deref_ x]
+   A dereference pattern [!^x] matches a value stored in a block and binds
+   [x] to the address of its position. A [deref_address] tracks what [!^x]
    at this position would bind. *)
 
 type deref_field =

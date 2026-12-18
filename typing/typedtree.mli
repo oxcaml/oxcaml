@@ -374,8 +374,8 @@ and 'k pattern_desc =
       mode: Mode.With_regionality.l;
       type_expr: Types.type_expr;
     } -> value pattern_desc
-        (** deref_ x         (pattern = None)
-            P as deref_ x    (pattern = Some P) *)
+        (** !^x          (pattern = None)
+            P as !^x     (pattern = Some P) *)
   | Tpat_lazy : value general_pattern -> value pattern_desc
         (** lazy P *)
   (* computation patterns *)

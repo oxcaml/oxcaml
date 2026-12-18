@@ -1544,9 +1544,9 @@ module Ast = struct
       pp fmt "%s(%a)"
         (if mutable_ then "&^" else "addr_imm_ ")
         (print_pat env) pat
-    | PatDeref pat -> pp fmt "deref_@ (%a)" (print_pat env) pat
+    | PatDeref pat -> pp fmt "!^(%a)" (print_pat env) pat
     | PatAliasDeref (pat, v) ->
-      pp fmt "%a@ as@ deref_@ %a" (print_pat env) pat (print_value_var env) v
+      pp fmt "%a@ as@ !^%a" (print_pat env) pat (print_value_var env) v
     | PatLazy pat -> pp fmt "lazy@ (%a)" (print_pat env) pat
     | PatAnyModule -> pp fmt "module _"
     | PatUnpack v -> pp fmt "(module@ %a)" (Var.Module.print env) v
