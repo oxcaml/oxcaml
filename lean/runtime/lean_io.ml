@@ -1680,28 +1680,33 @@ let is_env_var_name name =
   not (String.equal name "" || String.contains name '=')
 
 (* The environment of the child, starting from that of this process if
-   [from_parent], with [changes] applied. *)
+   [from_parent], with [changes] applied in order. As in Lean, an entry of this
+   process that has no [=] is left out. A change applies to the first entry with
+   its name: a new value replaces the old one in place, or is added at the end
+   if there is no such entry, and an unset variable loses that entry only. *)
 let child_environment ~from_parent changes =
   let split entry =
-    match String.index_opt entry '=' with
-    | Some i ->
-      ( String.sub entry 0 i,
-        String.sub entry (i + 1) (String.length entry - i - 1) )
-    | None -> entry, ""
+    Option.map
+      (fun i ->
+        ( String.sub entry 0 i,
+          String.sub entry (i + 1) (String.length entry - i - 1) ))
+      (String.index_opt entry '=')
   in
   let base =
     if from_parent
-    then List.map split (Array.to_list (Unix.environment ()))
+    then List.filter_map split (Array.to_list (Unix.environment ()))
     else []
+  in
+  let rec change name value = function
+    | [] -> ( match value with Some v -> [name, v] | None -> [])
+    | (n, _) :: rest when String.equal n name -> (
+      match value with Some v -> (name, v) :: rest | None -> rest)
+    | var :: rest -> var :: change name value rest
   in
   let vars =
     List.fold_left
       (fun vars (name, value) ->
-        if not (is_env_var_name name)
-        then vars
-        else
-          let vars = List.filter (fun (n, _) -> n <> name) vars in
-          match value with Some v -> vars @ [name, v] | None -> vars)
+        if is_env_var_name name then change name value vars else vars)
       base changes
   in
   Array.of_list (List.map (fun (n, v) -> n ^ "=" ^ v) vars)
