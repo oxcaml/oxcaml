@@ -83,11 +83,12 @@ val compile :
 
     Errors that can be detected before anything is run are reported before
     anything is written. These are options and modes that do not apply to Lean
-    files, a hand-written interface, an output that is not named after the unit
-    and a file outside [-lean-root]. If a compilation fails later, the [.user]
-    record of the unit is left empty, so that the files of an earlier
-    compilation are not linked. Failures are reported on standard error, and
-    raise [Compenv.Exit_with_status 2]. *)
+    files, a file whose path does not form the name of a module, a module named
+    after a root of Lean's own libraries, a hand-written interface, an output
+    that is not named after the unit and a file outside [-lean-root]. If a
+    compilation fails later, the [.user] record of the unit is left empty, so
+    that the files of an earlier compilation are not linked. Failures are
+    reported on standard error, and raise [Compenv.Exit_with_status 2]. *)
 
 val make_library :
   interface:(source_file:string -> output_prefix:string -> unit) ->

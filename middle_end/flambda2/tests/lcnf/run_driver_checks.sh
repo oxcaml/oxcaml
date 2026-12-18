@@ -2149,12 +2149,32 @@ END
 # A module whose unit cannot be an OxCaml unit is rejected, with a message
 # that names the module and the unit and explains what to do.
 check_unit_names() {
+  local status=0
   echo 'def x : Nat := 1' > Lean_probe.lean
   fails_with "unit Lean_probe, a name reserved for OxCaml's libraries" \
     $ocamlopt $flags -c Lean_probe.lean || return 1
   echo 'def x : Nat := 1' > _probe.lean
   fails_with "module _probe maps to the OxCaml unit _probe; expected" \
-    $ocamlopt $flags -c _probe.lean
+    $ocamlopt $flags -c _probe.lean || return 1
+  # A file whose path is not the name of a module is rejected before Lean is
+  # run, with a message that names the component at fault.
+  echo 'def x : Nat := 1' > hello-world.lean
+  fails_with 'which "hello-world" does not' \
+    $ocamlopt $flags -c hello-world.lean || return 1
+  echo 'def x : Nat := 1' > Probe.Test.lean
+  fails_with 'which "Probe.Test" does not' \
+    $ocamlopt $flags -c Probe.Test.lean || return 1
+  # The files of a module named after a root of Lean's own libraries would
+  # hide those libraries from Lean in the Lean directory. Such a module is
+  # rejected before anything is written there.
+  echo 'def x : Nat := 1' > Std.lean
+  fails_with "also start with Std" $ocamlopt $flags -c Std.lean || status=1
+  if [ -e ../_lean/Std.olean ]; then
+    echo "  $check: the files of the module Std are in the Lean directory"
+    status=1
+  fi
+  rm -f Std.lean ../_lean/Std.olean ../_lean/Std.user || return 1
+  return $status
 }
 
 # A component of the name of a module is a string, even one made only of

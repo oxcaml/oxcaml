@@ -301,6 +301,51 @@ let module_components file =
              with -lean-root a directory that holds %s."
             file root file)
 
+(* The roots of the modules that the exporter imports, as units. Lean looks
+   for all the modules of a root in the first directory of its search path
+   that contains a file or a directory named after the root. The files of a
+   user's module with one of these roots would therefore hide Lean's own
+   modules from the exporter, in this compilation and in every later one. *)
+let reserved_roots = [ "Init"; "Std"; "Lean"; "LcnfInterface" ]
+
+(* Fails unless [components], the name of the module of [file], is a name
+   that the exporter can be given and that maps to an OxCaml unit (see
+   [checkUnitName] in LcnfExport.lean). Lean would otherwise elaborate the
+   file before the exporter failed, without naming the component at fault. *)
+let check_module_name ~file ~unit components =
+  let is_letter c = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') in
+  let is_rest c =
+    is_letter c || (c >= '0' && c <= '9') || c = '_' || c = '\''
+  in
+  let is_identifier ~first component =
+    String.length component > 0
+    && (is_letter component.[0] || ((not first) && component.[0] = '_'))
+    && String.for_all is_rest component
+  in
+  let name = String.concat "." components in
+  List.iteri
+    (fun i component ->
+      if not (is_identifier ~first:(i = 0) component) then
+        fatal
+          "%s: module %s maps to the OxCaml unit %s; expected each component \
+           of the module name to start with an ASCII letter (or, after the \
+           first component, an underscore) and to continue with letters, \
+           digits, underscores or apostrophes, which %S does not: rename the \
+           file or the directory."
+          file name unit component)
+    components;
+  match components with
+  | root :: _ when List.mem (String.capitalize_ascii root) reserved_roots ->
+      fatal
+        "%s: module %s cannot be compiled, because the names of modules of \
+         Lean's own libraries or of the exporter also start with %s: Lean \
+         would look for those modules where the files of this module are \
+         written. Rename the module (the reserved first components are %s)."
+        file name
+        (String.capitalize_ascii root)
+        (String.concat ", " reserved_roots)
+  | _ :: _ | [] -> ()
+
 (* Lean reads the directories that it searches from LEAN_PATH, where a colon
    separates them. *)
 let check_no_colon ~what dir =
@@ -1164,6 +1209,7 @@ let compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file =
   in
   let root, components = module_components file in
   let unit = String.capitalize_ascii (String.concat "__" components) in
+  check_module_name ~file ~unit components;
   let export = export_directory () in
   let output_prefix = Compenv.output_prefix (root / (unit ^ ".lean")) in
   if not (String.equal (Filename.basename output_prefix) unit) then
