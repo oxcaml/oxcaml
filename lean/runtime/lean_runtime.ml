@@ -1892,6 +1892,53 @@ let lean_expr_lt = Lean_expr.lean_expr_lt
 let lean_expr_dbg_to_string e =
   Lean_expr.dbg_to_string e ~panic:(fun msg -> lean_panic_fn () msg)
 
+(* The primitives of Lean's [Std] library *)
+
+(* Locks and condition variables: see [lean_sync.ml]. *)
+
+let lean_io_basemutex_new () = Lean_sync.create ()
+
+let lean_io_basemutex_lock lock = Lean_sync.lock lock Lean_sync.Exclusive
+
+let lean_io_basemutex_try_lock lock =
+  of_bool (Lean_sync.try_lock lock Lean_sync.Exclusive)
+
+let lean_io_basemutex_unlock lock = Lean_sync.unlock lock
+
+let lean_io_condvar_new () = Lean_sync.condition ()
+
+let lean_io_condvar_wait condition lock = Lean_sync.wait condition lock
+
+let lean_io_condvar_notify_one condition = Lean_sync.notify_one condition
+
+let lean_io_condvar_notify_all condition = Lean_sync.notify_all condition
+
+let lean_io_baserecmutex_new () = Lean_sync.create ()
+
+let lean_io_baserecmutex_lock lock = Lean_sync.lock lock Lean_sync.Recursive
+
+let lean_io_baserecmutex_try_lock lock =
+  of_bool (Lean_sync.try_lock lock Lean_sync.Recursive)
+
+let lean_io_baserecmutex_unlock lock = Lean_sync.unlock lock
+
+let lean_io_basesharedmutex_new () = Lean_sync.create ()
+
+let lean_io_basesharedmutex_write lock =
+  Lean_sync.lock lock Lean_sync.Exclusive
+
+let lean_io_basesharedmutex_try_write lock =
+  of_bool (Lean_sync.try_lock lock Lean_sync.Exclusive)
+
+let lean_io_basesharedmutex_unlock_write lock = Lean_sync.unlock lock
+
+let lean_io_basesharedmutex_read lock = Lean_sync.lock lock Lean_sync.Shared
+
+let lean_io_basesharedmutex_try_read lock =
+  of_bool (Lean_sync.try_lock lock Lean_sync.Shared)
+
+let lean_io_basesharedmutex_unlock_read lock = Lean_sync.unlock lock
+
 (* Debugging *)
 
 let lean_dbg_trace (s : string) (f : unit -> 'a) =

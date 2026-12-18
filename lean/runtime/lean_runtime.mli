@@ -2421,6 +2421,80 @@ val lean_expr_lt : Lean_expr.expr -> Lean_expr.expr -> int#
     has no [_@] component. *)
 val lean_expr_dbg_to_string : Lean_expr.expr -> string
 
+(** Creates a lock that nothing holds: [Std.BaseMutex.new]. *)
+val lean_io_basemutex_new : unit -> Lean_sync.t
+
+(** Locks a lock, after waiting until no code holds it: [Std.BaseMutex.lock].
+    Code that already holds the lock waits indefinitely. *)
+val lean_io_basemutex_lock : Lean_sync.t -> unit
+
+(** Locks a lock if no code holds it, and returns whether it was locked:
+    [Std.BaseMutex.tryLock]. *)
+val lean_io_basemutex_try_lock : Lean_sync.t -> int#
+
+(** Releases a lock: [Std.BaseMutex.unlock]. Releasing a lock that nothing holds
+    does nothing. *)
+val lean_io_basemutex_unlock : Lean_sync.t -> unit
+
+(** Creates a condition variable: [Std.Condvar.new]. *)
+val lean_io_condvar_new : unit -> Lean_sync.condition
+
+(** Releases a lock that the caller holds, waits for a notification and locks
+    the lock again: [Std.Condvar.wait]. *)
+val lean_io_condvar_wait : Lean_sync.condition -> Lean_sync.t -> unit
+
+(** Wakes the task that has waited longest for a condition variable, if any:
+    [Std.Condvar.notifyOne]. *)
+val lean_io_condvar_notify_one : Lean_sync.condition -> unit
+
+(** Wakes all the tasks waiting for a condition variable:
+    [Std.Condvar.notifyAll]. *)
+val lean_io_condvar_notify_all : Lean_sync.condition -> unit
+
+(** Creates a lock that its holder may lock again:
+    [Std.BaseRecursiveMutex.new]. *)
+val lean_io_baserecmutex_new : unit -> Lean_sync.t
+
+(** Locks a lock, after waiting until no other code holds it:
+    [Std.BaseRecursiveMutex.lock]. The holder is the task that locked the lock,
+    together with the tasks that run on its stack (see [Lean_sync.mode]). In
+    Lean it is a thread. *)
+val lean_io_baserecmutex_lock : Lean_sync.t -> unit
+
+(** Locks a lock if no other code holds it, and returns whether it was locked:
+    [Std.BaseRecursiveMutex.tryLock]. *)
+val lean_io_baserecmutex_try_lock : Lean_sync.t -> int#
+
+(** Releases a lock once: [Std.BaseRecursiveMutex.unlock]. A lock that was
+    locked several times is released by as many calls. *)
+val lean_io_baserecmutex_unlock : Lean_sync.t -> unit
+
+(** Creates a lock for readers and writers: [Std.BaseSharedMutex.new]. *)
+val lean_io_basesharedmutex_new : unit -> Lean_sync.t
+
+(** Locks a lock for writing, after waiting until no code holds it:
+    [Std.BaseSharedMutex.write]. *)
+val lean_io_basesharedmutex_write : Lean_sync.t -> unit
+
+(** Locks a lock for writing if no code holds it and none is waiting for it, and
+    returns whether it was locked: [Std.BaseSharedMutex.tryWrite]. *)
+val lean_io_basesharedmutex_try_write : Lean_sync.t -> int#
+
+(** Releases a lock held for writing: [Std.BaseSharedMutex.unlockWrite]. *)
+val lean_io_basesharedmutex_unlock_write : Lean_sync.t -> unit
+
+(** Locks a lock for reading, after waiting until no code holds it for writing:
+    [Std.BaseSharedMutex.read]. A reader also waits while a writer is waiting
+    for the lock. *)
+val lean_io_basesharedmutex_read : Lean_sync.t -> unit
+
+(** Locks a lock for reading if no code holds it for writing and none is waiting
+    for it, and returns whether it was locked: [Std.BaseSharedMutex.tryRead]. *)
+val lean_io_basesharedmutex_try_read : Lean_sync.t -> int#
+
+(** Releases a lock held for reading: [Std.BaseSharedMutex.unlockRead]. *)
+val lean_io_basesharedmutex_unlock_read : Lean_sync.t -> unit
+
 (** Prints a message on Lean's standard error, then returns the result of the
     closure: [dbgTrace]. *)
 val lean_dbg_trace : string -> (unit -> 'a) -> 'a

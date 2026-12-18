@@ -48,7 +48,7 @@
  (libraries unix)
  (foreign_stubs
   (language c)
-  (names lean_spawn)
+  (names lean_spawn lean_platform)
   (flags
    ((:include %{project_root}/oc_cflags.sexp)
     (:include %{project_root}/sharedlib_cflags.sexp)
@@ -69,6 +69,7 @@
   lean_ref
   lean_thunk
   lean_task
+  lean_sync
   lean_copy
   lean_share_common
   lean_io
