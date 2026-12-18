@@ -552,13 +552,19 @@ let output_stream ~buffering ~writes channel =
 (* Only one task reads at a time, as C's streams are locked for a whole
    [getline] or [fread], so that no line is split between several reading tasks.
    [reads] is the lock of the channel, shared by all the streams for that
-   channel. [before] runs before each read. *)
+   channel.
+
+   [before] runs before each read. After each read, the position of the first
+   byte not yet consumed is recorded for the end of the process (see
+   [Lean_exit.consumed_stdin]). *)
 let input_stream ~reads ~before channel =
   let reading f =
     protect (fun () ->
         Mutex.protect reads (fun () ->
             before ();
-            f ()))
+            let result = f () in
+            Lean_exit.consumed_stdin (In_channel.pos channel);
+            result))
   in
   { flush = (fun () -> Ok ());
     read =

@@ -92,12 +92,33 @@ let flush_or_drop channel =
   | Sys_blocked_io -> close_out_noerr channel
   | _ -> ()
 
+(* The position, in the standard input of the process, of the first byte that
+   Lean code has not consumed, or -1 if Lean code has not read standard input.
+   [Lean_io] records the position after each read, so that the end of the
+   process does not need the channel, which a task blocked in a read keeps
+   locked. *)
+let stdin_position = Atomic.make (-1L)
+
+let consumed_stdin position = Atomic.set stdin_position position
+
+(* C's [exit] moves the position of a standard input that can seek back to the
+   first byte that the program has not consumed. The channel has read further
+   than that. The process that reads the file next, such as the next command of
+   a shell script, then continues from that byte. *)
+let unread_stdin () =
+  match Atomic.get stdin_position with
+  | -1L -> ()
+  | position -> (
+    try ignore (Unix.LargeFile.lseek Unix.stdin position SEEK_SET : int64)
+    with _ -> ())
+
 (* Runs after [Lean_task.finalize], which was registered with
    [Domain.Safe.at_exit] later and so runs first. The end of a process whose
    tasks have finished is claimed like any other. *)
 let () =
   Domain.Safe.at_exit (fun () ->
       ignore (claim_exit () : bool);
+      unread_stdin ();
       flush_or_drop Out_channel.stdout;
       flush_or_drop Out_channel.stderr)
 
@@ -108,6 +129,7 @@ let () =
 let exit_on_main_domain : int -> 'a = Obj.magic_portable Stdlib.exit
 
 let flush_standard_channels () =
+  unread_stdin ();
   flush_stdout ();
   try Out_channel.flush Out_channel.stderr with _ -> ()
 

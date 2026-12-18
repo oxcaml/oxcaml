@@ -65,6 +65,12 @@ val stack_overflow : unit -> 'a @@ portable
     output has buffered is lost. *)
 val abort : unit -> 'a @@ portable
 
+(** Records the position, in the standard input of the process, of the first
+    byte that Lean code has not consumed. When the process exits, a standard
+    input that can seek is moved back to the last position recorded, as C's
+    [exit] does. *)
+val consumed_stdin : int64 -> unit @@ portable
+
 (** Claims the end of the process for this domain, which must be done before it
     ends the process in any way. The first domain to claim it becomes its only
     owner. If another domain already owns it, blocks until that domain has ended
@@ -81,6 +87,6 @@ val wait_for_tasks_at_exit : unit -> bool @@ portable
     [status] as Lean's C [exit] does, without waiting for the tasks. On the main
     domain this calls [exit], which flushes the channels and runs the functions
     registered with [at_exit]. The standard library runs those functions on the
-    main domain only, so on any other domain this function only flushes standard
-    output and standard error and ends the process. *)
+    main domain only, so on any other domain this function only deals with the
+    standard streams as C's [exit] does, and ends the process. *)
 val exit_now : int -> 'a @@ portable
