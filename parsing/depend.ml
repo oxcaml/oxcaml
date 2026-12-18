@@ -233,7 +233,8 @@ let rec add_pattern bv pat =
   | Ppat_addr (_, p) -> add_pattern bv p
   | Ppat_deref p | Ppat_alias_deref (p, _) -> add_pattern bv p
   | Ppat_lazy p -> add_pattern bv p
-  | Ppat_unpack id ->
+  | Ppat_unpack (id, ptyp) ->
+      add_opt add_package_type bv ptyp;
       Option.iter
         (fun name -> pattern_bv := String.Map.add name bound !pattern_bv) id.txt
   | Ppat_open ( m, p) -> let bv = open_module bv m.txt in add_pattern bv p
