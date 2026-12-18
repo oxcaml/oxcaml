@@ -46,7 +46,7 @@
 # toolchain. TEST is the name of a file in tests/compile without [.lean].
 # The default is every program.)
 #
-# Three lists beside this script, with one program per line, record the
+# Four lists beside this script, with one program per line, record the
 # programs that are not expected to behave as under Lean:
 #   compile_tests.skip            programs that cannot work with OxCaml,
 #                                 with the reason. They are not run unless
@@ -59,6 +59,9 @@
 #                                 the same under OxCaml, with a Perl
 #                                 substitution applied to each line of the
 #                                 output and of the expected output.
+#   compile_tests.slow            programs that are much slower with OxCaml,
+#                                 with the number by which their time limit
+#                                 is multiplied, and the reason.
 #
 # The exit status is 0 if every program behaves as expected.
 #
@@ -145,7 +148,11 @@ execute() (
 )
 
 run_test() {
-  local name=$1 module ending expected rule status=0
+  local name=$1 module ending expected rule slow status=0
+  # The time limit of this program, which [execute] also uses.
+  local timeout=$timeout
+  slow=$(listed compile_tests.slow "$name") || return 1
+  if [ -n "$slow" ]; then timeout=$((timeout * ${slow%% *})); fi
   module=Compile_$(echo "$name" | tr '.-' '__')
   cp "$sources/$name.lean" "$module.lean" || return 1
   $ocamlopt $flags -c "$module.lean" > "$module.compile.log" 2>&1 \
