@@ -1352,17 +1352,21 @@ unsafe def main (args : List String) : IO UInt32 := do
   let imports := modNames.toArray.map fun m => { module := m : Import }
   let env? ←
     try
-      enableInitializersExecution
-      -- Lean runs the initialisers of the modules that a file imports when
-      -- it compiles the file, not those of the file. The modules to export
-      -- are taken as initialised already, so that loading them runs only the
-      -- initialisers of their imports (see [runInitAttrForMod]); this does
-      -- not concern modules compiled into [lean], whose initialisers it has
-      -- run.
-      interpretedModInits.modify fun done => modNames.foldl (·.insert ·) done
+      -- No initialiser is run: the export must not run code that compiling
+      -- the module with Lean would not (under [module], Lean does not even
+      -- run those of the modules imported for run time). The state of the
+      -- environment extensions of Lean is built from the imported entries
+      -- as [importModules (loadExts := true)] builds it, but for running
+      -- the [init] declarations; those that imported modules declare are
+      -- not registered, and the export reads none of them.
       initSearchPath (← findSysroot)
-      pure (some (← importModules (imports.push { module := `Lean }) {}
-        (loadExts := true)))
+      let mut env ← importModules (imports.push { module := `Lean }) {}
+      for ext in ← persistentEnvExtensionsRef.get do
+        let old := ext.toEnvExtension.getState (asyncMode := .sync) env
+        let state ← ext.addImportedFn old.importedEntries { env, opts := {} }
+        env := ext.toEnvExtension.setState (asyncMode := .sync)
+          (log := .unlogged) env { old with state }
+      pure (some env)
     catch e =>
       IO.eprintln s!"LcnfExport: while importing \
         {" ".intercalate (modNames.map toString)} for export: {e}"

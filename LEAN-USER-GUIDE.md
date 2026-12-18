@@ -371,10 +371,6 @@ borrow annotation avoids, and the comparison has not been made with it.
   of each module in the order in which they are written, so two modules
   neither of which imports the other may be initialised here in the other
   order than under Lean.
-- **Compiling runs initialisers twice.** Compiling a Lean module runs the
-  `initialize` declarations of the modules that it imports twice, once when
-  Lean elaborates the module and once when it is exported; Lean runs them
-  once. Those of the module itself are not run, as in Lean.
 - **Lean packages with C code** (`@[extern]` to C written against `lean.h`)
   do not work: Lean objects here are OxCaml values, not Lean's C objects.
 - **Not available**: Lean's elaborator, kernel and interpreter (so no
