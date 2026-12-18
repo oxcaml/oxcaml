@@ -711,12 +711,14 @@ annotation.
   memory. Lean's own compiler has no such limit.
 - **Module names.** The unit of a module joins the components of its name
   with two underscores, so the name of the unit must be an OxCaml module
-  name. Each component of the name of a module must therefore start with
-  an ASCII letter and continue with ASCII letters, digits, underscores or
-  apostrophes. A component must not end with an underscore or contain two
-  consecutive underscores, since the unit could then also be that of
-  another module (`A.B__C` and `A__B.C`). The following modules are also
-  rejected:
+  name. Each component of the name of a module must therefore consist of
+  ASCII letters, digits, underscores and apostrophes, and the first
+  component must start with a letter. A later component may start with a
+  digit: `Year/2022.lean` is the module `Year.2022`, which another module
+  imports as `Year.«2022»`. A component must not start or end with an
+  underscore, or contain two consecutive underscores, since the unit could
+  then also be that of another module (`A.B__C` and `A__B.C`). The
+  following modules are also rejected:
   - two modules whose names differ only in the case of letters, in one
     program, since their files would have the same names on a file system
     that does not distinguish case;

@@ -248,10 +248,10 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   to the link, if that file is a Lean module. Lean runs `main` wherever
   its module is among the files linked. The driver prints a warning about
   a `main` that the program does not run.
-- **Names of modules.** A file whose name is not an ASCII OxCaml
-  identifier (`hello-world.lean`), and a module named after a root of
-  Lean's own libraries (`Std.lean`), are rejected. Lean compiles both. The
-  rules are given in "Module names" in `LEAN-USER-GUIDE.md`.
+- **Names of modules.** A module whose unit would not have the name of an
+  OxCaml module in ASCII (`hello-world.lean`), and a module named after a
+  root of Lean's own libraries (`Std.lean`), are rejected. Lean compiles
+  both. The rules are given in "Module names" in `LEAN-USER-GUIDE.md`.
 - **`@[export]`.** A function exported under a C name is found only in the
   module that names it or in its imports. Lean's linker finds it anywhere.
 - **Erased values.** An erased value is a function that returns itself

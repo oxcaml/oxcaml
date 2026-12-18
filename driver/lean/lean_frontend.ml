@@ -311,7 +311,9 @@ let reserved_roots = [ "Init"; "Std"; "Lean"; "LcnfInterface" ]
 (* Fails unless [components], the name of the module of [file], is a name
    that the exporter can be given and that maps to an OxCaml unit (see
    [checkUnitName] in LcnfExport.lean). Lean would otherwise elaborate the
-   file before the exporter failed, without naming the component at fault. *)
+   file before the exporter failed, without naming the component at fault.
+   The unit joins the components, so only the first component must start
+   with a letter: the module [Year.2022] has the unit [Year__2022]. *)
 let check_module_name ~file ~unit components =
   let is_letter c = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') in
   let is_rest c =
@@ -319,7 +321,7 @@ let check_module_name ~file ~unit components =
   in
   let is_identifier ~first component =
     String.length component > 0
-    && (is_letter component.[0] || ((not first) && component.[0] = '_'))
+    && (is_letter component.[0] || not first)
     && String.for_all is_rest component
   in
   let name = String.concat "." components in
@@ -328,10 +330,9 @@ let check_module_name ~file ~unit components =
       if not (is_identifier ~first:(i = 0) component) then
         fatal
           "%s: module %s maps to the OxCaml unit %s; expected each component \
-           of the module name to start with an ASCII letter (or, after the \
-           first component, an underscore) and to continue with letters, \
-           digits, underscores or apostrophes, which %S does not: rename the \
-           file or the directory."
+           of the module name to consist of ASCII letters, digits, underscores \
+           and apostrophes, and the first component to start with a letter, \
+           which %S does not: rename the file or the directory."
           file name unit component)
     components;
   match components with

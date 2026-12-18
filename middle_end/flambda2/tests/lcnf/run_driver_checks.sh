@@ -2282,7 +2282,7 @@ Left__Right__Inner, which could also be the unit of another module" \
     || return 1
   fails_with "expected no component that starts or ends with an underscore" \
     $ocamlopt $flags -lean-root named -c named/Trailing_.lean || return 1
-  fails_with "module «Odd-name» maps to the OxCaml unit Odd-name; expected" \
+  fails_with "module Odd-name maps to the OxCaml unit Odd-name; expected" \
     $ocamlopt $flags -lean-root named -c named/Odd-name.lean
 }
 
