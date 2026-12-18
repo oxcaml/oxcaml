@@ -2469,6 +2469,28 @@ let wait_without_promises () =
     (sleeper (fun cycles -> prerr_string (" " ^ string_of_int cycles))
       : unit Lean_task.t)
 
+(* A collection in which a finaliser raises an asynchronous exception is
+   over all the same: one due to time can be made later. The claim of the
+   first used to be kept, and no collection was ever due again. *)
+let[@inline never] arrange_break () =
+  let value = ref 1 in
+  Gc.finalise_last (fun () -> raise Sys.Break) value;
+  ignore (Sys.opaque_identity value : int ref)
+
+let check_interrupted_collection () =
+  arrange_break ();
+  (match Sys.with_async_exns Lean_task.collect with
+  | () -> ()
+  | exception Sys.Break -> ());
+  (* Due within ten times as long as the last collection took. *)
+  let rec due tries =
+    Lean_task.collect_if_due ()
+    || tries > 0
+       && (Unix.sleepf 0.05;
+           due (tries - 1))
+  in
+  check (due 200) "no collection is due after one that a finaliser interrupted"
+
 let check_waits_with_many_promises () =
   (match run_again_for_a_while ["many-promises"] with
   | Some (WEXITED 0), _ -> ()
@@ -2696,7 +2718,8 @@ let check_all () =
   check_resolved_promises ();
   check_waits_with_many_promises ();
   check_exit_races ();
-  check_blocked_stdout ()
+  check_blocked_stdout ();
+  check_interrupted_collection ()
 
 let () =
   match Array.to_list Sys.argv with

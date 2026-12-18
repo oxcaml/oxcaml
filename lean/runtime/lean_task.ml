@@ -464,6 +464,18 @@ let in_domain (body : unit -> unit) () =
   | () -> ()
   | exception Stack_overflow -> Lean_nat.stack_overflow ()
 
+(** [body ()], and then [over ()], whatever happens: an asynchronous exception
+    that [body] raises, such as [Sys.Break] from a finaliser or a signal
+    handler, is raised again from here as an ordinary one, except a stack
+    overflow, which ends the program as [in_domain] does. *)
+let until_over (body : unit -> unit) ~over =
+  match with_async_exns body with
+  | () -> over ()
+  | exception Stack_overflow -> Lean_nat.stack_overflow ()
+  | exception exn ->
+    over ();
+    raise exn
+
 (* Lean closures *)
 
 (** [f], a Lean closure, applied to [x]. *)
@@ -681,8 +693,12 @@ let collecting = Atomic.make 0
 let promise_wait = Atomic.make first_wait
 
 (** [collect ()], once [collecting] counts it, which it stops doing when the
-    collection is over. *)
-let collect_claimed () =
+    collection is over, even if a finaliser raises an exception in it
+    ([until_over]). *)
+let rec collect_claimed () =
+  until_over collection ~over:(fun () -> Atomic.decr collecting)
+
+and collection () =
   let start = now () in
   let start_cpu = Sys.time () in
   Gc.full_major ();
@@ -692,8 +708,7 @@ let collect_claimed () =
   wake_waiters ();
   let stop = now () in
   let cpu = Float.to_int ((Sys.time () -. start_cpu) *. 1e9) in
-  Atomic.set last_collection (stop, Int.max cpu (stop - start));
-  Atomic.decr collecting
+  Atomic.set last_collection (stop, Int.max cpu (stop - start))
 
 (** A full collection, after which the promises that it found unreachable
     are with the dropped ones, and the handles of [Lean_io] that it found
