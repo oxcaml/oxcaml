@@ -10701,7 +10701,12 @@ and type_function
               | Nolabel | Labelled _ ->
                 Misc.fatal_error "[default] allowed only with optional argument"
             in
-            let ty_default_arg =
+            (* [ty_default_poly] is the polymorphic type the default must
+               be checked against, if any. For an unannotated parameter
+               whose expected type is polymorphic, the body sees an
+               instance ([ty_default_arg]) but the default must still be
+               as general as the expected type. *)
+            let ty_default_arg, ty_default_poly =
               if has_poly then begin
                 let ( ~ty_internal, ~ty_external) =
                   transl_poly_optional_param
@@ -10710,9 +10715,12 @@ and type_function
                     pat
                 in
                 unify_pat_types pat.ppat_loc env ty_external ty_arg;
-                ty_internal
-              end else
-                extract_option_type env ty_arg_mono
+                ty_internal, Some ty_internal
+              end else if really_poly then
+                extract_option_type env ty_arg_mono,
+                Some (extract_option_type_poly env ty_arg)
+              else
+                extract_option_type env ty_arg_mono, None
             in
             (* The default is projected out of the [option], so its type must
                be representable even though optional argument types in general
@@ -10722,7 +10730,9 @@ and type_function
                 ~level:(Ctype.get_current_level ())
             in
             begin match
-              Ctype.constrain_type_jkind env ty_default_arg default_arg_jkind
+              Ctype.constrain_type_jkind env
+                (Option.value ty_default_poly ~default:ty_default_arg)
+                default_arg_jkind
             with
             | Ok () -> ()
             | Error err ->
@@ -10745,9 +10755,9 @@ and type_function
             (* Defaults are always global. They can be moved out of the
                function's region by Simplf.split_default_wrapper. *)
             let default_arg =
-              if has_poly
-              then (
-                let ty, vars = tpoly_get_poly ty_default_arg in
+              match ty_default_poly with
+              | Some ty_default_poly ->
+                let ty, vars = tpoly_get_poly ty_default_poly in
                 let default, vars =
                   with_local_level_generalize
                     ~before_generalize:(fun (default, univars) ->
@@ -10771,10 +10781,10 @@ and type_function
                   env
                   "default argument"
                   default
-                  ty_default_arg
+                  ty_default_poly
                   vars;
-                { default with exp_type = instance default.exp_type })
-              else
+                { default with exp_type = instance default.exp_type }
+              | None ->
                 type_expect env mode_legacy default (mk_expected ty_default_arg)
             in
             ty_default_arg, Some (default_arg, arg_label, default_arg_sort),
