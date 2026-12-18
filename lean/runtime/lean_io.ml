@@ -686,13 +686,17 @@ let sweep_lock = Mutex.create ()
 let sweeps = Atomic.make 0
 
 (* Closes the handles that a collection has found unreachable. The list is
-   only made again if there are some. *)
+   only made again if there are some; either way, the next sweep that
+   [register] makes is due once the list has doubled again. *)
 let sweep () =
   let dropped entry = not (Weak.check entry.owner 0) in
   let rec closing () =
     let all = Atomic.get handles in
-    if List.exists dropped all
-    then
+    if not (List.exists dropped all)
+    then (
+      Atomic.set kept_handles (List.length all);
+      Atomic.set added_handles 0)
+    else
       let dropped, kept = List.partition dropped all in
       if Atomic.compare_and_set handles all kept
       then (
@@ -706,7 +710,10 @@ let sweep () =
     ~finally:(fun () -> Atomic.decr sweeps)
     (fun () -> Mutex.protect sweep_lock closing)
 
-(* [handles] is swept when it has grown to twice what it was. *)
+(* [handles] is swept when it has grown to twice what it was at the last
+   sweep, so that it does not keep for ever the handles that their finalisers
+   have closed: a handle that is made pays for looking at one other, on
+   average. *)
 let rec register entry =
   let all = Atomic.get handles in
   if not (Atomic.compare_and_set handles all (entry :: all))

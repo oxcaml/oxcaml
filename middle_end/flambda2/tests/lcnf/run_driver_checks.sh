@@ -1208,6 +1208,59 @@ END
   fi
 }
 
+# Opening a handle costs the same however many the program keeps open: with
+# 16,000 open, each open went through all of them, and the program took
+# 2.1s where it takes 0.16s. The time for 16,000 opens, the best of three
+# runs, must be at most 64 times that for 1,000 (16 times for a cost that
+# does not grow); a limit on descriptors too low for 16,000 skips the check.
+check_opening_cost() {
+  local log ending count best took run
+  cat > Opens.lean <<END
+def main (args : List String) : IO Unit := do
+  let count := (args.headD "1000").toNat!
+  let start ← IO.monoMsNow
+  let mut keep := #[]
+  for _ in [0:count] do keep := keep.push (← IO.FS.Handle.mk "/dev/null" .read)
+  IO.println ((← IO.monoMsNow) - start)
+  for h in keep do h.flush
+END
+  compile -c Opens.lean || return 1
+  compile $libs Opens.cmx -o opens.exe || return 1
+  (ulimit -n 16200) 2> /dev/null || return 0
+  local times=
+  for count in 1000 16000; do
+    best=
+    for run in 1 2 3; do
+      new_log "opens_$count.out"
+      run_limited "$timeout" "$log.ending" \
+        sh -c 'ulimit -n 16200 && exec ./opens.exe "$1"' sh "$count" \
+        > "$log" 2>&1 || return 1
+      ending=$(cat "$log.ending") || return 1
+      took=$(cat "$log") || return 1
+      case $ending:$took in
+        "exit 0:"*[!0-9]* | "exit 0:") took=-1 ;;
+        "exit 0:"*) ;;
+        *) took=-1 ;;
+      esac
+      if [ "$took" -lt 0 ]; then
+        echo "  $check: opens.exe $count" \
+          "$(describe_ending "$timeout" "$ending"), output" \
+          "\"$(escaped < "$log")\"; expected exit 0 and a number of" \
+          "milliseconds; see $PWD/$log"
+        return 1
+      fi
+      if [ -z "$best" ] || [ "$took" -lt "$best" ]; then best=$took; fi
+    done
+    times="$times $best"
+  done
+  set -- $times
+  if [ "$2" -gt $((64 * ($1 > 4 ? $1 : 4))) ]; then
+    echo "  $check: opening 16000 handles took ${2}ms, and 1000 ${1}ms;" \
+      "expected at most 64 times as long; see $PWD/$log"
+    return 1
+  fi
+}
+
 # Reading a standard input that does not block, with nothing to read yet,
 # fails with EAGAIN as in Lean; the read used to raise Sys_blocked_io out of
 # the program. A read that has some bytes when the next would block returns
@@ -2047,7 +2100,7 @@ for check in stale_interface several_inputs archive_order \
     library_parallel lean_deps closed_standard_streams malformed_lcnf \
     too_many_parameters stubbed_extern descriptors_of_dropped_children \
     descriptors_across_domains spawn_after_failed_flush polling_cost \
-    last_line_without_newline \
+    last_line_without_newline opening_cost \
     nonblocking_standard_input host_sigpipe cache_repairs root_paths \
     unsupported_modes link_lookup macro_initialisers meta_imports \
     runtime_exports unit_names export_runs_nothing module_files \
