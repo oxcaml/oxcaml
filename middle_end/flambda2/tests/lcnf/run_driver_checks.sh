@@ -1864,6 +1864,25 @@ Left__Right__Inner, which could also be the unit of another module" \
     $ocamlopt $flags -lean-root named -c named/Odd-name.lean
 }
 
+# A program can declare a name that a module of Lean's library declares, if
+# it does not import that module. The exporter loads no more of Lean's
+# library than the program imports.
+check_names_of_lean_modules() {
+  cat > Ownjson.lean <<'END'
+inductive Lean.Json where
+  | null
+  | num (n : Nat)
+
+def Lean.Json.show : Lean.Json → String
+  | .null => "null"
+  | .num n => toString n
+
+def main : IO Unit := IO.println (Lean.Json.num 3).show
+END
+  compile $libs Ownjson.lean -o ownjson.exe || return 1
+  runs ownjson.exe 0 '3\n'
+}
+
 # Compiling a module does not run its initialisers, as with Lean's own
 # compiler. The program runs them.
 check_export_runs_nothing() {
@@ -2484,7 +2503,7 @@ for check in stale_interface several_inputs archive_order \
     unit_versions failed_elaboration lost_ctoridx_type \
     handles_sent_through_promises quick_start lookalike_units \
     search_path_limits \
-    lean_deps_spaces wide_constructors module_names \
+    lean_deps_spaces wide_constructors module_names names_of_lean_modules \
     lost_ctoridx_position \
     queued_reader_at_the_end; do
   if "check_$check"; then

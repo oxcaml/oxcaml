@@ -1581,7 +1581,7 @@ unsafe def main (args : List String) : IO UInt32 := do
       -- ([@[cpass]]), which are code of the user's modules. Those passes are
       -- therefore not applied.
       initSearchPath (← findSysroot)
-      let mut env ← importModules (imports.push { module := `Lean }) {}
+      let mut env ← importModules imports {}
       for ext in ← persistentEnvExtensionsRef.get do
         if ext.name == `Lean.Compiler.LCNF.passManagerExt then continue
         let old := ext.toEnvExtension.getState (asyncMode := .sync) env
