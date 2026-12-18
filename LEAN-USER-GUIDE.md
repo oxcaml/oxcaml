@@ -25,6 +25,13 @@ compiler adds an entry point. The entry point calls `main` with the
 command-line arguments and exits with the code that `main` returns. An
 uncaught error is reported as in Lean.
 
+The `main` of a Lean module that is not the last file of the program is
+not run. If the last file is a Lean module, the compiler prints a warning
+that names each earlier Lean module with a `main`. If the last file is
+OxCaml code, that code is the program, and it can call `main` itself (see
+"Using Lean definitions from OxCaml"). Lean's own compiler runs `main`
+wherever its module is in the link.
+
 Lean code called from OxCaml, `Hi.lean`:
 
 ```lean
@@ -54,13 +61,23 @@ ocamlopt -O3 Hi.lean main.ml -o hi
 The libraries needed by Lean code (`unix`, `lean_runtime` and
 `_lean/lean_lib.cmxa`, described below) are added to the link. Their
 directories, and the directories of the Lean files already compiled, are
-added to the include path of the OxCaml files that follow the Lean files on
-the same command line. They are not added to the include path of the other
-Lean files.
+added to the include path of the files that follow the Lean files on the
+same command line. With `-lean-library`, they are added for the OxCaml
+files only (see "Compiling under a build system").
 
 As with OxCaml sources, files can be compiled separately with `-c`:
 `ocamlopt -c Hi.lean` produces `Hi.cmi`, `Hi.cmx` and `Hi.o`. An OxCaml
 file compiled by a separate command needs `-I +lean_runtime -I _lean`.
+
+Without `-lean-library`, a Lean file that imports another Lean file of the
+program, directly or through other modules, is compiled against the
+`.cmx` file of that other file, as an OxCaml file would be. OxCaml must
+find that `.cmx` file in its search path: the current directory, a
+directory given with `-I`, or the directory of a Lean file compiled earlier
+by the same command. The compilation fails if OxCaml does not find the
+file, or finds a file other than the one produced by the last compilation
+of the imported module. The unit records the version of each unit against
+which it was compiled, and the link rejects any other version.
 
 ## What you need
 
@@ -92,6 +109,11 @@ anything, such as the Lean source. Use a dedicated directory instead. Even
 in its own directory, the compiler does not replace a hand-written `.mli`
 or `.ml` file with a generated file of the same name.
 
+The name of a module is the path of its file below the Lean root
+directory (see `-lean-root`). Some names are rejected, as described in
+"Module names" under "Limitations". The path of the Lean directory, and
+that of a library, must not contain a colon.
+
 ## Using Lean definitions from OxCaml
 
 Each Lean module has a generated interface, which is written to
@@ -101,15 +123,86 @@ Each Lean module has a generated interface, which is written to
 |---|---|
 | module `A.B.C` | unit `A__B__C` |
 | `def fooBar`, `Shape.area` | `foo_bar`, `shape_area` |
-| inductive type | variant type, constructors in the same order |
-| structure | record |
+| inductive type `Shape` | variant type `shape`, with the constructors in the same order, each named after the last component of its Lean name (`Shape.circle` is `Circle`) |
+| structure | record, with the fields named as declarations are (`fooBar` is `foo_bar`) |
+| structure whose fields are all `Float` | variant type with one constructor, as in `Mk of float# * float#` |
+| structure with one field at run time | the type of that field, or an abstract type (see "Type variables" below) |
 | `List α`, `Option α`, `α × β` | `'a list`, `'a option`, `'a * 'b` |
 | `Bool`, `Unit`, `String` | `bool`, `unit`, `string` |
 | `Nat`, `Int` | `Lean_types.Nat.t`, `Lean_types.Int.t` (arbitrary precision) |
 | `Array α` | `'a Lean_types.Array.t` |
 | `Float`, `UInt64`, ... | `float`, `int64`, ... |
 | `IO α` | `unit -> ('a, io_error) result` |
+| `Std.HashMap α β` | `('a, 'b) Std__Data__DHashMap__RawDef.std_dhash_map_raw` |
+| `IO.Ref α` | `(unit, 'a) Init__System__ST.st_ref` |
 | a type OxCaml cannot express | an abstract type or `Obj.t` |
+
+**Fields.** A field that is a proof or a type is not part of the record or
+of the constructor. A field that Lean stores unboxed has an unboxed type:
+
+- `float#` for `Float`;
+- `float32_u` for `Float32`;
+- `int64_u` for `UInt64` and `Int64`;
+- `nativeint_u` for `USize` and `ISize`;
+- `int#` for `Bool`, `Char`, an enumeration and the integers of at most 32
+  bits.
+
+In a record or a constructor, the other fields come first, in the order of
+the Lean declaration. The unboxed fields follow, in the order in which Lean
+lays them out: the `USize` and `ISize` fields, then the fields of 8, 4, 2
+and 1 bytes, each group in the order of the declaration. For instance, the
+structure
+
+```lean
+structure Person where
+  name : String
+  tall : Bool
+  score : Float
+  age : Nat
+```
+
+is `{ name : string; age : Lean_types.Nat.t; score : float#; tall : int# }`.
+
+**Names.** When several declarations of a module would have the same
+OxCaml name, the declaration whose Lean name is spelt as that OxCaml name
+keeps it, if there is one. Each of the others is named with that name,
+followed by `_Lean_` and its Lean name as Lean writes it in the names of C
+functions. In a module that declares `foo_bar`, `fooBar` and `Foo.bar`,
+the last two are `foo_bar_Lean_fooBar` and `foo_bar_Lean_Foo_bar`. The
+name of a declaration therefore changes only when another declaration of
+the module comes to have the same OxCaml name. OxCaml code that used the
+name then no longer compiles. If the new declaration is spelt as that
+name, the name denotes the new declaration instead. Types and fields are
+named in the same way. Constructors of different types can have the same
+name, as in OxCaml. A type annotation is needed where the compiler cannot
+tell which type is meant. The declaration `main` is always `main`.
+
+**Type variables.** An OxCaml type variable represents a Lean type
+parameter only where the OxCaml type relates its occurrences as the Lean
+type does. Otherwise OxCaml code could read a value at the wrong type
+without using `Obj`. The interface therefore follows three rules.
+
+- A declared type keeps all its type parameters. The type is abstract if
+  its representation does not mention one of them, or mentions it only
+  inside something that OxCaml cannot express. The structure
+  `structure Tagged (α : Type) where n : Nat` is the abstract type
+  `'a tagged`, not `Lean_types.Nat.t`, and `IO.Ref α` is abstract. OxCaml
+  code obtains values of such a type from Lean functions and passes them
+  back.
+- A parameter that is a family of types, such as `β : α → Type` in
+  `Std.DHashMap α β`, has an OxCaml type parameter. Where the family is
+  constant, the argument is the value of the family, so `Std.HashMap α β`
+  keeps `β`. For any other family, the argument is `Obj.t`, and so are the
+  values whose types the family determines: `Std.DHashMap.get?` returns
+  `Obj.t option`.
+- In the type of a value, a type variable that also occurs in a part of
+  the Lean type that OxCaml cannot express is `Obj.t` throughout. If
+  `Vec α n` is a type indexed by its length, `def head : Vec α (n + 1) → α`
+  is `unit -> Lean_types.Nat.t -> Obj.t -> Obj.t`. An instance whose type
+  loses a variable in this way is not exported.
+
+A value of type `Obj.t` that comes from Lean code may only be passed back
+to Lean code where Lean expects a value of the same Lean type.
 
 The generated interface is always used. A hand-written interface is an
 error, whether it is `Foo.mli` beside `Foo.lean` or at the path of the
@@ -144,14 +237,19 @@ with constructors and pattern-match on it, and OxCaml closures can be
 passed where Lean expects functions.
 
 A program whose entry point is OxCaml code calls
-`Lean_types.Program.start ()` once before running Lean code. A Lean `main`
-can be called from OxCaml as `Foo.main args ()` (or `Foo.main ()`). An
-OxCaml program that keeps its own process settings (its handler for
-uncaught exceptions, its signal handling and its minor heap) calls
-`Lean_types.Program.start_in_host ()` instead. If Lean code starts a
+`Lean_types.Program.start ()` once, after the Lean modules have been
+initialised and before it calls Lean code. The call therefore belongs in a
+unit that is linked after the Lean units. If the call is made earlier, the
+initialisers of the Lean modules run as if initialisation had finished:
+`IO.initializing` is false in them, and their tasks run on other domains.
+A Lean `main` can be called from OxCaml as `Foo.main args ()` (or
+`Foo.main ()`). An OxCaml program that keeps its own process settings (its
+handler for uncaught exceptions, its signal handling and its minor heap)
+calls `Lean_types.Program.start_in_host ()` instead. If Lean code starts a
 process before that call, for example in the initialiser of a Lean module,
-it sets `SIGPIPE` to be ignored, as Lean does. The host can restore its own
-setting after the call.
+the runtime sets `SIGPIPE` to be ignored and `SIGCHLD` to its default
+action, as a Lean program does when it starts. The host can restore its own
+settings after the call.
 
 Once the main domain of the host has begun to exit, a Lean task can no
 longer terminate the process. A function that the host registers with
@@ -171,7 +269,8 @@ line with imported modules first, as for OxCaml files.
 | `-leanopt <opt>` | pass an option to Lean |
 | `-lean-dir <dir>` | where compiled library modules are kept (`_lean`) |
 | `-lean-root <dir>` | the directory relative to which modules are named |
-| `-lean-stub-missing-externs` | fail at run time, not at compile time |
+| `-lean-stub-missing-externs` | compile what the runtime or the translator lacks as code that fails when run |
+| `-lean-task-fibers` | set the fiber stack size (link time only; the default when a Lean unit is linked) |
 | `-no-lean-task-fibers` | do not set the fiber stack size (link time only) |
 | `-lean-library <dir>` | use a prebuilt library instead of `-lean-dir` |
 | `-lean-make-library <dir>` | build such a library, and do nothing else |
@@ -182,28 +281,60 @@ line with imported modules first, as for OxCaml files.
 Given `-lean-root . Render/Vec3.lean`, the file is the module
 `Render.Vec3`. The default root is the directory of the file.
 
-With `-lean-stub-missing-externs`, code that uses a Lean primitive missing
-from the runtime, or an unsupported construct, still compiles. It fails
-only if that code is run.
+A module that calls a primitive of Lean's runtime that the OxCaml runtime
+lacks is rejected. A primitive of Lean's runtime is a C function whose
+name starts with `lean_`, or a function of the C mathematical library. The
+error names the primitive and the declaration that calls it. A call to any
+other `@[extern]` function is compiled as a call to a C function of the
+same name. As with Lean's own compiler, the program then links only if it
+is linked with a definition of that function. A module that contains a
+construct that the translator does not support is also rejected.
 
-By default, the link makes fiber stacks as large as the main stack. Each
-task of the pool then runs in a fiber, so a task that waits for another
-does not occupy a domain, unless no fiber can be allocated. A dedicated
-task runs in its own domain if one can be created, and is otherwise queued
-in the pool. `-no-lean-task-fibers` leaves the size of fiber stacks as set
-by other means (`OCAMLRUNPARAM`). Tasks then run in fibers only if that
-size is as large as the main stack, and otherwise on the stacks of
-domains. See `LEAN-SEMANTIC-DIFFERENCES.md`.
+With `-lean-stub-missing-externs`, such a module compiles, and the program
+fails only if it reaches that code. Every `@[extern]` function that the
+runtime lacks is then compiled in this way, including a C function of the
+program. Each unsupported construct is reported as an alert of kind
+`lean_unsupported`. `-alert -lean_unsupported` disables the alert, and
+`-alert ++lean_unsupported` makes it an error. `-w` and `-warn-error` do
+not apply to it.
+
+The modules of Lean's libraries are treated differently. In these modules,
+a call to a primitive that the runtime lacks always compiles, and nothing
+is reported, so that a program can import the module. The program fails
+only if it reaches the call. The message then names the primitive and the
+declaration that calls it.
+
+When one of the files given to the link is a unit compiled from Lean, the
+link makes fiber stacks as large as the main stack by default. Each task
+of the pool then runs in a fiber, so a task that waits for another does
+not occupy a domain, unless no fiber can be allocated. A dedicated task
+runs in its own domain. If too many dedicated tasks run at the same time,
+a new one waits for one of them to finish. The driver does not look for
+Lean code inside an archive or a pack (see "Limitations"). Give
+`-lean-task-fibers` to the link of a program whose Lean code is only
+there. `-no-lean-task-fibers` leaves the size of fiber stacks as set by
+other means (`OCAMLRUNPARAM`). Tasks then run in fibers only if that size
+is as large as the main stack, and otherwise on the stacks of domains. See
+`LEAN-SEMANTIC-DIFFERENCES.md`. Both options are rejected, before anything
+is compiled, by a command that does not link a program.
 
 When one Lean file imports another, compile the imported file first, or
 list it first on the command line.
 
 Some settings are fixed for Lean files, regardless of the command line.
 Floating-point operations are not fused (`-no-float-op-fusion`), so that
-the results match Lean's. The backend passes enabled by
+the results match Lean's. Lean code that is inlined into an OxCaml unit is
+compiled with the options of that unit instead: see "Fused multiply-add on
+arm64" in `LEAN-SEMANTIC-DIFFERENCES.md`. The backend passes enabled by
 `-cfg-block-layout`, `-cfg-merge-blocks`, `-cfg-copy-propagation`,
 `-cfg-value-propagation-float`, `-cfg-value-propagation-flow` and
 `-align-loops` are on. `-O3` is recommended.
+
+The options that change how OxCaml source is read apply only to the OxCaml
+files of a command. The interface generated for a Lean module, and the
+entry point generated for its `main`, are compiled without `-open`,
+`-open-cmi`, `-open-global`, `-bind`, `-nopervasives`, `-pp` and `-ppx`,
+and with warnings disabled.
 
 ## Compiling under a build system
 
@@ -233,11 +364,14 @@ directory must either not exist or be empty. The command writes into it:
   `MADE-BY-OCAMLOPT`;
 - last, `COMPLETE`.
 
-The units are compiled with the options given (`-O3`, `-g`, ...). A
-library is never changed afterwards. If the command fails, remove the
-directory before running the command again. A module whose imports are all
-in the library can only use modules of the library, so `-lean-modules Init`
-provides a library for every Lean file that imports nothing explicitly.
+The units are compiled with the options given (`-O3`, `-g`, ...), except
+`-for-pack`. The options and modes that are rejected for a Lean file (see
+"Limitations") are rejected here too, before the directory is created.
+Files given with `-impl` or `-intf` are ignored. A library is never
+changed afterwards. If the command fails, remove the directory before
+running the command again. A module whose imports are all in the library
+can only use modules of the library, so `-lean-modules Init` provides a
+library for every Lean file that imports nothing explicitly.
 The units are compiled one after another: for `Init` (687 units) at `-O3`,
 this took 24 minutes on a Linux x86-64 machine.
 
@@ -344,6 +478,8 @@ This command writes no files. It prints one line for each file, in the
 format of `ocamldep -modules`: the file, a colon, and the Lean modules that
 the file imports directly.
 
+- A space in the name of the file is preceded by a backslash, as
+  `ocamldep` writes it.
 - The modules are listed in order, each once. `Init` is among them unless
   the file starts with `prelude`.
 - A component of a name that is not an identifier is quoted, as in
@@ -428,12 +564,16 @@ link also depends on the `.cmi` of that module.
   intermediate code.
 - **Lean's libraries**, compiled from their Lean sources: lists, arrays,
   strings, hash maps and tree maps, arbitrary-precision `Nat` and `Int`,
-  fixed-width integers, floats, JSON, formatting.
+  fixed-width integers, floats, JSON, formatting, dates and times
+  (`Std.Time`).
 - **IO**: files, directories, standard streams, processes, environment,
-  clocks, random numbers.
+  the monotonic clock and the wall clock, random numbers.
 - **Parallelism**: Lean's `Task`s (`Task.spawn`, `IO.asTask`, `Task.map`,
-  `bind`, promises, cancellation) run on OxCaml domains. The task code of
-  the runtime is checked by OxCaml's `portable`/`contended` modes.
+  `bind`, promises, cancellation) run on OxCaml domains. The locks and
+  condition variables of `Std.Sync` (`Std.Mutex`, `Std.Condvar`,
+  `Std.RecursiveMutex`, `Std.SharedMutex`) work with them, as do the
+  barriers and channels built on them. The task code of the runtime is
+  checked by OxCaml's `portable`/`contended` modes.
 - **Arrays without reference counting**: Lean updates an array in place
   when there is only one reference to it. Here an array is an immutable
   tree. An update of one element copies the blocks on the path to that
@@ -463,18 +603,35 @@ annotation.
 - **No reference counts.** Lean code that relies on destructive updates of
   anything other than arrays (building a string in place, for instance)
   copies instead, and can take quadratic time where Lean takes linear
-  time.
+  time. A string is an OxCaml string, which does not record its number of
+  characters. `String.length` therefore counts them at each call, in time
+  proportional to the size of the string, where Lean reads a stored
+  number. A loop that asks for the length of the same long string at each
+  iteration (`while i < s.length`) takes quadratic time. Compute the
+  length once before the loop, or use `String.utf8ByteSize`, which takes
+  constant time.
 - **Deep recursion is slow.** Lean programs often recurse very deeply, and
-  the OxCaml collector scans the whole stack at each minor collection. Such
-  programs may also need a larger stack (`ulimit -s`, and
+  the OxCaml collector scans the whole stack at each minor collection. The
+  main stack is 8 MiB by default, whereas Lean runs `main` and each task on
+  a stack of 1 GiB. Non-tail recursion deeper than a few hundred thousand
+  frames therefore needs a larger stack (`ulimit -s`, and
   `OCAMLRUNPARAM=Xmain_stack_size=...`).
 - **Array-heavy code is slower** than Lean's. An update of one element
-  copies a few small blocks, where Lean writes one word. `push` costs 3 to
-  4 times as much as in Lean. `set!` costs about 7 times as much on a
-  thousand elements, and 25 times as much on a million. Reads cost the same
-  on small arrays and 2 to 3 times as much on large ones. Lean's `qsort`
-  benchmark, which does little but swap elements, takes 5 times as long as
-  when Lean compiles it.
+  copies a few small blocks, where Lean writes one word, and a read follows
+  a few pointers. Both cost more as the array grows. On arrays of a
+  thousand, a million and ten million elements:
+  - a read (`a[i]!`, `for`, `foldl`, `any`, `==`) costs 1.5 to 3 times, 2
+    to 6 times and 4 to 13 times as much as in Lean;
+  - `push` costs 6 to 8 times as much, and 2.5 times at ten million
+    elements, where Lean has to obtain new memory;
+  - `set!` costs about 11, 26 and 15 times as much;
+  - `map`, `modify`, `swap` and `reverse` cost 15 to 22 times as much on a
+    thousand elements, and 35 to 45 times as much on a million;
+  - `ByteArray.set!` costs 13, 32 and 41 times as much.
+
+  Lean's `qsort` benchmark, which does little but swap elements, takes 5
+  times as long as when Lean compiles it, and sorting ten million numbers
+  takes 20 times as long. No operation takes quadratic time.
 - **The first build is slow**: a minute or two to compile the modules of
   Lean's library that a program uses.
 - **Initialisation order.** As with OxCaml units, Lean modules are
@@ -488,19 +645,36 @@ annotation.
   opposite order from Lean.
 - **Lean packages with C code** (`@[extern]` to C written against `lean.h`)
   do not work, because Lean objects here are OxCaml values, not Lean's C
-  objects.
+  objects. A name that starts with `lean_` is taken for a primitive of
+  Lean's runtime, so a C function of the program cannot have such a name.
 - **Not available**: Lean's elaborator, kernel and interpreter (hence no
-  metaprogramming at run time), and the asynchronous IO of `Std.Internal`.
-  Programs that depend on registrations made by Lean modules that they do
-  not import (Lean's own parser, for example) do not work.
+  metaprogramming at run time), compacted regions, and the asynchronous IO
+  of `Std.Internal`, with `Std.Async` and `Std.Http`, which are built on
+  it. `instantiateMVars` and `instantiateLevelMVars` are not available
+  either. Lean implements them in C++ over the metavariable context of the
+  elaborator, which that code reads and updates by calling functions
+  compiled from Lean. Of the rest of `Init` and `Std`, the runtime lacks
+  `Std.Net.interfaceAddresses`, and the primitives of `Init.Data.Nat.Big`
+  and `Init.Data.Nat.BigRuntime`, Lean's own implementation of big
+  numbers, which no other module imports. As with any primitive that the
+  runtime lacks, a call to one of these in a module of Lean's libraries
+  fails only when it is reached (see "Options"). Programs that depend on
+  registrations made by Lean modules that they do not import (Lean's own
+  parser, for example) do not work.
 - **Interfaces are approximate**: types that OxCaml cannot express become
   abstract types or `Obj.t`. OxCaml code that uses a Lean module is
   type-checked against the OxCaml translation of its Lean types, and
   nothing more. The propositions in Lean types (the bound of a `Fin n`, the
   property of a subtype `{ x // p x }`, the invariants of a structure) are
   not checked. Values of abstract types or of `Obj.t` must come from Lean
-  code. A string passed to Lean code must be valid UTF-8, including a
-  string in a field or returned as the result of a function.
+  code. A value of type `Obj.t` must be passed back only where Lean
+  expects a value of the same Lean type. A value of type `unit` that Lean
+  code gives to OxCaml code is not always `()`. Where the Lean type is a
+  type, a proof or the state of the world of an `IO` action, the value is
+  one that OxCaml code must ignore. It must not be compared, hashed or
+  serialised (see "Erased values" in `LEAN-SEMANTIC-DIFFERENCES.md`). A
+  string passed to Lean code must be valid UTF-8, including a string in a
+  field or returned as the result of a function.
 - **Use `Lean_types`, not the runtime's other modules.** The modules called
   by compiled Lean code (`Lean_runtime`, `Lean_share`, `Lean_array` and
   others) are installed beside `Lean_types`, and OxCaml code can refer to
@@ -516,6 +690,45 @@ annotation.
   has the inductive type.
 - **Functions with more than 126 parameters** are rejected, with an error
   that names the function.
+- **A constructor with a scalar field can have at most 254 other fields.**
+  Lean stores some fields of a constructor as scalars, after the others.
+  These are the fields of type `UInt8`, `UInt16`, `UInt32`, `UInt64`,
+  `USize`, `Float`, `Float32`, `Char` or `Bool`, of a signed integer type
+  of fixed width, or of another enumeration. An OxCaml block can have at
+  most 254 values before its scalars. A structure or constructor with a
+  scalar field and 255 or more fields that are not scalars is therefore
+  rejected, with an error that names the type. Types and proofs do not
+  count, since Lean does not store them. Without a scalar field, any
+  number of fields is supported.
+- **A very long declaration can exhaust the stack of the compiler.** The
+  compiler uses stack in proportion to the length and to the nesting depth
+  of a declaration, as it does for OxCaml code. When the stack is
+  exhausted, `ocamlopt` stops with `Fatal error: exception Stack overflow`.
+  A `do` block of 1000 statements compiles with a stack of 8 MB, and one of
+  2000 statements does not. Raise the limit on the size of the stack
+  (`ulimit -s`) and compile again. With `ulimit -s unlimited`, the block of
+  2000 statements compiles in about five minutes, and needs 19 GB of
+  memory. Lean's own compiler has no such limit.
+- **Module names.** The unit of a module joins the components of its name
+  with two underscores, so the name of the unit must be an OxCaml module
+  name. Each component of the name of a module must therefore start with
+  an ASCII letter and continue with ASCII letters, digits, underscores or
+  apostrophes. A component must not end with an underscore or contain two
+  consecutive underscores, since the unit could then also be that of
+  another module (`A.B__C` and `A__B.C`). The following modules are also
+  rejected:
+  - two modules whose names differ only in the case of letters, in one
+    program, since their files would have the same names on a file system
+    that does not distinguish case;
+  - a module whose unit has the name of a unit of OxCaml's libraries or of
+    the Lean runtime (`Stdlib`, `Unix`, `Obj`, `Lean_...`);
+  - a module whose first component is `Init`, `Std`, `Lean` or
+    `LcnfInterface`, whatever the case of its first letter. Lean's own
+    libraries and the exporter have modules with these names, and Lean
+    would look for them where the files of the user's module are written.
+
+  Each of these errors names the module. Lean's own compiler accepts such
+  files (`hello-world.lean`, `Std.lean`).
 - **`.lcnf` files are the compiler's own.** The driver compiles the files
   written by the exporter. A file written or modified manually is not fully
   checked, and no interface is checked against it.
@@ -526,25 +739,43 @@ annotation.
 - **The Lean directory is a cache for interactive use.** It is not safe
   for two compilers to use it at the same time. An interrupted command can
   leave it inconsistent, in which case remove it. The directory records
-  the versions of Lean, of the Lean runtime and of the exporter, and the
-  format of `.cmx` files. (That format stays the same across versions of
-  the compiler that can read each other's files.) The driver rejects the
-  directory when one of these changes. It does not record the options with
-  which the units of Lean's libraries were compiled. After changing options
-  such as `-O3`, `-g`, `-opaque`, `-for-pack` or
-  `-lean-stub-missing-externs`, remove the directory or name another one
-  with `-lean-dir`. Builds that must be exact should use `-lean-library`.
+  the versions of Lean, of the Lean runtime and of the exporter, the
+  digest of the compiler's executable, and the format of `.cmx` files.
+  (That format stays the same across versions of the compiler that can
+  read each other's files.) The driver rejects the directory when one of
+  these changes, so a directory filled by one build of the compiler cannot
+  be used by another. The same holds for a library made by
+  `-lean-make-library`. The directory does not record the options with
+  which the units of Lean's libraries were compiled. After changing
+  options such as `-O3`, `-g`, `-opaque` or `-lean-stub-missing-externs`,
+  remove the directory or name another one with `-lean-dir`. (`-for-pack`
+  does not apply to these units.) A unit compiled from Lean keeps its
+  `.cmx` file when a later file of the same command fails to compile, so
+  the units of Lean's libraries are compiled once even if the first
+  commands fail. Two compilations of a unit do not produce the same files.
+  If a unit of Lean's libraries in the directory has lost one of its
+  files, the driver therefore compiles it again, together with every unit
+  of the directory that depends on it. The user's units that were compiled
+  against the earlier files must then be compiled again too, and the link
+  rejects them until they are. As with `-lean-library`, a unit keeps no
+  trace of an import if Lean inlined everything that the module uses from
+  it. Linking that unit with a newer version of the import is then not
+  rejected, so compile again the modules that import a module that has
+  changed. Builds that must be exact should use `-lean-library`.
 - **Only programs are linked with what Lean code needs.** The driver adds
   the libraries needed by Lean code, and the entry point that runs a Lean
   `main`, when it links an executable, or an object file with
   `-output-obj`. With `-a`, `-pack` or `-shared`, units made from Lean are
-  treated like other units, as is a pack of them when it is linked. A
+  treated like other units, as is a pack of them when it is linked. Lean
+  modules compiled with the same `-for-pack` can import each other. A
   program linked later with such an archive needs `unix.cmxa`,
   `lean_runtime.cmxa` and the archive `lean_lib.cmxa` of the Lean
   directory or library, given explicitly. The program does not run a Lean
-  `main` contained in the archive.
+  `main` contained in the archive. The link does not set the size of fiber
+  stacks for such a program either, unless `-lean-task-fibers` is given.
 - **Some options do not apply to Lean files**: `-i`, `-stop-after`,
-  `-Oclassic` and targets other than native code are rejected. The backend
+  `-Oclassic`, `-as-parameter`, `-parameter`, `-as-argument-for` and
+  targets other than native code are rejected. The backend
   passes with which Lean files are compiled (see "Options") are enabled
   regardless of the command line.
 - **Native code only.**

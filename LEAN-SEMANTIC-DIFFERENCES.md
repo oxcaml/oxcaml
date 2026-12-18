@@ -12,25 +12,62 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
 
 ## No reference counts
 
-- **Handles.** A handle that the program drops is closed some time after
-  the drop, whereas Lean closes it at the drop. Closing the handle releases
-  its file lock, and lets a child see the end of its input. Writes are
-  flushed immediately.
+- **Handles.** A handle that the program drops is closed once a collection
+  has found it unreachable, whereas Lean closes it at the drop. Closing the
+  handle releases its file lock and lets the reader of a pipe see the end
+  of its input. It also allows the file to be executed and, on NFS, its
+  directory to be removed.
   - Closing a dropped handle takes two steps. First, a collection finds the
     handle unreachable. Then its descriptor is closed, either by the domain
     that created the handle, when that domain next runs its finalisers, or
     by a sweep of the open handles that the runtime performs after a
     collection.
-  - The runtime forces a collection when it runs out of file descriptors,
-    and when `lock` or `tryLock` finds a lock held while another handle of
-    the program holds a lock. While a pipe to a child's input or a file
-    lock is open, it also forces collections from time to time when it
-    waits for, reads from or polls a child.
-  - There is no bound on the time before a drop takes effect. Until it
-    does, another process that waits for such a lock, or a child that waits
-    for the end of such an input, keeps waiting.
+  - A handle dropped before the first collection after its creation is
+    found by a minor collection. The handles of `IO.FS.readFile` and
+    `IO.FS.writeFile` are of this kind, as are most handles used within
+    one `IO.FS.withFile`. If a handle has been created since the last
+    collection, the runtime runs a minor collection before it starts a
+    child, before it sleeps, and when a directory cannot be removed
+    because it is not empty. While a file lock or a pipe that the program
+    writes to (the input of a child, or a FIFO) is open, the runtime also
+    does this when it waits for, reads from or polls a child.
+  - A handle that has survived a collection is found only by a major
+    collection. The runtime forces one when it runs out of file
+    descriptors, when a command cannot be executed because its file is
+    open for writing, and when `lock` or `tryLock` finds a lock held while
+    another handle of the program holds a lock. It also forces a major
+    collection, unless one ended recently, when a directory is not empty
+    and when it waits for, reads from or polls a child as above. These
+    collections take at most about a tenth of the time, so with a large
+    heap they are far apart.
+  - There is no bound on the time before the drop of such a handle takes
+    effect. Until it does, another process that waits for the lock, or for
+    the end of the pipe, keeps waiting. A program other than the command
+    that the runtime starts, such as a shell that the command runs, cannot
+    execute a file that the handle wrote ("text file busy"). On NFS, a
+    removed file that the handle has open stays in its directory under a
+    name that starts with `.nfs`, and `removeDir` can fail because the
+    directory is not empty. A child that writes to a pipe whose handle the
+    program has dropped keeps running.
+  - A handle given to a task with a dedicated thread survives a collection
+    before the task runs, because a new domain collects when it starts.
+    `IO.Process.output` and `IO.Process.run` give the input of the child
+    to such a task. A child that reads its input to the end therefore
+    takes at least a hundredth of a second. With a large heap it takes up
+    to ten times as long as a major collection: more than a second with
+    100 MB of live data, where Lean takes a few milliseconds.
+  - A minor heap smaller than the one that the runtime chooses
+    (`OCAMLRUNPARAM=s=...`) makes it less likely that a handle is dropped
+    before its first collection.
   - A wait for a child that began while no such pipe or lock was open
     forces no collections, even if a lock is taken later.
+  - Writes to a handle are flushed immediately, so an error of the file is
+    reported by the write. Lean buffers the writes, and reports the error
+    when the buffer is flushed. If that happens when the handle is closed,
+    Lean reports no error (`IO.FS.writeFile "/dev/full" "x"` succeeds in
+    Lean). The writes of two handles that append to one file reach the
+    file in the order of the writes, and in Lean in the order of the
+    flushes.
 - **`getLine` on input that does not block.** When only part of a line has
   arrived, `getLine` fails with the "try again" error, and a later call
   returns the whole line. In Lean, every later `getLine` on that stream
@@ -38,11 +75,9 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   partly arrived is returned in parts. If a part ends in the middle of a
   character, that character becomes U+FFFD.
 - **Standard output that does not block.** When standard output is
-  non-blocking and full, a read from standard input fails with the "try
-  again" error, because the runtime flushes standard output first. Lean
-  performs the read. Output that could not be written when a child was
-  started stays in the buffer and is written later. Lean drops it when the
-  child inherits standard output.
+  non-blocking and full, a write or a flush fails with the "try again"
+  error, as in Lean. The output that could not be written stays in the
+  buffer and is written later, whereas Lean drops it.
 - **Dropped tasks.** A task created by `Task.spawn`, `Task.map` or
   `Task.bind` still runs when nothing refers to it. Lean discards such a
   task if it is queued, and asks it to cancel if it is running. A task
@@ -53,19 +88,27 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   separate steps must happen first, and neither is bounded in time.
   - A collection must find the promise unreachable.
   - A domain must then resolve the promise, which runs its callbacks. This
-    is done by a domain that waits for a task while it holds no reference
-    being modified and forces no thunk, by an idle worker, or at the end of
-    the program.
+    is done by an idle worker, at the end of the program, or by a domain
+    that waits for a task while it holds no reference being modified,
+    forces no thunk, and neither holds nor waits for a lock of `Std.Sync`.
 
   Collections come from four sources:
   - the program's own allocation;
-  - a domain that waits for a task while some promise is unresolved, with
-    at most one such collection at a time, at a rate that falls from a
-    hundred a second to one a second;
+  - the timed collections described below;
   - the runtime, when it runs out of descriptors or waits for a child or a
     lock (these collections find dropped promises but do not resolve them);
   - the end of the program, whose first and last collections follow no
     schedule.
+
+  While some promise is unresolved, a domain that waits for a task, or a
+  worker that has nothing to run while a task is suspended, makes timed
+  collections. At most one such collection runs at a time. The interval
+  between two of them starts at a hundredth of a second and doubles up to
+  one second. A collection is also not started until ten times the
+  duration of the previous one has passed, where the duration includes the
+  processor time of every domain. These collections therefore take at most
+  about a tenth of the processor time. With a large heap or many domains, a
+  dropped promise can wait ten times as long as a full collection takes.
 
   A program that polls (`IO.hasFinished`, `IO.Promise.isResolved`) or
   sleeps instead of waiting sees a dropped promise resolved only when its
@@ -74,9 +117,10 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   polls for another dropped promise, if that promise is found after the
   callback's own promise has been resolved. The synchronous callbacks
   (`sync := true`) of a dropped promise run on the stack of the waiting
-  domain, so a wait made inside `IO.Ref.modify`, or while a thunk is being
-  forced, leaves them for later. A promise that is still reachable from
-  something that is kept is not dropped.
+  domain. A wait made inside `IO.Ref.modify`, while a thunk is being
+  forced or while a lock of `Std.Sync` is held therefore leaves them for
+  later. A promise that is still reachable from something that is kept is
+  not dropped.
 - **Array updates.** An `Array`, `ByteArray` or `FloatArray` is never
   updated in place. It is an immutable tree, and an update creates a new
   array that shares most of the tree with the old one. The results are the
@@ -100,12 +144,18 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
 - **Capacities.** `Array.emptyWithCapacity`, `ByteArray.emptyWithCapacity`
   and similar functions reserve nothing. A capacity that Lean could not
   allocate, but that is a possible size of an array, is therefore accepted.
+  `Array.replicate` and `ByteArray.replicate` accept such a size too when
+  the result fits in memory, because the full leaves of the result are a
+  single block. A size for which the result does not fit ends the program
+  as described in "Running out of memory".
 - **Exclusivity.** `isExclusiveUnsafe` is false for every object that is
   not a scalar, whereas Lean returns whether the reference count is one.
   `dbgTraceIfShared` never prints anything. The `LEAN_ABORT_ON_NONLINEAR`
   checks are not implemented.
-- **`Runtime.forget` and `hold`** do nothing. `markMultiThreaded` and
-  `markPersistent` both mark the value as shared.
+- **`Runtime.forget`, `hold`, `markMultiThreaded` and `markPersistent`** do
+  nothing. No value is marked before another task can use it. References,
+  thunks and tasks always synchronise their own accesses, and every other
+  value is immutable.
 
 ## Object identity
 
@@ -113,7 +163,16 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   is assigned to the object the first time that the object is queried.
   The result is stable for the lifetime of the object and is never reused,
   but it is not an address and is unrelated to allocation order. Hashes
-  computed from it differ numerically from Lean's.
+  computed from it differ numerically from Lean's. The address of a scalar
+  is `2n + 1`, where `n` is the OxCaml immediate. Lean computes it in the
+  same way from the number that it boxes, which differs from `n` in two
+  cases.
+  - For a negative `Int`, Lean boxes the low 32 bits.
+    `ptrAddrUnsafe (-1 : Int)` is 8589934591 in Lean and
+    18446744073709551615 here.
+  - For a constructor without fields of a type that also has constructors
+    with fields, Lean boxes the index among all the constructors of the
+    type, and `n` is the index among those without fields.
 - **Scalars.** OxCaml integers have 63 bits. A `Nat` from 2^62 to
   2^63 - 1 is therefore a block here and a scalar in Lean. An `Int` beyond
   32 bits that fits in 63 bits with its sign is a scalar here and a block
@@ -126,11 +185,35 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   contains an unfinished task is returned unchanged and not traversed, as a
   promise is, because the two look the same here. Two equal structures with
   a `Float32` field may be left as distinct objects, because the unused
-  half of the field's word can differ.
+  half of the field's word can differ. Lean also merges two objects of
+  different types whose representations in Lean are the same, such as
+  boxed `Float`, `UInt64` and `USize` values with the same bits. These
+  have different representations here and remain distinct.
+  `ShareCommon.State.shareCommon`, which `withShareCommon` calls in
+  `ShareCommonM`, differs from Lean in the same ways, except that Lean
+  also shares equal strings of different capacities there.
+- **Sharing in `Expr`.** The functions of Lean's kernel that traverse a
+  term (`instantiate`, `abstract`, `liftLooseBVars`, `hasLooseBVar`,
+  `replace`, `find?`, `instantiateLevelParams`, `==`, `Expr.lt` and their
+  variants) record the subterms that they have visited, so that a shared
+  subterm is visited once. Lean records a subterm whose reference count is
+  above one. Here a subterm is recorded if its depth is above 2.
+  - The results are equal to Lean's, but which of their subterms are one
+    object can differ.
+  - `instantiate` and its variants lift a substituted term once for each
+    number of binders under which it is placed, where Lean lifts it once
+    for each bound variable object.
+  - The function given to `Expr.replace`, `find?` or `findExt?` can be
+    applied to a shared subterm more often than in Lean.
+  - Of the recorded subterms that are equal but are separate objects, only
+    the eight most recent are kept. A term can therefore take much longer
+    to traverse than in Lean if, at several levels of nesting, it has more
+    than eight equal subterms that are separate objects and that each
+    occur several times.
 - **Budgeted equality on `Expr`.** `eqvBudgeted` and `equalBudgeted` cache
-  subterms by depth, where Lean uses the reference count. They can
-  therefore return `undef` where Lean returns a definite answer, or the
-  reverse.
+  subterms by depth, where Lean uses the reference count, and keep a
+  bounded number of them (see "Sharing in `Expr`"). They can therefore
+  return `undef` where Lean returns a definite answer, or the reverse.
 
 ## Compilation
 
@@ -146,25 +229,73 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   both register something in a shared table whose order can be observed.
 - **Constants and `initialize` within a module.** A constant is computed
   after the declarations on which it depends, rather than in declaration
-  order among the `initialize` actions of its module, so a constant that
-  reads a reference set by an earlier `initialize` can see the value that
-  the reference had before that action.
+  order among the `initialize` actions of its module. A constant that
+  reads a reference set by an earlier `initialize` can therefore see the
+  value that the reference had before that action. Constants that do not
+  depend on each other are computed in an order derived from their names,
+  where Lean computes them in the order of their declarations. The
+  difference is visible when two such constants print something as they
+  are computed, for example a panic message.
+- **Constants that depend on themselves.** Unsafe code can define a
+  constant with a function that refers to the constant. As in Lean, such a
+  constant is computed when its module is initialised. If the computation
+  itself reads the constant, Lean reads a value that is not yet set. Here
+  the computation starts again, and the program ends with a stack
+  overflow.
 - **Which modules are initialised.** Only modules that are referred to, or
   that have `initialize` declarations, are linked.
+- **Which `main` runs.** A program runs the `main` of the last file given
+  to the link, if that file is a Lean module. Lean runs `main` wherever
+  its module is among the files linked. The driver prints a warning about
+  a `main` that the program does not run.
+- **Names of modules.** A file whose name is not an ASCII OxCaml
+  identifier (`hello-world.lean`), and a module named after a root of
+  Lean's own libraries (`Std.lean`), are rejected. Lean compiles both. The
+  rules are given in "Module names" in `LEAN-USER-GUIDE.md`.
 - **`@[export]`.** A function exported under a C name is found only in the
   module that names it or in its imports. Lean's linker finds it anywhere.
 - **Erased values.** An erased value is a function that returns itself
   when applied. In Lean it is the boxed number zero, and applying it
-  returns the same value. OxCaml callers pass `()`.
-- **Closed terms.** A constant subterm is computed when it is first used,
-  and then kept, as in Lean. If several tasks first use one at the same
-  time, each may compute it, and all then use the value of the first task
-  to finish. Lean makes the other tasks wait. The constant subterms of
-  `main` and of constants are instead computed in place, since that code
-  runs once. Only the cost differs. A boxed constant (`_boxed_const`) is
-  computed at first use. Lean computes it when its module is initialised.
-  A closed call to another function of the same mutual block is computed
-  once. Lean computes it at each use.
+  returns the same value. In a generated interface the type of an erased
+  value is `unit`. OxCaml code passes `()` where Lean code expects an
+  erased value, and Lean code ignores it. Where Lean code gives an erased
+  value to OxCaml code, the value is that function, not `()`. This is the
+  case for:
+  - the last argument of an OxCaml function that Lean code runs as an `IO`
+    action;
+  - an argument that is a type or a proof, when Lean code calls an OxCaml
+    function;
+  - a component whose Lean type is a type, such as the first component of
+    a value of `(α : Type) × α`.
+
+  OxCaml code must ignore such a value. Comparing it with `()`, hashing it
+  or serialising it gives a wrong result or raises an exception. Where the
+  compiler has inlined the Lean function, it can also stop the program
+  with "Invalid code".
+- **Closed terms.** A constant subterm that Lean's compiler moves out of
+  its function is computed when it is first used, and then kept, as in
+  Lean. The other constant subterms are computed at each use, as in Lean.
+  These include the subterms under
+  `set_option compiler.extract_closed false`. The closed terms of
+  constants are treated as those of the other declarations, as in Lean.
+  The differences are the following.
+  - A constant subterm of `main` is computed where it stands, whether or
+    not the path that runs uses it. A term of `main` that is expensive,
+    panics, traces or does not terminate therefore behaves differently
+    from Lean. Two panics inside such terms can also come in another
+    order.
+  - If several tasks first use a closed term at the same time, each may
+    compute it, and all then use the value of the first task to finish.
+    Lean makes the other tasks wait.
+  - A boxed constant (`_boxed_const`) is computed at first use. Lean
+    computes it when its module is initialised.
+  - A constant subterm that Lean left in place is computed once if Lean
+    moved an identical subterm out of another declaration of the same
+    module. Lean computes it at each use.
+  - The value of a closed term is kept until the program ends, as in Lean.
+    Here the collector traverses it at each major collection. A program
+    that computes a large closed term and then allocates much can
+    therefore be several times slower than if the value were not kept.
 - **Code marked `meta`.** Under `module`, code marked `meta` is still part
   of the program. A module that a `meta` declaration uses through
   `meta import` is linked and initialised when the program starts, and a
@@ -180,17 +311,46 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   that have fields, and scalar fields follow OxCaml's layout. The
   difference is visible to foreign code, and to Lean's unsafe queries of an
   object's tag.
+- **Fused multiply-add on arm64.** Lean never fuses a floating-point
+  multiplication with the addition or subtraction that follows it, and
+  neither does a Lean unit compiled here. However, that setting belongs to
+  the unit being compiled, not to the code. When the optimiser inlines a
+  Lean function into an OxCaml unit, the arithmetic of the function is
+  compiled with the options of that unit. By default the arm64 backend
+  then fuses `a * b + c` into one operation, which rounds once where Lean
+  rounds twice. One Lean function can therefore return different results
+  when Lean code and OxCaml code call it. To prevent this, compile the
+  OxCaml units that call Lean code with `-no-float-op-fusion`. The entry
+  point that the driver generates for a Lean `main` is compiled in that
+  way, so a program made only of Lean modules is not affected. The x86-64
+  backend does not fuse these operations, so x86-64 is not affected
+  either.
 
 ## Tasks
 
 - **Scheduling.** Tasks run on a pool of domains.
-  - With `-lean-task-fibers`, the default, each task of the pool runs in a
-    fiber, and a task that waits yields its domain to another task. When
-    no fiber can be allocated, a task runs on the stack of its worker, and
-    keeps that worker while it waits.
+  - With `-lean-task-fibers`, the default when a unit compiled from Lean
+    is given to the link, each task of the pool runs in a fiber, and a
+    task that waits yields its domain to another task. When no fiber can
+    be allocated, a task runs on the stack of its worker, and keeps that
+    worker while it waits.
   - A dedicated task (`Task.Priority.dedicated`) runs on its own domain,
-    not in a fiber. If no more domains can be created, it is instead
-    queued in the pool with the highest priority.
+    not in a fiber, and never on a worker of the pool. Only a limited
+    number of dedicated tasks have domains at the same time, so that some
+    domains are left for the pool. The limit is the number of domains that
+    OxCaml allows (128 by default, `d` in `OCAMLRUNPARAM`), less one for
+    the main domain, less the maximum number of workers or eight,
+    whichever is smaller. It is 119 with the defaults on a machine with at
+    least nine processors. It is at least one when OxCaml allows three
+    domains or more. A dedicated task started beyond the limit waits, and
+    runs on the first of those domains to finish its task. Lean has no
+    such limit. If no domain can be created for a dedicated task and no
+    dedicated domain exists, the task is queued in the pool with the
+    highest priority.
+  - When no domain can be created for the pool, because dedicated tasks or
+    a host program use them all, the pool continues with the workers that
+    it has, and tries again after a hundredth of a second. While the pool
+    has no worker at all, a task runs at the point where it is started.
   - When tasks do not run in fibers (see "Stack size"), a waiting task
     keeps its domain, and the pool grows, up to 96 workers. Lean grows its
     pool without that bound.
@@ -202,10 +362,51 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   starts. It is one million words (8 MiB, the usual size of the main
   stack), unless `-ocamlrunparam` or `OCAMLRUNPARAM` sets
   `Xfiber_stack_size`. If the main stack is larger than that, tasks do not
-  run in fibers. The only effect of `-no-lean-task-fibers` is that the link
-  does not set this size, which then has the value set by other means.
+  run in fibers. The link sets this size only when a unit compiled from
+  Lean is given to it, or when `-lean-task-fibers` is given. The only
+  effect of `-no-lean-task-fibers` is that the link does not set this size,
+  which then has the value set by other means.
 - **Redirected standard streams** belong to the task and move with it. A
   new task starts with none. In Lean, they belong to the thread.
+- **Locks and condition variables.** `Std.BaseMutex`,
+  `Std.BaseRecursiveMutex`, `Std.BaseSharedMutex` and `Std.Condvar` are
+  not the locks of the operating system, which block a thread and belong
+  to it.
+  - A task that waits for a lock or for a notification waits as it does
+    for a promise. A task in a fiber yields its domain to another task, so
+    tasks that wait for a lock never prevent the pool from running the
+    task that holds it. In Lean, each of them blocks a thread of the pool.
+  - Requests for a lock are granted in the order in which they were made.
+    A reader of a shared mutex waits behind a waiting writer.
+    `Condvar.wait` returns only after a notification.
+  - A lock that is released while tasks wait for it passes directly to
+    the task that has waited longest, which the pool must then continue.
+    A lock that many tasks want at the same time therefore changes hands
+    more slowly than in Lean, where a running thread may take a lock ahead
+    of the waiting threads. With 80,000 tasks waiting on a machine with 64
+    processors, the lock changes hands in about 12 microseconds, against
+    1.5 in Lean.
+  - A recursive mutex belongs to a task, together with the tasks that run
+    on its stack, and stays with the task when the task continues on
+    another domain. In Lean it belongs to a thread. The tasks that run on
+    the stack of a task are the synchronous tasks that it starts, as in
+    Lean, and also a task that it runs itself (see "`Task.get` on a task
+    that has not started" and "`LEAN_NUM_THREADS=0`"). Such a task is
+    granted a recursive mutex that the waiting task holds. In Lean it runs
+    on another thread, where `lock` waits and `tryLock` fails.
+  - Unlocking a lock that nothing holds does nothing, and a task may
+    unlock a lock that another task locked. Lean leaves both undefined. A
+    task that locks a `BaseMutex` that it already holds waits
+    indefinitely.
+  - A task that holds a lock, or waits for one, does not resolve dropped
+    promises when it waits (see "Dropped promises").
+  - A task that waits for a lock or a notification has an unresolved
+    promise of its own. The domains that wait in the meantime therefore
+    make the timed collections described in "Dropped promises".
+  - With `LEAN_NUM_THREADS=0`, waiting for a lock or a notification is an
+    error, as is any other wait.
+  - A task that still waits for a lock when `main` returns is abandoned,
+    as described in "End of program". Lean would not exit.
 - **`IO.getTID`** is the process identifier plus the number of the domain,
   and can change across a wait when tasks run in fibers.
 - **End of program.** When `main` returns, the program proceeds as
@@ -223,12 +424,28 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   nothing that depends on it runs. None of these steps is taken while
   another domain is ending the process. A worker asleep on something that
   can no longer happen is abandoned, whereas Lean would not exit.
-  `IO.Process.exit` does not wait.
+  `IO.Process.exit` does not wait. Every task that is queued during these
+  steps runs. In Lean, a task that a dedicated task queues after the
+  workers of the pool have ended does not run.
 - **`Task.get` on a task that has not started** may run the task on the
   caller's stack, which is visible through `IO.getTID` and the stack
-  depth. `Task.get` called from a synchronous task waits. Lean panics.
+  depth. A dedicated task is never run in this way. `Task.get` called from
+  a synchronous task waits. Lean panics.
+- **A reference emptied by `ST.Ref.take`.** The unsafe `ST.Ref.take`
+  empties a reference until `ST.Ref.put` fills it again. Until then,
+  `get`, `set`, `swap`, `modify` and `take` on that reference wait,
+  whichever task emptied it. Lean does the same for a reference that
+  another thread can reach, or that an `initialize` declaration created.
+  For any other reference, Lean ends the program with the internal panic
+  `null reference read`. A task that empties a reference and then uses it
+  again before the `put` therefore waits indefinitely here. The same
+  applies to a task that uses a reference after an OxCaml exception has
+  escaped from the function that it passed to `modify`, since `modify` is
+  a `take` followed by a `put`.
 - **`LEAN_NUM_THREADS=0`** runs each task at the point where it is
-  started. Waiting for something unresolved is then an error.
+  started. Waiting for something unresolved is then an error. The same
+  holds when OxCaml allows a single domain (`d=1` in `OCAMLRUNPARAM`, or a
+  compiler configured without `--enable-multidomain`).
 - **`IO.Promise.new` before the task manager runs** (in an `initialize`
   declaration), or with `LEAN_NUM_THREADS=0`, creates a promise that can be
   resolved. Lean stops with an internal panic.
@@ -239,11 +456,23 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   is collected, and kept, when the program next starts or waits for a
   child. Until then the child remains a zombie. Lean's event loop collects
   the status when the child exits.
+- **Reading ahead on standard input.** Standard input is read up to 64 KiB
+  at a time, where Lean reads one block (4 or 8 KiB). As in Lean, a
+  program that ends leaves a standard input that can seek at the first
+  byte that it has not consumed. A child that inherits standard input
+  while the program runs starts after the bytes that the program has read
+  ahead, of which there are more here.
 - **Running out of memory.** An allocation whose size the Lean runtime
   checks beforehand fails as in Lean. An allocation that OxCaml's own
   runtime cannot satisfy ends the program with `Fatal error: Out of memory`
   and SIGABRT. In that case Lean prints `INTERNAL PANIC: out of memory` and
-  exits with status 1.
+  exits with status 1. Lean allocates the whole result of `Handle.read`
+  before it reads, so a count that cannot be allocated ends the program
+  with that internal panic. Here the result grows as the bytes arrive. The
+  read returns the bytes that are available, and a count of 2^57 or more
+  returns the "not enough memory" error. `IO.getRandomBytes` with such a
+  count returns the same error, where Lean panics unless the count is
+  within 24 of 2^64.
 - **Stack overflow.** As in Lean, a stack overflow ends the program with
   Lean's message and SIGABRT. A stack overflow on the main domain while
   another domain is starting may instead end the program with SIGBUS.
@@ -252,10 +481,6 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   exits without running the functions that an OxCaml host program
   registered with `at_exit`. Lean's C `exit` runs the functions registered
   with `atexit` on the calling thread.
-- **An error from `main` while a task exits.** If `main` fails with an
-  error at the moment when a task calls `IO.Process.exit`, the message
-  `uncaught exception: ...` may be printed, although the exit status is the
-  task's. Lean prints no message in that case.
 - **SIGPIPE in an initialiser.** A program ignores SIGPIPE from the start
   of its `main`, and also from the moment when an `initialize` declaration
   first starts a child. An initialiser that writes to a closed pipe before
@@ -263,6 +488,10 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   gets an error that it can catch.
 - **File times** returned by `metadata` lose the nanoseconds below about a
   quarter of a microsecond, since they pass through a float.
+- **Network addresses.** `Std.Net.IPv4Addr.ofString`, `IPv6Addr.ofString`
+  and the two `toString` functions use the C library, where Lean uses
+  libuv. On Linux with glibc the results are the same. Another C library
+  may accept or print an address differently.
 - **Backtraces.** The backtrace printed by a panic or by `dbgStackTrace`
   shows OxCaml's frames, in OxCaml's format, and only the frames that have
   debugging information. `LEAN_BACKTRACE_RAW` has no effect.
@@ -284,11 +513,16 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   original.
 - A value with one field that contains an unfinished task is rejected with
   the error message for promises, since the two look the same here.
+- For a closure that captured several values that cannot be copied, the
+  error may concern a different one of them from Lean's. Lean reports the
+  value captured last. The order here is that of the environment of the
+  closure, which OxCaml chooses.
 - A cycle from a task or a thunk back to itself through constructors is
-  preserved. If the cycle also passes through a second task or thunk, such
-  as one created by `Task.pure` or `Thunk.pure`, the copy of that second
-  task or thunk points to the original, not to the copy. The copy is equal
-  to the original, and only the physical identity of objects differs.
+  preserved. If the cycle also passes through a second task or thunk whose
+  value is the first one itself, such as `Task.pure first`, the copy of
+  that second task or thunk contains the original of the first, not its
+  copy. The copy is equal to the original, and only the physical identity
+  of objects differs.
 
 ## Where Lean's runtime is wrong and this one is not
 
@@ -301,3 +535,14 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   with the same error as the other functions on paths. Lean does not check
   the path in this function, and changes to the directory named by the
   part before the byte.
+- **`Handle.truncate` with buffered data.** Lean truncates the file at the
+  position that C's stream reports, without flushing the stream. Bytes
+  that the program wrote before `truncate`, and that C had not yet
+  written, reach the file afterwards, after a gap of zero bytes. Bytes that
+  C had read ahead are still returned by later reads, although the file no
+  longer contains them. Here the file is truncated at the position that
+  the program sees, after its writes, and later reads see the truncated
+  file.
+- **A write to a handle opened for reading** fails in both. In Lean every
+  later `getLine` on the handle fails too, because C's error indicator
+  stays set. Here later reads succeed.

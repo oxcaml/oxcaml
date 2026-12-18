@@ -8,9 +8,8 @@ or later work.
 
 Each of these needs a design decision rather than a local change. The
 first three form one piece of work: deciding which values may pass between
-OxCaml and Lean, and at which types (item 4.7 of the plan in
-`LEAN-LCNF-REVIEW.md`). The last two are checks on the inputs of the
-compiler (item 4.8).
+OxCaml and Lean, and at which types. The last two form another: checking
+the inputs of the compiler.
 
 ### D1. Erasing a proof turns a safe function into a cast
 
@@ -28,7 +27,12 @@ compiler (item 4.8).
   abstract) when an erased proof relates type variables that are
   otherwise unrelated in its OxCaml type.
 - **Related, fixed.** Declarations marked `unsafe` are no longer exported
-  (review lines 68-72), except a program's `main`.
+  (review lines 68-72), except a program's `main`. A type variable no
+  longer survives where the translation drops or loses the part of a type
+  that relates it to another. Such a declared type is abstract, and such a
+  variable in the type of a value is `Obj.t` (review 8, EX-2). Proofs are
+  not covered, since almost every proof mentions the type variables of its
+  declaration.
 
 ### D2. `ShareCommon.shareCommon` merges OxCaml references of different types
 
@@ -51,12 +55,25 @@ compiler (item 4.8).
 - **What happens.** `def toNat (x : UInt32) : Nat` is exported as
   `int -> Lean_types.Nat.t`. A client can pass `-1` and get a negative
   `Nat`, which the abstract `Nat` type is supposed to rule out.
+- **Unboxed fields.** The same holds for a field that Lean stores unboxed.
+  A `Bool`, a `Char`, an enumeration and the integers of at most 32 bits
+  are all exported as `int#`, so a client that builds a record or a
+  constructor can store any number there. The constructor
+  `| tagged (c : Color) (n : UInt32) (name : String)` is
+  `Tagged of string * int# * int#`. For an enumeration, a number that is
+  not the index of a constructor makes a Lean `match` on the field jump
+  outside its table, and the program crashes (review 8, EX-4:
+  `Iface.lean`, `client2.ml`). The field cannot have the OxCaml type of
+  the enumeration, because a value of that type is a tagged integer and
+  the field contains an untagged one.
 - **Where.** Review lines 92-101 (`Check.lean`, `client.ml`).
 - **Why deferred.** This needs the same decision as D1 and D2. The
   interface exports bounded unsigned types as `int` and trusts the client.
 - **What would fix it.** Export `UInt8`, `UInt16`, `UInt32` and `Char` as
   abstract types with checked constructors, or wrap each exported
-  function so that it checks or masks such arguments.
+  function so that it checks or masks such arguments. For unboxed fields,
+  export a type that has such a field with `private` constructors, so
+  that only Lean code creates its values.
 - **Related, fixed.** `getObjTagNat` on an immediate no longer returns a
   negative or 64-bit `Nat` (review lines 102-112).
 
@@ -96,12 +113,12 @@ compiler (item 4.8).
 
 Small changes that were not made because each involves a choice:
 
-- **Arrays.** `LEAN-ARRAYS-DESIGN.md` lists ways to make updates cheaper,
-  with the gain and the cost of each. Copying full nodes without a C call
-  would take about a quarter off `set` and `swap`, and is a small change
-  but an ugly one. Updating in place where the translator proves an array
-  unshared would give Lean's cost for loops that fill an array, but needs
-  an analysis and a second set of runtime functions.
+- **Arrays.** Two ways to make updates cheaper have been considered.
+  Copying full nodes without a C call would take about a quarter off `set`
+  and `swap`, and is a small change but an ugly one. Updating in place
+  where the translator proves an array unshared would give Lean's cost for
+  loops that fill an array, but needs an analysis and a second set of
+  runtime functions.
 - **The cost of a wait inside `IO.Ref.modify`.** A domain that waits for a
   task runs the synchronous callbacks of dropped promises on its own stack.
   A wait made inside `IO.Ref.modify` could therefore run a callback that
@@ -111,9 +128,12 @@ Small changes that were not made because each involves a choice:
   callback while the count is non-zero (`Lean_ref.held`). This mechanism is
   in place for now, and it is a performance problem. Every `modify` and
   `modifyGet` of a reference, and every forced thunk, looks up domain-local
-  state and updates the count. `take` and `put` of an unshared reference
-  in a loop take 8.9 ns instead of 4.4 ns. A cheaper way to keep the
-  callbacks off a stack that holds a reference is needed.
+  state and updates the count. `take` and `put` of a reference in a loop
+  take 8.9 ns instead of 4.4 ns. A cheaper way to keep the callbacks off a
+  stack that holds a reference is needed. The locks of `Std.Sync` use the
+  same count: `lock` raises it, also while it waits, and `unlock` lowers
+  it. A lock that one task locks and another unlocks leaves the count of
+  the first task raised.
 - **The pinned Lean installer in CI.** `.github/workflows/build.yml` now
   pins elan 4.5.0, and checks a SHA-256 digest for each architecture
   (x86_64 and aarch64 Linux). Both digests were obtained from the GitHub
@@ -151,8 +171,7 @@ Structure, with no change of behaviour:
 - splitting `lean_runtime.ml`, `lean_io.ml`, `lean_expr.ml` and the
   exporter's stages;
 - the scheduler of `lean_task.ml`;
-- one classifier of objects for `lean_copy.ml`, `lean_share_common.ml` and
-  `lean_share.ml`;
+- one classifier of objects for `lean_copy.ml` and `lean_share_common.ml`;
 - one OxCaml checker in place of the Perl parsers of the coverage and
   signature scripts;
 - splitting `runtime_checks.ml`.
@@ -180,9 +199,6 @@ Smaller:
 - `-nocwd -lean-make-library` works, because the driver names its own
   files explicitly (the fourth confirmation review ran it). However, no
   driver check covers it, since making a library takes about a minute.
-- `-I-manifest`, `-H-manifest` and a directory whose name contains a colon
-  are rejected when a Lean file is compiled or linked, but not by
-  `-lean-make-library` (fourth confirmation review, `make-extra.log`).
 - In a command that compiles a Lean file and an OxCaml file with `-nocwd`,
   the object of the OxCaml file is looked for in the search path, as
   `ocamlopt` does for any `.ml` file. A stale object with the same relative
@@ -192,7 +208,9 @@ Smaller:
   `driver/compenv.ml` that affects every OxCaml program.
 - Conversion of large numbers to and from decimal is quadratic.
 - `lean_version.ml` is maintained manually, not generated from the
-  toolchain.
+  toolchain. The test `Versions` compares it with the toolchain, and
+  `run.sh` skips that test when the Lean in use is not the release named
+  in `lean/tools/lean-toolchain`.
 - The six CFG passes with which Lean files are compiled stay enabled even
   when the corresponding `-no-...` option is given.
 - Errors from the translator name the declaration but give no source
@@ -201,3 +219,62 @@ Smaller:
 - In a mixed block with a `Float32` field, the unused half of the field's
   word is not cleared. This is why `shareCommon` may leave equal records
   as distinct objects.
+- A host OxCaml program whose signal handler or finaliser raises an
+  asynchronous exception (`Sys.Break` under `Sys.catch_break`, for
+  instance) while a domain waits for a task leaves the scheduler in an
+  inconsistent state. The mutexes of the scheduler are not left locked.
+  However, the task that the domain was running never finishes, and the
+  counts of sleeping domains are not restored. The end of the program may
+  then not wait for the tasks, or may wait indefinitely (review 8, TK-10,
+  `runtime-expr/items/item1.ml`). Programs whose entry point is generated
+  by the driver are not affected.
+- `IO.Process.output` and `IO.Process.run` with an input are slow: by ten
+  milliseconds with a small heap, and by seconds with a large one. The
+  handle of the child's input is given to a task with a dedicated domain.
+  A new domain enlarges its minor heap when it starts
+  (`Lean_task.adopt_minor_heap`), which runs a minor collection while the
+  task still has the handle. The handle is then found only by a major
+  collection, and the child waits for that collection before it sees the
+  end of its input (review 8, IO-17, `runtime-io/dropped/Slow.lean`). If
+  new domains started with the minor heap that the runtime wants, the
+  collection that a domain runs when it ends would find the handle. This
+  would be the case, for example, if the driver linked the program with
+  `-ocamlrunparam s=8M`. With `OCAMLRUNPARAM=s=8M`, ten calls take 17 ms
+  instead of 123 ms, and 158 ms instead of 12 s with 100 MB of live data.
+- A recursive mutex (`Std.RecursiveMutex`) can be granted to a task that
+  runs on the stack of its holder. This happens when the holder waited
+  for that task before a worker had started it, or when tasks run where
+  they are started (`LEAN_NUM_THREADS=0`). In Lean such a task is on
+  another thread, where `lock` waits and `tryLock` fails. The lock
+  identifies its holder by its stack. `Lean_task` could instead give a
+  number to each task that is not synchronous, and to each domain outside
+  any task, and the lock could use that number.
+- A task that waits for a lock or a condition variable of `Std.Sync`
+  waits for a promise, since that is the only wait that `Lean_task`
+  offers. While it waits, the promise counts as unresolved, so the
+  domains that wait make timed collections that find nothing, at most one
+  a second. A wait in `Lean_task` for something that is never dropped
+  would avoid them.
+- Every link of a program reads each `.cmx` file of its command line once
+  more than the linker does, to find the units compiled from Lean (review
+  8, DR-2: 0.06 ms a file). A link without such a unit reads nothing of
+  the Lean runtime.
+- A Lean `main` in a module that is not the last file of the program is
+  not run. The driver prints a warning when the last file is a Lean
+  module. It cannot tell whether OxCaml code that comes last calls `main`
+  itself (review 8, DR-5).
+- `-lean-make-library` ignores a file given with `-impl` or `-intf`. The
+  driver only sees the files given without an option (review 8, DR-10).
+- The `.cmi` file and the symbols that the compiler produces for a unit
+  depend on what the same process compiled before. This holds for OxCaml
+  files too: `ocamlopt -c a.mli b.mli` and `ocamlopt -c b.mli` produce
+  different files `b.cmi`, because `Subst` saves the sort variable of
+  each value (`val_kind`) with its identifier and its level. The driver
+  therefore compiles again the units that depend on a unit of the Lean
+  directory that it compiles again. Making the files independent of the
+  process needs a change to `typing/subst.ml`, and to the counters in the
+  names of Flambda 2.
+- Two test scripts still take their expected output from Lean's
+  interpreter, not from its native backend: the check of programs built
+  against a library in `run_driver_checks.sh`
+  (`compile_and_link_with_library`), and `mandelbrot/run.sh`.
