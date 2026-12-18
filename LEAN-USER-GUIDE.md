@@ -140,7 +140,9 @@ A program whose entry point is OxCaml code calls
 can be called from OxCaml as `Foo.main args ()` (or `Foo.main ()`). An
 OxCaml program that keeps its own process settings (its handler of uncaught
 exceptions, its signals and its minor heap) calls
-`Lean_types.Program.start_in_host ()` instead.
+`Lean_types.Program.start_in_host ()` instead. Lean code that starts a
+process before then, an initialiser of a Lean module say, sets `SIGPIPE`
+to be ignored, as Lean does; the host can set it again afterwards.
 
 A program made of several Lean modules lists them on the command line with
 imported modules first, as for OxCaml files.
@@ -166,8 +168,9 @@ default root is the directory of the file. With
 `-lean-stub-missing-externs`, code that uses a Lean primitive that the
 runtime lacks, or a construct that is not supported, compiles, and fails
 only if that code is run. By default the link gives fibers a stack as
-large as the main one, and then each task runs in a fiber, so a task that
-waits for another does not keep a domain. `-no-lean-task-fibers` leaves the
+large as the main one, and then each task of the pool runs in a fiber, so
+a task that waits for another does not keep a domain (a dedicated task
+runs in a domain of its own). `-no-lean-task-fibers` leaves the
 size of fiber stacks as it is set otherwise (`OCAMLRUNPARAM`): tasks run in
 fibers only if it is as large as the main stack, and on the stacks of
 domains otherwise; see `LEAN-SEMANTIC-DIFFERENCES.md`.
@@ -283,8 +286,9 @@ ocamlopt -lean-deps [-lean-root R] Foo.lean Bar.lean ...
 This writes nothing. It prints one line for each file, as
 `ocamldep -modules` does: the file, a colon, and the Lean modules that the
 file imports directly, in order, each once (`Init` among them unless the
-file starts with `prelude`), written as Lean reads them (a part of a name
-that is not an identifier is quoted, as in `«-lean-module»`). For a file
+file starts with `prelude`), with a part of a name that is not an
+identifier quoted, as in `«-lean-module»` (but `«module»` prints as
+`module`, which an import would have to quote). For a file
 that starts with `module`, the modules are preceded by `-lean-module`, the
 option that the file is compiled with. For instance:
 
@@ -418,8 +422,9 @@ borrow annotation avoids, and the comparison has not been made with it.
   are given, and misuse can break what Lean code relies on.
 - **A constructor index whose type is lost.** A constructor index
   (`T.ctorIdx`, which derived instances also use) of a value whose type the
-  compiled code no longer gives, because it comes from a type parameter
-  that only an instance argument fixes, is refused at compile time. The
+  compiled code no longer gives, for example because it comes from a type
+  parameter that only an instance argument fixes, is refused at compile
+  time. The
   error says where; compute the index in a `@[noinline]` function whose
   parameter has the inductive type.
 - **Functions with more than 126 parameters** are refused, with an error
