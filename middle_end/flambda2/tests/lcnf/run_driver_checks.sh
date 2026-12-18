@@ -2295,7 +2295,10 @@ check_unit_names() {
 # A component of the name of a module is a string, even one made only of
 # digits. A module is rejected if a component of its name is not an
 # identifier, or would allow another module to have the same unit. The
-# message names the module and the unit, and explains what to do.
+# message names the module and the unit, and explains what to do. Two
+# modules whose names differ only in the case of their first letter have
+# the same unit. The second to be compiled is rejected, with a message that
+# names both.
 check_module_names() {
   rm -rf named || return 1
   mkdir -p named/Year named/Left__Right || return 1
@@ -2317,7 +2320,13 @@ Left__Right__Inner, which could also be the unit of another module" \
   fails_with "expected no component that starts or ends with an underscore" \
     $ocamlopt $flags -lean-root named -c named/Trailing_.lean || return 1
   fails_with "module Odd-name maps to the OxCaml unit Odd-name; expected" \
-    $ocamlopt $flags -lean-root named -c named/Odd-name.lean
+    $ocamlopt $flags -lean-root named -c named/Odd-name.lean || return 1
+  echo 'def x : Nat := 1' > Twin.lean
+  echo 'def x : Nat := 2' > twin.lean
+  compile -c Twin.lean || return 1
+  fails_with "the Lean modules twin and Twin both map to the OxCaml unit \
+Twin, and ../_lean/Twin.mli is the interface generated for Twin" \
+    $ocamlopt $flags -c twin.lean
 }
 
 # A program can declare a name that a module of Lean's library declares, if
