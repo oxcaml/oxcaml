@@ -266,12 +266,25 @@ nor build them. -/
 def hasComputedFields (env : Environment) (n : Name) : Bool :=
   (getImplementedBy? env (mkCasesOnName n)).isSome
 
+/-- The largest number of pointer fields that an OxCaml block can have before
+its scalar fields. The header of such a block records one more than that
+number, in eight bits. -/
+def maxMixedObjects : Nat := 254
+
+/-- Whether the objects of a constructor have scalar fields after more
+pointer fields than an OxCaml block can have before its scalar fields. The
+pointer fields include the pointer to the object that contains the fields
+that do not fit, if there is one. -/
+def isTooWide (ctor : CtorInfo) : Bool :=
+  ctor.size > maxMixedObjects && (ctor.usize > 0 || ctor.ssize > 0)
+
 /-- Whether all constructors of a type have a layout that can be described. -/
 def hasSimpleLayout (info : InductiveVal) : CoreM Bool := do
   try
     for c in info.ctors do
       let layout ← getCtorLayout c
       if layout.fieldInfo.any (· matches .spilled ..) then return false
+      if isTooWide layout.ctorInfo then return false
     return true
   catch _ => return false
 

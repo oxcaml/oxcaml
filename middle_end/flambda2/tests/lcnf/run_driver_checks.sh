@@ -1497,6 +1497,33 @@ check_too_many_parameters() {
     $ocamlopt $flags -c Wideparams.lean
 }
 
+# A constructor with scalar fields and more than 254 other fields is
+# rejected, with a message that names the type. An OxCaml block cannot have
+# that many fields before its scalar fields. A constructor with 254 other
+# fields is compiled.
+check_wide_constructors() {
+  local n i
+  for n in 254 255; do
+    {
+      echo "structure Wide$n where"
+      for i in $(seq 1 $n); do echo "  f$i : Nat"; done
+      echo "  flag : Bool"
+      echo "@[noinline] def wide$n (n : Nat) (b : Bool) : Wide$n :="
+      printf '  { flag := b'
+      for i in $(seq 1 $n); do printf ', f%d := n + %d' "$i" "$i"; done
+      echo ' }'
+      echo "def main : IO Unit := do"
+      echo "  let w := wide$n 1 true"
+      echo "  IO.println s!\"{w.f1} {w.f$n} {w.flag}\""
+    } > "Wide$n.lean"
+  done
+  compile $libs Wide254.lean -o wide254.exe || return 1
+  runs wide254.exe 0 '2 255 true\n' || return 1
+  fails_with \
+    "type Wide255 has scalar fields and more than 254 object fields" \
+    $ocamlopt $flags -c Wide255.lean
+}
+
 # With -lean-stub-missing-externs, a call to a function missing from the
 # runtime compiles. When run, the call fails with a message that names the
 # function, the place where it is used and the option. The argument of the
@@ -2411,7 +2438,7 @@ for check in stale_interface several_inputs archive_order \
     unit_versions failed_elaboration lost_ctoridx_type \
     handles_sent_through_promises quick_start lookalike_units \
     search_path_limits \
-    lean_deps_spaces \
+    lean_deps_spaces wide_constructors \
     queued_reader_at_the_end; do
   if "check_$check"; then
     if [ -n "$skipped" ]; then

@@ -246,8 +246,8 @@ def ctorRef (i : CtorInfo) : M String := do
 in Lean's order. Each constructor comes with its index, the sizes of its
 object (pointer fields, word-sized scalars and bytes of other scalars), and
 the byte offsets and types of those other scalars. Fails if Lean cannot
-provide the layout of a constructor, since the code builds or matches on its
-values. -/
+provide the layout of a constructor, or if OxCaml cannot represent its
+objects (see [isTooWide]), since the code builds or matches on its values. -/
 def inductiveDecl (typeName : Name) : CoreM String := do
   let some (.inductInfo info) := (← getEnv).find? typeName | return ""
   let mut out := s!"(inductive {qname typeName}"
@@ -255,6 +255,10 @@ def inductiveDecl (typeName : Name) : CoreM String := do
     let ⟨i, fields⟩ ← try getCtorLayout c catch e =>
       throwError "no layout for the constructor {c} of the type {typeName}, \
         which the code uses: {e.toMessageData}"
+    if isTooWide i then
+      throwError "the constructor {c} of the type {typeName} has scalar \
+        fields and more than {maxMixedObjects} object fields; at most \
+        {maxMixedObjects} object fields are supported beside scalar fields"
     let mut scalars := ""
     for f in fields do
       if let .scalar _ offset type := f then
