@@ -1475,8 +1475,11 @@ let link_inputs ~implementation ~obj_ext ~lib_ext objects =
             let dir path : Clflags.include_dir =
               { path; cmx_guaranteed = false }
             in
+            (* Lean's [main] can be inlined into the entry point, so its
+               floating-point operations must not be fused there either. *)
             Misc.protect_refs
               [
+                R (Oxcaml_flags.float_op_fusion, false);
                 R (Clflags.no_cwd, true);
                 R
                   ( Compenv.first_include_dirs,
