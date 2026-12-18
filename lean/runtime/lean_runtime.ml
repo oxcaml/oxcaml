@@ -463,9 +463,12 @@ let[@inline] lean_float_to_isize a =
 let lean_float_to_string a =
   if Float.is_nan (f a) then "NaN" else Printf.sprintf "%f" (f a)
 
+(* Lean's canonical quiet NaN. [Float.nan] has other bits. *)
+let quiet_nan = Int64.float_of_bits 0x7ff8_0000_0000_0000L
+
 let lean_float_of_bits a =
   let x = Int64.float_of_bits (b64 a) in
-  uf (if Float.is_nan x then Float.nan else x)
+  uf (if Float.is_nan x then quiet_nan else x)
 
 let lean_float_to_bits a =
   let x = f a in

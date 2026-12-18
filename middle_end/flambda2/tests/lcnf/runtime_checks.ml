@@ -2271,6 +2271,25 @@ let check_unchecked_out_of_bounds () =
         (describe_status status) text wanted)
     unchecked_out_of_bounds
 
+(* [Float.ofBits] of a NaN has the bits of Lean's quiet NaN, which an OxCaml
+   client can read. Lean code cannot distinguish one NaN from another. *)
+let check_float_of_bits () =
+  List.iter
+    (fun bits ->
+      let result =
+        Int64.bits_of_float
+          (R.box_float (R.lean_float_of_bits (R.unbox_int64 bits)))
+      in
+      check
+        (Int64.equal result 0x7ff8_0000_0000_0000L)
+        "Float.ofBits 0x%Lx has the bits 0x%Lx, not 0x7ff8000000000000" bits
+        result)
+    [ 0x7ff8_0000_0000_0000L;
+      0x7ff8_0000_0000_0001L;
+      0x7ff0_0000_0000_0001L;
+      0xfff8_0000_0000_0000L;
+      0xffff_ffff_ffff_ffffL ]
+
 (* The addresses of [Std.Net]. No test program can import [Std.Net.Addr], whose
    unit also names a function that the runtime does not have. *)
 let check_net_addresses () =
@@ -2953,6 +2972,7 @@ let check_all () =
   check_failing_spawn_hook ();
   check_large_conversion_errors ();
   check_unchecked_out_of_bounds ();
+  check_float_of_bits ();
   check_net_addresses ();
   check_hardware_concurrency ();
   check_get_errors ();
