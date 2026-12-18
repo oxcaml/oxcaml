@@ -94,9 +94,10 @@ val polled : unit -> unit @@ portable
 
 (** A full collection, which finds the promises that have been dropped, and
     wakes the domains that sleep in this module, so that they run the
-    finalisers that it found for them to run (those that close the handles of
-    [Lean_io], for example). A domain that is blocked elsewhere, in a system
-    call say, only runs its own once it polls again. *)
+    finalisers that it found for them to run. A domain that is blocked
+    elsewhere, in a system call say, only runs its own once it polls again;
+    [Lean_io] does not rely on that for the handles that are dropped, which it
+    closes from any domain after a collection. *)
 val collect : unit -> unit
 
 (** [collect ()], unless a collection ended less than a hundredth of a second

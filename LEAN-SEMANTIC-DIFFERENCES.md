@@ -23,12 +23,16 @@ What is not supported at all (the elaborator, C code written against
 - **Dropped tasks.** A task that nothing refers to still runs. Lean
   discards it if it is queued and asks it to cancel if it is running.
 - **Dropped promises.** A promise that is dropped unresolved resolves to
-  `none` once a collection finds it unreachable; in Lean, at the drop. A
-  domain that waits for a task, or an idle worker while tasks wait,
-  collects after 10 ms of waiting and then after twice as long each time,
-  up to a second, and the end of the program collects until it finds no
-  more. So a task that waits for a dropped promise goes on within about
-  that time, or when the program ends.
+  `none` once a collection finds it unreachable; in Lean, at the drop.
+  Collections come from the program's own allocation, and the runtime makes
+  more while some promise is unresolved: when a domain waits for a task,
+  when the program looks at a task that has not finished (`IO.hasFinished`,
+  `IO.getTaskState`, `IO.Promise.isResolved`) or sleeps (`IO.sleep`), and at
+  the end of the program. Those come after a hundredth of a second, then
+  twice as long each time, up to a second, and take at most about a tenth
+  of the time. Nothing bounds when a drop is seen: a program that neither
+  allocates, waits, polls nor sleeps may never see it. A promise that is
+  still reachable from something that is kept is not dropped.
 - **Array updates.** An `Array`, `ByteArray` or `FloatArray` is never
   updated in place. It is an immutable tree, and an update makes a new
   array that shares most of the tree with the old one. The results are the
@@ -140,8 +144,13 @@ What is not supported at all (the elaborator, C code written against
   new task starts with none. In Lean they belong to the thread.
 - **`IO.getTID`** is the process identifier plus the domain's number, and
   can change across a wait when tasks run in fibers.
-- **End of program.** A worker asleep on something that can no longer
-  happen is abandoned.
+- **End of program.** When `main` returns, the program waits while a task
+  is queued or running or a dropped promise is being resolved, and collects
+  meanwhile as a waiting task does. It then collects, resolves the promises
+  found dropped, and waits again, until a round resolves none. A promise
+  that is still reachable then is never resolved, and what depends on it
+  does not run. A worker asleep on something that can no longer happen is
+  abandoned; Lean would not exit. `IO.Process.exit` does not wait.
 - **`Task.get` on a task that has not started** may run it on the waiting
   stack, which shows through `IO.getTID` and stack depth. `Task.get` from
   a synchronous task waits; Lean panics.
