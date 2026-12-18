@@ -212,7 +212,6 @@ val explicit_arity: Parsetree.attributes -> bool
 
 val has_unboxed: Parsetree.attributes -> bool
 val has_boxed: Parsetree.attributes -> bool
-val has_flatten_floats: Parsetree.attributes -> bool
 val has_represent_as_float_array: Parsetree.attributes -> bool
 val has_immediate_all_void_constructor: Parsetree.attributes -> bool
 
@@ -223,8 +222,8 @@ val parse_standard_implementation_attributes : Parsetree.attribute -> unit
 
 (** The attribute placed on the inner [Ptyp_arrow] node in [x -> (y -> z)]
     (meaning the [y -> z] node) to indicate parenthesization. This is relevant
-    for locals, as [local_ x -> (y -> z)] is different than
-    [local_ x -> y -> z].
+    for locals, as [x @ local -> (y -> z)] is different than
+    [x @ local -> y -> z].
 *)
 val curry_attr_name : string
 val curry_attr : Location.t -> Parsetree.attribute

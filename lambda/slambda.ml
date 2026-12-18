@@ -2085,7 +2085,7 @@ let eval ~cu_static_data template_lam =
          evaluation). *)
       let static_eval_should_be_trivial =
         (not Language_extension.(is_at_least Layout_poly Alpha))
-        && (not Language_extension.(is_enabled Laws))
+        && not Language_extension.(is_enabled Laws)
       in
       if static_eval_should_be_trivial && not (template_lam == lambda)
       then

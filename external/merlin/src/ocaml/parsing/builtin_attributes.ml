@@ -155,7 +155,6 @@ let builtin_attrs =
   ; "regalloc"
   ; "regalloc_param"
   ; "implicit_kind"
-  ; "flatten_floats"
   ; "represent_as_float_array"
   ; "immediate_all_void_constructor"
   ; "rec"
@@ -570,8 +569,6 @@ let eta_expansion_attribute : Parsetree.attribute =
     attr_loc = Location.none }
 
 let has_eta_expansion_attribute attrs = has_attribute "eta_expansion" attrs
-
-let has_flatten_floats attrs = has_attribute "flatten_floats" attrs
 
 let has_represent_as_float_array attrs =
   has_attribute "represent_as_float_array" attrs
