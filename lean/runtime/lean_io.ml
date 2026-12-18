@@ -1221,6 +1221,7 @@ let lean_io_get_random_bytes count =
 (* [IO.sleep] and [dbgSleep]: at least [ms] milliseconds by the clock of
    [lean_io_mono_ms_now]. *)
 let lean_dbg_sleep ms (f : unit -> 'a) =
+  Lean_task.polled ();
   let until = nanos () + (tag ms * 1_000_000) in
   let rec wait () =
     let left = until - nanos () in
