@@ -85,7 +85,7 @@ function caml_array_bound_error() {
 //Provides: caml_simd_bytecode_not_supported
 //Requires: caml_failwith
 //If: oxcaml
-function caml_simd_bytecode_not_supported(unit) {
+function caml_simd_bytecode_not_supported(_unit) {
   caml_failwith("SIMD is not supported in bytecode mode.");
 }
 
