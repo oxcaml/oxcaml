@@ -7642,7 +7642,12 @@ let add_zero_alloc_attribute expr attributes =
    to exactly the arguments of its expansion, in any order, is left alone.
 
    The expansion turns off warning 16 (unerasable optional argument) for
-   itself: the user did not write the function that the warning is about. *)
+   itself: the user did not write the function that the warning is about.
+
+   The expansion has the location of the identifier, and everything inside
+   it, the identifier included, has a ghost location: tools that report the
+   type at a location then report the type of the expansion there, and not
+   also the type that the identifier has with its modes. *)
 let upstream_source_eta env (lid : Longident.t loc) ~loc ~attrs ~applied_args =
   let parsetree_label : Types.arg_label -> Parsetree.arg_label option =
     function
@@ -7673,6 +7678,7 @@ let upstream_source_eta env (lid : Longident.t loc) ~loc ~attrs ~applied_args =
     when not
            (List.equal String.equal (names labels)
               (names (List.map fst applied_args))) ->
+    let ident_loc = loc in
     let loc = Location.ghostify loc in
     let params, args =
       List.mapi
@@ -7695,12 +7701,14 @@ let upstream_source_eta env (lid : Longident.t loc) ~loc ~attrs ~applied_args =
                     (Ast_helper.Const.string ~loc "-16"))])
     in
     Some
-      (Ast_helper.Exp.function_ ~loc ~attrs:(attrs @ [no_warning_16]) params
+      (* [warning_scope] applies the attributes from the last to the first, so
+         the first one wins. *)
+      (Ast_helper.Exp.function_ ~loc:ident_loc ~attrs:(no_warning_16 :: attrs)
+         params
          { mode_annotations = []; ret_type_constraint = None;
            ret_mode_annotations = [] }
          (Pfunction_body
-            (Ast_helper.Exp.apply ~loc
-               (Ast_helper.Exp.ident ~loc:lid.loc lid) args)))
+            (Ast_helper.Exp.apply ~loc (Ast_helper.Exp.ident ~loc lid) args)))
   | Some _ | None -> None
 
 let rec type_exp ?recarg ?(overwrite=No_overwrite) ?is_lpoly ?applied_args env

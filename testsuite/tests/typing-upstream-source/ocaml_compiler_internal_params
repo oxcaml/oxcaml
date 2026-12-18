@@ -1,1 +1,2 @@
 per_file_upstream.ml : extension-universe = no_extensions
+per_file_alpha.ml : extension-universe = alpha

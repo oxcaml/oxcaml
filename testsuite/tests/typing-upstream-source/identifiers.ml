@@ -57,13 +57,19 @@ val callback : string -> int -> int = <fun>
 |}]
 
 (* The expansion does not report warning 16, which is about a function that
-   the user did not write. A function that the user writes still does. *)
+   the user did not write, whatever the attributes of the identifier say. A
+   function that the user writes still does. *)
 
 [@@@warning "@16"]
 
 let optional_last = Lib.optional_last
 [%%expect{|
 val optional_last : y:string -> ?x:int -> int = <fun>
+|}]
+
+let turned_on = (Lib.optional_last [@warning "+16"])
+[%%expect{|
+val turned_on : y:string -> ?x:int -> int = <fun>
 |}]
 
 let written ~y ?(x = 0) = Lib.length y + x
