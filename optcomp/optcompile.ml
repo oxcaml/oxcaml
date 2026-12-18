@@ -237,9 +237,15 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
        the record of the unit's compilation is missing, including under -opaque,
        the digest of this interface tells the linker that the unit's .cmx file
        was compiled from Lean. *)
-    ignore
-      (Env.crc_of_unit (Compilation_unit.Name.of_string "Lean_from_lcnf")
-        : Digest.t);
+    (match
+       Env.crc_of_unit (Compilation_unit.Name.of_string "Lean_from_lcnf")
+     with
+    | (_ : Digest.t) -> ()
+    | exception Not_found ->
+      Location.raise_errorf
+        ~loc:(Location.in_file source_file)
+        "Cannot find the Lean runtime (lean_from_lcnf.cmi): add -I \
+         +lean_runtime, or reinstall the runtime of this compiler");
     match Backend.compile_lcnf with
     | None ->
       Location.raise_errorf

@@ -2084,6 +2084,17 @@ END
   runs late.exe 0 'hi archive\n'
 }
 
+# An LCNF file compiled without the directory of the Lean runtime in the
+# search path is an error, and the message explains how to add the
+# directory.
+check_lcnf_without_runtime() {
+  echo 'def value : Nat := 1' > Noruntime.lean
+  compile -c Noruntime.lean || return 1
+  cp ../_lean/Noruntime.lcnf . || return 1
+  fails_with "Cannot find the Lean runtime" \
+    "${ocamlopt%% *}" -O3 -c Noruntime.lcnf
+}
+
 # When linking, a unit compiled from Lean is looked up in the load path, as
 # the linker does. The libraries that Lean code needs are placed before the
 # OxCaml code that precedes the first such unit, so that this code can use
@@ -2986,6 +2997,7 @@ for check in stale_interface several_inputs archive_order \
     options_of_generated_files \
     common_mistakes \
     options_that_do_not_apply \
+    lcnf_without_runtime \
     installed_licence \
     needed_units \
     ordinary_link \
