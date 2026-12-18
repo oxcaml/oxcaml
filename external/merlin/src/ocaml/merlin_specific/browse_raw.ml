@@ -798,7 +798,7 @@ let of_node node =
              pat_desc;
            _
          } as pat) ->
-      (* For a deref pattern like [deref_ x] that matches on some type [t], [x]
+      (* For a deref pattern like [!^x] that matches on some type [t], [x]
          binds an _address_ to a value of type [t] (e.g. [t addr], if in a
          mutable position) yet doesn't have its own typedtree node. Here, we
          materialize a fake [Tpat_var] so that asking the type of [x] gives the
