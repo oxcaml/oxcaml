@@ -57,6 +57,7 @@ type impure_functor_body_reason =
   | Generative_functor_application
   | Impure_unpack
   | Impure_class
+  | Stateless_ok
 
 type error =
     Cannot_apply of module_type
@@ -307,20 +308,18 @@ let pure_functor_body ~funct_body =
   && !Clflags.pure_applicative_functors
   && !Clflags.applicative_functors
 
-let log_impure_functor_body file ~detail loc reason =
-  let kind =
-    match reason with
-    | Impure_binding -> "binding"
-    | Generative_extension_constructor -> "extension"
-    | Generative_functor_application -> "generative-app"
-    | Impure_unpack -> "unpack"
-    | Impure_class -> "class"
-  in
+(* The innermost applicative functor whose body is being checked, for
+   [-pure-app-funct-log]. *)
+let current_functor = ref Location.none
+
+let log_line file ~kind ~detail loc =
   let pos : Lexing.position = loc.Location.loc_start in
+  let fpos : Lexing.position = !current_functor.Location.loc_start in
   let line =
-    Printf.sprintf "%s\t%s\t%s\t%d\t%d\t%b\t%s\t%s\n"
+    Printf.sprintf "%s\t%s\t%s\t%d\t%d\t%b\t%s\t%s\t%s:%d:%d\n"
       (Sys.getcwd ()) !Location.input_name pos.pos_fname pos.pos_lnum
       (pos.pos_cnum - pos.pos_bol) loc.Location.loc_ghost kind detail
+      fpos.pos_fname fpos.pos_lnum (fpos.pos_cnum - fpos.pos_bol)
   in
   if String.equal file "+cms" then
     Clflags.pure_applicative_functors_census :=
@@ -331,6 +330,28 @@ let log_impure_functor_body file ~detail loc reason =
     in
     Fun.protect ~finally:(fun () -> close_out oc) (fun () ->
       output_string oc line)
+
+let log_impure_functor_body file ~detail loc reason =
+  let kind =
+    match reason with
+    | Impure_binding -> "binding"
+    | Generative_extension_constructor -> "extension"
+    | Generative_functor_application -> "generative-app"
+    | Impure_unpack -> "unpack"
+    | Impure_class -> "class"
+    | Stateless_ok -> "stateless-ok"
+  in
+  log_line file ~kind ~detail loc
+
+(* Log each checked applicative functor, so that pure ones are counted too. *)
+let log_functor ~funct_body loc f =
+  match !Clflags.pure_applicative_functors_log with
+  | Some file when pure_functor_body ~funct_body ->
+      let saved = !current_functor in
+      current_functor := loc;
+      log_line file ~kind:"functor" ~detail:"" loc;
+      Misc.try_finally f ~always:(fun () -> current_functor := saved)
+  | Some _ | None -> f ()
 
 let impure_functor_body ?(detail = "") loc reason =
   match !Clflags.pure_applicative_functors_log with
@@ -349,6 +370,7 @@ let impure_functor_body ?(detail = "") loc reason =
          stateless."
     | Impure_class ->
         "This class definition performs computation."
+    | Stateless_ok -> "This expression is stateless."
   in
   Location.prerr_warning loc (Warnings.Impure_applicative_functor_body what)
 
@@ -380,7 +402,7 @@ let try_typing f =
    check whether the code can instead be typed with [stateless]. That is
    first tried on top of the normal typing, so that in the common case where it
    fails the normal typing (with its warnings and delayed checks) is kept. *)
-let type_pure_or_stateless ~normal ~check ~stateless ~on_impure =
+let type_pure_or_stateless ~normal ~check ~stateless ~on_impure ~on_stateless =
   let before_normal = snapshot_typing () in
   let res = normal () in
   match check res with
@@ -393,6 +415,10 @@ let type_pure_or_stateless ~normal ~check ~stateless ~on_impure =
         | None -> false
       in
       if not stateless_ok then begin on_impure impure; res end
+      else if Option.is_some !Clflags.pure_applicative_functors_log then begin
+        (* When only logging, keep the normal typing. *)
+        on_stateless impure; res
+      end
       else begin
         backtrack_typing before_normal;
         match try_typing stateless with
@@ -3645,7 +3671,8 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
       in
 
       let body, body_shape =
-        type_module ~strengthen:true ~funct_body None newenv sbody
+        log_functor ~funct_body smod.pmod_loc (fun () ->
+          type_module ~strengthen:true ~funct_body None newenv sbody)
       in
       let body_mode = mode_without_locks_exn body.mod_mode in
       let ret_mode = With_locality.newvar 0 in
@@ -3730,6 +3757,8 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
             ~stateless:(fun () -> type_exp (stateless_env sexp.pexp_loc env))
             ~on_impure:(fun () ->
               impure_functor_body sexp.pexp_loc Impure_unpack)
+            ~on_stateless:(fun () ->
+              impure_functor_body sexp.pexp_loc Stateless_ok)
       in
       let mode =
         With_regionality.join
@@ -4285,6 +4314,12 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
                     in
                     impure_functor_body ~detail impure_vb.vb_expr.exp_loc
                       Impure_binding)
+                  ~on_stateless:(fun (impure_vb, ids) ->
+                    let detail =
+                      String.concat "," (List.map Ident.name ids)
+                    in
+                    impure_functor_body ~detail impure_vb.vb_expr.exp_loc
+                      Stateless_ok)
           end
         in
         let defs = match rec_flag with
