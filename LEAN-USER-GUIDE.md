@@ -50,8 +50,10 @@ ocamlopt -O3 Hi.lean main.ml -o hi
 ```
 
 The libraries that Lean code needs (`unix`, `lean_runtime` and
-`_lean/lean_lib.cmxa`, below) are added to the link, and their directories
-to the include path.
+`_lean/lean_lib.cmxa`, below) are added to the link. Their directories,
+and those of the Lean files compiled before, are added to the include path
+of the OxCaml files that follow the Lean files on the same command line
+(not to that of the other Lean files).
 
 Files can also be compiled one at a time with `-c`, as for OxCaml sources:
 `ocamlopt -c Hi.lean` leaves `Hi.cmi`, `Hi.cmx` and `Hi.o`. An OxCaml file
@@ -229,13 +231,15 @@ Without `-lean-module` these four files are not outputs: if one of them is
 there, the command fails before it writes anything, and leaves the file.
 
 It reads `Foo.lean`, the library, and, for each module of the user that
-`Foo` imports at run time, directly or not, its outputs, found in `O` or in the
-directories of `-I`. If `Foo` needs a module that is in neither, the
-command fails and names it; if it imports a module that is compiled in
-two of these directories, or in one of them and in the current directory,
-which OxCaml searches too, it fails too, since Lean and OxCaml could take
-different ones. The directories that the command adds to the search path
-for one file are not searched for the next file of the same command.
+`Foo` imports at run time, directly or not, its outputs, found in `O` or in
+the directories that OxCaml searches (the current directory unless
+`-nocwd`, those of `-I` and of `OCAMLPARAM`). If `Foo` needs a module that
+is in none of them, the command fails and names it; if a module that `Foo`
+imports directly, or whose code it uses, is compiled in two of them, it
+fails too, since Lean and OxCaml could take different ones (the modules
+that `Foo` imports only through others are not checked). The directories
+that the command adds to the search path for one Lean file are not
+searched for the next Lean file of the same command.
 Commands for different modules can run at the same time.
 The rule for `Foo` has to depend on the outputs of each module of the user
 that it imports, directly or not, so that it is run again when one of them
@@ -256,14 +260,16 @@ newer version of the import is not refused, with or without `-opaque`.
 ocamlopt -lean-library lean_lib [-I dir]... Foo.cmx main.cmx -o prog
 ```
 
-This writes `prog` only. It reads the objects given, with `P.o` and
-`P.user` beside each `.cmx` made from Lean, and the library. The entry point
-that runs a Lean `main` is compiled, in a temporary directory, as an OxCaml
-client of the last unit given: it reads that unit's `P.cmi` too. A `.cmx`
-is a unit made from Lean if it imports the runtime's module
-`Lean_from_lcnf`; `P.user` beside it holds the digests of `P.cmx` and
-`P.o`, and the link fails if `P.user` is missing or if they are not those
-of the files given. It also fails, naming both files, if a `.cmx` given was
+This writes `prog` only. It reads the objects given, found as the linker
+finds them, with `P.o` and `P.user` beside each `.cmx` made from Lean, and
+the library. The entry point that runs a Lean `main` is compiled, in a
+temporary directory, as an OxCaml client of the last unit given: it reads
+that unit's `P.cmi`, from the directory of its `.cmx` first. A `.cmx` is a
+unit made from Lean if it imports the runtime's module `Lean_from_lcnf`
+(that module, not one of the same name of a project) and is not a pack;
+`P.user` beside it holds the digests of `P.cmx` and `P.o`, and the link
+fails if `P.user` is missing or if they are not those of the files
+given. It also fails, naming both files, if a `.cmx` given was
 compiled against another version of the unit of another `.cmx` given.
 `ocamlopt -lean-library lean_lib Foo.lean main.ml -o prog` compiles and
 links in one command.
@@ -439,7 +445,8 @@ borrow annotation avoids, and the comparison has not been made with it.
   the libraries that Lean code needs, and the entry point that runs a Lean
   `main`, when it links an executable, or an object file with
   `-output-obj`. With `-a`, `-pack` or `-shared`, units made from Lean are
-  taken like other units: a program linked later with such an archive
+  taken like other units, and so is a pack of them when it is linked: a
+  program linked later with such an archive
   needs `unix.cmxa`, `lean_runtime.cmxa` and the archive `lean_lib.cmxa` of
   the Lean directory or library given explicitly, and does not run a Lean
   `main` in it.

@@ -699,6 +699,17 @@ files_below() {
   (cd "$1" && find . -type f | sed 's|^\./||' | sort)
 }
 
+# Runs a command in a directory, which has to succeed.
+run_in() {
+  local dir=$1 log
+  shift
+  new_log command.log
+  if ! (cd "$dir" && "$@") > "$log" 2>&1; then
+    echo "  $check: $* in $dir failed; see $PWD/$log"
+    return 1
+  fi
+}
+
 # Runs ocamlopt in a directory, as [compile] does in this one.
 compile_in() {
   local dir=$1 log
@@ -1399,7 +1410,19 @@ check_link_lookup() {
   compile -c lookup/Lookup.lean || return 1
   echo 'let () = ignore (Lean_types.Nat.of_int 1)' > early.ml
   compile $libs -I lookup early.ml Lookup.cmx -o lookup.exe || return 1
-  runs lookup.exe 0 'looked up\n'
+  runs lookup.exe 0 'looked up\n' || return 1
+  # Also when the current directory is not searched.
+  compile $libs -nocwd -I lookup Lookup.cmx -o lookup_nocwd.exe || return 1
+  runs lookup_nocwd.exe 0 'looked up\n' || return 1
+  # The entry point is compiled against the interface beside the unit, not
+  # one of the same name in the current directory.
+  rm -rf lookup_cwd || return 1
+  mkdir lookup_cwd || return 1
+  echo 'val unrelated : int' > lookup_cwd/Lookup.mli
+  compile_in lookup_cwd -c Lookup.mli || return 1
+  compile_in lookup_cwd -O3 -I ../../_lean -lean-dir ../../_lean -lean $lean \
+    $libs ../lookup/Lookup.cmx -o lookup_entry.exe || return 1
+  (cd lookup_cwd && runs lookup_entry.exe 0 'looked up\n')
 }
 
 # The two initialisers that one use of a macro declares, one with
@@ -1624,7 +1647,12 @@ check_library_duplicates() {
   printf 'prelude\nimport Dupa\ndef two : Nat := one + 1\n' \
     > libdup/dupo/Dupb.lean
   fails_with "which is compiled in both dupo and dupi" \
-    sh -c "cd libdup && $ocamlopt $lflags -I dupi -c dupo/Dupb.lean"
+    sh -c "cd libdup && $ocamlopt $lflags -I dupi -c dupo/Dupb.lean" \
+    || return 1
+  # A directory of OCAMLPARAM is searched as one of -I is.
+  fails_with "which is compiled in both dupo and dupi" \
+    sh -c "cd libdup && OCAMLPARAM=I=dupi,_ \
+      $ocamlopt $lflags -c dupo/Dupb.lean"
 }
 
 # With -lean-library, a file of the name of one that Lean writes for a file
@@ -1807,6 +1835,101 @@ END
   fi
 }
 
+# The commands of the guide's quick start, as the guide gives them, with the
+# Lean directory and with a library: a Lean program, and Lean code called
+# from OxCaml, compiled with one command and with -c.
+check_quick_start() {
+  local bare=${ocamlopt%% *} dir
+  rm -rf quick || return 1
+  mkdir -p quick/cache quick/library || return 1
+  # A copy of the cache of the other checks, so that the modules of Lean's
+  # libraries are not compiled again; the commands are those of the guide.
+  if [ -d ../_lean ]; then cp -R ../_lean quick/cache/_lean || return 1; fi
+  cat > quick/cache/Hello.lean <<'END'
+def main (args : List String) : IO UInt32 := do
+  IO.println s!"hello, {args}"
+  return 0
+END
+  cat > quick/cache/Hi.lean <<'END'
+def fib : Nat → Nat
+  | 0 => 0
+  | 1 => 1
+  | n + 2 => fib n + fib (n + 1)
+
+def greet (name : String) : String := s!"hello, {name}"
+END
+  # The library of the checks has Init.Data.Repr, not all of Init, which
+  # has string interpolation.
+  { printf 'prelude\nimport Init.Data.Repr\n'
+    sed 's/s!"hello, {name}"/Std.Format.pretty (repr name)/' \
+      quick/cache/Hi.lean; } \
+    > quick/library/Hi.lean || return 1
+  for dir in cache library; do
+    cat > quick/$dir/main.ml <<'END'
+let () =
+  Lean_types.Program.start ();
+  print_endline (Hi.greet "OxCaml");
+  let n = Hi.fib (Lean_types.Nat.of_int 30) in
+  print_endline (Lean_types.Nat.to_string n)
+END
+  done
+  make_test_library || return 1
+  (
+    export PATH="$(dirname "$lean"):$PATH"
+    lib=../../checks_lean_library
+    run_in quick/cache $bare -O3 Hello.lean -o hello || exit 1
+    (cd quick/cache && runs hello 0 'hello, [world]\n' world) || exit 1
+    run_in quick/cache $bare -O3 Hi.lean main.ml -o hi || exit 1
+    (cd quick/cache && runs hi 0 'hello, OxCaml\n832040\n') || exit 1
+    rm quick/cache/Hi.cm* quick/cache/Hi.o quick/cache/main.cm* \
+      quick/cache/main.o quick/cache/hi || exit 1
+    run_in quick/cache $bare -c Hi.lean || exit 1
+    run_in quick/cache $bare -c -I +lean_runtime -I _lean main.ml \
+      || exit 1
+    run_in quick/cache $bare Hi.cmx main.cmx -o hi || exit 1
+    (cd quick/cache && runs hi 0 'hello, OxCaml\n832040\n') || exit 1
+    run_in quick/library $bare -O3 -lean-library $lib Hi.lean main.ml \
+      -o hi || exit 1
+    (cd quick/library && runs hi 0 '"OxCaml"\n832040\n') || exit 1
+    rm quick/library/Hi.cm* quick/library/Hi.o quick/library/main.cm* \
+      quick/library/main.o quick/library/hi || exit 1
+    run_in quick/library $bare -O3 -c -lean-library $lib Hi.lean \
+      || exit 1
+    run_in quick/library $bare -c -I +lean_runtime -I $lib main.ml \
+      || exit 1
+    run_in quick/library $bare -lean-library $lib Hi.cmx main.cmx \
+      -o hi || exit 1
+    (cd quick/library && runs hi 0 '"OxCaml"\n832040\n')
+  )
+}
+
+# Units that import the runtime's Lean_from_lcnf without being units made
+# from Lean are linked as other units are: a pack of a unit made from Lean,
+# which the guide says is taken like other units (with the libraries given
+# explicitly), and a unit of a project that has its own Lean_from_lcnf.
+check_lookalike_units() {
+  local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
+  make_test_library || return 1
+  rm -rf lookalike || return 1
+  mkdir -p lookalike/project || return 1
+  echo 'let value = 23' > lookalike/project/Lean_from_lcnf.ml
+  echo 'let () = print_int Lean_from_lcnf.value' > lookalike/project/Client.ml
+  compile_in lookalike/project -O3 Lean_from_lcnf.ml Client.ml -o ordinary \
+    || return 1
+  (cd lookalike/project && runs ordinary 0 '23') || return 1
+  printf 'prelude\nimport Init.Data.Repr\ndef hello : Nat := 42\n' \
+    > lookalike/N.lean
+  echo 'let () = print_endline (Lean_types.Nat.to_string P.N.hello)' \
+    > lookalike/client.ml
+  compile_in lookalike $lflags -for-pack P -c N.lean || return 1
+  compile_in lookalike $lflags -I ../checks_lean_library -pack N.cmx \
+    -o P.cmx || return 1
+  compile_in lookalike $lflags -I ../checks_lean_library unix.cmxa \
+    lean_runtime.cmxa ../checks_lean_library/lean_lib.cmxa P.cmx client.ml \
+    -o packed || return 1
+  (cd lookalike && runs packed 0 '42\n')
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
     imported_initialisers scalar_type_names array_element_types \
@@ -1822,7 +1945,7 @@ for check in stale_interface several_inputs archive_order \
     lookalike_interface missing_record library_duplicates \
     undeclared_companions search_scope outputs_outside_library \
     unit_versions failed_elaboration lost_ctoridx_type \
-    handles_sent_through_promises; do
+    handles_sent_through_promises quick_start lookalike_units; do
   if "check_$check"; then
     echo "PASS $check"
   else

@@ -305,12 +305,17 @@ let export_directory ?(files = [ "LcnfExport.lean"; "LcnfInterface.lean" ]) () =
         (String.concat " and " files)
         (String.concat ", " candidates)
 
-(* The directories of -I, in the order given. *)
+(* The directories that OxCaml searches for compiled units, in order, taken
+   from the load path as the compiler builds it: the current directory
+   (unless -nocwd), those of OCAMLPARAM and -I, the standard library, then
+   those of -H. *)
 let include_directories () =
-  List.rev_map
+  Compmisc.init_path ();
+  let { Load_path.visible; hidden } = Load_path.get_paths () in
+  List.map
     (fun ({ path; _ } : Clflags.include_dir) ->
-      Misc.expand_directory Config.standard_library path)
-    !Clflags.include_dirs
+      if String.equal path "" then Filename.current_dir_name else path)
+    (visible @ hidden)
 
 (* The digest of the first of [files] that is in one of [dirs]. *)
 let digest_found ~dirs files =
@@ -819,10 +824,7 @@ let compile_with_library compilers ~library ~export ~file ~root ~components
           (quote (exported ^ ".lcnf"))
           (quote library)
           (String.concat " "
-             (List.map
-                (fun dir -> "--known " ^ quote dir)
-                (* OxCaml also finds a unit in the current directory. *)
-                (if !Clflags.no_cwd then known else known @ [ "." ])))
+             (List.map (fun dir -> "--known " ^ quote dir) known))
           (quote (String.concat "." components))));
   let main = read_main (exported ^ ".main") in
   List.iter
@@ -872,6 +874,13 @@ let check_supported file =
         (Clflags.Compiler_pass.to_string pass)
   | None -> ()
 
+(* The directories of -I, as the first Lean file of the command found them,
+   and those that the compilations of Lean files of the command added, for
+   the OxCaml files that follow them (in the order of [Clflags.include_dirs],
+   the last added first). *)
+let given_include_dirs = ref None
+let added_include_dirs = ref []
+
 let compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file =
   check_supported file;
   let compilers =
@@ -892,19 +901,51 @@ let compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file =
       unit unit
       (Filename.basename output_prefix);
   check_no_interface ~file ~components ~output_prefix;
-  (* The directories that the compilation of one file adds to the search
-     path are not searched for the next file of the command. *)
-  Misc.protect_refs [ R (Clflags.include_dirs, !Clflags.include_dirs) ]
-  @@ fun () ->
-  (try
-     match !Oxcaml_flags.lean_library with
-     | None ->
-         compile_with_cache compilers ~export ~file ~root ~components ~unit
-           ~output_prefix
-     | Some library ->
-         compile_with_library compilers ~library ~export ~file ~root ~components
-           ~unit ~output_prefix
-   with Sys_error message -> fatal "%s: %s" file message);
+  (* A Lean file is compiled with the directories of -I and those that its
+     own compilation adds: not those added for an earlier Lean file of the
+     command, which would make Lean and the exporter look for modules
+     there. The OxCaml files that follow it are compiled with all of them
+     (the runtime, the Lean directory or library, and the directories of
+     the Lean units compiled before), as the guide says. *)
+  let given =
+    match !given_include_dirs with
+    | Some given -> given
+    | None ->
+        given_include_dirs := Some !Clflags.include_dirs;
+        !Clflags.include_dirs
+  in
+  Clflags.include_dirs := given;
+  Misc.try_finally
+    ~always:(fun () ->
+      add_include_directory (Filename.dirname output_prefix);
+      let is_given (dir : Clflags.include_dir) =
+        List.exists
+          (fun (given : Clflags.include_dir) ->
+            String.equal given.path dir.path)
+          given
+      in
+      let is_added (dir : Clflags.include_dir) =
+        List.exists
+          (fun (added : Clflags.include_dir) ->
+            String.equal added.path dir.path)
+          !added_include_dirs
+      in
+      added_include_dirs :=
+        List.filter
+          (fun dir -> not (is_given dir || is_added dir))
+          !Clflags.include_dirs
+        @ !added_include_dirs;
+      Clflags.include_dirs := !added_include_dirs @ given)
+    (fun () ->
+      try
+        match !Oxcaml_flags.lean_library with
+        | None ->
+            compile_with_cache compilers ~export ~file ~root ~components ~unit
+              ~output_prefix
+        | Some library ->
+            compile_with_library compilers ~library ~export ~file ~root
+              ~components ~unit ~output_prefix
+      with Sys_error message -> fatal "%s: %s" file message);
   output_prefix ^ obj_ext
 
 let make_library ~interface ~implementation ~create_archive ~obj_ext ~lib_ext
@@ -1032,7 +1073,6 @@ let entry_point unit { arguments; exit_code } =
    path. *)
 let find_unit_file ~obj_ext file =
   if not (Filename.check_suffix file obj_ext) then None
-  else if Sys.file_exists file then Some file
   else try Some (Load_path.find file) with Not_found -> None
 
 (* Two [.cmx] files of the link, one of which was compiled against another
@@ -1080,17 +1120,47 @@ let check_unit_versions ~obj_ext objects =
         info.ui_imports_cmx)
     units
 
-(* Whether a [.cmx] file imports Lean_from_lcnf, which every unit made from
-   Lean does and no other unit needs to. *)
+(* The digest of the runtime's [lean_from_lcnf.cmx], found as the linker
+   would find it, or in the standard place of the runtime. *)
+let runtime_marker_crc =
+  lazy
+    (let file = "lean_from_lcnf.cmx" in
+     let found =
+       try Some (Load_path.find file)
+       with Not_found ->
+         let path =
+           Misc.expand_directory Config.standard_library "+lean_runtime" / file
+         in
+         if Sys.file_exists path then Some path else None
+     in
+     match found with
+     | None -> None
+     | Some path -> (
+         match Compilenv.read_unit_info path with
+         | _, crc -> Some crc
+         | exception (Compilenv.Error _ | Sys_error _) -> None))
+
+(* Whether a [.cmx] file is that of a unit made from Lean: it imports the
+   runtime's Lean_from_lcnf (not a module of the same name of a project),
+   which every unit made from Lean does and no other unit needs to, and it
+   is not a pack, which inherits the imports of its members and is taken
+   like other units. *)
 let imports_lean_from_lcnf file =
   match Compilenv.read_unit_info file with
-  | info, _ ->
-      List.exists
-        (fun import ->
-          String.equal
-            (Compilation_unit.Name.to_string (Import_info.name import))
-            "Lean_from_lcnf")
-        info.Cmx_format.ui_imports_cmx
+  | info, _ -> (
+      match info.Cmx_format.ui_defines with
+      | _ :: _ :: _ -> false
+      | [] | [ _ ] ->
+          List.exists
+            (fun import ->
+              String.equal
+                (Compilation_unit.Name.to_string (Import_info.name import))
+                "Lean_from_lcnf"
+              &&
+              match (Import_info.crc import, Lazy.force runtime_marker_crc) with
+              | Some crc, Some runtime -> String.equal crc runtime
+              | None, _ | _, None -> true)
+            info.ui_imports_cmx)
   | exception (Compilenv.Error _ | Sys_error _) -> false
 
 (* The [.cmx] file, as the linker finds it, and the unit, of a [.cmx] file
@@ -1217,8 +1287,24 @@ let link_inputs ~implementation ~obj_ext ~lib_ext objects =
             let output_prefix = temporary ("Lean_main_of_" ^ unit) in
             let source_file = output_prefix ^ ".ml" in
             write_lines source_file (entry_point unit main);
-            add_include_directory (Filename.dirname file);
-            implementation ~source_file ~output_prefix;
+            (* The interface of the unit is the one beside its [.cmx]: its
+               directory is searched first, before the current directory
+               (OxCaml searches the last of [Clflags.include_dirs] first,
+               after the current directory unless -nocwd). *)
+            let dir path : Clflags.include_dir =
+              { path; cmx_guaranteed = false }
+            in
+            Misc.protect_refs
+              [
+                R (Clflags.no_cwd, true);
+                R
+                  ( Clflags.include_dirs,
+                    !Clflags.include_dirs
+                    @ (if !Clflags.no_cwd then []
+                       else [ dir Filename.current_dir_name ])
+                    @ [ dir (Filename.dirname file) ] );
+              ]
+              (fun () -> implementation ~source_file ~output_prefix);
             [ output_prefix ^ obj_ext ]
         | (_, (None | Some (_, _, None))) :: _ | [] -> []
       in
