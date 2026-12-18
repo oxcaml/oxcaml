@@ -29,8 +29,9 @@
 /-! Direct calls to functions of the runtime that other tests reach only
 through Lean's library, or not at all. These are updates of scalar arrays at
 checked and unchecked indices, exact division, the string operations that
-Lean keeps for its own bootstrapping, borrowed array accesses and comparisons
-of bytes. Each function is given inputs at the limits of what it accepts. -/
+Lean keeps for its own bootstrapping, borrowed array accesses, comparisons of
+bytes and conversions of small integers to 32-bit floats. Each function is
+given inputs at the limits of what it accepts. -/
 
 /-- Returns its argument. Lean's compiler does not inline this function, so
 it cannot compute at compile time a result that depends on a call of it. -/
@@ -135,6 +136,14 @@ def bootstrapStrings : List String :=
    toString (String.Pos.Raw.Internal.min ⟨3⟩ ⟨5⟩),
    toString (String.Pos.Raw.Internal.min ⟨5⟩ ⟨5⟩),
    toString (String.Pos.Raw.Internal.min ⟨9⟩ ⟨0⟩),
+   toString (String.Pos.Raw.Internal.sub ⟨5⟩ ⟨3⟩),
+   toString (String.Pos.Raw.Internal.sub ⟨3⟩ ⟨5⟩),
+   toString (String.Pos.Raw.Internal.sub ⟨0⟩ ⟨0⟩),
+   toString (String.Pos.Raw.Internal.sub ⟨2 ^ 64⟩ ⟨1⟩),
+   toString (String.Pos.Raw.Internal.sub ⟨2 ^ 64 + 5⟩ ⟨2 ^ 64⟩),
+   toString (String.Pos.Raw.Internal.sub ⟨7⟩ ⟨2 ^ 70⟩),
+   toString (String.Pos.Raw.Internal.sub ⟨2 ^ 62⟩ ⟨1⟩),
+   toString (String.Pos.Raw.Internal.sub ⟨2 ^ 62 - 1⟩ ⟨2 ^ 62⟩),
    toString (String.Internal.offsetOfPos s ⟨0⟩),
    toString (String.Internal.offsetOfPos s ⟨1⟩),
    toString (String.Internal.offsetOfPos s ⟨3⟩),
@@ -184,6 +193,16 @@ def reprs : List String :=
    toString (hash (input (0 : Nat))),
    toString (hash (input (12345678901234 : Nat)))]
 
+/-- The 32-bit float of each number, and its bits. 16777217 is the smallest
+number that is not a 32-bit float. -/
+def toFloat32 : List String :=
+  let text (x : Float32) : String := s!"{x} {x.toBits}"
+  ([0, 1, -1, 127, -128, 100, -100] : List Int8).map (text ·.toFloat32) ++
+  ([0, 1, -1, 2147483647, -2147483648, 16777216, 16777217, -16777217,
+    123456789] : List Int32).map (text ·.toFloat32) ++
+  ([0, 1, 255, 256, 32767, 32768, 65535] : List UInt16).map
+    (text ·.toFloat32)
+
 /-- Marks are hints about sharing and do not change the values. -/
 def marks : List String :=
   let s := "linear".markLinear
@@ -199,4 +218,4 @@ def marks : List String :=
 def results : List String :=
   byteUpdates ++ floatUpdates ++ byteOrder ++ exactDivision ++ nonNegative ++
   fixedWidthOfBitVec ++ bootstrapStrings ++ sliceHashes ++ borrowedAccesses ++
-  reprs ++ marks
+  reprs ++ toFloat32 ++ marks

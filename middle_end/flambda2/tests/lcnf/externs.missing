@@ -1,0 +1,140 @@
+# OxCaml
+# Jane Street
+#
+# MIT License
+#
+# Copyright (c) 2026 Jane Street Group LLC
+# opensource-contacts@janestreet.com
+#
+# Permission is hereby granted, free of charge, to any person obtaining a
+# copy of this software and associated documentation files (the "Software"),
+# to deal in the Software without restriction, including without limitation
+# the rights to use, copy, modify, merge, publish, distribute, sublicense,
+# and/or sell copies of the Software, and to permit persons to whom the
+# Software is furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included
+# in all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+# THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+# FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+# DEALINGS IN THE SOFTWARE.
+
+# The functions that the modules of Init and Std declare with
+# [@[extern "name"]] and that the Lean runtime does not define, for
+# check_missing_externs.sh, which reports the declaration of each. A
+# function is removed from this list when the runtime defines it.
+lean_bignum_panic_exponent_too_big
+lean_bignum_panic_invalid_numeral
+lean_bignum_panic_out_of_memory
+lean_box
+lean_byteslice_beq
+lean_get_current_time
+lean_get_windows_local_timezone_id_at
+lean_io_basemutex_lock
+lean_io_basemutex_new
+lean_io_basemutex_try_lock
+lean_io_basemutex_unlock
+lean_io_baserecmutex_lock
+lean_io_baserecmutex_new
+lean_io_baserecmutex_try_lock
+lean_io_baserecmutex_unlock
+lean_io_basesharedmutex_new
+lean_io_basesharedmutex_read
+lean_io_basesharedmutex_try_read
+lean_io_basesharedmutex_try_write
+lean_io_basesharedmutex_unlock_read
+lean_io_basesharedmutex_unlock_write
+lean_io_basesharedmutex_write
+lean_io_condvar_new
+lean_io_condvar_notify_all
+lean_io_condvar_notify_one
+lean_io_condvar_wait
+lean_sharecommon_eq
+lean_sharecommon_hash
+lean_state_sharecommon
+lean_unbox
+lean_uv_chdir
+lean_uv_cpu_info
+lean_uv_cwd
+lean_uv_dns_get_info
+lean_uv_dns_get_name
+lean_uv_event_loop_alive
+lean_uv_event_loop_configure
+lean_uv_exepath
+lean_uv_get_available_memory
+lean_uv_get_constrained_memory
+lean_uv_get_free_memory
+lean_uv_get_process_title
+lean_uv_get_total_memory
+lean_uv_getrusage
+lean_uv_hrtime
+lean_uv_interface_addresses
+lean_uv_ntop_v4
+lean_uv_ntop_v6
+lean_uv_os_environ
+lean_uv_os_get_group
+lean_uv_os_get_passwd
+lean_uv_os_getenv
+lean_uv_os_gethostname
+lean_uv_os_getpid
+lean_uv_os_getppid
+lean_uv_os_getpriority
+lean_uv_os_homedir
+lean_uv_os_setenv
+lean_uv_os_setpriority
+lean_uv_os_tmpdir
+lean_uv_os_uname
+lean_uv_os_unsetenv
+lean_uv_pton_v4
+lean_uv_pton_v6
+lean_uv_random
+lean_uv_set_process_title
+lean_uv_signal_cancel
+lean_uv_signal_mk
+lean_uv_signal_next
+lean_uv_signal_stop
+lean_uv_tcp_accept
+lean_uv_tcp_bind
+lean_uv_tcp_cancel_accept
+lean_uv_tcp_cancel_recv
+lean_uv_tcp_close
+lean_uv_tcp_connect
+lean_uv_tcp_getpeername
+lean_uv_tcp_getsockname
+lean_uv_tcp_keepalive
+lean_uv_tcp_listen
+lean_uv_tcp_new
+lean_uv_tcp_nodelay
+lean_uv_tcp_recv
+lean_uv_tcp_send
+lean_uv_tcp_shutdown
+lean_uv_tcp_try_accept
+lean_uv_tcp_wait_acceptable
+lean_uv_tcp_wait_readable
+lean_uv_timer_cancel
+lean_uv_timer_mk
+lean_uv_timer_next
+lean_uv_timer_reset
+lean_uv_timer_stop
+lean_uv_udp_bind
+lean_uv_udp_cancel_recv
+lean_uv_udp_connect
+lean_uv_udp_getpeername
+lean_uv_udp_getsockname
+lean_uv_udp_new
+lean_uv_udp_recv
+lean_uv_udp_send
+lean_uv_udp_set_broadcast
+lean_uv_udp_set_membership
+lean_uv_udp_set_multicast_interface
+lean_uv_udp_set_multicast_loop
+lean_uv_udp_set_multicast_ttl
+lean_uv_udp_set_ttl
+lean_uv_udp_wait_readable
+lean_uv_uptime
+lean_windows_get_next_transition

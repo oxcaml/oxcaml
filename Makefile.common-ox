@@ -237,6 +237,9 @@ runtest-lean: _install
 	fi
 	OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
 	  bash $(lean_tests)/check_extern_signatures.sh '$(lean_tests_work)'
+	LEAN='$(LEAN)' \
+	  OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
+	  bash $(lean_tests)/check_missing_externs.sh '$(lean_tests_work)'
 
 # This Makefile supports old versions that don't have $(file), so we're using
 # environment var trickery to get a multiline string into a file.
