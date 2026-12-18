@@ -868,6 +868,10 @@ and transl_module ~scopes cc rootpath mexp =
   | Tmod_apply_unit (funct, yielding) ->
       transl_apply ~scopes ~loc ~cc mexp.mod_env funct ~yielding
         ~staticity:Dynamic lambda_unit
+  | Tmod_constraint (arg, mty, Tmodtype_explicit _, ccarg)
+    when Language_extension.is_enabled Laws ->
+      let body = transl_module ~scopes ccarg rootpath arg in
+      apply_coercion loc Strict cc (Lsealed (mty, body))
   | Tmod_constraint(arg, _, _, ccarg) ->
       transl_module ~scopes (compose_coercions cc ccarg) rootpath arg
   | Tmod_unpack(arg, _) ->
