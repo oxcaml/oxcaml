@@ -675,18 +675,31 @@ let kept_handles = Atomic.make 0
 
 let added_handles = Atomic.make 0
 
+(* Held by a [sweep] for as long as it closes what it found, and how many
+   sweeps are under way: a domain that has run out of descriptors waits for
+   them before it tries again ([retry_out_of_files]). *)
+let sweep_lock = Mutex.create ()
+
+let sweeps = Atomic.make 0
+
 (* Closes the handles that a collection has found unreachable. *)
-let rec sweep () =
-  let all = Atomic.get handles in
-  let dropped, kept =
-    List.partition (fun entry -> not (Weak.check entry.owner 0)) all
+let sweep () =
+  let rec closing () =
+    let all = Atomic.get handles in
+    let dropped, kept =
+      List.partition (fun entry -> not (Weak.check entry.owner 0)) all
+    in
+    if Atomic.compare_and_set handles all kept
+    then (
+      Atomic.set kept_handles (List.length kept);
+      Atomic.set added_handles 0;
+      List.iter (fun entry -> release entry.owned) dropped)
+    else closing ()
   in
-  if Atomic.compare_and_set handles all kept
-  then (
-    Atomic.set kept_handles (List.length kept);
-    Atomic.set added_handles 0;
-    List.iter (fun entry -> release entry.owned) dropped)
-  else sweep ()
+  Atomic.incr sweeps;
+  Fun.protect
+    ~finally:(fun () -> Atomic.decr sweeps)
+    (fun () -> Mutex.protect sweep_lock closing)
 
 (* [handles] is swept when it has grown to twice what it was. *)
 let rec register entry =
@@ -771,13 +784,20 @@ let is_out_of_files = function
 (* Lean closes a handle once it is unreachable, so a program may open many
    files, or start many children, one after the other. Every function that
    makes descriptors goes through this: when they run out, collecting closes
-   those of the unreachable handles, and [f] is tried once more. *)
+   those of the unreachable handles, and [f] is tried once more, after the
+   sweeps under way on other domains, which may have taken what this
+   collection found, have closed it. If that fails too while another sweep is
+   under way, [f] is tried once more after that one. *)
 let retry_out_of_files f =
   match f () with
   | result -> result
-  | exception e when is_out_of_files e ->
+  | exception e when is_out_of_files e -> (
     close_unreachable ();
-    f ()
+    match f () with
+    | result -> result
+    | exception e when is_out_of_files e && Atomic.get sweeps > 0 ->
+      Mutex.protect sweep_lock ignore;
+      f ())
 
 (* [poll], which [Unix] does not have and which works for any descriptor:
    whether there is something to read from the descriptor, or its end,

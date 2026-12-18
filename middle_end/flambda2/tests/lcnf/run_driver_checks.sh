@@ -959,7 +959,9 @@ END
 # out of descriptors, while the main thread sleeps: a collection on the
 # domain of the task could not run the finalisers of what the main domain
 # had made, and the task failed with EMFILE under a limit of 64 descriptors.
-# Across drops handles of files, Handover the pipes of children.
+# Across drops handles of files, Handover the pipes of children. In Raceopen,
+# tasks that run out at once each collect and try again: one used to try
+# while another was still closing what both had found, and failed.
 check_descriptors_across_domains() {
   local log ending
   cat > Across.lean <<END
@@ -995,11 +997,39 @@ def main : IO Unit := do
   IO.ofExcept (← IO.wait t)
   IO.println "done"
 END
+  cat > Raceopen.lean <<END
+/-- Opens as many handles as it can, and drops them when it returns. -/
+@[noinline] def acquire : IO Unit := do
+  let mut keep := #[]
+  repeat
+    try keep := keep.push (← IO.FS.Handle.mk "/dev/null" .read)
+    catch _ => break
+  for h in keep do h.flush
+
+/-- How many of 8 tasks fail to open a file once [acquire] has returned. -/
+def round : IO Nat := do
+  let go ← IO.mkRef false
+  let tasks ← (List.range 8).mapM fun _ => IO.asTask (prio := .dedicated) do
+    while !(← go.get) do IO.sleep 1
+    (← IO.FS.Handle.mk "/dev/null" .readWrite).flush
+  acquire
+  go.set true
+  let results ← tasks.mapM fun t => IO.wait t
+  return (results.filter fun r => r.toOption.isNone).length
+
+def main : IO Unit := do
+  let mut failed := 0
+  for _ in [0:10] do failed := failed + (← round)
+  IO.println s!"failed: {failed}"
+END
   compile -c Across.lean || return 1
   compile $libs Across.cmx -o across.exe || return 1
   compile -c Handover.lean || return 1
   compile $libs Handover.cmx -o handover.exe || return 1
-  for case in "across.exe child: 0" "handover.exe done"; do
+  compile -c Raceopen.lean || return 1
+  compile $libs Raceopen.cmx -o raceopen.exe || return 1
+  for case in "across.exe child: 0" "handover.exe done" \
+      "raceopen.exe failed: 0"; do
     set -- $case
     local exe=$1 wanted=${case#* }
     new_log "$exe.out"
@@ -1067,53 +1097,54 @@ END
 # them, as in Lean: they used to be lost, with the read failing. A getLine
 # that has part of a line fails, as in Lean, and leaves it for the next: it
 # used to return the part. (Lean's next getLine fails too, for ever.)
+#
+# The writer and the program take turns through two FIFOs: the writer says
+# on nonblocking.go when it has written a part, and waits on nonblocking.ack
+# until the program has read.
 check_nonblocking_standard_input() {
-  local log ending wanted
+  local log ending eagain wanted mode
   cat > Nonblocking.lean <<END
 def main (args : List String) : IO Unit := do
+  let mode := args.headD "empty"
+  let go ← IO.FS.Handle.mk "nonblocking.go" .read
+  let ack ← IO.FS.Handle.mk "nonblocking.ack" .write
   let s ← IO.getStdin
-  if args == ["partial"] || args == ["line"] then
-    for _ in [0:2] do
-      IO.sleep 150
-      try
-        if args == ["line"] then IO.println (repr (← s.getLine))
-        else IO.println (← s.read 8)
-      catch e => IO.println s!"caught: {e}"
-      IO.sleep 250
-  else
-    try IO.println s!"line: {← s.getLine}"
+  for _ in [0:if mode == "empty" then 1 else 2] do
+    discard go.getLine
+    try
+      if mode == "partial" then IO.println (← s.read 8)
+      else IO.println (repr (← s.getLine))
     catch e => IO.println s!"caught: {e}"
+    ack.putStrLn "read"
+END
+  cat > nonblocking_writer.sh <<'END'
+exec 3> nonblocking.go 4< nonblocking.ack
+turn() { echo go >&3 && read -r answer <&4; }
+case $1 in
+  empty) turn ;;
+  *) printf 123 && turn && printf '4567\n' && turn ;;
+esac
 END
   compile -c Nonblocking.lean || return 1
   compile $libs Nonblocking.cmx -o nonblocking.exe || return 1
-  new_log nonblocking.out
-  run_limited "$timeout" "$log.ending" sh -c 'sleep 1 | perl \
-    -MFcntl=F_SETFL,O_NONBLOCK -e "fcntl(STDIN, F_SETFL, O_NONBLOCK) or die;
-    exec @ARGV" ./nonblocking.exe' > "$log" 2>&1 || return 1
-  ending=$(cat "$log.ending") || return 1
-  wanted="caught: resource exhausted (error code: 11, resource temporarily \
+  eagain="caught: resource exhausted (error code: 11, resource temporarily \
 unavailable)"
-  if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != "$wanted" ]; then
-    echo "  $check: nonblocking.exe with nothing to read" \
-      "$(describe_ending "$timeout" "$ending"), output" \
-      "\"$(escaped < "$log")\"; expected exit 0 and \"$wanted\";" \
-      "see $PWD/$log"
-    return 1
-  fi
-  local eagain=$wanted case
-  for case in partial line; do
-    case $case in
+  for mode in empty partial line; do
+    case $mode in
+      empty) wanted=$eagain ;;
       partial) wanted=$(printf '[49, 50, 51]\n[52, 53, 54, 55, 10]') ;;
       line) wanted=$(printf '%s\n"1234567\\n"' "$eagain") ;;
     esac
-    new_log "nonblocking_$case.out"
-    run_limited "$timeout" "$log.ending" sh -c '{ printf 123; sleep 0.3;
-      printf "4567\n"; } | perl -MFcntl=F_SETFL,O_NONBLOCK -e "fcntl(STDIN,
-      F_SETFL, O_NONBLOCK) or die; exec @ARGV" ./nonblocking.exe '"$case" \
+    rm -f nonblocking.go nonblocking.ack
+    mkfifo nonblocking.go nonblocking.ack || return 1
+    new_log "nonblocking_$mode.out"
+    run_limited "$timeout" "$log.ending" sh -c 'sh nonblocking_writer.sh "$1" |
+      perl -MFcntl=F_SETFL,O_NONBLOCK -e "fcntl(STDIN, F_SETFL, O_NONBLOCK)
+      or die; exec @ARGV" ./nonblocking.exe "$1"' sh "$mode" \
       > "$log" 2>&1 || return 1
     ending=$(cat "$log.ending") || return 1
     if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != "$wanted" ]; then
-      echo "  $check: nonblocking.exe $case with 3 bytes, then 5" \
+      echo "  $check: nonblocking.exe $mode" \
         "$(describe_ending "$timeout" "$ending"), output" \
         "\"$(escaped < "$log")\"; expected exit 0 and" \
         "\"$(printf '%s' "$wanted" | escaped)\"; see $PWD/$log"
