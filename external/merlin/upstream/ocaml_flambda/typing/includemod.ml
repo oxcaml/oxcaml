@@ -463,6 +463,9 @@ let rec print_coercion ppf c =
       pr "@[<2>kindtemplate (%a => _ %a)@]"
         (print_list Jkind.Sort.Debug_printers.var) tc_params
         (print_list Jkind.Sort.Const.Debug_printers.t) tc_args
+  | Tcoerce_eta { ec_arity; ec_kindtemplate } ->
+      pr "@[<2>eta %d@ (%a)@]" ec_arity
+        print_coercion (Tcoerce_kindtemplate ec_kindtemplate)
   | Tcoerce_invalid ->
       pr "invalid_coercion"
 and print_coercion2 ppf (n, c) =
@@ -517,7 +520,7 @@ let build_output_repr ~env input_repr pos_cc_list =
             at which point this case should be genuinely unreachable. *)
          | Tcoerce_invalid -> Jkind.Sort.(of_const Const.void)
          | Tcoerce_none | Tcoerce_structure _ | Tcoerce_functor _
-         | Tcoerce_kindtemplate _ ->
+         | Tcoerce_kindtemplate _ | Tcoerce_eta _ ->
            Misc.fatal_error "build_output_repr: unexpected coercion")
     pos_cc_list
   |> Array.of_list

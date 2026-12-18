@@ -374,6 +374,8 @@ let classify_expression : Typedtree.expression -> sd =
             Misc.fatal_error "letrec: alias coercion on a module"
         | Tcoerce_kindtemplate _ ->
             Misc.fatal_error "letrec: kind-instantiating coercion on a module"
+        | Tcoerce_eta _ ->
+            Misc.fatal_error "letrec: eta coercion on a module"
         | Tcoerce_invalid ->
             Misc.fatal_error "letrec: invalid coercion on a module"
         end
@@ -1227,6 +1229,10 @@ and modexp : Typedtree.module_expr -> term_judg =
         | Tcoerce_kindtemplate _ ->
           (* This corresponds to kind template instantiation,
              which uses its argument. *)
+           k Dereference
+        | Tcoerce_eta _ ->
+          (* The eta-expansion only closes over its argument, but being
+             conservative is harmless. *)
            k Dereference
         | Tcoerce_primitive _ ->
           (* This corresponds to 'external' declarations,
