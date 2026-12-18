@@ -73,31 +73,13 @@ type d = A | B : 'a -> d
 
 let f (x : d) = match x with (A | B _) as d -> d
 [%%expect {|
-Line 1, characters 36-37:
-1 | let f (x : d) = match x with (A | B _) as d -> d
-                                        ^
-Error: This pattern matches values of type "$a"
-       but a pattern was expected which matches values of type "('a : value)"
-       The layout of $a is any
-         because the .cmi file for $a is missing.
-       But the layout of $a must be a value layout
-         because of the definition of d at line 1, characters 0-24.
-       No .cmi file found containing $a.
+val f : d -> d = <fun>
 |}]
 
 (* Nested alias patterns *)
 let f (x : d) = match x with ((B _ as y) | (A as y)) as d -> (d, y)
 [%%expect {|
-Line 1, characters 33-34:
-1 | let f (x : d) = match x with ((B _ as y) | (A as y)) as d -> (d, y)
-                                     ^
-Error: This pattern matches values of type "$a"
-       but a pattern was expected which matches values of type "('a : value)"
-       The layout of $a is any
-         because the .cmi file for $a is missing.
-       But the layout of $a must be a value layout
-         because of the definition of d at line 1, characters 0-24.
-       No .cmi file found containing $a.
+val f : d -> d * d = <fun>
 |}]
 
 type 'a w = WL : d -> [> `Left ] w | WR : d -> [> `Right ] w
@@ -110,16 +92,7 @@ let left : [ `Left | `Right ] w -> [ `Left ] w = function
   | (WL A | WL (B _)) as w -> w
   | WR _ -> assert false
 [%%expect {|
-Line 2, characters 18-19:
-2 |   | (WL A | WL (B _)) as w -> w
-                      ^
-Error: This pattern matches values of type "$a"
-       but a pattern was expected which matches values of type "('a : value)"
-       The layout of $a is any
-         because the .cmi file for $a is missing.
-       But the layout of $a must be a value layout
-         because of the definition of d at line 1, characters 0-24.
-       No .cmi file found containing $a.
+val left : [ `Left | `Right ] w -> [ `Left ] w = <fun>
 |}]
 
 type 'a t =
@@ -141,6 +114,10 @@ let left_or_right : [ `Left | `Right | `Other ] t -> [ `Left | `Right ] t =
   | (Left None | Right None) as t -> t
   | _ -> assert false
 [%%expect {|
-val left_or_right : [ `Left | `Other | `Right ] t -> [ `Left | `Right ] t =
-  <fun>
+Line 3, characters 37-38:
+3 |   | (Left None | Right None) as t -> t
+                                         ^
+Error: The value "t" has type "[ `Left | `Other | `Right ] t"
+       but an expression was expected of type "[ `Left | `Right ] t"
+       The second variant type does not allow tag(s) "`Other"
 |}]
