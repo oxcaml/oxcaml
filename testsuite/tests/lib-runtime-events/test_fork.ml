@@ -53,3 +53,8 @@ let () =
     else
         assert(!got_fork_parent && !child_pid > 0);
     assert(!got_start);
+    (* The child makes its ring file in the current directory, which ocamltest
+       removes once this process has exited: wait for the child, which must
+       succeed too. *)
+    if new_child_pid <> 0 then
+        assert(snd (Unix.waitpid [] new_child_pid) = Unix.WEXITED 0)
