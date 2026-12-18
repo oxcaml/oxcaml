@@ -470,7 +470,8 @@ let mk_pure_app_funct f =
 let mk_pure_app_funct_log f =
   "-pure-app-funct-log", Arg.String f,
   "<file>  Append impure applicative functor bodies to <file> instead of\n\
-  \    reporting them as warnings (for -pure-app-funct)"
+  \    reporting them as warnings (for -pure-app-funct). With +cms, append\n\
+  \    them to the .cms file instead"
 
 let mk_pure_app_funct_args f =
   "-pure-app-funct-args", Arg.Unit f,

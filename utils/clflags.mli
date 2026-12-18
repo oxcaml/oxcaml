@@ -177,6 +177,9 @@ val applicative_functors : bool ref
 val pure_applicative_functors : bool ref
 val pure_applicative_functor_args : bool ref
 val pure_applicative_functors_log : string option ref
+(* Lines logged when [-pure-app-funct-log +cms] is given, appended to the
+   .cms file after its contents. *)
+val pure_applicative_functors_census : string list ref
 val typing_recovery : bool ref
 val make_runtime : bool ref
 val c_compiler : string option ref

@@ -150,7 +150,12 @@ let save_cms target modname binary_annots initial_env shape
             cms_externals;
           }
         in
-        output_cms oc cms)
+        output_cms oc cms;
+        match List.rev !Clflags.pure_applicative_functors_census with
+        | [] -> ()
+        | lines ->
+          output_string oc "\nPURE-APP-FUNCT-CENSUS\n";
+          List.iter (fun line -> output_string oc line) lines)
   end
 
 let clear () = ()

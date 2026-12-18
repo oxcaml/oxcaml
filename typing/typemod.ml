@@ -322,11 +322,15 @@ let log_impure_functor_body file ~detail loc reason =
       (Sys.getcwd ()) !Location.input_name pos.pos_fname pos.pos_lnum
       (pos.pos_cnum - pos.pos_bol) loc.Location.loc_ghost kind detail
   in
-  let oc =
-    open_out_gen [Open_wronly; Open_append; Open_creat; Open_text] 0o666 file
-  in
-  Fun.protect ~finally:(fun () -> close_out oc) (fun () ->
-    output_string oc line)
+  if String.equal file "+cms" then
+    Clflags.pure_applicative_functors_census :=
+      line :: !Clflags.pure_applicative_functors_census
+  else
+    let oc =
+      open_out_gen [Open_wronly; Open_append; Open_creat; Open_text] 0o666 file
+    in
+    Fun.protect ~finally:(fun () -> close_out oc) (fun () ->
+      output_string oc line)
 
 let impure_functor_body ?(detail = "") loc reason =
   match !Clflags.pure_applicative_functors_log with

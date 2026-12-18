@@ -197,6 +197,7 @@ and applicative_functors = ref true     (* -no-app-funct *)
 and pure_applicative_functors = ref false (* -pure-app-funct *)
 and pure_applicative_functor_args = ref false (* -pure-app-funct-args *)
 and pure_applicative_functors_log = ref None (* -pure-app-funct-log *)
+and pure_applicative_functors_census = ref []
 and typing_recovery = ref false         (* -typing-recovery *)
 and make_runtime = ref false            (* -make-runtime *)
 and c_compiler = ref (None: string option) (* -cc *)
