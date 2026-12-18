@@ -647,12 +647,20 @@ check_handwritten_interface() {
   fi
 }
 
-# The Lean library for the checks of -lean-library, made once in
-# WORK_DIR/driver_checks, under a name that only these checks use.
-# It is small, so as to be made quickly (Init is much larger): the Lean
-# modules of the checks start with prelude and import only modules of it.
+# The Lean library for the checks of -lean-library, made once in each run
+# of the script, in WORK_DIR/driver_checks, under a name that only these
+# checks use: one left by an earlier run may have been made by another
+# compiler. It is small, so as to be made quickly (Init is much larger): the
+# Lean modules of the checks start with prelude and import only modules of
+# it.
+test_library_made=false
 make_test_library() {
-  if [ -f checks_lean_library/COMPLETE ]; then return 0; fi
+  if $test_library_made && [ -f checks_lean_library/COMPLETE ]; then
+    return 0
+  fi
+  if [ -d checks_lean_library ]; then
+    chmod -R u+w checks_lean_library || return 1
+  fi
   rm -rf checks_lean_library || return 1
   if ! $ocamlopt -lean $lean -lean-make-library checks_lean_library \
       -lean-modules Init.Data.Repr > make_library.log 2>&1; then
@@ -660,6 +668,7 @@ make_test_library() {
       "$PWD/make_library.log"
     return 1
   fi
+  test_library_made=true
 }
 
 # -lean-make-library makes a complete library, and only into a directory
@@ -935,8 +944,9 @@ END
   compile $libs Manychildren.cmx -o many_children.exe || return 1
   new_log many_children.out
   LEAN_NUM_THREADS=1 run_limited "$timeout" "$log.ending" \
-    sh -c 'ulimit -n 64 && exec ./many_children.exe' > "$log" 2>&1
-  ending=$(cat "$log.ending")
+    sh -c 'ulimit -n 64 && exec ./many_children.exe' > "$log" 2>&1 \
+    || return 1
+  ending=$(cat "$log.ending") || return 1
   if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != done ]; then
     echo "  $check: many_children.exe under ulimit -n 64" \
       "$(describe_ending "$timeout" "$ending"), output" \
@@ -1057,8 +1067,8 @@ END
   new_log nonblocking.out
   run_limited "$timeout" "$log.ending" sh -c 'sleep 1 | perl \
     -MFcntl=F_SETFL,O_NONBLOCK -e "fcntl(STDIN, F_SETFL, O_NONBLOCK) or die;
-    exec @ARGV" ./nonblocking.exe' > "$log" 2>&1
-  ending=$(cat "$log.ending")
+    exec @ARGV" ./nonblocking.exe' > "$log" 2>&1 || return 1
+  ending=$(cat "$log.ending") || return 1
   wanted="caught: resource exhausted (error code: 11, resource temporarily \
 unavailable)"
   if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != "$wanted" ]; then
@@ -1299,7 +1309,8 @@ END
 
 # A module that is imported with [meta import] is only needed to compile the
 # module that imports it: a program made of the latter does not contain it
-# and does not run its initialisers, as in Lean (which prints hello).
+# and does not run its initialisers, as in Lean (which prints hello). (Not
+# yet where a [meta def] of the latter refers to it: the unit then needs it.)
 check_meta_imports() {
   cat > Metadep.lean <<'END'
 module
