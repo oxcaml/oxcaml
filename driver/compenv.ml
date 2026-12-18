@@ -688,6 +688,8 @@ let read_one_param ppf position name v =
   | "disable-all-extensions" ->
     if check_bool ppf name v then
       Language_extension.set_universe_and_enable_all No_extensions
+  | "extension-universe" ->
+    Language_extension.set_universe_and_enable_all_of_string_exn v
 
   | "dump" ->
       handle_dump_option ppf v

@@ -20,6 +20,8 @@ let protect ~(finally @ local once) (f @ local once) =
 
 let find ?(from = 0) (s @ local) c = from + length s + Char.code c
 
+let optional_last ~(y @ local) ?(x = 0) = length y + x [@@warning "-16"]
+
 let old (s @ local) n = length s + n
 
 let calls = ref 0

@@ -7638,9 +7638,11 @@ let add_zero_alloc_attribute expr attributes =
 
 (* In upstream source (see [Language_extension.is_upstream_source]), the
    eta-expansion (see [Upstream_source.eta]) to type in place of the
-   identifier [lid], which is applied to [applied_args]. An
-   identifier applied to exactly the arguments of its expansion, in any order,
-   is left alone. *)
+   identifier [lid], which is applied to [applied_args]. An identifier applied
+   to exactly the arguments of its expansion, in any order, is left alone.
+
+   The expansion turns off warning 16 (unerasable optional argument) for
+   itself: the user did not write the function that the warning is about. *)
 let upstream_source_eta env (lid : Longident.t loc) ~loc ~attrs ~applied_args =
   let parsetree_label : Types.arg_label -> Parsetree.arg_label option =
     function
@@ -7686,8 +7688,14 @@ let upstream_source_eta env (lid : Longident.t loc) ~loc ~attrs ~applied_args =
         labels
       |> List.split
     in
+    let no_warning_16 =
+      Ast_helper.Attr.mk ~loc (mkloc "ocaml.warning" loc)
+        (PStr [Ast_helper.Str.eval ~loc
+                 (Ast_helper.Exp.constant ~loc
+                    (Ast_helper.Const.string ~loc "-16"))])
+    in
     Some
-      (Ast_helper.Exp.function_ ~loc ~attrs params
+      (Ast_helper.Exp.function_ ~loc ~attrs:(attrs @ [no_warning_16]) params
          { mode_annotations = []; ret_type_constraint = None;
            ret_mode_annotations = [] }
          (Pfunction_body
@@ -7712,8 +7720,19 @@ and check_layout_args_empty ~loc ~env layout_args ctx =
   if not (List.is_empty layout_args) then
     Error.log_and_raise loc env (Layout_poly_inst_not_yet_supported ctx)
 
-and type_expect ?recarg ?(overwrite=No_overwrite) ?is_lpoly ?applied_args env
-      (expected_mode : expected_mode) sexp ty_expected_explained =
+and type_expect ?recarg ?(overwrite=No_overwrite) ?is_lpoly
+      ?(applied_args=[]) env (expected_mode : expected_mode) sexp
+      ty_expected_explained =
+  let sexp =
+    (* Here and not in [type_expect_], so that the attributes of the expansion
+       are in effect while it is typed. *)
+    match sexp.pexp_desc with
+    | Pexp_ident lid when Language_extension.is_upstream_source () ->
+      upstream_source_eta env lid ~loc:sexp.pexp_loc
+        ~attrs:sexp.pexp_attributes ~applied_args
+      |> Option.value ~default:sexp
+    | _ -> sexp
+  in
   let save_part =
     if !Clflags.typing_recovery then None
     else Some (fun e -> Cmt_format.Partial_expression e)
@@ -7722,8 +7741,8 @@ and type_expect ?recarg ?(overwrite=No_overwrite) ?is_lpoly ?applied_args env
       try
         Builtin_attributes.warning_scope sexp.pexp_attributes
           (fun () ->
-             type_expect_ ?recarg ~overwrite ?is_lpoly ?applied_args env
-               expected_mode sexp ty_expected_explained)
+             type_expect_ ?recarg ~overwrite ?is_lpoly env expected_mode
+               sexp ty_expected_explained)
       with exn when !Clflags.typing_recovery
                  && Typing_recovery.is_recoverable exn ->
         Typing_recovery.erroneous_type_register ty_expected_explained.ty;
@@ -7737,7 +7756,6 @@ and type_expect ?recarg ?(overwrite=No_overwrite) ?is_lpoly ?applied_args env
    [is_lpoly] tracks whether that applies. *)
 and type_expect_
     ?(recarg=Rejected) ?(overwrite=No_overwrite) ?(is_lpoly=false)
-    ?(applied_args=[])
     env (expected_mode : expected_mode) sexp ty_expected_explained =
   let { ty = ty_expected; explanation } = ty_expected_explained in
   let loc = sexp.pexp_loc in
@@ -8141,14 +8159,6 @@ and type_expect_
           Typing_recovery_state.recovery_attributes sexp.pexp_attributes;
         exp_env = env }
     end
-  in
-  let sexp =
-    match sexp.pexp_desc with
-    | Pexp_ident lid when Language_extension.is_upstream_source () ->
-      upstream_source_eta env lid ~loc ~attrs:sexp.pexp_attributes
-        ~applied_args
-      |> Option.value ~default:sexp
-    | _ -> sexp
   in
   match sexp.pexp_desc with
   | Pexp_ident lid ->

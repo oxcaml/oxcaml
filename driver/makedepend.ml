@@ -658,6 +658,10 @@ let run_main argv =
         \      <unit> as <name>";
       "-debug-map", Arg.Set debug,
         " Dump the delayed dependency map for each map file";
+      "-disable-all-extensions",
+        Arg.Unit (fun () ->
+          Language_extension.(set_universe_and_enable_all No_extensions)),
+        " Legacy, use -extension-universe no_extensions";
       "-extension-universe",
         Arg.Symbol
           (Language_extension.Universe.(List.map to_string all),

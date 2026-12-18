@@ -3,6 +3,8 @@
  setup-ocamlc.byte-build-env;
  commandline = "-depend -modules -extension-universe no_extensions depend_uses_keywords.ml";
  ocamlc.byte;
+ commandline = "-depend -modules -disable-all-extensions depend_uses_keywords.ml";
+ ocamlc.byte;
  commandline = "-depend -modules depend_uses_keywords.ml";
  ocamlc_byte_exit_status = "2";
  ocamlc.byte;
@@ -14,4 +16,5 @@
 *)
 
 (* ocamldep reads a file as upstream source when the universe is
-   [no_extensions], which the option and OCAMLPARAM can set. *)
+   [no_extensions], which both spellings of the option and OCAMLPARAM can
+   set. *)

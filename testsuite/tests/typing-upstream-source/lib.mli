@@ -118,3 +118,5 @@ module type Alias = sig
 
   val f : float# t -> int
 end
+
+val optional_last : y:string @ local -> ?x:int -> int

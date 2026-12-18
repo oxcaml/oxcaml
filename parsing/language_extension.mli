@@ -160,12 +160,12 @@ val with_disabled : 'a t -> (unit -> unit) -> unit
 val erasable_extensions_only : unit -> bool
 
 (** Whether the file being compiled is source code of upstream OCaml, which is
-    the case when the universe is [No_extensions]. Such a file is written
-    against libraries that have no modes and no kinds, so the compiler then does
-    the following, where it would otherwise report an error.
+    the case when the universe is [No_extensions], and in no other universe.
+    Such a file is written against libraries that have no modes and no kinds, so
+    the compiler then does the following.
 
     - The lexer reads the keywords that only OxCaml has as identifiers, and does
-      not read quotation syntax.
+      not lex quotation syntax.
     - A value whose type has modes can be used through its eta-expansion; see
       [Upstream_source.eta].
     - A type defined equal to an existing type can restrict the kinds of its

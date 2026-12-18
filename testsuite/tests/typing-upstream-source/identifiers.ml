@@ -56,6 +56,26 @@ let callback = Lib.callback
 val callback : string -> int -> int = <fun>
 |}]
 
+(* The expansion does not report warning 16, which is about a function that
+   the user did not write. A function that the user writes still does. *)
+
+[@@@warning "@16"]
+
+let optional_last = Lib.optional_last
+[%%expect{|
+val optional_last : y:string -> ?x:int -> int = <fun>
+|}]
+
+let written ~y ?(x = 0) = Lib.length y + x
+[%%expect{|
+Line 1, characters 17-18:
+1 | let written ~y ?(x = 0) = Lib.length y + x
+                     ^
+Error (warning 16 [unerasable-optional-argument]): this optional argument cannot be erased.
+|}]
+
+[@@@warning "-16"]
+
 let length = Lib.length
 let atomic_add = Lib.atomic_add
 [%%expect{|

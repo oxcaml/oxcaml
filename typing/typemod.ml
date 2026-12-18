@@ -915,10 +915,10 @@ and remove_modality_and_zero_alloc_variables_mty env ~zap_modality mty =
 
 (* In upstream source (see [Language_extension.is_upstream_source]),
    [module type of M] and [with module N = M] give the signature that an
-   upstream program expects [M] to have: values have the
-   types of their eta-expansions (see [Upstream_source.eta]) and no modalities,
-   so that a module that defines some of them itself, at legacy modes, matches.
-   [M] and the modules that include it match as well, through [Tcoerce_eta]. *)
+   upstream program expects [M] to have: values have the types of their
+   eta-expansions (see [Upstream_source.eta]) and no modalities, so that a
+   module that defines some of them itself, at legacy modes, matches. [M] and
+   the modules that include it match as well, through [Tcoerce_eta]. *)
 let rec upstream_source_erase_modtype env mty =
   match mty with
   | _ when not (Language_extension.is_upstream_source ()) -> mty

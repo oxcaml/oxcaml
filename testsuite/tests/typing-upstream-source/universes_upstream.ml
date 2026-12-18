@@ -1,1 +1,1 @@
-let stack_ = Buffer.add_string (Buffer.create 16)
+let puts = Buffer.add_string (Buffer.create 16)

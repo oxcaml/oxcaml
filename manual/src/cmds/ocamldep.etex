@@ -57,7 +57,8 @@ Dump the delayed dependency map for each map file.
 \item[(ox) "-extension-universe" \var{universe}]
 Set the extension universe of the files, as for the "ocamlc" option of the
 same name. The default is "alpha". With "no_extensions", the keywords and
-the quotation syntax that only OxCaml has are not read.
+the quotation syntax that only OxCaml has are not lexed, whatever
+"-syntax-quotations" says.
 
 \item["-I" \var{directory}]
 Add the given directory to the list of directories searched for
