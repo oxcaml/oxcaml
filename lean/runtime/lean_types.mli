@@ -193,8 +193,9 @@ module Program : sig
   val run : (unit -> unit) -> unit
 
   (** Terminates the program as Lean does when [main] returns an error with text
-      [message]. Prints [uncaught exception: message] on standard error, if
-      possible, and exits with status 1. *)
+      [message]. Waits for the tasks to finish, flushes standard output, prints
+      [uncaught exception: message] on standard error, if possible, and exits
+      with status 1. *)
   val uncaught_error : string -> 'a
 
   (** Returns the arguments of the program, excluding the program name, in the

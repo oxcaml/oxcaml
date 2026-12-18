@@ -251,12 +251,16 @@ external supports_backtrace : unit -> bool = "lean_supports_backtrace"
 [@@noalloc]
 
 (* Lean writes the output of a panic to its own standard error, which a program
-   can replace, unless the panic is about to end the process. As in Lean, a line
-   that cannot be written is lost and the panic continues. *)
+   can replace, unless the panic is about to end the process. In that case Lean
+   writes to the standard error of the process with C++'s [std::cerr], which
+   first flushes standard output. As in Lean, a line that cannot be written is
+   lost and the panic continues. *)
 let panic_eprintln ~direct line =
   try
     if direct
-    then Lean_exit.prerr_line line
+    then (
+      Lean_exit.flush_stdout ();
+      Lean_exit.prerr_line line)
     else
       let (_ : unit io) = (lean_get_stderr ()).put_str (line ^ "\n") () in
       ()
@@ -307,7 +311,6 @@ let lean_option_get_or_block (value : Obj.t option) =
   match value with
   | Some value -> value
   | None ->
-    (try Out_channel.flush Out_channel.stdout with _ -> ());
     report_panic ~direct:true
       "PANIC: Promise.result!: promise has been dropped without ever being \
        resolved";
@@ -1887,8 +1890,11 @@ let lean_dbg_trace (s : string) (f : unit -> 'a) =
 
 let lean_dbg_trace_if_shared (_ : string) (a : 'a) = a
 
+(* As in Lean, the trace is written like the message of a panic: to the standard
+   error of the process if [LEAN_ABORT_ON_PANIC] is set, and otherwise to Lean's
+   standard error. *)
 let lean_dbg_stack_trace (f : unit -> 'a) =
-  print_backtrace ~direct:false;
+  print_backtrace ~direct:(abort_on_panic ());
   f ()
 
 (* The runtime and the platform *)

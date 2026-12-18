@@ -38,15 +38,19 @@ let rec sleep_forever () =
   (try Unix.sleep 1 with Unix.Unix_error _ -> ());
   sleep_forever ()
 
-(* As in Lean, the output that Lean code has written to standard output is
-   flushed before a panic, even one that aborts. *)
+(* Standard output is buffered as C's [stdout] is (see [Lean_io]). Apart from
+   the program's own flushes, Lean's runtime flushes it in two places: C's
+   [exit], and each write to C++'s [std::cerr], to which [std::cout] is tied.
+   Lean writes with [std::cerr] the report of an error that [main] returns and
+   the messages of a panic that ends the process. A failure to flush is
+   ignored. *)
 let flush_stdout () = try Out_channel.flush Out_channel.stdout with _ -> ()
 
 (* Like C's [abort], except that SIGABRT is sent to the process, and so may be
    delivered to another thread. This thread waits for it. A handler installed by
-   the program is not run. *)
+   the program is not run. As with C's [abort], the output that standard output
+   has buffered is lost. *)
 let[@inline never] abort () =
-  flush_stdout ();
   (try
      Sys.Safe.set_signal Sys.sigabrt Signal_default;
      ignore (Unix.sigprocmask SIG_UNBLOCK [Sys.sigabrt] : int list)
@@ -130,8 +134,15 @@ let[@inline never] stack_overflow () =
    with _ -> ());
   abort ()
 
+(* Lean writes the message with C's [fprintf], which does not flush standard
+   output. The output that standard output has buffered therefore follows the
+   message when the process exits, and is lost when it aborts. *)
 let[@inline never] internal_panic message =
-  flush_stdout ();
   (try prerr_line ("INTERNAL PANIC: " ^ message) with _ -> ());
   if Option.is_some (Sys.getenv_opt "LEAN_ABORT_ON_PANIC") then abort ();
+  exit_now 1
+
+let uncaught_error message =
+  flush_stdout ();
+  (try prerr_line ("uncaught exception: " ^ message) with _ -> ());
   exit_now 1
