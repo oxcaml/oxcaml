@@ -939,6 +939,8 @@ and expression i ppf x =
     expression i ppf e
   | Texp_break label ->
     line i ppf "Texp_break \"%a\"\n" fmt_ident label
+  | Texp_continue label ->
+    line i ppf "Texp_continue \"%a\"\n" fmt_ident label
 
 and value_description i ppf x =
   line i ppf "value_description %a %a\n" fmt_ident x.val_id fmt_location

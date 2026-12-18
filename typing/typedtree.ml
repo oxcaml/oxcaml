@@ -457,6 +457,7 @@ and expression_desc =
   | Texp_quote of expression
   | Texp_splice of expression
   | Texp_break of Ident.t
+  | Texp_continue of Ident.t
 
 and ident_kind =
   | Id_value

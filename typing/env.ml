@@ -875,6 +875,14 @@ type none_in_quotations_context =
   | Constructor
   | Label
 
+type loop_control =
+  | Break
+  | Continue
+
+let print_loop_control = function
+  | Break -> "break_"
+  | Continue -> "continue_"
+
 type lookup_error =
   | Unbound_value of Longident.t * unbound_value_hint
   | Unbound_type of Longident.t
@@ -886,7 +894,7 @@ type lookup_error =
   | Unbound_cltype of Longident.t
   | Unbound_jkind of Longident.t
   | Unbound_settable_variable of string
-  | Unbound_loop_label
+  | Unbound_loop_label of loop_control
   | Not_a_settable_variable of string
   | Masked_instance_variable of Longident.t
   | Masked_self_variable of Longident.t
@@ -910,7 +918,7 @@ type lookup_error =
   | No_unboxed_version of Longident.t * type_declaration * string option
   | Error_from_persistent_env of Persistent_env.error
   | Mutable_value_used_in_closure of Mode.Hint.pinpoint
-  | Break_used_in_closure of Mode.Hint.pinpoint
+  | Loop_control_used_in_closure of loop_control * Mode.Hint.pinpoint
   | Incompatible_stage of Longident.t * Location.t * stage * Location.t * stage
   | Unbound_in_stage of
       none_in_quotations_context * Longident.t * Location.t * stage * stage
@@ -4076,12 +4084,12 @@ let walk_locks_for_mutable_mode ~errors ~loc ~env locks m0 =
       | Unboxed_lock -> mode
     ) mode locks
 
-let walk_locks_for_break ~loc ~env locks =
+let walk_locks_for_loop_control ~loop_control ~loc ~env locks =
   List.iter
     (fun lock ->
       match lock with
       | Const_closure_lock (false, pp, _) | Closure_lock (pp, _) ->
-          lookup_error loc env (Break_used_in_closure pp)
+          lookup_error loc env (Loop_control_used_in_closure (loop_control, pp))
       | Const_closure_lock (true, _, _)
       | Region_lock _ | Exclave_lock | Unboxed_lock -> ()
     ) locks
@@ -4935,13 +4943,13 @@ let find_modtype_index id env = find_index_tbl id env.modtypes
 let find_class_index id env = find_index_tbl id env.classes
 let find_cltype_index id env = find_index_tbl id env.cltypes
 
-let find_loop_label_exn loc env =
+let find_loop_label_exn loop_control loc env =
   match
     IdTbl.find_name_and_locks wrap_value ~mark:false loop_str env.values
   with
   | Ok (path, locks, Val_bound vda) ->
     let _, locks = partition_locks locks in
-    walk_locks_for_break ~loc ~env locks;
+    walk_locks_for_loop_control ~loop_control ~loc ~env locks;
     (match path with
     | Path.Pident id ->
       let stored_type =
@@ -4953,7 +4961,7 @@ let find_loop_label_exn loc env =
       fatal_error "find_loop_label_exn: impossible Path")
   | Ok (_, _, Val_unbound _) ->
     fatal_error "find_loop_label_exn: unexpected Val_unbound"
-  | Error _ -> lookup_error loc env Unbound_loop_label
+  | Error _ -> lookup_error loc env (Unbound_loop_label loop_control)
 
 (* Ordinary lookup functions *)
 
@@ -5591,9 +5599,10 @@ let report_lookup_error_doc loc env = function
           "@{<ralign>Unbound instance variable or mutable variable @}%a"
           Style.inline_code s
           (spellcheck_name extract_settable_variables env s)
-  | Unbound_loop_label ->
+  | Unbound_loop_label loop_control ->
       Location.aligned_error_hint ~loc
-        "break_ cannot be used outside of a loop"
+        "%s cannot be used outside of a loop"
+        (print_loop_control loop_control)
         None
   | Not_a_settable_variable s ->
      Location.aligned_error_hint ~loc
@@ -5749,9 +5758,10 @@ let report_lookup_error_doc loc env = function
         "Mutable variable cannot be used inside %t."
         ((Mode.print_pinpoint ctx |> Option.get)
           ~definite:false ~capitalize:false)
-  | Break_used_in_closure ctx ->
+  | Loop_control_used_in_closure (loop_control, ctx) ->
       Location.errorf ~loc
-        "break_ cannot be used inside %t."
+        "%s cannot be used inside %t."
+        (print_loop_control loop_control)
         ((Mode.print_pinpoint ctx |> Option.get)
           ~definite:false ~capitalize:false)
   | Incompatible_stage (lid, usage_loc, usage_stage, intro_loc, intro_stage) ->

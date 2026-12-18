@@ -5858,6 +5858,7 @@ let rec is_nonexpansive exp =
   | Texp_while _
   | Texp_for _
   | Texp_break _
+  | Texp_continue _
   | Texp_send _
   | Texp_instvar _
   | Texp_mutvar _
@@ -6036,6 +6037,7 @@ let rec maybe_computation exp =
   | Texp_while _
   | Texp_for _
   | Texp_break _
+  | Texp_continue _
   | Texp_send _
   | Texp_new _
   | Texp_instvar _
@@ -6464,8 +6466,8 @@ let check_partial_application ~statement exp =
             | Texp_overwrite _ | Texp_hole _
             | Texp_field _ | Texp_setfield _ | Texp_array _ | Texp_idx _
             | Texp_list_comprehension _ | Texp_array_comprehension _
-            | Texp_while _ | Texp_for _ | Texp_break _  | Texp_instvar _
-            | Texp_mutvar _ | Texp_setmutvar _
+            | Texp_while _ | Texp_for _ | Texp_break _  | Texp_continue _
+            | Texp_instvar _ | Texp_mutvar _ | Texp_setmutvar _
             | Texp_setinstvar _ | Texp_override _ | Texp_assert _
             | Texp_lazy _ | Texp_object _ | Texp_pack _ | Texp_unreachable
             | Texp_extension_constructor _ | Texp_ifthenelse (_, _, None)
@@ -9728,7 +9730,9 @@ and type_expect_
       end
   | Pexp_break ->
       Language_extension.assert_enabled ~loc Loop_control ();
-      let (id, loop_type, loop_loc) = Env.find_loop_label_exn loc env in
+      let (id, loop_type, loop_loc) =
+        Env.find_loop_label_exn Env.Break loc env
+      in
       unify_exp_types loop_loc env (instance Predef.type_unit) loop_type;
       rue {
         exp_desc = Texp_break id;
@@ -9738,7 +9742,17 @@ and type_expect_
         exp_attributes = sexp.pexp_attributes;
         exp_env = env;
       }
-  | Pexp_continue -> fatal_error "unimplemented"
+  | Pexp_continue ->
+      Language_extension.assert_enabled ~loc Loop_control ();
+      let (id, _, _) = Env.find_loop_label_exn Env.Continue loc env in
+      rue {
+        exp_desc = Texp_continue id;
+        exp_loc = loc;
+        exp_extra = [];
+        exp_type = instance ty_expected;
+        exp_attributes = sexp.pexp_attributes;
+        exp_env = env;
+      }
 
 and type_block_access env expected_base_ty principal
     (ba : Parsetree.block_access) : type_block_access_result =

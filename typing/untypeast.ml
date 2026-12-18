@@ -851,6 +851,7 @@ let expression sub exp =
     | Texp_quote exp -> Pexp_quote (sub.expr sub exp)
     | Texp_splice exp -> Pexp_splice (sub.expr sub exp)
     | Texp_break _ -> Pexp_break
+    | Texp_continue _ -> Pexp_continue
   in
   List.fold_right (exp_extra sub) exp.exp_extra
     (Exp.mk ~loc ~attrs desc)

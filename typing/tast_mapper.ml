@@ -759,6 +759,7 @@ let expr sub x =
     | Texp_splice exp ->
         Texp_splice (sub.expr sub exp)
     | Texp_break id -> Texp_break id
+    | Texp_continue id -> Texp_continue id
   in
   let exp_attributes = sub.attributes sub x.exp_attributes in
   {x with exp_loc; exp_extra; exp_desc; exp_env; exp_attributes}

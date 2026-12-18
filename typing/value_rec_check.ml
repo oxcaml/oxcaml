@@ -202,7 +202,8 @@ let classify_expression : Typedtree.expression -> sd =
         Static
 
     | Texp_unreachable
-    | Texp_break _ ->
+    | Texp_break _
+    | Texp_continue _ ->
         Static
 
     | Texp_record_unboxed_product { representation = Record_unboxed_product;
@@ -1124,6 +1125,7 @@ let rec expression : Typedtree.expression -> term_judg =
     | Texp_splice e ->
         expression e << Dereference
     | Texp_break _ -> empty
+    | Texp_continue _ -> empty
 
 (* Function bodies.
     G |-{body} b : m

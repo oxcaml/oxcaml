@@ -2729,6 +2729,7 @@ let rec check_uniqueness_exp_desc ~borrows ~overwrite (ienv : Ienv.t) ~loc :
     let uf = check_uniqueness_exp ~overwrite:None ienv e in
     UF.antiquote uf
   | Texp_break _ -> UF.unused
+  | Texp_continue _ -> UF.unused
 
 and check_uniqueness_exp ~borrows ~overwrite (ienv : Ienv.t) exp : UF.t =
   let loc = exp.exp_loc in

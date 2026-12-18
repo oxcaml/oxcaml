@@ -1669,6 +1669,12 @@ and transl_exp0 ~in_new_scope ~transl_ctx (layout : Lambda.layout) e =
       Loop_label_map.find loop_label transl_ctx.enclosing_loops
     in
     Lstaticraise (static_exception_id, [])
+  | Texp_continue loop_label ->
+    (* TODO: temporarily copying break code; this is modified in next commit *)
+    let static_exception_id =
+      Loop_label_map.find loop_label transl_ctx.enclosing_loops
+    in
+    Lstaticraise (static_exception_id, [])
 
 and pure_module m =
   match m.mod_desc with
