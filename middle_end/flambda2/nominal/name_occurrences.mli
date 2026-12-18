@@ -108,6 +108,9 @@ val create_names : Name.Set.t -> Name_mode.t -> t
     The number of occurrences of any names in the return value will be exactly
     the same as in [t1].
 
+    A continuation in [t2] is removed from [t1] no matter how it occurs in
+    either (e.g. whether or not in a trap action).
+
     Note that a code ID in [t2] will not only be removed from the code ID set in
     [t1] but also the newer-version-of code ID set in [t1]. *)
 val diff : t -> without:t -> t
@@ -211,6 +214,10 @@ val remove_continuation : t -> continuation:Continuation.t -> t
 
 val greatest_name_mode_var : t -> Variable.t -> Name_mode.Or_absent.t
 
+(** [downgrade_occurrences_at_strictly_greater_name_mode t max_name_mode] turns
+    every occurrence in [t] whose name mode is strictly greater than
+    [max_name_mode] (see [Name_mode.compare_partial_order]) into one at
+    [max_name_mode]. Other occurrences are unchanged. *)
 val downgrade_occurrences_at_strictly_greater_name_mode : t -> Name_mode.t -> t
 
 val fold_names : t -> init:'a -> f:('a -> Name.t -> 'a) -> 'a
