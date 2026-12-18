@@ -1582,7 +1582,7 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
    included, while [IO.checkCanceled] is true. A worker that sleeps for
    something that can no longer happen is abandoned (Lean would not exit).
    [IO.Process.exit] and an internal panic do not wait, as in Lean (see
-   [Lean_nat.exit_without_waiting]).
+   [Lean_nat.wait_for_tasks_at_exit]).
 
    Lean also resolves a promise to [none] as soon as it is dropped, which may
    let tasks go on, or run callbacks where it is dropped, even if no task was
@@ -1611,7 +1611,7 @@ let finalize () =
   let in_task =
     Option.is_some (Atomic.Loc.get [%atomic.loc (context ()).current])
   in
-  if started && (not in_task) && not (Lean_nat.exiting_without_waiting ())
+  if started && (not in_task) && Lean_nat.wait_for_tasks_at_exit ()
   then (
     update (fun s -> { s with shutting_down = true }, ());
     if Domain.is_main_domain ()

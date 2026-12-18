@@ -215,7 +215,7 @@ module Program = struct
     | exception Out_of_memory -> Lean_nat.internal_panic "out of memory"
     | exception exn ->
       let backtrace = Printexc.get_raw_backtrace () in
-      Lean_nat.exit_without_waiting ();
+      ignore (Lean_nat.claim_exit () : bool);
       Printexc.raise_with_backtrace exn backtrace
 
   let uncaught_error message =

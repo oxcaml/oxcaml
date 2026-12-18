@@ -60,20 +60,25 @@ val stack_overflow : unit -> 'a @@ portable
 (** Ends the program with SIGABRT, as C's [abort]. *)
 val abort : unit -> 'a @@ portable
 
-(** To be called before [exit] where Lean calls C's [exit], which does not
-    wait for the tasks to finish. An internal panic calls it. *)
-val exit_without_waiting : unit -> unit @@ portable
+(** Claims the end of the process for this domain, before it ends the process
+    in any way: the first domain to claim it is its only owner. Blocks for
+    ever if another domain owns it already, until that domain has ended the
+    process; otherwise returns whether this domain owned it already. *)
+val claim_exit : unit -> bool @@ portable
+
+(** For [Lean_task.finalize]: whether to wait for the tasks before the process
+    ends, which is when nothing has claimed its end. [false] if this domain
+    has (it does not wait for the tasks), and blocks for ever if another
+    domain has. *)
+val wait_for_tasks_at_exit : unit -> bool @@ portable
 
 (** Ends the process with [status] as Lean's C [exit] does, without waiting
-    for the tasks. On the main domain it calls [exit], which flushes the
-    channels and runs the functions given to [at_exit]. The standard library
-    runs those on the main domain only, so on another domain it flushes
-    standard output and standard error and ends the process, running no such
-    function. *)
+    for the tasks, once it has claimed it ([claim_exit]). On the main domain
+    it calls [exit], which flushes the channels and runs the functions given
+    to [at_exit]. The standard library runs those on the main domain only, so
+    on another domain it flushes standard output and standard error and ends
+    the process, running no such function. *)
 val exit_now : int -> 'a @@ portable
-
-(** Whether [exit_without_waiting] has been called. *)
-val exiting_without_waiting : unit -> bool @@ portable
 
 (** A [Nat] or an [Int] that fits an OxCaml [int] is that immediate, and any
     other is a block that only this module reads. The rest of the runtime

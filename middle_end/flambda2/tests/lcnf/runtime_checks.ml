@@ -211,7 +211,8 @@ let in_place place f =
 (* This program run again with [args], [LEAN_ABORT_ON_PANIC] set only with
    [~abort] and [LEAN_BACKTRACE] set to [0], its standard error going to a new
    file. *)
-let start_again ?(runparam = "") ?file ~abort args =
+let start_again ?(runparam = "") ?(env = []) ?file ~abort args =
+  let extra_env = env in
   let file =
     match file with
     | Some file -> file
@@ -228,7 +229,7 @@ let start_again ?(runparam = "") ?file ~abort args =
           || set "OCAMLRUNPARAM" entry))
       (Array.to_list (Unix.environment ()))
   in
-  let env = "LEAN_BACKTRACE=0" :: env in
+  let env = ("LEAN_BACKTRACE=0" :: extra_env) @ env in
   let env = if abort then "LEAN_ABORT_ON_PANIC=1" :: env else env in
   let env =
     match Sys.getenv_opt "OCAMLRUNPARAM", runparam with
@@ -251,8 +252,8 @@ let read_and_remove file =
 
 (* How this program ends when run again, or [None] if it does not within a
    minute, in which case it is killed. *)
-let run_again_for_a_while ?runparam ?(abort = false) args =
-  let pid, file = start_again ?runparam ~abort args in
+let run_again_for_a_while ?runparam ?env ?(abort = false) args =
+  let pid, file = start_again ?runparam ?env ~abort args in
   let rec wait tries =
     match Unix.waitpid [WNOHANG] pid with
     | 0, _ when tries = 0 ->
@@ -2391,6 +2392,95 @@ let check_waits_with_many_promises () =
       "twelve domains that wait with 25,000 promises alive: the program does \
        not end"
 
+(* The end of the process has one owner: the first domain to end it, with
+   [IO.Process.exit], an internal panic or [main] returning. Another domain
+   that would end it waits until it has ended, and the status is the
+   owner's. The child, run with [exit-race], the case and the priority of its
+   tasks, has one worker for the tasks of the pool. *)
+let exit_race case priority =
+  Lean_types.Program.start ();
+  let started = Atomic.make 0 in
+  let task f =
+    ignore
+      (Lean_task.spawn
+         (fun () ->
+           Atomic.incr started;
+           f ())
+         ~priority:(int_of_string priority)
+        : unit Lean_task.t)
+  in
+  let wait_for_tasks n =
+    while Atomic.get started < n do
+      Domain.cpu_relax ()
+    done
+  in
+  let exit status () = R.lean_io_exit (R.untag status) in
+  let panic = List.assoc "2^(2^32)" panicking in
+  Lean_types.Program.run (fun () ->
+      match case with
+      | "main returns" ->
+        task (exit 23);
+        wait_for_tasks 1;
+        Stdlib.exit 7
+      | "two tasks exit" ->
+        task (exit 23);
+        task (exit 24);
+        wait_for_tasks 2;
+        let rec forever () =
+          Unix.sleepf 0.01;
+          forever ()
+        in
+        forever ()
+      | "main panics" ->
+        task (exit 23);
+        wait_for_tasks 1;
+        panic ()
+      | "a task panics" ->
+        task panic;
+        wait_for_tasks 1;
+        exit 23 ()
+      | _ -> fail "no case %s" case)
+
+let check_exit_races () =
+  let panic = "INTERNAL PANIC: Nat.pow exponent is too big\n" in
+  let settings =
+    [ "a task of the pool, in a fiber", "0", "";
+      "a dedicated task, in a fiber", "9", "";
+      ( "a task of the pool, on the stack of its domain",
+        "0",
+        "Xmain_stack_size=2M,Xfiber_stack_size=1M" );
+      ( "a dedicated task, on the stack of its domain",
+        "9",
+        "Xmain_stack_size=2M,Xfiber_stack_size=1M" ) ]
+  in
+  let cases =
+    [ "main returns", 50, [Unix.WEXITED 23, ""];
+      "two tasks exit", 10, [WEXITED 23, ""; WEXITED 24, ""];
+      "main panics", 10, [WEXITED 23, ""; WEXITED 23, panic; WEXITED 1, panic];
+      "a task panics", 10, [WEXITED 1, panic; WEXITED 23, ""; WEXITED 23, panic]
+    ]
+  in
+  List.iter
+    (fun (setting, priority, runparam) ->
+      List.iter
+        (fun (case, runs, outcomes) ->
+          for _ = 1 to runs do
+            match
+              run_again_for_a_while ~runparam ~env:["LEAN_NUM_THREADS=1"]
+                ["exit-race"; case; priority]
+            with
+            | Some status, text ->
+              check
+                (List.mem (status, text) outcomes)
+                "%s, with %s: the program %s and prints %S" case setting
+                (describe_status status) text
+            | None, text ->
+              fail "%s, with %s: the program does not end (%S)" case setting
+                text
+          done)
+        cases)
+    settings
+
 let check_all () =
   check_exclusive ();
   check_heartbeats ();
@@ -2426,7 +2516,8 @@ let check_all () =
   check_unwritable ();
   check_at_exit_after_process_exit ();
   check_resolved_promises ();
-  check_waits_with_many_promises ()
+  check_waits_with_many_promises ();
+  check_exit_races ()
 
 let () =
   match Array.to_list Sys.argv with
@@ -2436,6 +2527,7 @@ let () =
   | [_; "at-exit"; place] -> panic_after_at_exit place
   | [_; "unwritable"; case] -> unwritable case
   | [_; "exit-at-exit"; place] -> exit_after_at_exit place
+  | [_; "exit-race"; case; priority] -> exit_race case priority
   | [_; "overflow"; place] ->
     in_place place (fun () -> ignore (deep (Sys.opaque_identity max_int) : int))
   | _ :: "uncaught" :: what :: _ ->

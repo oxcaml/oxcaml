@@ -115,13 +115,35 @@ let[@inline never] abort () =
   Unix.kill (Unix.getpid ()) Sys.sigabrt;
   sleep_forever ()
 
-(* Whether the program exits without letting the tasks finish, as where Lean
-   calls C's [exit]: [Lean_task.finalize] waits for them otherwise. *)
-let exiting = Atomic.make false
+(* The end of the process has one owner, the first domain to decide to end
+   it, whether by [IO.Process.exit], an internal panic, an exception that
+   escapes [main] or [main] returning: [owner] is its number, or -1 while
+   there is none. Only the owner goes on. A domain that finds another owner
+   blocks until the process has ended, so that two domains never end it at
+   once and the status is the owner's. *)
+let owner = Atomic.make (-1)
 
-let exit_without_waiting () = Atomic.set exiting true
+(* Whether this domain owned the end of the process already. *)
+let claim_exit () =
+  let self = (Domain.self () :> int) in
+  if Atomic.compare_and_set owner (-1) self
+  then false
+  else if Atomic.get owner = self
+  then true
+  else sleep_forever ()
 
-let exiting_without_waiting () = Atomic.get exiting
+let wait_for_tasks_at_exit () =
+  let owner = Atomic.get owner in
+  if owner = -1
+  then true
+  else if owner = (Domain.self () :> int)
+  then false
+  else sleep_forever ()
+
+(* After [Lean_task.finalize], which was given to [Domain.Safe.at_exit]
+   later, and so runs first: the end of a process whose tasks have finished
+   is claimed like any other. *)
+let () = Domain.Safe.at_exit (fun () -> ignore (claim_exit () : bool))
 
 (* [exit] flushes the channels, as C's [exit] flushes [stdio], and runs the
    functions given to [at_exit]. It raises only what they raise. The standard
@@ -134,14 +156,12 @@ let flush_standard_channels () =
   try Out_channel.flush Out_channel.stderr with _ -> ()
 
 let exit_now status =
-  exit_without_waiting ();
-  if Domain.is_main_domain ()
+  (* Already the owner, this domain is running the functions given to
+     [at_exit], one of which ends the process. *)
+  if (not (claim_exit ())) && Domain.is_main_domain ()
   then (try exit_on_main_domain status with _ -> ());
   flush_standard_channels ();
   sys_exit status
-
-(* The domain that is ending the program for an internal panic, or -1. *)
-let ending = Atomic.make (-1)
 
 (* Lean's message for a stack that overflows, after which it aborts. *)
 let[@inline never] stack_overflow () =
@@ -155,14 +175,7 @@ let[@inline never] internal_panic message =
   flush_stdout ();
   (try prerr_endline ("INTERNAL PANIC: " ^ message) with _ -> ());
   if Option.is_some (Sys.getenv_opt "LEAN_ABORT_ON_PANIC") then abort ();
-  let self = (Domain.self () :> int) in
-  if Atomic.compare_and_set ending (-1) self
-  then exit_now 1
-  else if Atomic.get ending = self
-  then (* A function given to [at_exit] panics. *)
-    sys_exit 1
-  else (* Another domain is ending the program. *)
-    sleep_forever ()
+  exit_now 1
 
 
 (* Magnitudes *)
