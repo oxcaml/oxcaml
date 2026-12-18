@@ -1915,8 +1915,15 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
       match mode, child_end i with
       | 0, Some fd -> fd
       | 2, _ ->
-        let flags = if i = 0 then [Unix.O_RDONLY] else [Unix.O_WRONLY] in
-        let fd = Unix.openfile "/dev/null" (O_CLOEXEC :: flags) 0 in
+        (* As libuv does, the null device is opened for reading as standard
+           input, and for reading and writing otherwise. Lean reports a failure
+           to open it as a failure to run the command. *)
+        let access = if i = 0 then Unix.O_RDONLY else Unix.O_RDWR in
+        let fd =
+          try Unix.openfile "/dev/null" [O_CLOEXEC; access] 0
+          with Unix.Unix_error (error, _, _) ->
+            raise (Unix.Unix_error (error, "exec", cmd))
+        in
         null := fd :: !null;
         fd
       | _ -> [| Unix.stdin; Unix.stdout; Unix.stderr |].(i)
