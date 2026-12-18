@@ -1435,7 +1435,7 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
       x
       (atomic_offset offset_units y)
       ~new_value:z
-  | Write_offset (write_offset_kind, kind, mode) ->
+  | Write_offset (write_offset_kind, kind) ->
     let memory_chunk = C.unaligned_memory_chunk_of_kind kind in
     let store =
       if KS.must_be_gc_scannable kind

@@ -352,7 +352,10 @@ type memory_chunk =
   | Sixteen_signed
   | Thirtytwo_unsigned
   | Thirtytwo_signed
-  | Word_int (* integer or pointer outside heap *)
+  | Word_static_block (* pointer to a statically-allocated OCaml block *)
+  | Word_code_pointer (* code pointer outside heap *)
+  | Word_out_of_heap_data_pointer (* data pointer outside heap *)
+  | Word_int (* integer *)
   | Sixtyfour
     (* 64-bit integer in raw data that may be unaligned (e.g. [Bytes.set_int64],
        [Bigarray] int64, native pointers). Accesses must not be ordered
