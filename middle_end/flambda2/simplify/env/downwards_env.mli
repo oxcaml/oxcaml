@@ -148,6 +148,17 @@ val merge_inlined_debuginfo_and_forward_inlined_attribute :
 
 val add_inlined_debuginfo : t -> Debuginfo.t -> Debuginfo.t
 
+(** Apply the lazy rewrites caused by inlining and specialization to an FDO
+    counter. *)
+val rewrite_fdo_counter : t -> Fdo_counter.t -> Fdo_counter.t
+
+val rewrite_fdo_annotation : t -> Fdo_annotation.t -> Fdo_annotation.t
+
+(** Record that [code_id], the new code id of a function of the set of closures
+    being simplified, is bound to the original code, so that its counters get
+    the current copy context if it is inlined. *)
+val add_fdo_unspecialized_copy : t -> Code_id.t -> t
+
 val round : t -> int
 
 val set_inlining_state : t -> Inlining_state.t -> t
@@ -304,8 +315,9 @@ val mark_as_cold : t -> t
     re-simplifying a term that has already been simplified and partially
     rebuilt.
 
-    In particular, any pending rewrites (e.g. inlined debuginfo, lifted
-    continuation parameters) are removed from [env]. *)
+    In particular, any pending rewrites (e.g. inlined debuginfo, the inlining
+    and copy contexts of FDO counters, lifted continuation parameters) are
+    removed from [env]. *)
 val for_resimplification : t -> t
 
 (** [for_code_motion ~origin ~destination] returns a new environment suitable

@@ -869,6 +869,10 @@ let simplify_arm arm (switch_arm, env_at_use) (arms, dacc) =
   let dbg = AC.debuginfo action in
   let dbg = DE.add_inlined_debuginfo (DA.denv dacc) dbg in
   let action = AC.with_debuginfo action ~dbg in
+  let annotations =
+    Branch_annotations.map_fdo_annotation annotations
+      ~f:(DE.rewrite_fdo_annotation (DA.denv dacc))
+  in
   let dacc =
     DA.map_flow_acc dacc
       ~f:

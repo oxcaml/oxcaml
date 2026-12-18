@@ -48,6 +48,8 @@ let combine t1 t2 = Fdo_counter.add_all t1 t2
 
 let union ts = Fdo_counter.add_all [] (List.concat ts)
 
+let map f t = of_list (List.map f t)
+
 let equal t1 t2 =
   List.equal Fdo_counter.equal
     (List.sort Fdo_counter.compare t1)
@@ -62,6 +64,9 @@ let print ppf t = Format.fprintf ppf "@[<hov 1>(%a)@]" print_raw t
 module With_body_hash = struct
   type annotation = t
 
+  (* CR yusumez: 1- this is a glorified pair. 2- we should just have a special
+     [Fdo_annotation.Entry] for entry annotations in the form of [{
+     entry_counter; annotation; body_hash }]. *)
   type t =
     { annotation : annotation;
       body_hash : Fdo_counter.Body_hash.t option
