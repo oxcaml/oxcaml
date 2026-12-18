@@ -51,6 +51,8 @@
 
 (copy_files# driver/*.ml{,i})
 
+(copy_files# driver/lean/*.ml{,i})
+
 (copy_files# asmcomp/*.ml{,i})
 
 (copy_files# asmcomp/dissector/*.ml{,i})
@@ -852,8 +854,9 @@
   optpackager
   ;; driver/
   opterrors
-  lean_frontend
   optmaindriver
+  ;; driver/lean/
+  lean_frontend
   compiler_hooks
   ;; printer/
   printast_with_mappings

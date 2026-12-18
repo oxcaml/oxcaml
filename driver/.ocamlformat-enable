@@ -12,5 +12,5 @@ oxcaml_args.ml
 oxcaml_args.mli
 laws_gen.ml
 laws_gen.mli
-lean_frontend.ml
-lean_frontend.mli
+lean/*.ml
+lean/*.mli
