@@ -48,13 +48,25 @@ let compute_hot_labels (cfg : Cfg.t) =
   done;
   !hot
 
+(* [compute_loop_depths] traverses the loop of each header separately, so its
+   cost is the sum of the sizes of the loops. That sum is quadratic in the
+   number of blocks for deeply nested loops, and for irreducible flow, where the
+   traversal from one header can reach most of the function. The computation is
+   therefore abandoned once it has taken this number of steps for each block of
+   the function. *)
+let max_loop_steps_per_block = 50
+
+exception Too_many_loop_steps
+
 (* The number of loops containing each block. Loop information from
    [Cfg_loop_infos] is not available here, since the CFG may be irreducible by
    this point. The result only guides a heuristic, so any answer is acceptable
    for irreducible flow. A back edge is an edge to a block on the stack of a
    depth-first traversal. The loop of a header consists of the header and the
    blocks from which the source of one of its back edges can be reached without
-   passing through the header. *)
+   passing through the header. If the computation is abandoned (see
+   [max_loop_steps_per_block]), no depths are returned, and the successors are
+   then ordered by the original layout alone. *)
 let compute_loop_depths (cfg : Cfg.t) =
   let successors label =
     Cfg.successor_labels ~normal:true ~exn:true (Cfg.get_block_exn cfg label)
@@ -89,25 +101,35 @@ let compute_loop_depths (cfg : Cfg.t) =
   let entry = Cfg.entry_label cfg in
   traverse [entry, visit entry];
   let depths = Label.Tbl.create (Label.Tbl.length cfg.blocks) in
-  Label.Map.iter
-    (fun header sources ->
-      let rec grow loop = function
-        | [] -> loop
-        | label :: rest ->
-          if Label.Set.mem label loop
-          then grow loop rest
-          else
-            grow (Label.Set.add label loop)
-              (Option.value (Label.Tbl.find_opt predecessors label) ~default:[]
-              @ rest)
-      in
-      Label.Set.iter
-        (fun label ->
-          Label.Tbl.replace depths label
-            (1 + Option.value (Label.Tbl.find_opt depths label) ~default:0))
-        (grow (Label.Set.singleton header) sources))
-    !back_edges;
-  depths
+  let remaining_steps =
+    ref (max_loop_steps_per_block * Label.Tbl.length cfg.blocks)
+  in
+  match
+    Label.Map.iter
+      (fun header sources ->
+        let rec grow loop = function
+          | [] -> loop
+          | label :: rest ->
+            decr remaining_steps;
+            if !remaining_steps < 0 then raise Too_many_loop_steps;
+            if Label.Set.mem label loop
+            then grow loop rest
+            else
+              grow (Label.Set.add label loop)
+                (Option.value
+                   (Label.Tbl.find_opt predecessors label)
+                   ~default:[]
+                @ rest)
+        in
+        Label.Set.iter
+          (fun label ->
+            Label.Tbl.replace depths label
+              (1 + Option.value (Label.Tbl.find_opt depths label) ~default:0))
+          (grow (Label.Set.singleton header) sources))
+      !back_edges
+  with
+  | () -> depths
+  | exception Too_many_loop_steps -> Label.Tbl.create 0
 
 (* Successors of [block] that are candidates to be placed immediately after it,
    in decreasing order of preference. A successor contained in more loops is

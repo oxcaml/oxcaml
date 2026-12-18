@@ -1,0 +1,3 @@
+(tests
+ (names loop_depths)
+ (libraries ocamloptcomp))
