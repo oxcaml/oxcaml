@@ -743,6 +743,15 @@ let with_join_analysis join_analysis t = { t with join_analysis }
 
 let join_analysis t = t.join_analysis
 
+let map_join_analysis t ~f =
+  match t.join_analysis with
+  | None -> t
+  | Some analysis ->
+    let analysis' = f analysis in
+    if analysis' == analysis
+    then t
+    else { t with join_analysis = Some analysis' }
+
 let add_lifted_constant_state ?maybe_already_defined denv lifted =
   let initial_denv = denv in
   let maybe_already_defined =

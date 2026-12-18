@@ -39,3 +39,10 @@ val add_extra_params_and_args :
   invalids:Apply_cont_rewrite_id.Set.t ->
   Unboxing_types.decision ->
   Continuation_extra_params_and_args.t
+
+val define_in_join_analysis :
+  machine_width:Target_system.Machine_width.t ->
+  Apply_cont_rewrite_id.t Join_analysis.t ->
+  Unboxing_types.decision ->
+  arg:Simple.t ->
+  Apply_cont_rewrite_id.t Join_analysis.t

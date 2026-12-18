@@ -53,8 +53,8 @@ type simplify_function_body =
   implicit_params:Bound_parameters.t ->
   Rebuilt_expr.t * Upwards_acc.t
 
-let simplify_projection dacc ~original_term ~deconstructing ~shape ~result_var
-    ~result_kind =
+let simplify_projection ?define_in_join_analysis dacc ~original_term
+    ~deconstructing_simple ~deconstructing ~shape ~result_var ~result_kind =
   let denv = DA.denv dacc in
   let denv = DE.define_variable denv result_var result_kind in
   let env = DE.typing_env denv in
@@ -68,6 +68,20 @@ let simplify_projection dacc ~original_term ~deconstructing ~shape ~result_var
     Simplify_primitive_result.create_invalid dacc
   | Ok env ->
     let denv = DE.with_typing_env denv env in
+    let denv =
+      match define_in_join_analysis with
+      | None -> denv
+      | Some define_in_join_analysis ->
+        DE.map_join_analysis denv ~f:(fun join_analysis ->
+            let result_simple = Simple.var (Bound_var.var result_var) in
+            if
+              Simple.equal result_simple
+                (TE.get_canonical_simple_exn env result_simple)
+            then
+              define_in_join_analysis join_analysis (Bound_var.var result_var)
+                ~arg:deconstructing_simple
+            else join_analysis)
+    in
     let dacc = DA.with_denv dacc denv in
     Simplify_primitive_result.create original_term ~try_reify:true dacc
 

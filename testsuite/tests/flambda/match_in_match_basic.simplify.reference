@@ -1,0 +1,81 @@
+let code f_bool_0 deleted in
+let code f_imms_1 deleted in
+let $const_block_0 = Block 0 (0) in
+let code f_is_int_2 deleted in
+let $const_block_1 = Block 1 (0) in
+let $const_block_2 = Block 2 (0) in
+let code f_get_tag_3 deleted in
+let code f_variant_4 deleted in
+let code loopify(never) size(3) newer_version_of(f_bool_0)
+      f_bool_0_1 (x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let Pnot = %boolean_not (x) in
+  let Pnot_1 = %boolean_not (Pnot) in
+  goto ret (Pnot_1)
+in
+let $f_bool_3 = closure f_bool_0_1 @f_bool &toplevel in
+let $switch_block_5 = Value_array [|2; 0; 1|] in
+let code loopify(never) size(2) newer_version_of(f_imms_1)
+      f_imms_1_1 (x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let arg = %array_load.`imm` ($switch_block_5, x) in
+  goto ret (arg)
+in
+let $f_imms_4 = closure f_imms_1_1 @f_imms &toplevel in
+let code loopify(never) size(11) newer_version_of(f_is_int_2)
+      f_is_int_2_1 (x : [ 0 | 0 of imm tagged ])
+        my_closure &my_alloc_region my_depth
+        : [ 0 | 0 of imm tagged ] =
+  let prim = %is_int (x) in
+  switch prim
+    | 0 -> ret ($const_block_0)
+    | 1 -> ret (0)
+in
+let $f_is_int_6 = closure f_is_int_2_1 @f_is_int &toplevel in
+let $switch_block_8 =
+  Value_array [|$const_block_2;
+  $const_block_0;
+  $const_block_1|]
+in
+let code loopify(never) size(6) newer_version_of(f_get_tag_3)
+      f_get_tag_3_1
+        (x : [ 0 of imm tagged |1 of imm tagged |2 of imm tagged ])
+        my_closure &my_alloc_region my_depth
+        : [ 0 of imm tagged |1 of imm tagged |2 of imm tagged ] =
+  let prim = %get_tag (x) in
+  let tagged_scrutinee = %tag_imm (prim) in
+  let arg = %array_load ($switch_block_8, tagged_scrutinee) in
+  goto ret (arg)
+in
+let $f_get_tag_7 = closure f_get_tag_3_1 @f_get_tag &toplevel in
+let $switch_block_10 =
+  Value_array [|$const_block_2;
+  $const_block_0;
+  $const_block_1|]
+in
+let $switch_block_11 = Value_array [|2; 0; 1|] in
+let code loopify(never) size(19) newer_version_of(f_variant_4)
+      f_variant_4_1
+        (x : [ 0 |1 |2 | 0 of imm tagged |1 of imm tagged |2 of imm tagged ])
+        my_closure &my_alloc_region my_depth
+        : [ 0 |1 |2 | 0 of imm tagged |1 of imm tagged |2 of imm tagged ] =
+  (let prim = %is_int (x) in
+   switch prim
+     | 0 -> k
+     | 1 -> k1)
+    where k1 =
+      let arg = %array_load.`imm` ($switch_block_11, x) in
+      goto ret (arg)
+    where k =
+      let prim = %get_tag (x) in
+      let tagged_scrutinee = %tag_imm (prim) in
+      let arg = %array_load ($switch_block_10, tagged_scrutinee) in
+      goto ret (arg)
+in
+let $f_variant_9 = closure f_variant_4_1 @f_variant &toplevel in
+let $. =
+  Block 0 ($f_bool_3, $f_imms_4, $f_is_int_6, $f_get_tag_7, $f_variant_9)
+in
+goto ret ($.)

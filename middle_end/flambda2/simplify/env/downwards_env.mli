@@ -305,6 +305,13 @@ val with_join_analysis :
 
 val join_analysis : t -> Apply_cont_rewrite_id.t Join_analysis.t option
 
+val map_join_analysis :
+  t ->
+  f:
+    (Apply_cont_rewrite_id.t Join_analysis.t ->
+    Apply_cont_rewrite_id.t Join_analysis.t) ->
+  t
+
 val map_specialization_cost :
   f:(Specialization_cost.t -> Specialization_cost.t) -> t -> t
 

@@ -323,3 +323,7 @@ let add_specialization t id ~old ~specialized =
   { t with specialization_map }
 
 let specialization_map t = t.specialization_map
+
+let map_join_analysis t ~f =
+  let denv' = DE.map_join_analysis ~f t.denv in
+  if denv' == t.denv then t else { t with denv = denv' }
