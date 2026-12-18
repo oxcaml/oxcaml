@@ -106,8 +106,7 @@ def main (args : List String) : IO Unit := do
   IO.println s!"trace: {trace.filter (·.startsWith "trace: ")}"
   -- When Lean interprets the program, an error from `main` does not wait for
   -- the tasks, and a failing initialiser is reported by the import, in other
-  -- words. An initialiser cannot create a promise in a program that Lean has
-  -- compiled.
+  -- words.
   let interpreted := (← IO.appPath).fileName == some "lean"
   let task ← ending "task"
   IO.println s!"task: {interpreted || task ==
@@ -117,3 +116,10 @@ def main (args : List String) : IO Unit := do
   IO.println s!"initialiser: {interpreted || initialiser ==
     "the initialiser fails\n\
      uncaught exception: the initialiser failed\nexit code 1"}"
+  -- A program that Lean has compiled ends with an internal panic when an
+  -- initialiser creates a promise. Otherwise the promise is created, and the
+  -- failure of the initialiser ends the program before the promise is dropped.
+  let promise ← ending "none" #[("LEAN_TEST_END_ORDER", some "promise")]
+  let ran := (promise.splitOn "the callback must not run").length != 1
+  IO.println s!"callback of the initialiser: {ran}, {
+    promise.endsWith "exit code 1"}"

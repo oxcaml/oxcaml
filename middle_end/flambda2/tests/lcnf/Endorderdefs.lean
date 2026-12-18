@@ -27,14 +27,16 @@
 -/
 
 /-! An initialiser that fails when LEAN_TEST_END_ORDER is set in the
-environment, after it has written to standard output and created a promise
-with a callback. Lean also runs the initialiser when the module is imported,
-where it must not fail. -/
+environment, after it has written to standard output. If the variable is set
+to `promise`, the initialiser first creates a promise with a callback. Lean
+also runs the initialiser when the module is imported, where it must not
+fail. -/
 
 initialize
-  if (← IO.getEnv "LEAN_TEST_END_ORDER").isSome then
+  if let some how ← IO.getEnv "LEAN_TEST_END_ORDER" then
     IO.println "the initialiser fails"
-    let promise ← IO.Promise.new (α := Nat)
-    discard <| IO.mapTask (t := promise.result?) fun _ =>
-      IO.println "the callback must not run"
+    if how == "promise" then
+      let promise ← IO.Promise.new (α := Nat)
+      discard <| IO.mapTask (t := promise.result?) fun _ =>
+        IO.println "the callback must not run"
     throw (IO.userError "the initialiser failed")
