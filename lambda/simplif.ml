@@ -105,7 +105,7 @@ let rec eliminate_ref id = function
   | Lexclave e ->
       Lexclave(eliminate_ref id e)
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
-  | Linstantiate _ | Lsafe _ as lam ->
+  | Linstantiate _ | Lsafe _ | Lsealed _ as lam ->
       fatal_error_invalid_constructor lam
 
 (* Simplification of exits *)
@@ -204,7 +204,7 @@ let simplify_exits lam =
   | Lregion (l, _) -> count ~try_depth:(try_depth+1) l
   | Lexclave l -> count ~try_depth:(try_depth-1) l
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
-  | Linstantiate _ | Lsafe _ as lam ->
+  | Linstantiate _ | Lsafe _ | Lsealed _ as lam ->
       fatal_error_invalid_constructor lam
 
   and count_default ~try_depth sw = match sw.sw_failaction with
@@ -394,7 +394,7 @@ let simplify_exits lam =
       result_layout ly)
   | Lexclave l -> Lexclave (simplif ~layout ~try_depth:(try_depth - 1) l)
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
-  | Linstantiate _ | Lsafe _ ->
+  | Linstantiate _ | Lsafe _ | Lsealed _ ->
       fatal_error_invalid_constructor l
   in
   simplif ~layout:None ~try_depth:0 lam
@@ -557,7 +557,7 @@ let simplify_lets lam ~restrict_to_upstream_dwarf ~gdwarf_may_alter_codegen =
       (* Don't move code into an exclave *)
       count Ident.Map.empty l2
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
-  | Linstantiate _ | Lsafe _ as lam ->
+  | Linstantiate _ | Lsafe _ | Lsealed _ as lam ->
       fatal_error_invalid_constructor lam
 
   and count_lfunction fn =
@@ -740,7 +740,7 @@ let simplify_lets lam ~restrict_to_upstream_dwarf ~gdwarf_may_alter_codegen =
   | Lregion (l, layout) -> Lregion (simplif l, layout)
   | Lexclave l -> Lexclave (simplif l)
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
-  | Linstantiate _ | Lsafe _ as l ->
+  | Linstantiate _ | Lsafe _ | Lsealed _ as l ->
     fatal_error_invalid_constructor l
   in
   simplif lam
@@ -840,7 +840,7 @@ let rec emit_tail_infos is_tail lambda =
   | Lexclave lam ->
       emit_tail_infos is_tail lam
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
-  | Linstantiate _ | Lsafe _ ->
+  | Linstantiate _ | Lsafe _ | Lsealed _ ->
       fatal_error_invalid_constructor lambda
 and list_emit_tail_infos_fun f is_tail =
   List.iter (fun x -> emit_tail_infos is_tail (f x))
@@ -1041,7 +1041,8 @@ let annotated_result_layout ~recurse = function
   | Levent (body, _)
   | Lifused (_, body)
   | Lexclave body
-  | Lsafe (_, body) ->
+  | Lsafe (_, body)
+  | Lsealed (_, body) ->
       recurse body
   | Lprim (prim, _, _) ->
       (* [Lambda.primitive_result_layout] is not available in bytecode, where

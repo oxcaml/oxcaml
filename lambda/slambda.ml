@@ -169,7 +169,7 @@ let rec assert_no_splices (lam : Lambda.lambda) =
   | Lregion (_, layout) -> assert_layout_contains_no_splices layout
   | Lexclave _ -> ()
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _
-  | Lsafe _ ->
+  | Lsafe _ | Lsealed _ ->
     Lambda.fatal_error_invalid_constructor lam);
   Lambda.iter_head_constructor assert_no_splices lam
 
@@ -1316,7 +1316,7 @@ let rec eval_lam ?name ctx env old_lambda : halves =
           }
     }
   | Linstantiate old_apply -> eval_instantiate ctx env old_apply
-  | Lsafe (_, body) -> eval_lam ?name ctx env body
+  | Lsafe (_, body) | Lsealed (_, body) -> eval_lam ?name ctx env body
 
 and eval_lfunction ctx env
     ({ kind;

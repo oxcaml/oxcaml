@@ -1627,7 +1627,7 @@ let rec lam ppf = function
         apply_specialised_attribute ap.ap_specialised
         apply_probe ap.ap_probe
   | Lsafe (why_safe, expr) ->
-    match why_safe with
+    begin match why_safe with
     | Assumed_safe -> fprintf ppf "@[<2>(assume_safe_@ %a)@]" lam expr
     | Proven_safe (_, proof_obligation) ->
       match proof_obligation with
@@ -1648,6 +1648,9 @@ let rec lam ppf = function
             (pp_print_list ~pp_sep:(fun _ () -> ()) precondition)
             law.preconditions
             equality law.conclusion lam expr
+    end
+  | Lsealed (mty, expr) ->
+      fprintf ppf "@[<2>(sealed %a@ %a)@]" Printtyp.modtype mty lam expr
 
 and sequence ppf = function
   | Lsequence(l1, l2) ->

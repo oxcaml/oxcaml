@@ -3,7 +3,7 @@
    expect;
  *)
 
-(* Safety markers should be removed after tlambda. *)
+(* Safe/law/sealing markers should be removed during slambda after tlambda. *)
 
 assume_safe_ 42
 [%%expect{|
@@ -17,5 +17,12 @@ law_ proven (x : int) : x = 0 implies_ x = x
 [%%expect{|
 0
 law_ proven (x : int) : x = (0) implies_ x = x
+|}]
+;;
+
+let module M : sig val x : int end = struct let x = 42 end in M.x
+[%%expect{|
+(let (M = (let (x =[value<int>] 42) (makeblock 0 x))) (field_imm 0 M))
+- : int = 42
 |}]
 ;;

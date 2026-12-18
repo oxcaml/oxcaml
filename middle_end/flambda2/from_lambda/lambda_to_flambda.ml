@@ -1208,7 +1208,7 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
                             apply_cont_with_extra_args acc env ccenv ~dbg k None
                               (get_unarized_vars wrap_return env)))))))
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _
-  | Lsafe _ ->
+  | Lsafe _ | Lsealed _ ->
     Lambda.fatal_error_invalid_constructor lam
 
 and cps_non_tail_simple :
@@ -1796,7 +1796,7 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
           let wrappers = (cont, action) :: wrappers in
           consts_rev, wrappers
         | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _
-        | Lsafe _ ->
+        | Lsafe _ | Lsealed _ ->
           Lambda.fatal_error_invalid_constructor action)
       ([], wrappers) cases
   in
