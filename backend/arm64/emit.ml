@@ -1713,7 +1713,8 @@ let emit_instr env i =
     | Single { reg = Float64 } ->
       A.ins2 LDR_simd_and_fp reg_s7 addressing;
       A.ins2 FCVT (H.reg_d dst) reg_s7
-    | Word_int | Sixtyfour | Word_val ->
+    | Word_int | Sixtyfour | Word_static_block | Word_code_pointer
+    | Word_out_of_heap_data_pointer | Word_val ->
       if is_atomic
       then (
         assert (
@@ -1770,7 +1771,8 @@ let emit_instr env i =
       (* Non-value 64-bit data (e.g. [Bytes.set_int64], [Bigarray] int64): may
          be unaligned and needs no memory-model barrier. *)
       A.ins2 STR (H.reg_x src) addressing
-    | Word_int | Word_val ->
+    | Word_int | Word_static_block | Word_code_pointer
+    | Word_out_of_heap_data_pointer | Word_val ->
       if assignment
       then (
         (* OCaml 5 memory model: a non-initializing store to a mutable field or
@@ -2354,12 +2356,13 @@ let emitted_instruction_kind
   | ORR_shifted_register | ORR_vector | RBIT | RET | REV | REV16 | SBFM | SCVTF
   | SCVTF_vector | SDIV | UDIV | SHL | SMAX_vector | SMIN_vector | SMOV _
   | SMULH | SMULL2_vector _ | SMULL_vector _ | SQADD_vector | SQSUB_vector
-  | SQXTN _ | SQXTN2 _ | SSHL_vector | SSHR | STP _ | STR | STRB | STRH
-  | STR_simd_and_fp | SUBS_immediate | SUBS_shifted_register | SUB_immediate
-  | SUB_shifted_register | SUB_vector | SXTL _ | TST | UADDLP_vector | UBFM
-  | UMAX_vector | UMIN_vector | UMOV _ | UMULH | UMULL2_vector _
-  | UMULL_vector _ | UQADD_vector | UQSUB_vector | UQXTN _ | UQXTN2 _
-  | USHL_vector | USHR | UXTL _ | XTN _ | XTN2 _ | YIELD | ZIP1 | ZIP2 ->
+  | SQXTN _ | SQXTN2 _ | SSHL_vector | SSHR | STP _ | STR | STRB | STRH | STLR
+  | STLUR | STR_simd_and_fp | SUBS_immediate | SUBS_shifted_register
+  | SUB_immediate | SUB_shifted_register | SUB_vector | SXTL _ | TST
+  | UADDLP_vector | UBFM | UMAX_vector | UMIN_vector | UMOV _ | UMULH
+  | UMULL2_vector _ | UMULL_vector _ | UQADD_vector | UQSUB_vector | UQXTN _
+  | UQXTN2 _ | USHL_vector | USHR | UXTL _ | XTN _ | XTN2 _ | YIELD | ZIP1
+  | ZIP2 ->
     Other
 
 (* Emission of a function declaration *)

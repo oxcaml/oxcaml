@@ -693,15 +693,15 @@ let destroyed_at_basic (basic : Cfg_intf.S.basic) =
          { op = Fetch_and_add | Add | Sub | Land | Lor | Lxor | Exchange
               | Compare_exchange; _ }) ->
     destroyed_at_small_memory_op
-  | Op(Store( (Word_int | Cmm.Sixtyfour | Word_mask | Word_val | Double |
-               Onetwentyeight_aligned | Onetwentyeight_unaligned |
-               Twofiftysix_aligned | Twofiftysix_unaligned |
-               Fivetwelve_aligned | Fivetwelve_unaligned), _, _))
+  | Op(Intop_atomic { op = Compare_set; _ }) ->
+    destroyed_at_atomic_compare_set
+  | Op(Store( (Word_int | Cmm.Sixtyfour | Word_static_block |
+               Word_code_pointer | Word_out_of_heap_data_pointer | Word_mask |
+               Word_val | Double | Onetwentyeight_aligned), _, _))
   | Op(Load { memory_chunk =
-                (Word_int | Cmm.Sixtyfour | Word_mask | Word_val | Double |
-                 Onetwentyeight_aligned | Onetwentyeight_unaligned |
-                 Twofiftysix_aligned | Twofiftysix_unaligned |
-                 Fivetwelve_aligned | Fivetwelve_unaligned); _})
+                (Word_int | Cmm.Sixtyfour | Word_static_block |
+                 Word_code_pointer | Word_out_of_heap_data_pointer | Word_mask |
+                 Word_val | Double | Onetwentyeight_aligned); _})
   | Op(Specific (Istore_int _))
   | Op(Specific (Ifloatarithmem (Float64, _, _)))
   | Op(Specific (Iprefetch _ | Icldemote _)) ->

@@ -424,7 +424,8 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         match init with Initialization -> false | Assignment -> true
       in
       match chunk with
-      | Word_int | Sixtyfour | Word_val ->
+      | Word_int | Sixtyfour | Word_static_block | Word_code_pointer
+      | Word_out_of_heap_data_pointer | Word_val ->
         let op, newarg2 =
           match Target.is_store_out_of_range chunk ~byte_offset:0 with
           | Within_range -> (
