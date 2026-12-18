@@ -1842,14 +1842,16 @@ let check_heartbeats () =
 
    The program is run again with [writes], the stream, the length of a line
    and how many lines each domain writes. There four domains each write
-   lines that are all one letter: two as byte arrays, two as strings. *)
+   lines that are all one letter: two as byte arrays, two as strings. Each
+   domain gets the stream itself, so that what keeps writes whole must be
+   shared by the channel, not only by one stream object. *)
 let write_lines stream ~length ~count =
-  let stream : Lean_io.stream =
-    match stream with
-    | "stdout" -> Lean_io.lean_get_stdout ()
-    | _ -> Lean_io.lean_get_stderr ()
-  in
   let write letter () =
+    let stream : Lean_io.stream =
+      match stream with
+      | "stdout" -> Lean_io.lean_get_stdout ()
+      | _ -> Lean_io.lean_get_stderr ()
+    in
     let line = String.make length letter ^ "\n" in
     let bytes = Lean_sarray.Byte_array.of_buffer (Bytes.of_string line) in
     for _ = 1 to count do
