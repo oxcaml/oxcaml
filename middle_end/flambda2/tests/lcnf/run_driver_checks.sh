@@ -1602,20 +1602,31 @@ END
 # A unit of the Lean directory, or the archive of the directory, that has
 # lost one of its files is rebuilt. An error that can be detected before
 # anything is written leaves the earlier build of a module unchanged.
+#
+# The check removes files from a copy of the Lean directory, which it uses
+# under the same relative name. A repair that fails therefore leaves the
+# directory of the other checks as it was.
 check_cache_repairs() {
-  echo 'def main : IO Unit := IO.println "repaired"' > Repair.lean
-  compile -c Repair.lean || return 1
-  rm ../_lean/lean_lib.a ../_lean/Init__System__IOError.o || return 1
-  compile -c Repair.lean || return 1
-  if [ ! -f ../_lean/lean_lib.a ] \
-      || [ ! -f ../_lean/Init__System__IOError.o ]; then
-    echo "  $check: a file removed from the Lean directory is not made again"
-    return 1
-  fi
-  fails_with "must be named after its unit Repair" \
-    $ocamlopt $flags -c -o Other.cmx Repair.lean || return 1
-  compile $libs Repair.cmx -o repair.exe || return 1
-  runs repair.exe 0 'repaired\n'
+  rm -rf repair || return 1
+  mkdir -p repair/work || return 1
+  if [ -d ../_lean ]; then cp -R ../_lean repair/_lean || return 1; fi
+  (
+    cd repair/work || exit 1
+    echo 'def main : IO Unit := IO.println "repaired"' > Repair.lean
+    compile -c Repair.lean || exit 1
+    rm ../_lean/lean_lib.a ../_lean/Init__System__IOError.o || exit 1
+    compile -c Repair.lean || exit 1
+    if [ ! -f ../_lean/lean_lib.a ] \
+        || [ ! -f ../_lean/Init__System__IOError.o ]; then
+      echo "  $check: a file removed from the Lean directory is not made" \
+        "again"
+      exit 1
+    fi
+    fails_with "must be named after its unit Repair" \
+      $ocamlopt $flags -c -o Other.cmx Repair.lean || exit 1
+    compile $libs Repair.cmx -o repair.exe || exit 1
+    runs repair.exe 0 'repaired\n'
+  )
 }
 
 # The module of a file is given by its path below -lean-root, whether the
