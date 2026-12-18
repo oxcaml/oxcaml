@@ -204,7 +204,11 @@ let check_bool ppf name s =
 let set_upstream_source () =
   upstream_source := true;
   syntax_quotations := false;
-  Language_extension.(set_universe_and_enable_all No_extensions)
+  Language_extension.(set_universe_and_enable_all No_extensions);
+  (* These alerts are on functions that upstream OCaml has without them, such
+     as [Sys.signal], [Domain.spawn] and [Effect.perform]. *)
+  Warnings.parse_alert_option
+    "-unsafe_multidomain-do_not_spawn_domains-unsafe_effects"
 
 let check_int ppf name s =
   match int_of_string s with
