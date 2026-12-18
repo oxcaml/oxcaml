@@ -1551,6 +1551,35 @@ END
     $ocamlopt $stub -alert ++lean_unsupported -c Stubalert.lcnf
 }
 
+# Two Lean modules compiled for the same pack can refer to each other, as
+# OxCaml units can. The second module must be linked with the first, which
+# has an initialiser. The modules are first compiled without -for-pack, so
+# that the units of Lean's libraries that they need are not compiled for
+# the pack.
+check_packed_imports() {
+  cat > Packedbase.lean <<END
+initialize bias : Nat ← pure 7
+@[noinline] def helper (n : Nat) : Nat := n * 2 + 1
+def constant : Nat := 12345678901234567890
+END
+  cat > Packeduser.lean <<END
+import Packedbase
+def total (n : Nat) : Nat := helper n + constant + bias
+END
+  cat > packedclient.ml <<END
+let () =
+  print_endline
+    Lean_types.Nat.(to_string (Packed.Packeduser.total (of_int 20)))
+END
+  compile -c Packedbase.lean Packeduser.lean || return 1
+  compile -for-pack Packed -c Packedbase.lean || return 1
+  compile -for-pack Packed -c Packeduser.lean || return 1
+  compile -pack Packedbase.cmx Packeduser.cmx -o Packed.cmx || return 1
+  compile unix.cmxa lean_runtime.cmxa ../_lean/lean_lib.cmxa Packed.cmx \
+    packedclient.ml -o packedclient.exe || return 1
+  runs packedclient.exe 0 '12345678901234567938\n'
+}
+
 # A unit of the Lean directory, or the archive of the directory, that has
 # lost one of its files is rebuilt. An error that can be detected before
 # anything is written leaves the earlier build of a module unchanged.
@@ -2322,7 +2351,7 @@ for check in stale_interface several_inputs archive_order \
     handwritten_interface library_make library_compile_link library_errors \
     library_parallel lean_deps closed_standard_streams malformed_lcnf \
     too_many_parameters stubbed_extern missing_primitive unsupported_alert \
-    descriptors_of_dropped_children \
+    packed_imports descriptors_of_dropped_children \
     descriptors_across_domains spawn_after_failed_flush polling_cost \
     last_line_without_newline opening_cost \
     nonblocking_standard_input host_sigpipe cache_repairs root_paths \

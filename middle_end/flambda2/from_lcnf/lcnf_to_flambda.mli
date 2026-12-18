@@ -55,5 +55,5 @@ val module_block_size : result -> int
 (** See {!Lcnf_unit.exported_symbols}. *)
 val exported_symbols : result -> Symbol.t list
 
-(** The other units that this one refers to. *)
+(** See {!Lcnf_unit.required_globals}. *)
 val required_globals : result -> Compilation_unit.t list

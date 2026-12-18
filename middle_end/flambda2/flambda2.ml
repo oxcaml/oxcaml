@@ -456,9 +456,6 @@ let lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width ~keep_symbol_tables
     let exported_symbols = Lcnf_to_flambda.exported_symbols result in
     let required_globals = Lcnf_to_flambda.required_globals result in
     List.iter Compilenv.require_global required_globals;
-    List.iter
-      (fun unit -> Compilenv.require_global (Compilation_unit.of_string unit))
-      !Oxcaml_flags.lean_required_units;
     let { flambda; all_code; offsets; reachable_names } =
       flambda_to_flambda ~ppf_dump ~prefixname ~machine_width ~code_slot_offsets
         unit

@@ -281,7 +281,7 @@ let compute_decl (decl : L.decl) : L.decl =
 
 let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
     ~lazy_count (decl : L.decl) =
-  let unit_of_name = Lcnf_names.unit_of_name in
+  let imported_unit = Lcnf_names.imported_unit ~importer:compilation_unit in
   let lazy_constant () =
     let force_decl = force_decl decl in
     let { code_id; function_slot; closure_symbol } =
@@ -300,12 +300,13 @@ let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
   | [], Import unit ->
     Constant
       { decl;
-        symbol = Lcnf_names.constant_symbol (unit_of_name unit) decl.name
+        symbol = Lcnf_names.constant_symbol (imported_unit unit) decl.name
       }
   | _ :: _, Import unit ->
     Imported
       { decl;
-        closure_symbol = Lcnf_names.closure_symbol (unit_of_name unit) decl.name
+        closure_symbol =
+          Lcnf_names.closure_symbol (imported_unit unit) decl.name
       }
   | [], Code _ when String_set.mem decl.name cyclic -> lazy_constant ()
   | [], (Code _ | Init _) ->

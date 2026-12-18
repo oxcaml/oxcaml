@@ -70,7 +70,9 @@ val create :
     time if it reaches the code concerned. *)
 val report_problems : Lcnf_globals.t -> Lcnf.t -> unit
 
-(** The other units that this one refers to. *)
+(** The other units with which this one must be linked. These are the units that
+    it refers to and the units named by the driver (see
+    [Oxcaml_flags.lean_required_units]). *)
 val required_globals : Lcnf_globals.t -> Compilation_unit.t list
 
 (** No code allocates closures, so each code ID maps to empty slot offsets. *)

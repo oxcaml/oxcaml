@@ -567,6 +567,11 @@ let required_globals (t : G.t) =
     then Compilation_unit.Set.singleton Lcnf_runtime.unit
     else Compilation_unit.Set.empty
   in
+  let named_by_driver =
+    List.map
+      (Lcnf_names.imported_unit ~importer:(G.compilation_unit t))
+      !Oxcaml_flags.lean_required_units
+  in
   String_map.fold
     (fun _ (global : G.global) units ->
       match global with
@@ -576,7 +581,9 @@ let required_globals (t : G.t) =
       | Recomputed_constant _ | Runtime _ | External _ | Missing_extern _
       | Missing_declaration | Unsupported_global _ ->
         units)
-    (G.globals t) runtime
+    (G.globals t)
+    (Compilation_unit.Set.union runtime
+       (Compilation_unit.Set.of_list named_by_driver))
   |> Compilation_unit.Set.remove (G.compilation_unit t)
   |> Compilation_unit.Set.elements
 
