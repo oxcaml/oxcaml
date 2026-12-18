@@ -275,7 +275,9 @@ ocamlopt -lean-library lean_lib [-I dir]... Foo.cmx main.cmx -o prog
 
 This writes `prog` only, which must not be in the library. It reads the
 objects given, found as the linker finds them (an object that the same
-command compiles is given to the linker by an explicit path), with `P.o`
+command compiles from a Lean file is given to the linker by an explicit
+path; one that it compiles from an OxCaml file is looked for as OxCaml
+does, so with `-nocwd` name that file with `./`), with `P.o`
 and `P.user` beside each `.cmx` made from Lean, and the library. The entry
 point that runs a Lean `main` is compiled, in a temporary directory, as an
 OxCaml client of the last unit given: it reads that unit's `P.cmi`, from
