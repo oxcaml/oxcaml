@@ -157,6 +157,8 @@ module Program : sig
       This function also sets up the process in the same way as Lean:
       - [SIGPIPE] is ignored, so that writing to a closed pipe is an error
         instead of terminating the program.
+      - [SIGCHLD] has its default action, so that the program can wait for its
+        children even if it was started with that signal ignored.
       - An uncaught [Stack_overflow] aborts the program.
       - An uncaught [Out_of_memory] causes an internal panic.
 
@@ -177,11 +179,12 @@ module Program : sig
       with if that is larger.
 
       Until [start_in_host] is called, Lean code that starts a process sets
-      [SIGPIPE] to be ignored, as Lean does when a program starts. This covers
-      the initialisers of Lean modules, which run before the entry point of a
-      Lean program calls [start]. A host whose Lean modules start processes
-      during their initialisation therefore finds [SIGPIPE] ignored. It can
-      restore its own setting after calling [start_in_host]. *)
+      [SIGPIPE] to be ignored and [SIGCHLD] to its default action, as [start]
+      does. This covers the initialisers of Lean modules, which run before the
+      entry point of a Lean program calls [start]. A host whose Lean modules
+      start processes during their initialisation therefore finds these two
+      signals changed. It can restore its own settings after calling
+      [start_in_host]. *)
   val start_in_host : unit -> unit
 
   (** [run main] runs [main], as the entry point of a Lean program does after

@@ -201,6 +201,7 @@ module Program = struct
   let start () =
     Printexc.Safe.set_uncaught_exception_handler report_uncaught;
     Sys.Safe.set_signal Sys.sigpipe Signal_ignore;
+    Sys.Safe.set_signal Sys.sigchld Signal_default;
     if not (minor_heap_size_set ())
     then Gc.set { (Gc.get ()) with minor_heap_size = minor_heap_words };
     start_tasks ()

@@ -32,7 +32,7 @@
    domain has been created, because the child could not continue running
    OxCaml code. Lean's tasks run on domains, so this call is written in C.
    [Unix.create_process] cannot change the working directory or the session
-   of the child, restore its handling of [SIGPIPE], or report why the command
+   of the child, restore its handling of signals, or report why the command
    could not be run. The child here only makes system calls between [fork]
    and [exec]. */
 
@@ -120,6 +120,7 @@ static void child(const char *cmd, char **argv, char **env, const char *cwd,
                   const int *fds, int new_session, int report)
 {
   int from[3];
+  sigset_t no_signals;
   /* A descriptor below 3 that is not already in its place (the runtime
      connects closed standard streams to the null device, but a client may
      close them later) would be overwritten before it is used. */
@@ -144,7 +145,16 @@ static void child(const char *cmd, char **argv, char **env, const char *cwd,
   }
   if (cwd != NULL && chdir(cwd) < 0) goto failed;
   if (new_session && setsid() < 0) goto failed;
-  if (signal(SIGPIPE, SIG_DFL) == SIG_ERR) goto failed;
+  /* As in Lean, the child starts with the default action for every signal
+     and with no signal blocked, whatever this process ignores or blocks.
+     The signals from 32 are left alone, as the C library uses some of
+     them. */
+  for (int n = 1; n < 32; n++) {
+    if (n != SIGKILL && n != SIGSTOP && signal(n, SIG_DFL) == SIG_ERR)
+      goto failed;
+  }
+  sigemptyset(&no_signals);
+  if (sigprocmask(SIG_SETMASK, &no_signals, NULL) < 0) goto failed;
   if (env != NULL) environ = env;
   execvp(cmd, argv);
 failed:
@@ -178,10 +188,24 @@ CAMLprim value lean_spawn_process(value v_cmd, value v_argv, value v_env,
   if (report_pipe(report) < 0) {
     error = errno;
   } else {
+    sigset_t most_signals, old_signals;
+    /* Most signals are blocked across [fork], as libuv does, so that no
+       handler of this process runs in the child before the child has
+       restored the default actions. The signals that report a fault in the
+       program itself are not blocked. */
+    sigfillset(&most_signals);
+    sigdelset(&most_signals, SIGTRAP);
+    sigdelset(&most_signals, SIGSEGV);
+    sigdelset(&most_signals, SIGBUS);
+    sigdelset(&most_signals, SIGILL);
+    sigdelset(&most_signals, SIGSYS);
+    sigdelset(&most_signals, SIGABRT);
+    pthread_sigmask(SIG_BLOCK, &most_signals, &old_signals);
     pid = fork();
     if (pid == 0)
       child(cmd, argv, env, cwd, fds, new_session, report[1]);
     if (pid < 0) error = errno;
+    pthread_sigmask(SIG_SETMASK, &old_signals, NULL);
     close(report[1]);
     if (pid > 0) {
       char *bytes = (char *)&error;

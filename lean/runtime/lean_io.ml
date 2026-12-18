@@ -1827,13 +1827,18 @@ let host_keeps_signals = Atomic.make false
 
 let keep_signals () = Atomic.set host_keeps_signals true
 
-(* Lean ignores [SIGPIPE] when a program starts, so that writing to a child
-   that has exited is an error rather than the end of the program. The
-   initialisers of Lean modules run before [Lean_types.Program.start], and may
-   start children too. *)
-let ignore_sigpipe () =
+(* Lean ignores [SIGPIPE] when a program starts, so that writing to a child that
+   has exited is an error rather than the end of the program. Lean's event loop
+   also handles [SIGCHLD]. A program started with that signal ignored could not
+   otherwise wait for its children, since the system then discards their exit
+   statuses. The default action has the same effect here. The initialisers of
+   Lean modules run before [Lean_types.Program.start], and may start children
+   too. *)
+let set_signals () =
   if not (Atomic.get host_keeps_signals)
-  then Sys.Safe.set_signal Sys.sigpipe Signal_ignore
+  then (
+    Sys.Safe.set_signal Sys.sigpipe Signal_ignore;
+    Sys.Safe.set_signal Sys.sigchld Signal_default)
 
 (* [IO.Process.spawn], with [args] and [env] as lists. *)
 let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
@@ -1931,7 +1936,7 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
       attempt ()
   in
   without_nul strings @@ fun () ->
-  ignore_sigpipe ();
+  set_signals ();
   reap_children ();
   (* The child, or a program that it starts, may execute a file that the program
      has just written. *)
