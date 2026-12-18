@@ -18,7 +18,6 @@ the inputs of the compiler.
   `def convert {α β : Type} (eq : α = β) (x : α) : β` is exported as
   `unit -> unit -> unit -> 'a -> 'b`. An OxCaml client can use it to
   change the type of any value without using `Obj`.
-- **Where.** Review lines 51-67 (`Witness.lean`).
 - **Why deferred.** The fix determines what the typed interface may
   export. Either such declarations are left out, or the proof becomes a
   typed witness that the client must supply. Both options change which
@@ -26,13 +25,12 @@ the inputs of the compiler.
 - **What would fix it.** Do not export a declaration (or make a type
   abstract) when an erased proof relates type variables that are
   otherwise unrelated in its OxCaml type.
-- **Related, fixed.** Declarations marked `unsafe` are no longer exported
-  (review lines 68-72), except a program's `main`. A type variable no
-  longer survives where the translation drops or loses the part of a type
-  that relates it to another. Such a declared type is abstract, and such a
-  variable in the type of a value is `Obj.t` (review 8, EX-2). Proofs are
-  not covered, since almost every proof mentions the type variables of its
-  declaration.
+- **Related, fixed.** Declarations marked `unsafe` are no longer
+  exported, except a program's `main`. A type variable no longer survives
+  where the translation drops or loses the part of a type that relates it
+  to another. Such a declared type is abstract, and such a variable in the
+  type of a value is `Obj.t` (review 8, EX-2). Proofs are not covered,
+  since almost every proof mentions the type variables of its declaration.
 
 ### D2. `ShareCommon.shareCommon` merges OxCaml references of different types
 
@@ -41,7 +39,6 @@ the inputs of the compiler.
   `(ref 0, ref false)`, it merges the two references into one object,
   because an OxCaml reference looks like an immutable Lean constructor with
   one field. Writing to the first reference then changes the second.
-- **Where.** Review lines 74-88 (`Inter.lean`, `interop.ml`).
 - **Why deferred.** The runtime traverses any value as if Lean had created
   it. A fix must determine which OxCaml values may be passed at a
   polymorphic Lean type.
@@ -66,7 +63,6 @@ the inputs of the compiler.
   `Iface.lean`, `client2.ml`). The field cannot have the OxCaml type of
   the enumeration, because a value of that type is a tagged integer and
   the field contains an untagged one.
-- **Where.** Review lines 92-101 (`Check.lean`, `client.ml`).
 - **Why deferred.** This needs the same decision as D1 and D2. The
   interface exports bounded unsigned types as `int` and trusts the client.
 - **What would fix it.** Export `UInt8`, `UInt16`, `UInt32` and `Char` as
@@ -75,7 +71,7 @@ the inputs of the compiler.
   export a type that has such a field with `private` constructors, so
   that only Lean code creates its values.
 - **Related, fixed.** `getObjTagNat` on an immediate no longer returns a
-  negative or 64-bit `Nat` (review lines 102-112).
+  negative or 64-bit `Nat`.
 
 ### D4. A hand-written `.mli` is not checked against a `.lcnf` file
 
@@ -83,7 +79,6 @@ the inputs of the compiler.
   an `.mli` of the same name exists, the compiler uses that interface
   without checking that the module has those exports at those types. A
   wrong `.mli` lets a client use values at the wrong types.
-- **Where.** Review lines 127-139 (`rev-main/reverse.sh`).
 - **Why deferred.** The `.lcnf` file does not contain the typed signature
   of its exports, so the compiler has nothing to check the interface
   against. Compiling a `.lean` file is not affected, because the driver
@@ -99,7 +94,6 @@ the inputs of the compiler.
   one argument compiles. Lean's C compiler rejects it, because the C
   function takes two. A call to it would pass the wrong number of
   arguments to the runtime function.
-- **Where.** Review lines 143-151 (`Foreign.lean`).
 - **Why deferred.** The translator looks up a runtime function by name
   only. A check needs the arity and the representation of each parameter
   of each runtime function, read from the runtime's `.cmi`.
