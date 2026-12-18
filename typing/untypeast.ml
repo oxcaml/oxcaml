@@ -414,9 +414,10 @@ let pattern : type k . _ -> k T.general_pattern -> _ = fun sub pat ->
   let attrs = sub.attributes sub pat.pat_attributes in
   let desc =
   match pat with
-      { pat_extra=[Tpat_unpack pty, loc, _attrs]; pat_desc = Tpat_any; _ } ->
+      { pat_extra=(Tpat_unpack pty, loc, _attrs) :: _;
+        pat_desc = Tpat_any; _ } ->
         Ppat_unpack({ txt = None; loc  }, Option.map (sub.package_type sub) pty)
-    | { pat_extra=[Tpat_unpack pty, _, _attrs];
+    | { pat_extra=(Tpat_unpack pty, _, _attrs) :: _;
         pat_desc = Tpat_var { name; _ }; _ } ->
         Ppat_unpack ({ name with txt = Some name.txt },
           Option.map (sub.package_type sub) pty)
