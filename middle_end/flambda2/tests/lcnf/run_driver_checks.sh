@@ -1477,6 +1477,46 @@ implemented in the OxCaml Lean runtime; it was compiled with \
 -lean-stub-missing-externs\")" ./stubbed.exe
 }
 
+# Without -lean-stub-missing-externs, a call to a function of Lean's runtime
+# that the OxCaml runtime lacks is an error in a module of the user. The
+# error names the declaration that calls the function, and the function. In
+# a module of Lean's libraries the call compiles, and nothing is printed. A
+# program that imports the module links, and fails only if it runs the
+# call. The library module of the check is one that the user did not
+# compile: Lean finds it in the Lean directory.
+check_missing_primitive() {
+  local log
+  cat > Missingprimitive.lean <<END
+@[extern "lean_no_such_function"] opaque noSuchFunction : Nat → Nat
+def main : IO Unit := IO.println (noSuchFunction 3)
+END
+  fails_with "in main (Missingprimitive.lean:2): noSuchFunction is the \
+primitive lean_no_such_function, which the OxCaml Lean runtime does not \
+implement" $ocamlopt $flags -c Missingprimitive.lean || return 1
+  cat > Missinglibrary.lean <<END
+@[extern "lean_no_such_function"] opaque noSuchFunction : Nat → Nat
+@[noinline] def callMissing (n : Nat) : Nat := noSuchFunction n
+END
+  cat > Usesmissing.lean <<END
+import Missinglibrary
+def main (args : List String) : IO Unit :=
+  IO.println (if args.isEmpty then 0 else callMissing 3)
+END
+  run_in . "$lean" -o ../_lean/Missinglibrary.olean Missinglibrary.lean \
+    || return 1
+  new_log compile.log
+  if ! $ocamlopt $flags $libs Usesmissing.lean -o usesmissing.exe \
+      > "$log" 2>&1 || [ -s "$log" ]; then
+    echo "  $check: ocamlopt Usesmissing.lean failed or printed a" \
+      "diagnostic; see $PWD/$log"
+    return 1
+  fi
+  runs usesmissing.exe 0 '0\n' || return 1
+  fails_with "lean_no_such_function, used in callMissing \
+(Missinglibrary.lean:2), is not implemented in the OxCaml Lean runtime\")" \
+    ./usesmissing.exe call
+}
+
 # A unit of the Lean directory, or the archive of the directory, that has
 # lost one of its files is rebuilt. An error that can be detected before
 # anything is written leaves the earlier build of a module unchanged.
@@ -2247,7 +2287,8 @@ for check in stale_interface several_inputs archive_order \
     lean_directory_owner entry_point_record string_scan_bound \
     handwritten_interface library_make library_compile_link library_errors \
     library_parallel lean_deps closed_standard_streams malformed_lcnf \
-    too_many_parameters stubbed_extern descriptors_of_dropped_children \
+    too_many_parameters stubbed_extern missing_primitive \
+    descriptors_of_dropped_children \
     descriptors_across_domains spawn_after_failed_flush polling_cost \
     last_line_without_newline opening_cost \
     nonblocking_standard_input host_sigpipe cache_repairs root_paths \

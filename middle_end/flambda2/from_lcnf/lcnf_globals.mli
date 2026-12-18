@@ -89,13 +89,17 @@ type global = private
   | External of
       { decl : Lcnf.decl;
         symbol : Symbol.t
-      }  (** A C function. *)
+      }  (** A C function of the program. *)
   | Missing_extern of
       { decl : Lcnf.decl;
         c_name : string
       }
-      (** Under [-lean-stub-missing-externs], a function that the Lean runtime
-          does not provide. Calling it fails. *)
+      (** A function that the Lean runtime does not provide, in a unit that is
+          compiled nevertheless. Calling the function fails. A unit of Lean's
+          libraries is compiled in this way if the function belongs to Lean's
+          runtime (see {!Lcnf_runtime.is_runtime_name}), since a program can
+          import the unit without calling the function. Any unit is compiled in
+          this way under [-lean-stub-missing-externs]. *)
   | Missing_declaration
       (** A declaration for which the exporter found no code. Calling it fails.
       *)

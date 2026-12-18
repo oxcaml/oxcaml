@@ -181,9 +181,11 @@ let site (env : E.t) =
 
 let stubbed = "; it was compiled with -lean-stub-missing-externs"
 
+(* Without the option, only a unit of Lean's libraries contains this message. *)
 let missing_extern_message env c_name =
   Printf.sprintf "%s, used %s, is not implemented in the OxCaml Lean runtime%s"
-    c_name (site env) stubbed
+    c_name (site env)
+    (if !Oxcaml_flags.lean_stub_missing_externs then stubbed else "")
 
 let missing_declaration_message env name =
   Printf.sprintf "%s, used %s, has no code because Lean provided none%s"
@@ -261,10 +263,11 @@ let partial_application t env name args =
     failing_closure t (missing_extern_message env c_name)
   | Some Missing_declaration ->
     failing_closure t (missing_declaration_message env name)
+  | Some (Unsupported_global reason) ->
+    Unsupported_application (L.display_name name ^ " " ^ reason)
   | Some
       ( Imported _ | Runtime _ | Constant _ | Inlined_constant _
-      | Lazy_constant _ | Recomputed_constant _ | External _
-      | Unsupported_global _ )
+      | Lazy_constant _ | Recomputed_constant _ | External _ )
   | None ->
     Unsupported_application ("partial application of " ^ name)
 

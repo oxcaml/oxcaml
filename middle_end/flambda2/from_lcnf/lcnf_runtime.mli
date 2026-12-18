@@ -39,9 +39,14 @@ val symbol : unit -> Symbol.t
 (** Raises {!Lcnf.Error} if [Lean_runtime] is not on the load path. *)
 val check_is_available : unit -> unit
 
+(** Whether the C function of this name belongs to Lean's runtime, as opposed to
+    the program. This is the case if the name starts with [lean_], or is that of
+    a function of the C mathematical library used by Lean. *)
+val is_runtime_name : string -> bool
+
 (** The position in the module block of the function with the given C name, if
-    the runtime provides it. Only names starting with [lean_] and the names of
-    the functions of the C mathematical library used by Lean are looked up. *)
+    the runtime provides it. Only the names accepted by {!is_runtime_name} are
+    looked up. *)
 val field : string -> int option
 
 (** The position of a function that the compiler itself calls, and which every

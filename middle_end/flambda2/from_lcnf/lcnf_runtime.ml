@@ -74,8 +74,7 @@ let c_math_functions =
   in
   String_set.of_list (double @ List.map (fun name -> name ^ "f") double)
 
-(** Whether the runtime may implement the C function of this name. The other
-    values of [Lean_runtime] are not to be called by Lean code. *)
+(* The other values of [Lean_runtime] are not to be called by Lean code. *)
 let is_runtime_name name =
   String.starts_with ~prefix:"lean_" name
   || String_set.mem name c_math_functions

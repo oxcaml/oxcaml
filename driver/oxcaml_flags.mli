@@ -90,6 +90,10 @@ val lean_module : bool ref
 (** Units with which the Lean unit being compiled must be linked, even if its
     code does not refer to them (set by the driver). *)
 val lean_required_units : string list ref
+
+(** Whether the Lean unit being compiled is a unit of Lean's libraries, as
+    opposed to a module of the user (set by the driver). *)
+val lean_library_unit : bool ref
 val module_entry_functions_section : bool ref
 
 val dasm_comments : bool ref

@@ -341,8 +341,16 @@ let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
   | _ :: _, Extern c_name -> (
     match Lcnf_runtime.field c_name with
     | Some field -> Runtime { decl; field }
-    | None when !Oxcaml_flags.lean_stub_missing_externs ->
+    | None
+      when !Oxcaml_flags.lean_stub_missing_externs
+           || !Oxcaml_flags.lean_library_unit
+              && Lcnf_runtime.is_runtime_name c_name ->
       Missing_extern { decl; c_name }
+    | None when Lcnf_runtime.is_runtime_name c_name ->
+      (* A call by name of a function of Lean's runtime could not be linked. *)
+      Unsupported_global
+        ("is the primitive " ^ c_name
+       ^ ", which the OxCaml Lean runtime does not implement")
     | None ->
       External
         { decl;

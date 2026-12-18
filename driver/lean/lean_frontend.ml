@@ -676,8 +676,11 @@ let compile_library_units compilers ~dir units =
            (fun extension -> Sys.file_exists (output_prefix ^ extension))
            [ ".cmi"; compilers.obj_ext; Config.ext_obj ])
     then (
-      compile_unit compilers ~search ~source_prefix:output_prefix ~output_prefix
-        unit;
+      Misc.protect_refs
+        [ R (Oxcaml_flags.lean_library_unit, true) ]
+        (fun () ->
+          compile_unit compilers ~search ~source_prefix:output_prefix
+            ~output_prefix unit);
       compiled := true)
   in
   List.iter compile_if_missing units;

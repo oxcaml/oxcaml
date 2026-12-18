@@ -112,6 +112,7 @@ let lean_deps = ref false               (* -lean-deps *)
 let lean_module = ref false             (* -lean-module *)
 
 let lean_required_units = ref []
+let lean_library_unit = ref false
 (* -module-entry-functions-section *)
 let module_entry_functions_section = ref false
 
