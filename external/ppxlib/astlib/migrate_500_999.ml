@@ -1730,8 +1730,8 @@ and copy_closed_flag :
 
 and copy_why_safe : Ast_500.Asttypes.why_safe -> Ast_999.Asttypes.why_safe =
   function
-  | Ast_500.Asttypes.Assumed -> Ast_999.Asttypes.Assumed
-  | Ast_500.Asttypes.Proven -> Ast_999.Asttypes.Proven
+  | Ast_500.Asttypes.Assumed_safe -> Ast_999.Asttypes.Assumed_safe
+  | Ast_500.Asttypes.Proven_safe -> Ast_999.Asttypes.Proven_safe
 
 and copy_label : Ast_500.Asttypes.label -> Ast_999.Asttypes.label = fun x -> x
 

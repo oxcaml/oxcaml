@@ -135,7 +135,7 @@ and access_flag = Asttypes.access_flag = Immutable_access | Mutable_access | Ato
 and virtual_flag = Asttypes.virtual_flag = Virtual | Concrete
 and override_flag = Asttypes.override_flag = Override | Fresh
 and closed_flag = Asttypes.closed_flag = Closed | Open
-and why_safe = Asttypes.why_safe = Assumed | Proven
+and why_safe = Asttypes.why_safe = Assumed_safe | Proven_safe
 and label = string
 
 and arg_label = Asttypes.arg_label =
@@ -7990,8 +7990,8 @@ class virtual ['res] lift =
     method why_safe : why_safe -> 'res=
       fun x ->
         match x with
-        | Assumed -> self#constr "Assumed" []
-        | Proven -> self#constr "Proven" []
+        | Assumed_safe -> self#constr "Assumed_safe" []
+        | Proven_safe -> self#constr "Proven_safe" []
     method virtual_flag : virtual_flag -> 'res=
       fun x ->
         match x with

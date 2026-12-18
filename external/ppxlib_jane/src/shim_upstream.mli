@@ -274,8 +274,8 @@ type block_access =
 type unboxed_access = Uaccess_unboxed_field of Astlib.Longident.t loc
 
 type why_safe =
-  | Assumed
-  | Proven
+  | Assumed_safe
+  | Proven_safe
 
 module Core_type_desc : sig
   type t =

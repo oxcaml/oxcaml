@@ -104,8 +104,8 @@ let fmt_private_flag f x =
 
 let why_safe f x =
   match x with
-  | Assumed -> fprintf f "Assumed"
-  | Proven -> fprintf f "Proven"
+  | Assumed_safe -> fprintf f "Assumed_safe"
+  | Proven_safe -> fprintf f "Proven_safe"
 
 let line i f s (*...*) =
   fprintf f "%s" (String.make ((2*i) mod 72) ' ');
