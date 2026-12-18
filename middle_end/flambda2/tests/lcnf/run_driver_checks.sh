@@ -2165,6 +2165,24 @@ END
   fi
 }
 
+# When the type is lost in a function of Lean's library that Lean specialised
+# for a declaration of the program, the message gives the position of that
+# declaration, which the user can change.
+check_lost_ctoridx_position() {
+  cat > Lostplace.lean <<'END'
+inductive Mixed where | none | one (n : Nat) | some
+structure Wrap (α : Type) where val : α
+@[noinline] def unwrap {α} (w : Wrap α) : α := w.val
+def mixed : List Mixed := [.none, .one 3, .some]
+
+def indices : List Nat :=
+  mixed.map fun m => (unwrap ⟨m⟩).ctorIdx
+END
+  fails_with "Lostplace.lean:6:0: module Lostplace, declaration \
+List.mapTR.loop._at_.indices.spec_0: cannot compile a constructor index" \
+    $ocamlopt $flags -c Lostplace.lean
+}
+
 # Handles sent through promises that have been resolved and dropped are
 # closed when descriptors run out. The promises that have not yet been
 # dropped do not keep the values of the others alive. Under a limit of 64
@@ -2439,6 +2457,7 @@ for check in stale_interface several_inputs archive_order \
     handles_sent_through_promises quick_start lookalike_units \
     search_path_limits \
     lean_deps_spaces wide_constructors \
+    lost_ctoridx_position \
     queued_reader_at_the_end; do
   if "check_$check"; then
     if [ -n "$skipped" ]; then

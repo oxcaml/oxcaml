@@ -801,12 +801,26 @@ where
     if file.isEmpty then return none
     return some (file, ranges.range)
 
+/-- The declaration for which Lean's compiler specialised a declaration, if
+it is a specialisation. Lean names [f._at_.g.spec_N] the version of [f] that
+it specialises for the code of [g], and [g] may itself be a specialisation. -/
+def specialisedFor? : Name → Option Name
+  | .str p s =>
+    if s == "_at_" then some .anonymous
+    else (specialisedFor? p).map (.str · s)
+  | .num p i => (specialisedFor? p).map (.num · i)
+  | .anonymous => none
+
 /-- Runs [act], which exports the declaration [n] of the module [modName] or a
 declaration derived from it. The errors thrown by [act] are annotated with
-the name of [n] and the place where it is declared. -/
+the name of [n] and the place where it is declared. For a specialisation,
+that place is the declaration for which it was specialised (see
+[specialisedFor?]), since the cause of an error lies in the code that the
+user can change. -/
 def inDecl (modName n : Name) (act : CoreM α) : CoreM α := do
   try act catch e =>
-    let place ← match ← declLoc.declRange? n with
+    let source := (specialisedFor? n).getD n
+    let place ← match ← declLoc.declRange? source with
       | some (file, r) => pure s!"{file}:{r.pos.line}:{r.pos.column}: "
       | none => pure ""
     throwError "{place}module {modName}, declaration {n}: {e.toMessageData}"
