@@ -76,12 +76,16 @@ type stream =
 
 (** The standard input of the running task: [IO.getStdin]. Unless it has been
     replaced, this is a stream that reads the standard input of the process, one
-    task at a time, after flushing standard output. *)
+    task at a time. As in C, a read first flushes standard output if both are
+    terminals. *)
 val lean_get_stdin : unit -> stream
 
 (** The standard output of the running task: [IO.getStdout]. Unless it has been
     replaced, this is a stream that writes to the standard output of the
-    process, one complete write at a time. *)
+    process, one complete write at a time. The output reaches the descriptor
+    when C's [stdout] would write it: after each line on a terminal, and
+    otherwise each time a buffer of the size that C uses for the file is full.
+*)
 val lean_get_stdout : unit -> stream
 
 (** The standard error of the running task: [IO.getStderr]. Unless it has been
@@ -258,8 +262,8 @@ val lean_io_get_random_bytes : nativeint_u -> Lean_sarray.Byte_array.t io
 val lean_dbg_sleep : int# -> (unit -> 'a) -> 'a
 
 (** Runs an action and reports how long it took: [timeit]. Once the action has
-    finished, flushes standard output and writes the message and the duration of
-    the action to the standard error of the task. *)
+    finished, writes the message and the duration of the action to the standard
+    error of the task. *)
 val lean_io_timeit : string -> (unit -> 'a io) -> 'a io
 
 (** Runs an action, then writes the message to the standard error of the task:

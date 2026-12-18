@@ -37,6 +37,12 @@
     if [LEAN_ABORT_ON_PANIC] is set, and otherwise exits with status 1. *)
 val internal_panic : string -> 'a @@ portable
 
+(** Flushes the standard output of the process, ignoring any failure. Lean does
+    so before each line that it writes with C++'s [std::cerr]: the report of an
+    error that [main] returns, and the messages of a panic that ends the
+    process. *)
+val flush_stdout : unit -> unit @@ portable
+
 (** Writes a line to standard error and flushes it. The line and its newline are
     written to the channel in a single write. *)
 val prerr_line : string -> unit @@ portable

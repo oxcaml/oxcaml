@@ -54,6 +54,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <sys/file.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #if defined(__linux__)
@@ -275,6 +276,23 @@ CAMLprim value lean_rename_if_new(value v_source, value v_target)
   caml_stat_free(source);
   caml_stat_free(target);
   return Val_long(result);
+}
+
+/* The size of the buffer that the C library gives a stream on [v_fd]. It is
+   the block size of the file, or [BUFSIZ] if the block size is unknown.
+   glibc also uses [BUFSIZ] if the block size is larger. */
+CAMLprim value lean_stdio_buffer_size(value v_fd)
+{
+  struct stat st;
+  long size = BUFSIZ;
+  if (fstat(Int_val(v_fd), &st) == 0 && st.st_blksize > 0) {
+#if defined(__APPLE__)
+    size = st.st_blksize;
+#else
+    if (st.st_blksize < BUFSIZ) size = st.st_blksize;
+#endif
+  }
+  return Val_long(size);
 }
 
 /* Whether there is something to read from [v_fd], or the end of its input,

@@ -378,6 +378,11 @@ let input_line_raw ?wait channel =
   loop ();
   make_valid_utf_8 (Buffer.contents buffer)
 
+(* The size of the buffer that C's stdio gives a stream on the descriptor (see
+   [lean_spawn.c]). *)
+external stdio_buffer_size : Unix.file_descr -> int = "lean_stdio_buffer_size"
+[@@noalloc]
+
 (* Like [fread], reads until [count] bytes have been read or the input ends. As
    in Lean, a count too large for a byte array is an [ENOMEM] error. The buffer
    grows as the bytes arrive. *)
@@ -426,9 +431,68 @@ let no_reads count : _ io =
 
 let no_writes ~size : _ io = if size = 0 then Ok () else bad_file_descriptor ()
 
-(* An [unbuffered] stream flushes after each write, as C's [stderr] does.
+(* How C's stdio buffers the output to a descriptor. Lean writes through C's
+   streams, so their buffering determines when the output of a program appears,
+   in which order the output to two streams arrives at a common destination, and
+   which write reports an error of the descriptor. The channel has a larger
+   buffer, which is flushed where C would write.
 
-   [writes] is the lock of the channel, shared by all the streams for that
+   C's [stderr] is unbuffered. C's [stdout] has a buffer of [size] bytes, and is
+   line-buffered if it is a terminal. [pending] is the number of bytes written
+   since the last flush, which is the number that C's buffer would contain. *)
+type buffering =
+  | Unbuffered
+  | Buffered of
+      { size : int;
+        by_line : bool;
+        pending : int Atomic.t
+      }
+
+(* The number of bytes at the end of a write of [length] bytes that C's [fwrite]
+   would leave in its buffer. [fwrite] writes the bytes before them to the
+   descriptor, after the bytes already in the buffer. The result is [None] if
+   [fwrite] would write nothing to the descriptor. A line-buffered stream keeps
+   the bytes after the last newline of the write, whose number is [after_newline
+   ()] if the write has a newline. Any stream writes whole buffers once the
+   bytes no longer fit in one. *)
+let left_in_buffer buffering ~length ~after_newline =
+  match buffering with
+  | Unbuffered -> Some 0
+  | Buffered { size; by_line; pending } -> (
+    match if by_line then after_newline () else None with
+    | Some _ as rest -> rest
+    | None ->
+      let total = Atomic.get pending + length in
+      if total > size then Some (Int.min length (total mod size)) else None)
+
+let set_pending buffering count =
+  match buffering with
+  | Unbuffered -> ()
+  | Buffered { pending; _ } -> Atomic.set pending count
+
+let add_pending buffering count =
+  match buffering with
+  | Unbuffered -> ()
+  | Buffered { pending; _ } -> ignore (Atomic.fetch_and_add pending count : int)
+
+(* The number of bytes after the last newline of a string or of a byte array, if
+   it has a newline. *)
+let string_after_newline string () =
+  Option.map
+    (fun newline -> String.length string - newline - 1)
+    (String.rindex_opt string '\n')
+
+let bytes_after_newline bytes () =
+  let before = ref 0 in
+  let after_newline = ref None in
+  Lean_sarray.Byte_array.iter_leaves bytes (fun leaf ->
+      Option.iter
+        (fun newline -> after_newline := Some (!before + newline + 1))
+        (Bytes.rindex_opt leaf '\n');
+      before := !before + Bytes.length leaf);
+  Option.map (fun start -> Lean_sarray.size bytes - start) !after_newline
+
+(* [writes] is the lock of the channel, shared by all the streams for that
    channel. It is held for a whole write, so that concurrent writes by several
    tasks come out one after another, as with C's [fwrite], rather than in
    pieces. The channel's own lock does not guarantee this, because it is
@@ -438,48 +502,74 @@ let no_writes ~size : _ io = if size = 0 then Ok () else bad_file_descriptor ()
    Only the channel is used while the lock is held: no Lean code runs, and an
    error releases the lock. The output of an internal panic does not go through
    here, so a panic never waits for the lock. A flush does not take the lock,
-   since it only sends earlier what has already been written. *)
-let output_stream ?(unbuffered = false) ~writes channel =
-  let output f =
+   since it only sends earlier what has already been written.
+
+   As with C's streams, a write whose flush fails returns the error, and the
+   count of pending bytes starts again from zero. *)
+let output_stream ~buffering ~writes channel =
+  (* [write ~pos ~len] writes [len] bytes of the data, from [pos], to the
+     channel. *)
+  let output ~length ~after_newline write =
     protect (fun () ->
         Mutex.protect writes (fun () ->
-            f channel;
-            if unbuffered then Out_channel.flush channel))
+            match left_in_buffer buffering ~length ~after_newline with
+            | None ->
+              write ~pos:0 ~len:length;
+              add_pending buffering length
+            | Some rest ->
+              write ~pos:0 ~len:(length - rest);
+              set_pending buffering 0;
+              Out_channel.flush channel;
+              write ~pos:(length - rest) ~len:rest;
+              set_pending buffering rest))
   in
-  { flush = (fun () -> protect (fun () -> Out_channel.flush channel));
+  { flush =
+      (fun () ->
+        protect (fun () ->
+            set_pending buffering 0;
+            Out_channel.flush channel));
     read = (fun count () -> no_reads count);
     write =
-      (fun bytes () -> output (fun channel -> output_byte_array channel bytes));
+      (fun bytes () ->
+        let length = Lean_sarray.size bytes in
+        output ~length ~after_newline:(bytes_after_newline bytes)
+          (fun ~pos ~len ->
+            if len = length
+            then output_byte_array channel bytes
+            else if len > 0
+            then
+              let part = Lean_sarray.Byte_array.sub bytes ~pos ~len in
+              Out_channel.output channel part 0 len));
     get_line = (fun () -> bad_file_descriptor ());
     put_str =
       (fun string () ->
-        output (fun channel -> Out_channel.output_string channel string));
+        output ~length:(String.length string)
+          ~after_newline:(string_after_newline string) (fun ~pos ~len ->
+            Out_channel.output_substring channel string pos len));
     is_tty = (fun () -> Out_channel.isatty channel)
   }
 
-(* As with C's line-buffered standard output, standard output is flushed before
-   reading from standard input, so that prompts appear. Only one task reads at a
-   time, as C's streams are locked for a whole [getline] or [fread], so that no
-   line is split between several reading tasks. [reads] is the lock of the
-   channel, shared by all the streams for that channel. *)
-let input_stream ~reads channel =
-  let before () = Out_channel.flush Out_channel.stdout in
-  let reading f = protect (fun () -> Mutex.protect reads f) in
+(* Only one task reads at a time, as C's streams are locked for a whole
+   [getline] or [fread], so that no line is split between several reading tasks.
+   [reads] is the lock of the channel, shared by all the streams for that
+   channel. [before] runs before each read. *)
+let input_stream ~reads ~before channel =
+  let reading f =
+    protect (fun () ->
+        Mutex.protect reads (fun () ->
+            before ();
+            f ()))
+  in
   { flush = (fun () -> Ok ());
     read =
       (fun count () ->
         reading (fun () ->
-            before ();
             read_bytes channel
               (if Nativeint.compare count 0n < 0
                then max_int
                else Nativeint.to_int count)));
     write = (fun bytes () -> no_writes ~size:(Lean_sarray.size bytes));
-    get_line =
-      (fun () ->
-        reading (fun () ->
-            before ();
-            input_line_raw channel));
+    get_line = (fun () -> reading (fun () -> input_line_raw channel));
     put_str = (fun string () -> no_writes ~size:(String.length string));
     is_tty = (fun () -> In_channel.isatty channel)
   }
@@ -549,12 +639,36 @@ let stdout_writes = Mutex.create ()
 
 let stderr_writes = Mutex.create ()
 
-let default_stdin () = input_stream ~reads:stdin_reads In_channel.stdin
+let stdout_buffering =
+  Buffered
+    { size = stdio_buffer_size Unix.stdout;
+      by_line = Out_channel.isatty Out_channel.stdout;
+      pending = Atomic.make 0
+    }
 
-let default_stdout () = output_stream ~writes:stdout_writes Out_channel.stdout
+(* The standard output of the process is flushed without failing, wherever
+   Lean's runtime flushes it and ignores the result. *)
+let flush_stdout () =
+  set_pending stdout_buffering 0;
+  Lean_exit.flush_stdout ()
+
+(* When standard input is a terminal, and therefore line-buffered, C flushes a
+   line-buffered standard output before it reads from the terminal, so that a
+   prompt appears. *)
+let prompts =
+  In_channel.isatty In_channel.stdin && Out_channel.isatty Out_channel.stdout
+
+let default_stdin () =
+  input_stream ~reads:stdin_reads
+    ~before:(fun () -> if prompts then flush_stdout ())
+    In_channel.stdin
+
+let default_stdout () =
+  output_stream ~buffering:stdout_buffering ~writes:stdout_writes
+    Out_channel.stdout
 
 let default_stderr () =
-  output_stream ~unbuffered:true ~writes:stderr_writes Out_channel.stderr
+  output_stream ~buffering:Unbuffered ~writes:stderr_writes Out_channel.stderr
 
 let lean_get_stdin () = current stdin_stream default_stdin
 
@@ -1291,7 +1405,6 @@ let lean_io_timeit message (f : unit -> 'a io) =
   let start = nanos () in
   let result = f () in
   let seconds = Float.of_int (nanos () - start) /. 1e9 in
-  Out_channel.flush Out_channel.stdout;
   let text =
     if seconds < 1.
     then Printf.sprintf "%s %.3gms\n" message (seconds *. 1e3)
@@ -1590,14 +1703,6 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
       then None
       else Some (child_environment ~from_parent:inherit_env env)
     in
-    (* The standard channels are flushed so that the output written so far
-       appears before the output of the child. Lean does not fail when this
-       flush fails (on a full device, or a full non-blocking pipe), and neither
-       does this function. *)
-    List.iter
-      (fun channel ->
-        try Out_channel.flush channel with Sys_error _ | Sys_blocked_io -> ())
-      [Out_channel.stdout; Out_channel.stderr];
     let fd i mode =
       match mode, child_end i with
       | 0, Some fd -> fd
@@ -1656,6 +1761,10 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
   without_nul strings @@ fun () ->
   ignore_sigpipe ();
   reap_children ();
+  (* As in Lean, standard output is flushed if the child inherits standard
+     input, and a failure to flush (on a full device, or a full non-blocking
+     pipe) is ignored. *)
+  if modes.(0) = 1 then flush_stdout ();
   match retry_out_of_files attempt with
   | pid -> finish pid
   | exception Unix.Unix_error (error, "exec", _) ->
