@@ -1868,6 +1868,15 @@ let lean_expr_abstract = Lean_expr.lean_expr_abstract
 
 let lean_expr_abstract_range = Lean_expr.lean_expr_abstract_range
 
+let lean_replace_expr = Lean_expr.lean_replace_expr
+
+let lean_find_expr = Lean_expr.lean_find_expr
+
+let lean_find_ext_expr = Lean_expr.lean_find_ext_expr
+
+let lean_expr_instantiate_level_params =
+  Lean_expr.lean_expr_instantiate_level_params
+
 let lean_expr_eqv = Lean_expr.lean_expr_eqv
 
 let lean_expr_equal = Lean_expr.lean_expr_equal

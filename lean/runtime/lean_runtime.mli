@@ -2354,6 +2354,39 @@ val lean_expr_abstract_range :
   Lean_expr.expr ->
   nat -> Lean_expr.expr lean_array -> Lean_expr.expr
 
+(** A term with each subterm replaced by the result of the function for it,
+    where that result is not [None]: [Expr.replace]. A term is visited before
+    its subterms, and the subterms of a replaced term are not visited. A shared
+    subterm is visited once if it is deep enough for the traversal to record it,
+    and at each occurrence otherwise. *)
+val lean_replace_expr :
+  (Lean_expr.expr -> Lean_expr.expr option) -> Lean_expr.expr -> Lean_expr.expr
+
+(** The first subterm that satisfies the predicate, if there is one:
+    [Expr.find?]. A term is tested before its subterms, which are searched from
+    left to right. *)
+val lean_find_expr :
+  (Lean_expr.expr -> bool) -> Lean_expr.expr -> Lean_expr.expr option
+
+(** The first subterm for which the function returns [Found], if there is one:
+    [Expr.findExt?]. The order is that of [lean_find_expr]. The function is not
+    applied to the partial applications of an application, such as [f a] in
+    [f a b]. *)
+val lean_find_ext_expr :
+  (Lean_expr.expr -> Lean_expr.find_step) ->
+  Lean_expr.expr ->
+  Lean_expr.expr option
+
+(** A term with each level parameter whose name is in the list of names replaced
+    by the level at the same position in the list of levels:
+    [Expr.instantiateLevelParams]. If one list is longer than the other, its
+    extra elements are ignored. *)
+val lean_expr_instantiate_level_params :
+  Lean_expr.expr ->
+  Lean_expr.name list ->
+  Lean_expr.level list ->
+  Lean_expr.expr
+
 (** Whether two terms are equal up to the names and kinds of binders:
     [Expr.eqv]. *)
 val lean_expr_eqv : Lean_expr.expr -> Lean_expr.expr -> int#

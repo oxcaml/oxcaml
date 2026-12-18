@@ -82,7 +82,7 @@ type level =
         data : int64_u
       }
 [@@warning "-unused-constructor"]
-(* Levels are only created by compiled Lean code. The runtime reads them. *)
+(* Some levels are only created by compiled Lean code. *)
 
 type literal =
   | Nat_val of nat
@@ -391,6 +391,148 @@ let rec level_is_explicit level =
   | Succ { level; _ } -> level_is_explicit level
   | Max _ | Imax _ | Param _ | Level_mvar _ -> false
 
+let[@inline] level_has_mvar level =
+  Int64.to_int (level_data level) land (1 lsl 32) <> 0
+
+let[@inline] level_has_param level =
+  Int64.to_int (level_data level) land (1 lsl 33) <> 0
+
+(* The constructors of levels that have sublevels. Their data is computed as by
+   the computed field [Level.data] of Lean's [Level.lean]. *)
+
+let mk_level_data ~hash ~depth ~has_mvar ~has_param =
+  lean_level_mk_data (unbox_int64 hash) (nat_of_int depth)
+    (untag (Bool.to_int has_mvar))
+    (untag (Bool.to_int has_param))
+
+let mk_succ level =
+  let hash = mix_hash 2243L (Int64.of_int (level_hash level)) in
+  let data =
+    mk_level_data ~hash
+      ~depth:(level_depth level + 1)
+      ~has_mvar:(level_has_mvar level) ~has_param:(level_has_param level)
+  in
+  Succ { level; data }
+
+let binary_level_data ~seed lhs rhs =
+  let operands =
+    mix_hash (Int64.of_int (level_hash lhs)) (Int64.of_int (level_hash rhs))
+  in
+  mk_level_data ~hash:(mix_hash seed operands)
+    ~depth:(max (level_depth lhs) (level_depth rhs) + 1)
+    ~has_mvar:(level_has_mvar lhs || level_has_mvar rhs)
+    ~has_param:(level_has_param lhs || level_has_param rhs)
+
+let mk_max lhs rhs =
+  Max { lhs; rhs; data = binary_level_data ~seed:2251L lhs rhs }
+
+let mk_imax lhs rhs =
+  Imax { lhs; rhs; data = binary_level_data ~seed:2267L lhs rhs }
+
+(** The number of leading successors of a level: Lean's [Level.getOffset]. *)
+let level_offset level =
+  let rec go level offset =
+    match level with
+    | Succ { level; _ } -> go level (offset + 1)
+    | Zero | Max _ | Imax _ | Param _ | Level_mvar _ -> offset
+  in
+  go level 0
+
+(** A level without its leading successors: Lean's [Level.getLevelOffset]. *)
+let rec level_base level =
+  match level with
+  | Succ { level; _ } -> level_base level
+  | Zero | Max _ | Imax _ | Param _ | Level_mvar _ -> level
+
+let level_is_zero level =
+  match level with
+  | Zero -> true
+  | Succ _ | Max _ | Imax _ | Param _ | Level_mvar _ -> false
+
+(** Lean's [Level.isNeverZero]. *)
+let rec level_is_never_zero level =
+  match level with
+  | Zero | Param _ | Level_mvar _ -> false
+  | Succ _ -> true
+  | Max { lhs; rhs; _ } -> level_is_never_zero lhs || level_is_never_zero rhs
+  | Imax { rhs; _ } -> level_is_never_zero rhs
+
+(** Lean's [mkLevelMaxCore]: a level equivalent to [max u v] that is one of [u]
+    and [v], if a cheap test finds one, and [otherwise ()] if not. *)
+let simplify_max u v ~otherwise =
+  let subsumes u v =
+    (level_is_explicit v && level_offset u >= level_offset v)
+    ||
+    match u with
+    | Max { lhs; rhs; _ } -> level_eq v lhs || level_eq v rhs
+    | Zero | Succ _ | Imax _ | Param _ | Level_mvar _ -> false
+  in
+  if level_eq u v
+  then u
+  else if level_is_zero u
+  then v
+  else if level_is_zero v
+  then u
+  else if subsumes u v
+  then u
+  else if subsumes v u
+  then v
+  else if level_eq (level_base u) (level_base v)
+  then if level_offset u >= level_offset v then u else v
+  else otherwise ()
+
+(** Lean's [mkLevelIMaxCore]: a simpler level equivalent to [imax u v], if a
+    cheap test finds one, and [otherwise ()] if not. *)
+let simplify_imax u v ~otherwise =
+  if level_is_never_zero v
+  then simplify_max u v ~otherwise:(fun () -> mk_max u v)
+  else if level_is_zero v
+  then v
+  else if level_is_zero u
+  then v
+  else if level_eq u v
+  then u
+  else otherwise ()
+
+(** Lean's [Level.instantiateParams]: [level] with each parameter whose name is
+    in [params] replaced by the level at the same position in [levels]. As in
+    Lean, each [max] and [imax] that has a parameter is simplified, even if no
+    parameter in it was replaced. *)
+let level_instantiate_params level (params : name list) (levels : level list) =
+  let rec assigned name params levels =
+    match params, levels with
+    | param :: params, level :: levels ->
+      if name_eq param name then Some level else assigned name params levels
+    | [], _ | _ :: _, [] -> None
+  in
+  let rec go level =
+    if not (level_has_param level)
+    then level
+    else
+      match level with
+      | Zero | Level_mvar _ -> level
+      | Param { name; _ } ->
+        Option.value (assigned name params levels) ~default:level
+      | Succ { level = old; _ } ->
+        let new_ = go old in
+        if new_ == old then level else mk_succ new_
+      | Max { lhs; rhs; _ } ->
+        let new_lhs = go lhs in
+        let new_rhs = go rhs in
+        simplify_max new_lhs new_rhs ~otherwise:(fun () ->
+            if new_lhs == lhs && new_rhs == rhs
+            then level
+            else mk_max new_lhs new_rhs)
+      | Imax { lhs; rhs; _ } ->
+        let new_lhs = go lhs in
+        let new_rhs = go rhs in
+        simplify_imax new_lhs new_rhs ~otherwise:(fun () ->
+            if new_lhs == lhs && new_rhs == rhs
+            then level
+            else mk_imax new_lhs new_rhs)
+  in
+  go level
+
 let rec add_level buffer level =
   let add_child level =
     match level with
@@ -440,6 +582,8 @@ let has_fvar_flag = 1
 let has_expr_mvar_flag = 2
 
 let has_level_mvar_flag = 4
+
+let has_level_param_flag = 8
 
 let expr_data e =
   match e with
@@ -539,6 +683,29 @@ let mk_fvar name =
 
 let mk_app fn arg =
   App { fn; arg; data = unbox_int64 (app_data (expr_data fn) (expr_data arg)) }
+
+let level_flags level =
+  (if level_has_mvar level then has_level_mvar_flag else 0)
+  lor if level_has_param level then has_level_param_flag else 0
+
+let mk_sort level =
+  let hash = low32 (mix_hash 11L (Int64.of_int (level_hash level))) in
+  let data = mk_data ~hash ~range:0 ~depth:0 ~flags:(level_flags level) in
+  Sort { level; data = unbox_int64 data }
+
+let mk_const name (levels : level list) =
+  (* Lean's hash of a list: the hashes of its elements mixed into 7. *)
+  let levels_hash =
+    List.fold_left
+      (fun hash level -> mix_hash hash (Int64.of_int (level_hash level)))
+      7L levels
+  in
+  let hash = low32 (mix_hash 5L (mix_hash (name_hash name) levels_hash)) in
+  let flags =
+    List.fold_left (fun flags level -> flags lor level_flags level) 0 levels
+  in
+  let data = mk_data ~hash ~range:0 ~depth:0 ~flags in
+  Const { name; levels; data = unbox_int64 data }
 
 let binder_data seed ty body =
   let ty = expr_data ty and body = expr_data body in
@@ -703,9 +870,12 @@ let unrecorded_by_search = 1024
 
 (** [e] with each subterm [m] under [offset] binders replaced by [f m offset],
     wherever that is not [None]. Subterms for which [skip] holds are left
-    unchanged. *)
-let replace e ~f ~skip =
+    unchanged. With [~count_binders:false], [offset] is always 0, for an [f]
+    that does not depend on it. A shared subterm is then visited once, however
+    many binders its occurrences are under. *)
+let replace ?(count_binders = true) e ~f ~skip =
   let cache = Cache.create () in
+  let under_binder offset = if count_binders then offset + 1 else offset in
   let rec apply e offset =
     if skip e offset
     then e
@@ -732,16 +902,105 @@ let replace e ~f ~skip =
         update_app e fn (apply arg offset)
       | Lam { name; ty; body; info; _ } ->
         let ty = apply ty offset in
-        update_lam e ~name ~info ty (apply body (offset + 1))
+        update_lam e ~name ~info ty (apply body (under_binder offset))
       | Forall { name; ty; body; info; _ } ->
         let ty = apply ty offset in
-        update_forall e ~name ~info ty (apply body (offset + 1))
+        update_forall e ~name ~info ty (apply body (under_binder offset))
       | Let { name; ty; value; body; nondep; _ } ->
         let ty = apply ty offset in
         let value = apply value offset in
-        update_let e ~name ~nondep ty value (apply body (offset + 1)))
+        update_let e ~name ~nondep ty value (apply body (under_binder offset)))
   in
   apply e 0
+
+let lean_replace_expr (f : expr -> expr option) e =
+  replace e ~count_binders:false ~skip:(fun _ _ -> false) ~f:(fun e _ -> f e)
+
+let lean_expr_instantiate_level_params e (params : name list)
+    (levels : level list) =
+  let instantiate level = level_instantiate_params level params levels in
+  replace e ~count_binders:false
+    ~skip:(fun e _ -> not (has_flags e has_level_param_flag))
+    ~f:(fun e _ ->
+      match e with
+      | Sort { level; _ } ->
+        let new_level = instantiate level in
+        Some (if new_level == level then e else mk_sort new_level)
+      | Const { name; levels = old_levels; _ } ->
+        let new_levels = List.map instantiate old_levels in
+        Some
+          (if List.for_all2 ( == ) new_levels old_levels
+           then e
+           else mk_const name new_levels)
+      | Bvar _ | Fvar _ | Mvar _ | App _ | Lam _ | Forall _ | Let _ | Lit _
+      | Mdata _ | Proj _ ->
+        None)
+
+(* Searching *)
+
+type find_step =
+  | Found
+  | Visit
+  | Done
+
+(** The first subterm of [e] for which [step] returns [Found], in the order of
+    Lean's [for_each_fn]: a term before its subterms, and those from left to
+    right. The subterms of a term for which [step] returns [Done] are not
+    searched. Unless [partial_apps] is set, [step] is not applied to the partial
+    applications of an application, such as [f a] in [f a b]. The search records
+    the subterms that it has visited (see [Cache]), so that a term with much
+    sharing is not searched as a tree. *)
+let find e ~partial_apps ~step =
+  let visited = Cache.create ~unrecorded:unrecorded_by_search () in
+  let found = ref None in
+  let seen e =
+    Cache.is_cached e
+    &&
+    match Cache.find visited e 0 with
+    | Some () -> true
+    | None ->
+      Cache.add visited e 0 ();
+      false
+  in
+  let rec go e =
+    if Option.is_none !found && not (seen e)
+    then
+      match step e with
+      | Found -> found := Some e
+      | Done -> ()
+      | Visit -> (
+        match e with
+        | Bvar _ | Fvar _ | Mvar _ | Sort _ | Const _ | Lit _ -> ()
+        | Mdata { expr; _ } | Proj { expr; _ } -> go expr
+        | App { fn; arg; _ } ->
+          if partial_apps then go fn else go_head fn;
+          go arg
+        | Lam { ty; body; _ } | Forall { ty; body; _ } ->
+          go ty;
+          go body
+        | Let { ty; value; body; _ } ->
+          go ty;
+          go value;
+          go body)
+  (* Searches the function of an application without applying [step] to the
+     applications at its head. *)
+  and go_head e =
+    match e with
+    | App { fn; arg; _ } ->
+      go_head fn;
+      go arg
+    | Bvar _ | Fvar _ | Mvar _ | Sort _ | Const _ | Lam _ | Forall _ | Let _
+    | Lit _ | Mdata _ | Proj _ ->
+      go e
+  in
+  go e;
+  !found
+
+let lean_find_expr (p : expr -> bool) e =
+  find e ~partial_apps:true ~step:(fun e -> if p e then Found else Visit)
+
+let lean_find_ext_expr (step : expr -> find_step) e =
+  find e ~partial_apps:false ~step
 
 (* Loose bound variables *)
 
