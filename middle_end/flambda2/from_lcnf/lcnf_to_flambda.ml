@@ -124,6 +124,108 @@ let split_scalar_initialisation ~block (k : L.code) =
   in
   split k [] [] []
 
+(* Comparison of addresses *)
+
+let args_use var =
+  List.exists (fun (arg : L.arg) ->
+      match arg with Var var' -> Int.equal var var' | Erased_arg -> false)
+
+let value_uses var (value : L.value) =
+  match value with
+  | Lit _ | Erased_value -> false
+  | Ap (closure, args) -> Int.equal var closure || args_use var args
+  | Mk (_, args) | Plain_object (_, args) | Fap (_, args) | Pap (_, args) ->
+    args_use var args
+  | Oproj (_, var')
+  | Uproj (_, var')
+  | Sproj (_, _, var')
+  | Box (_, var')
+  | Unbox var'
+  | Ctor_index (_, var') ->
+    Int.equal var var'
+
+(** Whether the code uses the value of the variable. *)
+let rec uses var (c : L.code) =
+  match c with
+  | Let (_, value, k) -> value_uses var value || uses var k
+  | Jp (_, _, handler, k) -> uses var handler || uses var k
+  | Jmp (_, args) -> args_use var args
+  | Cases (scrutinee, _, alts) ->
+    Int.equal var scrutinee
+    || List.exists
+         (fun (alt : L.alt) ->
+           match alt with Alt (_, k) | Default k -> uses var k)
+         alts
+  | Ret var' -> Int.equal var var'
+  | Unreach -> false
+  | Uset (block, _, value, k) | Sset (block, _, value, k) ->
+    Int.equal var block || Int.equal var value || uses var k
+
+(** Whether [name] is the declaration of the function [c_name] of the runtime.
+*)
+let is_runtime_function t name c_name =
+  match G.find_global t name with
+  | Some (Runtime { decl; field = _ }) -> (
+    match decl.body with
+    | Extern c_name' -> String.equal c_name c_name'
+    | Code _ | Once _ | Init _ | Import _ | Extern_unsupported _ -> false)
+  | Some
+      ( Function _ | Constant _ | Inlined_constant _ | Lazy_constant _
+      | Recomputed_constant _ | Imported _ | External _ | Missing_extern _
+      | Missing_declaration | Unsupported_global _ )
+  | None ->
+    false
+
+(** The variable whose address the value is, if the value is a call of
+    [ptrAddrUnsafe]. *)
+let address_operand t (value : L.value) =
+  match value with
+  | Fap (name, [_; arg]) when is_runtime_function t name "lean_ptr_addr" -> (
+    match arg with Var var -> Some var | Erased_arg -> None)
+  | Fap _ | Pap _ | Ap _ | Lit _ | Erased_value | Mk _ | Plain_object _
+  | Oproj _ | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ ->
+    None
+
+(** Whether the value is the comparison for equality of the two variables, which
+    are of type [USize], in either order. *)
+let is_comparison_of t (value : L.value) var var' =
+  match value with
+  | Fap (name, [x; y]) when is_runtime_function t name "lean_usize_dec_eq" -> (
+    match x, y with
+    | Var x, Var y ->
+      (Int.equal x var && Int.equal y var')
+      || (Int.equal x var' && Int.equal y var)
+    | Var _, Erased_arg | Erased_arg, (Var _ | Erased_arg) -> false)
+  | Fap _ | Pap _ | Ap _ | Lit _ | Erased_value | Mk _ | Plain_object _
+  | Oproj _ | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ ->
+    false
+
+(** Lean inlines [ptrEq a b] to two calls of [ptrAddrUnsafe] followed by a
+    comparison of the two addresses. If [value], which is bound to [binder], and
+    the code [k] that follows have that form, and the addresses are not used
+    again, this function returns the variables [a] and [b], the binder of the
+    result of the comparison and the code that follows the comparison.
+
+    Two values have the same address exactly when they are physically equal. The
+    address of an immediate is an odd number that determines the immediate. The
+    address of an object is an even number that no other object has (see
+    [lean_ptr_addr] in the runtime). The comparison is therefore translated to
+    physical equality. Unlike [ptrAddrUnsafe], physical equality does not record
+    a number for either object. *)
+let address_comparison t (binder : L.binder) (value : L.value) (k : L.code) =
+  match address_operand t value, k with
+  | Some a, Let (binder', value', Let (result, comparison, k)) -> (
+    match address_operand t value' with
+    | Some b
+      when is_comparison_of t comparison binder.var binder'.var
+           && (not (uses binder.var k))
+           && not (uses binder'.var k) ->
+      Some (a, b, result, k)
+    | Some _ | None -> None)
+  | ( (Some _ | None),
+      (Let _ | Jp _ | Jmp _ | Cases _ | Ret _ | Unreach | Uset _ | Sset _) ) ->
+    None
+
 (* Code *)
 
 let is_return_of (k : L.code) var =
@@ -179,8 +281,14 @@ and let_ t (env : E.t) (binder : L.binder) (value : L.value) (k : L.code) : RE.t
       let_block_with_scalars t env binder ctor args k
     | Some _ | None -> bind_value t env binder value ~body)
   | Fap _ | Pap _ | Ap _ | Lit _ | Erased_value | Plain_object _ | Oproj _
-  | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ ->
-    bind_value t env binder value ~tail:(is_return_of k binder.var) ~body
+  | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ -> (
+    match address_comparison t binder value k with
+    | Some (a, b, result, k) ->
+      B.bind_prim t env result.hint
+        (Binary (Phys_equal Eq, E.simple_of_var env a, E.simple_of_var env b))
+        ~body:(fun equal -> code t (E.add_var env result equal) k)
+    | None ->
+      bind_value t env binder value ~tail:(is_return_of k binder.var) ~body)
 
 (** Binds [binder] to the result of an application. *)
 and bind_application t env (binder : L.binder) (application : Calls.application)

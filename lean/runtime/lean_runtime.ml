@@ -2370,7 +2370,12 @@ let[@inline] lean_is_exclusive_obj (x : 'a) = lean_is_scalar x
    constructor without fields of a type that also has constructors with fields,
    Lean boxes the index among all the constructors of the type, and [n] is the
    index among those without fields. The address of an object is eight times
-   its number, as if it were aligned in memory. *)
+   its number, as if it were aligned in memory.
+
+   Two values therefore have the same address exactly when they are physically
+   equal. The translator relies on this property. It compiles a comparison of
+   two addresses that have no other use to physical equality, without a call to
+   this function (see [Lcnf_to_flambda]). *)
 let lean_ptr_addr (x : 'a) =
   let x = Sys.opaque_identity (Obj.repr x) in
   if Obj.is_int x
