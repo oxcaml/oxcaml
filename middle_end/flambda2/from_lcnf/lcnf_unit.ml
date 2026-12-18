@@ -68,6 +68,10 @@ type constant_body =
       (** A closed term made of literals and constructors. It contains nothing
           mutable, so the runtime has nothing to mark as shared. *)
   | Initialise of string  (** The result of running an [IO] action. *)
+  | Force
+      (** A constant that depends on itself through a function. It is computed
+          when first used, by one of the functions defined with it (see
+          {!Lcnf_globals.Lazy_constant}). *)
 
 type constant_definition =
   { decl : L.decl;
@@ -79,7 +83,9 @@ type constant_definition =
 type definition =
   | Functions of
       { recursive_group : string list option;
-        functions : function_definition list
+        functions : function_definition list;
+        forced : constant_definition list
+            (** The constants that depend on themselves through [functions]. *)
       }
   | Constant_definition of constant_definition
   | Cyclic_constants of
@@ -87,8 +93,9 @@ type definition =
         recursive_group : string list option;
         functions : function_definition list
       }
-      (** Constants whose values depend on themselves, and the functions through
-          which the dependency passes. *)
+      (** Constants whose values depend on themselves in a way that is not
+          supported, and the functions through which the dependency passes. This
+          is the case if one of the constants is computed by an initialiser. *)
   | No_definition
 
 let function_definition t (decl : L.decl) =
@@ -97,7 +104,7 @@ let function_definition t (decl : L.decl) =
     Some { decl; code_id; function_slot; closure_symbol; body; cell = None }
   | ( Lazy_constant
         { force_decl; index; code_id; function_slot; closure_symbol; decl = _ },
-      Once body ) ->
+      (Once body | Code body) ) ->
     Some
       { decl = force_decl;
         code_id;
@@ -132,6 +139,9 @@ let constant_definition t (decl : L.decl) =
     Some { decl; symbol; body = Compute_static body }
   | Constant { symbol; decl = _ }, Init action ->
     Some { decl; symbol; body = Initialise action }
+  | Lazy_constant _, Code _ ->
+    let symbol = Lcnf_names.constant_symbol (G.compilation_unit t) decl.name in
+    Some { decl; symbol; body = Force }
   | ( ( Function _ | Imported _ | Constant _ | Inlined_constant _
       | Lazy_constant _ | Recomputed_constant _ | Runtime _ | External _
       | Missing_extern _ | Missing_declaration | Unsupported_global _ ),
@@ -149,12 +159,20 @@ let definition t component =
       Some (List.map (fun (f : function_definition) -> f.decl.name) functions)
     else None
   in
-  match functions, List.filter_map (constant_definition t) decls with
+  let constants = List.filter_map (constant_definition t) decls in
+  let forced, others =
+    List.partition
+      (fun (constant : constant_definition) ->
+        match constant.body with
+        | Force -> true
+        | Compute _ | Compute_static _ | Initialise _ -> false)
+      constants
+  in
+  match functions, others with
   | [], [] -> No_definition
-  | _ :: _, [] -> Functions { recursive_group; functions }
+  | _ :: _, [] -> Functions { recursive_group; functions; forced }
   | [], [constant] when not recursive -> Constant_definition constant
-  | _, (_ :: _ as constants) ->
-    Cyclic_constants { constants; recursive_group; functions }
+  | _, _ :: _ -> Cyclic_constants { constants; recursive_group; functions }
 
 (* Functions *)
 
@@ -284,6 +302,11 @@ let define_constant t translators (env : E.t)
     compute constant_code ~share:(fun value ->
         mark_persistent t env decl.result value ~body:store)
   | Compute_static constant_code -> compute constant_code ~share:store
+  | Force ->
+    (* The constant is used here for the first time. The function that computes
+       it has already marked it as shared. *)
+    let binder = L.synthetic_param ~hint:decl.name decl.result in
+    compute (Let (binder, Fap (decl.name, []), Ret binder.var)) ~share:store
 
 (** Placeholders for constants that cannot be computed, so that their symbols
     are still defined. *)
@@ -298,6 +321,19 @@ let define_placeholders t (constants : constant_definition list) ~body =
   in
   B.create_static_let t patterns consts ~body
 
+(** Defines the given constants, in order. [body] receives the values of the
+    constants. *)
+let rec define_constants t translators env constants ~constant_values
+    ~(body : constant_values:Simple.t String_map.t -> RE.t) =
+  match constants with
+  | [] -> body ~constant_values
+  | (constant : constant_definition) :: constants ->
+    define_constant t translators env constant ~body:(fun value ->
+        let constant_values =
+          String_map.add constant.decl.name value constant_values
+        in
+        define_constants t translators env constants ~constant_values ~body)
+
 (** Defines everything in the given components, in order. [body] receives the
     values of the constants. *)
 let rec define_components t translators env components ~constant_values
@@ -309,15 +345,13 @@ let rec define_components t translators env components ~constant_values
       define_components t translators env components ~constant_values ~body
     in
     match definition t component with
-    | Functions { recursive_group; functions } ->
-      define_functions t translators ~recursive_group functions
-        ~body:(rest ~constant_values)
+    | Functions { recursive_group; functions; forced } ->
+      let body =
+        define_constants t translators env forced ~constant_values ~body:rest
+      in
+      define_functions t translators ~recursive_group functions ~body
     | Constant_definition constant ->
-      define_constant t translators env constant ~body:(fun value ->
-          let constant_values =
-            String_map.add constant.decl.name value constant_values
-          in
-          rest ~constant_values)
+      define_constants t translators env [constant] ~constant_values ~body:rest
     | Cyclic_constants { constants; recursive_group; functions } ->
       let names =
         List.map
@@ -349,6 +383,8 @@ let defined_symbols t (decls : L.decl list) =
       match G.global_of_decl t decl, decl.body with
       | Function { closure_symbol; _ }, (Code _ | Init _) -> Some closure_symbol
       | Constant { symbol; _ }, (Code _ | Init _) -> Some symbol
+      | Lazy_constant _, Code _ ->
+        Some (Lcnf_names.constant_symbol (G.compilation_unit t) decl.name)
       (* Closed terms are only referred to by the code of their unit. *)
       | ( ( Function _ | Imported _ | Constant _ | Inlined_constant _
           | Lazy_constant _ | Recomputed_constant _ | Runtime _ | External _
@@ -390,15 +426,15 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
             "The root %s takes or returns unboxed values, and there is no \
              declaration %s._boxed of its boxed version"
             (L.display_name decl.name) (L.display_name decl.name))
-    | Constant _ -> (
+    | Constant _ | Lazy_constant _ -> (
       match String_map.find_opt decl.name constant_values with
       | Some value -> value
       | None ->
         L.error "The root %s is a constant that this unit does not define"
           (L.display_name decl.name))
-    | Imported _ | Inlined_constant _ | Lazy_constant _ | Recomputed_constant _
-    | Runtime _ | External _ | Missing_extern _ | Missing_declaration
-    | Unsupported_global _ ->
+    | Imported _ | Inlined_constant _ | Recomputed_constant _ | Runtime _
+    | External _ | Missing_extern _ | Missing_declaration | Unsupported_global _
+      ->
       (* The exporter only marks as roots the declarations that have code or are
          computed by an initialiser. *)
       L.error

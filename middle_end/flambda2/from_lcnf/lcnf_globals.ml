@@ -282,6 +282,20 @@ let compute_decl (decl : L.decl) : L.decl =
 let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
     ~lazy_count (decl : L.decl) =
   let unit_of_name = Lcnf_names.unit_of_name in
+  let lazy_constant () =
+    let force_decl = force_decl decl in
+    let { code_id; function_slot; closure_symbol } =
+      function_identifiers compilation_unit force_decl
+    in
+    Lazy_constant
+      { decl;
+        index = lazy_count;
+        force_decl;
+        code_id;
+        function_slot;
+        closure_symbol
+      }
+  in
   match decl.params, decl.body with
   | [], Import unit ->
     Constant
@@ -293,6 +307,7 @@ let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
       { decl;
         closure_symbol = Lcnf_names.closure_symbol (unit_of_name unit) decl.name
       }
+  | [], Code _ when String_set.mem decl.name cyclic -> lazy_constant ()
   | [], (Code _ | Init _) ->
     Constant
       { decl; symbol = Lcnf_names.constant_symbol compilation_unit decl.name }
@@ -309,19 +324,7 @@ let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
     | Static when not (String_set.mem decl.name cyclic) ->
       Constant
         { decl; symbol = Lcnf_names.constant_symbol compilation_unit decl.name }
-    | Static | Computed ->
-      let force_decl = force_decl decl in
-      let { code_id; function_slot; closure_symbol } =
-        function_identifiers compilation_unit force_decl
-      in
-      Lazy_constant
-        { decl;
-          index = lazy_count;
-          force_decl;
-          code_id;
-          function_slot;
-          closure_symbol
-        })
+    | Static | Computed -> lazy_constant ())
   | _ :: _, (Init _ | Once _) ->
     Misc.fatal_errorf
       "Lcnf_globals: %s is a closed term or computed by an initialiser, and \
@@ -377,8 +380,9 @@ let make_globals compilation_unit ~constructors ~components (program : L.t) =
       (fun decls (decl : L.decl) -> String_map.add decl.name decl decls)
       String_map.empty program.decls
   in
-  (* A closed term containing a closure whose code depends on the term cannot be
-     defined before that code, so it is computed when first used instead. *)
+  (* A constant or a closed term whose value depends on itself through a
+     function cannot be defined before the code of that function. It is computed
+     when first used instead. *)
   let cyclic =
     components
     |> List.concat_map (fun (component : Lcnf_dependencies.component) ->

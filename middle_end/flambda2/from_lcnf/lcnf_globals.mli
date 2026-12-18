@@ -63,7 +63,11 @@ type global = private
       (** A closed term that is computed when first used. It is computed by the
           function described here, which takes no arguments and returns the
           value boxed. The value is then stored at [index] in the unit's array
-          of such constants. *)
+          of such constants.
+
+          A constant that depends on itself through a function is represented in
+          the same way. Its unit uses it when the unit is initialised, at the
+          point where Lean computes the constant. *)
   | Recomputed_constant of
       { decl : Lcnf.decl;
         compute_decl : Lcnf.decl;
