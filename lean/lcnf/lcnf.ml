@@ -408,12 +408,16 @@ let ty_is_void ty =
   | Usize | Float | Float32 ->
     false
 
-(** Whether the values of the two types have the same representation. *)
-let same_kind ty1 ty2 =
-  match ty1, ty2 with
+(** Whether a literal of type [literal] may be bound to a variable of type
+    [variable]. A scalar literal has the type of its variable. Any other literal
+    is an object, which a variable of any type of boxed values can contain. *)
+let literal_fits ~literal ~variable =
+  match literal, variable with
   | ( (Object | Tobject | Tagged | Erased | Void),
       (Object | Tobject | Tagged | Erased | Void) )
-  | (Uint8 | Uint16 | Uint32), (Uint8 | Uint16 | Uint32)
+  | Uint8, Uint8
+  | Uint16, Uint16
+  | Uint32, Uint32
   | Uint64, Uint64
   | Usize, Usize
   | Float, Float
@@ -663,6 +667,10 @@ let rec value st sexp =
     | "f32", [n] ->
       Lit (F32 (Int32.of_int (int_in ~what:"Float32 bits" ~max:0xffff_ffff n)))
     | "erased", [] -> Erased_value
+    | "ap", [f] ->
+      fail_at sexp
+        "Application of closure %d to no arguments; expected at least one"
+        (var f)
     | "ap", f :: args -> Ap (var f, List.map arg args)
     | "mk", c :: args ->
       let name = string ~what:"constructor" c in
@@ -791,7 +799,8 @@ let rec code st sexp =
       bind st var binder.var;
       let value = value st v in
       (match value with
-      | Lit lit when not (same_kind (lit_ty lit) binder.ty) ->
+      | Lit lit
+        when not (literal_fits ~literal:(lit_ty lit) ~variable:binder.ty) ->
         fail_at v "Literal of type %s bound to variable %d of type %s"
           (ty_name (lit_ty lit))
           binder.var (ty_name binder.ty)

@@ -228,9 +228,11 @@ val report_errors : file:string -> (unit -> 'a) -> 'a
     - a constructor with scalar fields has no more object fields than an OxCaml
       block can have values before its scalars;
     - each variable is bound once in a declaration;
+    - a scalar literal has the type of the variable that it is bound to;
     - the scalar fields set after an allocation match the layout of the
       constructor;
     - applications have the arities of the declarations that they apply;
+    - a closure is applied to at least one argument;
     - an initialiser takes one parameter;
     - a match has at most one alternative for each constructor of its type;
     - [init_order] names declarations of the file.

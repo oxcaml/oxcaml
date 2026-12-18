@@ -1397,6 +1397,10 @@ check_malformed_lcnf() {
     '(code (let 1 "i" "tobj" (nat "-42") (ret 1)))' || return 1
   malformed_lcnf_case "Literal of type obj bound to variable 1 of type UInt64" \
     '(code (let 1 "i" "UInt64" (nat "1") (ret 0)))' || return 1
+  malformed_lcnf_case "Literal of type UInt32 bound to variable 1 of type \
+UInt8" '(code (let 1 "i" "UInt8" (u32 70000) (ret 0)))' || return 1
+  malformed_lcnf_case "Application of closure 0 to no arguments" \
+    '(code (let 1 "r" "tobj" (ap 0) (ret 1)))' || return 1
   malformed_lcnf_case "Unknown escape in a string" \
     '(code (let 1 "s" "tobj" (str "a\q") (ret 1)))' || return 1
   malformed_lcnf_case "Variable 0 is bound twice in this declaration" \
