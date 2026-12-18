@@ -61,16 +61,6 @@ let[@inline] get t = t.value
 
 let[@inline] share value = { value }
 
-let[@inline] share_value (_ : Obj.t) = ()
-
-let local = share
-
-(** Called where Lean's runtime calls [lean_mark_persistent]: on the constants
-    of a module, on the result of an [initialize] declaration
-    ([Lean_io.oxcaml_mark_persistent]), and on the values passed to
-    [Runtime.markPersistent] and [Runtime.markMultiThreaded]. *)
-let[@inline] persist (value : 'a) : 'a = value
-
 (** The index of the first field of the environment of a closure. The fields
     before it contain code pointers and unboxed values, and must not be
     visited. *)

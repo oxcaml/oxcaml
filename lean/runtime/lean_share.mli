@@ -42,18 +42,6 @@ val get : t -> Obj.t
 (** The value, as one that may be passed to another domain. *)
 val share : Obj.t -> t
 
-(** Does nothing. Lean's runtime marks the objects reachable from a value
-    ([lean_mark_mt]) at the points where this function is called. *)
-val share_value : Obj.t -> unit
-
-(** As [share]. *)
-val local : Obj.t -> t
-
-(** Returns the value unchanged: [lean_mark_persistent]. Lean's runtime marks
-    the objects reachable from a value that every thread will be able to reach,
-    such as a constant of a module. *)
-val persist : 'a -> 'a
-
 (** The layout of blocks, for use by [Lean_copy] and [Lean_share_common]. *)
 
 (** The length of the scannable prefix of a constructor block. This is the

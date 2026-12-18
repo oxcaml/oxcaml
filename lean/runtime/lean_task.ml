@@ -146,10 +146,9 @@ and waiter =
 and registration = { mutable pending : cell option [@atomic] }
 
 and cell =
-  { mutable mark : Lean_mark.t; [@atomic] [@warning "-unused-field"]
-        (** The first field, where [Lean_share] expects the mark. Only the tasks
-            created by [pure] and [failed_here] are ever unshared. Nothing in
-            this module reads it. *)
+  { mark : Lean_mark.t; [@warning "-unused-field"]
+        (** The first field, where [Lean_copy] and [Lean_share_common] look for
+            the mark. Nothing in this module reads it. *)
     mutable state : state; [@atomic]
     mutable canceled : bool; [@atomic]
     priority : int
@@ -311,9 +310,7 @@ let[@inline] running s = s.workers - s.idle - s.blocked
 
 (** Whether the program has asked for tasks to run in parallel. Lean programs
     call [lean_init_task_manager] once their modules have been initialised.
-    Until then, in Lean as here, a task runs where it is created. This is what
-    makes it sound to share the constants of the modules as they are
-    initialised, since no other domain exists yet. *)
+    Until then, in Lean as here, a task runs where it is created. *)
 let started = Atomic.make false
 
 (** Whether the tasks of the pool run in fibers. *)
@@ -597,7 +594,7 @@ let new_cell stage ~priority =
 
 let pure (value : 'a) : 'a t =
   { mark = Lean_mark.task;
-    state = Done (Lean_share.local (Obj.repr value));
+    state = Done (Lean_share.share (Obj.repr value));
     canceled = false;
     priority = 0
   }
@@ -1372,7 +1369,6 @@ and perform_claimed (cell : cell) job =
 
 (** Makes [cell] finish in the same way as [next]. *)
 and forward (cell : cell) next =
-  Lean_share.share_value (Obj.repr next);
   match Atomic.Loc.get [%atomic.loc cell.state] with
   | Done _ | Failed _ -> ()
   | Pending { dependents; _ } as old ->
@@ -1677,11 +1673,6 @@ let get (cell : 'a t) : 'a =
     wait cell;
     Obj.obj (result cell)
 
-(** Makes [task], which Lean code supplied, safe to use from the pool. *)
-let shared (task : 'a t) : cell =
-  Lean_share.share_value (Obj.repr task);
-  task
-
 let spawn_job job ~priority : cell =
   let cell = new_cell (Waiting job) ~priority in
   start (Start cell);
@@ -1689,7 +1680,7 @@ let spawn_job job ~priority : cell =
 
 let failed_here exn : cell =
   { mark = Lean_mark.task;
-    state = Failed (Lean_share.local (Obj.repr exn));
+    state = Failed (Lean_share.share (Obj.repr exn));
     canceled = false;
     priority = 0
   }
@@ -1728,11 +1719,9 @@ let after (source : cell) job ~priority ~sync : cell =
 let[@inline] immediate source ~sync = (sync || serial ()) && finished source
 
 let map_job f source ~io ~priority ~sync =
-  let source = shared source in
   after source (Map { f = Lean_share.share f; source; io }) ~priority ~sync
 
 let bind_job f source ~io ~priority ~sync =
-  let source = shared source in
   after source (Bind { f = Lean_share.share f; source; io }) ~priority ~sync
 
 (** Applies [f] immediately, in the calling domain, to the value of [source],

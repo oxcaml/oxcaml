@@ -2088,9 +2088,9 @@ let lean_dbg_stack_trace (f : unit -> 'a) =
 
 (* The runtime and the platform *)
 
-let lean_runtime_mark_persistent (a : 'a) = Lean_share.persist a
+let lean_runtime_mark_persistent (a : 'a) = a
 
-let lean_runtime_mark_multi_threaded (a : 'a) = Lean_share.persist a
+let lean_runtime_mark_multi_threaded (a : 'a) = a
 
 let lean_runtime_forget (_ : 'a) = ()
 

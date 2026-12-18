@@ -64,9 +64,6 @@ type function_definition =
 
 type constant_body =
   | Compute of L.code
-  | Compute_static of L.code
-      (** A closed term made of literals and constructors. It contains nothing
-          mutable, so the runtime has nothing to mark as shared. *)
   | Initialise of string  (** The result of running an [IO] action. *)
   | Force
       (** A constant that depends on itself through a function. It is computed
@@ -136,7 +133,7 @@ let constant_definition t (decl : L.decl) =
   | Constant { symbol; decl = _ }, Code body ->
     Some { decl; symbol; body = Compute body }
   | Constant { symbol; decl = _ }, Once body ->
-    Some { decl; symbol; body = Compute_static body }
+    Some { decl; symbol; body = Compute body }
   | Constant { symbol; decl = _ }, Init action ->
     Some { decl; symbol; body = Initialise action }
   | Lazy_constant _, Code _ ->
@@ -165,7 +162,7 @@ let definition t component =
       (fun (constant : constant_definition) ->
         match constant.body with
         | Force -> true
-        | Compute _ | Compute_static _ | Initialise _ -> false)
+        | Compute _ | Initialise _ -> false)
       constants
   in
   match functions, others with
@@ -176,43 +173,25 @@ let definition t component =
 
 (* Functions *)
 
-(** Every domain can reach a constant. The runtime is therefore notified of each
-    constant that is an object once it has been computed, in the same way that
-    Lean's initialisers call [lean_mark_persistent]. [oxcaml_mark_persistent]
-    marks as shared the objects that the constant refers to, such as arrays and
-    references. The result of an [initialize] action is handled by
-    [oxcaml_run_init] instead. [body] receives the constant. *)
-let mark_persistent t env (ty : L.ty) value ~(body : Simple.t -> RE.t) =
-  match ty with
-  | Object | Tobject ->
-    Calls.bind_call t env "persistent"
-      (Calls.runtime_helper_call "oxcaml_mark_persistent" [value])
-      ~body
-  | Tagged | Erased | Void | Uint8 | Uint16 | Uint32 | Uint64 | Usize | Float
-  | Float32 ->
-    body value
-
 (** The end of the function that computes a closed term. The value is boxed and
-    marked as shared. It is then stored in the unit's array, unless another
-    domain has already stored a value there. The function returns the array
-    element, so that every use of the term yields the same object. The value is
-    marked before it is stored, since other domains can reach it from that
-    point. *)
+    stored in the unit's array, unless another domain has already stored a value
+    there. The function returns the array element, so that every use of the term
+    yields the same object. Lean's initialisers call [lean_mark_persistent] on
+    each constant, because every thread can reach it. No such call is emitted,
+    as the runtime needs no mark (see [Lean_share]). *)
 let keep_closed_term (t : G.t) ~index ~ty (env : E.t) value =
   let unit = G.compilation_unit t in
   let unset = Simple.symbol (Lcnf_names.unset_symbol unit) in
   B.bind_boxed t env ty value ~body:(fun boxed ->
-      mark_persistent t env ty boxed ~body:(fun shared ->
-          B.bind_prim t env "closed_terms"
-            (B.block_load t ~field:0
-               (Simple.symbol (Lcnf_names.cells_symbol unit)))
-            ~body:(fun cells ->
-              B.bind_prim t env "stored"
-                (B.cell_store_if_unset t ~index cells ~unset shared)
-                ~body:(fun (_ : Simple.t) ->
-                  B.bind_prim t env "kept" (B.cell_load t ~index cells)
-                    ~body:(fun kept ->
-                      B.apply_cont (E.return_continuation env) [kept])))))
+      B.bind_prim t env "closed_terms"
+        (B.block_load t ~field:0 (Simple.symbol (Lcnf_names.cells_symbol unit)))
+        ~body:(fun cells ->
+          B.bind_prim t env "stored"
+            (B.cell_store_if_unset t ~index cells ~unset boxed)
+            ~body:(fun (_ : Simple.t) ->
+              B.bind_prim t env "kept" (B.cell_load t ~index cells)
+                ~body:(fun kept ->
+                  B.apply_cont (E.return_continuation env) [kept]))))
 
 let static_code t translators ~recursive_group (f : function_definition) =
   let finish =
@@ -285,28 +264,24 @@ let define_constant t translators (env : E.t)
       [B.static_block [value]]
       ~body:(body value)
   in
-  let compute constant_code ~share =
+  let compute constant_code =
     let cont = Continuation.create ~name:"constant" () in
     let var, param =
       B.fresh_param decl.name (Lcnf_types.kind_of_ty decl.result)
     in
     B.let_cont cont [param]
-      ~handler:(B.bind_boxed t env decl.result (Simple.var var) ~body:share)
+      ~handler:(B.bind_boxed t env decl.result (Simple.var var) ~body:store)
       ~body:
         (L.in_declaration decl.name (fun () ->
              translators.code (E.with_return env cont decl.result) constant_code))
   in
   match constant_body with
   | Initialise action -> run_io_action t env action ~body:store
-  | Compute constant_code ->
-    compute constant_code ~share:(fun value ->
-        mark_persistent t env decl.result value ~body:store)
-  | Compute_static constant_code -> compute constant_code ~share:store
+  | Compute constant_code -> compute constant_code
   | Force ->
-    (* The constant is used here for the first time. The function that computes
-       it has already marked it as shared. *)
+    (* The constant is used here for the first time. *)
     let binder = L.synthetic_param ~hint:decl.name decl.result in
-    compute (Let (binder, Fap (decl.name, []), Ret binder.var)) ~share:store
+    compute (Let (binder, Fap (decl.name, []), Ret binder.var))
 
 (** Placeholders for constants that cannot be computed, so that their symbols
     are still defined. *)

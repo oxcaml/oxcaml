@@ -34,9 +34,7 @@
     but the code of a closure is not. A thunk or a task can be copied once it
     has a value, and its copy is a new thunk or task created from the copy of
     that value. References and the values that represent external objects, such
-    as channels and locks, are rejected. The copy of an object of the runtime is
-    never marked as shared (see [Lean_share]), since only the calling domain can
-    reach it.
+    as channels and locks, are rejected.
 
     Lean objects record their kind in their header. Here a promise is a record
     containing its task, which cannot be distinguished from a constructor with

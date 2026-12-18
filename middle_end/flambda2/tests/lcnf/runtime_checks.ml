@@ -1861,8 +1861,8 @@ let check_released () =
 (* OxCaml's [=], [compare] and [Hashtbl.hash] on an array depend only on its
    elements, so a client may apply them to a value that contains an array.
    In particular the results are the same for an array that a task has
-   received, or that has been marked as persistent, and for a new array with
-   the same elements. *)
+   received, or that has been passed to [Runtime.markPersistent], and for a new
+   array with the same elements. *)
 let compare_arrays_after_a_task () =
   Lean_task.init ();
   let same what (make : unit -> Obj.t) =

@@ -26,8 +26,8 @@
  ******************************************************************************)
 
 (** Lean's tasks, run by a pool of domains, and promises. The values passed to a
-    task (a closure, the task on which it depends, the value of a promise) are
-    first marked as shared: see [Lean_share]. *)
+    task (a closure, the task on which it depends, the value of a promise) may
+    be used by several domains at once: see [Lean_share]. *)
 
 (** A Lean [Task] whose value has type ['a]. *)
 type 'a t
