@@ -1372,10 +1372,14 @@ unsafe def main (args : List String) : IO UInt32 := do
       -- environment extensions of Lean is built from the imported entries
       -- as [importModules (loadExts := true)] builds it, but for running
       -- the [init] declarations; those that imported modules declare are
-      -- not registered, and the export reads none of them.
+      -- not registered, and the export reads none of them. Nor is the state
+      -- of the pass manager built: that would run the installers of compiler
+      -- passes ([@[cpass]]), code of the user's modules, whose passes are
+      -- then not applied.
       initSearchPath (← findSysroot)
       let mut env ← importModules (imports.push { module := `Lean }) {}
       for ext in ← persistentEnvExtensionsRef.get do
+        if ext.name == `Lean.Compiler.LCNF.passManagerExt then continue
         let old := ext.toEnvExtension.getState (asyncMode := .sync) env
         let state ← ext.addImportedFn old.importedEntries { env, opts := {} }
         env := ext.toEnvExtension.setState (asyncMode := .sync)
