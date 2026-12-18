@@ -29,6 +29,7 @@ open! Int_replace_polymorphic_compare
 
 [@@@ocaml.warning "+a-40-41-42"]
 
+module Ssa = Ssa.Selected
 open Ssa.Export
 open Ssa_reducer
 

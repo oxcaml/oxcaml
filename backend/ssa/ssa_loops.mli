@@ -8,7 +8,7 @@ open! Int_replace_polymorphic_compare [@@ocaml.warning "-66"]
     source. Natural loops with the same header are merged, so that any two loops
     are either nested or disjoint. *)
 
-open Ssa.Export
+open Ssa.Selected.Export
 
 module Loop : sig
   type t
@@ -23,7 +23,7 @@ type t
 
 (** A graph is reducible if every loop has a header: a block that dominates all
     of the loop's members. Returns [None] if the graph is irreducible. *)
-val compute : finished Ssa.graph -> t option
+val compute : finished Ssa.Selected.graph -> t option
 
 (** The innermost loop containing the block, if any. *)
 val innermost_loop : t -> finished Block.t -> Loop.t option

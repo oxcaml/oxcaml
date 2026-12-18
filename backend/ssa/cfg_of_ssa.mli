@@ -17,5 +17,5 @@
 
 val convert :
   future_funcnames:Misc.Stdlib.String.Set.t ->
-  Ssa.finished Ssa.graph ->
+  Ssa.Selected.finished Ssa.Selected.graph ->
   Cfg_with_layout.t
