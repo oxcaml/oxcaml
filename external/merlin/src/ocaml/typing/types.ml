@@ -531,7 +531,6 @@ and type_origin =
 
 and mixed_block_element =
   | Scannable of Jkind_types.Scannable_axes.t
-  | Float_boxed
   | Float64
   | Float32
   | Bits8
@@ -939,7 +938,7 @@ let compare_tag t1 t2 =
 let rec equal_mixed_block_element_up_to_scannable_axes e1 e2 =
   match e1, e2 with
   | Scannable _, Scannable _
-  | Float64, Float64 | Float32, Float32 | Float_boxed, Float_boxed
+  | Float64, Float64 | Float32, Float32
   | Word, Word | Untagged_immediate, Untagged_immediate
   | Bits8, Bits8 | Bits16, Bits16
   | Bits32, Bits32 | Bits64, Bits64
@@ -952,7 +951,7 @@ let rec equal_mixed_block_element_up_to_scannable_axes e1 e2 =
          equal_mixed_block_element_up_to_scannable_axes es1 es2
   | Addressable e1, Addressable e2
     -> equal_mixed_block_element_up_to_scannable_axes e1 e2
-  | ( Scannable _ | Float64 | Float32 | Float_boxed | Word | Untagged_immediate
+  | ( Scannable _ | Float64 | Float32 | Word | Untagged_immediate
     | Bits8 | Bits16 | Bits32 | Bits64 | Vec128 | Vec256 | Vec512 | Mask
     | Product _ | Void | Addressable _ ), _
     -> false
@@ -964,7 +963,6 @@ let rec compare_mixed_block_element e1 e2 =
     | Less -> -1
     | Equal -> 0
     | Not_le -> 1)
-  | Float_boxed, Float_boxed
   | Float64, Float64 | Float32, Float32
   | Word, Word | Untagged_immediate, Untagged_immediate
   | Bits8, Bits8 | Bits16, Bits16 | Bits32, Bits32 | Bits64, Bits64
@@ -977,8 +975,6 @@ let rec compare_mixed_block_element e1 e2 =
   | Addressable e1, Addressable e2 -> compare_mixed_block_element e1 e2
   | Scannable _, _ -> -1
   | _, Scannable _ -> 1
-  | Float_boxed, _ -> -1
-  | _, Float_boxed -> 1
   | Float64, _ -> -1
   | _, Float64 -> 1
   | Float32, _ -> -1
@@ -1217,7 +1213,6 @@ type arg_signature = {
 
 let rec mixed_block_element_to_string = function
   | Scannable _ -> "Scannable"
-  | Float_boxed -> "Float_boxed"
   | Float32 -> "Float32"
   | Float64 -> "Float64"
   | Bits8 -> "Bits8"
@@ -1240,7 +1235,6 @@ let rec mixed_block_element_to_string = function
 
 let rec mixed_block_element_to_lowercase_string = function
   | Scannable _ -> "scannable"
-  | Float_boxed -> "float"
   | Float32 -> "float32"
   | Float64 -> "float64"
   | Bits8 -> "bits8"
