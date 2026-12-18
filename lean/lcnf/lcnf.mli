@@ -103,10 +103,12 @@ type value =
           constructor object. *)
   | Oproj of int * var
   | Uproj of int * var
-  | Sproj of int * var
-      (** The scalar at the given byte offset of the scalar area. The
-          constructor of the projected block is known from a [Mk] or a [Cases].
-      *)
+  | Sproj of int * int * var
+      (** [Sproj (base, offset, block)] is the scalar at byte [offset] of the
+          scalar area of [block]. The constructor of [block] is known from a
+          [Mk] or a [Cases]. [base] is the number of fields of that constructor
+          that precede the scalar area: its object fields and its word-sized
+          scalars. *)
   | Fap of string * arg list  (** Full application of a declaration. *)
   | Pap of string * arg list  (** Partial application of a declaration. *)
   | Box of ty * var

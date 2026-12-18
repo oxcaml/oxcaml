@@ -1419,6 +1419,9 @@ UInt8" '(code (let 1 "i" "UInt8" (u32 70000) (ret 0)))' || return 1
   malformed_lcnf_case "sset of T.b with base 0; expected 1" \
     '(code (let 1 "v" "obj" (mk "T.b" 0) (sset 1 0 0 0 "UInt8" (ret 1))))' \
     || return 1
+  malformed_lcnf_case "sproj of T.b with base 77; expected 1" \
+    '(code (let 1 "v" "obj" (mk "T.b" 0)
+      (let 2 "s" "UInt8" (sproj 77 0 1) (ret 0))))' || return 1
   malformed_lcnf_case "Constructor W.mk of type W has scalar fields and 255 \
 object fields; at most 254 object fields are supported" "$ret" \
     '(inductive "W" (ctor "W.mk" 0 255 0 1 (scalars (0 "UInt8"))))' \

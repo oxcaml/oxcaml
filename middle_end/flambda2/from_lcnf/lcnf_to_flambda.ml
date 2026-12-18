@@ -285,7 +285,7 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
          (E.simple_of_var env block))
       ~body:define
   | Uproj (field, block) -> load_unboxed ~field block ~ty:Usize
-  | Sproj (offset, block) -> (
+  | Sproj (base, offset, block) -> (
     match E.known_ctor env block with
     | None ->
       unsupported t env
@@ -293,10 +293,17 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
          is not known"
         offset block
     | Some (ctor : Ctor.t) -> (
-      match Ctor.scalar_field (Lcnf_ctor.layout ctor) ~offset with
+      let layout = Lcnf_ctor.layout ctor in
+      if base <> layout.size + layout.usize
+      then
+        L.error "sproj of %s with base %d; expected %d"
+          (L.display_name layout.ctor_name)
+          base
+          (layout.size + layout.usize);
+      match Ctor.scalar_field layout ~offset with
       | None ->
         unsupported t env "constructor %s has no scalar at byte %d"
-          (Lcnf_ctor.layout ctor).ctor_name offset
+          layout.ctor_name offset
       | Some (field, ty) -> load_unboxed ~field block ~ty))
   | Box (ty, var) ->
     B.bind_boxed t env ty (E.simple_of_var env var) ~body:define

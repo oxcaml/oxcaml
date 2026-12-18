@@ -86,7 +86,7 @@ type value =
   | Plain_object of int * arg list
   | Oproj of int * var
   | Uproj of int * var
-  | Sproj of int * var
+  | Sproj of int * int * var
   | Fap of string * arg list
   | Pap of string * arg list
   | Box of ty * var
@@ -688,8 +688,7 @@ let rec value st sexp =
     | "oproj", [i; x] -> Oproj (int ~what:"field index" i, var x)
     | "uproj", [i; x] -> Uproj (int ~what:"field index" i, var x)
     | "sproj", [base; offset; x] ->
-      ignore (int ~what:"base" base : int);
-      Sproj (int ~what:"byte offset" offset, var x)
+      Sproj (int ~what:"base" base, int ~what:"byte offset" offset, var x)
     | "ctoridx", [type_sexp; x; call] -> (
       let type_name = string ~what:"type name" type_sexp in
       check_type st type_sexp type_name;
