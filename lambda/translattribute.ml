@@ -316,8 +316,8 @@ let lfunction'_with_attr ~attr
 let lfunction_with_attr ~attr funct =
   Lfunction (lfunction'_with_attr ~attr funct)
 
-let add_inline_attribute expr loc attributes =
-  let add_inline_attribute funct attr =
+let rec add_inline_attribute expr loc attributes =
+  let add_inline_attribute_to_function funct attr =
     match get_inline_attribute attributes with
       | Default_inline -> funct
       | (Always_inline | Available_inline | Never_inline | Unroll _)
@@ -335,9 +335,11 @@ let add_inline_attribute expr loc attributes =
   in
   match expr with
   | Lfunction({ attr = { stub = false } as attr } as funct) ->
-    Lfunction(add_inline_attribute funct attr)
+    Lfunction(add_inline_attribute_to_function funct attr)
   | Ltemplate({ attr = { stub = false } as attr } as funct) ->
-    Ltemplate(add_inline_attribute funct attr)
+    Ltemplate(add_inline_attribute_to_function funct attr)
+  | Lsealed (mty, body) ->
+    Lsealed (mty, add_inline_attribute body loc attributes)
   | _ -> expr
 
 let add_specialise_attribute expr loc attributes =

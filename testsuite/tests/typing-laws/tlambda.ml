@@ -105,3 +105,21 @@ val a : unit = ()
 val b : int = 42
 |}]
 ;;
+
+(* Modules that aren't explicitly sealed are treated as usual: *)
+module M = struct let i = 42 end
+[%%expect{|
+(apply (field_imm 1 (global Toploop!)) "M/351"
+  (let (i =[value<int>] 42) (makeblock 0 i)))
+module M : sig val i : int end
+|}]
+;;
+
+(* Modules that are explicitly sealed are wrapped in [Lsealed]: *)
+module M : sig val i : int end = struct let i = 42 end
+[%%expect{|
+(apply (field_imm 1 (global Toploop!)) "M/354"
+  (sealed sig val i : int end (let (i =[value<int>] 42) (makeblock 0 i))))
+module M : sig val i : int end
+|}]
+;;

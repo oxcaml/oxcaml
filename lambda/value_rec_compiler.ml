@@ -268,9 +268,7 @@ let compute_static_size lam =
     | Levent (e, _) ->
       compute_expression_size env e
     | Lifused _ -> Constant
-    | Lregion (e, _) ->
-      compute_expression_size env e
-    | Lsafe (_, e) ->
+    | Lregion (e, _) | Lsafe (_, e) | Lsealed (_, e) ->
       compute_expression_size env e
     | Lexclave _ ->
       (* Lexclave should only occur in tail position of a function.
@@ -885,7 +883,8 @@ let rec split_static_function lfun block_var local_idents lam :
     (* The new expression returns the closure block instead of the function *)
     ignore layout_fun;
     Lregion (lam, layout_block)
-  | Lsafe _ as l ->
+  | Lsafe _ | Lsealed _ as l ->
+    (* CR-soon wsturgeon: relax this restriction *)
     let loc =
       Lambda.try_to_find_location l
       |> Debuginfo.Scoped_location.to_location

@@ -89,7 +89,7 @@ module Leading_tokens = struct
       | Lapply _ | Lswitch _ | Lstringswitch _ | Lstaticraise _ | Lifthenelse _
       | Lsequence _ | Lwhile _ | Lsend _ | Levent _ | Lregion _ | Lexclave _
       | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _
-      | Lsafe _ ->
+      | Lsafe _ | Lsealed _ ->
         ());
       L.iter_head_constructor term lam
     in
