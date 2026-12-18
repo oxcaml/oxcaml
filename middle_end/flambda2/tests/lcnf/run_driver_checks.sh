@@ -1018,9 +1018,11 @@ END
 # Starting a child flushes standard output first, so that the output of the
 # child comes after it. As in Lean, a flush that fails does not stop the
 # child: with standard output on /dev/full, the Sys_error of the flush ended
-# the program with status 2.
+# the program with status 2, and on a full pipe that does not block, its
+# Sys_blocked_io. (The program ends with forceExit, which does not flush:
+# what happens to what is left at the end is another matter.)
 check_spawn_after_failed_flush() {
-  local log ending
+  local log ending where
   cat > Fullstdout.lean <<END
 def main : IO Unit := do
   IO.print "queued"
@@ -1028,20 +1030,35 @@ def main : IO Unit := do
     let child ← IO.Process.spawn { cmd := "true" }
     IO.eprintln s!"child: {← child.wait}"
   catch e => IO.eprintln s!"error: {e}"
+  IO.Process.forceExit 0
 END
   compile -c Fullstdout.lean || return 1
   compile $libs Fullstdout.cmx -o full_stdout.exe || return 1
-  test -w /dev/full || return 0
-  new_log full_stdout.out
-  run_limited "$timeout" "$log.ending" \
-    sh -c 'exec ./full_stdout.exe > /dev/full' > "$log" 2>&1 || return 1
-  ending=$(cat "$log.ending") || return 1
-  if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != "child: 0" ]; then
-    echo "  $check: full_stdout.exe with standard output on /dev/full" \
-      "$(describe_ending "$timeout" "$ending"), standard error" \
-      "\"$(escaped < "$log")\"; expected exit 0 and child: 0; see $PWD/$log"
-    return 1
-  fi
+  for where in device pipe; do
+    new_log "full_stdout_$where.out"
+    case $where in
+      device)
+        test -w /dev/full || continue
+        run_limited "$timeout" "$log.ending" \
+          sh -c 'exec ./full_stdout.exe > /dev/full' > "$log" 2>&1 \
+          || return 1 ;;
+      pipe)
+        run_limited "$timeout" "$log.ending" perl -MFcntl=F_SETFL,O_NONBLOCK \
+          -e 'pipe(STDIN, STDOUT) or die $!;
+            fcntl(STDOUT, F_SETFL, O_NONBLOCK) or die $!;
+            while (syswrite(STDOUT, "x" x 4096)) {}
+            die $! unless $!{EAGAIN}; exec @ARGV' ./full_stdout.exe \
+          2> "$log" || return 1 ;;
+    esac
+    ending=$(cat "$log.ending") || return 1
+    if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != "child: 0" ]; then
+      echo "  $check: full_stdout.exe with standard output on a full $where" \
+        "$(describe_ending "$timeout" "$ending"), standard error" \
+        "\"$(escaped < "$log")\"; expected exit 0 and child: 0; see" \
+        "$PWD/$log"
+      return 1
+    fi
+  done
 }
 
 # Reading a standard input that does not block, with nothing to read yet,

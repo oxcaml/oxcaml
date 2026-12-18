@@ -1557,9 +1557,11 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
       else Some (child_environment ~from_parent:inherit_env env)
     in
     (* So that what was written before comes before what the child writes.
-       Lean does not fail when this does not work, and nor does this. *)
+       Lean does not fail when this does not work (on a full device, or a
+       full pipe that does not block), and nor does this. *)
     List.iter
-      (fun channel -> try Out_channel.flush channel with Sys_error _ -> ())
+      (fun channel ->
+        try Out_channel.flush channel with Sys_error _ | Sys_blocked_io -> ())
       [Out_channel.stdout; Out_channel.stderr];
     let fd i mode =
       match mode, child_end i with
