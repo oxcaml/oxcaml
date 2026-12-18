@@ -1600,7 +1600,9 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
    Lean also resolves a promise to [none] as soon as it is dropped, which may
    let tasks go on, or run callbacks where it is dropped, even if no task was
    ever started. Here a collection finds the promises that have been dropped,
-   so the end of the program goes by this rule. Work in progress is a task
+   so the end of the program goes by this rule. First it collects, resolves
+   what that found, and only then runs here what is queued, which may block
+   this domain, as a task that reads its input does. Work in progress is a task
    that is queued, a worker that runs a task, a task with a domain of its own
    that runs, a domain that sleeps inside a task and has been told to go on,
    and a domain that resolves dropped promises ([draining]), which includes
@@ -1610,7 +1612,9 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
    promise has been dropped. Once there is none, it collects, resolves what
    that found, and waits again for whatever that let go on. The program ends
    when no dropped promise has been resolved, by any domain, since the count
-   was read before the first of those waits.
+   was read before the first of those waits. None of this is done when the
+   program does not wait for its tasks, or when another domain is ending the
+   process ([Lean_nat.wait_for_tasks_at_exit]).
 
    The promises that have been dropped are only resolved, and so the callbacks
    on them only run, in a domain that waits for a task ([wait_for],
@@ -1641,6 +1645,10 @@ let finalize () =
       Atomic.set main_asleep true;
       Atomic.incr quiet_epoch;
       wake_waiters ());
+    (* What is queued may block this domain, which would then never collect:
+       the dropped promises are found and resolved first. *)
+    collect ();
+    drain_dropped ();
     run_queued ();
     Atomic.set promise_wait first_wait;
     let quiet_now () =

@@ -1930,6 +1930,60 @@ check_lookalike_units() {
   (cd lookalike && runs packed 0 '42\n')
 }
 
+# At the end of the program, the dropped promises are found before what is
+# queued is run on the main domain, where it may block: here a second reader
+# of standard input, while the program that writes waits for the callback of
+# a dropped promise to say that it is ready. That used to wait forever.
+check_queued_reader_at_the_end() {
+  local log ending
+  cat > Queueread.lean <<END
+@[noinline] def announceOnDrop : IO Unit := do
+  let p ← IO.Promise.new (α := Unit)
+  IO.chainTask p.result? (sync := true) fun _ => do
+    IO.println "ready"
+    (← IO.getStdout).flush
+
+@[noinline] def receive (ready : IO.Promise Unit) : IO Unit := do
+  ready.resolve ()
+  let line ← (← IO.getStdin).getLine
+  IO.println s!"received {line.trimAscii}"
+  (← IO.getStdout).flush
+
+def main : IO Unit := do
+  let ready ← IO.Promise.new (α := Unit)
+  let _ ← IO.asTask (receive ready)
+  discard <| IO.wait ready.result?
+  let _ ← IO.asTask (receive ready)
+  announceOnDrop
+END
+  compile -c Queueread.lean || return 1
+  compile $libs Queueread.cmx -o queue_read.exe || return 1
+  new_log queue_read.out
+  rm -f queue_read.in queue_read.lines || return 1
+  mkfifo queue_read.in || return 1
+  LEAN_NUM_THREADS=1 run_limited "$timeout" "$log.ending" sh -c '
+    ./queue_read.exe < queue_read.in > queue_read.lines &
+    exec 3> queue_read.in
+    i=0
+    while ! grep -q ready queue_read.lines && [ $i -lt 200 ]; do
+      sleep 0.05; i=$((i + 1))
+    done
+    grep -q ready queue_read.lines || echo "not ready before its input"
+    printf "one\ntwo\n" >&3
+    exec 3>&-
+    wait $!' > "$log" 2>&1 || return 1
+  ending=$(cat "$log.ending") || return 1
+  sort queue_read.lines >> "$log" || return 1
+  if [ "$ending" != "exit 0" ] \
+       || [ "$(cat "$log")" != "$(printf 'ready\nreceived one\nreceived two')" ]
+  then
+    echo "  $check: queue_read.exe $(describe_ending "$timeout" "$ending")," \
+      "output \"$(escaped < "$log")\"; expected exit 0 and ready, then each" \
+      "line received; see $PWD/$log"
+    return 1
+  fi
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
     imported_initialisers scalar_type_names array_element_types \
@@ -1945,7 +1999,8 @@ for check in stale_interface several_inputs archive_order \
     lookalike_interface missing_record library_duplicates \
     undeclared_companions search_scope outputs_outside_library \
     unit_versions failed_elaboration lost_ctoridx_type \
-    handles_sent_through_promises quick_start lookalike_units; do
+    handles_sent_through_promises quick_start lookalike_units \
+    queued_reader_at_the_end; do
   if "check_$check"; then
     echo "PASS $check"
   else
