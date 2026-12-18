@@ -259,13 +259,14 @@ ocamlopt -lean-deps [-lean-root R] Foo.lean Bar.lean ...
 This writes nothing. It prints one line for each file, as
 `ocamldep -modules` does: the file, a colon, and the Lean modules that the
 file imports directly, in order, each once (`Init` among them unless the
-file starts with `prelude`). For a file that starts with `module`, the
-modules are preceded by the word `module`, a keyword of Lean and so not the
-name of a module: that file is compiled with `-lean-module`. For instance:
+file starts with `prelude`), written as Lean reads them (a part of a name
+that is not an identifier is quoted, as in `«-lean-module»`). For a file
+that starts with `module`, the modules are preceded by `-lean-module`, the
+option that the file is compiled with. For instance:
 
 ```
 Foo.lean: Init Bar
-Bar.lean: module Init Std.Data.HashMap
+Bar.lean: -lean-module Init Std.Data.HashMap
 ```
 
 It reads the files and parses only their headers, with Lean's own parser,
@@ -308,8 +309,8 @@ compiled into one output directory: Lean looks for the modules of a root
 in the first directory that has a directory of that name.
 
 A module that imports `Foo` lists Foo's eight files among its `deps`. If
-`Foo.lean` starts with `module` (the line of `-lean-deps` for it starts
-with `module`), its rule also has the targets
+`Foo.lean` starts with `module` (the line of `-lean-deps` for it has
+`-lean-module` after the colon), its rule also has the targets
 `Foo.olean.server`, `Foo.olean.private`, `Foo.ir` and `Foo.ir.sig`, and
 passes `-lean-module`. When the last unit linked is a Lean module with a
 `main` (`Foo.cmx` alone, say), the link also depends on its `.cmi`.

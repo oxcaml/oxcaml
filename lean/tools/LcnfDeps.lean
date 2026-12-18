@@ -29,31 +29,45 @@
 The modules that Lean files import directly, as Lean's own parser of headers
 finds them, printed for each file on one line in the form of
 [ocamldep -modules]: the file, a colon, then the modules in the order of the
-header, each once, preceded by the word module for a file under Lean's module
-system. The imports need not be compiled. A file whose header does not parse
+header, each once, preceded by -lean-module for a file under Lean's module
+system (the option it is compiled with). The imports need not be
+compiled. A file whose header does not parse
 is an error, and then nothing is printed.
 
 Usage: lean --run LcnfDeps.lean FILE...
 -/
-import Lean.Elab.ParseImportsFast
+import Lean.Elab.Import
 open Lean
 
 def main (files : List String) : IO UInt32 := do
   let mut lines := #[]
   for file in files do
-    let header ←
-      try parseImports' (← IO.FS.readFile file) file
-      catch e =>
+    -- The parser that Lean uses when it elaborates a file (its fast
+    -- parser of imports takes the start of [import allowed] for [all]).
+    let parsed ←
+      try
+        let inputCtx := Parser.mkInputContext (← IO.FS.readFile file) file
+        let (header, _, messages) ← Parser.parseHeader inputCtx
+        if messages.hasErrors then
+          let texts ← messages.toList.mapM (·.toString)
+          throw (IO.userError (String.join texts).trimAscii.toString)
+        pure (Except.ok header)
+      catch e => pure (Except.error e)
+    let header ← match parsed with
+      | .ok header => pure header
+      | .error e =>
         IO.eprintln s!"The header of the Lean file {file}, which says what it \
           imports, cannot be read: {e}"
         return 1
     let mut modules : Array Name := #[]
-    for i in header.imports do
+    for i in Elab.headerToImports header do
       unless modules.contains i.module do modules := modules.push i.module
-    -- The keyword [module], which cannot be the name of a module, marks a
-    -- file under Lean's module system.
-    let words := (if header.isModule then ["module"] else [])
-      ++ modules.toList.map toString
+    -- [-lean-module] marks a file under Lean's module system: a module
+    -- named so would be printed [«-lean-module»], since names are printed
+    -- as Lean reads them, with the parts that are not identifiers quoted.
+    let words :=
+      (if Elab.HeaderSyntax.isModule header then ["-lean-module"] else [])
+        ++ modules.toList.map toString
     lines := lines.push (String.join (s!"{file}:" :: words.map (s!" {·}")))
   for line in lines do IO.println line
   return 0
