@@ -1764,12 +1764,14 @@ implemented in the OxCaml Lean runtime; it was compiled with \
 # a module of Lean's libraries the call compiles, and nothing is printed. A
 # program that imports the module links, and fails only if it runs the
 # call. The library module of the check is one that the user did not
-# compile: Lean finds it in the Lean directory.
+# compile: Lean finds it in the Lean directory. The argument of the call in
+# the module of the user is not a constant, as in check_stubbed_extern.
 check_missing_primitive() {
   local log
   cat > Missingprimitive.lean <<END
 @[extern "lean_no_such_function"] opaque noSuchFunction : Nat → Nat
-def main : IO Unit := IO.println (noSuchFunction 3)
+def main (args : List String) : IO Unit :=
+  IO.println (noSuchFunction args.length)
 END
   fails_with "in main (Missingprimitive.lean:2): noSuchFunction is the \
 primitive lean_no_such_function, which the OxCaml Lean runtime does not \
