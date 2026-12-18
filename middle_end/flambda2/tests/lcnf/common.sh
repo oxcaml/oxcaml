@@ -35,7 +35,8 @@
 # "timeout", or "not run: REASON" when it could not be started. (The exit
 # status of the shell cannot tell a program that exits with 142 from one
 # that an alarm stopped, nor one that exits with 127 from one that was not
-# found.) Fails only if it cannot report.
+# found.) A time-out kills every process of the process group of COMMAND,
+# which is made for it. Fails only if it cannot report.
 run_limited() {
   perl -e '
     use strict;
@@ -46,19 +47,27 @@ run_limited() {
     # Closed when the command starts, since Perl makes pipes close on exec;
     # written to if it cannot start.
     pipe(my $error_in, my $error_out) or die "pipe: $!";
+    # The command runs in a process group of its own, which a time-out kills
+    # whole: what the command started, such as the members of a pipeline,
+    # does not outlive it.
     my $pid = fork();
     defined $pid or die "fork: $!";
     if ($pid == 0) {
       close $error_in;
+      POSIX::setpgid(0, 0);
       exec { $ARGV[0] } @ARGV;
       print $error_out "$!";
       close $error_out;
       POSIX::_exit(127);
     }
     close $error_out;
+    POSIX::setpgid($pid, $pid);
     my $error = do { local $/; <$error_in> };
     my $timed_out = 0;
-    local $SIG{ALRM} = sub { $timed_out = 1; kill "KILL", $pid; };
+    local $SIG{ALRM} = sub {
+      $timed_out = 1;
+      kill "KILL", -$pid or kill "KILL", $pid;
+    };
     alarm $timeout;
     waitpid($pid, 0) == $pid or die "waitpid: $!";
     my $status = $?;
