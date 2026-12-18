@@ -3494,9 +3494,7 @@ let complete_pats_constrs = function
         cstr_pat.pat_desc in
       let pat_of_constr cstr =
         let open Patterns.Head in
-        let fake_repr : Types.constructor_representation =
-          Constructor_mixed [| Types.Bits64 |]
-        in
+        let fake_repr = Types.dummy_constructor_representation in
         let sorts =
           List.map
             (fun _ ->

@@ -1114,6 +1114,16 @@ let mixed_block_element_of_base (base : Jkind_types.Sort.base) scannable_axes
   | Word -> Word
   | Void -> Void
 
+let rec is_addressable_element = function
+  | Scannable _ | Bits64 | Word | Vec128 | Vec256 | Vec512 | Mask -> true
+  | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Untagged_immediate | Void ->
+    false
+  | Product elts -> Array.for_all is_addressable_element elts
+  | Addressable _ -> true
+
+let addressable_element elt =
+  if is_addressable_element elt then elt else Addressable elt
+
 (* The scannable axes in the resulting [mixed_block_element] are always [max] *)
 let rec mixed_block_element_of_const_sort (sort : Jkind_types.Sort.Const.t) =
   match sort with
@@ -1125,7 +1135,8 @@ let rec mixed_block_element_of_const_sort (sort : Jkind_types.Sort.Const.t) =
     mixed_block_element_of_base base Jkind_types.Scannable_axes.max
   | Product sorts ->
     Product (Array.map mixed_block_element_of_const_sort (Array.of_list sorts))
-  | Addressable sort -> Addressable (mixed_block_element_of_const_sort sort)
+  | Addressable sort ->
+    addressable_element (mixed_block_element_of_const_sort sort)
   | Univar _ -> Misc.fatal_error "mixed_block_element_of_const_sort: Univar"
   | Genvar _ -> Misc.fatal_error "mixed_block_element_of_const_sort: Genvar"
 
@@ -1140,8 +1151,7 @@ let rec mixed_block_element_of_const_layout
       (List.map mixed_block_element_of_const_layout layouts)
     |> Option.map (fun elts -> Product (Array.of_list elts))
   | Addressable layout ->
-    Option.map
-      (fun elt -> Addressable elt)
+    Option.map addressable_element
       (mixed_block_element_of_const_layout layout)
   | Univar _ -> Misc.fatal_error "mixed_block_element_of_const_layout: Univar"
 
@@ -1151,6 +1161,8 @@ let rec is_scannable_element = function
   | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Vec128 | Vec256
   | Vec512 | Mask | Word | Untagged_immediate | Void | Product _ ->
     false
+
+let dummy_constructor_representation = Constructor_mixed [| Float32 |]
 
 let field_kind_operator ld : Jkind_types.Kind_operator.t =
   match ld.ld_inherit with

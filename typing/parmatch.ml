@@ -1018,7 +1018,7 @@ end
    accidentally correct) *)
 
 let fake_cstr_repr : constructor_representation =
-  Constructor_mixed [| Float32 |]
+  Types.dummy_constructor_representation
 
 let fake_record_repr : record_representation =
   Record_dummy { represent_as_float_array = false }

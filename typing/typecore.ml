@@ -12128,11 +12128,7 @@ and type_construct ~overwrite ~sexp env (expected_mode : expected_mode) lid sarg
           let (ty_args, ty_res, _) =
             instance_constructor Keep_existentials_flexible constr
           in
-          let dummy_repres =
-            (* This shouldn't be used anywhere, so make it highly unlikely to be
-               accidentally correct *)
-            Types.Constructor_mixed [| Float32 |]
-          in
+          let dummy_repres = Types.dummy_constructor_representation in
           let texp =
             re {
             exp_desc = Texp_construct(lid, constr, dummy_repres, [], None);
