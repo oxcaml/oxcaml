@@ -1,0 +1,7 @@
+depend_uses_keywords.ml: List String
+File "depend_uses_keywords.ml", line 1, characters 11-12:
+1 | let local_ = String.length "x"
+               ^
+Error: Syntax error
+depend_uses_keywords.ml:
+depend_uses_keywords.ml: List String

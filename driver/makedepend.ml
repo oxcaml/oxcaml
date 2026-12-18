@@ -735,10 +735,7 @@ let run_main argv =
       "-no-syntax-quotations", Arg.Clear Clflags.syntax_quotations,
         " Do not lex quotation syntax in files that do not use the #syntax \
          quotations directive (see ocamlc)";
-      "-upstream-source",
-        Arg.Unit (fun () ->
-          Clflags.upstream_source := true;
-          Clflags.syntax_quotations := false),
+      "-upstream-source", Arg.Unit Compenv.set_upstream_source,
         " Parse files as upstream OCaml source (see ocamlc)";
       "-legacy-mode-syntax", Arg.Set Clflags.legacy_mode_syntax,
         " Accept the legacy local_ and global_ mode syntax (see ocamlc)";

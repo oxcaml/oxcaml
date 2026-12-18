@@ -516,7 +516,9 @@ let mk_upstream_source f =
   \    -no-syntax-quotations and -extension-universe no_extensions. Values\n\
   \    whose types have modes are used through their eta-expansions, and\n\
   \    a type defined equal to an existing type may restrict the kinds of\n\
-  \    its parameters"
+  \    its parameters. The keywords that only OxCaml has are identifiers.\n\
+  \    Turns off the alerts unsafe_multidomain, do_not_spawn_domains and\n\
+  \    unsafe_effects"
 
 let mk_no_auto_include_otherlibs f =
   "-no-auto-include-otherlibs", Arg.Unit f,

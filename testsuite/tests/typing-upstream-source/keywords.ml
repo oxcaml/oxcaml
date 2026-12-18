@@ -32,3 +32,10 @@ val law_ : int = 7
 val overwrite_ : int = 8
 val repr_ : int = 9
 |}]
+
+type t = C of { global_ : int; mutable local_ : int }
+let \#stack_ = C { global_ = 1; local_ = 2 }
+[%%expect{|
+type t = C of { global_ : int; mutable local_ : int; }
+val stack_ : t = C {global_ = 1; local_ = 2}
+|}]

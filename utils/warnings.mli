@@ -213,6 +213,9 @@ type reporting_information =
 val report : t -> [ `Active of reporting_information | `Inactive ]
 val report_alert : alert -> [ `Active of reporting_information | `Inactive ]
 
+val alert_is_active : alert -> bool
+(** Whether [report_alert] would report the alert, with no side effect. *)
+
 exception Errors
 
 val check_fatal : unit -> unit

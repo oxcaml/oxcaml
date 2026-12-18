@@ -46,7 +46,8 @@ exception Error of error * Location.t
 
 type keyword_origin =
   | Upstream of (int * int) option
-      (* the version of OCaml that introduced the keyword, if known *)
+      (* the version of OCaml that introduced the keyword; [None]: always a
+         keyword *)
   | Oxcaml
       (* not a keyword of upstream OCaml *)
 
@@ -157,6 +158,9 @@ let populate_keywords (version,keywords) =
   List.iter add_keyword all_keywords;
   List.iter (fun name ->
     match List.find (fun (n,_,_) -> n = name) all_keywords with
+    | (_, _, Oxcaml) when !Clflags.upstream_source ->
+        (* as upstream does for a name that it does not know *)
+        Hashtbl.replace tbl name None
     | (_,tok,_) -> Hashtbl.replace tbl name (Some tok)
     | exception Not_found -> Hashtbl.replace tbl name None
     ) keywords

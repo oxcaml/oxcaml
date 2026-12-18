@@ -16,17 +16,17 @@ val spawn : unit -> unit Domain.t = <fun>
 val perform : 'a Effect.t -> 'a = <fun>
 |}]
 
-(* Other alerts are not. *)
+(* Other alerts stay on. *)
 
-let pause = Gc.eventlog_pause
+let kprintf = Printf.kprintf
 [%%expect{|
-Line 1, characters 12-29:
-1 | let pause = Gc.eventlog_pause
-                ^^^^^^^^^^^^^^^^^
-Alert deprecated: Stdlib.Gc.eventlog_pause
-Use Runtime_events.pause instead.
+Line 1, characters 14-28:
+1 | let kprintf = Printf.kprintf
+                  ^^^^^^^^^^^^^^
+Alert deprecated: Stdlib.Printf.kprintf
+Use Printf.ksprintf instead.
 
-val pause : unit -> unit = <fun>
+val kprintf : (string -> 'a) -> ('b, unit, string, 'a) format4 -> 'b = <fun>
 |}]
 
 (* An alert can be turned on again. *)
