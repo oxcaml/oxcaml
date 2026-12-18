@@ -208,12 +208,54 @@ let adopt_minor_heap () =
   if words > params.minor_heap_size
   then Gc.set { params with minor_heap_size = words }
 
+(** The value of [LEAN_NUM_THREADS], which Lean reads with C's [atoi] and
+    converts to an unsigned 32-bit number. White space and a sign may precede
+    the digits. The digits end at the first other character, and the number is 0
+    if there are none. A number outside the range of C's [long] is replaced by
+    the nearest number in that range. A negative number is therefore usually
+    read as a very large number of workers. *)
+let workers_of_string string =
+  let length = String.length string in
+  let rec skip i =
+    if
+      i < length
+      && (Char.equal string.[i] ' '
+         || (string.[i] >= '\t' && string.[i] <= '\r'))
+    then skip (i + 1)
+    else i
+  in
+  let start = skip 0 in
+  let negative = start < length && Char.equal string.[start] '-' in
+  let signed = negative || (start < length && Char.equal string.[start] '+') in
+  (* [n] is the negation of the number read so far, since the range of [long]
+     extends further below zero than above it. *)
+  let rec digits i n =
+    if i < length && string.[i] >= '0' && string.[i] <= '9'
+    then
+      let digit = Int64.of_int (Char.code string.[i] - Char.code '0') in
+      let fits =
+        Int64.compare n (Int64.div (Int64.add Int64.min_int digit) 10L) >= 0
+      in
+      digits (i + 1)
+        (if fits then Int64.sub (Int64.mul n 10L) digit else Int64.min_int)
+    else n
+  in
+  let n = digits (if signed then start + 1 else start) 0L in
+  let n =
+    if negative
+    then n
+    else if Int64.equal n Int64.min_int
+    then Int64.max_int
+    else Int64.neg n
+  in
+  Int64.to_int (Int64.logand n 0xFFFF_FFFFL)
+
 (** The number of workers that may run tasks at once. This is [LEAN_NUM_THREADS]
     if it is set, and otherwise one fewer than the number of processors, which
     leaves one for the main domain. *)
 let max_workers =
-  match Option.bind (Sys.getenv_opt "LEAN_NUM_THREADS") int_of_string_opt with
-  | Some n -> max 0 n
+  match Sys.getenv_opt "LEAN_NUM_THREADS" with
+  | Some string -> workers_of_string string
   | None ->
     max 1 ((Domain.recommended_domain_count [@alert "-use_multicore"]) () - 1)
 

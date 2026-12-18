@@ -2198,6 +2198,42 @@ let check_failing_spawn_hook () =
       (describe_status status) text wanted
   | None, _ -> fail "tasks after a failing spawn hook: the program does not end"
 
+(* [LEAN_NUM_THREADS] is read as Lean reads it, with C's [atoi] and a conversion
+   to an unsigned 32-bit number. The child, run with the argument [threads],
+   starts the task manager and creates a task. It exits with status 10 if the
+   task ran where it was created, as it does when there is no pool, and with
+   status 11 otherwise. *)
+let report_pool () =
+  Lean_task.init ();
+  let task = Lean_task.spawn (fun () -> Unix.sleepf 0.05) ~priority:0 in
+  exit (if Lean_task.finished task then 10 else 11)
+
+let check_num_threads () =
+  List.iter
+    (fun (value, pool) ->
+      let wanted = if pool then 11 else 10 in
+      match
+        run_again_for_a_while ~env:["LEAN_NUM_THREADS=" ^ value] ["threads"]
+      with
+      | Some (WEXITED status), _ when status = wanted -> ()
+      | Some status, text ->
+        fail "LEAN_NUM_THREADS=%S: the program %s (%S), not with status %d"
+          value (describe_status status) text wanted
+      | None, _ -> fail "LEAN_NUM_THREADS=%S: the program does not end" value)
+    [ "", false;
+      "abc", false;
+      "0x10", false;
+      "0b11", false;
+      "-0", false;
+      "4294967296", false;
+      "-99999999999999999999", false;
+      "-1", true;
+      " 4", true;
+      "\t+2", true;
+      "1_0", true;
+      "3abc", true;
+      "99999999999999999999", true ]
+
 (* The error for a conversion of a large number gives its number of bits
    instead of its digits, which take quadratic time to print. *)
 let check_large_conversion_errors () =
@@ -2970,6 +3006,7 @@ let check_all () =
   check_priorities ();
   check_heartbeats_per_domain ();
   check_failing_spawn_hook ();
+  check_num_threads ();
   check_large_conversion_errors ();
   check_unchecked_out_of_bounds ();
   check_float_of_bits ();
@@ -3014,6 +3051,7 @@ let () =
   | [_; "priority"; priority] -> spawn_with_priority (int_of_string priority)
   | [_; "array-equality"] -> compare_arrays_after_a_task ()
   | [_; "failing-hook"] -> spawn_after_failing_hook ()
+  | [_; "threads"] -> report_pool ()
   | [_; "many-promises"] -> wait_with_many_promises ()
   | [_; "claims"] -> claim_collections ()
   | [_; "pulses"] -> wait_for_pulses ()
