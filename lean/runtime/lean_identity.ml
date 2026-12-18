@@ -57,9 +57,11 @@
     one, which requires no address.
 
     Costs: an entry takes four words. The first request for an object appends an
-    entry, and later requests look up the address in the index, under a lock.
-    After a minor collection, the next request indexes the entries added since
-    the index was last brought up to date. After a compaction, it indexes every
+    entry, under a lock. Each domain also records the identities that it has
+    obtained recently (see [cache]), and obtains them again without the lock.
+    Any other request looks up the address in the index, under the lock. After a
+    minor collection, the next such request indexes the entries added since the
+    index was last brought up to date. After a compaction, it indexes every
     entry again. Entries of dead objects are removed as the table grows. *)
 
 external pointer_as_int : Obj.t -> int = "%identity"
@@ -74,6 +76,15 @@ external is_old : Obj.t -> bool = "caml_obj_is_shared" [@@noalloc]
 let fresh_canary () = Obj.repr (Sys.opaque_identity (ref 0))
 
 let compactions () = (Gc.quick_stat ()).compactions
+
+(* Reading a weak array through [Weak.get] allocates, so the keys are read
+   directly from the fields where the runtime stores them (see
+   [CAML_EPHE_FIRST_KEY] in runtime/caml/weak.h). A key read in this way is used
+   only for its address or for a comparison, and is never retained. *)
+let first_key = 2
+
+let[@inline] weak_key (keys : Obj.t Weak.t) i =
+  Obj.field (Obj.repr keys) (first_key + i)
 
 (** The blocks for which a table has entries, by entry number. [alive] and
     [address] are used to bring the index up to date, and must not allocate. *)
@@ -127,11 +138,7 @@ module Weak_keys : Keys = struct
 
   let[@inline] offset e = e land (chunk - 1)
 
-  (* Reading a weak array through [Weak.get] allocates, so the keys are read
-     directly from the fields where the runtime stores them (see
-     [CAML_EPHE_FIRST_KEY] in runtime/caml/weak.h). A key read in this way is
-     used only for its address or for a comparison, and is never retained. A key
-     that [Weak.check] accepts is a live block.
+  (* A key that [Weak.check] accepts is a live block.
 
      A minor collection may leave a key locked, as [caml_ephe_locked], while the
      collecting domain restores it, even after the other domains have resumed.
@@ -139,9 +146,7 @@ module Weak_keys : Keys = struct
      again before the next allocation. A locked key is a block of size zero.
      This is why a key that is not [x] but is a block of size zero is examined
      again. *)
-  let first_key = 2
-
-  let[@inline] key t e = Obj.field (Obj.repr (array t e)) (first_key + offset e)
+  let[@inline] key t e = weak_key (array t e) (offset e)
 
   let create n : t = Array.init (chunks n) (fun _ -> Weak.create chunk)
 
@@ -430,9 +435,84 @@ let locked_id x =
     Weak_table.add table x (Obj.repr id) e;
     id
 
+(** The identities that a domain has obtained recently. Each domain has a table
+    of its own, which it consults before the shared table and without the lock.
+
+    The table is an open-addressing hash table from the address of an object to
+    its identity. A slot whose identity is zero has not been used since the
+    table was created, and a slot in use is never written again. The table is
+    replaced by an empty one when half of its slots are in use.
+
+    The keys are weak. The collector updates a key when its object moves and
+    clears the key when its object dies. A key that is physically equal to an
+    object is therefore that object, whatever has moved since the key was
+    stored. An object that has moved is not found under its new address. Its
+    identity is then read from the shared table, and the object is entered
+    again. *)
+type cache =
+  { mutable keys : Obj.t Weak.t;
+    mutable ids : int array;
+    mutable used : int
+  }
+
+let cache_bits = 12
+
+let new_cache () =
+  { keys = Weak.create (1 lsl cache_bits);
+    ids = Array.make (1 lsl cache_bits) 0;
+    used = 0
+  }
+
+let cache_key = (Domain.DLS.new_key [@alert "-unsafe_multidomain"]) new_cache
+
+let[@inline] cache_slot x =
+  ((address_bits x lsr 3) * 0x9E3779B97F4A7C1) lsr (Sys.int_size - cache_bits)
+
+let[@inline] next_cache_slot i = (i + 1) land ((1 lsl cache_bits) - 1)
+
+(** The identity of [x] if a search from slot [i] finds it, and zero otherwise.
+*)
+let rec cached keys ids x i =
+  let id = Array.unsafe_get ids i in
+  if id = 0 || weak_key keys i == x
+  then id
+  else cached keys ids x (next_cache_slot i)
+
+(** Enters [x], which has the identity [id]. The key is stored before the
+    identity, so that a slot never contains the identity of another key. If [x]
+    moves after its slot has been computed, the entry is never found, which is
+    harmless. *)
+let remember cache x id =
+  if 2 * cache.used >= Array.length cache.ids
+  then (
+    let empty = new_cache () in
+    cache.keys <- empty.keys;
+    cache.ids <- empty.ids;
+    cache.used <- 0);
+  let key = Some x in
+  let keys = cache.keys and ids = cache.ids in
+  let rec enter i =
+    if ids.(i) = 0
+    then (
+      Weak.set keys i key;
+      ids.(i) <- id;
+      cache.used <- cache.used + 1)
+    else if weak_key keys i != x
+    then enter (next_cache_slot i)
+  in
+  enter (cache_slot x)
+
 (** A number that identifies the block [x] for as long as the block is alive.
     The number is the same in every domain. *)
-let id (x : Obj.t) : int = Mutex.protect lock (fun () -> locked_id x)
+let id (x : Obj.t) : int =
+  let cache = (Domain.DLS.get [@alert "-unsafe_multidomain"]) cache_key in
+  let id = cached cache.keys cache.ids x (cache_slot x) in
+  if id <> 0
+  then id
+  else
+    let id = Mutex.protect lock (fun () -> locked_id x) in
+    remember cache x id;
+    id
 
 (** A table from blocks to values, for a single traversal by a single domain.
     The table keeps its keys alive, and finds them by address in the same way as

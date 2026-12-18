@@ -711,6 +711,51 @@ let check_identity () =
   done;
   check_addresses "in the end" objects addresses
 
+(* Identities requested repeatedly, which a domain finds in its own table. An
+   object that dies leaves its address to a later object, whose identity must
+   be a new one. A second domain must obtain the same identities for the same
+   objects. *)
+let check_repeated_identities () =
+  let latest = ref 0 in
+  let check_new objects =
+    let addresses = Array.map address objects in
+    Array.iter
+      (fun a -> check (a > !latest) "an identity was used again")
+      addresses;
+    latest := Array.fold_left max !latest addresses;
+    addresses
+  in
+  (* Objects that die in the minor heap, where the next objects are allocated
+     at the same addresses. *)
+  for _ = 1 to 20 do
+    let young = Array.init 3000 (fun i -> Obj.repr (ref i)) in
+    let addresses = check_new young in
+    check_addresses "when requested again" young addresses;
+    Gc.minor ()
+  done;
+  (* Objects that die in the major heap. *)
+  for _ = 1 to 5 do
+    let old = sparse 3000 in
+    let addresses = check_new old in
+    Gc.minor ();
+    check_addresses "when requested again" old addresses;
+    Gc.full_major ()
+  done;
+  let objects = Array.init 5000 (fun i -> Obj.repr (ref i)) in
+  let addresses = check_new objects in
+  let spawn = (Domain.spawn [@alert "-use_multicore-unsafe_multidomain"]) in
+  let elsewhere =
+    Domain.join
+      (spawn (fun () ->
+           let first = Array.map address objects in
+           Gc.minor ();
+           first, Array.map address objects))
+  in
+  check
+    (fst elsewhere = addresses && snd elsewhere = addresses)
+    "an identity differs in another domain";
+  check_addresses "after another domain requested it" objects addresses
+
 (* [Runtime.releaseFreeMemory] compacts the heap, which moves the objects in
    it. *)
 let check_release () =
@@ -2769,6 +2814,7 @@ let check_all () =
   check_copy ();
   check_share ();
   check_identity ();
+  check_repeated_identities ();
   check_release ();
   check_array_versions ();
   check_released ();
