@@ -7655,10 +7655,85 @@ let add_zero_alloc_attribute expr attributes =
     end
   | _ -> expr
 
-let rec type_exp ?recarg ?(overwrite=No_overwrite) ?is_lpoly env
+(* In upstream source (see [Language_extension.is_upstream_source]), the
+   eta-expansion (see [Upstream_source.eta]) to type in place of the
+   identifier [lid], which is applied to [applied_args]. An identifier applied
+   to exactly the arguments of its expansion, in any order, is left alone.
+
+   The expansion turns off warning 16 (unerasable optional argument) for
+   itself: the user did not write the function that the warning is about.
+
+   The expansion has the location of the identifier, and everything inside
+   it, the identifier included, has a ghost location: tools that report the
+   type at a location then report the type of the expansion there, and not
+   also the type that the identifier has with its modes. *)
+let upstream_source_eta env (lid : Longident.t loc) ~loc ~attrs ~applied_args =
+  let parsetree_label : Types.arg_label -> Parsetree.arg_label option =
+    function
+    | Nolabel -> Some Nolabel
+    | Labelled l -> Some (Labelled l)
+    | Optional l -> Some (Optional l)
+    | Position _ -> None
+  in
+  let names labels =
+    List.sort String.compare
+      (List.map
+         (fun (label : Parsetree.arg_label) ->
+           match label with
+           | Nolabel -> ""
+           | Labelled name | Optional name -> name)
+         labels)
+  in
+  let labels =
+    match Env.find_value_by_name lid.txt env with
+    | exception Not_found -> None
+    | _, vd ->
+      Option.bind (Upstream_source.eta env vd ~use:Typed_expression)
+        (fun (eta : Upstream_source.eta) ->
+          Misc.Stdlib.List.map_option parsetree_label eta.labels)
+  in
+  match labels with
+  | Some labels
+    when not
+           (List.equal String.equal (names labels)
+              (names (List.map fst applied_args))) ->
+    let ident_loc = loc in
+    let loc = Location.ghostify loc in
+    let params, args =
+      List.mapi
+        (fun i label ->
+          let name = mkloc (Printf.sprintf "*eta*%d" i) loc in
+          let pat = Ast_helper.Pat.var ~loc name in
+          let arg =
+            Ast_helper.Exp.ident ~loc
+              (mkloc (Longident.Lident name.txt) loc)
+          in
+          { pparam_loc = loc; pparam_desc = Pparam_val (label, None, pat) },
+          (label, arg))
+        labels
+      |> List.split
+    in
+    let no_warning_16 =
+      Ast_helper.Attr.mk ~loc (mkloc "ocaml.warning" loc)
+        (PStr [Ast_helper.Str.eval ~loc
+                 (Ast_helper.Exp.constant ~loc
+                    (Ast_helper.Const.string ~loc "-16"))])
+    in
+    Some
+      (* [warning_scope] applies the attributes from the last to the first, so
+         the first one wins. *)
+      (Ast_helper.Exp.function_ ~loc:ident_loc ~attrs:(no_warning_16 :: attrs)
+         params
+         { mode_annotations = []; ret_type_constraint = None;
+           ret_mode_annotations = [] }
+         (Pfunction_body
+            (Ast_helper.Exp.apply ~loc (Ast_helper.Exp.ident ~loc lid) args)))
+  | Some _ | None -> None
+
+let rec type_exp ?recarg ?(overwrite=No_overwrite) ?is_lpoly ?applied_args env
     expected_mode sexp =
   (* We now delegate everything to type_expect *)
-  type_expect ?recarg ~overwrite ?is_lpoly env expected_mode sexp
+  type_expect ?recarg ~overwrite ?is_lpoly ?applied_args env expected_mode sexp
     (mk_expected (newvar (Jkind.Builtin.any ~why:Dummy_jkind)))
 
 (* Typing of an expression with an expected type.
@@ -7672,8 +7747,19 @@ and check_layout_args_empty ~loc ~env layout_args ctx =
   if not (List.is_empty layout_args) then
     Error.log_and_raise loc env (Layout_poly_inst_not_yet_supported ctx)
 
-and type_expect ?recarg ?(overwrite=No_overwrite) ?is_lpoly env
-      (expected_mode : expected_mode) sexp ty_expected_explained =
+and type_expect ?recarg ?(overwrite=No_overwrite) ?is_lpoly
+      ?(applied_args=[]) env (expected_mode : expected_mode) sexp
+      ty_expected_explained =
+  let sexp =
+    (* Here and not in [type_expect_], so that the attributes of the expansion
+       are in effect while it is typed. *)
+    match sexp.pexp_desc with
+    | Pexp_ident lid when Language_extension.is_upstream_source () ->
+      upstream_source_eta env lid ~loc:sexp.pexp_loc
+        ~attrs:sexp.pexp_attributes ~applied_args
+      |> Option.value ~default:sexp
+    | _ -> sexp
+  in
   let save_part =
     if !Clflags.typing_recovery then None
     else Some (fun e -> Cmt_format.Partial_expression e)
@@ -8429,25 +8515,27 @@ and type_expect_
       in
       (* one more level for warning on non-returning functions *)
       with_local_level_generalize ~before_generalize:ignore begin fun () ->
-      let type_sfunct sfunct =
+      let type_sfunct ~applied_args sfunct =
         let funct =
           with_local_level_generalize_structure_if_principal
             ~before_generalize:generalize_structure_exp
-            (fun () -> type_exp env funct_expected_mode sfunct)
+            (fun () -> type_exp ~applied_args env funct_expected_mode sfunct)
         in
         let ty = instance funct.exp_type in
         let rt = wrap_trace_gadt_instances env (ret_tvar TypeSet.empty) ty in
         rt, funct
       in
-      let type_sfunct_args sfunct extra_args =
+      let type_sfunct_args sfunct
+            (extra_args : (Parsetree.arg_label * _) list) =
         match sfunct.pexp_desc with
         | Pexp_apply (sfunct, args) ->
-           type_sfunct sfunct, args @ extra_args
+           let args = args @ extra_args in
+           type_sfunct ~applied_args:args sfunct, args
         | _ ->
-           type_sfunct sfunct, extra_args
+           type_sfunct ~applied_args:extra_args sfunct, extra_args
       in
       let (rt, funct), sargs =
-        let rt, funct = type_sfunct sfunct in
+        let rt, funct = type_sfunct ~applied_args:sargs sfunct in
         match funct.exp_desc, sargs with
         | Texp_ident { desc = {val_kind = Val_prim {prim_name = "%revapply"};
                                val_type};

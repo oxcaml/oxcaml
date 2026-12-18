@@ -72,13 +72,15 @@ with type 'a extn := 'a t
 val equal : 'a t -> 'b t -> bool
 
 (** The type of language extension universes. Each universe allows a set of
-    extensions, and every successive universe includes the previous one.
+    extensions, and every successive universe includes the previous one, except
+    for [Upstream], which is not one of these nested universes.
 
     Each variant corresponds to the [-extension-universe <variant>] CLI flag.
 
-    Each extension universe, except for [No_extensions], should also have a
-    corresponding library in [otherlibs/]. Those libraries must contain OCaml
-    code for corresponding extensions that would normally go into Stdlib. *)
+    Each extension universe, except for [No_extensions] and [Upstream], should
+    also have a corresponding library in [otherlibs/]. Those libraries must
+    contain OCaml code for corresponding extensions that would normally go into
+    Stdlib. *)
 module Universe : sig
   type t =
     | No_extensions
@@ -89,6 +91,9 @@ module Universe : sig
     | Alpha
         (** All extensions. This is the universe enabled by default for the time
             being. *)
+    | Upstream
+        (** No extensions, as in [No_extensions], and the file is typechecked as
+            source code of upstream OCaml; see [is_upstream_source]. *)
 
   val all : t list
 
@@ -153,9 +158,38 @@ val with_enabled : 'a t -> 'a -> (unit -> unit) -> unit
 val with_disabled : 'a t -> (unit -> unit) -> unit
 
 (** Check if the allowable extensions are restricted to only those that are
-    "erasable". This is true when the universe is set to [No_extensions] or
-    [Upstream_compatible]. *)
+    "erasable". This is true when the universe is set to [No_extensions],
+    [Upstream_compatible] or [Upstream]. *)
 val erasable_extensions_only : unit -> bool
+
+(** Whether the file being compiled is source code of upstream OCaml, which is
+    the case when the universe is [Upstream], and in no other universe. Such a
+    file is written against libraries that have no modes and no kinds, so the
+    compiler then does the following.
+
+    - The lexer does not lex quotation syntax. The keywords that only OxCaml has
+      stay keywords.
+    - A value whose type has modes can be used through its eta-expansion; see
+      [Upstream_source.eta].
+    - A type defined equal to an existing type can restrict the kinds of its
+      parameters; see Note [Restricted representations of upstream source] in
+      [Includecore].
+    - [module type of M] and [with module N = M] give the signature that [M] has
+      without its modes and modalities.
+
+    Not covered: a module type that an implementation declares must still be
+    equal to the one that its interface declares. So an implementation that is
+    [include Digest], where [Digest.S] has modes, does not match an interface
+    that restates [module type S] without them. Values are coerced; module types
+    are not. *)
+val is_upstream_source : unit -> bool
+
+(** The universe and the enabled extensions. *)
+type state
+
+val get_state : unit -> state
+
+val set_state : state -> unit
 
 (** Set the extension universe and enable all allowed extensions. *)
 val set_universe_and_enable_all : Universe.t -> unit

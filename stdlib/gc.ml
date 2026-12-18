@@ -66,6 +66,9 @@ external full_major : unit -> unit @@ portable = "caml_gc_full_major"
 external compact : unit -> unit @@ portable = "caml_gc_compaction"
 external get_minor_free : unit -> int @@ portable = "caml_get_minor_free"
 
+let eventlog_pause () = ()
+let eventlog_resume () = ()
+
 open Printf
 
 let print_stat c =

@@ -54,6 +54,11 @@ the aliases it contains.
 \item["-debug-map"]
 Dump the delayed dependency map for each map file.
 
+\item[(ox) "-extension-universe" \var{universe}]
+Set the extension universe of the files, as for the "ocamlc" option of the
+same name. The default is "alpha". With "upstream", quotation syntax
+is not lexed, whatever "-syntax-quotations" says.
+
 \item["-I" \var{directory}]
 Add the given directory to the list of directories searched for
 source files. If a source file "foo.ml" mentions an external

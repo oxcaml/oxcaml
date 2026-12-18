@@ -58,7 +58,8 @@ val token_with_comments : Lexing.lexbuf -> Parser.token
 module Syntax_mode : sig
   (* Whether quotation syntax is currently lexed: the setting of the most
      recent [#syntax quotations] directive, or [!Clflags.syntax_quotations]
-     if none has been seen since the last [reset_syntax_mode]. *)
+     if none has been seen since the last [reset_syntax_mode]. Always false
+     in upstream source (see [Language_extension.is_upstream_source]). *)
   val quotations_enabled : unit -> bool
 end
 

@@ -626,6 +626,9 @@ let run_main argv =
   let dep_args_rev : dep_arg list ref = ref [] in
   let add_dep_arg f s = prepend_to_list dep_args_rev (f s) in
   Clflags.classic := false;
+  (* The default, which [OCAMLPARAM] and [-extension-universe] override. *)
+  Language_extension.set_universe_and_enable_all
+    Language_extension.Universe.maximal;
   try
     Compenv.readenv stderr Before_args;
     Clflags.reset_arguments (); (* reset arguments from ocamlc/ocamlopt *)
@@ -655,6 +658,12 @@ let run_main argv =
         \      <unit> as <name>";
       "-debug-map", Arg.Set debug,
         " Dump the delayed dependency map for each map file";
+      "-extension-universe",
+        Arg.Symbol
+          (Language_extension.Universe.(List.map to_string all),
+           Language_extension.set_universe_and_enable_all_of_string_exn),
+        " Set the extension universe of the files (see ocamlc; default: \
+         alpha)";
       "-I", Arg.String (fun path ->
         prepend_to_list Clflags.include_dirs
           { Clflags.path; cmx_guaranteed = false }),
@@ -749,8 +758,6 @@ let run_main argv =
     let program = Filename.basename Sys.argv.(0) in
     Compenv.parse_arguments (ref argv)
       (add_dep_arg (fun f -> Src (f, None))) program;
-    Language_extension.set_universe_and_enable_all
-      Language_extension.Universe.maximal;
     process_dep_args (List.rev !dep_args_rev);
     Compenv.readenv stderr Before_link;
     let oc = open_output_file () in

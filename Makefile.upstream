@@ -134,6 +134,7 @@ typing_SOURCES = \
   typing/includeclass.mli typing/includeclass.ml \
   typing/mtype.mli typing/mtype.ml \
   typing/envaux.mli typing/envaux.ml \
+  typing/upstream_source.mli typing/upstream_source.ml \
   typing/includecore.mli typing/includecore.ml \
   typing/tast_iterator.mli typing/tast_iterator.ml \
   typing/tast_mapper.mli typing/tast_mapper.ml \

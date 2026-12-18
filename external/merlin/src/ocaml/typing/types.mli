@@ -1237,6 +1237,10 @@ module Lpoly : sig
       Raise exception if [pending]. *)
   val is_empty_exn : t -> bool
 
+  (** Returns [true] for [determined []], [false] otherwise, including for
+      [pending]. *)
+  val is_determined_empty : t -> bool
+
   (** Dispatch on the state of [t]:
       - If pending ([pending loc]), call [on_to_generalize loc],
         transition to finalized with the returned vars.

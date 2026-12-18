@@ -167,6 +167,7 @@
   out_type
   printtyp
   errortrace_report
+  upstream_source
   includecore
   tast_mapper
   tast_iterator
@@ -387,6 +388,8 @@
 
 (copy_files ../../typing/signature_group.ml)
 
+(copy_files ../../typing/upstream_source.ml)
+
 (copy_files ../../typing/includecore.ml)
 
 (copy_files ../../typing/typedecl_properties.ml)
@@ -597,6 +600,8 @@
 (copy_files ../../typing/out_type.mli)
 
 (copy_files ../../typing/printtyp.mli)
+
+(copy_files ../../typing/upstream_source.mli)
 
 (copy_files ../../typing/includecore.mli)
 

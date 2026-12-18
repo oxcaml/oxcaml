@@ -765,6 +765,7 @@ and module_coercion =
   | Tcoerce_primitive of primitive_coercion
   | Tcoerce_alias of Env.t * Path.t * module_coercion
   | Tcoerce_kindtemplate of kindtemplate_coercion
+  | Tcoerce_eta of eta_coercion
   | Tcoerce_invalid
 
 and module_type =
@@ -795,11 +796,18 @@ and primitive_coercion =
     pc_yielding: Mode.Yielding.l;
     pc_zero_alloc_check: Zero_alloc.check option;
     pc_kindtemplate: kindtemplate_coercion;
+    pc_eta_arity: int option;
     pc_env: Env.t;
     pc_loc : Location.t;
     pc_name : string;
     (** The name of the value that the coerced primitive implements, as
         declared in the signature; it names the wrapper function. *)
+  }
+
+and eta_coercion =
+  {
+    ec_arity: int;
+    ec_kindtemplate: kindtemplate_coercion;
   }
 
 and kindtemplate_coercion =

@@ -253,6 +253,22 @@ let uid_is_from_current_unit uid =
       (Compilation_unit.full_path_as_string (Unit_info.modname current_unit))
   | None, _ | _, None -> false
 
+(* In upstream source (see [Language_extension.is_upstream_source]), the
+   eta-expansion to try when [vd1] does not match [vd2]. Nothing typechecks
+   the wrapper that the coercion builds, so [Upstream_source.eta] has to know
+   every mode involved; and the wrapper allocates when it is partially
+   applied, so it cannot stand for a value that [vd2] guarantees not to
+   allocate. *)
+let upstream_source_eta env (vd1 : Types.value_description)
+      (vd2 : Types.value_description) =
+  if not (Language_extension.is_upstream_source ())
+  then None
+  else
+    match Zero_alloc.get vd2.val_zero_alloc, Lpoly.get_exn vd2.val_lpoly with
+    | (Default_zero_alloc | Ignore_assert_all), [] ->
+      Upstream_source.eta env vd1 ~use:Erased_type_only
+    | (Check _ | Assume _), _ | _, _ :: _ -> None
+
 (* [static] is [true] if the [module_coercion] requires a [static] argument.
    [subst_ty2] must be [lazy] of [vd2.val_type] with [subst2] applied. *)
 let value_descriptions_without_modes ~loc env name
@@ -313,15 +329,25 @@ let value_descriptions_without_modes ~loc env name
          | Some err -> raise (Dont_match (Primitive_mismatch err))
        end
      | _ ->
-        let ty1, (args1, res1), sort1 =
-          Ctype.instance_prim_with_modes env p1 vd1.val_type
-        in
-        let tc =
-          try
+        let moregeneral ty1 =
+          let ty1, modes1, sort1 =
+            Ctype.instance_prim_with_modes env p1 ty1
+          in
+          let tc =
             moregeneral_lpoly env val_lpoly1 val_lpoly2
               ty1 Subst.identity vd2.val_type subst_ty2
             |> Option.value ~default:{ tc_params = []; tc_args = [] }
-          with Ctype.Moregen err -> raise (Dont_match (Type err))
+          in
+          tc, modes1, sort1
+        in
+        let (tc, (args1, res1), sort1), pc_eta_arity =
+          try moregeneral vd1.val_type, None
+          with Ctype.Moregen err ->
+            match upstream_source_eta env vd1 vd2 with
+            | None -> raise (Dont_match (Type err))
+            | Some { labels; erased_type } ->
+              try moregeneral erased_type, Some (List.length labels)
+              with Ctype.Moregen _ -> raise (Dont_match (Type err))
         in
         let pc_loc =
           (* Prefer a declaration from the current unit.  A foreign primitive
@@ -344,6 +370,7 @@ let value_descriptions_without_modes ~loc env name
                ~arity:p1.prim_type_arity;
            pc_zero_alloc_check = prim_coercion_zero_alloc_check;
            pc_kindtemplate = tc;
+           pc_eta_arity;
            pc_env = env;
            pc_loc;
            pc_name = name;
@@ -354,7 +381,27 @@ let value_descriptions_without_modes ~loc env name
   | _ ->
      match moregeneral_lpoly env val_lpoly1 val_lpoly2
              vd1.val_type subst2 vd2.val_type subst_ty2 with
-     | exception Ctype.Moregen err -> raise (Dont_match (Type err))
+     | exception Ctype.Moregen err -> begin
+       let eta =
+         match vd2.val_kind with
+         | Val_prim _ -> None
+         | _ -> upstream_source_eta env vd1 vd2
+       in
+       match eta with
+       | None -> raise (Dont_match (Type err))
+       | Some { labels; erased_type } ->
+         match
+           moregeneral_lpoly env [] []
+             erased_type subst2 vd2.val_type subst_ty2
+         with
+         | exception Ctype.Moregen _ -> raise (Dont_match (Type err))
+         | Some _ -> raise (Dont_match (Type err))
+         | None ->
+           Tcoerce_eta
+             { ec_arity = List.length labels;
+               ec_kindtemplate = { tc_params = []; tc_args = [] } },
+           ~static:false
+       end
      | tc -> begin
        match vd2.val_kind with
          | Val_prim _ -> raise (Dont_match Not_a_primitive)
@@ -981,6 +1028,25 @@ let compare_unsafe_mode_crossing ~env umc1 umc2 =
         Unsafe_mode_crossing (
           Bounds_not_equal (umc1, umc2)))
 
+(* Note [Restricted representations of upstream source]
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Upstream code re-exports predefined types:
+
+   {[
+     type 'a t = 'a option = None | Some of 'a
+   ]}
+
+   The parameter of [option] has kind [any], so [option] has no fixed
+   representation, while the re-export, whose parameter is a value, has one.
+   This is a mismatch, except in upstream source (see
+   [Language_extension.is_upstream_source]), where a declaration whose
+   representation is not determined matches one whose constructor arguments or
+   fields are all values. This is sound: the argument types of the two
+   declarations are compared equal, so wherever the second declaration is
+   well-kinded the arguments of the first are values too, and the first has
+   the representation that the second states. *)
+
 module Record_diffing = struct
 
   let compare_labels env params1 params2
@@ -1174,6 +1240,10 @@ module Record_diffing = struct
       | Legacy ->
         begin match rep1, rep2 with
         | Record_undetermined, Record_undetermined -> None
+        | Record_undetermined, Record_boxed
+          when Language_extension.is_upstream_source () ->
+          (* See Note [Restricted representations of upstream source]. *)
+          None
         | Record_undetermined, _ -> Some (Fixed_representation Second)
         | _, Record_undetermined -> Some (Fixed_representation First)
 
@@ -1229,6 +1299,11 @@ module Record_diffing = struct
             None
         | Record_unboxed_product, Record_unboxed_product_undetermined ->
             Some (Fixed_representation First)
+        | Record_unboxed_product_undetermined, Record_unboxed_product
+          when Language_extension.is_upstream_source () ->
+            (* The unboxed version of a record. See Note [Restricted
+               representations of upstream source]. *)
+            None
         | Record_unboxed_product_undetermined, Record_unboxed_product ->
             Some (Fixed_representation Second)
         | Record_unboxed_product_variable _, _
@@ -1289,6 +1364,10 @@ module Variant_diffing = struct
       : constructor_mismatch option =
     match shape1, shape2 with
     | None, None -> None
+    | None, Some Constructor_uniform_value
+      when Language_extension.is_upstream_source () ->
+        (* See Note [Restricted representations of upstream source]. *)
+        None
     | Some _, None -> Some (Fixed_representation First)
     | None, Some _ -> Some (Fixed_representation Second)
     | Some Constructor_immediate_all_void,
@@ -1743,6 +1822,30 @@ let type_declarations ?(equality = false) ~loc env ~mark name
   (* Step 2 from the Note *)
   let decl1 = Ctype.generic_instance_declaration decl1 in
   let decl2 = Ctype.generic_instance_declaration decl2 in
+  if Language_extension.is_upstream_source ()
+     && Option.is_some decl1.type_manifest
+     && Option.is_some decl2.type_manifest
+  then begin
+    (* [type 'a t = 'a list] against [type ('a : any) t = 'a list]. When both
+       are equal to an existing type (the manifests are compared below), the
+       first may give a parameter a sub-kind of the kind required. A type
+       written against [decl2] can then apply [decl1] outside the kinds of its
+       parameters: the result of a functor mentions the type of the argument,
+       not that of the parameter. Such a type still expands to an instance of
+       the manifest, which is well-kinded because [decl2] is. If [decl1] has
+       constructors or fields, using them instantiates [decl1], so they are
+       used only at the kinds that it gives. *)
+    let context = Ctype.mk_jkind_context_always_principal env in
+    List.iter2
+      (fun param1 param2 ->
+        match get_desc param1, get_desc param2 with
+        | Tvar { jkind = jkind1; _ }, Tvar { jkind = jkind2; _ }
+          when Jkind.sub ~type_equal:(Ctype.type_equal env) ~context env
+                 jkind1 jkind2 ->
+          Types.set_var_jkind param2 jkind1
+        | _ -> ())
+      decl1.type_params decl2.type_params
+  end;
   (* Step 3 from the Note *)
   let rigidity_info = Ctype.Rigidify.rigidify_list decl2.type_params in
   (* Step 4 from the Note *)

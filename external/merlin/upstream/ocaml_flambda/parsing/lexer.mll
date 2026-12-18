@@ -202,7 +202,14 @@ module Syntax_mode = struct
      applies. *)
   let quotations : bool option ref = ref None
 
+  (* Upstream source has no quotation syntax: its lexer reads the quotation
+     brackets as other tokens. *)
+  let quotations_available () =
+    not (Language_extension.is_upstream_source ())
+
   let quotations_enabled () =
+    quotations_available ()
+    &&
     match !quotations with
     | Some enabled -> enabled
     | None -> !Clflags.syntax_quotations
@@ -1030,6 +1037,11 @@ and directive already_consumed = parse
         in
         match mode with
         | "quotations" ->
+            if toggle && not (Syntax_mode.quotations_available ()) then
+              directive_error lexbuf
+                "quotation syntax is not available with -extension-universe \
+                 upstream"
+                ~already_consumed ~directive:"syntax";
             Syntax_mode.quotations := Some toggle;
             let tok = token lexbuf in
             enqueue_token_from_end_of_lexbuf_window lexbuf SEMISEMI ~len:0;

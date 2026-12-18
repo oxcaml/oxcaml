@@ -314,6 +314,7 @@
   includeclass
   mtype
   envaux
+  upstream_source
   includecore
   type_shape
   tast_iterator

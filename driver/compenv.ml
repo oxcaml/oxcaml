@@ -688,6 +688,10 @@ let read_one_param ppf position name v =
   | "disable-all-extensions" ->
     if check_bool ppf name v then
       Language_extension.set_universe_and_enable_all No_extensions
+  | "extension-universe" ->
+    (match Language_extension.set_universe_and_enable_all_of_string_exn v with
+     | () -> ()
+     | exception Arg.Bad msg -> print_error ppf msg)
 
   | "dump" ->
       handle_dump_option ppf v
@@ -809,7 +813,19 @@ let apply_config_file ppf position =
   List.iter (fun { name; value } -> read_one_param ppf position name value)
     config
 
+(* The extension universe and the extensions that the command line and the
+   [Before_args] settings left. Each file, and then the link, starts from
+   them, so that a setting made for one file does not stay for what follows
+   it. *)
+let language_extensions_before_files = ref None
+
 let readenv ppf position =
+  (match position, !language_extensions_before_files with
+   | Before_args, _ -> language_extensions_before_files := None
+   | (Before_compile _ | Before_link), None ->
+     language_extensions_before_files := Some (Language_extension.get_state ())
+   | (Before_compile _ | Before_link), Some state ->
+     Language_extension.set_state state);
   last_include_dirs := [];
   last_ccopts := [];
   List.iter (fun phase -> last_jsoo_opts phase := []) Clflags.Jsoo_phase.all;

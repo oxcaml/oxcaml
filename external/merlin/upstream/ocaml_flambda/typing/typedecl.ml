@@ -262,7 +262,7 @@ let constrain_or_null_payload ~env ~path payload_ty payload_loc =
 (* [make_params] creates sort variables - these can be defaulted away (as in
    transl_type_decl) or unified with existing sort-variable-free types (as in
    transl_with_constraint). *)
-let make_params env path params =
+let make_params ?(jkinds_from_unification = false) env path params =
   TyVarEnv.reset (); (* [transl_type_param] binds type variables *)
   let make_param (sty, v) =
     (* Our choice for now is that if you want a parameter of jkind any, you have
@@ -271,9 +271,12 @@ let make_params env path params =
        have jkind any).  But it might be possible to infer [any] in some
        cases. *)
     let jkind =
-      Jkind.of_new_legacy_sort
-        ~why:(Unannotated_type_parameter path)
-        ~level:(Ctype.get_current_level ())
+      if jkinds_from_unification
+      then Jkind.Builtin.any ~why:Dummy_jkind
+      else
+        Jkind.of_new_legacy_sort
+          ~why:(Unannotated_type_parameter path)
+          ~level:(Ctype.get_current_level ())
     in
     try
       let cty, annotated_jkind = transl_type_param env path jkind sty in
@@ -5104,7 +5107,14 @@ let transl_with_constraint id ?fixed_row_path ~sig_env ~sig_decl ~outer_env
   let env = outer_env in
   let decl_path = Path.Pident id in
   let loc = sdecl.ptype_loc in
-  let tparams, _ = make_params env (Pident id) sdecl.ptype_params in
+  let tparams, _ =
+    (* In upstream source, in [S with type 'a t := 'a list], ['a] has the kind
+       of the parameter of [S.t], which it is unified with below, and not
+       [value]. Upstream code cannot write the annotation that would say so. *)
+    make_params
+      ~jkinds_from_unification:(Language_extension.is_upstream_source ())
+      env (Pident id) sdecl.ptype_params
+  in
   let params = List.map (fun (cty, _) -> cty.ctyp_type) tparams in
   let arity = List.length params in
   let constraints =

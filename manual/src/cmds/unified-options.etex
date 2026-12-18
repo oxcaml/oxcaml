@@ -805,7 +805,8 @@ invalid formats, as they will be rejected by future OCaml versions.
 Lex the quotation syntax ("<[" ... "]>" and "$") in source files that do
 not select a mode themselves with the "#syntax quotations" directive.
 This overrides the default chosen when the compiler was configured (see
-the "--enable-syntax-quotations" configure option).
+the "--enable-syntax-quotations" configure option). The universe
+"upstream" ignores this option: quotation syntax is not lexed there.
 
 \item[(ox) "-no-syntax-quotations"]
 Do not lex the quotation syntax in source files that do not select a
@@ -1018,7 +1019,8 @@ either with the same or a different language extension; is idempotent.
 \item[(ox) "-extension-universe" \var{universe}]
 Set the extension universe and enable all extensions in it. Each universe
 allows a set of extensions, and every successive universe includes
-the previous one. Following universes exist:
+the previous one, except for "upstream", which is not one of these nested
+universes. Following universes exist:
 
 \begin{options}
 \item[no_extensions] No extensions.
@@ -1027,6 +1029,12 @@ or erasable extensions.
 \item[stable] All stable extensions.
 \item[beta] All beta extensions.
 \item[alpha] All alpha extensions.
+\item[upstream] No extensions, and the file is typechecked as source code
+of upstream OCaml. Quotation syntax is not lexed. A value whose type has
+modes can be used through its eta-expansion, and a type defined equal to an
+existing type can restrict the kinds of its parameters. A module type that an
+interface restates without the modes of the library it comes from is not
+accepted: module type declarations must be equal.
 \end{options}
 
 

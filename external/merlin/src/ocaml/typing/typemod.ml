@@ -311,7 +311,7 @@ let include_functor_input_repr env sig_acc input_coercion =
        | Tcoerce_alias _ -> Jkind.Sort.(of_const Const.for_module)
        | Tcoerce_primitive _ -> Jkind.Sort.(of_const Const.for_primitive)
        | Tcoerce_none | Tcoerce_structure _ | Tcoerce_functor _
-       | Tcoerce_kindtemplate _ | Tcoerce_invalid ->
+       | Tcoerce_kindtemplate _ | Tcoerce_eta _ | Tcoerce_invalid ->
          match
            Env.sort_of_signature_item ~why:Structure_item env
              (Subst.Lazy.of_signature_item (Ident.Map.find id items))
@@ -916,6 +916,63 @@ and remove_modality_and_zero_alloc_variables_mty env ~zap_modality mty =
   | Mty_for_hole -> mty
 
 
+(* In upstream source (see [Language_extension.is_upstream_source]),
+   [module type of M] and [with module N = M] give the signature that an
+   upstream program expects [M] to have: values have the types of their
+   eta-expansions (see [Upstream_source.eta]) and no modalities, so that a
+   module that defines some of them itself, at legacy modes, matches. [M] and
+   the modules that include it match as well, through [Tcoerce_eta]. *)
+let rec upstream_source_erase_modtype env mty =
+  match mty with
+  | _ when not (Language_extension.is_upstream_source ()) -> mty
+  | Mty_signature sg ->
+    let env = Env.add_signature sg env in
+    Mty_signature
+      (List.map
+         (function
+           | Sig_value (id, vd, vis) ->
+             let vd =
+               match
+                 vd.val_kind, Upstream_source.eta env vd ~use:Erased_type_only
+               with
+               | Val_prim _, Some { labels = [] | [ _ ]; _ } | _, None -> vd
+               | _, Some { erased_type; labels = [] | [ _ ] } ->
+                 (* A value matches the erased type of one arrow as it is,
+                    without a wrapper, so it keeps its [zero_alloc]
+                    guarantee. *)
+                 { vd with val_type = erased_type }
+               | val_kind, Some { erased_type; labels = _ :: _ :: _ } ->
+                 let val_kind =
+                   match val_kind with
+                   | Val_prim _ ->
+                     (* The primitive curries differently at the erased
+                        type. *)
+                     Val_reg
+                       (Representable Jkind.Sort.(of_const Const.for_function))
+                   | Val_reg _ | Val_mut _ | Val_ivar _ | Val_self _
+                   | Val_anc _ ->
+                     val_kind
+                 in
+                 (* The value matches the erased type through a wrapper, which
+                    allocates when it is partially applied. *)
+                 { vd with
+                   val_type = erased_type;
+                   val_kind;
+                   val_zero_alloc = Zero_alloc.default
+                 }
+             in
+             let val_modalities = Mode.Modality.(of_const Const.id) in
+             Sig_value (id, { vd with val_modalities }, vis)
+           | Sig_module (id, pres, md, rec_, vis, ment) ->
+             let md =
+               { md with
+                 md_type = upstream_source_erase_modtype env md.md_type }
+             in
+             Sig_module (id, pres, md, rec_, vis, ment)
+           | item -> item)
+         sg)
+  | mty -> mty
+
 module Merge = struct
   (** This module hosts the functions dealing with signature constraints. There
      are four forms :
@@ -1266,13 +1323,47 @@ module Merge = struct
             in
             assert (Modality.is_undefined md'.md_modalities);
             let modalities = Modality.(Const.id |> of_const) in
-            let md'' = { md' with md_type = mty; md_modalities = modalities} in
-            let newmd =
-              Mtype.strengthen_decl ~aliasable:false md'' path in
+            let newmd mty =
+              let md'' =
+                { md' with md_type = mty; md_modalities = modalities}
+              in
+              Mtype.strengthen_decl ~aliasable:false md'' path
+            in
             (* Inclusion check with the original signature *)
-            let _ = if (not approx) then
-               ignore (Includemod.modtypes ~mark:true ~loc sig_env
-                         ~modes:All newmd.md_type md.md_type) in
+            let check_included ~mark (newmd : Types.module_declaration) =
+              ignore
+                (Includemod.modtypes ~mark ~loc sig_env
+                   ~modes:All newmd.md_type md.md_type
+                 : Typedtree.module_coercion)
+            in
+            let newmd =
+              let unchanged = newmd mty in
+              if approx then unchanged
+              else if not (Language_extension.is_upstream_source ()) then begin
+                check_included ~mark:true unchanged;
+                unchanged
+              end else begin
+                (* In upstream source, prefer the erased signature, which is
+                   the one that matches when the original signature comes from
+                   [module type of]. Fall back on the signature as it is when
+                   the original signature has modes of its own. The first
+                   check only chooses between the two: the check of the one
+                   chosen reports the alerts, once. *)
+                let erased =
+                  newmd (upstream_source_erase_modtype sig_env mty)
+                in
+                let chosen =
+                  match
+                    Warnings.without_warnings (fun () ->
+                      check_included ~mark:false erased)
+                  with
+                  | () -> erased
+                  | exception Includemod.Error _ -> unchanged
+                in
+                check_included ~mark:true chosen;
+                chosen
+              end
+            in
             return ~ghosts
               ~replace_by:(Some(Sig_module(id, pres, newmd, rs, priv, ment)))
               real_path
@@ -4646,6 +4737,7 @@ let type_module_type_of env smod =
   let mty =
     remove_modality_and_zero_alloc_variables_mty env ~zap_modality mty
   in
+  let mty = upstream_source_erase_modtype env mty in
   tmty, mty
 
 (* For Typecore *)
