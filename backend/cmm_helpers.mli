@@ -309,7 +309,8 @@ val get_field_computed :
 
 (** [field_address_computed ptr ofs dbg] returns an expression for the address
     at offset [ofs] (in machine words) of the block pointed to by [ptr]. The
-    resulting expression is a derived pointer of type [Addr]. *)
+    resulting expression is a derived pointer of type [Addr] or
+    [Out_of_heap_data_pointer]. *)
 val field_address_computed :
   expression -> expression -> Debuginfo.t -> expression
 
