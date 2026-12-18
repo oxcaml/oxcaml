@@ -44,13 +44,19 @@ exception Error of error * Location.t
 
 (* The table of keywords *)
 
+type keyword_origin =
+  | Upstream of (int * int) option
+      (* the version of OCaml that introduced the keyword, if known *)
+  | Oxcaml
+      (* not a keyword of upstream OCaml *)
+
 let all_keywords =
-  let v5_3 = Some (5,3) in
-  let v1_0 = Some (1,0) in
-  let v1_6 = Some (1,6) in
-  let v4_2 = Some (4,2) in
-  let always = None in
-  let oxcaml = None in
+  let v5_3 = Upstream (Some (5,3)) in
+  let v1_0 = Upstream (Some (1,0)) in
+  let v1_6 = Upstream (Some (1,6)) in
+  let v4_2 = Upstream (Some (4,2)) in
+  let always = Upstream None in
+  let oxcaml = Oxcaml in
   [
     "addr_", ADDR, oxcaml;
     "addr_imm_", ADDR_IMM, oxcaml;
@@ -140,8 +146,13 @@ let populate_keywords (version,keywords) =
   in
   let tbl = keyword_table in
   Hashtbl.clear tbl;
-  let add_keyword (name, token, since) =
-    if greater version since then Hashtbl.replace tbl name (Some token)
+  let add_keyword (name, token, origin) =
+    let enabled =
+      match origin with
+      | Upstream since -> greater version since
+      | Oxcaml -> not !Clflags.upstream_source
+    in
+    if enabled then Hashtbl.replace tbl name (Some token)
   in
   List.iter add_keyword all_keywords;
   List.iter (fun name ->
