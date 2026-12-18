@@ -280,7 +280,12 @@ let potentially_recursive_tailcall :
 
 (* Insertion of poll instruction onto back edges: a poll instruction is needed
    if there is an unsafe path from the header of the loop to the back edge. An
-   unsafe path is simply a path such that all blocks are unsafe. *)
+   unsafe path is simply a path such that all blocks are unsafe.
+
+   Polls are placed without checking liveness, so earlier passes must treat
+   every back edge and function entry as a GC point where arbitrary OCaml code
+   may run. Additionally, no back edge that needs a poll may be an exception
+   edge, since one cannot be split to hold a poll. *)
 
 let exists_unsafe_path :
     Cfg.t -> safe_map:bool Label.Tbl.t -> from:Label.t -> to_:Label.t -> bool =
@@ -377,12 +382,20 @@ let instr_cfg_with_layout :
           | Never | Raise _ | Call_no_return _ | External_call_no_return _ ->
             unexpected "the source block has no normal successor"
         in
+        (* A derived pointer read by the terminator (e.g. the operand of a
+           comparison fused into a test) must not be live across the poll. *)
+        let terminator_reads_derived_pointer =
+          Array.exists
+            (fun (reg : Reg.t) -> Cmm.equal_machtype_component reg.typ Addr)
+            after.terminator.arg
+        in
         (match
            ( Label.Set.cardinal
                (Cfg.successor_labels after ~normal:true ~exn:false),
              after.exn )
          with
-        | 1, None when can_append_to_body ->
+        | 1, None
+          when can_append_to_body && not terminator_reads_derived_pointer ->
           DLL.add_end after.body poll;
           Label.Tbl.replace safe_map src true
         | _ ->
