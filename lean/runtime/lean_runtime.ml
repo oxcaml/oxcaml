@@ -2142,6 +2142,17 @@ let lean_io_process_spawn (a : spawn_args) =
 let lean_sharecommon_quick (a : 'a) : 'a =
   Obj.obj (Lean_share_common.share_common (Obj.repr a))
 
+let lean_state_sharecommon factory state (a : 'a) :
+    'a * Lean_share_common.state =
+  let shared, state =
+    Lean_share_common.share_common_in_state factory state (Obj.repr a)
+  in
+  Obj.obj shared, state
+
+let lean_sharecommon_eq a b = of_bool (Lean_share_common.equal a b)
+
+let lean_sharecommon_hash a = int64_u_of_int (Lean_share_common.hash a)
+
 let[@inline] lean_void_mk (_ : 'a) = ()
 
 (* The replacement that the compiler uses, under [-lean-stub-missing-externs],

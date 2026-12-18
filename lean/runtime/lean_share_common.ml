@@ -367,3 +367,182 @@ let share_common (value : Obj.t) : Obj.t =
     match Lean_identity.Map.find sharing.known value with
     | Some shared -> shared.result
     | None -> value
+
+(* Lean's [ShareCommon.State.shareCommon], modelled on [sharecommon_fn] in
+   Lean's [runtime/sharecommon.cpp]. Blocks are also shared with those of the
+   values given to earlier calls. The state is a map and a set that Lean code
+   creates, and that are read and extended only by the Lean functions of a
+   [factory]. The map is from each block already visited to its representative,
+   by physical equality. The set contains the representatives, and finds the
+   representative that is [equal] to a block.
+
+   As in [share_common], a block whose subterms are unchanged becomes its own
+   representative unless the set contains an equal block. *)
+
+(** The number that [hash] uses for a subterm. An immediate is represented by
+    its value. A block is represented by its identity, which does not change
+    when the collector moves the block. *)
+let identity subterm =
+  if Obj.is_int subterm
+  then 2 * (Obj.obj subterm : int)
+  else (2 * Lean_identity.id subterm) + 1
+
+let hash (block : Obj.t) : int =
+  if Obj.is_int block
+  then (Obj.obj block : int)
+  else
+    match shape block with
+    | Kept -> Lean_identity.id block
+    | Leaf -> hash_leaf block
+    | Bytes -> hash_bytes (Obj.obj block)
+    | Floats -> hash_floats (Obj.obj block)
+    | Elements ->
+      let array : Lean_array.t = Obj.obj block in
+      let size = Lean_array.size array in
+      let hash = ref size in
+      for i = 0 to size - 1 do
+        hash := mix !hash (identity (Lean_array.get array i))
+      done;
+      !hash
+    | Fields ->
+      let size = Obj.size block in
+      let scannable = Lean_share.scannable_fields block in
+      let hash = ref (mix (Obj.tag block) size) in
+      for i = 0 to scannable - 1 do
+        hash := mix !hash (identity (Obj.field block i))
+      done;
+      hash_words !hash block ~first:scannable ~last:(size - 1)
+
+let equal (a : Obj.t) (b : Obj.t) : bool =
+  a == b
+  || Obj.is_block a && Obj.is_block b
+     &&
+     let shape_of_a = shape a in
+     shape_of_a == shape b
+     &&
+     match shape_of_a with
+     | Kept -> false
+     | Leaf -> same_leaf a b
+     | Bytes -> same_bytes (Obj.obj a) (Obj.obj b)
+     | Floats -> same_floats (Obj.obj a) (Obj.obj b)
+     | Elements ->
+       let a : Lean_array.t = Obj.obj a and b : Lean_array.t = Obj.obj b in
+       let size = Lean_array.size a in
+       Lean_array.size b = size
+       && same_elements size
+            (fun i -> Lean_array.get a i == Lean_array.get b i)
+            0
+     | Fields ->
+       let size = Obj.size a in
+       let scannable = Lean_share.scannable_fields a in
+       Obj.tag b = Obj.tag a
+       && Obj.size b = size
+       && Lean_share.scannable_fields b = scannable
+       && same_elements scannable (fun i -> Obj.field a i == Obj.field b i) 0
+       && same_words a b ~first:scannable ~last:(size - 1)
+
+(** Lean's [ShareCommon.Internal.StateFactoryImpl]. Its two fields that are
+    types are erased. Only Lean code creates a state. *)
+type factory =
+  { make_state : unit -> Obj.t * Obj.t; [@warning "-unused-field"]
+    map_find : Obj.t -> Obj.t -> Obj.t option;
+    map_insert : Obj.t -> Obj.t -> Obj.t -> Obj.t;
+    set_find : Obj.t -> Obj.t -> Obj.t option;
+    set_insert : Obj.t -> Obj.t -> Obj.t
+  }
+
+(** Lean's [ShareCommon.State]: the map and the set. *)
+type state = Obj.t * Obj.t
+
+let share_common_in_state factory ((map, set) : state) (value : Obj.t) :
+    Obj.t * state =
+  let map = ref map in
+  let set = ref set in
+  let pending = ref [] in
+  (* The representative of a subterm, if it is known. *)
+  let known subterm =
+    if Obj.is_int subterm
+    then Some subterm
+    else
+      match shape subterm with
+      | Kept -> Some subterm
+      | Leaf | Bytes | Floats | Elements | Fields ->
+        factory.map_find !map subterm
+  in
+  (* Records the representative of [source]. [candidate] is equal to [source],
+     and its subterms are representatives. *)
+  let record source candidate =
+    let representative =
+      match factory.set_find !set candidate with
+      | Some found -> found
+      | None ->
+        set := factory.set_insert !set candidate;
+        if candidate != source
+        then map := factory.map_insert !map candidate candidate;
+        candidate
+    in
+    map := factory.map_insert !map source representative
+  in
+  (* The representatives of the [count] subterms of a block, if all of them are
+     known. Otherwise, the subterms whose representatives are not known are
+     added to [pending]. *)
+  let subterms count subterm =
+    let known_subterms = Array.make count (Obj.repr 0) in
+    let ready = ref true in
+    for i = 0 to count - 1 do
+      let value = subterm i in
+      match known value with
+      | Some representative -> known_subterms.(i) <- representative
+      | None ->
+        pending := value :: !pending;
+        ready := false
+    done;
+    if !ready then Some known_subterms else None
+  in
+  (* Records the representative of [source] if the representatives of all its
+     subterms are known, and returns whether it did. *)
+  let visit source =
+    match shape source with
+    | Kept | Leaf | Bytes | Floats ->
+      record source source;
+      true
+    | Elements -> (
+      let array : Lean_array.t = Obj.obj source in
+      let size = Lean_array.size array in
+      match subterms size (Lean_array.get array) with
+      | None -> false
+      | Some shared ->
+        let unchanged i = shared.(i) == Lean_array.get array i in
+        record source
+          (if same_elements size unchanged 0
+           then source
+           else Obj.repr (Lean_array.init size (fun i -> shared.(i))));
+        true)
+    | Fields -> (
+      let scannable = Lean_share.scannable_fields source in
+      match subterms scannable (Obj.field source) with
+      | None -> false
+      | Some shared ->
+        let unchanged i = shared.(i) == Obj.field source i in
+        record source
+          (if same_elements scannable unchanged 0
+           then source
+           else
+             let copy = Obj.dup source in
+             Array.iteri (Obj.set_field copy) shared;
+             copy);
+        true)
+  in
+  let rec visit_pending () =
+    match !pending with
+    | [] -> ()
+    | source :: rest ->
+      (* A block may have been added several times. *)
+      if Option.is_some (known source) || visit source then pending := rest;
+      visit_pending ()
+  in
+  if Option.is_none (known value)
+  then (
+    pending := [value];
+    visit_pending ());
+  Option.value (known value) ~default:value, (!map, !set)

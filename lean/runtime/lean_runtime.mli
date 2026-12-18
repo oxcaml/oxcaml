@@ -2695,6 +2695,24 @@ val lean_io_process_spawn : spawn_args -> child io
     [Lean_share_common.share_common]. *)
 val lean_sharecommon_quick : 'a -> 'a
 
+(** Shares a value as [lean_sharecommon_quick] does, and also with the values
+    that earlier calls shared in the given state:
+    [ShareCommon.State.shareCommon]. Returns the shared value and the new state.
+    See [Lean_share_common.share_common_in_state]. *)
+val lean_state_sharecommon :
+  Lean_share_common.factory ->
+  Lean_share_common.state ->
+  'a ->
+  'a * Lean_share_common.state
+
+(** Whether two blocks have the same contents when their subterms are compared
+    by physical equality: [ShareCommon.Internal.Object.eq]. *)
+val lean_sharecommon_eq : Obj.t -> Obj.t -> int#
+
+(** A hash of a block that is the same for two blocks that
+    [lean_sharecommon_eq] accepts: [ShareCommon.Internal.Object.hash]. *)
+val lean_sharecommon_hash : Obj.t -> int64_u
+
 (** A [Void] made from a value, here [()]: [ST.Internal.Void.mk]. *)
 val lean_void_mk : 'a -> unit
 
