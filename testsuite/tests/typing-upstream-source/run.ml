@@ -7,7 +7,7 @@
    ocamlopt.byte;
    module = "lib.ml";
    ocamlopt.byte;
-   flags = "-upstream-source";
+   flags = "-extension-universe no_extensions";
    module = "wrapped.mli";
    ocamlopt.byte;
    module = "wrapped.ml";
@@ -27,7 +27,7 @@
    ocamlc.byte;
    module = "lib.ml";
    ocamlc.byte;
-   flags = "-upstream-source";
+   flags = "-extension-universe no_extensions";
    module = "wrapped.mli";
    ocamlc.byte;
    module = "wrapped.ml";
@@ -155,7 +155,7 @@ let () =
 
 (* A known change of behavior. [Lib.staged] counts the times that it receives
    its first argument, as [fun s -> incr calls; fun () -> !calls] would.
-   Without the flag, [next] is the result of one such call and returns the
+   In an OxCaml file, [next] is the result of one such call and returns the
    same number each time. Here [next] is a partial application of the
    eta-expansion of [Lib.staged], so each call of [next] counts again. *)
 

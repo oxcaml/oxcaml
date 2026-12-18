@@ -253,14 +253,15 @@ let uid_is_from_current_unit uid =
       (Compilation_unit.full_path_as_string (Unit_info.modname current_unit))
   | None, _ | _, None -> false
 
-(* [-upstream-source]. The eta-expansion to try when [vd1] does not match
-   [vd2]. Nothing typechecks the wrapper that the coercion builds, so
-   [Upstream_source.eta] has to know every mode involved; and the wrapper
-   allocates when it is partially applied, so it cannot stand for a value that
-   [vd2] guarantees not to allocate. *)
+(* In upstream source (see [Language_extension.is_upstream_source]), the
+   eta-expansion to try when [vd1] does not match [vd2]. Nothing typechecks
+   the wrapper that the coercion builds, so [Upstream_source.eta] has to know
+   every mode involved; and the wrapper allocates when it is partially
+   applied, so it cannot stand for a value that [vd2] guarantees not to
+   allocate. *)
 let upstream_source_eta env (vd1 : Types.value_description)
       (vd2 : Types.value_description) =
-  if not !Clflags.upstream_source
+  if not (Language_extension.is_upstream_source ())
   then None
   else
     match Zero_alloc.get vd2.val_zero_alloc, Lpoly.get_exn vd2.val_lpoly with
@@ -1027,8 +1028,8 @@ let compare_unsafe_mode_crossing ~env umc1 umc2 =
         Unsafe_mode_crossing (
           Bounds_not_equal (umc1, umc2)))
 
-(* Note [Restricted representations under -upstream-source]
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+(* Note [Restricted representations of upstream source]
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
    Upstream code re-exports predefined types:
 
@@ -1038,7 +1039,8 @@ let compare_unsafe_mode_crossing ~env umc1 umc2 =
 
    The parameter of [option] has kind [any], so [option] has no fixed
    representation, while the re-export, whose parameter is a value, has one.
-   Without the flag this is a mismatch. With it, a declaration whose
+   This is a mismatch, except in upstream source (see
+   [Language_extension.is_upstream_source]), where a declaration whose
    representation is not determined matches one whose constructor arguments or
    fields are all values. This is sound: the argument types of the two
    declarations are compared equal, so wherever the second declaration is
@@ -1238,8 +1240,9 @@ module Record_diffing = struct
       | Legacy ->
         begin match rep1, rep2 with
         | Record_undetermined, Record_undetermined -> None
-        | Record_undetermined, Record_boxed when !Clflags.upstream_source ->
-          (* See Note [Restricted representations under -upstream-source]. *)
+        | Record_undetermined, Record_boxed
+          when Language_extension.is_upstream_source () ->
+          (* See Note [Restricted representations of upstream source]. *)
           None
         | Record_undetermined, _ -> Some (Fixed_representation Second)
         | _, Record_undetermined -> Some (Fixed_representation First)
@@ -1297,9 +1300,9 @@ module Record_diffing = struct
         | Record_unboxed_product, Record_unboxed_product_undetermined ->
             Some (Fixed_representation First)
         | Record_unboxed_product_undetermined, Record_unboxed_product
-          when !Clflags.upstream_source ->
+          when Language_extension.is_upstream_source () ->
             (* The unboxed version of a record. See Note [Restricted
-               representations under -upstream-source]. *)
+               representations of upstream source]. *)
             None
         | Record_unboxed_product_undetermined, Record_unboxed_product ->
             Some (Fixed_representation Second)
@@ -1361,8 +1364,9 @@ module Variant_diffing = struct
       : constructor_mismatch option =
     match shape1, shape2 with
     | None, None -> None
-    | None, Some Constructor_uniform_value when !Clflags.upstream_source ->
-        (* See Note [Restricted representations under -upstream-source]. *)
+    | None, Some Constructor_uniform_value
+      when Language_extension.is_upstream_source () ->
+        (* See Note [Restricted representations of upstream source]. *)
         None
     | Some _, None -> Some (Fixed_representation First)
     | None, Some _ -> Some (Fixed_representation Second)
@@ -1818,7 +1822,7 @@ let type_declarations ?(equality = false) ~loc env ~mark name
   (* Step 2 from the Note *)
   let decl1 = Ctype.generic_instance_declaration decl1 in
   let decl2 = Ctype.generic_instance_declaration decl2 in
-  if !Clflags.upstream_source
+  if Language_extension.is_upstream_source ()
      && Option.is_some decl1.type_manifest
      && Option.is_some decl2.type_manifest
   then begin

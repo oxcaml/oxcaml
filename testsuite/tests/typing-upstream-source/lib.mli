@@ -1,5 +1,5 @@
-(* A library that uses modes and kinds. It is compiled without
-   [-upstream-source]; the tests of this directory use it with the flag. *)
+(* A library that uses modes and kinds. The tests of this directory use it
+   from files of the universe [no_extensions]. *)
 
 (* A sum of string lengths. *)
 type acc

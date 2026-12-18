@@ -488,6 +488,8 @@ let unconditionally_enable_maximal_without_checks () =
 let erasable_extensions_only () =
   Universe.is No_extensions || Universe.is Upstream_compatible
 
+let is_upstream_source () = Universe.is No_extensions
+
 let set_universe_and_enable_all u =
   Universe.set u;
   extensions := Universe.allowed_extensions_in (Universe.get ())

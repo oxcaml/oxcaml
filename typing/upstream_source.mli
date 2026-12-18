@@ -1,5 +1,5 @@
-(** Support for [-upstream-source], which typechecks a file of upstream OCaml
-    against libraries whose types carry modes. *)
+(** Support for typechecking a file of upstream OCaml against libraries whose
+    types carry modes; see {!Language_extension.is_upstream_source}. *)
 
 (** The eta-expansion [fun x1 .. xn -> v x1 .. xn] of a value [v]. *)
 type eta =

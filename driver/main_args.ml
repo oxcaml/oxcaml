@@ -510,16 +510,6 @@ let mk_nostdlib f =
   "-nostdlib", Arg.Unit f,
   " Do not add default directory to the list of include directories"
 
-let mk_upstream_source f =
-  "-upstream-source", Arg.Unit f,
-  " Typecheck this file as upstream OCaml source. Implies\n\
-  \    -no-syntax-quotations and -extension-universe no_extensions. Values\n\
-  \    whose types have modes are used through their eta-expansions, and\n\
-  \    a type defined equal to an existing type may restrict the kinds of\n\
-  \    its parameters. The keywords that only OxCaml has are identifiers.\n\
-  \    Turns off the alerts unsafe_multidomain, do_not_spawn_domains and\n\
-  \    unsafe_effects"
-
 let mk_no_auto_include_otherlibs f =
   "-no-auto-include-otherlibs", Arg.Unit f,
   "Add only stdlib to the list of include directories (unless -nostdlib is \
@@ -992,7 +982,10 @@ in
 "-extension-universe", Arg.Symbol (available_extension_universes, f),
   " Set the extension universe and enable all extensions in it. Each universe\n\
   \    allows a set of extensions, and every successive universe includes \n\
-  \    the previous one."
+  \    the previous one. With no_extensions, the file is typechecked as\n\
+  \    upstream OCaml source: the keywords and the quotation syntax that\n\
+  \    only OxCaml has are not read, and a value whose type has modes can\n\
+  \    be used through its eta-expansion."
 
 let mk_dump_dir f =
   "-dump-dir", Arg.String f,
@@ -1322,7 +1315,6 @@ module type Common_options = sig
   val _nolabels : unit -> unit
   val _nostdlib : unit -> unit
   val _no_auto_include_otherlibs : unit -> unit
-  val _upstream_source : unit -> unit
   val _nocwd : unit -> unit
   val _open : string -> unit
   val _open_cmi : string -> unit
@@ -1700,7 +1692,6 @@ struct
     mk_nolabels F._nolabels;
     mk_nostdlib F._nostdlib;
     mk_no_auto_include_otherlibs F._no_auto_include_otherlibs;
-    mk_upstream_source F._upstream_source;
     mk_nocwd F._nocwd;
     mk_nopervasives F._nopervasives;
     mk_o F._o;
@@ -1843,7 +1834,6 @@ struct
     mk_nopromptcont F._nopromptcont;
     mk_nostdlib F._nostdlib;
     mk_no_auto_include_otherlibs F._no_auto_include_otherlibs;
-    mk_upstream_source F._upstream_source;
     mk_nocwd F._nocwd;
     mk_nopervasives F._nopervasives;
     mk_open F._open;
@@ -2013,7 +2003,6 @@ struct
     mk_nolabels F._nolabels;
     mk_nostdlib F._nostdlib;
     mk_no_auto_include_otherlibs F._no_auto_include_otherlibs;
-    mk_upstream_source F._upstream_source;
     mk_nocwd F._nocwd;
     mk_nopervasives F._nopervasives;
     mk_no_unbox_free_vars_of_closures F._no_unbox_free_vars_of_closures;
@@ -2211,7 +2200,6 @@ module Make_opttop_options (F : Opttop_options) = struct
     mk_nopromptcont F._nopromptcont;
     mk_nostdlib F._nostdlib;
     mk_no_auto_include_otherlibs F._no_auto_include_otherlibs;
-    mk_upstream_source F._upstream_source;
     mk_nocwd F._nocwd;
     mk_nopervasives F._nopervasives;
     mk_no_unbox_free_vars_of_closures F._no_unbox_free_vars_of_closures;
@@ -2337,7 +2325,6 @@ struct
     mk_nolabels F._nolabels;
     mk_nostdlib F._nostdlib;
     mk_no_auto_include_otherlibs F._no_auto_include_otherlibs;
-    mk_upstream_source F._upstream_source;
     mk_nocwd F._nocwd;
     mk_open F._open;
     mk_open_cmi F._open_cmi;
@@ -2464,7 +2451,6 @@ module Default = struct
     let _nolabels = set classic
     let _nostdlib = set no_std_include
     let _no_auto_include_otherlibs = set no_auto_include_otherlibs
-    let _upstream_source = Compenv.set_upstream_source
     let _nocwd = set no_cwd
     let _open s = scope_args := Open s :: !scope_args
     let _open_cmi path =

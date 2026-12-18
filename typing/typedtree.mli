@@ -1151,7 +1151,7 @@ and module_coercion =
       ]}
       Only occurs inside a [Tcoerce_structure] coercion. *)
   | Tcoerce_eta of eta_coercion
-  (** Value coerced to its eta-expansion, under [-upstream-source]; see
+  (** Value coerced to its eta-expansion, in upstream source; see
       {!Upstream_source.eta}.
       {[
         module M : sig val add_string : Buffer.t -> string -> unit end =

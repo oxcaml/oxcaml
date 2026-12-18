@@ -48,7 +48,6 @@ module type Common_options = sig
   val _nolabels : unit -> unit
   val _nostdlib : unit -> unit
   val _no_auto_include_otherlibs : unit -> unit
-  val _upstream_source : unit -> unit
   val _nocwd : unit -> unit
   val _open : string -> unit
   val _open_cmi : string -> unit

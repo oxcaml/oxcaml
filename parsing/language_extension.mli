@@ -82,6 +82,8 @@ val equal : 'a t -> 'b t -> bool
 module Universe : sig
   type t =
     | No_extensions
+        (** No extension: the file is source code of upstream OCaml. See
+            [is_upstream_source]. *)
     | Upstream_compatible
         (** Upstream compatible extensions, also known as "erasable". *)
     | Stable  (** Extensions of [Stable] maturity. *)
@@ -156,6 +158,22 @@ val with_disabled : 'a t -> (unit -> unit) -> unit
     "erasable". This is true when the universe is set to [No_extensions] or
     [Upstream_compatible]. *)
 val erasable_extensions_only : unit -> bool
+
+(** Whether the file being compiled is source code of upstream OCaml, which is
+    the case when the universe is [No_extensions]. Such a file is written
+    against libraries that have no modes and no kinds, so the compiler then does
+    the following, where it would otherwise report an error.
+
+    - The lexer reads the keywords that only OxCaml has as identifiers, and does
+      not read quotation syntax.
+    - A value whose type has modes can be used through its eta-expansion; see
+      [Upstream_source.eta].
+    - A type defined equal to an existing type can restrict the kinds of its
+      parameters; see Note [Restricted representations of upstream source] in
+      [Includecore].
+    - [module type of M] and [with module N = M] give the signature that [M] has
+      without its modes and modalities. *)
+val is_upstream_source : unit -> bool
 
 (** Set the extension universe and enable all allowed extensions. *)
 val set_universe_and_enable_all : Universe.t -> unit

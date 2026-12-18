@@ -1021,7 +1021,11 @@ allows a set of extensions, and every successive universe includes
 the previous one. Following universes exist:
 
 \begin{options}
-\item[no_extensions] No extensions.
+\item[no_extensions] No extensions: the file is typechecked as source code
+of upstream OCaml. The keywords and the quotation syntax that only OxCaml
+has are not read. A value whose type has modes can be used through its
+eta-expansion, and a type defined equal to an existing type can restrict
+the kinds of its parameters.
 \item[upstream_compatible] Extensions compatible with upstream OCaml,
 or erasable extensions.
 \item[stable] All stable extensions.

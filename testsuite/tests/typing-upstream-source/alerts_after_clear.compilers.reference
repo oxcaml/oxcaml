@@ -1,5 +1,0 @@
-File "alerts_after_clear.ml", line 12, characters 13-23:
-12 | let signal = Sys.signal
-                  ^^^^^^^^^^
-Error (alert unsafe_multidomain): Stdlib.Sys.signal
-Use [Sys.Safe.signal].

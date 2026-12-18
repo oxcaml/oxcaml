@@ -1,5 +1,5 @@
 (* TEST
- flags = "-upstream-source";
+ flags = "-extension-universe no_extensions";
  expect;
 *)
 

@@ -6,7 +6,7 @@
  ocamlc.byte;
  module = "lib.ml";
  ocamlc.byte;
- flags = "-upstream-source -I ocamlc.byte ocamlc.byte/lib.cmo";
+ flags = "-extension-universe no_extensions -I ocamlc.byte ocamlc.byte/lib.cmo";
  expect;
 *)
 

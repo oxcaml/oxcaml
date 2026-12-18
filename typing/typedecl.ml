@@ -5108,10 +5108,11 @@ let transl_with_constraint id ?fixed_row_path ~sig_env ~sig_decl ~outer_env
   let decl_path = Path.Pident id in
   let loc = sdecl.ptype_loc in
   let tparams, _ =
-    (* [-upstream-source]: in [S with type 'a t := 'a list], ['a] has the kind
+    (* In upstream source, in [S with type 'a t := 'a list], ['a] has the kind
        of the parameter of [S.t], which it is unified with below, and not
        [value]. Upstream code cannot write the annotation that would say so. *)
-    make_params ~jkinds_from_unification:!Clflags.upstream_source
+    make_params
+      ~jkinds_from_unification:(Language_extension.is_upstream_source ())
       env (Pident id) sdecl.ptype_params
   in
   let params = List.map (fun (cty, _) -> cty.ctyp_type) tparams in

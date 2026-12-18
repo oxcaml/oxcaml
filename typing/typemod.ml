@@ -913,14 +913,15 @@ and remove_modality_and_zero_alloc_variables_mty env ~zap_modality mty =
       Mty_strengthen (mty, path, alias)
 
 
-(* [-upstream-source]. [module type of M] and [with module N = M] give the
-   signature that an upstream program expects [M] to have: values have the
+(* In upstream source (see [Language_extension.is_upstream_source]),
+   [module type of M] and [with module N = M] give the signature that an
+   upstream program expects [M] to have: values have the
    types of their eta-expansions (see [Upstream_source.eta]) and no modalities,
    so that a module that defines some of them itself, at legacy modes, matches.
    [M] and the modules that include it match as well, through [Tcoerce_eta]. *)
 let rec upstream_source_erase_modtype env mty =
   match mty with
-  | _ when not !Clflags.upstream_source -> mty
+  | _ when not (Language_extension.is_upstream_source ()) -> mty
   | Mty_signature sg ->
     let env = Env.add_signature sg env in
     Mty_signature
@@ -1331,7 +1332,7 @@ module Merge = struct
                 ~modes:All newmd.md_type md.md_type
             in
             let newmd =
-              (* [-upstream-source]: prefer the erased signature, which is the
+              (* In upstream source, prefer the erased signature, which is the
                  one that matches when the original signature comes from
                  [module type of]. Fall back on the signature as it is when
                  the original signature has modes of its own. *)

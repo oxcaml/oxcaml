@@ -7636,8 +7636,9 @@ let add_zero_alloc_attribute expr attributes =
     end
   | _ -> expr
 
-(* [-upstream-source]. The eta-expansion (see [Upstream_source.eta]) to type
-   in place of the identifier [lid], which is applied to [applied_args]. An
+(* In upstream source (see [Language_extension.is_upstream_source]), the
+   eta-expansion (see [Upstream_source.eta]) to type in place of the
+   identifier [lid], which is applied to [applied_args]. An
    identifier applied to exactly the arguments of its expansion, in any order,
    is left alone. *)
 let upstream_source_eta env (lid : Longident.t loc) ~loc ~attrs ~applied_args =
@@ -8143,7 +8144,7 @@ and type_expect_
   in
   let sexp =
     match sexp.pexp_desc with
-    | Pexp_ident lid when !Clflags.upstream_source ->
+    | Pexp_ident lid when Language_extension.is_upstream_source () ->
       upstream_source_eta env lid ~loc ~attrs:sexp.pexp_attributes
         ~applied_args
       |> Option.value ~default:sexp

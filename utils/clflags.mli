@@ -532,10 +532,6 @@ val zero_alloc_assert : Zero_alloc_annotations.Assert.t ref
 
 val no_auto_include_otherlibs : bool ref
 
-(** [-upstream-source]: the file being compiled is upstream OCaml source.
-    See the flag's help text. *)
-val upstream_source : bool ref
-
 val dissector : bool ref
 val dissector_partition_size_default : float
 val dissector_partition_size : float option ref

@@ -201,38 +201,6 @@ let check_bool ppf name s =
       "bad value %s for %s" s name;
     false
 
-(* The alerts that the stdlib puts on functions that upstream OCaml has
-   without them, such as [Sys.signal], [Domain.spawn] and [Effect.perform]. *)
-let upstream_source_alerts =
-  [ "unsafe_multidomain"; "do_not_spawn_domains"; "unsafe_effects" ]
-
-(* The alerts that [set_upstream_source] turned off. *)
-let upstream_source_alerts_turned_off = ref []
-
-let set_upstream_source () =
-  if not !upstream_source then begin
-    upstream_source := true;
-    syntax_quotations := false;
-    Language_extension.(set_universe_and_enable_all No_extensions);
-    let is_active kind =
-      Warnings.alert_is_active
-        { kind; message = ""; def = Location.none; use = Location.none }
-    in
-    let active = List.filter is_active upstream_source_alerts in
-    List.iter (fun kind -> Warnings.parse_alert_option ("-" ^ kind)) active;
-    upstream_source_alerts_turned_off := active
-  end
-
-(* Clears the flag and turns on again the alerts that the flag turned off, so
-   that they do not stay off for the files that follow. It leaves the extension
-   universe and the syntax quotations as they are. *)
-let clear_upstream_source () =
-  upstream_source := false;
-  List.iter
-    (fun kind -> Warnings.parse_alert_option ("+" ^ kind))
-    !upstream_source_alerts_turned_off;
-  upstream_source_alerts_turned_off := []
-
 let check_int ppf name s =
   match int_of_string s with
   | i -> Some i
@@ -392,10 +360,6 @@ let read_one_param ppf position name v =
   | "nostdlib" -> set "nostdlib" [ no_std_include ] v
   | "no-auto-include-otherlibs" -> set "nostdlib" [ no_auto_include_otherlibs ] v
   | "nocwd" -> set "nocwd" [ no_cwd ] v
-  | "upstream-source" ->
-    if check_bool ppf name v
-    then set_upstream_source ()
-    else clear_upstream_source ()
   | "linkall" -> set "linkall" [ link_everything ] v
   | "llvm-backend" -> set "llvm-backend" [ Clflags.llvm_backend ] v
   | "nolabels" -> set "nolabels" [ classic ] v
