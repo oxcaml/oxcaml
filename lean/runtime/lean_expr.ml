@@ -635,11 +635,15 @@ let update_proj e struct_name idx expr =
    is traversed again if it is encountered again. A traversal can therefore take
    much longer than in Lean on a term that has, at several levels of nesting,
    more than [per_key] equal subterms that are separate objects and that each
-   occur several times. *)
+   occur several times.
+
+   A cache created with [~unrecorded:n] ignores the first [n] additions. A
+   search uses this, since it records terms only to avoid visiting them again,
+   and recording a term costs much more than visiting a small term again. *)
 module Cache : sig
   type 'a t
 
-  val create : unit -> 'a t
+  val create : ?unrecorded:int -> unit -> 'a t
 
   val is_cached : expr -> bool
 
@@ -647,21 +651,25 @@ module Cache : sig
 
   val add : 'a t -> expr -> int -> 'a -> unit
 end = struct
-  type 'a t = (int, (expr * int * 'a) list) Hashtbl.t Lazy.t
+  type 'a t =
+    { mutable unrecorded : int;
+      table : (int, (expr * int * 'a) list) Hashtbl.t Lazy.t
+    }
 
   let per_key = 8
 
-  let create () = lazy (Hashtbl.create 64)
+  let create ?(unrecorded = 0) () =
+    { unrecorded; table = lazy (Hashtbl.create 64) }
 
   let[@inline] is_cached e = data_depth (expr_data e) > 2
 
   let[@inline] key e n = expr_hash e lxor (n * 0x9e37_79b1)
 
   let find t e n =
-    if not (Lazy.is_val t)
+    if t.unrecorded > 0 || not (Lazy.is_val t.table)
     then None
     else
-      match Hashtbl.find_opt (Lazy.force t) (key e n) with
+      match Hashtbl.find_opt (Lazy.force t.table) (key e n) with
       | None -> None
       | Some entries ->
         List.find_map
@@ -676,16 +684,22 @@ end = struct
 
   (* An entry for the same term and number is replaced. *)
   let add t e n value =
-    let table = Lazy.force t in
-    let key = key e n in
-    match Hashtbl.find_opt table key with
-    | None -> Hashtbl.add table key [e, n, value]
-    | Some entries ->
-      let others =
-        List.filter (fun (e', n', _) -> not (e == e' && n = n')) entries
-      in
-      Hashtbl.replace table key ((e, n, value) :: first (per_key - 1) others)
+    if t.unrecorded > 0
+    then t.unrecorded <- t.unrecorded - 1
+    else
+      let table = Lazy.force t.table in
+      let key = key e n in
+      match Hashtbl.find_opt table key with
+      | None -> Hashtbl.add table key [e, n, value]
+      | Some entries ->
+        let others =
+          List.filter (fun (e', n', _) -> not (e == e' && n = n')) entries
+        in
+        Hashtbl.replace table key ((e, n, value) :: first (per_key - 1) others)
 end
+
+(* The number of terms that a search visits before it starts to record them. *)
+let unrecorded_by_search = 1024
 
 (** [e] with each subterm [m] under [offset] binders replaced by [f m offset],
     wherever that is not [None]. Subterms for which [skip] holds are left
@@ -1401,18 +1415,30 @@ let is_numerical_name name =
   match name_root name with Num _ -> true | Anonymous | Str _ -> false
 
 (** Whether [e] contains a constant whose name starts with [name], or the free
-    variable [name]. *)
-let rec uses_name e name =
-  match e with
-  | Const { name = name'; _ } -> name_eq (name_root name') name
-  | Fvar { name = name'; _ } -> name_eq name' name
-  | Bvar _ | Mvar _ | Sort _ | Lit _ -> false
-  | Mdata { expr; _ } | Proj { expr; _ } -> uses_name expr name
-  | App { fn; arg; _ } -> uses_name fn name || uses_name arg name
-  | Lam { ty; body; _ } | Forall { ty; body; _ } ->
-    uses_name ty name || uses_name body name
-  | Let { ty; value; body; _ } ->
-    uses_name ty name || uses_name value name || uses_name body name
+    variable [name]. The search records the subterms that it has visited (see
+    [Cache]), so that a term with much sharing is not searched as a tree. *)
+let uses_name e name =
+  let visited = Cache.create ~unrecorded:unrecorded_by_search () in
+  let rec go e =
+    if not (Cache.is_cached e)
+    then visit e
+    else
+      match Cache.find visited e 0 with
+      | Some () -> false
+      | None ->
+        Cache.add visited e 0 ();
+        visit e
+  and visit e =
+    match e with
+    | Const { name = name'; _ } -> name_eq (name_root name') name
+    | Fvar { name = name'; _ } -> name_eq name' name
+    | Bvar _ | Mvar _ | Sort _ | Lit _ -> false
+    | Mdata { expr; _ } | Proj { expr; _ } -> go expr
+    | App { fn; arg; _ } -> go fn || go arg
+    | Lam { ty; body; _ } | Forall { ty; body; _ } -> go ty || go body
+    | Let { ty; value; body; _ } -> go ty || go value || go body
+  in
+  go e
 
 let rec has_macro_scopes name =
   match name with
