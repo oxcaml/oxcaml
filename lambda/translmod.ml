@@ -120,7 +120,7 @@ let record_included_binding_scopes ~scopes (sg : Types.signature) =
         record_binding_scopes id ~scopes
       | Sig_module (_, Mp_absent, _, _, _, _)
       | Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_class _
-      | Sig_class_type _ | Sig_jkind _ -> ())
+      | Sig_class_type _ | Sig_jkind _ | Sig_law _ -> ())
     sg
 
 let rec apply_coercion loc strict restr arg =
