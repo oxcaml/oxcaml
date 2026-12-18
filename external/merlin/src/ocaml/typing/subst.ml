@@ -43,7 +43,8 @@ type additional_action =
         prepare_mode :
           For_copy.copy_scope -> Mode.With_locality.lr -> Mode.With_locality.lr;
         prepare_modality : Mode.Modality.t -> Mode.Modality.t;
-        prepare_ident : Ident.t -> Ident.t
+        prepare_ident : Ident.t -> Ident.t;
+        record_module_path : Path.t -> unit
       }
     (* The [prepare_jkind] function should be applied to all jkinds when
        saving; this commons them up, truncates their histories, and runs
@@ -54,7 +55,10 @@ type additional_action =
        mode variables.
 
        The [prepare_ident] function is applied to bound identifiers when saving,
-       giving them deterministic stamps so the saved [.cmi] is reproducible. *)
+       giving them deterministic stamps so the saved [.cmi] is reproducible.
+
+       The [record_module_path] function is applied to all module paths when
+       saving; it records the compilation units they refer to. *)
   | Duplicate_variables
   | No_action
 
@@ -264,7 +268,8 @@ let add_lazy_values vals s =
 
 type additional_action_config =
   | Duplicate_variables
-  | Prepare_for_saving
+  | Prepare_for_saving of
+      { referenced_units : Compilation_unit.Name.Set.t ref }
 
 (* Memoize the built-in jkinds, either best or not-best *)
 module Builtins_memo : sig
@@ -375,7 +380,7 @@ let with_additional_action =
   let (additional_action, sort_var_mapping) : additional_action * sort_map =
     match config with
     | Duplicate_variables -> Duplicate_variables, Nothing
-    | Prepare_for_saving ->
+    | Prepare_for_saving { referenced_units } ->
         let prepare_jkind (type l r) loc (jkind : (l * r) jkind) =
           match Jkind.get_const jkind with
           | Some const ->
@@ -416,8 +421,26 @@ let with_additional_action =
           incr bound_ident_stamp;
           Ident.rename_with_stamp !bound_ident_stamp id
         in
+        let record_module_path path =
+          let module CU_name = Compilation_unit.Name in
+          let add name =
+            referenced_units := CU_name.Set.add name !referenced_units
+          in
+          let rec add_global_name (name : Global_module.Name.t) =
+            add (CU_name.Found.intf name.head);
+            List.iter
+              (fun ({ param; value } : Global_module.Name.argument) ->
+                add param;
+                add_global_name value)
+              name.args
+          in
+          List.iter
+            (fun id -> Option.iter add_global_name (Ident.to_global id))
+            (Path.heads path)
+        in
         Prepare_for_saving
-          { prepare_jkind; prepare_mode; prepare_modality; prepare_ident },
+          { prepare_jkind; prepare_mode; prepare_modality; prepare_ident;
+            record_module_path },
         Saving (Hashtbl.create 17)
   in
   { s with
@@ -474,7 +497,32 @@ let attrs s x =
       else x
   | No_action -> x
 
-let module_path s path = module_path s.modules path
+(* Without -persistent-deps, the dependencies are not necessarily available
+   where the saved signature is used, so the locations recorded on its global
+   identifiers are dropped. *)
+let rec strip_cmi_paths (path : Path.t) : Path.t =
+  match path with
+  | Pident id ->
+    let id' = Ident.strip_cmi_paths id in
+    if id' == id then path else Pident id'
+  | Pdot (p, n) ->
+    let p' = strip_cmi_paths p in
+    if p' == p then path else Pdot (p', n)
+  | Papply (p1, p2) ->
+    let p1' = strip_cmi_paths p1 in
+    let p2' = strip_cmi_paths p2 in
+    if p1' == p1 && p2' == p2 then path else Papply (p1', p2')
+  | Pextra_ty (p, extra) ->
+    let p' = strip_cmi_paths p in
+    if p' == p then path else Pextra_ty (p', extra)
+
+let module_path s path =
+  let path = module_path s.modules path in
+  match s.additional_action with
+  | Prepare_for_saving { record_module_path; _ } ->
+    record_module_path path;
+    if !Clflags.persistent_deps then path else strip_cmi_paths path
+  | Duplicate_variables | No_action -> path
 
 let modtype_path s path =
       match Path.Map.find path s.modtypes with

@@ -27,6 +27,8 @@ open Data_types
 
 open Local_store
 
+module CUI = Compilation_unit_intf
+
 module Jkind = Btype.Jkind0
 module String = Misc.Stdlib.String
 
@@ -1377,6 +1379,9 @@ let imports () = Persistent_env.imports !persistent_env
 let import_crcs ~source crcs =
   Persistent_env.import_crcs !persistent_env ~source crcs
 
+let resolve_pending_imports () =
+  Persistent_env.resolve_pending_imports !persistent_env
+
 let runtime_parameter_bindings () =
   Persistent_env.runtime_parameter_bindings !persistent_env
 
@@ -1492,7 +1497,7 @@ let check_functor_appl
 let persistent_ident id bound_to =
   match bound_to with
   | None -> id
-  | Some intf -> Ident.create_persistent (Compilation_unit.Name.to_string intf)
+  | Some intf -> Ident.create_global (Global_module.Name.create_no_args intf)
 
 let find_ident_module id env =
   match find_same_module id env.modules with
@@ -2143,7 +2148,7 @@ let add_required_global_for_quote loc path env =
   begin match Ident.to_global (Path.head path) with
   | None -> ()
   | Some global ->
-    let name = Compilation_unit.Name.of_head_of_global_name global in
+    let name = CUI.Found.intf global.Global_module.Name.head in
     if Current_unit.Name.is (Compilation_unit.Name.to_string name)
     then begin
       (* The current compilation unit appears in quotes.
@@ -2193,13 +2198,20 @@ and expand_modtype_path env path =
   | Some (Mty_ident path) -> normalize_modtype_path env path
   | _ | exception Not_found -> path
 
+(* The ident of a global unit whose cmi has been loaded. Under
+   [-persistent-deps], it records where the cmi was found (see [CUI.Found]),
+   so that signatures mentioning it are saved with the location. *)
+let global_ident_of_loaded name =
+  Ident.create_global
+    (Persistent_env.with_recorded_cmi_path !persistent_env name)
+
 let normalize_instance_names_in_ident ident =
   if Ident.is_instance ident then
     let modname = Ident.to_global_exn ident in
     let modname2 =
       Persistent_env.normalize_global_name !persistent_env modname
     in
-    if modname == modname2 then ident else Ident.create_global modname2
+    if modname == modname2 then ident else global_ident_of_loaded modname2
   else
     ident
 
@@ -2423,8 +2435,7 @@ let used_persistent () =
   Persistent_env.fold !persistent_env
     (fun s _m r ->
        Compilation_unit.Name.Set.add
-         (s |> Compilation_unit.Name.of_head_of_global_name)
-         r)
+         (CUI.Found.intf s.Global_module.Name.head) r)
     Compilation_unit.Name.Set.empty
 
 let find_all_comps wrap proj s (p, mda) =
@@ -3665,19 +3676,27 @@ let save_signature_with_transform cmi_transform ~alerts (sg, staticity) modname
       kind cmi_info =
   Btype.cleanup_abbrev ();
   Subst.reset_additional_action_id ();
-  let sg = Subst.Lazy.of_signature sg
-    |> Subst.Lazy.signature Make_local
-        (Subst.with_additional_action Prepare_for_saving Subst.identity)
+  let referenced_units = ref Compilation_unit.Name.Set.empty in
+  (* The substitution is not delayed, since it is what fills in
+     [referenced_units]. *)
+  let sg =
+    Subst.signature Make_local
+      (Subst.with_additional_action (Prepare_for_saving { referenced_units })
+         Subst.identity)
+      sg
+    |> Subst.Lazy.of_signature
   in
   let cmi =
-    Persistent_env.make_cmi !persistent_env modname kind (sg, staticity) alerts
+    Persistent_env.make_cmi !persistent_env modname kind (sg, staticity)
+      ~referenced_units:!referenced_units alerts
     |> cmi_transform in
   let filename = Unit_info.Artifact.filename cmi_info in
   let pers_sig =
     Persistent_env.Persistent_signature.{
       filename; cmi;
       include_flags =
-        { visibility = Visible; cmx_guaranteed = false }
+        { visibility = Visible; cmx_guaranteed = false };
+      manifest_location = None
     }
   in
   Persistent_env.save_cmi !persistent_env pers_sig;
@@ -4012,14 +4031,14 @@ type _ load =
 let lookup_global_name_module_no_locks
       (type a) (load : a load) ?(allow_hidden = false) ?bound_as ~errors ~use
       ~loc name env =
-  let path = Pident(Ident.create_global name) in
   match load with
   | Don't_load ->
       check_pers_mod ~allow_hidden ~loc name;
-      path, (() : a)
+      Pident (Ident.create_global name), (() : a)
   | Load -> begin
       match find_pers_mod ~allow_hidden name ~allow_excess_args:false with
       | mda ->
+          let path = Pident (global_ident_of_loaded name) in
           use_module ~use ~loc path mda;
           path, (mda : a)
       | exception Not_found ->
@@ -4059,20 +4078,20 @@ let lookup_ident_module (type a) (load : a load) ~errors ~use ~loc s env =
   | Mod_unbound reason ->
       report_module_unbound ~errors ~loc env reason
   | Mod_persistent { bound_to } -> begin
-      let unit_name, allow_hidden, bound_as =
+      let intf, allow_hidden, bound_as =
         match bound_to with
-        | None -> s, false, None
+        | None -> Compilation_unit.Name.of_string s, false, None
         | Some intf ->
             let unit_name = Compilation_unit.Name.to_string intf in
             (* Prevent [-bind] from allowing a module to refer to itself *)
             if in_current_unit_and_stage ~name:unit_name ~stage:env.stage then
               may_lookup_error errors loc env
                 (Unbound_module (Lident unit_name, Some s));
-            unit_name, true, Some s
+            intf, true, Some s
       in
       (* This is only used when processing [Longident.t]s, which never have
          instance arguments *)
-      let name = Global_module.Name.create_no_args unit_name in
+      let name = Global_module.Name.create_no_args intf in
       let path, a =
         lookup_global_name_module_no_locks load ~allow_hidden ?bound_as
           ~errors ~use ~loc name env
@@ -4793,7 +4812,7 @@ let open_pers_signature_cmi ~cmx_guaranteed filename env =
   let mda =
     find_pers_mod ~allow_hidden:true global_name ~allow_excess_args:false
   in
-  let path = Pident (Ident.create_global global_name) in
+  let path = Pident (global_ident_of_loaded global_name) in
   use_module ~use:true ~loc:Location.none path mda;
   let comps = find_structure_components path env in
   let locks =
@@ -4817,7 +4836,7 @@ let open_global ~loc intf env =
   else
     let path, (_ : module_data) =
       lookup_global_name_module_no_locks Load ~allow_hidden:true ~errors:true
-        ~use:true ~loc (Compilation_unit.Name.to_global_name intf) env
+        ~use:true ~loc (Global_module.Name.create_no_args intf) env
     in
     open_signature_by_path path env
 
@@ -4873,10 +4892,16 @@ let open_signature
 
 (* General forms of the lookup functions *)
 
+(* Whether module aliases load the cmis of their targets. Under
+   [-persistent-deps] they do even with [-no-alias-deps], which however still
+   decides whether the targets become runtime dependencies. *)
+let aliases_load_cmis () =
+  !Clflags.persistent_deps || not !Clflags.no_alias_deps
+
 let lookup_module_path ~errors ~use ~loc ~load lid env =
   match lid with
   | Lident s ->
-      if !Clflags.no_alias_deps && not load then
+      if not (aliases_load_cmis () || load) then
         let path, mode_with_locks, () =
           lookup_ident_module Don't_load ~errors ~use ~loc s env
         in
@@ -4898,7 +4923,7 @@ let lookup_module_instance_path ~errors ~use ~loc ~load name env =
   (* The locks are whatever locks we would find if we went through
      [lookup_module_path] on a module not found in the environment *)
   let path, loc_def, mode =
-    if !Clflags.no_alias_deps && not load then
+    if not (aliases_load_cmis () || load) then
       let path, () =
         lookup_global_name_module_no_locks Don't_load ~errors ~use ~loc name env
       in
@@ -5286,7 +5311,8 @@ let bound_module name env =
       else begin
         match
           find_pers_mod ~allow_hidden:false ~allow_excess_args:false
-            (Global_module.Name.create_no_args name)
+            (Global_module.Name.create_no_args
+               (Compilation_unit.Name.of_string name))
         with
         | (_ : module_data) -> true
         | exception Not_found -> false
@@ -5451,7 +5477,10 @@ let filter_non_loaded_persistent f env =
          | Mod_persistent { bound_to = None } ->
              (* CR lmaurer: Again, setting args to [] here is weird but fine
                 for the moment *)
-             let modname = Global_module.Name.create_no_args name in
+             let modname =
+               Global_module.Name.create_no_args
+                 (Compilation_unit.Name.of_string name)
+             in
              match Persistent_env.find_in_cache !persistent_env modname with
              | Some _ -> acc
              | None ->

@@ -77,7 +77,15 @@ let print_cu_crc = print_with_crc ~print_name:print_cu_without_prefix
 let print_intf_import import =
   let name = Import_info.name import in
   let crco = Import_info.crc import in
-  print_name_crc name crco
+  match
+    Compilation_unit_intf.Found.cmi_path (Import_info.Intf.found import)
+  with
+  | None -> print_name_crc name crco
+  | Some cmi_path ->
+    let print_name oc name =
+      Printf.fprintf oc "%a (at %s)" Compilation_unit.Name.output name cmi_path
+    in
+    print_with_crc ~print_name name crco
 
 let print_impl_import import =
   let name = Import_info.cu import in
@@ -162,7 +170,7 @@ let print_cma_infos (lib : Cmo_format.library) =
   printf "\n";
   List.iter print_cmo_infos lib.lib_units
 
-let print_cmi_infos name crcs kind params global_name_bindings =
+let print_cmi_infos name crc crcs exports kind params global_name_bindings =
   if not !quiet then begin
     let open Cmi_format in
     printf "Unit name: %a\n" Compilation_unit.Name.output name;
@@ -183,7 +191,12 @@ let print_cmi_infos name crcs kind params global_name_bindings =
         ()
     end;
     printf "Interfaces imported:\n";
+    print_name_crc name (Some crc);
     Array.iter print_intf_import crcs;
+    printf "Interfaces exported:\n";
+    Compilation_unit.Name.Set.iter
+      (printf "\t%a\n" Compilation_unit.Name.output)
+      exports;
     printf "Globals in scope:\n";
     Array.iter print_global_name_binding global_name_bindings
   end
@@ -385,7 +398,9 @@ let print_cmx_infos (uir, sections, crc) =
       let print_typing_env = not !no_approx in
       let print_code = not !no_code in
       let print_offsets = print_code && print_typing_env in
-      let cmx = Flambda2_cmx.Flambda_cmx_format.from_raw cmx ~sections in
+      let cmx =
+        Flambda2_cmx.Flambda_cmx_format.from_raw cmx ~sections ~cmx_path:None
+      in
       Format.printf "%a\n%!" (Flambda2_cmx.Flambda_cmx_format.print ~print_typing_env ~print_code ~print_offsets) cmx
   end;
   if Option.is_some uir.uir_lto_info then
@@ -593,7 +608,8 @@ let dump_obj_by_kind filename ic obj_kind =
        begin match cmi with
          | None -> ()
          | Some cmi ->
-            print_cmi_infos cmi.Cmi_format.cmi_name cmi.Cmi_format.cmi_crcs
+            print_cmi_infos cmi.Cmi_format.cmi_name cmi.Cmi_format.cmi_crc
+              cmi.Cmi_format.cmi_crcs cmi.Cmi_format.cmi_exports
               cmi.Cmi_format.cmi_kind cmi.Cmi_format.cmi_params
               cmi.Cmi_format.cmi_globals
        end;

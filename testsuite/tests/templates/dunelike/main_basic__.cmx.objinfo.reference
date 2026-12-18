@@ -11,6 +11,12 @@ Interfaces imported:
 	--------------------------------	Main_basic
 	00000000000000000000000000000000	CamlinternalFormatBasics
 	--------------------------------	Basic
+Interfaces exported:
+	Basic
+	Main_basic
+	P
+	P_int
+	P_string
 Globals in scope:
 File main_basic/main_basic__.cmx
 Name: Main_basic__

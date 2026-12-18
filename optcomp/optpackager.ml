@@ -69,7 +69,9 @@ end) : S = struct
         (* Packing with LTO sections are not supported. *)
         if Option.is_some info.ui_lto_info
         then raise (Error (Member_with_lto_info file));
-        Backend.check_consistency linkenv file info crc;
+        ignore
+          (Backend.check_consistency linkenv file info crc
+            : Import_info.t array);
         Compilenv.cache_unit_info info;
         PM_impl info
     in
@@ -225,8 +227,7 @@ end) : S = struct
           List.flatten (List.map (fun info -> info.ui_defines) units)
           @ [ui.ui_unit];
         ui_imports_cmi =
-          Import_info.create modname
-            ~crc_with_unit:(Some (ui.ui_unit, Env.crc_of_unit modname))
+          Import_info.create modname ~crc:(Some (Env.crc_of_unit modname))
           :: filter (Linkenv.extract_crc_interfaces linkenv);
         ui_imports_cmx = filter (Linkenv.extract_crc_implementations linkenv);
         ui_quoted_cmi = union (List.map (fun info -> info.ui_quoted_cmi) units);

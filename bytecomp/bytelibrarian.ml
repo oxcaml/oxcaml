@@ -56,6 +56,16 @@ let add_ccobjs l =
     lib_dllibs := !lib_dllibs @ l.lib_dllibs
   end
 
+(* The imports whose checks are pending are passed on as they are under
+   -persistent-deps. Without it, the dependencies are not necessarily
+   available where the archive is used, so none is left pending. *)
+let check_consistency file_name compunit =
+  let cu_imports =
+    Bytelink.check_consistency ~resolve:(not !Clflags.persistent_deps)
+      file_name compunit
+  in
+  { compunit with cu_imports }
+
 let copy_object_file oc name =
   let file_name =
     try
@@ -69,7 +79,7 @@ let copy_object_file oc name =
       let compunit_pos = input_binary_int ic in
       seek_in ic compunit_pos;
       let compunit = (input_value ic : compilation_unit_descr) in
-      Bytelink.check_consistency file_name compunit;
+      let compunit = check_consistency file_name compunit in
       copy_compunit ic oc compunit;
       close_in ic;
       [name,compunit]
@@ -78,11 +88,11 @@ let copy_object_file oc name =
       let toc_pos = input_binary_int ic in
       seek_in ic toc_pos;
       let toc = (input_value ic : library) in
-      List.iter (Bytelink.check_consistency file_name) toc.lib_units;
+      let lib_units = List.map (check_consistency file_name) toc.lib_units in
       add_ccobjs toc;
-      List.iter (copy_compunit ic oc) toc.lib_units;
+      List.iter (copy_compunit ic oc) lib_units;
       close_in ic;
-      List.map (fun u -> name, u) toc.lib_units
+      List.map (fun u -> name, u) lib_units
     end else
       raise(Error(Not_an_object_file file_name))
   with

@@ -35,7 +35,8 @@ val create_scoped: scope:int -> string -> t
 val create_local: string -> t
 val create_persistent: string -> t
 val create_predef: string -> t (* CR-someday layouts: should take a sort *)
-val create_instance: string -> Global_module.Name.argument list -> t
+val create_instance:
+  Compilation_unit_intf.t -> Global_module.Name.argument list -> t
 val create_global: Global_module.Name.t -> t
 
 val create_local_binding_for_global: Global_module.Name.t -> t
@@ -84,6 +85,10 @@ val highest_scope: int
 
 val to_global: t -> Global_module.Name.t option
 val to_global_exn: t -> Global_module.Name.t
+
+(** The identifier without the .cmi paths recorded on it if it is global (see
+    [Compilation_unit_intf.Found]); the identifier itself if there is none. *)
+val strip_cmi_paths: t -> t
 
 val reinit: unit -> unit
 

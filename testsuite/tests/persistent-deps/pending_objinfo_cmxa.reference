@@ -1,0 +1,19 @@
+File libx/x.cmxa
+Extra C object files:
+Extra C options:
+Currying functions:
+Apply functions:
+Send functions:
+Name: X
+CRC of implementation: 00000000000000000000000000000000
+Globals defined:
+	X
+Interfaces imported:
+	00000000000000000000000000000000	CamlinternalFormatBasics
+	00000000000000000000000000000000	X
+	00000000000000000000000000000000	Stdlib
+	00000000000000000000000000000000	Y (at liby/y.cmi)
+Implementations imported:
+Interfaces used in quotations:
+Implementations used in quotations:
+Force link: no

@@ -1,0 +1,15 @@
+File libx/x.cma
+Force custom: no
+Extra C object files:
+Extra C options:
+Extra dynamically-loaded libraries:
+Unit name: X
+Interfaces imported:
+	00000000000000000000000000000000	CamlinternalFormatBasics
+	00000000000000000000000000000000	Stdlib
+	00000000000000000000000000000000	Y
+	00000000000000000000000000000000	Z
+	00000000000000000000000000000000	X
+Required globals:
+Uses unsafe features: no
+Force link: no

@@ -1,0 +1,6 @@
+File "libx/p.ml", line 2, characters 16-19:
+2 | let (_ : int) = N.w
+                    ^^^
+Error: The value N.w has type Y.t but an expression was expected of type int
+       Type Y.t is abstract because no corresponding cmi file was found
+       in path.

@@ -57,6 +57,9 @@ let for_package         = ref None
 let debug               = ref false
 let unsafe              = ref false
 let opaque              = ref false
+let persistent_deps     = ref false
+(* Merlin looks every file up in its load path. *)
+let ignore_persistent_deps = ref true
 let unboxed_types       = ref false
 let default_timings_precision = 3
 let all_profile_columns : profile_column list = [ `Time; `Alloc; `Counters ]

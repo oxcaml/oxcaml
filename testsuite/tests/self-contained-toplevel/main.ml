@@ -24,7 +24,10 @@ let () =
   let module Persistent_signature = Persistent_env.Persistent_signature in
   let old_loader = !Persistent_signature.load in
   Persistent_signature.load := (fun ~allow_hidden ~unit_name ->
-    match unit_name |> Compilation_unit.Name.to_string with
+    match
+      unit_name |> Compilation_unit_intf.Found.intf
+      |> Compilation_unit_intf.to_string
+    with
     | "Foo" ->
       let
         { Cmi_format.cmi_name;
@@ -32,7 +35,9 @@ let () =
           cmi_params;
           cmi_sign = (cmi_sign, cmi_staticity);
           cmi_globals;
+          cmi_crc;
           cmi_crcs;
+          cmi_exports;
           cmi_flags
         } =
         Marshal.from_string Cached_cmi.foo 0
@@ -43,7 +48,9 @@ let () =
           cmi_params;
           cmi_sign = (Subst.Lazy.of_signature cmi_sign, cmi_staticity);
           cmi_globals;
+          cmi_crc;
           cmi_crcs;
+          cmi_exports;
           cmi_flags
         }
       in
@@ -52,6 +59,7 @@ let () =
            ; cmi        = cmi
            ; include_flags =
                { visibility = Visible; cmx_guaranteed = false }
+           ; manifest_location = None
            }
     | _ -> old_loader ~allow_hidden ~unit_name);
   Toploop.add_hook (function

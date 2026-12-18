@@ -140,6 +140,10 @@ type error = private
   | Library_file_already_loaded_privately of { filename : string; }
     (** In native code, it is forbidden to dynamically load the same .cmxs
         file more than once in private mode. *)
+  | Persistent_dependency of string
+    (** The file has the given interface as a persistent dependency (see the
+        [-persistent-deps] compiler option), which dynamic loading does not
+        support: the file has to be built without that option. *)
 
 (* CR-someday mshinwell: Consider implementing the check required for
    [Library_file_already_loaded_privately] in bytecode mode.  It might be

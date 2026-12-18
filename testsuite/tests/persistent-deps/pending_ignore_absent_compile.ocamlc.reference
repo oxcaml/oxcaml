@@ -1,0 +1,6 @@
+File "libx/m.ml", line 1:
+Error: The imports of interface Y are left to be checked,
+       but its compiled interface cannot be found in the load path,
+       and -ignore-persistent-deps forbids loading it
+       from its recorded location (liby/y.cmi
+       relative to the manifest files root).
