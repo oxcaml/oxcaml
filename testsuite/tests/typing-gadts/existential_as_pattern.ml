@@ -63,3 +63,24 @@ let left : [ `Left | `Right ] t -> [ `Left ] t = function
 [%%expect {|
 val left : [ `Left | `Right ] t -> [ `Left ] t = <fun>
 |}]
+
+(* An existential under an or-pattern is local to its side of the or-pattern,
+   so the alias keeps the type of the pattern. *)
+type d = A | B : 'a -> d
+[%%expect {|
+type d = A | B : 'a -> d
+|}]
+
+let f (x : d) = match x with (A | B _) as d -> d
+[%%expect {|
+Line 1, characters 36-37:
+1 | let f (x : d) = match x with (A | B _) as d -> d
+                                        ^
+Error: This pattern matches values of type "$a"
+       but a pattern was expected which matches values of type "('a : value)"
+       The layout of $a is any
+         because the .cmi file for $a is missing.
+       But the layout of $a must be a value layout
+         because of the definition of d at line 1, characters 0-24.
+       No .cmi file found containing $a.
+|}]
