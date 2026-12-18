@@ -19,6 +19,9 @@ val srcdir : string
 
 val srcdir_path : string list -> string
 
+(* The value of the variable [ocamlsrcdir] *)
+val srcdir_variable : string
+
 val stdlib : string
 
 val libunix : string
