@@ -48,9 +48,10 @@ What is not supported at all (the elaborator, C code written against
 - **Capacities.** `Array.emptyWithCapacity`, `ByteArray.emptyWithCapacity`
   and the like reserve nothing. A capacity that Lean could not allocate but
   that an array could have is therefore accepted.
-- **Exclusivity.** `isExclusiveUnsafe` is false for every object; Lean
-  answers whether the reference count is one. `dbgTraceIfShared` never
-  prints. The `LEAN_ABORT_ON_NONLINEAR` checks do not exist.
+- **Exclusivity.** `isExclusiveUnsafe` is false for every object that is
+  not a scalar; Lean answers whether the reference count is one.
+  `dbgTraceIfShared` never prints. The `LEAN_ABORT_ON_NONLINEAR` checks do
+  not exist.
 - **`Runtime.forget` and `hold`** do nothing. `markMultiThreaded` and
   `markPersistent` both mark the value as shared.
 
@@ -62,8 +63,9 @@ What is not supported at all (the elaborator, C code written against
   differ numerically from Lean's.
 - **Scalars.** OxCaml integers have 63 bits, so a `Nat` from 2^62 to
   2^63 - 1 is a block here and a scalar in Lean, and an `Int` beyond 32
-  bits is a scalar here and a block in Lean. Arithmetic is the same;
-  `isScalar` and identity on such values are not.
+  bits that fits 63 bits with its sign is a scalar here and a block in
+  Lean. Arithmetic is the same; `isScalar` and identity on such values are
+  not.
 - **`ShareCommon.shareCommon`** keeps a constructor or an array whose
   subterms need no sharing as the object it is; Lean always makes a new
   one. It shares equal strings whatever their capacities; Lean only shares
@@ -118,18 +120,21 @@ What is not supported at all (the elaborator, C code written against
   marked unreachable has undefined behaviour here; Lean panics.
 - **Object layout.** Block tags number the constructors that have fields
   only, as OxCaml's do, and scalar fields are laid out as OxCaml lays them
-  out. Only foreign code can tell.
+  out. Foreign code can tell, and so can Lean's unsafe queries of an
+  object's tag.
 
 ## Tasks
 
 - **Scheduling.** Tasks run on a pool of domains. With `-lean-task-fibers`,
   the default, each runs in a fiber, and one that waits gives its domain
-  to another task. Without it a waiting task keeps its domain and the pool
-  grows, up to 96 workers. Lean grows its pool without that bound.
+  to another task. When tasks do not run in fibers (see "Stack size"), a
+  waiting task keeps its domain and the pool grows, up to 96 workers. Lean
+  grows its pool without that bound.
 - **Stack size.** A fiber's stack is fixed when the program starts, at one
   million words (8 MiB, the usual size of the main stack) unless
   `-ocamlrunparam` or `OCAMLRUNPARAM` sets `Xfiber_stack_size`. If the main
   stack is larger than that, tasks do not run in fibers.
+  `-no-lean-task-fibers` only leaves that size as it is set otherwise.
 - **Redirected standard streams** belong to the task and move with it; a
   new task starts with none. In Lean they belong to the thread.
 - **`IO.getTID`** is the process identifier plus the domain's number, and
