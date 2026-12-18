@@ -1776,9 +1776,10 @@ let[@inline never] lean_io_process_child_take_stdin (_ : stdio_config) child =
 
 let lean_io_exit code = Lean_nat.exit_now (tag code)
 
-external sys_exit : int -> 'a = "caml_sys_exit"
-
-let lean_io_force_exit code = sys_exit (tag code)
+(* Lean's [IO.Process.forceExit] is C's [_Exit]: it runs nothing, flushes
+   nothing and frees nothing, so it cannot race with another domain that ends
+   the process, and owns nothing ([Lean_nat.exit_now]). *)
+let lean_io_force_exit code = Unix._exit (tag code)
 
 (* Tasks and promises: see [Lean_task]. As in Lean, a program calls
    [lean_init_task_manager] once its modules are initialised, and tasks run

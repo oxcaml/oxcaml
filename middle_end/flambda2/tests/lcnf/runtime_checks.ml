@@ -2538,6 +2538,7 @@ let exit_race case priority =
     done
   in
   let exit status () = R.lean_io_exit (R.untag status) in
+  let force status () = R.lean_io_force_exit (R.untag status) in
   let panic = List.assoc "2^(2^32)" panicking in
   Lean_types.Program.run (fun () ->
       match case with
@@ -2562,6 +2563,25 @@ let exit_race case priority =
         task panic;
         wait_for_tasks 1;
         exit 23 ()
+      | "a task and main force the exit" ->
+        task (force 23);
+        wait_for_tasks 1;
+        force 42 ()
+      | "a task forces, main exits" ->
+        task (force 23);
+        wait_for_tasks 1;
+        exit 42 ()
+      | "a task exits, main forces" ->
+        task (exit 23);
+        wait_for_tasks 1;
+        force 42 ()
+      | "a task forces while main returns" ->
+        task (force 23);
+        wait_for_tasks 1;
+        Stdlib.exit 7
+      | "forced with output in the buffers" ->
+        Out_channel.output_string Out_channel.stderr "not written\n";
+        force 5 ()
       | _ -> fail "no case %s" case)
 
 let check_exit_races () =
@@ -2580,8 +2600,14 @@ let check_exit_races () =
     [ "main returns", 50, [Unix.WEXITED 23, ""];
       "two tasks exit", 10, [WEXITED 23, ""; WEXITED 24, ""];
       "main panics", 10, [WEXITED 23, ""; WEXITED 23, panic; WEXITED 1, panic];
-      "a task panics", 10, [WEXITED 1, panic; WEXITED 23, ""; WEXITED 23, panic]
-    ]
+      ( "a task panics",
+        10,
+        [WEXITED 1, panic; WEXITED 23, ""; WEXITED 23, panic] );
+      "a task and main force the exit", 10, [WEXITED 23, ""; WEXITED 42, ""];
+      "a task forces, main exits", 10, [WEXITED 23, ""; WEXITED 42, ""];
+      "a task exits, main forces", 10, [WEXITED 23, ""; WEXITED 42, ""];
+      "a task forces while main returns", 10, [WEXITED 23, ""];
+      "forced with output in the buffers", 1, [WEXITED 5, ""] ]
   in
   List.iter
     (fun (setting, priority, runparam) ->
