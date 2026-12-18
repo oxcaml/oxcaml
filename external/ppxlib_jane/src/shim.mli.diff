@@ -74,6 +74,9 @@
 -|type nonrec unboxed_access = unboxed_access = Uaccess_unboxed_field of Astlib.Longident.t loc
 +|type unboxed_access = Uaccess_unboxed_field of Astlib.Longident.t loc
 @|============================================================
+-|type nonrec why_safe = why_safe =
++|type why_safe =
+@|============================================================
 -|  type t = core_type_desc =
 +|  type t =
 @|============================================================
