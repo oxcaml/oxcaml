@@ -821,13 +821,30 @@ let instantiate e ~rev ~count ~subst =
   if loose_bvar_range e = 0 || (count = 0 && not rev)
   then e
   else
+    (* A substituted term is lifted once for each number of binders that it is
+       placed under, and its occurrences under that number of binders share the
+       result. If it were lifted at each occurrence, repeated substitution could
+       double the size of a term at each step. Lean shares the result between
+       the occurrences that are the same bound variable object. *)
+    let lifted = lazy (Hashtbl.create 8) in
+    let lift index offset =
+      let value = subst index in
+      if offset = 0 || loose_bvar_range value = 0
+      then value
+      else
+        let lifted = Lazy.force lifted in
+        match Hashtbl.find_opt lifted (index, offset) with
+        | Some result -> result
+        | None ->
+          let result = lift_loose_bvars value ~start:0 ~by:offset in
+          Hashtbl.add lifted (index, offset) result;
+          result
+    in
     replace e ~skip:(below_range ~start:0) ~f:(fun e offset ->
         match e with
         | Bvar { idx; _ } when not (nat_lt idx (nat_of_int offset)) ->
           if is_small idx && small_nat_to_int idx < offset + count
-          then
-            let value = subst (small_nat_to_int idx - offset) in
-            Some (lift_loose_bvars value ~start:0 ~by:offset)
+          then Some (lift (small_nat_to_int idx - offset) offset)
           else Some (mk_bvar (lean_nat_sub idx (nat_of_int count)))
         | Bvar _ | Fvar _ | Mvar _ | Sort _ | Const _ | App _ | Lam _ | Forall _
         | Let _ | Lit _ | Mdata _ | Proj _ ->
