@@ -164,8 +164,8 @@ val erasable_extensions_only : unit -> bool
     Such a file is written against libraries that have no modes and no kinds, so
     the compiler then does the following.
 
-    - The lexer reads the keywords that only OxCaml has as identifiers, and does
-      not lex quotation syntax.
+    - The lexer does not lex quotation syntax. The keywords that only OxCaml has
+      stay keywords.
     - A value whose type has modes can be used through its eta-expansion; see
       [Upstream_source.eta].
     - A type defined equal to an existing type can restrict the kinds of its

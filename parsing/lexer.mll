@@ -42,20 +42,13 @@ exception Error of error * Location.t
 
 (* The table of keywords *)
 
-type keyword_origin =
-  | Upstream of (int * int) option
-      (* the version of OCaml that introduced the keyword; [None]: always a
-         keyword *)
-  | Oxcaml
-      (* not a keyword of upstream OCaml *)
-
 let all_keywords =
-  let v5_3 = Upstream (Some (5,3)) in
-  let v1_0 = Upstream (Some (1,0)) in
-  let v1_6 = Upstream (Some (1,6)) in
-  let v4_2 = Upstream (Some (4,2)) in
-  let always = Upstream None in
-  let oxcaml = Oxcaml in
+  let v5_3 = Some (5,3) in
+  let v1_0 = Some (1,0) in
+  let v1_6 = Some (1,6) in
+  let v4_2 = Some (4,2) in
+  let always = None in
+  let oxcaml = None in
   [
     "addr_", ADDR, oxcaml;
     "addr_imm_", ADDR_IMM, oxcaml;
@@ -143,20 +136,12 @@ let populate_keywords (version,keywords) =
   in
   let tbl = keyword_table in
   Hashtbl.clear tbl;
-  let add_keyword (name, token, origin) =
-    let enabled =
-      match origin with
-      | Upstream since -> greater version since
-      | Oxcaml -> not (Language_extension.is_upstream_source ())
-    in
-    if enabled then Hashtbl.replace tbl name (Some token)
+  let add_keyword (name, token, since) =
+    if greater version since then Hashtbl.replace tbl name (Some token)
   in
   List.iter add_keyword all_keywords;
   List.iter (fun name ->
     match List.find (fun (n,_,_) -> n = name) all_keywords with
-    | (_, _, Oxcaml) when Language_extension.is_upstream_source () ->
-        (* as upstream does for a name that it does not know *)
-        Hashtbl.replace tbl name None
     | (_,tok,_) -> Hashtbl.replace tbl name (Some tok)
     | exception Not_found -> Hashtbl.replace tbl name None
     ) keywords

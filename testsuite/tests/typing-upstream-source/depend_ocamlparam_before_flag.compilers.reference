@@ -1,6 +1,6 @@
-depend_uses_keywords.ml: List String
-File "depend_uses_keywords.ml", line 1, characters 4-10:
-1 | let stack_ = String.length "x"
-        ^^^^^^
-Error: Syntax error
-depend_uses_keywords.ml:
+depend_uses_dollar.ml: List String
+File "depend_uses_dollar.ml", line 1, characters 6-7:
+1 | let ( $ ) f x = f x
+          ^
+Error: Syntax error: operator expected.
+depend_uses_dollar.ml:

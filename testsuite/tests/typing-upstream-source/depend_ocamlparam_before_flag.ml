@@ -1,10 +1,10 @@
 (* TEST
- readonly_files = "depend_uses_keywords.ml";
+ readonly_files = "depend_uses_dollar.ml";
  set OCAMLPARAM = "disable-all-extensions=1,_";
  setup-ocamlc.byte-build-env;
- commandline = "-depend -modules depend_uses_keywords.ml";
+ commandline = "-depend -modules -syntax-quotations depend_uses_dollar.ml";
  ocamlc.byte;
- commandline = "-depend -modules -extension-universe alpha depend_uses_keywords.ml";
+ commandline = "-depend -modules -syntax-quotations -extension-universe alpha depend_uses_dollar.ml";
  ocamlc_byte_exit_status = "2";
  ocamlc.byte;
  check-ocamlc.byte-output;

@@ -984,9 +984,9 @@ in
   \    allows the extensions of the previous one, and more. In no_extensions\n\
   \    only (not in upstream_compatible), the file is also typechecked as\n\
   \    upstream OCaml source: a value whose type has modes can be used\n\
-  \    through its eta-expansion, and the keywords and the quotation syntax\n\
-  \    that only OxCaml has are not lexed. So a program that no_extensions\n\
-  \    accepts can be rejected in the other universes."
+  \    through its eta-expansion, and quotation syntax is not lexed. So a\n\
+  \    program that no_extensions accepts can be rejected in the other\n\
+  \    universes."
 
 let mk_dump_dir f =
   "-dump-dir", Arg.String f,
