@@ -254,3 +254,19 @@ let extract_symbol_approx env symbol find_code =
     if List.mem symbol env.defined_symbols_without_equations
     then Value_approximation.Unknown K.value
     else Misc.fatal_errorf "Undefined symbol %a" Symbol.print symbol
+
+exception Binding_time_resolver_failure
+
+let binding_time_resolver resolver name =
+  match resolver (Name.compilation_unit name) with
+  | exception _ ->
+    Misc.fatal_errorf
+      "Exception in resolver (via [binding_time_resolver])@ Backtrace is: %s"
+      (Printexc.raw_backtrace_to_string (Printexc.get_raw_backtrace ()))
+  | None -> raise Binding_time_resolver_failure
+  | Some t -> (
+    match Name.Map.find_or_null name t.names_to_types with
+    | Null ->
+      Misc.fatal_errorf "Binding time resolver cannot find name %a in:@ %a"
+        Name.print name print t
+    | This (_, binding_time_and_mode) -> binding_time_and_mode)

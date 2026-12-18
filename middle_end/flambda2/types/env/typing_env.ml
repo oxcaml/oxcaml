@@ -107,7 +107,6 @@ end
 type t =
   { machine_width : Target_system.Machine_width.t;
     resolver : Compilation_unit.t -> Serializable_env.t option;
-    binding_time_resolver : Name.t -> Binding_time.With_name_mode.t;
     typing_acc : TA.t;
     defined_symbols : Symbol.Set.t;
     prev_levels : One_level.t list;
@@ -136,7 +135,7 @@ let aliases t =
 
 (* CR-someday mshinwell: Should print name occurrence kinds *)
 let [@ocamlformat "disable"] print ppf
-      ({ resolver = _; binding_time_resolver = _;
+      ({ resolver = _;
          prev_levels; current_level; next_binding_time = _;
          typing_acc; defined_symbols; min_binding_time;
          is_bottom; machine_width = _
@@ -260,22 +259,6 @@ end
 let names_to_types t =
   Cached_level.names_to_types (One_level.just_after_level t.current_level)
 
-exception Binding_time_resolver_failure
-
-let binding_time_resolver resolver name =
-  match resolver (Name.compilation_unit name) with
-  | exception _ ->
-    Misc.fatal_errorf
-      "Exception in resolver (via [binding_time_resolver])@ Backtrace is: %s"
-      (Printexc.raw_backtrace_to_string (Printexc.get_raw_backtrace ()))
-  | None -> raise Binding_time_resolver_failure
-  | Some t -> (
-    match Name.Map.find_or_null name (Serializable_env.names_to_types t) with
-    | Null ->
-      Misc.fatal_errorf "Binding time resolver cannot find name %a in:@ %a"
-        Name.print name Serializable_env.print t
-    | This (_, binding_time_and_mode) -> binding_time_and_mode)
-
 let resolver t = t.resolver
 
 let code_age_relation_resolver t comp_unit =
@@ -288,7 +271,6 @@ let current_scope t = One_level.scope t.current_level
 let create ~machine_width ~resolver =
   { machine_width;
     resolver;
-    binding_time_resolver = binding_time_resolver resolver;
     prev_levels = [];
     (* Since [Scope.prev] may be used in the simplifier on this scope, in order
        to allow an efficient implementation of [cut] (see below), we always
@@ -796,7 +778,7 @@ let create_from_closure_conversion_approx ~machine_width ~resolver
 
 let aliases_add t ~canonical_element1 ~canonical_element2 =
   (* This may raise [Binding_time_resolver_failure]. *)
-  Aliases.add ~binding_time_resolver:t.binding_time_resolver (aliases t)
+  Aliases.add ~resolver:t.resolver (aliases t)
     ~binding_times_and_modes:(names_to_types t) ~canonical_element1
     ~canonical_element2
 
@@ -810,7 +792,7 @@ let add_alias t ~canonical_element1 ~canonical_element2 :
     _ Or_unknown_or_bottom.t =
   match aliases_add t ~canonical_element1 ~canonical_element2 with
   | Bottom -> Bottom
-  | exception Binding_time_resolver_failure ->
+  | exception Serializable_env.Binding_time_resolver_failure ->
     (* Addition of aliases between names that are both in external compilation
        units failed, e.g. due to a missing .cmx file. Simply drop the
        equation. *)
@@ -895,8 +877,7 @@ let type_simple_in_term_exn t ?min_name_mode simple =
     | Some name_mode -> name_mode
   in
   match
-    Aliases.get_canonical_element_exn
-      ~binding_time_resolver:t.binding_time_resolver (aliases t)
+    Aliases.get_canonical_element_exn ~resolver:t.resolver (aliases t)
       ~binding_times_and_modes:(names_to_types t) simple name_mode_simple
       ~min_name_mode ~min_binding_time:t.min_binding_time
   with
@@ -905,7 +886,7 @@ let type_simple_in_term_exn t ?min_name_mode simple =
     Format.eprintf "\n%tContext is:%t typing environment@ %a\n"
       Flambda_colours.error Flambda_colours.pop print t;
     Printexc.raise_with_backtrace Misc.Fatal_error bt
-  | exception Binding_time_resolver_failure ->
+  | exception Serializable_env.Binding_time_resolver_failure ->
     TG.alias_type_of kind simple, simple
   | alias -> TG.alias_type_of kind alias, alias
 
@@ -933,8 +914,7 @@ let get_canonical_simple_exn t ?min_name_mode ?name_mode_of_existing_simple
     | Some name_mode -> name_mode
   in
   match
-    Aliases.get_canonical_element_exn
-      ~binding_time_resolver:t.binding_time_resolver (aliases t) simple
+    Aliases.get_canonical_element_exn ~resolver:t.resolver (aliases t) simple
       ~binding_times_and_modes:(names_to_types t) name_mode_simple
       ~min_name_mode ~min_binding_time:t.min_binding_time
   with
@@ -943,7 +923,7 @@ let get_canonical_simple_exn t ?min_name_mode ?name_mode_of_existing_simple
     Format.eprintf "\n%tContext is:%t typing environment@ %a\n"
       Flambda_colours.error Flambda_colours.pop print t;
     Printexc.raise_with_backtrace Misc.Fatal_error bt
-  | exception Binding_time_resolver_failure -> simple
+  | exception Serializable_env.Binding_time_resolver_failure -> simple
   | alias -> alias
 
 let get_alias_then_canonical_simple_exn t ?min_name_mode
@@ -988,8 +968,7 @@ let compute_joined_aliases base_env alias_candidates envs_at_uses =
           if Aliases.Alias_set.is_empty alias_set
           then new_aliases
           else
-            Aliases.add_alias_set
-              ~binding_time_resolver:base_env.binding_time_resolver
+            Aliases.add_alias_set ~resolver:base_env.resolver
               ~binding_times_and_modes:(names_to_types base_env) new_aliases
               name alias_set)
         alias_candidates (aliases base_env)
