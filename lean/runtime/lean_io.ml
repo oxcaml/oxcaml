@@ -1456,18 +1456,42 @@ let lean_io_metadata path = metadata ~lstat:false path
 
 let lean_io_symlink_metadata path = metadata ~lstat:true path
 
-let temp_dir_name () = Filename.get_temp_dir_name ()
+(* The directory for temporary files, as libuv's [uv_os_tmpdir] chooses it: the
+   value of the first of these variables that is set, even if it is empty, or
+   /tmp if none is set. One trailing slash is removed from a longer value. *)
+let temp_dir_name () =
+  let dir =
+    match List.find_map Sys.getenv_opt ["TMPDIR"; "TMP"; "TEMP"; "TEMPDIR"] with
+    | Some dir -> dir
+    | None -> "/tmp"
+  in
+  let length = String.length dir in
+  if length > 1 && dir.[length - 1] = '/'
+  then String.sub dir 0 (length - 1)
+  else dir
 
-(* Creates [tmp.XXXXXXXX] in the directory for temporary files with [make],
-   trying other names while the name is taken, as [mkstemp] and [mkdtemp] do. *)
+(* Creates a file named after Lean's pattern [tmp.XXXXXXXX] in the directory for
+   temporary files with [make], trying other names while the name is taken, as
+   [mkstemp] and [mkdtemp] do. The C library replaces the X at the end of the
+   pattern with random letters and digits: all of them on macOS, and the last
+   six on Linux. As in Lean, an empty name for the directory is an error. *)
 let make_temporary make =
   let random = Random.State.make_self_init () in
   let dir = temp_dir_name () in
+  if String.equal dir "" then raise (Unix.Unix_error (ENOENT, "mkstemp", ""));
+  let dir = if String.ends_with ~suffix:"/" dir then dir else dir ^ "/" in
+  let characters =
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+  in
+  let random_part count =
+    String.init count (fun _ ->
+        characters.[Random.State.int random (String.length characters)])
+  in
   let rec attempt tries =
     let name =
-      Printf.sprintf "tmp.%08x" (Random.State.bits random land 0xffff_ffff)
+      if linux then "tmp.XX" ^ random_part 6 else "tmp." ^ random_part 8
     in
-    let path = Filename.concat dir name in
+    let path = dir ^ name in
     match make path with
     | result -> path, result
     | exception Unix.Unix_error (EEXIST, _, _) when tries > 0 ->
