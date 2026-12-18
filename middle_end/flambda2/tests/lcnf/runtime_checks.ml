@@ -2198,6 +2198,31 @@ let check_failing_spawn_hook () =
       (describe_status status) text wanted
   | None, _ -> fail "tasks after a failing spawn hook: the program does not end"
 
+(* The two ways in which the tasks of the pool run: in fibers, or on the stacks
+   of the workers when [Xmain_stack_size] is above [Xfiber_stack_size]. *)
+let task_stacks =
+  [ "in fibers", "";
+    "on the stacks of the workers", "Xmain_stack_size=2M,Xfiber_stack_size=1M"
+  ]
+
+(* Runs this program again with [args] once for each element of [task_stacks],
+   and checks that it exits with status 0. [what] describes the child. *)
+let check_with_task_stacks ?(runparam = "") ?env what args =
+  List.iter
+    (fun (stacks, stack_sizes) ->
+      let runparam =
+        String.concat ","
+          (List.filter (fun s -> s <> "") [runparam; stack_sizes])
+      in
+      match run_again_for_a_while ~runparam ?env args with
+      | Some (WEXITED 0), _ -> ()
+      | Some status, text ->
+        fail "%s, with tasks %s: the program %s (%S)" what stacks
+          (describe_status status) text
+      | None, _ ->
+        fail "%s, with tasks %s: the program does not end" what stacks)
+    task_stacks
+
 (* [LEAN_NUM_THREADS] is read as Lean reads it, with C's [atoi] and a conversion
    to an unsigned 32-bit number. The child, run with the argument [threads],
    starts the task manager and creates a task. It exits with status 10 if the
@@ -2233,6 +2258,47 @@ let check_num_threads () =
       "1_0", true;
       "3abc", true;
       "99999999999999999999", true ]
+
+(* A worker with nothing to run resolves a dropped promise and runs the callback
+   on it. The callback starts a task and polls until the task has finished.
+   Another worker runs the task, even when [LEAN_NUM_THREADS] is 1, since in
+   Lean the callback runs in the thread that drops the promise and occupies no
+   worker. The task used to be left to the worker that ran the callback. The
+   child is run with the argument [polling-callback]. *)
+let[@inline never] drop_with_polling_callback out =
+  let promise : int Lean_task.promise = Lean_task.new_promise () in
+  ignore
+    (Lean_task.map
+       (fun (_ : int option) ->
+         let task = Lean_task.spawn (fun () -> 20) ~priority:0 in
+         while not (Lean_task.finished task) do
+           Unix.sleepf 0.001
+         done;
+         Lean_task.resolve out (Lean_task.get task + 1))
+       (Lean_task.promise_result promise)
+       ~priority:0 ~sync:true
+      : unit Lean_task.t)
+
+let poll_in_callback () =
+  Lean_task.init ();
+  let out : int Lean_task.promise = Lean_task.new_promise () in
+  let waiting =
+    Lean_task.spawn
+      (fun () -> Lean_task.get (Lean_task.promise_result out))
+      ~priority:0
+  in
+  (* Until the task waits and its worker has nothing to run. *)
+  Unix.sleepf 0.1;
+  drop_with_polling_callback out;
+  (* Not [Lean_task.get], which could run the callback in this domain. *)
+  while not (Lean_task.finished waiting) do
+    Unix.sleepf 0.001
+  done;
+  exit (if Lean_task.get waiting = Some 21 then 0 else 3)
+
+let check_polling_callback () =
+  check_with_task_stacks "a callback on a dropped promise that polls for a task"
+    ~env:["LEAN_NUM_THREADS=1"] ["polling-callback"]
 
 (* The error for a conversion of a large number gives its number of bits
    instead of its digits, which take quadratic time to print. *)
@@ -3007,6 +3073,7 @@ let check_all () =
   check_heartbeats_per_domain ();
   check_failing_spawn_hook ();
   check_num_threads ();
+  check_polling_callback ();
   check_large_conversion_errors ();
   check_unchecked_out_of_bounds ();
   check_float_of_bits ();
@@ -3052,6 +3119,7 @@ let () =
   | [_; "array-equality"] -> compare_arrays_after_a_task ()
   | [_; "failing-hook"] -> spawn_after_failing_hook ()
   | [_; "threads"] -> report_pool ()
+  | [_; "polling-callback"] -> poll_in_callback ()
   | [_; "many-promises"] -> wait_with_many_promises ()
   | [_; "claims"] -> claim_collections ()
   | [_; "pulses"] -> wait_for_pulses ()

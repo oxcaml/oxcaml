@@ -652,6 +652,16 @@ let dropped_resolved = Atomic.make 0
 
 let draining = Atomic.make 0
 
+(** The number of workers among the domains counted by [draining]. In Lean, the
+    callbacks on a dropped promise run in the thread that drops it, and so
+    occupy no worker of the pool. A worker that runs them is therefore not
+    counted against [max_workers]. A task that a callback starts and then polls
+    for can thus run, even if the pool has a single worker. *)
+let resolving = Atomic.make 0
+
+(** Whether as many workers are running tasks as may do so at once. *)
+let[@inline] at_capacity s = running s - Atomic.get resolving >= max_workers
+
 (** How many promises have not been resolved. *)
 let unresolved = Atomic.make 0
 
@@ -996,7 +1006,8 @@ and enqueue item ~first =
           if s.idle >= s.queued
           then s, `Wake
           else if
-            s.workers - s.blocked < max_workers && s.workers < s.worker_limit
+            s.workers - s.blocked - Atomic.get resolving < max_workers
+            && s.workers < s.worker_limit
           then { s with workers = s.workers + 1; idle = s.idle + 1 }, `Spawn
           else if s.idle > 0
           then s, `Wake
@@ -1064,10 +1075,18 @@ and worker () =
 and work ~wait =
   let seen = Atomic.get collections in
   Sys.poll_actions ();
-  drain_dropped ();
+  if has_dropped ()
+  then (
+    (* The worker is not idle while it runs the callbacks of dropped promises.
+       If it were counted as idle, a task started by a callback would be left to
+       this worker, and so would not run until the callback returned. *)
+    update (fun s -> { s with idle = s.idle - 1 }, ());
+    drain_dropped ();
+    update (fun s -> { s with idle = s.idle + 1 }, ());
+    settled ());
   let item =
     update (fun s ->
-        if s.queued = 0 || running s >= max_workers
+        if s.queued = 0 || at_capacity s
         then s, None
         else
           match pop_first s.queues with
@@ -1091,7 +1110,7 @@ and work ~wait =
        only add one at a poll, and there is no poll between here and the
        wait. *)
     if
-      (s.queued = 0 || running s >= max_workers)
+      (s.queued = 0 || at_capacity s)
       && Atomic.get collections = seen
       && not (has_dropped ())
     then sleep_wait pool (if timed then wait else -1);
@@ -1112,6 +1131,8 @@ and drain_dropped () =
   if has_dropped ()
   then (
     Atomic.incr draining;
+    let worker = Atomic.Loc.get [%atomic.loc (context ()).in_pool] in
+    if worker then Atomic.incr resolving;
     let none = Done (Lean_share.share (Obj.repr None)) in
     let resolved =
       List.filter_map
@@ -1124,6 +1145,7 @@ and drain_dropped () =
         List.iter notify dependents;
         Atomic.incr dropped_resolved)
       resolved;
+    if worker then Atomic.decr resolving;
     Atomic.decr draining;
     wake_waiters ())
 
