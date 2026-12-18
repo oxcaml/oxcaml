@@ -411,12 +411,14 @@ CAMLprim value lean_sleep_unlock(value v_which)
 }
 
 /* Waits, with the mutex held, until woken or until [v_nanos] nanoseconds
-   have passed. A negative [v_nanos] means no time limit. */
+   have passed. A negative [v_nanos] means no time limit. No signal handler
+   is run on entering the blocking section, since a handler could raise an
+   exception, or need the mutex, while the mutex is held. */
 CAMLprim value lean_sleep_wait(value v_which, value v_nanos)
 {
   int which = Int_val(v_which);
   long nanos = Long_val(v_nanos);
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   if (nanos < 0) {
     pthread_cond_wait(&sleep_cond[which], &sleep_mutex[which]);
   } else {

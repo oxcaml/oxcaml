@@ -2410,6 +2410,62 @@ let check_thread_limit () =
        SIGABRT and a message that starts with %S"
       (describe_status status) text wanted
 
+(* An asynchronous exception raised while a domain waits for a task leaves the
+   mutexes of the scheduler unlocked. The child, run with the argument
+   [interrupted-waits], waits again and again for two tasks while a signal
+   handler raises [Sys.Break] in the main domain five thousand times a second. A
+   handler that ran while the main domain held the mutex in which it sleeps used
+   to leave the mutex locked, and every domain then waited for it indefinitely.
+   The child ends without waiting for its tasks, since a task that the main
+   domain was running when it was interrupted never finishes. *)
+let wait_while_interrupted () =
+  Lean_task.init ();
+  let spin n =
+    let sum = ref 0 in
+    for i = 1 to n do
+      sum := !sum + (i land 3)
+    done;
+    !sum
+  in
+  let wait_for_two n =
+    List.iter
+      (fun task -> ignore (Lean_task.get task : int))
+      (List.init 2 (fun _ -> Lean_task.spawn (fun () -> spin n) ~priority:0))
+  in
+  (* The workers are created while the signal is blocked, so that only the main
+     domain runs the handler. *)
+  ignore (Unix.sigprocmask SIG_BLOCK [Sys.sigalrm] : int list);
+  wait_for_two 50_000_000;
+  let armed = ref false in
+  (Sys.set_signal [@alert "-unsafe_multidomain"]) Sys.sigalrm
+    (Signal_handle (fun _ -> if !armed then raise Sys.Break));
+  ignore
+    (Unix.setitimer ITIMER_REAL { it_interval = 0.0002; it_value = 0.0002 }
+      : Unix.interval_timer_status);
+  ignore (Unix.sigprocmask SIG_UNBLOCK [Sys.sigalrm] : int list);
+  for _ = 1 to 100_000 do
+    match
+      Sys.with_async_exns (fun () ->
+          armed := true;
+          wait_for_two 3_000;
+          armed := false)
+    with
+    | () -> ()
+    | exception Sys.Break -> armed := false
+  done;
+  Unix._exit 0
+
+let check_interrupted_waits () =
+  match
+    run_again_for_a_while ~env:["LEAN_NUM_THREADS=2"] ["interrupted-waits"]
+  with
+  | Some (WEXITED 0), _ -> ()
+  | Some status, text ->
+    fail "waits interrupted by a signal handler: the program %s (%S)"
+      (describe_status status) text
+  | None, _ ->
+    fail "waits interrupted by a signal handler: the program does not end"
+
 (* The error for a conversion of a large number gives its number of bits
    instead of its digits, which take quadratic time to print. *)
 let check_large_conversion_errors () =
@@ -3187,6 +3243,7 @@ let check_all () =
   check_dedicated_flood ();
   check_spawn_recovers ();
   check_thread_limit ();
+  check_interrupted_waits ();
   check_large_conversion_errors ();
   check_unchecked_out_of_bounds ();
   check_float_of_bits ();
@@ -3235,6 +3292,7 @@ let () =
   | [_; "polling-callback"] -> poll_in_callback ()
   | [_; "dedicated-flood"] -> flood_with_dedicated_tasks ()
   | [_; "spawn-recovers"] -> recover_from_failed_spawn ()
+  | [_; "interrupted-waits"] -> wait_while_interrupted ()
   | [_; "many-promises"] -> wait_with_many_promises ()
   | [_; "claims"] -> claim_collections ()
   | [_; "pulses"] -> wait_for_pulses ()
