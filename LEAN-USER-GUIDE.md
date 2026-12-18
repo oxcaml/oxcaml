@@ -144,6 +144,12 @@ exceptions, its signals and its minor heap) calls
 process before then, an initialiser of a Lean module say, sets `SIGPIPE`
 to be ignored, as Lean does; the host can set it again afterwards.
 
+Once the host's main domain has begun to exit, a Lean task can no longer
+end the process. So a function that the host gives to `at_exit` must not
+wait for a Lean task that may call `IO.Process.exit` or panic: the
+program would wait for ever. The same holds after the host catches an
+exception that escaped `Lean_types.Program.run`.
+
 A program made of several Lean modules lists them on the command line with
 imported modules first, as for OxCaml files.
 

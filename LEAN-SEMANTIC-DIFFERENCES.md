@@ -32,6 +32,11 @@ What is not supported at all (the elaborator, C code written against
   fails too. A line longer than the channel's buffer (64 KiB) that has not
   all come is returned in parts, and a character that a part ends in the
   middle of becomes U+FFFD.
+- **Standard output that does not block.** When standard output is full
+  and does not block, a read from standard input fails with the error for
+  "try again", because the runtime flushes standard output first; Lean
+  reads. Output that could not be written when a child was started stays
+  in the buffer and is written later; Lean drops it.
 - **Dropped tasks.** A task that nothing refers to still runs. Lean
   discards it if it is queued and asks it to cancel if it is running.
 - **Dropped promises.** A promise that is dropped unresolved resolves to
@@ -196,6 +201,10 @@ What is not supported at all (the elaborator, C code written against
   exits, without running the functions that an OxCaml host program gave to
   `at_exit`. Lean's C `exit` runs the functions given to `atexit` on the
   thread that calls it.
+- **An error from `main` while a task exits.** When `main` fails with an
+  error at the moment a task calls `IO.Process.exit`, the message
+  `uncaught exception: ...` may be printed although the status is the
+  task's. Lean prints no message then.
 - **SIGPIPE in an initialiser.** A program ignores SIGPIPE from the start
   of its `main`, and from the first child that an `initialize` declaration
   starts. An initialiser that writes to a closed pipe before either ends
