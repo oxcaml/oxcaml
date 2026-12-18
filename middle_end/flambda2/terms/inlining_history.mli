@@ -111,12 +111,17 @@ module Relative : sig
      child] *)
   val between_scoped_locations :
     parent:Debuginfo.Scoped_location.t -> child:Debuginfo.Scoped_location.t -> t
+
+  val inside_inlined_apply :
+    dbg:Debuginfo.t -> callee:Absolute.t -> apply_relative_history:t -> t
 end
 
 module Tracker : sig
   type t
 
   val empty : Compilation_unit.t -> t
+
+  val create : absolute:Absolute.t -> relative:Relative.t -> t
 
   val absolute : t -> Absolute.t
 
@@ -135,15 +140,6 @@ module Tracker : sig
     name:string ->
     t ->
     Absolute.t * Relative.t
-
-  (* To be call when a call is inlined. Returns the tracker to use inside the
-     inlined call. *)
-  val enter_inlined_apply :
-    dbg:Debuginfo.t ->
-    callee:Absolute.t ->
-    apply_relative_history:Relative.t ->
-    t ->
-    t
 
   (* Returns the tracker to be used while simplifying a function with the
      provided absolute history. *)

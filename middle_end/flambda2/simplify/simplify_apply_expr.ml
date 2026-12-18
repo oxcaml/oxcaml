@@ -770,10 +770,13 @@ let simplify_direct_partial_application ~simplify_expr dacc apply
         in
         let name = Function_slot.name callee's_function_slot ^ "_partial" in
         let absolute_history, relative_history =
+          (* The [dacc]'s relative history is empty at this point: it has been
+             moved to the [apply]'s relative history during
+             [simplify_apply_shared]. *)
           DE.inlining_history_tracker (DA.denv dacc)
           |> Inlining_history.Tracker.fundecl
-               ~function_relative_history:Inlining_history.Relative.empty ~dbg
-               ~name
+               ~function_relative_history:(Apply.relative_history apply)
+               ~dbg ~name
         in
         let code_id =
           (* [name] is derived from the callee's function slot rather than the
@@ -1352,10 +1355,6 @@ let simplify_apply_shared dacc apply : _ simplify_apply_shared_result =
        [simplify_apply_shared] has already rewritten with the current inlining
        context: simplifying them with that context again would add its frames a
        second time.
-
-       CR yusumez: The same goes for inlining histories, which this doesn't
-       reset: the rebuilt applications and partial application wrappers get the
-       denv's relative history twice.
 
        CR bclement and ncourant: it might be better to use an explicit "term
        with rewrites" instead. *)

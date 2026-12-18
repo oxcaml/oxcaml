@@ -233,7 +233,7 @@ val generate_phantom_lets : t -> bool
 
 val inlining_history_tracker : t -> Inlining_history.Tracker.t
 
-val set_inlining_history_tracker : Inlining_history.Tracker.t -> t -> t
+val set_absolute_inlining_history : Inlining_history.Absolute.t -> t -> t
 
 val relative_history : t -> Inlining_history.Relative.t
 

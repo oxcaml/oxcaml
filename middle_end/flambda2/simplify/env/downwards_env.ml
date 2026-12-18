@@ -97,7 +97,7 @@ type source_context =
     disable_inlining : Disable_inlining.t;
     disable_partial_application_stub_generation : bool;
     inlining_state : Inlining_state.t;
-    inlining_history_tracker : Inlining_history.Tracker.t
+    absolute_inlining_history : Inlining_history.Absolute.t
   }
 
 (* The "delayed rewrites" contain the part of the source context that apply
@@ -108,7 +108,8 @@ and delayed_rewrites =
   { inlined_attribute_to_forward :
       (Inlined_attribute.t * forwarded_from:Inlined_debuginfo.t) option;
     inlined_debuginfo : Inlined_debuginfo.t;
-    lifted_continuations : lifted_continuations
+    lifted_continuations : lifted_continuations;
+    relative_inlining_history : Inlining_history.Relative.t
   }
 
 (* The "unit info" is the part of the environment that is shared by all code in
@@ -205,7 +206,8 @@ let no_lifted_continuations =
 let no_delayed_rewrites =
   { inlined_debuginfo = Inlined_debuginfo.none;
     lifted_continuations = no_lifted_continuations;
-    inlined_attribute_to_forward = None
+    inlined_attribute_to_forward = None;
+    relative_inlining_history = Inlining_history.Relative.empty
   }
 
 let print ppf
@@ -224,12 +226,13 @@ let print ppf
         { delayed_rewrites =
             { inlined_debuginfo;
               inlined_attribute_to_forward;
+              relative_inlining_history = _;
               lifted_continuations = _
             };
           disable_inlining;
           disable_partial_application_stub_generation;
           inlining_state;
-          inlining_history_tracker = _
+          absolute_inlining_history = _
         };
       continuation_context =
         { specialization_cost;
@@ -332,13 +335,14 @@ let create ~ppf_dump ~round ~machine_width ~(resolver : resolver)
     { delayed_rewrites =
         { inlined_debuginfo = Inlined_debuginfo.none;
           inlined_attribute_to_forward = None;
-          lifted_continuations = no_lifted_continuations
+          lifted_continuations = no_lifted_continuations;
+          relative_inlining_history = Inlining_history.Relative.empty
         };
       disable_inlining = Do_not_disable_inlining;
       disable_partial_application_stub_generation = false;
       inlining_state = Inlining_state.default ~round;
-      inlining_history_tracker =
-        Inlining_history.Tracker.empty (Current_unit.get_cu_exn ())
+      absolute_inlining_history =
+        Inlining_history.Absolute.empty (Current_unit.get_cu_exn ())
     }
   in
   let typing_env = TE.create ~machine_width ~resolver in
@@ -415,14 +419,17 @@ let set_inlining_state t inlining_state =
   map_source_context t (fun source_context ->
       { source_context with inlining_state })
 
-let inlining_history_tracker t = t.source_context.inlining_history_tracker
+let inlining_history_tracker t =
+  Inlining_history.Tracker.create
+    ~absolute:t.source_context.absolute_inlining_history
+    ~relative:t.source_context.delayed_rewrites.relative_inlining_history
 
 let relative_history t =
-  Inlining_history.Tracker.relative t.source_context.inlining_history_tracker
+  t.source_context.delayed_rewrites.relative_inlining_history
 
-let set_inlining_history_tracker inlining_history_tracker t =
+let set_absolute_inlining_history absolute_inlining_history t =
   map_source_context t (fun source_context ->
-      { source_context with inlining_history_tracker })
+      { source_context with absolute_inlining_history })
 
 let increment_continuation_scope t =
   { t with typing_env = TE.increment_scope t.typing_env }
@@ -451,7 +458,7 @@ let enter_set_of_closures
           disable_inlining;
           disable_partial_application_stub_generation;
           inlining_state;
-          inlining_history_tracker
+          absolute_inlining_history
         };
       runtime_context = _;
       variables_defined_at_toplevel;
@@ -474,7 +481,7 @@ let enter_set_of_closures
         disable_inlining;
         disable_partial_application_stub_generation;
         inlining_state;
-        inlining_history_tracker
+        absolute_inlining_history
       };
     variables_defined_at_toplevel;
     cse = CSE.empty;
@@ -836,15 +843,14 @@ let enter_inlined_apply ~called_code ~apply ~was_inline_always t =
         delayed_rewrites =
           { t.source_context.delayed_rewrites with
             inlined_debuginfo;
-            inlined_attribute_to_forward
+            inlined_attribute_to_forward;
+            relative_inlining_history =
+              Inlining_history.Relative.inside_inlined_apply
+                ~callee:(Code.absolute_history called_code)
+                ~dbg:(Apply.dbg apply)
+                ~apply_relative_history:(Apply.relative_history apply)
           };
-        inlining_state;
-        inlining_history_tracker =
-          Inlining_history.Tracker.enter_inlined_apply
-            ~callee:(Code.absolute_history called_code)
-            ~dbg:(Apply.dbg apply)
-            ~apply_relative_history:(Apply.relative_history apply)
-            t.source_context.inlining_history_tracker
+        inlining_state
       }
   }
 
@@ -956,7 +962,6 @@ let enter_set_of_handlers t ~lifted_free_vars ~lifted_params ~is_cold
   }
 
 let for_resimplification t =
-  (* CR bclement and yusumez: this does not reset inlining histories *)
   map_source_context t (fun source_context ->
       { source_context with delayed_rewrites = no_delayed_rewrites })
 
