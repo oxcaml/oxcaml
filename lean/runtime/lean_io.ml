@@ -1674,10 +1674,13 @@ let lean_io_process_child_wait (_ : stdio_config) child : int io =
       Mutex.protect process.lock (fun () -> wait_for_code process))
 
 (* While a task waits for the child, that task is the one to find out that
-   it has exited. *)
+   it has exited. A program may call this again and again until the child
+   has exited, which may wait for a handle to be closed, as [wait_for_exit]
+   does: so this collects too, at a bounded rate. *)
 let lean_io_process_child_try_wait (_ : stdio_config) child : int option io =
   let process = child.process in
   protect (fun () ->
+      if awaited () then close_unreachable_if_due ();
       reap_children ();
       Mutex.protect process.lock (fun () -> exit_code_now process))
 

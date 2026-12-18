@@ -51,6 +51,19 @@ def partialLine : IO String := do
   let ready ← child.stdout.getLine
   return ready ++ (← child.stdout.getLine)
 
+/-- Asks whether a child has exited, every 5ms, for at most 10 seconds. -/
+partial def pollExit
+    (child : IO.Process.Child { stdin := .null, stdout := .null })
+    (tries : Nat := 2000) : IO String := do
+  match ← child.tryWait with
+  | some code => return s!"{code}"
+  | none =>
+    if tries == 0 then
+      child.kill
+      return "still running"
+    IO.sleep 5
+    pollExit child (tries - 1)
+
 def main : IO Unit := do
   let child ←
     IO.Process.spawn { cmd := "cat", stdin := .piped, stdout := .null }
@@ -72,3 +85,8 @@ def main : IO Unit := do
   stdin.flush
   IO.println s!"waiting: {(← IO.wait waiting).toOption}"
   IO.println s!"partial line: {repr (← partialLine)}"
+  -- Asked for with tryWait, again and again.
+  let child ←
+    IO.Process.spawn { cmd := "cat", stdin := .piped, stdout := .null }
+  let child ← feed child "hello\n"
+  IO.println s!"polled: {← pollExit child}"
