@@ -202,6 +202,13 @@ let path_components path =
        []
        (String.split_on_char '/' path))
 
+(* A name of [file] that the linker and the archiver take as it is: they
+   search the load path for an implicit name ([dir/file] too), where they
+   could find another file of that name, or none under -nocwd, for a file
+   that this command made or named. *)
+let explicit file =
+  if Filename.is_implicit file then Filename.current_dir_name / file else file
+
 (* [Unix.realpath] and [Unix.readlink], which the compiler's library cannot
    name: the driver gives them (see [set_unix]). *)
 let realpath = ref (fun path -> path)
@@ -664,7 +671,9 @@ let compile_library_units compilers ~dir units =
        set up if nothing was compiled above. *)
     Compmisc.init_path ();
     compilers.create_archive
-      (List.map (fun unit -> (dir / unit) ^ compilers.obj_ext) archived_units)
+      (List.map
+         (fun unit -> explicit ((dir / unit) ^ compilers.obj_ext))
+         archived_units)
       archive)
 
 let lean_dir () = Option.value !Oxcaml_flags.lean_dir ~default:"_lean"
@@ -732,7 +741,34 @@ let compile_with_library compilers ~library ~export ~file ~root ~components
      writes for the module, beside its [.olean] file. Paths are compared
      with symbolic links resolved, in their parents and in the files
      themselves, before anything is written. *)
-  let library_path = resolved_path library in
+  (* [resolved_path] drops [..] before it resolves links: an output path
+     with [..] after a link to the library would escape the check. *)
+  if List.mem ".." (String.split_on_char '/' output_prefix) then
+    fatal
+      "%s: the output %s has a .. component, which is not allowed with \
+       -lean-library (a link before it could lead into the library): name the \
+       output without .."
+      file output_prefix;
+  let library_path =
+    match !realpath library with
+    | resolved -> path_components resolved
+    | exception _ -> resolved_path library
+  in
+  let unit_outputs =
+    List.map (( ^ ) output_prefix)
+      [
+        ".lcnf";
+        ".mli";
+        ".deps";
+        ".user";
+        ".cmi";
+        ".cmx";
+        ".cmt";
+        ".cmti";
+        Config.ext_obj;
+      ]
+    @ if !Clflags.keep_asm_file then [ output_prefix ^ ".s" ] else []
+  in
   List.iter
     (fun output ->
       let rec below dir root =
@@ -746,20 +782,17 @@ let compile_with_library compilers ~library ~export ~file ~root ~components
           "%s: the output %s would be in the Lean library %s, which is never \
            changed once complete: write it elsewhere."
           file output library)
-    (List.map (( ^ ) output_prefix)
-       [
-         ".lcnf";
-         ".mli";
-         ".deps";
-         ".user";
-         ".cmi";
-         ".cmx";
-         ".cmt";
-         ".cmti";
-         Config.ext_obj;
-       ]
-    @ List.map (( ^ ) module_path) (".olean" :: module_extensions));
+    (unit_outputs @ List.map (( ^ ) module_path) (".olean" :: module_extensions));
   let known = output_dir :: include_directories () in
+  List.iter
+    (fun dir ->
+      if String.contains dir ':' then
+        fatal
+          "%s: the directory %s, searched for compiled modules, has a colon in \
+           its name, which LEAN_PATH cannot hold: Lean would search other \
+           directories than OxCaml. Rename it, or name it through a link."
+          file dir)
+    known;
   let search = known @ [ library ] in
   List.iter add_include_directory
     [ library; output_dir; "+unix"; "+lean_runtime" ];
@@ -781,15 +814,18 @@ let compile_with_library compilers ~library ~export ~file ~root ~components
             the file is under module, give -lean-module."
            file (String.concat ", " there)
            (if List.length there = 1 then "is" else "are"));
+  (* An output that is there is removed before anything is written, so that
+     each is a new file: nothing is written through an existing name, which
+     could be a hard link to a file of the library, say. *)
+  List.iter
+    (fun file -> if Sys.file_exists file then Sys.remove file)
+    (unit_outputs
+    @ (olean :: (if !Oxcaml_flags.lean_module then module_files else [])));
   (* Until the unit is compiled, its record says that it is not: the files
      of an earlier compilation are not linked with those of this one. *)
   let record = output_prefix ^ ".user" in
   write_lines record [];
   make_directory (Filename.dirname olean);
-  if !Oxcaml_flags.lean_module then
-    List.iter
-      (fun file -> if Sys.file_exists file then Sys.remove file)
-      module_files;
   run
     ~what:(elaborating ~file components)
     (lean ~path:search
@@ -838,7 +874,21 @@ let compile_with_library compilers ~library ~export ~file ~root ~components
 
 (* What the driver cannot do with a Lean file is refused before anything is
    run or written. *)
+(* -I-manifest and -H-manifest, whose entries the load path takes before
+   directories: the driver checks the directories that Lean and OxCaml
+   search for a module, and cannot check a manifest. *)
+let check_no_manifest what =
+  match (!Clflags.include_manifests, !Clflags.hidden_include_manifests) with
+  | [], [] -> ()
+  | _ :: _, _ | _, _ :: _ ->
+      fatal
+        "%s: -I-manifest and -H-manifest cannot be used with Lean code: the \
+         driver checks that Lean and OxCaml take a module from the same \
+         directory, which it cannot do for the entries of a manifest."
+        what
+
 let check_supported file =
+  check_no_manifest file;
   let classic =
     match !Oxcaml_flags.Flambda2.classic_mode with
     | Set classic -> classic
@@ -946,7 +996,7 @@ let compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file =
             compile_with_library compilers ~library ~export ~file ~root
               ~components ~unit ~output_prefix
       with Sys_error message -> fatal "%s: %s" file message);
-  output_prefix ^ obj_ext
+  explicit (output_prefix ^ obj_ext)
 
 let make_library ~interface ~implementation ~create_archive ~obj_ext ~lib_ext
     dir =
@@ -1172,7 +1222,7 @@ let runtime_marker_crc ~lib_ext objects =
    which every unit made from Lean does and no other unit needs to, and it
    is not a pack, which inherits the imports of its members and is taken
    like other units. *)
-let imports_lean_from_lcnf file =
+let imports_lean_from_lcnf ~marker file =
   match Compilenv.read_unit_info file with
   | info, _ -> (
       match info.Cmx_format.ui_defines with
@@ -1194,10 +1244,14 @@ let imports_lean_from_lcnf file =
    that this compiler made from a Lean module, with how to run the module's
    [main], if its record says that the [.cmx] and the object file beside it
    are the files made. *)
-let lean_unit ~record_of ~obj_ext file =
+let lean_unit ~record_of ~marker ~obj_ext file =
   match find_unit_file ~obj_ext file with
   | None -> None
-  | Some file when not (imports_lean_from_lcnf file) -> None
+  | Some file when not (imports_lean_from_lcnf ~marker file) -> None
+  | Some file when not (Filename.check_suffix file obj_ext) ->
+      (* Found through a manifest, which may name it otherwise. *)
+      check_no_manifest file;
+      None
   | Some file -> (
       let prefix = Filename.chop_suffix file obj_ext in
       let unit = String.capitalize_ascii (Filename.basename prefix) in
@@ -1285,6 +1339,7 @@ let link_inputs ~implementation ~obj_ext ~lib_ext objects =
   match List.filter_map snd found with
   | [] -> objects
   | _ :: _ ->
+      check_no_manifest "Linking units made from Lean";
       (match !Oxcaml_flags.lean_library with
       | None ->
           check_not_library lean_lib;
@@ -1292,7 +1347,28 @@ let link_inputs ~implementation ~obj_ext ~lib_ext objects =
       | Some library ->
           check_library library;
           check_versions ~dir:library ~export:(export_directory ())
-            ~record:false);
+            ~record:false;
+          (* Nor is the program written in the library. *)
+          let target =
+            Option.value !Clflags.output_name
+              ~default:Config.default_executable_name
+          in
+          let rec below dir root =
+            match (dir, root) with
+            | _, [] -> true
+            | d :: dir, r :: root -> String.equal d r && below dir root
+            | [], _ :: _ -> false
+          in
+          if
+            below (resolved_path target)
+              (match !realpath library with
+              | resolved -> path_components resolved
+              | exception _ -> resolved_path library)
+          then
+            fatal
+              "The output %s would be in the Lean library %s, which is never \
+               changed once complete: write it elsewhere."
+              target library);
       List.iter add_include_directory [ lean_lib; "+unix"; "+lean_runtime" ];
       check_unit_versions ~obj_ext objects;
       set_task_fibers ();
@@ -1308,7 +1384,7 @@ let link_inputs ~implementation ~obj_ext ~lib_ext objects =
           [
             "unix" ^ lib_ext;
             "lean_runtime" ^ lib_ext;
-            lean_lib / ("lean_lib" ^ lib_ext);
+            explicit (lean_lib / ("lean_lib" ^ lib_ext));
           ]
       in
       let entry =
@@ -1318,9 +1394,11 @@ let link_inputs ~implementation ~obj_ext ~lib_ext objects =
             let source_file = output_prefix ^ ".ml" in
             write_lines source_file (entry_point unit main);
             (* The interface of the unit is the one beside its [.cmx]: its
-               directory is searched first, before the current directory
-               (OxCaml searches the last of [Clflags.include_dirs] first,
-               after the current directory unless -nocwd). *)
+               directory is searched first, before the current directory and
+               those of OCAMLPARAM (OxCaml searches the current directory
+               first unless -nocwd, then the last of
+               [Compenv.first_include_dirs], ..., the last of
+               [Clflags.include_dirs], ...). *)
             let dir path : Clflags.include_dir =
               { path; cmx_guaranteed = false }
             in
@@ -1328,14 +1406,14 @@ let link_inputs ~implementation ~obj_ext ~lib_ext objects =
               [
                 R (Clflags.no_cwd, true);
                 R
-                  ( Clflags.include_dirs,
-                    !Clflags.include_dirs
+                  ( Compenv.first_include_dirs,
+                    !Compenv.first_include_dirs
                     @ (if !Clflags.no_cwd then []
                        else [ dir Filename.current_dir_name ])
                     @ [ dir (Filename.dirname file) ] );
               ]
               (fun () -> implementation ~source_file ~output_prefix);
-            [ output_prefix ^ obj_ext ]
+            [ explicit (output_prefix ^ obj_ext) ]
         | (_, (None | Some (_, _, None))) :: _ | [] -> []
       in
       (* The libraries go first: OxCaml code before the first unit made from

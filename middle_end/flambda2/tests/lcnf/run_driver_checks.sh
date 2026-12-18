@@ -1529,7 +1529,16 @@ check_link_lookup() {
   compile_in lookup_cwd -c Lookup.mli || return 1
   compile_in lookup_cwd -O3 -I ../../_lean -lean-dir ../../_lean -lean $lean \
     $libs ../lookup/Lookup.cmx -o lookup_entry.exe || return 1
-  (cd lookup_cwd && runs lookup_entry.exe 0 'looked up\n')
+  (cd lookup_cwd && runs lookup_entry.exe 0 'looked up\n') || return 1
+  # Nor one in a directory of OCAMLPARAM.
+  (cd lookup_cwd && OCAMLPARAM=I=.,_ $ocamlopt -O3 -I ../../_lean \
+    -lean-dir ../../_lean -lean $lean $libs ../lookup/Lookup.cmx \
+    -o lookup_param.exe) > lookup_param.log 2>&1 || {
+    echo "  $check: linking with OCAMLPARAM=I=. failed; see" \
+      "$PWD/lookup_param.log"
+    return 1
+  }
+  (cd lookup_cwd && runs lookup_param.exe 0 'looked up\n')
 }
 
 # The two initialisers that one use of a macro declares, one with
@@ -1845,6 +1854,23 @@ check_outputs_outside_library() {
     > libout/Leaf.lean
   fails_with "Leaf.deps would be in the Lean library" \
     $ocamlopt $lflags -c libout/Leaf.lean || return 1
+  # An output that is a hard link to a file of the library is replaced, not
+  # written through; -S makes the assembly file an output too; and an
+  # output path with .. is refused (a link before it could lead into the
+  # library).
+  ln checks_lean_library/Init__Data__Repr.deps libout/Hard.deps || return 1
+  printf 'prelude\nimport Init.Data.Repr\ndef h : Nat := 1\n' \
+    > libout/Hard.lean
+  compile_in . $lflags -c libout/Hard.lean || return 1
+  ln -s ../checks_lean_library/Init__Data__Repr.deps libout/Asm.s || return 1
+  cp libout/Hard.lean libout/Asm.lean || return 1
+  fails_with "Asm.s would be in the Lean library" \
+    $ocamlopt $lflags -S -c libout/Asm.lean || return 1
+  fails_with "has a .. component" \
+    $ocamlopt $lflags -o libout/../Hard.cmx -c libout/Hard.lean || return 1
+  fails_with "checks_lean_library/prog would be in the Lean library" \
+    $ocamlopt $lflags $libs libout/Hard.cmx -o checks_lean_library/prog \
+    || return 1
   if ! cmp -s libout.deps checks_lean_library/Init__Data__Repr.deps; then
     echo "  $check: the command changed a file of checks_lean_library"
     return 1
@@ -1995,6 +2021,10 @@ END
       || exit 1
     run_in quick/cache $bare Hi.cmx main.cmx -o hi || exit 1
     (cd quick/cache && runs hi 0 'hello, OxCaml\n832040\n') || exit 1
+    # The archive of the Lean directory is found without the current
+    # directory in the search path.
+    run_in quick/cache $bare -nocwd ./Hi.cmx ./main.cmx -o hi_nocwd || exit 1
+    (cd quick/cache && runs hi_nocwd 0 'hello, OxCaml\n832040\n') || exit 1
     run_in quick/library $bare -O3 -lean-library $lib Hi.lean main.ml \
       -o hi || exit 1
     (cd quick/library && runs hi 0 '"OxCaml"\n832040\n') || exit 1
@@ -2109,6 +2139,37 @@ END
   fi
 }
 
+# Search paths that the driver cannot check are refused for Lean code:
+# manifests, and a directory whose name LEAN_PATH cannot hold. An object
+# that the command compiles is linked as it is, not looked up in the search
+# path, where another of the same name could come first.
+check_search_path_limits() {
+  local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
+  make_test_library || return 1
+  rm -rf limits || return 1
+  mkdir -p 'limits/col:on' limits/pkg/pkg || return 1
+  printf 'prelude\nimport Init.Data.Repr\ndef x : Nat := 1\n' \
+    > limits/Lim.lean
+  : > limits/manifest || return 1
+  fails_with "-I-manifest and -H-manifest cannot be used with Lean code" \
+    sh -c "cd limits && MANIFEST_FILES_ROOT=. \
+      $ocamlopt $lflags -I-manifest manifest -c Lim.lean" || return 1
+  fails_with "has a colon in its name" \
+    sh -c "cd limits && $ocamlopt $lflags -I col:on -c Lim.lean" || return 1
+  printf 'prelude\nimport Init.Data.Repr\ndef which : Nat := 1\n' \
+    > limits/pkg/Nest.lean
+  printf 'prelude\nimport Init.Data.Repr\ndef which : Nat := 2\n' \
+    > limits/pkg/pkg/Nest.lean
+  compile_in limits $lflags -c pkg/pkg/Nest.lean || return 1
+  echo 'let () = print_endline (Lean_types.Nat.to_string Nest.which)' \
+    > limits/usenest.ml
+  compile_in limits $lflags -c pkg/Nest.lean || return 1
+  compile_in limits $lflags -I pkg -c usenest.ml || return 1
+  compile_in limits $lflags -nocwd pkg/Nest.lean ./usenest.cmx -o nest \
+    || return 1
+  (cd limits && runs nest 0 '1\n')
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
     imported_initialisers scalar_type_names array_element_types \
@@ -2126,6 +2187,7 @@ for check in stale_interface several_inputs archive_order \
     undeclared_companions search_scope outputs_outside_library \
     unit_versions failed_elaboration lost_ctoridx_type \
     handles_sent_through_promises quick_start lookalike_units \
+    search_path_limits \
     queued_reader_at_the_end; do
   if "check_$check"; then
     echo "PASS $check"
