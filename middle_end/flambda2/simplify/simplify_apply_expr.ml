@@ -97,23 +97,11 @@ let loopify_decision_for_call dacc apply =
         then loopify_state
         else Loopify_state.do_not_loopify)
 
-(* For simplifying terms built from the simplified [apply]. Every [Debuginfo.t]
-   in such terms must derive from [Apply.dbg apply], which
-   [simplify_apply_shared] has already rewritten with the current inlining
-   context: simplifying them with that context again would add its frames a
-   second time. *)
-(* CR yusumez: The same goes for inlining histories, which this doesn't reset:
-   the rebuilt applications and partial application wrappers get the denv's
-   relative history twice. *)
-let dacc_for_terms_built_from_apply dacc =
-  DA.map_denv dacc ~f:DE.clear_inlined_debuginfo
-
 let simplify_expr_built_from_apply ~simplify_expr dacc expr ~down_to_up =
-  simplify_expr (dacc_for_terms_built_from_apply dacc) expr ~down_to_up
+  simplify_expr dacc expr ~down_to_up
 
 let simplify_self_tail_call dacc apply self_cont ~down_to_up =
-  Simplify_apply_cont_expr.simplify_apply_cont
-    (dacc_for_terms_built_from_apply dacc)
+  Simplify_apply_cont_expr.simplify_apply_cont dacc
     (Apply_cont_expr.create self_cont ~args:(Apply.args apply)
        ~dbg:(Apply.dbg apply))
     ~down_to_up
@@ -247,11 +235,6 @@ type result_types =
 
 let keep_apply dacc ~down_to_up apply ~result_types ~callee_is_cold =
   let denv = DA.denv dacc in
-  let apply =
-    Apply.with_exn_continuation apply
-      (DE.add_lifted_args_to_exn_continuation denv
-         (Apply.exn_continuation apply))
-  in
   let dacc, use_id, result_arity =
     match Apply.continuation apply with
     | Never_returns -> dacc, None, None
@@ -1341,11 +1324,14 @@ let simplify_apply_shared dacc apply : _ simplify_apply_shared_result =
         | Some (inlined_from_env, ~forwarded_from) ->
           inlined_from_env, Some forwarded_from)
     in
+    let exn_continuation =
+      DE.add_lifted_args_to_exn_continuation (DA.denv dacc)
+        (Apply.exn_continuation apply)
+    in
     let apply =
       Apply.create ~callee:simplified_callee
-        ~continuation:(Apply.continuation apply)
-        (Apply.exn_continuation apply)
-        ~args ~args_arity:(Apply.args_arity apply)
+        ~continuation:(Apply.continuation apply) exn_continuation ~args
+        ~args_arity:(Apply.args_arity apply)
         ~return_arity:(Apply.return_arity apply)
         ~call_kind:(Apply.call_kind apply)
         ~return_mode:(Apply.return_mode apply)
@@ -1358,6 +1344,22 @@ let simplify_apply_shared dacc apply : _ simplify_apply_shared_result =
              ~earlier:(DE.relative_history (DA.denv dacc))
              ~later:(Apply.relative_history apply))
     in
+    (* [simplify_apply_shared] performs all the necessary rewrites; clear them
+       to ensure that we don't apply them twice.
+
+       In particular, when we build terms from the simplified [apply], every
+       [Debuginfo.t] in such terms must derive from [Apply.dbg apply], which
+       [simplify_apply_shared] has already rewritten with the current inlining
+       context: simplifying them with that context again would add its frames a
+       second time.
+
+       CR yusumez: The same goes for inlining histories, which this doesn't
+       reset: the rebuilt applications and partial application wrappers get the
+       denv's relative history twice.
+
+       CR bclement and ncourant: it might be better to use an explicit "term
+       with rewrites" instead. *)
+    let dacc = DA.map_denv ~f:DE.for_resimplification dacc in
     Ok (dacc, callee_ty, apply, arg_types, inlined_forwarded_from)
 
 let simplify_method_call dacc apply ~callee_ty ~kind:_ ~obj ~down_to_up =
