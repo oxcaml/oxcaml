@@ -118,6 +118,7 @@ static void reset_minor_tables(struct caml_minor_tables* r)
 void caml_free_minor_tables(struct caml_minor_tables* r)
 {
   CAMLassert(r->major_ref.ptr == r->major_ref.base);
+  CAMLassert(r->ephe_ref.ptr == r->ephe_ref.base);
 
   reset_minor_tables(r);
   caml_stat_free(r);

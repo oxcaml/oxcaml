@@ -531,7 +531,8 @@ static intnat ephe_mark (intnat budget, uintnat round,
         if (Tag_val(key) == Forward_tag) {
           value f = Forward_val(key);
           if (Is_block(f)) {
-            if (Tag_val(f) == Forward_tag || Tag_val(f) == Lazy_tag ||
+            if (Is_young(f) ||
+                Tag_val(f) == Forward_tag || Tag_val(f) == Lazy_tag ||
                 Tag_val(f) == Forcing_tag || Tag_val(f) == Double_tag) {
               /* Do not short-circuit the pointer */
             } else {
@@ -543,7 +544,7 @@ static intnat ephe_mark (intnat budget, uintnat round,
         else if (Tag_val (key) == Infix_tag) {
           key -= Infix_offset_val (key);
         }
-        if (is_unmarked (key))
+        if (!Is_young (key) && is_unmarked (key))
           preserve_data = false;
       }
     }
@@ -684,6 +685,16 @@ void caml_orphan_ephemerons (caml_domain_state* domain_state)
     return;
 
   if (caml_ephe_marking_ongoing()) {
+    /* Mark all ephemerons on live list.
+       (ephe_mark() may move unmarked ephemerons to the live list if
+        their data is none or immediate.) */
+    for (value v = ephe_info->live; v != 0; v = Ephe_link(v)) {
+      if (is_unmarked(v)) {
+        /* This can only happen when the data is trivial. */
+        CAMLassert(Ephe_data(v) == caml_ephe_none || Is_long(Ephe_data(v)));
+        caml_darken(domain_state, v, 0);
+      }
+    }
     if (ephe_info->todo) {
       /* Force all ephemerons and their data on todo list to be alive */
       while (ephe_info->todo) {
@@ -2920,21 +2931,12 @@ int caml_init_major_gc(caml_domain_state* d) {
   d->mark_stack->compressed_stack_iter =
                   caml_addrmap_iterator(&d->mark_stack->compressed_stack);
 
-  /* Fresh domains do not need to perform marking or sweeping. */
-  if (caml_gc_phase == Phase_sweep_main) {
-    d->sweeping_done = 1;
-    d->marking_done = 0;
-    (void)caml_atomic_counter_incr(&num_domains_to_mark);
-  } else {
-    d->sweeping_done = 1;
-    d->marking_done = 1;
-  }
-
   /* Finalisers. Fresh domains participate in updating finalisers. */
   d->final_info = caml_alloc_final_info ();
   if(d->final_info == NULL) {
     caml_stat_free(d->mark_stack->stack);
     caml_stat_free(d->mark_stack);
+    d->mark_stack = NULL;
     return -1;
   }
   d->ephe_info = caml_alloc_ephe_info();
@@ -2946,6 +2948,18 @@ int caml_init_major_gc(caml_domain_state* d) {
     d->mark_stack = NULL;
     return -1;
   }
+  /* Sign up for marking only now that nothing can fail: on failure the
+     domain never joins the STW set, so the increment could not be undone
+     and the cycle could never complete. */
+  if (caml_gc_phase == Phase_sweep_main) {
+    d->sweeping_done = 1;
+    d->marking_done = 0;
+    (void)caml_atomic_counter_incr(&num_domains_to_mark);
+  } else {
+    d->sweeping_done = 1;
+    d->marking_done = 1;
+  }
+
   (void)caml_atomic_counter_incr(&num_domains_to_final_update_first);
   (void)caml_atomic_counter_incr(&num_domains_to_final_update_last);
 

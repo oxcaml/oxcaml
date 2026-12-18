@@ -2717,6 +2717,10 @@ void caml_domain_terminate(bool last)
 
     /* No need to check for interrupts if we are the last domain running. */
     if (last) {
+      /* [caml_orphan_ephemerons] may have pushed new marking work
+         (force-alive ephemeron data): drain it so that teardown sees an
+         empty mark stack. */
+      caml_finish_marking();
       CAML_EV_LIFECYCLE(EV_DOMAIN_TERMINATE, getpid());
       break;
     }
