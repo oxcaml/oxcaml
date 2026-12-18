@@ -124,7 +124,8 @@ and suspended =
   { fiber : fiber;
     rank : int;  (** The priority of the task. *)
     current : cell option;
-    streams : streams
+    streams : streams;
+    held : int  (** What it holds ([Lean_ref.held]). *)
   }
 
 (** A task that waits for one of several tasks to finish, with each of them. *)
@@ -792,16 +793,21 @@ let slice (resumed : suspended option) f =
   let current = Atomic.Loc.get [%atomic.loc context.current] in
   let streams = Atomic.Loc.get [%atomic.loc context.streams] in
   let in_fiber = Atomic.Loc.get [%atomic.loc context.in_fiber] in
+  let held = Lean_ref.held () in
   (match resumed with
-  | None -> Atomic.Loc.set [%atomic.loc context.streams] no_streams
+  | None ->
+    Atomic.Loc.set [%atomic.loc context.streams] no_streams;
+    Lean_ref.set_held 0
   | Some suspended ->
     Atomic.Loc.set [%atomic.loc context.current] suspended.current;
-    Atomic.Loc.set [%atomic.loc context.streams] suspended.streams);
+    Atomic.Loc.set [%atomic.loc context.streams] suspended.streams;
+    Lean_ref.set_held suspended.held);
   Atomic.Loc.set [%atomic.loc context.in_fiber] true;
   let restore () =
     Atomic.Loc.set [%atomic.loc context.current] current;
     Atomic.Loc.set [%atomic.loc context.streams] streams;
-    Atomic.Loc.set [%atomic.loc context.in_fiber] in_fiber
+    Atomic.Loc.set [%atomic.loc context.in_fiber] in_fiber;
+    Lean_ref.set_held held
   in
   match f () with
   | () -> restore ()
@@ -837,7 +843,8 @@ let suspended continuation ~priority =
   { fiber = { continuation };
     rank = priority;
     current = Atomic.Loc.get [%atomic.loc context.current];
-    streams = Atomic.Loc.get [%atomic.loc context.streams]
+    streams = Atomic.Loc.get [%atomic.loc context.streams];
+    held = Lean_ref.held ()
   }
 
 (** Claims [cell] if it can run and nothing else has started it. *)
@@ -1289,10 +1296,19 @@ let sleep_or_collect ~wait woken =
     next_wait wait)
   else wait
 
+(** [drain_dropped ()], unless what runs here holds a reference or a thunk
+    ([Lean_ref.held]), which a callback could wait for forever: an idle
+    worker, a wait that holds nothing, or the end of the program does it
+    then. *)
+let drain_if_free () = if Lean_ref.held () = 0 then drain_dropped ()
+
+(** Whether there are dropped promises that a wait here is to resolve. *)
+let drainable () = Lean_ref.held () = 0 && has_dropped ()
+
 (** A worker sleeps, inside a task, until [finished ()]. What it runs meanwhile
     leaves its stack on finishing or on waiting, whichever comes first. *)
 let rec worker_waits ~wait (finished : unit -> bool) =
-  drain_dropped ();
+  drain_if_free ();
   if not (finished ())
   then
     match worker_blocks () with
@@ -1302,7 +1318,7 @@ let rec worker_waits ~wait (finished : unit -> bool) =
     | None ->
       let wait =
         sleep_or_collect ~wait (fun () ->
-            finished () || needs_help (Atomic.get scheduler) || has_dropped ())
+            finished () || needs_help (Atomic.get scheduler) || drainable ())
       in
       worker_resumes ();
       worker_waits ~wait finished
@@ -1344,21 +1360,21 @@ let () =
     ([collect_for_promises]). Otherwise, one is run now and then, as in
     [worker_waits]. *)
 let rec outside_waits ~wait finished =
-  drain_dropped ();
+  drain_if_free ();
   if not (finished ())
   then (
     let epoch = Atomic.get quiet_epoch in
     if quiet (Atomic.get scheduler)
        && (Atomic.get main_asleep || Domain.is_main_domain ())
        && collect_for_promises ()
-    then drain_dropped ();
+    then drain_if_free ();
     if not (finished ())
     then
       let wait =
         sleep_or_collect ~wait (fun () ->
             finished ()
             || (not (Int.equal (Atomic.get quiet_epoch) epoch))
-            || has_dropped ())
+            || drainable ())
       in
       outside_waits ~wait finished)
 
@@ -1388,13 +1404,13 @@ let sleeps finished =
     then, as it does for a task that runs on its stack. *)
 let rec wait_for (cells : cell list) =
   let finished () = List.exists finished cells in
-  drain_dropped ();
+  drain_if_free ();
   if not (finished ())
   then
     if serial ()
     then (
       collect ();
-      drain_dropped ();
+      drain_if_free ();
       if not (finished ())
       then
         failwith
@@ -1636,13 +1652,12 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
 
    The promises that have been dropped are only resolved, and so the callbacks
    on them only run, in a domain that waits for a task ([wait_for],
-   [worker_waits], [outside_waits]), in an idle worker ([work]), or here: not
-   in [state] or the sleeps of [Lean_io], which Lean code may call while it
-   holds a lock of the runtime (a reference being modified, a handle that it
-   has locked, a thunk being forced), where a callback could wait for that
-   lock forever. A wait for a task that Lean code makes while it holds such a
-   lock is not protected: a synchronous callback that needs the lock then
-   waits forever. A collection made anywhere else only finds them. *)
+   [worker_waits], [outside_waits]) while what runs there holds no reference
+   or thunk ([Lean_ref.held], [drain_if_free]), in an idle worker ([work]),
+   or here: never where Lean code may hold a lock of the runtime (a reference
+   being modified, a thunk being forced, a handle that it has locked), such
+   as [state] or the sleeps of [Lean_io], where a callback could wait for
+   that lock forever. A collection made anywhere else only finds them. *)
 
 let finalize () =
   let s = Atomic.get scheduler in

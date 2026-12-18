@@ -46,7 +46,8 @@ What is not supported at all (the elaborator, C code written against
   `none` some time after the drop; in Lean, at the drop. Two separate
   steps, neither bounded in time, come first. A collection has to find it
   unreachable; then a domain has to resolve it, which runs its callbacks:
-  a domain that waits for a task, an idle worker, or the end of the
+  a domain that waits for a task while it holds no reference being
+  modified and no thunk being forced, an idle worker, or the end of the
   program. Collections come from the program's own allocation; from a
   domain that waits for a task while some promise is unresolved, at most
   one at a time and at a rate that falls from a hundred a second to one a
@@ -58,9 +59,9 @@ What is not supported at all (the elaborator, C code written against
   collection and a wait or a worker resolves it, which may be never; so
   does a callback that polls for another dropped promise found after it.
   Its synchronous callbacks (`sync := true`) run on the stack of the
-  domain that waits: a wait made inside `IO.Ref.modify`, when such a
-  callback modifies the same reference, waits for ever. A promise that is
-  still reachable from something that is kept is not dropped.
+  domain that waits, so a wait made inside `IO.Ref.modify`, or while a
+  thunk is forced, leaves them for later. A promise that is still
+  reachable from something that is kept is not dropped.
 - **Array updates.** An `Array`, `ByteArray` or `FloatArray` is never
   updated in place. It is an immutable tree, and an update makes a new
   array that shares most of the tree with the old one. The results are the

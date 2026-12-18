@@ -78,6 +78,43 @@ let pause spins ~ready =
 
 let make value = { mark = Lean_mark.ref_local; value }
 
+(** How many references and thunks what runs on this domain holds: taken and not
+    yet put back, or being forced. [Lean_task] gives it to the task that runs,
+    and moves it with a task that it takes off the domain.
+
+    Why it is there: a domain that waits for a task runs the synchronous
+    callbacks of dropped promises on its own stack. A wait made inside
+    [IO.Ref.modify], or while a thunk is forced, could so run a callback that
+    needs the same reference or thunk, which would wait forever for its own
+    caller (the test [Refwait]; Lean has no such wait, as it resolves a dropped
+    promise where it is dropped). While the count is not zero, a wait leaves
+    those callbacks to an idle worker, to a wait that holds nothing or to the
+    end of the program.
+
+    It has a cost that is to be removed: every [take] and [put], which is every
+    [modify] and [modifyGet] of a reference, shared or not, and every thunk
+    forced, looks up the state of the domain and updates the count. A [take] and
+    [put] of a reference that is not shared, in a loop, takes 8.9 ns in place of
+    4.4 ns. The count is also only as good as the pairing of [take] with [put]:
+    code that takes a reference and never puts it back leaves it raised, and
+    waits on that domain then run no callback. *)
+type holding = { mutable count : int [@atomic] }
+
+let holding_key = Domain.Safe.DLS.new_key (fun () -> { count = 0 })
+
+let[@inline] holding () = Domain.Safe.DLS.get holding_key
+
+let held () = Atomic.Loc.get [%atomic.loc (holding ()).count]
+
+let set_held count = Atomic.Loc.set [%atomic.loc (holding ()).count] count
+
+let hold () = Atomic.Loc.incr [%atomic.loc (holding ()).count]
+
+let release () =
+  let holding = holding () in
+  if Atomic.Loc.get [%atomic.loc holding.count] > 0
+  then Atomic.Loc.decr [%atomic.loc holding.count]
+
 (** Whether a shared reference is worth trying again. *)
 let filled t () = Atomic.Loc.get [%atomic.loc t.value] != taken
 
@@ -117,16 +154,21 @@ let[@inline] get t = if is_shared t then get_shared t 0 else get_local t
 (** A reference that is not shared is emptied too: it may be shared before the
     [put], and whoever then reads it is to wait for that. *)
 let[@inline] take t =
-  if is_shared t
-  then take_shared t 0
-  else
-    let value = get_local t in
-    Atomic.Loc.set [%atomic.loc t.value] taken;
-    value
+  let value =
+    if is_shared t
+    then take_shared t 0
+    else
+      let value = get_local t in
+      Atomic.Loc.set [%atomic.loc t.value] taken;
+      value
+  in
+  hold ();
+  value
 
 let[@inline] put t value =
   if is_shared t then Lean_share.share_value value;
-  Atomic.Loc.set [%atomic.loc t.value] value
+  Atomic.Loc.set [%atomic.loc t.value] value;
+  release ()
 
 let[@inline] swap t value =
   if is_shared t

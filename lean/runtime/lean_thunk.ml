@@ -52,12 +52,15 @@ let[@inline] is_shared t = t.mark == Lean_mark.thunk_shared
 (** Runs the closure [f] of [t], whose state was [delayed] and which the caller
     has claimed. The thunk may have become shared meanwhile. *)
 let run t f delayed =
+  Lean_ref.hold ();
   match f () with
   | value ->
+    Lean_ref.release ();
     if is_shared t then Lean_share.share_value (Obj.repr value);
     Atomic.Loc.set [%atomic.loc t.state] (Value value);
     value
   | exception exn ->
+    Lean_ref.release ();
     (* The visit that shared [t] found it empty, and so never saw [f]. *)
     if is_shared t then Lean_share.share_value (Obj.repr f);
     Atomic.Loc.set [%atomic.loc t.state] delayed;

@@ -58,3 +58,16 @@ val pause : int -> ready:(unit -> bool) -> unit
 (** Makes [spin ready] how a domain waits for [ready ()] where no task can
     yield. For [Lean_task]. *)
 val set_spinner : ((unit -> bool) -> unit) @ portable -> unit
+
+(** How many references (taken and not yet put back) and thunks (being
+    forced) what runs on this domain holds. [Lean_task] does not run the
+    callbacks of dropped promises while it is not zero: they could wait for one
+    of these forever. It gives the count to the task that runs. *)
+val held : unit -> int @@ portable
+
+val set_held : int -> unit @@ portable
+
+(** For [Lean_thunk]: a thunk is being forced, and then no longer is. *)
+val hold : unit -> unit @@ portable
+
+val release : unit -> unit @@ portable
