@@ -19,6 +19,23 @@ proven_safe_ 42
 |}]
 ;;
 
+(* Laws survive through tlambda (but no later): *)
+law_ proven (x : int) : x = 0 implies_ x = x
+(* Implicitly followed by [()], which is the immediate [0] in lambda. *)
+[%%expect{|
+(law_ proven (x : int) : ((%eq x 0) =:= 1) implies_ ((%eq x x) =:= 1) 0)
+law_ proven (x : int) : x = (0) implies_ x = x
+|}]
+;;
+
+(* Tested (not proven) laws don't even survive through tlambda: *)
+law_? tested : 1 = 1
+[%%expect{|
+0
+law_? tested : (1) = (1)
+|}]
+;;
+
 (* Recursive calls are fine: *)
 let rec count_down (i : int) : unit =
   assume_safe_ if i = 0 then () else count_down (i - 1)
