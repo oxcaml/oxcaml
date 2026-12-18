@@ -2180,9 +2180,14 @@ let lean_obj_tag_nat (x : Obj.t) : nat =
 let[@inline] lean_is_exclusive_obj (x : 'a) = lean_is_scalar x
 
 (* Lean code stores addresses, for example as keys of hash tables, and expects
-   the address of an object never to change: see [Lean_identity]. As in Lean, a
-   scalar [n] has the odd address [2n + 1]. The address of an object is eight
-   times its number, as if it were aligned in memory. *)
+   the address of an object never to change: see [Lean_identity]. A scalar has
+   the odd address [2n + 1], where [n] is its OxCaml immediate. Lean computes
+   the address in the same way from the number that it boxes. That number is not
+   [n] in two cases. For a negative [Int], Lean boxes the low 32 bits. For a
+   constructor without fields of a type that also has constructors with fields,
+   Lean boxes the index among all the constructors of the type, and [n] is the
+   index among those without fields. The address of an object is eight times
+   its number, as if it were aligned in memory. *)
 let lean_ptr_addr (x : 'a) =
   let x = Sys.opaque_identity (Obj.repr x) in
   if Obj.is_int x
