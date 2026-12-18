@@ -37,9 +37,11 @@ type 'a t
     tasks are queued for them. *)
 val init : unit -> unit
 
-(** Waits for the queued and running tasks to finish, then shuts the pool down
-    permanently. [check_canceled] returns [true] in those tasks during the wait.
-    This function is called when the program exits. *)
+(** Waits for the queued and running tasks to finish. If there are tasks,
+    workers or unresolved promises when it is called, [check_canceled] returns
+    [true] in every task from then on. The pool is not shut down: a task created
+    after this function returns still runs in the pool. This function is called
+    when the program exits. *)
 val finalize : unit -> unit @@ portable
 
 (** Converts a Lean [Task.Priority] to the priority used by this module.
