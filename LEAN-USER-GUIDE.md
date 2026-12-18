@@ -229,8 +229,10 @@ ocamlopt -O3 -c -lean-library lean_lib [-I dir]... [-lean-root R] \
 ```
 
 This writes exactly `O/A/B.olean`, `P.lcnf`, `P.mli`, `P.deps`, `P.user`,
-`P.cmi`, `P.cmx` and `P.o`, all eight on every success; anything else goes
-to a temporary directory that is removed. The base name of `P` must be `U`.
+`P.cmi`, `P.cmx` and `P.o`, all eight on every success, and those that
+other options ask for (`P.cmti` with `-bin-annot`, `P.s` with `-S`, see
+below); anything else goes to a temporary directory that is removed. The
+base name of `P` must be `U`.
 A file that starts with `module` (Lean's module system) makes Lean write
 four more files, `O/A/B.olean.server`, `O/A/B.olean.private`, `O/A/B.ir`
 and `O/A/B.ir.sig`, which a module that imports it needs: compile it with
@@ -241,8 +243,9 @@ there, the command fails before it writes anything, and leaves the file.
 
 It reads `Foo.lean`, the library, and, for each module of the user that
 `Foo` imports at run time, directly or not, its outputs, found in `O` or in
-the directories that OxCaml searches (the current directory unless
-`-nocwd`, those of `-I` and of `OCAMLPARAM`). If `Foo` needs a module that
+the directories that OxCaml searches, as its load path has them (the
+current directory unless `-nocwd`, those of `OCAMLPARAM` and `-I`, the
+standard library and those of `-H`). If `Foo` needs a module that
 is in none of them, the command fails and names it; if a module that `Foo`
 imports directly, or whose code it uses, is compiled in two of them, it
 fails too, since Lean and OxCaml could take different ones (the modules
@@ -269,13 +272,16 @@ newer version of the import is not refused, with or without `-opaque`.
 ocamlopt -lean-library lean_lib [-I dir]... Foo.cmx main.cmx -o prog
 ```
 
-This writes `prog` only. It reads the objects given, found as the linker
-finds them, with `P.o` and `P.user` beside each `.cmx` made from Lean, and
-the library. The entry point that runs a Lean `main` is compiled, in a
-temporary directory, as an OxCaml client of the last unit given: it reads
-that unit's `P.cmi`, from the directory of its `.cmx` first. A `.cmx` is a
-unit made from Lean if it imports the runtime's module `Lean_from_lcnf`
-(that module, not one of the same name of a project) and is not a pack;
+This writes `prog` only, which must not be in the library. It reads the objects given, found as the linker finds
+them (an object that the same command compiles is given to the linker by
+an explicit path), with `P.o` and `P.user` beside each `.cmx` made from
+Lean, and the library. The entry point that runs a Lean `main` is
+compiled, in a temporary directory, as an OxCaml client of the last unit
+given: it reads that unit's `P.cmi`, from the directory of its `.cmx`
+before any other. A `.cmx` is a unit made from Lean if it imports the
+interface of the runtime's module `Lean_from_lcnf` with the digest of the
+`lean_from_lcnf.cmi` beside the `lean_runtime` archive that the link uses
+(not one of the same name of a project), and is not a pack;
 `P.user` beside it holds the digests of `P.cmx` and `P.o`, and the link
 fails if `P.user` is missing or if they are not those of the files
 given. It also fails, naming both files, if a `.cmx` given was
@@ -332,13 +338,21 @@ A Dune project could write (with `(using directory-targets 0.1)` in its
 ```
 
 With `-bin-annot`, compiling a module also writes `P.cmti` for its interface,
-as for an OxCaml file.
+as for an OxCaml file. The files that such options make the compiler write
+(`-bin-annot`, `-S`, dumps) are outputs too. The command checks that none
+of its outputs is in the library, with symbolic links resolved, and
+replaces an output that is there rather than writing through it; it checks
+the files of the unit, `P.cmt`, `P.cmti`, `P.s` under `-S` and those beside
+the `.olean` file, not dumps. It refuses an output path with a `..`
+component, `-I-manifest` and `-H-manifest`, and a searched directory whose
+name has a colon, which it could not check or give to Lean.
 
 The library way has two limits. A library is made from modules that Lean
 finds in its own toolchain: `LEAN_PATH` is set to the library alone when
 it is made, and to the directories of the command (the output directory,
-those of `-I` and the library) when a module is compiled, so modules of a
-Lean package elsewhere cannot be put in a library, nor imported. And
+those of OxCaml's load path as above, and the library) when a module is
+compiled, so modules of a Lean package elsewhere cannot be put in a
+library, nor imported. And
 all the modules below one root, such as `Pkg.A` and `Pkg.B`, have to be
 compiled into one output directory: Lean looks for the modules of a root
 in the first directory that has a directory of that name.
