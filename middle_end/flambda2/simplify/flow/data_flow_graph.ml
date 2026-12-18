@@ -259,6 +259,8 @@ let add_continuation_info map ~return_continuation ~exn_continuation
         direct_aliases;
         mutable_let_prims_rev;
         defined = _;
+        begun_regions = _;
+        ended_regions = _;
         code_ids;
         value_slots;
         continuation = _;
@@ -411,6 +413,55 @@ let add_continuation_info map ~return_continuation ~exn_continuation
           rewrite_ids t)
     apply_cont_args t
 
+(* An [End_region] is not recorded as a use of its region, and is deleted when
+   the name it is given is not required (see [Simplify_let_expr]). That is right
+   as long as this name is the one bound by the [Begin_region]: the region is
+   then begun and ended, or neither. It is not when the name is a parameter of a
+   continuation that stands for several regions (the lifting of continuations
+   followed by specialisation makes such parameters): these regions can be
+   required, by the allocations made in them, while the parameter is not, and
+   they would then never be ended.
+
+   A variable of kind [Region] is bound by a [Begin_region], or is a parameter
+   or an alias. The names reachable in the graph from the name given to an
+   [End_region], stopping at those bound by a [Begin_region], are thus exactly
+   the regions that it may end, together with the parameters and aliases in
+   between. We reverse every edge on these paths. All these names are then
+   required or all not required: the [Begin_region]s and the [End_region] are
+   all kept, or all deleted.
+
+   The paths must stop at a [Begin_region] as it depends on its parent region,
+   which the [End_region] does not end. Reversing that edge would cause every
+   region nested in a required one to be kept. *)
+let add_region_dependencies (map : T.Continuation_info.t Continuation.Map.t) t =
+  let begun_regions, ended_regions =
+    Continuation.Map.fold
+      (fun _ (elt : T.Continuation_info.t) (begun, ended) ->
+        ( Variable.Set.union elt.begun_regions begun,
+          Variable.Set.union elt.ended_regions ended ))
+      map
+      (Variable.Set.empty, Variable.Set.empty)
+  in
+  let begun_regions = Name.set_of_var_set begun_regions in
+  let ended_regions = Name.set_of_var_set ended_regions in
+  let forward_edges = t.name_to_name in
+  let rec loop t seen = function
+    | [] -> t
+    | region :: todo when Name.Set.mem region begun_regions -> loop t seen todo
+    | region :: todo -> (
+      match Name.Map.find_opt region forward_edges with
+      | None -> loop t seen todo
+      | Some flowing_in ->
+        let t =
+          Name.Set.fold
+            (fun src t -> add_dependency ~src ~dst:region t)
+            flowing_in t
+        in
+        let unseen = Name.Set.diff flowing_in seen in
+        loop t (Name.Set.union unseen seen) (Name.Set.elements unseen @ todo))
+  in
+  loop t ended_regions (Name.Set.elements ended_regions)
+
 let create ~return_continuation ~exn_continuation ~code_age_relation
     ~used_value_slots ~code_ids_to_never_delete map =
   (* Build the dependencies using the regular params and args of continuations,
@@ -427,7 +478,7 @@ let create ~return_continuation ~exn_continuation ~code_age_relation
       map
       (empty code_age_relation is_toplevel ~code_ids_to_never_delete)
   in
-  t
+  add_region_dependencies map t
 
 let required_names
     ({ code_age_relation = _;
