@@ -546,10 +546,12 @@ let report_problems t (program : L.t) =
     then
       List.iter
         (fun reason ->
-          Format.eprintf
-            "Warning: Lean module %s: unsupported; the program fails if it \
-             reaches this code: %s@."
-            program.module_name reason)
+          Location.alert ~kind:"lean_unsupported"
+            (Location.in_file program.file)
+            (Printf.sprintf
+               "Lean module %s: unsupported; the program fails if it reaches \
+                this code: %s"
+               program.module_name reason))
         reasons
     else
       L.error

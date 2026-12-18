@@ -65,9 +65,9 @@ val create :
 
 (** Raises {!Lcnf.Error} if some code could not be translated, or if Lean
     provided no code for a declaration. With [-lean-stub-missing-externs], this
-    function instead prints a warning on the standard error for each such
-    problem. The program then fails at run time if it reaches the code
-    concerned. *)
+    function instead reports each such problem as an alert of kind
+    [lean_unsupported], which [-alert] controls. The program then fails at run
+    time if it reaches the code concerned. *)
 val report_problems : Lcnf_globals.t -> Lcnf.t -> unit
 
 (** The other units that this one refers to. *)

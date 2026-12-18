@@ -1517,6 +1517,40 @@ END
     ./usesmissing.exe call
 }
 
+# With -lean-stub-missing-externs, code that cannot be compiled is reported
+# as an alert of kind lean_unsupported, which -alert can disable or make an
+# error.
+check_unsupported_alert() {
+  local log
+  local stub="$flags -lean-stub-missing-externs"
+  local message="Lean module Stubalert: unsupported; the program fails if \
+it reaches this code: absent, for which Lean provided no code"
+  : > Stubalert.mli
+  compile -c Stubalert.mli || return 1
+  cat > Stubalert.lcnf <<END
+(lcnf 8 "Stubalert")
+(decl "f" dep ((0 "a" "tobj")) "tobj" (noloc) default
+ (code (let 1 "r" "tobj" (fap "absent" 0) (ret 1))))
+(missing "absent")
+END
+  new_log compile.log
+  if ! $ocamlopt $stub -c Stubalert.lcnf > "$log" 2>&1 \
+      || ! grep -q -F -e "Alert lean_unsupported: $message" "$log"; then
+    echo "  $check: ocamlopt -lean-stub-missing-externs -c Stubalert.lcnf" \
+      "failed, or did not print the alert; see $PWD/$log"
+    return 1
+  fi
+  new_log compile.log
+  if ! $ocamlopt $stub -alert -lean_unsupported -c Stubalert.lcnf \
+      > "$log" 2>&1 || [ -s "$log" ]; then
+    echo "  $check: with -alert -lean_unsupported, ocamlopt failed or" \
+      "printed a diagnostic; see $PWD/$log"
+    return 1
+  fi
+  fails_with "Error (alert lean_unsupported): $message" \
+    $ocamlopt $stub -alert ++lean_unsupported -c Stubalert.lcnf
+}
+
 # A unit of the Lean directory, or the archive of the directory, that has
 # lost one of its files is rebuilt. An error that can be detected before
 # anything is written leaves the earlier build of a module unchanged.
@@ -2287,7 +2321,7 @@ for check in stale_interface several_inputs archive_order \
     lean_directory_owner entry_point_record string_scan_bound \
     handwritten_interface library_make library_compile_link library_errors \
     library_parallel lean_deps closed_standard_streams malformed_lcnf \
-    too_many_parameters stubbed_extern missing_primitive \
+    too_many_parameters stubbed_extern missing_primitive unsupported_alert \
     descriptors_of_dropped_children \
     descriptors_across_domains spawn_after_failed_flush polling_cost \
     last_line_without_newline opening_cost \
