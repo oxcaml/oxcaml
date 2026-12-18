@@ -1942,10 +1942,19 @@ let memory_chunk_width_in_bytes : memory_chunk -> int = function
   | Twofiftysix_unaligned | Twofiftysix_aligned -> size_vec256
   | Fivetwelve_unaligned | Fivetwelve_aligned -> size_vec512
 
+(* The operation adding an offset to [ptr]. This is to avoid forcing them to be
+   [Addr]s when they're not visible to the GC. *)
+let add_to_pointer ptr =
+  match ptr with
+  | Cconst_symbol
+      ({ sym_type = [| Static_block | Out_of_heap_data_pointer |]; _ }, _) ->
+    Cadd_pointer
+  | _ -> Cadda
+
 let strided_field_address ptr ~index ~stride dbg =
   if index * stride = 0
   then ptr
-  else Cop (Cadda, [ptr; Cconst_int (index * stride, dbg)], dbg)
+  else Cop (add_to_pointer ptr, [ptr; Cconst_int (index * stride, dbg)], dbg)
 
 let field_address ?(memory_chunk = Word_val) ptr n dbg =
   strided_field_address ptr dbg ~index:n
@@ -2012,14 +2021,17 @@ let addr_array_length_shifted hdr dbg = lsr_const hdr wordsize_shift dbg
    [ofs] is given as a tagged int expression.
 
    The optional ?typ argument is the C-- type of the result. By default, it is
-   Addr, meaning we are constructing a derived pointer into the heap. If we know
-   the pointer is outside the heap (this is the case for bigarray indexing), we
-   give type Out_of_heap_data_pointer instead. *)
+   Addr, meaning we are constructing a derived pointer into the heap, unless
+   [ptr] is the symbol of a static block or of out-of-heap data (see
+   [add_to_pointer]). If we know the pointer is outside the heap (this is the
+   case for bigarray indexing), we give type Out_of_heap_data_pointer
+   instead. *)
 
 let array_indexing ?typ log2size ptr ofs dbg =
   let add =
     match typ with
-    | None | Some Addr -> Cadda
+    | None -> add_to_pointer ptr
+    | Some Addr -> Cadda
     | Some Out_of_heap_data_pointer -> Cadd_pointer
     | _ -> assert false
   in
