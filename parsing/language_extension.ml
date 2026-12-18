@@ -490,6 +490,14 @@ let erasable_extensions_only () =
 
 let is_upstream_source () = Universe.is No_extensions
 
+type state = Universe.t * extn_pair list
+
+let get_state () = Universe.get (), !extensions
+
+let set_state (universe, enabled) =
+  Universe.set universe;
+  extensions := enabled
+
 let set_universe_and_enable_all u =
   Universe.set u;
   extensions := Universe.allowed_extensions_in (Universe.get ())

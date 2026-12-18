@@ -811,7 +811,17 @@ let apply_config_file ppf position =
   List.iter (fun { name; value } -> read_one_param ppf position name value)
     config
 
+(* The extension universe and the extensions that the command line and the
+   [Before_args] settings left. Each file starts from them, so that a setting
+   made for one file does not stay for the files after it. *)
+let language_extensions_before_files = ref None
+
 let readenv ppf position =
+  (match position, !language_extensions_before_files with
+   | Before_compile _, None ->
+     language_extensions_before_files := Some (Language_extension.get_state ())
+   | Before_compile _, Some state -> Language_extension.set_state state
+   | (Before_args | Before_link), _ -> ());
   last_include_dirs := [];
   last_ccopts := [];
   List.iter (fun phase -> last_jsoo_opts phase := []) Clflags.Jsoo_phase.all;

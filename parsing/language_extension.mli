@@ -175,6 +175,13 @@ val erasable_extensions_only : unit -> bool
       without its modes and modalities. *)
 val is_upstream_source : unit -> bool
 
+(** The universe and the enabled extensions. *)
+type state
+
+val get_state : unit -> state
+
+val set_state : state -> unit
+
 (** Set the extension universe and enable all allowed extensions. *)
 val set_universe_and_enable_all : Universe.t -> unit
 

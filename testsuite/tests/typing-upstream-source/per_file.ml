@@ -1,0 +1,15 @@
+(* TEST
+ readonly_files = "ocaml_compiler_internal_params per_file_upstream.ml per_file_oxcaml.ml per_file_quotation.ml";
+ setup-ocamlc.byte-build-env;
+ set OCAMLLIB = "${test_build_directory}";
+ commandline = "-nostdlib -I ${stdlib} -c per_file_upstream.ml per_file_oxcaml.ml";
+ ocamlc.byte;
+ commandline = "-depend -modules -syntax-quotations per_file_upstream.ml per_file_quotation.ml";
+ ocamlc.byte;
+ check-ocamlc.byte-output;
+*)
+
+(* The file [ocaml_compiler_internal_params] sets the universe
+   [no_extensions] for [per_file_upstream.ml] only. The file after it on the
+   command line is in the universe of the command line again, for the compiler
+   and for ocamldep. *)
