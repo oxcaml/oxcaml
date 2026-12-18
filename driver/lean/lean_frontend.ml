@@ -1347,7 +1347,9 @@ let check_unit_versions ~obj_ext objects =
    digest, as opposed to a project's module of the same name. Every unit
    compiled from Lean imports it, and no other unit needs to. A pack is
    excluded: it inherits the imports of its members, and is treated like
-   other units. *)
+   other units. [marker] is the runtime's digest. It is only forced for a
+   unit that imports an interface of that name, so that a link without such a
+   unit does not depend on the Lean runtime. *)
 let imports_lean_from_lcnf ~marker file =
   match Compilenv.read_unit_info file with
   | info, _ -> (
@@ -1360,7 +1362,7 @@ let imports_lean_from_lcnf ~marker file =
                 (Compilation_unit.Name.to_string (Import_info.name import))
                 "Lean_from_lcnf"
               &&
-              match (Import_info.crc import, marker) with
+              match (Import_info.crc import, Lazy.force marker) with
               | Some crc, Some runtime -> String.equal crc runtime
               | None, _ | _, None -> false)
             info.ui_imports_cmi)
@@ -1457,7 +1459,7 @@ let link_inputs ~implementation ~obj_ext ~lib_ext objects =
   in
   Compmisc.init_path ();
   let found =
-    let marker = runtime_marker_crc ~lib_ext objects in
+    let marker = lazy (runtime_marker_crc ~lib_ext objects) in
     List.map
       (fun file -> (file, lean_unit ~record_of ~marker ~obj_ext file))
       objects

@@ -2604,6 +2604,29 @@ check_lookalike_units() {
       -o opq.exe"
 }
 
+# A link without any unit compiled from Lean does not depend on the Lean
+# runtime. It succeeds when the installed runtime lacks its interfaces.
+check_ordinary_link() {
+  local where entry
+  where=$("${ocamlopt%% *}" -where) || return 1
+  rm -rf ordinary || return 1
+  mkdir -p ordinary/lib/lean_runtime || return 1
+  for entry in "$where"/*; do
+    if [ "$(basename "$entry")" != lean_runtime ]; then
+      ln -s "$entry" ordinary/lib/ || return 1
+    fi
+  done
+  cp "$where/lean_runtime/lean_runtime.cmxa" ordinary/lib/lean_runtime \
+    || return 1
+  echo 'let v = 41' > ordinary/first.ml
+  echo 'let () = print_int (First.v + 1)' > ordinary/second.ml
+  run_in ordinary env OCAMLLIB="$PWD/ordinary/lib" "${ocamlopt%% *}" \
+    -c first.ml second.ml || return 1
+  run_in ordinary env OCAMLLIB="$PWD/ordinary/lib" "${ocamlopt%% *}" \
+    first.cmx second.cmx -o plain.exe || return 1
+  (cd ordinary && runs plain.exe 0 '42')
+}
+
 # At the end of the program, the dropped promises are found before the
 # queued tasks are run on the main domain, where they may block. Here the
 # blocking task is a second reader of standard input, and the writing
@@ -2713,6 +2736,7 @@ for check in stale_interface several_inputs archive_order \
     lean_deps_spaces wide_constructors module_names names_of_lean_modules \
     lost_ctoridx_position type_variables distinct_names \
     needed_units \
+    ordinary_link \
     queued_reader_at_the_end; do
   if "check_$check"; then
     if [ -n "$skipped" ]; then

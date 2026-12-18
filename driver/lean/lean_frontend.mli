@@ -130,6 +130,9 @@ val link_inputs :
     In that case its record ([.user]) must exist and must match that [.cmx] file
     and the object file beside it, otherwise the link fails.
 
+    If none of the files is such a unit, the files are returned unchanged, and
+    nothing of the Lean runtime is read.
+
     If the last file is such a unit and its Lean module defines [main], a
     generated unit that runs [main] as the program is compiled in a temporary
     directory. The generated unit is an OxCaml client of the Lean unit, and
