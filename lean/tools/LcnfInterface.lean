@@ -886,20 +886,13 @@ def valDecl (name : String) (ty : Ty) : String :=
   if line.length ≤ 80 then line
   else s!"val {name} :\n  " ++ " ->\n  ".intercalate (ty.spine.map (·.print 1))
 
-/-- The names of the values of an interface, in order. The declaration [main]
-is always named [main], even if another declaration, such as [Main], would
-otherwise have had that name. A program runs [main] under that name, and
-OxCaml code can also call it under that name. -/
-def valNames (vals : Array (Name × Ty)) : Array String := Id.run do
-  let mut used : Std.HashSet String := {}
-  if vals.any (·.1 == `main) then used := used.insert "main"
-  let mut names := #[]
-  for (n, _) in vals do
-    let name :=
-      if n == `main then "main" else fresh used.contains (lowerIdent keywords n)
-    used := used.insert name
-    names := names.push name
-  return names
+/-- The names of the values of an interface, in order (see
+[distinctIdents]). The declaration [main] is always named [main], even if
+another declaration, such as [Main], would otherwise have had that name. A
+program runs [main] under that name, and OxCaml code can also call it under
+that name. -/
+def valNames (vals : Array (Name × Ty)) : Array String :=
+  distinctIdents (lowerIdent keywords) (vals.map (·.1))
 
 /-- How a program runs the value for the declaration [main] in an interface,
 as determined by its type there. The result is [args] if the value takes the

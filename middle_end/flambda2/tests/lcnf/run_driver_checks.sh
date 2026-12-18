@@ -509,6 +509,61 @@ END
     $ocamlopt $flags -c typevars_ill_typed.ml
 }
 
+# Lean declarations that would have the same OxCaml name are given different
+# names. The declaration that is spelt as the OxCaml name keeps it, and each
+# of the others is named after its own Lean name. A name therefore does not
+# depend on the order of the declarations. When a new declaration wants a
+# name that a client uses, the name is no longer bound, unless the new
+# declaration is spelt as that name. Constructors of different types can have
+# the same name, as in OxCaml.
+check_distinct_names() {
+  cat > Clashes.lean <<'END'
+def foo_bar : String := "foo_bar"
+
+def fooBar : String := "fooBar"
+
+def Foo.bar : String := "Foo.bar"
+
+def loneName : String := "loneName"
+
+inductive Shape where
+  | round
+  | square (side : Nat)
+
+inductive Hole where
+  | round
+  | deep (depth : Nat)
+
+def Shape.describe : Shape → String
+  | .round => "round shape"
+  | .square _ => "square"
+
+def Hole.describe : Hole → String
+  | .round => "round hole"
+  | .deep _ => "deep hole"
+END
+  cat > clashes_client.ml <<'END'
+let () =
+  Lean_types.Program.start ();
+  List.iter print_endline
+    [ Clashes.foo_bar;
+      Clashes.foo_bar_Lean_fooBar;
+      Clashes.foo_bar_Lean_Foo_bar;
+      Clashes.lone_name;
+      Clashes.shape_describe Clashes.Round;
+      Clashes.hole_describe Clashes.Round ]
+END
+  compile -c Clashes.lean || return 1
+  compile $libs Clashes.cmx clashes_client.ml -o clashes.exe || return 1
+  runs clashes.exe 0 \
+    'foo_bar\nfooBar\nFoo.bar\nloneName\nround shape\nround hole\n' \
+    || return 1
+  echo 'def LoneName : String := "LoneName"' >> Clashes.lean
+  compile -c Clashes.lean || return 1
+  fails_with "Unbound value Clashes.lone_name" \
+    $ocamlopt $flags -c clashes_client.ml
+}
+
 # A program built from a Lean module runs the declaration that Lean calls
 # [main], passing the command line and using the exit status if the type of
 # [main] has them. This holds even if another declaration would be named
@@ -527,7 +582,7 @@ END
   cat > entry_client.ml <<END
 let () =
   Lean_types.Program.start ();
-  let first = Entry.main_2 () in
+  let first = Entry.main_Lean_Main () in
   let second = Entry.main () in
   match first, second with
   | Ok (), Ok () -> ()
@@ -2609,7 +2664,7 @@ for check in stale_interface several_inputs archive_order \
     handles_sent_through_promises quick_start lookalike_units \
     search_path_limits \
     lean_deps_spaces wide_constructors module_names names_of_lean_modules \
-    lost_ctoridx_position type_variables \
+    lost_ctoridx_position type_variables distinct_names \
     queued_reader_at_the_end; do
   if "check_$check"; then
     if [ -n "$skipped" ]; then
