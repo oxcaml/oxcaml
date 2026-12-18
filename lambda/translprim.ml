@@ -2161,7 +2161,7 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
       Typeopt.array_type_kind ~elt_ty:None env loc array_ty
     in
     let jkind = Ctype.type_jkind env elt_ty in
-    let mbe = Typedecl.mixed_block_element env elt_ty jkind in
+    let mbe = Typedecl.mixed_block_element_of_jkind env jkind in
     let layout = Option.map (transl_mixed_block_element env loc elt_ty) mbe in
     begin match layout with
     | Some layout when not (Lambda.will_be_reordered layout) ->
