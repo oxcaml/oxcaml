@@ -8016,6 +8016,10 @@ and type_expect_
       let exp_desc =
         match record_form with
         | Legacy ->
+          (match overwrite with
+           | Overwriting _ when record_has_inherited_field fields ->
+               Error.log_and_raise loc env Overwrite_of_invalid_term
+           | Overwriting _ | No_overwrite | Assigning _ -> ());
           let extended_expression =
             match opt_exp with
             | None -> None

@@ -1295,7 +1295,11 @@ let transl_declaration env sdecl (id, uid) =
             else
               (* See Note [Record_dummy] in [typing/types.mli] *)
               Record_dummy { represent_as_float_array },
-              Jkind.for_non_float ~why:Boxed_record
+              (match lbls' with
+               | [{ Types.ld_inherit = Inherited; _ }] ->
+                 (* CR box: be more precise. *)
+                 Jkind.Builtin.value ~why:Boxed_record
+               | _ -> Jkind.for_non_float ~why:Boxed_record)
           in
           Ttype_record lbls, Type_record(lbls', rep, None), jkind
       | Ptype_record_unboxed_product lbls ->
@@ -2188,12 +2192,22 @@ let compute_record_repr
       ~voids:false, .. ->
     Ok Record_boxed
   (* All-nonatomic-float and all-nonatomic-float64 records are stored as
-      flat float records.
+      flat float records, unless there is an [inherit] field.
   *)
   | ~values:false, ~floats:true, ~atomic_floats:false,
       ~float64s:false, ~non_float64_unboxed_fields:false,
       ~voids:false, ~first_any:None ->
-    Ok Record_float
+    (* A record with an [inherit] field is laid out like the [box] of an
+       unboxed record, in which [float] fields are ordinary values. *)
+    let has_inherit =
+      List.exists
+        (fun { lbl; _ } ->
+          match lbl.Types.ld_inherit with
+          | Inherited -> true
+          | Not_inherited -> false)
+        lbl_reprs
+    in
+    if has_inherit then Ok Record_boxed else Ok Record_float
   (* Records with atomic float fields cannot use flat representation *)
   | ~atomic_floats:true, ~first_any:None, .. ->
     if warn && floats && not values
@@ -2303,10 +2317,13 @@ let compute_record_kind (type rep) env loc (form : rep record_form)
   | Unboxed_product, _, _ ->
     let reprs, repr_summary = compute_repr_summary env lbls in
     let jkind =
-      match form with
-      | Legacy ->
+      match form, reprs with
+      | Legacy, [{ lbl = { ld_inherit = Inherited; _ }; _ }] ->
+        (* CR box: be more precise here. *)
+        Jkind.Builtin.value ~why:Boxed_record
+      | Legacy, _ ->
           Jkind.for_boxed_record (List.map (fun { lbl; _ } -> lbl) reprs)
-      | Unboxed_product ->
+      | Unboxed_product, _ ->
         let lbls_with_layouts =
           List.map
             (fun { lbl; jkind; _ } ->

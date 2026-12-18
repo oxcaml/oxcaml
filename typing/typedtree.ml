@@ -1693,6 +1693,14 @@ let mode_without_locks_exn = function
   | (_, Some _) -> assert false
   | (m, None) -> m
 
+let record_has_inherited_field fields =
+  Array.exists
+    (fun ((lbl : Data_types.label_description), _, _) ->
+       match lbl.lbl_inherit with
+       | Inherited -> true
+       | Not_inherited -> false)
+    fields
+
 let unboxed_label_sort (label : Data_types.unboxed_label_description)
       (repres : Types.record_unboxed_product_representation) =
   match repres with

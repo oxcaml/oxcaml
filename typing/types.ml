@@ -1162,6 +1162,10 @@ let rec is_scannable_element = function
   | Vec512 | Mask | Word | Untagged_immediate | Void | Product _ ->
     false
 
+let element_boxes_as_ordinary_block = function
+  | Product _ -> true
+  | elt -> is_addressable_element elt
+
 let dummy_constructor_representation = Constructor_mixed [| Float32 |]
 
 let inherit_kind_operator : inherit_flag -> Jkind_types.Kind_operator.t =

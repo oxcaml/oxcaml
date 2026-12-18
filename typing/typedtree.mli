@@ -1784,6 +1784,11 @@ val label_sort:
   -> record_sort:Jkind.sort
   -> Jkind.sort
 
+(** Whether any of the record's fields is [inherit]ed. *)
+val record_has_inherited_field :
+  (Data_types.label_description * Jkind.sort * record_label_definition) array ->
+  bool
+
 (** [label_sort] specialized to unboxed records; doesn't need to know the record
     sort *)
 val unboxed_label_sort :

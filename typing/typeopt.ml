@@ -248,6 +248,15 @@ let rec classify ~classify_product env ty layout : _ classification =
           match (Env.find_type p env).type_kind with
           | Type_abstract _ ->
               Any
+          | Type_record (_, Record_mixed [| Float64 |], _) -> Float
+          | Type_record
+              (_, Record_mixed [| Void | Bits8 | Bits16 | Untagged_immediate |],
+               _) ->
+              Immediate
+          | Type_record (_, Record_mixed _, _) -> Addr
+          | Type_record
+              ([{ ld_inherit = Inherited }], Record_undetermined, _) ->
+              Any
           | Type_record _ | Type_variant _ | Type_open ->
               Addr
           | Type_record_unboxed_product _ ->
@@ -1138,7 +1147,12 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
         in
         match Typedecl.compute_block_shape env fields with
         | `Undetermined ->
-            of_shape num_nodes_visited Lambda.Constructor_shape_undetermined
+            (match rep, labels with
+             | Record_undetermined, [{ ld_inherit = Inherited }] ->
+                 num_nodes_visited, non_nullable Pgenval
+             | _ ->
+                 of_shape num_nodes_visited
+                   Lambda.Constructor_shape_undetermined)
         | (`Not_mixed | `Mixed _) as shape ->
             value_kind_immutable_record env ~loc ~visited ~depth
               ~num_nodes_visited ~params ~args labels (make_rep shape)
@@ -1152,6 +1166,12 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
     of_shape num_nodes_visited fields
   in
   match rep with
+  | Record_mixed [| Float64 |] ->
+      num_nodes_visited, non_nullable (Pboxedfloatval Boxed_float64)
+  | Record_mixed [| Void | Bits8 | Bits16 | Untagged_immediate |] ->
+      num_nodes_visited, non_nullable Pintval
+  | Record_mixed [| Float32 | Bits32 |] ->
+      num_nodes_visited, non_nullable Pgenval
   | Record_undetermined ->
       recompute ~operator:Types.field_kind_operator (function
         | `Not_mixed -> Types.Record_boxed
