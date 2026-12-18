@@ -1758,8 +1758,8 @@ module Ast = struct
     | Some exp -> pp fmt "%a@ with@ " (print_exp env) exp);
     List.iter
       (fun (field, exp) ->
-        pp fmt "%a@ =@ %a;@ " (print_field env) field
-          (print_exp_pipe_semi env) exp)
+        pp fmt "%a@ =@ %a;@ " (print_field env) field (print_exp_pipe_semi env)
+          exp)
       fields;
     pp fmt "@]}"
 
@@ -1991,9 +1991,7 @@ module Ast = struct
     | Setfield (obj, field, exp) ->
       pp fmt "%a.%a <- %a"
         (print_exp_with_parens env)
-        obj (print_field env) field
-        (print_exp_pipe_semi env)
-        exp
+        obj (print_field env) field (print_exp_pipe_semi env) exp
     | Letmodule (None, module_exp, exp) ->
       pp fmt "@[<2>let@ module@ _@ =@ @[%a@]@ in@ %a@]" (print_module_exp env)
         module_exp (print_exp env) exp
