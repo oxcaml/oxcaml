@@ -1467,6 +1467,39 @@ let set_task_fibers () =
           if String.equal given "" then task_fiber_stack
           else given ^ "," ^ task_fiber_stack
 
+(* The driver adds an entry point for the [main] of the last unit of the
+   link only. When that unit is compiled from Lean, no OxCaml code follows
+   it that could call the [main] of an earlier unit, so that [main] is never
+   run. Lean's own compiler runs [main] wherever its module is in the
+   link. *)
+let warn_about_mains_not_run found =
+  match List.rev found with
+  | (_, Some (_, last, last_main)) :: earlier -> (
+      match
+        List.filter_map
+          (function
+            | _, Some (_, unit, Some (_ : main)) -> Some unit
+            | _, (None | Some (_, _, None)) -> None)
+          (List.rev earlier)
+      with
+      | [] -> ()
+      | not_run ->
+          Printf.eprintf
+            "Warning: this program does not run main of the Lean %s. The \
+             driver only runs the main of the last unit linked, %s\n\
+             %!"
+            (match not_run with
+            | [ unit ] -> "module of unit " ^ unit
+            | units -> "modules of units " ^ String.concat ", " units)
+            (match last_main with
+            | Some (_ : main) -> "which is " ^ last ^ "."
+            | None ->
+                Printf.sprintf
+                  "and that unit, %s, is a Lean module without main. Give last \
+                   the unit whose main is to be run."
+                  last))
+  | (_, None) :: _ | [] -> ()
+
 let link_inputs ~implementation ~obj_ext ~lib_ext objects =
   (* The locations of the records of the units compiled from Lean, and of the
      archive of the units of Lean's libraries. *)
@@ -1520,6 +1553,7 @@ let link_inputs ~implementation ~obj_ext ~lib_ext objects =
       List.iter add_include_directory [ lean_lib; "+unix"; "+lean_runtime" ];
       check_unit_versions ~obj_ext objects;
       set_task_fibers ();
+      warn_about_mains_not_run found;
       let given library =
         List.exists
           (fun file ->

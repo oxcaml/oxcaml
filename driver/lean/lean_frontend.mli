@@ -140,7 +140,9 @@ val link_inputs :
     If the last file is such a unit and its Lean module defines [main], a
     generated unit that runs [main] as the program is compiled in a temporary
     directory. The generated unit is an OxCaml client of the Lean unit, and
-    reads its [.cmi] file. Nothing is written elsewhere.
+    reads its [.cmi] file. Nothing is written elsewhere. If the last file is
+    such a unit, a warning names each earlier unit whose Lean module defines a
+    [main], since the program does not run it.
 
     If a [.cmx] file on the command line was compiled against a different
     version of the unit of another [.cmx] file on the command line, the link

@@ -104,6 +104,19 @@ fails_with() {
   return 1
 }
 
+# Runs a command that must succeed and print a diagnostic containing the
+# given text.
+succeeds_with() {
+  local text=$1 log
+  shift
+  new_log warning.log
+  if "$@" > "$log" 2>&1 && grep -q -F -e "$text" "$log"; then
+    return 0
+  fi
+  echo "  $check: $* failed, or did not print \"$text\"; see $PWD/$log"
+  return 1
+}
+
 # Runs ./EXE with the given arguments. The program must exit with STATUS and
 # print exactly EXPECTED on standard output, where EXPECTED is interpreted
 # with the escapes of printf (\n).
@@ -608,6 +621,39 @@ END
   compile $libs Entry.cmx -o entry.exe || return 1
   # The module has no main, so the program runs no declaration.
   runs entry.exe 0 '' || return 1
+}
+
+# The driver adds an entry point for the [main] of the last unit of a
+# program only. When that unit is compiled from Lean, the driver warns about
+# the [main] of an earlier Lean module, which nothing runs. It does not warn
+# when the last unit is OxCaml code, which may call that [main] itself.
+check_main_not_last() {
+  cat > Mainfirst.lean <<END
+def main : IO UInt32 := do
+  IO.println "main of the first"
+  return 5
+END
+  echo 'def helper (n : Nat) : Nat := n + 1' > Mainless.lean
+  compile -c Mainfirst.lean Mainless.lean || return 1
+  succeeds_with "does not run main of the Lean module of unit Mainfirst" \
+    $ocamlopt $flags $libs Mainfirst.cmx Mainless.cmx -o mainfirst.exe \
+    || return 1
+  runs mainfirst.exe 0 '' || return 1
+  compile $libs Mainless.cmx Mainfirst.cmx -o mainlast.exe || return 1
+  if grep -q "does not run main" "$check.$logs.compile.log"; then
+    echo "  $check: a warning although the module with main is last; see" \
+      "$PWD/$check.$logs.compile.log"
+    return 1
+  fi
+  runs mainlast.exe 5 'main of the first\n' || return 1
+  echo 'let () = print_endline "OxCaml code"' > mainhost.ml
+  compile $libs Mainfirst.cmx mainhost.ml -o mainhost.exe || return 1
+  if grep -q "does not run main" "$check.$logs.compile.log"; then
+    echo "  $check: a warning although the last unit is OxCaml code; see" \
+      "$PWD/$check.$logs.compile.log"
+    return 1
+  fi
+  runs mainhost.exe 0 'OxCaml code\n'
 }
 
 # A Lean type with computed fields is abstract in the interface. Lean stores
@@ -2779,6 +2825,7 @@ for check in stale_interface several_inputs archive_order \
     search_path_limits \
     lean_deps_spaces wide_constructors module_names names_of_lean_modules \
     lost_ctoridx_position type_variables distinct_names \
+    main_not_last \
     library_units_kept \
     options_of_generated_files \
     needed_units \
