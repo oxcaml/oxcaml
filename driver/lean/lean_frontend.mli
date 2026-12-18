@@ -69,6 +69,12 @@ val compile :
     does. The record of the unit ([.user]) is in the Lean directory without
     [-lean-library], and beside the [.cmx] file with it.
 
+    Without [-lean-library], Lean finds the user's modules that the file imports
+    in the Lean directory. The compilation fails unless OxCaml finds, in its
+    search path, the [.cmx] file that the last compilation of each of them
+    produced. The unit then records the versions of the units that it was
+    compiled against, and {!link_inputs} rejects a link with another version.
+
     Errors that can be detected before anything is run are reported before
     anything is written. These are options and modes that do not apply to Lean
     files, a hand-written interface, an output that is not named after the unit

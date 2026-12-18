@@ -2338,6 +2338,53 @@ check_unit_versions() {
     sh -c "cd libver && $ocamlopt $lflags $libs Vera.cmx client.cmx -o v.exe"
 }
 
+# A Lean module is compiled against the .cmx files of the user's modules
+# that it needs, so that its unit records their versions. It is an error if
+# OxCaml does not find the .cmx file of such a module, or finds a file other
+# than the one last compiled. The units of the Lean files compiled earlier
+# by the same command are found without -I. A unit compiled in this way is
+# not linked with another version of a unit that it needs.
+check_needed_units() {
+  rm -rf needed || return 1
+  mkdir needed || return 1
+  cat > needed/Neededsub.lean <<END
+structure Pair where
+  x : Nat
+  y : Nat
+@[noinline] def mkPair (n : Nat) : Pair := { x := n, y := n + 1 }
+END
+  cat > Needsub.lean <<END
+import Neededsub
+def main (args : List String) : IO Unit := do
+  let p := mkPair args.length
+  IO.println s!"{p.x} {p.y}"
+END
+  compile -c needed/Neededsub.lean || return 1
+  fails_with "Neededsub.cmx is in none of the directories" \
+    $ocamlopt $flags -c Needsub.lean || return 1
+  compile -I needed -c Needsub.lean || return 1
+  compile needed/Neededsub.lean Needsub.lean -o needsub.exe || return 1
+  runs needsub.exe 0 '2 3\n' a b || return 1
+  cp needed/Neededsub.cmx Neededsub.first.cmx || return 1
+  cat > needed/Neededsub.lean <<END
+structure Pair where
+  w : String
+  x : Nat
+  y : Nat
+@[noinline] def mkPair (n : Nat) : Pair := { w := "w", x := n, y := n + 1 }
+END
+  compile -c needed/Neededsub.lean || return 1
+  fails_with \
+    "Needsub.cmx was compiled against a version of unit Neededsub different" \
+    $ocamlopt $flags $libs needed/Neededsub.cmx Needsub.cmx -o stale.exe \
+    || return 1
+  # The current directory is searched before the directories of -I.
+  cp Neededsub.first.cmx Neededsub.cmx || return 1
+  fails_with "is not the file produced by the last compilation" \
+    $ocamlopt $flags -I needed -c Needsub.lean || return 1
+  rm Neededsub.cmx || return 1
+}
+
 # A compilation whose elaboration fails leaves the record of the unit empty,
 # so that the files of the previous compilation are not linked as if they
 # had been compiled from the new source.
@@ -2665,6 +2712,7 @@ for check in stale_interface several_inputs archive_order \
     search_path_limits \
     lean_deps_spaces wide_constructors module_names names_of_lean_modules \
     lost_ctoridx_position type_variables distinct_names \
+    needed_units \
     queued_reader_at_the_end; do
   if "check_$check"; then
     if [ -n "$skipped" ]; then
