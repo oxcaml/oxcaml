@@ -528,8 +528,7 @@ Caml_inline void* Ptr_val(value val)
    See major_gc.c and stdlib/lazy.ml. */
 #define Lazy_tag 246
 
-/* Tag used for continuations (see fiber.c) */
-#define Cont_tag 245
+/* Tag 245 (formerly Cont_tag) is unused. */
 
 /* This tag is used (with Lazy_tag & Forward_tag) to implement lazy values.
  * See major_gc.c and stdlib/lazy.ml. */
@@ -552,6 +551,13 @@ CAMLextern value caml_hash_variant(char const * tag);
 */
 #define Abstract_tag 251
 #define Data_abstract_val(v) ((void*) Op_val(v))
+
+/* Header of an embedded continuation inside [struct stack_info]. Its
+   GC color is [NOT_MARKABLE] because it lives outside the OCaml heap,
+   and [reserved = 1] distinguishes it from ordinary [Abstract_tag]
+   blocks (which have [reserved = 0]). */
+#define Embedded_cont_hd \
+  Caml_out_of_heap_header_with_reserved(2, Abstract_tag, 1)
 
 /* Strings. */
 #define String_tag 252

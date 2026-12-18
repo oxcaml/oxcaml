@@ -180,7 +180,6 @@ function caml_hash_mix_jsstring(h, s) {
 //Requires: caml_hash_mix_int, caml_hash_mix_final
 //Requires: caml_hash_mix_float, caml_hash_mix_string, caml_hash_mix_bytes, caml_custom_ops
 //Requires: caml_hash_mix_jsstring
-//Requires: caml_is_continuation_tag
 function caml_hash(count, limit, seed, obj) {
   var queue, rd, wr, sz, num, h, v, i, len;
   sz = limit;
@@ -224,11 +223,6 @@ function caml_hash(count, limit, seed, obj) {
           }
           break;
         default:
-          if (caml_is_continuation_tag(v[0])) {
-            /* All continuations hash to the same value,
-             since we have no idea how to distinguish them. */
-            break;
-          }
           var tag = ((v.length - 1) << 10) | v[0];
           h = caml_hash_mix_int(h, tag);
           for (i = 1, len = v.length; i < len; i++) {

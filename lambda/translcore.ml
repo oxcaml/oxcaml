@@ -1814,9 +1814,12 @@ and transl_list_with_layout ~scopes expr_list =
     transl_exp ~scopes layout exp, sort, layout)
     expr_list
 
-and transl_guard ~scopes guard rhs_layout rhs =
+and transl_guard ~scopes ?cont ?c_cont guard rhs_layout rhs =
   let layout = rhs_layout in
-  let expr = event_before ~scopes rhs (transl_exp ~scopes rhs_layout rhs) in
+  let expr =
+    transl_cont cont c_cont
+      (event_before ~scopes rhs (transl_exp ~scopes rhs_layout rhs))
+  in
   match guard with
   | None -> expr
   | Some cond ->
@@ -1827,15 +1830,34 @@ and transl_guard ~scopes guard rhs_layout rhs =
 and transl_cont cont c_cont body =
   match cont, c_cont with
   | Some id1, Some id2 ->
-      Llet(Alias, Lambda.layout_function, id2,
-        Lambda.debug_uid_none, Lvar id1, body)
+      (* Wrap the raw runtime continuation in the atomic shim via
+         [CamlinternalEffect.alloc_cont]. Allocated after any [when] guard
+         succeeds so failing guards do not allocate or expose a live shim. *)
+      let alloc_cont = Lambda.transl_prim "CamlinternalEffect" "alloc_cont" in
+      let shim =
+        Lapply {
+          ap_loc = Loc_unknown;
+          ap_func = alloc_cont;
+          ap_args = [Lvar id1];
+          ap_result_layout = Lambda.layout_block;
+          ap_region_close = Rc_normal;
+          ap_mode = not_alloc_stack;
+          ap_yielding = Unyielding;
+          ap_tailcall = Default_tailcall;
+          ap_inlined = Always_inlined;
+          ap_specialised = Default_specialise;
+          ap_probe = None;
+        }
+      in
+      Llet(Strict, Lambda.layout_block, id2,
+        Lambda.debug_uid_none, shim, body)
   | None, None
   | Some _, None -> body
   | None, Some _ -> assert false
 
 and transl_case ~scopes ?cont rhs_layout {c_lhs; c_cont; c_guard; c_rhs} =
   (c_lhs,
-   transl_cont cont c_cont (transl_guard ~scopes c_guard rhs_layout c_rhs))
+   transl_guard ~scopes ?cont ?c_cont c_guard rhs_layout c_rhs)
 
 and transl_cases ~scopes ?cont rhs_layout cases =
   let cases =

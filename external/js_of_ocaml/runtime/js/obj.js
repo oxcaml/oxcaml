@@ -298,18 +298,6 @@ function caml_lazy_read_result(o) {
   return caml_obj_tag(o) === 250 ? o[1] : o;
 }
 
-//Provides: caml_is_continuation_tag
-//Version: < 5
-function caml_is_continuation_tag(_t) {
-  return 0;
-}
-
-//Provides: caml_is_continuation_tag
-//Version: >= 5
-function caml_is_continuation_tag(t) {
-  return t === 245 ? 1 : 0;
-}
-
 //Provides: caml_custom_identifier
 //Requires: caml_string_of_jsstring
 function caml_custom_identifier(o) {
