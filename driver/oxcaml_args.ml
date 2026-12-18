@@ -363,7 +363,9 @@ let mk_lean_task_fibers f =
      large as the main stack (by adding Xfiber_stack_size to -ocamlrunparam, \
      unless it is already set there). The Lean runtime runs tasks in fibers \
      when fiber stacks are as large as the main stack, so that a waiting \
-     task does not occupy a domain (default)" )
+     task does not occupy a domain. This is the default when one of the \
+     files linked is a unit compiled from Lean. Give the option when the \
+     Lean code of the program is only in an archive or a pack" )
 
 let mk_no_lean_task_fibers f =
   ( "-no-lean-task-fibers",

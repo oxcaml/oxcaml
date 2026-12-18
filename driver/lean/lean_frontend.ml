@@ -1186,6 +1186,15 @@ let check_supported file =
        is generated from it, as UNIT.mli in the Lean directory or beside the \
        output with -lean-library."
       file;
+  if
+    !Clflags.as_parameter || !Clflags.parameters <> []
+    || Option.is_some !Clflags.as_argument_for
+  then
+    fatal
+      "%s: -as-parameter, -parameter and -as-argument-for are not supported \
+       for Lean files: the unit of a Lean module is neither a parameter nor an \
+       argument, and has no parameters."
+      file;
   match !Clflags.stop_after with
   | Some pass ->
       fatal
@@ -1301,6 +1310,7 @@ let make_library ~interface ~implementation ~create_archive ~obj_ext ~lib_ext
        library is made once, into a directory that does not exist yet or is \
        empty: remove it first."
       dir dir;
+  check_supported ("-lean-make-library " ^ dir);
   check_no_colon ~what:"The Lean library" dir;
   let export = export_directory () in
   claim_directory dir;
@@ -1382,7 +1392,26 @@ let check_flags ~inputs =
     fatal
       "-lean-module only applies with -lean-library, where the outputs of a \
        command are determined by its command line. Without -lean-library, the \
-       files that Lean writes for a module go into the Lean directory."
+       files that Lean writes for a module go into the Lean directory.";
+  (* Whether the command links a program, as the driver decides once it has
+     compiled the files. *)
+  let linking =
+    not
+      (!Clflags.compile_only || !Clflags.print_types || !Clflags.make_archive
+     || !Clflags.make_package || !Clflags.instantiate || !Clflags.functorize
+     || !Clflags.shared || !Oxcaml_flags.lean_deps
+      || Option.is_some !Oxcaml_flags.lean_make_library
+      ||
+      match !Clflags.stop_after with
+      | Some pass -> Clflags.Compiler_pass.is_compilation_pass pass
+      | None -> false)
+  in
+  match !Oxcaml_flags.lean_task_fibers with
+  | Some (_ : bool) when not linking ->
+      fatal
+        "-lean-task-fibers and -no-lean-task-fibers only apply when a program \
+         is linked"
+  | Some _ | None -> ()
 
 let entry_point unit { arguments; exit_code } =
   [
@@ -1539,32 +1568,21 @@ let lean_unit ~record_of ~marker ~obj_ext file =
              DIGEST, then main followed by how to run main)"
             record)
 
-let check_link_flags ~linking =
-  match !Oxcaml_flags.lean_task_fibers with
-  | Some (_ : bool) when not linking ->
-      fatal
-        "-lean-task-fibers and -no-lean-task-fibers only apply when a program \
-         is linked"
-  | Some _ | None -> ()
-
 (* The size of a fiber stack, in words. This is the size of the main stack,
    unless the limit on the stack size has been raised. *)
 let task_fiber_stack = "Xfiber_stack_size=1M"
 
 let set_task_fibers () =
-  match !Oxcaml_flags.lean_task_fibers with
-  | Some false -> ()
-  | Some true | None ->
-      let given = !Clflags.ocamlrunparam in
-      let is_set =
-        List.exists
-          (String.starts_with ~prefix:"Xfiber_stack_size=")
-          (String.split_on_char ',' given)
-      in
-      if not is_set then
-        Clflags.ocamlrunparam :=
-          if String.equal given "" then task_fiber_stack
-          else given ^ "," ^ task_fiber_stack
+  let given = !Clflags.ocamlrunparam in
+  let is_set =
+    List.exists
+      (String.starts_with ~prefix:"Xfiber_stack_size=")
+      (String.split_on_char ',' given)
+  in
+  if not is_set then
+    Clflags.ocamlrunparam :=
+      if String.equal given "" then task_fiber_stack
+      else given ^ "," ^ task_fiber_stack
 
 (* The driver adds an entry point for the [main] of the last unit of the
    link only. When that unit is compiled from Lean, no OxCaml code follows
@@ -1617,7 +1635,14 @@ let link_inputs ~implementation ~obj_ext ~lib_ext objects =
       objects
   in
   match List.filter_map snd found with
-  | [] -> objects
+  | [] ->
+      (* The Lean code of a program can be in an archive or a pack, where
+         the driver does not look for it. -lean-task-fibers then requests
+         what is otherwise the default. *)
+      (match !Oxcaml_flags.lean_task_fibers with
+      | Some true -> set_task_fibers ()
+      | Some false | None -> ());
+      objects
   | _ :: _ ->
       check_no_manifest "Linking units made from Lean";
       (match !Oxcaml_flags.lean_library with
@@ -1651,7 +1676,9 @@ let link_inputs ~implementation ~obj_ext ~lib_ext objects =
               target library);
       List.iter add_include_directory [ lean_lib; "+unix"; "+lean_runtime" ];
       check_unit_versions ~obj_ext objects;
-      set_task_fibers ();
+      (match !Oxcaml_flags.lean_task_fibers with
+      | Some true | None -> set_task_fibers ()
+      | Some false -> ());
       warn_about_mains_not_run found;
       let given library =
         List.exists

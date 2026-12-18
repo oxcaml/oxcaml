@@ -2034,6 +2034,45 @@ check_common_mistakes() {
   fi
 }
 
+# An option that does not apply to the command is rejected before anything
+# is written. -lean-task-fibers also applies when the Lean code of the
+# program is in an archive, where the driver does not look for it.
+check_options_that_do_not_apply() {
+  echo 'def lateGreet (s : String) : String := s!"hi {s}"' > Late.lean
+  rm -f Late.cmi Late.cmx Late.o ../_lean/Late.* || return 1
+  fails_with "only apply when a program is linked" \
+    $ocamlopt $flags -c -no-lean-task-fibers Late.lean || return 1
+  fails_with "-as-parameter, -parameter and -as-argument-for are not" \
+    $ocamlopt $flags -c -as-parameter Late.lean || return 1
+  fails_with "-as-parameter, -parameter and -as-argument-for are not" \
+    $ocamlopt $flags -c -parameter Nowhere Late.lean || return 1
+  if [ -e Late.cmx ] || ls ../_lean/Late.* > /dev/null 2>&1; then
+    echo "  $check: a rejected compilation wrote files"
+    return 1
+  fi
+  rm -rf latelibrary || return 1
+  fails_with "Lean files cannot be compiled in classic mode" \
+    $ocamlopt -Oclassic -lean $lean -lean-make-library latelibrary \
+      -lean-modules Init.Prelude || return 1
+  if [ -e latelibrary ]; then
+    echo "  $check: a rejected -lean-make-library created its directory"
+    return 1
+  fi
+  cat > lateclient.ml <<END
+let () =
+  Lean_types.Program.start ();
+  print_endline (Late.late_greet "archive")
+END
+  compile -a Late.lean -o late.cmxa || return 1
+  compile -lean-task-fibers unix.cmxa lean_runtime.cmxa \
+    ../_lean/lean_lib.cmxa late.cmxa lateclient.ml -o late.exe || return 1
+  if ! grep -q -a Xfiber_stack_size late.exe; then
+    echo "  $check: -lean-task-fibers did not set the size of fiber stacks"
+    return 1
+  fi
+  runs late.exe 0 'hi archive\n'
+}
+
 # When linking, a unit compiled from Lean is looked up in the load path, as
 # the linker does. The libraries that Lean code needs are placed before the
 # OxCaml code that precedes the first such unit, so that this code can use
@@ -2922,6 +2961,7 @@ for check in stale_interface several_inputs archive_order \
     compiler_in_version_record \
     options_of_generated_files \
     common_mistakes \
+    options_that_do_not_apply \
     needed_units \
     ordinary_link \
     queued_reader_at_the_end; do

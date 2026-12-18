@@ -109,12 +109,10 @@ val print_dependencies : string list -> unit
     [-lean-deps]. *)
 
 val check_flags : inputs:string list -> unit
-(** Fails if incompatible Lean options are given, or if [-lean-make-library] is
-    given and [inputs] is not empty. *)
-
-val check_link_flags : linking:bool -> unit
-(** Fails if an option that only applies to linking was given and [linking] is
-    [false]. *)
+(** Fails if incompatible Lean options are given, if [-lean-make-library] is
+    given and [inputs] is not empty, or if an option that only applies to
+    linking is given to a command that does not link a program. This is called
+    before any file is compiled. *)
 
 val set_unix : (module Compiler_owee.Unix_intf.S) -> unit
 (** Supplies the functions of [Unix] needed by the driver, which cannot be
@@ -146,6 +144,10 @@ val link_inputs :
     reads its [.cmi] file. Nothing is written elsewhere. If the last file is
     such a unit, a warning names each earlier unit whose Lean module defines a
     [main], since the program does not run it.
+
+    The size of fiber stacks is set, as described for [-lean-task-fibers], if
+    one of the files is such a unit and [-no-lean-task-fibers] is not given, or
+    if [-lean-task-fibers] is given.
 
     If a [.cmx] file on the command line was compiled against a different
     version of the unit of another [.cmx] file on the command line, the link
