@@ -1,10 +1,14 @@
 (* TEST
+ ocamlrunparam += ",Xsmall_heap_limit=256k";
  {
    bytecode;
  }{
    native;
  }
 *)
+
+(* This test needs the GC tweaks to have their default values: it undoes the
+   default OCAMLRUNPARAM of the top-level Makefile. *)
 
 let () =
   (match Gc.Tweak.get "blorp" with
