@@ -35,6 +35,7 @@
 (** A value that has been shared, or that only the calling domain can reach. *)
 type t : value mod portable contended
 
+(** The value. *)
 val get : t -> Obj.t
 
 (** Marks every mutable object of the runtime reachable from the value, which

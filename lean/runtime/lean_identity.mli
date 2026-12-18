@@ -44,10 +44,14 @@ end
 (** A table from blocks to values, for one traversal by one domain. It holds on
     to its keys. *)
 module Map : sig
+  (** A table whose values are of type ['a]. *)
   type 'a t
 
+  (** A new, empty table. *)
   val create : unit -> 'a t
 
+  (** The value of the key, which is compared with the keys of the table by
+      physical equality, or [None] if it is not in the table. *)
   val find : 'a t -> Obj.t -> 'a option
 
   (** Adds a key that is not in the table. *)

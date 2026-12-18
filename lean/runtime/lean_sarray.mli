@@ -29,22 +29,30 @@
 (** Lean scalar arrays: [ByteArray] and [FloatArray]. They are persistent
     vectors, as Lean's arrays are here: see [Lean_vector]. *)
 
+(** A scalar array whose leaves are of type ['buffer] and hold elements of type
+    ['element]. *)
 type ('buffer, 'element) t
 
+(** The number of elements. *)
 val size : (_, _) t -> int @@ portable
 
 module type S = sig
   @@ portable
 
+  (** A buffer of elements, which is also the type of the leaves. *)
   type buffer
 
+  (** The type of the elements. *)
   type element
 
+  (** An array of [element]s whose leaves are [buffer]s. *)
   type nonrec t = (buffer, element) t
 
   (** The empty array: no capacity is reserved. *)
   val create : capacity:int -> t
 
+  (** An array of the given size, whose elements are all the one given. The size
+      must not be negative. *)
   val make : int -> element -> t
 
   (** The function is applied to the indices in increasing order. *)
@@ -70,6 +78,7 @@ module type S = sig
       checked. *)
   val set : t -> int -> element -> t
 
+  (** The array with the element added at the end. *)
   val push : t -> element -> t
 
   (** The array of the first elements of the one given, as many as the

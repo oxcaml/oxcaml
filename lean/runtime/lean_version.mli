@@ -29,16 +29,23 @@
 (** The version of Lean that this runtime goes with, as that toolchain's
     [include/lean/version.h] gives it. *)
 
+(** The major version number: [Lean.version.major]. *)
 val major : int
 
+(** The minor version number: [Lean.version.minor]. *)
 val minor : int
 
+(** The patch version number: [Lean.version.patch]. *)
 val patch : int
 
+(** Whether the toolchain is a release: [Lean.version.isRelease]. *)
 val is_release : bool
 
+(** The additional version description, such as ["nightly-2026-12-14"]:
+    [Lean.version.specialDesc]. *)
 val special_desc : string
 
+(** The Git commit hash of the toolchain: [Lean.githash]. *)
 val githash : string
 
 (** The target that Lean reports on the machine this runtime is built for. *)

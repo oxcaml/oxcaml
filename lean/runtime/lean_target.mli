@@ -28,6 +28,10 @@
 
 (** What the runtime is built for. The build generates the implementation. *)
 
+(** The architecture, as dune's [%{architecture}] gives it (for example [amd64]
+    or [arm64]). *)
 val architecture : string
 
+(** The system, as dune's [%{system}] gives it (for example [macosx] or
+    [linux]). *)
 val system : string

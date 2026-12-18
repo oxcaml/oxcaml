@@ -31,6 +31,8 @@
 
 (** Natural numbers. *)
 module Nat : sig
+  (** A Lean [Nat]: an immediate if it fits an OxCaml [int], and otherwise a
+      block that only [Lean_nat] reads. *)
   type t
 
   (** Raises [Invalid_argument] on a negative number. *)
@@ -51,8 +53,11 @@ end
 
 (** Integers. *)
 module Int : sig
+  (** A Lean [Int]: an immediate if it fits an OxCaml [int], and otherwise a
+      block that only [Lean_nat] reads. *)
   type t
 
+  (** The integer of the same value. *)
   val of_int : int -> t
 
   (** [None] if the number does not fit. *)
@@ -71,26 +76,34 @@ end
 
 (** Unicode scalar values. *)
 module Char : sig
+  (** A Lean [Char], whose value is that of the [Uchar.t]. *)
   type t = Uchar.t
 end
 
 (** Immutable arrays. *)
 module Array : sig
+  (** A Lean [Array] of elements of type ['a] (see [Lean_array]). It is never a
+      flat float array: a float element is boxed. *)
   type 'a t
 
+  (** The number of elements. *)
   val length : 'a t -> int
 
   (** Raises [Invalid_argument] if the index is out of bounds. *)
   val get : 'a t -> int -> 'a
 
+  (** The array of the elements of the list, in order. *)
   val of_list : 'a list -> 'a t
 
+  (** The list of the elements of the array, in order. *)
   val to_list : 'a t -> 'a list
 end
 
 module Byte_array : sig
+  (** A Lean [ByteArray] (see [Lean_sarray]). *)
   type t
 
+  (** The number of bytes. *)
   val length : t -> int
 
   (** Raises [Invalid_argument] if the index is out of bounds. *)
@@ -104,8 +117,10 @@ module Byte_array : sig
 end
 
 module Float_array : sig
+  (** A Lean [FloatArray] (see [Lean_sarray]). *)
   type t
 
+  (** The number of elements. *)
   val length : t -> int
 
   (** Raises [Invalid_argument] if the index is out of bounds. *)
@@ -119,10 +134,12 @@ module Float_array : sig
 end
 
 module Thunk : sig
+  (** A Lean [Thunk] whose value is of type ['a]. *)
   type 'a t
 end
 
 module Task : sig
+  (** A Lean [Task] whose result is of type ['a]. *)
   type 'a t
 end
 

@@ -35,6 +35,7 @@
 (** An array whose elements are in leaves of the given type. *)
 type 'leaf t
 
+(** The number of elements. *)
 val size : _ t -> int
 
 (** Marks the array, which only the calling domain can reach, as shared.
@@ -47,8 +48,10 @@ val share : _ t -> unit
 module type Leaf = sig
   @@ portable
 
+  (** A leaf. *)
   type t
 
+  (** An element of a leaf. *)
   type element
 
   (** A leaf holds at most [2^bits] elements. *)
@@ -57,8 +60,10 @@ module type Leaf = sig
   (** The mark of an array that one domain can reach. *)
   val mark : Lean_mark.t
 
+  (** A new leaf with no elements. *)
   val empty : unit -> t
 
+  (** The number of elements. *)
   val length : t -> int
 
   (** The index must be at least 0 and less than the length: it is not
@@ -68,6 +73,7 @@ module type Leaf = sig
   (** A new leaf of the given length, whose elements are still to be set. *)
   val create : int -> t
 
+  (** A new leaf of the given length, whose elements are all the one given. *)
   val make : int -> element -> t
 
   (** A new leaf, even if it has all the elements of the one given. *)
@@ -86,14 +92,20 @@ end
 module type S = sig
   @@ portable
 
+  (** The type of the leaves. *)
   type leaf
 
+  (** The type of the elements. *)
   type element
 
+  (** An array whose leaves are of type [leaf]. *)
   type nonrec t = leaf t
 
+  (** A new array with no elements. *)
   val empty : unit -> t
 
+  (** An array of the given size, whose elements are all the one given. The size
+      must not be negative. *)
   val make : int -> element -> t
 
   (** The function is applied to the indices in increasing order. *)
@@ -111,6 +123,7 @@ module type S = sig
       checked. *)
   val swap : t -> int -> int -> t
 
+  (** The array with the element added at the end. *)
   val push : t -> element -> t
 
   (** The array must not be empty: it is not checked. *)

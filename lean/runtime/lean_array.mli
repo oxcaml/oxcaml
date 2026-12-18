@@ -33,20 +33,27 @@
     of the size. The elements are of any type: what types them is the code
     that uses the array. *)
 
+(** A Lean [Array]: a persistent vector whose leaves are blocks with tag 0 of up
+    to 32 elements. *)
 type t
 
 (** The empty array: no capacity is reserved. *)
 val create : capacity:int -> t
 
+(** An array of the given size, whose elements are all the one given. The size
+    must not be negative. *)
 val make : int -> Obj.t -> t
 
 (** The function is applied to the indices in increasing order. *)
 val init : int -> (int -> Obj.t) -> t
 
+(** The array of the elements of the list, in order. *)
 val of_list : Obj.t list -> t
 
+(** The list of the elements of the array, in order. *)
 val to_list : t -> Obj.t list
 
+(** The number of elements. *)
 val size : t -> int
 
 (** The index must be at least 0 and less than the size: it is not checked. *)
@@ -59,6 +66,7 @@ val set : t -> int -> Obj.t -> t
     checked. *)
 val swap : t -> int -> int -> t
 
+(** The array with the element added at the end. *)
 val push : t -> Obj.t -> t
 
 (** The array must not be empty: it is not checked. *)

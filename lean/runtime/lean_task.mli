@@ -29,6 +29,7 @@
     (a closure, the task it depends on, the value of a promise) is shared
     first: see [Lean_share]. *)
 
+(** A Lean [Task] whose value has type ['a]. *)
 type 'a t
 
 (** Lets tasks run in parallel: until then a task runs where it is created.
@@ -46,8 +47,11 @@ val finalize : unit -> unit @@ portable
     0. *)
 val priority_of_nat : Obj.t -> int @@ portable
 
+(** A task that has finished with the given value: [Task.pure]. *)
 val pure : 'a -> 'a t @@ portable
 
+(** A task that runs the function, with the given priority: [Task.spawn].
+    Without a pool (before [init]), the function runs here and now. *)
 val spawn : (unit -> 'a) -> priority:int -> 'a t @@ portable
 
 (** With [sync], the function runs where the task that it waits for finishes,
@@ -55,11 +59,15 @@ val spawn : (unit -> 'a) -> priority:int -> 'a t @@ portable
     first; if that task has finished already, it runs here and now. *)
 val map : ('a -> 'b) -> 'a t -> priority:int -> sync:bool -> 'b t
 
+(** The task of the function applied to the value of a task, as for [map]:
+    [Task.bind]. *)
 val bind : 'a t -> ('a -> 'b t) -> priority:int -> sync:bool -> 'b t
 
 (** The same for functions that return [BaseIO] actions. *)
 val map_io : ('a -> unit -> 'b) -> 'a t -> priority:int -> sync:bool -> 'b t
 
+(** The same as [bind], for functions that return [BaseIO] actions:
+    [BaseIO.bindTask]. *)
 val bind_io :
   'a t -> ('a -> unit -> 'b t) -> priority:int -> sync:bool -> 'b t
 
@@ -71,11 +79,15 @@ val get : 'a t -> 'a
     need be. *)
 val wait_any : 'a t list -> 'a
 
+(** Whether the task has finished, with a value or an exception:
+    [IO.hasFinished]. *)
 val finished : 'a t -> bool @@ portable
 
 (** The value of a task that has finished, for [Lean_copy]. *)
 val result : Obj.t t -> Obj.t @@ portable
 
+(** Marks the task as cancelled, unless it has finished, for [check_canceled] to
+    see: [IO.cancel]. The task is not stopped. *)
 val cancel : 'a t -> unit @@ portable
 
 (** Whether the task being run has been cancelled. *)
@@ -101,10 +113,13 @@ val collect : unit -> unit
     Returns whether it collected. *)
 val collect_if_due : unit -> bool
 
+(** A Lean [IO.Promise] whose value has type ['a]. *)
 type 'a promise
 
+(** A promise not yet resolved: [IO.Promise.new]. *)
 val new_promise : unit -> 'a promise
 
+(** Resolves the promise with the value: [IO.Promise.resolve]. *)
 val resolve : 'a promise -> 'a -> unit @@ portable
 
 (** The task of a promise, whose value is [None] if the promise is dropped
@@ -120,6 +135,8 @@ type streams =
     error : Lean_share.t option
   }
 
+(** The streams that what runs on this domain has replaced. *)
 val streams : unit -> streams @@ portable
 
+(** Sets the streams that [streams] gives. *)
 val set_streams : streams -> unit @@ portable

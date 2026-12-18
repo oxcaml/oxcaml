@@ -29,10 +29,13 @@
     [Lean_share]) is read and written atomically, and shares what is written
     to it. *)
 
+(** A Lean reference: an [ST.Ref], and so an [IO.Ref]. *)
 type t
 
+(** A new reference that holds the value: [ST.Prim.mkRef]. *)
 val make : Obj.t -> t @@ portable
 
+(** The value of the reference: [ST.Prim.Ref.get]. *)
 val get : t -> Obj.t
 
 (** Empties the reference until [put] fills it again. Meanwhile [get],
@@ -44,6 +47,8 @@ val take : t -> Obj.t
     reference is given back. *)
 val put : t -> Obj.t -> unit @@ portable
 
+(** Replaces the value of the reference, and returns the old one:
+    [ST.Prim.Ref.swap]. *)
 val swap : t -> Obj.t -> Obj.t
 
 (** Performed by a task of the pool ([Lean_task]) that waits for what another
@@ -65,9 +70,11 @@ val set_spinner : ((unit -> bool) -> unit) @ portable -> unit
     of these forever. It gives the count to the task that runs. *)
 val held : unit -> int @@ portable
 
+(** Sets the count that [held] gives. *)
 val set_held : int -> unit @@ portable
 
 (** For [Lean_thunk]: a thunk is being forced, and then no longer is. *)
 val hold : unit -> unit @@ portable
 
+(** A thunk is no longer being forced. *)
 val release : unit -> unit @@ portable
