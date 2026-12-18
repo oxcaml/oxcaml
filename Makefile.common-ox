@@ -38,12 +38,6 @@ endif
 # Makefile.common upstream; but used in Makefile.build_config
 QUOTE_SINGLE = '$(subst ','\'',$(1))'
 
-# A minimal install directory for the boot compiler, placed on PATH for the
-# main build. It lives outside _build because newer versions of Dune remove (or
-# reject) directories of the build directory in the PATH of build actions
-# (ocaml/dune#17026, ocaml/dune#17998).
-override bootinstall := _bootinstall
-
 # cf. similar setup in Makefile.common
 ifeq "$(TARGET_LIBDIR_IS_RELATIVE)" "true"
   HASH := \#
@@ -51,7 +45,7 @@ ifeq "$(TARGET_LIBDIR_IS_RELATIVE)" "true"
   BUILD_PATH_PREFIX_MAP ?=
   export BUILD_PATH_PREFIX_MAP := \
     $(BUILD_PATH_PREFIX_MAP)$\
-      :/boot=$(call bppm,$(CURDIR)/$(bootinstall))$\
+      :/boot=$(call bppm,$(CURDIR)/_bootinstall)$\
       :/stdlib=$(call bppm,$(CURDIR)/_build/default/stdlib/build)
 endif
 
@@ -69,7 +63,7 @@ define dune_main_context
   (cms_cmt_dependency cms)
   ; Findlib packages from outside the build are compiled by other compilers.
   (paths
-    (PATH ("$(CURDIR)/$(bootinstall)/bin" :standard))
+    (PATH ("$(CURDIR)/_bootinstall/bin" :standard))
     (OCAMLLIB ("$(CURDIR)/_build/default/stdlib/build"))
     (OCAMLPATH ("$(CURDIR)/_build/main/no-findlib-packages"))
     (OCAMLFIND_CONF ("/dev/null")))
@@ -120,7 +114,7 @@ boot_targets = \
   $(boot_ocamlobjinfo) \
   ocamltest/ocamltest.native
 
-boot-compiler: $(bootinstall)
+boot-compiler: _bootinstall
 	$(dune) build --always-show-command-line $(coverage_dune_flags) @merlin-support $(boot_targets) @runtime_all @stdlib
 
 boot-runtest: boot-compiler
@@ -219,7 +213,7 @@ dune_config_targets = \
   $(ocamldir)/duneconf/ox-extra.inc \
   dune-project
 
-$(bootinstall): Makefile.config Makefile.common-ox $(dune_config_targets)
+_bootinstall: Makefile.config Makefile.common-ox $(dune_config_targets)
 	echo -n '$(NATDYNLINKOPTS)' > $(ocamldir)/natdynlinkops
 
 # flags.sexp
@@ -242,27 +236,25 @@ $(bootinstall): Makefile.config Makefile.common-ox $(dune_config_targets)
 # instead (see the per-context rules in the root dune).
 	echo '( -launch-method "$(LAUNCH_METHOD) $(BINDIR)" -runtime-search $(if $(RUNTIME_SEARCH),$(RUNTIME_SEARCH),disable) )' > bytecode_launcher_flags_oxcaml.sexp
 
-# $(bootinstall): a minimal install directory for the boot compiler,
+# _bootinstall: a minimal install directory for the boot compiler,
 # which is placed on PATH for subsequent builds
-	rm -rf -- $(bootinstall)
-	mkdir -p $(bootinstall)/{bin,lib/ocaml}
-	cp $^ $(bootinstall)/lib/ocaml
-	ln -sf ../../_build/default/runtime/ocamlrun $(bootinstall)/bin/ocamlrun
+	rm -rf _bootinstall
+	mkdir -p _bootinstall/{bin,lib/ocaml}
+	cp $^ _bootinstall/lib/ocaml
+	ln -sf ../../_build/default/runtime/ocamlrun _bootinstall/bin/ocamlrun
 	ln -sf ../../_build/default/runtime/ocamlrun \
-	  $(bootinstall)/bin/$(RUNTIME_NAME)
-	ln -sf ../../_build/default/$(boot_ocamlopt) \
-	  $(bootinstall)/bin/ocamlopt.opt
-	ln -sf ../../_build/default/$(boot_ocamlc) $(bootinstall)/bin/ocamlc.opt
+	  _bootinstall/bin/$(RUNTIME_NAME)
+	ln -sf ../../_build/default/$(boot_ocamlopt) _bootinstall/bin/ocamlopt.opt
+	ln -sf ../../_build/default/$(boot_ocamlc) _bootinstall/bin/ocamlc.opt
 	ln -sf ../../_build/default/$(boot_ocamlmklib) \
-	  $(bootinstall)/bin/ocamlmklib.opt
-	ln -sf ../../_build/default/$(boot_ocamldep) \
-	  $(bootinstall)/bin/ocamldep.opt
+	  _bootinstall/bin/ocamlmklib.opt
+	ln -sf ../../_build/default/$(boot_ocamldep) _bootinstall/bin/ocamldep.opt
 	ln -sf ../../_build/default/$(boot_ocamlobjinfo) \
-	  $(bootinstall)/bin/ocamlobjinfo.opt
-	ln -sf "`$(opam_exec) which ocamllex`" $(bootinstall)/bin/ocamllex.opt
-	cp duneconf/ocaml $(bootinstall)/bin/ocaml
+	  _bootinstall/bin/ocamlobjinfo.opt
+	ln -sf "`$(opam_exec) which ocamllex`" _bootinstall/bin/ocamllex.opt
+	cp duneconf/ocaml _bootinstall/bin/ocaml
 	for prog in ocamlopt ocamlc ocamllex ocamldep ocamlmklib; do \
-	  ln -sf "$$prog.opt" "$(bootinstall)/bin/$$prog"; \
+	  ln -sf "$$prog.opt" "_bootinstall/bin/$$prog"; \
 	done
 
 # save a bit of disk space in build trees by using cp -l on Linux
@@ -734,7 +726,7 @@ hacking_targets = @@merlin-support $(merlin_index_target) $(boot_targets)
 
 # This target is like a polling version of upstream "make ocamlopt"
 .PHONY: hacking
-hacking: $(bootinstall)
+hacking: _bootinstall
 	$(dune) build -w $(merlin_index_flags) $(hacking_targets)
 
 # This target runs tests with the boot compiler under a polling build
@@ -751,7 +743,7 @@ testing:
 # dune to $(merlin_index_packages), even without ocaml-index on PATH, so that
 # it catches libraries those packages leave out.
 .PHONY: check-hacking-testing
-check-hacking-testing: $(bootinstall)
+check-hacking-testing: _bootinstall
 	$(dune) build --auto-promote @testsuite/gen/test_dirs || true # exits nonzero on promote
 	$(dune) build --only-packages $(merlin_index_packages) $(hacking_targets) \
 	  @testsuite/run/test
@@ -763,11 +755,11 @@ check-hacking-testing: $(bootinstall)
 # the appropriate directory).
 
 .PHONY: hacking-emacs-poller
-hacking-emacs-poller: $(bootinstall)
+hacking-emacs-poller: _bootinstall
 	$(dune) build --passive-watch-mode $(merlin_index_flags)
 
 .PHONY: hacking-emacs-builder
-hacking-emacs-builder: $(bootinstall)
+hacking-emacs-builder: _bootinstall
 	$(dune) rpc build -w $(hacking_targets)
 	$(dune) diagnostics
 

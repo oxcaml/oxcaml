@@ -191,12 +191,12 @@ minimizer: boot-compiler
 	$(dune) build $(ws_main) @chamelon/all
 
 .PHONY: hacking-externals
-hacking-externals: $(bootinstall)
+hacking-externals: _bootinstall
 	$(dune) build $(ws_boot) $(coverage_dune_flags) -w "extract_externals/extract_externals.exe"
 
 
 .PHONY: hacking-runtest
-hacking-runtest: $(bootinstall)
+hacking-runtest: _bootinstall
 	$(dune) build $(ws_boot) $(coverage_dune_flags) -w $(boot_targets) $(runtest_targets)
 
 # Only needed for running the test tools by hand; runtest will take care of
@@ -211,7 +211,7 @@ boot-test-tools: boot-compiler
 
 ARCHES=amd64 arm64
 .PHONY: check_all_arches
-check_all_arches: $(bootinstall)
+check_all_arches: _bootinstall
 	STATUS=0; \
 	for arch in $(ARCHES); do \
 	  ARCH=$$arch $(dune) build $(ws_boot) ocamloptcomp.cma || STATUS=1; \
