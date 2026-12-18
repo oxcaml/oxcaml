@@ -152,7 +152,7 @@ imported modules first, as for OxCaml files.
 | `-lean-dir <dir>` | where compiled library modules are kept (`_lean`) |
 | `-lean-root <dir>` | the directory that module names are relative to |
 | `-lean-stub-missing-externs` | fail at run time, not when compiling |
-| `-no-lean-task-fibers` | do not run tasks in fibers (link time only) |
+| `-no-lean-task-fibers` | leave the fiber stack size alone (link time only) |
 | `-lean-library <dir>` | use a library made beforehand, not `-lean-dir` |
 | `-lean-make-library <dir>` | make such a library, and nothing else |
 | `-lean-modules <m1>,<m2>,...` | the modules of the library |
@@ -163,9 +163,12 @@ With `-lean-root . Render/Vec3.lean` is the module `Render.Vec3`; the
 default root is the directory of the file. With
 `-lean-stub-missing-externs`, code that uses a Lean primitive that the
 runtime lacks, or a construct that is not supported, compiles, and fails
-only if that code is run. By default each task runs in a fiber, so a task
-that waits for another does not keep a domain; see
-`LEAN-SEMANTIC-DIFFERENCES.md`.
+only if that code is run. By default the link gives fibers a stack as
+large as the main one, and then each task runs in a fiber, so a task that
+waits for another does not keep a domain. `-no-lean-task-fibers` leaves the
+size of fiber stacks as it is set otherwise (`OCAMLRUNPARAM`): tasks run in
+fibers only if it is as large as the main stack, and on the stacks of
+domains otherwise; see `LEAN-SEMANTIC-DIFFERENCES.md`.
 
 When one Lean file imports another, compile the imported one first (or list
 it first on the command line).
@@ -195,16 +198,17 @@ ocamlopt -O3 -lean-make-library lean_lib -lean-modules Init
 
 This writes the directory `lean_lib`, which must not exist or be empty, and
 nothing else. It gets, for each module named and each module that they
-import, directly or not, `U.lcnf`, `U.mli`, `U.main`, `U.deps`, `U.cmi`,
-`U.cmx` and `U.o`; the archive `lean_lib.cmxa` and `lean_lib.a`;
-`LcnfInterface.olean`, `VERSION`, `ORDER`, `LIBRARY` and
-`MADE-BY-OCAMLOPT`; and last `COMPLETE`. The units are compiled with the
-options given (`-O3`, `-g`, ...). A library is never changed afterwards: if
-the command fails, remove the directory before running it again. A module
-whose imports are all in the library can only use modules of the library,
-so `-lean-modules Init` gives a library for every Lean file that imports
-nothing explicitly. The units are compiled one after another: for `Init`
-(687 units) at `-O3` this took 24 minutes on a Linux x86-64 machine.
+import at run time (not with `meta import`), directly or not, `U.lcnf`,
+`U.mli`, `U.main`, `U.deps`, `U.cmi`, `U.cmx` and `U.o`; the archive
+`lean_lib.cmxa` and `lean_lib.a`; `LcnfInterface.olean`, `VERSION`, `ORDER`,
+`LIBRARY` and `MADE-BY-OCAMLOPT`; and last `COMPLETE`. The units are
+compiled with the options given (`-O3`, `-g`, ...). A library is never
+changed afterwards: if the command fails, remove the directory before
+running it again. A module whose imports are all in the library can only use
+modules of the library, so `-lean-modules Init` gives a library for every
+Lean file that imports nothing explicitly. The units are compiled one after
+another: for `Init` (687 units) at `-O3` this took 24 minutes on a Linux
+x86-64 machine.
 
 **Compile a module against it.**
 
@@ -236,7 +240,15 @@ Commands for different modules can run at the same time.
 The rule for `Foo` has to depend on the outputs of each module of the user
 that it imports, directly or not, so that it is run again when one of them
 changes: the compiler checks no more at link time than OxCaml's own
-consistency checks, which `-opaque` switches off.
+consistency checks, of which `-opaque` switches off those of
+implementations (those of interfaces remain). The files of one module
+are one set, which the build system writes and removes together: the
+compiler does not check that the `.olean` file of an imported module is
+the one written with its other files, so an `.olean` file left by an
+earlier compilation, or written by Lean alone, is taken as it is. Nor are
+the imports of a unit recorded: where Lean inlined all that a module uses
+of an import, nothing of the import is left in the unit, and a link with a
+newer version of the import is not refused, with or without `-opaque`.
 
 **Link.**
 
@@ -307,9 +319,10 @@ With `-bin-annot`, compiling a module also writes `P.cmti` for its interface,
 as for an OxCaml file.
 
 The library way has two limits. A library is made from modules that Lean
-finds in its own toolchain: `LEAN_PATH` is set to the directories of the
-command (the output directory, those of `-I` and the library), so modules
-of a Lean package elsewhere cannot be put in a library, nor imported. And
+finds in its own toolchain: `LEAN_PATH` is set to the library alone when
+it is made, and to the directories of the command (the output directory,
+those of `-I` and the library) when a module is compiled, so modules of a
+Lean package elsewhere cannot be put in a library, nor imported. And
 all the modules below one root, such as `Pkg.A` and `Pkg.B`, have to be
 compiled into one output directory: Lean looks for the modules of a root
 in the first directory that has a directory of that name.
@@ -424,11 +437,12 @@ borrow annotation avoids, and the comparison has not been made with it.
   must be exact use `-lean-library`.
 - **Only programs are linked with what Lean code needs.** The driver adds
   the libraries that Lean code needs, and the entry point that runs a Lean
-  `main`, when it links an executable. With `-a`, `-pack`, `-shared` or
-  `-output-obj`, units made from Lean are taken like other units: a program
-  linked later with such an archive needs `unix.cmxa`, `lean_runtime.cmxa`
-  and the archive `lean_lib.cmxa` of the Lean directory or library given
-  explicitly, and does not run a Lean `main` in it.
+  `main`, when it links an executable, or an object file with
+  `-output-obj`. With `-a`, `-pack` or `-shared`, units made from Lean are
+  taken like other units: a program linked later with such an archive
+  needs `unix.cmxa`, `lean_runtime.cmxa` and the archive `lean_lib.cmxa` of
+  the Lean directory or library given explicitly, and does not run a Lean
+  `main` in it.
 - **Some options do not apply to Lean files**: `-i`, `-stop-after`,
   `-Oclassic` and targets other than native code are refused. The passes of
   the backend that Lean files are compiled with (see "Options") are on

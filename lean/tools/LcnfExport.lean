@@ -56,7 +56,8 @@ Usage: lean --run LcnfExport.lean MODULE OUTPUT.lcnf
 LcnfInterface.olean; the first form also writes OUTPUT.mli and OUTPUT.main;
 the second writes UNIT.lcnf, UNIT.mli, UNIT.main and UNIT.deps for each
 module needed, and DIR/ORDER, and with --imports the modules needed include
-all those that the named modules import, directly or not; the third writes
+all those that the named modules import at run time (not with meta import),
+directly or not; the third writes
 OUTPUT.mli, OUTPUT.main and OUTPUT.deps for MODULE only, and fails unless
 every module that MODULE needs has its UNIT.deps in the library or in one of
 the known directories)
@@ -687,9 +688,13 @@ def lastMacroScope (n : Name) : Nat :=
 
 /-- What [initialize] and [builtin_initialize] declare in a module, in the
 order in which Lean runs them, which is the order of declaration: constants,
-and actions run only for their effects (marked [true]). An action marked
-[meta] is left out: as for a module imported with [meta import] (see
-[initImports]), Lean runs it only to compile the modules that import this one.
+and actions run only for their effects (marked [true]). An action (with no
+constant) marked [meta] is left out: Lean runs it to compile the modules
+that import this one, and, as for a module imported with [meta import] (see
+[initImports]), the program that Lean makes of a module under [module] does
+not run it. A constant that a [meta] [initialize] declares is kept, since
+code of the unit may use it: the program computes it, where Lean's does not
+(a difference that the documentation lists).
 
 Lean records the declarations of each of the two kinds in order, and that is
 what is used; source positions would not do, since several declarations can
