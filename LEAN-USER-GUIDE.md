@@ -394,6 +394,12 @@ borrow annotation avoids, and the comparison has not been made with it.
   so on) are installed beside `Lean_types`, and OxCaml code can name them.
   They are not an interface for it: their functions do not check what they
   are given, and misuse can break what Lean code relies on.
+- **A constructor index whose type is lost.** A constructor index
+  (`T.ctorIdx`, which derived instances also use) of a value whose type the
+  compiled code no longer gives, because it comes from a type parameter
+  that only an instance argument fixes, is refused at compile time. The
+  error says where; compute the index in a `@[noinline]` function whose
+  parameter has the inductive type.
 - **Functions with more than 126 parameters** are refused, with an error
   that names the function.
 - **`.lcnf` files are the compiler's own.** The driver compiles the files
