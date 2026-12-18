@@ -227,7 +227,6 @@ let complete_func_def t =
 
 let gc_name = "oxcaml" (* The name of the [GCStrategy] we use in LLVM *)
 
-(* CR yusumez: Only x86-64 Linux is supported for now. *)
 let target_triple = "x86_64-unknown-linux-gnu"
 
 (* Runtime registers. These are registers that get threaded through function
@@ -848,7 +847,7 @@ let int_op t (i : Cfg.basic Cfg.instruction) (op : Operation.integer_operation)
     emit_ins t (I.binary op ~arg1 ~arg2)
   in
   (* Out-of-range shift counts give poison in LLVM, but an unspecified result in
-     OCaml: like the hardware, only use their low bits. *)
+     OCaml. Here, we only use their low bits (like the hardware). *)
   let do_shift op =
     let typ = T.i64 in
     reject_addr_regs i.res "int_op";
@@ -2129,8 +2128,9 @@ let end_assembly () =
    unit granularity only. It could be controlled at the function granularity. *)
 (* CR-someday gyorsh: Avoiding the textual representation entirely by linking
    in the llvm library statically would improve compilation speed. *)
-(* CR gyorsh: assume 64-bit architecture *)
-(* CR yusumez: Functions are always external, regardless of [sym_global]. *)
+(* CR-someday gyorsh: assume 64-bit architecture *)
+(* CR-someday yusumez: support other archs than x86-64 Linux for [target_triple]. *)
+(* CR-someday yusumez: Functions are always external, regardless of [sym_global]. *)
 
 (* Error report *)
 
