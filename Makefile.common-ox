@@ -242,15 +242,12 @@ _bootinstall: Makefile.config Makefile.common-ox $(dune_config_targets)
 	mkdir -p _bootinstall/{bin,lib/ocaml}
 	cp $^ _bootinstall/lib/ocaml
 	ln -sf ../../_build/default/runtime/ocamlrun _bootinstall/bin/ocamlrun
-	ln -sf ../../_build/default/runtime/ocamlrun \
-	  _bootinstall/bin/$(RUNTIME_NAME)
+	ln -sf ../../_build/default/runtime/ocamlrun _bootinstall/bin/$(RUNTIME_NAME)
 	ln -sf ../../_build/default/$(boot_ocamlopt) _bootinstall/bin/ocamlopt.opt
 	ln -sf ../../_build/default/$(boot_ocamlc) _bootinstall/bin/ocamlc.opt
-	ln -sf ../../_build/default/$(boot_ocamlmklib) \
-	  _bootinstall/bin/ocamlmklib.opt
+	ln -sf ../../_build/default/$(boot_ocamlmklib) _bootinstall/bin/ocamlmklib.opt
 	ln -sf ../../_build/default/$(boot_ocamldep) _bootinstall/bin/ocamldep.opt
-	ln -sf ../../_build/default/$(boot_ocamlobjinfo) \
-	  _bootinstall/bin/ocamlobjinfo.opt
+	ln -sf ../../_build/default/$(boot_ocamlobjinfo) _bootinstall/bin/ocamlobjinfo.opt
 	ln -sf "`$(opam_exec) which ocamllex`" _bootinstall/bin/ocamllex.opt
 	cp duneconf/ocaml _bootinstall/bin/ocaml
 	for prog in ocamlopt ocamlc ocamllex ocamldep ocamlmklib; do \
