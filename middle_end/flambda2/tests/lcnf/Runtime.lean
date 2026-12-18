@@ -29,13 +29,18 @@
 /-! Hashing, thunks, panics, tracing and other runtime helpers, and more
 array operations. -/
 
+/-- Returns its argument. Lean's compiler does not inline this function, so
+it cannot compute at compile time a result that depends on a call of it. -/
+@[noinline] def input {α : Type} (a : α) : α := a
+
 def hashes : List String :=
   ["", "a", "abcdefgh", "abcdefghi", "héllo wörld, a longer string"].map
     (fun s => s!"{hash s} {s.hash} {mixHash (hash s) 42} \
       {hash (s, 1)} {hash [s, s]}") ++
-  [toString (mixHash 0 0), toString (mixHash 18446744073709551615 1),
-   toString (hash (42 : UInt32)), toString (hash 'x'),
-   toString (hash (3 : UInt8)), toString (hash (some 5)),
+  [toString (mixHash (input 0) 0),
+   toString (mixHash (input 18446744073709551615) 1),
+   toString (hash (input (42 : UInt32))), toString (hash (input 'x')),
+   toString (hash (input (3 : UInt8))), toString (hash (input (some 5))),
    toString (hash (`foo.bar : Lean.Name)), toString (hash (-3 : Int)),
    toString (hash #[1, 2, 3])]
 

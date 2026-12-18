@@ -29,6 +29,10 @@
 /-! Unboxed scalars: fixed-width integers, floats, and structures holding
 them. -/
 
+/-- Returns its argument. Lean's compiler does not inline this function, so
+it cannot compute at compile time a result that depends on a call of it. -/
+@[noinline] def input {α : Type} (a : α) : α := a
+
 structure Pixel where
   r : UInt8
   g : UInt8
@@ -70,6 +74,7 @@ def results : List String :=
     toString (mix64 12345),
     toString (hyp 3 4),
     toString ((2 : Float) / 3),
-    toString ((10 : UInt16) - 11),
-    toString ((7 : USize) * 6),
-    toString (decide ((1.5 : Float) < 2.5)), toString ((255 : UInt8) == 255) ]
+    toString (input (10 : UInt16) - 11),
+    toString (input (7 : USize) * 6),
+    toString (decide ((1.5 : Float) < 2.5)),
+    toString (input (255 : UInt8) == 255) ]

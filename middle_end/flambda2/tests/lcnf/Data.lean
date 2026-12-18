@@ -29,6 +29,10 @@
 /-! User inductive types, structures, matching with defaults, mutual
 recursion. -/
 
+/-- Returns its argument. Lean's compiler does not inline this function, so
+it cannot compute at compile time a result that depends on a call of it. -/
+@[noinline] def input {α : Type} (a : α) : α := a
+
 inductive Colour where
   | red | green | blue | black | white
 
@@ -106,5 +110,5 @@ def results : List String :=
     toString e.eval,
     toString (isEven 10), toString (isOdd 10),
     toString p.x ++ "," ++ toString p.y,
-    toString (firstOr [] 7), toString (firstOr [5, 6] 7),
+    toString (firstOr (input []) 7), toString (firstOr (input [5, 6]) 7),
     showOpt (lookup 2 table), showOpt (lookup 3 table) ]

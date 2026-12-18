@@ -32,6 +32,10 @@ checked and unchecked indices, exact division, the string operations that
 Lean keeps for its own bootstrapping, borrowed array accesses and comparisons
 of bytes. Each function is given inputs at the limits of what it accepts. -/
 
+/-- Returns its argument. Lean's compiler does not inline this function, so
+it cannot compute at compile time a result that depends on a call of it. -/
+@[noinline] def input {α : Type} (a : α) : α := a
+
 def bytes (b : ByteArray) : String := toString b.toList
 
 def floats (a : FloatArray) : String := toString a.data.toList
@@ -111,8 +115,8 @@ def fixedWidthOfBitVec : List String :=
    toString (UInt32.ofBitVec 4294967295#32),
    toString (UInt64.ofBitVec 18446744073709551615#64),
    toString (USize.ofBitVec 0#System.Platform.numBits),
-   toString (UInt8.ofNatLT 200 (by decide)),
-   toString (UInt16.ofNatLT 40000 (by decide)),
+   toString (UInt8.ofNatLT (input 200) (by decide)),
+   toString (UInt16.ofNatLT (input 40000) (by decide)),
    toString (USize.ofNatLT 4294967295 (by
      cases System.Platform.numBits_eq <;> simp_all [USize.size]))]
 
@@ -175,9 +179,10 @@ def reprs : List String :=
   [USize.repr 0, USize.repr 4294967295, (USize.ofNat (2 ^ 32 - 1)).repr,
    toString (mixHash32 0 0 == mixHash32 0 0),
    toString (mixHash32 1 2 == mixHash32 2 1),
-   toString (hash (2 ^ 64 : Nat) == hash (2 ^ 64 : Nat)),
-   toString (hash (2 ^ 64 : Nat) == hash (2 ^ 64 + 1 : Nat)),
-   toString (hash (0 : Nat)), toString (hash (12345678901234 : Nat))]
+   toString (hash (input (2 ^ 64 : Nat)) == hash (2 ^ 64 : Nat)),
+   toString (hash (input (2 ^ 64 : Nat)) == hash (2 ^ 64 + 1 : Nat)),
+   toString (hash (input (0 : Nat))),
+   toString (hash (input (12345678901234 : Nat)))]
 
 /-- Marks are hints about sharing and do not change the values. -/
 def marks : List String :=

@@ -26,22 +26,27 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
+/-- Returns its argument. Lean's compiler does not inline this function, so
+it does not replace a use of a constant defined with it by the value of the
+constant. -/
+@[noinline] def input (n : Nat) : Nat := n
+
 /-! Declarations whose names differ only in where their components end, or in
 whether a component is a number or a string. -/
 
-def Dotted.x : Nat := 1
+def Dotted.x : Nat := input 1
 
-def «Dotted.x» : Nat := 2
+def «Dotted.x» : Nat := input 2
 
-def Dotted.«x.y».z : Nat := 3
+def Dotted.«x.y».z : Nat := input 3
 
-def Dotted.x.«y.z» : Nat := 4
+def Dotted.x.«y.z» : Nat := input 4
 
-def Dotted.«x.y.z» : Nat := 5
+def Dotted.«x.y.z» : Nat := input 5
 
-def «back\slash» : Nat := 6
+def «back\slash» : Nat := input 6
 
-def «back\».slash : Nat := 7
+def «back\».slash : Nat := input 7
 
 @[noinline]
 def Digits.«7» (n : Nat) : Nat := n + 10
@@ -105,11 +110,11 @@ def Derived.greet._once._closed_0 : String := "mine"
 interface a constructor name that is not an identifier, or a comment
 containing what OxCaml reads as the start of a string. -/
 
-def effect : Nat := 8
+def effect : Nat := input 8
 
-def «layout_» : Nat := 9
+def «layout_» : Nat := input 9
 
-def «borrow_» : Nat := 10
+def «borrow_» : Nat := input 10
 
 inductive Token where
   | tok (s : String)
@@ -129,7 +134,7 @@ def «_12».text : «_12» → String
   | .tok s => s
   | .y => "y"
 
-def «{|» : Nat := 11
+def «{|» : Nat := input 11
 
 def results : List String :=
   [toString Dotted.x, toString «Dotted.x», toString Dotted.«x.y».z,

@@ -28,6 +28,10 @@
 
 /-! Natural numbers and integers, including values needing bignums. -/
 
+/-- Returns its argument. Lean's compiler does not inline this function, so
+it cannot compute at compile time a result that depends on a call of it. -/
+@[noinline] def input {α : Type} (a : α) : α := a
+
 def fact : Nat → Nat
   | 0 => 1
   | n + 1 => (n + 1) * fact n
@@ -58,14 +62,14 @@ def results : List String :=
     toString (fib 50), toString (fib 100), toString (fib 200),
     toString (gcd' 1071 462),
     toString (collatz 27 1000),
-    toString (2 ^ 100), toString (2 ^ 100 - 2 ^ 99), toString (2 ^ 64 / 3),
-    toString (2 ^ 100 % 1000007),
-    toString ((5 : Int) - 8), toString ((-7 : Int) / 2),
-    toString ((-7 : Int) % 2),
-    toString ((2 : Int) ^ 70 * -3),
-    toString (10 - 20 : Nat),
-    toString (Nat.sub 5 3), toString ((7 : Nat) == 7),
-    toString (decide ((3 : Nat) < 2)),
+    toString (input 2 ^ 100), toString (input 2 ^ 100 - input 2 ^ 99),
+    toString (input 2 ^ 64 / 3), toString (input 2 ^ 100 % 1000007),
+    toString (input (5 : Int) - 8), toString (input (-7 : Int) / 2),
+    toString (input (-7 : Int) % 2),
+    toString (input (2 : Int) ^ 70 * -3),
+    toString (input 10 - 20),
+    toString (Nat.sub (input 5) 3), toString (input 7 == 7),
+    toString (decide (input 3 < 2)),
     toString (fact 30 == fact 30), toString (decide (fact 30 < fact 31)),
-    toString (Nat.land 0xff0f 0x0ff0), toString (1 <<< 70),
-    toString ((1 <<< 70) >>> 68) ]
+    toString (Nat.land (input 0xff0f) 0x0ff0), toString (input 1 <<< 70),
+    toString ((input 1 <<< 70) >>> 68) ]

@@ -59,11 +59,13 @@ def summary : List String :=
 
 /-! Declarations with the names that the compiler gives to closed terms
 extracted from a declaration. They are not used in this module, and [Fixed]
-is not declared. -/
+is not declared. [Fixed._closed_2] is defined with a function that Lean's
+compiler does not inline, so that a use of the constant is not replaced by
+its value. -/
 
 @[noinline]
 def Fixed._closed_1 (n : Nat) : Nat := n + 1000
 
-def Fixed._closed_2 : Nat := 2000
+def Fixed._closed_2 : Nat := Fixed._closed_1 1000
 
 end Geo

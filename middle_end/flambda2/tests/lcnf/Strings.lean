@@ -28,6 +28,10 @@
 
 /-! Strings and characters. -/
 
+/-- Returns its argument. Lean's compiler does not inline this function, so
+it cannot compute at compile time a result that depends on a call of it. -/
+@[noinline] def input {α : Type} (a : α) : α := a
+
 def greet (name : String) : String := "Hello, " ++ name ++ "!"
 
 def countChar (c : Char) (s : String) : Nat :=
@@ -38,7 +42,7 @@ def caesar (k : Nat) (s : String) : String :=
     if c.isLower then Char.ofNat ((c.toNat - 97 + k) % 26 + 97) else c
 
 def results : List String :=
-  let s := "héllo wörld"
+  let s := input "héllo wörld"
   [ greet "OxCaml",
     toString s.length, toString s.utf8ByteSize,
     toString (countChar 'l' s),
@@ -51,4 +55,4 @@ def results : List String :=
     String.ofList ['a', 'b', 'c'].reverse,
     toString ("abc".toList),
     ((s.drop 6).take 3).toString,
-    toString 'x'.toNat, repr "quote\"d" |> toString ]
+    toString (input 'x').toNat, repr "quote\"d" |> toString ]
