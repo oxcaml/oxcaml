@@ -158,7 +158,8 @@ val oxcaml_cstr_to_nat : string -> nat
 
 (** The natural number denoted by a slice of decimal digits with single
     underscores between them, or [None] if the slice has any other form:
-    [String.Slice.toNat?]. *)
+    [String.Slice.toNat?]. A slice that ends beyond the end of its string is
+    read up to the end of the string. *)
 val lean_string_slice_to_nat : slice -> nat option
 
 (** The number of bits in a word, which is 64: [System.Platform.getNumBits]. *)

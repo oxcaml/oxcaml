@@ -1295,7 +1295,9 @@ let[@inline] slice_stop sl : nat = Obj.obj (Obj.field (Obj.repr sl) 2)
 (* [String.Slice.toNat?]: digits, with single underscores between them. *)
 let lean_string_slice_to_nat (sl : slice) : nat option =
   let s = slice_string sl in
-  let start = small (slice_start sl) and stop = small (slice_stop sl) in
+  (* Lean reads up to the end of the string when the slice ends beyond it. *)
+  let start = index (slice_start sl) in
+  let stop = min (index (slice_stop sl)) (String.length s) in
   let is_digit c = c >= '0' && c <= '9' in
   let rec valid i prev_digit =
     if i >= stop
