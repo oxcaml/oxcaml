@@ -160,9 +160,14 @@ type prim =
   | Unsupported of Lambda.primitive [@warning "-unused-constructor"]
 
 let units_with_used_primitives = Hashtbl.create 7
+
+let record_used_primitives = ref true
+let without_recording_used_primitives f =
+  Misc.protect_refs [R (record_used_primitives, false)] f
+
 let add_used_primitive loc env path =
   match path with
-    Some (Path.Pdot (path, _)) ->
+    Some (Path.Pdot (path, _)) when !record_used_primitives ->
       begin match Env.find_module_address_head loc path env with
       | AHunit cu ->
           if not (Hashtbl.mem units_with_used_primitives cu)

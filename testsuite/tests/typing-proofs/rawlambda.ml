@@ -18,3 +18,11 @@ let module M : sig val x : int end = struct let x = 42 end in M.x
 - : int = 42
 |}]
 ;;
+
+law_ proven (x : int) : x = 0 implies_ x = x
+(* Implicitly followed by [()], which is the immediate [0] in lambda. *)
+[%%expect{|
+0
+law_ proven (x : int) : x = (0) implies_ x = x
+|}]
+;;
