@@ -344,17 +344,20 @@ let mk_lean_stub_missing_externs f =
     Arg.Unit f,
     " When compiling Lean code, compile calls to externs that the OxCaml Lean \
      runtime does not implement, and constructs that the translator does not \
-     support, as code that fails at run time. By default, such a call is \
-     compiled as a call to a C function of the same name, and such a \
-     construct is an error" )
+     support, as code that fails at run time. By default, such a construct \
+     is an error, as is a call to a function of Lean's runtime (a name that \
+     starts with lean_) that the OxCaml Lean runtime does not implement. A \
+     call to any other extern is compiled as a call to a C function of the \
+     same name" )
 
 let mk_no_lean_stub_missing_externs f =
   ( "-no-lean-stub-missing-externs",
     Arg.Unit f,
-    " When compiling Lean code, compile calls to externs that the OxCaml Lean \
-     runtime does not implement as calls to C functions of the same name, and \
-     treat constructs that the translator does not support as errors \
-     (default)" )
+    " When compiling Lean code, treat as errors the constructs that the \
+     translator does not support and the calls to functions of Lean's \
+     runtime (names that start with lean_) that the OxCaml Lean runtime does \
+     not implement, and compile calls to other externs as calls to C \
+     functions of the same name (default)" )
 
 let mk_lean_task_fibers f =
   ( "-lean-task-fibers",
