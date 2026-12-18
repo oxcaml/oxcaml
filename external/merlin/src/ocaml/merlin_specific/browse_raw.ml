@@ -670,6 +670,7 @@ and of_structure_item_desc = function
   | Tstr_open d -> app (Open_declaration d)
   | Tstr_attribute _ -> id_fold
   | Tstr_jkind jkind -> app (Jkind_declaration jkind)
+  | Tstr_law _ -> id_fold
 
 and of_module_type_desc = function
   | Tmty_ident _ | Tmty_alias _ -> id_fold
@@ -710,6 +711,7 @@ and of_signature_item_desc = function
     (* TODO. *)
     id_fold
   | Tsig_jkind jkind -> app (Jkind_declaration jkind)
+  | Tsig_law _ -> id_fold
 
 and of_core_type_desc = function
   | Ttyp_var (_, jkind) -> of_jkind_annotation_opt jkind
