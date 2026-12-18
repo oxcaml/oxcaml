@@ -54,7 +54,21 @@ def showF (x : Float) : List String :=
    toString x.cosh, toString x.tanh, toString x.asinh, toString x.acosh,
    toString x.atanh]
 
+/-- The result `single` of a single-precision function of C's library, given
+the result `double` of the double-precision function on the same arguments. C
+does not specify these functions to the last bit, and two versions of the
+library may round a result differently. `single` must therefore be within four
+units in the last place of `double` rounded to single precision, which is the
+value printed. Otherwise both are printed. -/
+def approx (single : Float32) (double : Float) : String :=
+  let wanted := double.toFloat32
+  let (a, b) := (single.toBits, wanted.toBits)
+  if (single.isNaN && wanted.isNaN) || (if a ≤ b then b - a else a - b) ≤ 4
+  then toString wanted
+  else s!"{single}, far from {wanted}"
+
 def showF32 (x : Float32) : List String :=
+  let d := x.toFloat
   [toString x, toString x.toBits, toString (Float32.ofBits x.toBits),
    toString x.isNaN, toString x.isInf, toString x.isFinite,
    toString x.toUInt8, toString x.toUInt16, toString x.toUInt32,
@@ -62,12 +76,13 @@ def showF32 (x : Float32) : List String :=
    toString x.toInt32, toString x.toInt64, toString x.toISize,
    toString x.toUSize, toString x.frExp, toString (x.scaleB 3),
    toString (-x), toString x.toFloat, toString x.abs, toString x.floor,
-   toString x.ceil, toString x.round, toString x.sqrt, toString x.cbrt,
-   toString x.exp, toString x.exp2, toString x.log, toString x.log2,
-   toString x.log10, toString x.log1p, toString x.sin, toString x.cos,
-   toString x.tan, toString x.asin, toString x.acos, toString x.atan,
-   toString x.sinh, toString x.cosh, toString x.tanh, toString x.asinh,
-   toString x.acosh, toString x.atanh]
+   toString x.ceil, toString x.round, toString x.sqrt, approx x.cbrt d.cbrt,
+   approx x.exp d.exp, approx x.exp2 d.exp2, approx x.log d.log,
+   approx x.log2 d.log2, approx x.log10 d.log10, approx x.log1p d.log1p,
+   approx x.sin d.sin, approx x.cos d.cos, approx x.tan d.tan,
+   approx x.asin d.asin, approx x.acos d.acos, approx x.atan d.atan,
+   approx x.sinh d.sinh, approx x.cosh d.cosh, approx x.tanh d.tanh,
+   approx x.asinh d.asinh, approx x.acosh d.acosh, approx x.atanh d.atanh]
 
 def small : List Float := [0, -0.0, 1, -1.5, nan, inf, -inf, 2.5]
 
@@ -82,8 +97,9 @@ def pairsF32 : List String :=
   let small := small.map Float.toFloat32
   (small.flatMap fun a => small.map (a, ·)).map fun (a, b) =>
     s!"{a + b} {a - b} {a * b} {a / b} {a == b} {decide (a < b)} \
-      {decide (a ≤ b)} {a.pow b} {Float32.atan2 a b} {a.minimum b} \
-      {a.maximum b} {a.minimumNumber b} {a.maximumNumber b} \
+      {decide (a ≤ b)} {approx (a.pow b) (a.toFloat.pow b.toFloat)} \
+      {approx (Float32.atan2 a b) (Float.atan2 a.toFloat b.toFloat)} \
+      {a.minimum b} {a.maximum b} {a.minimumNumber b} {a.maximumNumber b} \
       {Float32.fma a b 1}"
 
 def conv : List String :=

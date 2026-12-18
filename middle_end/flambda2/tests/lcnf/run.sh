@@ -47,7 +47,8 @@
 #
 # A test fails if its program times out, is killed by a signal or cannot be
 # started, whether built by Lean or by OxCaml. A test may import other
-# modules of this directory.
+# modules of this directory. A test that cannot run with the Lean in use is
+# reported as skipped, with the reason.
 #
 # Usage: run.sh WORK_DIR [TEST...]
 # (TEST is a module name such as Data. The default is every test module.)
@@ -268,9 +269,30 @@ END
   echo "$expected" > "$test.expected.status" || return 1
 }
 
+# Prints the reason why a test cannot run with the Lean in use, if it
+# cannot. The runtime reports the version of the release of Lean named in
+# lean/tools/lean-toolchain (see "Version" in LEAN-SEMANTIC-DIFFERENCES.md).
+# A Lean built from source reports another version, so Versions passes only
+# with that release.
+unrunnable() {
+  local release
+  case $1 in
+    Versions)
+      release=$(sed 's/.*://' "$here/../../../../lean/tools/lean-toolchain")
+      case $("$lean" --version) in
+        *[\ -]"${release#v}",*) ;;
+        *) echo "$lean is not the release $release of Lean, the version of" \
+             "which the runtime reports" ;;
+      esac ;;
+  esac
+}
+
 failed=0
 for test in "$@"; do
-  if run_test "$test"; then
+  reason=$(unrunnable "$test")
+  if [ -n "$reason" ]; then
+    echo "SKIP $test: $reason"
+  elif run_test "$test"; then
     echo "PASS $test"
   else
     echo "FAIL $test"

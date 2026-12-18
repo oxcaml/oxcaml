@@ -27,7 +27,9 @@
 -/
 
 /-! The version of Lean and the target reported by the runtime. These must be
-those of the Lean toolchain that compiles this test. -/
+those of the Lean toolchain that compiles this test. They are only for the
+release named in lean/tools/lean-toolchain, so run.sh skips this test when
+another Lean is in use. -/
 
 def results : List String :=
   [Lean.versionString, Lean.githash, toString Lean.version.major,
