@@ -301,6 +301,7 @@ end = struct
       | Class { ci_attributes; _ } | Class_type { ci_attributes; _ } ->
         ci_attributes
       | Jkind { jkind_attributes; _ } -> jkind_attributes
+      | Law { law_attributes; _ } -> law_attributes
     in
     match find_doc_attribute attributes with
     | Some (doc, _) -> `Found_doc (doc |> String.trim)

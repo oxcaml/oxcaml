@@ -315,6 +315,14 @@ and signature_item (str_item : Types.signature_item) =
         (Ident.name id)
     in
     Sig.text [ Docstrings.docstring str Location.none ] |> List.hd
+  | Sig_law (id, _, _) ->
+    let str =
+      Format.asprintf
+        "Construct does not handle laws yet. Please replace this comment by \
+         [%s]'s definition."
+        (Ident.name id)
+    in
+    Sig.text [ Docstrings.docstring str Location.none ] |> List.hd
 
 and signature (items : Types.signature) =
   Ast_helper.Sg.mk

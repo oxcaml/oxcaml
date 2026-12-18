@@ -77,6 +77,8 @@ module Error = struct
     | Modalities of Mode.Modality.error
     | Jkind_declarations of
         (jkind_declaration, Includecore.jkind_mismatch) diff
+    | Law_declarations of
+        (law_declaration, Includecore.law_mismatch) diff
 
   type core_module_type_symptom =
     | Not_an_alias
@@ -309,6 +311,17 @@ module Core_inclusion = struct
     | Some err ->
       Error Error.(Core(Jkind_declarations (diff decl1 decl2 err)))
 
+  (* Inclusion between laws *)
+
+  let law_declarations ~loc env ~direction:_ subst id ~mmodes:_ decl1 decl2 =
+    let decl2 = Subst.law_declaration subst decl2 in
+    match
+      Includecore.law_declarations ~loc env (Ident.name id) decl1 decl2
+    with
+    | None -> Ok Tcoerce_none
+    | Some err ->
+      Error Error.(Core(Law_declarations (diff decl1 decl2 err)))
+
   (* Inclusion between class declarations *)
 
   let class_type_declarations ~loc env ~direction:_ subst _id ~mmodes:_ decl1
@@ -350,6 +363,7 @@ type field_kind =
   | Field_class
   | Field_classtype
   | Field_jkind
+  | Field_law
 
 
 
@@ -365,6 +379,7 @@ let kind_of_field_desc fd = match fd.kind with
   | Field_class -> "class"
   | Field_classtype -> "class type"
   | Field_jkind -> "kind"
+  | Field_law -> "law"
 
 let field_desc kind id = { kind; name = Ident.name id }
 
@@ -395,6 +410,7 @@ let item_ident_name =
   | Sig_class_type(id, d, _, _) ->
       (id, d.clty_loc, field_desc Field_classtype id)
   | Sig_jkind(id, d, _) -> (id, d.jkind_loc, field_desc Field_jkind id)
+  | Sig_law(id, d, _) -> (id, d.law_loc, field_desc Field_law id)
 
 let is_runtime_component =
   let open Subst.Lazy in
@@ -404,7 +420,8 @@ let is_runtime_component =
   | Sig_module(_,Mp_absent,_,_,_,_)
   | Sig_modtype(_,_,_)
   | Sig_class_type(_,_,_,_)
-  | Sig_jkind (_,_,_) -> false
+  | Sig_jkind (_,_,_)
+  | Sig_law (_,_,_) -> false
   | Sig_value(_,_,_)
   | Sig_typext(_,_,_,_)
   | Sig_module(_,Mp_present,_,_,_,_)
@@ -421,13 +438,14 @@ let item_visibility =
   | Sig_class (_, _, _, vis)
   | Sig_class_type (_, _, _, vis) -> vis
   | Sig_jkind (_, _, vis) -> vis
+  | Sig_law (_, _, vis) -> vis
 
 let item_mentionability =
   let open Subst.Lazy in
   function
   | Sig_module (_, _, _, _, _, ment) -> ment
   | Sig_value _ | Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_class _
-  | Sig_class_type _ | Sig_jkind _ -> Mentionable
+  | Sig_class_type _ | Sig_jkind _ | Sig_law _ -> Mentionable
 
 
 (* Print a coercion *)
@@ -580,7 +598,7 @@ let pair_components subst sig1_comps sig2 =
               Subst.add_jkind id2 (Path.Pident id1) subst
           | Sig_value _ ->
               Subst.add_value id2 (Path.Pident id1) subst
-          | Sig_typext _ | Sig_class _ | Sig_class_type _ ->
+          | Sig_typext _ | Sig_class _ | Sig_class_type _ | Sig_law _ ->
               subst
         in
         pair new_subst
@@ -670,6 +688,7 @@ type core_relation = {
   class_declarations: Types.class_declaration core_incl;
   class_type_declarations: Types.class_type_declaration core_incl;
   jkind_declarations: Types.jkind_declaration core_incl;
+  law_declarations: Types.law_declaration core_incl;
 }
 
 (* Quickly compare module types without expanding them, succeeding only if mty1
@@ -1221,6 +1240,15 @@ and signature_components :
            let item = mark_error_as_unrecoverable item in
            let shape_map = Shape.Map.add_jkind_proj shape_map id1 orig_shape in
            id1, item, [jd1.jkind_uid, jd2.jkind_uid], shape_map, false
+        | Sig_law (id1, ld1, _), Sig_law (_id2, ld2, _) ->
+           let item =
+             core.law_declarations ~loc env ~direction subst id1 ~mmodes ld1
+               ld2
+           in
+           (* Nothing can refer to a law, so a mismatch cannot make the
+              remaining items incoherent. *)
+           let item = mark_error_as_recoverable item in
+           id1, item, [ld1.law_uid, ld2.law_uid], shape_map, false
         | _ ->
             assert false
       in
@@ -1399,6 +1427,7 @@ let core_inclusion = Core_inclusion.{
   class_type_declarations;
   class_declarations;
   jkind_declarations;
+  law_declarations;
 }
 
 let core_inclusion_self_check =
@@ -1412,6 +1441,7 @@ let core_inclusion_self_check =
     class_type_declarations=accept;
     class_declarations=accept;
     jkind_declarations=accept;
+    law_declarations=accept;
   }
 
 let core_consistency =
@@ -1436,6 +1466,7 @@ let core_consistency =
     class_type_declarations=accept;
     extension_constructors=accept;
     jkind_declarations=accept;
+    law_declarations=accept;
   }
 
 type explanation = Env.t * Error.all

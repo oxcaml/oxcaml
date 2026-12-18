@@ -70,6 +70,7 @@ let view_fixity_of_exp = function
   | _ -> `Normal
 
 let is_infix  = function `Infix _ -> true | _  -> false
+let is_infix_operator s = is_infix (fixity_of_string s)
 let is_mixfix = function `Mixfix _ -> true | _ -> false
 let is_kwdop = function `Letop _ | `Andop _ -> true | _ -> false
 
@@ -1621,7 +1622,12 @@ and law_def ctxt f ld =
   in
   let clause = law_clause ctxt in
   let assumption f e = pp f "%a implies_@ " clause e in
-  pp f "@[<2>law_?@ %a%a :@ %a%a@]%a"
+  let flag f = function
+    | Testable -> pp f "law_?"
+    | Provable -> pp f "law_"
+  in
+  pp f "@[<2>%a@ %a%a :@ %a%a@]%a"
+    flag ld.plaw_flag
     ident_of_name ld.plaw_name.txt
     (list law_param ~sep:"") ld.plaw_params
     (list assumption ~sep:"") ld.plaw_assumptions
