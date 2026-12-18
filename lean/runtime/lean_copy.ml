@@ -27,8 +27,8 @@
 
 (** Lean's [Runtime.deepCopy], modelled on [lean_runtime_deep_copy] in Lean's
     [runtime/io.cpp]. Returns a copy of everything reachable from a value. The
-    copy has no block in common with the original and preserves its internal
-    sharing.
+    copy preserves the internal sharing of the original and has no block in
+    common with it, except in the case described for [pending].
 
     As in Lean, constructors, arrays, strings, numbers and closures are copied,
     but the code of a closure is not. A thunk or a task can be copied once it
@@ -47,7 +47,13 @@ exception Cannot_copy of string
 
 (** The fields that are to receive the copy of a thunk or task whose value is
     being copied. The copy can only be created once the value has been copied.
-    These fields are the edges back to the thunk or task from its value. *)
+    These fields are the edges back to the thunk or task from its value.
+
+    One kind of edge is not replaced by the copy. If the value of a second thunk
+    or task is the first one itself, the field is the temporary block that
+    contains the value of the second one (see [wrapped]). The copy of the second
+    one is created from that block before the copy of the first one exists, and
+    therefore contains the original of the first. *)
 type pending = { mutable back_edges : (Obj.t * int) list }
 
 type item =
@@ -78,7 +84,10 @@ let[@inline] later state source ~into ~index =
   then state.todo <- Copy { source; into; index } :: state.todo
 
 (** As in Lean, the last field is copied first. If two fields contain something
-    that cannot be copied, the error therefore concerns the last of them. *)
+    that cannot be copied, the error therefore concerns the last of them. This
+    does not hold for the values captured by a closure. Lean copies the value
+    captured last first. Here the fields are those of the environment of the
+    closure, and their order is chosen by OxCaml. *)
 let fields state source ~into ~first ~last =
   for index = first to last do
     later state (Obj.field source index) ~into ~index

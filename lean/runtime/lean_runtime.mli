@@ -2476,8 +2476,9 @@ val lean_system_platform_osx : unit -> int#
 (** Whether the runtime is built for Linux: [System.Platform.getIsLinux]. *)
 val lean_system_platform_linux : unit -> int#
 
-(** A copy of everything reachable from a value, sharing no block with it, or an
-    error describing what could not be copied: [Runtime.deepCopy]. *)
+(** A copy of everything reachable from a value, or an error describing what
+    could not be copied: [Runtime.deepCopy]. The copy shares no block with the
+    value, with the exception described for [Lean_copy.copy]. *)
 val lean_runtime_deep_copy : 'a -> 'a io
 
 (** The arc cosine of a [Float], as computed by C's [acos]: [Float.acos]. *)
