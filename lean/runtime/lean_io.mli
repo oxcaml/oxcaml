@@ -379,10 +379,12 @@ val lean_io_force_exit : int# -> 'a
     once the modules are initialised. *)
 val lean_init_task_manager : unit -> unit
 
-(** Waits for the queued and running tasks to finish, then shuts the pool down
-    permanently. [IO.checkCanceled] returns [true] in those tasks during the
-    wait. This is the function of the same name in Lean's runtime. It is also
-    called when the program exits. *)
+(** Waits for the queued and running tasks to finish. If there are tasks,
+    workers or unresolved promises when it is called, [IO.checkCanceled] returns
+    [true] in every task from then on. The pool is not shut down: a task created
+    after this function returns still runs in the pool. This is the function of
+    the same name in Lean's runtime. It is also called when the program
+    exits. *)
 val lean_finalize_task_manager : unit -> unit
 
 (** Returns a task that has finished with the given value: [Task.pure]. *)
@@ -398,8 +400,8 @@ val lean_task_spawn : (unit -> 'a) -> Lean_nat.nat -> 'a Lean_task.t
 val lean_task_get : 'a Lean_task.t -> 'a
 
 (** The value of a task: [Task.get]. Waits for the task to finish, running it in
-    the calling domain if nothing has started it and it is not synchronous. An
-    exception raised by the task is raised again. *)
+    the calling domain if nothing has started it and it is neither synchronous
+    nor dedicated. An exception raised by the task is raised again. *)
 val lean_task_get_own : 'a Lean_task.t -> 'a
 
 (** Creates a task, with the given priority, that applies the function to the
