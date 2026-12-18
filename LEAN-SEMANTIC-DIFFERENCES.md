@@ -29,7 +29,9 @@ What is not supported at all (the elaborator, C code written against
 - **`getLine` on input that does not block.** When a line has not all
   come, `getLine` fails with the error for "try again" and a later call
   returns the whole line. In Lean every later `getLine` on that stream
-  fails too.
+  fails too. A line longer than the channel's buffer (64 KiB) that has not
+  all come is returned in parts, and a character that a part ends in the
+  middle of becomes U+FFFD.
 - **Dropped tasks.** A task that nothing refers to still runs. Lean
   discards it if it is queued and asks it to cancel if it is running.
 - **Dropped promises.** A promise that is dropped unresolved resolves to
