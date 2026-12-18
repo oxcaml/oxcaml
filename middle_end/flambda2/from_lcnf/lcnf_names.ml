@@ -34,10 +34,11 @@ let unit_of_name name =
   Compilation_unit.create Compilation_unit.Prefix.empty
     (Compilation_unit.Name.of_string name)
 
-(* The result is a sequence of codes: a letter or a digit, ["__"], ["_u"] and
-   ["_x"] followed by two hexadecimal digits. No code is a prefix of another, so
-   the result is read back from the left in one way only, and an underscore
-   followed by a character other than [_], [u] and [x] does not start a code. *)
+(* The result is a sequence of codes, each of which is a letter, a digit,
+   ["__"], ["_u"], or ["_x"] followed by two hexadecimal digits. No code is a
+   prefix of another, so the result can be decoded from the left in only one
+   way. An underscore followed by a character other than [_], [u] or [x] does
+   not start a code. *)
 let mangle name =
   let buf = Buffer.create (String.length name) in
   String.iter
@@ -50,9 +51,9 @@ let mangle name =
     name;
   Buffer.contents buf
 
-(* After ["lean_"], the symbols that are not those of a declaration have, after
-   the mangled name or instead of it, an underscore followed by a character that
-   does not start a code. *)
+(* After ["lean_"], the name of a symbol that does not belong to a declaration
+   contains an underscore followed by a character that does not start a code,
+   either after the mangled name or in place of it. *)
 
 let symbol unit name = Symbol.create unit (Linkage_name.of_string name)
 

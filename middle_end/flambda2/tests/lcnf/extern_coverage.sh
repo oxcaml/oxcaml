@@ -27,27 +27,30 @@
 # DEALINGS IN THE SOFTWARE.
 
 # Reports which functions of the Lean runtime the test programs can reach,
-# from the LCNF files that a run of the tests leaves in WORK_DIR/_lean.
+# using the LCNF files that a run of the tests leaves in WORK_DIR/_lean.
 #
-# The functions considered are those that the compiler finds by the name
-# that a Lean declaration gives ([@[extern "lean_..."]]): the functions of
-# the [Lean_runtime] module so named. Each is in one of four classes:
+# The functions considered are those of the [Lean_runtime] module that the
+# compiler looks up by a name given in a Lean declaration
+# ([@[extern "lean_..."]]). Each falls into one of four classes:
 #   - called by a declaration of a test module;
-#   - not so, but reachable through the code of Lean's library from a
-#     declaration of a test module;
-#   - declared by a module there, and unreachable from the test modules;
-#   - declared by no module there.
-# The last two are listed by area. Reachability is that of the static call
-# graph: a function that is reachable need not be called by any test. A
-# declaration is known by its unit and its name: a declaration that a unit
-# imports is followed to the unit that its LCNF file names.
+#   - not called directly, but reachable from a declaration of a test module
+#     through the code of Lean's library;
+#   - declared by a module in WORK_DIR/_lean, but unreachable from the test
+#     modules;
+#   - declared by no module in WORK_DIR/_lean.
+# The last three classes are listed by area. Reachability is computed on the
+# static call graph, so a reachable function need not be called by any
+# test. A declaration is identified by its unit and its name. A declaration
+# imported by a unit is traced to the unit named in the LCNF file of the
+# importing unit.
 #
 # Usage: extern_coverage.sh WORK_DIR [MODULE...]
 # (MODULE is the OxCaml unit name of a test module compiled in WORK_DIR,
-# such as Strings; they default to all the modules that are not Lean's own)
+# such as Strings. The default is every module that is not one of Lean's
+# own.)
 #
-# Environment: OCAMLOPT, as for run.sh; it is used to print the interface
-# of the runtime.
+# Environment: OCAMLOPT, as for run.sh. It is used to print the interface of
+# the runtime.
 
 set -eu -o pipefail
 
@@ -76,7 +79,8 @@ echo 'include Lean_runtime' > coverage/lean_runtime_interface.ml
 $ocamlopt -i coverage/lean_runtime_interface.ml \
   > coverage/lean_runtime_interface.txt
 
-# The functions that the compiler calls of its own accord.
+# The runtime helpers, which the translator calls itself rather than through
+# a Lean declaration.
 helpers=$(sed -n 's/.*runtime_helper_call "\([a-z0-9_]*\)".*/\1/p' \
   "$here"/../../from_lcnf/*.ml 2> /dev/null | sort -u | tr '\n' ' ')
 

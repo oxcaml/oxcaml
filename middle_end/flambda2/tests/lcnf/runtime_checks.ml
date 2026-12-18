@@ -26,11 +26,12 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(* Checks of the Lean runtime for which Lean itself is no oracle: results that
-   Lean's own runtime gets wrong, laws rather than values, and what only an
-   OxCaml program can observe or provoke (the collector, raw representations).
-   The program prints nothing and exits with 0 if all is well; otherwise it
-   reports the first failure and exits with 1.
+(* Checks of the Lean runtime for which Lean itself cannot serve as an oracle.
+   They cover results that Lean's own runtime gets wrong, laws as opposed to
+   particular values, and behaviour that only an OxCaml program can observe or
+   provoke (the collector, raw representations). If every check passes, the
+   program prints nothing and exits with status 0. Otherwise it reports the
+   first failure and exits with status 1.
 
    To run it, with an installed compiler:
 
@@ -39,8 +40,8 @@ ocamlopt -I +unix -I +lean_runtime unix.cmxa lean_runtime.cmxa \
   runtime_checks.ml -o checks && ./checks
    v} *)
 
-(* The runtime's functions, with what these checks need to make and read their
-   arguments and results. *)
+(* The functions of the runtime, together with the primitives that these checks
+   need to construct their arguments and read their results. *)
 module R = struct
   include Lean_runtime
 
@@ -83,7 +84,7 @@ let two_to n = R.lean_nat_pow (nat 2) (nat n)
 
 let to_bool b = R.tag b <> 0
 
-(* [Float.scaleB]: IEEE scaling, whatever the size of the exponent. *)
+(* [Float.scaleB]: IEEE scaling, for exponents of any size. *)
 
 let huge_exponents =
   List.concat_map
@@ -105,8 +106,8 @@ let special_floats =
     4.9e-324;
     -4.9e-324 ]
 
-(* What scaling by an exponent beyond the range of every finite number must
-   give. *)
+(* The expected result of scaling by an exponent beyond the range of all finite
+   numbers. *)
 let scaled_far x ~up =
   if Float.is_nan x || (Float.is_integer x && x = 0.) || Float.abs x = infinity
   then x
@@ -167,16 +168,18 @@ let check_scaleb () =
   check (same_float (scaleb 1. (R.int_of_int (-1075))) 0.) "tie to even";
   check (same_float (scaleb (-1.) (R.int_of_int (-1075))) (-0.)) "negative tie"
 
-(* An internal panic of the runtime ends the program as Lean's does, from the
-   main domain or a task: it prints [INTERNAL PANIC: ] and the message on
-   standard error, then aborts if the environment variable [LEAN_ABORT_ON_PANIC]
-   is set and otherwise exits with status 1. As nothing can catch it, each panic
-   is that of this program run again: with [panic], the name of the panic in
-   [panicking] and the place, or as [check_sizes] says. *)
+(* An internal panic of the runtime, on the main domain or in a task, ends the
+   program as in Lean. The runtime prints [INTERNAL PANIC: ] and the message on
+   standard error. It then aborts if the environment variable
+   [LEAN_ABORT_ON_PANIC] is set, and otherwise exits with status 1. Since
+   nothing can catch such a panic, each one occurs in a new run of this
+   program. The arguments of that run are [panic], the name of the panic in
+   [panicking] and the place, or those described for [check_sizes]. *)
 
-(* Where the panic happens: on the main domain, also while a task runs that
-   never ends, in a task of the pool or in a dedicated one. A program that goes
-   on says so on standard output. *)
+(* The places where the panic occurs: on the main domain, on the main domain
+   while a never-ending task runs, in a task of the pool, or in a dedicated
+   task. A program that continues prints a message to that effect on standard
+   output. *)
 let places = ["main"; "main, beside a task"; "task"; "dedicated"]
 
 let in_place place f =
@@ -191,8 +194,8 @@ let in_place place f =
       forever ()
     in
     ignore (Lean_task.spawn forever ~priority:9 : unit Lean_task.t);
-    (* The domain of the task has started: a domain that starts stops the
-       world, which a stack about to overflow may not survive. *)
+    (* Wait until the domain of the task has started. Starting a domain stops
+       the world, which a stack about to overflow might not survive. *)
     while not (Atomic.get running) do
       Unix.sleepf 0.001
     done;
@@ -201,16 +204,16 @@ let in_place place f =
     Lean_task.init ();
     let priority = if place = "task" then 0 else 9 in
     let task = Lean_task.spawn f ~priority in
-    (* Not [Lean_task.get], which could run the task here. *)
+    (* Not [Lean_task.get], which could run the task in this domain. *)
     while not (Lean_task.finished task) do
       Unix.sleepf 0.001
     done;
     print_endline "the program goes on"
   | _ -> fail "no place %s" place
 
-(* This program run again with [args], [LEAN_ABORT_ON_PANIC] set only with
-   [~abort] and [LEAN_BACKTRACE] set to [0], its standard error going to a new
-   file. *)
+(* Starts this program again with [args], with [LEAN_BACKTRACE] set to [0] and
+   with [LEAN_ABORT_ON_PANIC] set only if [~abort] is true. The standard error
+   of the new process goes to [file], by default a new temporary file. *)
 let start_again ?(runparam = "") ?(env = []) ?file ~abort args =
   let extra_env = env in
   let file =
@@ -250,8 +253,8 @@ let read_and_remove file =
   Sys.remove file;
   text
 
-(* How this program ends when run again, or [None] if it does not within a
-   minute, in which case it is killed. *)
+(* Runs this program again and returns how it ended, or [None] if it does not
+   end within a minute, in which case it is killed. *)
 let run_again_for_a_while ?runparam ?env ?(abort = false) args =
   let pid, file = start_again ?runparam ?env ~abort args in
   let rec wait tries =
@@ -292,10 +295,10 @@ let check_panics ?(places = places) what args message =
         fail "%s in %s does not end the program (%S)" what place text)
     places
 
-(* A bound variable whose index the cached data of an expression cannot hold
-   stops the program, as under Lean, whether the index is given or comes from
-   lifting a variable; Lean lifts by any number below 2^63 and leaves the
-   expression as it is for a larger one. *)
+(* A bound variable whose index cannot be stored in the cached data of an
+   expression stops the program, as under Lean, whether the index is given
+   directly or results from lifting a variable. Lean lifts by any amount below
+   2^63, and leaves the expression unchanged for a larger one. *)
 let var = E.mk_bvar (nat 0)
 
 let lift ?(start = 0) by = E.lean_expr_lift_loose_bvars var (nat start) by
@@ -329,8 +332,8 @@ let check_bound_variables () =
   check (lift (two_to 63) == var) "lifting by 2^63";
   check (lift ~start:1 (two_to 62) == var) "lifting no variable by 2^62"
 
-(* The panics of [Nat] are internal ones, which abort under
-   [LEAN_ABORT_ON_PANIC], whatever its value. *)
+(* The panics of [Nat] are internal panics, which abort when
+   [LEAN_ABORT_ON_PANIC] is set, to any value. *)
 let check_internal_panics () =
   check_panics "2^(2^32)" ["panic"; "2^(2^32)"] "Nat.pow exponent is too big";
   (* As in Lean, a task that runs out of memory ends the program. *)
@@ -346,11 +349,11 @@ let check_internal_panics () =
         (describe_status status) text)
     ["main"; "dedicated"]
 
-(* An exception that escapes a program that Lean_types.Program.start set up,
-   as the entry point of a Lean program does: Lean aborts a program whose
-   stack overflows, and ends one that runs out of memory with an internal
-   panic. Each is raised by this program run again, with [uncaught] and the
-   name of the exception. *)
+(* Exceptions that escape from a program set up by Lean_types.Program.start,
+   as the entry point of a Lean program is. Lean aborts a program whose stack
+   overflows, and ends one that runs out of memory with an internal panic.
+   Each exception is raised in a new run of this program, with the arguments
+   [uncaught] and the name of the exception. *)
 let rec deep n = if n = 0 then 0 else 1 + deep (n - 1)
 
 let uncaught : (string * (unit -> unit)) list =
@@ -371,10 +374,10 @@ let check_uncaught () =
   aborts ~abort:true "Out_of_memory" "INTERNAL PANIC: out of memory\n";
   aborts ~abort:false "Stack_overflow" "\nStack overflow detected. Aborting.\n"
 
-(* [Promise.result!] of a promise dropped without being resolved: as in Lean,
-   the panic is printed on the standard error of the process, and then the
-   program aborts under [LEAN_ABORT_ON_PANIC] or blocks for ever. The child,
-   run with [dropped], waits for such a result. *)
+(* [Promise.result!] of a promise dropped without being resolved. As in Lean,
+   the panic is printed on the standard error of the process. The program then
+   aborts under [LEAN_ABORT_ON_PANIC], and otherwise blocks indefinitely. The
+   child, run with the argument [dropped], waits for such a result. *)
 let wait_for_dropped () =
   Lean_task.init ();
   let result =
@@ -416,8 +419,8 @@ let check_dropped () =
         running (tries - 1))
     | _, status -> Error status
   in
-  (* Once it has printed the panic, the child must still be waiting a little
-     later: a child that printed it and went on would end. *)
+  (* After printing the panic, the child must still be waiting a little later,
+     since a child that printed it and then continued would terminate. *)
   let rec stays tries =
     match Unix.waitpid [WNOHANG] pid with
     | 0, _ when tries = 0 -> Ok ()
@@ -443,10 +446,10 @@ let check_dropped () =
     fail "Waiting for a dropped promise %s and prints %S, not blocks"
       (describe_status status) text
 
-(* A stack overflow in a task ends the program as Lean ends it: it prints
-   [Stack overflow detected. Aborting.] and aborts. The task runs in a fiber,
-   or on the stack of its domain with [Xmain_stack_size] above
-   [Xfiber_stack_size]. The child is run with [overflow] and the place. *)
+(* A stack overflow in a task ends the program as in Lean: the runtime prints
+   [Stack overflow detected. Aborting.] and aborts. The task runs either in a
+   fiber or, with [Xmain_stack_size] above [Xfiber_stack_size], on the stack of
+   its domain. The child is run with the arguments [overflow] and the place. *)
 let check_task_overflow () =
   let wanted = "\nStack overflow detected. Aborting.\n" in
   List.iter
@@ -468,13 +471,14 @@ let check_task_overflow () =
       "on the stack of a domain", "Xmain_stack_size=2M,Xfiber_stack_size=1M" ]
 
 (* A number of elements that no array can hold ends the program as Lean ends it
-   for want of memory: it is not taken for a smaller number, and no block is
-   made whose size it does not fit in. Each array is made by this program run
-   again, with [size], the name of the array, [e] and [d] for the number [2^e -
-   d], and the place. Lean computes the size in bytes of an array of [n] words
-   after a header of three, and it panics for an integer overflow rather than
-   memory from [n = 2^61 - 3], up to the numbers it takes as sizes: scalars,
-   below 2^63, or for [Array.replicate] any number below 2^64. *)
+   when memory runs out. The number is not mistaken for a smaller one, and no
+   block is allocated whose size the number does not fit in. Each array is
+   created in a new run of this program, with the arguments [size], the name
+   of the array, [e] and [d] for the number [2^e - d], and the place. Lean
+   computes the size in bytes of an array of [n] words after a header of three
+   words. From [n = 2^61 - 3], it panics with an integer overflow instead of
+   running out of memory, up to the largest number that it accepts as a size:
+   a scalar, below 2^63, or, for [Array.replicate], any number below 2^64. *)
 let sized : (string * int option * (R.nat -> unit)) list =
   [ ( "an empty array",
       Some 63,
@@ -543,7 +547,8 @@ let ident ?(resolved = []) str start stop n =
 let node kind args =
   E.Node (no_info, name kind, Lean_array.of_list (List.map Obj.repr args))
 
-(* Values in classes of equal ones, the classes in no particular order. *)
+(* Values grouped into classes of equal values. The classes are in no
+   particular order. *)
 let value_classes : E.data_value list list =
   [ [E.Of_int (R.int_of_int 1); E.Of_int (R.int_of_int 1)];
     [E.Of_int (R.int_of_int 2)];
@@ -616,7 +621,7 @@ let check_order () =
         all)
     orders
 
-(* Budgeted equality: what syntax costs, and budgets beyond [max_int]. *)
+(* Budgeted equality: the cost of syntax, and budgets beyond [max_int]. *)
 
 let budgeted a b budget =
   R.tag (E.lean_expr_eqv_budgeted a b (R.unbox_nativeint budget))
@@ -638,8 +643,8 @@ let check_budgets () =
         "a budget of %nu is taken for a small one" budget)
     [Nativeint.min_int; -1n; Nativeint.of_int max_int; Nativeint.max_int]
 
-(* Identities: the same for as long as an object lives, wherever the collector
-   moves it, and different for different objects. *)
+(* Identities: constant for the lifetime of an object, wherever the collector
+   moves it, and distinct for distinct objects. *)
 
 let address (x : Obj.t) = Nativeint.to_int (R.box_nativeint (R.lean_ptr_addr x))
 
@@ -667,8 +672,9 @@ let check_identity () =
   let old = sparse 3000 in
   let young = Array.init 1000 (fun i -> Obj.repr (ref (-i))) in
   let objects = Array.append old young in
-  (* Half, the young objects among them, are identified before the minor
-     collection moves those, and half after. *)
+  (* Half of the objects, including all the young ones, are identified before
+     the minor collection moves the young objects. The other half are
+     identified after it. *)
   let early = Array.sub objects 2000 2000 in
   let early_addresses = Array.map address early in
   Gc.minor ();
@@ -679,7 +685,7 @@ let check_identity () =
   Gc.compact ();
   check (compactions () > before) "Gc.compact did not compact";
   check_addresses "in a compaction" objects addresses;
-  (* A compaction that the collector decides on by itself, which takes a heap of
+  (* A compaction triggered by the collector itself, which requires a heap of
      several chunks. *)
   let old = sparse 30_000 in
   let addresses = Array.map address old in
@@ -692,7 +698,7 @@ let check_identity () =
   Gc.set control;
   check (compactions () > before) "the collector did not compact by itself";
   check_addresses "in an automatic compaction" old addresses;
-  (* Identities asked for while the collector runs. *)
+  (* Identities requested while the collector is running. *)
   let objects = Array.init 20_000 (fun i -> Obj.repr (ref i)) in
   let addresses = Array.map address objects in
   for round = 1 to 3 do
@@ -705,7 +711,8 @@ let check_identity () =
   done;
   check_addresses "in the end" objects addresses
 
-(* [Runtime.releaseFreeMemory] compacts the heap, which moves what is there. *)
+(* [Runtime.releaseFreeMemory] compacts the heap, which moves the objects in
+   it. *)
 let check_release () =
   let old = sparse 3000 in
   let addresses = Array.map address old in
@@ -845,8 +852,8 @@ let check_substrings () =
        (R.lean_substring_all (sub e_a (nat 0) (nat 3)) (fun c -> c <> 65)))
     "all"
 
-(* Deep copies: nothing in common with the original, the same sharing, and what
-   cannot be copied refused as Lean refuses it. *)
+(* Deep copies share nothing with the original and preserve its sharing. Values
+   that cannot be copied are rejected as in Lean. *)
 
 let copy (x : 'a) : ('a, string) result =
   match R.lean_runtime_deep_copy x with
@@ -909,7 +916,8 @@ let check_copy () =
   (match R.lean_array_to_list array' with
   | [a; b; "y"] when a == b && a != s && String.equal a s -> ()
   | _ -> fail "an array");
-  (* Updating the original must not show in the copy, nor the reverse. *)
+  (* An update of the original must not be visible in the copy, and vice
+     versa. *)
   let updated = R.lean_array_push array "z" in
   check
     (List.length (R.lean_array_to_list array') = 3)
@@ -984,7 +992,8 @@ let check_copy () =
   check (String.equal (f' 3) "env!") "a closure, after a collection"
 
 (* Sharing of common subterms: the result is equal to the value, equal
-   subterms of it are one block, and what Lean does not look into is kept. *)
+   subterms of the result are a single block, and objects that Lean does not
+   traverse are returned unchanged. *)
 
 let share (x : 'a) : 'a = R.lean_sharecommon_quick x
 
@@ -1007,7 +1016,7 @@ let check_share () =
   let a, b, c = share (narrow 7l, narrow 7l, narrow (-7l)) in
   check (a == b && a != c && Int32.equal c (-7l)) "boxed 32-bit numbers";
   let float x = Sys.opaque_identity (x +. 0.) in
-  (* The compiler may box a float again where it is used as one. *)
+  (* The compiler may box a float again where it is used as a float. *)
   let floats =
     Obj.repr (share (float 2.5, float 2.5, float 0., -.float 0.))
   in
@@ -1017,7 +1026,7 @@ let check_share () =
     && field 2 != field 3
     && same_float (Obj.obj (field 3)) (-0.))
     "floats";
-  (* A number of 64 bits and a float with the same bits stay apart. *)
+  (* A 64-bit number and a float with the same bits are not shared. *)
   let pair = Obj.repr (share (boxed (Int64.bits_of_float 2.5), float 2.5)) in
   check (Obj.field pair 0 != Obj.field pair 1) "a number shared with a float";
   let a, b, c = share (two_to 100, two_to 100, two_to 101) in
@@ -1046,7 +1055,8 @@ let check_share () =
   check (a == b && a = fst pair) "long lists";
   check (snd (List.hd a) == snd (List.nth a 499_999)) "sharing in a list";
   check (List.nth a 3 == List.nth a 7) "equal elements of a list";
-  (* A value that is shared already is kept, and so is its result. *)
+  (* A value that has already been shared is returned unchanged, also when it
+     occurs many times in a larger value. *)
   check (share a == a) "a shared value is not kept";
   let dag = List.init 40 (fun _ -> a) in
   check (List.hd (fst (share (dag, dag))) == a) "a value used many times";
@@ -1082,9 +1092,9 @@ let check_share () =
   let floats l = R.lean_float_array_mk (R.lean_array_mk l) in
   let a, b, c = share (floats [1.5; 0.], floats [1.5; 0.], floats [1.5; -0.]) in
   check (a == b && a != c) "float arrays";
-  (* Float arrays that differ only in the signs of their elements are told
-     apart at once, not by comparing each with every other: 512 arrays of 64
-     elements, each twice. *)
+  (* Float arrays that differ only in the signs of their elements are
+     distinguished directly, without comparing each array with every other.
+     The check uses 512 arrays of 64 elements, each present twice. *)
   let signs n =
     Lean_sarray.Float_array.of_buffer
       (Float.Array.init 64 (fun i ->
@@ -1107,7 +1117,8 @@ let check_share () =
   check (allocated < 2e7)
     "sharing float arrays that differ in signs allocates %.0f MB"
     (allocated /. 1e6);
-  (* What is kept: closures, thunks, tasks, references, external objects. *)
+  (* Objects returned unchanged: closures, thunks, tasks, references and
+     external objects. *)
   let captured = unshared "env" in
   let f = Sys.opaque_identity (fun () -> captured, unshared "env") in
   let g = Sys.opaque_identity (fun () -> captured, unshared "env") in
@@ -1128,7 +1139,8 @@ let check_share () =
   let x, y = Obj.obj (R.lean_st_ref_get a) in
   check (x != y && String.equal x y) "the value of a reference was shared";
   let promise = R.lean_io_promise_new () in
-  (* The compiler would use the promise for [Some task]. *)
+  (* Without [Sys.opaque_identity], the compiler would use the promise itself
+     as the block [Some task], which has the same representation. *)
   let task = Sys.opaque_identity (Lean_task.promise_result promise) in
   let a, b, c = share (promise, Some task, Some task) in
   check (a == promise && Obj.repr a != Obj.repr b) "a promise";
@@ -1136,7 +1148,7 @@ let check_share () =
   | Some b, Some c when b == task && c == task -> ()
   | _ -> fail "values that look like promises");
   R.lean_io_promise_resolve (unshared "kept") promise;
-  (* An object of the runtime that has no mark stays the object it is. *)
+  (* An object of the runtime without a mark is returned unchanged. *)
   let handle = Sys.opaque_identity (Some stdout, None, true) in
   let handle' = Sys.opaque_identity (Some stderr, None, true) in
   let a, b = share (handle, handle') in
@@ -1149,12 +1161,12 @@ let check_share () =
   Gc.compact ();
   check (a == b && a = fst pair) "long lists, after a collection"
 
-(* Identities and copies while the collector compacts as often as it can, at the
-   end of every major collection and so wherever something is allocated: the
-   tables that find objects by their addresses have to keep up, and to stay
-   right when a compaction interrupts them. The collector only compacts by
-   itself when the heap has several chunks, which a program cannot arrange, so
-   an alarm asks for the compactions. *)
+(* Identities and copies while the collector compacts as often as it can: at
+   the end of every major collection, and hence at any allocation. The tables
+   that look up objects by address must keep up, and must remain correct when
+   a compaction interrupts them. The collector compacts on its own only when
+   the heap has several chunks, which a program cannot arrange, so an alarm
+   requests the compactions. *)
 
 type chain =
   | End
@@ -1227,23 +1239,24 @@ let check_frequent_compaction () =
    [lean_vector.ml]): leaves of [width] elements under inner nodes of up to 32
    children, with the last elements in a tail. 48 versions of an array are kept
    and updated, with a small minor heap and collections of every kind in
-   between; at about every fourth update one of them, at random, is compared
-   with what it should hold, and all of them are at the end. The sizes are
-   those around which an array gains or loses a leaf, an inner node or a level,
-   and the updates keep the arrays near the size that they start with. *)
+   between. After about one update in four, a version chosen at random is
+   compared with its expected contents. All the versions are compared at the
+   end. The sizes are those at which an array gains or loses a leaf, an inner
+   node or a level, and the updates keep each array near its initial size. *)
 
 type 'a versioned =
   { make : int array -> 'a;
     size : 'a -> int;
     get : 'a -> int -> int;
-    (* All the elements, read otherwise than with [get]. *)
+    (* All the elements, read by means other than [get]. *)
     elements : ('a -> int array) array;
-    (* How many elements a full leaf has, and how many a leaf has. *)
+    (* The number of elements in a full leaf, and in a given leaf. *)
     width : int;
     leaf_length : Obj.t -> int;
-    (* Each gives a version made from the one given by a random update, and does
-       the same to the copy of its elements, which alone says what the version
-       should hold: nothing read from an array goes into a copy. *)
+    (* Each function applies a random update to the given version and returns
+       the new version. It applies the same update to the copy of the elements,
+       which alone determines the expected contents of the version: nothing
+       read from an array goes into a copy. *)
     updates : (Random.State.t -> 'a -> int array -> 'a * int array) array;
     share : 'a -> unit
   }
@@ -1256,9 +1269,9 @@ let collect state =
   | n when n < 512 -> Gc.minor ()
   | _ -> ()
 
-(* Every block of an array has exactly the fields that it needs. The array
-   is a record of its mark, its size, the depth of its tree in bits of the
-   number of a leaf, the root of the tree and the tail. *)
+(* Checks that every block of an array has exactly the fields that it needs.
+   The array is a record of its mark, its size, the depth of its tree (in bits
+   of the index of a leaf), the root of the tree and the tail. *)
 let check_shape name ~width ~leaf_length (a : Obj.t) =
   let size : int = Obj.obj (Obj.field a 1) in
   let shift : int = Obj.obj (Obj.field a 2) in
@@ -1269,8 +1282,8 @@ let check_shape name ~width ~leaf_length (a : Obj.t) =
     "%s: a tail of %d elements in an array of %d" name
     (leaf_length (Obj.field a 4))
     size;
-  (* [node] holds [leaves] leaves, each child but the last as many as it
-     can. *)
+  (* [node] contains [leaves] leaves, and every child except the last contains
+     as many as it can. *)
   let rec check_node node shift ~leaves =
     let each = 1 lsl shift in
     let children = Obj.size node in
@@ -1319,14 +1332,14 @@ let check_versions name (v : _ versioned) ~seed ~size ~steps =
       name seed size i step how
   in
   for step = 1 to steps do
-    (* Usually the version made last. *)
+    (* Usually the most recent version. *)
     let from =
       if Random.State.int state 5 = 0
       then Random.State.int state count
       else !newest
     in
     let a, expected = versions.(from) in
-    (* The updates go by the size of the copy. *)
+    (* The updates rely on the size of the copy. *)
     check
       (v.size a = Array.length expected)
       "%s (seed %d, size %d), version %d to update at step %d: size %d; \
@@ -1347,10 +1360,10 @@ let check_versions name (v : _ versioned) ~seed ~size ~steps =
     verify ~step:steps i
   done
 
-(* The sizes to start with, for leaves of [width] elements, and how many
-   updates to make: an empty array and a small one; a full tail, and one more;
-   a tree of 32 leaves, which is one inner node, and one more; and a tree of
-   1024, which is a full level, and one more. *)
+(* The initial sizes, for leaves of [width] elements, and the number of updates
+   for each: an empty array and a small one; a full tail, and one element more;
+   a tree of 32 leaves, which is one inner node, and one element more; and a
+   tree of 1024 leaves, which is a full level, and one element more. *)
 let sizes ~width =
   [ 0, 2_000;
     6, 6_000;
@@ -1361,8 +1374,9 @@ let sizes ~width =
     1025 * width, 250;
     (1025 * width) + 1, 250 ]
 
-(* What an array of values holds for a number: the number itself, a block made
-   for it, a boxed float, or a block that the major heap has had for long. *)
+(* The value stored for a number in an array of values: the number itself, a
+   block allocated for it, a boxed float, or a block that has long been in the
+   major heap. *)
 let old_blocks = Array.init 64 (fun i -> Obj.repr (ref i))
 
 let element state n =
@@ -1379,7 +1393,7 @@ let number (x : Obj.t) : int =
   then int_of_float (Obj.obj x)
   else Obj.obj (Obj.field x 0)
 
-(* What the arrays hold: anything, or small numbers only. *)
+(* The contents of the arrays: any values, or small numbers only. *)
 type elements =
   | Any
   | Small
@@ -1408,7 +1422,7 @@ let value_arrays elements : Lean_array.t versioned =
     then a, expected
     else Lean_array.pop a, Array.sub expected 0 (Array.length expected - 1)
   in
-  (* Across a leaf or two, by one element at a time. *)
+  (* Across a leaf or two, one element at a time. *)
   let grow state a expected =
     let added = Array.init (Random.State.int state 70) (fun _ -> fresh state) in
     ( Array.fold_left (fun a n -> Lean_array.push a (element state n)) a added,
@@ -1440,7 +1454,8 @@ let value_arrays elements : Lean_array.t versioned =
       expected.(j) <- at_i;
       Lean_array.swap a i j, expected
   in
-  (* [Array.modify] as Lean has it: an element is read, and updated twice. *)
+  (* [Array.modify] as Lean implements it: an element is read, then updated
+     twice. *)
   let modify state a expected =
     if Array.length expected = 0
     then a, expected
@@ -1455,7 +1470,8 @@ let value_arrays elements : Lean_array.t versioned =
       let a = Lean_array.set a i (Obj.repr ()) in
       Lean_array.set a i (element state n), expected
   in
-  (* An array made at once, with the same elements or not. *)
+  (* An array created in a single operation, with the same elements or with
+     different ones. *)
   let rebuild state a expected =
     let size = Array.length expected in
     match Random.State.int state 4 with
@@ -1525,8 +1541,8 @@ struct
     let n = fresh state in
     A.push a (E.element n), Array.append expected [| n |]
 
-  (* Some elements from a random place on, which may be the end: a few, or
-     enough to end in another leaf, or to cover whole leaves. *)
+  (* Writes elements from a random position, which may be the end: a few,
+     enough to end in another leaf, or enough to cover whole leaves. *)
   let write state a expected =
     let size = Array.length expected in
     let pos = Random.State.int state (size + 1) in
@@ -1548,7 +1564,7 @@ struct
     check (numbers source = written) "scalar arrays: write writes its buffer";
     a, expected
 
-  (* Reads a range, and leaves the array as it is. *)
+  (* Reads a range, and leaves the array unchanged. *)
   let sub state a expected =
     let size = Array.length expected in
     let pos = Random.State.int state (size + 1) in
@@ -1558,9 +1574,10 @@ struct
       "scalar arrays: the %d elements from %d of %d" len pos size;
     a, expected
 
-  (* Compares the array with others: one with the same elements, its first
-     elements, and one that differs at one index. The order is that of the
-     elements at the first index where they differ, or 0. *)
+  (* Compares the array with others: one with the same elements, a prefix of
+     it, and one that differs at one index. The result is the order of the
+     elements at the first index where the arrays differ, or 0 if there is no
+     such index. *)
   let compare state a expected =
     let size = Array.length expected in
     let order a b =
@@ -1590,14 +1607,15 @@ struct
         "scalar arrays: two arrays of %d elements that differ at %d" size i);
     a, expected
 
-  (* An array without its last elements: they do not only grow. *)
+  (* An array without its last elements, so that the arrays do not only
+     grow. *)
   let truncate state a expected =
     let size = Array.length expected in
     let len = size - min size (Random.State.int state (5 * E.width)) in
     A.truncate a len, Array.sub expected 0 len
 
-  (* The first elements, any number of them, which may leave a tree of fewer
-     levels; the array goes on as it is. *)
+  (* A prefix of any length, whose tree may have fewer levels. The update
+     returns the original array. *)
   let prefix state a expected =
     let size = Array.length expected in
     let len = Random.State.int state (size + 1) in
@@ -1610,7 +1628,8 @@ struct
       "scalar arrays: the first %d elements of %d" len size;
     a, expected
 
-  (* An array made at once, with the same elements or not. *)
+  (* An array created in a single operation, with the same elements or with
+     different ones. *)
   let rebuild state a expected =
     let size = Array.length expected in
     match Random.State.int state 4 with
@@ -1666,9 +1685,9 @@ module Byte_arrays =
       let element = Char.chr
     end)
 
-(* The floats that stand for the numbers from 240 on, which have only their
-   bits to tell them from others: zero with a sign, NaNs of several payloads
-   and signs, the infinities, and the ends of the range. *)
+(* The floats that represent the numbers from 240 upwards, which only their
+   bits distinguish from other floats: negative zero, NaNs with several
+   payloads and signs, the infinities and the ends of the range. *)
 let special_floats_bits =
   [| Int64.bits_of_float (-0.);
      0x7FF8_0000_0000_0000L;
@@ -1715,7 +1734,8 @@ module Float_arrays =
       let element = float_of_number
     end)
 
-(* The seed can be given on the command line, to run this many times over. *)
+(* The seed can be given on the command line, so that this check can be run
+   many times with different seeds. *)
 let check_array_versions () =
   let seed =
     if Array.length Sys.argv > 1 then int_of_string Sys.argv.(1) else 0
@@ -1735,21 +1755,21 @@ let check_array_versions () =
     (sizes ~width:256);
   Gc.set control
 
-(* An array reaches its own elements and nothing else: one that [set] replaced
-   or [pop] removed is collected once the array that held it is dropped, and
-   so is one that was pushed onto an array to make another that is dropped,
-   while the shorter array is kept. In Lean such an element is released at
-   once, which a program can see: a promise that is dropped resolves to
-   [none]. *)
+(* Only the elements of an array are reachable from it. An element replaced by
+   [set] or removed by [pop] is collected once the array that contained it is
+   dropped. The same applies to an element pushed onto an array to create
+   another array that is then dropped, even while the shorter array is kept.
+   In Lean such an element is released immediately, which a program can
+   observe: a dropped promise resolves to [none]. *)
 
 let weak_of elements =
   let weak = Weak.create (List.length elements) in
   List.iteri (fun i x -> Weak.set weak i (Some x)) elements;
   weak
 
-(* An array of [size] blocks without the one that was at [index], which is
-   replaced, and the last, which is popped; and those two and the first, held
-   weakly. The arrays made on the way are dropped. *)
+(* Creates an array of [size] blocks, replaces the block at [index] and pops
+   the last block. Returns the resulting array, together with a weak array of
+   those two blocks and the first. The intermediate arrays are dropped. *)
 let[@inline never] replaced_and_popped ~size ~index =
   let a = Lean_array.init size (fun i -> Obj.repr (ref i)) in
   let weak =
@@ -1759,8 +1779,9 @@ let[@inline never] replaced_and_popped ~size ~index =
   let a = Lean_array.set a index (Obj.repr 0) in
   Lean_array.pop a, weak
 
-(* An array of [size] blocks, and held weakly a block that was pushed onto it
-   to make an array that is dropped, and its own last block. *)
+(* Returns an array of [size] blocks, together with a weak array of two
+   blocks: one pushed onto the array to create another array, which is
+   dropped, and the last block of the array. *)
 let[@inline never] pushed_and_dropped ~size =
   let a = Lean_array.init size (fun i -> Obj.repr (ref i)) in
   let pushed = Obj.repr (ref size) in
@@ -1792,17 +1813,17 @@ let check_released () =
         "an array %s after a push onto it" what)
     [3, 1; 32, 30; 33, 1; 70, 5; 70, 68; 1100, 500; 40_000, 7]
 
-(* Nothing says that an object is referred to from one place only. *)
+(* No object is reported as referenced from one place only. *)
 let check_exclusive () =
   check (to_bool (R.lean_is_exclusive_obj 5)) "a scalar is not exclusive";
   check
     (not (to_bool (R.lean_is_exclusive_obj (Sys.opaque_identity (ref 5)))))
     "an object is exclusive"
 
-(* The number of heartbeats is a [UInt64], as in Lean, whatever it is set to:
-   what is read is that number and what has been allocated since, modulo
-   2^64, and so never a negative number, which would index an array below its
-   start. *)
+(* The number of heartbeats is a [UInt64], as in Lean, regardless of the value
+   to which it is set. The value read is the value set plus the amount
+   allocated since, modulo 2^64. It is therefore never negative, which would
+   make it index an array below its start. *)
 let check_heartbeats () =
   let slack = nat 1_000_000 in
   let le a b = to_bool (R.lean_nat_dec_le a b) in
@@ -1827,25 +1848,27 @@ let check_heartbeats () =
     (R.lean_nat_add two_to_64 (nat 5))
     ~expected:(nat 5) "modulo 2^64";
   check_from (two_to 200) ~expected:(nat 0) "of a multiple of 2^64";
-  (* The count wraps: what has been allocated is at least the array. *)
+  (* The count wraps. The amount allocated is at least the size of the
+     array. *)
   let wrapped = read_after (R.lean_nat_sub two_to_64 (nat 1)) in
   check
     (le (nat 100) wrapped && le wrapped slack)
     "heartbeats that wrap at 2^64: %s"
     (R.lean_nat_big_to_decimal wrapped)
 
-(* Domains that write to standard output, or to standard error, at once each
-   get every write out whole, as with C's [fwrite]. A byte array is in leaves
-   of 256 bytes, which must not come out among those of the writes of another
-   domain; and a write that is longer than what is left of the buffer of the
-   channel, which holds 65536 bytes, must not let another in when the buffer
-   is emptied on the way.
+(* When several domains write to standard output, or to standard error,
+   simultaneously, each write is output whole, as with C's [fwrite]. A byte
+   array is stored in leaves of 256 bytes, which must not be interleaved with
+   the output of another domain. A write longer than the space left in the
+   buffer of the channel (65536 bytes) must not let another write in when the
+   buffer is flushed part-way through.
 
-   The program is run again with [writes], the stream, the length of a line
-   and how many lines each domain writes. There four domains each write
-   lines that are all one letter: two as byte arrays, two as strings. Each
-   domain gets the stream itself, so that what keeps writes whole must be
-   shared by the channel, not only by one stream object. *)
+   The program is run again with the arguments [writes], the stream, the
+   length of a line and the number of lines that each domain writes. In that
+   run, four domains each write lines made of a single repeated letter, two
+   domains as byte arrays and two as strings. Each domain obtains the stream
+   itself, so the mechanism that keeps writes whole must be shared by the
+   channel, not merely by one stream object. *)
 let write_lines stream ~length ~count =
   let write letter () =
     let stream : Lean_io.stream =
@@ -1868,9 +1891,9 @@ let write_lines stream ~length ~count =
   List.iter Domain.join
     (List.map (fun letter -> spawn (write letter)) ['a'; 'b'; 'c'; 'd'])
 
-(* Short lines, of which many fit in the buffer, and lines longer than the
-   buffer; with the usual minor heap and with a small one, with which the
-   domains are interrupted far more often, several times over. *)
+(* Short lines, many of which fit in the buffer, and lines longer than the
+   buffer. Each case is run once with the usual minor heap, and several times
+   with a small one, which interrupts the domains far more often. *)
 let check_writes () =
   let check_run ~stream ~length ~count ~runparam =
     let what =
@@ -1916,10 +1939,11 @@ let check_writes () =
         ["", 1; "s=4k", 5])
     ["stdout"; "stderr"]
 
-(* Domains that read lines from standard input at once each get whole lines:
-   each has a stream of its own for it, and they read one channel. The
-   program is run again with [stdin] as its argument and a file of lines as
-   its standard input, which four domains read to the end. *)
+(* When several domains read lines from standard input simultaneously, each
+   obtains whole lines. Each domain has its own stream for standard input, and
+   all of them read the same channel. The program is run again with the
+   argument [stdin] and a file of lines as its standard input, which four
+   domains read to the end. *)
 let input_line n = Printf.sprintf "line %d of the input\n" n
 
 let input_lines = List.init 20_000 input_line
@@ -1955,10 +1979,11 @@ let check_stdin () =
   Sys.remove file;
   check (status = 0) "the lines of standard input, read by several domains"
 
-(* The size of the minor heap that [Lean_types.Program.start] leaves: 8M words,
-   unless the program has chosen a size, which stays; [start_in_host] leaves
-   it as it is. The child, run with [minor-heap], the function and how the
-   size is chosen, prints the size before and after. *)
+(* The size of the minor heap after [Lean_types.Program.start]: 8M words,
+   unless the program has chosen a size, which is kept. [start_in_host] leaves
+   the size unchanged. The child, run with the arguments [minor-heap], the
+   function and the way in which the size is chosen, prints the size before
+   and after the call. *)
 let minor_heap_words () = (Gc.get ()).minor_heap_size
 
 let minor_heap_after_start start chosen_by =
@@ -2006,8 +2031,8 @@ let check_minor_heap () =
   expect "start" "OCAMLRUNPARAM" (Some 65536);
   expect "start_in_host" "nothing" None
 
-(* The errors of the conversions of [Lean_types] name the function and the
-   value, and say what was expected. *)
+(* The errors raised by the conversions of [Lean_types] name the function and
+   the value, and state what was expected. *)
 let check_conversion_errors () =
   let raises what f expected =
     match f () with
@@ -2032,9 +2057,9 @@ let check_conversion_errors () =
     (Printf.sprintf "Lean_types.Int.to_int: -%s outside %d..%d" two_to_64
        min_int max_int)
 
-(* The number of heartbeats is that of the domain, as in Lean it is that of
-   the thread: another domain that sets its own, and what it allocates, change
-   nothing here. *)
+(* The number of heartbeats is per domain, as in Lean it is per thread.
+   Another domain that sets its own number and allocates does not affect the
+   number of this domain. *)
 let check_heartbeats_per_domain () =
   let start = two_to 62 in
   R.lean_io_set_heartbeats start;
@@ -2050,9 +2075,10 @@ let check_heartbeats_per_domain () =
     "heartbeats of a domain after another has set its own: %s"
     (R.lean_nat_big_to_decimal read)
 
-(* A task of any priority that a client gives runs, and the program then
-   ends: a priority below those of Lean used to be counted as queued without
-   being in a queue, and the end of the program waited for it for ever. *)
+(* A task given any priority by a client runs, and the program then ends.
+   A task with a priority below those of Lean used to be counted as queued
+   without being in any queue, and the program waited for it indefinitely at
+   exit. *)
 let spawn_with_priority priority =
   Lean_task.init ();
   let task = Lean_task.spawn (fun () -> 42) ~priority in
@@ -2070,9 +2096,9 @@ let check_priorities () =
         fail "a task of priority %d: the program does not end" priority)
     [-2; -1; 0; 8; 9; 100]
 
-(* A domain that cannot be made for a reason other than there being no more,
-   such as a hook that the host installed failing, is reported once on
-   standard error; the tasks still run. *)
+(* A failure to create a domain, for a reason other than the exhaustion of
+   domains, is reported once on standard error. The failure of a hook installed
+   by the host is an example. The tasks still run. *)
 let spawn_after_failing_hook () =
   Domain.before_first_spawn (fun () -> failwith "hook failed");
   Lean_task.init ();
@@ -2093,8 +2119,8 @@ let check_failing_spawn_hook () =
       (describe_status status) text wanted
   | None, _ -> fail "tasks after a failing spawn hook: the program does not end"
 
-(* The error of a conversion of a large number gives its number of bits rather
-   than its digits, which take quadratic time to write. *)
+(* The error for a conversion of a large number gives its number of bits
+   instead of its digits, which take quadratic time to print. *)
 let check_large_conversion_errors () =
   let digits = R.lean_nat_big_to_decimal (two_to 2000) in
   let expect what f expected =
@@ -2118,10 +2144,10 @@ let check_large_conversion_errors () =
        "Lean_types.Int.to_int: a negative number of 2001 bits outside %d..%d"
        min_int max_int)
 
-(* An unchecked access out of bounds, which Lean never makes, stops the program
-   and says which index and size. The child is run with [unchecked] and the
-   name of the access. Each is of an array of three elements, at the index
-   given. *)
+(* An unchecked access out of bounds, which Lean never performs, stops the
+   program with a message giving the index and the size. The child is run with
+   the arguments [unchecked] and the name of the access. Each access is to an
+   array of three elements, at the given index. *)
 let unchecked_out_of_bounds : (string * int * (unit -> unit)) list =
   let array () = R.lean_array_mk [1; 2; 3] in
   let nat = R.nat_of_int in
@@ -2186,12 +2212,12 @@ let check_get_errors () =
           : float))
     "Lean_types.Float_array.get: index 1, length 1 (expected 0 <= 1 < 1)"
 
-(* What escapes Lean's [main], which [Lean_types.Program.run] runs, while a
-   task runs that never ends: a stack overflow aborts with Lean's message and
-   [Out_of_memory] is an internal panic, as in Lean, and any other exception
-   ends the program as OxCaml ends it, all without waiting for the task. Each
-   is raised by this program run again, with [run] and the name of the
-   exception. *)
+(* Exceptions that escape from Lean's [main], run by [Lean_types.Program.run],
+   while a never-ending task is running. As in Lean, a stack overflow aborts
+   with Lean's message and [Out_of_memory] is an internal panic. Any other
+   exception ends the program as in OxCaml. In no case does the program wait
+   for the task. Each exception is raised in a new run of this program, with
+   the arguments [run] and the name of the exception. *)
 let escaping : (string * (unit -> unit)) list =
   ("Failure", fun () -> failwith "escaping") :: uncaught
 
@@ -2220,10 +2246,10 @@ let check_escaping_main () =
       "Out_of_memory", WEXITED 1, "INTERNAL PANIC: out of memory\n";
       "Failure", WEXITED 2, "Fatal error: exception Failure(\"escaping\")\n" ]
 
-(* An internal panic runs the functions given to [at_exit] only if it is on
-   the main domain: the standard library runs them nowhere else. Each panic is
-   that of this program run again, with [at-exit] and the place, after it has
-   given such a function. *)
+(* An internal panic runs the functions registered with [at_exit] only on the
+   main domain, since the standard library runs them nowhere else. Each panic
+   occurs in a new run of this program, with the arguments [at-exit] and the
+   place, after such a function has been registered. *)
 let panic_after_at_exit place =
   at_exit (fun () ->
       Printf.eprintf "at_exit on the main domain: %b\n%!"
@@ -2247,10 +2273,10 @@ let check_at_exit_after_panic () =
       "task", panic;
       "dedicated", panic ]
 
-(* A panic whose message cannot be written still aborts, under
-   [LEAN_ABORT_ON_PANIC], or exits, and so does a [main] that returns an
-   error. Each is that of this program run again with standard error on
-   /dev/full, with [unwritable] and the case. *)
+(* A panic whose message cannot be written still aborts (under
+   [LEAN_ABORT_ON_PANIC]) or exits, as does a [main] that returns an error.
+   Each case occurs in a new run of this program, with standard error on
+   /dev/full and with the arguments [unwritable] and the case. *)
 let unwritable = function
   | "panic!" -> ignore (R.lean_panic_fn 0 "a panic" : int)
   | "panic! in a task" ->
@@ -2277,10 +2303,11 @@ let check_unwritable () =
       "internal panic", false, WEXITED 1;
       "uncaught error", false, WEXITED 1 ]
 
-(* [IO.Process.exit] likewise: on the main domain it runs the functions given
-   to [at_exit], and elsewhere it only flushes the standard channels. The
-   child, run with [exit-at-exit] and the place, writes a line to standard
-   error without flushing it, and exits with 42. *)
+(* The same holds for [IO.Process.exit]. On the main domain it runs the
+   functions registered with [at_exit], and elsewhere it only flushes the
+   standard channels. The child, run with the arguments [exit-at-exit] and the
+   place, writes a line to standard error without flushing it, and exits with
+   status 42. *)
 let exit_after_at_exit place =
   at_exit (fun () ->
       Printf.eprintf "at_exit on the main domain: %b\n%!"
@@ -2305,10 +2332,10 @@ let check_at_exit_after_process_exit () =
       "task", "not flushed\n";
       "dedicated", "not flushed\n" ]
 
-(* A promise that has been resolved, and then dropped, keeps nothing alive: the
-   promises that may yet be dropped do not hold the value of one, and nor does
-   its finaliser. A program that makes many promises keeps none of their
-   values. *)
+(* A promise that has been resolved and then dropped keeps nothing alive.
+   Neither the promises that have not yet been dropped nor the finaliser of
+   the promise hold its value. A program that creates many promises keeps none
+   of their values. *)
 let[@inline never] resolve_and_drop weak i =
   let promise = R.lean_io_promise_new () in
   let value = String.make 65536 'a' in
@@ -2339,13 +2366,15 @@ let check_resolved_promises () =
     "%d promises resolved with 64 KiB each and dropped keep %d words alive"
     count grown
 
-(* Domains that wait for a promise which may be dropped collect now and then,
-   but one at a time and less and less often, whatever the number of domains
-   and of promises: after a hundredth of a second, then twice as long each
-   time, so at most eight times in a second, and never sooner after the last
-   collection than ten times as long as that took. Twelve domains that waited
-   for a second, with 25,000 promises alive, used to make some ten
-   collections. Run in a process of its own, which starts the task manager. *)
+(* Domains waiting for a promise that may be dropped run a collection from time
+   to time, but one at a time and less and less often, regardless of the
+   number of domains and of promises. The first collection occurs after a
+   hundredth of a second, and each interval is twice the previous one, so
+   there are at most eight collections in a second. A collection never starts
+   sooner after the previous one than ten times the duration of the previous
+   one. Twelve domains that waited for a second, with 25,000 promises alive,
+   used to run about ten collections. This check runs in a separate process,
+   which starts the task manager. *)
 let wait_with_many_promises () =
   Lean_task.init ();
   let live = Array.init 25_000 (fun _ -> R.lean_io_promise_new ()) in
@@ -2368,18 +2397,20 @@ let wait_with_many_promises () =
   R.lean_io_promise_resolve 1 promise;
   List.iter (fun t -> ignore (Lean_task.get t : int option)) waiters;
   ignore (Sys.opaque_identity live : int Lean_task.promise array);
-  (* A full collection is three major cycles; one more collection is allowed
-     for the one that may be running when the second starts. *)
+  (* A full collection takes three major cycles. One extra collection is
+     allowed for a collection that may be in progress when the measured second
+     starts. *)
   if cycles > 27
   then (
     prerr_string (Printf.sprintf "%d major cycles" cycles);
     exit 1)
   else exit 0
 
-(* A collection that is only due to time is never made while another runs:
-   domains that ask for one at intervals shorter than a collection takes, with
-   250,000 promises alive, get one between them, which the first claims.
-   Several used to collect at once. *)
+(* A collection that is due only because of elapsed time is never started
+   while another is running. Domains that request one at intervals shorter than
+   the duration of a collection, with 250,000 promises alive, obtain a single
+   collection between them, which the first domain claims. Several domains
+   used to collect simultaneously. *)
 let claim_collections () =
   Lean_task.init ();
   let live = Array.init 250_000 (fun _ -> R.lean_io_promise_new ()) in
@@ -2410,9 +2441,10 @@ let claim_collections () =
     exit 1)
   else exit 0
 
-(* The main domain waits, with nothing else running, for each of sixty
-   promises that another domain resolves every 15 ms: it collects no more
-   often than the backoff allows, where it used to collect at each wait. *)
+(* The main domain, with nothing else running, waits for each of sixty
+   promises, which another domain resolves at intervals of 15 ms. The main
+   domain collects no more often than the backoff allows. It used to collect
+   at each wait. *)
 let wait_for_pulses () =
   Lean_task.init ();
   let pulses = Array.init 60 (fun _ -> R.lean_io_promise_new ()) in
@@ -2444,10 +2476,11 @@ let wait_for_pulses () =
     exit 1)
   else exit 0
 
-(* A program with no promise collects for none: here the main domain waits
-   for half a second for a task with a domain of its own, which sleeps, and
-   then the end of the program waits as long for another, which prints the
-   number of major cycles that it saw, after the first. *)
+(* A program with no promises runs no collections on their account. Here the
+   main domain waits for half a second for a sleeping task with a dedicated
+   domain. The end of the program then waits as long for a second such task.
+   Each task reports the number of major cycles that it observed, and the
+   second prints its number after that of the first. *)
 let wait_without_promises () =
   Lean_task.init ();
   let sleeper report =
@@ -2469,9 +2502,10 @@ let wait_without_promises () =
     (sleeper (fun cycles -> prerr_string (" " ^ string_of_int cycles))
       : unit Lean_task.t)
 
-(* A collection in which a finaliser raises an asynchronous exception is
-   over all the same: one due to time can be made later. The claim of the
-   first used to be kept, and no collection was ever due again. *)
+(* A collection in which a finaliser raises an asynchronous exception still
+   counts as finished, so a collection due to elapsed time can run later. The
+   claim of the interrupted collection used to persist, and no collection was
+   ever due again. *)
 let[@inline never] arrange_break () =
   let value = ref 1 in
   Gc.finalise_last (fun () -> raise Sys.Break) value;
@@ -2482,7 +2516,7 @@ let check_interrupted_collection () =
   (match Sys.with_async_exns Lean_task.collect with
   | () -> ()
   | exception Sys.Break -> ());
-  (* Due within ten times as long as the last collection took. *)
+  (* Due within ten times the duration of the last collection. *)
   let rec due tries =
     Lean_task.collect_if_due ()
     || tries > 0
@@ -2537,11 +2571,12 @@ let check_waits_with_many_promises () =
   | None, _ ->
     fail "waits in a program without promises: the program does not end"
 
-(* The end of the process has one owner: the first domain to end it, with
-   [IO.Process.exit], an internal panic or [main] returning. Another domain
-   that would end it waits until it has ended, and the status is the
-   owner's. The child, run with [exit-race], the case and the priority of its
-   tasks, has one worker for the tasks of the pool. *)
+(* The end of the process has a single owner: the first domain to end it, by
+   [IO.Process.exit], an internal panic or the return of [main]. Another
+   domain that tries to end the process waits until it has ended, and the exit
+   status is that of the owner. The child, run with the arguments [exit-race],
+   the case and the priority of its tasks, has one worker for the tasks of the
+   pool. *)
 let exit_race case priority =
   Lean_types.Program.start ();
   let started = Atomic.make 0 in
@@ -2652,10 +2687,11 @@ let check_exit_races () =
         cases)
     settings
 
-(* A program that ends with standard output on a full pipe that does not
-   block drops what it cannot write, as C's [exit] does, and exits with its
-   status. The child, run with [blocked-stdout], makes such a pipe its
-   standard output, fills it and writes to it before [main] returns. *)
+(* A program that ends with standard output on a full non-blocking pipe
+   discards the output that it cannot write, as C's [exit] does, and exits
+   with its own status. The child, run with the argument [blocked-stdout],
+   makes such a pipe its standard output, fills it, and writes to it before
+   [main] returns. *)
 let end_with_blocked_stdout () =
   Lean_types.Program.start ();
   let _read, write = Unix.pipe () in

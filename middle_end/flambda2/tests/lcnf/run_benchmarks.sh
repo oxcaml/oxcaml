@@ -28,19 +28,21 @@
 
 # Compiles the benchmark programs of Lean's own repository
 # (tests/compile_bench) with OxCaml, runs each with the arguments that
-# Lean's test suite gives it, and checks it as Lean's test suite does: its
-# standard output and error together must be the expected output kept
-# beside it, or nothing when there is none, and it must exit with 0. A
-# program that Lean's test suite does not run (with a [.no_test] file) only
-# has to exit with 0, and is reported as RAN, not PASS.
+# Lean's test suite passes to it, and checks it as Lean's test suite does.
+# Its standard output and error together must match the expected output
+# stored beside it, or be empty if there is none, and it must exit with
+# status 0. A program that Lean's test suite does not run (one with a
+# [.no_test] file) need only exit with status 0, and is reported as RAN
+# instead of PASS.
 #
 # Usage: run_benchmarks.sh LEAN_SOURCES WORK_DIR [BENCHMARK...]
 # (LEAN_SOURCES is a checkout of Lean's repository at the version of the
-# toolchain; BENCHMARK is a file name of tests/compile_bench without
-# [.lean], defaulting to all those that can work)
+# toolchain. BENCHMARK is the name of a file in tests/compile_bench without
+# [.lean]. The default is every benchmark that can work with OxCaml.)
 #
 # Environment: OCAMLOPT, LEAN, LEAN_TEST_LIBS and LEAN_TEST_TIMEOUT, as for
-# run.sh.
+# run.sh. OCAMLRUNPARAM is passed to the programs (default:
+# Xmain_stack_size=2000000000).
 
 set -eu -o pipefail
 
@@ -60,8 +62,9 @@ timeout=${LEAN_TEST_TIMEOUT:-300}
 positive_integer LEAN_TEST_TIMEOUT "$timeout" || exit 2
 flags="-O3 -I _lean -lean $lean"
 
-# These need parts of Lean that the runtime does not have: the elaborator,
-# the kernel, the language server, or the whole Lean library initialised.
+# These need parts of Lean that the runtime lacks: the elaborator, the
+# kernel, the language server, or the initialisation of the whole Lean
+# library.
 skipped=" identifier_completion ilean_roundtrip incr_header_load \
 incr_header_save parser server_startup watchdogRss \
 workspaceSymbolsNewRanges "
@@ -119,8 +122,8 @@ run_benchmark() {
       "expected 0; see $work/$module.link.log"
     return 1
   fi
-  # As in run.sh: nothing of an earlier run is taken for this one, and
-  # each step that has to succeed is followed by [|| return 1].
+  # As in run.sh, the files of an earlier run are removed first, and each
+  # step that must succeed is followed by [|| return 1].
   rm -f "$module.ending" "$module.out" "$module.out.normalised" \
     "$module.diff" || return 1
   run_limited "$timeout" "$module.ending" "./$module.exe" \

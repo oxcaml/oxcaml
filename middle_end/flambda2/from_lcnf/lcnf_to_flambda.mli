@@ -27,11 +27,11 @@
  ******************************************************************************)
 
 (** Translation of Lean's LCNF (see {!Lcnf}) directly into Flambda 2. Lean
-    values are represented as {!Lcnf_ctor} says.
+    values are represented as stated in {!Lcnf_ctor}.
 
-    Code that cannot be translated is an error, reported with the errors of
-    {!Lcnf}. With [-lean-stub-missing-externs] it is instead compiled to code
-    that fails when it is reached. *)
+    Code that cannot be translated is an error, reported in the same way as the
+    errors of {!Lcnf}. With [-lean-stub-missing-externs], such code is instead
+    compiled to code that fails if it is reached. *)
 
 (** The translation of a unit. *)
 type result

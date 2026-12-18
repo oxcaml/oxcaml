@@ -26,19 +26,19 @@
 # FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 # DEALINGS IN THE SOFTWARE.
 
-# Checks of how the driver compiles and links Lean modules, and of what the
-# interfaces that OxCaml code sees let it do, for what run.sh, which compares
-# the output of programs, cannot express.
+# Checks that run.sh, which only compares the output of programs, cannot
+# express. They cover how the driver compiles and links Lean modules, and
+# what OxCaml code can do through the interfaces that it sees.
 #
 # Usage: run_driver_checks.sh WORK_DIR
 #
 # Environment: OCAMLOPT, LEAN, LEAN_TEST_LIBS and LEAN_TEST_TIMEOUT, as for
 # run.sh.
 #
-# The checks run in WORK_DIR/driver_checks and keep what is compiled from
-# Lean's libraries in WORK_DIR/_lean, as run.sh does. Each command that a
-# check runs leaves its output in a file of its own there, named after the
-# check.
+# The checks run in WORK_DIR/driver_checks. As in run.sh, the code compiled
+# from Lean's libraries is kept in WORK_DIR/_lean. The output of each command
+# run by a check is written to a separate file in WORK_DIR/driver_checks,
+# named after the check.
 
 set -eu -o pipefail
 
@@ -60,16 +60,17 @@ mkdir -p "$work/driver_checks"
 cd "$work/driver_checks"
 
 # The checks are functions called as conditions, where a failing command does
-# not end the script: each step that has to succeed is followed by
-# [|| return 1]. [check] is the name of the check that runs.
+# not stop the script, so each step that must succeed is followed by
+# [|| return 1]. [check] is the name of the running check.
 
 # Sets [log] to the name of a new file for the output of a command of the
-# check: NAME after the check and the number of the command.
+# check. The name is made of the name of the check, the number of the
+# command and NAME.
 logs=0
 new_log() {
   logs=$((logs + 1))
   log=$check.$logs.$1
-  # What an earlier run of the script left under that name.
+  # Files left under that name by an earlier run of the script.
   rm -f "$log" "$log".*
 }
 
@@ -83,7 +84,7 @@ compile() {
   fi
 }
 
-# Runs a command that has to exit with a nonzero status and a diagnostic
+# Runs a command that must exit with a nonzero status and print a diagnostic
 # containing the given text.
 fails_with() {
   local text=$1 log ending
@@ -100,8 +101,9 @@ fails_with() {
   return 1
 }
 
-# Runs ./EXE with the arguments given, which has to exit with STATUS and to
-# print exactly EXPECTED, read with printf's escapes (\n), on standard output.
+# Runs ./EXE with the given arguments. The program must exit with STATUS and
+# print exactly EXPECTED on standard output, where EXPECTED is interpreted
+# with the escapes of printf (\n).
 runs() {
   local exe=$1 status=$2 expected=$3 log out ending
   shift 3
@@ -119,13 +121,14 @@ runs() {
   fi
 }
 
-# Its standard input with backslashes and newlines escaped.
+# Copies standard input to standard output, escaping backslashes and
+# newlines.
 escaped() {
   perl -0777 -p -e 's/\\/\\\\/g; s/\n/\\n/g'
 }
 
-# A client compiled against an interface of a Lean module that has changed
-# since cannot be linked with the module, even under -opaque.
+# A client compiled against the interface of a Lean module cannot be linked
+# with the module once the module has changed, even under -opaque.
 check_stale_interface() {
   echo 'def word : String := "hello"' > Swap.lean
   compile -c -opaque Swap.lean || return 1
@@ -141,8 +144,9 @@ END
     $ocamlopt $flags $libs Swap.cmx swap_client.cmx -o swap.exe
 }
 
-# Several Lean modules, or several files of their code, can be compiled by
-# one command; with -c -o they are refused, like several OxCaml files.
+# Several Lean modules, or the LCNF files of several modules, can be
+# compiled by one command. With -c -o, several such inputs are rejected, as
+# several OxCaml files are.
 check_several_inputs() {
   echo 'def squareSucc (n : Nat) : Nat := n * n + 1' > Multia.lean
   echo 'def cubeSucc (n : Nat) : Nat := n * n * n + 1' > Multib.lean
@@ -157,7 +161,7 @@ END
   compile $libs Multia.cmx Multib.cmx multi_client.ml -o multi.exe || return 1
   runs multi.exe 0 '10\n28\n' || return 1
   cp ../_lean/Multia.lcnf ../_lean/Multib.lcnf . || return 1
-  # What is compiled from the LCNF files is all that there is.
+  # The .cmx and .o files checked below must come from the LCNF files.
   rm -f Multia.cmx Multia.o Multib.cmx Multib.o || return 1
   compile -c Multia.lcnf Multib.lcnf || return 1
   if ! [ -f Multia.cmx ] || ! [ -f Multia.o ] || ! [ -f Multib.cmx ] \
@@ -178,11 +182,11 @@ archived_units() {
   grep '\.o$' archive.members | sed 's/\.o$//'
 }
 
-# The order of the units in the archive of Lean's libraries, which is the
-# order in which they are initialised, depends only on which units there are:
-# every unit comes after those it depends on, and making the archive again
-# from a record of the units in another order (the reverse) gives the same
-# archive order.
+# The order of the units in the archive of Lean's libraries, which is their
+# order of initialisation, depends only on the set of units. Every unit comes
+# after the units that it depends on. Rebuilding the archive from a list of
+# the units in a different order (the reverse) produces the same order in
+# the archive.
 check_archive_order() {
   local unit import imports objinfo
   echo 'def probe : Nat := 1' > Orderprobe.lean
@@ -192,13 +196,13 @@ check_archive_order() {
     echo "  the archive has fewer than two units; see $PWD/archive.first"
     return 1
   fi
-  # The record of the units is what the archive has.
+  # ../_lean/LIBRARY lists exactly the units of the archive.
   if ! sort ../_lean/LIBRARY | cmp -s - <(sort archive.first); then
     echo "  ../_lean/LIBRARY does not list the units of" \
       "../_lean/lean_lib.a; compare it with $PWD/archive.first"
     return 1
   fi
-  # And the units of the library of OxCaml are in the same order.
+  # The units of the OxCaml library lean_lib.cmxa are in the same order.
   objinfo=$(dirname "$(command -v "${ocamlopt%% *}")")/ocamlobjinfo
   "$objinfo" ../_lean/lean_lib.cmxa > cmxa.info || return 1
   sed -n 's/^Name: //p' cmxa.info > cmxa.units || return 1
@@ -216,9 +220,10 @@ check_archive_order() {
       # Unit names start with a capital letter.
       import=$(echo "$import" | cut -c1 | tr a-z A-Z)$(echo "$import" \
         | cut -c2-)
-      # One process reads the archive: of two joined by a pipe, the one
-      # that finds the import can leave before the other has written all
-      # it has, and the signal that stops the writer fails the pipeline.
+      # A single process reads the archive. With two processes joined by a
+      # pipe, the reader could exit on finding the import before the writer
+      # had written everything, and the signal that then stops the writer
+      # would make the pipeline fail.
       if ! awk -v unit="$unit" -v import="$import" '
           $0 == import { found = 1 }
           $0 == unit { exit }
@@ -246,8 +251,8 @@ check_archive_order() {
   fi
 }
 
-# A module imported only for what its initialiser does has to be linked, and
-# is initialised before the module that imports it.
+# A module imported only for the effect of its initialiser must be linked,
+# and is initialised before the module that imports it.
 check_imported_initialisers() {
   echo 'initialize seen : IO.Ref (List String) ← IO.mkRef []' > Seen.lean
   printf 'import Seen\ninitialize seen.modify ("one" :: ·)\n' > Seenone.lean
@@ -265,10 +270,10 @@ END
     $ocamlopt $flags $libs Seen.cmx Seenmain.cmx -o seen.exe
 }
 
-# A Lean type whose OxCaml name would be that of the type of an unboxed
-# field does not take its place in the interface, which would then say
-# that the field holds a value of the Lean type, a pointer, and not the
-# scalar that is there.
+# A Lean type whose OxCaml name would be the name of the type of an unboxed
+# field does not replace that type in the interface. Otherwise the interface
+# would state that the field contains a value of the Lean type, which is a
+# pointer, instead of the scalar stored there.
 check_scalar_type_names() {
   cat > Scalarnames.lean <<END
 inductive Int64U where
@@ -324,10 +329,11 @@ END
     || return 1
 }
 
-# The arrays in the interface of the runtime all say what they hold, so
-# OxCaml code that reads an element of an array as something else than what
-# was stored there is not well typed; nor is code that takes the elements of
-# an array for bytes or floats when they are not.
+# The types of all the arrays in the interface of the runtime specify the
+# type of their elements. OxCaml code that reads an element of an array at a
+# type different from that of the stored value is therefore ill typed, as is
+# code that treats the elements of an array as bytes or floats when they are
+# not.
 check_array_element_types() {
   local use
   cat > elements_arrays.ml <<END
@@ -388,11 +394,12 @@ Result.map (fun a -> (R.lean_array_fget_borrowed a zero : int)) entries
 END
 }
 
-# The program made of a Lean module runs the declaration that Lean calls
-# [main], with the command line and the exit status if it has them, whatever
-# other declaration would be named [main] in OxCaml: OxCaml code calls that
-# one by another name. A module that does not declare [main] is not a
-# program, even if it has such a declaration.
+# A program built from a Lean module runs the declaration that Lean calls
+# [main], passing the command line and using the exit status if the type of
+# [main] has them. This holds even if another declaration would be named
+# [main] in OxCaml: OxCaml code refers to that other declaration by a
+# different name. A module that does not declare [main] is not a program,
+# even if it has a declaration that would be named [main] in OxCaml.
 check_entry_point() {
   cat > Entry.lean <<END
 def Main : IO Unit := IO.println "not the entry point"
@@ -429,16 +436,16 @@ END
   echo 'def Main : IO Unit := IO.println "not the entry point"' > Entry.lean
   compile -c Entry.lean || return 1
   compile $libs Entry.cmx -o entry.exe || return 1
-  # A module with no main: the program runs no declaration.
+  # The module has no main, so the program runs no declaration.
   runs entry.exe 0 '' || return 1
 }
 
-# A Lean type with computed fields is abstract in the interface: Lean stores
-# the computed values in its blocks as extra fields, which its constructors
-# do not have, so OxCaml code that matched on a value would read the wrong
-# field and code that built one would make a block too small. Values of the
-# type can still be passed around, also in fields of other types. [Lean.Name]
-# is such a type.
+# A Lean type with computed fields is abstract in the interface. Lean stores
+# the computed values in the blocks of the type as extra fields, which its
+# constructors do not have. OxCaml code that matched on a value would
+# therefore read the wrong field, and code that constructed a value would
+# allocate a block that is too small. Values of the type can still be passed
+# around, including in fields of other types. [Lean.Name] is such a type.
 check_computed_field_types() {
   local use
   cat > Computedtype.lean <<END
@@ -484,10 +491,10 @@ Computedtype.text (Computedtype.Mark "x")
 END
 }
 
-# The interface of a Lean module has no value for a declaration marked
-# unsafe, whose type does not say what it can do: [unsafeCast] would cast
-# anything to anything. A safe declaration implemented by an unsafe one is
-# there, with its own type.
+# The interface of a Lean module contains no value for a declaration marked
+# unsafe, since its type does not describe what it can do: [unsafeCast] would
+# cast anything to anything. A safe declaration implemented by an unsafe one
+# does appear, with the type of the safe declaration.
 check_unsafe_declarations() {
   local use
   cat > Unsafedecls.lean <<END
@@ -520,11 +527,11 @@ Init__Prelude.unsafe_cast
 END
 }
 
-# The driver writes only into a Lean directory that it made, or found empty:
-# not into one that holds other files, as the current directory does when it
-# holds the Lean source, and even into its own it does not replace a source
-# file that it did not generate. The entry point of a program is made
-# elsewhere.
+# The driver writes only into a Lean directory that it created or found
+# empty. It does not write into a directory that contains other files, as
+# the current directory does when it contains the Lean source. Even in its
+# own Lean directory, it does not replace a source file that it did not
+# generate. The entry point of a program is generated elsewhere.
 check_lean_directory_owner() {
   rm -rf handwritten handwritten.orig || return 1
   mkdir handwritten || return 1
@@ -565,11 +572,12 @@ check_lean_directory_owner() {
   runs handmain.exe 0 'compiled\n' || return 1
 }
 
-# How a program runs the [main] of a Lean module is recorded with the digests
-# of the .cmx and object files that the compilation made, and checked against
-# both when they are linked: under -opaque, modules with different [main]s
-# can have the same .cmx, and the files of one are not linked as the program
-# of the other. Nothing else is needed to run [main].
+# The way in which a program runs the [main] of a Lean module is recorded
+# together with the digests of the .cmx and object files produced by the
+# compilation. Both digests are checked when the files are linked. Under
+# -opaque, modules with different [main]s can have the same .cmx, and the
+# check stops the files of one being linked as the program of the other. No
+# other file is needed to run [main].
 check_entry_point_record() {
   echo 'def main : IO Unit := IO.println "first"' > Record.lean
   compile -c -opaque Record.lean || return 1
@@ -593,9 +601,9 @@ check_entry_point_record() {
     $ocamlopt $flags $libs Record.cmx -o record.exe
 }
 
-# The position before a position of a string is found by going back to the
-# first byte of a character, and not before the start of the string, which
-# OxCaml code can give with no such byte.
+# The position preceding a given position in a string is found by moving
+# back to the first byte of a character, stopping at the start of the
+# string. OxCaml code can pass a string that contains no such byte.
 check_string_scan_bound() {
   cat > scan_bound.ml <<END
 let () =
@@ -606,20 +614,20 @@ let () =
 END
   compile unix.cmxa lean_runtime.cmxa scan_bound.ml -o scan_bound.exe \
     || return 1
-  # The position before 3 in three continuation bytes.
+  # The position before 3 in a string of three continuation bytes.
   runs scan_bound.exe 0 '0\n' || return 1
 }
 
-# A hand-written interface of a Lean module, beside the source or where the
-# interface of its unit goes, is refused before anything is written: the
-# interface is generated from the Lean code, and nothing yet checks a
-# hand-written one against it.
+# A hand-written interface of a Lean module, either beside the source or
+# where the interface of its unit is written, is rejected before anything is
+# written. The interface is generated from the Lean code, and there is not
+# yet any check of a hand-written interface against the generated one.
 check_handwritten_interface() {
   local mli log
   local command="cd handiface && $ocamlopt -O3 -I ../../_lean \
     -lean-dir ../../_lean -lean $lean -lean-root . -c Handdir/Iface.lean"
   rm -rf handiface || return 1
-  # What an earlier run compiled.
+  # The outputs of an earlier run.
   rm -rf ../_lean/Handdir ../_lean/Handdir__* || return 1
   mkdir -p handiface/Handdir || return 1
   echo 'def word : String := "generated"' > handiface/Handdir/Iface.lean
@@ -649,12 +657,12 @@ check_handwritten_interface() {
   fi
 }
 
-# The Lean library for the checks of -lean-library, made once in each run
-# of the script, in WORK_DIR/driver_checks, under a name that only these
-# checks use: one left by an earlier run may have been made by another
-# compiler. It is small, so as to be made quickly (Init is much larger): the
-# Lean modules of the checks start with prelude and import only modules of
-# it.
+# Builds the Lean library for the checks of -lean-library. The library is
+# built once in each run of the script, in WORK_DIR/driver_checks, under a
+# name used only by these checks, because a library left by an earlier run
+# may have been built by another compiler. The library is small, so that it
+# builds quickly (Init is much larger). The Lean modules of the checks
+# therefore start with prelude and import only modules of the library.
 test_library_made=false
 make_test_library() {
   if $test_library_made && [ -f checks_lean_library/COMPLETE ]; then
@@ -673,8 +681,8 @@ make_test_library() {
   test_library_made=true
 }
 
-# -lean-make-library makes a complete library, and only into a directory
-# that does not exist or is empty.
+# -lean-make-library builds a complete library, and writes only into a
+# directory that does not exist or is empty.
 check_library_make() {
   make_test_library || return 1
   if [ ! -f checks_lean_library/lean_lib.cmxa ] \
@@ -694,12 +702,12 @@ check_library_make() {
   fi
 }
 
-# The files of a directory, below it.
+# Prints the paths of the files below a directory, relative to it.
 files_below() {
   (cd "$1" && find . -type f | sed 's|^\./||' | sort)
 }
 
-# Runs a command in a directory, which has to succeed.
+# Runs a command in a directory. The command must succeed.
 run_in() {
   local dir=$1 log
   shift
@@ -721,8 +729,8 @@ compile_in() {
   fi
 }
 
-# The eight files that compiling the Lean module A.B into P writes, with
-# its source, in the directory of P.
+# Prints the names of the eight files written in the directory of P when the
+# Lean module A.B is compiled to P, together with the source of the module.
 module_files() {
   local unit=$1 path=$2 extension
   for extension in cmi cmx deps lcnf mli o user; do
@@ -756,10 +764,10 @@ compile_and_link_with_library() {
   fi
 }
 
-# With -lean-library, a module is compiled against the library, finding the
-# modules of the user that it imports in the directories of -I, and its
-# outputs, and nothing else, are written beside its output prefix; linking
-# writes the program only. The library is not written to.
+# With -lean-library, a module is compiled against the library. The modules
+# of the user that it imports are found in the directories given by -I. Its
+# outputs, and nothing else, are written beside its output prefix. Linking
+# writes only the program. The library is not written to.
 check_library_compile_link() {
   local status=0
   make_test_library || return 1
@@ -792,9 +800,9 @@ END
   return $status
 }
 
-# With -lean-library, what is missing or out of date is an error: a module
-# of Lean's libraries that the library does not have, an object that is not
-# the one compiled, a library that is not complete, a library named as the
+# With -lean-library, anything missing or out of date is an error: a module
+# of Lean's libraries that is not in the library, an object file different
+# from the one compiled, an incomplete library, and a library given as the
 # directory of -lean-dir.
 check_library_errors() {
   local lflags="-O3 -lean $lean -lean-library checks_lean_library"
@@ -823,7 +831,7 @@ END
       -c liberr/Changed.lean || return 1
   fails_with "-lean-library cannot be given with -lean-dir" \
     $ocamlopt $lflags -lean-dir ../_lean -c liberr/Changed.lean || return 1
-  # An output in the library, which is never changed.
+  # An output inside the library, which is never modified.
   fails_with "would be in the Lean library" \
     $ocamlopt $lflags -o checks_lean_library/Changed.cmx \
       -c liberr/Changed.lean || return 1
@@ -835,7 +843,7 @@ END
   "$lean" -o liberr/Inline.olean liberr/Inline.lean || return 1
   fails_with "but not by ocamlopt -c" \
     $ocamlopt $lflags -I liberr -c liberr/Cont.lean || return 1
-  # A library of another version, at link time too.
+  # A library of another version is also detected at link time.
   rm -rf vlib && cp -R checks_lean_library vlib && chmod -R u+w vlib \
     || return 1
   echo 'lean another version' >> vlib/VERSION
@@ -845,8 +853,8 @@ END
       -o liberr/changed.exe
 }
 
-# Modules can be compiled against a library at the same time, even when
-# each makes the same directory for its .olean file.
+# Modules can be compiled against a library concurrently, even when each
+# creates the same directory for its .olean file.
 check_library_parallel() {
   local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
   local name pids=() pid failed=0
@@ -871,9 +879,10 @@ Two.olean" ]; then
   fi
 }
 
-# -lean-deps prints the modules that each Lean file imports, as
-# ocamldep -modules does, and writes nothing, even where nothing that the
-# files import is compiled and there is no Lean directory or library.
+# -lean-deps prints the modules imported by each Lean file, as
+# ocamldep -modules does, and writes no file. This holds even when none of
+# the imported modules has been compiled and there is no Lean directory or
+# library.
 check_lean_deps() {
   local output expected
   rm -rf deps || return 1
@@ -911,8 +920,8 @@ Quoted.lean: module"
 }
 
 # A standard stream that is closed when a program starts is connected to the
-# null device, as in Lean: otherwise a pipe to a child made later would take
-# its number, and the child would be given that pipe as the stream.
+# null device, as in Lean. Otherwise a pipe to a child created later would
+# reuse its descriptor, and the child would receive that pipe as the stream.
 check_closed_standard_streams() {
   local log ending
   cat > Closedstreams.lean <<END
@@ -938,10 +947,11 @@ END
   fi
 }
 
-# A program that starts many children one after the other, as Lean programs
-# do, does not run out of descriptors: Lean closes the pipes of a child as
-# soon as the program drops them, and here they are closed when descriptors
-# run out. Under a limit of 64 descriptors, the 28th child failed.
+# A program that starts many children in succession, as Lean programs do,
+# does not run out of descriptors. Lean closes the pipes of a child as soon
+# as the program drops them, whereas the OxCaml runtime closes them when
+# descriptors run out. Under a limit of 64 descriptors, the 28th child used
+# to fail.
 check_descriptors_of_dropped_children() {
   local log ending
   cat > Manychildren.lean <<END
@@ -968,13 +978,15 @@ END
   fi
 }
 
-# Handles and pipes that the main thread dropped are closed when a task runs
-# out of descriptors, while the main thread sleeps: a collection on the
-# domain of the task could not run the finalisers of what the main domain
-# had made, and the task failed with EMFILE under a limit of 64 descriptors.
-# Across drops handles of files, Handover the pipes of children. In Raceopen,
-# tasks that run out at once each collect and try again: one used to try
-# while another was still closing what both had found, and failed.
+# Handles and pipes dropped by the main thread are closed when a task runs
+# out of descriptors while the main thread is sleeping. Previously, a
+# collection on the domain of the task could not run the finalisers of
+# objects created by the main domain, and the task failed with EMFILE under
+# a limit of 64 descriptors. Across drops file handles, and Handover drops
+# the pipes of children. In Raceopen, tasks that run out of descriptors
+# simultaneously each run a collection and retry. One task used to retry
+# while another was still closing the descriptors that both had found, and
+# failed.
 check_descriptors_across_domains() {
   local log ending
   cat > Across.lean <<END
@@ -1058,12 +1070,13 @@ END
   done
 }
 
-# Starting a child flushes standard output first, so that the output of the
-# child comes after it. As in Lean, a flush that fails does not stop the
-# child: with standard output on /dev/full, the Sys_error of the flush ended
-# the program with status 2, and on a full pipe that does not block, its
-# Sys_blocked_io. (The program ends with forceExit, which does not flush:
-# what happens to what is left at the end is another matter.)
+# Starting a child first flushes standard output, so that the output of the
+# child comes after it. As in Lean, a failed flush does not prevent the
+# child from starting. With standard output on /dev/full, the Sys_error
+# raised by the flush used to end the program with status 2. On a full
+# non-blocking pipe, Sys_blocked_io used to end it. (The program ends with
+# forceExit, which does not flush. The fate of output still buffered at exit
+# is a separate matter.)
 check_spawn_after_failed_flush() {
   local log ending where
   cat > Fullstdout.lean <<END
@@ -1104,11 +1117,11 @@ END
   done
 }
 
-# A last line without a newline is returned at the end of the input, from a
-# pipe or from a terminal, as in Lean. On a terminal, where the end of the
-# input (Ctrl-D twice) can be followed by more, getLine used to read again
-# after it, and so waited, and joined the text to the next line. The
-# terminal is made with Perl's IO::Pty, where there is one.
+# A final line without a newline is returned at the end of the input, from
+# a pipe or from a terminal, as in Lean. On a terminal, more input can follow
+# the end of the input (Ctrl-D twice). There, getLine used to read again
+# after the end of the input, so it waited and joined the text to the next
+# line. The terminal is created with Perl's IO::Pty, if it is installed.
 check_last_line_without_newline() {
   local log ending where
   cat > Lastline.lean <<END
@@ -1158,12 +1171,12 @@ END
   done
 }
 
-# Polling a child with tryWait, while its standard input is open, does work
-# that does not grow with the number of handles that the program has open:
-# with 4,096 open handles, 1,000 polls allocated 24.6 million words, as each
-# one went through the list of open handles and made it again. The bound is
-# on the words allocated (what Lean's heartbeats count here), at most 100 a
-# poll.
+# The cost of polling a child with tryWait while its standard input is open
+# does not grow with the number of handles that the program has open. With
+# 4,096 open handles, 1,000 polls used to allocate 24.6 million words,
+# because each poll traversed the list of open handles and rebuilt it. The
+# check bounds the number of words allocated (which Lean's heartbeats count
+# here) at 100 per poll.
 check_polling_cost() {
   local log ending handles words
   cat > Pollscale.lean <<END
@@ -1208,11 +1221,12 @@ END
   fi
 }
 
-# Opening a handle costs the same however many the program keeps open: with
-# 16,000 open, each open went through all of them, and the program took
-# 2.1s where it takes 0.16s. The time for 16,000 opens, the best of three
-# runs, must be at most 64 times that for 1,000 (16 times for a cost that
-# does not grow); a limit on descriptors too low for 16,000 skips the check.
+# The cost of opening a handle does not depend on the number of handles that
+# the program keeps open. With 16,000 open, each open used to traverse all of
+# them, and the program took 2.1s instead of 0.16s. The time for 16,000
+# opens, taking the best of three runs, must be at most 64 times that for
+# 1,000. (A constant cost per open would give 16 times.) The check is
+# skipped if the limit on descriptors is too low for 16,000.
 check_opening_cost() {
   local log ending count best took run
   cat > Opens.lean <<END
@@ -1261,16 +1275,17 @@ END
   fi
 }
 
-# Reading a standard input that does not block, with nothing to read yet,
-# fails with EAGAIN as in Lean; the read used to raise Sys_blocked_io out of
-# the program. A read that has some bytes when the next would block returns
-# them, as in Lean: they used to be lost, with the read failing. A getLine
-# that has part of a line fails, as in Lean, and leaves it for the next: it
-# used to return the part. (Lean's next getLine fails too, for ever.)
+# Reading from a non-blocking standard input with nothing yet to read fails
+# with EAGAIN, as in Lean. The read used to raise Sys_blocked_io, which
+# escaped from the program. A read that has obtained some bytes when the
+# next read would block returns them, as in Lean. They used to be lost, and
+# the read failed. A getLine that has read part of a line fails, as in Lean,
+# and leaves the partial line for the next read. It used to return the
+# partial line. (In Lean, every later getLine fails too.)
 #
-# The writer and the program take turns through two FIFOs: the writer says
-# on nonblocking.go when it has written a part, and waits on nonblocking.ack
-# until the program has read.
+# The writer and the program take turns through two FIFOs. The writer
+# signals on nonblocking.go when it has written a part, then waits on
+# nonblocking.ack until the program has read it.
 check_nonblocking_standard_input() {
   local log ending eagain wanted mode
   cat > Nonblocking.lean <<END
@@ -1324,8 +1339,8 @@ unavailable)"
 }
 
 # A host that starts the runtime with Program.start_in_host keeps its own
-# handling of SIGPIPE when Lean code starts a child: it used to be set to
-# ignored at each child.
+# handling of SIGPIPE when Lean code starts a child. SIGPIPE used to be set
+# to be ignored each time a child was started.
 check_host_sigpipe() {
   cat > Hostchild.lean <<END
 def startChild : IO UInt32 := do
@@ -1349,8 +1364,9 @@ END
   runs host_child.exe 0 'default\n' || return 1
 }
 
-# A file of LCNF code that is not what the exporter writes is refused, with a
-# message that points at the offending form, whatever the options.
+# A file of LCNF code that does not match what the exporter writes is
+# rejected, with a message that points at the offending form, regardless of
+# the options.
 malformed_lcnf_case() {
   local text=$1 body=$2 extra=${3:-}
   {
@@ -1422,8 +1438,8 @@ check_malformed_lcnf() {
 (decl "x" dep () "tobj" (noloc) default (init "act"))'
 }
 
-# A function with more parameters than OxCaml allows is refused with a message
-# that names it.
+# A function with more parameters than OxCaml allows is rejected, with a
+# message that names the function.
 check_too_many_parameters() {
   local i params="" sum="0"
   for i in $(seq 1 130); do
@@ -1435,9 +1451,9 @@ check_too_many_parameters() {
     $ocamlopt $flags -c Wideparams.lean
 }
 
-# Under -lean-stub-missing-externs, a call of a function that the runtime
-# lacks compiles, and fails when it is run with a message that names the
-# function, where it is used and the option.
+# With -lean-stub-missing-externs, a call to a function missing from the
+# runtime compiles. When run, the call fails with a message that names the
+# function, the place where it is used and the option.
 check_stubbed_extern() {
   cat > Stubbed.lean <<END
 @[extern "lean_no_such_function"] opaque noSuchFunction : Nat → Nat
@@ -1450,9 +1466,9 @@ implemented in the OxCaml Lean runtime; it was compiled with \
 -lean-stub-missing-externs\")" ./stubbed.exe
 }
 
-# A unit of the Lean directory, or its archive, that has lost one of its
-# files is made again; an error that can be found before anything is written
-# leaves the earlier build of a module as it was.
+# A unit of the Lean directory, or the archive of the directory, that has
+# lost one of its files is rebuilt. An error that can be detected before
+# anything is written leaves the earlier build of a module unchanged.
 check_cache_repairs() {
   echo 'def main : IO Unit := IO.println "repaired"' > Repair.lean
   compile -c Repair.lean || return 1
@@ -1469,9 +1485,9 @@ check_cache_repairs() {
   runs repair.exe 0 'repaired\n'
 }
 
-# The module of a file is its path below -lean-root, whether the two are
-# named by relative or absolute paths; a file that is not below the root is
-# refused.
+# The module of a file is given by its path below -lean-root, whether the
+# file and the root are given as relative or absolute paths. A file that is
+# not below the root is rejected.
 check_root_paths() {
   rm -rf rooted || return 1
   mkdir -p rooted/Deep || return 1
@@ -1486,8 +1502,8 @@ check_root_paths() {
     $ocamlopt $flags -lean-root rooted/Deep -c Repair.lean
 }
 
-# What the driver cannot do with a Lean or LCNF file is refused before
-# anything is run or written.
+# Modes of compilation that the driver does not support for a Lean or LCNF
+# file are rejected before anything is run or written.
 check_unsupported_modes() {
   rm -f ../_lean/Unsupported.* || return 1
   echo 'def value : Nat := 123' > Unsupported.lean
@@ -1507,9 +1523,10 @@ check_unsupported_modes() {
     $ocamlopt $flags -stop-after typing -c Unsupported.lcnf
 }
 
-# Linking finds a unit made from Lean in the load path, as the linker does,
-# and the libraries that Lean code needs come before the OxCaml code that
-# precedes the first such unit, which can use them too.
+# When linking, a unit compiled from Lean is looked up in the load path, as
+# the linker does. The libraries that Lean code needs are placed before the
+# OxCaml code that precedes the first such unit, so that this code can use
+# them too.
 check_link_lookup() {
   rm -rf lookup || return 1
   mkdir lookup || return 1
@@ -1518,11 +1535,11 @@ check_link_lookup() {
   echo 'let () = ignore (Lean_types.Nat.of_int 1)' > early.ml
   compile $libs -I lookup early.ml Lookup.cmx -o lookup.exe || return 1
   runs lookup.exe 0 'looked up\n' || return 1
-  # Also when the current directory is not searched.
+  # Likewise when the current directory is not searched.
   compile $libs -nocwd -I lookup Lookup.cmx -o lookup_nocwd.exe || return 1
   runs lookup_nocwd.exe 0 'looked up\n' || return 1
   # The entry point is compiled against the interface beside the unit, not
-  # one of the same name in the current directory.
+  # against one of the same name in the current directory.
   rm -rf lookup_cwd || return 1
   mkdir lookup_cwd || return 1
   echo 'val unrelated : int' > lookup_cwd/Lookup.mli
@@ -1530,7 +1547,7 @@ check_link_lookup() {
   compile_in lookup_cwd -O3 -I ../../_lean -lean-dir ../../_lean -lean $lean \
     $libs ../lookup/Lookup.cmx -o lookup_entry.exe || return 1
   (cd lookup_cwd && runs lookup_entry.exe 0 'looked up\n') || return 1
-  # Nor one in a directory of OCAMLPARAM.
+  # Likewise, an interface in a directory given by OCAMLPARAM is not used.
   (cd lookup_cwd && OCAMLPARAM=I=.,_ $ocamlopt -O3 -I ../../_lean \
     -lean-dir ../../_lean -lean $lean $libs ../lookup/Lookup.cmx \
     -o lookup_param.exe) > lookup_param.log 2>&1 || {
@@ -1541,7 +1558,7 @@ check_link_lookup() {
   (cd lookup_cwd && runs lookup_param.exe 0 'looked up\n')
 }
 
-# The two initialisers that one use of a macro declares, one with
+# The two initialisers declared by a single use of a macro, one with
 # [initialize] and one with [builtin_initialize], run in the order in which
 # the macro declares them, as in Lean (which prints first, second, main).
 check_macro_initialisers() {
@@ -1557,10 +1574,12 @@ END
   runs bothinits.exe 0 'first\nsecond\nmain\n'
 }
 
-# A module that is imported with [meta import] is only needed to compile the
-# module that imports it: a program made of the latter does not contain it
-# and does not run its initialisers, as in Lean (which prints hello). (Not
-# yet where a [meta def] of the latter refers to it: the unit then needs it.)
+# A module imported with [meta import] is needed only to compile the
+# importing module. A program built from the importing module does not
+# contain the imported one and does not run its initialisers, as in Lean
+# (which prints hello). (This is not yet so when a [meta def] of the
+# importing module refers to the imported one, since the unit then needs
+# it.)
 check_meta_imports() {
   cat > Metadep.lean <<'END'
 module
@@ -1582,10 +1601,10 @@ END
   runs metamain.exe 0 'hello\n'
 }
 
-# [runtimeExports] in LcnfExport.lean lists exactly the functions of
-# [Lean_runtime] that have the name under which a declaration of Lean's
-# libraries is exported ([@[export name]]): for those the runtime is called
-# in place of the Lean declaration.
+# [runtimeExports] in LcnfExport.lean lists exactly those functions of
+# [Lean_runtime] whose name is one under which a declaration of Lean's
+# libraries is exported ([@[export name]]). For these functions, the runtime
+# is called instead of the Lean declaration.
 check_runtime_exports() {
   local root=$here/../../../..
   cat > Exportnames.lean <<'END'
@@ -1616,8 +1635,8 @@ END
   fi
 }
 
-# A module whose unit cannot be an OxCaml unit is refused with a message
-# that names the module and the unit and says what to do.
+# A module whose unit cannot be an OxCaml unit is rejected, with a message
+# that names the module and the unit and explains what to do.
 check_unit_names() {
   echo 'def x : Nat := 1' > Lean_probe.lean
   fails_with "unit Lean_probe, a name reserved for OxCaml's libraries" \
@@ -1627,8 +1646,8 @@ check_unit_names() {
     $ocamlopt $flags -c _probe.lean
 }
 
-# Compiling a module does not run its own initialisers, as Lean's own
-# compiler does not; the program does.
+# Compiling a module does not run its initialisers, as with Lean's own
+# compiler. The program runs them.
 check_export_runs_nothing() {
   rm -f note.txt || return 1
   printf '%s\n' 'initialize IO.FS.writeFile "note.txt" "initialised"' \
@@ -1646,10 +1665,10 @@ check_export_runs_nothing() {
   fi
 }
 
-# A file under [module] (Lean's module system) makes Lean write four more
-# files beside the .olean file, which a module that imports it needs: they
-# are kept with the cache, and with -lean-library they are outputs that
-# -lean-module declares.
+# For a file under [module] (Lean's module system), Lean writes four more
+# files beside the .olean file, which are needed by any module that imports
+# it. These files are kept in the cache. With -lean-library, they are
+# outputs declared by -lean-module.
 check_module_files() {
   local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
   local extension
@@ -1691,8 +1710,8 @@ check_module_files() {
     sh -c "cd libmod && $ocamlopt $lflags -lean-module -c Plain.lean"
 }
 
-# An interface whose first line only looks like that of a generated one is
-# taken for a hand-written one, and refused.
+# An interface whose first line merely resembles that of a generated
+# interface is treated as hand-written, and rejected.
 check_lookalike_interface() {
   echo 'def myValue : Bool := true' > Lookalike.lean
   printf '%s\n' \
@@ -1708,11 +1727,11 @@ check_lookalike_interface() {
   rm Lookalike.mli
 }
 
-# A unit that was made from Lean, but whose record is missing, is not linked
-# as if it were not from Lean (without its libraries and its main). What
-# shows that it was made from Lean is its .cmx file, which imports
-# Lean_from_lcnf, and nothing else: files named as those of a Lean module
-# do not make an OxCaml unit one.
+# A unit compiled from Lean whose record is missing is not linked as if it
+# were an OxCaml unit (without its libraries and its main). A unit is
+# recognised as compiled from Lean only by its .cmx file, which imports
+# Lean_from_lcnf. Files with the names of those of a Lean module do not make
+# an OxCaml unit into a Lean one.
 check_missing_record() {
   local lflags="-O3 -lean $lean -lean-library checks_lean_library"
   echo 'def main : IO Unit := IO.println "recorded"' > Missrec.lean
@@ -1747,8 +1766,8 @@ check_missing_record() {
   (cd libmiss && runs plainlib.exe 0 'plain\n')
 }
 
-# A module that is compiled in two directories of the search path is not
-# imported: Lean and OxCaml could each take another of the two.
+# A module compiled in two directories of the search path is not imported,
+# since Lean and OxCaml might each choose a different one of the two.
 check_library_duplicates() {
   local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
   local dir
@@ -1765,15 +1784,16 @@ check_library_duplicates() {
   fails_with "which is compiled in both dupo and dupi" \
     sh -c "cd libdup && $ocamlopt $lflags -I dupi -c dupo/Dupb.lean" \
     || return 1
-  # A directory of OCAMLPARAM is searched as one of -I is.
+  # A directory given by OCAMLPARAM is searched as one given by -I is.
   fails_with "which is compiled in both dupo and dupi" \
     sh -c "cd libdup && OCAMLPARAM=I=dupi,_ \
       $ocamlopt $lflags -c dupo/Dupb.lean"
 }
 
-# With -lean-library, a file of the name of one that Lean writes for a file
-# under module is not an output of a command without -lean-module: it is
-# neither removed nor replaced, even when the compilation fails.
+# With -lean-library but without -lean-module, a file with the name of one
+# that Lean writes for a file under [module] is not an output of the
+# command. It is neither removed nor replaced, even when the compilation
+# fails.
 check_undeclared_companions() {
   local lflags="-O3 -lean $lean -lean-library checks_lean_library"
   make_test_library || return 1
@@ -1796,10 +1816,10 @@ check_undeclared_companions() {
   compile_in . $lflags -c libcomp/Comp.lean
 }
 
-# The directories that the compilation of one file of a command adds to
-# the search path are not searched for the next file; one directory named
-# twice is searched once; the current directory, which OxCaml searches
-# too, is searched for modules compiled twice.
+# The directories added to the search path by the compilation of one file of
+# a command are not searched for the next file. A directory named twice is
+# searched once. The check for modules compiled twice also covers the
+# current directory, which OxCaml searches too.
 check_search_scope() {
   local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
   local dir
@@ -1824,8 +1844,9 @@ check_search_scope() {
     sh -c "cd libscope && $ocamlopt $lflags -c sub/Scoped.lean"
 }
 
-# With -lean-library, no file that a command writes is in the library: nor
-# the .olean file of the module, below the directory of the output.
+# With -lean-library, no file written by a command may be in the library.
+# This includes the .olean file of the module, which is written below the
+# directory of the output.
 check_outputs_outside_library() {
   local lflags="-O3 -lean $lean -lean-library checks_lean_library"
   make_test_library || return 1
@@ -1837,7 +1858,7 @@ check_outputs_outside_library() {
   fails_with "checks_lean_library/Inlib.olean would be in the Lean library" \
     $ocamlopt $lflags -lean-root libout -o Checks_lean_library__Inlib.cmx \
     -c libout/checks_lean_library/Inlib.lean || return 1
-  # Nor through a symbolic link to the library.
+  # The same holds through a symbolic link to the library.
   mkdir -p libout/input/Srcpkg || return 1
   ln -s ../checks_lean_library libout/Srcpkg || return 1
   printf 'prelude\nimport Init.Data.Repr\ndef y : Nat := 1\n' \
@@ -1846,7 +1867,8 @@ check_outputs_outside_library() {
     sh -c "cd libout && $ocamlopt -O3 -lean $lean \
       -lean-library ../checks_lean_library -lean-root input \
       -o Srcpkg__Inlink.cmx -c input/Srcpkg/Inlink.lean" || return 1
-  # Nor through an output that is a symbolic link to a file of the library.
+  # The same holds for an output that is a symbolic link to a file of the
+  # library.
   cp checks_lean_library/Init__Data__Repr.deps libout.deps || return 1
   ln -s ../checks_lean_library/Init__Data__Repr.deps libout/Leaf.deps \
     || return 1
@@ -1854,10 +1876,10 @@ check_outputs_outside_library() {
     > libout/Leaf.lean
   fails_with "Leaf.deps would be in the Lean library" \
     $ocamlopt $lflags -c libout/Leaf.lean || return 1
-  # An output that is a hard link to a file of the library is replaced, not
-  # written through; -S makes the assembly file an output too; and an
-  # output path with .. is refused (a link before it could lead into the
-  # library).
+  # An output that is a hard link to a file of the library is replaced
+  # instead of being written through. With -S, the assembly file is also an
+  # output. An output path that contains .. is rejected, because a link
+  # before the .. could lead into the library.
   ln checks_lean_library/Init__Data__Repr.deps libout/Hard.deps || return 1
   printf 'prelude\nimport Init.Data.Repr\ndef h : Nat := 1\n' \
     > libout/Hard.lean
@@ -1871,15 +1893,16 @@ check_outputs_outside_library() {
   fails_with "checks_lean_library/prog would be in the Lean library" \
     $ocamlopt $lflags $libs libout/Hard.cmx -o checks_lean_library/prog \
     || return 1
-  # Nor through a link followed by .., which is resolved physically.
+  # The same holds through a link followed by .., which is resolved
+  # physically.
   mkdir -p checks_lean_library/sub || return 1
   ln -s ../checks_lean_library/sub libout/via || return 1
   fails_with "would be in the Lean library" \
     $ocamlopt $lflags $libs libout/Hard.cmx -o libout/via/../prog \
     || return 1
   rmdir checks_lean_library/sub || return 1
-  # The .cmt and .cmti files are outputs only with -bin-annot: without it,
-  # they are left alone.
+  # The .cmt and .cmti files are outputs only with -bin-annot. Without that
+  # option they are left untouched.
   echo kept > libout/Hard.cmt
   compile_in . $lflags -c libout/Hard.lean || return 1
   if [ "$(cat libout/Hard.cmt)" != kept ]; then
@@ -1897,8 +1920,9 @@ check_outputs_outside_library() {
   fi
 }
 
-# A unit compiled against another version of a unit of the link than the
-# one given is refused, with the two files named.
+# If a unit was compiled against a version of another unit different from
+# the one given to the link, the link is rejected with a message that names
+# both files.
 check_unit_versions() {
   local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
   make_test_library || return 1
@@ -1916,9 +1940,9 @@ check_unit_versions() {
     sh -c "cd libver && $ocamlopt $lflags $libs Vera.cmx client.cmx -o v.exe"
 }
 
-# A compilation whose elaboration fails leaves the record of the unit
-# empty: the files of the compilation before are not linked as if they were
-# made from the new source.
+# A compilation whose elaboration fails leaves the record of the unit empty,
+# so that the files of the previous compilation are not linked as if they
+# had been compiled from the new source.
 check_failed_elaboration() {
   echo 'def main : IO Unit := IO.println "first"' > Flip.lean
   compile -c Flip.lean || return 1
@@ -1928,9 +1952,9 @@ check_failed_elaboration() {
     $ocamlopt $flags $libs Flip.cmx -o flip.exe
 }
 
-# A constructor index whose type the exporter cannot recover (here a type
-# parameter fixed only by an instance argument) is refused with a message
-# that names the declaration and says how to avoid it.
+# A constructor index whose type the exporter cannot recover (here, a type
+# parameter determined only by an instance argument) is rejected, with a
+# message that names the declaration and explains how to avoid the problem.
 check_lost_ctoridx_type() {
   cat > Lostindex.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
@@ -1951,9 +1975,9 @@ END
 }
 
 # Handles sent through promises that have been resolved and dropped are
-# closed when descriptors run out: the promises that may yet be dropped do
-# not keep the values of the others alive. Under a limit of 64 descriptors,
-# the program used to fail with EMFILE.
+# closed when descriptors run out. The promises that have not yet been
+# dropped do not keep the values of the others alive. Under a limit of 64
+# descriptors, the program used to fail with EMFILE.
 check_handles_sent_through_promises() {
   local log ending
   cat > Handlebatch.lean <<END
@@ -1983,15 +2007,16 @@ END
   fi
 }
 
-# The commands of the guide's quick start, as the guide gives them, with the
-# Lean directory and with a library: a Lean program, and Lean code called
-# from OxCaml, compiled with one command and with -c.
+# Runs the commands of the quick start of the user guide, exactly as given
+# there, both with the Lean directory and with a library. They build a Lean
+# program, and Lean code called from OxCaml, both with a single command and
+# with -c.
 check_quick_start() {
   local bare=${ocamlopt%% *} dir
   rm -rf quick || return 1
   mkdir -p quick/cache quick/library || return 1
-  # A copy of the cache of the other checks, so that the modules of Lean's
-  # libraries are not compiled again; the commands are those of the guide.
+  # The cache of the other checks is copied, so that the modules of Lean's
+  # libraries are not compiled again. The commands are those of the guide.
   if [ -d ../_lean ]; then cp -R ../_lean quick/cache/_lean || return 1; fi
   cat > quick/cache/Hello.lean <<'END'
 def main (args : List String) : IO UInt32 := do
@@ -2006,8 +2031,8 @@ def fib : Nat → Nat
 
 def greet (name : String) : String := s!"hello, {name}"
 END
-  # The library of the checks has Init.Data.Repr, not all of Init, which
-  # has string interpolation.
+  # The library of the checks contains Init.Data.Repr but not the whole of
+  # Init, which provides string interpolation.
   { printf 'prelude\nimport Init.Data.Repr\n'
     sed 's/s!"hello, {name}"/Std.Format.pretty (repr name)/' \
       quick/cache/Hi.lean; } \
@@ -2055,10 +2080,11 @@ END
   )
 }
 
-# Units that import the runtime's Lean_from_lcnf without being units made
-# from Lean are linked as other units are: a pack of a unit made from Lean,
-# which the guide says is taken like other units (with the libraries given
-# explicitly), and a unit of a project that has its own Lean_from_lcnf.
+# Units that import Lean_from_lcnf but were not compiled from Lean are linked
+# like other units. The check covers a pack of a unit compiled from Lean,
+# which the user guide states is treated like other units (with the
+# libraries given explicitly), and a unit of a project that has its own
+# Lean_from_lcnf.
 check_lookalike_units() {
   local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
   make_test_library || return 1
@@ -2089,20 +2115,21 @@ check_lookalike_units() {
     lean_runtime.cmxa ../checks_lean_library/lean_lib.cmxa P.cmx client.ml \
     -o packed || return 1
   (cd lookalike && runs packed 0 '42\n') || return 1
-  # A unit made from Lean is one, also under -opaque and when a module of
-  # the marker's name comes first in the search path.
+  # A unit compiled from Lean is recognised as such, including under
+  # -opaque and when a module with the name of the marker comes first in the
+  # search path.
   printf 'prelude\nimport Init.Data.Repr\ndef x : Nat := 1\n' \
     > lookalike/Opq.lean
   compile_in lookalike $lflags -opaque -c Opq.lean || return 1
   rm lookalike/Opq.user || return 1
   # A Lean file is not compiled against a project's Lean_from_lcnf, which
-  # would make its unit pass for one of OxCaml.
+  # would make its unit appear to be an OxCaml unit.
   fails_with "Lean_from_lcnf is a module of the Lean runtime" \
     sh -c "cd lookalike && ${ocamlopt%% *} -I project -I +unix \
       -I +lean_runtime $lflags -c Opq.lean" || return 1
   compile_in lookalike $lflags -opaque -c Opq.lean || return 1
   rm lookalike/Opq.user || return 1
-  # A runtime archive without the runtime's interfaces is refused.
+  # A runtime archive without the interfaces of the runtime is rejected.
   mkdir -p lookalike/bundle || return 1
   cp "$("${ocamlopt%% *}" -where)/lean_runtime/lean_runtime.cmxa" \
     lookalike/bundle || return 1
@@ -2114,10 +2141,11 @@ check_lookalike_units() {
       -o opq.exe"
 }
 
-# At the end of the program, the dropped promises are found before what is
-# queued is run on the main domain, where it may block: here a second reader
-# of standard input, while the program that writes waits for the callback of
-# a dropped promise to say that it is ready. That used to wait forever.
+# At the end of the program, the dropped promises are found before the
+# queued tasks are run on the main domain, where they may block. Here the
+# blocking task is a second reader of standard input, and the writing
+# program waits until the callback of a dropped promise reports that the
+# program is ready. This used to hang.
 check_queued_reader_at_the_end() {
   local log ending
   cat > Queueread.lean <<END
@@ -2168,10 +2196,11 @@ END
   fi
 }
 
-# Search paths that the driver cannot check are refused for Lean code:
-# manifests, and a directory whose name LEAN_PATH cannot hold. An object
-# that the command compiles is linked as it is, not looked up in the search
-# path, where another of the same name could come first.
+# Search paths that the driver cannot check are rejected for Lean code.
+# These are manifests, and directories whose names cannot appear in
+# LEAN_PATH. An object compiled by the command is linked directly instead of
+# being looked up in the search path, where another object of the same name
+# could come first.
 check_search_path_limits() {
   local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
   make_test_library || return 1

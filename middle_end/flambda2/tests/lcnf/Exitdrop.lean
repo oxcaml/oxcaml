@@ -26,10 +26,10 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! A task waits for a promise that main drops when it returns: the end of
-the program finds it dropped, and the task goes on. Main uses the promise
-for the last time after its last output, so that the order of the lines is
-fixed in Lean too. -/
+/-! A task waits for a promise that `main` drops when it returns. At the end
+of the program the promise is found to be dropped, and the task continues.
+`main` uses the promise for the last time after its final output, so that
+the lines are printed in a fixed order in Lean too. -/
 
 @[noinline] def runTask (t : Task (Option Nat)) (ready : IO.Promise Unit) :
     IO Unit := do

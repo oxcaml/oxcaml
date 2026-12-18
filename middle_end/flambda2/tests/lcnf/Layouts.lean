@@ -26,12 +26,16 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Shapes of code that the translation to Flambda distinguishes and that the
-other tests do not have: scalars of every width as parameters, results,
-fields and parameters of join points; a structure with more fields than fit
-into one object; functions of the runtime used as values; the indices of
-constructors with and without fields; values that Lean erases; and state
-that is local to a function. -/
+/-! Forms of code that the translation to Flambda distinguishes and that the
+other tests do not cover:
+
+- scalars of every width as parameters, results, fields and parameters of
+  join points
+- a structure with more fields than fit into one object
+- functions of the runtime used as values
+- the indices of constructors with and without fields
+- values that Lean erases
+- state that is local to a function -/
 
 structure Narrow where
   tag : UInt16
@@ -88,7 +92,7 @@ def Narrow.show (p : Narrow) : String :=
   s!"{p.tag} {p.ratio} {p.count} {p.wide} {p.small} {p.code} {p.weight} \
     {p.name}"
 
-/-- More fields than one object of Lean holds. -/
+/-- More fields than a single Lean object can hold. -/
 structure Wide where
   (f0 f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13 f14 f15 f16 f17 f18
    f19 f20 f21 f22 f23 f24 f25 f26 f27 f28 f29 f30 f31 f32 f33 f34
@@ -203,8 +207,8 @@ def runtimeFunctions : List String :=
    toString (apply2 Nat.ble 3 4), toString (apply1 Int.neg 5),
    toString (apply2 Int.emod (-7) 3)]
 
-/-- A constructor whose only field is a proof has no field at run time, so
-this is an enumeration there. -/
+/-- A constructor whose only field is a proof has no fields at run time, so at
+run time this type is an enumeration. -/
 inductive Verdict where
   | yes
   | no
@@ -237,12 +241,12 @@ inductive Mixed where
 @[noinline] def indices (c : Colour) (v : Verdict) (m : Mixed) : List Nat :=
   [c.ctorIdx, v.ctorIdx, m.ctorIdx]
 
-/-! The constructor index of a value whose mono type a polymorphic
-projection or call has reduced to lcAny: the type of the constructor must be
+/-! The constructor index of a value whose mono type has been reduced to lcAny
+by a polymorphic projection or call. The type of the constructor must be
 recovered. -/
 
-/-- A field of a pair, in the copy of [List.filter] that Lean makes for the
-function that reads it. -/
+/-- A field of a pair, read in the specialised copy of [List.filter] that Lean
+creates for the function reading the field. -/
 @[noinline] def countBlue (xs : List (Nat × Colour)) : Nat :=
   (xs.filter fun x => decide (x.2 = .blue)).length
 
@@ -257,8 +261,9 @@ structure Tagged (α β : Type) where
 @[noinline] def taggedIndices (xs : Array (Tagged Mixed Colour)) : List Nat :=
   xs.toList.map fun t => t.value.ctorIdx * 10 + t.other.ctorIdx
 
-/-- A structure with one field is, in the code, a value of the type of that
-field: here the field of the pair is a [Mixed], not a [Wrapped]. -/
+/-- In the generated code, a structure with one field is represented as a
+value of the type of that field. Here the first field of [Outer] is a
+[Mixed], not a [Wrapped]. -/
 structure Wrapped (α : Type) where
   inner : α
 
@@ -272,7 +277,8 @@ structure Outer (α : Type) where
 @[noinline] def lastOr {α : Type} (xs : List α) (fallback : α) : α :=
   xs.getLastD fallback
 
-/-- The results of a function of Lean's library and of one of this module. -/
+/-- The results of a function from Lean's library and of one from this
+module. -/
 @[noinline] def resultIndices (xs : List Mixed) (ys : Array Colour) :
     List Nat :=
   [(xs.getD 1 .none).ctorIdx, (lastOr xs .some).ctorIdx,
@@ -280,8 +286,8 @@ structure Outer (α : Type) where
 
 @[noinline] def applyTo {α β : Type} (f : α → β) (x : α) : β := f x
 
-/-- The result of a function of a function type, whose type parameters the
-type of the function argument gives. -/
+/-- The result of a higher-order function whose type parameters are given by
+the type of its function argument. -/
 @[noinline] def appliedIndex (f : Nat → Mixed) : Nat := (applyTo f 3).ctorIdx
 
 @[noinline, nospecialize] def applyFn {α β : Type} (f : α → β) (x : α) : β :=
@@ -307,8 +313,8 @@ structure Env (α β : Type) where
 @[noinline, nospecialize] def stageOf {α β : Type} (e : Env α β) : α → β :=
   e.stage.headD e.default
 
-/-- The same for a function held by a field of a polymorphic structure, which
-Lean types [lcAny → lcAny]. -/
+/-- The same for a function stored in a field of a polymorphic structure, to
+which Lean gives the type [lcAny → lcAny]. -/
 @[noinline] def fieldIndices (e : Env Nat Mixed) : List Nat :=
   [(applyFn (stageOf e) 7).ctorIdx, (applyFn (via e.default) 8).ctorIdx,
    (applyFn (e.stage.headD e.default) 2).ctorIdx, (e.default 4).ctorIdx]
@@ -318,7 +324,7 @@ def IsSmall : Nat → Prop := fun n => n < 10
 
 def Predicate : Type := Nat → Bool
 
-/-- An instance with nothing left of it at run time. -/
+/-- An instance that is erased entirely at run time. -/
 instance colourToProp : Coe Colour Prop where
   coe c := c = Colour.red
 
@@ -339,7 +345,7 @@ structure Labelled where
     (xs : List α) (f : α → String) : String :=
   ", ".intercalate (xs.map f)
 
-/-- State that does not leave the function. -/
+/-- State that does not escape the function. -/
 @[noinline] def sumWithState (xs : List Nat) : Nat :=
   runST fun σ => do
     let total : ST.Ref σ Nat ← ST.mkRef 0

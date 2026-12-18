@@ -27,16 +27,17 @@
 # DEALINGS IN THE SOFTWARE.
 
 # Compiles Demo.lean with OxCaml, links it with an OxCaml client, runs the
-# result and compares what it prints with main.expected.
+# result and compares its output with main.expected.
 #
 # Usage: run.sh [WORK_DIR]
+# (WORK_DIR defaults to a new temporary directory.)
 #
 # Environment, as for ../run.sh: OCAMLOPT (default: ocamlopt -I +unix
 # -I +lean_runtime), LEAN (default: lean) and LEAN_TEST_LIBS (default:
 # none).
 #
-# The program is made in WORK_DIR/demo. What is compiled from Lean's
-# libraries is kept in WORK_DIR/_lean, as ../run.sh does, and the generated
+# The program is built in WORK_DIR/demo. As in ../run.sh, the code compiled
+# from Lean's libraries is kept in WORK_DIR/_lean, and the generated
 # interface of the Lean module is left there.
 
 set -eu -o pipefail

@@ -26,13 +26,13 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************/
 
-/* The system calls of Lean's runtime that [Unix] does not have.
+/* The system calls of Lean's runtime that [Unix] does not provide.
 
-   The first starts a child process. It is in C because OxCaml's [Unix.fork]
-   refuses to work once a domain has been created, as the child could not go
-   on running OxCaml code, and Lean's tasks run on domains.
+   The first starts a child process. OxCaml's [Unix.fork] fails once a
+   domain has been created, because the child could not continue running
+   OxCaml code. Lean's tasks run on domains, so this call is written in C.
    [Unix.create_process] cannot change the working directory or the session
-   of the child, restore its handling of [SIGPIPE], or tell why the command
+   of the child, restore its handling of [SIGPIPE], or report why the command
    could not be run. The child here only makes system calls between [fork]
    and [exec]. */
 
@@ -79,9 +79,9 @@ static void free_strings(char **strings)
   caml_stat_free(strings);
 }
 
-/* A pipe whose ends are closed by [exec]. Without [pipe2] there is a moment
-   when they are not: the caller's lock keeps any other child from being
-   made then. */
+/* Creates a pipe whose ends are closed by [exec]. Without [pipe2], there is
+   a moment before the ends are marked close-on-exec. The lock held by the
+   caller prevents any other child from being created at that moment. */
 static int report_pipe(int fds[2])
 {
 #ifdef HAS_PIPE2
@@ -154,10 +154,10 @@ failed:
    process identifier, or the negation of [errno] if the child could not be
    created or could not run the command.
 
-   The caller holds a lock that keeps other domains from making a pipe or a
-   child meanwhile (see [spawn] in [lean_io.ml]). Everything is copied off
-   the OxCaml heap first, so that the other domains run while this one waits
-   to hear from the child. */
+   The caller holds a lock that prevents other domains from creating a pipe
+   or a child in the meantime (see [spawn] in [lean_io.ml]). Everything is
+   first copied off the OxCaml heap, so that the other domains can run while
+   this one waits for the child to report. */
 CAMLprim value lean_spawn_process(value v_cmd, value v_argv, value v_env,
                                   value v_cwd, value v_fds,
                                   value v_new_session)
@@ -186,9 +186,11 @@ CAMLprim value lean_spawn_process(value v_cmd, value v_argv, value v_env,
       char *bytes = (char *)&error;
       size_t got = 0;
       ssize_t n = 0;
-      /* No signal handler is run on the way in, so nothing is raised. */
+      /* No signal handler is run on entering the blocking section, so
+         nothing is raised. */
       caml_enter_blocking_section_no_pending();
-      /* The end of the pipe, with nothing in it, is a successful [exec]. */
+      /* Reaching the end of the pipe with nothing read means that [exec]
+         succeeded. */
       while (got < sizeof(error)) {
         n = read(report[0], bytes + got, sizeof(error) - got);
         if (n < 0 && errno == EINTR) continue;
@@ -196,11 +198,12 @@ CAMLprim value lean_spawn_process(value v_cmd, value v_argv, value v_env,
         got += (size_t)n;
       }
       if (n < 0) {
-        /* Whether the command runs is not known: the child is stopped. */
+        /* Whether the command is running is unknown, so the child is
+           killed. */
         error = errno;
         kill(pid, SIGKILL);
       } else if (got > 0 && got < sizeof(error)) {
-        /* The child exits without having said why. */
+        /* The child exited without reporting why. */
         error = EIO;
       } else if (got == 0) {
         error = 0;
@@ -228,9 +231,9 @@ CAMLprim value lean_spawn_process_bytecode(value *argv, int argn)
 
 /* The other system calls. */
 
-/* [flock], as Lean uses it: the lock belongs to the open file, not to the
-   process as that of [Unix.lockf] does. [v_operation] is 0 to unlock, 1 for
-   a shared lock and 2 for an exclusive one; with [v_wait] the call waits for
+/* [flock], as Lean uses it. The lock belongs to the open file, not to the
+   process as with [Unix.lockf]. [v_operation] is 0 to unlock, 1 for a shared
+   lock and 2 for an exclusive one. If [v_wait] is true, the call waits for
    the lock. Returns zero, or the negation of [errno]. */
 CAMLprim value lean_flock(value v_fd, value v_operation, value v_wait)
 {
@@ -249,9 +252,9 @@ CAMLprim value lean_flock(value v_fd, value v_operation, value v_wait)
   return Val_long(result);
 }
 
-/* Renames a file unless something has the new name, atomically, as Lean
-   does. Returns zero, or the negation of [errno]: [ENOSYS] where the system
-   has no such call. */
+/* Renames a file atomically unless the new name is already taken, as Lean
+   does. Returns zero, or the negation of [errno], which is [ENOSYS] where the
+   system has no such call. */
 CAMLprim value lean_rename_if_new(value v_source, value v_target)
 {
   char *source = caml_stat_strdup(String_val(v_source));
@@ -274,10 +277,10 @@ CAMLprim value lean_rename_if_new(value v_source, value v_target)
   return Val_long(result);
 }
 
-/* Whether there is something to read from [v_fd], or its end, waiting for at
-   most [v_timeout] milliseconds. Unlike [select], [poll] works for a
-   descriptor of any number. Returns 1 if so, 0 if not, or the negation of
-   [errno]. */
+/* Whether there is something to read from [v_fd], or the end of its input,
+   waiting for at most [v_timeout] milliseconds. Unlike [select], [poll] works
+   for a descriptor of any number. Returns 1 if there is, 0 if not, or the
+   negation of [errno]. */
 CAMLprim value lean_wait_readable(value v_fd, value v_timeout)
 {
   struct pollfd fd;
@@ -294,10 +297,10 @@ CAMLprim value lean_wait_readable(value v_fd, value v_timeout)
   return Val_long(result);
 }
 
-/* Whether the child [v_pid] has exited, waiting for it to if [v_block]. Its
-   exit status is left for [waitpid] to collect: until then, the child stays
-   a zombie, whose identifier is not given to another process. Returns 1 if
-   the child has exited, 0 if not, or the negation of [errno]. */
+/* Whether the child [v_pid] has exited, waiting for it to exit if [v_block].
+   Its exit status is left for [waitpid] to collect. Until then the child
+   remains a zombie, whose identifier is not given to another process.
+   Returns 1 if the child has exited, 0 if not, or the negation of [errno]. */
 CAMLprim value lean_child_exited(value v_pid, value v_block)
 {
   pid_t pid = Int_val(v_pid);
@@ -316,9 +319,9 @@ CAMLprim value lean_child_exited(value v_pid, value v_block)
 }
 
 /* Where the domains of the task pool sleep ([Lean_task]): 0 for the workers
-   with nothing to run, 1 for those that wait for a task. These are a mutex
-   and a condition variable each, as [Mutex] and [Condition] would be, with a
-   wait that can end after a while, which [Condition] does not have. */
+   with nothing to run, and 1 for the domains waiting for a task. Each is a
+   mutex and a condition variable, like [Mutex] and [Condition], but with a
+   wait that can time out, which [Condition] does not provide. */
 #define SLEEPS 2
 static pthread_mutex_t sleep_mutex[SLEEPS] =
   { PTHREAD_MUTEX_INITIALIZER, PTHREAD_MUTEX_INITIALIZER };
@@ -337,7 +340,7 @@ static void sleep_init(void)
 }
 
 /* The domain is in a blocking section while it waits for the mutex, so
-   that the others can collect meanwhile. */
+   that the other domains can collect in the meantime. */
 CAMLprim value lean_sleep_lock(value v_which)
 {
   int which = Int_val(v_which);
@@ -354,8 +357,8 @@ CAMLprim value lean_sleep_unlock(value v_which)
   return Val_unit;
 }
 
-/* Waits, with the mutex held, until woken, or for at most [v_nanos]
-   nanoseconds unless that is negative. */
+/* Waits, with the mutex held, until woken or until [v_nanos] nanoseconds
+   have passed. A negative [v_nanos] means no time limit. */
 CAMLprim value lean_sleep_wait(value v_which, value v_nanos)
 {
   int which = Int_val(v_which);
@@ -398,8 +401,8 @@ CAMLprim value lean_sleep_broadcast(value v_which)
   return Val_unit;
 }
 
-/* Nanoseconds of a clock that is never set, as C++'s [steady_clock] is, as
-   an unsigned 64-bit number. */
+/* The time in nanoseconds on a monotonic clock, like C++'s [steady_clock],
+   as an unsigned 64-bit number. */
 CAMLprim int64_t lean_monotonic_nanos(value v_unit)
 {
   struct timespec time;
@@ -419,8 +422,9 @@ CAMLprim value lean_monotonic_nanos_bytecode(value v_unit)
   return caml_copy_int64(lean_monotonic_nanos(v_unit));
 }
 
-/* Whether Lean's runtime prints backtraces here: it does where the C library
-   has [backtrace], and OxCaml code cannot tell which C library this is. */
+/* Whether Lean's runtime prints backtraces on this platform. It does where
+   the C library provides [backtrace]. OxCaml code cannot tell which C
+   library is in use. */
 CAMLprim value lean_supports_backtrace(value v_unit)
 {
   (void)v_unit;

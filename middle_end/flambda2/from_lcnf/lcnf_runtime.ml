@@ -35,8 +35,8 @@ let unit =
   Compilation_unit.create Compilation_unit.Prefix.empty
     (Compilation_unit.Name.of_string module_name)
 
-(* Not kept from one unit to the next: Flambda's tables of symbols may be
-   emptied in between. *)
+(* Created afresh at each call, since Flambda's symbol tables may be emptied
+   between units. *)
 let symbol () =
   Flambda2_import.Symbol.for_compilation_unit unit |> Symbol.create_wrapped
 
@@ -74,8 +74,8 @@ let c_math_functions =
   in
   String_set.of_list (double @ List.map (fun name -> name ^ "f") double)
 
-(** Whether the runtime may implement the C function of this name: the other
-    values of [Lean_runtime] are not for Lean code to call. *)
+(** Whether the runtime may implement the C function of this name. The other
+    values of [Lean_runtime] are not to be called by Lean code. *)
 let is_runtime_name name =
   String.starts_with ~prefix:"lean_" name
   || String_set.mem name c_math_functions

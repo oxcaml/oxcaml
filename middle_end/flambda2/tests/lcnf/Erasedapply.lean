@@ -27,7 +27,8 @@
 -/
 
 /-! Applications of erased values. A type or a proof has no representation,
-and polymorphic code may still apply one: the result is erased too. -/
+but polymorphic code may still apply one, and the result is then erased
+too. -/
 
 universe u v w
 
@@ -49,8 +50,8 @@ def applyTwo {α : Type u} {β : Type v} {γ : Type w} (f : α → β → γ)
 @[noinline]
 def same {δ : Type u} (x : δ) : δ := x
 
-/-- [applyTwo] gives two arguments to a function that takes one, and applies
-what it returns, which is erased, to the other. -/
+/-- [applyTwo] passes two arguments to a function that takes one. It applies
+the result, which is erased, to the second argument. -/
 @[noinline]
 def viaSame {β : Type} {γ : Type 1} (x : β → γ) (b : β) : Nat :=
   applyTwo same x b (fun _ => 7)
@@ -74,7 +75,7 @@ def applyLater {β : Type} {γ : Type 1} (g : β → γ) (b : β)
     (k : γ → Nat) : Nat :=
   k (g b)
 
-/-- Erased values stored in a structure and applied when taken out. -/
+/-- Erased values stored in a list and applied when taken out. -/
 @[noinline]
 def applyAll {α : Type} {β : Type 1} (fs : List (α → β)) (a : α) : Nat :=
   (fs.map (· a)).length

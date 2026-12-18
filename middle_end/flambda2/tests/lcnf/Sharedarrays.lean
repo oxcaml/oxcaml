@@ -27,7 +27,7 @@
 -/
 
 /-! Arrays that are used again after they have been updated, which Lean must
-copy: every version has to keep its own contents. -/
+therefore copy. Every version must keep its own contents. -/
 
 def base : Array Nat := Array.range 8
 

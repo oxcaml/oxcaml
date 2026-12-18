@@ -27,10 +27,10 @@
 -/
 
 /-! A reference is modified by a function that sleeps, while a promise whose
-callback modifies the same reference has been dropped: the callback is not
-run there, in the middle of the modification, which would wait for the
-reference forever. When it runs depends on when the promise is found
-dropped, which the program does not print. -/
+callback modifies the same reference has been dropped. The callback must not
+run in the middle of the modification, because it would then wait for the
+reference indefinitely. The time at which the callback runs depends on when
+the promise is found to be dropped, and is not visible in the output. -/
 
 @[noinline] def schedule (r : IO.Ref Nat) : BaseIO Unit := do
   let p ← IO.Promise.new (α := Unit)

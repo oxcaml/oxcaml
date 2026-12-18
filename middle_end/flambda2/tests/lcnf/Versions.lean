@@ -26,8 +26,8 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! The version of Lean and the target that the runtime reports: those of
-the Lean toolchain that compiles this test. -/
+/-! The version of Lean and the target reported by the runtime. These must be
+those of the Lean toolchain that compiles this test. -/
 
 def results : List String :=
   [Lean.versionString, Lean.githash, toString Lean.version.major,

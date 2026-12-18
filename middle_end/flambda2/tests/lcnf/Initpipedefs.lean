@@ -26,8 +26,8 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Starts a child, waits for it to exit and writes to its standard input,
-which is an error rather than the end of the program (see Initpipe.lean). -/
+/-! Starts a child, waits for it to exit and writes to its standard input. The
+write returns an error instead of ending the program (see Initpipe.lean). -/
 
 def send : IO Unit := do
   let c ← IO.Process.spawn { cmd := "true", stdin := .piped }

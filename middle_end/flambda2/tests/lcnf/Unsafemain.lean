@@ -26,7 +26,8 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! A program whose [main] is marked [unsafe], which Lean runs as any other. -/
+/-! A program whose [main] is marked [unsafe], which Lean runs like any
+other. -/
 
 unsafe def main (args : List String) : IO UInt32 := do
   IO.println s!"unsafe main, {args.length} arguments"

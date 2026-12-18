@@ -45,8 +45,9 @@ type call =
     args_arity : [`Complex] Flambda_arity.t;
     result : L.ty;
     narrow_result : bool
-        (** Whether only the low bits of the result that its type has are
-            meaningful, as for a C function returning a small integer. *)
+        (** Whether only the low bits of the result, as many as its type has,
+            are meaningful. This is the case for a C function returning a small
+            integer. *)
   }
 
 type application =
@@ -84,8 +85,8 @@ let closure_call' ~callee args =
 
 let closure_call ~callee args = Call (closure_call' ~callee args)
 
-(** A call to a function of another unit. Simplify makes it a direct call when
-    that unit's .cmx file is available. *)
+(** A call to a function of another unit. Simplify turns it into a direct call
+    when that unit's .cmx file is available. *)
 let imported_call closure_symbol (decl : L.decl) args =
   Call
     { callee = Closure (Simple.symbol closure_symbol);
@@ -108,7 +109,8 @@ let direct_call' ~callee code_id (decl : L.decl) args =
 let direct_call ~callee code_id decl args =
   Call (direct_call' ~callee code_id decl args)
 
-(** How C functions are called: through [caml_c_call], with any effects. *)
+(** The call kind for C functions: through [caml_c_call], with arbitrary
+    effects. *)
 let c_call_kind =
   Call_kind.c_call ~needs_caml_c_call:true ~is_c_builtin:false
     ~effects:Arbitrary_effects ~coeffects:Has_coeffects ~fat_ptr_arg_starts:[]
@@ -126,8 +128,8 @@ let c_call symbol (decl : L.decl) args =
     }
 
 (** A call to a function of the Lean runtime that is implemented in OxCaml.
-    Unboxed scalars are passed as such. A function with no parameter that is
-    really passed takes a unit value. *)
+    Unboxed scalars are passed unboxed. A function none of whose parameters are
+    passed takes a unit value instead. *)
 let runtime_call t field (decl : L.decl) args =
   let args, args_arity =
     match Ty.extern_params_and_args decl.params args with
@@ -341,13 +343,13 @@ let bind_literal t env name (lit : L.lit) ~body =
       "Lcnf_calls: Lcnf_build.literal gives a constant for every literal of \
        this type"
 
-(** Binds the value, boxed, of a closed term that is computed when first used:
-    what its place in the unit's array holds, unless that is still the block
-    that stands for a term not computed, in which case [force] computes it.
-    Several domains may find the place empty and compute the value, but only the
-    first to finish stores its own, and [force] returns that one to all of them.
-    The place is written once, atomically, so reading it gives either the block
-    or the value. *)
+(** Binds the boxed value of a closed term that is computed when first used. The
+    value is read from the term's element of the unit's array. If that element
+    is still the block that marks an uncomputed term, [force] computes the
+    value. Several domains may find the element unset and compute the value.
+    Only the first to finish stores its result, and [force] returns that stored
+    value to all of them. The element is written once, atomically, so a read
+    returns either the marker block or the value. *)
 let bind_forced t env name ~index (force : call) ~(body : Simple.t -> RE.t) =
   let unit = G.compilation_unit t in
   let forced = Continuation.create ~name:"forced" () in
@@ -386,11 +388,11 @@ let bind_forced t env name ~index (force : call) ~(body : Simple.t -> RE.t) =
          ~handler:(create_apply t env force ~continuation:forced)
          ~body:lookup)
 
-(* [Invalid] would not do here: it says that the code is never reached, and
-   Simplify removes the branches leading to it. The function of the runtime
-   called instead does not return, but is called as one that does, so that
-   nothing is deduced from the call; in particular the definitions that follow
-   it at toplevel stay. *)
+(* [Invalid] cannot be used here, since it states that the code is never
+   reached, and Simplify removes the branches leading to it. A function of the
+   runtime is called instead. That function does not return, but it is called as
+   one that does, so that nothing is deduced from the call. In particular, the
+   definitions that follow the call at toplevel are kept. *)
 let fail_then t env message ~(after : RE.t) =
   bind_call t env "failed"
     (runtime_helper_call "oxcaml_missing_extern"

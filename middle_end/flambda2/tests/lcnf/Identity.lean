@@ -29,9 +29,9 @@ import Std.Data.HashSet
 
 /-! The address of an object identifies it for as long as it lives. -/
 
-/-! Every step is an action, so that Lean's compiler cannot make two of them
-one: each allocation and each reading of addresses happens once, where it
-is written. -/
+/-! Every step is an action, so that Lean's compiler cannot merge two of them.
+Each allocation and each read of the addresses happens exactly once, at the
+point where it is written. -/
 
 unsafe def addrsImpl (xs : Array (Nat × String)) : BaseIO (Array USize) :=
   pure (xs.map ptrAddrUnsafe)
@@ -42,7 +42,7 @@ opaque addrs (xs : Array (Nat × String)) : BaseIO (Array USize)
 @[noinline] def fresh (n : Nat) : BaseIO (Array (Nat × String)) :=
   pure ((Array.range n).map fun i => (i, toString i))
 
-/-- Allocates enough for the objects made before it to be moved. -/
+/-- Allocates enough to cause objects allocated earlier to be moved. -/
 @[noinline] def churn (n : Nat) : BaseIO Nat := pure <| Id.run do
   let mut kept : List String := []
   let mut total := 0

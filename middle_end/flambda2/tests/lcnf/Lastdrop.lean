@@ -26,9 +26,9 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! A task that only stops once a promise has been dropped, which happens
-when main returns: the end of the program, which waits for the task, has to
-find the promise dropped meanwhile. -/
+/-! A task stops only once a promise has been dropped, which happens when
+`main` returns. The end of the program, which waits for the task, must
+therefore detect that the promise has been dropped. -/
 
 @[noinline] def watch (stop : IO.Ref Bool) (ready : IO.Promise Unit) :
     BaseIO Unit := do

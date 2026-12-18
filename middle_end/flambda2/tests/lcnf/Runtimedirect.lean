@@ -26,19 +26,18 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Functions of the runtime that Lean's library calls on behalf of other
-tests, or that no other test reaches, called directly here: updates of
-scalar arrays at checked and unchecked indices, exact division, the
-operations on strings that Lean keeps for its own bootstrapping, borrowed
-array accesses, and comparisons of bytes. Each is given inputs at the edges
-of what it accepts. -/
+/-! Direct calls to functions of the runtime that other tests reach only
+through Lean's library, or not at all. These are updates of scalar arrays at
+checked and unchecked indices, exact division, the string operations that
+Lean keeps for its own bootstrapping, borrowed array accesses and comparisons
+of bytes. Each function is given inputs at the limits of what it accepts. -/
 
 def bytes (b : ByteArray) : String := toString b.toList
 
 def floats (a : FloatArray) : String := toString a.data.toList
 
-/-- An update at an index that is proved in range here, which Lean's runtime
-then does not check (OxCaml's runtime does). -/
+/-- An update at an index that is proved here to be in range, so that Lean's
+runtime does not check it (OxCaml's runtime does). -/
 def uset (b : ByteArray) (i : USize) (v : UInt8) : ByteArray :=
   if h : i.toNat < b.size then b.uset i v h else b
 
@@ -180,7 +179,7 @@ def reprs : List String :=
    toString (hash (2 ^ 64 : Nat) == hash (2 ^ 64 + 1 : Nat)),
    toString (hash (0 : Nat)), toString (hash (12345678901234 : Nat))]
 
-/-- Marks are advice about sharing: the values are the same. -/
+/-- Marks are hints about sharing and do not change the values. -/
 def marks : List String :=
   let s := "linear".markLinear
   let b := (ByteArray.mk #[1, 2]).markLinear

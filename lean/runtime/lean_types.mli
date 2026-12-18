@@ -31,59 +31,60 @@
 
 (** Natural numbers. *)
 module Nat : sig
-  (** A Lean [Nat]: an immediate if it fits an OxCaml [int], and otherwise a
-      block that only [Lean_nat] reads. *)
+  (** A Lean [Nat]. A number that fits in an OxCaml [int] is an immediate. Any
+      other number is a block whose layout is private to [Lean_nat]. *)
   type t
 
   (** Raises [Invalid_argument] on a negative number. *)
   val of_int : int -> t
 
-  (** [None] if the number does not fit. *)
+  (** Returns [None] if the number does not fit in an [int]. *)
   val to_int_opt : t -> int option
 
-  (** Raises [Failure] if the number does not fit. *)
+  (** Raises [Failure] if the number does not fit in an [int]. *)
   val to_int : t -> int
 
-  (** In decimal. *)
+  (** Returns the decimal representation of the number. *)
   val to_string : t -> string
 
-  (** [None] unless the string is a non-empty sequence of decimal digits. *)
+  (** Parses a non-empty sequence of decimal digits. Returns [None] for any
+      other string. *)
   val of_string : string -> t option
 end
 
 (** Integers. *)
 module Int : sig
-  (** A Lean [Int]: an immediate if it fits an OxCaml [int], and otherwise a
-      block that only [Lean_nat] reads. *)
+  (** A Lean [Int]. A number that fits in an OxCaml [int] is an immediate. Any
+      other number is a block whose layout is private to [Lean_nat]. *)
   type t
 
-  (** The integer of the same value. *)
+  (** Returns the Lean integer with the same value. *)
   val of_int : int -> t
 
-  (** [None] if the number does not fit. *)
+  (** Returns [None] if the number does not fit in an [int]. *)
   val to_int_opt : t -> int option
 
-  (** Raises [Failure] if the number does not fit. *)
+  (** Raises [Failure] if the number does not fit in an [int]. *)
   val to_int : t -> int
 
-  (** In decimal. *)
+  (** Returns the decimal representation of the number. *)
   val to_string : t -> string
 
-  (** [None] unless the string is a non-empty sequence of decimal digits,
-      possibly after a minus sign. *)
+  (** Parses a non-empty sequence of decimal digits, optionally preceded by a
+      minus sign. Returns [None] for any other string. *)
   val of_string : string -> t option
 end
 
 (** Unicode scalar values. *)
 module Char : sig
-  (** A Lean [Char], whose value is that of the [Uchar.t]. *)
+  (** A Lean [Char], represented as the [Uchar.t] with the same value. *)
   type t = Uchar.t
 end
 
 (** Immutable arrays. *)
 module Array : sig
-  (** A Lean [Array] of elements of type ['a] (see [Lean_array]). It is never a
-      flat float array: a float element is boxed. *)
+  (** A Lean [Array] with elements of type ['a] (see [Lean_array]). The array is
+      never a flat float array. Float elements are boxed. *)
   type 'a t
 
   (** The number of elements. *)
@@ -92,10 +93,10 @@ module Array : sig
   (** Raises [Invalid_argument] if the index is out of bounds. *)
   val get : 'a t -> int -> 'a
 
-  (** The array of the elements of the list, in order. *)
+  (** Returns an array of the elements of the list, in the same order. *)
   val of_list : 'a list -> 'a t
 
-  (** The list of the elements of the array, in order. *)
+  (** Returns a list of the elements of the array, in the same order. *)
   val to_list : 'a t -> 'a list
 end
 
@@ -109,10 +110,10 @@ module Byte_array : sig
   (** Raises [Invalid_argument] if the index is out of bounds. *)
   val get : t -> int -> char
 
-  (** A copy of the bytes of the array. *)
+  (** Returns a copy of the bytes in the array. *)
   val to_bytes : t -> bytes
 
-  (** An array holding a copy of the bytes. *)
+  (** Returns an array containing a copy of the bytes. *)
   val of_bytes : bytes -> t
 end
 
@@ -126,10 +127,10 @@ module Float_array : sig
   (** Raises [Invalid_argument] if the index is out of bounds. *)
   val get : t -> int -> float
 
-  (** A copy of the elements of the array. *)
+  (** Returns a copy of the elements of the array. *)
   val to_floatarray : t -> floatarray
 
-  (** An array holding a copy of the elements. *)
+  (** Returns an array containing a copy of the elements. *)
   val of_floatarray : floatarray -> t
 end
 
@@ -143,54 +144,62 @@ module Task : sig
   type 'a t
 end
 
-(** What a program does once, before it runs Lean code. *)
+(** Starting, running and terminating a program that calls Lean code, and
+    reading its command-line arguments. *)
 module Program : sig
-  (** To be called when the modules of the program have been initialised, by the
-      entry point of a Lean program. From then on Lean code sees that
-      initialisation is over (which Lean's [IO.initializing] reports), and the
-      task manager starts: tasks can run in parallel on other domains rather
-      than where they are created, unless the OxCaml runtime cannot make
-      domains.
+  (** Called by the entry point of a Lean program once the modules of the
+      program have been initialised. After this call, Lean code sees that
+      initialisation has finished (as reported by Lean's [IO.initializing]) and
+      the task manager is started. Tasks can then run in parallel on other
+      domains, instead of on the domain that created them, unless the OxCaml
+      runtime cannot create domains.
 
-      It also sets up the process as Lean does: [SIGPIPE] is ignored, so that
-      writing to a closed pipe is an error rather than the end of the program;
-      an uncaught [Stack_overflow] aborts and an uncaught [Out_of_memory] is an
-      internal panic. And it sets the size of the minor heap to 8M words, unless
-      the program has chosen a size: with [s=] in [OCAMLRUNPARAM] or
-      [CAMLRUNPARAM], with [-ocamlrunparam] at link time, or with [Gc.set]. A
-      size chosen at link time or with [Gc.set] that is the OxCaml runtime's
-      default, 1M words, cannot be told from no choice, and is replaced. *)
+      This function also sets up the process in the same way as Lean:
+      - [SIGPIPE] is ignored, so that writing to a closed pipe is an error
+        instead of terminating the program.
+      - An uncaught [Stack_overflow] aborts the program.
+      - An uncaught [Out_of_memory] causes an internal panic.
+
+      Finally, it sets the size of the minor heap to 8M words, unless the
+      program has already chosen a size. A size can be chosen with [s=] in
+      [OCAMLRUNPARAM] or [CAMLRUNPARAM], with [-ocamlrunparam] at link time or
+      with [Gc.set]. If the size chosen at link time or with [Gc.set] is 1M
+      words, which is the default of the OxCaml runtime, it cannot be
+      distinguished from the default and is replaced. *)
   val start : unit -> unit
 
-  (** [start] for an OxCaml program that calls Lean code and keeps its own
-      settings of the process: Lean code sees that initialisation is over and
-      the task manager starts, but the signals, the handler of uncaught
-      exceptions and the minor heap are left as they are. The domains that run
-      tasks have the minor heap of the domain that calls this, or the one that
-      the program started with if that is larger.
+  (** A variant of [start] for an OxCaml program that calls Lean code and keeps
+      its own process settings. As with [start], Lean code sees that
+      initialisation has finished and the task manager is started. The handling
+      of signals, the handler for uncaught exceptions and the minor heap are
+      left unchanged. Domains that run tasks use the minor heap size of the
+      domain that calls [start_in_host], or the size that the program started
+      with if that is larger.
 
-      Until this is called, Lean code that starts a process sets [SIGPIPE] to be
-      ignored, as Lean does when a program starts: the initialisers of Lean
-      modules run before the entry point of a Lean program calls [start]. A host
-      whose Lean modules start processes as they are initialised finds [SIGPIPE]
-      ignored, and can set it again after calling this. *)
+      Until [start_in_host] is called, Lean code that starts a process sets
+      [SIGPIPE] to be ignored, as Lean does when a program starts. This covers
+      the initialisers of Lean modules, which run before the entry point of a
+      Lean program calls [start]. A host whose Lean modules start processes
+      during their initialisation therefore finds [SIGPIPE] ignored. It can
+      restore its own setting after calling [start_in_host]. *)
   val start_in_host : unit -> unit
 
-  (** [run main] runs [main], what the entry point of a Lean program does after
-      [start]. As in Lean, a stack overflow on the main domain aborts and
-      [Out_of_memory] is an internal panic, and the program does not wait for
-      the tasks if [main] raises any other exception: it ends as OxCaml ends a
-      program for an uncaught exception, but without letting the tasks finish.
-  *)
+  (** [run main] runs [main], as the entry point of a Lean program does after
+      [start]. As in Lean, a stack overflow on the main domain aborts the
+      program and [Out_of_memory] causes an internal panic. If [main] raises any
+      other exception, the program terminates as an OxCaml program does on an
+      uncaught exception, except that, as in Lean, it does not wait for the
+      tasks to finish. *)
   val run : (unit -> unit) -> unit
 
-  (** Ends the program as Lean does when [main] returns an error, whose text is
-      [message]: prints [uncaught exception: message] on standard error, if it
-      can, and exits with status 1. *)
+  (** Terminates the program as Lean does when [main] returns an error with text
+      [message]. Prints [uncaught exception: message] on standard error, if
+      possible, and exits with status 1. *)
   val uncaught_error : string -> 'a
 
-  (** The arguments of the program, without its name, as Lean's [main] takes
-      them: valid UTF-8, each invalid sequence of bytes having become U+FFFD, as
-      Lean's [lean_mk_string] makes them. *)
+  (** Returns the arguments of the program, excluding the program name, in the
+      form in which Lean's [main] receives them. Each invalid sequence of bytes
+      is replaced by U+FFFD, as in Lean's [lean_mk_string], so the arguments are
+      valid UTF-8. *)
   val arguments : unit -> string list
 end

@@ -28,7 +28,7 @@
 
 import Taskglobals
 
-/-! References and thunks that several tasks use. -/
+/-! References and thunks used by several tasks. -/
 
 def expensive (n : Nat) : Nat := (List.range n).foldl (· + ·) 0
 
@@ -38,8 +38,8 @@ unsafe def awaitImpl (started : IO.Promise Unit) (gate : Task (Option Nat)) :
     started.resolve ()
     return (← IO.wait gate).getD 0
 
-/-- The value of `gate`, once `started` has been resolved: what a task
-computes while it holds a thunk or a reference. -/
+/-- Resolves `started`, then waits for `gate` and returns its value. Tasks
+compute this while holding a thunk or a reference. -/
 @[implemented_by awaitImpl]
 opaque await (started : IO.Promise Unit) (gate : Task (Option Nat)) : Nat
 
@@ -74,7 +74,7 @@ def main : IO Unit := do
   let ids ← tasks.mapM fun t => IO.ofExcept t.get
   IO.println s!"counter {← counter.get} {← globalCounter.get} \
     {ids.foldl (· + ·) 0}"
-  -- The same with a value that is an array: every push must be there.
+  -- The same with an array value: no push may be lost.
   let log ← IO.mkRef (#[] : Array Nat)
   let tasks ← (List.range 16).mapM fun i => IO.asTask do
     for j in [0:200] do
@@ -120,10 +120,11 @@ def main : IO Unit := do
   let mut swapped := #[]
   for t in tasks do
     swapped := swapped ++ (← IO.ofExcept t.get)
-  -- Every value written is read back exactly once, the last one by us.
+  -- Every value written is read back exactly once, the last one by the main
+  -- thread.
   let read := (swapped.push (← slot.get)).qsort (· < ·)
   IO.println s!"swap {read == Array.range 1601}"
-  -- A reference made by a task and returned.
+  -- A reference created by a task and returned.
   let made ← IO.asTask do
     let r ← IO.mkRef #[1, 2, 3]
     r.modify (·.push 4)
@@ -136,17 +137,17 @@ def main : IO Unit := do
   let thunk := Thunk.mk fun _ => counted forces 100000
   let tasks := (List.range 32).map fun i => Task.spawn fun _ => thunk.get + i
   IO.println s!"thunk {(tasks.map Task.get).foldl (· + ·) 0} {thunk.get}"
-  -- Read once the line above, and so every task, has been computed.
+  -- Read after the line above, and hence every task, has been computed.
   IO.println s!"computed {← forces.get} times"
   let arrayThunk := Thunk.mk fun _ => Array.range 50
   let tasks := (List.range 32).map fun i => Task.spawn fun _ =>
     (arrayThunk.get.push i).foldl (· + ·) 0
   IO.println s!"thunk {(tasks.map Task.get).foldl (· + ·) 0} \
     {arrayThunk.get.size}"
-  -- A task of low priority that holds a thunk or a reference while it waits
-  -- for a promise goes on once the promise is resolved, while more tasks of
-  -- a higher priority than there are workers wait for the thunk or the
-  -- reference.
+  -- A low-priority task that holds a thunk or a reference while waiting for
+  -- a promise continues once the promise is resolved. At the same time, more
+  -- higher-priority tasks than there are workers are waiting for the thunk
+  -- or the reference.
   let gate : IO.Promise Nat ← IO.Promise.new
   let started : IO.Promise Unit ← IO.Promise.new
   let held := Thunk.mk fun _ => await started gate.result?
@@ -171,8 +172,8 @@ def main : IO Unit := do
   for t in waiters do
     seen := seen + (← IO.ofExcept t.get)
   IO.println s!"held reference {← cell.get} {seen}"
-  -- A reference taken before any other task can reach it, then given to a
-  -- task that reads it: the task waits for the value that is put back.
+  -- A reference is taken before any other task can reach it, then passed to
+  -- a task that reads it. The task waits for the value to be put back.
   let cell ← IO.mkRef 1
   let old ← take cell
   let started : IO.Promise Unit ← IO.Promise.new

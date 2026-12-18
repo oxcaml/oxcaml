@@ -26,22 +26,26 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Construction of the compilation unit around the code of its declarations:
-    the definitions in dependency order, the constants and initialisers, the
-    module block and the string literals. *)
+(** Construction of the compilation unit around the code of its declarations.
+    This covers the definitions in dependency order, the constants and
+    initialisers, the module block and the string literals. *)
 
 module RE = Flambda2_simplify.Rebuilt_expr
 
 (** The translated unit. *)
 type t
 
-(** [function_code] gives the code of a function: if it is defined recursively,
-    [recursive_group] names the functions being defined with it; with [finish],
-    the body computes a value of the given type, which that function turns into
-    code returning the function's result. [code] translates the code that
-    computes a constant. [erased_code] gives the code of {!Lcnf_globals.erased}.
-    This is called once, after which the functions below say what the
-    translation came across. *)
+(** [function_code] returns the code of a function. If the function is defined
+    recursively, [recursive_group] lists the functions of its recursive group.
+    If [finish] is [Some (ty, f)], the translated body computes a value of type
+    [ty], and [f] turns that value into code that returns the result of the
+    function.
+
+    [code] translates the code that computes a constant. [erased_code] returns
+    the code of {!Lcnf_globals.erased}.
+
+    This function is called once. The functions below must be called after it,
+    since they return information recorded during the translation. *)
 val create :
   Lcnf_globals.t ->
   Lcnf_env.t ->
@@ -59,26 +63,28 @@ val create :
   erased_code:(unit -> Code.t) ->
   t
 
-(** Without [-lean-stub-missing-externs], fails with {!Lcnf.Error} if there was
-    code that cannot be translated or a declaration that Lean gave no code for;
-    with it, such code fails if it is reached, and this only says so on the
-    standard error. *)
+(** Raises {!Lcnf.Error} if some code could not be translated, or if Lean
+    provided no code for a declaration. With [-lean-stub-missing-externs], this
+    function instead prints a warning on the standard error for each such
+    problem. The program then fails at run time if it reaches the code
+    concerned. *)
 val report_problems : Lcnf_globals.t -> Lcnf.t -> unit
 
 (** The other units that this one refers to. *)
 val required_globals : Lcnf_globals.t -> Compilation_unit.t list
 
-(** No code allocates closures, so no code has any slots of its own. *)
+(** No code allocates closures, so each code ID maps to empty slot offsets. *)
 val code_slot_offsets : Lcnf_globals.t -> Slot_offsets.t Code_id.Map.t
 
 (** The code of the unit, which ends by returning the module block. *)
 val body : t -> RE.t
 
-(** The size of the module block: one field for each root declaration, in the
-    order of the file, followed by one for each of {!exported_symbols}. *)
+(** The size of the module block. The block has one field for each root
+    declaration, in the order of the file, followed by one for each of the
+    {!exported_symbols}. *)
 val module_block_size : t -> int
 
-(** The symbols that units compiled from other Lean modules may refer to: those
-    of the functions and constants that this unit defines, other than closed
-    terms. *)
+(** The symbols that units compiled from other Lean modules may refer to. These
+    are the symbols of the functions and constants defined by this unit,
+    excluding closed terms. *)
 val exported_symbols : t -> Symbol.t list

@@ -26,23 +26,23 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Numbers that identify objects, which the collector may move. *)
+(** Numbers that identify objects, even though the collector may move them. *)
 
-(** A number that identifies the block for as long as it lives, the same in
-    every domain. *)
+(** A number that identifies the block for as long as the block is alive. The
+    number is the same in every domain. *)
 val id : Obj.t -> int
 
 module For_testing : sig
-  (** Runs the function with requests that never bring the index of addresses up
-      to date: one that finds it out of date looks through the entries, as when
-      other domains make the collector compact faster than the index can follow.
-      This changes a setting of the whole process: use it only while no other
-      domain makes requests. *)
+  (** Runs the function in a mode in which requests never bring the index of
+      addresses up to date. A request that finds the index out of date searches
+      the entries one by one instead, as happens when other domains cause
+      compactions faster than the index can keep up. This changes a process-wide
+      setting, so it must only be used while no other domain makes requests. *)
   val without_index : (unit -> 'a) -> 'a
 end
 
-(** A table from blocks to values, for one traversal by one domain. It holds on
-    to its keys. *)
+(** A table from blocks to values, for a single traversal by a single domain.
+    The table keeps its keys alive. *)
 module Map : sig
   (** A table whose values are of type ['a]. *)
   type 'a t
@@ -50,8 +50,8 @@ module Map : sig
   (** A new, empty table. *)
   val create : unit -> 'a t
 
-  (** The value of the key, which is compared with the keys of the table by
-      physical equality, or [None] if it is not in the table. *)
+  (** The value bound to the key, or [None] if the key is not in the table. Keys
+      are compared by physical equality. *)
   val find : 'a t -> Obj.t -> 'a option
 
   (** Adds a key that is not in the table. *)

@@ -27,17 +27,18 @@
  ******************************************************************************)
 
 
-(* Natural numbers and integers for the Lean runtime, which [Lean_runtime]
-   includes: see [lean_runtime.mli] for the conventions.
+(* Natural numbers and integers for the Lean runtime. This module is included in
+   [Lean_runtime]. See [lean_runtime.mli] for the conventions.
 
-   A [Nat] or an [Int] that fits an OxCaml [int] is that immediate. Any other
-   is a [big]: a block holding a sign and a magnitude, which is an array of
-   31-bit limbs, least significant first, whose last limb is not zero. A big
-   [Nat] has [neg = false] and is also the big [Int] of the same value. Limb
-   arrays are never mutated once a [big] holds them.
+   A [Nat] or an [Int] that fits in an OxCaml [int] is represented as that
+   immediate. Any other number is a [big], which is a block containing a sign
+   and a magnitude. The magnitude is an array of 31-bit limbs, least significant
+   first, whose last limb is not zero. A big [Nat] has [neg = false] and is also
+   the big [Int] with the same value. A limb array is never mutated once it is
+   stored in a [big].
 
-   Lean values are typed [Obj.t] here, never [int]: OxCaml does not scan
-   values of type [int], so a big number must never be typed [int]. *)
+   Lean values have type [Obj.t] here, never [int]. OxCaml does not scan values
+   of type [int], so a big number must never be given type [int]. *)
 
 external untag : int -> int# = "%untag_int"
 
@@ -62,17 +63,18 @@ type big =
 
 let[@inline] is_small (x : Obj.t) = Obj.is_int x
 
-(* These are the identity and not [Obj.obj] and [Obj.repr], which the
-   optimiser will not see through: with them the results of small arithmetic,
-   and [zero] and [one], would not be known to be immediate. [small] is only to
-   be applied to what [is_small] holds of. *)
+(* These use [%identity] instead of [Obj.obj] and [Obj.repr], which the
+   optimiser does not see through. With [Obj.obj] and [Obj.repr], the results of
+   small arithmetic, as well as [zero] and [one], would not be known to be
+   immediates. [small] must only be applied to a value for which [is_small]
+   holds. *)
 external small : Obj.t -> int = "%identity"
 
 external of_small : int -> Obj.t = "%identity"
 
-(* Division that does not check for a zero divisor: only to be applied where
-   the divisor has just been compared with zero, which the optimiser does not
-   remember when it meets the check of [/] and [mod]. *)
+(* Division without a check for a zero divisor. These must only be used where
+   the divisor has just been compared with zero. The optimiser does not retain
+   the result of that comparison when it reaches the checks in [/] and [mod]. *)
 external unsafe_div : int -> int -> int = "%int_unsafe_div"
 
 external unsafe_rem : int -> int -> int = "%int_unsafe_mod"
@@ -122,7 +124,7 @@ let small_of_mag m = limb m 0 lor (limb m 1 lsl bits)
 (* The low 63 bits of a magnitude, as an OxCaml [int]. *)
 let low63 m = small_of_mag m lor (limb m 2 lsl (2 * bits))
 
-(* The [bits] bits of [m] from bit [off]. *)
+(* The [bits] bits of [m] starting at bit [off]. *)
 let bits_at m off =
   let i = off / bits and s = off mod bits in
   ((limb m i lsr s) lor (limb m (i + 1) lsl (bits - s))) land mask
@@ -369,7 +371,8 @@ let mag_to_decimal m =
 
 let is_digit c = c >= '0' && c <= '9'
 
-(* The digits of [s] from [start] to [stop], skipping underscores. *)
+(* The value of the digits of [s] from [start] to [stop], skipping
+   underscores. *)
 let mag_of_digits s start stop =
   let rec go m i =
     if i >= stop
@@ -824,8 +827,8 @@ let lean_cstr_to_int (s : string) : lean_int =
     Lean_exit.internal_panic
       "lean_cstr_to_nat/lean_cstr_to_int: not a decimal numeral"
 
-(* Fixed-width integers. Signed ones are passed as their two's complement
-   bits, like unsigned ones. *)
+(* Fixed-width integers. Signed integers are passed as their two's complement
+   bits, in the same way as unsigned ones. *)
 
 let[@inline never] low_bits_big (a : lean_int) =
   let b = to_big a in

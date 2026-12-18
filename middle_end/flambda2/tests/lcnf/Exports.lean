@@ -26,14 +26,14 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Functions declared with `@[extern "name"]` where `name` is not a function
-of the runtime but what a Lean function is exported as with
-`@[export name]`: the Lean function is called.
+/-! Functions declared with `@[extern "name"]`, where `name` is not a function
+of the runtime but the name under which a Lean function is exported with
+`@[export name]`. A call to such a function calls the Lean function.
 
 `lean --run` cannot call a function declared with `@[extern]` in the program
-it runs, so there the exported functions are called directly, and the output
-is the same if the functions declared with `@[extern]` do what the exported
-ones do. -/
+that it runs. Under `lean --run` the exported functions are therefore called
+directly, and the output is the same provided that the functions declared
+with `@[extern]` behave like the exported ones. -/
 
 open Lean
 

@@ -26,9 +26,9 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Handles and streams used the way they do not go, handles that read and
-write, temporary files, names that are not valid UTF-8, and what the runtime
-reports through the standard streams of a task. -/
+/-! Handles and streams used in the wrong direction, handles that both read
+and write, temporary files, file names that are not valid UTF-8, and output
+that the runtime reports through the standard streams of a task. -/
 
 open System (FilePath)
 
@@ -37,14 +37,15 @@ def outcome (x : IO String) : IO String := do
 
 def main : IO Unit := do
   let dir : FilePath := "handles_test_dir"
-  -- Not IO.FS.removeDirAll, which cannot name a file whose name is not
-  -- valid UTF-8.
+  -- IO.FS.removeDirAll is not used, because it cannot refer to a file whose
+  -- name is not valid UTF-8.
   let remove := do
     discard <| IO.Process.output { cmd := "rm", args := #["-rf", dir.toString] }
   remove
   IO.FS.createDir dir
-  -- Reading nothing and writing nothing succeed whichever way a handle or
-  -- a standard stream goes; anything more is a bad file descriptor.
+  -- Reading and writing zero bytes succeed regardless of the direction of a
+  -- handle or standard stream. Anything more fails with a bad file
+  -- descriptor error.
   let file := dir / "a.txt"
   let out ← IO.FS.Handle.mk file .write
   let inp ← IO.FS.Handle.mk file .read
@@ -69,7 +70,7 @@ def main : IO Unit := do
   IO.println (← both.getLine)
   both.rewind
   IO.println (← both.getLine)
-  -- Also where it is a pipe: opening it waits for no other end.
+  -- The same for a pipe. Opening the pipe does not wait for the other end.
   let fifo := dir / "fifo"
   discard <| IO.Process.output { cmd := "mkfifo", args := #[fifo.toString] }
   let pipe ← IO.FS.Handle.mk fifo .readWrite
@@ -82,7 +83,7 @@ def main : IO Unit := do
   temp.rewind
   IO.println s!"{← temp.getLine}{← path.pathExists}"
   IO.FS.removeFile path
-  -- Names from the system are made valid UTF-8.
+  -- Names obtained from the system are converted to valid UTF-8.
   discard <| IO.Process.output
     { cmd := "sh", args := #["-c", "touch \"$(printf 'pa\\377th')\" && \
         ln -s \"$(printf 'pa\\377th')\" link", "sh"], cwd := some dir }
@@ -90,7 +91,7 @@ def main : IO Unit := do
   IO.println (names.map (·.toUTF8.data.toList))
   let real ← IO.FS.realPath (dir / "link")
   IO.println (real.fileName.map (·.toUTF8.data.toList))
-  -- The number of heartbeats is that of the thread, or domain, that asks.
+  -- The heartbeat count returned is that of the calling thread or domain.
   let done : IO.Promise Unit ← IO.Promise.new
   IO.setNumHeartbeats (2^62)
   let worker ← BaseIO.asTask (prio := .dedicated) do
@@ -99,12 +100,12 @@ def main : IO Unit := do
   discard <| IO.wait done.result?
   IO.println (decide ((← IO.getNumHeartbeats) ≥ 2^62))
   discard <| IO.wait worker
-  -- What allocProf reports goes to the standard error of the task.
+  -- The output of allocProf goes to the standard error of the task.
   let (err, _) ← IO.FS.withIsolatedStreams (isolateStderr := true) do
     allocprof "profiled" (IO.println "in allocprof")
   IO.println (repr err)
-  -- A device that is not a file of contents: writing then reading, and
-  -- rewinding, succeed on /dev/null, which no position is kept for.
+  -- A device that is not a regular file. Writing then reading, and
+  -- rewinding, succeed on /dev/null, which has no file position.
   let null ← IO.FS.Handle.mk "/dev/null" .readWrite
   null.putStr "ok"
   null.flush

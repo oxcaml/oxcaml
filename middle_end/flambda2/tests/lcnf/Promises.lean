@@ -51,8 +51,8 @@ def main : IO Unit := do
   IO.println s!"{both.get}"
   IO.println
     s!"{← IO.wait both} {← IO.waitAny [chained, doubled.map fun _ => 0]}"
-  -- Tasks that run where the promise is resolved, in the order in which
-  -- Lean runs them: the one made last comes first.
+  -- Tasks that run at the point where the promise is resolved, in the order
+  -- in which Lean runs them. The task created last runs first.
   let r : IO.Promise Nat ← IO.Promise.new
   let order ← IO.mkRef ""
   let first ← BaseIO.mapTask (sync := true) (t := r.result?) fun _ =>
@@ -65,8 +65,8 @@ def main : IO Unit := do
   IO.println s!"order: {← order.get} {← IO.hasFinished first} {
     ← IO.hasFinished second} {← IO.hasFinished third}"
   -- A task that depends on a cancelled task is cancelled before anything
-  -- can start it, even a wait for it before the task that runs where the
-  -- promise is resolved has started it.
+  -- can start it. This holds even when the task is waited for before the
+  -- task resolving the promise has started it.
   let p : IO.Promise Unit ← IO.Promise.new
   let started : IO.Promise Unit ← IO.Promise.new
   let canceled ← BaseIO.mapTask (sync := true) (t := p.result?) fun _ =>

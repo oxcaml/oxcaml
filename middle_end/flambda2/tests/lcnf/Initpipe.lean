@@ -28,8 +28,8 @@
 
 import Initpipedefs
 
-/-! Writing to a child that has exited is an error, which Lean code can catch,
-also when an initialiser does it before the program's main runs (see
+/-! Writing to a child that has exited returns an error that Lean code can
+catch, including when an initialiser does so before `main` runs (see
 Initpipedefs.lean). -/
 
 def main : IO Unit := do

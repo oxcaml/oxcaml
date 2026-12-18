@@ -26,12 +26,13 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** What the runtime is built for. The build generates the implementation. *)
+(** The target for which the runtime is built. The implementation is generated
+    by the build. *)
 
-(** The architecture, as dune's [%{architecture}] gives it (for example [amd64]
+(** The architecture, as given by dune's [%{architecture}] (for example [amd64]
     or [arm64]). *)
 val architecture : string
 
-(** The system, as dune's [%{system}] gives it (for example [macosx] or
+(** The system, as given by dune's [%{system}] (for example [macosx] or
     [linux]). *)
 val system : string

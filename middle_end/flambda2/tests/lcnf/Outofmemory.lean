@@ -26,13 +26,13 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! An array of more elements than can be allocated ends the program with
-status 1, after printing on standard error what Outofmemory.stderr.expected
-says: the capacity is not taken for a smaller one. -/
+/-! An array with more elements than can be allocated ends the program with
+status 1, after printing the message in Outofmemory.stderr.expected on
+standard error. The requested capacity is not treated as a smaller one. -/
 
 def main : IO Unit := do
   IO.println "before"
-  -- Not a constant, which the compiler could compute.
+  -- Not a constant, so that the compiler cannot compute it.
   let exponent ← (← IO.mkRef 64).get
   let a : Array Nat := Array.emptyWithCapacity (2 ^ exponent)
   IO.println s!"not reached: {(a.push 1).size}"

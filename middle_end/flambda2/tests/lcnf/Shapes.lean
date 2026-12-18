@@ -26,7 +26,8 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! A module that [Usesshapes] imports: the two are compiled separately. -/
+/-! A module imported by [Usesshapes]. The two modules are compiled
+separately. -/
 
 namespace Geo
 
@@ -56,8 +57,9 @@ def registrySize : IO Nat := return (← registry.get).length
 def summary : List String :=
   [toString (total [.circle 2, .rect 3 4]), unitScale.label]
 
-/-! Named as the compiler names the closed terms it moves out of a
-declaration, and not used in this module; [Fixed] is not declared. -/
+/-! Declarations with the names that the compiler gives to closed terms
+extracted from a declaration. They are not used in this module, and [Fixed]
+is not declared. -/
 
 @[noinline]
 def Fixed._closed_1 (n : Nat) : Nat := n + 1000

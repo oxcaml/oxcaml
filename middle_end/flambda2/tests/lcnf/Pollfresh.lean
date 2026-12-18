@@ -26,8 +26,8 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! The same, where the program allocates enough for collections to happen on
-their own, with no sleeps, locks or blocking calls. -/
+/-! The same check as in Isfresh.lean, but the program allocates enough for
+collections to happen without sleeps, locks or blocking calls. -/
 
 @[noinline] def schedule (watch : Task (Option Unit)) : BaseIO Unit := do
   let p ← IO.Promise.new (α := Unit)

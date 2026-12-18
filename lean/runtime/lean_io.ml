@@ -25,18 +25,18 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(* Input and output for the Lean runtime, which [lean_runtime.ml] includes:
-   see [lean_runtime.mli] for how the functions named [lean_...] are called
-   and how their arguments are represented.
+(* Input and output for the Lean runtime. This file is included in
+   [lean_runtime.ml]. See [lean_runtime.mli] for how the functions named
+   [lean_...] are called and how their arguments are represented.
 
-   An [IO] action takes the "world", which has no runtime representation and
-   so is not passed to the functions here; as a closure (in the fields of a
-   stream, for example) it takes a unit value instead. A [BaseIO] action
-   returns its result; an [IO] action returns [Ok result] or [Error error],
-   which is how Lean's [EST.Out] is laid out. *)
+   An [IO] action takes the "world", which has no runtime representation and so
+   is not passed to the functions here. An action represented as a closure (in
+   the fields of a stream, for example) takes a unit value instead. A [BaseIO]
+   action returns its result. An [IO] action returns [Ok result] or
+   [Error error], which has the same layout as Lean's [EST.Out]. *)
 
-(* Lean's [IO.Error], constructor for constructor. Unboxed fields are stored
-   after the others. *)
+(* Lean's [IO.Error], with the same constructors in the same order. Unboxed
+   fields are stored after the others. *)
 type io_error =
   | Already_exists of string option * string * int#
   | Other_error of string * int#
@@ -78,12 +78,12 @@ let usize_to_int i =
     let i = Nativeint.to_int n in
     if i < 0 then max_int else i
 
-(* A clock that is never set, which [Unix] does not have: see
-   [lean_spawn.c]. The number of nanoseconds is unsigned. *)
+(* A monotonic clock, which [Unix] does not provide (see [lean_spawn.c]). The
+   number of nanoseconds is unsigned. *)
 external now_nanos : unit -> (int64[@unboxed])
   = "lean_monotonic_nanos_bytecode" "lean_monotonic_nanos"
 
-(* For differences, which fit. *)
+(* For computing intervals, which fit in an [int]. *)
 let nanos () = Int64.to_int (now_nanos ())
 
 (* Errors *)
@@ -111,8 +111,8 @@ type error_kind =
 let linux = String.starts_with ~prefix:"linux" Lean_target.system
 
 (* For each [Unix.error]: [errno] on macOS and on Linux, libuv's description
-   (which Lean uses) and the constructor that Lean's [decode_io_error]
-   chooses, after its own translation of some codes into others. *)
+   (which Lean uses) and the constructor that Lean's [decode_io_error] chooses
+   after translating some codes into others. *)
 let unix_errors : (Unix.error * int * int * string * error_kind) list =
   Unix.
     [ E2BIG, 7, 7, "argument list too long", Exhausted;
@@ -229,10 +229,11 @@ let decode_unix_error ?file (error : Unix.error) =
       make_error kind file code details
     | None -> Other_error (Unix.error_message error, untag 0))
 
-(* The channels of the stdlib report a failed system call with the C
-   library's [strerror] text alone, from which this table recovers the error.
-   Texts that it does not list become [Other_error] with code zero. Everything
-   else is done with [Unix], whose errors say what the system said. *)
+(* The channels of the standard library report a failed system call only by the
+   C library's [strerror] text, from which this table recovers the error. A text
+   that the table does not list becomes [Other_error] with code zero. All other
+   operations use [Unix], whose errors carry the error that the system
+   reported. *)
 let strerror_texts =
   Unix.
     [ "Operation not permitted", EPERM;
@@ -258,7 +259,7 @@ let strerror_texts =
       "File name too long", ENAMETOOLONG;
       "Directory not empty", ENOTEMPTY ]
 
-(* [message] is the text of a [Sys_error] that a channel raised. *)
+(* [message] is the text of a [Sys_error] raised by a channel. *)
 let decode_error ?file message =
   match List.assoc_opt message strerror_texts with
   | Some error -> decode_unix_error ?file error
@@ -271,23 +272,23 @@ let[@inline] protect ?file f : _ io =
   | exception Unix.Unix_error (error, _, _) ->
     Error (decode_unix_error ?file error)
   | exception End_of_file -> Error Unexpected_eof
-  (* A channel whose descriptor does not block, such as a standard input that
-     the program's parent has made so, with nothing to read yet: Lean's read
-     fails with EAGAIN then. *)
+  (* A channel whose descriptor is non-blocking, such as a standard input that
+     the parent of the program has made non-blocking, and that has nothing to
+     read yet. Lean's read fails with EAGAIN in this case. *)
   | exception Sys_blocked_io -> Error (decode_unix_error ?file EAGAIN)
 
 let nul_error s =
   Invalid_argument (Some s, "string contains NUL bytes", untag 22)
 
-(* As in Lean, a path (or another string for the system) with a NUL byte is
-   refused before it reaches the system, which would take it to end at that
-   byte: a path would name another file. *)
+(* As in Lean, a path (or another string passed to the system) that contains a
+   NUL byte is rejected before it reaches the system. The system would treat the
+   string as ending at that byte, so a path would name a different file. *)
 let[@inline] without_nul strings f : _ io =
   match List.find_opt (fun s -> String.contains s '\000') strings with
   | Some s -> Error (nul_error s)
   | None -> f ()
 
-(* Streams: Lean's [IO.FS.Stream], field for field. *)
+(* Streams: Lean's [IO.FS.Stream], with the same fields in the same order. *)
 
 type stream =
   { flush : unit -> unit io;
@@ -298,12 +299,13 @@ type stream =
     is_tty : unit -> bool
   }
 
-(* A channel whose descriptor does not block, as that of a pipe from a child
-   process, raises [Sys_blocked_io] when there is nothing to read yet, and has
-   then read nothing. What reads from one is given a function to call then,
-   which returns once there may be something to read, and reads again.
-   Without one, a read that has some bytes already returns them, as [fread]
-   does; one that has none fails ([protect]). *)
+(* A channel whose descriptor is non-blocking, such as that of a pipe from a
+   child process, raises [Sys_blocked_io] when there is nothing to read yet, and
+   in that case has read nothing. Code that reads from such a channel may be
+   given a function [wait] to call when this happens. [wait] returns once there
+   may be something to read, and the read is then retried. Without [wait], a
+   read that already has some bytes returns them, as [fread] does, and a read
+   that has none fails ([protect]). *)
 let blocked wait ~some =
   match wait with
   | Some wait ->
@@ -311,10 +313,10 @@ let blocked wait ~some =
     true
   | None -> if some then false else raise Sys_blocked_io
 
-(* Text that comes from outside is made valid UTF-8 as Lean's
-   [lean_mk_string_from_bytes] makes it: each invalid sequence, which is a
-   byte that does not start a character and the continuation bytes after
-   it, becomes U+FFFD. *)
+(* Text from outside the program is converted to valid UTF-8 in the same way as
+   by Lean's [lean_mk_string_from_bytes]. Each invalid sequence, consisting of a
+   byte that does not start a character and the continuation bytes after it, is
+   replaced by U+FFFD. *)
 let make_valid_utf_8 bytes =
   if String.is_valid_utf_8 bytes
   then bytes
@@ -341,18 +343,19 @@ let make_valid_utf_8 bytes =
     valid 0;
     Buffer.contents buffer
 
-(* The number of bytes up to the end of the first line in the buffer of the
-   channel, which it fills if need be; minus the number of bytes in it if it
-   is full ([Sys.io_buffer_size] of them), or at the end of the input,
-   without the end of a line. *)
+(* Returns the number of bytes up to the end of the first line in the buffer of
+   the channel, filling the buffer if necessary. If the buffer is full
+   ([Sys.io_buffer_size] bytes) or the input has ended, without the end of a
+   line, returns minus the number of bytes in the buffer. *)
 external scan_line : In_channel.t -> int = "caml_ml_input_scan_line"
 
-(* A line with its terminator, or what is left at the end of the input. A
-   line is only taken out of the channel once all of it is there: if the
-   descriptor does not block and the rest has not come, the read fails, as
-   in Lean, and the next one gets the whole line. Only a line longer than the
-   buffer of the channel, part of which has to be taken out to make room, is
-   returned as far as it has come then, rather than lost. *)
+(* Reads a line with its terminator, or the rest of the input at its end. A line
+   is only removed from the channel once all of it has arrived. If the
+   descriptor is non-blocking and the rest of the line has not arrived, the read
+   fails, as in Lean, and the next read returns the whole line. Only a line
+   longer than the buffer of the channel, part of which must be removed to make
+   room, is returned as far as it has arrived at that point, rather than
+   lost. *)
 let input_line_raw ?wait channel =
   let buffer = Buffer.create 80 in
   let take n =
@@ -366,8 +369,8 @@ let input_line_raw ?wait channel =
     | n when n > 0 -> take n
     | n ->
       take (-n);
-      (* At the end of the input, this is the last line: reading again would
-         wait for more on a terminal. *)
+      (* At the end of the input this is the last line. Reading again would wait
+         for more input on a terminal. *)
       if -n = Sys.io_buffer_size then loop ()
     | exception Sys_blocked_io ->
       if blocked wait ~some:(Buffer.length buffer > 0) then loop ()
@@ -375,9 +378,9 @@ let input_line_raw ?wait channel =
   loop ();
   make_valid_utf_8 (Buffer.contents buffer)
 
-(* Like [fread], reads until there are [count] bytes or the input ends. As in
-   Lean, a count too big for a byte array is [ENOMEM]. The buffer grows as
-   the bytes come. *)
+(* Like [fread], reads until [count] bytes have been read or the input ends. As
+   in Lean, a count too large for a byte array is an [ENOMEM] error. The buffer
+   grows as the bytes arrive. *)
 let read_bytes ?wait channel count =
   if count < 0 || count > Sys.max_string_length
   then raise (Unix.Unix_error (ENOMEM, "read", ""));
@@ -404,15 +407,15 @@ let read_bytes ?wait channel count =
   Lean_sarray.Byte_array.of_buffer
     (if read = Bytes.length buffer then buffer else Bytes.sub buffer 0 read)
 
-(* The bytes go to the channel a leaf of the array at a time: for a channel
-   that the caller has locked, or that nothing else writes. *)
+(* Writes the bytes to the channel one leaf of the array at a time. For a
+   channel that the caller has locked, or that nothing else writes to. *)
 let output_byte_array channel bytes =
   Lean_sarray.Byte_array.iter_leaves bytes (fun leaf ->
       Out_channel.output channel leaf 0 (Bytes.length leaf))
 
-(* What Lean's runtime, which reads and writes the standard streams and the
-   handles with C's [FILE]s, gives where the stream does not go that way. As
-   there, reading nothing and writing nothing succeed in any case. *)
+(* The error that Lean's runtime, which reads and writes the standard streams
+   and the handles through C's [FILE]s, returns when a stream cannot read or
+   cannot write. As in Lean, empty reads and writes always succeed. *)
 let bad_file_descriptor () : _ io =
   Error (Invalid_argument (None, "bad file descriptor", untag 9))
 
@@ -425,16 +428,17 @@ let no_writes ~size : _ io = if size = 0 then Ok () else bad_file_descriptor ()
 
 (* An [unbuffered] stream flushes after each write, as C's [stderr] does.
 
-   [writes] is the lock of the channel, whatever streams there are for it. It
-   is held for a whole write, so that what several tasks write at once comes
-   out one write after another, as with C's [fwrite], and not in pieces. The
-   channel's own lock does not ensure that: it is given up between two calls,
-   and within one that empties the buffer of the channel on the way.
+   [writes] is the lock of the channel, shared by all the streams for that
+   channel. It is held for a whole write, so that concurrent writes by several
+   tasks come out one after another, as with C's [fwrite], rather than in
+   pieces. The channel's own lock does not guarantee this, because it is
+   released between two calls, and also within a call that empties the buffer of
+   the channel part of the way through.
 
-   Only the channel is used with the lock held: no Lean code runs, and an
-   error gives the lock up. What an internal panic prints does not go through
-   here, so it never waits for the lock. A flush does not take it: it only
-   sends sooner what has been written. *)
+   Only the channel is used while the lock is held: no Lean code runs, and an
+   error releases the lock. The output of an internal panic does not go through
+   here, so a panic never waits for the lock. A flush does not take the lock,
+   since it only sends earlier what has already been written. *)
 let output_stream ?(unbuffered = false) ~writes channel =
   let output f =
     protect (fun () ->
@@ -453,11 +457,11 @@ let output_stream ?(unbuffered = false) ~writes channel =
     is_tty = (fun () -> Out_channel.isatty channel)
   }
 
-(* As C's line-buffered standard output does, standard output is flushed
-   before reading from standard input, so that prompts appear. One task at a
-   time reads, as C's streams are locked for a whole [getline] or [fread]: a
-   line is not made of the characters that several tasks happened to get.
-   [reads] is the lock of the channel, whatever streams there are for it. *)
+(* As with C's line-buffered standard output, standard output is flushed before
+   reading from standard input, so that prompts appear. Only one task reads at a
+   time, as C's streams are locked for a whole [getline] or [fread], so that no
+   line is split between several reading tasks. [reads] is the lock of the
+   channel, shared by all the streams for that channel. *)
 let input_stream ~reads channel =
   let before () = Out_channel.flush Out_channel.stdout in
   let reading f = protect (fun () -> Mutex.protect reads f) in
@@ -480,11 +484,11 @@ let input_stream ~reads channel =
     is_tty = (fun () -> In_channel.isatty channel)
   }
 
-(* The standard streams belong to the task being run, as in Lean they belong
-   to the thread: replacing one does not affect the tasks that other domains
-   run, and it follows a task that goes on in another domain. They are kept
-   in [Lean_task.streams], which says who may use them, and the default ones
-   are made when they are first asked for. *)
+(* The standard streams belong to the running task, as in Lean they belong to
+   the thread. Replacing one does not affect the tasks that other domains run,
+   and the replacement follows a task that continues in another domain. The
+   streams are kept in [Lean_task.streams], which describes who may use them.
+   The default streams are created when they are first requested. *)
 type stream_key =
   | Stdin
   | Stdout
@@ -522,8 +526,8 @@ let current (key : stream_key) (default : unit -> stream) : stream =
 
 (* As in Lean, a standard stream that is closed when the program starts is
    connected to the null device. Otherwise the next descriptor to be opened,
-   such as a pipe to a child, would take its number, and be read, written and
-   given to children as that stream. *)
+   such as a pipe to a child, would take its number, and would be read, written
+   and passed to children as that stream. *)
 let () =
   List.iter
     (fun fd ->
@@ -537,8 +541,8 @@ let () =
       | exception Unix.Unix_error _ -> ())
     [Unix.stdin; Unix.stdout; Unix.stderr]
 
-(* A task that asks for a standard stream gets a stream of its own (see
-   [current]): all those for one channel use it under the one lock. *)
+(* A task that requests a standard stream gets its own stream (see [current]).
+   All the streams for one channel share a single lock. *)
 let stdin_reads = Mutex.create ()
 
 let stdout_writes = Mutex.create ()
@@ -569,25 +573,25 @@ let lean_get_set_stdout stream = set stdout_stream default_stdout stream
 
 let lean_get_set_stderr stream = set stderr_stream default_stderr stream
 
-(* Handles: Lean's [IO.FS.Handle]. A handle has an input channel if it can
-   read and an output channel if it can write. A handle that does both has
-   two descriptors for the one open file, which share its position, and the
-   channels buffer each on its own: the handle keeps the position that Lean
-   sees itself, and [reading] says which channel has it.
+(* Handles: Lean's [IO.FS.Handle]. A handle has an input channel if it can read
+   and an output channel if it can write. A handle that does both has two
+   descriptors for the same open file, which share its position, and each
+   channel has its own buffer. The handle therefore keeps track of the position
+   that Lean sees, and [reading] records which channel holds it.
 
-   Lean closes a handle (flushing it) as soon as it is unreachable, which
-   programs rely on (to read back a file written with [IO.FS.withFile], for
-   example, to take again a file lock that the handle held, or to let a
-   child process see the end of its input). There is no reference counting
-   here, so writes are flushed immediately instead, and the descriptors of a
-   handle are closed once it is collected. [pipe] is set for the ends of the
-   pipes to and from child processes.
+   Lean closes a handle, flushing it, as soon as it is unreachable, and programs
+   rely on this: for example, to read back a file written with [IO.FS.withFile],
+   to take again a file lock that the handle held, or to let a child process see
+   the end of its input. There is no reference counting here, so writes are
+   flushed immediately instead, and the descriptors of a handle are closed once
+   the handle is collected. [pipe] is set for the ends of the pipes to and from
+   child processes.
 
-   A finaliser is run by the domain that made the handle, the next time it
-   polls, and that domain may be asleep, or blocked on something that waits
-   for the descriptor to be closed. So every open handle is also in
-   [handles], weakly, and whichever domain collects closes those that the
-   collection found unreachable ([sweep]). *)
+   A finaliser is run by the domain that created the handle, the next time that
+   domain polls. That domain may be asleep, or blocked on something that waits
+   for the descriptor to be closed. Every open handle is therefore also recorded
+   weakly in [handles], and whichever domain collects closes the handles that
+   the collection found unreachable ([sweep]). *)
 
 type channels =
   | Reads of In_channel.t
@@ -598,10 +602,11 @@ type channels =
         mutable reading : bool
       }
 
-(* The descriptors of a handle, which its finaliser and [handles] both refer
-   to, without the handle: whichever comes first closes them ([release]),
-   once. [file_lock] says whether the file lock ([flock]) is taken;
-   [child_input] is set for the pipe to the standard input of a child. *)
+(* The descriptors of a handle, to which both its finaliser and [handles] refer
+   without referring to the handle. Whichever of the two comes first closes
+   them, once ([release]). [file_lock] records whether the file lock ([flock])
+   is held. [child_input] is set for the pipe to the standard input of a
+   child. *)
 type files =
   { open_channels : channels;
     child_input : bool;
@@ -610,9 +615,9 @@ type files =
   }
 
 (* [lock] is held for each operation on the channels, for a whole line or a
-   whole [read], as C's streams are locked for a whole [getline] or
-   [fread]. [seekable] is false for a pipe, a terminal and so on, whose
-   position the handle does not keep. *)
+   whole [read], as C's streams are locked for a whole [getline] or [fread].
+   [seekable] is false for a pipe, a terminal or any other file whose position
+   the handle does not keep. *)
 type handle =
   { channels : channels;
     files : files;
@@ -631,9 +636,10 @@ let holds_lock files holds =
   if Atomic.Loc.exchange [%atomic.loc files.file_lock] holds <> holds
   then if holds then Atomic.incr held_locks else Atomic.decr held_locks
 
-(* Whether some open handle may be what something outside the program waits
-   for: a child, for the end of its input, or a process, for a file lock.
-   While there is one, what waits for the outside collects now and then. *)
+(* Whether something outside the program may be waiting for an open handle: a
+   child waiting for the end of its input, or a process waiting for a file lock.
+   While this holds, code that waits for something outside the program collects
+   from time to time. *)
 let[@inline] awaited () =
   Atomic.get child_inputs > 0 || Atomic.get held_locks > 0
 
@@ -659,24 +665,25 @@ type registered =
     owned : files
   }
 
-(* The open handles, and how many there were at the last [sweep] and have
-   been added since. *)
+(* The open handles, with the number that there were at the last [sweep] and the
+   number added since. *)
 let handles : registered list Atomic.t = Atomic.make []
 
 let kept_handles = Atomic.make 0
 
 let added_handles = Atomic.make 0
 
-(* Held by a [sweep] for as long as it closes what it found, and how many
-   sweeps are under way: a domain that has run out of descriptors waits for
-   them before it tries again ([retry_out_of_files]). *)
+(* [sweep_lock] is held by a [sweep] while it closes the handles that it found,
+   and [sweeps] counts the sweeps under way. A domain that has run out of
+   descriptors waits for those sweeps before it tries again
+   ([retry_out_of_files]). *)
 let sweep_lock = Mutex.create ()
 
 let sweeps = Atomic.make 0
 
-(* Closes the handles that a collection has found unreachable. The list is
-   only made again if there are some; either way, the next sweep that
-   [register] makes is due once the list has doubled again. *)
+(* Closes the handles that a collection has found unreachable. The list is only
+   rebuilt if there are some. In either case, the next sweep by [register] is
+   due once the list has doubled again. *)
 let sweep () =
   let dropped entry = not (Weak.check entry.owner 0) in
   let rec closing () =
@@ -699,10 +706,9 @@ let sweep () =
     ~finally:(fun () -> Atomic.decr sweeps)
     (fun () -> Mutex.protect sweep_lock closing)
 
-(* [handles] is swept when it has grown to twice what it was at the last
-   sweep, so that it does not keep for ever the handles that their finalisers
-   have closed: a handle that is made pays for looking at one other, on
-   average. *)
+(* [handles] is swept when it has grown to twice its size at the last sweep, so
+   that it does not keep the handles closed by their finalisers indefinitely. On
+   average, the creation of each handle pays for examining one other. *)
 let rec register entry =
   let all = Atomic.get handles in
   if not (Atomic.compare_and_set handles all (entry :: all))
@@ -711,8 +717,8 @@ let rec register entry =
           > Int.max 100 (Atomic.get kept_handles)
   then sweep ()
 
-(* Collects, so that what is unreachable is closed, whichever domain made
-   it. *)
+(* Collects, so that the unreachable handles are closed, whichever domain
+   created them. *)
 let close_unreachable () =
   Lean_task.collect ();
   sweep ()
@@ -720,23 +726,24 @@ let close_unreachable () =
 (* The number of major collections at the last sweep. *)
 let swept_at = Atomic.make 0
 
-(* The same for a domain that waits for something outside the program (see
-   [awaited]), unless a collection ended recently (see
-   [Lean_task.collect_if_due]): then the handles are swept only if a
-   collection has ended since they last were, which [Lean_task] may have made
-   for its own ends. *)
+(* As [close_unreachable], for a domain that waits for something outside the
+   program (see [awaited]), unless a collection ended recently (see
+   [Lean_task.collect_if_due]). In that case the handles are swept only if a
+   collection has ended since they were last swept, which [Lean_task] may have
+   run for its own purposes. *)
 let close_unreachable_if_due () =
   let collected = Lean_task.collect_if_due () in
   let cycles = (Gc.quick_stat ()).major_collections in
   if Atomic.exchange swept_at cycles <> cycles || collected then sweep ()
 
-(* The longest that a domain that waits for something outside the program
-   goes without collecting, in seconds. *)
+(* The longest time, in seconds, for which a domain waiting for something
+   outside the program goes without collecting. *)
 let longest_wait = 1.
 
-(* Whether the channels of a handle may seek: on a regular file or a block
-   device. [lseek] succeeds on other files too, /dev/null for one, without
-   going where it was asked, which a channel takes for a failure. *)
+(* Whether the channels of a handle may seek, which is the case on a regular
+   file or a block device. [lseek] also succeeds on other files, such as
+   /dev/null, without moving to the requested position, which a channel treats
+   as a failure. *)
 let is_seekable fd =
   match (Unix.LargeFile.fstat fd).st_kind with
   | S_REG | S_BLK -> true
@@ -761,17 +768,17 @@ let make_handle ?(pipe = false) channels =
   let owner = Weak.create 1 in
   Weak.set owner 0 (Some handle);
   register { owner; owned = files };
-  (* Run once the weak pointer is cleared, unlike [Gc.finalise], whose
-     finaliser keeps the handle, so that [sweep] does not see it dropped
-     until the domain that made it has polled. *)
+  (* Run once the weak pointer has been cleared. With [Gc.finalise], the
+     finaliser would keep the handle alive, so that [sweep] would not see it
+     dropped until the domain that created it had polled. *)
   Gc.finalise_last (fun () -> release files) handle;
   handle
 
-(* The channels of a handle are closed once the handle is collected, even
-   by another domain ([sweep]), so the handle, or what it is reachable from (a
-   child, for its pipes), has to be reachable for as long as [f] uses them or
-   waits for something that needs them open, as in Lean, where the argument
-   of a call is alive until the call returns. *)
+(* The channels of a handle are closed once the handle is collected, possibly by
+   another domain ([sweep]). The handle, or the value from which it is reachable
+   (a child, for its pipes), must therefore remain reachable for as long as [f]
+   uses the channels or waits for something that needs them open. This matches
+   Lean, where the argument of a call is alive until the call returns. *)
 let[@inline] using (value : 'a) f =
   match f () with
   | result ->
@@ -790,11 +797,12 @@ let is_out_of_files = function
 
 (* Lean closes a handle once it is unreachable, so a program may open many
    files, or start many children, one after the other. Every function that
-   makes descriptors goes through this: when they run out, collecting closes
-   those of the unreachable handles, and [f] is tried once more, after the
-   sweeps under way on other domains, which may have taken what this
-   collection found, have closed it. If that fails too while another sweep is
-   under way, [f] is tried once more after that one. *)
+   creates descriptors goes through this function. When the descriptors run out,
+   a collection closes those of the unreachable handles, and [f] is tried once
+   more. Before that, the sweeps under way on other domains, which may have
+   taken the handles that this collection found, finish closing them. If [f]
+   fails again while another sweep is under way, it is tried once more after
+   that sweep. *)
 let retry_out_of_files f =
   match f () with
   | result -> result
@@ -806,27 +814,28 @@ let retry_out_of_files f =
       Mutex.protect sweep_lock ignore;
       f ())
 
-(* [poll], which [Unix] does not have and which works for any descriptor:
-   whether there is something to read from the descriptor, or its end,
-   waiting at most the number of milliseconds given. See [lean_spawn.c]. *)
+(* [poll], which [Unix] does not provide and which works for any descriptor.
+   Reports whether there is something to read from the descriptor, or the end of
+   its input, waiting at most the given number of milliseconds. See
+   [lean_spawn.c]. *)
 external wait_readable : Unix.file_descr -> int -> int = "lean_wait_readable"
 
-(* The same, waiting at most [timeout] seconds. *)
+(* As [wait_readable], waiting at most [timeout] seconds. *)
 let readable fd ~timeout =
   match wait_readable fd (Float.to_int (timeout *. 1000.)) with
   | 0 -> false
   | 1 -> true
   | code -> raise (Unix.Unix_error (error_of_errno (-code), "poll", ""))
 
-(* What a read from a child process calls each time there is nothing to
-   read yet (see [blocked]): it waits a while for the child to write or to
-   end, and returns in any case. The child may be waiting for the end of its
-   own input, whose handle Lean would have closed when it was dropped: so if
-   nothing has come and an open handle may be awaited ([awaited]), the
-   unreachable handles are closed by collecting them. That is done at once,
-   and then now and then for as long as the read waits, after twice as long
-   each time up to [longest_wait], since another task may drop a handle
-   meanwhile. *)
+(* Called by a read from a child process each time there is nothing to read yet
+   (see [blocked]). Waits for some time for the child to write or to exit, and
+   returns in either case. The child may be waiting for the end of its own
+   input, whose handle Lean would have closed when it was dropped. If nothing
+   has arrived and an open handle may be awaited ([awaited]), the unreachable
+   handles are therefore closed by a collection. This is done immediately, and
+   then periodically for as long as the read waits, with the interval doubling
+   each time up to [longest_wait], since another task may drop a handle in the
+   meantime. *)
 let wait_for_pipe channel =
   let descriptor = Unix.descr_of_in_channel channel in
   let timeout = ref 0. in
@@ -836,16 +845,16 @@ let wait_for_pipe channel =
       if awaited () then close_unreachable_if_due ();
       timeout := Float.min longest_wait (Float.max 0.01 (2. *. !timeout)))
 
-(* Channels for a descriptor of any kind, as [Stdlib] makes them:
-   [Unix.in_channel_of_descr] refuses a directory, which C's [fopen] opens
-   (reading from it then fails). *)
+(* Channels for a descriptor of any kind, created in the same way as by
+   [Stdlib]. [Unix.in_channel_of_descr] rejects a directory, which C's [fopen]
+   opens (reading from it then fails). *)
 external in_channel_of_descr : Unix.file_descr -> In_channel.t
   = "caml_ml_open_descriptor_in"
 
 external out_channel_of_descr : Unix.file_descr -> Out_channel.t
   = "caml_ml_open_descriptor_out"
 
-(* A handle for [fd], which is closed if that cannot be made. *)
+(* Creates a handle for [fd], closing [fd] if the handle cannot be created. *)
 let handle_of_descr fd (flags : Unix.open_flag list) =
   match
     if List.mem Unix.O_RDWR flags
@@ -871,8 +880,8 @@ let open_handle path flags =
           let fd = Unix.openfile path (Unix.O_CLOEXEC :: flags) 0o666 in
           handle_of_descr fd flags))
 
-(* [Handle.mk]: the modes are [read], [write], [writeNew], [readWrite] and
-   [append], opened as C's [fopen] opens them. *)
+(* [Handle.mk]. The modes are [read], [write], [writeNew], [readWrite] and
+   [append], and files are opened as C's [fopen] opens them. *)
 let lean_io_prim_handle_mk path mode =
   without_nul [path] @@ fun () ->
   match tag mode with
@@ -882,14 +891,14 @@ let lean_io_prim_handle_mk path mode =
   | 3 -> open_handle path [O_RDWR]
   | _ -> open_handle path [O_WRONLY; O_CREAT; O_APPEND]
 
-(* Moves the input channel to [pos], discarding what it has buffered, which
-   the output channel may have overwritten. Seeking within the buffer would
-   keep it, so first seek beyond it. *)
+(* Moves the input channel to [pos], discarding its buffered input, which the
+   output channel may have overwritten. A seek within the buffer would keep the
+   buffer, so the channel first seeks beyond it. *)
 let resync_input channel pos =
   In_channel.seek channel (Int64.add pos (Int64.of_int 65537));
   In_channel.seek channel pos
 
-(* [f], run on the channels of the handle with its lock held. *)
+(* Runs [f] on the channels of the handle with its lock held. *)
 let locked handle f : _ io =
   using handle (fun () ->
       protect (fun () ->
@@ -927,9 +936,10 @@ let output_of handle f : _ io =
       f output;
       Out_channel.flush output)
 
-(* The position of a flushed handle. That of the output is asked of the
-   system: in append mode, the system writes at the end of the file, wherever
-   that is then, and the channel does not know where that was. *)
+(* The position of a flushed handle. The position of the output is obtained from
+   the system, because in append mode the system writes at the end of the file,
+   wherever that is at the time, and the channel does not know where that
+   was. *)
 let position = function
   | Reads input | Both { input; reading = true; _ } -> In_channel.pos input
   | Writes output | Both { output; reading = false; _ } ->
@@ -966,8 +976,8 @@ let lean_io_prim_handle_flush handle =
       | Writes output | Both { output; _ } -> Out_channel.flush output
       | Reads _ -> ())
 
-(* A handle that cannot seek is only asked to by the system, which fails, as
-   C's [fseek] does, for a pipe, and succeeds for /dev/null, for example. *)
+(* For a handle that cannot seek, only the system is asked to seek. As with C's
+   [fseek], this fails for a pipe and succeeds for /dev/null, for example. *)
 let lean_io_prim_handle_rewind handle =
   locked handle (fun channels ->
       if not handle.seekable
@@ -1003,7 +1013,7 @@ let lean_io_prim_handle_is_tty handle =
   in
   untag (Bool.to_int tty)
 
-(* [flock], which [Unix] does not have: see [lean_spawn.c]. The lock belongs
+(* [flock], which [Unix] does not provide (see [lean_spawn.c]). The lock belongs
    to the open file, which the two descriptors of a handle share. *)
 external flock : Unix.file_descr -> int -> bool -> int = "lean_flock"
 
@@ -1011,8 +1021,8 @@ let unlock = 0
 
 let lock_for ~exclusive = if tag exclusive <> 0 then 2 else 1
 
-(* Whether [operation] could be done at once: if not, the lock is held through
-   another open file. *)
+(* Whether [operation] could be done immediately. If not, the lock is held
+   through another open file. *)
 let try_flock handle operation =
   match flock (descriptor handle.channels) operation false with
   | 0 ->
@@ -1024,16 +1034,16 @@ let try_flock handle operation =
     | error -> raise (Unix.Unix_error (error, "flock", "")))
 
 (* The lock may be held by a handle that the program has dropped, which Lean
-   would have closed, releasing the lock. So if it is held and another handle
-   of this process holds a lock, the unreachable handles are closed by
-   collecting them before trying again: whether that handle has been dropped
-   meanwhile cannot be known otherwise, so a program that tries again and
-   again for a lock that another process holds, while it holds another lock
-   itself, collects each time. With [wait], the lock is then tried again
-   and again, after a little longer each time, collecting now and then as
-   [wait_for_exit] does, since another task may drop a handle meanwhile.
-   Nothing that other tasks need is held. Returns whether the lock was
-   taken. *)
+   would have closed, releasing the lock. If the lock is held and another handle
+   of this process holds a lock, the unreachable handles are therefore closed by
+   a collection before the lock is tried again. There is no other way to know
+   whether that handle has been dropped in the meantime, so a program that
+   repeatedly tries to take a lock held by another process, while itself holding
+   another lock, collects each time. With [wait], the lock is then tried
+   repeatedly, after a slightly longer delay each time, with a collection from
+   time to time as in [wait_for_exit], since another task may drop a handle in
+   the meantime. Nothing that other tasks need is held. Returns whether the lock
+   was taken. *)
 let lock handle operation ~wait =
   using handle (fun () ->
       let collected () =
@@ -1092,9 +1102,10 @@ let lean_io_rename source target =
   protect ~file:(source ^ " and/or " ^ target) (fun () ->
       Unix.rename source target)
 
-(* Lean renames without replacing, atomically, which [Unix] cannot do: see
-   [lean_spawn.c]. As in Lean, there is no fallback that is not atomic: this
-   fails where neither the system nor the file system has such a rename. *)
+(* Lean renames atomically without replacing the target, which [Unix] cannot do
+   (see [lean_spawn.c]). As in Lean, there is no non-atomic fallback: this fails
+   where neither the operating system nor the file system supports such a
+   rename. *)
 external rename_if_new : string -> string -> int = "lean_rename_if_new"
 
 let lean_io_rename_if_new source target =
@@ -1113,9 +1124,9 @@ let lean_chmod path mode =
   without_nul [path] @@ fun () ->
   protect ~file:path (fun () -> Unix.chmod path (tag mode))
 
-(* [IO.FS.DirEntry]s, as root and file name, in the order of [readdir];
-   [lean_runtime.ml] makes the array. The names that the system gives, here
-   and below, are made valid UTF-8, as Lean makes them. *)
+(* [IO.FS.DirEntry]s, as pairs of root and file name, in the order returned by
+   [readdir]. [lean_runtime.ml] creates the array. Here and below, the names
+   returned by the system are converted to valid UTF-8, as in Lean. *)
 let read_dir_entries path =
   without_nul [path] @@ fun () ->
   protect ~file:path (fun () ->
@@ -1147,8 +1158,8 @@ let lean_io_app_path () =
     Error
       (User_error "failed to resolve symbolic links when locating application")
 
-(* Lean's [IO.FS.SystemTime] and [IO.FS.Metadata]: [Int] seconds and
-   [UInt32] nanoseconds; the file type is [dir], [file], [symlink] or
+(* Lean's [IO.FS.SystemTime] and [IO.FS.Metadata]. A time is [Int] seconds and
+   [UInt32] nanoseconds. The file type is [dir], [file], [symlink] or
    [other]. *)
 type system_time =
   { sec : Lean_nat.lean_int;
@@ -1163,7 +1174,7 @@ type metadata =
     file_type : int#
   }
 
-(* Times are rounded to what a [float] holds, about a tenth of a
+(* Times are rounded to the precision of a [float], about a tenth of a
    microsecond. *)
 let system_time t =
   let sec = Float.floor t in
@@ -1191,8 +1202,8 @@ let lean_io_symlink_metadata path = metadata ~lstat:true path
 
 let temp_dir_name () = Filename.get_temp_dir_name ()
 
-(* Makes [tmp.XXXXXXXX] in the directory for temporary files with [make],
-   trying other names while one is taken, as [mkstemp] and [mkdtemp] do. *)
+(* Creates [tmp.XXXXXXXX] in the directory for temporary files with [make],
+   trying other names while the name is taken, as [mkstemp] and [mkdtemp] do. *)
 let make_temporary make =
   let random = Random.State.make_self_init () in
   let dir = temp_dir_name () in
@@ -1208,8 +1219,8 @@ let make_temporary make =
   in
   attempt 100
 
-(* The handle is made from the descriptor that made the file, as Lean makes
-   it, and the file is removed if the handle cannot be made. *)
+(* As in Lean, the handle is created from the descriptor that created the file.
+   The file is removed if the handle cannot be created. *)
 let lean_io_create_tempfile () =
   protect (fun () ->
       retry_out_of_files (fun () ->
@@ -1261,8 +1272,8 @@ let lean_io_get_random_bytes count =
             if Lean_sarray.size bytes < count then raise End_of_file;
             bytes))
 
-(* [IO.sleep] and [dbgSleep]: at least [ms] milliseconds by the clock of
-   [lean_io_mono_ms_now]. *)
+(* [IO.sleep] and [dbgSleep]: sleeps for at least [ms] milliseconds, measured by
+   the clock of [lean_io_mono_ms_now]. *)
 let lean_dbg_sleep ms (f : unit -> 'a) =
   let until = nanos () + (tag ms * 1_000_000) in
   let rec wait () =
@@ -1289,8 +1300,9 @@ let lean_io_timeit message (f : unit -> 'a io) =
   let (_ : unit io) = (lean_get_stderr ()).put_str text () in
   result
 
-(* Allocations are not profiled: as Lean built without [RUNTIME_STATS] does,
-   this says so on the standard error of the task, after [f] has run. *)
+(* Allocations are not profiled. As Lean built without [RUNTIME_STATS] does,
+   this function prints a message to that effect on the standard error of the
+   task, after [f] has run. *)
 let lean_io_allocprof message (f : unit -> 'a io) =
   let result = f () in
   let text =
@@ -1307,11 +1319,11 @@ let lean_io_mark_end_initialization () = Atomic.set initializing false
 
 let lean_io_initializing () = untag (Bool.to_int (Atomic.get initializing))
 
-(* Heartbeats count allocations in Lean, in each thread. Here they count the
-   words that the domain has allocated in its minor heap: the number is the
-   one last set in the domain, by any task, plus what the domain has
-   allocated since. As in Lean it is a [UInt64]: a number that is set is
-   taken modulo 2^64, and the count wraps there. *)
+(* In Lean, heartbeats count allocations in each thread. Here they count the
+   words that the domain has allocated in its minor heap. The count is the
+   number last set in the domain, by any task, plus the number of words that the
+   domain has allocated since. As in Lean it is a [UInt64]: a number that is set
+   is reduced modulo 2^64, and the count wraps around at 2^64. *)
 type heartbeats =
   { mutable count : int64; [@atomic]
     mutable words : float [@atomic]
@@ -1343,22 +1355,22 @@ let lean_io_process_set_current_dir path =
 
 let lean_io_process_get_pid () = untag (Unix.getpid ())
 
-(* [Unix] has no [gettid]. Each domain is a thread: this is the process
-   identifier, which is the identifier of the main thread on Linux, plus the
-   number of the domain. A task of the pool may go on in another domain
-   after it has waited for a task (see [Lean_task]). *)
+(* [Unix] has no [gettid]. Each domain is a thread, and its identifier here is
+   the process identifier, which is the identifier of the main thread on Linux,
+   plus the number of the domain. A task of the pool may continue in another
+   domain after it has waited for a task (see [Lean_task]). *)
 let lean_io_get_tid () =
   unbox_int64 (Int64.of_int (Unix.getpid () + (Domain.self () :> int)))
 
-(* Child processes: Lean's [IO.Process.StdioConfig], whose fields are
-   [piped], [inherit] or [null], and [IO.Process.Child], with the process
-   after the three fields that Lean sees. A stream that is not [piped] is
-   [()] there.
+(* Child processes: Lean's [IO.Process.StdioConfig], whose fields are each
+   [piped], [inherit] or [null], and [IO.Process.Child], with the process stored
+   after the three fields that Lean sees. In those fields, a stream that is not
+   [piped] is [()].
 
-   When tasks run where they are created (before [lean_init_task_manager],
-   or without parallelism: see [Lean_task]), [IO.Process.output] reads
-   standard output to the end before standard error, so a child that fills
-   the pipe of its standard error first (about 64KiB) waits for ever. *)
+   When tasks run where they are created (before [lean_init_task_manager], or
+   without parallelism: see [Lean_task]), [IO.Process.output] reads standard
+   output to the end before standard error. A child that fills the pipe of its
+   standard error first (about 64KiB) therefore waits indefinitely. *)
 
 type stdio_config =
   { stdin_mode : int#;
@@ -1367,11 +1379,11 @@ type stdio_config =
   }
 
 (* Several tasks may wait for a child. Only one of them can be told by the
-   system that it has exited, so the first to wait does that ([reaping]) and
-   the others wait for it, with [lock] held to look at the fields. The exit
-   status of the child is only ever collected with [lock] held, which
-   [lean_io_process_child_kill] holds too: until it is collected, the
-   identifier of the child is not given to another process. *)
+   system that the child has exited, so the first task to wait asks the system
+   ([reaping]) and the others wait for that task, reading the fields with [lock]
+   held. The exit status of the child is only ever collected with [lock] held,
+   which [lean_io_process_child_kill] also holds. Until the status is collected,
+   the identifier of the child is not given to another process. *)
 type process =
   { pid : int;
     group : bool;
@@ -1391,8 +1403,8 @@ type child =
 let is_env_var_name name =
   not (String.equal name "" || String.contains name '=')
 
-(* The environment of the child, from that of this process if [inherit],
-   with [changes] made. *)
+(* The environment of the child, starting from that of this process if
+   [from_parent], with [changes] applied. *)
 let child_environment ~from_parent changes =
   let split entry =
     match String.index_opt entry '=' with
@@ -1418,10 +1430,9 @@ let child_environment ~from_parent changes =
   in
   Array.of_list (List.map (fun (n, v) -> n ^ "=" ^ v) vars)
 
-(* Starts the child, whose standard streams are [fds], and returns its
-   process identifier, or the negation of [errno]. See [lean_spawn.c]: the
-   child cannot be made with [Unix.fork], which fails once there are other
-   domains. *)
+(* Starts the child, whose standard streams are [fds], and returns its process
+   identifier or the negation of [errno]. See [lean_spawn.c]. The child cannot
+   be created with [Unix.fork], which fails once other domains exist. *)
 external spawn_process :
   string ->
   string array ->
@@ -1453,11 +1464,11 @@ let spawn_error ~cmd ~cwd error =
 
 let close_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
 
-(* The parent's end of a pipe to or from stream [i] of a child, as a handle;
-   [()] if the stream is not piped. Reading from a child does not block in
-   the channel, where nothing could be done for a child that waits for the
-   end of its own input: see [wait_for_pipe]. Only this process has the end
-   that it reads from, so the child is not affected. *)
+(* The parent's end of a pipe to or from stream [i] of a child, as a handle, or
+   [()] if the stream is not piped. Reading from a child does not block in the
+   channel, where nothing could be done for a child that waits for the end of
+   its own input (see [wait_for_pipe]). Only this process has the end that it
+   reads from, so making that end non-blocking does not affect the child. *)
 let parent_stream i = function
   | None -> Obj.repr ()
   | Some fd when i = 0 ->
@@ -1478,9 +1489,9 @@ let exit_code (status : Unix.process_status) =
   | WEXITED code -> code
   | WSIGNALED signal | WSTOPPED signal -> 128 + signal_code signal
 
-(* The exit code of the child if it has exited, unless a task is waiting for
-   it, which is then the one to find out. Called with the lock of [process]
-   held. *)
+(* The exit code of the child if it has exited, unless a task is waiting for the
+   child, in which case that task is the one to find out. Called with the lock
+   of [process] held. *)
 let exit_code_now process =
   match process.exit_code with
   | Some _ as code -> code
@@ -1494,13 +1505,14 @@ let exit_code_now process =
       Some code)
 
 (* The children whose exit codes are not known to have been collected. Lean's
-   event loop collects that of a child when it exits, whether or not anything
-   waits for it. Here those of the children that have exited are collected
-   whenever a child is started or waited for, so that a child nobody waits
-   for does not stay a zombie for ever; the code is kept in [process] for
-   whoever asks later. Only these children are asked about, one by one: the
-   process may have others that are not the runtime's. The lock of a
-   [process] is only ever taken after [children_lock], never before. *)
+   event loop collects the exit code of a child when it exits, whether or not
+   anything waits for it. Here the exit codes of the children that have exited
+   are collected whenever a child is started or waited for, so that a child that
+   nobody waits for does not remain a zombie indefinitely. The code is kept in
+   [process] for anyone who asks later. Only these children are queried, one by
+   one, since the process may have other children that do not belong to the
+   runtime. When both locks are held, [children_lock] is always taken before the
+   lock of a [process]. *)
 let children : process list ref = ref []
 
 let children_lock = Mutex.create ()
@@ -1528,10 +1540,10 @@ let new_process ~pid ~group =
   Mutex.protect children_lock (fun () -> children := process :: !children);
   process
 
-(* Held from the making of a child's pipes until the child exists. Where a
-   pipe cannot be made with its ends already closed on [exec], a child made
-   by another domain in between would inherit them, and the reader of the
-   pipe would wait for that child too. *)
+(* Held from the creation of the pipes of a child until the child exists. Where
+   a pipe cannot be created with its ends already marked to be closed on [exec],
+   a child created by another domain in between would inherit them, and the
+   reader of the pipe would wait for that child too. *)
 let spawn_lock = Mutex.create ()
 
 (* Whether the program is a host that keeps its own handling of [SIGPIPE]. *)
@@ -1556,8 +1568,8 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
   let modes =
     [| tag config.stdin_mode; tag config.stdout_mode; tag config.stderr_mode |]
   in
-  (* The pipes are for the piped streams: the child reads from the first end
-     of that of its standard input and writes to the second end of the
+  (* There is a pipe for each piped stream. The child reads from the first end
+     of the pipe for its standard input, and writes to the second end of the
      others. *)
   let pipes = Array.make 3 None in
   let child_end i =
@@ -1578,9 +1590,10 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
       then None
       else Some (child_environment ~from_parent:inherit_env env)
     in
-    (* So that what was written before comes before what the child writes.
-       Lean does not fail when this does not work (on a full device, or a
-       full pipe that does not block), and nor does this. *)
+    (* The standard channels are flushed so that the output written so far
+       appears before the output of the child. Lean does not fail when this
+       flush fails (on a full device, or a full non-blocking pipe), and neither
+       does this function. *)
     List.iter
       (fun channel ->
         try Out_channel.flush channel with Sys_error _ | Sys_blocked_io -> ())
@@ -1623,7 +1636,7 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
         process = new_process ~pid ~group:setsid
       }
   in
-  (* [start], which leaves no descriptor open if it fails. *)
+  (* As [start], but leaves no descriptor open if it fails. *)
   let attempt () =
     match start () with
     | pid -> pid
@@ -1649,8 +1662,8 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
     Error (spawn_error ~cmd ~cwd error)
   | exception Unix.Unix_error (error, _, _) -> Error (decode_unix_error error)
 
-(* Whether the child has exited, waiting for it to if [block], without
-   collecting its exit status: see [lean_spawn.c]. *)
+(* Whether the child has exited, waiting for it to exit if [block], without
+   collecting its exit status (see [lean_spawn.c]). *)
 external child_exited : int -> bool -> int = "lean_child_exited"
 
 let exited ~block pid =
@@ -1659,12 +1672,12 @@ let exited ~block pid =
   | 1 -> true
   | code -> raise (Unix.Unix_error (error_of_errno (-code), "waitid", ""))
 
-(* Waits for the child to exit, without collecting its exit status. It may
-   be waiting for the end of its standard input, or for a file lock, which
-   Lean would have closed or released when the handle was dropped: while an
-   open handle may be awaited ([awaited]), this collects now and then, after
-   twice as long each time up to [longest_wait], to close those that are
-   unreachable. *)
+(* Waits for the child to exit, without collecting its exit status. The child
+   may be waiting for the end of its standard input, or for a file lock, which
+   Lean would have closed or released when the handle was dropped. While an open
+   handle may be awaited ([awaited]), this function therefore collects from time
+   to time, with the interval doubling each time up to [longest_wait], to close
+   the unreachable handles. *)
 let wait_for_exit pid =
   let rec poll ~delay ~until_collection ~interval =
     if not (exited ~block:false pid)
@@ -1687,8 +1700,8 @@ let wait_for_exit pid =
   then poll ~delay:0.001 ~until_collection:0. ~interval:0.01
   else ignore (exited ~block:true pid : bool)
 
-(* Called with the lock of [process] held, which is released while this
-   waits for the child itself, and taken again to collect its exit
+(* Called with the lock of [process] held. The lock is released while this
+   function waits for the child itself, and taken again to collect its exit
    status. *)
 let rec wait_for_code process =
   match process.exit_code with
@@ -1714,8 +1727,8 @@ let rec wait_for_code process =
       | None -> wait_for_code process)
     | Error exn -> raise exn)
 
-(* The child keeps its pipes open while this waits, which collects: see
-   [using]. *)
+(* The child keeps its pipes open while this function waits, since the wait may
+   collect (see [using]). *)
 let lean_io_process_child_wait (_ : stdio_config) child : int io =
   let process = child.process in
   using child (fun () ->
@@ -1723,10 +1736,11 @@ let lean_io_process_child_wait (_ : stdio_config) child : int io =
           reap_children ();
           Mutex.protect process.lock (fun () -> wait_for_code process)))
 
-(* While a task waits for the child, that task is the one to find out that
-   it has exited. A program may call this again and again until the child
-   has exited, which may wait for a handle to be closed, as [wait_for_exit]
-   does: so this collects too, at a bounded rate. *)
+(* While a task waits for the child, that task is the one to find out that the
+   child has exited. A program may call this function repeatedly until the child
+   has exited, and the child may be waiting for a handle to be closed, as
+   described for [wait_for_exit]. This function therefore collects too, at a
+   bounded rate. *)
 let lean_io_process_child_try_wait (_ : stdio_config) child : int option io =
   let process = child.process in
   using child (fun () ->
@@ -1735,13 +1749,14 @@ let lean_io_process_child_try_wait (_ : stdio_config) child : int option io =
           reap_children ();
           Mutex.protect process.lock (fun () -> exit_code_now process)))
 
-(* A process group is signalled even after its leader has exited; a
-   process that has exited and been waited for is not. *)
+(* A process group is signalled even after its leader has exited. A process that
+   has exited and been waited for is not signalled. *)
 let lean_io_process_child_kill (_ : stdio_config) child force : unit io =
   let process = child.process in
   let signal = if tag force <> 0 then Sys.sigkill else Sys.sigterm in
-  (* With the lock, the exit status is not being collected meanwhile: once it
-     has been, the identifier of the child may be that of another process. *)
+  (* With the lock held, the exit status cannot be collected concurrently. Once
+     it has been collected, the identifier of the child may belong to another
+     process. *)
   Mutex.protect process.lock (fun () ->
       match process.group, process.exit_code with
       | false, Some _ -> Ok ()
@@ -1756,21 +1771,21 @@ let lean_io_process_child_kill (_ : stdio_config) child force : unit io =
 let lean_io_process_child_pid (_ : stdio_config) child =
   untag child.process.pid
 
-(* The caller is to keep [rest], the child without its standard input, and
-   drop [child], which holds the handle of that input: once the handle is
-   unreachable the pipe is closed, and the child sees the end of its input.
-   Inlined, this would let the compiler read the other fields from [child]
-   instead of [rest], keeping [child] and the pipe alive. Childinput waits
-   for a child that reads its input to the end. *)
+(* The caller must keep [rest], the child without its standard input, and drop
+   [child], which holds the handle of that input. Once the handle is
+   unreachable, the pipe is closed and the child sees the end of its input. If
+   this function were inlined, the compiler could read the other fields from
+   [child] instead of [rest], keeping [child] and the pipe alive. The test
+   Childinput waits for a child that reads its input to the end. *)
 let[@inline never] lean_io_process_child_take_stdin (_ : stdio_config) child =
   let rest = Sys.opaque_identity { child with child_stdin = Obj.repr () } in
   Ok (child.child_stdin, rest)
 
 let lean_io_exit code = Lean_exit.exit_now (tag code)
 
-(* Lean's [IO.Process.forceExit] is C's [_Exit]: it runs nothing, flushes
-   nothing and frees nothing, so it cannot race with another domain that ends
-   the process, and owns nothing ([Lean_exit.exit_now]). *)
+(* Lean's [IO.Process.forceExit] is C's [_Exit]. It runs, flushes and frees
+   nothing. It therefore cannot race with another domain that is ending the
+   process, and does not claim the end of the process ([Lean_exit.exit_now]). *)
 let lean_io_force_exit code = Unix._exit (tag code)
 
 (* Tasks and promises: see [Lean_task]. As in Lean, a program calls
@@ -1876,14 +1891,14 @@ let error_to_string (error : io_error) =
   | Unsupported_operation (details, code) ->
     described "unsupported operation" code (Some details)
 
-(* Not functions of Lean's runtime, hence their names. The compiler calls
-   [oxcaml_run_init] on the result of each action run when a module is
-   initialised, and [oxcaml_mark_persistent] on each constant of a module when
-   it has been computed: every domain can reach these values, so they are
-   shared (see [Lean_share]). An initialiser that fails ends the program as
-   the [main] function that Lean generates does, whatever the entry point of
-   the program is: nothing can catch an exception raised while a unit is
-   initialised either. *)
+(* These are not functions of Lean's runtime, hence their names. The compiler
+   emits a call to [oxcaml_run_init] on the result of each action run when a
+   module is initialised, and to [oxcaml_mark_persistent] on each constant of a
+   module once it has been computed. Every domain can reach these values, so
+   they are shared (see [Lean_share]). An initialiser that fails ends the
+   program as the [main] function generated by Lean does, regardless of the
+   entry point of the program. In any case, nothing can catch an exception
+   raised while a unit is initialised. *)
 let oxcaml_mark_persistent (value : Obj.t) = Lean_share.persist value
 
 let oxcaml_run_init (result : Obj.t io) =

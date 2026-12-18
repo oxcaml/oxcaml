@@ -26,10 +26,9 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Operations of the runtime that have little to do with each other: the
-identity of references, marking and forgetting values, heartbeats, the
-platform, and the debugging helpers, which print on standard error and give
-their argument back. -/
+/-! Unrelated operations of the runtime: the identity of references, marking
+and forgetting values, heartbeats, the platform, and the debugging helpers,
+which print on standard error and return their argument. -/
 
 structure Config where
   name : String
@@ -74,8 +73,8 @@ def references : IO (List String) := do
   return [toString same, toString different, toString afterSet, viaTask,
     toString (← strings.ptrEq strings), toString (← strings.ptrEq strings')]
 
-/-- Heartbeats count allocations, so only bounds are printed. The number is a
-`UInt64`: one that does not fit is set modulo `2 ^ 64`. -/
+/-- Heartbeats count allocations, so only bounds are printed. The count is a
+`UInt64`, so a value that does not fit is reduced modulo `2 ^ 64`. -/
 def heartbeats : IO (List String) := do
   IO.setNumHeartbeats 1000000
   IO.setNumHeartbeats 0

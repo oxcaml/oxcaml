@@ -75,8 +75,8 @@ let components (decls : L.decl list) ~init_order =
       (fun map (index, (decl : L.decl)) -> String_map.add decl.name index map)
       String_map.empty indexed
   in
-  (* Initialisation with effects happens in the given order: each such
-     declaration depends on the one before it. *)
+  (* Initialisations with effects happen in the given order, so each such
+     declaration is made to depend on the one before it. *)
   let rec predecessors names map =
     match names with
     | previous :: (name :: _ as names) ->

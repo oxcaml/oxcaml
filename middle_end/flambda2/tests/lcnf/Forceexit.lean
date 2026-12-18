@@ -26,8 +26,9 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Leaving the program at once, without running what is left of it:
-`forceExit` gives the exit code, and what was flushed before it stays. -/
+/-! `forceExit` leaves the program immediately, without running the rest of
+it. The program exits with the code passed to `forceExit`, and output
+flushed before the call is preserved. -/
 
 def cleanup : IO Unit := IO.println "not reached"
 

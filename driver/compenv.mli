@@ -85,9 +85,10 @@ val anonymous : string -> unit
 val impl : string -> unit
 val intf : string -> unit
 
-(** How to compile a Lean source file, when the compiler can: given the ways
-    to compile an interface and an implementation, and the name of the file,
-    returns the object file of its unit. *)
+(** The function that compiles a Lean source file, if this compiler can
+    compile Lean files. It takes functions that compile an interface and an
+    implementation, and the name of the file, and returns the name of the
+    [.cmx] file of its unit. *)
 val compile_lean_file :
   (interface:(source_file:string -> output_prefix:string -> unit) ->
   implementation:(source_file:string -> output_prefix:string -> unit) ->

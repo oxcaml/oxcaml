@@ -87,8 +87,8 @@ val lean_modules : string list ref
 val lean_deps : bool ref
 val lean_module : bool ref
 
-(** Units that the Lean unit being compiled must be linked with although its
-    code need not refer to them (set by the driver). *)
+(** Units with which the Lean unit being compiled must be linked, even if its
+    code does not refer to them (set by the driver). *)
 val lean_required_units : string list ref
 val module_entry_functions_section : bool ref
 

@@ -27,8 +27,8 @@
 -/
 
 /-! A handle is not closed while it is being read from, even if nothing else
-refers to it: here a handle that only the read itself uses, at a time when
-the runtime looks for handles that have been dropped. -/
+refers to it. Here the handle is used only by the read itself, at a time when
+the runtime is looking for dropped handles. -/
 
 def firstLine : IO String := do
   let child ← IO.Process.spawn {

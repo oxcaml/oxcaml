@@ -26,11 +26,12 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! A promise whose only reference is the value of another promise, which
-has been resolved and dropped: the end of the program finds it dropped, and
-the task that waits for it goes on. With no argument, the promise is
-dropped as it stands. Main uses the promise for the last time after its last
-output, so that the order of the lines is fixed in Lean too. -/
+/-! A promise whose only reference is the value of another promise, which has
+been resolved and dropped. At the end of the program the promise is found to
+be dropped, and the task waiting for it continues. When no argument is
+given, the promise is dropped without being stored in another one. `main`
+uses the promise for the last time after its final output, so that the lines
+are printed in a fixed order in Lean too. -/
 
 @[noinline] def report (t : Task (Option Nat)) (ready : IO.Promise Unit) :
     IO Unit := do

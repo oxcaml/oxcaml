@@ -26,10 +26,10 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Floating-point literals of many shapes, by their bits: the compiler
-writes them as constants, which must be the numbers that Lean's library
-computes. Some of them, in [scientific], are also computed when the program
-runs, from a mantissa and an exponent that the compiler does not know. -/
+/-! Floating-point literals of many forms, compared by their bits. The
+compiler emits them as constants, which must equal the numbers computed by
+Lean's library. Some of them, in [scientific], are also computed at run time
+from a mantissa and an exponent that the compiler does not know. -/
 
 def doubles : List Float :=
   [0.0, -0.0, 1.0, -1.0, 0.1, 0.25, 0.5, 65536.0, 1.5e3, -2.5e-3,
@@ -50,7 +50,7 @@ def singles : List Float32 :=
    0.30000001192092896, 3.141592653589793238462643383279, 1e10, 1e11,
    8388608.5, 8388609.5, 123456789012345678901234567890.0]
 
-/-- Literals where they are used, not in a list. -/
+/-- Literals at their point of use rather than in a list. -/
 @[noinline] def scaled (x : Float) : Float := x * 0.1 + 1e-7 - 2.5e10
 
 @[noinline] def pick (b : Bool) : Float := if b then -1.5e3 else 2.5e-3
@@ -69,8 +69,8 @@ def singles : List Float32 :=
 @[noinline] def conversions (x : Float) : List Float :=
   [x + Float.ofBits 0x3ff8000000000000, x + (0.1 : Float32).toFloat]
 
-/-- The numbers Lean reads as these mantissas and exponents, which the
-compiler cannot know here. -/
+/-- Numbers given as the mantissa and exponent that Lean produces when reading
+them. The compiler cannot know these values here. -/
 def scientific : List (Nat × Bool × Nat) :=
   [(0, false, 0), (1, true, 1), (25, true, 2), (15, false, 2), (1, false, 22),
    (1, false, 23), (9007199254740993, false, 0),

@@ -27,7 +27,7 @@
 -/
 
 /-! An error that [main] does not catch ends the program with status 1, after
-printing it on standard error as Uncaught.stderr.expected says. -/
+printing it on standard error as shown in Uncaught.stderr.expected. -/
 
 def main : IO Unit := do
   IO.println "before"

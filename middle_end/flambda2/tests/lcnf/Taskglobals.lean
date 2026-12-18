@@ -26,7 +26,7 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Values of a module that the tasks of `Taskrefs` share. -/
+/-! Module-level values shared by the tasks of `Taskrefs`. -/
 
 initialize globalCounter : IO.Ref Nat ← IO.mkRef 0
 

@@ -58,15 +58,15 @@ type function_definition =
     closure_symbol : Symbol.t;
     body : L.code;
     cell : (int * L.ty) option
-        (** For the function that computes a closed term: where the value is
-            kept, and its type. *)
+        (** For the function that computes a closed term, the index at which the
+            value is stored, and its type. *)
   }
 
 type constant_body =
   | Compute of L.code
   | Compute_static of L.code
-      (** A closed term made of literals and constructors: nothing mutable, so
-          nothing for the runtime to mark as shared. *)
+      (** A closed term made of literals and constructors. It contains nothing
+          mutable, so the runtime has nothing to mark as shared. *)
   | Initialise of string  (** The result of running an [IO] action. *)
 
 type constant_definition =
@@ -75,7 +75,7 @@ type constant_definition =
     body : constant_body
   }
 
-(** What has to be defined for a component. *)
+(** The definitions required for a component. *)
 type definition =
   | Functions of
       { recursive_group : string list option;
@@ -88,7 +88,7 @@ type definition =
         functions : function_definition list
       }
       (** Constants whose values depend on themselves, and the functions through
-          which they do. *)
+          which the dependency passes. *)
   | No_definition
 
 let function_definition t (decl : L.decl) =
@@ -158,12 +158,12 @@ let definition t component =
 
 (* Functions *)
 
-(** Every domain can reach a constant, so the runtime is told of each one that
-    is an object when it has been computed, as Lean's initialisers call
-    [lean_mark_persistent]: [oxcaml_mark_persistent] marks the arrays,
-    references and so on that the constant refers to as shared. (The result of
-    an [initialize] action is handled by [oxcaml_run_init].) [body] receives the
-    constant. *)
+(** Every domain can reach a constant. The runtime is therefore notified of each
+    constant that is an object once it has been computed, in the same way that
+    Lean's initialisers call [lean_mark_persistent]. [oxcaml_mark_persistent]
+    marks as shared the objects that the constant refers to, such as arrays and
+    references. The result of an [initialize] action is handled by
+    [oxcaml_run_init] instead. [body] receives the constant. *)
 let mark_persistent t env (ty : L.ty) value ~(body : Simple.t -> RE.t) =
   match ty with
   | Object | Tobject ->
@@ -174,11 +174,12 @@ let mark_persistent t env (ty : L.ty) value ~(body : Simple.t -> RE.t) =
   | Float32 ->
     body value
 
-(** The end of the function that computes a closed term: the value is boxed,
-    marked as shared, and kept in the unit's array unless another domain has put
-    one there meanwhile; what the array then holds is returned, so that every
-    use of the term gives the same object. The value is marked before it is
-    stored, since other domains can reach it from then on. *)
+(** The end of the function that computes a closed term. The value is boxed and
+    marked as shared. It is then stored in the unit's array, unless another
+    domain has already stored a value there. The function returns the array
+    element, so that every use of the term yields the same object. The value is
+    marked before it is stored, since other domains can reach it from that
+    point. *)
 let keep_closed_term (t : G.t) ~index ~ty (env : E.t) value =
   let unit = G.compilation_unit t in
   let unset = Simple.symbol (Lcnf_names.unset_symbol unit) in
@@ -204,7 +205,7 @@ let static_code t translators ~recursive_group (f : function_definition) =
       (translators.function_code ~recursive_group ~finish f.decl f.code_id
          f.body) )
 
-(** Each function gets a set of closures of its own, with no environment. *)
+(** Each function has its own set of closures, with no environment. *)
 let static_closure code_id function_slot closure_symbol ~dbg =
   let function_decls =
     Function_declarations.create
@@ -236,8 +237,9 @@ let define_functions t translators ~recursive_group functions ~body =
 
 (* Constants *)
 
-(** Runs the [IO] action declared as [name], when the module is initialised.
-    [body] receives its result; an error ends the program. *)
+(** Runs the [IO] action declared as [name] when the module is initialised.
+    [body] receives its result. If the action returns an error, the program
+    terminates. *)
 let run_io_action t env name ~(body : Simple.t -> RE.t) =
   match Calls.full_application t env name [Erased_arg] with
   | Call call ->
@@ -283,8 +285,8 @@ let define_constant t translators (env : E.t)
         mark_persistent t env decl.result value ~body:store)
   | Compute_static constant_code -> compute constant_code ~share:store
 
-(** Stand-ins for constants that cannot be computed, so that their symbols are
-    defined. *)
+(** Placeholders for constants that cannot be computed, so that their symbols
+    are still defined. *)
 let define_placeholders t (constants : constant_definition list) ~body =
   let patterns, consts =
     List.map
@@ -296,7 +298,7 @@ let define_placeholders t (constants : constant_definition list) ~body =
   in
   B.create_static_let t patterns consts ~body
 
-(** Defines everything in the given components, in order; [body] receives the
+(** Defines everything in the given components, in order. [body] receives the
     values of the constants. *)
 let rec define_components t translators env components ~constant_values
     ~(body : constant_values:Simple.t String_map.t -> RE.t) =
@@ -339,8 +341,8 @@ let rec define_components t translators env components ~constant_values
 
 (* The module block and the string literals *)
 
-(** The things defined by this unit, which stay available to units compiled from
-    other Lean modules by being fields of the module block. *)
+(** The symbols defined by this unit that remain available to units compiled
+    from other Lean modules, by being fields of the module block. *)
 let defined_symbols t (decls : L.decl list) =
   List.filter_map
     (fun (decl : L.decl) ->
@@ -356,8 +358,8 @@ let defined_symbols t (decls : L.decl list) =
         None)
     decls
 
-(** The module block, laid out as {!t} says; [hidden] are the exported symbols.
-*)
+(** The module block. Its layout is described on {!Lcnf_unit.module_block_size}.
+    [hidden] are the exported symbols. *)
 let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
     ~constant_values ~body =
   let closure name =
@@ -375,8 +377,8 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
     match G.global_of_decl t decl with
     | Function { closure_symbol; _ } -> (
       if
-        (* OxCaml code calls functions with boxed arguments only. Lean makes a
-           boxed version of every function that takes or returns anything
+        (* OxCaml code calls functions with boxed arguments only. Lean generates
+           a boxed version of every function that takes or returns anything
            else. *)
         L.is_boxed_only decl
       then Simple.symbol closure_symbol
@@ -397,7 +399,7 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
     | Imported _ | Inlined_constant _ | Lazy_constant _ | Recomputed_constant _
     | Runtime _ | External _ | Missing_extern _ | Missing_declaration
     | Unsupported_global _ ->
-      (* The exporter only makes roots of declarations that have code or are
+      (* The exporter only marks as roots the declarations that have code or are
          computed by an initialiser. *)
       L.error
         "The root %s is imported or external; expected a declaration with code \
@@ -425,8 +427,8 @@ let define_strings t ~body =
     in
     B.create_static_let t patterns consts ~body
 
-(** The closure that stands for erased values is defined, when it is used, ahead
-    of everything else. *)
+(** The closure that represents erased values is defined ahead of everything
+    else, if it is used. *)
 let define_erased (t : G.t) ~erased_code ~body =
   if not (G.erased_used t)
   then body
@@ -443,10 +445,11 @@ let define_erased (t : G.t) ~erased_code ~body =
       [Flambda.Static_const_or_code.create_code (erased_code ()); closure]
       ~body
 
-(** The closed terms that are computed when first used are kept in an array,
-    made when the unit is initialised, whose elements are at first a block that
-    is nothing else. The array is mutable, so it cannot be static data itself:
-    it is the field of a block that is. *)
+(** The closed terms that are computed when first used are stored in an array,
+    which is created when the unit is initialised. Initially every element is
+    the same marker block, which serves no other purpose. The array is mutable,
+    so it cannot itself be static data. Instead, it is the field of a static
+    block. *)
 let define_closed_terms (t : G.t) env ~body =
   if G.lazy_count t = 0
   then body
@@ -491,9 +494,9 @@ let create (t : G.t) env (program : L.t) ~module_symbol ~return_continuation
     exported_symbols = hidden
   }
 
-(* Lean compiles a module only if everything its code refers to has code or is
-   an external function, so a declaration without code is an error like the
-   others. *)
+(* Lean only compiles a module if everything that its code refers to has code or
+   is an external function. A declaration without code is therefore treated as
+   an error, like the other problems. *)
 let report_problems t (program : L.t) =
   let missing =
     List.map

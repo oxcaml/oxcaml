@@ -27,8 +27,9 @@
 -/
 
 /-! A promise is not dropped while the program can still resolve it, even if
-the runtime looks for dropped promises meanwhile: it does when the main
-function waits for a task that nothing running can finish. -/
+the runtime looks for dropped promises before it is resolved. The runtime
+does so when the main function waits for a task that no running code can
+finish. -/
 
 def dropped : BaseIO (Task (Option Nat)) := do
   let q : IO.Promise Nat ← IO.Promise.new

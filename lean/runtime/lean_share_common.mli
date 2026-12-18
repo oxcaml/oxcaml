@@ -25,9 +25,10 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(** Lean's [ShareCommon.shareCommon]: the value, with every two equal
-    constructors, arrays, strings or numbers within it made the same block,
-    except that two equal constructors with a [Float32] field may stay distinct
-    (the unused half of the field's word can differ). Closures, thunks, tasks,
-    references and external objects are kept as they are and not looked into. *)
+(** Lean's [ShareCommon.shareCommon]. Returns the value in which any two equal
+    constructors, arrays, strings or numbers are the same block. However, two
+    equal constructors with a [Float32] field may remain distinct, because the
+    unused half of the word containing the field can differ. Closures, thunks,
+    tasks, references and external objects are left unchanged and are not
+    traversed. *)
 val share_common : Obj.t -> Obj.t

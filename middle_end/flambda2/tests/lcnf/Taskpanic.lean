@@ -27,15 +27,15 @@
 -/
 
 /-! An internal panic of the runtime in a task ends the program with status 1,
-after printing on standard error what Taskpanic.stderr.expected says, as on
-the main thread: it is not the failure of the task, and the program does not
-go on. -/
+after printing the message in Taskpanic.stderr.expected on standard error, as
+on the main thread. The panic does not merely cause the task to fail, and the
+program does not continue. -/
 
 @[noinline] def pow (exponent : Nat) : Nat := 2 ^ exponent
 
 def main : IO Unit := do
   IO.println "before"
-  -- Not a constant, which the compiler could compute.
+  -- Not a constant, so that the compiler cannot compute it.
   let exponent ← IO.mkRef (2 ^ 32)
   let task ← IO.asTask (prio := .dedicated) do
     IO.println s!"not reached: {pow (← exponent.get)}"

@@ -26,16 +26,16 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** How Lean's types of values are represented: kinds, arities, and which
+(** The representation of Lean's types of values: kinds, arities and which
     parameters are passed. *)
 
-(** [Void] is only expected as the type of a parameter: see {!param_arity}. *)
+(** [Void] is only expected as the type of a parameter (see {!param_arity}). *)
 val kind_of_ty : Lcnf.ty -> Flambda_kind.With_subkind.t
 
 (** The arity of a result of the given type: a single value. *)
 val result_arity : Lcnf.ty -> [`Complex] Flambda_arity.t
 
-(** Whether the type is [Void], which values that are not passed have. *)
+(** Whether the type is [Void], the type of values that are not passed. *)
 val is_void : Lcnf.ty -> bool
 
 (** The arity of a declaration's parameters. Parameters of type [Void] (such as
@@ -52,7 +52,7 @@ val non_void_args : Lcnf.binder list -> 'a list -> 'a list
     parameters are not. *)
 val is_passed_to_extern : Lcnf.ty -> bool
 
-(** The parameters of an extern declaration that are really passed, and the
+(** The parameters of an extern declaration that are passed, and the
     corresponding arguments. The lists have the same length. *)
 val extern_params_and_args :
   Lcnf.binder list -> 'a list -> Lcnf.binder list * 'a list
@@ -64,6 +64,6 @@ val is_closure_compatible : Lcnf.decl -> bool
 (** How a scalar is stored in a constructor. *)
 val flat_suffix_element : Lcnf.ty -> Flambda_kind.Flat_suffix_element.t
 
-(** The bits of a small unsigned integer, for the types that have fewer than a
-    naked immediate does. *)
+(** The mask of the bits of a small unsigned integer, for the types that have
+    fewer bits than a naked immediate. *)
 val narrow_mask : Lcnf.ty -> int option

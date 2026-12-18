@@ -26,8 +26,8 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Text that is read is valid UTF-8: what is not is replaced as Lean's
-runtime replaces it. -/
+/-! Text that is read is valid UTF-8. Invalid sequences are replaced in the
+same way as by Lean's runtime. -/
 
 def lines (bytes : ByteArray) : IO (List (List UInt8)) := do
   IO.FS.writeBinFile "textinput.tmp" bytes

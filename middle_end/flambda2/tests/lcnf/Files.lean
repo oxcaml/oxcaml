@@ -27,7 +27,7 @@
 -/
 
 /-! Files and directories, with relative paths in the current directory. The
-test removes what it creates. -/
+test removes the files that it creates. -/
 
 open System (FilePath)
 
@@ -46,8 +46,8 @@ def attempt (name : String) (x : IO String) : IO Unit := do
   try IO.println s!"{name}: {← x}"
   catch e => IO.println s!"{name}: error {describe e}"
 
-/-- Tasks that read lines from one handle each get whole lines: a line is
-not made of the characters that several of them happened to read. -/
+/-- Tasks that read lines from a shared handle each receive whole lines. No
+line is assembled from characters read by several tasks. -/
 def sharedLines (file : FilePath) (count : Nat) : IO String := do
   let lines := (Array.range count).map fun i => s!"line {i} of the file\n"
   IO.FS.writeFile file (lines.foldl (· ++ ·) "")
@@ -204,8 +204,8 @@ def main : IO Unit := do
   attempt "realPath missing"
     (do let _ ← IO.FS.realPath (dir / "missing"); pure "")
   attempt "user error" (throw (IO.userError "boom"))
-  -- A path with a NUL byte is refused: it does not name the file whose name
-  -- is what comes before that byte.
+  -- A path containing a NUL byte is rejected. It does not refer to the file
+  -- named by the part before that byte.
   let nul : FilePath := file.toString ++ "\x00x"
   let other := dir / "other.txt"
   let refused (name : String) (x : IO Unit) : IO Unit := do

@@ -37,8 +37,8 @@ def sign (i : Int) : Int := match i with
   | .ofNat _ => 1
   | .negSucc _ => -1
 
-/-- The tag of the object that represents `x`. That of an immediate is the
-immediate itself, as a number of 32 bits. -/
+/-- The tag of the object that represents `x`. For an immediate, the tag is
+the immediate itself, as a 32-bit number. -/
 @[noinline] unsafe def intTagImpl (x : Int) : Nat := getObjTagNat x
 @[implemented_by intTagImpl] opaque intTag (x : Int) : Nat
 @[noinline] unsafe def natTagImpl (x : Nat) : Nat := getObjTagNat x

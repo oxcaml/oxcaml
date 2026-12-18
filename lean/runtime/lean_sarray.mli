@@ -26,11 +26,11 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Lean scalar arrays: [ByteArray] and [FloatArray]. They are persistent
-    vectors, as Lean's arrays are here: see [Lean_vector]. *)
+(** Lean scalar arrays: [ByteArray] and [FloatArray]. Like Lean arrays in this
+    runtime, they are persistent vectors (see [Lean_vector]). *)
 
-(** A scalar array whose leaves are of type ['buffer] and hold elements of type
-    ['element]. *)
+(** A scalar array whose leaves are of type ['buffer] and contain elements of
+    type ['element]. *)
 type ('buffer, 'element) t
 
 (** The number of elements. *)
@@ -39,7 +39,7 @@ val size : (_, _) t -> int @@ portable
 module type S = sig
   @@ portable
 
-  (** A buffer of elements, which is also the type of the leaves. *)
+  (** The type of buffers of elements, which is also the type of the leaves. *)
   type buffer
 
   (** The type of the elements. *)
@@ -48,59 +48,63 @@ module type S = sig
   (** An array of [element]s whose leaves are [buffer]s. *)
   type nonrec t = (buffer, element) t
 
-  (** The empty array: no capacity is reserved. *)
+  (** The empty array. No capacity is reserved. *)
   val create : capacity:int -> t
 
-  (** An array of the given size, whose elements are all the one given. The size
-      must not be negative. *)
+  (** An array of the given size in which every element is the given element.
+      The size must not be negative. *)
   val make : int -> element -> t
 
   (** The function is applied to the indices in increasing order. *)
   val init : int -> (int -> element) -> t
 
-  (** The array of all the elements of the buffer, which must not be used
+  (** The array of all the elements of the buffer. The buffer must not be used
       afterwards. *)
   val of_buffer : buffer -> t
 
-  (** A new buffer with the elements of the array. An array can have more
-      elements than a buffer can hold: making the buffer fails then. *)
+  (** A new buffer containing the elements of the array. An array can have more
+      elements than a buffer can hold, in which case creating the buffer
+      fails. *)
   val to_buffer : t -> buffer
 
-  (** A new buffer with the [len] elements from [pos]. Neither may be
-      negative, nor their sum more than the size: it is not checked. *)
+  (** A new buffer containing the [len] elements starting at [pos]. Neither
+      [pos] nor [len] may be negative, and their sum must not exceed the size.
+      This is not checked. *)
   val sub : t -> pos:int -> len:int -> buffer
 
-  (** The index must be at least 0 and less than the size: it is not
+  (** The index must be at least 0 and less than the size. This is not
       checked. *)
   val get : t -> int -> element
 
-  (** The index must be at least 0 and less than the size: it is not
+  (** The index must be at least 0 and less than the size. This is not
       checked. *)
   val set : t -> int -> element -> t
 
   (** The array with the element added at the end. *)
   val push : t -> element -> t
 
-  (** The array of the first elements of the one given, as many as the
-      number, which must be from 0 to the size: it is not checked. It costs
-      in proportion to the logarithm of the size. *)
+  (** [truncate t n] returns the array of the first [n] elements of [t]. [n]
+      must be between 0 and the size inclusive. This is not checked. The cost is
+      proportional to the logarithm of the size. *)
   val truncate : t -> int -> t
 
-  (** The array with the elements of the buffer in place of its own from
-      [pos] on, and after them if there are more. [pos] must be from 0 to the
-      size: it is not checked. The buffer is only read. *)
+  (** The array with its elements from [pos] onwards replaced by those of the
+      buffer. If the buffer extends past the end of the array, the array is
+      extended. [pos] must be between 0 and the size inclusive. This is not
+      checked. The buffer is not modified. *)
   val write : t -> pos:int -> buffer -> t
 
-  (** Applies the function to buffers that between them hold the elements of
-      the array, in order. It must not write them. *)
+  (** Applies the function, in order, to buffers that together contain the
+      elements of the array. The function must not write to the buffers. *)
   val iter_leaves : t -> (buffer -> unit) -> unit
 
-  (** Compares the elements that two arrays have at the same indices. The
-      function is applied, in the order of the elements, to two buffers that
-      start with the elements of the two arrays from one index on, and to how
-      many of them to compare; it must not write the buffers. The result is
-      the first that the function gives that is not 0, or 0 once the shorter
-      array has no more elements. *)
+  (** Compares two arrays element by element over their common indices. The
+      function is applied repeatedly, in the order of the elements, to two
+      buffers and a length [len]. The buffers start with the elements of the two
+      arrays from the same index, and [len] is the number of elements to
+      compare. The function must not write to the buffers. The result is the
+      first non-zero result of the function, or 0 if there is none before the
+      end of the shorter array. *)
   val compare_leaves : t -> t -> (buffer -> buffer -> len:int -> int) -> int
 end
 

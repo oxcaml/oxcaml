@@ -26,11 +26,11 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Promises that are dropped while tasks wait for them, while the other
-tasks keep the pool busy, and at the end of the program: a task that waits
-for one gets `none`, as in Lean, whatever else runs. -/
+/-! Promises are dropped while tasks wait for them, both while other tasks
+keep the pool busy and at the end of the program. A task waiting for such a
+promise receives `none` as in Lean, regardless of what else is running. -/
 
-/-- The task of a promise that is dropped at once. -/
+/-- The result task of a promise that is dropped immediately. -/
 @[noinline] def lost : BaseIO (Task (Option Nat)) := do
   let p ← IO.Promise.new (α := Nat)
   return p.result?
@@ -54,8 +54,8 @@ promise. -/
   note.resolve ()
   return x.get
 
-/-- Two tasks that force a thunk that waits for a promise, which is then
-dropped: the second waits for the first, which holds the thunk. -/
+/-- Two tasks force a thunk that waits for a promise, which is then dropped.
+The second task waits for the first, which holds the thunk. -/
 @[noinline] def held : IO (Task Nat × Task Nat) := do
   let gate ← IO.Promise.new (α := Nat)
   let a ← IO.Promise.new (α := Unit)
@@ -70,9 +70,10 @@ dropped: the second waits for the first, which holds the thunk. -/
   discard <| gate.isResolved
   return (low, high)
 
-/-- Prints whether a promise was resolved while main had it, then what its
-task gives once main has dropped it. Main prints nothing then, as the order
-of its output and the task's would not be fixed, in Lean either. -/
+/-- Prints whether a promise was resolved while `main` held it, then the value
+of its task once `main` has dropped it. `main` prints nothing at that point,
+because the order of its output relative to that of the task would not be
+fixed, even in Lean. -/
 @[noinline] def report (t : Task (Option Nat)) (resolved : Task (Option Bool))
     (ready : IO.Promise Unit) : IO Unit := do
   ready.resolve ()
@@ -86,11 +87,11 @@ def main : IO Unit := do
   IO.println s!"while busy: {← IO.wait dropped}"
   stop.set true
   discard <| IO.wait work
-  -- While a task waits for a thunk that the task which waits for the promise
-  -- holds.
+  -- While a task waits for a thunk held by the task that is waiting for the
+  -- promise.
   let (low, high) ← held
   IO.println s!"held: {← IO.wait low} {← IO.wait high}"
-  -- In a task with a domain of its own, for a promise that it made.
+  -- In a task with a dedicated domain, for a promise that the task created.
   let own ← IO.asTask (prio := .dedicated) do IO.wait (← lost)
   IO.println s!"dedicated: {← IO.ofExcept (← IO.wait own)}"
   -- At the end of the program: the promise is dropped when main returns.

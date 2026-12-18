@@ -26,8 +26,8 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(* Writes the picture that the Lean module [Mandel] computes as a PNG file. The
-   PNG is assembled here: the pixels are stored without compression. *)
+(* Writes the picture computed by the Lean module [Mandel] to a PNG file. The
+   file is assembled here, with the pixels stored uncompressed. *)
 
 let crc_table =
   Array.init 256 (fun n ->
@@ -81,7 +81,7 @@ let zlib_stored raw =
 
 let write_png file ~width ~height rgb =
   let stride = 3 * width in
-  (* Each row is preceded by the number of its filter: none. *)
+  (* Each row is preceded by its filter type: 0, meaning no filter. *)
   let raw = Bytes.make (height * (stride + 1)) '\000' in
   for y = 0 to height - 1 do
     Bytes.blit rgb (y * stride) raw ((y * (stride + 1)) + 1) stride
@@ -113,7 +113,7 @@ let render name file ~width ~height compute =
          (3 * width * height));
   write_png file ~width ~height rgb;
   Printf.printf "%s: computed in %.2fs, %s written\n%!" name seconds file;
-  (* For run.sh, which compares it with what Lean computes. *)
+  (* For run.sh, which compares the checksum with the one computed by Lean. *)
   Printf.printf "%s: Adler-32 of the pixels %d\n%!" name (adler32 rgb)
 
 (* Usage: mandel.exe [DIRECTORY [WIDTH HEIGHT [SAMPLES [BANDS]]]] *)

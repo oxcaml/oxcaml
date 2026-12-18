@@ -69,7 +69,7 @@ def main : IO Unit := do
     (fun t i => t.bind (sync := true) fun v => Task.pure (v + i))
     first
   IO.println s!"bind {bound.get} {boundSync.get}"
-  -- Priorities, including tasks with a thread of their own.
+  -- Priorities, including tasks with dedicated threads.
   let dedicated := (List.range 8).map fun i =>
     Task.spawn (prio := .dedicated) fun _ => fib (15 + i)
   let urgent := (List.range 8).map fun i =>
@@ -97,11 +97,11 @@ def main : IO Unit := do
   IO.println s!"total {total.get}"
   let joined := Task.mapList (fun xs => xs.foldl (· + ·) 0) (tasks.take 50)
   IO.println s!"mapList {joined.get}"
-  -- A task that waits for one that no worker has started may run it, which
-  -- then starts with no redirected streams all the same, unless it is
-  -- synchronous: as in Lean, that runs with those of where its promise is
-  -- resolved. More tasks than there are workers keep them all busy for a
-  -- while.
+  -- A task that waits for another that no worker has started may run that
+  -- task itself. The task run in this way still starts with no redirected
+  -- streams, unless it is synchronous. As in Lean, a synchronous task runs
+  -- with the streams of the code that resolves its promise. More tasks than
+  -- there are workers keep all the workers busy for a while.
   let stop ← IO.mkRef false
   let busy ← (List.range 100).mapM fun _ =>
     BaseIO.asTask (prio := .max) (occupy stop)

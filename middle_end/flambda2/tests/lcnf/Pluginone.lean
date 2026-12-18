@@ -28,6 +28,6 @@
 
 import Registry
 
-/-! A module that is imported only for what its initialiser does. -/
+/-! A module that is imported only for the effect of its initialiser. -/
 
 initialize registry.modify ("one" :: ·)

@@ -26,17 +26,17 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Closed terms, which are computed when first used and then kept, used by
-several tasks at once: every task must see the same values, and what one
-task does with such a value must not show in another. -/
+/-! Closed terms, which are computed on first use and then kept, used by
+several tasks at once. Every task must see the same values, and changes that
+one task makes to such a value must not be visible in another. -/
 
-/-- A number that takes some computing. -/
+/-- A number that takes some time to compute. -/
 @[noinline] def triangle (n : Nat) : Nat := (List.range n).foldl (· + ·) 0
 
 @[noinline] def table (n : Nat) : Array Nat := (Array.range n).map (· * 3)
 
 /-- Each use of an array below pushes onto it, which Lean does in place when
-nothing else holds the array: the array that is kept must not change. -/
+nothing else refers to the array. The kept array must not change. -/
 @[noinline] def pushed (t : Nat) : Array Nat :=
   (#[10, 20, 30] : Array Nat).push t
 
@@ -66,7 +66,7 @@ partial def evens (n : Nat) : Nat := if n == 0 then 0 else odds 1 + n
 partial def odds (n : Nat) : Nat := if n == 0 then 1 else evens (n - 1) + 2
 end
 
-/-- What one task computes; [t] numbers the task. -/
+/-- The work of one task. [t] is the number of the task. -/
 @[noinline] def work (t : Nat) : String := Id.run do
   let mut sum := 0
   for i in [0:200] do
@@ -83,6 +83,6 @@ def main : IO Unit := do
   -- Spawned once the program has started, when tasks run in parallel.
   let tasks := (List.range 16).map fun t => Task.spawn fun _ => work t
   for line in tasks.map Task.get do IO.println line
-  -- And again, now that every closed term has been computed.
+  -- The same again, now that every closed term has been computed.
   for line in (List.range 4).map work do IO.println line
   IO.println s!"{pushed 7} {(table 50).size} {triangle 1000}"

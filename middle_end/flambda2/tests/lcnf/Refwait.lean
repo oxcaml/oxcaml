@@ -27,10 +27,11 @@
 -/
 
 /-! A reference is modified by a function that waits for a task, while a
-promise whose callback modifies the same reference has been dropped: the
-wait, which holds the reference, does not run the callback, which would wait
-for the reference forever. When the callback runs depends on when the
-promise is found dropped, which the program does not print. -/
+promise whose callback modifies the same reference has been dropped. The
+wait, which holds the reference, does not run the callback, because the
+callback would then wait for the reference indefinitely. The time at which
+the callback runs depends on when the promise is found to be dropped, and is
+not visible in the output. -/
 
 @[noinline] def schedule (r : IO.Ref Nat) : BaseIO Unit := do
   let p ← IO.Promise.new (α := Unit)
@@ -47,8 +48,8 @@ promise is found dropped, which the program does not print. -/
   while !(← started.get) do IO.sleep 1
   return t
 
-/-- Modifies a reference while a task that it waits for runs, inside the
-modification, or before it with `wait`. -/
+/-- Modifies a reference while a task runs. The task is waited for inside the
+modification, or before it when `wait` is true. -/
 @[noinline] def run (wait : Bool) : IO Unit := do
   let r ← IO.mkRef 0
   schedule r

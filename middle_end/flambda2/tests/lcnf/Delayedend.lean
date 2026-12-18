@@ -27,10 +27,10 @@
 -/
 
 /-! A synchronous callback on a promise that is dropped at the end of the
-program, once workers have run: it runs while the pool is otherwise quiet,
-and the program ends only once it has. Main uses the promise for the last
-time after its last output, so that the order of the lines is fixed in Lean
-too. -/
+program, after worker tasks have run. The callback runs while the pool is
+otherwise idle, and the program ends only after the callback has finished.
+`main` uses the promise for the last time after its final output, so that
+the lines are printed in a fixed order in Lean too. -/
 
 @[noinline] def pause (v : Option Nat) : IO Unit := do
   IO.println s!"got {v}"

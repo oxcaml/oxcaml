@@ -26,34 +26,36 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Applications: what a use of a declaration or of a closure is translated to,
-    and code that fails when it is run. *)
+(** Translation of the uses of declarations and closures, and generation of code
+    that fails when it is run. *)
 
 module RE = Flambda2_simplify.Rebuilt_expr
 
 (** A closure, or a function of the runtime. *)
 type callee
 
-(** A call of a callee, with its arguments and the types of its result. *)
+(** A call, with its callee, its arguments and the type of its result. *)
 type call
 
 type application = private
   | Call of call
   | Closure_value of callee
-      (** A partial application to no arguments: just the closure. *)
+      (** A partial application to no arguments, which is the closure itself. *)
   | Load_constant of
       { symbol : Symbol.t;
         ty : Lcnf.ty
-      }  (** The constant is held, boxed if it is a scalar, by the symbol. *)
+      }
+      (** The constant is stored, boxed if it is a scalar, in the block bound to
+          [symbol]. *)
   | Inline_value of Lcnf.value
-      (** A closed term that is this value, which refers to no variable. *)
+      (** A closed term equal to this value, which refers to no variables. *)
   | Force_constant of
       { index : int;
         force : call;
         ty : Lcnf.ty
       }
-      (** A use of a {!Lcnf_globals.Lazy_constant}, which [force] computes if it
-          is not yet at [index]. *)
+      (** A use of a {!Lcnf_globals.Lazy_constant}. If the value is not yet
+          stored at [index], [force] computes it. *)
   | Failing_application of string
       (** A call that fails with this message when it is run. *)
   | Unsupported_application of string
@@ -64,22 +66,22 @@ val full_application :
   Lcnf_globals.t -> Lcnf_env.t -> string -> Lcnf.arg list -> application
 
 (** The application of the named declaration to fewer arguments than it has
-    parameters, which makes a closure: with no arguments, its closure itself.
-    Unsupported unless the declaration has a closure that takes and returns
-    values. *)
+    parameters, which creates a closure. With no arguments, the result is the
+    closure of the declaration itself. This is not supported unless the
+    declaration has a closure that takes and returns values. *)
 val partial_application :
   Lcnf_globals.t -> Lcnf_env.t -> string -> Lcnf.arg list -> application
 
-(** The application of a closure about which nothing is known. Lean ensures that
-    such calls only pass and return boxed values. *)
+(** The application of a closure about which nothing is known. Lean guarantees
+    that such calls only pass and return boxed values. *)
 val closure_application :
   Lcnf_globals.t -> Lcnf_env.t -> Lcnf.var -> Lcnf.arg list -> application
 
 (** A call of a C function of OxCaml's runtime that takes and returns values. *)
 val runtime_c_call : string -> Simple.t list -> call
 
-(** Binds the value of a [Force_constant], as it is kept: see
-    {!Lcnf_names.cells_symbol}. *)
+(** Binds the value of a [Force_constant], in the boxed form in which it is
+    stored (see {!Lcnf_names.cells_symbol}). *)
 val bind_forced :
   Lcnf_globals.t ->
   Lcnf_env.t ->
@@ -89,12 +91,13 @@ val bind_forced :
   body:(Simple.t -> RE.t) ->
   RE.t
 
-(** A call of a function that every version of the runtime has, which takes and
-    returns values. *)
+(** A call of a function that every version of the runtime provides. The
+    function takes and returns values. *)
 val runtime_helper_call : string -> Simple.t list -> call
 
-(** Binds a literal, in a variable of the given name if the runtime makes it (a
-    natural number too large for an immediate, a byte array). *)
+(** Binds a literal. If the literal is created by the runtime (a natural number
+    too large for an immediate, or a byte array), it is bound to a variable of
+    the given name. *)
 val bind_literal :
   Lcnf_globals.t ->
   Lcnf_env.t ->
@@ -103,16 +106,17 @@ val bind_literal :
   body:(Simple.t -> RE.t) ->
   RE.t
 
-(** Binds the closure of a callee, loading it from the runtime's module block
-    for a function of the runtime. *)
+(** Binds the closure of a callee. For a function of the runtime, the closure is
+    loaded from the runtime's module block. *)
 val bind_callee :
   Lcnf_globals.t -> Lcnf_env.t -> callee -> body:(Simple.t -> RE.t) -> RE.t
 
-(** Calls, with the given return continuation. *)
+(** Emits the call, returning to the given continuation. *)
 val create_apply :
   Lcnf_globals.t -> Lcnf_env.t -> call -> continuation:Continuation.t -> RE.t
 
-(** Calls, and passes the result to [body] in a variable of the given name. *)
+(** Emits the call, and passes the result to [body] in a variable of the given
+    name. *)
 val bind_call :
   Lcnf_globals.t ->
   Lcnf_env.t ->
@@ -123,8 +127,8 @@ val bind_call :
 
 (** {1 Failing at run time} *)
 
-(** Where the code being translated comes from, as messages say it: its
-    declaration and the location of that in the Lean source. *)
+(** The origin of the code being translated, as printed in messages: its
+    declaration and the location of that declaration in the Lean source. *)
 val site : Lcnf_env.t -> string
 
 (** Code that fails with the given message, in place of code that returns to the
@@ -134,9 +138,9 @@ val fail : Lcnf_globals.t -> Lcnf_env.t -> string -> RE.t
 (** As {!fail}, followed by [after] instead. *)
 val fail_then : Lcnf_globals.t -> Lcnf_env.t -> string -> after:RE.t -> RE.t
 
-(** Stands for code that cannot be translated, for the reason given: it is
-    recorded with {!Lcnf_globals.record_unsupported}, and the code fails as
-    {!fail} does. *)
+(** Replaces code that cannot be translated. The given reason is recorded with
+    {!Lcnf_globals.record_unsupported}, and the generated code fails in the same
+    way as {!fail}. *)
 val unsupported :
   Lcnf_globals.t ->
   Lcnf_env.t ->

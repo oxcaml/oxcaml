@@ -26,10 +26,10 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Arrays, byte arrays and float arrays whose elements are in several
-blocks. An array is a tree of blocks of 32 elements, or of 256 bytes, so the
-sizes here are those around which it gains a block or a level, and the
-ranges start and end inside blocks and at their ends. -/
+/-! Arrays, byte arrays and float arrays whose elements span several blocks.
+An array is a tree of blocks of 32 elements, or of 256 bytes. The sizes
+tested are those around which an array gains a block or a level, and the
+ranges start and end both inside blocks and at block boundaries. -/
 
 def mix (h x : Nat) : Nat := (h * 31 + x) % 1000000007
 
@@ -49,7 +49,7 @@ def sumA (a : Array Nat) : Nat := a.foldl mix 7
   let mut t := 7
   for i in [0:n] do t := mix t a[i]!
   out := t :: out
-  -- Updates of arrays that are used again after them.
+  -- Updates of arrays that are used again afterwards.
   let mut b := a
   for i in [0, 1, 31, 32, 33, n / 2, n - 33, n - 32, n - 2, n - 1] do
     b := b.setIfInBounds i (i + 5000)
@@ -93,7 +93,8 @@ def order (a b : ByteArray) : Nat :=
   (match compare a b with | .lt => 100 | .eq => 200 | .gt => 300)
     + (if a < b then 10 else 0) + (if a == b then 1 else 0)
 
-/-- Arrays that differ from [a] at one index, or only in size. -/
+/-- Comparisons of [a] with arrays that differ from it at one index, or only
+in size. -/
 @[noinline] def orders (a : ByteArray) : List Nat :=
   let n := a.size
   let changed := [0, 255, 256, 257, n / 2, n - 1].filterMap fun i =>
@@ -137,8 +138,8 @@ def order (a b : ByteArray) : Nat :=
    words a (n - 8).toUSize, sumB (setWords a 250), sumB (setWords a 255),
    sumB (setWords a (n - 8).toUSize), sumB a]
 
-/-- Characters of one to four bytes, at distances that put each kind across
-the end of a block of 256 bytes somewhere in a long string. -/
+/-- Characters of one to four bytes, spaced so that in a long string each kind
+straddles the end of some block of 256 bytes. -/
 def character (i : Nat) : Char :=
   if i % 4 == 0 then 'é' else if i % 7 == 3 then '€'
   else if i % 11 == 5 then '😀' else Char.ofNat (97 + i % 26)
@@ -149,8 +150,9 @@ def character (i : Nat) : Char :=
   let back := String.fromUTF8? bytes
   let broken := if bytes.isEmpty then none else
     String.fromUTF8? (bytes.set! (bytes.size / 2) 255)
-  -- Which of the first bytes, up to each of the 16 around the ends of the
-  -- first blocks, are whole characters, and so are text.
+  -- For each of the 16 lengths around the end of each of the first blocks,
+  -- whether the prefix of that length consists of whole characters and so
+  -- is valid text.
   let whole (stop : Nat) : Nat := (List.range 16).foldl
     (fun bits d =>
       2 * bits + if (String.fromUTF8? (bytes.extract 0 (stop - 8 + d))).isSome
@@ -187,7 +189,7 @@ def files : IO Unit := do
   IO.FS.writeBinFile path a
   let whole ← IO.FS.readBinFile path
   IO.println s!"file: {whole.size} {whole == a}"
-  -- In pieces that end inside the blocks.
+  -- Reading in pieces that end inside blocks.
   let h ← IO.FS.Handle.mk path .read
   let mut pieces := ByteArray.empty
   repeat

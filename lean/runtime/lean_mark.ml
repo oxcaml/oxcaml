@@ -26,16 +26,16 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Marks of the runtime's mutable objects, and of arrays.
+(** Marks for the runtime's mutable objects and for arrays.
 
     Lean marks an object as shared between threads in its header. There is no
-    such header here, so every mutable object of the runtime (a reference, a
-    thunk, a task) has a mark as its first field, which says what the object is
-    and whether it may be reached from several domains. An array has one too,
-    though nothing else of it is ever written, for the sake of what it holds:
-    see [Lean_share], which finds these objects, among everything else that Lean
-    code builds, by comparing the first field of a block with the marks, which
-    nothing else holds. *)
+    such header here. Instead, every mutable object of the runtime (a reference,
+    a thunk or a task) has a mark as its first field, which records the kind of
+    the object and whether it may be reached from several domains. Arrays also
+    carry a mark, for the sake of their elements, although no other part of an
+    array is ever written. [Lean_share] distinguishes these objects from all the
+    other values built by Lean code by comparing the first field of a block with
+    the marks. No other value contains a mark. *)
 
 type kind =
   | Array
@@ -79,7 +79,7 @@ let[@inline] kind t = t.kind
 
 let[@inline] is_shared t = t.shared
 
-(** What [find] gives for anything that is not a mark. *)
+(** The result of [find] for anything that is not a mark. *)
 let nothing = { kind = Nothing; shared = false }
 
 let marks =
@@ -96,7 +96,7 @@ let marks =
     task_local;
     task_shared ]
 
-(** The mark that [x] is, if it is one. *)
+(** [x] itself if it is a mark, and [nothing] otherwise. *)
 let find (x : Obj.t) =
   let rec go = function
     | [] -> nothing

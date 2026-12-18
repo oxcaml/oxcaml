@@ -25,12 +25,12 @@
 # DEALINGS IN THE SOFTWARE.
 
 # The programs of Lean's compile suite (tests/compile) that cannot work with
-# OxCaml, for run_compile_tests.sh: on each line the name of a program and
-# the reason. A program that fails because of a defect is not listed here,
-# but in compile_tests.known_failures.
+# OxCaml, for run_compile_tests.sh. Each line gives the name of a program
+# and the reason. A program that fails because of a defect is listed in
+# compile_tests.known_failures instead.
 
-# Without reference counts, nothing can tell that a value is referred to
-# only once. These expect the program to be aborted when a value that was
+# Without reference counts, there is no way to tell that a value is
+# referenced only once. These programs expect to be aborted when a value
 # marked as linear is updated while it is shared.
 array_mark_linear_panic needs reference counts (linearity is checked)
 hashmap_mark_linear_panic needs reference counts (linearity is checked)
@@ -42,12 +42,12 @@ string_mark_linear_panic needs reference counts (linearity is checked)
 vector_mark_linear_panic needs reference counts (linearity is checked)
 vector_propagate_mark_panic needs reference counts (linearity is checked)
 
-# These print whether a value is referred to only once.
+# These programs print whether a value is referenced only once.
 issue15235 needs reference counts (prints whether values are exclusive)
 process_child_pid needs reference counts (prints whether a child is exclusive)
 
-# These import all of Lean, so that most of Lean's library, the elaborator
-# included, would have to be compiled and initialised.
+# These programs import the whole of Lean, so most of Lean's library,
+# including the elaborator, would have to be compiled and initialised.
 budgetedCache imports all of Lean
 expr imports all of Lean
 exprBudgetedEq imports all of Lean
@@ -55,8 +55,8 @@ large_closure_bug imports all of Lean
 module imports all of Lean
 link_lake imports Lake
 
-# The runtime cannot write objects in the format of Lean's .olean files, or
-# read them.
+# The runtime can neither write nor read objects in the format of Lean's
+# .olean files.
 ctor_many_fields needs compacted regions, which the runtime does not have
 compact_closure needs compacted regions, which the runtime does not have
 compact_closure_cross needs compacted regions, which the runtime does not have

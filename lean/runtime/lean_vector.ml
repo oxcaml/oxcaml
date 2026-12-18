@@ -26,32 +26,34 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Persistent vectors, of which Lean's arrays are made.
+(** Persistent vectors, which implement Lean's arrays.
 
-    Lean updates an array in place when its reference count says that nothing
+    Lean updates an array in place when its reference count shows that nothing
     else refers to it, and copies it otherwise. There are no reference counts
-    here, so nothing can say that an array will not be used again, and an
-    array is never updated in place. Instead it is a tree, and an update makes
-    a new array that shares with the old one everything but the blocks on the
-    way from the root to the element: this is the persistent vector of
-    Clojure. Reading and updating an element cost in proportion to the depth
-    of the tree, which is the logarithm of the size in base 32.
+    here, so there is no way to tell that an array will not be used again. An
+    array is therefore never updated in place. Instead it is a tree, as in
+    Clojure's persistent vectors. An update creates a new array that shares all
+    of its blocks with the old one except those on the path from the root to the
+    element. Reading or updating an element costs time proportional to the depth
+    of the tree, which is the base-32 logarithm of the size.
 
-    The elements are in leaves of [width] elements each, where [width] is
-    [2^L.bits], except for the last ones, which are in the tail: a leaf of 1
-    to [width] elements, or none if the array is empty. The full leaves hang
-    from a tree of inner nodes of up to 32 children, all at the same depth.
-    The leaf numbered [n], from 0, holds the elements from [n * width] on, and
-    is found from the root by taking the bits of [n] five at a time, from the
-    highest.
+    The elements are stored in leaves of [width] elements each, where [width] is
+    [2^L.bits], except for the last elements, which are in the tail. The tail is
+    a leaf of 1 to [width] elements, or of none if the array is empty. The full
+    leaves hang from a tree of inner nodes with up to 32 children each, and are
+    all at the same depth. Leaf number [n], counting from 0, contains the
+    elements from index [n * width] onwards. It is found from the root by taking
+    the bits of [n] five at a time, starting from the most significant.
 
-    Every block has exactly the fields that it needs, and none is written once
-    an array that the program can use holds it. So an array reaches its own
-    elements and nothing else: an element that was replaced or removed is
-    collected once the arrays that still have it are. And several domains may
-    use an array at once: the mark is all that is ever written, by [share]. *)
+    Every block has exactly the fields that it needs, and no block is written
+    once it is part of an array that the program can use. An array therefore
+    reaches its own elements and nothing else. An element that was replaced or
+    removed is collected once the arrays that still contain it have been
+    collected. Several domains may use an array at the same time, because the
+    only field that is ever written is the mark, by [share]. *)
 
-(** An inner node, which is a [node array], or a leaf: the depth says which. *)
+(** An inner node, which is a [node array], or a leaf. The depth determines
+    which. *)
 type node : value mod non_float
 
 type 'leaf t =
@@ -59,11 +61,12 @@ type 'leaf t =
         (** The first field, where [Lean_share] looks for it. *)
     size : int;
     shift : int;
-        (** Five times the depth of the tree below the root: the children of
-            the root are leaves if it is 0. *)
+        (** Five times the depth of the tree below the root. If [shift] is 0,
+            the children of the root are leaves. *)
     root : node array;
-        (** The full leaves that are not the tail. It has at least two
-            children unless [shift] is 0, when it may have none. *)
+        (** The root of the tree that contains the leaves other than the tail.
+            It has at least two children unless [shift] is 0, in which case it
+            may have none. *)
     tail : 'leaf
   }
 
@@ -169,7 +172,7 @@ module Make (L : Leaf) = struct
   let[@inline] tail_offset size =
     if size <= width then 0 else (size - 1) land lnot mask
 
-  (** The leaf of the tree that holds the element at [index]. *)
+  (** The leaf of the tree that contains the element at [index]. *)
   let[@inline] tree_leaf (t : t) index =
     let number = index lsr L.bits in
     let rec find node shift =
@@ -178,9 +181,9 @@ module Make (L : Leaf) = struct
     in
     find t.root t.shift
 
-  (** The leaf that holds the element at [index], which is less than the
-      size. The element is at [index land mask] there, in the tail too, which
-      starts at a multiple of [width]. *)
+  (** The leaf that contains the element at [index], which must be less than the
+      size. The element is at position [index land mask] in that leaf. This is
+      also true of the tail, since the tail starts at a multiple of [width]. *)
   let[@inline] leaf_at (t : t) index =
     if index >= tail_offset t.size then t.tail else tree_leaf t index
 
@@ -188,8 +191,8 @@ module Make (L : Leaf) = struct
   let[@inline] get (t : t) index =
     L.unsafe_get (leaf_at t index) (index land mask)
 
-  (** A copy of [node], whose children are [shift / 5] levels above the
-      leaves, in which [leaf] is the leaf numbered [number]. *)
+  (** A copy of [node], whose children are [shift / 5] levels above the leaves,
+      with [leaf] as leaf number [number]. *)
   let rec with_leaf node shift number leaf =
     let slot = (number lsr shift) land 31 in
     let child =
@@ -205,7 +208,7 @@ module Make (L : Leaf) = struct
     Array.unsafe_set copy slot child;
     copy
 
-  (** [t] with [leaf] in place of the leaf that holds the element at
+  (** [t] with [leaf] in place of the leaf that contains the element at
       [index]. *)
   let replace_leaf (t : t) index leaf =
     if index >= tail_offset t.size
@@ -215,8 +218,8 @@ module Make (L : Leaf) = struct
         ~root:(with_leaf t.root t.shift (index lsr L.bits) leaf)
         ~tail:t.tail
 
-  (** A copy of the leaf that holds the element at [index], with [value]
-      there. *)
+  (** A copy of the leaf that contains the element at [index], with that element
+      replaced by [value]. *)
   let[@inline] updated_leaf (t : t) index value =
     let leaf = leaf_at t index in
     let copy = L.sub leaf 0 (L.length leaf) in
@@ -227,8 +230,8 @@ module Make (L : Leaf) = struct
   let set (t : t) index value =
     replace_leaf t index (updated_leaf t index value)
 
-  (** [with_leaf] for two leaves, of different numbers: the nodes above both
-      are copied once. *)
+  (** As [with_leaf], for two leaves with different numbers. The nodes above
+      both leaves are copied only once. *)
   let rec with_two_leaves node shift number leaf number' leaf' =
     let slot = (number lsr shift) land 31 in
     let slot' = (number' lsr shift) land 31 in
@@ -265,13 +268,14 @@ module Make (L : Leaf) = struct
       let x = get t i and y = get t j in
       if i lsr L.bits = j lsr L.bits
       then (
-        (* Both are in one leaf. *)
+        (* Both elements are in the same leaf. *)
         let leaf = updated_leaf t i y in
         L.unsafe_set leaf (j land mask) x;
         replace_leaf t i leaf)
       else if Int.max i j >= tail_offset t.size
       then
-        (* One is in the tail, which has nothing above it to copy. *)
+        (* One of the elements is in the tail, which has no nodes above it to
+           copy. *)
         set (set t i y) j x
       else
         vector ~size:t.size ~shift:t.shift
@@ -280,15 +284,15 @@ module Make (L : Leaf) = struct
                (updated_leaf t i y) (j lsr L.bits) (updated_leaf t j x))
           ~tail:t.tail
 
-  (** A node whose children are [shift / 5] levels above the leaves, with one
-      leaf. *)
+  (** A node whose children are [shift / 5] levels above the leaves, and below
+      which there is a single leaf. *)
   let rec path shift leaf =
     if shift = 0
     then [| of_leaf leaf |]
     else [| of_children (path (shift - 5) leaf) |]
 
-  (** A copy of [node], which lacks the leaf numbered [number] but has those
-      before it, with [leaf] added as that one. *)
+  (** A copy of [node] with [leaf] added as leaf number [number]. [node] must
+      contain every leaf before that one, and not that leaf itself. *)
   let rec with_new_leaf node shift number leaf =
     let slot = (number lsr shift) land 31 in
     if shift = 0
@@ -305,10 +309,11 @@ module Make (L : Leaf) = struct
       Array.unsafe_set copy slot (of_children child);
       copy
 
-  (** The array of [size] elements whose first ones are those of [t], whose
-      tail is full, and whose others are in [tail], which is not empty. *)
+  (** The array of [size] elements consisting of the elements of [t] followed by
+      those of [tail]. The tail of [t] must be full, and [tail] must not be
+      empty. *)
   let with_new_tail (t : t) ~size tail =
-    (* How many leaves the tree has. *)
+    (* The number of leaves in the tree. *)
     let number = tail_offset t.size lsr L.bits in
     if number = 32 lsl t.shift
     then
@@ -329,8 +334,8 @@ module Make (L : Leaf) = struct
         ~tail:(L.snoc t.tail value)
     else with_new_tail t ~size:(t.size + 1) (L.make 1 value)
 
-  (** A copy of [node] without its last leaf: an inner node that would have
-      no children is left out. *)
+  (** A copy of [node] without its last leaf. An inner node that would be left
+      with no children is removed. *)
   let rec without_last_leaf node shift =
     let last = Array.length node - 1 in
     if shift = 0
@@ -365,10 +370,11 @@ module Make (L : Leaf) = struct
           ~tail
       else vector ~size ~shift:t.shift ~root ~tail
 
-  (** A copy of [node] with only its first [leaves] leaves, of which there is
-      at least one. *)
+  (** A copy of [node] that keeps only its first [leaves] leaves. [leaves] must
+      be at least 1. *)
   let rec first_leaves node shift leaves =
-    (* How many children it keeps whole, and how many leaves of the next. *)
+    (* The number of children kept whole, and the number of leaves kept from the
+       next child. *)
     let whole = leaves lsr shift in
     let rest = leaves land ((1 lsl shift) - 1) in
     if rest = 0
@@ -382,13 +388,13 @@ module Make (L : Leaf) = struct
               (shift - 5) rest));
       copy
 
-  (** [size] must be from 0 to the size of [t]. *)
+  (** [size] must be between 0 and the size of [t] inclusive. *)
   let truncate (t : t) size =
     if size = t.size
     then t
     else
       let offset = tail_offset size in
-      (* The leaf that holds the last element becomes the tail. *)
+      (* The leaf that contains the last element becomes the tail. *)
       let tail =
         if size = 0
         then L.empty ()
@@ -400,7 +406,7 @@ module Make (L : Leaf) = struct
       else if leaves = 0
       then vector ~size ~shift:0 ~root:[||] ~tail
       else
-        (* A root with one child gives way to it. *)
+        (* A root with only one child is replaced by that child. *)
         let rec lower root shift =
           if shift > 0 && Array.length root = 1
           then lower (children (Array.unsafe_get root 0)) (shift - 5)
@@ -408,8 +414,8 @@ module Make (L : Leaf) = struct
         in
         lower (first_leaves t.root t.shift leaves) t.shift
 
-  (** The root over [nodes], which are [shift / 5] levels above the leaves,
-      and its shift. *)
+  (** The root of a tree over [nodes], which are [shift / 5] levels above the
+      leaves, together with its shift. *)
   let rec root_over nodes shift =
     let count = Array.length nodes in
     if count <= 32
@@ -424,8 +430,9 @@ module Make (L : Leaf) = struct
       in
       root_over parents (shift + 5)
 
-  (** The array of [size] elements whose leaves [leaf] gives, each for the
-      [len] elements from [pos], in the order of the elements. *)
+  (** The array of [size] elements whose leaves are created by [leaf], in order.
+      [leaf ~pos ~len] returns the leaf for the [len] elements starting at
+      [pos]. *)
   let build size ~leaf =
     let offset = tail_offset size in
     let leaves =
@@ -436,8 +443,8 @@ module Make (L : Leaf) = struct
     let root, shift = root_over leaves 0 in
     vector ~size ~shift ~root ~tail
 
-  (* The full leaves are one block, which costs nothing as nothing writes
-     it. *)
+  (* All the full leaves are the same block, which is harmless since leaves are
+     never written. *)
   let make size value =
     let full = L.make (Int.min size width) value in
     build size ~leaf:(fun ~pos:_ ~len ->
@@ -469,8 +476,9 @@ module Make (L : Leaf) = struct
     iter t.root t.shift;
     f t.tail
 
-  (* The leaves of two arrays start at the same indices. If one is shorter
-     than the other, it is the tail of its array, which ends there. *)
+  (* The leaves of two arrays start at the same indices. If one of two such
+     leaves is shorter than the other, it is the tail of its array, so that
+     array ends there. *)
   let compare_leaves (a : t) (b : t) compare =
     let common = Int.min a.size b.size in
     let rec from pos =
@@ -510,7 +518,7 @@ module Make (L : Leaf) = struct
 
   let write (t : t) ~pos buffer =
     let len = L.length buffer in
-    (* [t] has the elements of the buffer before [written]. *)
+    (* [t] already contains the elements of the buffer before [written]. *)
     let rec write (t : t) written =
       if written = len
       then t

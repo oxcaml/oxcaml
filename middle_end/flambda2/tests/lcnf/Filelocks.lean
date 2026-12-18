@@ -26,11 +26,11 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! File locks belong to the handle: another handle of the same file, in the
-same process, does not have the lock. -/
+/-! File locks belong to the handle. Another handle on the same file, in the
+same process, does not hold the lock. -/
 
-/-- Locks the file in a handle that is dropped at the end: Lean closes it
-then, which releases the lock. -/
+/-- Locks the file through a handle that is dropped at the end. Lean closes
+the handle at that point, which releases the lock. -/
 @[noinline] def lockAndDrop (exclusive : Bool) : IO Unit := do
   IO.FS.withFile "filelocks.tmp" .readWrite fun h => do
     h.lock exclusive
@@ -44,7 +44,8 @@ then, which releases the lock. -/
     h.putStrLn "locked"
     h.flush
 
-/-- Whether `b` gets the lock of a file while another handle holds it. -/
+/-- Whether `b` can acquire the lock on a file while another handle holds
+it. -/
 @[noinline] def tryWhileHeld (b : IO.FS.Handle) : IO Bool := do
   IO.FS.withFile "filelocks.try" .readWrite fun a => do
     a.lock
@@ -53,8 +54,8 @@ then, which releases the lock. -/
     return taken
 
 def main : IO Unit := do
-  -- A lock is free once the handle that held it is dropped. This comes
-  -- first, so that no other handle holds a lock then.
+  -- A lock is released once the handle holding it is dropped. This check
+  -- comes first, so that no other handle holds a lock at the time.
   IO.FS.writeFile "filelocks.try" "x"
   let b ← IO.FS.Handle.mk "filelocks.try" .readWrite
   let taken ← tryWhileHeld b
@@ -91,14 +92,15 @@ def main : IO Unit := do
   lockAndDrop false
   let h3 ← IO.FS.Handle.mk "filelocks.tmp" .readWrite
   IO.println s!"after a dropped shared lock: {← h3.tryLock}"
-  -- A child waits for the lock of a dropped handle.
+  -- A child waits for the lock held by a dropped handle.
   IO.FS.writeFile "filelocks.child" "x"
   dropLocked "filelocks.child"
   let child ← IO.Process.spawn
     { cmd := "flock", args := #["-w", "5", "filelocks.child", "true"] }
   IO.println s!"child takes a dropped lock: {← child.wait}"
-  -- A task needs the lock of a handle that the main thread dropped, while
-  -- the main thread is blocked opening a FIFO that the task opens then.
+  -- A task needs the lock held by a handle that the main thread has dropped,
+  -- while the main thread is blocked opening a FIFO that the task opens
+  -- afterwards.
   try IO.FS.removeFile "filelocks.fifo" catch _ => pure ()
   discard <| IO.Process.output { cmd := "mkfifo", args := #["filelocks.fifo"] }
   IO.FS.writeFile "filelocks.cross" "x"

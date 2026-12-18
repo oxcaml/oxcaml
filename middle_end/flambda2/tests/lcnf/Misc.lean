@@ -41,7 +41,8 @@ def main : IO Unit := do
     decide (n0 ≤ (← IO.monoNanosNow))}"
   let bytes ← IO.getRandomBytes 16
   let others ← IO.getRandomBytes 16
-  -- Either is all zeros, or both are the same, with a probability of 2^-128.
+  -- The chance that either is all zeros, or that both are the same, is
+  -- 2^-128.
   IO.println s!"random bytes {bytes.size} {bytes.toList.any (· != 0)} {
     bytes.toList != others.toList}"
   IO.println s!"no random bytes {(← IO.getRandomBytes 0).size}"

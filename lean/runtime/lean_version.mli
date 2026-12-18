@@ -26,8 +26,8 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** The version of Lean that this runtime goes with, as that toolchain's
-    [include/lean/version.h] gives it. *)
+(** The version of Lean that this runtime corresponds to, as recorded in the
+    [include/lean/version.h] file of that toolchain. *)
 
 (** The major version number: [Lean.version.major]. *)
 val major : int

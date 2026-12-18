@@ -25,8 +25,8 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(* Hash functions of Lean's runtime, which hash tables in Lean code and the
-   hashes stored in names, levels and expressions rely on. *)
+(* Hash functions of Lean's runtime. Hash tables in Lean code and the hashes
+   stored in names, levels and expressions depend on them. *)
 
 external box_int64 : int64_u -> int64 = "%box_int64"
 
@@ -49,8 +49,9 @@ let mix_hash32 h k =
   let h = (h lsl 13) lor (h lsr 19) land 0xffff_ffff in
   ((h * 5) + 0xe654_6b64) land 0xffff_ffff
 
-(** MurmurHash64A, as in Lean's runtime. The seed and the hash are unboxed: this
-    is not inlined, and would otherwise allocate the hash of each string. *)
+(** MurmurHash64A, as in Lean's runtime. The seed and the hash are unboxed
+    because this function is not inlined, and would otherwise allocate a box for
+    the hash of every string. *)
 let murmur_hash (s : string) ~pos ~len (seed : int64_u) : int64_u =
   if pos < 0 || len < 0 || pos > String.length s - len
   then

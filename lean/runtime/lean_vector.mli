@@ -28,23 +28,24 @@
 
 @@ portable
 
-(** Persistent vectors, of which Lean's arrays are made: see [lean_vector.ml].
-    An array is immutable. An update gives a new array, which shares with the
-    one updated all but the blocks on the way to what changed. *)
+(** Persistent vectors, which implement Lean's arrays (see [lean_vector.ml]). An
+    array is immutable. An update returns a new array, which shares all of its
+    blocks with the original except those on the path from the root to the
+    changed elements. *)
 
-(** An array whose elements are in leaves of the given type. *)
+(** An array whose elements are stored in leaves of type ['leaf]. *)
 type 'leaf t
 
 (** The number of elements. *)
 val size : _ t -> int
 
-(** Marks the array, which only the calling domain can reach, as shared.
-    Nothing else changes: this is for what the array holds. Only for
-    [Lean_share]. *)
+(** Marks the array as shared. The array must be reachable only from the calling
+    domain. Only the mark is written. The mark exists for the sake of the
+    elements (see [Lean_share]). For use by [Lean_share] only. *)
 val share : _ t -> unit
 
-(** The blocks that hold the elements, and what is done to them. A leaf is not
-    written once an array holds it. *)
+(** The blocks that contain the elements, and the operations on them. A leaf is
+    never written once it is part of an array. *)
 module type Leaf = sig
   @@ portable
 
@@ -54,10 +55,10 @@ module type Leaf = sig
   (** An element of a leaf. *)
   type element
 
-  (** A leaf holds at most [2^bits] elements. *)
+  (** A leaf contains at most [2^bits] elements. *)
   val bits : int
 
-  (** The mark of an array that one domain can reach. *)
+  (** The mark of an array that only one domain can reach. *)
   val mark : Lean_mark.t
 
   (** A new leaf with no elements. *)
@@ -66,26 +67,29 @@ module type Leaf = sig
   (** The number of elements. *)
   val length : t -> int
 
-  (** The index must be at least 0 and less than the length: it is not
+  (** The index must be at least 0 and less than the length. This is not
       checked. *)
   val unsafe_get : t -> int -> element
 
   (** A new leaf of the given length, whose elements are still to be set. *)
   val create : int -> t
 
-  (** A new leaf of the given length, whose elements are all the one given. *)
+  (** A new leaf of the given length in which every element is the given
+      element. *)
   val make : int -> element -> t
 
-  (** A new leaf, even if it has all the elements of the one given. *)
+  (** Returns a new leaf, even if the result contains all the elements of the
+      original. *)
   val sub : t -> int -> int -> t
 
-  (** A new leaf with the elements of the one given and then another. *)
+  (** A new leaf containing the elements of the given leaf followed by the given
+      element. *)
   val snoc : t -> element -> t
 
-  (** For a leaf that no array holds yet. *)
+  (** Only for a leaf that is not yet part of an array. *)
   val unsafe_set : t -> int -> element -> unit
 
-  (** For a target that no array holds yet. *)
+  (** Only for a target leaf that is not yet part of an array. *)
   val blit : t -> int -> t -> int -> int -> unit
 end
 
@@ -104,63 +108,67 @@ module type S = sig
   (** A new array with no elements. *)
   val empty : unit -> t
 
-  (** An array of the given size, whose elements are all the one given. The size
-      must not be negative. *)
+  (** An array of the given size in which every element is the given element.
+      The size must not be negative. *)
   val make : int -> element -> t
 
   (** The function is applied to the indices in increasing order. *)
   val init : int -> (int -> element) -> t
 
-  (** The index must be at least 0 and less than the size: it is not
+  (** The index must be at least 0 and less than the size. This is not
       checked. *)
   val get : t -> int -> element
 
-  (** The index must be at least 0 and less than the size: it is not
+  (** The index must be at least 0 and less than the size. This is not
       checked. *)
   val set : t -> int -> element -> t
 
-  (** The indices must be at least 0 and less than the size: it is not
+  (** The indices must be at least 0 and less than the size. This is not
       checked. *)
   val swap : t -> int -> int -> t
 
   (** The array with the element added at the end. *)
   val push : t -> element -> t
 
-  (** The array must not be empty: it is not checked. *)
+  (** The array must not be empty. This is not checked. *)
   val pop : t -> t
 
-  (** The array of the first elements of the one given, as many as the
-      number, which must be from 0 to the size: it is not checked. As [pop]
-      it costs in proportion to the depth of the tree, not to the size. *)
+  (** [truncate t n] returns the array of the first [n] elements of [t]. [n]
+      must be between 0 and the size inclusive. This is not checked. As with
+      [pop], the cost is proportional to the depth of the tree, not to the
+      size. *)
   val truncate : t -> int -> t
 
-  (** The array of the elements of a buffer, which is a leaf of any length.
+  (** The array of the elements of a buffer. A buffer is a leaf of any length.
       The buffer must not be used afterwards. *)
   val of_buffer : leaf -> t
 
-  (** A new buffer with the elements of the array. An array can have more
-      elements than a buffer can hold: making the buffer fails then. *)
+  (** A new buffer containing the elements of the array. An array can have more
+      elements than a buffer can hold, in which case creating the buffer
+      fails. *)
   val to_buffer : t -> leaf
 
-  (** A new buffer with the [len] elements from [pos]. Neither may be
-      negative, nor their sum more than the size: it is not checked. *)
+  (** A new buffer containing the [len] elements starting at [pos]. Neither
+      [pos] nor [len] may be negative, and their sum must not exceed the size.
+      This is not checked. *)
   val sub : t -> pos:int -> len:int -> leaf
 
-  (** The array with the elements of the buffer in place of its own from
-      [pos] on, and after them if there are more. [pos] must be from 0 to the
-      size: it is not checked. The buffer is only read. *)
+  (** The array with its elements from [pos] onwards replaced by those of the
+      buffer. If the buffer extends past the end of the array, the array is
+      extended. [pos] must be between 0 and the size inclusive. This is not
+      checked. The buffer is not modified. *)
   val write : t -> pos:int -> leaf -> t
 
-  (** Applies the function to the leaves, in the order of their elements. It
-      must not write them. *)
+  (** Applies the function to the leaves, in the order of their elements. The
+      function must not write to the leaves. *)
   val iter_leaves : t -> (leaf -> unit) -> unit
 
-  (** Compares the elements that two arrays have at the same indices, a leaf
-      at a time. The function is applied, in the order of the elements, to
-      the leaves of the two arrays that hold the same indices and to how many
-      elements both have there, which are their first ones; it must not write
-      them. The result is the first that the function gives that is not 0, or
-      0 once the shorter array has no more elements. *)
+  (** Compares two arrays element by element over their common indices, one leaf
+      at a time. The function is applied, in the order of the elements, to each
+      pair of leaves, one from each array, that start at the same index, and to
+      [len], the length of the shorter leaf of the pair. The function must not
+      write to the leaves. The result is the first non-zero result of the
+      function, or 0 if there is none before the end of the shorter array. *)
   val compare_leaves : t -> t -> (leaf -> leaf -> len:int -> int) -> int
 end
 

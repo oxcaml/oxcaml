@@ -25,56 +25,58 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(** Lean's references ([ST.Ref], [IO.Ref]). A reference that is shared (see
-    [Lean_share]) is read and written atomically, and shares what is written
+(** Lean's references ([ST.Ref], [IO.Ref]). A shared reference (see
+    [Lean_share]) is read and written atomically, and shares every value written
     to it. *)
 
 (** A Lean reference: an [ST.Ref], and so an [IO.Ref]. *)
 type t
 
-(** A new reference that holds the value: [ST.Prim.mkRef]. *)
+(** Creates a reference that contains the value: [ST.Prim.mkRef]. *)
 val make : Obj.t -> t @@ portable
 
 (** The value of the reference: [ST.Prim.Ref.get]. *)
 val get : t -> Obj.t
 
-(** Empties the reference until [put] fills it again. Meanwhile [get],
-    [take] and [swap] wait if the reference is shared, and end the program
-    with Lean's internal panic "null reference read" if it is not. *)
+(** Empties the reference until [put] fills it again. Until then, [get], [take]
+    and [swap] wait if the reference is shared, and end the program with Lean's
+    internal panic "null reference read" if it is not. *)
 val take : t -> Obj.t
 
-(** Fills the reference, which does not wait: after a [take], this is how the
-    reference is given back. *)
+(** Fills the reference without waiting. This is how a reference is given back
+    after a [take]. *)
 val put : t -> Obj.t -> unit @@ portable
 
-(** Replaces the value of the reference, and returns the old one:
+(** Replaces the value of the reference and returns the old one:
     [ST.Prim.Ref.swap]. *)
 val swap : t -> Obj.t -> Obj.t
 
-(** Performed by a task of the pool ([Lean_task]) that waits for what another
-    task is doing, with no way to be told when it is done. *)
+(** Performed by a task of the pool ([Lean_task]) that is waiting for another
+    task to finish an operation, and cannot be notified when it has. *)
 type _ Effect.t += Yield : unit Effect.t
 
-(** Waits a little for another task, the more the longer the caller has waited:
-    the argument counts the waits. Where no task can yield, it waits until
-    [ready ()], when the caller is worth trying again. For [Lean_thunk]. *)
+(** Waits briefly for another task, for longer the longer the caller has already
+    waited. The argument is the number of previous waits. Where no task can
+    yield, waits until [ready ()], which indicates that the caller should try
+    again. For [Lean_thunk]. *)
 val pause : int -> ready:(unit -> bool) -> unit
 
-(** Makes [spin ready] how a domain waits for [ready ()] where no task can
-    yield. For [Lean_task]. *)
+(** After [set_spinner spin], a domain waits for [ready ()] by calling
+    [spin ready] where no task can yield. For [Lean_task]. *)
 val set_spinner : ((unit -> bool) -> unit) @ portable -> unit
 
-(** How many references (taken and not yet put back) and thunks (being
-    forced) what runs on this domain holds. [Lean_task] does not run the
-    callbacks of dropped promises while it is not zero: they could wait for one
-    of these forever. It gives the count to the task that runs. *)
+(** The number of references (taken and not yet put back) and thunks (being
+    forced) held by the code running in this domain. [Lean_task] does not run
+    the callbacks of dropped promises while this number is not zero, since they
+    could wait indefinitely for one of these references or thunks. [Lean_task]
+    gives the count to the running task. *)
 val held : unit -> int @@ portable
 
-(** Sets the count that [held] gives. *)
+(** Sets the count returned by [held]. *)
 val set_held : int -> unit @@ portable
 
-(** For [Lean_thunk]: a thunk is being forced, and then no longer is. *)
+(** Records that a thunk is being forced. For [Lean_thunk]. *)
 val hold : unit -> unit @@ portable
 
-(** A thunk is no longer being forced. *)
+(** Records that a thunk is no longer being forced. *)
 val release : unit -> unit @@ portable

@@ -24,14 +24,15 @@
 # FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 # DEALINGS IN THE SOFTWARE.
 
-# The programs of Lean's compile suite (tests/compile) part of whose output
-# cannot be the same with OxCaml, for run_compile_tests.sh: on each line the
-# name of a program and a Perl substitution, which is applied to each line
-# of its output and of the output that Lean expects before they are
+# The programs of Lean's compile suite (tests/compile) whose output cannot be
+# entirely the same with OxCaml, for run_compile_tests.sh. Each line gives
+# the name of a program and a Perl substitution, which is applied to each
+# line of its output, and of the output that Lean expects, before they are
 # compared.
 
-# These say after each update whether it was done in place, which is for
-# reference counts to decide. The contents they print are compared.
+# These programs print after each update whether it was done in place,
+# which depends on reference counts. The contents that they print are still
+# compared.
 bytearray_replicate_shrink s/in place: (true|false)/in place: ?/
 bytearray_uint16_uint64 s/in place: (true|false)/in place: ?/
 bytearray_uint32 s/in place: (true|false)/in place: ?/

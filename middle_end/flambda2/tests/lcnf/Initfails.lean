@@ -28,11 +28,11 @@
 
 import Initfailsdefs
 
-/-! An initialiser of an imported module fails: the program reports the
-error as one that `main` does not catch, and exits with status 1. The
-program runs itself again with the environment that makes the initialiser
-fail. When Lean interprets it the error is reported by the import instead,
-in other words and on standard output. -/
+/-! An initialiser of an imported module fails. The program reports the error
+as an exception that `main` does not catch, and exits with status 1. The
+program runs itself again with the environment variable that makes the
+initialiser fail. When Lean interprets the program, the error is instead
+reported by the import, with different wording and on standard output. -/
 
 def main : IO Unit := do
   if (← IO.getEnv "LEAN_TEST_INIT_FAILS").isSome then

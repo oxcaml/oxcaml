@@ -52,10 +52,10 @@ let unsupported = Calls.unsupported
 
 (* Allocation of constructors *)
 
-(* Lean gives no instruction for a scalar field whose value is erased, and
-   leaves that field of the object as it was allocated; here it is zero. (An
-   instruction that does not follow the allocation directly is not missed: it is
-   rejected, in [code].) *)
+(* Lean emits no instruction to set a scalar field whose value is erased, and
+   leaves that field of the object as it was allocated. Here such a field is set
+   to zero. An instruction that does not directly follow the allocation is not
+   lost, since [code] rejects it. *)
 let field_value t fields key ~(ty : L.ty) =
   match List.assoc_opt key fields with
   | Some value -> ty, value
@@ -98,9 +98,9 @@ let bind_block t env (binder : L.binder) (ctor : Ctor.t) args ~usets ~ssets
       body (E.with_known_ctor (E.add_var env binder block) binder.var ctor))
 
 (** The scalar fields of a constructor are set by instructions following the
-    allocation, possibly with boxing operations in between. This splits the code
-    after the allocation bound to [block] into those operations, the fields set,
-    and the remaining code. *)
+    allocation, possibly with boxing operations in between. This function splits
+    the code after the allocation bound to [block] into those operations, the
+    fields set and the remaining code. *)
 let split_scalar_initialisation ~block (k : L.code) =
   let rec split (k : L.code) hoisted usets ssets =
     let stop () = List.rev hoisted, usets, ssets, k in
@@ -157,10 +157,11 @@ let rec code t (env : E.t) (c : L.code) : RE.t =
     let return = E.return_continuation env in
     B.apply_cont return [E.simple_of_var env var]
   | Unreach ->
-    (* [Invalid] on purpose: Lean's compiler has proved that this code is not
-       reached, and Simplify may use that to remove the branches leading to it.
-       Only unsafe code can reach it; Lean panics there, and here the behaviour
-       is undefined (see LEAN-SEMANTIC-DIFFERENCES.md). *)
+    (* [Invalid] is used deliberately. Lean's compiler has proved that this code
+       is not reached, and Simplify may use that fact to remove the branches
+       leading to it. Only unsafe code can reach it. Lean panics in that case,
+       whereas here the behaviour is undefined (see
+       LEAN-SEMANTIC-DIFFERENCES.md). *)
     RE.create_invalid (Message "LCNF unreach")
   | Uset _ | Sset _ ->
     unsupported t env
@@ -213,7 +214,8 @@ and let_block_with_scalars t env (binder : L.binder) ctor args k =
   in
   bind_hoisted env hoisted
 
-(** With [tail], [body] returns the value, so that a call is a tail call. *)
+(** [tail] indicates that [body] returns the value, so that a call can be made a
+    tail call. *)
 and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
     (value : L.value) ~(body : E.t -> RE.t) : RE.t =
   let define simple = body (E.add_var env binder simple) in
@@ -378,9 +380,8 @@ and cases t env var type_name (alts : L.alt list) : RE.t =
 
 (* Declarations *)
 
-(** Lean's [@[inline]] is only followed for functions that are not recursive.
-    Lean has already done what [@[macro_inline]] and [@[inline_if_reduce]] ask
-    for. *)
+(** Lean's [@[inline]] is only honoured for non-recursive functions. Lean has
+    already acted on [@[macro_inline]] and [@[inline_if_reduce]]. *)
 let inline_attribute (decl : L.decl) ~(recursive : Recursive.t) :
     Inline_attribute.t =
   match decl.inline, recursive with
@@ -536,8 +537,9 @@ let convert ~machine_width ~compilation_unit (program : L.t) : result =
   let toplevel_my_alloc_region =
     Variable.create "toplevel_alloc_region" K.region
   in
-  (* Nothing returns to the return continuation of this environment: [Lcnf_unit]
-     gives the code of each constant its own. *)
+  (* Nothing returns to the return continuation of this environment, since
+     [Lcnf_unit] creates a separate return continuation for the code of each
+     constant. *)
   let env =
     E.create ~return_continuation ~return_ty:Tobject ~exn_handler
       ~alloc_region:toplevel_my_alloc_region ~recursive_group:None ~decl:None

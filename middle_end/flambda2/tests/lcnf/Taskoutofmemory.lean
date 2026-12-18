@@ -26,13 +26,14 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! An array of more elements than can be allocated, made by a task of the
-pool, ends the program with status 1, after printing on standard error what
-Taskoutofmemory.stderr.expected says, as on the main thread. -/
+/-! An attempt by a pool task to create an array with more elements than can
+be allocated ends the program with status 1, after printing the message in
+Taskoutofmemory.stderr.expected on standard error. The behaviour is the same
+as on the main thread. -/
 
 def main : IO Unit := do
   IO.println "before"
-  -- Not a constant, which the compiler could compute.
+  -- Not a constant, so that the compiler cannot compute it.
   let exponent ← IO.mkRef 64
   let task ← IO.asTask do
     let a : Array Nat := Array.emptyWithCapacity (2 ^ (← exponent.get))

@@ -27,10 +27,10 @@
  ******************************************************************************)
 
 (* Internal panics. Lean's [lean_internal_panic] prints its message on the
-   standard error that the process started with, whatever Lean code has put in
-   its place, then aborts if the environment variable [LEAN_ABORT_ON_PANIC] is
-   set, with any value, and otherwise calls C's [exit] with status 1, on
-   whatever thread it is. Nothing can catch it. *)
+   standard error that the process started with, even if Lean code has replaced
+   it. It then aborts if the environment variable [LEAN_ABORT_ON_PANIC] is set,
+   to any value, and otherwise calls C's [exit] with status 1, on whichever
+   thread it is running. Nothing can catch it. *)
 
 external sys_exit : int -> 'a @@ portable = "caml_sys_exit"
 
@@ -38,13 +38,13 @@ let rec sleep_forever () =
   (try Unix.sleep 1 with Unix.Unix_error _ -> ());
   sleep_forever ()
 
-(* What Lean code writes on standard output is written before a panic, as in
-   Lean, even one that aborts. *)
+(* As in Lean, the output that Lean code has written to standard output is
+   flushed before a panic, even one that aborts. *)
 let flush_stdout () = try Out_channel.flush Out_channel.stdout with _ -> ()
 
-(* As C's [abort], but SIGABRT goes to the process, and so to a thread that
-   need not be this one, which waits for it. A handler that the program set is
-   not run. *)
+(* Like C's [abort], except that SIGABRT is sent to the process, and so may be
+   delivered to another thread. This thread waits for it. A handler installed by
+   the program is not run. *)
 let[@inline never] abort () =
   flush_stdout ();
   (try
@@ -54,15 +54,16 @@ let[@inline never] abort () =
   Unix.kill (Unix.getpid ()) Sys.sigabrt;
   sleep_forever ()
 
-(* The end of the process has one owner, the first domain to decide to end
+(* The end of the process has a single owner: the first domain to decide to end
    it, whether by [IO.Process.exit], an internal panic, an exception that
-   escapes [main] or [main] returning: [owner] is its number, or -1 while
-   there is none. Only the owner goes on. A domain that finds another owner
-   blocks until the process has ended, so that two domains never end it at
-   once and the status is the owner's. *)
+   escapes [main] or the return of [main]. [owner] is the number of that domain,
+   or -1 while there is no owner. Only the owner continues. A domain that finds
+   another owner blocks until the process has ended, so that two domains never
+   end the process at the same time, and the exit status is that of the
+   owner. *)
 let owner = Atomic.make (-1)
 
-(* Whether this domain owned the end of the process already. *)
+(* Whether this domain already owned the end of the process. *)
 let claim_exit () =
   let self = (Domain.self () :> int) in
   if Atomic.compare_and_set owner (-1) self
@@ -79,17 +80,17 @@ let wait_for_tasks_at_exit () =
   then false
   else sleep_forever ()
 
-(* C's [exit] drops what it cannot write, as to a full pipe that does not
-   block, where [flush_all], given to [at_exit], would raise
-   [Sys_blocked_io]: closing the channel drops its buffer. *)
+(* C's [exit] discards output that it cannot write, such as output to a full
+   non-blocking pipe, where [flush_all], registered with [at_exit], would raise
+   [Sys_blocked_io]. Closing the channel discards its buffer. *)
 let flush_or_drop channel =
   try Out_channel.flush channel with
   | Sys_blocked_io -> close_out_noerr channel
   | _ -> ()
 
-(* After [Lean_task.finalize], which was given to [Domain.Safe.at_exit]
-   later, and so runs first: the end of a process whose tasks have finished
-   is claimed like any other. *)
+(* Runs after [Lean_task.finalize], which was registered with
+   [Domain.Safe.at_exit] later and so runs first. The end of a process whose
+   tasks have finished is claimed like any other. *)
 let () =
   Domain.Safe.at_exit (fun () ->
       ignore (claim_exit () : bool);
@@ -97,9 +98,9 @@ let () =
       flush_or_drop Out_channel.stderr)
 
 (* [exit] flushes the channels, as C's [exit] flushes [stdio], and runs the
-   functions given to [at_exit]. It raises only what they raise. The standard
-   library runs those functions on the main domain only, so it is only called
-   there. *)
+   functions registered with [at_exit]. It raises only the exceptions that those
+   functions raise. The standard library runs those functions on the main domain
+   only, so [exit_on_main_domain] is only called there. *)
 let exit_on_main_domain : int -> 'a = Obj.magic_portable Stdlib.exit
 
 let flush_standard_channels () =
@@ -107,20 +108,21 @@ let flush_standard_channels () =
   try Out_channel.flush Out_channel.stderr with _ -> ()
 
 let exit_now status =
-  (* Already the owner, this domain is running the functions given to
-     [at_exit], one of which ends the process. *)
+  (* If this domain is already the owner, it is running the functions registered
+     with [at_exit], one of which ends the process. *)
   if (not (claim_exit ())) && Domain.is_main_domain ()
   then (try exit_on_main_domain status with _ -> ());
   flush_standard_channels ();
   sys_exit status
 
-(* One write of the whole line, so that a domain that ends the process
-   meanwhile, and flushes, cannot leave the line without its end. *)
+(* The whole line is written in a single write, so that a domain that ends the
+   process concurrently, and flushes, cannot leave the line without its
+   newline. *)
 let prerr_line line =
   prerr_string (line ^ "\n");
   flush stderr
 
-(* Lean's message for a stack that overflows, after which it aborts. *)
+(* Lean's message for a stack overflow, after which it aborts. *)
 let[@inline never] stack_overflow () =
   (try
      prerr_string "\nStack overflow detected. Aborting.\n";

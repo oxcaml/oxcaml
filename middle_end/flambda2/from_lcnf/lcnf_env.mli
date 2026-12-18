@@ -26,13 +26,15 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** What is in scope at a point of the code being translated. *)
+(** The environment at a point in the code being translated. *)
 
-(** The environment of the translation of a declaration's code. Variables are
-    each bound once, as {!Lcnf.read_file} checks: entries are never removed. *)
+(** The environment used when translating a declaration's code. Each variable is
+    bound only once, as checked by {!Lcnf.read_file}, so entries are never
+    removed. *)
 type t
 
-(** The environment at the start of a function's code: no variables. *)
+(** The environment at the start of a function's code, with no variables bound.
+*)
 val create :
   return_continuation:Continuation.t ->
   return_ty:Lcnf.ty ->
@@ -43,19 +45,19 @@ val create :
   dbg:Debuginfo.t ->
   t
 
-(** For code that returns to the given continuation, which takes the given type.
-*)
+(** The environment for code that returns to the given continuation, which takes
+    a value of the given type. *)
 val with_return : t -> Continuation.t -> Lcnf.ty -> t
 
-(** For the code of the given declaration, at the given location, which returns
-    its type. *)
+(** The environment for the code of the given declaration, at the given
+    location. The return type becomes the result type of the declaration. *)
 val with_declaration : t -> Lcnf.decl -> dbg:Debuginfo.t -> t
 
 (** Binds a variable of the LCNF code to a Flambda 2 simple. *)
 val add_var : t -> Lcnf.binder -> Simple.t -> t
 
-(** Fails with {!Lcnf.Error} for a variable that is not bound, as the functions
-    below do. *)
+(** Raises {!Lcnf.Error} if the variable is not bound, as do the next three
+    functions. *)
 val find_var : t -> Lcnf.var -> Simple.t * Lcnf.ty
 
 (** The simple bound to a variable. *)
@@ -64,13 +66,14 @@ val simple_of_var : t -> Lcnf.var -> Simple.t
 (** The simple of an argument: that of its variable, or the erased value. *)
 val simple_of_arg : Lcnf_globals.t -> t -> Lcnf.arg -> Simple.t
 
-(** The simples of arguments, as {!simple_of_arg} gives them. *)
+(** The simples of a list of arguments (see {!simple_of_arg}). *)
 val simples_of_args : Lcnf_globals.t -> t -> Lcnf.arg list -> Simple.t list
 
-(** Notes that a variable holds a value made by the given constructor. *)
+(** Records that a variable is bound to a value built with the given
+    constructor. *)
 val with_known_ctor : t -> Lcnf.var -> Lcnf_ctor.t -> t
 
-(** The constructor of the block that a variable holds, if known. *)
+(** The constructor of the block bound to a variable, if known. *)
 val known_ctor : t -> Lcnf.var -> Lcnf_ctor.t option
 
 (** Binds a join point of the LCNF code to a continuation, with the join point's
@@ -84,10 +87,10 @@ val find_join_point :
 (** The continuation that the code returns to. *)
 val return_continuation : t -> Continuation.t
 
-(** The type of what {!return_continuation} takes. *)
+(** The type of the value passed to {!return_continuation}. *)
 val return_ty : t -> Lcnf.ty
 
-(** The continuation that exceptions go to. *)
+(** The exception continuation. *)
 val exn_continuation : t -> Exn_continuation.t
 
 (** The region in which the code allocates. *)
@@ -101,6 +104,6 @@ val recursive_group : t -> (string list * Coercion.t) option
 (** The declaration being translated. *)
 val decl : t -> Lcnf.decl option
 
-(** That of the declaration being translated: LCNF code has no finer locations.
-*)
+(** The debugging information of the declaration being translated. LCNF code has
+    no finer locations. *)
 val dbg : t -> Debuginfo.t

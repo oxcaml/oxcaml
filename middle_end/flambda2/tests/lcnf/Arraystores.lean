@@ -26,12 +26,13 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! An array that a store replaces does not stay reachable until a later
-store at the same index. `replace` takes the result of the only promise of
-`a`, stores another promise in its place, and waits for that result: `a` is
-then dropped, and the first promise with it, so the wait gets `none`, as in
-Lean. A compiler that merged the two stores into one store on `a` would keep
-`a`, and so the promise, across the wait, which would never end. -/
+/-! Checks that an array replaced by a store does not stay reachable until a
+later store at the same index. `replace` takes the result task of the only
+promise in `a`, stores another promise in its place and waits on that task.
+The array `a` is then dropped together with the first promise, so the wait
+returns `none` as in Lean. A compiler that merged the two stores into a
+single store on `a` would keep `a`, and hence the promise, alive across the
+wait, which would then never finish. -/
 
 @[noinline] def replace (a : Array (IO.Promise Nat)) (i : Nat)
     (p : IO.Promise Nat) : IO (Array (IO.Promise Nat)) := do

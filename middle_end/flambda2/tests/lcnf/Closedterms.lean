@@ -27,7 +27,7 @@
 -/
 
 /-! Closed terms are computed where they are used, not when the module is
-initialised: Lean extracts them into constants that it computes on first
+initialised. Lean extracts them into constants that are computed on first
 use. -/
 
 unsafe def tickImpl (n : Nat) : Nat :=
@@ -36,7 +36,7 @@ unsafe def tickImpl (n : Nat) : Nat :=
     pure (n + 1)
 
 /-- A function with a visible effect, so that evaluating a call to it at the
-wrong time shows. -/
+wrong time is visible in the output. -/
 @[implemented_by tickImpl, noinline]
 def tick (n : Nat) : Nat := n + 1
 
@@ -46,8 +46,8 @@ def tick (n : Nat) : Nat := n + 1
 @[noinline] def guardedOption (b : Bool) : Option Nat :=
   if b then some (tick 7) else none
 
-/-! Closed terms that only convert and combine numbers are computed at each
-use instead, which must give what computing them once would. -/
+/-! Closed terms that only convert and combine numbers are instead computed at
+each use. The result must be the same as that of computing them once. -/
 
 @[noinline] def scaled (x : Float) : Float :=
   x * ((4096 : UInt64).toFloat - 0.001) / (-(3 : UInt64).toFloat)
@@ -66,8 +66,8 @@ def main : IO Unit := do
   IO.println (guardedOption false)
   IO.println (guarded true)
   IO.println (guardedOption true)
-  -- Computed once: no tick again. The argument is read from a reference,
-  -- so that these calls are not the ones above.
+  -- Computed once, so there is no further tick. The argument is read from a
+  -- reference, so that these calls are distinct from those above.
   let again ← IO.mkRef true
   IO.println (guarded (← again.get))
   IO.println (guardedOption (← again.get))

@@ -27,16 +27,17 @@
 # DEALINGS IN THE SOFTWARE.
 
 
-# What the scripts of this directory share. They source this file.
+# Definitions shared by the scripts of this directory, which source this
+# file.
 
 # run_limited TIMEOUT REPORT COMMAND [ARGUMENT...]
-# Runs COMMAND, with the redirections of the caller, for TIMEOUT seconds at
-# most, and writes into the file REPORT how it ended: "exit N", "signal N",
-# "timeout", or "not run: REASON" when it could not be started. (The exit
-# status of the shell cannot tell a program that exits with 142 from one
-# that an alarm stopped, nor one that exits with 127 from one that was not
-# found.) A time-out kills every process of the process group of COMMAND,
-# which is made for it. Fails only if it cannot report.
+# Runs COMMAND, with the redirections of the caller, for at most TIMEOUT
+# seconds, and writes to the file REPORT how it ended: "exit N", "signal N",
+# "timeout", or "not run: REASON" if it could not be started. (The exit
+# status seen by the shell cannot distinguish a program that exits with 142
+# from one stopped by an alarm, or a program that exits with 127 from one
+# that was not found.) COMMAND runs in a new process group, every process of
+# which is killed on a time-out. Fails only if the report cannot be written.
 run_limited() {
   perl -e '
     use strict;
@@ -44,12 +45,12 @@ run_limited() {
     no warnings "exec";
     use POSIX ();
     my ($timeout, $report) = splice @ARGV, 0, 2;
-    # Closed when the command starts, since Perl makes pipes close on exec;
-    # written to if it cannot start.
+    # Closed when the command starts, since Perl sets close-on-exec on pipes.
+    # Written to if the command cannot be started.
     pipe(my $error_in, my $error_out) or die "pipe: $!";
-    # The command runs in a process group of its own, which a time-out kills
-    # whole: what the command started, such as the members of a pipeline,
-    # does not outlive it.
+    # The command runs in a new process group, which is killed as a whole on
+    # a time-out. Processes started by the command, such as the members of a
+    # pipeline, therefore do not outlive it.
     my $pid = fork();
     defined $pid or die "fork: $!";
     if ($pid == 0) {
@@ -86,7 +87,7 @@ run_limited() {
 }
 
 # describe_ending TIMEOUT ENDING
-# How a command ended, as run_limited reports it, in words.
+# Describes in words how a command ended, given the report of run_limited.
 describe_ending() {
   case $2 in
     "exit "*) echo "exited ${2#exit }" ;;
@@ -97,8 +98,8 @@ describe_ending() {
 }
 
 # positive_integer NAME VALUE
-# Fails, saying why, unless VALUE (the value of the setting NAME) is a
-# positive integer.
+# Fails with an error message unless VALUE, the value of the setting NAME,
+# is a positive integer.
 positive_integer() {
   case $2 in
     "" | *[!0-9]* | 0 | 0*)
@@ -108,9 +109,10 @@ positive_integer() {
 }
 
 # test_modules PATTERN...
-# The test modules of this directory, those that define [results] or
-# [main] (which may be unsafe), that also match one of the extended regular expressions PATTERN
-# (or all of them if there is none). Fails if there is none.
+# Prints the test modules of this directory: those that define [results] or
+# [main] (which may be unsafe). If PATTERNs are given, only the modules
+# whose source matches one of these extended regular expressions are
+# printed. Fails if there is no such module.
 test_modules() {
   local here modules
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -127,10 +129,10 @@ test_modules() {
 }
 
 # normalise_stderr TEST FILE
-# What the standard error FILE of the program of the test TEST must be:
-# without the backtraces that Lean's and OxCaml's runtimes print (the lines
-# "backtrace:" and the frames of either), and changed by the rule for TEST
-# in stderr.normalise, if there is one.
+# Prints FILE, the standard error of the program of test TEST, in the form
+# used for comparison. The backtraces printed by the Lean and OxCaml
+# runtimes are removed (the "backtrace:" lines and the frames of either).
+# The rule for TEST in stderr.normalise, if there is one, is then applied.
 normalise_stderr() {
   local here rule
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || return 1

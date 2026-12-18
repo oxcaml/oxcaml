@@ -26,8 +26,9 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! The end of the program waits for a task with a domain of its own that
-the last action of `main` lets go on, before that task has woken up. -/
+/-! The last action of `main` releases a task that has a dedicated domain. The
+end of the program, which is reached before that task has woken up, must
+wait for it. -/
 
 def main : IO Unit := do
   let started : IO.Promise Unit ← IO.Promise.new

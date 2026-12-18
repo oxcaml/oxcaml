@@ -101,7 +101,8 @@ and found =
   { mutable strings : Symbol.t String_map.t;
         (** The symbols of the string literals, by contents. *)
     mutable string_count : int;
-    mutable unsupported : string list;  (** Last first, without duplicates. *)
+    mutable unsupported : string list;
+        (** Most recent first, without duplicates. *)
     mutable unsupported_set : String_set.t;
     mutable runtime_used : bool;
     mutable erased_used : bool
@@ -153,8 +154,9 @@ type closed_term =
   | Computed
 
 (** The functions of the runtime that a closed term may apply and still be
-    computed at each use: they have no effects, cannot fail, and are small
-    enough to be inlined, so that applied to literals they leave a constant. *)
+    recomputed at each use. These functions have no effects, cannot fail and are
+    small enough to be inlined, so that when applied to literals they simplify
+    to a constant. *)
 let recomputable_externs =
   let widths = ["8"; "16"; "32"; "64"] in
   let sized prefix names =
@@ -179,8 +181,9 @@ let recomputable_externs =
         "lean_float_div";
         "lean_float_negate" ])
 
-(** How a closed term is compiled. [decls] has the declarations of the file and
-    [globals] the globals of those before the closed term. *)
+(** How a closed term is compiled. [decls] contains the declarations of the
+    file, and [globals] the globals of the declarations that precede the closed
+    term. *)
 let closed_term ~constructors ~decls ~globals (c : L.code) =
   let is_function name =
     match (String_map.find_opt name decls : L.decl option) with
@@ -267,8 +270,9 @@ let closed_term ~constructors ~decls ~globals (c : L.code) =
 let force_decl (decl : L.decl) : L.decl =
   { decl with params = [L.synthetic_param ~hint:"unit" Void]; result = Tobject }
 
-(** The same for a closed term that is computed at each use. Lean marks closed
-    terms as not to be inlined, which is about its own inliner. *)
+(** The same, for a closed term that is recomputed at each use. Lean marks
+    closed terms as not to be inlined, but that only concerns Lean's own
+    inliner. *)
 let compute_decl (decl : L.decl) : L.decl =
   { decl with
     params = [L.synthetic_param ~hint:"unit" Void];
@@ -365,8 +369,8 @@ let make_globals compilation_unit ~constructors ~components (program : L.t) =
       (fun decls (decl : L.decl) -> String_map.add decl.name decl decls)
       String_map.empty program.decls
   in
-  (* A closed term holding a closure whose code leads back to the term cannot be
-     defined before that code: it is computed when first used instead. *)
+  (* A closed term containing a closure whose code depends on the term cannot be
+     defined before that code, so it is computed when first used instead. *)
   let cyclic =
     components
     |> List.concat_map (fun (component : Lcnf_dependencies.component) ->

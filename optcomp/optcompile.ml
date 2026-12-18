@@ -216,8 +216,8 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
     if !Oxcaml_flags.internal_assembler
     then Emitaux.binary_backend_available := true;
     Compilenv.reset info.target;
-    (* As for an implementation with an interface: the unit records the digest
-       of its interface, which is what the linker checks clients against. *)
+    (* As for an implementation with an interface, the unit records the digest
+       of its interface, against which the linker checks clients. *)
     let cmi = Unit_info.cmi info.target in
     if not (Sys.file_exists (Unit_info.Artifact.filename cmi))
     then
@@ -229,9 +229,10 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
     let (_ : Types.signature * Mode.Staticity.Const.t) =
       Env.read_signature (Compilation_unit.name info.module_name) cmi
     in
-    (* Every unit made from Lean imports the interface Lean_from_lcnf, whose
-       digest shows the linker that its .cmx file was made from Lean when the
-       record of its compilation is missing (also under -opaque). *)
+    (* Every unit compiled from Lean imports the interface Lean_from_lcnf. When
+       the record of the unit's compilation is missing, including under -opaque,
+       the digest of this interface tells the linker that the unit's .cmx file
+       was compiled from Lean. *)
     ignore
       (Env.crc_of_unit (Compilation_unit.Name.of_string "Lean_from_lcnf")
         : Digest.t);
@@ -244,9 +245,10 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
       Misc.try_finally ?always:None
         ~exceptionally:Misc.remove_successful_output_files (fun () ->
           (* Lean's own compiler does not fuse floating-point operations, so
-             neither is done here: a fused multiply and add rounds once. The
-             passes over the CFG that are not yet on by default are worth having
-             for the loops that Lean code is made of. *)
+             they are not fused here either: a fused multiply-add rounds once
+             rather than twice. The CFG passes that are not yet enabled by
+             default are enabled here, since they benefit the loops that make up
+             Lean code. *)
           let main_module_block_format =
             Misc.protect_refs
               [ R (Oxcaml_flags.float_op_fusion, false);
@@ -369,7 +371,8 @@ let native ?lcnf_to_cmm unix
              ~compilation_unit ->
           let machine_width = Target_system.Machine_width.Sixty_four in
           let main_module_block_format = ref None in
-          (* There is no Lambda code: the Cmm comes straight from the file. *)
+          (* There is no Lambda code, since the Cmm is produced directly from
+             the file. *)
           let program : Lambda.program =
             { compilation_unit;
               main_module_block_format =

@@ -25,22 +25,22 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(** Lean's thunks. The closure of a thunk is run by the domain that first
-    claims it, and once it has returned a value it is not run again; any other
-    domain that wants the value meanwhile waits for it. If the closure raises,
-    the next [force] runs it again. *)
+(** Lean's thunks. The closure of a thunk is run by the domain that first claims
+    the thunk, and is not run again once it has returned a value. Any other
+    domain that needs the value while the closure is running waits for it. If
+    the closure raises an exception, the next [force] runs it again. *)
 
 (** A Lean [Thunk] whose value has type ['a]. *)
 type 'a t
 
-(** A thunk whose value the closure computes: [Thunk.mk]. *)
+(** Creates a thunk whose value is computed by the closure: [Thunk.mk]. *)
 val make : (unit -> 'a) -> 'a t @@ portable
 
-(** A thunk whose value is given: [Thunk.pure]. *)
+(** Creates a thunk with the given value: [Thunk.pure]. *)
 val pure : 'a -> 'a t @@ portable
 
-(** The value of the thunk, computed by its closure if it has not been yet:
-    [Thunk.get]. *)
+(** The value of the thunk: [Thunk.get]. The closure of the thunk computes the
+    value if it has not been computed yet. *)
 val force : 'a t -> 'a
 
 (** The value, if it has been computed. *)

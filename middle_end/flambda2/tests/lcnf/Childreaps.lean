@@ -26,17 +26,18 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! A child process that has exited does not stay a zombie when nothing
-waits for it, and its exit status is still there for whoever asks later. -/
+/-! Checks that a child process that has exited does not remain a zombie when
+nothing waits for it, and that its exit status is still available to a later
+wait. -/
 
-/-- What `ps` says of the state of a process: nothing once the process has
-been collected, and something starting with `Z` while it is a zombie. -/
+/-- The state of a process as reported by `ps`: empty once the process has
+been reaped, and starting with `Z` while it is a zombie. -/
 def state (pid : UInt32) : IO String := do
   let out ← IO.Process.output {
     cmd := "ps", args := #["-o", "stat=", "-p", toString pid] }
   return out.stdout.trimAscii.toString
 
-/-- Whether the process is gone before long. -/
+/-- Whether the process disappears within a short time. -/
 partial def collected (pid : UInt32) (tries : Nat := 100) : IO Bool := do
   if (← state pid) == "" then return true
   if tries == 0 then return false
@@ -53,7 +54,7 @@ def main : IO Unit := do
   -- A child that nothing refers to any more.
   let pid ← (·.pid) <$> IO.Process.spawn (exits 4)
   IO.println s!"dropped: {← collected pid}"
-  -- Children of several threads, some of which wait for theirs.
+  -- Children spawned by several threads, some of which wait for their child.
   let tasks ← (List.range 8).mapM fun i =>
     IO.asTask (prio := .dedicated) do
       let child ← IO.Process.spawn (exits (10 + i))

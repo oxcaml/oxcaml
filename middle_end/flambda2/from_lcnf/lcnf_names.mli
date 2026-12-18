@@ -43,20 +43,20 @@ val mangle : string -> string
     the given name. *)
 val closure_symbol : Compilation_unit.t -> string -> Symbol.t
 
-(** The symbol of the block that holds the constant declared with the given
+(** The symbol of the block that contains the constant declared with the given
     name. *)
 val constant_symbol : Compilation_unit.t -> string -> Symbol.t
 
-(** The symbol of the closure that stands for erased values in a unit. *)
+(** The symbol of the closure that represents erased values in a unit. *)
 val erased_symbol : Compilation_unit.t -> Symbol.t
 
-(** The symbol of the block that holds the array of the closed terms of a unit
+(** The symbol of the block that contains a unit's array of the closed terms
     that are computed when first used. *)
 val cells_symbol : Compilation_unit.t -> Symbol.t
 
-(** The symbol of the block that stands, in that array, for a closed term that
-    has not been computed. *)
+(** The symbol of the block that marks, in that array, a closed term that has
+    not yet been computed. *)
 val unset_symbol : Compilation_unit.t -> Symbol.t
 
-(** The symbol of the string literal of a unit with the given number. *)
+(** The symbol of the string literal with the given number in a unit. *)
 val string_symbol : Compilation_unit.t -> int -> Symbol.t

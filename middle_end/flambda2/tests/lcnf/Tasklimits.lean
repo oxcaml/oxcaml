@@ -26,8 +26,8 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! More tasks that wait than the pool can have threads, with the task that
-lets them go on queued behind them. -/
+/-! More waiting tasks than the pool has threads, with the task that releases
+them queued behind them. -/
 
 def main : IO Unit := do
   let gate : IO.Promise Nat ← IO.Promise.new
@@ -37,7 +37,8 @@ def main : IO Unit := do
   let resolver ← IO.asTask (gate.resolve 1000)
   let sum := (waiters.map fun t => (t.get.toOption).getD 0).foldl (· + ·) 0
   IO.println s!"first {sum} {resolver.get.toOption.isSome}"
-  -- The same, where the task is only queued once all of them wait.
+  -- The same, but the releasing task is queued only once the others are all
+  -- waiting.
   let gate : IO.Promise Nat ← IO.Promise.new
   let waiters ← (List.range 150).mapM fun i =>
     IO.asTask do
@@ -46,7 +47,7 @@ def main : IO Unit := do
   let resolver ← IO.asTask (gate.resolve 2000)
   let sum := (waiters.map fun t => (t.get.toOption).getD 0).foldl (· + ·) 0
   IO.println s!"second {sum} {resolver.get.toOption.isSome}"
-  -- The same again, let go from here.
+  -- The same again, released from the main thread.
   let gate : IO.Promise Nat ← IO.Promise.new
   let waiters := (List.range 150).map fun i =>
     Task.spawn fun _ => gate.result!.get + i

@@ -23,9 +23,9 @@
 ; License for the specific language governing permissions and limitations
 ; under the License.
 
-; The runtime of Lean code compiled by OxCaml. The compiler looks Lean's
-; runtime functions up by name in the module Lean_runtime, so the library is
-; not wrapped. Like unix, which it uses, it is only built in the main
+; The runtime for Lean code compiled by OxCaml. The compiler looks up Lean's
+; runtime functions by name in the module Lean_runtime, so the library is not
+; wrapped. Like unix, on which it depends, it is only built in the main
 ; context, whose ocamlopt_flags include -O3.
 
 (library
@@ -76,8 +76,8 @@
   lean_runtime
   lean_types))
 
-; What the runtime is built for, from which Lean_version makes the target
-; that Lean reports.
+; The target for which the runtime is built. Lean_version derives from it the
+; target that Lean reports.
 
 (rule
  (enabled_if

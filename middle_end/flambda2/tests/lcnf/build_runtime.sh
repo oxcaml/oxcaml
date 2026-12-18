@@ -26,15 +26,18 @@
 # FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 # DEALINGS IN THE SOFTWARE.
 
-# Compiles the Unix library and the Lean runtime with the boot compiler,
-# which has no Unix library of its own (dune builds it in the main context
-# only), into DIR: unix.cmxa, libunix_stubs.a, lean_runtime.cmxa,
-# liblean_runtime_stubs.a and their interfaces. Programs are then linked with
+# Compiles the Unix library and the Lean runtime into DIR with the boot
+# compiler, which has no Unix library (dune builds that library only in the
+# main context). The outputs are unix.cmxa, libunix_stubs.a,
+# lean_runtime.cmxa, liblean_runtime_stubs.a and their interfaces. Programs
+# are then linked with
 #   ocamlopt -I DIR unix.cmxa lean_runtime.cmxa ...
 #
 # Usage: build_runtime.sh OXCAML_ROOT DIR [RUNTIME_SOURCE_DIR]
-# (after "make boot-compiler" in OXCAML_ROOT; the runtime sources default to
-# OXCAML_ROOT/lean/runtime)
+# (Run after "make boot-compiler" in OXCAML_ROOT. RUNTIME_SOURCE_DIR defaults
+# to OXCAML_ROOT/lean/runtime.)
+#
+# Environment: CC, the C compiler for the stubs (default: cc).
 
 set -eu -o pipefail
 
@@ -55,7 +58,7 @@ cc=${CC:-cc}
 mkdir -p "$dir"
 cd "$dir"
 
-# The C stubs are those that otherlibs/unix/dune lists.
+# The C stubs are those listed in otherlibs/unix/dune.
 stubs=$(awk '/foreign_stubs/ { f = 1; next }
   f && /^ *\)$/ { exit }
   f { print $1 }' "$unix/dune")
@@ -78,7 +81,7 @@ $cc -c -O2 -fno-strict-aliasing -fwrapv -I "$root/runtime" \
   -o lean_spawn.o lean_spawn.c
 ar rc liblean_runtime_stubs.a lean_spawn.o
 ranlib liblean_runtime_stubs.a
-# What lean/runtime/dune generates.
+# The file that lean/runtime/dune generates.
 $ocamlopt -config | awk '
   $1 == "architecture:" { printf "let architecture = \"%s\"\n", $2 }
   $1 == "system:" { printf "let system = \"%s\"\n", $2 }' > lean_target.ml

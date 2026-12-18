@@ -26,10 +26,10 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! A [main] that takes the command line and returns an exit code. The
-arguments, one with a space, one empty and three that are not valid UTF-8,
-come from Exitcode.args. Lean makes each invalid sequence of an argument
-U+FFFD. -/
+/-! A [main] that takes the command-line arguments and returns an exit code.
+The arguments come from Exitcode.args. One contains a space, one is empty and
+three are not valid UTF-8. Lean replaces each invalid sequence in an argument
+with U+FFFD. -/
 
 def main (args : List String) : IO UInt32 := do
   IO.println s!"{args.length} arguments: {repr args}"

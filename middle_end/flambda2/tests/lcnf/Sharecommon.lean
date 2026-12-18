@@ -26,9 +26,10 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! `ShareCommon.shareCommon`: the result is equal to the value, and equal
-constructors, arrays, strings and numbers within it are one object. Tasks,
-references and promises are kept as they are and not looked into. -/
+/-! Checks `ShareCommon.shareCommon`. The result is equal to the value, and
+equal constructors, arrays, strings and numbers within it become a single
+object. Tasks, references and promises are kept unchanged, and their contents
+are not examined. -/
 
 unsafe def sameImpl {α : Type} (a b : α) : Bool := ptrEq a b
 
@@ -38,9 +39,9 @@ def same {α : Type} (_ _ : α) : Bool := false
 
 @[noinline] def share {α : Type} (a : α) : α := ShareCommon.shareCommon a
 
-/-- A string that is an object of its own. Lean does not share equal strings
-whose capacities differ, as those of a literal and of a string made here
-do, so the strings of this test are all made here. -/
+/-- A string that is a separate object. Lean does not share equal strings
+whose capacities differ, as do those of a literal and of a string created
+here. All the strings in this test are therefore created here. -/
 @[noinline] def fresh (s : String) : BaseIO String :=
   return String.ofList s.toList
 
@@ -65,8 +66,8 @@ structure Mixed where
 @[noinline] def strings (n : Nat) : BaseIO (List (Nat × String)) :=
   (List.range n).mapM fun i => return (i % 5, ← fresh "element")
 
-/-- Shares two values together and says whether they were one object, and
-whether they are now. -/
+/-- Shares two values together and prints whether they were the same object
+before, and whether they are afterwards. -/
 def pair {α : Type} [BEq α] (what : String) (make₁ make₂ : BaseIO α) :
     IO Unit := do
   let a ← make₁
@@ -107,7 +108,7 @@ def main : IO Unit := do
   pair "different float arrays"
     (return FloatArray.mk #[0.0]) (return FloatArray.mk #[-0.0])
   pair "long lists" (strings 200000) (strings 200000)
-  -- Subterms, and constructors that differ only in which they are.
+  -- Subterms, and values that differ only in their constructor.
   let (ok, error, list) :=
     share ((.ok (← fresh "abc") : Except String String),
            (.error (← fresh "abc") : Except String String),
@@ -128,7 +129,7 @@ def main : IO Unit := do
   IO.println s!"updates: {old'.push "t"} {new'.set! 1 "u"} {old'} {new'} {old}"
   let (twice, again) := share (← array, ← array)
   IO.println s!"one array: {same twice again} {twice.push "x"} {again} {twice}"
-  -- What is kept as it is, and not looked into.
+  -- Values that are kept unchanged and whose contents are not examined.
   let value ← fresh "t"
   let task ← IO.asTask (return (← fresh "t", ← fresh "t"))
   discard <| IO.wait task

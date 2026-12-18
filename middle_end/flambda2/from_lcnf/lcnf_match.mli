@@ -30,25 +30,25 @@
 
 module RE = Flambda2_simplify.Rebuilt_expr
 
-(** Where to go, and with what arguments, for a constructor. *)
+(** The continuation to jump to for a constructor, and its arguments. *)
 type arm
 
-(** The arm for a constructor, which goes to the continuation with the given
+(** The arm for a constructor, which jumps to the continuation with the given
     arguments. *)
 val arm : Lcnf_ctor.t -> Continuation.t -> Simple.t list -> arm
 
-(** The arms of a match: those for the constructors it names, then, if it has a
-    default, one for each other constructor of the type. Returns [None] if the
-    latter are needed but the constructors of the type are not known. *)
+(** The arms for the constructors named by a match, followed by one arm for each
+    other constructor of the type if the match has a default. Returns [None] if
+    the match has a default but the constructors of the type are not known. *)
 val arms_with_default :
   all_ctors:Lcnf_ctor.t list ->
   explicit_arms:arm list ->
   default_cont:Continuation.t option ->
   arm list option
 
-(** Jumps to the arm for the constructor of [scrutinee]: a value represented as
-    {!Lcnf_ctor} says or, if [ty] is a scalar type, the index of the
-    constructor. *)
+(** Jumps to the arm for the constructor of [scrutinee]. The scrutinee is a
+    value represented as stated in {!Lcnf_ctor} or, if [ty] is a scalar type,
+    the index of the constructor. *)
 val dispatch :
   Lcnf_globals.t ->
   Lcnf_env.t ->

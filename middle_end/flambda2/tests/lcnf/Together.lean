@@ -26,10 +26,10 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Two promises that are found dropped together: the callback on one waits,
-or with the argument poll polls, for the other, which has been resolved by
-then, as it has in Lean, where it was dropped first. With the argument
-first, the other one is made second. -/
+/-! Two promises are found to be dropped at the same time. The callback on one
+of them waits for the other, or polls it when the argument `poll` is given.
+By then the other promise has been resolved, as in Lean, where it was dropped
+first. With the argument `first`, the other promise is created second. -/
 
 @[noinline] def abandoned : BaseIO (Task (Option Nat)) := do
   let p ← IO.Promise.new (α := Nat)

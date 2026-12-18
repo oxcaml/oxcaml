@@ -26,7 +26,8 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! The same, where the callback only looks at a task, and nothing sleeps. -/
+/-! The same check as in Isfresh.lean, but the callback only inspects a task
+and nothing sleeps. -/
 
 @[noinline] def schedule (watch : Task (Option Unit)) : BaseIO Unit := do
   let p ← IO.Promise.new (α := Unit)

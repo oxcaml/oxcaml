@@ -47,12 +47,13 @@ def v : Level := .max (.succ u) (.imax (.mvar ⟨`w⟩) .zero)
 
 def f (a b : Expr) : Expr := mkApp2 (.const `f [u, v]) a b
 
-/-- Names with macro scopes, in the current module and imported. -/
+/-- Names with macro scopes from the current module and from an imported
+one. -/
 def hygienic : Name := addMacroScope `M `x 1
 
 def imported : Name := addMacroScope `M (addMacroScope `N `x.y 2) 3
 
-/-- A binder whose name its body uses as a free variable. -/
+/-- A binder whose body uses the binder's name as a free variable. -/
 def clash (n : Name) : Expr :=
   .lam n (.sort .zero) (.app (.bvar 0) (.fvar ⟨n⟩)) .default
 
@@ -89,7 +90,7 @@ def describe (e : Expr) : String :=
 
 def descriptions : List String := exprs.map describe
 
-/-- A row of the relation [r] over all pairs, as a string of bits. -/
+/-- The relation [r] over all pairs, as one string of bits per row. -/
 def table (r : Expr → Expr → Bool) : List String :=
   exprs.map fun a =>
     String.ofList (exprs.map fun b => if r a b then '1' else '0')
@@ -122,8 +123,8 @@ def levelTable : List String :=
     String.ofList (levels.map fun b => if a == b then '1' else '0') ++
       s!" {a.hash} {a.depth} {a.hasMVar} {a.hasParam}"
 
-/-- A term with much sharing: a traversal that does not notice it does not
-end. -/
+/-- A term with much sharing. A traversal that does not take the sharing into
+account would not finish. -/
 def shared (n : Nat) : Expr := Id.run do
   let mut e := f (.bvar 0) x
   for _ in [0:n] do
@@ -137,7 +138,7 @@ unsafe def sameObjectImpl (a b : Expr) : BaseIO Bool :=
 opaque sameObject (a b : Expr) : BaseIO Bool
 
 def sharing : IO (List String) := do
-  -- The sizes come from references, so that the two terms are made
+  -- The sizes come from references, so that the two terms are built
   -- separately and share nothing.
   let size₁ ← IO.mkRef 200
   let size₂ ← IO.mkRef 200
@@ -157,8 +158,9 @@ unsafe def sameImpl {α : Type} (a b : α) : Bool := ptrEq a b
 @[implemented_by sameImpl]
 def same {α : Type} (_ _ : α) : Bool := false
 
-/-- An empty substitution leaves a term as it is, but only the reverse ones
-make its loose bound variables again. -/
+/-- An empty substitution leaves a term unchanged. The forward substitutions
+return the term itself, whereas the reverse ones recreate its loose bound
+variables. -/
 def identities : List String :=
   exprs.map fun e =>
     s!"{same e (e.instantiate #[])} {same e (e.instantiateRange 0 0 #[])} \

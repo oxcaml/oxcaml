@@ -33,7 +33,7 @@ val mix_hash : int64 -> int64 -> int64
 (** Lean's [mixHash32], on numbers below [2^32]. *)
 val mix_hash32 : int -> int -> int
 
-(** MurmurHash64A of [len] bytes of the string from [pos], with a seed. Raises
-    [Invalid_argument] unless [0 <= pos] and
+(** MurmurHash64A, with the given seed, of the [len] bytes of the string
+    starting at [pos]. Raises [Invalid_argument] unless [0 <= pos] and
     [0 <= len <= String.length s - pos]. *)
 val murmur_hash : string -> pos:int -> len:int -> int64_u -> int64_u

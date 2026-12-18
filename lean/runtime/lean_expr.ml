@@ -25,22 +25,24 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(** The functions of Lean's kernel on [Lean.Level] and [Lean.Expr] that Lean
-    code calls: cached data, equality, orderings, and the operations on loose
-    bound variables. They follow Lean's [kernel/expr.cpp], [expr_eq_fn.cpp],
-    [instantiate.cpp], [abstract.cpp], [level.cpp] and [library/expr_lt.cpp],
-    [print.cpp].
+(** The functions of Lean's kernel on [Lean.Level] and [Lean.Expr] that are
+    called from Lean code. They cover cached data, equality, orderings and the
+    operations on loose bound variables. They follow Lean's [kernel/expr.cpp],
+    [expr_eq_fn.cpp], [instantiate.cpp], [abstract.cpp] and [level.cpp],
+    together with [library/expr_lt.cpp] and [print.cpp].
 
-    Lean decides what to cache during a traversal from reference counts. There
-    are none here, so terms are cached by their stored hash and physical
-    equality, once they are deep enough for sharing to matter. *)
+    During a traversal, Lean decides which terms to cache from their reference
+    counts. There are no reference counts here, so a term is cached by its
+    stored hash and physical equality, once it is deep enough for sharing to
+    matter. *)
 
 open Lean_nat
 open Lean_hash
 
-(* The types below are Lean's, constructor for constructor and field for field:
-   the compiler lays out Lean's constructors as OxCaml does these. The [data]
-   and [hash] fields are Lean's computed fields. *)
+(* The types below match Lean's, constructor for constructor and field for
+   field. The compiler lays out Lean's constructors in the same way as OxCaml
+   lays out these types. The [data] and [hash] fields are Lean's computed
+   fields. *)
 
 type name =
   | Anonymous
@@ -80,7 +82,7 @@ type level =
         data : int64_u
       }
 [@@warning "-unused-constructor"]
-(* Levels are only made by compiled Lean code: the runtime reads them. *)
+(* Levels are only created by compiled Lean code. The runtime reads them. *)
 
 type literal =
   | Nat_val of nat
@@ -193,7 +195,7 @@ type expr =
         data : int64_u
       }
 [@@warning "-unused-constructor"]
-(* As for levels: some terms are only made by compiled Lean code. *)
+(* As for levels, some terms are only created by compiled Lean code. *)
 
 let[@inline] low32 (x : int64) = Int64.to_int x land 0xffff_ffff
 
@@ -429,8 +431,9 @@ let rec add_level buffer level =
       Buffer.add_string buffer "imax ";
       add_operands ~is_max:false lhs rhs
 
-(* The cached data of expressions: the hash in the low 32 bits, then eight bits
-   of approximate depth, four flags, and the loose bound variable range. *)
+(* The cached data of expressions. This contains the hash in the low 32 bits,
+   then eight bits of approximate depth, four flags and the loose bound
+   variable range. *)
 
 let has_fvar_flag = 1
 
@@ -520,8 +523,8 @@ let lean_expr_mk_app_data f a =
 (* Constructors *)
 
 let mk_bvar (idx : nat) =
-  (* The index is compared before one is added to it, which overflows for the
-     largest small number. *)
+  (* The index is compared before one is added to it, since the addition
+     overflows for the largest small number. *)
   if not (is_small idx && small_nat_to_int idx < max_range)
   then Lean_exit.internal_panic "too many bound variables"
   else
@@ -557,8 +560,8 @@ let let_data ~nondep ty value body =
     ~depth:(max (max (data_depth ty) (data_depth value)) (data_depth body) + 1)
     ~flags:(data_flags ty lor data_flags value lor data_flags body)
 
-(** The data of a term whose only subterm is [e]: the range and flags of [e],
-    one more than its depth, and [hash]. *)
+(** The data of a term whose only subterm is [e]. The range and flags are those
+    of [e], the depth is one more than that of [e], and the hash is [hash]. *)
 let wrapper_data ~hash e =
   let e = expr_data e in
   mk_data ~hash ~range:(data_range e)
@@ -574,7 +577,8 @@ let proj_data struct_name (idx : nat) e =
   let seed = mix_hash 23L (mix_hash (name_hash struct_name) (nat_low64 idx)) in
   wrapper_data ~hash:(mix_hash32 (low32 seed) (expr_hash e)) e
 
-(* [e] with other subterms; [e] itself if they are the same. *)
+(* [e] with new subterms, or [e] itself if the new subterms are physically
+   equal to the old ones. *)
 
 let update_app e fn arg =
   match e with
@@ -620,9 +624,9 @@ let update_proj e struct_name idx expr =
     let data = unbox_int64 (proj_data struct_name idx expr) in
     Proj { struct_name; idx; expr; data }
 
-(* What is known of terms during a traversal, a term being identified by itself
-   and a number. Terms that are not deep are left out: they are cheap to
-   traverse again. *)
+(* Information recorded about terms during a traversal. A term is identified by
+   its physical identity and a number. Shallow terms are not recorded, since
+   they are cheap to traverse again. *)
 module Cache : sig
   type 'a t
 
@@ -654,7 +658,8 @@ end = struct
 end
 
 (** [e] with each subterm [m] under [offset] binders replaced by [f m offset],
-    where that is not [None]; subterms for which [skip] holds are left alone. *)
+    wherever that is not [None]. Subterms for which [skip] holds are left
+    unchanged. *)
 let replace e ~f ~skip =
   let cache = Cache.create () in
   let rec apply e offset =
@@ -751,8 +756,9 @@ let lower_loose_bvars e ~start ~by =
         | Let _ | Lit _ | Mdata _ | Proj _ ->
           None)
 
-(* Lean's runtime lifts by a number that it holds unboxed, which is one below
-   this, and leaves the expression as it is for a larger one. *)
+(* Lean's runtime holds the amount of a lift unboxed, so it only lifts by an
+   amount below this bound. For an amount of this bound or more, Lean returns
+   the expression unchanged. *)
 let lean_scalar_bound = lean_nat_shiftl (nat_of_int 1) (nat_of_int 63)
 
 let lean_expr_lift_loose_bvars e (start : nat) (by : nat) =
@@ -764,7 +770,7 @@ let lean_expr_lift_loose_bvars e (start : nat) (by : nat) =
     && small_nat_to_int start < loose_bvar_range e
     && nat_lt by lean_scalar_bound
   then
-    (* A variable is lifted, by more than any index can be. *)
+    (* A variable is lifted beyond the largest possible index. *)
     Lean_exit.internal_panic "too many bound variables"
   else e
 
@@ -778,9 +784,9 @@ let lean_expr_lower_loose_bvars e (start : nat) (by : nat) =
   else e
 
 (** [e] with its loose bound variables [0] to [count - 1] replaced by [subst 0]
-    to [subst (count - 1)], and the others lowered by [count]. As in Lean, only
-    [~rev:false] returns [e] itself for an empty substitution; with [~rev:true]
-    its loose bound variables are made again. *)
+    to [subst (count - 1)], and the others lowered by [count]. As in Lean, [e]
+    itself is returned for an empty substitution only with [~rev:false]. With
+    [~rev:true], the loose bound variables of [e] are recreated. *)
 let instantiate e ~rev ~count ~subst =
   if loose_bvar_range e = 0 || (count = 0 && not rev)
   then e
@@ -812,7 +818,7 @@ let lean_expr_instantiate_rev e (subst : Lean_array.t) =
   instantiate e ~rev:true ~count ~subst:(fun i ->
       array_get subst (count - i - 1))
 
-(** The range of [subst] from [start] to [stop], which must be one. *)
+(** The range of [subst] from [start] to [stop], which must be valid. *)
 let range ~what (start : nat) (stop : nat) (subst : Lean_array.t) =
   if
     is_small start && is_small stop
@@ -831,9 +837,9 @@ let lean_expr_instantiate_rev_range e start stop (subst : Lean_array.t) =
   instantiate e ~rev:true ~count:(stop - start) ~subst:(fun i ->
       array_get subst (stop - i - 1))
 
-(** [e] with the free and meta variables that are among the first [count]
-    elements of [vars] replaced by bound variables, the last of them by the
-    innermost. *)
+(** [e] with the free variables and metavariables among the first [count]
+    elements of [vars] replaced by bound variables. The last of these elements
+    becomes the innermost bound variable. *)
 let abstract e ~count (vars : Lean_array.t) =
   let flags = has_fvar_flag lor has_expr_mvar_flag lor has_level_mvar_flag in
   let rec find name ~is_fvar i =
@@ -892,7 +898,8 @@ let byte_arrays_compare (a : Lean_sarray.Byte_array.t) b =
   in
   if c <> 0 then c else Int.compare (Lean_sarray.size a) (Lean_sarray.size b)
 
-(* What a comparison may do before it gives up: see [consume]. *)
+(* The amount of work that a comparison may do before it stops (see
+   [consume]). *)
 type budget =
   { mutable remaining : int;
     mutable exhausted : bool;
@@ -916,9 +923,10 @@ let strings_eq budget a b =
      && consume budget (String.length a)
      && String.equal a b
 
-(** The part of its string that a raw substring stands for, as Lean's
-    [Substring.Raw.beq] sees it: an end that is not a valid position is taken to
-    be the end of the string, and an inverted substring is empty. *)
+(** The bounds of the part of its string that a raw substring denotes, as
+    interpreted by Lean's [Substring.Raw.beq]. A bound that is not a valid
+    position is treated as the end of the string, and an inverted substring is
+    empty. *)
 let substring_bounds (s : substring) =
   let size = String.length s.str in
   let repair (n : nat) =
@@ -968,9 +976,12 @@ let preresolved_compare a b =
   | Decl _, Namespace _ -> 1
 
 (** A total order on syntax whose equivalence is Lean's [Syntax.structEq], which
-    ignores source positions: [missing], then nodes by kind, number of arguments
-    and arguments, then atoms by their text, then identifiers by their raw text,
-    name and resolutions. *)
+    ignores source positions. The order is as follows:
+    {ul
+     {- [missing];}
+     {- nodes, by kind, number of arguments and arguments;}
+     {- atoms, by their text;}
+     {- identifiers, by their raw text, name and resolutions.}} *)
 let rec syntaxes_compare a b =
   match a, b with
   | Missing, Missing -> 0
@@ -1010,14 +1021,14 @@ let rec syntaxes_compare a b =
   | (Atom _ | Ident _), Node _ -> 1
   | Ident _, Atom _ -> 1
 
-(* What Lean charges a budgeted comparison for syntax before it compares it:
-   every field of every object reachable from it, every element of an array and
-   every byte of a string and of a big number, with whatever is shared counted
-   each time it is reached. *)
+(* The cost that Lean charges to a budgeted comparison of syntax before
+   comparing it. Lean charges for every field of every object reachable from
+   the syntax, every element of an array, and every byte of a string and of a
+   big number. Shared objects are counted each time they are reached. *)
 
 let charge_string budget s = consume budget (String.length s + 1)
 
-(* A big number is an array of 64-bit digits in Lean, where only a number of
+(* In Lean, a big number is an array of 64-bit digits, and only a number with
    more than 63 bits is big. *)
 let charge_nat budget (n : nat) =
   is_small n
@@ -1129,8 +1140,8 @@ let literals_eq budget a b =
   | (Nat_val _ | Str_val _ | Byte_array_val _), _ -> false
 
 (** Whether two expressions are equal, up to the names and kinds of binders
-    unless [binders] is set. A pair of subterms that has been seen is not
-    compared again. *)
+    unless [binders] is set. A pair of subterms that has already been seen is
+    not compared again. *)
 let exprs_eq ?(budget = no_budget ()) ~binders a b =
   let seen = Cache.create () in
   let rec seen_before a b =
@@ -1156,7 +1167,8 @@ let exprs_eq ?(budget = no_budget ()) ~binders a b =
        | Sort a, Sort b -> level_eq a.level b.level
        | ( (Const _ | App _ | Lam _ | Forall _ | Let _ | Mdata _ | Proj _),
            (Const _ | App _ | Lam _ | Forall _ | Let _ | Mdata _ | Proj _) ) ->
-         (* Terms of different kinds differ before anything is charged. *)
+         (* Terms of different kinds are found to differ before anything is
+            charged. *)
          expr_kind a = expr_kind b
          && (((not root) && seen_before a b)
             || (consume budget 1 && structure_eq a b))
@@ -1206,7 +1218,7 @@ let lean_expr_equal a b = untag (Bool.to_int (exprs_eq ~binders:true a b))
 
 (* [LBool]: false, true or undefined. *)
 let budgeted ~binders a b budget =
-  (* A [USize] beyond the largest [int] is as good as that. *)
+  (* A [USize] above the largest [int] is treated as the largest [int]. *)
   let budget = box_nativeint budget in
   let remaining =
     if Nativeint.compare budget 0n < 0
@@ -1247,8 +1259,8 @@ let data_value_kind value =
   | Of_int _ -> 4
   | Of_syntax _ -> 5
 
-(* Lean's C++ leaves integers and syntax unordered, so that its orders on
-   expressions are not total; here they are ordered. *)
+(* Lean's C++ code leaves integers and syntax unordered, so its orders on
+   expressions are not total. Here they are ordered. *)
 let data_value_lt a b =
   match a, b with
   | Of_string a, Of_string b -> String.compare a b < 0
@@ -1336,7 +1348,7 @@ let rec name_root name =
 let is_numerical_name name =
   match name_root name with Num _ -> true | Anonymous | Str _ -> false
 
-(** Whether [e] has a constant whose name starts with [name], or the free
+(** Whether [e] contains a constant whose name starts with [name], or the free
     variable [name]. *)
 let rec uses_name e name =
   match e with
@@ -1356,11 +1368,11 @@ let rec has_macro_scopes name =
   | Num { prefix; _ } -> has_macro_scopes prefix
   | Anonymous -> false
 
-(** Lean's [Name.modifyBase]: [f] applied to the part of a name that comes
-    before its macro scopes, which are then put back. They start at the last
-    component [_@]. As in Lean, a name that ends as one with macro scopes does
-    but has no [_@] is taken to be the anonymous name (Lean also panics), and
-    one that ends with [_hyg] has no scopes to put back. *)
+(** Lean's [Name.modifyBase]. Applies [f] to the part of a name that precedes
+    its macro scopes, then puts the macro scopes back. The macro scopes start at
+    the last [_@] component. As in Lean, a name that has no [_@] component but
+    whose last string component is [_hyg] is treated as the anonymous name
+    (Lean also panics). A name ending with [_hyg] has no scopes to put back. *)
 let modify_base name f =
   let rec split name =
     match name with
@@ -1392,8 +1404,9 @@ let append_index name i =
       | Str { prefix; string; _ } -> mk_str prefix (string ^ suffix)
       | Anonymous | Num _ -> mk_str name suffix)
 
-(** The body of a binder named [name], with a free variable that [body] does not
-    have in place of the bound one, and that variable's name. *)
+(** The body of a binder named [name], with the bound variable replaced by a
+    free variable that does not occur in [body], together with the name of that
+    free variable. *)
 let open_binder name body =
   let name = if is_numerical_name name then mk_str Anonymous "x" else name in
   let rec pick candidate i =
@@ -1404,8 +1417,8 @@ let open_binder name body =
   let name = pick name 1 in
   lean_expr_instantiate1 body (mk_fvar name), name
 
-(** A metavariable's name with [M] for its first component if that is a number.
-*)
+(** A metavariable's name, with its first component replaced by [M] if that
+    component is a number. *)
 let rec fix_name name =
   match name with
   | Anonymous | Str { prefix = Anonymous; _ } -> name
@@ -1417,8 +1430,8 @@ let rec fix_name name =
     let fixed = fix_name prefix in
     if fixed == prefix then name else mk_num fixed number
 
-(** Lean's [escaped], which prints a string as a C string: up to its first NUL
-    character. *)
+(** Lean's [escaped], which prints a string as a C string, that is, up to its
+    first NUL character. *)
 let add_escaped buffer s =
   let s =
     match String.index_opt s '\000' with Some i -> String.sub s 0 i | None -> s
@@ -1568,8 +1581,8 @@ let rec add_expr buffer e =
     add (Int.to_string (Lean_sarray.size b));
     add " bytes>\""
 
-(* The binders of nested functions, or of nested dependent function types, and
-   then the body. *)
+(* Prints the binders of nested functions, or of nested dependent function
+   types, followed by the body. *)
 and add_binders buffer e =
   let add s = Buffer.add_string buffer s in
   let add_binder name ty body info =

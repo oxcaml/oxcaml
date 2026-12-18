@@ -26,9 +26,9 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Tasks that wait for tasks that wait, more of them than the pool can have
-threads, with the task that lets them all go on queued last: a task that
-waits must not keep its thread from the tasks that it waits for. -/
+/-! Chains of waiting tasks, more of them than the pool has threads, with the
+task that releases them all queued last. A waiting task must not hold on to
+its thread while the tasks that it waits for need one. -/
 
 def total (tasks : List (Task (Except IO.Error Nat))) : Nat :=
   (tasks.map fun t => (t.get.toOption).getD 0).foldl (· + ·) 0
@@ -48,7 +48,7 @@ def main : IO Unit := do
   let resolver ← IO.asTask (gate.resolve 1000)
   IO.println s!"io {total third} {total second} {total waiters} \
     {resolver.get.toOption.isSome}"
-  -- The same in pure code, several tasks waiting for each.
+  -- The same in pure code, with several tasks waiting for each one.
   let gate : IO.Promise Nat ← IO.Promise.new
   let waiters := (List.range 120).map fun i =>
     Task.spawn fun _ => gate.result!.get + i
@@ -57,7 +57,7 @@ def main : IO Unit := do
   let resolver ← IO.asTask (gate.resolve 2000)
   let sum := (second.map Task.get).foldl (· + ·) 0
   IO.println s!"pure {sum} {resolver.get.toOption.isSome}"
-  -- Each task waits for the one made before it.
+  -- Each task waits for the one created before it.
   let gate : IO.Promise Nat ← IO.Promise.new
   let first := Task.spawn fun _ => gate.result!.get
   let chain := (List.range 300).foldl

@@ -26,10 +26,10 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! A callback on a promise that is dropped at the end of the program, when
-no task has ever run: Lean runs it, with `none`, where the promise is
-dropped. Main uses the promise for the last time after its last output, so
-that the order of the lines is fixed in Lean too. -/
+/-! A callback on a promise that is dropped at the end of the program, when no
+task has ever run. Lean runs the callback with `none` at the point where the
+promise is dropped. `main` uses the promise for the last time after its final
+output, so that the lines are printed in a fixed order in Lean too. -/
 
 def main : IO Unit := do
   let p ← IO.Promise.new (α := Nat)

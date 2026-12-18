@@ -27,17 +27,18 @@
 -/
 
 /-! Arrays whose earlier versions are kept and read again after many updates
-of the later ones: of small numbers, of numbers too large to be scalars, and
-of both; of bytes and of floats; and versions that tasks read and update.
-Every version has to keep its own contents however the others are used. -/
+to later versions. The elements are small numbers, numbers too large to be
+scalars, or a mixture of the two. Byte arrays, float arrays and versions
+read and updated by tasks are also tested. Every version must keep its own
+contents however the other versions are used. -/
 
 def next (state : Nat) : Nat := (state * 1103515245 + 12345) % 2147483648
 
 def checksum (a : Array Nat) : Nat :=
   a.foldl (fun h x => (h * 31 + x) % 1000003) a.size
 
-/-- The elements: scalars, numbers that are not, one or the other, or scalars
-with now and then a number that is not. -/
+/-- The elements: scalars, non-scalar numbers, a mixture of the two, or
+scalars with an occasional non-scalar number. -/
 def element (kind i : Nat) : Nat :=
   match kind with
   | 0 => i
@@ -45,9 +46,9 @@ def element (kind i : Nat) : Nat :=
   | 2 => if i % 3 == 0 then 2 ^ 65 * (i + 1) else i
   | _ => if i % 211 == 210 then 2 ^ 66 + i else i
 
-/-- Every version made along the way. Most steps update the newest version
-many times over, which is where Lean updates in place; the others go back
-to an older one. Versions are read as the others are being updated. -/
+/-- Every version created along the way. Most steps update the newest version
+repeatedly, which Lean does in place. The other steps start again from an
+older version. Versions are read while others are being updated. -/
 def versions (kind size seed steps : Nat) : Array (Array Nat) × Nat :=
   Id.run do
   let mut all := #[(Array.range size).map (element kind)]
@@ -86,8 +87,8 @@ def summary (r : Array (Array Nat) × Nat) : List Nat :=
   let backward := r.1.toList.reverse.map checksum
   [forward.foldl (· + ·) 0, backward.foldl (· + ·) 0, r.1.size, r.2]
 
-/-- An array that is kept while a copy of it is updated far more often than
-it has elements, and read now and then. -/
+/-- An array that is kept while a copy of it is updated far more times than
+it has elements. The kept array is read from time to time. -/
 def longLived (kind size : Nat) : List Nat := Id.run do
   let keep := (Array.range size).map (element kind)
   let mut work := keep
@@ -101,9 +102,10 @@ def longLived (kind size : Nat) : List Nat := Id.run do
       seen := (seen * 31 + checksum keep + checksum middle) % 1000003
   return [checksum keep, checksum middle, checksum work, seen]
 
-/-- An array of small numbers that is updated far more often than it has
-elements, with versions of it kept along the way, before a number that is not
-small is stored in it; then the same from versions that were kept. -/
+/-- An array of small numbers is updated far more times than it has elements,
+and versions of it are kept along the way. A number that is not small is then
+stored in it. The same is then done starting from some of the kept
+versions. -/
 def lateBig (size : Nat) : List Nat := Id.run do
   let mut a := Array.replicate size 1
   let mut kept := #[a]
@@ -188,8 +190,9 @@ def floatVersions (size seed steps : Nat) : List Nat := Id.run do
   return [sums.foldl (· + ·) 0, sums.reverse.foldl (· * 3 + ·) 0 % 1000003,
     all.size, seen]
 
-/-- Tasks that each update a version of their own made from an array that
-they all have, and from an earlier version of it, while others read both. -/
+/-- Tasks that each update a private version of an array shared by all of
+them, or of an earlier version of that array, while the other tasks read
+both arrays. -/
 def acrossTasks (kind : Nat) : List Nat :=
   let old := (Array.range 50).map (element kind)
   let new := Id.run do
@@ -224,8 +227,9 @@ def acrossTasks (kind : Nat) : List Nat :=
   let c := b.set i (v + 1) (by rw [Array.size_set]; exact h)
   (b, c, v)
 
-/-- [Array.modify] stores twice at one index, and nothing else has the array
-in between; the function reads the array that is being modified. -/
+/-- [Array.modify] stores twice at one index, and nothing else refers to the
+array in between. The function passed to it reads the array being
+modified. -/
 @[noinline] def modifyReading (a : Array Nat) (i : Nat) : Array Nat :=
   a.modify i (fun x => x + a[0]! + a[a.size - 1]!)
 

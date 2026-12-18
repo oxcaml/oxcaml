@@ -26,9 +26,10 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! A promise is dropped while the task that made it, with a domain of its
-own, sleeps; with the argument hold, its only reference was the value of
-another promise, which has been resolved and dropped. Main waits for it.
+/-! A promise is dropped while the task that created it, which has a dedicated
+domain, is sleeping. Unless the argument is `plain`, the only reference to
+the promise was the value of another promise, which has been resolved and
+dropped. `main` waits for the dropped promise.
 -/
 
 @[noinline] def send (ready : IO.Promise (Task (Option Nat))) (holding : Bool) :

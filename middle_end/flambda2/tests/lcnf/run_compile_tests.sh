@@ -27,38 +27,40 @@
 # DEALINGS IN THE SOFTWARE.
 
 # Compiles the programs of the compile suite of Lean's own repository
-# (tests/compile) with OxCaml and runs each as Lean's test suite does: with
-# the arguments, environment and stack limit of its [.init.sh] file, its
-# standard output and error compared with the [.out.expected] file beside it
-# (no output is expected when there is none), and its exit status with
-# TEST_EXIT (for "nonzero", an exit with a status from 1 to 255, or SIGABRT
-# for the programs that Lean aborts). Lean also runs each program in its
-# interpreter; that is not done here.
+# (tests/compile) with OxCaml, and runs each one as Lean's test suite does.
+# A program runs with the arguments, environment and stack limit set by its
+# [.init.sh] file (by default no arguments and a stack limit of 8192 KB).
+# Its standard output and error are compared with the [.out.expected] file
+# beside it, and must be empty if there is no such file. Its exit status is
+# compared with TEST_EXIT, which is 0 by default. A TEST_EXIT of
+# "nonzero" requires an exit with a status from 1 to 255, or SIGABRT for the
+# programs that Lean aborts. Lean also runs each program in its
+# interpreter, which this script does not do.
 #
 # The programs are compiled in WORK_DIR/compile_tests, and run in a copy of
-# Lean's directory below it, since some read the files there. What is
-# compiled from Lean's libraries is kept in WORK_DIR/_lean, as run.sh does.
+# tests/compile below it, since some of them read the files there. As in
+# run.sh, the code compiled from Lean's libraries is kept in WORK_DIR/_lean.
 #
 # Usage: run_compile_tests.sh LEAN_SOURCES WORK_DIR [TEST...]
 # (LEAN_SOURCES is a checkout of Lean's repository at the version of the
-# toolchain; TEST is a file name of tests/compile without [.lean],
-# defaulting to all of them)
+# toolchain. TEST is the name of a file in tests/compile without [.lean].
+# The default is every program.)
 #
-# Three lists beside this script, with one program per line, say what is
-# not expected to be as under Lean:
-#   compile_tests.skip            programs that cannot work here, with the
-#                                 reason; they are not run, unless named on
-#                                 the command line
-#   compile_tests.known_failures  programs that fail because of a defect of
-#                                 the compiler or of the runtime, with a
-#                                 diagnosis; they are run, and one that
-#                                 passes is reported
-#   compile_tests.normalise       programs part of whose output cannot be
-#                                 the same here, with a Perl substitution
-#                                 that is applied to each line of the
-#                                 output and of the expected output
+# Three lists beside this script, with one program per line, record the
+# programs that are not expected to behave as under Lean:
+#   compile_tests.skip            programs that cannot work with OxCaml,
+#                                 with the reason. They are not run unless
+#                                 named on the command line.
+#   compile_tests.known_failures  programs that fail because of a defect in
+#                                 the compiler or the runtime, with a
+#                                 diagnosis. They are run, and any that
+#                                 passes is reported.
+#   compile_tests.normalise       programs whose output cannot be entirely
+#                                 the same under OxCaml, with a Perl
+#                                 substitution applied to each line of the
+#                                 output and of the expected output.
 #
-# The exit status is 0 if every program does as expected.
+# The exit status is 0 if every program behaves as expected.
 #
 # Environment: OCAMLOPT, LEAN, LEAN_TEST_LIBS and LEAN_TEST_TIMEOUT, as for
 # run.sh.
@@ -103,22 +105,22 @@ for file in "$sources"/*; do
 done
 
 # The programs that Lean aborts (SIGABRT) when their stack overflows, as
-# the runtime does here.
+# the OxCaml runtime also does.
 aborting=" StackOverflow StackOverflowTask "
 
-# Some programs run Lean, which Lean's test suite has on the path.
+# Some programs run Lean, which Lean's test suite puts on the path.
 if command -v "$lean" > /dev/null; then
   PATH=$(dirname "$(command -v "$lean")"):$PATH
   export PATH
 fi
 
-# The reason that a list gives for a program, if it is there.
+# Prints the reason given for a program in a list, if the program is listed.
 listed() {
   awk -v name="$2" '$1 == name { $1 = ""; sub(/^ */, ""); print; exit }' \
     "$here/$1"
 }
 
-# Lean's markers for the programs that it only interprets.
+# Succeeds if Lean's marker files show that Lean only interprets the program.
 not_compiled() {
   if [ -f "$sources/$1.lean.do_compile_test" ]; then return 1; fi
   if [ -f "$sources/$1.lean.no_compile_test" ]; then return 0; fi
@@ -153,7 +155,8 @@ run_test() {
       "expected 0; see $work/$module.compile.log"
     return 1
   fi
-  # Every program is linked to the same file, so that only one is kept.
+  # Every program is linked to the same file, so that only one executable is
+  # kept.
   rm -f compile_test.exe
   $ocamlopt $flags -o compile_test.exe $libs "$module.cmx" \
     > "$module.link.log" 2>&1 || status=$?
@@ -170,9 +173,9 @@ run_test() {
       return 1
     fi
   fi
-  # As in run.sh: nothing of an earlier run is taken for this one, and
-  # each step that has to succeed is followed by [|| return 1] (or, in
-  # [execute], [|| exit 1]).
+  # As in run.sh, the files of an earlier run are removed first, and each
+  # step that must succeed is followed by [|| return 1] (or [|| exit 1] in
+  # [execute]).
   rm -f "$module.ending" "$module.out" "$module.status.expected" \
     "$module.out.expected" "$module.diff" || return 1
   execute "$name" "$module" || return 1

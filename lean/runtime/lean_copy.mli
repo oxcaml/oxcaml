@@ -25,10 +25,11 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(** Lean's [Runtime.deepCopy]: a copy of everything reachable from a value,
-    which has no block in common with it and the same sharing within. The error
-    says what could not be copied (a reference, an external object, a thunk or a
-    task that has no value yet). *)
+(** Lean's [Runtime.deepCopy]. Returns a copy of everything reachable from a
+    value. The copy has no block in common with the original and preserves its
+    internal sharing. The error describes what could not be copied: a reference,
+    an external object, a thunk or task that has no value, or a promise that has
+    not been resolved. *)
 val copy : Obj.t -> (Obj.t, string) result
 
 (** Whether a custom block is a boxed number ([int64], [nativeint], [int32] or

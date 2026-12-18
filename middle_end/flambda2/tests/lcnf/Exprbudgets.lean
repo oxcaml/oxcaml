@@ -27,8 +27,9 @@
 -/
 import Lean.Expr
 
-/-! Budgeted equality of expressions: what metadata costs, syntax above
-all, and budgets beyond the range of a signed machine word. -/
+/-! Budgeted equality of expressions. The test checks the cost charged for
+metadata, particularly syntax, and budgets beyond the range of a signed
+machine word. -/
 
 open Lean
 
@@ -87,13 +88,13 @@ def main : IO Unit := do
     IO.println s!"{what}: eqv {← threshold (a.eqvBudgeted b)}, \
       equal {← threshold (a.equalBudgeted b)}, \
       same {← threshold (a.eqvBudgeted a)}"
-  -- Different values of each kind against one another.
+  -- Different values of each kind compared with one another.
   for (what, a) in as do
     let decided ← bs.mapM fun (_, b) =>
       return showLBool (← (wrap a).eqvBudgeted (wrap b) 100000)
     IO.println s!"{what}: {decided}"
-  -- Terms of different kinds with the same hash differ before anything is
-  -- charged.
+  -- Terms of different kinds with the same hash are found to differ before
+  -- anything is charged.
   let a : Expr := .app (.bvar 9338) (.bvar 0)
   let b : Expr := .mdata {} (.bvar 40513)
   IO.println s!"collision: {a.hash == b.hash} \

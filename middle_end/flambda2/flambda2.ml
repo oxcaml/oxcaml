@@ -438,8 +438,8 @@ let lambda_to_cmm ~ppf_dump ~prefixname ~machine_width ~keep_symbol_tables
 let lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width ~keep_symbol_tables
     ~compilation_unit ~source_file =
   let run () =
-    (* The translation makes Flambda terms for Simplify, which classic mode does
-       not run. *)
+    (* The translator produces Flambda terms for Simplify, which classic mode
+       does not run. *)
     if Flambda_features.classic_mode ()
     then
       Location.raise_errorf
@@ -463,8 +463,8 @@ let lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width ~keep_symbol_tables
       flambda_to_flambda ~ppf_dump ~prefixname ~machine_width ~code_slot_offsets
         unit
     in
-    (* Other units refer to these symbols directly, whatever this unit's .cmx
-       file says (under -opaque, nothing). *)
+    (* Other units refer to these symbols directly, regardless of what this
+       unit's .cmx file records. Under -opaque, it records nothing. *)
     let reachable_names =
       List.fold_left
         (fun names symbol ->

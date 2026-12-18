@@ -36,8 +36,9 @@ def spin (limit : Nat) : BaseIO Nat := do
     IO.sleep 1
   return n
 
-/-- Waits for `winner` or `loser` with a standard output that alone reaches
-a new promise, whose task it gives through `started`. -/
+/-- Waits for `winner` or `loser` with a standard output that holds the only
+reference to a new promise. The result task of that promise is passed back
+through `started`. -/
 @[noinline] def waitWith (started : IO.Promise (Task (Option Nat)))
     (winner loser : Task (Option Unit)) : BaseIO Unit := do
   let p : IO.Promise Nat ← IO.Promise.new
@@ -46,7 +47,8 @@ a new promise, whose task it gives through `started`. -/
     started.resolve p.result?
     discard <| IO.waitAny [winner, loser]
 
-/-- The task of the promise of `waitWith`, once its wait has ended. -/
+/-- The result task of the promise created by `waitWith`, returned once the
+wait in `waitWith` has ended. -/
 @[noinline] def waitEnded (loser : Task (Option Unit)) :
     BaseIO (Task (Option Nat)) := do
   let started : IO.Promise (Task (Option Nat)) ← IO.Promise.new
@@ -81,7 +83,8 @@ def main : IO Unit := do
   for (p, i) in promises.reverse.zipIdx do
     p.resolve i
   IO.println s!"promises {sums.map Task.get}"
-  -- A promise whose value is an array, updated by everyone who gets it.
+  -- A promise whose value is an array, updated by every task that receives
+  -- it.
   let q : IO.Promise (Array Nat) ← IO.Promise.new
   let users := (List.range 16).map fun i =>
     q.result!.map fun a => (a.push i).foldl (· + ·) 0
@@ -91,7 +94,7 @@ def main : IO Unit := do
   let never : IO.Promise Nat ← IO.Promise.new
   let quick := Task.spawn fun _ => 7
   IO.println s!"waitAny {← IO.waitAny [never.result!, quick]}"
-  -- `slow` runs until it is cancelled, which takes 100 s otherwise.
+  -- `slow` runs until it is cancelled, or for 100 s otherwise.
   let started : IO.Promise Unit ← IO.Promise.new
   let slow ← IO.asTask do
     started.resolve ()
@@ -100,7 +103,8 @@ def main : IO Unit := do
   let other ← IO.asTask (pure 5)
   let first ← IO.waitAny [slow, other]
   IO.println s!"waitAny {first.toOption}"
-  -- Cancellation is seen by the task, and by tasks made from it afterwards.
+  -- Cancellation is visible to the task, and to tasks derived from it
+  -- afterwards.
   IO.println s!"running {← IO.getTaskState slow}"
   IO.cancel slow
   let ran ← IO.ofExcept slow.get
@@ -124,7 +128,7 @@ def main : IO Unit := do
     IO.mapTasks (fun vs => pure (vs.foldl (· + ·) 0)) [plain, plain, plain]
   IO.println s!"io {ok.get.toOption} {failing.get.toOption} \
     {chained.get.toOption} {bound.get.toOption} {all.get.toOption}"
-  -- Tasks with threads of their own may all wait at once.
+  -- Tasks with dedicated threads may all wait at the same time.
   let gate : IO.Promise Nat ← IO.Promise.new
   let blocked ← (List.range 16).mapM fun i =>
     IO.asTask (prio := .dedicated) do
@@ -138,9 +142,10 @@ def main : IO Unit := do
   let sum (ts : List (Task (Except IO.Error Nat))) :=
     (ts.map fun t => (t.get.toOption).getD 0).foldl (· + ·) 0
   IO.println s!"gate {sum blocked} {sum pooled}"
-  -- A task that waited for several tasks leaves nothing of it with those
-  -- that did not finish first: the promise that only its standard output
-  -- reached is dropped, while the task that it also waited for lives on.
+  -- A task that waited for several tasks leaves no reference to itself with
+  -- those that did not finish first. The promise reachable only from its
+  -- standard output is dropped, while the other task that it waited for
+  -- remains alive.
   let loser : IO.Promise Unit ← IO.Promise.new
   let result ← waitEnded loser.result?
   IO.println s!"dropped {← IO.wait result}"

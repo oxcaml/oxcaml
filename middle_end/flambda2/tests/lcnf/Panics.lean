@@ -26,12 +26,12 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! A panic prints its message, and then a backtrace unless the environment
-variable `LEAN_BACKTRACE` is `0`, on Lean's standard error, which a program
-can replace. The frames of the backtrace are not Lean's, so only whether
-there is one is printed. -/
+/-! A panic prints its message on Lean's standard error, which a program can
+replace. A backtrace follows unless the environment variable `LEAN_BACKTRACE`
+is `0`. The frames of the backtrace differ from Lean's, so the test prints
+only whether a backtrace is present. -/
 
-/-- What `act` writes to standard error. -/
+/-- The lines that `act` writes to standard error. -/
 def captured (act : IO Unit) : IO (List String) := do
   let buffer ← IO.mkRef { : IO.FS.Stream.Buffer }
   let old ← IO.setStderr (IO.FS.Stream.ofBuffer buffer)

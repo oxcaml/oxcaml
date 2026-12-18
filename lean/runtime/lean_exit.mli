@@ -26,46 +26,47 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Ending the process, as Lean's runtime ends it: internal panics, stack
-    overflows, aborts and exits, from any domain. The first domain to end the
-    process owns its end: another that tries blocks until it has ended. *)
+(** Ending the process in the same way as Lean's runtime, from any domain:
+    internal panics, stack overflows, aborts and exits. The first domain to end
+    the process becomes the owner of its end. Any other domain that tries to end
+    it blocks until the process has ended. *)
 
-(** Ends the program for an internal error of the runtime, as Lean's
-    [lean_internal_panic] does, from any domain: prints
+(** Ends the program because of an internal error of the runtime, as Lean's
+    [lean_internal_panic] does. May be called from any domain. Prints
     [INTERNAL PANIC: message] on the standard error of the process, then aborts
     if [LEAN_ABORT_ON_PANIC] is set, and otherwise exits with status 1. *)
 val internal_panic : string -> 'a @@ portable
 
-(** Writes a line to standard error and flushes it. The line and its end are
-    one write to the channel. *)
+(** Writes a line to standard error and flushes it. The line and its newline are
+    written to the channel in a single write. *)
 val prerr_line : string -> unit @@ portable
 
-(** Blocks this domain for ever. *)
+(** Blocks this domain indefinitely. *)
 val sleep_forever : unit -> 'a @@ portable
 
 (** Ends the program as Lean does when the stack of any thread overflows: prints
     [Stack overflow detected. Aborting.] on standard error and aborts. *)
 val stack_overflow : unit -> 'a @@ portable
 
-(** Ends the program with SIGABRT, as C's [abort]. *)
+(** Ends the program with SIGABRT, as C's [abort] does. *)
 val abort : unit -> 'a @@ portable
 
-(** Claims the end of the process for this domain, before it ends the process
-    in any way: the first domain to claim it is its only owner. Blocks for
-    ever if another domain owns it already, until that domain has ended the
-    process; otherwise returns whether this domain owned it already. *)
+(** Claims the end of the process for this domain, which must be done before it
+    ends the process in any way. The first domain to claim it becomes its only
+    owner. If another domain already owns it, blocks until that domain has ended
+    the process. Otherwise returns whether this domain already owned it. *)
 val claim_exit : unit -> bool @@ portable
 
-(** For [Lean_task.finalize]: whether to wait for the tasks before the process
-    ends, which is when nothing has claimed its end. [false] if this domain
-    has (it does not wait for the tasks), and blocks for ever if another
-    domain has. *)
+(** Returns whether to wait for the tasks before the process ends, which is the
+    case when no domain has claimed its end. Used by [Lean_task.finalize].
+    Returns [false] if this domain has claimed it, as such a domain does not
+    wait for the tasks. Blocks indefinitely if another domain has claimed it. *)
 val wait_for_tasks_at_exit : unit -> bool @@ portable
 
-(** Ends the process with [status] as Lean's C [exit] does, without waiting
-    for the tasks, once it has claimed it ([claim_exit]). On the main domain
-    it calls [exit], which flushes the channels and runs the functions given
-    to [at_exit]. The standard library runs those on the main domain only, so
-    on another domain it flushes standard output and standard error and ends
-    the process, running no such function. *)
+(** Claims the end of the process ([claim_exit]), then ends the process with
+    [status] as Lean's C [exit] does, without waiting for the tasks. On the main
+    domain this calls [exit], which flushes the channels and runs the functions
+    registered with [at_exit]. The standard library runs those functions on the
+    main domain only, so on any other domain this function only flushes standard
+    output and standard error and ends the process. *)
 val exit_now : int -> 'a @@ portable

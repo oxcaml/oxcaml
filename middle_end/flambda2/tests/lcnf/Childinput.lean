@@ -26,8 +26,8 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! A child process that reads its standard input to the end sees the end once
-the handle that `takeStdin` gave has been dropped. -/
+/-! A child process that reads its standard input to the end sees end-of-file
+once the handle returned by `takeStdin` has been dropped. -/
 
 def feed (child : IO.Process.Child { stdin := .piped, stdout := .null })
     (text : String) :
@@ -37,10 +37,10 @@ def feed (child : IO.Process.Child { stdin := .piped, stdout := .null })
   stdin.flush
   return child
 
-/-- A child that has written the start of a line and then waits for the end
-of its input, whose handle has been dropped, before it writes the rest: the
-read that already has the start is the one that has to let the child see the
-end. -/
+/-- A child writes the start of a line, then waits for end-of-file on its
+input, whose handle has been dropped, before writing the rest. The read that
+has already received the start of the line is the one that must let the
+child see end-of-file. -/
 def partialLine : IO String := do
   let child ← IO.Process.spawn {
     cmd := "sh",
@@ -64,9 +64,9 @@ partial def pollExit
     IO.sleep 5
     pollExit child (tries - 1)
 
-/-- A child that waits a while for a line on its standard input, and exits
-with 0 if none comes, or 42 at the end of its input: the pipe stays open for
-as long as the program waits for the child, which holds its handle. -/
+/-- A child waits briefly for a line on its standard input. It exits with 0
+if no line arrives, or with 42 on end-of-file. The pipe stays open while the
+program waits for the child, because the child value holds the handle. -/
 @[noinline] def waitHoldingInput : IO UInt32 := do
   let child ← IO.Process.spawn {
     cmd := "bash",
@@ -80,13 +80,13 @@ def main : IO Unit := do
     IO.Process.spawn { cmd := "cat", stdin := .piped, stdout := .null }
   let child ← feed child "hello\n"
   IO.println s!"cat: {← child.wait}"
-  -- The same from a task, which is not where the child was made.
+  -- The same, but feeding the child from a task other than the spawning one.
   let child ←
     IO.Process.spawn { cmd := "cat", stdin := .piped, stdout := .null }
   let fed ← IO.asTask (prio := .dedicated) (feed child "hello\n")
   let child ← IO.ofExcept fed.get
   IO.println s!"task: {← child.wait}"
-  -- Dropped while another task already waits for the child.
+  -- The handle is dropped while another task is already waiting for the child.
   let child ←
     IO.Process.spawn { cmd := "cat", stdin := .piped, stdout := .null }
   let (stdin, child) ← child.takeStdin
@@ -96,7 +96,7 @@ def main : IO Unit := do
   stdin.flush
   IO.println s!"waiting: {(← IO.wait waiting).toOption}"
   IO.println s!"partial line: {repr (← partialLine)}"
-  -- Asked for with tryWait, again and again.
+  -- The exit status is polled repeatedly with `tryWait`.
   let child ←
     IO.Process.spawn { cmd := "cat", stdin := .piped, stdout := .null }
   let child ← feed child "hello\n"

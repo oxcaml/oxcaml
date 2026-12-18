@@ -26,28 +26,28 @@
 # FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 # DEALINGS IN THE SOFTWARE.
 
-# Runs the test programs that depend on the collector or on how tasks and
-# processes are scheduled several times over, with settings of the OxCaml
-# runtime that make collections far more frequent than usual, and checks
-# that each run prints what Lean printed and exits with the status that
-# Lean exited with. A run that a signal ends, or that runs out of time,
-# fails whatever it printed. The standard error of each run must be what
-# run.sh requires.
+# Runs several times each the test programs whose behaviour depends on the
+# garbage collector or on the scheduling of tasks and processes. The runs
+# use settings of the OxCaml runtime that make collections far more frequent
+# than usual. Each run must print the same output as Lean and exit with the
+# same status. A run that is killed by a signal or times out fails,
+# regardless of its output. The standard error of each run is checked as in
+# run.sh.
 #
 # Usage: run_stress.sh WORK_DIR [TEST...]
-# (WORK_DIR is that of run.sh: each program is built and checked by run.sh
-# first, whose program and what it has from Lean, the expected output and
-# exit status, are then used. TEST is a module name such as Tasks,
-# defaulting to the tests that use tasks, promises, processes, object
-# identities or shared arrays)
+# (WORK_DIR is the working directory of run.sh. Each program is first built
+# and checked by run.sh. The program built by run.sh is then used, together
+# with the expected output and exit status that run.sh recorded from Lean.
+# TEST is a module name such as Tasks. The default is the tests that use
+# tasks, promises, processes, object identities or shared arrays.)
 #
 # Environment:
 #   LEAN_STRESS_RUNS      how many times each program runs with each setting
 #                         (default 3)
 #   LEAN_STRESS_SETTINGS  the values of OCAMLRUNPARAM to run with, separated
 #                         by spaces (default: see below)
-#   LEAN_TEST_TIMEOUT     seconds allowed to each run (default 300)
-#   and those of run.sh.
+#   LEAN_TEST_TIMEOUT     time limit in seconds for each run (default 300)
+#   and the variables of run.sh.
 
 set -eu -o pipefail
 
@@ -64,18 +64,19 @@ timeout=${LEAN_TEST_TIMEOUT:-300}
 positive_integer LEAN_STRESS_RUNS "$runs" || exit 2
 positive_integer LEAN_TEST_TIMEOUT "$timeout" || exit 2
 
-# s is the size of the minor heap in words: with a small one, minor
-# collections are constant and what survives them moves early. (Unless it is
-# given, the Lean runtime chooses a large one.) O is the space overhead
-# above which the major heap is compacted at the end of a major collection,
-# which moves objects again; it is only compacted when it has several
-# chunks, whose least size Xpool_min_chunk_size gives in bytes.
+# s is the size of the minor heap in words. With a small minor heap, minor
+# collections are very frequent and surviving objects are moved early. (If
+# s is not given, the Lean runtime chooses a large minor heap.) O is the
+# space overhead above which the major heap is compacted at the end of a
+# major collection, which moves objects again. The heap is compacted only
+# when it has several chunks. Xpool_min_chunk_size is the minimum size of a
+# chunk in bytes.
 #
-# Adding o=1, the space overhead that the major collector aims for, makes
-# major collections, and so compactions, constant. The tests of object
-# identities (Identity, Taskidentity, Deepcopy) do not end then: the table
-# of identities is filed again from the start whenever the heap is
-# compacted meanwhile.
+# Adding o=1, the space overhead targeted by the major collector, makes
+# major collections, and hence compactions, very frequent. The tests of
+# object identities (Identity, Taskidentity, Deepcopy) then do not
+# terminate, because the table of identities is filled again from the start
+# whenever the heap is compacted while the table is being filled.
 compacting=s=4k,O=0,Xpool_min_chunk_size=262144
 read -r -a settings <<< "${LEAN_STRESS_SETTINGS-s=512 $compacting}" || true
 if [ ${#settings[@]} -eq 0 ]; then
@@ -84,7 +85,8 @@ if [ ${#settings[@]} -eq 0 ]; then
 fi
 
 if [ $# -eq 0 ]; then
-  # Those that mention one of these, and the tests of shared arrays.
+  # The tests that mention one of these names, and the tests of shared
+  # arrays.
   modules=$(test_modules 'Task|Promise|IO\.Process|ptrAddr|ptrEq' \
     'ShareCommon|Runtime\.|Mutex|IO\.sleep|used again after') || exit 2
   set -- $modules
@@ -101,20 +103,20 @@ run_test() {
   if [ -f "$here/$test.args" ]; then
     while IFS= read -r arg; do args+=("$arg"); done < "$here/$test.args"
   fi
-  # Always built again, so that a program left by an earlier compiler is
-  # not what is run.
+  # Always rebuilt, so that a program built by an earlier compiler is never
+  # run.
   if ! bash "$here/run.sh" "$work" "$test" > "$test.stress.build" 2>&1
   then
     echo "  $test (build): run.sh $test failed; see $work/$test.stress.build"
     return 1
   fi
-  # How Lean ended: run.sh has just checked that the program does the same
-  # with the usual settings.
+  # How the program ended under Lean. run.sh has just checked that the
+  # compiled program ends in the same way with the default settings.
   expected=$(cat "$test.expected.status") || return 1
   for setting in "${settings[@]}"; do
     for ((run = 1; run <= runs; run++)); do
-      # As in run.sh: nothing of an earlier run is taken for this one, and
-      # each step that has to succeed is followed by [|| return 1].
+      # As in run.sh, the files of an earlier run are removed first, and each
+      # step that must succeed is followed by [|| return 1].
       rm -f "$test.stress.ending" "$test.stress.out" "$test.stress.err" \
         "$test.stress.diff" "$test.stress.err.normalised" || return 1
       OCAMLRUNPARAM=$setting run_limited "$timeout" "$test.stress.ending" \

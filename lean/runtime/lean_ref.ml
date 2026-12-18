@@ -27,17 +27,18 @@
 
 (** Lean's references ([ST.Ref], [IO.Ref]).
 
-    A reference that one domain can reach is read and written directly. One that
-    is shared (see [Lean_share]) follows the protocol of Lean's runtime: [take]
-    empties it atomically, and every other operation waits while it is empty, so
-    that [take] followed by [put], which is how Lean implements [modify], is
-    atomic. Whatever is written to a shared reference is shared first. *)
+    A reference that only one domain can reach is read and written directly. A
+    shared reference (see [Lean_share]) follows the protocol of Lean's runtime:
+    [take] empties it atomically, and [get], [take] and [swap] wait while it is
+    empty. A [take] followed by a [put], which is how Lean implements [modify],
+    is therefore atomic. Every value written to a shared reference is shared
+    first. *)
 
 [@@@alert "-unstable"]
 
 type t =
   { mutable mark : Lean_mark.t; [@warning "-unused-field"]
-        (** The first field, where [Lean_share] looks for it, and sets it. *)
+        (** The first field, where [Lean_share] reads and sets the mark. *)
     mutable value : Obj.t [@atomic]
         (** [taken] while the reference is empty, between a [take] and its
             [put], whether it is shared or not. *)
@@ -49,13 +50,13 @@ let[@inline] is_shared t = t.mark == Lean_mark.ref_shared
 
 type _ Effect.t +=
   | Yield : unit Effect.t
-        (** Performed by a task of the pool ([Lean_task]) that waits for what
-            another task is doing, with no way to be told when it is done: the
-            other task may itself be waiting for its turn in the pool. *)
+        (** Performed by a task of the pool ([Lean_task]) that is waiting for
+            another task to finish an operation, and cannot be notified when it
+            has. The other task may be waiting for its turn in the pool. *)
 
-(** How a domain waits for [ready ()] when no handler of [Yield] can take its
-    task off it. [Lean_task] replaces this so that a worker of its pool tells
-    the pool that it is blocked meanwhile. *)
+(** How a domain waits for [ready ()] when no handler of [Yield] can suspend its
+    task. [Lean_task] replaces this function so that a worker of its pool
+    informs the pool that it is blocked while it waits. *)
 let rec sleep_until ready =
   if not (ready ())
   then (
@@ -66,8 +67,8 @@ let spinner = Atomic.make sleep_until
 
 let set_spinner spin = Atomic.set spinner spin
 
-(** Waits a little for another task, the more the longer it has waited, or, with
-    no task to yield, until [ready ()]. *)
+(** Waits briefly for another task, for longer the longer the caller has already
+    waited. If there is no task to yield, waits until [ready ()]. *)
 let pause spins ~ready =
   if spins < 1000
   then Domain.cpu_relax ()
@@ -78,26 +79,27 @@ let pause spins ~ready =
 
 let make value = { mark = Lean_mark.ref_local; value }
 
-(** How many references and thunks what runs on this domain holds: taken and not
-    yet put back, or being forced. [Lean_task] gives it to the task that runs,
-    and moves it with a task that it takes off the domain.
+(** The number of references and thunks held by the code running in this domain:
+    references taken and not yet put back, and thunks being forced. [Lean_task]
+    gives the count to the running task, and moves it with a task that it
+    removes from the domain.
 
-    Why it is there: a domain that waits for a task runs the synchronous
-    callbacks of dropped promises on its own stack. A wait made inside
-    [IO.Ref.modify], or while a thunk is forced, could so run a callback that
-    needs the same reference or thunk, which would wait forever for its own
-    caller (the test [Refwait]; Lean has no such wait, as it resolves a dropped
-    promise where it is dropped). While the count is not zero, a wait leaves
-    those callbacks to an idle worker, to a wait that holds nothing or to the
-    end of the program.
+    The count exists because a domain that waits for a task runs the synchronous
+    callbacks of dropped promises on its own stack. A wait inside
+    [IO.Ref.modify], or while a thunk is being forced, could therefore run a
+    callback that needs the same reference or thunk. That callback would wait
+    indefinitely for its own caller (see the test [Refwait]). Lean has no such
+    wait, as it resolves a dropped promise at the point where it is dropped.
+    While the count is not zero, a wait leaves those callbacks to an idle
+    worker, to a wait that holds nothing or to the end of the program.
 
-    It has a cost that is to be removed: every [take] and [put], which is every
-    [modify] and [modifyGet] of a reference, shared or not, and every thunk
-    forced, looks up the state of the domain and updates the count. A [take] and
-    [put] of a reference that is not shared, in a loop, takes 8.9 ns in place of
-    4.4 ns. The count is also only as good as the pairing of [take] with [put]:
-    code that takes a reference and never puts it back leaves it raised, and
-    waits on that domain then run no callback. *)
+    The count has a cost, which should be removed. Every [take] and [put] looks
+    up the state of the domain and updates the count, as does every forcing of a
+    thunk. This includes every [modify] and [modifyGet] of a reference, shared
+    or not. A [take] and [put] of an unshared reference in a loop takes 8.9 ns
+    instead of 4.4 ns. The count is also only as accurate as the pairing of
+    [take] with [put]. Code that takes a reference and never puts it back leaves
+    the count raised, and waits on that domain then run no callbacks. *)
 type holding = { mutable count : int [@atomic] }
 
 let holding_key = Domain.Safe.DLS.new_key (fun () -> { count = 0 })
@@ -142,8 +144,8 @@ let rec swap_shared t value spins =
     pause spins ~ready:(filled t);
     swap_shared t value (spins + 1))
 
-(** A reference that is not shared is empty only between a [take] and its [put],
-    when nothing else can use it: reading it then is an error, as in Lean. *)
+(** An unshared reference is empty only between a [take] and its [put], when
+    nothing else can use it, so reading it then is an error, as in Lean. *)
 let[@inline] get_local t =
   let value = Atomic.Loc.get [%atomic.loc t.value] in
   if value == taken then Lean_exit.internal_panic "null reference read";
@@ -151,8 +153,8 @@ let[@inline] get_local t =
 
 let[@inline] get t = if is_shared t then get_shared t 0 else get_local t
 
-(** A reference that is not shared is emptied too: it may be shared before the
-    [put], and whoever then reads it is to wait for that. *)
+(** An unshared reference is emptied too, because it may become shared before
+    the [put], and any domain that then reads it must wait for the [put]. *)
 let[@inline] take t =
   let value =
     if is_shared t

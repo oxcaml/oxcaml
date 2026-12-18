@@ -25,14 +25,14 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(* The Lean runtime, for Lean code compiled by OxCaml: [lean_runtime.mli] says
-   how the compiler calls these functions.
+(* The Lean runtime, for Lean code compiled by OxCaml. See [lean_runtime.mli]
+   for how the compiler calls these functions.
 
-   Representations: for [Nat] and [Int] see [lean_nat.ml]; a [String] is an
-   OxCaml string of UTF-8, for a [ByteArray] and a [FloatArray] see
-   [lean_sarray.ml] and for an [Array] see [lean_array.ml]; for a [Thunk] see
-   [lean_thunk.ml]. There is no reference counting, so every update of a
-   string makes a copy. *)
+   A [String] is an OxCaml string containing UTF-8. The representations of the
+   other types are described in [lean_nat.ml] ([Nat] and [Int]),
+   [lean_sarray.ml] ([ByteArray] and [FloatArray]), [lean_array.ml] ([Array])
+   and [lean_thunk.ml] ([Thunk]). There is no reference counting, so every
+   update of a string makes a copy. *)
 
 include Lean_nat
 include Lean_io
@@ -60,11 +60,11 @@ external unbox_float32 : float32 -> float32_u = "%unbox_float32"
 
 type 'a lean_array = Lean_array.t
 
-(* Arithmetic on untagged and unboxed integers themselves: done on their tagged
-   or boxed forms it costs instructions that the optimiser does not remove, and
-   the unsigned operations of [Int64] and [Nativeint] are not single
-   instructions. The divisions here do not check for a zero divisor: they are
-   only to be applied where the divisor has just been compared with zero. *)
+(* Arithmetic directly on untagged and unboxed integers. On the tagged or boxed
+   forms, it costs instructions that the optimiser does not remove, and the
+   unsigned operations of [Int64] and [Nativeint] are not single instructions.
+   The divisions here do not check for a zero divisor, so they must only be
+   applied where the divisor has just been compared with zero. *)
 
 module Int_u = struct
   external add : int# -> int# -> int# = "%int#_add"
@@ -156,7 +156,7 @@ let[@inline] m16 x = Int_u.logand x (untag 0xffff)
 
 let[@inline] m32 x = Int_u.logand x (untag 0xffff_ffff)
 
-(** The amount of a shift: the low bits of [b] that [mask] keeps. *)
+(** The amount of a shift: the low bits of [b] selected by [mask]. *)
 let[@inline] shift b mask = tag (Int_u.logand b (untag mask))
 
 let[@inline] sign_extend8 a = (tag a lxor 0x80) - 0x80
@@ -188,7 +188,7 @@ let[@inline] int64_u_of_int i = u64 (Int64.of_int i)
 
 let[@inline] nativeint_u_of_int i = usz (Nativeint.of_int i)
 
-(** A [USize] as an index: one above [max_int] is out of bounds. *)
+(** A [USize] as an index, where any value above [max_int] is out of bounds. *)
 let[@inline] usize_to_int i =
   let n = bsz i in
   if Nativeint.compare n 0n < 0 then max_int
@@ -196,25 +196,27 @@ let[@inline] usize_to_int i =
     let i = Nativeint.to_int n in
     if i < 0 then max_int else i
 
-(** A [Nat] as an index: a big one is out of bounds of everything. *)
+(** A [Nat] as an index, where a big [Nat] is out of bounds for every array and
+    string. *)
 let[@inline] index (n : nat) =
   if is_small n then small_nat_to_int n else max_int
 
-(* Lean's runtime stops the program where it cannot allocate, and so does
-   this. *)
+(* Lean's runtime ends the program when it cannot allocate, and so does this
+   function. *)
 let[@inline never] out_of_memory () = Lean_exit.internal_panic "out of memory"
 
-(** A [Nat] as a number of elements to allocate, where no block holds more
-    than [limit]: Lean is out of memory for any number that it cannot allocate,
-    and never takes it for a smaller one. *)
+(** A [Nat] as a number of elements to allocate, where no block holds more than
+    [limit] elements. As in Lean, any number that cannot be allocated ends the
+    program with an out-of-memory error, and is never truncated to a smaller
+    number. *)
 let[@inline] count (n : nat) ~limit =
   if is_small n && small_nat_to_int n <= limit
   then small_nat_to_int n
   else out_of_memory ()
 
-(* Lean computes the size in bytes of a block of [n] words after a header of
-   three, if [n] is below [2^below_bits], and that overflows from
-   [2^61 - 3]. *)
+(* For [n] below [2^below_bits], Lean computes the size in bytes of a block of
+   [n] words after a three-word header. That computation overflows for [n] of
+   [2^61 - 3] or more. *)
 let[@inline never] count_words_failed (n : nat) ~below_bits =
   let two_to bits = lean_nat_shiftl (nat_of_int 1) (nat_of_int bits) in
   if
@@ -223,15 +225,15 @@ let[@inline never] count_words_failed (n : nat) ~below_bits =
   then Lean_exit.internal_panic "integer overflow in runtime computation"
   else out_of_memory ()
 
-(** [count] for elements of a word each, whose number Lean takes from a [Nat]
-    below [2^below_bits]. *)
+(** As [count], for elements of one word each. Lean reads their number from a
+    [Nat] below [2^below_bits]. *)
 let[@inline] count_words (n : nat) ~limit ~below_bits =
   if is_small n && small_nat_to_int n <= limit
   then small_nat_to_int n
   else count_words_failed n ~below_bits
 
-(* The position of the highest bit set of [n], which is not negative, and zero
-   for zero. *)
+(* The position of the highest set bit of [n], which must not be negative, or
+   zero for zero. *)
 let log2_int n = Int.max 0 (bit_length n - 1)
 
 let log2_int64 n =
@@ -248,9 +250,9 @@ let log2_nativeint n = log2_int64 (Int64.of_nativeint n)
 external supports_backtrace : unit -> bool = "lean_supports_backtrace"
 [@@noalloc]
 
-(* Lean writes what a panic prints to its own standard error, which a program
-   can replace, unless the panic is about to end the process. A line that
-   cannot be written is lost, and the panic goes on, as in Lean. *)
+(* Lean writes the output of a panic to its own standard error, which a program
+   can replace, unless the panic is about to end the process. As in Lean, a line
+   that cannot be written is lost and the panic continues. *)
 let panic_eprintln ~direct line =
   try
     if direct
@@ -260,7 +262,7 @@ let panic_eprintln ~direct line =
       ()
   with _ -> ()
 
-(* The frames are OxCaml's, and have names and positions only in what was
+(* The frames are OxCaml frames, which have names and positions only in code
    compiled with [-g]. *)
 let[@inline never] print_backtrace ~direct =
   if not (supports_backtrace ())
@@ -276,8 +278,8 @@ let[@inline never] print_backtrace ~direct =
     | [] -> panic_eprintln ~direct "(stack trace unavailable)"
     | _ :: _ -> List.iter (panic_eprintln ~direct) frames
 
-(* What a panic prints: its message, then a backtrace unless [LEAN_BACKTRACE]
-   is [0]. *)
+(* Prints the message of a panic, followed by a backtrace unless
+   [LEAN_BACKTRACE] is [0]. *)
 let report_panic ~direct msg =
   panic_eprintln ~direct msg;
   if supports_backtrace ()
@@ -299,8 +301,8 @@ let lean_panic_fn default (msg : string) =
 let lean_panic_fn_borrowed default msg = lean_panic_fn default msg
 
 (* [Promise.result!] of a promise dropped without being resolved. Lean prints
-   the panic on the standard error of the process, then aborts, or blocks the
-   thread for ever. *)
+   the panic on the standard error of the process, then either aborts or blocks
+   the thread indefinitely. *)
 let lean_option_get_or_block (value : Obj.t option) =
   match value with
   | Some value -> value
@@ -314,10 +316,10 @@ let lean_option_get_or_block (value : Obj.t option) =
 
 let index_panic default = lean_panic_fn default "Error: index out of bounds"
 
-(* Lean only uses the unchecked operations on arrays where it has a proof that
-   the index is in bounds, and its own runtime does not check. Here they are
-   checked, and an index out of bounds stops the program. The valid indices
-   are those below [size]. *)
+(* Lean uses the unchecked operations on arrays only where it has a proof that
+   the index is in bounds, and its own runtime does not check the index. Here
+   the index is checked, and an index out of bounds ends the program. The valid
+   indices are those below [size]. *)
 let[@inline never] out_of_bounds i ~size =
   Lean_exit.prerr_line
     (Printf.sprintf
@@ -380,7 +382,8 @@ let[@inline] float32_of_int_u i = unbox_float32 (float32_of_int i)
 
 let[@inline] float32_of_int64 i = unbox_float32 (float32_of_int64_boxed i)
 
-(* Unsigned conversions round once: halving keeps the lost bit sticky. *)
+(* Unsigned conversions round only once: the halved value keeps the lost bit as
+   a sticky bit. *)
 let float_of_uint64 i =
   if Int64.compare i 0L >= 0 then Int64.to_float i
   else
@@ -464,10 +467,10 @@ let lean_float_to_bits a =
     (if Float.is_nan x then 0x7ff8_0000_0000_0000L
      else Int64.bits_of_float x)
 
-(* [x] times two to the [i], rounded once. Lean's C function gives up on an
-   exponent that does not fit in 32 bits, losing NaNs, infinities and the sign
-   of zero; here such an exponent is brought within bounds beyond which every
-   finite number has overflowed or underflowed already. *)
+(* [x] times two to the power [i], rounded once. For an exponent that does not
+   fit in 32 bits, Lean's C function loses NaNs, infinities and the sign of
+   zero. Here such an exponent is clamped to a bound beyond which every finite
+   number has already overflowed or underflowed. *)
 let scaleb x (i : lean_int) =
   let bound = 4096 in
   let n =
@@ -487,8 +490,8 @@ let frexp x : float * lean_int =
 
 let lean_float_frexp a = frexp (f a)
 
-(* The comparisons that settle the usual case come first, and the sign of a
-   zero is read from its bits: [Float.sign_bit] is a call to C. *)
+(* The comparisons that decide the common case come first. The sign of a zero is
+   read from its bits, because [Float.sign_bit] is a call to C. *)
 let[@inline] negative a = Int64.compare (Int64.bits_of_float a) 0L < 0
 
 let[@inline] minimum a b =
@@ -763,7 +766,7 @@ let[@inline] lean_usize_to_uint16 a = u16 (Nativeint.to_int (bsz a))
 let[@inline] lean_usize_to_uint32 a = u32 (Nativeint.to_int (bsz a))
 let[@inline] lean_usize_to_uint64 a = u64 (Int64.of_nativeint (bsz a))
 
-(* [Int8], held as [UInt8] *)
+(* [Int8], represented as [UInt8] *)
 
 let[@inline] lean_int8_add a b = m8 (Int_u.add a b)
 let[@inline] lean_int8_sub a b = m8 (Int_u.sub a b)
@@ -797,7 +800,7 @@ let[@inline] lean_int8_to_int32 a = u32 (sign_extend8 a)
 let[@inline] lean_int8_to_int64 a = int64_u_of_int (sign_extend8 a)
 let[@inline] lean_int8_to_isize a = nativeint_u_of_int (sign_extend8 a)
 
-(* [Int16], held as [UInt16] *)
+(* [Int16], represented as [UInt16] *)
 
 let[@inline] lean_int16_add a b = m16 (Int_u.add a b)
 let[@inline] lean_int16_sub a b = m16 (Int_u.sub a b)
@@ -832,7 +835,7 @@ let[@inline] lean_int16_to_int32 a = u32 (sign_extend16 a)
 let[@inline] lean_int16_to_int64 a = int64_u_of_int (sign_extend16 a)
 let[@inline] lean_int16_to_isize a = nativeint_u_of_int (sign_extend16 a)
 
-(* [Int32], held as [UInt32] *)
+(* [Int32], represented as [UInt32] *)
 
 let[@inline] lean_int32_add a b = m32 (Int_u.add a b)
 let[@inline] lean_int32_sub a b = m32 (Int_u.sub a b)
@@ -867,7 +870,7 @@ let[@inline] lean_int32_to_int16 a = u16 (sign_extend32 a)
 let[@inline] lean_int32_to_int64 a = int64_u_of_int (sign_extend32 a)
 let[@inline] lean_int32_to_isize a = nativeint_u_of_int (sign_extend32 a)
 
-(* [Int64], held as [UInt64] *)
+(* [Int64], represented as [UInt64] *)
 
 let[@inline] lean_int64_add a b = u64 (Int64.add (b64 a) (b64 b))
 let[@inline] lean_int64_sub a b = u64 (Int64.sub (b64 a) (b64 b))
@@ -907,7 +910,7 @@ let[@inline] lean_int64_to_int16 a = u16 (Int64.to_int (b64 a))
 let[@inline] lean_int64_to_int32 a = u32 (Int64.to_int (b64 a))
 let[@inline] lean_int64_to_isize a = usz (Int64.to_nativeint (b64 a))
 
-(* [ISize], held as [USize] *)
+(* [ISize], represented as [USize] *)
 
 let[@inline] lean_isize_add a b = usz (Nativeint.add (bsz a) (bsz b))
 let[@inline] lean_isize_sub a b = usz (Nativeint.sub (bsz a) (bsz b))
@@ -967,8 +970,8 @@ let mul_hi a b =
     (Int64.add (Int64.shift_right_logical p10 32)
        (Int64.shift_right_logical mid 32))
 
-(** The quotient and remainder of [hi * 2^64 + lo] by [d], which is not zero,
-    the quotient wrapped to 64 bits. *)
+(** The quotient and remainder of [hi * 2^64 + lo] divided by [d], which must
+    not be zero. The quotient is wrapped to 64 bits. *)
 let div_rem_wide hi lo d =
   let hi = ref (Int64.unsigned_rem hi d) and lo = ref lo in
   for _ = 1 to 64 do
@@ -1038,12 +1041,12 @@ let[@inline] char_width c =
 
 let default_char = Char.code 'A'
 
-(** The size of the encoding of the character [c]. *)
+(** The size of the UTF-8 encoding of the character [c]. *)
 let[@inline] utf8_size c =
   if c < 0x80 then 1 else if c < 0x800 then 2 else if c < 0x10000 then 3 else 4
 
-(** The character starting with byte [c] at [i], or [-1] if the encoding is
-    invalid. *)
+(** The character whose encoding starts with the byte [c] at [i], or [-1] if the
+    encoding is invalid. *)
 let decode_slow s i c =
   let size = String.length s in
   let cont k = byte_at s (i + k) land 0x3f in
@@ -1116,7 +1119,8 @@ let[@inline] lean_string_utf8_byte_size s = nat_of_int (String.length s)
 
 let[@inline] lean_string_append (a : string) (b : string) = a ^ b
 
-(* There is no buffer to copy out of when the character is one byte. *)
+(* When the character is a single byte, the result is written directly rather
+   than copied out of a buffer. *)
 let lean_string_push s c =
   let c = tag c and size = String.length s in
   if c < 0x80
@@ -1284,7 +1288,7 @@ let lean_slice_hash sl =
 
 (* Functions implemented in Lean by [String.Internal] *)
 
-(** The position after the characters from [i] satisfying [p]. *)
+(** The end of the longest run of characters from [i] that satisfy [p]. *)
 let rec take_while (s : string) stop p i =
   if i < stop && p (get s i) then take_while s stop p (next s i) else i
 
@@ -1378,9 +1382,9 @@ let lean_string_pos_sub a b = lean_nat_sub a b
 
 (* Functions implemented in Lean by [Substring.Raw.Internal], with positions
    relative to the start of the substring. The positions of a raw substring are
-   arbitrary [Nat]s: they may be in the middle of a character, beyond the end of
-   the string or inverted, and these functions follow what the Lean definitions
-   do with them. *)
+   arbitrary [Nat]s. They may be in the middle of a character, beyond the end of
+   the string or in the wrong order, and these functions handle them as the Lean
+   definitions do. *)
 
 let[@inline] nat_lt a b = to_bool (lean_nat_dec_lt a b)
 
@@ -1412,8 +1416,8 @@ let lean_substring_prev ss i =
       (lean_string_utf8_prev (slice_string ss) (lean_nat_add start i))
       start
 
-(** The position [n] characters after [i], which only [stop] itself stops: a
-    position beyond the end of the string is followed by the next number. *)
+(** The position [n] characters after [i], stopping only at [stop] itself.
+    Beyond the end of the string, each position [j] is followed by [j + 1]. *)
 let rec substring_nextn s stop i n =
   if is_zero n || to_bool (lean_nat_dec_eq i stop)
   then i
@@ -1439,8 +1443,9 @@ let lean_substring_extract ss b e =
       (lean_string_pos_min stop (lean_nat_add b start))
       (lean_string_pos_min stop (lean_nat_add e start))
 
-(** The position after the characters from [i] satisfying [p], up to [stop].
-    Beyond the end of the string every position holds the default character. *)
+(** The end of the longest run of characters from [i] that satisfy [p], up to
+    [stop]. Every position beyond the end of the string is treated as holding
+    the default character. *)
 let rec substring_take_while s stop p i =
   if not (nat_lt i stop)
   then i
@@ -1460,9 +1465,9 @@ let lean_substring_takewhile ss p =
 
 let[@inline] valid_pos s i = to_bool (lean_string_is_valid_pos s i)
 
-(* Lean takes the substring as a slice, which panics unless its positions are
-   valid and in order, and then goes on with the empty slice. The message is
-   that of [Option.get!] in the Lean that this runtime goes with, with its
+(* Lean converts the substring to a slice, which panics unless its positions are
+   valid and in order, and then continues with the empty slice. The message is
+   that of [Option.get!] in the corresponding Lean version, including its
    position in Lean's sources. *)
 let lean_substring_all ss p =
   let s = slice_string ss in
@@ -1476,12 +1481,13 @@ let lean_substring_all ss p =
       (lean_panic_fn true
          "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none")
 
-(** [Substring.Raw.repair]: a position that is not valid becomes the end. *)
+(** [Substring.Raw.repair]: an invalid position becomes the end. *)
 let[@inline] repaired s (i : nat) =
   if valid_pos s i then small_nat_to_int i else String.length s
 
-(** [String.Pos.Raw.substrEq], for ranges that lie within the strings: the
-    characters of [s1] from [off1] to [stop1] are those of [s2] from [off2]. *)
+(** [String.Pos.Raw.substrEq], for ranges that lie within the strings: whether
+    the characters of [s1] from [off1] to [stop1] are the same as those of [s2]
+    from [off2]. *)
 let rec substr_eq s1 s2 off1 off2 stop1 =
   off1 >= stop1
   ||
@@ -1504,7 +1510,7 @@ let[@inline] lean_array_get_size (a : 'a lean_array) =
 let[@inline] lean_array_size (a : 'a lean_array) =
   nativeint_u_of_int (Lean_array.size a)
 
-(* The unchecked accesses compare the index with the size too: see
+(* The unchecked accesses also compare the index with the size: see
    [out_of_bounds]. *)
 
 let[@inline] array_get (a : 'a lean_array) i : 'a =
@@ -1560,8 +1566,8 @@ let lean_array_swap (a : 'a lean_array) i j : 'a lean_array =
   then Lean_array.swap a i j
   else a
 
-(* [Array.swap], which takes proofs that the indices are in bounds: unchecked
-   in Lean. *)
+(* [Array.swap], which takes proofs that the indices are in bounds, so Lean does
+   not check them. *)
 let lean_array_fswap (a : 'a lean_array) i j : 'a lean_array =
   let i = index i and j = index j and n = Lean_array.size a in
   if i >= n
@@ -1574,7 +1580,7 @@ let lean_mk_empty_array_with_capacity (n : nat) : 'a lean_array =
   Lean_array.create
     ~capacity:(count_words n ~limit:Sys.max_array_length ~below_bits:63)
 
-(* Lean takes the size from any [Nat] below [2^64]. *)
+(* Lean reads the size from any [Nat] below [2^64]. *)
 let lean_mk_array n (v : 'a) : 'a lean_array =
   Lean_array.make
     (count_words n ~limit:Sys.max_array_length ~below_bits:64)
@@ -1665,7 +1671,7 @@ let lean_byte_array_copy_slice src src_off dest dest_off len (_ : int#) =
     let pos = min (index dest_off) dsz in
     Byte_array.write dest ~pos (Byte_array.sub src ~pos:src_off ~len)
 
-(* The string is of a new buffer, which nothing writes. *)
+(* The string is made from a new buffer, which nothing else writes. *)
 let[@inline] bytes_as_string b =
   Bytes.unsafe_to_string (Byte_array.to_buffer b)
 
@@ -1688,8 +1694,8 @@ let lean_sarray_dec_eq a b =
 
 let[@inline] bytes_in_bounds b pos ~len = pos <= byte_size b - len
 
-(** The positions of [len] bytes in [b] are those below [byte_size b - len + 1].
-*)
+(** The valid positions for [len] bytes in [b] are those below
+    [byte_size b - len + 1]. *)
 let[@inline never] bytes_out_of_bounds b pos ~len =
   out_of_bounds pos ~size:(max 0 (byte_size b - len + 1))
 
@@ -1708,8 +1714,8 @@ let lean_byte_array_uget_uint64_le b i =
   if not (bytes_in_bounds b pos ~len:8) then bytes_out_of_bounds b pos ~len:8;
   u64 (Bytes.get_int64_le (Byte_array.sub b ~pos ~len:8) 0)
 
-(** [b] with the [len] bytes that [write] sets in a buffer in place of those
-    from [i]. *)
+(** [b] with the [len] bytes from [i] replaced by those that [write] stores in a
+    buffer. *)
 let[@inline] bytes_overwrite b i ~len write =
   let pos = usize_to_int i in
   if not (bytes_in_bounds b pos ~len)
@@ -1910,8 +1916,8 @@ let lean_system_platform_emscripten () = of_bool false
 
 let lean_system_platform_nbits () : nat = nat_of_int 64
 
-(* What the runtime is built for, as in Lean, rather than what the machine
-   that it runs on looks like. *)
+(* As in Lean, these functions describe the platform that the runtime was built
+   for, not the machine that it runs on. *)
 let lean_system_platform_osx () =
   of_bool (String.equal Lean_target.system "macosx")
 
@@ -1925,8 +1931,8 @@ let lean_runtime_deep_copy (a : 'a) : 'a io =
 
 (* The C mathematical functions *)
 
-(* Rounding down and up is one instruction where the processor has it; the
-   compiler calls the C functions where it does not. *)
+(* Rounding down and up is a single instruction where the processor supports it.
+   Otherwise the compiler calls the C functions. *)
 
 external round_down : float# -> float#
   = "caml_simd_float64_round_neg_inf_bytecode" "caml_simd_float64_round_neg_inf"
@@ -2096,7 +2102,7 @@ let[@inline] atan2f y x = c_atan2f y x
 let[@inline] powf x y = c_powf x y
 let[@inline] fmaf x y z = c_fmaf x y z
 
-(* Input and output that needs arrays: see [lean_io.ml]. *)
+(* Input and output functions that need arrays: see [lean_io.ml]. *)
 
 let lean_io_read_dir path : (string * string) lean_array io =
   Result.map lean_array_mk (read_dir_entries path)
@@ -2122,8 +2128,8 @@ let lean_sharecommon_quick (a : 'a) : 'a =
 
 let[@inline] lean_void_mk (_ : 'a) = ()
 
-(* What the compiler makes of a function that is not in this runtime, under
-   [-lean-stub-missing-externs]. *)
+(* The replacement that the compiler uses, under [-lean-stub-missing-externs],
+   for a function that is missing from this runtime. *)
 
 let[@inline never] oxcaml_missing_extern message : Obj.t =
   if Sys.opaque_identity true then failwith message else Obj.repr 0
@@ -2135,21 +2141,21 @@ let oxcaml_missing_extern_closure message (_ : Obj.t) : Obj.t =
 
 let[@inline] lean_is_scalar (x : 'a) = of_bool (Obj.is_int (Obj.repr x))
 
-(* Lean's tag is an [unsigned], of 32 bits, that of an immediate included. *)
+(* Lean's tag, including that of an immediate, is a 32-bit [unsigned]. *)
 let lean_obj_tag_nat (x : Obj.t) : nat =
   if Obj.is_int x
   then nat_of_int ((Obj.obj x : int) land 0xffff_ffff)
   else nat_of_int (Obj.tag x)
 
-(* Lean answers from the reference count of an object. There is none here,
-   so any object may be referred to from elsewhere; a scalar is exclusive, as
-   in Lean. *)
+(* Lean answers from the reference count of an object. There is no reference
+   count here, so any object may be referred to from elsewhere. As in Lean, a
+   scalar is exclusive. *)
 let[@inline] lean_is_exclusive_obj (x : 'a) = lean_is_scalar x
 
-(* Lean code keeps addresses, as keys of hash tables for instance, and
-   expects the address of an object never to change: see [Lean_identity].
-   As in Lean, a scalar [n] is at the odd address [2n + 1]; an object gets
-   eight times its number, as if it were aligned in memory. *)
+(* Lean code stores addresses, for example as keys of hash tables, and expects
+   the address of an object never to change: see [Lean_identity]. As in Lean, a
+   scalar [n] has the odd address [2n + 1]. The address of an object is eight
+   times its number, as if it were aligned in memory. *)
 let lean_ptr_addr (x : 'a) =
   let x = Sys.opaque_identity (Obj.repr x) in
   if Obj.is_int x
@@ -2171,8 +2177,8 @@ let lean_decode_decimal_lit s : nat option =
   then Some (nat_of_int 0)
   else nat_of_decimal digits
 
-(* The version of Lean whose libraries this runtime goes with, and the
-   target of that version of Lean for this machine: see [Lean_version]. *)
+(* The version of Lean whose libraries this runtime corresponds to, and the
+   target of that version for this machine: see [Lean_version]. *)
 
 let lean_version_get_major () = nat_of_int Lean_version.major
 

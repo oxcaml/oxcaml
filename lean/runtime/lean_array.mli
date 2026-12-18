@@ -28,20 +28,20 @@
 
 @@ portable
 
-(** Lean arrays. They are persistent vectors (see [Lean_vector]): an array is
-    never updated in place, and an update costs in proportion to the logarithm
-    of the size. The elements are of any type: what types them is the code
-    that uses the array. *)
+(** Lean arrays. They are persistent vectors (see [Lean_vector]). An array is
+    never updated in place, and the cost of an update is proportional to the
+    logarithm of the size. The elements may be of any type, which is determined
+    by the code that uses the array. *)
 
-(** A Lean [Array]: a persistent vector whose leaves are blocks with tag 0 of up
-    to 32 elements. *)
+(** A Lean [Array], represented as a persistent vector whose leaves are blocks
+    with tag 0 and up to 32 elements. *)
 type t
 
-(** The empty array: no capacity is reserved. *)
+(** The empty array. No capacity is reserved. *)
 val create : capacity:int -> t
 
-(** An array of the given size, whose elements are all the one given. The size
-    must not be negative. *)
+(** An array of the given size in which every element is the given element. The
+    size must not be negative. *)
 val make : int -> Obj.t -> t
 
 (** The function is applied to the indices in increasing order. *)
@@ -56,31 +56,32 @@ val to_list : t -> Obj.t list
 (** The number of elements. *)
 val size : t -> int
 
-(** The index must be at least 0 and less than the size: it is not checked. *)
+(** The index must be at least 0 and less than the size. This is not checked. *)
 val get : t -> int -> Obj.t
 
-(** The index must be at least 0 and less than the size: it is not checked. *)
+(** The index must be at least 0 and less than the size. This is not checked. *)
 val set : t -> int -> Obj.t -> t
 
-(** The indices must be at least 0 and less than the size: it is not
+(** The indices must be at least 0 and less than the size. This is not
     checked. *)
 val swap : t -> int -> int -> t
 
 (** The array with the element added at the end. *)
 val push : t -> Obj.t -> t
 
-(** The array must not be empty: it is not checked. *)
+(** The array must not be empty. This is not checked. *)
 val pop : t -> t
 
-(** An array with the same elements, each in a field of a new block that no
-    other array has, and that this one has once. *)
+(** An array with the same elements, stored in new leaves. No other array
+    contains these leaves, and none of them appears more than once in the
+    result. *)
 val copy : t -> t
 
-(** Applies the function to the blocks that hold the elements of the array,
-    which are their fields, in the order of the elements. An array of [make]
-    holds many of its elements in one block, which the function is given as
-    many times as the array has it. [Lean_share] reads the blocks. Nothing
-    may write them but [Lean_copy], which replaces the elements of an array
-    that [copy] has just given it, and that nothing else can reach, by copies
-    of them. *)
+(** Applies the function to the blocks that contain the elements of the array,
+    in the order of the elements. The elements are the fields of these blocks.
+    In an array created by [make], the same block may appear in several places,
+    and the function is then applied to it once for each place. [Lean_share]
+    reads the blocks. Only [Lean_copy] may write them: it replaces the elements
+    of an array that [copy] has just returned, and that nothing else can reach,
+    with copies of those elements. *)
 val iter_leaves : t -> (Obj.t -> unit) -> unit

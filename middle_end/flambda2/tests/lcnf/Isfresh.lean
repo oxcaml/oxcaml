@@ -26,10 +26,10 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! A promise that was never resolved is not resolved, even when a callback on
-a dropped promise runs, sleeps and lets a collection happen while the program
-asks: the program still has the promise then. With the argument plain, no
-callback is set up. -/
+/-! A promise that has never been resolved is reported as unresolved, even when
+a callback on a dropped promise runs, sleeps and allows a collection to happen
+during the query. The program still holds the promise at that point. With the
+argument `plain`, no callback is set up. -/
 
 @[noinline] def schedule : BaseIO Unit := do
   let p ← IO.Promise.new (α := Unit)

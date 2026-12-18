@@ -26,13 +26,13 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Several threads may wait for the same child process: each gets its exit
-status. -/
+/-! Several threads may wait for the same child process, and each receives its
+exit status. -/
 
-/-- Threads that wait for a child and threads that signal it, all at once:
-the waiters all get the one exit code, and signalling a child that has
-exited does nothing. The distinct codes of all the rounds, and whether in
-each round every wait got the same code. -/
+/-- Runs threads that wait for a child concurrently with threads that signal
+it. All the waiting threads receive the same exit code, and signalling a
+child that has exited has no effect. Returns the distinct codes of all the
+rounds, and whether every wait in each round received the same code. -/
 def waitAndKill (args : IO.Process.SpawnArgs) (force : Bool) (rounds : Nat) :
     IO (List UInt32 × Bool) := do
   let mut codes : List UInt32 := []
@@ -54,9 +54,9 @@ def waitAndKill (args : IO.Process.SpawnArgs) (force : Bool) (rounds : Nat) :
       if !codes.contains code then codes := codes ++ [code]
   return (codes, agreed)
 
-/-- A child that writes only after a while, to a pipe that nothing reads
-until the child has exited: the pipe stays open while the program waits,
-which collects while a file lock is open. -/
+/-- A child that writes after a delay to a pipe that nothing reads until the
+child has exited. The pipe stays open while the program waits. The program
+reaps the child while a file lock is held. -/
 @[noinline] def waitForWriter (poll : Bool) : IO UInt32 := do
   let child ← IO.Process.spawn {
     cmd := "sh", args := #["-c", "sleep 0.12; echo result"],
@@ -75,8 +75,8 @@ def main : IO Unit := do
     IO.asTask (prio := .dedicated) child.wait
   IO.println s!"dedicated: {waits.map fun t => t.get.toOption}"
   IO.println s!"again: {← child.wait} {← child.tryWait}"
-  -- A child that exits once it has read a line, which it is given after
-  -- `tryWait`.
+  -- A child that exits once it has read a line, which is written only after
+  -- the call to `tryWait`.
   let child ← IO.Process.spawn {
     cmd := "sh", args := #["-c", "read line; exit 4"], stdin := .piped }
   let waits ← (List.range 6).mapM fun _ => IO.asTask child.wait

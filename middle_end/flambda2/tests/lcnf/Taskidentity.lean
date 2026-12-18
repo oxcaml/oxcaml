@@ -26,11 +26,11 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! The address of an object is the same whichever thread asks for it. -/
+/-! The address of an object is the same whichever thread reads it. -/
 
-/-! Every step is an action, so that Lean's compiler cannot make two of them
-one: each allocation and each reading of addresses happens once, where it
-is written. -/
+/-! Every step is an action, so that Lean's compiler cannot merge two of them.
+Each allocation and each read of the addresses happens exactly once, at the
+point where it is written. -/
 
 unsafe def addrsImpl (xs : Array (Nat × String)) : BaseIO (Array USize) :=
   pure (xs.map ptrAddrUnsafe)
@@ -41,7 +41,7 @@ opaque addrs (xs : Array (Nat × String)) : BaseIO (Array USize)
 @[noinline] def fresh (n : Nat) : BaseIO (Array (Nat × String)) :=
   pure ((Array.range n).map fun i => (i, toString i))
 
-/-- Allocates enough for the objects made before it to be moved. -/
+/-- Allocates enough to cause objects allocated earlier to be moved. -/
 @[noinline] def churn (n : Nat) : BaseIO Nat := pure <| Id.run do
   let mut kept : List String := []
   let mut total := 0
@@ -51,7 +51,7 @@ opaque addrs (xs : Array (Nat × String)) : BaseIO (Array USize)
     total := total + i
   return total
 
-/-- Runs [act] in a task of its own and waits for it. -/
+/-- Runs [act] in a separate task and waits for it. -/
 def inTask (act : IO α) : IO α := do
   IO.ofExcept (← IO.wait (← IO.asTask act))
 
@@ -73,14 +73,14 @@ def main : IO Unit := do
     if there.any (·.1 != here) || later != here then
       IO.println s!"round {round}: addresses differ"
   IO.println s!"new objects: done {churned}"
-  -- Objects first seen by a task, and afterwards from here.
+  -- Objects seen first by a task and then by the main thread.
   let ys ← fresh 2000
   let first ← inTask (addrs ys)
   let total ← churn 200000
   let second ← inTask (addrs ys)
   let here ← addrs ys
   IO.println s!"task first: {first == here} {first == second} {total}"
-  -- Objects made by a task.
+  -- Objects created by a task.
   let (zs, there) ← inTask do
     let zs ← fresh 1000
     return (zs, ← addrs zs)

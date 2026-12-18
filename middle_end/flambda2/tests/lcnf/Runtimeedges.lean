@@ -28,7 +28,7 @@
 
 /-! Edge cases of the runtime: files opened one after another, deep copies,
 unchecked byte array reads, extreme exponents, scalar addresses and huge
-string positions. The test removes what it creates. -/
+string positions. The test removes the file that it creates. -/
 
 unsafe def addrImpl (x : Nat) : USize := ptrAddrUnsafe x
 
@@ -90,9 +90,9 @@ def main : IO Unit := do
     IO.println s!"u32 {bytes.ugetUInt32LE 6 h}"
   if h : (8 : USize).toNat + 2 ≤ bytes.size then
     IO.println s!"u16 {bytes.ugetUInt16LE 8 h}"
-  -- Float.scaleB with extreme exponents. Beyond 32 bits Lean's own runtime
-  -- is only right for numbers that are positive and finite, so the others
-  -- are left to runtime_checks.ml.
+  -- Float.scaleB with extreme exponents. For exponents beyond 32 bits, Lean's
+  -- own runtime is correct only for +0.0 and positive finite numbers, so the
+  -- other numbers are tested in runtime_checks.ml.
   for x in floats do
     IO.println s!"scaleB {x}: {smallExponents.map x.scaleB}"
     IO.println s!"scaleB32 {x}: {smallExponents.map x.toFloat32.scaleB}"

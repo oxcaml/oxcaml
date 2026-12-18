@@ -27,10 +27,10 @@
 
 (** Lean's thunks.
 
-    The closure of a thunk is run by the domain that first claims it, until it
-    returns a value; any other domain that wants the value meanwhile waits for
-    it, as in Lean's runtime. The value of a shared thunk (see [Lean_share]) is
-    shared before it is stored. *)
+    The closure of a thunk is run by the first domain to claim the thunk, and is
+    not run again once it has returned a value. As in Lean's runtime, any other
+    domain that needs the value while the closure is running waits for it. The
+    value of a shared thunk (see [Lean_share]) is shared before it is stored. *)
 
 type 'a state =
   | Delayed of (unit -> 'a)
@@ -39,7 +39,7 @@ type 'a state =
 
 type 'a t =
   { mutable mark : Lean_mark.t; [@warning "-unused-field"]
-        (** The first field, where [Lean_share] looks for it, and sets it. *)
+        (** The first field, where [Lean_share] reads and sets the mark. *)
     mutable state : 'a state [@atomic]
   }
 
@@ -50,7 +50,7 @@ let pure value = { mark = Lean_mark.thunk_local; state = Value value }
 let[@inline] is_shared t = t.mark == Lean_mark.thunk_shared
 
 (** Runs the closure [f] of [t], whose state was [delayed] and which the caller
-    has claimed. The thunk may have become shared meanwhile. *)
+    has claimed. The thunk may become shared while [f] runs. *)
 let run t f delayed =
   Lean_ref.hold ();
   match f () with

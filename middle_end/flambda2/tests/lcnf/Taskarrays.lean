@@ -26,8 +26,8 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Arrays that several tasks use: each task that updates an array must get
-an array of its own, whatever the others do. -/
+/-! Arrays used by several tasks. Each task that updates an array must obtain
+its own copy, regardless of what the other tasks do. -/
 
 structure Table where
   name : String
@@ -65,7 +65,7 @@ def main : IO Unit := do
   -- The same from the main thread, after the tasks have seen the array.
   IO.println s!"main {checksum ((List.range 64).map (work base)).toArray}"
   IO.println s!"base {checksum (base.set! 3 5)} {checksum base}"
-  -- An array of the module.
+  -- A module-level array.
   let tasks := (List.range 64).map fun i => Task.spawn fun _ => work squares i
   IO.println s!"global {checksum (tasks.map Task.get).toArray}"
   IO.println s!"squares {checksum squares}"

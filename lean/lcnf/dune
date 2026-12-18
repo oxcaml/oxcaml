@@ -1,5 +1,5 @@
-; The reader of the files that hold Lean's LCNF code, as the exporter of
-; lean/tools writes them.
+; The reader of the files that contain Lean's LCNF code, as written by the
+; exporter in lean/tools.
 
 (library
  (name lcnf)

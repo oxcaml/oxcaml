@@ -26,8 +26,8 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! A promise dropped by a task that has a thread of its own, and that waits
-for it: its result is `none`. -/
+/-! A task with a dedicated thread creates a promise, drops it and waits for
+its result, which is `none`. -/
 
 def waitsForDropped : BaseIO Bool := do
   let p : IO.Promise Nat ← IO.Promise.new
@@ -37,7 +37,7 @@ def waitsForDropped : BaseIO Bool := do
 def main : IO Unit := do
   let t ← IO.asTask (prio := .dedicated) waitsForDropped
   IO.println s!"dedicated: {t.get.toOption}"
-  -- Several at once, with a task of the pool doing the same.
+  -- Several at once, with a pool task doing the same.
   let ts ← (List.range 4).mapM fun _ =>
     IO.asTask (prio := .dedicated) waitsForDropped
   let pooled ← IO.asTask waitsForDropped

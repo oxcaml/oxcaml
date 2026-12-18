@@ -29,8 +29,8 @@
 import Initorderdefs
 
 /-! The initialisers of a module run in the order in which they are declared,
-also when several are on one line or come from one macro. What an initialiser
-does not use is not computed. -/
+including when several are on one line or come from a single macro. Values
+that an initialiser does not use are not computed. -/
 
 def main : IO Unit := do
   IO.println (← log.get)

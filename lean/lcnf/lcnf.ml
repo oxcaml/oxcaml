@@ -230,8 +230,8 @@ let parse_sexps (s : string) : sexp list =
     then match s.[i] with ' ' | '\n' | '\t' | '\r' -> skip (i + 1) | _ -> i
     else i
   in
-  (* In a string, a quote or a backslash has a backslash before it, and [\xHH]
-     is the byte with hexadecimal code [HH]. *)
+  (* In a string, a quote or a backslash is preceded by a backslash, and [\xHH]
+     denotes the byte with hexadecimal code [HH]. *)
   let string_lit start =
     let buf = Buffer.create 16 in
     let rec go i =
@@ -281,9 +281,9 @@ let parse_sexps (s : string) : sexp list =
     let stop = go start in
     { start; stop; form = Atom (String.sub s start (stop - start)) }
   in
-  (* [items] holds the elements read so far of the innermost open list, last
-     first; [enclosing] those of the lists around it, with the offsets of their
-     opening parentheses. *)
+  (* [items] contains the elements of the innermost open list read so far, in
+     reverse order. [enclosing] contains those of the enclosing lists, with the
+     offsets of their opening parentheses. *)
   let rec go i ~enclosing ~items =
     let i = skip i in
     if i >= len
@@ -408,7 +408,7 @@ let ty_is_void ty =
   | Usize | Float | Float32 ->
     false
 
-(** The types whose values are represented alike. *)
+(** Whether the values of the two types have the same representation. *)
 let same_kind ty1 ty2 =
   match ty1, ty2 with
   | ( (Object | Tobject | Tagged | Erased | Void),
@@ -532,7 +532,7 @@ let inductive sexp name ctors =
 
 (* Declarations *)
 
-(** What the code of a declaration may refer to. *)
+(** The tables of the entities that the code of a declaration may refer to. *)
 type tables =
   { signatures : binder list String_map.t;
         (** The parameters of the declarations of the file. *)
@@ -544,7 +544,7 @@ type tables =
     inductives : inductive String_map.t
   }
 
-(** What is known while reading the code of a declaration. *)
+(** The state used while reading the code of a declaration. *)
 type decl_state =
   { tables : tables;
     bound : (var, unit) Hashtbl.t;
@@ -595,7 +595,7 @@ let check_type st sexp name =
   then fail_at sexp "Unknown type %s: not in the file" (display_name name)
 
 (** The parameters of a declaration that the code applies, or [None] if Lean
-    gave no code for it. *)
+    provided no code for it. *)
 let callee st sexp name =
   match String_map.find_opt name st.tables.signatures with
   | Some params -> Some params
@@ -762,8 +762,8 @@ let code_grammar op =
   | "unreach" -> Some "(unreach)"
   | _ -> None
 
-(* A chain of instructions nests once for each of them, so it is read with a
-   loop. *)
+(* A chain of instructions is nested one level deeper for each instruction, so
+   it is read with a loop. *)
 let rec code st sexp =
   let rec chain instructions sexp =
     match sexp.form with
@@ -893,7 +893,7 @@ let inline_attribute sexp =
       "default, inline, noinline, macro_inline, inline_if_reduce or \
        always_inline"
 
-(** Runs [f], naming the declaration in its errors. *)
+(** Runs [f], adding the name of the declaration to its errors. *)
 let in_declaration_at name f =
   try f ()
   with Error_at (start, stop, msg) ->
@@ -978,8 +978,8 @@ let is_boxed_only (decl : decl) =
          not (ty_is_scalar param.ty || ty_is_void param.ty))
        decl.params
 
-(** Adds [name] to [seen], or fails if it is there, with the line of the earlier
-    one. *)
+(** Adds [name] to [seen]. Fails if [name] is already present, reporting the
+    line of the earlier occurrence. *)
 let add_new ~line_of ~what sexp name seen =
   match String_map.find_opt name seen with
   | Some (earlier : sexp) ->

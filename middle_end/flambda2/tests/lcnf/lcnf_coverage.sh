@@ -27,25 +27,28 @@
 # DEALINGS IN THE SOFTWARE.
 
 # Reports which constructs of LCNF, and which of the cases that the
-# translation to Flambda distinguishes for them, occur in the test modules:
-# from the LCNF files that a run of the tests leaves in WORK_DIR/_lean.
+# translation to Flambda distinguishes for them, occur in the test modules.
+# The report is computed from the LCNF files that a run of the tests leaves
+# in WORK_DIR/_lean.
 #
-# There are two lists. The first counts the atoms of the files (the heads
-# of the forms, the attributes and the types) and compares them with those
-# that the reader (lcnf.ml) names. The second counts cases of the
+# The report has two lists. The first counts the atoms of the files (the
+# heads of the forms, the attributes and the types) and compares them with
+# the atoms named by the reader (lcnf.ml). The second counts cases of the
 # translation (lcnf_to_flambda.ml, lcnf_calls.ml, lcnf_match.ml,
-# lcnf_unit.ml), which this script recognises as the translation does:
-# what a call refers to, the shape of a constructor or of a match, the type
-# of a parameter and so on. It has to be kept up to date with them by hand.
-# Each line gives the number of occurrences and the number of test modules
-# with one; the cases that no test module reaches come last.
+# lcnf_unit.ml), which this script recognises in the same way as the
+# translation: by the target of a call, the shape of a constructor or of a
+# match, the type of a parameter, among other properties. This script must
+# be kept in step with those files manually. Each line gives the number of
+# occurrences and the number of test modules that contain at least one. The
+# cases that no test module reaches are listed last.
 #
 # Usage: lcnf_coverage.sh WORK_DIR [MODULE...]
 # (MODULE is the OxCaml unit name of a test module compiled in WORK_DIR,
-# such as Strings; they default to all the modules that are not Lean's own)
+# such as Strings. The default is every module that is not one of Lean's
+# own.)
 #
-# Environment: OCAMLOPT, as for run.sh; it is used to print the interface
-# of the runtime.
+# Environment: OCAMLOPT, as for run.sh. It is used to print the interface of
+# the runtime.
 
 set -eu -o pipefail
 

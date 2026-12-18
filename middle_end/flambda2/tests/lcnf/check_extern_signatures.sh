@@ -27,36 +27,38 @@
 # DEALINGS IN THE SOFTWARE.
 
 # Checks each function of the Lean runtime against the Lean declarations
-# that name it ([@[extern "lean_..."]]), which the compiler believes: the
-# number of arguments, and how each argument and the result is represented.
+# that name it ([@[extern "lean_..."]]), which the compiler trusts. The
+# check covers the number of arguments and the representation of each
+# argument and of the result.
 #
-# The declarations are those of the LCNF files that a run of the tests
-# leaves in WORK_DIR/_lean; the types of the runtime's functions are read
-# from its compiled interface. The compiler passes a function of the
+# The declarations are those in the LCNF files that a run of the tests
+# leaves in WORK_DIR/_lean. The types of the functions of the runtime are
+# read from its compiled interface. The compiler passes to a function of the
 # runtime the parameters that are neither erased nor void, or a unit value
-# when there is none, with
+# if there are none, with
 #   UInt8, UInt16, UInt32 (and Bool, Char)  as  int#
 #   UInt64                                  as  int64#
 #   USize                                   as  nativeint#
 #   Float                                   as  float#
 #   Float32                                 as  float32#
-# and anything else as a value. The result is returned likewise.
+# and anything else as a value. The result is represented in the same way.
 #
-# The mismatches that are known are listed with a diagnosis in
-# extern_signatures.known_mismatches, beside this script: they are reported
-# apart, and one that is no longer there is reported too. Every function of
-# the runtime that Lean code can name (those named lean_..., and the
-# functions of C's maths library) must be checked, unless it is listed in
-# extern_signatures.unchecked, which a function that is checked must not
-# be. So that a change of the format of either file cannot make the check
-# vacuous, fewer functions checked than LEAN_EXTERN_SIGNATURES_MIN (default
-# 500; a run of all the tests checks some 675) is reported too. The exit
-# status is 0 if there is nothing else to report.
+# Known mismatches are listed, with a diagnosis, in
+# extern_signatures.known_mismatches beside this script. They are reported
+# separately, and a known mismatch that no longer occurs is also reported.
+# Every function of the runtime that Lean code can name (the functions named
+# lean_..., and those of C's maths library) must be checked, unless it is
+# listed in extern_signatures.unchecked. A function that is checked must not
+# be listed there. Checking fewer functions than LEAN_EXTERN_SIGNATURES_MIN
+# (default 500; a run of all the tests checks about 675) is also reported.
+# This prevents a change in the format of the LCNF files or of the interface
+# from making the check vacuous. The exit status is 0 if there is nothing to
+# report apart from the known mismatches.
 #
 # Usage: check_extern_signatures.sh WORK_DIR
 #
-# Environment: OCAMLOPT, as for run.sh; it is used to print the interface
-# of the runtime. LEAN_EXTERN_SIGNATURES_MIN, as above.
+# Environment: OCAMLOPT, as for run.sh. It is used to print the interface of
+# the runtime. LEAN_EXTERN_SIGNATURES_MIN, as described above.
 
 set -eu -o pipefail
 

@@ -26,9 +26,9 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** The Lean runtime, which is written in OxCaml: the [Lean_runtime] module. A
-    function of the runtime is found by the name that Lean declares it with
-    ([@[extern "c_name"]]) and called as an OxCaml function. *)
+(** The Lean runtime, which is the OxCaml module [Lean_runtime]. A function of
+    the runtime is looked up by the name given in its Lean declaration
+    ([@[extern "c_name"]]), and is called as an OxCaml function. *)
 
 (** The compilation unit [Lean_runtime]. *)
 val unit : Compilation_unit.t
@@ -36,16 +36,16 @@ val unit : Compilation_unit.t
 (** The symbol of the module block of [Lean_runtime]. *)
 val symbol : unit -> Symbol.t
 
-(** Fails with {!Lcnf.Error} if [Lean_runtime] is not on the load path. *)
+(** Raises {!Lcnf.Error} if [Lean_runtime] is not on the load path. *)
 val check_is_available : unit -> unit
 
 (** The position in the module block of the function with the given C name, if
-    the runtime has it. Only names starting with [lean_], and those of the
-    functions of the C mathematical library that Lean uses, are looked up. *)
+    the runtime provides it. Only names starting with [lean_] and the names of
+    the functions of the C mathematical library used by Lean are looked up. *)
 val field : string -> int option
 
-(** The position of a function that the compiler itself calls and that every
-    version of the runtime has. Such functions have names starting with
-    [oxcaml_] when Lean's runtime has no function like them, so that Lean code
-    cannot name them. *)
+(** The position of a function that the compiler itself calls, and which every
+    version of the runtime provides. If Lean's runtime has no equivalent
+    function, the name starts with [oxcaml_], so that Lean code cannot refer to
+    it. *)
 val required_field : string -> int

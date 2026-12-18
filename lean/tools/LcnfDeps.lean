@@ -26,13 +26,13 @@
 -/
 
 /-
-The modules that Lean files import directly, as Lean's own parser of headers
-finds them, printed for each file on one line in the form of
-[ocamldep -modules]: the file, a colon, then the modules in the order of the
-header, each once, preceded by -lean-module for a file under Lean's module
-system (the option it is compiled with). The imports need not be
-compiled. A file whose header does not parse
-is an error, and then nothing is printed.
+Prints the modules that Lean files import directly, as found by Lean's own
+header parser. The output has one line per file, in the format of
+[ocamldep -modules]: the file, a colon, then the imported modules in header
+order, each listed once. For a file under Lean's module system, the modules
+are preceded by -lean-module, the option with which such a file is compiled.
+The imported modules need not have been compiled. A file whose header does
+not parse is an error, in which case nothing is printed.
 
 Usage: lean --run LcnfDeps.lean FILE...
 -/
@@ -42,8 +42,8 @@ open Lean
 def main (files : List String) : IO UInt32 := do
   let mut lines := #[]
   for file in files do
-    -- The parser that Lean uses when it elaborates a file (its fast
-    -- parser of imports takes the start of [import allowed] for [all]).
+    -- The parser that Lean uses when it elaborates a file. Lean's fast
+    -- import parser would read the start of [import allowed] as [all].
     let parsed ←
       try
         let inputCtx := Parser.mkInputContext (← IO.FS.readFile file) file
@@ -62,9 +62,10 @@ def main (files : List String) : IO UInt32 := do
     let mut modules : Array Name := #[]
     for i in Elab.headerToImports header do
       unless modules.contains i.module do modules := modules.push i.module
-    -- [-lean-module] marks a file under Lean's module system: a module
-    -- named so would be printed [«-lean-module»], since names are printed
-    -- as Lean reads them, with the parts that are not identifiers quoted.
+    -- [-lean-module] marks a file under Lean's module system. A module of
+    -- that name would be printed as [«-lean-module»], because names are
+    -- printed in Lean syntax, with components that are not identifiers
+    -- quoted.
     let words :=
       (if Elab.HeaderSyntax.isModule header then ["-lean-module"] else [])
         ++ modules.toList.map toString

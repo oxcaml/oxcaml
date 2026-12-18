@@ -25,26 +25,29 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(** Lean's [Runtime.deepCopy], after [lean_runtime_deep_copy] in Lean's
-    [runtime/io.cpp]: a copy of everything reachable from a value, which has no
-    block in common with it and the same sharing within.
+(** Lean's [Runtime.deepCopy], modelled on [lean_runtime_deep_copy] in Lean's
+    [runtime/io.cpp]. Returns a copy of everything reachable from a value. The
+    copy has no block in common with the original and preserves its internal
+    sharing.
 
     As in Lean, constructors, arrays, strings, numbers and closures are copied,
-    with the code of a closure left where it is; a thunk or a task is copied
-    once it has its value, as one made from that value; references and whatever
-    stands for an external object (channels, locks and so on) are refused. The
-    copy of an object of the runtime is never marked as shared (see
-    [Lean_share]): only the calling domain can reach it.
+    but the code of a closure is not. A thunk or a task can be copied once it
+    has a value, and its copy is a new thunk or task created from the copy of
+    that value. References and the values that represent external objects, such
+    as channels and locks, are rejected. The copy of an object of the runtime is
+    never marked as shared (see [Lean_share]), since only the calling domain can
+    reach it.
 
-    Lean objects carry their kind in their header. Here a promise is a record of
-    its task, which nothing tells apart from a constructor with one field: it is
-    copied as one, which is right, but see [refuse_promise]. *)
+    Lean objects record their kind in their header. Here a promise is a record
+    containing its task, which cannot be distinguished from a constructor with
+    one field. A promise is therefore copied as a constructor, which is correct,
+    but see [refuse_promise]. *)
 
 exception Cannot_copy of string
 
-(** The fields that are to hold the copy of a thunk or a task whose value is
-    being copied: it is made once its value has been, and these are the edges
-    back to it from within the value. *)
+(** The fields that are to receive the copy of a thunk or task whose value is
+    being copied. The copy can only be created once the value has been copied.
+    These fields are the edges back to the thunk or task from its value. *)
 type pending = { mutable back_edges : (Obj.t * int) list }
 
 type item =
@@ -52,7 +55,7 @@ type item =
       { source : Obj.t;
         into : Obj.t;
         index : int
-      }  (** Put the copy of [source] in a field, which holds [source] now. *)
+      }  (** Put the copy of [source] in a field that now contains [source]. *)
   | Wrap of
       { source : Obj.t;
         value : Obj.t;
@@ -61,8 +64,8 @@ type item =
         index : int;
         pending : pending
       }
-      (** The same, for a thunk or a task: the copy is [wrap] of the only field
-          of [value], once that has been copied. *)
+      (** As [Copy], for a thunk or task. The copy is [wrap] applied to the only
+          field of [value], once that field has been copied. *)
 
 type state =
   { copies : Obj.t Lean_identity.Map.t;
@@ -74,23 +77,23 @@ let[@inline] later state source ~into ~index =
   if Obj.is_block source
   then state.todo <- Copy { source; into; index } :: state.todo
 
-(** The last field is copied first, as in Lean: if two fields hold something
-    that cannot be copied, the error is about the last. *)
+(** As in Lean, the last field is copied first. If two fields contain something
+    that cannot be copied, the error therefore concerns the last of them. *)
 let fields state source ~into ~first ~last =
   for index = first to last do
     later state (Obj.field source index) ~into ~index
   done
 
-(** A copy of [source] with the same header, to hold the copies of its fields
-    from [first] on. *)
+(** A copy of [source] with the same header, whose fields from [first] onwards
+    are to receive the copies of those of [source]. *)
 let duplicate state source ~first ~last =
   let copy = Obj.dup source in
   Lean_identity.Map.add state.copies source copy;
   fields state source ~into:copy ~first ~last;
   copy
 
-(* Boxed numbers are custom blocks, as are channels and other things that cannot
-   be copied; the first word of a custom block says which it is. *)
+(* Boxed numbers are custom blocks, as are channels and other objects that
+   cannot be copied. The first word of a custom block identifies its kind. *)
 let numbers =
   List.map
     (fun number -> Obj.raw_field number 0)
@@ -119,8 +122,9 @@ let is_unfinished_task value =
   | Task -> not (Lean_task.finished (Obj.obj value : Obj.t Lean_task.t))
   | Array | Byte_array | Float_array | Ref | Thunk | Nothing -> false
 
-(** Lean has its own message for a promise that is not resolved. A block of one
-    field that holds an unfinished task is taken to be one. *)
+(** Lean has a specific message for a promise that has not been resolved. A
+    block with one field that contains an unfinished task is taken to be such a
+    promise. *)
 let refuse_promise block ~scannable =
   if
     Obj.tag block = 0
@@ -188,8 +192,9 @@ let tagged_zero state source ~into ~index =
       (Lean_mark.find (Obj.field source 0))
       ~into ~index
 
-(** The copy of a closure shares its code, as in Lean, and whatever of its first
-    fields is not a value; only its environment is copied. *)
+(** As in Lean, the copy of a closure shares its code with the original. The
+    fields before the environment, which are not values, are kept unchanged.
+    Only the environment is copied. *)
 let closure state source =
   match Lean_identity.Map.find state.copies source with
   | Some copy -> copy
@@ -202,7 +207,8 @@ let copy_block state source ~into ~index =
   let tag = Obj.tag source in
   if tag = Obj.infix_tag
   then
-    (* A pointer into a set of closures: the same place in the copy. *)
+    (* A pointer into a set of closures becomes a pointer to the same place in
+       the copy of the set. *)
     let copy = closure state (Lean_share.enclosing_closure source) in
     let offset = Obj.size source * (Sys.word_size / 8) in
     Obj.set_field into index (Obj.add_offset copy (Int32.of_int offset))

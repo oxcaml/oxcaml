@@ -26,7 +26,7 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Each thread has an identifier of its own. -/
+/-! Each thread has its own identifier. -/
 
 def main : IO Unit := do
   let here ← IO.getTID

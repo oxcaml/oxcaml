@@ -26,13 +26,14 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! An array does not reach what was pushed onto it to make another array.
-The array `a` holds one promise. `branch` pushes a second one, and returns
-only the task of its result: the longer array is dropped, and the second
-promise with it, so the task gets `none`, as in Lean, although `a` is used
-before and after. The capacity that `a` was made with makes no difference:
-with room to spare, an array that updated a buffer in place would put the
-second promise where `a` keeps it reachable. -/
+/-! Checks that an array does not keep reachable an element pushed onto it to
+create another array. The array `a` contains one promise. `branch` pushes a
+second promise and returns only the task for its result. The longer array is
+then dropped together with the second promise, so the task receives `none`
+as in Lean, even though `a` is used both before and after. The capacity with
+which `a` was created makes no difference. When it leaves room to spare, an
+array implementation that updated the buffer in place would store the second
+promise where `a` keeps it reachable. -/
 
 @[noinline] def count (a : Array (IO.Promise Nat)) : IO Nat := do
   let mut n := 0

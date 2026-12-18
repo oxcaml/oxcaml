@@ -26,22 +26,22 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Promises that are dropped without being resolved: their results are
-`none`, wherever the promise was made and whoever waits. -/
+/-! Promises that are dropped without being resolved have the result `none`,
+wherever the promise was created and whichever task waits for it. -/
 
 def dropped : BaseIO (Task (Option Nat)) := do
   let p : IO.Promise Nat ← IO.Promise.new
   return p.result?
 
 def main : IO Unit := do
-  -- Dropped where it was made.
+  -- Dropped where it was created.
   let r ← dropped
   IO.println s!"main: {r.get}"
   -- Dropped by a task, with the main thread waiting.
   let t ← IO.asTask dropped
   let r ← IO.ofExcept t.get
   IO.println s!"task: {r.get}"
-  -- The same, where what is waited for depends on the promise.
+  -- The same, but the tasks waited for depend on the promise.
   let t ← IO.asTask dropped
   let r ← IO.ofExcept t.get
   let mapped := r.map fun v => v.getD 7 + 1
@@ -53,7 +53,7 @@ def main : IO Unit := do
     let r ← IO.ofExcept made.get
     return (← IO.wait r).isNone
   IO.println s!"waiting task: {waiting.get.toOption}"
-  -- Many of them, made by many tasks.
+  -- Many of them, created by many tasks.
   let makers ← (List.range 40).mapM fun _ => IO.asTask dropped
   let results ← makers.mapM fun t => IO.ofExcept t.get
   IO.println s!"many: {(results.filter fun r => r.get.isNone).length}"

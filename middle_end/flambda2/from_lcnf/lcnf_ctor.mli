@@ -28,13 +28,15 @@
 
 (** The layout of Lean's constructors as OxCaml values.
 
-    Constructors are numbered as OxCaml numbers them: those without fields are
-    immediates, the others are blocks, and the number of a constructor is its
-    position among the constructors of its type that are of the same kind.
+    Constructors are numbered in the same way as OxCaml constructors. Those
+    without fields are represented as tagged immediates and the others as
+    blocks. The two groups are numbered separately, each from 0, in Lean's
+    order.
 
-    A block holds the pointer fields, then the unboxed fields, which make it a
-    mixed block: the word-sized scalars, then the others by byte offset in
-    Lean's layout. *)
+    The pointer fields of a block come first. If the constructor has unboxed
+    fields, the block is a mixed block whose value prefix is the pointer fields.
+    Its flat suffix contains the word-sized scalars followed by the other
+    scalars, in order of their byte offsets in Lean's layout. *)
 
 (** A constructor with its number at run time. *)
 type t
@@ -42,11 +44,11 @@ type t
 (** The constructors of a type, numbered. *)
 val number : Lcnf.inductive -> t list
 
-(** The constructor as the LCNF file describes it. *)
+(** The constructor as described in the LCNF file. *)
 val layout : t -> Lcnf.ctor
 
-(** The number of the constructor among those of its type of the same kind: the
-    value of an immediate, the tag of a block. *)
+(** The number of the constructor. This is the value of its immediate, or the
+    tag of its blocks. *)
 val tag : t -> int
 
 (** Whether the constructor's values are blocks, that is whether it has fields.

@@ -28,11 +28,12 @@
 
 @@ portable
 
-(** Marks of the runtime's mutable objects, and of arrays: each has one as its
-    first field, which says what the object is and whether several domains may
-    reach it. *)
+(** Marks for the runtime's mutable objects and for arrays. Each such object has
+    a mark as its first field. The mark records the kind of the object and
+    whether several domains may reach it. *)
 
-(** What a marked object is: [Nothing] for anything that is not a mark. *)
+(** The kind of a marked object. [Nothing] is used for anything that is not a
+    mark. *)
 type kind = private
   | Array
   | Byte_array
@@ -45,10 +46,11 @@ type kind = private
 (** Marks are compared with [==]. *)
 type t : immutable_data
 
-(** What the object of a mark is. *)
+(** The kind of the object that carries the mark. *)
 val kind : t -> kind
 
-(** Whether the object of a mark may be reached from several domains. *)
+(** Whether the object that carries the mark may be reached from several
+    domains. *)
 val is_shared : t -> bool
 
 (** The mark of an array that only one domain can reach. *)
@@ -87,11 +89,11 @@ val task_local : t
 (** The mark of a task that several domains may reach. *)
 val task_shared : t
 
-(** What [find] gives for anything that is not a mark. *)
+(** The result of [find] for anything that is not a mark. *)
 val nothing : t
 
-(** The mark that the value is, if it is one. *)
+(** The value itself if it is a mark, and [nothing] otherwise. *)
 val find : Obj.t -> t
 
-(** The mark of the same kind of object once it is shared. *)
+(** The mark for an object of the same kind once it is shared. *)
 val shared : t -> t

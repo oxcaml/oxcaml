@@ -26,9 +26,10 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! The Mandelbrot set, computed in parallel and coloured by the histogram of
-the smooth escape count. `render` and `renderZoom` give the pixels as bytes,
-three per pixel, row by row; assembling an image file is left to the caller.
+/-! The Mandelbrot set, computed in parallel and coloured using the histogram
+of the smooth escape count. `render` and `renderZoom` return the pixels as
+bytes, three per pixel, row by row. Assembling an image file is left to the
+caller.
 -/
 
 namespace Mandel
@@ -44,8 +45,9 @@ structure View where
   spanX : Float
   samples : Nat
 
-/-- A count as a float. Counts here are far below `2 ^ 64`, and this is one
-machine instruction where `Float.ofNat` is a general decimal conversion. -/
+/-- Converts a count to a float. Counts here are far below `2 ^ 64`, and this
+conversion is a single machine instruction, whereas `Float.ofNat` is a
+general decimal conversion. -/
 @[inline] def float (n : Nat) : Float := n.toUInt64.toFloat
 
 /-- Iterates `z := z * z + c` from `x + i y` at most `fuel` more times. This
@@ -61,9 +63,9 @@ def iterate (cx cy bailout : Float) (maxIter : Nat) :
       float (maxIter - fuel) - Float.log2 (0.5 * Float.log (x2 + y2))
     else iterate cx cy bailout maxIter fuel (x2 - y2 + cx) ((x + x) * y + cy)
 
-/-- The smooth escape count of the point `cx + i cy`: the number of
-iterations, made continuous by how far the point had escaped. A point that
-does not escape gives `-1`. -/
+/-- The smooth escape count of the point `cx + i cy`. This is the number of
+iterations, made continuous according to how far the point had escaped. The
+result is `-1` for a point that does not escape. -/
 def escape (cx cy : Float) (maxIter : Nat) : Float :=
   -- Points of the main cardioid and of the largest disc never escape.
   let x' := cx - 0.25
@@ -88,13 +90,13 @@ def sampleRow (v : View) (row : Nat) : FloatArray := Id.run do
 
 def bins : Nat := 4096
 
-/-- What the logarithm of an escape count is multiplied by to place it among
-the bins. -/
+/-- The factor by which the logarithm of an escape count is multiplied to place
+the count in a bin. -/
 def binScale (v : View) : Float :=
   float bins / Float.log (2.0 + float v.maxIter)
 
-/-- Where an escape count falls among the bins: counts are spread by their
-logarithm, since most of the picture escapes early. -/
+/-- The position of an escape count among the bins. Counts are spread
+according to their logarithm, since most of the picture escapes early. -/
 def binPosition (scale count : Float) : Float :=
   min (max (Float.log (1.0 + count) * scale) 0.0) (float bins - 0.001)
 
@@ -138,8 +140,9 @@ def cumulative (histogram : Array Nat) : Array Nat × Nat := Id.run do
     total := total + n
   return (before.push total, total)
 
-/-- The fraction of the escaping samples that escape sooner than this one:
-colouring by it gives every colour the same share of the picture. -/
+/-- The fraction of the escaping samples that escape sooner than this one.
+Colouring by this fraction gives every colour the same share of the
+picture. -/
 def rank (scale : Float) (before : Array Nat) (total : Nat) (count : Float) :
     Float :=
   let position := binPosition scale count
@@ -149,8 +152,8 @@ def rank (scale : Float) (before : Array Nat) (total : Nat) (count : Float) :
   let high := float before[bin + 1]!
   (low + within * (high - low)) / float (max total 1)
 
-/-- A colour, or a sum of colours. The fields are floats, which a structure
-holds unboxed. -/
+/-- A colour, or a sum of colours. The fields are floats, which are stored
+unboxed in a structure. -/
 structure Colour where
   r : Float
   g : Float
@@ -173,8 +176,9 @@ def gradient : Array Stop :=
     ⟨0.75, ⟨214.0, 250.0, 222.0⟩⟩, ⟨0.88, ⟨18.0, 104.0, 72.0⟩⟩,
     ⟨1.0, ⟨18.0, 8.0, 58.0⟩⟩]
 
-/-- The colour at `p`, between zero and one, looking from stop `i` on. It is
-eased between the two stops around it so that it has no visible corners. -/
+/-- The colour at `p`, which is between zero and one, searching from stop `i`
+onwards. The colour is eased between the two surrounding stops so that the
+gradient has no visible corners. -/
 def colourFrom (p : Float) (i : Nat) : Colour :=
   if h : i + 1 < gradient.size then
     let low := gradient[i]
@@ -192,8 +196,9 @@ def colourFrom (p : Float) (i : Nat) : Colour :=
 def colour (position : Float) : Colour :=
   colourFrom (position - position.floor) 0
 
-/-- The colour of a sample: black inside the set; outside, the gradient is
-gone round `cycles` times from the earliest escape to the latest. -/
+/-- The colour of a sample. Samples inside the set are black. Outside the set,
+the gradient is traversed `cycles` times from the earliest escape to the
+latest. -/
 def sampleColour (scale : Float) (before : Array Nat) (total : Nat)
     (cycles : Float) (count : Float) : Colour :=
   if count < 0.0 then Colour.black
@@ -220,8 +225,9 @@ def pixelRow (v : View) (rows : Array FloatArray) (before : Array Nat)
   return out
 
 /-- The picture, as `3 * width * height` bytes. Bands of sample rows are
-computed by `bands` tasks, each counting its own histogram; the histograms
-are added up, and bands of pixel rows are then coloured by tasks again. -/
+computed by `bands` tasks, each of which builds its own histogram. The
+histograms are summed, and bands of pixel rows are then coloured by another
+set of tasks. -/
 def renderView (v : View) (bands : Nat) (cycles : Float) : ByteArray :=
   let (rows, histogram) := sampleRows v bands
   let (before, total) := cumulative histogram

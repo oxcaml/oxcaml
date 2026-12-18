@@ -27,8 +27,8 @@
 -/
 
 /-! An initialiser that fails ends the program before `main` runs. This one
-fails when the environment says so: Lean runs it when the module is imported
-as well, where it must not fail. -/
+fails only when LEAN_TEST_INIT_FAILS is set in the environment, because Lean
+also runs it when the module is imported, and it must not fail there. -/
 
 initialize started : IO.Ref Nat ← do
   IO.println "the first initialiser runs"

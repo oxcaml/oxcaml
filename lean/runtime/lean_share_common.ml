@@ -25,24 +25,26 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(* Lean's [ShareCommon.shareCommon], after [sharecommon_quick_fn] in Lean's
-   [runtime/sharecommon.cpp]: the value with every two equal subterms made the
-   same block.
+(* Lean's [ShareCommon.shareCommon], modelled on [sharecommon_quick_fn] in
+   Lean's [runtime/sharecommon.cpp]. Returns the value in which any two equal
+   subterms are the same block.
 
    As in Lean, constructors, arrays, scalar arrays, strings and numbers are
-   shared, and a closure, a thunk, a task, a reference or whatever stands for an
-   external object is kept as it is and not looked into. Blocks are visited from
-   the leaves up; one whose subterms are shared is looked for among those
-   already found, by its header, its subterms compared with [==] and its other
-   contents.
+   shared. Closures, thunks, tasks, references and the values that represent
+   external objects are left unchanged and are not traversed. Blocks are visited
+   from the leaves upwards. Once the subterms of a block have been shared, the
+   block is looked up among the blocks already found, by comparing its header,
+   its subterms (with [==]) and its other contents.
 
-   Lean always makes a new constructor or array. Here a block whose subterms are
-   unchanged stands for itself: nothing tells a constructor from an object of
-   the runtime that has no mark (a handle, a child process) and that must stay
-   the object it is, and such an object always holds something that is kept, so
-   never equals another. A promise is kept for the same reason as in
-   [Lean_copy.refuse_promise]: its task could be held by a constructor that
-   looks the same. *)
+   Lean always allocates a new constructor or array. Here a block whose subterms
+   are unchanged becomes its own representative, unless an equal block has
+   already been found. The reason is that a constructor cannot be distinguished
+   from an object of the runtime that has no mark (such as a handle or a child
+   process), and such an object must keep its identity. Such an object always
+   contains a value that is kept unchanged, and is therefore never equal to
+   another object. A promise is kept unchanged for the same reason as in
+   [Lean_copy.refuse_promise]: a constructor that contains the same task would
+   look identical to it. *)
 
 type shape =
   | Kept
@@ -52,8 +54,8 @@ type shape =
   | Elements  (** A Lean array. *)
   | Fields  (** A constructor. *)
 
-(** What stands for a block, and a number that stands for it in hashes: the
-    collector moves blocks. *)
+(** The representative of a block, and a number that identifies the
+    representative in hashes, since the collector moves blocks. *)
 type shared =
   { result : Obj.t;
     id : int;
@@ -63,11 +65,11 @@ type shared =
 type sharing =
   { known : shared Lean_identity.Map.t;
     found : (int, shared) Hashtbl.t;
-        (** What stands for itself, by the hash of its contents. *)
+        (** The representatives found so far, by the hash of their contents. *)
     mutable next_id : int;
     mutable pending : Obj.t list;
     mutable subterms : Obj.t array
-        (** What stands for the fields of the block being looked at. *)
+        (** The representatives of the fields of the block being examined. *)
   }
 
 let shape block =
@@ -121,8 +123,8 @@ let hash_words hash block ~first ~last =
   done;
   !hash
 
-(** The bits of a boxed number: those of 32 bits leave the rest of their word
-    unset. *)
+(** The bits of a boxed number. A 32-bit number does not set the rest of its
+    word. *)
 let number_bits number =
   let narrow =
     List.exists
@@ -157,22 +159,23 @@ let same_leaf a b =
     && Nativeint.equal (number_bits a) (number_bits b)
   else Obj.size a = Obj.size b && same_words a b ~first:0 ~last:(Obj.size a - 1)
 
-(* Equal arrays have equal leaves: all are full but the last. *)
+(* Equal arrays have equal leaves, since every leaf but the last is full. *)
 let hash_bytes (bytes : Lean_sarray.Byte_array.t) =
   let hash = ref (Lean_sarray.size bytes) in
   Lean_sarray.Byte_array.iter_leaves bytes (fun leaf ->
       hash := mix !hash (Hashtbl.hash leaf));
   !hash
 
-(* Arrays of one size are the same if their leaves are, pair by pair. *)
+(* Two arrays of the same size are equal if their leaves are equal pair by
+   pair. *)
 let same_bytes (a : Lean_sarray.Byte_array.t) (b : Lean_sarray.Byte_array.t) =
   Lean_sarray.size a = Lean_sarray.size b
   && Lean_sarray.Byte_array.compare_leaves a b (fun a b ~len:_ ->
          if Bytes.equal a b then 0 else 1)
      = 0
 
-(* All 64 bits of a float count, the sign too, which [Int64.to_int] drops:
-   arrays that differ only in signs are common. *)
+(* All 64 bits of a float are hashed, including the sign bit, which
+   [Int64.to_int] drops. Arrays that differ only in signs are common. *)
 let hash_floats (floats : Lean_sarray.Float_array.t) =
   let hash = ref 0 in
   Lean_sarray.Float_array.iter_leaves floats (fun leaf ->
@@ -200,8 +203,8 @@ let fresh_id sharing =
   sharing.next_id <- id + 1;
   id
 
-(** Records what stands for [source], which is [candidate] unless something with
-    the same contents has been found already. *)
+(** Records the representative of [source]. This is the result of [candidate]
+    unless a block with the same contents has already been found. *)
 let stand_for sharing source shape ~hash ~same candidate =
   let hash = mix hash (Hashtbl.hash shape) land max_int in
   let shared =
@@ -219,7 +222,9 @@ let stand_for sharing source shape ~hash ~same candidate =
   Lean_identity.Map.add sharing.known source shared;
   shared
 
-(** What stands for [block], unless that depends on its subterms. *)
+(** The representative of [block], which is recorded if necessary. The result is
+    [None] if [block] is a constructor or an array whose representative is not
+    yet known, because that representative depends on the subterms. *)
 let without_subterms sharing block =
   match Lean_identity.Map.find sharing.known block with
   | Some _ as known -> known
@@ -248,9 +253,12 @@ let without_subterms sharing block =
            ~same:(fun other -> same_floats floats (Obj.obj other))
            itself))
 
-(** Puts what stands for each of the [count] subterms of a block in [subterms],
-    or leaves for later those of which that is not known yet. Returns a hash of
-    them and whether any differs from the subterm. *)
+(** Stores the representative of each of the [count] subterms of a block in
+    [sharing.subterms]. An immediate is its own representative. A subterm whose
+    representative is not yet known is added to [sharing.pending]. Returns
+    whether all the representatives were known, [hash] combined with the known
+    representatives, and whether any of them is not physically equal to its
+    subterm. *)
 let subterms sharing ~count subterm ~hash =
   if count > Array.length sharing.subterms
   then sharing.subterms <- Array.make (2 * count) (Obj.repr 0);
@@ -275,8 +283,8 @@ let subterms sharing ~count subterm ~hash =
   done;
   !ready, !hash, !changed
 
-(** Finds what stands for [source], an array or a constructor, if what stands
-    for each of its subterms is known. *)
+(** Finds the representative of [source], an array or a constructor, if the
+    representatives of all its subterms are known. *)
 let share_block sharing source =
   let same_subterms count subterm =
     same_elements count (fun i -> subterm i == sharing.subterms.(i)) 0

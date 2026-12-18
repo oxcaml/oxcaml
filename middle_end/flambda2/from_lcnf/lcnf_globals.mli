@@ -26,9 +26,9 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** What is known throughout the translation of a unit: its declarations and
-    those it refers to, the constructors of the inductive types, and what the
-    translation has come across so far. *)
+(** Information available throughout the translation of a unit: its declarations
+    and those that it refers to, the constructors of the inductive types, and
+    the facts recorded so far during the translation. *)
 
 type global = private
   | Function of
@@ -41,15 +41,17 @@ type global = private
       { decl : Lcnf.decl;
         symbol : Symbol.t
       }
-      (** A constant of this unit or of another one, computed when its unit is
-          initialised. A closed term is one of these if it is made of literals
-          and constructors only: it is then static data. *)
+      (** A constant of this unit or of another, computed when its unit is
+          initialised. A closed term made only of literals and constructors is
+          also represented in this way. Every value that its computation
+          allocates is immutable and has known fields, so Simplify lifts these
+          allocations to static data. *)
   | Inlined_constant of
       { decl : Lcnf.decl;
         value : Lcnf.value
       }
       (** A closed term that is a literal, a constructor without fields or a
-          function: each use is that value. *)
+          function. Each use is replaced by that value. *)
   | Lazy_constant of
       { decl : Lcnf.decl;
         index : int;
@@ -58,10 +60,10 @@ type global = private
         function_slot : Function_slot.t;
         closure_symbol : Symbol.t
       }
-      (** A closed term that is computed when it is first used, by the function
-          described here, which takes nothing and returns the value boxed;
-          [index] is where it is then kept in the unit's array of such
-          constants. *)
+      (** A closed term that is computed when first used. It is computed by the
+          function described here, which takes no arguments and returns the
+          value boxed. The value is then stored at [index] in the unit's array
+          of such constants. *)
   | Recomputed_constant of
       { decl : Lcnf.decl;
         compute_decl : Lcnf.decl;
@@ -70,9 +72,10 @@ type global = private
         closure_symbol : Symbol.t
       }
       (** A closed term that only applies cheap functions of the runtime, which
-          have no effects, to literals: it is computed at each use, by the
-          function described here, which takes nothing and is always inlined, so
-          that the optimiser sees its value instead of a load. *)
+          have no effects, to literals. It is recomputed at each use by the
+          function described here. That function takes no arguments and is
+          always inlined, so that the optimiser sees the value of the term
+          instead of a load. *)
   | Imported of
       { decl : Lcnf.decl;
         closure_symbol : Symbol.t
@@ -91,14 +94,15 @@ type global = private
       { decl : Lcnf.decl;
         c_name : string
       }
-      (** A function that the Lean runtime lacks, under
-          [-lean-stub-missing-externs]: calling it fails. *)
+      (** Under [-lean-stub-missing-externs], a function that the Lean runtime
+          does not provide. Calling it fails. *)
   | Missing_declaration
-      (** A declaration that the exporter found no code for: calling it fails.
+      (** A declaration for which the exporter found no code. Calling it fails.
       *)
   | Unsupported_global of string
 
-(** The globals of a unit, and what the translation has come across so far. *)
+(** The globals of a unit, and the facts recorded so far during its translation.
+*)
 type t
 
 (** Classifies the declarations of a unit's file and numbers the constructors of
@@ -155,30 +159,31 @@ val target_int : t -> int -> Target_ocaml_int.t
 (** The tagged immediate of an integer. *)
 val tagged_int : t -> int -> Simple.t
 
-(** What stands for the values that Lean erases (types, proofs): a closure that
-    takes one argument and returns itself. Lean code may apply such a value, to
-    any number of arguments, and expects it back. The unit will then define the
-    closure. *)
+(** The representation of the values that Lean erases (types and proofs). This
+    is a closure that takes one argument and returns itself. Lean code may apply
+    such a value to any number of arguments, and expects the same value back.
+    Calling this function causes the unit to define the closure. *)
 val erased : t -> Simple.t
 
-(** Whether a literal is a constant of Flambda 2 or static data: the others are
-    made by the runtime. *)
+(** Whether a literal is a Flambda 2 constant or static data. Other literals are
+    created by the runtime. *)
 val is_static_literal : Lcnf.lit -> bool
 
-(** The symbol of a string literal, which {!strings} will then include. *)
+(** The symbol of a string literal. The literal is then included in {!strings}.
+*)
 val string_symbol : t -> string -> Symbol.t
 
-(** The string literals met so far, with their symbols. *)
+(** The string literals encountered so far, with their symbols. *)
 val strings : t -> (string * Symbol.t) list
 
-(** Notes that the unit has code that cannot be translated, for the reason
-    given. *)
+(** Records that the unit contains code that cannot be translated, for the given
+    reason. *)
 val record_unsupported : t -> string -> unit
 
-(** The reasons recorded, first first. *)
+(** The recorded reasons, in the order in which they were first recorded. *)
 val unsupported : t -> string list
 
-(** Notes that the unit refers to the [Lean_runtime] module. *)
+(** Records that the unit refers to the [Lean_runtime] module. *)
 val record_runtime_use : t -> unit
 
 (** Whether {!record_runtime_use} was called. *)

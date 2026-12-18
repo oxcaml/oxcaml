@@ -26,8 +26,9 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(* A number in an error message: in decimal, unless writing it out would take
-   long (the conversion is quadratic) and make a long message. *)
+(* Formats a number for an error message. The number is written in decimal
+   unless it is so large that the conversion, which is quadratic, would be slow
+   and the message long. *)
 let describe_number n ~to_string =
   let bits =
     1
@@ -93,15 +94,15 @@ module Char = struct
   type t = Uchar.t
 end
 
-(* The error of [get] for an index out of bounds. *)
+(* Raises the error of [get] for an out-of-bounds index. *)
 let index_out_of_bounds what i length =
   invalid_arg
     (Printf.sprintf
        "Lean_types.%s.get: index %d, length %d (expected 0 <= %d < %d)" what i
        length i length)
 
-(* A Lean array is a block with tag zero, whatever its elements are: it is never
-   a flat float array. *)
+(* A Lean array is a block with tag zero, regardless of the type of its
+   elements. It is never a flat float array. *)
 module Array = struct
   type 'a t = Lean_array.t
 
@@ -160,12 +161,12 @@ module Task = struct
 end
 
 module Program = struct
-  (* Lean code recurses deeply, and each minor collection scans the whole stack,
-     so fewer of them help. *)
+  (* Lean code recurses deeply and each minor collection scans the whole stack,
+     so reducing the number of minor collections helps. *)
   let minor_heap_words = 8 * 1024 * 1024
 
-  (* [Minor_heap_def] of the OxCaml runtime ([runtime/caml/config.h]). A link
-     time setting cannot be told apart from it otherwise. *)
+  (* [Minor_heap_def] in the OxCaml runtime ([runtime/caml/config.h]). A size
+     set at link time can only be detected by comparison with this value. *)
   let default_minor_heap_words = 1024 * 1024
 
   let minor_heap_size_set () =
@@ -180,8 +181,9 @@ module Program = struct
                (String.split_on_char ',' params))
          ["OCAMLRUNPARAM"; "CAMLRUNPARAM"]
 
-  (* Lean aborts a program whose stack overflows, with this message, and ends
-     one that runs out of memory with an internal panic. *)
+  (* Lean aborts a program whose stack overflows, with the message printed by
+     [Lean_exit.stack_overflow]. It terminates a program that runs out of memory
+     with an internal panic. *)
   let report_uncaught exn backtrace =
     match exn with
     | Stack_overflow -> Lean_exit.stack_overflow ()
@@ -203,11 +205,11 @@ module Program = struct
     then Gc.set { (Gc.get ()) with minor_heap_size = minor_heap_words };
     start_tasks ()
 
-  (* [Printexc] runs the functions given to [at_exit], [Lean_task.finalize]
-     among them, before it reports an uncaught exception, and [finalize] waits
-     for the tasks: a [main] that fails does not wait for them in Lean. A stack
-     overflow is an asynchronous exception, which only [Sys.with_async_exns]
-     catches. *)
+  (* Before reporting an uncaught exception, [Printexc] runs the functions
+     registered with [at_exit]. These include [Lean_task.finalize], which waits
+     for the tasks. In Lean, a [main] that fails does not wait for the tasks. A
+     stack overflow is an asynchronous exception, which can only be caught with
+     [Sys.with_async_exns]. *)
   let run main =
     match Sys.with_async_exns main with
     | () -> ()

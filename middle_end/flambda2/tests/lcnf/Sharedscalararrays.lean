@@ -27,7 +27,7 @@
 -/
 
 /-! Byte arrays and float arrays that are used again after they have been
-updated: every version has to keep its own contents. -/
+updated. Every version must keep its own contents. -/
 
 def baseBytes : ByteArray := ⟨#[1, 2, 3, 4, 5, 6, 7, 8]⟩
 

@@ -71,8 +71,8 @@ def describe' : Shape.Kind → String
   | .round => "round"
   | .«flat.square» side => s!"flat square of side {side}"
 
-/-! Declarations named as the compiler names what it derives from a
-declaration: the boxed version of a function and a scalar put in a box.
+/-! Declarations with the names that the compiler gives to declarations
+derived from another: the boxed version of a function and a boxed scalar.
 [Derived] and [Derived.scalar] are not declared. -/
 
 @[noinline]
@@ -86,13 +86,14 @@ def Derived.scalar._boxed (x : UInt64) : UInt64 := x + 50
 
 def Derived._boxed_const_2 : UInt64 := 60
 
-/-- A scalar that the compiler puts in a box, and the one declared above. -/
+/-- A scalar that the compiler boxes, and the one declared above. -/
 @[noinline]
 def Derived.boxes (x : UInt64) : Option UInt64 :=
   if x == 0 then some 123456789012 else some Derived._boxed_const_2
 
-/-! A declaration named as the exporter names the closed terms that it moves
-out of another, here the text that [Derived.greet] appends. -/
+/-! A declaration with the name that the exporter gives to a closed term
+extracted from another declaration, here the text that [Derived.greet]
+appends. -/
 
 @[noinline]
 def Derived.greet (name : String) : String := name ++ ", hello"
@@ -100,9 +101,9 @@ def Derived.greet (name : String) : String := name ++ ", hello"
 @[noinline]
 def Derived.greet._once._closed_0 : String := "mine"
 
-/-! Declarations whose names are keywords of OxCaml, or would give in the
-interface a constructor name that is not an identifier, or a comment with what
-OxCaml reads as the start of a string. -/
+/-! Declarations whose names are OxCaml keywords, or would produce in the
+interface a constructor name that is not an identifier, or a comment
+containing what OxCaml reads as the start of a string. -/
 
 def effect : Nat := 8
 

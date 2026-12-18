@@ -26,8 +26,9 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! A synchronous callback on a dropped promise is running, run by whatever
-resolved the promise, when main returns: the program ends once it has. -/
+/-! When `main` returns, a synchronous callback on a dropped promise is still
+running in the thread that resolved the promise. The program ends only after
+the callback has finished. -/
 
 @[noinline] def listen (entered : IO.Ref Bool) : IO (Task (Option Nat)) := do
   let p ← IO.Promise.new (α := Nat)

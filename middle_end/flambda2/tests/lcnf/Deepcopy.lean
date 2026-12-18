@@ -26,10 +26,11 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! `Runtime.deepCopy`: the copy is equal to the original and shares nothing
-with it, sharing within the value is kept, and what cannot be copied is
-refused. (Closures are left to runtime_checks.ml: Lean's interpreter, which
-this test is compared with, cannot copy its own.) The test removes the file
+/-! Checks `Runtime.deepCopy`. The copy is equal to the original and shares
+nothing with it, sharing within the value is preserved, and an error is
+returned for values that cannot be copied. Closures are tested in
+runtime_checks.ml instead, because Lean's interpreter, whose output this test
+is compared with, cannot copy its own closures. The test removes the file
 that it creates. -/
 
 unsafe def sameImpl {α : Type} (a b : α) : Bool := ptrEq a b
@@ -106,7 +107,7 @@ def main : IO Unit := do
   let (old', new') ← Runtime.deepCopy (old, new)
   IO.println s!"versions: {old'} {new'} {old} {new} {same old' old}"
   IO.println s!"updates: {old'.push "t"} {new'.set! 1 "u"} {old'} {new'} {old}"
-  -- Tasks and thunks that have their values.
+  -- Tasks and thunks whose values have been computed.
   let pure := Task.pure (fresh "pure")
   let pure' ← Runtime.deepCopy pure
   IO.println s!"Task.pure: {pure'.get} {same pure pure'} \
@@ -131,7 +132,7 @@ def main : IO Unit := do
   refused "unfinished Task" do discard <| Runtime.deepCopy promise.result?
   refused "nested unfinished Task" do
     discard <| Runtime.deepCopy ("abc", #[1, 2, 3], promise.result?)
-  -- The last field is copied first, so what it holds is what is reported.
+  -- The last field is copied first, so the error is reported for its contents.
   refused "Ref, then unfinished Task" do
     discard <| Runtime.deepCopy (← IO.mkRef 0, promise.result?)
   promise.resolve (fresh "resolved")
@@ -150,7 +151,7 @@ def main : IO Unit := do
     IO.println s!"cycle through a Task: {same task' cyclic.result?} \
       {same task' inner}"
   | _ => IO.println "cycle through a Task: not a node"
-  -- What cannot be copied.
+  -- Values that cannot be copied.
   refused "Ref" do discard <| Runtime.deepCopy (← IO.mkRef 0)
   refused "nested Ref" do discard <| Runtime.deepCopy [some (← IO.mkRef 0)]
   let file : System.FilePath := "deepcopy_test.txt"

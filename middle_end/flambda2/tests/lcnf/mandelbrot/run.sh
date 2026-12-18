@@ -28,19 +28,22 @@
 
 # Compiles Mandel.lean with OxCaml, links it with an OxCaml client that
 # writes PNG files, and renders two views of the Mandelbrot set. Then
-# renders both again, small, and checks that the pixels are those that
-# Lean computes, both those that the client receives and those that it
-# writes into the files, which are decoded again.
+# renders both views again at a small size, and checks that the pixels match
+# those that Lean computes. The check covers both the pixels that the client
+# receives and those that it writes to the files, which are decoded for the
+# purpose.
 #
 # Usage: run.sh [WORK_DIR [WIDTH HEIGHT]]
+# (WORK_DIR defaults to a new temporary directory, WIDTH to 1200 and HEIGHT
+# to 800.)
 #
 # Environment, as for ../run.sh: OCAMLOPT (default: ocamlopt -I +unix
 # -I +lean_runtime), LEAN (default: lean) and LEAN_TEST_LIBS (default:
 # none).
 #
-# The program is made in WORK_DIR/mandelbrot, and the pictures are left
-# there: mandel.png and mandel_zoom.png. What is compiled from Lean's
-# libraries is kept in WORK_DIR/_lean, as ../run.sh does.
+# The program is built in WORK_DIR/mandelbrot, and the pictures mandel.png
+# and mandel_zoom.png are left there. As in ../run.sh, the code compiled
+# from Lean's libraries is kept in WORK_DIR/_lean.
 
 set -eu -o pipefail
 
@@ -59,9 +62,10 @@ $ocamlopt -O3 -lean "$lean" -lean-dir ../_lean -I ../_lean -o mandel.exe \
   $libs Mandel.lean main.ml
 ./mandel.exe . "$width" "$height"
 
-# "W H A" for a PNG file of W by H pixels of 8-bit RGB, where A is the
-# Adler-32 checksum of its pixels, decoded from the file; or what is wrong
-# with it. Only filter 0 (none), which main.ml writes, is decoded.
+# Prints "W H A" for a PNG file of W by H pixels of 8-bit RGB, where A is
+# the Adler-32 checksum of its pixels as decoded from the file, or else a
+# description of what is wrong with the file. Only filter 0 (none), which
+# main.ml writes, is decoded.
 png_pixels() {
   perl -e '
     use strict;

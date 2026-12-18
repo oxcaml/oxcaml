@@ -48,12 +48,13 @@ let compute_hot_labels (cfg : Cfg.t) =
   done;
   !hot
 
-(* The number of loops each block is in. Loop information from [Cfg_loop_infos]
-   is not available here, since the CFG may be irreducible by now; what follows
-   only guides a heuristic, so on irreducible flow any answer will do. A back
-   edge is an edge to a block on the stack of a depth-first traversal, and the
-   loop of a header is made of the blocks from which the source of one of its
-   back edges can be reached without going through the header. *)
+(* The number of loops containing each block. Loop information from
+   [Cfg_loop_infos] is not available here, since the CFG may be irreducible by
+   this point. The result only guides a heuristic, so any answer is acceptable
+   for irreducible flow. A back edge is an edge to a block on the stack of a
+   depth-first traversal. The loop of a header consists of the header and the
+   blocks from which the source of one of its back edges can be reached without
+   passing through the header. *)
 let compute_loop_depths (cfg : Cfg.t) =
   let successors label =
     Cfg.successor_labels ~normal:true ~exn:true (Cfg.get_block_exn cfg label)
@@ -109,12 +110,12 @@ let compute_loop_depths (cfg : Cfg.t) =
   depths
 
 (* Successors of [block] that are candidates to be placed immediately after it,
-   in decreasing order of preference. A successor in more loops is preferred to
-   one in fewer: a branch out of a loop is taken once for the many times that
-   the loop goes round, so it is the way round that should fall through.
-   Remaining ties between the outcomes of a test are broken using the original
-   layout order, thereby preserving the branch structure chosen at
-   selection. *)
+   in decreasing order of preference. A successor contained in more loops is
+   preferred to one contained in fewer. A branch out of a loop is taken once,
+   whereas the path that stays in the loop is taken on every iteration, so the
+   latter should be the fallthrough. Remaining ties between the outcomes of a
+   test are broken using the original layout order, thereby preserving the
+   branch structure chosen at selection. *)
 (* CR-someday xclerc: the position-based tie-break sorts back-edge targets
    first, and only the [placed] filter in [grow_chain] prevents chaining them.
    That such targets are always placed by then relies on the target dominating

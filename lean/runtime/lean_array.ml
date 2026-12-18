@@ -29,12 +29,12 @@
 (** Lean arrays: persistent vectors (see [lean_vector.ml]) whose leaves are
     blocks of up to 32 values. *)
 
-(* The leaves are seen as arrays of a type that is declared not to be [float],
-   so that reading and writing a field does not first ask whether the block is
-   an array of unboxed floats. They never are: an element that is a float is
-   boxed, and the leaves are made with tag 0, by functions that do not look at
-   what the elements are ([Array.make] and [Array.init] would make an array of
-   unboxed floats, given a boxed float). *)
+(* The leaves are treated as arrays of a type that is declared not to be
+   [float], so that reading or writing a field does not first check whether the
+   block is an array of unboxed floats. A leaf is never such an array. A float
+   element is boxed, and the leaves are created with tag 0 by functions that do
+   not inspect the elements. ([Array.make] and [Array.init] would create an
+   array of unboxed floats if given a boxed float.) *)
 type slot : value mod non_float
 
 external slot : Obj.t -> slot @@ portable = "%identity"
@@ -57,7 +57,8 @@ module Leaf = struct
   let[@inline] unsafe_get (leaf : t) index =
     value (Array.unsafe_get leaf index)
 
-  (* The fields hold an immediate value, so this is a block with tag 0. *)
+  (* The fields are initialised with an immediate, so the result is a block with
+     tag 0. *)
   let create length : t = Array.make length (slot (Obj.repr 0))
 
   let make length element =

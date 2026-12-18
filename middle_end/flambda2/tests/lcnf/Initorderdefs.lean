@@ -26,14 +26,14 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Initialisers that are declared on one line, and by one macro (see
+/-! Initialisers declared on a single line, and by a single macro (see
 Initorder.lean). -/
 
 initialize log : IO.Ref (List String) ← IO.mkRef []
 
 initialize log.modify ("a" :: ·) initialize log.modify ("b" :: ·) initialize log.modify ("c" :: ·) initialize log.modify ("d" :: ·) initialize log.modify ("e" :: ·)
 
-/-- Declares a counter, sets it and logs what it holds. -/
+/-- Declares a counter, sets it and logs its value. -/
 syntax "declare_counter " ident term:max : command
 
 macro_rules
@@ -46,8 +46,9 @@ declare_counter first 1
 declare_counter second 2 declare_counter third 3
 
 /-! A closed term of an initialiser is computed where it is used, like that of
-any other declaration, and so is a constant scalar that it boxes: neither is
-computed here, where the condition is false. -/
+any other declaration. The same applies to a constant scalar that the
+initialiser boxes. Neither is computed here, because the condition is
+false. -/
 
 unsafe def tickImpl (n : Nat) : Nat :=
   unsafeBaseIO do

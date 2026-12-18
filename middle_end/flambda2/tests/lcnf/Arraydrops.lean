@@ -26,11 +26,11 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! An array reaches its own elements and nothing else. A promise that `pop`
-removed from the only array that held it, or that `set` replaced there, is
-dropped: a task that waits for it gets `none`, as in Lean, while the array
-is still in use. The arrays are of 3 elements, which are in one block, and
-of 70, which are in several. -/
+/-! Checks that an array keeps only its own elements reachable. A promise that
+`pop` removes from the only array containing it, or that `set` replaces in
+that array, is dropped while the array is still in use, and a task waiting
+for it receives `none` as in Lean. The arrays have 3 elements, which fit in
+one block, or 70, which span several. -/
 
 @[noinline] def fill (n : Nat) : IO (Array (IO.Promise Nat)) := do
   let mut a := #[]
@@ -68,7 +68,7 @@ of 70, which are in several. -/
 def main : IO Unit := do
   popped 3
   popped 70
-  -- The last element of a block is the only one of the next.
+  -- With 33 elements, the last element is alone in the second block.
   popped 33
   replaced 3 1
   replaced 70 5

@@ -26,37 +26,41 @@
 # FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 # DEALINGS IN THE SOFTWARE.
 
-# Compiles each Lean test module with OxCaml and compares what it computes
-# with what Lean itself computes.
+# Compiles each Lean test module with OxCaml and compares its results with
+# those that Lean computes.
 #
-# Each test is a Lean module defining either [results : List String], whose
-# elements are printed, or [main], whose standard output is compared, and
-# its exit status. A main-style test reads its standard input from
-# NAME.stdin in this directory if there is one (and from /dev/null
-# otherwise), gets the arguments listed in NAME.args, one per line, if
-# there is such a file, and runs in WORK_DIR, so it may use relative paths
-# there. Its standard error must be that of Lean, or what the file
-# NAME.stderr.expected holds if there is one (for a test whose standard
-# error is not the same when Lean interprets the program as when Lean
-# compiles it), both changed as normalise_stderr (in common.sh) says. A
-# program that runs out of time, that a signal ends or that cannot be
-# started fails, under Lean as here. A test may import other modules of
-# this directory.
+# Each test is a Lean module that defines either [results : List String],
+# whose elements are printed, or [main], whose standard output and exit
+# status are compared. A test reads its standard input from NAME.stdin in
+# this directory if that file exists, and from /dev/null otherwise. It
+# receives the arguments listed in NAME.args, one per line, if that file
+# exists. It runs in WORK_DIR, so it may use relative paths there.
+#
+# The standard error of a test must match that of Lean, or the contents of
+# NAME.stderr.expected if that file exists. (Such a file is for a test whose
+# standard error differs between interpreted and compiled Lean.) Both are
+# normalised by normalise_stderr, in common.sh, before the comparison.
+#
+# A test fails if its program times out, is killed by a signal or cannot be
+# started, whether under Lean or under OxCaml. A test may import other
+# modules of this directory.
 #
 # Usage: run.sh WORK_DIR [TEST...]
-# (TEST is a module name such as Data, defaulting to all of them)
+# (TEST is a module name such as Data. The default is every test module.)
 #
 # Environment:
-#   OCAMLOPT   the compiler, with any options it needs to find the unix and
-#              lean_runtime libraries and the exporter (default: ocamlopt
+#   OCAMLOPT   the compiler, with any options that it needs to find the unix
+#              and lean_runtime libraries and the exporter (default: ocamlopt
 #              -I +unix -I +lean_runtime, for an installed compiler)
 #   LEAN       the Lean executable (default: lean)
-#   LEAN_TEST_LIBS  libraries to link with first (default: none; the
-#              driver adds those that Lean code needs)
-#   LEAN_TEST_TIMEOUT  seconds allowed to each test program (default: 300)
+#   LEAN_TEST_LIBS  libraries to link, placed before the object files of the
+#              test (default: none; the driver adds the libraries that Lean
+#              code needs)
+#   LEAN_TEST_TIMEOUT  time limit in seconds for each run of a test program
+#              (default: 300)
 #
-# WORK_DIR keeps what is compiled from Lean's libraries (in WORK_DIR/_lean)
-# between runs; use a new one after changing the compiler or the exporter.
+# The code compiled from Lean's libraries is kept in WORK_DIR/_lean between
+# runs. Use a new WORK_DIR after changing the compiler or the exporter.
 
 set -eu -o pipefail
 
@@ -91,8 +95,8 @@ imports() {
   done
 }
 
-# Compiles a module after those it imports, once per run, and adds their
-# object files, in link order, to [objects].
+# Compiles a module, after the modules that it imports, at most once per
+# run. [objects] lists the object files of all of them in link order.
 compiled=" "
 compile() {
   local module status=0
@@ -115,7 +119,7 @@ objects() {
   echo "$1.cmx"
 }
 
-# The first occurrence of each word.
+# Removes repeated words, keeping the first occurrence of each.
 unique() {
   awk '{ for (i = 1; i <= NF; i++) if (!seen[$i]++) printf "%s ", $i }'
 }
@@ -141,15 +145,15 @@ END
     program="Run$test.lean"
     client="${test}_main.ml"
   else
-    # The driver makes the entry point of a program whose last unit is a
-    # Lean module that defines [main].
+    # The driver generates the entry point when the last unit of a program
+    # is a Lean module that defines [main].
     program="$test.lean"
     client=
   fi
-  # What an earlier run left is removed first, so that it can never be taken
-  # for what this run gives. This function runs as the condition of an [if],
-  # where [set -e] does nothing: every step that has to succeed is followed
-  # by [|| return 1].
+  # The files of an earlier run are removed first, so that they cannot be
+  # mistaken for the output of this run. This function runs as the condition
+  # of an [if], where [set -e] has no effect, so every step that must succeed
+  # is followed by [|| return 1].
   rm -f "$test.expected.status" "$test.lean.ending" "$test.expected" \
     "$test.lean.stderr" "$test.ending" "$test.actual" "$test.stderr" \
     "$test.diff" "$test.stderr.wanted" "$test.stderr.normalised" \
@@ -189,7 +193,7 @@ END
       "$work/$test.diff"
     return 1
   fi
-  # What run_stress.sh compares with too.
+  # run_stress.sh also compares with $test.stderr.wanted.
   if [ -f "$here/$test.stderr.expected" ]; then
     normalise_stderr "$test" "$here/$test.stderr.expected" \
       > "$test.stderr.wanted" || return 1
@@ -208,8 +212,9 @@ END
       "see $work/$test.stderr.diff"
     return 1
   fi
-  # For run_stress.sh: how Lean ends, now that the program does the same and
-  # prints the same.
+  # For run_stress.sh: how the program ended under Lean. At this point the
+  # compiled program is known to end in the same way and print the same
+  # output.
   echo "$expected" > "$test.expected.status" || return 1
 }
 

@@ -72,8 +72,8 @@ module type S = sig
 
   val kill : int -> Sys.signal -> unit
 
-  (* For the Lean driver, which checks that no output is written inside a
-     Lean library, with symbolic links resolved. *)
+  (* Used by the Lean driver to check, after resolving symbolic links, that
+     no output is written inside a Lean library. *)
   val realpath : string -> string
 
   val readlink : string -> string

@@ -65,7 +65,7 @@ def main : IO Unit := do
   attempt "run"
     (IO.Process.run { cmd := "printf", args := #["%s-%s", "a", "b"] })
   attempt "run failing" (IO.Process.run { cmd := "false" })
-  -- Writing to a child and reading its output by hand.
+  -- Writing to a child and reading its output through its pipes.
   let child ← IO.Process.spawn
     { cmd := "cat", stdin := .piped, stdout := .piped, stderr := .null }
   let (stdin, child) ← child.takeStdin
