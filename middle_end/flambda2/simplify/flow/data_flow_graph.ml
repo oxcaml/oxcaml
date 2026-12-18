@@ -265,7 +265,9 @@ let add_continuation_info map ~return_continuation ~exn_continuation
         recursive = _;
         is_exn_handler = _;
         parent_continuation = _;
-        params = _
+        params = _;
+        unconditional_exit_use = _;
+        fdo_orphans = _
       } t =
   (* Add the vars used in the handler *)
   let t = add_name_occurrences used_in_handler t in

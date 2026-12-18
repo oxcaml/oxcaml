@@ -491,9 +491,11 @@ let simplify_function0 context ~outer_dacc ~original_dbg ~dbg function_slot_opt
     let fdo_entry_annotation =
       let entry_annotation = Code.fdo_entry_annotation code in
       Fdo_annotation.With_body_hash.with_annotation entry_annotation
-        (DE.rewrite_fdo_annotation
-           (DA.denv dacc_at_function_entry)
-           (Fdo_annotation.With_body_hash.annotation entry_annotation))
+        (Fdo_annotation.combine
+           (DE.rewrite_fdo_annotation
+              (DA.denv dacc_at_function_entry)
+              (Fdo_annotation.With_body_hash.annotation entry_annotation))
+           (UA.fdo_orphans uacc_after_upwards_traversal).at_entry)
     in
     Rebuilt_static_const.create_code
       (DA.are_rebuilding_terms dacc_after_body)
