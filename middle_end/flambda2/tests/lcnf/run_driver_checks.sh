@@ -1104,6 +1104,60 @@ END
   done
 }
 
+# A last line without a newline is returned at the end of the input, from a
+# pipe or from a terminal, as in Lean. On a terminal, where the end of the
+# input (Ctrl-D twice) can be followed by more, getLine used to read again
+# after it, and so waited, and joined the text to the next line. The
+# terminal is made with Perl's IO::Pty, where there is one.
+check_last_line_without_newline() {
+  local log ending where
+  cat > Lastline.lean <<END
+def main : IO Unit := do
+  IO.println (repr (← (← IO.getStdin).getLine))
+END
+  cat > on_terminal.pl <<'END'
+use strict;
+use IO::Pty;
+my $pty = IO::Pty->new or die $!;
+my $terminal = $pty->slave;
+my $pid = fork() // die $!;
+if (!$pid) {
+  open(STDIN, '<&', $terminal) or die $!;
+  close $pty;
+  exec @ARGV or die $!;
+}
+close $terminal;
+$pty->close_slave;
+syswrite($pty, "abc\x04\x04") == 5 or die $!;
+# What a getLine that waits for more after the end of the input gets.
+sleep 1;
+syswrite($pty, "def\n");
+waitpid $pid, 0;
+exit($? >> 8);
+END
+  compile -c Lastline.lean || return 1
+  compile $libs Lastline.cmx -o last_line.exe || return 1
+  for where in pipe terminal; do
+    new_log "last_line_$where.out"
+    case $where in
+      pipe)
+        run_limited "$timeout" "$log.ending" \
+          sh -c 'printf abc | ./last_line.exe' > "$log" 2>&1 || return 1 ;;
+      terminal)
+        perl -MIO::Pty -e 1 2> /dev/null || continue
+        run_limited "$timeout" "$log.ending" \
+          perl on_terminal.pl ./last_line.exe > "$log" 2>&1 || return 1 ;;
+    esac
+    ending=$(cat "$log.ending") || return 1
+    if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != '"abc"' ]; then
+      echo "  $check: last_line.exe reading abc and the end from a $where" \
+        "$(describe_ending "$timeout" "$ending"), output" \
+        "\"$(escaped < "$log")\"; expected exit 0 and \"abc\"; see $PWD/$log"
+      return 1
+    fi
+  done
+}
+
 # Polling a child with tryWait, while its standard input is open, does work
 # that does not grow with the number of handles that the program has open:
 # with 4,096 open handles, 1,000 polls allocated 24.6 million words, as each
@@ -1993,6 +2047,7 @@ for check in stale_interface several_inputs archive_order \
     library_parallel lean_deps closed_standard_streams malformed_lcnf \
     too_many_parameters stubbed_extern descriptors_of_dropped_children \
     descriptors_across_domains spawn_after_failed_flush polling_cost \
+    last_line_without_newline \
     nonblocking_standard_input host_sigpipe cache_repairs root_paths \
     unsupported_modes link_lookup macro_initialisers meta_imports \
     runtime_exports unit_names export_runs_nothing module_files \

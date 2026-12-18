@@ -354,7 +354,8 @@ let make_valid_utf_8 bytes =
 
 (* The number of bytes up to the end of the first line in the buffer of the
    channel, which it fills if need be; minus the number of bytes in it if it
-   is full, or at the end of the input, without the end of a line. *)
+   is full ([Sys.io_buffer_size] of them), or at the end of the input,
+   without the end of a line. *)
 external scan_line : In_channel.t -> int = "caml_ml_input_scan_line"
 
 (* A line with its terminator, or what is left at the end of the input. A
@@ -376,7 +377,9 @@ let input_line_raw ?wait channel =
     | n when n > 0 -> take n
     | n ->
       take (-n);
-      loop ()
+      (* At the end of the input, this is the last line: reading again would
+         wait for more on a terminal. *)
+      if -n = Sys.io_buffer_size then loop ()
     | exception Sys_blocked_io ->
       if blocked wait ~some:(Buffer.length buffer > 0) then loop ()
   in
