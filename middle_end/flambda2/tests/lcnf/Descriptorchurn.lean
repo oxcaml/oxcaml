@@ -26,16 +26,19 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! Several tasks open files and start children under a low limit on the
-number of descriptors, and drop every handle. The descriptors that are open
-at one time never reach the limit, so no task fails, although other tasks
-take the descriptors that a collection frees. A task starts a child in one
-round of twenty, so that the descriptors run out between two children. The
-program runs itself again under the limit. -/
+/-! Several tasks open files under a low limit on the number of descriptors,
+and drop every handle. One of the tasks also starts children. The descriptors
+that are open at one time never reach the limit, so no task fails, although
+other tasks take the descriptors that a collection frees. The task starts a
+child in one round of twenty, so that the descriptors run out between two
+children. Only one task starts children, because Lean needs several
+descriptors for a moment to start a child, and sixteen tasks that did so at
+the same time would reach the limit. The program runs itself again under the
+limit. -/
 
-/-- Writes a file through a handle, reads it back through two others, and
-passes a line through a child, `rounds` times. Returns the number of wrong
-results. -/
+/-- Writes a file through a handle and reads it back through two others,
+`rounds` times. The first task also passes a line through a child in one round
+of twenty. Returns the number of wrong results. -/
 def worker (id rounds : Nat) : IO Nat := do
   let mut wrong := 0
   for round in [0:rounds] do
@@ -47,7 +50,7 @@ def worker (id rounds : Nat) : IO Nat := do
     let again ← IO.FS.Handle.mk path .readWrite
     if (← again.getLine) != line then wrong := wrong + 1
     if (← IO.FS.readFile path) != line then wrong := wrong + 1
-    if round % 20 == 0 then
+    if id == 0 && round % 20 == 0 then
       let child ← IO.Process.spawn {
         cmd := "cat", stdin := .piped, stdout := .piped }
       let (stdin, child) ← child.takeStdin
