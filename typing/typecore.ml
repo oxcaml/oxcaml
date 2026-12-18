@@ -6584,7 +6584,7 @@ let type_approx_constraint_opt ~loc env constraint_ ty_expected =
   | Some ty -> type_approx_constraint ~loc env ty ty_expected
 
 let type_approx_fun_one_param
-    env loc label spato ty_expected ~first ~in_function
+    env loc label ~has_default spato ty_expected ~first ~in_function
   =
   let mode_annots, has_poly =
     match spato with
@@ -6613,10 +6613,16 @@ let type_approx_fun_one_param
     (fun mode_annots ->
       apply_mode_annots ~loc Parameter mode_annots arg_mode)
     mode_annots;
-  if has_poly then begin
-    match spato with
-    | None -> ()
-    | Some spat -> type_pattern_approx env spat ty_arg
+  begin match spato with
+  | Some spat when has_poly ->
+      if is_optional label then begin
+        let ( ~ty_internal:_, ~ty_external ) =
+          transl_poly_optional_param env ~has_default spat
+        in
+        unify_pat_types spat.ppat_loc env ty_external ty_arg
+      end else
+        type_pattern_approx env spat ty_arg
+  | Some _ | None -> ()
   end;
   ty_ret
 
@@ -6669,10 +6675,11 @@ and type_approx_function =
     *)
     match params with
     | { pparam_desc = Pparam_newtype _ } :: _ -> ()
-    | { pparam_desc = Pparam_val (label, _, pat) } :: params ->
+    | { pparam_desc = Pparam_val (label, default, pat) } :: params ->
         let label, pat = Typetexp.transl_label_from_pat label pat in
         let ty_res =
-          type_approx_fun_one_param env loc label (Some pat) ty_expected
+          type_approx_fun_one_param env loc label
+            ~has_default:(Option.is_some default) (Some pat) ty_expected
             ~first ~in_function
         in
         loop env params c body ty_res ~in_function ~first:false
@@ -6688,8 +6695,8 @@ and type_approx_function =
             type_approx env body ty_expected
         | Pfunction_cases ({pc_rhs = e} :: _, _, _) ->
             let ty_res =
-              type_approx_fun_one_param env loc Nolabel None ty_expected
-                ~in_function ~first
+              type_approx_fun_one_param env loc Nolabel ~has_default:false
+                None ty_expected ~in_function ~first
             in
             type_approx env e ty_res
         | Pfunction_cases ([], _, _) -> ()
