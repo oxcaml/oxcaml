@@ -36,7 +36,8 @@ What is not supported at all (the elaborator, C code written against
   and does not block, a read from standard input fails with the error for
   "try again", because the runtime flushes standard output first; Lean
   reads. Output that could not be written when a child was started stays
-  in the buffer and is written later; Lean drops it.
+  in the buffer and is written later; Lean drops it when the child
+  inherits standard output.
 - **Dropped tasks.** A task of `Task.spawn`, `Task.map` or `Task.bind`
   that nothing refers to still runs. Lean discards it if it is queued and
   asks it to cancel if it is running. A task of `IO.asTask` and the other
@@ -56,10 +57,10 @@ What is not supported at all (the elaborator, C code written against
   of waiting sees a dropped promise only when its own allocation causes a
   collection and a wait or a worker resolves it, which may be never; so
   does a callback that polls for another dropped promise found after it.
-  The callbacks run on the stack of the domain that waits: a wait made
-  inside `IO.Ref.modify`, when a callback of a dropped promise modifies
-  the same reference, waits for ever. A promise that is still reachable
-  from something that is kept is not dropped.
+  Its synchronous callbacks (`sync := true`) run on the stack of the
+  domain that waits: a wait made inside `IO.Ref.modify`, when such a
+  callback modifies the same reference, waits for ever. A promise that is
+  still reachable from something that is kept is not dropped.
 - **Array updates.** An `Array`, `ByteArray` or `FloatArray` is never
   updated in place. It is an immutable tree, and an update makes a new
   array that shares most of the tree with the old one. The results are the

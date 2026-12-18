@@ -1636,12 +1636,13 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
 
    The promises that have been dropped are only resolved, and so the callbacks
    on them only run, in a domain that waits for a task ([wait_for],
-   [worker_waits], [outside_waits]), in an idle worker ([work]), or here: never
-   in a function that Lean code may call while it holds a lock of the runtime
-   (a reference being modified, a handle that it has locked, a thunk being
-   forced), such as [state] or the sleeps of [Lean_io], where a callback
-   could wait for that lock forever. A collection made anywhere else only
-   finds them. *)
+   [worker_waits], [outside_waits]), in an idle worker ([work]), or here: not
+   in [state] or the sleeps of [Lean_io], which Lean code may call while it
+   holds a lock of the runtime (a reference being modified, a handle that it
+   has locked, a thunk being forced), where a callback could wait for that
+   lock forever. A wait for a task that Lean code makes while it holds such a
+   lock is not protected: a synchronous callback that needs the lock then
+   waits forever. A collection made anywhere else only finds them. *)
 
 let finalize () =
   let s = Atomic.get scheduler in
