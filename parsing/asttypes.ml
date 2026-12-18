@@ -50,7 +50,7 @@ type override_flag = Override | Fresh
 
 type closed_flag = Closed | Open
 
-type why_safe = Assumed | Proven
+type why_safe = Assumed_safe | Proven_safe
 
 type label = string
 

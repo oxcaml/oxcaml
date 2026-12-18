@@ -37,7 +37,7 @@ module Asttypes = struct
 
   type closed_flag (*IF_CURRENT = Asttypes.closed_flag *) = Closed | Open
 
-  type why_safe (*IF_CURRENT = Asttypes.why_safe *) = Assumed | Proven
+  type why_safe (*IF_CURRENT = Asttypes.why_safe *) = Assumed_safe | Proven_safe
 
   type label = string
 
