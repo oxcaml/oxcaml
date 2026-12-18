@@ -66,6 +66,12 @@ jobs:
             sysdeps: gdb
             lean_tests: true
 
+          - name: multidomain lean (aarch64-linux)
+            config: --enable-poll-insertion --enable-multidomain
+            os: warp-ubuntu-latest-arm64-8x
+            sysdeps: gdb
+            lean_tests: true
+
           - name: multidomain stack-checks (x86_64-linux)
             config: --enable-stack-checks --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
@@ -466,12 +472,21 @@ jobs:
 
       - name: Install the Lean toolchain
         if: matrix.lean_tests == true && steps.build.conclusion == 'success'
-        # elan 4.5.0, checked against the digest of its release.
+        # elan 4.5.0 for Linux, checked against the digest of its release.
         run: |
+          if [[ "$RUNNER_ARCH" == "X64" ]]; then
+            ELAN_ARCH="x86_64"
+            ELAN_SHA256="797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4"
+          elif [[ "$RUNNER_ARCH" == "ARM64" ]]; then
+            ELAN_ARCH="aarch64"
+            ELAN_SHA256="bcbd317af7c5b6a14c55cbaa601045f4bd2513ec36ae38cc0764bd894e270695"
+          else
+            echo "Unsupported architecture: $RUNNER_ARCH"
+            exit 1
+          fi
           curl -sSfL -o "$RUNNER_TEMP/elan.tar.gz" \
-            https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz
-          echo "797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4  $RUNNER_TEMP/elan.tar.gz" \
-            | sha256sum -c -
+            "https://github.com/leanprover/elan/releases/download/v4.5.0/elan-${ELAN_ARCH}-unknown-linux-gnu.tar.gz"
+          echo "$ELAN_SHA256  $RUNNER_TEMP/elan.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/elan.tar.gz" -C "$RUNNER_TEMP"
           "$RUNNER_TEMP/elan-init" -y --default-toolchain \
             "$(cat lean/tools/lean-toolchain)"
