@@ -609,7 +609,7 @@ let get_tailcall_attribute e =
         Location.prerr_warning loc (Warnings.Attribute_payload (txt, msg));
         Default_tailcall
 
-let add_function_attributes lam loc attr =
+let add_function_attributes_to_body lam loc attr =
   let lam =
     add_inline_attribute lam loc attr
   in
@@ -661,6 +661,13 @@ let add_function_attributes lam loc attr =
     | _ -> lam
   in
   lam
+
+let rec add_function_attributes lam loc attr =
+  match lam with
+  | Lsafe (why, body) ->
+      let body' = add_function_attributes body loc attr in
+      if body == body' then lam else Lsafe (why, body')
+  | _ -> add_function_attributes_to_body lam loc attr
 
 let transl_param_attributes pat =
   let attrs = pat.pat_attributes in

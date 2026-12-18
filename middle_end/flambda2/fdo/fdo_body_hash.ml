@@ -168,7 +168,7 @@ let bool_constant (lam : L.lambda) =
   | Lprim _ | Lswitch _ | Lstringswitch _ | Lstaticraise _ | Lstaticcatch _
   | Ltrywith _ | Lifthenelse _ | Lsequence _ | Lwhile _ | Lfor _ | Lassign _
   | Lsend _ | Levent _ | Lifused _ | Lregion _ | Lexclave _ | Lkindtemplate _
-  | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ ->
+  | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ | Lsafe _ ->
     None
 
 let bool_node b = H.node ~tag:(if b then Tag.true_ else Tag.false_) []
@@ -238,7 +238,8 @@ let rec lambda handlers (lam : L.lambda) =
     lambda handlers e
   | Lexclave e -> lambda handlers e
   (* Removed by [Slambda.eval] before the translation to Flambda. *)
-  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ ->
+  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _
+  | Lsafe _ ->
     L.fatal_error_invalid_constructor lam
 
 and arguments handlers args =
@@ -326,7 +327,7 @@ and condition handlers (cond : L.lambda) =
     | Lmutlet _ | Lletrec _ | Lswitch _ | Lstringswitch _ | Lstaticraise _
     | Lstaticcatch _ | Ltrywith _ | Lsequence _ | Lwhile _ | Lfor _ | Lassign _
     | Lsend _ | Levent _ | Lifused _ | Lregion _ | Lexclave _ | Lkindtemplate _
-    | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ ->
+    | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ | Lsafe _ ->
       test handlers cond)
 
 and condition_primitive handlers (prim : L.primitive) args ~cond =

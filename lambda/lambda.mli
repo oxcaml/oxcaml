@@ -1014,6 +1014,14 @@ type pop_region =
   | Popped_region
   | Same_region
 
+type proof_obligation =
+  | Semantic_type of Types.type_expr
+
+(** Why is an [Lsafe] body considered safe? By proof or by assumption? *)
+type why_safe =
+  | Assumed_safe
+  | Proven_safe of Env.summary * proof_obligation
+
 (** The lambda type is shared across multiple phases of compilation, where some
   constructors are invalid at different stages.
 
@@ -1087,6 +1095,9 @@ type lambda =
   | Ltemplate of lfunction
   (* [Linstantiate] should only exist in the tlambda stage. *)
   | Linstantiate of lambda_apply
+  (* [Lsafe] should only exist in the tlambda stage. *)
+  (** An unsafe operation claimed to be safe, by proof or by assumption. *)
+  | Lsafe of why_safe * lambda
 
 and rec_binding = {
   id : Ident.t;
