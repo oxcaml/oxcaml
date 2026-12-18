@@ -502,8 +502,11 @@ type context =
         (** Whether the code running in the domain can be suspended when it
             waits. *)
     mutable in_pool : bool; [@atomic]  (** Whether the domain is a worker. *)
-    mutable dedicated : bool [@atomic]
+    mutable dedicated : bool; [@atomic]
         (** Whether the domain was created for dedicated tasks. *)
+    mutable asleep : bool [@atomic]
+        (** Whether the domain, which is not a worker, is counted as asleep in
+            [wait_for] ([sleeps]). *)
   }
 
 let no_streams = { input = None; output = None; error = None }
@@ -514,7 +517,8 @@ let context_key =
         streams = no_streams;
         in_fiber = false;
         in_pool = false;
-        dedicated = false
+        dedicated = false;
+        asleep = false
       })
 
 (** Must not be kept across anything that may wait, since the task may continue
@@ -1587,12 +1591,17 @@ let rec outside_waits ~wait finished =
 
 (** The domain sleeps until [finished ()]. A task with a dedicated domain does
     not count as running while it sleeps, so the pool may be quiet then, as it
-    may be while the workers sleep. *)
+    may be while the workers sleep. A domain outside the pool may already be
+    asleep here, when the waiting code is a callback on a dropped promise that
+    the domain resolved during a wait. The domain is counted as asleep once, for
+    the outermost wait. *)
 let sleeps finished =
   asleep_until finished @@ fun () ->
   let context = context () in
   if Atomic.Loc.get [%atomic.loc context.in_pool]
   then worker_waits ~wait:first_wait finished
+  else if Atomic.Loc.exchange [%atomic.loc context.asleep] true
+  then outside_waits ~wait:first_wait finished
   else
     let dedicated = Atomic.Loc.get [%atomic.loc context.dedicated] in
     let main = Domain.is_main_domain () in
@@ -1603,7 +1612,8 @@ let sleeps finished =
     outside_waits ~wait:first_wait finished;
     if main then Atomic.set main_asleep false;
     if dedicated then count_dedicated 1;
-    Atomic.decr outside_waiting
+    Atomic.decr outside_waiting;
+    Atomic.Loc.set [%atomic.loc context.asleep] false
 
 (** Waits until one of [cells] has finished. Without a pool, only the dropping
     of a promise can make one finish. A task in a fiber is suspended, unless the
