@@ -1535,8 +1535,11 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
       then None
       else Some (child_environment ~from_parent:inherit_env env)
     in
-    Out_channel.flush Out_channel.stdout;
-    Out_channel.flush Out_channel.stderr;
+    (* So that what was written before comes before what the child writes.
+       Lean does not fail when this does not work, and nor does this. *)
+    List.iter
+      (fun channel -> try Out_channel.flush channel with Sys_error _ -> ())
+      [Out_channel.stdout; Out_channel.stderr];
     let fd i mode =
       match mode, child_end i with
       | 0, Some fd -> fd

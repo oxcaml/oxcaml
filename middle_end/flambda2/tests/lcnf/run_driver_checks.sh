@@ -1001,6 +1001,35 @@ END
   done
 }
 
+# Starting a child flushes standard output first, so that the output of the
+# child comes after it. As in Lean, a flush that fails does not stop the
+# child: with standard output on /dev/full, the Sys_error of the flush ended
+# the program with status 2.
+check_spawn_after_failed_flush() {
+  local log ending
+  cat > Fullstdout.lean <<END
+def main : IO Unit := do
+  IO.print "queued"
+  try
+    let child ← IO.Process.spawn { cmd := "true" }
+    IO.eprintln s!"child: {← child.wait}"
+  catch e => IO.eprintln s!"error: {e}"
+END
+  compile -c Fullstdout.lean || return 1
+  compile $libs Fullstdout.cmx -o full_stdout.exe || return 1
+  test -w /dev/full || return 0
+  new_log full_stdout.out
+  run_limited "$timeout" "$log.ending" \
+    sh -c 'exec ./full_stdout.exe > /dev/full' > "$log" 2>&1 || return 1
+  ending=$(cat "$log.ending") || return 1
+  if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != "child: 0" ]; then
+    echo "  $check: full_stdout.exe with standard output on /dev/full" \
+      "$(describe_ending "$timeout" "$ending"), standard error" \
+      "\"$(escaped < "$log")\"; expected exit 0 and child: 0; see $PWD/$log"
+    return 1
+  fi
+}
+
 # Reading a standard input that does not block, with nothing to read yet,
 # fails with EAGAIN as in Lean; the read used to raise Sys_blocked_io out of
 # the program. A read that has some bytes when the next would block returns
@@ -1461,7 +1490,7 @@ for check in stale_interface several_inputs archive_order \
     handwritten_interface library_make library_compile_link library_errors \
     library_parallel lean_deps closed_standard_streams malformed_lcnf \
     too_many_parameters stubbed_extern descriptors_of_dropped_children \
-    descriptors_across_domains \
+    descriptors_across_domains spawn_after_failed_flush \
     nonblocking_standard_input host_sigpipe cache_repairs root_paths \
     unsupported_modes link_lookup macro_initialisers meta_imports \
     runtime_exports unit_names export_runs_nothing module_files \
