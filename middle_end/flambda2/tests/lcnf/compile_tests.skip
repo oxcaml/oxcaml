@@ -55,9 +55,14 @@ large_closure_bug imports all of Lean
 module imports all of Lean
 link_lake imports Lake
 
+# This program has constructors with scalar fields and 255 object fields. An
+# OxCaml block can have at most 254 values before its scalars, so the
+# compiler rejects such a constructor. The program also imports the whole of
+# Lean and needs compacted regions.
+ctor_many_fields has constructors with scalar fields and 255 object fields
+
 # The runtime can neither write nor read objects in the format of Lean's
 # .olean files.
-ctor_many_fields needs compacted regions, which the runtime does not have
 compact_closure needs compacted regions, which the runtime does not have
 compact_closure_cross needs compacted regions, which the runtime does not have
 olean_truncated needs compacted regions, which the runtime does not have

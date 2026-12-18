@@ -225,6 +225,8 @@ val report_errors : file:string -> (unit -> 'a) -> 'a
     properties, on which the translator relies:
     - the declarations, types and constructors have distinct names;
     - the types and constructors named by the code are in the file;
+    - a constructor with scalar fields has no more object fields than an OxCaml
+      block can have values before its scalars;
     - each variable is bound once in a declaration;
     - the scalar fields set after an allocation match the layout of the
       constructor;

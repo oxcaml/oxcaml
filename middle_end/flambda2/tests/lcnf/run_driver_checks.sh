@@ -1415,6 +1415,10 @@ check_malformed_lcnf() {
   malformed_lcnf_case "sset of T.b with base 0; expected 1" \
     '(code (let 1 "v" "obj" (mk "T.b" 0) (sset 1 0 0 0 "UInt8" (ret 1))))' \
     || return 1
+  malformed_lcnf_case "Constructor W.mk of type W has scalar fields and 255 \
+object fields; at most 254 object fields are supported" "$ret" \
+    '(inductive "W" (ctor "W.mk" 0 255 0 1 (scalars (0 "UInt8"))))' \
+    || return 1
   malformed_lcnf_case "Call to test expects 1 argument, got 2" \
     '(code (let 1 "v" "tobj" (fap "test" 0 0) (ret 1)))' || return 1
   malformed_lcnf_case "Partial application of test to 1 argument" \

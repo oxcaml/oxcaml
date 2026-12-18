@@ -519,6 +519,11 @@ let ctor ~position sexp =
   | Atom _ | String _ | List _ ->
     expected sexp "(ctor \"name\" index size usize ssize (scalars ...))"
 
+(** The greatest number of values that an OxCaml block can have before its
+    scalars. The header of such a block stores that number plus one in eight
+    bits. *)
+let max_values_before_scalars = 254
+
 let inductive sexp name ctors =
   let type_name = string ~what:"type name" name in
   let ctors = List.mapi (fun position -> ctor ~position) ctors in
@@ -528,6 +533,19 @@ let inductive sexp name ctors =
     fail_at sexp
       "Type %s has %d constructors with fields; at most %d are supported"
       (display_name type_name) blocks (Config.max_tag + 1);
+  List.iter
+    (fun (ctor : ctor) ->
+      if
+        (ctor.usize > 0 || ctor.ssize > 0)
+        && ctor.size > max_values_before_scalars
+      then
+        fail_at sexp
+          "Constructor %s of type %s has scalar fields and %d object fields; \
+           at most %d object fields are supported in a constructor with scalar \
+           fields"
+          (display_name ctor.ctor_name)
+          (display_name type_name) ctor.size max_values_before_scalars)
+    ctors;
   { type_name; ctors }
 
 (* Declarations *)
