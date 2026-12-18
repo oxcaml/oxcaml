@@ -11,11 +11,15 @@ What is not supported at all (the elaborator, C code written against
 
 ## No reference counts
 
-- **Handles.** A file handle is closed when it is collected, not at its
-  last use. Writes are flushed at once. Where an unclosed handle would
-  block the program, the runtime collects and tries again: when a file lock
-  is held by another handle of the program, and when the system has no file
-  descriptor left.
+- **Handles.** A handle that the program drops is closed, which releases
+  its file lock and lets a child see the end of its input, at the next
+  collection that finds it unreachable; in Lean, at the drop. Writes are
+  flushed at once. The runtime forces such a collection when it runs out of
+  file descriptors, when `lock` or `tryLock` finds a lock held while
+  another handle of the program holds a lock, and now and then while it
+  waits for, reads from or polls a child while a pipe to a child's input or
+  a file lock is open. Until then, another process that waits for such a
+  lock or for the end of such an input waits too.
 - **Dropped tasks.** A task that nothing refers to still runs. Lean
   discards it if it is queued and asks it to cancel if it is running.
 - **Dropped promises.** A promise that is dropped unresolved resolves to
@@ -25,9 +29,6 @@ What is not supported at all (the elaborator, C code written against
   up to a second, and the end of the program collects until it finds no
   more. So a task that waits for a dropped promise goes on within about
   that time, or when the program ends.
-- **A child's standard input.** A dropped pipe to a child is closed when
-  some domain next waits for a child or reads from one, so the child sees
-  end of input then, not at the drop.
 - **Array updates.** An `Array`, `ByteArray` or `FloatArray` is never
   updated in place. It is an immutable tree, and an update makes a new
   array that shares most of the tree with the old one. The results are the
