@@ -1895,6 +1895,28 @@ check_unsupported_modes() {
     $ocamlopt $flags -stop-after typing -c Unsupported.lcnf
 }
 
+# The options that change how the OxCaml files of a command are read do not
+# apply to the interface that is generated for a Lean module, nor to the
+# entry point that is generated for its [main]. Warnings about these files
+# are not reported.
+check_options_of_generated_files() {
+  echo 'def main : IO Unit := IO.println "generated"' > Genmain.lean
+  compile -w +a -warn-error +a Genmain.lean -o genmain.exe || return 1
+  runs genmain.exe 0 'generated\n' || return 1
+  compile -nopervasives -c Genmain.lean || return 1
+  echo 'def genGreet (s : String) : String := s!"hi {s}"' > Genlib.lean
+  echo 'type string = int' > genshadow.ml
+  cat > genclient.ml <<END
+let () =
+  Lean_types.Program.start ();
+  print_endline (Genlib.gen_greet "ml")
+END
+  compile -c genshadow.ml || return 1
+  compile -open Genshadow -pp 'sed s/val/value/' Genlib.lean genclient.ml \
+    -o genclient.exe || return 1
+  runs genclient.exe 0 'hi ml\n'
+}
+
 # When linking, a unit compiled from Lean is looked up in the load path, as
 # the linker does. The libraries that Lean code needs are placed before the
 # OxCaml code that precedes the first such unit, so that this code can use
@@ -2758,6 +2780,7 @@ for check in stale_interface several_inputs archive_order \
     lean_deps_spaces wide_constructors module_names names_of_lean_modules \
     lost_ctoridx_position type_variables distinct_names \
     library_units_kept \
+    options_of_generated_files \
     needed_units \
     ordinary_link \
     queued_reader_at_the_end; do

@@ -75,6 +75,10 @@ val compile :
     produced. The unit then records the versions of the units that it was
     compiled against, and {!link_inputs} rejects a link with another version.
 
+    The generated interface is compiled without the options that change how
+    OxCaml source is read ([-open], [-nopervasives], [-pp], [-ppx]) and with
+    warnings disabled.
+
     Errors that can be detected before anything is run are reported before
     anything is written. These are options and modes that do not apply to Lean
     files, a hand-written interface, an output that is not named after the unit
