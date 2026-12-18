@@ -1903,6 +1903,30 @@ END
   fi
 }
 
+# The units of Lean's libraries are not compiled as members of the pack of
+# -for-pack, so the option can be given to a command that has to compile
+# them. The pack is then linked with these units.
+check_for_pack() {
+  rm -rf forpack || return 1
+  mkdir forpack || return 1
+  cat > forpack/Inpack.lean <<END
+prelude
+import Init.Data.Repr
+def packed (n : Nat) : String := (repr n).pretty
+END
+  cat > forpack/client.ml <<END
+let () =
+  Lean_types.Program.start ();
+  print_endline (Pack.Inpack.packed (Lean_types.Nat.of_int 42))
+END
+  compile_in forpack -O3 -lean $lean -for-pack Pack -c Inpack.lean \
+    || return 1
+  compile_in forpack -O3 -I _lean -pack Inpack.cmx -o Pack.cmx || return 1
+  compile_in forpack -O3 -I _lean unix.cmxa lean_runtime.cmxa \
+    _lean/lean_lib.cmxa Pack.cmx client.ml -o packed.exe || return 1
+  (cd forpack && runs packed.exe 0 '42\n')
+}
+
 # The module of a file is given by its path below -lean-root, whether the
 # file and the root are given as relative or absolute paths. A file that is
 # not below the root is rejected.
@@ -2827,6 +2851,7 @@ for check in stale_interface several_inputs archive_order \
     lost_ctoridx_position type_variables distinct_names \
     main_not_last \
     library_units_kept \
+    for_pack \
     options_of_generated_files \
     needed_units \
     ordinary_link \

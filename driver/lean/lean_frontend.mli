@@ -79,6 +79,8 @@ val compile :
     OxCaml source is read ([-open], [-nopervasives], [-pp], [-ppx]) and with
     warnings disabled.
 
+    The units of Lean's libraries are compiled without [-for-pack].
+
     Errors that can be detected before anything is run are reported before
     anything is written. These are options and modes that do not apply to Lean
     files, a hand-written interface, an output that is not named after the unit

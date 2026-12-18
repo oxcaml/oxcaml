@@ -684,7 +684,10 @@ let make_interface_olean ~dir ~export =
    and that have not been compiled yet, and adds them to the record of
    library units in [dir]. The archive of all the recorded units is rebuilt
    if the record changed, if a unit was compiled or if the archive is
-   missing. *)
+   missing.
+
+   The units are not members of the pack of -for-pack, which is given for
+   the user's own units. *)
 let compile_library_units compilers ~dir units =
   let search = [ dir ] in
   let compiled = ref false in
@@ -697,7 +700,9 @@ let compile_library_units compilers ~dir units =
            [ ".cmi"; compilers.obj_ext; Config.ext_obj ])
     then (
       Misc.protect_refs
-        [ R (Oxcaml_flags.lean_library_unit, true) ]
+        [
+          R (Oxcaml_flags.lean_library_unit, true); R (Clflags.for_package, None);
+        ]
         (fun () ->
           compile_unit compilers ~search ~source_prefix:output_prefix
             ~output_prefix unit);
