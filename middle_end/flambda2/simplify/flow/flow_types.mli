@@ -106,7 +106,7 @@ module Continuation_info : sig
               [Apply_cont] or a returning [Apply]). [None] when the handler ends
               with a [Switch], [Invalid], or a never-returning [Apply]. *)
       fdo_orphans : Fdo_annotation.t
-          (** Dropped counters to be re-attached in [Fdo_orpans]. *)
+          (** Dropped counters to be re-attached in [Fdo_orphans]. *)
     }
 
   val print : Format.formatter -> t -> unit
