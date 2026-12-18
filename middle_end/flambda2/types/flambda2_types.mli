@@ -119,6 +119,30 @@ module Typing_env_extension : sig
   end
 end
 
+module Serializable_env : sig
+  type t
+
+  val create_from_closure_conversion_approx :
+    machine_width:Target_system.Machine_width.t ->
+    'a Value_approximation.t Symbol.Map.t ->
+    t
+
+  val predefined_exceptions : Symbol.Set.t -> t
+
+  val free_function_slots_and_value_slots : t -> Name_occurrences.t
+
+  val print : Format.formatter -> t -> unit
+
+  val ids_for_export : t -> Ids_for_export.t
+
+  val apply_renaming : t -> Renaming.t -> t
+
+  val merge : t -> t -> t
+
+  val extract_symbol_approx :
+    t -> Symbol.t -> (Code_id.t -> 'code) -> 'code Value_approximation.t
+end
+
 module Typing_acc : sig
   type t
 
@@ -151,45 +175,22 @@ module Typing_env : sig
       t * (Simple.t -> Simple.t)
 
     val find : t -> Name.t -> flambda_type
-  end
 
-  module Serializable : sig
-    type t
-
-    val create : Pre_serializable.t -> reachable_names:Name_occurrences.t -> t
-
-    val create_from_closure_conversion_approx :
-      machine_width:Target_system.Machine_width.t ->
-      'a Value_approximation.t Symbol.Map.t ->
-      t
-
-    val predefined_exceptions : Symbol.Set.t -> t
-
-    val free_function_slots_and_value_slots : t -> Name_occurrences.t
-
-    val print : Format.formatter -> t -> unit
-
-    val ids_for_export : t -> Ids_for_export.t
-
-    val apply_renaming : t -> Renaming.t -> t
-
-    val merge : t -> t -> t
-
-    val extract_symbol_approx :
-      t -> Symbol.t -> (Code_id.t -> 'code) -> 'code Value_approximation.t
+    val serialize :
+      t -> reachable_names:Name_occurrences.t -> Serializable_env.t
   end
 
   val print : Format.formatter -> t -> unit
 
   val create :
     machine_width:Target_system.Machine_width.t ->
-    resolver:(Compilation_unit.t -> Serializable.t option) ->
+    resolver:(Compilation_unit.t -> Serializable_env.t option) ->
     t
 
   (** Convert closure conversion approximations to a typing environment. * *)
   val create_from_closure_conversion_approx :
     machine_width:Target_system.Machine_width.t ->
-    resolver:(Compilation_unit.t -> Serializable.t option) ->
+    resolver:(Compilation_unit.t -> Serializable_env.t option) ->
     'a Value_approximation.t Symbol.Map.t ->
     t
 
@@ -197,7 +198,7 @@ module Typing_env : sig
 
   val closure_env : t -> t
 
-  val resolver : t -> Compilation_unit.t -> Serializable.t option
+  val resolver : t -> Compilation_unit.t -> Serializable_env.t option
 
   val code_age_relation_resolver :
     t -> Compilation_unit.t -> Code_age_relation.t option

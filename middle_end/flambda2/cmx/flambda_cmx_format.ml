@@ -18,7 +18,7 @@
 
 type t0 =
   { original_compilation_unit : Compilation_unit.t;
-    final_typing_env : Flambda2_types.Typing_env.Serializable.t;
+    final_typing_env : Flambda2_types.Serializable_env.t;
     all_code : Exported_code.raw;
     exported_offsets : Exported_offsets.t;
     used_value_slots : Value_slot.Set.t;
@@ -38,7 +38,7 @@ let to_raw ~sections t = File_sections.Builder.add sections t
 let create_raw ~final_typing_env ~all_code ~exported_offsets ~used_value_slots
     ~sections =
   let typing_env_exported_ids =
-    Flambda2_types.Typing_env.Serializable.ids_for_export final_typing_env
+    Flambda2_types.Serializable_env.ids_for_export final_typing_env
   in
   let all_code_exported_ids = Exported_code.ids_for_export all_code in
   let table_data =
@@ -66,7 +66,7 @@ let import_typing_env_and_code0 ~sections t =
   in
   let typing_env =
     Profile.record_call ~accumulate:true "typing_env_apply_renaming" (fun () ->
-        Flambda2_types.Typing_env.Serializable.apply_renaming t.final_typing_env
+        Flambda2_types.Serializable_env.apply_renaming t.final_typing_env
           renaming)
   in
   let all_code =
@@ -89,8 +89,7 @@ let import_typing_env_and_code (t, sections) =
         let typing_env0, code0 = import_typing_env_and_code0 ~sections t0 in
         let typing_env =
           Profile.record_call ~accumulate:true "typing_env_merge" (fun () ->
-              Flambda2_types.Typing_env.Serializable.merge typing_env
-                typing_env0)
+              Flambda2_types.Serializable_env.merge typing_env typing_env0)
         in
         let code =
           Profile.record_call ~accumulate:true "exported_code_merge" (fun () ->
@@ -171,7 +170,7 @@ let print0 ~sections ~print_typing_env ~print_code ~print_offsets ppf t =
   if print_typing_env
   then
     Format.fprintf ppf "@[<hov>Typing env:@ %a@]@;"
-      Flambda2_types.Typing_env.Serializable.print typing_env;
+      Flambda2_types.Serializable_env.print typing_env;
   if print_code
   then Format.fprintf ppf "@[<hov>Code:@ %a@]@;" Exported_code.print_view code;
   if print_offsets
