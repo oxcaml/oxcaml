@@ -26,17 +26,20 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! A program that polls for a task which depends on a dropped promise,
-sleeping between polls, instead of waiting for it, sees it finish. -/
+/-! The same, where the program allocates enough for collections to happen on
+their own, with no sleeps, locks or blocking calls. -/
 
-@[noinline] def lost : BaseIO (Task (Option Nat)) := do
-  let p ← IO.Promise.new (α := Nat)
-  return p.result?
+@[noinline] def schedule (watch : Task (Option Unit)) : BaseIO Unit := do
+  let p ← IO.Promise.new (α := Unit)
+  BaseIO.chainTask p.result? (sync := true) fun _ =>
+    discard (IO.hasFinished watch)
 
 def main (args : List String) : IO Unit := do
-  let t ← lost
-  if args == ["wait"] then
-    IO.println (← IO.wait t)
-  else
-    while !(← IO.hasFinished t) do IO.sleep 10
-    IO.println (← IO.wait t)
+  let watch ← IO.Promise.new (α := Unit)
+  schedule watch.result?
+  for _ in [:(args.headD "4096").toNat!] do
+    let p ← IO.Promise.new (α := Unit)
+    p.resolve ()
+  let fresh ← IO.Promise.new (α := Unit)
+  IO.println (← fresh.isResolved)
+  watch.resolve ()

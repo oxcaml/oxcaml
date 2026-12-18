@@ -1246,13 +1246,6 @@ let sleep_or_collect ~wait woken =
     next_wait wait)
   else wait
 
-(** A program that looks at a task that has not finished, or that sleeps,
-    may be polling for a promise to be dropped instead of waiting for it: it
-    collects as one that waits does, while some promise has not been
-    resolved. *)
-let polled () =
-  if Atomic.get unresolved > 0 && collect_for_promises () then drain_dropped ()
-
 (** A worker sleeps, inside a task, until [finished ()]. What it runs meanwhile
     leaves its stack on finishing or on waiting, whichever comes first. *)
 let rec worker_waits ~wait (finished : unit -> bool) =
@@ -1515,19 +1508,13 @@ let check_canceled () =
     Atomic.Loc.get [%atomic.loc cell.canceled]
     || (Atomic.get scheduler).shutting_down
 
-(** [IO.TaskState]: waiting, running or finished. The program may be polling
-    for a promise to be dropped ([polled]), but not that of [cell], which it
-    still has here as far as Lean is concerned: the state is read first. *)
+(** [IO.TaskState]: waiting, running or finished. *)
 let state (cell : 'a t) =
   if has_dropped () then drain_dropped ();
-  let state =
-    match Atomic.Loc.get [%atomic.loc cell.state] with
-    | Pending { stage = Waiting _; _ } -> 0
-    | Pending { stage = Running | Promised; _ } -> 1
-    | Done _ | Failed _ -> 2
-  in
-  if state < 2 then polled ();
-  state
+  match Atomic.Loc.get [%atomic.loc cell.state] with
+  | Pending { stage = Waiting _; _ } -> 0
+  | Pending { stage = Running | Promised; _ } -> 1
+  | Done _ | Failed _ -> 2
 
 (* Promises. Lean resolves a promise that is dropped to [none] when its
    reference count reaches zero. Here that happens after a collection has found

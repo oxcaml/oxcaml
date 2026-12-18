@@ -84,14 +84,6 @@ val check_canceled : unit -> bool @@ portable
 (** [IO.TaskState]: 0 if the task waits, 1 if it runs, 2 if it has finished. *)
 val state : 'a t -> int @@ portable
 
-(** To be called where a program may poll for a promise to be dropped instead
-    of waiting for it ([IO.sleep]): while some promise has not been resolved,
-    collects as a domain that waits does, after a hundredth of a second, then
-    twice as long each time, up to a second, until a collection finds a
-    dropped promise. [state] does the same for a task that has not finished,
-    once it has read its state. *)
-val polled : unit -> unit @@ portable
-
 (** A full collection, which finds the promises that have been dropped, and
     wakes the domains that sleep in this module, so that they run the
     finalisers that it found for them to run. A domain that is blocked
