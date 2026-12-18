@@ -2212,8 +2212,51 @@ val cons : 'a -> 'a list/2 -> 'a list/2 = <fun>
 
 let f x = proven_safe_ x
 [%%expect{|
-Line 1, characters 10-24:
-1 | let f x = proven_safe_ x
-              ^^^^^^^^^^^^^^
-Error: Proofs are not yet supported. Consider assume_safe_, which has no effect
+val f : 'a -> 'a = <fun>
+|}]
+
+let apply f x = proven_safe_ f x
+[%%expect{|
+val apply : ('a -> 'b) -> 'a -> 'b = <fun>
+|}]
+
+let lambda f = proven_safe_ fun x -> f x
+[%%expect{|
+val lambda : ('a -> 'b) -> 'a -> 'b = <fun>
+|}]
+
+let nested x = proven_safe_ proven_safe_ proven_safe_ x
+[%%expect{|
+val nested : 'a -> 'a = <fun>
+|}]
+
+let quoted = <[ proven_safe_ 42 ]>
+[%%expect{|
+val quoted : <[int]> expr = <[proven_safe_ 42]>
+|}]
+
+let labeled x = let f ~x = x in f ~x:(proven_safe_ x)
+[%%expect{|
+val labeled : 'a -> 'a = <fun>
+|}]
+
+let ctor_field x = Some (proven_safe_ x)
+[%%expect{|
+val ctor_field : 'a -> 'a option = <fun>
+|}]
+
+type ('a, 'b) pair = Pair of 'a * 'b
+let ctor_fields x y = Pair (proven_safe_ (x, y))
+[%%expect{|
+type ('a, 'b) pair = Pair of 'a * 'b
+Line 2, characters 22-48:
+2 | let ctor_fields x y = Pair (proven_safe_ (x, y))
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The constructor "Pair" expects 2 argument(s),
+       but is applied here to 1 argument(s)
+|}]
+
+let cons head tail = head :: proven_safe_ tail
+[%%expect{|
+val cons : 'a -> 'a list/2 -> 'a list/2 = <fun>
 |}]

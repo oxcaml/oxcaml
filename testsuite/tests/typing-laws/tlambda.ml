@@ -11,6 +11,14 @@ assume_safe_ 42
 |}]
 ;;
 
+(* Proofs are enabled: *)
+proven_safe_ 42
+[%%expect{|
+(proven_safe_ 42)
+- : int = 42
+|}]
+;;
+
 (* Recursive calls are fine: *)
 let rec count_down (i : int) : unit =
   assume_safe_ if i = 0 then () else count_down (i - 1)
