@@ -187,6 +187,12 @@ let has_avx512ifma = "@has_avx512ifma@" = "yes"
 
 let has_gfni = "@has_gfni@" = "yes"
 
+let has_cssc = "@has_cssc@" = "yes"
+
+let has_lrcpc2 = "@has_lrcpc2@" = "yes"
+
+let has_lse = "@has_lse@" = "yes"
+
 let as_compress_debug_sections_flag = {@QS@|@as_compress_debug_sections_flag@|@QS@}
 let cc_compress_debug_sections_flag = {@QS@|@cc_compress_debug_sections_flag@|@QS@}
 let objcopy_compress_debug_sections_flag = {@QS@|@objcopy_compress_debug_sections_flag@|@QS@}
