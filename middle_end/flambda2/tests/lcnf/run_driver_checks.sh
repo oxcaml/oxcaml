@@ -929,6 +929,22 @@ Quoted.lean: module"
     sh -c "cd deps && $ocamlopt -lean $lean -lean-deps None.lean Bad.lean"
 }
 
+# -lean-deps writes a space in the name of a file as ocamldep does, preceded
+# by a backslash.
+check_lean_deps_spaces() {
+  local output
+  rm -rf 'deps space' || return 1
+  mkdir 'deps space' || return 1
+  printf 'def x : Nat := 1\n' > 'deps space/My File.lean'
+  output=$($ocamlopt -lean $lean -lean-deps 'deps space/My File.lean' \
+    2> deps_space.log) \
+    || { echo "  -lean-deps fails; see $PWD/deps_space.log"; return 1; }
+  if [ "$output" != 'deps\ space/My\ File.lean: Init' ]; then
+    echo "  -lean-deps prints \"$output\" for deps space/My File.lean"
+    return 1
+  fi
+}
+
 # A standard stream that is closed when a program starts is connected to the
 # null device, as in Lean. Otherwise a pipe to a child created later would
 # reuse its descriptor, and the child would receive that pipe as the stream.
@@ -2395,6 +2411,7 @@ for check in stale_interface several_inputs archive_order \
     unit_versions failed_elaboration lost_ctoridx_type \
     handles_sent_through_promises quick_start lookalike_units \
     search_path_limits \
+    lean_deps_spaces \
     queued_reader_at_the_end; do
   if "check_$check"; then
     if [ -n "$skipped" ]; then

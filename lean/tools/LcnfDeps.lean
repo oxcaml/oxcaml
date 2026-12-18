@@ -31,6 +31,8 @@ header parser. The output has one line per file, in the format of
 [ocamldep -modules]: the file, a colon, then the imported modules in header
 order, each listed once. For a file under Lean's module system, the modules
 are preceded by -lean-module, the option with which such a file is compiled.
+A space in the name of a file is preceded by a backslash, as in the output of
+[ocamldep].
 The imported modules need not have been compiled. A file whose header does
 not parse is an error, in which case nothing is printed.
 
@@ -69,6 +71,7 @@ def main (files : List String) : IO UInt32 := do
     let words :=
       (if Elab.HeaderSyntax.isModule header then ["-lean-module"] else [])
         ++ modules.toList.map toString
-    lines := lines.push (String.join (s!"{file}:" :: words.map (s!" {·}")))
+    let target := file.replace " " "\\ "
+    lines := lines.push (String.join (s!"{target}:" :: words.map (s!" {·}")))
   for line in lines do IO.println line
   return 0
