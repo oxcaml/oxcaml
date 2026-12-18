@@ -1777,7 +1777,8 @@ val lean_uint32_mix_hash : int# -> int# -> int#
 (** The hash of the bytes of a string: [String.hash]. *)
 val lean_string_hash : string -> int64_u
 
-(** The number of characters of a string: [String.length]. *)
+(** The number of characters of a string: [String.length]. The characters are
+    counted at each call, whereas Lean keeps their number in the string. *)
 val lean_string_length : string -> nat
 
 (** The number of bytes of a string: [String.utf8ByteSize]. *)

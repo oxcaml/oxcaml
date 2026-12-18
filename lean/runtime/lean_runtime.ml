@@ -1113,10 +1113,37 @@ let extract s b e =
     let e = if e < size && not (is_first_byte (byte_at s e)) then size else e in
     String.sub s b (e - b)
 
+(** Eight bytes of a string as a word, in the byte order of the machine. The
+    position is not checked. *)
+external unsafe_get_int64 : string -> int -> int64 = "%caml_string_get64u"
+
+(** The number of the eight bytes of [word] that continue a character, that is,
+    whose two highest bits are 1 and 0. *)
+let[@inline] continuation_bytes word =
+  let ones = 0x0101_0101_0101_0101L in
+  let marks =
+    Int64.logand
+      (Int64.shift_right_logical word 7)
+      (Int64.lognot (Int64.shift_right_logical word 6))
+  in
+  (* The byte of [marks] for each byte of [word] is now 0 or 1 in its lowest
+     bit. The multiplication adds these eight bits in the highest byte. *)
+  Int64.to_int
+    (Int64.shift_right_logical (Int64.mul (Int64.logand marks ones) ones) 56)
+
+(* Lean keeps the number of characters in the string. Here it is counted at
+   each call, eight bytes at a time: it is the number of bytes that do not
+   continue a character. *)
 let lean_string_length s =
-  let n = ref 0 in
-  String.iter (fun c -> if Char.code c land 0xc0 <> 0x80 then incr n) s;
-  nat_of_int !n
+  let size = String.length s in
+  let rec count i n =
+    if i + 8 <= size
+    then count (i + 8) (n - continuation_bytes (unsafe_get_int64 s i))
+    else if i < size
+    then count (i + 1) (if byte_at s i land 0xc0 = 0x80 then n - 1 else n)
+    else n
+  in
+  nat_of_int (count 0 size)
 
 let[@inline] lean_string_utf8_byte_size s = nat_of_int (String.length s)
 
