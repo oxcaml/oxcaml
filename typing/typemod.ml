@@ -1327,24 +1327,39 @@ module Merge = struct
               Mtype.strengthen_decl ~aliasable:false md'' path
             in
             (* Inclusion check with the original signature *)
-            let included (newmd : Types.module_declaration) =
-              Includemod.modtypes ~mark:true ~loc sig_env
-                ~modes:All newmd.md_type md.md_type
+            let check_included ~mark (newmd : Types.module_declaration) =
+              ignore
+                (Includemod.modtypes ~mark ~loc sig_env
+                   ~modes:All newmd.md_type md.md_type
+                 : Typedtree.module_coercion)
             in
             let newmd =
-              (* In upstream source, prefer the erased signature, which is the
-                 one that matches when the original signature comes from
-                 [module type of]. Fall back on the signature as it is when
-                 the original signature has modes of its own. *)
-              let erased = newmd (upstream_source_erase_modtype sig_env mty) in
               let unchanged = newmd mty in
               if approx then unchanged
-              else
-                match included erased with
-                | (_ : Typedtree.module_coercion) -> erased
-                | exception Includemod.Error _ ->
-                  ignore (included unchanged : Typedtree.module_coercion);
-                  unchanged
+              else if not (Language_extension.is_upstream_source ()) then begin
+                check_included ~mark:true unchanged;
+                unchanged
+              end else begin
+                (* In upstream source, prefer the erased signature, which is
+                   the one that matches when the original signature comes from
+                   [module type of]. Fall back on the signature as it is when
+                   the original signature has modes of its own. The first
+                   check only chooses between the two: the check of the one
+                   chosen reports the alerts, once. *)
+                let erased =
+                  newmd (upstream_source_erase_modtype sig_env mty)
+                in
+                let chosen =
+                  match
+                    Warnings.without_warnings (fun () ->
+                      check_included ~mark:false erased)
+                  with
+                  | () -> erased
+                  | exception Includemod.Error _ -> unchanged
+                in
+                check_included ~mark:true chosen;
+                chosen
+              end
             in
             return ~ghosts
               ~replace_by:(Some(Sig_module(id, pres, newmd, rs, priv, ment)))

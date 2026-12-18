@@ -4,7 +4,9 @@
 *)
 
 (* Each run of ocamldep in a process starts from its own universe, and not
-   from the one that the run before it left. *)
+   from the one that the run before it left. [Makedepend] keeps its list of
+   files between runs, so the second run prints the file of the first run
+   again. *)
 
 let run universe file =
   Makedepend.run_main
