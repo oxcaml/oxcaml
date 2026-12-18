@@ -704,8 +704,16 @@ let lean_get_set_stderr stream = set stderr_stream default_stderr stream
    to take again a file lock that the handle held, or to let a child process see
    the end of its input. There is no reference counting here, so writes are
    flushed immediately instead, and the descriptors of a handle are closed once
-   the handle is collected. [pipe] is set for the ends of the pipes to and from
-   child processes.
+   a collection has found the handle unreachable. [pipe] is set for the ends of
+   the pipes to and from child processes.
+
+   Most handles are dropped soon after they are created, as are those that
+   [IO.FS.readFile] and [IO.FS.writeFile] open. A handle dropped before the
+   first minor collection after its creation is found unreachable by that
+   collection, which is cheap. Before an operation whose outcome depends on
+   whether a dropped handle is still open, the runtime therefore runs a minor
+   collection if a handle has been created since the last one ([close_young]). A
+   handle that has survived a collection is found by a major collection.
 
    A finaliser is run by the domain that created the handle, the next time that
    domain polls. That domain may be asleep, or blocked on something that waits
@@ -725,11 +733,12 @@ type channels =
 (* The descriptors of a handle, to which both its finaliser and [handles] refer
    without referring to the handle. Whichever of the two comes first closes
    them, once ([release]). [file_lock] records whether the file lock ([flock])
-   is held. [child_input] is set for the pipe to the standard input of a
-   child. *)
+   is held. [writes_pipe] is set for a handle that writes to a pipe, which is
+   either the pipe to the standard input of a child or a FIFO. The reader of the
+   pipe may be waiting for the end of its input. *)
 type files =
   { open_channels : channels;
-    child_input : bool;
+    writes_pipe : bool;
     mutable closed : bool [@atomic];
     mutable file_lock : bool [@atomic]
   }
@@ -746,22 +755,21 @@ type handle =
     lock : Mutex.t
   }
 
-(* How many open handles hold a file lock, and how many pipes to the
-   standard input of children are open. *)
+(* How many open handles hold a file lock, and how many write to a pipe. *)
 let held_locks = Atomic.make 0
 
-let child_inputs = Atomic.make 0
+let written_pipes = Atomic.make 0
 
 let holds_lock files holds =
   if Atomic.Loc.exchange [%atomic.loc files.file_lock] holds <> holds
   then if holds then Atomic.incr held_locks else Atomic.decr held_locks
 
-(* Whether something outside the program may be waiting for an open handle: a
-   child waiting for the end of its input, or a process waiting for a file lock.
-   While this holds, code that waits for something outside the program collects
-   from time to time. *)
+(* Whether something outside the program may be waiting for an open handle: the
+   reader of a pipe waiting for the end of its input, or a process waiting for a
+   file lock. While this holds, code that waits for something outside the
+   program collects from time to time. *)
 let[@inline] awaited () =
-  Atomic.get child_inputs > 0 || Atomic.get held_locks > 0
+  Atomic.get written_pipes > 0 || Atomic.get held_locks > 0
 
 let input_of_channels = function
   | Reads input | Both { input; _ } -> Some input
@@ -775,7 +783,7 @@ let release files =
   if not (Atomic.Loc.exchange [%atomic.loc files.closed] true)
   then (
     holds_lock files false;
-    if files.child_input then Atomic.decr child_inputs;
+    if files.writes_pipe then Atomic.decr written_pipes;
     Option.iter In_channel.close_noerr (input_of_channels files.open_channels);
     Option.iter Out_channel.close_noerr
       (output_of_channels files.open_channels))
@@ -843,51 +851,82 @@ let close_unreachable () =
   Lean_task.collect ();
   sweep ()
 
-(* The number of major collections at the last sweep. *)
+(* The number of minor collections so far. A major collection ends with a minor
+   one, so the number changes whenever a collection of either kind ends. *)
+let collections () = (Gc.quick_stat ()).minor_collections
+
+(* The value of [collections ()] when the newest handle was created, and at the
+   last sweep by [sweep_if_collected]. *)
+let newest_handle = Atomic.make (-1)
+
 let swept_at = Atomic.make 0
 
-(* As [close_unreachable], for a domain that waits for something outside the
-   program (see [awaited]), unless a collection ended recently (see
-   [Lean_task.collect_if_due]). In that case the handles are swept only if a
-   collection has ended since they were last swept, which [Lean_task] may have
-   run for its own purposes. *)
+(* Sweeps the handles if a collection has ended since they were last swept here.
+   The collection may be one that the program's own allocation caused, or that
+   [Lean_task] ran for its own purposes. *)
+let sweep_if_collected () =
+  let now = collections () in
+  if Atomic.exchange swept_at now <> now then sweep ()
+
+(* Closes the unreachable handles that a minor collection can find, which are
+   those created since the last collection. The collection is only run if there
+   is such a handle. *)
+let close_young () =
+  if Atomic.get newest_handle = collections () then Gc.minor ();
+  sweep_if_collected ()
+
+(* For a domain that waits for something outside the program (see [awaited]).
+   Closes the unreachable handles that a minor collection can find, as
+   [close_young] does. If no handle has been created since the last collection,
+   the others are closed as by [close_unreachable], unless a collection ended
+   recently (see [Lean_task.collect_if_due]). *)
 let close_unreachable_if_due () =
-  let collected = Lean_task.collect_if_due () in
-  let cycles = (Gc.quick_stat ()).major_collections in
-  if Atomic.exchange swept_at cycles <> cycles || collected then sweep ()
+  if Atomic.get newest_handle = collections ()
+  then Gc.minor ()
+  else ignore (Lean_task.collect_if_due () : bool);
+  sweep_if_collected ()
 
 (* The longest time, in seconds, for which a domain waiting for something
    outside the program goes without collecting. *)
 let longest_wait = 1.
 
-(* Whether the channels of a handle may seek, which is the case on a regular
-   file or a block device. [lseek] also succeeds on other files, such as
-   /dev/null, without moving to the requested position, which a channel treats
-   as a failure. *)
-let is_seekable fd =
-  match (Unix.LargeFile.fstat fd).st_kind with
-  | S_REG | S_BLK -> true
-  | S_DIR | S_CHR | S_LNK | S_FIFO | S_SOCK -> false
-  | exception Unix.Unix_error _ -> false
-
+(* The channels of a handle may seek on a regular file or a block device.
+   [lseek] also succeeds on other files, such as /dev/null, without moving to
+   the requested position, which a channel treats as a failure. *)
 let make_handle ?(pipe = false) channels =
+  let fd =
+    match channels with
+    | Reads input | Both { input; _ } -> Unix.descr_of_in_channel input
+    | Writes output -> Unix.descr_of_out_channel output
+  in
+  let kind =
+    match Unix.LargeFile.fstat fd with
+    | stats -> Some stats.st_kind
+    | exception Unix.Unix_error _ -> None
+  in
   let seekable =
     (not pipe)
     &&
-    match channels with
-    | Reads input | Both { input; _ } ->
-      is_seekable (Unix.descr_of_in_channel input)
-    | Writes output -> is_seekable (Unix.descr_of_out_channel output)
+    match kind with
+    | Some (S_REG | S_BLK) -> true
+    | Some (S_DIR | S_CHR | S_LNK | S_FIFO | S_SOCK) | None -> false
   in
-  let child_input = pipe && Option.is_some (output_of_channels channels) in
+  let writes_pipe =
+    (pipe || kind = Some Unix.S_FIFO)
+    && Option.is_some (output_of_channels channels)
+  in
   let files =
-    { open_channels = channels; child_input; closed = false; file_lock = false }
+    { open_channels = channels; writes_pipe; closed = false; file_lock = false }
   in
-  if child_input then Atomic.incr child_inputs;
+  if writes_pipe then Atomic.incr written_pipes;
   let handle = { channels; files; pipe; seekable; lock = Mutex.create () } in
   let owner = Weak.create 1 in
   Weak.set owner 0 (Some handle);
   register { owner; owned = files };
+  (* The number is read after the handle has been allocated. If a collection ran
+     in between, the handle is wrongly treated as young, which only costs a
+     minor collection. *)
+  Atomic.set newest_handle (collections ());
   (* Run once the weak pointer has been cleared. With [Gc.finalise], the
      finaliser would keep the handle alive, so that [sweep] would not see it
      dropped until the domain that created it had polled. *)
@@ -952,18 +991,25 @@ let readable fd ~timeout =
    returns in either case. The child may be waiting for the end of its own
    input, whose handle Lean would have closed when it was dropped. If nothing
    has arrived and an open handle may be awaited ([awaited]), the unreachable
-   handles are therefore closed by a collection. This is done immediately, and
-   then periodically for as long as the read waits, with the interval doubling
-   each time up to [longest_wait], since another task may drop a handle in the
-   meantime. *)
+   handles are therefore closed by a collection. This is done after a
+   millisecond, and then periodically for as long as the read waits, with the
+   interval doubling each time from a hundredth of a second up to
+   [longest_wait], since another task may drop a handle in the meantime. The
+   first millisecond gives the task that writes the input of the child, as in
+   [IO.Process.output], time to finish and drop the handle. A collection run
+   while that task still has the handle would move the handle to the major heap,
+   where only a major collection finds it. *)
 let wait_for_pipe channel =
   let descriptor = Unix.descr_of_in_channel channel in
   let timeout = ref 0. in
   fun () ->
     if not (readable descriptor ~timeout:!timeout)
-    then (
-      if awaited () then close_unreachable_if_due ();
-      timeout := Float.min longest_wait (Float.max 0.01 (2. *. !timeout)))
+    then
+      if !timeout = 0.
+      then timeout := 0.001
+      else (
+        if awaited () then close_unreachable_if_due ();
+        timeout := Float.min longest_wait (Float.max 0.01 (2. *. !timeout)))
 
 (* Channels for a descriptor of any kind, created in the same way as by
    [Stdlib]. [Unix.in_channel_of_descr] rejects a directory, which C's [fopen]
@@ -1214,8 +1260,21 @@ let lean_io_create_dir path =
   without_nul [path] @@ fun () ->
   protect ~file:path (fun () -> Unix.mkdir path 0o777)
 
+(* A directory that looks empty to the program may still contain a file that a
+   dropped handle keeps open. On NFS, a file removed while it is open remains in
+   its directory under another name until it is closed. If the directory is not
+   empty and some handle is open, the unreachable handles are therefore closed
+   and the removal is tried once more. *)
 let lean_io_remove_dir path =
-  without_nul [path] @@ fun () -> protect ~file:path (fun () -> Unix.rmdir path)
+  without_nul [path] @@ fun () ->
+  protect ~file:path (fun () ->
+      try Unix.rmdir path
+      with
+      | Unix.Unix_error ((ENOTEMPTY | EEXIST), _, _)
+      when not (List.is_empty (Atomic.get handles))
+      ->
+        close_unreachable_if_due ();
+        Unix.rmdir path)
 
 let lean_io_rename source target =
   without_nul [source; target] @@ fun () ->
@@ -1395,6 +1454,10 @@ let lean_io_get_random_bytes count =
 (* [IO.sleep] and [dbgSleep]: sleeps for at least [ms] milliseconds, measured by
    the clock of [lean_io_mono_ms_now]. *)
 let lean_dbg_sleep ms (f : unit -> 'a) =
+  (* Something outside the program, such as a child that writes to a pipe whose
+     handle the program has dropped, may be waiting for a handle to be closed
+     while the program sleeps. *)
+  close_young ();
   let until = nanos () + (tag ms * 1_000_000) in
   let rec wait () =
     let left = until - nanos () in
@@ -1764,9 +1827,21 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
         pipes;
       raise exn
   in
+  (* A file that is open for writing cannot be executed ([ETXTBSY]). The command
+     may be a file that the program has written through a handle that it has
+     dropped, and that a minor collection can no longer find. *)
+  let attempt () =
+    try attempt ()
+    with Unix.Unix_error (EUNKNOWNERR 26, "exec", _) ->
+      close_unreachable ();
+      attempt ()
+  in
   without_nul strings @@ fun () ->
   ignore_sigpipe ();
   reap_children ();
+  (* The child, or a program that it starts, may execute a file that the program
+     has just written. *)
+  close_young ();
   (* As in Lean, standard output is flushed if the child inherits standard
      input, and a failure to flush (on a full device, or a full non-blocking
      pipe) is ignored. *)
@@ -1788,11 +1863,11 @@ let exited ~block pid =
   | code -> raise (Unix.Unix_error (error_of_errno (-code), "waitid", ""))
 
 (* Waits for the child to exit, without collecting its exit status. The child
-   may be waiting for the end of its standard input, or for a file lock, which
-   Lean would have closed or released when the handle was dropped. While an open
-   handle may be awaited ([awaited]), this function therefore collects from time
-   to time, with the interval doubling each time up to [longest_wait], to close
-   the unreachable handles. *)
+   may be waiting for the end of an input that the program writes, or for a file
+   lock, which Lean would have closed or released when the handle was dropped.
+   While an open handle may be awaited ([awaited]), this function therefore
+   collects from time to time, with the interval doubling each time up to
+   [longest_wait], to close the unreachable handles. *)
 let wait_for_exit pid =
   let rec poll ~delay ~until_collection ~interval =
     if not (exited ~block:false pid)
