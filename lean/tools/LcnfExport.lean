@@ -321,6 +321,14 @@ partial def code : Code .impure → M Text
     let v ←
       match (← get).ctorIdxTypes[d.fvarId]?, d.value with
       | some typeName, .fap _ #[_, .fvar x] _ =>
+        if typeName == ``lcAny then
+          throwError "cannot compile a constructor index ([T.ctorIdx], which \
+            derived instances also use): Lean's compiled code has lost the \
+            type of the value (lcAny) and the exporter cannot work it out \
+            from the code around it, for instance when a type parameter of \
+            the function that returned the value is fixed only by an \
+            instance argument. Compute the index in a @[noinline] function \
+            whose parameter has the inductive type, and call that."
         mention typeName
         pure s!"(ctoridx {qname typeName} {← fv x} {v})"
       | _, _ => pure v
@@ -395,6 +403,33 @@ def isKnownType (env : Environment) (type : Expr) : Bool :=
   | .forallE .. => true
   | _ => false
 
+/-- Whether a type mentions [lcAny]: Lean gives that type to whatever mentions
+a type parameter that the code no longer has, so [lcAny → lcAny] for a
+function [α → β]. -/
+def hasAny (type : Expr) : Bool := (type.find? (·.isAny)).isSome
+
+/-- The type to give a variable that the mono code types [declared], when the
+code around it says that it is of type [recovered]: [recovered] if it says
+more, that is if [declared] is [lcAny] and [recovered] is known (see
+[isKnownType]), or if [declared] mentions [lcAny] and [recovered] does not.
+Otherwise [declared], which is never replaced by a type that says less. -/
+def refine (env : Environment) (declared : Expr) : Option Expr → Expr
+  | some recovered =>
+    if (declared.isAny && isKnownType env recovered)
+        || (hasAny declared && !hasAny recovered) then recovered
+    else declared
+  | none => declared
+
+/-- The type of the result of applying a function of type [type] to [n]
+arguments, if that type says so. -/
+def appliedType? (type : Expr) : Nat → Option Expr
+  | 0 => some type
+  | n + 1 =>
+    match type with
+    | .forallE _ _ body _ =>
+      if body.hasLooseBVars then none else appliedType? body n
+    | _ => none
+
 /-- The types of the fields of a constructor in a value of type [type]: those
 that the type of the constructor gives them, with the parameters of [type] in
 place of its own, as the mono code has types. That matters: a field whose type
@@ -421,26 +456,34 @@ def fieldTypes? (ctorName : Name) (type : Expr) :
 
 /-- [types] with the fields [ps] of the alternative for a constructor in a
 match on [discr]. Where Lean makes the match itself, for a projection, it gives
-the type [lcAny] to every field whose type mentions a parameter of the
-inductive type: the second component of a [Nat × Paint] is one. Such a field
-gets the type that the constructor gives it at the type of [discr], if that
-says more (see [isKnownType]), so that what the code computes from the field
-knows what it is (see [ctorIdxType?]). -/
+the type [lcAny] to whatever in the type of a field mentions a parameter of the
+inductive type: the second component of a [Nat × Paint] is one, and a field
+[α → β] of a structure [Env α β] is [lcAny → lcAny]. Such a field gets the type
+that the constructor gives it at the type of [discr], if that says more (see
+[refine]), so that what the code computes from the field knows what it is (see
+[ctorIdxType?]). -/
 def addFields (types : Std.HashMap FVarId Expr) (discr : FVarId)
     (ctorName : Name) (ps : Array (Param .pure)) :
     CoreM (Std.HashMap FVarId Expr) := do
   let declared :=
     ps.foldl (init := types) fun types p => types.insert p.fvarId p.type
-  if !ps.any (·.type.isAny) then return declared
+  if !ps.any (hasAny ·.type) then return declared
   let some discrType := types[discr]? | return declared
   let some fields ← fieldTypes? ctorName discrType | return declared
   if fields.size != ps.size then return declared
   let env ← getEnv
   let mut out := declared
   for p in ps, field in fields do
-    if p.type.isAny && isKnownType env field then
-      out := out.insert p.fvarId field
+    out := out.insert p.fvarId (refine env p.type (some field))
   return out
+
+/-- The type of field [idx] of a structure [typeName] in a value of type
+[type] (see [fieldTypes?]). -/
+def projType? (typeName : Name) (idx : Nat) (type : Expr) :
+    CoreM (Option Expr) := do
+  let some (.inductInfo info) := (← getEnv).find? typeName | return none
+  let [ctorName] := info.ctors | return none
+  return (← fieldTypes? ctorName type).bind (·[idx]?)
 
 /-- What the variables of [pattern] stand for if it is the type [actual], added
 to [found]: the two are compared where both apply the same type to as many
@@ -539,14 +582,20 @@ partial def collect (types : Std.HashMap FVarId Expr)
         modify fun s => { s with known := s.known.insert d.fvarId v }
         pure (known.insert d.fvarId v)
       | none => pure known
-    let type ←
-      match d.type.isAny, d.value with
-      | true, .const f _ args =>
-        match ← callResultType? types f args with
-        | some type =>
-          pure (if isKnownType (← getEnv) type then type else d.type)
-        | none => pure d.type
-      | _, _ => pure d.type
+    -- The type of a call of a function, of a local function, or of a
+    -- projection, from the types of what it is computed from.
+    let recovered ←
+      if !hasAny d.type then pure none
+      else
+        match d.value with
+        | .const f _ args => callResultType? types f args
+        | .fvar f args => pure (types[f]?.bind (appliedType? · args.size))
+        | .proj typeName idx x =>
+          match types[x]? with
+          | some type => projType? typeName idx type
+          | none => pure none
+        | _ => pure none
+    let type := refine (← getEnv) d.type recovered
     collect (types.insert d.fvarId type) known k
   | .jp d k | .fun d k _ =>
     discard <| collect (addParams d.params) known d.value

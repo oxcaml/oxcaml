@@ -299,6 +299,20 @@ returned by a polymorphic function, or taken from a list. -/
    (applyFn (via f) 3).ctorIdx, (p.1 p.2).ctorIdx,
    (applyFn (fs.headD fun _ => .none) 3).ctorIdx]
 
+structure Env (α β : Type) where
+  stage : List (α → β)
+  default : α → β
+  tag : Nat
+
+@[noinline, nospecialize] def stageOf {α β : Type} (e : Env α β) : α → β :=
+  e.stage.headD e.default
+
+/-- The same for a function held by a field of a polymorphic structure, which
+Lean types [lcAny → lcAny]. -/
+@[noinline] def fieldIndices (e : Env Nat Mixed) : List Nat :=
+  [(applyFn (stageOf e) 7).ctorIdx, (applyFn (via e.default) 8).ctorIdx,
+   (applyFn (e.stage.headD e.default) 2).ctorIdx, (e.default 4).ctorIdx]
+
 /-- Values that are types or propositions, which Lean erases. -/
 def IsSmall : Nat → Prop := fun n => n < 10
 
@@ -370,6 +384,8 @@ def results : List String :=
    toString (appliedIndex fun n => .two n n),
    toString (appliedIndices (fun _ => .some, 0) (fun n => .one n)
      [fun n => .two n n]),
+   toString (fieldIndices ⟨[.one], fun _ => .some, 1⟩),
+   toString (fieldIndices ⟨[], fun n => .two n n, 2⟩),
    l.label, toString (l.test 4), toString (l.test 5),
    describe IsSmall [1, 20] toString, describe l.property [] toString,
    toString (sumWithState [1, 2, 3, 2 ^ 64]), toString (sumWithState []),
