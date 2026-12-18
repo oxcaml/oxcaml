@@ -323,6 +323,12 @@ Caml_inline value try_promote(value v, volatile value *p, header_t hd,
 static scanning_action_flags oldify_scanning_flags =
   SCANNING_ONLY_YOUNG_VALUES;
 
+/* The flags for scanning the stacks of a continuation when it is
+   promoted, which is also when they are idled. The major GC may not
+   scan them for a long time, so we trim their local arenas now. */
+static scanning_action_flags oldify_cont_scanning_flags =
+  SCANNING_ONLY_YOUNG_VALUES | SCANNING_TRIM_LOCAL_ARENAS;
+
 static void oldify_one (void* st_v, value v, volatile value *p)
 {
 tail_call:
@@ -401,7 +407,7 @@ tail_call:
              stacks, recycling their guarded stacks. */
           stk = caml_cont_idle_stacks_from_stw(result);
 #endif
-          caml_scan_stack(&oldify_one, oldify_scanning_flags, st,
+          caml_scan_stack(&oldify_one, oldify_cont_scanning_flags, st,
                           stk, gc_regs);
         }
       } else if (!Scannable_tag(tag)) {
@@ -933,7 +939,7 @@ static void nonatomic_increment_counter(atomic_uintnat* counter) {
 static void minor_gc_leave_barrier
   (caml_domain_state* domain, int participating_count)
 {
-  struct caml_opportunistic_events evs = { false, 0 };
+  struct caml_opportunistic_events evs = { false, 0, 0 };
 
   /* Spin while we have major work available */
   SPIN_WAIT_BOUNDED {

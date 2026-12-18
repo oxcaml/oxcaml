@@ -452,7 +452,7 @@ let () =
 
 (* Binding sites, each at [vx] *)
 
-let get_set (local_ a) x =
+let get_set (a @ local) x =
   let before : int = Addr.get a in
   Addr.set a x;
   before

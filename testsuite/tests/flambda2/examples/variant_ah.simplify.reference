@@ -3,7 +3,7 @@ let code shouldn't_alloc_1 deleted in
 let code inline(always) loopify(never) size(18) newer_version_of(maybe_0)
       maybe_0_1 (b : imm tagged, x)
         my_closure &my_alloc_region my_depth
-        : [ 0 | 0 of val ] =
+        : [ 0 | 0 of val? ] =
   (let untagged = %untag_imm (b) in
    switch untagged
      | 0 -> ret (0)

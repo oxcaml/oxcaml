@@ -39,42 +39,96 @@
 module Structured = struct
   let starts_with_prefix = Structured_mangling.Parse.starts_with_prefix
 
-  let format_anonymous_location prefix line col file_opt =
-    let file = Option.value ~default:"" file_opt in
-    Printf.sprintf "%s(%s:%d:%d)" prefix file line col
+  type options =
+    { show_stamps : bool;
+          (** Append the compiler-generated stamps, which are omitted by default
+              so that demangled names are stable across builds. *)
+      show_specialization_site : bool
+          (** Keep the compilation unit into which a specialized (copied)
+              function body was inlined; by default only the definition site is
+              shown so that copies aggregate under one name. *)
+    }
+
+  (* Wrapped libraries name their units [Lib__Module]: render the [__] as [.],
+     as the flat demangler does. Runs of underscores of any other length (a
+     single [_] within an identifier, the [____] separating the arguments of a
+     parameterised library), and runs at either end of the name, are kept as
+     they are. *)
+  let split_wrapped_unit_name unit_name =
+    let buf = Buffer.create (String.length unit_name) in
+    let flush_underscores ~interior n =
+      match interior, n with
+      | true, 2 -> Buffer.add_char buf '.'
+      | _, n -> Buffer.add_string buf (String.make n '_')
+    in
+    let pending =
+      String.fold_left
+        (fun pending c ->
+          match c with
+          | '_' -> pending + 1
+          | c ->
+            flush_underscores ~interior:(Buffer.length buf > 0) pending;
+            Buffer.add_char buf c;
+            0)
+        0 unit_name
+    in
+    flush_underscores ~interior:false pending;
+    Buffer.contents buf
 
   (* Stamps are rendered separately from the other items: see [pp_path]. *)
-  let render_path_item (item : string Structured_mangling.path_item) :
+  let rec render_path_item (item : string Structured_mangling.path_item) :
       (string, int) Either.t =
     match item with
-    | Compilation_unit s | Module s | Class s | Function s -> Left s
+    | Compilation_unit s -> Left (split_wrapped_unit_name s)
+    | Module s | Class s | Function s -> Left s
     | Anonymous_function n -> Left (Printf.sprintf "fn_{%d}" n)
     | Anonymous_module n -> Left (Printf.sprintf "mod_{%d}" n)
     | Lazy n -> Left (Printf.sprintf "lazy_{%d}" n)
-    | Partial_function (l, c, f) ->
-      Left (format_anonymous_location "partial" l c f)
+    | Partial [] -> Left "partial{?}"
+    | Partial callee -> Left ("partial{" ^ fst (render_items callee) ^ "}")
     (* Inline_marker: the function body was specialized (copied) into the
        current compilation unit, not inlined at a particular call site, so we
        print [<specialization_of>] rather than [<inlining>]. *)
     | Inline_marker -> Left "<specialization_of>"
     | Stamp n -> Right n
 
+  (* Renders the items of a path, setting its stamps aside. *)
+  and render_items items =
+    let items, stamps = List.partition_map render_path_item items in
+    String.concat "." items, stamps
+
+  (* The path of a function body copied from another compilation unit is
+     [<destination unit> I <path at the definition site>]. *)
+  let definition_site path =
+    match
+      List.drop_while
+        (function Structured_mangling.Inline_marker -> false | _ -> true)
+        path
+    with
+    | [] | [_] -> None
+    | _ :: (_ :: _ as definition) -> Some definition
+
   (* Compiler-generated stamps only serve to make symbols unique and change
      whenever unrelated code is modified, so by default they are omitted so that
      the demangled name is stable. With [show_stamps], they are appended in
      braces, e.g. [Foo.bar{0,3}]. *)
-  let pp_path ~show_stamps path =
-    let items, stamps = List.partition_map render_path_item path in
+  let pp_path { show_stamps; show_specialization_site } path =
+    let path =
+      match show_specialization_site, definition_site path with
+      | false, Some definition -> definition
+      | false, None | true, _ -> path
+    in
+    let items, stamps = render_items path in
     let stamps =
       match show_stamps, stamps with
       | false, _ | true, [] -> ""
       | true, _ :: _ ->
         "{" ^ String.concat "," (List.map string_of_int stamps) ^ "}"
     in
-    String.concat "." items ^ stamps
+    items ^ stamps
 
-  let unmangle ~show_stamps sym =
-    Option.map (pp_path ~show_stamps) (Structured_mangling.Parse.parse sym)
+  let unmangle options sym =
+    Option.map (pp_path options) (Structured_mangling.Parse.parse sym)
 end
 
 module FlatCommon = struct
@@ -239,10 +293,10 @@ module Flat0 = struct
 end
 
 (* Auto-detect and demangle *)
-let auto_demangle ~show_stamps str =
+let auto_demangle structured_options str =
   (* Try the structured scheme first (most specific pattern) *)
   if Structured.starts_with_prefix str
-  then Structured.unmangle ~show_stamps str
+  then Structured.unmangle structured_options str
   else if FlatCommon.starts_with_prefix str
   then
     (* Try the flat scheme from 5.3-5.4 first, then the previously-used one *)
@@ -251,6 +305,12 @@ let auto_demangle ~show_stamps str =
     | None -> Flat0.unmangle str
   else None
 
+(* The standalone C implementation of the demangler (see [demangle.c]), bound
+   through [demangle_stubs.c]. It only implements the default behavior of
+   [auto_demangle]: definition site only, no stamps. *)
+external demangle_c : string -> string option
+  = "ocamlfilt_demangle_ocaml_symbol"
+
 (* Main program *)
 type demangle_format =
   | Auto
@@ -258,17 +318,23 @@ type demangle_format =
   | Flat1
   | Structured
 
+type implementation =
+  | Ocaml
+  | C
+
 type options =
   { format : demangle_format;
-    show_stamps : bool  (** Only affects the structured scheme. *)
+    structured : Structured.options;
+    implementation : implementation
   }
 
-let demangle { format; show_stamps } str =
-  match format with
-  | Auto -> auto_demangle ~show_stamps str
-  | Flat0 -> Flat0.unmangle str
-  | Flat1 -> Flat1.unmangle str
-  | Structured -> Structured.unmangle ~show_stamps str
+let demangle { format; structured; implementation } str =
+  match implementation, format with
+  | C, _ -> demangle_c str
+  | Ocaml, Auto -> auto_demangle structured str
+  | Ocaml, Flat0 -> Flat0.unmangle str
+  | Ocaml, Flat1 -> Flat1.unmangle str
+  | Ocaml, Structured -> Structured.unmangle structured str
 
 type codecops =
   | Encode
@@ -331,6 +397,10 @@ let format_ref = ref Auto
 
 let show_stamps_ref = ref false
 
+let show_specialization_site_ref = ref false
+
+let implementation_ref = ref Ocaml
+
 let symbols_ref = ref []
 
 let codecops_ref = ref []
@@ -361,6 +431,17 @@ let specs =
       Arg.Set show_stamps_ref,
       " Show the compiler-generated stamps that make symbols unique, in braces \
        after the demangled name (structured scheme only)" );
+    ( "--specialization-site",
+      Arg.Set show_specialization_site_ref,
+      " For a function body copied into another compilation unit by inlining, \
+       show that unit as [Unit.<specialization_of>.] before the name of the \
+       definition site (structured scheme only)" );
+    ( "--c-implementation",
+      Arg.Unit (fun () -> implementation_ref := C),
+      " Demangle with the standalone C implementation (tools/demangle.c) \
+       instead of the OCaml one. It only implements the default behavior, so \
+       it cannot be combined with --format (other than auto), --stamps or \
+       --specialization-site" );
     ( "--encode",
       Arg.Unit (fun () -> codecops_ref := Encode :: !codecops_ref),
       " Encode input as an identifier, instead of demangling; can be pipelined \
@@ -372,8 +453,36 @@ let specs =
     ("-version", Arg.Unit print_version, " Print version and exit");
     ("-vnum", Arg.Unit print_version_num, " Print version number and exit") ]
 
+(* The options that change the output of the OCaml implementation but that the
+   C one, which only implements the default behavior, would ignore. *)
+let unsupported_by_c_implementation { format; structured; implementation } =
+  match implementation with
+  | Ocaml -> []
+  | C ->
+    List.concat
+      [ (match format with
+        | Auto -> []
+        | Flat0 | Flat1 | Structured -> ["--format"]);
+        (match structured.show_stamps with false -> [] | true -> ["--stamps"]);
+        (match structured.show_specialization_site with
+        | false -> []
+        | true -> ["--specialization-site"]) ]
+
 let () =
   Arg.parse specs (fun s -> symbols_ref := !symbols_ref @ [s]) usage_msg;
-  main
-    { format = !format_ref; show_stamps = !show_stamps_ref }
-    (List.rev !codecops_ref) !symbols_ref
+  let options =
+    { format = !format_ref;
+      structured =
+        { show_stamps = !show_stamps_ref;
+          show_specialization_site = !show_specialization_site_ref
+        };
+      implementation = !implementation_ref
+    }
+  in
+  match unsupported_by_c_implementation options with
+  | [] -> main options (List.rev !codecops_ref) !symbols_ref
+  | unsupported ->
+    Printf.eprintf "ocamlfilt: --c-implementation cannot be combined with %s.\n"
+      (String.concat ", " unsupported);
+    Arg.usage specs usage_msg;
+    exit 2

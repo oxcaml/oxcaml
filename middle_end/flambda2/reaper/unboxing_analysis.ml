@@ -657,24 +657,26 @@ let add_usages_through_function_slots ~follow_known_arity_calls allocation db
 
 let rec mk_unboxed_fields ~has_to_be_unboxed ~mk db unboxed_block fields
     name_prefix =
-  Field.Map.filter_map
-    (fun field field_use ->
+  Field.Map.ordered_fold
+    (fun field field_use acc ->
       match Field.view field with
       | Function_slot _ | Code_id_of_call_witness | Return_of_call _ ->
         Misc.fatal_errorf "Unexpected field kind %a in [mk_unboxed_fields]"
           Field.print field
-      | Call_witness _ -> None
+      | Call_witness _ -> acc
       | Block _ | Value_slot _ | Is_int | Get_tag | Boxed_number _ -> (
         let field_source = PTA.get_single_field_source db unboxed_block field in
         match field_source with
-        | No_source -> None
+        | No_source -> acc
         | One _ | Many -> (
           let new_name =
             Format.asprintf "%s_field_%a" name_prefix
               Field.print_for_variable_name field
           in
           let[@local] default () =
-            Some (Unboxed_fields.Not_unboxed (mk (Field.kind field) new_name))
+            Field.Map.add field
+              (Unboxed_fields.Not_unboxed (mk (Field.kind field) new_name))
+              acc
           in
           match (field_use : _ Or_unknown.t) with
           | Unknown -> default ()
@@ -707,7 +709,7 @@ let rec mk_unboxed_fields ~has_to_be_unboxed ~mk db unboxed_block fields
                         usages))
                   new_name
               in
-              Some (Unboxed_fields.Unboxed unboxed_fields)
+              Field.Map.add field (Unboxed_fields.Unboxed unboxed_fields) acc
             else if
               Code_id_or_name.Map.exists
                 (fun k () -> has_to_be_unboxed k)
@@ -717,7 +719,7 @@ let rec mk_unboxed_fields ~has_to_be_unboxed ~mk db unboxed_block fields
                 "Field %a of %s flows to both unboxed and non-unboxed variables"
                 Field.print field name_prefix
             else default ())))
-    fields
+    fields Field.Map.empty
 
 let has_to_be_unboxed =
   let^? [x], [alloc_point] = ["x"], ["alloc_point"] in

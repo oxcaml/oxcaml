@@ -16,6 +16,7 @@
 
 module MTC = More_type_creators
 module TG = Type_grammar
+module TA = Typing_acc
 module TE = Typing_env
 module TEL = Typing_env_level
 module K = Flambda_kind
@@ -61,7 +62,7 @@ let create typing_env =
     delayed_equations = []
   }
 
-let code_age_relation env = TE.code_age_relation env.typing_env
+let code_age_relation env = TA.code_age_relation (TE.typing_acc env.typing_env)
 
 let code_age_relation_resolver env =
   TE.code_age_relation_resolver env.typing_env

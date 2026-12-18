@@ -6,4 +6,3 @@ build_ocaml_compiler.sexp         @poechsel
 
 external/memtrace/                @stedolan
 
-external/js_of_ocaml  @rickyvetter @rricard @smjleo @minaaron @enoumy @Knaoinr

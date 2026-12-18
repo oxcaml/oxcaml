@@ -18,6 +18,7 @@ module K = Flambda_kind
 module MTC = More_type_creators
 module TG = Type_grammar
 module TEL = Typing_env_level
+module TA = Typing_acc
 
 module One_level : sig
   type t
@@ -107,8 +108,8 @@ type t =
   { machine_width : Target_system.Machine_width.t;
     resolver : Compilation_unit.t -> serializable option;
     binding_time_resolver : Name.t -> Binding_time.With_name_mode.t;
+    typing_acc : TA.t;
     defined_symbols : Symbol.Set.t;
-    code_age_relation : Code_age_relation.t;
     prev_levels : One_level.t list;
     (* [prev_levels] is sorted with the greatest scope at the head of the
        list *)
@@ -143,7 +144,7 @@ let aliases t =
 let [@ocamlformat "disable"] print ppf
       ({ resolver = _; binding_time_resolver = _;
          prev_levels; current_level; next_binding_time = _;
-         defined_symbols; code_age_relation; min_binding_time;
+         typing_acc; defined_symbols; min_binding_time;
          is_bottom; machine_width = _
        } as t) =
   if is_empty t then
@@ -166,7 +167,7 @@ let [@ocamlformat "disable"] print ppf
          @[<hov 1>(aliases@ %a)@]\
        )@]"
       Symbol.Set.print defined_symbols
-      Code_age_relation.print code_age_relation
+      Code_age_relation.print (TA.code_age_relation typing_acc)
       (Format.pp_print_list ~pp_sep:Format.pp_print_space
          (One_level.print ~min_binding_time))
       levels
@@ -184,64 +185,6 @@ let [@ocamlformat "disable"] print_serializable ppf
     Code_age_relation.print code_age_relation
     (Name.Map.print (fun ppf (ty, _bt_and_mode) -> TG.print ppf ty))
     names_to_types
-
-module Meet_or_join_env_base : sig
-  type t
-
-  val print : Format.formatter -> t -> unit
-
-  val create : typing_env -> t
-
-  val env : t -> typing_env
-
-  val now_meeting_or_joining : t -> Simple.t -> Simple.t -> t
-
-  val already_meeting_or_joining : t -> Simple.t -> Simple.t -> bool
-end = struct
-  type t =
-    { env : typing_env;
-      already_meeting_or_joining : Name.Pair.Set.t
-    }
-
-  let [@ocamlformat "disable"] print ppf { env; already_meeting_or_joining; } =
-    Format.fprintf ppf
-      "@[<hov 1>(\
-         @[<hov 1>(env@ %a)@]@ \
-         @[<hov 1>(already_meeting_or_joining@ %a)@])\
-       @]"
-      print env
-      Name.Pair.Set.print already_meeting_or_joining
-
-  let create env = { env; already_meeting_or_joining = Name.Pair.Set.empty }
-
-  let env t = t.env
-
-  let already_meeting_or_joining_names t name1 name2 =
-    Name.Pair.Set.mem (name1, name2) t.already_meeting_or_joining
-    || Name.Pair.Set.mem (name2, name1) t.already_meeting_or_joining
-
-  let already_meeting_or_joining t simple1 simple2 =
-    let const _const = false in
-    Simple.pattern_match simple1 ~const ~name:(fun name1 ~coercion:_ ->
-        Simple.pattern_match simple2 ~const ~name:(fun name2 ~coercion:_ ->
-            already_meeting_or_joining_names t name1 name2))
-
-  let now_meeting_or_joining_names t name1 name2 =
-    if already_meeting_or_joining_names t name1 name2
-    then
-      Misc.fatal_errorf "Already meeting_or_joining %a and %a:@ %a" Name.print
-        name1 Name.print name2 print t;
-    let already_meeting_or_joining =
-      Name.Pair.Set.add (name1, name2) t.already_meeting_or_joining
-    in
-    { t with already_meeting_or_joining }
-
-  let now_meeting_or_joining t simple1 simple2 =
-    let const _const = t in
-    Simple.pattern_match simple1 ~const ~name:(fun name1 ~coercion:_ ->
-        Simple.pattern_match simple2 ~const ~name:(fun name2 ~coercion:_ ->
-            now_meeting_or_joining_names t name1 name2))
-end
 
 module Join_env : sig
   type t
@@ -265,31 +208,34 @@ module Join_env : sig
   val already_joining : t -> Simple.t -> Simple.t -> bool
 end = struct
   type t =
-    { central_env : Meet_or_join_env_base.t;
+    { central_env : typing_env;
       left_join_env : typing_env;
       right_join_env : typing_env;
+      already_joining : Name.Pair.Set.t;
       depth : int
     }
 
-  let print ppf { central_env; left_join_env; right_join_env; depth } =
+  let print ppf
+      { central_env; left_join_env; right_join_env; already_joining; depth } =
     let join_env name ppf env =
       Format.fprintf ppf "@ @[<hov 1>(%s@ %a)@]@" name print env
     in
     Format.fprintf ppf
-      "@[<hov 1>(@[<hov 1>(central_env@ %a)@]%a%a@ (depth %d))@]"
-      Meet_or_join_env_base.print central_env (join_env "left_join_env")
-      left_join_env
+      "@[<hov 1>(@[<hov 1>(central_env@ %a)@]%a%a@ (already_joining@ %a)@ \
+       (depth %d))@]"
+      print central_env (join_env "left_join_env") left_join_env
       (join_env "right_join_env")
-      right_join_env depth
+      right_join_env Name.Pair.Set.print already_joining depth
 
   let create central_env ~left_env ~right_env =
-    { central_env = Meet_or_join_env_base.create central_env;
+    { central_env;
       left_join_env = left_env;
       right_join_env = right_env;
+      already_joining = Name.Pair.Set.empty;
       depth = 0
     }
 
-  let target_join_env t = Meet_or_join_env_base.env t.central_env
+  let target_join_env t = t.central_env
 
   let left_join_env t = t.left_join_env
 
@@ -299,20 +245,35 @@ end = struct
     | Continue of t
     | Stop
 
+  let already_joining_names t name1 name2 =
+    Name.Pair.Set.mem (name1, name2) t.already_joining
+    || Name.Pair.Set.mem (name2, name1) t.already_joining
+
+  let now_joining_names t name1 name2 =
+    if already_joining_names t name1 name2
+    then
+      Misc.fatal_errorf "Already joining %a and %a:@ %a" Name.print name1
+        Name.print name2 print t;
+    let already_joining = Name.Pair.Set.add (name1, name2) t.already_joining in
+    { t with already_joining }
+
   let now_joining t simple1 simple2 =
     if t.depth >= Flambda_features.join_depth ()
     then Stop
     else
-      Continue
-        { t with
-          central_env =
-            Meet_or_join_env_base.now_meeting_or_joining t.central_env simple1
-              simple2;
-          depth = t.depth + 1
-        }
+      let t =
+        let const _const = t in
+        Simple.pattern_match simple1 ~const ~name:(fun name1 ~coercion:_ ->
+            Simple.pattern_match simple2 ~const ~name:(fun name2 ~coercion:_ ->
+                now_joining_names t name1 name2))
+      in
+      Continue { t with depth = t.depth + 1 }
 
-  let already_joining { central_env; _ } simple1 simple2 =
-    Meet_or_join_env_base.already_meeting_or_joining central_env simple1 simple2
+  let already_joining t simple1 simple2 =
+    let const _const = false in
+    Simple.pattern_match simple1 ~const ~name:(fun name1 ~coercion:_ ->
+        Simple.pattern_match simple2 ~const ~name:(fun name2 ~coercion:_ ->
+            already_joining_names t name1 name2))
 end
 
 let names_to_types t =
@@ -353,8 +314,8 @@ let create ~machine_width ~resolver =
        increment the scope by one here. *)
     current_level = One_level.create_empty (Scope.next Scope.initial);
     next_binding_time = Binding_time.earliest_var;
+    typing_acc = TA.empty;
     defined_symbols = Symbol.Set.empty;
-    code_age_relation = Code_age_relation.empty;
     min_binding_time = Binding_time.earliest_var;
     is_bottom = false
   }
@@ -904,19 +865,14 @@ let add_definitions_of_params t ~params =
     t
     (Bound_parameters.to_list params)
 
+let map_typing_acc t ~f = { t with typing_acc = f t.typing_acc }
+
 let add_to_code_age_relation t ~new_code_id ~old_code_id =
-  let code_age_relation =
-    match old_code_id with
-    | None -> t.code_age_relation
-    | Some old_code_id ->
-      Code_age_relation.add t.code_age_relation ~newer:new_code_id
-        ~older:old_code_id
-  in
-  { t with code_age_relation }
+  map_typing_acc t ~f:(TA.add_to_code_age_relation ~new_code_id ~old_code_id)
 
-let code_age_relation t = t.code_age_relation
+let typing_acc t = t.typing_acc
 
-let with_code_age_relation t code_age_relation = { t with code_age_relation }
+let with_typing_acc t typing_acc = { t with typing_acc }
 
 let bump_current_level_scope t =
   { t with current_level = One_level.bump_scope t.current_level }
@@ -1151,7 +1107,9 @@ end = struct
       One_level.clean_for_export env.current_level ~reachable_names
     in
     let code_age_relation =
-      Code_age_relation.clean_for_export env.code_age_relation ~reachable_names
+      Code_age_relation.clean_for_export
+        (TA.code_age_relation env.typing_acc)
+        ~reachable_names
     in
     let defined_symbols_without_equations =
       Symbol.Set.fold

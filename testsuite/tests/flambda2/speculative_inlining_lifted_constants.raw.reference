@@ -1,6 +1,6 @@
 let $first_const_0 = Block 0 () in
 (let code size(8)
-       f_0 (x) my_closure &my_alloc_region my_depth : [ 0 of val * val ] =
+       f_0 (x) my_closure &my_alloc_region my_depth : [ 0 of val? * val? ] =
    let next_depth = rec_info (succ my_depth) in
    let Pmakeblock = %block.[`0`].my_alloc_region (x, x) in
    goto ret (Pmakeblock)

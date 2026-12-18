@@ -72,7 +72,9 @@ let loopify_decision_for_call dacc apply =
     | Not_in_a_closure | In_a_set_of_closures_but_not_yet_in_a_specific_closure
       ->
       Loopify_state.do_not_loopify
-    | Closure { return_continuation; exn_continuation; my_closure; _ } -> (
+    | Closure
+        { return_continuation; exn_continuation; my_closure; loopify_state; _ }
+      -> (
       let tenv = DE.typing_env denv in
       let[@inline always] canon simple =
         Simple.without_coercion (TE.get_canonical_simple_exn tenv simple)
@@ -92,26 +94,14 @@ let loopify_decision_for_call dacc apply =
                (Apply.exn_continuation apply)
                (Exn_continuation.create ~exn_handler:exn_continuation
                   ~extra_args:[])
-        then DE.loopify_state denv
+        then loopify_state
         else Loopify_state.do_not_loopify)
 
-(* For simplifying terms built from the simplified [apply]. Every [Debuginfo.t]
-   in such terms must derive from [Apply.dbg apply], which
-   [simplify_apply_shared] has already rewritten with the current inlining
-   context: simplifying them with that context again would add its frames a
-   second time. *)
-(* CR yusumez: The same goes for inlining histories, which this doesn't reset:
-   the rebuilt applications and partial application wrappers get the denv's
-   relative history twice. *)
-let dacc_for_terms_built_from_apply dacc =
-  DA.map_denv dacc ~f:DE.clear_inlined_debuginfo
-
 let simplify_expr_built_from_apply ~simplify_expr dacc expr ~down_to_up =
-  simplify_expr (dacc_for_terms_built_from_apply dacc) expr ~down_to_up
+  simplify_expr dacc expr ~down_to_up
 
 let simplify_self_tail_call dacc apply self_cont ~down_to_up =
-  Simplify_apply_cont_expr.simplify_apply_cont
-    (dacc_for_terms_built_from_apply dacc)
+  Simplify_apply_cont_expr.simplify_apply_cont dacc
     (Apply_cont_expr.create self_cont ~args:(Apply.args apply)
        ~dbg:(Apply.dbg apply))
     ~down_to_up
@@ -314,7 +304,8 @@ let simplify_direct_full_application ~simplify_expr ~rebuild_expr dacc apply
           ~rebuild_expr ~apply ~function_type ~return_arity:result_arity
       in
       let unrolling_depth =
-        Simplify_rec_info_expr.known_remaining_unrolling_depth dacc
+        Simplify_rec_info_expr.known_remaining_unrolling_depth
+          (DA.typing_env dacc)
           (Call_site_inlining_decision.get_rec_info dacc ~function_type)
       in
       if
@@ -331,9 +322,6 @@ let simplify_direct_full_application ~simplify_expr ~rebuild_expr dacc apply
       | Do_not_inline { erase_attribute_if_ignored } ->
         Do_not_inline { erase_attribute = erase_attribute_if_ignored }
       | Inline { unroll_to; was_inline_always } ->
-        let dacc =
-          DA.map_denv dacc ~f:(DE.record_inlining_decision ~apply decision)
-        in
         let dacc, inlined =
           Inlining_transforms.inline dacc ~apply ~unroll_to ~was_inline_always
             function_type
@@ -540,7 +528,7 @@ let simplify_direct_partial_application ~simplify_expr dacc apply
       (* At this point, we *have* to allocate the closure on the heap, even if
          the return_mode of the application was maybe_alloc_stack. Indeed,
          consider a three-argument function, of type [string -> string -> string
-         -> string], coerced to [string -> local_ t] where [type t = string ->
+         -> string], coerced to [string -> t @ local] where [type t = string ->
          string -> string].
 
          If we apply this function twice to single arguments, the first
@@ -780,9 +768,7 @@ let simplify_direct_partial_application ~simplify_expr dacc apply
             remaining_params ~body ~my_closure ~my_alloc_mode ~my_depth
             ~free_names_of_body:Unknown
         in
-        let name =
-          Function_slot.to_string callee's_function_slot ^ "_partial"
-        in
+        let name = Function_slot.name callee's_function_slot ^ "_partial" in
         let absolute_history, relative_history =
           DE.inlining_history_tracker (DA.denv dacc)
           |> Inlining_history.Tracker.fundecl
@@ -791,8 +777,14 @@ let simplify_direct_partial_application ~simplify_expr dacc apply
         in
         let code_id =
           (* [name] is derived from the callee's function slot rather than the
-             wrapper's own, so no slot stamp is recorded here. *)
-          Code_id.create ~name ~slot_stamp:None ~debug:dbg
+             wrapper's own, so no slot stamp is recorded here. It only names the
+             wrapper when the application has no debug info to attach the callee
+             to. *)
+          Code_id.create ~name ~slot_stamp:None
+            ~debug:
+              (Debuginfo.add_partial_application_item
+                 ~callee:(Code_id.partial_application_callee callee's_code_id)
+                 dbg)
             (Current_unit.get_cu_exn ())
         in
         (* We could create better result types by combining the types for the
@@ -1008,7 +1000,7 @@ let simplify_direct_function_call ~simplify_expr ~rebuild_expr dacc apply
     | Known callee's_code_ids_from_call_kind ->
       let typing_env = DA.typing_env dacc in
       Code_age_relation.meet_set
-        (TE.code_age_relation typing_env)
+        (TA.code_age_relation (TE.typing_acc typing_env))
         ~resolver:(TE.code_age_relation_resolver typing_env)
         callee's_code_ids_from_call_kind
         (Code_id.Set.singleton callee's_code_id_from_type)
@@ -1287,12 +1279,12 @@ let simplify_apply_shared dacc apply : _ simplify_apply_shared_result =
     | None -> None, None
     | Some callee ->
       let callee_ty, simplified_callee =
-        S.simplify_simple dacc callee ~min_name_mode:NM.normal
+        S.simplify_simple (DA.typing_env dacc) callee ~min_name_mode:NM.normal
       in
       Some callee_ty, Some simplified_callee
   in
   let { S.simples = args; simple_tys = arg_types } =
-    S.simplify_simples dacc (Apply.args apply)
+    S.simplify_simples (DA.typing_env dacc) (Apply.args apply)
   in
   let kind_mismatch = ref false in
   List.iter2
@@ -1332,11 +1324,14 @@ let simplify_apply_shared dacc apply : _ simplify_apply_shared_result =
         | Some (inlined_from_env, ~forwarded_from) ->
           inlined_from_env, Some forwarded_from)
     in
+    let exn_continuation =
+      DE.add_lifted_args_to_exn_continuation (DA.denv dacc)
+        (Apply.exn_continuation apply)
+    in
     let apply =
       Apply.create ~callee:simplified_callee
-        ~continuation:(Apply.continuation apply)
-        (Apply.exn_continuation apply)
-        ~args ~args_arity:(Apply.args_arity apply)
+        ~continuation:(Apply.continuation apply) exn_continuation ~args
+        ~args_arity:(Apply.args_arity apply)
         ~return_arity:(Apply.return_arity apply)
         ~call_kind:(Apply.call_kind apply)
         ~return_mode:(Apply.return_mode apply)
@@ -1349,6 +1344,22 @@ let simplify_apply_shared dacc apply : _ simplify_apply_shared_result =
              ~earlier:(DE.relative_history (DA.denv dacc))
              ~later:(Apply.relative_history apply))
     in
+    (* [simplify_apply_shared] performs all the necessary rewrites; clear them
+       to ensure that we don't apply them twice.
+
+       In particular, when we build terms from the simplified [apply], every
+       [Debuginfo.t] in such terms must derive from [Apply.dbg apply], which
+       [simplify_apply_shared] has already rewritten with the current inlining
+       context: simplifying them with that context again would add its frames a
+       second time.
+
+       CR yusumez: The same goes for inlining histories, which this doesn't
+       reset: the rebuilt applications and partial application wrappers get the
+       denv's relative history twice.
+
+       CR bclement and ncourant: it might be better to use an explicit "term
+       with rewrites" instead. *)
+    let dacc = DA.map_denv ~f:DE.for_resimplification dacc in
     Ok (dacc, callee_ty, apply, arg_types, inlined_forwarded_from)
 
 let simplify_method_call dacc apply ~callee_ty ~kind:_ ~obj ~down_to_up =
@@ -1412,7 +1423,7 @@ let simplify_effect_op dacc apply (op : Call_kind.Effect.t) ~down_to_up =
     let module E = Call_kind.Effect in
     let[@inline] simplify_simple simple =
       let _ty, simple =
-        S.simplify_simple dacc simple ~min_name_mode:NM.normal
+        S.simplify_simple (DA.typing_env dacc) simple ~min_name_mode:NM.normal
       in
       simple
     in
@@ -1443,7 +1454,7 @@ let simplify_effect_op dacc apply (op : Call_kind.Effect.t) ~down_to_up =
     ~result_types:(Result_arity (Apply.return_arity apply))
     ~callee_is_cold:false
 
-let simplify_apply ~simplify_expr ~rebuild_expr dacc apply ~down_to_up =
+let simplify_apply0 ~simplify_expr ~rebuild_expr dacc apply ~down_to_up =
   match simplify_apply_shared dacc apply with
   | Invalid args_arity ->
     replace_apply_by_invalid dacc ~down_to_up
@@ -1479,3 +1490,47 @@ let simplify_apply ~simplify_expr ~rebuild_expr dacc apply ~down_to_up =
       simplify_c_call ~simplify_expr dacc apply ~callee_ty ~arg_types
         ~down_to_up
     | Effect op -> simplify_effect_op dacc apply op ~down_to_up)
+
+let simplify_apply ~simplify_expr ~rebuild_expr dacc apply ~down_to_up =
+  let denv = DA.denv dacc in
+  match Apply.continuation apply with
+  | Return cont when DE.has_lifted_params denv cont ->
+    (* CR bclement and ncourant: it would be better to allow shortcuts in the
+       return continuation of [apply]s. *)
+
+    (* The return continuation of an [apply] cannot have extra arguments, so
+       calls returning to a lifted continuation must go through a wrapper adding
+       the lifted params.
+
+       Note that we don't add the lifted params here, and we also don't touch
+       the exception continuation: these will be added to the `apply_cont` and
+       `apply` in the rewritten expression when it gets simplified, so adding
+       them now would end up adding them twice. *)
+    let params =
+      List.mapi
+        (fun i kind ->
+          BP.create
+            (Variable.create (Printf.sprintf "result%d" i) (KS.kind kind))
+            kind Flambda_debug_uid.none)
+        (Flambda_arity.unarize (Apply.return_arity apply))
+      |> Bound_parameters.create
+    in
+    let wrapper_cont = Continuation.rename cont in
+    let handler =
+      Apply_cont.create cont
+        ~args:(Bound_parameters.simples params)
+        ~dbg:(Apply.dbg apply)
+      |> Expr.create_apply_cont
+    in
+    let handler =
+      Continuation_handler.create params ~handler ~free_names_of_handler:Unknown
+        ~is_exn_handler:false ~is_cold:false
+    in
+    let apply = Apply.with_continuation apply (Return wrapper_cont) in
+    let expr =
+      Let_cont.create_non_recursive wrapper_cont handler
+        ~body:(Expr.create_apply apply) ~free_names_of_body:Unknown
+    in
+    simplify_expr dacc expr ~down_to_up
+  | Return _ | Never_returns ->
+    simplify_apply0 ~simplify_expr ~rebuild_expr dacc apply ~down_to_up

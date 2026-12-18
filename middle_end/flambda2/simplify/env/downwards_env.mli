@@ -53,8 +53,6 @@ val propagating_float_consts : t -> bool
 
 val at_unit_toplevel : t -> bool
 
-val set_at_unit_toplevel_state : t -> bool -> t
-
 val is_defined_at_toplevel : t -> Variable.t -> bool
 
 val add_symbol_projection : t -> Variable.t -> Symbol_projection.t -> t
@@ -74,8 +72,6 @@ val bump_current_level_scope : t -> t
 val get_continuation_scope : t -> Scope.t
 
 val typing_env : t -> Flambda2_types.Typing_env.t
-
-val define_continuations : can_be_lifted:bool -> t -> Continuation.t list -> t
 
 val define_variable : t -> Bound_var.t -> Flambda_kind.t -> t
 
@@ -144,12 +140,6 @@ val find_code_exn : t -> Code_id.t -> Code_or_metadata.t
 
 (** This function raises if the code ID is unbound. *)
 val find_code_metadata_exn : t -> Code_id.t -> Code_metadata.t
-
-val set_inlined_debuginfo : t -> from:t -> t
-
-(** For simplifying terms whose debuginfo is already in the current inlining
-    context. *)
-val clear_inlined_debuginfo : t -> t
 
 val merge_inlined_debuginfo_and_forward_inlined_attribute :
   t ->
@@ -225,6 +215,8 @@ val enter_closure :
   exn_continuation:Continuation.t ->
   my_closure:Variable.t ->
   my_alloc_region:Variable.t ->
+  loopify_state:Loopify_state.t ->
+  is_cold:bool ->
   t ->
   t
 
@@ -245,33 +237,55 @@ val set_inlining_history_tracker : Inlining_history.Tracker.t -> t -> t
 
 val relative_history : t -> Inlining_history.Relative.t
 
-val loopify_state : t -> Loopify_state.t
+val with_typing_acc : Flambda2_types.Typing_acc.t -> t -> t
 
-val set_loopify_state : Loopify_state.t -> t -> t
-
-val with_code_age_relation : Code_age_relation.t -> t -> t
-
-val defined_variables_by_scope : t -> Lifted_cont_params.t list
-
-val enter_continuation_handler : Lifted_cont_params.t -> t -> t
+val enter_set_of_handlers :
+  t ->
+  lifted_free_vars:Lifted_free_var.t list ->
+  lifted_params:Bound_parameters.t ->
+  is_cold:bool ->
+  at_unit_toplevel:bool ->
+  t
 
 val add_lifted_constant_state :
   ?maybe_already_defined:unit -> t -> Lifted_constant_state.t -> t
 
-val variables_defined_in_current_continuation : t -> Lifted_cont_params.t
+(** {2 Continuation lifting analysis}
 
+    The following functions track information about the current continuation. *)
+
+(** Record a liftable let cont seen in the current environment, increasing the
+    lifting cost accordingly. *)
+val add_liftable_let_cont : t -> t
+
+(** The cost is the total number of lifted params that specialization would
+    create. *)
 val cost_of_lifting_continuations_out_of_current_one : t -> int
 
-val add_lifting_cost : int -> t -> t
+(** {2 Lifted continuations}
 
-val must_inline : t -> bool
+    The lifted continuations are the continuations currently in scope that have
+    been lifted out of a specialized handler. The handler for a lifted
+    continuation has extra parameters for the free variables in the scope it was
+    originally defined in, and their uses need to be rewritten to add additional
+    arguments representing those lifted free variables. *)
 
-val replay_history : t -> Replay_history.t
+(** Record that a continuation has been lifted, with its free variables: its
+    uses in the scope of this environment will pass the corresponding arguments,
+    before the other arguments (after them for an exception handler). *)
+val add_lifted_continuation :
+  t ->
+  Continuation.t ->
+  free_vars:Lifted_free_var.t list ->
+  is_exn_handler:bool ->
+  t
 
-val with_replay_history : (Replay_history.t * bool) option -> t -> t
+val has_lifted_params : t -> Continuation.t -> bool
 
-val record_inlining_decision :
-  apply:Apply_expr.t -> Call_site_inlining_decision_type.t -> t -> t
+val add_lifted_args_to_apply_cont : t -> Apply_cont.t -> Apply_cont.t
+
+val add_lifted_args_to_exn_continuation :
+  t -> Exn_continuation.t -> Exn_continuation.t
 
 val with_join_analysis :
   Apply_cont_rewrite_id.t Join_analysis.t option -> t -> t
@@ -283,12 +297,21 @@ val map_specialization_cost :
 
 val specialization_cost : t -> Specialization_cost.t
 
-val denv_for_lifted_continuation : denv_for_join:t -> denv:t -> t
-
-val has_seen_a_non_liftable_continuation : t -> bool
-
-val set_has_seen_a_non_liftable_continuation : t -> t
-
 val is_cold : t -> bool
 
 val mark_as_cold : t -> t
+
+(** [for_resimplification env] returns a new environment suitable for
+    re-simplifying a term that has already been simplified and partially
+    rebuilt.
+
+    In particular, any pending rewrites (e.g. inlined debuginfo, lifted
+    continuation parameters) are removed from [env]. *)
+val for_resimplification : t -> t
+
+(** [for_code_motion ~origin ~destination] returns a new environment suitable
+    for simplifying a term initially found in environment [origin] and moved to
+    environment [destination], where it will be simplified. *)
+val for_code_motion : origin:t -> destination:t -> t
+
+val enter_switch_arm : t -> is_cold:bool -> t

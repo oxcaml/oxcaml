@@ -18,6 +18,7 @@ module ART = Are_rebuilding_terms
 module DA = Downwards_acc
 module DE = Downwards_env
 module LCS = Lifted_constant_state
+module TA = Flambda2_types.Typing_acc
 module TE = Flambda2_types.Typing_env
 module UE = Upwards_env
 
@@ -69,11 +70,17 @@ let find_code_metadata dacc code_id =
      Misc.fatal_errorf "Could not find code for %a" Code_id.print code_id)
   |> Code_or_metadata.code_metadata
 
-let create ~flow_result ~compute_slot_offsets uenv dacc =
+let create ~initial_lifted_constants ~flow_result ~compute_slot_offsets uenv
+    dacc =
+  (* CR bclement: Passing the [initial_lifted_constants] is unfortunate; we do
+     it to make sure we only sort the constants that appear in the body of the
+     function when speculatively inlining at toplevel. *)
   let slot_offsets : _ Or_unknown.t =
     if compute_slot_offsets then Known Slot_offsets.empty else Unknown
   in
-  let lcs = DA.get_lifted_constants dacc in
+  let lcs =
+    LCS.diff ~ancestor:initial_lifted_constants (DA.get_lifted_constants dacc)
+  in
   let lifted_constants : lifted_constants =
     match DE.closure_info (DA.denv dacc) with
     | Not_in_a_closure ->
@@ -107,7 +114,8 @@ let creation_dacc t = t.creation_dacc
 
 let uenv t = t.uenv
 
-let code_age_relation t = TE.code_age_relation (DA.typing_env t.creation_dacc)
+let code_age_relation t =
+  TA.code_age_relation (TE.typing_acc (DA.typing_env t.creation_dacc))
 
 let lifted_constants t = t.lifted_constants
 

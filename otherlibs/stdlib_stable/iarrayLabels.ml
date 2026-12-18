@@ -138,7 +138,7 @@ let[@inline always] unsafe_init_local l (f : (int -> 'a @ local) @ local) =
     end in
     unsafe_of_local_array (go 0)
 
-(* The implementation is copied from [Array] so that [f] can be [local_] *)
+(* The implementation is copied from [Array] so that [f] can be [@ local] *)
 let init l (f @ local) =
   if l = 0 then unsafe_of_array [||] else
   if l < 0 then invalid_arg "Iarray.init"

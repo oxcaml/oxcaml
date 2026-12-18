@@ -19,7 +19,6 @@ type ocaml =
     nopervasives : bool;
     strict_formats : bool;
     syntax_quotations : bool;
-    legacy_mode_syntax : bool;
     scope_args : Clflags.scope_arg list;
     ppx : string with_workdir list;
     pp : string with_workdir option;
@@ -58,7 +57,6 @@ let dump_ocaml x =
       ("nopervasives", `Bool x.nopervasives);
       ("strict_formats", `Bool x.strict_formats);
       ("syntax_quotations", `Bool x.syntax_quotations);
-      ("legacy_mode_syntax", `Bool x.legacy_mode_syntax);
       ( "scope_args",
         Json.list
           (fun (arg : Clflags.scope_arg) ->
@@ -104,6 +102,17 @@ let marg_path f =
 let marg_commandline f =
   Marg.param "command" (fun workval acc ->
       f { workdir = unsafe_get_cwd (); workval } acc)
+
+(** The arguments read from the file take the place of the flag, as for the
+    compiler's [-args] and [-args0]. *)
+let marg_args_file read : _ Marg.t =
+ fun args acc ->
+  match args with
+  | [] -> failwith "expects a file argument"
+  | file :: args -> (
+    match read (canonicalize_filename file) with
+    | extra_args -> (Array.to_list extra_args @ args, acc)
+    | exception Sys_error msg -> failwith msg)
 
 (** {1 Merlin high-level settings} *)
 
@@ -1133,12 +1142,6 @@ let ocaml_flags =
       Marg.unit (fun ocaml -> { ocaml with syntax_quotations = false }),
       " Do not lex quotation syntax in files without a #syntax quotations \
        directive" );
-    ( "-legacy-mode-syntax",
-      Marg.unit (fun ocaml -> { ocaml with legacy_mode_syntax = true }),
-      " Accept the legacy local_ and global_ mode syntax" );
-    ( "-no-legacy-mode-syntax",
-      Marg.unit (fun ocaml -> { ocaml with legacy_mode_syntax = false }),
-      " Reject the legacy local_ and global_ mode syntax" );
     ( "-open",
       Marg.param "module" (fun md ocaml ->
           { ocaml with scope_args = Clflags.Open md :: ocaml.scope_args }),
@@ -1177,6 +1180,14 @@ let ocaml_flags =
             } )
         | _ -> failwith "expects a module name and a compilation unit"),
       "<name> <unit>  Refer to the compilation unit <unit> as <name>" );
+    ( "-args",
+      marg_args_file Arg.read_arg,
+      "<file> Read additional newline-terminated command line arguments from \
+       <file>" );
+    ( "-args0",
+      marg_args_file Arg.read_arg0,
+      "<file> Read additional null character terminated command line arguments \
+       from <file>" );
     ( "-ppx",
       marg_commandline (fun command ocaml ->
           { ocaml with ppx = command :: ocaml.ppx }),
@@ -1280,7 +1291,6 @@ let initial =
         nopervasives = false;
         strict_formats = false;
         syntax_quotations = Config.syntax_quotations;
-        legacy_mode_syntax = Config.legacy_mode_syntax;
         scope_args = [];
         ppx = [];
         pp = None;

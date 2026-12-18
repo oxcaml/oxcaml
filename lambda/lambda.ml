@@ -505,6 +505,7 @@ type primitive =
   | Pset_ptr of layout * modify_mode
   | Pget_ext_ptr of layout * Asttypes.mutable_flag
   | Pset_ext_ptr of layout * modify_mode
+  | Pset_pinned_ptr of layout
   | Pbox of layout * locality_mode
   | Punbox of layout
 
@@ -2164,6 +2165,7 @@ let sort_vars_of_primitive = function
   | Pset_ptr (layout, _)
   | Pget_ext_ptr (layout, _)
   | Pset_ext_ptr (layout, _)
+  | Pset_pinned_ptr layout
   | Patomic_load_idx { layout }
   | Patomic_set_idx { layout; mode = _ }
   | Patomic_exchange_idx { layout; mode = _ }
@@ -3036,7 +3038,7 @@ let alloc_mode_of_primitive_description (p : external_call_description) =
          about local allocation.  (However if [p.prim_alloc = false] we
          do actually know that the primitive does not allocate on the heap.) *)
       Some Stack
-    | (Prim_global | Prim_poly), _ ->
+    | (Prim_global | Prim_poly | Prim_mode_poly), _ ->
       (* For primitives that definitely do not allocate locally,
          [p.prim_alloc = false] actually tells us that the primitive does
          not allocate at all.
@@ -3301,7 +3303,7 @@ let primitive_may_allocate : primitive -> locality_mode option = function
   | Parray_element_size_in_bytes _
   | Pget_idx _ | Pset_idx _
   | Pget_ptr _ | Pset_ptr _
-  | Pget_ext_ptr _ | Pset_ext_ptr _
+  | Pget_ext_ptr _ | Pset_ext_ptr _ | Pset_pinned_ptr _
   | Ppeek _ | Ppoke _ ->
     None
   | Pmake_idx_field _
@@ -3509,7 +3511,7 @@ let primitive_can_raise prim =
   | Pidx_deepen _
   | Pget_idx _ | Pset_idx _
   | Pget_ptr _ | Pset_ptr _
-  | Pget_ext_ptr _ | Pset_ext_ptr _
+  | Pget_ext_ptr _ | Pset_ext_ptr _ | Pset_pinned_ptr _
   | Ppeek _ | Ppoke _ | Pbox _ | Punbox _ ->
     false
 
@@ -3588,7 +3590,8 @@ let layout_of_extern_repr : extern_repr -> _ = function
 
 let extern_repr_involves_unboxed_products_or_void extern_repr =
   match extern_repr with
-  | Same_as_ocaml_repr (Product _ | Base Void)
+  | Same_as_ocaml_repr
+      (Product _ | Base Void | Addressable (Product _ | Base Void))
   | Unpacked_product _ ->
     true
   | Same_as_ocaml_repr (Base _)
@@ -4065,6 +4068,7 @@ let primitive_result_layout (p : primitive) =
   | Pset_ptr _ -> layout_unit
   | Pget_ext_ptr (layout, _) -> layout
   | Pset_ext_ptr _ -> layout_unit
+  | Pset_pinned_ptr _ -> layout_unit
   | Pbox (_layout, _) ->
     (* CR box: Once we box some things as tagged immediates, we should compute
        a more precise layout here. For instance, a [bits8 box] could get

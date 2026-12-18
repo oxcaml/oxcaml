@@ -1866,9 +1866,8 @@ let convert_pget_indirect ~machine_width ~dbg primitive layout
   [H.maybe_create_unboxed_product reads]
 
 let convert_pset_indirect ~machine_width ~dbg primitive write_offset_kind layout
-    mode ~ptr ~idx ~new_values : H.expr_primitive list =
+    ~ptr ~idx ~new_values : H.expr_primitive list =
   needs_64_bit_target ~machine_width primitive dbg;
-  let mode = Alloc_mode.For_assignments.from_lambda mode in
   let offsets, kinds =
     block_index_access_offsets_and_kinds ~machine_width layout idx
   in
@@ -1876,10 +1875,7 @@ let convert_pset_indirect ~machine_width ~dbg primitive write_offset_kind layout
     Misc.Stdlib.List.map3
       (fun kind offset new_value ->
         H.Ternary
-          ( Write_offset (write_offset_kind, kind, mode),
-            ptr,
-            Prim offset,
-            new_value ))
+          (Write_offset (write_offset_kind, kind), ptr, Prim offset, new_value))
       kinds offsets new_values
   in
   [H.Sequence writes]
@@ -3604,11 +3600,13 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
        length 2 as first arg to ptr primitive %a (%a)"
       Printlambda.primitive prim H.print_list_of_lists_of_simple_or_prim args
   | Pset_idx (layout, mode), [[ptr]; [idx]; new_values] ->
-    convert_pset_indirect ~machine_width ~dbg prim Into_block layout mode ~ptr
-      ~idx ~new_values
+    convert_pset_indirect ~machine_width ~dbg prim
+      (Into_block (Alloc_mode.For_assignments.from_lambda mode))
+      layout ~ptr ~idx ~new_values
   | Pset_ptr (layout, mode), [[ptr; idx]; new_values] ->
-    convert_pset_indirect ~machine_width ~dbg prim Into_block_or_off_heap layout
-      mode ~ptr ~idx ~new_values
+    convert_pset_indirect ~machine_width ~dbg prim
+      (Into_block_or_off_heap (Alloc_mode.For_assignments.from_lambda mode))
+      layout ~ptr ~idx ~new_values
   | Pset_ptr _, [([] | [_] | _ :: _ :: _ :: _); _] ->
     Misc.fatal_errorf
       "Closure_convertion.convert_primitive: Expected unboxed product of \
@@ -3618,8 +3616,12 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     convert_pget_indirect ~machine_width ~dbg prim layout mut ~ptr:null_base
       ~idx
   | Pset_ext_ptr (layout, mode), [[idx]; new_values] ->
-    convert_pset_indirect ~machine_width ~dbg prim Into_block_or_off_heap layout
-      mode ~ptr:null_base ~idx ~new_values
+    convert_pset_indirect ~machine_width ~dbg prim
+      (Into_block_or_off_heap (Alloc_mode.For_assignments.from_lambda mode))
+      layout ~ptr:null_base ~idx ~new_values
+  | Pset_pinned_ptr layout, [[idx]; new_values] ->
+    convert_pset_indirect ~machine_width ~dbg prim Into_heap layout
+      ~ptr:null_base ~idx ~new_values
   | Pbox (layout, mode), [args] ->
     let mode =
       Alloc_mode.For_allocations.from_lambda mode ~current_alloc_region
@@ -3712,7 +3714,8 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       | Patomic_load_field _ | Patomic_set_mixed_field _ | Ppoke _
       | Pphys_equal _
       | Pscalar (Binary _)
-      | Patomic_load_idx _ | Pget_idx _ | Pset_ptr _ | Pset_ext_ptr _ ),
+      | Patomic_load_idx _ | Pget_idx _ | Pset_ptr _ | Pset_ext_ptr _
+      | Pset_pinned_ptr _ ),
       ( []
       | [_]
       | _ :: _ :: _ :: _

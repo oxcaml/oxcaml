@@ -4,7 +4,7 @@ let $. = Block 0 () in
 let `region` = %begin_region () in
 (let Pmakearray = %array.`imm`.mut.`toplevel`.local[`region`] (3, 3) in
  apply ccall &toplevel inlining_state(depth(10))
-   ($`*extern*`.caml_ba_create : val * val * val -> val)
+   ($`*extern*`.caml_ba_create : val? * val? * val? -> val?)
      (8, 0, Pmakearray)
      -> k)
   where k (region_return : val) =
@@ -35,7 +35,7 @@ let `region` = %begin_region () in
                   ($Stdlib.camlStdlib__print_int_45_96)
               in
               (apply ccall &toplevel inlining_state(depth(20))
-                 ($`*extern*`.caml_format_int : val * val -> val)
+                 ($`*extern*`.caml_format_int : val? * val? -> val?)
                    ($Stdlib.camlStdlib__immstring_19, i)
                    -> k1
                  where k1 (apply_result : val) =
@@ -43,7 +43,7 @@ let `region` = %begin_region () in
                    let Pstringlength = %tag_imm (prim_4) in
                    (apply ccall &toplevel inlining_state(depth(20))
                       ($`*extern*`.caml_ml_output
-                       : val * val * val * val -> val)
+                       : val? * val? * val? * val? -> val?)
                         (stdout, apply_result, 0, Pstringlength)
                         -> k1
                       where k1 (param) =

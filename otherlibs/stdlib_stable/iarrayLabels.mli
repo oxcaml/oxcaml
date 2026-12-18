@@ -583,7 +583,7 @@ val combine_local
 
 (** {1 Sorting} *)
 
-(* CR-someday aspectorzabusky: The comparison functions could be [local_] if we
+(* CR-someday aspectorzabusky: The comparison functions could be [@ local] if we
    changed [Array] *)
 
 val sort
@@ -616,7 +616,8 @@ val sort
 
 (* MISSING: Requires rewriting the sorting algorithms
 val sort_local :
-  cmp:(local_ 'a -> local_ 'a -> int) -> local_ 'a iarray -> local_ 'a iarray
+  cmp:('a @ local -> 'a @ local -> int) ->
+  'a iarray @ local -> 'a iarray @ local
 (** The locally-constrained and locally-allocating version of [sort]. *)
 *)
 
@@ -634,7 +635,8 @@ val stable_sort
 
 (* MISSING: Requires rewriting the sorting algorithms
 val stable_sort_local :
-  cmp:(local_ 'a -> local_ 'a -> int) -> local_ 'a iarray -> local_ 'a iarray
+  cmp:('a @ local -> 'a @ local -> int) ->
+  'a iarray @ local -> 'a iarray @ local
 (** The locally-constrained and locally-allocating version of [stable_sort]. *)
 *)
 
@@ -646,7 +648,8 @@ val fast_sort
 
 (* MISSING: Requires rewriting the sorting algorithms
 val fast_sort_local :
-  cmp:(local_ 'a -> local_ 'a -> int) -> local_ 'a iarray -> local_ 'a iarray
+  cmp:('a @ local -> 'a @ local -> int) ->
+  'a iarray @ local -> 'a iarray @ local
 (** The locally-constrained and locally-allocating version of [fast_sort]. *)
 *)
 
@@ -656,7 +659,7 @@ val to_seq : ('a : value_or_null mod separable). 'a iarray -> 'a Seq.t
 (** Iterate on the immutable array, in increasing order. *)
 
 (* MISSING: No meaningful local [Seq.t]s
-val to_seq_local : local_ 'a iarray -> local_ 'a Seq.t
+val to_seq_local : 'a iarray @ local -> 'a Seq.t @ local
 (** The locally-allocating version of [to_seq]. *)
 *)
 
@@ -665,7 +668,7 @@ val to_seqi : ('a : value_or_null mod separable). 'a iarray -> (int * 'a) Seq.t
     elements. *)
 
 (* MISSING: No meaningful local [Seq.t]s
-val to_seqi_local : local_ 'a iarray -> local_ (int * 'a) Seq.t
+val to_seqi_local : 'a iarray @ local -> (int * 'a) Seq.t @ local
 (** The locally-allocating version of [to_seqi]. *)
 *)
 
@@ -673,7 +676,7 @@ val of_seq : ('a : value_or_null mod separable). 'a Seq.t -> 'a iarray
 (** Create an immutable array from the generator *)
 
 (* MISSING: No meaningful local [Seq.t]s
-val of_seq_local : local_ 'a Seq.t -> local_ 'a iarray
+val of_seq_local : 'a Seq.t @ local -> 'a iarray @ local
 (** The locally-allocating version of [of_seq]. *)
 *)
 

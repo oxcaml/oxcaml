@@ -50,102 +50,199 @@ module Disable_inlining = struct
     | Do_not_disable_inlining -> Format.fprintf ppf "Do_not_disable_inlining"
 end
 
-type t =
-  { round : int;
-    machine_width : Target_system.Machine_width.t;
-    typing_env : TE.t;
-    inlined_debuginfo : Inlined_debuginfo.t;
+(* Continuation lifting involves two different kinds of information.
+
+   The lifting analysis is about the current continuation handler: it records
+   the cost of lifting continuations out of it, should the decision to do so be
+   made. It is reset when entering a continuation handler.
+
+   The lifted continuations are the liftings that have already been decided, for
+   the continuations in scope: their uses must pass the arguments for their
+   lifted params. They are not reset when entering a continuation handler, since
+   lifted continuations can be used from the handlers of other continuations. *)
+
+type lifting_analysis =
+  { num_variables_defined : int;
+        (* Number of variables defined so far by the current continuation
+           handler (including its parameters): the number of parameters that
+           would have to be added to a let cont lifted out of it. *)
+    cost_of_lifting : int
+        (* The number of parameters that would have to be created if all the let
+           conts seen so far in the current continuation's handler were lifted
+           out of it. *)
+  }
+
+type lifted_continuations =
+  { continuations :
+      (Lifted_free_var.t list * is_exn_handler:bool) Continuation.Map.t;
+        (* The continuations that have been lifted (out of a continuation being
+           specialized), with their free variables, and whether they are
+           exception handlers. *)
+    free_var_args : Simple.t Variable.Map.t
+        (* For each free variable of the lifted continuations, the argument that
+           stands for it in the current scope, or a variable that is itself a
+           free variable (see [lifted_free_var_arg]). *)
+  }
+
+(* The "source context" is the part of the environment that depends on the
+   location of the code being simplified in the original term.
+
+   When a piece of code is moved into a different context (such as when inlining
+   or lifting a continuation), this contains the information that must be taken
+   from the original context of the code (e.g. for inlining, the information
+   must be taken from the context of the [apply_cont]; for lifting, it must be
+   taken from the context of the [let cont] prior to being lifted). *)
+type source_context =
+  { delayed_rewrites : delayed_rewrites;
     disable_inlining : Disable_inlining.t;
     disable_partial_application_stub_generation : bool;
-    inlined_attribute_to_forward :
-      (Inlined_attribute.t * forwarded_from:Inlined_debuginfo.t) option;
     inlining_state : Inlining_state.t;
+    inlining_history_tracker : Inlining_history.Tracker.t
+  }
+
+(* The "delayed rewrites" contain the part of the source context that apply
+   "lazy" rewriting to the term as it is being processed. This is the part of
+   the source environment that needs to be reset when re-simplifying a partially
+   rebuilt term, as those rewrites have already been applied. *)
+and delayed_rewrites =
+  { inlined_attribute_to_forward :
+      (Inlined_attribute.t * forwarded_from:Inlined_debuginfo.t) option;
+    inlined_debuginfo : Inlined_debuginfo.t;
+    lifted_continuations : lifted_continuations
+  }
+
+(* The "unit info" is the part of the environment that is shared by all code in
+   a given compilation unit. This should be constant within a single
+   simplification pass. *)
+type unit_info =
+  { round : int;
+    machine_width : Target_system.Machine_width.t;
     propagating_float_consts : bool;
-    at_unit_toplevel : bool;
     unit_toplevel_return_continuation : Continuation.t;
     unit_toplevel_exn_continuation : Continuation.t;
     unit_toplevel_alloc_region : Variable.t;
-    variables_defined_at_toplevel : Variable.Set.t;
-    cse : CSE.t;
-    comparison_results : Comparison_result.t Variable.Map.t;
-    are_rebuilding_terms : Are_rebuilding_terms.t;
-    closure_info : Closure_info.t;
     get_imported_code : unit -> Exported_code.t;
-    all_code : Code.t Code_id.Map.t;
-    inlining_history_tracker : Inlining_history.Tracker.t;
-    loopify_state : Loopify_state.t;
-    replay_history : Replay_history.t;
-        (* Replay history for the current continuation handler (or toplevel) *)
-    specialization_cost : Specialization_cost.t;
-    (* Accumulator to record whether the handler of the current continuation can
-       be specialized, or whether there are reasons why it could not (or rather
-       why it would not be beneficial) *)
-    join_analysis : Apply_cont_rewrite_id.t Join_analysis.t option;
-    (* Analysis from the latest join point. *)
-    defined_variables_by_scope : Lifted_cont_params.t list;
-        (* Stack of variables defined. The first element of the list refers to
-           variables defined by the current continuation, and the last element
-           of the list to variables that are defined at toplevel. We use the
-           type [Lifted_cont_params.t] because the current only use of this
-           field is the continuation lifting process. *)
-    lifted : Variable.Set.t;
-        (* This field provides a fast access to the set of parameters (as
-           variables) added to the current continuation by the continuation
-           lifting process. For these variables, it's important that we do not
-           generate a fresh [Lifted_cont_param] when we execute
-           [define_variable]. Note that this set will always be a subset of the
-           head of the defined_variables_by_scope field. *)
-    cost_of_lifting_continuations_out_of_current_one : int;
-        (* This cost is the number of parameters that would have to be created
-           if we lifted all continuations that are defined in the current
-           continuation's handler. *)
-    has_seen_a_non_liftable_continuation : bool;
-        (* This flag is used to mark as non-liftable any continuation that is
-           bound after a non-liftable continuation, since any continuation bound
-           after a non-liftable continuation may refer to it.
-
-           CR gbury: we may not need to do this if we had free_names on handlers
-           that we have not explored yet. *)
-    is_cold : bool;
-        (* This flag is used to mark cold contexts, i.e. the body of cold
-           functions and continuations. *)
     ppf_dump : Format.formatter
         (* This is used to dump intermediate representation via the mechanism in
            [Flambda_dump]. *)
   }
 
+type continuation_context =
+  { specialization_cost : Specialization_cost.t;
+    (* Accumulator to record whether the handler of the current continuation can
+       be specialized, or whether there are reasons why it could not (or rather
+       why it would not be beneficial) *)
+    join_analysis : Apply_cont_rewrite_id.t Join_analysis.t option;
+    (* Analysis since the start of this continuation. *)
+    lifting_analysis : lifting_analysis
+  }
+
+type runtime_context =
+  { at_unit_toplevel : bool;
+    is_cold : bool
+        (* This flag is used to mark cold contexts, i.e. the body of cold
+           functions and continuations. *)
+  }
+
+(* The environment is split into separate sections depending on how they get
+   propagated during the traversal (we use [_info] when the information is
+   frozen, and [_context] when it can be updated as we explore the term).
+
+   The difference between the [continuation_context], [source_context], and
+   [runtime_context] is in how they are propagated when entering a continuation
+   handler and when moving code around (e.g. inlining and lifting).
+
+   Inside a continuation handler:
+
+   - The [source_context] before the [let cont] is preserved;
+
+   - The [continuation_context] is reset;
+
+   - The [runtime_context] is combined from that of the [let cont] and of the
+   continuation uses;
+
+   - All other fields from the [let cont] environment are valid, but might (if
+   join points are enabled) be refined from the continuation uses.
+
+   When moving code (continuation inlining, continuation lifting):
+
+   - The [source_context] of the original location is preserved;
+
+   - The [runtime_context] is combined from that of the origin and destination.
+
+   - All other fields are taken from the destination environment. *)
+type t =
+  { unit_info : unit_info;
+        (** Information shared with all code in the current compilation unit. *)
+    closure_info : Closure_info.t;
+        (** Information shared with all code in the current closure. *)
+    continuation_context : continuation_context;
+        (** Information related to the current continuation.
+
+            Reset when entering a continuation handler. *)
+    source_context : source_context;
+        (** Information related to the position in the source term (e.g.
+            information related to inlining and continuation lifting).
+
+            The [source_context] inside a continuation handler is the same as
+            the [source_context] of the [let cont], and when moving code, the
+            [source_context] is that of the original location of the code. *)
+    runtime_context : runtime_context;
+        (** Approximations about how often the code is expected to run. *)
+    typing_env : TE.t;
+    variables_defined_at_toplevel : Variable.Set.t;
+    cse : CSE.t;
+    comparison_results : Comparison_result.t Variable.Map.t;
+    are_rebuilding_terms : Are_rebuilding_terms.t;
+    all_code : Code.t Code_id.Map.t
+  }
+
+let empty_lifting_analysis = { num_variables_defined = 0; cost_of_lifting = 0 }
+
+let no_lifted_continuations =
+  { continuations = Continuation.Map.empty; free_var_args = Variable.Map.empty }
+
+let no_delayed_rewrites =
+  { inlined_debuginfo = Inlined_debuginfo.none;
+    lifted_continuations = no_lifted_continuations;
+    inlined_attribute_to_forward = None
+  }
+
 let print ppf
-    { round;
-      machine_width;
+    { unit_info =
+        { round;
+          machine_width;
+          propagating_float_consts;
+          unit_toplevel_return_continuation;
+          unit_toplevel_exn_continuation;
+          unit_toplevel_alloc_region;
+          get_imported_code = _;
+          ppf_dump = _
+        };
+      closure_info;
+      source_context =
+        { delayed_rewrites =
+            { inlined_debuginfo;
+              inlined_attribute_to_forward;
+              lifted_continuations = _
+            };
+          disable_inlining;
+          disable_partial_application_stub_generation;
+          inlining_state;
+          inlining_history_tracker = _
+        };
+      continuation_context =
+        { specialization_cost;
+          lifting_analysis = { num_variables_defined; cost_of_lifting };
+          join_analysis
+        };
+      runtime_context = { at_unit_toplevel; is_cold };
       typing_env;
-      inlined_debuginfo;
-      disable_inlining;
-      disable_partial_application_stub_generation;
-      inlined_attribute_to_forward;
-      inlining_state;
-      propagating_float_consts;
-      at_unit_toplevel;
-      unit_toplevel_exn_continuation;
       variables_defined_at_toplevel;
       cse;
       comparison_results;
       are_rebuilding_terms;
-      closure_info;
-      unit_toplevel_return_continuation;
-      unit_toplevel_alloc_region;
-      all_code;
-      get_imported_code = _;
-      inlining_history_tracker = _;
-      loopify_state;
-      replay_history;
-      specialization_cost;
-      defined_variables_by_scope;
-      lifted = _;
-      cost_of_lifting_continuations_out_of_current_one;
-      has_seen_a_non_liftable_continuation;
-      join_analysis;
-      is_cold;
-      ppf_dump = _
+      all_code
     } =
   let open! Misc.Sexp in
   print ppf
@@ -176,64 +273,39 @@ let print ppf
       a "are_rebuilding_terms" are_rebuilding_terms Are_rebuilding_terms.print;
       a "closure_info" closure_info Closure_info.print;
       a "all_code" all_code (Code_id.Map.print Code.print);
-      a "loopify_state" loopify_state Loopify_state.print;
-      a "replay_history" replay_history Replay_history.print;
       a "specialization_cost" specialization_cost Specialization_cost.print;
       a "join_analysis" join_analysis
         (Format.pp_print_option Join_analysis.print ~none:(fun ppf () ->
              Format.fprintf ppf "()"));
-      a "defined_variables_by_scope" defined_variables_by_scope
-        (Format.pp_print_list ~pp_sep:Format.pp_print_space
-           Lifted_cont_params.print);
-      d "cost_of_lifting_continuations_out_of_current_one"
-        cost_of_lifting_continuations_out_of_current_one;
-      b "has_seen_a_non_liftable_continuation"
-        has_seen_a_non_liftable_continuation;
+      d "variables_defined_in_current_continuation" num_variables_defined;
+      d "cost_of_lifting_continuations_out_of_current_one" cost_of_lifting;
       b "is_cold" is_cold ]
 
-let define_continuations ~can_be_lifted t conts =
-  let replay_history =
-    Replay_history.define_continuations ~can_be_lifted conts t.replay_history
-  in
-  { t with replay_history }
-
 let define_variable0 ~extra t var kind =
-  let replay_history =
-    if extra
-    then t.replay_history
-    else Replay_history.define_variable (Bound_var.var var) t.replay_history
-  in
-  let defined_variables_by_scope =
-    if extra || Variable.Set.mem (Bound_var.var var) t.lifted
-    then t.defined_variables_by_scope
+  let continuation_context =
+    (* Extra params, and variables that cannot be used in normal mode, are never
+       free variables of lifted continuations (see [Simplify_let_cont_expr]). *)
+    if extra || not (Name_mode.is_normal (Bound_var.name_mode var))
+    then t.continuation_context
     else
-      match t.defined_variables_by_scope with
-      | [] -> Misc.fatal_errorf "Empty stack of defined variables in denv."
-      | variables_defined_in_current_continuation :: r ->
-        let kind = Flambda_kind.With_subkind.anything kind in
-        let variables_defined_in_current_continuation =
-          Lifted_cont_params.new_param ~replay_history
-            variables_defined_in_current_continuation
-            (Bound_parameter.create (Bound_var.var var) kind
-               (Bound_var.debug_uid var))
-        in
-        variables_defined_in_current_continuation :: r
+      { t.continuation_context with
+        lifting_analysis =
+          { t.continuation_context.lifting_analysis with
+            num_variables_defined =
+              t.continuation_context.lifting_analysis.num_variables_defined + 1
+          }
+      }
   in
   let typing_env =
     let var = Bound_name.create_var var in
     TE.add_definition t.typing_env var kind
   in
   let variables_defined_at_toplevel =
-    if t.at_unit_toplevel
+    if t.runtime_context.at_unit_toplevel
     then Variable.Set.add (Bound_var.var var) t.variables_defined_at_toplevel
     else t.variables_defined_at_toplevel
   in
-  { t with
-    typing_env;
-    replay_history;
-    variables_defined_at_toplevel;
-    defined_variables_by_scope
-  }
+  { t with typing_env; variables_defined_at_toplevel; continuation_context }
 
 let define_variable t var kind =
   (define_variable0 [@inlined hint]) ~extra:false t var kind
@@ -245,90 +317,112 @@ let create ~ppf_dump ~round ~machine_width ~(resolver : resolver)
     ~(get_imported_code : get_imported_code) ~propagating_float_consts
     ~unit_toplevel_exn_continuation ~unit_toplevel_return_continuation
     ~toplevel_my_alloc_region =
+  let unit_info =
+    { round;
+      machine_width;
+      propagating_float_consts;
+      unit_toplevel_return_continuation;
+      unit_toplevel_alloc_region = toplevel_my_alloc_region;
+      unit_toplevel_exn_continuation;
+      get_imported_code;
+      ppf_dump
+    }
+  in
+  let source_context =
+    { delayed_rewrites =
+        { inlined_debuginfo = Inlined_debuginfo.none;
+          inlined_attribute_to_forward = None;
+          lifted_continuations = no_lifted_continuations
+        };
+      disable_inlining = Do_not_disable_inlining;
+      disable_partial_application_stub_generation = false;
+      inlining_state = Inlining_state.default ~round;
+      inlining_history_tracker =
+        Inlining_history.Tracker.empty (Current_unit.get_cu_exn ())
+    }
+  in
   let typing_env = TE.create ~machine_width ~resolver in
-  { round;
-    machine_width;
+  { unit_info;
+    closure_info = Closure_info.not_in_a_closure;
+    source_context;
+    continuation_context =
+      { specialization_cost = Specialization_cost.cannot_specialize At_toplevel;
+        lifting_analysis = empty_lifting_analysis;
+        join_analysis = None
+      };
+    runtime_context = { at_unit_toplevel = true; is_cold = false };
     typing_env;
-    inlined_debuginfo = Inlined_debuginfo.none;
-    disable_inlining = Do_not_disable_inlining;
-    disable_partial_application_stub_generation = false;
-    inlined_attribute_to_forward = None;
-    inlining_state = Inlining_state.default ~round;
-    propagating_float_consts;
-    at_unit_toplevel = true;
-    unit_toplevel_return_continuation;
-    unit_toplevel_exn_continuation;
-    unit_toplevel_alloc_region = toplevel_my_alloc_region;
     variables_defined_at_toplevel = Variable.Set.empty;
     cse = CSE.empty;
     comparison_results = Variable.Map.empty;
     are_rebuilding_terms = Are_rebuilding_terms.are_rebuilding;
-    closure_info = Closure_info.not_in_a_closure;
-    all_code = Code_id.Map.empty;
-    get_imported_code;
-    inlining_history_tracker =
-      Inlining_history.Tracker.empty (Current_unit.get_cu_exn ());
-    loopify_state = Loopify_state.do_not_loopify;
-    replay_history = Replay_history.first_pass;
-    specialization_cost = Specialization_cost.cannot_specialize At_toplevel;
-    defined_variables_by_scope = [Lifted_cont_params.empty];
-    lifted = Variable.Set.empty;
-    cost_of_lifting_continuations_out_of_current_one = 0;
-    has_seen_a_non_liftable_continuation = false;
-    join_analysis = None;
-    is_cold = false;
-    ppf_dump
+    all_code = Code_id.Map.empty
   }
 
-let ppf_dump t = t.ppf_dump
+let[@inline] map_source_context t f =
+  { t with source_context = (f [@inlined hint]) t.source_context }
+
+let[@inline] map_delayed_rewrites t f =
+  map_source_context t (fun source_context ->
+      { source_context with
+        delayed_rewrites = (f [@inlined hint]) source_context.delayed_rewrites
+      })
+
+let ppf_dump t = t.unit_info.ppf_dump
 
 let all_code t = t.all_code
 
-let machine_width t = t.machine_width
+let machine_width t = t.unit_info.machine_width
 
 let resolver t = TE.resolver t.typing_env
 
 let typing_env t = t.typing_env
 
-let round t = t.round
+let round t = t.unit_info.round
 
 let get_continuation_scope t = TE.current_scope t.typing_env
 
-let disable_inlining t = t.disable_inlining
+let source_context t = t.source_context
+
+let delayed_rewrites t = (source_context t).delayed_rewrites
+
+let disable_inlining t = (source_context t).disable_inlining
 
 let disable_partial_application_stub_generation t =
-  t.disable_partial_application_stub_generation
+  (source_context t).disable_partial_application_stub_generation
 
-let inlined_attribute_to_forward t = t.inlined_attribute_to_forward
+let inlined_attribute_to_forward t =
+  (delayed_rewrites t).inlined_attribute_to_forward
 
-let propagating_float_consts t = t.propagating_float_consts
+let propagating_float_consts t = t.unit_info.propagating_float_consts
 
-let unit_toplevel_exn_continuation t = t.unit_toplevel_exn_continuation
+let unit_toplevel_exn_continuation t =
+  t.unit_info.unit_toplevel_exn_continuation
 
-let unit_toplevel_return_continuation t = t.unit_toplevel_return_continuation
+let unit_toplevel_return_continuation t =
+  t.unit_info.unit_toplevel_return_continuation
 
-let unit_toplevel_alloc_region t = t.unit_toplevel_alloc_region
+let unit_toplevel_alloc_region t = t.unit_info.unit_toplevel_alloc_region
 
-let at_unit_toplevel t = t.at_unit_toplevel
-
-let set_at_unit_toplevel_state t at_unit_toplevel = { t with at_unit_toplevel }
+let at_unit_toplevel t = t.runtime_context.at_unit_toplevel
 
 let is_defined_at_toplevel t var =
   Variable.Set.mem var t.variables_defined_at_toplevel
 
-let defined_variables_by_scope t = t.defined_variables_by_scope
+let get_inlining_state t = t.source_context.inlining_state
 
-let get_inlining_state t = t.inlining_state
+let set_inlining_state t inlining_state =
+  map_source_context t (fun source_context ->
+      { source_context with inlining_state })
 
-let set_inlining_state t inlining_state = { t with inlining_state }
-
-let inlining_history_tracker t = t.inlining_history_tracker
+let inlining_history_tracker t = t.source_context.inlining_history_tracker
 
 let relative_history t =
-  Inlining_history.Tracker.relative t.inlining_history_tracker
+  Inlining_history.Tracker.relative t.source_context.inlining_history_tracker
 
 let set_inlining_history_tracker inlining_history_tracker t =
-  { t with inlining_history_tracker }
+  map_source_context t (fun source_context ->
+      { source_context with inlining_history_tracker })
 
 let increment_continuation_scope t =
   { t with typing_env = TE.increment_scope t.typing_env }
@@ -338,76 +432,55 @@ let bump_current_level_scope t =
 
 let enter_stub_function t =
   { t with
-    disable_inlining = Disable_inlining Stub;
-    disable_partial_application_stub_generation =
-      Flambda_features.simplify_stubs ()
-      || t.disable_partial_application_stub_generation
+    source_context =
+      { t.source_context with
+        disable_inlining = Disable_inlining Stub;
+        disable_partial_application_stub_generation =
+          Flambda_features.simplify_stubs ()
+          || t.source_context.disable_partial_application_stub_generation
+      }
   }
 
 let enter_set_of_closures
-    { machine_width;
-      round;
+    { unit_info;
+      closure_info = _;
+      continuation_context = _;
       typing_env;
-      inlined_debuginfo = _;
-      disable_inlining;
-      disable_partial_application_stub_generation;
-      inlined_attribute_to_forward = _;
-      inlining_state;
-      propagating_float_consts;
-      at_unit_toplevel = _;
-      unit_toplevel_return_continuation;
-      unit_toplevel_exn_continuation;
-      unit_toplevel_alloc_region;
+      source_context =
+        { delayed_rewrites = _;
+          disable_inlining;
+          disable_partial_application_stub_generation;
+          inlining_state;
+          inlining_history_tracker
+        };
+      runtime_context = _;
       variables_defined_at_toplevel;
       cse = _;
       comparison_results = _;
       are_rebuilding_terms;
-      closure_info = _;
-      get_imported_code;
-      all_code;
-      inlining_history_tracker;
-      loopify_state = _;
-      replay_history = _;
-      specialization_cost = _;
-      defined_variables_by_scope = _;
-      lifted = _;
-      cost_of_lifting_continuations_out_of_current_one = _;
-      has_seen_a_non_liftable_continuation = _;
-      join_analysis = _;
-      is_cold = _;
-      ppf_dump
+      all_code
     } =
-  { machine_width;
-    round;
+  { unit_info;
+    closure_info = Closure_info.in_a_set_of_closures;
+    continuation_context =
+      { specialization_cost = Specialization_cost.cannot_specialize At_toplevel;
+        join_analysis = None;
+        lifting_analysis = empty_lifting_analysis
+      };
+    runtime_context = { at_unit_toplevel = false; is_cold = false };
     typing_env = TE.closure_env typing_env;
-    inlined_debuginfo = Inlined_debuginfo.none;
-    disable_inlining;
-    disable_partial_application_stub_generation;
-    inlined_attribute_to_forward = None;
-    inlining_state;
-    propagating_float_consts;
-    at_unit_toplevel = false;
-    unit_toplevel_return_continuation;
-    unit_toplevel_exn_continuation;
-    unit_toplevel_alloc_region;
+    source_context =
+      { delayed_rewrites = no_delayed_rewrites;
+        disable_inlining;
+        disable_partial_application_stub_generation;
+        inlining_state;
+        inlining_history_tracker
+      };
     variables_defined_at_toplevel;
     cse = CSE.empty;
     comparison_results = Variable.Map.empty;
     are_rebuilding_terms;
-    closure_info = Closure_info.in_a_set_of_closures;
-    get_imported_code;
-    all_code;
-    inlining_history_tracker;
-    loopify_state = Loopify_state.do_not_loopify;
-    replay_history = Replay_history.first_pass;
-    specialization_cost = Specialization_cost.cannot_specialize At_toplevel;
-    join_analysis = None;
-    defined_variables_by_scope = [Lifted_cont_params.empty];
-    lifted = Variable.Set.empty;
-    cost_of_lifting_continuations_out_of_current_one = 0;
-    has_seen_a_non_liftable_continuation = false;
-    is_cold = false;
-    ppf_dump
+    all_code
   }
 
 let define_symbol t sym kind =
@@ -528,7 +601,7 @@ let add_parameters_with_unknown_types ~extra ?alloc_modes ?name_mode t params =
   let param_types =
     ListLabels.map2 params alloc_modes ~f:(fun param alloc_mode ->
         T.unknown_with_subkind ~alloc_mode (BP.kind param)
-          ~machine_width:t.machine_width)
+          ~machine_width:(machine_width t))
   in
   add_parameters ~extra ?name_mode t params' ~param_types
 
@@ -564,7 +637,8 @@ let check_simple_is_bound t (simple : Simple.t) =
     ~const:(fun _ -> ())
 
 let mem_code t id =
-  Code_id.Map.mem id t.all_code || Exported_code.mem id (t.get_imported_code ())
+  Code_id.Map.mem id t.all_code
+  || Exported_code.mem id (t.unit_info.get_imported_code ())
 
 let find_code_metadata_exn t id =
   match Code_id.Map.find id t.all_code with
@@ -572,7 +646,7 @@ let find_code_metadata_exn t id =
   | exception Not_found -> (
     (* We don't care which unit the metadata is coming from, so if we have
        already loaded the metadata in imported code, return it. *)
-    match Exported_code.find_exn (t.get_imported_code ()) id with
+    match Exported_code.find_exn (t.unit_info.get_imported_code ()) id with
     | code_or_metadata -> Code_or_metadata.code_metadata code_or_metadata
     | exception Not_found ->
       (* Sometimes the metadata is not properly reexported; try to force loading
@@ -581,7 +655,7 @@ let find_code_metadata_exn t id =
         TE.resolver t.typing_env (Code_id.get_compilation_unit id)
       in
       Code_or_metadata.code_metadata
-        (Exported_code.find_exn (t.get_imported_code ()) id))
+        (Exported_code.find_exn (t.unit_info.get_imported_code ()) id))
 
 let find_code_exn t id =
   match Code_id.Map.find_or_null id t.all_code with
@@ -594,7 +668,7 @@ let find_code_exn t id =
     let (_ : TE.Serializable.t option) =
       TE.resolver t.typing_env (Code_id.get_compilation_unit id)
     in
-    Exported_code.find_exn (t.get_imported_code ()) id
+    Exported_code.find_exn (t.unit_info.get_imported_code ()) id
 
 let define_code t ~code_id ~code =
   if not (Code_id.in_compilation_unit code_id (Current_unit.get_cu_exn ()))
@@ -643,12 +717,18 @@ let with_cse t cse = { t with cse }
 
 let set_do_not_rebuild_terms_and_disable_inlining t disable_inlining_reason =
   { t with
-    are_rebuilding_terms = Are_rebuilding_terms.are_not_rebuilding;
-    disable_inlining = Disable_inlining disable_inlining_reason
+    source_context =
+      { t.source_context with
+        disable_inlining = Disable_inlining disable_inlining_reason
+      };
+    are_rebuilding_terms = Are_rebuilding_terms.are_not_rebuilding
   }
 
 let set_disable_inlining t reason =
-  { t with disable_inlining = Disable_inlining reason }
+  { t with
+    source_context =
+      { t.source_context with disable_inlining = Disable_inlining reason }
+  }
 
 let set_rebuild_terms t =
   { t with are_rebuilding_terms = Are_rebuilding_terms.are_rebuilding }
@@ -656,31 +736,28 @@ let set_rebuild_terms t =
 let are_rebuilding_terms t = t.are_rebuilding_terms
 
 let enter_closure code_id ~return_continuation ~exn_continuation ~my_closure
-    ~my_alloc_region t =
+    ~my_alloc_region ~loopify_state ~is_cold t =
   { t with
     closure_info =
       Closure_info.in_a_closure code_id ~return_continuation ~exn_continuation
-        ~my_closure ~my_alloc_region
+        ~my_closure ~my_alloc_region ~loopify_state;
+    runtime_context = { at_unit_toplevel = false; is_cold }
   }
 
 let closure_info t = t.closure_info
 
-let inlining_arguments { inlining_state; _ } =
+let inlining_arguments { source_context = { inlining_state; _ }; _ } =
   Inlining_state.arguments inlining_state
 
 let set_inlining_arguments arguments t =
   { t with
-    inlining_state = Inlining_state.with_arguments arguments t.inlining_state
+    source_context =
+      { t.source_context with
+        inlining_state =
+          Inlining_state.with_arguments arguments
+            t.source_context.inlining_state
+      }
   }
-
-(* CR mshinwell/gbury: we might be dropping [Enter_inlined_apply] context here
-   when mixing code compiled in classic and Simplify modes *)
-
-let set_inlined_debuginfo t ~from =
-  { t with inlined_debuginfo = from.inlined_debuginfo }
-
-let clear_inlined_debuginfo t =
-  { t with inlined_debuginfo = Inlined_debuginfo.none }
 
 let inlined_attribute_to_forward_through_inlined_apply t ~from_apply_expr
     ~inlined_attribute =
@@ -691,7 +768,7 @@ let inlined_attribute_to_forward_through_inlined_apply t ~from_apply_expr
         ( inlined,
           ~forwarded_from:(Inlined_debuginfo.merge forwarded_from
                              ~from_apply_expr) ))
-      t.inlined_attribute_to_forward
+      (delayed_rewrites t).inlined_attribute_to_forward
   | ( Always_inlined _ | Hint_inlined | Never_inlined | Unroll _
     | Default_inlined ) as inlined ->
     Some (inlined, ~forwarded_from:from_apply_expr)
@@ -702,18 +779,20 @@ let merge_inlined_debuginfo_and_forward_inlined_attribute t ~from_apply_expr
     inlined_attribute_to_forward_through_inlined_apply t ~from_apply_expr
       ~inlined_attribute
   in
-  { t with
-    inlined_attribute_to_forward;
-    inlined_debuginfo =
-      Inlined_debuginfo.merge t.inlined_debuginfo ~from_apply_expr
-  }
+  map_delayed_rewrites t (fun delayed_rewrites ->
+      { delayed_rewrites with
+        inlined_attribute_to_forward;
+        inlined_debuginfo =
+          Inlined_debuginfo.merge delayed_rewrites.inlined_debuginfo
+            ~from_apply_expr
+      })
 
 let add_inlined_debuginfo t dbg =
-  Inlined_debuginfo.rewrite t.inlined_debuginfo dbg
+  Inlined_debuginfo.rewrite (delayed_rewrites t).inlined_debuginfo dbg
 
 let enter_inlined_apply ~called_code ~apply ~was_inline_always t =
   let arguments =
-    let arguments = Inlining_state.arguments t.inlining_state in
+    let arguments = Inlining_state.arguments t.source_context.inlining_state in
     (* CR ncourant: why do we combine with [called_code]'s inlining arguments,
        when we don't do that for regular apply_exprs? *)
     let arguments =
@@ -739,7 +818,8 @@ let enter_inlined_apply ~called_code ~apply ~was_inline_always t =
       else Flambda_features.Inlining.depth_scaling_factor
     in
     Inlining_state.with_arguments arguments
-      (Inlining_state.increment_depth t.inlining_state ~is_stub ~by:increment)
+      (Inlining_state.increment_depth t.source_context.inlining_state ~is_stub
+         ~by:increment)
   in
   let inlined_debuginfo =
     Inlined_debuginfo.create ~called_code_id:(Code.code_id called_code)
@@ -751,15 +831,21 @@ let enter_inlined_apply ~called_code ~apply ~was_inline_always t =
       ~inlined_attribute:(Apply.inlined apply)
   in
   { t with
-    inlined_debuginfo;
-    inlined_attribute_to_forward;
-    inlining_state;
-    inlining_history_tracker =
-      Inlining_history.Tracker.enter_inlined_apply
-        ~callee:(Code.absolute_history called_code)
-        ~dbg:(Apply.dbg apply)
-        ~apply_relative_history:(Apply.relative_history apply)
-        t.inlining_history_tracker
+    source_context =
+      { t.source_context with
+        delayed_rewrites =
+          { t.source_context.delayed_rewrites with
+            inlined_debuginfo;
+            inlined_attribute_to_forward
+          };
+        inlining_state;
+        inlining_history_tracker =
+          Inlining_history.Tracker.enter_inlined_apply
+            ~callee:(Code.absolute_history called_code)
+            ~dbg:(Apply.dbg apply)
+            ~apply_relative_history:(Apply.relative_history apply)
+            t.source_context.inlining_history_tracker
+      }
   }
 
 let generate_phantom_lets t =
@@ -769,48 +855,15 @@ let generate_phantom_lets t =
      terms, since they have no effect on cost metrics. *)
   && Are_rebuilding_terms.do_rebuild_terms (are_rebuilding_terms t)
 
-let loopify_state t = t.loopify_state
+let with_typing_acc typing_acc t =
+  { t with typing_env = TE.with_typing_acc t.typing_env typing_acc }
 
-let set_loopify_state loopify_state t = { t with loopify_state }
-
-let with_code_age_relation code_age_relation t =
+let with_join_analysis join_analysis t =
   { t with
-    typing_env = TE.with_code_age_relation t.typing_env code_age_relation
+    continuation_context = { t.continuation_context with join_analysis }
   }
 
-let with_join_analysis join_analysis t = { t with join_analysis }
-
-let join_analysis t = t.join_analysis
-
-let with_replay_history replay t =
-  (* CR gbury: should we try and have a "dummy" replay history for the temporary
-     envs created during join points ? *)
-  let replay_history =
-    match replay with
-    | None -> Replay_history.first_pass
-    | Some (previous_history, always_inline) ->
-      Replay_history.replay ~always_inline previous_history
-  in
-  { t with replay_history }
-
-let enter_continuation_handler lifted_params t =
-  let lifted =
-    Lifted_cont_params.fold ~init:Variable.Set.empty
-      ~f:(fun bp set -> Variable.Set.add (Bound_parameter.var bp) set)
-      lifted_params
-  in
-  { t with
-    lifted;
-    defined_variables_by_scope = lifted_params :: t.defined_variables_by_scope;
-    cost_of_lifting_continuations_out_of_current_one = 0;
-    (* we only do shallow lifting : thus the question of whether a continuation
-       k' can be lifted out of the handler of a continuation k, does not depend
-       on whether k has been lifted or not (or was liftable or not). Therefore
-       we reset the `has_seen_a_non_liftable_continuation` when we enter a new
-       continuation handler *)
-    has_seen_a_non_liftable_continuation = false;
-    specialization_cost = Specialization_cost.can_specialize ()
-  }
+let join_analysis t = t.continuation_context.join_analysis
 
 let add_lifted_constant_state ?maybe_already_defined denv lifted =
   let initial_denv = denv in
@@ -862,97 +915,212 @@ let add_lifted_constant_state ?maybe_already_defined denv lifted =
           else define_code denv ~code_id ~code)
         pieces_of_code denv)
 
-let variables_defined_in_current_continuation t =
-  match t.defined_variables_by_scope with
-  | [] -> Misc.fatal_errorf "Empty stack of defined_variables_by_scope in denv"
-  | res :: _ -> res
+let lifted_continuations t = (delayed_rewrites t).lifted_continuations
 
-let cost_of_lifting_continuations_out_of_current_one t =
-  t.cost_of_lifting_continuations_out_of_current_one
+let with_lifted_continuations t lifted_continuations =
+  map_delayed_rewrites t (fun delayed_rewrites ->
+      { delayed_rewrites with lifted_continuations })
 
-let add_lifting_cost cost t =
-  if cost < 0
-  then Misc.fatal_errorf "Negative cost of lifting continuation"
-  else
-    { t with
-      cost_of_lifting_continuations_out_of_current_one =
-        t.cost_of_lifting_continuations_out_of_current_one + cost
+let add_lifted_continuation t cont ~free_vars ~is_exn_handler =
+  let lifted = lifted_continuations t in
+  with_lifted_continuations t
+    { lifted with
+      continuations =
+        Continuation.Map.add cont
+          (free_vars, ~is_exn_handler)
+          lifted.continuations
     }
 
-let has_seen_a_non_liftable_continuation t =
-  t.has_seen_a_non_liftable_continuation
-
-let set_has_seen_a_non_liftable_continuation t =
-  if t.has_seen_a_non_liftable_continuation
-  then t
-  else { t with has_seen_a_non_liftable_continuation = true }
-
-let is_cold t = t.is_cold
-
-let mark_as_cold t = if t.is_cold then t else { t with is_cold = true }
-
-let must_inline t = Replay_history.must_inline t.replay_history
-
-let replay_history t = t.replay_history
-
-let record_inlining_decision ~apply decision t =
+let enter_set_of_handlers t ~lifted_free_vars ~lifted_params ~is_cold
+    ~at_unit_toplevel =
+  let free_var_args =
+    List.fold_left2
+      (fun free_var_args free_var param ->
+        Variable.Map.add
+          (Lifted_free_var.var free_var)
+          (Bound_parameter.simple param)
+          free_var_args)
+      (lifted_continuations t).free_var_args lifted_free_vars
+      (Bound_parameters.to_list lifted_params)
+  in
+  let t =
+    with_lifted_continuations t { (lifted_continuations t) with free_var_args }
+  in
   { t with
-    replay_history =
-      Replay_history.record_inlining_decision ~apply decision t.replay_history
+    continuation_context =
+      { lifting_analysis = empty_lifting_analysis;
+        specialization_cost = Specialization_cost.can_specialize ();
+        join_analysis = None
+      };
+    runtime_context = { at_unit_toplevel; is_cold }
   }
+
+let for_resimplification t =
+  (* CR bclement and yusumez: this does not reset inlining histories *)
+  map_source_context t (fun source_context ->
+      { source_context with delayed_rewrites = no_delayed_rewrites })
+
+let has_lifted_params t cont =
+  Continuation.Map.mem cont (lifted_continuations t).continuations
+
+let rec lifted_free_var_arg t var =
+  (* We are calling a continuation that was lifted out of a context defining
+     [var], and we must now figure out what is the new name of [var] in the
+     current context.
+
+     Note that we need to look up lifted variables in the [free_var_args] map
+     repeatedly in case of nested lifting (when we decide to specialize a
+     continuation that was already being lifted). Consider the following
+     example: *)
+
+  (*
+   * let cont k x =
+   *   let var = prim1 in
+   *   let cont k0 () =
+   *     let cont k2 () = k3 var in
+   *     switch y with
+   *     | 0 -> k4 ()
+   *     | 1 -> k5 ()
+   *   in
+   *   switch x with
+   *   | 0 -> k0 ()
+   *   | 1 -> k1 ()
+   *)
+
+  (* Suppose we decide to specialize [k]. Then, we must lift [k0] out of [k],
+     and [k0] gets a lifted param [var'] for [var].
+
+     Suppose then that we decide to also specialize [k0], so that we must lift
+     [k2] out of it: [k2] gets a lifted param [var''] for [var'], since it is in
+     the scope of the [let cont] for [k2].
+
+     When simplifying the occurrence of [var] in [k2], we must first resolve
+     [var] to [var'] (corresponding to the lifting of [k0] out of [k]), then
+     resolve [var'] to [var''] (corresponding to the lifting of [k2] out of
+     [k0]).
+
+     The alternative would be to eagerly resolve the lifted variables when
+     creating the lifted parameters of [k2], but that would be quadratic without
+     an inverse map. *)
+  match Variable.Map.find_opt var (lifted_continuations t).free_var_args with
+  | None -> None
+  | Some arg -> (
+    match Simple.must_be_var arg with
+    | None -> Some arg
+    | Some (arg_var, _coercion) -> (
+      match lifted_free_var_arg t arg_var with
+      | None -> Some arg
+      | Some _ as arg -> arg))
+
+let lifted_args t cont =
+  match
+    Continuation.Map.find_opt cont (lifted_continuations t).continuations
+  with
+  | None -> None
+  | Some (free_vars, ~is_exn_handler) ->
+    let args =
+      List.map
+        (fun free_var ->
+          match lifted_free_var_arg t (Lifted_free_var.var free_var) with
+          | Some arg -> free_var, arg
+          | None ->
+            Misc.fatal_errorf "No argument for lifted param %a of %a"
+              Lifted_free_var.print free_var Continuation.print cont)
+        free_vars
+    in
+    Some (args, ~is_exn_handler)
+
+let add_lifted_args_to_apply_cont t apply_cont =
+  match lifted_args t (Apply_cont.continuation apply_cont) with
+  | None -> apply_cont
+  | Some (lifted_args, ~is_exn_handler) ->
+    let args = Apply_cont.args apply_cont in
+    let lifted_args = List.map snd lifted_args in
+    Apply_cont.update_args apply_cont
+      ~args:
+        (Lifted_free_var.place_lifted ~is_exn_handler ~lifted:lifted_args args)
+
+let add_lifted_args_to_exn_continuation t exn_continuation =
+  let exn_handler = Exn_continuation.exn_handler exn_continuation in
+  match lifted_args t exn_handler with
+  | None -> exn_continuation
+  | Some (lifted_args, ~is_exn_handler) ->
+    let extra_args = Exn_continuation.extra_args exn_continuation in
+    if not is_exn_handler
+    then
+      Misc.fatal_errorf
+        "Lifted continuation %a should be an exception handler but it is not"
+        Continuation.print exn_handler;
+    let lifted_extra_args =
+      List.map
+        (fun (free_var, arg) -> arg, Lifted_free_var.kind free_var)
+        lifted_args
+    in
+    Exn_continuation.create ~exn_handler
+      ~extra_args:
+        (Lifted_free_var.place_lifted_exn_extra_args ~lifted:lifted_extra_args
+           extra_args)
+
+let add_liftable_let_cont t =
+  let lifting_analysis = t.continuation_context.lifting_analysis in
+  { t with
+    continuation_context =
+      { t.continuation_context with
+        lifting_analysis =
+          { lifting_analysis with
+            cost_of_lifting =
+              lifting_analysis.cost_of_lifting
+              + lifting_analysis.num_variables_defined
+          }
+      }
+  }
+
+let cost_of_lifting_continuations_out_of_current_one t =
+  t.continuation_context.lifting_analysis.cost_of_lifting
+
+let is_cold t = t.runtime_context.is_cold
+
+let mark_as_cold t =
+  if is_cold t
+  then t
+  else { t with runtime_context = { t.runtime_context with is_cold = true } }
 
 let map_specialization_cost ~f t =
-  let specialization_cost = f t.specialization_cost in
-  { t with specialization_cost }
-
-let specialization_cost t = t.specialization_cost
-
-let denv_for_lifted_continuation ~denv_for_join ~denv =
-  (* At this point, we are lifting a continuation k' with handler [handler], out
-     of a continuation k, and:
-
-     - [denv_for_join] is the denv just before the let_cont for k
-
-     - [denv] is the denv just before the let_cont for k'
-
-     And we need to decide which parts of denv to use to simplify the handler of
-     k' after they are lifted out from the handler of k. *)
-  { (* denv *)
-    machine_width = denv.machine_width;
-    inlined_debuginfo = denv.inlined_debuginfo;
-    disable_inlining = denv.disable_inlining;
-    disable_partial_application_stub_generation =
-      denv.disable_partial_application_stub_generation;
-    inlined_attribute_to_forward = denv.inlined_attribute_to_forward;
-    inlining_state = denv.inlining_state;
-    inlining_history_tracker = denv.inlining_history_tracker;
-    (* denv_for_join *)
-    all_code = denv_for_join.all_code;
-    typing_env = denv_for_join.typing_env;
-    at_unit_toplevel = denv_for_join.at_unit_toplevel;
-    variables_defined_at_toplevel = denv_for_join.variables_defined_at_toplevel;
-    cse = denv_for_join.cse;
-    comparison_results = denv_for_join.comparison_results;
-    replay_history = denv_for_join.replay_history;
-    specialization_cost = denv_for_join.specialization_cost;
-    join_analysis = denv_for_join.join_analysis;
-    defined_variables_by_scope = denv_for_join.defined_variables_by_scope;
-    lifted = denv_for_join.lifted;
-    cost_of_lifting_continuations_out_of_current_one =
-      denv_for_join.cost_of_lifting_continuations_out_of_current_one;
-    has_seen_a_non_liftable_continuation =
-      denv_for_join.has_seen_a_non_liftable_continuation;
-    is_cold = denv_for_join.is_cold;
-    (* For the following fields, both denvs should have the same value of these
-       fields *)
-    round = denv.round;
-    propagating_float_consts = denv.propagating_float_consts;
-    unit_toplevel_return_continuation = denv.unit_toplevel_return_continuation;
-    unit_toplevel_exn_continuation = denv.unit_toplevel_exn_continuation;
-    unit_toplevel_alloc_region = denv.unit_toplevel_alloc_region;
-    are_rebuilding_terms = denv.are_rebuilding_terms;
-    closure_info = denv.closure_info;
-    get_imported_code = denv.get_imported_code;
-    loopify_state = denv.loopify_state;
-    ppf_dump = denv.ppf_dump
+  let specialization_cost = f t.continuation_context.specialization_cost in
+  { t with
+    continuation_context = { t.continuation_context with specialization_cost }
   }
+
+let specialization_cost t = t.continuation_context.specialization_cost
+
+(* CR mshinwell/gbury: we might be dropping [Enter_inlined_apply] context here
+   when mixing code compiled in classic and Simplify modes *)
+
+let for_code_motion ~origin ~destination =
+  let at_unit_toplevel =
+    (* We want [at_unit_toplevel = true] to mean "executed exactly once on all
+       paths that reach the toplevel return continuation", but we can't compute
+       that with simplify's traversal order.
+
+       Instead, we use an under-approximation: we start simplifying a
+       compilation unit with [at_unit_toplevel = true] and, when simplifying the
+       handler of a continuation, we set [at_unit_toplevel] to [true] if only
+       that continuation and the toplevel exception continuation are free in the
+       body (any path that doesn't reach the toplevel return continuation either
+       loops or reaches the toplevel exception continuation).
+
+       When moving code, both the under-approximations from the [origin] and
+       [destination] locations are valid, so we combine them (even though we
+       usually expect the under-approximation at the [origin] location to be
+       more precise). *)
+    at_unit_toplevel origin || at_unit_toplevel destination
+  in
+  let is_cold = is_cold origin || is_cold destination in
+  { destination with
+    source_context = origin.source_context;
+    runtime_context = { at_unit_toplevel; is_cold }
+  }
+
+let enter_switch_arm t ~is_cold:become_cold =
+  let is_cold = is_cold t || become_cold in
+  { t with runtime_context = { at_unit_toplevel = false; is_cold } }

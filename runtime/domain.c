@@ -1372,8 +1372,13 @@ static void* domain_thread_func(void* v)
 #endif
 
   domain_create(caml_params->init_minor_heap_wsz, p->parent->state);
-  if (domain_self)
+  if (domain_self) {
     domain_self->tid = pthread_self();
+    /* To work around https://sourceware.org/bugzilla/show_bug.cgi?id=19951
+       (races between detach and thread exit can crash on glibc), the detach of
+       a newly spawned domain is done by the child rather than the parent. */
+    pthread_detach(pthread_self());
+  }
 
   /* this domain is now part of the STW participant set */
   p->newdom = domain_self;
@@ -1497,17 +1502,15 @@ CAMLprim value caml_domain_spawn(value callback, value term_sync)
   caml_plat_unlock(&p.lock);
   caml_leave_blocking_section();
 
-  if (p.status == Dom_started) {
-    /* successfully created a domain.
-       p.ml_values is now owned by that domain */
-    pthread_detach(th);
-  } else {
+  if (p.status != Dom_started) {
     CAMLassert (p.status == Dom_failed);
     /* failed */
     pthread_join(th, 0);
     free_domain_ml_values(p.ml_values);
     caml_failwith("failed to allocate domain");
   }
+  /* successfully created a domain, whose thread has detached itself.
+     p.ml_values is now owned by that domain */
   caml_plat_mutex_free(&p.lock);
   caml_plat_cond_free(&p.cond);
 
@@ -1634,7 +1637,7 @@ static void stw_wait_for_running(caml_domain_state* domain)
      in any case */
 
   if (stw_request.spin_work) {
-    struct caml_opportunistic_events evs = { false, 0 };
+    struct caml_opportunistic_events evs = { false, 0, 0 };
     /* Spin while there is useful work to do */
     SPIN_WAIT_BOUNDED {
       if (caml_plat_barrier_is_released(&stw_request.domains_still_running)) {
@@ -2996,7 +2999,7 @@ CAMLprim value caml_domain_tls_get(value unused)
   return Caml_state->tls_state;
 }
 
-CAMLprim value caml_recommended_domain_count(value unused)
+static intnat available_cores(void)
 {
   intnat n = -1;
 
@@ -3023,7 +3026,15 @@ CAMLprim value caml_recommended_domain_count(value unused)
   /* At least one, even if system says zero */
   if (n <= 0)
     n = 1;
-  else if (n > caml_params->max_domains)
+
+  return n;
+}
+
+CAMLprim value caml_recommended_domain_count(value unused)
+{
+  intnat n = available_cores();
+
+  if (n > caml_params->max_domains)
     n = caml_params->max_domains;
 
   return (Val_long(n));
@@ -3032,4 +3043,58 @@ CAMLprim value caml_recommended_domain_count(value unused)
 CAMLprim value caml_max_domain_count(value unused)
 {
   return Val_long(caml_params->max_domains);
+}
+
+/* Test-only override for [Multicore.max_domains].
+   Xoverride_max_domains_test_only_not_for_prod= */
+uintnat caml_override_max_domains = 0;
+
+/* Read a core count from the environment variable [name].
+   Returns [def] if the variable is unset or is not a number. */
+static intnat cores_of_env(const char_os *name, intnat def)
+{
+  const char_os *s = caml_secure_getenv(name);
+  int n;
+
+  if (s == NULL || sscanf_os(s, T("%d"), &n) != 1)
+    return def;
+
+  return n < 1 ? 1 : n;
+}
+
+static intnat multicore_max_domains(void)
+{
+  intnat n = caml_override_max_domains;
+
+  if (n == 0) {
+    n = available_cores();
+    intnat max_cores = cores_of_env(T("OXCAML_MAX_CORES"), n);
+    if (n > max_cores)
+      n = max_cores;
+  }
+
+  /* [Multicore] spawns one domain per index, so even the override cannot
+     exceed the number of domains the runtime supports. */
+  if (n > caml_params->max_domains)
+    n = caml_params->max_domains;
+
+  return n;
+}
+
+/* See [Multicore.max_domains] in otherlibs/systhreads/multicore.mli. */
+CAMLprim value caml_multicore_max_domains(value unused)
+{
+  return Val_long(multicore_max_domains());
+}
+
+/* See [Multicore.default_domains] in otherlibs/systhreads/multicore.mli. */
+CAMLprim value caml_multicore_default_domains(value unused)
+{
+  intnat n = cores_of_env(T("OXCAML_DEFAULT_CORES"), 1);
+  intnat max = multicore_max_domains();
+
+  if (n > max)
+    n = max;
+
+  return Val_long(n);
 }

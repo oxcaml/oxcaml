@@ -101,6 +101,7 @@ let assert_primitive_contains_no_splices (prim : Lambda.primitive) =
   | Pset_ptr (layout, _)
   | Pget_ext_ptr (layout, _)
   | Pset_ext_ptr (layout, _)
+  | Pset_pinned_ptr layout
   | Pbox (layout, _)
   | Punbox layout ->
     assert_layout_contains_no_splices layout
@@ -1583,6 +1584,10 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
       (if new_layout == old_layout
        then old_prim
        else Pset_ext_ptr (new_layout, mode))
+  | Pset_pinned_ptr old_layout ->
+    let new_layout = eval_layout env old_layout in
+    dyn
+      (if new_layout == old_layout then old_prim else Pset_pinned_ptr new_layout)
   | Patomic_load_idx { layout = old_layout } ->
     let new_layout = eval_layout env old_layout in
     dyn
