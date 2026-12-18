@@ -177,6 +177,10 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   - For a constructor without fields of a type that also has constructors
     with fields, Lean boxes the index among all the constructors of the
     type, and `n` is the index among those without fields.
+
+  A comparison of two addresses that have no other use, which is what
+  `ptrEq`, `ptrEqList` and `withPtrEq` become, compares the two values
+  themselves and assigns no counter value to either.
 - **Scalars.** OxCaml integers have 63 bits. A `Nat` from 2^62 to
   2^63 - 1 is therefore a block here and a scalar in Lean. An `Int` beyond
   32 bits that fits in 63 bits with its sign is a scalar here and a block
@@ -287,7 +291,8 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     not the path that runs uses it. A term of `main` that is expensive,
     panics, traces or does not terminate therefore behaves differently
     from Lean. Two panics inside such terms can also come in another
-    order.
+    order. A subterm that `main` shares with a declaration that follows it
+    is computed once for `main` and once for that declaration.
   - If several tasks first use a closed term at the same time, each may
     compute it, and all then use the value of the first task to finish.
     Lean makes the other tasks wait.
