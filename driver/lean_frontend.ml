@@ -1120,28 +1120,55 @@ let check_unit_versions ~obj_ext objects =
         info.ui_imports_cmx)
     units
 
-(* The digest of the runtime's [lean_from_lcnf.cmx], found as the linker
-   would find it, or in the standard place of the runtime. *)
-let runtime_marker_crc =
-  lazy
-    (let file = "lean_from_lcnf.cmx" in
-     let found =
-       try Some (Load_path.find file)
-       with Not_found ->
-         let path =
-           Misc.expand_directory Config.standard_library "+lean_runtime" / file
-         in
-         if Sys.file_exists path then Some path else None
-     in
-     match found with
-     | None -> None
-     | Some path -> (
-         match Compilenv.read_unit_info path with
-         | _, crc -> Some crc
-         | exception (Compilenv.Error _ | Sys_error _) -> None))
+(* The digest of the interface [lean_from_lcnf.cmi] of the runtime that the
+   link uses: the one beside the [lean_runtime] archive, given on the
+   command line or found as the linker finds the one that the driver adds
+   (in the load path, then in [+lean_runtime]). Never one found by its own
+   name in the load path, which may be a project's module of that name. *)
+let runtime_marker_crc ~lib_ext objects =
+  let archive = "lean_runtime" ^ lib_ext in
+  let find file = try Some (Load_path.find file) with Not_found -> None in
+  let found =
+    match
+      List.find_opt
+        (fun file -> String.equal (Filename.basename file) archive)
+        objects
+    with
+    | Some given -> find given
+    | None -> (
+        match find archive with
+        | Some found -> Some found
+        | None ->
+            let path =
+              Misc.expand_directory Config.standard_library "+lean_runtime"
+              / archive
+            in
+            if Sys.file_exists path then Some path else None)
+  in
+  match found with
+  | None -> None
+  | Some archive -> (
+      match
+        Cmi_format.read_cmi_lazy
+          (Filename.dirname archive / "lean_from_lcnf.cmi")
+      with
+      | cmi ->
+          Array.find_map
+            (fun import ->
+              if
+                String.equal
+                  (Compilation_unit.Name.to_string (Import_info.name import))
+                  "Lean_from_lcnf"
+              then Import_info.crc import
+              else None)
+            cmi.cmi_crcs
+      | exception (Cmi_format.Error _ | Sys_error _ | End_of_file | Failure _)
+        ->
+          None)
 
 (* Whether a [.cmx] file is that of a unit made from Lean: it imports the
-   runtime's Lean_from_lcnf (not a module of the same name of a project),
+   interface of the runtime's Lean_from_lcnf, with its digest (not a module
+   of the same name of a project),
    which every unit made from Lean does and no other unit needs to, and it
    is not a pack, which inherits the imports of its members and is taken
    like other units. *)
@@ -1157,10 +1184,10 @@ let imports_lean_from_lcnf file =
                 (Compilation_unit.Name.to_string (Import_info.name import))
                 "Lean_from_lcnf"
               &&
-              match (Import_info.crc import, Lazy.force runtime_marker_crc) with
+              match (Import_info.crc import, marker) with
               | Some crc, Some runtime -> String.equal crc runtime
-              | None, _ | _, None -> true)
-            info.ui_imports_cmx)
+              | None, _ | _, None -> false)
+            info.ui_imports_cmi)
   | exception (Compilenv.Error _ | Sys_error _) -> false
 
 (* The [.cmx] file, as the linker finds it, and the unit, of a [.cmx] file
@@ -1250,7 +1277,10 @@ let link_inputs ~implementation ~obj_ext ~lib_ext objects =
   in
   Compmisc.init_path ();
   let found =
-    List.map (fun file -> (file, lean_unit ~record_of ~obj_ext file)) objects
+    let marker = runtime_marker_crc ~lib_ext objects in
+    List.map
+      (fun file -> (file, lean_unit ~record_of ~marker ~obj_ext file))
+      objects
   in
   match List.filter_map snd found with
   | [] -> objects

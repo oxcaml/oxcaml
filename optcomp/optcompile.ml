@@ -229,10 +229,12 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
     let (_ : Types.signature * Mode.Staticity.Const.t) =
       Env.read_signature (Compilation_unit.name info.module_name) cmi
     in
-    (* Every unit made from Lean imports Lean_from_lcnf, which shows the linker
-       that its .cmx file was made from Lean when the record of its compilation
-       is missing. *)
-    Compilenv.require_global (Compilation_unit.of_string "Lean_from_lcnf");
+    (* Every unit made from Lean imports the interface Lean_from_lcnf, whose
+       digest shows the linker that its .cmx file was made from Lean when the
+       record of its compilation is missing (also under -opaque). *)
+    ignore
+      (Env.crc_of_unit (Compilation_unit.Name.of_string "Lean_from_lcnf")
+        : Digest.t);
     match Backend.compile_lcnf with
     | None ->
       Location.raise_errorf

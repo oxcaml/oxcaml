@@ -26,7 +26,11 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Nothing. Every unit that ocamlopt compiles from an LCNF file imports this
-    module, and no other unit needs to: it is what shows the linker that a
+(** Every unit that ocamlopt compiles from an LCNF file imports this interface,
+    and no other unit needs to: its digest is what shows the linker that a
     [.cmx] file was made from Lean when the record of its compilation is
     missing. *)
+
+(** Not for use. It is here so that the digest of this interface is not that of
+    an empty interface of the same name, which a project could have. *)
+val lean_from_lcnf_is_the_lean_runtime_marker : unit

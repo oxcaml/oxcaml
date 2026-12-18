@@ -26,4 +26,4 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(* Nothing: see the interface. *)
+let lean_from_lcnf_is_the_lean_runtime_marker = ()

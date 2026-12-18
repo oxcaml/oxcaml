@@ -2024,6 +2024,15 @@ check_lookalike_units() {
   compile_in lookalike/project -O3 Lean_from_lcnf.ml Client.ml -o ordinary \
     || return 1
   (cd lookalike/project && runs ordinary 0 '23') || return 1
+  compile_in lookalike/project -O3 -opaque Lean_from_lcnf.ml Client.ml \
+    -o opaque || return 1
+  (cd lookalike/project && runs opaque 0 '23') || return 1
+  mkdir -p lookalike/lower || return 1
+  echo 'let value = 23' > lookalike/lower/lean_from_lcnf.ml
+  echo 'let () = print_int Lean_from_lcnf.value' > lookalike/lower/client.ml
+  compile_in lookalike/lower -O3 lean_from_lcnf.ml client.ml -o lower \
+    || return 1
+  (cd lookalike/lower && runs lower 0 '23') || return 1
   printf 'prelude\nimport Init.Data.Repr\ndef hello : Nat := 42\n' \
     > lookalike/N.lean
   echo 'let () = print_endline (Lean_types.Nat.to_string P.N.hello)' \
@@ -2034,7 +2043,16 @@ check_lookalike_units() {
   compile_in lookalike $lflags -I ../checks_lean_library unix.cmxa \
     lean_runtime.cmxa ../checks_lean_library/lean_lib.cmxa P.cmx client.ml \
     -o packed || return 1
-  (cd lookalike && runs packed 0 '42\n')
+  (cd lookalike && runs packed 0 '42\n') || return 1
+  # A unit made from Lean is one, also under -opaque and when a module of
+  # the marker's name comes first in the search path.
+  printf 'prelude\nimport Init.Data.Repr\ndef x : Nat := 1\n' \
+    > lookalike/Opq.lean
+  compile_in lookalike $lflags -opaque -c Opq.lean || return 1
+  rm lookalike/Opq.user || return 1
+  fails_with "Opq.user, the record of how it was compiled, is missing" \
+    sh -c "cd lookalike && $ocamlopt $lflags -I project $libs Opq.cmx \
+      -o opq.exe"
 }
 
 # At the end of the program, the dropped promises are found before what is
