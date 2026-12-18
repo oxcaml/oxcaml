@@ -2495,6 +2495,20 @@ val lean_io_basesharedmutex_try_read : Lean_sync.t -> int#
 (** Releases a lock held for reading: [Std.BaseSharedMutex.unlockRead]. *)
 val lean_io_basesharedmutex_unlock_read : Lean_sync.t -> unit
 
+(** The time of the wall clock: [Std.Time.Timestamp.now]. The result is the
+    number of seconds since the start of 1970 and the number of nanoseconds
+    since the start of that second. *)
+val lean_get_current_time : unit -> (lean_int * lean_int) io
+
+(** Always returns an error, as Lean's runtime does on every system other than
+    Windows: [Std.Time.Database.Windows.getNextTransition]. *)
+val lean_windows_get_next_transition :
+  string -> int64_u -> int# -> Obj.t option io
+
+(** Always returns an error, as Lean's runtime does on every system other than
+    Windows: [Std.Time.Database.Windows.getLocalTimeZoneIdentifierAt]. *)
+val lean_get_windows_local_timezone_id_at : int64_u -> string io
+
 (** Prints a message on Lean's standard error, then returns the result of the
     closure: [dbgTrace]. *)
 val lean_dbg_trace : string -> (unit -> 'a) -> 'a

@@ -32,9 +32,36 @@
 #define CAML_NAME_SPACE
 /* For the definition of [struct stack_info]. */
 #define CAML_INTERNALS
+#include <caml/alloc.h>
 #include <caml/domain_state.h>
+#include <caml/fail.h>
 #include <caml/fiber.h>
 #include <caml/mlvalues.h>
+
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+/* The time in nanoseconds since the start of 1970, like C++'s
+   [system_clock]. [Unix.gettimeofday] is only precise to a microsecond. */
+CAMLprim int64_t lean_realtime_nanos(value v_unit)
+{
+  struct timespec time;
+  (void)v_unit;
+  if (clock_gettime(CLOCK_REALTIME, &time) < 0) {
+    char message[128];
+    snprintf(message, sizeof(message), "clock_gettime (CLOCK_REALTIME): %s",
+             strerror(errno));
+    caml_failwith(message);
+  }
+  return (int64_t)time.tv_sec * 1000000000 + (int64_t)time.tv_nsec;
+}
+
+CAMLprim value lean_realtime_nanos_bytecode(value v_unit)
+{
+  return caml_copy_int64(lean_realtime_nanos(v_unit));
+}
 
 /* The number that the runtime gave to the stack on which the calling OxCaml
    code runs. Each fiber has a stack, which keeps its number when the fiber

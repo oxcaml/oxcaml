@@ -1939,6 +1939,30 @@ let lean_io_basesharedmutex_try_read lock =
 
 let lean_io_basesharedmutex_unlock_read lock = Lean_sync.unlock lock
 
+(* The wall clock, which [Unix] only provides to the microsecond (see
+   [lean_platform.c]). *)
+external realtime_nanos : unit -> (int64[@unboxed])
+  = "lean_realtime_nanos_bytecode" "lean_realtime_nanos"
+
+(* A [Std.Time.Timestamp] is a pair of [Int]s: the seconds since the start of
+   1970, and the nanoseconds since the start of that second. *)
+let lean_get_current_time () : (lean_int * lean_int) io =
+  let nanos = Int64.to_int (realtime_nanos ()) in
+  Ok (int_of_int (nanos / 1_000_000_000), int_of_int (nanos mod 1_000_000_000))
+
+(* Lean's runtime reads the time zones of Windows only when it is built for
+   Windows. Otherwise, as here, these two functions return the errors below. *)
+
+let lean_windows_get_next_transition (_ : string) (_ : int64_u) (_ : int#) :
+    Obj.t option io =
+  Error
+    (Invalid_argument
+       (None, "failed to get timezone, its windows only.", untag 22))
+
+let lean_get_windows_local_timezone_id_at (_ : int64_u) : string io =
+  Error
+    (Invalid_argument (None, "timezone retrieval is Windows-only", untag 22))
+
 (* Debugging *)
 
 let lean_dbg_trace (s : string) (f : unit -> 'a) =
