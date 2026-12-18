@@ -1963,6 +1963,33 @@ let lean_get_windows_local_timezone_id_at (_ : int64_u) : string io =
   Error
     (Invalid_argument (None, "timezone retrieval is Windows-only", untag 22))
 
+(* A [ByteSlice]: a byte array and two positions. *)
+type byte_slice =
+  { bytes : byte_array;
+    start : nat;
+    stop : nat
+  }
+
+(** The positions in [bytes] of the first byte of a slice and of the byte after
+    its last byte. As in [ByteSlice.toByteArray], a position past the end of
+    [bytes] is taken to be the end, and a slice that stops before it starts is
+    empty. *)
+let byte_slice_bounds { bytes; start; stop } =
+  let size = byte_size bytes in
+  let start = min (index start) size in
+  start, max start (min (index stop) size)
+
+let lean_byteslice_beq (a : byte_slice) (b : byte_slice) =
+  let a_start, a_stop = byte_slice_bounds a in
+  let b_start, b_stop = byte_slice_bounds b in
+  let len = a_stop - a_start in
+  of_bool
+    (a == b
+    || len = b_stop - b_start
+       && Bytes.equal
+            (Byte_array.sub a.bytes ~pos:a_start ~len)
+            (Byte_array.sub b.bytes ~pos:b_start ~len))
+
 (* Debugging *)
 
 let lean_dbg_trace (s : string) (f : unit -> 'a) =

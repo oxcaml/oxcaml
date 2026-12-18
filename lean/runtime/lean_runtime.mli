@@ -2509,6 +2509,12 @@ val lean_windows_get_next_transition :
     Windows: [Std.Time.Database.Windows.getLocalTimeZoneIdentifierAt]. *)
 val lean_get_windows_local_timezone_id_at : int64_u -> string io
 
+(** A Lean [ByteSlice]. *)
+type byte_slice
+
+(** Whether two byte slices contain the same bytes: [ByteSlice.beq]. *)
+val lean_byteslice_beq : byte_slice -> byte_slice -> int#
+
 (** Prints a message on Lean's standard error, then returns the result of the
     closure: [dbgTrace]. *)
 val lean_dbg_trace : string -> (unit -> 'a) -> 'a
