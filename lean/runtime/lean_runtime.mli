@@ -663,8 +663,8 @@ val lean_task_pure : 'a -> 'a Lean_task.t
     task to which nothing refers still runs. *)
 val lean_task_spawn : (unit -> 'a) -> nat -> 'a Lean_task.t
 
-(** The value of a task, waiting for it to finish: Lean's [lean_task_get], which
-    borrows the task. Here it is the same as [lean_task_get_own]. *)
+(** The value of a task: Lean's [lean_task_get], which borrows the task. Here it
+    is the same as [lean_task_get_own]. *)
 val lean_task_get : 'a Lean_task.t -> 'a
 
 (** The value of a task: [Task.get]. Waits for the task to finish, running it in
@@ -705,7 +705,8 @@ val lean_io_bind_task :
   'a Lean_task.t ->
   ('a -> unit -> 'b Lean_task.t) -> nat -> int# -> 'b Lean_task.t
 
-(** The value of a task, waiting for it to finish: [IO.wait]. *)
+(** The value of a task: [IO.wait]. Waits for the task to finish, running it in
+    the calling domain if nothing has started it and it is not synchronous. *)
 val lean_io_wait : 'a Lean_task.t -> 'a
 
 (** Returns the value of the first task in a nonempty list that has finished,
