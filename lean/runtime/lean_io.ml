@@ -1960,7 +1960,7 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
   let attempt () =
     match start () with
     | pid -> pid
-    | exception (Unix.Unix_error _ as exn) ->
+    | exception exn ->
       close_null ();
       Array.iteri
         (fun i pipe ->
@@ -1994,6 +1994,8 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
   if modes.(0) = 1 then flush_stdout ();
   match retry_out_of_files attempt with
   | pid -> finish pid
+  | exception Unix.Unix_error (ENOMEM, "exec", _) ->
+    Error (decode_unix_error ENOMEM)
   | exception Unix.Unix_error (error, "exec", _) ->
     Error (spawn_error ~cmd ~cwd error)
   | exception Unix.Unix_error (error, _, _) -> Error (decode_unix_error error)

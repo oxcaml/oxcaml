@@ -63,21 +63,27 @@
 
 extern char **environ;
 
-static char **strings_of_array(value array)
-{
-  mlsize_t n = Wosize_val(array);
-  char **strings = caml_stat_alloc((n + 1) * sizeof(char *));
-  for (mlsize_t i = 0; i < n; i++)
-    strings[i] = caml_stat_strdup(String_val(Field(array, i)));
-  strings[n] = NULL;
-  return strings;
-}
-
 static void free_strings(char **strings)
 {
   if (strings == NULL) return;
   for (char **s = strings; *s != NULL; s++) caml_stat_free(*s);
   caml_stat_free(strings);
+}
+
+/* Returns [NULL] if there is not enough memory. */
+static char **strings_of_array(value array)
+{
+  mlsize_t n = Wosize_val(array);
+  char **strings = caml_stat_calloc_noexc(n + 1, sizeof(char *));
+  if (strings == NULL) return NULL;
+  for (mlsize_t i = 0; i < n; i++) {
+    strings[i] = caml_stat_strdup_noexc(String_val(Field(array, i)));
+    if (strings[i] == NULL) {
+      free_strings(strings);
+      return NULL;
+    }
+  }
+  return strings;
 }
 
 /* Creates a pipe whose ends are closed by [exec]. Without [pipe2], there is
@@ -168,24 +174,29 @@ failed:
    The caller holds a lock that prevents other domains from creating a pipe
    or a child in the meantime (see [spawn] in [lean_io.ml]). Everything is
    first copied off the OxCaml heap, so that the other domains can run while
-   this one waits for the child to report. */
+   this one waits for the child to report. Nothing here raises, so the
+   copies are always freed. */
 CAMLprim value lean_spawn_process(value v_cmd, value v_argv, value v_env,
                                   value v_cwd, value v_fds,
                                   value v_new_session)
 {
-  char *cmd = caml_stat_strdup(String_val(v_cmd));
+  char *cmd = caml_stat_strdup_noexc(String_val(v_cmd));
   char **argv = strings_of_array(v_argv);
   char **env =
     Is_block(v_env) ? strings_of_array(Field(v_env, 0)) : NULL;
   char *cwd =
-    Is_block(v_cwd) ? caml_stat_strdup(String_val(Field(v_cwd, 0))) : NULL;
+    Is_block(v_cwd)
+    ? caml_stat_strdup_noexc(String_val(Field(v_cwd, 0))) : NULL;
   int new_session = Bool_val(v_new_session);
   int fds[3];
   int report[2];
   int error = 0;
   pid_t pid = -1;
   for (int i = 0; i < 3; i++) fds[i] = Int_val(Field(v_fds, i));
-  if (report_pipe(report) < 0) {
+  if (cmd == NULL || argv == NULL || (Is_block(v_env) && env == NULL)
+      || (Is_block(v_cwd) && cwd == NULL)) {
+    error = ENOMEM;
+  } else if (report_pipe(report) < 0) {
     error = errno;
   } else {
     sigset_t most_signals, old_signals;
@@ -240,7 +251,7 @@ CAMLprim value lean_spawn_process(value v_cmd, value v_argv, value v_env,
     }
     close(report[0]);
   }
-  caml_stat_free(cmd);
+  if (cmd != NULL) caml_stat_free(cmd);
   free_strings(argv);
   free_strings(env);
   if (cwd != NULL) caml_stat_free(cwd);
