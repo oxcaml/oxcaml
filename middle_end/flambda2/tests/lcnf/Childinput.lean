@@ -64,6 +64,17 @@ partial def pollExit
     IO.sleep 5
     pollExit child (tries - 1)
 
+/-- A child that waits a while for a line on its standard input, and exits
+with 0 if none comes, or 42 at the end of its input: the pipe stays open for
+as long as the program waits for the child, which holds its handle. -/
+@[noinline] def waitHoldingInput : IO UInt32 := do
+  let child ← IO.Process.spawn {
+    cmd := "bash",
+    args := #["-c",
+      "read -t 0.4 x; case $? in 1) exit 42;; 142) exit 0;; *) exit 2;; esac"],
+    stdin := .piped }
+  child.wait
+
 def main : IO Unit := do
   let child ←
     IO.Process.spawn { cmd := "cat", stdin := .piped, stdout := .null }
@@ -90,3 +101,4 @@ def main : IO Unit := do
     IO.Process.spawn { cmd := "cat", stdin := .piped, stdout := .null }
   let child ← feed child "hello\n"
   IO.println s!"polled: {← pollExit child}"
+  IO.println s!"held input: {← waitHoldingInput}"

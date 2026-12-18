@@ -731,15 +731,18 @@ let make_handle ?(pipe = false) channels =
   Gc.finalise_last (fun () -> release files) handle;
   handle
 
-(* The channels of a handle are closed once the handle is collected, so the
-   handle has to be reachable for as long as [f] uses them. *)
-let[@inline] using (handle : handle) f =
+(* The channels of a handle are closed once the handle is collected, even
+   by another domain ([sweep]), so the handle, or what it is reachable from (a
+   child, for its pipes), has to be reachable for as long as [f] uses them or
+   waits for something that needs them open, as in Lean, where the argument
+   of a call is alive until the call returns. *)
+let[@inline] using (value : 'a) f =
   match f () with
   | result ->
-    ignore (Sys.opaque_identity handle : handle);
+    ignore (Sys.opaque_identity value : 'a);
     result
   | exception exn ->
-    ignore (Sys.opaque_identity handle : handle);
+    ignore (Sys.opaque_identity value : 'a);
     raise exn
 
 let is_out_of_files = function
@@ -1025,7 +1028,8 @@ let lean_io_prim_handle_try_lock handle exclusive : bool io =
   protect (fun () -> lock handle (lock_for ~exclusive) ~wait:false)
 
 let lean_io_prim_handle_unlock handle : unit io =
-  protect (fun () -> ignore (try_flock handle unlock : bool))
+  using handle (fun () ->
+      protect (fun () -> ignore (try_flock handle unlock : bool)))
 
 (* Files and directories *)
 
@@ -1671,11 +1675,14 @@ let rec wait_for_code process =
       | None -> wait_for_code process)
     | Error exn -> raise exn)
 
+(* The child keeps its pipes open while this waits, which collects: see
+   [using]. *)
 let lean_io_process_child_wait (_ : stdio_config) child : int io =
   let process = child.process in
-  protect (fun () ->
-      reap_children ();
-      Mutex.protect process.lock (fun () -> wait_for_code process))
+  using child (fun () ->
+      protect (fun () ->
+          reap_children ();
+          Mutex.protect process.lock (fun () -> wait_for_code process)))
 
 (* While a task waits for the child, that task is the one to find out that
    it has exited. A program may call this again and again until the child
@@ -1683,10 +1690,11 @@ let lean_io_process_child_wait (_ : stdio_config) child : int io =
    does: so this collects too, at a bounded rate. *)
 let lean_io_process_child_try_wait (_ : stdio_config) child : int option io =
   let process = child.process in
-  protect (fun () ->
-      if awaited () then close_unreachable_if_due ();
-      reap_children ();
-      Mutex.protect process.lock (fun () -> exit_code_now process))
+  using child (fun () ->
+      protect (fun () ->
+          if awaited () then close_unreachable_if_due ();
+          reap_children ();
+          Mutex.protect process.lock (fun () -> exit_code_now process)))
 
 (* A process group is signalled even after its leader has exited; a
    process that has exited and been waited for is not. *)

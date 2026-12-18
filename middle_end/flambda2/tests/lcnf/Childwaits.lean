@@ -54,6 +54,20 @@ def waitAndKill (args : IO.Process.SpawnArgs) (force : Bool) (rounds : Nat) :
       if !codes.contains code then codes := codes ++ [code]
   return (codes, agreed)
 
+/-- A child that writes only after a while, to a pipe that nothing reads
+until the child has exited: the pipe stays open while the program waits,
+which collects while a file lock is open. -/
+@[noinline] def waitForWriter (poll : Bool) : IO UInt32 := do
+  let child ← IO.Process.spawn {
+    cmd := "sh", args := #["-c", "sleep 0.12; echo result"],
+    stdout := .piped }
+  if poll then
+    repeat
+      if let some code ← child.tryWait then return code
+      IO.sleep 5
+    return 0
+  else child.wait
+
 def main : IO Unit := do
   let child ←
     IO.Process.spawn { cmd := "sh", args := #["-c", "sleep 0.3; exit 3"] }
@@ -79,3 +93,7 @@ def main : IO Unit := do
     waitAndKill { cmd := "sh", args := #["-c", "exit 7"] } false 20
   IO.println s!"exiting: {codes.all fun code => code == 7 || code == 143} \
     {agreed}"
+  let lock ← IO.FS.Handle.mk "childwaits.lock" .write
+  lock.lock
+  IO.println s!"writer: {← waitForWriter false} {← waitForWriter true}"
+  lock.unlock
