@@ -1091,6 +1091,56 @@ END
   done
 }
 
+# Polling a child with tryWait, while its standard input is open, does work
+# that does not grow with the number of handles that the program has open:
+# with 4,096 open handles, 1,000 polls allocated 24.6 million words, as each
+# one went through the list of open handles and made it again. The bound is
+# on the words allocated (what Lean's heartbeats count here), at most 100 a
+# poll.
+check_polling_cost() {
+  local log ending handles words
+  cat > Pollscale.lean <<END
+@[noinline] def polling (count : Nat) : IO Unit := do
+  let child ← IO.Process.spawn
+    { cmd := "cat", stdin := .piped, stdout := .null }
+  let start ← IO.getNumHeartbeats
+  for _ in [0:count] do
+    if (← child.tryWait).isSome then throw (IO.userError "cat exited")
+  IO.println ((← IO.getNumHeartbeats) - start)
+  child.kill
+  discard child.wait
+
+def main (args : List String) : IO Unit := do
+  let keep ← (List.range (args.headD "0").toNat!).mapM
+    fun _ => IO.FS.Handle.mk "/dev/null" .read
+  polling 1000
+  for h in keep do h.flush
+END
+  compile -c Pollscale.lean || return 1
+  compile $libs Pollscale.cmx -o pollscale.exe || return 1
+  handles=$(ulimit -n)
+  case $handles in
+    unlimited) handles=4096 ;;
+    *) handles=$((handles > 4196 ? 4096 : handles - 100)) ;;
+  esac
+  new_log pollscale.out
+  run_limited "$timeout" "$log.ending" ./pollscale.exe "$handles" \
+    > "$log" 2>&1 || return 1
+  ending=$(cat "$log.ending") || return 1
+  words=$(cat "$log") || return 1
+  case $words in
+    '' | *[!0-9]*) words=-1 ;;
+  esac
+  if [ "$ending" != "exit 0" ] || [ "$words" -lt 0 ] \
+      || [ "$words" -gt 100000 ]; then
+    echo "  $check: pollscale.exe $handles" \
+      "$(describe_ending "$timeout" "$ending"), output" \
+      "\"$(escaped < "$log")\"; expected exit 0 and at most 100000 words" \
+      "allocated by 1000 polls; see $PWD/$log"
+    return 1
+  fi
+}
+
 # Reading a standard input that does not block, with nothing to read yet,
 # fails with EAGAIN as in Lean; the read used to raise Sys_blocked_io out of
 # the program. A read that has some bytes when the next would block returns
@@ -1742,7 +1792,7 @@ for check in stale_interface several_inputs archive_order \
     handwritten_interface library_make library_compile_link library_errors \
     library_parallel lean_deps closed_standard_streams malformed_lcnf \
     too_many_parameters stubbed_extern descriptors_of_dropped_children \
-    descriptors_across_domains spawn_after_failed_flush \
+    descriptors_across_domains spawn_after_failed_flush polling_cost \
     nonblocking_standard_input host_sigpipe cache_repairs root_paths \
     unsupported_modes link_lookup macro_initialisers meta_imports \
     runtime_exports unit_names export_runs_nothing module_files \

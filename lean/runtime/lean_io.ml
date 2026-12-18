@@ -682,19 +682,21 @@ let sweep_lock = Mutex.create ()
 
 let sweeps = Atomic.make 0
 
-(* Closes the handles that a collection has found unreachable. *)
+(* Closes the handles that a collection has found unreachable. The list is
+   only made again if there are some. *)
 let sweep () =
+  let dropped entry = not (Weak.check entry.owner 0) in
   let rec closing () =
     let all = Atomic.get handles in
-    let dropped, kept =
-      List.partition (fun entry -> not (Weak.check entry.owner 0)) all
-    in
-    if Atomic.compare_and_set handles all kept
-    then (
-      Atomic.set kept_handles (List.length kept);
-      Atomic.set added_handles 0;
-      List.iter (fun entry -> release entry.owned) dropped)
-    else closing ()
+    if List.exists dropped all
+    then
+      let dropped, kept = List.partition dropped all in
+      if Atomic.compare_and_set handles all kept
+      then (
+        Atomic.set kept_handles (List.length kept);
+        Atomic.set added_handles 0;
+        List.iter (fun entry -> release entry.owned) dropped)
+      else closing ()
   in
   Atomic.incr sweeps;
   Fun.protect
@@ -716,12 +718,18 @@ let close_unreachable () =
   Lean_task.collect ();
   sweep ()
 
+(* The number of major collections at the last sweep. *)
+let swept_at = Atomic.make 0
+
 (* The same for a domain that waits for something outside the program (see
    [awaited]), unless a collection ended recently (see
-   [Lean_task.collect_if_due]). *)
+   [Lean_task.collect_if_due]): then the handles are swept only if a
+   collection has ended since they last were, which [Lean_task] may have made
+   for its own ends. *)
 let close_unreachable_if_due () =
-  ignore (Lean_task.collect_if_due () : bool);
-  sweep ()
+  let collected = Lean_task.collect_if_due () in
+  let cycles = (Gc.quick_stat ()).major_collections in
+  if Atomic.exchange swept_at cycles <> cycles || collected then sweep ()
 
 (* The longest that a domain that waits for something outside the program
    goes without collecting, in seconds. *)
@@ -1675,7 +1683,6 @@ let wait_for_exit pid =
         poll ~delay ~until_collection:interval
           ~interval:(Float.min longest_wait (2. *. interval)))
       else (
-        sweep ();
         Unix.sleepf delay;
         poll
           ~delay:(Float.min 0.02 (1.5 *. delay))
