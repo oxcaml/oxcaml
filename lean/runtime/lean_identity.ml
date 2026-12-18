@@ -109,7 +109,23 @@ end
 
 (** Keys that the table does not keep alive. *)
 module Weak_keys : Keys = struct
-  type t = Obj.t Weak.t
+  (* The keys are in weak arrays of [chunk] keys each. While the collector
+     sweeps ephemerons, [Weak.blit] examines every key of both of its arrays,
+     whatever the number of keys that it copies (see [caml_ephe_clean] in
+     runtime/weak.c). [transfer] copies one key. With all the keys in one array,
+     [Table.sweep] would take time proportional to the square of the number of
+     entries. *)
+  type t = Obj.t Weak.t array
+
+  let chunk_bits = 5
+
+  let chunk = 1 lsl chunk_bits
+
+  let chunks n = (n + chunk - 1) lsr chunk_bits
+
+  let[@inline] array (t : t) e = t.(e lsr chunk_bits)
+
+  let[@inline] offset e = e land (chunk - 1)
 
   (* Reading a weak array through [Weak.get] allocates, so the keys are read
      directly from the fields where the runtime stores them (see
@@ -125,25 +141,29 @@ module Weak_keys : Keys = struct
      again. *)
   let first_key = 2
 
-  let[@inline] key (t : t) e = Obj.field (Obj.repr t) (first_key + e)
+  let[@inline] key t e = Obj.field (Obj.repr (array t e)) (first_key + offset e)
 
-  let create n : t = Weak.create n
+  let create n : t = Array.init (chunks n) (fun _ -> Weak.create chunk)
 
-  let set t e x = Weak.set t e (Some x)
+  let set t e x = Weak.set (array t e) (offset e) (Some x)
 
-  let alive t e = Weak.check t e
+  let alive t e = Weak.check (array t e) (offset e)
 
   let[@inline] address t e = address_bits (key t e)
 
   let[@inline] is t e x =
     let k = key t e in
     if k == x
-    then Weak.check t e
-    else Obj.is_block k && Obj.size k = 0 && Weak.check t e && key t e == x
+    then alive t e
+    else Obj.is_block k && Obj.size k = 0 && alive t e && key t e == x
 
-  let transfer src e dst d = Weak.blit src e dst d 1
+  let transfer src e dst d =
+    Weak.blit (array src e) (offset e) (array dst d) (offset d) 1
 
-  let copy src dst n = Weak.blit src 0 dst 0 n
+  let copy (src : t) (dst : t) n =
+    for i = 0 to chunks n - 1 do
+      Weak.blit src.(i) 0 dst.(i) 0 chunk
+    done
 
   let die = true
 
