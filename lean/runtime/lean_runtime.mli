@@ -62,7 +62,7 @@ type nat = Obj.t
 type lean_int = Obj.t
 
 (** A Lean [String.Slice]. *)
-type slice = Lean_nat.slice
+type slice
 
 (** A Lean [Substring.Raw]. *)
 type substring
@@ -2588,7 +2588,7 @@ val lean_io_process_spawn : spawn_args -> child io
 
 (** A value with every two equal constructors, arrays, strings or numbers within
     it made the same block: [ShareCommon.shareCommon]. See
-    [Lean_copy.share_common]. *)
+    [Lean_share_common.share_common]. *)
 val lean_sharecommon_quick : 'a -> 'a
 
 (** A [Void] made from a value, which is [()] here: [ST.Internal.Void.mk]. *)

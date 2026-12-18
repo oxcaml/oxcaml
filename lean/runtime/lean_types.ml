@@ -184,8 +184,8 @@ module Program = struct
      one that runs out of memory with an internal panic. *)
   let report_uncaught exn backtrace =
     match exn with
-    | Stack_overflow -> Lean_nat.stack_overflow ()
-    | Out_of_memory -> Lean_nat.internal_panic "out of memory"
+    | Stack_overflow -> Lean_exit.stack_overflow ()
+    | Out_of_memory -> Lean_exit.internal_panic "out of memory"
     | _ -> Printexc.default_uncaught_exception_handler exn backtrace
 
   let start_tasks () =
@@ -211,15 +211,15 @@ module Program = struct
   let run main =
     match Sys.with_async_exns main with
     | () -> ()
-    | exception Stack_overflow -> Lean_nat.stack_overflow ()
-    | exception Out_of_memory -> Lean_nat.internal_panic "out of memory"
+    | exception Stack_overflow -> Lean_exit.stack_overflow ()
+    | exception Out_of_memory -> Lean_exit.internal_panic "out of memory"
     | exception exn ->
       let backtrace = Printexc.get_raw_backtrace () in
-      ignore (Lean_nat.claim_exit () : bool);
+      ignore (Lean_exit.claim_exit () : bool);
       Printexc.raise_with_backtrace exn backtrace
 
   let uncaught_error message =
-    (try Lean_nat.prerr_line ("uncaught exception: " ^ message) with _ -> ());
+    (try Lean_exit.prerr_line ("uncaught exception: " ^ message) with _ -> ());
     exit 1
 
   let arguments () =

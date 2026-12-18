@@ -146,7 +146,7 @@ let rec swap_shared t value spins =
     when nothing else can use it: reading it then is an error, as in Lean. *)
 let[@inline] get_local t =
   let value = Atomic.Loc.get [%atomic.loc t.value] in
-  if value == taken then Lean_nat.internal_panic "null reference read";
+  if value == taken then Lean_exit.internal_panic "null reference read";
   value
 
 let[@inline] get t = if is_shared t then get_shared t 0 else get_local t

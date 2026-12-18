@@ -87,115 +87,6 @@ let zero = of_small 0
 
 let one = of_small 1
 
-(* Internal panics. Lean's [lean_internal_panic] prints its message on the
-   standard error that the process started with, whatever Lean code has put in
-   its place, then aborts if the environment variable [LEAN_ABORT_ON_PANIC] is
-   set, with any value, and otherwise calls C's [exit] with status 1, on
-   whatever thread it is. Nothing can catch it. *)
-
-external sys_exit : int -> 'a @@ portable = "caml_sys_exit"
-
-let rec sleep_forever () =
-  (try Unix.sleep 1 with Unix.Unix_error _ -> ());
-  sleep_forever ()
-
-(* What Lean code writes on standard output is written before a panic, as in
-   Lean, even one that aborts. *)
-let flush_stdout () = try Out_channel.flush Out_channel.stdout with _ -> ()
-
-(* As C's [abort], but SIGABRT goes to the process, and so to a thread that
-   need not be this one, which waits for it. A handler that the program set is
-   not run. *)
-let[@inline never] abort () =
-  flush_stdout ();
-  (try
-     Sys.Safe.set_signal Sys.sigabrt Signal_default;
-     ignore (Unix.sigprocmask SIG_UNBLOCK [Sys.sigabrt] : int list)
-   with _ -> ());
-  Unix.kill (Unix.getpid ()) Sys.sigabrt;
-  sleep_forever ()
-
-(* The end of the process has one owner, the first domain to decide to end
-   it, whether by [IO.Process.exit], an internal panic, an exception that
-   escapes [main] or [main] returning: [owner] is its number, or -1 while
-   there is none. Only the owner goes on. A domain that finds another owner
-   blocks until the process has ended, so that two domains never end it at
-   once and the status is the owner's. *)
-let owner = Atomic.make (-1)
-
-(* Whether this domain owned the end of the process already. *)
-let claim_exit () =
-  let self = (Domain.self () :> int) in
-  if Atomic.compare_and_set owner (-1) self
-  then false
-  else if Atomic.get owner = self
-  then true
-  else sleep_forever ()
-
-let wait_for_tasks_at_exit () =
-  let owner = Atomic.get owner in
-  if owner = -1
-  then true
-  else if owner = (Domain.self () :> int)
-  then false
-  else sleep_forever ()
-
-(* C's [exit] drops what it cannot write, as to a full pipe that does not
-   block, where [flush_all], given to [at_exit], would raise
-   [Sys_blocked_io]: closing the channel drops its buffer. *)
-let flush_or_drop channel =
-  try Out_channel.flush channel with
-  | Sys_blocked_io -> close_out_noerr channel
-  | _ -> ()
-
-(* After [Lean_task.finalize], which was given to [Domain.Safe.at_exit]
-   later, and so runs first: the end of a process whose tasks have finished
-   is claimed like any other. *)
-let () =
-  Domain.Safe.at_exit (fun () ->
-      ignore (claim_exit () : bool);
-      flush_or_drop Out_channel.stdout;
-      flush_or_drop Out_channel.stderr)
-
-(* [exit] flushes the channels, as C's [exit] flushes [stdio], and runs the
-   functions given to [at_exit]. It raises only what they raise. The standard
-   library runs those functions on the main domain only, so it is only called
-   there. *)
-let exit_on_main_domain : int -> 'a = Obj.magic_portable Stdlib.exit
-
-let flush_standard_channels () =
-  flush_stdout ();
-  try Out_channel.flush Out_channel.stderr with _ -> ()
-
-let exit_now status =
-  (* Already the owner, this domain is running the functions given to
-     [at_exit], one of which ends the process. *)
-  if (not (claim_exit ())) && Domain.is_main_domain ()
-  then (try exit_on_main_domain status with _ -> ());
-  flush_standard_channels ();
-  sys_exit status
-
-(* One write of the whole line, so that a domain that ends the process
-   meanwhile, and flushes, cannot leave the line without its end. *)
-let prerr_line line =
-  prerr_string (line ^ "\n");
-  flush stderr
-
-(* Lean's message for a stack that overflows, after which it aborts. *)
-let[@inline never] stack_overflow () =
-  (try
-     prerr_string "\nStack overflow detected. Aborting.\n";
-     flush stderr
-   with _ -> ());
-  abort ()
-
-let[@inline never] internal_panic message =
-  flush_stdout ();
-  (try prerr_line ("INTERNAL PANIC: " ^ message) with _ -> ());
-  if Option.is_some (Sys.getenv_opt "LEAN_ABORT_ON_PANIC") then abort ();
-  exit_now 1
-
-
 (* Magnitudes *)
 
 let bits = 31
@@ -635,7 +526,7 @@ let[@inline never] nat_shiftl_slow a b =
   if is_zero a
   then zero
   else if (not (is_small b)) || small b > max_exponent
-  then internal_panic "Nat.shiftl exponent is too big"
+  then Lean_exit.internal_panic "Nat.shiftl exponent is too big"
   else nat_of_mag (mag_shift_left (nat_mag a) (small b))
 
 let[@inline] lean_nat_shiftl (a : nat) (b : nat) : nat =
@@ -667,7 +558,7 @@ let lean_nat_pow (a : nat) (b : nat) : nat =
   then
     if is_small a && small a <= 1
     then a
-    else internal_panic "Nat.pow exponent is too big"
+    else Lean_exit.internal_panic "Nat.pow exponent is too big"
   else pow_loop a (small b)
 
 let lean_nat_powmod (b : nat) (e : nat) (m : nat) : nat =
@@ -735,38 +626,8 @@ let oxcaml_cstr_to_nat (s : string) : nat =
   match nat_of_decimal s with
   | Some n -> n
   | None ->
-    internal_panic "lean_cstr_to_nat/lean_cstr_to_int: not a decimal numeral"
-
-(* A Lean [String.Slice]: a string and the byte offsets of its start and stop,
-   which are positions of the string. *)
-type slice =
-  { str : string;
-    start : nat;
-    stop : nat
-  }
-
-(* [String.Slice.toNat?]: digits, with single underscores between them. *)
-let lean_string_slice_to_nat (slice : slice) : nat option =
-  let s = slice.str in
-  let start = small slice.start and stop = small slice.stop in
-  let rec valid i prev_digit =
-    if i >= stop
-    then prev_digit
-    else if is_digit s.[i]
-    then valid (i + 1) true
-    else s.[i] = '_' && prev_digit && valid (i + 1) false
-  in
-  if start < stop && valid start false
-  then Some (nat_of_mag (mag_of_digits s start stop))
-  else None
-
-let lean_system_platform_nbits () : nat = of_small 64
-
-(* Lean's tag is an [unsigned], of 32 bits, that of an immediate included. *)
-let lean_obj_tag_nat (x : Obj.t) : nat =
-  if Obj.is_int x
-  then of_small (small x land 0xffff_ffff)
-  else of_small (Obj.tag x)
+    Lean_exit.internal_panic
+      "lean_cstr_to_nat/lean_cstr_to_int: not a decimal numeral"
 
 (* Integers *)
 
@@ -960,7 +821,8 @@ let lean_cstr_to_int (s : string) : lean_int =
   match int_of_decimal s with
   | Some n -> n
   | None ->
-    internal_panic "lean_cstr_to_nat/lean_cstr_to_int: not a decimal numeral"
+    Lean_exit.internal_panic
+      "lean_cstr_to_nat/lean_cstr_to_int: not a decimal numeral"
 
 (* Fixed-width integers. Signed ones are passed as their two's complement
    bits, like unsigned ones. *)

@@ -6,6 +6,8 @@
 runtime/lean_array.ml
 runtime/lean_array.mli
 runtime/lean_expr.ml
+runtime/lean_exit.ml
+runtime/lean_exit.mli
 runtime/lean_expr.mli
 runtime/lean_io.ml
 runtime/lean_io.mli

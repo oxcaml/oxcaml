@@ -66,6 +66,10 @@ external tag : int# -> int = "%tag_int"
 
 external box_nativeint : nativeint_u -> nativeint = "%box_nativeint"
 
+external box_int64 : int64_u -> int64 = "%box_int64"
+
+external unbox_int64 : int64 -> int64_u = "%unbox_int64"
+
 let usize_to_int i =
   let n = box_nativeint i in
   if Nativeint.compare n 0n < 0
@@ -282,21 +286,6 @@ let[@inline] without_nul strings f : _ io =
   match List.find_opt (fun s -> String.contains s '\000') strings with
   | Some s -> Error (nul_error s)
   | None -> f ()
-
-(* References *)
-
-let[@inline] lean_st_mk_ref (a : Obj.t) = Lean_ref.make a
-
-let[@inline] lean_st_ref_get (r : Lean_ref.t) = Lean_ref.get r
-
-let[@inline] lean_st_ref_put (r : Lean_ref.t) (a : Obj.t) = Lean_ref.put r a
-
-let[@inline] lean_st_ref_take (r : Lean_ref.t) = Lean_ref.take r
-
-let[@inline] lean_st_ref_ptr_eq (a : Lean_ref.t) (b : Lean_ref.t) =
-  untag (Bool.to_int (a == b))
-
-let[@inline] lean_st_ref_swap (r : Lean_ref.t) (a : Obj.t) = Lean_ref.swap r a
 
 (* Streams: Lean's [IO.FS.Stream], field for field. *)
 
@@ -1174,10 +1163,6 @@ type metadata =
     file_type : int#
   }
 
-external box_int64 : int64_u -> int64 = "%box_int64"
-
-external unbox_int64 : int64 -> int64_u = "%unbox_int64"
-
 (* Times are rounded to what a [float] holds, about a tenth of a
    microsecond. *)
 let system_time t =
@@ -1781,11 +1766,11 @@ let[@inline never] lean_io_process_child_take_stdin (_ : stdio_config) child =
   let rest = Sys.opaque_identity { child with child_stdin = Obj.repr () } in
   Ok (child.child_stdin, rest)
 
-let lean_io_exit code = Lean_nat.exit_now (tag code)
+let lean_io_exit code = Lean_exit.exit_now (tag code)
 
 (* Lean's [IO.Process.forceExit] is C's [_Exit]: it runs nothing, flushes
    nothing and frees nothing, so it cannot race with another domain that ends
-   the process, and owns nothing ([Lean_nat.exit_now]). *)
+   the process, and owns nothing ([Lean_exit.exit_now]). *)
 let lean_io_force_exit code = Unix._exit (tag code)
 
 (* Tasks and promises: see [Lean_task]. As in Lean, a program calls
@@ -1905,6 +1890,6 @@ let oxcaml_run_init (result : Obj.t io) =
   match result with
   | Ok value -> Lean_share.persist value
   | Error error ->
-    (try Lean_nat.prerr_line ("uncaught exception: " ^ error_to_string error)
+    (try Lean_exit.prerr_line ("uncaught exception: " ^ error_to_string error)
      with _ -> ());
     exit 1

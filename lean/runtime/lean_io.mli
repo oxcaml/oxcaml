@@ -63,34 +63,6 @@ type 'a io = ('a, io_error) result
     U+FFFD. *)
 val make_valid_utf_8 : string -> string
 
-(** A new reference that holds the value: [ST.Prim.mkRef]. *)
-val lean_st_mk_ref : Obj.t -> Lean_ref.t
-
-(** The value of a reference: [ST.Prim.Ref.get]. A shared reference that a
-    [lean_st_ref_take] has emptied is waited for; reading one that is not shared
-    then ends the program with Lean's internal panic "null reference read". *)
-val lean_st_ref_get : Lean_ref.t -> Obj.t
-
-(** Stores the value in a reference, which does not wait: [ST.Prim.Ref.put].
-    After [lean_st_ref_take], this is how the reference is given back. What is
-    stored in a shared reference is shared first. *)
-val lean_st_ref_put : Lean_ref.t -> Obj.t -> unit
-
-(** The value of a reference, which is empty until [lean_st_ref_put] fills it
-    again: [ST.Prim.Ref.take]. Lean's [modify] is a take followed by a put,
-    which is thus atomic on a shared reference: meanwhile reading, taking or
-    swapping it waits. On a reference that is not shared, that ends the program
-    with Lean's internal panic "null reference read". *)
-val lean_st_ref_take : Lean_ref.t -> Obj.t
-
-(** Whether two references are the same one, as 1 or 0: [ST.Prim.Ref.ptrEq]. *)
-val lean_st_ref_ptr_eq : Lean_ref.t -> Lean_ref.t -> int#
-
-(** Stores the value in a reference and returns the one it replaces:
-    [ST.Prim.Ref.swap]. A shared reference that a [lean_st_ref_take] has emptied
-    is waited for, and what is stored in it is shared first. *)
-val lean_st_ref_swap : Lean_ref.t -> Obj.t -> Obj.t
-
 (** Lean's [IO.FS.Stream], field for field: Lean code makes and reads it. *)
 type stream =
   { flush : unit -> unit io;

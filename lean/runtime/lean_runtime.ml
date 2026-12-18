@@ -202,7 +202,7 @@ let[@inline] index (n : nat) =
 
 (* Lean's runtime stops the program where it cannot allocate, and so does
    this. *)
-let[@inline never] out_of_memory () = internal_panic "out of memory"
+let[@inline never] out_of_memory () = Lean_exit.internal_panic "out of memory"
 
 (** A [Nat] as a number of elements to allocate, where no block holds more
     than [limit]: Lean is out of memory for any number that it cannot allocate,
@@ -220,7 +220,7 @@ let[@inline never] count_words_failed (n : nat) ~below_bits =
   if
     to_bool (lean_nat_dec_le (lean_nat_sub (two_to 61) (nat_of_int 3)) n)
     && to_bool (lean_nat_dec_lt n (two_to below_bits))
-  then internal_panic "integer overflow in runtime computation"
+  then Lean_exit.internal_panic "integer overflow in runtime computation"
   else out_of_memory ()
 
 (** [count] for elements of a word each, whose number Lean takes from a [Nat]
@@ -254,7 +254,7 @@ external supports_backtrace : unit -> bool = "lean_supports_backtrace"
 let panic_eprintln ~direct line =
   try
     if direct
-    then Lean_nat.prerr_line line
+    then Lean_exit.prerr_line line
     else
       let (_ : unit io) = (lean_get_stderr ()).put_str (line ^ "\n") () in
       ()
@@ -293,7 +293,7 @@ let abort_on_panic () = Option.is_some (Sys.getenv_opt "LEAN_ABORT_ON_PANIC")
 let lean_panic_fn default (msg : string) =
   let direct = abort_on_panic () in
   report_panic ~direct msg;
-  if direct then abort ();
+  if direct then Lean_exit.abort ();
   default
 
 let lean_panic_fn_borrowed default msg = lean_panic_fn default msg
@@ -309,8 +309,8 @@ let lean_option_get_or_block (value : Obj.t option) =
     report_panic ~direct:true
       "PANIC: Promise.result!: promise has been dropped without ever being \
        resolved";
-    if abort_on_panic () then abort ();
-    sleep_forever ()
+    if abort_on_panic () then Lean_exit.abort ();
+    Lean_exit.sleep_forever ()
 
 let index_panic default = lean_panic_fn default "Error: index out of bounds"
 
@@ -319,14 +319,14 @@ let index_panic default = lean_panic_fn default "Error: index out of bounds"
    checked, and an index out of bounds stops the program. The valid indices
    are those below [size]. *)
 let[@inline never] out_of_bounds i ~size =
-  Lean_nat.prerr_line
+  Lean_exit.prerr_line
     (Printf.sprintf
        "INTERNAL PANIC: out of bounds in an unchecked array access: index %d \
         outside [0,%d)"
        i size);
-  abort ()
+  Lean_exit.abort ()
 
-let lean_sorry (_ : int#) = internal_panic "executed 'sorry'"
+let lean_sorry (_ : int#) = Lean_exit.internal_panic "executed 'sorry'"
 
 (* Floats *)
 
@@ -1246,8 +1246,9 @@ let[@inline] lean_string_mark_linear (s : string) = s
 
 let[@inline] lean_string_propagate_mark (_ : string) (s : string) = s
 
-(* A [String.Slice] ([Lean_nat.slice]) or a [Substring.Raw]: a string and two
-   positions. *)
+(* A [String.Slice] or a [Substring.Raw]: a string and two positions. *)
+
+type slice = Obj.t
 
 type substring = Obj.t
 
@@ -1256,6 +1257,22 @@ let[@inline] slice_string sl : string = Obj.obj (Obj.field (Obj.repr sl) 0)
 let[@inline] slice_start sl : nat = Obj.obj (Obj.field (Obj.repr sl) 1)
 
 let[@inline] slice_stop sl : nat = Obj.obj (Obj.field (Obj.repr sl) 2)
+
+(* [String.Slice.toNat?]: digits, with single underscores between them. *)
+let lean_string_slice_to_nat (sl : slice) : nat option =
+  let s = slice_string sl in
+  let start = small (slice_start sl) and stop = small (slice_stop sl) in
+  let is_digit c = c >= '0' && c <= '9' in
+  let rec valid i prev_digit =
+    if i >= stop
+    then prev_digit
+    else if is_digit s.[i]
+    then valid (i + 1) true
+    else s.[i] = '_' && prev_digit && valid (i + 1) false
+  in
+  if start < stop && valid start false
+  then Some (Lean_nat.nat_of_digits s start stop)
+  else None
 
 let substring (s : string) (start : int) (stop : int) : Obj.t =
   Obj.repr (s, nat_of_int start, nat_of_int stop)
@@ -1783,6 +1800,21 @@ let[@inline] lean_sarray_propagate_mark (_ : (_, _) Lean_sarray.t)
     (a : (_, _) Lean_sarray.t) =
   a
 
+(* References *)
+
+let[@inline] lean_st_mk_ref (a : Obj.t) = Lean_ref.make a
+
+let[@inline] lean_st_ref_get (r : Lean_ref.t) = Lean_ref.get r
+
+let[@inline] lean_st_ref_put (r : Lean_ref.t) (a : Obj.t) = Lean_ref.put r a
+
+let[@inline] lean_st_ref_take (r : Lean_ref.t) = Lean_ref.take r
+
+let[@inline] lean_st_ref_ptr_eq (a : Lean_ref.t) (b : Lean_ref.t) =
+  of_bool (a == b)
+
+let[@inline] lean_st_ref_swap (r : Lean_ref.t) (a : Obj.t) = Lean_ref.swap r a
+
 (* Thunks *)
 
 let lean_mk_thunk (f : unit -> 'a) = Lean_thunk.make f
@@ -1875,6 +1907,8 @@ let lean_internal_get_hardware_concurrency () =
 let lean_system_platform_windows () = of_bool Sys.win32
 
 let lean_system_platform_emscripten () = of_bool false
+
+let lean_system_platform_nbits () : nat = nat_of_int 64
 
 (* What the runtime is built for, as in Lean, rather than what the machine
    that it runs on looks like. *)
@@ -2084,7 +2118,7 @@ let lean_io_process_spawn (a : spawn_args) =
     ~setsid:(tag a.setsid <> 0)
 
 let lean_sharecommon_quick (a : 'a) : 'a =
-  Obj.obj (Lean_copy.share_common (Obj.repr a))
+  Obj.obj (Lean_share_common.share_common (Obj.repr a))
 
 let[@inline] lean_void_mk (_ : 'a) = ()
 
@@ -2100,6 +2134,12 @@ let oxcaml_missing_extern_closure message (_ : Obj.t) : Obj.t =
 (* Object identity *)
 
 let[@inline] lean_is_scalar (x : 'a) = of_bool (Obj.is_int (Obj.repr x))
+
+(* Lean's tag is an [unsigned], of 32 bits, that of an immediate included. *)
+let lean_obj_tag_nat (x : Obj.t) : nat =
+  if Obj.is_int x
+  then nat_of_int ((Obj.obj x : int) land 0xffff_ffff)
+  else nat_of_int (Obj.tag x)
 
 (* Lean answers from the reference count of an object. There is none here,
    so any object may be referred to from elsewhere; a scalar is exclusive, as

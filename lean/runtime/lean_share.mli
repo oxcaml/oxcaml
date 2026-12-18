@@ -55,7 +55,7 @@ val local : Obj.t -> t
     domain can reach it. *)
 val persist : 'a -> 'a
 
-(** How blocks are laid out, for [Lean_copy]. *)
+(** How blocks are laid out, for [Lean_copy] and [Lean_share_common]. *)
 
 (** The length of the scanned prefix of a constructor block: all its fields,
     unless it is mixed. Not for a closure, whose first fields hold code (see

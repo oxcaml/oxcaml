@@ -31,9 +31,9 @@
     task that has no value yet). *)
 val copy : Obj.t -> (Obj.t, string) result
 
-(** Lean's [ShareCommon.shareCommon]: the value, with every two equal
-    constructors, arrays, strings or numbers within it made the same block,
-    except that two equal constructors with a [Float32] field may stay distinct
-    (the unused half of the field's word can differ). Closures, thunks, tasks,
-    references and external objects are kept as they are and not looked into. *)
-val share_common : Obj.t -> Obj.t
+(** Whether a custom block is a boxed number ([int64], [nativeint], [int32] or
+    [float32]) rather than an external object. *)
+val is_number : Obj.t -> bool
+
+(** Whether a value is a task that has not finished. *)
+val is_unfinished_task : Obj.t -> bool

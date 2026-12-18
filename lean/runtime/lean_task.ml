@@ -463,7 +463,7 @@ let with_async_exns : ((unit -> unit) -> unit) @ portable =
 let in_domain (body : unit -> unit) () =
   match with_async_exns body with
   | () -> ()
-  | exception Stack_overflow -> Lean_nat.stack_overflow ()
+  | exception Stack_overflow -> Lean_exit.stack_overflow ()
 
 (** [body ()], and then [over ()], whatever happens: an asynchronous exception
     that [body] raises, such as [Sys.Break] from a finaliser or a signal
@@ -472,7 +472,7 @@ let in_domain (body : unit -> unit) () =
 let until_over (body : unit -> unit) ~over =
   match with_async_exns body with
   | () -> over ()
-  | exception Stack_overflow -> Lean_nat.stack_overflow ()
+  | exception Stack_overflow -> Lean_exit.stack_overflow ()
   | exception exn ->
     over ();
     raise exn
@@ -548,7 +548,7 @@ let perform_job = function
     runs out of memory ends the program, as in Lean. *)
 let report_failure exn ~what ~priority =
   match exn with
-  | Out_of_memory -> Lean_nat.internal_panic "out of memory"
+  | Out_of_memory -> Lean_exit.internal_panic "out of memory"
   | _ -> (
     let backtrace =
       match Printexc.get_backtrace () with
@@ -556,7 +556,7 @@ let report_failure exn ~what ~priority =
       | backtrace -> "\n" ^ backtrace
     in
     try
-      Lean_nat.prerr_line
+      Lean_exit.prerr_line
         (Printf.sprintf "Lean runtime: a task (%s, priority %d) raised %s%s"
            what priority (Printexc.to_string exn) backtrace)
     with _ -> ())
@@ -876,7 +876,7 @@ let spawn_failed =
     if (not capacity) && not (Atomic.exchange reported true)
     then
       try
-        Lean_nat.prerr_line
+        Lean_exit.prerr_line
           ("Lean runtime: a domain for tasks could not be made: " ^ message)
       with _ -> ()
 
@@ -1628,7 +1628,7 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
    included, while [IO.checkCanceled] is true. A worker that sleeps for
    something that can no longer happen is abandoned (Lean would not exit).
    [IO.Process.exit] and an internal panic do not wait, as in Lean (see
-   [Lean_nat.wait_for_tasks_at_exit]).
+   [Lean_exit.wait_for_tasks_at_exit]).
 
    Lean also resolves a promise to [none] as soon as it is dropped, which may
    let tasks go on, or run callbacks where it is dropped, even if no task was
@@ -1648,7 +1648,7 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
    The program ends when no dropped promise has been resolved, by any domain,
    since the count was read before the first of those waits. None of this is
    done when the program does not wait for its tasks, or when another domain
-   is ending the process ([Lean_nat.wait_for_tasks_at_exit]).
+   is ending the process ([Lean_exit.wait_for_tasks_at_exit]).
 
    The promises that have been dropped are only resolved, and so the callbacks
    on them only run, in a domain that waits for a task ([wait_for],
@@ -1671,7 +1671,7 @@ let finalize () =
   let in_task =
     Option.is_some (Atomic.Loc.get [%atomic.loc (context ()).current])
   in
-  if started && (not in_task) && Lean_nat.wait_for_tasks_at_exit ()
+  if started && (not in_task) && Lean_exit.wait_for_tasks_at_exit ()
   then (
     update (fun s -> { s with shutting_down = true }, ());
     if Domain.is_main_domain ()

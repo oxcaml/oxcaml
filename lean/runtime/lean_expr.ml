@@ -319,7 +319,7 @@ let level_kind level =
 
 let lean_level_mk_data h (depth : nat) has_mvar has_param =
   if (not (is_small depth)) || small_nat_to_int depth > 0xff_ffff
-  then internal_panic "universe level depth is too big";
+  then Lean_exit.internal_panic "universe level depth is too big";
   unbox_int64
     (Int64.logor
        (Int64.of_int
@@ -487,7 +487,7 @@ let max_range = 0xf_ffff
 
 let mk_data ~hash ~range ~depth ~flags =
   if range > max_range
-  then internal_panic "too many bound variables"
+  then Lean_exit.internal_panic "too many bound variables"
   else
     Int64.logor
       (Int64.of_int (hash lor (min depth 255 lsl 32) lor (flags lsl 40)))
@@ -495,7 +495,8 @@ let mk_data ~hash ~range ~depth ~flags =
 
 let lean_expr_mk_data hash (range : nat) depth has_fvar has_expr_mvar
     has_level_mvar has_level_param =
-  if not (is_small range) then internal_panic "too many bound variables";
+  if not (is_small range)
+  then Lean_exit.internal_panic "too many bound variables";
   let flags =
     tag has_fvar
     lor (tag has_expr_mvar lsl 1)
@@ -522,7 +523,7 @@ let mk_bvar (idx : nat) =
   (* The index is compared before one is added to it, which overflows for the
      largest small number. *)
   if not (is_small idx && small_nat_to_int idx < max_range)
-  then internal_panic "too many bound variables"
+  then Lean_exit.internal_panic "too many bound variables"
   else
     let hash = low32 (mix_hash 7L (nat_low64 idx)) in
     let range = small_nat_to_int idx + 1 in
@@ -764,7 +765,7 @@ let lean_expr_lift_loose_bvars e (start : nat) (by : nat) =
     && nat_lt by lean_scalar_bound
   then
     (* A variable is lifted, by more than any index can be. *)
-    internal_panic "too many bound variables"
+    Lean_exit.internal_panic "too many bound variables"
   else e
 
 let lean_expr_lower_loose_bvars e (start : nat) (by : nat) =
@@ -818,7 +819,7 @@ let range ~what (start : nat) (stop : nat) (subst : Lean_array.t) =
     && small_nat_to_int start <= small_nat_to_int stop
     && small_nat_to_int stop <= Lean_array.size subst
   then small_nat_to_int start, small_nat_to_int stop
-  else internal_panic ("invalid range for Expr." ^ what)
+  else Lean_exit.internal_panic ("invalid range for Expr." ^ what)
 
 let lean_expr_instantiate_range e start stop (subst : Lean_array.t) =
   let start, stop = range ~what:"instantiateRange" start stop subst in

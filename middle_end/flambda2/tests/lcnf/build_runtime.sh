@@ -82,9 +82,10 @@ ranlib liblean_runtime_stubs.a
 $ocamlopt -config | awk '
   $1 == "architecture:" { printf "let architecture = \"%s\"\n", $2 }
   $1 == "system:" { printf "let system = \"%s\"\n", $2 }' > lean_target.ml
-modules="lean_mark lean_target lean_version lean_from_lcnf lean_identity \
-  lean_hash lean_nat lean_vector lean_sarray lean_array lean_share lean_ref \
-  lean_thunk lean_task lean_copy lean_io lean_expr lean_runtime"
+modules="lean_mark lean_target lean_exit lean_version lean_from_lcnf \
+  lean_identity lean_hash lean_nat lean_vector lean_sarray lean_array \
+  lean_share lean_ref lean_thunk lean_task lean_copy lean_share_common \
+  lean_io lean_expr lean_runtime"
 objects=
 for m in $modules; do
   if [ -f "$m.mli" ]; then $ocamlopt -c -O3 "$m.mli"; fi

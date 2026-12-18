@@ -50,46 +50,6 @@ external box_nativeint : nativeint_u -> nativeint = "%box_nativeint"
 (** A boxed [nativeint] as a [nativeint_u]. *)
 external unbox_nativeint : nativeint -> nativeint_u = "%unbox_nativeint"
 
-(** Ends the program for an internal error of the runtime, as Lean's
-    [lean_internal_panic] does, from any domain: prints
-    [INTERNAL PANIC: message] on the standard error of the process, then aborts
-    if [LEAN_ABORT_ON_PANIC] is set, and otherwise exits with status 1. *)
-val internal_panic : string -> 'a @@ portable
-
-(** Writes a line to standard error and flushes it. The line and its end are
-    one write to the channel. *)
-val prerr_line : string -> unit @@ portable
-
-(** Blocks this domain for ever. *)
-val sleep_forever : unit -> 'a @@ portable
-
-(** Ends the program as Lean does when the stack of any thread overflows: prints
-    [Stack overflow detected. Aborting.] on standard error and aborts. *)
-val stack_overflow : unit -> 'a @@ portable
-
-(** Ends the program with SIGABRT, as C's [abort]. *)
-val abort : unit -> 'a @@ portable
-
-(** Claims the end of the process for this domain, before it ends the process
-    in any way: the first domain to claim it is its only owner. Blocks for
-    ever if another domain owns it already, until that domain has ended the
-    process; otherwise returns whether this domain owned it already. *)
-val claim_exit : unit -> bool @@ portable
-
-(** For [Lean_task.finalize]: whether to wait for the tasks before the process
-    ends, which is when nothing has claimed its end. [false] if this domain
-    has (it does not wait for the tasks), and blocks for ever if another
-    domain has. *)
-val wait_for_tasks_at_exit : unit -> bool @@ portable
-
-(** Ends the process with [status] as Lean's C [exit] does, without waiting
-    for the tasks, once it has claimed it ([claim_exit]). On the main domain
-    it calls [exit], which flushes the channels and runs the functions given
-    to [at_exit]. The standard library runs those on the main domain only, so
-    on another domain it flushes standard output and standard error and ends
-    the process, running no such function. *)
-val exit_now : int -> 'a @@ portable
-
 (** A [Nat] or an [Int] that fits an OxCaml [int] is that immediate, and any
     other is a block that only this module reads. The rest of the runtime
     tests for the immediates itself, so the types are not abstract. *)
@@ -198,24 +158,15 @@ val lean_nat_big_to_decimal : nat -> string
     is empty or has any other character. *)
 val nat_of_decimal : string -> nat option
 
+(** The natural number that the decimal digits of a string from one byte offset
+    to another stand for, with underscores among them skipped. The offsets must
+    delimit digits and underscores, and at least one digit. *)
+val nat_of_digits : string -> int -> int -> nat
+
 (** The natural number of a string of decimal digits, for the compiler's [Nat]
     literals that are not immediates, as Lean's [lean_cstr_to_nat]. An internal
     panic for any other string. *)
 val oxcaml_cstr_to_nat : string -> nat
-
-(** A Lean [String.Slice]. *)
-type slice
-
-(** The natural number that a slice of decimal digits, with single underscores
-    between them, denotes, or [None]: [String.Slice.toNat?]. *)
-val lean_string_slice_to_nat : slice -> nat option
-
-(** The number of bits of a word, 64: [System.Platform.getNumBits]. *)
-val lean_system_platform_nbits : unit -> nat
-
-(** The tag of a block, or the low 32 bits of the value of an immediate:
-    [getObjTagNat]. *)
-val lean_obj_tag_nat : Obj.t -> nat
 
 (** A natural number as an integer: [Int.ofNat]. *)
 val lean_nat_to_int : nat -> lean_int
