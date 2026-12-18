@@ -1,6 +1,7 @@
 (* TEST
  flags += " -O3 -extension layouts_beta";
  only-default-codegen;
+ flags += " -dcmm-check-machtypes";
  expect.opt;
 *)
 

@@ -2,6 +2,7 @@
  arch_amd64;
  only-default-codegen;
  flags = "-O3";
+ flags += " -dcmm-check-machtypes";
  expect.opt;
 *)
 

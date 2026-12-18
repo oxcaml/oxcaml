@@ -9,6 +9,7 @@
  flags = " -O3 -I ocamlopt.opt";
  flags += " -test-optimizations";
  flags += " -g -gdwarf-inlined-frames";
+ flags += " -dcmm-check-machtypes";
  expect.opt;
 *)
 

@@ -4,6 +4,7 @@
  no-frame_pointers;
  no-address-sanitizer;
  flags += " -g -gdwarf-inlined-frames";
+ flags += " -dcmm-check-machtypes";
  expect.opt;
 *)
 
