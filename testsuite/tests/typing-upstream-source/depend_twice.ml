@@ -12,6 +12,6 @@ let run universe file =
        universe; file |]
 
 let () =
-  let first = run "no_extensions" "depend_uses_dollar.ml" in
+  let first = run "upstream" "depend_uses_dollar.ml" in
   let second = run "alpha" "per_file_quotation.ml" in
   Printf.printf "%d %d\n" first second

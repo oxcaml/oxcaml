@@ -981,12 +981,12 @@ let mk_extension_universe f =
 in
 "-extension-universe", Arg.Symbol (available_extension_universes, f),
   " Set the extension universe and enable all extensions in it. Each universe\n\
-  \    allows the extensions of the previous one, and more. In no_extensions\n\
-  \    only (not in upstream_compatible), the file is also typechecked as\n\
-  \    upstream OCaml source: a value whose type has modes can be used\n\
-  \    through its eta-expansion, and quotation syntax is not lexed. So a\n\
-  \    program that no_extensions accepts can be rejected in the other\n\
-  \    universes."
+  \    allows a set of extensions, and every successive universe includes \n\
+  \    the previous one. The universe upstream is not one of these: it\n\
+  \    allows no extensions, as no_extensions does, and the file is\n\
+  \    typechecked as upstream OCaml source (a value whose type has modes\n\
+  \    can be used through its eta-expansion, and quotation syntax is not\n\
+  \    lexed)."
 
 let mk_dump_dir f =
   "-dump-dir", Arg.String f,
@@ -1236,7 +1236,7 @@ let mk_syntax_quotations f =
   Printf.sprintf
     " Lex quotation syntax (<[ ... ]> and $) in files that do not use the\n\
     \     #syntax quotations directive%s. Ignored in the universe\n\
-    \     no_extensions, where quotation syntax is not lexed"
+    \     upstream, where quotation syntax is not lexed"
     (if Config.syntax_quotations then " (default)" else "")
 
 let mk_no_syntax_quotations f =

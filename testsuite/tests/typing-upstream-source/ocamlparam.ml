@@ -1,11 +1,11 @@
 (* TEST
- set OCAMLPARAM = "_,disable-all-extensions=1";
+ set OCAMLPARAM = "_,extension-universe=upstream";
  setup-ocamlc.byte-build-env;
  ocamlc.byte;
  check-ocamlc.byte-output;
 *)
 
-(* The universe [no_extensions] can be set through [OCAMLPARAM]. *)
+(* The universe [upstream] can be set through [OCAMLPARAM]. *)
 
 let ( $ ) f x = f x
 

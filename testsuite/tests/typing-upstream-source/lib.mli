@@ -1,5 +1,5 @@
 (* A library that uses modes and kinds. The tests of this directory use it
-   from files of the universe [no_extensions]. *)
+   from files of the universe [upstream]. *)
 
 (* A sum of string lengths. *)
 type acc

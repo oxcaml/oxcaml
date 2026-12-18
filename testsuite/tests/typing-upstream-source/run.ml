@@ -7,7 +7,7 @@
    ocamlopt.byte;
    module = "lib.ml";
    ocamlopt.byte;
-   flags = "-extension-universe no_extensions";
+   flags = "-extension-universe upstream";
    module = "wrapped.mli";
    ocamlopt.byte;
    module = "wrapped.ml";
@@ -27,7 +27,7 @@
    ocamlc.byte;
    module = "lib.ml";
    ocamlc.byte;
-   flags = "-extension-universe no_extensions";
+   flags = "-extension-universe upstream";
    module = "wrapped.mli";
    ocamlc.byte;
    module = "wrapped.ml";

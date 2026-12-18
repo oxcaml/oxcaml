@@ -1,5 +1,5 @@
 (* TEST
- flags = "-extension-universe no_extensions -syntax-quotations";
+ flags = "-extension-universe upstream -syntax-quotations";
 *)
 
 (* Upstream OCaml has no quotation syntax, so [$] and the quotation brackets

@@ -287,6 +287,7 @@ module Universe : sig
     | Stable
     | Beta
     | Alpha
+    | Upstream
 
   val all : t list
 
@@ -314,9 +315,10 @@ end = struct
     | Stable
     | Beta
     | Alpha
+    | Upstream
   (* If you add a constructor, you should also add it to [all]. *)
 
-  let all = [No_extensions; Upstream_compatible; Stable; Beta; Alpha]
+  let all = [No_extensions; Upstream_compatible; Stable; Beta; Alpha; Upstream]
 
   let maximal = Alpha
 
@@ -326,6 +328,7 @@ end = struct
     | Stable -> "stable"
     | Beta -> "beta"
     | Alpha -> "alpha"
+    | Upstream -> "upstream"
 
   let of_string = function
     | "no_extensions" -> Some No_extensions
@@ -333,17 +336,21 @@ end = struct
     | "stable" -> Some Stable
     | "beta" -> Some Beta
     | "alpha" -> Some Alpha
+    | "upstream" -> Some Upstream
     | _ -> None
 
-  let compare t1 t2 =
-    let rank = function
-      | No_extensions -> 0
-      | Upstream_compatible -> 1
-      | Stable -> 2
-      | Beta -> 3
-      | Alpha -> 4
-    in
-    compare (rank t1) (rank t2)
+  let equal t1 t2 =
+    match t1, t2 with
+    | No_extensions, No_extensions
+    | Upstream_compatible, Upstream_compatible
+    | Stable, Stable
+    | Beta, Beta
+    | Alpha, Alpha
+    | Upstream, Upstream ->
+      true
+    | ( (No_extensions | Upstream_compatible | Stable | Beta | Alpha | Upstream),
+        _ ) ->
+      false
 
   (* For now, the default universe is set to [Alpha] but only a limited set of
      extensions is enabled. After the migration to extension universes, the
@@ -354,7 +361,7 @@ end = struct
 
   let set new_universe = universe := new_universe
 
-  let is u = compare u !universe = 0
+  let is u = equal u !universe
 
   let compiler_options = function
     | No_extensions -> "flag -extension-universe no_extensions"
@@ -362,10 +369,11 @@ end = struct
     | Stable -> "flag -extension-universe stable"
     | Beta -> "flag -extension-universe beta"
     | Alpha -> "flag -extension-universe alpha (default CLI option)"
+    | Upstream -> "flag -extension-universe upstream"
 
   let is_allowed_in t extn_pair =
     match t, Exist_pair.maturity extn_pair with
-    | No_extensions, _ -> false
+    | (No_extensions | Upstream), _ -> false
     | _, None -> true
     | Upstream_compatible, Some maturity ->
       Exist_pair.is_erasable extn_pair && Maturity.compare maturity Stable <= 0
@@ -486,9 +494,11 @@ let unconditionally_enable_maximal_without_checks () =
   extensions := List.map maximal_pair all_extensions
 
 let erasable_extensions_only () =
-  Universe.is No_extensions || Universe.is Upstream_compatible
+  Universe.is No_extensions
+  || Universe.is Upstream_compatible
+  || Universe.is Upstream
 
-let is_upstream_source () = Universe.is No_extensions
+let is_upstream_source () = Universe.is Upstream
 
 type state = Universe.t * extn_pair list
 

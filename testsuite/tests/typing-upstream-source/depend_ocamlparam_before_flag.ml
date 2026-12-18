@@ -1,6 +1,6 @@
 (* TEST
  readonly_files = "depend_uses_dollar.ml";
- set OCAMLPARAM = "disable-all-extensions=1,_";
+ set OCAMLPARAM = "extension-universe=upstream,_";
  setup-ocamlc.byte-build-env;
  commandline = "-depend -modules -syntax-quotations depend_uses_dollar.ml";
  ocamlc.byte;

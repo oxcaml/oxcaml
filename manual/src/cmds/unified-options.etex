@@ -806,7 +806,7 @@ Lex the quotation syntax ("<[" ... "]>" and "$") in source files that do
 not select a mode themselves with the "#syntax quotations" directive.
 This overrides the default chosen when the compiler was configured (see
 the "--enable-syntax-quotations" configure option). The universe
-"no_extensions" ignores this option: quotation syntax is not lexed there.
+"upstream" ignores this option: quotation syntax is not lexed there.
 
 \item[(ox) "-no-syntax-quotations"]
 Do not lex the quotation syntax in source files that do not select a
@@ -1018,21 +1018,21 @@ either with the same or a different language extension; is idempotent.
 
 \item[(ox) "-extension-universe" \var{universe}]
 Set the extension universe and enable all extensions in it. Each universe
-allows the extensions of the previous one, and more. The universe
-"no_extensions" also has rules of its own, which no other universe has
-(not "upstream_compatible" either), so a program that "no_extensions"
-accepts can be rejected in the other universes. Following universes exist:
+allows a set of extensions, and every successive universe includes
+the previous one, except for "upstream", which is not one of these nested
+universes. Following universes exist:
 
 \begin{options}
-\item[no_extensions] No extensions: the file is typechecked as source code
-of upstream OCaml. Quotation syntax is not lexed. A value whose type has
-modes can be used through its eta-expansion, and a type defined equal to an
-existing type can restrict the kinds of its parameters.
+\item[no_extensions] No extensions.
 \item[upstream_compatible] Extensions compatible with upstream OCaml,
 or erasable extensions.
 \item[stable] All stable extensions.
 \item[beta] All beta extensions.
 \item[alpha] All alpha extensions.
+\item[upstream] No extensions, and the file is typechecked as source code
+of upstream OCaml. Quotation syntax is not lexed. A value whose type has
+modes can be used through its eta-expansion, and a type defined equal to an
+existing type can restrict the kinds of its parameters.
 \end{options}
 
 

@@ -14,3 +14,15 @@ Error: The expression is local
          because it is the value puts in the structure at file "universes_upstream.ml", line 1, characters 0-47
          which is expected to be global
          because modules always need to be allocated on the heap.
+File "universes_upstream.ml", line 1, characters 4-8:
+1 | let puts = Buffer.add_string (Buffer.create 16)
+        ^^^^
+Error: The expression is local
+       but is expected to be global
+         because it is the value puts in the structure at file "universes_upstream.ml", line 1, characters 0-47
+         which is expected to be global
+         because modules always need to be allocated on the heap.
+File "universes_dollar.ml", line 1, characters 6-7:
+1 | let ( $ ) f x = f x
+          ^
+Error: Syntax error: operator expected.

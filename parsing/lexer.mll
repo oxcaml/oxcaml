@@ -1040,7 +1040,7 @@ and directive already_consumed = parse
             if toggle && not (Syntax_mode.quotations_available ()) then
               directive_error lexbuf
                 "quotation syntax is not available with -extension-universe \
-                 no_extensions"
+                 upstream"
                 ~already_consumed ~directive:"syntax";
             Syntax_mode.quotations := Some toggle;
             let tok = token lexbuf in

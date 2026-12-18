@@ -1,4 +1,4 @@
 File "quotations_directive.ml", line 14, characters 0-21:
 14 | #syntax quotations on
      ^^^^^^^^^^^^^^^^^^^^^
-Error: Invalid lexer directive "#syntax": quotation syntax is not available with -extension-universe no_extensions
+Error: Invalid lexer directive "#syntax": quotation syntax is not available with -extension-universe upstream
