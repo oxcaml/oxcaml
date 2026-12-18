@@ -1743,14 +1743,13 @@ check_wide_constructors() {
 
 # With -lean-stub-missing-externs, a call to a function missing from the
 # runtime compiles. When run, the call fails with a message that names the
-# function, the place where it is used and the option. The argument of the
-# call is not a constant. Lean would move a constant call out of [main], and
-# the message would then name the closed term that contains the call.
+# function, the place where it is used and the option. The call is a
+# constant subterm of [main], which stays in [main], so the message names
+# [main] and not a closed term.
 check_stubbed_extern() {
   cat > Stubbed.lean <<END
 @[extern "lean_no_such_function"] opaque noSuchFunction : Nat → Nat
-def main (args : List String) : IO Unit :=
-  IO.println (noSuchFunction args.length)
+def main : IO Unit := IO.println (noSuchFunction 3)
 END
   compile -lean-stub-missing-externs -c Stubbed.lean || return 1
   compile $libs Stubbed.cmx -o stubbed.exe || return 1

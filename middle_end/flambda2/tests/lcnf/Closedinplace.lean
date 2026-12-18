@@ -67,16 +67,22 @@ end
 @[noinline] def checked (n : Nat) : Nat :=
   if n > 5 then panic! s!"checked {n}" else n
 
-def main (args : List String) : IO Unit := do
-  IO.eprintln s!"once {once 0} {once 1}"
-  IO.eprintln s!"each {each 0} {each 1}"
-  IO.eprintln s!"words {words 0} {words 1}"
-  IO.eprintln s!"ascend {ascend 0} {ascend 1}"
-  -- The constant subterms of [main] are computed when they are first used:
-  -- [unused] is never computed, and [sum] is computed after "middle".
+/-- The constant subterms of a function are computed when they are first
+used: [unused] is never computed, and [sum] is computed after "middle". -/
+@[noinline] def lazily (args : List String) : IO Unit := do
   let unused := checked 100
   let sum := checked 10 + checked 20
   IO.eprintln "middle"
   if !args.isEmpty then IO.eprintln s!"unused {unused}"
   IO.eprintln s!"sum {sum}"
   IO.eprintln s!"sum {sum}"
+
+/-- The arguments of the calls are not constants. A constant subterm of
+[main] itself is computed where it stands (see Mainclosed.lean). -/
+def main (args : List String) : IO Unit := do
+  let n := args.length
+  IO.eprintln s!"once {once n} {once (n + 1)}"
+  IO.eprintln s!"each {each n} {each (n + 1)}"
+  IO.eprintln s!"words {words n} {words (n + 1)}"
+  IO.eprintln s!"ascend {ascend n} {ascend (n + 1)}"
+  lazily args

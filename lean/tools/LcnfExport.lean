@@ -34,8 +34,9 @@ is after lambda lifting. The closed terms that Lean's [extractClosed] pass
 moved out of the declarations are moved out of that code again, and the code
 is then put through Lean's own [toImpure] and [explicitBoxing] passes. Lean
 therefore decides which closed terms are computed once, as well as
-constructor layouts and boxing. No reference counting has been inserted at
-that point.
+constructor layouts and boxing. The closed terms of [main] are the
+exception: they stay in [main] (see [lower]). No reference counting has been
+inserted at that point.
 
 A floating-point number that Lean's library computes from literals is
 computed here, by that library, and written out as a literal.
@@ -1083,7 +1084,8 @@ mistaken for a boxed constant.
 
 The declaration is made to refer to the closed terms that Lean moved out of
 it (see [useClosedTerms]). These are declarations of the module, which are
-lowered separately. -/
+lowered separately. The closed terms of [main] are the exception, and are
+left where the stored code of [main] has them. -/
 def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
   let env ← getEnv
   let isClosed := isClosedTerm env d.name
@@ -1095,6 +1097,11 @@ def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
     -- The code stored for a closed term already refers to the closed terms
     -- that Lean moved out of it.
     if isClosed then return d
+    -- [main] runs once, so a closed term of [main] is computed once wherever
+    -- it stands. Moving it out would only keep its value alive until the
+    -- program ends, and some programs build large values there, which the
+    -- collector would then traverse at each major collection.
+    if d.name == `main then return d
     -- Only [d] itself is known of the declarations that Lean compiled
     -- together, which [ExtractClosed.shouldExtractLetValue] takes into
     -- account. The closed terms stored for the module determine the rest.
@@ -1248,13 +1255,19 @@ def exportModule (modName : Name) (out : System.FilePath) :
   -- order as if their closed terms were part of them. The translator
   -- computes the constants of the unit in an order that depends on the
   -- order of the declarations.
+  --
+  -- The closed terms that Lean moved out of [main] stay in [main] (see
+  -- [lower]). They are in the cache, since Lean makes a later declaration
+  -- that contains the same computation refer to the closed term of [main].
+  -- Such a closed term is lowered when a declaration that refers to it has
+  -- been visited. The other closed terms of [main] are not exported.
   modifyEnv fun env => closedTermCacheExt.setState env {}
   let mut closed := #[]
   for n in all do
     if isClosedTerm env n then
       if let some { value := .code c, .. } ← getMonoDecl? n then
         modifyEnv (cacheClosedTermName · c.toExpr n)
-        closed := closed.push n
+        if n.getPrefix != `main then closed := closed.push n
   let mut pending : PendingClosedTerms := {}
   let mut vals := #[]
   let mut entry : Option String := none
@@ -1266,7 +1279,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let mut imported : Option (Std.HashSet Nat) := none
   while !closed.isEmpty || !todo.isEmpty || !pending.isEmpty do
     if closed.isEmpty && todo.isEmpty then
-      -- Closed terms to which no declaration refers.
+      -- Closed terms to which no declaration printed after them refers.
       let names := pending.toArray.map (·.1)
       (pending, todo) ← printClosedTerms h names pending
       continue
