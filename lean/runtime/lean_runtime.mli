@@ -222,8 +222,9 @@ val lean_int_dec_nonneg : lean_int -> int#
 (** The absolute value of an integer, as a natural number: [Int.natAbs]. *)
 val lean_nat_abs : lean_int -> nat
 
-(** An integer as a natural number, or zero if it is negative, as computed by
-    Lean's [lean_int_to_nat]: [Int.toNat]. *)
+(** An integer as a natural number, or zero if it is negative. Lean's
+    [lean_int_to_nat] requires an integer that is not negative, and no Lean
+    declaration names it. *)
 val lean_int_to_nat : lean_int -> nat
 
 (** The number of trailing zero bits of an integer, or zero for zero:
@@ -2053,12 +2054,12 @@ val lean_array_swap : 'a lean_array -> nat -> nat -> 'a lean_array
 val lean_array_fswap : 'a lean_array -> nat -> nat -> 'a lean_array
 
 (** An empty array with room for the given number of elements:
-    [Array.emptyWithCapacity]. A capacity that Lean could not allocate causes an
-    internal panic. *)
+    [Array.emptyWithCapacity]. Nothing is reserved. A capacity that no array can
+    have as its size causes an internal panic. *)
 val lean_mk_empty_array_with_capacity : nat -> 'a lean_array
 
 (** An array of the given number of copies of a value: [Array.replicate]. A size
-    that Lean could not allocate causes an internal panic. *)
+    that no array can have causes an internal panic. *)
 val lean_mk_array : nat -> 'a -> 'a lean_array
 
 (** The array of the elements of a list: [Array.mk]. *)
@@ -2079,8 +2080,8 @@ val lean_array_propagate_mark :
 type byte_array = Lean_sarray.Byte_array.t
 
 (** An empty byte array with room for the given number of bytes:
-    [ByteArray.emptyWithCapacity]. A capacity that Lean could not allocate
-    causes an internal panic. *)
+    [ByteArray.emptyWithCapacity]. Nothing is reserved. A capacity that no byte
+    array can have as its size causes an internal panic. *)
 val lean_mk_empty_byte_array : nat -> byte_array
 
 (** The byte array of an array of [UInt8]s: [ByteArray.mk]. *)
@@ -2203,8 +2204,8 @@ val lean_string_validate_utf8 : byte_array -> int#
 type float_array = Lean_sarray.Float_array.t
 
 (** An empty float array with room for the given number of elements:
-    [FloatArray.emptyWithCapacity]. A capacity that Lean could not allocate
-    causes an internal panic. *)
+    [FloatArray.emptyWithCapacity]. Nothing is reserved. A capacity that no
+    float array can have as its size causes an internal panic. *)
 val lean_mk_empty_float_array : nat -> float_array
 
 (** The float array of an array of [Float]s: [FloatArray.mk]. *)

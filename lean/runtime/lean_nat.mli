@@ -222,8 +222,9 @@ val lean_int_dec_nonneg : lean_int -> int#
 (** The absolute value of an integer, as a natural number: [Int.natAbs]. *)
 val lean_nat_abs : lean_int -> nat
 
-(** An integer as a natural number, or zero if it is negative, as computed by
-    Lean's [lean_int_to_nat]: [Int.toNat]. *)
+(** An integer as a natural number, or zero if it is negative. Lean's
+    [lean_int_to_nat] requires an integer that is not negative, and no Lean
+    declaration names it. *)
 val lean_int_to_nat : lean_int -> nat
 
 (** The number of trailing zero bits of an integer, or zero for zero:
