@@ -174,7 +174,6 @@ type block_path_kind =
   | Deref_pattern
 
 type block_path_bad_type_reason =
-  | Flatten_floats_record
   | Float_record
   | Float_array_record
   | Unboxed_record
@@ -1556,21 +1555,6 @@ let extract_option_type env ty =
     Tconstr(path, [ty], _) when Path.same path Predef.path_option -> ty
   | _ -> assert false
 
-let is_floatarray_type env ty =
-  match get_desc (expand_head env ty) with
-    Tconstr(path, [], _) -> Path.same path Predef.path_floatarray
-  | _ -> false
-
-let is_iarray_type env ty =
-  match get_desc (expand_head env ty) with
-  | Tconstr(path, [_], _) -> Path.same path Predef.path_iarray
-  | _ -> false
-
-let is_unboxed_unit_type env ty =
-  match get_desc (expand_head env ty) with
-  | Tconstr(path, [], _) -> Path.same path Predef.path_unboxed_unit
-  | _ -> false
-
 let protect_expansion env ty =
   if Env.has_local_constraints env then generic_instance ty else ty
 
@@ -1860,10 +1844,8 @@ let check_block_path ~loc ~env kind ba uas =
         error lid (Block_path_bad_type (kind, reason))
       in
       begin match label.lbl_repres with
-      | Record_boxed | Record_undetermined | Record_variable _ -> ()
-      | Record_mixed shape ->
-        if Array.exists (function Float_boxed -> true | _ -> false) shape then
-          bad_type Flatten_floats_record
+      | Record_boxed | Record_mixed _ | Record_undetermined
+      | Record_variable _ -> ()
       | Record_float -> bad_type Float_record
       | Record_ufloat -> bad_type Float_array_record
       | Record_unboxed -> bad_type Unboxed_record
@@ -1939,52 +1921,69 @@ type array_info =
     mut : mutable_flag }
 
 let disambiguate_array_literal ~loc env expected_ty =
+  let expected_ty = expand_head env expected_ty in
   let return (ty_elt : (type_expr * Jkind.sort) option) (mut : mutable_flag) =
     check_disambiguation_principality ~loc ~name:"array" expected_ty;
     { ty_elt; mut }
   in
-  if is_floatarray_type env expected_ty then
+  match get_desc expected_ty with
+  | Tconstr(path, [], _) when Path.same path Predef.path_floatarray ->
     return (Some (instance Predef.type_float, Jkind.Sort.scannable)) Mutable
-  else if is_iarray_type env expected_ty then
+  | Tconstr(path, [_], _) when Path.same path Predef.path_iarray ->
     return None Immutable
-  else
+  | _ ->
     { ty_elt = None; mut = Mutable }
 
-let ty_expected_path_for_scalar_literal_disambiguation env ty_expected =
+let disambiguate_scalar_literal ~loc ~name env ty_expected
+      ~constant_of_ty_expected_path =
   if not
      (Language_extension.is_enabled Type_directed_scalar_literal_disambiguation)
   then None
   else
     let ty_expected = expand_head env (protect_expansion env ty_expected) in
-    match get_desc ty_expected with
-    | Tconstr (path, _, _) -> Some path
-    | _ -> None
+    let disambiguated_constant =
+      match get_desc ty_expected with
+      | Tconstr (path, _, _) -> constant_of_ty_expected_path path
+      | _ -> None
+    in
+    if Option.is_some disambiguated_constant
+    then check_disambiguation_principality ~loc ~name ty_expected;
+    disambiguated_constant
 
 let disambiguate_integer_literal ~loc env ty_expected i =
-  Option.bind
-    (ty_expected_path_for_scalar_literal_disambiguation env ty_expected)
-    int_literal_type_of_path
-  |> Option.map
-       (fun literal_type ->
-          check_disambiguation_principality ~loc ~name:"integer literal"
-            ty_expected;
+  disambiguate_scalar_literal ~loc ~name:"integer literal" env ty_expected
+    ~constant_of_ty_expected_path:(fun path ->
+      int_literal_type_of_path path
+      |> Option.map (fun literal_type ->
           constant_result_or_raise env loc
-            (int_constant_of_string literal_type i))
+            (int_constant_of_string literal_type i)))
 
 let disambiguate_char_literal ~loc env ty_expected c =
-  if not (Language_extension.is_enabled Small_numbers)
-  then None
-  else
-    Option.bind
-      (ty_expected_path_for_scalar_literal_disambiguation env ty_expected)
-      (fun path ->
-         if Path.same path Predef.path_uint8_u then begin
-           check_disambiguation_principality ~loc ~name:"char literal"
-             ty_expected;
-           Some (Const_untagged_uint8
-                   (Numbers.Uint8.to_int8_wrapping
-                      (Numbers.Uint8.of_nonnegative_int_exn (Char.code c))))
-         end else None)
+  disambiguate_scalar_literal ~loc ~name:"char literal" env ty_expected
+    ~constant_of_ty_expected_path:(fun path ->
+      match path with
+      | p when Path.same p Predef.path_uint8_u
+            && Language_extension.is_enabled Small_numbers ->
+        Some (Const_untagged_uint8
+                (Numbers.Uint8.to_int8_wrapping
+                   (Numbers.Uint8.of_nonnegative_int_exn (Char.code c))))
+      | _ -> None)
+
+let disambiguate_float_literal ~loc env ty_expected f =
+  disambiguate_scalar_literal ~loc ~name:"float literal" env ty_expected
+    ~constant_of_ty_expected_path:(fun path ->
+      match path with
+      | p when Path.same p Predef.path_float32
+            && Language_extension.is_enabled Small_numbers ->
+        Some (Const_float32 f)
+      | p when Path.same p Predef.path_unboxed_float
+            && Language_extension.is_enabled Layouts ->
+        Some (Const_unboxed_float f)
+      | p when Path.same p Predef.path_float32_u
+            && Language_extension.is_enabled Layouts
+            && Language_extension.is_enabled Small_numbers ->
+        Some (Const_unboxed_float32 f)
+      | _ -> None)
 
 let disambiguated_constant_or_raise env loc cst ~ty_expected =
   let disambiguated =
@@ -1992,6 +1991,8 @@ let disambiguated_constant_or_raise env loc cst ~ty_expected =
     | Pconst_integer (i, None) ->
       disambiguate_integer_literal ~loc env ty_expected i
     | Pconst_char c -> disambiguate_char_literal ~loc env ty_expected c
+    | Pconst_float (f, None) ->
+      disambiguate_float_literal ~loc env ty_expected f
     | _ -> None
   in
   match disambiguated with
@@ -2443,21 +2444,27 @@ let enter_orpat_variables loc env  p1_vs p2_vs =
           Error.log_and_raise loc env err in
   unify_vars p1_vs p2_vs
 
-let rec build_as_type_and_mode (env : Env.t) p ~mode =
-  build_as_type_and_mode_extra env p p.pat_extra ~mode
+(* [in_or_pattern] is whether [p] is inside an or-pattern. The existential
+   types that a constructor introduces there are local to their side of the
+   or-pattern, so they cannot appear in the type built for the alias. *)
+let rec build_as_type_and_mode (env : Env.t) p ~in_or_pattern ~mode =
+  build_as_type_and_mode_extra env p p.pat_extra ~in_or_pattern ~mode
 
-and build_as_type_and_mode_extra env p ~mode : _ -> _ * _ = function
-  | [] -> build_as_type_aux env p ~mode
+and build_as_type_and_mode_extra env p ~in_or_pattern ~mode : _ -> _ * _ =
+  function
+  | [] -> build_as_type_aux env p ~in_or_pattern ~mode
   | ((Tpat_type _ | Tpat_open _ | Tpat_unpack | Tpat_constraint (None, _) |
       Tpat_inspected_type _), _, _) :: rest ->
-      build_as_type_and_mode_extra env p rest ~mode
+      build_as_type_and_mode_extra env p rest ~in_or_pattern ~mode
   | (Tpat_constraint (Some {ctyp_type = ty; _}, _), _, _) :: rest ->
       (* If the type constraint is ground, then this is the best type
          we can return, so just return an instance (cf. #12313) *)
       if closed_type_expr ty then instance ty, mode else
       (* Otherwise we combine the inferred type for the pattern with
          then non-ground constraint in a non-ambivalent way *)
-      let as_ty, as_mode = build_as_type_and_mode_extra env p rest ~mode in
+      let as_ty, as_mode =
+        build_as_type_and_mode_extra env p rest ~in_or_pattern ~mode
+      in
       (* [generic_instance] can only be used if the variables of the original
          type ([cty.ctyp_type] here) are not at [generic_level], which they are
          here.
@@ -2472,8 +2479,10 @@ and build_as_type_and_mode_extra env p ~mode : _ -> _ * _ = function
       unify_pat_types p.pat_loc env (instance as_ty) (instance ty);
       ty, as_mode
 
-and build_as_type_aux (env : Env.t) p ~mode =
-  let build_as_type env p = fst (build_as_type_and_mode env p ~mode) in
+and build_as_type_aux (env : Env.t) p ~in_or_pattern ~mode =
+  let build_as_type env p =
+    fst (build_as_type_and_mode env p ~in_or_pattern ~mode)
+  in
   let build_record_as_type lpl =
     let lbl = snd3 (List.hd lpl) in
     if lbl.lbl_private = Private then p.pat_type, mode else
@@ -2505,7 +2514,7 @@ and build_as_type_aux (env : Env.t) p ~mode =
   in
   match p.pat_desc with
     Tpat_alias { pattern = p1; _ } | Tpat_deref { pattern = Some p1; _ } ->
-     build_as_type_and_mode env p1 ~mode
+     build_as_type_and_mode env p1 ~in_or_pattern ~mode
   | Tpat_tuple pl ->
       let labeled_tyl =
         List.map (fun (label, p, _) -> label, build_as_type env p) pl in
@@ -2522,7 +2531,8 @@ and build_as_type_aux (env : Env.t) p ~mode =
       in
       let keep =
         priv ||
-        vto <> None (* be lazy and keep the type for node constraints *) in
+        vto <> None (* be lazy and keep the type for node constraints *) ||
+        (in_or_pattern && cstr.cstr_existentials <> []) in
       let ty =
         if keep then p.pat_type else
         let tyl = List.map (fun (_, p) -> build_as_type env p) pl in
@@ -2554,8 +2564,12 @@ and build_as_type_aux (env : Env.t) p ~mode =
   | Tpat_or(p1, p2, row) ->
       begin match row with
         None ->
-          let ty1, mode1 = build_as_type_and_mode ~mode env p1 in
-          let ty2, mode2 = build_as_type_and_mode ~mode env p2 in
+          let ty1, mode1 =
+            build_as_type_and_mode ~in_or_pattern:true ~mode env p1
+          in
+          let ty2, mode2 =
+            build_as_type_and_mode ~in_or_pattern:true ~mode env p2
+          in
           unify_pat env {p2 with pat_type = ty2} ty1;
           ty1, With_regionality.join [mode1; mode2]
       | Some row ->
@@ -2634,7 +2648,7 @@ let update_labels (type rep) env (form : rep record_form) ~representative_label
 let solve_Ppat_alias ~mode env pat =
   with_local_level_generalize
     ~before_generalize:(fun (ty_var, _) -> generalize ty_var)
-    (fun () -> build_as_type_and_mode ~mode env pat)
+    (fun () -> build_as_type_and_mode ~in_or_pattern:false ~mode env pat)
 
 (* Extracts the first element from a list matching a label. Roughly:
      pat <- List.assoc_opt label patl;
@@ -6422,21 +6436,18 @@ let rec approx_type env sty =
       let p = Typetexp.transl_label p (Some arg_sty) in
       if is_optional p then newvar Predef.optional_argument_jkind
       else begin
-        let arg_mode = Typemode.transl_mode_with_locality arg_mode in
-        let arg_ty =
+        let marg, arg_ty =
           (* Polymorphic types will only unify with types that match all of their
            polymorphic parts, so we need to fully translate the type here
            unlike in the monomorphic case *)
-          Typetexp.transl_simple_type ~new_var_jkind:Any env ~closed:false
-            arg_mode.mode_modes arg_sty
+          Typetexp.transl_simple_type_with_mode env arg_mode arg_sty
         in
         let ret = approx_type env sty in
-        let marg = With_locality.of_const arg_mode.mode_modes in
         let mret = With_locality.newvar (get_current_level ()) in
         newty (Tarrow ((p,marg,mret), arg_ty.ctyp_type, ret, commu_ok))
       end
   | Ptyp_arrow (p, arg_sty, sty, arg_mode, _) ->
-      let arg_mode = Typemode.transl_mode_with_locality arg_mode in
+      let marg = Typetexp.transl_simple_mode env arg_mode in
       let p = Typetexp.transl_label p (Some arg_sty) in
       let arg =
         if is_optional p
@@ -6444,7 +6455,6 @@ let rec approx_type env sty =
         else newvar (Jkind.Builtin.any ~why:Inside_of_Tarrow)
       in
       let ret = approx_type env sty in
-      let marg = With_locality.of_const arg_mode.mode_modes in
       let mret = With_locality.newvar (get_current_level ()) in
       newty (Tarrow ((p,marg,mret), newmono arg, ret, commu_ok))
   | Ptyp_tuple args ->
@@ -6477,7 +6487,8 @@ let type_pattern_approx env spat ty_expected =
             Typemode.transl_mode_with_locality arg_type_mode
           in
           let inferred_ty =
-            Typetexp.transl_simple_type ~new_var_jkind:Any env ~closed:false
+            Typetexp.transl_simple_type ~new_var_jkind:Any env
+              ~forbid_mode_variables:false ~closed:false
               arg_type_mode.mode_modes sty
           in
           inferred_ty.ctyp_type
@@ -10246,8 +10257,8 @@ and type_constraint env sty type_mode =
     with_local_level_generalize_structure
       ~before_generalize:(fun cty -> generalize_structure cty.ctyp_type)
       begin fun () ->
-      Typetexp.transl_simple_type ~new_var_jkind:Any env ~closed:false type_mode
-        sty
+      Typetexp.transl_simple_type ~new_var_jkind:Any env
+        ~forbid_mode_variables:false ~closed:false type_mode sty
     end
   in
   cty.ctyp_type, Texp_constraint cty
@@ -10407,21 +10418,27 @@ and type_ident env ?(recarg=Rejected) lid =
     | Val_prim prim ->
        if not @@ Lpoly.is_empty_exn desc.val_lpoly then
          Misc.fatal_error "type_ident: Val_prim with non-empty val_lpoly";
-       let ty, mode, _, sort = instance_prim env prim desc.val_type in
+       let ty, (args, res), sort =
+         instance_prim_with_modes env prim desc.val_type
+       in
        let ty = instance ty in
-       begin match prim.prim_native_repr_res, mode with
+       begin match prim.prim_native_repr_res, res with
        (* if the locality of returned value of the primitive is poly
           we then register allocation for further optimization *)
-       | (Prim_poly, _), Some mode ->
+       | ((Prim_poly | Prim_mode_poly), _), Some mode ->
            let mode = Locality.disallow_left mode in
            register_allocation_mode mode
-       | _ -> ()
+       | ((Prim_poly | Prim_mode_poly), _), None
+       | ((Prim_local | Prim_global), _), _ -> ()
        end;
        let yielding =
          prim_params_yielding env ty ~arity:prim.prim_type_arity
        in
-       [], ty,
-       Id_prim (Option.map Locality.disallow_right mode, sort, yielding)
+       let modes =
+         { args = List.map (Option.map Locality.disallow_right) args;
+           res = Option.map Locality.disallow_right res }
+       in
+       [], ty, Id_prim (modes, sort, yielding)
     | _ ->
        let lvars = Lpoly.get_exn desc.val_lpoly in
        begin match lvars with
@@ -11057,6 +11074,7 @@ and type_label_access
         lbl_name = "";
         lbl_res = ty_exp;
         lbl_arg = newvar arg_kind;
+        lbl_inherit = Not_inherited;
         lbl_mut;
         lbl_modalities = Typemode.mutable_modalities lbl_mut;
         lbl_pos = 0;
@@ -11641,11 +11659,24 @@ and type_argument_ ?explanation ?recarg ~overwrite ?is_lpoly env
         in
         let e = {texp with exp_type = ty_res; exp_desc = Texp_exclave e} in
         let cases = [ case eta_pat e ] in
-        let cases_loc = { texp.exp_loc with loc_ghost = true } in
+        (* In the structured name-mangling scheme, the function stands for
+           the argument at its location, and the attribute lets the
+           translation to Lambda name it as the partial application it is. *)
+        let exp_loc, exp_attributes =
+          match Compilation_unit.name_mangling_scheme_for_current_unit () with
+          | Structured ->
+            { sarg.pexp_loc with loc_ghost = true },
+            [Builtin_attributes.eta_expansion_attribute]
+          | Flat -> texp.exp_loc, texp.exp_attributes
+        in
+        let cases_loc = { exp_loc with loc_ghost = true } in
         let param, param_uid =
           name_cases ~pattern_kind:Synthetic_eta_expansion "param" cases
         in
-        { texp with exp_type = ty_fun; exp_desc =
+        { texp with exp_type = ty_fun;
+          exp_loc;
+          exp_attributes;
+          exp_desc =
           Texp_function
             { params = [];
               body =
@@ -12308,10 +12339,11 @@ and type_statement ?explanation ?(position=RNontail) env sexp =
         Warnings.Nonreturning_statement;
     if !Clflags.strict_sequence then begin
       let disambiguated_unit_ty =
-        if is_unboxed_unit_type env ty then begin
+        match get_desc ty with
+        | Tconstr(path, [], _) when Path.same path Predef.path_unboxed_unit ->
           check_disambiguation_principality ~loc:exp.exp_loc ~name:"unit#" ty;
           instance Predef.type_unboxed_unit
-        end else
+        | _ ->
           instance Predef.type_unit
       in
       begin
@@ -14929,7 +14961,6 @@ let report_error ~loc env =
   | Block_path_bad_type (kind, reason) ->
     let what =
       match reason with
-      | Flatten_floats_record -> "[@@flatten_floats] records"
       | Float_record -> "float records"
       | Float_array_record -> "[@@represent_as_float_array] records"
       | Unboxed_record -> "[@@unboxed] records"

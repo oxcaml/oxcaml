@@ -38,7 +38,8 @@ let simplified_expr_header dacc =
         return_continuation = _;
         exn_continuation = _;
         my_closure = _;
-        my_alloc_region = _
+        my_alloc_region = _;
+        loopify_state = _
       } ->
     Format.asprintf "During Simplify of %a" Code_id.print code_id
 
@@ -78,6 +79,9 @@ let rec rebuild_expr0 (expr : Simplified_expr.t) uacc ~after_rebuild =
         ~rebuild_body:rebuild_lets_and_let_conts ~rebuild_expr:rebuild_expr0
         (let_cont, simplified_lets_and_let_conts)
         uacc ~after_rebuild
+    | Lifted_let_cont ({ denv = _; handlers }, _) ->
+      Misc.fatal_errorf "Cannot rebuild a let cont which was lifted:@ %a"
+        Original_handlers.print handlers
   in
   rebuild_lets_and_let_conts simplified_lets_and_let_conts uacc ~after_rebuild
 
@@ -133,7 +137,7 @@ let simplify_toplevel_common dacc simplify ~params ~implicit_params
         Code_age_relation.empty, Or_unknown.Unknown, Code_id.name code_id
       | In_a_set_of_closures_but_not_yet_in_a_specific_closure -> assert false
       | Not_in_a_closure ->
-        ( DA.code_age_relation dacc,
+        ( TA.code_age_relation (DA.typing_acc dacc),
           Or_unknown.Known (DA.used_value_slots dacc),
           "toplevel" )
     in
@@ -169,7 +173,10 @@ let simplify_toplevel_common dacc simplify ~params ~implicit_params
         ~is_cold:(continuation_is_cold exn_continuation)
         (Flambda_arity.create_singletons [K.With_subkind.any_value])
     in
-    let uacc = UA.create ~flow_result ~compute_slot_offsets:true uenv dacc in
+    let uacc =
+      UA.create ~initial_lifted_constants:LCS.empty ~flow_result
+        ~compute_slot_offsets:true uenv dacc
+    in
     let uacc =
       if
         Flow.Analysis.did_perform_mutable_unboxing flow_result

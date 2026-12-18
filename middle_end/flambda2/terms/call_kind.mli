@@ -119,8 +119,8 @@ end
    if the function has return mode [Heap], then the alloc_mode is [Heap] as
    well; if the function has return mode [Local], then the alloc_mode is [Local
    {region}] where the result must be allocated in the region [region]. Note
-   that even if the result does not need to be allocated (as in [unit -> local_
-   unit]), the function is still permitted to allocate in [region] in that
+   that even if the result does not need to be allocated (as in [unit -> unit @
+   local]), the function is still permitted to allocate in [region] in that
    case. *)
 
 (** Whether an application expression corresponds to an OCaml function

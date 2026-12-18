@@ -1,6 +1,6 @@
 (* TEST
    flags += "-alert -unsafe_multidomain -alert -unsafe_effects \
-             -alert -do_not_spawn_domains";
+             -alert -use_multicore";
    poll_insertion;
    multicore;
    { native; }

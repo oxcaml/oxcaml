@@ -168,6 +168,7 @@ module T = struct
     | Pjk_with of jkind_annotation * core_type * Modalities.t
     | Pjk_kind_of of core_type
     | Pjk_product of jkind_annotation list
+    | Pjk_inherit of jkind_annotation
 
   and jkind_annotation =
     { pjka_loc : Location.t
@@ -1082,12 +1083,33 @@ module Functor_parameter = struct
   ;;
 end
 
+module With_constraint = struct
+  type t =
+    | Pwith_type of Astlib.Longident.t loc * type_declaration
+    | Pwith_module of Astlib.Longident.t loc * Astlib.Longident.t loc
+    | Pwith_modtype of Astlib.Longident.t loc * module_type
+    | Pwith_jkind of Astlib.Longident.t loc * jkind_declaration
+    | Pwith_modtypesubst of Astlib.Longident.t loc * module_type
+    | Pwith_typesubst of Astlib.Longident.t loc * type_declaration
+    | Pwith_modsubst of Astlib.Longident.t loc * Astlib.Longident.t loc
+    | Pwith_jkindsubst of Astlib.Longident.t loc * jkind_declaration
+
+  let of_parsetree : with_constraint -> t = function
+    | Pwith_type (x0, x1) -> Pwith_type (x0, x1)
+    | Pwith_module (x0, x1) -> Pwith_module (x0, x1)
+    | Pwith_modtype (x0, x1) -> Pwith_modtype (x0, x1)
+    | Pwith_modtypesubst (x0, x1) -> Pwith_modtypesubst (x0, x1)
+    | Pwith_typesubst (x0, x1) -> Pwith_typesubst (x0, x1)
+    | Pwith_modsubst (x0, x1) -> Pwith_modsubst (x0, x1)
+  ;;
+end
+
 module Module_type_desc = struct
   type t =
     | Pmty_ident of Astlib.Longident.t loc
     | Pmty_signature of signature
     | Pmty_functor of functor_parameter * module_type * Modes.t
-    | Pmty_with of module_type * with_constraint list
+    | Pmty_with of module_type * With_constraint.t list
     | Pmty_typeof of module_expr
     | Pmty_extension of extension
     | Pmty_alias of Astlib.Longident.t loc
@@ -1097,7 +1119,7 @@ module Module_type_desc = struct
     | Pmty_ident x -> Pmty_ident x
     | Pmty_signature x -> Pmty_signature x
     | Pmty_functor (x0, x1) -> Pmty_functor (x0, x1, [])
-    | Pmty_with (x0, x1) -> Pmty_with (x0, x1)
+    | Pmty_with (x0, x1) -> Pmty_with (x0, List.map With_constraint.of_parsetree x1)
     | Pmty_typeof x -> Pmty_typeof x
     | Pmty_extension x -> Pmty_extension x
     | Pmty_alias x -> Pmty_alias x
@@ -1114,7 +1136,22 @@ module Module_type_desc = struct
     | Pmty_ident x -> Pmty_ident x
     | Pmty_signature x -> Pmty_signature x
     | Pmty_functor (x0, x1, _) -> Pmty_functor (x0, x1)
-    | Pmty_with (x0, x1) -> Pmty_with (x0, x1)
+    | Pmty_with (x0, x1) ->
+      let erase_with_kind_constraints : With_constraint.t -> with_constraint option
+        = function
+        (* new constructors *)
+        | Pwith_jkind _ | Pwith_jkindsubst _ -> None
+        (* unchanged constructors *)
+        | Pwith_type (x0, x1) -> Some (Pwith_type (x0, x1))
+        | Pwith_module (x0, x1) -> Some (Pwith_module (x0, x1))
+        | Pwith_modtype (x0, x1) -> Some (Pwith_modtype (x0, x1))
+        | Pwith_modtypesubst (x0, x1) -> Some (Pwith_modtypesubst (x0, x1))
+        | Pwith_typesubst (x0, x1) -> Some (Pwith_typesubst (x0, x1))
+        | Pwith_modsubst (x0, x1) -> Some (Pwith_modsubst (x0, x1))
+      in
+      (match List.filter_map erase_with_kind_constraints x1 with
+       | [] -> x0.pmty_desc
+       | x1 -> Pmty_with (x0, x1))
     | Pmty_typeof x -> Pmty_typeof x
     | Pmty_extension x -> Pmty_extension x
     | Pmty_alias x -> Pmty_alias x
@@ -1194,6 +1231,7 @@ module Ast_traverse = struct
       | Pjk_with of jkind_annotation * core_type * modalities
       | Pjk_kind_of of core_type
       | Pjk_product of jkind_annotation list
+      | Pjk_inherit of jkind_annotation
 
     and jkind_annotation = T.jkind_annotation =
       { pjka_loc : location
@@ -1288,6 +1326,9 @@ module Ast_traverse = struct
             | Pjk_product a ->
               let a = self#list self#jkind_annotation a in
               Pjk_product a
+            | Pjk_inherit a ->
+              let a = self#jkind_annotation a in
+              Pjk_inherit a
 
         method jkind_annotation : jkind_annotation -> jkind_annotation =
           fun { pjka_loc; pjka_desc } ->
@@ -1401,6 +1442,7 @@ module Ast_traverse = struct
               self#modalities c
             | Pjk_kind_of a -> self#core_type a
             | Pjk_product a -> self#list self#jkind_annotation a
+            | Pjk_inherit a -> self#jkind_annotation a
 
         method jkind_annotation : jkind_annotation -> unit =
           fun { pjka_loc; pjka_desc } ->
@@ -1495,6 +1537,7 @@ module Ast_traverse = struct
               acc
             | Pjk_kind_of a -> self#core_type a acc
             | Pjk_product a -> self#list self#jkind_annotation a acc
+            | Pjk_inherit a -> self#jkind_annotation a acc
 
         method jkind_annotation : jkind_annotation -> 'acc -> 'acc =
           fun { pjka_loc; pjka_desc } acc ->
@@ -1616,6 +1659,9 @@ module Ast_traverse = struct
             | Pjk_product a ->
               let a, acc = self#list self#jkind_annotation a acc in
               Pjk_product a, acc
+            | Pjk_inherit a ->
+              let a, acc = self#jkind_annotation a acc in
+              Pjk_inherit a, acc
 
         method jkind_annotation : jkind_annotation -> 'acc -> jkind_annotation * 'acc =
           fun { pjka_loc; pjka_desc } acc ->
@@ -1744,6 +1790,9 @@ module Ast_traverse = struct
             | Pjk_product a ->
               let a = self#list self#jkind_annotation ctx a in
               Pjk_product a
+            | Pjk_inherit a ->
+              let a = self#jkind_annotation ctx a in
+              Pjk_inherit a
 
         method jkind_annotation : 'ctx -> jkind_annotation -> jkind_annotation =
           fun ctx { pjka_loc; pjka_desc } ->
@@ -1870,6 +1919,9 @@ module Ast_traverse = struct
             | Pjk_product a ->
               let a = self#list self#jkind_annotation a in
               self#constr "Pjk_product" [ a ]
+            | Pjk_inherit a ->
+              let a = self#jkind_annotation a in
+              self#constr "Pjk_inherit" [ a ]
 
         method jkind_annotation : jkind_annotation -> 'res =
           fun { pjka_loc; pjka_desc } ->
@@ -2017,6 +2069,9 @@ module Ast_traverse = struct
             | Pjk_product a ->
               let a = self#list self#jkind_annotation ctx a in
               Pjk_product (Stdlib.fst a), self#constr ctx "Pjk_product" [ Stdlib.snd a ]
+            | Pjk_inherit a ->
+              let a = self#jkind_annotation ctx a in
+              Pjk_inherit (Stdlib.fst a), self#constr ctx "Pjk_inherit" [ Stdlib.snd a ]
 
         method jkind_annotation : 'ctx -> jkind_annotation -> jkind_annotation * 'res =
           fun ctx { pjka_loc; pjka_desc } ->

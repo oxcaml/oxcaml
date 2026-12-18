@@ -279,20 +279,44 @@ let array_length ~dbg arr (kind : P.Array_kind.t) =
   | Unboxed_product
       ( [Naked_vec128s; Naked_vec128s]
       | [Naked_vec128s; Naked_vec128s; Naked_vec128s; Naked_vec128s] ) ->
+    (* As described below, [Array_length] in [Flambda_primitive] is a
+       unarized-array-length operation for unboxed products. *)
     C.unboxed_vec128_array_length arr dbg
   | Naked_vec256s -> C.unboxed_vec256_array_length arr dbg
   | Naked_vec512s -> C.unboxed_vec512_array_length arr dbg
   | Naked_masks -> C.unboxed_mask_array_length arr dbg
-  | Immediates | Gc_ignorable_values | Values | Naked_floats | Unboxed_product _
-    ->
+  | Immediates | Gc_ignorable_values | Values | Naked_floats ->
     (* [Paddrarray] may be a lie sometimes, but we know for certain that the bit
-       width of floats is equal to the machine word width (see flambda2.ml).
-
-       For unboxed products, note that [Array_length] in [Flambda_primitive] is
+       width of floats is equal to the machine word width (see flambda2.ml). *)
+    assert (C.wordsize_shift = C.numfloat_shift);
+    C.addr_array_length arr dbg
+  | Unboxed_product _ ->
+    (* For unboxed products, note that [Array_length] in [Flambda_primitive] is
        a unarized-array-length operation, that arrays of unboxed products are
        represented by mixed blocks with tag zero (not custom blocks), and that
        arrays of unboxed products are not packed in any way (e.g. int32_u
-       elements occupy 64 bits). *)
+       elements occupy 64 bits). Each unarized component must occupy a single
+       machine word (multi-word vector products other than the special-cased
+       vec128 ones above are not supported). *)
+    let element_takes_one_word element_kind =
+      match Flambda_kind.With_subkind.kind element_kind with
+      | Value
+      | Naked_number
+          ( Naked_immediate | Naked_float32 | Naked_float | Naked_int8
+          | Naked_int16 | Naked_int32 | Naked_int64 | Naked_nativeint
+          | Naked_mask ) ->
+        true
+      | Region | Rec_info
+      | Naked_number (Naked_vec128 | Naked_vec256 | Naked_vec512) ->
+        false
+    in
+    if
+      not
+        (List.for_all element_takes_one_word (P.Array_kind.element_kinds kind))
+    then
+      Misc.fatal_errorf
+        "Unsupported unboxed product array kind in [array_length]:@ %a"
+        P.Array_kind.print kind;
     assert (C.wordsize_shift = C.numfloat_shift);
     C.addr_array_length arr dbg
 
@@ -1411,17 +1435,19 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
       x
       (atomic_offset offset_units y)
       ~new_value:z
-  | Write_offset (write_offset_kind, kind, mode) ->
+  | Write_offset (write_offset_kind, kind) ->
     let memory_chunk = C.memory_chunk_of_kind kind in
     let store =
       if KS.must_be_gc_scannable kind
       then
         (* x = base, y = byte offset, z = new value *)
-        let write_into_block x =
+        let write_into_heap x =
+          let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
+          C.caml_modify ~dbg addr z
+        in
+        let write_into_block x (mode : Alloc_mode.For_assignments.t) =
           match mode with
-          | Heap ->
-            let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
-            C.caml_modify ~dbg addr z
+          | Heap -> write_into_heap x
           | Local ->
             (* divide to convert offset from bytes to field number *)
             C.caml_modify_local ~dbg x
@@ -1432,8 +1458,9 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
            NULL, in which case byte_offset is a pointer we store to directly.
            See comment under [Write_offset] in [flambda_primitive.mli]. *)
         match write_offset_kind with
-        | Into_block -> write_into_block x
-        | Into_block_or_off_heap ->
+        | Into_block mode -> write_into_block x mode
+        | Into_heap -> write_into_heap x
+        | Into_block_or_off_heap mode ->
           (* The base is used both in the test and in one of the arms, so it is
              bound. *)
           C.bind "base" x (fun x ->
@@ -1441,7 +1468,7 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
               C.ite ~dbg base_is_null
                 ~then_:
                   (C.store ~dbg memory_chunk Assignment ~addr:y ~new_value:z)
-                ~else_:(write_into_block x) ~then_dbg:dbg ~else_dbg:dbg
+                ~else_:(write_into_block x mode) ~then_dbg:dbg ~else_dbg:dbg
                 ~then_annots:Branch_annotations.default
                 ~else_annots:Branch_annotations.default)
       else

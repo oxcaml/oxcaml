@@ -13,7 +13,7 @@
 (* The gc tweak overrides [Multicore.max_domains] regardless of the number
    of CPUs; spawning on the last domain index still works. *)
 let () =
-  Printf.printf "%d\n" (Multicore.max_domains ());
+  Printf.printf "%d\n" Multicore.max_domains;
   let seen : int option Atomic.t = Atomic.make None in
   (match
     Multicore.spawn_on ~domain:12 (fun () ->

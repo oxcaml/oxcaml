@@ -20,6 +20,7 @@ type t
 val print : Format.formatter -> t -> unit
 
 val create :
+  initial_lifted_constants:Lifted_constant_state.t ->
   flow_result:Flow_types.Flow_result.t ->
   compute_slot_offsets:bool ->
   Upwards_env.t ->

@@ -186,9 +186,9 @@ val aliases_of_simple_allowable_in_types : t -> Simple.t -> Aliases.Alias_set.t
 val add_to_code_age_relation :
   t -> new_code_id:Code_id.t -> old_code_id:Code_id.t option -> t
 
-val code_age_relation : t -> Code_age_relation.t
+val typing_acc : t -> Typing_acc.t
 
-val with_code_age_relation : t -> Code_age_relation.t -> t
+val with_typing_acc : t -> Typing_acc.t -> t
 
 val cut : t -> cut_after:Scope.t -> Typing_env_level.t
 

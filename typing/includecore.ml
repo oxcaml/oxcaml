@@ -329,15 +329,17 @@ let value_descriptions_without_modes ~loc env name
        end
      | _ ->
         let moregeneral ty1 =
-          let ty1, mode_l1, _, sort1 = Ctype.instance_prim env p1 ty1 in
+          let ty1, modes1, sort1 =
+            Ctype.instance_prim_with_modes env p1 ty1
+          in
           let tc =
             moregeneral_lpoly env val_lpoly1 val_lpoly2
               ty1 Subst.identity vd2.val_type subst_ty2
             |> Option.value ~default:{ tc_params = []; tc_args = [] }
           in
-          tc, mode_l1, sort1
+          tc, modes1, sort1
         in
-        let (tc, mode_l1, sort1), pc_eta_arity =
+        let (tc, (args1, res1), sort1), pc_eta_arity =
           try moregeneral vd1.val_type, None
           with Ctype.Moregen err ->
             match upstream_source_eta env vd1 vd2 with
@@ -358,7 +360,9 @@ let value_descriptions_without_modes ~loc env name
         in
         let pc =
           {pc_desc = p1; pc_type = vd2.Types.val_type;
-           pc_poly_mode = Option.map Mode.Locality.disallow_right mode_l1;
+           pc_poly_mode =
+             { args = List.map (Option.map Mode.Locality.disallow_right) args1;
+               res = Option.map Mode.Locality.disallow_right res1 };
            pc_poly_sort = sort1;
            pc_yielding =
              Ctype.prim_params_yielding env vd2.Types.val_type
@@ -368,6 +372,7 @@ let value_descriptions_without_modes ~loc env name
            pc_eta_arity;
            pc_env = env;
            pc_loc;
+           pc_name = name;
           }
         in
         Tcoerce_primitive pc, ~static:(kindtemplate_coercion_instantiates tc)
@@ -490,6 +495,7 @@ type kind_mismatch = type_kind * type_kind
 
 type label_mismatch =
   | Type of Errortrace.equality_error
+  | Inherit of position
   | Mutability of position
   | Atomicity of position
   | Modality of Modality.equate_error
@@ -681,6 +687,10 @@ let report_label_mismatch first second env ppf err =
   match (err : label_mismatch) with
   | Type err ->
       report_type_inequality env ppf err
+  | Inherit ord ->
+      Format_doc.fprintf ppf "%s is an inherit field and %s is not."
+        (String.capitalize_ascii (choose ord first second))
+        (choose_other ord first second)
   | Mutability ord ->
       Format_doc.fprintf ppf "%s is mutable and %s is not."
         (String.capitalize_ascii (choose ord first second))
@@ -1041,6 +1051,10 @@ module Record_diffing = struct
         (ld1 : Types.label_declaration)
         (ld2 : Types.label_declaration) =
         let err =
+          match ld1.ld_inherit, ld2.ld_inherit with
+          | Inherited, Not_inherited -> Some (Inherit First)
+          | Not_inherited, Inherited -> Some (Inherit Second)
+          | Inherited, Inherited | Not_inherited, Not_inherited ->
           match ld1.ld_mutable, ld2.ld_mutable with
           | Immutable, Immutable -> None
           | Mutable _, Immutable -> Some (Mutability First)

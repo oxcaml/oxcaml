@@ -108,7 +108,7 @@ let dacc_inside_function context ~outer_dacc ~params ~my_closure ~my_alloc_mode
     DE.enter_closure code_id denv ~return_continuation ~exn_continuation
       ~my_closure
       ~my_alloc_region:(Alloc_mode.For_applications.alloc_region my_alloc_mode)
-    |> DE.set_loopify_state loopify_state
+      ~loopify_state
     |> DE.increment_continuation_scope
   in
   let denv =
@@ -162,9 +162,7 @@ let extract_accumulators_from_function outer_dacc ~dacc_after_body
     UA.shareable_constants uacc_after_upwards_traversal
   in
   let slot_offsets = DA.slot_offsets dacc_after_body in
-  let code_age_relation =
-    TE.code_age_relation (DA.typing_env dacc_after_body)
-  in
+  let typing_acc = TE.typing_acc (DA.typing_env dacc_after_body) in
   let outer_dacc =
     DA.fast_forward_lifted_constant_accumulator ~also_add_to_env:() outer_dacc
       lifted_consts_after_this_function
@@ -174,7 +172,7 @@ let extract_accumulators_from_function outer_dacc ~dacc_after_body
     |> DA.with_used_value_slots ~used_value_slots
     |> DA.with_shareable_constants ~shareable_constants
     |> DA.with_slot_offsets ~slot_offsets
-    |> DA.with_code_age_relation ~code_age_relation
+    |> DA.with_typing_acc ~typing_acc
   in
   outer_dacc, lifted_consts_this_function
 
@@ -317,7 +315,6 @@ let compute_result_types ~is_a_functor ~is_opaque ~return_cont_uses
         (Continuation_uses.get_uses uses)
         ~is_recursive:false ~params:return_cont_params ~env_at_fork
         ~consts_lifted_after_fork:lifted_consts_this_function
-        ~previous_extra_params_and_args:EPA.empty
     in
     let bound_params_and_results =
       Bound_parameters.append params return_cont_params
@@ -327,8 +324,8 @@ let compute_result_types ~is_a_functor ~is_opaque ~return_cont_uses
     in
     let typing_env = DE.typing_env join.handler_env in
     let typing_env =
-      TE.with_code_age_relation typing_env
-        (TE.code_age_relation (DA.typing_env dacc_after_body))
+      TE.with_typing_acc typing_env
+        (TE.typing_acc (DA.typing_env dacc_after_body))
     in
     let results_and_types =
       List.map

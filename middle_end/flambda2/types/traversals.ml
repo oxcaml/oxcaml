@@ -321,8 +321,8 @@ and destructure_head_of_kind_value_non_null ~machine_width discriminant accessor
       | Unknown | Known Mutable -> unknown_accessor ~machine_width accessor
       | Known (Immutable { fields }) ->
         let index = TI.to_int index in
-        if 0 <= index && index < Array.length fields
-        then fields.(index)
+        if 0 <= index && index < Iarray.length fields
+        then Iarray.get fields index
         else bottom_accessor ~machine_width accessor))
   | ( Closure,
       Value_slot value_slot,
@@ -421,8 +421,8 @@ and destructure_block_field_row_like_for_blocks ~machine_width tag index kind
 and destructure_block_field_row_like_block_case ~machine_width:_ index kind
     ({ maps_to; _ } : TG.row_like_block_case) =
   let index = TI.to_int index in
-  if 0 <= index && index < Array.length maps_to
-  then maps_to.(index)
+  if 0 <= index && index < Iarray.length maps_to
+  then Iarray.get maps_to index
   else MTC.unknown kind
 
 module Var : sig
@@ -1436,7 +1436,7 @@ struct
 
   and rewrite_int_indexed_product ~slot env acc metadata fields =
     let (acc, _), fields =
-      Array.fold_left_map
+      Iarray.fold_left_map
         (fun (acc, index) field_ty ->
           let field_metadata = slot metadata index env field_ty in
           let field_ty', acc =
@@ -1485,9 +1485,7 @@ struct
       TE.create ~resolver:(TE.resolver env)
         ~machine_width:(TE.machine_width env)
     in
-    let base_env =
-      TE.with_code_age_relation base_env (TE.code_age_relation env)
-    in
+    let base_env = TE.with_typing_acc base_env (TE.typing_acc env) in
     let base_env =
       Symbol.Set.fold
         (fun symbol base_env ->
@@ -1591,9 +1589,7 @@ struct
       TE.create ~resolver:(TE.resolver env)
         ~machine_width:(TE.machine_width env)
     in
-    let base_env =
-      TE.with_code_age_relation base_env (TE.code_age_relation env)
-    in
+    let base_env = TE.with_typing_acc base_env (TE.typing_acc env) in
     let base_env, acc =
       Symbol.Set.fold
         (fun symbol (base_env, acc) ->

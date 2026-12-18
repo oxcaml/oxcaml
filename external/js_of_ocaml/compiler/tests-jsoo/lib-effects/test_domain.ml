@@ -1,4 +1,4 @@
-[@@@ocaml.alert "-unsafe_parallelism-unsafe_multidomain-do_not_spawn_domains"]
+[@@@ocaml.alert "-unsafe_multidomain-use_multicore"]
 
 (* The domain tests are not run natively: OxCaml is usually built without
    multidomain support, and Domain.spawn then fails. *)

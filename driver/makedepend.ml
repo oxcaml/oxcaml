@@ -737,10 +737,6 @@ let run_main argv =
          quotations directive (see ocamlc)";
       "-upstream-source", Arg.Unit Compenv.set_upstream_source,
         " Parse files as upstream OCaml source (see ocamlc)";
-      "-legacy-mode-syntax", Arg.Set Clflags.legacy_mode_syntax,
-        " Accept the legacy local_ and global_ mode syntax (see ocamlc)";
-      "-no-legacy-mode-syntax", Arg.Clear Clflags.legacy_mode_syntax,
-        " Reject the legacy local_ and global_ mode syntax (see ocamlc)";
       "-version", Arg.Unit print_version,
         " Print version and exit";
       "-vnum", Arg.Unit print_version_num,

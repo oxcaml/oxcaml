@@ -1,18 +1,28 @@
 {
   pkgs ? import <nixpkgs> { },
-  src ? pkgs.lib.cleanSourceWith {
-    src = ./.;
-    filter =
-      path: type:
-      pkgs.lib.cleanSourceFilter path type
-      && !(
-        type == "directory"
-        && (
-          baseNameOf path == "_build"
-          || (dirOf path == toString ./. && pkgs.lib.hasPrefix "_" (baseNameOf path))
-        )
-      );
-  },
+  src ?
+    let
+      # Names of top-level entries that are not inputs to the build: a file at
+      # the root of the repository, or a directory there with everything under
+      # it. Tools that read nix-source.json must ignore keys they do not know.
+      # Read here, in the default value, so that a caller that passes src does
+      # not need the file.
+      inherit (pkgs.lib.importJSON ./nix-source.json) exclude;
+    in
+    pkgs.lib.cleanSourceWith {
+      src = ./.;
+      filter =
+        path: type:
+        pkgs.lib.cleanSourceFilter path type
+        && !(dirOf path == toString ./. && builtins.elem (baseNameOf path) exclude)
+        && !(
+          type == "directory"
+          && (
+            baseNameOf path == "_build"
+            || (dirOf path == toString ./. && pkgs.lib.hasPrefix "_" (baseNameOf path))
+          )
+        );
+    },
   # Short commit hash of src, recorded in the js_of_ocaml version.
   gitRev ? null,
   addressSanitizer ? false,
@@ -227,7 +237,7 @@ let
     testOcaml:
     let
       ocamlPackages = bootOcamlPackages.overrideScope (
-        _: _: { inherit (packages) merlin-lib dot-merlin-reader merlin; }
+        _: _: { inherit (packages) merlin-lib merlin; }
       );
 
       inherit (ocamlPackages) buildDunePackage;
@@ -244,16 +254,6 @@ let
           doCheck = true;
         };
 
-        dot-merlin-reader = buildDunePackage {
-          pname = "dot-merlin-reader";
-          version = "dev";
-          src = merlinSrc;
-          duneVersion = "3";
-          buildInputs = [ merlin-lib ];
-          checkInputs = [ ocamlPackages.alcotest ];
-          doCheck = true;
-        };
-
         merlin = buildDunePackage {
           pname = "merlin";
           version = "dev";
@@ -261,7 +261,6 @@ let
           duneVersion = "3";
           buildInputs = [
             merlin-lib
-            dot-merlin-reader
             ocamlPackages.menhirLib
             ocamlPackages.menhirSdk
             ocamlPackages.yojson
@@ -271,7 +270,6 @@ let
             pkgs.jq
           ];
           nativeCheckInputs = [
-            dot-merlin-reader
             ocamlPackages.findlib
             pkgs.python3
             pkgs.which

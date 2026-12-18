@@ -106,7 +106,7 @@ module Init_or_assign = struct
     | Assignment Heap -> fprintf ppf "Assign Heap"
     | Assignment Local -> fprintf ppf "Assign Local"
 
-  let compare = Stdlib.compare
+  let compare : t -> t -> int = Stdlib.compare
 
   let to_lambda t : Lambda.initialization_or_assignment =
     match t with
@@ -155,7 +155,7 @@ module Array_kind = struct
         (Format.pp_print_list ~pp_sep:Format.pp_print_space print)
         fields
 
-  let compare = Stdlib.compare
+  let compare : t -> t -> int = Stdlib.compare
 
   let rec element_kinds t =
     match t with
@@ -323,7 +323,7 @@ module Array_set_kind = struct
     | Naked_vec512s -> Format.pp_print_string ppf "Naked_vec512s"
     | Naked_masks -> Format.pp_print_string ppf "Naked_masks"
 
-  let compare = Stdlib.compare
+  let compare : t -> t -> int = Stdlib.compare
 
   let kind_of_new_value t =
     match t with
@@ -500,7 +500,7 @@ module Block_access_field_kind = struct
     | Any_value -> Format.pp_print_string ppf "Any_value"
     | Immediate -> Format.pp_print_string ppf "Immediate"
 
-  let compare = Stdlib.compare
+  let compare : t -> t -> int = Stdlib.compare
 
   let from_kind kind =
     match K.With_subkind.non_null_value_subkind kind with
@@ -1164,7 +1164,7 @@ module Reinterpret_64_bit_word = struct
     | Unboxed_int64_as_unboxed_float64
     | Unboxed_float64_as_unboxed_int64
 
-  let compare = Stdlib.compare
+  let compare : t -> t -> int = Stdlib.compare
 
   let print ppf t =
     match t with
@@ -1898,7 +1898,9 @@ type atomic_offset_units =
   | Field_index
   | Byte_offset
 
-let compare_atomic_offset_units = Stdlib.compare
+let compare_atomic_offset_units :
+    atomic_offset_units -> atomic_offset_units -> int =
+  Stdlib.compare
 
 let kind_of_atomic_offset = function
   | Field_index -> K.value
@@ -2238,16 +2240,20 @@ let print_int_atomic_op ppf op =
 
 module Write_offset_kind = struct
   type t =
-    | Into_block
-    | Into_block_or_off_heap
+    | Into_block of Alloc_mode.For_assignments.t
+    | Into_block_or_off_heap of Alloc_mode.For_assignments.t
+    | Into_heap
 
-  let compare = Stdlib.compare
+  let compare : t -> t -> int = Stdlib.compare
 
   let print ppf t =
     match t with
-    | Into_block -> Format.pp_print_string ppf "Into_block"
-    | Into_block_or_off_heap ->
-      Format.pp_print_string ppf "Into_block_or_off_heap"
+    | Into_block mode ->
+      Format.fprintf ppf "Into_block %a" Alloc_mode.For_assignments.print mode
+    | Into_block_or_off_heap mode ->
+      Format.fprintf ppf "Into_block_or_off_heap %a"
+        Alloc_mode.For_assignments.print mode
+    | Into_heap -> Format.pp_print_string ppf "Into_heap"
 end
 
 type ternary_primitive =
@@ -2263,10 +2269,7 @@ type ternary_primitive =
       atomic_offset_units
       * Block_access_field_kind.t
       * Alloc_mode.For_assignments.t
-  | Write_offset of
-      Write_offset_kind.t
-      * Flambda_kind.With_subkind.t
-      * Alloc_mode.For_assignments.t
+  | Write_offset of Write_offset_kind.t * Flambda_kind.With_subkind.t
 
 type quaternary_primitive =
   | Atomic_compare_and_set of
@@ -2346,14 +2349,10 @@ let compare_ternary_primitive p1 p2 =
           block_access_field_kind2
       in
       if c <> 0 then c else Alloc_mode.For_assignments.compare mode1 mode2
-  | ( Write_offset (write_offset_kind1, array_set_kind1, mode1),
-      Write_offset (write_offset_kind2, array_set_kind2, mode2) ) ->
+  | ( Write_offset (write_offset_kind1, kind1),
+      Write_offset (write_offset_kind2, kind2) ) ->
     let c = Write_offset_kind.compare write_offset_kind1 write_offset_kind2 in
-    if c <> 0
-    then c
-    else
-      let c = Array_set_kind.compare array_set_kind1 array_set_kind2 in
-      if c <> 0 then c else Alloc_mode.For_assignments.compare mode1 mode2
+    if c <> 0 then c else Flambda_kind.With_subkind.compare kind1 kind2
   | ( ( Array_set _ | Bytes_or_bigstring_set _ | Bigarray_set _
       | Atomic_int_arith _ | Atomic_set _ | Atomic_exchange _ | Write_offset _
         ),
@@ -2436,10 +2435,9 @@ let print_ternary_primitive ppf p =
     fprintf ppf "@[(Atomic_exchange@ %a@ %a@ %a)@]" print_atomic_offset_units
       offset_units Block_access_field_kind.print block_access_field_kind
       Alloc_mode.For_assignments.print mode
-  | Write_offset (write_offset_kind, kind, mode) ->
-    fprintf ppf "@[(Write_offset@ %a %a %a)@]" Write_offset_kind.print
+  | Write_offset (write_offset_kind, kind) ->
+    fprintf ppf "@[(Write_offset@ (%a) %a)@]" Write_offset_kind.print
       write_offset_kind Flambda_kind.With_subkind.print kind
-      Alloc_mode.For_assignments.print mode
 
 let print_quaternary_primitive ppf p =
   let fprintf = Format.fprintf in
@@ -2504,8 +2502,7 @@ let args_kind_of_ternary_primitive p =
   | Atomic_set (offset_units, (Immediate | Any_value), (Heap | Local))
   | Atomic_exchange (offset_units, (Immediate | Any_value), (Heap | Local)) ->
     K.value, kind_of_atomic_offset offset_units, K.value
-  | Write_offset (_, kind, _) ->
-    K.value, K.naked_int64, K.With_subkind.kind kind
+  | Write_offset (_, kind) -> K.value, K.naked_int64, K.With_subkind.kind kind
 
 let args_kind_of_quaternary_primitive p =
   match p with

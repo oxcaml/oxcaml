@@ -77,6 +77,11 @@ This axis has five possible values, with `non_pointer < non_pointer64 < non_floa
 - A type is `non_float` if none of its values are floats.
 - A type is `separable` if either all or none of its values are floats. In order for the float array optimization to be sound, only `separable` types may be stored in `array`s.
 
+A type that is `non_pointer` is always `mod external_`, and a type that
+is `non_pointer64` is always `mod external64`, because the GC can safely
+ignore non-pointers. The converse is not true; see
+[externality](../../kinds/non-modal#externality).
+
 The `value_or_null` layout is `maybe_separable`, since `float or_null` has both
 float and non-float elements. However, all types in vanilla OCaml are
 `separable`.
@@ -214,9 +219,8 @@ Each numeric type has its own library for working with it: `float_u`,
   [some restrictions](#using-unboxed-types-in-structures), including as
   constructor arguments (`| K of int64_u`), in inline records
   (`| K of { x : nativeint_u }`) and in `[@@unboxed]` records
-  (`type t = { x : float# } [@@unboxed]`). Additionally, blocks in which every
-  field is a `float` or has layout `float64` are represented as flat float
-  arrays.
+  (`type t = { x : float# } [@@unboxed]`). Additionally, records in which every
+  field is a `float` are represented as flat float arrays.
 
 * With a few specific exceptions (documented below), existing types all expect
   `value` arguments. Thus for basically any `t`, you cannot write `float# t` or
@@ -294,9 +298,8 @@ let box : t# -> t = fun #{ i ; s } -> { i ; s }
 type u : immediate & value = t# = #{ i : int ; s : string }
 ```
 
-Records who store boxed floats flatly (all-float and float-and-float# records),
-`[@@unboxed]` records, and records with `[@atomic]` fields do not get unboxed
-versions.
+Records who store boxed floats flatly (all-float records), `[@@unboxed]`
+records, and records with `[@atomic]` fields do not get unboxed versions.
 
 *Limitations and future plans*:
 * Unboxed products may only be stored in blocks via records, tuples and variant
@@ -566,14 +569,6 @@ features, but can be relevant when writing C bindings or OCaml code that depends
 on the runtime representation of values. It is stable in the sense that it never
 changes the relative order of two values, or of two non-values.  Immediates
 count as values for this purpose (they are always moved to the prefix).
-
-There is a special case for records (but not modules) that consist solely of
-`float` and
-`float#` fields. The "flat float record optimization" applies to any such
-record&mdash;all of the fields are stored flat, even the `float` ones that will
-require boxing upon projection. The fields are also not reordered. This special
-case exists to provide a better migration story for all-`float` records to which
-the flat float record optimization currently applies.
 
 Blocks may contain unboxed products, in which case the products are "flattened"
 to become individual fields of the block, and reordered to accommodate the mixed
