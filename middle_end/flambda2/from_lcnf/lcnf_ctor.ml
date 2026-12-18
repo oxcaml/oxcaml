@@ -35,6 +35,10 @@ type t =
     tag : int
   }
 
+let layout t = t.layout
+
+let tag t = t.tag
+
 let is_block (ctor : L.ctor) = ctor.size > 0 || ctor.usize > 0 || ctor.ssize > 0
 
 let number (inductive : L.inductive) =

@@ -32,17 +32,8 @@
 
 module RE = Flambda2_simplify.Rebuilt_expr
 
-type t = private
-  { body : RE.t;  (** Ends by returning the module block. *)
-    module_block_size : int;
-        (** The module block has one field for each root declaration, in the
-            order of the file, followed by one for each of [exported_symbols].
-        *)
-    exported_symbols : Symbol.t list
-        (** The symbols that units compiled from other Lean modules may refer
-            to: those of the functions and constants that this unit defines,
-            other than closed terms. *)
-  }
+(** The translated unit. *)
+type t
 
 (** [function_code] gives the code of a function: if it is defined recursively,
     [recursive_group] names the functions being defined with it; with [finish],
@@ -79,3 +70,15 @@ val required_globals : Lcnf_globals.t -> Compilation_unit.t list
 
 (** No code allocates closures, so no code has any slots of its own. *)
 val code_slot_offsets : Lcnf_globals.t -> Slot_offsets.t Code_id.Map.t
+
+(** The code of the unit, which ends by returning the module block. *)
+val body : t -> RE.t
+
+(** The size of the module block: one field for each root declaration, in the
+    order of the file, followed by one for each of {!exported_symbols}. *)
+val module_block_size : t -> int
+
+(** The symbols that units compiled from other Lean modules may refer to: those
+    of the functions and constants that this unit defines, other than closed
+    terms. *)
+val exported_symbols : t -> Symbol.t list

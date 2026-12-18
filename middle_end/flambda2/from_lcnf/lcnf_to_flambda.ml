@@ -63,8 +63,8 @@ let field_value t fields key ~(ty : L.ty) =
 
 (** Allocates a block for [ctor], with the word-sized scalars given by [usets]
     (by field) and the other scalars given by [ssets] (by byte offset). *)
-let make_block t env ({ layout = ctor; tag } : Ctor.t) obj_args ~usets ~ssets
-    ~body =
+let make_block t env (c : Ctor.t) obj_args ~usets ~ssets ~body =
+  let ctor = Ctor.layout c in
   let usize_fields =
     List.init ctor.usize (fun i ->
         field_value t usets (ctor.size + i) ~ty:Usize)
@@ -79,7 +79,7 @@ let make_block t env ({ layout = ctor; tag } : Ctor.t) obj_args ~usets ~ssets
        number)"
       ctor.ctor_name (List.length obj_args)
   else
-    let tag = Tag.Scannable.create_exn tag in
+    let tag = Tag.Scannable.create_exn (Ctor.tag c) in
     let block_kind : P.Block_kind.t =
       match Ctor.mixed_shape ctor with
       | Some shape -> Mixed (tag, shape)
@@ -153,7 +153,9 @@ let rec code t (env : E.t) (c : L.code) : RE.t =
         B.apply_cont cont
           (Ty.non_void_args params (E.simples_of_args t env args)))
   | Cases (var, type_name, alts) -> cases t env var type_name alts
-  | Ret var -> B.apply_cont env.return_continuation [E.simple_of_var env var]
+  | Ret var ->
+    let return = E.return_continuation env in
+    B.apply_cont return [E.simple_of_var env var]
   | Unreach ->
     (* [Invalid] on purpose: Lean's compiler has proved that this code is not
        reached, and Simplify may use that to remove the branches leading to it.
@@ -170,7 +172,9 @@ and let_ t (env : E.t) (binder : L.binder) (value : L.value) (k : L.code) : RE.t
   match value with
   | Mk (name, args) -> (
     match G.find_ctor t name with
-    | Some ctor when ctor.layout.usize > 0 || ctor.layout.ssize > 0 ->
+    | Some ctor
+      when (Lcnf_ctor.layout ctor).usize > 0
+           || (Lcnf_ctor.layout ctor).ssize > 0 ->
       let_block_with_scalars t env binder ctor args k
     | Some _ | None -> bind_value t env binder value ~body)
   | Fap _ | Pap _ | Ap _ | Lit _ | Erased_value | Plain_object _ | Oproj _
@@ -216,7 +220,7 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
   let apply (application : Calls.application) =
     match application with
     | Call call when tail ->
-      Calls.create_apply t env call ~continuation:env.return_continuation
+      Calls.create_apply t env call ~continuation:(E.return_continuation env)
     | Call _ | Closure_value _ | Load_constant _ | Inline_value _
     | Force_constant _ | Failing_application _ | Unsupported_application _ ->
       bind_application t env binder application ~body
@@ -232,7 +236,7 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
       match B.unboxed_load t ctor ~field ~ty (E.simple_of_var env block) with
       | None ->
         unsupported t env "constructor %s has no unboxed fields"
-          ctor.layout.ctor_name
+          (Lcnf_ctor.layout ctor).ctor_name
       | Some prim -> B.bind_prim t env binder.hint prim ~body:define)
   in
   match value with
@@ -246,9 +250,9 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
          each is in the file)"
         name
     | Some ctor ->
-      if Ctor.is_block ctor.layout
+      if Ctor.is_block (Lcnf_ctor.layout ctor)
       then bind_block t env binder ctor args ~usets:[] ~ssets:[] ~body
-      else define (G.tagged_int t ctor.tag))
+      else define (G.tagged_int t (Lcnf_ctor.tag ctor)))
   | Plain_object (tag, args) ->
     let fields = E.simples_of_args t env args in
     let block_kind : P.Block_kind.t =
@@ -287,10 +291,10 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
          is not known"
         offset block
     | Some (ctor : Ctor.t) -> (
-      match Ctor.scalar_field ctor.layout ~offset with
+      match Ctor.scalar_field (Lcnf_ctor.layout ctor) ~offset with
       | None ->
         unsupported t env "constructor %s has no scalar at byte %d"
-          ctor.layout.ctor_name offset
+          (Lcnf_ctor.layout ctor).ctor_name offset
       | Some (field, ty) -> load_unboxed ~field block ~ty))
   | Box (ty, var) ->
     B.bind_boxed t env ty (E.simple_of_var env var) ~body:define
@@ -310,7 +314,7 @@ and ctor_index t env (binder : L.binder) var ctors ~(body : E.t -> RE.t) : RE.t
   let arms =
     List.map
       (fun (ctor : Ctor.t) ->
-        Match.arm ctor cont [G.tagged_int t ctor.layout.cidx])
+        Match.arm ctor cont [G.tagged_int t (Lcnf_ctor.layout ctor).cidx])
       ctors
   in
   B.let_cont cont [param]
@@ -416,7 +420,7 @@ let create_code (t : G.t) (decl : L.decl) code_id ~(recursive : Recursive.t)
     ~is_my_closure_used:
       (RE.Function_params_and_body.is_my_closure_used params_and_body)
     ~inlining_decision:Not_yet_decided
-    ~absolute_history:(Inlining_history.Absolute.empty t.compilation_unit)
+    ~absolute_history:(Inlining_history.Absolute.empty (G.compilation_unit t))
     ~relative_history:Inlining_history.Relative.empty
     ~loopify:Default_loopify_and_not_tailrec
 
@@ -506,7 +510,7 @@ let erased_code (t : G.t) =
     ~my_closure
     ~my_alloc_mode:(Alloc_mode.For_applications.not_alloc_stack ~alloc_region)
     ~my_depth:(Variable.create "my_depth" K.rec_info)
-  |> create_code t decl t.erased.erased_code_id ~recursive:Non_recursive
+  |> create_code t decl (G.erased_code_id t) ~recursive:Non_recursive
 
 (* The compilation unit *)
 
@@ -543,7 +547,7 @@ let convert ~machine_width ~compilation_unit (program : L.t) : result =
     Flambda2_import.Symbol.for_compilation_unit compilation_unit
     |> Symbol.create_wrapped
   in
-  let { Lcnf_unit.body; module_block_size; exported_symbols } =
+  let translated =
     Lcnf_unit.create t env program ~module_symbol ~return_continuation
       ~function_code:(function_code t) ~code:(code t) ~erased_code:(fun () ->
         erased_code t)
@@ -552,12 +556,22 @@ let convert ~machine_width ~compilation_unit (program : L.t) : result =
   let unit =
     Flambda_unit.create ~return_continuation ~exn_continuation:exn_handler
       ~toplevel_my_alloc_region
-      ~body:(RE.to_expr body B.are_rebuilding)
+      ~body:(RE.to_expr (Lcnf_unit.body translated) B.are_rebuilding)
       ~module_symbol
   in
   { unit;
     code_slot_offsets = Lcnf_unit.code_slot_offsets t;
-    module_block_size;
-    exported_symbols;
+    module_block_size = Lcnf_unit.module_block_size translated;
+    exported_symbols = Lcnf_unit.exported_symbols translated;
     required_globals = Lcnf_unit.required_globals t
   }
+
+let unit result = result.unit
+
+let code_slot_offsets result = result.code_slot_offsets
+
+let module_block_size result = result.module_block_size
+
+let exported_symbols result = result.exported_symbols
+
+let required_globals result = result.required_globals

@@ -43,7 +43,8 @@ let zero_of_ty (t : G.t) (ty : L.ty) =
   | Uint64 -> Simple.const (Reg_width_const.naked_int64 0L)
   | Usize ->
     Simple.const
-      (Reg_width_const.naked_nativeint (Targetint_32_64.zero t.machine_width))
+      (Reg_width_const.naked_nativeint
+         (Targetint_32_64.zero (G.machine_width t)))
   | Float ->
     Simple.const
       (Reg_width_const.naked_float Numeric_types.Float_by_bit_pattern.zero)
@@ -63,7 +64,7 @@ let literal (t : G.t) (lit : L.lit) =
     Some
       (Simple.const
          (Reg_width_const.naked_nativeint
-            (Targetint_32_64.of_int64 t.machine_width n)))
+            (Targetint_32_64.of_int64 (G.machine_width t) n)))
   | F64 bits ->
     Some
       (Simple.const
@@ -79,7 +80,8 @@ let cost_metrics_of_named (t : G.t) (named : Flambda.Named.t) =
   match named with
   | Simple simple -> Cost_metrics.from_size (Code_size.simple simple)
   | Prim (prim, _) ->
-    Cost_metrics.from_size (Code_size.prim ~machine_width:t.machine_width prim)
+    Cost_metrics.from_size
+      (Code_size.prim ~machine_width:(G.machine_width t) prim)
   | Set_of_closures _ | Static_consts _ | Rec_info _ -> Cost_metrics.zero
 
 let create_let t bound named ~body =
@@ -94,7 +96,7 @@ let bind_prim t (env : E.t) name prim ~(body : Simple.t -> RE.t) =
       (Bound_var.create var Flambda_debug_uid.none Name_mode.normal)
   in
   let body = body (Simple.var var) in
-  create_let t bound (Flambda.Named.create_prim prim env.dbg) ~body
+  create_let t bound (Flambda.Named.create_prim prim (E.dbg env)) ~body
 
 let create_static_let t patterns static_consts ~body =
   create_let t
@@ -142,7 +144,7 @@ let bind_params t env (params : L.binder list) =
   env, List.rev bound
 
 let heap (env : E.t) =
-  Alloc_mode.For_allocations.heap ~alloc_region:env.alloc_region
+  Alloc_mode.For_allocations.heap ~alloc_region:(E.alloc_region env)
 
 let bind_boxed t env (ty : L.ty) simple ~body =
   let box boxable =
@@ -181,12 +183,12 @@ let block_load t ?(ctor : Lcnf_ctor.t option) ~field block : P.t =
       Option.bind ctor (fun (ctor : Lcnf_ctor.t) ->
           Option.map
             (fun shape -> ctor, shape)
-            (Lcnf_ctor.mixed_shape ctor.layout))
+            (Lcnf_ctor.mixed_shape (Lcnf_ctor.layout ctor)))
     with
     | None -> values
     | Some (ctor, shape) ->
       Mixed
-        { tag = Known (Tag.Scannable.create_exn ctor.tag);
+        { tag = Known (Tag.Scannable.create_exn (Lcnf_ctor.tag ctor));
           size = Unknown;
           field_kind = Value_prefix Any_value;
           shape
@@ -220,7 +222,7 @@ let unboxed_load t (ctor : Lcnf_ctor.t) ~field ~(ty : L.ty) block : P.t option =
         ( Block_load
             { kind =
                 Mixed
-                  { tag = Known (Tag.Scannable.create_exn ctor.tag);
+                  { tag = Known (Tag.Scannable.create_exn (Lcnf_ctor.tag ctor));
                     size = Unknown;
                     field_kind = Flat_suffix (Lcnf_types.flat_suffix_element ty);
                     shape
@@ -229,7 +231,7 @@ let unboxed_load t (ctor : Lcnf_ctor.t) ~field ~(ty : L.ty) block : P.t option =
               field = G.target_int t field
             },
           block ))
-    (Lcnf_ctor.mixed_shape ctor.layout)
+    (Lcnf_ctor.mixed_shape (Lcnf_ctor.layout ctor))
 
 let lean_location (loc : L.location) : Location.t =
   let position ~line ~column : Lexing.position =
@@ -248,7 +250,8 @@ let decl_debuginfo (t : G.t) (decl : L.decl) =
     let scopes =
       S.enter_value_definition
         ~scopes:
-          (S.enter_compilation_unit ~scopes:S.empty_scopes t.compilation_unit)
+          (S.enter_compilation_unit ~scopes:S.empty_scopes
+             (G.compilation_unit t))
         ~assume_zero_alloc:Zero_alloc_utils.Assume_info.none
         (Ident.create_local (L.display_name decl.name))
     in

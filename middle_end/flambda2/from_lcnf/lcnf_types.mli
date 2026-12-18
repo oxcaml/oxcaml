@@ -32,8 +32,10 @@
 (** [Void] is only expected as the type of a parameter: see {!param_arity}. *)
 val kind_of_ty : Lcnf.ty -> Flambda_kind.With_subkind.t
 
+(** The arity of a result of the given type: a single value. *)
 val result_arity : Lcnf.ty -> [`Complex] Flambda_arity.t
 
+(** Whether the type is [Void], which values that are not passed have. *)
 val is_void : Lcnf.ty -> bool
 
 (** The arity of a declaration's parameters. Parameters of type [Void] (such as

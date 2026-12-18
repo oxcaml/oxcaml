@@ -445,16 +445,16 @@ let lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width ~keep_symbol_tables
       Location.raise_errorf
         ~loc:(Location.in_file source_file)
         "LCNF files cannot be compiled in classic mode (-Oclassic)";
-    let { Lcnf_to_flambda.unit;
-          code_slot_offsets;
-          module_block_size;
-          exported_symbols;
-          required_globals
-        } =
+    let result =
       Profile.record_call "lcnf_to_flambda" (fun () ->
           Lcnf_to_flambda.convert ~machine_width ~compilation_unit
             (Lcnf.read_file source_file))
     in
+    let unit = Lcnf_to_flambda.unit result in
+    let code_slot_offsets = Lcnf_to_flambda.code_slot_offsets result in
+    let module_block_size = Lcnf_to_flambda.module_block_size result in
+    let exported_symbols = Lcnf_to_flambda.exported_symbols result in
+    let required_globals = Lcnf_to_flambda.required_globals result in
     List.iter Compilenv.require_global required_globals;
     List.iter
       (fun unit -> Compilenv.require_global (Compilation_unit.of_string unit))

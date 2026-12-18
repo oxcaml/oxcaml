@@ -33,6 +33,7 @@
 (** The name of the OxCaml compilation unit for a Lean module. *)
 val unit_name_of_module : string -> string
 
+(** The compilation unit of the given name, with no pack prefix. *)
 val unit_of_name : string -> Compilation_unit.t
 
 (** An injective encoding of the names of Lean declarations as identifiers. *)

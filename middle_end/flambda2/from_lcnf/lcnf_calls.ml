@@ -67,7 +67,7 @@ type application =
 
 let closure_reference (env : E.t) name closure_symbol =
   let closure = Simple.symbol closure_symbol in
-  match env.recursive_group with
+  match E.recursive_group env with
   | Some (names, coercion) when List.exists (String.equal name) names ->
     Simple.apply_coercion closure coercion
   | Some _ | None -> closure
@@ -168,7 +168,7 @@ let failing_closure t message =
        [Simple.symbol (G.string_symbol t message)])
 
 let site (env : E.t) =
-  match env.decl with
+  match E.decl env with
   | None -> "in the initialisation of the module"
   | Some decl -> (
     "in " ^ L.display_name decl.name
@@ -287,12 +287,12 @@ let create_apply t (env : E.t)
     bind_callee t env callee ~body:(fun callee ->
         let apply =
           Flambda.Apply.create ~callee:(Some callee)
-            ~continuation:(Return continuation) env.exn_continuation ~args
+            ~continuation:(Return continuation) (E.exn_continuation env) ~args
             ~args_arity ~return_arity:(Ty.result_arity result) ~call_kind
             ~return_mode:
               (Alloc_mode.For_applications.not_alloc_stack
-                 ~alloc_region:env.alloc_region)
-            env.dbg ~callsite_counter:None ~inlined:Default_inlined
+                 ~alloc_region:(E.alloc_region env))
+            (E.dbg env) ~callsite_counter:None ~inlined:Default_inlined
             ~inlining_state:(Inlining_state.default ~round:0)
             ~probe:None ~position:Normal ~yielding:May_yield
             ~relative_history:Inlining_history.Relative.empty
@@ -349,7 +349,7 @@ let bind_literal t env name (lit : L.lit) ~body =
     The place is written once, atomically, so reading it gives either the block
     or the value. *)
 let bind_forced t env name ~index (force : call) ~(body : Simple.t -> RE.t) =
-  let unit = t.G.compilation_unit in
+  let unit = G.compilation_unit t in
   let forced = Continuation.create ~name:"forced" () in
   let compute = Continuation.create ~name:"compute" () in
   let var, param = B.fresh_param name KS.any_value in
@@ -399,7 +399,10 @@ let fail_then t env message ~(after : RE.t) =
 
 let fail t (env : E.t) message =
   fail_then t env message
-    ~after:(B.apply_cont env.return_continuation [B.zero_of_ty t env.return_ty])
+    ~after:
+      (B.apply_cont
+         (E.return_continuation env)
+         [B.zero_of_ty t (E.return_ty env)])
 
 let record_unsupported t (env : E.t) reason =
   G.record_unsupported t (site env ^ ": " ^ reason);

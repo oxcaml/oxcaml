@@ -33,17 +33,27 @@
     {!Lcnf}. With [-lean-stub-missing-externs] it is instead compiled to code
     that fails when it is reached. *)
 
-type result = private
-  { unit : Flambda_unit.t;
-    code_slot_offsets : Slot_offsets.t Code_id.Map.t;
-    module_block_size : int;  (** See {!Lcnf_unit.t}. *)
-    exported_symbols : Symbol.t list;  (** See {!Lcnf_unit.t}. *)
-    required_globals : Compilation_unit.t list
-        (** The other units that this one refers to. *)
-  }
+(** The translation of a unit. *)
+type result
 
+(** Translates the declarations of an LCNF file into a Flambda 2 unit. *)
 val convert :
   machine_width:Target_system.Machine_width.t ->
   compilation_unit:Compilation_unit.t ->
   Lcnf.t ->
   result
+
+(** The Flambda 2 unit. *)
+val unit : result -> Flambda_unit.t
+
+(** The offsets of the slots that each function's code allocates. *)
+val code_slot_offsets : result -> Slot_offsets.t Code_id.Map.t
+
+(** The size of the module block (see {!Lcnf_unit.module_block_size}). *)
+val module_block_size : result -> int
+
+(** See {!Lcnf_unit.exported_symbols}. *)
+val exported_symbols : result -> Symbol.t list
+
+(** The other units that this one refers to. *)
+val required_globals : result -> Compilation_unit.t list

@@ -28,10 +28,14 @@
 
 (** The order in which the declarations of a unit are defined. *)
 
-type component = private
-  { recursive : bool;  (** Whether the declarations depend on themselves. *)
-    decls : Lcnf.decl list
-  }
+(** Declarations that are defined together. *)
+type component
+
+(** Whether the declarations depend on themselves. *)
+val recursive : component -> bool
+
+(** The declarations of the component. *)
+val decls : component -> Lcnf.decl list
 
 (** The declarations grouped into strongly connected components, with
     dependencies first. Declarations whose initialisation has effects are in the

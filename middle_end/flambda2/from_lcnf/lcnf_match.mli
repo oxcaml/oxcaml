@@ -33,6 +33,8 @@ module RE = Flambda2_simplify.Rebuilt_expr
 (** Where to go, and with what arguments, for a constructor. *)
 type arm
 
+(** The arm for a constructor, which goes to the continuation with the given
+    arguments. *)
 val arm : Lcnf_ctor.t -> Continuation.t -> Simple.t list -> arm
 
 (** The arms of a match: those for the constructors it names, then, if it has a

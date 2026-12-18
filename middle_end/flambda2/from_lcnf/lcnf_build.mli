@@ -30,10 +30,13 @@
 
 module RE = Flambda2_simplify.Rebuilt_expr
 
+(** The translation makes terms for Simplify to rebuild. *)
 val are_rebuilding : Are_rebuilding_terms.t
 
 (** {1 Constants} *)
 
+(** Zero of the given type: the immediate 0 for values, an unboxed zero for
+    scalars. What failing code returns in place of a result. *)
 val zero_of_ty : Lcnf_globals.t -> Lcnf.ty -> Simple.t
 
 (** Returns [None] for byte arrays and for natural numbers that do not fit in an
@@ -42,6 +45,7 @@ val literal : Lcnf_globals.t -> Lcnf.lit -> Simple.t option
 
 (** {1 Bindings} *)
 
+(** Binds the pattern to the result of the defining expression. *)
 val create_let :
   Lcnf_globals.t -> Bound_pattern.t -> Flambda.Named.t -> body:RE.t -> RE.t
 
@@ -55,6 +59,8 @@ val bind_prim :
   body:(Simple.t -> RE.t) ->
   RE.t
 
+(** Defines static constants and code, bound to the given symbols and code
+    identifiers. *)
 val create_static_let :
   Lcnf_globals.t ->
   Bound_static.Pattern.t list ->
@@ -67,12 +73,14 @@ val static_block : Simple.t list -> Flambda.Static_const_or_code.t
 
 (** {1 Continuations} *)
 
+(** Jumps to the continuation with the given arguments. *)
 val apply_cont : Continuation.t -> Simple.t list -> RE.t
 
 (** Defines a continuation that is not recursive. *)
 val let_cont :
   Continuation.t -> Bound_parameter.t list -> handler:RE.t -> body:RE.t -> RE.t
 
+(** A fresh variable of the given name and kind, bound as a parameter. *)
 val fresh_param :
   string -> Flambda_kind.With_subkind.t -> Variable.t * Bound_parameter.t
 
@@ -87,6 +95,7 @@ val bind_params :
 
 (** {1 Scalars and blocks} *)
 
+(** Allocation on the heap, in the region of the code being translated. *)
 val heap : Lcnf_env.t -> Alloc_mode.For_allocations.t
 
 (** Lean's [box]: small unsigned integers are tagged; other scalars use the

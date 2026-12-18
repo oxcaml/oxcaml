@@ -98,44 +98,48 @@ type global = private
       *)
   | Unsupported_global of string
 
-(** What stands for the values that Lean erases (types, proofs): a closure that
-    takes one argument and returns itself. Lean code may apply such a value, to
-    any number of arguments, and expects it back. *)
-type erased = private
-  { erased_code_id : Code_id.t;
-    erased_function_slot : Function_slot.t;
-    erased_symbol : Symbol.t
-  }
+(** The globals of a unit, and what the translation has come across so far. *)
+type t
 
-type t = private
-  { machine_width : Target_system.Machine_width.t;
-    compilation_unit : Compilation_unit.t;
-    globals : global Misc.Stdlib.String.Map.t;
-    inductives : Lcnf_ctor.t list Misc.Stdlib.String.Map.t;
-        (** The constructors of the inductive types, by name of the type. *)
-    constructors : Lcnf_ctor.t Misc.Stdlib.String.Map.t;
-        (** By name of the constructor. *)
-    lazy_count : int;  (** The number of [Lazy_constant] globals. *)
-    components : Lcnf_dependencies.component list;
-        (** The declarations of the unit, in the order they are defined. *)
-    erased : erased;
-    found : found
-  }
-
-(** What the translation has come across so far. *)
-and found
-
+(** Classifies the declarations of a unit's file and numbers the constructors of
+    its inductive types. *)
 val create :
   machine_width:Target_system.Machine_width.t ->
   compilation_unit:Compilation_unit.t ->
   Lcnf.t ->
   t
 
+(** The target's word size. *)
+val machine_width : t -> Target_system.Machine_width.t
+
+(** The unit being compiled. *)
+val compilation_unit : t -> Compilation_unit.t
+
+(** The globals of the unit, by name of declaration. *)
+val globals : t -> global Misc.Stdlib.String.Map.t
+
+(** The number of [Lazy_constant] globals. *)
+val lazy_count : t -> int
+
+(** The declarations of the unit, in the order they are defined. *)
+val components : t -> Lcnf_dependencies.component list
+
+(** The code of the closure of {!erased}. *)
+val erased_code_id : t -> Code_id.t
+
+(** The function slot of the closure of {!erased}. *)
+val erased_function_slot : t -> Function_slot.t
+
+(** The symbol of the closure of {!erased}. *)
+val erased_symbol : t -> Symbol.t
+
+(** The global of a declaration, by name. *)
 val find_global : t -> string -> global option
 
 (** The global of a declaration of the unit's file. *)
 val global_of_decl : t -> Lcnf.decl -> global
 
+(** A constructor, by name. *)
 val find_ctor : t -> string -> Lcnf_ctor.t option
 
 (** All constructors of a type that is in the table of inductive types. *)
@@ -145,11 +149,16 @@ val find_inductive : t -> string -> Lcnf_ctor.t list option
 *)
 val ctors_of_type : t -> string -> Lcnf_ctor.t list
 
+(** An integer of the target. *)
 val target_int : t -> int -> Target_ocaml_int.t
 
+(** The tagged immediate of an integer. *)
 val tagged_int : t -> int -> Simple.t
 
-(** An erased value, whose closure the unit will then define. *)
+(** What stands for the values that Lean erases (types, proofs): a closure that
+    takes one argument and returns itself. Lean code may apply such a value, to
+    any number of arguments, and expects it back. The unit will then define the
+    closure. *)
 val erased : t -> Simple.t
 
 (** Whether a literal is a constant of Flambda 2 or static data: the others are
@@ -172,6 +181,7 @@ val unsupported : t -> string list
 (** Notes that the unit refers to the [Lean_runtime] module. *)
 val record_runtime_use : t -> unit
 
+(** Whether {!record_runtime_use} was called. *)
 val runtime_used : t -> bool
 
 (** Whether the unit has to define the closure of [erased]. *)

@@ -198,7 +198,8 @@ let closed_term ~constructors ~decls ~globals (c : L.code) =
     | Pap (name, []) -> is_function name
     | Mk (name, _) -> (
       match String_map.find_opt name constructors with
-      | Some (ctor : Lcnf_ctor.t) -> not (Lcnf_ctor.is_block ctor.layout)
+      | Some (ctor : Lcnf_ctor.t) ->
+        not (Lcnf_ctor.is_block (Lcnf_ctor.layout ctor))
       | None -> false)
     | Pap (_, _ :: _)
     | Ap _ | Plain_object _ | Oproj _ | Uproj _ | Sproj _ | Fap _ | Box _
@@ -369,8 +370,11 @@ let make_globals compilation_unit ~constructors ~components (program : L.t) =
   let cyclic =
     components
     |> List.concat_map (fun (component : Lcnf_dependencies.component) ->
-        if component.recursive
-        then List.map (fun (decl : L.decl) -> decl.name) component.decls
+        if Lcnf_dependencies.recursive component
+        then
+          List.map
+            (fun (decl : L.decl) -> decl.name)
+            (Lcnf_dependencies.decls component)
         else [])
     |> String_set.of_list
   in
@@ -417,7 +421,7 @@ let create ~machine_width ~compilation_unit (program : L.t) =
       (fun _ ctors acc ->
         List.fold_left
           (fun acc (ctor : Lcnf_ctor.t) ->
-            String_map.add ctor.layout.ctor_name ctor acc)
+            String_map.add (Lcnf_ctor.layout ctor).ctor_name ctor acc)
           acc ctors)
       inductives String_map.empty
   in
@@ -444,6 +448,22 @@ let create ~machine_width ~compilation_unit (program : L.t) =
         erased_used = false
       }
   }
+
+let machine_width t = t.machine_width
+
+let compilation_unit t = t.compilation_unit
+
+let globals t = t.globals
+
+let lazy_count t = t.lazy_count
+
+let components t = t.components
+
+let erased_code_id t = t.erased.erased_code_id
+
+let erased_function_slot t = t.erased.erased_function_slot
+
+let erased_symbol t = t.erased.erased_symbol
 
 let find_global t name = String_map.find_opt name t.globals
 

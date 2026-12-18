@@ -61,6 +61,10 @@ type component =
     decls : L.decl list
   }
 
+let recursive component = component.recursive
+
+let decls component = component.decls
+
 let components (decls : L.decl list) ~init_order =
   let decls = Array.of_list decls in
   let indexed =

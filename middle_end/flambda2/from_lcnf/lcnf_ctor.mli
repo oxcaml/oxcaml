@@ -37,14 +37,20 @@
     Lean's layout. *)
 
 (** A constructor with its number at run time. *)
-type t = private
-  { layout : Lcnf.ctor;
-    tag : int
-  }
+type t
 
 (** The constructors of a type, numbered. *)
 val number : Lcnf.inductive -> t list
 
+(** The constructor as the LCNF file describes it. *)
+val layout : t -> Lcnf.ctor
+
+(** The number of the constructor among those of its type of the same kind: the
+    value of an immediate, the tag of a block. *)
+val tag : t -> int
+
+(** Whether the constructor's values are blocks, that is whether it has fields.
+*)
 val is_block : Lcnf.ctor -> bool
 
 (** The shape of the block, for a constructor with unboxed fields. *)

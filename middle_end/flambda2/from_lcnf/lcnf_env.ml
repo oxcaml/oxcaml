@@ -80,7 +80,7 @@ let simple_of_arg globals env (arg : L.arg) =
 let simples_of_args globals env args = List.map (simple_of_arg globals env) args
 
 let with_known_ctor env var (ctor : Lcnf_ctor.t) =
-  if Lcnf_ctor.is_block ctor.layout
+  if Lcnf_ctor.is_block (Lcnf_ctor.layout ctor)
   then { env with ctors = Int.Map.add var ctor env.ctors }
   else env
 
@@ -92,3 +92,17 @@ let add_join_point env join_point cont params =
   }
 
 let find_join_point env join_point = Int.Map.find_opt join_point env.join_points
+
+let return_continuation env = env.return_continuation
+
+let return_ty env = env.return_ty
+
+let exn_continuation env = env.exn_continuation
+
+let alloc_region env = env.alloc_region
+
+let recursive_group env = env.recursive_group
+
+let decl env = env.decl
+
+let dbg env = env.dbg

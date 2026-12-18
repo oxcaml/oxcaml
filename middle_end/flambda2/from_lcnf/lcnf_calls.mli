@@ -34,6 +34,7 @@ module RE = Flambda2_simplify.Rebuilt_expr
 (** A closure, or a function of the runtime. *)
 type callee
 
+(** A call of a callee, with its arguments and the types of its result. *)
 type call
 
 type application = private
@@ -62,6 +63,10 @@ type application = private
 val full_application :
   Lcnf_globals.t -> Lcnf_env.t -> string -> Lcnf.arg list -> application
 
+(** The application of the named declaration to fewer arguments than it has
+    parameters, which makes a closure: with no arguments, its closure itself.
+    Unsupported unless the declaration has a closure that takes and returns
+    values. *)
 val partial_application :
   Lcnf_globals.t -> Lcnf_env.t -> string -> Lcnf.arg list -> application
 
@@ -98,6 +103,8 @@ val bind_literal :
   body:(Simple.t -> RE.t) ->
   RE.t
 
+(** Binds the closure of a callee, loading it from the runtime's module block
+    for a function of the runtime. *)
 val bind_callee :
   Lcnf_globals.t -> Lcnf_env.t -> callee -> body:(Simple.t -> RE.t) -> RE.t
 

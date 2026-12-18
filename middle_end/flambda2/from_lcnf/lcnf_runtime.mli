@@ -30,6 +30,7 @@
     function of the runtime is found by the name that Lean declares it with
     ([@[extern "c_name"]]) and called as an OxCaml function. *)
 
+(** The compilation unit [Lean_runtime]. *)
 val unit : Compilation_unit.t
 
 (** The symbol of the module block of [Lean_runtime]. *)

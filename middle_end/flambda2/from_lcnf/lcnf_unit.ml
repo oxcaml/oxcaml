@@ -139,7 +139,9 @@ let constant_definition t (decl : L.decl) =
     ->
     None
 
-let definition t ({ recursive; decls } : Lcnf_dependencies.component) =
+let definition t component =
+  let recursive = Lcnf_dependencies.recursive component in
+  let decls = Lcnf_dependencies.decls component in
   let functions = List.filter_map (function_definition t) decls in
   let recursive_group =
     if recursive
@@ -178,7 +180,7 @@ let mark_persistent t env (ty : L.ty) value ~(body : Simple.t -> RE.t) =
     use of the term gives the same object. The value is marked before it is
     stored, since other domains can reach it from then on. *)
 let keep_closed_term (t : G.t) ~index ~ty (env : E.t) value =
-  let unit = t.compilation_unit in
+  let unit = G.compilation_unit t in
   let unset = Simple.symbol (Lcnf_names.unset_symbol unit) in
   B.bind_boxed t env ty value ~body:(fun boxed ->
       mark_persistent t env ty boxed ~body:(fun shared ->
@@ -191,7 +193,7 @@ let keep_closed_term (t : G.t) ~index ~ty (env : E.t) value =
                 ~body:(fun (_ : Simple.t) ->
                   B.bind_prim t env "kept" (B.cell_load t ~index cells)
                     ~body:(fun kept ->
-                      B.apply_cont env.return_continuation [kept])))))
+                      B.apply_cont (E.return_continuation env) [kept])))))
 
 let static_code t translators ~recursive_group (f : function_definition) =
   let finish =
@@ -429,7 +431,9 @@ let define_erased (t : G.t) ~erased_code ~body =
   if not (G.erased_used t)
   then body
   else
-    let { G.erased_code_id; erased_function_slot; erased_symbol } = t.erased in
+    let erased_code_id = G.erased_code_id t in
+    let erased_function_slot = G.erased_function_slot t in
+    let erased_symbol = G.erased_symbol t in
     let closure_pattern, closure =
       static_closure erased_code_id erased_function_slot erased_symbol
         ~dbg:Debuginfo.none
@@ -444,13 +448,13 @@ let define_erased (t : G.t) ~erased_code ~body =
     is nothing else. The array is mutable, so it cannot be static data itself:
     it is the field of a block that is. *)
 let define_closed_terms (t : G.t) env ~body =
-  if t.lazy_count = 0
+  if G.lazy_count t = 0
   then body
   else
-    let unset = Lcnf_names.unset_symbol t.compilation_unit in
+    let unset = Lcnf_names.unset_symbol (G.compilation_unit t) in
     let make_array =
       Calls.runtime_c_call "caml_make_vect"
-        [G.tagged_int t t.lazy_count; Simple.symbol unset]
+        [G.tagged_int t (G.lazy_count t); Simple.symbol unset]
     in
     B.create_static_let t
       [Bound_static.Pattern.block_like unset]
@@ -462,7 +466,7 @@ let define_closed_terms (t : G.t) env ~body =
         (Calls.bind_call t env "closed_terms" make_array ~body:(fun cells ->
              B.create_static_let t
                [ Bound_static.Pattern.block_like
-                   (Lcnf_names.cells_symbol t.compilation_unit) ]
+                   (Lcnf_names.cells_symbol (G.compilation_unit t)) ]
                [B.static_block [cells]]
                ~body))
 
@@ -472,7 +476,7 @@ let create (t : G.t) env (program : L.t) ~module_symbol ~return_continuation
   let roots = List.filter (fun (decl : L.decl) -> decl.is_root) program.decls in
   let hidden = defined_symbols t program.decls in
   let body =
-    define_components t translators env t.components
+    define_components t translators env (G.components t)
       ~constant_values:String_map.empty ~body:(fun ~constant_values ->
         define_module_block t ~module_symbol roots ~hidden ~constant_values
           ~body:(B.apply_cont return_continuation [Simple.symbol module_symbol]))
@@ -531,8 +535,8 @@ let required_globals (t : G.t) =
       | Recomputed_constant _ | Runtime _ | External _ | Missing_extern _
       | Missing_declaration | Unsupported_global _ ->
         units)
-    t.globals runtime
-  |> Compilation_unit.Set.remove t.compilation_unit
+    (G.globals t) runtime
+  |> Compilation_unit.Set.remove (G.compilation_unit t)
   |> Compilation_unit.Set.elements
 
 let code_slot_offsets (t : G.t) =
@@ -546,7 +550,13 @@ let code_slot_offsets (t : G.t) =
       | Imported _ | Constant _ | Inlined_constant _ | Runtime _ | External _
       | Missing_extern _ | Missing_declaration | Unsupported_global _ ->
         offsets)
-    t.globals
+    (G.globals t)
     (if G.erased_used t
-     then Code_id.Map.singleton t.erased.erased_code_id Slot_offsets.empty
+     then Code_id.Map.singleton (G.erased_code_id t) Slot_offsets.empty
      else Code_id.Map.empty)
+
+let body (t : t) = t.body
+
+let module_block_size (t : t) = t.module_block_size
+
+let exported_symbols (t : t) = t.exported_symbols
