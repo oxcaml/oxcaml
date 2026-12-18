@@ -2226,7 +2226,9 @@ let check_large_conversion_errors () =
 (* An unchecked access out of bounds, which Lean never performs, stops the
    program with a message giving the index and the size. The child is run with
    the arguments [unchecked] and the name of the access. Each access is to an
-   array of three elements, at the given index. *)
+   array of three elements, at the given index. An index of [max_int] here is
+   an index that no [int] represents, which the message reports as [max_int] or
+   greater. *)
 let unchecked_out_of_bounds : (string * int * (unit -> unit)) list =
   let array () = R.lean_array_mk [1; 2; 3] in
   let nat = R.nat_of_int in
@@ -2240,7 +2242,16 @@ let unchecked_out_of_bounds : (string * int * (unit -> unit)) list =
       4,
       fun () ->
         ignore
-          (R.lean_array_fswap (array ()) (nat 1) (nat 4) : int R.lean_array) )
+          (R.lean_array_fswap (array ()) (nat 1) (nat 4) : int R.lean_array) );
+    ( "fget, at 2^64",
+      max_int,
+      fun () -> ignore (R.lean_array_fget (array ()) (two_to 64) : int) );
+    ( "uget, at 2^63",
+      max_int,
+      fun () ->
+        ignore
+          (R.lean_array_uget (array ()) (R.unbox_nativeint Nativeint.min_int)
+            : int) )
   ]
 
 let check_unchecked_out_of_bounds () =
@@ -2250,8 +2261,9 @@ let check_unchecked_out_of_bounds () =
       let wanted =
         Printf.sprintf
           "INTERNAL PANIC: out of bounds in an unchecked array access: index \
-           %d outside [0,3)\n"
+           %d%s outside [0,3)\n"
           index
+          (if index = max_int then " or greater" else "")
       in
       check
         (status = WSIGNALED Sys.sigabrt && String.equal text wanted)

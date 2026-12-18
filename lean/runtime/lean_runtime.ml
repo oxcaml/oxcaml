@@ -322,13 +322,16 @@ let index_panic default = lean_panic_fn default "Error: index out of bounds"
 (* Lean uses the unchecked operations on arrays only where it has a proof that
    the index is in bounds, and its own runtime does not check the index. Here
    the index is checked, and an index out of bounds ends the program. The valid
-   indices are those below [size]. *)
+   indices are those below [size]. An index of [max_int] stands for any greater
+   index too (see [index] and [usize_to_int]). *)
 let[@inline never] out_of_bounds i ~size =
   Lean_exit.prerr_line
     (Printf.sprintf
-       "INTERNAL PANIC: out of bounds in an unchecked array access: index %d \
-        outside [0,%d)"
-       i size);
+       "INTERNAL PANIC: out of bounds in an unchecked array access: index \
+        %d%s outside [0,%d)"
+       i
+       (if i = max_int then " or greater" else "")
+       size);
   Lean_exit.abort ()
 
 let lean_sorry (_ : int#) = Lean_exit.internal_panic "executed 'sorry'"
