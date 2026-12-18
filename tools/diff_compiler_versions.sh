@@ -126,11 +126,7 @@ for prog in ocamlopt.opt ocamlopt; do
   cp -L -R -f "$REVISION_DIR/$REVISION_BOOTINSTALL/bin/$prog" \
     "$BASE_REVISION_BOOTINSTALL/bin/"
 done
-# we update the make file to avoid rebuilding the boot compiler
-sed -i.bak \
-  "s|runtime-stdlib: boot-compiler|runtime-stdlib: $BASE_REVISION_BOOTINSTALL|g" \
-  Makefile.common-ox && rm Makefile.common-ox.bak
-make _install
+make -o boot-compiler _install
 cp -R -f _install/. "$TARGETDIR/base-compiler-revision/_install/"
 cp -R -f _build/. "$TARGETDIR/base-compiler-revision/_build/"
 
