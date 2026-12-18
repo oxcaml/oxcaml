@@ -154,7 +154,12 @@ let rec code t (env : E.t) (c : L.code) : RE.t =
           (Ty.non_void_args params (E.simples_of_args t env args)))
   | Cases (var, type_name, alts) -> cases t env var type_name alts
   | Ret var -> B.apply_cont env.return_continuation [E.simple_of_var env var]
-  | Unreach -> RE.create_invalid (Message "LCNF unreach")
+  | Unreach ->
+    (* [Invalid] on purpose: Lean's compiler has proved that this code is not
+       reached, and Simplify may use that to remove the branches leading to it.
+       Only unsafe code can reach it; Lean panics there, and here the behaviour
+       is undefined (see LEAN-SEMANTIC-DIFFERENCES.md). *)
+    RE.create_invalid (Message "LCNF unreach")
   | Uset _ | Sset _ ->
     unsupported t env
       "uset or sset that does not directly follow the allocation of its block"
