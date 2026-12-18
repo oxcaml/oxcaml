@@ -565,3 +565,82 @@ val polyosingleton : ?r:('a. 'a -> 'a list) -> unit -> int list * string list =
 val app : (unit -> 'a) -> unit -> 'a = <fun>
 val x : unit -> int list * string list = <fun>
 |}]
+
+(* Defaults must be as general as the annotation *)
+let polyo_bad_default ?(id : 'a. 'a -> 'a = fun x -> x + 1) () = id 3
+[%%expect {|
+Line 1, characters 44-58:
+1 | let polyo_bad_default ?(id : 'a. 'a -> 'a = fun x -> x + 1) () = id 3
+                                                ^^^^^^^^^^^^^^
+Error: This default argument has type "int -> int" which is less general than
+         "'a. 'a -> 'a"
+|}];;
+
+(* Value restriction *)
+let polyo_expansive_default ?(x : 'a. 'a -> 'a = !(ref Fun.id)) () = ()
+[%%expect {|
+Line 1, characters 49-62:
+1 | let polyo_expansive_default ?(x : 'a. 'a -> 'a = !(ref Fun.id)) () = ()
+                                                     ^^^^^^^^^^^^^
+Error: This default argument has type "'a -> 'a" which is less general than
+         "'a0. 'a0 -> 'a0"
+|}];;
+
+(* An unannotated default must be as general as the expected type *)
+let polyo_unannotated : ?id:('a. 'a -> 'a) -> unit -> int * string =
+  fun ?(id = fun x -> x) () -> id 3, id "three"
+let _ = polyo_unannotated ()
+[%%expect {|
+val polyo_unannotated : ?id:('a. 'a -> 'a) -> unit -> int * string = <fun>
+- : int * string = (3, "three")
+|}];;
+
+let polyo_unannotated_bad : ?id:('a. 'a -> 'a) -> unit -> string =
+  fun ?(id = fun x -> x + 1) () -> id "three"
+[%%expect {|
+Line 2, characters 13-27:
+2 |   fun ?(id = fun x -> x + 1) () -> id "three"
+                 ^^^^^^^^^^^^^^
+Error: This default argument has type "int -> int" which is less general than
+         "'a. 'a -> 'a"
+|}];;
+
+(* Recursive functions *)
+let rec polyo_rec ?(id : 'a. 'a -> 'a = fun x -> x) n =
+  if n = 0 then id 3, id "three" else polyo_rec ~id (n - 1)
+let _ = polyo_rec 2
+[%%expect {|
+val polyo_rec : ?id:('a. 'a -> 'a) -> int -> int * string = <fun>
+- : int * string = (3, "three")
+|}];;
+
+let rec polyo_rec' ?(id : 'a. ('a -> 'a) option) n =
+  if n = 0 then
+    match id with
+    | None -> 4, "four"
+    | Some id -> id 3, id "three"
+  else polyo_rec' ?id (n - 1)
+let _ = polyo_rec' ~id:(fun x -> x) 2
+[%%expect {|
+val polyo_rec' : ?id:('a. 'a -> 'a) -> int -> int * string = <fun>
+- : int * string = (3, "three")
+|}];;
+
+let rec polyo_rec_g () = polyo_rec_f ~id:(fun x -> x) ()
+and polyo_rec_f ?(id : 'a. 'a -> 'a = fun x -> x) () = id 3, id "three"
+let _ = polyo_rec_g ()
+[%%expect {|
+val polyo_rec_g : unit -> int * string = <fun>
+val polyo_rec_f : ?id:('a. 'a -> 'a) -> unit -> int * string = <fun>
+- : int * string = (3, "three")
+|}];;
+
+let rec polyo_rec_bad () = polyo_rec_bad_f ~id:(fun x -> x + 1) ()
+and polyo_rec_bad_f ?(id : 'a. 'a -> 'a = fun x -> x) () = id 3
+[%%expect {|
+Line 1, characters 47-63:
+1 | let rec polyo_rec_bad () = polyo_rec_bad_f ~id:(fun x -> x + 1) ()
+                                                   ^^^^^^^^^^^^^^^^
+Error: This argument has type "int -> int" which is less general than
+         "'a. 'a -> 'a"
+|}];;
