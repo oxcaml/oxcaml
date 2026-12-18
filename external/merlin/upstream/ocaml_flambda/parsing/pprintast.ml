@@ -786,7 +786,7 @@ and pattern ctxt f x =
     | Ppat_alias (p, s) ->
         pp f "@[<2>%a@;as@;%a@]" (pattern ctxt) p ident_of_name s.txt
     | Ppat_alias_deref (p, s) ->
-        pp f "@[<2>%a@;as deref_@;%a@]" (pattern ctxt) p ident_of_name s.txt
+        pp f "@[<2>%a@;as@;!^%a@]" (pattern ctxt) p ident_of_name s.txt
     | _ -> pattern_or ctxt f x
 
 and pattern_or ctxt f x =
@@ -888,10 +888,12 @@ and simple_pattern ctxt (f:Format.formatter) (x:pattern) : unit =
     | Ppat_constraint (p, ct, _) ->
         pp f "@[<2>(%a@;:@;%a)@]" (pattern1 ctxt) p (core_type ctxt) (Option.get ct)
     | Ppat_addr (mut, p) ->
-        let kw = match mut with Mutable -> "addr_" | Immutable -> "addr_imm_" in
-        pp f "@[<2>(%s@;%a)@]" kw (simple_pattern ctxt) p
+        begin match mut with
+        | Mutable -> pp f "@[<2>(&^%a)@]" (simple_pattern ctxt) p
+        | Immutable -> pp f "@[<2>(addr_imm_@;%a)@]" (simple_pattern ctxt) p
+        end
     | Ppat_deref p ->
-        pp f "@[<2>(deref_@;%a)@]" (simple_pattern ctxt) p
+        pp f "@[<2>(!^%a)@]" (simple_pattern ctxt) p
     | Ppat_lazy p ->
         pp f "@[<2>(lazy@;%a)@]" (simple_pattern ctxt) p
     | Ppat_exception p ->

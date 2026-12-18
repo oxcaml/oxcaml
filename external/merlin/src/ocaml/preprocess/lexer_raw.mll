@@ -94,7 +94,6 @@ let all_keywords =
   let always = None in
   let oxcaml = None in
   [
-    "addr_", ADDR, oxcaml;
     "addr_imm_", ADDR_IMM, oxcaml;
     "and", AND, always;
     "as", AS, always;
@@ -103,7 +102,6 @@ let all_keywords =
     "borrow_", BORROW, oxcaml;
     "class", CLASS, v1_0;
     "constraint", CONSTRAINT, v1_0;
-    "deref_", DEREF, oxcaml;
     "do", DO, always;
     "done", DONE, always;
     "downto", DOWNTO, always;
@@ -881,6 +879,7 @@ rule token state = parse
         then return HASH
         else try directive state Hash lexbuf with Failure _ -> return HASH
       }
+<<<<<<< Merlin:rtjoa.addr-pattern-syntax-tok
   | "#"  { return HASH }
   | "&"  { return AMPERSAND }
   | "&&" { return AMPERAMPER }
@@ -895,6 +894,36 @@ rule token state = parse
   | "*"  { return STAR }
   | ","  { return COMMA }
   | "->" { return MINUSGREATER }
+||||||| Compiler:last-imported
+  | "&"  { AMPERSAND }
+  | "&&" { AMPERAMPER }
+  | "`"  { BACKQUOTE }
+  | "\'" { QUOTE }
+  | "("  { LPAREN }
+  | ")"  { RPAREN }
+  | "#(" { HASHLPAREN }
+  | "#{" { HASHLBRACE }
+  | "#false" { HASHFALSE }
+  | "#true" { HASHTRUE }
+  | "*"  { STAR }
+  | ","  { COMMA }
+  | "->" { MINUSGREATER }
+=======
+  | "&"  { AMPERSAND }
+  | "&&" { AMPERAMPER }
+  | "&^" { AMPERCARET }
+  | "`"  { BACKQUOTE }
+  | "\'" { QUOTE }
+  | "("  { LPAREN }
+  | ")"  { RPAREN }
+  | "#(" { HASHLPAREN }
+  | "#{" { HASHLBRACE }
+  | "#false" { HASHFALSE }
+  | "#true" { HASHTRUE }
+  | "*"  { STAR }
+  | ","  { COMMA }
+  | "->" { MINUSGREATER }
+>>>>>>> Compiler:HEAD
   | "$" {
       if Syntax_mode.quotations_enabled () then
         return DOLLAR
@@ -934,6 +963,7 @@ rule token state = parse
         (* Put back the '>' and return just RBRACKET *)
         produce_and_backtrack lexbuf RBRACKET 1
     }
+<<<<<<< Merlin:rtjoa.addr-pattern-syntax-tok
   | "{"  { return LBRACE }
   | "{<" { return LBRACELESS }
   | "|"  { return BAR }
@@ -956,6 +986,54 @@ rule token state = parse
   | "+=" { return PLUSEQ }
   | "-"  { return MINUS }
   | "-." { return MINUSDOT }
+||||||| Compiler:last-imported
+  | "{"  { LBRACE }
+  | "{<" { LBRACELESS }
+  | "|"  { BAR }
+  | "||" { BARBAR }
+  | "|]" { BARRBRACKET }
+  | ":]" { COLONRBRACKET }
+  | ">"  { GREATER }
+  | ">]" { GREATERRBRACKET }
+  | "}"  { RBRACE }
+  | ">}" { GREATERRBRACE }
+  | "[@" { LBRACKETAT }
+  | "[@@"  { LBRACKETATAT }
+  | "[@@@" { LBRACKETATATAT }
+  | "[%"   { LBRACKETPERCENT }
+  | "[%%"  { LBRACKETPERCENTPERCENT }
+  | "!"  { BANG }
+  | "!=" { INFIXOP0 "!=" }
+  | "+"  { PLUS }
+  | "+." { PLUSDOT }
+  | "+=" { PLUSEQ }
+  | "-"  { MINUS }
+  | "-." { MINUSDOT }
+=======
+  | "{"  { LBRACE }
+  | "{<" { LBRACELESS }
+  | "|"  { BAR }
+  | "||" { BARBAR }
+  | "|]" { BARRBRACKET }
+  | ":]" { COLONRBRACKET }
+  | ">"  { GREATER }
+  | ">]" { GREATERRBRACKET }
+  | "}"  { RBRACE }
+  | ">}" { GREATERRBRACE }
+  | "[@" { LBRACKETAT }
+  | "[@@"  { LBRACKETATAT }
+  | "[@@@" { LBRACKETATATAT }
+  | "[%"   { LBRACKETPERCENT }
+  | "[%%"  { LBRACKETPERCENTPERCENT }
+  | "!"  { BANG }
+  | "!^" { BANGCARET }
+  | "!=" { INFIXOP0 "!=" }
+  | "+"  { PLUS }
+  | "+." { PLUSDOT }
+  | "+=" { PLUSEQ }
+  | "-"  { MINUS }
+  | "-." { MINUSDOT }
+>>>>>>> Compiler:HEAD
 
   | "!" symbolchar_or_hash + as op
             { return (PREFIXOP op) }

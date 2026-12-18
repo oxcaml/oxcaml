@@ -1118,7 +1118,7 @@ type unboxed_access_check =
   | Unboxed_tuple_projection
 
 (* While type checking patterns, we track some information about the boxed value
-   a deref pattern [deref_ x] would refer to in the current pattern. *)
+   a deref pattern [!^x] would refer to in the current pattern. *)
 type deref_position =
   { container_mode : With_regionality.l;
     (* mode of the boxed value *)
@@ -1865,7 +1865,7 @@ let check_block_path ~loc ~env kind ba uas =
       (* Mutable paths through private types would allow writing into them, but
          reading from them is fine. This check should eventually be applied to
          unboxed private accesses, too. *)
-      (* CR address-patterns: mutable [deref_] patterns through private types
+      (* CR address-patterns: mutable [!^] patterns through private types
          should be allowed, too, by binding an address that is at most [read].
       *)
       begin match label.lbl_private with
@@ -4010,7 +4010,7 @@ let rec type_pat
             pure category pat)
     else delayed ()
 
-(* [deref_position] is [Some] if a [deref_] pattern is valid at the current
+(* [deref_position] is [Some] if a [!^] pattern is valid at the current
    pattern's position *)
 and type_pat_aux
   : type k . type_pat_state -> k pattern_category -> no_existentials:_ ->
@@ -4208,9 +4208,9 @@ and type_pat_aux
       let lbl_a_list = List.map (type_label_pat rep) lbl_a_list in
       rvp @@ solve_expected (make_record_pat rep lbl_a_list ambiguity)
   in
-  (* CR address-patterns: [deref_] should be allowed while deepening an
-     [addr_] at [write] and [immutable], too. Currently, this is only
-     accepted if the ['a addr] is at least read. Similarly, [deref_] on
+  (* CR address-patterns: [!^] should be allowed while deepening an
+     [&^] at [write] and [immutable], too. Currently, this is only
+     accepted if the ['a addr] is at least read. Similarly, [!^] on
      a mutable field should be allowed in records at [write], [immutable]
      or [contended]. *)
   let type_deref ~attrs sp1 name =
@@ -4679,7 +4679,7 @@ and type_pat_aux
         with_local_level begin fun () ->
           let type_pat_rec tps penv sp =
             let pat_mode = dynamic_pat_mode pat_mode in
-            (* CR address-patterns: allow deref_ in or patterns *)
+            (* CR address-patterns: allow [!^] in or patterns *)
             type_pat ~pat_mode tps category sp expected_ty sort ~penv
           in
           let penv1 =
@@ -4837,7 +4837,7 @@ and type_pat_aux
       Error.log_and_raise loc !!penv Effect_pattern_below_toplevel
   | Ppat_deref sp1 ->
       (* CR address-patterns: print a more informative error when the argument
-         is a pattern that [as deref_ x] would accept. *)
+         is a pattern that [as !^x] would accept. *)
       begin match sp1.ppat_desc with
       | Ppat_var name -> type_deref ~attrs:sp1.ppat_attributes None name
       | _ ->
@@ -14761,7 +14761,7 @@ let report_error ~loc env =
   | Deref_pattern_bad_argument ->
       Location.errorf ~loc
         "@[Dereference patterns must bind a variable,@ as in %a.@]"
-        Style.inline_code "deref_ x"
+        Style.inline_code "!^x"
   | Invalid_continuation_pattern ->
       Location.errorf ~loc
         "@[Invalid continuation pattern: only variables and _ are allowed .@]"
