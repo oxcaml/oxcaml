@@ -140,10 +140,22 @@ let wait_for_tasks_at_exit () =
   then false
   else sleep_forever ()
 
+(* C's [exit] drops what it cannot write, as to a full pipe that does not
+   block, where [flush_all], given to [at_exit], would raise
+   [Sys_blocked_io]: closing the channel drops its buffer. *)
+let flush_or_drop channel =
+  try Out_channel.flush channel with
+  | Sys_blocked_io -> close_out_noerr channel
+  | _ -> ()
+
 (* After [Lean_task.finalize], which was given to [Domain.Safe.at_exit]
    later, and so runs first: the end of a process whose tasks have finished
    is claimed like any other. *)
-let () = Domain.Safe.at_exit (fun () -> ignore (claim_exit () : bool))
+let () =
+  Domain.Safe.at_exit (fun () ->
+      ignore (claim_exit () : bool);
+      flush_or_drop Out_channel.stdout;
+      flush_or_drop Out_channel.stderr)
 
 (* [exit] flushes the channels, as C's [exit] flushes [stdio], and runs the
    functions given to [at_exit]. It raises only what they raise. The standard

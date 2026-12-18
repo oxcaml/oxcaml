@@ -2481,6 +2481,35 @@ let check_exit_races () =
         cases)
     settings
 
+(* A program that ends with standard output on a full pipe that does not
+   block drops what it cannot write, as C's [exit] does, and exits with its
+   status. The child, run with [blocked-stdout], makes such a pipe its
+   standard output, fills it and writes to it before [main] returns. *)
+let end_with_blocked_stdout () =
+  Lean_types.Program.start ();
+  let _read, write = Unix.pipe () in
+  Unix.set_nonblock write;
+  Unix.dup2 write Unix.stdout;
+  let block = Bytes.make 65536 'x' in
+  (try
+     while true do
+       ignore (Unix.write Unix.stdout block 0 65536 : int)
+     done
+   with Unix.Unix_error _ -> ());
+  Lean_types.Program.run (fun () -> print_string "not written")
+
+let check_blocked_stdout () =
+  match run_again_for_a_while ["blocked-stdout"] with
+  | Some status, text ->
+    check
+      (status = WEXITED 0 && String.equal text "")
+      "A program that ends with standard output blocked %s and prints %S, \
+       not status 0 and nothing"
+      (describe_status status) text
+  | None, text ->
+    fail "A program that ends with standard output blocked does not end (%S)"
+      text
+
 let check_all () =
   check_exclusive ();
   check_heartbeats ();
@@ -2517,7 +2546,8 @@ let check_all () =
   check_at_exit_after_process_exit ();
   check_resolved_promises ();
   check_waits_with_many_promises ();
-  check_exit_races ()
+  check_exit_races ();
+  check_blocked_stdout ()
 
 let () =
   match Array.to_list Sys.argv with
@@ -2528,6 +2558,7 @@ let () =
   | [_; "unwritable"; case] -> unwritable case
   | [_; "exit-at-exit"; place] -> exit_after_at_exit place
   | [_; "exit-race"; case; priority] -> exit_race case priority
+  | [_; "blocked-stdout"] -> end_with_blocked_stdout ()
   | [_; "overflow"; place] ->
     in_place place (fun () -> ignore (deep (Sys.opaque_identity max_int) : int))
   | _ :: "uncaught" :: what :: _ ->
