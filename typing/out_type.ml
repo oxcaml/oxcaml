@@ -2200,8 +2200,9 @@ end = struct
         | Tarrow ((l, marg, mret), ty1, ty2, _) ->
           let arg_acc = acc_of_occurrence ~arg:true marg in
           if is_optional l then begin
+            let ty_option_body, _ = tpoly_get_poly ty1 in
             match
-              get_desc (Ctype.expand_head !printing_env (tpoly_get_mono ty1))
+              get_desc (Ctype.expand_head !printing_env ty_option_body)
             with
             | Tconstr (path, [ty], _) when Path.same path Predef.path_option ->
               register arg_acc ty
