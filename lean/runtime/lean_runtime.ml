@@ -1880,7 +1880,8 @@ let lean_expr_quick_lt = Lean_expr.lean_expr_quick_lt
 
 let lean_expr_lt = Lean_expr.lean_expr_lt
 
-let lean_expr_dbg_to_string = Lean_expr.lean_expr_dbg_to_string
+let lean_expr_dbg_to_string e =
+  Lean_expr.dbg_to_string e ~panic:(fun msg -> lean_panic_fn () msg)
 
 (* Debugging *)
 

@@ -324,5 +324,7 @@ val lean_expr_quick_lt : expr -> expr -> int#
     also orders the integers and syntax in metadata. *)
 val lean_expr_lt : expr -> expr -> int#
 
-(** A string representation of a term, for debugging: [Expr.dbgToString]. *)
-val lean_expr_dbg_to_string : expr -> string
+(** A string representation of a term, for debugging: [Expr.dbgToString].
+    [panic] is called with the message of each panic that Lean reports while it
+    prints the term. *)
+val dbg_to_string : expr -> panic:(string -> unit) -> string

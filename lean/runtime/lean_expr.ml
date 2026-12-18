@@ -1449,9 +1449,10 @@ let rec has_macro_scopes name =
 (** Lean's [Name.modifyBase]. Applies [f] to the part of a name that precedes
     its macro scopes, then puts the macro scopes back. The macro scopes start at
     the last [_@] component. As in Lean, a name that has no [_@] component but
-    whose last string component is [_hyg] is treated as the anonymous name
-    (Lean also panics). A name ending with [_hyg] has no scopes to put back. *)
-let modify_base name f =
+    whose last string component is [_hyg] is treated as the anonymous name. Lean
+    also panics for such a name, so [panic] is called with the message of that
+    panic. A name ending with [_hyg] has no scopes to put back. *)
+let modify_base name f ~panic =
   let rec split name =
     match name with
     | Anonymous -> None
@@ -1466,18 +1467,33 @@ let modify_base name f =
         (fun (base, rebuild) -> base, fun base -> mk_num (rebuild base) number)
         (split prefix)
   in
+  (* Lean's [extractMacroScopes] searches the components that precede [_hyg] for
+     [_@], starting from the last. [extractMainModule] searches as far as the
+     first numeric component, and [extractImported] searches the rest. The
+     function that reaches the start of the name panics. *)
+  let rec panicking_function name ~in_scopes =
+    match name with
+    | Anonymous -> "extractMainModule"
+    | Str { prefix; _ } -> panicking_function prefix ~in_scopes:false
+    | Num { prefix; _ } ->
+      if in_scopes
+      then panicking_function prefix ~in_scopes
+      else "extractImported"
+  in
   if not (has_macro_scopes name)
   then f name
   else
     match split name, name with
-    | None, _ -> f Anonymous
+    | None, _ ->
+      panic ("Error: unreachable @ " ^ panicking_function name ~in_scopes:true);
+      f Anonymous
     | Some (base, _), (Anonymous | Str _) -> f base
     | Some (base, rebuild), Num _ -> rebuild (f base)
 
 (** Lean's [Name.appendIndexAfter]. *)
-let append_index name i =
+let append_index name i ~panic =
   let suffix = "_" ^ Int.to_string i in
-  modify_base name (fun name ->
+  modify_base name ~panic (fun name ->
       match name with
       | Str { prefix; string; _ } -> mk_str prefix (string ^ suffix)
       | Anonymous | Num _ -> mk_str name suffix)
@@ -1485,11 +1501,11 @@ let append_index name i =
 (** The body of a binder named [name], with the bound variable replaced by a
     free variable that does not occur in [body], together with the name of that
     free variable. *)
-let open_binder name body =
+let open_binder name body ~panic =
   let name = if is_numerical_name name then mk_str Anonymous "x" else name in
   let rec pick candidate i =
     if uses_name body candidate
-    then pick (append_index name i) (i + 1)
+    then pick (append_index name i ~panic) (i + 1)
     else candidate
   in
   let name = pick name 1 in
@@ -1569,14 +1585,14 @@ let add_data_value buffer value =
   | Of_string s -> add_escaped buffer s
   | Of_int _ | Of_syntax _ -> ()
 
-let rec add_expr buffer e =
+let rec add_expr buffer e ~panic =
   let add s = Buffer.add_string buffer s in
   let add_child e =
     if is_atomic e
-    then add_expr buffer e
+    then add_expr buffer e ~panic
     else (
       add "(";
-      add_expr buffer e;
+      add_expr buffer e ~panic;
       add ")")
   in
   match e with
@@ -1593,7 +1609,7 @@ let rec add_expr buffer e =
         add_data_value buffer value;
         add " ")
       mdata;
-    add_expr buffer expr;
+    add_expr buffer expr ~panic;
     add "]"
   | Proj { idx; expr; _ } ->
     add_child expr;
@@ -1617,7 +1633,7 @@ let rec add_expr buffer e =
       add "}")
   | App { fn; arg; _ } ->
     (match fn with
-    | App _ -> add_expr buffer fn
+    | App _ -> add_expr buffer fn ~panic
     | Bvar _ | Fvar _ | Mvar _ | Sort _ | Const _ | Lam _ | Forall _ | Let _
     | Lit _ | Mdata _ | Proj _ ->
       add_child fn);
@@ -1625,17 +1641,17 @@ let rec add_expr buffer e =
     add_child arg
   | Let { name; ty; value; body; nondep; _ } ->
     add (if tag nondep <> 0 then "have " else "let ");
-    let body, name = open_binder name body in
+    let body, name = open_binder name body ~panic in
     add_name buffer name;
     add " : ";
-    add_expr buffer ty;
+    add_expr buffer ty ~panic;
     add " := ";
-    add_expr buffer value;
+    add_expr buffer value ~panic;
     add "; ";
-    add_expr buffer body
+    add_expr buffer body ~panic
   | Lam _ ->
     add "fun";
-    add_binders buffer e
+    add_binders buffer e ~panic
   | Forall { ty; body; _ } ->
     if is_default_arrow e
     then (
@@ -1643,11 +1659,11 @@ let rec add_expr buffer e =
       add " -> ";
       let body = lower_loose_bvars body ~start:1 ~by:1 in
       if is_atomic body || is_default_arrow body
-      then add_expr buffer body
+      then add_expr buffer body ~panic
       else add_child body)
     else (
       add "forall";
-      add_binders buffer e)
+      add_binders buffer e ~panic)
   | Sort { level; _ } -> add_sort buffer level
   | Lit { literal = Nat_val n; _ } -> add (nat_to_decimal n)
   | Lit { literal = Str_val s; _ } ->
@@ -1661,16 +1677,16 @@ let rec add_expr buffer e =
 
 (* Prints the binders of nested functions, or of nested dependent function
    types, followed by the body. *)
-and add_binders buffer e =
+and add_binders buffer e ~panic =
   let add s = Buffer.add_string buffer s in
   let add_binder name ty body info =
-    let body, name = open_binder name body in
+    let body, name = open_binder name body ~panic in
     let opening, closing = binder_brackets info in
     add " ";
     add opening;
     add_name buffer name;
     add " : ";
-    add_expr buffer ty;
+    add_expr buffer ty ~panic;
     add closing;
     body
   in
@@ -1684,7 +1700,7 @@ and add_binders buffer e =
     | Bvar _ | Fvar _ | Mvar _ | Sort _ | Const _ | App _ | Lam _ | Forall _
     | Let _ | Lit _ | Mdata _ | Proj _ ->
       add (if is_lambda then " => " else ", ");
-      add_expr buffer e
+      add_expr buffer e ~panic
   in
   match e with
   | Lam _ -> go e ~is_lambda:true
@@ -1692,7 +1708,7 @@ and add_binders buffer e =
   | Lit _ | Mdata _ | Proj _ ->
     go e ~is_lambda:false
 
-let lean_expr_dbg_to_string e =
+let dbg_to_string e ~panic =
   let buffer = Buffer.create 80 in
-  add_expr buffer e;
+  add_expr buffer e ~panic;
   Buffer.contents buffer

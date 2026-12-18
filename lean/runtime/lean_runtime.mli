@@ -2383,7 +2383,9 @@ val lean_expr_quick_lt : Lean_expr.expr -> Lean_expr.expr -> int#
     also orders the integers and syntax in metadata. *)
 val lean_expr_lt : Lean_expr.expr -> Lean_expr.expr -> int#
 
-(** A string representation of a term, for debugging: [Expr.dbgToString]. *)
+(** A string representation of a term, for debugging: [Expr.dbgToString]. As in
+    Lean, this panics when it renames a binder whose name ends with [_hyg] but
+    has no [_@] component. *)
 val lean_expr_dbg_to_string : Lean_expr.expr -> string
 
 (** Prints a message on Lean's standard error, then returns the result of the
