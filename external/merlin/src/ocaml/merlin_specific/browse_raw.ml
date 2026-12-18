@@ -399,7 +399,7 @@ let of_pattern_desc (type k) (desc : k pattern_desc) =
   match desc with
   | Tpat_any | Tpat_var _ | Tpat_constant _
   | Tpat_variant (_, None, _)
-  | Tpat_unboxed_bool _ | Tpat_unboxed_unit | Tpat_fun_layout _
+  | Tpat_unboxed_bool _ | Tpat_unboxed_unit
   | Tpat_deref { pattern = None; _ } -> id_fold
   | Tpat_alias { pattern = p; _ }
   | Tpat_deref { pattern = Some p; _ }
@@ -587,7 +587,8 @@ let rec of_expression_desc loc = function
   | Texp_hole _ -> id_fold
   | Texp_quote exp -> of_expression exp
   | Texp_splice exp -> of_expression exp
-  | Texp_apply_layout (exp, _) -> of_expression exp
+  | Texp_apply_layout (exp, _) | Texp_fun_layout { body = exp; lpoly = _ } ->
+    of_expression exp
 
 (* We should consider taking into account param.fp_loc at some point, as it
    allows us to respond with the *parameter*'s type (as opposed to the

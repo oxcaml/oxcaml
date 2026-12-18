@@ -325,7 +325,6 @@ let pat
   | Tpat_or (p1, p2, _) ->
       sub.pat sub p1;
       sub.pat sub p2
-  | Tpat_fun_layout { name = s; _ } -> iter_loc sub s
 
 let extra sub = function
   | Texp_constraint (cty) -> sub.typ sub cty
@@ -394,6 +393,7 @@ let expr sub {exp_loc; exp_extra; exp_desc; exp_env; exp_attributes; _} =
   match exp_desc with
   | Texp_ident { lid; _ } -> iter_loc_lid sub lid
   | Texp_apply_layout (exp, _) -> sub.expr sub exp
+  | Texp_fun_layout { body; _ } -> sub.expr sub body
   | Texp_constant _ -> ()
   | Texp_let (rec_flag, list, exp) ->
       sub.value_bindings sub (rec_flag, list);

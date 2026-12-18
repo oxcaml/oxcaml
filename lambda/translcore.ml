@@ -573,6 +573,14 @@ let zero_alloc_of_application
     end
   | None, _ -> Zero_alloc_utils.Assume_info.none
 
+let transl_fun_layout lpoly lam =
+  let ktmpl_params =
+    List.map Layout_ident.of_sort_var (Lpoly.get_exn lpoly)
+  in
+  match lam with
+  | Lfunction ktmpl_body -> Lkindtemplate { ktmpl_params; ktmpl_body }
+  | _ -> fatal_error "Translcore: let poly_ definitions must be functions"
+
 let rec transl_exp ~scopes layout e =
   transl_exp1 ~scopes ~in_new_scope:false layout e
 
@@ -612,6 +620,8 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
         kinst_mode = maybe_alloc_stack;
         kinst_loc = (of_location ~scopes e.exp_loc);
       }
+  | Texp_fun_layout _ ->
+      Misc.fatal_error "Translcore: unexpected Texp_fun_layout"
   | Texp_constant cst -> Lconst (Const_base cst)
   | Texp_let(Nonrecursive, [ { vb_expr; _ } as vb ],
              ({ exp_desc = Texp_function _; exp_attributes; exp_loc; _ }
@@ -2642,22 +2652,27 @@ and transl_scoped_exp ~scopes layout expr =
 
 (* Decides whether a pattern binding should introduce a new scope. *)
 and transl_bound_exp ~scopes ~in_structure pat layout expr loc attrs =
-  let should_introduce_scope =
-    match expr.exp_desc with
-    | Texp_function _ -> true
-    | _ when in_structure -> true
-    | _ -> false in
-  let lam =
-    match pat_bound_idents pat with
-    | (id :: _) when should_introduce_scope ->
-      let assume_zero_alloc = Zero_alloc_utils.Assume_info.none in
-      (* If this is a let-binding of a function, the scope will be updated
-         with zero_alloc info in [transl_function]. *)
-      let scopes = enter_value_definition ~scopes ~assume_zero_alloc id in
-      transl_scoped_exp ~scopes layout expr
-    | _ -> transl_exp ~scopes layout expr
-  in
-  Translattribute.add_function_attributes lam loc attrs
+  match expr.exp_desc with
+  | Texp_fun_layout { lpoly; body } ->
+    transl_fun_layout lpoly
+      (transl_bound_exp ~scopes ~in_structure pat layout body loc attrs)
+  | _ ->
+    let should_introduce_scope =
+      match expr.exp_desc with
+      | Texp_function _ -> true
+      | _ when in_structure -> true
+      | _ -> false in
+    let lam =
+      match pat_bound_idents pat with
+      | (id :: _) when should_introduce_scope ->
+        let assume_zero_alloc = Zero_alloc_utils.Assume_info.none in
+        (* If this is a let-binding of a function, the scope will be updated
+           with zero_alloc info in [transl_function]. *)
+        let scopes = enter_value_definition ~scopes ~assume_zero_alloc id in
+        transl_scoped_exp ~scopes layout expr
+      | _ -> transl_exp ~scopes layout expr
+    in
+    Translattribute.add_function_attributes lam loc attrs
 
 (*
   Notice: transl_let consumes (ie compiles) its pat_expr_list argument,
@@ -2695,9 +2710,6 @@ and transl_let ~scopes ~return_layout ?(add_regions=false) ?(in_structure=false)
         List.map
           (fun {vb_pat=pat} -> match pat.pat_desc with
             | Tpat_var { id; uid; _ } -> id, uid
-            | Tpat_fun_layout { id; uid; lpoly }
-                when List.is_empty (Lpoly.get_exn lpoly) ->
-              id, uid
             | _ -> Misc.fatal_error "Translcore.transl_let")
         pat_expr_list in
       let transl_case
