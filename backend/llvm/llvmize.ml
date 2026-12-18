@@ -1100,7 +1100,7 @@ let load t (i : Cfg.basic Cfg.instruction) (memory_chunk : Cmm.memory_chunk)
     store_into_reg t i.res.(0) extended
   in
   match memory_chunk with
-  | Word_int -> basic T.i64
+  | Word_int | Sixtyfour -> basic T.i64
   | Word_static_block | Word_code_pointer | Word_out_of_heap_data_pointer ->
     basic T.ptr
   | Word_val -> basic T.val_ptr
@@ -1131,7 +1131,7 @@ let store t (i : Cfg.basic Cfg.instruction) (memory_chunk : Cmm.memory_chunk)
     emit_ins_no_res t (I.store ~ptr ~to_store)
   in
   match memory_chunk with
-  | Word_int -> basic T.i64
+  | Word_int | Sixtyfour -> basic T.i64
   | Word_static_block | Word_code_pointer | Word_out_of_heap_data_pointer ->
     basic T.ptr
   | Word_val -> basic T.val_ptr

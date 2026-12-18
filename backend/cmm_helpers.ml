@@ -704,7 +704,7 @@ and loaded_bit_length (memory_chunk : Cmm.memory_chunk) =
   | Byte_unsigned | Byte_signed -> 8
   | Sixteen_unsigned | Sixteen_signed -> 16
   | Thirtytwo_unsigned | Thirtytwo_signed -> 32
-  | Word_int | Word_static_block | Word_code_pointer
+  | Word_int | Sixtyfour | Word_static_block | Word_code_pointer
   | Word_out_of_heap_data_pointer | Word_mask | Word_val | Single _ | Double
   | Onetwentyeight_unaligned | Onetwentyeight_aligned | Twofiftysix_unaligned
   | Twofiftysix_aligned | Fivetwelve_unaligned | Fivetwelve_aligned ->
@@ -1135,7 +1135,7 @@ let store ~dbg memory_chunk init ~addr ~new_value =
     | Byte_unsigned | Byte_signed -> low_bits ~bits:8 ~dbg new_value
     | Sixteen_unsigned | Sixteen_signed -> low_bits ~bits:16 ~dbg new_value
     | Thirtytwo_unsigned | Thirtytwo_signed -> low_bits ~bits:32 ~dbg new_value
-    | Word_int | Word_static_block | Word_code_pointer
+    | Word_int | Sixtyfour | Word_static_block | Word_code_pointer
     | Word_out_of_heap_data_pointer | Word_mask | Word_val | Single _ | Double
     | Onetwentyeight_unaligned | Onetwentyeight_aligned | Twofiftysix_unaligned
     | Twofiftysix_aligned | Fivetwelve_unaligned | Fivetwelve_aligned ->
@@ -1932,7 +1932,7 @@ let memory_chunk_width_in_bytes : memory_chunk -> int = function
   | Sixteen_unsigned | Sixteen_signed -> 2
   | Thirtytwo_unsigned | Thirtytwo_signed -> 4
   | Single { reg = Float64 | Float32 } -> 4
-  | Word_int | Word_static_block | Word_code_pointer
+  | Word_int | Sixtyfour | Word_static_block | Word_code_pointer
   | Word_out_of_heap_data_pointer ->
     size_int
   | Word_mask -> size_int
@@ -2713,7 +2713,7 @@ let call_cached_method obj tag cache pos args args_type result (apos, mode)
 
 (* CR layouts 5.1: When we pack int8/16/32s/float32s more efficiently, this code
    will need to change. *)
-let memory_chunk_size_in_words_for_mixed_block = function
+let memory_chunk_size_in_words_for_mixed_block : memory_chunk -> int = function
   | Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
   | Thirtytwo_unsigned | Thirtytwo_signed ->
     (* small integers are currently stored using a whole word *)
@@ -2726,7 +2726,7 @@ let memory_chunk_size_in_words_for_mixed_block = function
         "Unable to compile mixed blocks on a platform where a float is not the \
          same width as a value.";
     1
-  | Word_int | Word_static_block | Word_code_pointer
+  | Word_int | Sixtyfour | Word_static_block | Word_code_pointer
   | Word_out_of_heap_data_pointer | Word_mask | Word_val ->
     1
   | Onetwentyeight_unaligned | Onetwentyeight_aligned -> 2
@@ -2742,7 +2742,7 @@ let alloc_generic_set_fn block ofs newval memory_chunk dbg =
   | Word_val ->
     (* Values must go through "caml_initialize" *)
     addr_array_initialize block ofs newval dbg
-  | Word_int | Word_static_block | Word_code_pointer
+  | Word_int | Sixtyfour | Word_static_block | Word_code_pointer
   | Word_out_of_heap_data_pointer | Word_mask ->
     generic_case ()
   (* Generic cases that may differ under big endian archs *)
@@ -2894,19 +2894,19 @@ let make_mixed_alloc ~strict_init ~mode dbg ~tag ~value_prefix_size args
         if ofs < value_prefix_size
         then
           (* regular scanned part of a block *)
-          match memory_chunk with
+          match (memory_chunk : memory_chunk) with
           | Word_int | Word_static_block | Word_val -> ok ()
-          | Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-          | Thirtytwo_unsigned | Thirtytwo_signed | Single _ | Double
-          | Onetwentyeight_unaligned | Onetwentyeight_aligned
+          | Sixtyfour | Byte_unsigned | Byte_signed | Sixteen_unsigned
+          | Sixteen_signed | Thirtytwo_unsigned | Thirtytwo_signed | Single _
+          | Double | Onetwentyeight_unaligned | Onetwentyeight_aligned
           | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
           | Fivetwelve_aligned | Word_mask | Word_code_pointer
           | Word_out_of_heap_data_pointer ->
             error "the value prefix of a mixed block"
         else
           (* flat suffix part of the block *)
-          match memory_chunk with
-          | Word_int | Word_static_block | Word_code_pointer
+          match (memory_chunk : memory_chunk) with
+          | Word_int | Sixtyfour | Word_static_block | Word_code_pointer
           | Word_out_of_heap_data_pointer | Word_mask | Thirtytwo_unsigned
           | Thirtytwo_signed | Double | Onetwentyeight_unaligned
           | Onetwentyeight_aligned | Twofiftysix_unaligned | Twofiftysix_aligned
@@ -3001,9 +3001,9 @@ let bigarray_word_kind : Lambda.bigarray_kind -> memory_chunk = function
   | Pbigarray_sint16 -> Sixteen_signed
   | Pbigarray_uint16 -> Sixteen_unsigned
   | Pbigarray_int32 -> Thirtytwo_signed
-  | Pbigarray_int64 -> Word_int
-  | Pbigarray_caml_int -> Word_int
-  | Pbigarray_native_int -> Word_int
+  | Pbigarray_int64 -> Sixtyfour
+  | Pbigarray_caml_int -> Sixtyfour
+  | Pbigarray_native_int -> Sixtyfour
   | Pbigarray_complex32 -> Single { reg = Float64 }
   | Pbigarray_complex64 -> Double
 
@@ -3287,7 +3287,7 @@ let unaligned_set_32 ~ptr_out_of_heap ptr idx newval dbg =
 let unaligned_load_64 ~ptr_out_of_heap ptr idx dbg =
   if Arch.allow_unaligned_access
   then
-    Cop (mk_load_mut Word_int, [add_int_ptr ~ptr_out_of_heap ptr idx dbg], dbg)
+    Cop (mk_load_mut Sixtyfour, [add_int_ptr ~ptr_out_of_heap ptr idx dbg], dbg)
   else
     (* The arguments are used once per byte, so they are bound. *)
     bind "idx" idx (fun idx ->
@@ -3390,7 +3390,7 @@ let unaligned_set_64 ~ptr_out_of_heap ptr idx newval dbg =
   if Arch.allow_unaligned_access
   then
     Cop
-      ( Cstore (Word_int, Assignment),
+      ( Cstore (Sixtyfour, Assignment),
         [add_int_ptr ~ptr_out_of_heap ptr idx dbg; newval],
         dbg )
   else

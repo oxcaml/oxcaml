@@ -1491,7 +1491,7 @@ end = struct
       | Byte_unsigned | Byte_signed -> I8
       | Sixteen_unsigned | Sixteen_signed -> I16
       | Thirtytwo_unsigned | Thirtytwo_signed | Single _ -> I32
-      | Word_int | Word_static_block | Word_code_pointer
+      | Word_int | Sixtyfour | Word_static_block | Word_code_pointer
       | Word_out_of_heap_data_pointer | Word_mask | Word_val | Double ->
         I64
       | Onetwentyeight_unaligned | Onetwentyeight_aligned -> I128
@@ -1729,8 +1729,9 @@ end = struct
         match memory_chunk with
         | Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
         | Thirtytwo_unsigned | Thirtytwo_signed | Single _ | Word_int
-        | Word_static_block | Word_code_pointer | Word_out_of_heap_data_pointer
-        | Word_mask | Word_val | Double | Onetwentyeight_aligned ->
+        | Sixtyfour | Word_static_block | Word_code_pointer
+        | Word_out_of_heap_data_pointer | Word_mask | Word_val | Double
+        | Onetwentyeight_aligned ->
           emit_shadow_check ?dependencies ~address ~report memory_chunk
         | Onetwentyeight_unaligned ->
           emit_shadow_check ?dependencies ~address ~report Byte_unsigned;
@@ -2378,7 +2379,7 @@ let emit_instr ~first ~last ~fallthrough i =
       instruction address dest
     in
     match memory_chunk with
-    | Word_int | Word_static_block | Word_code_pointer
+    | Word_int | Sixtyfour | Word_static_block | Word_code_pointer
     | Word_out_of_heap_data_pointer | Word_val ->
       load ~dest:(res i 0) QWORD I.mov
     | Word_mask ->
@@ -2422,7 +2423,7 @@ let emit_instr ~first ~last ~fallthrough i =
       instruction src address
     in
     match chunk with
-    | Word_int | Word_static_block | Word_code_pointer
+    | Word_int | Sixtyfour | Word_static_block | Word_code_pointer
     | Word_out_of_heap_data_pointer | Word_val ->
       store QWORD arg I.mov
     | Word_mask ->

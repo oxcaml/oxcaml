@@ -356,6 +356,12 @@ type memory_chunk =
   | Word_code_pointer (* code pointer outside heap *)
   | Word_out_of_heap_data_pointer (* data pointer outside heap *)
   | Word_int (* integer *)
+  | Sixtyfour
+    (* 64-bit integer in raw data that may be unaligned (e.g. [Bytes.set_int64],
+       [Bigarray] int64, native pointers). Accesses must not be ordered
+       (release/acquire), which requires natural alignment on Arm, and stores
+       get no memory-model barrier, like the narrower integer and float
+       chunks. *)
   | Word_mask (* integer-sized AVX512 mask *)
   | Word_val (* pointer inside heap or encoded int *)
   | Single of { reg : float_width }
