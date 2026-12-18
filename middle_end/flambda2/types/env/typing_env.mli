@@ -31,28 +31,6 @@ module Pre_serializable : sig
   val serialize : t -> reachable_names:Name_occurrences.t -> Serializable_env.t
 end
 
-module Join_env : sig
-  type t
-
-  val print : Format.formatter -> t -> unit
-
-  val create : typing_env -> left_env:typing_env -> right_env:typing_env -> t
-
-  val target_join_env : t -> typing_env
-
-  val left_join_env : t -> typing_env
-
-  val right_join_env : t -> typing_env
-
-  type now_joining_result = private
-    | Continue of t
-    | Stop
-
-  val now_joining : t -> Simple.t -> Simple.t -> now_joining_result
-
-  val already_joining : t -> Simple.t -> Simple.t -> bool
-end
-
 val print : Format.formatter -> t -> unit
 
 val create :

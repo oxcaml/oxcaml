@@ -21,7 +21,7 @@ module ME = Meet_env
 module TEE = Typing_env_extension
 module TEL = Typing_env_level
 module TG = Type_grammar
-module Join_env = TE.Join_env
+module Join_env = Join_env_old
 
 let join_types ~env_at_fork envs_with_levels =
   (* Add all the variables defined by the branches as existentials to the
