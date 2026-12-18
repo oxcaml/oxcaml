@@ -215,34 +215,6 @@ let rec erase_addressable (ly : Layout.t) : Layout.t =
 let equal_layouts_erasing_addressable ly1 ly2 =
   Layout.equal (erase_addressable ly1) (erase_addressable ly2)
 
-(* CR mshinwell: it seems like this should move to the frontend *)
-(* The scannable axes in the resulting [mixed_block_element] are always [max] *)
-let rec layout_to_types_layout (ly : Layout.t) : Types.mixed_block_element =
-  match ly with
-  | Base base -> (
-    match base with
-    (* CR layouts-scannable: since [Layout.t] does not (currently) store
-       scannable axis information, we are forced to default to max. If
-       [Layout.t] changes to store scannable axis info, change this too. *)
-    | Scannable -> Scannable Jkind_types.Scannable_axes.max
-    | Float64 -> Float64
-    | Float32 -> Float32
-    | Bits8 -> Bits8
-    | Bits16 -> Bits16
-    | Bits32 -> Bits32
-    | Bits64 -> Bits64
-    | Vec128 -> Vec128
-    | Vec256 -> Vec256
-    | Vec512 -> Vec512
-    | Mask -> Mask
-    | Word -> Word
-    | Untagged_immediate -> Untagged_immediate
-    | Void -> Void)
-  | Univar _ -> Misc.fatal_error "layout_to_types_layout: Univar"
-  | Genvar _ -> Misc.fatal_error "layout_to_types_layout: Genvar"
-  | Product lys -> Product (Array.of_list (List.map layout_to_types_layout lys))
-  | Addressable ly -> Addressable (layout_to_types_layout ly)
-
 let to_runtime_layout (e : Mixed_block_shape.Singleton_mixed_block_element.t) :
     RS.Runtime_layout.t =
   match e with
@@ -274,7 +246,9 @@ let rec lay_out_into_mixed_block_exn
     List.map (fun (bf_name, bf_type) -> to_layout bf_type) source_level_fields
   in
   let source_level_fields_array = Array.of_list source_level_fields in
-  let mixed_block_shapes = List.map layout_to_types_layout layouts in
+  let mixed_block_shapes =
+    List.map Types.mixed_block_element_of_const_sort layouts
+  in
   let reordering =
     Mixed_block_shape.of_layouts
       (Lambda.transl_mixed_product_shape (Array.of_list mixed_block_shapes))
