@@ -1,19 +1,31 @@
 open Ocamltest_stdlib
 
+(* Where a compared output is kept for dune to [diff?] with its reference: in
+   the directory of the reference, under a name made of the output's path
+   from that directory. *)
 let promoted_output (files : Filecompare.files) =
-  let ref_dir =
-    Filename.concat (Filename.dirname files.reference_filename) "" in
-  let name =
-    match String.remove_prefix ~prefix:ref_dir files.output_filename with
-    | Some s -> s
-    | None -> files.output_filename
+  let ref_dir = Filename.dirname files.reference_filename in
+  let output = files.output_filename in
+  let split = String.split_on_char Filename.dir_sep.[0] in
+  let rec from_dir dir file =
+    match dir, file with
+    | d :: dir, f :: file when String.equal d f -> from_dir dir file
+    | up, file -> List.map (fun _ -> Filename.parent_dir_name) up @ file
   in
   let name =
-    (* work around dune limitation *)
-    String.concat "__"
-      (String.split_on_char Filename.dir_sep.[0] name)
+    match String.remove_prefix ~prefix:(Filename.concat ref_dir "") output with
+    | Some name -> split name
+    | None when Filename.is_relative ref_dir || Filename.is_relative output ->
+       split output
+    | None ->
+       (* Not below the directory of the reference. The absolute path will
+          not do: the rule and the run of the test are in different
+          sandboxes, at the same depth, and they must agree on the name. So
+          the relative path from that directory. *)
+       from_dir (split ref_dir) (split output)
   in
-  Filename.concat ref_dir name
+  (* work around dune limitation *)
+  Filename.concat ref_dir (String.concat "__" name)
 
 let run_task_item ~log : Actions.task_item -> Result.t = function
   | Predicate_pass _ ->
