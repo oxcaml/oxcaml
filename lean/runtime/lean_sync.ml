@@ -122,27 +122,13 @@ type state =
             queue is empty or its oldest request is a [Write]. *)
   }
 
-(** The field of a lock or of a condition variable, in a block of its own.
+(** The field of a lock or of a condition variable, in a block of its own. The
+    field is read and updated atomically. The block is only reachable from the
+    lock or the condition variable, which neither [Lean_copy] nor
+    [Lean_share_common] enters (see [external_object]). *)
+type 'a cell = { mutable contents : 'a [@atomic] }
 
-    [Lean_share] visits everything that is reachable from a value before another
-    domain receives the value, for example the closure of each task that is
-    started. It stops at an object of the runtime that is already marked as
-    shared, because such an object synchronises its own accesses and shares the
-    values given to it. This block has the mark of a shared reference as its
-    first field, so the visit stops here too. Otherwise each task started with a
-    closure that refers to a lock would visit all the requests that wait for the
-    lock. Nothing in the field needs the visit: the promises are shared from
-    their creation, and the rest is not modified.
-
-    The block is only reachable from the lock or the condition variable, which
-    neither [Lean_copy] nor [Lean_share_common] enters (see [external_object]).
-    No other code therefore takes it for a reference. *)
-type 'a cell =
-  { mark : Lean_mark.t; [@warning "-unused-field"]
-    mutable contents : 'a [@atomic]
-  }
-
-let cell contents = { mark = Lean_mark.ref_shared; contents }
+let cell contents = { contents }
 
 type t = { state : state cell }
 
