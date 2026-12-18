@@ -1407,12 +1407,23 @@ let realpath path =
 
 let lean_io_realpath path = without_nul [path] @@ fun () -> realpath path
 
+(* As in Lean, the path is read from the system at each call on Linux, where it
+   follows the executable when it is renamed. Elsewhere it is the path that the
+   program was started with, without its symbolic links. *)
 let lean_io_app_path () =
-  match realpath Sys.executable_name with
-  | Ok _ as path -> path
-  | Error _ ->
-    Error
-      (User_error "failed to resolve symbolic links when locating application")
+  if linux
+  then
+    match Unix.readlink "/proc/self/exe" with
+    | path -> Ok (make_valid_utf_8 path)
+    | exception Unix.Unix_error _ ->
+      Error (User_error "failed to locate application")
+  else
+    match realpath Sys.executable_name with
+    | Ok _ as path -> path
+    | Error _ ->
+      Error
+        (User_error
+           "failed to resolve symbolic links when locating application")
 
 (* Lean's [IO.FS.SystemTime] and [IO.FS.Metadata]. A time is [Int] seconds and
    [UInt32] nanoseconds. The file type is [dir], [file], [symlink] or
