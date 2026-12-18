@@ -1871,6 +1871,21 @@ check_outputs_outside_library() {
   fails_with "checks_lean_library/prog would be in the Lean library" \
     $ocamlopt $lflags $libs libout/Hard.cmx -o checks_lean_library/prog \
     || return 1
+  # Nor through a link followed by .., which is resolved physically.
+  mkdir -p checks_lean_library/sub || return 1
+  ln -s ../checks_lean_library/sub libout/via || return 1
+  fails_with "would be in the Lean library" \
+    $ocamlopt $lflags $libs libout/Hard.cmx -o libout/via/../prog \
+    || return 1
+  rmdir checks_lean_library/sub || return 1
+  # The .cmt and .cmti files are outputs only with -bin-annot: without it,
+  # they are left alone.
+  echo kept > libout/Hard.cmt
+  compile_in . $lflags -c libout/Hard.lean || return 1
+  if [ "$(cat libout/Hard.cmt)" != kept ]; then
+    echo "  $check: libout/Hard.cmt, not an output, was changed"
+    return 1
+  fi
   if ! cmp -s libout.deps checks_lean_library/Init__Data__Repr.deps; then
     echo "  $check: the command changed a file of checks_lean_library"
     return 1
@@ -2080,6 +2095,20 @@ check_lookalike_units() {
     > lookalike/Opq.lean
   compile_in lookalike $lflags -opaque -c Opq.lean || return 1
   rm lookalike/Opq.user || return 1
+  # A Lean file is not compiled against a project's Lean_from_lcnf, which
+  # would make its unit pass for one of OxCaml.
+  fails_with "Lean_from_lcnf is a module of the Lean runtime" \
+    sh -c "cd lookalike && ${ocamlopt%% *} -I project -I +unix \
+      -I +lean_runtime $lflags -c Opq.lean" || return 1
+  compile_in lookalike $lflags -opaque -c Opq.lean || return 1
+  rm lookalike/Opq.user || return 1
+  # A runtime archive without the runtime's interfaces is refused.
+  mkdir -p lookalike/bundle || return 1
+  cp "$("${ocamlopt%% *}" -where)/lean_runtime/lean_runtime.cmxa" \
+    lookalike/bundle || return 1
+  fails_with "has no readable lean_from_lcnf.cmi" \
+    sh -c "cd lookalike && ${ocamlopt%% *} -I bundle -I +unix \
+      -I +lean_runtime $lflags $libs Opq.cmx -o reloc.exe" || return 1
   fails_with "Opq.user, the record of how it was compiled, is missing" \
     sh -c "cd lookalike && $ocamlopt $lflags -I project $libs Opq.cmx \
       -o opq.exe"

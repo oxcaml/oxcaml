@@ -283,7 +283,9 @@ the directory of its `.cmx`
 before any other. A `.cmx` is a unit made from Lean if it imports the
 interface of the runtime's module `Lean_from_lcnf` with the digest of the
 `lean_from_lcnf.cmi` beside the `lean_runtime` archive that the link uses
-(not one of the same name of a project), and is not a pack;
+(which must be there), and is not a pack (`Lean_from_lcnf` is a module
+name of the runtime, and a Lean compilation refuses a project's module of
+that name);
 `P.user` beside it holds the digests of `P.cmx` and `P.o`, and the link
 fails if `P.user` is missing or if they are not those of the files
 given. It also fails, naming both files, if a `.cmx` given was
