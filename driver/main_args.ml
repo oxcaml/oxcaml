@@ -467,6 +467,11 @@ let mk_pure_app_funct f =
   "-pure-app-funct", Arg.Unit f,
   " Require the bodies of applicative functors to be pure"
 
+let mk_pure_app_funct_log f =
+  "-pure-app-funct-log", Arg.String f,
+  "<file>  Append impure applicative functor bodies to <file> instead of\n\
+  \    reporting them as warnings (for -pure-app-funct)"
+
 let mk_pure_app_funct_args f =
   "-pure-app-funct-args", Arg.Unit f,
   " Do not treat functor applications as applicative when their argument\n\
@@ -1318,6 +1323,7 @@ module type Common_options = sig
   val _no_app_funct : unit -> unit
   val _pure_app_funct : unit -> unit
   val _pure_app_funct_args : unit -> unit
+  val _pure_app_funct_log : string -> unit
   val _directory : string -> unit
   val _disable_all_extensions : unit -> unit
   val _only_erasable_extensions : unit -> unit
@@ -1701,6 +1707,7 @@ struct
     mk_no_app_funct F._no_app_funct;
     mk_pure_app_funct F._pure_app_funct;
     mk_pure_app_funct_args F._pure_app_funct_args;
+    mk_pure_app_funct_log F._pure_app_funct_log;
     mk_directory F._directory;
     mk_no_check_prims F._no_check_prims;
     mk_noassert F._noassert;
@@ -1837,6 +1844,7 @@ struct
     mk_no_app_funct F._no_app_funct;
     mk_pure_app_funct F._pure_app_funct;
     mk_pure_app_funct_args F._pure_app_funct_args;
+    mk_pure_app_funct_log F._pure_app_funct_log;
     mk_directory F._directory;
     mk_disable_all_extensions F._disable_all_extensions;
     mk_no_ikinds F._no_ikinds;
@@ -2017,6 +2025,7 @@ struct
     mk_no_app_funct F._no_app_funct;
     mk_pure_app_funct F._pure_app_funct;
     mk_pure_app_funct_args F._pure_app_funct_args;
+    mk_pure_app_funct_log F._pure_app_funct_log;
     mk_directory F._directory;
     mk_no_float_const_prop F._no_float_const_prop;
     mk_noassert F._noassert;
@@ -2209,6 +2218,7 @@ module Make_opttop_options (F : Opttop_options) = struct
     mk_no_app_funct F._no_app_funct;
     mk_pure_app_funct F._pure_app_funct;
     mk_pure_app_funct_args F._pure_app_funct_args;
+    mk_pure_app_funct_log F._pure_app_funct_log;
     mk_directory F._directory;
     mk_disable_all_extensions F._disable_all_extensions;
     mk_no_ikinds F._no_ikinds;
@@ -2346,6 +2356,7 @@ struct
     mk_no_app_funct F._no_app_funct;
     mk_pure_app_funct F._pure_app_funct;
     mk_pure_app_funct_args F._pure_app_funct_args;
+    mk_pure_app_funct_log F._pure_app_funct_log;
     mk_disable_all_extensions F._disable_all_extensions;
     mk_only_erasable_extensions F._only_erasable_extensions;
     mk_extension F._extension;
@@ -2463,6 +2474,7 @@ module Default = struct
     let _no_app_funct = clear applicative_functors
     let _pure_app_funct = set pure_applicative_functors
     let _pure_app_funct_args = set pure_applicative_functor_args
+    let _pure_app_funct_log f = pure_applicative_functors_log := Some f
     let _directory d = Clflags.directory := Some d
     let _no_principal = clear principal
     let _no_rectypes = clear recursive_types

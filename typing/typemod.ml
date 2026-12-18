@@ -307,7 +307,31 @@ let pure_functor_body ~funct_body =
   && !Clflags.pure_applicative_functors
   && !Clflags.applicative_functors
 
-let impure_functor_body loc reason =
+let log_impure_functor_body file ~detail loc reason =
+  let kind =
+    match reason with
+    | Impure_binding -> "binding"
+    | Generative_extension_constructor -> "extension"
+    | Generative_functor_application -> "generative-app"
+    | Impure_unpack -> "unpack"
+    | Impure_class -> "class"
+  in
+  let pos : Lexing.position = loc.Location.loc_start in
+  let line =
+    Printf.sprintf "%s\t%s\t%s\t%d\t%d\t%b\t%s\t%s\n"
+      (Sys.getcwd ()) !Location.input_name pos.pos_fname pos.pos_lnum
+      (pos.pos_cnum - pos.pos_bol) loc.Location.loc_ghost kind detail
+  in
+  let oc =
+    open_out_gen [Open_wronly; Open_append; Open_creat; Open_text] 0o666 file
+  in
+  Fun.protect ~finally:(fun () -> close_out oc) (fun () ->
+    output_string oc line)
+
+let impure_functor_body ?(detail = "") loc reason =
+  match !Clflags.pure_applicative_functors_log with
+  | Some file -> log_impure_functor_body file ~detail loc reason
+  | None ->
   let what =
     match reason with
     | Impure_binding ->
@@ -4215,7 +4239,7 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
                   (* No values are bound, so any effects cannot change the
                      resulting module. *)
                   Ok ()
-              | Some impure_vb -> Error impure_vb
+              | Some impure_vb -> Error (impure_vb, let_bound_idents defs)
             in
                 let type_stateless () =
                   let defs, lnewenv = type_binding (stateless_env loc env) in
@@ -4251,8 +4275,11 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
                 type_pure_or_stateless
                   ~normal:(fun () -> type_binding env)
                   ~check ~stateless:type_stateless
-                  ~on_impure:(fun impure_vb ->
-                    impure_functor_body impure_vb.vb_expr.exp_loc
+                  ~on_impure:(fun (impure_vb, ids) ->
+                    let detail =
+                      String.concat "," (List.map Ident.name ids)
+                    in
+                    impure_functor_body ~detail impure_vb.vb_expr.exp_loc
                       Impure_binding)
           end
         in

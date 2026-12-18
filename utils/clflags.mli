@@ -176,6 +176,7 @@ val strict_formats : bool ref
 val applicative_functors : bool ref
 val pure_applicative_functors : bool ref
 val pure_applicative_functor_args : bool ref
+val pure_applicative_functors_log : string option ref
 val typing_recovery : bool ref
 val make_runtime : bool ref
 val c_compiler : string option ref
