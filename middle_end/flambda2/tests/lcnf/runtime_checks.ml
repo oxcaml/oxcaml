@@ -2259,6 +2259,69 @@ let check_unchecked_out_of_bounds () =
         (describe_status status) text wanted)
     unchecked_out_of_bounds
 
+(* The addresses of [Std.Net]. No test program can import [Std.Net.Addr], whose
+   unit also names a function that the runtime does not have. *)
+let check_net_addresses () =
+  let show = function
+    | None -> "none"
+    | Some address ->
+      String.concat " "
+        (List.map (Printf.sprintf "%x") (R.lean_array_to_list address))
+  in
+  let parses what parse text expected =
+    let result = show (parse text) in
+    check
+      (String.equal result expected)
+      "%s.ofString %S is %s, not %s" what text result expected
+  in
+  let prints what print segments expected =
+    let result = print (R.lean_array_mk segments) in
+    check
+      (String.equal result expected)
+      "%s.toString of %s is %S, not %S" what
+      (show (Some (R.lean_array_mk segments)))
+      result expected
+  in
+  List.iter
+    (fun (text, expected) ->
+      parses "IPv4Addr" R.lean_uv_pton_v4 text expected)
+    [ "192.168.0.1", "c0 a8 0 1";
+      "0.0.0.0", "0 0 0 0";
+      "255.255.255.255", "ff ff ff ff";
+      "", "none";
+      "1.2.3", "none";
+      "1.2.3.4.5", "none";
+      "1.2.3.256", "none";
+      "1.2.3.4 ", "none";
+      "1.2.3.4\0005", "none";
+      "::1", "none" ];
+  List.iter
+    (fun (text, expected) ->
+      parses "IPv6Addr" R.lean_uv_pton_v6 text expected)
+    [ "::", "0 0 0 0 0 0 0 0";
+      "::1", "0 0 0 0 0 0 0 1";
+      "2001:db8::ff00:42:8329", "2001 db8 0 0 0 ff00 42 8329";
+      "1:2:3:4:5:6:7:8", "1 2 3 4 5 6 7 8";
+      "::ffff:1.2.3.4", "0 0 0 0 0 ffff 102 304";
+      "", "none";
+      "1.2.3.4", "none";
+      "1:2:3:4:5:6:7", "none";
+      "1:2:3:4:5:6:7:8:9", "none";
+      "12345::", "none";
+      "::1\000", "none";
+      "fe80::1%eth0", "none" ];
+  prints "IPv4Addr" R.lean_uv_ntop_v4 [192; 168; 0; 1] "192.168.0.1";
+  prints "IPv4Addr" R.lean_uv_ntop_v4 [0; 0; 0; 0] "0.0.0.0";
+  List.iter
+    (fun (segments, expected) ->
+      prints "IPv6Addr" R.lean_uv_ntop_v6 segments expected)
+    [ [0; 0; 0; 0; 0; 0; 0; 0], "::";
+      [0; 0; 0; 0; 0; 0; 0; 1], "::1";
+      [0x2001; 0xdb8; 0; 0; 0; 0xff00; 0x42; 0x8329], "2001:db8::ff00:42:8329";
+      [1; 2; 3; 4; 5; 6; 7; 8], "1:2:3:4:5:6:7:8";
+      [0xfe80; 0; 0; 0; 0; 0; 0; 0xffff], "fe80::ffff";
+      [0; 0; 0; 0; 0; 0xffff; 0x102; 0x304], "::ffff:1.2.3.4" ]
+
 (* The error of [get] in [Lean_types] for an index out of bounds gives the index
    and the length. *)
 let check_get_errors () =
@@ -2827,6 +2890,7 @@ let check_all () =
   check_failing_spawn_hook ();
   check_large_conversion_errors ();
   check_unchecked_out_of_bounds ();
+  check_net_addresses ();
   check_get_errors ();
   check_escaping_main ();
   check_at_exit_after_panic ();

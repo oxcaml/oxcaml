@@ -2515,6 +2515,22 @@ type byte_slice
 (** Whether two byte slices contain the same bytes: [ByteSlice.beq]. *)
 val lean_byteslice_beq : byte_slice -> byte_slice -> int#
 
+(** The IPv4 address that a string denotes in dotted decimal notation, as an
+    array of four [UInt8]s, or [None] if it denotes none:
+    [Std.Net.IPv4Addr.ofString]. *)
+val lean_uv_pton_v4 : string -> int lean_array option
+
+(** An IPv4 address in dotted decimal notation: [Std.Net.IPv4Addr.toString]. *)
+val lean_uv_ntop_v4 : int lean_array -> string
+
+(** The IPv6 address that a string denotes, as an array of eight [UInt16]s, or
+    [None] if it denotes none: [Std.Net.IPv6Addr.ofString]. A string with a zone
+    suffix, such as [%eth0], denotes none. *)
+val lean_uv_pton_v6 : string -> int lean_array option
+
+(** An IPv6 address in the notation of RFC 2373: [Std.Net.IPv6Addr.toString]. *)
+val lean_uv_ntop_v6 : int lean_array -> string
+
 (** Prints a message on Lean's standard error, then returns the result of the
     closure: [dbgTrace]. *)
 val lean_dbg_trace : string -> (unit -> 'a) -> 'a

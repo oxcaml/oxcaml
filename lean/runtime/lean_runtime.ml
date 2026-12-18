@@ -1990,6 +1990,52 @@ let lean_byteslice_beq (a : byte_slice) (b : byte_slice) =
             (Byte_array.sub a.bytes ~pos:a_start ~len)
             (Byte_array.sub b.bytes ~pos:b_start ~len))
 
+(* Network addresses. A [Std.Net.IPv4Addr] is an array of four [UInt8]s, and a
+   [Std.Net.IPv6Addr] is an array of eight [UInt16]s. [Unix] represents either
+   address as the string of its bytes in network order, which is the order of
+   the octets, and has the most significant byte of each segment first. *)
+
+external bytes_of_inet_addr : Unix.inet_addr -> string = "%identity"
+
+external inet_addr_of_bytes : string -> Unix.inet_addr = "%identity"
+
+(** The bytes of the address that [s] denotes, if there are [length] of them.
+    [Unix] accepts an address of either version and rejects a string that
+    contains a NUL, as Lean does. *)
+let parse_address s ~length =
+  match bytes_of_inet_addr (Unix.inet_addr_of_string s) with
+  | bytes when String.length bytes = length -> Some bytes
+  | _ | (exception Failure _) -> None
+
+let print_address ~length byte =
+  Unix.string_of_inet_addr
+    (inet_addr_of_bytes (String.init length (fun i -> Char.chr (byte i))))
+
+let lean_uv_pton_v4 s : int lean_array option =
+  Option.map
+    (fun bytes -> Lean_array.init 4 (fun i -> Obj.repr (byte_at bytes i)))
+    (parse_address s ~length:4)
+
+let lean_uv_ntop_v4 (octets : int lean_array) =
+  print_address ~length:4 (fun i -> array_get octets i land 0xff)
+
+(* Lean rejects a zone suffix such as [%eth0], which the C library might
+   accept. *)
+let lean_uv_pton_v6 s : int lean_array option =
+  if String.contains s '%'
+  then None
+  else
+    Option.map
+      (fun bytes ->
+        Lean_array.init 8 (fun i ->
+            Obj.repr
+              ((byte_at bytes (2 * i) lsl 8) lor byte_at bytes ((2 * i) + 1))))
+      (parse_address s ~length:16)
+
+let lean_uv_ntop_v6 (segments : int lean_array) =
+  print_address ~length:16 (fun i ->
+      (array_get segments (i / 2) lsr (8 * (1 - (i mod 2)))) land 0xff)
+
 (* Debugging *)
 
 let lean_dbg_trace (s : string) (f : unit -> 'a) =
