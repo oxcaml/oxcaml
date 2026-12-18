@@ -33,11 +33,28 @@ let fatal fmt =
       raise (Compenv.Exit_with_status 2))
     fmt
 
+(* The exit status of [command]. The shell exits with status 127 when it
+   cannot find the executable, in which case [Ccomp.command] raises
+   [Sys_error]. *)
+let command_status command =
+  match Ccomp.command command with
+  | status -> status
+  | exception Sys_error _ -> 127
+
+(* Every command that the driver runs is a call to Lean. *)
+let lean_not_found ~what =
+  fatal
+    "%s failed: the Lean executable %s was not found. Install Lean and add it \
+     to PATH, or name the executable with -lean."
+    what
+    !Oxcaml_flags.lean_executable
+
 (* Runs [command], which is described by [what]. If the command fails, the
    failure is reported after the output of the command. *)
 let run ~what command =
-  match Ccomp.command command with
+  match command_status command with
   | 0 -> ()
+  | 127 -> lean_not_found ~what
   | status ->
       fatal "%s failed (exit status %d). The command was:\n  %s" what status
         command
@@ -283,6 +300,15 @@ let module_components file =
              and the name of its module is its path below that directory: name \
              with -lean-root a directory that holds %s."
             file root file)
+
+(* Lean reads the directories that it searches from LEAN_PATH, where a colon
+   separates them. *)
+let check_no_colon ~what dir =
+  if String.contains dir ':' then
+    fatal
+      "%s %s has a colon in its name, which LEAN_PATH cannot contain: Lean \
+       would search other directories. Rename it, or name it through a link."
+      what dir
 
 (* Lean looks up the modules imported by a module in the directories of
    [path]. The exporter locates Lean's libraries by running [lean], so the
@@ -872,6 +898,7 @@ let check_needed_units ~file ~dir ~obj_ext units =
 let compile_with_cache compilers ~export ~file ~root ~components ~unit
     ~output_prefix =
   let dir = lean_dir () in
+  check_no_colon ~what:"The Lean directory" dir;
   claim_directory dir;
   check_versions ~dir ~export ~record:true;
   add_include_directory dir;
@@ -932,6 +959,7 @@ let module_extensions = [ ".olean.server"; ".olean.private"; ".ir"; ".ir.sig" ]
 let compile_with_library compilers ~library ~export ~file ~root ~components
     ~unit ~output_prefix =
   check_library library;
+  check_no_colon ~what:"The Lean library" library;
   check_versions ~dir:library ~export ~record:false;
   let output_dir = Filename.dirname output_prefix in
   let module_path = List.fold_left ( / ) output_dir components in
@@ -1227,6 +1255,7 @@ let make_library ~interface ~implementation ~create_archive ~obj_ext ~lib_ext
        library is made once, into a directory that does not exist yet or is \
        empty: remove it first."
       dir dir;
+  check_no_colon ~what:"The Lean library" dir;
   let export = export_directory () in
   claim_directory dir;
   check_versions ~dir ~export ~record:true;
@@ -1261,14 +1290,16 @@ let print_dependencies files =
     files;
   let export = export_directory ~files:[ "LcnfDeps.lean" ] () in
   (* The program reports its own errors. *)
-  if
-    Ccomp.command
+  match
+    command_status
       (lean ~path:[]
          (Printf.sprintf "--run %s %s"
             (quote (export / "LcnfDeps.lean"))
             (String.concat " " (List.map quote files))))
-    <> 0
-  then raise (Compenv.Exit_with_status 2)
+  with
+  | 0 -> ()
+  | 127 -> lean_not_found ~what:"-lean-deps"
+  | _ -> raise (Compenv.Exit_with_status 2)
 
 let check_flags ~inputs =
   let given flag = function Some (_ : string) -> [ flag ] | None -> [] in
@@ -1425,8 +1456,15 @@ let lean_unit ~record_of ~marker ~obj_ext file =
           fatal
             "Cannot link %s: it was made from the Lean module of unit %s (it \
              imports Lean_from_lcnf), but %s, the record of how it was \
-             compiled, is missing. Compile the module again."
+             compiled, is missing. %s"
             file unit record
+            (match !Oxcaml_flags.lean_library with
+            | None ->
+                "If the module was compiled with another Lean directory (for \
+                 example, from another working directory) or with \
+                 -lean-library, give -lean-dir or -lean-library to the link as \
+                 well. Otherwise, compile the module again."
+            | Some _ -> "Compile the module again.")
       | [] ->
           fatal
             "Cannot link %s: %s records that ocamlopt started to compile the \

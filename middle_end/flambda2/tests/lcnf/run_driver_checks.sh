@@ -2004,6 +2004,36 @@ END
   runs genclient.exe 0 'hi ml\n'
 }
 
+# Common mistakes are reported before Lean is run, or with a message that
+# explains what to do. These are a Lean executable that does not exist, a
+# Lean directory whose name cannot be passed to Lean, and a link that does
+# not find the Lean directory. Spaces in the list of -lean-modules are
+# accepted.
+check_common_mistakes() {
+  echo 'def main : IO Unit := IO.println "hello"' > Mistake.lean
+  fails_with "the Lean executable no-such-lean was not found" \
+    $ocamlopt -O3 -I ../_lean -lean-dir ../_lean -lean no-such-lean \
+      -c Mistake.lean || return 1
+  fails_with "the Lean executable no-such-lean was not found" \
+    $ocamlopt -lean no-such-lean -lean-deps Mistake.lean || return 1
+  rm -rf 'co:lon' elsewhere spaced_library || return 1
+  mkdir 'co:lon' elsewhere || return 1
+  fails_with "The Lean directory co:lon/_lean has a colon in its name" \
+    $ocamlopt -O3 -lean $lean -lean-dir co:lon/_lean -c Mistake.lean \
+    || return 1
+  compile -c Mistake.lean || return 1
+  fails_with "give -lean-dir or -lean-library to the link as well" \
+    sh -c "cd elsewhere && $ocamlopt -O3 ../Mistake.cmx -o mistake.exe" \
+    || return 1
+  new_log make_library.log
+  if ! $ocamlopt -lean $lean -lean-make-library spaced_library \
+      -lean-modules "Init.Prelude, Init.Coe" > "$log" 2>&1; then
+    echo "  $check: -lean-modules \"Init.Prelude, Init.Coe\" failed; see" \
+      "$PWD/$log"
+    return 1
+  fi
+}
+
 # When linking, a unit compiled from Lean is looked up in the load path, as
 # the linker does. The libraries that Lean code needs are placed before the
 # OxCaml code that precedes the first such unit, so that this code can use
@@ -2871,6 +2901,7 @@ for check in stale_interface several_inputs archive_order \
     for_pack \
     compiler_in_version_record \
     options_of_generated_files \
+    common_mistakes \
     needed_units \
     ordinary_link \
     queued_reader_at_the_end; do

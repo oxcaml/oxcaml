@@ -2357,7 +2357,7 @@ module Oxcaml_options_impl = struct
       !Oxcaml_flags.lean_modules
       @ List.filter
           (fun m -> not (String.equal m ""))
-          (String.split_on_char ',' modules)
+          (List.map String.trim (String.split_on_char ',' modules))
 
   let lean_deps () = Oxcaml_flags.lean_deps := true
   let lean_module () = Oxcaml_flags.lean_module := true
