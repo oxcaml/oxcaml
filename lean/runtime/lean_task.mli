@@ -94,10 +94,10 @@ val collect : unit -> unit
 
 (** [collect ()], unless a collection ended less than a hundredth of a second
     ago, or less than ten times as long as it took (or as the processor time
-    that the program used meanwhile), or another domain has just claimed one:
-    the collections that go through here, and those that waits for dropped
-    promises make, take at most about a tenth of the time, and of one
-    processor, for the whole program. [collect] itself is not limited.
+    that the program used meanwhile), or a collection runs: the collections
+    that go through here, and those that waits for dropped promises make, take
+    at most about a tenth of the time, and of one processor, for the whole
+    program, and never run two at a time. [collect] itself is not limited.
     Returns whether it collected. *)
 val collect_if_due : unit -> bool
 

@@ -667,21 +667,22 @@ let first_wait = 10_000_000
 
 let next_wait wait = Int.min longest_wait (2 * wait)
 
-(** When the last collection ended, or when the one that runs was claimed,
-    and how long the last one took, in nanoseconds: the time that it took, or
-    the processor time of the program meanwhile, if that is longer, as it is
-    when many domains take part in the collection. *)
+(** When the last collection ended, and how long it took, in nanoseconds: the
+    time that it took, or the processor time of the program meanwhile, if that
+    is longer, as it is when many domains take part in the collection. *)
 let last_collection = Atomic.make (0, 0)
+
+(** How many collections run. One that is only due to time
+    ([collect_after]) starts only when none does, and claims this. *)
+let collecting = Atomic.make 0
 
 (** How long after the last collection the next one that waits for a dropped
     promise is due ([collect_for_promises]), for the whole program. *)
 let promise_wait = Atomic.make first_wait
 
-(** A full collection, after which the promises that it found unreachable
-    are with the dropped ones, and the handles of [Lean_io] that it found
-    unreachable are closed or will be when the domains that made them poll,
-    which they are woken to do. *)
-let collect () =
+(** [collect ()], once [collecting] counts it, which it stops doing when the
+    collection is over. *)
+let collect_claimed () =
   let start = now () in
   let start_cpu = Sys.time () in
   Gc.full_major ();
@@ -691,29 +692,41 @@ let collect () =
   wake_waiters ();
   let stop = now () in
   let cpu = Float.to_int ((Sys.time () -. start_cpu) *. 1e9) in
-  Atomic.set last_collection (stop, Int.max cpu (stop - start))
+  Atomic.set last_collection (stop, Int.max cpu (stop - start));
+  Atomic.decr collecting
 
-(** [collect ()], if [wait] nanoseconds have passed since the last collection
-    ended, and ten times as long as that took, so that collections take at
-    most about a tenth of the time, and of one processor. One domain at a
-    time claims it. Returns whether it collected. *)
+(** A full collection, after which the promises that it found unreachable
+    are with the dropped ones, and the handles of [Lean_io] that it found
+    unreachable are closed or will be when the domains that made them poll,
+    which they are woken to do. *)
+let collect () =
+  Atomic.incr collecting;
+  collect_claimed ()
+
+(** [collect ()], if no collection runs, [wait] nanoseconds have passed since
+    the last one ended, and ten times as long as that took, so that these
+    collections take at most about a tenth of the time, and of one processor.
+    Returns whether it collected. *)
 let collect_after ~wait =
-  let ((ended, took) as last) = Atomic.get last_collection in
-  let start = now () in
-  if start - ended >= Int.max wait (10 * took)
-     && Atomic.compare_and_set last_collection last (start, took)
+  if Atomic.compare_and_set collecting 0 1
   then (
-    collect ();
-    true)
+    let ended, took = Atomic.get last_collection in
+    if now () - ended >= Int.max wait (10 * took)
+    then (
+      collect_claimed ();
+      true)
+    else (
+      Atomic.decr collecting;
+      false))
   else false
 
 (** [collect_after] at most every hundredth of a second. *)
 let collect_if_due () = collect_after ~wait:first_wait
 
-(** [collect_after] for whoever waits, or polls, for something that only a
-    dropped promise may bring: once a hundredth of a second has passed, then
-    twice as long each time, up to a second, for the whole program, until a
-    collection finds a dropped promise. *)
+(** [collect_after] for whoever waits for something that only a dropped
+    promise may bring: once a hundredth of a second has passed, then twice as
+    long each time, up to a second, for the whole program, until a collection
+    finds a dropped promise. *)
 let collect_for_promises () =
   let wait = Atomic.get promise_wait in
   if collect_after ~wait

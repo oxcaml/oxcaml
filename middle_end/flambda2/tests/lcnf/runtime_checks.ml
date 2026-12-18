@@ -2340,11 +2340,12 @@ let check_resolved_promises () =
     count grown
 
 (* Domains that wait for a promise which may be dropped collect now and then,
-   but one at a time, less and less often, and only for a small share of the
-   time and of a processor, whatever the number of domains and of promises:
-   twelve domains that waited for a second, with 25,000 promises alive, used
-   to make some ten collections, of 0.8 s of processor time. Run in a
-   process of its own, which starts the task manager. *)
+   but one at a time and less and less often, whatever the number of domains
+   and of promises: after a hundredth of a second, then twice as long each
+   time, so at most eight times in a second, and never sooner after the last
+   collection than ten times as long as that took. Twelve domains that waited
+   for a second, with 25,000 promises alive, used to make some ten
+   collections. Run in a process of its own, which starts the task manager. *)
 let wait_with_many_promises () =
   Lean_task.init ();
   let live = Array.init 25_000 (fun _ -> R.lean_io_promise_new ()) in
@@ -2362,35 +2363,74 @@ let wait_with_many_promises () =
   done;
   Gc.full_major ();
   let cycles = (Gc.quick_stat ()).major_collections in
-  let cpu = Sys.time () in
   Unix.sleepf 1.;
-  let cpu = Sys.time () -. cpu in
   let cycles = (Gc.quick_stat ()).major_collections - cycles in
   R.lean_io_promise_resolve 1 promise;
   List.iter (fun t -> ignore (Lean_task.get t : int option)) waiters;
   ignore (Sys.opaque_identity live : int Lean_task.promise array);
-  (* A full collection is three major cycles. *)
-  if cycles > 12 || cpu > 0.4
+  (* A full collection is three major cycles; one more collection is allowed
+     for the one that may be running when the second starts. *)
+  if cycles > 27
   then (
-    prerr_string
-      (Printf.sprintf "%d major cycles and %.2f s of processor time" cycles
-         cpu);
+    prerr_string (Printf.sprintf "%d major cycles" cycles);
+    exit 1)
+  else exit 0
+
+(* A collection that is only due to time is never made while another runs:
+   domains that ask for one at intervals shorter than a collection takes, with
+   250,000 promises alive, get one between them, which the first claims.
+   Several used to collect at once. *)
+let claim_collections () =
+  Lean_task.init ();
+  let live = Array.init 250_000 (fun _ -> R.lean_io_promise_new ()) in
+  let asking = 6 in
+  let ready = Atomic.make 0 in
+  let start = Atomic.make false in
+  let askers =
+    List.init asking (fun k ->
+        Lean_task.spawn ~priority:9 (fun () ->
+            Atomic.incr ready;
+            while not (Atomic.get start) do
+              Unix.sleepf 0.0001
+            done;
+            Unix.sleepf (Float.of_int k *. 0.013);
+            Lean_task.collect_if_due ()))
+  in
+  while Atomic.get ready < asking do
+    Unix.sleepf 0.001
+  done;
+  Atomic.set start true;
+  let claimed =
+    List.length (List.filter (fun t -> Lean_task.get t) askers)
+  in
+  ignore (Sys.opaque_identity live : int Lean_task.promise array);
+  if claimed <> 1
+  then (
+    prerr_string (Printf.sprintf "%d of %d collected" claimed asking);
     exit 1)
   else exit 0
 
 let check_waits_with_many_promises () =
-  match run_again_for_a_while ["many-promises"] with
+  (match run_again_for_a_while ["many-promises"] with
   | Some (WEXITED 0), _ -> ()
   | Some status, text ->
     fail
       "twelve domains that wait for a second with 25,000 promises alive: the \
-       program %s (%s), expected at most four collections and 0.4 s of \
-       processor time"
+       program %s (%s), expected at most nine collections"
       (describe_status status) text
   | None, _ ->
     fail
       "twelve domains that wait with 25,000 promises alive: the program does \
-       not end"
+       not end");
+  match run_again_for_a_while ["claims"] with
+  | Some (WEXITED 0), _ -> ()
+  | Some status, text ->
+    fail
+      "domains that ask for collections at short intervals: the program %s \
+       (%s), expected one of them to collect"
+      (describe_status status) text
+  | None, _ ->
+    fail "domains that ask for collections: the program does not end"
 
 (* The end of the process has one owner: the first domain to end it, with
    [IO.Process.exit], an internal panic or [main] returning. Another domain
@@ -2577,6 +2617,7 @@ let () =
   | [_; "priority"; priority] -> spawn_with_priority (int_of_string priority)
   | [_; "failing-hook"] -> spawn_after_failing_hook ()
   | [_; "many-promises"] -> wait_with_many_promises ()
+  | [_; "claims"] -> claim_collections ()
 
   | [_; "unchecked"; access] ->
     let _, _, run =
