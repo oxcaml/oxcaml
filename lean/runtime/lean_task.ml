@@ -186,9 +186,16 @@ type scheduler =
     idle : int;  (** Those not running a task. *)
     blocked : int;
         (** Workers asleep inside a task that could not be suspended. *)
+    dedicated_domains : int;  (** The domains created for dedicated tasks. *)
     dedicated_running : int;
+        (** Those whose task is not asleep in [wait_for]. *)
+    delayed : queue;
+        (** Dedicated tasks that the first of those domains to finish its task
+            will run. *)
     worker_limit : int;
-        (** No more domains than this are ever created for the pool. *)
+        (** The pool creates no more domains than this. The limit is lowered
+            when a domain cannot be created, and restored later
+            ([allow_spawns]). *)
     shutting_down : bool
   }
 
@@ -260,9 +267,22 @@ let max_workers =
   | None ->
     max 1 ((Domain.recommended_domain_count [@alert "-use_multicore"]) () - 1)
 
-(** OxCaml allows 128 domains by default. This leaves some for tasks with
-    dedicated domains. *)
-let hard_worker_limit = 96
+(** The number of domains that the program may have, including the main domain.
+    OxCaml allows 128 by default. *)
+let max_domains = Domain.max_domain_count [@alert "-use_multicore"]
+
+(** The pool never has more workers than this. With the default number of
+    domains, this leaves some for tasks with dedicated domains. *)
+let hard_worker_limit = Int.min 96 (max_domains - 1)
+
+(** The number of dedicated tasks that may have domains at the same time. The
+    other domains are left for the pool: [max_workers] of them, or eight if
+    [max_workers] is larger. Dedicated tasks therefore cannot take every domain.
+    One dedicated task may have a domain whenever that leaves a domain for the
+    pool. *)
+let dedicated_limit =
+  let reserved = Int.min max_workers 8 in
+  Int.max (Int.min 1 (max_domains - 2)) (max_domains - 1 - reserved)
 
 let no_tasks = { front = []; back = [] }
 
@@ -273,7 +293,9 @@ let scheduler =
       workers = 0;
       idle = 0;
       blocked = 0;
+      dedicated_domains = 0;
       dedicated_running = 0;
+      delayed = no_tasks;
       worker_limit = hard_worker_limit;
       shutting_down = false
     }
@@ -312,12 +334,11 @@ let init () =
   Atomic.set started true
 
 (** Whether there is no pool, because none was requested or because the runtime
-    cannot create domains (OxCaml must be configured with [--enable-multidomain]
-    for that). Tasks then run where they are started, as soon as they can. *)
+    allows only one domain (as it does unless OxCaml is configured with
+    [--enable-multidomain]). Tasks then run where they are started, as soon as
+    they can. *)
 let[@inline] serial () =
-  (not (Atomic.get started))
-  || max_workers = 0
-  || (Atomic.get scheduler).worker_limit = 0
+  (not (Atomic.get started)) || max_workers = 0 || max_domains = 1
 
 let push queue item ~first =
   if first
@@ -460,7 +481,7 @@ type context =
             waits. *)
     mutable in_pool : bool; [@atomic]  (** Whether the domain is a worker. *)
     mutable dedicated : bool [@atomic]
-        (** Whether the domain was created for a single task. *)
+        (** Whether the domain was created for dedicated tasks. *)
   }
 
 let no_streams = { input = None; output = None; error = None }
@@ -928,26 +949,57 @@ let rec claim (cell : cell) =
     then Some job
     else claim cell
 
-(** Prints a message on standard error, once, to report that a domain could not
-    be created. [message] is that of the [Failure] raised by [Domain.spawn].
-    Nothing is printed if [message] means that no more domains can be created
-    ([caml_domain_spawn]). Otherwise a hook installed by the host with
-    [Domain.before_first_spawn] may have failed. In either case the pool
-    continues without the domain. *)
+(** Called when [Domain.spawn] raises [exn]. If the system could not create a
+    thread, or memory ran out, the program ends, as in Lean. Otherwise the
+    caller continues without the domain. Nothing is printed if the exception
+    means that no more domains can be created ([caml_domain_spawn]). Any other
+    exception is reported on standard error, once. A hook installed by the host
+    with [Domain.before_first_spawn] may have raised it. *)
 let spawn_failed =
   let reported = Atomic.make false in
-  fun message ->
-    let capacity =
-      String.equal message "failed to allocate domain"
-      || String.equal message "domain creation not allowed during shutdown"
-      || String.starts_with ~prefix:"failed to create domain thread" message
+  fun exn ->
+    let message =
+      match exn with
+      | Failure message | Sys_error message -> message
+      | exn -> Printexc.to_string exn
     in
-    if (not capacity) && not (Atomic.exchange reported true)
-    then
-      try
-        Lean_exit.prerr_line
-          ("Lean runtime: could not create a domain for tasks: " ^ message)
+    let report what =
+      try Lean_exit.prerr_line ("Lean runtime: " ^ what ^ ": " ^ message)
       with _ -> ()
+    in
+    match exn with
+    | Out_of_memory -> Lean_exit.internal_panic "out of memory"
+    | Sys_error _ when String.starts_with ~prefix:"failed to create" message ->
+      report "could not create a thread for tasks";
+      Lean_exit.abort ()
+    | _ ->
+      let capacity =
+        String.equal message "failed to allocate domain"
+        || String.equal message "domain creation not allowed during shutdown"
+      in
+      if (not capacity) && not (Atomic.exchange reported true)
+      then report "could not create a domain for tasks"
+
+(** When the pool last failed to create a domain, on the clock of [now]. *)
+let last_failed_spawn = Atomic.make 0
+
+(** Restores the limit on the number of workers, which a failure to create a
+    domain lowers, once a hundredth of a second has passed since the failure.
+    The pool then tries again to create a domain when it needs one. A domain
+    becomes available when a dedicated task finishes, for example. *)
+let allow_spawns () =
+  if
+    (Atomic.get scheduler).worker_limit < hard_worker_limit
+    && now () - Atomic.get last_failed_spawn >= first_wait
+  then update (fun s -> { s with worker_limit = hard_worker_limit }, ())
+
+(** The state of the scheduler once a domain created for dedicated tasks has
+    ended, or could not be created. *)
+let dedicated_ended s =
+  { s with
+    dedicated_domains = s.dedicated_domains - 1;
+    dedicated_running = s.dedicated_running - 1
+  }
 
 (** Starts [item] by queueing it with its priority (waking or creating a worker
     for it), by giving it a dedicated domain, or by running it immediately in
@@ -997,6 +1049,7 @@ and notify = function
     | None -> ())
 
 and enqueue item ~first =
+  allow_spawns ();
   let action =
     update (fun s ->
         if s.worker_limit = 0
@@ -1025,10 +1078,12 @@ and enqueue item ~first =
 and spawn_worker () =
   match (Domain.Safe.spawn [@alert "-use_multicore"]) (in_domain worker) with
   | (_ : unit Domain.t) -> ()
-  | exception Failure message ->
-    spawn_failed message;
-    (* No more domains can be created. If the pool has no domain at all, the
-       queued items are run in the calling domain. *)
+  | exception ((Failure _ | Sys_error _ | Out_of_memory) as exn) ->
+    spawn_failed exn;
+    (* No domain can be created at present, so the pool is limited to the
+       workers that it has until [allow_spawns] lets it try again. If the pool
+       has no domain at all, the queued items are run in the calling domain. *)
+    Atomic.set last_failed_spawn (now ());
     let workers =
       update (fun s ->
           let left = s.workers - 1 in
@@ -1041,26 +1096,66 @@ and count_dedicated change =
   update (fun s ->
       { s with dedicated_running = s.dedicated_running + change }, ())
 
+(** Creates a domain for [cell], unless as many dedicated tasks as are allowed
+    already have one. In that case [cell] is delayed: the first of those domains
+    to finish its task runs [cell] next. A dedicated task therefore never
+    occupies a worker, unless there is no dedicated domain at all. *)
 and start_dedicated (cell : cell) =
-  count_dedicated 1;
-  let finish () =
-    count_dedicated (-1);
-    settled ()
+  let action =
+    update (fun s ->
+        if s.dedicated_domains < dedicated_limit
+        then
+          ( { s with
+              dedicated_domains = s.dedicated_domains + 1;
+              dedicated_running = s.dedicated_running + 1
+            },
+            `Spawn )
+        else if s.dedicated_domains > 0
+        then
+          { s with delayed = push s.delayed (Start cell) ~first:false }, `Delay
+        else s, `Queue)
   in
-  let body () =
-    adopt_minor_heap ();
-    Atomic.Loc.set [%atomic.loc (context ()).dedicated] true;
-    run cell;
-    finish ()
+  match action with
+  | `Delay -> ()
+  | `Queue -> enqueue (Start cell) ~first:false
+  | `Spawn -> (
+    let body () =
+      adopt_minor_heap ();
+      Atomic.Loc.set [%atomic.loc (context ()).dedicated] true;
+      run_dedicated (Start cell)
+    in
+    match (Domain.Safe.spawn [@alert "-use_multicore"]) (in_domain body) with
+    | (_ : unit Domain.t) -> ()
+    | exception ((Failure _ | Sys_error _ | Out_of_memory) as exn) ->
+      spawn_failed exn;
+      (* As no domain could be created for it, the task is delayed. If no
+         dedicated domain is left to run it, it is queued in the pool with the
+         highest priority, together with the tasks that were delayed while its
+         domain was being created. *)
+      let orphans =
+        update (fun s ->
+            let s = dedicated_ended s in
+            let delayed = push s.delayed (Start cell) ~first:false in
+            if s.dedicated_domains > 0
+            then { s with delayed }, []
+            else
+              ( { s with delayed = no_tasks },
+                delayed.front @ List.rev delayed.back ))
+      in
+      settled ();
+      List.iter (fun item -> enqueue item ~first:false) orphans)
+
+(** A domain created for dedicated tasks runs [item], then the delayed tasks
+    until none is left. *)
+and run_dedicated item =
+  run_item item ~fiber:false;
+  let next =
+    update (fun s ->
+        match pop s.delayed with
+        | Some (item, delayed) -> { s with delayed }, Some item
+        | None -> dedicated_ended s, None)
   in
-  match (Domain.Safe.spawn [@alert "-use_multicore"]) (in_domain body) with
-  | (_ : unit Domain.t) -> ()
-  | exception Failure message ->
-    spawn_failed message;
-    (* As no domain could be created for it, the task is queued in the pool with
-       the highest priority. *)
-    finish ();
-    enqueue (Start cell) ~first:false
+  match next with Some item -> run_dedicated item | None -> settled ()
 
 and worker () =
   adopt_minor_heap ();
@@ -1337,6 +1432,7 @@ let sleeper_woken () =
     domains can be created, the worker is given something to run in a fiber
     instead of sleeping, and is not counted as blocked. *)
 let worker_blocks () =
+  allow_spawns ();
   let action =
     update (fun s ->
         let blocked = { s with blocked = s.blocked + 1 } in

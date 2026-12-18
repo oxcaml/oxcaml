@@ -2300,6 +2300,116 @@ let check_polling_callback () =
   check_with_task_stacks "a callback on a dropped promise that polls for a task"
     ~env:["LEAN_NUM_THREADS=1"] ["polling-callback"]
 
+(* Dedicated tasks cannot take every domain. The child, run with the argument
+   [dedicated-flood], may have four domains ([d=4]) and has one worker, so at
+   most two dedicated tasks have domains at the same time. It starts five
+   dedicated tasks, which run until they are told to stop, and then two tasks of
+   the pool, one of which waits for the other. The tasks of the pool run, and
+   every dedicated task runs in the end. The fourth dedicated task used to run
+   in the main domain, which never continued. *)
+let flood_with_dedicated_tasks () =
+  Lean_task.init ();
+  let stop = Atomic.make false in
+  let dedicated =
+    List.init 5 (fun i ->
+        Lean_task.spawn
+          (fun () ->
+            while not (Atomic.get stop) do
+              Unix.sleepf 0.001
+            done;
+            i)
+          ~priority:9)
+  in
+  let promise : int Lean_task.promise = Lean_task.new_promise () in
+  let waiting =
+    Lean_task.spawn
+      (fun () -> Lean_task.get (Lean_task.promise_result promise))
+      ~priority:0
+  in
+  let resolving =
+    Lean_task.spawn
+      (fun () ->
+        Unix.sleepf 0.01;
+        Lean_task.resolve promise 5)
+      ~priority:0
+  in
+  let value = Lean_task.get waiting in
+  Lean_task.get resolving;
+  Atomic.set stop true;
+  let sum =
+    List.fold_left (fun sum task -> sum + Lean_task.get task) 0 dedicated
+  in
+  exit (if value = Some 5 && sum = 10 then 0 else 3)
+
+let check_dedicated_flood () =
+  check_with_task_stacks "more dedicated tasks than domains" ~runparam:"d=4"
+    ~env:["LEAN_NUM_THREADS=1"] ["dedicated-flood"]
+
+(* A failure to create a domain for the pool is not permanent. The child, run
+   with the argument [spawn-recovers], may have three domains ([d=3]). While two
+   domains of the host exist, no worker can be created, and a task runs where it
+   is created. Once those domains have ended, the pool creates a worker for the
+   next task. Every later task used to run where it was created. *)
+let recover_from_failed_spawn () =
+  Lean_task.init ();
+  let spawn = (Domain.spawn [@alert "-use_multicore-unsafe_multidomain"]) in
+  let release = Atomic.make false in
+  let hosts =
+    List.init 2 (fun _ ->
+        spawn (fun () ->
+            while not (Atomic.get release) do
+              Unix.sleepf 0.001
+            done))
+  in
+  let domain () = (Domain.self () :> int) in
+  ignore (Lean_task.get (Lean_task.spawn domain ~priority:0) : int);
+  Atomic.set release true;
+  List.iter Domain.join hosts;
+  (* The pool tries again a hundredth of a second after the failure. *)
+  Unix.sleepf 0.05;
+  let task = Lean_task.spawn domain ~priority:0 in
+  (* Not [Lean_task.get], which could run the task in this domain. *)
+  while not (Lean_task.finished task) do
+    Unix.sleepf 0.001
+  done;
+  exit (if Lean_task.get task <> domain () then 0 else 3)
+
+let check_spawn_recovers () =
+  check_with_task_stacks "a task after a failure to create a domain"
+    ~runparam:"d=3" ["spawn-recovers"]
+
+(* A thread that cannot be created ends the program as in Lean, which aborts.
+   The runtime first prints a message on standard error. The child, which
+   creates a task of the pool, is started by a shell that allows the user no
+   further process or thread. A user who is exempt from that limit, as the
+   superuser is, can still create threads, and the child then exits normally.
+   [Domain.spawn] used to raise an exception that nothing caught. *)
+let check_thread_limit () =
+  let file = Filename.temp_file "runtime_checks" ".stderr" in
+  let stderr = Unix.openfile file [O_WRONLY; O_TRUNC] 0o600 in
+  let script =
+    "ulimit -c 0; ulimit -u 1 2> /dev/null; exec \"$0\" priority 0"
+  in
+  let pid =
+    Unix.create_process "bash"
+      [| "bash"; "-c"; script; Sys.executable_name |]
+      Unix.stdin Unix.stdout stderr
+  in
+  Unix.close stderr;
+  let _, status = Unix.waitpid [] pid in
+  let text = read_and_remove file in
+  let wanted = "Lean runtime: could not create a thread for tasks: " in
+  match status with
+  | WEXITED 0 when String.equal text "" -> ()
+  | WSIGNALED signal
+    when signal = Sys.sigabrt && String.starts_with ~prefix:wanted text ->
+    ()
+  | status ->
+    fail
+      "a task when no thread can be created: the program %s and prints %S, not \
+       SIGABRT and a message that starts with %S"
+      (describe_status status) text wanted
+
 (* The error for a conversion of a large number gives its number of bits
    instead of its digits, which take quadratic time to print. *)
 let check_large_conversion_errors () =
@@ -3074,6 +3184,9 @@ let check_all () =
   check_failing_spawn_hook ();
   check_num_threads ();
   check_polling_callback ();
+  check_dedicated_flood ();
+  check_spawn_recovers ();
+  check_thread_limit ();
   check_large_conversion_errors ();
   check_unchecked_out_of_bounds ();
   check_float_of_bits ();
@@ -3120,6 +3233,8 @@ let () =
   | [_; "failing-hook"] -> spawn_after_failing_hook ()
   | [_; "threads"] -> report_pool ()
   | [_; "polling-callback"] -> poll_in_callback ()
+  | [_; "dedicated-flood"] -> flood_with_dedicated_tasks ()
+  | [_; "spawn-recovers"] -> recover_from_failed_spawn ()
   | [_; "many-promises"] -> wait_with_many_promises ()
   | [_; "claims"] -> claim_collections ()
   | [_; "pulses"] -> wait_for_pulses ()
