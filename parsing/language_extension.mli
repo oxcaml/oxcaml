@@ -175,7 +175,13 @@ val erasable_extensions_only : unit -> bool
       parameters; see Note [Restricted representations of upstream source] in
       [Includecore].
     - [module type of M] and [with module N = M] give the signature that [M] has
-      without its modes and modalities. *)
+      without its modes and modalities.
+
+    Not covered: a module type that an implementation declares must still be
+    equal to the one that its interface declares. So an implementation that is
+    [include Digest], where [Digest.S] has modes, does not match an interface
+    that restates [module type S] without them. Values are coerced; module types
+    are not. *)
 val is_upstream_source : unit -> bool
 
 (** The universe and the enabled extensions. *)
