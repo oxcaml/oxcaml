@@ -1259,3 +1259,6 @@ type flow_action = TCOOFF | TCOON | TCIOFF | TCION
 
 let tcflow _fd _fl = invalid_arg "Unix.tcflow not implemented"
 let setsid () = invalid_arg "Unix.setsid not implemented"
+
+let signal_pending_fd () =
+  invalid_arg "Unix.signal_pending_fd not implemented"

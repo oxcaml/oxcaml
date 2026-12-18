@@ -18,8 +18,12 @@
 /* Signal handling, code common to the bytecode and native systems */
 
 #include <signal.h>
+#include <fcntl.h>
 #include <errno.h>
 #include <stdbool.h>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 #include "caml/config.h"
 #ifdef USE_MMAP_MAP_STACK
 #include <sys/mman.h>
@@ -39,6 +43,7 @@
 #ifdef __linux__
 #include <sys/auxv.h>
 #include <linux/auxvec.h>
+#include <sys/eventfd.h>
 #endif
 
 /* The set of pending signals (received but not yet processed).
@@ -54,6 +59,98 @@ static caml_plat_mutex signal_install_mutex = CAML_PLAT_MUTEX_INITIALIZER;
 /* Only used in signals_nat.c, but defined here to avoid link errors
    on bytecode builds */
 uintnat caml_enable_segv_handler = 1;
+
+/* Allow user programs to use the self-pipe trick (i.e. have a pipe/eventfd
+   that becomes readable when a signal is pending, to wake event loops) */
+static struct {
+  _Atomic int read_fd;
+  _Atomic int write_fd;
+  /* [marked] is set after writing, and cleared before draining, so that
+     whenever the pipe holds an undrained byte, that byte's signal is
+     visible to a subsequent pending-signals scan or [marked] is set */
+  _Atomic int marked;
+  caml_plat_mutex setup_mutex;
+} caml_selfpipe = { -1, -1, 0, CAML_PLAT_MUTEX_INITIALIZER };
+
+static void mark_selfpipe(void)
+{
+  /* must be async-signal-safe */
+#ifndef _WIN32
+  int fd = caml_selfpipe.write_fd;
+  if (fd < 0) return;
+  int saved_errno = errno;
+  uint64_t one = 1;
+#ifdef __linux__
+  if (write(fd, &one, sizeof one) < 0) { /* eventfd full: still readable */ }
+#else
+  if (write(fd, &one, 1) < 0) { /* pipe full: still readable */ }
+#endif
+  caml_selfpipe.marked = 1;
+  errno = saved_errno;
+#endif
+}
+
+static void clear_selfpipe(void)
+{
+#ifndef _WIN32
+  if (!caml_selfpipe.marked) return;
+  caml_selfpipe.marked = 0;
+  int fd = caml_selfpipe.read_fd;
+  uint64_t buf[8];
+  while (read(fd, buf, sizeof buf) > 0);
+#endif
+}
+
+/* Mark the fd if any signal is pending, even one masked in this thread
+   (it may be handled by another thread watching the fd) */
+static void mark_selfpipe_if_pending(void)
+{
+  if (caml_selfpipe.write_fd < 0) return;
+  for (int i = 0; i < NSIG_WORDS; i++) {
+    if (atomic_load_relaxed(&caml_pending_signals[i])) {
+      mark_selfpipe();
+      return;
+    }
+  }
+}
+
+CAMLprim value caml_get_signal_pending_fd(value unused)
+{
+#ifdef _WIN32
+  caml_invalid_argument("caml_get_signal_pending_fd: not supported");
+#else
+  int fd = caml_selfpipe.read_fd;
+  if (fd >= 0) return Val_int(fd);
+
+  caml_plat_lock_non_blocking(&caml_selfpipe.setup_mutex);
+  fd = caml_selfpipe.read_fd;
+  if (fd < 0) {
+#ifdef __linux__
+    fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+    if (fd >= 0) {
+      caml_selfpipe.write_fd = fd;
+      caml_selfpipe.read_fd = fd;
+    }
+#else
+    int pipefds[2];
+    if (pipe(pipefds) == 0) {
+      for (int i = 0; i < 2; i++) {
+        fcntl(pipefds[i], F_SETFD, FD_CLOEXEC);
+        fcntl(pipefds[i], F_SETFL, O_NONBLOCK);
+      }
+      caml_selfpipe.write_fd = pipefds[1];
+      fd = pipefds[0];
+      caml_selfpipe.read_fd = fd;
+    }
+#endif
+  }
+  caml_plat_unlock(&caml_selfpipe.setup_mutex);
+
+  if (fd < 0) caml_sys_error(NO_ARG);
+  mark_selfpipe_if_pending();
+  return Val_int(fd);
+#endif
+}
 
 /* Check whether there is an unblocked pending signal.
    This is relatively expensive, so only call it once we're sure there's
@@ -105,10 +202,13 @@ CAMLexport caml_result caml_process_pending_signals_res(void)
   sigset_t set;
 #endif
 
+  /* Drain before checking: a signal arriving later re-marks the fd */
+  clear_selfpipe();
+
   /* Check that there is indeed a pending signal before issuing the
       syscall in [pthread_sigmask]. */
   if (!caml_check_pending_signals())
-    return Result_unit;
+    goto out;
 
 #ifdef POSIX_SIGNALS
   pthread_sigmask(/* dummy */ SIG_BLOCK, NULL, &set);
@@ -141,6 +241,11 @@ CAMLexport caml_result caml_process_pending_signals_res(void)
     }
   next_word: /* skip */;
   }
+out:
+  /* Signals may remain pending, e.g. masked in this thread; keep the fd
+     readable for other threads. (The exception returns above need no
+     re-mark: they leave the interrupt armed, so another pass ends here.) */
+  mark_selfpipe_if_pending();
   return Result_unit;
 }
 
@@ -154,6 +259,7 @@ CAMLexport void caml_record_signal(int signal_number)
   i = signal_number - 1;
   atomic_fetch_or(&caml_pending_signals[i / BITS_PER_WORD],
                   (uintnat)1 << (i % BITS_PER_WORD));
+  mark_selfpipe();
   /* We interrupt all domains when a signal arrives. Signals (SIGINT,
      SIGALRM...) arrive infrequently-enough that this is affordable.
      This is a strategy that makes as little assumptions as possible

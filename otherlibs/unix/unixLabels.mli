@@ -1985,3 +1985,7 @@ val setsid : unit -> int
    its controlling terminal.
 
    @raise Invalid_argument on Windows *)
+
+val signal_pending_fd : unit -> file_descr
+(** Returns a file descriptor which becomes readable when signals
+    are pending *)

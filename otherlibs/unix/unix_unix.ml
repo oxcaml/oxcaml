@@ -1280,3 +1280,6 @@ type flow_action = TCOOFF | TCOON | TCIOFF | TCION
 external tcflow: file_descr -> flow_action -> unit @@ portable = "caml_unix_tcflow"
 
 external setsid : unit -> int @@ portable = "caml_unix_setsid"
+
+external signal_pending_fd : unit -> file_descr @@ portable
+  = "caml_get_signal_pending_fd"
