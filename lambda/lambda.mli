@@ -627,9 +627,11 @@ and value_kind_non_null =
   | Pvariant of {
       consts : int list;
       non_consts : (int * constructor_shape) list;
-      (** [non_consts] must be non-empty.  For constant variants [Pintval]
-          must be used.  This causes a small loss of precision but it is not
-          expected to be significant. *)
+      (** [consts] and [non_consts] are not both empty.  [non_consts] may be
+          empty: [layout_bool] has the constants 0 and 1 and no other
+          constructor.  [Typeopt] gives [Pintval] to a variant type whose
+          constructors are all constant.  This causes a small loss of
+          precision but it is not expected to be significant. *)
     }
   | Parrayval of array_kind
   | Pboxedvectorval of boxed_vector
