@@ -60,17 +60,19 @@ jobs:
             os: warp-ubuntu-latest-x64-8x
             sysdeps: gdb
 
+          # The compiler is built, and only the tests of Lean code run.
+          # libio-pty-perl is for the checks that need a terminal.
           - name: multidomain lean (x86_64-linux)
             config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
-            sysdeps: gdb
-            lean_tests: true
+            sysdeps: libio-pty-perl
+            lean_tests_only: true
 
           - name: multidomain lean (aarch64-linux)
             config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-arm64-8x
-            sysdeps: gdb
-            lean_tests: true
+            sysdeps: libio-pty-perl
+            lean_tests_only: true
 
           - name: multidomain stack-checks (x86_64-linux)
             config: --enable-stack-checks --enable-poll-insertion --enable-multidomain
@@ -433,7 +435,7 @@ jobs:
         run: make check-hacking-testing
 
       - name: Run OxCaml testsuite
-        if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && steps.build.conclusion == 'success' && always()
+        if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && matrix.lean_tests_only != true && steps.build.conclusion == 'success' && always()
         run: bash tools/ci/actions/run-make-target.sh runtest
         env:
           COLLECT_METRICS: ${{ matrix.collect_metrics }}
@@ -443,7 +445,7 @@ jobs:
           USE_RUNTIME: ${{ matrix.use_runtime }}
 
       - name: Run upstream testsuite
-        if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && steps.build.conclusion == 'success' && always()
+        if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && matrix.lean_tests_only != true && steps.build.conclusion == 'success' && always()
         run: bash tools/ci/actions/run-make-target.sh runtest-upstream
         env:
           COLLECT_METRICS: ${{ matrix.collect_metrics }}
@@ -453,7 +455,7 @@ jobs:
           USE_RUNTIME: ${{ matrix.use_runtime }}
 
       - name: Check compilers use their own libdir under another runtime
-        if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && steps.build.conclusion == 'success' && always()
+        if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && matrix.lean_tests_only != true && steps.build.conclusion == 'success' && always()
         env:
           INSTALL_PATH: ${{ matrix.install_path }}
         run: |
@@ -467,11 +469,12 @@ jobs:
           [ "$lib1" = "$prefix/lib/ocaml" ] && [ "$lib2" = "$prefix.new/lib/ocaml" ]
 
       - name: Run upstream test-in-prefix harness
-        if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && steps.build.conclusion == 'success' && always()
+        if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && matrix.lean_tests_only != true && steps.build.conclusion == 'success' && always()
         run: make test-in-prefix-no-rebuild
 
       - name: Install the Lean toolchain
-        if: matrix.lean_tests == true && steps.build.conclusion == 'success'
+        if: matrix.lean_tests_only == true && steps.build.conclusion == 'success' && always()
+        id: lean_toolchain
         # elan 4.5.0 for Linux, checked against the digest of its release.
         run: |
           if [[ "$RUNNER_ARCH" == "X64" ]]; then
@@ -495,7 +498,8 @@ jobs:
       # The compile tests and benchmark programs of Lean's repository, at the
       # commit that the toolchain was built from.
       - name: Check out Lean's compile tests and benchmark programs
-        if: matrix.lean_tests == true && steps.build.conclusion == 'success'
+        if: steps.lean_toolchain.conclusion == 'success' && always()
+        id: lean_sources
         run: |
           version=$(lean --version)
           commit=$(echo "$version" | sed -n 's/.*commit \([0-9a-f]*\).*/\1/p')
@@ -514,9 +518,13 @@ jobs:
             exit 1
           fi
 
+      # The seed of the randomised checks changes with each run of the
+      # workflow, and is the same when a run is repeated.
       - name: Run the tests and benchmarks of Lean code
-        if: matrix.lean_tests == true && steps.build.conclusion == 'success'
-        run: make runtest-lean LEAN_SOURCES="$RUNNER_TEMP/lean4"
+        if: steps.lean_sources.conclusion == 'success' && always()
+        run: |
+          make runtest-lean LEAN_SOURCES="$RUNNER_TEMP/lean4" \
+            LEAN_TEST_SEED="$GITHUB_RUN_NUMBER"
 
       - name: Check installed library metadata
         if: matrix.check_installed == true
@@ -525,7 +533,7 @@ jobs:
           make check-installed
 
       - name: Run minimizer
-        if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && steps.build.conclusion == 'success' && always()
+        if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && matrix.lean_tests_only != true && steps.build.conclusion == 'success' && always()
         run: bash tools/ci/actions/run-make-target.sh minimizer
         env:
           COLLECT_METRICS: ${{ matrix.collect_metrics }}
