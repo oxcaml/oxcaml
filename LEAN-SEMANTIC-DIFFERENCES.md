@@ -134,7 +134,11 @@ What is not supported at all (the elaborator, C code written against
   the default, each runs in a fiber, and one that waits gives its domain
   to another task. When tasks do not run in fibers (see "Stack size"), a
   waiting task keeps its domain and the pool grows, up to 96 workers. Lean
-  grows its pool without that bound.
+  grows its pool without that bound. A task in a fiber that has waited goes
+  on when a worker is free: if every worker runs a task that never waits (a
+  loop that polls a flag, for instance), it does not go on, where Lean
+  resumes it on the thread it waited on. Such loops belong in dedicated
+  tasks (`Task.Priority.dedicated`), which have domains of their own.
 - **Stack size.** A fiber's stack is fixed when the program starts, at one
   million words (8 MiB, the usual size of the main stack) unless
   `-ocamlrunparam` or `OCAMLRUNPARAM` sets `Xfiber_stack_size`. If the main
