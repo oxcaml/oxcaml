@@ -36,12 +36,13 @@
     variables are only used for sleeping.
 
     A domain that waits for a task ([Task.get]) runs the task if nothing has
-    started it. Otherwise, a waiting task that runs in a fiber is removed from
-    its worker. The wait performs [Suspend], the worker continues with other
-    tasks, and any worker resumes the suspended task once one of the tasks that
-    it waits for has finished. A task may therefore move from one domain to
-    another at each wait, and the parts of [context] that belong to it move with
-    it. A task that runs on the stack of its worker sleeps there instead.
+    started it, unless the task is synchronous or dedicated ([may_run_here]).
+    Otherwise, a waiting task that runs in a fiber is removed from its worker.
+    The wait performs [Suspend], the worker continues with other tasks, and any
+    worker resumes the suspended task once one of the tasks that it waits for
+    has finished. A task may therefore move from one domain to another at each
+    wait, and the parts of [context] that belong to it move with it. A task that
+    runs on the stack of its worker sleeps there instead.
 
     The type checker checks this file for data races, with two exceptions. The
     first is where a mode crossing is justified in a comment ([fiber],
@@ -1501,9 +1502,13 @@ let in_synchronous_task () =
     it. A synchronous task is left to the code that finishes the task that it
     depends on, which starts such tasks in turn, as Lean does. A waiting task
     runs it only if the waiting task is itself synchronous. The waiting task may
-    then be running in that same turn, in which case Lean panics. *)
+    then be running in that same turn, in which case Lean panics. A dedicated
+    task is left to its domain. Run by a waiting task of the pool, it would
+    occupy a worker for as long as it ran. *)
 let may_run_here (cell : cell) =
-  cell.priority <> synchronous || in_synchronous_task ()
+  if cell.priority = synchronous
+  then in_synchronous_task ()
+  else cell.priority <> dedicated
 
 (** Waits for [cell] to finish, running it in the calling domain if nothing has
     started it. *)
