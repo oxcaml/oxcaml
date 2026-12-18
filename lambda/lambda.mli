@@ -1014,14 +1014,6 @@ type pop_region =
   | Popped_region
   | Same_region
 
-type proof_obligation =
-  | Semantic_type of Types.type_expr
-
-(** Why is an [Lsafe] body considered safe? By proof or by assumption? *)
-type why_safe =
-  | Assumed_safe
-  | Proven_safe of Env.summary * proof_obligation
-
 (** The lambda type is shared across multiple phases of compilation, where some
   constructors are invalid at different stages.
 
@@ -1096,8 +1088,39 @@ type lambda =
   (* [Linstantiate] should only exist in the tlambda stage. *)
   | Linstantiate of lambda_apply
   (* [Lsafe] should only exist in the tlambda stage. *)
-  (** An unsafe operation claimed to be safe, by proof or by assumption. *)
   | Lsafe of why_safe * lambda
+  (** An unsafe operation claimed to be safe, by proof or by assumption. *)
+
+(** Why is an [Lsafe] body considered safe? By proof or by assumption? *)
+and why_safe =
+  | Assumed_safe
+  | Proven_safe of Env.summary * proof_obligation
+
+and proof_obligation =
+  | Semantic_type of Types.type_expr
+  (** This expression is always well-behaved within this type, regardless of
+      whether the type-checker was asked to accept it (e.g. for [Obj.magic]). *)
+  | Law of law
+  (** This law holds. Note that this has nothing to do with the body under this
+      law; this is merely a marker of where the law was written. *)
+
+and law = {
+  law_id : Ident.t;
+  parameters : law_parameter list;
+  preconditions : equality list;
+  conclusion : equality;
+}
+
+and law_parameter = {
+  param_id : Ident.t;
+  param_type : Types.type_expr;
+}
+
+and equality = {
+  lhs : lambda;
+  rhs : lambda; (* Often just [true], but not always. *)
+  ty : Types.type_expr;
+}
 
 and rec_binding = {
   id : Ident.t;

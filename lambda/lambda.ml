@@ -1249,13 +1249,6 @@ type pop_region =
   | Popped_region
   | Same_region
 
-type proof_obligation =
-  | Semantic_type of Types.type_expr
-
-type why_safe =
-  | Assumed_safe
-  | Proven_safe of Env.summary * proof_obligation
-
 type lambda =
     Lvar of Ident.t
   | Lmutvar of Ident.t
@@ -1292,6 +1285,32 @@ type lambda =
   | Ltemplate of lfunction
   | Linstantiate of lambda_apply
   | Lsafe of why_safe * lambda
+
+and why_safe =
+  | Assumed_safe
+  | Proven_safe of Env.summary * proof_obligation
+
+and proof_obligation =
+  | Semantic_type of Types.type_expr
+  | Law of law
+
+and law = {
+  law_id : Ident.t;
+  parameters : law_parameter list;
+  preconditions : equality list;
+  conclusion : equality;
+}
+
+and law_parameter = {
+  param_id : Ident.t;
+  param_type : Types.type_expr;
+}
+
+and equality = {
+  lhs : lambda;
+  rhs : lambda;
+  ty : Types.type_expr;
+}
 
 and rec_binding = {
   id : Ident.t;
@@ -2721,6 +2740,32 @@ let build_substs update_env ?(freshen_bound_variables = false) s =
         Lregion (subst s l e, layout)
     | Lexclave e ->
         Lexclave (subst s l e)
+    | Lsafe
+        (Proven_safe
+           (env, Law { law_id; parameters; preconditions; conclusion }),
+         e) ->
+        let parameters, l' =
+          List.fold_right
+            (fun p (params, l) ->
+               let param_id, _, l = bind p.param_id debug_uid_none l in
+               { p with param_id } :: params, l)
+            parameters
+            ([], l)
+        in
+        let clause { lhs; rhs; ty } =
+          { lhs = subst s l' lhs
+          ; rhs = subst s l' rhs
+          ; ty
+          }
+        in
+        let law =
+          { law_id
+          ; parameters
+          ; preconditions = List.map clause preconditions
+          ; conclusion = clause conclusion
+          }
+        in
+        Lsafe (Proven_safe (env, Law law), subst s l e)
     | Lsafe (why, e) ->
         Lsafe (why, subst s l e)
   and subst_list s l li = List.map (subst s l) li

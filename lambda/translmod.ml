@@ -84,6 +84,28 @@ let field_path path field =
     Some(Longident.Ldot(Location.mknoloc p,
          Location.mknoloc (Ident.name field)))
 
+let transl_law ~scopes env (decl : Typedtree.law_declaration) body =
+  match decl.law_law.law_flag with
+  | Testable -> body
+  | Provable ->
+      let clause spec =
+        let lhs = transl_exp ~scopes layout_bool (Translspec.typedtree spec) in
+        { lhs; rhs = Lambda.of_bool true; ty = Predef.type_bool }
+      in
+      let law =
+        Translprim.without_recording_used_primitives
+          (fun () ->
+             { law_id = decl.law_id
+             ; parameters =
+                 List.map
+                   (fun (param_id, param_type) -> { param_id; param_type })
+                   decl.law_law.law_params
+             ; preconditions = List.map clause decl.law_assumptions
+             ; conclusion = clause decl.law_conclusion
+             })
+      in
+      Lsafe (Proven_safe (Env.summary env, Law law), body)
+
 (* Compile type extensions *)
 
 let transl_type_extension ~scopes env rootpath tyext body =
@@ -1181,11 +1203,15 @@ and transl_structure ~scopes loc
                    body),
               repr
           end
+      | Tstr_law decl ->
+          let body, repr =
+            transl_structure ~scopes loc fields cc rootpath final_env rem
+          in
+          transl_law ~scopes item.str_env decl body, repr
       | Tstr_modtype _
       | Tstr_class_type _
       | Tstr_attribute _
-      | Tstr_jkind _
-      | Tstr_law _ ->
+      | Tstr_jkind _ ->
           transl_structure ~scopes loc fields cc rootpath final_env rem
 
 (* construct functor application in "include functor" case *)
@@ -1633,9 +1659,9 @@ let transl_toplevel_item ~scopes item =
   | Tstr_type _
   | Tstr_class_type _
   | Tstr_attribute _
-  | Tstr_jkind _
-  | Tstr_law _ ->
+  | Tstr_jkind _ ->
       lambda_unit
+  | Tstr_law decl -> transl_law ~scopes item.str_env decl lambda_unit
 
 let transl_toplevel_item_and_close ~scopes itm =
   close_toplevel_term
