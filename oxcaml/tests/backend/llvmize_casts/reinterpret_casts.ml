@@ -84,6 +84,10 @@ let () =
   if String.equal Config.architecture "amd64" && Config.no_stack_checks
   then (
     Clflags.llvm_backend := true;
+    (* [Llvmize] names the module's symbols after the current unit. *)
+    Env.set_current_unit
+      (Unit_info.make_dummy ~input_name:"reinterpret_casts.ml"
+         (Compilation_unit.of_string "Reinterpret_casts"));
     Oxcaml_flags.keep_llvmir := true;
     check "Float_of_int64" ~arg:typ_int ~returns:typ_float Float_of_int64;
     check "Int64_of_float" ~arg:typ_float ~returns:typ_int Int64_of_float;
