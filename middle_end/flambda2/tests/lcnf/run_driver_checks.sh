@@ -39,6 +39,9 @@
 # from Lean's libraries is kept in WORK_DIR/_lean. The output of each command
 # run by a check is written to a separate file in WORK_DIR/driver_checks,
 # named after the check.
+#
+# A check that cannot run on this machine, or that has a case that cannot,
+# is reported as SKIP with the reason, and does not change the exit status.
 
 set -eu -o pipefail
 
@@ -125,6 +128,13 @@ runs() {
 # newlines.
 escaped() {
   perl -0777 -p -e 's/\\/\\\\/g; s/\n/\\n/g'
+}
+
+# Records that the running check cannot run, or cannot run one of its cases,
+# and why. The check is then reported as skipped, and not as passed.
+skipped=
+skip() {
+  skipped="${skipped:+$skipped; }$*"
 }
 
 # A client compiled against the interface of a Lean module cannot be linked
@@ -1094,7 +1104,10 @@ END
     new_log "full_stdout_$where.out"
     case $where in
       device)
-        test -w /dev/full || continue
+        if ! test -w /dev/full; then
+          skip "the case of a device, since /dev/full cannot be written to"
+          continue
+        fi
         run_limited "$timeout" "$log.ending" \
           sh -c 'exec ./full_stdout.exe > /dev/full' > "$log" 2>&1 \
           || return 1 ;;
@@ -1121,7 +1134,7 @@ END
 # a pipe or from a terminal, as in Lean. On a terminal, more input can follow
 # the end of the input (Ctrl-D twice). There, getLine used to read again
 # after the end of the input, so it waited and joined the text to the next
-# line. The terminal is created with Perl's IO::Pty, if it is installed.
+# line. The terminal is created with Perl's IO::Pty.
 check_last_line_without_newline() {
   local log ending where
   cat > Lastline.lean <<END
@@ -1157,7 +1170,10 @@ END
         run_limited "$timeout" "$log.ending" \
           sh -c 'printf abc | ./last_line.exe' > "$log" 2>&1 || return 1 ;;
       terminal)
-        perl -MIO::Pty -e 1 2> /dev/null || continue
+        if ! perl -MIO::Pty -e 1 2> /dev/null; then
+          skip "the case of a terminal, since Perl's IO::Pty is not installed"
+          continue
+        fi
         run_limited "$timeout" "$log.ending" \
           perl on_terminal.pl ./last_line.exe > "$log" 2>&1 || return 1 ;;
     esac
@@ -1240,7 +1256,10 @@ def main (args : List String) : IO Unit := do
 END
   compile -c Opens.lean || return 1
   compile $libs Opens.cmx -o opens.exe || return 1
-  (ulimit -n 16200) 2> /dev/null || return 0
+  if ! (ulimit -n 16200) 2> /dev/null; then
+    skip "the limit on open descriptors cannot be raised to 16200"
+    return 0
+  fi
   local times=
   for count in 1000 16000; do
     best=
@@ -2364,10 +2383,15 @@ for check in stale_interface several_inputs archive_order \
     search_path_limits \
     queued_reader_at_the_end; do
   if "check_$check"; then
-    echo "PASS $check"
+    if [ -n "$skipped" ]; then
+      echo "SKIP $check: $skipped"
+    else
+      echo "PASS $check"
+    fi
   else
     echo "FAIL $check"
     failed=1
   fi
+  skipped=
 done
 exit $failed
