@@ -726,10 +726,12 @@ let collect_if_due () = collect_after ~wait:first_wait
 (** [collect_after] for whoever waits for something that only a dropped
     promise may bring: once a hundredth of a second has passed, then twice as
     long each time, up to a second, for the whole program, until a collection
-    finds a dropped promise. *)
+    finds a dropped promise. Every wait goes through here. A program with no
+    promise that has not been resolved has none to find, and never collects
+    here. *)
 let collect_for_promises () =
   let wait = Atomic.get promise_wait in
-  if collect_after ~wait
+  if Atomic.get unresolved > 0 && collect_after ~wait
   then (
     ignore
       (Atomic.compare_and_set promise_wait wait (next_wait wait) : bool);
@@ -1323,8 +1325,8 @@ let () =
 
 (** A domain that is not of the pool waits for [finished ()]. If the pool is
     quiet, only another such domain can still finish a task, or the dropping of
-    a promise, which a collection finds: one is run at once, unless one has
-    just been ([collect_if_due]). Otherwise, one is run now and then, as in
+    a promise, which a collection finds: one is run at once, if one is due
+    ([collect_for_promises]). Otherwise, one is run now and then, as in
     [worker_waits]. *)
 let rec outside_waits ~wait finished =
   drain_dropped ();
@@ -1333,7 +1335,7 @@ let rec outside_waits ~wait finished =
     let epoch = Atomic.get quiet_epoch in
     if quiet (Atomic.get scheduler)
        && (Atomic.get main_asleep || Domain.is_main_domain ())
-       && collect_if_due ()
+       && collect_for_promises ()
     then drain_dropped ();
     if not (finished ())
     then
@@ -1610,11 +1612,12 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
    and collects after a hundredth of a second, then twice as long each time
    up to a second, as a task that waits does: a task may only stop once a
    promise has been dropped. Once there is none, it collects, resolves what
-   that found, and waits again for whatever that let go on. The program ends
-   when no dropped promise has been resolved, by any domain, since the count
-   was read before the first of those waits. None of this is done when the
-   program does not wait for its tasks, or when another domain is ending the
-   process ([Lean_nat.wait_for_tasks_at_exit]).
+   that found, and waits again for whatever that let go on. It only collects
+   while some promise has not been resolved: otherwise there is none to find.
+   The program ends when no dropped promise has been resolved, by any domain,
+   since the count was read before the first of those waits. None of this is
+   done when the program does not wait for its tasks, or when another domain
+   is ending the process ([Lean_nat.wait_for_tasks_at_exit]).
 
    The promises that have been dropped are only resolved, and so the callbacks
    on them only run, in a domain that waits for a task ([wait_for],
@@ -1647,8 +1650,13 @@ let finalize () =
       wake_waiters ());
     (* What is queued may block this domain, which would then never collect:
        the dropped promises are found and resolved first. *)
-    collect ();
-    drain_dropped ();
+    let collect_promises () =
+      if Atomic.get unresolved > 0
+      then (
+        collect ();
+        drain_dropped ())
+    in
+    collect_promises ();
     run_queued ();
     Atomic.set promise_wait first_wait;
     let quiet_now () =
@@ -1665,8 +1673,7 @@ let finalize () =
     in
     let rec settle resolved =
       wait_until_quiet ~wait:first_wait;
-      collect ();
-      drain_dropped ();
+      collect_promises ();
       wait_until_quiet ~wait:first_wait;
       let now_resolved = Atomic.get dropped_resolved in
       if now_resolved <> resolved then settle now_resolved

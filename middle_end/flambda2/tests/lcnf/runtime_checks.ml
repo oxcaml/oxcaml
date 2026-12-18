@@ -2410,6 +2410,65 @@ let claim_collections () =
     exit 1)
   else exit 0
 
+(* The main domain waits, with nothing else running, for each of sixty
+   promises that another domain resolves every 15 ms: it collects no more
+   often than the backoff allows, where it used to collect at each wait. *)
+let wait_for_pulses () =
+  Lean_task.init ();
+  let pulses = Array.init 60 (fun _ -> R.lean_io_promise_new ()) in
+  let spawn = (Domain.spawn [@alert "-use_multicore-unsafe_multidomain"]) in
+  let start = Atomic.make false in
+  let sender =
+    spawn (fun () ->
+        while not (Atomic.get start) do
+          Unix.sleepf 0.0001
+        done;
+        Array.iter
+          (fun pulse ->
+            Unix.sleepf 0.015;
+            R.lean_io_promise_resolve () pulse)
+          pulses)
+  in
+  Gc.full_major ();
+  let cycles = (Gc.quick_stat ()).major_collections in
+  Atomic.set start true;
+  Array.iter
+    (fun pulse ->
+      ignore (Lean_task.get (Lean_task.promise_result pulse) : unit option))
+    pulses;
+  Domain.join sender;
+  let cycles = (Gc.quick_stat ()).major_collections - cycles in
+  if cycles > 27
+  then (
+    prerr_string (Printf.sprintf "%d major cycles" cycles);
+    exit 1)
+  else exit 0
+
+(* A program with no promise collects for none: here the main domain waits
+   for half a second for a task with a domain of its own, which sleeps, and
+   then the end of the program waits as long for another, which prints the
+   number of major cycles that it saw, after the first. *)
+let wait_without_promises () =
+  Lean_task.init ();
+  let sleeper report =
+    let started = Atomic.make false in
+    let task =
+      Lean_task.spawn ~priority:9 (fun () ->
+          let cycles = (Gc.quick_stat ()).major_collections in
+          Atomic.set started true;
+          Unix.sleepf 0.5;
+          report ((Gc.quick_stat ()).major_collections - cycles))
+    in
+    while not (Atomic.get started) do
+      Unix.sleepf 0.0001
+    done;
+    task
+  in
+  prerr_string (string_of_int (Lean_task.get (sleeper Fun.id)));
+  ignore
+    (sleeper (fun cycles -> prerr_string (" " ^ string_of_int cycles))
+      : unit Lean_task.t)
+
 let check_waits_with_many_promises () =
   (match run_again_for_a_while ["many-promises"] with
   | Some (WEXITED 0), _ -> ()
@@ -2422,7 +2481,7 @@ let check_waits_with_many_promises () =
     fail
       "twelve domains that wait with 25,000 promises alive: the program does \
        not end");
-  match run_again_for_a_while ["claims"] with
+  (match run_again_for_a_while ["claims"] with
   | Some (WEXITED 0), _ -> ()
   | Some status, text ->
     fail
@@ -2430,7 +2489,31 @@ let check_waits_with_many_promises () =
        (%s), expected one of them to collect"
       (describe_status status) text
   | None, _ ->
-    fail "domains that ask for collections: the program does not end"
+    fail "domains that ask for collections: the program does not end");
+  (match run_again_for_a_while ["pulses"] with
+  | Some (WEXITED 0), _ -> ()
+  | Some status, text ->
+    fail
+      "the main domain that waits for sixty promises in turn: the program %s \
+       (%s), expected at most nine collections"
+      (describe_status status) text
+  | None, _ ->
+    fail "the main domain that waits for sixty promises: the program does \
+          not end");
+  match run_again_for_a_while ["no-promises"] with
+  | Some (WEXITED 0), text -> (
+    match List.map int_of_string_opt (String.split_on_char ' ' text) with
+    | [Some waiting; Some ending] when waiting <= 2 && ending <= 2 -> ()
+    | _ ->
+      fail
+        "waits in a program without promises saw %S major cycles, expected \
+         no collection"
+        text)
+  | Some status, text ->
+    fail "waits in a program without promises: the program %s (%s)"
+      (describe_status status) text
+  | None, _ ->
+    fail "waits in a program without promises: the program does not end"
 
 (* The end of the process has one owner: the first domain to end it, with
    [IO.Process.exit], an internal panic or [main] returning. Another domain
@@ -2618,6 +2701,8 @@ let () =
   | [_; "failing-hook"] -> spawn_after_failing_hook ()
   | [_; "many-promises"] -> wait_with_many_promises ()
   | [_; "claims"] -> claim_collections ()
+  | [_; "pulses"] -> wait_for_pulses ()
+  | [_; "no-promises"] -> wait_without_promises ()
 
   | [_; "unchecked"; access] ->
     let _, _, run =
