@@ -36,8 +36,9 @@ let unboxed_floats (r : float# t) = r
 (let
   (unboxed_floats =
      (function {nlocal = 0}
-       r[value<(consts ()) (non_consts ([0: float64, value<int>]))>]
-       : (consts ()) (non_consts ([0: float64, value<int>])) r))
+       r[value<
+          (consts ()) (non_consts ([0: addressable float64, value<int>]))>]
+       : (consts ()) (non_consts ([0: addressable float64, value<int>])) r))
   (apply (field_imm 1 (global Toploop!)) "unboxed_floats" unboxed_floats))
 val unboxed_floats : float# t -> float# t = <fun>
 |}]
@@ -64,8 +65,8 @@ let voids (r : unit# t) = r
 (let
   (voids =
      (function {nlocal = 0}
-       r[value<(consts ()) (non_consts ([0: void, value<int>]))>]
-       : (consts ()) (non_consts ([0: void, value<int>])) r))
+       r[value<(consts ()) (non_consts ([0: addressable void, value<int>]))>]
+       : (consts ()) (non_consts ([0: addressable void, value<int>])) r))
   (apply (field_imm 1 (global Toploop!)) "voids" voids))
 val voids : unit# t -> unit# t = <fun>
 |}]
@@ -102,8 +103,9 @@ let all_void (r : unit# single) = r
 [%%expect{|
 (let
   (all_void =
-     (function {nlocal = 0} r[value<(consts ()) (non_consts ([0: void]))>]
-       : (consts ()) (non_consts ([0: void])) r))
+     (function {nlocal = 0}
+       r[value<(consts ()) (non_consts ([0: addressable void]))>]
+       : (consts ()) (non_consts ([0: addressable void])) r))
   (apply (field_imm 1 (global Toploop!)) "all_void" all_void))
 val all_void : unit# single -> unit# single = <fun>
 |}]

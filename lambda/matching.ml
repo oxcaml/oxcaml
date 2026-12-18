@@ -2755,7 +2755,7 @@ let get_expr_args_record ~scopes head
   in
   let lbl_repres, ~variable_sorts =
     Translrepr.transl_record_representation_and_sorts head.pat_env
-      head.pat_loc repres
+      head.pat_loc ~labels:all_labels repres
   in
   let rec make_args pos =
     if pos >= Array.length all_labels then
@@ -3494,9 +3494,7 @@ let complete_pats_constrs = function
         cstr_pat.pat_desc in
       let pat_of_constr cstr =
         let open Patterns.Head in
-        let fake_repr : Types.constructor_representation =
-          Constructor_mixed [| Types.Bits64 |]
-        in
+        let fake_repr = Types.dummy_constructor_representation in
         let sorts =
           List.map
             (fun _ ->

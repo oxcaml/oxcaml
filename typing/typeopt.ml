@@ -248,6 +248,15 @@ let rec classify ~classify_product env ty layout : _ classification =
           match (Env.find_type p env).type_kind with
           | Type_abstract _ ->
               Any
+          | Type_record (_, Record_mixed [| Float64 |], _) -> Float
+          | Type_record
+              (_, Record_mixed [| Void | Bits8 | Bits16 | Untagged_immediate |],
+               _) ->
+              Immediate
+          | Type_record (_, Record_mixed _, _) -> Addr
+          | Type_record
+              ([{ ld_inherit = Inherited }], Record_undetermined, _) ->
+              Any
           | Type_record _ | Type_variant _ | Type_open ->
               Addr
           | Type_record_unboxed_product _ ->
@@ -1120,7 +1129,7 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
     num_nodes_visited,
     non_nullable (Pvariant { consts = []; non_consts = [tag, fields] })
   in
-  let recompute make_rep =
+  let recompute ~operator make_rep =
     match
       List.map (fun (label : Types.label_declaration) ->
         { label with ld_type = Ctype.apply env params label.ld_type args })
@@ -1130,21 +1139,47 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
         (* Reachable if a cmi is missing *)
         num_nodes_visited, non_nullable Pgenval
     | labels ->
-        let types = List.map (fun label -> label.Types.ld_type) labels in
-        match Typedecl.compute_block_shape env types with
+        let fields =
+          List.map
+            (fun (label : Types.label_declaration) ->
+              label.ld_type, operator label)
+            labels
+        in
+        match Typedecl.compute_block_shape env fields with
         | `Undetermined ->
-            of_shape num_nodes_visited Lambda.Constructor_shape_undetermined
+            (match rep, labels with
+             | Record_undetermined, [{ ld_inherit = Inherited }] ->
+                 num_nodes_visited, non_nullable Pgenval
+             | _ ->
+                 of_shape num_nodes_visited
+                   Lambda.Constructor_shape_undetermined)
         | (`Not_mixed | `Mixed _) as shape ->
             value_kind_immutable_record env ~loc ~visited ~depth
               ~num_nodes_visited ~params ~args labels (make_rep shape)
   in
+  let mixed_block shape =
+    let types = List.map (fun label -> Some label.Types.ld_type) labels in
+    let num_nodes_visited, fields =
+      value_kind_mixed_block env ~loc ~visited ~depth ~num_nodes_visited
+        ~shape types
+    in
+    of_shape num_nodes_visited fields
+  in
   match rep with
+  | Record_mixed [| Float64 |] ->
+      num_nodes_visited, non_nullable (Pboxedfloatval Boxed_float64)
+  | Record_mixed [| Void | Bits8 | Bits16 | Untagged_immediate |] ->
+      num_nodes_visited, non_nullable Pintval
+  | Record_mixed [| Float32 | Bits32 |] ->
+      num_nodes_visited, non_nullable Pgenval
   | Record_undetermined ->
-      recompute (function
+      recompute ~operator:Types.field_kind_operator (function
         | `Not_mixed -> Types.Record_boxed
         | `Mixed shape -> Types.Record_mixed shape)
   | Record_inlined (tag, Constructor_undetermined, vrep) ->
-      recompute (fun shape ->
+      (* CR zeisbach: consider computing this directly from the label, which
+         would require changing more sites that deal with [Record_inlined] *)
+      recompute ~operator:(fun _ -> Jkind_types.Kind_operator.Id) (fun shape ->
         let shape =
           match shape with
           | `Not_mixed -> Types.Constructor_uniform_value
@@ -1168,51 +1203,32 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
     Misc.fatal_error
       "Typeopt.value_kind_record: unexpected variable representation"
   | Record_inlined (_, _, Variant_with_null) -> assert false
-  | Record_inlined (_, _, (Variant_boxed _ | Variant_extensible))
-  | Record_boxed | Record_float | Record_ufloat | Record_mixed _ -> begin
+  | Record_mixed shape | Record_inlined (_, Constructor_mixed shape, _) ->
+      mixed_block shape
+  | Record_inlined (_, Constructor_immediate_all_void, _) -> assert false
+  | Record_inlined (_, Constructor_uniform_value, _)
+  | Record_boxed | Record_float | Record_ufloat -> begin
       let num_nodes_visited, fields =
-        match rep with
-        | Record_unboxed | Record_dummy _ | Record_undetermined
-        | Record_variable _
-        | Record_inlined (_, (Constructor_undetermined
-                             | Constructor_variable _
-                             | Constructor_immediate_all_void), _) ->
-            (* The outer match guards against this *)
-            assert false
-        | Record_inlined (_, Constructor_uniform_value, _)
-        | Record_boxed | Record_float | Record_ufloat ->
-            let num_nodes_visited, fields =
-              List.fold_left_map
-                (fun num_nodes_visited (label:Types.label_declaration) ->
-                  let num_nodes_visited = num_nodes_visited + 1 in
-                  let num_nodes_visited, field =
-                    (* We're using the `Pboxedfloatval` value kind for unboxed
-                      floats inside of records. This is kind of a lie, but
-                       that was already happening here due to the float record
-                      optimization. *)
-                    match rep with
-                    | Record_float | Record_ufloat ->
-                      num_nodes_visited,
-                      non_nullable (Pboxedfloatval Boxed_float64)
-                    | Record_inlined _ | Record_boxed ->
-                        value_kind env ~loc ~visited ~depth ~num_nodes_visited
-                          label.ld_type
-                    | Record_mixed _ | Record_unboxed | Record_dummy _
-                    | Record_undetermined | Record_variable _ ->
-                        (* The outer match guards against this *)
-                        assert false
-                  in
-                  num_nodes_visited, field)
-                num_nodes_visited labels
-            in
-            num_nodes_visited, Constructor_shape_uniform fields
-        | Record_inlined (_, Constructor_mixed shape, _)
-        | Record_mixed shape ->
-          let types = List.map (fun label -> label.Types.ld_type) labels in
-          value_kind_mixed_block env ~loc ~visited ~depth ~num_nodes_visited
-            ~shape (List.map (fun t -> Some t) types)
+        List.fold_left_map
+          (fun num_nodes_visited (label : Types.label_declaration) ->
+            let num_nodes_visited = num_nodes_visited + 1 in
+            match rep with
+            | Record_float | Record_ufloat ->
+                (* We're using the `Pboxedfloatval` value kind for unboxed
+                   floats inside of records. This is kind of a lie, but
+                   that was already happening here due to the float record
+                   optimization. *)
+                num_nodes_visited, non_nullable (Pboxedfloatval Boxed_float64)
+            | Record_inlined _ | Record_boxed ->
+                value_kind env ~loc ~visited ~depth ~num_nodes_visited
+                  label.ld_type
+            | Record_mixed _ | Record_unboxed | Record_dummy _
+            | Record_undetermined | Record_variable _ ->
+                (* The outer match guards against this *)
+                assert false)
+          num_nodes_visited labels
       in
-      of_shape num_nodes_visited fields
+      of_shape num_nodes_visited (Constructor_shape_uniform fields)
     end
 
 and value_kind_tuple env ~loc ~visited ~depth ~num_nodes_visited elements =
@@ -1220,7 +1236,10 @@ and value_kind_tuple env ~loc ~visited ~depth ~num_nodes_visited elements =
   let tuple_kind constructor_shape =
     non_nullable (Pvariant { consts = []; non_consts = [0, constructor_shape] })
   in
-  match Typedecl.compute_block_shape env types with
+  match
+    Typedecl.compute_block_shape env
+      (List.map (fun ty -> ty, Jkind_types.Kind_operator.Id) types)
+  with
   | `Undetermined ->
     (* Some element's layout is unknown (e.g. [any]), so we can't know whether
        the tuple is mixed, but it is still a block with tag 0. *)

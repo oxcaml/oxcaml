@@ -182,6 +182,9 @@ let classify_expression : Typedtree.expression -> sd =
     | Texp_record { representation = Record_unboxed;
                     fields = [| _, _, Overridden (_,e) |] } ->
         classify_expression env e
+    | Texp_record { fields; _ } when record_has_inherited_field fields ->
+        (* CR box: support pre-allocation of some boxes when possible. *)
+        Dynamic
     | Texp_record { representation = Record_ufloat; _ } ->
         Dynamic
     | Texp_record _ ->
@@ -826,8 +829,11 @@ let rec expression : Typedtree.expression -> term_judg =
                     representation = rep } ->
         let field_mode =
           match rep with
-          | Record_float -> Dereference
           | Record_unboxed | Record_inlined (_, _, Variant_unboxed) -> Return
+          | _ when record_has_inherited_field es ->
+              (* CR box: consider supporting this. *)
+              Dereference
+          | Record_float -> Dereference
           | Record_boxed | Record_ufloat | Record_mixed _ | Record_variable _
           | Record_inlined
               (_, (Constructor_uniform_value | Constructor_mixed _

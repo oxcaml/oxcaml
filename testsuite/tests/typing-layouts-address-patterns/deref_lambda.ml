@@ -110,7 +110,8 @@ type r = { mutable f : float#; g : string; }
 (let
   (in_element =
      (function {nlocal = 0} r y? : #(?, int64)
-       (make_unboxed_product #(?, int64) r (idx_mixed_field  (float64,?) 0 ))))
+       (make_unboxed_product #(?, int64) r
+         (idx_mixed_field  (addressable float64,?) 0 ))))
   (makeblock 0 in_element))
 val in_element : r -> 'a -> float# addr = <fun>
 |}]
