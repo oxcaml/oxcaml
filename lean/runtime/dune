@@ -107,6 +107,7 @@
  (enabled_if
   (= %{context_name} main))
  (files
-  (META as lean_runtime/META))
+  (META as lean_runtime/META)
+  (LICENSE as lean_runtime/LICENSE))
  (section lib)
  (package ocaml))

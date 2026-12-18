@@ -2185,6 +2185,18 @@ END
   fi
 }
 
+# The sources of the runtime are installed with the licence to which their
+# headers refer.
+check_installed_licence() {
+  local dir
+  dir=$("${ocamlopt%% *}" -where)/lean_runtime || return 1
+  if [ ! -f "$dir/LICENSE" ]; then
+    echo "  $check: $dir has no file LICENSE, to which the sources of the" \
+      "runtime installed there refer"
+    return 1
+  fi
+}
+
 # A module whose unit cannot be an OxCaml unit is rejected, with a message
 # that names the module and the unit and explains what to do.
 check_unit_names() {
@@ -2962,6 +2974,7 @@ for check in stale_interface several_inputs archive_order \
     options_of_generated_files \
     common_mistakes \
     options_that_do_not_apply \
+    installed_licence \
     needed_units \
     ordinary_link \
     queued_reader_at_the_end; do
