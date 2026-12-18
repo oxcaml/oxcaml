@@ -61,20 +61,6 @@ fi
 
 
 
-# The boot compiler's install directory, relative to the checkout $1: older
-# revisions place it in _build/_bootinstall, newer ones in _bootinstall.
-bootinstall_dir () {
-  if [ -d "$1/_bootinstall/bin" ]; then
-    echo _bootinstall
-  elif [ -d "$1/_build/_bootinstall/bin" ]; then
-    echo _build/_bootinstall
-  else
-    echo "No boot compiler installation found in $1" >&2
-    exit 1
-  fi
-}
-
-
 BUILDDIR=$(mktemp -d)
 if [ ! -d "$BUILDDIR" ]; then
     echo "Failed to create temporary directory $BUILDDIR"
@@ -120,12 +106,8 @@ $AUTOCONF
 ./configure --enable-ocamltest --enable-warn-error --enable-keep-compiler-asm --prefix="$INSTALL_PATH"
 make boot-compiler
 # hack: we copy over the boot compiler from the revision compiler
-REVISION_BOOTINSTALL=$(bootinstall_dir "$REVISION_DIR") || exit 1
-BASE_REVISION_BOOTINSTALL=$(bootinstall_dir .) || exit 1
-for prog in ocamlopt.opt ocamlopt; do
-  cp -L -R -f "$REVISION_DIR/$REVISION_BOOTINSTALL/bin/$prog" \
-    "$BASE_REVISION_BOOTINSTALL/bin/"
-done
+cp -L -R -f "$REVISION_DIR/_bootinstall/bin/ocamlopt.opt" _bootinstall/bin/
+cp -L -R -f "$REVISION_DIR/_bootinstall/bin/ocamlopt" _bootinstall/bin/
 make -o boot-compiler _install
 cp -R -f _install/. "$TARGETDIR/base-compiler-revision/_install/"
 cp -R -f _build/. "$TARGETDIR/base-compiler-revision/_build/"
