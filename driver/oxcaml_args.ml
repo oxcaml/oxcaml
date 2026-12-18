@@ -385,9 +385,10 @@ let mk_leanopt f = ("-leanopt", Arg.String f, "<opt>  Pass option <opt> to Lean"
 let mk_lean_dir f =
   ( "-lean-dir",
     Arg.String f,
-    "<dir>  Directory in which to keep the files generated from Lean's \
-     libraries when compiling .lean files, including the archive lean_lib to \
-     link against (default: _lean)" )
+    "<dir>  Directory in which to keep the files generated when compiling \
+     .lean files: the compiled modules of Lean's libraries, with the archive \
+     lean_lib to link against, and the files that Lean and the exporter \
+     write for each .lean file (default: _lean)" )
 
 let mk_lean_root f =
   ( "-lean-root",
