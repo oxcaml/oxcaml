@@ -1835,6 +1835,28 @@ check_cache_repairs() {
   )
 }
 
+# The units of Lean's libraries that a command compiles stay compiled when a
+# later compilation of the same command fails. The next command would
+# otherwise compile all of them again.
+check_library_units_kept() {
+  rm -rf kept || return 1
+  mkdir kept || return 1
+  cat > kept/Kept.lean <<END
+prelude
+import Init.Data.Repr
+def kept (n : Nat) : String := (repr n).pretty
+END
+  echo 'let () = print_endline (1 + 1)' > kept/bad.ml
+  fails_with "This expression has type int" \
+    sh -c "cd kept && $ocamlopt -O3 -lean $lean Kept.lean bad.ml -o kept.exe" \
+    || return 1
+  if [ ! -f kept/_lean/Init__Prelude.cmx ]; then
+    echo "  $check: the failure of bad.ml removed the .cmx files of the" \
+      "units of Lean's libraries; see $PWD/kept/_lean"
+    return 1
+  fi
+}
+
 # The module of a file is given by its path below -lean-root, whether the
 # file and the root are given as relative or absolute paths. A file that is
 # not below the root is rejected.
@@ -2735,6 +2757,7 @@ for check in stale_interface several_inputs archive_order \
     search_path_limits \
     lean_deps_spaces wide_constructors module_names names_of_lean_modules \
     lost_ctoridx_position type_variables distinct_names \
+    library_units_kept \
     needed_units \
     ordinary_link \
     queued_reader_at_the_end; do

@@ -263,12 +263,24 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
                   ~prefixname:(Unit_info.prefix info.target)
                   ~ppf_dump:info.ppf_dump ~compilation_unit:info.module_name)
           in
-          Compilenv.save_unit_info
-            (Unit_info.Artifact.filename
-               (Unit_info.artifact info.target
-                  ~extension:Backend.ext_flambda_obj))
-            ~main_module_block_format ~static_data:(Slambda.CU_data.empty ());
-          Warnings.check_fatal ())
+          (* The .cmx file is written under another name, and renamed once the
+             compilation has succeeded. A later compilation of the same command
+             that fails removes the files registered by
+             [Misc.protect_output_to_file], which then no longer include this
+             one. The driver compiles the units of Lean's libraries in the
+             command that first needs them, and the next command would otherwise
+             compile them all again. *)
+          let cmx =
+            Unit_info.artifact info.target ~extension:Backend.ext_flambda_obj
+            |> Unit_info.Artifact.filename
+          in
+          let unfinished = cmx ^ ".tmp" in
+          (* An existing file of that name is removed, not written through. *)
+          (try Sys.remove unfinished with Sys_error _ -> ());
+          Compilenv.save_unit_info unfinished ~main_module_block_format
+            ~static_data:(Slambda.CU_data.empty ());
+          Warnings.check_fatal ();
+          Sys.rename unfinished cmx)
 
   let implementation ~start_from ~source_file ~output_prefix ~keep_symbol_tables
       =
