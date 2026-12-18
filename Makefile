@@ -344,6 +344,23 @@ ppxlib-jane-build-boot:
 .PHONY: ast-dependent-libs-build-boot
 ast-dependent-libs-build-boot: ppxlib-jane-build-boot
 
+# js_of_ocaml against the upstream compiler. It needs to be copied into a separate
+# directory in order to run [unprivatize_deps], which find-and-replaces e.g.
+# OxCaml's [oxcaml_private_cmdliner] -> upstream [cmdliner].
+JSOO_BOOT_PACKAGES = js_of_ocaml-compiler,js_of_ocaml-runtime,js_of_ocaml,js_of_ocaml-ppx,wasm_of_ocaml-compiler,js_of_ocaml-toplevel
+jsoo_boot_src = _build/jsoo-boot-src
+
+.PHONY: jsoo-build-boot
+jsoo-build-boot:
+	rm -rf $(jsoo_boot_src)
+	mkdir -p $(jsoo_boot_src)
+	cp -R external/js_of_ocaml/. $(jsoo_boot_src)
+	rm -rf $(jsoo_boot_src)/_build
+	rm -rf $(jsoo_boot_src)/oxcaml-private
+	cd $(jsoo_boot_src) && $(opam_exec) ocaml -noinit tools/unprivatize_deps.ml
+	cd $(jsoo_boot_src) && $(dune) build -p $(JSOO_BOOT_PACKAGES) @install
+
+
 $(ast_dependent_libs_deps)/ppx_derivers: src_var = PPXLIB_PPX_DERIVERS_SRC
 $(ast_dependent_libs_deps)/sexp_type: src_var = PPXLIB_SEXP_TYPE_SRC
 $(ppxlib_private_deps)/lrgrep: src_var = PPXLIB_LRGREP_SRC
