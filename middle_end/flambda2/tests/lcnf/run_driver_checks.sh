@@ -1047,17 +1047,22 @@ END
 # Reading a standard input that does not block, with nothing to read yet,
 # fails with EAGAIN as in Lean; the read used to raise Sys_blocked_io out of
 # the program. A read that has some bytes when the next would block returns
-# them, as in Lean: they used to be lost, with the read failing.
+# them, as in Lean: they used to be lost, with the read failing. A getLine
+# that has part of a line fails, as in Lean, and leaves it for the next: it
+# used to return the part. (Lean's next getLine fails too, for ever.)
 check_nonblocking_standard_input() {
   local log ending wanted
   cat > Nonblocking.lean <<END
 def main (args : List String) : IO Unit := do
   let s ← IO.getStdin
-  if args == ["partial"] then
+  if args == ["partial"] || args == ["line"] then
     for _ in [0:2] do
-      try IO.println (← s.read 8)
+      IO.sleep 150
+      try
+        if args == ["line"] then IO.println (repr (← s.getLine))
+        else IO.println (← s.read 8)
       catch e => IO.println s!"caught: {e}"
-      IO.sleep 400
+      IO.sleep 250
   else
     try IO.println s!"line: {← s.getLine}"
     catch e => IO.println s!"caught: {e}"
@@ -1078,20 +1083,26 @@ unavailable)"
       "see $PWD/$log"
     return 1
   fi
-  new_log nonblocking_partial.out
-  run_limited "$timeout" "$log.ending" sh -c '{ printf 123; sleep 0.2;
-    printf "4567\n"; } | perl -MFcntl=F_SETFL,O_NONBLOCK -e "fcntl(STDIN,
-    F_SETFL, O_NONBLOCK) or die; exec @ARGV" ./nonblocking.exe partial' \
-    > "$log" 2>&1
-  ending=$(cat "$log.ending")
-  wanted=$(printf '[49, 50, 51]\n[52, 53, 54, 55, 10]')
-  if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != "$wanted" ]; then
-    echo "  $check: nonblocking.exe partial with 3 bytes, then 5" \
-      "$(describe_ending "$timeout" "$ending"), output" \
-      "\"$(escaped < "$log")\"; expected exit 0 and the 3 bytes, then" \
-      "the 5: \"$(printf '%s' "$wanted" | escaped)\"; see $PWD/$log"
-    return 1
-  fi
+  local eagain=$wanted case
+  for case in partial line; do
+    case $case in
+      partial) wanted=$(printf '[49, 50, 51]\n[52, 53, 54, 55, 10]') ;;
+      line) wanted=$(printf '%s\n"1234567\\n"' "$eagain") ;;
+    esac
+    new_log "nonblocking_$case.out"
+    run_limited "$timeout" "$log.ending" sh -c '{ printf 123; sleep 0.3;
+      printf "4567\n"; } | perl -MFcntl=F_SETFL,O_NONBLOCK -e "fcntl(STDIN,
+      F_SETFL, O_NONBLOCK) or die; exec @ARGV" ./nonblocking.exe '"$case" \
+      > "$log" 2>&1 || return 1
+    ending=$(cat "$log.ending") || return 1
+    if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != "$wanted" ]; then
+      echo "  $check: nonblocking.exe $case with 3 bytes, then 5" \
+        "$(describe_ending "$timeout" "$ending"), output" \
+        "\"$(escaped < "$log")\"; expected exit 0 and" \
+        "\"$(printf '%s' "$wanted" | escaped)\"; see $PWD/$log"
+      return 1
+    fi
+  done
 }
 
 # A host that starts the runtime with Program.start_in_host keeps its own

@@ -314,7 +314,7 @@ type stream =
    then read nothing. What reads from one is given a function to call then,
    which returns once there may be something to read, and reads again.
    Without one, a read that has some bytes already returns them, as [fread]
-   and [getline] do; one that has none fails ([protect]). *)
+   does; one that has none fails ([protect]). *)
 let blocked wait ~some =
   match wait with
   | Some wait ->
@@ -352,15 +352,31 @@ let make_valid_utf_8 bytes =
     valid 0;
     Buffer.contents buffer
 
-(* A line with its terminator, or what is left at the end of the input. *)
+(* The number of bytes up to the end of the first line in the buffer of the
+   channel, which it fills if need be; minus the number of bytes in it if it
+   is full, or at the end of the input, without the end of a line. *)
+external scan_line : In_channel.t -> int = "caml_ml_input_scan_line"
+
+(* A line with its terminator, or what is left at the end of the input. A
+   line is only taken out of the channel once all of it is there: if the
+   descriptor does not block and the rest has not come, the read fails, as
+   in Lean, and the next one gets the whole line. Only a line longer than the
+   buffer of the channel, part of which has to be taken out to make room, is
+   returned as far as it has come then, rather than lost. *)
 let input_line_raw ?wait channel =
   let buffer = Buffer.create 80 in
-  let rec loop () =
-    match In_channel.input_char channel with
+  let take n =
+    match In_channel.really_input_string channel n with
+    | Some bytes -> Buffer.add_string buffer bytes
     | None -> ()
-    | Some c ->
-      Buffer.add_char buffer c;
-      if c <> '\n' then loop ()
+  in
+  let rec loop () =
+    match scan_line channel with
+    | 0 -> ()
+    | n when n > 0 -> take n
+    | n ->
+      take (-n);
+      loop ()
     | exception Sys_blocked_io ->
       if blocked wait ~some:(Buffer.length buffer > 0) then loop ()
   in
