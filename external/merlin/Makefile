@@ -16,7 +16,7 @@ export RUNTIME_DIR
 .PHONY: build test test-promote parent-install parent-boot-config
 
 parent-boot-config:
-	$(MAKE) -C $(PARENT) _build/_bootinstall
+	$(MAKE) -C $(PARENT) _bootinstall
 
 parent-install:
 	$(MAKE) -C $(PARENT) install

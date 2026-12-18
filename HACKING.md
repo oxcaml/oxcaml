@@ -163,7 +163,7 @@ For small examples that don't need the stdlib or any other library provided by t
 compiler distribution, it suffices to have run `make hacking`, followed by
 something like:
 ```
-./_build/_bootinstall/bin/ocamlopt.opt -nostdlib -nopervasives -c test.ml
+./_bootinstall/bin/ocamlopt.opt -nostdlib -nopervasives -c test.ml
 ```
 
 ## Using the OCaml debugger to debug the compiler
