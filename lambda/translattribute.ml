@@ -341,6 +341,8 @@ let rec add_inline_attribute expr loc attributes =
   | Lsafe (why, body) ->
     let body' = add_inline_attribute body loc attributes in
     if body == body' then expr else Lsafe (why, body')
+  | Lsealed (mty, body) ->
+    Lsealed (mty, add_inline_attribute body loc attributes)
   | _ -> expr
 
 let add_specialise_attribute expr loc attributes =
