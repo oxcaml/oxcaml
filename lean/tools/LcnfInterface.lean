@@ -36,6 +36,15 @@ the declarations, following the reductions and erasures performed by the Lean
 compiler ([toLCNFType], [toMonoType] and [toImpureType]). Anything whose
 representation is not known to match an OxCaml type becomes [Obj.t].
 
+A type variable of an interface stands for a type parameter of a Lean
+declaration. Where the translation drops a part of a Lean type that mentions
+a type parameter, or turns it into [Obj.t], OxCaml no longer relates that
+occurrence of the parameter to the others. A client could then choose a type
+for the variable that the value does not have. The translation therefore
+records the type variables that it loses in this way (see [lose]). Such a
+variable becomes [Obj.t] throughout the type of a value, and a type that
+loses one of its parameters is declared abstract.
+
 The choices made here also determine the shape of the unit. The declarations
 that have values in the interface are the roots of the unit. The units whose
 types the interface names are among the dependencies of the unit. The type of
@@ -87,6 +96,10 @@ inductive Ty where
   stored. -/
   | void
   | obj
+  /-- A family of types that is not constant, as an argument of a type. The
+  values whose types are given by the family have no common OxCaml type, so
+  it is printed as [Obj.t]. -/
+  | family
   deriving Inhabited
 
 def paren (b : Bool) (s : String) : String := if b then s!"({s})" else s
@@ -101,17 +114,31 @@ partial def Ty.print (prec : Nat) : Ty → String
   | .arrow a b => paren (prec > 0) s!"{a.print 1} -> {b.print 0}"
   | .tuple ts => paren (prec > 1) (" * ".intercalate (ts.map (·.print 2)))
   | .erased | .void => "unit"
-  | .obj => "Obj.t"
+  | .obj | .family => "Obj.t"
 
 partial def Ty.hasObj : Ty → Bool
   | .obj => true
   | .con _ as | .tuple as => as.any hasObj
   | .arrow a b => a.hasObj || b.hasObj
-  | .var _ | .erased | .void => false
+  | .var _ | .erased | .void | .family => false
 
 def Ty.isErased : Ty → Bool
   | .erased | .void => true
   | _ => false
+
+partial def Ty.hasVar (v : String) : Ty → Bool
+  | .var w => v == w
+  | .con _ as | .tuple as => as.any (hasVar v)
+  | .arrow a b => a.hasVar v || b.hasVar v
+  | .erased | .void | .obj | .family => false
+
+/-- A type with [Obj.t] in place of the given type variables. -/
+partial def Ty.without (vars : Std.HashSet String) : Ty → Ty
+  | .var v => if vars.contains v then .obj else .var v
+  | .con n as => .con n (as.map (·.without vars))
+  | .arrow a b => .arrow (a.without vars) (b.without vars)
+  | .tuple ts => .tuple (ts.map (·.without vars))
+  | ty => ty
 
 /-- The keywords of OxCaml ([all_keywords] in parsing/lexer.mll), and a few
 keywords of earlier versions. -/
@@ -185,6 +212,33 @@ def fresh (used : String → Bool) (s : String) : String := Id.run do
   while used s!"{s}_{i}" do i := i + 1
   return s!"{s}_{i}"
 
+/-- A different identifier for each item. An item has the identifier
+[wanted] if no other item wants it, or if [keeps] it. Otherwise it has the
+identifier [other], which must differ from those of all the other items.
+
+The identifier of an item therefore depends on the item, and on whether
+other items want the same identifier, but not on the order of the items. A
+new declaration then cannot silently take the identifier of an existing
+one, unless it [keeps] it. -/
+def distinct (items : Array α) (wanted other : α → String)
+    (keeps : α → Bool := fun _ => false) : Array String :=
+  let count : Std.HashMap String Nat := items.foldl (init := {}) fun m item =>
+    m.alter (wanted item) fun n => some (n.getD 0 + 1)
+  items.map fun item =>
+    if count[wanted item]? == some 1 || keeps item then wanted item
+    else other item
+
+/-- [distinct] for Lean names. Of the names for which [ident] returns the
+same identifier, the name that is spelt as that identifier keeps it. The
+others have the identifier followed by [_Lean_] and their own Lean name, as
+Lean writes it in the names of C functions ([Name.mangle]). [ident] returns
+identifiers that have no capital letter after their first character, so an
+identifier with [_Lean_] differs from all of them. -/
+def distinctIdents (ident : Name → String) (names : Array Name) :
+    Array String :=
+  distinct names ident (fun n => s!"{ident n}_Lean_{n.mangle ""}")
+    (fun n => n.toString (escape := false) == ident n)
+
 def tyVarName (used : String → Bool) (n : Name) : String :=
   let greek := [('α', "a"), ('β', "b"), ('γ', "c"), ('δ', "d"), ('ε', "e"),
     ('σ', "s"), ('τ', "t"), ('ι', "i"), ('κ', "k"), ('μ', "m"),
@@ -199,26 +253,38 @@ def tyVarName (used : String → Bool) (n : Name) : String :=
   let s := if s.isEmpty || !s.front.isLower then "t" ++ s else s
   fresh used (if keywords.contains s then s ++ "_" else s)
 
-/-- An inductive type of the module that has an OxCaml type declaration.
-[vars] has an entry for each parameter of the inductive type, which is the
-name of the corresponding OxCaml type parameter, if there is one. Only
-parameters that are types have one. -/
+/-- An inductive type that the interface of its module can declare. [vars]
+has an entry for each parameter of the inductive type, which is the name of
+the corresponding OxCaml type parameter, if there is one. A parameter has
+one if it is a type or a family of types (see [isFamilyBinder]). -/
 structure TypeEntry where
   name : String
   vars : Array (Option String)
 
 structure MliState where
-  /-- [none] for the types that cannot be declared. -/
-  types : Std.HashMap Name (Option TypeEntry) := {}
-  typeNames : Std.HashSet String := {}
-  ctorNames : Std.HashSet String := {}
-  /-- Declarations of variants and records, which form one recursive group. -/
+  /-- The types of the module that the interface declares. -/
+  types : Std.HashMap Name TypeEntry := {}
+  /-- The names under which the interface declares the types of the module
+  (see [declaredTypeNames]). -/
+  names : Std.HashMap Name String := {}
+  /-- Declarations of variants, records and abstract types, which form one
+  recursive group. -/
   datas : Array String := #[]
   /-- Abbreviations, which only refer to the types in [datas]. -/
   aliases : Array String := #[]
-  /-- The types declared by the interfaces of other units. -/
+  /-- The types that the interfaces of the other loaded units can declare. -/
   foreign : Std.HashMap Name TypeEntry := {}
+  /-- The modules whose types are in [foreign]. -/
+  loaded : Std.HashSet Nat := {}
+  /-- The modules of the units whose types the interface names. -/
   foreignModules : Std.HashSet Nat := {}
+  /-- For each structure with one relevant field encountered so far, whether
+  the type of that field determines the type parameters of the structure
+  (see [keepsParams]). -/
+  kept : Std.HashMap Name Bool := {}
+  /-- The type variables in scope that the translation in progress has lost
+  (see [lose]). -/
+  lost : Std.HashSet String := {}
 
 structure MliContext where
   modIdx : ModuleIdx
@@ -243,6 +309,16 @@ partial def whnfEta (type : Expr) : MetaM Expr := do
 
 def isTypeBinder (type : Expr) : MetaM Bool := do
   match ← whnfEta type with
+  | .sort .zero => return false
+  | .sort _ => return true
+  | _ => return false
+
+/-- Whether a binder of the given type binds a type, or a family of types,
+that is a function that returns a type. -/
+partial def isFamilyBinder (type : Expr) : MetaM Bool := do
+  match ← whnfEta type with
+  | .forallE n d b bi =>
+    Meta.withLocalDecl n bi d fun x => isFamilyBinder (b.instantiate1 x)
   | .sort .zero => return false
   | .sort _ => return true
   | _ => return false
@@ -295,21 +371,24 @@ def typeParams (vars : Array (Option String)) : String :=
   | vs => s!"({", ".intercalate (vs.map ("'" ++ ·))}) "
 
 /-- The OxCaml type parameters of an inductive type: one for each of its
-parameters that is a type. -/
+parameters that is a type or a family of types. -/
 def typeVars (info : InductiveVal) : MetaM (Array (Option String)) :=
   Meta.forallBoundedTelescope info.type (some info.numParams) fun ps _ => do
     let mut vars : Array (Option String) := #[]
     for p in ps do
-      if ← isTypeBinder (← Meta.inferType p) then
+      if ← isFamilyBinder (← Meta.inferType p) then
         let used s := vars.contains (some s)
         vars := vars.push (some (tyVarName used (← p.fvarId!.getUserName)))
       else vars := vars.push none
     return vars
 
-/-- The inductive types of a module that its interface declares as variants,
-records or abstract types, sorted by name. -/
+/-- The inductive types of a module that its interface can declare, sorted by
+name. A structure with one relevant field comes with the description of that
+field. Its interface declares it either as an abbreviation of the type of
+the field, or as an abstract type (see [keepsParams]). The other types are
+those whose interface declares them as variants, records or abstract types. -/
 def declaredTypes (modIdx : ModuleIdx) :
-    CoreM (Array (Name × InductiveVal)) := do
+    CoreM (Array (Name × InductiveVal × Option TrivialStructureInfo)) := do
   let env ← getEnv
   let mut out := #[]
   for n in moduleConstants env modIdx do
@@ -317,68 +396,41 @@ def declaredTypes (modIdx : ModuleIdx) :
     if env.getModuleIdxFor? n != some modIdx then continue
     if isRuntimeBuiltinType n || info.numIndices != 0 || info.isUnsafe then
       continue
-    let some none ← trivialStructure? n | continue
-    if hasComputedFields env n || (← hasSimpleLayout info) then
-      out := out.push (n, info)
+    let some trivial ← trivialStructure? n | continue
+    if trivial.isSome || hasComputedFields env n || (← hasSimpleLayout info)
+    then out := out.push (n, info, trivial)
   return out.qsort fun a b => Name.lt a.1 b.1
 
-/-- A name for the OxCaml type of a Lean type, distinct from those in
-[used]. -/
-def typeIdent (used : String → Bool) (n : Name) : String :=
-  fresh used (lowerIdent (keywords ++ reservedTypes) n)
-
-/-- The types of [declaredTypes], with the names given to them by the interface
-of the module. That interface declares them under these names, before any
-other type, and the interfaces of other units refer to them by these
-names. -/
+/-- The types of [declaredTypes], with the names under which the interface
+of the module can declare them. The interfaces of other units refer to them
+by these names. -/
 def declaredTypeNames (modIdx : ModuleIdx) :
-    CoreM (Array (Name × InductiveVal × String)) := do
-  let mut used : Std.HashSet String := {}
-  let mut out := #[]
-  for (n, info) in ← declaredTypes modIdx do
-    let name := typeIdent used.contains n
-    used := used.insert name
-    out := out.push (n, info, name)
-  return out
+    CoreM (Array (Name × InductiveVal × Option TrivialStructureInfo × String))
+    := do
+  let types ← declaredTypes modIdx
+  let names :=
+    distinctIdents (lowerIdent (keywords ++ reservedTypes)) (types.map (·.1))
+  return types.zipWith (fun (n, info, trivial) name => (n, info, trivial, name))
+    names
 
-/-- Records the types declared by the interface of another unit. -/
+/-- Records the types that the interface of another unit can declare. -/
 def loadForeignTypes (modIdx : ModuleIdx) (unit : String) : TyM Unit := do
-  if (← get).foreignModules.contains modIdx.toNat then return
+  if (← get).loaded.contains modIdx.toNat then return
   let mut entries := #[]
-  for (n, info, name) in ← declaredTypeNames modIdx do
+  for (n, info, _, name) in ← declaredTypeNames modIdx do
     entries :=
       entries.push (n, { name := s!"{unit}.{name}", vars := ← typeVars info })
   modify fun s =>
     { s with
-      foreignModules := s.foreignModules.insert modIdx.toNat
+      loaded := s.loaded.insert modIdx.toNat
       foreign := entries.foldl (fun m (n, e) => m.insert n e) s.foreign }
 
-/-- Declares a type of the module under [name], or under a new name. -/
-def registerType (n : Name) (info : InductiveVal)
-    (name? : Option String := none) : TyM TypeEntry := do
-  let vars ← typeVars info
-  let name := name?.getD (typeIdent (← get).typeNames.contains n)
-  let entry := { name, vars }
-  modify fun s =>
-    { s with
-      types := s.types.insert n (some entry)
-      typeNames := s.typeNames.insert name }
+/-- Declares a type of the module under [name]. -/
+def registerType (n : Name) (info : InductiveVal) (name : String) :
+    TyM TypeEntry := do
+  let entry := { name, vars := ← typeVars info }
+  modify fun s => { s with types := s.types.insert n entry }
   return entry
-
-def ctorName (typeName : String) (n : Name) : TyM String := do
-  -- The name of a constructor generated by a macro ends with a number.
-  let last := match n.eraseMacroScopes with
-    | .str _ s => s
-    | .num _ i => toString i
-    | .anonymous => ""
-  let short := upperIdent (.str .anonymous last)
-  let used := (← get).ctorNames.contains
-  let trimmed := (typeName.toList.reverse.dropWhile (· == '_')).reverse
-  let typeName := String.ofList (trimmed.dropWhile (· == '_'))
-  let prefixed := capitalIdent s!"{typeName.capitalize}_{snake short}"
-  let name := if used short then fresh used prefixed else short
-  modify fun s => { s with ctorNames := s.ctorNames.insert name }
-  return name
 
 /-- The OxCaml type of an unboxed constructor field. Such fields are stored
 unboxed, after the others. The names used here are in [reservedTypes], as are
@@ -390,6 +442,24 @@ def scalarTy (type : Expr) : Ty :=
   | .const ``Float _ => .con "float#" []
   | .const ``Float32 _ => .con "float32_u" []
   | _ => .con "int#" []
+
+/-- Records that the translation dropped [e], which is part of a Lean type,
+or turned it into [Obj.t]. The type variables in scope that occur in [e] are
+then lost: OxCaml no longer relates these occurrences to the others. Parts
+that are erased at run time, such as proofs, are not recorded. -/
+def lose (e : Expr) : TyM Unit := do
+  for (x, v) in (← read).vars do
+    if e.containsFVar x then
+      modify fun s => { s with lost := s.lost.insert v }
+
+/-- The result of [act], with the type variables that it lost. -/
+def withLost (act : TyM α) : TyM (α × Std.HashSet String) := do
+  let outer := (← get).lost
+  modify fun s => { s with lost := {} }
+  let result ← act
+  let lost := (← get).lost
+  modify fun s => { s with lost := outer }
+  return (result, lost)
 
 mutual
 
@@ -414,19 +484,41 @@ partial def toTy (type : Expr) : TyM Ty := do
       | cod => return .arrow dom cod
   | .proj ``Subtype 0 (.app (.const ``ST.Internal.Void.nonemptyType _) _) =>
     return .void
-  | .fvar x =>
-    match (← read).vars.lookup x with
-    | some v => return .var v
-    | none => return .obj
+  -- [IO.RealWorld], which only occurs as the type of the state of [IO]. No
+  -- value has this type at run time.
+  | .proj ``Subtype 0 (.const ``IO.RealWorld.nonemptyType _) =>
+    return .con "unit" []
+  -- An argument at a parameter that is a family of types. A constant family
+  -- is represented by its value.
+  | .lam _ _ b _ =>
+    if b.hasLooseBVars then
+      lose type
+      return .obj
+    else toTy b
   | _ =>
     match type.getAppFn with
     | .const c us => constTy c us type.getAppArgs
-    | _ => return .obj
+    | .fvar x =>
+      -- A type variable, which stands for a constant family if it is applied
+      -- to arguments.
+      match (← read).vars.lookup x with
+      | some v =>
+        type.getAppArgs.forM lose
+        return .var v
+      | none =>
+        lose type
+        return .obj
+    | _ =>
+      lose type
+      return .obj
 
 partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
     TyM Ty := do
   let arg (i : Nat) : TyM Ty :=
     withReader (fun c => { c with bind := false }) (toTy args[i]!)
+  let lost : TyM Ty := do
+    args.forM lose
+    return .obj
   match c, args.size with
   | ``Nat, 0 => return .con "Lean_types.Nat.t" []
   | ``Int, 0 => return .con "Lean_types.Int.t" []
@@ -447,66 +539,123 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
   | ``List, 1 => return .con "list" [← arg 0]
   | ``Option, 1 => return .con "option" [← arg 0]
   | ``Prod, 2 => return .tuple [← arg 0, ← arg 1]
-  -- The results of [EST] (and hence [IO]) actions.
+  -- The results of [EST] (and hence [IO]) actions, and of [ST] (and hence
+  -- [BaseIO]) actions. The type of the state is that of a token that is
+  -- never stored.
   | ``EST.Out, 3 => return .con "result" [← arg 2, ← arg 0]
+  | ``ST.Out, 2 => arg 1
   | _, _ =>
-  if isRuntimeBuiltinType c then return .obj
-  let some (.inductInfo info) := (← getEnv).find? c | return .obj
+  if isRuntimeBuiltinType c then return ← lost
+  let some (.inductInfo info) := (← getEnv).find? c | return ← lost
   if info.numIndices != 0 || args.size != info.numParams || info.isUnsafe then
-    return .obj
+    return ← lost
   let ctx ← read
   let inModule := (← getEnv).getModuleIdxFor? c == some ctx.modIdx
+  -- The arguments at the parameters that have no type variable are dropped.
   let apply (entry : TypeEntry) : TyM Ty := do
     let mut tys := #[]
     for i in [0:args.size] do
-      if entry.vars[i]!.isSome then tys := tys.push (← arg i)
+      if entry.vars[i]!.isSome then
+        let ty ← arg i
+        let isFamily ← pure (ty matches .obj)
+          <&&> return (← whnfEta (← Meta.inferType args[i]!)).isForall
+        tys := tys.push (if isFamily then .family else ty)
+      else
+        let type ← Meta.inferType args[i]!
+        unless ← Meta.isProp type <||> Meta.isTypeFormerType type do
+          lose args[i]!
     return .con entry.name tys.toList
+  -- The type as the interface of another unit declares it.
+  let foreign : TyM Ty := do
+    let some (idx, unit) ← foreignUnit? c | return ← lost
+    loadForeignTypes idx unit
+    let some entry := (← get).foreign[c]? | return ← lost
+    modify fun s =>
+      { s with foreignModules := s.foreignModules.insert idx.toNat }
+    apply entry
   match ← trivialStructure? c with
-  | none => return .obj
+  | none => lost
   | some (some trivial) =>
-    if ctx.depth > 32 then return .obj
-    if !inModule || ctx.expand then return ← trivialTy trivial us args
-    if let some entry := (← get).types[c]? then
-      let some entry := entry | return .obj
-      return ← apply entry
-    let entry ← registerType c info
-    let body ← Meta.forallBoundedTelescope info.type (some info.numParams)
-        fun ps _ => do
-      let vars := (ps.zip entry.vars).toList.filterMap fun (p, v) =>
-        v.map (p.fvarId!, ·)
-      withReader (fun c => { c with vars, expand := true })
-        (trivialTy trivial (info.levelParams.map mkLevelParam) ps)
-    let decl := s!"type {typeParams entry.vars}{entry.name} = {body.print 0}"
-    modify fun s => { s with aliases := s.aliases.push decl }
-    apply entry
+    if ctx.depth > 32 then return ← lost
+    if (← keepsParams c info trivial) && (!inModule || ctx.expand) then
+      trivialTy trivial us args
+    else if inModule then
+      match ← trivialEntry c info trivial with
+      | some entry => apply entry
+      | none => lost
+    else foreign
   | some none =>
-    if let some entry := (← get).types[c]? then
-      let some entry := entry | return .obj
-      return ← apply entry
-    if !inModule then
-      if let some (idx, unit) ← foreignUnit? c then
-        loadForeignTypes idx unit
-        if let some entry := (← get).foreign[c]? then return ← apply entry
-    let abstract := hasComputedFields (← getEnv) c
-    if !inModule || !(abstract || (← hasSimpleLayout info)) then
-      modify fun s => { s with types := s.types.insert c none }
-      return .obj
-    let entry ← registerType c info
-    let decl ← dataDecl info entry
-    modify fun s => { s with datas := s.datas.push decl }
-    apply entry
+    if inModule then
+      match (← get).types[c]? with
+      | some entry => apply entry
+      | none => lost
+    else foreign
 
 /-- The type of the only relevant field of a trivial structure. -/
 partial def trivialTy (trivial : TrivialStructureInfo) (us : List Level)
     (args : Array Expr) : TyM Ty := do
-  let some (.ctorInfo ctor) := (← getEnv).find? trivial.ctorName | return .obj
-  if us.length != ctor.levelParams.length then return .obj
+  let lost : TyM Ty := do
+    args.forM lose
+    return .obj
+  let some (.ctorInfo ctor) := (← getEnv).find? trivial.ctorName | lost
+  if us.length != ctor.levelParams.length then return ← lost
   let type := ctor.type.instantiateLevelParams ctor.levelParams us
   let type ← Meta.instantiateForall type args[*...trivial.numParams]
   Meta.forallBoundedTelescope type (some ctor.numFields) fun fields _ => do
-    let some field := fields[trivial.fieldIdx]? | return .obj
+    let some field := fields[trivial.fieldIdx]? | lost
     withReader (fun c => { c with bind := false, depth := c.depth + 1 })
       (toTy (← Meta.inferType field))
+
+/-- The type of the only relevant field of a trivial structure, in terms of
+the type variables of [entry], with the type variables that it loses. -/
+partial def trivialBody (info : InductiveVal) (trivial : TrivialStructureInfo)
+    (entry : TypeEntry) : TyM (Ty × Std.HashSet String) :=
+  Meta.forallBoundedTelescope info.type (some info.numParams) fun ps _ => do
+    let vars := (ps.zip entry.vars).toList.filterMap fun (p, v) =>
+      v.map (p.fvarId!, ·)
+    let ctx := { modIdx := (← read).modIdx, vars, expand := true }
+    withLost <| withReader (fun _ => ctx)
+      (trivialTy trivial (info.levelParams.map mkLevelParam) ps)
+
+/-- Whether the type of the only relevant field of a trivial structure
+determines the type parameters of the structure, in which case the structure
+is represented by that type. This is the case if the translation of that type
+mentions every type parameter and loses none. Otherwise a client could give
+a value of the structure another type parameter than the one it has, so the
+structure is declared abstract, with all its type parameters. A structure
+that depends on itself is treated in the same way. -/
+partial def keepsParams (c : Name) (info : InductiveVal)
+    (trivial : TrivialStructureInfo) : TyM Bool := do
+  if let some kept := (← get).kept[c]? then return kept
+  modify fun s => { s with kept := s.kept.insert c false }
+  -- This translation only serves to examine the type variables. The units
+  -- that it names are not all named by the interface.
+  let named := (← get).foreignModules
+  let vars ← typeVars info
+  let (ty, lost) ← trivialBody info trivial { name := "", vars }
+  let kept := vars.all fun
+    | some v => ty.hasVar v && !lost.contains v
+    | none => true
+  modify fun s =>
+    { s with kept := s.kept.insert c kept, foreignModules := named }
+  return kept
+
+/-- The declaration of a trivial structure of the module, which is made when
+it is first requested. The structure is declared as an abbreviation of the
+type of its relevant field if that type determines its type parameters (see
+[keepsParams]), and as an abstract type otherwise. -/
+partial def trivialEntry (c : Name) (info : InductiveVal)
+    (trivial : TrivialStructureInfo) : TyM (Option TypeEntry) := do
+  if let some entry := (← get).types[c]? then return some entry
+  let some name := (← get).names[c]? | return none
+  let entry ← registerType c info name
+  let lhs := s!"{typeParams entry.vars}{entry.name}"
+  if ← keepsParams c info trivial then
+    let (body, _) ← trivialBody info trivial entry
+    let decl := s!"type {lhs} = {body.print 0}"
+    modify fun s => { s with aliases := s.aliases.push decl }
+  else modify fun s => { s with datas := s.datas.push lhs }
+  return some entry
 
 /-- The fields of the blocks of a constructor, in order: the pointers, then the
 word-sized scalars, then the other scalars in order of offset (see
@@ -538,57 +687,112 @@ partial def ctorFields (ctor : ConstructorVal) (entry : TypeEntry) :
       fields.qsort (·.1 < ·.1) |>.map (·.2)
     return sorted objects ++ sorted usizes ++ sorted scalars
 
-/-- The right-hand side of the declaration of a variant or record type. -/
-partial def dataBody (info : InductiveVal) (entry : TypeEntry) :
-    TyM String := do
-  let env ← getEnv
-  let mut ctors := #[]
-  for c in info.ctors do
-    let some (.ctorInfo ctor) := env.find? c | continue
-    ctors := ctors.push (ctor, ← ctorFields ctor entry)
-  let isFloat (ty : Ty) := ty.print 0 == "float#"
-  match ctors with
-  | #[] => return " |"
-  | #[(ctor, tys)] =>
-    -- OxCaml would store a record of floats differently.
-    if isStructure env info.name && !tys.isEmpty && !tys.all isFloat then
-      let layout ← getCtorLayout ctor.name
-      let names := getStructureFields env info.name
-      let mut fields := #[]
-      for h : i in [0:layout.fieldInfo.size] do
-        let key ← match layout.fieldInfo[i] with
-          | .object index _ => pure index
-          | .usize index => pure index
-          | .scalar _ offset _ =>
-            pure (layout.ctorInfo.size + layout.ctorInfo.usize + offset)
-          | _ => continue
-        fields := fields.push (key, names[i]?.getD (.mkSimple s!"field{i}"))
-      let mut out := " {"
-      let mut used : Array String := #[]
-      for (_, field) in fields.qsort (·.1 < ·.1), ty in tys do
-        let name := fresh used.contains (lowerIdent keywords field)
-        used := used.push name
-        out := out ++ s!"\n  {name} : {ty.print 0};"
-      return out ++ "\n}"
-  | _ => pure ()
-  let mut out := ""
-  for (ctor, tys) in ctors do
-    let name ← ctorName entry.name ctor.name
-    out := out ++ s!"\n  | {name}"
-    if !tys.isEmpty then
-      out := out ++ " of " ++ " * ".intercalate (tys.toList.map (·.print 2))
-  return out
-
-/-- The declaration of a variant or record type, without [type] or [and]. A
-type with computed fields is declared abstract, since OxCaml code can only
-pass its values around. -/
-partial def dataDecl (info : InductiveVal) (entry : TypeEntry) :
-    TyM String := do
-  let lhs := s!"{typeParams entry.vars}{entry.name}"
-  if hasComputedFields (← getEnv) info.name then return lhs
-  return s!"{lhs} ={← dataBody info entry}"
-
 end
+
+/-- The fields of the constructors of a type of the module (see
+[ctorFields]), or [none] if the type is declared abstract. A type with
+computed fields is abstract, since OxCaml code can only pass its values
+around. So is a type whose fields do not determine its type parameters:
+their types do not mention one of the parameters, or lose one (see [lose]).
+A client could otherwise build a value of the type, from the fields of
+another one, with a type parameter that the value does not have. -/
+def dataFields (info : InductiveVal) (entry : TypeEntry) :
+    TyM (Option (Array (ConstructorVal × Array Ty))) := do
+  let env ← getEnv
+  if hasComputedFields env info.name then return none
+  let (ctors, lost) ← withLost do
+    let mut ctors := #[]
+    for c in info.ctors do
+      let some (.ctorInfo ctor) := env.find? c | continue
+      ctors := ctors.push (ctor, ← ctorFields ctor entry)
+    return ctors
+  let kept := entry.vars.all fun
+    | some v =>
+      !lost.contains v && ctors.any fun (_, tys) => tys.any (·.hasVar v)
+    | none => true
+  return if kept then some ctors else none
+
+/-- Whether a type with the given constructors is declared as a record. A
+structure whose fields are all floats is not, since OxCaml would store a
+record of floats differently. -/
+def isRecord (env : Environment) (info : InductiveVal)
+    (ctors : Array (ConstructorVal × Array Ty)) : Bool :=
+  match ctors with
+  | #[(_, tys)] =>
+    isStructure env info.name && !tys.isEmpty
+      && !tys.all (·.print 0 == "float#")
+  | _ => false
+
+/-- The right-hand side of the declaration of a record type. -/
+def recordBody (info : InductiveVal) (ctor : ConstructorVal) (tys : Array Ty) :
+    CoreM String := do
+  let layout ← getCtorLayout ctor.name
+  let fieldNames := getStructureFields (← getEnv) info.name
+  let mut fields := #[]
+  for h : i in [0:layout.fieldInfo.size] do
+    let key ← match layout.fieldInfo[i] with
+      | .object index _ => pure index
+      | .usize index => pure index
+      | .scalar _ offset _ =>
+        pure (layout.ctorInfo.size + layout.ctorInfo.usize + offset)
+      | _ => continue
+    fields := fields.push (key, fieldNames[i]?.getD (.mkSimple s!"field{i}"))
+  let names :=
+    distinctIdents (lowerIdent keywords) ((fields.qsort (·.1 < ·.1)).map (·.2))
+  let mut out := " {"
+  for name in names, ty in tys do
+    out := out ++ s!"\n  {name} : {ty.print 0};"
+  return out ++ "\n}"
+
+/-- The names of the constructors of a variant. A constructor is named after
+the last component of its Lean name. Constructors of different types can
+have the same name, as the fields of different records can: OxCaml tells
+them apart by their types. -/
+def ctorNames (ctors : Array Name) : Array String :=
+  let short (ctor : Name) :=
+    -- The name of a constructor generated by a macro ends with a number.
+    let last := match ctor.eraseMacroScopes with
+      | .str _ s => s
+      | .num _ i => toString i
+      | .anonymous => ""
+    upperIdent (.str .anonymous last)
+  distinct ctors short fun ctor => s!"{short ctor}_Lean_{ctor.mangle ""}"
+
+/-- Declares the types of the module (see [declaredTypes]). -/
+def declareTypes (modIdx : ModuleIdx) : TyM Unit := do
+  let env ← getEnv
+  let declared ← declaredTypeNames modIdx
+  modify fun s =>
+    { s with
+      names := declared.foldl (fun m (n, _, _, name) => m.insert n name) {} }
+  -- The variants, records and abstract types can refer to each other, so
+  -- all of them are registered before any field is translated.
+  let mut datas := #[]
+  for (n, info, trivial, name) in declared do
+    if trivial.isNone then
+      datas := datas.push (info, ← registerType n info name)
+  for (info, entry) in datas do
+    let lhs := s!"{typeParams entry.vars}{entry.name}"
+    let decl ←
+      match ← dataFields info entry with
+      | none => pure lhs
+      | some ctors =>
+        if isRecord env info ctors then
+          pure s!"{lhs} ={← recordBody info ctors[0]!.1 ctors[0]!.2}"
+        else if ctors.isEmpty then pure s!"{lhs} = |"
+        else
+          let names := ctorNames (ctors.map (·.1.name))
+          let alts := (names.zip ctors).map fun (name, _, tys) =>
+            let fields := " * ".intercalate (tys.toList.map (·.print 2))
+            s!"\n  | {name}" ++ (if tys.isEmpty then "" else " of " ++ fields)
+          pure s!"{lhs} ={String.join alts.toList}"
+    modify fun s => { s with datas := s.datas.push decl }
+  -- A trivial structure that is abstract is declared whether or not the
+  -- interface uses it, since the interfaces of other units refer to it.
+  for (n, info, trivial, _) in declared do
+    if let some trivial := trivial then
+      unless ← keepsParams n info trivial do
+        discard <| trivialEntry n info trivial
 
 /-- Makes the type of a declaration agree with its parameters in LCNF, which
 are the arguments that its closure takes. -/
@@ -731,9 +935,10 @@ values, except for instances whose types cannot be described, together with
 [main]. Since a program runs [main], it is included even if it is [unsafe] or
 has no source range (for example because a metaprogram generated it). For a
 declaration marked [implemented_by], the value is that of its implementation.
-The types selected by [declaredTypes] are declared under the names given by
-[declaredTypeNames], so that the interfaces of other units can refer to
-them. -/
+A type variable that the translation of a type loses becomes [Obj.t]
+throughout that type (see [lose]). The types of the module are declared
+first (see [declareTypes]), so that the interfaces of other units can refer
+to them. -/
 def selectRoots (modIdx : ModuleIdx) : CoreM (Array Root × MliState) := do
   let env ← getEnv
   let mut candidates : Array (Name × Name) := #[]
@@ -749,19 +954,16 @@ def selectRoots (modIdx : ModuleIdx) : CoreM (Array Root × MliState) := do
   candidates := candidates.qsort fun a b => Name.lt a.1 b.1
   let mut roots := #[]
   let mut mliState : MliState := {}
-  let declare : TyM Unit := do
-    let declared ← declaredTypeNames modIdx
-    let entries ← declared.mapM fun (n, info, name) => registerType n info name
-    for (_, info, _) in declared, entry in entries do
-      let decl ← dataDecl info entry
-      modify fun s => { s with datas := s.datas.push decl }
-  let ((), mliState') ← (declare.run { modIdx } |>.run mliState).run'
+  let declare := (declareTypes modIdx).run { modIdx } |>.run mliState
+  let ((), mliState') ← declare.run'
   mliState := mliState'
   for (n, decl) in candidates do
     if implementations.contains decl then continue
     let some info := env.find? n | continue
-    let act := (toTy info.type).run { modIdx, bind := true } |>.run mliState
-    let (ty, mliState') ← act.run'
+    let act := (withLost (toTy info.type)).run { modIdx, bind := true }
+      |>.run mliState
+    let ((ty, lost), mliState') ← act.run'
+    let ty := ty.without lost
     if ty.isErased || (Meta.isInstanceCore env n && ty.hasObj) then continue
     mliState := mliState'
     if decl != n then implementations := implementations.insert decl

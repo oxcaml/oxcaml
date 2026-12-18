@@ -404,6 +404,111 @@ Result.map (fun a -> (R.lean_array_fget_borrowed a zero : int)) entries
 END
 }
 
+# The interface of a Lean module relates the type variables of a declaration
+# as its Lean type does. Where part of a Lean type has no OxCaml type, a
+# type variable that occurs in it is [Obj.t] elsewhere in the declaration,
+# and a type that does not determine one of its parameters is abstract.
+# OxCaml code that reads a value at a type other than its own, through a
+# hash map, a reference, an indexed family or a phantom parameter, is
+# therefore ill typed. The ordinary polymorphic declarations remain usable.
+check_type_variables() {
+  local use
+  cat > Typevars.lean <<'END'
+import Std.Data.HashMap
+
+def table : Std.HashMap String Nat := Std.HashMap.ofList [("a", 1), ("b", 2)]
+
+def lookup {α β : Type} [BEq α] [Hashable α] (m : Std.HashMap α β) (k : α) :
+    Option β :=
+  m[k]?
+
+def stringEq (a b : String) : Bool := a == b
+
+def stringHash (s : String) : UInt64 := hash s
+
+def mapList {α β : Type} (f : α → β) (l : List α) : List β := l.map f
+
+def newRef (n : Nat) : IO (IO.Ref Nat) := IO.mkRef n
+
+def readRef {α : Type} (r : IO.Ref α) : IO α := r.get
+
+inductive Term : Type → Type 1 where
+  | lit : Nat → Term Nat
+  | pair : Term α → Term β → Term (α × β)
+
+def Term.eval : Term α → α
+  | .lit n => n
+  | .pair a b => (a.eval, b.eval)
+
+def term : Term (Nat × Nat) := .pair (.lit 1) (.lit 2)
+
+structure Held (m : Type → Type) (α : Type) where
+  val : m α
+  count : Nat
+
+def held : Held Option Nat := ⟨some 3, 4⟩
+
+def Held.get {α : Type} (h : Held Option α) : Option α := h.val
+
+structure Tagged (α : Type) where
+  id : Nat
+
+def tagged (α : Type) (n : Nat) : Tagged α := ⟨n⟩
+
+def Tagged.same {α : Type} (a b : Tagged α) : Bool := a.id == b.id
+END
+  cat > typevars_values.ml <<'END'
+module T = Typevars
+
+let nat = Lean_types.Nat.of_int
+
+let found = T.lookup () () T.string_eq T.string_hash T.table "b"
+
+let cell =
+  match T.new_ref (nat 5) () with Ok r -> r | Error _ -> assert false
+
+let read = T.read_ref () cell ()
+
+let first : string T.tagged = T.tagged () (nat 1)
+END
+  cat typevars_values.ml - > typevars_client.ml <<'END'
+
+let show n = Lean_types.Nat.to_string n
+
+let () =
+  Lean_types.Program.start ();
+  (match found with
+   | Some n -> print_endline (show n)
+   | None -> print_endline "none");
+  (match read with
+   | Ok n -> print_endline (show n)
+   | Error _ -> print_endline "error");
+  (match T.held_get () T.held with
+   | Some n -> print_endline (show n)
+   | None -> print_endline "none");
+  print_endline (String.concat " " (T.map_list () () show [nat 6; nat 7]));
+  Printf.printf "%b\n" (T.tagged_same () first (T.tagged () (nat 1)))
+END
+  compile -c Typevars.lean || return 1
+  compile $libs Typevars.cmx typevars_client.ml -o typevars.exe || return 1
+  runs typevars.exe 0 '2\n5\n3\n6 7\ntrue\n' || return 1
+  while IFS= read -r use; do
+    { cat typevars_values.ml; echo "let _ = $use"; } > typevars_ill_typed.ml
+    fails_with "but an expression was expected of type" \
+      $ocamlopt $flags -c typevars_ill_typed.ml || return 1
+  done <<'END'
+(found : string option)
+(read : (string, Init__System__IOError.io_error) result)
+(T.term_eval () T.term : string)
+(T.held_get () T.held : string option)
+T.tagged_same () first (T.tagged () (nat 1) : int T.tagged)
+END
+  echo 'let _ = { Typevars.val_ = Typevars.held; count = 1 }' \
+    > typevars_ill_typed.ml
+  fails_with "Unbound record field" \
+    $ocamlopt $flags -c typevars_ill_typed.ml
+}
+
 # A program built from a Lean module runs the declaration that Lean calls
 # [main], passing the command line and using the exit status if the type of
 # [main] has them. This holds even if another declaration would be named
@@ -2504,7 +2609,7 @@ for check in stale_interface several_inputs archive_order \
     handles_sent_through_promises quick_start lookalike_units \
     search_path_limits \
     lean_deps_spaces wide_constructors module_names names_of_lean_modules \
-    lost_ctoridx_position \
+    lost_ctoridx_position type_variables \
     queued_reader_at_the_end; do
   if "check_$check"; then
     if [ -n "$skipped" ]; then
