@@ -71,6 +71,11 @@ val with_new_pool:
   -> 'a * transient_expr list * Jkind_types.Sort.t list
         (* [with_new_pool ~level f] executes [f] and returns the type and sort
            nodes that were created at level [level] and above *)
+val clear_initial_pool: unit -> unit
+        (* Forget the type nodes and sorts added to the initial pool, which is
+           never read from. Does nothing inside [with_new_pool]. Long-running
+           processes that type many units should call this between them, since
+           otherwise the initial pool keeps those nodes alive. *)
 val add_to_pool: level:int -> transient_expr -> unit
         (* Add a type node to the pool associated to the level (which should
            be the level of the type node).

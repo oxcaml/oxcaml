@@ -157,6 +157,13 @@ let with_new_pool ~level f =
   in
   (r, pool.pool, pool.sort_pool)
 
+let clear_initial_pool () =
+  let pool = !pool_stack in
+  if pool.next == dummy then begin
+    pool.pool <- [];
+    pool.sort_pool <- []
+  end
+
 let add_to_pool ~level ty =
   if level >= generic_level || level <= lowest_level then () else
   let pool = pool_of_level level !pool_stack in
