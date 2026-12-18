@@ -349,7 +349,7 @@ let boxable_number =
   D.constructor_flag
     Flambda_kind.Boxable_number.
       [ "float", Naked_float;
-        "fnt32", Naked_float32;
+        "float32", Naked_float32;
         "int32", Naked_int32;
         "int64", Naked_int64;
         "nativeint", Naked_nativeint;
@@ -547,8 +547,8 @@ let kind =
            "float", K.naked_float;
            "int8", K.naked_int8;
            "int16", K.naked_int16;
-           "int32", K.naked_int8;
-           "int64", K.naked_int16;
+           "int32", K.naked_int32;
+           "int64", K.naked_int64;
            "nativeint", K.naked_nativeint;
            "vec128", K.naked_vec128;
            "vec256", K.naked_vec256;
@@ -957,7 +957,7 @@ let string_length =
   D.(unary "%string_length" ~params:param0 (fun _ () -> P.String_length String))
 
 let bytes_length =
-  D.(unary "%bytes_length" ~params:param0 (fun _ () -> P.String_length String))
+  D.(unary "%bytes_length" ~params:param0 (fun _ () -> P.String_length Bytes))
 
 let boolean_not =
   D.(
@@ -1134,7 +1134,7 @@ let float_comp =
         "ge", Yielding_bool (Ge ());
         "eq", Yielding_bool Eq;
         "ne", Yielding_bool Neq;
-        "lt", Yielding_int_like_compare_functions () ]
+        "qmark", Yielding_int_like_compare_functions () ]
   in
   binary "%float_comp" ~params:(param2 float_bitwidth comp) (fun _ (w, c) ->
       P.Float_comp (w, c))
