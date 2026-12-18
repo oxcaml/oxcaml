@@ -48,3 +48,8 @@ val merge : t -> t -> t
 
 val extract_symbol_approx :
   t -> Symbol.t -> (Code_id.t -> 'code) -> 'code Value_approximation.t
+
+exception Binding_time_resolver_failure
+
+val binding_time_resolver :
+  (Compilation_unit.t -> t option) -> Name.t -> Binding_time.With_name_mode.t

@@ -357,8 +357,7 @@ let print ppf
       a "aliases_of_consts" aliases_of_consts
         (Reg_width_const.Map.print Aliases_of_canonical_element.print) ]
 
-let name_defined_earlier ~binding_time_resolver ~binding_times_and_modes alias
-    ~than =
+let name_defined_earlier ~resolver ~binding_times_and_modes alias ~than =
   if Name.equal alias than || (Name.is_symbol alias && Name.is_symbol than)
   then false
   else if Name.is_symbol alias && not (Name.is_symbol than)
@@ -396,24 +395,23 @@ let name_defined_earlier ~binding_time_resolver ~binding_times_and_modes alias
       then false
       else
         let alias_binding_time =
-          binding_time_resolver alias
+          Serializable_env.binding_time_resolver resolver alias
           |> Binding_time.With_name_mode.binding_time
         in
         let than_binding_time =
-          binding_time_resolver than |> Binding_time.With_name_mode.binding_time
+          Serializable_env.binding_time_resolver resolver than
+          |> Binding_time.With_name_mode.binding_time
         in
         Binding_time.strictly_earlier alias_binding_time ~than:than_binding_time
 
-let defined_earlier ~binding_time_resolver ~binding_times_and_modes alias ~than
-    =
+let defined_earlier ~resolver ~binding_times_and_modes alias ~than =
   Simple.pattern_match than
     ~const:(fun _ -> false)
     ~name:(fun than ~coercion:_ ->
       Simple.pattern_match alias
         ~const:(fun _ -> true)
         ~name:(fun alias ~coercion:_ ->
-          name_defined_earlier ~binding_time_resolver ~binding_times_and_modes
-            alias ~than))
+          name_defined_earlier ~resolver ~binding_times_and_modes alias ~than))
 
 let binding_time_and_name_mode ~binding_times_and_modes elt =
   Simple.pattern_match' elt
@@ -436,7 +434,7 @@ let compute_name_mode ~binding_times_and_modes elt ~min_binding_time =
     (binding_time_and_name_mode ~binding_times_and_modes elt)
     ~min_binding_time
 
-let invariant ~binding_time_resolver ~binding_times_and_modes t =
+let invariant ~resolver ~binding_times_and_modes t =
   if Flambda_features.check_invariants ()
   then
     let all_aliases_of_names : Map_to_canonical.t =
@@ -448,8 +446,8 @@ let invariant ~binding_time_resolver ~binding_times_and_modes t =
             not
               (Name.Map.for_all
                  (fun elt _coercion ->
-                   name_defined_earlier ~binding_time_resolver
-                     ~binding_times_and_modes canonical_element ~than:elt)
+                   name_defined_earlier ~resolver ~binding_times_and_modes
+                     canonical_element ~than:elt)
                  aliases)
           then
             Misc.fatal_errorf
@@ -571,9 +569,8 @@ let get_aliases_of_canonical_element t ~canonical_element =
  * canonical_elements[tbd_n] =
  *   (canonical_element, compose(coercion_tbd_n, coercion_to_canonical))
  *)
-let add_alias_between_canonical_elements ~binding_time_resolver
-    ~binding_times_and_modes t ~canonical_element ~coercion_to_canonical
-    ~to_be_demoted =
+let add_alias_between_canonical_elements ~resolver ~binding_times_and_modes t
+    ~canonical_element ~coercion_to_canonical ~to_be_demoted =
   if Simple.equal canonical_element to_be_demoted
   then
     if Coercion.is_id coercion_to_canonical
@@ -663,18 +660,18 @@ let add_alias_between_canonical_elements ~binding_time_resolver
     let res =
       { canonical_elements; aliases_of_canonical_names; aliases_of_consts }
     in
-    invariant ~binding_time_resolver ~binding_times_and_modes res;
+    invariant ~resolver ~binding_times_and_modes res;
     res
 
 type to_be_demoted =
   | Demote_canonical_element1
   | Demote_canonical_element2
 
-let choose_canonical_element_to_be_demoted ~binding_time_resolver
-    ~binding_times_and_modes ~canonical_element1 ~canonical_element2 =
+let choose_canonical_element_to_be_demoted ~resolver ~binding_times_and_modes
+    ~canonical_element1 ~canonical_element2 =
   if
-    defined_earlier ~binding_time_resolver ~binding_times_and_modes
-      canonical_element1 ~than:canonical_element2
+    defined_earlier ~resolver ~binding_times_and_modes canonical_element1
+      ~than:canonical_element2
   then Demote_canonical_element2
   else Demote_canonical_element1
 
@@ -684,15 +681,15 @@ type add_result =
     canonical_element : Simple.t
   }
 
-let invariant_add_result ~binding_time_resolver ~binding_times_and_modes
-    ~original_t { demoted_name; canonical_element; t } =
+let invariant_add_result ~resolver ~binding_times_and_modes ~original_t
+    { demoted_name; canonical_element; t } =
   if Flambda_features.check_invariants ()
   then (
-    invariant ~binding_time_resolver ~binding_times_and_modes t;
+    invariant ~resolver ~binding_times_and_modes t;
     if
       not
-        (defined_earlier ~binding_time_resolver ~binding_times_and_modes
-           canonical_element ~than:(Simple.name demoted_name))
+        (defined_earlier ~resolver ~binding_times_and_modes canonical_element
+           ~than:(Simple.name demoted_name))
     then
       Misc.fatal_errorf
         "Canonical element %a should be defined earlier than %a after alias \
@@ -707,14 +704,14 @@ let invariant_add_result ~binding_time_resolver ~binding_times_and_modes
         Name.print demoted_name print original_t print t
     | Alias_of_canonical _ -> ())
 
-let add_alias ~binding_time_resolver ~binding_times_and_modes t
-    ~canonical_element1 ~coercion_from_canonical_element2_to_canonical_element1
-    ~canonical_element2 =
+let add_alias ~resolver ~binding_times_and_modes t ~canonical_element1
+    ~coercion_from_canonical_element2_to_canonical_element1 ~canonical_element2
+    =
   assert (not (Simple.has_coercion canonical_element1));
   assert (not (Simple.has_coercion canonical_element2));
   let which_element =
-    choose_canonical_element_to_be_demoted ~binding_time_resolver
-      ~binding_times_and_modes ~canonical_element1 ~canonical_element2
+    choose_canonical_element_to_be_demoted ~resolver ~binding_times_and_modes
+      ~canonical_element1 ~canonical_element2
   in
   let ( canonical_element,
         demoted_canonical,
@@ -734,14 +731,14 @@ let add_alias ~binding_time_resolver ~binding_times_and_modes t
   in
   let open Or_bottom.Let_syntax in
   let<+ t =
-    add_alias_between_canonical_elements ~binding_time_resolver
-      ~binding_times_and_modes t ~canonical_element
+    add_alias_between_canonical_elements ~resolver ~binding_times_and_modes t
+      ~canonical_element
       ~coercion_to_canonical:coercion_from_demoted_canonical_to_canonical
       ~to_be_demoted:demoted_canonical
   in
   t, which_element
 
-let add0 ~binding_time_resolver ~binding_times_and_modes t
+let add0 ~resolver ~binding_times_and_modes t
     ~canonical_element1:element1_with_coercion
     ~canonical_element2:element2_with_coercion =
   (* element1_with_coercion <--[c1]-- element1
@@ -765,16 +762,15 @@ let add0 ~binding_time_resolver ~binding_times_and_modes t
     then
       Misc.fatal_errorf "Cannot alias an element to itself: %a" Simple.print
         canonical_element1;
-  add_alias ~binding_time_resolver ~binding_times_and_modes t
-    ~canonical_element1 ~coercion_from_canonical_element2_to_canonical_element1
-    ~canonical_element2
+  add_alias ~resolver ~binding_times_and_modes t ~canonical_element1
+    ~coercion_from_canonical_element2_to_canonical_element1 ~canonical_element2
 
-let add ~binding_time_resolver ~binding_times_and_modes t ~canonical_element1
+let add ~resolver ~binding_times_and_modes t ~canonical_element1
     ~canonical_element2 =
   let open Or_bottom.Let_syntax in
   let original_t = t in
   let<+ t, which_element =
-    add0 ~binding_time_resolver ~binding_times_and_modes t ~canonical_element1
+    add0 ~resolver ~binding_times_and_modes t ~canonical_element1
       ~canonical_element2
   in
   let canonical_element, alias_of_demoted_element =
@@ -791,8 +787,8 @@ let add ~binding_time_resolver ~binding_times_and_modes t ~canonical_element1
       let add_result = { t; canonical_element; demoted_name = name } in
       if Flambda_features.check_invariants ()
       then
-        invariant_add_result ~binding_time_resolver ~binding_times_and_modes
-          ~original_t add_result;
+        invariant_add_result ~resolver ~binding_times_and_modes ~original_t
+          add_result;
       add_result)
 
 (* CR-someday mshinwell: For the moment we allow relations between canonical
@@ -801,7 +797,7 @@ let add ~binding_time_resolver ~binding_times_and_modes t ~canonical_element1
    never allow these situations to arise. *)
 
 let find_earliest_alias t ~canonical_element ~binding_times_and_modes
-    ~min_binding_time ~min_name_mode ~binding_time_resolver
+    ~min_binding_time ~min_name_mode ~resolver
     ~coercion_from_canonical_to_element =
   (* There used to be a shortcut that avoided consulting the aliases in the
      common case that [element] is itself canonical and has no aliases, since
@@ -838,8 +834,8 @@ let find_earliest_alias t ~canonical_element ~binding_times_and_modes
       Name.Map.fold
         (fun elt coercion ((min_elt, _min_coercion) as min_binding) ->
           if
-            name_defined_earlier ~binding_time_resolver ~binding_times_and_modes
-              elt ~than:min_elt
+            name_defined_earlier ~resolver ~binding_times_and_modes elt
+              ~than:min_elt
           then elt, coercion
           else min_binding)
         at_earliest_mode
@@ -853,8 +849,8 @@ let find_earliest_alias t ~canonical_element ~binding_times_and_modes
       coercion_from_earliest_to_element
   | None -> raise Not_found
 
-let get_canonical_element_exn ~binding_time_resolver ~binding_times_and_modes t
-    element elt_name_mode ~min_name_mode ~min_binding_time =
+let get_canonical_element_exn ~resolver ~binding_times_and_modes t element
+    elt_name_mode ~min_name_mode ~min_binding_time =
   let canonical = canonical t element in
   match canonical with
   | Is_canonical
@@ -878,7 +874,7 @@ let get_canonical_element_exn ~binding_time_resolver ~binding_times_and_modes t
     match Name_mode.compare_partial_order name_mode min_name_mode with
     | None ->
       find_earliest_alias t ~canonical_element ~binding_times_and_modes
-        ~min_binding_time ~min_name_mode ~binding_time_resolver
+        ~min_binding_time ~min_name_mode ~resolver
         ~coercion_from_canonical_to_element
     | Some c ->
       if c >= 0
@@ -887,7 +883,7 @@ let get_canonical_element_exn ~binding_time_resolver ~binding_times_and_modes t
           coercion_from_canonical_to_element
       else
         find_earliest_alias t ~canonical_element ~binding_times_and_modes
-          ~min_binding_time ~min_name_mode ~binding_time_resolver
+          ~min_binding_time ~min_name_mode ~resolver
           ~coercion_from_canonical_to_element)
 
 let get_aliases t element =
@@ -954,8 +950,7 @@ let get_canonical_ignoring_name_mode t name =
     let coercion_from_canonical = Coercion.inverse coercion_to_canonical in
     Simple.apply_coercion canonical_element coercion_from_canonical
 
-let add_alias_set ~binding_time_resolver ~binding_times_and_modes t name aliases
-    =
+let add_alias_set ~resolver ~binding_times_and_modes t name aliases =
   (* CR vlaviron: when we get rid of coercions we should be able to have more
      efficient implementations *)
   let canonical = get_canonical_ignoring_name_mode t name in
@@ -967,8 +962,8 @@ let add_alias_set ~binding_time_resolver ~binding_times_and_modes t name aliases
     then t, canonical_element1
     else
       match
-        add0 ~binding_time_resolver ~binding_times_and_modes t
-          ~canonical_element1 ~canonical_element2:elt
+        add0 ~resolver ~binding_times_and_modes t ~canonical_element1
+          ~canonical_element2:elt
       with
       | Bottom -> Misc.fatal_error "Discovered Bottom during alias join"
       | Ok (t, which_element) ->
