@@ -204,8 +204,12 @@ static intnat do_compare_val(struct compare_stack* stk,
           if (t1 != t2)
               return (intnat)t1 - (intnat)t2;
       }
-      if ( Is_mixed_block_reserved(Reserved_val(v1))
-        || Is_mixed_block_reserved(Reserved_val(v2))) {
+      /* [Embedded_cont_hd] sets [reserved = 1] so its scannable size is 0.
+         Exclude [Cont_tag] from the mixed-block check so comparison falls
+         through to [case Cont_tag] and reports a continuation value. */
+      if ( t1 != Cont_tag
+        && (Is_mixed_block_reserved(Reserved_val(v1))
+            || Is_mixed_block_reserved(Reserved_val(v2)))) {
         compare_free_stack(stk);
         caml_invalid_argument("compare: mixed block value");
       }

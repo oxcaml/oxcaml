@@ -5987,11 +5987,6 @@ let domain_index ~dbg = Cop (Cdomain_index, [], dbg)
 let thread_self_id ~dbg = Cop (Cthread_self_id, [], dbg)
 
 let perform ~dbg ~returns eff =
-  let cont =
-    make_alloc dbg ~tag:Runtimetags.cont_tag
-      [int_const dbg 0; int_const dbg 0]
-      ~mode:Cmm.Alloc_mode.Heap ~strict_init:false
-  in
   (* Rc_normal means "allow tailcalls". Preventing them here by using Rc_nontail
      improves backtraces of paused fibers. *)
   let sym = Cmm.global_symbol ~ty:typ_code_pointer "caml_perform" in
@@ -6002,7 +5997,7 @@ let perform ~dbg ~returns eff =
           callees = Some [sym];
           returns
         },
-      [Cconst_symbol (sym, dbg); eff; cont],
+      [Cconst_symbol (sym, dbg); eff],
       dbg )
 
 let with_stack ~dbg ~valuec ~exnc ~effc ~f ~arg ~returns =
