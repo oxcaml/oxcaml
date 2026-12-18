@@ -28,9 +28,11 @@
 (** Lean's [ShareCommon.shareCommon]. Returns the value in which any two equal
     constructors, arrays, strings or numbers are the same block. However, two
     equal constructors with a [Float32] field may remain distinct, because the
-    unused half of the word containing the field can differ. Closures, thunks,
-    tasks, references and external objects are left unchanged and are not
-    traversed. *)
+    unused half of the word containing the field can differ. Boxed numbers of
+    different types also remain distinct. Lean makes one object of a boxed
+    [Float], [UInt64] and [USize] with the same bits, because their
+    representations there are the same. Closures, thunks, tasks, references and
+    external objects are left unchanged and are not traversed. *)
 val share_common : Obj.t -> Obj.t
 
 (** Lean's [ShareCommon.StateFactory]: the functions that create, search and
