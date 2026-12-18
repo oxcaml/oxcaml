@@ -312,3 +312,24 @@ Warning 223 [impure-applicative-functor-body]: This applies a generative functor
 
 module F : functor (X : S) -> sig val r : int ref module M : sig end end
 |}]
+
+(* Retyping does not produce spurious unused warnings *)
+[@@@warning "+32"]
+module F (X : S) : sig val y : int end = struct
+  let y = 1
+  let r = ref 0
+end
+[%%expect{|
+Line 4, characters 10-15:
+4 |   let r = ref 0
+              ^^^^^
+Warning 223 [impure-applicative-functor-body]: This expression is neither a pure value nor stateless.
+  The bodies of applicative functors must be pure (-pure-app-funct).
+
+Line 4, characters 6-7:
+4 |   let r = ref 0
+          ^
+Warning 32 [unused-value-declaration]: unused value "r".
+
+module F : functor (X : S) -> sig val y : int end
+|}]

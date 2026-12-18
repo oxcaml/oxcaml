@@ -5329,6 +5329,9 @@ let check_unused
     compilation unit or toplevel phrase *)
 let delayed_checks = ref []
 let reset_delayed_checks () = delayed_checks := []
+type delayed_checks_snapshot = ((unit -> unit) * Warnings.state) list
+let snapshot_delayed_checks () = !delayed_checks
+let restore_delayed_checks snap = delayed_checks := snap
 let add_delayed_check f =
   delayed_checks := (f, Warnings.backup ()) :: !delayed_checks
 

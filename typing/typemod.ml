@@ -330,14 +330,47 @@ let stateless_env loc env =
       statefulness = Mode.Statefulness.Const.Stateless }
     env
 
-(* Run [f], backtracking type and mode changes and returning [None] if it
-   fails. *)
+(* Snapshot both type and mode changes, and the delayed checks registered
+   while typing (e.g. for unused values), so that typing can be undone. *)
+let snapshot_typing () =
+  Btype.snapshot (), Typecore.snapshot_delayed_checks ()
+
+let backtrack_typing (snap, checks) =
+  Btype.backtrack snap;
+  Typecore.restore_delayed_checks checks
+
+(* Run [f] without reporting warnings (the same code has already been typed),
+   undoing it and returning [None] if it fails. *)
 let try_typing f =
-  let snap = Btype.snapshot () in
+  let snap = snapshot_typing () in
   match Warnings.without_warnings f with
   | x -> Some x
   | exception (Out_of_memory | Stack_overflow | Sys.Break as exn) -> raise exn
-  | exception _ -> Btype.backtrack snap; None
+  | exception _ -> backtrack_typing snap; None
+
+(* Type some code with [normal]. If [check] finds that the result is impure,
+   check whether the code can instead be typed with [stateless]. That is
+   first tried on top of the normal typing, so that in the common case where it
+   fails the normal typing (with its warnings and delayed checks) is kept. *)
+let type_pure_or_stateless ~normal ~check ~stateless ~on_impure =
+  let before_normal = snapshot_typing () in
+  let res = normal () in
+  match check res with
+  | Ok () -> res
+  | Error impure ->
+      let after_normal = snapshot_typing () in
+      let stateless_ok =
+        match try_typing stateless with
+        | Some _ -> backtrack_typing after_normal; true
+        | None -> false
+      in
+      if not stateless_ok then begin on_impure impure; res end
+      else begin
+        backtrack_typing before_normal;
+        match try_typing stateless with
+        | Some res -> res
+        | None -> on_impure impure; normal ()
+      end
 
 let check_for_generated_type_or_jkind ~funct_body env loc mty exn =
   if funct_body then
@@ -3661,21 +3694,14 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
       in
       let exp =
         if not (pure_functor_body ~funct_body) then type_exp env
-        else begin
-          let snap = Btype.snapshot () in
-          let exp = type_exp env in
-          if Typecore.is_pure_value exp then exp
-          else begin
-            Btype.backtrack snap;
-            match
-              try_typing (fun () -> type_exp (stateless_env sexp.pexp_loc env))
-            with
-            | Some exp -> exp
-            | None ->
-                impure_functor_body sexp.pexp_loc Impure_unpack;
-                Warnings.without_warnings (fun () -> type_exp env)
-          end
-        end
+        else
+          type_pure_or_stateless
+            ~normal:(fun () -> type_exp env)
+            ~check:(fun exp ->
+              if Typecore.is_pure_value exp then Ok () else Error ())
+            ~stateless:(fun () -> type_exp (stateless_env sexp.pexp_loc env))
+            ~on_impure:(fun () ->
+              impure_functor_body sexp.pexp_loc Impure_unpack)
       in
       let mode =
         With_regionality.join
@@ -4181,17 +4207,16 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
         let (defs, newenv) =
           if not (pure_functor_body ~funct_body) then type_binding env
           else begin
-            let snap = Btype.snapshot () in
-            let (defs, _) as res = type_binding env in
-            let is_impure vb = not (Typecore.is_pure_value vb.vb_expr) in
-            match List.find_opt is_impure defs with
-            | None -> res
-            | Some _ when let_bound_idents defs = [] ->
-                (* No values are bound, so any effects cannot change the
-                   resulting module. *)
-                res
-            | Some impure_vb ->
-                Btype.backtrack snap;
+            let check (defs, _) =
+              let is_impure vb = not (Typecore.is_pure_value vb.vb_expr) in
+              match List.find_opt is_impure defs with
+              | None -> Ok ()
+              | Some _ when let_bound_idents defs = [] ->
+                  (* No values are bound, so any effects cannot change the
+                     resulting module. *)
+                  Ok ()
+              | Some impure_vb -> Error impure_vb
+            in
                 let type_stateless () =
                   let defs, lnewenv = type_binding (stateless_env loc env) in
                   let newenv =
@@ -4223,12 +4248,12 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
                   in
                   defs, newenv
                 in
-                match try_typing type_stateless with
-                | Some res -> res
-                | None ->
+                type_pure_or_stateless
+                  ~normal:(fun () -> type_binding env)
+                  ~check ~stateless:type_stateless
+                  ~on_impure:(fun impure_vb ->
                     impure_functor_body impure_vb.vb_expr.exp_loc
-                      Impure_binding;
-                    Warnings.without_warnings (fun () -> type_binding env)
+                      Impure_binding)
           end
         in
         let defs = match rec_flag with

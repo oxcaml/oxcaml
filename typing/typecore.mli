@@ -192,6 +192,9 @@ val generalizable: int -> type_expr -> bool
 val generalize_structure_exp: Typedtree.expression -> unit
 val lower_nongen: Location.t -> Env.t -> int -> module_type -> unit
 val reset_delayed_checks: unit -> unit
+type delayed_checks_snapshot
+val snapshot_delayed_checks: unit -> delayed_checks_snapshot
+val restore_delayed_checks: delayed_checks_snapshot -> unit
 val force_delayed_checks: unit -> unit
 
 val reset_allocations: unit -> unit
