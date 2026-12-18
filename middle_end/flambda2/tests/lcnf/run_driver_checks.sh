@@ -69,6 +69,8 @@ logs=0
 new_log() {
   logs=$((logs + 1))
   log=$check.$logs.$1
+  # What an earlier run of the script left under that name.
+  rm -f "$log" "$log".*
 }
 
 compile() {
