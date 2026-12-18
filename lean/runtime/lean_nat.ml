@@ -175,6 +175,12 @@ let exit_now status =
   flush_standard_channels ();
   sys_exit status
 
+(* One write of the whole line, so that a domain that ends the process
+   meanwhile, and flushes, cannot leave the line without its end. *)
+let prerr_line line =
+  prerr_string (line ^ "\n");
+  flush stderr
+
 (* Lean's message for a stack that overflows, after which it aborts. *)
 let[@inline never] stack_overflow () =
   (try
@@ -185,7 +191,7 @@ let[@inline never] stack_overflow () =
 
 let[@inline never] internal_panic message =
   flush_stdout ();
-  (try prerr_endline ("INTERNAL PANIC: " ^ message) with _ -> ());
+  (try prerr_line ("INTERNAL PANIC: " ^ message) with _ -> ());
   if Option.is_some (Sys.getenv_opt "LEAN_ABORT_ON_PANIC") then abort ();
   exit_now 1
 

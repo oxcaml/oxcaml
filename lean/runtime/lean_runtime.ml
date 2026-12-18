@@ -254,7 +254,7 @@ external supports_backtrace : unit -> bool = "lean_supports_backtrace"
 let panic_eprintln ~direct line =
   try
     if direct
-    then prerr_endline line
+    then Lean_nat.prerr_line line
     else
       let (_ : unit io) = (lean_get_stderr ()).put_str (line ^ "\n") () in
       ()
@@ -319,7 +319,7 @@ let index_panic default = lean_panic_fn default "Error: index out of bounds"
    checked, and an index out of bounds stops the program. The valid indices
    are those below [size]. *)
 let[@inline never] out_of_bounds i ~size =
-  prerr_endline
+  Lean_nat.prerr_line
     (Printf.sprintf
        "INTERNAL PANIC: out of bounds in an unchecked array access: index %d \
         outside [0,%d)"

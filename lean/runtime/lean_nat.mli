@@ -50,6 +50,10 @@ external unbox_nativeint : nativeint -> nativeint_u = "%unbox_nativeint"
     if [LEAN_ABORT_ON_PANIC] is set, and otherwise exits with status 1. *)
 val internal_panic : string -> 'a @@ portable
 
+(** Writes a line to standard error and flushes it. The line and its end are
+    one write to the channel. *)
+val prerr_line : string -> unit @@ portable
+
 (** Blocks this domain for ever. *)
 val sleep_forever : unit -> 'a @@ portable
 

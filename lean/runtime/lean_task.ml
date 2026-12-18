@@ -543,7 +543,7 @@ let report_failure exn ~what ~priority =
       | backtrace -> "\n" ^ backtrace
     in
     try
-      prerr_endline
+      Lean_nat.prerr_line
         (Printf.sprintf "Lean runtime: a task (%s, priority %d) raised %s%s"
            what priority (Printexc.to_string exn) backtrace)
     with _ -> ())
@@ -854,7 +854,7 @@ let spawn_failed =
     if (not capacity) && not (Atomic.exchange reported true)
     then
       try
-        prerr_endline
+        Lean_nat.prerr_line
           ("Lean runtime: a domain for tasks could not be made: " ^ message)
       with _ -> ()
 

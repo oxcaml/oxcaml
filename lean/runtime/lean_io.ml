@@ -1905,6 +1905,6 @@ let oxcaml_run_init (result : Obj.t io) =
   match result with
   | Ok value -> Lean_share.persist value
   | Error error ->
-    (try prerr_endline ("uncaught exception: " ^ error_to_string error)
+    (try Lean_nat.prerr_line ("uncaught exception: " ^ error_to_string error)
      with _ -> ());
     exit 1
