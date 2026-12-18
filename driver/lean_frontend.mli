@@ -99,6 +99,10 @@ val check_link_flags : linking:bool -> unit
 (** Fails if an option that only applies when a program is linked was given and
     nothing is being linked. *)
 
+val set_unix : (module Compiler_owee.Unix_intf.S) -> unit
+(** Gives the functions of [Unix] that the driver needs, which the compiler's
+    library cannot name. *)
+
 val link_inputs :
   implementation:(source_file:string -> output_prefix:string -> unit) ->
   obj_ext:string ->

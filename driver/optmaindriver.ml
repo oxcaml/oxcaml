@@ -22,6 +22,7 @@ module Options = Oxcaml_args.Make_optcomp_options
 
 let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
   Clflags.set_target Clflags.Target.Native;
+  Lean_frontend.set_unix unix;
   let columns =
     match Sys.getenv "COLUMNS" with
     | exception Not_found -> None

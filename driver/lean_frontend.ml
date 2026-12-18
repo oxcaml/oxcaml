@@ -202,6 +202,37 @@ let path_components path =
        []
        (String.split_on_char '/' path))
 
+(* [Unix.realpath] and [Unix.readlink], which the compiler's library cannot
+   name: the driver gives them (see [set_unix]). *)
+let realpath = ref (fun path -> path)
+let readlink = ref (fun _ -> raise Not_found)
+
+let set_unix unix =
+  let module Unix = (val unix : Compiler_owee.Unix_intf.S) in
+  (realpath := fun path -> Unix.realpath path);
+  readlink := fun path -> Unix.readlink path
+
+(* The components of [path] with symbolic links resolved, in its parents and
+   in [path] itself, which need not exist (nor its nearest parents). *)
+let rec resolved_path ?(depth = 0) path =
+  match List.rev (path_components path) with
+  | [] -> []
+  | leaf :: rev_parent -> (
+      let parent = "/" ^ String.concat "/" (List.rev rev_parent) in
+      let parent =
+        match !realpath parent with
+        | resolved when Sys.file_exists parent -> path_components resolved
+        | _ | (exception _) -> resolved_path ~depth parent
+      in
+      let full = "/" ^ String.concat "/" (parent @ [ leaf ]) in
+      match !readlink full with
+      | target when depth < 40 ->
+          resolved_path ~depth:(depth + 1)
+            (if Filename.is_relative target then
+               Filename.concat (Filename.dirname full) target
+             else target)
+      | _ | (exception _) -> parent @ [ leaf ])
+
 (** The directory that module names are relative to and the components of the
     Lean module that [file] defines: its path below that directory, which is
     [-lean-root] if given and otherwise the directory that holds the file. *)
@@ -693,7 +724,10 @@ let compile_with_library compilers ~library ~export ~file ~root ~components
   let output_dir = Filename.dirname output_prefix in
   let module_path = List.fold_left ( / ) output_dir components in
   (* What the command writes: the files of the unit, and those that Lean
-     writes for the module, beside its [.olean] file. *)
+     writes for the module, beside its [.olean] file. Paths are compared
+     with symbolic links resolved, in their parents and in the files
+     themselves, before anything is written. *)
+  let library_path = resolved_path library in
   List.iter
     (fun output ->
       let rec below dir root =
@@ -702,12 +736,24 @@ let compile_with_library compilers ~library ~export ~file ~root ~components
         | d :: dir, r :: root -> String.equal d r && below dir root
         | [], _ :: _ -> false
       in
-      if below (path_components output) (path_components library) then
+      if below (resolved_path output) library_path then
         fatal
           "%s: the output %s would be in the Lean library %s, which is never \
            changed once complete: write it elsewhere."
           file output library)
-    [ output_prefix; module_path ^ ".olean" ];
+    (List.map (( ^ ) output_prefix)
+       [
+         ".lcnf";
+         ".mli";
+         ".deps";
+         ".user";
+         ".cmi";
+         ".cmx";
+         ".cmt";
+         ".cmti";
+         Config.ext_obj;
+       ]
+    @ List.map (( ^ ) module_path) (".olean" :: module_extensions));
   let known = output_dir :: include_directories () in
   let search = known @ [ library ] in
   List.iter add_include_directory

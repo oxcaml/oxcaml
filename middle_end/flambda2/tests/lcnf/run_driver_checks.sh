@@ -1693,6 +1693,27 @@ check_outputs_outside_library() {
   fails_with "checks_lean_library/Inlib.olean would be in the Lean library" \
     $ocamlopt $lflags -lean-root libout -o Checks_lean_library__Inlib.cmx \
     -c libout/checks_lean_library/Inlib.lean || return 1
+  # Nor through a symbolic link to the library.
+  mkdir -p libout/input/Srcpkg || return 1
+  ln -s ../checks_lean_library libout/Srcpkg || return 1
+  printf 'prelude\nimport Init.Data.Repr\ndef y : Nat := 1\n' \
+    > libout/input/Srcpkg/Inlink.lean
+  fails_with "Srcpkg/Inlink.olean would be in the Lean library" \
+    sh -c "cd libout && $ocamlopt -O3 -lean $lean \
+      -lean-library ../checks_lean_library -lean-root input \
+      -o Srcpkg__Inlink.cmx -c input/Srcpkg/Inlink.lean" || return 1
+  # Nor through an output that is a symbolic link to a file of the library.
+  cp checks_lean_library/Init__Data__Repr.deps libout.deps || return 1
+  ln -s ../checks_lean_library/Init__Data__Repr.deps libout/Leaf.deps \
+    || return 1
+  printf 'prelude\nimport Init.Data.Repr\ndef z : Nat := 1\n' \
+    > libout/Leaf.lean
+  fails_with "Leaf.deps would be in the Lean library" \
+    $ocamlopt $lflags -c libout/Leaf.lean || return 1
+  if ! cmp -s libout.deps checks_lean_library/Init__Data__Repr.deps; then
+    echo "  $check: the command changed a file of checks_lean_library"
+    return 1
+  fi
   files_below checks_lean_library > libout.after || return 1
   if ! cmp -s libout.before libout.after; then
     echo "  $check: the command wrote into checks_lean_library"

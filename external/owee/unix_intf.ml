@@ -71,4 +71,10 @@ module type S = sig
   val waitpid : wait_flag list -> int -> int * process_status
 
   val kill : int -> Sys.signal -> unit
+
+  (* For the Lean driver, which checks that no output is written inside a
+     Lean library, with symbolic links resolved. *)
+  val realpath : string -> string
+
+  val readlink : string -> string
 end
