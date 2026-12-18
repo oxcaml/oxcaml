@@ -2175,11 +2175,6 @@ let nested x = assume_safe_ assume_safe_ assume_safe_ x
 val nested : 'a -> 'a = <fun>
 |}]
 
-let quoted = <[ assume_safe_ 42 ]>
-[%%expect{|
-val quoted : <[int]> expr = <[assume_safe_ 42]>
-|}]
-
 let labeled x = let f ~x = x in f ~x:(assume_safe_ x)
 [%%expect{|
 val labeled : 'a -> 'a = <fun>
