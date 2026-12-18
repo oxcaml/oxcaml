@@ -1448,23 +1448,42 @@ check_lookalike_interface() {
 }
 
 # A unit that was made from Lean, but whose record is missing, is not linked
-# as if it were not from Lean (without its libraries and its main).
+# as if it were not from Lean (without its libraries and its main). What
+# shows that it was made from Lean is its .cmx file, which imports
+# Lean_from_lcnf, and nothing else: files named as those of a Lean module
+# do not make an OxCaml unit one.
 check_missing_record() {
   local lflags="-O3 -lean $lean -lean-library checks_lean_library"
   echo 'def main : IO Unit := IO.println "recorded"' > Missrec.lean
   compile -c Missrec.lean || return 1
-  rm ../_lean/Missrec.user || return 1
+  rm ../_lean/Missrec.user ../_lean/Missrec.lcnf ../_lean/Missrec.deps \
+    || return 1
   fails_with "Missrec.user, the record of how it was compiled, is missing" \
     $ocamlopt $flags $libs Missrec.cmx -o missrec.exe || return 1
+  echo 'let () = print_endline "plain"' > Plainrec.ml
+  : > ../_lean/Plainrec.user || return 1
+  : > ../_lean/Plainrec.deps || return 1
+  : > ../_lean/Plainrec.olean || return 1
+  compile $libs Plainrec.ml -o plainrec.exe || return 1
+  rm ../_lean/Plainrec.user ../_lean/Plainrec.deps ../_lean/Plainrec.olean \
+    || return 1
+  runs plainrec.exe 0 'plain\n' || return 1
   make_test_library || return 1
   rm -rf libmiss || return 1
-  mkdir libmiss || return 1
+  mkdir -p libmiss/only || return 1
   printf 'prelude\nimport Init.Data.Repr\ndef missing : Nat := 1\n' \
     > libmiss/Libmiss.lean
   compile_in . $lflags -c libmiss/Libmiss.lean || return 1
-  rm libmiss/Libmiss.user || return 1
+  cp libmiss/Libmiss.cmx libmiss/Libmiss.o libmiss/only || return 1
   fails_with "Libmiss.user, the record of how it was compiled, is missing" \
-    $ocamlopt $lflags $libs libmiss/Libmiss.cmx -o libmiss.exe
+    $ocamlopt $lflags $libs libmiss/only/Libmiss.cmx -o libmiss.exe \
+    || return 1
+  echo 'let () = print_endline "plain"' > libmiss/Plainlib.ml
+  : > libmiss/Plainlib.user || return 1
+  : > libmiss/Plainlib.deps || return 1
+  compile_in libmiss -O3 -lean $lean -lean-library ../checks_lean_library \
+    $libs Plainlib.ml -o plainlib.exe || return 1
+  (cd libmiss && runs plainlib.exe 0 'plain\n')
 }
 
 # A module that is compiled in two directories of the search path is not
@@ -1486,6 +1505,132 @@ check_library_duplicates() {
     sh -c "cd libdup && $ocamlopt $lflags -I dupi -c dupo/Dupb.lean"
 }
 
+# With -lean-library, a file of the name of one that Lean writes for a file
+# under module is not an output of a command without -lean-module: it is
+# neither removed nor replaced, even when the compilation fails.
+check_undeclared_companions() {
+  local lflags="-O3 -lean $lean -lean-library checks_lean_library"
+  make_test_library || return 1
+  rm -rf libcomp || return 1
+  mkdir libcomp || return 1
+  echo original > libcomp/Comp.ir
+  printf 'prelude\nimport Init.Data.Repr\ndef n : Nat := "x"\n' \
+    > libcomp/Comp.lean
+  fails_with "libcomp/Comp.ir is there" \
+    $ocamlopt $lflags -c libcomp/Comp.lean || return 1
+  printf 'prelude\nimport Init.Data.Repr\ndef n : Nat := 1\n' \
+    > libcomp/Comp.lean
+  fails_with "libcomp/Comp.ir is there" \
+    $ocamlopt $lflags -c libcomp/Comp.lean || return 1
+  if [ "$(cat libcomp/Comp.ir)" != original ]; then
+    echo "  $check: libcomp/Comp.ir, not an output, was changed"
+    return 1
+  fi
+  rm libcomp/Comp.ir || return 1
+  compile_in . $lflags -c libcomp/Comp.lean
+}
+
+# The directories that the compilation of one file of a command adds to
+# the search path are not searched for the next file; one directory named
+# twice is searched once; the current directory, which OxCaml searches
+# too, is searched for modules compiled twice.
+check_search_scope() {
+  local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
+  local dir
+  make_test_library || return 1
+  rm -rf libscope || return 1
+  mkdir -p libscope/other libscope/sub || return 1
+  printf 'prelude\nimport Init.Data.Repr\ndef a : Nat := 1\n' \
+    > libscope/Scopea.lean
+  printf 'prelude\nimport Init.Data.Repr\ndef n : Nat := 2\n' \
+    > libscope/other/Scopen.lean
+  compile_in libscope $lflags -c Scopea.lean other/Scopen.lean || return 1
+  compile_in libscope $lflags -I ../checks_lean_library \
+    -c Scopea.lean other/Scopen.lean || return 1
+  for dir in . sub; do
+    printf 'prelude\nimport Init.Data.Repr\ndef one : Nat := 1\n' \
+      > libscope/$dir/Scopec.lean
+    compile_in libscope $lflags -c $dir/Scopec.lean || return 1
+  done
+  printf 'prelude\nimport Scopec\ndef two : Nat := one + 1\n' \
+    > libscope/sub/Scoped.lean
+  fails_with "which is compiled in both sub and ." \
+    sh -c "cd libscope && $ocamlopt $lflags -c sub/Scoped.lean"
+}
+
+# With -lean-library, no file that a command writes is in the library: nor
+# the .olean file of the module, below the directory of the output.
+check_outputs_outside_library() {
+  local lflags="-O3 -lean $lean -lean-library checks_lean_library"
+  make_test_library || return 1
+  rm -rf libout || return 1
+  mkdir -p libout/checks_lean_library || return 1
+  printf 'prelude\nimport Init.Data.Repr\ndef x : Nat := 1\n' \
+    > libout/checks_lean_library/Inlib.lean
+  files_below checks_lean_library > libout.before || return 1
+  fails_with "checks_lean_library/Inlib.olean would be in the Lean library" \
+    $ocamlopt $lflags -lean-root libout -o Checks_lean_library__Inlib.cmx \
+    -c libout/checks_lean_library/Inlib.lean || return 1
+  files_below checks_lean_library > libout.after || return 1
+  if ! cmp -s libout.before libout.after; then
+    echo "  $check: the command wrote into checks_lean_library"
+    return 1
+  fi
+}
+
+# A unit compiled against another version of a unit of the link than the
+# one given is refused, with the two files named.
+check_unit_versions() {
+  local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
+  make_test_library || return 1
+  rm -rf libver || return 1
+  mkdir libver || return 1
+  printf 'prelude\nimport Init.Data.Repr\ndef one : Nat := 1\n' \
+    > libver/Vera.lean
+  echo 'let x = Vera.one' > libver/client.ml
+  compile_in libver $lflags -c Vera.lean || return 1
+  compile_in libver $lflags -c client.ml || return 1
+  printf 'prelude\nimport Init.Data.Repr\ndef one : Nat := 5\n' \
+    > libver/Vera.lean
+  compile_in libver $lflags -c Vera.lean || return 1
+  fails_with "client.cmx was compiled against another version of unit Vera" \
+    sh -c "cd libver && $ocamlopt $lflags $libs Vera.cmx client.cmx -o v.exe"
+}
+
+# A compilation whose elaboration fails leaves the record of the unit
+# empty: the files of the compilation before are not linked as if they were
+# made from the new source.
+check_failed_elaboration() {
+  echo 'def main : IO Unit := IO.println "first"' > Flip.lean
+  compile -c Flip.lean || return 1
+  echo 'def main : IO Unit := IO.println (1 +)' > Flip.lean
+  fails_with "Flip.lean" $ocamlopt $flags -c Flip.lean || return 1
+  fails_with "started to compile the Lean module of unit Flip" \
+    $ocamlopt $flags $libs Flip.cmx -o flip.exe
+}
+
+# A constructor index whose type the exporter cannot recover (here a type
+# parameter fixed only by an instance argument) is refused with a message
+# that names the declaration and says how to avoid it.
+check_lost_ctoridx_type() {
+  cat > Lostindex.lean <<'END'
+inductive Mixed where | none | one (n : Nat) | some
+class Source (α : Type) where get : Nat → α
+instance : Source Mixed := ⟨fun n => .one n⟩
+@[noinline, nospecialize] def fetch {α : Type} [Source α] (n : Nat) : α :=
+  Source.get n
+@[noinline] def idx (n : Nat) : Nat := (fetch (α := Mixed) n).ctorIdx
+END
+  fails_with "declaration idx: cannot compile a constructor index" \
+    $ocamlopt $flags -c Lostindex.lean || return 1
+  local hint="@[noinline] function whose parameter has the inductive type"
+  if ! grep -q -F "$hint" "$check.$logs.failure.log"; then
+    echo "  $check: the message gives no way round; see" \
+      "$PWD/$check.$logs.failure.log"
+    return 1
+  fi
+}
+
 failed=0
 for check in stale_interface several_inputs archive_order \
     imported_initialisers scalar_type_names array_element_types \
@@ -1498,7 +1643,9 @@ for check in stale_interface several_inputs archive_order \
     nonblocking_standard_input host_sigpipe cache_repairs root_paths \
     unsupported_modes link_lookup macro_initialisers meta_imports \
     runtime_exports unit_names export_runs_nothing module_files \
-    lookalike_interface missing_record library_duplicates; do
+    lookalike_interface missing_record library_duplicates \
+    undeclared_companions search_scope outputs_outside_library \
+    unit_versions failed_elaboration lost_ctoridx_type; do
   if "check_$check"; then
     echo "PASS $check"
   else

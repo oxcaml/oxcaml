@@ -109,12 +109,12 @@ val link_inputs :
     some are units that {!compile} made, the libraries that Lean code needs are
     added unless they are given already: [unix], [lean_runtime] and the archive
     of the units made from Lean's libraries, before all the others. A unit is
-    found as the linker finds it, and is taken to be made from Lean if there is
-    a record of it ([.user]): it must then be the [.cmx] and object file that
-    the record names, or the link fails. If the last one is such a unit and its
-    Lean module defines [main], a generated unit that runs it as the program is
-    compiled, in a temporary directory, as an OxCaml client of that unit: it
-    reads the unit's [.cmi]. Nothing is written elsewhere. A unit whose record
-    is missing but whose module's other files show that it was made from Lean is
-    refused. With [-lean-library], the version of the library is checked as when
-    compiling. *)
+    found as the linker finds it, and is made from Lean if its [.cmx] imports
+    [Lean_from_lcnf]: its record ([.user]) must then be there and name that
+    [.cmx] and the object file beside it, or the link fails. If the last one is
+    such a unit and its Lean module defines [main], a generated unit that runs
+    it as the program is compiled, in a temporary directory, as an OxCaml client
+    of that unit: it reads the unit's [.cmi]. Nothing is written elsewhere. A
+    [.cmx] given that was compiled against another version of the unit of
+    another [.cmx] given is refused, with the two named. With [-lean-library],
+    the version of the library is checked as when compiling. *)

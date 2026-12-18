@@ -57,6 +57,7 @@
   lean_mark
   lean_target
   lean_version
+  lean_from_lcnf
   lean_identity
   lean_hash
   lean_nat

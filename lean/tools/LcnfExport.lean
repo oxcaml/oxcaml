@@ -1285,12 +1285,21 @@ def exportOnly (out library : System.FilePath) (known : List System.FilePath)
       ((env.header.moduleData[idx.toNat]?.map (·.imports)).getD #[]).filterMap
         fun i => if i.isMeta then none else some i.module
     | none => #[]
+  -- A directory named twice, or by two paths, is one directory.
+  let mut dirs : Array System.FilePath := #[]
+  let mut seen : Std.HashSet String := {}
+  for dir in library :: known do
+    let real ← try (·.toString) <$> IO.FS.realPath dir
+      catch _ => pure dir.toString
+    unless seen.contains real do
+      seen := seen.insert real
+      dirs := dirs.push dir
   let mut checked : Std.HashSet Name := {}
   for d in imports ++ used do
     if d.isAnonymous || checked.contains d then continue
     checked := checked.insert d
     let unit := unitName d
-    let found ← (library :: known).filterM fun dir =>
+    let found ← dirs.toList.filterM fun dir =>
       (dir / s!"{unit}.deps").pathExists
     match found with
     | [_] => continue

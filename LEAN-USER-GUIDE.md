@@ -221,13 +221,18 @@ four more files, `O/A/B.olean.server`, `O/A/B.olean.private`, `O/A/B.ir`
 and `O/A/B.ir.sig`, which a module that imports it needs: compile it with
 `-lean-module`, which says that these are outputs too. The command fails
 if `-lean-module` is missing for such a file, or given for another one.
+Without `-lean-module` these four files are not outputs: if one of them is
+there, the command fails before it writes anything, and leaves the file.
 
 It reads `Foo.lean`, the library, and, for each module of the user that
-`Foo` imports, directly or not, its outputs, found in `O` or in the
+`Foo` imports at run time, directly or not, its outputs, found in `O` or in the
 directories of `-I`. If `Foo` needs a module that is in neither, the
 command fails and names it; if it imports a module that is compiled in
-two of these directories, it fails too, since Lean and OxCaml could take
-different ones. Commands for different modules can run at the same time.
+two of these directories, or in one of them and in the current directory,
+which OxCaml searches too, it fails too, since Lean and OxCaml could take
+different ones. The directories that the command adds to the search path
+for one file are not searched for the next file of the same command.
+Commands for different modules can run at the same time.
 The rule for `Foo` has to depend on the outputs of each module of the user
 that it imports, directly or not, so that it is run again when one of them
 changes: the compiler checks no more at link time than OxCaml's own
@@ -243,10 +248,11 @@ This writes `prog` only. It reads the objects given, with `P.o` and
 `P.user` beside each `.cmx` made from Lean, and the library. The entry point
 that runs a Lean `main` is compiled, in a temporary directory, as an OxCaml
 client of the last unit given: it reads that unit's `P.cmi` too. A `.cmx`
-is a unit made from Lean if `P.user` is beside it; that file holds the
-digests of `P.cmx` and `P.o`, and the link fails if they are not those of
-the files given, or if `P.user` is missing beside a `.cmx` whose `P.deps`
-or `P.lcnf` is there.
+is a unit made from Lean if it imports the runtime's module
+`Lean_from_lcnf`; `P.user` beside it holds the digests of `P.cmx` and
+`P.o`, and the link fails if `P.user` is missing or if they are not those
+of the files given. It also fails, naming both files, if a `.cmx` given was
+compiled against another version of the unit of another `.cmx` given.
 `ocamlopt -lean-library lean_lib Foo.lean main.ml -o prog` compiles and
 links in one command.
 
