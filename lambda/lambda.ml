@@ -1863,11 +1863,13 @@ let make_key e =
     | Lifused (id,e) -> Lifused (id,tr_rec env e)
     | Lregion (e,layout) -> Lregion (tr_rec env e,layout)
     | Lexclave e -> Lexclave (tr_rec env e)
+    | Lsafe (Assumed_safe, e) -> Lsafe (Assumed_safe, tr_rec env e)
     | Lletrec _ | Lfunction _ | Lkindtemplate _ | Ltemplate _
     | Lfor _ | Lwhile _
-(* Beware: (PR#6412) the event argument to Levent
-   may include cyclic structure of type Type.typexpr *)
-    | Levent _ | Lsafe _ ->
+    (* Beware: (PR#6412) the [event] argument to [Levent]
+       may include cyclic structure of type [Type.typexpr].
+       The same applies to [Proven_safe]. *)
+    | Levent _ | Lsafe (Proven_safe _, _) ->
         raise Not_simple
 
   and tr_recs env es = List.map (tr_rec env) es
