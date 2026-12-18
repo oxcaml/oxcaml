@@ -77,7 +77,12 @@ positive_integer LEAN_TEST_TIMEOUT "$timeout" || exit 2
 # then run several times more slowly, so the default settings do not
 # include it.
 compacting=s=4k,O=0,Xpool_min_chunk_size=262144
-read -r -a settings <<< "${LEAN_STRESS_SETTINGS-s=512 $compacting}" || true
+# With Xmain_stack_size above Xfiber_stack_size (both in words), the tasks of
+# the pool run on the stacks of their domains and not in fibers, as in a
+# program whose main stack is larger than the default.
+domain_stacks=s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
+read -r -a settings \
+  <<< "${LEAN_STRESS_SETTINGS-s=512 $compacting $domain_stacks}" || true
 if [ ${#settings[@]} -eq 0 ]; then
   echo "LEAN_STRESS_SETTINGS must name at least one setting" >&2
   exit 2

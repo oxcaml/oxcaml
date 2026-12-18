@@ -187,10 +187,18 @@ runtest-sancov: compiler
 # units compiled from Lean's libraries are therefore kept between runs, but
 # are not reused once any of these has changed. Older subdirectories are not
 # removed automatically.
+#
+# LEAN_TEST_SEED is the seed of the randomised checks of runtime_checks.ml.
+# A failure of these checks reports the seed.
 LEAN ?= lean
 LEAN_SOURCES ?=
 LEAN_TESTS_DIR ?= _lean_tests
+LEAN_TEST_SEED ?= 0
 lean_tests = middle_end/flambda2/tests/lcnf
+# The tests that also run without -O3 and with -g. The units of Lean's
+# libraries that they need are compiled in that way too.
+lean_tests_without_O3 = Arrays Bignats Closures Ctorindices Data Fixedwidth \
+  Floats Inits Layouts Panics Programs Scalars Strings Tasks
 # Computed once, when the recipe starts (after _install is up to date). The
 # key is empty if any of its inputs cannot be read. The input of the checksum
 # is written to a temporary file private to this run.
@@ -209,10 +217,14 @@ runtest-lean: _install
 	cd '$(lean_tests_work)' && \
 	  '$(CURDIR)/_install/bin/ocamlopt' -I +unix -I +lean_runtime unix.cmxa \
 	    lean_runtime.cmxa runtime_checks.ml -o runtime_checks.exe && \
-	  ./runtime_checks.exe
+	  ./runtime_checks.exe '$(LEAN_TEST_SEED)'
 	LEAN='$(LEAN)' \
 	  OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
 	  bash $(lean_tests)/run.sh '$(lean_tests_work)'
+	LEAN='$(LEAN)' LEAN_TEST_FLAGS=-g \
+	  OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
+	  bash $(lean_tests)/run.sh '$(lean_tests_work)/without_O3' \
+	    $(lean_tests_without_O3)
 	LEAN='$(LEAN)' \
 	  OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
 	  bash $(lean_tests)/run_stress.sh '$(lean_tests_work)'

@@ -61,6 +61,8 @@
 #   LEANC      the command of Lean's toolchain that compiles and links the C
 #              code that Lean generates (default: bin/leanc below the
 #              directory that LEAN --print-prefix names)
+#   LEAN_TEST_FLAGS  the options that select how OxCaml optimises the test
+#              modules and the units of Lean's libraries (default: -O3)
 #   LEAN_TEST_LIBS  libraries to link, placed before the object files of the
 #              test (default: none; the driver adds the libraries that Lean
 #              code needs)
@@ -68,8 +70,9 @@
 #              (default: 300)
 #
 # The code compiled from Lean's libraries is kept in WORK_DIR/_lean between
-# runs. Use a new WORK_DIR after changing the compiler or the exporter. The
-# files of Lean's native backend are kept in WORK_DIR/native.
+# runs. Use a new WORK_DIR after changing the compiler, the exporter or
+# LEAN_TEST_FLAGS. The files of Lean's native backend are kept in
+# WORK_DIR/native.
 
 set -eu -o pipefail
 
@@ -87,7 +90,8 @@ leanc=${LEANC:-$("$lean" --print-prefix)/bin/leanc}
 libs=${LEAN_TEST_LIBS:-}
 timeout=${LEAN_TEST_TIMEOUT:-300}
 positive_integer LEAN_TEST_TIMEOUT "$timeout" || exit 2
-flags="-O3 -dflambda-invariants -flambda2-kind-checks -I _lean -lean $lean"
+flags="${LEAN_TEST_FLAGS--O3} -dflambda-invariants -flambda2-kind-checks \
+  -I _lean -lean $lean"
 
 if [ $# -eq 0 ]; then
   modules=$(test_modules) || exit 2
