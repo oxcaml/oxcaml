@@ -12,14 +12,24 @@ What is not supported at all (the elaborator, C code written against
 ## No reference counts
 
 - **Handles.** A handle that the program drops is closed, which releases
-  its file lock and lets a child see the end of its input, at the next
-  collection that finds it unreachable; in Lean, at the drop. Writes are
-  flushed at once. The runtime forces such a collection when it runs out of
-  file descriptors, when `lock` or `tryLock` finds a lock held while
-  another handle of the program holds a lock, and now and then while it
-  waits for, reads from or polls a child while a pipe to a child's input or
-  a file lock is open. Until then, another process that waits for such a
-  lock or for the end of such an input waits too.
+  its file lock and lets a child see the end of its input, some time after
+  the drop; in Lean, at the drop. Writes are flushed at once. Two steps are
+  needed: a collection finds the handle unreachable, and then its
+  descriptor is closed, by the domain that made the handle when it next
+  runs its finalisers, or by a sweep of the open handles that the runtime
+  makes after a collection. The runtime forces collections when it runs out
+  of file descriptors, when `lock` or `tryLock` finds a lock held while
+  another handle of the program holds a lock, and, while a pipe to a
+  child's input or a file lock is open, now and then while it waits for,
+  reads from or polls a child. Nothing bounds when a drop takes effect.
+  Until it does, another process that waits for such a lock, or a child
+  that waits for the end of such an input, waits too. A wait for a child
+  that began while no such pipe or lock was open does not look again for
+  locks taken later.
+- **`getLine` on input that does not block.** When a line has not all
+  come, `getLine` fails with the error for "try again" and a later call
+  returns the whole line. In Lean every later `getLine` on that stream
+  fails too.
 - **Dropped tasks.** A task that nothing refers to still runs. Lean
   discards it if it is queued and asks it to cancel if it is running.
 - **Dropped promises.** A promise that is dropped unresolved resolves to
