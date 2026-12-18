@@ -626,7 +626,16 @@ let update_proj e struct_name idx expr =
 
 (* Information recorded about terms during a traversal. A term is identified by
    its physical identity and a number. Shallow terms are not recorded, since
-   they are cheap to traverse again. *)
+   they are cheap to traverse again.
+
+   Terms are found by their hash, so equal terms that are separate objects have
+   the same key. Only the [per_key] most recent entries of a key are kept, so
+   that a lookup takes constant time when a term has many such subterms. Lean
+   does not record a subterm that is not shared. A term whose entry was dropped
+   is traversed again if it is encountered again. A traversal can therefore take
+   much longer than in Lean on a term that has, at several levels of nesting,
+   more than [per_key] equal subterms that are separate objects and that each
+   occur several times. *)
 module Cache : sig
   type 'a t
 
@@ -638,7 +647,9 @@ module Cache : sig
 
   val add : 'a t -> expr -> int -> 'a -> unit
 end = struct
-  type 'a t = (int, expr * int * 'a) Hashtbl.t Lazy.t
+  type 'a t = (int, (expr * int * 'a) list) Hashtbl.t Lazy.t
+
+  let per_key = 8
 
   let create () = lazy (Hashtbl.create 64)
 
@@ -650,11 +661,30 @@ end = struct
     if not (Lazy.is_val t)
     then None
     else
-      List.find_map
-        (fun (e', n', value) -> if e == e' && n = n' then Some value else None)
-        (Hashtbl.find_all (Lazy.force t) (key e n))
+      match Hashtbl.find_opt (Lazy.force t) (key e n) with
+      | None -> None
+      | Some entries ->
+        List.find_map
+          (fun (e', n', value) ->
+            if e == e' && n = n' then Some value else None)
+          entries
 
-  let add t e n value = Hashtbl.add (Lazy.force t) (key e n) (e, n, value)
+  let rec first count l =
+    match l with
+    | [] -> []
+    | x :: l -> if count = 0 then [] else x :: first (count - 1) l
+
+  (* An entry for the same term and number is replaced. *)
+  let add t e n value =
+    let table = Lazy.force t in
+    let key = key e n in
+    match Hashtbl.find_opt table key with
+    | None -> Hashtbl.add table key [e, n, value]
+    | Some entries ->
+      let others =
+        List.filter (fun (e', n', _) -> not (e == e' && n = n')) entries
+      in
+      Hashtbl.replace table key ((e, n, value) :: first (per_key - 1) others)
 end
 
 (** [e] with each subterm [m] under [offset] binders replaced by [f m offset],
@@ -1150,6 +1180,11 @@ let exprs_eq ?(budget = no_budget ()) ~binders a b =
     match Cache.find seen a 0 with
     | Some others when List.memq b others -> true
     | Some others ->
+      (* At most eight terms are remembered for [a], so that the search above
+         takes constant time. *)
+      let others =
+        if List.compare_length_with others 8 < 0 then others else []
+      in
       Cache.add seen a 0 (b :: others);
       false
     | None ->
