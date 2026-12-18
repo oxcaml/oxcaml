@@ -1836,6 +1836,34 @@ check_unit_names() {
     $ocamlopt $flags -c _probe.lean
 }
 
+# A component of the name of a module is a string, even one made only of
+# digits. A module is rejected if a component of its name is not an
+# identifier, or would allow another module to have the same unit. The
+# message names the module and the unit, and explains what to do.
+check_module_names() {
+  rm -rf named || return 1
+  mkdir -p named/Year named/Left__Right || return 1
+  echo 'def Year.number : Nat := 2022' > named/Year/2022.lean
+  printf '%s\n' 'import Year.«2022»' \
+    'def Year.text : String := s!"year {Year.number}"' > named/Year/Text.lean
+  printf '%s\n' 'import Year.Text' \
+    'def main : IO Unit := IO.println Year.text' > named/Year/Print.lean
+  compile $libs -lean-root named named/Year/2022.lean named/Year/Text.lean \
+    named/Year/Print.lean -o year.exe || return 1
+  runs year.exe 0 'year 2022\n' || return 1
+  echo 'def x : Nat := 1' > named/Left__Right/Inner.lean
+  echo 'def x : Nat := 1' > named/Trailing_.lean
+  echo 'def x : Nat := 1' > named/Odd-name.lean
+  fails_with "module Left__Right.Inner maps to the OxCaml unit \
+Left__Right__Inner, which could also be the unit of another module" \
+    $ocamlopt $flags -lean-root named -c named/Left__Right/Inner.lean \
+    || return 1
+  fails_with "expected no component that starts or ends with an underscore" \
+    $ocamlopt $flags -lean-root named -c named/Trailing_.lean || return 1
+  fails_with "module «Odd-name» maps to the OxCaml unit Odd-name; expected" \
+    $ocamlopt $flags -lean-root named -c named/Odd-name.lean
+}
+
 # Compiling a module does not run its initialisers, as with Lean's own
 # compiler. The program runs them.
 check_export_runs_nothing() {
@@ -2456,7 +2484,7 @@ for check in stale_interface several_inputs archive_order \
     unit_versions failed_elaboration lost_ctoridx_type \
     handles_sent_through_promises quick_start lookalike_units \
     search_path_limits \
-    lean_deps_spaces wide_constructors \
+    lean_deps_spaces wide_constructors module_names \
     lost_ctoridx_position \
     queued_reader_at_the_end; do
   if "check_$check"; then

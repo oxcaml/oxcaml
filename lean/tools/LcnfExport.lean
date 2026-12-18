@@ -1359,7 +1359,11 @@ def reservedUnits : List String :=
 /-- Fails if the unit of a module cannot be compiled or linked. This is the
 case if its name is not a valid OxCaml module name, or if it is the name of a
 unit of OxCaml's libraries or of the Lean runtime ([Lean_types],
-[Lean_runtime], ...). -/
+[Lean_runtime], ...). It is also the case if the unit could be that of
+another module. The name of a unit joins the components of the name of its
+module with two underscores (see [unitName]). Two modules therefore have
+different units, up to the case of letters, provided that no component
+starts or ends with an underscore or contains two consecutive ones. -/
 def checkUnitName (modName : Name) : CoreM Unit := do
   let unit := unitName modName
   let isIdent := unit.front.isUpper && unit.front.toNat < 128
@@ -1369,12 +1373,31 @@ def checkUnitName (modName : Name) : CoreM Unit := do
     throwError "module {modName} maps to the OxCaml unit {unit}; expected \
       an ASCII letter, then letters, digits, underscores or apostrophes: \
       rename the module"
+  let isAmbiguous := modName.components.any fun component =>
+    let s := component.toString (escape := false)
+    s.startsWith "_" || s.endsWith "_" || (s.splitOn "__").length > 1
+  if isAmbiguous then
+    throwError "module {modName} maps to the OxCaml unit {unit}, which could \
+      also be the unit of another module; expected no component that starts \
+      or ends with an underscore or contains two consecutive underscores: \
+      rename the module"
   let isRuntime := unit.startsWith "Lean_" && !unit.startsWith "Lean__"
   if reservedUnits.contains unit || unit.startsWith "Stdlib__" || isRuntime
       || unit.startsWith "Camlinternal" then
     throwError "module {modName} maps to the OxCaml unit {unit}, a name \
       reserved for OxCaml's libraries and the Lean runtime (Stdlib, Unix, \
       Lean_..., ...): rename the module"
+
+/-- Fails because the modules [m'] and [m], whose units have the same name up
+to the case of letters, cannot both be compiled. -/
+def sameUnitError (m' m : Name) : CoreM α :=
+  if unitName m' == unitName m then
+    throwError "modules {m'} and {m} both map to the OxCaml unit \
+      {unitName m}: rename one of them"
+  else
+    throwError "modules {m'} (unit {unitName m'}) and {m} (unit {unitName m}) \
+      would have files of the same name on a case-insensitive file system: \
+      rename one of them"
 
 structure ClosureState where
   /-- The modules visited, indexed by the names of their units in lower case,
@@ -1395,11 +1418,7 @@ partial def exportClosure (dir : System.FilePath) (roots : List Name) :
   let rec visit (m : Name) : StateT ClosureState ExportM Unit := do
     let unit := unitName m
     match (← get).units[unit.toLower]? with
-    | some m' =>
-      if m' == m then return
-      throwError "modules {m'} (unit {unitName m'}) and {m} (unit {unit}) \
-        would have files of the same name on a case-insensitive file \
-        system: rename one of them"
+    | some m' => if m' == m then return else sameUnitError m' m
     | none => pure ()
     checkUnitName m
     modify fun s => { s with units := s.units.insert unit.toLower m }
@@ -1474,10 +1493,14 @@ def exportOnly (out library : System.FilePath) (known : List System.FilePath)
       seen := seen.insert real
       dirs := dirs.push dir
   let mut checked : Std.HashSet Name := {}
+  let mut units : Std.HashMap String Name := { (unitName m |>.toLower, m) }
   for d in imports ++ used do
     if d.isAnonymous || checked.contains d then continue
     checked := checked.insert d
     let unit := unitName d
+    if let some d' := units[unit.toLower]? then
+      if d' != d then sameUnitError d' d
+    units := units.insert unit.toLower d
     let found ← dirs.toList.filterM fun dir =>
       (dir / s!"{unit}.deps").pathExists
     match found with
@@ -1519,6 +1542,12 @@ def parseKnown : List String → Option (List String × String)
   | [m] => some ([], m)
   | _ => none
 
+/-- The name of a module from its components separated by dots, as the driver
+writes it. Each component is a string, even one made only of digits, as in
+the name that Lean derives from the path of a file. -/
+def moduleName (s : String) : Name :=
+  (s.splitOn ".").foldl Name.mkStr .anonymous
+
 unsafe def main (args : List String) : IO UInt32 := do
   let parsed : Option (Mode × List String) :=
     match args with
@@ -1536,7 +1565,7 @@ unsafe def main (args : List String) : IO UInt32 := do
         --closure DIR [--imports] MODULE [MODULE ...] or --only OUTPUT.lcnf \
         --library DIR [--known DIR]... MODULE; got {" ".intercalate args}"
       return 1
-  let modNames := modNames.map String.toName
+  let modNames := modNames.map moduleName
   let imports := modNames.toArray.map fun m => { module := m : Import }
   let env? ←
     try
