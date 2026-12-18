@@ -353,11 +353,20 @@ let digest_found ~dirs files =
   | Some path -> Digest.to_hex (Digest.file path)
   | None -> "none"
 
+(* The digest of the compiler's executable. Two builds of the compiler can
+   translate Lean code differently, in which case the units that one produces
+   cannot be linked with those of the other. *)
+let compiler_digest =
+  lazy
+    (match Digest.file Sys.executable_name with
+    | digest -> Digest.to_hex digest
+    | exception Sys_error _ -> "unknown")
+
 (** The contents of [dir] depend on the version of Lean, on the Lean runtime and
-    the exporter, and on the format of [.cmx] files. The format is identified by
-    its magic number, which is the same for all versions of this compiler that
-    can read each other's files. If [record] is true, these versions are
-    recorded in [dir] unless they have been already. *)
+    the exporter, on the compiler and on the format of [.cmx] files. The format
+    is identified by its magic number, which is the same for all versions of
+    this compiler that can read each other's files. If [record] is true, these
+    versions are recorded in [dir] unless they have been already. *)
 let check_versions ~dir ~export ~record =
   let found = temporary "VERSION" in
   run ~what:"Asking Lean its version"
@@ -365,6 +374,7 @@ let check_versions ~dir ~export ~record =
   let versions =
     [
       "cmx-format " ^ Config.cmx_magic_number;
+      "compiler " ^ Lazy.force compiler_digest;
       "runtime "
       ^ digest_found
           ~dirs:
@@ -394,8 +404,8 @@ let check_versions ~dir ~export ~record =
              ([
                 Printf.sprintf
                   "%s/VERSION records a version of Lean, of the Lean runtime, \
-                   of the exporter or of the .cmx format that differs from the \
-                   one used by this compiler."
+                   of the exporter, of the compiler or of the .cmx format that \
+                   differs from the one used by this compiler."
                   dir;
                 "  Found:";
               ]
@@ -407,9 +417,9 @@ let check_versions ~dir ~export ~record =
       else
         fatal
           "The Lean library %s was built with a version of Lean, of the Lean \
-           runtime, of the exporter or of the .cmx format that differs from \
-           the one used by this compiler (see %s/VERSION): build it again with \
-           -lean-make-library."
+           runtime, of the exporter, of the compiler or of the .cmx format \
+           that differs from the one used by this compiler (see %s/VERSION): \
+           build it again with -lean-make-library."
           dir dir
 
 let add_include_directory path =

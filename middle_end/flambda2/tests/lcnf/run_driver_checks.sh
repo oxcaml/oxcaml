@@ -1927,6 +1927,23 @@ END
   (cd forpack && runs packed.exe 0 '42\n')
 }
 
+# The record of versions of a Lean directory identifies the compiler, so
+# that a directory filled by another build of the compiler is rejected.
+check_compiler_in_version_record() {
+  rm -rf otherbuild || return 1
+  mkdir -p otherbuild/_lean || return 1
+  cp ../_lean/MADE-BY-OCAMLOPT otherbuild/_lean || return 1
+  sed 's/^compiler .*/compiler 0123456789abcdef0123456789abcdef/' \
+    ../_lean/VERSION > otherbuild/_lean/VERSION || return 1
+  if cmp -s ../_lean/VERSION otherbuild/_lean/VERSION; then
+    echo "  $check: ../_lean/VERSION does not record the compiler"
+    return 1
+  fi
+  echo 'def x : Nat := 1' > otherbuild/Probe.lean
+  fails_with "_lean/VERSION records" \
+    sh -c "cd otherbuild && $ocamlopt -O3 -lean $lean -c Probe.lean"
+}
+
 # The module of a file is given by its path below -lean-root, whether the
 # file and the root are given as relative or absolute paths. A file that is
 # not below the root is rejected.
@@ -2852,6 +2869,7 @@ for check in stale_interface several_inputs archive_order \
     main_not_last \
     library_units_kept \
     for_pack \
+    compiler_in_version_record \
     options_of_generated_files \
     needed_units \
     ordinary_link \
