@@ -499,14 +499,14 @@ let[@inline] apply_io (f : value) (x : Obj.t) : Obj.t =
 (* Tasks *)
 
 let new_cell stage ~priority =
-  { mark = Lean_mark.task_shared;
+  { mark = Lean_mark.task;
     state = Pending { stage; dependents = [] };
     canceled = false;
     priority
   }
 
 let pure (value : 'a) : 'a t =
-  { mark = Lean_mark.task_local;
+  { mark = Lean_mark.task;
     state = Done (Lean_share.local (Obj.repr value));
     canceled = false;
     priority = 0
@@ -1491,7 +1491,7 @@ let spawn_job job ~priority : cell =
   cell
 
 let failed_here exn : cell =
-  { mark = Lean_mark.task_local;
+  { mark = Lean_mark.task;
     state = Failed (Lean_share.local (Obj.repr exn));
     canceled = false;
     priority = 0

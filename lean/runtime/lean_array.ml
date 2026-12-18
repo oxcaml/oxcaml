@@ -48,7 +48,7 @@ module Leaf = struct
 
   let bits = 5
 
-  let mark = Lean_mark.array_local
+  let mark = Lean_mark.array
 
   let empty () : t = [||]
 

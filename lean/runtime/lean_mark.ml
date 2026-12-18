@@ -26,16 +26,18 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Marks for the runtime's mutable objects and for arrays.
+(** Marks for the objects of the runtime and for arrays.
 
-    Lean marks an object as shared between threads in its header. There is no
-    such header here. Instead, every mutable object of the runtime (a reference,
-    a thunk or a task) has a mark as its first field, which records the kind of
-    the object and whether it may be reached from several domains. Arrays also
-    carry a mark, for the sake of their elements, although no other part of an
-    array is ever written. [Lean_share] distinguishes these objects from all the
-    other values built by Lean code by comparing the first field of a block with
-    the marks. No other value contains a mark. *)
+    Lean records the kind of an object in its header. There is no such header
+    here. Instead, every reference, thunk, task and array has a mark as its
+    first field, which records the kind of the object. [Lean_copy] and
+    [Lean_share_common] distinguish these objects from all the other values
+    built by Lean code by comparing the first field of a block with the marks.
+    No other value contains a mark.
+
+    A mark is never replaced. In particular it does not record whether several
+    domains can reach the object, as the header of a Lean object does (see
+    [Lean_share]). *)
 
 type kind =
   | Array
@@ -46,55 +48,26 @@ type kind =
   | Task
   | Nothing
 
-type t =
-  { kind : kind;
-    shared : bool
-  }
+type t = { kind : kind }
 
-let array_local = { kind = Array; shared = false }
+let array = { kind = Array }
 
-let array_shared = { kind = Array; shared = true }
+let byte_array = { kind = Byte_array }
 
-let byte_array_local = { kind = Byte_array; shared = false }
+let float_array = { kind = Float_array }
 
-let byte_array_shared = { kind = Byte_array; shared = true }
+let reference = { kind = Ref }
 
-let float_array_local = { kind = Float_array; shared = false }
+let thunk = { kind = Thunk }
 
-let float_array_shared = { kind = Float_array; shared = true }
-
-let ref_local = { kind = Ref; shared = false }
-
-let ref_shared = { kind = Ref; shared = true }
-
-let thunk_local = { kind = Thunk; shared = false }
-
-let thunk_shared = { kind = Thunk; shared = true }
-
-let task_local = { kind = Task; shared = false }
-
-let task_shared = { kind = Task; shared = true }
+let task = { kind = Task }
 
 let[@inline] kind t = t.kind
 
-let[@inline] is_shared t = t.shared
-
 (** The result of [find] for anything that is not a mark. *)
-let nothing = { kind = Nothing; shared = false }
+let nothing = { kind = Nothing }
 
-let marks =
-  [ array_local;
-    array_shared;
-    byte_array_local;
-    byte_array_shared;
-    float_array_local;
-    float_array_shared;
-    ref_local;
-    ref_shared;
-    thunk_local;
-    thunk_shared;
-    task_local;
-    task_shared ]
+let marks = [array; byte_array; float_array; reference; thunk; task]
 
 (** [x] itself if it is a mark, and [nothing] otherwise. *)
 let find (x : Obj.t) =
@@ -103,13 +76,3 @@ let find (x : Obj.t) =
     | mark :: marks -> if x == Obj.repr mark then mark else go marks
   in
   go marks
-
-let shared t =
-  match t.kind with
-  | Array -> array_shared
-  | Byte_array -> byte_array_shared
-  | Float_array -> float_array_shared
-  | Ref -> ref_shared
-  | Thunk -> thunk_shared
-  | Task -> task_shared
-  | Nothing -> nothing

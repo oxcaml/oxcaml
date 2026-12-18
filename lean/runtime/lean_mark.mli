@@ -28,9 +28,8 @@
 
 @@ portable
 
-(** Marks for the runtime's mutable objects and for arrays. Each such object has
-    a mark as its first field. The mark records the kind of the object and
-    whether several domains may reach it. *)
+(** Marks for the objects of the runtime and for arrays. Each such object has a
+    mark as its first field. The mark records the kind of the object. *)
 
 (** The kind of a marked object. [Nothing] is used for anything that is not a
     mark. *)
@@ -49,51 +48,26 @@ type t : immutable_data
 (** The kind of the object that carries the mark. *)
 val kind : t -> kind
 
-(** Whether the object that carries the mark may be reached from several
-    domains. *)
-val is_shared : t -> bool
+(** The mark of an array. *)
+val array : t
 
-(** The mark of an array that only one domain can reach. *)
-val array_local : t
+(** The mark of a [ByteArray]. *)
+val byte_array : t
 
-(** The mark of an array that several domains may reach. *)
-val array_shared : t
+(** The mark of a [FloatArray]. *)
+val float_array : t
 
-(** The mark of a [ByteArray] that only one domain can reach. *)
-val byte_array_local : t
+(** The mark of a reference. *)
+val reference : t
 
-(** The mark of a [ByteArray] that several domains may reach. *)
-val byte_array_shared : t
+(** The mark of a thunk. *)
+val thunk : t
 
-(** The mark of a [FloatArray] that only one domain can reach. *)
-val float_array_local : t
-
-(** The mark of a [FloatArray] that several domains may reach. *)
-val float_array_shared : t
-
-(** The mark of a reference that only one domain can reach. *)
-val ref_local : t
-
-(** The mark of a reference that several domains may reach. *)
-val ref_shared : t
-
-(** The mark of a thunk that only one domain can reach. *)
-val thunk_local : t
-
-(** The mark of a thunk that several domains may reach. *)
-val thunk_shared : t
-
-(** The mark of a task that only one domain can reach. *)
-val task_local : t
-
-(** The mark of a task that several domains may reach. *)
-val task_shared : t
+(** The mark of a task. *)
+val task : t
 
 (** The result of [find] for anything that is not a mark. *)
 val nothing : t
 
 (** The value itself if it is a mark, and [nothing] otherwise. *)
 val find : Obj.t -> t
-
-(** The mark for an object of the same kind once it is shared. *)
-val shared : t -> t

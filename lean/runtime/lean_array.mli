@@ -80,8 +80,8 @@ val copy : t -> t
 (** Applies the function to the blocks that contain the elements of the array,
     in the order of the elements. The elements are the fields of these blocks.
     In an array created by [make], the same block may appear in several places,
-    and the function is then applied to it once for each place. [Lean_share]
-    reads the blocks. Only [Lean_copy] may write them: it replaces the elements
-    of an array that [copy] has just returned, and that nothing else can reach,
-    with copies of those elements. *)
+    and the function is then applied to it once for each place. Only [Lean_copy]
+    may write the blocks: it replaces the elements of an array that [copy] has
+    just returned, and that nothing else can reach, with copies of those
+    elements. *)
 val iter_leaves : t -> (Obj.t -> unit) -> unit

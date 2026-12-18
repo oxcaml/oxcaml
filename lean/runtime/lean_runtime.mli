@@ -354,22 +354,19 @@ type 'a io = ('a, io_error) result
 val lean_st_mk_ref : Obj.t -> Lean_ref.t
 
 (** The value of a reference: [ST.Prim.Ref.get]. If [lean_st_ref_take] has
-    emptied a shared reference, this waits until the reference is filled again.
-    Reading an empty reference that is not shared ends the program with Lean's
-    internal panic "null reference read". *)
+    emptied the reference, this waits until the reference is filled again. *)
 val lean_st_ref_get : Lean_ref.t -> Obj.t
 
 (** Stores the value in a reference without waiting: [ST.Prim.Ref.put]. This is
-    how a reference emptied by [lean_st_ref_take] is filled again. A value
-    stored in a shared reference is marked as shared first. *)
+    how a reference emptied by [lean_st_ref_take] is filled again. *)
 val lean_st_ref_put : Lean_ref.t -> Obj.t -> unit
 
 (** The value of a reference, which is left empty until [lean_st_ref_put] fills
     it again: [ST.Prim.Ref.take]. Lean's [modify] is a take followed by a put,
-    and is therefore atomic on a shared reference. Until the put, reading,
-    taking or swapping a shared reference waits. Doing so on a reference that is
-    not shared ends the program with Lean's internal panic "null reference
-    read". *)
+    and is therefore atomic. Until the put, reading, taking or swapping the
+    reference waits. A task that does so on a reference that it has itself
+    emptied waits indefinitely, whereas Lean ends the program with the internal
+    panic "null reference read" if no other thread can reach the reference. *)
 val lean_st_ref_take : Lean_ref.t -> Obj.t
 
 (** Whether two references are the same reference, as 1 or 0:
@@ -377,9 +374,8 @@ val lean_st_ref_take : Lean_ref.t -> Obj.t
 val lean_st_ref_ptr_eq : Lean_ref.t -> Lean_ref.t -> int#
 
 (** Stores the value in a reference and returns the previous value:
-    [ST.Prim.Ref.swap]. If [lean_st_ref_take] has emptied a shared reference,
-    this waits until the reference is filled again. A value stored in a shared
-    reference is marked as shared first. *)
+    [ST.Prim.Ref.swap]. If [lean_st_ref_take] has emptied the reference, this
+    waits until the reference is filled again. *)
 val lean_st_ref_swap : Lean_ref.t -> Obj.t -> Obj.t
 
 (** Lean's [IO.FS.Stream]: see [Lean_io.stream]. *)

@@ -1813,6 +1813,40 @@ let check_released () =
         "an array %s after a push onto it" what)
     [3, 1; 32, 30; 33, 1; 70, 5; 70, 68; 1100, 500; 40_000, 7]
 
+(* OxCaml's [=], [compare] and [Hashtbl.hash] on an array depend only on its
+   elements, so a client may apply them to a value that contains an array.
+   In particular the results are the same for an array that a task has
+   received, or that has been marked as persistent, and for a new array with
+   the same elements. *)
+let compare_arrays_after_a_task () =
+  Lean_task.init ();
+  let same what (make : unit -> Obj.t) =
+    let a = make () in
+    let task = Lean_task.spawn (fun () -> a) ~priority:0 in
+    let received = R.lean_runtime_mark_persistent (Lean_task.get task) in
+    let fresh = make () in
+    check
+      (received == a && a = fresh
+      && compare a fresh = 0
+      && Hashtbl.hash a = Hashtbl.hash fresh)
+      "%s that a task has received differs from one with the same elements" what
+  in
+  same "an array" (fun () ->
+      Obj.repr (Lean_array.of_list (List.init 100 Obj.repr)));
+  same "a byte array" (fun () ->
+      Obj.repr (Lean_sarray.Byte_array.of_buffer (Bytes.make 300 'x')));
+  same "a float array" (fun () ->
+      Obj.repr (Lean_sarray.Float_array.of_buffer (Float.Array.make 100 1.5)));
+  exit 0
+
+let check_array_equality () =
+  match run_again_for_a_while ["array-equality"] with
+  | Some (WEXITED 0), _ -> ()
+  | Some status, text ->
+    fail "arrays compared after a task: the program %s (%S)"
+      (describe_status status) text
+  | None, _ -> fail "arrays compared after a task: the program does not end"
+
 (* No object is reported as referenced from one place only. *)
 let check_exclusive () =
   check (to_bool (R.lean_is_exclusive_obj 5)) "a scalar is not exclusive";
@@ -2738,6 +2772,7 @@ let check_all () =
   check_release ();
   check_array_versions ();
   check_released ();
+  check_array_equality ();
   check_frequent_compaction ();
   check_minor_heap ();
   check_conversion_errors ();
@@ -2783,6 +2818,7 @@ let () =
   | [_; "minor-heap"; start; chosen_by] ->
     minor_heap_after_start start chosen_by
   | [_; "priority"; priority] -> spawn_with_priority (int_of_string priority)
+  | [_; "array-equality"] -> compare_arrays_after_a_task ()
   | [_; "failing-hook"] -> spawn_after_failing_hook ()
   | [_; "many-promises"] -> wait_with_many_promises ()
   | [_; "claims"] -> claim_collections ()

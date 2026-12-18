@@ -28,34 +28,30 @@
 
 @@ portable
 
-(** Lean values that several domains may use. Before a value is made reachable
-    from another domain, every mutable object of the runtime that is reachable
-    from it is marked as shared. From then on, each such object synchronises its
-    own accesses. *)
+(** Lean values that are passed from one domain to another. Any Lean value may
+    be used by several domains at once, because every mutable object of the
+    runtime synchronises its own accesses (see [lean_share.ml]). Nothing is done
+    to a value before another domain can reach it. *)
 
-(** A value that has been shared, or that only the calling domain can reach. *)
+(** A Lean value that may be passed to another domain. *)
 type t : value mod portable contended
 
 (** The value. *)
 val get : t -> Obj.t
 
-(** Marks as shared every mutable object of the runtime that is reachable from
-    the value. The calling domain must be entitled to use the value. *)
+(** The value, as one that may be passed to another domain. *)
 val share : Obj.t -> t
 
-(** As [share], for a caller that stores the value itself rather than as a
-    [t]. *)
+(** Does nothing. Lean's runtime marks the objects reachable from a value
+    ([lean_mark_mt]) at the points where this function is called. *)
 val share_value : Obj.t -> unit
 
-(** Treats the value as shared without visiting it. This is for a value stored
-    in an object that is not itself marked as shared, and that only the calling
-    domain can reach. This is not checked. Only for use by [Lean_task] and
-    [Lean_io]. *)
+(** As [share]. *)
 val local : Obj.t -> t
 
-(** Shares a value that every domain will be able to reach, such as a constant
-    of a module. This must be called before the value is published, that is,
-    before any other domain can reach it. *)
+(** Returns the value unchanged: [lean_mark_persistent]. Lean's runtime marks
+    the objects reachable from a value that every thread will be able to reach,
+    such as a constant of a module. *)
 val persist : 'a -> 'a
 
 (** The layout of blocks, for use by [Lean_copy] and [Lean_share_common]. *)

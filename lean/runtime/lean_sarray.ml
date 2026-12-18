@@ -85,7 +85,7 @@ module Byte_array = Make (struct
 
   let bits = 8
 
-  let mark = Lean_mark.byte_array_local
+  let mark = Lean_mark.byte_array
 
   let empty () = Bytes.create 0
 
@@ -118,7 +118,7 @@ module Float_array = Make (struct
 
   let bits = 5
 
-  let mark = Lean_mark.float_array_local
+  let mark = Lean_mark.float_array
 
   let empty () = Float.Array.create 0
 

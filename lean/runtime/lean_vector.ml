@@ -49,16 +49,17 @@
     once it is part of an array that the program can use. An array therefore
     reaches its own elements and nothing else. An element that was replaced or
     removed is collected once the arrays that still contain it have been
-    collected. Several domains may use an array at the same time, because the
-    only field that is ever written is the mark, by [share]. *)
+    collected. Several domains may use an array at the same time, because no
+    field is ever written. *)
 
 (** An inner node, which is a [node array], or a leaf. The depth determines
     which. *)
 type node : value mod non_float
 
 type 'leaf t =
-  { mutable mark : Lean_mark.t;
-        (** The first field, where [Lean_share] looks for it. *)
+  { mark : Lean_mark.t; [@warning "-unused-field"]
+        (** The first field, where [Lean_copy] and [Lean_share_common] look for
+            it. *)
     size : int;
     shift : int;
         (** Five times the depth of the tree below the root. If [shift] is 0,
@@ -71,8 +72,6 @@ type 'leaf t =
   }
 
 let[@inline] size t = t.size
-
-let share t = t.mark <- Lean_mark.shared t.mark
 
 external of_children : node array -> node @@ portable = "%identity"
 

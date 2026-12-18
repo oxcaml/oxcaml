@@ -25,9 +25,8 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(** Lean's references ([ST.Ref], [IO.Ref]). A shared reference (see
-    [Lean_share]) is read and written atomically, and shares every value written
-    to it. *)
+(** Lean's references ([ST.Ref], [IO.Ref]). Every reference is read and written
+    atomically, so several domains may use it at once. *)
 
 (** A Lean reference: an [ST.Ref], and so an [IO.Ref]. *)
 type t
@@ -39,8 +38,10 @@ val make : Obj.t -> t @@ portable
 val get : t -> Obj.t
 
 (** Empties the reference until [put] fills it again. Until then, [get], [take]
-    and [swap] wait if the reference is shared, and end the program with Lean's
-    internal panic "null reference read" if it is not. *)
+    and [swap] wait. A task that calls one of them on a reference that it has
+    itself emptied waits indefinitely, whereas Lean ends the program with the
+    internal panic "null reference read" if no other thread can reach the
+    reference. *)
 val take : t -> Obj.t
 
 (** Fills the reference without waiting. This is how a reference is given back

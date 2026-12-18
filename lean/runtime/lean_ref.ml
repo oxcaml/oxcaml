@@ -27,26 +27,33 @@
 
 (** Lean's references ([ST.Ref], [IO.Ref]).
 
-    A reference that only one domain can reach is read and written directly. A
-    shared reference (see [Lean_share]) follows the protocol of Lean's runtime:
-    [take] empties it atomically, and [get], [take] and [swap] wait while it is
-    empty. A [take] followed by a [put], which is how Lean implements [modify],
-    is therefore atomic. Every value written to a shared reference is shared
-    first. *)
+    Every reference follows the protocol that Lean's runtime uses for a
+    reference shared between threads. [take] empties the reference atomically,
+    and [get], [take] and [swap] wait while it is empty. A [take] followed by a
+    [put], which is how Lean implements [modify], is therefore atomic.
+
+    Lean's runtime reads and writes a reference directly while only one thread
+    can reach it, which it knows from a mark in the header of the reference.
+    There is no such mark here (see [Lean_share]). One difference follows. Lean
+    ends the program with the internal panic "null reference read" when a
+    reference that only one thread can reach is read, taken or swapped while it
+    is empty. Here the operation waits, as it does in Lean for a shared
+    reference. Only a task that empties a reference with the unsafe
+    [ST.Ref.take], and uses the reference again before the [put], can observe
+    the difference. *)
 
 [@@@alert "-unstable"]
 
 type t =
-  { mutable mark : Lean_mark.t; [@warning "-unused-field"]
-        (** The first field, where [Lean_share] reads and sets the mark. *)
+  { mark : Lean_mark.t; [@warning "-unused-field"]
+        (** The first field, where [Lean_copy] and [Lean_share_common] look for
+            the mark. *)
     mutable value : Obj.t [@atomic]
         (** [taken] while the reference is empty, between a [take] and its
-            [put], whether it is shared or not. *)
+            [put]. *)
   }
 
 let taken = Obj.repr Lean_mark.nothing
-
-let[@inline] is_shared t = t.mark == Lean_mark.ref_shared
 
 type _ Effect.t +=
   | Yield : unit Effect.t
@@ -77,7 +84,7 @@ let pause spins ~ready =
     | () -> ()
     | exception Effect.Unhandled Yield -> (Atomic.get spinner) ready
 
-let make value = { mark = Lean_mark.ref_local; value }
+let make value = { mark = Lean_mark.reference; value }
 
 (** The number of references and thunks held by the code running in this domain:
     references taken and not yet put back, and thunks being forced. [Lean_task]
@@ -95,11 +102,11 @@ let make value = { mark = Lean_mark.ref_local; value }
 
     The count has a cost, which should be removed. Every [take] and [put] looks
     up the state of the domain and updates the count, as does every forcing of a
-    thunk. This includes every [modify] and [modifyGet] of a reference, shared
-    or not. A [take] and [put] of an unshared reference in a loop takes 8.9 ns
-    instead of 4.4 ns. The count is also only as accurate as the pairing of
-    [take] with [put]. Code that takes a reference and never puts it back leaves
-    the count raised, and waits on that domain then run no callbacks. *)
+    thunk. This includes every [modify] and [modifyGet] of a reference. A [take]
+    and [put] of a reference in a loop takes 8.9 ns instead of 4.4 ns. The count
+    is also only as accurate as the pairing of [take] with [put]. Code that
+    takes a reference and never puts it back leaves the count raised, and waits
+    on that domain then run no callbacks. *)
 type holding = { mutable count : int [@atomic] }
 
 let holding_key = Domain.Safe.DLS.new_key (fun () -> { count = 0 })
@@ -117,67 +124,48 @@ let release () =
   if Atomic.Loc.get [%atomic.loc holding.count] > 0
   then Atomic.Loc.decr [%atomic.loc holding.count]
 
-(** Whether a shared reference is worth trying again. *)
+(** Whether an empty reference is worth trying again. *)
 let filled t () = Atomic.Loc.get [%atomic.loc t.value] != taken
 
-let rec get_shared t spins =
+(* [get], [take] and [swap] make their first attempt inline. If it fails, the
+   functions below repeat it after each pause. [spins] is the number of earlier
+   pauses. *)
+
+let rec retry_get t spins =
+  pause spins ~ready:(filled t);
   let value = Atomic.Loc.get [%atomic.loc t.value] in
-  if value != taken
-  then value
-  else (
-    pause spins ~ready:(filled t);
-    get_shared t (spins + 1))
+  if value != taken then value else retry_get t (spins + 1)
 
-let rec take_shared t spins =
+let rec retry_take t spins =
+  pause spins ~ready:(filled t);
   let value = Atomic.Loc.exchange [%atomic.loc t.value] taken in
-  if value != taken
-  then value
-  else (
-    pause spins ~ready:(filled t);
-    take_shared t (spins + 1))
+  if value != taken then value else retry_take t (spins + 1)
 
-let rec swap_shared t value spins =
+let rec retry_swap t value spins =
+  pause spins ~ready:(filled t);
   let old = Atomic.Loc.get [%atomic.loc t.value] in
   if old != taken && Atomic.Loc.compare_and_set [%atomic.loc t.value] old value
   then old
-  else (
-    pause spins ~ready:(filled t);
-    swap_shared t value (spins + 1))
+  else retry_swap t value (spins + 1)
 
-(** An unshared reference is empty only between a [take] and its [put], when
-    nothing else can use it, so reading it then is an error, as in Lean. *)
-let[@inline] get_local t =
+let[@inline] get t =
   let value = Atomic.Loc.get [%atomic.loc t.value] in
-  if value == taken then Lean_exit.internal_panic "null reference read";
-  value
+  if value != taken then value else retry_get t 0
 
-let[@inline] get t = if is_shared t then get_shared t 0 else get_local t
-
-(** An unshared reference is emptied too, because it may become shared before
-    the [put], and any domain that then reads it must wait for the [put]. *)
 let[@inline] take t =
-  let value =
-    if is_shared t
-    then take_shared t 0
-    else
-      let value = get_local t in
-      Atomic.Loc.set [%atomic.loc t.value] taken;
-      value
-  in
+  let value = Atomic.Loc.exchange [%atomic.loc t.value] taken in
+  let value = if value != taken then value else retry_take t 0 in
   hold ();
   value
 
 let[@inline] put t value =
-  if is_shared t then Lean_share.share_value value;
   Atomic.Loc.set [%atomic.loc t.value] value;
   release ()
 
+(** The write fails if another domain has written to the reference since it was
+    read. *)
 let[@inline] swap t value =
-  if is_shared t
-  then (
-    Lean_share.share_value value;
-    swap_shared t value 0)
-  else
-    let old = get_local t in
-    Atomic.Loc.set [%atomic.loc t.value] value;
-    old
+  let old = Atomic.Loc.get [%atomic.loc t.value] in
+  if old != taken && Atomic.Loc.compare_and_set [%atomic.loc t.value] old value
+  then old
+  else retry_swap t value 0

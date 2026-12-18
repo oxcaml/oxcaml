@@ -39,11 +39,6 @@ type 'leaf t
 (** The number of elements. *)
 val size : _ t -> int
 
-(** Marks the array as shared. The array must be reachable only from the calling
-    domain. Only the mark is written. The mark exists for the sake of the
-    elements (see [Lean_share]). For use by [Lean_share] only. *)
-val share : _ t -> unit
-
 (** The blocks that contain the elements, and the operations on them. A leaf is
     never written once it is part of an array. *)
 module type Leaf = sig
@@ -58,7 +53,7 @@ module type Leaf = sig
   (** A leaf contains at most [2^bits] elements. *)
   val bits : int
 
-  (** The mark of an array that only one domain can reach. *)
+  (** The mark of an array with such leaves. *)
   val mark : Lean_mark.t
 
   (** A new leaf with no elements. *)

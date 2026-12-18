@@ -29,8 +29,7 @@
 
     The closure of a thunk is run by the first domain to claim the thunk, and is
     not run again once it has returned a value. As in Lean's runtime, any other
-    domain that needs the value while the closure is running waits for it. The
-    value of a shared thunk (see [Lean_share]) is shared before it is stored. *)
+    domain that needs the value while the closure is running waits for it. *)
 
 type 'a state =
   | Delayed of (unit -> 'a)
@@ -38,31 +37,27 @@ type 'a state =
   | Value of 'a
 
 type 'a t =
-  { mutable mark : Lean_mark.t; [@warning "-unused-field"]
-        (** The first field, where [Lean_share] reads and sets the mark. *)
+  { mark : Lean_mark.t; [@warning "-unused-field"]
+        (** The first field, where [Lean_copy] and [Lean_share_common] look for
+            the mark. *)
     mutable state : 'a state [@atomic]
   }
 
-let make f = { mark = Lean_mark.thunk_local; state = Delayed f }
+let make f = { mark = Lean_mark.thunk; state = Delayed f }
 
-let pure value = { mark = Lean_mark.thunk_local; state = Value value }
-
-let[@inline] is_shared t = t.mark == Lean_mark.thunk_shared
+let pure value = { mark = Lean_mark.thunk; state = Value value }
 
 (** Runs the closure [f] of [t], whose state was [delayed] and which the caller
-    has claimed. The thunk may become shared while [f] runs. *)
+    has claimed. *)
 let run t f delayed =
   Lean_ref.hold ();
   match f () with
   | value ->
     Lean_ref.release ();
-    if is_shared t then Lean_share.share_value (Obj.repr value);
     Atomic.Loc.set [%atomic.loc t.state] (Value value);
     value
   | exception exn ->
     Lean_ref.release ();
-    (* The visit that shared [t] found it empty, and so never saw [f]. *)
-    if is_shared t then Lean_share.share_value (Obj.repr f);
     Atomic.Loc.set [%atomic.loc t.state] delayed;
     raise exn
 
