@@ -1627,8 +1627,22 @@ let wait_any (tasks : 'a t list) : 'a =
   | Some cell -> Obj.obj (result cell)
   | None -> failwith "IO.waitAny: expected a nonempty list of tasks, got []"
 
-let cancel (cell : 'a t) =
-  if not (finished cell) then Atomic.Loc.set [%atomic.loc cell.canceled] true
+(** A task that is cancelled before it finishes passes the cancellation on to
+    the tasks that depend on it ([conclude]). [conclude] reads [canceled] and
+    then sets the final state, unless the state has changed in the meantime.
+    [cancel] therefore replaces the state by an equal one once it has set
+    [canceled], so that a concurrent [conclude] that read [canceled] too early
+    tries again. *)
+let rec cancel (cell : 'a t) =
+  match Atomic.Loc.get [%atomic.loc cell.state] with
+  | Done _ | Failed _ -> ()
+  | Pending { stage; dependents } as old ->
+    Atomic.Loc.set [%atomic.loc cell.canceled] true;
+    (* [Sys.opaque_identity] prevents the compiler from using [old] as the new
+       state, which must be a different block. *)
+    let copy = Pending { stage = Sys.opaque_identity stage; dependents } in
+    if not (Atomic.Loc.compare_and_set [%atomic.loc cell.state] old copy)
+    then cancel cell
 
 (** Whether the task being run has been cancelled. *)
 let check_canceled () =
