@@ -199,6 +199,17 @@ END
     $ocamlopt $flags -c -o multi.cmx Multia.lean Multib.lean
 }
 
+# A Lean unit compiled after an OxCaml file by the same command does not
+# refer to the C primitives that the OxCaml file declares.
+check_primitives_of_earlier_files() {
+  echo 'external stub : int -> int = "c_stub_defined_nowhere"' \
+    > primitives.ml
+  echo 'def main : IO Unit := IO.println "no stub"' > Afterprims.lean
+  compile -c primitives.ml Afterprims.lean || return 1
+  compile $libs Afterprims.cmx -o afterprims.exe || return 1
+  runs afterprims.exe 0 'no stub\n'
+}
+
 # The units of an archive, in order.
 archived_units() {
   ar t "$1" > archive.members || return 1
@@ -2967,6 +2978,7 @@ for check in stale_interface several_inputs archive_order \
     search_path_limits \
     lean_deps_spaces wide_constructors module_names names_of_lean_modules \
     lost_ctoridx_position type_variables distinct_names \
+    primitives_of_earlier_files \
     main_not_last \
     library_units_kept \
     for_pack \

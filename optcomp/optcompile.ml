@@ -216,6 +216,10 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
     if !Oxcaml_flags.internal_assembler
     then Emitaux.binary_backend_available := true;
     Compilenv.reset info.target;
+    (* The unit declares no C primitives. Those of an OxCaml file compiled
+       earlier by the same command would otherwise be referenced by this unit
+       (see [Asmgen.end_gen_implementation]). *)
+    Translmod.primitive_declarations := [];
     (* As for an implementation with an interface, the unit records the digest
        of its interface, against which the linker checks clients. *)
     let cmi = Unit_info.cmi info.target in
