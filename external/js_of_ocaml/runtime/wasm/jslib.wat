@@ -143,9 +143,10 @@
 (@then
    (type $ocaml_large_int (struct (field i64)))
 
-   ;; JavaScript numbers are converted to OCaml integers when they are
-   ;; integral and in range (the engine does it for numbers that fit in 31
-   ;; bits), and conversely
+   ;; JavaScript numbers are converted to OCaml integers when they are safe
+   ;; integers (the engine does it for numbers that fit in 31 bits), and
+   ;; conversely. Other numbers stay JavaScript values, so they round-trip
+   ;; unchanged.
    (func $wrap (export "wrap") (param $v anyref) (result (ref eq))
       (local $f f64)
       (block $is_eq (result (ref eq))

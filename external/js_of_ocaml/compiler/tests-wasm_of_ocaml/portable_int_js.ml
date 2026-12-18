@@ -33,6 +33,10 @@ let () =
   Printf.printf "%nd\n" (nativeint_of_js (Js.Unsafe.eval_string "2**40 + 3"));
   print_endline (describe (nativeint_to_js (Sys.opaque_identity 0x10000000003n)));
   let max_safe = Sys.opaque_identity ((1 lsl 53) - 1) in
+  let n : int = Js.Unsafe.eval_string "2**53 - 1" in
+  Printf.printf "%d\n" (n - 1);
+  print_endline (describe (Js.Unsafe.eval_string "2**53"));
+  Printf.printf "%.0f\n" (Js.float_of_number (Js.Unsafe.eval_string "1e16"));
   print_endline (describe (Js.Unsafe.inject max_safe));
   print_endline (describe (Js.Unsafe.inject (-max_safe)));
   let max_safe_n = Sys.opaque_identity (Nativeint.of_int max_safe) in
