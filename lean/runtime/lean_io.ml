@@ -406,10 +406,24 @@ let input_line_raw ?wait channel =
 external stdio_buffer_size : Unix.file_descr -> int = "lean_stdio_buffer_size"
 [@@noalloc]
 
+(* C's end-of-file indicator for an input stream on [descriptor]. [fread] sets
+   the indicator when it reaches the end of the input. Lean clears it only after
+   a read that returns nothing, so it remains set after a read that returns the
+   last bytes of the input. While it is set, C does not read the descriptor for
+   a [getc], nor for an [fread] of fewer bytes than its buffer has. The next
+   [getLine], or the next such [read], therefore returns nothing, even if more
+   input has arrived, and clears the indicator. *)
+type end_of_input =
+  { mutable seen : bool;
+    descriptor : Unix.file_descr
+  }
+
+let end_of_input descriptor = { seen = false; descriptor }
+
 (* Like [fread], reads until [count] bytes have been read or the input ends. As
    in Lean, a count too large for a byte array is an [ENOMEM] error. The buffer
    grows as the bytes arrive. *)
-let read_bytes ?wait channel count =
+let read_bytes ?wait ended channel count =
   if count < 0 || count > Sys.max_string_length
   then raise (Unix.Unix_error (ENOMEM, "read", ""));
   let rec loop buffer read =
@@ -424,16 +438,31 @@ let read_bytes ?wait channel count =
       match
         In_channel.input channel buffer read (Bytes.length buffer - read)
       with
-      | 0 -> buffer, read
+      | 0 ->
+        ended.seen <- read > 0;
+        buffer, read
       | n -> loop buffer (read + n)
       | exception Sys_blocked_io ->
         if blocked wait ~some:(read > 0)
         then loop buffer read
         else buffer, read
   in
-  let buffer, read = loop (Bytes.create (min count 65536)) 0 in
-  Lean_sarray.Byte_array.of_buffer
-    (if read = Bytes.length buffer then buffer else Bytes.sub buffer 0 read)
+  if ended.seen && count > 0 && count < stdio_buffer_size ended.descriptor
+  then (
+    ended.seen <- false;
+    Lean_sarray.Byte_array.create ~capacity:0)
+  else
+    let buffer, read = loop (Bytes.create (min count 65536)) 0 in
+    Lean_sarray.Byte_array.of_buffer
+      (if read = Bytes.length buffer then buffer else Bytes.sub buffer 0 read)
+
+(* [input_line_raw], for a stream with an end-of-file indicator. *)
+let read_line ?wait ended channel =
+  if ended.seen
+  then (
+    ended.seen <- false;
+    "")
+  else input_line_raw ?wait channel
 
 (* Writes the bytes to the channel one leaf of the array at a time. For a
    channel that the caller has locked, or that nothing else writes to. *)
@@ -575,12 +604,12 @@ let output_stream ~buffering ~writes channel =
 (* Only one task reads at a time, as C's streams are locked for a whole
    [getline] or [fread], so that no line is split between several reading tasks.
    [reads] is the lock of the channel, shared by all the streams for that
-   channel.
+   channel, and [ended] is the end-of-file indicator of the channel.
 
    [before] runs before each read. After each read, the position of the first
    byte not yet consumed is recorded for the end of the process (see
    [Lean_exit.consumed_stdin]). *)
-let input_stream ~reads ~before channel =
+let input_stream ~reads ~ended ~before channel =
   let reading f =
     protect (fun () ->
         Mutex.protect reads (fun () ->
@@ -593,12 +622,12 @@ let input_stream ~reads ~before channel =
     read =
       (fun count () ->
         reading (fun () ->
-            read_bytes channel
+            read_bytes ended channel
               (if Nativeint.compare count 0n < 0
                then max_int
                else Nativeint.to_int count)));
     write = (fun bytes () -> no_writes ~size:(Lean_sarray.size bytes));
-    get_line = (fun () -> reading (fun () -> input_line_raw channel));
+    get_line = (fun () -> reading (fun () -> read_line ended channel));
     put_str = (fun string () -> no_writes ~size:(String.length string));
     is_tty = (fun () -> In_channel.isatty channel)
   }
@@ -668,6 +697,8 @@ let stdout_writes = Mutex.create ()
 
 let stderr_writes = Mutex.create ()
 
+let stdin_ended = end_of_input Unix.stdin
+
 let stdout_buffering =
   Buffered
     { size = stdio_buffer_size Unix.stdout;
@@ -688,7 +719,7 @@ let prompts =
   In_channel.isatty In_channel.stdin && Out_channel.isatty Out_channel.stdout
 
 let default_stdin () =
-  input_stream ~reads:stdin_reads
+  input_stream ~reads:stdin_reads ~ended:stdin_ended
     ~before:(fun () -> if prompts then flush_stdout ())
     In_channel.stdin
 
@@ -769,12 +800,14 @@ type files =
 (* [lock] is held for each operation on the channels, for a whole line or a
    whole [read], as C's streams are locked for a whole [getline] or [fread].
    [seekable] is false for a pipe, a terminal or any other file whose position
-   the handle does not keep. *)
+   the handle does not keep. [ended] is the end-of-file indicator of the
+   input. *)
 type handle =
   { channels : channels;
     files : files;
     pipe : bool;
     seekable : bool;
+    ended : end_of_input;
     lock : Mutex.t
   }
 
@@ -946,7 +979,15 @@ let make_handle ?(pipe = false) channels =
     { open_channels = channels; writes_pipe; closed = false; file_lock = false }
   in
   if writes_pipe then Atomic.incr written_pipes;
-  let handle = { channels; files; pipe; seekable; lock = Mutex.create () } in
+  let handle =
+    { channels;
+      files;
+      pipe;
+      seekable;
+      ended = end_of_input fd;
+      lock = Mutex.create ()
+    }
+  in
   let owner = Weak.create 1 in
   Weak.set owner 0 (Some handle);
   register { owner; owned = files };
@@ -1147,10 +1188,12 @@ let descriptor = function
 let lean_io_prim_handle_read handle count =
   match usize_to_int count with
   | 0 -> Ok (Lean_sarray.Byte_array.create ~capacity:0)
-  | count -> input_of handle (fun ?wait input -> read_bytes ?wait input count)
+  | count ->
+    input_of handle (fun ?wait input ->
+        read_bytes ?wait handle.ended input count)
 
 let lean_io_prim_handle_get_line handle =
-  input_of handle (fun ?wait input -> input_line_raw ?wait input)
+  input_of handle (fun ?wait input -> read_line ?wait handle.ended input)
 
 let lean_io_prim_handle_write handle bytes =
   match handle.channels with
@@ -1171,28 +1214,34 @@ let lean_io_prim_handle_flush handle =
       | Reads _ -> ())
 
 (* For a handle that cannot seek, only the system is asked to seek. As with C's
-   [fseek], this fails for a pipe and succeeds for /dev/null, for example. *)
+   [fseek], this fails for a pipe and succeeds for /dev/null, for example. A
+   successful [fseek] clears the end-of-file indicator. *)
 let lean_io_prim_handle_rewind handle =
   locked handle (fun channels ->
-      if not handle.seekable
-      then
-        ignore (Unix.LargeFile.lseek (descriptor channels) 0L SEEK_SET : int64)
-      else
-        match channels with
-        | Reads input -> resync_input input 0L
-        | Writes output -> Out_channel.seek output 0L
-        | Both ({ input; output; _ } as both) ->
-          Out_channel.seek output 0L;
-          resync_input input 0L;
-          both.reading <- true)
+      (if not handle.seekable
+       then
+         ignore (Unix.LargeFile.lseek (descriptor channels) 0L SEEK_SET : int64)
+       else
+         match channels with
+         | Reads input -> resync_input input 0L
+         | Writes output -> Out_channel.seek output 0L
+         | Both ({ input; output; _ } as both) ->
+           Out_channel.seek output 0L;
+           resync_input input 0L;
+           both.reading <- true);
+      handle.ended.seen <- false)
 
-(* [ftruncate] at the current position. *)
+(* [ftruncate] at the current position. Lean passes the result of C's [ftello],
+   which is -1 for a file that has no position, such as a pipe. [ftruncate] then
+   fails with [EINVAL]. *)
 let lean_io_prim_handle_truncate handle =
   locked handle (fun channels ->
       (match channels with
       | Writes output | Both { output; _ } -> Out_channel.flush output
       | Reads _ -> ());
-      let pos = position channels in
+      let pos =
+        try position channels with Unix.Unix_error (ESPIPE, _, _) -> -1L
+      in
       Unix.LargeFile.ftruncate (descriptor channels) pos;
       match channels with
       | Reads input | Both { input; _ } -> resync_input input pos

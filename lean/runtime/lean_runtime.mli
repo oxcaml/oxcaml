@@ -427,14 +427,18 @@ type handle = Lean_io.handle
 val lean_io_prim_handle_mk : string -> int# -> handle io
 
 (** Reads from a handle until the given number of bytes has been read or the
-    input ends, as C's [fread] does: [IO.FS.Handle.read]. *)
+    input ends, as C's [fread] does: [IO.FS.Handle.read]. As in Lean, after a
+    read that returned the last bytes of the input, the next read returns
+    nothing, even if more input has arrived, unless it asks for at least as many
+    bytes as C's buffer for the file contains. *)
 val lean_io_prim_handle_read :
   handle -> nativeint_u -> Lean_sarray.Byte_array.t io
 
 (** Reads the next line from a handle, including its terminator:
     [IO.FS.Handle.getLine]. If the input ends before a terminator, returns the
-    rest of the input, which is empty if nothing is left. Invalid UTF-8 is
-    replaced by U+FFFD. *)
+    rest of the input, which is empty if nothing is left. As in Lean, the result
+    is also empty after a read that returned the last bytes of the input, even
+    if more input has arrived. Invalid UTF-8 is replaced by U+FFFD. *)
 val lean_io_prim_handle_get_line : handle -> string io
 
 (** Writes the bytes to a handle and flushes it: [IO.FS.Handle.write]. An empty
