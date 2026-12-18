@@ -2105,6 +2105,11 @@ module Analysis = struct
       (Provers.prove_block_load_type index kind)
       t projected ~arg
 
+  let define_project_value_slot value_slot t projected ~arg =
+    define_projection
+      (Provers.prove_project_value_slot_type value_slot)
+      t projected ~arg
+
   let define_unbox_number kind t projected ~arg =
     define_projection (Provers.prove_unbox_number_type kind) t projected ~arg
 

@@ -379,3 +379,12 @@ val meet_block_load_type :
   Typing_env.t ->
   Type_grammar.t ->
   Type_grammar.t meet_shortcut
+
+val prove_project_value_slot_type :
+  Value_slot.t ->
+  Typing_env.t ->
+  Type_grammar.t ->
+  Type_grammar.t proof_of_property
+
+val meet_project_value_slot_type :
+  Value_slot.t -> Typing_env.t -> Type_grammar.t -> Type_grammar.t meet_shortcut

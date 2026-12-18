@@ -1861,3 +1861,25 @@ let prove_block_load_type field kind env t =
 
 let meet_block_load_type field kind env t =
   gen_value_to_meet (prove_block_load_type_generic_value Meet field kind) env t
+
+let prove_project_value_slot_type_generic_value value_slot _env
+    (value_head : TG.head_of_kind_value_non_null) : _ generic_proof =
+  match value_head with
+  | Closures { by_function_slot; alloc_mode = _ } -> (
+    match TG.Row_like_for_closures.get_env_var by_function_slot value_slot with
+    | Unknown -> Unknown
+    | Known ty -> Proved ty)
+  | Variant _ | Mutable_block _ | Boxed_float _ | Boxed_float32 _
+  | Boxed_int32 _ | Boxed_nativeint _ | Boxed_int64 _ | Boxed_vec128 _
+  | Boxed_vec256 _ | Boxed_vec512 _ | Boxed_mask _ | String _ | Array _ ->
+    Invalid
+
+let prove_project_value_slot_type value_slot env t =
+  gen_value_to_proof
+    (prove_project_value_slot_type_generic_value value_slot)
+    env t
+
+let meet_project_value_slot_type value_slot env t =
+  gen_value_to_meet
+    (prove_project_value_slot_type_generic_value value_slot)
+    env t

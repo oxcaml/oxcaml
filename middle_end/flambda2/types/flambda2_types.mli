@@ -323,6 +323,9 @@ module Join_analysis : sig
   val define_unbox_number :
     Flambda_kind.Boxable_number.t -> 'a t -> Variable.t -> arg:Simple.t -> 'a t
 
+  val define_project_value_slot :
+    Value_slot.t -> 'a t -> Variable.t -> arg:Simple.t -> 'a t
+
   module Variable_refined_at_join : sig
     type 'a t
 

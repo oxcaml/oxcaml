@@ -571,9 +571,16 @@ let define_in_join_analysis ~machine_width join_analysis decision ~arg =
           (0, join_analysis) fields
       in
       join_analysis
-    | Unbox
-        (Closure_single_entry { function_slot = _; vars_within_closure = _ }) ->
-      join_analysis
+    | Unbox (Closure_single_entry { function_slot = _; vars_within_closure }) ->
+      Value_slot.Map.fold
+        (fun value_slot ({ epa; decision; kind = _ } : U.field_decision)
+             join_analysis ->
+          let join_analysis =
+            Join_analysis.define_project_value_slot value_slot join_analysis
+              epa.param ~arg
+          in
+          aux join_analysis decision ~arg:(Simple.var epa.param))
+        vars_within_closure join_analysis
     | Unbox (Variant { tag; const_ctors; fields_by_tag }) -> (
       match const_ctors with
       | Zero -> (
