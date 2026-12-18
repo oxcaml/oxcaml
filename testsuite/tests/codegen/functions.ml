@@ -174,6 +174,7 @@ catch_exit.(fun):
   movl  $1, %eax
   call  camlTOP7__exit_11_24_code@PLT
 .L1:
+  nop
 .L2:
   movq  (%rsp), %rax
   movq  %rax, 64(%r14)
