@@ -30,10 +30,12 @@ Dumps the code of a Lean module, and of everything it depends on, as
 s-expressions that [ocamlopt] translates into Flambda 2.
 
 The code is taken from the end of the mono phase of the Lean compiler, which
-is after lambda lifting. It is then put through Lean's own [extractClosed],
-[toImpure] and [explicitBoxing] passes. Lean therefore moves closed terms out
-of the declarations that use them, and decides constructor layouts and
-boxing. No reference counting has been inserted at that point.
+is after lambda lifting. The closed terms that Lean's [extractClosed] pass
+moved out of the declarations are moved out of that code again, and the code
+is then put through Lean's own [toImpure] and [explicitBoxing] passes. Lean
+therefore decides which closed terms are computed once, as well as
+constructor layouts and boxing. No reference counting has been inserted at
+that point.
 
 A floating-point number that Lean's library computes from literals is
 computed here, by that library, and written out as a literal.
@@ -203,8 +205,6 @@ structure Shared where
   entry is [none] for a name under which more than one declaration is
   exported. Computed when first needed. -/
   exported : Option (Std.HashMap String (Option Name)) := none
-  /-- See [onceBases]. Computed when first needed. -/
-  onceBases : Option NameSet := none
 
 abbrev ExportM := StateRefT Shared CoreM
 
@@ -940,78 +940,164 @@ def freshUnder (taken : Name → Bool) (n : Name) (stem : String) : Name :=
       name := n ++ Name.mkSimple s!"{stem}_{i}"
     return name
 
-/-- The names of the loaded declarations, and their prefixes, that end in a
-component of the form used for the base name of the closed terms of a
-declaration (see [lower]), namely [_once] or a component that starts with
-[_once_]. A program may declare [f._once._closed_0] itself, in which case
-the closed terms of [f] are created under another name. -/
-def onceBases : ExportM NameSet := do
-  if let some bases := (← get).onceBases then return bases
-  let rec add (n : Name) (bases : NameSet) : NameSet :=
-    match n with
-    | .str p s =>
-      let bases := add p bases
-      if s == "_once" || s.startsWith "_once_" then bases.insert n else bases
-    | .num p _ => add p bases
-    | .anonymous => bases
-  let bases := (← getEnv).constants.fold (fun bases n _ => add n bases) {}
-  modify fun s => { s with onceBases := some bases }
-  return bases
-
 /-- The name of the constant that represents the result of an [initialize]
 action. The name is derived from that of the action, and differs from the
 name of every declaration. -/
 def runName (env : Environment) (action : Name) : Name :=
   freshUnder env.contains action "_run"
 
+/-- Whether the program declares the name. The declarations that the compiler
+derives from a declaration, such as its boxed version or its closed terms,
+have code but are not constants of the environment. -/
+def isDeclared (env : Environment) (n : Name) : Bool := env.contains n
+
+/-- Whether a declaration is a closed term that Lean's [extractClosed] pass
+moved out of a declaration, when the module was compiled, into a constant
+computed on first use. Lean stores these with the code of the mono phase.
+However, the code stored for the declaration from which they were extracted
+predates that pass, so [lower] moves the same computations out of that code
+again (see [useClosedTerms]). A declaration of the program with such a name
+is not a closed term.
+
+When the compiler derives a declaration from a hygienic one, such as the
+action of an [initialize], it adds the suffix before the macro scopes of the
+name. -/
+def isClosedTerm (env : Environment) (n : Name) : Bool :=
+  !isDeclared env n
+    && match n.eraseMacroScopes with
+      | .str _ s =>
+        s.startsWith "_closed_" && (s.drop 8).all Char.isDigit && s.length > 8
+      | _ => false
+
+/-- The closed terms to which code of the mono phase refers. -/
+partial def closedTerms (env : Environment) (c : Code .pure)
+    (acc : Array Name := #[]) : Array Name :=
+  match c with
+  | .let d k =>
+    let acc :=
+      match d.value with
+      | .const f _ #[] => if isClosedTerm env f then acc.push f else acc
+      | _ => acc
+    closedTerms env k acc
+  | .fun d k _ | .jp d k => closedTerms env k (closedTerms env d.value acc)
+  | .cases cs =>
+    cs.alts.foldl (init := acc) fun acc a => closedTerms env a.getCode acc
+  | _ => acc
+
+/-- The closed term that Lean stored for the computation of a binding, if
+its [extractClosed] pass moved that computation out of a declaration when the
+module was compiled. The computation consists of the binding and of those on
+which it depends, as in [ExtractClosed.visitCode.performExtraction]. It is
+looked up in Lean's cache of closed terms, which [exportModule] fills with
+the closed terms stored for the module. -/
+def closedTermOf? (decl : LetDecl .pure) : CompilerM (Option Name) := do
+  let ((), decls) ← (ExtractClosed.extractLetValue decl.value).run #[]
+  let decls := decls.reverse.push (.let decl)
+  let decls ← decls.mapM Internalize.internalizeCodeDecl |>.run' {}
+  let closed := attachCodeDecls decls (.return decls.back!.fvarId)
+  let name? := getClosedTermName? (← getEnv) closed.toExpr
+  eraseCode closed
+  return name?
+
+/-- Replaces each computation that Lean's [extractClosed] pass moved out of
+the code, when the module was compiled, by a reference to the closed term
+that Lean stored for it. The traversal is that of [ExtractClosed.visitCode].
+Where that function would move a computation out, the computation is moved
+out only if Lean stored a closed term for it (see [closedTermOf?]).
+Otherwise Lean left it in place, and it is computed at each use. This is the
+case throughout a declaration compiled under
+[set_option compiler.extract_closed false], and for a call of a function
+that Lean compiled together with the declaration.
+
+The state contains the bindings that the function would move out, but for
+which no closed term is stored. Lean left in place every computation that
+uses one that it left in place, so such a computation is not looked up. -/
+partial def useClosedTerms (code : Code .pure) :
+    StateRefT FVarIdSet ExtractClosed.M (Code .pure) := do
+  match code with
+  | .let decl k =>
+    let replace (decl : LetDecl .pure) (k : Code .pure) (name : Name) := do
+      let decl ← decl.updateValue (.const name [] #[])
+      return code.updateLet! decl (← useClosedTerms k)
+    -- An empty array is moved out. An array with a capacity is not, unless
+    -- it is the start of an array literal.
+    let empty? ←
+      match decl.value with
+      | .const ``Array.mkEmpty _ #[_, .fvar size]
+      | .const ``Array.emptyWithCapacity _ #[_, .fvar size] =>
+        match ← findLetValue? (pu := .pure) size with
+        | some (.lit (.nat n)) => pure (some (n == 0))
+        | _ => pure none
+      | _ => pure none
+    if empty?.isNone then
+      if let some (last, rest) ← ExtractClosed.searchArrayLiteral decl k then
+        if let some name ← closedTermOf? last then
+          return ← replace last rest name
+    let wanted ←
+      match empty? with
+      | some empty => pure empty
+      | none => ExtractClosed.shouldExtractLetValue true decl.value
+    if wanted then
+      if !decl.value.dependsOn (← get) then
+        if let some name ← closedTermOf? decl then
+          return ← replace decl k name
+      modify (·.insert decl.fvarId)
+    return code.updateLet! decl (← useClosedTerms k)
+  | .fun decl k _ | .jp decl k =>
+    let decl ← decl.updateValue (← useClosedTerms decl.value)
+    return code.updateFun! decl (← useClosedTerms k)
+  | .cases cases =>
+    let alts ← cases.alts.mapMonoM fun alt =>
+      return alt.updateCode (← useClosedTerms alt.getCode)
+    return code.updateAlts! alts
+  | .jmp .. | .return _ | .unreach .. => return code
+
 /-- Lowers one mono declaration, possibly producing auxiliary declarations as
 well. Also returns the names of those returned declarations that are
 constants without effects, which are only computed if they are used. These
-are the closed terms that Lean's [extractClosed] pass moved out of the
-declaration, and the constant scalars that its [explicitBoxing] pass boxed.
-The closed terms are those returned by [extractClosed]. The boxed constants
-are those of the declarations added by [explicitBoxing] whose names start
-with [_boxed_const_]. Apart from these, the pass only adds boxed versions
+are the declaration itself, if it is a closed term that Lean's
+[extractClosed] pass moved out of a declaration, and the constant scalars
+that Lean's [explicitBoxing] pass boxed. The boxed constants are those of the
+declarations added by [explicitBoxing] whose names start with
+[_boxed_const_]. Apart from these, the pass only adds boxed versions
 ([f._boxed]), so a declaration of the program with such a name is not
 mistaken for a boxed constant.
 
-The closed terms of [d] are named [base._closed_N], where [base] is
-[d._once] unless a loaded declaration has that name or a name that starts
-with it (see [onceBases]). Lean stored
-its own closed terms with the code of the mono phase, as [d._closed_N], and
-the term stored under such a name need not be the one that is given that
-number here. -/
-def lower (d : Decl .pure) (base : Name) :
-    M (Array (Decl .impure) × NameSet) := do
-  let extract : CompilerM (Array (Decl .pure) × Decl .pure) := do
+The declaration is made to refer to the closed terms that Lean moved out of
+it (see [useClosedTerms]). These are declarations of the module, which are
+lowered separately. -/
+def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
+  let env ← getEnv
+  let isClosed := isClosedTerm env d.name
+  let extract : CompilerM (Decl .pure) := do
     -- The declaration was loaded with the variable identifiers with which it
     -- was compiled, and those created by the passes below could clash with
     -- them.
     let d ← d.internalize
-    -- A constant is computed only once in any case, when the module is
-    -- initialised, so moving its closed terms out would only add work at
-    -- that point. The same applies to [main], which runs once. Its closed
-    -- terms would only be kept alive, and some programs build large ones
-    -- there.
-    if d.params.isEmpty || d.name == `main then return (#[], d)
-    -- Lean leaves in place calls to the functions defined together with [d],
-    -- but only [d] itself is known here. A call to one of the others is
-    -- therefore moved out, which only changes when it is computed.
-    let context := { baseName := base, sccDecls := #[d] }
-    let (d, state) ← (ExtractClosed.visitDecl d).run context |>.run {}
+    -- The code stored for a closed term already refers to the closed terms
+    -- that Lean moved out of it.
+    if isClosed then return d
+    -- Only [d] itself is known of the declarations that Lean compiled
+    -- together, which [ExtractClosed.shouldExtractLetValue] takes into
+    -- account. The closed terms stored for the module determine the rest.
+    let context := { baseName := d.name, sccDecls := #[d] }
+    let value ← (d.value.mapCodeM useClosedTerms).run' {} |>.run context
+      |>.run' {}
+    let moved :=
+      match value with
+      | .code c => !(closedTerms env c).isEmpty
+      | .extern .. => false
     -- As [Decl.extractClosed] does.
-    let d ← if state.decls.isEmpty then pure d else d.elimDeadVars
-    return (state.decls, d)
-  let (closed, d) ← extract.run (phase := .mono)
-  for d in closed.push d do
-    if let .code c := d.value then
-      let types :=
-        d.params.foldl (fun types p => types.insert p.fvarId p.type) {}
-      let result ← collect types {} c
-      if let (some v, true) := (result, d.params.isEmpty) then
-        modify fun s => { s with knownConsts := s.knownConsts.insert d.name v }
+    if moved then Decl.elimDeadVars { d with value } else return d
+  let d ← extract.run (phase := .mono)
+  if let .code c := d.value then
+    let types :=
+      d.params.foldl (fun types p => types.insert p.fvarId p.type) {}
+    let result ← collect types {} c
+    if let (some v, true) := (result, d.params.isEmpty) then
+      modify fun s => { s with knownConsts := s.knownConsts.insert d.name v }
   let act : CompilerM (Array (Decl .impure) × NameSet) := do
-    let ds ← withPhase .mono (toImpure.run (closed.push d))
+    let ds ← withPhase .mono (toImpure.run #[d])
     -- Callers decide whether to use the [_boxed] version of a declaration from
     -- its stored signature, which records borrowed parameters. The
     -- declaration is made to agree with that signature, so that the same
@@ -1034,12 +1120,7 @@ def lower (d : Decl .pure) (base : Name) :
       else names
     return (boxed, once)
   let (ds, once) ← act.run (phase := .mono)
-  return (ds, closed.foldl (fun names d => names.insert d.name) once)
-
-/-- Whether the program declares the name. The declarations that the compiler
-derives from a declaration, such as its boxed version or its closed terms,
-have code but are not constants of the environment. -/
-def isDeclared (env : Environment) (n : Name) : Bool := env.contains n
+  return (ds, if isClosed then once.insert d.name else once)
 
 /-- The declaration of which [n] is the [_boxed] version, or [n] itself if it
 is not a boxed version. A declaration that the program itself names
@@ -1084,23 +1165,33 @@ def importDecl (n : Name) (unit : String) : M (Option String) := do
   return some s!"(decl {qname n} dep ({ps}) {tyStr (boxedType sig.type)} \
     (noloc) default\n(import {quote unit}))\n"
 
-/-- Whether a declaration is a closed term that Lean's [extractClosed] pass
-moved out of a declaration, when the module was compiled, into a constant
-computed on first use. Lean stores these with the code of the mono phase.
-However, the code stored for the declaration from which they were extracted
-predates that pass, so nothing refers to them. They are therefore not
-exported, and [lower] runs the pass again. A declaration of the program with
-such a name is not a closed term.
+/-- Closed terms that have been lowered and are not yet printed. Each has
+its text and the declarations to which it refers. -/
+abbrev PendingClosedTerms := NameMap (String × Array Name)
 
-When the compiler derives a declaration from a hygienic one, such as the
-action of an [initialize], it adds the suffix before the macro scopes of the
-name. -/
-def isClosedTerm (env : Environment) (n : Name) : Bool :=
-  !isDeclared env n
-    && match n.eraseMacroScopes with
-      | .str _ s =>
-        s.startsWith "_closed_" && (s.drop 8).all Char.isDigit && s.length > 8
-      | _ => false
+/-- Prints those of the declarations [names] that are pending closed terms,
+each after the pending closed terms to which it refers. Returns the closed
+terms that are still pending, and the declarations to which the printed ones
+refer. -/
+def printClosedTerms (h : IO.FS.Handle) (names : Array Name)
+    (pending : PendingClosedTerms) :
+    IO (PendingClosedTerms × Array Name) := do
+  let mut pending := pending
+  let mut stack := names
+  let mut deps := #[]
+  while !stack.isEmpty do
+    let n := stack.back!
+    match pending.find? n with
+    | none => stack := stack.pop
+    | some (text, refs) =>
+      let earlier := refs.filter pending.contains
+      if earlier.isEmpty then
+        h.putStr text
+        pending := pending.erase n
+        deps := deps ++ refs
+        stack := stack.pop
+      else stack := stack ++ earlier
+  return (pending, deps)
 
 /-- Exports one module. Returns the modules on which its unit depends: first
 those to be initialised before it (see [initImports]), in that order, then the
@@ -1110,8 +1201,6 @@ def exportModule (modName : Name) (out : System.FilePath) :
   -- Auxiliary declarations created during lowering are shared by content,
   -- but those created for another module are not available to this one.
   modifyEnv fun env => auxDeclCacheExt.toEnvExtension.setState env ([], {})
-  -- The same applies to closed terms, which are also shared by content.
-  modifyEnv fun env => closedTermCacheExt.setState env {}
   let env ← getEnv
   let some modIdx := env.getModuleIdx? modName
     | throwError "module {modName} is not loaded; check that {modName}.olean \
@@ -1126,9 +1215,29 @@ def exportModule (modName : Name) (out : System.FilePath) :
     if isAction then some n else none
   -- Every declaration of the module is compiled, since other modules may
   -- refer to any of them.
-  let own := (monoExt.getModuleIREntries env modIdx
-      ++ monoExt.getModuleEntries env modIdx).map
-    (·.name) |>.filter (!isClosedTerm env ·)
+  let all := (monoExt.getModuleIREntries env modIdx
+      ++ monoExt.getModuleEntries env modIdx).map (·.name)
+  let own := all.filter (!isClosedTerm env ·)
+  -- The closed terms that Lean moved out of the declarations of the module
+  -- when it compiled them. Lean's cache of closed terms, which is indexed by
+  -- their code, is made to contain exactly these (see [closedTermOf?]).
+  -- They are lowered first, each after those to which it refers, since the
+  -- values of the known ones are used in the code that refers to them (see
+  -- [knownValue]). A closed term is printed before the first declaration
+  -- that refers to it, and after the closed terms to which it refers, from
+  -- which the translator classifies it. The declarations to which it refers
+  -- are visited at that point. The other declarations are then in the same
+  -- order as if their closed terms were part of them. The translator
+  -- computes the constants of the unit in an order that depends on the
+  -- order of the declarations.
+  modifyEnv fun env => closedTermCacheExt.setState env {}
+  let mut closed := #[]
+  for n in all do
+    if isClosedTerm env n then
+      if let some { value := .code c, .. } ← getMonoDecl? n then
+        modifyEnv (cacheClosedTermName · c.toExpr n)
+        closed := closed.push n
+  let mut pending : PendingClosedTerms := {}
   let mut vals := #[]
   let mut entry : Option String := none
   let mut todo := own.reverse ++ actions.reverse ++ roots.reverse.map (·.decl)
@@ -1137,10 +1246,14 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let mut inductives : NameSet := {}
   let mut knownConsts : NameMap Known := {}
   let mut imported : Option (Std.HashSet Nat) := none
-  let onceBases ← onceBases
-  while !todo.isEmpty do
-    let n := todo.back!
-    todo := todo.pop
+  while !closed.isEmpty || !todo.isEmpty || !pending.isEmpty do
+    if closed.isEmpty && todo.isEmpty then
+      -- Closed terms to which no declaration refers.
+      let names := pending.toArray.map (·.1)
+      (pending, todo) ← printClosedTerms h names pending
+      continue
+    let n := if closed.isEmpty then todo.back! else closed.back!
+    if closed.isEmpty then todo := todo.pop else closed := closed.pop
     if done.contains n then continue
     if let some unit ← importedFrom? modIdx n then
       if let some idx := env.getModuleIdxFor? n then
@@ -1152,14 +1265,20 @@ def exportModule (modName : Name) (out : System.FilePath) :
       continue
     let n := baseName env n
     if done.contains n then continue
+    let d? ← getMonoDecl? n
+    if let some { value := .code c, .. } := d? then
+      let earlier := (closedTerms env c).filter (!done.contains ·)
+      if isClosedTerm env n && !earlier.isEmpty then
+        closed := closed.push n ++ earlier
+        continue
     done := done.insert n
-    match ← getMonoDecl? n with
+    match d? with
     | some d =>
-      let base :=
-        freshUnder (onceBases.contains ·.eraseMacroScopes) d.name "_once"
       let ((ds, once), state) ← inDecl modName d.name <|
-        (lower d base).run { inductives, knownConsts }
+        (lower d).run { inductives, knownConsts }
       let mut state := state
+      let mut text := ""
+      let mut refs := #[]
       for d' in ds do
         let mut target := none
         if d'.value matches .extern .. then
@@ -1171,18 +1290,25 @@ def exportModule (modName : Name) (out : System.FilePath) :
           (decl root.isSome d' target (once.contains d'.name)).run state
         state := state'
         done := done.insert d'.name
-        h.putStr s
+        text := text ++ s
         if let some root := root then
           let ty := valTy root.ty d'
           vals := vals.push (root.name, ty)
           if root.name == `main then entry := some (entryPoint ty)
         match ← if d'.params.isEmpty then initFn? d'.name else pure none with
-        | some f => todo := todo.push f
+        | some f => refs := refs.push f
         | none =>
           match d'.value, target with
-          | .code c, _ => todo := todo ++ deps c #[]
-          | .extern .., some f => todo := todo.push f
+          | .code c, _ => refs := deps c refs
+          | .extern .., some f => refs := refs.push f
           | .extern .., none => pure ()
+      if isClosedTerm env n then
+        pending := pending.insert n (text, refs)
+      else
+        let (rest, earlier) ← printClosedTerms h refs pending
+        pending := rest
+        h.putStr text
+        todo := todo ++ earlier ++ refs
       inductives := state.inductives
       knownConsts := state.knownConsts
     | none => h.putStrLn s!"(missing {qname n})"
