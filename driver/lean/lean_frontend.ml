@@ -767,18 +767,34 @@ let make_interface_olean ~dir ~export =
    if the record changed, if a unit was compiled or if the archive is
    missing.
 
+   A unit that has lost one of its files is compiled again, and so is every
+   unit that depends on it, directly or through other units. Two compilations
+   of one unit do not produce the same interface, nor the same symbols: both
+   depend on what the compiler process has compiled before. A unit compiled
+   against the earlier files can therefore not be linked with the new ones.
+
    The units are not members of the pack of -for-pack, which is given for
    the user's own units. *)
 let compile_library_units compilers ~dir units =
   let search = [ dir ] in
-  let compiled = ref false in
-  let compile_if_missing unit =
+  (* The units that this call has compiled. *)
+  let compiled = Hashtbl.create 16 in
+  let depends_on_compiled unit =
+    Hashtbl.length compiled > 0
+    && List.exists (Hashtbl.mem compiled) (dependencies ~search unit)
+  in
+  (* Each list of units given to this function has the dependencies of a unit
+     before the unit. *)
+  let compile_if_needed unit =
     let output_prefix = dir / unit in
+    let is_complete =
+      List.for_all
+        (fun extension -> Sys.file_exists (output_prefix ^ extension))
+        [ ".cmi"; compilers.obj_ext; Config.ext_obj ]
+    in
     if
-      not
-        (List.for_all
-           (fun extension -> Sys.file_exists (output_prefix ^ extension))
-           [ ".cmi"; compilers.obj_ext; Config.ext_obj ])
+      (not (Hashtbl.mem compiled unit))
+      && ((not is_complete) || depends_on_compiled unit)
     then (
       Misc.protect_refs
         [
@@ -787,17 +803,18 @@ let compile_library_units compilers ~dir units =
         (fun () ->
           compile_unit compilers ~search ~source_prefix:output_prefix
             ~output_prefix unit);
-      compiled := true)
+      Hashtbl.replace compiled unit ())
   in
-  List.iter compile_if_missing units;
+  List.iter compile_if_needed units;
   let all_library_units, changed = record_library_units ~dir units in
   let archived_units = archive_order ~search all_library_units in
   (* The archive also contains the units needed by other programs, whose
      object files may since have been removed. *)
-  List.iter compile_if_missing archived_units;
+  List.iter compile_if_needed archived_units;
   let archive = dir / ("lean_lib" ^ compilers.lib_ext) in
   if
-    changed || !compiled
+    changed
+    || Hashtbl.length compiled > 0
     || not
          (Sys.file_exists archive
          && Sys.file_exists (dir / ("lean_lib" ^ Config.ext_lib)))

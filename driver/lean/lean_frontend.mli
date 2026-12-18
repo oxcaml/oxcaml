@@ -81,6 +81,9 @@ val compile :
 
     The units of Lean's libraries are compiled without [-for-pack].
 
+    A unit of Lean's libraries that has lost one of its files is compiled again,
+    together with the units of the Lean directory that depend on it.
+
     Errors that can be detected before anything is run are reported before
     anything is written. These are options and modes that do not apply to Lean
     files, a file whose path does not form the name of a module, a module named

@@ -1863,33 +1863,40 @@ END
 }
 
 # A unit of the Lean directory, or the archive of the directory, that has
-# lost one of its files is rebuilt. An error that can be detected before
-# anything is written leaves the earlier build of a module unchanged.
-#
-# The check removes files from a copy of the Lean directory, which it uses
-# under the same relative name. A repair that fails therefore leaves the
-# directory of the other checks as it was.
+# lost one of its files is rebuilt, together with the units that depend on
+# that unit. (Two compilations of a unit do not produce the same files, so
+# the units compiled against the first ones cannot be linked with the
+# second.) The check uses a Lean directory of its own, in which the unit was
+# first compiled after another unit by the same command. An error that can
+# be detected before anything is written leaves the earlier build of a
+# module unchanged.
 check_cache_repairs() {
-  rm -rf repair || return 1
-  mkdir -p repair/work || return 1
-  if [ -d ../_lean ]; then cp -R ../_lean repair/_lean || return 1; fi
-  (
-    cd repair/work || exit 1
-    echo 'def main : IO Unit := IO.println "repaired"' > Repair.lean
-    compile -c Repair.lean || exit 1
-    rm ../_lean/lean_lib.a ../_lean/Init__System__IOError.o || exit 1
-    compile -c Repair.lean || exit 1
-    if [ ! -f ../_lean/lean_lib.a ] \
-        || [ ! -f ../_lean/Init__System__IOError.o ]; then
-      echo "  $check: a file removed from the Lean directory is not made" \
-        "again"
-      exit 1
-    fi
-    fails_with "must be named after its unit Repair" \
-      $ocamlopt $flags -c -o Other.cmx Repair.lean || exit 1
-    compile $libs Repair.cmx -o repair.exe || exit 1
-    runs repair.exe 0 'repaired\n'
-  )
+  local rflags="-O3 -lean $lean"
+  rm -rf repairs || return 1
+  mkdir repairs || return 1
+  cat > repairs/Repair.lean <<END
+prelude
+import Init.Data.Repr
+def repaired (n : Nat) : String := (repr n).pretty
+END
+  cat > repairs/client.ml <<END
+let () =
+  Lean_types.Program.start ();
+  print_endline (Repair.repaired (Lean_types.Nat.of_int 7))
+END
+  compile_in repairs $rflags -c Repair.lean || return 1
+  rm repairs/_lean/lean_lib.a repairs/_lean/Init__Core.o || return 1
+  compile_in repairs $rflags -c Repair.lean || return 1
+  if [ ! -f repairs/_lean/lean_lib.a ] \
+      || [ ! -f repairs/_lean/Init__Core.o ]; then
+    echo "  $check: a file removed from the Lean directory is not made again"
+    return 1
+  fi
+  fails_with "must be named after its unit Repair" \
+    sh -c "cd repairs && $ocamlopt $rflags -c -o Other.cmx Repair.lean" \
+    || return 1
+  compile_in repairs $rflags Repair.cmx client.ml -o repair.exe || return 1
+  (cd repairs && runs repair.exe 0 '7\n')
 }
 
 # The units of Lean's libraries that a command compiles stay compiled when a
@@ -1969,7 +1976,7 @@ check_root_paths() {
     return 1
   fi
   fails_with "is not below the Lean root directory rooted/Deep" \
-    $ocamlopt $flags -lean-root rooted/Deep -c Repair.lean
+    $ocamlopt $flags -lean-root rooted/Deep -c repairs/Repair.lean
 }
 
 # Modes of compilation that the driver does not support for a Lean or LCNF
