@@ -37,21 +37,29 @@ What is not supported at all (the elaborator, C code written against
   "try again", because the runtime flushes standard output first; Lean
   reads. Output that could not be written when a child was started stays
   in the buffer and is written later; Lean drops it.
-- **Dropped tasks.** A task that nothing refers to still runs. Lean
-  discards it if it is queued and asks it to cancel if it is running.
+- **Dropped tasks.** A task of `Task.spawn`, `Task.map` or `Task.bind`
+  that nothing refers to still runs. Lean discards it if it is queued and
+  asks it to cancel if it is running. A task of `IO.asTask` and the other
+  `IO` functions runs to its end in both.
 - **Dropped promises.** A promise that is dropped unresolved resolves to
-  `none` some time after the drop; in Lean, at the drop. A collection has
-  to find it unreachable, and a domain then resolves it and runs its
-  callbacks: a domain that waits for a task, an idle worker, or the end of
-  the program. Collections come from the program's own allocation; while
-  some promise is unresolved, the runtime also makes one now and then, at a
-  rate that falls from a hundred a second to one a second, when a domain
-  waits for a task, and at the end of the program. Nothing bounds when a
-  drop is seen. A program that polls (`IO.hasFinished`,
-  `IO.Promise.isResolved`) or sleeps instead of waiting sees a dropped
-  promise only when its own allocation causes a collection, which may be
-  never. A promise that is still reachable from something that is kept is
-  not dropped.
+  `none` some time after the drop; in Lean, at the drop. Two separate
+  steps, neither bounded in time, come first. A collection has to find it
+  unreachable; then a domain has to resolve it, which runs its callbacks:
+  a domain that waits for a task, an idle worker, or the end of the
+  program. Collections come from the program's own allocation; from a
+  domain that waits for a task while some promise is unresolved, at most
+  one at a time and at a rate that falls from a hundred a second to one a
+  second; from the runtime when it runs out of descriptors or waits for a
+  child or a lock, which only find the promises; and at the end of the
+  program, whose first and last collections are on no schedule. A program
+  that polls (`IO.hasFinished`, `IO.Promise.isResolved`) or sleeps instead
+  of waiting sees a dropped promise only when its own allocation causes a
+  collection and a wait or a worker resolves it, which may be never; so
+  does a callback that polls for another dropped promise found after it.
+  The callbacks run on the stack of the domain that waits: a wait made
+  inside `IO.Ref.modify`, when a callback of a dropped promise modifies
+  the same reference, waits for ever. A promise that is still reachable
+  from something that is kept is not dropped.
 - **Array updates.** An `Array`, `ByteArray` or `FloatArray` is never
   updated in place. It is an immutable tree, and an update makes a new
   array that shares most of the tree with the old one. The results are the
@@ -150,14 +158,18 @@ What is not supported at all (the elaborator, C code written against
 ## Tasks
 
 - **Scheduling.** Tasks run on a pool of domains. With `-lean-task-fibers`,
-  the default, each runs in a fiber, and one that waits gives its domain
-  to another task. When tasks do not run in fibers (see "Stack size"), a
-  waiting task keeps its domain and the pool grows, up to 96 workers. Lean
-  grows its pool without that bound. A task in a fiber that has waited goes
-  on when a worker is free: if every worker runs a task that never waits (a
-  loop that polls a flag, for instance), it does not go on, where Lean
-  resumes it on the thread it waited on. Such loops belong in dedicated
-  tasks (`Task.Priority.dedicated`), which have domains of their own.
+  the default, each task of the pool runs in a fiber, and one that waits
+  gives its domain to another task; when no fiber can be had, a task runs
+  on the stack of its worker, which it keeps while it waits. A dedicated
+  task (`Task.Priority.dedicated`) runs on a domain of its own, not in a
+  fiber, unless no more domains can be made: it is then queued in the pool
+  with the highest priority. When tasks do not run in fibers (see "Stack
+  size"), a waiting task keeps its domain and the pool grows, up to 96
+  workers. Lean grows its pool without that bound. A task in a fiber that
+  has waited goes on when a worker is free: if every worker runs a task
+  that never waits (a loop that polls a flag, for instance), it does not go
+  on, where Lean resumes it on the thread it waited on. Such loops belong
+  in dedicated tasks.
 - **Stack size.** A fiber's stack is fixed when the program starts, at one
   million words (8 MiB, the usual size of the main stack) unless
   `-ocamlrunparam` or `OCAMLRUNPARAM` sets `Xfiber_stack_size`. If the main
@@ -167,13 +179,17 @@ What is not supported at all (the elaborator, C code written against
   new task starts with none. In Lean they belong to the thread.
 - **`IO.getTID`** is the process identifier plus the domain's number, and
   can change across a wait when tasks run in fibers.
-- **End of program.** When `main` returns, the program waits while a task
-  is queued or running or a dropped promise is being resolved, and collects
-  meanwhile as a waiting task does. It then collects, resolves the promises
-  found dropped, and waits again, until a round resolves none. A promise
-  that is still reachable then is never resolved, and what depends on it
-  does not run. A worker asleep on something that can no longer happen is
-  abandoned; Lean would not exit. `IO.Process.exit` does not wait.
+- **End of program.** When `main` returns, the program first collects and
+  resolves the promises found dropped, if some promise is unresolved, and
+  then runs what is queued. It waits while a task is queued or running, a
+  task with a domain of its own runs, or a dropped promise is being
+  resolved, and collects meanwhile as a waiting task does. Then, if some
+  promise is unresolved, it collects, resolves the promises found dropped,
+  and waits again, until a round resolves none. A promise that is still
+  reachable then is never resolved, and what depends on it does not run.
+  None of this is done while another domain ends the process. A worker
+  asleep on something that can no longer happen is abandoned; Lean would
+  not exit. `IO.Process.exit` does not wait.
 - **`Task.get` on a task that has not started** may run it on the waiting
   stack, which shows through `IO.getTID` and stack depth. `Task.get` from
   a synchronous task waits; Lean panics.

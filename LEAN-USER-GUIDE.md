@@ -175,9 +175,10 @@ default root is the directory of the file. With
 runtime lacks, or a construct that is not supported, compiles, and fails
 only if that code is run. By default the link gives fibers a stack as
 large as the main one, and then each task of the pool runs in a fiber, so
-a task that waits for another does not keep a domain (a dedicated task
-runs in a domain of its own). `-no-lean-task-fibers` leaves the
-size of fiber stacks as it is set otherwise (`OCAMLRUNPARAM`): tasks run in
+a task that waits for another does not keep a domain, unless no fiber can
+be had (a dedicated task runs in a domain of its own while one can be
+made, and is queued in the pool otherwise). `-no-lean-task-fibers` leaves
+the size of fiber stacks as it is set otherwise (`OCAMLRUNPARAM`): tasks run in
 fibers only if it is as large as the main stack, and on the stacks of
 domains otherwise; see `LEAN-SEMANTIC-DIFFERENCES.md`.
 
