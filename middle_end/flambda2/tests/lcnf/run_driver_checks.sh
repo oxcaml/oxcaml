@@ -1034,8 +1034,8 @@ END
     local exe=$1 wanted=${case#* }
     new_log "$exe.out"
     LEAN_NUM_THREADS=1 run_limited "$timeout" "$log.ending" \
-      sh -c "ulimit -n 64 && exec ./$exe" > "$log" 2>&1
-    ending=$(cat "$log.ending")
+      sh -c "ulimit -n 64 && exec ./$exe" > "$log" 2>&1 || return 1
+    ending=$(cat "$log.ending") || return 1
     if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != "$wanted" ]; then
       echo "  $check: $exe under ulimit -n 64" \
         "$(describe_ending "$timeout" "$ending"), output" \
