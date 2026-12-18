@@ -603,7 +603,8 @@ let callee st sexp name =
     if String_set.mem name st.tables.missing_names
     then None
     else
-      fail_at sexp "Unknown declaration %s: not declared, nor missing"
+      fail_at sexp
+        "Unknown declaration %s: neither declared nor listed as missing"
         (display_name name)
 
 let value_grammar op =

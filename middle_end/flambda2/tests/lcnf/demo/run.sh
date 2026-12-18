@@ -55,7 +55,7 @@ $ocamlopt -O3 -lean "$lean" -lean-dir ../_lean -I ../_lean -o demo.exe \
   $libs Demo.lean main.ml
 ./demo.exe > demo.out
 if ! diff "$here/main.expected" demo.out; then
-  echo "FAIL demo: it prints something else than main.expected" >&2
+  echo "FAIL demo: its output differs from main.expected" >&2
   exit 1
 fi
 echo "PASS demo"

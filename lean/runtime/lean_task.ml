@@ -528,8 +528,8 @@ let result cell =
          "Lean_task.result: expected a finished task, found one that %s \
           (priority %d)"
          (match stage with
-         | Waiting _ -> "waits for its turn or for another task"
-         | Running -> "runs"
+         | Waiting _ -> "is waiting for its turn or for another task"
+         | Running -> "is running"
          | Promised -> "is a promise not yet resolved")
          cell.priority)
 
@@ -893,7 +893,7 @@ let spawn_failed =
     then
       try
         Lean_exit.prerr_line
-          ("Lean runtime: a domain for tasks could not be made: " ^ message)
+          ("Lean runtime: could not create a domain for tasks: " ^ message)
       with _ -> ()
 
 (** Starts [item] by queueing it with its priority (waking or creating a worker
@@ -1439,9 +1439,9 @@ let rec wait_for (cells : cell list) =
       then
         failwith
           "Lean runtime: waiting for a task that can never finish: there is \
-           no pool of workers to run it (the task manager is not started, \
-           LEAN_NUM_THREADS is 0, or domains cannot be made), and no \
-           promise that it waits for has been dropped")
+           no pool of workers to run it (the task manager has not been \
+           started, LEAN_NUM_THREADS is 0, or domains cannot be created), and \
+           no promise that it waits for has been dropped")
     else if Atomic.Loc.get [%atomic.loc (context ()).in_fiber]
     then (
       match perform (Suspend cells) with

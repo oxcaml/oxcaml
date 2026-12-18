@@ -586,18 +586,18 @@ check_entry_point_record() {
   cp Record.cmx Record.cmi Record.o saved/ || return 1
   echo 'def Main : IO Unit := IO.println "second"' > Record.lean
   compile -c -opaque Record.lean || return 1
-  fails_with "are not the files that it made then" \
+  fails_with "are not the files produced by that compilation" \
     $ocamlopt $flags $libs -I saved saved/Record.cmx -o record.exe || return 1
   cp Record.cmx Record.cmi Record.o saved/ || return 1
   echo 'def main : IO Unit := IO.println "third"' > Record.lean
   compile -c -opaque Record.lean || return 1
-  fails_with "are not the files that it made then" \
+  fails_with "are not the files produced by that compilation" \
     $ocamlopt $flags $libs -I saved saved/Record.cmx -o record.exe || return 1
   rm ../_lean/Record.main || return 1
   compile $libs Record.cmx -o record.exe || return 1
   runs record.exe 0 'third\n' || return 1
   echo 'cmx 0' > ../_lean/Record.user
-  fails_with "Record.user: not what ocamlopt writes" \
+  fails_with "Record.user: unexpected contents" \
     $ocamlopt $flags $libs Record.cmx -o record.exe
 }
 
@@ -641,7 +641,7 @@ check_handwritten_interface() {
     if ! cmp -s handiface.before handiface.after \
         || ! cmp -s handiface.mli "handiface/$mli" \
         || [ -n "$(ls ../_lean | grep '^Handdir')" ]; then
-      echo "  compiling with $mli there wrote something"
+      echo "  compiling with $mli present wrote a file"
       return 1
     fi
     rm "handiface/$mli" || return 1
@@ -674,7 +674,7 @@ make_test_library() {
   rm -rf checks_lean_library || return 1
   if ! $ocamlopt -lean $lean -lean-make-library checks_lean_library \
       -lean-modules Init.Data.Repr > make_library.log 2>&1; then
-    echo "  it fails: making the library checks_lean_library; see" \
+    echo "  making the library checks_lean_library failed; see" \
       "$PWD/make_library.log"
     return 1
   fi
@@ -752,14 +752,14 @@ compile_and_link_with_library() {
         != "$(module_files Text__Greeting Text/Greeting | sort)" ] \
       || [ "$(files_below libuse/b)" != "$(module_files Greet Greet | sort)" ] \
       || [ "$(files_below libuse/bin)" != greet.exe ]; then
-    echo "  compiling and linking wrote other files than the outputs:" \
+    echo "  compiling and linking wrote files other than the outputs:" \
       "see $PWD/libuse"
     return 1
   fi
   output=$(libuse/bin/greet.exe) || return 1
   expected=$(cd libuse && LEAN_PATH=a:b "$lean" --run Run.lean) || return 1
   if [ "$output" != "$expected" ]; then
-    echo "  greet.exe prints something else than Lean"
+    echo "  greet.exe prints something different from Lean"
     return 1
   fi
 }
@@ -820,13 +820,13 @@ END
     > liberr/Changed.lean
   compile_in . $lflags -c liberr/Changed.lean || return 1
   echo >> liberr/Changed.o
-  fails_with "are not the files that it made then" \
+  fails_with "are not the files produced by that compilation" \
     $ocamlopt $lflags $libs liberr/Changed.cmx -o liberr/changed.exe \
     || return 1
   fails_with "is not a complete Lean library" \
     $ocamlopt -O3 -lean $lean -lean-library ../_lean -c liberr/Changed.lean \
     || return 1
-  fails_with "is a Lean library made by -lean-make-library" \
+  fails_with "is a Lean library built by -lean-make-library" \
     $ocamlopt -O3 -lean $lean -lean-dir checks_lean_library \
       -c liberr/Changed.lean || return 1
   fails_with "-lean-library cannot be given with -lean-dir" \
@@ -848,7 +848,7 @@ END
     || return 1
   echo 'lean another version' >> vlib/VERSION
   compile_in . $lflags -c liberr/Changed.lean || return 1
-  fails_with "was made by another version" \
+  fails_with "was built with a version of Lean" \
     $ocamlopt -O3 -lean $lean -lean-library vlib $libs liberr/Changed.cmx \
       -o liberr/changed.exe
 }
@@ -906,7 +906,7 @@ Modfile.lean: -lean-module Init Init.Core
 Allowed.lean: -lean-module Init allowed
 Quoted.lean: module"
   if [ "$output" != "$expected" ]; then
-    echo "  -lean-deps prints something else than the imports"
+    echo "  -lean-deps prints something other than the imports"
     return 1
   fi
   files_below deps > deps.after || return 1
@@ -1699,7 +1699,7 @@ check_module_files() {
       for extension in olean.server olean.private ir ir.sig; do
         echo "Modtwo.$extension"
       done; } | sort)" ]; then
-    echo "  $check: compiling a module under module wrote other files than" \
+    echo "  $check: compiling a module under module wrote files other than" \
       "its outputs: see $PWD/libmod/b"
     return 1
   fi
@@ -1802,11 +1802,11 @@ check_undeclared_companions() {
   echo original > libcomp/Comp.ir
   printf 'prelude\nimport Init.Data.Repr\ndef n : Nat := "x"\n' \
     > libcomp/Comp.lean
-  fails_with "libcomp/Comp.ir is there" \
+  fails_with "libcomp/Comp.ir already exists" \
     $ocamlopt $lflags -c libcomp/Comp.lean || return 1
   printf 'prelude\nimport Init.Data.Repr\ndef n : Nat := 1\n' \
     > libcomp/Comp.lean
-  fails_with "libcomp/Comp.ir is there" \
+  fails_with "libcomp/Comp.ir already exists" \
     $ocamlopt $lflags -c libcomp/Comp.lean || return 1
   if [ "$(cat libcomp/Comp.ir)" != original ]; then
     echo "  $check: libcomp/Comp.ir, not an output, was changed"
@@ -1936,7 +1936,8 @@ check_unit_versions() {
   printf 'prelude\nimport Init.Data.Repr\ndef one : Nat := 5\n' \
     > libver/Vera.lean
   compile_in libver $lflags -c Vera.lean || return 1
-  fails_with "client.cmx was compiled against another version of unit Vera" \
+  fails_with \
+    "client.cmx was compiled against a version of unit Vera different" \
     sh -c "cd libver && $ocamlopt $lflags $libs Vera.cmx client.cmx -o v.exe"
 }
 
@@ -1968,7 +1969,7 @@ END
     $ocamlopt $flags -c Lostindex.lean || return 1
   local hint="@[noinline] function whose parameter has the inductive type"
   if ! grep -q -F "$hint" "$check.$logs.failure.log"; then
-    echo "  $check: the message gives no way round; see" \
+    echo "  $check: the message suggests no workaround; see" \
       "$PWD/$check.$logs.failure.log"
     return 1
   fi

@@ -330,9 +330,9 @@ partial def code : Code .impure → M Text
         if typeName == ``lcAny then
           throwError "cannot compile a constructor index ([T.ctorIdx], which \
             derived instances also use): Lean's compiled code has lost the \
-            type of the value (lcAny) and the exporter cannot work it out \
-            from the code around it, for instance when a type parameter of \
-            the function that returned the value is fixed only by an \
+            type of the value (lcAny), and the exporter cannot recover it \
+            from the surrounding code, for example when a type parameter of \
+            the function that returned the value is determined only by an \
             instance argument. Compute the index in a @[noinline] function \
             whose parameter has the inductive type, and call that."
         mention typeName
@@ -1254,8 +1254,8 @@ partial def exportClosure (dir : System.FilePath) (roots : List Name) :
     | some m' =>
       if m' == m then return
       throwError "modules {m'} (unit {unitName m'}) and {m} (unit {unit}) \
-        would have files of the same name on a file system that does not \
-        tell upper case from lower case: rename one of them"
+        would have files of the same name on a case-insensitive file \
+        system: rename one of them"
     | none => pure ()
     checkUnitName m
     modify fun s => { s with units := s.units.insert unit.toLower m }
@@ -1341,7 +1341,7 @@ def exportOnly (out library : System.FilePath) (known : List System.FilePath)
     | first :: second :: _ =>
       throwError "module {m} imports or needs the module {d}, which is \
         compiled in both {first} and {second} ({unit}.deps is in both): Lean \
-        and OxCaml could each take another of them. Keep only one."
+        and OxCaml could each use a different one. Keep only one."
     | [] =>
     let olean ← try some <$> findOLean d catch _ => pure none
     let isUsers := olean.any fun olean =>

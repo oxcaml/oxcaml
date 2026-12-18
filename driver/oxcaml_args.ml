@@ -342,32 +342,35 @@ let mk_no_align_loops f =
 let mk_lean_stub_missing_externs f =
   ( "-lean-stub-missing-externs",
     Arg.Unit f,
-    " When compiling Lean code, compile a call to an extern that the OxCaml \
-     Lean runtime does not implement, and a construct that the translator does \
-     not support, as code that fails when it is run; by default the first is a \
-     call to a C function of that name and the second an error" )
+    " When compiling Lean code, compile calls to externs that the OxCaml Lean \
+     runtime does not implement, and constructs that the translator does not \
+     support, as code that fails at run time. By default, such a call is \
+     compiled as a call to a C function of the same name, and such a \
+     construct is an error" )
 
 let mk_no_lean_stub_missing_externs f =
   ( "-no-lean-stub-missing-externs",
     Arg.Unit f,
-    " When compiling Lean code, call an extern that the OxCaml Lean runtime \
-     does not implement as a C function (default)" )
+    " When compiling Lean code, compile calls to externs that the OxCaml Lean \
+     runtime does not implement as calls to C functions of the same name, and \
+     treat constructs that the translator does not support as errors \
+     (default)" )
 
 let mk_lean_task_fibers f =
   ( "-lean-task-fibers",
     Arg.Unit f,
-    " When linking a program that has Lean code, give fibers a stack as large \
-     as the main one (Xfiber_stack_size in -ocamlrunparam, unless it is \
-     given): the Lean runtime runs tasks in fibers when their stack is as \
-     large as the main one, and a task that waits then does not keep a domain \
-     (default)" )
+    " When linking a program that contains Lean code, give fibers a stack as \
+     large as the main stack (by adding Xfiber_stack_size to -ocamlrunparam, \
+     unless it is already set there). The Lean runtime runs tasks in fibers \
+     when fiber stacks are as large as the main stack, so that a waiting \
+     task does not occupy a domain (default)" )
 
 let mk_no_lean_task_fibers f =
   ( "-no-lean-task-fibers",
     Arg.Unit f,
-    " When linking a program that has Lean code, leave the size of fiber \
-     stacks as it is set otherwise: the Lean runtime runs tasks on the stacks \
-     of domains unless that size is as large as that of the main stack" )
+    " When linking a program that contains Lean code, leave the size of fiber \
+     stacks unchanged. The Lean runtime runs tasks on the stacks of domains \
+     unless fiber stacks are as large as the main stack" )
 
 let mk_lean f =
   ( "-lean",
@@ -380,36 +383,37 @@ let mk_leanopt f = ("-leanopt", Arg.String f, "<opt>  Pass option <opt> to Lean"
 let mk_lean_dir f =
   ( "-lean-dir",
     Arg.String f,
-    "<dir>  Where to keep what is made from Lean's libraries when compiling \
-     .lean files, including the archive lean_lib to link against (default: \
-     _lean)" )
+    "<dir>  Directory in which to keep the files generated from Lean's \
+     libraries when compiling .lean files, including the archive lean_lib to \
+     link against (default: _lean)" )
 
 let mk_lean_root f =
   ( "-lean-root",
     Arg.String f,
-    "<dir>  The directory below which the path of a .lean file gives the name \
-     of its module (default: the directory of the file)" )
+    "<dir>  Directory relative to which the path of a .lean file determines \
+     the name of its module (default: the directory of the file)" )
 
 let mk_lean_library f =
   ( "-lean-library",
     Arg.String f,
-    "<dir>  Compile .lean files and link against the Lean library <dir>, made \
-     with -lean-make-library, instead of keeping what is made from Lean's \
-     libraries in the directory of -lean-dir; write nothing but the outputs of \
-     each module beside its output prefix" )
+    "<dir>  Compile .lean files and link against the Lean library <dir>, \
+     built with -lean-make-library, instead of using the directory of \
+     -lean-dir. Only the outputs of each module are written, beside its \
+     output prefix" )
 
 let mk_lean_make_library f =
   ( "-lean-make-library",
     Arg.String f,
-    "<dir>  Make in <dir>, which must not exist or be empty, a Lean library of \
-     the modules of -lean-modules and of all that they import, for \
-     -lean-library; compile or link nothing else" )
+    "<dir>  Build a Lean library for -lean-library in <dir>, which must not \
+     exist or must be empty. The library contains the modules named by \
+     -lean-modules and all the modules that they import. Nothing else is \
+     compiled or linked" )
 
 let mk_lean_modules f =
   ( "-lean-modules",
     Arg.String f,
-    "<m1>,<m2>,...  The Lean modules of the library that -lean-make-library \
-     makes (with those that they import)" )
+    "<m1>,<m2>,...  The Lean modules of the library built by \
+     -lean-make-library (the modules that they import are also included)" )
 
 let mk_lean_deps f =
   ( "-lean-deps",
@@ -420,9 +424,9 @@ let mk_lean_deps f =
 let mk_lean_module f =
   ( "-lean-module",
     Arg.Unit f,
-    " With -lean-library, say that the .lean file starts with module (Lean's \
-     module system): Lean then writes four more files beside the .olean file, \
-     which are among the outputs" )
+    " With -lean-library, declare that the .lean file starts with module \
+     (Lean's module system). Lean then writes four more files beside the \
+     .olean file, which are treated as outputs" )
 
 let mk_module_entry_functions_section f =
   if Config.function_sections then

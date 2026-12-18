@@ -640,7 +640,7 @@ let check_budgets () =
     (fun budget ->
       check
         (budgeted a b budget = lbool_true)
-        "a budget of %nu is taken for a small one" budget)
+        "a budget of %nu is treated as a small one" budget)
     [Nativeint.min_int; -1n; Nativeint.of_int max_int; Nativeint.max_int]
 
 (* Identities: constant for the lifetime of an object, wherever the collector
@@ -765,7 +765,7 @@ let check_substrings () =
        (R.lean_substring_beq
           (sub e_a (nat 0) (nat 1))
           (sub e_a (nat 0) (nat 3))))
-    "an end inside a character is not taken for the end of the string";
+    "an end inside a character is not treated as the end of the string";
   check
     (to_bool
        (R.lean_substring_beq (sub e_a big (nat 0)) (sub "x" (nat 1) (nat 0))))
@@ -2109,7 +2109,7 @@ let spawn_after_failing_hook () =
 
 let check_failing_spawn_hook () =
   let wanted =
-    "Lean runtime: a domain for tasks could not be made: hook failed\n"
+    "Lean runtime: could not create a domain for tasks: hook failed\n"
   in
   match run_again_for_a_while ["failing-hook"] with
   | Some (WEXITED 0), text when String.equal text wanted -> ()

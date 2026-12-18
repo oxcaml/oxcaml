@@ -275,7 +275,7 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
       (* No value has this type. *)
       Calls.fail t env
         (Printf.sprintf
-           "The constructor index of a value of the empty type %s is asked for \
+           "The constructor index of a value of the empty type %s is requested \
             %s"
            (L.display_name type_name) (Calls.site env))
     | Some (_ :: _ as ctors) -> ctor_index t env binder var ctors ~body)

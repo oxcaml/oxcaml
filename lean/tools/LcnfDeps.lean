@@ -56,8 +56,8 @@ def main (files : List String) : IO UInt32 := do
     let header ← match parsed with
       | .ok header => pure header
       | .error e =>
-        IO.eprintln s!"The header of the Lean file {file}, which says what it \
-          imports, cannot be read: {e}"
+        IO.eprintln s!"Cannot read the header of the Lean file {file}, which \
+          lists its imports: {e}"
         return 1
     let mut modules : Array Name := #[]
     for i in Elab.headerToImports header do

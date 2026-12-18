@@ -186,7 +186,7 @@ let missing_extern_message env c_name =
     c_name (site env) stubbed
 
 let missing_declaration_message env name =
-  Printf.sprintf "%s, used %s, has no code: Lean gave none%s"
+  Printf.sprintf "%s, used %s, has no code because Lean provided none%s"
     (L.display_name name) (site env) stubbed
 
 let full_application t env name args =
