@@ -1003,21 +1003,27 @@ and work ~wait =
       work ~wait:(next_wait wait))
     else work ~wait
 
-(** Resolves the promises that have been dropped, as Lean does, to [none]. Not
-    to be called with a lock held. *)
+(** Resolves the promises that have been dropped, as Lean does, to [none]: all
+    of those that it takes, before it starts what depends on any of them, so
+    that a callback on one, which may wait or poll for another, never finds
+    that other one held here unresolved. Only called where Lean code holds no
+    lock of the runtime (see [finalize]). *)
 and drain_dropped () =
   if has_dropped ()
   then (
     Atomic.incr draining;
-    (match Atomic.exchange dropped [] with
-    | [] -> ()
-    | cells ->
-      List.iter
-        (fun cell ->
-          let resolved = not (finished cell) in
-          finish cell (Done (Lean_share.share (Obj.repr None)));
-          if resolved then Atomic.incr dropped_resolved)
-        (List.rev cells));
+    let none = Done (Lean_share.share (Obj.repr None)) in
+    let resolved =
+      List.filter_map
+        (fun cell -> conclude cell none)
+        (List.rev (Atomic.exchange dropped []))
+    in
+    if not (List.is_empty resolved) then wake_waiters ();
+    List.iter
+      (fun dependents ->
+        List.iter notify dependents;
+        Atomic.incr dropped_resolved)
+      resolved;
     Atomic.decr draining;
     wake_waiters ())
 
@@ -1147,8 +1153,17 @@ and add_dependent (source : cell) dependent =
 (** Finishes [cell], unless it has finished already (as a promise that is
     resolved twice has), and starts the tasks that depend on it. *)
 and finish (cell : cell) (final : state) =
+  match conclude cell final with
+  | None -> ()
+  | Some dependents ->
+    wake_waiters ();
+    List.iter notify dependents
+
+(** Puts [cell] in its [final] state, unless it has finished already, and
+    returns what is to be done now that it has. *)
+and conclude (cell : cell) (final : state) =
   match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done _ | Failed _ -> ()
+  | Done _ | Failed _ -> None
   | Pending { dependents; _ } as old ->
     (* The tasks that depend on [cell] are cancelled with it before any of
        them can be seen to be ready to run. *)
@@ -1160,10 +1175,8 @@ and finish (cell : cell) (final : state) =
           | Wake _ | Forget _ -> ())
         dependents;
     if Atomic.Loc.compare_and_set [%atomic.loc cell.state] old final
-    then (
-      wake_waiters ();
-      List.iter notify dependents)
-    else finish cell final
+    then Some dependents
+    else conclude cell final
 
 (* Waiting for tasks *)
 
@@ -1508,9 +1521,9 @@ let check_canceled () =
     Atomic.Loc.get [%atomic.loc cell.canceled]
     || (Atomic.get scheduler).shutting_down
 
-(** [IO.TaskState]: waiting, running or finished. *)
+(** [IO.TaskState]: waiting, running or finished. Nothing is resolved here,
+    as Lean code may hold a lock of the runtime (see [finalize]). *)
 let state (cell : 'a t) =
-  if has_dropped () then drain_dropped ();
   match Atomic.Loc.get [%atomic.loc cell.state] with
   | Pending { stage = Waiting _; _ } -> 0
   | Pending { stage = Running | Promised; _ } -> 1
@@ -1584,7 +1597,16 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
    promise has been dropped. Once there is none, it collects, resolves what
    that found, and waits again for whatever that let go on. The program ends
    when no dropped promise has been resolved, by any domain, since the count
-   was read before the first of those waits. *)
+   was read before the first of those waits.
+
+   The promises that have been dropped are only resolved, and so the callbacks
+   on them only run, in a domain that waits for a task ([wait_for],
+   [worker_waits], [outside_waits]), in an idle worker ([work]), or here: never
+   in a function that Lean code may call while it holds a lock of the runtime
+   (a reference being modified, a handle that it has locked, a thunk being
+   forced), such as [state] or the sleeps of [Lean_io], where a callback
+   could wait for that lock forever. A collection made anywhere else only
+   finds them. *)
 
 let finalize () =
   let s = Atomic.get scheduler in
