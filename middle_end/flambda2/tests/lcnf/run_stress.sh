@@ -73,10 +73,9 @@ positive_integer LEAN_TEST_TIMEOUT "$timeout" || exit 2
 # chunk in bytes.
 #
 # Adding o=1, the space overhead targeted by the major collector, makes
-# major collections, and hence compactions, very frequent. The tests of
-# object identities (Identity, Taskidentity, Deepcopy) then do not
-# terminate, because the table of identities is filled again from the start
-# whenever the heap is compacted while the table is being filled.
+# major collections, and hence compactions, very frequent. The programs
+# then run several times more slowly, so the default settings do not
+# include it.
 compacting=s=4k,O=0,Xpool_min_chunk_size=262144
 read -r -a settings <<< "${LEAN_STRESS_SETTINGS-s=512 $compacting}" || true
 if [ ${#settings[@]} -eq 0 ]; then
