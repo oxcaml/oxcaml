@@ -27,7 +27,8 @@
  ******************************************************************************/
 
 /* Facts about the platform and the running program that Lean's runtime
-   reports and that neither [Unix] nor the standard library provides. */
+   reports and that neither [Unix] nor the standard library provides. Like
+   the rest of the runtime, this file is for Unix only. */
 
 #define CAML_NAME_SPACE
 /* For the definition of [struct stack_info]. */
@@ -64,6 +65,27 @@ CAMLprim value lean_realtime_nanos_bytecode(value v_unit)
   return caml_copy_int64(lean_realtime_nanos(v_unit));
 }
 
+/* The time in nanoseconds on a monotonic clock, like C++'s [steady_clock],
+   as an unsigned 64-bit number. */
+CAMLprim int64_t lean_monotonic_nanos(value v_unit)
+{
+  struct timespec time;
+  (void)v_unit;
+  if (clock_gettime(CLOCK_MONOTONIC, &time) < 0) {
+    char message[128];
+    snprintf(message, sizeof(message), "clock_gettime (CLOCK_MONOTONIC): %s",
+             strerror(errno));
+    caml_failwith(message);
+  }
+  return (int64_t)((uint64_t)time.tv_sec * 1000000000u
+                   + (uint64_t)time.tv_nsec);
+}
+
+CAMLprim value lean_monotonic_nanos_bytecode(value v_unit)
+{
+  return caml_copy_int64(lean_monotonic_nanos(v_unit));
+}
+
 /* The number of processors that are online, like C++'s
    [std::thread::hardware_concurrency], or 0 if it is unknown. Unlike
    [Domain.recommended_domain_count], it does not depend on the processors
@@ -84,4 +106,17 @@ CAMLprim value lean_current_stack(value v_unit)
 {
   (void)v_unit;
   return Val_long(Caml_state->current_stack->id);
+}
+
+/* Whether Lean's runtime prints backtraces on this platform. It does where
+   the C library provides [backtrace]. OxCaml code cannot tell which C
+   library is in use. */
+CAMLprim value lean_supports_backtrace(value v_unit)
+{
+  (void)v_unit;
+#if defined(__GLIBC__) || defined(__APPLE__)
+  return Val_true;
+#else
+  return Val_false;
+#endif
 }

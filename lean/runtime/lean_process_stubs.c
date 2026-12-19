@@ -26,11 +26,13 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************/
 
-/* The system calls of Lean's runtime that [Unix] does not provide.
+/* Child processes for Lean's runtime, which [Unix] cannot create or wait
+   for as Lean does. Like the rest of the runtime, this file is for Unix
+   only.
 
-   The first starts a child process. OxCaml's [Unix.fork] fails once a
-   domain has been created, because the child could not continue running
-   OxCaml code. Lean's tasks run on domains, so this call is written in C.
+   OxCaml's [Unix.fork] fails once a domain has been created, because the
+   child could not continue running OxCaml code. Lean's tasks run on
+   domains, so the call that starts a child is written in C.
    [Unix.create_process] cannot change the working directory or the session
    of the child, restore its handling of signals, or report why the command
    could not be run. The child here only makes system calls between [fork]
@@ -46,20 +48,12 @@
 
 #include <errno.h>
 #include <fcntl.h>
-#include <poll.h>
 #include <pthread.h>
 #include <signal.h>
-#include <stdio.h>
 #include <string.h>
-#include <time.h>
 #include <unistd.h>
-#include <sys/file.h>
-#include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
-#if defined(__linux__)
-#include <sys/syscall.h>
-#endif
 
 extern char **environ;
 
@@ -265,91 +259,6 @@ CAMLprim value lean_spawn_process_bytecode(value *argv, int argn)
                             argv[5]);
 }
 
-/* The other system calls. */
-
-/* [flock], as Lean uses it. The lock belongs to the open file, not to the
-   process as with [Unix.lockf]. [v_operation] is 0 to unlock, 1 for a shared
-   lock and 2 for an exclusive one. If [v_wait] is true, the call waits for
-   the lock. Returns zero, or the negation of [errno]. */
-CAMLprim value lean_flock(value v_fd, value v_operation, value v_wait)
-{
-  int fd = Int_val(v_fd);
-  int operation =
-    Int_val(v_operation) == 0 ? LOCK_UN
-    : Int_val(v_operation) == 1 ? LOCK_SH : LOCK_EX;
-  int result;
-  if (!Bool_val(v_wait)) operation |= LOCK_NB;
-  caml_enter_blocking_section();
-  do {
-    result = flock(fd, operation);
-  } while (result < 0 && errno == EINTR);
-  result = result < 0 ? -errno : 0;
-  caml_leave_blocking_section();
-  return Val_long(result);
-}
-
-/* Renames a file atomically unless the new name is already taken, as Lean
-   does. Returns zero, or the negation of [errno], which is [ENOSYS] where the
-   system has no such call. */
-CAMLprim value lean_rename_if_new(value v_source, value v_target)
-{
-  char *source = caml_stat_strdup(String_val(v_source));
-  char *target = caml_stat_strdup(String_val(v_target));
-  int result;
-  caml_enter_blocking_section();
-#if defined(__APPLE__)
-  result = renameatx_np(AT_FDCWD, source, AT_FDCWD, target, RENAME_EXCL);
-#elif defined(__linux__) && defined(SYS_renameat2)
-  /* [RENAME_NOREPLACE], which old C libraries do not define. */
-  result = syscall(SYS_renameat2, AT_FDCWD, source, AT_FDCWD, target, 1);
-#else
-  result = -1;
-  errno = ENOSYS;
-#endif
-  result = result < 0 ? -errno : 0;
-  caml_leave_blocking_section();
-  caml_stat_free(source);
-  caml_stat_free(target);
-  return Val_long(result);
-}
-
-/* The size of the buffer that the C library gives a stream on [v_fd]. It is
-   the block size of the file, or [BUFSIZ] if the block size is unknown.
-   glibc also uses [BUFSIZ] if the block size is larger. */
-CAMLprim value lean_stdio_buffer_size(value v_fd)
-{
-  struct stat st;
-  long size = BUFSIZ;
-  if (fstat(Int_val(v_fd), &st) == 0 && st.st_blksize > 0) {
-#if defined(__APPLE__)
-    size = st.st_blksize;
-#else
-    if (st.st_blksize < BUFSIZ) size = st.st_blksize;
-#endif
-  }
-  return Val_long(size);
-}
-
-/* Whether there is something to read from [v_fd], or the end of its input,
-   waiting for at most [v_timeout] milliseconds. Unlike [select], [poll] works
-   for a descriptor of any number. Returns 1 if there is, 0 if not, or the
-   negation of [errno]. */
-CAMLprim value lean_wait_readable(value v_fd, value v_timeout)
-{
-  struct pollfd fd;
-  int result;
-  fd.fd = Int_val(v_fd);
-  fd.events = POLLIN;
-  fd.revents = 0;
-  caml_enter_blocking_section();
-  do {
-    result = poll(&fd, 1, Int_val(v_timeout));
-  } while (result < 0 && errno == EINTR);
-  result = result < 0 ? -errno : result > 0;
-  caml_leave_blocking_section();
-  return Val_long(result);
-}
-
 /* Whether the child [v_pid] has exited, waiting for it to exit if [v_block].
    Its exit status is left for [waitpid] to collect. Until then the child
    remains a zombie, whose identifier is not given to another process.
@@ -369,123 +278,4 @@ CAMLprim value lean_child_exited(value v_pid, value v_block)
   result = result < 0 ? -errno : info.si_pid != 0;
   caml_leave_blocking_section();
   return Val_long(result);
-}
-
-/* Where the domains of the task pool sleep ([Lean_task]): 0 for the workers
-   with nothing to run, and 1 for the domains waiting for a task. Each is a
-   mutex and a condition variable, like [Mutex] and [Condition], but with a
-   wait that can time out, which [Condition] does not provide. */
-#define SLEEPS 2
-static pthread_mutex_t sleep_mutex[SLEEPS] =
-  { PTHREAD_MUTEX_INITIALIZER, PTHREAD_MUTEX_INITIALIZER };
-static pthread_cond_t sleep_cond[SLEEPS];
-static pthread_once_t sleep_once = PTHREAD_ONCE_INIT;
-
-static void sleep_init(void)
-{
-  pthread_condattr_t attr;
-  pthread_condattr_init(&attr);
-#if !defined(__APPLE__)
-  pthread_condattr_setclock(&attr, CLOCK_MONOTONIC);
-#endif
-  for (int i = 0; i < SLEEPS; i++) pthread_cond_init(&sleep_cond[i], &attr);
-  pthread_condattr_destroy(&attr);
-}
-
-/* The domain is in a blocking section while it waits for the mutex, so
-   that the other domains can collect in the meantime. */
-CAMLprim value lean_sleep_lock(value v_which)
-{
-  int which = Int_val(v_which);
-  pthread_once(&sleep_once, sleep_init);
-  caml_enter_blocking_section();
-  pthread_mutex_lock(&sleep_mutex[which]);
-  caml_leave_blocking_section();
-  return Val_unit;
-}
-
-CAMLprim value lean_sleep_unlock(value v_which)
-{
-  pthread_mutex_unlock(&sleep_mutex[Int_val(v_which)]);
-  return Val_unit;
-}
-
-/* Waits, with the mutex held, until woken or until [v_nanos] nanoseconds
-   have passed. A negative [v_nanos] means no time limit. No signal handler
-   is run on entering the blocking section, since a handler could raise an
-   exception, or need the mutex, while the mutex is held. */
-CAMLprim value lean_sleep_wait(value v_which, value v_nanos)
-{
-  int which = Int_val(v_which);
-  long nanos = Long_val(v_nanos);
-  caml_enter_blocking_section_no_pending();
-  if (nanos < 0) {
-    pthread_cond_wait(&sleep_cond[which], &sleep_mutex[which]);
-  } else {
-    struct timespec time;
-#if defined(__APPLE__)
-    time.tv_sec = nanos / 1000000000L;
-    time.tv_nsec = nanos % 1000000000L;
-    pthread_cond_timedwait_relative_np(&sleep_cond[which],
-                                       &sleep_mutex[which], &time);
-#else
-    clock_gettime(CLOCK_MONOTONIC, &time);
-    time.tv_sec += nanos / 1000000000L;
-    time.tv_nsec += nanos % 1000000000L;
-    if (time.tv_nsec >= 1000000000L) {
-      time.tv_sec++;
-      time.tv_nsec -= 1000000000L;
-    }
-    pthread_cond_timedwait(&sleep_cond[which], &sleep_mutex[which], &time);
-#endif
-  }
-  caml_leave_blocking_section();
-  return Val_unit;
-}
-
-/* To be called with the mutex held. */
-CAMLprim value lean_sleep_signal(value v_which)
-{
-  pthread_cond_signal(&sleep_cond[Int_val(v_which)]);
-  return Val_unit;
-}
-
-CAMLprim value lean_sleep_broadcast(value v_which)
-{
-  pthread_cond_broadcast(&sleep_cond[Int_val(v_which)]);
-  return Val_unit;
-}
-
-/* The time in nanoseconds on a monotonic clock, like C++'s [steady_clock],
-   as an unsigned 64-bit number. */
-CAMLprim int64_t lean_monotonic_nanos(value v_unit)
-{
-  struct timespec time;
-  (void)v_unit;
-  if (clock_gettime(CLOCK_MONOTONIC, &time) < 0) {
-    char message[128];
-    snprintf(message, sizeof(message), "clock_gettime (CLOCK_MONOTONIC): %s",
-             strerror(errno));
-    caml_failwith(message);
-  }
-  return (int64_t)((uint64_t)time.tv_sec * 1000000000u
-                   + (uint64_t)time.tv_nsec);
-}
-
-CAMLprim value lean_monotonic_nanos_bytecode(value v_unit)
-{
-  return caml_copy_int64(lean_monotonic_nanos(v_unit));
-}
-
-/* Whether Lean's runtime prints backtraces on this platform. It does where
-   the C library provides [backtrace]. OxCaml code cannot tell which C
-   library is in use. */
-CAMLprim value lean_supports_backtrace(value v_unit)
-{
-  (void)v_unit;
-#if defined(__GLIBC__) || defined(__APPLE__)
-  return Val_true;
-#else
-  return Val_false;
-#endif
 }

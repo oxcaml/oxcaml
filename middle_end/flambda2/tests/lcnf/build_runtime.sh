@@ -77,11 +77,14 @@ $ocamlopt -c -g unix.ml
 $ocamlopt -a -o unix.cmxa unix.cmx -cclib -lunix_stubs
 
 cp "$runtime"/*.ml "$runtime"/*.mli "$runtime"/*.c .
-$cc -c -O2 -fno-strict-aliasing -fwrapv -I "$root/runtime" \
-  -o lean_spawn.o lean_spawn.c
-$cc -c -O2 -fno-strict-aliasing -fwrapv -I "$root/runtime" \
-  -o lean_platform.o lean_platform.c
-ar rc liblean_runtime_stubs.a lean_spawn.o lean_platform.o
+objects=
+for stub in lean_process_stubs lean_file_stubs lean_sleep_stubs \
+  lean_platform; do
+  $cc -c -O2 -fno-strict-aliasing -fwrapv -I "$root/runtime" \
+    -o "$stub.o" "$stub.c"
+  objects="$objects $stub.o"
+done
+ar rc liblean_runtime_stubs.a $objects
 ranlib liblean_runtime_stubs.a
 # The file that lean/runtime/dune generates.
 $ocamlopt -config | awk '

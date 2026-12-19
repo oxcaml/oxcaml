@@ -78,8 +78,8 @@ let usize_to_int i =
     let i = Nativeint.to_int n in
     if i < 0 then max_int else i
 
-(* A monotonic clock, which [Unix] does not provide (see [lean_spawn.c]). The
-   number of nanoseconds is unsigned. *)
+(* A monotonic clock, which [Unix] does not provide (see [lean_platform.c]).
+   The number of nanoseconds is unsigned. *)
 external now_nanos : unit -> (int64[@unboxed])
   = "lean_monotonic_nanos_bytecode" "lean_monotonic_nanos"
 
@@ -402,7 +402,7 @@ let input_line_raw ?wait channel =
   make_valid_utf_8 (Buffer.contents buffer)
 
 (* The size of the buffer that C's stdio gives a stream on the descriptor (see
-   [lean_spawn.c]). *)
+   [lean_file_stubs.c]). *)
 external stdio_buffer_size : Unix.file_descr -> int = "lean_stdio_buffer_size"
 [@@noalloc]
 
@@ -1047,7 +1047,7 @@ let retry_out_of_files f =
 (* [poll], which [Unix] does not provide and which works for any descriptor.
    Reports whether there is something to read from the descriptor, or the end of
    its input, waiting at most the given number of milliseconds. See
-   [lean_spawn.c]. *)
+   [lean_file_stubs.c]. *)
 external wait_readable : Unix.file_descr -> int -> int = "lean_wait_readable"
 
 (* As [wait_readable], waiting at most [timeout] seconds. *)
@@ -1258,8 +1258,8 @@ let lean_io_prim_handle_is_tty handle =
   in
   untag (Bool.to_int tty)
 
-(* [flock], which [Unix] does not provide (see [lean_spawn.c]). The lock belongs
-   to the open file, which the two descriptors of a handle share. *)
+(* [flock], which [Unix] does not provide (see [lean_file_stubs.c]). The lock
+   belongs to the open file, which the two descriptors of a handle share. *)
 external flock : Unix.file_descr -> int -> bool -> int = "lean_flock"
 
 let unlock = 0
@@ -1361,8 +1361,8 @@ let lean_io_rename source target =
       Unix.rename source target)
 
 (* Lean renames atomically without replacing the target, which [Unix] cannot do
-   (see [lean_spawn.c]). As in Lean, there is no non-atomic fallback: this fails
-   where neither the operating system nor the file system supports such a
+   (see [lean_file_stubs.c]). As in Lean, there is no non-atomic fallback: this
+   fails where neither the operating system nor the file system supports such a
    rename. *)
 external rename_if_new : string -> string -> int = "lean_rename_if_new"
 
@@ -1749,8 +1749,8 @@ let child_environment ~from_parent changes =
   Array.of_list (List.map (fun (n, v) -> n ^ "=" ^ v) vars)
 
 (* Starts the child, whose standard streams are [fds], and returns its process
-   identifier or the negation of [errno]. See [lean_spawn.c]. The child cannot
-   be created with [Unix.fork], which fails once other domains exist. *)
+   identifier or the negation of [errno]. See [lean_process_stubs.c]. The child
+   cannot be created with [Unix.fork], which fails once other domains exist. *)
 external spawn_process :
   string ->
   string array ->
@@ -2005,7 +2005,7 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
   | exception Unix.Unix_error (error, _, _) -> Error (decode_unix_error error)
 
 (* Whether the child has exited, waiting for it to exit if [block], without
-   collecting its exit status (see [lean_spawn.c]). *)
+   collecting its exit status (see [lean_process_stubs.c]). *)
 external child_exited : int -> bool -> int = "lean_child_exited"
 
 let exited ~block pid =
