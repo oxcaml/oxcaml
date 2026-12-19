@@ -92,6 +92,7 @@ let[@inline] get s i =
     let c = decode s i in
     if c < 0 then default_char else c
 
+(* Lean guarantees that a [Char] is a Unicode scalar value. *)
 let add_char buf c = Buffer.add_utf_8_uchar buf (Uchar.unsafe_of_int c)
 
 (** [a + b] for non-negative [a] and [b], saturating at [max_int]. *)

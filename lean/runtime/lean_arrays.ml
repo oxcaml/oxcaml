@@ -158,6 +158,7 @@ module Byte_array = Lean_sarray.Byte_array
 
 type byte_array = Byte_array.t
 
+(* A [UInt8] as a [char]. A [UInt8] is always below 256. *)
 let[@inline] byte v = Char.unsafe_chr (tag v)
 
 let[@inline] byte_size (b : byte_array) = Lean_sarray.size b
@@ -166,6 +167,7 @@ let lean_mk_empty_byte_array (n : nat) : byte_array =
   let (_ : int) = count n ~limit:Sys.max_string_length in
   Byte_array.empty ()
 
+(* The elements are [UInt8]s, which are below 256. *)
 let lean_byte_array_mk (a : int lean_array) =
   Byte_array.init (Lean_array.size a) (fun i ->
       Char.unsafe_chr (of_value (Lean_array.get a i)))

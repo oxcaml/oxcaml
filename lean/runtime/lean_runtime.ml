@@ -289,8 +289,10 @@ let lean_sharecommon_hash a = int64_u_of_int (Lean_share_common.hash a)
 let[@inline] lean_void_mk (_ : 'a) = ()
 
 (* The replacement that the compiler uses, under [-lean-stub-missing-externs],
-   for a function that is missing from this runtime. *)
-
+   for a function that is missing from this runtime. The function always
+   raises. The branch that returns is never taken, but it prevents the
+   optimiser from deducing that a call never returns and removing the code that
+   follows it (see [fail_then] in [Lcnf_calls]). *)
 let[@inline never] oxcaml_missing_extern message : Lean_value.t =
   if Sys.opaque_identity true then failwith message else to_value 0
 
