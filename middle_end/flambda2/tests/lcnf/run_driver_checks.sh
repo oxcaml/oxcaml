@@ -2309,6 +2309,40 @@ END
   runs late.exe 0 'hi archive\n'
 }
 
+# A backend flag given on the command line applies to a Lean file whatever
+# OCAMLPARAM sets, as do the defaults of these flags for Lean files.
+check_backend_flags_of_command_line() {
+  cat > Flagloop.lean <<'END'
+@[noinline] def flagLoop (n a : Nat) : Nat :=
+  match n with
+  | 0 => a
+  | n + 1 => flagLoop n (a + a)
+END
+  compile -c Flagloop.lean || return 1
+  cp ../_lean/Flagloop.lcnf . || return 1
+  compile -S -c Flagloop.lcnf || return 1
+  mv Flagloop.s flagloop.default.s || return 1
+  compile -S -no-align-loops -c Flagloop.lcnf || return 1
+  mv Flagloop.s flagloop.given.s || return 1
+  if cmp -s flagloop.default.s flagloop.given.s; then
+    skip "-no-align-loops does not change the code of Flagloop.lcnf"
+    return 0
+  fi
+  OCAMLPARAM=_,align-loops=1 compile -S -no-align-loops -c Flagloop.lcnf \
+    || return 1
+  if ! cmp -s Flagloop.s flagloop.given.s; then
+    echo "  $check: OCAMLPARAM replaced -no-align-loops for Flagloop.lcnf;" \
+      "compare $PWD/Flagloop.s and $PWD/flagloop.given.s"
+    return 1
+  fi
+  OCAMLPARAM=_,align-loops=0 compile -S -c Flagloop.lcnf || return 1
+  if ! cmp -s Flagloop.s flagloop.default.s; then
+    echo "  $check: OCAMLPARAM replaced the default of -align-loops for" \
+      "Flagloop.lcnf; compare $PWD/Flagloop.s and $PWD/flagloop.default.s"
+    return 1
+  fi
+}
+
 # An LCNF file compiled without the directory of the Lean runtime in the
 # search path is an error, and the message explains how to add the
 # directory.
@@ -3249,6 +3283,7 @@ for check in stale_interface several_inputs archive_order \
     options_of_generated_files \
     common_mistakes \
     options_that_do_not_apply \
+    backend_flags_of_command_line \
     lcnf_without_runtime \
     installed_licence \
     needed_units \

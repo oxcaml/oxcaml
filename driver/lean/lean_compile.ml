@@ -77,9 +77,9 @@ let backend_flags ~argv =
         || String.equal argument ("-no-" ^ name))
       argv
   in
-  List.filter_map
+  List.map
     (fun (name, flag, default) ->
-      if given name then None else Some (Misc.R (flag, default)))
+      Misc.R (flag, if given name then !flag else default))
     backend_defaults
 
 let classic_mode () =
