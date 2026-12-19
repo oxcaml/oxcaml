@@ -48,23 +48,23 @@ let log2_nativeint n = log2_int64 (Int64.of_nativeint n)
 
 (* [UInt8] *)
 
-let[@inline] lean_uint8_add a b = m8 (Int_u.add a b)
-let[@inline] lean_uint8_sub a b = m8 (Int_u.sub a b)
-let[@inline] lean_uint8_mul a b = m8 (Int_u.mul a b)
+let[@inline] lean_uint8_add a b = mask8 (Int_u.add a b)
+let[@inline] lean_uint8_sub a b = mask8 (Int_u.sub a b)
+let[@inline] lean_uint8_mul a b = mask8 (Int_u.mul a b)
 
 let[@inline] lean_uint8_div a b =
-  if Int_u.equal b (untag 0) then untag 0 else m8 (Int_u.unsafe_div a b)
+  if Int_u.equal b (untag 0) then untag 0 else mask8 (Int_u.unsafe_div a b)
 
 let[@inline] lean_uint8_mod a b =
-  if Int_u.equal b (untag 0) then a else m8 (Int_u.unsafe_rem a b)
-let[@inline] lean_uint8_land a b = m8 (Int_u.logand a b)
-let[@inline] lean_uint8_lor a b = m8 (Int_u.logor a b)
-let[@inline] lean_uint8_xor a b = m8 (Int_u.logxor a b)
-let[@inline] lean_uint8_shift_left a b = m8 (Int_u.shift_left a (shift b 7))
+  if Int_u.equal b (untag 0) then a else mask8 (Int_u.unsafe_rem a b)
+let[@inline] lean_uint8_land a b = mask8 (Int_u.logand a b)
+let[@inline] lean_uint8_lor a b = mask8 (Int_u.logor a b)
+let[@inline] lean_uint8_xor a b = mask8 (Int_u.logxor a b)
+let[@inline] lean_uint8_shift_left a b = mask8 (Int_u.shift_left a (shift b 7))
 let[@inline] lean_uint8_shift_right a b =
-  m8 (Int_u.shift_right_logical a (shift b 7))
-let[@inline] lean_uint8_complement a = m8 (Int_u.logxor a (untag (-1)))
-let[@inline] lean_uint8_neg a = m8 (Int_u.sub (untag 0) a)
+  mask8 (Int_u.shift_right_logical a (shift b 7))
+let[@inline] lean_uint8_complement a = mask8 (Int_u.logxor a (untag (-1)))
+let[@inline] lean_uint8_neg a = mask8 (Int_u.sub (untag 0) a)
 let[@inline] lean_uint8_log2 a = untag (log2_int (tag a))
 let[@inline] lean_uint8_dec_eq a b = of_bool (Int_u.equal a b)
 let[@inline] lean_uint8_dec_lt a b = of_bool (Int_u.lt a b)
@@ -78,172 +78,204 @@ let[@inline] lean_uint8_to_usize a = nativeint_u_of_int (tag a)
 
 (* [UInt16] *)
 
-let[@inline] lean_uint16_add a b = m16 (Int_u.add a b)
-let[@inline] lean_uint16_sub a b = m16 (Int_u.sub a b)
-let[@inline] lean_uint16_mul a b = m16 (Int_u.mul a b)
+let[@inline] lean_uint16_add a b = mask16 (Int_u.add a b)
+let[@inline] lean_uint16_sub a b = mask16 (Int_u.sub a b)
+let[@inline] lean_uint16_mul a b = mask16 (Int_u.mul a b)
 
 let[@inline] lean_uint16_div a b =
-  if Int_u.equal b (untag 0) then untag 0 else m16 (Int_u.unsafe_div a b)
+  if Int_u.equal b (untag 0) then untag 0 else mask16 (Int_u.unsafe_div a b)
 
 let[@inline] lean_uint16_mod a b =
-  if Int_u.equal b (untag 0) then a else m16 (Int_u.unsafe_rem a b)
+  if Int_u.equal b (untag 0) then a else mask16 (Int_u.unsafe_rem a b)
 
-let[@inline] lean_uint16_land a b = m16 (Int_u.logand a b)
-let[@inline] lean_uint16_lor a b = m16 (Int_u.logor a b)
-let[@inline] lean_uint16_xor a b = m16 (Int_u.logxor a b)
-let[@inline] lean_uint16_shift_left a b = m16 (Int_u.shift_left a (shift b 15))
+let[@inline] lean_uint16_land a b = mask16 (Int_u.logand a b)
+let[@inline] lean_uint16_lor a b = mask16 (Int_u.logor a b)
+let[@inline] lean_uint16_xor a b = mask16 (Int_u.logxor a b)
+let[@inline] lean_uint16_shift_left a b =
+  mask16 (Int_u.shift_left a (shift b 15))
 let[@inline] lean_uint16_shift_right a b =
-  m16 (Int_u.shift_right_logical a (shift b 15))
-let[@inline] lean_uint16_complement a = m16 (Int_u.logxor a (untag (-1)))
-let[@inline] lean_uint16_neg a = m16 (Int_u.sub (untag 0) a)
+  mask16 (Int_u.shift_right_logical a (shift b 15))
+let[@inline] lean_uint16_complement a = mask16 (Int_u.logxor a (untag (-1)))
+let[@inline] lean_uint16_neg a = mask16 (Int_u.sub (untag 0) a)
 let[@inline] lean_uint16_log2 a = untag (log2_int (tag a))
 let[@inline] lean_uint16_dec_eq a b = of_bool (Int_u.equal a b)
 let[@inline] lean_uint16_dec_lt a b = of_bool (Int_u.lt a b)
 let[@inline] lean_uint16_dec_le a b = of_bool (Int_u.le a b)
 let[@inline] lean_uint16_to_float a = float_of_int_u (tag a)
 let[@inline] lean_uint16_to_float32 a = float32_of_int_u (tag a)
-let[@inline] lean_uint16_to_uint8 a = u8 (tag a)
+let[@inline] lean_uint16_to_uint8 a = low8 (tag a)
 let[@inline] lean_uint16_to_uint32 (a : int#) = a
 let[@inline] lean_uint16_to_uint64 a = int64_u_of_int (tag a)
 let[@inline] lean_uint16_to_usize a = nativeint_u_of_int (tag a)
 
 (* [UInt32] *)
 
-let[@inline] lean_uint32_add a b = m32 (Int_u.add a b)
-let[@inline] lean_uint32_sub a b = m32 (Int_u.sub a b)
-let[@inline] lean_uint32_mul a b = m32 (Int_u.mul a b)
+let[@inline] lean_uint32_add a b = mask32 (Int_u.add a b)
+let[@inline] lean_uint32_sub a b = mask32 (Int_u.sub a b)
+let[@inline] lean_uint32_mul a b = mask32 (Int_u.mul a b)
 
 let[@inline] lean_uint32_div a b =
-  if Int_u.equal b (untag 0) then untag 0 else m32 (Int_u.unsafe_div a b)
+  if Int_u.equal b (untag 0) then untag 0 else mask32 (Int_u.unsafe_div a b)
 
 let[@inline] lean_uint32_mod a b =
-  if Int_u.equal b (untag 0) then a else m32 (Int_u.unsafe_rem a b)
+  if Int_u.equal b (untag 0) then a else mask32 (Int_u.unsafe_rem a b)
 
-let[@inline] lean_uint32_land a b = m32 (Int_u.logand a b)
-let[@inline] lean_uint32_lor a b = m32 (Int_u.logor a b)
-let[@inline] lean_uint32_xor a b = m32 (Int_u.logxor a b)
-let[@inline] lean_uint32_shift_left a b = m32 (Int_u.shift_left a (shift b 31))
+let[@inline] lean_uint32_land a b = mask32 (Int_u.logand a b)
+let[@inline] lean_uint32_lor a b = mask32 (Int_u.logor a b)
+let[@inline] lean_uint32_xor a b = mask32 (Int_u.logxor a b)
+let[@inline] lean_uint32_shift_left a b =
+  mask32 (Int_u.shift_left a (shift b 31))
 let[@inline] lean_uint32_shift_right a b =
-  m32 (Int_u.shift_right_logical a (shift b 31))
-let[@inline] lean_uint32_complement a = m32 (Int_u.logxor a (untag (-1)))
-let[@inline] lean_uint32_neg a = m32 (Int_u.sub (untag 0) a)
+  mask32 (Int_u.shift_right_logical a (shift b 31))
+let[@inline] lean_uint32_complement a = mask32 (Int_u.logxor a (untag (-1)))
+let[@inline] lean_uint32_neg a = mask32 (Int_u.sub (untag 0) a)
 let[@inline] lean_uint32_log2 a = untag (log2_int (tag a))
 let[@inline] lean_uint32_dec_eq a b = of_bool (Int_u.equal a b)
 let[@inline] lean_uint32_dec_lt a b = of_bool (Int_u.lt a b)
 let[@inline] lean_uint32_dec_le a b = of_bool (Int_u.le a b)
 let[@inline] lean_uint32_to_float a = float_of_int_u (tag a)
 let[@inline] lean_uint32_to_float32 a = float32_of_int_u (tag a)
-let[@inline] lean_uint32_to_uint8 a = u8 (tag a)
-let[@inline] lean_uint32_to_uint16 a = u16 (tag a)
+let[@inline] lean_uint32_to_uint8 a = low8 (tag a)
+let[@inline] lean_uint32_to_uint16 a = low16 (tag a)
 let[@inline] lean_uint32_to_uint64 a = int64_u_of_int (tag a)
 let[@inline] lean_uint32_to_usize a = nativeint_u_of_int (tag a)
 
 (* [UInt64] *)
 
-let[@inline] lean_uint64_add a b = u64 (Int64.add (b64 a) (b64 b))
-let[@inline] lean_uint64_sub a b = u64 (Int64.sub (b64 a) (b64 b))
-let[@inline] lean_uint64_mul a b = u64 (Int64.mul (b64 a) (b64 b))
+let[@inline] lean_uint64_add a b =
+  unbox_int64 (Int64.add (box_int64 a) (box_int64 b))
+let[@inline] lean_uint64_sub a b =
+  unbox_int64 (Int64.sub (box_int64 a) (box_int64 b))
+let[@inline] lean_uint64_mul a b =
+  unbox_int64 (Int64.mul (box_int64 a) (box_int64 b))
 
 let[@inline] lean_uint64_div a b =
-  if Int64_u.equal b (u64 0L) then u64 0L else Int64_u.unsafe_unsigned_div a b
+  if Int64_u.equal b (unbox_int64 0L)
+  then unbox_int64 0L
+  else Int64_u.unsafe_unsigned_div a b
 
 let[@inline] lean_uint64_mod a b =
-  if Int64_u.equal b (u64 0L) then a else Int64_u.unsafe_unsigned_rem a b
+  if Int64_u.equal b (unbox_int64 0L)
+  then a
+  else Int64_u.unsafe_unsigned_rem a b
 
-let[@inline] lean_uint64_land a b = u64 (Int64.logand (b64 a) (b64 b))
-let[@inline] lean_uint64_lor a b = u64 (Int64.logor (b64 a) (b64 b))
-let[@inline] lean_uint64_xor a b = u64 (Int64.logxor (b64 a) (b64 b))
+let[@inline] lean_uint64_land a b =
+  unbox_int64 (Int64.logand (box_int64 a) (box_int64 b))
+let[@inline] lean_uint64_lor a b =
+  unbox_int64 (Int64.logor (box_int64 a) (box_int64 b))
+let[@inline] lean_uint64_xor a b =
+  unbox_int64 (Int64.logxor (box_int64 a) (box_int64 b))
 
 let[@inline] lean_uint64_shift_left a b =
-  u64 (Int64.shift_left (b64 a) (Int64.to_int (b64 b) land 63))
+  unbox_int64
+    (Int64.shift_left (box_int64 a) (Int64.to_int (box_int64 b) land 63))
 
 let[@inline] lean_uint64_shift_right a b =
-  u64 (Int64.shift_right_logical (b64 a) (Int64.to_int (b64 b) land 63))
+  unbox_int64
+    (Int64.shift_right_logical (box_int64 a)
+       (Int64.to_int (box_int64 b) land 63))
 
-let[@inline] lean_uint64_complement a = u64 (Int64.lognot (b64 a))
-let[@inline] lean_uint64_neg a = u64 (Int64.neg (b64 a))
-let[@inline] lean_uint64_log2 a = u64 (Int64.of_int (log2_int64 (b64 a)))
-let[@inline] lean_uint64_dec_eq a b = of_bool (Int64.equal (b64 a) (b64 b))
+let[@inline] lean_uint64_complement a = unbox_int64 (Int64.lognot (box_int64 a))
+let[@inline] lean_uint64_neg a = unbox_int64 (Int64.neg (box_int64 a))
+let[@inline] lean_uint64_log2 a =
+  unbox_int64 (Int64.of_int (log2_int64 (box_int64 a)))
+let[@inline] lean_uint64_dec_eq a b =
+  of_bool (Int64.equal (box_int64 a) (box_int64 b))
 
 let[@inline] lean_uint64_dec_lt a b = of_bool (Int64_u.unsigned_lt a b)
 let[@inline] lean_uint64_dec_le a b = of_bool (Int64_u.unsigned_le a b)
 
-let[@inline] lean_uint64_to_float a = unbox_float (float_of_uint64 (b64 a))
-let[@inline] lean_uint64_to_float32 a = float32_of_uint64 (b64 a)
-let[@inline] lean_uint64_to_uint8 a = u8 (Int64.to_int (b64 a))
-let[@inline] lean_uint64_to_uint16 a = u16 (Int64.to_int (b64 a))
-let[@inline] lean_uint64_to_uint32 a = u32 (Int64.to_int (b64 a))
-let[@inline] lean_uint64_to_usize a = usz (Int64.to_nativeint (b64 a))
+let[@inline] lean_uint64_to_float a =
+  unbox_float (float_of_uint64 (box_int64 a))
+let[@inline] lean_uint64_to_float32 a = float32_of_uint64 (box_int64 a)
+let[@inline] lean_uint64_to_uint8 a = low8 (Int64.to_int (box_int64 a))
+let[@inline] lean_uint64_to_uint16 a = low16 (Int64.to_int (box_int64 a))
+let[@inline] lean_uint64_to_uint32 a = low32 (Int64.to_int (box_int64 a))
+let[@inline] lean_uint64_to_usize a =
+  unbox_nativeint (Int64.to_nativeint (box_int64 a))
 
 (* [USize] *)
 
-let[@inline] lean_usize_add a b = usz (Nativeint.add (bsz a) (bsz b))
-let[@inline] lean_usize_sub a b = usz (Nativeint.sub (bsz a) (bsz b))
-let[@inline] lean_usize_mul a b = usz (Nativeint.mul (bsz a) (bsz b))
+let[@inline] lean_usize_add a b =
+  unbox_nativeint (Nativeint.add (box_nativeint a) (box_nativeint b))
+let[@inline] lean_usize_sub a b =
+  unbox_nativeint (Nativeint.sub (box_nativeint a) (box_nativeint b))
+let[@inline] lean_usize_mul a b =
+  unbox_nativeint (Nativeint.mul (box_nativeint a) (box_nativeint b))
 
 let[@inline] lean_usize_div a b =
-  if Nativeint_u.equal b (usz 0n) then usz 0n
+  if Nativeint_u.equal b (unbox_nativeint 0n) then unbox_nativeint 0n
   else Nativeint_u.unsafe_unsigned_div a b
 
 let[@inline] lean_usize_mod a b =
-  if Nativeint_u.equal b (usz 0n) then a
+  if Nativeint_u.equal b (unbox_nativeint 0n) then a
   else Nativeint_u.unsafe_unsigned_rem a b
 
-let[@inline] lean_usize_land a b = usz (Nativeint.logand (bsz a) (bsz b))
-let[@inline] lean_usize_lor a b = usz (Nativeint.logor (bsz a) (bsz b))
-let[@inline] lean_usize_xor a b = usz (Nativeint.logxor (bsz a) (bsz b))
+let[@inline] lean_usize_land a b =
+  unbox_nativeint (Nativeint.logand (box_nativeint a) (box_nativeint b))
+let[@inline] lean_usize_lor a b =
+  unbox_nativeint (Nativeint.logor (box_nativeint a) (box_nativeint b))
+let[@inline] lean_usize_xor a b =
+  unbox_nativeint (Nativeint.logxor (box_nativeint a) (box_nativeint b))
 
 let[@inline] lean_usize_shift_left a b =
-  usz (Nativeint.shift_left (bsz a) (Nativeint.to_int (bsz b) land 63))
+  unbox_nativeint
+    (Nativeint.shift_left (box_nativeint a)
+       (Nativeint.to_int (box_nativeint b) land 63))
 
 let[@inline] lean_usize_shift_right a b =
-  usz
-    (Nativeint.shift_right_logical (bsz a) (Nativeint.to_int (bsz b) land 63))
+  unbox_nativeint
+    (Nativeint.shift_right_logical (box_nativeint a)
+       (Nativeint.to_int (box_nativeint b) land 63))
 
-let[@inline] lean_usize_complement a = usz (Nativeint.lognot (bsz a))
-let[@inline] lean_usize_neg a = usz (Nativeint.neg (bsz a))
+let[@inline] lean_usize_complement a =
+  unbox_nativeint (Nativeint.lognot (box_nativeint a))
+let[@inline] lean_usize_neg a =
+  unbox_nativeint (Nativeint.neg (box_nativeint a))
 
 let[@inline] lean_usize_log2 a =
-  usz (Nativeint.of_int (log2_nativeint (bsz a)))
+  unbox_nativeint (Nativeint.of_int (log2_nativeint (box_nativeint a)))
 
-let[@inline] lean_usize_dec_eq a b = of_bool (Nativeint.equal (bsz a) (bsz b))
+let[@inline] lean_usize_dec_eq a b =
+  of_bool (Nativeint.equal (box_nativeint a) (box_nativeint b))
 
 let[@inline] lean_usize_dec_lt a b = of_bool (Nativeint_u.unsigned_lt a b)
 let[@inline] lean_usize_dec_le a b = of_bool (Nativeint_u.unsigned_le a b)
 
 let[@inline] lean_usize_to_float a =
-  unbox_float (float_of_uint64 (Int64.of_nativeint (bsz a)))
+  unbox_float (float_of_uint64 (Int64.of_nativeint (box_nativeint a)))
 
 let[@inline] lean_usize_to_float32 a =
-  float32_of_uint64 (Int64.of_nativeint (bsz a))
+  float32_of_uint64 (Int64.of_nativeint (box_nativeint a))
 
-let[@inline] lean_usize_to_uint8 a = u8 (Nativeint.to_int (bsz a))
-let[@inline] lean_usize_to_uint16 a = u16 (Nativeint.to_int (bsz a))
-let[@inline] lean_usize_to_uint32 a = u32 (Nativeint.to_int (bsz a))
-let[@inline] lean_usize_to_uint64 a = u64 (Int64.of_nativeint (bsz a))
+let[@inline] lean_usize_to_uint8 a = low8 (Nativeint.to_int (box_nativeint a))
+let[@inline] lean_usize_to_uint16 a = low16 (Nativeint.to_int (box_nativeint a))
+let[@inline] lean_usize_to_uint32 a = low32 (Nativeint.to_int (box_nativeint a))
+let[@inline] lean_usize_to_uint64 a =
+  unbox_int64 (Int64.of_nativeint (box_nativeint a))
 
 (* [Int8], represented as [UInt8] *)
 
-let[@inline] lean_int8_add a b = m8 (Int_u.add a b)
-let[@inline] lean_int8_sub a b = m8 (Int_u.sub a b)
-let[@inline] lean_int8_mul a b = m8 (Int_u.mul a b)
+let[@inline] lean_int8_add a b = mask8 (Int_u.add a b)
+let[@inline] lean_int8_sub a b = mask8 (Int_u.sub a b)
+let[@inline] lean_int8_mul a b = mask8 (Int_u.mul a b)
 
 let[@inline] lean_int8_div a b =
   if Int_u.equal b (untag 0) then untag 0
-  else m8 (Int_u.unsafe_div (sign_extend8_u a) (sign_extend8_u b))
+  else mask8 (Int_u.unsafe_div (sign_extend8_u a) (sign_extend8_u b))
 
 let[@inline] lean_int8_mod a b =
   if Int_u.equal b (untag 0) then a
-  else m8 (Int_u.unsafe_rem (sign_extend8_u a) (sign_extend8_u b))
-let[@inline] lean_int8_land a b = m8 (Int_u.logand a b)
-let[@inline] lean_int8_lor a b = m8 (Int_u.logor a b)
-let[@inline] lean_int8_xor a b = m8 (Int_u.logxor a b)
-let[@inline] lean_int8_shift_left a b = m8 (Int_u.shift_left a (shift b 7))
+  else mask8 (Int_u.unsafe_rem (sign_extend8_u a) (sign_extend8_u b))
+let[@inline] lean_int8_land a b = mask8 (Int_u.logand a b)
+let[@inline] lean_int8_lor a b = mask8 (Int_u.logor a b)
+let[@inline] lean_int8_xor a b = mask8 (Int_u.logxor a b)
+let[@inline] lean_int8_shift_left a b = mask8 (Int_u.shift_left a (shift b 7))
 let[@inline] lean_int8_shift_right a b =
-  m8 (Int_u.shift_right (sign_extend8_u a) (shift b 7))
-let[@inline] lean_int8_complement a = m8 (Int_u.logxor a (untag (-1)))
-let[@inline] lean_int8_neg a = m8 (Int_u.sub (untag 0) a)
-let[@inline] lean_int8_abs a = u8 (abs (sign_extend8 a))
+  mask8 (Int_u.shift_right (sign_extend8_u a) (shift b 7))
+let[@inline] lean_int8_complement a = mask8 (Int_u.logxor a (untag (-1)))
+let[@inline] lean_int8_neg a = mask8 (Int_u.sub (untag 0) a)
+let[@inline] lean_int8_abs a = low8 (abs (sign_extend8 a))
 let[@inline] lean_int8_dec_eq a b = of_bool (Int_u.equal a b)
 let[@inline] lean_int8_dec_lt a b =
   of_bool (Int_u.lt (sign_extend8_u a) (sign_extend8_u b))
@@ -251,34 +283,35 @@ let[@inline] lean_int8_dec_le a b =
   of_bool (Int_u.le (sign_extend8_u a) (sign_extend8_u b))
 let[@inline] lean_int8_to_float a = float_of_int_u (sign_extend8 a)
 let[@inline] lean_int8_to_float32 a = float32_of_int_u (sign_extend8 a)
-let[@inline] lean_int8_to_int16 a = u16 (sign_extend8 a)
-let[@inline] lean_int8_to_int32 a = u32 (sign_extend8 a)
+let[@inline] lean_int8_to_int16 a = low16 (sign_extend8 a)
+let[@inline] lean_int8_to_int32 a = low32 (sign_extend8 a)
 let[@inline] lean_int8_to_int64 a = int64_u_of_int (sign_extend8 a)
 let[@inline] lean_int8_to_isize a = nativeint_u_of_int (sign_extend8 a)
 
 (* [Int16], represented as [UInt16] *)
 
-let[@inline] lean_int16_add a b = m16 (Int_u.add a b)
-let[@inline] lean_int16_sub a b = m16 (Int_u.sub a b)
-let[@inline] lean_int16_mul a b = m16 (Int_u.mul a b)
+let[@inline] lean_int16_add a b = mask16 (Int_u.add a b)
+let[@inline] lean_int16_sub a b = mask16 (Int_u.sub a b)
+let[@inline] lean_int16_mul a b = mask16 (Int_u.mul a b)
 
 let[@inline] lean_int16_div a b =
   if Int_u.equal b (untag 0) then untag 0
-  else m16 (Int_u.unsafe_div (sign_extend16_u a) (sign_extend16_u b))
+  else mask16 (Int_u.unsafe_div (sign_extend16_u a) (sign_extend16_u b))
 
 let[@inline] lean_int16_mod a b =
   if Int_u.equal b (untag 0) then a
-  else m16 (Int_u.unsafe_rem (sign_extend16_u a) (sign_extend16_u b))
+  else mask16 (Int_u.unsafe_rem (sign_extend16_u a) (sign_extend16_u b))
 
-let[@inline] lean_int16_land a b = m16 (Int_u.logand a b)
-let[@inline] lean_int16_lor a b = m16 (Int_u.logor a b)
-let[@inline] lean_int16_xor a b = m16 (Int_u.logxor a b)
-let[@inline] lean_int16_shift_left a b = m16 (Int_u.shift_left a (shift b 15))
+let[@inline] lean_int16_land a b = mask16 (Int_u.logand a b)
+let[@inline] lean_int16_lor a b = mask16 (Int_u.logor a b)
+let[@inline] lean_int16_xor a b = mask16 (Int_u.logxor a b)
+let[@inline] lean_int16_shift_left a b =
+  mask16 (Int_u.shift_left a (shift b 15))
 let[@inline] lean_int16_shift_right a b =
-  m16 (Int_u.shift_right (sign_extend16_u a) (shift b 15))
-let[@inline] lean_int16_complement a = m16 (Int_u.logxor a (untag (-1)))
-let[@inline] lean_int16_neg a = m16 (Int_u.sub (untag 0) a)
-let[@inline] lean_int16_abs a = u16 (abs (sign_extend16 a))
+  mask16 (Int_u.shift_right (sign_extend16_u a) (shift b 15))
+let[@inline] lean_int16_complement a = mask16 (Int_u.logxor a (untag (-1)))
+let[@inline] lean_int16_neg a = mask16 (Int_u.sub (untag 0) a)
+let[@inline] lean_int16_abs a = low16 (abs (sign_extend16 a))
 let[@inline] lean_int16_dec_eq a b = of_bool (Int_u.equal a b)
 let[@inline] lean_int16_dec_lt a b =
   of_bool (Int_u.lt (sign_extend16_u a) (sign_extend16_u b))
@@ -286,34 +319,35 @@ let[@inline] lean_int16_dec_le a b =
   of_bool (Int_u.le (sign_extend16_u a) (sign_extend16_u b))
 let[@inline] lean_int16_to_float a = float_of_int_u (sign_extend16 a)
 let[@inline] lean_int16_to_float32 a = float32_of_int_u (sign_extend16 a)
-let[@inline] lean_int16_to_int8 a = u8 (sign_extend16 a)
-let[@inline] lean_int16_to_int32 a = u32 (sign_extend16 a)
+let[@inline] lean_int16_to_int8 a = low8 (sign_extend16 a)
+let[@inline] lean_int16_to_int32 a = low32 (sign_extend16 a)
 let[@inline] lean_int16_to_int64 a = int64_u_of_int (sign_extend16 a)
 let[@inline] lean_int16_to_isize a = nativeint_u_of_int (sign_extend16 a)
 
 (* [Int32], represented as [UInt32] *)
 
-let[@inline] lean_int32_add a b = m32 (Int_u.add a b)
-let[@inline] lean_int32_sub a b = m32 (Int_u.sub a b)
-let[@inline] lean_int32_mul a b = m32 (Int_u.mul a b)
+let[@inline] lean_int32_add a b = mask32 (Int_u.add a b)
+let[@inline] lean_int32_sub a b = mask32 (Int_u.sub a b)
+let[@inline] lean_int32_mul a b = mask32 (Int_u.mul a b)
 
 let[@inline] lean_int32_div a b =
   if Int_u.equal b (untag 0) then untag 0
-  else m32 (Int_u.unsafe_div (sign_extend32_u a) (sign_extend32_u b))
+  else mask32 (Int_u.unsafe_div (sign_extend32_u a) (sign_extend32_u b))
 
 let[@inline] lean_int32_mod a b =
   if Int_u.equal b (untag 0) then a
-  else m32 (Int_u.unsafe_rem (sign_extend32_u a) (sign_extend32_u b))
+  else mask32 (Int_u.unsafe_rem (sign_extend32_u a) (sign_extend32_u b))
 
-let[@inline] lean_int32_land a b = m32 (Int_u.logand a b)
-let[@inline] lean_int32_lor a b = m32 (Int_u.logor a b)
-let[@inline] lean_int32_xor a b = m32 (Int_u.logxor a b)
-let[@inline] lean_int32_shift_left a b = m32 (Int_u.shift_left a (shift b 31))
+let[@inline] lean_int32_land a b = mask32 (Int_u.logand a b)
+let[@inline] lean_int32_lor a b = mask32 (Int_u.logor a b)
+let[@inline] lean_int32_xor a b = mask32 (Int_u.logxor a b)
+let[@inline] lean_int32_shift_left a b =
+  mask32 (Int_u.shift_left a (shift b 31))
 let[@inline] lean_int32_shift_right a b =
-  m32 (Int_u.shift_right (sign_extend32_u a) (shift b 31))
-let[@inline] lean_int32_complement a = m32 (Int_u.logxor a (untag (-1)))
-let[@inline] lean_int32_neg a = m32 (Int_u.sub (untag 0) a)
-let[@inline] lean_int32_abs a = u32 (abs (sign_extend32 a))
+  mask32 (Int_u.shift_right (sign_extend32_u a) (shift b 31))
+let[@inline] lean_int32_complement a = mask32 (Int_u.logxor a (untag (-1)))
+let[@inline] lean_int32_neg a = mask32 (Int_u.sub (untag 0) a)
+let[@inline] lean_int32_abs a = low32 (abs (sign_extend32 a))
 let[@inline] lean_int32_dec_eq a b = of_bool (Int_u.equal a b)
 let[@inline] lean_int32_dec_lt a b =
   of_bool (Int_u.lt (sign_extend32_u a) (sign_extend32_u b))
@@ -321,93 +355,125 @@ let[@inline] lean_int32_dec_le a b =
   of_bool (Int_u.le (sign_extend32_u a) (sign_extend32_u b))
 let[@inline] lean_int32_to_float a = float_of_int_u (sign_extend32 a)
 let[@inline] lean_int32_to_float32 a = float32_of_int_u (sign_extend32 a)
-let[@inline] lean_int32_to_int8 a = u8 (sign_extend32 a)
-let[@inline] lean_int32_to_int16 a = u16 (sign_extend32 a)
+let[@inline] lean_int32_to_int8 a = low8 (sign_extend32 a)
+let[@inline] lean_int32_to_int16 a = low16 (sign_extend32 a)
 let[@inline] lean_int32_to_int64 a = int64_u_of_int (sign_extend32 a)
 let[@inline] lean_int32_to_isize a = nativeint_u_of_int (sign_extend32 a)
 
 (* [Int64], represented as [UInt64] *)
 
-let[@inline] lean_int64_add a b = u64 (Int64.add (b64 a) (b64 b))
-let[@inline] lean_int64_sub a b = u64 (Int64.sub (b64 a) (b64 b))
-let[@inline] lean_int64_mul a b = u64 (Int64.mul (b64 a) (b64 b))
+let[@inline] lean_int64_add a b =
+  unbox_int64 (Int64.add (box_int64 a) (box_int64 b))
+let[@inline] lean_int64_sub a b =
+  unbox_int64 (Int64.sub (box_int64 a) (box_int64 b))
+let[@inline] lean_int64_mul a b =
+  unbox_int64 (Int64.mul (box_int64 a) (box_int64 b))
 
 let[@inline] lean_int64_div a b =
-  if Int64_u.equal b (u64 0L) then u64 0L else Int64_u.unsafe_div a b
+  if Int64_u.equal b (unbox_int64 0L)
+  then unbox_int64 0L
+  else Int64_u.unsafe_div a b
 
 let[@inline] lean_int64_mod a b =
-  if Int64_u.equal b (u64 0L) then a else Int64_u.unsafe_rem a b
+  if Int64_u.equal b (unbox_int64 0L) then a else Int64_u.unsafe_rem a b
 
-let[@inline] lean_int64_land a b = u64 (Int64.logand (b64 a) (b64 b))
-let[@inline] lean_int64_lor a b = u64 (Int64.logor (b64 a) (b64 b))
-let[@inline] lean_int64_xor a b = u64 (Int64.logxor (b64 a) (b64 b))
+let[@inline] lean_int64_land a b =
+  unbox_int64 (Int64.logand (box_int64 a) (box_int64 b))
+let[@inline] lean_int64_lor a b =
+  unbox_int64 (Int64.logor (box_int64 a) (box_int64 b))
+let[@inline] lean_int64_xor a b =
+  unbox_int64 (Int64.logxor (box_int64 a) (box_int64 b))
 
 let[@inline] lean_int64_shift_left a b =
-  u64 (Int64.shift_left (b64 a) (Int64.to_int (b64 b) land 63))
+  unbox_int64
+    (Int64.shift_left (box_int64 a) (Int64.to_int (box_int64 b) land 63))
 
 let[@inline] lean_int64_shift_right a b =
-  u64 (Int64.shift_right (b64 a) (Int64.to_int (b64 b) land 63))
+  unbox_int64
+    (Int64.shift_right (box_int64 a) (Int64.to_int (box_int64 b) land 63))
 
-let[@inline] lean_int64_complement a = u64 (Int64.lognot (b64 a))
-let[@inline] lean_int64_neg a = u64 (Int64.neg (b64 a))
-let[@inline] lean_int64_abs a = u64 (Int64.abs (b64 a))
-let[@inline] lean_int64_dec_eq a b = of_bool (Int64.equal (b64 a) (b64 b))
+let[@inline] lean_int64_complement a = unbox_int64 (Int64.lognot (box_int64 a))
+let[@inline] lean_int64_neg a = unbox_int64 (Int64.neg (box_int64 a))
+let[@inline] lean_int64_abs a = unbox_int64 (Int64.abs (box_int64 a))
+let[@inline] lean_int64_dec_eq a b =
+  of_bool (Int64.equal (box_int64 a) (box_int64 b))
 
 let[@inline] lean_int64_dec_lt a b =
-  of_bool (Int64.compare (b64 a) (b64 b) < 0)
+  of_bool (Int64.compare (box_int64 a) (box_int64 b) < 0)
 
 let[@inline] lean_int64_dec_le a b =
-  of_bool (Int64.compare (b64 a) (b64 b) <= 0)
+  of_bool (Int64.compare (box_int64 a) (box_int64 b) <= 0)
 
-let[@inline] lean_int64_to_float a = unbox_float (Int64.to_float (b64 a))
-let[@inline] lean_int64_to_float32 a = float32_of_int64 (b64 a)
-let[@inline] lean_int64_to_int8 a = u8 (Int64.to_int (b64 a))
-let[@inline] lean_int64_to_int16 a = u16 (Int64.to_int (b64 a))
-let[@inline] lean_int64_to_int32 a = u32 (Int64.to_int (b64 a))
-let[@inline] lean_int64_to_isize a = usz (Int64.to_nativeint (b64 a))
+let[@inline] lean_int64_to_float a = unbox_float (Int64.to_float (box_int64 a))
+let[@inline] lean_int64_to_float32 a = float32_of_int64 (box_int64 a)
+let[@inline] lean_int64_to_int8 a = low8 (Int64.to_int (box_int64 a))
+let[@inline] lean_int64_to_int16 a = low16 (Int64.to_int (box_int64 a))
+let[@inline] lean_int64_to_int32 a = low32 (Int64.to_int (box_int64 a))
+let[@inline] lean_int64_to_isize a =
+  unbox_nativeint (Int64.to_nativeint (box_int64 a))
 
 (* [ISize], represented as [USize] *)
 
-let[@inline] lean_isize_add a b = usz (Nativeint.add (bsz a) (bsz b))
-let[@inline] lean_isize_sub a b = usz (Nativeint.sub (bsz a) (bsz b))
-let[@inline] lean_isize_mul a b = usz (Nativeint.mul (bsz a) (bsz b))
+let[@inline] lean_isize_add a b =
+  unbox_nativeint (Nativeint.add (box_nativeint a) (box_nativeint b))
+let[@inline] lean_isize_sub a b =
+  unbox_nativeint (Nativeint.sub (box_nativeint a) (box_nativeint b))
+let[@inline] lean_isize_mul a b =
+  unbox_nativeint (Nativeint.mul (box_nativeint a) (box_nativeint b))
 
 let[@inline] lean_isize_div a b =
-  if Nativeint_u.equal b (usz 0n) then usz 0n else Nativeint_u.unsafe_div a b
+  if Nativeint_u.equal b (unbox_nativeint 0n)
+  then unbox_nativeint 0n
+  else Nativeint_u.unsafe_div a b
 
 let[@inline] lean_isize_mod a b =
-  if Nativeint_u.equal b (usz 0n) then a else Nativeint_u.unsafe_rem a b
+  if Nativeint_u.equal b (unbox_nativeint 0n)
+  then a
+  else Nativeint_u.unsafe_rem a b
 
-let[@inline] lean_isize_land a b = usz (Nativeint.logand (bsz a) (bsz b))
-let[@inline] lean_isize_lor a b = usz (Nativeint.logor (bsz a) (bsz b))
-let[@inline] lean_isize_xor a b = usz (Nativeint.logxor (bsz a) (bsz b))
+let[@inline] lean_isize_land a b =
+  unbox_nativeint (Nativeint.logand (box_nativeint a) (box_nativeint b))
+let[@inline] lean_isize_lor a b =
+  unbox_nativeint (Nativeint.logor (box_nativeint a) (box_nativeint b))
+let[@inline] lean_isize_xor a b =
+  unbox_nativeint (Nativeint.logxor (box_nativeint a) (box_nativeint b))
 
 let[@inline] lean_isize_shift_left a b =
-  usz (Nativeint.shift_left (bsz a) (Nativeint.to_int (bsz b) land 63))
+  unbox_nativeint
+    (Nativeint.shift_left (box_nativeint a)
+       (Nativeint.to_int (box_nativeint b) land 63))
 
 let[@inline] lean_isize_shift_right a b =
-  usz (Nativeint.shift_right (bsz a) (Nativeint.to_int (bsz b) land 63))
+  unbox_nativeint
+    (Nativeint.shift_right (box_nativeint a)
+       (Nativeint.to_int (box_nativeint b) land 63))
 
-let[@inline] lean_isize_complement a = usz (Nativeint.lognot (bsz a))
-let[@inline] lean_isize_neg a = usz (Nativeint.neg (bsz a))
-let[@inline] lean_isize_abs a = usz (Nativeint.abs (bsz a))
-let[@inline] lean_isize_dec_eq a b = of_bool (Nativeint.equal (bsz a) (bsz b))
+let[@inline] lean_isize_complement a =
+  unbox_nativeint (Nativeint.lognot (box_nativeint a))
+let[@inline] lean_isize_neg a =
+  unbox_nativeint (Nativeint.neg (box_nativeint a))
+let[@inline] lean_isize_abs a =
+  unbox_nativeint (Nativeint.abs (box_nativeint a))
+let[@inline] lean_isize_dec_eq a b =
+  of_bool (Nativeint.equal (box_nativeint a) (box_nativeint b))
 
 let[@inline] lean_isize_dec_lt a b =
-  of_bool (Nativeint.compare (bsz a) (bsz b) < 0)
+  of_bool (Nativeint.compare (box_nativeint a) (box_nativeint b) < 0)
 
 let[@inline] lean_isize_dec_le a b =
-  of_bool (Nativeint.compare (bsz a) (bsz b) <= 0)
+  of_bool (Nativeint.compare (box_nativeint a) (box_nativeint b) <= 0)
 
-let[@inline] lean_isize_to_float a = unbox_float (Nativeint.to_float (bsz a))
+let[@inline] lean_isize_to_float a =
+  unbox_float (Nativeint.to_float (box_nativeint a))
 
 let[@inline] lean_isize_to_float32 a =
-  float32_of_int64 (Int64.of_nativeint (bsz a))
+  float32_of_int64 (Int64.of_nativeint (box_nativeint a))
 
-let[@inline] lean_isize_to_int8 a = u8 (Nativeint.to_int (bsz a))
-let[@inline] lean_isize_to_int16 a = u16 (Nativeint.to_int (bsz a))
-let[@inline] lean_isize_to_int32 a = u32 (Nativeint.to_int (bsz a))
-let[@inline] lean_isize_to_int64 a = u64 (Int64.of_nativeint (bsz a))
+let[@inline] lean_isize_to_int8 a = low8 (Nativeint.to_int (box_nativeint a))
+let[@inline] lean_isize_to_int16 a = low16 (Nativeint.to_int (box_nativeint a))
+let[@inline] lean_isize_to_int32 a = low32 (Nativeint.to_int (box_nativeint a))
+let[@inline] lean_isize_to_int64 a =
+  unbox_int64 (Int64.of_nativeint (box_nativeint a))
 
 (* Wide multiplication and division of [UInt64] *)
 
@@ -442,18 +508,18 @@ let div_rem_wide hi lo d =
   done;
   !lo, !hi
 
-let lean_uint64_mul_hi a b = u64 (mul_hi (b64 a) (b64 b))
+let lean_uint64_mul_hi a b = unbox_int64 (mul_hi (box_int64 a) (box_int64 b))
 
 let lean_uint64_div_wide hi lo d =
-  let d = b64 d in
-  if Int64.equal d 0L then u64 0L
-  else u64 (fst (div_rem_wide (b64 hi) (b64 lo) d))
+  let d = box_int64 d in
+  if Int64.equal d 0L then unbox_int64 0L
+  else unbox_int64 (fst (div_rem_wide (box_int64 hi) (box_int64 lo) d))
 
 let lean_uint64_mul_mod a b m =
-  let a = b64 a and b = b64 b and m = b64 m in
-  if Int64.equal m 0L then u64 (Int64.mul a b)
-  else if Int64.equal m 1L then u64 0L
-  else u64 (snd (div_rem_wide (mul_hi a b) (Int64.mul a b) m))
+  let a = box_int64 a and b = box_int64 b and m = box_int64 m in
+  if Int64.equal m 0L then unbox_int64 (Int64.mul a b)
+  else if Int64.equal m 1L then unbox_int64 0L
+  else unbox_int64 (snd (div_rem_wide (mul_hi a b) (Int64.mul a b) m))
 
 (* [Bool] *)
 
@@ -470,6 +536,7 @@ let[@inline] lean_bool_to_isize a = nativeint_u_of_int (tag a)
 let[@inline] lean_strict_and a b = untag (tag a land tag b)
 let[@inline] lean_strict_or a b = untag (tag a lor tag b)
 
-let lean_uint64_mix_hash h k = u64 (mix_hash (b64 h) (b64 k))
+let lean_uint64_mix_hash h k =
+  unbox_int64 (mix_hash (box_int64 h) (box_int64 k))
 
-let lean_uint32_mix_hash h k = u32 (mix_hash32 (tag h) (tag k))
+let lean_uint32_mix_hash h k = low32 (mix_hash32 (tag h) (tag k))

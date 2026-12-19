@@ -55,51 +55,63 @@ let[@inline] float_to_signed a half =
     if a < Float.of_int half then Float.to_int a else half - 1
   else -half
 
-let[@inline] lean_float_add a b = uf (Float.add (f a) (f b))
-let[@inline] lean_float_sub a b = uf (Float.sub (f a) (f b))
-let[@inline] lean_float_mul a b = uf (Float.mul (f a) (f b))
-let[@inline] lean_float_div a b = uf (Float.div (f a) (f b))
-let[@inline] lean_float_negate a = uf (Float.neg (f a))
-let[@inline] lean_float_beq a b = of_bool (f a = f b)
-let[@inline] lean_float_decLt a b = of_bool (f a < f b)
-let[@inline] lean_float_decLe a b = of_bool (f a <= f b)
-let[@inline] lean_float_isnan a = of_bool (Float.is_nan (f a))
-let[@inline] lean_float_isfinite a = of_bool (Float.is_finite (f a))
-let[@inline] lean_float_isinf a = of_bool (Float.abs (f a) = Float.infinity)
-let[@inline] lean_float_to_float32 a = uf32 (f a)
-let[@inline] lean_float32_to_float a = uf (f32 a)
-let[@inline] lean_float_to_uint8 a = untag (float_to_unsigned (f a) 0x100)
-let[@inline] lean_float_to_uint16 a = untag (float_to_unsigned (f a) 0x10000)
+let[@inline] lean_float_add a b =
+  unbox_float (Float.add (box_float a) (box_float b))
+let[@inline] lean_float_sub a b =
+  unbox_float (Float.sub (box_float a) (box_float b))
+let[@inline] lean_float_mul a b =
+  unbox_float (Float.mul (box_float a) (box_float b))
+let[@inline] lean_float_div a b =
+  unbox_float (Float.div (box_float a) (box_float b))
+let[@inline] lean_float_negate a = unbox_float (Float.neg (box_float a))
+let[@inline] lean_float_beq a b = of_bool (box_float a = box_float b)
+let[@inline] lean_float_decLt a b = of_bool (box_float a < box_float b)
+let[@inline] lean_float_decLe a b = of_bool (box_float a <= box_float b)
+let[@inline] lean_float_isnan a = of_bool (Float.is_nan (box_float a))
+let[@inline] lean_float_isfinite a = of_bool (Float.is_finite (box_float a))
+let[@inline] lean_float_isinf a =
+  of_bool (Float.abs (box_float a) = Float.infinity)
+let[@inline] lean_float_to_float32 a = uf32 (box_float a)
+let[@inline] lean_float32_to_float a = unbox_float (f32 a)
+let[@inline] lean_float_to_uint8 a =
+  untag (float_to_unsigned (box_float a) 0x100)
+let[@inline] lean_float_to_uint16 a =
+  untag (float_to_unsigned (box_float a) 0x10000)
 
 let[@inline] lean_float_to_uint32 a =
-  untag (float_to_unsigned (f a) 0x1_0000_0000)
+  untag (float_to_unsigned (box_float a) 0x1_0000_0000)
 
-let[@inline] lean_float_to_uint64 a = u64 (float_to_uint64 (f a))
+let[@inline] lean_float_to_uint64 a =
+  unbox_int64 (float_to_uint64 (box_float a))
 
 let[@inline] lean_float_to_usize a =
-  usz (Int64.to_nativeint (float_to_uint64 (f a)))
+  unbox_nativeint (Int64.to_nativeint (float_to_uint64 (box_float a)))
 
-let[@inline] lean_float_to_int8 a = u8 (float_to_signed (f a) 0x80)
-let[@inline] lean_float_to_int16 a = u16 (float_to_signed (f a) 0x8000)
-let[@inline] lean_float_to_int32 a = u32 (float_to_signed (f a) 0x8000_0000)
-let[@inline] lean_float_to_int64 a = u64 (float_to_int64 (f a))
+let[@inline] lean_float_to_int8 a = low8 (float_to_signed (box_float a) 0x80)
+let[@inline] lean_float_to_int16 a =
+  low16 (float_to_signed (box_float a) 0x8000)
+let[@inline] lean_float_to_int32 a =
+  low32 (float_to_signed (box_float a) 0x8000_0000)
+let[@inline] lean_float_to_int64 a = unbox_int64 (float_to_int64 (box_float a))
 
 let[@inline] lean_float_to_isize a =
-  usz (Int64.to_nativeint (float_to_int64 (f a)))
+  unbox_nativeint (Int64.to_nativeint (float_to_int64 (box_float a)))
 
 let lean_float_to_string a =
-  if Float.is_nan (f a) then "NaN" else Printf.sprintf "%f" (f a)
+  if Float.is_nan (box_float a)
+  then "NaN"
+  else Printf.sprintf "%f" (box_float a)
 
 (* Lean's canonical quiet NaN. [Float.nan] has other bits. *)
 let quiet_nan = Int64.float_of_bits 0x7ff8_0000_0000_0000L
 
 let lean_float_of_bits a =
-  let x = Int64.float_of_bits (b64 a) in
-  uf (if Float.is_nan x then quiet_nan else x)
+  let x = Int64.float_of_bits (box_int64 a) in
+  unbox_float (if Float.is_nan x then quiet_nan else x)
 
 let lean_float_to_bits a =
-  let x = f a in
-  u64
+  let x = box_float a in
+  unbox_int64
     (if Float.is_nan x then 0x7ff8_0000_0000_0000L
      else Int64.bits_of_float x)
 
@@ -118,13 +130,13 @@ let scaleb x (i : lean_int) =
   in
   Float.ldexp x n
 
-let lean_float_scaleb a i = uf (scaleb (f a) i)
+let lean_float_scaleb a i = unbox_float (scaleb (box_float a) i)
 
 let frexp x : float * lean_int =
   let m, e = Float.frexp x in
   m, int_of_int (if Float.is_finite x then e else 0)
 
-let lean_float_frexp a = frexp (f a)
+let lean_float_frexp a = frexp (box_float a)
 
 (* The comparisons that decide the common case come first. The sign of a zero is
    read from its bits, because [Float.sign_bit] is a call to C. *)
@@ -155,23 +167,30 @@ let[@inline] number op a b =
   | false, true -> a
   | false, false -> op a b
 
-let lean_float_minimum a b = uf (minimum (f a) (f b))
-let lean_float_maximum a b = uf (maximum (f a) (f b))
-let lean_float_minimum_number a b = uf (number minimum (f a) (f b))
-let lean_float_maximum_number a b = uf (number maximum (f a) (f b))
+let lean_float_minimum a b = unbox_float (minimum (box_float a) (box_float b))
+let lean_float_maximum a b = unbox_float (maximum (box_float a) (box_float b))
+let lean_float_minimum_number a b =
+  unbox_float (number minimum (box_float a) (box_float b))
+let lean_float_maximum_number a b =
+  unbox_float (number maximum (box_float a) (box_float b))
 
 (* [Float32]: conversions through [float] are exact. *)
 
-let[@inline] g a = box_float32 a
-
-let[@inline] lean_float32_add a b = unbox_float32 (f32_add (g a) (g b))
-let[@inline] lean_float32_sub a b = unbox_float32 (f32_sub (g a) (g b))
-let[@inline] lean_float32_mul a b = unbox_float32 (f32_mul (g a) (g b))
-let[@inline] lean_float32_div a b = unbox_float32 (f32_div (g a) (g b))
-let[@inline] lean_float32_negate a = unbox_float32 (f32_neg (g a))
-let[@inline] lean_float32_beq a b = of_bool (f32_eq (g a) (g b))
-let[@inline] lean_float32_decLt a b = of_bool (f32_lt (g a) (g b))
-let[@inline] lean_float32_decLe a b = of_bool (f32_le (g a) (g b))
+let[@inline] lean_float32_add a b =
+  unbox_float32 (f32_add (box_float32 a) (box_float32 b))
+let[@inline] lean_float32_sub a b =
+  unbox_float32 (f32_sub (box_float32 a) (box_float32 b))
+let[@inline] lean_float32_mul a b =
+  unbox_float32 (f32_mul (box_float32 a) (box_float32 b))
+let[@inline] lean_float32_div a b =
+  unbox_float32 (f32_div (box_float32 a) (box_float32 b))
+let[@inline] lean_float32_negate a = unbox_float32 (f32_neg (box_float32 a))
+let[@inline] lean_float32_beq a b =
+  of_bool (f32_eq (box_float32 a) (box_float32 b))
+let[@inline] lean_float32_decLt a b =
+  of_bool (f32_lt (box_float32 a) (box_float32 b))
+let[@inline] lean_float32_decLe a b =
+  of_bool (f32_le (box_float32 a) (box_float32 b))
 let[@inline] lean_float32_isnan a = of_bool (Float.is_nan (f32 a))
 let[@inline] lean_float32_isfinite a = of_bool (Float.is_finite (f32 a))
 let[@inline] lean_float32_isinf a =
@@ -184,21 +203,21 @@ let[@inline] lean_float32_to_uint16 a =
 let[@inline] lean_float32_to_uint32 a =
   untag (float_to_unsigned (f32 a) 0x1_0000_0000)
 
-let[@inline] lean_float32_to_uint64 a = u64 (float_to_uint64 (f32 a))
+let[@inline] lean_float32_to_uint64 a = unbox_int64 (float_to_uint64 (f32 a))
 
 let[@inline] lean_float32_to_usize a =
-  usz (Int64.to_nativeint (float_to_uint64 (f32 a)))
+  unbox_nativeint (Int64.to_nativeint (float_to_uint64 (f32 a)))
 
-let[@inline] lean_float32_to_int8 a = u8 (float_to_signed (f32 a) 0x80)
-let[@inline] lean_float32_to_int16 a = u16 (float_to_signed (f32 a) 0x8000)
+let[@inline] lean_float32_to_int8 a = low8 (float_to_signed (f32 a) 0x80)
+let[@inline] lean_float32_to_int16 a = low16 (float_to_signed (f32 a) 0x8000)
 
 let[@inline] lean_float32_to_int32 a =
-  u32 (float_to_signed (f32 a) 0x8000_0000)
+  low32 (float_to_signed (f32 a) 0x8000_0000)
 
-let[@inline] lean_float32_to_int64 a = u64 (float_to_int64 (f32 a))
+let[@inline] lean_float32_to_int64 a = unbox_int64 (float_to_int64 (f32 a))
 
 let[@inline] lean_float32_to_isize a =
-  usz (Int64.to_nativeint (float_to_int64 (f32 a)))
+  unbox_nativeint (Int64.to_nativeint (float_to_int64 (f32 a)))
 
 let lean_float32_to_string a =
   if Float.is_nan (f32 a) then "NaN" else Printf.sprintf "%f" (f32 a)
@@ -209,9 +228,9 @@ let lean_float32_of_bits a =
   else unbox_float32 x
 
 let lean_float32_to_bits a =
-  let x = g a in
+  let x = box_float32 a in
   if Float.is_nan (float_of_float32 x) then untag 0x7fc0_0000
-  else u32 (Int32.to_int (float32_to_bits x))
+  else low32 (Int32.to_int (float32_to_bits x))
 
 let lean_float32_scaleb a i = uf32 (scaleb (f32 a) i)
 
@@ -235,33 +254,34 @@ external round_up : float# -> float#
   = "caml_simd_float64_round_pos_inf_bytecode" "caml_simd_float64_round_pos_inf"
   [@@noalloc] [@@builtin]
 
-let[@inline] acos x = uf (Float.acos (f x))
-let[@inline] acosh x = uf (Float.acosh (f x))
-let[@inline] asin x = uf (Float.asin (f x))
-let[@inline] asinh x = uf (Float.asinh (f x))
-let[@inline] atan x = uf (Float.atan (f x))
-let[@inline] atanh x = uf (Float.atanh (f x))
-let[@inline] cbrt x = uf (Float.cbrt (f x))
+let[@inline] acos x = unbox_float (Float.acos (box_float x))
+let[@inline] acosh x = unbox_float (Float.acosh (box_float x))
+let[@inline] asin x = unbox_float (Float.asin (box_float x))
+let[@inline] asinh x = unbox_float (Float.asinh (box_float x))
+let[@inline] atan x = unbox_float (Float.atan (box_float x))
+let[@inline] atanh x = unbox_float (Float.atanh (box_float x))
+let[@inline] cbrt x = unbox_float (Float.cbrt (box_float x))
 let[@inline] ceil x = round_up x
-let[@inline] cos x = uf (Float.cos (f x))
-let[@inline] cosh x = uf (Float.cosh (f x))
-let[@inline] exp x = uf (Float.exp (f x))
-let[@inline] exp2 x = uf (Float.exp2 (f x))
+let[@inline] cos x = unbox_float (Float.cos (box_float x))
+let[@inline] cosh x = unbox_float (Float.cosh (box_float x))
+let[@inline] exp x = unbox_float (Float.exp (box_float x))
+let[@inline] exp2 x = unbox_float (Float.exp2 (box_float x))
 let[@inline] floor x = round_down x
-let[@inline] log x = uf (Float.log (f x))
-let[@inline] log10 x = uf (Float.log10 (f x))
-let[@inline] log1p x = uf (Float.log1p (f x))
-let[@inline] log2 x = uf (Float.log2 (f x))
-let[@inline] round x = uf (Float.round (f x))
-let[@inline] sin x = uf (Float.sin (f x))
-let[@inline] sinh x = uf (Float.sinh (f x))
-let[@inline] sqrt x = uf (Float.sqrt (f x))
-let[@inline] tan x = uf (Float.tan (f x))
-let[@inline] tanh x = uf (Float.tanh (f x))
-let[@inline] fabs x = uf (Float.abs (f x))
-let[@inline] atan2 y x = uf (Float.atan2 (f y) (f x))
-let[@inline] pow x y = uf (Float.pow (f x) (f y))
-let[@inline] fma x y z = uf (Float.fma (f x) (f y) (f z))
+let[@inline] log x = unbox_float (Float.log (box_float x))
+let[@inline] log10 x = unbox_float (Float.log10 (box_float x))
+let[@inline] log1p x = unbox_float (Float.log1p (box_float x))
+let[@inline] log2 x = unbox_float (Float.log2 (box_float x))
+let[@inline] round x = unbox_float (Float.round (box_float x))
+let[@inline] sin x = unbox_float (Float.sin (box_float x))
+let[@inline] sinh x = unbox_float (Float.sinh (box_float x))
+let[@inline] sqrt x = unbox_float (Float.sqrt (box_float x))
+let[@inline] tan x = unbox_float (Float.tan (box_float x))
+let[@inline] tanh x = unbox_float (Float.tanh (box_float x))
+let[@inline] fabs x = unbox_float (Float.abs (box_float x))
+let[@inline] atan2 y x = unbox_float (Float.atan2 (box_float y) (box_float x))
+let[@inline] pow x y = unbox_float (Float.pow (box_float x) (box_float y))
+let[@inline] fma x y z =
+  unbox_float (Float.fma (box_float x) (box_float y) (box_float z))
 
 external c_acosf : float32_u -> float32_u
   = "caml_acos_float32_bytecode" "acosf"
@@ -390,7 +410,7 @@ let[@inline] sinhf x = c_sinhf x
 let[@inline] sqrtf x = c_sqrtf x
 let[@inline] tanf x = c_tanf x
 let[@inline] tanhf x = c_tanhf x
-let[@inline] fabsf x = unbox_float32 (f32_abs (g x))
+let[@inline] fabsf x = unbox_float32 (f32_abs (box_float32 x))
 let[@inline] atan2f y x = c_atan2f y x
 let[@inline] powf x y = c_powf x y
 let[@inline] fmaf x y z = c_fmaf x y z

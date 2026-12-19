@@ -30,24 +30,19 @@
     in [Lean_runtime], which describes how the functions named [lean_...] are
     called. The other functions are used by the rest of the runtime. *)
 
-(** Boxing and unboxing of numbers, for the rest of the runtime. *)
+(* The boxing primitives of [Lean_prim], re-exported for the modules that open
+   [Lean_nat]. *)
 
-(** An [int] as an [int#]. *)
 external untag : int -> int# = "%untag_int"
 
-(** An [int#] as an [int]. *)
 external tag : int# -> int = "%tag_int"
 
-(** An [int64_u] as a boxed [int64]. *)
 external box_int64 : int64_u -> int64 = "%box_int64"
 
-(** A boxed [int64] as an [int64_u]. *)
 external unbox_int64 : int64 -> int64_u = "%unbox_int64"
 
-(** A [nativeint_u] as a boxed [nativeint]. *)
 external box_nativeint : nativeint_u -> nativeint = "%box_nativeint"
 
-(** A boxed [nativeint] as a [nativeint_u]. *)
 external unbox_nativeint : nativeint -> nativeint_u = "%unbox_nativeint"
 
 (** A Lean [Nat]. A number that fits in an OxCaml [int] is represented as that

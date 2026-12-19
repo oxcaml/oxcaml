@@ -137,17 +137,17 @@ let[@inline] of_bool b = untag (Bool.to_int b)
 
 let[@inline] to_bool b = tag b <> 0
 
-let[@inline] u8 x = untag (x land 0xff)
+let[@inline] low8 x = untag (x land 0xff)
 
-let[@inline] u16 x = untag (x land 0xffff)
+let[@inline] low16 x = untag (x land 0xffff)
 
-let[@inline] u32 x = untag (x land 0xffff_ffff)
+let[@inline] low32 x = untag (x land 0xffff_ffff)
 
-let[@inline] m8 x = Int_u.logand x (untag 0xff)
+let[@inline] mask8 x = Int_u.logand x (untag 0xff)
 
-let[@inline] m16 x = Int_u.logand x (untag 0xffff)
+let[@inline] mask16 x = Int_u.logand x (untag 0xffff)
 
-let[@inline] m32 x = Int_u.logand x (untag 0xffff_ffff)
+let[@inline] mask32 x = Int_u.logand x (untag 0xffff_ffff)
 
 let[@inline] shift b mask = tag (Int_u.logand b (untag mask))
 
@@ -168,20 +168,12 @@ let[@inline] sign_extend16_u a =
 let[@inline] sign_extend32_u a =
   Int_u.sub (Int_u.logxor a (untag 0x8000_0000)) (untag 0x8000_0000)
 
-let[@inline] b64 a = box_int64 a
+let[@inline] int64_u_of_int i = unbox_int64 (Int64.of_int i)
 
-let[@inline] u64 a = unbox_int64 a
-
-let[@inline] bsz a = box_nativeint a
-
-let[@inline] usz a = unbox_nativeint a
-
-let[@inline] int64_u_of_int i = u64 (Int64.of_int i)
-
-let[@inline] nativeint_u_of_int i = usz (Nativeint.of_int i)
+let[@inline] nativeint_u_of_int i = unbox_nativeint (Nativeint.of_int i)
 
 let[@inline] usize_to_int i =
-  let n = bsz i in
+  let n = box_nativeint i in
   if Nativeint.compare n 0n < 0 then max_int
   else
     let i = Nativeint.to_int n in
@@ -223,15 +215,11 @@ external f32_lt : float32 -> float32 -> bool = "%ltfloat32"
 
 external f32_le : float32 -> float32 -> bool = "%lefloat32"
 
-let[@inline] f a = box_float a
-
-let[@inline] uf a = unbox_float a
-
 let[@inline] f32 a = float_of_float32 (box_float32 a)
 
 let[@inline] uf32 a = unbox_float32 (float32_of_float a)
 
-let[@inline] float_of_int_u i = uf (Float.of_int i)
+let[@inline] float_of_int_u i = unbox_float (Float.of_int i)
 
 let[@inline] float32_of_int_u i = unbox_float32 (float32_of_int i)
 

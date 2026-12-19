@@ -268,7 +268,7 @@ let lean_string_memcmp_lt a b apos bpos len =
 let lean_string_memcmp_compare a b apos bpos len =
   ordering (nat_memcmp a b apos bpos len)
 
-let lean_string_of_usize n = Printf.sprintf "%nu" (bsz n)
+let lean_string_of_usize n = Printf.sprintf "%nu" (box_nativeint n)
 
 let[@inline] lean_string_mark_linear (s : string) = s
 

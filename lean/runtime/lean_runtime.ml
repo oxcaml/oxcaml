@@ -331,7 +331,7 @@ let lean_ptr_addr (x : 'a) =
   let x = Sys.opaque_identity (Obj.repr x) in
   if Obj.is_int x
   then
-    usz
+    unbox_nativeint
       (Nativeint.add
          (Nativeint.shift_left (Nativeint.of_int (Obj.obj x : int)) 1)
          1n)

@@ -29,24 +29,34 @@
     numbers, arithmetic on untagged and unboxed numbers, and conversions between
     the representations of Lean's scalar types. *)
 
+(** An [int#] as an [int]. *)
 external tag : int# -> int = "%tag_int"
 
+(** An [int] as an [int#]. *)
 external untag : int -> int# = "%untag_int"
 
+(** An [int64_u] as a boxed [int64]. *)
 external box_int64 : int64_u -> int64 = "%box_int64"
 
+(** A boxed [int64] as an [int64_u]. *)
 external unbox_int64 : int64 -> int64_u = "%unbox_int64"
 
+(** A [nativeint_u] as a boxed [nativeint]. *)
 external box_nativeint : nativeint_u -> nativeint = "%box_nativeint"
 
+(** A boxed [nativeint] as a [nativeint_u]. *)
 external unbox_nativeint : nativeint -> nativeint_u = "%unbox_nativeint"
 
+(** A [float#] as a boxed [float]. *)
 external box_float : float# -> float = "%box_float"
 
+(** A boxed [float] as a [float#]. *)
 external unbox_float : float -> float# = "%unbox_float"
 
+(** A [float32_u] as a boxed [float32]. *)
 external box_float32 : float32_u -> float32 = "%box_float32"
 
+(** A boxed [float32] as a [float32_u]. *)
 external unbox_float32 : float32 -> float32_u = "%unbox_float32"
 
 (** A Lean value of type ['a] as a [Lean_value.t]. *)
@@ -140,22 +150,22 @@ val of_bool : bool -> int#
 val to_bool : int# -> bool
 
 (** The low 8 bits of an [int]. *)
-val u8 : int -> int#
+val low8 : int -> int#
 
 (** The low 16 bits of an [int]. *)
-val u16 : int -> int#
+val low16 : int -> int#
 
 (** The low 32 bits of an [int]. *)
-val u32 : int -> int#
+val low32 : int -> int#
 
 (** The low 8 bits of an [int#]. *)
-val m8 : int# -> int#
+val mask8 : int# -> int#
 
 (** The low 16 bits of an [int#]. *)
-val m16 : int# -> int#
+val mask16 : int# -> int#
 
 (** The low 32 bits of an [int#]. *)
-val m32 : int# -> int#
+val mask32 : int# -> int#
 
 (** The amount of a shift: the low bits of [b] selected by [mask]. *)
 val shift : int# -> int -> int
@@ -177,14 +187,6 @@ val sign_extend16_u : int# -> int#
 
 (** As [sign_extend32], untagged. *)
 val sign_extend32_u : int# -> int#
-
-val b64 : int64_u -> int64
-
-val u64 : int64 -> int64_u
-
-val bsz : nativeint_u -> nativeint
-
-val usz : nativeint -> nativeint_u
 
 val int64_u_of_int : int -> int64_u
 
@@ -228,10 +230,6 @@ external f32_eq : float32 -> float32 -> bool = "%eqfloat32"
 external f32_lt : float32 -> float32 -> bool = "%ltfloat32"
 
 external f32_le : float32 -> float32 -> bool = "%lefloat32"
-
-val f : float# -> float
-
-val uf : float -> float#
 
 (** A [Float32] as a [float], which is exact. *)
 val f32 : float32_u -> float

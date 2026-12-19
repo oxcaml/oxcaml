@@ -40,19 +40,8 @@
    Lean values have type [Obj.t] here, never [int]. OxCaml does not scan values
    of type [int], so a big number must never be given type [int]. *)
 
-open Lean_prim
-
-external untag : int -> int# = "%untag_int"
-
-external tag : int# -> int = "%tag_int"
-
-external box_int64 : int64_u -> int64 = "%box_int64"
-
-external unbox_int64 : int64 -> int64_u = "%unbox_int64"
-
-external box_nativeint : nativeint_u -> nativeint = "%box_nativeint"
-
-external unbox_nativeint : nativeint -> nativeint_u = "%unbox_nativeint"
+(* The interface re-exports the boxing primitives of [Lean_prim]. *)
+include Lean_prim
 
 type nat = Obj.t
 
@@ -84,8 +73,6 @@ external unsafe_rem : int -> int -> int = "%int_unsafe_mod"
 let[@inline] to_big (x : Obj.t) : big = Obj.obj x
 
 let[@inline] of_big (b : big) : Obj.t = Obj.repr b
-
-let[@inline] of_bool b = untag (Bool.to_int b)
 
 let zero = of_small 0
 

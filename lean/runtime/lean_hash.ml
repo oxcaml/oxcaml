@@ -28,10 +28,6 @@
 (* Hash functions of Lean's runtime. Hash tables in Lean code and the hashes
    stored in names, levels and expressions depend on them. *)
 
-external box_int64 : int64_u -> int64 = "%box_int64"
-
-external unbox_int64 : int64 -> int64_u = "%unbox_int64"
-
 (** Lean's [hash] of two 64-bit numbers. *)
 let mix_hash h k =
   let m = 0xc6a4a7935bd1e995L in
@@ -60,7 +56,7 @@ let murmur_hash (s : string) ~pos ~len (seed : int64_u) : int64_u =
          "Lean_hash.murmur_hash: pos=%d, len=%d, string length=%d; expected 0 \
           <= pos <= pos + len <= string length"
          pos len (String.length s));
-  let seed = box_int64 seed in
+  let seed = Lean_prim.box_int64 seed in
   let m = 0xc6a4_a793_5bd1_e995L in
   let h = ref (Int64.logxor seed (Int64.mul (Int64.of_int len) m)) in
   let blocks = len / 8 in
@@ -81,4 +77,4 @@ let murmur_hash (s : string) ~pos ~len (seed : int64_u) : int64_u =
   end;
   let h = !h in
   let h = Int64.mul (Int64.logxor h (Int64.shift_right_logical h 47)) m in
-  unbox_int64 (Int64.logxor h (Int64.shift_right_logical h 47))
+  Lean_prim.unbox_int64 (Int64.logxor h (Int64.shift_right_logical h 47))

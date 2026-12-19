@@ -259,12 +259,12 @@ let lean_byte_array_uget_uint16_le b i =
 let lean_byte_array_uget_uint32_le b i =
   let pos = usize_to_int i in
   if not (bytes_in_bounds b pos ~len:4) then bytes_out_of_bounds b pos ~len:4;
-  u32 (Int32.to_int (Bytes.get_int32_le (Byte_array.sub b ~pos ~len:4) 0))
+  low32 (Int32.to_int (Bytes.get_int32_le (Byte_array.sub b ~pos ~len:4) 0))
 
 let lean_byte_array_uget_uint64_le b i =
   let pos = usize_to_int i in
   if not (bytes_in_bounds b pos ~len:8) then bytes_out_of_bounds b pos ~len:8;
-  u64 (Bytes.get_int64_le (Byte_array.sub b ~pos ~len:8) 0)
+  unbox_int64 (Bytes.get_int64_le (Byte_array.sub b ~pos ~len:8) 0)
 
 (** [b] with the [len] bytes from [i] replaced by those that [write] stores in a
     buffer. *)
@@ -286,7 +286,7 @@ let lean_byte_array_uset_uint32_le b i v =
   bytes_overwrite b i ~len:4 (fun buffer -> Bytes.set_int32_le buffer 0 v)
 
 let lean_byte_array_uset_uint64_le b i v =
-  let v = b64 v in
+  let v = box_int64 v in
   bytes_overwrite b i ~len:8 (fun buffer -> Bytes.set_int64_le buffer 0 v)
 
 let lean_string_to_utf8 s = Byte_array.of_buffer (Bytes.of_string s)
@@ -323,30 +323,31 @@ let[@inline] floats_get a i =
   then Float_array.get a i
   else out_of_bounds i ~size:(floats_size a)
 
-let[@inline] lean_float_array_uget a i = uf (floats_get a (usize_to_int i))
+let[@inline] lean_float_array_uget a i =
+  unbox_float (floats_get a (usize_to_int i))
 
-let[@inline] lean_float_array_fget a i = uf (floats_get a (index i))
+let[@inline] lean_float_array_fget a i = unbox_float (floats_get a (index i))
 
 let float_array_get a i =
   let i = index i in
   if i < floats_size a then Float_array.get a i else index_panic 0.
 
-let[@inline] lean_float_array_get a i = uf (float_array_get a i)
+let[@inline] lean_float_array_get a i = unbox_float (float_array_get a i)
 
 let[@inline] floats_update a i x =
   if i < floats_size a
   then Float_array.set a i x
   else out_of_bounds i ~size:(floats_size a)
 
-let lean_float_array_uset a i x = floats_update a (usize_to_int i) (f x)
+let lean_float_array_uset a i x = floats_update a (usize_to_int i) (box_float x)
 
-let lean_float_array_fset a i x = floats_update a (index i) (f x)
+let lean_float_array_fset a i x = floats_update a (index i) (box_float x)
 
 let lean_float_array_set a i x =
   let i = index i in
-  if i < floats_size a then Float_array.set a i (f x) else index_panic a
+  if i < floats_size a then Float_array.set a i (box_float x) else index_panic a
 
-let lean_float_array_push a x = Float_array.push a (f x)
+let lean_float_array_push a x = Float_array.push a (box_float x)
 
 (** The size of a [ByteArray] or of a [FloatArray]. *)
 let lean_sarray_size (a : (_, _) Lean_sarray.t) =
