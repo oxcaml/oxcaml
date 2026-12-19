@@ -75,6 +75,8 @@ let rec force_slow t spins =
     then run t f delayed
     else force_slow t spins
 
+(* The first attempt is inlined in the caller, as in [Lean_ref]. A thunk that
+   has no value yet is forced out of line. *)
 let[@inline] force t =
   match Atomic.Loc.get [%atomic.loc t.state] with
   | Value value -> value

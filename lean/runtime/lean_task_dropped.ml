@@ -33,7 +33,7 @@ let rec drop cell =
   let old = Atomic.get dropped in
   if not (Atomic.compare_and_set dropped old (cell :: old)) then drop cell
 
-let[@inline] has_dropped () =
+let has_dropped () =
   match Atomic.get dropped with [] -> false | _ :: _ -> true
 
 let take_dropped () = List.rev (Atomic.exchange dropped [])
@@ -97,8 +97,9 @@ let collect_if_due () = Lean_collect.collect_if_due ~after:collected
 
 let collect_for_promises () =
   let wait = Atomic.get promise_wait in
-  if Atomic.get unresolved > 0
-     && Lean_collect.collect_after ~wait ~after:collected
+  if
+    Atomic.get unresolved > 0
+    && Lean_collect.collect_after ~wait ~after:collected
   then (
     ignore
       (Atomic.compare_and_set promise_wait wait (Lean_backoff.next_wait wait)

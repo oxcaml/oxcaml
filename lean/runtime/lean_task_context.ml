@@ -52,9 +52,9 @@ let key =
         held = 0
       })
 
-(* The result must not be kept across anything that may wait, since the task
-   may continue in another domain. *)
-let[@inline] get () = Domain.Safe.DLS.get key
+(* The result must not be kept across anything that may wait, since the task may
+   continue in another domain. *)
+let get () = Domain.Safe.DLS.get key
 
 let current () = Atomic.Loc.get [%atomic.loc (get ()).current]
 

@@ -27,11 +27,11 @@
 
 type value = Lean_share.t
 
-let[@inline] to_value (x : 'a) = Lean_value.unsafe_from_obj (Obj.repr x)
+let to_value (x : 'a) = Lean_value.unsafe_from_obj (Obj.repr x)
 
-let[@inline] of_value (x : Lean_value.t) : 'a = Obj.obj (Lean_value.to_obj x)
+let of_value (x : Lean_value.t) : 'a = Obj.obj (Lean_value.to_obj x)
 
-(* The interface gives the reasons why the mode crossing is sound. *)
+(* The reasons why the mode crossing is sound are in the interface. *)
 type fiber : value mod portable contended =
   { continuation : (unit, unit) Effect.Deep.continuation }
 [@@unsafe_allow_any_mode_crossing]
@@ -112,7 +112,7 @@ let priority_number = function
 let create state ~priority =
   { mark = Lean_mark.task; state; canceled = false; priority }
 
-let[@inline] finished cell =
+let finished cell =
   match Atomic.Loc.get [%atomic.loc cell.state] with
   | Done _ | Failed _ -> true
   | Pending _ -> false
@@ -135,11 +135,11 @@ let result cell =
 (* Jobs *)
 
 (* Applies [f], a Lean closure, to [x]. *)
-let[@inline] apply (f : value) (x : Lean_value.t) : Lean_value.t =
+let apply (f : value) (x : Lean_value.t) : Lean_value.t =
   (of_value (Lean_share.get f) : Lean_value.t -> Lean_value.t) x
 
 (* As [apply], for a closure that returns an [IO] action, which is then run. *)
-let[@inline] apply_io (f : value) (x : Lean_value.t) : Lean_value.t =
+let apply_io (f : value) (x : Lean_value.t) : Lean_value.t =
   (of_value (Lean_share.get f) : Lean_value.t -> unit -> Lean_value.t) x ()
 
 let ready = function
@@ -201,10 +201,7 @@ let rec unlink (source : cell) waiter =
   match Atomic.Loc.get [%atomic.loc source.state] with
   | Done _ | Failed _ -> ()
   | Pending { stage; dependents } as old ->
-    let other = function
-      | Wake w -> w != waiter
-      | Then _ | Forget _ -> true
-    in
+    let other = function Wake w -> w != waiter | Then _ | Forget _ -> true in
     if not (List.for_all other dependents)
     then
       if
@@ -227,8 +224,8 @@ let rec conclude (cell : cell) (final : state) =
   match Atomic.Loc.get [%atomic.loc cell.state] with
   | Done _ | Failed _ -> None
   | Pending { dependents; _ } as old ->
-    (* The tasks that depend on [cell] are cancelled with it before any of
-       them can be seen to be ready to run. *)
+    (* The tasks that depend on [cell] are cancelled with it before any of them
+       can be seen to be ready to run. *)
     if Atomic.Loc.get [%atomic.loc cell.canceled]
     then
       List.iter

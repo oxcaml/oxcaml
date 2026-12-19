@@ -37,12 +37,12 @@
     - [Lean_task_dropped]: finding the promises that the program has dropped;
     - [Lean_task_pool]: starting, running and finishing tasks.
 
-    This module contains the waits and Lean's operations on tasks and
-    promises. A domain that waits for a task ([Task.get]) runs the task if
-    nothing has started it, unless the task is synchronous or dedicated
-    ([may_run_here]). Otherwise, a waiting task that runs in a fiber is removed
-    from its worker ([Pool.suspend]). A task that runs on the stack of its
-    worker sleeps there instead ([sleeps]).
+    This module contains the waits and Lean's operations on tasks and promises.
+    A domain that waits for a task ([Task.get]) runs the task if nothing has
+    started it, unless the task is synchronous or dedicated ([may_run_here]).
+    Otherwise, a waiting task that runs in a fiber is removed from its worker
+    ([Pool.suspend]). A task that runs on the stack of its worker sleeps there
+    instead ([sleeps]).
 
     The type checker checks these modules for data races, with two exceptions.
     The first is where a mode crossing is justified in a comment
@@ -50,7 +50,6 @@
     The second is the Lean values that the tasks carry, which have type
     [Lean_share.t]. The reasons why those may be passed to another domain are
     given in [Lean_share]. *)
-
 
 open Lean_task_cell
 module Backoff = Lean_backoff
@@ -162,18 +161,16 @@ let rec worker_waits ~wait (finished : unit -> bool) =
     | None ->
       let wait =
         sleep_or_collect ~wait (fun () ->
-            finished ()
-            || Scheduler.needs_help (Pool.state ())
-            || drainable ())
+            finished () || Scheduler.needs_help (Pool.state ()) || drainable ())
       in
       Pool.worker_resumes ();
       worker_waits ~wait finished
 
 (** A worker spins inside a task that it cannot leave, until [ready ()]. A task
-    waits in this way for a reference or a thunk held by another task
-    ([pause]), as it cannot be notified when the other task releases it. In the
-    meantime the pool runs other tasks, possibly including the one that holds
-    it, as in [worker_waits]. *)
+    waits in this way for a reference or a thunk held by another task ([pause]),
+    as it cannot be notified when the other task releases it. In the meantime
+    the pool runs other tasks, possibly including the one that holds it, as in
+    [worker_waits]. *)
 let rec worker_spins ready =
   if not (ready ())
   then
@@ -194,9 +191,9 @@ let pause spins ~ready =
   then
     if Context.in_pool ()
     then
-      (* [ready] cannot be called from another domain, so the end of the
-         program waits for this task to continue, as it does in Lean, whose
-         workers also spin in this case. *)
+      (* [ready] cannot be called from another domain, so the end of the program
+         waits for this task to continue, as it does in Lean, whose workers also
+         spin in this case. *)
       asleep_until (fun () -> true) (fun () -> worker_spins ready)
     else Backoff.spin_until ready
 
@@ -211,9 +208,10 @@ let rec outside_waits ~wait finished =
   if not (finished ())
   then (
     let epoch = Atomic.get Pool.quiet_epoch in
-    if Scheduler.quiet (Pool.state ())
-       && (Atomic.get Pool.main_asleep || Domain.is_main_domain ())
-       && Dropped.collect_for_promises ()
+    if
+      Scheduler.quiet (Pool.state ())
+      && (Atomic.get Pool.main_asleep || Domain.is_main_domain ())
+      && Dropped.collect_for_promises ()
     then drain_if_free ();
     if not (finished ())
     then
@@ -298,8 +296,8 @@ let may_run_here (cell : cell) =
 let rec wait cell =
   match Atomic.Loc.get [%atomic.loc cell.state] with
   | Done _ | Failed _ -> ()
-  | Pending { stage = Waiting job; _ }
-    when Cell.ready job && may_run_here cell ->
+  | Pending { stage = Waiting job; _ } when Cell.ready job && may_run_here cell
+    ->
     Pool.run cell;
     wait cell
   | Pending { stage = Waiting _ | Running | Promised; _ } -> wait_for [cell]
@@ -324,7 +322,7 @@ let failed_here exn : cell =
 (** Runs [f ()] immediately in the calling domain and returns its task. As for a
     task of the pool, an exception is reported and kept for any caller that gets
     the value. *)
-let[@inline] run_now ~what ~priority (f : unit -> cell) : cell =
+let run_now ~what ~priority (f : unit -> cell) : cell =
   match f () with
   | cell -> cell
   | exception exn ->
@@ -354,8 +352,7 @@ let after (source : cell) job ~priority ~sync : cell =
   Pool.add_dependent source (Then cell);
   cell
 
-let[@inline] immediate source ~sync =
-  (sync || Pool.serial ()) && finished source
+let immediate source ~sync = (sync || Pool.serial ()) && finished source
 
 let map_job f source ~io ~priority ~sync =
   after source (Map { f = Lean_share.share f; source; io }) ~priority ~sync
@@ -366,8 +363,7 @@ let bind_job f source ~io ~priority ~sync =
 (** Applies [f] immediately, in the calling domain, to the value of [source],
     which has finished, and returns the resulting task. If [source] failed, its
     exception has already been reported. *)
-let[@inline] now_after ~what ~priority ~sync (source : 'a t) (f : 'a -> cell)
-    : cell =
+let now_after ~what ~priority ~sync (source : 'a t) (f : 'a -> cell) : cell =
   let priority = if sync then Synchronous else checked priority in
   match get source with
   | exception exn -> failed_here exn
@@ -385,7 +381,6 @@ let bind (source : 'a t) (f : 'a -> 'b t) ~priority ~sync : 'b t =
   then now_after ~what:"Task.bind" ~priority ~sync source f
   else bind_job (to_value f) source ~io:false ~priority ~sync
 
-(** Like [map], for functions that return [BaseIO] actions. *)
 let map_io (f : 'a -> unit -> 'b) (source : 'a t) ~priority ~sync : 'b t =
   if immediate source ~sync
   then
@@ -400,12 +395,9 @@ let bind_io (source : 'a t) (f : 'a -> unit -> 'b t) ~priority ~sync : 'b t =
         f value ())
   else bind_job (to_value f) source ~io:true ~priority ~sync
 
-(** Returns the value of the first of [tasks] that has finished, waiting for one
-    to finish if none has. *)
 let wait_any (tasks : 'a t list) : 'a =
   let first () = List.find_opt finished tasks in
-  if Option.is_none (first ()) && not (List.is_empty tasks)
-  then wait_for tasks;
+  if Option.is_none (first ()) && not (List.is_empty tasks) then wait_for tasks;
   match first () with
   | Some cell -> of_value (result cell)
   | None ->
@@ -414,17 +406,14 @@ let wait_any (tasks : 'a t list) : 'a =
 
 let cancel = Cell.cancel
 
-(** Whether the task being run has been cancelled. *)
 let check_canceled () =
   match Context.current () with
   | None -> false
   | Some cell ->
-    Atomic.Loc.get [%atomic.loc cell.canceled]
-    || (Pool.state ()).shutting_down
+    Atomic.Loc.get [%atomic.loc cell.canceled] || (Pool.state ()).shutting_down
 
-(** The [IO.TaskState] of the task: waiting, running or finished. No dropped
-    promise is resolved here, as Lean code may hold a lock of the runtime (see
-    [finalize]). *)
+(* No dropped promise is resolved here, as Lean code may hold a lock of the
+   runtime (see [finalize]). *)
 let state (cell : 'a t) =
   match Atomic.Loc.get [%atomic.loc cell.state] with
   | Pending { stage = Waiting _; _ } -> 0
@@ -527,9 +516,7 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
 let finalize () =
   let s = Pool.state () in
   let has_work =
-    s.workers > 0
-    || s.dedicated_running > 0
-    || s.queued > 0
+    s.workers > 0 || s.dedicated_running > 0 || s.queued > 0
     || (not (List.is_empty (Atomic.get sleepers)))
     || Atomic.get Dropped.unresolved > 0
   in

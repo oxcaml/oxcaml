@@ -25,7 +25,6 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-
 open Lean_task_cell
 module Backoff = Lean_backoff
 module Cell = Lean_task_cell
@@ -51,8 +50,7 @@ let adopt_minor_heap () =
   if words > params.minor_heap_size
   then Gc.set { params with minor_heap_size = words }
 
-let scheduler : item Scheduler.t Atomic.t =
-  Atomic.make (Scheduler.create ())
+let scheduler : item Scheduler.t Atomic.t = Atomic.make (Scheduler.create ())
 
 let state () = Atomic.get scheduler
 
@@ -88,15 +86,13 @@ let init () =
   Atomic.set fibers (size "fiber_stack_size" >= size "main_stack_size");
   Atomic.set started true
 
-let[@inline] serial () =
+let serial () =
   (not (Atomic.get started))
-  || Scheduler.max_workers = 0
-  || Scheduler.max_domains = 1
+  || Scheduler.max_workers = 0 || Scheduler.max_domains = 1
 
 let shut_down () = change Scheduler.shut_down
 
-let count_dedicated count =
-  change (fun s -> Scheduler.count_dedicated s count)
+let count_dedicated count = change (fun s -> Scheduler.count_dedicated s count)
 
 (* Fibers. The standard library does not state that the three functions below
    may be used from any domain. Each of them may, for the reason given with
@@ -104,15 +100,14 @@ let count_dedicated count =
 
 type _ Effect.t +=
   | Suspend : cell list -> unit Effect.t
-        (** Performed by a task to wait until one of the tasks has finished.
-        *)
+        (** Performed by a task to wait until one of the tasks has finished. *)
   | Yield : unit Effect.t
         (** Performed by a task that is waiting for another task to finish an
-            operation, and cannot be notified when it has. The other task may
-            be waiting for its turn in the pool. *)
+            operation, and cannot be notified when it has. The other task may be
+            waiting for its turn in the pool. *)
 
-(* [Effect.Deep.match_with] runs the function in a new fiber on the stack of
-   the calling domain, and touches no other state. *)
+(* [Effect.Deep.match_with] runs the function in a new fiber on the stack of the
+   calling domain, and touches no other state. *)
 let start_fiber :
     ((unit -> unit) -> unit -> (unit, unit) Effect.Deep.handler -> unit)
     @ portable =
@@ -222,8 +217,8 @@ let spawn_failed =
       if (not capacity) && not (Atomic.exchange reported true)
       then report "could not create a domain for tasks"
 
-(** When the pool last failed to create a domain, on the clock of
-    [Backoff.now]. *)
+(** When the pool last failed to create a domain, on the clock of [Backoff.now].
+*)
 let last_failed_spawn = Atomic.make 0
 
 (** Restores the limit on the number of workers, which a failure to create a
@@ -308,9 +303,7 @@ and spawn_worker () =
     to finish its task runs [cell] next. A dedicated task therefore never
     occupies a worker, unless there is no dedicated domain at all. *)
 and start_dedicated (cell : cell) =
-  let action =
-    update (fun s -> Scheduler.start_dedicated s (Start cell))
-  in
+  let action = update (fun s -> Scheduler.start_dedicated s (Start cell)) in
   match action with
   | Delay -> ()
   | Queue_in_pool -> enqueue (Start cell) ~first:false
@@ -368,8 +361,7 @@ and work ~wait =
     change Scheduler.worker_idle;
     settled ());
   let item =
-    update (fun s ->
-        Scheduler.take s ~resolving:(Atomic.get Dropped.resolving))
+    update (fun s -> Scheduler.take s ~resolving:(Atomic.get Dropped.resolving))
   in
   match item with
   | Some item ->
@@ -387,8 +379,7 @@ and work ~wait =
            wait. *)
         if
           (s.queued = 0
-          || Scheduler.at_capacity s
-               ~resolving:(Atomic.get Dropped.resolving))
+          || Scheduler.at_capacity s ~resolving:(Atomic.get Dropped.resolving))
           && Sleep.collections () = seen
           && not (Dropped.has_dropped ())
         then Sleep.wait Sleep.pool (if timed then wait else -1));
