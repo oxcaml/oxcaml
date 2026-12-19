@@ -2218,10 +2218,10 @@ END
   runs metamain.exe 0 'hello\n'
 }
 
-# [runtimeExports] in LcnfExport.lean lists exactly those functions of
-# [Lean_runtime] whose name is one under which a declaration of Lean's
-# libraries is exported ([@[export name]]). For these functions, the runtime
-# is called instead of the Lean declaration.
+# [runtimeExports] in LcnfExport/ExportModule.lean lists exactly those
+# functions of [Lean_runtime] whose name is one under which a declaration of
+# Lean's libraries is exported ([@[export name]]). For these functions, the
+# runtime is called instead of the Lean declaration.
 check_runtime_exports() {
   local root=$here/../../../..
   cat > Exportnames.lean <<'END'
@@ -2241,12 +2241,13 @@ END
     "$root/lean/runtime/lean_runtime.mli" | awk '{ print $2 }' \
     | sort -u > runtime.names || return 1
   comm -12 exported.names runtime.names > expected.names || return 1
-  sed -n '/^def runtimeExports/,/]$/p' "$root/lean/tools/LcnfExport.lean" \
+  sed -n '/^def runtimeExports/,/]$/p' \
+    "$root/lean/tools/LcnfExport/ExportModule.lean" \
     | grep -o '"lean_[a-z0-9_]*"' | tr -d '"' | sort > listed.names \
     || return 1
   if ! diff expected.names listed.names > runtime_exports.diff; then
-    echo "  $check: runtimeExports in LcnfExport.lean is not the set of" \
-      "exported names that Lean_runtime defines; see" \
+    echo "  $check: runtimeExports in LcnfExport/ExportModule.lean is not" \
+      "the set of exported names that Lean_runtime defines; see" \
       "$PWD/runtime_exports.diff"
     return 1
   fi

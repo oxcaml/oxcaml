@@ -1,0 +1,148 @@
+/-
+                                OxCaml
+                             Jane Street
+
+                          Apache License 2.0
+
+  Copyright (c) 2026 Jane Street Group LLC
+  opensource-contacts@janestreet.com
+
+  Parts of this file are derived from Lean 4, which is
+  Copyright (c) Microsoft Corporation, Lean FRO, LLC, Amazon.com, Inc. or its
+  affiliates, and other contributors, and is released under the Apache
+  License, Version 2.0. Those parts have been modified.
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may
+  not use this file except in compliance with the License. You may obtain a
+  copy of the License in the file LICENSE in this directory, or at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+  WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+  License for the specific language governing permissions and limitations
+  under the License.
+-/
+
+import Lean
+
+/-!
+The closed terms that Lean's `extractClosed` pass moved out of the
+declarations of a module when it compiled the module.
+-/
+
+open Lean Compiler LCNF
+
+namespace LcnfExport
+
+/-- The start of the last component of the name of a closed term that Lean's
+`extractClosed` pass creates. The number of the closed term follows it. -/
+def closedTermPrefix : String := "_closed_"
+
+/-- Whether a declaration is a closed term that Lean's `extractClosed` pass
+moved out of a declaration, when the module was compiled, into a constant
+computed on first use. Lean stores these with the code of the mono phase.
+However, the code stored for the declaration from which they were extracted
+predates that pass, so `lower` moves the same computations out of that code
+again (see `useClosedTerms`). A declaration of the program with such a name
+is not a closed term. The declarations that the compiler derives from a
+declaration, such as its closed terms, have code but are not constants of the
+environment.
+
+When the compiler derives a declaration from a hygienic one, such as the
+action of an `initialize`, it adds the suffix before the macro scopes of the
+name. -/
+def isClosedTerm (env : Environment) (n : Name) : Bool :=
+  !env.contains n
+    && match n.eraseMacroScopes with
+      | .str _ s =>
+        s.startsWith closedTermPrefix
+          && (s.drop closedTermPrefix.length).all Char.isDigit
+          && s.length > closedTermPrefix.length
+      | _ => false
+
+/-- The closed terms to which code of the mono phase refers. -/
+partial def closedTerms (env : Environment) (c : Code .pure)
+    (acc : Array Name := #[]) : Array Name :=
+  match c with
+  | .let d k =>
+    let acc :=
+      match d.value with
+      | .const f _ #[] => if isClosedTerm env f then acc.push f else acc
+      | _ => acc
+    closedTerms env k acc
+  | .fun d k _ | .jp d k => closedTerms env k (closedTerms env d.value acc)
+  | .cases cs =>
+    cs.alts.foldl (init := acc) fun acc a => closedTerms env a.getCode acc
+  | _ => acc
+
+/-- The closed term that Lean stored for the computation of a binding, if
+its `extractClosed` pass moved that computation out of a declaration when the
+module was compiled. The computation consists of the binding and of those on
+which it depends, as in `ExtractClosed.visitCode.performExtraction`. It is
+looked up in Lean's cache of closed terms, which `exportModule` fills with
+the closed terms stored for the module. -/
+def closedTermOf? (decl : LetDecl .pure) : CompilerM (Option Name) := do
+  let ((), decls) ← (ExtractClosed.extractLetValue decl.value).run #[]
+  let decls := decls.reverse.push (.let decl)
+  let decls ← decls.mapM Internalize.internalizeCodeDecl |>.run' {}
+  let closed := attachCodeDecls decls (.return decls.back!.fvarId)
+  let name? := getClosedTermName? (← getEnv) closed.toExpr
+  eraseCode closed
+  return name?
+
+/-- Replaces each computation that Lean's `extractClosed` pass moved out of
+the code, when the module was compiled, by a reference to the closed term
+that Lean stored for it. The traversal is that of `ExtractClosed.visitCode`.
+Where that function would move a computation out, the computation is moved
+out only if Lean stored a closed term for it (see `closedTermOf?`).
+Otherwise Lean left it in place, and it is computed at each use. This is the
+case throughout a declaration compiled under
+`set_option compiler.extract_closed false`, and for a call of a function
+that Lean compiled together with the declaration.
+
+The state contains the bindings that the function would move out, but for
+which no closed term is stored. Lean left in place every computation that
+uses one that it left in place, so such a computation is not looked up. -/
+partial def useClosedTerms (code : Code .pure) :
+    StateRefT FVarIdSet ExtractClosed.M (Code .pure) := do
+  match code with
+  | .let decl k =>
+    let replace (decl : LetDecl .pure) (k : Code .pure) (name : Name) := do
+      let decl ← decl.updateValue (.const name [] #[])
+      return code.updateLet! decl (← useClosedTerms k)
+    -- An empty array is moved out. An array with a capacity is not, unless
+    -- it is the start of an array literal.
+    let empty? ←
+      match decl.value with
+      | .const ``Array.mkEmpty _ #[_, .fvar size]
+      | .const ``Array.emptyWithCapacity _ #[_, .fvar size] =>
+        match ← findLetValue? (pu := .pure) size with
+        | some (.lit (.nat n)) => pure (some (n == 0))
+        | _ => pure none
+      | _ => pure none
+    if empty?.isNone then
+      if let some (last, rest) ← ExtractClosed.searchArrayLiteral decl k then
+        if let some name ← closedTermOf? last then
+          return ← replace last rest name
+    let wanted ←
+      match empty? with
+      | some empty => pure empty
+      | none => ExtractClosed.shouldExtractLetValue true decl.value
+    if wanted then
+      if !decl.value.dependsOn (← get) then
+        if let some name ← closedTermOf? decl then
+          return ← replace decl k name
+      modify (·.insert decl.fvarId)
+    return code.updateLet! decl (← useClosedTerms k)
+  | .fun decl k _ | .jp decl k =>
+    let decl ← decl.updateValue (← useClosedTerms decl.value)
+    return code.updateFun! decl (← useClosedTerms k)
+  | .cases cases =>
+    let alts ← cases.alts.mapMonoM fun alt =>
+      return alt.updateCode (← useClosedTerms alt.getCode)
+    return code.updateAlts! alts
+  | .jmp .. | .return _ | .unreach .. => return code
+
+end LcnfExport

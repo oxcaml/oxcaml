@@ -1,0 +1,354 @@
+/-
+                                OxCaml
+                             Jane Street
+
+                          Apache License 2.0
+
+  Copyright (c) 2026 Jane Street Group LLC
+  opensource-contacts@janestreet.com
+
+  Parts of this file are derived from Lean 4, which is
+  Copyright (c) Microsoft Corporation, Lean FRO, LLC, Amazon.com, Inc. or its
+  affiliates, and other contributors, and is released under the Apache
+  License, Version 2.0. Those parts have been modified.
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may
+  not use this file except in compliance with the License. You may obtain a
+  copy of the License in the file LICENSE in this directory, or at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+  WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+  License for the specific language governing permissions and limitations
+  under the License.
+-/
+
+import LcnfInterface
+import LcnfExport.InitOrder
+import LcnfExport.Lower
+import LcnfExport.ToSexp
+import Lean
+
+/-!
+The export of one module: its code, its interface and the description of
+its `main`.
+-/
+
+open Lean Compiler LCNF
+open LcnfInterface
+
+namespace LcnfExport
+
+/-- The functions that the OxCaml runtime (`Lean_runtime`) defines under a
+name under which a declaration of Lean's libraries is exported
+(`@[export name]`). For these names, the runtime's function is used instead
+of the Lean declaration. If a name is missing here, the only consequence is
+that the Lean declaration is used. `check_runtime_exports` in
+tests/lcnf/run_driver_checks.sh checks that the list contains exactly these
+names. -/
+def runtimeExports : List String :=
+  ["lean_decode_decimal_lit", "lean_int_trailing_zeros",
+   "lean_nat_big_to_decimal",
+   "lean_nat_gcd", "lean_nat_log2", "lean_nat_pow", "lean_nat_powmod",
+   "lean_nat_trailing_zeros", "lean_string_any", "lean_string_capitalize",
+   "lean_string_contains", "lean_string_drop", "lean_string_dropright",
+   "lean_string_foldl",
+   "lean_string_front", "lean_string_intercalate", "lean_string_isempty",
+   "lean_string_isprefixof", "lean_string_nextwhile", "lean_string_offsetofpos",
+   "lean_string_pos_min", "lean_string_pos_sub", "lean_string_posof",
+   "lean_string_pushn",
+   "lean_string_slice_to_nat", "lean_string_trim", "lean_substring_all",
+   "lean_substring_beq", "lean_substring_drop", "lean_substring_extract",
+   "lean_substring_front", "lean_substring_get", "lean_substring_isempty",
+   "lean_substring_prev", "lean_substring_takewhile", "lean_substring_tostring"]
+
+/-- The Lean declaration exported under a name with `@[export name]`, if
+there is exactly one such declaration in the loaded modules. -/
+def exportedAs? (name : String) : ExportM (Option Name) := do
+  let table ← match (← get).exported with
+    | some table => pure table
+    | none =>
+      let env ← getEnv
+      let mut table : Std.HashMap String (Option Name) := {}
+      for idx in [0:env.header.moduleNames.size] do
+        for (n, exportName) in exportAttr.ext.getModuleEntries env idx do
+          let key := exportName.toString (escape := false)
+          table :=
+            table.insert key (if table.contains key then none else some n)
+      modify fun s => { s with exported := some table }
+      pure table
+  return table[name]?.join
+
+/-- The Lean declaration to call in place of a declaration marked
+`@[extern "name"]`, when `name` is not a function of the runtime but the name
+under which a Lean declaration is exported with `@[export name]`. This is
+Lean's way of declaring a function before the module that defines it.
+
+The replacement is only made when the two declarations have parameters and
+results of the same types, and when the Lean declaration belongs either to
+the module being exported or to one of `imported` (the modules that it
+imports, directly or indirectly). Units cannot depend on each other
+cyclically, so a unit cannot call a declaration of a module that comes after
+it. In the other cases the declaration remains an external function. -/
+def exportTarget? (modIdx : ModuleIdx) (imported : Std.HashSet Nat)
+    (d : Decl .impure) : ExportM (Option Name) := do
+  let .extern data := d.value | return none
+  let some (.standard _ fn) := getExternEntryFor data `c | return none
+  if runtimeExports.contains fn then return none
+  let some target ← exportedAs? fn | return none
+  if target == d.name then return none
+  let some idx := (← getEnv).getModuleIdxFor? target | return none
+  if idx != modIdx && !imported.contains idx.toNat then return none
+  let some sig ← getImpureSignature? target | return none
+  let sameTypes := sig.params.size == d.params.size && sig.type == d.type
+    && (sig.params.zip d.params).all fun (p, q) => p.type == q.type
+  return if sameTypes then some target else none
+
+/-- The first of `n.stem`, `n.stem_1`, `n.stem_2`, ... that is not `taken`.
+This gives a name, used by nothing else, for a declaration that the exporter
+creates for the declaration `n`. As with the names that the compiler derives,
+the new component comes before the macro scopes of a hygienic name. -/
+def freshUnder (taken : Name → Bool) (n : Name) (stem : String) : Name :=
+  Id.run do
+    let mut name := n ++ Name.mkSimple stem
+    let mut i := 0
+    while taken name do
+      i := i + 1
+      name := n ++ Name.mkSimple s!"{stem}_{i}"
+    return name
+
+/-- The name of the constant that represents the result of an `initialize`
+action. The name is derived from that of the action, and differs from the
+name of every declaration. -/
+def runName (env : Environment) (action : Name) : Name :=
+  freshUnder env.contains action "_run"
+
+/-- The declaration of which `n` is the `_boxed` version, or `n` itself if it
+is not a boxed version. A declaration that the program itself names
+`f._boxed` is not a boxed version. -/
+def baseName (env : Environment) (n : Name) : Name :=
+  match n with
+  | .str p "_boxed" => if env.contains n then n else p
+  | _ => n
+
+/-- The unit that provides a declaration, if the declaration is not compiled
+with the current module. -/
+def importedFrom? (current : ModuleIdx) (n : Name) : CoreM (Option String) := do
+  let env ← getEnv
+  let some idx := env.getModuleIdxFor? n | return none
+  if idx == current then return none
+  let some modName := env.header.moduleNames[idx]? | return none
+  -- A function of the runtime is called directly from every unit. A constant
+  -- that an `initialize` action computes also has no code, but belongs to its
+  -- module.
+  let base := baseName env n
+  if let some d ← getMonoDecl? base then
+    if d.value matches .extern .. && (← initFn? base).isNone then return none
+  return some (unitName modName)
+
+/-- A reference to a declaration compiled in another unit. -/
+def importDecl (n : Name) (unit : String) : M (Option Sexp) := do
+  let base := baseName (← getEnv) n
+  let boxed := base != n
+  let some sig ← getImpureSignature? base | return none
+  -- As Lean does for boxed versions: scalars become objects.
+  let boxedType (type : Expr) :=
+    match boxed, type with
+    | false, _ => type
+    | true, .const n _ =>
+      if [`obj, `tobj, `tagged, `lcErased].contains n then type
+      else if n == `lcVoid then .const `tagged []
+      else .const `tobj []
+    | true, _ => type
+  let ps ← params sig.params boxedType
+  return some <| .block #[.atom "decl", .name n, .atom "dep", ps,
+      .type (boxedType sig.type), .form "noloc", .atom "default"]
+    #[.form "import" #[.str unit]]
+
+/-- Closed terms that have been lowered and are not yet printed. Each has
+its text and the declarations to which it refers. -/
+abbrev PendingClosedTerms := NameMap (String × Array Name)
+
+/-- Prints those of the declarations `names` that are pending closed terms,
+each after the pending closed terms to which it refers. Returns the closed
+terms that are still pending, and the declarations to which the printed ones
+refer. -/
+def printClosedTerms (h : IO.FS.Handle) (names : Array Name)
+    (pending : PendingClosedTerms) :
+    IO (PendingClosedTerms × Array Name) := do
+  let mut pending := pending
+  let mut stack := names
+  let mut deps := #[]
+  while !stack.isEmpty do
+    let n := stack.back!
+    match pending.find? n with
+    | none => stack := stack.pop
+    | some (text, refs) =>
+      let earlier := refs.filter pending.contains
+      if earlier.isEmpty then
+        h.putStr text
+        pending := pending.erase n
+        deps := deps ++ refs
+        stack := stack.pop
+      else stack := stack ++ earlier
+  return (pending, deps)
+
+/-- Exports one module. Returns the modules on which its unit depends: first
+those to be initialised before it (see `initImports`), in that order, then the
+others to which it refers. -/
+def exportModule (modName : Name) (out : System.FilePath) :
+    ExportM (Array Name) := do
+  -- Auxiliary declarations created during lowering are shared by content,
+  -- but those created for another module are not available to this one.
+  modifyEnv fun env => auxDeclCacheExt.toEnvExtension.setState env ([], {})
+  let env ← getEnv
+  let some modIdx := env.getModuleIdx? modName
+    | throwError "module {modName} is not loaded; check that {modName}.olean \
+      is in LEAN_PATH"
+  let (roots, mliState) ← selectRoots modIdx
+  let types : NameMap Root :=
+    roots.foldl (fun m root => m.insert root.decl root) {}
+  let h ← IO.FS.Handle.mk out .write
+  h.putStr (Sexp.form "lcnf" #[.num formatVersion, .hint modName]).render
+  let initialisers ← initialisers modIdx
+  let actions := initialisers.filterMap fun (n, isAction) =>
+    if isAction then some n else none
+  -- Every declaration of the module is compiled, since other modules may
+  -- refer to any of them.
+  let all := (monoExt.getModuleIREntries env modIdx
+      ++ monoExt.getModuleEntries env modIdx).map (·.name)
+  let own := all.filter (!isClosedTerm env ·)
+  -- The closed terms that Lean moved out of the declarations of the module
+  -- when it compiled them. Lean's cache of closed terms, which is indexed by
+  -- their code, is made to contain exactly these (see `closedTermOf?`).
+  -- They are lowered first, each after those to which it refers, since the
+  -- values of the known ones are used in the code that refers to them (see
+  -- `knownValue`). A closed term is printed before the first declaration
+  -- that refers to it, and after the closed terms to which it refers, from
+  -- which the translator classifies it. The declarations to which it refers
+  -- are visited at that point. The other declarations are then in the same
+  -- order as if their closed terms were part of them. The translator
+  -- computes the constants of the unit in an order that depends on the
+  -- order of the declarations.
+  --
+  -- The closed terms that Lean moved out of `main` stay in `main` (see
+  -- `lower`). They are in the cache, since Lean makes a later declaration
+  -- that contains the same computation refer to the closed term of `main`.
+  -- Such a closed term is lowered when a declaration that refers to it has
+  -- been visited. The other closed terms of `main` are not exported.
+  modifyEnv fun env => closedTermCacheExt.setState env {}
+  let mut closed := #[]
+  for n in all do
+    if isClosedTerm env n then
+      if let some { value := .code c, .. } ← getMonoDecl? n then
+        modifyEnv (cacheClosedTermName · c.toExpr n)
+        if n.getPrefix != `main then closed := closed.push n
+  let mut pending : PendingClosedTerms := {}
+  let mut vals := #[]
+  let mut entry : Option String := none
+  let mut todo := own.reverse ++ actions.reverse ++ roots.reverse.map (·.decl)
+  let mut done : NameSet := {}
+  let mut used : NameSet := {}
+  let mut inductives : NameSet := {}
+  let mut knownConsts : NameMap Known := {}
+  let mut imported : Option (Std.HashSet Nat) := none
+  while !closed.isEmpty || !todo.isEmpty || !pending.isEmpty do
+    if closed.isEmpty && todo.isEmpty then
+      -- Closed terms to which no declaration printed after them refers.
+      let names := pending.toArray.map (·.1)
+      (pending, todo) ← printClosedTerms h names pending
+      continue
+    let n := if closed.isEmpty then todo.back! else closed.back!
+    if closed.isEmpty then todo := todo.pop else closed := closed.pop
+    if done.contains n then continue
+    if let some unit ← importedFrom? modIdx n then
+      if let some idx := env.getModuleIdxFor? n then
+        used := used.insert env.header.moduleNames[idx]!
+      done := done.insert n
+      match ← (importDecl n unit).run' {} with
+      | some s => h.putStr s.render
+      | none => h.putStr (Sexp.form "missing" #[.name n]).render
+      continue
+    let n := baseName env n
+    if done.contains n then continue
+    let d? ← getMonoDecl? n
+    if let some { value := .code c, .. } := d? then
+      let earlier := (closedTerms env c).filter (!done.contains ·)
+      if isClosedTerm env n && !earlier.isEmpty then
+        closed := closed.push n ++ earlier
+        continue
+    done := done.insert n
+    match d? with
+    | some d =>
+      let ((ds, once), state) ← inDecl modName d.name <|
+        (lower d).run { inductives, knownConsts }
+      let mut state := state
+      let mut text := ""
+      let mut refs := #[]
+      for d' in ds do
+        let mut target := none
+        if d'.value matches .extern .. then
+          let closure :=
+            imported.getD (addImports env (withMeta := true) modIdx {})
+          imported := some closure
+          target ← exportTarget? modIdx closure d'
+        let root := types.get? d'.name
+        let (s, state') ← inDecl modName d'.name <|
+          (decl root.isSome d' target (once.contains d'.name)).run state
+        state := state'
+        done := done.insert d'.name
+        text := (s.renderTo text).push '\n'
+        if let some root := root then
+          let ty := valTy root.ty d'
+          vals := vals.push (root.name, ty)
+          if root.name == `main then entry := some (entryPoint ty)
+        match ← if d'.params.isEmpty then initFn? d'.name else pure none with
+        | some f => refs := refs.push f
+        | none =>
+          match d'.value, target with
+          | .code c, _ => refs := deps c refs
+          | .extern .., some f => refs := refs.push f
+          | .extern .., none => pure ()
+      if isClosedTerm env n then
+        pending := pending.insert n (text, refs)
+      else
+        let (rest, earlier) ← printClosedTerms h refs pending
+        pending := rest
+        h.putStr text
+        todo := todo ++ earlier ++ refs
+      inductives := state.inductives
+      knownConsts := state.knownConsts
+    | none => h.putStr (Sexp.form "missing" #[.name n]).render
+  -- An action is presented as a constant holding its (unit) result.
+  for n in actions do
+    let loc ← declLoc n
+    h.putStr (Sexp.block #[.atom "decl", .name (runName env n), .atom "dep",
+        .packed #[], .str "tobj", loc, .atom "default"]
+      #[.form "init" #[.name n]]).render
+  let order := initialisers.map fun (n, isAction) =>
+    Sexp.name (if isAction then runName env n else n)
+  for typeName in inductives.toArray.qsort Name.lt do
+    let decl? ← try inductiveDecl typeName catch e =>
+      throwError "module {modName}: {e.toMessageData}"
+    if let some decl := decl? then h.putStr decl.render
+  -- An empty order is written `(init-order )`, with a space.
+  let order := if order.isEmpty then #[.atom ""] else order
+  h.putStr (Sexp.form "init-order" order).render
+  h.flush
+  writeMli modName (out.withExtension "mli") mliState vals
+  -- The driver relies on this file alone to decide how to run `main`. The
+  -- file contains `none` for a module that does not declare `main`.
+  IO.FS.writeFile (out.withExtension "main") (entry.getD "none" ++ "\n")
+  for idx in mliState.foreignModules do
+    used := used.insert env.header.moduleNames[idx]!
+  let first := (← initImports modIdx).map fun idx =>
+    env.header.moduleNames[idx]!
+  return first ++ used.toArray.filter (!first.contains ·)
+
+/-- Writes the modules returned by `exportModule`, one to a line. -/
+def writeDeps (file : System.FilePath) (used : Array Name) : IO Unit :=
+  IO.FS.writeFile file ("\n".intercalate (used.map toString).toList ++ "\n")
+
+end LcnfExport

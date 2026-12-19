@@ -118,11 +118,11 @@ val unit_of_module : string -> string
 val check_module_name : file:string -> unit:string -> string list -> unit
 (** [check_module_name ~file ~unit components] fails unless [components], the
     name of the module of [file], is a name that the exporter can be given and
-    that maps to an OxCaml unit (see [checkUnitName] in LcnfExport.lean). Lean
-    would otherwise elaborate the file before the exporter failed, without
-    naming the component at fault. The unit joins the components, so only the
-    first component must start with a letter: the module [Year.2022] has the
-    unit [Year__2022]. *)
+    that maps to an OxCaml unit (see [checkUnitName] in
+    LcnfExport/ImportClosure.lean). Lean would otherwise elaborate the file
+    before the exporter failed, without naming the component at fault. The unit
+    joins the components, so only the first component must start with a letter:
+    the module [Year.2022] has the unit [Year__2022]. *)
 
 (** {2 Search paths} *)
 

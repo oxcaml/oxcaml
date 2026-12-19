@@ -1,0 +1,205 @@
+/-
+                                OxCaml
+                             Jane Street
+
+                          Apache License 2.0
+
+  Copyright (c) 2026 Jane Street Group LLC
+  opensource-contacts@janestreet.com
+
+  Parts of this file are derived from Lean 4, which is
+  Copyright (c) Microsoft Corporation, Lean FRO, LLC, Amazon.com, Inc. or its
+  affiliates, and other contributors, and is released under the Apache
+  License, Version 2.0. Those parts have been modified.
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may
+  not use this file except in compliance with the License. You may obtain a
+  copy of the License in the file LICENSE in this directory, or at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+  WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+  License for the specific language governing permissions and limitations
+  under the License.
+-/
+
+import LcnfExport.ExportModule
+import Lean
+
+/-!
+The export of the modules that a set of modules needs, and the checks of the
+names of their units.
+-/
+
+open Lean Compiler LCNF
+open LcnfInterface
+
+namespace LcnfExport
+
+/-- Units that the unit of a Lean module must not replace, other than those
+of the Lean runtime. These are the units of OxCaml's libraries that every
+program contains or that the runtime uses, and `Obj`, which OxCaml code names
+without the prefix `Stdlib`. The generated interfaces name units of the
+runtime (`Lean_types` and `Lean_value`), which `checkUnitName` recognises by
+their prefix. -/
+def reservedUnits : List String :=
+  ["Obj", "Stdlib", "Std_exit", "Unix", "UnixLabels"]
+
+/-- Fails if the unit of a module cannot be compiled or linked. This is the
+case if its name is not a valid OxCaml module name, or if it is the name of a
+unit of OxCaml's libraries or of the Lean runtime (`Lean_types`,
+`Lean_runtime`, ...). It is also the case if the unit could be that of
+another module. The name of a unit joins the components of the name of its
+module with two underscores (see `unitName`). Two modules therefore have
+different units, up to the case of letters, provided that no component
+starts or ends with an underscore or contains two consecutive ones. -/
+def checkUnitName (modName : Name) : CoreM Unit := do
+  let unit := unitName modName
+  let isIdent := unit.front.isUpper && unit.front.toNat < 128
+    && unit.all fun c =>
+      (c.isAlphanum && c.toNat < 128) || c == '_' || c == '\''
+  if !isIdent then
+    throwError "module {modName} maps to the OxCaml unit {unit}; expected \
+      an ASCII letter, then letters, digits, underscores or apostrophes: \
+      rename the module"
+  let isAmbiguous := modName.components.any fun component =>
+    let s := component.toString (escape := false)
+    s.startsWith "_" || s.endsWith "_" || (s.splitOn "__").length > 1
+  if isAmbiguous then
+    throwError "module {modName} maps to the OxCaml unit {unit}, which could \
+      also be the unit of another module; expected no component that starts \
+      or ends with an underscore or contains two consecutive underscores: \
+      rename the module"
+  let isRuntime := unit.startsWith "Lean_" && !unit.startsWith "Lean__"
+  if reservedUnits.contains unit || unit.startsWith "Stdlib__" || isRuntime
+      || unit.startsWith "Camlinternal" then
+    throwError "module {modName} maps to the OxCaml unit {unit}, a name \
+      reserved for OxCaml's libraries and the Lean runtime (Stdlib, Unix, \
+      Lean_..., ...): rename the module"
+
+/-- Fails because the modules `m'` and `m`, whose units have the same name up
+to the case of letters, cannot both be compiled. -/
+def sameUnitError (m' m : Name) : CoreM α :=
+  if unitName m' == unitName m then
+    throwError "modules {m'} and {m} both map to the OxCaml unit \
+      {unitName m}: rename one of them"
+  else
+    throwError "modules {m'} (unit {unitName m'}) and {m} (unit {unitName m}) \
+      would have files of the same name on a case-insensitive file system: \
+      rename one of them"
+
+structure ClosureState where
+  /-- The modules visited, indexed by the names of their units in lower case,
+  since files whose names differ only in case can be the same file. -/
+  units : Std.HashMap String Name := {}
+  /-- The units all of whose dependencies have been visited, in the order in
+  which this happened. -/
+  order : Array String := #[]
+
+/-- Exports the given modules, and every module on which their units depend
+transitively, into a directory as `UNIT.lcnf` and `UNIT.mli`. `UNIT.deps`
+lists the modules on which a unit depends, as returned by `exportModule`, and
+a module is skipped if this file already exists. Returns the units needed, in
+an order in which they can be compiled and linked. In this order, the modules
+that have initialisers are in the order in which Lean initialises them. -/
+partial def exportClosure (dir : System.FilePath) (roots : List Name) :
+    ExportM (Array String) := do
+  let rec visit (m : Name) : StateT ClosureState ExportM Unit := do
+    let unit := unitName m
+    match (← get).units[unit.toLower]? with
+    | some m' => if m' == m then return else sameUnitError m' m
+    | none => pure ()
+    checkUnitName m
+    modify fun s => { s with units := s.units.insert unit.toLower m }
+    let deps := dir / s!"{unit}.deps"
+    let used ←
+      if ← deps.pathExists then
+        pure ((← IO.FS.lines deps).map String.toName)
+      else
+        let used ← exportModule m (dir / s!"{unit}.lcnf")
+        writeDeps deps used
+        pure used
+    for d in used do
+      if !d.isAnonymous then visit d
+    modify fun s => { s with order := s.order.push unit }
+  let ((), state) ← (roots.forM visit).run {}
+  return state.order
+
+/-- The given modules and all those that they import at run time, directly
+or indirectly, sorted by name. Modules imported with `meta import` are
+excluded, since Lean only needs them to compile the modules that import them
+(see `initImports`). -/
+def withImports (modNames : List Name) : CoreM (List Name) := do
+  let env ← getEnv
+  let mut indices : Std.HashSet Nat := {}
+  for m in modNames do
+    match env.getModuleIdx? m with
+    | some idx => indices := addImports env (withMeta := false) idx indices
+    | none => throwError "module {m} is not loaded"
+  let names := indices.toList.filterMap fun i => env.header.moduleNames[i]?
+  return (names.toArray.qsort Name.lt).toList
+
+/-- Exports one module into `out`, with `UNIT.deps` beside it, regardless of
+what is already on disk. Every other module that it imports at run time or
+needs must already have been exported, as shown by its `UNIT.deps` in
+`library` or in one of `known`. That file must be in only one of these
+directories, otherwise Lean and OxCaml could each use a different copy. The
+imports are checked as named in the header, since a use that is optimised
+away leaves no trace in the set of modules that the module needs. -/
+def exportOnly (out library : System.FilePath) (known : List System.FilePath)
+    (m : Name) : ExportM Unit := do
+  checkUnitName m
+  let used ← exportModule m out
+  let env ← getEnv
+  let imports :=
+    match env.getModuleIdx? m with
+    | some idx =>
+      (moduleImports env idx).filterMap fun i =>
+        if i.isMeta then none else some i.module
+    | none => #[]
+  -- A directory named twice, or by two different paths, is counted once.
+  let mut dirs : Array System.FilePath := #[]
+  let mut seen : Std.HashSet String := {}
+  for dir in library :: known do
+    let real ← try (·.toString) <$> IO.FS.realPath dir
+      catch _ => pure dir.toString
+    unless seen.contains real do
+      seen := seen.insert real
+      dirs := dirs.push dir
+  let mut checked : Std.HashSet Name := {}
+  let mut units : Std.HashMap String Name := { (unitName m |>.toLower, m) }
+  for d in imports ++ used do
+    if d.isAnonymous || checked.contains d then continue
+    checked := checked.insert d
+    let unit := unitName d
+    if let some d' := units[unit.toLower]? then
+      if d' != d then sameUnitError d' d
+    units := units.insert unit.toLower d
+    let found ← dirs.toList.filterM fun dir =>
+      (dir / s!"{unit}.deps").pathExists
+    match found with
+    | [_] => continue
+    | first :: second :: _ =>
+      throwError "module {m} imports or needs the module {d}, which is \
+        compiled in both {first} and {second} ({unit}.deps is in both): Lean \
+        and OxCaml could each use a different one. Keep only one."
+    | [] =>
+    let olean ← try some <$> findOLean d catch _ => pure none
+    let isUsers := olean.any fun olean =>
+      known.any fun dir => olean.toString.startsWith s!"{dir}/"
+    if isUsers then
+      throwError "module {m} needs the module {d}, which was compiled by \
+        Lean ({olean.getD ""}) but not by ocamlopt -c: compile it with \
+        ocamlopt -c -lean-library {library} first."
+    else
+      throwError "module {m} needs the module {d}, which is not in the Lean \
+        library {library} ({unit}.deps is not there) nor compiled by \
+        ocamlopt in a directory given with -I. If it is a module of Lean's \
+        libraries, make a library that has it, with -lean-make-library and \
+        -lean-modules naming it or a module that imports it; if it is a \
+        module of yours, compile it first and name its directory with -I."
+  writeDeps (out.withExtension "deps") used
+
+end LcnfExport

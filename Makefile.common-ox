@@ -204,7 +204,9 @@ lean_tests_without_O3 = Arrays Bignats Closures Ctorindices Data Fixedwidth \
 # is written to a temporary file private to this run.
 lean_tests_key = $(shell input=$$(mktemp) && \
   { { cat _install/bin/ocamlopt.opt _install/lib/ocaml/lean_runtime/* \
-        _install/lib/ocaml/lean_export/* && '$(LEAN)' --version; } \
+        _install/lib/ocaml/lean_export/*.lean \
+        _install/lib/ocaml/lean_export/LcnfExport/*.lean \
+        && '$(LEAN)' --version; } \
       > "$$input" && cksum < "$$input" | cut -d ' ' -f 1; \
     rm -f "$$input"; })
 runtest-lean: _install

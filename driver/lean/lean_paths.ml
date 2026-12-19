@@ -164,7 +164,7 @@ let unit_of_components components =
    that contains a file or a directory named after the root. The files of a
    user's module with one of these roots would therefore hide Lean's own
    modules from the exporter, in this compilation and in every later one. *)
-let reserved_roots = [ "Init"; "Std"; "Lean"; "LcnfInterface" ]
+let reserved_roots = [ "Init"; "Std"; "Lean"; "LcnfInterface"; "LcnfExport" ]
 
 let check_module_name ~file ~unit components =
   let is_letter = function 'a' .. 'z' | 'A' .. 'Z' -> true | _ -> false in

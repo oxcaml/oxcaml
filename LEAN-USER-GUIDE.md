@@ -366,8 +366,8 @@ directory must either not exist or be empty. The command writes into it:
   (not with `meta import`), directly or indirectly: `U.lcnf`, `U.mli`,
   `U.main`, `U.deps`, `U.cmi`, `U.cmx` and `U.o`;
 - the archive `lean_lib.cmxa` and `lean_lib.a`;
-- `LcnfInterface.olean`, `VERSION`, `ORDER`, `LIBRARY` and
-  `MADE-BY-OCAMLOPT`;
+- `LcnfInterface.olean`, `LcnfExport/*.olean`, `VERSION`, `ORDER`,
+  `LIBRARY` and `MADE-BY-OCAMLOPT`;
 - last, `COMPLETE`.
 
 The units are compiled with the options given (`-O3`, `-g`, ...), except
@@ -731,8 +731,8 @@ annotation.
     that does not distinguish case;
   - a module whose unit has the name of a unit of OxCaml's libraries or of
     the Lean runtime (`Stdlib`, `Unix`, `Obj`, `Lean_...`);
-  - a module whose first component is `Init`, `Std`, `Lean` or
-    `LcnfInterface`, whatever the case of its first letter. Lean's own
+  - a module whose first component is `Init`, `Std`, `Lean`,
+    `LcnfInterface` or `LcnfExport`, whatever the case of its first letter. Lean's own
     libraries and the exporter have modules with these names, and Lean
     would look for them where the files of the user's module are written.
 

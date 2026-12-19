@@ -77,7 +77,20 @@ let run_lean ~what ~path ?stdout arguments =
 
 (* The modules that the exporter imports, each after the modules that it
    imports. *)
-let exporter_modules = [ "LcnfInterface" ]
+let exporter_modules =
+  [
+    "LcnfInterface";
+    "LcnfExport.Sexp";
+    "LcnfExport.KnownValues";
+    "LcnfExport.Basic";
+    "LcnfExport.TypeRecovery";
+    "LcnfExport.ClosedTerms";
+    "LcnfExport.Lower";
+    "LcnfExport.ToSexp";
+    "LcnfExport.InitOrder";
+    "LcnfExport.ExportModule";
+    "LcnfExport.ImportClosure";
+  ]
 
 let module_file name =
   List.fold_left ( / ) "" (String.split_on_char '.' name) ^ ".lean"

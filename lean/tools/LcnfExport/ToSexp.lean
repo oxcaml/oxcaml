@@ -1,0 +1,329 @@
+/-
+                                OxCaml
+                             Jane Street
+
+                          Apache License 2.0
+
+  Copyright (c) 2026 Jane Street Group LLC
+  opensource-contacts@janestreet.com
+
+  Parts of this file are derived from Lean 4, which is
+  Copyright (c) Microsoft Corporation, Lean FRO, LLC, Amazon.com, Inc. or its
+  affiliates, and other contributors, and is released under the Apache
+  License, Version 2.0. Those parts have been modified.
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may
+  not use this file except in compliance with the License. You may obtain a
+  copy of the License in the file LICENSE in this directory, or at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+  WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+  License for the specific language governing permissions and limitations
+  under the License.
+-/
+
+import LcnfInterface
+import LcnfExport.Basic
+import Lean
+
+/-!
+The lowered code, the declarations and the table of inductive types as
+S-expressions.
+-/
+
+open Lean Compiler LCNF
+open LcnfInterface
+
+namespace LcnfExport
+
+def fv (x : FVarId) : M Sexp := do
+  match (← get).fvars[x]? with
+  | some n => return .num n
+  | none =>
+    let n := (← get).fvars.size
+    modify fun s => { s with fvars := s.fvars.insert x n }
+    return .num n
+
+def binder (x : FVarId) (name : Name) (type : Expr) : M (Array Sexp) :=
+  return #[← fv x, .hint name, .type type]
+
+def arg : Arg .impure → M Sexp
+  | .fvar x => fv x
+  | _ => pure (.atom "erased")
+
+def args (xs : Array (Arg .impure)) : M (Array Sexp) := xs.mapM arg
+
+def mention (typeName : Name) : M Unit :=
+  modify fun s => { s with inductives := s.inductives.insert typeName }
+
+/-- The inductive type of a constructor. The objects that hold the fields
+that do not fit into a constructor object carry the name of a nonexistent
+constructor. -/
+def ctorType? (ctorName : Name) : CoreM (Option Name) := do
+  let some (.ctorInfo info) := (← getEnv).find? ctorName | return none
+  return some info.induct
+
+def ctorRef (i : CtorInfo) : M Sexp := do
+  if let some typeName ← ctorType? i.name then mention typeName
+  return .name i.name
+
+/-- The entry of an inductive type in the table, which lists its constructors
+in Lean's order. Each constructor comes with its index, the sizes of its
+object (pointer fields, word-sized scalars and bytes of other scalars), and
+the byte offsets and types of those other scalars. Fails if Lean cannot
+provide the layout of a constructor, or if OxCaml cannot represent its
+objects (see `isTooWide`), since the code builds or matches on its values. -/
+def inductiveDecl (typeName : Name) : CoreM (Option Sexp) := do
+  let some (.inductInfo info) := (← getEnv).find? typeName | return none
+  let mut ctors := #[]
+  for c in info.ctors do
+    let ⟨i, fields⟩ ← try getCtorLayout c catch e =>
+      throwError "no layout for the constructor {c} of the type {typeName}, \
+        which the code uses: {e.toMessageData}"
+    if isTooWide i then
+      throwError "the constructor {c} of the type {typeName} has scalar \
+        fields and more than {maxMixedObjects} object fields; at most \
+        {maxMixedObjects} object fields are supported beside scalar fields"
+    let mut scalars := #[]
+    for f in fields do
+      if let .scalar _ offset type := f then
+        scalars := scalars.push (.list #[.num offset, .type type])
+    ctors := ctors.push <| .form "ctor"
+      #[.name i.name, .num i.cidx, .num i.size, .num i.usize, .num i.ssize,
+        .form "scalars" scalars]
+  return some (.block #[.atom "inductive", .name typeName] ctors)
+
+def lit : LitValue → Sexp
+  | .nat n => .form "nat" #[.str (toString n)]
+  | .str s => .form "str" #[.str s]
+  | .uint8 n => .form "u8" #[.num n]
+  | .uint16 n => .form "u16" #[.num n]
+  | .uint32 n => .form "u32" #[.num n]
+  | .uint64 n => .form "u64" #[.num n]
+  | .usize n => .form "usize" #[.num n]
+  | .byteArray bytes => .form "bytes" #[.bytes bytes]
+
+/-- Fails on an operation that cannot occur in the lowered code. Lean's passes
+up to `explicitBoxing` generate no such operation, as they insert no
+reference counting and reuse no memory. -/
+def unexpected (operation : String) : M α :=
+  throwError "unexpected {operation} in the code after explicitBoxing"
+
+def value : LetValue .impure → M Sexp
+  | .lit v => pure (lit v)
+  | .erased => pure (.form "erased")
+  | .fvar f xs => do
+    let f ← fv f
+    return .form "ap" (#[f] ++ (← args xs))
+  | .ctor i xs _ => do
+    match ← ctorType? i.name with
+    | some typeName =>
+      mention typeName
+      return .form "mk" (#[.name i.name] ++ (← args xs))
+    | none => return .form "object" (#[.num i.cidx] ++ (← args xs))
+  | .oproj i x _ => return .form "oproj" #[.num i, ← fv x]
+  | .uproj i x _ => return .form "uproj" #[.num i, ← fv x]
+  | .sproj n off x _ => return .form "sproj" #[.num n, .num off, ← fv x]
+  | .fap f xs _ => return .form "fap" (#[.name f] ++ (← args xs))
+  | .pap f xs _ => return .form "pap" (#[.name f] ++ (← args xs))
+  | .box ty x _ => return .form "box" #[.type ty, ← fv x]
+  | .unbox x _ => return .form "unbox" #[← fv x]
+  | .reset .. => unexpected "reset"
+  | .reuse .. => unexpected "reuse"
+  | .isShared .. => unexpected "isShared"
+  | .proj .. => unexpected "projection of a structure"
+  | .const .. => unexpected "reference to a constant (not a call)"
+
+/-- The parameters of a function or a join point, with their types mapped by
+`type`. -/
+def params (ps : Array (Param .impure)) (type : Expr → Expr := id) : M Sexp :=
+  return .packed (← ps.mapM fun p =>
+    return .list (← binder p.fvarId p.binderName (type p.type)))
+
+/-- Variables are numbered in the order in which this function encounters
+them, which is not always the order in which they are printed. -/
+partial def code : Code .impure → M Sexp
+  | .let d k => do
+    let v ← value d.value
+    -- A call that computes the constructor index of its argument is marked
+    -- as such.
+    let v ←
+      match (← get).ctorIdxTypes[d.fvarId]?, d.value with
+      | some typeName, .fap _ #[_, .fvar x] _ =>
+        if typeName == ``lcAny then
+          throwError "cannot compile a constructor index ([T.ctorIdx], which \
+            derived instances also use): Lean's compiled code has lost the \
+            type of the value (lcAny), and the exporter cannot recover it \
+            from the surrounding code, for example when a type parameter of \
+            the function that returned the value is determined only by an \
+            instance argument. Compute the index in a @[noinline] function \
+            whose parameter has the inductive type, and call that."
+        mention typeName
+        pure (.form "ctoridx" #[.name typeName, ← fv x, v])
+      | _, _ => pure v
+    -- A known floating-point number is printed as a literal.
+    let v :=
+      ((← get).known[d.fvarId]?.bind (Known.literal? d.type)).getD v
+    let bound ← binder d.fvarId d.binderName d.type
+    return .block (#[.atom "let"] ++ bound ++ #[v]) #[← code k]
+  | .jp d k => do
+    let ps ← params d.params
+    let j ← fv d.fvarId
+    let body ← code d.value
+    return .block #[.atom "jp", j, ps] #[body, ← code k]
+  | .jmp j xs => do
+    let j ← fv j
+    return .form "jmp" (#[j] ++ (← args xs))
+  | .cases c => do
+    -- The type matched on is that of the constructor of any alternative, or
+    -- failing that the type recorded for the variable from the mono code.
+    let fromAlts ← c.alts.findSomeM? fun a => do
+      match a with
+      | .ctorAlt i _ _ => ctorType? i.name
+      | _ => return none
+    let type ←
+      match fromAlts <|> (← get).casesTypes[c.discr]? with
+      | some typeName =>
+        mention typeName
+        pure #[.name typeName]
+      | none => pure #[]
+    let mut alts := #[]
+    for a in c.alts do
+      match a with
+      | .ctorAlt i k _ =>
+        let ctor ← ctorRef i
+        alts := alts.push (.form "alt" #[ctor, ← code k])
+      | .default k => alts := alts.push (.form "default" #[← code k])
+    let discr ← fv c.discr
+    return .block (#[.atom "cases", discr] ++ type) alts
+  | .return x => return .form "ret" #[← fv x]
+  | .unreach _ => return .form "unreach"
+  | .uset x i y k _ => do
+    let x ← fv x
+    let y ← fv y
+    return .block #[.atom "uset", x, .num i, y] #[← code k]
+  | .sset x n off y ty k _ => do
+    let x ← fv x
+    let y ← fv y
+    return .block #[.atom "sset", x, .num n, .num off, y, .type ty]
+      #[← code k]
+  | .oset .. => unexpected "oset"
+  | .setTag .. => unexpected "setTag"
+  | .inc .. => unexpected "inc"
+  | .dec .. => unexpected "dec"
+  | .del .. => unexpected "del"
+  | .fun .. => unexpected "local function"
+
+partial def deps (c : Code .impure) (acc : Array Name) : Array Name :=
+  match c with
+  | .let d k =>
+    let acc :=
+      match d.value with
+      | .fap f _ _ | .pap f _ _ => acc.push f
+      | _ => acc
+    deps k acc
+  | .jp d k => deps k (deps d.value acc)
+  | .cases cs =>
+    cs.alts.foldl (init := acc) fun acc a =>
+      match a with
+      | .ctorAlt _ k _ | .default k => deps k acc
+  | .uset _ _ _ k _ | .sset _ _ _ _ _ k _ => deps k acc
+  | _ => acc
+
+def externName (d : ExternAttrData) : Sexp :=
+  match getExternEntryFor d `c with
+  | some (.standard _ fn) => .form "extern" #[.str fn]
+  | some (.inline _ pat) => .form "extern-inline" #[.str pat]
+  | _ => .form "extern-opaque"
+
+/-- The source file of a module, relative to the root of its package. -/
+def moduleFile (modName : Name) : String :=
+  let parts := modName.components.map (·.toString (escape := false))
+  "/".intercalate parts ++ ".lean"
+
+/-- The source range of a declaration as `(loc FILE LINE COL END_LINE END_COL)`
+(lines from 1, columns from 0), or `(noloc)`. A declaration generated by the
+compiler, such as `f._lam_0`, `f._boxed` or `f._at_.g.spec_0`, is given the
+range of the declaration from which it was derived, which is the longest
+prefix of its name that has a range. -/
+partial def declLoc (n : Name) : CoreM Sexp := do
+  match ← declRange? n with
+  | some (file, r) =>
+    return .form "loc" #[.str file, .num r.pos.line, .num r.pos.column,
+      .num r.endPos.line, .num r.endPos.column]
+  | none => return .form "noloc"
+where
+  declRange? (n : Name) : CoreM (Option (String × DeclarationRange)) := do
+    if n.isAnonymous then return none
+    let some ranges ← findDeclarationRanges? n | declRange? (parentName n)
+    let env ← getEnv
+    let file := match env.getModuleIdxFor? n with
+      | some idx => (env.header.moduleNames[idx]?.map moduleFile).getD ""
+      | none => ""
+    if file.isEmpty then return none
+    return some (file, ranges.range)
+
+/-- The declaration for which Lean's compiler specialised a declaration, if
+it is a specialisation. Lean names `f._at_.g.spec_N` the version of `f` that
+it specialises for the code of `g`, and `g` may itself be a specialisation. -/
+def specialisedFor? : Name → Option Name
+  | .str p s =>
+    if s == "_at_" then some .anonymous
+    else (specialisedFor? p).map (.str · s)
+  | .num p i => (specialisedFor? p).map (.num · i)
+  | .anonymous => none
+
+/-- Runs `act`, which exports the declaration `n` of the module `modName` or a
+declaration derived from it. The errors thrown by `act` are annotated with
+the name of `n` and the place where it is declared. For a specialisation,
+that place is the declaration for which it was specialised (see
+`specialisedFor?`), since the cause of an error lies in the code that the
+user can change. -/
+def inDecl (modName n : Name) (act : CoreM α) : CoreM α := do
+  try act catch e =>
+    let source := (specialisedFor? n).getD n
+    let place ← match ← declLoc.declRange? source with
+      | some (file, r) => pure s!"{file}:{r.pos.line}:{r.pos.column}: "
+      | none => pure ""
+    throwError "{place}module {modName}, declaration {n}: {e.toMessageData}"
+
+def inlineAttrStr : Option InlineAttributeKind → String
+  | none => "default"
+  | some .inline => "inline"
+  | some .noinline => "noinline"
+  | some .macroInline => "macro_inline"
+  | some .inlineIfReduce => "inline_if_reduce"
+  | some .alwaysInline => "always_inline"
+
+/-- `target` is the Lean declaration to call for an external function that is
+replaced by one (see `exportTarget?`). `isClosed` indicates that the
+declaration is a closed term moved out of another declaration, that is, a
+constant without effects, which is only computed if it is used. -/
+def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none)
+    (isClosed : Bool := false) : M Sexp := do
+  let init ← if d.params.isEmpty then initFn? d.name else pure none
+  let body ←
+    match init, d.value, target with
+    | some f, _, _ => pure (.form "init" #[.name f])
+    | none, .code c, _ =>
+      pure (.block #[.atom (if isClosed then "once" else "code")] #[← code c])
+    | none, .extern _, some target =>
+      let xs ← args (d.params.map fun p => .fvar p.fvarId)
+      let result ← mkFreshFVarId
+      let bound ← binder result (.num `_x 1) d.type
+      let call := .form "fap" (#[.name target] ++ xs)
+      let ret := .form "ret" #[← fv result]
+      pure (.block #[.atom "code"] #[.block (#[.atom "let"] ++ bound ++ #[call])
+        #[ret]])
+    | none, .extern data, none => pure (externName data)
+  let ps ← params d.params
+  let loc ← declLoc d.name
+  return .block #[.atom "decl", .name d.name,
+      .atom (if isRoot then "root" else "dep"), ps, .type d.type, loc,
+      .atom (inlineAttrStr d.inlineAttr?)]
+    #[body]
+
+end LcnfExport
