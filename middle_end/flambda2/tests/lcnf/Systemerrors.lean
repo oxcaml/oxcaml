@@ -28,8 +28,9 @@
 
 /-! Errors of the system that the runtime must translate as Lean does: a code
 that OxCaml's `Unix` library does not name, an error that a read from a
-handle reports, a failure to open the source of random bytes, and a count of
-random bytes that cannot be allocated. -/
+handle reports, a failure to open the source of random bytes, a failure to
+create the pipes of a child, and a count of random bytes that cannot be
+allocated. -/
 
 def executable : IO.FileRight :=
   { user := { read := true, write := true, execution := true } }
@@ -75,6 +76,16 @@ def main (args : List String) : IO Unit := do
     -- With no descriptor left, the device cannot be opened.
     let handles ← exhaust #[]
     attempt "random bytes without descriptors" (IO.getRandomBytes 4)
+    -- The pipes of a child are created before anything else. Their error
+    -- names neither the command nor the working directory. Standard output
+    -- is only flushed, for a child that inherits standard input, once the
+    -- pipes exist, so the output above follows the line on standard error.
+    attempt "child without descriptors" (IO.Process.output { cmd := "true" })
+    attempt "child in a missing directory without descriptors"
+      (IO.Process.output { cmd := "true", cwd := some "missing-dir" })
+    match ← (IO.Process.spawn { cmd := "true", stdout := .piped }).toBaseIO with
+    | .ok _ => IO.eprintln "piped child without descriptors: no error"
+    | .error e => IO.eprintln s!"piped child without descriptors: {e}"
     IO.println s!"handles kept: {decide (handles.size > 0)}"
     return
   busy
@@ -91,7 +102,7 @@ def main (args : List String) : IO Unit := do
     else #[]
   let out ← IO.Process.output {
     cmd := "sh"
-    args := #["-c", "ulimit -n 64; exec \"$0\" \"$@\"", app.toString]
+    args := #["-c", "ulimit -n 64; exec \"$0\" \"$@\" 2>&1", app.toString]
       ++ again ++ #["random"] }
   IO.print out.stdout
   IO.println s!"exit code {out.exitCode} {repr out.stderr}"

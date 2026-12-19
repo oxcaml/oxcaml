@@ -295,20 +295,32 @@ let close_child_stream stream =
   close_child_end stream;
   Option.iter close_noerr stream.parent_fd
 
-(* Opens the standard streams of a child, in order. Leaves no descriptor open if
-   one of them cannot be opened. *)
-let open_child_streams stdio =
-  let opened =
-    List.fold_left
-      (fun streams mode ->
-        match open_child_stream (List.length streams) mode with
-        | stream -> stream :: streams
-        | exception exn ->
-          List.iter close_child_stream streams;
-          raise exn)
-      [] stdio
+(* Opens the standard streams of a child. As in Lean, the pipes are created
+   first, [after_pipes] then runs, and the null devices are opened last. If no
+   descriptor is free, the error is therefore that of the first pipe, which
+   does not name the command. Leaves no descriptor open if a stream cannot be
+   opened. *)
+let open_child_streams stdio ~after_pipes =
+  let streams = Array.map (fun (_ : stdio) -> None) stdio in
+  let open_streams ~piped =
+    Array.iteri
+      (fun i (mode : stdio) ->
+        let is_piped =
+          match mode with Piped -> true | Inherit | Null -> false
+        in
+        if Bool.equal is_piped piped
+        then streams.(i) <- Some (open_child_stream i mode))
+      stdio
   in
-  Array.of_list (List.rev opened)
+  match
+    open_streams ~piped:true;
+    after_pipes ();
+    open_streams ~piped:false
+  with
+  | () -> Array.map Option.get streams
+  | exception exn ->
+    Array.iter (Option.iter close_child_stream) streams;
+    raise exn
 
 let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
   let strings =
@@ -318,9 +330,10 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
   without_nul strings @@ fun () ->
   let stdin_mode = stdio_of_int config.stdin_mode in
   let stdio =
-    [ stdin_mode;
-      stdio_of_int config.stdout_mode;
-      stdio_of_int config.stderr_mode ]
+    [| stdin_mode;
+       stdio_of_int config.stdout_mode;
+       stdio_of_int config.stderr_mode
+    |]
   in
   let argv = Array.of_list (cmd :: args) in
   let env =
@@ -328,11 +341,19 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
     then None
     else Some (child_environment ~from_parent:inherit_env env)
   in
+  (* As in Lean, standard output is flushed if the child inherits standard
+     input, once the pipes exist. A failure to flush (on a full device, or a
+     full non-blocking pipe) is ignored. *)
+  let after_pipes () =
+    match stdin_mode with
+    | Inherit -> Lean_stream.flush_stdout ()
+    | Piped | Null -> ()
+  in
   (* Returns the process identifier of the child and the ends of its pipes that
      this process keeps. Leaves no descriptor open if it fails. *)
   let start () =
     Mutex.protect spawn_lock (fun () ->
-        let streams = open_child_streams stdio in
+        let streams = open_child_streams stdio ~after_pipes in
         let fds = Array.map (fun stream -> stream.child_fd) streams in
         let exec () =
           try spawn_process cmd argv env cwd fds setsid
@@ -364,12 +385,6 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
   (* The child, or a program that it starts, may execute a file that the program
      has just written. *)
   Lean_handle.close_young ();
-  (* As in Lean, standard output is flushed if the child inherits standard
-     input, and a failure to flush (on a full device, or a full non-blocking
-     pipe) is ignored. *)
-  (match stdin_mode with
-  | Inherit -> Lean_stream.flush_stdout ()
-  | Piped | Null -> ());
   match Lean_handle.retry_out_of_files ~out_of_files start with
   | pid, parent_fds ->
     Ok
