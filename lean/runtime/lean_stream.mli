@@ -100,10 +100,13 @@ val usize_to_int : nativeint_u -> int
     returns the last bytes of the input. While it is set, C does not read the
     descriptor for a [getc], nor for an [fread] of fewer bytes than its buffer
     has. The next [getLine], or the next such [read], therefore returns nothing,
-    even if more input has arrived, and clears the indicator. *)
+    even if more input has arrived, and clears the indicator. A longer [fread]
+    reads from the descriptor only the whole buffers of its request.
+    [buffer_size] is the size of C's buffer, or 0 before the first read. *)
 type end_of_input =
   { mutable seen : bool;
-    descriptor : Unix.file_descr
+    descriptor : Unix.file_descr;
+    mutable buffer_size : int
   }
 
 (** The indicator of a new stream on the descriptor, which is not set. *)

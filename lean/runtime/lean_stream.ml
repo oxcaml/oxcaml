@@ -128,14 +128,28 @@ external stdio_buffer_size : Unix.file_descr -> int = "lean_stdio_buffer_size"
 
 type end_of_input =
   { mutable seen : bool;
-    descriptor : Unix.file_descr
+    descriptor : Unix.file_descr;
+    mutable buffer_size : int
   }
 
-let end_of_input descriptor = { seen = false; descriptor }
+let end_of_input descriptor = { seen = false; descriptor; buffer_size = 0 }
+
+(* C allocates the buffer of a stream at its first read, with the block size
+   that the file has at that time. The block size of a file may change as the
+   file grows. *)
+let buffer_size ended =
+  if ended.buffer_size = 0
+  then ended.buffer_size <- stdio_buffer_size ended.descriptor;
+  ended.buffer_size
 
 let read_bytes ?wait ended channel count =
   if count < 0 || count > Sys.max_string_length
   then raise (Unix.Unix_error (ENOMEM, "read", ""));
+  let size = buffer_size ended in
+  let nothing = ended.seen && count > 0 && count < size in
+  (* While the indicator is set, C reads the whole buffers of the request from
+     the descriptor, and nothing for the bytes left over. *)
+  let count = if ended.seen then count - (count mod size) else count in
   let rec loop buffer read =
     if read = count
     then buffer, read
@@ -155,7 +169,7 @@ let read_bytes ?wait ended channel count =
       | exception Sys_blocked_io ->
         if blocked wait ~some:(read > 0) then loop buffer read else buffer, read
   in
-  if ended.seen && count > 0 && count < stdio_buffer_size ended.descriptor
+  if nothing
   then (
     ended.seen <- false;
     Lean_sarray.Byte_array.create ~capacity:0)
@@ -166,6 +180,7 @@ let read_bytes ?wait ended channel count =
 
 (* [input_line_raw], for a stream with an end-of-file indicator. *)
 let read_line ?wait ended channel =
+  let (_ : int) = buffer_size ended in
   if ended.seen
   then (
     ended.seen <- false;

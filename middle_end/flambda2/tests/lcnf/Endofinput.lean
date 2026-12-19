@@ -29,8 +29,10 @@
 /-! The end-of-file indicator of a handle. As in C, a read that returns the
 last bytes of a file sets it, and the next `read` or `getLine` then returns
 nothing, even if the file has grown. A read of at least as many bytes as C's
-buffer contains reads the file whatever the indicator, and `rewind` clears
-it. `truncate` on a pipe reports that its argument is invalid. -/
+buffer contains reads the file whatever the indicator, in whole buffers, and
+`rewind` clears it. The size of the buffer is chosen at the first read, and
+on some file systems depends on the size that the file has then. `truncate`
+on a pipe reports that its argument is invalid. -/
 
 def path := "endofinput.txt"
 
@@ -48,6 +50,20 @@ def grown : IO IO.FS.Handle := do
   IO.print (text first)
   return h
 
+/-- Opens a file of `initial` bytes, reads it to its end, and appends 16384
+bytes to it through another handle. Then reads `count` bytes twice. -/
+def longer (initial : Nat) (count : USize) : IO Unit := do
+  IO.FS.writeFile path ("".pushn 'a' initial)
+  let h ← IO.FS.Handle.mk path .read
+  let first ← h.read 16384
+  let other ← IO.FS.Handle.mk path .append
+  other.putStr ("".pushn 'b' 16384)
+  other.flush
+  let second ← h.read count
+  let third ← h.read count
+  IO.println s!"{first.size} bytes, then reads of {count}: {second.size} \
+    {third.size}"
+
 def main : IO Unit := do
   let h ← grown
   IO.println s!", read: {text (← h.read 100)} {text (← h.read 100)}"
@@ -60,6 +76,9 @@ def main : IO Unit := do
   IO.println s!", rewind: {text (← h.read 100)}"
   let h ← grown
   IO.println s!", empty read: {text (← h.read 0)} {text (← h.read 100)}"
+  longer 5 1024
+  longer 8192 10000
+  longer 8192 4096
   IO.FS.removeFile path
   let child ← IO.Process.spawn { cmd := "cat", stdin := .piped }
   match ← child.stdin.truncate.toBaseIO with
