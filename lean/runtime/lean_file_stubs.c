@@ -48,7 +48,7 @@
 #include <sys/syscall.h>
 #endif
 
-/* In the order of the constructors of [lock_operation] in [lean_io.ml]. */
+/* In the order of the constructors of [lock_operation] in [lean_handle.ml]. */
 static const int lock_operation_table[] = { LOCK_UN, LOCK_SH, LOCK_EX };
 
 /* [flock], as Lean uses it. The lock belongs to the open file, not to the

@@ -80,6 +80,11 @@
   lean_block
   lean_copy
   lean_share_common
+  lean_io_error
+  lean_stream
+  lean_handle
+  lean_file_system
+  lean_process
   lean_io
   lean_name
   lean_level

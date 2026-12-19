@@ -26,7 +26,7 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************/
 
-/* The error codes of the system, for [Lean_io]. Like the rest of the
+/* The error codes of the system, for [Lean_io_error]. Like the rest of the
    runtime, this file is for Unix only. */
 
 #include <caml/alloc.h>
@@ -95,7 +95,7 @@ CAMLprim value lean_code_of_unix_error(value v_error)
 
 /* The errors that Lean describes and for which [Unix.error] has no
    constructor, in the order of the constructors of [extra_error] in
-   [lean_io.ml]. */
+   [lean_io_error.ml]. */
 static const int extra_error_table[] = {
   ETXTBSY, ENOMSG, EIDRM, EUNATCH, ENOSTR, ENODATA, ETIME, ENOSR, ENONET,
   ENOLINK, EPROTO, EBADMSG, EILSEQ, EREMOTEIO, ECANCELED

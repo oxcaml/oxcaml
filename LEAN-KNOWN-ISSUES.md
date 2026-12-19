@@ -162,7 +162,7 @@ Design:
 
 Structure, with no change of behaviour:
 
-- splitting `lean_runtime.ml` and `lean_io.ml`;
+- splitting `lean_runtime.ml`;
 - the scheduler of `lean_task.ml`;
 - one OxCaml checker in place of the Perl parsers of the coverage and
   signature scripts;

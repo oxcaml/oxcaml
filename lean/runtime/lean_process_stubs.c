@@ -159,7 +159,7 @@ failed:
    not be created or could not run the command.
 
    The caller holds a lock that prevents other domains from creating a pipe
-   or a child in the meantime (see [spawn] in [lean_io.ml]). Everything is
+   or a child in the meantime (see [spawn] in [lean_process.ml]). Everything is
    first copied off the OxCaml heap, so that the other domains can run while
    this one waits for the child to report. Nothing raises until the copies
    have been freed. */

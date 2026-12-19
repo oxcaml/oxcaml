@@ -12,9 +12,17 @@ runtime/lean_expr_core.ml
 runtime/lean_expr_core.mli
 runtime/lean_expr_eq.mli
 runtime/lean_expr_order.mli
+runtime/lean_file_system.ml
+runtime/lean_file_system.mli
+runtime/lean_handle.ml
+runtime/lean_handle.mli
 runtime/lean_io.ml
 runtime/lean_io.mli
+runtime/lean_io_error.ml
+runtime/lean_io_error.mli
 runtime/lean_level.mli
+runtime/lean_process.ml
+runtime/lean_process.mli
 runtime/lean_mark.mli
 runtime/lean_name.ml
 runtime/lean_nat.ml
