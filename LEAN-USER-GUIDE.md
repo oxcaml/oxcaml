@@ -212,9 +212,14 @@ the instances that a type such as `Std.HashMap α β` takes as arguments.
 `Std.ExtHashMap α β`, whose field is a quotient of a hash map, is therefore
 declared, with its two type parameters. Where the representation depends on
 the parameter, the type is not declared, and its values are `Lean_value.t`.
-The exporter also treats a type in this way if the parameter occurs as a
-value in an argument of a type that OxCaml cannot express, since it cannot
-then tell whether the representation depends on the parameter. With
+The exporter also treats a type in this way where it cannot tell whether
+the representation depends on the parameter. This is the case if the
+parameter occurs as a value in an argument of a type that OxCaml cannot
+express. It is also the case if the parameter is itself applied to
+arguments, as in `item : slots true`, or occurs in an application of a
+family of types that a field or a function type binds, as in
+`payload : Body (ok = true) α` after the field
+`Body : Prop → Type → Type`. With
 
 ```lean
 structure Choice (b : Bool) (α β : Type) where

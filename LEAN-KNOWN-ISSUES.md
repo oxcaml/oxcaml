@@ -34,6 +34,16 @@ the inputs of the compiler.
   `Choice (b : Bool)` with a field of type `if b then α else β`, is no
   longer declared, and its values are `Lean_value.t`. Proofs are not covered,
   since almost every proof mentions the type variables of its declaration.
+- **Related, approximate.** The exporter decides whether the
+  representation of a type depends on a parameter that is a value from the
+  syntax of the types of the fields. Where the head of an application is
+  not a type that it knows (the parameter itself, or a family of types
+  that a field or a function type binds), every parameter that occurs in
+  the application counts, and the type is `Lean_value.t`. The exception is
+  a family that is a type parameter of the type: only its arguments are
+  examined, since its OxCaml type parameter is `Lean_value.t` unless the
+  family is constant. The rule can still misjudge a type, and a complete
+  answer is part of the decision above.
 
 ### D2. `ShareCommon.shareCommon` merges OxCaml references of different types
 

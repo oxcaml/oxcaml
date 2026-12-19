@@ -579,7 +579,12 @@ END
 # Lean function to another. A structure with one field at run time is the
 # type of that field for the parameters given. A type whose representation
 # does not depend on the parameter is declared, also where it is recursive
-# or occurs in another type that has the parameter.
+# or occurs in another type that has the parameter. The type of a field can
+# be an application of the parameter, or of a family of types that is a
+# field. The exporter cannot determine the type that such an application
+# denotes. A type with such a field is not declared if the parameter occurs
+# in the application, also where the family is applied to a proposition or
+# to a type whose own representation does not depend on the parameter.
 check_value_parameters() {
   local use
   cat > Valueparams.lean <<'END'
@@ -649,6 +654,22 @@ inductive Rose (n : Nat) where
   | node (label : Fin n) (children : List (Rose n))
 
 def rose : Rose 3 := .node 1 [.node 2 []]
+
+abbrev Slot (b : Bool) : Type 1 := if b then Type else PUnit
+
+structure Row (slots : (b : Bool) → Slot b) where
+  item : slots true
+  tag : String
+
+structure Packet (ok : Bool) (α : Type) where
+  Body : Prop → Type → Type
+  payload : Body (ok = true) α
+  tag : String
+
+structure Store (n : Nat) (α : Type) where
+  Data : Type → Type → Type
+  seq : Data (Fin n) α
+  tag : String
 END
   cat > valueparams_values.ml <<'END'
 module V = Valueparams
@@ -687,7 +708,7 @@ V.right_choice () () (nat 1)
 V.single_text one
 (V.wrapped_get () (V.wrapped (nat 1)) : string)
 END
-  for use in choice single wrapped tree holder; do
+  for use in choice single wrapped tree holder row packet store; do
     if grep -q -E "^(type|and) ([^=]* )?$use( |\$)" ../_lean/Valueparams.mli
     then
       echo "  $check: ../_lean/Valueparams.mli declares the type $use"

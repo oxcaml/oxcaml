@@ -580,9 +580,12 @@ partial def toTy (type : Expr) : TyM Ty := do
         type.getAppArgs.forM loseArg
         return .var v
       | none =>
-        -- A type that an inner binder binds or, under `dependsOnValue`, a
-        -- type parameter. It is not one of the `values` of the context.
-        type.getAppArgs.forM loseArg
+        -- A type or a family of types that a field or an inner binder binds,
+        -- or one of the `values` of the context applied to arguments. The
+        -- type that the application denotes is not known, so its
+        -- representation is assumed to depend on every value of the context
+        -- that occurs in it.
+        lose type
         return .obj
     | _ =>
       lose type
@@ -745,7 +748,15 @@ nothing. The parameters examined are those that have no OxCaml type
 parameter and are not proofs. The types of a mutual declaration have the
 same parameters, and are examined together. While they are examined, an
 occurrence of one of them in a field counts as a type whose representation
-does not depend on its parameters. -/
+does not depend on its parameters.
+
+The other parameters are the type variables of this translation. A family
+of types among them has an OxCaml type parameter, which is `Lean_value.t`
+unless the family is constant, so only the arguments of its applications
+are examined. Any other application whose head is a variable is lost as a
+whole. The head is then a parameter that is a value, or a type or a family
+of types that a field or an inner binder binds, and the type that the
+application denotes cannot be determined. -/
 partial def dependsOnValue (info : InductiveVal) : TyM Bool := do
   if let some known := (← get).dependent[info.name]? then return known
   let record (depends : Bool) : TyM Unit := modify fun s =>
@@ -761,9 +772,12 @@ partial def dependsOnValue (info : InductiveVal) : TyM Bool := do
     -- named by the interface.
     let named := (← get).foreignModules
     let outer := (← get).lostValue
+    let lost := (← get).lost
     modify fun s => { s with lostValue := false }
+    let vars := (ps.zip (← typeVars info)).toList.filterMap fun (p, v) =>
+      v.map (p.fvarId!, ·)
     let ctx :=
-      { modIdx := (← read).modIdx, values := values.map (·.fvarId!),
+      { modIdx := (← read).modIdx, vars, values := values.map (·.fvarId!),
         expand := true }
     for n in info.all do
       let some (.inductInfo info) := env.find? n | continue
@@ -776,7 +790,8 @@ partial def dependsOnValue (info : InductiveVal) : TyM Bool := do
               (toTy (← Meta.inferType field))
     let depends := (← get).lostValue
     record depends
-    modify fun s => { s with lostValue := outer, foreignModules := named }
+    modify fun s =>
+      { s with lostValue := outer, lost, foreignModules := named }
     return depends
 
 /-- The declaration of a trivial structure of the module, which is made when
