@@ -893,7 +893,7 @@ let core env id x =
         (Out_type.tree_of_value_description id diff.expected)
         mode2
         (Includecore.report_value_mismatch
-           ~pp:(diff.got.val_loc, Structure_item (Value, id))
+           ~pp:(diff.got.val_loc, Structure_item (Value, Ident.name id))
            "the first" "the second" env) diff.symptom
         show_locs (diff.got.val_loc, diff.expected.val_loc)
   | Err.Modalities e ->
@@ -945,7 +945,7 @@ let core env id x =
         "@[<hv 2>Class declarations %s do not match:@ @]@ %a"
         (Ident.name id)
         (Includecore.report_mode_sub_error
-           ~pp:(Location.none, Structure_item (Class, id))
+           ~pp:(Location.none, Structure_item (Class, Ident.name id))
            "first is" "second is") e
   | Err.Jkind_declarations diff ->
       Fmt.dprintf "@[<v>@[<hv>%s:@;<1 2>%a@ %s@;<1 2>%a@]%a%a@]"

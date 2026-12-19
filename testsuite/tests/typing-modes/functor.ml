@@ -28,7 +28,10 @@ module type T = sig val g : unit -> unit end
 Line 7, characters 26-29:
 7 |     let () = use_portable M.f
                               ^^^
-Error: This value is "nonportable" but is expected to be "portable".
+Error: This value is "nonportable"
+         because it is the value "f" in the structure at line 7, characters 26-27
+         which is "nonportable".
+       However, the highlighted expression is expected to be "portable".
 |}]
 
 module F (M : S) @ portable = struct
@@ -41,6 +44,8 @@ Lines 1-3, characters 30-3:
 3 | end
 Error: The module is "nonportable"
          because it contains the value "g" defined as the expression at line 2, characters 8-9
+         which is "nonportable"
+         because it is the value "f" in the structure at line 2, characters 12-13
          which is "nonportable".
        However, the module highlighted is expected to be "portable".
 |}]
@@ -63,7 +68,9 @@ Error: Signature mismatch:
        is not included in
          val g : unit -> unit (* in a structure at portable *)
        The first is "nonportable"
-       but the second is "portable".
+         because it is the value "f" in the structure at line 2, characters 12-13
+         which is "nonportable".
+       However, the second is "portable".
 |}]
 
 module F : S -> T = functor (M : S) -> struct
