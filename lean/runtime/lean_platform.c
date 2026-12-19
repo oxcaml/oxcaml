@@ -30,14 +30,14 @@
    reports and that neither [Unix] nor the standard library provides. Like
    the rest of the runtime, this file is for Unix only. */
 
-#define CAML_NAME_SPACE
-/* For the definition of [struct stack_info]. */
+/* For the definition of [struct stack_info] and for [caml_time_counter]. */
 #define CAML_INTERNALS
 #include <caml/alloc.h>
 #include <caml/domain_state.h>
 #include <caml/fail.h>
 #include <caml/fiber.h>
 #include <caml/mlvalues.h>
+#include <caml/osdeps.h>
 
 #include <errno.h>
 #include <stdio.h>
@@ -69,16 +69,8 @@ CAMLprim value lean_realtime_nanos_bytecode(value v_unit)
    as an unsigned 64-bit number. */
 CAMLprim int64_t lean_monotonic_nanos(value v_unit)
 {
-  struct timespec time;
   (void)v_unit;
-  if (clock_gettime(CLOCK_MONOTONIC, &time) < 0) {
-    char message[128];
-    snprintf(message, sizeof(message), "clock_gettime (CLOCK_MONOTONIC): %s",
-             strerror(errno));
-    caml_failwith(message);
-  }
-  return (int64_t)((uint64_t)time.tv_sec * 1000000000u
-                   + (uint64_t)time.tv_nsec);
+  return (int64_t)caml_time_counter();
 }
 
 CAMLprim value lean_monotonic_nanos_bytecode(value v_unit)
