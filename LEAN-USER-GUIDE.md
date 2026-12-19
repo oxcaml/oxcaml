@@ -47,7 +47,7 @@ def greet (name : String) : String := s!"hello, {name}"
 
 ```ocaml
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   print_endline (Hi.greet "OxCaml");
   let n = Hi.fib (Lean_types.Nat.of_int 30) in
   print_endline (Lean_types.Nat.to_string n)
@@ -238,7 +238,7 @@ with constructors and pattern-match on it, and OxCaml closures can be
 passed where Lean expects functions.
 
 A program whose entry point is OxCaml code calls
-`Lean_types.Program.start ()` once, after the Lean modules have been
+`Lean_program.start ()` once, after the Lean modules have been
 initialised and before it calls Lean code. The call therefore belongs in a
 unit that is linked after the Lean units. If the call is made earlier, the
 initialisers of the Lean modules run as if initialisation had finished:
@@ -246,7 +246,7 @@ initialisers of the Lean modules run as if initialisation had finished:
 A Lean `main` can be called from OxCaml as `Foo.main args ()` (or
 `Foo.main ()`). An OxCaml program that keeps its own process settings (its
 handler for uncaught exceptions, its signal handling and its minor heap)
-calls `Lean_types.Program.start_in_host ()` instead. If Lean code starts a
+calls `Lean_program.start_in_host ()` instead. If Lean code starts a
 process before that call, for example in the initialiser of a Lean module,
 the runtime sets `SIGPIPE` to be ignored and `SIGCHLD` to its default
 action, as a Lean program does when it starts. The host can restore its own
@@ -257,7 +257,7 @@ longer terminate the process. A function that the host registers with
 `at_exit` must therefore not wait for a Lean task that may call
 `IO.Process.exit` or panic, since the program would then wait
 indefinitely. The same applies after the host catches an exception that
-escaped from `Lean_types.Program.run`.
+escaped from `Lean_program.run`.
 
 When a program consists of several Lean modules, list them on the command
 line with imported modules first, as for OxCaml files.
@@ -321,7 +321,7 @@ is compiled, by a command that does not link a program.
 
 When the driver generates the entry point of the program, the link also
 gives every domain, from its start, the minor heap that
-`Lean_types.Program.start` sets (by adding `s=8M` to `-ocamlrunparam`,
+`Lean_program.start` sets (by adding `s=8M` to `-ocamlrunparam`,
 unless `s` is already set there).
 
 When one Lean file imports another, compile the imported file first, or
@@ -683,10 +683,10 @@ annotation.
   serialised (see "Erased values" in `LEAN-SEMANTIC-DIFFERENCES.md`). A
   string passed to Lean code must be valid UTF-8, including a string in a
   field or returned as the result of a function.
-- **Use `Lean_types`, not the runtime's other modules.** The modules called
-  by compiled Lean code (`Lean_runtime`, `Lean_share`, `Lean_array` and
-  others) are installed beside `Lean_types`, and OxCaml code can refer to
-  them. They are not an interface for OxCaml code. Their functions do not
+- **Use `Lean_types` and `Lean_program`, not the runtime's other
+  modules.** The modules called by compiled Lean code (`Lean_runtime`,
+  `Lean_share`, `Lean_array` and others) are installed beside `Lean_types`,
+  and OxCaml code can refer to them. They are not an interface for OxCaml code. Their functions do not
   check their arguments, and misuse can break invariants on which Lean
   code relies. Generated interfaces also name `Lean_value.t`, the type
   that the runtime gives to a Lean value of any type.

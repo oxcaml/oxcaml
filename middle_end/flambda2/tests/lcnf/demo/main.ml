@@ -42,7 +42,7 @@ let rec depth (tree : Demo.tree) =
   | Node (left, _, right) -> 1 + max (depth left) (depth right)
 
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   let tree = Demo.from_list (List.map nat [5; 3; 8; 1]) in
   Printf.printf "Tree.sum = %d\n" (int (Demo.tree_sum tree));
   Printf.printf "Tree.toList = [%s]\n" (show (Demo.tree_to_list tree));

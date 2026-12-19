@@ -118,7 +118,7 @@ let render name file ~width ~height compute =
 
 (* Usage: mandel.exe [DIRECTORY [WIDTH HEIGHT [SAMPLES [BANDS]]]] *)
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   let argument n name default =
     if Array.length Sys.argv <= n
     then default

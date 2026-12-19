@@ -178,7 +178,7 @@ def main : IO Unit := do
   for line in results do IO.println line
 END
     cat > "${test}_main.ml" <<END || return 1
-let () = Lean_types.Program.start ()
+let () = Lean_program.start ()
 let () = List.iter print_endline $test.results
 END
     program="Run$test"

@@ -352,7 +352,7 @@ let check_internal_panics () =
         (describe_status status) text)
     ["main"; "dedicated"]
 
-(* Exceptions that escape from a program set up by Lean_types.Program.start,
+(* Exceptions that escape from a program set up by Lean_program.start,
    as the entry point of a Lean program is. Lean aborts a program whose stack
    overflows, and ends one that runs out of memory with an internal panic.
    Each exception is raised in a new run of this program, with the arguments
@@ -2065,7 +2065,7 @@ let check_stdin () =
   Sys.remove file;
   check (status = 0) "the lines of standard input, read by several domains"
 
-(* The size of the minor heap after [Lean_types.Program.start]: 8M words,
+(* The size of the minor heap after [Lean_program.start]: 8M words,
    unless the program has chosen a size, which is kept. [start_in_host] leaves
    the size unchanged. The child, run with the arguments [minor-heap], the
    function and the way in which the size is chosen, prints the size before
@@ -2077,8 +2077,8 @@ let minor_heap_after_start start chosen_by =
   then Gc.set { (Gc.get ()) with minor_heap_size = 65536 };
   let before = minor_heap_words () in
   (if start = "start"
-   then Lean_types.Program.start ()
-   else Lean_types.Program.start_in_host ());
+   then Lean_program.start ()
+   else Lean_program.start_in_host ());
   Printf.printf "%d %d" before (minor_heap_words ())
 
 let check_minor_heap () =
@@ -2711,7 +2711,7 @@ let check_get_errors () =
           : float))
     "Lean_types.Float_array.get: index 1, length 1 (expected 0 <= 1 < 1)"
 
-(* Exceptions that escape from Lean's [main], run by [Lean_types.Program.run],
+(* Exceptions that escape from Lean's [main], run by [Lean_program.run],
    while a never-ending task is running. As in Lean, a stack overflow aborts
    with Lean's message and [Out_of_memory] is an internal panic. Any other
    exception ends the program as in OxCaml. In no case does the program wait
@@ -2721,8 +2721,8 @@ let escaping : (string * (unit -> unit)) list =
   ("Failure", fun () -> failwith "escaping") :: uncaught
 
 let run_main_beside_a_task what =
-  Lean_types.Program.start ();
-  Lean_types.Program.run (fun () ->
+  Lean_program.start ();
+  Lean_program.run (fun () ->
       in_place "main, beside a task" (List.assoc what escaping))
 
 let check_escaping_main () =
@@ -2781,7 +2781,7 @@ let unwritable = function
   | "panic! in a task" ->
     in_place "dedicated" (fun () -> ignore (R.lean_panic_fn 0 "a panic" : int))
   | "internal panic" -> (List.assoc "2^(2^32)" panicking) ()
-  | "uncaught error" -> Lean_types.Program.uncaught_error "an error"
+  | "uncaught error" -> Lean_program.uncaught_error "an error"
   | case -> fail "no case %s" case
 
 let check_unwritable () =
@@ -3077,7 +3077,7 @@ let check_waits_with_many_promises () =
    the case and the priority of its tasks, has one worker for the tasks of the
    pool. *)
 let exit_race case priority =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   let started = Atomic.make 0 in
   let task f =
     ignore
@@ -3096,7 +3096,7 @@ let exit_race case priority =
   let exit status () = R.lean_io_exit (R.untag status) in
   let force status () = R.lean_io_force_exit (R.untag status) in
   let panic = List.assoc "2^(2^32)" panicking in
-  Lean_types.Program.run (fun () ->
+  Lean_program.run (fun () ->
       match case with
       | "main returns" ->
         task (exit 23);
@@ -3192,7 +3192,7 @@ let check_exit_races () =
    makes such a pipe its standard output, fills it, and writes to it before
    [main] returns. *)
 let end_with_blocked_stdout () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   let _read, write = Unix.pipe () in
   Unix.set_nonblock write;
   Unix.dup2 write Unix.stdout;
@@ -3202,7 +3202,7 @@ let end_with_blocked_stdout () =
        ignore (Unix.write Unix.stdout block 0 65536 : int)
      done
    with Unix.Unix_error _ -> ());
-  Lean_types.Program.run (fun () -> print_string "not written")
+  Lean_program.run (fun () -> print_string "not written")
 
 let check_blocked_stdout () =
   match run_again_for_a_while ["blocked-stdout"] with
@@ -3280,7 +3280,7 @@ let () =
   | [_; "overflow"; place] ->
     in_place place (fun () -> ignore (deep (Sys.opaque_identity max_int) : int))
   | _ :: "uncaught" :: what :: _ ->
-    Lean_types.Program.start ();
+    Lean_program.start ();
     (List.assoc what uncaught) ()
   | [_; "size"; what; e; d; place] ->
     let _, _, make = List.find (fun (name, _, _) -> name = what) sized in

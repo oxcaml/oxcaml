@@ -50,7 +50,7 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     directory is not empty. A child that writes to a pipe whose handle the
     program has dropped keeps running.
   - In a program whose entry point is OxCaml code that calls
-    `Lean_types.Program.start`, a handle given to a task with a dedicated
+    `Lean_program.start`, a handle given to a task with a dedicated
     thread survives a collection before the task runs, because a new
     domain collects when it enlarges its minor heap.
     `IO.Process.output` and `IO.Process.run` give the input of the child

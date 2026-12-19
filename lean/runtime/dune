@@ -109,6 +109,7 @@
   lean_string
   lean_arrays
   lean_runtime
+  lean_program
   lean_types))
 
 ; The target for which the runtime is built. Lean_version derives from it the

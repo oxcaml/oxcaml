@@ -55,13 +55,13 @@ let entry_point unit ({ arguments; exit_code } : Lean_records.main) =
        of unit %s. *)"
       unit;
     "let () =";
-    "  Lean_types.Program.start ();";
-    "  Lean_types.Program.run (fun () ->";
+    "  Lean_program.start ();";
+    "  Lean_program.run (fun () ->";
     Printf.sprintf "    match %s.main %s() with" unit
-      (if arguments then "(Lean_types.Program.arguments ()) " else "");
+      (if arguments then "(Lean_program.arguments ()) " else "");
     (if exit_code then "    | Ok code -> exit code" else "    | Ok () -> ()");
     "    | Error error ->";
-    "      Lean_types.Program.uncaught_error";
+    "      Lean_program.uncaught_error";
     "        (Init__System__IOError.io_error_to_string error))";
   ]
 
@@ -180,10 +180,10 @@ let lean_unit ~record_of ~marker ~obj_ext file =
    unless the limit on the stack size has been raised. *)
 let task_fiber_stack = "Xfiber_stack_size=1M"
 
-(* The size of the minor heap, in words, that [Lean_types.Program.start]
-   sets. A domain created later starts with the size that the program
-   started with, and would otherwise run a collection to enlarge its minor
-   heap as it starts (see [Lean_task.adopt_minor_heap]). *)
+(* The size of the minor heap, in words, that [Lean_program.start] sets. A
+   domain created later starts with the size that the program started with,
+   and would otherwise run a collection to enlarge its minor heap as it starts
+   (see [Lean_task_pool.adopt_minor_heap]). *)
 let minor_heap = "s=8M"
 
 (* Adds [parameter], of the form [NAME=VALUE], to the runtime parameters of

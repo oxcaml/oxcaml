@@ -157,7 +157,7 @@ check_stale_interface() {
   compile -c -opaque Swap.lean || return 1
   cat > swap_client.ml <<END
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   print_endline Swap.word
 END
   compile -c swap_client.ml || return 1
@@ -176,7 +176,7 @@ check_several_inputs() {
   compile -c Multia.lean Multib.lean || return 1
   cat > multi_client.ml <<END
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   let n = Lean_types.Nat.of_int 3 in
   print_endline (Lean_types.Nat.to_string (Multia.square_succ n));
   print_endline (Lean_types.Nat.to_string (Multib.cube_succ n))
@@ -347,7 +347,7 @@ external box_float32 : float32_u -> float32 = "%box_float32"
 external float_of_float32 : float32 -> float = "%floatoffloat32"
 
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   let s = Scalarnames.scalars in
   Printf.printf "%s %Ld %nd %g %s\\n" s.Scalarnames.name
     (box_int64 s.Scalarnames.wide)
@@ -501,7 +501,7 @@ END
 let show n = Lean_types.Nat.to_string n
 
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   (match found with
    | Some n -> print_endline (show n)
    | None -> print_endline "none");
@@ -569,7 +569,7 @@ def Hole.describe : Hole → String
 END
   cat > clashes_client.ml <<'END'
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   List.iter print_endline
     [ Clashes.foo_bar;
       Clashes.foo_bar_Lean_fooBar;
@@ -606,7 +606,7 @@ END
   runs entry.exe 0 'the entry point\n' || return 1
   cat > entry_client.ml <<END
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   let first = Entry.main_Lean_Main () in
   let second = Entry.main () in
   match first, second with
@@ -700,7 +700,7 @@ END
   compile -c Computedtype.lean || return 1
   cat > computedtype_client.ml <<END
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   let h = Computedtype.holder "x" in
   print_endline (Computedtype.text h.Computedtype.node);
   print_endline (Computedtype.node_desc (Computedtype.make "y"))
@@ -737,7 +737,7 @@ END
   compile -c Unsafedecls.lean || return 1
   cat > unsafedecls_client.ml <<END
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   print_endline Unsafedecls.word;
   print_endline (Lean_types.Nat.to_string (Unsafedecls.count "four"))
 END
@@ -1017,7 +1017,7 @@ def message : String :=
 END
   cat > libuse/main.ml <<END
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   print_endline Greet.message
 END
   cat > libuse/Run.lean <<END
@@ -1593,7 +1593,7 @@ unavailable)"
   done
 }
 
-# A host that starts the runtime with Program.start_in_host keeps its own
+# A host that starts the runtime with Lean_program.start_in_host keeps its own
 # handling of SIGPIPE when Lean code starts a child. SIGPIPE used to be set
 # to be ignored each time a child was started.
 check_host_sigpipe() {
@@ -1605,7 +1605,7 @@ END
   cat > host_child.ml <<END
 let () =
   Sys.Safe.set_signal Sys.sigpipe Sys.Signal_default;
-  Lean_types.Program.start_in_host ();
+  Lean_program.start_in_host ();
   (match Hostchild.start_child () with
    | Ok _ -> ()
    | Error _ -> print_endline "the child failed");
@@ -1629,7 +1629,7 @@ check_minor_heap_at_link() {
   echo 'def heapGreeting : String := "host"' > Heaplib.lean
   cat > heap_host.ml <<END
 let () =
-  Lean_types.Program.start_in_host ();
+  Lean_program.start_in_host ();
   print_endline Heaplib.heap_greeting
 END
   compile $libs Heapmain.lean -o heapmain.exe || return 1
@@ -1919,7 +1919,7 @@ def repaired (n : Nat) : String := (repr n).pretty
 END
   cat > repairs/client.ml <<END
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   print_endline (Repair.repaired (Lean_types.Nat.of_int 7))
 END
   compile_in repairs $rflags -c Repair.lean || return 1
@@ -1972,7 +1972,7 @@ def packed (n : Nat) : String := (repr n).pretty
 END
   cat > forpack/client.ml <<END
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   print_endline (Pack.Inpack.packed (Lean_types.Nat.of_int 42))
 END
   compile_in forpack -O3 -lean $lean -for-pack Pack -c Inpack.lean \
@@ -2051,7 +2051,7 @@ check_options_of_generated_files() {
   echo 'type string = int' > genshadow.ml
   cat > genclient.ml <<END
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   print_endline (Genlib.gen_greet "ml")
 END
   compile -c genshadow.ml || return 1
@@ -2116,7 +2116,7 @@ check_options_that_do_not_apply() {
   fi
   cat > lateclient.ml <<END
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   print_endline (Late.late_greet "archive")
 END
   compile -a Late.lean -o late.cmxa || return 1
@@ -2385,7 +2385,7 @@ check_module_files() {
     'public import Init.Data.Repr' \
     'public def message : String := Std.Format.pretty (repr [square 3])' \
     > Modtwo.lean
-  echo 'let () = Lean_types.Program.start (); print_endline Modtwo.message' \
+  echo 'let () = Lean_program.start (); print_endline Modtwo.message' \
     > modmain.ml
   compile -c Modone.lean Modtwo.lean || return 1
   compile $libs Modone.cmx Modtwo.cmx modmain.ml -o modcache.exe || return 1
@@ -2813,7 +2813,7 @@ END
   for dir in cache library; do
     cat > quick/$dir/main.ml <<'END'
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   print_endline (Hi.greet "OxCaml");
   let n = Hi.fib (Lean_types.Nat.of_int 30) in
   print_endline (Lean_types.Nat.to_string n)
