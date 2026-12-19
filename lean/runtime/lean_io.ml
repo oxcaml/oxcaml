@@ -1033,12 +1033,13 @@ let is_out_of_files = function
    Before that, the sweeps under way on other domains, which may have taken the
    handles that this collection found, finish closing them. Other tasks may take
    the descriptors that the collection freed, so [f] is tried for as long as
-   some handle has been closed since its last attempt. *)
-let retry_out_of_files f =
+   some handle has been closed since its last attempt. [out_of_files] tells
+   whether an exception raised by [f] reports that the descriptors ran out. *)
+let retry_out_of_files ?(out_of_files = is_out_of_files) f =
   let rec retry closed =
     match f () with
     | result -> result
-    | exception e when is_out_of_files e ->
+    | exception e when out_of_files e ->
       close_unreachable ();
       if Atomic.get sweeps > 0 then Mutex.protect sweep_lock ignore;
       let now = Atomic.get released in
@@ -1115,16 +1116,34 @@ let open_handle path flags =
           let fd = Unix.openfile path (Unix.O_CLOEXEC :: flags) 0o666 in
           handle_of_descr fd flags))
 
-(* [Handle.mk]. The modes are [read], [write], [writeNew], [readWrite] and
-   [append], and files are opened as C's [fopen] opens them. *)
+(* Lean's [IO.FS.Mode]. *)
+type mode =
+  | Read
+  | Write
+  | Write_new
+  | Read_write
+  | Append
+
+let mode_of_int mode =
+  match tag mode with
+  | 0 -> Read
+  | 1 -> Write
+  | 2 -> Write_new
+  | 3 -> Read_write
+  | 4 -> Append
+  | _ -> invalid_arg "Lean_io.mode_of_int"
+
+(* Files are opened as C's [fopen] opens them. *)
+let open_flags : mode -> Unix.open_flag list = function
+  | Read -> [O_RDONLY]
+  | Write -> [O_WRONLY; O_CREAT; O_TRUNC]
+  | Write_new -> [O_WRONLY; O_CREAT; O_TRUNC; O_EXCL]
+  | Read_write -> [O_RDWR]
+  | Append -> [O_WRONLY; O_CREAT; O_APPEND]
+
 let lean_io_prim_handle_mk path mode =
   without_nul [path] @@ fun () ->
-  match tag mode with
-  | 0 -> open_handle path [O_RDONLY]
-  | 1 -> open_handle path [O_WRONLY; O_CREAT; O_TRUNC]
-  | 2 -> open_handle path [O_WRONLY; O_CREAT; O_TRUNC; O_EXCL]
-  | 3 -> open_handle path [O_RDWR]
-  | _ -> open_handle path [O_WRONLY; O_CREAT; O_APPEND]
+  open_handle path (open_flags (mode_of_int mode))
 
 (* Moves the input channel to [pos], discarding its buffered input, which the
    output channel may have overwritten. A seek within the buffer would keep the
@@ -1459,7 +1478,11 @@ let metadata ~lstat path =
       let stat = if lstat then Unix.LargeFile.lstat else Unix.LargeFile.stat in
       let st = stat path in
       let file_type =
-        match st.st_kind with S_DIR -> 0 | S_REG -> 1 | S_LNK -> 2 | _ -> 3
+        match st.st_kind with
+        | S_DIR -> 0
+        | S_REG -> 1
+        | S_LNK -> 2
+        | S_CHR | S_BLK | S_FIFO | S_SOCK -> 3
       in
       { accessed = system_time st.st_atime;
         modified = system_time st.st_mtime;
@@ -1694,6 +1717,19 @@ type stdio_config =
     stderr_mode : int#
   }
 
+(* Lean's [IO.Process.Stdio]: how a standard stream of a child is connected. *)
+type stdio =
+  | Piped
+  | Inherit
+  | Null
+
+let stdio_of_int mode =
+  match tag mode with
+  | 0 -> Piped
+  | 1 -> Inherit
+  | 2 -> Null
+  | _ -> invalid_arg "Lean_io.stdio_of_int"
+
 (* Several tasks may wait for a child. Only one of them can be told by the
    system that the child has exited, so the first task to wait asks the system
    ([reaping]) and the others wait for that task, reading the fields with [lock]
@@ -1752,10 +1788,9 @@ let child_environment ~from_parent changes =
   Array.of_list (List.map (fun (n, v) -> n ^ "=" ^ v) vars)
 
 (* Starts the child, whose standard streams are [fds], and returns its process
-   identifier. Raises [Unix_error] for the function [exec], with the error of
-   the system, if the child could not be created or could not run the command.
-   See [lean_process_stubs.c]. The child cannot be created with [Unix.fork],
-   which fails once other domains exist. *)
+   identifier. Raises [Unix_error] if the child could not be created or could
+   not run the command. See [lean_process_stubs.c]. The child cannot be created
+   with [Unix.fork], which fails once other domains exist. *)
 external spawn_process :
   string ->
   string array ->
@@ -1778,7 +1813,8 @@ let spawn_error ~cmd ~cwd error =
     | Some dir -> (
       match (Unix.stat dir).st_kind with
       | S_DIR -> None
-      | _ -> Some (dir, Unix.ENOTDIR)
+      | S_REG | S_CHR | S_BLK | S_LNK | S_FIFO | S_SOCK ->
+        Some (dir, Unix.ENOTDIR)
       | exception Unix.Unix_error (e, _, _) -> Some (dir, e))
   in
   match cwd_error with
@@ -1889,107 +1925,111 @@ let set_signals () =
     Sys.Safe.set_signal Sys.sigpipe Signal_ignore;
     Sys.Safe.set_signal Sys.sigchld Signal_default)
 
-(* [IO.Process.spawn], with [args] and [env] as lists. *)
+(* A standard stream of a child that is being started. [child_fd] becomes the
+   stream in the child. [owned] is whether [child_fd] was opened for the child,
+   in which case this process closes it once the child exists. [parent_fd] is
+   the end that this process keeps of a pipe to or from the child. *)
+type child_stream =
+  { child_fd : Unix.file_descr;
+    owned : bool;
+    parent_fd : Unix.file_descr option
+  }
+
+(* The child could not be created, or could not run the command. *)
+exception Exec_failed of Unix.error
+
+(* Opens stream [i] of a child. There is a pipe for each piped stream. The child
+   reads from the first end of the pipe for its standard input, and writes to
+   the second end of the others. *)
+let open_child_stream i (mode : stdio) =
+  match mode with
+  | Piped ->
+    let read, write = Unix.pipe ~cloexec:true () in
+    if i = 0
+    then { child_fd = read; owned = true; parent_fd = Some write }
+    else { child_fd = write; owned = true; parent_fd = Some read }
+  | Inherit ->
+    let child_fd = [| Unix.stdin; Unix.stdout; Unix.stderr |].(i) in
+    { child_fd; owned = false; parent_fd = None }
+  | Null -> (
+    (* As libuv does, the null device is opened for reading as standard input,
+       and for reading and writing otherwise. Lean reports a failure to open it
+       as a failure to run the command. *)
+    let access = if i = 0 then Unix.O_RDONLY else Unix.O_RDWR in
+    match Unix.openfile "/dev/null" [O_CLOEXEC; access] 0 with
+    | child_fd -> { child_fd; owned = true; parent_fd = None }
+    | exception Unix.Unix_error (error, _, _) -> raise (Exec_failed error))
+
+let close_child_end stream = if stream.owned then close_noerr stream.child_fd
+
+let close_child_stream stream =
+  close_child_end stream;
+  Option.iter close_noerr stream.parent_fd
+
+(* Opens the standard streams of a child, in order. Leaves no descriptor open if
+   one of them cannot be opened. *)
+let open_child_streams stdio =
+  let opened =
+    List.fold_left
+      (fun streams mode ->
+        match open_child_stream (List.length streams) mode with
+        | stream -> stream :: streams
+        | exception exn ->
+          List.iter close_child_stream streams;
+          raise exn)
+      [] stdio
+  in
+  Array.of_list (List.rev opened)
+
 let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
   let strings =
     (cmd :: args) @ Option.to_list cwd
     @ List.concat_map (fun (n, v) -> n :: Option.to_list v) env
   in
-  let modes =
-    [| tag config.stdin_mode; tag config.stdout_mode; tag config.stderr_mode |]
+  without_nul strings @@ fun () ->
+  let stdin_mode = stdio_of_int config.stdin_mode in
+  let stdio =
+    [ stdin_mode;
+      stdio_of_int config.stdout_mode;
+      stdio_of_int config.stderr_mode ]
   in
-  (* There is a pipe for each piped stream. The child reads from the first end
-     of the pipe for its standard input, and writes to the second end of the
-     others. *)
-  let pipes = Array.make 3 None in
-  let child_end i =
-    Option.map (fun (r, w) -> if i = 0 then r else w) pipes.(i)
+  let argv = Array.of_list (cmd :: args) in
+  let env =
+    if inherit_env && List.is_empty env
+    then None
+    else Some (child_environment ~from_parent:inherit_env env)
   in
-  let parent_end i =
-    Option.map (fun (r, w) -> if i = 0 then w else r) pipes.(i)
-  in
-  let null = ref [] in
-  let close_null () =
-    let fds = !null in
-    null := [];
-    List.iter close_noerr fds
-  in
+  (* Returns the process identifier of the child and the ends of its pipes that
+     this process keeps. Leaves no descriptor open if it fails. *)
   let start () =
-    let env =
-      if inherit_env && env = []
-      then None
-      else Some (child_environment ~from_parent:inherit_env env)
-    in
-    let fd i mode =
-      match mode, child_end i with
-      | 0, Some fd -> fd
-      | 2, _ ->
-        (* As libuv does, the null device is opened for reading as standard
-           input, and for reading and writing otherwise. Lean reports a failure
-           to open it as a failure to run the command. *)
-        let access = if i = 0 then Unix.O_RDONLY else Unix.O_RDWR in
-        let fd =
-          try Unix.openfile "/dev/null" [O_CLOEXEC; access] 0
-          with Unix.Unix_error (error, _, _) ->
-            raise (Unix.Unix_error (error, "exec", cmd))
+    Mutex.protect spawn_lock (fun () ->
+        let streams = open_child_streams stdio in
+        let fds = Array.map (fun stream -> stream.child_fd) streams in
+        let exec () =
+          try spawn_process cmd argv env cwd fds setsid
+          with Unix.Unix_error (error, _, _) -> raise (Exec_failed error)
         in
-        null := fd :: !null;
-        fd
-      | _ -> [| Unix.stdin; Unix.stdout; Unix.stderr |].(i)
-    in
-    let pid =
-      Mutex.protect spawn_lock (fun () ->
-          Array.iteri
-            (fun i mode ->
-              if mode = 0 then pipes.(i) <- Some (Unix.pipe ~cloexec:true ()))
-            modes;
-          let fds = Array.mapi fd modes in
-          spawn_process cmd (Array.of_list (cmd :: args)) env cwd fds setsid)
-    in
-    close_null ();
-    pid
-  in
-  let close_child_ends () =
-    for i = 0 to 2 do
-      Option.iter close_noerr (child_end i)
-    done
-  in
-  let finish pid =
-    close_child_ends ();
-    Ok
-      { child_stdin = parent_stream 0 (parent_end 0);
-        child_stdout = parent_stream 1 (parent_end 1);
-        child_stderr = parent_stream 2 (parent_end 2);
-        process = new_process ~pid ~group:setsid
-      }
-  in
-  (* As [start], but leaves no descriptor open if it fails. *)
-  let attempt () =
-    match start () with
-    | pid -> pid
-    | exception exn ->
-      close_null ();
-      Array.iteri
-        (fun i pipe ->
-          Option.iter
-            (fun (r, w) ->
-              close_noerr r;
-              close_noerr w)
-            pipe;
-          pipes.(i) <- None)
-        pipes;
-      raise exn
+        match exec () with
+        | pid ->
+          Array.iter close_child_end streams;
+          pid, Array.map (fun stream -> stream.parent_fd) streams
+        | exception exn ->
+          Array.iter close_child_stream streams;
+          raise exn)
   in
   (* A file that is open for writing cannot be executed ([ETXTBSY]). The command
      may be a file that the program has written through a handle that it has
      dropped, and that a minor collection can no longer find. *)
-  let attempt () =
-    try attempt ()
-    with Unix.Unix_error (error, "exec", _) when is_text_busy error ->
+  let start () =
+    try start ()
+    with Exec_failed error when is_text_busy error ->
       close_unreachable ();
-      attempt ()
+      start ()
   in
-  without_nul strings @@ fun () ->
+  let out_of_files = function
+    | Exec_failed (EMFILE | ENFILE) -> true
+    | exn -> is_out_of_files exn
+  in
   set_signals ();
   reap_children ();
   (* The child, or a program that it starts, may execute a file that the program
@@ -1998,13 +2038,17 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
   (* As in Lean, standard output is flushed if the child inherits standard
      input, and a failure to flush (on a full device, or a full non-blocking
      pipe) is ignored. *)
-  if modes.(0) = 1 then flush_stdout ();
-  match retry_out_of_files attempt with
-  | pid -> finish pid
-  | exception Unix.Unix_error (ENOMEM, "exec", _) ->
-    Error (decode_unix_error ENOMEM)
-  | exception Unix.Unix_error (error, "exec", _) ->
-    Error (spawn_error ~cmd ~cwd error)
+  (match stdin_mode with Inherit -> flush_stdout () | Piped | Null -> ());
+  match retry_out_of_files ~out_of_files start with
+  | pid, parent_fds ->
+    Ok
+      { child_stdin = parent_stream 0 parent_fds.(0);
+        child_stdout = parent_stream 1 parent_fds.(1);
+        child_stderr = parent_stream 2 parent_fds.(2);
+        process = new_process ~pid ~group:setsid
+      }
+  | exception Exec_failed ENOMEM -> Error (decode_unix_error ENOMEM)
+  | exception Exec_failed error -> Error (spawn_error ~cmd ~cwd error)
   | exception Unix.Unix_error (error, _, _) -> Error (decode_unix_error error)
 
 (* Whether the child has exited, waiting for it to exit if [block], without
