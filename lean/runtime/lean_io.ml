@@ -38,29 +38,15 @@
    The errors, the streams, the handles, the file system and the processes are
    in the units included below. *)
 
+open Lean_prim
 include Lean_io_error
 include Lean_stream
 include Lean_handle
 include Lean_file_system
 include Lean_process
 
-external untag : int -> int# = "%untag_int"
-
-external tag : int# -> int = "%tag_int"
-
-external box_int64 : int64_u -> int64 = "%box_int64"
-
-external unbox_int64 : int64 -> int64_u = "%unbox_int64"
-
-(* The environment, the clock and randomness *)
-
-(* A monotonic clock, which [Unix] does not provide (see [lean_platform.c]). The
-   number of nanoseconds is unsigned. *)
-external now_nanos : unit -> (int64[@unboxed])
-  = "lean_monotonic_nanos_bytecode" "lean_monotonic_nanos"
-
-(* For computing intervals, which fit in an [int]. *)
-let nanos () = Int64.to_int (now_nanos ())
+(* The environment, the clock and randomness. The clock is the monotonic clock
+   of [Lean_backoff]. *)
 
 let lean_io_getenv name =
   if String.equal name ""
@@ -70,18 +56,19 @@ let lean_io_getenv name =
   else Option.map make_valid_utf_8 (Sys.getenv_opt name)
 
 let lean_io_mono_nanos_now () =
-  Lean_nat.lean_uint64_to_nat (unbox_int64 (now_nanos ()))
+  Lean_nat.lean_uint64_to_nat (unbox_int64 (Lean_backoff.monotonic_nanos ()))
 
 let lean_io_mono_ms_now () =
   Lean_nat.lean_uint64_to_nat
-    (unbox_int64 (Int64.unsigned_div (now_nanos ()) 1_000_000L))
+    (unbox_int64
+       (Int64.unsigned_div (Lean_backoff.monotonic_nanos ()) 1_000_000L))
 
 (* As in Lean, a count too large for a byte array is an [ENOMEM] error, the
    whole array is allocated before it is filled, and only a failure to open the
    device names the device. *)
 let lean_io_get_random_bytes count =
   match usize_to_int count with
-  | 0 -> Ok (Lean_sarray.Byte_array.create ~capacity:0)
+  | 0 -> Ok (Lean_sarray.Byte_array.empty ())
   | count when count > Sys.max_string_length -> Error (decode_unix_error ENOMEM)
   | count -> (
     let buffer = Bytes.create count in
@@ -114,9 +101,9 @@ let lean_dbg_sleep ms (f : unit -> 'a) =
      handle the program has dropped, may be waiting for a handle to be closed
      while the program sleeps. *)
   close_young ();
-  let until = nanos () + (tag ms * 1_000_000) in
+  let until = Lean_backoff.now () + (tag ms * 1_000_000) in
   let rec wait () =
-    let left = until - nanos () in
+    let left = until - Lean_backoff.now () in
     if left > 0
     then (
       (try Unix.sleepf (Float.of_int left /. 1e9)
@@ -127,9 +114,9 @@ let lean_dbg_sleep ms (f : unit -> 'a) =
   f ()
 
 let lean_io_timeit message (f : unit -> 'a io) =
-  let start = nanos () in
+  let start = Lean_backoff.now () in
   let result = f () in
-  let seconds = Float.of_int (nanos () - start) /. 1e9 in
+  let seconds = Float.of_int (Lean_backoff.now () - start) /. 1e9 in
   let text =
     if seconds < 1.
     then Printf.sprintf "%s %.3gms\n" message (seconds *. 1e3)
