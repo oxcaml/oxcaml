@@ -839,9 +839,16 @@ let rec typexp copy_scope s ty =
                   Tsubst (ty, None) -> ty
                 | Tconstr _ | Tquote _ | Tsplice _ | Tnil | Tof_kind _ ->
                     typexp copy_scope s more
+                | Tvar tv when should_duplicate_vars ->
+                    (* Substitute the row variable's jkind like any other
+                       variable's, so that saving prepares it. *)
+                    newpersty
+                      (Tvar { tv with jkind = jkind copy_scope s tv.jkind })
+                | Tunivar tv when should_duplicate_vars ->
+                    newpersty
+                      (Tunivar { tv with jkind = jkind copy_scope s tv.jkind })
                 | Tunivar _ | Tvar _ ->
-                    if should_duplicate_vars then newpersty mored
-                    else if dup && is_Tvar more then newgenty mored
+                    if dup && is_Tvar more then newgenty mored
                     else more
                 | _ -> assert false
               in
