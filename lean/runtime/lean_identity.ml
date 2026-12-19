@@ -212,9 +212,11 @@ end
 
 (** Tables from blocks to values, for one domain at a time. *)
 module Table (Keys : Keys) = struct
-  type t =
+  type 'a t =
     { mutable keys : Keys.t;
-      mutable values : Obj.t array;
+      mutable values : 'a array;
+      no_value : 'a;
+          (** The contents of the entries of [values] that are not in use. *)
       mutable count : int;
       mutable indexed : int;
           (** The entries below [indexed] are in [index], under the addresses
@@ -238,14 +240,13 @@ module Table (Keys : Keys) = struct
       mutable sweep_at : int
     }
 
-  let no_value = Obj.repr 0
-
   let initial_bits = 6
 
-  let create () =
+  let create no_value =
     let capacity = 1 lsl initial_bits in
     { keys = Keys.create capacity;
       values = Array.make capacity no_value;
+      no_value;
       count = 0;
       indexed = 0;
       index = Array.make (2 * capacity) 0;
@@ -286,7 +287,7 @@ module Table (Keys : Keys) = struct
     if t.count = capacity
     then (
       let keys = Keys.create (2 * capacity) in
-      let values = Array.make (2 * capacity) no_value in
+      let values = Array.make (2 * capacity) t.no_value in
       let index = Array.make (4 * capacity) 0 in
       Keys.copy t.keys keys t.count;
       Array.blit t.values 0 values 0 t.count;
@@ -316,7 +317,7 @@ module Table (Keys : Keys) = struct
         incr kept)
     done;
     t.keys <- keys;
-    Array.fill t.values !kept (t.count - !kept) no_value;
+    Array.fill t.values !kept (t.count - !kept) t.no_value;
     t.count <- !kept;
     clear_index t
 
@@ -405,35 +406,41 @@ module Table (Keys : Keys) = struct
     then Gc.minor ()
 end
 
+module Weak_table = Table (Weak_keys)
+
+(* Protects [table], [next_id] and [patience]. *)
+let lock = Mutex.create ()
+
+let table = Weak_table.create 0
+
+let next_id = ref 1
+
 (** The number of times that a request brings the index up to date before it
     searches the entries one by one instead. *)
 let patience = ref 3
-
-module For_testing = struct
-  let without_index f =
-    let saved = !patience in
-    patience := 0;
-    Fun.protect f ~finally:(fun () -> patience := saved)
-end
-
-module Weak_table = Table (Weak_keys)
-
-let table = Weak_table.create ()
-
-let lock = Mutex.create ()
-
-let next_id = ref 1
 
 let locked_id x =
   Weak_table.reserve table;
   let e = Weak_table.locate table x !patience in
   if e >= 0
-  then (Obj.obj (Weak_table.value table e) : int)
+  then Weak_table.value table e
   else
     let id = !next_id in
     next_id := id + 1;
-    Weak_table.add table x (Obj.repr id) e;
+    Weak_table.add table x id e;
     id
+
+module For_testing = struct
+  let without_index f =
+    let exchange value =
+      Mutex.protect lock (fun () ->
+          let previous = !patience in
+          patience := value;
+          previous)
+    in
+    let saved = exchange 0 in
+    Fun.protect f ~finally:(fun () -> ignore (exchange saved : int))
+end
 
 (** The identities that a domain has obtained recently. Each domain has a table
     of its own, which it consults before the shared table and without the lock.
@@ -516,21 +523,29 @@ let id (x : Obj.t) : int =
 
 (** A table from blocks to values, for a single traversal by a single domain.
     The table keeps its keys alive, and finds them by address in the same way as
-    the table above. *)
+    the table above. A value is stored as the option that [find] returns, so
+    that [find] allocates nothing. *)
 module Map = struct
   module Strong_table = Table (Strong_keys)
 
-  type 'a t = Strong_table.t
+  type 'a t =
+    { table : 'a option Strong_table.t;
+      patience : int  (** The value of [patience] when the table was created. *)
+    }
 
-  let create () : 'a t = Strong_table.create ()
+  let create () =
+    { table = Strong_table.create None;
+      patience = Mutex.protect lock (fun () -> !patience)
+    }
 
-  let find (t : 'a t) key : 'a option =
-    let e = Strong_table.locate t key !patience in
-    if e >= 0 then Some (Obj.obj (Strong_table.value t e)) else None
+  let find t key =
+    let e = Strong_table.locate t.table key t.patience in
+    if e >= 0 then Strong_table.value t.table e else None
 
   (** Adds a key that is not in the table. *)
-  let add (t : 'a t) key (value : 'a) =
-    Strong_table.reserve t;
-    let e = Strong_table.locate t key !patience in
-    if e < 0 then Strong_table.add t key (Obj.repr value) e
+  let add t key value =
+    let value = Some value in
+    Strong_table.reserve t.table;
+    let e = Strong_table.locate t.table key t.patience in
+    if e < 0 then Strong_table.add t.table key value e
 end

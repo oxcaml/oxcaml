@@ -36,8 +36,10 @@ module For_testing : sig
   (** Runs the function in a mode in which requests never bring the index of
       addresses up to date. A request that finds the index out of date searches
       the entries one by one instead, as happens when other domains cause
-      compactions faster than the index can keep up. This changes a process-wide
-      setting, so it must only be used while no other domain makes requests. *)
+      compactions faster than the index can keep up. This applies to [id], and
+      to the tables of [Map] that are created while the function runs. It
+      changes a process-wide setting, so it must only be used while no other
+      domain makes requests. *)
   val without_index : (unit -> 'a) -> 'a
 end
 
