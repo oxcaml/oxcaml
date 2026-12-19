@@ -664,7 +664,7 @@ let rec size (V.Node (_, children) : V.rose) =
   List.fold_left (fun n child -> n + size child) 1 children
 
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   print_endline (show one);
   print_endline (V.single_text "text");
   let b = V.bounded in
@@ -2243,7 +2243,7 @@ END
 let size (Gentree.Node children) = List.length children
 
 let () =
-  Lean_types.Program.start ();
+  Lean_program.start ();
   Printf.printf "%d\n" (size Gentree.gen_leaf)
 END
   compile -unboxed-types -c Gentree.lean
