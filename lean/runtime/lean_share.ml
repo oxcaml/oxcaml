@@ -60,22 +60,3 @@ type t : value mod portable contended = { value : Lean_value.t }
 let[@inline] get t = t.value
 
 let[@inline] share value = { value }
-
-(** The index of the first field of the environment of a closure. The fields
-    before it contain code pointers and unboxed values, and must not be
-    visited. *)
-let start_of_environment closure =
-  let info = Obj.raw_field closure 1 in
-  Nativeint.to_int
-    (Nativeint.shift_right_logical (Nativeint.shift_left info 9) 10)
-
-(** The closure block that contains [infix], a pointer into the middle of a set
-    of closures. *)
-let enclosing_closure infix =
-  Obj.add_offset infix (Int32.of_int (-(Obj.size infix * (Sys.word_size / 8))))
-
-(** The length of the scannable prefix of [block], a constructor block. *)
-let scannable_fields block =
-  match Obj.Uniform_or_mixed.(repr (of_block block)) with
-  | Uniform -> Obj.size block
-  | Mixed { scannable_prefix_len } -> scannable_prefix_len

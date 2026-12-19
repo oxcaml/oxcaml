@@ -34,10 +34,3 @@
     describes what could not be copied: a reference, an external object, a thunk
     or task that has no value, or a promise that has not been resolved. *)
 val copy : Lean_value.t -> (Lean_value.t, string) result
-
-(** Whether a custom block is a boxed number ([int64], [nativeint], [int32] or
-    [float32]) rather than an external object. *)
-val is_number : Obj.t -> bool
-
-(** Whether a value is a task that has not finished. *)
-val is_unfinished_task : Obj.t -> bool

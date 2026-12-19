@@ -41,17 +41,3 @@ val get : t -> Lean_value.t
 
 (** The value, as one that may be passed to another domain. *)
 val share : Lean_value.t -> t
-
-(** The layout of blocks, for use by [Lean_copy] and [Lean_share_common]. *)
-
-(** The length of the scannable prefix of a constructor block. This is the
-    number of fields, unless the block is a mixed block. Not for closures, whose
-    first fields contain code pointers (see [start_of_environment]). *)
-val scannable_fields : Obj.t -> int
-
-(** The index of the first field of the environment of a closure. *)
-val start_of_environment : Obj.t -> int
-
-(** The closure block that contains a pointer into the middle of a set of
-    closures. *)
-val enclosing_closure : Obj.t -> Obj.t

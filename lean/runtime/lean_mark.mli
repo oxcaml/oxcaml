@@ -71,3 +71,9 @@ val nothing : t
 
 (** The value itself if it is a mark, and [nothing] otherwise. *)
 val find : Obj.t -> t
+
+(** An upper bound on the number of fields of an object that has a mark. All
+    those fields are values. A block with more fields, or one whose first field
+    is not a value, therefore has no mark, and its first field need not be
+    examined. *)
+val max_fields : int

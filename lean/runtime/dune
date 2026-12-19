@@ -71,6 +71,7 @@
   lean_thunk
   lean_task
   lean_sync
+  lean_block
   lean_copy
   lean_share_common
   lean_io

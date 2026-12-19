@@ -42,9 +42,9 @@
    from an object of the runtime that has no mark (such as a handle or a child
    process), and such an object must keep its identity. Such an object always
    contains a value that is kept unchanged, and is therefore never equal to
-   another object. A promise is kept unchanged for the same reason as in
-   [Lean_copy.refuse_promise]: a constructor that contains the same task would
-   look identical to it. *)
+   another object. A promise is kept unchanged for the reason given for
+   [Lean_block.Promise]: a constructor that contains the same task would look
+   identical to it. *)
 
 type shape =
   | Kept
@@ -82,37 +82,16 @@ let make_array size (subterms : Obj.t array) =
     (Lean_array.init size (fun i -> Lean_value.unsafe_from_obj subterms.(i)))
 
 let shape block =
-  let tag = Obj.tag block in
-  if tag = 0
-  then
-    let scannable = Lean_share.scannable_fields block in
-    if Obj.size block = 0
-    then Kept
-    else if scannable = 0 || scannable > 8
-    then Fields
-    else
-      match Lean_mark.kind (Lean_mark.find (Obj.field block 0)) with
-      | Array -> Elements
-      | Byte_array -> Bytes
-      | Float_array -> Floats
-      | Ref | Thunk | Task -> Kept
-      | Nothing ->
-        if
-          Obj.size block = 1
-          && scannable = 1
-          && Lean_copy.is_unfinished_task (Obj.field block 0)
-        then Kept
-        else Fields
-  else if
-    tag = Obj.string_tag || tag = Obj.double_tag || tag = Obj.double_array_tag
-    || (tag = Obj.custom_tag && Lean_copy.is_number block)
-  then Leaf
-  else if
-    tag >= Obj.no_scan_tag || tag = Obj.closure_tag || tag = Obj.infix_tag
-    || tag = Obj.cont_tag || tag = Obj.lazy_tag || tag = Obj.forward_tag
-    || tag = Obj.forcing_tag || tag = Obj.object_tag
-  then Kept
-  else Fields
+  match Lean_block.classify block with
+  | Array -> Elements
+  | Byte_array -> Bytes
+  | Float_array -> Floats
+  | Leaf -> Leaf
+  | Constructor ->
+    (* A block of tag 0 that has no fields, such as an empty OxCaml array, has
+       nothing to share. *)
+    if Obj.tag block = 0 && Obj.size block = 0 then Kept else Fields
+  | Ref | Thunk | Task | Promise | Closure | Infix | External -> Kept
 
 let[@inline] mix hash x =
   let hash = (hash + x) * 0x9E3779B97F4A7C1 in
@@ -132,17 +111,6 @@ let hash_words hash block ~first ~last =
   done;
   !hash
 
-(** The bits of a boxed number. A 32-bit number does not set the rest of its
-    word. *)
-let number_bits number =
-  let narrow =
-    List.exists
-      (Nativeint.equal (Obj.raw_field number 0))
-      [Obj.raw_field (Obj.repr 0l) 0; Obj.raw_field (Obj.repr 0.s) 0]
-  in
-  let bits = Obj.raw_field number 1 in
-  if narrow then Nativeint.logand bits 0xFFFF_FFFFn else bits
-
 let float_bits floats i = Int64.bits_of_float (Float.Array.get floats i)
 
 let rec same_elements size same i =
@@ -153,7 +121,7 @@ let hash_leaf leaf =
   if tag = Obj.string_tag
   then Hashtbl.hash (Obj.obj leaf : string)
   else if tag = Obj.custom_tag
-  then mix (word leaf 0) (Nativeint.to_int (number_bits leaf))
+  then mix (word leaf 0) (Nativeint.to_int (Lean_block.number_bits leaf))
   else hash_words tag leaf ~first:0 ~last:(Obj.size leaf - 1)
 
 let same_leaf a b =
@@ -165,7 +133,7 @@ let same_leaf a b =
   else if tag = Obj.custom_tag
   then
     Nativeint.equal (Obj.raw_field a 0) (Obj.raw_field b 0)
-    && Nativeint.equal (number_bits a) (number_bits b)
+    && Nativeint.equal (Lean_block.number_bits a) (Lean_block.number_bits b)
   else Obj.size a = Obj.size b && same_words a b ~first:0 ~last:(Obj.size a - 1)
 
 (* Equal arrays have equal leaves, since every leaf but the last is full. *)
@@ -320,7 +288,7 @@ let share_block sharing source =
     ready
   | Fields ->
     let size = Obj.size source in
-    let scannable = Lean_share.scannable_fields source in
+    let scannable = Lean_block.scannable_fields source in
     let ready, hash, changed =
       subterms sharing ~count:scannable (Obj.field source)
         ~hash:(mix (Obj.tag source) size)
@@ -333,7 +301,7 @@ let share_block sharing source =
            ~same:(fun other ->
              Obj.tag other = Obj.tag source
              && Obj.size other = size
-             && Lean_share.scannable_fields other = scannable
+             && Lean_block.scannable_fields other = scannable
              && same_subterms scannable (Obj.field other)
              && same_words other source ~first:scannable ~last:(size - 1))
            (fun () ->
@@ -414,7 +382,7 @@ let hash (block : Lean_value.t) : int =
       !hash
     | Fields ->
       let size = Obj.size block in
-      let scannable = Lean_share.scannable_fields block in
+      let scannable = Lean_block.scannable_fields block in
       let hash = ref (mix (Obj.tag block) size) in
       for i = 0 to scannable - 1 do
         hash := mix !hash (identity (Obj.field block i))
@@ -443,10 +411,10 @@ let equal (a : Lean_value.t) (b : Lean_value.t) : bool =
             0
      | Fields ->
        let size = Obj.size a in
-       let scannable = Lean_share.scannable_fields a in
+       let scannable = Lean_block.scannable_fields a in
        Obj.tag b = Obj.tag a
        && Obj.size b = size
-       && Lean_share.scannable_fields b = scannable
+       && Lean_block.scannable_fields b = scannable
        && same_elements scannable (fun i -> Obj.field a i == Obj.field b i) 0
        && same_words a b ~first:scannable ~last:(size - 1)
 
@@ -529,7 +497,7 @@ let share_common_in_state factory ((map, set) : state) (value : Lean_value.t) :
            else make_array size shared);
         true)
     | Fields -> (
-      let scannable = Lean_share.scannable_fields source in
+      let scannable = Lean_block.scannable_fields source in
       match subterms scannable (Obj.field source) with
       | None -> false
       | Some shared ->
