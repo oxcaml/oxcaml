@@ -147,6 +147,16 @@ val for_loop_probability : int
 
 val extreme_loop_bound_probability : int
 
+val unboxed_unit_probability : int
+
+val fuelless_recursive_function_probability : int
+
+(** When a recursive set is generated for a function type such as [a -> b -> c],
+    the probability that its first function returns a closure: it takes [a] (or
+    only the fuel) and returns a [b -> c], rather than taking [a] and [b] and
+    returning [c]. *)
+val recursive_function_result_probability : int
+
 type assertion_mode =
   | Disabled
   | Unreachable_only
@@ -189,7 +199,9 @@ module Swarm : sig
       stack_functions : bool;
       gc_calls : bool;
       deep_recursion : bool;
-      for_loops : bool
+      for_loops : bool;
+      unboxed_unit : bool;
+      let_rec_shapes : bool
     }
 
   val create : Random.State.t -> t

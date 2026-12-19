@@ -91,17 +91,25 @@ end
 
 (* The functions of a set of local recursive functions. *)
 module Recursion = struct
+  type member =
+    { name : Name.t;
+      params : Ty.t list;
+      result : Ty.t;
+      takes_fuel : bool
+          (* Whether the fuel is the first parameter, before [params]. A
+             function that does not call the others takes none. *)
+    }
+
   type t =
     { fuel : Name.t;
-          (* Each function takes this as an argument, and calls between them
-             decrease it to ensure termination. *)
-      functions : Local_function.t list
+          (* Calls between the functions decrease it to ensure termination. *)
+      members : member list
     }
 
   let fuel_ty = Ty.Number (NumberTy.boxed Int)
 
-  (* The functions that [start] calls, directly or not, and [start]. *)
-  let reachable ~callees start =
+  (* The functions that [roots] call, directly or not, and [roots]. *)
+  let reachable ~callees roots =
     let rec visit reached = function
       | [] -> reached
       | name :: names ->
@@ -109,7 +117,7 @@ module Recursion = struct
         then visit reached names
         else visit (name :: reached) (callees name @ names)
     in
-    visit [] [start]
+    visit [] roots
 end
 
 module Env = struct
@@ -268,7 +276,7 @@ let is_value ty =
   | Ty.Array _ | Ty.Bool | Ty.String | Ty.Variant _ | Ty.Or_null _ | Ty.Arrow _
     ->
     true
-  | Ty.Unboxed_tuple _ -> false
+  | Ty.Unboxed_tuple _ | Ty.Unit_u -> false
 
 let maybe_assert (st : State.t) ~f =
   match st.swarm.assertions with
@@ -539,6 +547,10 @@ let rec gen_type ?(arrows = true) (st : State.t) =
         && with_probability st ~probability:Config.closure_probability
       then gen_arrow_type st
       else if
+        st.swarm.unboxed_unit
+        && with_probability st ~probability:Config.unboxed_unit_probability
+      then Ty.Unit_u
+      else if
         st.swarm.or_null
         && with_probability st ~probability:Config.or_null_probability
       then Ty.Or_null (gen_or_null_payload_type st)
@@ -660,7 +672,7 @@ let places (st : State.t) (env : Env.t) ~for_write =
           components
         |> List.concat
       | Ty.Number _ | Ty.Bool | Ty.String | Ty.Variant _ | Ty.Or_null _
-      | Ty.Arrow _ ->
+      | Ty.Arrow _ | Ty.Unit_u ->
         []
     in
     here @ children
@@ -846,7 +858,8 @@ let gen_scalar_const (st : State.t) (ty : Ty.t) =
                   Char.chr (Random.State.int st.random_state 256))
           in
           Expr.String_const value)
-    | Array _ | Unboxed_tuple _ | Record _ | Variant _ | Or_null _ | Arrow _ ->
+    | Array _ | Unboxed_tuple _ | Record _ | Variant _ | Or_null _ | Arrow _
+    | Unit_u ->
       Misc.fatal_errorf "gen_scalar_const: expected a scalar type"
   in
   Gen.map const
@@ -1440,19 +1453,19 @@ and gen_lambda ?(curried = true) (st : State.t) (env : Env.t) params result_ty =
 and gen_recursive_call (st : State.t) (env : Env.t) result_ty =
   match env.recursion with
   | None -> Gen.unavailable
-  | Some { fuel; functions } ->
-    let functions =
+  | Some { fuel; members } ->
+    let members =
       List.filter
-        (fun ({ result; _ } : Local_function.t) ->
+        (fun ({ result; _ } : Recursion.member) ->
           can_convert st result result_ty)
-        functions
+        members
     in
     Gen.when_
-      (st.recursive_calls_remaining > 0 && not (List.is_empty functions))
+      (st.recursive_calls_remaining > 0 && not (List.is_empty members))
       (fun () ->
         st.recursive_calls_remaining <- st.recursive_calls_remaining - 1;
-        let { Local_function.name; params; result } =
-          random_element st functions
+        let { Recursion.name; params; result; takes_fuel } =
+          random_element st members
         in
         st.recursive_callees <- name :: st.recursive_callees;
         let func =
@@ -1469,106 +1482,194 @@ and gen_recursive_call (st : State.t) (env : Env.t) result_ty =
             }
         in
         let args = List.map (gen_value st env) params in
-        convert_value st result result_ty
-          (Expr.Apply { func; args = fuel :: args }))
+        let args = if takes_fuel then fuel :: args else args in
+        convert_value st result result_ty (Expr.Apply { func; args }))
 
 (* Local mutually recursive functions, which capture the immutable variables in
    scope, and a call to the first one with a small amount of fuel. For a
-   function type, the call is a partial application and returns a function
-   value. *)
+   function type, the call returns a function value: it is a partial
+   application, unless the first function takes no other parameter than the fuel
+   and returns a function. *)
 and gen_let_rec (st : State.t) (env : Env.t) ty =
   Gen.when_
     (st.swarm.recursive_functions && st.let_recs_remaining > 0)
     (fun () ->
       st.let_recs_remaining <- st.let_recs_remaining - 1;
+      let shapes = st.swarm.let_rec_shapes in
       let gen_params () =
         List.init
           (random_int_in_range st ~min:0 ~max:Config.max_recursive_param_count)
           (fun _ -> gen_type ~arrows:false st)
       in
+      let member ~takes_fuel params result =
+        { Recursion.name = State.fresh st; params; result; takes_fuel }
+      in
       let first =
         match Ty.uncurry ty with
-        | [], _ -> gen_params (), ty
-        | params, result -> params, result
+        | [], _ -> member ~takes_fuel:true (gen_params ()) ty
+        | params, result ->
+          let count = List.length params in
+          let count =
+            if
+              shapes
+              && with_probability st
+                   ~probability:Config.recursive_function_result_probability
+            then Random.State.int st.random_state count
+            else count
+          in
+          member ~takes_fuel:true (List.take count params)
+            (Ty.curry (List.drop count params) result)
       in
-      let signatures =
-        first
-        :: List.init
-             (random_int_in_range st ~min:0
-                ~max:(Config.max_recursive_functions - 1))
-             (fun _ -> gen_params (), gen_type ~arrows:false st)
+      let gen_other () =
+        let params = gen_params () in
+        let result = gen_type ~arrows:shapes st in
+        let fuelless =
+          shapes
+          && with_probability st
+               ~probability:Config.fuelless_recursive_function_probability
+        in
+        (* A function needs a parameter, which can be one that takes no
+           space. *)
+        let unit_only =
+          fuelless && st.swarm.unboxed_unit
+          && (List.is_empty params || Random.State.bool st.random_state)
+        in
+        match params with
+        | _ when unit_only -> member ~takes_fuel:false [Ty.Unit_u] result
+        | _ :: _ -> member ~takes_fuel:(not fuelless) params result
+        | [] -> member ~takes_fuel:true [] result
       in
-      let functions =
-        List.map
-          (fun (params, result) ->
-            { Local_function.name = State.fresh st; params; result })
-          signatures
+      let others =
+        List.init
+          (random_int_in_range st ~min:0
+             ~max:(Config.max_recursive_functions - 1))
+          (fun _ -> gen_other ())
       in
+      let members = first :: others in
       let generated =
         List.map
-          (fun function_ ->
-            function_, gen_recursive_function st env ~functions function_)
-          functions
+          (fun member -> member, gen_recursive_function st env ~members member)
+          members
       in
-      let first = List.hd functions in
+      (* The functions that the body uses, besides the first one. *)
+      let used =
+        if shapes
+        then List.filter (fun _ -> Random.State.bool st.random_state) others
+        else []
+      in
       let callees name =
         List.concat_map
-          (fun (({ name = caller; _ } : Local_function.t), (_, callees)) ->
+          (fun (({ name = caller; _ } : Recursion.member), (_, callees)) ->
             if Name.equal caller name then callees else [])
           generated
       in
-      let reached = Recursion.reachable ~callees first.name in
+      let reached =
+        Recursion.reachable ~callees
+          (List.map
+             (fun ({ name; _ } : Recursion.member) -> name)
+             (first :: used))
+      in
+      (* The compiler fails if some closures of the set are global and others
+         are local (https://github.com/oxcaml/oxcaml/issues/8139). When the
+         first function is the only one that the body uses, it determines the
+         modes of the functions that it reaches, and the other functions are
+         removed. Otherwise the functions are all annotated as global, which
+         also allows unused ones. *)
+      let global = not (List.is_empty used) in
       Expr.Let_rec
         { functions =
             List.filter_map
-              (fun (({ name; _ } : Local_function.t), (lambda, _)) ->
+              (fun (({ name; _ } : Recursion.member), (lambda, _)) ->
                 if
-                  Config.unused_recursive_functions
+                  Config.unused_recursive_functions || global
                   || List.exists (Name.equal name) reached
                 then Some (name, lambda)
                 else None)
               generated;
-          body = gen_let_rec_call st env ty first
+          global;
+          body = gen_let_rec_body st env ty first used
         })
 
-and gen_recursive_function (st : State.t) (env : Env.t) ~functions
-    ({ params; result; _ } : Local_function.t) =
+and gen_recursive_function (st : State.t) (env : Env.t) ~members
+    ({ params; result; takes_fuel; _ } : Recursion.member) =
   let binding ty = { Binding.name = State.fresh st; ty; is_mutable = false } in
   let fuel = binding Recursion.fuel_ty in
-  let params = fuel :: List.map binding params in
-  let body_env = List.fold_left Env.extend (Env.for_closure env) params in
-  let base = gen_value st body_env result in
-  let saved_calls = st.recursive_calls_remaining in
-  let saved_callees = st.recursive_callees in
-  st.recursive_calls_remaining <- Config.max_recursive_calls;
-  st.recursive_callees <- [];
-  let step =
-    let env =
-      { body_env with recursion = Some { fuel = fuel.name; functions } }
+  let params = List.map binding params in
+  let inline =
+    if st.swarm.let_rec_shapes then gen_inline st else Inline.Default
+  in
+  if not takes_fuel
+  then
+    let body_env = List.fold_left Env.extend (Env.for_closure env) params in
+    let body = gen_value st body_env result in
+    Expr.Lambda { params; inline; body; result_ty = result }, []
+  else
+    let params = fuel :: params in
+    let body_env = List.fold_left Env.extend (Env.for_closure env) params in
+    let base = gen_value st body_env result in
+    let saved_calls = st.recursive_calls_remaining in
+    let saved_callees = st.recursive_callees in
+    st.recursive_calls_remaining <- Config.max_recursive_calls;
+    st.recursive_callees <- [];
+    let step =
+      let env =
+        { body_env with recursion = Some { fuel = fuel.name; members } }
+      in
+      match gen_recursive_call st env result with
+      | Some generate when Random.State.bool st.random_state -> generate ()
+      | Some _ | None -> gen_value st env result
     in
-    match gen_recursive_call st env result with
-    | Some generate when Random.State.bool st.random_state -> generate ()
-    | Some _ | None -> gen_value st env result
-  in
-  let callees = st.recursive_callees in
-  st.recursive_calls_remaining <- saved_calls;
-  st.recursive_callees <- saved_callees;
-  let body =
-    Expr.If
-      { condition =
-          Expr.Bin_op
-            { ty = Recursion.fuel_ty;
-              op = Le;
-              lhs = Expr.Read (Place.Variable fuel.name);
-              rhs = Expr.Const { number = Number.Int 0; unboxed = false }
-            };
-        if_true = base;
-        if_false = step
-      }
-  in
-  Expr.Lambda { params; inline = Default; body; result_ty = result }, callees
+    let callees = st.recursive_callees in
+    st.recursive_calls_remaining <- saved_calls;
+    st.recursive_callees <- saved_callees;
+    let body =
+      Expr.If
+        { condition =
+            Expr.Bin_op
+              { ty = Recursion.fuel_ty;
+                op = Le;
+                lhs = Expr.Read (Place.Variable fuel.name);
+                rhs = Expr.Const { number = Number.Int 0; unboxed = false }
+              };
+          if_true = base;
+          if_false = step
+        }
+    in
+    Expr.Lambda { params; inline; body; result_ty = result }, callees
 
-and gen_let_rec_call (st : State.t) (env : Env.t) ty (first : Local_function.t)
+and gen_let_rec_body (st : State.t) (env : Env.t) ty (first : Recursion.member)
+    used =
+  let gen_fuel () =
+    let fuel = random_int_in_range st ~min:0 ~max:Config.max_recursion_fuel in
+    Expr.Const { number = Number.Int fuel; unboxed = false }
+  in
+  let env, bindings =
+    List.fold_left
+      (fun (env, bindings)
+           ({ name; params; result; takes_fuel } : Recursion.member) ->
+        let func = Expr.Read (Place.Variable name) in
+        let ty, expr =
+          if Random.State.bool st.random_state
+          then
+            let args = List.map (gen_value st env) params in
+            let args = if takes_fuel then gen_fuel () :: args else args in
+            result, Expr.Apply { func; args }
+          else if takes_fuel
+          then Ty.curry params result, Expr.Apply { func; args = [gen_fuel ()] }
+          else Ty.curry params result, func
+        in
+        let binding =
+          { Binding.name = State.fresh st; ty; is_mutable = false }
+        in
+        Env.extend env binding, (binding.name, expr) :: bindings)
+      (env, []) used
+  in
+  List.fold_left
+    (fun body (name, expr) -> Expr.Let { name; expr; body })
+    (gen_let_rec_call st env ty first)
+    bindings
+
+and gen_let_rec_call (st : State.t) (env : Env.t) ty (first : Recursion.member)
     =
   let fuel = random_int_in_range st ~min:0 ~max:Config.max_recursion_fuel in
   let fuel = Expr.Const { number = Number.Int fuel; unboxed = false } in
@@ -1691,6 +1792,7 @@ and gen_deep_recursion (st : State.t) (env : Env.t) (nty : NumberTy.t) =
       let initial = gen_value st env ty in
       Expr.Let_rec
         { functions = [name, lambda];
+          global = false;
           body =
             Expr.Apply { func = read name; args = [initial_depth; initial] }
         })
@@ -1901,6 +2003,16 @@ and gen_value_of_type (st : State.t) env ty =
                1, update;
                1, gen_fun_call st env ty;
                1, gen_closure_call st env ty;
+               1, gen_try_expr st env ty;
+               1, gen_match st env ty ])
+      | Ty.Unit_u ->
+        Gen.run_exn
+          (Gen.weighted st.random_state
+             [ 3, gen_existing st env ty;
+               3, Gen.return Expr.Unit_u_const;
+               1, gen_fun_call st env ty;
+               1, gen_closure_call st env ty;
+               1, gen_recursive_call st env ty;
                1, gen_try_expr st env ty;
                1, gen_match st env ty ])
       | Ty.Variant variant -> gen_sum_value st env (Sum.Variant variant)
