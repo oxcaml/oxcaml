@@ -75,9 +75,6 @@ open LcnfInterface
 
 namespace LcnfExport
 
-def hexDigit (n : Nat) : Char :=
-  if n < 10 then Char.ofNat (48 + n) else Char.ofNat (87 + n)
-
 def quoteBytes (bytes : ByteArray) : String := Id.run do
   let mut out := "\""
   for b in bytes.data do
@@ -85,8 +82,8 @@ def quoteBytes (bytes : ByteArray) : String := Id.run do
     else if b == 92 then out := out ++ "\\\\"
     else if b >= 32 && b < 127 then out := out.push (Char.ofNat b.toNat)
     else
-      out := (out ++ "\\x").push (hexDigit (b.toNat / 16))
-        |>.push (hexDigit (b.toNat % 16))
+      out := (out ++ "\\x").push (Nat.digitChar (b.toNat / 16))
+        |>.push (Nat.digitChar (b.toNat % 16))
   return out ++ "\""
 
 def quote (s : String) : String := quoteBytes s.toUTF8
@@ -972,6 +969,10 @@ derives from a declaration, such as its boxed version or its closed terms,
 have code but are not constants of the environment. -/
 def isDeclared (env : Environment) (n : Name) : Bool := env.contains n
 
+/-- The start of the last component of the name of a closed term that Lean's
+`extractClosed` pass creates. The number of the closed term follows it. -/
+def closedTermPrefix : String := "_closed_"
+
 /-- Whether a declaration is a closed term that Lean's `extractClosed` pass
 moved out of a declaration, when the module was compiled, into a constant
 computed on first use. Lean stores these with the code of the mono phase.
@@ -987,7 +988,9 @@ def isClosedTerm (env : Environment) (n : Name) : Bool :=
   !isDeclared env n
     && match n.eraseMacroScopes with
       | .str _ s =>
-        s.startsWith "_closed_" && (s.drop 8).all Char.isDigit && s.length > 8
+        s.startsWith closedTermPrefix
+          && (s.drop closedTermPrefix.length).all Char.isDigit
+          && s.length > closedTermPrefix.length
       | _ => false
 
 /-- The closed terms to which code of the mono phase refers. -/
@@ -1546,9 +1549,20 @@ end LcnfExport
 
 /-- What to export, and where: see the usage at the top. -/
 inductive Mode where
-  | single (out : String)
-  | closure (dir : String) (imports : Bool)
-  | only (out library : String) (known : List String)
+  | single (modName : Name) (out : String)
+  | closure (dir : String) (imports : Bool) (modNames : List Name)
+  | only (out library : String) (known : List String) (modName : Name)
+
+/-- The modules named on the command line, which the exporter imports. -/
+def Mode.modNames : Mode → List Name
+  | .single m _ | .only _ _ _ m => [m]
+  | .closure _ _ ms => ms
+
+/-- The name of a module from its components separated by dots, as the driver
+writes it. Each component is a string, even one made only of digits, as in
+the name that Lean derives from the path of a file. -/
+def moduleName (s : String) : Name :=
+  (s.splitOn ".").foldl Name.mkStr .anonymous
 
 /-- The `--known DIR` options, then the module. -/
 def parseKnown : List String → Option (List String × String)
@@ -1557,30 +1571,27 @@ def parseKnown : List String → Option (List String × String)
   | [m] => some ([], m)
   | _ => none
 
-/-- The name of a module from its components separated by dots, as the driver
-writes it. Each component is a string, even one made only of digits, as in
-the name that Lean derives from the path of a file. -/
-def moduleName (s : String) : Name :=
-  (s.splitOn ".").foldl Name.mkStr .anonymous
+/-- The mode given by the command line. -/
+def parseArgs : List String → Option Mode
+  | "--closure" :: dir :: "--imports" :: mods@(_ :: _) =>
+    some (.closure dir true (mods.map moduleName))
+  | "--closure" :: dir :: mods@(m :: _) =>
+    if m == "--imports" then none
+    else some (.closure dir false (mods.map moduleName))
+  | "--only" :: out :: "--library" :: library :: rest =>
+    (parseKnown rest).map fun (known, m) =>
+      .only out library known (moduleName m)
+  | "--closure" :: _ | "--only" :: _ => none
+  | [modName, out] => some (.single (moduleName modName) out)
+  | _ => none
 
-unsafe def main (args : List String) : IO UInt32 := do
-  let parsed : Option (Mode × List String) :=
-    match args with
-    | "--closure" :: dir :: "--imports" :: mods@(_ :: _) =>
-      some (.closure dir true, mods)
-    | "--closure" :: dir :: mods@(m :: _) =>
-      if m == "--imports" then none else some (.closure dir false, mods)
-    | "--only" :: out :: "--library" :: library :: rest =>
-      (parseKnown rest).map fun (known, m) => (.only out library known, [m])
-    | "--closure" :: _ | "--only" :: _ => none
-    | [modName, out] => some (.single out, [modName])
-    | _ => none
-  let some (mode, modNames) := parsed
+def main (args : List String) : IO UInt32 := do
+  let some mode := parseArgs args
     | IO.eprintln s!"LcnfExport: expected MODULE OUTPUT.lcnf, \
         --closure DIR [--imports] MODULE [MODULE ...] or --only OUTPUT.lcnf \
         --library DIR [--known DIR]... MODULE; got {" ".intercalate args}"
       return 1
-  let modNames := modNames.map moduleName
+  let modNames := mode.modNames
   let imports := modNames.toArray.map fun m => { module := m : Import }
   let env? ←
     try
@@ -1613,22 +1624,20 @@ unsafe def main (args : List String) : IO UInt32 := do
     { fileName := "<lcnf-export>", fileMap := default, maxHeartbeats := 0 }
   let act : LcnfExport.ExportM Unit :=
     match mode with
-    | .closure dir imports => do
+    | .closure dir imports modNames => do
       let roots ←
         if imports then LcnfExport.withImports modNames else pure modNames
       let order ← LcnfExport.exportClosure dir roots
       IO.FS.writeFile (System.FilePath.mk dir / "ORDER")
         ("\n".intercalate order.toList ++ "\n")
-    | .only out library known =>
-      LcnfExport.exportOnly out library (known.map System.FilePath.mk)
-        modNames.head!
-    | .single out => do
-      let _ ← LcnfExport.exportModule modNames.head! out
+    | .only out library known m =>
+      LcnfExport.exportOnly out library (known.map System.FilePath.mk) m
+    | .single m out => do
+      let _ ← LcnfExport.exportModule m out
   let stage :=
     match mode with
-    | .closure dir _ => s!"while exporting into {dir}"
-    | .only out .. | .single out =>
-      s!"while exporting {modNames.head!} into {out}"
+    | .closure dir .. => s!"while exporting into {dir}"
+    | .only out _ _ m | .single m out => s!"while exporting {m} into {out}"
   match ← ((act.run' {}).run ctx { env }).toBaseIO with
   | .ok _ => return 0
   | .error e =>

@@ -90,6 +90,11 @@ def initFn? (n : Name) : CoreM (Option Name) := do
 inductive Ty where
   | var (name : String)
   | con (name : String) (args : List Ty)
+  | int
+  /-- An unboxed float, the type of a field of type `Float` that is stored
+  unboxed. -/
+  | unboxedFloat
+  | result (ok error : Ty)
   | arrow (dom cod : Ty)
   | tuple (tys : List Ty)
   /-- Types, proofs and other terms that are erased at run time. OxCaml
@@ -114,6 +119,9 @@ partial def Ty.print (prec : Nat) : Ty → String
   | .con n [] => n
   | .con n [a] => s!"{a.print 2} {n}"
   | .con n as => s!"({", ".intercalate (as.map (·.print 0))}) {n}"
+  | .int => "int"
+  | .unboxedFloat => "float#"
+  | .result ok error => s!"({ok.print 0}, {error.print 0}) result"
   | .arrow a b => paren (prec > 0) s!"{a.print 1} -> {b.print 0}"
   | .tuple ts => paren (prec > 1) (" * ".intercalate (ts.map (·.print 2)))
   | .erased | .void => "unit"
@@ -122,8 +130,8 @@ partial def Ty.print (prec : Nat) : Ty → String
 partial def Ty.hasObj : Ty → Bool
   | .obj => true
   | .con _ as | .tuple as => as.any hasObj
-  | .arrow a b => a.hasObj || b.hasObj
-  | .var _ | .erased | .void | .family => false
+  | .arrow a b | .result a b => a.hasObj || b.hasObj
+  | .var _ | .int | .unboxedFloat | .erased | .void | .family => false
 
 def Ty.isErased : Ty → Bool
   | .erased | .void => true
@@ -132,14 +140,15 @@ def Ty.isErased : Ty → Bool
 partial def Ty.hasVar (v : String) : Ty → Bool
   | .var w => v == w
   | .con _ as | .tuple as => as.any (hasVar v)
-  | .arrow a b => a.hasVar v || b.hasVar v
-  | .erased | .void | .obj | .family => false
+  | .arrow a b | .result a b => a.hasVar v || b.hasVar v
+  | .int | .unboxedFloat | .erased | .void | .obj | .family => false
 
 /-- A type with `Lean_value.t` in place of the given type variables. -/
 partial def Ty.without (vars : Std.HashSet String) : Ty → Ty
   | .var v => if vars.contains v then .obj else .var v
   | .con n as => .con n (as.map (·.without vars))
   | .arrow a b => .arrow (a.without vars) (b.without vars)
+  | .result a b => .result (a.without vars) (b.without vars)
   | .tuple ts => .tuple (ts.map (·.without vars))
   | ty => ty
 
@@ -300,9 +309,17 @@ structure MliContext where
   /-- Whether to expand the abbreviations of the module instead of naming
   them (in type declarations). -/
   expand : Bool := false
+  /-- The number of trivial structures being expanded (see
+  `maxTrivialDepth`). -/
   depth : Nat := 0
 
 abbrev TyM := ReaderT MliContext (StateRefT MliState MetaM)
+
+/-- The number of trivial structures, each the type of the relevant field of
+the previous one, beyond which the translation of a type no longer expands
+them. The type is then `Lean_value.t`. This bounds the translation of a type
+whose expansion does not end. -/
+def maxTrivialDepth : Nat := 32
 
 /-- As in `toLCNFType`. -/
 partial def whnfEta (type : Expr) : MetaM Expr := do
@@ -442,7 +459,7 @@ def scalarTy (type : Expr) : Ty :=
   match type with
   | .const ``UInt64 _ => .con "int64_u" []
   | .const ``USize _ => .con "nativeint_u" []
-  | .const ``Float _ => .con "float#" []
+  | .const ``Float _ => .unboxedFloat
   | .const ``Float32 _ => .con "float32_u" []
   | _ => .con "int#" []
 
@@ -529,7 +546,7 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
   | ``ByteArray, 0 => return .con "Lean_types.Byte_array.t" []
   | ``FloatArray, 0 => return .con "Lean_types.Float_array.t" []
   | ``String, 0 => return .con "string" []
-  | ``UInt8, 0 | ``UInt16, 0 | ``UInt32, 0 => return .con "int" []
+  | ``UInt8, 0 | ``UInt16, 0 | ``UInt32, 0 => return .int
   | ``UInt64, 0 => return .con "int64" []
   | ``USize, 0 => return .con "nativeint" []
   | ``Float, 0 => return .con "float" []
@@ -545,7 +562,7 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
   -- The results of `EST` (and hence `IO`) actions, and of `ST` (and hence
   -- `BaseIO`) actions. The type of the state is that of a token that is
   -- never stored.
-  | ``EST.Out, 3 => return .con "result" [← arg 2, ← arg 0]
+  | ``EST.Out, 3 => return .result (← arg 2) (← arg 0)
   | ``ST.Out, 2 => arg 1
   | _, _ =>
   if isRuntimeBuiltinType c then return ← lost
@@ -579,7 +596,7 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
   match ← trivialStructure? c with
   | none => lost
   | some (some trivial) =>
-    if ctx.depth > 32 then return ← lost
+    if ctx.depth > maxTrivialDepth then return ← lost
     if (← keepsParams c info trivial) && (!inModule || ctx.expand) then
       trivialTy trivial us args
     else if inModule then
@@ -723,7 +740,7 @@ def isRecord (env : Environment) (info : InductiveVal)
   match ctors with
   | #[(_, tys)] =>
     isStructure env info.name && !tys.isEmpty
-      && !tys.all (·.print 0 == "float#")
+      && !tys.all (· matches .unboxedFloat)
   | _ => false
 
 /-- The right-hand side of the declaration of a record type. -/
@@ -884,9 +901,13 @@ def Ty.spine : Ty → List Ty
   | .arrow a b => a :: b.spine
   | ty => [ty]
 
+/-- The width beyond which the declaration of a value in an interface is
+split over several lines. -/
+def maxLineLength : Nat := 80
+
 def valDecl (name : String) (ty : Ty) : String :=
   let line := s!"val {name} : {ty.print 0}"
-  if line.length ≤ 80 then line
+  if line.length ≤ maxLineLength then line
   else s!"val {name} :\n  " ++ " ->\n  ".intercalate (ty.spine.map (·.print 1))
 
 /-- The names of the values of an interface, in order (see
@@ -907,7 +928,7 @@ def entryPoint (ty : Ty) : String :=
   let args := if spine.length > 2 then "args" else "no-args"
   let exitCode :=
     match spine.getLast? with
-    | some (.con "result" [.con "int" [], _]) => "exit-code"
+    | some (.result .int _) => "exit-code"
     | _ => "no-exit-code"
   s!"{args} {exitCode}"
 
