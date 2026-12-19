@@ -112,9 +112,7 @@ let lean_array_pop (a : 'a lean_array) : 'a lean_array =
 
 let lean_array_swap (a : 'a lean_array) i j : 'a lean_array =
   let i = index i and j = index j and n = Lean_array.size a in
-  if i < n && j < n
-  then Lean_array.swap a i j
-  else a
+  if i < n && j < n then Lean_array.swap a i j else a
 
 (* [Array.swap], which takes proofs that the indices are in bounds, so Lean does
    not check them. *)
@@ -146,8 +144,7 @@ let lean_array_to_list (a : 'a lean_array) : 'a list =
 
 let[@inline] lean_array_mark_linear (a : 'a lean_array) = a
 
-let[@inline] lean_array_propagate_mark (_ : 'a lean_array) (a : 'b lean_array)
-    =
+let[@inline] lean_array_propagate_mark (_ : 'a lean_array) (a : 'b lean_array) =
   a
 
 (* Byte arrays *)
@@ -227,8 +224,7 @@ let lean_byte_array_copy_slice src src_off dest dest_off len (_ : int#) =
     Byte_array.write dest ~pos (Byte_array.sub src ~pos:src_off ~len)
 
 (* The string is made from a new buffer, which nothing else writes. *)
-let[@inline] bytes_as_string b =
-  Bytes.unsafe_to_string (Byte_array.to_buffer b)
+let[@inline] bytes_as_string b = Bytes.unsafe_to_string (Byte_array.to_buffer b)
 
 let lean_byte_array_hash b =
   hash_string (bytes_as_string b) ~pos:0 ~len:(byte_size b)

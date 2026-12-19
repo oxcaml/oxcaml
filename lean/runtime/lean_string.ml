@@ -43,10 +43,14 @@ let[@inline] is_first_byte c =
   || c land 0xf8 = 0xf0
 
 let[@inline] char_width c =
-  if c land 0x80 = 0 then 1
-  else if c land 0xe0 = 0xc0 then 2
-  else if c land 0xf0 = 0xe0 then 3
-  else if c land 0xf8 = 0xf0 then 4
+  if c land 0x80 = 0
+  then 1
+  else if c land 0xe0 = 0xc0
+  then 2
+  else if c land 0xf0 = 0xe0
+  then 3
+  else if c land 0xf8 = 0xf0
+  then 4
   else 1
 
 let default_char = Char.code 'A'
@@ -60,24 +64,27 @@ let[@inline] utf8_size c =
 let decode_slow s i c =
   let size = String.length s in
   let cont k = byte_at s (i + k) land 0x3f in
-  if c land 0xe0 = 0xc0 then
-    if i + 1 >= size then -1
+  if c land 0xe0 = 0xc0
+  then
+    if i + 1 >= size
+    then -1
     else
       let r = ((c land 0x1f) lsl 6) lor cont 1 in
       if r >= 0x80 then r else -1
-  else if c land 0xf0 = 0xe0 then
-    if i + 2 >= size then -1
+  else if c land 0xf0 = 0xe0
+  then
+    if i + 2 >= size
+    then -1
     else
       let r = ((c land 0x0f) lsl 12) lor (cont 1 lsl 6) lor cont 2 in
       if r >= 0x800 && (r < 0xd800 || r > 0xdfff) then r else -1
-  else if c land 0xf8 = 0xf0 then
-    if i + 3 >= size then -1
+  else if c land 0xf8 = 0xf0
+  then
+    if i + 3 >= size
+    then -1
     else
       let r =
-        ((c land 0x07) lsl 18)
-        lor (cont 1 lsl 12)
-        lor (cont 2 lsl 6)
-        lor cont 3
+        ((c land 0x07) lsl 18) lor (cont 1 lsl 12) lor (cont 2 lsl 6) lor cont 3
       in
       if r >= 0x10000 && r <= 0x10ffff then r else -1
   else -1
@@ -87,7 +94,8 @@ let[@inline] decode s i =
   if c < 0x80 then c else decode_slow s i c
 
 let[@inline] get s i =
-  if i < 0 || i >= String.length s then default_char
+  if i < 0 || i >= String.length s
+  then default_char
   else
     let c = decode s i in
     if c < 0 then default_char else c
@@ -104,8 +112,10 @@ let[@inline] next s i =
   if i >= String.length s then sat_add i 1 else i + char_width (byte_at s i)
 
 let prev s i =
-  if i = 0 then 0
-  else if i > String.length s then i - 1
+  if i = 0
+  then 0
+  else if i > String.length s
+  then i - 1
   else
     (* A string that is not valid UTF-8 may have no first byte before [i]. *)
     let rec back i =
@@ -115,7 +125,8 @@ let prev s i =
 
 let extract s b e =
   let size = String.length s in
-  if b >= e || b >= size || not (is_first_byte (byte_at s b)) then ""
+  if b >= e || b >= size || not (is_first_byte (byte_at s b))
+  then ""
   else
     let e = if e > size then size else e in
     let e = if e < size && not (is_first_byte (byte_at s e)) then size else e in
@@ -185,7 +196,8 @@ let lean_string_utf8_get_fast = lean_string_utf8_get
 
 let lean_string_utf8_get_opt s i : int option =
   let i = index i in
-  if i >= String.length s then None
+  if i >= String.length s
+  then None
   else
     let c = decode s i in
     if c < 0 then None else Some c
@@ -199,18 +211,18 @@ let lean_string_utf8_get_bang s i =
          "Error: invalid `String.Pos` at `String.get!`")
 
 let[@inline] lean_string_utf8_next s i =
-  if is_small i && small_nat_to_int i < String.length s then
-    nat_of_int (next s (small_nat_to_int i))
+  if is_small i && small_nat_to_int i < String.length s
+  then nat_of_int (next s (small_nat_to_int i))
   else lean_nat_add i (nat_of_int 1)
 
 let lean_string_utf8_next_fast = lean_string_utf8_next
 
 let lean_string_utf8_prev s i =
-  if is_small i then nat_of_int (prev s (small_nat_to_int i))
+  if is_small i
+  then nat_of_int (prev s (small_nat_to_int i))
   else lean_nat_sub i (nat_of_int 1)
 
-let[@inline] lean_string_utf8_at_end s i =
-  of_bool (index i >= String.length s)
+let[@inline] lean_string_utf8_at_end s i = of_bool (index i >= String.length s)
 
 let lean_string_utf8_extract s b e = extract s (index b) (index e)
 
@@ -222,15 +234,18 @@ let lean_string_utf8_extract_fast s b e =
 let lean_string_utf8_set s i c =
   let i = index i and c = tag c in
   let size = String.length s in
-  if i >= size then s
+  if i >= size
+  then s
   else
     let old = byte_at s i in
-    if old < 0x80 && c < 0x80 then begin
+    if old < 0x80 && c < 0x80
+    then begin
       let r = Bytes.of_string s in
       Bytes.unsafe_set r i (Char.unsafe_chr c);
       Bytes.unsafe_to_string r
     end
-    else if not (is_first_byte old) then s
+    else if not (is_first_byte old)
+    then s
     else
       let w = min (char_width old) (size - i) in
       let buf = Buffer.create (size + 4) in
@@ -339,20 +354,17 @@ let lean_string_posof s c =
   nat_of_int (take_while s (String.length s) (fun c' -> c <> c') 0)
 
 let lean_string_nextwhile s p i =
-  if is_small i then
-    nat_of_int (take_while s (String.length s) p (small_nat_to_int i))
+  if is_small i
+  then nat_of_int (take_while s (String.length s) p (small_nat_to_int i))
   else i
 
 let lean_string_offsetofpos s pos =
   let pos = index pos and size = String.length s in
-  let rec go i n =
-    if i >= pos || i >= size then n else go (next s i) (n + 1)
-  in
+  let rec go i n = if i >= pos || i >= size then n else go (next s i) (n + 1) in
   nat_of_int (go 0 0)
 
 let rec skip_chars s i n =
-  if n = 0 || i >= String.length s then i
-  else skip_chars s (next s i) (n - 1)
+  if n = 0 || i >= String.length s then i else skip_chars s (next s i) (n - 1)
 
 let rec skip_chars_back s i n =
   if n = 0 || i = 0 then i else skip_chars_back s (prev s i) (n - 1)
@@ -393,8 +405,8 @@ let lean_string_trim s =
 
 let lean_string_capitalize s =
   let c = get s 0 in
-  if c >= 0x61 && c <= 0x7a then
-    lean_string_utf8_set s (nat_of_int 0) (untag (c - 32))
+  if c >= 0x61 && c <= 0x7a
+  then lean_string_utf8_set s (nat_of_int 0) (untag (c - 32))
   else s
 
 let lean_string_pos_min a b = if to_bool (lean_nat_dec_le a b) then a else b
@@ -414,11 +426,9 @@ let[@inline] nat_le a b = to_bool (lean_nat_dec_le a b)
 let[@inline] in_string s (i : nat) =
   is_small i && small_nat_to_int i < String.length s
 
-let lean_substring_tostring ss =
-  extract ss.str (index ss.start) (index ss.stop)
+let lean_substring_tostring ss = extract ss.str (index ss.start) (index ss.stop)
 
-let lean_substring_isempty ss =
-  of_bool (nat_le ss.stop ss.start)
+let lean_substring_isempty ss = of_bool (nat_le ss.stop ss.start)
 
 let lean_substring_get ss i =
   untag (get ss.str (sat_add (index ss.start) (index i)))
@@ -430,9 +440,7 @@ let lean_substring_prev ss i =
   then i
   else
     let start = ss.start in
-    lean_nat_sub
-      (lean_string_utf8_prev ss.str (lean_nat_add start i))
-      start
+    lean_nat_sub (lean_string_utf8_prev ss.str (lean_nat_add start i)) start
 
 (** The position [n] characters after [i], stopping only at [stop] itself.
     Beyond the end of the string, each position [j] is followed by [j + 1]. *)

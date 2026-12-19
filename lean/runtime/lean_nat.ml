@@ -26,7 +26,6 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-
 (* Natural numbers and integers for the Lean runtime. This module is included in
    [Lean_runtime]. See [lean_runtime.mli] for the conventions.
 
@@ -299,8 +298,9 @@ let mag_divmod_knuth a b =
     (* D3: estimate the quotient digit [qhat]. *)
     let num = (u.(j + n) lsl bits) lor u.(j + n - 1) in
     let rec adjust qhat rhat =
-      if rhat < base
-         && (qhat >= base || qhat * v2 > (rhat lsl bits) lor u.(j + n - 2))
+      if
+        rhat < base
+        && (qhat >= base || qhat * v2 > (rhat lsl bits) lor u.(j + n - 2))
       then adjust (qhat - 1) (rhat + vtop)
       else qhat
     in
@@ -372,9 +372,7 @@ let mag_to_decimal m =
   match chunks m [] with
   | [] -> "0"
   | top :: rest ->
-    let b =
-      Buffer.create (decimal_chunk_digits * (List.length rest + 1))
-    in
+    let b = Buffer.create (decimal_chunk_digits * (List.length rest + 1)) in
     Buffer.add_string b (Int.to_string top);
     List.iter (add_chunk b) rest;
     Buffer.contents b
@@ -486,9 +484,7 @@ let[@inline] lean_nat_div (a : nat) (b : nat) : nat =
 let lean_nat_div_exact = lean_nat_div
 
 let[@inline never] nat_mod_slow a b =
-  if is_zero b
-  then a
-  else nat_of_mag (snd (mag_divmod (nat_mag a) (nat_mag b)))
+  if is_zero b then a else nat_of_mag (snd (mag_divmod (nat_mag a) (nat_mag b)))
 
 let[@inline] lean_nat_mod (a : nat) (b : nat) : nat =
   if is_small a && is_small b
@@ -541,8 +537,7 @@ let[@inline never] nat_shiftl_slow a b =
   else nat_of_mag (mag_shift_left (nat_mag a) (small b))
 
 let[@inline] lean_nat_shiftl (a : nat) (b : nat) : nat =
-  if is_small a && is_small b && small b < 62
-     && small a lsr (62 - small b) = 0
+  if is_small a && is_small b && small b < 62 && small a lsr (62 - small b) = 0
   then of_small (small a lsl small b)
   else nat_shiftl_slow a b
 
@@ -661,7 +656,7 @@ let[@inline never] int_neg_slow a =
 
 let[@inline] lean_int_neg (a : lean_int) : lean_int =
   if is_small a && small a <> min_int
-  then of_small (- small a)
+  then of_small (-small a)
   else int_neg_slow a
 
 let signed_add na ma nb mb =
@@ -754,8 +749,7 @@ let[@inline] lean_int_ediv (a : lean_int) (b : lean_int) : lean_int =
   then
     let x = small a and y = small b in
     let q = unsafe_div x y in
-    of_small
-      (if unsafe_rem x y >= 0 then q else if y > 0 then q - 1 else q + 1)
+    of_small (if unsafe_rem x y >= 0 then q else if y > 0 then q - 1 else q + 1)
   else int_ediv_slow a b
 
 let[@inline never] int_emod_slow a b =
@@ -799,8 +793,7 @@ let[@inline] lean_int_dec_le (a : lean_int) (b : lean_int) =
      then small a <= small b
      else int_compare_slow a b <= 0)
 
-let[@inline] lean_int_dec_nonneg (a : lean_int) =
-  of_bool (not (int_is_neg a))
+let[@inline] lean_int_dec_nonneg (a : lean_int) = of_bool (not (int_is_neg a))
 
 let[@inline never] nat_abs_slow a =
   if is_small a then nat_of_mag min_int_mag else nat_of_mag (to_big a).mag
@@ -809,7 +802,7 @@ let[@inline] lean_nat_abs (a : lean_int) : nat =
   if is_small a && small a >= 0
   then a
   else if is_small a && small a <> min_int
-  then of_small (- small a)
+  then of_small (-small a)
   else nat_abs_slow a
 
 let lean_int_to_nat (a : lean_int) : nat = if int_is_neg a then zero else a

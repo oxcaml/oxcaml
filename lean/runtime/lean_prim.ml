@@ -174,7 +174,8 @@ let[@inline] nativeint_u_of_int i = unbox_nativeint (Nativeint.of_int i)
 
 let[@inline] usize_to_int i =
   let n = box_nativeint i in
-  if Nativeint.compare n 0n < 0 then max_int
+  if Nativeint.compare n 0n < 0
+  then max_int
   else
     let i = Nativeint.to_int n in
     if i < 0 then max_int else i
@@ -228,13 +229,15 @@ let[@inline] float32_of_int64 i = unbox_float32 (float32_of_int64_boxed i)
 (* Unsigned conversions round only once: the halved value keeps the lost bit as
    a sticky bit. *)
 let float_of_uint64 i =
-  if Int64.compare i 0L >= 0 then Int64.to_float i
+  if Int64.compare i 0L >= 0
+  then Int64.to_float i
   else
     let h = Int64.logor (Int64.shift_right_logical i 1) (Int64.logand i 1L) in
     2. *. Int64.to_float h
 
 let float32_of_uint64 i =
-  if Int64.compare i 0L >= 0 then float32_of_int64 i
+  if Int64.compare i 0L >= 0
+  then float32_of_int64 i
   else
     let h = Int64.logor (Int64.shift_right_logical i 1) (Int64.logand i 1L) in
     let h = float32_of_int64_boxed h in
@@ -247,11 +250,13 @@ let[@inline] byte_at s i = Char.code (String.unsafe_get s i)
 let[@inline] ordering c = untag (if c < 0 then 0 else if c = 0 then 1 else 2)
 
 let rec memcmp_from a b apos bpos len i =
-  if i >= len then 0
+  if i >= len
+  then 0
   else
     let c = Int.compare (byte_at a (apos + i)) (byte_at b (bpos + i)) in
     if c <> 0 then c else memcmp_from a b apos bpos len (i + 1)
 
 let memcmp a b apos bpos len =
-  if len > String.length a - apos || len > String.length b - bpos then 1
+  if len > String.length a - apos || len > String.length b - bpos
+  then 1
   else memcmp_from a b apos bpos len 0

@@ -184,8 +184,7 @@ let lean_io_baserecmutex_unlock lock = Lean_sync.unlock lock
 
 let lean_io_basesharedmutex_new () = Lean_sync.create ()
 
-let lean_io_basesharedmutex_write lock =
-  Lean_sync.lock lock Lean_sync.Exclusive
+let lean_io_basesharedmutex_write lock = Lean_sync.lock lock Lean_sync.Exclusive
 
 let lean_io_basesharedmutex_try_write lock =
   of_bool (Lean_sync.try_lock lock Lean_sync.Exclusive)
@@ -213,8 +212,8 @@ let lean_get_current_time () : (lean_int * lean_int) io =
 (* Lean's runtime reads the time zones of Windows only when it is built for
    Windows. Otherwise, as here, these two functions return the errors below. *)
 
-let lean_windows_get_next_transition (_ : string) (_ : int64_u) (_ : int#) :
-    Lean_value.t option io =
+let lean_windows_get_next_transition (_ : string) (_ : int64_u) (_ : int#)
+    : Lean_value.t option io =
   Error
     (Invalid_argument
        (None, "failed to get timezone, its windows only.", untag 22))
@@ -222,7 +221,6 @@ let lean_windows_get_next_transition (_ : string) (_ : int64_u) (_ : int#) :
 let lean_get_windows_local_timezone_id_at (_ : int64_u) : string io =
   Error
     (Invalid_argument (None, "timezone retrieval is Windows-only", untag 22))
-
 
 (* The runtime and the platform *)
 
@@ -264,7 +262,6 @@ let lean_runtime_deep_copy (a : 'a) : 'a io =
   | Ok copy -> Ok (of_value copy)
   | Error message -> Error (User_error message)
 
-
 (* Input and output functions that need arrays: see [lean_io.ml]. *)
 
 let lean_io_read_dir path : (string * string) lean_array io =
@@ -282,8 +279,10 @@ type spawn_args =
   }
 
 let lean_io_process_spawn (a : spawn_args) =
-  spawn a.stdio ~cmd:a.cmd ~args:(lean_array_to_list a.args) ~cwd:a.cwd
-    ~env:(lean_array_to_list a.env) ~inherit_env:(tag a.inherit_env <> 0)
+  spawn a.stdio ~cmd:a.cmd
+    ~args:(lean_array_to_list a.args)
+    ~cwd:a.cwd ~env:(lean_array_to_list a.env)
+    ~inherit_env:(tag a.inherit_env <> 0)
     ~setsid:(tag a.setsid <> 0)
 
 let lean_sharecommon_quick (a : 'a) : 'a =
@@ -383,4 +382,3 @@ let lean_manual_get_root () = ""
 let lean_get_githash () = Lean_version.githash
 
 let lean_system_platform_target () = Lean_version.target
-
