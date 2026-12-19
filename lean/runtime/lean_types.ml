@@ -154,11 +154,11 @@ module Float_array = struct
 end
 
 module Thunk = struct
-  type 'a t = Obj.t
+  type 'a t = Lean_value.t
 end
 
 module Task = struct
-  type 'a t = Obj.t
+  type 'a t = Lean_value.t
 end
 
 module Program = struct
