@@ -362,11 +362,29 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     the main domain, less the maximum number of workers or eight,
     whichever is smaller. It is 119 with the defaults on a machine with at
     least nine processors. It is at least one when OxCaml allows three
-    domains or more. A dedicated task started beyond the limit waits, and
-    runs on the first of those domains to finish its task. Lean has no
+    domains or more. A dedicated task started beyond the limit is delayed,
+    and runs on the first of those domains to finish its task. Lean has no
     such limit. If no domain can be created for a dedicated task and no
     dedicated domain exists, the task is queued in the pool with the
     highest priority.
+  - The main task or a dedicated task that waits for a delayed task runs
+    it on its own stack. Dedicated tasks that wait for dedicated tasks
+    therefore end, however many there are. `IO.Process.output` and
+    `IO.Process.run` are of this kind. Each writes the input of its
+    command and reads its standard output in dedicated tasks, and waits
+    for them once the command has ended. One case remains. A command that
+    is given an input, or that writes more to its standard output than a
+    pipe contains (64 KiB on Linux), cannot end until the task that
+    writes its input or reads its output has a domain. If every dedicated
+    domain runs a task that waits for such a command, none of them ends.
+    A program that runs more than about a hundred such commands at the
+    same time, each from a dedicated task, needs a higher limit:
+    `-ocamlrunparam d=1024` given to the link, or `d=1024` in
+    `OCAMLRUNPARAM`. The link does not raise the limit itself. For each
+    domain that it allows, OxCaml reserves the address space of a minor
+    heap (64 MiB with the `s=8M` that the link sets, so 64 GiB for 1024
+    domains), and a program whose address space is limited to less does
+    not start.
   - When no domain can be created for the pool, because dedicated tasks or
     a host program use them all, the pool continues with the workers that
     it has, and tries again after a hundredth of a second. While the pool
@@ -449,8 +467,9 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   workers of the pool have ended does not run.
 - **`Task.get` on a task that has not started** may run the task on the
   caller's stack, which is visible through `IO.getTID` and the stack
-  depth. A dedicated task is never run in this way. `Task.get` called from
-  a synchronous task waits. Lean panics.
+  depth. A dedicated task is run in this way only when it is delayed and
+  the caller is not a task of the pool (see "Scheduling"). `Task.get`
+  called from a synchronous task waits. Lean panics.
 - **A reference emptied by `ST.Ref.take`.** The unsafe `ST.Ref.take`
   empties a reference until `ST.Ref.put` fills it again. Until then,
   `get`, `set`, `swap`, `modify` and `take` on that reference wait,

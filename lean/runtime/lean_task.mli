@@ -78,8 +78,9 @@ val bind_io :
   'a t -> ('a -> unit -> 'b t) -> priority:int -> sync:bool -> 'b t
 
 (** Waits for the task to finish, running it in the calling domain if nothing
-    has started it and it is neither synchronous nor dedicated. An exception
-    raised by the task is raised again. *)
+    has started it and it is neither synchronous nor dedicated. A domain outside
+    the pool also runs a dedicated task that is delayed. An exception raised by
+    the task is raised again. *)
 val get : 'a t -> 'a
 
 (** Returns the value of the first task in the list that has finished, waiting

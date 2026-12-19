@@ -2352,6 +2352,28 @@ let check_dedicated_flood () =
   check_with_task_stacks "more dedicated tasks than domains" ~runparam:"d=4"
     ~env:["LEAN_NUM_THREADS=1"] ["dedicated-flood"]
 
+(* Dedicated tasks that wait for dedicated tasks end, however many there are.
+   The child, run with the argument [dedicated-chain], may have four domains
+   ([d=4]) and has one worker, so at most two dedicated tasks have domains at
+   the same time. It starts a chain of five dedicated tasks, each of which
+   starts the next one and waits for it. The second task runs the third on its
+   own stack, and so on. The third task used to be delayed until one of the
+   first two had finished, and both were waiting for it. *)
+let rec chain_of_dedicated_tasks length =
+  if length = 0
+  then 0
+  else
+    let next () = chain_of_dedicated_tasks (length - 1) in
+    1 + Lean_task.get (Lean_task.spawn next ~priority:9)
+
+let wait_in_dedicated_tasks () =
+  Lean_task.init ();
+  exit (if chain_of_dedicated_tasks 5 = 5 then 0 else 3)
+
+let check_dedicated_chain () =
+  check_with_task_stacks "dedicated tasks that wait for dedicated tasks"
+    ~runparam:"d=4" ~env:["LEAN_NUM_THREADS=1"] ["dedicated-chain"]
+
 (* A failure to create a domain for the pool is not permanent. The child, run
    with the argument [spawn-recovers], may have three domains ([d=3]). While two
    domains of the host exist, no worker can be created, and a task runs where it
@@ -3248,6 +3270,7 @@ let check_all () =
   check_num_threads ();
   check_polling_callback ();
   check_dedicated_flood ();
+  check_dedicated_chain ();
   check_spawn_recovers ();
   check_thread_limit ();
   check_interrupted_waits ();
@@ -3298,6 +3321,7 @@ let () =
   | [_; "threads"] -> report_pool ()
   | [_; "polling-callback"] -> poll_in_callback ()
   | [_; "dedicated-flood"] -> flood_with_dedicated_tasks ()
+  | [_; "dedicated-chain"] -> wait_in_dedicated_tasks ()
   | [_; "spawn-recovers"] -> recover_from_failed_spawn ()
   | [_; "interrupted-waits"] -> wait_while_interrupted ()
   | [_; "many-promises"] -> wait_with_many_promises ()

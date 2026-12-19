@@ -39,10 +39,10 @@
 
     This module contains the waits and Lean's operations on tasks and promises.
     A domain that waits for a task ([Task.get]) runs the task if nothing has
-    started it, unless the task is synchronous or dedicated ([may_run_here]).
-    Otherwise, a waiting task that runs in a fiber is removed from its worker
-    ([Pool.suspend]). A task that runs on the stack of its worker sleeps there
-    instead ([sleeps]).
+    started it, unless the task is synchronous or is left to a dedicated domain
+    ([may_run_here]). Otherwise, a waiting task that runs in a fiber is removed
+    from its worker ([Pool.suspend]). A task that runs on the stack of its
+    worker sleeps there instead ([sleeps]).
 
     The type checker checks these modules for data races, with two exceptions.
     The first is where a mode crossing is justified in a comment
@@ -278,17 +278,26 @@ let in_synchronous_task () =
   | Some { priority = Synchronous; _ } -> true
   | Some { priority = Queued _ | Dedicated; _ } | None -> false
 
+(** Whether [cell] is a dedicated task that is delayed until a dedicated domain
+    has finished its task. *)
+let delayed (cell : cell) =
+  let starts = function Start other -> other == cell | Resume _ -> false in
+  let delayed = (Pool.state ()).delayed in
+  List.exists starts delayed.front || List.exists starts delayed.back
+
 (** Whether [cell], which is ready to run, may be run by a domain that waits for
     it. A synchronous task is left to the code that finishes the task that it
     depends on, which starts such tasks in turn, as Lean does. A waiting task
     runs it only if the waiting task is itself synchronous. The waiting task may
     then be running in that same turn, in which case Lean panics. A dedicated
     task is left to its domain. Run by a waiting task of the pool, it would
-    occupy a worker for as long as it ran. *)
+    occupy a worker for as long as it ran. A domain outside the pool runs a
+    dedicated task that is delayed, since the dedicated domains may all be
+    waiting for delayed tasks, in which case none of them would ever take it. *)
 let may_run_here (cell : cell) =
   match cell.priority with
   | Synchronous -> in_synchronous_task ()
-  | Dedicated -> false
+  | Dedicated -> (not (Context.in_pool ())) && delayed cell
   | Queued _ -> true
 
 (** Waits for [cell] to finish, running it in the calling domain if nothing has
