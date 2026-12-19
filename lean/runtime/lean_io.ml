@@ -1707,9 +1707,9 @@ type process =
   }
 
 type child =
-  { child_stdin : Obj.t;
-    child_stdout : Obj.t;
-    child_stderr : Obj.t;
+  { child_stdin : Lean_value.t;
+    child_stdout : Lean_value.t;
+    child_stderr : Lean_value.t;
     process : process
   }
 
@@ -1787,13 +1787,15 @@ let close_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
    channel, where nothing could be done for a child that waits for the end of
    its own input (see [wait_for_pipe]). Only this process has the end that it
    reads from, so making that end non-blocking does not affect the child. *)
-let parent_stream i = function
-  | None -> Obj.repr ()
-  | Some fd when i = 0 ->
-    Obj.repr (make_handle ~pipe:true (Writes (Unix.out_channel_of_descr fd)))
-  | Some fd ->
-    Unix.set_nonblock fd;
-    Obj.repr (make_handle ~pipe:true (Reads (Unix.in_channel_of_descr fd)))
+let parent_stream i fd =
+  Lean_value.unsafe_from_obj
+    (match fd with
+    | None -> Obj.repr ()
+    | Some fd when i = 0 ->
+      Obj.repr (make_handle ~pipe:true (Writes (Unix.out_channel_of_descr fd)))
+    | Some fd ->
+      Unix.set_nonblock fd;
+      Obj.repr (make_handle ~pipe:true (Reads (Unix.in_channel_of_descr fd))))
 
 (* The platform's number for the signal. *)
 let signal_code signal =
@@ -2118,7 +2120,10 @@ let lean_io_process_child_pid (_ : stdio_config) child =
    [child] instead of [rest], keeping [child] and the pipe alive. The test
    Childinput waits for a child that reads its input to the end. *)
 let[@inline never] lean_io_process_child_take_stdin (_ : stdio_config) child =
-  let rest = Sys.opaque_identity { child with child_stdin = Obj.repr () } in
+  let rest =
+    Sys.opaque_identity
+      { child with child_stdin = Lean_value.unsafe_from_obj (Obj.repr ()) }
+  in
   Ok (child.child_stdin, rest)
 
 let lean_io_exit code = Lean_exit.exit_now (tag code)
@@ -2238,7 +2243,7 @@ let error_to_string (error : io_error) =
    started the task manager at that point, so the program does not wait for
    tasks. In any case, nothing can catch an exception raised while a unit is
    initialised. *)
-let oxcaml_run_init (result : Obj.t io) =
+let oxcaml_run_init (result : Lean_value.t io) =
   match result with
   | Ok value -> value
   | Error error -> Lean_exit.uncaught_error (error_to_string error)
