@@ -8,7 +8,7 @@ This directory contains tests for the LLVM backend (llvmize) in the OxCaml compi
 
 ## Prerequisites
 
-These tests require a custom LLVM build with OxCaml support. The bin directory of this build (with `opt`, `llc` and `llvm-mc`) must be provided via the `OXCAML_LLVM_BIN_DIR` environment variable when running tests.
+These tests require a custom LLVM build with OxCaml support (the `llvmize-oxcaml-v2` branch of github.com/ocaml-flambda/llvm-project). The bin directory of this build (with `opt`, `llc` and `llvm-mc`) must be provided via the `OXCAML_LLVM_BIN_DIR` environment variable when running tests.
 
 ```bash
 export OXCAML_LLVM_BIN_DIR=/path/to/custom/llvm/bin
@@ -17,17 +17,19 @@ export OXCAML_LLVM_BIN_DIR=/path/to/custom/llvm/bin
 ## Architecture
 
 **Test Components:**
-- `test_*.ml` - OCaml source files to compile with LLVM backend
-- `test_*_main.ml` - Main entry points that use the compiled modules
-- `test_*_data.ml` / `test_*_defn.ml` - Supporting modules with data/definitions
-- `test_*.output` - Expected program output
-- `*.c` - C stubs for foreign function tests
+- `name.ml` - OCaml source files to compile with LLVM backend
+- `name_main.ml` - Main entry points that use the compiled modules
+- `name_data.ml` / `name_lib.ml` - Supporting modules with data/definitions, compiled natively or with LLVM
+- `name.output` - Expected program output
+- `name_stub.c` / `name_defn.c` - C stubs for foreign function tests
 - `gen/gen_dune.ml` - Generates dune rules for all tests
+
+Related cases share a test, with a submodule each in `name.ml` and `name_main.ml`, and a `== case` line before the output of each case.
 
 **Build System:**
 - `dune.inc` - Auto-generated from `gen/gen_dune.ml`, contains test rules
-- Tests compile with `-llvm-backend -llvm-path ${OXCAML_LLVM_BIN_DIR}`
-- Foreign C stubs compiled with clang
+- Tests compile with `-llvm-backend -llvm-path ${OXCAML_LLVM_BIN_DIR} -enable-poll-insertion -llvm-verify-safepoints` (`-llvm-verify-safepoints` checks the output of LLVM's GC rewriting pass)
+- Foreign C stubs compiled with the C compiler of the build (`%{cc}`)
 
 ## Commands
 
@@ -52,10 +54,10 @@ make promote
 **NEVER manually build or run individual components:**
 - Do NOT run `dune build oxcaml/tests/backend/llvmize/dune.inc.gen`
 - Do NOT run `dune build oxcaml/tests/backend/llvmize/gen/gen_dune.exe`
-- Do NOT execute test executables directly (e.g., `./test_*.exe`)
+- Do NOT execute test executables directly (e.g., `./name.exe`)
 - Do NOT run LLVM or CLANG commands manually on test executables
 
-**All operations must go through `make runtest-llvm`** - this ensures proper build dependencies, environment setup, and test orchestration. The make target handles the build and test pipeline correctly.
+**All operations must go through `make runtest-llvmize`** - this ensures proper build dependencies, environment setup, and test orchestration. The make target handles the build and test pipeline correctly.
 
 
 ## Test Patterns
@@ -94,19 +96,21 @@ value stub_function(value x) { ... }
 
 ## Adding New Tests
 
+Add a case to an existing test (below) when it fits, as a submodule with a comment saying what it checks. Otherwise:
+
 1. Create test files following naming conventions:
-   - `test_name.ml` - Main module for LLVM compilation
-   - `test_name_main.ml` - Entry point (if test should execute)
-   - `test_name.output` - Expected stdout (if test executes)
+   - `name.ml` - Main module for LLVM compilation
+   - `name_main.ml` - Entry point (if test should execute)
+   - `name.output` - Expected stdout (if test executes)
 
 2. Add test to `gen/gen_dune.ml`:
    ```ocaml
-   print_test_with_main "test_name";
+   print_test_with_main "name";
    ```
 
 3. Create empty output files:
    ```bash
-   touch test_name.output
+   touch name.output
    ```
 
 4. Regenerate dune.inc and run tests:
@@ -131,7 +135,7 @@ value stub_function(value x) { ... }
 - Tests require AMD64 architecture
 - OXCAML_LLVM_BIN_DIR environment variable must be set
 - All tests run with `-O3 -g` optimization flags
-- Poll insertion is currently disabled (`-disable-poll-insertion`)
+- Poll insertion is enabled (`-enable-poll-insertion`), even if the compiler is configured without it
 
 ## Test Categories
 
@@ -145,6 +149,7 @@ value stub_function(value x) { ... }
 - `switch` - Pattern matching
 - `csel` - Conditional selection
 - `tailcall` - Tail call optimization
+- `cold` - Cold functions
 
 **Data Structures:**
 - `array_rev` - Array operations
@@ -153,12 +158,25 @@ value stub_function(value x) { ... }
 
 **Function Calls:**
 - `indirect_call` - Indirect/higher-order functions
-- `many_args` - Functions with many arguments
+- `stack_args` - Arguments and parameters on the stack, in calls between LLVM and native code in both directions
 - `multi_ret` - Multiple return values
 - `extcalls` - External C calls
+- `nontail` - Calls that LLVM must not turn into tail calls
+- `tailcall_self` - Self tail calls with differently typed registers (`-Oclassic`)
+- `startup_apply` - Linking with `-llvm-backend`, with startup files compiled natively
+- `module_quote'` - Module names that need escaping
+
+**Garbage Collection:**
+- `gc_roots` - Values that the GC must find and relocate across calls that collect (derived pointers, vectors, XMM registers, combined allocations, raw integers, arguments of calls)
+- `migrate` - Fibers resumed by another domain
+
+**Primitives:**
+- `prims` - Primitives and noalloc external calls
+- `afl` - `-afl-instrument`
 
 **Exception Handling:**
-- `exn` - Exception raising and handling
+- `exn` - Exception raising and handling across LLVM and native code (`exn_part2.ml` is compiled with LLVM), with the GC, the allocation pointer and the domain state
+- `reraise_const` - Reraising a constant exception
 
 ## Debugging Test Failures
 
@@ -166,7 +184,7 @@ When tests fail, the diff shows expected vs actual output:
 
 ```bash
 # View execution output
-cat _build/default/oxcaml/tests/backend/llvmize/test_name.output.corrected
+cat _build/default/oxcaml/tests/backend/llvmize/name.output.corrected
 ```
 
 Common issues:

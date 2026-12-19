@@ -613,10 +613,4 @@ let expression_supported : Cmm.expression -> bool = function
   | Cswitch _ | Ccatch _ | Cexit _ | Cinvalid _ -> true
   | Cconst_vec256 _ | Cconst_vec512 _ | Cconst_mask _ -> false
 
-
-let trap_size_in_bytes () =
-  if !Clflags.llvm_backend
-  then
-    Misc.fatal_error
-      "Proc.trap_size_in_bytes: LLVM backend not supported for ARM"
-  else 16
+let trap_size_in_bytes = 16

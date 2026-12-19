@@ -1,0 +1,30 @@
+== roots
+minor: 10151
+major: 10151
+compact: 1001501
+== derived_ptrs
+ints: 19900
+ints (compact): 19900
+strings: 900
+strings (compact): 900
+static or heap: 30100
+static or heap (compact): 30100
+== vector
+bad: 0
+== xmm
+wrong: 0
+== infix_across_call
+254815
+== comballoc_across_call
+1504500
+== raw_int
+2999999
+== ptrtoint
+stale: 0
+stale stack args: 0
+stale phi: 0
+stale phi stack args: 0
+== bigarray_addr
+4950
+== dead_args
+argument alive during the call: false

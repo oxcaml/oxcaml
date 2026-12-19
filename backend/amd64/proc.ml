@@ -943,5 +943,4 @@ let expression_supported = function
   | Cconst_vec512 _ -> Arch.Extension.enabled_vec512 ()
   | Cconst_mask _ -> Arch.Extension.enabled_vec512 ()
 
-let trap_size_in_bytes () =
-  if !Clflags.llvm_backend then 32 else 16
+let trap_size_in_bytes = 16
