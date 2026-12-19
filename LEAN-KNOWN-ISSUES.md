@@ -162,8 +162,7 @@ Design:
 
 Structure, with no change of behaviour:
 
-- splitting `lean_runtime.ml`, `lean_io.ml`, `lean_expr.ml` and the
-  exporter's stages;
+- splitting `lean_runtime.ml`, `lean_io.ml` and the exporter's stages;
 - the scheduler of `lean_task.ml`;
 - one classifier of objects for `lean_copy.ml` and `lean_share_common.ml`;
 - one OxCaml checker in place of the Perl parsers of the coverage and
