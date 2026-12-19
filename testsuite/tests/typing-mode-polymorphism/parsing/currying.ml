@@ -538,3 +538,17 @@ end
 [%%expect{|
 module M_explicit_curry_base : Explicit_curry_base
 |}]
+
+(* Polymorphic optional parameters *)
+
+let poly_optional ?(id : 'a. 'a -> 'a = fun x -> x) () = id 3, id "three"
+[%%expect{|
+val poly_optional :
+  ?id:('a. 'a -> 'a) @ [< global many] ->
+  unit @ 'm -> int * string @ [> aliased dynamic] = <fun>
+|}, Principal{|
+val poly_optional :
+  ?id:('a. 'a -> 'a) @ [< global many] ->
+  unit @ 'm -> int * string @ [> aliased nonportable stateful dynamic] =
+  <fun>
+|}]

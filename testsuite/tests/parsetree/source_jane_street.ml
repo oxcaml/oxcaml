@@ -395,7 +395,11 @@ let f ?(x @ once portable = 42)
 Line 4, characters 8-46:
 4 |       ?(x : ('a : any) 'b . 'a @ once portable = assert false)
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Optional parameters cannot be polymorphic
+Error: Optional arguments with defaults must be representable.
+       The layout of ('a : any). 'a is any
+         because of the annotation on the universal variable 'a.
+       But the layout of ('a : any). 'a must be representable
+         because it's the type of an optional argument default.
 |}]
 
 (* bindings, in the order specified by [let_binding_body_no_punning] in [parser.mly] *)
