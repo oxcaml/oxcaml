@@ -40,9 +40,11 @@
 # LEAN_TEST_TIMEOUT). Fails with an error message if the time-out is not a
 # positive integer.
 read_settings() {
-  read -r -a ocamlopt <<< "${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}"
+  # With -d '', read takes every line, and fails at the end of its input.
+  read -r -d '' -a ocamlopt \
+    <<< "${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}" || true
   lean=${LEAN:-lean}
-  read -r -a libs <<< "${LEAN_TEST_LIBS:-}"
+  read -r -d '' -a libs <<< "${LEAN_TEST_LIBS:-}" || true
   timeout=${LEAN_TEST_TIMEOUT:-300}
   positive_integer LEAN_TEST_TIMEOUT "$timeout"
 }

@@ -86,7 +86,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 . "$here/common.sh"
 read_settings || exit 2
 leanc=${LEANC:-$("$lean" --print-prefix)/bin/leanc}
-read -r -a flags <<< "${LEAN_TEST_FLAGS--O3}"
+# As in read_settings, the options may be on several lines.
+read -r -d '' -a flags <<< "${LEAN_TEST_FLAGS--O3}" || true
 flags+=(-dflambda-invariants -flambda2-kind-checks -I _lean -lean "$lean")
 
 if [ $# -eq 0 ]; then

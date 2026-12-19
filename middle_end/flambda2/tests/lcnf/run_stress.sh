@@ -80,7 +80,8 @@ compacting=s=4k,O=0,Xpool_min_chunk_size=262144
 # the pool run on the stacks of their domains and not in fibers, as in a
 # program whose main stack is larger than the default.
 domain_stacks=s=512,Xmain_stack_size=2M,Xfiber_stack_size=1M
-read -r -a settings \
+# As in read_settings, the settings may be on several lines.
+read -r -d '' -a settings \
   <<< "${LEAN_STRESS_SETTINGS-s=512 $compacting $domain_stacks}" || true
 if [ ${#settings[@]} -eq 0 ]; then
   echo "LEAN_STRESS_SETTINGS must name at least one setting" >&2
