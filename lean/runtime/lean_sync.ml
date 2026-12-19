@@ -125,7 +125,7 @@ type state =
 (** The field of a lock or of a condition variable, in a block of its own. The
     field is read and updated atomically. The block is only reachable from the
     lock or the condition variable, which neither [Lean_copy] nor
-    [Lean_share_common] enters (see [external_object]). *)
+    [Lean_share_common] enters (see [Lean_mark.external_object]). *)
 type 'a cell = { mutable contents : 'a [@atomic] }
 
 let cell contents = { contents }
@@ -137,17 +137,10 @@ type condition =
         (** The promises of the waiting tasks. *)
   }
 
-(** Gives a new object of the runtime the tag of an OxCaml object. Like Lean's
-    external objects, a block with that tag is rejected by [Lean_copy] and kept
-    unchanged by [Lean_share_common], which would otherwise treat it as a
-    constructor and could replace it by a copy or by an equal block. *)
-let external_object (block : 'a) : 'a =
-  Obj.obj (Obj.with_tag Obj.object_tag (Obj.repr block))
-
 let create () =
-  external_object { state = cell { holders = Free; waiting = empty } }
+  Lean_mark.external_object { state = cell { holders = Free; waiting = empty } }
 
-let condition () = external_object { sleeping = cell empty }
+let condition () = Lean_mark.external_object { sleeping = cell empty }
 
 (** Waits until the promise is resolved. The promise stays reachable from this
     frame during the wait, so [Lean_task] never treats it as dropped. *)
