@@ -183,15 +183,23 @@ let implementation unix ~lcnf_to_cmm ~backend_flags ~required_units
          [Misc.protect_output_to_file], which then no longer include this one.
          The driver compiles the units of Lean's libraries in the command that
          first needs them, and the next command would otherwise compile them
-         all again. *)
+         all again. The other name is that of a new file in the directory of
+         the .cmx file, so no existing file is replaced, and the file is
+         renamed within one file system. The file has the permissions that
+         [open_out] would give it. *)
       let cmx = Unit_info.Artifact.filename (Unit_info.cmx info.target) in
-      let unfinished = cmx ^ ".tmp" in
-      (* An existing file of that name is removed, not written through. *)
-      (try Sys.remove unfinished with Sys_error _ -> ());
-      Compilenv.save_unit_info unfinished ~main_module_block_format
-        ~static_data:(Slambda.CU_data.empty ());
-      Warnings.check_fatal ();
-      Sys.rename unfinished cmx)
+      let unfinished, channel =
+        Filename.open_temp_file ~mode:[ Open_binary ] ~perms:0o666
+          ~temp_dir:(Filename.dirname cmx) (Filename.basename cmx) ".tmp"
+      in
+      close_out channel;
+      Misc.try_finally ?always:None
+        ~exceptionally:(fun () -> Misc.remove_file unfinished)
+        (fun () ->
+          Compilenv.save_unit_info unfinished ~main_module_block_format
+            ~static_data:(Slambda.CU_data.empty ());
+          Warnings.check_fatal ();
+          Sys.rename unfinished cmx))
 
 let report_error ppf error =
   let open Format_doc in

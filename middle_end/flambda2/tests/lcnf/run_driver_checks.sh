@@ -2101,6 +2101,24 @@ END
   fi
 }
 
+# Compiling a Lean module neither replaces nor removes a file that is beside
+# its outputs and is not one of them, and leaves no other file there.
+check_files_beside_outputs() {
+  local files
+  rm -rf beside || return 1
+  mkdir beside || return 1
+  echo 'def beside : Nat := 1' > beside/Beside.lean
+  echo kept > beside/Beside.cmx.tmp
+  compile -c beside/Beside.lean || return 1
+  files=$(LC_ALL=C ls beside | tr '\n' ' ') || return 1
+  if [ "$(cat beside/Beside.cmx.tmp 2> /dev/null)" != kept ] || [ "$files" != \
+      "Beside.cmi Beside.cmx Beside.cmx.tmp Beside.lean Beside.o " ]; then
+    echo "  $check: compiling beside/Beside.lean changed Beside.cmx.tmp, or" \
+      "left a file that is not an output; see $PWD/beside"
+    return 1
+  fi
+}
+
 # The units of Lean's libraries are not compiled as members of the pack of
 # -for-pack, so the option can be given to a command that has to compile
 # them. The pack is then linked with these units.
@@ -3205,6 +3223,7 @@ for check in stale_interface several_inputs archive_order \
     main_not_last \
     value_parameters \
     library_units_kept \
+    files_beside_outputs \
     for_pack \
     quoted_module_in_archive \
     compiler_in_version_record \
