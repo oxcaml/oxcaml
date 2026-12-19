@@ -257,6 +257,25 @@ structure Shared where
 
 abbrev ExportM := StateRefT Shared CoreM
 
+/-- The modules that a module imports directly, as named in its header. -/
+def moduleImports (env : Environment) (modIdx : ModuleIdx) : Array Import :=
+  (env.header.moduleData[modIdx.toNat]?.map (·.imports)).getD #[]
+
+/-- Adds to `seen` a module and the modules that it imports, directly or
+indirectly. Modules imported with `meta import` are followed only if
+`withMeta` holds. -/
+partial def addImports (env : Environment) (withMeta : Bool)
+    (modIdx : ModuleIdx) (seen : Std.HashSet Nat) : Std.HashSet Nat :=
+  if seen.contains modIdx.toNat then seen
+  else
+    (moduleImports env modIdx).foldl (init := seen.insert modIdx.toNat)
+      fun seen i =>
+        if i.isMeta && !withMeta then seen
+        else
+          match env.getModuleIdx? i.module with
+          | some idx => addImports env withMeta idx seen
+          | none => seen
+
 def fv (x : FVarId) : M Sexp := do
   match (← get).fvars[x]? with
   | some n => return .num n
@@ -806,7 +825,7 @@ partial def initImports (modIdx : ModuleIdx) : ExportM (Array ModuleIdx) := do
   if let some found := (← get).initImports[modIdx.toNat]? then return found
   let env ← getEnv
   let mut out : Array ModuleIdx := #[]
-  for i in (env.header.moduleData[modIdx.toNat]?.map (·.imports)).getD #[] do
+  for i in moduleImports env modIdx do
     if i.isMeta then continue
     let some idx := env.getModuleIdx? i.module | continue
     let found ←
@@ -911,21 +930,6 @@ def exportedAs? (name : String) : ExportM (Option Name) := do
       pure table
   return table[name]?.join
 
-/-- The modules that a module imports, directly or indirectly, together with
-the module itself. -/
-partial def importClosure (env : Environment) (modIdx : ModuleIdx) :
-    Std.HashSet Nat :=
-  let rec go (idx : ModuleIdx) (seen : Std.HashSet Nat) : Std.HashSet Nat :=
-    if seen.contains idx.toNat then seen
-    else
-      let imports :=
-        (env.header.moduleData[idx.toNat]?.map (·.imports)).getD #[]
-      imports.foldl (init := seen.insert idx.toNat) fun seen i =>
-        match env.getModuleIdx? i.module with
-        | some idx => go idx seen
-        | none => seen
-  go modIdx {}
-
 /-- The Lean declaration to call in place of a declaration marked
 `@[extern "name"]`, when `name` is not a function of the runtime but the name
 under which a Lean declaration is exported with `@[export name]`. This is
@@ -1006,11 +1010,6 @@ name of every declaration. -/
 def runName (env : Environment) (action : Name) : Name :=
   freshUnder env.contains action "_run"
 
-/-- Whether the program declares the name. The declarations that the compiler
-derives from a declaration, such as its boxed version or its closed terms,
-have code but are not constants of the environment. -/
-def isDeclared (env : Environment) (n : Name) : Bool := env.contains n
-
 /-- The start of the last component of the name of a closed term that Lean's
 `extractClosed` pass creates. The number of the closed term follows it. -/
 def closedTermPrefix : String := "_closed_"
@@ -1021,13 +1020,15 @@ computed on first use. Lean stores these with the code of the mono phase.
 However, the code stored for the declaration from which they were extracted
 predates that pass, so `lower` moves the same computations out of that code
 again (see `useClosedTerms`). A declaration of the program with such a name
-is not a closed term.
+is not a closed term. The declarations that the compiler derives from a
+declaration, such as its closed terms, have code but are not constants of the
+environment.
 
 When the compiler derives a declaration from a hygienic one, such as the
 action of an `initialize`, it adds the suffix before the macro scopes of the
 name. -/
 def isClosedTerm (env : Environment) (n : Name) : Bool :=
-  !isDeclared env n
+  !env.contains n
     && match n.eraseMacroScopes with
       | .str _ s =>
         s.startsWith closedTermPrefix
@@ -1199,7 +1200,7 @@ is not a boxed version. A declaration that the program itself names
 `f._boxed` is not a boxed version. -/
 def baseName (env : Environment) (n : Name) : Name :=
   match n with
-  | .str p "_boxed" => if isDeclared env n then n else p
+  | .str p "_boxed" => if env.contains n then n else p
   | _ => n
 
 /-- The unit that provides a declaration, if the declaration is not compiled
@@ -1359,7 +1360,8 @@ def exportModule (modName : Name) (out : System.FilePath) :
       for d' in ds do
         let mut target := none
         if d'.value matches .extern .. then
-          let closure := imported.getD (importClosure env modIdx)
+          let closure :=
+            imported.getD (addImports env (withMeta := true) modIdx {})
           imported := some closure
           target ← exportTarget? modIdx closure d'
         let root := types.get? d'.name
@@ -1508,30 +1510,16 @@ partial def exportClosure (dir : System.FilePath) (roots : List Name) :
   let ((), state) ← (roots.forM visit).run {}
   return state.order
 
-/-- Adds to `seen` a module and the modules that it imports at run time,
-directly or indirectly. Modules imported with `meta import` are excluded,
-since Lean only needs them to compile the modules that import them (see
-`initImports`). -/
-partial def runtimeImports (env : Environment) (idx : Nat)
-    (seen : Std.HashSet Nat) : Std.HashSet Nat :=
-  if seen.contains idx then seen
-  else
-    let imports := (env.header.moduleData[idx]?.map (·.imports)).getD #[]
-    imports.foldl (init := seen.insert idx) fun seen i =>
-      if i.isMeta then seen
-      else
-        match env.getModuleIdx? i.module with
-        | some j => runtimeImports env j.toNat seen
-        | none => seen
-
 /-- The given modules and all those that they import at run time, directly
-or indirectly, sorted by name. -/
+or indirectly, sorted by name. Modules imported with `meta import` are
+excluded, since Lean only needs them to compile the modules that import them
+(see `initImports`). -/
 def withImports (modNames : List Name) : CoreM (List Name) := do
   let env ← getEnv
   let mut indices : Std.HashSet Nat := {}
   for m in modNames do
     match env.getModuleIdx? m with
-    | some idx => indices := runtimeImports env idx.toNat indices
+    | some idx => indices := addImports env (withMeta := false) idx indices
     | none => throwError "module {m} is not loaded"
   let names := indices.toList.filterMap fun i => env.header.moduleNames[i]?
   return (names.toArray.qsort Name.lt).toList
@@ -1551,8 +1539,8 @@ def exportOnly (out library : System.FilePath) (known : List System.FilePath)
   let imports :=
     match env.getModuleIdx? m with
     | some idx =>
-      ((env.header.moduleData[idx.toNat]?.map (·.imports)).getD #[]).filterMap
-        fun i => if i.isMeta then none else some i.module
+      (moduleImports env idx).filterMap fun i =>
+        if i.isMeta then none else some i.module
     | none => #[]
   -- A directory named twice, or by two different paths, is counted once.
   let mut dirs : Array System.FilePath := #[]
