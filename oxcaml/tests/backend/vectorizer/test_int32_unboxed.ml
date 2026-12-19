@@ -40,6 +40,13 @@ let[@inline never] [@local never][@specialize never] add_mutable_record (a : t1)
   c.d3 <- Int32_u.add a.d3 b.d3;
   c
 
+(* Each constant is an operand of its store instruction. *)
+let[@inline never] [@local never][@specialize never] store_constants (a : Int32_u.t array) =
+  Int32_u.Array.unsafe_set a 0 #1l;
+  Int32_u.Array.unsafe_set a 1 #2l;
+  Int32_u.Array.unsafe_set a 2 #3l;
+  Int32_u.Array.unsafe_set a 3 #4l
+
 let[@inline always] copy_array_one (a : Int32_u.t array)
                       (b : Int32_u.t array) pos =
   let x = Int32_u.Array.unsafe_get a pos in
@@ -226,4 +233,6 @@ let () =
   Format.printf "copy_array_from_start %a\n" (print_array ~len:4) ar2;
   copy_array_four_v2 ar1 ar2 ~pos:0;
   Format.printf "copy_array_from_start_v2 %a\n" (print_array ~len:4) ar2;
+  store_constants ar2;
+  Format.printf "store_constants %a\n" (print_array ~len:4) ar2;
   ()
