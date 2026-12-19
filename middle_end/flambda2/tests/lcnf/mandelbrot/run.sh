@@ -34,8 +34,8 @@
 # purpose.
 #
 # Usage: run.sh [WORK_DIR [WIDTH HEIGHT]]
-# (WORK_DIR defaults to a new temporary directory, which is removed at the
-# end, WIDTH to 1200 and HEIGHT to 800.)
+# (If WORK_DIR is not given or is empty, a new temporary directory is used,
+# which is removed at the end. WIDTH defaults to 1200 and HEIGHT to 800.)
 #
 # Environment, as for ../run.sh: OCAMLOPT (default: ocamlopt -I +unix
 # -I +lean_runtime), LEAN (default: lean) and LEAN_TEST_LIBS (default:
@@ -47,7 +47,7 @@
 
 set -eu -o pipefail
 
-if [ $# -ge 1 ]; then
+if [ -n "${1:-}" ]; then
   work=$1
 else
   work=$(mktemp -d)
