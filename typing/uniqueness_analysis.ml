@@ -2724,7 +2724,7 @@ let rec check_uniqueness_exp_desc ~borrows ~overwrite (ienv : Ienv.t) ~loc :
     let value, uf_ext =
       match extended_expression with
       | None -> Value.fresh, UF.unused
-      | Some (exp, _, _, unique_barrier) ->
+      | Some (exp, _, _, unique_barrier, _) ->
         let value, uf_exp = check_uniqueness_exp_as_value ienv exp in
         Unique_barrier.enable unique_barrier;
         (* The block must still be allocated, even if no field is kept: large
@@ -2747,7 +2747,7 @@ let rec check_uniqueness_exp_desc ~borrows ~overwrite (ienv : Ienv.t) ~loc :
             let uf_read =
               match extended_expression with
               | None -> UF.unused
-              | Some (_, _, _, unique_barrier) ->
+              | Some (_, _, _, unique_barrier, _) ->
                 Value.mark_implicit_borrow_memory_address
                   ?field:(field_memory_projection l)
                   (Read unique_barrier) value
