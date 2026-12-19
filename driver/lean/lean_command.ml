@@ -28,6 +28,14 @@
 
 let ( / ) = Filename.concat
 
+type error =
+  | Lean_not_found of { what : string; executable : string }
+  | Lean_failed of { what : string; status : int; command : string }
+  | Exporter_not_found of { files : string list; candidates : string list }
+  | Missing_output of { file : string; what : string }
+
+exception Error of error
+
 (* The exit status of [command]. The shell exits with status 127 when it
    cannot find the executable, in which case [Ccomp.command] raises
    [Sys_error]. *)
@@ -38,11 +46,8 @@ let command_status command =
 
 (* Every command that the driver runs is a call to Lean. *)
 let lean_not_found ~what =
-  Compenv.fatalf
-    "%s failed: the Lean executable %s was not found. Install Lean and add it \
-     to PATH, or name the executable with -lean."
-    what
-    !Oxcaml_flags.lean_executable
+  let executable = !Oxcaml_flags.lean_executable in
+  raise (Error (Lean_not_found { what; executable }))
 
 (* The command that runs Lean with [arguments], and with its standard output
    redirected to [stdout] if given. Lean looks up the modules imported by a
@@ -68,9 +73,7 @@ let run_lean ~what ~path ?stdout arguments =
   match command_status command with
   | 0 -> ()
   | 127 -> lean_not_found ~what
-  | status ->
-      Compenv.fatalf "%s failed (exit status %d). The command was:\n  %s" what
-        status command
+  | status -> raise (Error (Lean_failed { what; status; command }))
 
 let exporter_files = [ "LcnfExport.lean"; "LcnfInterface.lean" ]
 
@@ -89,17 +92,11 @@ let export_directory ?(files = exporter_files) () =
       candidates
   with
   | Some dir -> dir
-  | None ->
-      Compenv.fatalf
-        "Cannot find %s, the Lean tools of ocamlopt, in %s: add -I DIR for a \
-         directory that has them, or install them again."
-        (String.concat " and " files)
-        (String.concat ", " candidates)
+  | None -> raise (Error (Exporter_not_found { files; candidates }))
 
 let read_made ~what file =
   if not (Sys.file_exists file) then
-    Compenv.fatalf "%s is missing after %s, which should have created it." file
-      what;
+    raise (Error (Missing_output { file; what }));
   Lean_paths.read_lines file
 
 let elaborating ~file components =
@@ -144,3 +141,31 @@ let print_imports files =
   | 0 -> ()
   | 127 -> lean_not_found ~what:"-lean-deps"
   | _ -> raise (Compenv.Exit_with_status 2)
+
+let report_error_doc ppf = function
+  | Lean_not_found { what; executable } ->
+      Format_doc.fprintf ppf
+        "%s failed: the Lean executable %s was not found. Install Lean and add \
+         it to PATH, or name the executable with -lean."
+        what executable
+  | Lean_failed { what; status; command } ->
+      (* The command is printed on a line of its own. *)
+      Format_doc.pp_print_string ppf
+        (Printf.sprintf "%s failed (exit status %d). The command was:\n  %s"
+           what status command)
+  | Exporter_not_found { files; candidates } ->
+      Format_doc.fprintf ppf
+        "Cannot find %s, the Lean tools of ocamlopt, in %s: add -I DIR for a \
+         directory that has them, or install them again."
+        (String.concat " and " files)
+        (String.concat ", " candidates)
+  | Missing_output { file; what } ->
+      Format_doc.fprintf ppf
+        "%s is missing after %s, which should have created it." file what
+
+let () =
+  Location.register_error_of_exn (function
+    | Error err -> Some (Location.error_of_printer report_error_doc err)
+    | _ -> None)
+
+let report_error = Format_doc.compat report_error_doc

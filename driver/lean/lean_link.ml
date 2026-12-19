@@ -28,6 +28,26 @@
 
 let ( / ) = Filename.concat
 
+type error =
+  | Inconsistent_units of { file : string; other_file : string; unit : string }
+  | Missing_record of {
+      file : string;
+      unit : string;
+      record : string;
+      with_library : bool;
+    }
+  | Unfinished_record of { file : string; record : string; unit : string }
+  | Stale_record of {
+      file : string;
+      record : string;
+      unit : string;
+      object_file : string;
+    }
+  | Malformed_record of string
+  | Output_in_library of { output : string; library : string }
+
+exception Error of error
+
 let entry_point unit ({ arguments; exit_code } : Lean_records.main) =
   [
     Printf.sprintf
@@ -86,13 +106,9 @@ let check_unit_versions ~obj_ext objects =
           | Some expected -> (
               match Hashtbl.find_opt files name with
               | Some (other_file, crc) when not (String.equal crc expected) ->
-                  Compenv.fatalf
-                    "Cannot link %s with %s: %s was compiled against a version \
-                     of unit %s different from the one in %s. Recompile it \
-                     against %s, or link the %s.cmx that it was compiled \
-                     against: the two may come from different directories that \
-                     both contain the unit."
-                    file other_file file name other_file other_file name
+                  raise
+                    (Error
+                       (Inconsistent_units { file; other_file; unit = name }))
               | Some _ | None -> ()))
         info.ui_imports_cmx)
     units
@@ -140,24 +156,16 @@ let lean_unit ~record_of ~marker ~obj_ext file =
         List.map (String.split_on_char ' ') (Lean_paths.read_lines record)
       with
       | [] when not (Sys.file_exists record) ->
-          Compenv.fatalf
-            "Cannot link %s: it was made from the Lean module of unit %s (it \
-             imports Lean_from_lcnf), but %s, the record of how it was \
-             compiled, is missing. %s"
-            file unit record
-            (match !Oxcaml_flags.lean_library with
-            | None ->
-                "If the module was compiled with another Lean directory (for \
-                 example, from another working directory) or with \
-                 -lean-library, give -lean-dir or -lean-library to the link as \
-                 well. Otherwise, compile the module again."
-            | Some _ -> "Compile the module again.")
-      | [] ->
-          Compenv.fatalf
-            "Cannot link %s: %s records that ocamlopt started to compile the \
-             Lean module of unit %s and did not finish. Compile the module \
-             again."
-            file record unit
+          raise
+            (Error
+               (Missing_record
+                  {
+                    file;
+                    unit;
+                    record;
+                    with_library = Option.is_some !Oxcaml_flags.lean_library;
+                  }))
+      | [] -> raise (Error (Unfinished_record { file; record; unit }))
       | [ [ "cmx"; cmx ]; [ "object"; obj ]; "main" :: main ] ->
           let main = Lean_records.main_of_words ~file:record main in
           if
@@ -165,20 +173,8 @@ let lean_unit ~record_of ~marker ~obj_ext file =
             && Sys.file_exists object_file
             && String.equal obj (Lean_records.digest object_file)
           then Some (file, unit, main)
-          else
-            Compenv.fatalf
-              "Cannot link %s: %s records the last compilation by ocamlopt of \
-               the Lean module of unit %s, and %s and %s are not the files \
-               produced by that compilation. Compile the module again and link \
-               the files that this produces. Compiling the .lcnf file of a \
-               Lean module directly, which is intended only for the driver and \
-               for tests, does not update %s."
-              file record unit file object_file record
-      | _ :: _ ->
-          Compenv.fatalf
-            "%s: unexpected contents (expected the lines cmx DIGEST and object \
-             DIGEST, then main followed by how to run main)"
-            record)
+          else raise (Error (Stale_record { file; record; unit; object_file }))
+      | _ :: _ -> raise (Error (Malformed_record record)))
 
 (* The size of a fiber stack, in words. This is the size of the main stack,
    unless the limit on the stack size has been raised. *)
@@ -284,11 +280,7 @@ let link_inputs ~compile_entry_point ~obj_ext ~lib_ext objects =
             Lean_paths.is_below
               (Lean_paths.resolved_path target)
               ~dir:(Lean_paths.real_path_components library)
-          then
-            Compenv.fatalf
-              "The output %s would be in the Lean library %s, which is never \
-               changed once complete: write it elsewhere."
-              target library);
+          then raise (Error (Output_in_library { output = target; library })));
       List.iter Lean_paths.add_include_directory
         (lean_lib :: Lean_paths.runtime_include_dirs);
       check_unit_versions ~obj_ext objects;
@@ -348,3 +340,55 @@ let link_inputs ~compile_entry_point ~obj_ext ~lib_ext objects =
       (* The libraries come first, so that OxCaml code before the first unit
          compiled from Lean can use them too. *)
       libraries @ objects @ entry
+
+let report_error_doc ppf = function
+  | Inconsistent_units { file; other_file; unit } ->
+      Format_doc.fprintf ppf
+        "Cannot link %s with %s: %s was compiled against a version of unit %s \
+         different from the one in %s. Recompile it against %s, or link the \
+         %s.cmx that it was compiled against: the two may come from different \
+         directories that both contain the unit."
+        file other_file file unit other_file other_file unit
+  | Missing_record { file; unit; record; with_library } ->
+      Format_doc.fprintf ppf
+        "Cannot link %s: it was made from the Lean module of unit %s (it \
+         imports Lean_from_lcnf), but %s, the record of how it was compiled, \
+         is missing. %s"
+        file unit record
+        (if with_library then "Compile the module again."
+         else
+           "If the module was compiled with another Lean directory (for \
+            example, from another working directory) or with -lean-library, \
+            give -lean-dir or -lean-library to the link as well. Otherwise, \
+            compile the module again.")
+  | Unfinished_record { file; record; unit } ->
+      Format_doc.fprintf ppf
+        "Cannot link %s: %s records that ocamlopt started to compile the Lean \
+         module of unit %s and did not finish. Compile the module again."
+        file record unit
+  | Stale_record { file; record; unit; object_file } ->
+      Format_doc.fprintf ppf
+        "Cannot link %s: %s records the last compilation by ocamlopt of the \
+         Lean module of unit %s, and %s and %s are not the files produced by \
+         that compilation. Compile the module again and link the files that \
+         this produces. Compiling the .lcnf file of a Lean module directly, \
+         which is intended only for the driver and for tests, does not update \
+         %s."
+        file record unit file object_file record
+  | Malformed_record record ->
+      Format_doc.fprintf ppf
+        "%s: unexpected contents (expected the lines cmx DIGEST and object \
+         DIGEST, then main followed by how to run main)"
+        record
+  | Output_in_library { output; library } ->
+      Format_doc.fprintf ppf
+        "The output %s would be in the Lean library %s, which is never changed \
+         once complete: write it elsewhere."
+        output library
+
+let () =
+  Location.register_error_of_exn (function
+    | Error err -> Some (Location.error_of_printer report_error_doc err)
+    | _ -> None)
+
+let report_error = Format_doc.compat report_error_doc

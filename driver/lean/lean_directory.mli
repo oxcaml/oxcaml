@@ -30,6 +30,17 @@
     Lean directory of [-lean-dir], which the driver uses as a cache, and the
     libraries built by [-lean-make-library], which are never changed. *)
 
+type error =
+  | Not_owned of string
+  | Library_as_lean_dir of string
+  | Missing_library of string
+  | Incomplete_library of string
+  | Not_a_directory of string
+
+exception Error of error
+
+val report_error : Format.formatter -> error -> unit
+
 val lean_dir : unit -> string
 (** The Lean directory, as given by [-lean-dir]. *)
 

@@ -28,6 +28,47 @@
 
 let ( / ) = Filename.concat
 
+type error =
+  | Needed_unit_not_found of { file : string; unit : string; cmx : string }
+  | Needed_unit_unfinished of { file : string; unit : string; record : string }
+  | Needed_unit_stale of {
+      file : string;
+      unit : string;
+      found : string;
+      record : string;
+      cmx : string;
+    }
+  | Parent_in_output of { file : string; output : string }
+  | Output_in_library of { file : string; output : string; library : string }
+  | Colon_in_search_path of { file : string; dir : string }
+  | Module_files_exist of { file : string; files : string list }
+  | Undeclared_module of { file : string; files : string list }
+  | Not_a_module of { file : string; files : string list }
+  | Classic_mode of string
+  | Jsir_target of { file : string; program : string }
+  | Print_types of string
+  | Parameters of string
+  | Stop_after of { file : string; pass : string }
+  | Output_not_named_after_unit of {
+      file : string;
+      name : string;
+      unit : string;
+      output : string;
+    }
+  | System_error of { file : string; message : string }
+  | Library_without_modules of string
+  | Library_not_empty of string
+  | No_files_for_deps
+  | Not_a_lean_file of string
+  | Missing_file of string
+  | Incompatible_options of { flag : string; other : string; why : string }
+  | Files_with_make_library of string list
+  | Modules_without_make_library
+  | Module_without_library
+  | Task_fibers_without_link
+
+exception Error of error
+
 let with_required_units units f =
   Oxcaml_flags.lean_required_units := units;
   Fun.protect f ~finally:(fun () -> Oxcaml_flags.lean_required_units := [])
@@ -157,11 +198,7 @@ let check_needed_units ~file ~dir ~obj_ext units =
         match Load_path.find_normalized cmx with
         | found -> found
         | exception Not_found ->
-            Compenv.fatalf
-              "%s: the module needs the Lean module of unit %s, and %s is in \
-               none of the directories that OxCaml searches. Add -I DIR for \
-               the directory of %s, or compile that module first."
-              file unit cmx cmx
+            raise (Error (Needed_unit_not_found { file; unit; cmx }))
       in
       match
         List.map (String.split_on_char ' ') (Lean_paths.read_lines record)
@@ -169,19 +206,9 @@ let check_needed_units ~file ~dir ~obj_ext units =
       | [ "cmx"; recorded ] :: _
         when String.equal recorded (Lean_records.digest found) ->
           ()
-      | [] ->
-          Compenv.fatalf
-            "%s: the module needs the Lean module of unit %s, whose last \
-             compilation did not finish (%s is empty). Compile that module \
-             again first."
-            file unit record
+      | [] -> raise (Error (Needed_unit_unfinished { file; unit; record }))
       | _ :: _ ->
-          Compenv.fatalf
-            "%s: the module needs the Lean module of unit %s, and %s, which \
-             OxCaml finds in its search path, is not the file produced by the \
-             last compilation of that module (recorded in %s). Compile that \
-             module again, or name the directory of its %s first with -I."
-            file unit found record cmx)
+          raise (Error (Needed_unit_stale { file; unit; found; record; cmx })))
     units
 
 (* Compiles the user's unit [unit] from the files that the exporter wrote at
@@ -260,12 +287,7 @@ let compile_with_library compilers ~library ~export ~file ~root ~components
   (* [resolved_path] drops [..] before it resolves links: an output path
      with [..] after a link to the library would escape the check. *)
   if List.exists (String.equal "..") (String.split_on_char '/' output_prefix)
-  then
-    Compenv.fatalf
-      "%s: the output %s has a .. component, which is not allowed with \
-       -lean-library (a link before it could lead into the library): name the \
-       output without .."
-      file output_prefix;
+  then raise (Error (Parent_in_output { file; output = output_prefix }));
   let library_path = Lean_paths.real_path_components library in
   let unit_outputs =
     List.map (( ^ ) output_prefix)
@@ -289,21 +311,13 @@ let compile_with_library compilers ~library ~export ~file ~root ~components
   List.iter
     (fun output ->
       if Lean_paths.is_below (Lean_paths.resolved_path output) ~dir:library_path
-      then
-        Compenv.fatalf
-          "%s: the output %s would be in the Lean library %s, which is never \
-           changed once complete: write it elsewhere."
-          file output library)
+      then raise (Error (Output_in_library { file; output; library })))
     (unit_outputs @ module_outputs);
   let known = output_dir :: Lean_paths.include_directories () in
   List.iter
     (fun dir ->
       if String.contains dir ':' then
-        Compenv.fatalf
-          "%s: the directory %s, searched for compiled modules, has a colon in \
-           its name, which LEAN_PATH cannot hold: Lean would search other \
-           directories than OxCaml. Rename it, or name it through a link."
-          file dir)
+        raise (Error (Colon_in_search_path { file; dir })))
     known;
   let search = known @ [ library ] in
   List.iter Lean_paths.add_include_directory
@@ -318,17 +332,7 @@ let compile_with_library compilers ~library ~export ~file ~root ~components
   (if not !Oxcaml_flags.lean_module then
      match List.filter Sys.file_exists module_files with
      | [] -> ()
-     | there ->
-         Compenv.fatalf
-           "%s: %s already %s. Lean writes such files for a file that starts \
-            with module (Lean's module system), and reads them when another \
-            module imports that module. Without -lean-module, they are not \
-            outputs of this command, so they are not replaced. If they were \
-            left by an earlier compilation, remove them. If %s starts with \
-            module, give -lean-module."
-           file (String.concat ", " there)
-           (if List.length there = 1 then "exists" else "exist")
-           file);
+     | there -> raise (Error (Module_files_exist { file; files = there })));
   (* Existing outputs are removed before anything is written, so that each
      output is a new file. Nothing is written through an existing name, which
      could for example be a hard link to a file of the library. *)
@@ -347,18 +351,9 @@ let compile_with_library compilers ~library ~export ~file ~root ~components
   if is_module && not !Oxcaml_flags.lean_module then (
     (* These files did not exist before Lean wrote them. *)
     List.iter Sys.remove module_files;
-    Compenv.fatalf
-      "%s starts with module (Lean's module system), so Lean also wrote %s, \
-       which are needed by any module that imports it. Give -lean-module, \
-       which declares these files as outputs of the command."
-      file
-      (String.concat ", " module_files))
+    raise (Error (Undeclared_module { file; files = module_files })))
   else if !Oxcaml_flags.lean_module && not is_module then
-    Compenv.fatalf
-      "%s: -lean-module is given, but the file does not start with module \
-       (Lean's module system), and Lean wrote none of %s: remove -lean-module."
-      file
-      (String.concat ", " module_files);
+    raise (Error (Not_a_module { file; files = module_files }));
   let exported = Lean_paths.temporary unit in
   let export_what = Lean_command.exporting ~file components in
   Lean_command.run_exporter ~what:export_what ~path:search ~export
@@ -389,44 +384,27 @@ let check_supported file =
         (Oxcaml_flags.Flambda2.default_for_opt_level !Oxcaml_flags.opt_level)
           .classic_mode
   in
-  if classic then
-    Compenv.fatalf
-      "%s: Lean files cannot be compiled in classic mode (-Oclassic): use the \
-       normal Flambda 2 mode, as with -O3."
-      file;
+  if classic then raise (Error (Classic_mode file));
   (match Clflags.jsir_target () with
   | Some target ->
-      Compenv.fatalf
-        "%s: %s cannot compile Lean files: use ocamlopt for native code, in \
-         the normal Flambda 2 mode."
-        file
-        (Clflags.Jsir_target.program_name target)
+      raise
+        (Error
+           (Jsir_target
+              { file; program = Clflags.Jsir_target.program_name target }))
   | None -> ());
-  if !Clflags.print_types then
-    Compenv.fatalf
-      "%s: -i is not supported for Lean files: the interface of a Lean module \
-       is generated from it, as UNIT.mli in the Lean directory or beside the \
-       output with -lean-library."
-      file;
+  if !Clflags.print_types then raise (Error (Print_types file));
   let has_parameters =
     match !Clflags.parameters with [] -> false | _ :: _ -> true
   in
   if
     !Clflags.as_parameter || has_parameters
     || Option.is_some !Clflags.as_argument_for
-  then
-    Compenv.fatalf
-      "%s: -as-parameter, -parameter and -as-argument-for are not supported \
-       for Lean files: the unit of a Lean module is neither a parameter nor an \
-       argument, and has no parameters."
-      file;
+  then raise (Error (Parameters file));
   match !Clflags.stop_after with
   | Some pass ->
-      Compenv.fatalf
-        "%s: -stop-after %s is not supported for Lean files, which are always \
-         compiled to the end."
-        file
-        (Clflags.Compiler_pass.to_string pass)
+      raise
+        (Error
+           (Stop_after { file; pass = Clflags.Compiler_pass.to_string pass }))
   | None -> ()
 
 (* The directories of -I as they were when the first Lean file of the command
@@ -447,15 +425,15 @@ let compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file =
   let export = Lean_command.export_directory () in
   let output_prefix = Compenv.output_prefix (root / (unit ^ ".lean")) in
   if not (String.equal (Filename.basename output_prefix) unit) then
-    Compenv.fatalf
-      "%s: the output of the Lean module %s must be named after its unit %s \
-       (with -o %s.cmx, or no -o), not %s: the unit of a file is named after \
-       its output, and the files that the exporter makes for the module are \
-       named after the unit."
-      file
-      (String.concat "." components)
-      unit unit
-      (Filename.basename output_prefix);
+    raise
+      (Error
+         (Output_not_named_after_unit
+            {
+              file;
+              name = String.concat "." components;
+              unit;
+              output = Filename.basename output_prefix;
+            }));
   Lean_records.check_no_interface ~file ~components ~output_prefix;
   (* With -lean-library, a Lean file is compiled with the directories of -I
      and those added by its own compilation. The directories added for an
@@ -509,7 +487,7 @@ let compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file =
         | Some library ->
             compile_with_library compilers ~library ~export ~file ~root
               ~components ~unit ~output_prefix
-      with Sys_error message -> Compenv.fatalf "%s: %s" file message);
+      with Sys_error message -> raise (Error (System_error { file; message })));
   Lean_paths.explicit (output_prefix ^ obj_ext)
 
 let make_library ~interface ~implementation ~create_archive ~obj_ext ~lib_ext
@@ -519,22 +497,13 @@ let make_library ~interface ~implementation ~create_archive ~obj_ext ~lib_ext
   in
   let modules =
     match !Oxcaml_flags.lean_modules with
-    | [] ->
-        Compenv.fatalf
-          "-lean-make-library %s: name the modules of the library with \
-           -lean-modules M1,M2,..."
-          dir
+    | [] -> raise (Error (Library_without_modules dir))
     | modules -> modules
   in
   if
     Sys.file_exists dir
     && not (Sys.is_directory dir && Array.length (Sys.readdir dir) = 0)
-  then
-    Compenv.fatalf
-      "-lean-make-library %s: %s exists and is not an empty directory. A \
-       library is made once, into a directory that does not exist yet or is \
-       empty: remove it first."
-      dir dir;
+  then raise (Error (Library_not_empty dir));
   check_supported ("-lean-make-library " ^ dir);
   Lean_paths.check_no_colon ~what:"The Lean library" dir;
   let export = Lean_command.export_directory () in
@@ -553,19 +522,12 @@ let make_library ~interface ~implementation ~create_archive ~obj_ext ~lib_ext
   Lean_directory.mark_complete dir
 
 let print_dependencies files =
-  (match files with
-  | [] ->
-      Compenv.fatalf
-        "-lean-deps prints the imports of .lean files: give at least one."
-  | _ :: _ -> ());
+  (match files with [] -> raise (Error No_files_for_deps) | _ :: _ -> ());
   List.iter
     (fun file ->
       if not (Filename.check_suffix file ".lean") then
-        Compenv.fatalf
-          "-lean-deps prints the imports of .lean files only: %s is not one."
-          file;
-      if not (Sys.file_exists file) then
-        Compenv.fatalf "-lean-deps: the file %s does not exist." file;
+        raise (Error (Not_a_lean_file file));
+      if not (Sys.file_exists file) then raise (Error (Missing_file file));
       ignore (Lean_paths.module_components file : string * string list))
     files;
   Lean_command.print_imports files
@@ -575,8 +537,7 @@ let check_flags ~inputs =
   let fail_with_others flag ~why others =
     match others with
     | [] -> ()
-    | other :: _ ->
-        Compenv.fatalf "%s cannot be given with %s: %s." flag other why
+    | other :: _ -> raise (Error (Incompatible_options { flag; other; why }))
   in
   (match !Oxcaml_flags.lean_make_library with
   | Some _ -> (
@@ -586,18 +547,11 @@ let check_flags ~inputs =
         @ if !Oxcaml_flags.lean_deps then [ "-lean-deps" ] else []);
       match inputs with
       | [] -> ()
-      | _ :: _ ->
-          Compenv.fatalf
-            "-lean-make-library only builds a Lean library: give the files %s \
-             in a separate command."
-            (String.concat " " inputs))
+      | _ :: _ -> raise (Error (Files_with_make_library inputs)))
   | None -> (
       match !Oxcaml_flags.lean_modules with
       | [] -> ()
-      | _ :: _ ->
-          Compenv.fatalf
-            "-lean-modules only applies with -lean-make-library, which builds \
-             a library of those modules."));
+      | _ :: _ -> raise (Error Modules_without_make_library)));
   fail_with_others "-lean-library"
     ~why:
       "they are alternative ways of compiling Lean files, against a library \
@@ -607,10 +561,7 @@ let check_flags ~inputs =
     | Some _ -> given "-lean-dir" !Oxcaml_flags.lean_dir
     | None -> []);
   if !Oxcaml_flags.lean_module && Option.is_none !Oxcaml_flags.lean_library then
-    Compenv.fatalf
-      "-lean-module only applies with -lean-library, where the outputs of a \
-       command are determined by its command line. Without -lean-library, the \
-       files that Lean writes for a module go into the Lean directory.";
+    raise (Error Module_without_library);
   (* Whether the command links a program, as the driver decides once it has
      compiled the files. *)
   let linking =
@@ -625,10 +576,7 @@ let check_flags ~inputs =
       | None -> false)
   in
   match !Oxcaml_flags.lean_task_fibers with
-  | Some (_ : bool) when not linking ->
-      Compenv.fatalf
-        "-lean-task-fibers and -no-lean-task-fibers only apply when a program \
-         is linked"
+  | Some (_ : bool) when not linking -> raise (Error Task_fibers_without_link)
   | Some _ | None -> ()
 
 let set_unix = Lean_paths.set_unix
@@ -640,3 +588,146 @@ let link_inputs ~implementation ~obj_ext ~lib_ext objects =
             implementation ~source_file ~output_prefix))
   in
   Lean_link.link_inputs ~compile_entry_point ~obj_ext ~lib_ext objects
+
+let report_error_doc ppf = function
+  | Needed_unit_not_found { file; unit; cmx } ->
+      Format_doc.fprintf ppf
+        "%s: the module needs the Lean module of unit %s, and %s is in none of \
+         the directories that OxCaml searches. Add -I DIR for the directory of \
+         %s, or compile that module first."
+        file unit cmx cmx
+  | Needed_unit_unfinished { file; unit; record } ->
+      Format_doc.fprintf ppf
+        "%s: the module needs the Lean module of unit %s, whose last \
+         compilation did not finish (%s is empty). Compile that module again \
+         first."
+        file unit record
+  | Needed_unit_stale { file; unit; found; record; cmx } ->
+      Format_doc.fprintf ppf
+        "%s: the module needs the Lean module of unit %s, and %s, which OxCaml \
+         finds in its search path, is not the file produced by the last \
+         compilation of that module (recorded in %s). Compile that module \
+         again, or name the directory of its %s first with -I."
+        file unit found record cmx
+  | Parent_in_output { file; output } ->
+      Format_doc.fprintf ppf
+        "%s: the output %s has a .. component, which is not allowed with \
+         -lean-library (a link before it could lead into the library): name \
+         the output without .."
+        file output
+  | Output_in_library { file; output; library } ->
+      Format_doc.fprintf ppf
+        "%s: the output %s would be in the Lean library %s, which is never \
+         changed once complete: write it elsewhere."
+        file output library
+  | Colon_in_search_path { file; dir } ->
+      Format_doc.fprintf ppf
+        "%s: the directory %s, searched for compiled modules, has a colon in \
+         its name, which LEAN_PATH cannot hold: Lean would search other \
+         directories than OxCaml. Rename it, or name it through a link."
+        file dir
+  | Module_files_exist { file; files } ->
+      Format_doc.fprintf ppf
+        "%s: %s already %s. Lean writes such files for a file that starts with \
+         module (Lean's module system), and reads them when another module \
+         imports that module. Without -lean-module, they are not outputs of \
+         this command, so they are not replaced. If they were left by an \
+         earlier compilation, remove them. If %s starts with module, give \
+         -lean-module."
+        file (String.concat ", " files)
+        (match files with [ _ ] -> "exists" | _ -> "exist")
+        file
+  | Undeclared_module { file; files } ->
+      Format_doc.fprintf ppf
+        "%s starts with module (Lean's module system), so Lean also wrote %s, \
+         which are needed by any module that imports it. Give -lean-module, \
+         which declares these files as outputs of the command."
+        file (String.concat ", " files)
+  | Not_a_module { file; files } ->
+      Format_doc.fprintf ppf
+        "%s: -lean-module is given, but the file does not start with module \
+         (Lean's module system), and Lean wrote none of %s: remove \
+         -lean-module."
+        file (String.concat ", " files)
+  | Classic_mode file ->
+      Format_doc.fprintf ppf
+        "%s: Lean files cannot be compiled in classic mode (-Oclassic): use \
+         the normal Flambda 2 mode, as with -O3."
+        file
+  | Jsir_target { file; program } ->
+      Format_doc.fprintf ppf
+        "%s: %s cannot compile Lean files: use ocamlopt for native code, in \
+         the normal Flambda 2 mode."
+        file program
+  | Print_types file ->
+      Format_doc.fprintf ppf
+        "%s: -i is not supported for Lean files: the interface of a Lean \
+         module is generated from it, as UNIT.mli in the Lean directory or \
+         beside the output with -lean-library."
+        file
+  | Parameters file ->
+      Format_doc.fprintf ppf
+        "%s: -as-parameter, -parameter and -as-argument-for are not supported \
+         for Lean files: the unit of a Lean module is neither a parameter nor \
+         an argument, and has no parameters."
+        file
+  | Stop_after { file; pass } ->
+      Format_doc.fprintf ppf
+        "%s: -stop-after %s is not supported for Lean files, which are always \
+         compiled to the end."
+        file pass
+  | Output_not_named_after_unit { file; name; unit; output } ->
+      Format_doc.fprintf ppf
+        "%s: the output of the Lean module %s must be named after its unit %s \
+         (with -o %s.cmx, or no -o), not %s: the unit of a file is named after \
+         its output, and the files that the exporter makes for the module are \
+         named after the unit."
+        file name unit unit output
+  | System_error { file; message } ->
+      Format_doc.fprintf ppf "%s: %s" file message
+  | Library_without_modules dir ->
+      Format_doc.fprintf ppf
+        "-lean-make-library %s: name the modules of the library with \
+         -lean-modules M1,M2,..."
+        dir
+  | Library_not_empty dir ->
+      Format_doc.fprintf ppf
+        "-lean-make-library %s: %s exists and is not an empty directory. A \
+         library is made once, into a directory that does not exist yet or is \
+         empty: remove it first."
+        dir dir
+  | No_files_for_deps ->
+      Format_doc.fprintf ppf
+        "-lean-deps prints the imports of .lean files: give at least one."
+  | Not_a_lean_file file ->
+      Format_doc.fprintf ppf
+        "-lean-deps prints the imports of .lean files only: %s is not one." file
+  | Missing_file file ->
+      Format_doc.fprintf ppf "-lean-deps: the file %s does not exist." file
+  | Incompatible_options { flag; other; why } ->
+      Format_doc.fprintf ppf "%s cannot be given with %s: %s." flag other why
+  | Files_with_make_library inputs ->
+      Format_doc.fprintf ppf
+        "-lean-make-library only builds a Lean library: give the files %s in a \
+         separate command."
+        (String.concat " " inputs)
+  | Modules_without_make_library ->
+      Format_doc.fprintf ppf
+        "-lean-modules only applies with -lean-make-library, which builds a \
+         library of those modules."
+  | Module_without_library ->
+      Format_doc.fprintf ppf
+        "-lean-module only applies with -lean-library, where the outputs of a \
+         command are determined by its command line. Without -lean-library, \
+         the files that Lean writes for a module go into the Lean directory."
+  | Task_fibers_without_link ->
+      Format_doc.fprintf ppf
+        "-lean-task-fibers and -no-lean-task-fibers only apply when a program \
+         is linked"
+
+let () =
+  Location.register_error_of_exn (function
+    | Error err -> Some (Location.error_of_printer report_error_doc err)
+    | _ -> None)
+
+let report_error = Format_doc.compat report_error_doc

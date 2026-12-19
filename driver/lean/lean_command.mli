@@ -29,6 +29,16 @@
 (** Running Lean and the exporter, which is a Lean program (see [lean/tools]).
     Every command that the driver runs is a call to Lean. *)
 
+type error =
+  | Lean_not_found of { what : string; executable : string }
+  | Lean_failed of { what : string; status : int; command : string }
+  | Exporter_not_found of { files : string list; candidates : string list }
+  | Missing_output of { file : string; what : string }
+
+exception Error of error
+
+val report_error : Format.formatter -> error -> unit
+
 val run_lean :
   what:string -> path:string list -> ?stdout:string -> string list -> unit
 (** [run_lean ~what ~path ?stdout arguments] runs Lean with [arguments], for the

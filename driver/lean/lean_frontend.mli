@@ -38,6 +38,49 @@
     beforehand by [-lean-make-library]. Nothing is then written except the
     outputs of the module, as a build system requires. *)
 
+type error =
+  | Needed_unit_not_found of { file : string; unit : string; cmx : string }
+  | Needed_unit_unfinished of { file : string; unit : string; record : string }
+  | Needed_unit_stale of {
+      file : string;
+      unit : string;
+      found : string;
+      record : string;
+      cmx : string;
+    }
+  | Parent_in_output of { file : string; output : string }
+  | Output_in_library of { file : string; output : string; library : string }
+  | Colon_in_search_path of { file : string; dir : string }
+  | Module_files_exist of { file : string; files : string list }
+  | Undeclared_module of { file : string; files : string list }
+  | Not_a_module of { file : string; files : string list }
+  | Classic_mode of string
+  | Jsir_target of { file : string; program : string }
+  | Print_types of string
+  | Parameters of string
+  | Stop_after of { file : string; pass : string }
+  | Output_not_named_after_unit of {
+      file : string;
+      name : string;
+      unit : string;
+      output : string;
+    }
+  | System_error of { file : string; message : string }
+  | Library_without_modules of string
+  | Library_not_empty of string
+  | No_files_for_deps
+  | Not_a_lean_file of string
+  | Missing_file of string
+  | Incompatible_options of { flag : string; other : string; why : string }
+  | Files_with_make_library of string list
+  | Modules_without_make_library
+  | Module_without_library
+  | Task_fibers_without_link
+
+exception Error of error
+
+val report_error : Format.formatter -> error -> unit
+
 val compile :
   interface:(source_file:string -> output_prefix:string -> unit) ->
   implementation:(source_file:string -> output_prefix:string -> unit) ->
@@ -90,8 +133,9 @@ val compile :
     after a root of Lean's own libraries, a hand-written interface, an output
     that is not named after the unit and a file outside [-lean-root]. If a
     compilation fails later, the [.user] record of the unit is left empty, so
-    that the files of an earlier compilation are not linked. Failures are
-    reported on standard error, and raise [Compenv.Exit_with_status 2]. *)
+    that the files of an earlier compilation are not linked. A failure raises
+    [Error], or the exception [Error] of another module of [driver/lean]. The
+    driver reports these exceptions as errors. *)
 
 val make_library :
   interface:(source_file:string -> output_prefix:string -> unit) ->

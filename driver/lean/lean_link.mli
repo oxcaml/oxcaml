@@ -28,6 +28,28 @@
 
 (** The link of a program that contains units compiled from Lean. *)
 
+type error =
+  | Inconsistent_units of { file : string; other_file : string; unit : string }
+  | Missing_record of {
+      file : string;
+      unit : string;
+      record : string;
+      with_library : bool;
+    }
+  | Unfinished_record of { file : string; record : string; unit : string }
+  | Stale_record of {
+      file : string;
+      record : string;
+      unit : string;
+      object_file : string;
+    }
+  | Malformed_record of string
+  | Output_in_library of { output : string; library : string }
+
+exception Error of error
+
+val report_error : Format.formatter -> error -> unit
+
 val link_inputs :
   compile_entry_point:(source_file:string -> output_prefix:string -> unit) ->
   obj_ext:string ->

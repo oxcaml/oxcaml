@@ -27,6 +27,16 @@
  ******************************************************************************)
 
 let ( / ) = Filename.concat
+
+type error =
+  | Not_owned of string
+  | Library_as_lean_dir of string
+  | Missing_library of string
+  | Incomplete_library of string
+  | Not_a_directory of string
+
+exception Error of error
+
 let lean_dir () = Option.value !Oxcaml_flags.lean_dir ~default:"_lean"
 
 (* The file that marks the directory of [-lean-dir] as one that the driver
@@ -49,39 +59,15 @@ let is_owned dir = Sys.file_exists (dir / owner_marker)
    The library is never changed afterwards. *)
 let complete_marker = "COMPLETE"
 let is_library dir = Sys.file_exists (dir / complete_marker)
-
-let not_owned dir =
-  Compenv.fatalf
-    "The Lean directory %s (named by -lean-dir, by default _lean) is not empty \
-     and has no file %s to show that ocamlopt created it. ocamlopt writes, \
-     replaces and removes files in that directory, so it does not use a \
-     directory that may contain other files. Use -lean-dir to name a directory \
-     that does not exist yet or is empty, or remove %s if it only contains \
-     files that ocamlopt generated from Lean."
-    dir owner_marker dir
+let not_owned dir = raise (Error (Not_owned dir))
 
 let check_not_library dir =
-  if is_library dir then
-    Compenv.fatalf
-      "The Lean directory %s (named by -lean-dir, by default _lean) is a Lean \
-       library built by -lean-make-library, and libraries are never changed. \
-       Pass it to -lean-library instead, or name another directory with \
-       -lean-dir."
-      dir
+  if is_library dir then raise (Error (Library_as_lean_dir dir))
 
 let check_library dir =
   if not (Sys.file_exists dir && Sys.is_directory dir) then
-    Compenv.fatalf
-      "The Lean library %s (named by -lean-library) does not exist: build it \
-       with -lean-make-library %s -lean-modules M1,M2,..."
-      dir dir
-  else if not (is_library dir) then
-    Compenv.fatalf
-      "%s (named by -lean-library) is not a complete Lean library: it has no \
-       file %s, which -lean-make-library writes last. If it is a Lean \
-       directory, pass it to -lean-dir instead. Otherwise, remove it and build \
-       it again with -lean-make-library %s -lean-modules M1,M2,..."
-      dir complete_marker dir
+    raise (Error (Missing_library dir))
+  else if not (is_library dir) then raise (Error (Incomplete_library dir))
 
 let check_owned dir =
   check_not_library dir;
@@ -103,9 +89,7 @@ let claim_directory dir =
       (* Another compiler created it first. *)
       Sys.remove (temporary / owner_marker);
       Sys.rmdir temporary);
-  if not (Sys.is_directory dir) then
-    Compenv.fatalf
-      "The Lean directory %s (named by -lean-dir) is not a directory" dir
+  if not (Sys.is_directory dir) then raise (Error (Not_a_directory dir))
   else if is_owned dir then check_not_library dir
   else if Array.length (Sys.readdir dir) = 0 then
     Lean_paths.write_lines (dir / owner_marker) owner_text
@@ -138,3 +122,43 @@ let record_library_units ~dir units =
 let mark_complete dir =
   Lean_paths.write_lines (dir / complete_marker)
     [ "This Lean library is complete, and is never changed." ]
+
+let report_error_doc ppf = function
+  | Not_owned dir ->
+      Format_doc.fprintf ppf
+        "The Lean directory %s (named by -lean-dir, by default _lean) is not \
+         empty and has no file %s to show that ocamlopt created it. ocamlopt \
+         writes, replaces and removes files in that directory, so it does not \
+         use a directory that may contain other files. Use -lean-dir to name a \
+         directory that does not exist yet or is empty, or remove %s if it \
+         only contains files that ocamlopt generated from Lean."
+        dir owner_marker dir
+  | Library_as_lean_dir dir ->
+      Format_doc.fprintf ppf
+        "The Lean directory %s (named by -lean-dir, by default _lean) is a \
+         Lean library built by -lean-make-library, and libraries are never \
+         changed. Pass it to -lean-library instead, or name another directory \
+         with -lean-dir."
+        dir
+  | Missing_library dir ->
+      Format_doc.fprintf ppf
+        "The Lean library %s (named by -lean-library) does not exist: build it \
+         with -lean-make-library %s -lean-modules M1,M2,..."
+        dir dir
+  | Incomplete_library dir ->
+      Format_doc.fprintf ppf
+        "%s (named by -lean-library) is not a complete Lean library: it has no \
+         file %s, which -lean-make-library writes last. If it is a Lean \
+         directory, pass it to -lean-dir instead. Otherwise, remove it and \
+         build it again with -lean-make-library %s -lean-modules M1,M2,..."
+        dir complete_marker dir
+  | Not_a_directory dir ->
+      Format_doc.fprintf ppf
+        "The Lean directory %s (named by -lean-dir) is not a directory" dir
+
+let () =
+  Location.register_error_of_exn (function
+    | Error err -> Some (Location.error_of_printer report_error_doc err)
+    | _ -> None)
+
+let report_error = Format_doc.compat report_error_doc

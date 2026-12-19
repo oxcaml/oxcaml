@@ -31,6 +31,38 @@
     exporter writes for a unit, and the record of a unit compiled from one of
     the user's modules. *)
 
+type error =
+  | Version_mismatch of {
+      dir : string;
+      found : string list;
+      expected : string list;
+    }
+  | Library_version_mismatch of string
+  | Invalid_main_word of {
+      file : string;
+      word : string;
+      set : string;
+      unset : string;
+    }
+  | Invalid_main of { file : string; words : string list }
+  | Missing_main of string
+  | Malformed_main of string
+  | Same_unit of {
+      file : string;
+      name : string;
+      other : string;
+      unit : string;
+      mli : string;
+    }
+  | Not_generated of { mli : string; header : string }
+  | Hand_written_interface of { file : string; mli : string; cmi : string }
+  | Unreadable_runtime_interface of string
+  | Foreign_lean_from_lcnf of { file : string; found : string }
+
+exception Error of error
+
+val report_error : Format.formatter -> error -> unit
+
 (** {2 Versions} *)
 
 val check_versions : dir:string -> export:string -> record:bool -> unit

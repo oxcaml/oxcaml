@@ -28,6 +28,22 @@
 
 (** Files, paths and module names for the compilation of Lean files. *)
 
+type error =
+  | Not_below_root of { file : string; root : string }
+  | Invalid_module_name of {
+      file : string;
+      name : string;
+      unit : string;
+      component : string;
+    }
+  | Reserved_module_root of { file : string; name : string; root : string }
+  | Colon_in_name of { what : string; dir : string }
+  | Manifest of string
+
+exception Error of error
+
+val report_error : Format.formatter -> error -> unit
+
 (** {2 Files} *)
 
 val read_lines : string -> string list

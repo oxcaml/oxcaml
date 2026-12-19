@@ -28,6 +28,20 @@
 
 let ( / ) = Filename.concat
 
+type error =
+  | Not_below_root of { file : string; root : string }
+  | Invalid_module_name of {
+      file : string;
+      name : string;
+      unit : string;
+      component : string;
+    }
+  | Reserved_module_root of { file : string; name : string; root : string }
+  | Colon_in_name of { what : string; dir : string }
+  | Manifest of string
+
+exception Error of error
+
 let read_lines file =
   if Sys.file_exists file then
     In_channel.with_open_text file In_channel.input_lines
@@ -149,12 +163,7 @@ let module_components file =
           | leaf :: rev_dirs ->
               (root, List.rev (Filename.remove_extension leaf :: rev_dirs))
           | [] -> assert false)
-      | None ->
-          Compenv.fatalf
-            "%s is not below the Lean root directory %s (named by -lean-root), \
-             and the name of its module is its path below that directory: name \
-             with -lean-root a directory that holds %s."
-            file root file)
+      | None -> raise (Error (Not_below_root { file; root })))
 
 let unit_of_components components =
   String.capitalize_ascii (String.concat "__" components)
@@ -181,34 +190,21 @@ let check_module_name ~file ~unit components =
   List.iteri
     (fun i component ->
       if not (is_identifier ~first:(i = 0) component) then
-        Compenv.fatalf
-          "%s: module %s maps to the OxCaml unit %s; expected each component \
-           of the module name to consist of ASCII letters, digits, underscores \
-           and apostrophes, and the first component to start with a letter, \
-           which %S does not: rename the file or the directory."
-          file name unit component)
+        raise (Error (Invalid_module_name { file; name; unit; component })))
     components;
   match components with
   | root :: _
     when List.exists
            (String.equal (String.capitalize_ascii root))
            reserved_roots ->
-      Compenv.fatalf
-        "%s: module %s cannot be compiled, because the names of modules of \
-         Lean's own libraries or of the exporter also start with %s: Lean \
-         would look for those modules where the files of this module are \
-         written. Rename the module (the reserved first components are %s)."
-        file name
-        (String.capitalize_ascii root)
-        (String.concat ", " reserved_roots)
+      raise
+        (Error
+           (Reserved_module_root
+              { file; name; root = String.capitalize_ascii root }))
   | _ :: _ | [] -> ()
 
 let check_no_colon ~what dir =
-  if String.contains dir ':' then
-    Compenv.fatalf
-      "%s %s has a colon in its name, which LEAN_PATH cannot contain: Lean \
-       would search other directories. Rename it, or name it through a link."
-      what dir
+  if String.contains dir ':' then raise (Error (Colon_in_name { what; dir }))
 
 let include_directories () =
   Compmisc.init_path ();
@@ -233,9 +229,45 @@ let unit_of_module name = unit_of_components (String.split_on_char '.' name)
 let check_no_manifest what =
   match (!Clflags.include_manifests, !Clflags.hidden_include_manifests) with
   | [], [] -> ()
-  | _ :: _, _ | _, _ :: _ ->
-      Compenv.fatalf
+  | _ :: _, _ | _, _ :: _ -> raise (Error (Manifest what))
+
+let report_error_doc ppf = function
+  | Not_below_root { file; root } ->
+      Format_doc.fprintf ppf
+        "%s is not below the Lean root directory %s (named by -lean-root), and \
+         the name of its module is its path below that directory: name with \
+         -lean-root a directory that holds %s."
+        file root file
+  | Invalid_module_name { file; name; unit; component } ->
+      Format_doc.fprintf ppf
+        "%s: module %s maps to the OxCaml unit %s; expected each component of \
+         the module name to consist of ASCII letters, digits, underscores and \
+         apostrophes, and the first component to start with a letter, which %S \
+         does not: rename the file or the directory."
+        file name unit component
+  | Reserved_module_root { file; name; root } ->
+      Format_doc.fprintf ppf
+        "%s: module %s cannot be compiled, because the names of modules of \
+         Lean's own libraries or of the exporter also start with %s: Lean \
+         would look for those modules where the files of this module are \
+         written. Rename the module (the reserved first components are %s)."
+        file name root
+        (String.concat ", " reserved_roots)
+  | Colon_in_name { what; dir } ->
+      Format_doc.fprintf ppf
+        "%s %s has a colon in its name, which LEAN_PATH cannot contain: Lean \
+         would search other directories. Rename it, or name it through a link."
+        what dir
+  | Manifest what ->
+      Format_doc.fprintf ppf
         "%s: -I-manifest and -H-manifest cannot be used with Lean code: the \
          driver checks that Lean and OxCaml take a module from the same \
          directory, which it cannot do for the entries of a manifest."
         what
+
+let () =
+  Location.register_error_of_exn (function
+    | Error err -> Some (Location.error_of_printer report_error_doc err)
+    | _ -> None)
+
+let report_error = Format_doc.compat report_error_doc
