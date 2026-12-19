@@ -67,6 +67,11 @@ def child (what : String) : IO Unit := do
     IO.print "partial"
     IO.eprintln "error 2"
     IO.println " line"
+  | "empty" =>
+    IO.print "partial"
+    discard <| (← IO.getStdin).read 0
+    IO.eprintln "error"
+    IO.println " line"
   | "long" =>
     -- One write that is longer than the buffer of a terminal, with a newline
     -- near its start.
@@ -141,6 +146,12 @@ def main (args : List String) : IO Unit := do
     -- Without that command, the test only repeats what Lean prints.
     IO.println "terminal: [line 1, error 1, prompt> read 0, error 2, \
       partial line, ]"
+  -- A read of no bytes does not use standard input, so standard output is not
+  -- written before it as it is before any other read.
+  if let some empty ← onTerminal "empty" then
+    IO.println s!"empty read: {empty.splitOn "\n"}"
+  else
+    IO.println "empty read: [error, partial line, ]"
   -- The whole buffers of a long write appear at once, whatever they contain.
   -- Of what is left, only the bytes after the last newline are kept.
   if let some long ← onTerminal "long" then

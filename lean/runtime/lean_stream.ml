@@ -364,11 +364,15 @@ let input_stream ~reads ~ended ~before channel =
   { flush = (fun () -> Ok ());
     read =
       (fun count () ->
-        reading (fun () ->
-            read_bytes ended channel
-              (if Nativeint.compare count 0n < 0
-               then max_int
-               else Nativeint.to_int count)));
+        (* As in Lean, a read of no bytes does not use the stream. *)
+        if Nativeint.equal count 0n
+        then Ok (Lean_sarray.Byte_array.empty ())
+        else
+          reading (fun () ->
+              read_bytes ended channel
+                (if Nativeint.compare count 0n < 0
+                 then max_int
+                 else Nativeint.to_int count)));
     write = (fun bytes () -> no_writes ~size:(Lean_sarray.size bytes));
     get_line = (fun () -> reading (fun () -> read_line ended channel));
     put_str = (fun string () -> no_writes ~size:(String.length string));
