@@ -294,6 +294,7 @@ type error =
   | Unsigned_literal of string
   | Illegal_letrec_pat
   | Illegal_letrec_expr
+  | Illegal_letrec_immutable_cycle
   | Illegal_mutable_pat
   | Mixed_poly_nonpoly_bindings
   | Illegal_class_expr
@@ -6370,17 +6371,26 @@ let rec maybe_computation exp =
     -> true
 
 let annotate_recursive_bindings env valbinds =
-  let ids = let_bound_idents valbinds in
-  List.map
+  let kinds =
+    Value_rec_check.is_valid_recursive_binding_group
+      (List.map (fun vb -> pat_bound_idents vb.vb_pat, vb.vb_expr) valbinds)
+  in
+  List.map2
     (fun ({vb_pat; vb_expr; vb_rec_kind = _; vb_sort;
-           vb_attributes; vb_loc} as vb) ->
-      match (Value_rec_check.is_valid_recursive_expression ids vb_expr) with
-      | None ->
-           Error.log_or_raise vb_expr.exp_loc env Illegal_letrec_expr;
+           vb_attributes; vb_loc} as vb) kind ->
+      match kind with
+      | Error reason ->
+           let err : error =
+             match reason with
+             | Value_rec_check.Invalid_use -> Illegal_letrec_expr
+             | Value_rec_check.Immutable_cycle ->
+                 Illegal_letrec_immutable_cycle
+           in
+           Error.log_or_raise vb_expr.exp_loc env err;
            vb
-      | Some vb_rec_kind ->
+      | Ok vb_rec_kind ->
           { vb_pat; vb_expr; vb_rec_kind; vb_sort; vb_attributes; vb_loc})
-    valbinds
+    valbinds kinds
 
 let check_recursive_class_bindings env ids exprs =
   List.iter
@@ -14815,6 +14825,13 @@ let report_error ~loc env =
   | Illegal_letrec_expr ->
       Location.errorf ~loc
         "This kind of expression is not allowed as right-hand side of %a"
+        Style.inline_code "let rec"
+  | Illegal_letrec_immutable_cycle ->
+      Location.errorf ~loc
+        "@[This kind of expression is not allowed as right-hand side of %a,@ \
+         because it is part of a cycle of recursive definitions@ \
+         that does not go through a function,@ a lazy value@ \
+         or a mutable field.@]"
         Style.inline_code "let rec"
   | Illegal_class_expr ->
       Location.errorf ~loc

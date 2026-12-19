@@ -502,6 +502,12 @@ let
         --replace-fail '(name menhirLib)' '(name oxcaml_private_menhirlib)' \
         --replace-fail '(public_name menhirLib)' \
           '(public_name js_of_ocaml-compiler.private.menhirLib)'
+      # OxCaml's let rec does not allow cycles that only go through immutable
+      # fields, but the empty stack is its own next cell: mark next mutable,
+      # as parsing/dune does.
+      substituteInPlace lib/EngineTypes.ml \
+        --replace-fail "  next: ('state, 'semantic_value) stack;" \
+          "  mutable next: ('state, 'semantic_value) stack;"
     '';
   };
 
