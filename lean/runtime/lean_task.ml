@@ -165,7 +165,7 @@ type 'a t = cell
    [dedicated] gives a task a dedicated domain, and [synchronous] tasks run in
    the domain where the task that they depend on finishes. *)
 
-let max_priority = 8
+let max_priority = Lean_task_scheduler.max_priority
 
 let dedicated = max_priority + 1
 
@@ -180,30 +180,9 @@ let priority_of_nat (priority : Lean_nat.nat) =
 
 (* The scheduler *)
 
-type queue =
-  { front : item list;
-    back : item list
-  }
-
-type scheduler =
-  { queues : queue list;  (** By priority, the highest first. *)
-    queued : int;
-    workers : int;  (** The domains of the pool. *)
-    idle : int;  (** Those not running a task. *)
-    blocked : int;
-        (** Workers asleep inside a task that could not be suspended. *)
-    dedicated_domains : int;  (** The domains created for dedicated tasks. *)
-    dedicated_running : int;
-        (** Those whose task is not asleep in [wait_for]. *)
-    delayed : queue;
-        (** Dedicated tasks that the first of those domains to finish its task
-            will run. *)
-    worker_limit : int;
-        (** The pool creates no more domains than this. The limit is lowered
-            when a domain cannot be created, and restored later
-            ([allow_spawns]). *)
-    shutting_down : bool
-  }
+module Scheduler = Lean_task_scheduler
+module Sleep = Lean_task_sleep
+module Backoff = Lean_backoff
 
 (* A new domain starts with the minor heap size that the program was started
    with, regardless of any later change to that of the first domain. A domain
@@ -222,89 +201,12 @@ let adopt_minor_heap () =
   if words > params.minor_heap_size
   then Gc.set { params with minor_heap_size = words }
 
-(** The value of [LEAN_NUM_THREADS], which Lean reads with C's [atoi] and
-    converts to an unsigned 32-bit number. White space and a sign may precede
-    the digits. The digits end at the first other character, and the number is 0
-    if there are none. A number outside the range of C's [long] is replaced by
-    the nearest number in that range. A negative number is therefore usually
-    read as a very large number of workers. *)
-let workers_of_string string =
-  let length = String.length string in
-  let rec skip i =
-    if
-      i < length
-      && (Char.equal string.[i] ' '
-         || (string.[i] >= '\t' && string.[i] <= '\r'))
-    then skip (i + 1)
-    else i
-  in
-  let start = skip 0 in
-  let negative = start < length && Char.equal string.[start] '-' in
-  let signed = negative || (start < length && Char.equal string.[start] '+') in
-  (* [n] is the negation of the number read so far, since the range of [long]
-     extends further below zero than above it. *)
-  let rec digits i n =
-    if i < length && string.[i] >= '0' && string.[i] <= '9'
-    then
-      let digit = Int64.of_int (Char.code string.[i] - Char.code '0') in
-      let fits =
-        Int64.compare n (Int64.div (Int64.add Int64.min_int digit) 10L) >= 0
-      in
-      digits (i + 1)
-        (if fits then Int64.sub (Int64.mul n 10L) digit else Int64.min_int)
-    else n
-  in
-  let n = digits (if signed then start + 1 else start) 0L in
-  let n =
-    if negative
-    then n
-    else if Int64.equal n Int64.min_int
-    then Int64.max_int
-    else Int64.neg n
-  in
-  Int64.to_int (Int64.logand n 0xFFFF_FFFFL)
+let max_workers = Scheduler.max_workers
 
-(** The number of workers that may run tasks at once. This is [LEAN_NUM_THREADS]
-    if it is set, and otherwise one fewer than the number of processors, which
-    leaves one for the main domain. *)
-let max_workers =
-  match Sys.getenv_opt "LEAN_NUM_THREADS" with
-  | Some string -> workers_of_string string
-  | None ->
-    max 1 ((Domain.recommended_domain_count [@alert "-use_multicore"]) () - 1)
+let max_domains = Scheduler.max_domains
 
-(** The number of domains that the program may have, including the main domain.
-    OxCaml allows 128 by default. *)
-let max_domains = Domain.max_domain_count [@alert "-use_multicore"]
-
-(** The pool never has more workers than this. With the default number of
-    domains, this leaves some for tasks with dedicated domains. *)
-let hard_worker_limit = Int.min 96 (max_domains - 1)
-
-(** The number of dedicated tasks that may have domains at the same time. The
-    other domains are left for the pool: [max_workers] of them, or eight if
-    [max_workers] is larger. Dedicated tasks therefore cannot take every domain.
-    One dedicated task may have a domain whenever that leaves a domain for the
-    pool. *)
-let dedicated_limit =
-  let reserved = Int.min max_workers 8 in
-  Int.max (Int.min 1 (max_domains - 2)) (max_domains - 1 - reserved)
-
-let no_tasks = { front = []; back = [] }
-
-let scheduler =
-  Atomic.make
-    { queues = List.init (max_priority + 1) (fun _ -> no_tasks);
-      queued = 0;
-      workers = 0;
-      idle = 0;
-      blocked = 0;
-      dedicated_domains = 0;
-      dedicated_running = 0;
-      delayed = no_tasks;
-      worker_limit = hard_worker_limit;
-      shutting_down = false
-    }
+let scheduler : item Scheduler.t Atomic.t =
+  Atomic.make (Scheduler.create ())
 
 (** Replaces the state [s] of the scheduler by [fst (f s)], atomically, and
     returns [snd (f s)]. *)
@@ -313,7 +215,8 @@ let rec update f =
   let next, result = f old in
   if Atomic.compare_and_set scheduler old next then result else update f
 
-let[@inline] running s = s.workers - s.idle - s.blocked
+(** As [update], for a change of state with no result. *)
+let change f = update (fun s -> f s, ())
 
 (** Whether the program has asked for tasks to run in parallel. Lean programs
     call [lean_init_task_manager] once their modules have been initialised.
@@ -344,47 +247,6 @@ let init () =
 let[@inline] serial () =
   (not (Atomic.get started)) || max_workers = 0 || max_domains = 1
 
-let push queue item ~first =
-  if first
-  then { queue with front = item :: queue.front }
-  else { queue with back = item :: queue.back }
-
-let pop queue =
-  match queue.front, queue.back with
-  | item :: front, _ -> Some (item, { queue with front })
-  | [], [] -> None
-  | [], (_ :: _ as back) -> (
-    match List.rev back with
-    | item :: front -> Some (item, { front; back = [] })
-    | [] -> None)
-
-let rec pop_first = function
-  | [] -> None
-  | queue :: queues -> (
-    match pop queue with
-    | Some (item, queue) -> Some (item, queue :: queues)
-    | None ->
-      Option.map
-        (fun (item, queues) -> item, queue :: queues)
-        (pop_first queues))
-
-(** If [first], [item] is put before the items already queued with the same
-    priority. *)
-let enqueued s item ~first =
-  let priority =
-    match item with
-    | Start cell -> cell.priority
-    | Resume suspended -> suspended.rank
-  in
-  let index = Int.max 0 (max_priority - priority) in
-  { s with
-    queues =
-      List.mapi
-        (fun i q -> if i = index then push q item ~first else q)
-        s.queues;
-    queued = s.queued + 1
-  }
-
 (* Sleeping. Workers with nothing to run sleep in [Sleep.pool]. Domains waiting
    for a task to finish, or for the pool to become quiet, sleep in
    [Sleep.done_]. A state is always changed first. The domains that may be
@@ -395,9 +257,6 @@ let enqueued s item ~first =
    wakes instead ([wakes]).
 
    No code that polls runs while a mutex is held ([Sleep.with_lock]). *)
-
-module Sleep = Lean_task_sleep
-module Backoff = Lean_backoff
 
 (** How many domains are, or are about to be, asleep in [Sleep.done_]. *)
 let waiters = Atomic.make 0
@@ -652,7 +511,8 @@ let draining = Atomic.make 0
 let resolving = Atomic.make 0
 
 (** Whether as many workers are running tasks as may do so at once. *)
-let[@inline] at_capacity s = running s - Atomic.get resolving >= max_workers
+let[@inline] at_capacity s =
+  Scheduler.at_capacity s ~resolving:(Atomic.get resolving)
 
 (** How many promises have not been resolved. *)
 let unresolved = Atomic.make 0
@@ -711,10 +571,10 @@ let collect () = Lean_collect.collect ~after:collected
 let collect_if_due () = Lean_collect.collect_if_due ~after:collected
 
 (** [Lean_collect.collect_after], for a domain waiting for something that only a
-    dropped promise can bring about. The interval is a hundredth of a second at first,
-    and is doubled each time up to a second, for the whole program, until a
-    collection finds a dropped promise. Every wait goes through this function. A
-    program with no unresolved promise has none to find, and never collects
+    dropped promise can bring about. The interval is a hundredth of a second at
+    first, and is doubled each time up to a second, for the whole program, until
+    a collection finds a dropped promise. Every wait goes through this function.
+    A program with no unresolved promise has none to find, and never collects
     here. *)
 let collect_for_promises () =
   let wait = Atomic.get promise_wait in
@@ -742,23 +602,14 @@ let quiet_epoch = Atomic.make 0
     while it waits. *)
 let main_asleep = Atomic.make false
 
-(** Whether nothing that could finish a task is running or about to run.
-    Sleeping tasks with dedicated domains are not counted. *)
-let quiet s = s.queued = 0 && running s = 0 && s.dedicated_running = 0
-
 (** To be called by any domain that may have made the pool quiet. Domains
     waiting for the pool to become quiet, or for a task that now only a dropped
     promise can finish, are notified. *)
 let settled () =
   let s = Atomic.get scheduler in
   let outside = Atomic.get outside_waiting > 0 in
-  if quiet s && outside then Atomic.incr quiet_epoch;
-  if s.shutting_down || (quiet s && outside) then wake_waiters ()
-
-(** Whether something is queued that only a worker sleeping inside a task can
-    run, because no more domains can be created and every worker is asleep. *)
-let needs_help s =
-  s.queued > 0 && s.idle = 0 && s.workers >= s.worker_limit && running s = 0
+  if Scheduler.quiet s && outside then Atomic.incr quiet_epoch;
+  if s.shutting_down || (Scheduler.quiet s && outside) then wake_waiters ()
 
 (** Runs [f], which starts or resumes a fiber. If [resumed] is a suspended task,
     the state that belongs to it replaces that of this domain while [f] runs.
@@ -867,17 +718,9 @@ let last_failed_spawn = Atomic.make 0
     becomes available when a dedicated task finishes, for example. *)
 let allow_spawns () =
   if
-    (Atomic.get scheduler).worker_limit < hard_worker_limit
+    (Atomic.get scheduler).worker_limit < Scheduler.hard_worker_limit
     && Backoff.now () - Atomic.get last_failed_spawn >= Backoff.first_wait
-  then update (fun s -> { s with worker_limit = hard_worker_limit }, ())
-
-(** The state of the scheduler once a domain created for dedicated tasks has
-    ended, or could not be created. *)
-let dedicated_ended s =
-  { s with
-    dedicated_domains = s.dedicated_domains - 1;
-    dedicated_running = s.dedicated_running - 1
-  }
+  then change Scheduler.allow_spawns
 
 (** Starts [item] by queueing it with its priority (waking or creating a worker
     for it), by giving it a dedicated domain, or by running it immediately in
@@ -928,30 +771,22 @@ and notify = function
 
 and enqueue item ~first =
   allow_spawns ();
+  let priority =
+    match item with
+    | Start cell -> cell.priority
+    | Resume suspended -> suspended.rank
+  in
   let action =
     update (fun s ->
-        if s.worker_limit = 0
-        then s, `Run
-        else
-          let s = enqueued s item ~first in
-          if s.idle >= s.queued
-          then s, `Wake
-          else if
-            s.workers - s.blocked - Atomic.get resolving < max_workers
-            && s.workers < s.worker_limit
-          then { s with workers = s.workers + 1; idle = s.idle + 1 }, `Spawn
-          else if s.idle > 0
-          then s, `Wake
-          else if needs_help s
-          then s, `Ask
-          else s, `Nothing)
+        Scheduler.enqueue s item ~priority ~first
+          ~resolving:(Atomic.get resolving))
   in
   match action with
-  | `Run -> run_item item ~fiber:false
-  | `Wake -> wake_worker ()
-  | `Spawn -> spawn_worker ()
-  | `Ask -> wake_waiters ()
-  | `Nothing -> ()
+  | Run_in_caller -> run_item item ~fiber:false
+  | Wake_worker -> wake_worker ()
+  | Spawn_worker -> spawn_worker ()
+  | Ask_for_help -> wake_waiters ()
+  | No_action -> ()
 
 and spawn_worker () =
   match (Domain.Safe.spawn [@alert "-use_multicore"]) (fun () ->
@@ -963,17 +798,11 @@ and spawn_worker () =
        workers that it has until [allow_spawns] lets it try again. If the pool
        has no domain at all, the queued items are run in the calling domain. *)
     Atomic.set last_failed_spawn (Backoff.now ());
-    let workers =
-      update (fun s ->
-          let left = s.workers - 1 in
-          let idle = s.idle - 1 in
-          { s with workers = left; idle; worker_limit = left }, left)
-    in
+    let workers = update Scheduler.worker_not_spawned in
     if workers = 0 then run_queued () else wake_waiters ()
 
-and count_dedicated change =
-  update (fun s ->
-      { s with dedicated_running = s.dedicated_running + change }, ())
+and count_dedicated count =
+  change (fun s -> Scheduler.count_dedicated s count)
 
 (** Creates a domain for [cell], unless as many dedicated tasks as are allowed
     already have one. In that case [cell] is delayed: the first of those domains
@@ -981,23 +810,12 @@ and count_dedicated change =
     occupies a worker, unless there is no dedicated domain at all. *)
 and start_dedicated (cell : cell) =
   let action =
-    update (fun s ->
-        if s.dedicated_domains < dedicated_limit
-        then
-          ( { s with
-              dedicated_domains = s.dedicated_domains + 1;
-              dedicated_running = s.dedicated_running + 1
-            },
-            `Spawn )
-        else if s.dedicated_domains > 0
-        then
-          { s with delayed = push s.delayed (Start cell) ~first:false }, `Delay
-        else s, `Queue)
+    update (fun s -> Scheduler.start_dedicated s (Start cell))
   in
   match action with
-  | `Delay -> ()
-  | `Queue -> enqueue (Start cell) ~first:false
-  | `Spawn -> (
+  | Delay -> ()
+  | Queue_in_pool -> enqueue (Start cell) ~first:false
+  | Spawn_domain -> (
     let body () =
       adopt_minor_heap ();
       Atomic.Loc.set [%atomic.loc (context ()).dedicated] true;
@@ -1013,14 +831,7 @@ and start_dedicated (cell : cell) =
          highest priority, together with the tasks that were delayed while its
          domain was being created. *)
       let orphans =
-        update (fun s ->
-            let s = dedicated_ended s in
-            let delayed = push s.delayed (Start cell) ~first:false in
-            if s.dedicated_domains > 0
-            then { s with delayed }, []
-            else
-              ( { s with delayed = no_tasks },
-                delayed.front @ List.rev delayed.back ))
+        update (fun s -> Scheduler.dedicated_not_spawned s (Start cell))
       in
       settled ();
       List.iter (fun item -> enqueue item ~first:false) orphans)
@@ -1029,13 +840,9 @@ and start_dedicated (cell : cell) =
     until none is left. *)
 and run_dedicated item =
   run_item item ~fiber:false;
-  let next =
-    update (fun s ->
-        match pop s.delayed with
-        | Some (item, delayed) -> { s with delayed }, Some item
-        | None -> dedicated_ended s, None)
-  in
-  match next with Some item -> run_dedicated item | None -> settled ()
+  match update Scheduler.next_delayed with
+  | Some item -> run_dedicated item
+  | None -> settled ()
 
 and worker () =
   adopt_minor_heap ();
@@ -1055,25 +862,17 @@ and work ~wait =
     (* The worker is not idle while it runs the callbacks of dropped promises.
        If it were counted as idle, a task started by a callback would be left to
        this worker, and so would not run until the callback returned. *)
-    update (fun s -> { s with idle = s.idle - 1 }, ());
+    change Scheduler.worker_busy;
     drain_dropped ();
-    update (fun s -> { s with idle = s.idle + 1 }, ());
+    change Scheduler.worker_idle;
     settled ());
   let item =
-    update (fun s ->
-        if s.queued = 0 || at_capacity s
-        then s, None
-        else
-          match pop_first s.queues with
-          | None -> s, None
-          | Some (item, queues) ->
-            ( { s with queues; queued = s.queued - 1; idle = s.idle - 1 },
-              Some item ))
+    update (fun s -> Scheduler.take s ~resolving:(Atomic.get resolving))
   in
   match item with
   | Some item ->
     run_item item ~fiber:(Atomic.get fibers);
-    update (fun s -> { s with idle = s.idle + 1 }, ());
+    change Scheduler.worker_idle;
     settled ();
     work ~wait:Backoff.first_wait
   | None ->
@@ -1124,14 +923,7 @@ and drain_dropped () =
     wake_waiters ())
 
 and run_queued () =
-  let item =
-    update (fun s ->
-        match pop_first s.queues with
-        | None -> s, None
-        | Some (item, queues) ->
-          { s with queues; queued = s.queued - 1 }, Some item)
-  in
-  match item with
+  match update Scheduler.take_queued with
   | None -> ()
   | Some item ->
     run_item item ~fiber:false;
@@ -1308,38 +1100,21 @@ let sleeper_woken () =
     instead of sleeping, and is not counted as blocked. *)
 let worker_blocks () =
   allow_spawns ();
-  let action =
-    update (fun s ->
-        let blocked = { s with blocked = s.blocked + 1 } in
-        if s.queued = 0
-        then blocked, `Sleep
-        else if s.idle > 0
-        then blocked, `Wake
-        else if s.workers < s.worker_limit
-        then { blocked with workers = s.workers + 1; idle = s.idle + 1 }, `Spawn
-        else if needs_help blocked
-        then
-          match pop_first s.queues with
-          | Some (item, queues) ->
-            { s with queues; queued = s.queued - 1 }, `Run item
-          | None -> blocked, `Sleep
-        else blocked, `Sleep)
-  in
-  match action with
-  | `Run item -> Some item
-  | `Wake ->
+  match update Scheduler.block with
+  | Run_instead item -> Some item
+  | Wake_idle_worker ->
     wake_worker ();
     settled ();
     None
-  | `Spawn ->
+  | Spawn_extra_worker ->
     spawn_worker ();
     settled ();
     None
-  | `Sleep ->
+  | Sleep ->
     settled ();
     None
 
-let worker_resumes () = update (fun s -> { s with blocked = s.blocked - 1 }, ())
+let worker_resumes () = change Scheduler.unblock
 
 (** Sleeps until [woken ()], for at most [wait]. If the time runs out, which may
     be because a promise has been dropped in the meantime, collects unless
@@ -1376,7 +1151,9 @@ let rec worker_waits ~wait (finished : unit -> bool) =
     | None ->
       let wait =
         sleep_or_collect ~wait (fun () ->
-            finished () || needs_help (Atomic.get scheduler) || drainable ())
+            finished ()
+            || Scheduler.needs_help (Atomic.get scheduler)
+            || drainable ())
       in
       worker_resumes ();
       worker_waits ~wait finished
@@ -1395,7 +1172,7 @@ let rec worker_spins ready =
       worker_spins ready
     | None ->
       Backoff.spin_until (fun () ->
-          ready () || needs_help (Atomic.get scheduler));
+          ready () || Scheduler.needs_help (Atomic.get scheduler));
       worker_resumes ();
       worker_spins ready
 
@@ -1420,7 +1197,7 @@ let rec outside_waits ~wait finished =
   if not (finished ())
   then (
     let epoch = Atomic.get quiet_epoch in
-    if quiet (Atomic.get scheduler)
+    if Scheduler.quiet (Atomic.get scheduler)
        && (Atomic.get main_asleep || Domain.is_main_domain ())
        && collect_for_promises ()
     then drain_if_free ();
@@ -1757,7 +1534,7 @@ let finalize () =
   in
   if has_work && (not in_task) && Lean_exit.wait_for_tasks_at_exit ()
   then (
-    update (fun s -> { s with shutting_down = true }, ());
+    change Scheduler.shut_down;
     if Domain.is_main_domain ()
     then (
       Atomic.set main_asleep true;
@@ -1775,7 +1552,7 @@ let finalize () =
     run_queued ();
     Atomic.set promise_wait Backoff.first_wait;
     let quiet_now () =
-      quiet (Atomic.get scheduler)
+      Scheduler.quiet (Atomic.get scheduler)
       && (not (sleeper_woken ()))
       && Atomic.get draining = 0
     in

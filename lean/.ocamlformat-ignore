@@ -43,6 +43,7 @@ runtime/lean_share.ml
 runtime/lean_share.mli
 runtime/lean_task.ml
 runtime/lean_task.mli
+runtime/lean_task_scheduler.mli
 runtime/lean_task_sleep.ml
 runtime/lean_task_sleep.mli
 runtime/lean_thunk.mli
