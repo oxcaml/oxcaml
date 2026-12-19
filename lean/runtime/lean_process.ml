@@ -230,10 +230,13 @@ let new_process ~pid ~group =
   Mutex.protect children_lock (fun () -> children := process :: !children);
   process
 
-(* Held from the creation of the pipes of a child until the child exists. Where
-   a pipe cannot be created with its ends already marked to be closed on [exec],
-   a child created by another domain in between would inherit them, and the
-   reader of the pipe would wait for that child too. *)
+(* Held while the pipes of a child are created, and again while a child is
+   created. Where a pipe cannot be created with its ends already marked to be
+   closed on [exec], a child created by another domain in between would inherit
+   them, and the reader of the pipe would wait for that child too. The lock is
+   not held between the two, when standard output may be flushed. The flush
+   waits while the reader of standard output does not read, and that reader may
+   itself be waiting for a child that another task has yet to start. *)
 let spawn_lock = Mutex.create ()
 
 (* Whether the program is a host that keeps its own handling of [SIGPIPE]. *)
@@ -299,7 +302,8 @@ let close_child_stream stream =
    first, [after_pipes] then runs, and the null devices are opened last. If no
    descriptor is free, the error is therefore that of the first pipe, which
    does not name the command. Leaves no descriptor open if a stream cannot be
-   opened. *)
+   opened. [spawn_lock] is held only while the pipes are created. A null device
+   is marked to be closed on [exec] as it is opened. *)
 let open_child_streams stdio ~after_pipes =
   let streams = Array.map (fun (_ : stdio) -> None) stdio in
   let open_streams ~piped =
@@ -313,7 +317,7 @@ let open_child_streams stdio ~after_pipes =
       stdio
   in
   match
-    open_streams ~piped:true;
+    Mutex.protect spawn_lock (fun () -> open_streams ~piped:true);
     after_pipes ();
     open_streams ~piped:false
   with
@@ -352,20 +356,21 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
   (* Returns the process identifier of the child and the ends of its pipes that
      this process keeps. Leaves no descriptor open if it fails. *)
   let start () =
-    Mutex.protect spawn_lock (fun () ->
-        let streams = open_child_streams stdio ~after_pipes in
-        let fds = Array.map (fun stream -> stream.child_fd) streams in
-        let exec () =
-          try spawn_process cmd argv env cwd fds setsid
-          with Unix.Unix_error (error, _, _) -> raise (Exec_failed error)
-        in
-        match exec () with
-        | pid ->
-          Array.iter close_child_end streams;
-          pid, Array.map (fun stream -> stream.parent_fd) streams
-        | exception exn ->
-          Array.iter close_child_stream streams;
-          raise exn)
+    let streams = open_child_streams stdio ~after_pipes in
+    let fds = Array.map (fun stream -> stream.child_fd) streams in
+    let exec () =
+      try
+        Mutex.protect spawn_lock (fun () ->
+            spawn_process cmd argv env cwd fds setsid)
+      with Unix.Unix_error (error, _, _) -> raise (Exec_failed error)
+    in
+    match exec () with
+    | pid ->
+      Array.iter close_child_end streams;
+      pid, Array.map (fun stream -> stream.parent_fd) streams
+    | exception exn ->
+      Array.iter close_child_stream streams;
+      raise exn
   in
   (* A file that is open for writing cannot be executed ([ETXTBSY]). The command
      may be a file that the program has written through a handle that it has
