@@ -849,6 +849,9 @@ type registered =
    number added since. *)
 let handles : registered list Atomic.t = Atomic.make []
 
+(* Whether some handle is open, or was when the handles were last swept. *)
+let any_open () = not (List.is_empty (Atomic.get handles))
+
 let kept_handles = Atomic.make 0
 
 let added_handles = Atomic.make 0
@@ -1098,6 +1101,18 @@ let handle_of_descr fd (flags : Unix.open_flag list) =
   | exception exn ->
     Unix.close fd;
     raise exn
+
+(* The handles of the ends that this process keeps of the pipes to and from a
+   child. Reading from a child does not block in the channel, where nothing
+   could be done for a child that waits for the end of its own input (see
+   [wait_for_pipe]). Only this process has the end that it reads from, so making
+   that end non-blocking does not affect the child. *)
+let pipe_to_child fd =
+  make_handle ~pipe:true (Writes (Unix.out_channel_of_descr fd))
+
+let pipe_from_child fd =
+  Unix.set_nonblock fd;
+  make_handle ~pipe:true (Reads (Unix.in_channel_of_descr fd))
 
 let open_handle path flags =
   protect ~file:path (fun () ->
@@ -1360,10 +1375,7 @@ let lean_io_remove_dir path =
   without_nul [path] @@ fun () ->
   protect ~file:path (fun () ->
       try Unix.rmdir path
-      with
-      | Unix.Unix_error ((ENOTEMPTY | EEXIST), _, _)
-      when not (List.is_empty (Atomic.get handles))
-      ->
+      with Unix.Unix_error ((ENOTEMPTY | EEXIST), _, _) when any_open () ->
         close_unreachable_if_due ();
         Unix.rmdir path)
 
@@ -1806,19 +1818,13 @@ let spawn_error ~cmd ~cwd error =
 let close_noerr fd = try Unix.close fd with Unix.Unix_error _ -> ()
 
 (* The parent's end of a pipe to or from stream [i] of a child, as a handle, or
-   [()] if the stream is not piped. Reading from a child does not block in the
-   channel, where nothing could be done for a child that waits for the end of
-   its own input (see [wait_for_pipe]). Only this process has the end that it
-   reads from, so making that end non-blocking does not affect the child. *)
+   [()] if the stream is not piped. *)
 let parent_stream i fd =
   Lean_value.unsafe_from_obj
     (match fd with
     | None -> Obj.repr ()
-    | Some fd when i = 0 ->
-      Obj.repr (make_handle ~pipe:true (Writes (Unix.out_channel_of_descr fd)))
-    | Some fd ->
-      Unix.set_nonblock fd;
-      Obj.repr (make_handle ~pipe:true (Reads (Unix.in_channel_of_descr fd))))
+    | Some fd when i = 0 -> Obj.repr (pipe_to_child fd)
+    | Some fd -> Obj.repr (pipe_from_child fd))
 
 (* The platform's number for the signal. *)
 let signal_code signal =
