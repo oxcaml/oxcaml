@@ -55,8 +55,7 @@ let field_value t fields key ~(ty : L.ty) =
 
 (** Allocates a block for [ctor], with the word-sized scalars given by [usets]
     (by field) and the other scalars given by [ssets] (by byte offset). *)
-let make_block t env (c : Ctor.t) obj_args ~usets ~ssets ~body =
-  let ctor = Ctor.layout c in
+let make_block t env (ctor : Ctor.t) obj_args ~usets ~ssets ~body =
   let usize_fields =
     List.init ctor.usize (fun i ->
         field_value t usets (ctor.size + i) ~ty:Usize)
@@ -70,7 +69,7 @@ let make_block t env (c : Ctor.t) obj_args ~usets ~ssets ~body =
       "Lcnf_expr: %a applied to %d fields (Lcnf.read_file checks their number)"
       L.Name.print ctor.ctor_name (List.length obj_args)
   else
-    let tag = Tag.Scannable.create_exn (Ctor.tag c) in
+    let tag = Tag.Scannable.create_exn (Ctor.tag ctor) in
     let block_kind : P.Block_kind.t =
       match Ctor.mixed_shape ctor with
       | Some shape -> Mixed (tag, shape)
@@ -156,15 +155,13 @@ let rec uses var (c : L.code) =
 *)
 let is_runtime_function t name c_name =
   match G.find_global t name with
-  | Some (Runtime { decl; field = _ }) -> (
+  | Runtime { decl; field = _ } -> (
     match decl.body with
     | Extern c_name' -> String.equal c_name c_name'
     | Code _ | Once _ | Init _ | Import _ | Extern_unsupported _ -> false)
-  | Some
-      ( Function _ | Constant _ | Inlined_constant _ | Lazy_constant _
-      | Recomputed_constant _ | Imported _ | External _ | Missing_extern _
-      | Missing_declaration | Unsupported_global _ )
-  | None ->
+  | Function _ | Constant _ | Inlined_constant _ | Lazy_constant _
+  | Recomputed_constant _ | Imported _ | External _ | Missing_extern _
+  | Missing_declaration | Unsupported_global _ ->
     false
 
 (** The variable whose address the value is, if the value is a call of
@@ -248,7 +245,7 @@ let rec code acc t (env : E.t) (c : L.code) : RE.t =
       else
         B.apply_cont cont
           (Ty.non_void_args params (E.simples_of_args acc env args)))
-  | Cases (var, type_name, alts) -> cases acc t env var type_name alts
+  | Cases (var, inductive, alts) -> cases acc t env var inductive alts
   | Ret var ->
     let return = E.return_continuation env in
     B.apply_cont return [E.simple_of_var env var]
@@ -267,13 +264,10 @@ and let_ acc t (env : E.t) (binder : L.binder) (value : L.value) (k : L.code) :
     RE.t =
   let body env = code acc t env k in
   match value with
-  | Mk (name, args) -> (
-    match G.find_ctor t name with
-    | Some ctor
-      when (Lcnf_ctor.layout ctor).usize > 0
-           || (Lcnf_ctor.layout ctor).ssize > 0 ->
-      let_block_with_scalars acc t env binder ctor args k
-    | Some _ | None -> bind_value acc t env binder value ~body)
+  | Mk (ctor, args) ->
+    if ctor.usize > 0 || ctor.ssize > 0
+    then let_block_with_scalars acc t env binder ctor args k
+    else bind_value acc t env binder value ~body
   | Fap _ | Pap _ | Ap _ | Lit _ | Erased_value | Plain_object _ | Oproj _
   | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ -> (
     match address_comparison t binder value k with
@@ -342,23 +336,16 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
       match B.unboxed_load t ctor ~field ~ty (E.simple_of_var env block) with
       | None ->
         unsupported acc t env "constructor %a has no unboxed fields"
-          L.Name.print (Lcnf_ctor.layout ctor).ctor_name
+          L.Name.print ctor.ctor_name
       | Some prim -> B.bind_prim t env binder.hint prim ~body:define)
   in
   match value with
   | Lit lit -> Calls.bind_literal acc t env binder.hint lit ~body:define
   | Erased_value -> define (Acc.erased acc)
-  | Mk (name, args) -> (
-    match G.find_ctor t name with
-    | None ->
-      Misc.fatal_errorf
-        "Lcnf_expr: unknown constructor %a (Lcnf.read_file checks that each is \
-         in the file)"
-        L.Name.print name
-    | Some ctor ->
-      if Ctor.is_block (Lcnf_ctor.layout ctor)
-      then bind_block acc t env binder ctor args ~usets:[] ~ssets:[] ~body
-      else define (G.tagged_int t (Lcnf_ctor.tag ctor)))
+  | Mk (ctor, args) ->
+    if Ctor.is_block ctor
+    then bind_block acc t env binder ctor args ~usets:[] ~ssets:[] ~body
+    else define (G.tagged_int t (Ctor.tag ctor))
   | Plain_object (tag, args) ->
     let fields = E.simples_of_args acc env args in
     let block_kind : P.Block_kind.t =
@@ -368,21 +355,16 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
     B.bind_prim t env binder.hint
       (Variadic (Make_block (block_kind, Immutable, B.heap env), fields))
       ~body:define
-  | Ctor_index (type_name, var) -> (
-    match G.find_inductive t type_name with
-    | None ->
-      Misc.fatal_errorf
-        "Lcnf_expr: unknown type %a (Lcnf.read_file checks that each is in the \
-         file)"
-        L.Name.print type_name
-    | Some [] ->
+  | Ctor_index (inductive, var) -> (
+    match inductive.ctors with
+    | [] ->
       (* No value has this type. *)
       Calls.fail acc t env
         (Format.asprintf
            "The constructor index of a value of the empty type %a is requested \
             %s"
-           L.Name.print type_name (Calls.site env))
-    | Some (_ :: _ as ctors) -> ctor_index acc t env binder var ctors ~body)
+           L.Name.print inductive.type_name (Calls.site env))
+    | _ :: _ as ctors -> ctor_index acc t env binder var ctors ~body)
   | Oproj (field, block) ->
     B.bind_prim t env binder.hint
       (B.block_load t ?ctor:(E.known_ctor env block) ~field
@@ -397,13 +379,12 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
          is not known"
         offset L.Var.print block
     | Some (ctor : Ctor.t) -> (
-      let layout = Lcnf_ctor.layout ctor in
-      if base <> layout.size + layout.usize
-      then Lcnf_error.error (Sproj_with_wrong_base { ctor = layout; base });
-      match Ctor.scalar_field layout ~offset with
+      if base <> ctor.size + ctor.usize
+      then Lcnf_error.error (Sproj_with_wrong_base { ctor; base });
+      match Ctor.scalar_field ctor ~offset with
       | None ->
         unsupported acc t env "constructor %a has no scalar at byte %d"
-          L.Name.print layout.ctor_name offset
+          L.Name.print ctor.ctor_name offset
       | Some (field, ty) -> load_unboxed ~field block ~ty))
   | Box (ty, var) ->
     B.bind_boxed t env ty (E.simple_of_var env var) ~body:define
@@ -422,27 +403,22 @@ and ctor_index acc t env (binder : L.binder) var ctors ~(body : E.t -> RE.t) :
   let index, param = B.fresh_param binder.hint KS.any_value in
   let arms =
     List.map
-      (fun (ctor : Ctor.t) ->
-        Match.arm ctor cont [G.tagged_int t (Lcnf_ctor.layout ctor).cidx])
+      (fun (ctor : Ctor.t) -> Match.arm ctor cont [G.tagged_int t ctor.cidx])
       ctors
   in
   B.let_cont cont [param]
     ~handler:(body (E.add_var env binder (Simple.var index)))
     ~body:(Match.dispatch acc t env ~scrutinee ~ty arms)
 
-and cases acc t env var type_name (alts : L.alt list) : RE.t =
+and cases acc t env var (inductive : L.inductive option) (alts : L.alt list) :
+    RE.t =
   let scrutinee, ty = E.find_var env var in
   let explicit =
     List.filter_map
       (function
-        | L.Alt (name, k) ->
-          Some
-            (Option.map
-               (fun ctor -> ctor, k, Continuation.create ~name:"alt" ())
-               (G.find_ctor t name))
+        | L.Alt (ctor, k) -> Some (ctor, k, Continuation.create ~name:"alt" ())
         | L.Default _ -> None)
       alts
-    |> Misc.Stdlib.List.some_if_all_elements_are_some
   in
   let default =
     List.find_map
@@ -452,26 +428,21 @@ and cases acc t env var type_name (alts : L.alt list) : RE.t =
       alts
   in
   let all_ctors =
-    match type_name with None -> [] | Some name -> G.ctors_of_type t name
+    match inductive with None -> [] | Some inductive -> inductive.ctors
   in
-  let arms explicit =
+  let arms =
     Match.arms_with_default ~all_ctors
       ~explicit_arms:
         (List.map (fun (ctor, _, cont) -> Match.arm ctor cont []) explicit)
       ~default_cont:(Option.map snd default)
   in
-  match explicit, Option.bind explicit arms with
-  | None, _ ->
-    Misc.fatal_errorf
-      "Lcnf_expr: match on variable %a with an alternative for an unknown \
-       constructor (Lcnf.read_file checks that each is in the file)"
-      L.Var.print var
-  | Some _, None ->
+  match arms with
+  | None ->
     unsupported acc t env
       "match on variable %a with a default, whose type is not given or has no \
        constructors"
       L.Var.print var
-  | Some explicit, Some arms ->
+  | Some arms ->
     let body = Match.dispatch acc t env ~scrutinee ~ty arms in
     let body =
       match default with

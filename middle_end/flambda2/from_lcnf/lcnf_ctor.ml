@@ -30,32 +30,16 @@ module L = Lcnf
 module K = Flambda_kind
 module Int = Numbers.Int
 
-type t =
-  { layout : L.ctor;
-    tag : int
-  }
+type t = L.ctor
 
-let layout t = t.layout
+let tag (ctor : t) = ctor.number
 
-let tag t = t.tag
+let is_block (ctor : t) = ctor.size > 0 || ctor.usize > 0 || ctor.ssize > 0
 
-let is_block (ctor : L.ctor) = ctor.size > 0 || ctor.usize > 0 || ctor.ssize > 0
-
-let number (inductive : L.inductive) =
-  let (_ : int * int), ctors =
-    List.fold_left_map
-      (fun (immediates, blocks) layout ->
-        if is_block layout
-        then (immediates, blocks + 1), { layout; tag = blocks }
-        else (immediates + 1, blocks), { layout; tag = immediates })
-      (0, 0) inductive.ctors
-  in
-  ctors
-
-let unboxed_field_types (ctor : L.ctor) : L.ty list =
+let unboxed_field_types (ctor : t) : L.ty list =
   List.init ctor.usize (fun _ : L.ty -> Usize) @ List.map snd ctor.scalars
 
-let mixed_shape (ctor : L.ctor) =
+let mixed_shape (ctor : t) =
   match unboxed_field_types ctor with
   | [] -> None
   | _ :: _ as types ->
@@ -63,7 +47,7 @@ let mixed_shape (ctor : L.ctor) =
       (K.Mixed_block_shape.from_prefix_size_and_suffix_elements ctor.size
          (List.map Lcnf_types.flat_suffix_element types))
 
-let scalar_field (ctor : L.ctor) ~offset =
+let scalar_field (ctor : t) ~offset =
   let rec find index = function
     | [] -> None
     | (offset', ty) :: rest ->

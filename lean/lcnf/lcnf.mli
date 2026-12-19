@@ -87,7 +87,9 @@ type binder = private
   }
 
 (** A constructor, as described by Lean. [cidx] is its index among all
-    constructors of its type.
+    constructors of its type. [number] is its index among the constructors of
+    its type that have fields, if it has fields, and among those that have none
+    otherwise.
 
     A constructor object contains [size] pointer fields, then [usize] word-sized
     scalars, then [ssize] bytes of other scalars. The byte offsets and types of
@@ -95,6 +97,7 @@ type binder = private
 type ctor = private
   { ctor_name : Name.t;
     cidx : int;
+    number : int;
     size : int;
     usize : int;
     ssize : int;
@@ -102,7 +105,7 @@ type ctor = private
   }
 
 (** An inductive type whose constructors are mentioned by the code, with all of
-    its constructors in Lean's order. Code refers to constructors by name. *)
+    its constructors in Lean's order. *)
 type inductive = private
   { type_name : Name.t;
     ctors : ctor list
@@ -124,7 +127,7 @@ type value =
   | Lit of lit
   | Erased_value
   | Ap of Var.t * arg list  (** Application of a closure. *)
-  | Mk of Name.t * arg list
+  | Mk of ctor * arg list
   | Plain_object of int * arg list
       (** An object with the given tag that is not a constructor of an inductive
           type. Lean creates these to contain the fields that do not fit into a
@@ -141,16 +144,16 @@ type value =
   | Pap of Name.t * arg list  (** Partial application of a declaration. *)
   | Box of ty * Var.t
   | Unbox of Var.t
-  | Ctor_index of Name.t * Var.t
-      (** The index of the constructor of a variable of the named type among all
+  | Ctor_index of inductive * Var.t
+      (** The index of the constructor of a variable of the given type among all
           constructors of that type, as a natural number. *)
 
 type code =
   | Let of binder * value * code
   | Jp of Var.t * binder list * code * code
   | Jmp of Var.t * arg list
-  | Cases of Var.t * Name.t option * alt list
-      (** With the name of the type being matched on, if known. *)
+  | Cases of Var.t * inductive option * alt list
+      (** With the type being matched on, if known. *)
   | Ret of Var.t
   | Unreach
   | Uset of Var.t * int * Var.t * code
@@ -160,7 +163,7 @@ type code =
           block. *)
 
 and alt =
-  | Alt of Name.t * code
+  | Alt of ctor * code
   | Default of code
 
 type body =

@@ -127,6 +127,7 @@ type binder =
 type ctor =
   { ctor_name : Name.t;
     cidx : int;
+    number : int;
     size : int;
     usize : int;
     ssize : int;
@@ -154,7 +155,7 @@ type value =
   | Lit of lit
   | Erased_value
   | Ap of Var.t * arg list
-  | Mk of Name.t * arg list
+  | Mk of ctor * arg list
   | Plain_object of int * arg list
   | Oproj of int * Var.t
   | Uproj of int * Var.t
@@ -163,20 +164,20 @@ type value =
   | Pap of Name.t * arg list
   | Box of ty * Var.t
   | Unbox of Var.t
-  | Ctor_index of Name.t * Var.t
+  | Ctor_index of inductive * Var.t
 
 type code =
   | Let of binder * value * code
   | Jp of Var.t * binder list * code * code
   | Jmp of Var.t * arg list
-  | Cases of Var.t * Name.t option * alt list
+  | Cases of Var.t * inductive option * alt list
   | Ret of Var.t
   | Unreach
   | Uset of Var.t * int * Var.t * code
   | Sset of Var.t * int * Var.t * code
 
 and alt =
-  | Alt of Name.t * code
+  | Alt of ctor * code
   | Default of code
 
 type body =
@@ -634,6 +635,7 @@ let ctor ~position sexp =
     let ctor =
       { ctor_name = lean_name ~what:"constructor name" name;
         cidx = int ~what:"constructor index" cidx;
+        number = 0;
         size = int ~what:"number of object fields" size;
         usize = int ~what:"number of word-sized scalars" usize;
         ssize = int ~what:"number of bytes of scalars" ssize;
@@ -657,6 +659,15 @@ let max_values_before_scalars = 254
 let inductive sexp name ctors =
   let type_name = lean_name ~what:"type name" name in
   let ctors = List.mapi (fun position -> ctor ~position) ctors in
+  (* The constructors with fields and those without are numbered separately. *)
+  let (_ : int * int), ctors =
+    List.fold_left_map
+      (fun (immediates, blocks) (ctor : ctor) ->
+        if ctor_is_block ctor
+        then (immediates, blocks + 1), { ctor with number = blocks }
+        else (immediates + 1, blocks), { ctor with number = immediates })
+      (0, 0) ctors
+  in
   let blocks = List.length (List.filter ctor_is_block ctors) in
   if blocks > Config.max_tag + 1
   then
@@ -729,9 +740,10 @@ let find_ctor st sexp name =
   | Some ctor -> ctor
   | None -> fail_at sexp (Unknown_constructor name)
 
-let check_type st sexp name =
-  if not (Name.Map.mem name st.tables.inductives)
-  then fail_at sexp (Unknown_type name)
+let find_inductive st sexp name =
+  match Name.Map.find_opt name st.tables.inductives with
+  | Some inductive -> inductive
+  | None -> fail_at sexp (Unknown_type name)
 
 (** The parameters of a declaration that the code applies, or [None] if Lean
     provided no code for it. *)
@@ -790,7 +802,7 @@ let rec value st sexp =
       if List.compare_length_with args ctor.size <> 0
       then
         fail_at sexp (Wrong_number_of_fields { ctor; found = List.length args });
-      Mk (name, args)
+      Mk (ctor, args)
     | "object", tag :: args ->
       Plain_object
         (int_in ~what:"tag" ~max:Config.max_tag tag, List.map arg args)
@@ -800,14 +812,14 @@ let rec value st sexp =
       Sproj (int ~what:"base" base, int ~what:"byte offset" offset, var x)
     | "ctoridx", [type_sexp; x; call] -> (
       let type_name = lean_name ~what:"type name" type_sexp in
-      check_type st type_sexp type_name;
+      let inductive = find_inductive st type_sexp type_name in
       let x' = var x in
       match value st call with
       | Fap (_, args)
         when match List.rev args with
              | Var last :: _ -> Var.equal last x'
              | Erased_arg :: _ | [] -> false ->
-        Ctor_index (type_name, x')
+        Ctor_index (inductive, x')
       | Fap _ | Lit _ | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _
       | Uproj _ | Sproj _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
         fail_at call
@@ -902,9 +914,7 @@ let rec code st sexp =
       | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
         ());
       (match value with
-      | Mk (name, _) ->
-        Hashtbl.replace st.allocated binder.var
-          (Name.Map.find name st.tables.ctors)
+      | Mk (ctor, _) -> Hashtbl.replace st.allocated binder.var ctor
       | Lit _ | Erased_value | Ap _ | Plain_object _ | Oproj _ | Uproj _
       | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
         ());
@@ -949,8 +959,8 @@ and final st sexp =
       :: ({ form = String _; _ } as type_sexp)
       :: alts) ->
     let type_name = lean_name ~what:"type name" type_sexp in
-    check_type st type_sexp type_name;
-    Cases (var x, Some type_name, alternatives st (Some type_name) alts)
+    let inductive = find_inductive st type_sexp type_name in
+    Cases (var x, Some inductive, alternatives st (Some type_name) alts)
   | List ({ form = Atom "cases"; _ } :: x :: alts) ->
     Cases (var x, None, alternatives st None alts)
   | List [{ form = Atom "ret"; _ }; x] -> Ret (var x)
@@ -968,14 +978,14 @@ and alternatives st type_name alts =
           let name = lean_name ~what:"constructor" c in
           if Name.Set.mem name seen
           then fail_at alt (Duplicate_alternative name);
-          ignore (find_ctor st c name : ctor);
+          let ctor = find_ctor st c name in
           (match Name.Map.find_opt name st.tables.ctor_types, type_name with
           | Some ctor_type, Some type_name
             when not (Name.equal ctor_type type_name) ->
             fail_at alt
               (Alternative_of_other_type { ctor = name; ctor_type; type_name })
           | (Some _ | None), _ -> ());
-          Alt (name, code st k) :: alts, Name.Set.add name seen, has_default
+          Alt (ctor, code st k) :: alts, Name.Set.add name seen, has_default
         | List [{ form = Atom "default"; _ }; k] ->
           if has_default then fail_at alt Duplicate_default;
           Default (code st k) :: alts, seen, true

@@ -80,7 +80,7 @@ let simple_of_arg acc env (arg : L.arg) =
 let simples_of_args acc env args = List.map (simple_of_arg acc env) args
 
 let with_known_ctor env var (ctor : Lcnf_ctor.t) =
-  if Lcnf_ctor.is_block (Lcnf_ctor.layout ctor)
+  if Lcnf_ctor.is_block ctor
   then { env with ctors = Var.Map.add var ctor env.ctors }
   else env
 

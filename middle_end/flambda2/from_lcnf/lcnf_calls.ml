@@ -211,37 +211,30 @@ let unsupported_global name reason =
 let full_application acc t env name args =
   let args = E.simples_of_args acc env args in
   let global = G.find_global t name in
-  (match Option.bind global G.decl with
+  (match G.decl global with
   | Some decl when List.compare_lengths args decl.params <> 0 ->
     Misc.fatal_errorf
       "Lcnf_calls: %a applied to %d arguments (Lcnf.read_file checks arities)"
       L.Name.print name (List.length args)
   | Some _ | None -> ());
   match global with
-  | Some (Function { decl; ids }) ->
+  | Function { decl; ids } ->
     let callee = closure_reference env name ids.closure_symbol in
     direct_call ~callee ids.code_id decl args
-  | Some (Constant { decl; symbol }) ->
-    Load_constant { symbol; ty = decl.result }
-  | Some (Inlined_constant { value; decl = _ }) -> Inline_value value
-  | Some (Lazy_constant { decl; index; ids }) ->
+  | Constant { decl; symbol } -> Load_constant { symbol; ty = decl.result }
+  | Inlined_constant { value; decl = _ } -> Inline_value value
+  | Lazy_constant { decl; index; ids } ->
     Force_constant { index; force = force_call env name ids; ty = decl.result }
-  | Some (Recomputed_constant { decl; ids }) ->
+  | Recomputed_constant { decl; ids } ->
     Call (closed_term_call env name ids ~result:decl.result)
-  | Some (Imported { decl; closure_symbol }) ->
-    imported_call closure_symbol decl args
-  | Some (Runtime { decl; field }) -> runtime_call t field decl args
-  | Some (External { decl; symbol }) -> c_call symbol decl args
-  | Some (Missing_extern { c_name; decl = _ }) ->
+  | Imported { decl; closure_symbol } -> imported_call closure_symbol decl args
+  | Runtime { decl; field } -> runtime_call t field decl args
+  | External { decl; symbol } -> c_call symbol decl args
+  | Missing_extern { c_name; decl = _ } ->
     Failing_application (missing_extern_message env c_name)
-  | Some Missing_declaration ->
+  | Missing_declaration ->
     Failing_application (missing_declaration_message env name)
-  | Some (Unsupported_global reason) -> unsupported_global name reason
-  | None ->
-    Misc.fatal_errorf
-      "Lcnf_calls: unknown declaration %a (Lcnf.read_file checks that each is \
-       declared or missing)"
-      L.Name.print name
+  | Unsupported_global reason -> unsupported_global name reason
 
 let partial_application acc t env name args =
   let apply callee =
@@ -250,22 +243,20 @@ let partial_application acc t env name args =
     | _ :: _ -> closure_call ~callee (E.simples_of_args acc env args)
   in
   match G.find_global t name with
-  | Some (Function { ids; decl = _ }) ->
+  | Function { ids; decl = _ } ->
     apply (Closure (closure_reference env name ids.closure_symbol))
-  | Some (Imported { decl; closure_symbol }) when L.is_boxed_only decl ->
+  | Imported { decl; closure_symbol } when L.is_boxed_only decl ->
     apply (Closure (Simple.symbol closure_symbol))
-  | Some (Runtime { decl; field }) when Ty.is_closure_compatible decl ->
+  | Runtime { decl; field } when Ty.is_closure_compatible decl ->
     apply (Runtime_field field)
   (* A closure that fails when it is called, so the arguments are dropped. *)
-  | Some (Missing_extern { c_name; decl = _ }) ->
+  | Missing_extern { c_name; decl = _ } ->
     failing_closure acc t (missing_extern_message env c_name)
-  | Some Missing_declaration ->
+  | Missing_declaration ->
     failing_closure acc t (missing_declaration_message env name)
-  | Some (Unsupported_global reason) -> unsupported_global name reason
-  | Some
-      ( Imported _ | Runtime _ | Constant _ | Inlined_constant _
-      | Lazy_constant _ | Recomputed_constant _ | External _ )
-  | None ->
+  | Unsupported_global reason -> unsupported_global name reason
+  | Imported _ | Runtime _ | Constant _ | Inlined_constant _ | Lazy_constant _
+  | Recomputed_constant _ | External _ ->
     Unsupported_application
       (Format.asprintf "partial application of %a" L.Name.print name)
 

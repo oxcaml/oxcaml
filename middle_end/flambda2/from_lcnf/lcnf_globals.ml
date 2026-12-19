@@ -82,8 +82,6 @@ type t =
     compilation_unit : Compilation_unit.t;
     runtime : Lcnf_runtime.lookup;
     globals : global Name.Map.t;
-    inductives : Lcnf_ctor.t list Name.Map.t;
-    constructors : Lcnf_ctor.t Name.Map.t;
     lazy_count : int;
     components : Lcnf_dependencies.component list
   }
@@ -160,7 +158,7 @@ let recomputable_externs =
 (** How a closed term is compiled. [decls] contains the declarations of the
     file, and [globals] the globals of the declarations that precede the closed
     term. *)
-let closed_term ~runtime ~constructors ~decls ~globals (c : L.code) =
+let closed_term ~runtime ~decls ~globals (c : L.code) =
   let is_function name =
     match (Name.Map.find_opt name decls : L.decl option) with
     | Some ({ params = _ :: _; body; _ } as decl) -> (
@@ -175,11 +173,7 @@ let closed_term ~runtime ~constructors ~decls ~globals (c : L.code) =
     | Lit lit -> is_static_literal lit
     | Erased_value -> true
     | Pap (name, []) -> is_function name
-    | Mk (name, _) -> (
-      match Name.Map.find_opt name constructors with
-      | Some (ctor : Lcnf_ctor.t) ->
-        not (Lcnf_ctor.is_block (Lcnf_ctor.layout ctor))
-      | None -> false)
+    | Mk (ctor, _) -> not (Lcnf_ctor.is_block ctor)
     | Pap (_, _ :: _)
     | Ap _ | Plain_object _ | Oproj _ | Uproj _ | Sproj _ | Fap _ | Box _
     | Unbox _ | Ctor_index _ ->
@@ -187,8 +181,7 @@ let closed_term ~runtime ~constructors ~decls ~globals (c : L.code) =
   in
   let is_static (value : L.value) =
     match value with
-    | Mk (name, _) -> Name.Map.mem name constructors
-    | Plain_object _ | Box _ | Unbox _ -> true
+    | Mk _ | Plain_object _ | Box _ | Unbox _ -> true
     | Fap (name, []) -> (
       match Name.Map.find_opt name globals with
       | Some (Inlined_constant _) -> true
@@ -242,8 +235,8 @@ let closed_term ~runtime ~constructors ~decls ~globals (c : L.code) =
       then Recomputed
       else Computed)
 
-let make_global compilation_unit ~runtime ~imported_unit ~constructors ~decls
-    ~globals ~cyclic ~lazy_count (decl : L.decl) =
+let make_global compilation_unit ~runtime ~imported_unit ~decls ~globals ~cyclic
+    ~lazy_count (decl : L.decl) =
   let lazy_constant () =
     Lazy_constant
       { decl;
@@ -268,7 +261,7 @@ let make_global compilation_unit ~runtime ~imported_unit ~constructors ~decls
     Constant
       { decl; symbol = Lcnf_names.constant_symbol compilation_unit decl.name }
   | [], Once c -> (
-    match closed_term ~runtime ~constructors ~decls ~globals c with
+    match closed_term ~runtime ~decls ~globals c with
     | Atom value -> Inlined_constant { decl; value }
     | Recomputed ->
       Recomputed_constant
@@ -317,8 +310,8 @@ let make_global compilation_unit ~runtime ~imported_unit ~constructors ~decls
   | _, Extern_unsupported reason -> Unsupported_global reason
 
 (** The globals, and the number of them that are [Lazy_constant]. *)
-let make_globals compilation_unit ~runtime ~imported_unit ~constructors
-    ~components (program : L.t) =
+let make_globals compilation_unit ~runtime ~imported_unit ~components
+    (program : L.t) =
   let missing =
     List.fold_left
       (fun globals name -> Name.Map.add name Missing_declaration globals)
@@ -346,8 +339,8 @@ let make_globals compilation_unit ~runtime ~imported_unit ~constructors
   List.fold_left
     (fun (globals, lazy_count) (decl : L.decl) ->
       let global =
-        make_global compilation_unit ~runtime ~imported_unit ~constructors
-          ~decls ~globals ~cyclic ~lazy_count decl
+        make_global compilation_unit ~runtime ~imported_unit ~decls ~globals
+          ~cyclic ~lazy_count decl
       in
       let lazy_count =
         match global with
@@ -362,37 +355,13 @@ let make_globals compilation_unit ~runtime ~imported_unit ~constructors
 
 let create ~machine_width ~compilation_unit ~runtime ~imported_unit
     (program : L.t) =
-  let inductives =
-    List.fold_left
-      (fun inductives (inductive : L.inductive) ->
-        Name.Map.add inductive.type_name (Lcnf_ctor.number inductive) inductives)
-      Name.Map.empty program.inductives
-  in
-  let constructors =
-    Name.Map.fold
-      (fun _ ctors acc ->
-        List.fold_left
-          (fun acc (ctor : Lcnf_ctor.t) ->
-            Name.Map.add (Lcnf_ctor.layout ctor).ctor_name ctor acc)
-          acc ctors)
-      inductives Name.Map.empty
-  in
   let components =
     Lcnf_dependencies.components program.decls ~init_order:program.init_order
   in
   let globals, lazy_count =
-    make_globals compilation_unit ~runtime ~imported_unit ~constructors
-      ~components program
+    make_globals compilation_unit ~runtime ~imported_unit ~components program
   in
-  { machine_width;
-    compilation_unit;
-    runtime;
-    globals;
-    inductives;
-    constructors;
-    lazy_count;
-    components
-  }
+  { machine_width; compilation_unit; runtime; globals; lazy_count; components }
 
 let machine_width t = t.machine_width
 
@@ -406,7 +375,14 @@ let lazy_count t = t.lazy_count
 
 let components t = t.components
 
-let find_global t name = Name.Map.find_opt name t.globals
+let find_global t name =
+  match Name.Map.find_opt name t.globals with
+  | Some global -> global
+  | None ->
+    Misc.fatal_errorf
+      "Lcnf_globals: unknown declaration %a (Lcnf.read_file checks that each \
+       is declared or missing)"
+      Name.print name
 
 let decl global =
   match global with
@@ -422,14 +398,7 @@ let decl global =
     Some decl
   | Missing_declaration | Unsupported_global _ -> None
 
-let global_of_decl t (decl : L.decl) = Name.Map.find decl.name t.globals
-
-let find_ctor t name = Name.Map.find_opt name t.constructors
-
-let find_inductive t type_name = Name.Map.find_opt type_name t.inductives
-
-let ctors_of_type t type_name =
-  Option.value (find_inductive t type_name) ~default:[]
+let global_of_decl t (decl : L.decl) = find_global t decl.name
 
 let target_int t n = Target_ocaml_int.of_int t.machine_width n
 

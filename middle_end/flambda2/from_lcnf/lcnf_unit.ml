@@ -351,13 +351,10 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
     ~constant_values ~body =
   let closure name =
     match G.find_global t name with
-    | Some (Function { ids; decl = _ }) ->
-      Some (Simple.symbol ids.closure_symbol)
-    | Some
-        ( Imported _ | Constant _ | Inlined_constant _ | Lazy_constant _
-        | Recomputed_constant _ | Runtime _ | External _ | Missing_extern _
-        | Missing_declaration | Unsupported_global _ )
-    | None ->
+    | Function { ids; decl = _ } -> Some (Simple.symbol ids.closure_symbol)
+    | Imported _ | Constant _ | Inlined_constant _ | Lazy_constant _
+    | Recomputed_constant _ | Runtime _ | External _ | Missing_extern _
+    | Missing_declaration | Unsupported_global _ ->
       None
   in
   let field (decl : L.decl) =

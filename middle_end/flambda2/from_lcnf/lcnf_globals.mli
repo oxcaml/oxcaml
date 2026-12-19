@@ -27,8 +27,7 @@
  ******************************************************************************)
 
 (** Information available throughout the translation of a unit: its declarations
-    and those that it refers to, and the constructors of the inductive types.
-    None of it changes during the translation. *)
+    and those that it refers to. None of it changes during the translation. *)
 
 (** The identifiers of a function that the unit defines. *)
 type function_identifiers =
@@ -113,9 +112,8 @@ type global = private
 (** The globals of a unit. *)
 type t
 
-(** Classifies the declarations of a unit's file and numbers the constructors of
-    its inductive types. [imported_unit] returns the compilation unit of the
-    given name, which the unit imports. *)
+(** Classifies the declarations of a unit's file. [imported_unit] returns the
+    compilation unit of the given name, which the unit imports. *)
 val create :
   machine_width:Target_system.Machine_width.t ->
   compilation_unit:Compilation_unit.t ->
@@ -145,8 +143,8 @@ val lazy_count : t -> int
 (** The declarations of the unit, in the order they are defined. *)
 val components : t -> Lcnf_dependencies.component list
 
-(** The global of a declaration, by name. *)
-val find_global : t -> Lcnf.Name.t -> global option
+(** The global of a declaration that the code of the unit's file names. *)
+val find_global : t -> Lcnf.Name.t -> global
 
 (** The declaration of a global, if the unit's file has it and the global is
     supported. *)
@@ -154,16 +152,6 @@ val decl : global -> Lcnf.decl option
 
 (** The global of a declaration of the unit's file. *)
 val global_of_decl : t -> Lcnf.decl -> global
-
-(** A constructor, by name. *)
-val find_ctor : t -> Lcnf.Name.t -> Lcnf_ctor.t option
-
-(** All constructors of a type that is in the table of inductive types. *)
-val find_inductive : t -> Lcnf.Name.t -> Lcnf_ctor.t list option
-
-(** As {!find_inductive}, with no constructors if the type is not in the table.
-*)
-val ctors_of_type : t -> Lcnf.Name.t -> Lcnf_ctor.t list
 
 (** An integer of the target. *)
 val target_int : t -> int -> Target_ocaml_int.t

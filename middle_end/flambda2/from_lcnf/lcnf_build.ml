@@ -182,9 +182,7 @@ let block_load t ?(ctor : Lcnf_ctor.t option) ~field block : P.t =
   let kind : P.Block_access_kind.t =
     match
       Option.bind ctor (fun (ctor : Lcnf_ctor.t) ->
-          Option.map
-            (fun shape -> ctor, shape)
-            (Lcnf_ctor.mixed_shape (Lcnf_ctor.layout ctor)))
+          Option.map (fun shape -> ctor, shape) (Lcnf_ctor.mixed_shape ctor))
     with
     | None -> values
     | Some (ctor, shape) ->
@@ -232,7 +230,7 @@ let unboxed_load t (ctor : Lcnf_ctor.t) ~field ~(ty : L.ty) block : P.t option =
               field = G.target_int t field
             },
           block ))
-    (Lcnf_ctor.mixed_shape (Lcnf_ctor.layout ctor))
+    (Lcnf_ctor.mixed_shape ctor)
 
 let decl_debuginfo (t : G.t) (decl : L.decl) =
   match decl.loc with

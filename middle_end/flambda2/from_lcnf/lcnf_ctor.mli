@@ -38,14 +38,8 @@
     Its flat suffix contains the word-sized scalars followed by the other
     scalars, in order of their byte offsets in Lean's layout. *)
 
-(** A constructor with its number at run time. *)
-type t
-
-(** The constructors of a type, numbered. *)
-val number : Lcnf.inductive -> t list
-
-(** The constructor as described in the LCNF file. *)
-val layout : t -> Lcnf.ctor
+(** A constructor, as described in the LCNF file. *)
+type t = Lcnf.ctor
 
 (** The number of the constructor. This is the value of its immediate, or the
     tag of its blocks. *)
@@ -53,11 +47,11 @@ val tag : t -> int
 
 (** Whether the constructor's values are blocks, that is whether it has fields.
 *)
-val is_block : Lcnf.ctor -> bool
+val is_block : t -> bool
 
 (** The shape of the block, for a constructor with unboxed fields. *)
-val mixed_shape : Lcnf.ctor -> Flambda_kind.Mixed_block_shape.t option
+val mixed_shape : t -> Flambda_kind.Mixed_block_shape.t option
 
 (** The field holding the scalar at byte [offset] of the scalar area, and its
     type. *)
-val scalar_field : Lcnf.ctor -> offset:int -> (int * Lcnf.ty) option
+val scalar_field : t -> offset:int -> (int * Lcnf.ty) option

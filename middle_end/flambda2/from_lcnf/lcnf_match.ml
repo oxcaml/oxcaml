@@ -41,9 +41,9 @@ type arm =
   }
 
 let arm (ctor : Lcnf_ctor.t) cont args =
-  { cidx = (Lcnf_ctor.layout ctor).cidx;
+  { cidx = ctor.cidx;
     tag = Lcnf_ctor.tag ctor;
-    is_block = Lcnf_ctor.is_block (Lcnf_ctor.layout ctor);
+    is_block = Lcnf_ctor.is_block ctor;
     cont;
     args
   }
@@ -51,9 +51,7 @@ let arm (ctor : Lcnf_ctor.t) cont args =
 let arms_with_default ~(all_ctors : Lcnf_ctor.t list) ~explicit_arms
     ~default_cont =
   let is_explicit (ctor : Lcnf_ctor.t) =
-    List.exists
-      (fun arm -> Int.equal arm.cidx (Lcnf_ctor.layout ctor).cidx)
-      explicit_arms
+    List.exists (fun arm -> Int.equal arm.cidx ctor.cidx) explicit_arms
   in
   match default_cont, all_ctors with
   | None, _ -> Some explicit_arms
