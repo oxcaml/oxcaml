@@ -33,6 +33,7 @@ runtime/lean_io.ml
 runtime/lean_io.mli
 runtime/lean_io_error.ml
 runtime/lean_io_error.mli
+runtime/lean_io_intf.mli
 runtime/lean_level.mli
 runtime/lean_process.ml
 runtime/lean_process.mli
@@ -40,6 +41,7 @@ runtime/lean_mark.mli
 runtime/lean_name.ml
 runtime/lean_nat.ml
 runtime/lean_nat.mli
+runtime/lean_nat_intf.mli
 runtime/lean_panic.ml
 runtime/lean_panic.mli
 runtime/lean_prim.ml

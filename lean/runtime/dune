@@ -54,6 +54,7 @@
    ((:include %{project_root}/oc_cflags.sexp)
     (:include %{project_root}/sharedlib_cflags.sexp)
     (:include %{project_root}/oc_cppflags.sexp))))
+ (modules_without_implementation lean_nat_intf lean_io_intf)
  (modules
   lean_value
   lean_mark
@@ -64,6 +65,7 @@
   lean_identity
   lean_prim
   lean_hash
+  lean_nat_intf
   lean_nat
   lean_vector
   lean_sarray
@@ -90,6 +92,7 @@
   lean_handle
   lean_file_system
   lean_process
+  lean_io_intf
   lean_io
   lean_name
   lean_level

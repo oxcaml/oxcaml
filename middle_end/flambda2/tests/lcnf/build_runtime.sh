@@ -91,20 +91,23 @@ $ocamlopt -config | awk '
   $1 == "architecture:" { printf "let architecture = \"%s\"\n", $2 }
   $1 == "system:" { printf "let system = \"%s\"\n", $2 }' > lean_target.ml
 modules="lean_value lean_mark lean_target lean_exit lean_version \
-  lean_from_lcnf lean_identity lean_prim lean_hash lean_nat lean_vector \
-  lean_sarray lean_array lean_share lean_exn lean_backoff lean_collect \
-  lean_task_sleep lean_task_scheduler lean_task_cell lean_task_context \
-  lean_task_dropped lean_task_pool lean_task lean_ref lean_thunk lean_sync \
-  lean_block lean_copy lean_share_common lean_io_error lean_stream \
-  lean_handle lean_file_system lean_process lean_io lean_name lean_level \
-  lean_expr_core lean_expr_eq lean_expr_order lean_expr_print lean_expr \
-  lean_panic lean_float lean_fixed_int lean_string lean_arrays lean_runtime \
-  lean_program"
+  lean_from_lcnf lean_identity lean_prim lean_hash lean_nat_intf lean_nat \
+  lean_vector lean_sarray lean_array lean_share lean_exn lean_backoff \
+  lean_collect lean_task_sleep lean_task_scheduler lean_task_cell \
+  lean_task_context lean_task_dropped lean_task_pool lean_task lean_ref \
+  lean_thunk lean_sync lean_block lean_copy lean_share_common lean_io_error \
+  lean_stream lean_handle lean_file_system lean_process lean_io_intf lean_io \
+  lean_name lean_level lean_expr_core lean_expr_eq lean_expr_order \
+  lean_expr_print lean_expr lean_panic lean_float lean_fixed_int lean_string \
+  lean_arrays lean_runtime lean_program"
 objects=
 for m in $modules; do
   if [ -f "$m.mli" ]; then $ocamlopt -c -O3 "$m.mli"; fi
-  $ocamlopt -c -O3 "$m.ml"
-  objects="$objects $m.cmx"
+  # A module without an implementation only declares signatures.
+  if [ -f "$m.ml" ]; then
+    $ocamlopt -c -O3 "$m.ml"
+    objects="$objects $m.cmx"
+  fi
 done
 $ocamlopt -c -O3 lean_types.mli
 $ocamlopt -c -O3 lean_types.ml

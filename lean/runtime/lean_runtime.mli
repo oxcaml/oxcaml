@@ -63,264 +63,7 @@ type nat = Lean_nat.nat
 (** A Lean [Int], represented in the same way as a [nat]. *)
 type lean_int = Lean_nat.lean_int
 
-(** The sum of two natural numbers: [Nat.add]. *)
-val lean_nat_add : nat -> nat -> nat
-
-(** A natural number plus one: [Nat.succ]. [Nat.succ] has no [@[extern]]
-    attribute but corresponds to Lean's [lean_nat_succ]. *)
-val lean_nat_succ : nat -> nat
-
-(** The difference of two natural numbers, or zero if the second is greater:
-    [Nat.sub]. *)
-val lean_nat_sub : nat -> nat -> nat
-
-(** A natural number minus one, or zero for zero: [Nat.pred]. *)
-val lean_nat_pred : nat -> nat
-
-(** The product of two natural numbers: [Nat.mul]. *)
-val lean_nat_mul : nat -> nat -> nat
-
-(** The quotient of two natural numbers, rounded down, or zero if the divisor is
-    zero: [Nat.div]. *)
-val lean_nat_div : nat -> nat -> nat
-
-(** The quotient of two natural numbers where the first is a multiple of the
-    second: [Nat.divExact]. Computed in the same way as [lean_nat_div]. *)
-val lean_nat_div_exact : nat -> nat -> nat
-
-(** The remainder of the division of two natural numbers, or the dividend if the
-    divisor is zero: [Nat.mod]. *)
-val lean_nat_mod : nat -> nat -> nat
-
-(** Whether two natural numbers are equal: [Nat.decEq] and [Nat.beq]. *)
-val lean_nat_dec_eq : nat -> nat -> int#
-
-(** Whether one natural number is less than another: [Nat.decLt]. *)
-val lean_nat_dec_lt : nat -> nat -> int#
-
-(** Whether one natural number is at most another: [Nat.decLe] and [Nat.ble]. *)
-val lean_nat_dec_le : nat -> nat -> int#
-
-(** The bitwise and of two natural numbers: [Nat.land]. *)
-val lean_nat_land : nat -> nat -> nat
-
-(** The bitwise or of two natural numbers: [Nat.lor]. *)
-val lean_nat_lor : nat -> nat -> nat
-
-(** The bitwise exclusive or of two natural numbers: [Nat.xor]. *)
-val lean_nat_lxor : nat -> nat -> nat
-
-(** The first natural number shifted left by the second: [Nat.shiftLeft].
-    Shifting a number other than zero by more than [2^32 - 1] bits causes an
-    internal panic. *)
-val lean_nat_shiftl : nat -> nat -> nat
-
-(** The first natural number shifted right by the second: [Nat.shiftRight]. *)
-val lean_nat_shiftr : nat -> nat -> nat
-
-(** The first natural number to the power of the second: [Nat.pow]. An exponent
-    above [2^32 - 1] causes an internal panic unless the base is zero or one. *)
-val lean_nat_pow : nat -> nat -> nat
-
-(** The first natural number to the power of the second, modulo the third, or
-    the unreduced power if the modulus is zero: [Nat.powMod]. *)
-val lean_nat_powmod : nat -> nat -> nat -> nat
-
-(** The greatest common divisor of two natural numbers: [Nat.gcd]. *)
-val lean_nat_gcd : nat -> nat -> nat
-
-(** The position of the highest set bit of a natural number, or zero for zero:
-    [Nat.log2]. *)
-val lean_nat_log2 : nat -> nat
-
-(** The number of trailing zero bits of a natural number, or zero for zero:
-    [Nat.trailingZeros]. *)
-val lean_nat_trailing_zeros : nat -> nat
-
-(** The hash of a natural number: [Lean.Literal.natHash]. *)
-val lean_nat_hash : nat -> int64_u
-
-(** The decimal digits of a natural number, small or big: [Nat.bigToDecimal]. *)
-val lean_nat_big_to_decimal : nat -> string
-
-(** The natural number denoted by a string of decimal digits, as computed by
-    Lean's [lean_cstr_to_nat]. The compiler uses this function for [Nat]
-    literals that are not immediates. Other strings cause an internal panic. *)
-val oxcaml_cstr_to_nat : string -> nat
-
-(** The number of bits in a word, which is 64: [System.Platform.getNumBits]. *)
-val lean_system_platform_nbits : unit -> nat
-
-(** The tag of a block, or the low 32 bits of the value of an immediate:
-    [getObjTagNat]. *)
-val lean_obj_tag_nat : Lean_value.t -> nat
-
-(** A natural number as an integer: [Int.ofNat]. *)
-val lean_nat_to_int : nat -> lean_int
-
-(** [-(n + 1)] for a natural number [n]: [Int.negSucc]. *)
-val lean_int_neg_succ_of_nat : nat -> lean_int
-
-(** The negation of an integer: [Int.neg]. *)
-val lean_int_neg : lean_int -> lean_int
-
-(** The sum of two integers: [Int.add]. *)
-val lean_int_add : lean_int -> lean_int -> lean_int
-
-(** The difference of two integers: [Int.sub]. *)
-val lean_int_sub : lean_int -> lean_int -> lean_int
-
-(** The product of two integers: [Int.mul]. *)
-val lean_int_mul : lean_int -> lean_int -> lean_int
-
-(** The quotient of two integers, rounded towards zero, or zero if the divisor
-    is zero: [Int.tdiv]. *)
-val lean_int_div : lean_int -> lean_int -> lean_int
-
-(** The quotient of two integers where the first is a multiple of the second:
-    [Int.divExact]. Computed in the same way as [lean_int_div]. *)
-val lean_int_div_exact : lean_int -> lean_int -> lean_int
-
-(** The remainder of the truncated division of two integers, or the dividend if
-    the divisor is zero: [Int.tmod]. The result has the sign of the dividend. *)
-val lean_int_mod : lean_int -> lean_int -> lean_int
-
-(** The Euclidean quotient of two integers, whose remainder is never negative,
-    or zero if the divisor is zero: [Int.ediv]. *)
-val lean_int_ediv : lean_int -> lean_int -> lean_int
-
-(** The Euclidean remainder of two integers, which is never negative, or the
-    dividend if the divisor is zero: [Int.emod]. *)
-val lean_int_emod : lean_int -> lean_int -> lean_int
-
-(** Whether two integers are equal: [Int.decEq]. *)
-val lean_int_dec_eq : lean_int -> lean_int -> int#
-
-(** Whether one integer is less than another: [Int.decLt]. *)
-val lean_int_dec_lt : lean_int -> lean_int -> int#
-
-(** Whether one integer is at most another: [Int.decLe]. *)
-val lean_int_dec_le : lean_int -> lean_int -> int#
-
-(** Whether an integer is non-negative: [Int.decNonneg]. *)
-val lean_int_dec_nonneg : lean_int -> int#
-
-(** The absolute value of an integer, as a natural number: [Int.natAbs]. *)
-val lean_nat_abs : lean_int -> nat
-
-(** An integer as a natural number, or zero if it is negative. Lean's
-    [lean_int_to_nat] requires an integer that is not negative, and no Lean
-    declaration names it. *)
-val lean_int_to_nat : lean_int -> nat
-
-(** The number of trailing zero bits of an integer, or zero for zero:
-    [Int.trailingZeros]. *)
-val lean_int_trailing_zeros : lean_int -> nat
-
-(** The low 8 bits of a natural number, as a [UInt8]: [UInt8.ofNat] and
-    [UInt8.ofNatLT]. *)
-val lean_uint8_of_nat : nat -> int#
-
-(** The low 16 bits of a natural number, as a [UInt16]: [UInt16.ofNat] and
-    [UInt16.ofNatLT]. *)
-val lean_uint16_of_nat : nat -> int#
-
-(** The low 32 bits of a natural number, as a [UInt32]: [UInt32.ofNat] and
-    [UInt32.ofNatLT]. *)
-val lean_uint32_of_nat : nat -> int#
-
-(** The low 64 bits of a natural number, as a [UInt64]: [UInt64.ofNat] and
-    [UInt64.ofNatLT]. *)
-val lean_uint64_of_nat : nat -> int64_u
-
-(** The low 64 bits of a natural number, as a [USize]: [USize.ofNat] and
-    [USize.ofNatLT]. *)
-val lean_usize_of_nat : nat -> nativeint_u
-
-(** A [UInt8] from a [BitVec 8], which at run time is a natural number below
-    [2^8]: [UInt8.ofBitVec]. *)
-val lean_uint8_of_nat_mk : nat -> int#
-
-(** A [UInt16] from a [BitVec 16], which at run time is a natural number below
-    [2^16]: [UInt16.ofBitVec]. *)
-val lean_uint16_of_nat_mk : nat -> int#
-
-(** A [UInt32] from a [BitVec 32], which at run time is a natural number below
-    [2^32]: [UInt32.ofBitVec]. *)
-val lean_uint32_of_nat_mk : nat -> int#
-
-(** A [UInt64] from a [BitVec 64], which at run time is a natural number below
-    [2^64]: [UInt64.ofBitVec]. *)
-val lean_uint64_of_nat_mk : nat -> int64_u
-
-(** A [USize] from a [BitVec 64], which at run time is a natural number below
-    [2^64]: [USize.ofBitVec]. *)
-val lean_usize_of_nat_mk : nat -> nativeint_u
-
-(** The low 8 bits of a natural number, as an [Int8]: [Int8.ofNat]. *)
-val lean_int8_of_nat : nat -> int#
-
-(** The low 16 bits of a natural number, as an [Int16]: [Int16.ofNat]. *)
-val lean_int16_of_nat : nat -> int#
-
-(** The low 32 bits of a natural number, as an [Int32]: [Int32.ofNat]. *)
-val lean_int32_of_nat : nat -> int#
-
-(** The low 64 bits of a natural number, as an [Int64]: [Int64.ofNat]. *)
-val lean_int64_of_nat : nat -> int64_u
-
-(** The low 64 bits of a natural number, as an [ISize]: [ISize.ofNat]. *)
-val lean_isize_of_nat : nat -> nativeint_u
-
-(** The low 8 bits of an integer in two's complement, as an [Int8]:
-    [Int8.ofInt]. *)
-val lean_int8_of_int : lean_int -> int#
-
-(** The low 16 bits of an integer in two's complement, as an [Int16]:
-    [Int16.ofInt]. *)
-val lean_int16_of_int : lean_int -> int#
-
-(** The low 32 bits of an integer in two's complement, as an [Int32]:
-    [Int32.ofInt]. *)
-val lean_int32_of_int : lean_int -> int#
-
-(** The low 64 bits of an integer in two's complement, as an [Int64]:
-    [Int64.ofInt]. *)
-val lean_int64_of_int : lean_int -> int64_u
-
-(** The low 64 bits of an integer in two's complement, as an [ISize]:
-    [ISize.ofInt]. *)
-val lean_isize_of_int : lean_int -> nativeint_u
-
-(** A [UInt8] as a natural number: [UInt8.toNat] and [UInt8.toBitVec]. *)
-val lean_uint8_to_nat : int# -> nat
-
-(** A [UInt16] as a natural number: [UInt16.toNat] and [UInt16.toBitVec]. *)
-val lean_uint16_to_nat : int# -> nat
-
-(** A [UInt32] as a natural number: [UInt32.toNat] and [UInt32.toBitVec]. *)
-val lean_uint32_to_nat : int# -> nat
-
-(** A [UInt64] as a natural number: [UInt64.toNat] and [UInt64.toBitVec]. *)
-val lean_uint64_to_nat : int64_u -> nat
-
-(** A [USize] as a natural number: [USize.toNat] and [USize.toBitVec]. *)
-val lean_usize_to_nat : nativeint_u -> nat
-
-(** An [Int8] as an integer: [Int8.toInt]. *)
-val lean_int8_to_int : int# -> lean_int
-
-(** An [Int16] as an integer: [Int16.toInt]. *)
-val lean_int16_to_int : int# -> lean_int
-
-(** An [Int32] as an integer: [Int32.toInt]. *)
-val lean_int32_to_int : int# -> lean_int
-
-(** An [Int64] as an integer: [Int64.toInt] and [Lean.Runtime.ofSmallInt64]. *)
-val lean_int64_to_int_sint : int64_u -> lean_int
-
-(** An [ISize] as an integer: [ISize.toInt]. *)
-val lean_isize_to_int : nativeint_u -> lean_int
+include Lean_nat_intf.S with type nat := nat and type lean_int := lean_int
 
 (** Lean's [IO.Error]: see [Lean_io.io_error]. *)
 type io_error = Lean_io.io_error
@@ -328,6 +71,29 @@ type io_error = Lean_io.io_error
 (** The result of an [IO] action, with the same layout as Lean's [EST.Out]: see
     [Lean_io.io]. *)
 type 'a io = ('a, io_error) result
+
+(** Lean's [IO.FS.Stream]: see [Lean_io.stream]. *)
+type stream = Lean_io.stream
+
+(** Lean's [IO.FS.Handle]: see [Lean_io.handle]. *)
+type handle = Lean_io.handle
+
+(** Lean's [IO.FS.SystemTime]: see [Lean_io.system_time]. *)
+type system_time = Lean_io.system_time
+
+(** Lean's [IO.FS.Metadata]: see [Lean_io.metadata]. *)
+type metadata = Lean_io.metadata
+
+(** Lean's [IO.Process.StdioConfig]: see [Lean_io.stdio_config]. *)
+type stdio_config = Lean_io.stdio_config
+
+(** A child process, not visible to Lean code: see [Lean_io.process]. *)
+type process = Lean_io.process
+
+(** Lean's [IO.Process.Child]: see [Lean_io.child]. *)
+type child = Lean_io.child
+
+include Lean_io_intf.S with type 'a io := 'a io
 
 (** A new reference containing the value: [ST.Prim.mkRef]. *)
 val lean_st_mk_ref : Lean_value.t -> Lean_ref.t
@@ -356,377 +122,6 @@ val lean_st_ref_ptr_eq : Lean_ref.t -> Lean_ref.t -> int#
     [ST.Prim.Ref.swap]. If [lean_st_ref_take] has emptied the reference, this
     waits until the reference is filled again. *)
 val lean_st_ref_swap : Lean_ref.t -> Lean_value.t -> Lean_value.t
-
-(** Lean's [IO.FS.Stream]: see [Lean_io.stream]. *)
-type stream = Lean_io.stream
-
-(** The standard input of the running task: [IO.getStdin]. Unless it has been
-    replaced, this is a stream that reads the standard input of the process, one
-    task at a time. As in C, a read first flushes standard output if both are
-    terminals. *)
-val lean_get_stdin : unit -> stream
-
-(** The standard output of the running task: [IO.getStdout]. Unless it has been
-    replaced, this is a stream that writes to the standard output of the
-    process, one complete write at a time. The output reaches the descriptor
-    when C's [stdout] would write it: after each line on a terminal, and
-    otherwise each time a buffer of the size that C uses for the file is full.
-*)
-val lean_get_stdout : unit -> stream
-
-(** The standard error of the running task: [IO.getStderr]. Unless it has been
-    replaced, this is a stream that writes to the standard error of the process,
-    one complete write at a time, and flushes after each write. *)
-val lean_get_stderr : unit -> stream
-
-(** Replaces the standard input of the running task and returns the old one:
-    [IO.setStdin]. The stream moves with the task from one domain to another,
-    and other tasks keep their own. *)
-val lean_get_set_stdin : stream -> stream
-
-(** Replaces the standard output of the running task and returns the old one:
-    [IO.setStdout]. The stream moves with the task from one domain to another,
-    and other tasks keep their own. *)
-val lean_get_set_stdout : stream -> stream
-
-(** Replaces the standard error of the running task and returns the old one:
-    [IO.setStderr]. The stream moves with the task from one domain to another,
-    and other tasks keep their own. *)
-val lean_get_set_stderr : stream -> stream
-
-(** Lean's [IO.FS.Handle]: see [Lean_io.handle]. *)
-type handle = Lean_io.handle
-
-(** Opens the file at a path in an [IO.FS.Mode]: [IO.FS.Handle.mk]. The modes
-    are [read], [write], [writeNew], [readWrite] and [append], numbered from 0,
-    and the file is opened as C's [fopen] opens it. Writes are flushed
-    immediately. The handle is closed once a collection has found it
-    unreachable, which may be some time after it becomes unreachable, whereas
-    Lean closes it immediately. *)
-val lean_io_prim_handle_mk : string -> int# -> handle io
-
-(** Reads from a handle until the given number of bytes has been read or the
-    input ends, as C's [fread] does: [IO.FS.Handle.read]. As in Lean, after a
-    read that returned the last bytes of the input, the next read returns
-    nothing, even if more input has arrived, unless it asks for at least as many
-    bytes as C's buffer for the file contains. *)
-val lean_io_prim_handle_read :
-  handle -> nativeint_u -> Lean_sarray.Byte_array.t io
-
-(** Reads the next line from a handle, including its terminator:
-    [IO.FS.Handle.getLine]. If the input ends before a terminator, returns the
-    rest of the input, which is empty if nothing is left. As in Lean, the result
-    is also empty after a read that returned the last bytes of the input, even
-    if more input has arrived. Invalid UTF-8 is replaced by U+FFFD. *)
-val lean_io_prim_handle_get_line : handle -> string io
-
-(** Writes the bytes to a handle and flushes it: [IO.FS.Handle.write]. An empty
-    write succeeds even on a handle that cannot write. *)
-val lean_io_prim_handle_write : handle -> Lean_sarray.Byte_array.t -> unit io
-
-(** Writes the string to a handle and flushes it: [IO.FS.Handle.putStr]. An
-    empty write succeeds even on a handle that cannot write. *)
-val lean_io_prim_handle_put_str : handle -> string -> unit io
-
-(** Flushes a handle: [IO.FS.Handle.flush]. Writes are already flushed
-    immediately. *)
-val lean_io_prim_handle_flush : handle -> unit io
-
-(** Moves a handle to the start of its file: [IO.FS.Handle.rewind]. Like C's
-    [fseek], this fails on a pipe. *)
-val lean_io_prim_handle_rewind : handle -> unit io
-
-(** Truncates the file of a handle at the current position:
-    [IO.FS.Handle.truncate]. *)
-val lean_io_prim_handle_truncate : handle -> unit io
-
-(** Whether a handle is a terminal, as 1 or 0: [IO.FS.Handle.isTty]. *)
-val lean_io_prim_handle_is_tty : handle -> int#
-
-(** Acquires the file lock ([flock]) of a handle, waiting until it is available:
-    [IO.FS.Handle.lock]. The lock is exclusive if the flag is not 0. A dropped
-    handle of this program may hold the lock until a collection finds it, so
-    this function collects from time to time. *)
-val lean_io_prim_handle_lock : handle -> int# -> unit io
-
-(** Acquires the file lock ([flock]) of a handle if it is available immediately,
-    and returns whether it did so: [IO.FS.Handle.tryLock]. The lock is exclusive
-    if the flag is not 0. *)
-val lean_io_prim_handle_try_lock : handle -> int# -> bool io
-
-(** Releases the file lock ([flock]) of a handle: [IO.FS.Handle.unlock]. *)
-val lean_io_prim_handle_unlock : handle -> unit io
-
-(** Removes a file: [IO.FS.removeFile]. *)
-val lean_io_remove_file : string -> unit io
-
-(** Creates a directory: [IO.FS.createDir]. *)
-val lean_io_create_dir : string -> unit io
-
-(** Removes an empty directory: [IO.FS.removeDir]. *)
-val lean_io_remove_dir : string -> unit io
-
-(** Renames a file or directory, replacing the target: [IO.FS.rename]. *)
-val lean_io_rename : string -> string -> unit io
-
-(** Renames a file or directory atomically, failing if the target exists:
-    [IO.FS.renameIfNew]. As in Lean, this fails where neither the operating
-    system nor the file system supports such a rename. *)
-val lean_io_rename_if_new : string -> string -> unit io
-
-(** Creates the second path as a hard link to the file at the first:
-    [IO.FS.hardLink]. *)
-val lean_io_hard_link : string -> string -> unit io
-
-(** Sets the permission bits of a file to the given mode:
-    [IO.Prim.setAccessRights]. *)
-val lean_chmod : string -> int# -> unit io
-
-(** The working directory of the process: [IO.currentDir]. *)
-val lean_io_current_dir : unit -> string io
-
-(** The canonical absolute path of a file, with symbolic links resolved:
-    [IO.FS.realPath]. As in Lean, any failure is reported as no such file. *)
-val lean_io_realpath : string -> (string, io_error) result
-
-(** The canonical absolute path of the program being run: [IO.appPath]. *)
-val lean_io_app_path : unit -> (string, io_error) result
-
-(** Lean's [IO.FS.SystemTime]: see [Lean_io.system_time]. *)
-type system_time = Lean_io.system_time
-
-(** Lean's [IO.FS.Metadata]: see [Lean_io.metadata]. *)
-type metadata = Lean_io.metadata
-
-(** The metadata of a file, following symbolic links:
-    [System.FilePath.metadata]. The times are rounded to the precision of a
-    [float]. *)
-val lean_io_metadata : string -> metadata io
-
-(** The metadata of a file, or of a symbolic link itself:
-    [System.FilePath.symlinkMetadata]. The times are rounded to the precision of
-    a [float]. *)
-val lean_io_symlink_metadata : string -> metadata io
-
-(** Creates a new empty file, readable and writable only by its owner, in the
-    directory for temporary files: [IO.FS.createTempFile]. Returns a handle open
-    for reading and writing the file, and the path of the file. *)
-val lean_io_create_tempfile : unit -> (handle * string, io_error) result
-
-(** Creates a new directory, usable only by its owner, in the directory for
-    temporary files, and returns its path: [IO.FS.createTempDir]. *)
-val lean_io_create_tempdir : unit -> (string, io_error) result
-
-(** The value of an environment variable, if it is set: [IO.getEnv]. A name that
-    is empty or contains ['='] or a NUL byte has no value. *)
-val lean_io_getenv : string -> string option
-
-(** The time in nanoseconds on a monotonic clock: [IO.monoNanosNow]. *)
-val lean_io_mono_nanos_now : unit -> nat
-
-(** The time in milliseconds on a monotonic clock: [IO.monoMsNow]. *)
-val lean_io_mono_ms_now : unit -> nat
-
-(** The given number of random bytes, read from [/dev/urandom]:
-    [IO.getRandomBytes]. *)
-val lean_io_get_random_bytes : nativeint_u -> Lean_sarray.Byte_array.t io
-
-(** Sleeps for at least the given number of milliseconds, then calls the
-    function: [dbgSleep]. The time is measured by the clock of
-    [lean_io_mono_ms_now]. *)
-val lean_dbg_sleep : int# -> (unit -> 'a) -> 'a
-
-(** Runs an action and reports how long it took: [timeit]. Once the action has
-    finished, writes the message and the duration of the action to the standard
-    error of the task. *)
-val lean_io_timeit : string -> (unit -> 'a io) -> 'a io
-
-(** Runs an action, then writes the message to the standard error of the task:
-    [allocprof]. As in Lean built without [RUNTIME_STATS], the message is
-    followed by a note that allocation profiling data is not available. *)
-val lean_io_allocprof : string -> (unit -> 'a io) -> 'a io
-
-(** Records that the modules have been initialised, after which
-    [lean_io_initializing] returns 0. This is the function of the same name in
-    Lean's runtime, which the [main] function generated by Lean calls. *)
-val lean_io_mark_end_initialization : unit -> unit
-
-(** Whether the modules are still being initialised, as 1 or 0:
-    [IO.initializing]. *)
-val lean_io_initializing : unit -> int#
-
-(** The heartbeats of the domain, modulo 2^64: [IO.getNumHeartbeats]. This is
-    the number last set in the domain, by any task, plus the number of words
-    that the domain has allocated in its minor heap since then. Lean counts
-    allocations per thread. *)
-val lean_io_get_num_heartbeats : unit -> nat
-
-(** Sets the heartbeats of the domain, modulo 2^64: [IO.setNumHeartbeats]. *)
-val lean_io_set_heartbeats : nat -> unit
-
-(** The working directory of the process: [IO.Process.getCurrentDir]. *)
-val lean_io_process_get_current_dir : unit -> string io
-
-(** Changes the working directory of the process: [IO.Process.setCurrentDir]. *)
-val lean_io_process_set_current_dir : string -> unit io
-
-(** The identifier of the process: [IO.Process.getPID]. *)
-val lean_io_process_get_pid : unit -> int#
-
-(** An identifier for the thread: [IO.getTID]. It is the identifier of the
-    process plus the number of the domain. A task of the pool may continue in
-    another domain after it has waited for a task. *)
-val lean_io_get_tid : unit -> int64_u
-
-(** Lean's [IO.Process.StdioConfig]: see [Lean_io.stdio_config]. *)
-type stdio_config = Lean_io.stdio_config
-
-(** A child process, not visible to Lean code: see [Lean_io.process]. *)
-type process = Lean_io.process
-
-(** Lean's [IO.Process.Child]: see [Lean_io.child]. *)
-type child = Lean_io.child
-
-(** Waits for a child to exit and returns its exit code:
-    [IO.Process.Child.wait]. If a signal ended the child, the code is 128 plus
-    the number of the signal. *)
-val lean_io_process_child_wait : stdio_config -> child -> int io
-
-(** The exit code of a child if it has exited, without waiting:
-    [IO.Process.Child.tryWait]. Returns [None] while another task is waiting for
-    the child, since that task is the one to collect the exit code. *)
-val lean_io_process_child_try_wait : stdio_config -> child -> int option io
-
-(** Sends [SIGKILL] to a child if the flag is not 0, and [SIGTERM] otherwise:
-    [IO.Process.Child.kill]. A child started with [setsid] is signalled together
-    with its process group, even after it has exited. Any other child that has
-    exited and been waited for is not signalled. *)
-val lean_io_process_child_kill : stdio_config -> child -> int# -> unit io
-
-(** The process identifier of a child: [IO.Process.Child.pid]. *)
-val lean_io_process_child_pid : stdio_config -> child -> int#
-
-(** The standard input of a child, and the child without it:
-    [IO.Process.Child.takeStdin]. The caller must keep the returned child and
-    drop the one passed in. The pipe is closed, and the child sees the end of
-    its input, once a collection has found the handle unreachable. *)
-val lean_io_process_child_take_stdin :
-  ('a : any). stdio_config -> child -> (Lean_value.t * child, 'a) result
-
-(** Ends the program with the given exit code: [IO.Process.exit]. Flushes the
-    standard channels and, on the main domain only, runs the functions
-    registered with [at_exit]. Does not wait for tasks. *)
-val lean_io_exit : int# -> 'a
-
-(** Ends the process immediately with the given exit code:
-    [IO.Process.forceExit]. As with C's [_Exit], nothing is run or flushed. *)
-val lean_io_force_exit : int# -> 'a
-
-(** Allows tasks to run in parallel on a pool of domains. Until this is called,
-    a task runs in the domain that creates it. This is the function of the same
-    name in Lean's runtime, which the [main] function generated by Lean calls
-    once the modules are initialised. *)
-val lean_init_task_manager : unit -> unit
-
-(** Waits for the queued and running tasks to finish. If there are tasks,
-    workers or unresolved promises when it is called, [IO.checkCanceled] returns
-    [true] in every task from then on. The pool is not shut down: a task created
-    after this function returns still runs in the pool. This is the function of
-    the same name in Lean's runtime. It is also called when the program
-    exits. *)
-val lean_finalize_task_manager : unit -> unit
-
-(** Returns a task that has finished with the given value: [Task.pure]. *)
-val lean_task_pure : 'a -> 'a Lean_task.t
-
-(** Creates a task that runs the function with the given [Task.Priority]:
-    [Task.spawn]. A priority above 8 gets a dedicated domain. Unlike in Lean, a
-    task to which nothing refers still runs. *)
-val lean_task_spawn : (unit -> 'a) -> nat -> 'a Lean_task.t
-
-(** The value of a task: Lean's [lean_task_get], which borrows the task. Here it
-    is the same as [lean_task_get_own]. *)
-val lean_task_get : 'a Lean_task.t -> 'a
-
-(** The value of a task: [Task.get]. Waits for the task to finish, running it in
-    the calling domain if nothing has started it and it is neither synchronous
-    nor dedicated. An exception raised by the task is raised again. *)
-val lean_task_get_own : 'a Lean_task.t -> 'a
-
-(** Creates a task, with the given priority, that applies the function to the
-    value of a task: [Task.map]. If the flag is not 0, the new task is
-    synchronous and runs in the domain where the given task finishes. *)
-val lean_task_map :
-  ('a -> 'b) -> 'a Lean_task.t -> nat -> int# -> 'b Lean_task.t
-
-(** The task returned by the function for the value of a task, with the given
-    priority: [Task.bind]. If the flag is not 0, the function is synchronous and
-    runs in the domain where the given task finishes. *)
-val lean_task_bind :
-  'a Lean_task.t ->
-  ('a -> 'b Lean_task.t) -> nat -> int# -> 'b Lean_task.t
-
-(** Creates a task that runs an action with the given [Task.Priority]:
-    [BaseIO.asTask]. A priority above 8 gets a dedicated domain. *)
-val lean_io_as_task : (unit -> 'a) -> nat -> 'a Lean_task.t
-
-(** Creates a task, with the given priority, that runs the action returned by
-    the function for the value of a task: [BaseIO.mapTask]. If the flag is not
-    0, the new task is synchronous and runs in the domain where the given task
-    finishes. *)
-val lean_io_map_task :
-  ('a -> unit -> 'b) ->
-  'a Lean_task.t -> nat -> int# -> 'b Lean_task.t
-
-(** The task returned by the action that the function returns for the value of a
-    task, with the given priority: [BaseIO.bindTask]. If the flag is not 0, the
-    action is synchronous and runs in the domain where the given task
-    finishes. *)
-val lean_io_bind_task :
-  'a Lean_task.t ->
-  ('a -> unit -> 'b Lean_task.t) -> nat -> int# -> 'b Lean_task.t
-
-(** The value of a task: [IO.wait]. Waits for the task to finish, running it in
-    the calling domain if nothing has started it and it is not synchronous. *)
-val lean_io_wait : 'a Lean_task.t -> 'a
-
-(** Returns the value of the first task in a nonempty list that has finished,
-    waiting for one to finish if none has: [IO.waitAny]. *)
-val lean_io_wait_any : 'a Lean_task.t list -> 'a
-
-(** Asks an unfinished task to stop: [IO.cancel]. The task can detect the
-    request with [IO.checkCanceled]. *)
-val lean_io_cancel : 'a Lean_task.t -> unit
-
-(** The [IO.TaskState] of a task: [IO.getTaskState]. It is 0 if the task is
-    waiting, 1 if it is running or is the task of an unresolved promise, and 2
-    if it has finished. *)
-val lean_io_get_task_state : 'a Lean_task.t -> int#
-
-(** Creates an unresolved promise: [IO.Promise.new]. *)
-val lean_io_promise_new : unit -> 'a Lean_task.promise
-
-(** Resolves a promise with the given value, unless it has already been
-    resolved: [IO.Promise.resolve]. *)
-val lean_io_promise_resolve : 'a -> 'a Lean_task.promise -> unit
-
-(** The task of a promise, whose value is [none] if the promise is dropped
-    before it is resolved: [IO.Promise.result?]. The task finishes with [none]
-    once a collection has found the promise unreachable, which may be some time
-    after it is dropped, whereas Lean resolves it immediately. *)
-val lean_io_promise_result_opt :
-  'a Lean_task.promise -> 'a option Lean_task.t
-
-(** Whether the running task has been cancelled or the program is ending, as 1
-    or 0: [IO.checkCanceled]. Returns 0 outside a task. *)
-val lean_io_check_canceled : unit -> int#
-
-(** Returns the value of an action run when a module is initialised. If the
-    action failed, flushes standard output, prints "uncaught exception: "
-    followed by the error and ends the program with exit code 1, without waiting
-    for tasks, as the [main] function generated by Lean does. This is not a
-    function of Lean's runtime: the compiler emits calls to it. *)
-val oxcaml_run_init : Lean_value.t io -> Lean_value.t
 
 include module type of struct
   include Lean_panic
@@ -758,146 +153,82 @@ val lean_thunk_get_own : 'a Lean_thunk.t -> 'a
 (** Whether two names are equal: [Lean.Name.beq]. *)
 val lean_name_eq : Lean_expr.name -> Lean_expr.name -> int#
 
-(** The cached data of a level, computed from its hash, its depth and whether
-    it has metavariables and parameters: [Level.mkData]. A depth of 2^24 or
-    more causes an internal panic. *)
+(** The functions on levels and terms from [lean_level_mk_data] to
+    [lean_expr_lt] are documented in [Lean_level], [Lean_expr_core],
+    [Lean_expr_eq] and [Lean_expr_order], which define them. *)
+
 val lean_level_mk_data : int64_u -> nat -> int# -> int# -> int64_u
 
-(** Whether two levels are equal, comparing their hashes first: [Level.beq]. *)
 val lean_level_eq : Lean_expr.level -> Lean_expr.level -> int#
 
-(** The cached data of a term: the computed field [Expr.data]. *)
 val lean_expr_data : Lean_expr.expr -> int64_u
 
-(** The cached data of a term, computed from its hash, loose bound variable
-    range, approximate depth (capped at 255) and four flags: [Expr.mkData]. A
-    range of 2^20 or more causes an internal panic. *)
 val lean_expr_mk_data :
   int# -> nat -> int# -> int# -> int# -> int# -> int# -> int64_u
 
-(** The cached data of an application, computed from those of its function and
-    argument: [Expr.mkAppData]. *)
 val lean_expr_mk_app_data : int64_u -> int64_u -> int64_u
 
-(** Whether the loose bound variable of the given index occurs in a term:
-    [Expr.hasLooseBVar]. *)
 val lean_expr_has_loose_bvar : Lean_expr.expr -> nat -> int#
 
-(** [lean_expr_lift_loose_bvars e s d] is [e] with its loose bound variables of
-    index [s] or more lifted by [d]: [Expr.liftLooseBVars]. A lifted index of
-    2^20 - 1 or more causes an internal panic. As in Lean, [e] is returned
-    unchanged if [d] is 2^63 or more. *)
 val lean_expr_lift_loose_bvars :
   Lean_expr.expr -> nat -> nat -> Lean_expr.expr
 
-(** [lean_expr_lower_loose_bvars e s d] is [e] with its loose bound variables of
-    index [s] or more lowered by [d], or [e] itself if [s < d]:
-    [Expr.lowerLooseBVars]. *)
 val lean_expr_lower_loose_bvars :
   Lean_expr.expr -> nat -> nat -> Lean_expr.expr
 
-(** A term with its loose bound variable 0 replaced by the given term, and its
-    other loose bound variables lowered by one: [Expr.instantiate1]. *)
 val lean_expr_instantiate1 :
   Lean_expr.expr -> Lean_expr.expr -> Lean_expr.expr
 
-(** A term with its loose bound variable [i] replaced by element [i] of the
-    array, for each index [i] of the array, and its other loose bound variables
-    lowered by the size of the array: [Expr.instantiate]. *)
 val lean_expr_instantiate :
   Lean_expr.expr -> Lean_expr.expr lean_array -> Lean_expr.expr
 
-(** As [lean_expr_instantiate] with the array reversed, so that loose bound
-    variable 0 is replaced by the last element of the array:
-    [Expr.instantiateRev]. *)
 val lean_expr_instantiate_rev :
   Lean_expr.expr -> Lean_expr.expr lean_array -> Lean_expr.expr
 
-(** As [lean_expr_instantiate], using the elements of the array from a start
-    index up to an exclusive stop index: [Expr.instantiateRange]. An invalid
-    range causes an internal panic. *)
 val lean_expr_instantiate_range :
   Lean_expr.expr ->
   nat -> nat -> Lean_expr.expr lean_array -> Lean_expr.expr
 
-(** As [lean_expr_instantiate_range], with the range reversed:
-    [Expr.instantiateRevRange]. *)
 val lean_expr_instantiate_rev_range :
   Lean_expr.expr ->
   nat -> nat -> Lean_expr.expr lean_array -> Lean_expr.expr
 
-(** A term with each free variable or metavariable that is an element of the
-    array replaced by a bound variable: [Expr.abstract]. The last element of
-    the array becomes the innermost bound variable. *)
 val lean_expr_abstract :
   Lean_expr.expr -> Lean_expr.expr lean_array -> Lean_expr.expr
 
-(** As [lean_expr_abstract], using only the given number of leading elements of
-    the array, or all of them if there are fewer: [Expr.abstractRange]. *)
 val lean_expr_abstract_range :
   Lean_expr.expr ->
   nat -> Lean_expr.expr lean_array -> Lean_expr.expr
 
-(** A term with each subterm replaced by the result of the function for it,
-    where that result is not [None]: [Expr.replace]. A term is visited before
-    its subterms, and the subterms of a replaced term are not visited. A shared
-    subterm is visited once if it is deep enough for the traversal to record it,
-    and at each occurrence otherwise. *)
 val lean_replace_expr :
   (Lean_expr.expr -> Lean_expr.expr option) -> Lean_expr.expr -> Lean_expr.expr
 
-(** The first subterm that satisfies the predicate, if there is one:
-    [Expr.find?]. A term is tested before its subterms, which are searched from
-    left to right. *)
 val lean_find_expr :
   (Lean_expr.expr -> bool) -> Lean_expr.expr -> Lean_expr.expr option
 
-(** The first subterm for which the function returns [Found], if there is one:
-    [Expr.findExt?]. The order is that of [lean_find_expr]. The function is not
-    applied to the partial applications of an application, such as [f a] in
-    [f a b]. *)
 val lean_find_ext_expr :
   (Lean_expr.expr -> Lean_expr.find_step) ->
   Lean_expr.expr ->
   Lean_expr.expr option
 
-(** A term with each level parameter whose name is in the list of names replaced
-    by the level at the same position in the list of levels:
-    [Expr.instantiateLevelParams]. If one list is longer than the other, its
-    extra elements are ignored. *)
 val lean_expr_instantiate_level_params :
   Lean_expr.expr ->
   Lean_expr.name list ->
   Lean_expr.level list ->
   Lean_expr.expr
 
-(** Whether two terms are equal up to the names and kinds of binders:
-    [Expr.eqv]. *)
 val lean_expr_eqv : Lean_expr.expr -> Lean_expr.expr -> int#
 
-(** Whether two terms are equal, including the names and kinds of binders:
-    [Expr.equal]. *)
 val lean_expr_equal : Lean_expr.expr -> Lean_expr.expr -> int#
 
-(** As [lean_expr_eqv], but the comparison stops once it has exhausted the
-    budget: [Expr.eqvBudgeted]. The result is an [LBool]: 0 for false, 1 for
-    true and 2 if undecided. Lean decides which subterms to cache from their
-    reference counts, whereas this function uses their depth. The result can
-    therefore be undecided where Lean's is not, and vice versa. *)
 val lean_expr_eqv_budgeted :
   Lean_expr.expr -> Lean_expr.expr -> nativeint_u -> int#
 
-(** As [lean_expr_equal], with a budget as for [lean_expr_eqv_budgeted]:
-    [Expr.equalBudgeted]. *)
 val lean_expr_equal_budgeted :
   Lean_expr.expr -> Lean_expr.expr -> nativeint_u -> int#
 
-(** A total order on terms that compares their hashes first: [Expr.quickLt].
-    Unlike Lean's order, it also orders the integers and syntax in metadata. *)
 val lean_expr_quick_lt : Lean_expr.expr -> Lean_expr.expr -> int#
 
-(** A total order on terms by structure: [Expr.lt]. Unlike Lean's order, it
-    also orders the integers and syntax in metadata. *)
 val lean_expr_lt : Lean_expr.expr -> Lean_expr.expr -> int#
 
 (** A string representation of a term, for debugging: [Expr.dbgToString]. As in
@@ -1030,6 +361,9 @@ val lean_system_platform_windows : unit -> int#
     [System.Platform.getIsEmscripten]. *)
 val lean_system_platform_emscripten : unit -> int#
 
+(** The number of bits in a word, which is 64: [System.Platform.getNumBits]. *)
+val lean_system_platform_nbits : unit -> nat
+
 (** Whether the runtime is built for macOS: [System.Platform.getIsOSX]. *)
 val lean_system_platform_osx : unit -> int#
 
@@ -1089,6 +423,10 @@ val oxcaml_missing_extern_closure :
 
 (** Whether a value is immediate: [isScalarObj] and [Lean.Runtime.isScalar]. *)
 val lean_is_scalar : 'a -> int#
+
+(** The tag of a block, or the low 32 bits of the value of an immediate:
+    [getObjTagNat]. *)
+val lean_obj_tag_nat : Lean_value.t -> nat
 
 (** Whether a value is known to have no other reference, which here is true only
     of immediates: [isExclusiveUnsafe]. *)
