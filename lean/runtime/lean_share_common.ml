@@ -73,7 +73,7 @@ type sharing =
   }
 
 (** Element [i] of an array, as a subterm. *)
-let[@inline] array_element (array : Lean_array.t) i =
+let array_element (array : Lean_array.t) i =
   Lean_value.to_obj (Lean_array.get array i)
 
 (** An array of the first [size] subterms. *)
@@ -93,11 +93,11 @@ let shape block =
     if Obj.tag block = 0 && Obj.size block = 0 then Kept else Fields
   | Ref | Thunk | Task | Promise | Closure | Infix | External -> Kept
 
-let[@inline] mix hash x =
+let mix hash x =
   let hash = (hash + x) * 0x9E3779B97F4A7C1 in
   hash lxor (hash lsr 32)
 
-let[@inline] word block i = Nativeint.to_int (Obj.raw_field block i)
+let word block i = Nativeint.to_int (Obj.raw_field block i)
 
 let rec same_words a b ~first ~last =
   first > last

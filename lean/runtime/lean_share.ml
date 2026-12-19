@@ -57,6 +57,6 @@ type t : value mod portable contended = { value : Lean_value.t }
 (* The mode crossing relies on the fact that any Lean value may be used by
    several domains at once, for the reasons given above. *)
 
-let[@inline] get t = t.value
+let get t = t.value
 
-let[@inline] share value = { value }
+let share value = { value }

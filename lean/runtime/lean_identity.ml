@@ -69,7 +69,7 @@ external pointer_as_int : Obj.t -> int = "%identity"
 (** A number derived from the address of [x]. The result of [pointer_as_int] is
     still the pointer, which is not a valid [int]. Setting its lowest bit makes
     it one. *)
-let[@inline] address_bits x = Sys.opaque_identity (pointer_as_int x) lor 1
+let address_bits x = Sys.opaque_identity (pointer_as_int x) lor 1
 
 external is_old : Obj.t -> bool = "caml_obj_is_shared" [@@noalloc]
 
@@ -83,8 +83,7 @@ let compactions () = (Gc.quick_stat ()).compactions
    only for its address or for a comparison, and is never retained. *)
 let first_key = 2
 
-let[@inline] weak_key (keys : Obj.t Weak.t) i =
-  Obj.field (Obj.repr keys) (first_key + i)
+let weak_key (keys : Obj.t Weak.t) i = Obj.field (Obj.repr keys) (first_key + i)
 
 (** The blocks for which a table has entries, by entry number. [alive] and
     [address] are used to bring the index up to date, and must not allocate. *)
@@ -134,9 +133,9 @@ module Weak_keys : Keys = struct
 
   let chunks n = (n + chunk - 1) lsr chunk_bits
 
-  let[@inline] array (t : t) e = t.(e lsr chunk_bits)
+  let array (t : t) e = t.(e lsr chunk_bits)
 
-  let[@inline] offset e = e land (chunk - 1)
+  let offset e = e land (chunk - 1)
 
   (* A key that [Weak.check] accepts is a live block.
 
@@ -146,7 +145,7 @@ module Weak_keys : Keys = struct
      again before the next allocation. A locked key is a block of size zero.
      This is why a key that is not [x] but is a block of size zero is examined
      again. *)
-  let[@inline] key t e = weak_key (array t e) (offset e)
+  let key t e = weak_key (array t e) (offset e)
 
   let create n : t = Array.init (chunks n) (fun _ -> Weak.create chunk)
 
@@ -154,8 +153,10 @@ module Weak_keys : Keys = struct
 
   let alive t e = Weak.check (array t e) (offset e)
 
-  let[@inline] address t e = address_bits (key t e)
+  let address t e = address_bits (key t e)
 
+  (* Without the attribute, [is] is not inlined into the loop of [Table.scan],
+     and the search then takes about a third longer. *)
   let[@inline] is t e x =
     let k = key t e in
     if k == x
@@ -199,9 +200,9 @@ module Strong_keys : Keys = struct
 
   let alive _ _ = true
 
-  let[@inline] address (t : t) e = address_bits t.(e)
+  let address (t : t) e = address_bits t.(e)
 
-  let[@inline] is (t : t) e x = t.(e) == x
+  let is (t : t) e x = t.(e) == x
 
   let transfer (src : t) e (dst : t) d = dst.(d) <- src.(e)
 
@@ -257,15 +258,14 @@ module Table (Keys : Keys) = struct
       sweep_at = 1024
     }
 
-  let[@inline] value t e = t.values.(e)
+  let value t e = t.values.(e)
 
   (** Whether a block may have moved since the addresses were last correct. *)
-  let[@inline] moved t = is_old t.canary
+  let moved t = is_old t.canary
 
-  let[@inline] slot t address =
-    ((address lsr 3) * 0x9E3779B97F4A7C1) lsr t.shift
+  let slot t address = ((address lsr 3) * 0x9E3779B97F4A7C1) lsr t.shift
 
-  let[@inline] next_slot t i = (i + 1) land (Array.length t.index - 1)
+  let next_slot t i = (i + 1) land (Array.length t.index - 1)
 
   (** Files an entry in [index] under the current address of its block. *)
   let file t e =
@@ -472,10 +472,10 @@ let new_cache () =
 
 let cache_key = (Domain.DLS.new_key [@alert "-unsafe_multidomain"]) new_cache
 
-let[@inline] cache_slot x =
+let cache_slot x =
   ((address_bits x lsr 3) * 0x9E3779B97F4A7C1) lsr (Sys.int_size - cache_bits)
 
-let[@inline] next_cache_slot i = (i + 1) land ((1 lsl cache_bits) - 1)
+let next_cache_slot i = (i + 1) land ((1 lsl cache_bits) - 1)
 
 (** The identity of [x] if a search from slot [i] finds it, and zero otherwise.
 *)

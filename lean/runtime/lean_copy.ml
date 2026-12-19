@@ -77,7 +77,7 @@ type state =
     mutable todo : item list
   }
 
-let[@inline] later state source ~into ~index =
+let later state source ~into ~index =
   if Obj.is_block source
   then state.todo <- Copy { source; into; index } :: state.todo
 

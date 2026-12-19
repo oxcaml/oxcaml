@@ -62,7 +62,7 @@ let thunk = { kind = Thunk }
 
 let task = { kind = Task }
 
-let[@inline] kind t = t.kind
+let kind t = t.kind
 
 let nothing = { kind = Nothing }
 
