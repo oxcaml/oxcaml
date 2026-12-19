@@ -744,7 +744,7 @@ val register_parameter: Global_module.Parameter_name.t -> unit
 (* Return the CRC of the interface of the given compilation unit *)
 val crc_of_unit: Compilation_unit.Name.t -> Digest.t
 
-(* Return the set of compilation units imported, with their CRC *)
+(* Return the compilation units imported, see [Persistent_env.imports] *)
 val imports: unit -> Import_info.t list
 
 (* may raise Persistent_env.Consistbl.Inconsistency *)

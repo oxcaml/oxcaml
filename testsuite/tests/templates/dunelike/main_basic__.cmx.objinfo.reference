@@ -9,7 +9,6 @@ Interfaces imported:
 	--------------------------------	P_int
 	--------------------------------	P
 	--------------------------------	Main_basic
-	00000000000000000000000000000000	CamlinternalFormatBasics
 	--------------------------------	Basic
 Globals in scope:
 File main_basic/main_basic__.cmx
@@ -24,7 +23,6 @@ Interfaces imported:
 	--------------------------------	P
 	00000000000000000000000000000000	Main_basic__
 	--------------------------------	Main_basic
-	00000000000000000000000000000000	CamlinternalFormatBasics
 	--------------------------------	Basic
 Implementations imported:
 Interfaces used in quotations:
