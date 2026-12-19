@@ -539,6 +539,27 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   byte that it has not consumed. A child that inherits standard input
   while the program runs starts after the bytes that the program has read
   ahead, of which there are more here.
+- **The size of C's buffers.** Lean reads and writes through C's streams,
+  and the runtime follows their buffering where a program can observe it.
+  C derives the size of the buffer of a stream from the block size that
+  the file has when C allocates the buffer. The runtime takes the block
+  size at another moment in two cases.
+  - For standard output, the runtime takes it when the program starts. C
+    takes it at the first write to standard output that is not empty.
+  - For a handle, the runtime takes it at the first `read` of at least
+    one byte or the first `getLine`. C takes it at the first operation
+    that uses the buffer, which may be an earlier `rewind` or, for a
+    handle that also writes, an earlier write.
+
+  The two sizes differ only on a file system where the block size of a
+  file changes as the file grows (ZFS, for example), and only if the file
+  grows between the two moments. Two effects are known. A program whose
+  standard output and standard error are the same new file, and which
+  writes to standard error first, may write the output of the two streams
+  to the file in a different order from Lean. No output is lost. After a
+  `rewind` that precedes the first `read` of a handle, a `read` at the end
+  of a file that another handle has since extended may return nothing
+  where Lean returns bytes, or bytes where Lean returns nothing.
 - **Running out of memory.** An allocation whose size the Lean runtime
   checks beforehand fails as in Lean. An allocation that OxCaml's own
   runtime cannot satisfy ends the program with `Fatal error: Out of memory`
