@@ -4,6 +4,7 @@ backend/vectorizer/test_float_unboxed.ml
 backend/vectorizer/test_int32_unboxed.ml
 backend/vectorizer/test_float32_unboxed.ml
 backend/vectorizer/test_simd_mem.ml
+simd/bytecode.ml
 simd/int128.ml
 simd/*_u.ml
 simd/avx512/*_u.ml
