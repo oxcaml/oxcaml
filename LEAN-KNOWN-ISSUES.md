@@ -224,17 +224,16 @@ Smaller:
   task with a dedicated domain. A new domain starts with the minor heap
   that the program started with, and enlarges it to the size that
   `Lean_program.start` set (`Lean_task_pool.adopt_minor_heap`). This runs a
-  minor collection while the task still has the handle. The handle is then found
-  only by a major collection, and the child waits for that collection
-  before it sees the end of its input (review 8, IO-17,
-  `runtime-io/dropped/Slow.lean`). When new domains start with the minor
-  heap that the runtime chooses, the collection that a domain runs when it
-  ends finds the handle. The driver therefore links a program whose entry
-  point it generates with `-ocamlrunparam s=8M`. Ten calls then take 15 ms
-  instead of 123 ms, and 106 ms instead of 12 s with 100 MB of live data.
-  Another program must be linked with that option to get the same result.
-  The runtime cannot set the size of the minor heap of a new domain
-  without a collection.
+  minor collection while the task still has the handle. The handle is then
+  found only by a major collection, and the child waits for that collection
+  before it sees the end of its input (review 8, IO-17). When new domains
+  start with the minor heap that the runtime chooses, the collection that a
+  domain runs when it ends finds the handle. The driver therefore links a
+  program whose entry point it generates with `-ocamlrunparam s=8M`. Ten
+  calls then take 15 ms instead of 123 ms, and 106 ms instead of 12 s with
+  100 MB of live data. Another program must be linked with that option to
+  get the same result. The runtime cannot set the size of the minor heap of
+  a new domain without a collection.
 - A recursive mutex (`Std.RecursiveMutex`) can be granted to a task that
   runs on the stack of its holder. This happens when the holder waited
   for that task before a worker had started it, or when tasks run where
