@@ -90,7 +90,8 @@ $ocamlopt -config | awk '
 modules="lean_value lean_mark lean_target lean_exit lean_version \
   lean_from_lcnf lean_identity lean_hash lean_nat lean_vector lean_sarray \
   lean_array lean_share lean_ref lean_thunk lean_task lean_sync lean_copy \
-  lean_share_common lean_io lean_expr lean_runtime"
+  lean_share_common lean_io lean_name lean_level lean_expr_core lean_expr_eq \
+  lean_expr_order lean_expr_print lean_expr lean_runtime"
 objects=
 for m in $modules; do
   if [ -f "$m.mli" ]; then $ocamlopt -c -O3 "$m.mli"; fi

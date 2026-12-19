@@ -74,6 +74,12 @@
   lean_copy
   lean_share_common
   lean_io
+  lean_name
+  lean_level
+  lean_expr_core
+  lean_expr_eq
+  lean_expr_order
+  lean_expr_print
   lean_expr
   lean_runtime
   lean_types))
