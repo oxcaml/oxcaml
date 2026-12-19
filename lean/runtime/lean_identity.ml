@@ -509,8 +509,6 @@ let remember cache x id =
   in
   enter (cache_slot x)
 
-(** A number that identifies the block [x] for as long as the block is alive.
-    The number is the same in every domain. *)
 let id (x : Obj.t) : int =
   let cache = (Domain.DLS.get [@alert "-unsafe_multidomain"]) cache_key in
   let id = cached cache.keys cache.ids x (cache_slot x) in
@@ -521,10 +519,9 @@ let id (x : Obj.t) : int =
     remember cache x id;
     id
 
-(** A table from blocks to values, for a single traversal by a single domain.
-    The table keeps its keys alive, and finds them by address in the same way as
-    the table above. A value is stored as the option that [find] returns, so
-    that [find] allocates nothing. *)
+(* The table finds its keys by address in the same way as the table above. A
+   value is stored as the option that [find] returns, so that [find] allocates
+   nothing. *)
 module Map = struct
   module Strong_table = Table (Strong_keys)
 
@@ -542,7 +539,6 @@ module Map = struct
     let e = Strong_table.locate t.table key t.patience in
     if e >= 0 then Strong_table.value t.table e else None
 
-  (** Adds a key that is not in the table. *)
   let add t key value =
     let value = Some value in
     Strong_table.reserve t.table;

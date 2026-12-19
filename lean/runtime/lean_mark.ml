@@ -64,12 +64,10 @@ let task = { kind = Task }
 
 let[@inline] kind t = t.kind
 
-(** The result of [find] for anything that is not a mark. *)
 let nothing = { kind = Nothing }
 
 let marks = [array; byte_array; float_array; reference; thunk; task]
 
-(** [x] itself if it is a mark, and [nothing] otherwise. *)
 let find (x : Obj.t) =
   let rec go = function
     | [] -> nothing

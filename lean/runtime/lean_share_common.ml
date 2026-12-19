@@ -428,7 +428,7 @@ type factory =
     set_insert : Obj.t -> Obj.t -> Obj.t
   }
 
-(** Lean's [ShareCommon.State]: the map and the set. *)
+(* The map and the set. *)
 type state = Obj.t * Obj.t
 
 let share_common_in_state factory ((map, set) : state) (value : Lean_value.t) :
