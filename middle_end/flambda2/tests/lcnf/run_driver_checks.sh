@@ -159,12 +159,13 @@ skip() {
   echo "$*" >> "$check.skipped"
 }
 
-# Whether one of the given paths exists. A pattern that matches no file is
-# passed as it is, and does not exist.
+# Whether one of the given paths exists. A symbolic link counts, even if it
+# dangles. A pattern that matches no file is passed as it is, and does not
+# exist.
 any_exists() {
   local path
   for path; do
-    if [ -e "$path" ]; then return 0; fi
+    if [ -e "$path" ] || [ -L "$path" ]; then return 0; fi
   done
   return 1
 }
