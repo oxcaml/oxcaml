@@ -81,6 +81,10 @@ partial def exits (pid : UInt32) (tries : Nat := 500) : IO Bool := do
   IO.sleep 20
   exits pid (tries - 1)
 
+/-- The number of descriptors that the process has open. -/
+def openDescriptors : IO Nat :=
+  return (← System.FilePath.readDir "/dev/fd").size
+
 def main : IO Unit := do
   -- A script that the program has just written can be executed.
   IO.FS.writeFile "dropped1.sh" "#!/bin/sh\necho run directly\n"
@@ -98,9 +102,18 @@ def main : IO Unit := do
   IO.println s!"fifo: {repr (← reader.stdout.readToEnd)} {← reader.wait}"
   IO.FS.removeFile "dropped.fifo"
   if ← smallMinorHeap then
+    IO.println "many reads: 56000 true"
     IO.println "shell: 0 \"run by a shell\\n\" \"\""
     IO.println "writer exits: true"
   else
+    -- A program that reads a file many times, and allocates little, does not
+    -- keep the handles that it has dropped open.
+    let before ← openDescriptors
+    let mut total := 0
+    for _ in [0:2000] do
+      total := total + (← IO.FS.readFile "dropped1.sh").length
+    IO.println s!"many reads: {total} \
+      {decide ((← openDescriptors) < before + 400)}"
     -- A shell that the program starts can execute the script.
     IO.FS.writeFile "dropped3.sh" "#!/bin/sh\necho run by a shell\n"
     IO.setAccessRights "dropped3.sh" executable

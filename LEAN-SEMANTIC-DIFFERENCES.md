@@ -27,19 +27,22 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     `IO.FS.writeFile` are of this kind, as are most handles used within
     one `IO.FS.withFile`. If a handle has been created since the last
     collection, the runtime runs a minor collection before it starts a
-    child, before it sleeps, and when a directory cannot be removed
-    because it is not empty. While a file lock or a pipe that the program
+    child, before it sleeps, when it runs out of file descriptors, and
+    when a directory cannot be removed because it is not empty. It also
+    runs one when 256 handles have been created since the last collection,
+    so a program that opens many files in turn keeps at most that many
+    dropped handles open. While a file lock or a pipe that the program
     writes to (the input of a child, or a FIFO) is open, the runtime also
     does this when it waits for, reads from or polls a child.
   - A handle that has survived a collection is found only by a major
     collection. The runtime forces one when it runs out of file
-    descriptors, when a command cannot be executed because its file is
-    open for writing, and when `lock` or `tryLock` finds a lock held while
-    another handle of the program holds a lock. It also forces a major
-    collection, unless one ended recently, when a directory is not empty
-    and when it waits for, reads from or polls a child as above. These
-    collections take at most about a tenth of the time, so with a large
-    heap they are far apart.
+    descriptors and a minor collection has closed no handle, when a
+    command cannot be executed because its file is open for writing, and
+    when `lock` or `tryLock` finds a lock held while another handle of the
+    program holds a lock. It also forces a major collection, unless one
+    ended recently, when a directory is not empty and when it waits for,
+    reads from or polls a child as above. These collections take at most
+    about a tenth of the time, so with a large heap they are far apart.
   - There is no bound on the time before the drop of such a handle takes
     effect. Until it does, another process that waits for the lock, or for
     the end of the pipe, keeps waiting. A program other than the command

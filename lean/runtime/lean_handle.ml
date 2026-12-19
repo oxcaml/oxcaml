@@ -223,12 +223,24 @@ let close_unreachable_if_due () =
   else ignore (Lean_task.collect_if_due () : bool);
   sweep_if_collected ()
 
+(* The number of handles created since the last collection, which is not exact
+   when several domains create handles. Once there are [max_young_handles] of
+   them, the next handle to be created first closes those that have been
+   dropped ([close_young]). A program that opens many files in turn and
+   allocates little would otherwise keep the descriptors of all the handles
+   that it has dropped, and the buffers of their channels, until the minor heap
+   is full or no descriptor is left. *)
+let young_handles = Atomic.make 0
+
+let max_young_handles = 256
+
 let longest_wait = 1.
 
 (* The channels of a handle may seek on a regular file or a block device.
    [lseek] also succeeds on other files, such as /dev/null, without moving to
    the requested position, which a channel treats as a failure. *)
 let make_handle ?(pipe = false) channels =
+  if Atomic.get young_handles >= max_young_handles then close_young ();
   let fd =
     match channels with
     | Reads input | Both { input; _ } -> Unix.descr_of_in_channel input
@@ -270,7 +282,10 @@ let make_handle ?(pipe = false) channels =
   (* The number is read after the handle has been allocated. If a collection ran
      in between, the handle is wrongly treated as young, which only costs a
      minor collection. *)
-  Atomic.set newest_handle (collections ());
+  let now = collections () in
+  if Atomic.exchange newest_handle now = now
+  then Atomic.incr young_handles
+  else Atomic.set young_handles 1;
   (* Run once the weak pointer has been cleared. With [Gc.finalise], the
      finaliser would keep the handle alive, so that [sweep] would not see it
      dropped until the domain that created it had polled. *)
@@ -291,7 +306,11 @@ let retry_out_of_files ?(out_of_files = is_out_of_files) f =
     match f () with
     | result -> result
     | exception e when out_of_files e ->
-      close_unreachable ();
+      (* A minor collection finds the handles that were dropped young, and
+         costs little. A major collection, whose cost grows with the heap,
+         only runs if that closed nothing. *)
+      close_young ();
+      if Atomic.get released = closed then close_unreachable ();
       if Atomic.get sweeps > 0 then Mutex.protect sweep_lock ignore;
       let now = Atomic.get released in
       if now = closed then raise e else retry now
