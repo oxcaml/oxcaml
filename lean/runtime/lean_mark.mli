@@ -69,7 +69,11 @@ val task : t
 (** The result of [find] for anything that is not a mark. *)
 val nothing : t
 
-(** The value itself if it is a mark, and [nothing] otherwise. *)
+(** The value itself if it is a mark, and [nothing] otherwise. A traversal
+    applies [find] to the first field of each block that could be an object with
+    a mark (see [Lean_block.classify]). The result is a mark and not an option,
+    so that [find] allocates nothing and [kind] can be applied to the result
+    directly. *)
 val find : Obj.t -> t
 
 (** An upper bound on the number of fields of an object that has a mark. All
