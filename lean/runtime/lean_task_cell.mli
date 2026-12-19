@@ -37,9 +37,40 @@
     a state returns the dependents that the change requires the scheduler to
     carry out. *)
 
-(** A Lean value that a task carries. The reasons why such a value may be passed
-    to another domain are given in [Lean_share]. *)
-type value = Lean_share.t
+(** A Lean value that a task carries, which may be passed to another domain.
+
+    Lean code is not checked by OxCaml's type checker, so there is no static
+    record of which values are safe to pass to another domain. A value can
+    become reachable from another domain through the closure of a task, as the
+    result of a task, as the value of a promise, or by being written to a
+    reference or computed by a thunk that another domain can reach.
+
+    Lean's runtime first visits everything reachable from such a value, and
+    marks each object in its header ([lean_mark_mt]). The mark has two uses
+    there. The reference count of a marked object is updated atomically, and a
+    marked reference is read and written atomically.
+
+    Neither use requires a mark here, so a value is not visited, and passing it
+    to another domain costs nothing. There are no reference counts. The values
+    that Lean code builds are immutable, including arrays (see
+    [lean_vector.ml]). The objects of the runtime that can change are
+    references, thunks and tasks, which always read and write their state
+    atomically (see [Lean_ref], [Lean_thunk] and [Lean_task]), and handles and
+    child processes, which have locks (see [Lean_handle] and [Lean_process]).
+    Any Lean value may therefore be used by several domains at once. This fact,
+    which the type checker does not know, is what makes the mode crossing
+    sound.
+
+    A visit would also be expensive here. Only the runtime's own objects have a
+    field for a mark, so a visit could not stop at a constructor that an earlier
+    visit had already reached. *)
+type value : value mod portable contended
+
+(** The value, as one that a task carries. *)
+val carry : Lean_value.t -> value
+
+(** The value that a task carries. *)
+val carried : value -> Lean_value.t
 
 (** A value of any type as a [Lean_value.t]. *)
 val to_value : 'a -> Lean_value.t
@@ -62,12 +93,12 @@ type fiber : value mod portable contended =
     stack, and takes them back afterwards. Without a pool, it does the same for
     every task that it runs. A new task of the pool starts without any
     ([Lean_task_context.slice], [Lean_task_context.without_streams]). Each
-    stream is therefore a [Lean_share.t] that only one domain at a time can
+    stream is therefore a [value] that only one domain at a time can
     reach. *)
 type streams =
-  { input : Lean_share.t option;
-    output : Lean_share.t option;
-    error : Lean_share.t option
+  { input : value option;
+    output : value option;
+    error : value option
   }
 
 type priority =

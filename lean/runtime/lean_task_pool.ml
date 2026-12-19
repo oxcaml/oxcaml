@@ -449,7 +449,7 @@ and drain_dropped () =
         (update (fun s ->
              Scheduler.call_worker s ~pending:s.queued
                ~resolving:(Atomic.get Dropped.resolving))));
-    let none = Done (Lean_share.share (to_value None)) in
+    let none = Done (carry (to_value None)) in
     let resolved =
       List.filter_map
         (fun cell -> Cell.conclude cell none)
@@ -553,8 +553,8 @@ and perform_claimed (cell : cell) job =
   in
   Context.set_current outer;
   match outcome with
-  | Ok (Value value) -> finish cell (Done (Lean_share.share value))
-  | Error exn -> finish cell (Failed (Lean_share.share (to_value exn)))
+  | Ok (Value value) -> finish cell (Done (carry value))
+  | Error exn -> finish cell (Failed (carry (to_value exn)))
   | Ok (Task next) -> forward cell next
 
 (** Makes [cell] finish in the same way as [next]. *)

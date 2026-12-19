@@ -570,7 +570,7 @@ let create_function acc t code_id ~decl ~dbg ~params_arity ~(result : Lcnf.ty)
     there. The function returns the array element, so that every use of the term
     yields the same object. Lean's initialisers call [lean_mark_persistent] on
     each constant, because every thread can reach it. No such call is emitted,
-    as the runtime needs no mark (see [Lean_share]). *)
+    as the runtime needs no mark (see [Lean_task_cell.value]). *)
 let keep_closed_term (t : G.t) ~index ~ty (env : E.t) value =
   let unit = G.compilation_unit t in
   let unset = Simple.symbol (Lcnf_names.unset_symbol unit) in

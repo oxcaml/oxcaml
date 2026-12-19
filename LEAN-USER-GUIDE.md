@@ -706,7 +706,7 @@ annotation.
   field or returned as the result of a function.
 - **Use `Lean_types` and `Lean_program`, not the runtime's other
   modules.** The modules called by compiled Lean code (`Lean_runtime`,
-  `Lean_share`, `Lean_array` and others) are installed beside `Lean_types`,
+  `Lean_array` and others) are installed beside `Lean_types`,
   and OxCaml code can refer to them. They are not an interface for OxCaml code. Their functions do not
   check their arguments, and misuse can break invariants on which Lean
   code relies. Generated interfaces also name `Lean_value.t`, the type

@@ -70,7 +70,6 @@
   lean_vector
   lean_sarray
   lean_array
-  lean_share
   lean_exn
   lean_backoff
   lean_collect

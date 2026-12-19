@@ -1315,8 +1315,7 @@ type 'a versioned =
        the new version. It applies the same update to the copy of the elements,
        which alone determines the expected contents of the version: nothing
        read from an array goes into a copy. *)
-    updates : (Random.State.t -> 'a -> int array -> 'a * int array) array;
-    share : 'a -> unit
+    updates : (Random.State.t -> 'a -> int array -> 'a * int array) array
   }
 
 let collect state =
@@ -1409,8 +1408,6 @@ let check_versions name (v : _ versioned) ~seed ~size ~steps =
     versions.(into) <- next;
     newest := into;
     collect state;
-    if Random.State.int state 300 = 0
-    then v.share (fst versions.(Random.State.int state count));
     if Random.State.int state 4 = 0
     then verify ~step (Random.State.int state count)
   done;
@@ -1563,8 +1560,7 @@ let value_arrays elements : Lean_array.t versioned =
     width = 32;
     leaf_length = Obj.size;
     updates =
-      [| set; set; modify; push; pop; grow; shrink; swap; swap; rebuild |];
-    share = (fun a -> ignore (Lean_share.share (to_value a) : Lean_share.t))
+      [| set; set; modify; push; pop; grow; shrink; swap; swap; rebuild |]
   }
 
 module Scalar_arrays
@@ -1725,8 +1721,7 @@ struct
            truncate;
            prefix;
            rebuild
-        |];
-      share = (fun a -> ignore (Lean_share.share (to_value a) : Lean_share.t))
+        |]
     }
 end
 

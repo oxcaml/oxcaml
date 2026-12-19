@@ -27,7 +27,7 @@
 
 (** Lean's tasks, run by a pool of domains, and promises. The values passed to a
     task (a closure, the task on which it depends, the value of a promise) may
-    be used by several domains at once: see [Lean_share]. *)
+    be used by several domains at once: see [Lean_task_cell.value]. *)
 
 (** A Lean [Task] whose value has type ['a]. *)
 type 'a t
@@ -162,9 +162,9 @@ val pause : int -> ready:(unit -> bool) -> unit
     the task from one domain to another. [Lean_stream] creates and reads them,
     and only one domain at a time uses them (see [lean_task.ml]). *)
 type streams =
-  { input : Lean_share.t option;
-    output : Lean_share.t option;
-    error : Lean_share.t option
+  { input : Lean_task_cell.value option;
+    output : Lean_task_cell.value option;
+    error : Lean_task_cell.value option
   }
 
 (** The streams redirected by the code running in this domain. *)

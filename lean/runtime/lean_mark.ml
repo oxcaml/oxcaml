@@ -37,7 +37,7 @@
 
     A mark is never replaced. In particular it does not record whether several
     domains can reach the object, as the header of a Lean object does (see
-    [Lean_share]). *)
+    [Lean_task_cell.value]). *)
 
 type kind =
   | Array

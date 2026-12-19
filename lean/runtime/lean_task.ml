@@ -48,8 +48,8 @@
     The first is where a mode crossing is justified in a comment
     ([Lean_task_cell.fiber], and the functions on fibers in [Lean_task_pool]).
     The second is the Lean values that the tasks carry, which have type
-    [Lean_share.t]. The reasons why those may be passed to another domain are
-    given in [Lean_share]. *)
+    [Lean_task_cell.value]. The reasons why those may be passed to another
+    domain are given there. *)
 
 open Lean_task_cell
 module Backoff = Lean_backoff
@@ -61,9 +61,9 @@ module Scheduler = Lean_task_scheduler
 module Sleep = Lean_task_sleep
 
 type streams = Lean_task_cell.streams =
-  { input : Lean_share.t option;
-    output : Lean_share.t option;
-    error : Lean_share.t option
+  { input : value option;
+    output : value option;
+    error : value option
   }
 
 type 'a t = cell
@@ -84,7 +84,7 @@ let streams = Context.streams
 let set_streams = Context.set_streams
 
 let pure (value : 'a) : 'a t =
-  Cell.create (Done (Lean_share.share (to_value value))) ~priority:(Queued 0)
+  Cell.create (Done (carry (to_value value))) ~priority:(Queued 0)
 
 let finished = Cell.finished
 
@@ -324,7 +324,7 @@ let rec wait cell =
 
 let get (cell : 'a t) : 'a =
   match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done value -> of_value (Lean_share.get value)
+  | Done value -> of_value (carried value)
   | Failed _ | Pending _ ->
     wait cell;
     of_value (result cell)
@@ -337,7 +337,7 @@ let spawn_job job ~priority : cell =
   cell
 
 let failed_here exn : cell =
-  Cell.create (Failed (Lean_share.share (to_value exn))) ~priority:(Queued 0)
+  Cell.create (Failed (carry (to_value exn))) ~priority:(Queued 0)
 
 (** Runs [f ()] immediately in the calling domain and returns its task. As for a
     task of the pool, an exception is reported and kept for any caller that gets
@@ -360,7 +360,7 @@ let spawn (f : unit -> 'a) ~priority : 'a t =
   let priority = checked priority in
   if Pool.serial ()
   then run_now ~what:"Task.spawn" ~priority (fun () -> pure (f ()))
-  else spawn_job (Run (Lean_share.share (to_value f))) ~priority
+  else spawn_job (Run (carry (to_value f))) ~priority
 
 (** Creates a task for [job], which uses the value of [source]. With [sync], the
     task runs where [source] finishes. *)
@@ -375,10 +375,10 @@ let after (source : cell) job ~priority ~sync : cell =
 let immediate source ~sync = (sync || Pool.serial ()) && finished source
 
 let map_job f source ~io ~priority ~sync =
-  after source (Map { f = Lean_share.share f; source; io }) ~priority ~sync
+  after source (Map { f = carry f; source; io }) ~priority ~sync
 
 let bind_job f source ~io ~priority ~sync =
-  after source (Bind { f = Lean_share.share f; source; io }) ~priority ~sync
+  after source (Bind { f = carry f; source; io }) ~priority ~sync
 
 (** Applies [f] immediately, in the calling domain, to the value of [source],
     which has finished, and returns the resulting task. If [source] failed, its
@@ -453,7 +453,7 @@ type 'a promise = { task : cell }
    caller only needs the task of the promise, which does not prevent the promise
    from being collected, and so treated as dropped, before this point. *)
 let resolve_option (promise : 'a promise) (value : 'a option) =
-  Pool.finish promise.task (Done (Lean_share.share (to_value value)));
+  Pool.finish promise.task (Done (carry (to_value value)));
   ignore (Sys.opaque_identity promise : 'a promise)
 
 (* The finaliser does not receive the promise, so that the weak pointer in

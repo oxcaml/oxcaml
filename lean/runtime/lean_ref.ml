@@ -34,10 +34,10 @@
 
     Lean's runtime reads and writes a reference directly while only one thread
     can reach it, which it knows from a mark in the header of the reference.
-    There is no such mark here (see [Lean_share]). One difference follows. Lean
-    ends the program with the internal panic "null reference read" when a
-    reference that only one thread can reach is read, taken or swapped while it
-    is empty. Here the operation waits, as it does in Lean for a shared
+    There is no such mark here (see [Lean_task_cell.value]). One difference
+    follows. Lean ends the program with the internal panic "null reference read"
+    when a reference that only one thread can reach is read, taken or swapped
+    while it is empty. Here the operation waits, as it does in Lean for a shared
     reference. Only a task that empties a reference with the unsafe
     [ST.Ref.take], and uses the reference again before the [put], can observe
     the difference. *)

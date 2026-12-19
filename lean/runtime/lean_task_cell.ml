@@ -25,7 +25,13 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-type value = Lean_share.t
+(* The reasons why the mode crossing is sound are in the interface. *)
+type value : value mod portable contended = { value : Lean_value.t }
+[@@unboxed] [@@unsafe_allow_any_mode_crossing]
+
+let carry value = { value }
+
+let carried t = t.value
 
 let to_value (x : 'a) = Lean_value.unsafe_from_obj (Obj.repr x)
 
@@ -37,9 +43,9 @@ type fiber : value mod portable contended =
 [@@unsafe_allow_any_mode_crossing]
 
 type streams =
-  { input : Lean_share.t option;
-    output : Lean_share.t option;
-    error : Lean_share.t option
+  { input : value option;
+    output : value option;
+    error : value option
   }
 
 type priority =
@@ -119,8 +125,8 @@ let finished cell =
 
 let result cell =
   match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done value -> Lean_share.get value
-  | Failed exn -> raise (of_value (Lean_share.get exn) : exn)
+  | Done value -> carried value
+  | Failed exn -> raise (of_value (carried exn) : exn)
   | Pending { stage; _ } ->
     Lean_exit.internal_panic
       (Printf.sprintf
@@ -136,11 +142,11 @@ let result cell =
 
 (* Applies [f], a Lean closure, to [x]. *)
 let apply (f : value) (x : Lean_value.t) : Lean_value.t =
-  (of_value (Lean_share.get f) : Lean_value.t -> Lean_value.t) x
+  (of_value (carried f) : Lean_value.t -> Lean_value.t) x
 
 (* As [apply], for a closure that returns an [IO] action, which is then run. *)
 let apply_io (f : value) (x : Lean_value.t) : Lean_value.t =
-  (of_value (Lean_share.get f) : Lean_value.t -> unit -> Lean_value.t) x ()
+  (of_value (carried f) : Lean_value.t -> unit -> Lean_value.t) x ()
 
 let ready = function
   | Run _ -> true

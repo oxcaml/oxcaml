@@ -51,8 +51,6 @@ runtime/lean_runtime.ml
 runtime/lean_runtime.mli
 runtime/lean_sarray.ml
 runtime/lean_sarray.mli
-runtime/lean_share.ml
-runtime/lean_share.mli
 runtime/lean_string.ml
 runtime/lean_string.mli
 runtime/lean_task.ml
