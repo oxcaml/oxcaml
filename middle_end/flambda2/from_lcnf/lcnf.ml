@@ -376,15 +376,13 @@ exception Error of Location.t * error
 
 (* S-expressions *)
 
-(** An s-expression, with the offsets of its first character and of the
-    character after it. *)
-type sexp =
+type sexp = Lcnf_sexp.t =
   { start : int;
     stop : int;
     form : form
   }
 
-and form =
+and form = Lcnf_sexp.form =
   | Atom of string
   | String of string
   | List of sexp list
@@ -398,115 +396,7 @@ let fail_between start stop error = raise (Error_at (start, stop, error))
 
 let fail_at sexp error = fail_between sexp.start sexp.stop error
 
-let hex_value c =
-  match c with
-  | '0' .. '9' -> Some (Char.code c - Char.code '0')
-  | 'a' .. 'f' -> Some (Char.code c - Char.code 'a' + 10)
-  | 'A' .. 'F' -> Some (Char.code c - Char.code 'A' + 10)
-  | _ -> None
-
-(** The top-level s-expressions of [s]. The stack used does not grow with the
-    nesting depth of the input. *)
-let parse_sexps (s : string) : sexp list =
-  let len = String.length s in
-  let rec skip i =
-    if i < len
-    then match s.[i] with ' ' | '\n' | '\t' | '\r' -> skip (i + 1) | _ -> i
-    else i
-  in
-  (* In a string, a quote or a backslash is preceded by a backslash, and [\xHH]
-     denotes the byte with hexadecimal code [HH]. *)
-  let string_lit start =
-    let buf = Buffer.create 16 in
-    let rec go i =
-      if i >= len
-      then fail_between start len Unterminated_string
-      else
-        match s.[i] with
-        | '"' -> { start; stop = i + 1; form = String (Buffer.contents buf) }
-        | '\\' -> (
-          match if i + 1 < len then Some s.[i + 1] else None with
-          | Some (('"' | '\\') as c) ->
-            Buffer.add_char buf c;
-            go (i + 2)
-          | Some 'x' -> (
-            let digit j = if j < len then hex_value s.[j] else None in
-            match digit (i + 2), digit (i + 3) with
-            | Some high, Some low ->
-              Buffer.add_char buf (Char.chr ((high * 16) + low));
-              go (i + 4)
-            | (Some _ | None), _ ->
-              fail_between i (min len (i + 4)) Invalid_hex_escape)
-          | Some _ | None -> fail_between i (min len (i + 2)) Unknown_escape)
-        | c ->
-          Buffer.add_char buf c;
-          go (i + 1)
-    in
-    go (start + 1)
-  in
-  let atom start =
-    let rec go j =
-      if j < len
-      then
-        match s.[j] with
-        | ' ' | '\n' | '\t' | '\r' | '(' | ')' | '"' -> j
-        | _ -> go (j + 1)
-      else j
-    in
-    let stop = go start in
-    { start; stop; form = Atom (String.sub s start (stop - start)) }
-  in
-  (* [items] contains the elements of the innermost open list read so far, in
-     reverse order. [enclosing] contains those of the enclosing lists, with the
-     offsets of their opening parentheses. *)
-  let rec go i ~enclosing ~items =
-    let i = skip i in
-    if i >= len
-    then
-      match enclosing with
-      | [] -> List.rev items
-      | (opening, _) :: _ -> fail_between opening (opening + 1) Unclosed_list
-    else
-      match s.[i], enclosing with
-      | '(', _ -> go (i + 1) ~enclosing:((i, items) :: enclosing) ~items:[]
-      | ')', [] -> fail_between i (i + 1) Unmatched_parenthesis
-      | ')', (opening, outer) :: enclosing ->
-        let list =
-          { start = opening; stop = i + 1; form = List (List.rev items) }
-        in
-        go (i + 1) ~enclosing ~items:(list :: outer)
-      | '"', _ ->
-        let item = string_lit i in
-        go item.stop ~enclosing ~items:(item :: items)
-      | _, _ ->
-        let item = atom i in
-        go item.stop ~enclosing ~items:(item :: items)
-  in
-  go 0 ~enclosing:[] ~items:[]
-
-(** The number of elements of a list that an outline shows. *)
-let outline_length = 8
-
-(** The depth of nested lists that an outline shows. *)
-let outline_depth = 2
-
-(** Prints the outline of an s-expression. *)
-let rec print_sexp_to_depth depth ppf sexp =
-  match sexp.form with
-  | Atom s -> Format.pp_print_string ppf s
-  | String s -> Format.fprintf ppf "%S" s
-  | List [] -> Format.pp_print_string ppf "()"
-  | List (_ :: _) when depth <= 0 -> Format.pp_print_string ppf "(...)"
-  | List (_ :: _ as l) ->
-    let shown = List.filteri (fun i _ -> i < outline_length) l in
-    Format.fprintf ppf "(%a%s)"
-      (Format.pp_print_list
-         ~pp_sep:(fun ppf () -> Format.pp_print_char ppf ' ')
-         (print_sexp_to_depth (depth - 1)))
-      shown
-      (if List.compare_length_with l outline_length > 0 then " ..." else "")
-
-let print_sexp = print_sexp_to_depth outline_depth
+let print_sexp = Lcnf_sexp.print_outline
 
 let expected sexp what =
   fail_at sexp
@@ -759,10 +649,11 @@ let param sexp =
 let arg sexp =
   match sexp.form with
   | Atom "erased" -> Erased_arg
-  | Atom _ | String _ | List _ -> (
-    match var sexp with
-    | var -> Var var
-    | exception Error_at _ -> expected sexp "a variable or erased")
+  | Atom s when is_decimal s -> (
+    match int_of_string_opt s with
+    | Some n -> Var (Var.of_int n)
+    | None -> expected sexp "a variable or erased")
+  | Atom _ | String _ | List _ -> expected sexp "a variable or erased"
 
 let find_ctor st sexp name =
   match Name.Map.find_opt name st.tables.ctors with
@@ -784,109 +675,160 @@ let callee st sexp name =
     then None
     else fail_at sexp (Unknown_declaration name)
 
-let value_grammar op =
-  match op with
-  | "nat" -> Some "(nat \"decimal\")"
-  | "str" -> Some "(str \"string\")"
-  | "bytes" -> Some "(bytes \"bytes\")"
-  | "u8" | "u16" | "u32" | "u64" | "usize" | "f64" | "f32" ->
-    Some ("(" ^ op ^ " decimal)")
-  | "erased" -> Some "(erased)"
-  | "ap" -> Some "(ap closure arg ...)"
-  | "mk" -> Some "(mk \"constructor\" arg ...)"
-  | "object" -> Some "(object tag arg ...)"
-  | "oproj" | "uproj" -> Some ("(" ^ op ^ " field var)")
-  | "sproj" -> Some "(sproj base byte-offset var)"
-  | "ctoridx" -> Some "(ctoridx \"type\" var (fap ...))"
-  | "fap" | "pap" -> Some ("(" ^ op ^ " \"declaration\" arg ...)")
-  | "box" -> Some "(box \"type\" var)"
-  | "unbox" -> Some "(unbox var)"
-  | _ -> None
+let full_application st sexp f args =
+  let name = lean_name ~what:"declaration" f in
+  let args = List.map arg args in
+  match callee st f name with
+  | Some params when List.compare_lengths params args <> 0 ->
+    fail_at sexp
+      (Wrong_number_of_arguments
+         { callee = name;
+           params = List.length params;
+           found = List.length args
+         })
+  | Some _ | None -> Fap (name, args)
+
+let partial_application st sexp f args =
+  let name = lean_name ~what:"declaration" f in
+  let args = List.map arg args in
+  match callee st f name with
+  | Some params when List.compare_lengths args params >= 0 ->
+    let args = List.length args and params = List.length params in
+    fail_at sexp
+      (Partial_application_to_all_arguments { callee = name; args; params })
+  | Some _ when not (Name.Set.mem name st.tables.boxed_only) ->
+    fail_at sexp (Partial_application_of_unboxed name)
+  | Some _ | None -> Pap (name, args)
 
 let rec value st sexp =
   match sexp.form with
   | List ({ form = Atom op; _ } :: operands) -> (
-    match op, operands with
-    | "nat", [n] ->
-      let digits = string ~what:"natural number" n in
-      if not (is_decimal digits) then expected n "a quoted decimal number";
-      Lit (Nat digits)
-    | "str", [s] -> Lit (Str (string ~what:"string" s))
-    | "bytes", [s] -> Lit (Bytes (string ~what:"byte array" s))
-    | "u8", [n] -> Lit (U8 (int_in ~what:"UInt8" ~max:0xff n))
-    | "u16", [n] -> Lit (U16 (int_in ~what:"UInt16" ~max:0xffff n))
-    | "u32", [n] -> Lit (U32 (int_in ~what:"UInt32" ~max:0xffff_ffff n))
-    | "u64", [n] -> Lit (U64 (unsigned_int64 ~what:"UInt64" n))
-    | "usize", [n] -> Lit (Usize_lit (unsigned_int64 ~what:"USize" n))
-    | "f64", [n] -> Lit (F64 (unsigned_int64 ~what:"Float bits" n))
-    | "f32", [n] ->
-      Lit (F32 (Int32.of_int (int_in ~what:"Float32 bits" ~max:0xffff_ffff n)))
-    | "erased", [] -> Erased_value
-    | "ap", [f] -> fail_at sexp (Closure_applied_to_no_arguments (var f))
-    | "ap", f :: args -> Ap (var f, List.map arg args)
-    | "mk", c :: args ->
-      let name = lean_name ~what:"constructor" c in
-      let args = List.map arg args in
-      let ctor = find_ctor st c name in
-      if List.compare_length_with args ctor.size <> 0
-      then
-        fail_at sexp (Wrong_number_of_fields { ctor; found = List.length args });
-      Mk (ctor, args)
-    | "object", tag :: args ->
-      Plain_object
-        (int_in ~what:"tag" ~max:Config.max_tag tag, List.map arg args)
-    | "oproj", [i; x] -> Oproj (int ~what:"field index" i, var x)
-    | "uproj", [i; x] -> Uproj (int ~what:"field index" i, var x)
-    | "sproj", [base; offset; x] ->
-      Sproj (int ~what:"base" base, int ~what:"byte offset" offset, var x)
-    | "ctoridx", [type_sexp; x; call] -> (
-      let type_name = lean_name ~what:"type name" type_sexp in
-      let inductive = find_inductive st type_sexp type_name in
-      let x' = var x in
-      match value st call with
-      | Fap (_, args)
-        when match List.rev args with
-             | Var last :: _ -> Var.equal last x'
-             | Erased_arg :: _ | [] -> false ->
-        Ctor_index (inductive, x')
-      | Fap _ | Lit _ | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _
-      | Uproj _ | Sproj _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
-        fail_at call
-          (Ctoridx_call_mismatch
-             { var = x'; found = Format.asprintf "%a" print_sexp call }))
-    | "fap", f :: args -> (
-      let name = lean_name ~what:"declaration" f in
-      let args = List.map arg args in
-      match callee st f name with
-      | Some params when List.compare_lengths params args <> 0 ->
-        fail_at sexp
-          (Wrong_number_of_arguments
-             { callee = name;
-               params = List.length params;
-               found = List.length args
-             })
-      | Some _ | None -> Fap (name, args))
-    | "pap", f :: args -> (
-      let name = lean_name ~what:"declaration" f in
-      let args = List.map arg args in
-      match callee st f name with
-      | Some params when List.compare_lengths args params >= 0 ->
-        fail_at sexp
-          (Partial_application_to_all_arguments
-             { callee = name;
-               args = List.length args;
-               params = List.length params
-             })
-      | Some _ when not (Name.Set.mem name st.tables.boxed_only) ->
-        fail_at sexp (Partial_application_of_unboxed name)
-      | Some _ | None -> Pap (name, args))
-    | "box", [t; x] -> Box (ty t, var x)
-    | "unbox", [x] -> Unbox (var x)
-    | _, _ -> (
-      match value_grammar op with
-      | Some grammar -> expected sexp grammar
-      | None -> expected sexp "a value"))
+    match op with
+    | "nat" -> (
+      match operands with
+      | [n] ->
+        let digits = string ~what:"natural number" n in
+        if not (is_decimal digits) then expected n "a quoted decimal number";
+        Lit (Nat digits)
+      | _ -> expected sexp "(nat \"decimal\")")
+    | "str" -> (
+      match operands with
+      | [s] -> Lit (Str (string ~what:"string" s))
+      | _ -> expected sexp "(str \"string\")")
+    | "bytes" -> (
+      match operands with
+      | [s] -> Lit (Bytes (string ~what:"byte array" s))
+      | _ -> expected sexp "(bytes \"bytes\")")
+    | "u8" -> (
+      match operands with
+      | [n] -> Lit (U8 (int_in ~what:"UInt8" ~max:0xff n))
+      | _ -> expected sexp "(u8 decimal)")
+    | "u16" -> (
+      match operands with
+      | [n] -> Lit (U16 (int_in ~what:"UInt16" ~max:0xffff n))
+      | _ -> expected sexp "(u16 decimal)")
+    | "u32" -> (
+      match operands with
+      | [n] -> Lit (U32 (int_in ~what:"UInt32" ~max:0xffff_ffff n))
+      | _ -> expected sexp "(u32 decimal)")
+    | "u64" -> (
+      match operands with
+      | [n] -> Lit (U64 (unsigned_int64 ~what:"UInt64" n))
+      | _ -> expected sexp "(u64 decimal)")
+    | "usize" -> (
+      match operands with
+      | [n] -> Lit (Usize_lit (unsigned_int64 ~what:"USize" n))
+      | _ -> expected sexp "(usize decimal)")
+    | "f64" -> (
+      match operands with
+      | [n] -> Lit (F64 (unsigned_int64 ~what:"Float bits" n))
+      | _ -> expected sexp "(f64 decimal)")
+    | "f32" -> (
+      match operands with
+      | [n] ->
+        Lit
+          (F32 (Int32.of_int (int_in ~what:"Float32 bits" ~max:0xffff_ffff n)))
+      | _ -> expected sexp "(f32 decimal)")
+    | "erased" -> (
+      match operands with
+      | [] -> Erased_value
+      | _ :: _ -> expected sexp "(erased)")
+    | "ap" -> (
+      match operands with
+      | [f] -> fail_at sexp (Closure_applied_to_no_arguments (var f))
+      | f :: args -> Ap (var f, List.map arg args)
+      | [] -> expected sexp "(ap closure arg ...)")
+    | "mk" -> (
+      match operands with
+      | c :: args ->
+        let name = lean_name ~what:"constructor" c in
+        let args = List.map arg args in
+        let ctor = find_ctor st c name in
+        if List.compare_length_with args ctor.size <> 0
+        then
+          fail_at sexp
+            (Wrong_number_of_fields { ctor; found = List.length args });
+        Mk (ctor, args)
+      | [] -> expected sexp "(mk \"constructor\" arg ...)")
+    | "object" -> (
+      match operands with
+      | tag :: args ->
+        Plain_object
+          (int_in ~what:"tag" ~max:Config.max_tag tag, List.map arg args)
+      | [] -> expected sexp "(object tag arg ...)")
+    | "oproj" -> (
+      match operands with
+      | [i; x] -> Oproj (int ~what:"field index" i, var x)
+      | _ -> expected sexp "(oproj field var)")
+    | "uproj" -> (
+      match operands with
+      | [i; x] -> Uproj (int ~what:"field index" i, var x)
+      | _ -> expected sexp "(uproj field var)")
+    | "sproj" -> (
+      match operands with
+      | [base; offset; x] ->
+        Sproj (int ~what:"base" base, int ~what:"byte offset" offset, var x)
+      | _ -> expected sexp "(sproj base byte-offset var)")
+    | "ctoridx" -> (
+      match operands with
+      | [type_sexp; x; call] -> ctor_index st type_sexp x call
+      | _ -> expected sexp "(ctoridx \"type\" var (fap ...))")
+    | "fap" -> (
+      match operands with
+      | f :: args -> full_application st sexp f args
+      | [] -> expected sexp "(fap \"declaration\" arg ...)")
+    | "pap" -> (
+      match operands with
+      | f :: args -> partial_application st sexp f args
+      | [] -> expected sexp "(pap \"declaration\" arg ...)")
+    | "box" -> (
+      match operands with
+      | [t; x] -> Box (ty t, var x)
+      | _ -> expected sexp "(box \"type\" var)")
+    | "unbox" -> (
+      match operands with
+      | [x] -> Unbox (var x)
+      | _ -> expected sexp "(unbox var)")
+    | _ -> expected sexp "a value")
   | Atom _ | String _ | List _ -> expected sexp "a value"
+
+(** The value [(ctoridx type x call)]. The last argument of [call] must be [x].
+*)
+and ctor_index st type_sexp x call =
+  let type_name = lean_name ~what:"type name" type_sexp in
+  let inductive = find_inductive st type_sexp type_name in
+  let x' = var x in
+  match value st call with
+  | Fap (_, args)
+    when match List.rev args with
+         | Var last :: _ -> Var.equal last x'
+         | Erased_arg :: _ | [] -> false ->
+    Ctor_index (inductive, x')
+  | Fap _ | Lit _ | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _
+  | Uproj _ | Sproj _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
+    fail_at call
+      (Ctoridx_call_mismatch
+         { var = x'; found = Format.asprintf "%a" print_sexp call })
 
 let check_uset st sexp x index =
   match Var.Tbl.find_opt st.allocated x with
@@ -914,91 +856,100 @@ let check_sset st sexp x ~base ~offset ~ty:t =
     then fail_at sexp (Scalar_set_twice { offset; var = x });
     Field.Tbl.add st.ssets (x, offset) ()
 
-let code_grammar op =
-  match op with
-  | "let" -> Some "(let ID \"hint\" \"type\" value code)"
-  | "uset" -> Some "(uset var field var code)"
-  | "sset" -> Some "(sset var base byte-offset var \"type\" code)"
-  | "jp" -> Some "(jp ID (params) code code)"
-  | "jmp" -> Some "(jmp ID arg ...)"
-  | "cases" -> Some "(cases var [\"type\"] alternative ...)"
-  | "ret" -> Some "(ret var)"
-  | "unreach" -> Some "(unreach)"
-  | _ -> None
-
 (* A chain of instructions is nested one level deeper for each instruction, so
    it is read with a loop. *)
 let rec code st sexp =
   let rec chain instructions sexp =
+    let continue instruction k = chain (instruction :: instructions) k in
+    let finish c =
+      List.fold_left (fun k instruction -> instruction k) c instructions
+    in
     match sexp.form with
-    | List [{ form = Atom "let"; _ }; var; hint; t; v; k] ->
-      let binder = binder ~var ~hint ~ty:t in
-      bind st var binder.var;
-      let value = value st v in
-      (match value with
-      | Lit lit
-        when not (literal_fits ~literal:(lit_ty lit) ~variable:binder.ty) ->
-        fail_at v
-          (Literal_of_wrong_type
-             { literal = lit_ty lit; var = binder.var; ty = binder.ty })
-      | Lit _ | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _ | Uproj _
-      | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
-        ());
-      (match value with
-      | Mk (ctor, _) -> Var.Tbl.replace st.allocated binder.var ctor
-      | Lit _ | Erased_value | Ap _ | Plain_object _ | Oproj _ | Uproj _
-      | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
-        ());
-      chain ((fun k -> Let (binder, value, k)) :: instructions) k
-    | List [{ form = Atom "uset"; _ }; x; i; y; k] ->
-      let x = var x and index = int ~what:"field" i and y = var y in
-      check_uset st sexp x index;
-      chain ((fun k -> Uset (x, index, y, k)) :: instructions) k
-    | List [{ form = Atom "sset"; _ }; x; base; offset; y; t; k] ->
-      let x = var x
-      and base = int ~what:"base" base
-      and offset = int ~what:"byte offset" offset
-      and y = var y in
-      check_sset st sexp x ~base ~offset ~ty:(ty t);
-      chain ((fun k -> Sset (x, offset, y, k)) :: instructions) k
-    | Atom _ | String _ | List _ ->
-      List.fold_left
-        (fun k instruction -> instruction k)
-        (final st sexp) instructions
+    | List ({ form = Atom op; _ } :: operands) -> (
+      match op with
+      | "let" -> (
+        match operands with
+        | [var; hint; t; v; k] ->
+          let binder = binder ~var ~hint ~ty:t in
+          bind st var binder.var;
+          let value = value st v in
+          (match value with
+          | Lit lit
+            when not (literal_fits ~literal:(lit_ty lit) ~variable:binder.ty) ->
+            fail_at v
+              (Literal_of_wrong_type
+                 { literal = lit_ty lit; var = binder.var; ty = binder.ty })
+          | Lit _ | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _
+          | Uproj _ | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ | Ctor_index _
+            ->
+            ());
+          (match value with
+          | Mk (ctor, _) -> Var.Tbl.replace st.allocated binder.var ctor
+          | Lit _ | Erased_value | Ap _ | Plain_object _ | Oproj _ | Uproj _
+          | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
+            ());
+          continue (fun k -> Let (binder, value, k)) k
+        | _ -> expected sexp "(let ID \"hint\" \"type\" value code)")
+      | "uset" -> (
+        match operands with
+        | [x; i; y; k] ->
+          let x = var x and index = int ~what:"field" i and y = var y in
+          check_uset st sexp x index;
+          continue (fun k -> Uset (x, index, y, k)) k
+        | _ -> expected sexp "(uset var field var code)")
+      | "sset" -> (
+        match operands with
+        | [x; base; offset; y; t; k] ->
+          let x = var x
+          and base = int ~what:"base" base
+          and offset = int ~what:"byte offset" offset
+          and y = var y in
+          check_sset st sexp x ~base ~offset ~ty:(ty t);
+          continue (fun k -> Sset (x, offset, y, k)) k
+        | _ -> expected sexp "(sset var base byte-offset var \"type\" code)")
+      | "jp" -> (
+        match operands with
+        | [j; { form = List params; _ }; body; k] ->
+          finish (join_point st j params body k)
+        | _ -> expected sexp "(jp ID (params) code code)")
+      | "jmp" -> (
+        match operands with
+        | j :: args -> finish (Jmp (var j, List.map arg args))
+        | [] -> expected sexp "(jmp ID arg ...)")
+      | "cases" -> (
+        match operands with
+        | x :: ({ form = String _; _ } as type_sexp) :: alts ->
+          let type_name = lean_name ~what:"type name" type_sexp in
+          let inductive = find_inductive st type_sexp type_name in
+          let alts = alternatives st (Some type_name) alts in
+          finish (Cases (var x, Some inductive, alts))
+        | x :: alts -> finish (Cases (var x, None, alternatives st None alts))
+        | [] -> expected sexp "(cases var [\"type\"] alternative ...)")
+      | "ret" -> (
+        match operands with
+        | [x] -> finish (Ret (var x))
+        | _ -> expected sexp "(ret var)")
+      | "unreach" -> (
+        match operands with
+        | [] -> finish Unreach
+        | _ :: _ -> expected sexp "(unreach)")
+      | _ -> expected sexp "code")
+    | Atom _ | String _ | List _ -> expected sexp "code"
   in
   chain [] sexp
 
-and final st sexp =
-  match sexp.form with
-  | List [{ form = Atom "jp"; _ }; j; { form = List params; _ }; body; k] ->
-    let j' = var j in
-    bind st j j';
-    let params =
-      List.map
-        (fun sexp ->
-          let param = param sexp in
-          bind st sexp param.var;
-          param)
-        params
-    in
-    Jp (j', params, code st body, code st k)
-  | List ({ form = Atom "jmp"; _ } :: j :: args) ->
-    Jmp (var j, List.map arg args)
-  | List
-      ({ form = Atom "cases"; _ }
-      :: x
-      :: ({ form = String _; _ } as type_sexp)
-      :: alts) ->
-    let type_name = lean_name ~what:"type name" type_sexp in
-    let inductive = find_inductive st type_sexp type_name in
-    Cases (var x, Some inductive, alternatives st (Some type_name) alts)
-  | List ({ form = Atom "cases"; _ } :: x :: alts) ->
-    Cases (var x, None, alternatives st None alts)
-  | List [{ form = Atom "ret"; _ }; x] -> Ret (var x)
-  | List [{ form = Atom "unreach"; _ }] -> Unreach
-  | List ({ form = Atom op; _ } :: _) when Option.is_some (code_grammar op) ->
-    expected sexp (Option.get (code_grammar op))
-  | Atom _ | String _ | List _ -> expected sexp "code"
+and join_point st j params body k =
+  let j' = var j in
+  bind st j j';
+  let params =
+    List.map
+      (fun sexp ->
+        let param = param sexp in
+        bind st sexp param.var;
+        param)
+      params
+  in
+  Jp (j', params, code st body, code st k)
 
 and alternatives st type_name alts =
   let alts, (_ : Name.Set.t), (_ : bool) =
@@ -1065,13 +1016,18 @@ let in_declaration_at name f =
     raise (Error_at (start, stop, In_declaration (name, error)))
 
 (** A declaration whose body has not been read yet. *)
-type decl_header =
-  { header : decl;
+type header =
+  { name : Name.t;
+    is_root : bool;
+    params : binder list;
+    result : ty;
+    loc : Location.t option;
+    inline : inline_attribute;
     body_sexp : sexp;
     decl_sexp : sexp
   }
 
-let decl_header sexp name root params result loc inline body =
+let header sexp name root params result loc inline body =
   let name = lean_name ~what:"declaration name" name in
   in_declaration_at name @@ fun () ->
   let is_root =
@@ -1080,27 +1036,22 @@ let decl_header sexp name root params result loc inline body =
     | Atom "dep" -> false
     | Atom _ | String _ | List _ -> expected root "root or dep"
   in
-  { header =
-      { name;
-        is_root;
-        params = List.map param params;
-        result = ty result;
-        loc = location loc;
-        inline = inline_attribute inline;
-        boxed_version = None;
-        body = Code Unreach
-      };
+  { name;
+    is_root;
+    params = List.map param params;
+    result = ty result;
+    loc = location loc;
+    inline = inline_attribute inline;
     body_sexp = body;
     decl_sexp = sexp
   }
 
-let body st (decl : decl) sexp =
+let body st ~params sexp =
   let no_parameters what =
-    match decl.params with
+    match params with
     | [] -> ()
     | _ :: _ ->
-      fail_at sexp
-        (Unexpected_parameters { what; count = List.length decl.params })
+      fail_at sexp (Unexpected_parameters { what; count = List.length params })
   in
   match sexp.form with
   | List [{ form = Atom "code"; _ }; c] -> Code (code st c)
@@ -1133,12 +1084,15 @@ let body st (decl : decl) sexp =
       "(code code), (once code), (extern \"name\"), (init \"declaration\"), \
        (import \"unit\"), (extern-inline \"pattern\") or (extern-opaque)"
 
-let is_boxed_only (decl : decl) =
-  (not (ty_is_scalar decl.result))
+let boxed_only ~params ~result =
+  (not (ty_is_scalar result))
   && List.for_all
        (fun (param : binder) ->
          not (ty_is_scalar param.ty || ty_is_void param.ty))
-       decl.params
+       params
+
+let is_boxed_only (decl : decl) =
+  boxed_only ~params:decl.params ~result:decl.result
 
 (** Adds [name] to [seen]. Fails if [name] is already present, reporting the
     line of the earlier occurrence. *)
@@ -1149,10 +1103,20 @@ let add_new ~line_of ~what sexp name seen =
       (Given_twice { what; name; first_line = line_of earlier.start })
   | None -> Name.Map.add name sexp seen
 
-let read_items ~file ~module_name ~line_of items =
-  let headers, inductives, init_order, missing =
+(** The forms of a file after its first, by kind, in the order of the file. *)
+type items =
+  { headers : header list;
+    inductives : (sexp * inductive) list;
+    init_order : sexp list option;  (** The names listed by [init-order]. *)
+    missing : sexp list  (** The names of the missing declarations. *)
+  }
+
+(** Sorts the forms by kind, and reads the headers of the declarations and the
+    inductive types. *)
+let sort_items items =
+  let items =
     List.fold_left
-      (fun (headers, inductives, init_order, missing) sexp ->
+      (fun items sexp ->
         match sexp.form with
         | List
             [ { form = Atom "decl"; _ };
@@ -1163,34 +1127,43 @@ let read_items ~file ~module_name ~line_of items =
               loc;
               inline;
               body ] ->
-          ( decl_header sexp name root params result loc inline body :: headers,
-            inductives,
-            init_order,
-            missing )
+          { items with
+            headers =
+              header sexp name root params result loc inline body
+              :: items.headers
+          }
         | List ({ form = Atom "inductive"; _ } :: name :: ctors) ->
-          ( headers,
-            (sexp, inductive sexp name ctors) :: inductives,
-            init_order,
-            missing )
+          { items with
+            inductives = (sexp, inductive sexp name ctors) :: items.inductives
+          }
         | List ({ form = Atom "init-order"; _ } :: names) -> (
-          match init_order with
+          match items.init_order with
           | Some _ -> fail_at sexp Duplicate_init_order
-          | None -> headers, inductives, Some names, missing)
+          | None -> { items with init_order = Some names })
         | List [{ form = Atom "missing"; _ }; name] ->
-          headers, inductives, init_order, name :: missing
+          { items with missing = name :: items.missing }
         | Atom _ | String _ | List _ ->
           expected sexp
             "(decl ...), (inductive ...), (init-order ...) or (missing ...)")
-      ([], [], None, []) items
+      { headers = []; inductives = []; init_order = None; missing = [] }
+      items
   in
-  let headers = List.rev headers in
-  let inductives = List.rev inductives in
-  let declared =
-    List.fold_left
-      (fun seen { header; decl_sexp; _ } ->
-        add_new ~line_of ~what:"Declaration" decl_sexp header.name seen)
-      Name.Map.empty headers
-  in
+  { items with
+    headers = List.rev items.headers;
+    inductives = List.rev items.inductives;
+    missing = List.rev items.missing
+  }
+
+(** The names of the declarations, which must be distinct, with their forms. *)
+let declared_names ~line_of headers =
+  List.fold_left
+    (fun seen header ->
+      add_new ~line_of ~what:"Declaration" header.decl_sexp header.name seen)
+    Name.Map.empty headers
+
+(** The names of the missing declarations, which must be distinct and must not
+    be declared. *)
+let missing_names ~line_of ~declared missing =
   let missing =
     List.map
       (fun sexp ->
@@ -1198,7 +1171,7 @@ let read_items ~file ~module_name ~line_of items =
         if Name.Map.mem name declared
         then fail_at sexp (Declared_and_missing name);
         sexp, name)
-      (List.rev missing)
+      missing
   in
   let (_ : sexp Name.Map.t) =
     List.fold_left
@@ -1206,6 +1179,10 @@ let read_items ~file ~module_name ~line_of items =
         add_new ~line_of ~what:"Missing declaration" sexp name seen)
       Name.Map.empty missing
   in
+  List.map snd missing
+
+(** Fails if two types or two constructors have the same name. *)
+let check_type_names ~line_of inductives =
   let (_ : sexp Name.Map.t), (_ : sexp Name.Map.t) =
     List.fold_left
       (fun (types, ctors) (sexp, (inductive : inductive)) ->
@@ -1217,87 +1194,99 @@ let read_items ~file ~module_name ~line_of items =
       (Name.Map.empty, Name.Map.empty)
       inductives
   in
-  let inductives = List.map snd inductives in
-  let tables =
-    { signatures =
-        List.fold_left
-          (fun map { header; _ } -> Name.Map.add header.name header.params map)
-          Name.Map.empty headers;
-      boxed_only =
-        List.fold_left
-          (fun set { header; _ } ->
-            if is_boxed_only header then Name.Set.add header.name set else set)
-          Name.Set.empty headers;
-      missing_names = Name.Set.of_list (List.map snd missing);
-      ctors =
-        List.fold_left
-          (fun map (inductive : inductive) ->
-            List.fold_left
-              (fun map (ctor : ctor) -> Name.Map.add ctor.ctor_name ctor map)
-              map inductive.ctors)
-          Name.Map.empty inductives;
-      ctor_types =
-        List.fold_left
-          (fun map (inductive : inductive) ->
-            List.fold_left
-              (fun map (ctor : ctor) ->
-                Name.Map.add ctor.ctor_name inductive.type_name map)
-              map inductive.ctors)
-          Name.Map.empty inductives;
-      inductives =
-        List.fold_left
-          (fun map (inductive : inductive) ->
-            Name.Map.add inductive.type_name inductive map)
-          Name.Map.empty inductives
+  ()
+
+let tables headers ~missing inductives =
+  { signatures =
+      List.fold_left
+        (fun map header -> Name.Map.add header.name header.params map)
+        Name.Map.empty headers;
+    boxed_only =
+      List.fold_left
+        (fun set header ->
+          if boxed_only ~params:header.params ~result:header.result
+          then Name.Set.add header.name set
+          else set)
+        Name.Set.empty headers;
+    missing_names = Name.Set.of_list missing;
+    ctors =
+      List.fold_left
+        (fun map (inductive : inductive) ->
+          List.fold_left
+            (fun map (ctor : ctor) -> Name.Map.add ctor.ctor_name ctor map)
+            map inductive.ctors)
+        Name.Map.empty inductives;
+    ctor_types =
+      List.fold_left
+        (fun map (inductive : inductive) ->
+          List.fold_left
+            (fun map (ctor : ctor) ->
+              Name.Map.add ctor.ctor_name inductive.type_name map)
+            map inductive.ctors)
+        Name.Map.empty inductives;
+    inductives =
+      List.fold_left
+        (fun map (inductive : inductive) ->
+          Name.Map.add inductive.type_name inductive map)
+        Name.Map.empty inductives
+  }
+
+(** Reads the body of the declaration with the given header, and returns the
+    declaration. *)
+let decl tables ~declared header : decl =
+  let st =
+    { tables;
+      bound = Var.Tbl.create 16;
+      allocated = Var.Tbl.create 16;
+      usets = Field.Tbl.create 16;
+      ssets = Field.Tbl.create 16
     }
   in
-  let boxed_version name =
-    let boxed = Name.of_string (Name.encoded name ^ "._boxed") in
+  let boxed_version =
+    let boxed = Name.of_string (Name.encoded header.name ^ "._boxed") in
     if Name.Map.mem boxed declared then Some boxed else None
   in
-  let decls =
-    List.map
-      (fun { header; body_sexp; decl_sexp } ->
-        let st =
-          { tables;
-            bound = Var.Tbl.create 16;
-            allocated = Var.Tbl.create 16;
-            usets = Field.Tbl.create 16;
-            ssets = Field.Tbl.create 16
-          }
-        in
-        in_declaration_at header.name (fun () ->
-            List.iter
-              (fun (param : binder) -> bind st decl_sexp param.var)
-              header.params;
-            { header with
-              boxed_version = boxed_version header.name;
-              body = body st header body_sexp
-            }))
-      headers
-  in
-  let init_order =
-    match init_order with
-    | None -> []
-    | Some names ->
-      let (_ : sexp Name.Map.t) =
-        List.fold_left
-          (fun seen sexp ->
-            let name = lean_name ~what:"declaration name" sexp in
-            if not (Name.Map.mem name declared)
-            then fail_at sexp (Init_order_of_undeclared name);
-            add_new ~line_of ~what:"Initialised declaration" sexp name seen)
-          Name.Map.empty names
-      in
-      List.map (lean_name ~what:"declaration name") names
-  in
-  { file;
-    module_name;
-    decls;
-    inductives;
-    init_order;
-    missing = List.map snd missing
-  }
+  in_declaration_at header.name (fun () ->
+      List.iter
+        (fun (param : binder) -> bind st header.decl_sexp param.var)
+        header.params;
+      { name = header.name;
+        is_root = header.is_root;
+        params = header.params;
+        result = header.result;
+        loc = header.loc;
+        inline = header.inline;
+        boxed_version;
+        body = body st ~params:header.params header.body_sexp
+      })
+
+(** The declarations listed by [init-order], which must be distinct and
+    declared. *)
+let init_order ~line_of ~declared names =
+  match names with
+  | None -> []
+  | Some names ->
+    let (_ : sexp Name.Map.t) =
+      List.fold_left
+        (fun seen sexp ->
+          let name = lean_name ~what:"declaration name" sexp in
+          if not (Name.Map.mem name declared)
+          then fail_at sexp (Init_order_of_undeclared name);
+          add_new ~line_of ~what:"Initialised declaration" sexp name seen)
+        Name.Map.empty names
+    in
+    List.map (lean_name ~what:"declaration name") names
+
+let read_items ~file ~module_name ~line_of items =
+  let items = sort_items items in
+  let declared = declared_names ~line_of items.headers in
+  let missing = missing_names ~line_of ~declared items.missing in
+  check_type_names ~line_of items.inductives;
+  let inductives = List.map snd items.inductives in
+  let tables = tables items.headers ~missing inductives in
+  let decls = List.map (decl tables ~declared) items.headers in
+  let init_order = init_order ~line_of ~declared items.init_order in
+  { file; module_name; decls; inductives; init_order; missing }
 
 let format_version = "8"
 
@@ -1327,6 +1316,20 @@ let location_in ~file contents ~start ~stop =
     loc_ghost = false
   }
 
+(** The s-expressions of the contents of a file. *)
+let parse contents =
+  try Lcnf_sexp.parse contents
+  with Lcnf_sexp.Error (start, stop, error) ->
+    let error : error =
+      match error with
+      | Lcnf_sexp.Unterminated_string -> Unterminated_string
+      | Lcnf_sexp.Invalid_hex_escape -> Invalid_hex_escape
+      | Lcnf_sexp.Unknown_escape -> Unknown_escape
+      | Lcnf_sexp.Unclosed_list -> Unclosed_list
+      | Lcnf_sexp.Unmatched_parenthesis -> Unmatched_parenthesis
+    in
+    fail_between start stop error
+
 let read_file file =
   let contents =
     try In_channel.with_open_bin file In_channel.input_all
@@ -1337,7 +1340,7 @@ let read_file file =
     (location_in ~file contents ~start:offset ~stop:offset).loc_start.pos_lnum
   in
   try
-    match parse_sexps contents with
+    match parse contents with
     | [] -> fail_between 0 0 (Not_an_lcnf_file None)
     | first :: items -> (
       match first.form with
