@@ -20,4 +20,5 @@ val f :
      Code.program
   -> Structure.t
   -> Closure_conversion.closure Code.Var.Map.t
+  -> code_free_variables:Code.Var.Set.t
   -> Code.Var.Set.t
