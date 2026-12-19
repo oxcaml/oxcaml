@@ -42,10 +42,11 @@ type error =
 exception Error of Location.t * error
 
 val runtime_field : source_file:string -> string -> int option
-(** The function that returns the position, in the module block of
-    [Lean_runtime], of the value of the given name. That function returns [None]
-    if [Lean_runtime] has no such value, or if the value is a primitive. Raises
-    {!Error} if [Lean_runtime] is not on the load path. *)
+(** [runtime_field ~source_file] is the function that returns the position, in
+    the module block of [Lean_runtime], of the value of the given name. That
+    function returns [None] if [Lean_runtime] has no such value, or if the value
+    is a primitive. The application to [source_file] raises {!Error} if
+    [Lean_runtime] is not on the load path. *)
 
 val imported_unit :
   source_file:string ->
