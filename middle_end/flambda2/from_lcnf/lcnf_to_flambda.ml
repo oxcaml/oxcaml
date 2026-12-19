@@ -77,8 +77,6 @@ let convert ~machine_width ~compilation_unit (program : L.t) : result =
   in
   let translated =
     Lcnf_unit.create t env program ~module_symbol ~return_continuation
-      ~function_code:(Lcnf_expr.function_code t) ~code:(Lcnf_expr.code t)
-      ~erased_code:(fun () -> Lcnf_expr.erased_code t)
   in
   Lcnf_unit.report_problems t program;
   let unit =

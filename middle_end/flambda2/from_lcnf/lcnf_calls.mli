@@ -80,6 +80,11 @@ val closure_application :
 (** A call of a C function of OxCaml's runtime that takes and returns values. *)
 val runtime_c_call : string -> Simple.t list -> call
 
+(** The call that computes a {!Lcnf_globals.Lazy_constant} declared with the
+    given name: the [force] of a [Force_constant]. *)
+val force_call :
+  Lcnf_env.t -> string -> code_id:Code_id.t -> closure_symbol:Symbol.t -> call
+
 (** Binds the value of a [Force_constant], in the boxed form in which it is
     stored (see {!Lcnf_names.cells_symbol}). *)
 val bind_forced :

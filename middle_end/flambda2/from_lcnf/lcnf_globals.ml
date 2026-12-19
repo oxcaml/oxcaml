@@ -48,14 +48,12 @@ type global =
   | Lazy_constant of
       { decl : L.decl;
         index : int;
-        force_decl : L.decl;
         code_id : Code_id.t;
         function_slot : Function_slot.t;
         closure_symbol : Symbol.t
       }
   | Recomputed_constant of
       { decl : L.decl;
-        compute_decl : L.decl;
         code_id : Code_id.t;
         function_slot : Function_slot.t;
         closure_symbol : Symbol.t
@@ -120,16 +118,18 @@ type function_identifiers =
     closure_symbol : Symbol.t
   }
 
+(** The identifiers of the function that the unit defines for a declaration. The
+    function that computes a closed term has one parameter. *)
 let function_identifiers compilation_unit (decl : L.decl) =
   let name = Lcnf_names.mangle decl.name in
+  let num_complex_params = max 1 (List.length decl.params) in
   { code_id =
       Code_id.create ~name ~slot_stamp:None ~debug:Debuginfo.none
         compilation_unit;
     function_slot =
       Function_slot.create compilation_unit ~name
         ~size:
-          (Function_slot.size_from_arity
-             ~num_complex_params:(List.length decl.params) ~is_tupled:false);
+          (Function_slot.size_from_arity ~num_complex_params ~is_tupled:false);
     closure_symbol = Lcnf_names.closure_symbol compilation_unit decl.name
   }
 
@@ -266,35 +266,15 @@ let closed_term ~constructors ~decls ~globals (c : L.code) =
       then Recomputed
       else Computed)
 
-(** The declaration of the function that computes a closed term. *)
-let force_decl (decl : L.decl) : L.decl =
-  { decl with params = [L.synthetic_param ~hint:"unit" Void]; result = Tobject }
-
-(** The same, for a closed term that is recomputed at each use. Lean marks
-    closed terms as not to be inlined, but that only concerns Lean's own
-    inliner. *)
-let compute_decl (decl : L.decl) : L.decl =
-  { decl with
-    params = [L.synthetic_param ~hint:"unit" Void];
-    inline = Always_inline
-  }
-
 let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
     ~lazy_count (decl : L.decl) =
   let imported_unit = Lcnf_names.imported_unit ~importer:compilation_unit in
   let lazy_constant () =
-    let force_decl = force_decl decl in
     let { code_id; function_slot; closure_symbol } =
-      function_identifiers compilation_unit force_decl
+      function_identifiers compilation_unit decl
     in
     Lazy_constant
-      { decl;
-        index = lazy_count;
-        force_decl;
-        code_id;
-        function_slot;
-        closure_symbol
-      }
+      { decl; index = lazy_count; code_id; function_slot; closure_symbol }
   in
   match decl.params, decl.body with
   | [], Import unit ->
@@ -316,12 +296,10 @@ let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
     match closed_term ~constructors ~decls ~globals c with
     | Atom value -> Inlined_constant { decl; value }
     | Recomputed ->
-      let compute_decl = compute_decl decl in
       let { code_id; function_slot; closure_symbol } =
-        function_identifiers compilation_unit compute_decl
+        function_identifiers compilation_unit decl
       in
-      Recomputed_constant
-        { decl; compute_decl; code_id; function_slot; closure_symbol }
+      Recomputed_constant { decl; code_id; function_slot; closure_symbol }
     | Static when not (String_set.mem decl.name cyclic) ->
       Constant
         { decl; symbol = Lcnf_names.constant_symbol compilation_unit decl.name }

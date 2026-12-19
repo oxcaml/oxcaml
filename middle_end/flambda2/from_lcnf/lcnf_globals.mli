@@ -55,31 +55,31 @@ type global = private
   | Lazy_constant of
       { decl : Lcnf.decl;
         index : int;
-        force_decl : Lcnf.decl;
         code_id : Code_id.t;
         function_slot : Function_slot.t;
         closure_symbol : Symbol.t
       }
       (** A closed term that is computed when first used. It is computed by the
-          function described here, which takes no arguments and returns the
-          value boxed. The value is then stored at [index] in the unit's array
-          of such constants.
+          function described here, which takes one parameter of type [Void] and
+          returns the value boxed. The value is then stored at [index] in the
+          unit's array of such constants.
 
           A constant that depends on itself through a function is represented in
           the same way. Its unit uses it when the unit is initialised, at the
           point where Lean computes the constant. *)
   | Recomputed_constant of
       { decl : Lcnf.decl;
-        compute_decl : Lcnf.decl;
         code_id : Code_id.t;
         function_slot : Function_slot.t;
         closure_symbol : Symbol.t
       }
       (** A closed term that only applies cheap functions of the runtime, which
           have no effects, to literals. It is recomputed at each use by the
-          function described here. That function takes no arguments and is
-          always inlined, so that the optimiser sees the value of the term
-          instead of a load. *)
+          function described here. That function takes one parameter of type
+          [Void], returns the value unboxed and is always inlined, so that the
+          optimiser sees the value of the term instead of a load. Lean marks
+          closed terms as not to be inlined, but that only concerns Lean's own
+          inliner. *)
   | Imported of
       { decl : Lcnf.decl;
         closure_symbol : Symbol.t

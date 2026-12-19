@@ -168,7 +168,7 @@ type inline_attribute =
   | Inline_if_reduce
   | Always_inline
 
-type decl =
+type decl = private
   { name : string;
     is_root : bool;
     params : binder list;
@@ -206,10 +206,6 @@ val ty_is_scalar : ty -> bool
 (** Whether a declaration takes and returns only boxed values: no parameter or
     result is a scalar, and no parameter is [Void]. *)
 val is_boxed_only : decl -> bool
-
-(** A parameter that does not come from a file, for a declaration synthesised by
-    the translator. *)
-val synthetic_param : hint:string -> ty -> binder
 
 (** Raised for input that cannot be compiled. *)
 exception Error of string

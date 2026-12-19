@@ -34,16 +34,30 @@ module RE = Flambda2_simplify.Rebuilt_expr
 *)
 val code : Lcnf_globals.t -> Lcnf_env.t -> Lcnf.code -> RE.t
 
-(** The [function_code] of {!Lcnf_unit.create}. References to the functions of
-    [recursive_group] are coerced to the next recursion depth, which is how
-    Flambda 2 identifies recursive uses. *)
+(** A function that the unit defines for a declaration. *)
+type function_definition =
+  { decl : Lcnf.decl;
+    code_id : Code_id.t;
+    function_slot : Function_slot.t;
+    closure_symbol : Symbol.t;
+    params : Lcnf.binder list;
+        (** The parameters of the function. If there are none, the function
+            computes a closed term, and takes one parameter of type [Void]. *)
+    result : Lcnf.ty;
+    inline : Lcnf.inline_attribute;
+    body : Lcnf.code;
+    cell : (int * Lcnf.ty) option
+        (** For the function that computes a closed term when it is first used,
+            the index at which the value is stored, and its type. The function
+            then stores the value, boxed, and returns the stored value. *)
+  }
+
+(** The code of a function. If the function is defined recursively,
+    [recursive_group] lists the functions of its recursive group. *)
 val function_code :
   Lcnf_globals.t ->
   recursive_group:string list option ->
-  finish:(Lcnf.ty * (Lcnf_env.t -> Simple.t -> RE.t)) option ->
-  Lcnf.decl ->
-  Code_id.t ->
-  Lcnf.code ->
+  function_definition ->
   Code.t
 
 (** The code of {!Lcnf_globals.erased}. *)

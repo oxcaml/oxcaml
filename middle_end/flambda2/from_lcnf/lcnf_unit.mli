@@ -35,14 +35,8 @@ module RE = Flambda2_simplify.Rebuilt_expr
 (** The translated unit. *)
 type t
 
-(** [function_code] returns the code of a function. If the function is defined
-    recursively, [recursive_group] lists the functions of its recursive group.
-    If [finish] is [Some (ty, f)], the translated body computes a value of type
-    [ty], and [f] turns that value into code that returns the result of the
-    function.
-
-    [code] translates the code that computes a constant. [erased_code] returns
-    the code of {!Lcnf_globals.erased}.
+(** Translates the declarations of a unit. The environment is that of the code
+    which initialises the unit.
 
     This function is called once. The functions below must be called after it,
     since they return information recorded during the translation. *)
@@ -52,15 +46,6 @@ val create :
   Lcnf.t ->
   module_symbol:Symbol.t ->
   return_continuation:Continuation.t ->
-  function_code:
-    (recursive_group:string list option ->
-    finish:(Lcnf.ty * (Lcnf_env.t -> Simple.t -> RE.t)) option ->
-    Lcnf.decl ->
-    Code_id.t ->
-    Lcnf.code ->
-    Code.t) ->
-  code:(Lcnf_env.t -> Lcnf.code -> RE.t) ->
-  erased_code:(unit -> Code.t) ->
   t
 
 (** Raises {!Lcnf.Error} if some code could not be translated, or if Lean

@@ -485,22 +485,33 @@ and cases t env var type_name (alts : L.alt list) : RE.t =
           ~body)
       body explicit
 
-(* Declarations *)
+(* Functions *)
+
+type function_definition =
+  { decl : L.decl;
+    code_id : Code_id.t;
+    function_slot : Function_slot.t;
+    closure_symbol : Symbol.t;
+    params : L.binder list;
+    result : L.ty;
+    inline : L.inline_attribute;
+    body : L.code;
+    cell : (int * L.ty) option
+  }
 
 (** Lean's [@[inline]] is only honoured for non-recursive functions. Lean has
     already acted on [@[macro_inline]] and [@[inline_if_reduce]]. *)
-let inline_attribute (decl : L.decl) ~(recursive : Recursive.t) :
+let inline_attribute (inline : L.inline_attribute) ~(recursive : Recursive.t) :
     Inline_attribute.t =
-  match decl.inline, recursive with
+  match inline, recursive with
   | Noinline, _ -> Never_inline
   | (Inline | Always_inline), Non_recursive -> Always_inline
   | (Inline | Always_inline), Recursive
   | (Default_inline | Macro_inline | Inline_if_reduce), _ ->
     Default_inline
 
-let create_code (t : G.t) (decl : L.decl) code_id ~(recursive : Recursive.t)
-    params_and_body =
-  let params_arity = Ty.param_arity decl.params in
+let create_code (t : G.t) code_id ~params_arity ~(result : L.ty) ~inline ~dbg
+    ~(recursive : Recursive.t) params_and_body =
   Code.create code_id
     ~params_and_body:
       (RE.Function_params_and_body.to_function_params_and_body params_and_body
@@ -514,16 +525,15 @@ let create_code (t : G.t) (decl : L.decl) code_id ~(recursive : Recursive.t)
          (Flambda_arity.unarize params_arity))
     ~first_complex_local_param:
       (First_complex_local_param.Index (Flambda_arity.num_params params_arity))
-    ~result_arity:(Ty.result_arity decl.result)
-    ~result_types:Unknown ~result_mode:Lambda.not_alloc_stack ~stub:false
-    ~inline:(inline_attribute decl ~recursive)
+    ~result_arity:(Ty.result_arity result) ~result_types:Unknown
+    ~result_mode:Lambda.not_alloc_stack ~stub:false
+    ~inline:(inline_attribute inline ~recursive)
     ~zero_alloc_attribute:Default_zero_alloc ~is_a_functor:false
     ~is_opaque:false ~recursive
     ~cost_metrics:(RE.Function_params_and_body.cost_metrics params_and_body)
     ~inlining_arguments:(Inlining_arguments.create ~round:0)
     ~poll_attribute:Default ~regalloc_attribute:Default_regalloc
-    ~regalloc_param_attribute:Default_regalloc_params ~cold:false
-    ~dbg:(B.decl_debuginfo t decl)
+    ~regalloc_param_attribute:Default_regalloc_params ~cold:false ~dbg
     ~fdo_entry_annotation:Fdo_annotation.With_body_hash.empty ~is_tupled:false
     ~is_my_closure_used:
       (RE.Function_params_and_body.is_my_closure_used params_and_body)
@@ -532,10 +542,14 @@ let create_code (t : G.t) (decl : L.decl) code_id ~(recursive : Recursive.t)
     ~relative_history:Inlining_history.Relative.empty
     ~loopify:Default_loopify_and_not_tailrec
 
-let function_code t ~(recursive_group : string list option)
-    ~(finish : (L.ty * (E.t -> Simple.t -> RE.t)) option) (decl : L.decl)
-    code_id (body : L.code) =
-  L.in_declaration decl.name @@ fun () ->
+(** The code of a function. [body] receives the environment at the start of the
+    function and the variable of the function's closure. It returns the
+    parameters of the function and its translated body. References to the
+    functions of [recursive_group] are coerced to the next recursion depth,
+    which is how Flambda 2 identifies recursive uses. *)
+let create_function t code_id ~decl ~dbg ~params_arity ~(result : L.ty) ~inline
+    ~recursive_group
+    ~(body : E.t -> my_closure:Variable.t -> Bound_parameter.t list * RE.t) =
   let my_closure = Variable.create "my_closure" K.value in
   let alloc_region = Variable.create "my_region" K.region in
   let my_depth = Variable.create "my_depth" K.rec_info in
@@ -548,23 +562,12 @@ let function_code t ~(recursive_group : string list option)
       ~to_:(Rec_info_expr.var next_depth)
   in
   let env =
-    E.create ~return_continuation ~return_ty:decl.result ~exn_handler
-      ~alloc_region
+    E.create ~return_continuation ~return_ty:result ~exn_handler ~alloc_region
       ~recursive_group:
         (Option.map (fun names -> names, to_next_depth) recursive_group)
-      ~decl:(Some decl) ~dbg:(B.decl_debuginfo t decl)
+      ~decl ~dbg
   in
-  let env, params = B.bind_params t env decl.params in
-  let body =
-    match finish with
-    | None -> code t env body
-    | Some (ty, finish) ->
-      let cont = Continuation.create ~name:"computed" () in
-      let var, param = B.fresh_param "computed" (Ty.kind_of_ty ty) in
-      B.let_cont cont [param]
-        ~handler:(finish env (Simple.var var))
-        ~body:(code t (E.with_return env cont ty) body)
-  in
+  let params, body = body env ~my_closure in
   let body, (recursive : Recursive.t) =
     match recursive_group with
     | None -> body, Non_recursive
@@ -585,33 +588,57 @@ let function_code t ~(recursive_group : string list option)
     ~body ~my_closure
     ~my_alloc_mode:(Alloc_mode.For_applications.not_alloc_stack ~alloc_region)
     ~my_depth
-  |> create_code t decl code_id ~recursive
+  |> create_code t code_id ~params_arity ~result ~inline ~dbg ~recursive
+
+(** The end of the function that computes a closed term. The value is boxed and
+    stored in the unit's array, unless another domain has already stored a value
+    there. The function returns the array element, so that every use of the term
+    yields the same object. Lean's initialisers call [lean_mark_persistent] on
+    each constant, because every thread can reach it. No such call is emitted,
+    as the runtime needs no mark (see [Lean_share]). *)
+let keep_closed_term (t : G.t) ~index ~ty (env : E.t) value =
+  let unit = G.compilation_unit t in
+  let unset = Simple.symbol (Lcnf_names.unset_symbol unit) in
+  B.bind_boxed t env ty value ~body:(fun boxed ->
+      B.bind_prim t env "closed_terms"
+        (B.block_load t ~field:0 (Simple.symbol (Lcnf_names.cells_symbol unit)))
+        ~body:(fun cells ->
+          B.bind_prim t env "stored"
+            (B.cell_store_if_unset t ~index cells ~unset boxed)
+            ~body:(fun (_ : Simple.t) ->
+              B.bind_prim t env "kept" (B.cell_load t ~index cells)
+                ~body:(fun kept ->
+                  B.apply_cont (E.return_continuation env) [kept]))))
+
+let function_code t ~recursive_group (f : function_definition) =
+  L.in_declaration f.decl.name @@ fun () ->
+  let params_arity =
+    match f.params with
+    | [] -> Ty.closed_term_param_arity
+    | _ :: _ -> Ty.param_arity f.params
+  in
+  create_function t f.code_id ~decl:(Some f.decl)
+    ~dbg:(B.decl_debuginfo t f.decl)
+    ~params_arity ~result:f.result ~inline:f.inline ~recursive_group
+    ~body:(fun env ~my_closure:_ ->
+      let env, params = B.bind_params t env f.params in
+      let body =
+        match f.cell with
+        | None -> code t env f.body
+        | Some (index, ty) ->
+          let cont = Continuation.create ~name:"computed" () in
+          let var, param = B.fresh_param "computed" (Ty.kind_of_ty ty) in
+          B.let_cont cont [param]
+            ~handler:(keep_closed_term t ~index ~ty env (Simple.var var))
+            ~body:(code t (E.with_return env cont ty) f.body)
+      in
+      params, body)
 
 let erased_code (t : G.t) =
-  let decl : L.decl =
-    { name = "erased";
-      is_root = false;
-      params = [L.synthetic_param ~hint:"argument" Tobject];
-      result = Tobject;
-      loc = None;
-      inline = Default_inline;
-      body = Code Unreach
-    }
-  in
-  let my_closure = Variable.create "my_closure" K.value in
-  let alloc_region = Variable.create "my_region" K.region in
-  let return_continuation = Continuation.create ~sort:Return () in
-  let exn_handler = Continuation.create () in
-  let env =
-    E.create ~return_continuation ~return_ty:decl.result ~exn_handler
-      ~alloc_region ~recursive_group:None ~decl:None ~dbg:Debuginfo.none
-  in
-  let (_ : E.t), params = B.bind_params t env decl.params in
-  RE.Function_params_and_body.create ~return_continuation
-    ~exn_continuation:exn_handler
-    (Bound_parameters.create params)
-    ~body:(B.apply_cont return_continuation [Simple.var my_closure])
-    ~my_closure
-    ~my_alloc_mode:(Alloc_mode.For_applications.not_alloc_stack ~alloc_region)
-    ~my_depth:(Variable.create "my_depth" K.rec_info)
-  |> create_code t decl (G.erased_code_id t) ~recursive:Non_recursive
+  let kind = Ty.kind_of_ty Tobject in
+  create_function t (G.erased_code_id t) ~decl:None ~dbg:Debuginfo.none
+    ~params_arity:(Flambda_arity.create_singletons [kind])
+    ~result:Tobject ~inline:Default_inline ~recursive_group:None
+    ~body:(fun (env : E.t) ~my_closure ->
+      let (_ : Variable.t), param = B.fresh_param "argument" kind in
+      [param], B.apply_cont (E.return_continuation env) [Simple.var my_closure])

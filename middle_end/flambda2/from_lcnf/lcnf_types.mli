@@ -43,6 +43,11 @@ val is_void : Lcnf.ty -> bool
     runtime representation, but still count as parameters. *)
 val param_arity : Lcnf.binder list -> [`Complex] Flambda_arity.t
 
+(** The arity of the parameters of a function that computes a closed term. A
+    function has at least one parameter, so such a function takes one parameter
+    of type [Void]. *)
+val closed_term_param_arity : [`Complex] Flambda_arity.t
+
 (** Drops the arguments that correspond to [Void] parameters. The lists have the
     same length. *)
 val non_void_args : Lcnf.binder list -> 'a list -> 'a list

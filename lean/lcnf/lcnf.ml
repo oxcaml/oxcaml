@@ -170,8 +170,6 @@ let display_name name =
   go 0;
   Buffer.contents buf
 
-let synthetic_param ~hint ty = { var = -1; hint; ty }
-
 let ty_is_scalar = function
   | Object | Tobject | Tagged | Erased | Void -> false
   | Uint8 | Uint16 | Uint32 | Uint64 | Usize | Float | Float32 -> true

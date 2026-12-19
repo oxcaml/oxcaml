@@ -97,17 +97,30 @@ let imported_call closure_symbol (decl : L.decl) args =
       narrow_result = false
     }
 
-let direct_call' ~callee code_id (decl : L.decl) args =
-  { callee = Closure callee;
+let direct_call ~callee code_id (decl : L.decl) args =
+  Call
+    { callee = Closure callee;
+      call_kind = Call_kind.direct_function_call code_id;
+      args = Ty.non_void_args decl.params args;
+      args_arity = Ty.param_arity decl.params;
+      result = decl.result;
+      narrow_result = false
+    }
+
+(** A call of the function that computes a closed term and returns a value of
+    type [result]. The parameter of that function has type [Void], so no
+    argument is passed. *)
+let closed_term_call (env : E.t) name ~code_id ~closure_symbol ~result =
+  { callee = Closure (closure_reference env name closure_symbol);
     call_kind = Call_kind.direct_function_call code_id;
-    args = Ty.non_void_args decl.params args;
-    args_arity = Ty.param_arity decl.params;
-    result = decl.result;
+    args = [];
+    args_arity = Ty.closed_term_param_arity;
+    result;
     narrow_result = false
   }
 
-let direct_call ~callee code_id decl args =
-  Call (direct_call' ~callee code_id decl args)
+let force_call env name ~code_id ~closure_symbol =
+  closed_term_call env name ~code_id ~closure_symbol ~result:Tobject
 
 (** The call kind for C functions: through [caml_c_call], with arbitrary
     effects. *)
@@ -211,21 +224,18 @@ let full_application t env name args =
   | Some (Inlined_constant { decl; value }) ->
     check_arity decl (fun () -> Inline_value value)
   | Some
-      (Lazy_constant
-         { decl; index; force_decl; code_id; closure_symbol; function_slot = _ })
+      (Lazy_constant { decl; index; code_id; closure_symbol; function_slot = _ })
     ->
     check_arity decl (fun () ->
-        let callee = closure_reference env name closure_symbol in
-        let force =
-          direct_call' ~callee code_id force_decl [G.tagged_int t 0]
-        in
+        let force = force_call env name ~code_id ~closure_symbol in
         Force_constant { index; force; ty = decl.result })
   | Some
-      (Recomputed_constant
-         { decl; compute_decl; code_id; closure_symbol; function_slot = _ }) ->
+      (Recomputed_constant { decl; code_id; closure_symbol; function_slot = _ })
+    ->
     check_arity decl (fun () ->
-        let callee = closure_reference env name closure_symbol in
-        direct_call ~callee code_id compute_decl [G.tagged_int t 0])
+        Call
+          (closed_term_call env name ~code_id ~closure_symbol
+             ~result:decl.result))
   | Some (Imported { decl; closure_symbol }) ->
     check_arity decl (fun () -> imported_call closure_symbol decl args)
   | Some (Runtime { decl; field }) ->

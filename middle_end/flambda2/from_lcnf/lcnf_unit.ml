@@ -40,32 +40,16 @@ type t =
     exported_symbols : Symbol.t list
   }
 
-type translators =
-  { function_code :
-      recursive_group:string list option ->
-      finish:(L.ty * (E.t -> Simple.t -> RE.t)) option ->
-      L.decl ->
-      Code_id.t ->
-      L.code ->
-      Code.t;
-    code : E.t -> L.code -> RE.t
-  }
-
-type function_definition =
-  { decl : L.decl;
-    code_id : Code_id.t;
-    function_slot : Function_slot.t;
-    closure_symbol : Symbol.t;
-    body : L.code;
-    cell : (int * L.ty) option
-        (** For the function that computes a closed term, the index at which the
-            value is stored, and its type. *)
-  }
+type function_definition = Lcnf_expr.function_definition
 
 type constant_body =
   | Compute of L.code
   | Initialise of string  (** The result of running an [IO] action. *)
-  | Force
+  | Force of
+      { index : int;
+        code_id : Code_id.t;
+        closure_symbol : Symbol.t
+      }
       (** A constant that depends on itself through a function. It is computed
           when first used, by one of the functions defined with it (see
           {!Lcnf_globals.Lazy_constant}). *)
@@ -95,29 +79,43 @@ type definition =
           is the case if one of the constants is computed by an initialiser. *)
   | No_definition
 
-let function_definition t (decl : L.decl) =
+let function_definition t (decl : L.decl) : function_definition option =
   match G.global_of_decl t decl, decl.body with
   | Function { code_id; function_slot; closure_symbol; decl = _ }, Code body ->
-    Some { decl; code_id; function_slot; closure_symbol; body; cell = None }
-  | ( Lazy_constant
-        { force_decl; index; code_id; function_slot; closure_symbol; decl = _ },
-      (Once body | Code body) ) ->
     Some
-      { decl = force_decl;
+      { decl;
         code_id;
         function_slot;
         closure_symbol;
+        params = decl.params;
+        result = decl.result;
+        inline = decl.inline;
+        body;
+        cell = None
+      }
+  | ( Lazy_constant { index; code_id; function_slot; closure_symbol; decl = _ },
+      (Once body | Code body) ) ->
+    Some
+      { decl;
+        code_id;
+        function_slot;
+        closure_symbol;
+        params = [];
+        result = Tobject;
+        inline = decl.inline;
         body;
         cell = Some (index, decl.result)
       }
-  | ( Recomputed_constant
-        { compute_decl; code_id; function_slot; closure_symbol; decl = _ },
+  | ( Recomputed_constant { code_id; function_slot; closure_symbol; decl = _ },
       Once body ) ->
     Some
-      { decl = compute_decl;
+      { decl;
         code_id;
         function_slot;
         closure_symbol;
+        params = [];
+        result = decl.result;
+        inline = Always_inline;
         body;
         cell = None
       }
@@ -136,9 +134,9 @@ let constant_definition t (decl : L.decl) =
     Some { decl; symbol; body = Compute body }
   | Constant { symbol; decl = _ }, Init action ->
     Some { decl; symbol; body = Initialise action }
-  | Lazy_constant _, Code _ ->
+  | Lazy_constant { index; code_id; closure_symbol; _ }, Code _ ->
     let symbol = Lcnf_names.constant_symbol (G.compilation_unit t) decl.name in
-    Some { decl; symbol; body = Force }
+    Some { decl; symbol; body = Force { index; code_id; closure_symbol } }
   | ( ( Function _ | Imported _ | Constant _ | Inlined_constant _
       | Lazy_constant _ | Recomputed_constant _ | Runtime _ | External _
       | Missing_extern _ | Missing_declaration | Unsupported_global _ ),
@@ -161,7 +159,7 @@ let definition t component =
     List.partition
       (fun (constant : constant_definition) ->
         match constant.body with
-        | Force -> true
+        | Force _ -> true
         | Compute _ | Initialise _ -> false)
       constants
   in
@@ -173,34 +171,10 @@ let definition t component =
 
 (* Functions *)
 
-(** The end of the function that computes a closed term. The value is boxed and
-    stored in the unit's array, unless another domain has already stored a value
-    there. The function returns the array element, so that every use of the term
-    yields the same object. Lean's initialisers call [lean_mark_persistent] on
-    each constant, because every thread can reach it. No such call is emitted,
-    as the runtime needs no mark (see [Lean_share]). *)
-let keep_closed_term (t : G.t) ~index ~ty (env : E.t) value =
-  let unit = G.compilation_unit t in
-  let unset = Simple.symbol (Lcnf_names.unset_symbol unit) in
-  B.bind_boxed t env ty value ~body:(fun boxed ->
-      B.bind_prim t env "closed_terms"
-        (B.block_load t ~field:0 (Simple.symbol (Lcnf_names.cells_symbol unit)))
-        ~body:(fun cells ->
-          B.bind_prim t env "stored"
-            (B.cell_store_if_unset t ~index cells ~unset boxed)
-            ~body:(fun (_ : Simple.t) ->
-              B.bind_prim t env "kept" (B.cell_load t ~index cells)
-                ~body:(fun kept ->
-                  B.apply_cont (E.return_continuation env) [kept]))))
-
-let static_code t translators ~recursive_group (f : function_definition) =
-  let finish =
-    Option.map (fun (index, ty) -> ty, keep_closed_term t ~index ~ty) f.cell
-  in
+let static_code t ~recursive_group (f : function_definition) =
   ( Bound_static.Pattern.code f.code_id,
     Flambda.Static_const_or_code.create_code
-      (translators.function_code ~recursive_group ~finish f.decl f.code_id
-         f.body) )
+      (Lcnf_expr.function_code t ~recursive_group f) )
 
 (** Each function has its own set of closures, with no environment. *)
 let static_closure code_id function_slot closure_symbol ~dbg =
@@ -217,12 +191,12 @@ let static_closure code_id function_slot closure_symbol ~dbg =
          (Set_of_closures.create ~value_slots:Value_slot.Map.empty ~dbg
             function_decls)) )
 
-let define_functions t translators ~recursive_group functions ~body =
+let define_functions t ~recursive_group functions ~body =
   match functions with
   | [] -> body
   | _ :: _ ->
     let patterns, consts =
-      List.map (static_code t translators ~recursive_group) functions
+      List.map (static_code t ~recursive_group) functions
       @ List.map
           (fun (f : function_definition) ->
             static_closure f.code_id f.function_slot f.closure_symbol
@@ -254,7 +228,7 @@ let run_io_action t env name ~(body : Simple.t -> RE.t) =
 
 (** A constant is computed when the module is initialised and stored (boxed if
     necessary) in a one-field block. [body] receives the stored value. *)
-let define_constant t translators (env : E.t)
+let define_constant t (env : E.t)
     ({ decl; symbol; body = constant_body } : constant_definition)
     ~(body : Simple.t -> RE.t) =
   let env = E.with_declaration env decl ~dbg:(B.decl_debuginfo t decl) in
@@ -264,7 +238,9 @@ let define_constant t translators (env : E.t)
       [B.static_block [value]]
       ~body:(body value)
   in
-  let compute constant_code =
+  (* [value] receives the environment of code that returns the value of the
+     constant. *)
+  let compute (value : E.t -> RE.t) =
     let cont = Continuation.create ~name:"constant" () in
     let var, param =
       B.fresh_param decl.name (Lcnf_types.kind_of_ty decl.result)
@@ -273,15 +249,19 @@ let define_constant t translators (env : E.t)
       ~handler:(B.bind_boxed t env decl.result (Simple.var var) ~body:store)
       ~body:
         (L.in_declaration decl.name (fun () ->
-             translators.code (E.with_return env cont decl.result) constant_code))
+             value (E.with_return env cont decl.result)))
   in
   match constant_body with
   | Initialise action -> run_io_action t env action ~body:store
-  | Compute constant_code -> compute constant_code
-  | Force ->
+  | Compute constant_code ->
+    compute (fun env -> Lcnf_expr.code t env constant_code)
+  | Force { index; code_id; closure_symbol } ->
     (* The constant is used here for the first time. *)
-    let binder = L.synthetic_param ~hint:decl.name decl.result in
-    compute (Let (binder, Fap (decl.name, []), Ret binder.var))
+    compute (fun env ->
+        let force = Calls.force_call env decl.name ~code_id ~closure_symbol in
+        Calls.bind_forced t env decl.name ~index force ~body:(fun boxed ->
+            B.bind_unboxed t env decl.result boxed ~body:(fun value ->
+                B.apply_cont (E.return_continuation env) [value])))
 
 (** Placeholders for constants that cannot be computed, so that their symbols
     are still defined. *)
@@ -298,35 +278,33 @@ let define_placeholders t (constants : constant_definition list) ~body =
 
 (** Defines the given constants, in order. [body] receives the values of the
     constants. *)
-let rec define_constants t translators env constants ~constant_values
+let rec define_constants t env constants ~constant_values
     ~(body : constant_values:Simple.t String_map.t -> RE.t) =
   match constants with
   | [] -> body ~constant_values
   | (constant : constant_definition) :: constants ->
-    define_constant t translators env constant ~body:(fun value ->
+    define_constant t env constant ~body:(fun value ->
         let constant_values =
           String_map.add constant.decl.name value constant_values
         in
-        define_constants t translators env constants ~constant_values ~body)
+        define_constants t env constants ~constant_values ~body)
 
 (** Defines everything in the given components, in order. [body] receives the
     values of the constants. *)
-let rec define_components t translators env components ~constant_values
+let rec define_components t env components ~constant_values
     ~(body : constant_values:Simple.t String_map.t -> RE.t) =
   match components with
   | [] -> body ~constant_values
   | component :: components -> (
     let rest ~constant_values =
-      define_components t translators env components ~constant_values ~body
+      define_components t env components ~constant_values ~body
     in
     match definition t component with
     | Functions { recursive_group; functions; forced } ->
-      let body =
-        define_constants t translators env forced ~constant_values ~body:rest
-      in
-      define_functions t translators ~recursive_group functions ~body
+      let body = define_constants t env forced ~constant_values ~body:rest in
+      define_functions t ~recursive_group functions ~body
     | Constant_definition constant ->
-      define_constants t translators env [constant] ~constant_values ~body:rest
+      define_constants t env [constant] ~constant_values ~body:rest
     | Cyclic_constants { constants; recursive_group; functions } ->
       let names =
         List.map
@@ -344,7 +322,7 @@ let rec define_components t translators env components ~constant_values
         ~after:
           (define_placeholders t constants
              ~body:
-               (define_functions t translators ~recursive_group functions
+               (define_functions t ~recursive_group functions
                   ~body:(rest ~constant_values)))
     | No_definition -> rest ~constant_values)
 
@@ -440,7 +418,7 @@ let define_strings t ~body =
 
 (** The closure that represents erased values is defined ahead of everything
     else, if it is used. *)
-let define_erased (t : G.t) ~erased_code ~body =
+let define_erased (t : G.t) ~body =
   if not (G.erased_used t)
   then body
   else
@@ -453,7 +431,8 @@ let define_erased (t : G.t) ~erased_code ~body =
     in
     B.create_static_let t
       [Bound_static.Pattern.code erased_code_id; closure_pattern]
-      [Flambda.Static_const_or_code.create_code (erased_code ()); closure]
+      [ Flambda.Static_const_or_code.create_code (Lcnf_expr.erased_code t);
+        closure ]
       ~body
 
 (** The closed terms that are computed when first used are stored in an array,
@@ -484,20 +463,18 @@ let define_closed_terms (t : G.t) env ~body =
                [B.static_block [cells]]
                ~body))
 
-let create (t : G.t) env (program : L.t) ~module_symbol ~return_continuation
-    ~function_code ~code ~erased_code =
-  let translators = { function_code; code } in
+let create (t : G.t) env (program : L.t) ~module_symbol ~return_continuation =
   let roots = List.filter (fun (decl : L.decl) -> decl.is_root) program.decls in
   let hidden = defined_symbols t program.decls in
   let body =
-    define_components t translators env (G.components t)
-      ~constant_values:String_map.empty ~body:(fun ~constant_values ->
+    define_components t env (G.components t) ~constant_values:String_map.empty
+      ~body:(fun ~constant_values ->
         define_module_block t ~module_symbol roots ~hidden ~constant_values
           ~body:(B.apply_cont return_continuation [Simple.symbol module_symbol]))
   in
   (* These must come after the translation of all code. *)
   let body =
-    define_erased t ~erased_code
+    define_erased t
       ~body:(define_strings t ~body:(define_closed_terms t env ~body))
   in
   { body;

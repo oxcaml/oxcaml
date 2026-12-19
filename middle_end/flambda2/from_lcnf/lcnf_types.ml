@@ -57,6 +57,9 @@ let param_arity (params : L.binder list) : [`Complex] Flambda_arity.t =
          else Singleton (kind_of_ty param.ty))
        params)
 
+let closed_term_param_arity : [`Complex] Flambda_arity.t =
+  Flambda_arity.create [Unboxed_product []]
+
 let is_passed_to_extern (ty : L.ty) =
   match ty with
   | Void | Erased -> false
