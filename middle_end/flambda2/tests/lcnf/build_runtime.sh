@@ -37,7 +37,8 @@
 # (Run after "make boot-compiler" in OXCAML_ROOT. RUNTIME_SOURCE_DIR defaults
 # to OXCAML_ROOT/lean/runtime.)
 #
-# Environment: CC, the C compiler for the stubs (default: cc).
+# Environment: CC, the C compiler for the stubs, with any options (default:
+# cc).
 
 set -eu -o pipefail
 
@@ -53,7 +54,7 @@ unix=$root/otherlibs/unix
 
 ocamlopt=("$root/_build/_bootinstall/bin/ocamlopt" -nostdlib
   -I "$root/_build/default/stdlib/build" -I "$root/_build/default/runtime")
-cc=${CC:-cc}
+read -r -a cc <<< "${CC:-cc}"
 
 mkdir -p "$dir"
 cd "$dir"
@@ -64,7 +65,7 @@ stubs=$(awk '/foreign_stubs/ { f = 1; next }
   f { print $1 }' "$unix/dune")
 objects=()
 for stub in $stubs; do
-  "$cc" -c -O2 -fno-strict-aliasing -fwrapv -D_FILE_OFFSET_BITS=64 \
+  "${cc[@]}" -c -O2 -fno-strict-aliasing -fwrapv -D_FILE_OFFSET_BITS=64 \
     -I "$root/runtime" -I "$unix" -o "$stub.o" "$unix/$stub.c"
   objects+=("$stub.o")
 done
@@ -88,8 +89,8 @@ modules=$(awk '/^ \(modules$/ { f = 1; next }
   "$runtime/dune")
 objects=()
 for stub in $stubs; do
-  "$cc" -c -O2 -fno-strict-aliasing -fwrapv -I "$root/runtime" -I "$unix" \
-    -o "$stub.o" "$stub.c"
+  "${cc[@]}" -c -O2 -fno-strict-aliasing -fwrapv -I "$root/runtime" \
+    -I "$unix" -o "$stub.o" "$stub.c"
   objects+=("$stub.o")
 done
 ar rc liblean_runtime_stubs.a "${objects[@]}"
