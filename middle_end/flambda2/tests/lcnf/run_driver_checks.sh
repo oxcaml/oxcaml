@@ -2237,9 +2237,10 @@ END
   PATH="$(dirname "$lean"):$PATH" "$lean" --run Exportnames.lean \
     > exportnames.out || return 1
   sort -u exportnames.out > exported.names || return 1
-  grep -ohE '^\s*(val|external) lean_[a-z0-9_]*' \
-    "$root/lean/runtime/lean_runtime.mli" | awk '{ print $2 }' \
-    | sort -u > runtime.names || return 1
+  echo 'include Lean_runtime' > runtime_interface.ml
+  $ocamlopt -i runtime_interface.ml > runtime_interface.txt || return 1
+  grep -oE '^(val|external) lean_[a-z0-9_]*' runtime_interface.txt \
+    | awk '{ print $2 }' | sort -u > runtime.names || return 1
   comm -12 exported.names runtime.names > expected.names || return 1
   sed -n '/^def runtimeExports/,/]$/p' \
     "$root/lean/tools/LcnfExport/ExportModule.lean" \
