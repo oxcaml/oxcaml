@@ -260,8 +260,8 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
          the driver does not look for it. -lean-task-fibers then requests
          what is otherwise the default. *)
       (match !Oxcaml_flags.lean_task_fibers with
-      | Some true -> set_task_fibers ()
-      | Some false | None -> ());
+      | Set true -> set_task_fibers ()
+      | Set false | Default -> ());
       objects
   | _ :: _ ->
       Lean_paths.check_no_manifest "Linking units made from Lean";
@@ -286,8 +286,8 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
         (lean_lib :: Lean_paths.runtime_include_dirs);
       check_unit_versions ~obj_ext objects;
       (match !Oxcaml_flags.lean_task_fibers with
-      | Some true | None -> set_task_fibers ()
-      | Some false -> ());
+      | Set true | Default -> set_task_fibers ()
+      | Set false -> ());
       warn_about_mains_not_run found;
       let given library =
         List.exists

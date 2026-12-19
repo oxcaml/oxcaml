@@ -98,18 +98,6 @@ let cfg_copy_propagation = ref false    (* -[no]-cfg-copy-propagation *)
 
 let reorder_blocks_random = ref None    (* -reorder-blocks-random seed *)
 let align_loops = ref false             (* -[no-]align-loops *)
-(* -[no-]lean-stub-missing-externs *)
-let lean_stub_missing_externs = ref false
-let lean_task_fibers = ref None         (* -[no-]lean-task-fibers *)
-let lean_executable = ref "lean"        (* -lean *)
-let lean_options = ref []               (* -leanopt, last first *)
-let lean_dir = ref None                 (* -lean-dir, by default _lean *)
-let lean_root = ref None                (* -lean-root *)
-let lean_library = ref None             (* -lean-library *)
-let lean_make_library = ref None        (* -lean-make-library *)
-let lean_modules = ref []               (* -lean-modules *)
-let lean_deps = ref false               (* -lean-deps *)
-let lean_module = ref false             (* -lean-module *)
 
 let lean_required_units = ref []
 let lean_library_unit = ref false
@@ -240,6 +228,20 @@ let llvm_path = ref None (* -llvm-path *)
 let llvm_flags = ref "" (* -llvm-flags *)
 
 let fdo_counters = ref false (* -fdo-counters *)
+
+(* -[no-]lean-stub-missing-externs *)
+let lean_stub_missing_externs = ref false
+let lean_task_fibers = ref Default      (* -[no-]lean-task-fibers *)
+let lean_executable = ref "lean"        (* -lean *)
+let lean_options = ref []               (* -leanopt, last first *)
+let default_lean_dir = "_lean"
+let lean_dir = ref None                 (* -lean-dir *)
+let lean_root = ref None                (* -lean-root *)
+let lean_library = ref None             (* -lean-library *)
+let lean_make_library = ref None        (* -lean-make-library *)
+let lean_modules = ref []               (* -lean-modules *)
+let lean_deps = ref false               (* -lean-deps *)
+let lean_module = ref false             (* -lean-module *)
 
 module Flambda2 = struct
   let debug = ref false (* -flambda2-debug *)

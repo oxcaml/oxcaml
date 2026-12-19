@@ -81,23 +81,28 @@ exception Error of error
 
 val report_error : Format.formatter -> error -> unit
 
+type compilers = {
+  interface : source_file:string -> output_prefix:string -> unit;
+  implementation : source_file:string -> output_prefix:string -> unit;
+  create_archive : string list -> string -> unit;
+  obj_ext : string;
+  lib_ext : string;
+}
+(** The functions of the driver that compile OxCaml code. [interface] and
+    [implementation] each compile one generated file.
+    [create_archive objects target] creates a library. [obj_ext] and [lib_ext]
+    are the extensions of compiled units and of libraries. *)
+
 val compile :
   realpath:(string -> string option) ->
   readlink:(string -> string option) ->
-  interface:(source_file:string -> output_prefix:string -> unit) ->
-  implementation:(source_file:string -> output_prefix:string -> unit) ->
-  create_archive:(string list -> string -> unit) ->
-  obj_ext:string ->
-  lib_ext:string ->
+  compilers ->
   string ->
   string
-(** [compile ~realpath ~readlink ~interface ~implementation ~create_archive
-     ~obj_ext ~lib_ext file] compiles the Lean source [file] and returns the
-    name of the [.cmx] file of its unit. [interface] and [implementation] each
-    compile one generated file. [create_archive objects target] creates a
-    library. [realpath] and [readlink] are [Unix.realpath] and [Unix.readlink],
-    which return [None] if the call fails. They cannot be referenced from the
-    compiler's library.
+(** [compile ~realpath ~readlink compilers file] compiles the Lean source [file]
+    and returns the name of the [.cmx] file of its unit. [realpath] and
+    [readlink] are [Unix.realpath] and [Unix.readlink], which return [None] if
+    the call fails. They cannot be referenced from the compiler's library.
 
     Without [-lean-library], the function writes the [.cmi], [.cmx] and object
     files of the unit at its output prefix. In the Lean directory, it writes the
@@ -142,15 +147,8 @@ val compile :
     [Error], or the exception [Error] of another module of [driver/lean]. The
     driver reports these exceptions as errors. *)
 
-val make_library :
-  interface:(source_file:string -> output_prefix:string -> unit) ->
-  implementation:(source_file:string -> output_prefix:string -> unit) ->
-  create_archive:(string list -> string -> unit) ->
-  obj_ext:string ->
-  lib_ext:string ->
-  string ->
-  unit
-(** [make_library ... dir] builds the Lean library [dir] for
+val make_library : compilers -> string -> unit
+(** [make_library compilers dir] builds the Lean library [dir] for
     [-lean-make-library]. The library contains the units of the modules named by
     [-lean-modules] and of all the modules that they import, together with an
     archive of these units. [dir] must either not exist or be empty. The file
@@ -169,9 +167,7 @@ val check_flags : inputs:string list -> unit
 val link_inputs :
   realpath:(string -> string option) ->
   readlink:(string -> string option) ->
-  implementation:(source_file:string -> output_prefix:string -> unit) ->
-  obj_ext:string ->
-  lib_ext:string ->
+  compilers ->
   string list ->
   string list
 (** Returns the files from which to link an executable, given the files on the

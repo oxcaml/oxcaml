@@ -342,40 +342,26 @@ let mk_no_align_loops f =
 let mk_lean_stub_missing_externs f =
   ( "-lean-stub-missing-externs",
     Arg.Unit f,
-    " When compiling Lean code, compile calls to externs that the OxCaml Lean \
-     runtime does not implement, and constructs that the translator does not \
-     support, as code that fails at run time. By default, such a construct \
-     is an error, as is a call to a function of Lean's runtime (a name that \
-     starts with lean_) that the OxCaml Lean runtime does not implement. A \
-     call to any other extern is compiled as a call to a C function of the \
-     same name" )
+    " Compile calls to externs that the Lean runtime lacks, and Lean \
+     constructs that the translator does not support, as code that fails at \
+     run time" )
 
 let mk_no_lean_stub_missing_externs f =
   ( "-no-lean-stub-missing-externs",
     Arg.Unit f,
-    " When compiling Lean code, treat as errors the constructs that the \
-     translator does not support and the calls to functions of Lean's \
-     runtime (names that start with lean_) that the OxCaml Lean runtime does \
-     not implement, and compile calls to other externs as calls to C \
-     functions of the same name (default)" )
+    " Reject calls to primitives that the Lean runtime lacks, and Lean \
+     constructs that the translator does not support (default)" )
 
 let mk_lean_task_fibers f =
   ( "-lean-task-fibers",
     Arg.Unit f,
-    " When linking a program that contains Lean code, give fibers a stack as \
-     large as the main stack (by adding Xfiber_stack_size to -ocamlrunparam, \
-     unless it is already set there). The Lean runtime runs tasks in fibers \
-     when fiber stacks are as large as the main stack, so that a waiting \
-     task does not occupy a domain. This is the default when one of the \
-     files linked is a unit compiled from Lean. Give the option when the \
-     Lean code of the program is only in an archive or a pack" )
+    " Give fibers a stack as large as the main stack, so that Lean tasks run \
+     in fibers (default when a unit compiled from Lean is linked)" )
 
 let mk_no_lean_task_fibers f =
   ( "-no-lean-task-fibers",
     Arg.Unit f,
-    " When linking a program that contains Lean code, leave the size of fiber \
-     stacks unchanged. The Lean runtime runs tasks on the stacks of domains \
-     unless fiber stacks are as large as the main stack" )
+    " Leave the size of fiber stacks unchanged when linking Lean code" )
 
 let mk_lean f =
   ( "-lean",
@@ -388,51 +374,43 @@ let mk_leanopt f = ("-leanopt", Arg.String f, "<opt>  Pass option <opt> to Lean"
 let mk_lean_dir f =
   ( "-lean-dir",
     Arg.String f,
-    "<dir>  Directory in which to keep the files generated when compiling \
-     .lean files: the compiled modules of Lean's libraries, with the archive \
-     lean_lib to link against, and the files that Lean and the exporter \
-     write for each .lean file (default: _lean)" )
+    Printf.sprintf
+      "<dir>  Directory of the compiled modules of Lean's libraries (default: \
+       %s)"
+      Oxcaml_flags.default_lean_dir )
 
 let mk_lean_root f =
   ( "-lean-root",
     Arg.String f,
-    "<dir>  Directory relative to which the path of a .lean file determines \
-     the name of its module (default: the directory of the file)" )
+    "<dir>  Directory relative to which Lean modules are named (default: the \
+     directory of the file)" )
 
 let mk_lean_library f =
   ( "-lean-library",
     Arg.String f,
-    "<dir>  Compile .lean files and link against the Lean library <dir>, \
-     built with -lean-make-library, instead of using the directory of \
-     -lean-dir. Only the outputs of each module are written, beside its \
-     output prefix" )
+    "<dir>  Compile .lean files against the Lean library <dir> instead of \
+     using -lean-dir" )
 
 let mk_lean_make_library f =
   ( "-lean-make-library",
     Arg.String f,
-    "<dir>  Build a Lean library for -lean-library in <dir>, which must not \
-     exist or must be empty. The library contains the modules named by \
-     -lean-modules and all the modules that they import. Nothing else is \
-     compiled or linked" )
+    "<dir>  Build a Lean library in <dir>, and do nothing else" )
 
 let mk_lean_modules f =
   ( "-lean-modules",
     Arg.String f,
-    "<m1>,<m2>,...  The Lean modules of the library built by \
-     -lean-make-library (the modules that they import are also included)" )
+    "<m1>,<m2>,...  The Lean modules of the library of -lean-make-library" )
 
 let mk_lean_deps f =
   ( "-lean-deps",
     Arg.Unit f,
-    " Print the Lean modules that each .lean file imports, one line per file \
-     as ocamldep -modules does, and compile nothing" )
+    " Print the Lean modules that each .lean file imports, and compile nothing"
+  )
 
 let mk_lean_module f =
   ( "-lean-module",
     Arg.Unit f,
-    " With -lean-library, declare that the .lean file starts with module \
-     (Lean's module system). Lean then writes four more files beside the \
-     .olean file, which are treated as outputs" )
+    " With -lean-library, declare that the .lean file starts with module" )
 
 let mk_module_entry_functions_section f =
   if Config.function_sections then
@@ -2346,8 +2324,8 @@ module Oxcaml_options_impl = struct
   let no_lean_stub_missing_externs =
     clear' Oxcaml_flags.lean_stub_missing_externs
 
-  let lean_task_fibers () = Oxcaml_flags.lean_task_fibers := Some true
-  let no_lean_task_fibers () = Oxcaml_flags.lean_task_fibers := Some false
+  let lean_task_fibers = set Oxcaml_flags.lean_task_fibers
+  let no_lean_task_fibers = clear Oxcaml_flags.lean_task_fibers
   let lean command = Oxcaml_flags.lean_executable := command
 
   let leanopt option =

@@ -419,12 +419,8 @@ let check_supported file =
 let given_include_dirs = ref None
 let added_include_dirs = ref []
 
-let compile ~realpath ~readlink ~interface ~implementation ~create_archive
-    ~obj_ext ~lib_ext file =
+let compile ~realpath ~readlink compilers file =
   check_supported file;
-  let compilers =
-    { interface; implementation; create_archive; obj_ext; lib_ext }
-  in
   let root, components = Lean_paths.module_components file in
   let unit = Lean_paths.unit_of_components components in
   Lean_paths.check_module_name ~file ~unit components;
@@ -494,13 +490,9 @@ let compile ~realpath ~readlink ~interface ~implementation ~create_archive
             compile_with_library ~realpath ~readlink compilers ~library ~export
               ~file ~root ~components ~unit ~output_prefix
       with Sys_error message -> raise (Error (System_error { file; message })));
-  Lean_paths.explicit (output_prefix ^ obj_ext)
+  Lean_paths.explicit (output_prefix ^ compilers.obj_ext)
 
-let make_library ~interface ~implementation ~create_archive ~obj_ext ~lib_ext
-    dir =
-  let compilers =
-    { interface; implementation; create_archive; obj_ext; lib_ext }
-  in
+let make_library compilers dir =
   let modules =
     match !Oxcaml_flags.lean_modules with
     | [] -> raise (Error (Library_without_modules dir))
@@ -582,17 +574,17 @@ let check_flags ~inputs =
       | None -> false)
   in
   match !Oxcaml_flags.lean_task_fibers with
-  | Some (_ : bool) when not linking -> raise (Error Task_fibers_without_link)
-  | Some _ | None -> ()
+  | Set (_ : bool) when not linking -> raise (Error Task_fibers_without_link)
+  | Set _ | Default -> ()
 
-let link_inputs ~realpath ~readlink ~implementation ~obj_ext ~lib_ext objects =
+let link_inputs ~realpath ~readlink compilers objects =
   let compile_entry_point ~source_file ~output_prefix =
     with_options_of_generated_files (fun () ->
         Warnings.without_warnings (fun () ->
-            implementation ~source_file ~output_prefix))
+            compilers.implementation ~source_file ~output_prefix))
   in
-  Lean_link.link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext
-    ~lib_ext objects
+  Lean_link.link_inputs ~realpath ~readlink ~compile_entry_point
+    ~obj_ext:compilers.obj_ext ~lib_ext:compilers.lib_ext objects
 
 let report_error_doc ppf = function
   | Needed_unit_not_found { file; unit; cmx } ->

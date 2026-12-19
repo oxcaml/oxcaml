@@ -948,14 +948,7 @@ let process_action
         | Some compile ->
           readenv ppf (Before_compile name);
           Location.input_name := name;
-          let obj =
-            compile ~interface
-              ~implementation:(fun ~source_file ~output_prefix ->
-                implementation ~start_from:Compiler_pass.Parsing ~source_file
-                  ~output_prefix ~keep_symbol_tables:true)
-              name
-          in
-          objfiles := obj :: !objfiles
+          objfiles := compile name :: !objfiles
       end
       else if Filename.check_suffix name ".lcnf" then begin
         (* Lean code exported as LCNF; see middle_end/flambda2/from_lcnf *)

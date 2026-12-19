@@ -118,11 +118,17 @@ let main unix ~realpath ~readlink argv ppf
         Optcompile.native unix ~lcnf_to_cmm:Flambda2.lcnf_to_cmm
           ~flambda2:Flambda2.lambda_to_cmm
     in
+    let lean_compilers : Lean_frontend.compilers =
+      { interface = Compiler.interface;
+        implementation = (fun ~source_file ~output_prefix ->
+          Compiler.implementation ~start_from:Clflags.Compiler_pass.Parsing
+            ~source_file ~output_prefix ~keep_symbol_tables:true);
+        create_archive = Compiler.create_archive;
+        obj_ext = Compiler.ext_flambda_obj;
+        lib_ext = Compiler.ext_flambda_lib }
+    in
     Compenv.compile_lean_file :=
-      Some
-        (Lean_frontend.compile ~realpath ~readlink
-           ~create_archive:Compiler.create_archive
-           ~obj_ext:Compiler.ext_flambda_obj ~lib_ext:Compiler.ext_flambda_lib);
+      Some (Lean_frontend.compile ~realpath ~readlink lean_compilers);
     Lean_frontend.check_flags ~inputs:(List.rev !inputs);
     if !Oxcaml_flags.lean_deps then begin
       Lean_frontend.print_dependencies (List.rev !inputs);
@@ -131,13 +137,7 @@ let main unix ~realpath ~readlink argv ppf
     begin match !Oxcaml_flags.lean_make_library with
     | None -> ()
     | Some dir ->
-      Lean_frontend.make_library ~interface:Compiler.interface
-        ~implementation:(fun ~source_file ~output_prefix ->
-          Compiler.implementation ~start_from:Clflags.Compiler_pass.Parsing
-            ~source_file ~output_prefix ~keep_symbol_tables:true)
-        ~create_archive:Compiler.create_archive
-        ~obj_ext:Compiler.ext_flambda_obj ~lib_ext:Compiler.ext_flambda_lib
-        dir;
+      Lean_frontend.make_library lean_compilers dir;
       raise (Compenv.Exit_with_status 0)
     end;
     begin try
@@ -249,11 +249,7 @@ let main unix ~realpath ~readlink argv ppf
           | None -> Compiler.default_executable_name
       in
       let objs =
-        Lean_frontend.link_inputs ~realpath ~readlink
-          ~implementation:(fun ~source_file ~output_prefix ->
-            Compiler.implementation ~start_from:Clflags.Compiler_pass.Parsing
-              ~source_file ~output_prefix ~keep_symbol_tables:false)
-          ~obj_ext:Compiler.ext_flambda_obj ~lib_ext:Compiler.ext_flambda_lib
+        Lean_frontend.link_inputs ~realpath ~readlink lean_compilers
           (Compenv.get_objfiles ~with_ocamlparam:true)
       in
       Compmisc.init_path ();

@@ -86,16 +86,9 @@ val impl : string -> unit
 val intf : string -> unit
 
 (** The function that compiles a Lean source file, if this compiler can
-    compile Lean files. It takes functions that compile an interface and an
-    implementation, and the name of the file, and returns the name of the
-    [.cmx] file of its unit. *)
-val compile_lean_file :
-  (interface:(source_file:string -> output_prefix:string -> unit) ->
-  implementation:(source_file:string -> output_prefix:string -> unit) ->
-  string ->
-  string)
-  option
-  ref
+    compile Lean files. It takes the name of the file and returns the name of
+    the [.cmx] file of its unit. *)
+val compile_lean_file : (string -> string) option ref
 
 val process_deferred_actions :
   Format.formatter *

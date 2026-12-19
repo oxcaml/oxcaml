@@ -75,17 +75,6 @@ val cfg_copy_propagation : bool ref
 
 val reorder_blocks_random : int option ref
 val align_loops : bool ref
-val lean_stub_missing_externs : bool ref
-val lean_task_fibers : bool option ref
-val lean_executable : string ref
-val lean_options : string list ref
-val lean_dir : string option ref
-val lean_root : string option ref
-val lean_library : string option ref
-val lean_make_library : string option ref
-val lean_modules : string list ref
-val lean_deps : bool ref
-val lean_module : bool ref
 
 (** Units with which the Lean unit being compiled must be linked, even if its
     code does not refer to them (set by the driver). *)
@@ -192,6 +181,19 @@ val llvm_path : string option ref
 val llvm_flags : string ref
 
 val fdo_counters : bool ref
+
+val lean_stub_missing_externs : bool ref
+val lean_task_fibers : bool or_default ref
+val lean_executable : string ref
+val lean_options : string list ref
+val default_lean_dir : string
+val lean_dir : string option ref
+val lean_root : string option ref
+val lean_library : string option ref
+val lean_make_library : string option ref
+val lean_modules : string list ref
+val lean_deps : bool ref
+val lean_module : bool ref
 
 module Flambda2 : sig
   val debug : bool ref
