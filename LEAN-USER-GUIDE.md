@@ -777,12 +777,14 @@ annotation.
   the versions of Lean, of the Lean runtime and of the exporter, the
   digest of the compiler's executable, and the format of `.cmx` files.
   (That format stays the same across versions of the compiler that can
-  read each other's files.) The driver rejects the directory when one of
-  these changes, so a directory filled by one build of the compiler cannot
-  be used by another. The same holds for a library made by
-  `-lean-make-library`. The directory does not record the options with
-  which the units of Lean's libraries were compiled. After changing
-  options such as `-O3`, `-g`, `-opaque` or `-lean-stub-missing-externs`,
+  read each other's files.) A command that compiles a Lean file rejects
+  the directory when one of these has changed, so one build of the compiler
+  cannot compile into a directory filled by another. A command that only
+  links does not compare them. A library made by `-lean-make-library` is
+  rejected in the same way, both by a command that compiles a Lean file
+  against it and by a command that links with it. The directory does not
+  record the options with which the units of Lean's libraries were
+  compiled. After changing options such as `-O3`, `-g`, `-opaque` or `-lean-stub-missing-externs`,
   remove the directory or name another one with `-lean-dir`. (`-for-pack`
   does not apply to these units.) A unit compiled from Lean keeps its
   `.cmx` file when a later file of the same command fails to compile, so

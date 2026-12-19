@@ -204,10 +204,6 @@ Smaller:
   toolchain. The test `Versions` compares it with the toolchain, and
   `run.sh` skips that test when the Lean in use is not the release named
   in `lean/tools/lean-toolchain`.
-- The six CFG passes with which Lean files are compiled stay enabled even
-  when the corresponding `-no-...` option is given.
-- Errors from the translator name the declaration but give no source
-  position.
 - Two runs of the tests with the same key share one work directory.
 - In a mixed block with a `Float32` field, the unused half of the field's
   word is not cleared. This is why `shareCommon` may leave equal records
