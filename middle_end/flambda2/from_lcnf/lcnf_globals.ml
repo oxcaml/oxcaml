@@ -30,12 +30,16 @@ module L = Lcnf
 module String_map = Misc.Stdlib.String.Map
 module String_set = Misc.Stdlib.String.Set
 
+type function_identifiers =
+  { code_id : Code_id.t;
+    function_slot : Function_slot.t;
+    closure_symbol : Symbol.t
+  }
+
 type global =
   | Function of
       { decl : L.decl;
-        code_id : Code_id.t;
-        function_slot : Function_slot.t;
-        closure_symbol : Symbol.t
+        ids : function_identifiers
       }
   | Constant of
       { decl : L.decl;
@@ -48,15 +52,11 @@ type global =
   | Lazy_constant of
       { decl : L.decl;
         index : int;
-        code_id : Code_id.t;
-        function_slot : Function_slot.t;
-        closure_symbol : Symbol.t
+        ids : function_identifiers
       }
   | Recomputed_constant of
       { decl : L.decl;
-        code_id : Code_id.t;
-        function_slot : Function_slot.t;
-        closure_symbol : Symbol.t
+        ids : function_identifiers
       }
   | Imported of
       { decl : L.decl;
@@ -92,12 +92,6 @@ let is_static_literal (lit : L.lit) =
   | Nat n -> Option.is_some (int_of_string_opt n)
   | Bytes _ -> false
   | Str _ | U8 _ | U16 _ | U32 _ | U64 _ | Usize_lit _ | F64 _ | F32 _ -> true
-
-type function_identifiers =
-  { code_id : Code_id.t;
-    function_slot : Function_slot.t;
-    closure_symbol : Symbol.t
-  }
 
 (** The identifiers of the function that the unit defines for a declaration. The
     function that computes a closed term has one parameter. *)
@@ -251,11 +245,11 @@ let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
     ~lazy_count (decl : L.decl) =
   let imported_unit = Lcnf_names.imported_unit ~importer:compilation_unit in
   let lazy_constant () =
-    let { code_id; function_slot; closure_symbol } =
-      function_identifiers compilation_unit decl
-    in
     Lazy_constant
-      { decl; index = lazy_count; code_id; function_slot; closure_symbol }
+      { decl;
+        index = lazy_count;
+        ids = function_identifiers compilation_unit decl
+      }
   in
   match decl.params, decl.body with
   | [], Import unit ->
@@ -277,10 +271,8 @@ let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
     match closed_term ~constructors ~decls ~globals c with
     | Atom value -> Inlined_constant { decl; value }
     | Recomputed ->
-      let { code_id; function_slot; closure_symbol } =
-        function_identifiers compilation_unit decl
-      in
-      Recomputed_constant { decl; code_id; function_slot; closure_symbol }
+      Recomputed_constant
+        { decl; ids = function_identifiers compilation_unit decl }
     | Static when not (String_set.mem decl.name cyclic) ->
       Constant
         { decl; symbol = Lcnf_names.constant_symbol compilation_unit decl.name }
@@ -297,10 +289,7 @@ let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
       L.error
         "The Lean declaration %s has %d parameters; at most %d are supported"
         (L.display_name decl.name) arity (Lambda.max_arity ());
-    let { code_id; function_slot; closure_symbol } =
-      function_identifiers compilation_unit decl
-    in
-    Function { decl; code_id; function_slot; closure_symbol }
+    Function { decl; ids = function_identifiers compilation_unit decl }
   | _ :: _, Extern c_name -> (
     match Lcnf_runtime.field c_name with
     | Some field -> Runtime { decl; field }
@@ -415,6 +404,20 @@ let lazy_count t = t.lazy_count
 let components t = t.components
 
 let find_global t name = String_map.find_opt name t.globals
+
+let decl global =
+  match global with
+  | Function { decl; _ }
+  | Constant { decl; _ }
+  | Inlined_constant { decl; _ }
+  | Lazy_constant { decl; _ }
+  | Recomputed_constant { decl; _ }
+  | Imported { decl; _ }
+  | Runtime { decl; _ }
+  | External { decl; _ }
+  | Missing_extern { decl; _ } ->
+    Some decl
+  | Missing_declaration | Unsupported_global _ -> None
 
 let global_of_decl t (decl : L.decl) = String_map.find decl.name t.globals
 

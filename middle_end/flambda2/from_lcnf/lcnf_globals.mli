@@ -30,12 +30,17 @@
     and those that it refers to, and the constructors of the inductive types.
     None of it changes during the translation. *)
 
+(** The identifiers of a function that the unit defines. *)
+type function_identifiers =
+  { code_id : Code_id.t;
+    function_slot : Function_slot.t;
+    closure_symbol : Symbol.t
+  }
+
 type global = private
   | Function of
       { decl : Lcnf.decl;
-        code_id : Code_id.t;
-        function_slot : Function_slot.t;
-        closure_symbol : Symbol.t
+        ids : function_identifiers
       }
   | Constant of
       { decl : Lcnf.decl;
@@ -55,9 +60,7 @@ type global = private
   | Lazy_constant of
       { decl : Lcnf.decl;
         index : int;
-        code_id : Code_id.t;
-        function_slot : Function_slot.t;
-        closure_symbol : Symbol.t
+        ids : function_identifiers
       }
       (** A closed term that is computed when first used. It is computed by the
           function described here, which takes one parameter of type [Void] and
@@ -69,9 +72,7 @@ type global = private
           point where Lean computes the constant. *)
   | Recomputed_constant of
       { decl : Lcnf.decl;
-        code_id : Code_id.t;
-        function_slot : Function_slot.t;
-        closure_symbol : Symbol.t
+        ids : function_identifiers
       }
       (** A closed term that only applies cheap functions of the runtime, which
           have no effects, to literals. It is recomputed at each use by the
@@ -140,6 +141,10 @@ val components : t -> Lcnf_dependencies.component list
 
 (** The global of a declaration, by name. *)
 val find_global : t -> string -> global option
+
+(** The declaration of a global, if the unit's file has it and the global is
+    supported. *)
+val decl : global -> Lcnf.decl option
 
 (** The global of a declaration of the unit's file. *)
 val global_of_decl : t -> Lcnf.decl -> global

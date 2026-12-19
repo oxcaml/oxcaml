@@ -48,8 +48,7 @@ type constant_body =
   | Initialise of string  (** The result of running an [IO] action. *)
   | Force of
       { index : int;
-        code_id : Code_id.t;
-        closure_symbol : Symbol.t
+        ids : G.function_identifiers
       }
       (** A constant that depends on itself through a function. It is computed
           when first used, by one of the functions defined with it (see
@@ -82,38 +81,30 @@ type definition =
 
 let function_definition t (decl : L.decl) : function_definition option =
   match G.global_of_decl t decl, decl.body with
-  | Function { code_id; function_slot; closure_symbol; decl = _ }, Code body ->
+  | Function { ids; decl = _ }, Code body ->
     Some
       { decl;
-        code_id;
-        function_slot;
-        closure_symbol;
+        ids;
         params = decl.params;
         result = decl.result;
         inline = decl.inline;
         body;
         cell = None
       }
-  | ( Lazy_constant { index; code_id; function_slot; closure_symbol; decl = _ },
-      (Once body | Code body) ) ->
+  | Lazy_constant { index; ids; decl = _ }, (Once body | Code body) ->
     Some
       { decl;
-        code_id;
-        function_slot;
-        closure_symbol;
+        ids;
         params = [];
         result = Tobject;
         inline = decl.inline;
         body;
         cell = Some (index, decl.result)
       }
-  | ( Recomputed_constant { code_id; function_slot; closure_symbol; decl = _ },
-      Once body ) ->
+  | Recomputed_constant { ids; decl = _ }, Once body ->
     Some
       { decl;
-        code_id;
-        function_slot;
-        closure_symbol;
+        ids;
         params = [];
         result = decl.result;
         inline = Always_inline;
@@ -135,9 +126,9 @@ let constant_definition t (decl : L.decl) =
     Some { decl; symbol; body = Compute body }
   | Constant { symbol; decl = _ }, Init action ->
     Some { decl; symbol; body = Initialise action }
-  | Lazy_constant { index; code_id; closure_symbol; _ }, Code _ ->
+  | Lazy_constant { index; ids; decl = _ }, Code _ ->
     let symbol = Lcnf_names.constant_symbol (G.compilation_unit t) decl.name in
-    Some { decl; symbol; body = Force { index; code_id; closure_symbol } }
+    Some { decl; symbol; body = Force { index; ids } }
   | ( ( Function _ | Imported _ | Constant _ | Inlined_constant _
       | Lazy_constant _ | Recomputed_constant _ | Runtime _ | External _
       | Missing_extern _ | Missing_declaration | Unsupported_global _ ),
@@ -173,12 +164,13 @@ let definition t component =
 (* Functions *)
 
 let static_code acc t ~recursive_group (f : function_definition) =
-  ( Bound_static.Pattern.code f.code_id,
+  ( Bound_static.Pattern.code f.ids.code_id,
     Flambda.Static_const_or_code.create_code
       (Lcnf_expr.function_code acc t ~recursive_group f) )
 
 (** Each function has its own set of closures, with no environment. *)
-let static_closure code_id function_slot closure_symbol ~dbg =
+let static_closure
+    ({ code_id; function_slot; closure_symbol } : G.function_identifiers) ~dbg =
   let function_decls =
     Function_declarations.create
       (Function_slot.Lmap.singleton function_slot
@@ -200,8 +192,7 @@ let define_functions acc t ~recursive_group functions ~body =
       List.map (static_code acc t ~recursive_group) functions
       @ List.map
           (fun (f : function_definition) ->
-            static_closure f.code_id f.function_slot f.closure_symbol
-              ~dbg:(B.decl_debuginfo t f.decl))
+            static_closure f.ids ~dbg:(B.decl_debuginfo t f.decl))
           functions
       |> List.split
     in
@@ -256,10 +247,10 @@ let define_constant acc t (env : E.t)
   | Initialise action -> run_io_action acc t env action ~body:store
   | Compute constant_code ->
     compute (fun env -> Lcnf_expr.code acc t env constant_code)
-  | Force { index; code_id; closure_symbol } ->
+  | Force { index; ids } ->
     (* The constant is used here for the first time. *)
     compute (fun env ->
-        let force = Calls.force_call env decl.name ~code_id ~closure_symbol in
+        let force = Calls.force_call env decl.name ids in
         Calls.bind_forced acc t env decl.name ~index force ~body:(fun boxed ->
             B.bind_unboxed t env decl.result boxed ~body:(fun value ->
                 B.apply_cont (E.return_continuation env) [value])))
@@ -337,7 +328,7 @@ let defined_symbols t (decls : L.decl list) =
   List.filter_map
     (fun (decl : L.decl) ->
       match G.global_of_decl t decl, decl.body with
-      | Function { closure_symbol; _ }, (Code _ | Init _) -> Some closure_symbol
+      | Function { ids; decl = _ }, (Code _ | Init _) -> Some ids.closure_symbol
       | Constant { symbol; _ }, (Code _ | Init _) -> Some symbol
       | Lazy_constant _, Code _ ->
         Some (Lcnf_names.constant_symbol (G.compilation_unit t) decl.name)
@@ -356,8 +347,8 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
     ~constant_values ~body =
   let closure name =
     match G.find_global t name with
-    | Some (Function { closure_symbol; _ }) ->
-      Some (Simple.symbol closure_symbol)
+    | Some (Function { ids; decl = _ }) ->
+      Some (Simple.symbol ids.closure_symbol)
     | Some
         ( Imported _ | Constant _ | Inlined_constant _ | Lazy_constant _
         | Recomputed_constant _ | Runtime _ | External _ | Missing_extern _
@@ -367,13 +358,13 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
   in
   let field (decl : L.decl) =
     match G.global_of_decl t decl with
-    | Function { closure_symbol; _ } -> (
+    | Function { ids; decl = _ } -> (
       if
         (* OxCaml code calls functions with boxed arguments only. Lean generates
            a boxed version of every function that takes or returns anything
            else. *)
         L.is_boxed_only decl
-      then Simple.symbol closure_symbol
+      then Simple.symbol ids.closure_symbol
       else
         match closure (decl.name ^ "._boxed") with
         | Some boxed -> boxed
@@ -425,15 +416,10 @@ let define_erased acc (t : G.t) ~body =
   if not (Acc.erased_used acc)
   then body
   else
-    let erased_code_id = Acc.erased_code_id acc in
-    let erased_function_slot = Acc.erased_function_slot acc in
-    let erased_symbol = Acc.erased_symbol acc in
-    let closure_pattern, closure =
-      static_closure erased_code_id erased_function_slot erased_symbol
-        ~dbg:Debuginfo.none
-    in
+    let ids = Acc.erased_ids acc in
+    let closure_pattern, closure = static_closure ids ~dbg:Debuginfo.none in
     B.create_static_let t
-      [Bound_static.Pattern.code erased_code_id; closure_pattern]
+      [Bound_static.Pattern.code ids.code_id; closure_pattern]
       [ Flambda.Static_const_or_code.create_code (Lcnf_expr.erased_code acc t);
         closure ]
       ~body

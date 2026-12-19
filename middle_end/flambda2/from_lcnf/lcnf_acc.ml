@@ -32,9 +32,7 @@ module String_set = Misc.Stdlib.String.Set
 
 type t =
   { compilation_unit : Compilation_unit.t;
-    erased_code_id : Code_id.t;
-    erased_function_slot : Function_slot.t;
-    erased_symbol : Symbol.t;
+    erased_ids : Lcnf_globals.function_identifiers;
     mutable erased_used : bool;
     mutable strings : Symbol.t String_map.t;
         (** The symbols of the string literals, by contents. *)
@@ -49,14 +47,17 @@ type t =
 let create compilation_unit =
   let name = "lean_erased" in
   { compilation_unit;
-    erased_code_id =
-      Code_id.create ~name ~slot_stamp:None ~debug:Debuginfo.none
-        compilation_unit;
-    erased_function_slot =
-      Function_slot.create compilation_unit ~name
-        ~size:
-          (Function_slot.size_from_arity ~num_complex_params:1 ~is_tupled:false);
-    erased_symbol = Lcnf_names.erased_symbol compilation_unit;
+    erased_ids =
+      { code_id =
+          Code_id.create ~name ~slot_stamp:None ~debug:Debuginfo.none
+            compilation_unit;
+        function_slot =
+          Function_slot.create compilation_unit ~name
+            ~size:
+              (Function_slot.size_from_arity ~num_complex_params:1
+                 ~is_tupled:false);
+        closure_symbol = Lcnf_names.erased_symbol compilation_unit
+      };
     erased_used = false;
     strings = String_map.empty;
     string_count = 0;
@@ -68,15 +69,11 @@ let create compilation_unit =
 
 let erased t =
   t.erased_used <- true;
-  Simple.symbol t.erased_symbol
+  Simple.symbol t.erased_ids.closure_symbol
 
 let erased_used t = t.erased_used
 
-let erased_code_id t = t.erased_code_id
-
-let erased_function_slot t = t.erased_function_slot
-
-let erased_symbol t = t.erased_symbol
+let erased_ids t = t.erased_ids
 
 let string_symbol t contents =
   match String_map.find_opt contents t.strings with

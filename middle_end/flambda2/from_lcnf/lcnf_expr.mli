@@ -37,9 +37,7 @@ val code : Lcnf_acc.t -> Lcnf_globals.t -> Lcnf_env.t -> Lcnf.code -> RE.t
 (** A function that the unit defines for a declaration. *)
 type function_definition =
   { decl : Lcnf.decl;
-    code_id : Code_id.t;
-    function_slot : Function_slot.t;
-    closure_symbol : Symbol.t;
+    ids : Lcnf_globals.function_identifiers;
     params : Lcnf.binder list;
         (** The parameters of the function. If there are none, the function
             computes a closed term, and takes one parameter of type [Void]. *)

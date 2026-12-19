@@ -45,14 +45,8 @@ val erased : t -> Simple.t
 (** Whether the unit has to define the closure of {!erased}. *)
 val erased_used : t -> bool
 
-(** The code of the closure of {!erased}. *)
-val erased_code_id : t -> Code_id.t
-
-(** The function slot of the closure of {!erased}. *)
-val erased_function_slot : t -> Function_slot.t
-
-(** The symbol of the closure of {!erased}. *)
-val erased_symbol : t -> Symbol.t
+(** The identifiers of the closure of {!erased}. *)
+val erased_ids : t -> Lcnf_globals.function_identifiers
 
 (** {1 String literals} *)
 

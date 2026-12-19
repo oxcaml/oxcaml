@@ -111,17 +111,16 @@ let direct_call ~callee code_id (decl : L.decl) args =
 (** A call of the function that computes a closed term and returns a value of
     type [result]. The parameter of that function has type [Void], so no
     argument is passed. *)
-let closed_term_call (env : E.t) name ~code_id ~closure_symbol ~result =
-  { callee = Closure (closure_reference env name closure_symbol);
-    call_kind = Call_kind.direct_function_call code_id;
+let closed_term_call (env : E.t) name (ids : G.function_identifiers) ~result =
+  { callee = Closure (closure_reference env name ids.closure_symbol);
+    call_kind = Call_kind.direct_function_call ids.code_id;
     args = [];
     args_arity = Ty.closed_term_param_arity;
     result;
     narrow_result = false
   }
 
-let force_call env name ~code_id ~closure_symbol =
-  closed_term_call env name ~code_id ~closure_symbol ~result:Tobject
+let force_call env name ids = closed_term_call env name ids ~result:Tobject
 
 (** The call kind for C functions: through [caml_c_call], with arbitrary
     effects. *)
@@ -207,45 +206,30 @@ let missing_declaration_message env name =
 
 let full_application acc t env name args =
   let args = E.simples_of_args acc env args in
-  let check_arity (decl : L.decl) call =
-    if List.compare_lengths args decl.params = 0
-    then call ()
-    else
-      Misc.fatal_errorf
-        "Lcnf_calls: %s applied to %d arguments (Lcnf.read_file checks arities)"
-        name (List.length args)
-  in
-  match G.find_global t name with
-  | Some (Function { decl; code_id; closure_symbol; function_slot = _ }) ->
-    check_arity decl (fun () ->
-        let callee = closure_reference env name closure_symbol in
-        direct_call ~callee code_id decl args)
+  let global = G.find_global t name in
+  (match Option.bind global G.decl with
+  | Some decl when List.compare_lengths args decl.params <> 0 ->
+    Misc.fatal_errorf
+      "Lcnf_calls: %s applied to %d arguments (Lcnf.read_file checks arities)"
+      name (List.length args)
+  | Some _ | None -> ());
+  match global with
+  | Some (Function { decl; ids }) ->
+    let callee = closure_reference env name ids.closure_symbol in
+    direct_call ~callee ids.code_id decl args
   | Some (Constant { decl; symbol }) ->
-    check_arity decl (fun () -> Load_constant { symbol; ty = decl.result })
-  | Some (Inlined_constant { decl; value }) ->
-    check_arity decl (fun () -> Inline_value value)
-  | Some
-      (Lazy_constant { decl; index; code_id; closure_symbol; function_slot = _ })
-    ->
-    check_arity decl (fun () ->
-        let force = force_call env name ~code_id ~closure_symbol in
-        Force_constant { index; force; ty = decl.result })
-  | Some
-      (Recomputed_constant { decl; code_id; closure_symbol; function_slot = _ })
-    ->
-    check_arity decl (fun () ->
-        Call
-          (closed_term_call env name ~code_id ~closure_symbol
-             ~result:decl.result))
+    Load_constant { symbol; ty = decl.result }
+  | Some (Inlined_constant { value; decl = _ }) -> Inline_value value
+  | Some (Lazy_constant { decl; index; ids }) ->
+    Force_constant { index; force = force_call env name ids; ty = decl.result }
+  | Some (Recomputed_constant { decl; ids }) ->
+    Call (closed_term_call env name ids ~result:decl.result)
   | Some (Imported { decl; closure_symbol }) ->
-    check_arity decl (fun () -> imported_call closure_symbol decl args)
-  | Some (Runtime { decl; field }) ->
-    check_arity decl (fun () -> runtime_call t field decl args)
-  | Some (External { decl; symbol }) ->
-    check_arity decl (fun () -> c_call symbol decl args)
-  | Some (Missing_extern { decl; c_name }) ->
-    check_arity decl (fun () ->
-        Failing_application (missing_extern_message env c_name))
+    imported_call closure_symbol decl args
+  | Some (Runtime { decl; field }) -> runtime_call t field decl args
+  | Some (External { decl; symbol }) -> c_call symbol decl args
+  | Some (Missing_extern { c_name; decl = _ }) ->
+    Failing_application (missing_extern_message env c_name)
   | Some Missing_declaration ->
     Failing_application (missing_declaration_message env name)
   | Some (Unsupported_global reason) ->
@@ -263,8 +247,8 @@ let partial_application acc t env name args =
     | _ :: _ -> closure_call ~callee (E.simples_of_args acc env args)
   in
   match G.find_global t name with
-  | Some (Function { closure_symbol; _ }) ->
-    apply (Closure (closure_reference env name closure_symbol))
+  | Some (Function { ids; decl = _ }) ->
+    apply (Closure (closure_reference env name ids.closure_symbol))
   | Some (Imported { decl; closure_symbol }) when L.is_boxed_only decl ->
     apply (Closure (Simple.symbol closure_symbol))
   | Some (Runtime { decl; field }) when Ty.is_closure_compatible decl ->

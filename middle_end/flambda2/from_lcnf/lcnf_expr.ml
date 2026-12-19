@@ -492,9 +492,7 @@ and cases acc t env var type_name (alts : L.alt list) : RE.t =
 
 type function_definition =
   { decl : L.decl;
-    code_id : Code_id.t;
-    function_slot : Function_slot.t;
-    closure_symbol : Symbol.t;
+    ids : G.function_identifiers;
     params : L.binder list;
     result : L.ty;
     inline : L.inline_attribute;
@@ -621,7 +619,7 @@ let function_code acc t ~recursive_group (f : function_definition) =
     | [] -> Ty.closed_term_param_arity
     | _ :: _ -> Ty.param_arity f.params
   in
-  create_function acc t f.code_id ~decl:(Some f.decl)
+  create_function acc t f.ids.code_id ~decl:(Some f.decl)
     ~dbg:(B.decl_debuginfo t f.decl)
     ~params_arity ~result:f.result ~inline:f.inline ~recursive_group
     ~body:(fun env ~my_closure:_ ->
@@ -640,8 +638,8 @@ let function_code acc t ~recursive_group (f : function_definition) =
 
 let erased_code acc (t : G.t) =
   let kind = Ty.kind_of_ty Tobject in
-  create_function acc t (Acc.erased_code_id acc) ~decl:None ~dbg:Debuginfo.none
-    ~params_arity:(Flambda_arity.create_singletons [kind])
+  create_function acc t (Acc.erased_ids acc).code_id ~decl:None
+    ~dbg:Debuginfo.none ~params_arity:(Flambda_arity.create_singletons [kind])
     ~result:Tobject ~inline:Default_inline ~recursive_group:None
     ~body:(fun (env : E.t) ~my_closure ->
       let (_ : Variable.t), param = B.fresh_param "argument" kind in
