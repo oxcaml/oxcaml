@@ -1852,18 +1852,20 @@ let[@inline] lean_sarray_propagate_mark (_ : (_, _) Lean_sarray.t)
 
 (* References *)
 
-let[@inline] lean_st_mk_ref (a : Obj.t) = Lean_ref.make a
+let[@inline] lean_st_mk_ref (a : Lean_value.t) = Lean_ref.make a
 
 let[@inline] lean_st_ref_get (r : Lean_ref.t) = Lean_ref.get r
 
-let[@inline] lean_st_ref_put (r : Lean_ref.t) (a : Obj.t) = Lean_ref.put r a
+let[@inline] lean_st_ref_put (r : Lean_ref.t) (a : Lean_value.t) =
+  Lean_ref.put r a
 
 let[@inline] lean_st_ref_take (r : Lean_ref.t) = Lean_ref.take r
 
 let[@inline] lean_st_ref_ptr_eq (a : Lean_ref.t) (b : Lean_ref.t) =
   of_bool (a == b)
 
-let[@inline] lean_st_ref_swap (r : Lean_ref.t) (a : Obj.t) = Lean_ref.swap r a
+let[@inline] lean_st_ref_swap (r : Lean_ref.t) (a : Lean_value.t) =
+  Lean_ref.swap r a
 
 (* Thunks *)
 

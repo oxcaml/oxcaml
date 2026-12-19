@@ -353,15 +353,15 @@ type io_error = Lean_io.io_error
 type 'a io = ('a, io_error) result
 
 (** A new reference containing the value: [ST.Prim.mkRef]. *)
-val lean_st_mk_ref : Obj.t -> Lean_ref.t
+val lean_st_mk_ref : Lean_value.t -> Lean_ref.t
 
 (** The value of a reference: [ST.Prim.Ref.get]. If [lean_st_ref_take] has
     emptied the reference, this waits until the reference is filled again. *)
-val lean_st_ref_get : Lean_ref.t -> Obj.t
+val lean_st_ref_get : Lean_ref.t -> Lean_value.t
 
 (** Stores the value in a reference without waiting: [ST.Prim.Ref.put]. This is
     how a reference emptied by [lean_st_ref_take] is filled again. *)
-val lean_st_ref_put : Lean_ref.t -> Obj.t -> unit
+val lean_st_ref_put : Lean_ref.t -> Lean_value.t -> unit
 
 (** The value of a reference, which is left empty until [lean_st_ref_put] fills
     it again: [ST.Prim.Ref.take]. Lean's [modify] is a take followed by a put,
@@ -369,7 +369,7 @@ val lean_st_ref_put : Lean_ref.t -> Obj.t -> unit
     reference waits. A task that does so on a reference that it has itself
     emptied waits indefinitely, whereas Lean ends the program with the internal
     panic "null reference read" if no other thread can reach the reference. *)
-val lean_st_ref_take : Lean_ref.t -> Obj.t
+val lean_st_ref_take : Lean_ref.t -> Lean_value.t
 
 (** Whether two references are the same reference, as 1 or 0:
     [ST.Prim.Ref.ptrEq]. *)
@@ -378,7 +378,7 @@ val lean_st_ref_ptr_eq : Lean_ref.t -> Lean_ref.t -> int#
 (** Stores the value in a reference and returns the previous value:
     [ST.Prim.Ref.swap]. If [lean_st_ref_take] has emptied the reference, this
     waits until the reference is filled again. *)
-val lean_st_ref_swap : Lean_ref.t -> Obj.t -> Obj.t
+val lean_st_ref_swap : Lean_ref.t -> Lean_value.t -> Lean_value.t
 
 (** Lean's [IO.FS.Stream]: see [Lean_io.stream]. *)
 type stream = Lean_io.stream

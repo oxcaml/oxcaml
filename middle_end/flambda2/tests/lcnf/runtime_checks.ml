@@ -1025,11 +1025,11 @@ let check_copy () =
   | Some copied when copied != s && String.equal copied s -> ()
   | Some _ | None -> fail "the value of a promise");
   (* References and external objects. *)
-  refused "a reference" (R.lean_st_mk_ref (Obj.repr s)) "Refs cannot be copied";
+  refused "a reference" (R.lean_st_mk_ref (to_value s)) "Refs cannot be copied";
   refused "a nested reference"
-    (s, [R.lean_st_mk_ref (Obj.repr s)])
+    (s, [R.lean_st_mk_ref (to_value s)])
     "Refs cannot be copied";
-  let captured_ref = R.lean_st_mk_ref (Obj.repr s) in
+  let captured_ref = R.lean_st_mk_ref (to_value s) in
   refused "a reference in a closure"
     (fun () -> R.lean_st_ref_get captured_ref)
     "Refs cannot be copied";
@@ -1180,11 +1180,11 @@ let check_share () =
   let pair = task (), task () in
   let a, b = share pair in
   check (a == fst pair && b == snd pair) "tasks";
-  let reference () = R.lean_st_mk_ref (Obj.repr (unshared "r", unshared "r")) in
+  let reference () = R.lean_st_mk_ref (to_value (unshared "r", unshared "r")) in
   let pair = reference (), reference () in
   let a, b = share pair in
   check (a == fst pair && b == snd pair) "references";
-  let x, y = Obj.obj (R.lean_st_ref_get a) in
+  let x, y = Obj.obj (Lean_value.to_obj (R.lean_st_ref_get a)) in
   check (x != y && String.equal x y) "the value of a reference was shared";
   let promise = R.lean_io_promise_new () in
   (* Without [Sys.opaque_identity], the compiler would use the promise itself

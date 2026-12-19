@@ -32,25 +32,25 @@
 type t
 
 (** Creates a reference that contains the value: [ST.Prim.mkRef]. *)
-val make : Obj.t -> t @@ portable
+val make : Lean_value.t -> t @@ portable
 
 (** The value of the reference: [ST.Prim.Ref.get]. *)
-val get : t -> Obj.t
+val get : t -> Lean_value.t
 
 (** Empties the reference until [put] fills it again. Until then, [get], [take]
     and [swap] wait. A task that calls one of them on a reference that it has
     itself emptied waits indefinitely, whereas Lean ends the program with the
     internal panic "null reference read" if no other thread can reach the
     reference. *)
-val take : t -> Obj.t
+val take : t -> Lean_value.t
 
 (** Fills the reference without waiting. This is how a reference is given back
     after a [take]. *)
-val put : t -> Obj.t -> unit @@ portable
+val put : t -> Lean_value.t -> unit @@ portable
 
 (** Replaces the value of the reference and returns the old one:
     [ST.Prim.Ref.swap]. *)
-val swap : t -> Obj.t -> Obj.t
+val swap : t -> Lean_value.t -> Lean_value.t
 
 (** Performed by a task of the pool ([Lean_task]) that is waiting for another
     task to finish an operation, and cannot be notified when it has. *)

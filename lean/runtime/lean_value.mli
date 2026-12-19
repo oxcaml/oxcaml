@@ -36,6 +36,7 @@ type t
 (** The value as an [Obj.t], for code that inspects its representation. *)
 external to_obj : t -> Obj.t = "%identity"
 
-(** An [Obj.t] as a Lean value. The argument must be a Lean value. The
-    optimiser does not see through this conversion. *)
+(** An [Obj.t] as a Lean value. The argument must be a Lean value, or a value
+    that the runtime stores in place of one. The optimiser does not see through
+    this conversion. *)
 external unsafe_from_obj : Obj.t -> t = "%obj_magic"
