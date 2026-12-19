@@ -188,14 +188,14 @@ val expr_kind : expr -> int
     its physical identity and a number. Shallow terms are not recorded, since
     they are cheap to traverse again.
 
-    Terms are found by their hash, so equal terms that are separate objects have
-    the same key. Only the [per_key] most recent entries of a key are kept, so
-    that a lookup takes constant time when a term has many such subterms. Lean
-    does not record a subterm that is not shared. A term whose entry was dropped
-    is traversed again if it is encountered again. A traversal can therefore
-    take much longer than in Lean on a term that has, at several levels of
-    nesting, more than [per_key] equal subterms that are separate objects and
-    that each occur several times.
+    Terms are found by their hash. Equal terms have the same hash, and so have
+    terms that differ only in their metadata. Only the [per_key] most recent
+    entries of a key are kept, so that a lookup takes constant time when a term
+    has many subterms with the same hash. Lean does not record a subterm that is
+    not shared. A term whose entry was dropped is traversed again if it is
+    encountered again. A traversal can therefore take much longer than in Lean
+    on a term that has, at several levels of nesting, more than [per_key]
+    separate subterms with the same hash that each occur several times.
 
     A cache created with [~unrecorded:n] ignores the first [n] additions. A
     search uses this, since it records terms only to avoid visiting them again,
@@ -274,8 +274,10 @@ val lean_expr_abstract_range : expr -> Lean_nat.nat -> Lean_array.t -> expr
 (** A term with each subterm replaced by the result of the function for it,
     where that result is not [None]: [Expr.replace]. A term is visited before
     its subterms, and the subterms of a replaced term are not visited. A shared
-    subterm is visited once if it is deep enough for the traversal to record it,
-    and at each occurrence otherwise. *)
+    subterm that is too shallow for the traversal to record it is visited at
+    each occurrence. A deeper one is visited again only if its entry has been
+    dropped from the cache, which keeps eight entries for each hash (see
+    [Cache]). *)
 val lean_replace_expr : (expr -> expr option) -> expr -> expr
 
 (** The step of a search, as returned by the function given to

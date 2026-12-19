@@ -431,8 +431,8 @@ let unrecorded_by_search = 1024
 (** [e] with each subterm [m] under [offset] binders replaced by [f m offset],
     wherever that is not [None]. Subterms for which [skip] holds are left
     unchanged. With [~count_binders:false], [offset] is always 0, for an [f]
-    that does not depend on it. A shared subterm is then visited once, however
-    many binders its occurrences are under. *)
+    that does not depend on it. A shared subterm then has a single entry in the
+    cache, however many binders its occurrences are under. *)
 let replace ?(count_binders = true) e ~f ~skip =
   let cache = Cache.create () in
   let under_binder offset = if count_binders then offset + 1 else offset in

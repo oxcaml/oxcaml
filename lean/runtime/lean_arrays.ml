@@ -124,8 +124,8 @@ let lean_array_fswap (a : 'a lean_array) i j : 'a lean_array =
   then out_of_bounds j ~size:n
   else Lean_array.swap a i j
 
-(* No room is reserved for the elements. A capacity that Lean could not
-   allocate ends the program, as in Lean. *)
+(* No room is reserved for the elements. A capacity that no array can have as
+   its size causes an internal panic. *)
 let lean_mk_empty_array_with_capacity (n : nat) : 'a lean_array =
   let (_ : int) = count_words n ~limit:Sys.max_array_length ~below_bits:63 in
   Lean_array.empty ()
