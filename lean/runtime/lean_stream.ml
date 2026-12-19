@@ -196,31 +196,48 @@ let no_writes ~size : _ io = if size = 0 then Ok () else bad_file_descriptor ()
 
    C's [stderr] is unbuffered. C's [stdout] has a buffer of [size] bytes, and is
    line-buffered if it is a terminal. [pending] is the number of bytes written
-   since the last flush, which is the number that C's buffer would contain. *)
+   since the last flush, which is the number that C's buffer would contain. C
+   allocates the buffer at the first write that is not empty, which [started]
+   records. Until then the buffer has no room. *)
 type buffering =
   | Unbuffered
   | Buffered of
       { size : int;
         by_line : bool;
-        pending : int Atomic.t
+        pending : int Atomic.t;
+        started : bool Atomic.t
       }
 
 (* The number of bytes at the end of a write of [length] bytes that C's [fwrite]
    would leave in its buffer. [fwrite] writes the bytes before them to the
    descriptor, after the bytes already in the buffer. The result is [None] if
-   [fwrite] would write nothing to the descriptor. A line-buffered stream keeps
-   the bytes after the last newline of the write, whose number is [after_newline
-   ()] if the write has a newline. Any stream writes whole buffers once the
-   bytes no longer fit in one. *)
+   [fwrite] would write nothing to the descriptor.
+
+   A write that fits in the free part of the buffer is added to the buffer. A
+   line-buffered stream then writes the buffer up to the last newline of the
+   write, if it has one, and keeps the [after_newline ()] bytes that follow.
+   Otherwise the write fills the buffer, which is written, and the bytes that
+   remain are written directly as far as they amount to whole buffers. The bytes
+   left over are kept, except that a line-buffered stream writes those up to the
+   last newline. *)
 let left_in_buffer buffering ~length ~after_newline =
   match buffering with
   | Unbuffered -> Some 0
-  | Buffered { size; by_line; pending } -> (
-    match if by_line then after_newline () else None with
-    | Some _ as rest -> rest
-    | None ->
-      let total = Atomic.get pending + length in
-      if total > size then Some (Int.min length (total mod size)) else None)
+  | Buffered { size; by_line; pending; started } -> (
+    let after_newline = if by_line then after_newline () else None in
+    let free = if Atomic.get started then size - Atomic.get pending else 0 in
+    if length <= free
+    then after_newline
+    else
+      let left_over = (length - free) mod size in
+      match after_newline with
+      | Some rest -> Some (Int.min rest left_over)
+      | None -> Some left_over)
+
+let set_started buffering =
+  match buffering with
+  | Unbuffered -> ()
+  | Buffered { started; _ } -> Atomic.set started true
 
 let set_pending buffering count =
   match buffering with
@@ -269,7 +286,9 @@ let output_stream ~buffering ~writes channel =
   let output ~length ~after_newline write =
     protect (fun () ->
         Mutex.protect writes (fun () ->
-            match left_in_buffer buffering ~length ~after_newline with
+            let left = left_in_buffer buffering ~length ~after_newline in
+            if length > 0 then set_started buffering;
+            match left with
             | None ->
               write ~pos:0 ~len:length;
               add_pending buffering length
@@ -408,7 +427,8 @@ let stdout_buffering =
   Buffered
     { size = stdio_buffer_size Unix.stdout;
       by_line = Out_channel.isatty Out_channel.stdout;
-      pending = Atomic.make 0
+      pending = Atomic.make 0;
+      started = Atomic.make false
     }
 
 let flush_stdout () =

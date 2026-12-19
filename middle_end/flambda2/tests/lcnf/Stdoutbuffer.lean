@@ -67,7 +67,20 @@ def child (what : String) : IO Unit := do
     IO.print "partial"
     IO.eprintln "error 2"
     IO.println " line"
-  | _ => pure ()
+  | "long" =>
+    -- One write that is longer than the buffer of a terminal, with a newline
+    -- near its start.
+    IO.print ("p\n".pushn 'q' 3000)
+    IO.eprintln "E"
+    IO.println ""
+  | _ =>
+    if let ["first", size] := what.splitOn " " then
+      -- The first write of the program, and then a second write, each of
+      -- `size` bytes.
+      let bytes := "".pushn 'o' size.toNat!
+      IO.print bytes
+      IO.eprintln "E"
+      IO.print bytes
 
 /-- Runs `script` with `sh`. In the script, `"$0" "$@"` runs this program
 again to do `what`. The settings of the command `stdbuf`, which change how C
@@ -87,6 +100,15 @@ def together (what : String) (input : String := "") : IO String := do
   let out ← shell s!"printf '{input}' | \"$0\" \"$@\" 2>&1" what
   return out.stdout
 
+/-- The output of `what` on a terminal, made by the command `script`, without
+the carriage returns that the terminal adds. The result is `none` if that
+command cannot be used. -/
+def onTerminal (what : String) : IO (Option String) := do
+  let out ← shell
+    "command=; for word in \"$0\" \"$@\"; do command=\"$command '$word'\"; \
+     done; script -qec \"$command\" /dev/null < /dev/null" what
+  return if out.exitCode == 0 then some (out.stdout.replace "\r" "") else none
+
 def main (args : List String) : IO Unit := do
   if let [what] := args then
     child what
@@ -95,6 +117,12 @@ def main (args : List String) : IO Unit := do
   -- when the program ends.
   let parts := (← together "block").splitOn "E\n"
   IO.println s!"block: {parts.map (·.length)}"
+  -- A first write that is as long as C's buffer, whose size depends on the
+  -- system, is written at once. A second write of that length stays in the
+  -- buffer.
+  for size in [1024, 4096, 8192, 65536] do
+    let parts := (← together s!"first {size}").splitOn "E\n"
+    IO.println s!"first write of {size}: {parts.map (·.length)}"
   IO.println s!"read: {repr (← together "read" "typed\\n")}"
   let timed := (← together "timeit").splitOn "\n"
   IO.println s!"timeit: {timed.map (·.take 6)}"
@@ -107,13 +135,15 @@ def main (args : List String) : IO Unit := do
   -- On a terminal, made by the command `script`. The lines of the two streams
   -- appear in the order in which they were written, and a prompt appears
   -- before the read that follows it.
-  let terminal ← shell
-    "command=; for word in \"$0\" \"$@\"; do command=\"$command '$word'\"; \
-     done; script -qec \"$command\" /dev/null < /dev/null" "terminal"
-  if terminal.exitCode == 0 then
-    let lines := (terminal.stdout.replace "\r" "").splitOn "\n"
-    IO.println s!"terminal: {lines}"
+  if let some terminal ← onTerminal "terminal" then
+    IO.println s!"terminal: {terminal.splitOn "\n"}"
   else
     -- Without that command, the test only repeats what Lean prints.
     IO.println "terminal: [line 1, error 1, prompt> read 0, error 2, \
       partial line, ]"
+  -- The whole buffers of a long write appear at once, whatever they contain.
+  -- Of what is left, only the bytes after the last newline are kept.
+  if let some long ← onTerminal "long" then
+    IO.println s!"long: {(long.splitOn "\n").map (·.length)}"
+  else
+    IO.println "long: [1, 2047, 954, 0]"
