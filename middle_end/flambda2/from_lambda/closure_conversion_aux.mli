@@ -351,6 +351,9 @@ module Function_decls : sig
       | Unboxed_number of Flambda_kind.Boxable_number.t
       | Unboxed_float_record of int
 
+    (** The kinds replacing a value unboxed with this [unboxing_kind]. *)
+    val unboxed_kinds : unboxing_kind -> Flambda_kind.With_subkind.t list
+
     type unboxing_return_kind = unboxing_kind * Lambda.locality_mode
 
     type calling_convention =
