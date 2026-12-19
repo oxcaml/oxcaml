@@ -50,14 +50,14 @@ let pure value = { mark = Lean_mark.thunk; state = Value value }
 (** Runs the closure [f] of [t], whose state was [delayed] and which the caller
     has claimed. *)
 let run t f delayed =
-  Lean_ref.hold ();
+  Lean_task.hold ();
   match f () with
   | value ->
-    Lean_ref.release ();
+    Lean_task.release ();
     Atomic.Loc.set [%atomic.loc t.state] (Value value);
     value
   | exception exn ->
-    Lean_ref.release ();
+    Lean_task.release ();
     Atomic.Loc.set [%atomic.loc t.state] delayed;
     raise exn
 
@@ -65,7 +65,7 @@ let rec force_slow t spins =
   match Atomic.Loc.get [%atomic.loc t.state] with
   | Value value -> value
   | Forcing ->
-    Lean_ref.pause spins ~ready:(fun () ->
+    Lean_task.pause spins ~ready:(fun () ->
         match Atomic.Loc.get [%atomic.loc t.state] with
         | Forcing -> false
         | Value _ | Delayed _ -> true);

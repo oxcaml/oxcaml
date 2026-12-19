@@ -98,6 +98,13 @@ val drain_dropped : unit -> unit
     cross. *)
 val suspend : cell list -> bool @@ nonportable
 
+(** Suspends the task that the calling fiber is running, which is waiting for
+    another task to finish an operation and cannot be notified when it has. The
+    task is resumed once the queued items have been taken, whatever their
+    priorities, since the task being waited for may be one of them. Returns
+    [false], without waiting, if the task cannot be suspended. *)
+val yield : unit -> bool @@ nonportable
+
 (** Called when a worker is about to sleep inside a task that does not run in a
     fiber. The pool may run another task in its place, on a new worker if
     necessary. Lean creates threads for this without limit. Here, when no more

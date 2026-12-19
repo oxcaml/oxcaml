@@ -107,6 +107,10 @@ type _ Effect.t +=
   | Suspend : cell list -> unit Effect.t
         (** Performed by a task to wait until one of the tasks has finished.
         *)
+  | Yield : unit Effect.t
+        (** Performed by a task that is waiting for another task to finish an
+            operation, and cannot be notified when it has. The other task may
+            be waiting for its turn in the pool. *)
 
 let start_fiber :
     ((unit -> unit) -> unit -> (unit, unit) Effect.Deep.handler -> unit)
@@ -124,6 +128,11 @@ let suspend cells =
   match perform (Suspend cells) with
   | () -> true
   | exception Effect.Unhandled (Suspend _) -> false
+
+let yield () =
+  match perform Yield with
+  | () -> true
+  | exception Effect.Unhandled Yield -> false
 
 let report_failure exn ~what ~priority =
   match exn with
@@ -448,7 +457,7 @@ and handler ~priority : (unit, unit) Effect.Deep.handler =
                  resumed before the waiter was added to all of them. *)
               if Option.is_none (Atomic.Loc.get [%atomic.loc waiter.waiting])
               then List.iter (fun cell -> Cell.unlink cell waiter) cells)
-        | Lean_ref.Yield ->
+        | Yield ->
           Some
             (fun (continuation : (a, unit) Effect.Deep.continuation) ->
               (* What the task waits for is unknown, so all queued items go

@@ -51,33 +51,3 @@ val put : t -> Lean_value.t -> unit @@ portable
 (** Replaces the value of the reference and returns the old one:
     [ST.Prim.Ref.swap]. *)
 val swap : t -> Lean_value.t -> Lean_value.t
-
-(** Performed by a task of the pool ([Lean_task]) that is waiting for another
-    task to finish an operation, and cannot be notified when it has. *)
-type _ Effect.t += Yield : unit Effect.t
-
-(** Waits briefly for another task, for longer the longer the caller has already
-    waited. The argument is the number of previous waits. Where no task can
-    yield, waits until [ready ()], which indicates that the caller should try
-    again. For [Lean_thunk]. *)
-val pause : int -> ready:(unit -> bool) -> unit
-
-(** After [set_spinner spin], a domain waits for [ready ()] by calling
-    [spin ready] where no task can yield. For [Lean_task]. *)
-val set_spinner : ((unit -> bool) -> unit) @ portable -> unit
-
-(** The number of references (taken and not yet put back) and thunks (being
-    forced) held by the code running in this domain. [Lean_task] does not run
-    the callbacks of dropped promises while this number is not zero, since they
-    could wait indefinitely for one of these references or thunks. [Lean_task]
-    gives the count to the running task. *)
-val held : unit -> int @@ portable
-
-(** Sets the count returned by [held]. *)
-val set_held : int -> unit @@ portable
-
-(** Records that a thunk is being forced. For [Lean_thunk]. *)
-val hold : unit -> unit @@ portable
-
-(** Records that a thunk is no longer being forced. *)
-val release : unit -> unit @@ portable

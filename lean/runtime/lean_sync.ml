@@ -202,12 +202,12 @@ let rec acquire t request waiter =
     else acquire t request (Some waiter)
 
 (* Code that holds a lock, or waits for one, is recorded in the same way as code
-   that holds a reference ([Lean_ref.hold]). While it waits for a task, it
+   that holds a reference ([Lean_task.hold]). While it waits for a task, it
    therefore does not run the callbacks of dropped promises on its stack. Such a
    callback could wait for the same lock, which would then never be released. *)
 
 let lock t mode =
-  Lean_ref.hold ();
+  Lean_task.hold ();
   acquire t (request mode) None
 
 let rec try_acquire t request =
@@ -221,7 +221,7 @@ let rec try_acquire t request =
 
 let try_lock t mode =
   let acquired = try_acquire t (request mode) in
-  if acquired then Lean_ref.hold ();
+  if acquired then Lean_task.hold ();
   acquired
 
 (** Unlocking a lock that is not held is undefined in Lean, and does nothing
@@ -240,7 +240,7 @@ let rec unlock t =
     List.iter (fun waiter -> wake waiter.granted) (List.rev woken);
     match state.holders with
     | Free -> ()
-    | Readers _ | Writer _ -> Lean_ref.release ())
+    | Readers _ | Writer _ -> Lean_task.release ())
   else unlock t
 
 let rec sleep condition promise =

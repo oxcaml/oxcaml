@@ -136,14 +136,18 @@ let sleep_or_collect ~wait woken =
     Backoff.next_wait wait)
   else wait
 
+let hold = Context.hold
+
+let release = Context.release
+
 (** Calls [Pool.drain_dropped ()], unless the code running in this domain holds
-    a reference or a thunk ([Lean_ref.held]), for which a callback could wait
+    a reference or a thunk ([Context.held]), for which a callback could wait
     indefinitely. In that case an idle worker, a wait that holds nothing or the
     end of the program resolves the dropped promises instead. *)
-let drain_if_free () = if Lean_ref.held () = 0 then Pool.drain_dropped ()
+let drain_if_free () = if Context.held () = 0 then Pool.drain_dropped ()
 
 (** Whether there are dropped promises for a wait in this domain to resolve. *)
-let drainable () = Lean_ref.held () = 0 && Dropped.has_dropped ()
+let drainable () = Context.held () = 0 && Dropped.has_dropped ()
 
 (** A worker sleeps inside a task until [finished ()]. Any task that it runs in
     the meantime leaves its stack when it finishes or waits, whichever happens
@@ -166,9 +170,9 @@ let rec worker_waits ~wait (finished : unit -> bool) =
       Pool.worker_resumes ();
       worker_waits ~wait finished
 
-(** A worker spins inside a task that it cannot leave, until [ready ()].
-    [Lean_ref] waits in this way for a reference or a thunk held by another
-    task, as it cannot be notified when the other task releases it. In the
+(** A worker spins inside a task that it cannot leave, until [ready ()]. A task
+    waits in this way for a reference or a thunk held by another task
+    ([pause]), as it cannot be notified when the other task releases it. In the
     meantime the pool runs other tasks, possibly including the one that holds
     it, as in [worker_waits]. *)
 let rec worker_spins ready =
@@ -184,15 +188,18 @@ let rec worker_spins ready =
       Pool.worker_resumes ();
       worker_spins ready
 
-let () =
-  Lean_ref.set_spinner (fun ready ->
-      if Context.in_pool ()
-      then
-        (* [ready] cannot be called from another domain, so the end of the
-           program waits for this task to continue, as it does in Lean, whose
-           workers also spin in this case. *)
-        asleep_until (fun () -> true) (fun () -> worker_spins ready)
-      else Backoff.spin_until ready)
+let pause spins ~ready =
+  if spins < 1000
+  then Domain.cpu_relax ()
+  else if not (Pool.yield ())
+  then
+    if Context.in_pool ()
+    then
+      (* [ready] cannot be called from another domain, so the end of the
+         program waits for this task to continue, as it does in Lean, whose
+         workers also spin in this case. *)
+      asleep_until (fun () -> true) (fun () -> worker_spins ready)
+    else Backoff.spin_until ready
 
 (** A domain outside the pool waits for [finished ()]. If the pool is quiet, a
     task can now only be finished by another domain outside the pool, or by the
@@ -506,7 +513,7 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
    Dropped promises are resolved, and so the callbacks on them run, in only
    three places. The first is a domain that waits for a task ([wait_for],
    [worker_waits], [outside_waits]) while the code running there holds no
-   reference or thunk ([Lean_ref.held], [drain_if_free]). The second is an idle
+   reference or thunk ([Context.held], [drain_if_free]). The second is an idle
    worker of the pool, and the third is [finalize] itself. They are never
    resolved where Lean code may hold a lock of the runtime (on a reference being
    modified, a thunk being forced or a handle that it has locked), such as in

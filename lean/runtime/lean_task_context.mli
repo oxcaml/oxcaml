@@ -71,6 +71,27 @@ val fall_asleep : unit -> bool
 (** Records that the domain is no longer counted as asleep. *)
 val wake_up : unit -> unit
 
+(** The number of references and thunks held by the code running in this
+    domain: references taken and not yet put back, and thunks being forced. The
+    count belongs to the running task, and moves with a task that is removed
+    from the domain.
+
+    The count exists because a domain that waits for a task runs the synchronous
+    callbacks of dropped promises on its own stack. A wait inside
+    [IO.Ref.modify], or while a thunk is being forced, could therefore run a
+    callback that needs the same reference or thunk. That callback would wait
+    indefinitely for its own caller (see the test [Refwait]). Lean has no such
+    wait, as it resolves a dropped promise at the point where it is dropped.
+    While the count is not zero, a wait leaves those callbacks to an idle
+    worker, to a wait that holds nothing or to the end of the program. *)
+val held : unit -> int
+
+(** Adds one to the count returned by [held]. *)
+val hold : unit -> unit
+
+(** Subtracts one from the count returned by [held], unless it is zero. *)
+val release : unit -> unit
+
 (** Runs the function, which starts or resumes a fiber. If the first argument is
     a suspended task, the state that belongs to it replaces that of this domain
     while the function runs. For a new task, the function runs with no

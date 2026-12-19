@@ -35,7 +35,8 @@ type t =
     mutable in_fiber : bool; [@atomic]
     mutable in_pool : bool; [@atomic]
     mutable dedicated : bool; [@atomic]
-    mutable asleep : bool [@atomic]
+    mutable asleep : bool; [@atomic]
+    mutable held : int [@atomic]
   }
 
 let no_streams = { input = None; output = None; error = None }
@@ -47,7 +48,8 @@ let key =
         in_fiber = false;
         in_pool = false;
         dedicated = false;
-        asleep = false
+        asleep = false;
+        held = 0
       })
 
 (* The result must not be kept across anything that may wait, since the task
@@ -79,26 +81,44 @@ let fall_asleep () = Atomic.Loc.exchange [%atomic.loc (get ()).asleep] true
 
 let wake_up () = Atomic.Loc.set [%atomic.loc (get ()).asleep] false
 
+(* The count of held references and thunks has a cost, which should be removed.
+   Every [take] and [put] of a reference looks up the state of the domain and
+   updates the count, as does every forcing of a thunk. This includes every
+   [modify] and [modifyGet] of a reference. A [take] and [put] of a reference in
+   a loop takes 8.9 ns instead of 4.4 ns. The count is also only as accurate as
+   the pairing of [take] with [put]. Code that takes a reference and never puts
+   it back leaves the count raised, and waits on that domain then run no
+   callbacks. *)
+
+let held () = Atomic.Loc.get [%atomic.loc (get ()).held]
+
+let hold () = Atomic.Loc.incr [%atomic.loc (get ()).held]
+
+let release () =
+  let context = get () in
+  if Atomic.Loc.get [%atomic.loc context.held] > 0
+  then Atomic.Loc.decr [%atomic.loc context.held]
+
 let slice (resumed : suspended option) f =
   let context = get () in
   let current = Atomic.Loc.get [%atomic.loc context.current] in
   let streams = Atomic.Loc.get [%atomic.loc context.streams] in
   let in_fiber = Atomic.Loc.get [%atomic.loc context.in_fiber] in
-  let held = Lean_ref.held () in
+  let held = Atomic.Loc.get [%atomic.loc context.held] in
   (match resumed with
   | None ->
     Atomic.Loc.set [%atomic.loc context.streams] no_streams;
-    Lean_ref.set_held 0
+    Atomic.Loc.set [%atomic.loc context.held] 0
   | Some suspended ->
     Atomic.Loc.set [%atomic.loc context.current] suspended.current;
     Atomic.Loc.set [%atomic.loc context.streams] suspended.streams;
-    Lean_ref.set_held suspended.held);
+    Atomic.Loc.set [%atomic.loc context.held] suspended.held);
   Atomic.Loc.set [%atomic.loc context.in_fiber] true;
   let restore () =
     Atomic.Loc.set [%atomic.loc context.current] current;
     Atomic.Loc.set [%atomic.loc context.streams] streams;
     Atomic.Loc.set [%atomic.loc context.in_fiber] in_fiber;
-    Lean_ref.set_held held
+    Atomic.Loc.set [%atomic.loc context.held] held
   in
   Lean_exn.protect ~finally:restore f
 
@@ -113,5 +133,5 @@ let suspended continuation ~priority =
     rank = priority;
     current = Atomic.Loc.get [%atomic.loc context.current];
     streams = Atomic.Loc.get [%atomic.loc context.streams];
-    held = Lean_ref.held ()
+    held = Atomic.Loc.get [%atomic.loc context.held]
   }

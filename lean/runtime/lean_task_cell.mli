@@ -122,7 +122,7 @@ and suspended =
     rank : int;  (** The priority of the task. *)
     current : cell option;
     streams : streams;
-    held : int  (** Its [Lean_ref.held] count. *)
+    held : int  (** Its [Lean_task_context.held] count. *)
   }
 
 (** A task that waits for one of several tasks to finish. The waiter is

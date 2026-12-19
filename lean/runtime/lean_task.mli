@@ -139,6 +139,24 @@ val resolve : 'a promise -> 'a -> unit @@ portable
     before it is resolved. *)
 val promise_result : 'a promise -> 'a option t @@ portable
 
+(** Records that the code running in this domain holds a reference that it has
+    taken and not yet put back, a thunk that it is forcing, or a lock. A wait
+    for a task in such code does not run the callbacks of dropped promises,
+    since a callback could wait indefinitely for the same reference, thunk or
+    lock. The record belongs to the running task. For [Lean_ref], [Lean_thunk]
+    and [Lean_sync]. *)
+val hold : unit -> unit @@ portable
+
+(** Undoes one call of [hold]. Does nothing if there is none to undo. *)
+val release : unit -> unit @@ portable
+
+(** Waits briefly for another task to finish an operation on a reference or a
+    thunk, for longer the longer the caller has already waited. The first
+    argument is the number of previous waits. Where no task can yield, waits
+    until [ready ()], which indicates that the caller should try again. For
+    [Lean_ref] and [Lean_thunk]. *)
+val pause : int -> ready:(unit -> bool) -> unit
+
 (** The standard streams that the running task has redirected. They move with
     the task from one domain to another. [Lean_io] creates and reads them, and
     only one domain at a time uses them (see [lean_task.ml]). *)
