@@ -155,7 +155,9 @@ let rec fix_name name =
     first NUL character. *)
 let add_escaped buffer s =
   let s =
-    match String.index_opt s '\000' with Some i -> String.sub s 0 i | None -> s
+    match String.index_opt s '\000' with
+    | Some i -> String.sub s 0 i
+    | None -> s
   in
   String.iter
     (fun c ->

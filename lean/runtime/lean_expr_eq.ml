@@ -165,9 +165,9 @@ let rec syntaxes_compare a b =
   | Ident _, Atom _ -> 1
 
 (* The cost that Lean charges to a budgeted comparison of syntax before
-   comparing it. Lean charges for every field of every object reachable from
-   the syntax, every element of an array, and every byte of a string and of a
-   big number. Shared objects are counted each time they are reached. *)
+   comparing it. Lean charges for every field of every object reachable from the
+   syntax, every element of an array, and every byte of a string and of a big
+   number. Shared objects are counted each time they are reached. *)
 
 let charge_string budget s = consume budget (String.length s + 1)
 
@@ -371,8 +371,9 @@ let budgeted ~binders a b budget =
   (* A [USize] above the largest [int] is treated as the largest [int]. *)
   let budget = box_nativeint budget in
   let remaining =
-    if Nativeint.compare budget 0n < 0
-       || Nativeint.compare budget (Nativeint.of_int max_int) > 0
+    if
+      Nativeint.compare budget 0n < 0
+      || Nativeint.compare budget (Nativeint.of_int max_int) > 0
     then max_int
     else Nativeint.to_int budget
   in

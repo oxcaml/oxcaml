@@ -159,11 +159,9 @@ let rec level_is_explicit level =
   | Succ { level; _ } -> level_is_explicit level
   | Max _ | Imax _ | Param _ | Level_mvar _ -> false
 
-let level_has_mvar level =
-  Int64.to_int (level_data level) land (1 lsl 32) <> 0
+let level_has_mvar level = Int64.to_int (level_data level) land (1 lsl 32) <> 0
 
-let level_has_param level =
-  Int64.to_int (level_data level) land (1 lsl 33) <> 0
+let level_has_param level = Int64.to_int (level_data level) land (1 lsl 33) <> 0
 
 (* The constructors of levels that have sublevels. Their data is computed as by
    the computed field [Level.data] of Lean's [Level.lean]. *)
