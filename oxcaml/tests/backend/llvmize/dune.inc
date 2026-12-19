@@ -3,11 +3,11 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (= %{env:OXCAML_CLANG=} "")))
+   (= %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (action
   (progn
-   (echo "ERROR: OXCAML_CLANG environment variable not set.\nLlvmize tests require a custom LLVM build.\nPlease set OXCAML_CLANG to the path of your custom Clang binary.\nExample: export OXCAML_CLANG=/path/to/custom/clang\n")
+   (echo "ERROR: OXCAML_LLVM_BIN_DIR environment variable not set.\nLlvmize tests require a custom LLVM build.\nPlease set OXCAML_LLVM_BIN_DIR to the bin directory of your custom LLVM build.\nExample: export OXCAML_LLVM_BIN_DIR=/path/to/custom/llvm/bin\n")
    (bash "exit 1"))))
 
 (rule
@@ -15,12 +15,12 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (targets const_val.cmx const_val_main.cmx const_val.output.exe)
  (deps const_val.ml const_val_main.ml)
  (action
   (progn
-   (run %{bin:ocamlopt.opt} const_val.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} const_val.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} const_val_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} const_val.cmx const_val_main.cmx -opaque -o const_val.output.exe))))
 
@@ -29,7 +29,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps const_val.output.exe)
  (targets const_val.output.corrected)
@@ -43,7 +43,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps const_val.output const_val.output.corrected)
  (action
@@ -54,14 +54,14 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (targets int_ops_stub.o int_ops_data.cmx int_ops.cmx int_ops_main.cmx int_ops.output.exe)
  (deps int_ops_stub.c int_ops_data.ml int_ops.ml int_ops_main.ml (glob_files %{project_root}/runtime/caml/*.h) %{project_root}/runtime/caml/domain_state.tbl)
  (action
   (progn
-   (run clang int_ops_stub.c -c -g -O3 -I %{project_root}/runtime)
+   (run %{cc} int_ops_stub.c -c -g -O3 -I %{project_root}/runtime)
    (run %{bin:ocamlopt.opt} int_ops_data.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
-   (run %{bin:ocamlopt.opt} int_ops.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} int_ops.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} int_ops_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} int_ops_stub.o int_ops_data.cmx int_ops.cmx int_ops_main.cmx -opaque -o int_ops.output.exe))))
 
@@ -70,7 +70,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps int_ops.output.exe)
  (targets int_ops.output.corrected)
@@ -84,7 +84,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps int_ops.output int_ops.output.corrected)
  (action
@@ -95,13 +95,13 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (targets gcd_data.cmx gcd.cmx gcd_main.cmx gcd.output.exe)
  (deps gcd_data.ml gcd.ml gcd_main.ml)
  (action
   (progn
    (run %{bin:ocamlopt.opt} gcd_data.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
-   (run %{bin:ocamlopt.opt} gcd.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} gcd.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} gcd_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} gcd_data.cmx gcd.cmx gcd_main.cmx -opaque -o gcd.output.exe))))
 
@@ -110,7 +110,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps gcd.output.exe)
  (targets gcd.output.corrected)
@@ -124,7 +124,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps gcd.output gcd.output.corrected)
  (action
@@ -135,13 +135,13 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (targets array_rev_data.cmx array_rev.cmx array_rev_main.cmx array_rev.output.exe)
  (deps array_rev_data.ml array_rev.ml array_rev_main.ml)
  (action
   (progn
    (run %{bin:ocamlopt.opt} array_rev_data.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
-   (run %{bin:ocamlopt.opt} array_rev.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} array_rev.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} array_rev_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} array_rev_data.cmx array_rev.cmx array_rev_main.cmx -opaque -o array_rev.output.exe))))
 
@@ -150,7 +150,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps array_rev.output.exe)
  (targets array_rev.output.corrected)
@@ -164,7 +164,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps array_rev.output array_rev.output.corrected)
  (action
@@ -175,12 +175,12 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (targets float_ops.cmx float_ops_main.cmx float_ops.output.exe)
  (deps float_ops.ml float_ops_main.ml)
  (action
   (progn
-   (run %{bin:ocamlopt.opt} float_ops.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} float_ops.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} float_ops_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} float_ops.cmx float_ops_main.cmx -opaque -o float_ops.output.exe))))
 
@@ -189,7 +189,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps float_ops.output.exe)
  (targets float_ops.output.corrected)
@@ -203,7 +203,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps float_ops.output float_ops.output.corrected)
  (action
@@ -214,13 +214,13 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (targets many_args_defn.cmx many_args.cmx many_args_main.cmx many_args.output.exe)
  (deps many_args_defn.ml many_args.ml many_args_main.ml)
  (action
   (progn
-   (run %{bin:ocamlopt.opt} many_args_defn.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
-   (run %{bin:ocamlopt.opt} many_args.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} many_args_defn.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} many_args.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} many_args_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} many_args_defn.cmx many_args.cmx many_args_main.cmx -opaque -o many_args.output.exe))))
 
@@ -229,7 +229,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps many_args.output.exe)
  (targets many_args.output.corrected)
@@ -243,7 +243,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps many_args.output many_args.output.corrected)
  (action
@@ -254,12 +254,12 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (targets multi_ret.cmx multi_ret_main.cmx multi_ret.output.exe)
  (deps multi_ret.ml multi_ret_main.ml)
  (action
   (progn
-   (run %{bin:ocamlopt.opt} multi_ret.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} multi_ret.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} multi_ret_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} multi_ret.cmx multi_ret_main.cmx -opaque -o multi_ret.output.exe))))
 
@@ -268,7 +268,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps multi_ret.output.exe)
  (targets multi_ret.output.corrected)
@@ -282,7 +282,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps multi_ret.output multi_ret.output.corrected)
  (action
@@ -293,12 +293,12 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (targets indirect_call.cmx indirect_call_main.cmx indirect_call.output.exe)
  (deps indirect_call.ml indirect_call_main.ml)
  (action
   (progn
-   (run %{bin:ocamlopt.opt} indirect_call.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} indirect_call.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} indirect_call_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} indirect_call.cmx indirect_call_main.cmx -opaque -o indirect_call.output.exe))))
 
@@ -307,7 +307,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps indirect_call.output.exe)
  (targets indirect_call.output.corrected)
@@ -321,7 +321,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps indirect_call.output indirect_call.output.corrected)
  (action
@@ -332,13 +332,13 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (targets extcalls_defn.o extcalls.cmx extcalls_main.cmx extcalls.output.exe)
  (deps extcalls_defn.c extcalls.ml extcalls_main.ml (glob_files %{project_root}/runtime/caml/*.h) %{project_root}/runtime/caml/domain_state.tbl)
  (action
   (progn
-   (run clang extcalls_defn.c -c -g -O3 -I %{project_root}/runtime)
-   (run %{bin:ocamlopt.opt} extcalls.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{cc} extcalls_defn.c -c -g -O3 -I %{project_root}/runtime)
+   (run %{bin:ocamlopt.opt} extcalls.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} extcalls_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} extcalls_defn.o extcalls.cmx extcalls_main.cmx -opaque -o extcalls.output.exe))))
 
@@ -347,7 +347,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps extcalls.output.exe)
  (targets extcalls.output.corrected)
@@ -361,7 +361,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps extcalls.output extcalls.output.corrected)
  (action
@@ -372,12 +372,12 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (targets data_decl.cmx data_decl.output.exe)
  (deps data_decl.ml)
  (action
   (progn
-   (run %{bin:ocamlopt.opt} data_decl.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} data_decl.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} data_decl.cmx -opaque -o data_decl.output.exe))))
 
 (rule
@@ -385,7 +385,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps data_decl.output.exe)
  (targets data_decl.output.corrected)
@@ -399,7 +399,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps data_decl.output data_decl.output.corrected)
  (action
@@ -410,13 +410,13 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (targets exn_part1.cmx exn_part2.cmx exn_part3.cmx exn.output.exe)
  (deps exn_part1.ml exn_part2.ml exn_part3.ml)
  (action
   (progn
    (run %{bin:ocamlopt.opt} exn_part1.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
-   (run %{bin:ocamlopt.opt} exn_part2.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} exn_part2.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} exn_part3.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} exn_part1.cmx exn_part2.cmx exn_part3.cmx -opaque -o exn.output.exe))))
 
@@ -425,7 +425,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps exn.output.exe)
  (targets exn.output.corrected)
@@ -439,7 +439,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps exn.output exn.output.corrected)
  (action
@@ -450,12 +450,12 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (targets alloc.cmx alloc.output.exe)
  (deps alloc.ml)
  (action
   (progn
-   (run %{bin:ocamlopt.opt} alloc.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} alloc.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} alloc.cmx -opaque -o alloc.output.exe))))
 
 (rule
@@ -463,7 +463,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps alloc.output.exe)
  (targets alloc.output.corrected)
@@ -477,7 +477,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps alloc.output alloc.output.corrected)
  (action
@@ -488,13 +488,13 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (targets tailcall2.cmx tailcall.cmx tailcall.output.exe)
  (deps tailcall2.ml tailcall.ml)
  (action
   (progn
    (run %{bin:ocamlopt.opt} tailcall2.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
-   (run %{bin:ocamlopt.opt} tailcall.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} tailcall.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} tailcall2.cmx tailcall.cmx -opaque -o tailcall.output.exe))))
 
 (rule
@@ -502,7 +502,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps tailcall.output.exe)
  (targets tailcall.output.corrected)
@@ -516,7 +516,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps tailcall.output tailcall.output.corrected)
  (action
@@ -527,12 +527,12 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (targets switch.cmx switch.output.exe)
  (deps switch.ml)
  (action
   (progn
-   (run %{bin:ocamlopt.opt} switch.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} switch.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} switch.cmx -opaque -o switch.output.exe))))
 
 (rule
@@ -540,7 +540,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps switch.output.exe)
  (targets switch.output.corrected)
@@ -554,7 +554,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps switch.output switch.output.corrected)
  (action
@@ -565,13 +565,52 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
+ (targets cold.cmx cold_main.cmx cold.output.exe)
+ (deps cold.ml cold_main.ml)
+ (action
+  (progn
+   (run %{bin:ocamlopt.opt} cold.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} cold_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} cold.cmx cold_main.cmx -opaque -o cold.output.exe))))
+
+(rule
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{architecture} "amd64")
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
+ (alias runtest-llvmize)
+ (deps cold.output.exe)
+ (targets cold.output.corrected)
+ (action
+  (with-outputs-to
+   cold.output.corrected
+   (run ./cold.output.exe))))
+
+(rule
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{architecture} "amd64")
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
+ (alias runtest-llvmize)
+ (deps cold.output cold.output.corrected)
+ (action
+  (diff cold.output cold.output.corrected)))
+
+(rule
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{architecture} "amd64")
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (targets csel_stub.o csel.cmx csel.output.exe)
  (deps csel_stub.c csel.ml (glob_files %{project_root}/runtime/caml/*.h) %{project_root}/runtime/caml/domain_state.tbl)
  (action
   (progn
-   (run clang csel_stub.c -c -g -O3 -I %{project_root}/runtime)
-   (run %{bin:ocamlopt.opt} csel.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{cc} csel_stub.c -c -g -O3 -I %{project_root}/runtime)
+   (run %{bin:ocamlopt.opt} csel.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} csel_stub.o csel.cmx -opaque -o csel.output.exe))))
 
 (rule
@@ -579,7 +618,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps csel.output.exe)
  (targets csel.output.corrected)
@@ -593,7 +632,7 @@
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))
  (alias runtest-llvmize)
  (deps csel.output csel.output.corrected)
  (action

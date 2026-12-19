@@ -3,8 +3,8 @@
 set -eu
 
 ocamlopt=$1
-clang=$OXCAML_CLANG
-sancov=$(dirname "$clang")/sancov
+clang=$OXCAML_LLVM_BIN_DIR/clang
+sancov=$OXCAML_LLVM_BIN_DIR/sancov
 
 # clang links the executable, so that it adds the (static) UBSan runtime,
 # which contains the coverage runtime. It also compiles and instruments the
