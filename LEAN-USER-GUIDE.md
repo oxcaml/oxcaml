@@ -202,6 +202,27 @@ without using `Obj`. The interface therefore follows three rules.
   `unit -> Lean_types.Nat.t -> Lean_value.t -> Lean_value.t`. An instance
   whose type loses a variable in this way is not exported.
 
+An OxCaml type has no parameter for a parameter of a Lean type that is a
+value, such as `n` in `Vector α n`. The parameter is dropped where the
+representation of the type does not depend on it. This is the case for
+`Fin n` and `Vector α n`, and for a structure whose fields mention `n` only
+in proofs or in such types. Where the representation depends on the
+parameter, the type is not declared, and its values are `Lean_value.t`.
+With
+
+```lean
+structure Choice (b : Bool) (α β : Type) where
+  item : if b then α else β
+  tag : String
+```
+
+`Choice true α β` and `Choice false α β` are both `Lean_value.t`, and so
+are `α` and `β` in the type of a function that takes or returns one. A
+structure of this kind with one field at run time, which would otherwise be
+the type of that field, is the type of the field for the arguments given:
+if `Single k` has the only field `payload : k.Payload`, then `Single .num`
+is the type of `Kind.num.Payload`.
+
 A value of type `Lean_value.t` that comes from Lean code may only be passed
 back to Lean code where Lean expects a value of the same Lean type.
 

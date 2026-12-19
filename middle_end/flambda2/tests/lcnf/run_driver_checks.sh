@@ -550,6 +550,132 @@ END
     $ocamlopt $flags -c typevars_ill_typed.ml
 }
 
+# An OxCaml type has no parameter for a parameter of a Lean type that is a
+# value. Where the representation of a type depends on such a parameter, the
+# type is not declared and its values are [Lean_value.t]. OxCaml code that
+# reads a value built for one value of the parameter as one built for
+# another is then ill typed, unless it passes a [Lean_value.t] from one
+# Lean function to another. A structure with one field at run time is the
+# type of that field for the parameters given. A type whose representation
+# does not depend on the parameter is declared, also where it is recursive
+# or occurs in another type that has the parameter.
+check_value_parameters() {
+  local use
+  cat > Valueparams.lean <<'END'
+structure Choice (b : Bool) (α β : Type) where
+  item : if b then α else β
+  tag : String
+
+def rightChoice {α β : Type} (x : β) : Choice false α β := ⟨x, "right"⟩
+
+def getLeft {α β : Type} (x : Choice true α β) : α := x.item
+
+inductive Kind where
+  | num
+  | text
+
+def Kind.Payload : Kind → Type
+  | .num => Nat
+  | .text => String
+
+structure Single (k : Kind) where
+  payload : k.Payload
+
+def single (n : Nat) : Single .num := ⟨n⟩
+
+def Single.text (s : Single .text) : String := s.payload
+
+structure Wrapped (b : Bool) (α : Type) where
+  x : if b then α else Nat
+
+def wrapped (n : Nat) : Wrapped false String := ⟨n⟩
+
+def Wrapped.get {α : Type} (w : Wrapped true α) : α := w.x
+
+inductive Tree (b : Bool) where
+  | leaf (x : if b then Nat else String)
+  | node (children : List (Tree b))
+
+def tree : Tree true := .node [.leaf (1 : Nat)]
+
+def Tree.text : Tree false → String
+  | .leaf x => x
+  | .node _ => "node"
+
+structure Holder (b : Bool) where
+  inner : Choice b Nat String
+  count : Nat
+
+def holder : Holder false := ⟨⟨"s", "t"⟩, 2⟩
+
+def Holder.left (h : Holder true) : Nat := h.inner.item
+
+structure Bounded (n : Nat) where
+  val : Fin n
+  name : String
+
+def bounded : Bounded 5 := ⟨3, "three"⟩
+
+def Bounded.get {n : Nat} (b : Bounded n) : Nat := b.val
+
+structure Pool (n : Nat) where
+  items : Array (Bounded n)
+  tag : String
+
+def pool : Pool 5 := ⟨#[bounded], "pool"⟩
+
+inductive Rose (n : Nat) where
+  | node (label : Fin n) (children : List (Rose n))
+
+def rose : Rose 3 := .node 1 [.node 2 []]
+END
+  cat > valueparams_values.ml <<'END'
+module V = Valueparams
+
+let nat = Lean_types.Nat.of_int
+
+let show = Lean_types.Nat.to_string
+
+let one = V.single (nat 1)
+END
+  cat valueparams_values.ml - > valueparams_client.ml <<'END'
+
+let rec size (V.Node (_, children) : V.rose) =
+  List.fold_left (fun n child -> n + size child) 1 children
+
+let () =
+  Lean_types.Program.start ();
+  print_endline (show one);
+  print_endline (V.single_text "text");
+  let b = V.bounded in
+  Printf.printf "%s %s %s\n" (show b.val_) b.name
+    (show (V.bounded_get (nat 5) b));
+  Printf.printf "%d %s\n" (Lean_types.Array.length V.pool.items) V.pool.tag;
+  Printf.printf "%d\n" (size V.rose)
+END
+  compile -c Valueparams.lean || return 1
+  compile $libs Valueparams.cmx valueparams_client.ml -o valueparams.exe \
+    || return 1
+  runs valueparams.exe 0 '1\ntext\n3 three 3\n1 pool\n2\n' || return 1
+  while IFS= read -r use; do
+    { cat valueparams_values.ml; echo "let _ = $use"; } \
+      > valueparams_ill_typed.ml
+    fails_with "but an expression was expected of type" \
+      $ocamlopt $flags -c valueparams_ill_typed.ml || return 1
+  done <<'END'
+V.right_choice () () (nat 1)
+V.single_text one
+(V.wrapped_get () (V.wrapped (nat 1)) : string)
+END
+  for use in choice single wrapped tree holder; do
+    if grep -q -E "^(type|and) ([^=]* )?$use( |\$)" ../_lean/Valueparams.mli
+    then
+      echo "  $check: ../_lean/Valueparams.mli declares the type $use"
+      return 1
+    fi
+  done
+}
+
 # Lean declarations that would have the same OxCaml name are given different
 # names. The declaration that is spelt as the OxCaml name keeps it, and each
 # of the others is named after its own Lean name. A name therefore does not
@@ -3077,6 +3203,7 @@ for check in stale_interface several_inputs archive_order \
     lost_ctoridx_position type_variables distinct_names \
     primitives_of_earlier_files \
     main_not_last \
+    value_parameters \
     library_units_kept \
     for_pack \
     quoted_module_in_archive \

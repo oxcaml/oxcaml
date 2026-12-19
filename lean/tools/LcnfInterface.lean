@@ -48,6 +48,11 @@ therefore records the type variables that it loses in this way (see `lose`).
 Such a variable becomes `Lean_value.t` throughout the type of a value, and a
 type that loses one of its parameters is declared abstract.
 
+An OxCaml type has no parameter for a parameter of a Lean type that is a
+value. A type whose representation depends on such a parameter is therefore
+not declared, and its values have the type `Lean_value.t` (see
+`dependsOnValue`).
+
 The choices made here also determine the shape of the unit. The declarations
 that have values in the interface are the roots of the unit. The units whose
 types the interface names are among the dependencies of the unit. The type of
@@ -297,6 +302,12 @@ structure MliState where
   /-- The type variables in scope that the translation in progress has lost
   (see `lose`). -/
   lost : Std.HashSet String := {}
+  /-- For each inductive type examined so far, whether its representation
+  depends on a parameter that is a value (see `dependsOnValue`). -/
+  dependent : Std.HashMap Name Bool := {}
+  /-- Whether the translation in progress has lost a part of a type in which
+  one of the `values` of the context occurs (see `lose`). -/
+  lostValue : Bool := false
 
 structure MliContext where
   modIdx : ModuleIdx
@@ -312,6 +323,9 @@ structure MliContext where
   /-- The number of trivial structures being expanded (see
   `maxTrivialDepth`). -/
   depth : Nat := 0
+  /-- The parameters in scope that are values, while `dependsOnValue`
+  examines the type that has them. -/
+  values : List FVarId := []
 
 abbrev TyM := ReaderT MliContext (StateRefT MliState MetaM)
 
@@ -406,7 +420,10 @@ def typeVars (info : InductiveVal) : MetaM (Array (Option String)) :=
 name. A structure with one relevant field comes with the description of that
 field. Its interface declares it either as an abbreviation of the type of
 the field, or as an abstract type (see `keepsParams`). The other types are
-those whose interface declares them as variants, records or abstract types. -/
+those whose interface declares them as variants, records or abstract types.
+A type whose representation depends on a parameter that is a value is among
+these types, although the interface does not declare it (see
+`dependsOnValue`). -/
 def declaredTypes (modIdx : ModuleIdx) :
     CoreM (Array (Name × InductiveVal × Option TrivialStructureInfo)) := do
   let env ← getEnv
@@ -466,11 +483,16 @@ def scalarTy (type : Expr) : Ty :=
 /-- Records that the translation dropped `e`, which is part of a Lean type,
 or turned it into `Lean_value.t`. The type variables in scope that occur in
 `e` are then lost: OxCaml no longer relates these occurrences to the others.
-Parts that are erased at run time, such as proofs, are not recorded. -/
+Parts that are erased at run time, such as proofs, are not recorded. An
+occurrence in `e` of one of the `values` of the context is recorded as
+well. -/
 def lose (e : Expr) : TyM Unit := do
-  for (x, v) in (← read).vars do
+  let ctx ← read
+  for (x, v) in ctx.vars do
     if e.containsFVar x then
       modify fun s => { s with lost := s.lost.insert v }
+  if ctx.values.any e.containsFVar then
+    modify fun s => { s with lostValue := true }
 
 /-- The result of `act`, with the type variables that it lost. -/
 def withLost (act : TyM α) : TyM (α × Std.HashSet String) := do
@@ -572,6 +594,9 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
   let ctx ← read
   let inModule := (← getEnv).getModuleIdxFor? c == some ctx.modIdx
   -- The arguments at the parameters that have no type variable are dropped.
+  -- The representation of a declared type does not depend on a parameter
+  -- that is a value (see `dependsOnValue`), so a value of the context that
+  -- occurs in a dropped argument is not lost.
   let apply (entry : TypeEntry) : TyM Ty := do
     let mut tys := #[]
     for i in [0:args.size] do
@@ -583,7 +608,7 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
       else
         let type ← Meta.inferType args[i]!
         unless ← Meta.isProp type <||> Meta.isTypeFormerType type do
-          lose args[i]!
+          withReader (fun c => { c with values := [] }) (lose args[i]!)
     return .con entry.name tys.toList
   -- The type as the interface of another unit declares it.
   let foreign : TyM Ty := do
@@ -597,15 +622,20 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
   | none => lost
   | some (some trivial) =>
     if ctx.depth > maxTrivialDepth then return ← lost
-    if (← keepsParams c info trivial) && (!inModule || ctx.expand) then
-      trivialTy trivial us args
+    let kept ← keepsParams c info trivial
+    if kept && (!inModule || ctx.expand) then trivialTy trivial us args
+    else if ← dependsOnValue info then
+      -- The type of the field is translated for these arguments, since no
+      -- declaration of the structure describes it for all of them.
+      if kept then trivialTy trivial us args else lost
     else if inModule then
       match ← trivialEntry c info trivial with
       | some entry => apply entry
       | none => lost
     else foreign
   | some none =>
-    if inModule then
+    if ← dependsOnValue info then lost
+    else if inModule then
       match (← get).types[c]? with
       | some entry => apply entry
       | none => lost
@@ -659,6 +689,59 @@ partial def keepsParams (c : Name) (info : InductiveVal)
   modify fun s =>
     { s with kept := s.kept.insert c kept, foreignModules := named }
   return kept
+
+/-- Whether the representation of the values of an inductive type depends on
+one of its parameters that is a value, as that of
+
+    structure Choice (b : Bool) (α β : Type) where
+      item : if b then α else β
+      tag : String
+
+depends on `b`. An OxCaml type has no such parameter. If the interface
+declared `Choice`, `Choice true α β` and `Choice false α β` would be the
+same OxCaml type, and a client could pass a value of one to Lean code that
+expects a value of the other. Such a type is therefore not declared, and its
+values have the type `Lean_value.t`, as those of an indexed family have.
+
+The types of the fields are translated to determine this. The representation
+depends on a parameter if the translation loses a part of a type in which
+the parameter occurs (see `lose`). The parameters examined are those that
+have no OxCaml type parameter and are not proofs. The types of a mutual
+declaration have the same parameters, and are examined together. While they
+are examined, an occurrence of one of them in a field counts as a type whose
+representation does not depend on its parameters. -/
+partial def dependsOnValue (info : InductiveVal) : TyM Bool := do
+  if let some known := (← get).dependent[info.name]? then return known
+  let record (depends : Bool) : TyM Unit := modify fun s =>
+    { s with dependent := info.all.foldl (·.insert · depends) s.dependent }
+  record false
+  let env ← getEnv
+  Meta.forallBoundedTelescope info.type (some info.numParams) fun ps _ => do
+    let values ← ps.toList.filterM fun p => do
+      let type ← Meta.inferType p
+      return !(← isFamilyBinder type <||> Meta.isProp type)
+    if values.isEmpty then return false
+    -- As in `keepsParams`, the units that this translation names are not all
+    -- named by the interface.
+    let named := (← get).foreignModules
+    let outer := (← get).lostValue
+    modify fun s => { s with lostValue := false }
+    let ctx :=
+      { modIdx := (← read).modIdx, values := values.map (·.fvarId!),
+        expand := true }
+    for n in info.all do
+      let some (.inductInfo info) := env.find? n | continue
+      for c in info.ctors do
+        let some (.ctorInfo ctor) := env.find? c | continue
+        let type ← Meta.instantiateForall ctor.type ps
+        Meta.forallBoundedTelescope type (some ctor.numFields) fun fields _ =>
+          for field in fields do
+            discard <| withReader (fun _ => ctx)
+              (toTy (← Meta.inferType field))
+    let depends := (← get).lostValue
+    record depends
+    modify fun s => { s with lostValue := outer, foreignModules := named }
+    return depends
 
 /-- The declaration of a trivial structure of the module, which is made when
 it is first requested. The structure is declared as an abbreviation of the
@@ -778,7 +861,9 @@ def ctorNames (ctors : Array Name) : Array String :=
     upperIdent (.str .anonymous last)
   distinct ctors short fun ctor => s!"{short ctor}_Lean_{ctor.mangle ""}"
 
-/-- Declares the types of the module (see `declaredTypes`). -/
+/-- Declares the types of the module (see `declaredTypes`), except those
+whose representation depends on a parameter that is a value (see
+`dependsOnValue`). -/
 def declareTypes (modIdx : ModuleIdx) : TyM Unit := do
   let env ← getEnv
   let declared ← declaredTypeNames modIdx
@@ -792,6 +877,7 @@ def declareTypes (modIdx : ModuleIdx) : TyM Unit := do
     if trivial.isNone then
       datas := datas.push (info, ← registerType n info name)
   for (info, entry) in datas do
+    if ← dependsOnValue info then continue
     let lhs := s!"{typeParams entry.vars}{entry.name}"
     let decl ←
       match ← dataFields info entry with
@@ -811,7 +897,7 @@ def declareTypes (modIdx : ModuleIdx) : TyM Unit := do
   -- interface uses it, since the interfaces of other units refer to it.
   for (n, info, trivial, _) in declared do
     if let some trivial := trivial then
-      unless ← keepsParams n info trivial do
+      unless ← keepsParams n info trivial <||> dependsOnValue info do
         discard <| trivialEntry n info trivial
 
 /-- Makes the type of a declaration agree with its parameters in LCNF, which
