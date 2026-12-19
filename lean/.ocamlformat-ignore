@@ -8,8 +8,12 @@ runtime/lean_array.mli
 runtime/lean_backoff.ml
 runtime/lean_backoff.mli
 runtime/lean_expr.ml
+runtime/lean_collect.ml
+runtime/lean_collect.mli
 runtime/lean_exit.ml
 runtime/lean_exit.mli
+runtime/lean_exn.ml
+runtime/lean_exn.mli
 runtime/lean_expr.mli
 runtime/lean_expr_core.ml
 runtime/lean_expr_core.mli

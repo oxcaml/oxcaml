@@ -59,20 +59,6 @@ let[@inline] to_value (x : 'a) = Lean_value.unsafe_from_obj (Obj.repr x)
 
 let[@inline] of_value (x : Lean_value.t) : 'a = Obj.obj (Lean_value.to_obj x)
 
-external reraise : exn -> 'a @@ portable = "%reraise"
-
-(** Runs [f ()] and then [finally ()], whether or not [f] raises. An exception
-    raised by [f] is raised again with its backtrace. [finally] must not raise.
-*)
-let protect ~finally f =
-  match f () with
-  | result ->
-    finally ();
-    result
-  | exception exn ->
-    finally ();
-    reraise exn
-
 (** The continuation of a waiting task. It is resumed only once, by the worker
     that takes it from a queue. The stack of a task can only reach what the task
     could reach while it ran, and the worker that the task leaves keeps no
@@ -536,26 +522,6 @@ let continue :
 let perform : (unit Effect.t -> unit) @ portable =
   Obj.magic_portable (Effect.perform [@alert "-unsafe_effects"])
 
-(* A stack overflow is an asynchronous exception, which can only be caught by a
-   handler installed by [Sys.with_async_exns]. Such a handler covers the whole
-   domain, whichever fiber it is running. Lean aborts the program when the stack
-   of any thread overflows, so the body of each domain of the pool is run inside
-   such a handler. *)
-let with_async_exns : ((unit -> unit) -> unit) @ portable =
-  Obj.magic_portable Sys.with_async_exns
-
-let in_domain (body : unit -> unit) () =
-  match with_async_exns body with
-  | () -> ()
-  | exception Stack_overflow -> Lean_exit.stack_overflow ()
-
-(** Runs [body ()] and then [over ()], whether or not [body] raises. An
-    asynchronous exception raised by [body], such as [Sys.Break] from a
-    finaliser or a signal handler, is raised again here as an ordinary
-    exception. A stack overflow ends the program instead, as in [in_domain]. *)
-let until_over (body : unit -> unit) ~over =
-  protect ~finally:over (in_domain body)
-
 (* Lean closures *)
 
 (** Applies [f], a Lean closure, to [x]. *)
@@ -691,145 +657,69 @@ let[@inline] at_capacity s = running s - Atomic.get resolving >= max_workers
 (** How many promises have not been resolved. *)
 let unresolved = Atomic.make 0
 
-(* The promises that may not have been resolved yet, each with a weak pointer to
-   it. The finaliser of a promise is run by the domain that created it, at its
-   next poll, which may be a long time away for a sleeping domain. However, once
-   a collection has found a promise unreachable, any domain can see that its
-   weak pointer is empty ([collect]). A resolved promise releases its task
-   immediately, so that the value of the task is not kept alive, and is removed
-   from the list later. *)
-type registered : value mod portable contended =
-  { promise : Obj.t Weak.t;
-    registration : registration
-  }
-[@@unsafe_allow_any_mode_crossing
-  "The weak pointer is set before the entry is published, and only checked
-   afterwards, which any domain may do."]
-
-let promises : registered list Atomic.t = Atomic.make []
-
-(** The number of promises in [promises], and the number that it contained when
-    it was last swept. *)
-let registered = Atomic.make 0
-
-let swept = Atomic.make 0
+(* The promises that may not have been resolved yet. The finaliser of a promise
+   is run by the domain that created it, at its next poll, which may be a long
+   time away for a sleeping domain. However, once a collection has found a
+   promise unreachable, any domain can see that it is ([collect]). A resolved
+   promise releases its task immediately, so that the value of the task is not
+   kept alive, and is removed from the registry later. *)
+let promises : registration Lean_collect.registry =
+  Lean_collect.registry ~min_sweep:1000
 
 (** Removes the resolved promises from [promises], and moves those that have
     been found unreachable to [dropped]. Returns the number of unreachable
     promises found. *)
 let sweep_promises () =
   let found = ref 0 in
-  let all = Atomic.exchange promises [] in
-  let kept =
-    List.filter
-      (fun r ->
-        match Atomic.Loc.get [%atomic.loc r.registration.pending] with
-        | None -> false
-        | Some task ->
-          if finished task
-          then false
-          else if Weak.check r.promise 0
-          then true
-          else (
-            drop task;
-            incr found;
-            false))
-      all
-  in
-  (* The promises registered during the sweep are added to the kept ones, rather
-     than the other way round, because only the former are copied. *)
-  let rec put_back kept =
-    if not (Atomic.compare_and_set promises [] kept)
-    then put_back (List.rev_append (Atomic.exchange promises []) kept)
-  in
-  put_back kept;
-  let count = List.length kept in
-  Atomic.set registered count;
-  Atomic.set swept count;
+  Lean_collect.sweep promises (fun registration ~reachable ->
+      match Atomic.Loc.get [%atomic.loc registration.pending] with
+      | None -> false
+      | Some task ->
+        if finished task
+        then false
+        else if reachable
+        then true
+        else (
+          drop task;
+          incr found;
+          false));
   !found
 
 let register (promise : Obj.t) registration =
-  let weak = Weak.create 1 in
-  Weak.set weak 0 (Some promise);
-  let entry = { promise = weak; registration } in
-  let rec push () =
-    let old = Atomic.get promises in
-    if not (Atomic.compare_and_set promises old (entry :: old)) then push ()
-  in
-  push ();
-  if Atomic.fetch_and_add registered 1 > 2 * Int.max 1000 (Atomic.get swept)
+  if Lean_collect.register promises ~owner:promise registration
   then ignore (sweep_promises () : int)
-
-(** When the last collection ended and how long it took, in nanoseconds. The
-    duration is the elapsed time or, if it is longer, the processor time used by
-    the program during the collection, as it is when many domains take part in
-    the collection. *)
-let last_collection = Atomic.make (0, 0)
-
-(** The number of collections running. A collection that is due only to the
-    passage of time ([collect_after]) starts only when no other is running, and
-    claims this counter. *)
-let collecting = Atomic.make 0
 
 (** How long after the last collection the next collection for dropped promises
     is due ([collect_for_promises]), for the whole program. *)
 let promise_wait = Atomic.make Backoff.first_wait
 
-(** Runs a collection that [collecting] already counts, and removes it from the
-    count when it is over, even if a finaliser raises an exception during the
-    collection ([until_over]). *)
-let rec collect_claimed () =
-  until_over collection ~over:(fun () -> Atomic.decr collecting)
-
-and collection () =
-  let start = Backoff.now () in
-  let start_cpu = Sys.time () in
-  Gc.full_major ();
+(** What the scheduler does after a collection. The promises that the collection
+    found unreachable are moved to [dropped]. The sleeping domains are woken, so
+    that they run the finalisers that the collection has left for them. *)
+let collected () =
   if sweep_promises () > 0 then Atomic.set promise_wait Backoff.first_wait;
   Atomic.incr collections;
   wake_workers ();
-  wake_waiters ();
-  let stop = Backoff.now () in
-  let cpu = Float.to_int ((Sys.time () -. start_cpu) *. 1e9) in
-  Atomic.set last_collection (stop, Int.max cpu (stop - start))
+  wake_waiters ()
 
 (** Runs a full collection. Afterwards, the promises that it found unreachable
     are in [dropped], and the handles of [Lean_io] that it found unreachable are
     closed, or will be closed when the domains that created them poll. Those
     domains are woken so that they do so. *)
-let collect () =
-  Atomic.incr collecting;
-  collect_claimed ()
+let collect () = Lean_collect.collect ~after:collected
 
-(** Calls [collect ()] if no collection is running and if, since the last
-    collection ended, at least [wait] nanoseconds and ten times its duration
-    have passed. These collections therefore take at most about a tenth of the
-    time, and of one processor. Returns whether a collection was run. *)
-let collect_after ~wait =
-  if Atomic.compare_and_set collecting 0 1
-  then (
-    let ended, took = Atomic.get last_collection in
-    if Backoff.now () - ended >= Int.max wait (10 * took)
-    then (
-      collect_claimed ();
-      true)
-    else (
-      Atomic.decr collecting;
-      false))
-  else false
+let collect_if_due () = Lean_collect.collect_if_due ~after:collected
 
-(** [collect_after], at most once every hundredth of a second. *)
-let collect_if_due () = collect_after ~wait:Backoff.first_wait
-
-(** [collect_after], for a domain waiting for something that only a dropped
-    promise can bring about. The interval is a hundredth of a second at first,
+(** [Lean_collect.collect_after], for a domain waiting for something that only a
+    dropped promise can bring about. The interval is a hundredth of a second at first,
     and is doubled each time up to a second, for the whole program, until a
     collection finds a dropped promise. Every wait goes through this function. A
     program with no unresolved promise has none to find, and never collects
     here. *)
 let collect_for_promises () =
   let wait = Atomic.get promise_wait in
-  if Atomic.get unresolved > 0 && collect_after ~wait
+  if Atomic.get unresolved > 0
+     && Lean_collect.collect_after ~wait ~after:collected
   then (
     ignore
       (Atomic.compare_and_set promise_wait wait (Backoff.next_wait wait)
@@ -894,7 +784,7 @@ let slice (resumed : suspended option) f =
     Atomic.Loc.set [%atomic.loc context.in_fiber] in_fiber;
     Lean_ref.set_held held
   in
-  protect ~finally:restore f
+  Lean_exn.protect ~finally:restore f
 
 (** Runs [f ()] without the redirected streams of the caller, since a new task
     starts with none, even when it runs on the stack of a task that waits for
@@ -903,7 +793,7 @@ let slice (resumed : suspended option) f =
 let without_streams f =
   let streams = streams () in
   set_streams no_streams;
-  protect ~finally:(fun () -> set_streams streams) f
+  Lean_exn.protect ~finally:(fun () -> set_streams streams) f
 
 (** As [without_streams], for starting [cell] on the stack of this domain. As in
     Lean, a synchronous task runs with the streams of the code that finishes the
@@ -1064,7 +954,8 @@ and enqueue item ~first =
   | `Nothing -> ()
 
 and spawn_worker () =
-  match (Domain.Safe.spawn [@alert "-use_multicore"]) (in_domain worker) with
+  match (Domain.Safe.spawn [@alert "-use_multicore"]) (fun () ->
+        Lean_exn.with_async_exns worker) with
   | (_ : unit Domain.t) -> ()
   | exception ((Failure _ | Sys_error _ | Out_of_memory) as exn) ->
     spawn_failed exn;
@@ -1112,7 +1003,8 @@ and start_dedicated (cell : cell) =
       Atomic.Loc.set [%atomic.loc (context ()).dedicated] true;
       run_dedicated (Start cell)
     in
-    match (Domain.Safe.spawn [@alert "-use_multicore"]) (in_domain body) with
+    match (Domain.Safe.spawn [@alert "-use_multicore"]) (fun () ->
+          Lean_exn.with_async_exns body) with
     | (_ : unit Domain.t) -> ()
     | exception ((Failure _ | Sys_error _ | Out_of_memory) as exn) ->
       spawn_failed exn;
@@ -1400,7 +1292,7 @@ let rec change_sleepers f =
 let asleep_until (woken : unit -> bool) f =
   let sleeper = { woken } in
   change_sleepers (fun all -> sleeper :: all);
-  protect
+  Lean_exn.protect
     ~finally:(fun () ->
       change_sleepers (List.filter (fun other -> other != sleeper)))
     f
