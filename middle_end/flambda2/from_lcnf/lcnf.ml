@@ -484,6 +484,12 @@ let parse_sexps (s : string) : sexp list =
   in
   go 0 ~enclosing:[] ~items:[]
 
+(** The number of elements of a list that an outline shows. *)
+let outline_length = 8
+
+(** The depth of nested lists that an outline shows. *)
+let outline_depth = 2
+
 (** Prints the outline of an s-expression. *)
 let rec print_sexp_to_depth depth ppf sexp =
   match sexp.form with
@@ -492,15 +498,15 @@ let rec print_sexp_to_depth depth ppf sexp =
   | List [] -> Format.pp_print_string ppf "()"
   | List (_ :: _) when depth <= 0 -> Format.pp_print_string ppf "(...)"
   | List (_ :: _ as l) ->
-    let shown = List.filteri (fun i _ -> i < 8) l in
+    let shown = List.filteri (fun i _ -> i < outline_length) l in
     Format.fprintf ppf "(%a%s)"
       (Format.pp_print_list
          ~pp_sep:(fun ppf () -> Format.pp_print_char ppf ' ')
          (print_sexp_to_depth (depth - 1)))
       shown
-      (if List.compare_length_with l 8 > 0 then " ..." else "")
+      (if List.compare_length_with l outline_length > 0 then " ..." else "")
 
-let print_sexp = print_sexp_to_depth 2
+let print_sexp = print_sexp_to_depth outline_depth
 
 let expected sexp what =
   fail_at sexp

@@ -26,7 +26,6 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-module L = Lcnf
 module G = Lcnf_globals
 module E = Lcnf_env
 module B = Lcnf_build
@@ -102,8 +101,8 @@ let cases_by_cidx arms = List.map (fun arm -> arm.cidx, arm.cont, arm.args) arms
 
 let cases_by_tag arms = List.map (fun arm -> arm.tag, arm.cont, arm.args) arms
 
-let dispatch acc t env ~scrutinee ~(ty : L.ty) arms =
-  if L.ty_is_scalar ty
+let dispatch acc t env ~scrutinee ~(ty : Lcnf.ty) arms =
+  if Lcnf.ty_is_scalar ty
   then switch acc t env ~scrutinee (cases_by_cidx arms)
   else
     let on_immediate arms =

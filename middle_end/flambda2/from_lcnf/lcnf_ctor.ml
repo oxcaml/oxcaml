@@ -26,11 +26,10 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-module L = Lcnf
 module K = Flambda_kind
 module Int = Numbers.Int
 
-type t = L.ctor
+type t = Lcnf.ctor
 
 let tag (ctor : t) = ctor.number
 
@@ -38,14 +37,14 @@ let cidx (ctor : t) = ctor.cidx
 
 let name (ctor : t) = ctor.ctor_name
 
-let is_block = L.ctor_has_fields
+let is_block = Lcnf.ctor_has_fields
 
-let has_scalars = L.ctor_has_scalars
+let has_scalars = Lcnf.ctor_has_scalars
 
-let scalar_base = L.ctor_scalar_base
+let scalar_base = Lcnf.ctor_scalar_base
 
-let unboxed_field_types (ctor : t) : L.ty list =
-  List.init ctor.usize (fun _ : L.ty -> Usize) @ List.map snd ctor.scalars
+let unboxed_field_types (ctor : t) : Lcnf.ty list =
+  List.init ctor.usize (fun _ : Lcnf.ty -> Usize) @ List.map snd ctor.scalars
 
 let mixed_shape (ctor : t) =
   match unboxed_field_types ctor with

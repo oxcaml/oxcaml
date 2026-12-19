@@ -28,8 +28,6 @@
 
 (** Dispatch on the constructor of a value. *)
 
-module RE = Flambda2_simplify.Rebuilt_expr
-
 (** The continuation to jump to for a constructor, and its arguments. *)
 type arm
 
@@ -56,4 +54,4 @@ val dispatch :
   scrutinee:Simple.t ->
   ty:Lcnf.ty ->
   arm list ->
-  RE.t
+  Flambda2_simplify.Rebuilt_expr.t

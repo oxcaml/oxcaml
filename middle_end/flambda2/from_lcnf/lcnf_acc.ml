@@ -26,7 +26,6 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-module L = Lcnf
 module String_map = Misc.Stdlib.String.Map
 module String_set = Misc.Stdlib.String.Set
 
@@ -108,11 +107,11 @@ let unsupported t = List.rev t.unsupported
 (* Lean only compiles a module if everything that its code refers to has code or
    is an external function. A declaration without code is therefore treated as
    an error, like the other problems. *)
-let report_problems t ~stub_missing_externs (program : L.t) =
+let report_problems t ~stub_missing_externs (program : Lcnf.t) =
   let missing =
     List.map
       (fun name ->
-        None, L.Name.display name ^ ", for which Lean provided no code")
+        None, Lcnf.Name.display name ^ ", for which Lean provided no code")
       program.missing
   in
   match missing @ unsupported t with

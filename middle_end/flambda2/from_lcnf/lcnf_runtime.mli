@@ -41,6 +41,10 @@ val symbol : unit -> Symbol.t
     a function of the C mathematical library used by Lean. *)
 val is_runtime_name : string -> bool
 
+(** Whether a closed term may apply the function of the runtime with the given C
+    name and still be recomputed at each use. *)
+val is_recomputable : string -> bool
+
 (** The position in the module block of [Lean_runtime] of the value with the
     given name, if there is one. The translator receives this function from the
     driver, since the middle end does not consult the typing environment. *)

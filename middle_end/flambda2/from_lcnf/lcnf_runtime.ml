@@ -78,6 +78,36 @@ let is_runtime_name name =
   String.starts_with ~prefix:"lean_" name
   || String_set.mem name c_math_functions
 
+(** The functions of the runtime that a closed term may apply and still be
+    recomputed at each use. These functions have no effects, cannot fail and are
+    small enough to be inlined, so that when applied to literals they simplify
+    to a constant. *)
+let recomputable_externs =
+  let widths = ["8"; "16"; "32"; "64"] in
+  let sized prefix names =
+    List.concat_map
+      (fun width -> List.map (fun name -> prefix ^ width ^ "_" ^ name) names)
+      widths
+  in
+  String_set.of_list
+    (sized "lean_uint" ["of_nat"; "neg"]
+    @ sized "lean_int" ["of_nat"; "of_int"; "neg"]
+    @ [ "lean_usize_of_nat";
+        "lean_usize_neg";
+        "lean_isize_of_nat";
+        "lean_isize_of_int";
+        "lean_isize_neg";
+        "lean_nat_to_int";
+        "lean_int_neg";
+        "lean_uint64_to_float";
+        "lean_float_add";
+        "lean_float_sub";
+        "lean_float_mul";
+        "lean_float_div";
+        "lean_float_negate" ])
+
+let is_recomputable name = String_set.mem name recomputable_externs
+
 type lookup = string -> int option
 
 let field (lookup : lookup) name =

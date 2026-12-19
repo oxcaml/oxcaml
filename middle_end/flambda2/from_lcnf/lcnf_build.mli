@@ -28,8 +28,6 @@
 
 (** Construction of the Flambda terms emitted by the translator. *)
 
-module RE = Flambda2_simplify.Rebuilt_expr
-
 (** The translator creates terms for Simplify to rebuild. *)
 val are_rebuilding : Are_rebuilding_terms.t
 
@@ -47,7 +45,11 @@ val literal : Lcnf_acc.t -> Lcnf_globals.t -> Lcnf.lit -> Simple.t option
 
 (** Binds the pattern to the result of the defining expression. *)
 val create_let :
-  Lcnf_globals.t -> Bound_pattern.t -> Flambda.Named.t -> body:RE.t -> RE.t
+  Lcnf_globals.t ->
+  Bound_pattern.t ->
+  Flambda.Named.t ->
+  body:Flambda2_simplify.Rebuilt_expr.t ->
+  Flambda2_simplify.Rebuilt_expr.t
 
 (** Binds the result of a primitive to a fresh variable of the given name, which
     [body] receives. *)
@@ -56,8 +58,8 @@ val bind_prim :
   Lcnf_env.t ->
   string ->
   Flambda_primitive.t ->
-  body:(Simple.t -> RE.t) ->
-  RE.t
+  body:(Simple.t -> Flambda2_simplify.Rebuilt_expr.t) ->
+  Flambda2_simplify.Rebuilt_expr.t
 
 (** Defines static constants and code, bound to the given symbols and code
     identifiers. *)
@@ -65,8 +67,8 @@ val create_static_let :
   Lcnf_globals.t ->
   Bound_static.Pattern.t list ->
   Flambda.Static_const_or_code.t list ->
-  body:RE.t ->
-  RE.t
+  body:Flambda2_simplify.Rebuilt_expr.t ->
+  Flambda2_simplify.Rebuilt_expr.t
 
 (** An immutable block of values with tag 0. [dbg] is the debugging information
     of each field. *)
@@ -76,11 +78,19 @@ val static_block :
 (** {1 Continuations} *)
 
 (** Jumps to the continuation with the given arguments. *)
-val apply_cont : Lcnf_env.t -> Continuation.t -> Simple.t list -> RE.t
+val apply_cont :
+  Lcnf_env.t ->
+  Continuation.t ->
+  Simple.t list ->
+  Flambda2_simplify.Rebuilt_expr.t
 
 (** Defines a non-recursive continuation. *)
 val let_cont :
-  Continuation.t -> Bound_parameter.t list -> handler:RE.t -> body:RE.t -> RE.t
+  Continuation.t ->
+  Bound_parameter.t list ->
+  handler:Flambda2_simplify.Rebuilt_expr.t ->
+  body:Flambda2_simplify.Rebuilt_expr.t ->
+  Flambda2_simplify.Rebuilt_expr.t
 
 (** A fresh variable of the given name and kind, bound as a parameter. *)
 val fresh_param :
@@ -107,8 +117,8 @@ val bind_boxed :
   Lcnf_env.t ->
   Lcnf.ty ->
   Simple.t ->
-  body:(Simple.t -> RE.t) ->
-  RE.t
+  body:(Simple.t -> Flambda2_simplify.Rebuilt_expr.t) ->
+  Flambda2_simplify.Rebuilt_expr.t
 
 (** Lean's [unbox], to the given type. *)
 val bind_unboxed :
@@ -116,8 +126,8 @@ val bind_unboxed :
   Lcnf_env.t ->
   Lcnf.ty ->
   Simple.t ->
-  body:(Simple.t -> RE.t) ->
-  RE.t
+  body:(Simple.t -> Flambda2_simplify.Rebuilt_expr.t) ->
+  Flambda2_simplify.Rebuilt_expr.t
 
 (** Loads a pointer field. [ctor] is the constructor of the block, if known. It
     is always known for blocks with unboxed fields. *)

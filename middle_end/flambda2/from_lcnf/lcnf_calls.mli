@@ -29,8 +29,6 @@
 (** Translation of the uses of declarations and closures, and generation of code
     that fails when it is run. *)
 
-module RE = Flambda2_simplify.Rebuilt_expr
-
 (** A closure, or a function of the runtime. *)
 type callee
 
@@ -104,8 +102,8 @@ val bind_forced :
   string ->
   index:int ->
   call ->
-  body:(Simple.t -> RE.t) ->
-  RE.t
+  body:(Simple.t -> Flambda2_simplify.Rebuilt_expr.t) ->
+  Flambda2_simplify.Rebuilt_expr.t
 
 (** A call of a function that every version of the runtime provides. The
     function takes and returns values. *)
@@ -120,8 +118,8 @@ val bind_literal :
   Lcnf_env.t ->
   string ->
   Lcnf.lit ->
-  body:(Simple.t -> RE.t) ->
-  RE.t
+  body:(Simple.t -> Flambda2_simplify.Rebuilt_expr.t) ->
+  Flambda2_simplify.Rebuilt_expr.t
 
 (** Binds the closure of a callee. For a function of the runtime, the closure is
     loaded from the runtime's module block. *)
@@ -130,8 +128,8 @@ val bind_callee :
   Lcnf_globals.t ->
   Lcnf_env.t ->
   callee ->
-  body:(Simple.t -> RE.t) ->
-  RE.t
+  body:(Simple.t -> Flambda2_simplify.Rebuilt_expr.t) ->
+  Flambda2_simplify.Rebuilt_expr.t
 
 (** Emits the call, returning to the given continuation. *)
 val create_apply :
@@ -140,7 +138,7 @@ val create_apply :
   Lcnf_env.t ->
   call ->
   continuation:Continuation.t ->
-  RE.t
+  Flambda2_simplify.Rebuilt_expr.t
 
 (** Emits the call, and passes the result to [body] in a variable of the given
     name. *)
@@ -150,8 +148,8 @@ val bind_call :
   Lcnf_env.t ->
   string ->
   call ->
-  body:(Simple.t -> RE.t) ->
-  RE.t
+  body:(Simple.t -> Flambda2_simplify.Rebuilt_expr.t) ->
+  Flambda2_simplify.Rebuilt_expr.t
 
 (** {1 Failing at run time} *)
 
@@ -161,11 +159,21 @@ val site : Lcnf_env.t -> string
 
 (** Code that fails with the given message, in place of code that returns to the
     return continuation of the environment. *)
-val fail : Lcnf_acc.t -> Lcnf_globals.t -> Lcnf_env.t -> string -> RE.t
+val fail :
+  Lcnf_acc.t ->
+  Lcnf_globals.t ->
+  Lcnf_env.t ->
+  string ->
+  Flambda2_simplify.Rebuilt_expr.t
 
 (** As {!fail}, followed by [after] instead. *)
 val fail_then :
-  Lcnf_acc.t -> Lcnf_globals.t -> Lcnf_env.t -> string -> after:RE.t -> RE.t
+  Lcnf_acc.t ->
+  Lcnf_globals.t ->
+  Lcnf_env.t ->
+  string ->
+  after:Flambda2_simplify.Rebuilt_expr.t ->
+  Flambda2_simplify.Rebuilt_expr.t
 
 (** Replaces code that cannot be translated. The given reason is recorded with
     {!Lcnf_acc.record_unsupported}, and the generated code fails in the same way
@@ -174,7 +182,7 @@ val unsupported :
   Lcnf_acc.t ->
   Lcnf_globals.t ->
   Lcnf_env.t ->
-  ('a, Format.formatter, unit, RE.t) format4 ->
+  ('a, Format.formatter, unit, Flambda2_simplify.Rebuilt_expr.t) format4 ->
   'a
 
 (** As {!unsupported}, followed by [after]. *)
@@ -182,6 +190,6 @@ val unsupported_then :
   Lcnf_acc.t ->
   Lcnf_globals.t ->
   Lcnf_env.t ->
-  after:RE.t ->
-  ('a, Format.formatter, unit, RE.t) format4 ->
+  after:Flambda2_simplify.Rebuilt_expr.t ->
+  ('a, Format.formatter, unit, Flambda2_simplify.Rebuilt_expr.t) format4 ->
   'a

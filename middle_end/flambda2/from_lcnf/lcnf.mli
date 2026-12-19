@@ -123,7 +123,7 @@ type lit = private
   | F64 of int64  (** A [Float], by its bits. *)
   | F32 of int32  (** A [Float32], by its bits. *)
 
-type value =
+type value = private
   | Lit of lit
   | Erased_value
   | Ap of Var.t * arg list  (** Application of a closure. *)
@@ -148,7 +148,7 @@ type value =
       (** The index of the constructor of a variable of the given type among all
           constructors of that type, as a natural number. *)
 
-type code =
+type code = private
   | Let of binder * value * code
   | Jp of Var.t * binder list * code * code
   | Jmp of Var.t * arg list
@@ -162,11 +162,11 @@ type code =
       (** Sets the scalar at the given byte offset of the scalar area of a new
           block. *)
 
-and alt =
+and alt = private
   | Alt of ctor * code
   | Default of code
 
-type body =
+type body = private
   | Code of code
   | Once of code
       (** A closed term that Lean extracted from the declarations that use it.

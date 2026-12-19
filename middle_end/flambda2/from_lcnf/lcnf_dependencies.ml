@@ -26,30 +26,29 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-module L = Lcnf
 module Int = Numbers.Int
 module SCC = Strongly_connected_components.Make (Int)
 
-let value_dependencies (value : L.value) acc =
+let value_dependencies (value : Lcnf.value) acc =
   match value with
   | Fap (name, _) | Pap (name, _) -> name :: acc
   | Lit _ | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _ | Uproj _
   | Sproj _ | Box _ | Unbox _ | Ctor_index _ ->
     acc
 
-let rec code_dependencies (c : L.code) acc =
+let rec code_dependencies (c : Lcnf.code) acc =
   match c with
   | Let (_, value, k) -> code_dependencies k (value_dependencies value acc)
   | Jp (_, _, handler, k) -> code_dependencies k (code_dependencies handler acc)
   | Cases (_, _, alts) ->
     List.fold_left
-      (fun acc (alt : L.alt) ->
+      (fun acc (alt : Lcnf.alt) ->
         match alt with Alt (_, k) | Default k -> code_dependencies k acc)
       acc alts
   | Uset (_, _, _, k) | Sset (_, _, _, k) -> code_dependencies k acc
   | Jmp _ | Ret _ | Unreach -> acc
 
-let dependencies (decl : L.decl) =
+let dependencies (decl : Lcnf.decl) =
   match decl.body with
   | Code c | Once c -> code_dependencies c []
   | Init action -> [action]
@@ -57,32 +56,33 @@ let dependencies (decl : L.decl) =
 
 type component =
   { recursive : bool;
-    decls : L.decl list
+    decls : Lcnf.decl list
   }
 
 let recursive component = component.recursive
 
 let decls component = component.decls
 
-let components (decls : L.decl list) ~init_order =
+let components (decls : Lcnf.decl list) ~init_order =
   let indexed = List.mapi (fun index decl -> index, decl) decls in
   let decls = Array.of_list decls in
   let index_of_name =
     List.fold_left
-      (fun map (index, (decl : L.decl)) -> L.Name.Map.add decl.name index map)
-      L.Name.Map.empty indexed
+      (fun map (index, (decl : Lcnf.decl)) ->
+        Lcnf.Name.Map.add decl.name index map)
+      Lcnf.Name.Map.empty indexed
   in
   (* Initialisations with effects happen in the given order, so each such
      declaration is made to depend on the one before it. *)
   let rec predecessors names map =
     match names with
     | previous :: (name :: _ as names) ->
-      predecessors names (L.Name.Map.add name previous map)
+      predecessors names (Lcnf.Name.Map.add name previous map)
     | [] | [_] -> map
   in
-  let predecessors = predecessors init_order L.Name.Map.empty in
-  let dependencies (decl : L.decl) =
-    Option.to_list (L.Name.Map.find_opt decl.name predecessors)
+  let predecessors = predecessors init_order Lcnf.Name.Map.empty in
+  let dependencies (decl : Lcnf.decl) =
+    Option.to_list (Lcnf.Name.Map.find_opt decl.name predecessors)
     @ dependencies decl
   in
   let graph =
@@ -90,7 +90,7 @@ let components (decls : L.decl list) ~init_order =
       (fun graph (index, decl) ->
         let dependencies =
           List.filter_map
-            (fun name -> L.Name.Map.find_opt name index_of_name)
+            (fun name -> Lcnf.Name.Map.find_opt name index_of_name)
             (dependencies decl)
         in
         Int.Map.add index (Int.Set.of_list dependencies) graph)

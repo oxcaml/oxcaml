@@ -28,11 +28,14 @@
 
 (** Translation of the code of declarations. *)
 
-module RE = Flambda2_simplify.Rebuilt_expr
-
 (** Translates code that returns to the return continuation of the environment.
 *)
-val code : Lcnf_acc.t -> Lcnf_globals.t -> Lcnf_env.t -> Lcnf.code -> RE.t
+val code :
+  Lcnf_acc.t ->
+  Lcnf_globals.t ->
+  Lcnf_env.t ->
+  Lcnf.code ->
+  Flambda2_simplify.Rebuilt_expr.t
 
 (** A function that the unit defines for a declaration. *)
 type function_definition =

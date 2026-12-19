@@ -26,7 +26,6 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-module L = Lcnf
 module Acc = Lcnf_acc
 module G = Lcnf_globals
 module E = Lcnf_env
@@ -44,7 +43,7 @@ type call =
     call_kind : Call_kind.t;
     args : Simple.t list;
     args_arity : [`Complex] Flambda_arity.t;
-    result : L.ty;
+    result : Lcnf.ty;
     narrow_result : bool
         (** Whether only the low bits of the result, as many as its type has,
             are meaningful. This is the case for a C function returning a small
@@ -56,13 +55,13 @@ type application =
   | Closure_value of callee
   | Load_constant of
       { symbol : Symbol.t;
-        ty : L.ty
+        ty : Lcnf.ty
       }
-  | Inline_value of L.value
+  | Inline_value of Lcnf.value
   | Force_constant of
       { index : int;
         force : call;
-        ty : L.ty
+        ty : Lcnf.ty
       }
   | Failing_application of string
   | Unsupported_application of string
@@ -70,7 +69,7 @@ type application =
 let closure_reference (env : E.t) name closure_symbol =
   let closure = Simple.symbol closure_symbol in
   match E.recursive_group env with
-  | Some (names, coercion) when L.Name.Set.mem name names ->
+  | Some (names, coercion) when Lcnf.Name.Set.mem name names ->
     Simple.apply_coercion closure coercion
   | Some _ | None -> closure
 
@@ -88,7 +87,7 @@ let closure_call ~callee args = Call (closure_call' ~callee args)
 
 (** A call to a function of another unit. Simplify turns it into a direct call
     when that unit's .cmx file is available. *)
-let imported_call closure_symbol (decl : L.decl) args =
+let imported_call closure_symbol (decl : Lcnf.decl) args =
   Call
     { callee = Closure (Simple.symbol closure_symbol);
       call_kind = Call_kind.indirect_function_call_known_arity ~code_ids:Unknown;
@@ -98,7 +97,7 @@ let imported_call closure_symbol (decl : L.decl) args =
       narrow_result = false
     }
 
-let direct_call ~callee code_id (decl : L.decl) args =
+let direct_call ~callee code_id (decl : Lcnf.decl) args =
   Call
     { callee = Closure callee;
       call_kind = Call_kind.direct_function_call code_id;
@@ -129,7 +128,7 @@ let c_call_kind =
     ~effects:Arbitrary_effects ~coeffects:Has_coeffects ~fat_ptr_arg_starts:[]
 
 (** A call to a C function. *)
-let c_call symbol (decl : L.decl) args =
+let c_call symbol (decl : Lcnf.decl) args =
   let params, args = Ty.extern_params_and_args decl.params args in
   Call
     { callee = Closure (Simple.symbol symbol);
@@ -143,7 +142,7 @@ let c_call symbol (decl : L.decl) args =
 (** A call to a function of the Lean runtime that is implemented in OxCaml.
     Unboxed scalars are passed unboxed. A function none of whose parameters are
     passed takes a unit value instead. *)
-let runtime_call t field (decl : L.decl) args =
+let runtime_call t field (decl : Lcnf.decl) args =
   let args, args_arity =
     match Ty.extern_params_and_args decl.params args with
     | _, [] -> [G.tagged_int t 0], Flambda_arity.create_singletons [KS.any_value]
@@ -183,9 +182,9 @@ let site (env : E.t) =
   | None -> "in the initialisation of the module"
   | Some decl -> (
     match decl.loc with
-    | None -> Format.asprintf "in %a" L.Name.print decl.name
+    | None -> Format.asprintf "in %a" Lcnf.Name.print decl.name
     | Some loc ->
-      Format.asprintf "in %a (%s:%d)" L.Name.print decl.name
+      Format.asprintf "in %a (%s:%d)" Lcnf.Name.print decl.name
         loc.loc_start.pos_fname loc.loc_start.pos_lnum)
 
 let stubbed = "; it was compiled with -lean-stub-missing-externs"
@@ -198,10 +197,10 @@ let missing_extern_message t env c_name =
 
 let missing_declaration_message env name =
   Format.asprintf "%a, used %s, has no code because Lean provided none%s"
-    L.Name.print name (site env) stubbed
+    Lcnf.Name.print name (site env) stubbed
 
 let unsupported_global name reason =
-  Unsupported_application (Format.asprintf "%a %s" L.Name.print name reason)
+  Unsupported_application (Format.asprintf "%a %s" Lcnf.Name.print name reason)
 
 let full_application acc t env name args =
   let args = E.simples_of_args acc env args in
@@ -210,7 +209,7 @@ let full_application acc t env name args =
   | Some decl when List.compare_lengths args decl.params <> 0 ->
     Misc.fatal_errorf
       "Lcnf_calls: %a applied to %d arguments (Lcnf.read_file checks arities)"
-      L.Name.print name (List.length args)
+      Lcnf.Name.print name (List.length args)
   | Some _ | None -> ());
   match global with
   | Function { decl; ids } ->
@@ -240,7 +239,7 @@ let partial_application acc t env name args =
   match G.find_global t name with
   | Function { ids; decl = _ } ->
     apply (Closure (closure_reference env name ids.closure_symbol))
-  | Imported { decl; closure_symbol } when L.is_boxed_only decl ->
+  | Imported { decl; closure_symbol } when Lcnf.is_boxed_only decl ->
     apply (Closure (Simple.symbol closure_symbol))
   | Runtime { decl; field } when Ty.is_closure_compatible decl ->
     apply (Runtime_field field)
@@ -253,7 +252,7 @@ let partial_application acc t env name args =
   | Imported _ | Runtime _ | Constant _ | Inlined_constant _ | Lazy_constant _
   | Recomputed_constant _ | External _ ->
     Unsupported_application
-      (Format.asprintf "partial application of %a" L.Name.print name)
+      (Format.asprintf "partial application of %a" Lcnf.Name.print name)
 
 let closure_application acc env closure args =
   closure_call
@@ -310,7 +309,7 @@ let bind_call acc t env name (call : call) ~(body : Simple.t -> RE.t) =
     ~handler:(body (Simple.var var))
     ~body:(create_apply acc t env call ~continuation:cont)
 
-let bind_literal acc t env name (lit : L.lit) ~body =
+let bind_literal acc t env name (lit : Lcnf.lit) ~body =
   match B.literal acc t lit, lit with
   | Some simple, _ -> body simple
   | None, Nat digits ->
@@ -395,7 +394,7 @@ let fail acc t (env : E.t) message =
          [B.zero_of_ty t (E.return_ty env)])
 
 let record_unsupported acc (env : E.t) reason =
-  let loc = Option.bind (E.decl env) (fun (decl : L.decl) -> decl.loc) in
+  let loc = Option.bind (E.decl env) (fun (decl : Lcnf.decl) -> decl.loc) in
   Acc.record_unsupported acc ~loc (site env ^ ": " ^ reason);
   Printf.sprintf "Unsupported LCNF code %s: %s" (site env) reason
 

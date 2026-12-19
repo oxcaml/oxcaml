@@ -26,7 +26,6 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-module L = Lcnf
 module Acc = Lcnf_acc
 module G = Lcnf_globals
 module E = Lcnf_env
@@ -42,7 +41,7 @@ type result =
     required_globals : Compilation_unit.Set.t
   }
 
-let check_unit_name compilation_unit (program : L.t) =
+let check_unit_name compilation_unit (program : Lcnf.t) =
   let expected = Lcnf_names.unit_name_of_module program.module_name in
   let actual = Compilation_unit.name_as_string compilation_unit in
   if not (String.equal expected actual)
@@ -58,7 +57,7 @@ let required_globals acc (t : G.t) =
 
 let convert ~machine_width ~compilation_unit ~runtime_field ~imported_unit
     ~stub_missing_externs ~library_unit file =
-  let program = L.read_file file in
+  let program = Lcnf.read_file file in
   Lcnf_error.in_file program.file @@ fun () ->
   check_unit_name compilation_unit program;
   let t =

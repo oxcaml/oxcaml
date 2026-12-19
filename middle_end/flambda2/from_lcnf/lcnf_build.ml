@@ -26,7 +26,6 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-module L = Lcnf
 module Acc = Lcnf_acc
 module G = Lcnf_globals
 module E = Lcnf_env
@@ -36,7 +35,7 @@ module RE = Flambda2_simplify.Rebuilt_expr
 
 let are_rebuilding = Are_rebuilding_terms.are_rebuilding
 
-let zero_of_ty (t : G.t) (ty : L.ty) =
+let zero_of_ty (t : G.t) (ty : Lcnf.ty) =
   match ty with
   | Object | Tobject | Tagged | Erased | Void -> G.tagged_int t 0
   | Uint8 | Uint16 | Uint32 ->
@@ -53,7 +52,7 @@ let zero_of_ty (t : G.t) (ty : L.ty) =
     Simple.const
       (Reg_width_const.naked_float32 Numeric_types.Float32_by_bit_pattern.zero)
 
-let literal acc (t : G.t) (lit : L.lit) =
+let literal acc (t : G.t) (lit : Lcnf.lit) =
   match lit with
   | Nat n -> Option.map (G.tagged_int t) (Lcnf_types.small_nat n)
   | Str s -> Some (Simple.symbol (Acc.string_symbol acc s))
@@ -127,11 +126,11 @@ let fresh_param name kind =
   let var = Variable.create name (KS.kind kind) in
   var, Bound_parameter.create var kind Flambda_debug_uid.none
 
-let bind_params t env (params : L.binder list) =
+let bind_params t env (params : Lcnf.binder list) =
   let env, bound =
     List.fold_left
-      (fun (env, bound) (param : L.binder) ->
-        if L.ty_is_void param.ty
+      (fun (env, bound) (param : Lcnf.binder) ->
+        if Lcnf.ty_is_void param.ty
         then E.add_var env param (G.tagged_int t 0), bound
         else
           let var, bound_param =
@@ -145,7 +144,7 @@ let bind_params t env (params : L.binder list) =
 let heap (env : E.t) =
   Alloc_mode.For_allocations.heap ~alloc_region:(E.alloc_region env)
 
-let bind_boxed t env (ty : L.ty) simple ~body =
+let bind_boxed t env (ty : Lcnf.ty) simple ~body =
   let box boxable =
     bind_prim t env "boxed"
       (Unary (Box_number (boxable, heap env), simple))
@@ -160,7 +159,7 @@ let bind_boxed t env (ty : L.ty) simple ~body =
   | Float -> box Naked_float
   | Float32 -> box Naked_float32
 
-let bind_unboxed t env (ty : L.ty) simple ~body =
+let bind_unboxed t env (ty : Lcnf.ty) simple ~body =
   let unbox boxable =
     bind_prim t env "unboxed" (Unary (Unbox_number boxable, simple)) ~body
   in
@@ -212,7 +211,8 @@ let cell_store_if_unset (t : G.t) ~index cells ~unset value : P.t =
       unset,
       value )
 
-let unboxed_load t (ctor : Lcnf_ctor.t) ~field ~(ty : L.ty) block : P.t option =
+let unboxed_load t (ctor : Lcnf_ctor.t) ~field ~(ty : Lcnf.ty) block :
+    P.t option =
   Option.map
     (fun shape : P.t ->
       Unary

@@ -26,19 +26,18 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-module L = Lcnf
 module Var = Lcnf.Var
 
 type t =
-  { vars : (Simple.t * L.ty) Var.Map.t;
+  { vars : (Simple.t * Lcnf.ty) Var.Map.t;
     ctors : Lcnf_ctor.t Var.Map.t;
-    join_points : (Continuation.t * L.binder list) Var.Map.t;
+    join_points : (Continuation.t * Lcnf.binder list) Var.Map.t;
     return_continuation : Continuation.t;
-    return_ty : L.ty;
+    return_ty : Lcnf.ty;
     exn_continuation : Exn_continuation.t;
     alloc_region : Variable.t;
-    recursive_group : (L.Name.Set.t * Coercion.t) option;
-    decl : L.decl option;
+    recursive_group : (Lcnf.Name.Set.t * Coercion.t) option;
+    decl : Lcnf.decl option;
     dbg : Debuginfo.t
   }
 
@@ -59,10 +58,10 @@ let create ~return_continuation ~return_ty ~exn_handler ~alloc_region
 let with_return env return_continuation return_ty =
   { env with return_continuation; return_ty }
 
-let with_declaration env (decl : L.decl) ~dbg =
+let with_declaration env (decl : Lcnf.decl) ~dbg =
   { env with decl = Some decl; dbg; return_ty = decl.result }
 
-let add_var env (binder : L.binder) simple =
+let add_var env (binder : Lcnf.binder) simple =
   { env with vars = Var.Map.add binder.var (simple, binder.ty) env.vars }
 
 let find_var env var =
@@ -72,7 +71,7 @@ let find_var env var =
 
 let simple_of_var env var = fst (find_var env var)
 
-let simple_of_arg acc env (arg : L.arg) =
+let simple_of_arg acc env (arg : Lcnf.arg) =
   match arg with
   | Var var -> simple_of_var env var
   | Erased_arg -> Lcnf_acc.erased acc

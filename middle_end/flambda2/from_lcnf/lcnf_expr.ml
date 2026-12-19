@@ -26,7 +26,6 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-module L = Lcnf
 module Acc = Lcnf_acc
 module G = Lcnf_globals
 module E = Lcnf_env
@@ -47,7 +46,7 @@ let unsupported = Calls.unsupported
    leaves that field of the object as it was allocated. Here such a field is set
    to zero. An instruction that does not directly follow the allocation is not
    lost, since [code] rejects it. *)
-let field_value t fields key ~(ty : L.ty) =
+let field_value t fields key ~(ty : Lcnf.ty) =
   match
     List.find_map
       (fun (key', value) -> if Int.equal key key' then Some value else None)
@@ -70,7 +69,7 @@ let make_block t env (ctor : Lcnf_ctor.t) obj_args ~usets ~ssets ~body =
   then
     Misc.fatal_errorf
       "Lcnf_expr: %a applied to %d fields (Lcnf.read_file checks their number)"
-      L.Name.print (Lcnf_ctor.name ctor) (List.length obj_args)
+      Lcnf.Name.print (Lcnf_ctor.name ctor) (List.length obj_args)
   else
     let tag = Tag.Scannable.create_exn (Lcnf_ctor.tag ctor) in
     let block_kind : P.Block_kind.t =
@@ -84,7 +83,7 @@ let make_block t env (ctor : Lcnf_ctor.t) obj_args ~usets ~ssets ~body =
       ~body
 
 (** Binds [binder] to a new block for [ctor]. *)
-let bind_block acc t env (binder : L.binder) (ctor : Lcnf_ctor.t) args ~usets
+let bind_block acc t env (binder : Lcnf.binder) (ctor : Lcnf_ctor.t) args ~usets
     ~ssets ~(body : E.t -> RE.t) =
   make_block t env ctor (E.simples_of_args acc env args) ~usets ~ssets
     ~body:(fun block ->
@@ -94,16 +93,16 @@ let bind_block acc t env (binder : L.binder) (ctor : Lcnf_ctor.t) args ~usets
     allocation, possibly with boxing operations in between. This function splits
     the code after the allocation bound to [block] into those operations, the
     fields set and the remaining code. *)
-let split_scalar_initialisation ~block (k : L.code) =
-  let rec split (k : L.code) hoisted usets ssets =
+let split_scalar_initialisation ~block (k : Lcnf.code) =
+  let rec split (k : Lcnf.code) hoisted usets ssets =
     let stop () = List.rev hoisted, usets, ssets, k in
     match k with
     | Uset (block', index, value, k') ->
-      if L.Var.equal block block'
+      if Lcnf.Var.equal block block'
       then split k' hoisted ((index, value) :: usets) ssets
       else stop ()
     | Sset (block', offset, value, k') ->
-      if L.Var.equal block block'
+      if Lcnf.Var.equal block block'
       then split k' hoisted usets ((offset, value) :: ssets)
       else stop ()
     | Let (binder, value, k') -> (
@@ -120,13 +119,13 @@ let split_scalar_initialisation ~block (k : L.code) =
 (* Comparison of addresses *)
 
 let args_use var =
-  List.exists (fun (arg : L.arg) ->
-      match arg with Var var' -> L.Var.equal var var' | Erased_arg -> false)
+  List.exists (fun (arg : Lcnf.arg) ->
+      match arg with Var var' -> Lcnf.Var.equal var var' | Erased_arg -> false)
 
-let value_uses var (value : L.value) =
+let value_uses var (value : Lcnf.value) =
   match value with
   | Lit _ | Erased_value -> false
-  | Ap (closure, args) -> L.Var.equal var closure || args_use var args
+  | Ap (closure, args) -> Lcnf.Var.equal var closure || args_use var args
   | Mk (_, args) | Plain_object (_, args) | Fap (_, args) | Pap (_, args) ->
     args_use var args
   | Oproj (_, var')
@@ -135,24 +134,24 @@ let value_uses var (value : L.value) =
   | Box (_, var')
   | Unbox var'
   | Ctor_index (_, var') ->
-    L.Var.equal var var'
+    Lcnf.Var.equal var var'
 
 (** Whether the code uses the value of the variable. *)
-let rec uses var (c : L.code) =
+let rec uses var (c : Lcnf.code) =
   match c with
   | Let (_, value, k) -> value_uses var value || uses var k
   | Jp (_, _, handler, k) -> uses var handler || uses var k
   | Jmp (_, args) -> args_use var args
   | Cases (scrutinee, _, alts) ->
-    L.Var.equal var scrutinee
+    Lcnf.Var.equal var scrutinee
     || List.exists
-         (fun (alt : L.alt) ->
+         (fun (alt : Lcnf.alt) ->
            match alt with Alt (_, k) | Default k -> uses var k)
          alts
-  | Ret var' -> L.Var.equal var var'
+  | Ret var' -> Lcnf.Var.equal var var'
   | Unreach -> false
   | Uset (block, _, value, k) | Sset (block, _, value, k) ->
-    L.Var.equal var block || L.Var.equal var value || uses var k
+    Lcnf.Var.equal var block || Lcnf.Var.equal var value || uses var k
 
 (** Whether [name] is the declaration of the function [c_name] of the runtime.
 *)
@@ -169,7 +168,7 @@ let is_runtime_function t name c_name =
 
 (** The variable whose address the value is, if the value is a call of
     [ptrAddrUnsafe]. *)
-let address_operand t (value : L.value) =
+let address_operand t (value : Lcnf.value) =
   match value with
   | Fap (name, [_; arg]) when is_runtime_function t name "lean_ptr_addr" -> (
     match arg with Var var -> Some var | Erased_arg -> None)
@@ -179,13 +178,13 @@ let address_operand t (value : L.value) =
 
 (** Whether the value is the comparison for equality of the two variables, which
     are of type [USize], in either order. *)
-let is_comparison_of t (value : L.value) var var' =
+let is_comparison_of t (value : Lcnf.value) var var' =
   match value with
   | Fap (name, [x; y]) when is_runtime_function t name "lean_usize_dec_eq" -> (
     match x, y with
     | Var x, Var y ->
-      (L.Var.equal x var && L.Var.equal y var')
-      || (L.Var.equal x var' && L.Var.equal y var)
+      (Lcnf.Var.equal x var && Lcnf.Var.equal y var')
+      || (Lcnf.Var.equal x var' && Lcnf.Var.equal y var)
     | Var _, Erased_arg | Erased_arg, (Var _ | Erased_arg) -> false)
   | Fap _ | Pap _ | Ap _ | Lit _ | Erased_value | Mk _ | Plain_object _
   | Oproj _ | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ ->
@@ -203,7 +202,8 @@ let is_comparison_of t (value : L.value) var var' =
     [lean_ptr_addr] in the runtime). The comparison is therefore translated to
     physical equality. Unlike [ptrAddrUnsafe], physical equality does not record
     a number for either object. *)
-let address_comparison t (binder : L.binder) (value : L.value) (k : L.code) =
+let address_comparison t (binder : Lcnf.binder) (value : Lcnf.value)
+    (k : Lcnf.code) =
   match address_operand t value, k with
   | Some a, Let (binder', value', Let (result, comparison, k)) -> (
     match address_operand t value' with
@@ -219,12 +219,12 @@ let address_comparison t (binder : L.binder) (value : L.value) (k : L.code) =
 
 (* Code *)
 
-let is_return_of (k : L.code) var =
+let is_return_of (k : Lcnf.code) var =
   match k with
-  | Ret var' -> L.Var.equal var var'
+  | Ret var' -> Lcnf.Var.equal var var'
   | Let _ | Jp _ | Jmp _ | Cases _ | Unreach | Uset _ | Sset _ -> false
 
-let rec code acc t (env : E.t) (c : L.code) : RE.t =
+let rec code acc t (env : E.t) (c : Lcnf.code) : RE.t =
   match c with
   | Let (binder, value, k) -> let_ acc t env binder value k
   | Jp (join_point, params, handler, k) ->
@@ -263,8 +263,8 @@ let rec code acc t (env : E.t) (c : L.code) : RE.t =
     unsupported acc t env
       "uset or sset that does not directly follow the allocation of its block"
 
-and let_ acc t (env : E.t) (binder : L.binder) (value : L.value) (k : L.code) :
-    RE.t =
+and let_ acc t (env : E.t) (binder : Lcnf.binder) (value : Lcnf.value)
+    (k : Lcnf.code) : RE.t =
   let body env = code acc t env k in
   match value with
   | Mk (ctor, args) ->
@@ -282,7 +282,7 @@ and let_ acc t (env : E.t) (binder : L.binder) (value : L.value) (k : L.code) :
       bind_value acc t env binder value ~tail:(is_return_of k binder.var) ~body)
 
 (** Binds [binder] to the result of an application. *)
-and bind_application acc t env (binder : L.binder)
+and bind_application acc t env (binder : Lcnf.binder)
     (application : Calls.application) ~(body : E.t -> RE.t) : RE.t =
   let define simple = body (E.add_var env binder simple) in
   match application with
@@ -299,7 +299,7 @@ and bind_application acc t env (binder : L.binder)
   | Failing_application message -> Calls.fail acc t env message
   | Unsupported_application reason -> unsupported acc t env "%s" reason
 
-and let_block_with_scalars acc t env (binder : L.binder) ctor args k =
+and let_block_with_scalars acc t env (binder : Lcnf.binder) ctor args k =
   let hoisted, usets, ssets, k =
     split_scalar_initialisation ~block:binder.var k
   in
@@ -316,8 +316,8 @@ and let_block_with_scalars acc t env (binder : L.binder) ctor args k =
 
 (** [tail] indicates that [body] returns the value, so that a call can be made a
     tail call. *)
-and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
-    (value : L.value) ~(body : E.t -> RE.t) : RE.t =
+and bind_value ?(tail = false) acc t (env : E.t) (binder : Lcnf.binder)
+    (value : Lcnf.value) ~(body : E.t -> RE.t) : RE.t =
   let define simple = body (E.add_var env binder simple) in
   let apply (application : Calls.application) =
     match application with
@@ -334,12 +334,12 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
       unsupported acc t env
         "projection of an unboxed field of variable %a, whose constructor is \
          not known"
-        L.Var.print block
+        Lcnf.Var.print block
     | Some (ctor : Lcnf_ctor.t) -> (
       match B.unboxed_load t ctor ~field ~ty (E.simple_of_var env block) with
       | None ->
         unsupported acc t env "constructor %a has no unboxed fields"
-          L.Name.print (Lcnf_ctor.name ctor)
+          Lcnf.Name.print (Lcnf_ctor.name ctor)
       | Some prim -> B.bind_prim t env binder.hint prim ~body:define)
   in
   match value with
@@ -366,7 +366,7 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
         (Format.asprintf
            "The constructor index of a value of the empty type %a is requested \
             %s"
-           L.Name.print inductive.type_name (Calls.site env))
+           Lcnf.Name.print inductive.type_name (Calls.site env))
     | _ :: _ as ctors -> ctor_index acc t env binder var ctors ~body)
   | Oproj (field, block) ->
     B.bind_prim t env binder.hint
@@ -380,14 +380,14 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
       unsupported acc t env
         "projection of the scalar at byte %d of variable %a, whose constructor \
          is not known"
-        offset L.Var.print block
+        offset Lcnf.Var.print block
     | Some (ctor : Lcnf_ctor.t) -> (
       if base <> Lcnf_ctor.scalar_base ctor
       then Lcnf_error.error (Sproj_with_wrong_base { ctor; base });
       match Lcnf_ctor.scalar_field ctor ~offset with
       | None ->
         unsupported acc t env "constructor %a has no scalar at byte %d"
-          L.Name.print (Lcnf_ctor.name ctor) offset
+          Lcnf.Name.print (Lcnf_ctor.name ctor) offset
       | Some (field, ty) -> load_unboxed ~field block ~ty))
   | Box (ty, var) ->
     B.bind_boxed t env ty (E.simple_of_var env var) ~body:define
@@ -399,8 +399,8 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
 
 (** Binds [binder] to the index of the constructor of [var] among [ctors], all
     the constructors of its type, as a natural number. *)
-and ctor_index acc t env (binder : L.binder) var ctors ~(body : E.t -> RE.t) :
-    RE.t =
+and ctor_index acc t env (binder : Lcnf.binder) var ctors ~(body : E.t -> RE.t)
+    : RE.t =
   let scrutinee, ty = E.find_var env var in
   let cont = Continuation.create ~name:"ctor_index" () in
   let index, param = B.fresh_param binder.hint KS.any_value in
@@ -414,21 +414,22 @@ and ctor_index acc t env (binder : L.binder) var ctors ~(body : E.t -> RE.t) :
     ~handler:(body (E.add_var env binder (Simple.var index)))
     ~body:(Match.dispatch acc t env ~scrutinee ~ty arms)
 
-and cases acc t env var (inductive : L.inductive option) (alts : L.alt list) :
-    RE.t =
+and cases acc t env var (inductive : Lcnf.inductive option)
+    (alts : Lcnf.alt list) : RE.t =
   let scrutinee, ty = E.find_var env var in
   let explicit =
     List.filter_map
       (function
-        | L.Alt (ctor, k) -> Some (ctor, k, Continuation.create ~name:"alt" ())
-        | L.Default _ -> None)
+        | Lcnf.Alt (ctor, k) ->
+          Some (ctor, k, Continuation.create ~name:"alt" ())
+        | Lcnf.Default _ -> None)
       alts
   in
   let default =
     List.find_map
       (function
-        | L.Default k -> Some (k, Continuation.create ~name:"default" ())
-        | L.Alt _ -> None)
+        | Lcnf.Default k -> Some (k, Continuation.create ~name:"default" ())
+        | Lcnf.Alt _ -> None)
       alts
   in
   let all_ctors =
@@ -445,7 +446,7 @@ and cases acc t env var (inductive : L.inductive option) (alts : L.alt list) :
     unsupported acc t env
       "match on variable %a with a default, whose type is not given or has no \
        constructors"
-      L.Var.print var
+      Lcnf.Var.print var
   | Some arms ->
     let body = Match.dispatch acc t env ~scrutinee ~ty arms in
     let body =
@@ -463,19 +464,19 @@ and cases acc t env var (inductive : L.inductive option) (alts : L.alt list) :
 (* Functions *)
 
 type function_definition =
-  { decl : L.decl;
+  { decl : Lcnf.decl;
     ids : G.function_identifiers;
-    params : L.binder list;
-    result : L.ty;
-    inline : L.inline_attribute;
-    body : L.code;
-    cell : (int * L.ty) option
+    params : Lcnf.binder list;
+    result : Lcnf.ty;
+    inline : Lcnf.inline_attribute;
+    body : Lcnf.code;
+    cell : (int * Lcnf.ty) option
   }
 
 (** Lean's [@[inline]] is only honoured for non-recursive functions. Lean has
     already acted on [@[macro_inline]] and [@[inline_if_reduce]]. *)
-let inline_attribute (inline : L.inline_attribute) ~(recursive : Recursive.t) :
-    Inline_attribute.t =
+let inline_attribute (inline : Lcnf.inline_attribute) ~(recursive : Recursive.t)
+    : Inline_attribute.t =
   match inline, recursive with
   | Noinline, _ -> Never_inline
   | (Inline | Always_inline), Non_recursive -> Always_inline
@@ -483,7 +484,7 @@ let inline_attribute (inline : L.inline_attribute) ~(recursive : Recursive.t) :
   | (Default_inline | Macro_inline | Inline_if_reduce), _ ->
     Default_inline
 
-let create_code (t : G.t) code_id ~params_arity ~(result : L.ty) ~inline ~dbg
+let create_code (t : G.t) code_id ~params_arity ~(result : Lcnf.ty) ~inline ~dbg
     ~(recursive : Recursive.t) params_and_body =
   Code.create code_id
     ~params_and_body:
@@ -520,7 +521,7 @@ let create_code (t : G.t) code_id ~params_arity ~(result : L.ty) ~inline ~dbg
     parameters of the function and its translated body. References to the
     functions of [recursive_group] are coerced to the next recursion depth,
     which is how Flambda 2 identifies recursive uses. *)
-let create_function acc t code_id ~decl ~dbg ~params_arity ~(result : L.ty)
+let create_function acc t code_id ~decl ~dbg ~params_arity ~(result : Lcnf.ty)
     ~inline ~recursive_group
     ~(body : E.t -> my_closure:Variable.t -> Bound_parameter.t list * RE.t) =
   let my_closure = Variable.create "my_closure" K.value in

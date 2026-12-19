@@ -26,7 +26,6 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-module L = Lcnf
 module Acc = Lcnf_acc
 module G = Lcnf_globals
 module E = Lcnf_env
@@ -44,7 +43,7 @@ type t =
 type function_definition = Lcnf_expr.function_definition
 
 type constant_body =
-  | Compute of L.code
+  | Compute of Lcnf.code
   | Initialise of Name.t  (** The result of running an [IO] action. *)
   | Force of
       { index : int;
@@ -55,7 +54,7 @@ type constant_body =
           {!Lcnf_globals.Lazy_constant}). *)
 
 type constant_definition =
-  { decl : L.decl;
+  { decl : Lcnf.decl;
     symbol : Symbol.t;
     body : constant_body
   }
@@ -79,7 +78,7 @@ type definition =
           is the case if one of the constants is computed by an initialiser. *)
   | No_definition
 
-let function_definition t (decl : L.decl) : function_definition option =
+let function_definition t (decl : Lcnf.decl) : function_definition option =
   match G.global_of_decl t decl, decl.body with
   | Function { ids; decl = _ }, Code body ->
     Some
@@ -118,7 +117,7 @@ let function_definition t (decl : L.decl) : function_definition option =
     ->
     None
 
-let constant_definition t (decl : L.decl) =
+let constant_definition t (decl : Lcnf.decl) =
   match G.global_of_decl t decl, decl.body with
   | Constant { symbol; decl = _ }, Code body ->
     Some { decl; symbol; body = Compute body }
@@ -330,9 +329,9 @@ let rec define_components acc t env components ~constant_values
 
 (** The symbols defined by this unit that remain available to units compiled
     from other Lean modules, by being fields of the module block. *)
-let defined_symbols t (decls : L.decl list) =
+let defined_symbols t (decls : Lcnf.decl list) =
   List.filter_map
-    (fun (decl : L.decl) ->
+    (fun (decl : Lcnf.decl) ->
       match G.global_of_decl t decl, decl.body with
       | Function { ids; decl = _ }, (Code _ | Init _) -> Some ids.closure_symbol
       | Constant { symbol; _ }, (Code _ | Init _) -> Some symbol
@@ -349,7 +348,7 @@ let defined_symbols t (decls : L.decl list) =
 
 (** The module block. Its layout is described on {!Lcnf_unit.module_block_size}.
     [hidden] are the exported symbols. *)
-let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
+let define_module_block t ~module_symbol (roots : Lcnf.decl list) ~hidden
     ~constant_values ~body =
   let closure name =
     match G.find_global t name with
@@ -359,14 +358,14 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
     | Missing_declaration | Unsupported_global _ ->
       None
   in
-  let field (decl : L.decl) =
+  let field (decl : Lcnf.decl) =
     match G.global_of_decl t decl with
     | Function { ids; decl = _ } -> (
       if
         (* OxCaml code calls functions with boxed arguments only. Lean generates
            a boxed version of every function that takes or returns anything
            else. *)
-        L.is_boxed_only decl
+        Lcnf.is_boxed_only decl
       then Simple.symbol ids.closure_symbol
       else
         match Option.bind decl.boxed_version closure with
@@ -448,9 +447,11 @@ let define_closed_terms acc (t : G.t) env ~body =
                [B.static_block ~dbg:Debuginfo.none [cells]]
                ~body))
 
-let create acc (t : G.t) env (program : L.t) ~module_symbol ~return_continuation
-    =
-  let roots = List.filter (fun (decl : L.decl) -> decl.is_root) program.decls in
+let create acc (t : G.t) env (program : Lcnf.t) ~module_symbol
+    ~return_continuation =
+  let roots =
+    List.filter (fun (decl : Lcnf.decl) -> decl.is_root) program.decls
+  in
   let hidden = defined_symbols t program.decls in
   let return_module_block =
     B.apply_cont env return_continuation [Simple.symbol module_symbol]

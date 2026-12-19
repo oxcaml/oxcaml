@@ -30,8 +30,6 @@
     This covers the definitions in dependency order, the constants and
     initialisers, the module block and the string literals. *)
 
-module RE = Flambda2_simplify.Rebuilt_expr
-
 (** The translated unit. *)
 type t
 
@@ -48,7 +46,7 @@ val create :
   t
 
 (** The code of the unit, which ends by returning the module block. *)
-val body : t -> RE.t
+val body : t -> Flambda2_simplify.Rebuilt_expr.t
 
 (** The size of the module block. The block has one field for each root
     declaration, in the order of the file, followed by one for each of the

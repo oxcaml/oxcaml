@@ -26,11 +26,10 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-module L = Lcnf
 module K = Flambda_kind
 module KS = Flambda_kind.With_subkind
 
-let kind_of_ty (ty : L.ty) : KS.t =
+let kind_of_ty (ty : Lcnf.ty) : KS.t =
   match ty with
   | Object | Tobject | Tagged | Erased | Void -> KS.any_value
   | Uint8 | Uint16 | Uint32 -> KS.naked_immediate
@@ -41,11 +40,11 @@ let kind_of_ty (ty : L.ty) : KS.t =
 
 let result_arity ty = Flambda_arity.create_singletons [kind_of_ty ty]
 
-let param_arity (params : L.binder list) : [`Complex] Flambda_arity.t =
+let param_arity (params : Lcnf.binder list) : [`Complex] Flambda_arity.t =
   Flambda_arity.create
     (List.map
-       (fun (param : L.binder) : _ Flambda_arity.Component_for_creation.t ->
-         if L.ty_is_void param.ty
+       (fun (param : Lcnf.binder) : _ Flambda_arity.Component_for_creation.t ->
+         if Lcnf.ty_is_void param.ty
          then Unboxed_product []
          else Singleton (kind_of_ty param.ty))
        params)
@@ -53,30 +52,31 @@ let param_arity (params : L.binder list) : [`Complex] Flambda_arity.t =
 let closed_term_param_arity : [`Complex] Flambda_arity.t =
   Flambda_arity.create [Unboxed_product []]
 
-let is_passed_to_extern (ty : L.ty) =
+let is_passed_to_extern (ty : Lcnf.ty) =
   match ty with
   | Void | Erased -> false
   | Object | Tobject | Tagged | Uint8 | Uint16 | Uint32 | Uint64 | Usize | Float
   | Float32 ->
     true
 
-let extern_params_and_args (params : L.binder list) args =
+let extern_params_and_args (params : Lcnf.binder list) args =
   List.combine params args
-  |> List.filter (fun ((param : L.binder), _) -> is_passed_to_extern param.ty)
+  |> List.filter (fun ((param : Lcnf.binder), _) ->
+      is_passed_to_extern param.ty)
   |> List.split
 
-let non_void_args (params : L.binder list) args =
+let non_void_args (params : Lcnf.binder list) args =
   List.combine params args
-  |> List.filter_map (fun ((param : L.binder), arg) ->
-      if L.ty_is_void param.ty then None else Some arg)
+  |> List.filter_map (fun ((param : Lcnf.binder), arg) ->
+      if Lcnf.ty_is_void param.ty then None else Some arg)
 
-let is_closure_compatible (decl : L.decl) =
-  L.is_boxed_only decl
+let is_closure_compatible (decl : Lcnf.decl) =
+  Lcnf.is_boxed_only decl
   && List.for_all
-       (fun (param : L.binder) -> is_passed_to_extern param.ty)
+       (fun (param : Lcnf.binder) -> is_passed_to_extern param.ty)
        decl.params
 
-let flat_suffix_element (ty : L.ty) : K.Flat_suffix_element.t =
+let flat_suffix_element (ty : Lcnf.ty) : K.Flat_suffix_element.t =
   match ty with
   | Uint8 | Uint16 | Uint32 -> Naked_immediate
   | Uint64 -> Naked_int64
@@ -88,7 +88,7 @@ let flat_suffix_element (ty : L.ty) : K.Flat_suffix_element.t =
       "Lcnf_types: boxed type for an unboxed constructor field (Lcnf.read_file \
        checks the types of scalar fields)"
 
-let narrow_mask (ty : L.ty) =
+let narrow_mask (ty : Lcnf.ty) =
   match ty with
   | Uint8 -> Some 0xff
   | Uint16 -> Some 0xffff

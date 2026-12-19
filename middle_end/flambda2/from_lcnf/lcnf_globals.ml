@@ -26,9 +26,7 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-module L = Lcnf
 module Name = Lcnf.Name
-module String_set = Misc.Stdlib.String.Set
 
 type function_identifiers =
   { code_id : Code_id.t;
@@ -38,40 +36,40 @@ type function_identifiers =
 
 type global =
   | Function of
-      { decl : L.decl;
+      { decl : Lcnf.decl;
         ids : function_identifiers
       }
   | Constant of
-      { decl : L.decl;
+      { decl : Lcnf.decl;
         symbol : Symbol.t
       }
   | Inlined_constant of
-      { decl : L.decl;
-        value : L.value
+      { decl : Lcnf.decl;
+        value : Lcnf.value
       }
   | Lazy_constant of
-      { decl : L.decl;
+      { decl : Lcnf.decl;
         index : int;
         ids : function_identifiers
       }
   | Recomputed_constant of
-      { decl : L.decl;
+      { decl : Lcnf.decl;
         ids : function_identifiers
       }
   | Imported of
-      { decl : L.decl;
+      { decl : Lcnf.decl;
         closure_symbol : Symbol.t
       }
   | Runtime of
-      { decl : L.decl;
+      { decl : Lcnf.decl;
         field : int
       }
   | External of
-      { decl : L.decl;
+      { decl : Lcnf.decl;
         symbol : Symbol.t
       }
   | Missing_extern of
-      { decl : L.decl;
+      { decl : Lcnf.decl;
         c_name : string
       }
   | Missing_declaration
@@ -87,13 +85,13 @@ type t =
     components : Lcnf_dependencies.component list
   }
 
-let is_static_literal (lit : L.lit) =
+let is_static_literal (lit : Lcnf.lit) =
   match lit with
   | Nat n -> Option.is_some (Lcnf_types.small_nat n)
   | Bytes _ -> false
   | Str _ | U8 _ | U16 _ | U32 _ | U64 _ | Usize_lit _ | F64 _ | F32 _ -> true
 
-let decl_debuginfo_in compilation_unit (decl : L.decl) =
+let decl_debuginfo_in compilation_unit (decl : Lcnf.decl) =
   match decl.loc with
   | None -> Debuginfo.none
   | Some loc ->
@@ -103,13 +101,13 @@ let decl_debuginfo_in compilation_unit (decl : L.decl) =
         ~scopes:
           (S.enter_compilation_unit ~scopes:S.empty_scopes compilation_unit)
         ~assume_zero_alloc:Zero_alloc_utils.Assume_info.none
-        (Ident.create_local (L.Name.display decl.name))
+        (Ident.create_local (Lcnf.Name.display decl.name))
     in
     Debuginfo.from_location (S.of_location ~scopes loc)
 
 (** The identifiers of the function that the unit defines for a declaration. The
     function that computes a closed term has one parameter. *)
-let function_identifiers compilation_unit (decl : L.decl) =
+let function_identifiers compilation_unit (decl : Lcnf.decl) =
   let name = Lcnf_names.mangle decl.name in
   let num_complex_params = max 1 (List.length decl.params) in
   { code_id =
@@ -125,66 +123,38 @@ let function_identifiers compilation_unit (decl : L.decl) =
 
 (** The values bound by code that only binds values and then returns one of
     them, and the variable returned. *)
-let rec straight_line (c : L.code) values =
+let rec straight_line (c : Lcnf.code) values =
   match c with
   | Let (binder, value, k) -> straight_line k ((binder.var, value) :: values)
   | Uset (_, _, _, k) | Sset (_, _, _, k) -> straight_line k values
   | Ret var -> Some (values, var)
   | Jp _ | Jmp _ | Cases _ | Unreach -> None
 
-let is_closed_term (decl : L.decl) =
+let is_closed_term (decl : Lcnf.decl) =
   match decl.body with
   | Once _ -> true
   | Code _ | Init _ | Import _ | Extern _ | Extern_unsupported _ -> false
 
 type closed_term =
-  | Atom of L.value
+  | Atom of Lcnf.value
   | Static
   | Recomputed
   | Computed
 
-(** The functions of the runtime that a closed term may apply and still be
-    recomputed at each use. These functions have no effects, cannot fail and are
-    small enough to be inlined, so that when applied to literals they simplify
-    to a constant. *)
-let recomputable_externs =
-  let widths = ["8"; "16"; "32"; "64"] in
-  let sized prefix names =
-    List.concat_map
-      (fun width -> List.map (fun name -> prefix ^ width ^ "_" ^ name) names)
-      widths
-  in
-  String_set.of_list
-    (sized "lean_uint" ["of_nat"; "neg"]
-    @ sized "lean_int" ["of_nat"; "of_int"; "neg"]
-    @ [ "lean_usize_of_nat";
-        "lean_usize_neg";
-        "lean_isize_of_nat";
-        "lean_isize_of_int";
-        "lean_isize_neg";
-        "lean_nat_to_int";
-        "lean_int_neg";
-        "lean_uint64_to_float";
-        "lean_float_add";
-        "lean_float_sub";
-        "lean_float_mul";
-        "lean_float_div";
-        "lean_float_negate" ])
-
 (** How a closed term is compiled. [decls] contains the declarations of the
     file, and [globals] the globals of the declarations that precede the closed
     term. *)
-let closed_term ~runtime ~decls ~globals (c : L.code) =
+let closed_term ~runtime ~decls ~globals (c : Lcnf.code) =
   let is_function name =
-    match (Name.Map.find_opt name decls : L.decl option) with
+    match (Name.Map.find_opt name decls : Lcnf.decl option) with
     | Some ({ params = _ :: _; body; _ } as decl) -> (
       match body with
       | Code _ -> true
-      | Import _ -> L.is_boxed_only decl
+      | Import _ -> Lcnf.is_boxed_only decl
       | Once _ | Init _ | Extern _ | Extern_unsupported _ -> false)
     | Some { params = []; _ } | None -> false
   in
-  let is_atom (value : L.value) =
+  let is_atom (value : Lcnf.value) =
     match value with
     | Lit lit -> is_static_literal lit
     | Erased_value -> true
@@ -195,7 +165,7 @@ let closed_term ~runtime ~decls ~globals (c : L.code) =
     | Unbox _ | Ctor_index _ ->
       false
   in
-  let is_static (value : L.value) =
+  let is_static (value : Lcnf.value) =
     match value with
     | Mk _ | Plain_object _ | Box _ | Unbox _ -> true
     | Fap (name, []) -> (
@@ -213,7 +183,7 @@ let closed_term ~runtime ~decls ~globals (c : L.code) =
     | Ap _ | Oproj _ | Uproj _ | Sproj _ | Ctor_index _ ->
       is_atom value
   in
-  let is_recomputable (value : L.value) =
+  let is_recomputable (value : Lcnf.value) =
     match value with
     | Fap (name, []) -> (
       match Name.Map.find_opt name globals with
@@ -225,9 +195,9 @@ let closed_term ~runtime ~decls ~globals (c : L.code) =
       | None ->
         false)
     | Fap (name, _ :: _) -> (
-      match (Name.Map.find_opt name decls : L.decl option) with
+      match (Name.Map.find_opt name decls : Lcnf.decl option) with
       | Some { body = Extern c_name; _ } ->
-        String_set.mem c_name recomputable_externs
+        Lcnf_runtime.is_recomputable c_name
         && Option.is_some (Lcnf_runtime.field runtime c_name)
       | Some
           { body = Code _ | Once _ | Init _ | Import _ | Extern_unsupported _;
@@ -245,7 +215,7 @@ let closed_term ~runtime ~decls ~globals (c : L.code) =
     match
       List.find_map
         (fun (var, value) ->
-          if L.Var.equal var result then Some value else None)
+          if Lcnf.Var.equal var result then Some value else None)
         values
     with
     | Some value when is_atom value -> Atom value
@@ -257,7 +227,7 @@ let closed_term ~runtime ~decls ~globals (c : L.code) =
       else Computed)
 
 let make_global compilation_unit ~runtime ~imported_unit ~stub_missing_externs
-    ~library_unit ~decls ~globals ~cyclic ~lazy_count (decl : L.decl) =
+    ~library_unit ~decls ~globals ~cyclic ~lazy_count (decl : Lcnf.decl) =
   let lazy_constant () =
     Lazy_constant
       { decl;
@@ -324,7 +294,7 @@ let make_global compilation_unit ~runtime ~imported_unit ~stub_missing_externs
 
 (** The globals, and the number of them that are [Lazy_constant]. *)
 let make_globals compilation_unit ~runtime ~imported_unit ~stub_missing_externs
-    ~library_unit ~components (program : L.t) =
+    ~library_unit ~components (program : Lcnf.t) =
   let missing =
     List.fold_left
       (fun globals name -> Name.Map.add name Missing_declaration globals)
@@ -332,7 +302,7 @@ let make_globals compilation_unit ~runtime ~imported_unit ~stub_missing_externs
   in
   let decls =
     List.fold_left
-      (fun decls (decl : L.decl) -> Name.Map.add decl.name decl decls)
+      (fun decls (decl : Lcnf.decl) -> Name.Map.add decl.name decl decls)
       Name.Map.empty program.decls
   in
   (* A constant or a closed term whose value depends on itself through a
@@ -344,13 +314,13 @@ let make_globals compilation_unit ~runtime ~imported_unit ~stub_missing_externs
         if Lcnf_dependencies.recursive component
         then
           List.map
-            (fun (decl : L.decl) -> decl.name)
+            (fun (decl : Lcnf.decl) -> decl.name)
             (Lcnf_dependencies.decls component)
         else [])
     |> Name.Set.of_list
   in
   List.fold_left
-    (fun (globals, lazy_count) (decl : L.decl) ->
+    (fun (globals, lazy_count) (decl : Lcnf.decl) ->
       let global =
         make_global compilation_unit ~runtime ~imported_unit
           ~stub_missing_externs ~library_unit ~decls ~globals ~cyclic
@@ -368,7 +338,7 @@ let make_globals compilation_unit ~runtime ~imported_unit ~stub_missing_externs
     (missing, 0) program.decls
 
 let create ~machine_width ~compilation_unit ~runtime ~imported_unit
-    ~stub_missing_externs ~library_unit (program : L.t) =
+    ~stub_missing_externs ~library_unit (program : Lcnf.t) =
   let components =
     Lcnf_dependencies.components program.decls ~init_order:program.init_order
   in
@@ -422,7 +392,7 @@ let decl global =
     Some decl
   | Missing_declaration | Unsupported_global _ -> None
 
-let global_of_decl t (decl : L.decl) = find_global t decl.name
+let global_of_decl t (decl : Lcnf.decl) = find_global t decl.name
 
 let decl_debuginfo t decl = decl_debuginfo_in t.compilation_unit decl
 
