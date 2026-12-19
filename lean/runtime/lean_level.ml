@@ -63,8 +63,6 @@ type level =
       { name : name;
         data : int64_u
       }
-[@@warning "-unused-constructor"]
-(* Some levels are only created by compiled Lean code. *)
 
 let level_data level =
   match level with

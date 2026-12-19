@@ -159,8 +159,6 @@ type expr =
         expr : expr;
         data : int64_u
       }
-[@@warning "-unused-constructor"]
-(* As for levels, some terms are only created by compiled Lean code. *)
 
 (* The cached data of expressions. This contains the hash in the low 32 bits,
    then eight bits of approximate depth, four flags and the loose bound
