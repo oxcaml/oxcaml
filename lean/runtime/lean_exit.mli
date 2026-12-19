@@ -50,6 +50,11 @@ val uncaught_error : string -> 'a @@ portable
     process. *)
 val flush_stdout : unit -> unit @@ portable
 
+(** Runs the function and ignores a failure to write to a channel ([Sys_error]
+    or [Sys_blocked_io]). For a report that must not prevent the caller from
+    continuing if it cannot be written. *)
+val best_effort : (unit -> unit) -> unit @@ portable
+
 (** Writes a line to standard error and flushes it. The line and its newline are
     written to the channel in a single write. *)
 val prerr_line : string -> unit @@ portable

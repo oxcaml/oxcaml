@@ -34,6 +34,8 @@
 
 external sys_exit : int -> 'a @@ portable = "caml_sys_exit"
 
+let best_effort f = try f () with Sys_error _ | Sys_blocked_io -> ()
+
 let rec sleep_forever () =
   (try Unix.sleep 1 with Unix.Unix_error _ -> ());
   sleep_forever ()
@@ -44,7 +46,9 @@ let rec sleep_forever () =
    Lean writes with [std::cerr] the report of an error that [main] returns and
    the messages of a panic that ends the process. A failure to flush is
    ignored. *)
-let flush_stdout () = try Out_channel.flush Out_channel.stdout with _ -> ()
+let flush channel = best_effort (fun () -> Out_channel.flush channel)
+
+let flush_stdout () = flush Out_channel.stdout
 
 (* Like C's [abort], except that SIGABRT is sent to the process, and so may be
    delivered to another thread. This thread waits for it. A handler installed by
@@ -54,7 +58,7 @@ let[@inline never] abort () =
   (try
      Sys.Safe.set_signal Sys.sigabrt Signal_default;
      ignore (Unix.sigprocmask SIG_UNBLOCK [Sys.sigabrt] : int list)
-   with _ -> ());
+   with Invalid_argument _ | Sys_error _ | Unix.Unix_error _ -> ());
   Unix.kill (Unix.getpid ()) Sys.sigabrt;
   sleep_forever ()
 
@@ -90,7 +94,7 @@ let wait_for_tasks_at_exit () =
 let flush_or_drop channel =
   try Out_channel.flush channel with
   | Sys_blocked_io -> close_out_noerr channel
-  | _ -> ()
+  | Sys_error _ -> ()
 
 (* The position, in the standard input of the process, of the first byte that
    Lean code has not consumed, or -1 if Lean code has not read standard input.
@@ -110,7 +114,7 @@ let unread_stdin () =
   | -1L -> ()
   | position -> (
     try ignore (Unix.LargeFile.lseek Unix.stdin position SEEK_SET : int64)
-    with _ -> ())
+    with Unix.Unix_error _ -> ())
 
 (* Runs after [Lean_task.finalize], which was registered with
    [Domain.Safe.at_exit] later and so runs first. The end of a process whose
@@ -128,43 +132,42 @@ let () =
    only, so [exit_on_main_domain] is only called there. *)
 let exit_on_main_domain : int -> 'a = Obj.magic_portable Stdlib.exit
 
-let flush_standard_channels () =
-  unread_stdin ();
-  flush_stdout ();
-  try Out_channel.flush Out_channel.stderr with _ -> ()
-
 let exit_now status =
   (* If this domain is already the owner, it is running the functions registered
-     with [at_exit], one of which ends the process. *)
+     with [at_exit], one of which ends the process. Those functions belong to
+     the program and to the host, and may raise any exception. The process ends
+     in either case. *)
   if (not (claim_exit ())) && Domain.is_main_domain ()
   then (try exit_on_main_domain status with _ -> ());
-  flush_standard_channels ();
+  unread_stdin ();
+  flush Out_channel.stdout;
+  flush Out_channel.stderr;
   sys_exit status
 
 (* The whole line is written in a single write, so that a domain that ends the
    process concurrently, and flushes, cannot leave the line without its
    newline. *)
 let prerr_line line =
-  prerr_string (line ^ "\n");
-  flush stderr
+  Out_channel.output_string Out_channel.stderr (line ^ "\n");
+  Out_channel.flush Out_channel.stderr
 
 (* Lean's message for a stack overflow, after which it aborts. *)
 let[@inline never] stack_overflow () =
-  (try
-     prerr_string "\nStack overflow detected. Aborting.\n";
-     flush stderr
-   with _ -> ());
+  best_effort (fun () ->
+      Out_channel.output_string Out_channel.stderr
+        "\nStack overflow detected. Aborting.\n";
+      Out_channel.flush Out_channel.stderr);
   abort ()
 
 (* Lean writes the message with C's [fprintf], which does not flush standard
    output. The output that standard output has buffered therefore follows the
    message when the process exits, and is lost when it aborts. *)
 let[@inline never] internal_panic message =
-  (try prerr_line ("INTERNAL PANIC: " ^ message) with _ -> ());
+  best_effort (fun () -> prerr_line ("INTERNAL PANIC: " ^ message));
   if Option.is_some (Sys.getenv_opt "LEAN_ABORT_ON_PANIC") then abort ();
   exit_now 1
 
 let uncaught_error message =
   flush_stdout ();
-  (try prerr_line ("uncaught exception: " ^ message) with _ -> ());
+  best_effort (fun () -> prerr_line ("uncaught exception: " ^ message));
   exit_now 1

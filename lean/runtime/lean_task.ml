@@ -59,6 +59,20 @@ let[@inline] to_value (x : 'a) = Lean_value.unsafe_from_obj (Obj.repr x)
 
 let[@inline] of_value (x : Lean_value.t) : 'a = Obj.obj (Lean_value.to_obj x)
 
+external reraise : exn -> 'a @@ portable = "%reraise"
+
+(** Runs [f ()] and then [finally ()], whether or not [f] raises. An exception
+    raised by [f] is raised again with its backtrace. [finally] must not raise.
+*)
+let protect ~finally f =
+  match f () with
+  | result ->
+    finally ();
+    result
+  | exception exn ->
+    finally ();
+    reraise exn
+
 (** The continuation of a waiting task. It is resumed only once, by the worker
     that takes it from a queue. The stack of a task can only reach what the task
     could reach while it ran, and the worker that the task leaves keeps no
@@ -573,12 +587,7 @@ let in_domain (body : unit -> unit) () =
     finaliser or a signal handler, is raised again here as an ordinary
     exception. A stack overflow ends the program instead, as in [in_domain]. *)
 let until_over (body : unit -> unit) ~over =
-  match with_async_exns body with
-  | () -> over ()
-  | exception Stack_overflow -> Lean_exit.stack_overflow ()
-  | exception exn ->
-    over ();
-    raise exn
+  protect ~finally:over (in_domain body)
 
 (* Lean closures *)
 
@@ -647,24 +656,22 @@ let perform_job = function
 
 (** Reports an exception raised by a task. Lean code does not raise exceptions,
     so the exception came from OxCaml code called by Lean code. [what] names the
-    operation that created the task. No exception escapes from this function,
-    because a failure to write the report (standard error may be closed) must
-    not prevent the task from finishing. A task that runs out of memory ends the
-    program, as in Lean. *)
+    operation that created the task. A failure to write the report is ignored
+    (standard error may be closed), because it must not prevent the task from
+    finishing. A task that runs out of memory ends the program, as in Lean. *)
 let report_failure exn ~what ~priority =
   match exn with
   | Out_of_memory -> Lean_exit.internal_panic "out of memory"
-  | _ -> (
+  | _ ->
     let backtrace =
       match Printexc.get_backtrace () with
       | "" -> ""
       | backtrace -> "\n" ^ backtrace
     in
-    try
-      Lean_exit.prerr_line
-        (Printf.sprintf "Lean runtime: a task (%s, priority %d) raised %s%s"
-           what priority (Printexc.to_string exn) backtrace)
-    with _ -> ())
+    Lean_exit.best_effort (fun () ->
+        Lean_exit.prerr_line
+          (Printf.sprintf "Lean runtime: a task (%s, priority %d) raised %s%s"
+             what priority (Printexc.to_string exn) backtrace))
 
 let job_name = function
   | Run _ -> "Task.spawn"
@@ -928,11 +935,7 @@ let slice (resumed : suspended option) f =
     Atomic.Loc.set [%atomic.loc context.in_fiber] in_fiber;
     Lean_ref.set_held held
   in
-  match f () with
-  | () -> restore ()
-  | exception exn ->
-    restore ();
-    raise exn
+  protect ~finally:restore f
 
 (** Runs [f ()] without the redirected streams of the caller, since a new task
     starts with none, even when it runs on the stack of a task that waits for
@@ -941,13 +944,7 @@ let slice (resumed : suspended option) f =
 let without_streams f =
   let streams = streams () in
   set_streams no_streams;
-  match f () with
-  | result ->
-    set_streams streams;
-    result
-  | exception exn ->
-    set_streams streams;
-    raise exn
+  protect ~finally:(fun () -> set_streams streams) f
 
 (** As [without_streams], for starting [cell] on the stack of this domain. As in
     Lean, a synchronous task runs with the streams of the code that finishes the
@@ -995,8 +992,8 @@ let spawn_failed =
       | exn -> Printexc.to_string exn
     in
     let report what =
-      try Lean_exit.prerr_line ("Lean runtime: " ^ what ^ ": " ^ message)
-      with _ -> ()
+      Lean_exit.best_effort (fun () ->
+          Lean_exit.prerr_line ("Lean runtime: " ^ what ^ ": " ^ message))
     in
     match exn with
     | Out_of_memory -> Lean_exit.internal_panic "out of memory"
@@ -1303,15 +1300,15 @@ and run_item item ~fiber =
       | Some job -> run_in_fiber cell job)
 
 and run_in_fiber (cell : cell) job =
-  let started = Atomic.make false in
+  let body_started = Atomic.make false in
   let body () =
-    Atomic.set started true;
+    Atomic.set body_started true;
     run_claimed cell job
   in
   let handler = handler ~priority:cell.priority in
   match slice None (fun () -> start_fiber body () handler) with
   | () -> ()
-  | exception Effect.Out_of_fibers when not (Atomic.get started) ->
+  | exception Effect.Out_of_fibers when not (Atomic.get body_started) ->
     (* If no fiber is available for it, the task runs on the stack of this
        domain, which then sleeps when the task waits. *)
     starting cell (fun () -> run_claimed cell job)
@@ -1444,13 +1441,10 @@ let rec change_sleepers f =
 let asleep_until (woken : unit -> bool) f =
   let sleeper = { woken } in
   change_sleepers (fun all -> sleeper :: all);
-  match f () with
-  | result ->
-    change_sleepers (List.filter (fun other -> other != sleeper));
-    result
-  | exception exn ->
-    change_sleepers (List.filter (fun other -> other != sleeper));
-    raise exn
+  protect
+    ~finally:(fun () ->
+      change_sleepers (List.filter (fun other -> other != sleeper)))
+    f
 
 (** Whether a domain sleeping inside a task is about to continue. *)
 let sleeper_woken () =
@@ -1696,7 +1690,7 @@ let failed_here exn : cell =
 (** Runs [f ()] immediately in the calling domain and returns its task. As for a
     task of the pool, an exception is reported and kept for any caller that gets
     the value. *)
-let[@inline] now ~what ~priority (f : unit -> cell) : cell =
+let[@inline] run_now ~what ~priority (f : unit -> cell) : cell =
   match f () with
   | cell -> cell
   | exception exn ->
@@ -1713,7 +1707,7 @@ let checked priority =
 let spawn (f : unit -> 'a) ~priority : 'a t =
   let priority = checked priority in
   if serial ()
-  then now ~what:"Task.spawn" ~priority (fun () -> pure (f ()))
+  then run_now ~what:"Task.spawn" ~priority (fun () -> pure (f ()))
   else spawn_job (Run (Lean_share.share (to_value f))) ~priority
 
 (** Creates a task for [job], which uses the value of [source]. With [sync], the
@@ -1740,7 +1734,7 @@ let[@inline] now_after ~what ~priority ~sync (source : 'a t) (f : 'a -> cell)
   let priority = if sync then synchronous else checked priority in
   match get source with
   | exception exn -> failed_here exn
-  | value -> now ~what ~priority (fun () -> f value)
+  | value -> run_now ~what ~priority (fun () -> f value)
 
 let map (f : 'a -> 'b) (source : 'a t) ~priority ~sync : 'b t =
   if immediate source ~sync
@@ -1904,7 +1898,7 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
 
 let finalize () =
   let s = Atomic.get scheduler in
-  let started =
+  let has_work =
     s.workers > 0
     || s.dedicated_running > 0
     || s.queued > 0
@@ -1914,7 +1908,7 @@ let finalize () =
   let in_task =
     Option.is_some (Atomic.Loc.get [%atomic.loc (context ()).current])
   in
-  if started && (not in_task) && Lean_exit.wait_for_tasks_at_exit ()
+  if has_work && (not in_task) && Lean_exit.wait_for_tasks_at_exit ()
   then (
     update (fun s -> { s with shutting_down = true }, ());
     if Domain.is_main_domain ()
