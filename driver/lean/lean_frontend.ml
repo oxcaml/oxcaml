@@ -259,12 +259,15 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
   Lean_command.compile_exporter_modules ~dir ~export;
   let olean = List.fold_left ( / ) dir components ^ ".olean" in
   Lean_paths.make_directory (Filename.dirname olean);
+  (* A module whose unit is that of another module is rejected before its
+     record is cleared. The other module, which may be one of Lean's
+     libraries, would otherwise be left with an empty record. *)
+  Lean_records.check_generated (dir / (unit ^ ".mli")) ~file ~unit ~components;
   let record = dir / (unit ^ Lean_records.ext_record) in
   Lean_records.clear_record record;
   Lean_command.elaborate ~file ~components ~path:[ dir ] ~root olean;
   (* The exporter skips a module whose [.deps] file already exists. *)
   let deps = dir / (unit ^ Lean_records.ext_deps) in
-  Lean_records.check_generated (dir / (unit ^ ".mli")) ~file ~unit ~components;
   if Sys.file_exists deps then Sys.remove deps;
   let main_file = dir / (unit ^ Lean_records.ext_main) in
   if Sys.file_exists main_file then Sys.remove main_file;

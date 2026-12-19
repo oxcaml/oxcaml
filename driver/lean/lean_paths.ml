@@ -36,6 +36,7 @@ type error =
       unit : string;
       component : string;
     }
+  | Ambiguous_module_name of { file : string; name : string; unit : string }
   | Reserved_module_root of { file : string; name : string; root : string }
   | Colon_in_name of { what : string; dir : string }
   | Manifest of string
@@ -183,6 +184,13 @@ let check_module_name ~file ~unit components =
       if not (is_identifier ~first:(i = 0) component) then
         raise (Error (Invalid_module_name { file; name; unit; component })))
     components;
+  let is_ambiguous component =
+    String.starts_with ~prefix:"_" component
+    || String.ends_with ~suffix:"_" component
+    || Misc.Stdlib.String.is_substring component ~substring:"__"
+  in
+  if List.exists is_ambiguous components then
+    raise (Error (Ambiguous_module_name { file; name; unit }));
   match components with
   | root :: _
     when List.exists
@@ -252,6 +260,13 @@ let report_error_doc ppf = function
          apostrophes, and the first component to start with a letter, which %S \
          does not: rename the file or the directory."
         file name unit component
+  | Ambiguous_module_name { file; name; unit } ->
+      Format_doc.fprintf ppf
+        "%s: module %s maps to the OxCaml unit %s, which could also be the \
+         unit of another module; expected no component that starts or ends \
+         with an underscore or contains two consecutive underscores: rename \
+         the file or the directory."
+        file name unit
   | Reserved_module_root { file; name; root } ->
       Format_doc.fprintf ppf
         "%s: module %s cannot be compiled, because the names of modules of \

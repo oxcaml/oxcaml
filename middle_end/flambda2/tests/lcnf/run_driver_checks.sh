@@ -2492,20 +2492,33 @@ check_module_names() {
   echo 'def x : Nat := 1' > named/Left__Right/Inner.lean
   echo 'def x : Nat := 1' > named/Trailing_.lean
   echo 'def x : Nat := 1' > named/Odd-name.lean
+  rm -f ../_lean/Left__Right__Inner.user ../_lean/Trailing_.user || return 1
   fails_with "module Left__Right.Inner maps to the OxCaml unit \
 Left__Right__Inner, which could also be the unit of another module" \
     $ocamlopt $flags -lean-root named -c named/Left__Right/Inner.lean \
     || return 1
   fails_with "expected no component that starts or ends with an underscore" \
     $ocamlopt $flags -lean-root named -c named/Trailing_.lean || return 1
+  # Such a unit could be that of a module of Lean's libraries, which a
+  # record in the Lean directory would turn into a module of the user.
+  if [ -e ../_lean/Left__Right__Inner.user ] \
+      || [ -e ../_lean/Trailing_.user ]; then
+    echo "  $check: a rejected module has a record in the Lean directory"
+    return 1
+  fi
   fails_with "module Odd-name maps to the OxCaml unit Odd-name; expected" \
     $ocamlopt $flags -lean-root named -c named/Odd-name.lean || return 1
-  echo 'def x : Nat := 1' > Twin.lean
+  echo '@[noinline] def x (n : Nat) : Nat := n + 1' > Twin.lean
   echo 'def x : Nat := 2' > twin.lean
   compile -c Twin.lean || return 1
   fails_with "the Lean modules twin and Twin both map to the OxCaml unit \
 Twin, and ../_lean/Twin.mli is the interface generated for Twin" \
-    $ocamlopt $flags -c twin.lean
+    $ocamlopt $flags -c twin.lean || return 1
+  # The rejected module leaves the record of the first one as it was, so
+  # the first one can still be imported.
+  printf '%s\n' 'import Twin' 'def twice (n : Nat) : Nat := x (x n)' \
+    > Twinuser.lean
+  compile -c Twinuser.lean
 }
 
 # A program can declare a name that a module of Lean's library declares, if

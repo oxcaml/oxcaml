@@ -36,6 +36,7 @@ type error =
       unit : string;
       component : string;
     }
+  | Ambiguous_module_name of { file : string; name : string; unit : string }
   | Reserved_module_root of { file : string; name : string; root : string }
   | Colon_in_name of { what : string; dir : string }
   | Manifest of string
@@ -121,9 +122,12 @@ val check_module_name : file:string -> unit:string -> string list -> unit
     name of the module of [file], is a name that the exporter can be given and
     that maps to an OxCaml unit (see [checkUnitName] in
     LcnfExport/ImportClosure.lean). Lean would otherwise elaborate the file
-    before the exporter failed, without naming the component at fault. The unit
-    joins the components, so only the first component must start with a letter:
-    the module [Year.2022] has the unit [Year__2022]. *)
+    before the exporter failed, without naming the component at fault. Without
+    [-lean-library], the unit would also be left with an empty record in the
+    Lean directory, where the unit may be that of a module of Lean's libraries
+    ([Init__Prelude]). The unit joins the components, so only the first
+    component must start with a letter: the module [Year.2022] has the unit
+    [Year__2022]. *)
 
 (** {2 Search paths} *)
 
