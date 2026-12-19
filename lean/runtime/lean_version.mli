@@ -48,5 +48,11 @@ val special_desc : string
 (** The Git commit hash of the toolchain: [Lean.githash]. *)
 val githash : string
 
+(** Whether the runtime is built for macOS. *)
+val is_macos : bool
+
+(** Whether the runtime is built for Linux. *)
+val is_linux : bool
+
 (** The target that Lean reports on the machine this runtime is built for. *)
 val target : string

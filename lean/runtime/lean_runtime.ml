@@ -239,11 +239,9 @@ let lean_system_platform_nbits () : nat = nat_of_int 64
 
 (* As in Lean, these functions describe the platform that the runtime was built
    for, not the machine that it runs on. *)
-let lean_system_platform_osx () =
-  of_bool (String.equal Lean_target.system "macosx")
+let lean_system_platform_osx () = of_bool Lean_version.is_macos
 
-let lean_system_platform_linux () =
-  of_bool (String.starts_with ~prefix:"linux" Lean_target.system)
+let lean_system_platform_linux () = of_bool Lean_version.is_linux
 
 let lean_runtime_deep_copy (a : 'a) : 'a io =
   match Lean_copy.copy (to_value a) with
