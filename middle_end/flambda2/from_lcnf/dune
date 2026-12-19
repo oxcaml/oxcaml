@@ -1,24 +1,8 @@
-(include_subdirs no)
+(include_subdirs unqualified)
 
 (library
  (name flambda2_from_lcnf)
  (wrapped true)
- (modules
-  lcnf_error
-  lcnf_names
-  lcnf_types
-  lcnf_ctor
-  lcnf_runtime
-  lcnf_globals
-  lcnf_acc
-  lcnf_env
-  lcnf_build
-  lcnf_calls
-  lcnf_match
-  lcnf_dependencies
-  lcnf_expr
-  lcnf_unit
-  lcnf_to_flambda)
  (instrumentation (backend bisect_ppx))
  (flags
   (:standard
@@ -52,7 +36,6 @@
    Int_replace_polymorphic_compare))
  (libraries
   ocamlfrontend
-  lcnf
   flambda2_algorithms
   flambda2_terms
   flambda2_bound_identifiers

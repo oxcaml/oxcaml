@@ -78,7 +78,7 @@ $ocamlopt -i coverage/lean_runtime_interface.ml \
   > coverage/lean_runtime_interface.txt
 
 perl - coverage/lean_runtime_interface.txt \
-  "$here/../../../../lean/lcnf/lcnf.ml" "$@" \
+  "$here/../../from_lcnf/lcnf.ml" "$@" \
   <<'END_OF_PERL'
 use strict;
 use warnings;
