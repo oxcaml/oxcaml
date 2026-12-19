@@ -430,8 +430,9 @@ END
 
 # The interface of a Lean module relates the type variables of a declaration
 # as its Lean type does. Where part of a Lean type has no OxCaml type, a
-# type variable that occurs in it is [Obj.t] elsewhere in the declaration,
-# and a type that does not determine one of its parameters is abstract.
+# type variable that occurs in it is [Lean_value.t] elsewhere in the
+# declaration, and a type that does not determine one of its parameters is
+# abstract.
 # OxCaml code that reads a value at a type other than its own, through a
 # hash map, a reference, an indexed family or a phantom parameter, is
 # therefore ill typed. The ordinary polymorphic declarations remain usable.

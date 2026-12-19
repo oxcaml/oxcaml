@@ -34,16 +34,17 @@ corresponding OxCaml types, so the types of the exported declarations can be
 written down for OxCaml clients. Types are translated from the Lean types of
 the declarations, following the reductions and erasures performed by the Lean
 compiler ([toLCNFType], [toMonoType] and [toImpureType]). Anything whose
-representation is not known to match an OxCaml type becomes [Obj.t].
+representation is not known to match an OxCaml type becomes [Lean_value.t],
+the type that the runtime gives to a Lean value of any type.
 
 A type variable of an interface stands for a type parameter of a Lean
 declaration. Where the translation drops a part of a Lean type that mentions
-a type parameter, or turns it into [Obj.t], OxCaml no longer relates that
-occurrence of the parameter to the others. A client could then choose a type
-for the variable that the value does not have. The translation therefore
-records the type variables that it loses in this way (see [lose]). Such a
-variable becomes [Obj.t] throughout the type of a value, and a type that
-loses one of its parameters is declared abstract.
+a type parameter, or turns it into [Lean_value.t], OxCaml no longer relates
+that occurrence of the parameter to the others. A client could then choose a
+type for the variable that the value does not have. The translation
+therefore records the type variables that it loses in this way (see [lose]).
+Such a variable becomes [Lean_value.t] throughout the type of a value, and a
+type that loses one of its parameters is declared abstract.
 
 The choices made here also determine the shape of the unit. The declarations
 that have values in the interface are the roots of the unit. The units whose
@@ -98,7 +99,7 @@ inductive Ty where
   | obj
   /-- A family of types that is not constant, as an argument of a type. The
   values whose types are given by the family have no common OxCaml type, so
-  it is printed as [Obj.t]. -/
+  it is printed as [Lean_value.t]. -/
   | family
   deriving Inhabited
 
@@ -114,7 +115,7 @@ partial def Ty.print (prec : Nat) : Ty → String
   | .arrow a b => paren (prec > 0) s!"{a.print 1} -> {b.print 0}"
   | .tuple ts => paren (prec > 1) (" * ".intercalate (ts.map (·.print 2)))
   | .erased | .void => "unit"
-  | .obj | .family => "Obj.t"
+  | .obj | .family => "Lean_value.t"
 
 partial def Ty.hasObj : Ty → Bool
   | .obj => true
@@ -132,7 +133,7 @@ partial def Ty.hasVar (v : String) : Ty → Bool
   | .arrow a b => a.hasVar v || b.hasVar v
   | .erased | .void | .obj | .family => false
 
-/-- A type with [Obj.t] in place of the given type variables. -/
+/-- A type with [Lean_value.t] in place of the given type variables. -/
 partial def Ty.without (vars : Std.HashSet String) : Ty → Ty
   | .var v => if vars.contains v then .obj else .var v
   | .con n as => .con n (as.map (·.without vars))
@@ -444,9 +445,9 @@ def scalarTy (type : Expr) : Ty :=
   | _ => .con "int#" []
 
 /-- Records that the translation dropped [e], which is part of a Lean type,
-or turned it into [Obj.t]. The type variables in scope that occur in [e] are
-then lost: OxCaml no longer relates these occurrences to the others. Parts
-that are erased at run time, such as proofs, are not recorded. -/
+or turned it into [Lean_value.t]. The type variables in scope that occur in
+[e] are then lost: OxCaml no longer relates these occurrences to the others.
+Parts that are erased at run time, such as proofs, are not recorded. -/
 def lose (e : Expr) : TyM Unit := do
   for (x, v) in (← read).vars do
     if e.containsFVar x then
@@ -928,7 +929,7 @@ values, except for instances whose types cannot be described, together with
 [main]. Since a program runs [main], it is included even if it is [unsafe] or
 has no source range (for example because a metaprogram generated it). For a
 declaration marked [implemented_by], the value is that of its implementation.
-A type variable that the translation of a type loses becomes [Obj.t]
+A type variable that the translation of a type loses becomes [Lean_value.t]
 throughout that type (see [lose]). The types of the module are declared
 first (see [declareTypes]), so that the interfaces of other units can refer
 to them. -/
