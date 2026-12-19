@@ -909,8 +909,10 @@ let rec code st sexp =
         | _ -> expected sexp "(sset var base byte-offset var \"type\" code)")
       | "jp" -> (
         match operands with
-        | [j; { form = List params; _ }; body; k] ->
-          finish (join_point st j params body k)
+        | [j; params; body; k] -> (
+          match params.form with
+          | List params -> finish (join_point st j params body k)
+          | Atom _ | String _ -> expected sexp "(jp ID (params) code code)")
         | _ -> expected sexp "(jp ID (params) code code)")
       | "jmp" -> (
         match operands with
@@ -918,13 +920,17 @@ let rec code st sexp =
         | [] -> expected sexp "(jmp ID arg ...)")
       | "cases" -> (
         match operands with
-        | x :: ({ form = String _; _ } as type_sexp) :: alts ->
-          let type_name = lean_name ~what:"type name" type_sexp in
-          let inductive = find_inductive st type_sexp type_name in
-          let alts = alternatives st (Some type_name) alts in
-          finish (Cases (var x, Some inductive, alts))
-        | x :: alts -> finish (Cases (var x, None, alternatives st None alts))
-        | [] -> expected sexp "(cases var [\"type\"] alternative ...)")
+        | [] -> expected sexp "(cases var [\"type\"] alternative ...)"
+        | [x] -> finish (Cases (var x, None, alternatives st None []))
+        | x :: (second :: rest as alts) -> (
+          match second.form with
+          | String _ ->
+            let type_name = lean_name ~what:"type name" second in
+            let inductive = find_inductive st second type_name in
+            let alts = alternatives st (Some type_name) rest in
+            finish (Cases (var x, Some inductive, alts))
+          | Atom _ | List _ ->
+            finish (Cases (var x, None, alternatives st None alts))))
       | "ret" -> (
         match operands with
         | [x] -> finish (Ret (var x))
