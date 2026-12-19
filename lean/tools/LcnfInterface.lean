@@ -25,7 +25,9 @@
   under the License.
 -/
 
-/-
+import Lean
+
+/-!
 The OxCaml interface of a Lean module, which LcnfExport.lean writes beside the
 module's code.
 
@@ -33,33 +35,33 @@ Lean values are represented as OxCaml would represent values of the
 corresponding OxCaml types, so the types of the exported declarations can be
 written down for OxCaml clients. Types are translated from the Lean types of
 the declarations, following the reductions and erasures performed by the Lean
-compiler ([toLCNFType], [toMonoType] and [toImpureType]). Anything whose
-representation is not known to match an OxCaml type becomes [Lean_value.t],
+compiler (`toLCNFType`, `toMonoType` and `toImpureType`). Anything whose
+representation is not known to match an OxCaml type becomes `Lean_value.t`,
 the type that the runtime gives to a Lean value of any type.
 
 A type variable of an interface stands for a type parameter of a Lean
 declaration. Where the translation drops a part of a Lean type that mentions
-a type parameter, or turns it into [Lean_value.t], OxCaml no longer relates
+a type parameter, or turns it into `Lean_value.t`, OxCaml no longer relates
 that occurrence of the parameter to the others. A client could then choose a
 type for the variable that the value does not have. The translation
-therefore records the type variables that it loses in this way (see [lose]).
-Such a variable becomes [Lean_value.t] throughout the type of a value, and a
+therefore records the type variables that it loses in this way (see `lose`).
+Such a variable becomes `Lean_value.t` throughout the type of a value, and a
 type that loses one of its parameters is declared abstract.
 
 The choices made here also determine the shape of the unit. The declarations
 that have values in the interface are the roots of the unit. The units whose
 types the interface names are among the dependencies of the unit. The type of
-[main] in the interface determines how a program runs it.
+`main` in the interface determines how a program runs it.
 -/
-import Lean
+
 open Lean Compiler LCNF
 
 namespace LcnfInterface
 
 /-- The name of the OxCaml compilation unit for a Lean module. This consists of
 the components of the module name separated by double underscores, as Dune
-names the modules of a library. For example, [Init.Data.List.Basic] becomes
-[Init__Data__List__Basic]. -/
+names the modules of a library. For example, `Init.Data.List.Basic` becomes
+`Init__Data__List__Basic`. -/
 def unitName (modName : Name) : String :=
   ("__".intercalate
     (modName.components.map (·.toString (escape := false)))).capitalize
@@ -78,8 +80,8 @@ def moduleConstants (env : Environment) (modIdx : ModuleIdx) : Array Name :=
   | some data => data.constNames
   | none => #[]
 
-/-- The [IO] action that computes the value of a declaration, if the
-declaration was made with [initialize]. -/
+/-- The `IO` action that computes the value of a declaration, if the
+declaration was made with `initialize`. -/
 def initFn? (n : Name) : CoreM (Option Name) := do
   let env ← getEnv
   return getInitFnNameFor? env n <|> getBuiltinInitFnNameFor? env n
@@ -91,21 +93,21 @@ inductive Ty where
   | arrow (dom cod : Ty)
   | tuple (tys : List Ty)
   /-- Types, proofs and other terms that are erased at run time. OxCaml
-  callers pass [()] for them. -/
+  callers pass `()` for them. -/
   | erased
-  /-- The "world" token of [ST] and [IO], which is passed as [()] and never
+  /-- The "world" token of `ST` and `IO`, which is passed as `()` and never
   stored. -/
   | void
   | obj
   /-- A family of types that is not constant, as an argument of a type. The
   values whose types are given by the family have no common OxCaml type, so
-  it is printed as [Lean_value.t]. -/
+  it is printed as `Lean_value.t`. -/
   | family
   deriving Inhabited
 
 def paren (b : Bool) (s : String) : String := if b then s!"({s})" else s
 
-/-- [prec] is 0 where an arrow may appear, 1 where a tuple may appear, and 2
+/-- `prec` is 0 where an arrow may appear, 1 where a tuple may appear, and 2
 otherwise. -/
 partial def Ty.print (prec : Nat) : Ty → String
   | .var n => "'" ++ n
@@ -133,7 +135,7 @@ partial def Ty.hasVar (v : String) : Ty → Bool
   | .arrow a b => a.hasVar v || b.hasVar v
   | .erased | .void | .obj | .family => false
 
-/-- A type with [Lean_value.t] in place of the given type variables. -/
+/-- A type with `Lean_value.t` in place of the given type variables. -/
 partial def Ty.without (vars : Std.HashSet String) : Ty → Ty
   | .var v => if vars.contains v then .obj else .var v
   | .con n as => .con n (as.map (·.without vars))
@@ -141,7 +143,7 @@ partial def Ty.without (vars : Std.HashSet String) : Ty → Ty
   | .tuple ts => .tuple (ts.map (·.without vars))
   | ty => ty
 
-/-- The keywords of OxCaml ([all_keywords] in parsing/lexer.mll), and a few
+/-- The keywords of OxCaml (`all_keywords` in parsing/lexer.mll), and a few
 keywords of earlier versions. -/
 def keywords : List String :=
   ["addr_", "addr_imm_", "and", "as", "asr", "assert", "begin", "borrow_",
@@ -158,7 +160,7 @@ def keywords : List String :=
 /-- Names of OxCaml types that the generated types must not shadow. These
 include every type that an interface names without a module, since a type of
 the same name declared earlier in the interface would replace it. They also
-include the types of unboxed constructor fields (see [scalarTy]), for which a
+include the types of unboxed constructor fields (see `scalarTy`), for which a
 type declared in their place would also indicate that the field holds a
 pointer. -/
 def reservedTypes : List String :=
@@ -197,8 +199,8 @@ def lowerIdent (reserved : List String) (n : Name) : String :=
     then "x" ++ s else s
   if reserved.contains s then s ++ "_" else s
 
-/-- [s] if it is an uppercase OxCaml identifier, otherwise [s] prefixed with
-[C]. -/
+/-- `s` if it is an uppercase OxCaml identifier, otherwise `s` prefixed with
+`C`. -/
 def capitalIdent (s : String) : String :=
   if s.front.isUpper then s else "C" ++ s
 
@@ -206,7 +208,7 @@ def upperIdent (n : Name) : String :=
   let s := lowerIdent [] n
   if s.front.isLower then s.capitalize else capitalIdent s
 
-/-- [s], or [s] with the first numeric suffix that makes [used] false. -/
+/-- `s`, or `s` with the first numeric suffix that makes `used` false. -/
 def fresh (used : String → Bool) (s : String) : String := Id.run do
   if !used s then return s
   let mut i := 2
@@ -214,13 +216,13 @@ def fresh (used : String → Bool) (s : String) : String := Id.run do
   return s!"{s}_{i}"
 
 /-- A different identifier for each item. An item has the identifier
-[wanted] if no other item wants it, or if [keeps] it. Otherwise it has the
-identifier [other], which must differ from those of all the other items.
+`wanted` if no other item wants it, or if `keeps` it. Otherwise it has the
+identifier `other`, which must differ from those of all the other items.
 
 The identifier of an item therefore depends on the item, and on whether
 other items want the same identifier, but not on the order of the items. A
 new declaration then cannot silently take the identifier of an existing
-one, unless it [keeps] it. -/
+one, unless it `keeps` it. -/
 def distinct (items : Array α) (wanted other : α → String)
     (keeps : α → Bool := fun _ => false) : Array String :=
   let count : Std.HashMap String Nat := items.foldl (init := {}) fun m item =>
@@ -229,12 +231,12 @@ def distinct (items : Array α) (wanted other : α → String)
     if count[wanted item]? == some 1 || keeps item then wanted item
     else other item
 
-/-- [distinct] for Lean names. Of the names for which [ident] returns the
+/-- `distinct` for Lean names. Of the names for which `ident` returns the
 same identifier, the name that is spelt as that identifier keeps it. The
-others have the identifier followed by [_Lean_] and their own Lean name, as
-Lean writes it in the names of C functions ([Name.mangle]). [ident] returns
+others have the identifier followed by `_Lean_` and their own Lean name, as
+Lean writes it in the names of C functions (`Name.mangle`). `ident` returns
 identifiers that have no capital letter after their first character, so an
-identifier with [_Lean_] differs from all of them. -/
+identifier with `_Lean_` differs from all of them. -/
 def distinctIdents (ident : Name → String) (names : Array Name) :
     Array String :=
   distinct names ident (fun n => s!"{ident n}_Lean_{n.mangle ""}")
@@ -254,10 +256,10 @@ def tyVarName (used : String → Bool) (n : Name) : String :=
   let s := if s.isEmpty || !s.front.isLower then "t" ++ s else s
   fresh used (if keywords.contains s then s ++ "_" else s)
 
-/-- An inductive type that the interface of its module can declare. [vars]
+/-- An inductive type that the interface of its module can declare. `vars`
 has an entry for each parameter of the inductive type, which is the name of
 the corresponding OxCaml type parameter, if there is one. A parameter has
-one if it is a type or a family of types (see [isFamilyBinder]). -/
+one if it is a type or a family of types (see `isFamilyBinder`). -/
 structure TypeEntry where
   name : String
   vars : Array (Option String)
@@ -266,25 +268,25 @@ structure MliState where
   /-- The types of the module that the interface declares. -/
   types : Std.HashMap Name TypeEntry := {}
   /-- The names under which the interface declares the types of the module
-  (see [declaredTypeNames]). -/
+  (see `declaredTypeNames`). -/
   names : Std.HashMap Name String := {}
   /-- Declarations of variants, records and abstract types, which form one
   recursive group. -/
   datas : Array String := #[]
-  /-- Abbreviations, which only refer to the types in [datas]. -/
+  /-- Abbreviations, which only refer to the types in `datas`. -/
   aliases : Array String := #[]
   /-- The types that the interfaces of the other loaded units can declare. -/
   foreign : Std.HashMap Name TypeEntry := {}
-  /-- The modules whose types are in [foreign]. -/
+  /-- The modules whose types are in `foreign`. -/
   loaded : Std.HashSet Nat := {}
   /-- The modules of the units whose types the interface names. -/
   foreignModules : Std.HashSet Nat := {}
   /-- For each structure with one relevant field encountered so far, whether
   the type of that field determines the type parameters of the structure
-  (see [keepsParams]). -/
+  (see `keepsParams`). -/
   kept : Std.HashMap Name Bool := {}
   /-- The type variables in scope that the translation in progress has lost
-  (see [lose]). -/
+  (see `lose`). -/
   lost : Std.HashSet String := {}
 
 structure MliContext where
@@ -302,7 +304,7 @@ structure MliContext where
 
 abbrev TyM := ReaderT MliContext (StateRefT MliState MetaM)
 
-/-- As in [toLCNFType]. -/
+/-- As in `toLCNFType`. -/
 partial def whnfEta (type : Expr) : MetaM Expr := do
   let type ← Meta.withTransparency .all (Meta.whnf type)
   let type' := type.eta
@@ -325,7 +327,7 @@ partial def isFamilyBinder (type : Expr) : MetaM Bool := do
   | _ => return false
 
 /-- The trivial structure information of a type, if it can be determined.
-[toImpure] treats more structures as trivial than [toMono] does. -/
+`toImpure` treats more structures as trivial than `toMono` does. -/
 def trivialStructure? (n : Name) :
     CoreM (Option (Option TrivialStructureInfo)) := do
   try
@@ -334,10 +336,10 @@ def trivialStructure? (n : Name) :
     | none => return some (← hasTrivialStructure? n)
   catch _ => return none
 
-/-- Whether an inductive type has [computed_field]s, whose values Lean stores
+/-- Whether an inductive type has `computed_field`s, whose values Lean stores
 in the blocks of the type. Lean builds these blocks with the constructors of
 another type, which have the values as extra fields, and matches on them
-through an overridden [casesOn] (as in [toMono]). The constructors of the type
+through an overridden `casesOn` (as in `toMono`). The constructors of the type
 itself do not describe its blocks, so OxCaml code must neither match on them
 nor build them. -/
 def hasComputedFields (env : Environment) (n : Name) : Bool :=
@@ -386,7 +388,7 @@ def typeVars (info : InductiveVal) : MetaM (Array (Option String)) :=
 /-- The inductive types of a module that its interface can declare, sorted by
 name. A structure with one relevant field comes with the description of that
 field. Its interface declares it either as an abbreviation of the type of
-the field, or as an abstract type (see [keepsParams]). The other types are
+the field, or as an abstract type (see `keepsParams`). The other types are
 those whose interface declares them as variants, records or abstract types. -/
 def declaredTypes (modIdx : ModuleIdx) :
     CoreM (Array (Name × InductiveVal × Option TrivialStructureInfo)) := do
@@ -402,7 +404,7 @@ def declaredTypes (modIdx : ModuleIdx) :
     then out := out.push (n, info, trivial)
   return out.qsort fun a b => Name.lt a.1 b.1
 
-/-- The types of [declaredTypes], with the names under which the interface
+/-- The types of `declaredTypes`, with the names under which the interface
 of the module can declare them. The interfaces of other units refer to them
 by these names. -/
 def declaredTypeNames (modIdx : ModuleIdx) :
@@ -426,7 +428,7 @@ def loadForeignTypes (modIdx : ModuleIdx) (unit : String) : TyM Unit := do
       loaded := s.loaded.insert modIdx.toNat
       foreign := entries.foldl (fun m (n, e) => m.insert n e) s.foreign }
 
-/-- Declares a type of the module under [name]. -/
+/-- Declares a type of the module under `name`. -/
 def registerType (n : Name) (info : InductiveVal) (name : String) :
     TyM TypeEntry := do
   let entry := { name, vars := ← typeVars info }
@@ -434,8 +436,8 @@ def registerType (n : Name) (info : InductiveVal) (name : String) :
   return entry
 
 /-- The OxCaml type of an unboxed constructor field. Such fields are stored
-unboxed, after the others. The names used here are in [reservedTypes], as are
-[float] and [int], of which [float#] and [int#] are the unboxed versions. -/
+unboxed, after the others. The names used here are in `reservedTypes`, as are
+`float` and `int`, of which `float#` and `int#` are the unboxed versions. -/
 def scalarTy (type : Expr) : Ty :=
   match type with
   | .const ``UInt64 _ => .con "int64_u" []
@@ -444,16 +446,16 @@ def scalarTy (type : Expr) : Ty :=
   | .const ``Float32 _ => .con "float32_u" []
   | _ => .con "int#" []
 
-/-- Records that the translation dropped [e], which is part of a Lean type,
-or turned it into [Lean_value.t]. The type variables in scope that occur in
-[e] are then lost: OxCaml no longer relates these occurrences to the others.
+/-- Records that the translation dropped `e`, which is part of a Lean type,
+or turned it into `Lean_value.t`. The type variables in scope that occur in
+`e` are then lost: OxCaml no longer relates these occurrences to the others.
 Parts that are erased at run time, such as proofs, are not recorded. -/
 def lose (e : Expr) : TyM Unit := do
   for (x, v) in (← read).vars do
     if e.containsFVar x then
       modify fun s => { s with lost := s.lost.insert v }
 
-/-- The result of [act], with the type variables that it lost. -/
+/-- The result of `act`, with the type variables that it lost. -/
 def withLost (act : TyM α) : TyM (α × Std.HashSet String) := do
   let outer := (← get).lost
   modify fun s => { s with lost := {} }
@@ -478,14 +480,14 @@ partial def toTy (type : Expr) : TyM Ty := do
       let used s := ctx.vars.any (·.2 == s)
       let vars :=
         if bindVar then (x.fvarId!, tyVarName used n) :: ctx.vars else ctx.vars
-      -- As in [toMonoType], functions returning something erased are erased.
+      -- As in `toMonoType`, functions returning something erased are erased.
       match ← withReader (fun c => { c with vars })
           (toTy (b.instantiate1 x)) with
       | .erased => return .erased
       | cod => return .arrow dom cod
   | .proj ``Subtype 0 (.app (.const ``ST.Internal.Void.nonemptyType _) _) =>
     return .void
-  -- [IO.RealWorld], which only occurs as the type of the state of [IO]. No
+  -- `IO.RealWorld`, which only occurs as the type of the state of `IO`. No
   -- value has this type at run time.
   | .proj ``Subtype 0 (.const ``IO.RealWorld.nonemptyType _) =>
     return .con "unit" []
@@ -540,8 +542,8 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
   | ``List, 1 => return .con "list" [← arg 0]
   | ``Option, 1 => return .con "option" [← arg 0]
   | ``Prod, 2 => return .tuple [← arg 0, ← arg 1]
-  -- The results of [EST] (and hence [IO]) actions, and of [ST] (and hence
-  -- [BaseIO]) actions. The type of the state is that of a token that is
+  -- The results of `EST` (and hence `IO`) actions, and of `ST` (and hence
+  -- `BaseIO`) actions. The type of the state is that of a token that is
   -- never stored.
   | ``EST.Out, 3 => return .con "result" [← arg 2, ← arg 0]
   | ``ST.Out, 2 => arg 1
@@ -608,7 +610,7 @@ partial def trivialTy (trivial : TrivialStructureInfo) (us : List Level)
       (toTy (← Meta.inferType field))
 
 /-- The type of the only relevant field of a trivial structure, in terms of
-the type variables of [entry], with the type variables that it loses. -/
+the type variables of `entry`, with the type variables that it loses. -/
 partial def trivialBody (info : InductiveVal) (trivial : TrivialStructureInfo)
     (entry : TypeEntry) : TyM (Ty × Std.HashSet String) :=
   Meta.forallBoundedTelescope info.type (some info.numParams) fun ps _ => do
@@ -644,7 +646,7 @@ partial def keepsParams (c : Name) (info : InductiveVal)
 /-- The declaration of a trivial structure of the module, which is made when
 it is first requested. The structure is declared as an abbreviation of the
 type of its relevant field if that type determines its type parameters (see
-[keepsParams]), and as an abstract type otherwise. -/
+`keepsParams`), and as an abstract type otherwise. -/
 partial def trivialEntry (c : Name) (info : InductiveVal)
     (trivial : TrivialStructureInfo) : TyM (Option TypeEntry) := do
   if let some entry := (← get).types[c]? then return some entry
@@ -660,7 +662,7 @@ partial def trivialEntry (c : Name) (info : InductiveVal)
 
 /-- The fields of the blocks of a constructor, in order: the pointers, then the
 word-sized scalars, then the other scalars in order of offset (see
-[make_block] in lcnf_to_flambda.ml). -/
+`make_block` in lcnf_to_flambda.ml). -/
 partial def ctorFields (ctor : ConstructorVal) (entry : TypeEntry) :
     TyM (Array Ty) := do
   let layout ← getCtorLayout ctor.name
@@ -691,10 +693,10 @@ partial def ctorFields (ctor : ConstructorVal) (entry : TypeEntry) :
 end
 
 /-- The fields of the constructors of a type of the module (see
-[ctorFields]), or [none] if the type is declared abstract. A type with
+`ctorFields`), or `none` if the type is declared abstract. A type with
 computed fields is abstract, since OxCaml code can only pass its values
 around. So is a type whose fields do not determine its type parameters:
-their types do not mention one of the parameters, or lose one (see [lose]).
+their types do not mention one of the parameters, or lose one (see `lose`).
 A client could otherwise build a value of the type, from the fields of
 another one, with a type parameter that the value does not have. -/
 def dataFields (info : InductiveVal) (entry : TypeEntry) :
@@ -759,7 +761,7 @@ def ctorNames (ctors : Array Name) : Array String :=
     upperIdent (.str .anonymous last)
   distinct ctors short fun ctor => s!"{short ctor}_Lean_{ctor.mangle ""}"
 
-/-- Declares the types of the module (see [declaredTypes]). -/
+/-- Declares the types of the module (see `declaredTypes`). -/
 def declareTypes (modIdx : ModuleIdx) : TyM Unit := do
   let env ← getEnv
   let declared ← declaredTypeNames modIdx
@@ -823,9 +825,9 @@ def isInstanceAux (env : Environment) : Name → Bool
   | .anonymous => false
 
 /-- Whether a declaration was defined by the user, as opposed to an auxiliary
-declaration generated by Lean, and is not marked [unsafe]. The type of an
+declaration generated by Lean, and is not marked `unsafe`. The type of an
 unsafe declaration does not constrain what its value can do (see
-[unsafeCast]). -/
+`unsafeCast`). -/
 def isUserDecl (n : Name) : CoreM Bool := do
   let env ← getEnv
   if n.isInternal || isPrivateName n || isInstanceAux env n then return false
@@ -838,18 +840,18 @@ def isUserDecl (n : Name) : CoreM Bool := do
   return (← findDeclarationRanges? n).isSome
 
 /-- Whether a declaration has a value in the unit, either because it has code
-or because it is a constant computed by an [initialize] action. -/
+or because it is a constant computed by an `initialize` action. -/
 def hasValue (n : Name) : CoreM Bool := do
   let some d ← getMonoDecl? n | return false
   if d.value matches .code _ then return true
   return d.params.isEmpty && (← initFn? n).isSome
 
-/-- The declaration compiled in place of one marked [implemented_by], if the
+/-- The declaration compiled in place of one marked `implemented_by`, if the
 interface can present it under the name of the latter. This requires the
 implementation to belong to the same module and to have a value in the unit
-(see [hasValue]). The interface must also have no value for the
-implementation under its own name, as it always has for [main] (see
-[selectRoots]). -/
+(see `hasValue`). The interface must also have no value for the
+implementation under its own name, as it always has for `main` (see
+`selectRoots`). -/
 def implementation? (modIdx : ModuleIdx) (n : Name) : CoreM (Option Name) := do
   let env ← getEnv
   let some impl := getImplementedBy? env n | return none
@@ -863,14 +865,14 @@ structure Root where
   /-- The declaration in the code of the unit. -/
   decl : Name
   /-- The Lean declaration under whose name the value is presented: either
-  [decl] or the declaration that [decl] implements. -/
+  `decl` or the declaration that `decl` implements. -/
   name : Name
-  /-- The translation of the Lean type of [name]. -/
+  /-- The translation of the Lean type of `name`. -/
   ty : Ty
 
 /-- A name for use in a comment of the interface. OxCaml lexes string literals
-in comments, both quoted ([{id|...|id}]) and ordinary ones, and ends a comment
-at [*)]. The characters that could start a string literal or end a comment
+in comments, both quoted (`{id|...|id}`) and ordinary ones, and ends a comment
+at `*)`. The characters that could start a string literal or end a comment
 are therefore replaced. -/
 def mliComment (n : Name) : String :=
   let s := n.toString (escape := false)
@@ -888,18 +890,18 @@ def valDecl (name : String) (ty : Ty) : String :=
   else s!"val {name} :\n  " ++ " ->\n  ".intercalate (ty.spine.map (·.print 1))
 
 /-- The names of the values of an interface, in order (see
-[distinctIdents]). The declaration [main] is always named [main], even if
-another declaration, such as [Main], would otherwise have had that name. A
-program runs [main] under that name, and OxCaml code can also call it under
+`distinctIdents`). The declaration `main` is always named `main`, even if
+another declaration, such as `Main`, would otherwise have had that name. A
+program runs `main` under that name, and OxCaml code can also call it under
 that name. -/
 def valNames (vals : Array (Name × Ty)) : Array String :=
   distinctIdents (lowerIdent keywords) (vals.map (·.1))
 
-/-- How a program runs the value for the declaration [main] in an interface,
-as determined by its type there. The result is [args] if the value takes the
-command line and [no-args] otherwise, followed by [exit-code] if it returns
-the exit status of the program and [no-exit-code] if it returns nothing. Lean
-only accepts a [main] of one of these four types. -/
+/-- How a program runs the value for the declaration `main` in an interface,
+as determined by its type there. The result is `args` if the value takes the
+command line and `no-args` otherwise, followed by `exit-code` if it returns
+the exit status of the program and `no-exit-code` if it returns nothing. Lean
+only accepts a `main` of one of these four types. -/
 def entryPoint (ty : Ty) : String :=
   let spine := ty.spine
   let args := if spine.length > 2 then "args" else "no-args"
@@ -926,12 +928,12 @@ def writeMli (modName : Name) (out : System.FilePath) (state : MliState)
 /-- The declarations of a module for which its interface has values, with the
 translations of their Lean types. These are the user's declarations that have
 values, except for instances whose types cannot be described, together with
-[main]. Since a program runs [main], it is included even if it is [unsafe] or
+`main`. Since a program runs `main`, it is included even if it is `unsafe` or
 has no source range (for example because a metaprogram generated it). For a
-declaration marked [implemented_by], the value is that of its implementation.
-A type variable that the translation of a type loses becomes [Lean_value.t]
-throughout that type (see [lose]). The types of the module are declared
-first (see [declareTypes]), so that the interfaces of other units can refer
+declaration marked `implemented_by`, the value is that of its implementation.
+A type variable that the translation of a type loses becomes `Lean_value.t`
+throughout that type (see `lose`). The types of the module are declared
+first (see `declareTypes`), so that the interfaces of other units can refer
 to them. -/
 def selectRoots (modIdx : ModuleIdx) : CoreM (Array Root × MliState) := do
   let env ← getEnv

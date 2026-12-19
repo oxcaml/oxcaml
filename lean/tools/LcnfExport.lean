@@ -25,17 +25,20 @@
   under the License.
 -/
 
-/-
+import LcnfInterface
+import Lean
+
+/-!
 Dumps the code of a Lean module, and of everything it depends on, as
-s-expressions that [ocamlopt] translates into Flambda 2.
+s-expressions that `ocamlopt` translates into Flambda 2.
 
 The code is taken from the end of the mono phase of the Lean compiler, which
-is after lambda lifting. The closed terms that Lean's [extractClosed] pass
+is after lambda lifting. The closed terms that Lean's `extractClosed` pass
 moved out of the declarations are moved out of that code again, and the code
-is then put through Lean's own [toImpure] and [explicitBoxing] passes. Lean
+is then put through Lean's own `toImpure` and `explicitBoxing` passes. Lean
 therefore decides which closed terms are computed once, as well as
-constructor layouts and boxing. The closed terms of [main] are the
-exception: they stay in [main] (see [lower]). No reference counting has been
+constructor layouts and boxing. The closed terms of `main` are the
+exception: they stay in `main` (see `lower`). No reference counting has been
 inserted at that point.
 
 A floating-point number that Lean's library computes from literals is
@@ -47,9 +50,9 @@ Lean's layouts. The code refers to constructors by name, and the translator
 decides how they are numbered at run time.
 
 An OxCaml interface for the module is written alongside (see
-LcnfInterface.lean). It has one value for each declaration marked [root], in
+LcnfInterface.lean). It has one value for each declaration marked `root`, in
 the order in which these declarations appear in the output. A second file
-describes how a program runs the module's [main] (see [entryPoint] in
+describes how a program runs the module's `main` (see `entryPoint` in
 LcnfInterface.lean), or records that the module has none.
 
 Usage: lean --run LcnfExport.lean MODULE OUTPUT.lcnf
@@ -66,8 +69,7 @@ directly or indirectly. The third form writes OUTPUT.mli, OUTPUT.main and
 OUTPUT.deps for MODULE only. It fails unless every module that MODULE needs
 has its UNIT.deps in the library or in one of the known directories.
 -/
-import LcnfInterface
-import Lean
+
 open Lean Compiler LCNF
 open LcnfInterface
 
@@ -93,7 +95,7 @@ def quote (s : String) : String := quoteBytes s.toUTF8
 def display (n : Name) : String := quote (n.toString (escape := false))
 
 /-- A string component of a name. A dot or a backslash is preceded by a
-backslash, and [\#] is prepended if the component consists only of digits. -/
+backslash, and `\#` is prepended if the component consists only of digits. -/
 def nameComponent (s : String) : String :=
   let escaped := s.foldl (init := "") fun out c =>
     if c == '.' || c == '\\' then (out.push '\\').push c else out.push c
@@ -131,8 +133,8 @@ inductive Known where
 /-- The value of a mono value whose arguments are all known, for the
 functions that construct floating-point numbers from literals. The value is
 computed by calling the function itself, so the result is bit-for-bit
-identical to that of the compiled call. [known] contains the variables in
-scope whose values are known, and [consts] the closed terms whose values are
+identical to that of the compiled call. `known` contains the variables in
+scope whose values are known, and `consts` the closed terms whose values are
 known. -/
 def knownValue (known : Std.HashMap FVarId Known) (consts : NameMap Known) :
     LetValue .pure → Option Known
@@ -190,7 +192,7 @@ structure State where
   /-- The types matched on, indexed by scrutinee, recorded from the mono
   code. -/
   casesTypes : Std.HashMap FVarId Name := {}
-  /-- The types of the arguments of [getObjTagNat], indexed by the variable
+  /-- The types of the arguments of `getObjTagNat`, indexed by the variable
   bound to the result, recorded from the mono code. -/
   ctorIdxTypes : Std.HashMap FVarId Name := {}
   /-- The inductive types mentioned by the code printed so far. -/
@@ -200,10 +202,10 @@ abbrev M := StateRefT State CoreM
 
 /-- The data computed once for all the modules exported by one run. -/
 structure Shared where
-  /-- See [initImports]. -/
+  /-- See `initImports`. -/
   initImports : Std.HashMap Nat (Array ModuleIdx) := {}
-  /-- The Lean declarations marked [@[export name]], indexed by that name. The
-  entry is [none] for a name under which more than one declaration is
+  /-- The Lean declarations marked `@[export name]`, indexed by that name. The
+  entry is `none` for a name under which more than one declaration is
   exported. Computed when first needed. -/
   exported : Option (Std.HashMap String (Option Name)) := none
 
@@ -248,7 +250,7 @@ in Lean's order. Each constructor comes with its index, the sizes of its
 object (pointer fields, word-sized scalars and bytes of other scalars), and
 the byte offsets and types of those other scalars. Fails if Lean cannot
 provide the layout of a constructor, or if OxCaml cannot represent its
-objects (see [isTooWide]), since the code builds or matches on its values. -/
+objects (see `isTooWide`), since the code builds or matches on its values. -/
 def inductiveDecl (typeName : Name) : CoreM String := do
   let some (.inductInfo info) := (← getEnv).find? typeName | return ""
   let mut out := s!"(inductive {qname typeName}"
@@ -279,7 +281,7 @@ def lit : LitValue → String
   | .byteArray bytes => s!"(bytes {quoteBytes bytes})"
 
 /-- Fails on an operation that cannot occur in the lowered code. Lean's passes
-up to [explicitBoxing] generate no such operation, as they insert no
+up to `explicitBoxing` generate no such operation, as they insert no
 reference counting and reuse no memory. -/
 def unexpected (operation : String) : M α :=
   throwError "unexpected {operation} in the code after explicitBoxing"
@@ -317,7 +319,7 @@ inductive Text where
 
 instance : Coe String Text := ⟨.str⟩
 
-/-- [acc] followed by the pieces of a text. -/
+/-- `acc` followed by the pieces of a text. -/
 partial def Text.appendTo (acc : String) : Text → String
   | .str s => acc ++ s
   | .cat ts => ts.foldl appendTo acc
@@ -394,7 +396,7 @@ partial def code : Code .impure → M Text
   | .fun .. => unexpected "local function"
 
 /-- The type whose constructor index a mono value computes. Lean implements
-[T.ctorIdx] as [getObjTagNat], which returns the tag of the object, and
+`T.ctorIdx` as `getObjTagNat`, which returns the tag of the object, and
 inlines it. The type is that of the argument. Types implemented by the
 runtime are left to the runtime. -/
 def ctorIdxType? (types : Std.HashMap FVarId Expr) :
@@ -406,26 +408,26 @@ def ctorIdxType? (types : Std.HashMap FVarId Expr) :
     | _ => none
   | _ => none
 
-/-- Whether a recovered type is more informative than [lcAny] for the code
+/-- Whether a recovered type is more informative than `lcAny` for the code
 that relies on the types of variables. This is the case for an inductive
 type, applied or not, and for a function type, whose result may be an
-inductive type (see [matchType]). -/
+inductive type (see `matchType`). -/
 def isKnownType (env : Environment) (type : Expr) : Bool :=
   match type.getAppFn with
   | .const typeName _ => (env.find? typeName matches some (.inductInfo _))
   | .forallE .. => true
   | _ => false
 
-/-- Whether a type mentions [lcAny]. Lean replaces with [lcAny] any type that
+/-- Whether a type mentions `lcAny`. Lean replaces with `lcAny` any type that
 mentions a type parameter that the code no longer has, so a function
-[α → β] becomes [lcAny → lcAny]. -/
+`α → β` becomes `lcAny → lcAny`. -/
 def hasAny (type : Expr) : Bool := (type.find? (·.isAny)).isSome
 
-/-- The type to give a variable whose type in the mono code is [declared],
-when the surrounding code shows it to have type [recovered]. The result is
-[recovered] if it is more informative, that is if [declared] is [lcAny] and
-[recovered] is known (see [isKnownType]), or if [declared] mentions [lcAny]
-and [recovered] does not. Otherwise the result is [declared], which is never
+/-- The type to give a variable whose type in the mono code is `declared`,
+when the surrounding code shows it to have type `recovered`. The result is
+`recovered` if it is more informative, that is if `declared` is `lcAny` and
+`recovered` is known (see `isKnownType`), or if `declared` mentions `lcAny`
+and `recovered` does not. Otherwise the result is `declared`, which is never
 replaced by a less informative type. -/
 def refine (env : Environment) (declared : Expr) : Option Expr → Expr
   | some recovered =>
@@ -434,8 +436,8 @@ def refine (env : Environment) (declared : Expr) : Option Expr → Expr
     else declared
   | none => declared
 
-/-- The type of the result of applying a function of type [type] to [n]
-arguments, if [type] determines it. -/
+/-- The type of the result of applying a function of type `type` to `n`
+arguments, if `type` determines it. -/
 def appliedType? (type : Expr) : Nat → Option Expr
   | 0 => some type
   | n + 1 =>
@@ -444,11 +446,11 @@ def appliedType? (type : Expr) : Nat → Option Expr
       if body.hasLooseBVars then none else appliedType? body n
     | _ => none
 
-/-- The types of the fields of a constructor in a value of type [type]. These
+/-- The types of the fields of a constructor in a value of type `type`. These
 are the types given by the type of the constructor, with the parameters of
-[type] substituted for its own, and translated as in the mono code. This
+`type` substituted for its own, and translated as in the mono code. This
 matters because, in that code, a field whose type is a structure with one
-field is a value of the type of that field. Returns [none] if [type] is not
+field is a value of the type of that field. Returns `none` if `type` is not
 the type of the constructor applied to its parameters. -/
 def fieldTypes? (ctorName : Name) (type : Expr) :
     CoreM (Option (Array Expr)) := do
@@ -468,15 +470,15 @@ def fieldTypes? (ctorName : Name) (type : Expr) :
     ctorType := body.instantiate1 anyExpr
   return some fields
 
-/-- [types] extended with the fields [ps] of the alternative for a constructor
-in a match on [discr]. When Lean generates the match itself, for a projection,
-it replaces with [lcAny] any part of the type of a field that mentions a
+/-- `types` extended with the fields `ps` of the alternative for a constructor
+in a match on `discr`. When Lean generates the match itself, for a projection,
+it replaces with `lcAny` any part of the type of a field that mentions a
 parameter of the inductive type. For example, the second component of a
-[Nat × Paint] becomes [lcAny], and a field [α → β] of a structure [Env α β]
-becomes [lcAny → lcAny]. Such a field is given the type that the constructor
-gives it at the type of [discr], if that type is more informative (see
-[refine]). The types of the values that the code computes from the field are
-then known (see [ctorIdxType?]). -/
+`Nat × Paint` becomes `lcAny`, and a field `α → β` of a structure `Env α β`
+becomes `lcAny → lcAny`. Such a field is given the type that the constructor
+gives it at the type of `discr`, if that type is more informative (see
+`refine`). The types of the values that the code computes from the field are
+then known (see `ctorIdxType?`). -/
 def addFields (types : Std.HashMap FVarId Expr) (discr : FVarId)
     (ctorName : Name) (ps : Array (Param .pure)) :
     CoreM (Std.HashMap FVarId Expr) := do
@@ -492,16 +494,16 @@ def addFields (types : Std.HashMap FVarId Expr) (discr : FVarId)
     out := out.insert p.fvarId (refine env p.type (some field))
   return out
 
-/-- The type of field [idx] of a structure [typeName] in a value of type
-[type] (see [fieldTypes?]). -/
+/-- The type of field `idx` of a structure `typeName` in a value of type
+`type` (see `fieldTypes?`). -/
 def projType? (typeName : Name) (idx : Nat) (type : Expr) :
     CoreM (Option Expr) := do
   let some (.inductInfo info) := (← getEnv).find? typeName | return none
   let [ctorName] := info.ctors | return none
   return (← fieldTypes? ctorName type).bind (·[idx]?)
 
-/-- Adds to [found] the types that the variables of [pattern] denote if
-[pattern] is the type [actual]. The two types are compared where both apply
+/-- Adds to `found` the types that the variables of `pattern` denote if
+`pattern` is the type `actual`. The two types are compared where both apply
 the same constant to the same number of arguments, and where both are
 functions whose result does not depend on their argument. A variable keeps
 the first type found for it, and nothing is found in an unknown type. -/
@@ -528,10 +530,10 @@ partial def matchType (pattern actual : Expr)
       else (ps.zip as).foldl (fun found (p, a) => matchType p a found) found
     | _, _ => found
 
-/-- If [f] is the version of a function [g] without its unused parameters
-([g._redArg], which Lean calls in place of [g]), returns [g] and, for each
-argument of [f], the index of the corresponding parameter of [g]. Otherwise
-returns [f], with its parameters in order. -/
+/-- If `f` is the version of a function `g` without its unused parameters
+(`g._redArg`, which Lean calls in place of `g`), returns `g` and, for each
+argument of `f`, the index of the corresponding parameter of `g`. Otherwise
+returns `f`, with its parameters in order. -/
 def calledFunction (f : Name) (arity : Nat) : CoreM (Name × Array Nat) := do
   let whole := (f, Array.range arity)
   let .str g "_redArg" := f | return whole
@@ -546,13 +548,13 @@ def calledFunction (f : Name) (arity : Nat) : CoreM (Name × Array Nat) := do
     positions := positions.push i
   return (g, positions)
 
-/-- The type of the result of a call of [f], whose arguments have the types
-given by [types], where the code only has [lcAny]. Lean gives that type to the
+/-- The type of the result of a call of `f`, whose arguments have the types
+given by `types`, where the code only has `lcAny`. Lean gives that type to the
 result of a function whose type depends on type parameters that it has
-dropped from the call, as in [List.head!._redArg]. The type is then the
+dropped from the call, as in `List.head!._redArg`. The type is then the
 declared result type of the function, with its type parameters instantiated
 as determined by the types of the arguments, and translated as in the mono
-code (see [fieldTypes?]). Returns [none] if any type parameter remains
+code (see `fieldTypes?`). Returns `none` if any type parameter remains
 unknown. -/
 def callResultType? (types : Std.HashMap FVarId Expr) (f : Name)
     (args : Array (Arg .pure)) : CoreM (Option Expr) := do
@@ -578,8 +580,8 @@ def callResultType? (types : Std.HashMap FVarId Expr) (f : Name)
   return some (← toMonoType result)
 
 /-- Records information from the mono code that is no longer present in the
-lowered code. [types] contains the types of the variables in scope, and
-[known] the variables whose values are known. These include a Boolean in the
+lowered code. `types` contains the types of the variables in scope, and
+`known` the variables whose values are known. These include a Boolean in the
 branches of a match on it, where Lean uses the variable in place of the
 constant. Returns the value of the code, if known. -/
 partial def collect (types : Std.HashMap FVarId Expr)
@@ -678,7 +680,7 @@ def parentName (n : Name) : Name :=
 initialiser declared directly, this is the line and column of its
 declaration, followed by 0. For one that the compiler derived from a
 declaration (such as the action registering the documentation of a
-[builtin_initialize]), it is the position of that declaration, followed by
+`builtin_initialize`), it is the position of that declaration, followed by
 1. -/
 partial def initPosition (n : Name) (derived : Nat := 0) :
     CoreM (Nat × Nat × Nat) := do
@@ -691,26 +693,26 @@ partial def initPosition (n : Name) (derived : Nat := 0) :
     return (ranges.range.pos.line, ranges.range.pos.column, derived)
   | none => initPosition (parentName n) 1
 
-/-- Whether a module has declarations made with [initialize] or
-[builtin_initialize]. -/
+/-- Whether a module has declarations made with `initialize` or
+`builtin_initialize`. -/
 def hasInitialisers (env : Environment) (modIdx : ModuleIdx) : Bool :=
   !(builtinInitAttr.ext.getModuleEntries env modIdx).isEmpty
     || !(regularInitAttr.ext.getModuleEntries env modIdx).isEmpty
 
 /-- The last macro scope of a name, or 0. Macro scopes are numbered in the
-order in which a module is elaborated, and [initialize] gives one to the
+order in which a module is elaborated, and `initialize` gives one to the
 action that it declares. -/
 def lastMacroScope (n : Name) : Nat :=
   if n.hasMacroScopes then (extractMacroScopes n).scopes.foldl max 0 else 0
 
-/-- The declarations made by [initialize] and [builtin_initialize] in a
+/-- The declarations made by `initialize` and `builtin_initialize` in a
 module, in the order in which Lean runs them, which is the order of
 declaration. These are constants, and actions run only for their effects
-(marked [true]). An action (with no constant) marked [meta] is omitted. Lean
+(marked `true`). An action (with no constant) marked `meta` is omitted. Lean
 runs such an action when compiling the modules that import this one, but the
-program that Lean builds from a module under [module] does not run it, as for
-a module imported with [meta import] (see [initImports]). A constant declared
-by a [meta] [initialize] is kept, since code of the unit may use it. A
+program that Lean builds from a module under `module` does not run it, as for
+a module imported with `meta import` (see `initImports`). A constant declared
+by a `meta` `initialize` is kept, since code of the unit may use it. A
 program compiled by OxCaml computes it, whereas native Lean does not (this
 difference is listed in the documentation).
 
@@ -758,13 +760,13 @@ def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
 /-- The modules with initialisers imported by a module, in the order of the
 imports, which is the order in which Lean initialises them. An imported module
 without initialisers is replaced by the result of this function for it.
-Every module whose initialisers Lean runs before those of [modIdx] is
+Every module whose initialisers Lean runs before those of `modIdx` is
 therefore either listed or reachable from a listed module.
 
-A module imported with [meta import] is omitted. The program that Lean builds
-from a module (under [module]) initialises such a module only if it is also
+A module imported with `meta import` is omitted. The program that Lean builds
+from a module (under `module`) initialises such a module only if it is also
 imported at run time. (Lean also initialises it when the program's own module
-is not under [module], but a unit cannot depend on that.) -/
+is not under `module`, but a unit cannot depend on that.) -/
 partial def initImports (modIdx : ModuleIdx) : ExportM (Array ModuleIdx) := do
   if let some found := (← get).initImports[modIdx.toNat]? then return found
   let env ← getEnv
@@ -780,9 +782,9 @@ partial def initImports (modIdx : ModuleIdx) : ExportM (Array ModuleIdx) := do
     { s with initImports := s.initImports.insert modIdx.toNat out }
   return out
 
-/-- The source range of a declaration as [(loc FILE LINE COL END_LINE END_COL)]
-(lines from 1, columns from 0), or [(noloc)]. A declaration generated by the
-compiler, such as [f._lam_0], [f._boxed] or [f._at_.g.spec_0], is given the
+/-- The source range of a declaration as `(loc FILE LINE COL END_LINE END_COL)`
+(lines from 1, columns from 0), or `(noloc)`. A declaration generated by the
+compiler, such as `f._lam_0`, `f._boxed` or `f._at_.g.spec_0`, is given the
 range of the declaration from which it was derived, which is the longest
 prefix of its name that has a range. -/
 partial def declLoc (n : Name) : CoreM String := do
@@ -803,8 +805,8 @@ where
     return some (file, ranges.range)
 
 /-- The declaration for which Lean's compiler specialised a declaration, if
-it is a specialisation. Lean names [f._at_.g.spec_N] the version of [f] that
-it specialises for the code of [g], and [g] may itself be a specialisation. -/
+it is a specialisation. Lean names `f._at_.g.spec_N` the version of `f` that
+it specialises for the code of `g`, and `g` may itself be a specialisation. -/
 def specialisedFor? : Name → Option Name
   | .str p s =>
     if s == "_at_" then some .anonymous
@@ -812,11 +814,11 @@ def specialisedFor? : Name → Option Name
   | .num p i => (specialisedFor? p).map (.num · i)
   | .anonymous => none
 
-/-- Runs [act], which exports the declaration [n] of the module [modName] or a
-declaration derived from it. The errors thrown by [act] are annotated with
-the name of [n] and the place where it is declared. For a specialisation,
+/-- Runs `act`, which exports the declaration `n` of the module `modName` or a
+declaration derived from it. The errors thrown by `act` are annotated with
+the name of `n` and the place where it is declared. For a specialisation,
 that place is the declaration for which it was specialised (see
-[specialisedFor?]), since the cause of an error lies in the code that the
+`specialisedFor?`), since the cause of an error lies in the code that the
 user can change. -/
 def inDecl (modName n : Name) (act : CoreM α) : CoreM α := do
   try act catch e =>
@@ -834,11 +836,11 @@ def inlineAttrStr : Option InlineAttributeKind → String
   | some .inlineIfReduce => "inline_if_reduce"
   | some .alwaysInline => "always_inline"
 
-/-- The functions that the OxCaml runtime ([Lean_runtime]) defines under a
+/-- The functions that the OxCaml runtime (`Lean_runtime`) defines under a
 name under which a declaration of Lean's libraries is exported
-([@[export name]]). For these names, the runtime's function is used instead
+(`@[export name]`). For these names, the runtime's function is used instead
 of the Lean declaration. If a name is missing here, the only consequence is
-that the Lean declaration is used. [check_runtime_exports] in
+that the Lean declaration is used. `check_runtime_exports` in
 tests/lcnf/run_driver_checks.sh checks that the list contains exactly these
 names. -/
 def runtimeExports : List String :=
@@ -857,7 +859,7 @@ def runtimeExports : List String :=
    "lean_substring_front", "lean_substring_get", "lean_substring_isempty",
    "lean_substring_prev", "lean_substring_takewhile", "lean_substring_tostring"]
 
-/-- The Lean declaration exported under a name with [@[export name]], if
+/-- The Lean declaration exported under a name with `@[export name]`, if
 there is exactly one such declaration in the loaded modules. -/
 def exportedAs? (name : String) : ExportM (Option Name) := do
   let table ← match (← get).exported with
@@ -890,13 +892,13 @@ partial def importClosure (env : Environment) (modIdx : ModuleIdx) :
   go modIdx {}
 
 /-- The Lean declaration to call in place of a declaration marked
-[@[extern "name"]], when [name] is not a function of the runtime but the name
-under which a Lean declaration is exported with [@[export name]]. This is
+`@[extern "name"]`, when `name` is not a function of the runtime but the name
+under which a Lean declaration is exported with `@[export name]`. This is
 Lean's way of declaring a function before the module that defines it.
 
 The replacement is only made when the two declarations have parameters and
 results of the same types, and when the Lean declaration belongs either to
-the module being exported or to one of [imported] (the modules that it
+the module being exported or to one of `imported` (the modules that it
 imports, directly or indirectly). Units cannot depend on each other
 cyclically, so a unit cannot call a declaration of a module that comes after
 it. In the other cases the declaration remains an external function. -/
@@ -914,8 +916,8 @@ def exportTarget? (modIdx : ModuleIdx) (imported : Std.HashSet Nat)
     && (sig.params.zip d.params).all fun (p, q) => p.type == q.type
   return if sameTypes then some target else none
 
-/-- [target] is the Lean declaration to call for an external function that is
-replaced by one (see [exportTarget?]). [isClosed] indicates that the
+/-- `target` is the Lean declaration to call for an external function that is
+replaced by one (see `exportTarget?`). `isClosed` indicates that the
 declaration is a closed term moved out of another declaration, that is, a
 constant without effects, which is only computed if it is used. -/
 def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none)
@@ -938,17 +940,17 @@ def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none)
     ({← params d.params}) {tyStr d.type} {← declLoc d.name} \
     {inlineAttrStr d.inlineAttr?}\n{body})\n"
 
-/-- Whether a name is of the form that Lean's [explicitBoxing] pass gives to a
+/-- Whether a name is of the form that Lean's `explicitBoxing` pass gives to a
 declaration that it creates to hold a boxed constant scalar. A program may
-give such a name to one of its own declarations (see [lower]). -/
+give such a name to one of its own declarations (see `lower`). -/
 def isBoxedConstantName (n : Name) : Bool :=
   match n.eraseMacroScopes with
   | .str _ s => s.startsWith "_boxed_const_"
   | _ => false
 
-/-- The first of [n.stem], [n.stem_1], [n.stem_2], ... that is not [taken].
+/-- The first of `n.stem`, `n.stem_1`, `n.stem_2`, ... that is not `taken`.
 This gives a name, used by nothing else, for a declaration that the exporter
-creates for the declaration [n]. As with the names that the compiler derives,
+creates for the declaration `n`. As with the names that the compiler derives,
 the new component comes before the macro scopes of a hygienic name. -/
 def freshUnder (taken : Name → Bool) (n : Name) (stem : String) : Name :=
   Id.run do
@@ -959,7 +961,7 @@ def freshUnder (taken : Name → Bool) (n : Name) (stem : String) : Name :=
       name := n ++ Name.mkSimple s!"{stem}_{i}"
     return name
 
-/-- The name of the constant that represents the result of an [initialize]
+/-- The name of the constant that represents the result of an `initialize`
 action. The name is derived from that of the action, and differs from the
 name of every declaration. -/
 def runName (env : Environment) (action : Name) : Name :=
@@ -970,16 +972,16 @@ derives from a declaration, such as its boxed version or its closed terms,
 have code but are not constants of the environment. -/
 def isDeclared (env : Environment) (n : Name) : Bool := env.contains n
 
-/-- Whether a declaration is a closed term that Lean's [extractClosed] pass
+/-- Whether a declaration is a closed term that Lean's `extractClosed` pass
 moved out of a declaration, when the module was compiled, into a constant
 computed on first use. Lean stores these with the code of the mono phase.
 However, the code stored for the declaration from which they were extracted
-predates that pass, so [lower] moves the same computations out of that code
-again (see [useClosedTerms]). A declaration of the program with such a name
+predates that pass, so `lower` moves the same computations out of that code
+again (see `useClosedTerms`). A declaration of the program with such a name
 is not a closed term.
 
 When the compiler derives a declaration from a hygienic one, such as the
-action of an [initialize], it adds the suffix before the macro scopes of the
+action of an `initialize`, it adds the suffix before the macro scopes of the
 name. -/
 def isClosedTerm (env : Environment) (n : Name) : Bool :=
   !isDeclared env n
@@ -1004,10 +1006,10 @@ partial def closedTerms (env : Environment) (c : Code .pure)
   | _ => acc
 
 /-- The closed term that Lean stored for the computation of a binding, if
-its [extractClosed] pass moved that computation out of a declaration when the
+its `extractClosed` pass moved that computation out of a declaration when the
 module was compiled. The computation consists of the binding and of those on
-which it depends, as in [ExtractClosed.visitCode.performExtraction]. It is
-looked up in Lean's cache of closed terms, which [exportModule] fills with
+which it depends, as in `ExtractClosed.visitCode.performExtraction`. It is
+looked up in Lean's cache of closed terms, which `exportModule` fills with
 the closed terms stored for the module. -/
 def closedTermOf? (decl : LetDecl .pure) : CompilerM (Option Name) := do
   let ((), decls) ← (ExtractClosed.extractLetValue decl.value).run #[]
@@ -1018,14 +1020,14 @@ def closedTermOf? (decl : LetDecl .pure) : CompilerM (Option Name) := do
   eraseCode closed
   return name?
 
-/-- Replaces each computation that Lean's [extractClosed] pass moved out of
+/-- Replaces each computation that Lean's `extractClosed` pass moved out of
 the code, when the module was compiled, by a reference to the closed term
-that Lean stored for it. The traversal is that of [ExtractClosed.visitCode].
+that Lean stored for it. The traversal is that of `ExtractClosed.visitCode`.
 Where that function would move a computation out, the computation is moved
-out only if Lean stored a closed term for it (see [closedTermOf?]).
+out only if Lean stored a closed term for it (see `closedTermOf?`).
 Otherwise Lean left it in place, and it is computed at each use. This is the
 case throughout a declaration compiled under
-[set_option compiler.extract_closed false], and for a call of a function
+`set_option compiler.extract_closed false`, and for a call of a function
 that Lean compiled together with the declaration.
 
 The state contains the bindings that the function would move out, but for
@@ -1075,17 +1077,17 @@ partial def useClosedTerms (code : Code .pure) :
 well. Also returns the names of those returned declarations that are
 constants without effects, which are only computed if they are used. These
 are the declaration itself, if it is a closed term that Lean's
-[extractClosed] pass moved out of a declaration, and the constant scalars
-that Lean's [explicitBoxing] pass boxed. The boxed constants are those of the
-declarations added by [explicitBoxing] whose names start with
-[_boxed_const_]. Apart from these, the pass only adds boxed versions
-([f._boxed]), so a declaration of the program with such a name is not
+`extractClosed` pass moved out of a declaration, and the constant scalars
+that Lean's `explicitBoxing` pass boxed. The boxed constants are those of the
+declarations added by `explicitBoxing` whose names start with
+`_boxed_const_`. Apart from these, the pass only adds boxed versions
+(`f._boxed`), so a declaration of the program with such a name is not
 mistaken for a boxed constant.
 
 The declaration is made to refer to the closed terms that Lean moved out of
-it (see [useClosedTerms]). These are declarations of the module, which are
-lowered separately. The closed terms of [main] are the exception, and are
-left where the stored code of [main] has them. -/
+it (see `useClosedTerms`). These are declarations of the module, which are
+lowered separately. The closed terms of `main` are the exception, and are
+left where the stored code of `main` has them. -/
 def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
   let env ← getEnv
   let isClosed := isClosedTerm env d.name
@@ -1097,13 +1099,13 @@ def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
     -- The code stored for a closed term already refers to the closed terms
     -- that Lean moved out of it.
     if isClosed then return d
-    -- [main] runs once, so a closed term of [main] is computed once wherever
+    -- `main` runs once, so a closed term of `main` is computed once wherever
     -- it stands. Moving it out would only keep its value alive until the
     -- program ends, and some programs build large values there, which the
     -- collector would then traverse at each major collection.
     if d.name == `main then return d
-    -- Only [d] itself is known of the declarations that Lean compiled
-    -- together, which [ExtractClosed.shouldExtractLetValue] takes into
+    -- Only `d` itself is known of the declarations that Lean compiled
+    -- together, which `ExtractClosed.shouldExtractLetValue` takes into
     -- account. The closed terms stored for the module determine the rest.
     let context := { baseName := d.name, sccDecls := #[d] }
     let value ← (d.value.mapCodeM useClosedTerms).run' {} |>.run context
@@ -1112,7 +1114,7 @@ def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
       match value with
       | .code c => !(closedTerms env c).isEmpty
       | .extern .. => false
-    -- As [Decl.extractClosed] does.
+    -- As `Decl.extractClosed` does.
     if moved then Decl.elimDeadVars { d with value } else return d
   let d ← extract.run (phase := .mono)
   if let .code c := d.value then
@@ -1123,7 +1125,7 @@ def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
       modify fun s => { s with knownConsts := s.knownConsts.insert d.name v }
   let act : CompilerM (Array (Decl .impure) × NameSet) := do
     let ds ← withPhase .mono (toImpure.run #[d])
-    -- Callers decide whether to use the [_boxed] version of a declaration from
+    -- Callers decide whether to use the `_boxed` version of a declaration from
     -- its stored signature, which records borrowed parameters. The
     -- declaration is made to agree with that signature, so that the same
     -- boxed versions are generated here.
@@ -1147,9 +1149,9 @@ def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
   let (ds, once) ← act.run (phase := .mono)
   return (ds, if isClosed then once.insert d.name else once)
 
-/-- The declaration of which [n] is the [_boxed] version, or [n] itself if it
+/-- The declaration of which `n` is the `_boxed` version, or `n` itself if it
 is not a boxed version. A declaration that the program itself names
-[f._boxed] is not a boxed version. -/
+`f._boxed` is not a boxed version. -/
 def baseName (env : Environment) (n : Name) : Name :=
   match n with
   | .str p "_boxed" => if isDeclared env n then n else p
@@ -1163,7 +1165,7 @@ def importedFrom? (current : ModuleIdx) (n : Name) : CoreM (Option String) := do
   if idx == current then return none
   let some modName := env.header.moduleNames[idx]? | return none
   -- A function of the runtime is called directly from every unit. A constant
-  -- that an [initialize] action computes also has no code, but belongs to its
+  -- that an `initialize` action computes also has no code, but belongs to its
   -- module.
   let base := baseName env n
   if let some d ← getMonoDecl? base then
@@ -1194,7 +1196,7 @@ def importDecl (n : Name) (unit : String) : M (Option String) := do
 its text and the declarations to which it refers. -/
 abbrev PendingClosedTerms := NameMap (String × Array Name)
 
-/-- Prints those of the declarations [names] that are pending closed terms,
+/-- Prints those of the declarations `names` that are pending closed terms,
 each after the pending closed terms to which it refers. Returns the closed
 terms that are still pending, and the declarations to which the printed ones
 refer. -/
@@ -1219,7 +1221,7 @@ def printClosedTerms (h : IO.FS.Handle) (names : Array Name)
   return (pending, deps)
 
 /-- Exports one module. Returns the modules on which its unit depends: first
-those to be initialised before it (see [initImports]), in that order, then the
+those to be initialised before it (see `initImports`), in that order, then the
 others to which it refers. -/
 def exportModule (modName : Name) (out : System.FilePath) :
     ExportM (Array Name) := do
@@ -1245,10 +1247,10 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let own := all.filter (!isClosedTerm env ·)
   -- The closed terms that Lean moved out of the declarations of the module
   -- when it compiled them. Lean's cache of closed terms, which is indexed by
-  -- their code, is made to contain exactly these (see [closedTermOf?]).
+  -- their code, is made to contain exactly these (see `closedTermOf?`).
   -- They are lowered first, each after those to which it refers, since the
   -- values of the known ones are used in the code that refers to them (see
-  -- [knownValue]). A closed term is printed before the first declaration
+  -- `knownValue`). A closed term is printed before the first declaration
   -- that refers to it, and after the closed terms to which it refers, from
   -- which the translator classifies it. The declarations to which it refers
   -- are visited at that point. The other declarations are then in the same
@@ -1256,11 +1258,11 @@ def exportModule (modName : Name) (out : System.FilePath) :
   -- computes the constants of the unit in an order that depends on the
   -- order of the declarations.
   --
-  -- The closed terms that Lean moved out of [main] stay in [main] (see
-  -- [lower]). They are in the cache, since Lean makes a later declaration
-  -- that contains the same computation refer to the closed term of [main].
+  -- The closed terms that Lean moved out of `main` stay in `main` (see
+  -- `lower`). They are in the cache, since Lean makes a later declaration
+  -- that contains the same computation refer to the closed term of `main`.
   -- Such a closed term is lowered when a declaration that refers to it has
-  -- been visited. The other closed terms of [main] are not exported.
+  -- been visited. The other closed terms of `main` are not exported.
   modifyEnv fun env => closedTermCacheExt.setState env {}
   let mut closed := #[]
   for n in all do
@@ -1355,8 +1357,8 @@ def exportModule (modName : Name) (out : System.FilePath) :
   h.putStrLn s!"(init-order {" ".intercalate order.toList})"
   h.flush
   writeMli modName (out.withExtension "mli") mliState vals
-  -- The driver relies on this file alone to decide how to run [main]. The
-  -- file contains [none] for a module that does not declare [main].
+  -- The driver relies on this file alone to decide how to run `main`. The
+  -- file contains `none` for a module that does not declare `main`.
   IO.FS.writeFile (out.withExtension "main") (entry.getD "none" ++ "\n")
   for idx in mliState.foreignModules do
     used := used.insert env.header.moduleNames[idx]!
@@ -1371,10 +1373,10 @@ def reservedUnits : List String :=
 
 /-- Fails if the unit of a module cannot be compiled or linked. This is the
 case if its name is not a valid OxCaml module name, or if it is the name of a
-unit of OxCaml's libraries or of the Lean runtime ([Lean_types],
-[Lean_runtime], ...). It is also the case if the unit could be that of
+unit of OxCaml's libraries or of the Lean runtime (`Lean_types`,
+`Lean_runtime`, ...). It is also the case if the unit could be that of
 another module. The name of a unit joins the components of the name of its
-module with two underscores (see [unitName]). Two modules therefore have
+module with two underscores (see `unitName`). Two modules therefore have
 different units, up to the case of letters, provided that no component
 starts or ends with an underscore or contains two consecutive ones. -/
 def checkUnitName (modName : Name) : CoreM Unit := do
@@ -1401,7 +1403,7 @@ def checkUnitName (modName : Name) : CoreM Unit := do
       reserved for OxCaml's libraries and the Lean runtime (Stdlib, Unix, \
       Lean_..., ...): rename the module"
 
-/-- Fails because the modules [m'] and [m], whose units have the same name up
+/-- Fails because the modules `m'` and `m`, whose units have the same name up
 to the case of letters, cannot both be compiled. -/
 def sameUnitError (m' m : Name) : CoreM α :=
   if unitName m' == unitName m then
@@ -1421,8 +1423,8 @@ structure ClosureState where
   order : Array String := #[]
 
 /-- Exports the given modules, and every module on which their units depend
-transitively, into a directory as [UNIT.lcnf] and [UNIT.mli]. [UNIT.deps]
-lists the modules on which a unit depends, as returned by [exportModule], and
+transitively, into a directory as `UNIT.lcnf` and `UNIT.mli`. `UNIT.deps`
+lists the modules on which a unit depends, as returned by `exportModule`, and
 a module is skipped if this file already exists. Returns the units needed, in
 an order in which they can be compiled and linked. In this order, the modules
 that have initialisers are in the order in which Lean initialises them. -/
@@ -1450,10 +1452,10 @@ partial def exportClosure (dir : System.FilePath) (roots : List Name) :
   let ((), state) ← (roots.forM visit).run {}
   return state.order
 
-/-- Adds to [seen] a module and the modules that it imports at run time,
-directly or indirectly. Modules imported with [meta import] are excluded,
+/-- Adds to `seen` a module and the modules that it imports at run time,
+directly or indirectly. Modules imported with `meta import` are excluded,
 since Lean only needs them to compile the modules that import them (see
-[initImports]). -/
+`initImports`). -/
 partial def runtimeImports (env : Environment) (idx : Nat)
     (seen : Std.HashSet Nat) : Std.HashSet Nat :=
   if seen.contains idx then seen
@@ -1478,10 +1480,10 @@ def withImports (modNames : List Name) : CoreM (List Name) := do
   let names := indices.toList.filterMap fun i => env.header.moduleNames[i]?
   return (names.toArray.qsort Name.lt).toList
 
-/-- Exports one module into [out], with [UNIT.deps] beside it, regardless of
+/-- Exports one module into `out`, with `UNIT.deps` beside it, regardless of
 what is already on disk. Every other module that it imports at run time or
-needs must already have been exported, as shown by its [UNIT.deps] in
-[library] or in one of [known]. That file must be in only one of these
+needs must already have been exported, as shown by its `UNIT.deps` in
+`library` or in one of `known`. That file must be in only one of these
 directories, otherwise Lean and OxCaml could each use a different copy. The
 imports are checked as named in the header, since a use that is optimised
 away leaves no trace in the set of modules that the module needs. -/
@@ -1548,7 +1550,7 @@ inductive Mode where
   | closure (dir : String) (imports : Bool)
   | only (out library : String) (known : List String)
 
-/-- The [--known DIR] options, then the module. -/
+/-- The `--known DIR` options, then the module. -/
 def parseKnown : List String → Option (List String × String)
   | "--known" :: dir :: rest =>
     (parseKnown rest).map fun (known, m) => (dir :: known, m)
@@ -1583,15 +1585,15 @@ unsafe def main (args : List String) : IO UInt32 := do
   let env? ←
     try
       -- No initialiser is run, because the export must not run code that
-      -- compiling the module with Lean would not run. (Under [module], Lean
+      -- compiling the module with Lean would not run. (Under `module`, Lean
       -- does not even run the initialisers of the modules imported for run
       -- time.) The state of Lean's environment extensions is built from the
-      -- imported entries as [importModules (loadExts := true)] builds it,
-      -- except that the [init] declarations are not run. The extensions
+      -- imported entries as `importModules (loadExts := true)` builds it,
+      -- except that the `init` declarations are not run. The extensions
       -- declared by imported modules are therefore not registered, and the
       -- export reads none of them. The state of the pass manager is not
       -- built either, since that would run the installers of compiler passes
-      -- ([@[cpass]]), which are code of the user's modules. Those passes are
+      -- (`@[cpass]`), which are code of the user's modules. Those passes are
       -- therefore not applied.
       initSearchPath (← findSysroot)
       let mut env ← importModules imports {}

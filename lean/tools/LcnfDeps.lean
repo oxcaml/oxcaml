@@ -25,27 +25,29 @@
   under the License.
 -/
 
-/-
+import Lean.Elab.Import
+
+/-!
 Prints the modules that Lean files import directly, as found by Lean's own
 header parser. The output has one line per file, in the format of
-[ocamldep -modules]: the file, a colon, then the imported modules in header
+`ocamldep -modules`: the file, a colon, then the imported modules in header
 order, each listed once. For a file under Lean's module system, the modules
 are preceded by -lean-module, the option with which such a file is compiled.
 A space in the name of a file is preceded by a backslash, as in the output of
-[ocamldep].
+`ocamldep`.
 The imported modules need not have been compiled. A file whose header does
 not parse is an error, in which case nothing is printed.
 
 Usage: lean --run LcnfDeps.lean FILE...
 -/
-import Lean.Elab.Import
+
 open Lean
 
 def main (files : List String) : IO UInt32 := do
   let mut lines := #[]
   for file in files do
     -- The parser that Lean uses when it elaborates a file. Lean's fast
-    -- import parser would read the start of [import allowed] as [all].
+    -- import parser would read the start of `import allowed` as `all`.
     let parsed ←
       try
         let inputCtx := Parser.mkInputContext (← IO.FS.readFile file) file
@@ -64,8 +66,8 @@ def main (files : List String) : IO UInt32 := do
     let mut modules : Array Name := #[]
     for i in Elab.headerToImports header do
       unless modules.contains i.module do modules := modules.push i.module
-    -- [-lean-module] marks a file under Lean's module system. A module of
-    -- that name would be printed as [«-lean-module»], because names are
+    -- `-lean-module` marks a file under Lean's module system. A module of
+    -- that name would be printed as `«-lean-module»`, because names are
     -- printed in Lean syntax, with components that are not identifiers
     -- quoted.
     let words :=
