@@ -163,7 +163,6 @@ Design:
 Structure, with no change of behaviour:
 
 - splitting `lean_runtime.ml`;
-- the scheduler of `lean_task.ml`;
 - one OxCaml checker in place of the Perl parsers of the coverage and
   signature scripts;
 - splitting `runtime_checks.ml`.
@@ -226,7 +225,7 @@ Smaller:
   seconds with a large one. The handle of the child's input is given to a
   task with a dedicated domain. A new domain starts with the minor heap
   that the program started with, and enlarges it to the size that
-  `Program.start` set (`Lean_task.adopt_minor_heap`). This runs a minor
+  `Program.start` set (`Lean_task_pool.adopt_minor_heap`). This runs a minor
   collection while the task still has the handle. The handle is then found
   only by a major collection, and the child waits for that collection
   before it sees the end of its input (review 8, IO-17,
