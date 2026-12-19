@@ -102,7 +102,10 @@ let compilers unix (module Compiler : Optcompile.S) ~lcnf_to_cmm ~argv =
    The options that change how OxCaml source is read (-open and the other
    options that bring names into scope, -nopervasives, -pp and -ppx) are
    given for the OxCaml files of the command. They would change the meaning
-   of a generated file, so they do not apply to it. *)
+   of a generated file, so they do not apply to it. Neither does
+   -unboxed-types, with which a type that has one constructor with one field,
+   or is a record with one field, is represented by that field. The values
+   of a type that a generated interface declares in this way are blocks. *)
 let with_options_of_generated_files f =
   Misc.protect_refs
     [
@@ -110,6 +113,7 @@ let with_options_of_generated_files f =
       R (Clflags.nopervasives, false);
       R (Clflags.preprocessor, None);
       R (Clflags.all_ppx, []);
+      R (Clflags.unboxed_types, false);
     ]
     f
 

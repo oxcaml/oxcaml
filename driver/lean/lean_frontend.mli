@@ -137,8 +137,8 @@ val compile :
     compiled against, and {!link_inputs} rejects a link with another version.
 
     The generated interface is compiled without the options that change how
-    OxCaml source is read ([-open], [-nopervasives], [-pp], [-ppx]) and with
-    warnings disabled.
+    OxCaml source is read ([-open], [-nopervasives], [-pp], [-ppx]), without
+    [-unboxed-types] and with warnings disabled.
 
     The units of Lean's libraries are compiled without [-for-pack].
 

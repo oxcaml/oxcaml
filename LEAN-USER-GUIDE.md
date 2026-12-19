@@ -341,8 +341,8 @@ not. `-O3` is recommended.
 The options that change how OxCaml source is read apply only to the OxCaml
 files of a command. The interface generated for a Lean module, and the
 entry point generated for its `main`, are compiled without `-open`,
-`-open-cmi`, `-open-global`, `-bind`, `-nopervasives`, `-pp` and `-ppx`,
-and with warnings disabled.
+`-open-cmi`, `-open-global`, `-bind`, `-nopervasives`, `-pp`, `-ppx` and
+`-unboxed-types`, and with warnings disabled.
 
 ## Compiling under a build system
 

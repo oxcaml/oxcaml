@@ -2041,7 +2041,8 @@ check_unsupported_modes() {
 # The options that change how the OxCaml files of a command are read do not
 # apply to the interface that is generated for a Lean module, nor to the
 # entry point that is generated for its [main]. Warnings about these files
-# are not reported.
+# are not reported. -unboxed-types does not apply either: a type that the
+# interface declares with one constructor that has one field is a block.
 check_options_of_generated_files() {
   echo 'def main : IO Unit := IO.println "generated"' > Genmain.lean
   compile -w +a -warn-error +a Genmain.lean -o genmain.exe || return 1
@@ -2057,7 +2058,20 @@ END
   compile -c genshadow.ml || return 1
   compile -open Genshadow -pp 'sed s/val/value/' Genlib.lean genclient.ml \
     -o genclient.exe || return 1
-  runs genclient.exe 0 'hi ml\n'
+  runs genclient.exe 0 'hi ml\n' || return 1
+  printf '%s\n' 'inductive Gentree where' \
+    '  | node (children : List Gentree)' \
+    'def genLeaf : Gentree := .node []' > Gentree.lean
+  cat > gentreeclient.ml <<END
+let size (Gentree.Node children) = List.length children
+
+let () =
+  Lean_types.Program.start ();
+  Printf.printf "%d\n" (size Gentree.gen_leaf)
+END
+  compile -unboxed-types -c Gentree.lean || return 1
+  compile $libs Gentree.cmx gentreeclient.ml -o gentree.exe || return 1
+  runs gentree.exe 0 '0\n'
 }
 
 # Common mistakes are reported before Lean is run, or with a message that
