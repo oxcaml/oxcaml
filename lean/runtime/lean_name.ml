@@ -59,8 +59,7 @@ let nat_lt (a : nat) (b : nat) = tag (lean_nat_dec_lt a b) <> 0
 
 let nat_low64 (n : nat) = box_int64 (lean_uint64_of_nat n)
 
-let string_hash s =
-  box_int64 (murmur_hash s ~pos:0 ~len:(String.length s) #11L)
+let string_hash s = box_int64 (hash_string s ~pos:0 ~len:(String.length s))
 
 let name_hash name =
   match name with
