@@ -114,10 +114,10 @@ let external_object () = raise (Cannot_copy "external objects cannot be copied")
 
 let unfinished_task () = raise (Cannot_copy "only finished Tasks can be copied")
 
-let task_value (task : Obj.t Lean_task.t) =
+let task_value (task : Lean_value.t Lean_task.t) =
   if not (Lean_task.finished task) then unfinished_task ();
   match Lean_task.result task with
-  | value -> value
+  | value -> Lean_value.to_obj value
   | exception _ -> unfinished_task ()
 
 let is_unfinished_task value =

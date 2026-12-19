@@ -583,12 +583,12 @@ let until_over (body : unit -> unit) ~over =
 (* Lean closures *)
 
 (** Applies [f], a Lean closure, to [x]. *)
-let[@inline] apply (f : value) (x : Obj.t) : Obj.t =
-  (of_value (Lean_share.get f) : Obj.t -> Obj.t) x
+let[@inline] apply (f : value) (x : Lean_value.t) : Lean_value.t =
+  (of_value (Lean_share.get f) : Lean_value.t -> Lean_value.t) x
 
 (** As [apply], for a closure that returns an [IO] action, which is then run. *)
-let[@inline] apply_io (f : value) (x : Obj.t) : Obj.t =
-  (of_value (Lean_share.get f) : Obj.t -> unit -> Obj.t) x ()
+let[@inline] apply_io (f : value) (x : Lean_value.t) : Lean_value.t =
+  (of_value (Lean_share.get f) : Lean_value.t -> unit -> Lean_value.t) x ()
 
 (* Tasks *)
 
@@ -614,7 +614,7 @@ let[@inline] finished cell =
 (** The value of a task that has finished. *)
 let result cell =
   match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done value -> Lean_value.to_obj (Lean_share.get value)
+  | Done value -> Lean_share.get value
   | Failed exn -> raise (of_value (Lean_share.get exn) : exn)
   | Pending { stage; _ } ->
     failwith
@@ -633,15 +633,16 @@ let ready = function
   | Map { source; _ } | Bind { source; _ } | Forward source -> finished source
 
 type outcome =
-  | Value of Obj.t
+  | Value of Lean_value.t
   | Task of cell
 
 let perform_job = function
-  | Run f -> Value (apply f (Obj.repr ()))
+  | Run f -> Value (apply f (to_value ()))
   | Map { f; source; io = false } -> Value (apply f (result source))
   | Map { f; source; io = true } -> Value (apply_io f (result source))
-  | Bind { f; source; io = false } -> Task (Obj.obj (apply f (result source)))
-  | Bind { f; source; io = true } -> Task (Obj.obj (apply_io f (result source)))
+  | Bind { f; source; io = false } -> Task (of_value (apply f (result source)))
+  | Bind { f; source; io = true } ->
+    Task (of_value (apply_io f (result source)))
   | Forward source -> Value (result source)
 
 (** Reports an exception raised by a task. Lean code does not raise exceptions,
@@ -1370,7 +1371,7 @@ and perform_claimed (cell : cell) job =
   in
   Atomic.Loc.set [%atomic.loc (context ()).current] outer;
   match outcome with
-  | Ok (Value value) -> finish cell (Done (Lean_share.share (to_value value)))
+  | Ok (Value value) -> finish cell (Done (Lean_share.share value))
   | Error exn -> finish cell (Failed (Lean_share.share (to_value exn)))
   | Ok (Task next) -> forward cell next
 
@@ -1678,7 +1679,7 @@ let get (cell : 'a t) : 'a =
   | Done value -> of_value (Lean_share.get value)
   | Failed _ | Pending _ ->
     wait cell;
-    Obj.obj (result cell)
+    of_value (result cell)
 
 let spawn_job job ~priority : cell =
   let cell = new_cell (Waiting job) ~priority in
@@ -1712,7 +1713,7 @@ let checked priority =
 let spawn (f : unit -> 'a) ~priority : 'a t =
   let priority = checked priority in
   if serial ()
-  then now ~what:"Task.spawn" ~priority (fun () -> pure (Obj.repr (f ())))
+  then now ~what:"Task.spawn" ~priority (fun () -> pure (f ()))
   else spawn_job (Run (Lean_share.share (to_value f))) ~priority
 
 (** Creates a task for [job], which uses the value of [source]. With [sync], the
@@ -1745,7 +1746,7 @@ let map (f : 'a -> 'b) (source : 'a t) ~priority ~sync : 'b t =
   if immediate source ~sync
   then
     now_after ~what:"Task.map" ~priority ~sync source (fun value ->
-        pure (Obj.repr (f value)))
+        pure (f value))
   else map_job (to_value f) source ~io:false ~priority ~sync
 
 let bind (source : 'a t) (f : 'a -> 'b t) ~priority ~sync : 'b t =
@@ -1758,7 +1759,7 @@ let map_io (f : 'a -> unit -> 'b) (source : 'a t) ~priority ~sync : 'b t =
   if immediate source ~sync
   then
     now_after ~what:"IO.mapTask" ~priority ~sync source (fun value ->
-        pure (Obj.repr (f value ())))
+        pure (f value ()))
   else map_job (to_value f) source ~io:true ~priority ~sync
 
 let bind_io (source : 'a t) (f : 'a -> unit -> 'b t) ~priority ~sync : 'b t =
@@ -1775,7 +1776,7 @@ let wait_any (tasks : 'a t list) : 'a =
   if Option.is_none (first ()) && not (List.is_empty tasks)
   then wait_for tasks;
   match first () with
-  | Some cell -> Obj.obj (result cell)
+  | Some cell -> of_value (result cell)
   | None -> failwith "IO.waitAny: expected a nonempty list of tasks, got []"
 
 (** A task that is cancelled before it finishes passes the cancellation on to
