@@ -60,7 +60,7 @@ nothing else refers to the array. The kept array must not change. -/
 @[noinline] def lookup (t : Nat) : Option String :=
   (pairs.find? (·.1 == t % 3)).map (·.2)
 
-/- The closed term `odds 1` is computed by the functions that use it. -/
+-- The closed term `odds 1` is computed by the functions that use it.
 mutual
 partial def evens (n : Nat) : Nat := if n == 0 then 0 else odds 1 + n
 partial def odds (n : Nat) : Nat := if n == 0 then 1 else evens (n - 1) + 2

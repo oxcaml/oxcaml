@@ -26,9 +26,9 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
--- Constructor indices of values whose type the compiler has erased, such as
--- fields of polymorphic constructors and structures, compared with derived
--- equality.
+/-! Constructor indices of values whose type the compiler has erased, such as
+fields of polymorphic constructors and structures, compared with derived
+equality. -/
 
 inductive Paint where
   | red | green | blue

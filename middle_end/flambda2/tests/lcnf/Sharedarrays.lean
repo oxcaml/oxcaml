@@ -65,7 +65,7 @@ def interleaved : List String := Id.run do
   let mut out := []
   for i in [0:5] do
     b := b.set! i (i + 1)
-    -- [a] is still needed, and so is each intermediate [b].
+    -- `a` is still needed, and so is each intermediate `b`.
     out := toString a[i]! :: toString b :: out
   let c := a.push 9
   let d := a.push 10

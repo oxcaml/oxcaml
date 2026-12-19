@@ -26,7 +26,7 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
-/-! An error that [main] does not catch ends the program with status 1, after
+/-! An error that `main` does not catch ends the program with status 1, after
 printing `uncaught exception: not caught` on standard error. -/
 
 def main : IO Unit := do

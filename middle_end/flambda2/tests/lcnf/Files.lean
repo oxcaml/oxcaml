@@ -26,25 +26,12 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
+import Attemptdefs
+
 /-! Files and directories, with relative paths in the current directory. The
 test removes the files that it creates. -/
 
 open System (FilePath)
-
-def describe : IO.Error → String
-  | .alreadyExists f c d => s!"alreadyExists {f} {c} {d}"
-  | .noFileOrDirectory f c d => s!"noFileOrDirectory {f} {c} {d}"
-  | .inappropriateType f c d => s!"inappropriateType {f} {c} {d}"
-  | .permissionDenied f c d => s!"permissionDenied {f} {c} {d}"
-  | .invalidArgument f c d => s!"invalidArgument {f} {c} {d}"
-  | .unsatisfiedConstraints _ d => s!"unsatisfiedConstraints {d}"
-  | .unexpectedEof => "unexpectedEof"
-  | .userError s => s!"userError {s}"
-  | e => s!"other: {e}"
-
-def attempt (name : String) (x : IO String) : IO Unit := do
-  try IO.println s!"{name}: {← x}"
-  catch e => IO.println s!"{name}: error {describe e}"
 
 /-- Tasks that read lines from a shared handle each receive whole lines. No
 line is assembled from characters read by several tasks. -/

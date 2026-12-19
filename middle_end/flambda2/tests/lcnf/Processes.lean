@@ -26,19 +26,9 @@
   DEALINGS IN THE SOFTWARE.
 -/
 
+import Attemptdefs
+
 /-! Child processes, with commands that every POSIX system has. -/
-
-def describe : IO.Error → String
-  | .noFileOrDirectory f c d => s!"noFileOrDirectory {f} {c} {d}"
-  | .inappropriateType f c d => s!"inappropriateType {f} {c} {d}"
-  | .permissionDenied f c d => s!"permissionDenied {f} {c} {d}"
-  | .invalidArgument f c d => s!"invalidArgument {f} {c} {d}"
-  | .userError s => s!"userError {s}"
-  | e => s!"other: {e}"
-
-def attempt (name : String) (x : IO String) : IO Unit := do
-  try IO.println s!"{name}: {← x}"
-  catch e => IO.println s!"{name}: error {describe e}"
 
 def report (name : String) (args : IO.Process.SpawnArgs)
     (input? : Option String := none) : IO Unit :=
