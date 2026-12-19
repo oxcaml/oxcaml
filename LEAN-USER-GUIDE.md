@@ -770,7 +770,10 @@ annotation.
   after another, and no prebuilt Lean library is shipped.
 - **The Lean directory is a cache for interactive use.** It is not safe
   for two compilers to use it at the same time. An interrupted command can
-  leave it inconsistent, in which case remove it. The directory records
+  leave it inconsistent, in which case remove it. Remove it also if the
+  record `UNIT.user` of one of the user's modules has been lost: the driver
+  then takes the module for one of Lean's libraries, and a later link can
+  use the code of an earlier compilation of it. The directory records
   the versions of Lean, of the Lean runtime and of the exporter, the
   digest of the compiler's executable, and the format of `.cmx` files.
   (That format stays the same across versions of the compiler that can
