@@ -52,124 +52,21 @@
 
 [@@@alert "-unstable"]
 
-type value = Lean_share.t
+open Lean_task_cell
+module Cell = Lean_task_cell
+module Scheduler = Lean_task_scheduler
+module Sleep = Lean_task_sleep
+module Backoff = Lean_backoff
 
-(** A value of any type as a [Lean_value.t], and back. *)
-let[@inline] to_value (x : 'a) = Lean_value.unsafe_from_obj (Obj.repr x)
-
-let[@inline] of_value (x : Lean_value.t) : 'a = Obj.obj (Lean_value.to_obj x)
-
-(** The continuation of a waiting task. It is resumed only once, by the worker
-    that takes it from a queue. The stack of a task can only reach what the task
-    could reach while it ran, and the worker that the task leaves keeps no
-    reference to it. These facts, which the type checker does not know, are what
-    make the mode crossing sound. *)
-type fiber : value mod portable contended =
-  { continuation : (unit, unit) Effect.Deep.continuation }
-[@@unsafe_allow_any_mode_crossing]
-
-(** The standard streams that the running task has redirected (see [Lean_io]).
-    They are used by one domain at a time, namely the domain that runs the task.
-    That domain passes them to the synchronous tasks that it runs on its own
-    stack, and takes them back afterwards. Without a pool, it does the same for
-    every task that it runs. A new task of the pool starts without any ([slice],
-    [without_streams]). Each stream is therefore a [Lean_share.t] that only one
-    domain at a time can reach. *)
-type streams =
+type streams = Lean_task_cell.streams =
   { input : Lean_share.t option;
     output : Lean_share.t option;
     error : Lean_share.t option
   }
 
-type job =
-  | Run of value  (** A closure to apply to [()]. *)
-  | Map of
-      { f : value;
-        source : cell;
-        io : bool
-      }  (** [f] applied to the value of [source], which has finished. *)
-  | Bind of
-      { f : value;
-        source : cell;
-        io : bool
-      }  (** As [Map], where [f] returns a task to wait for. *)
-  | Forward of cell  (** The value of a task that has finished. *)
-
-and stage =
-  | Waiting of job
-      (** Queued, or waiting for the task that it depends on to finish. *)
-  | Running
-  | Promised  (** Finished by resolving a promise. *)
-
-and state =
-  | Done of value
-  | Failed of value  (** The exception that the task raised. *)
-  | Pending of
-      { stage : stage;
-        dependents : dependent list
-            (** What to start when this task finishes, the most recently added
-                first, which is the order in which they are started, as in Lean.
-                The synchronous ones run in that order, in the domain where this
-                task finishes. The others are queued in that order, and run when
-                the pool takes them from the queue. *)
-      }
-
-(** What to do when a task finishes. *)
-and dependent =
-  | Then of cell  (** Start this task. *)
-  | Wake of waiter  (** Resume the waiting task, unless it has been resumed. *)
-  | Forget of registration
-      (** The task of a promise. Remove the task from its entry in [promises],
-          so that [promises] does not keep its value alive. *)
-
-(** Something for the pool to run. *)
-and item =
-  | Start of cell
-  | Resume of suspended
-
-(** A waiting task that is not on the stack of any worker. *)
-and suspended =
-  { fiber : fiber;
-    rank : int;  (** The priority of the task. *)
-    current : cell option;
-    streams : streams;
-    held : int  (** Its [Lean_ref.held] count. *)
-  }
-
-(** A task that waits for one of several tasks to finish. The waiter is
-    registered with each of them. *)
-and waiter =
-  { mutable waiting : (suspended * cell list) option [@atomic]
-        (** The task and the tasks that it waits for. The first of those to
-            finish takes this value and resumes the task, so that the others,
-            which may survive longer, no longer reference the task. *)
-  }
-
-(** The entry of a promise in the list of promises that may be dropped
-    ([promises]). It refers to the task of the promise until that task has
-    finished. *)
-and registration = { mutable pending : cell option [@atomic] }
-
-and cell =
-  { mark : Lean_mark.t; [@warning "-unused-field"]
-        (** The first field, where [Lean_copy] and [Lean_share_common] look for
-            the mark. Nothing in this module reads it. *)
-    mutable state : state; [@atomic]
-    mutable canceled : bool; [@atomic]
-    priority : int
-  }
-
 type 'a t = cell
 
-(* Priorities, as in Lean. [0] to [max_priority] select the queues of the pool,
-   [dedicated] gives a task a dedicated domain, and [synchronous] tasks run in
-   the domain where the task that they depend on finishes. *)
-
-let max_priority = Lean_task_scheduler.max_priority
-
-let dedicated = max_priority + 1
-
-let synchronous = -1
+let max_priority = Scheduler.max_priority
 
 let priority_of_nat (priority : Lean_nat.nat) =
   if
@@ -179,10 +76,6 @@ let priority_of_nat (priority : Lean_nat.nat) =
   else dedicated
 
 (* The scheduler *)
-
-module Scheduler = Lean_task_scheduler
-module Sleep = Lean_task_sleep
-module Backoff = Lean_backoff
 
 (* A new domain starts with the minor heap size that the program was started
    with, regardless of any later change to that of the first domain. A domain
@@ -305,70 +198,14 @@ let continue :
 let perform : (unit Effect.t -> unit) @ portable =
   Obj.magic_portable (Effect.perform [@alert "-unsafe_effects"])
 
-(* Lean closures *)
-
-(** Applies [f], a Lean closure, to [x]. *)
-let[@inline] apply (f : value) (x : Lean_value.t) : Lean_value.t =
-  (of_value (Lean_share.get f) : Lean_value.t -> Lean_value.t) x
-
-(** As [apply], for a closure that returns an [IO] action, which is then run. *)
-let[@inline] apply_io (f : value) (x : Lean_value.t) : Lean_value.t =
-  (of_value (Lean_share.get f) : Lean_value.t -> unit -> Lean_value.t) x ()
-
 (* Tasks *)
 
-let new_cell stage ~priority =
-  { mark = Lean_mark.task;
-    state = Pending { stage; dependents = [] };
-    canceled = false;
-    priority
-  }
-
 let pure (value : 'a) : 'a t =
-  { mark = Lean_mark.task;
-    state = Done (Lean_share.share (to_value value));
-    canceled = false;
-    priority = 0
-  }
+  Cell.create (Done (Lean_share.share (to_value value))) ~priority:0
 
-let[@inline] finished cell =
-  match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done _ | Failed _ -> true
-  | Pending _ -> false
+let finished = Cell.finished
 
-(** The value of a task that has finished. *)
-let result cell =
-  match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done value -> Lean_share.get value
-  | Failed exn -> raise (of_value (Lean_share.get exn) : exn)
-  | Pending { stage; _ } ->
-    failwith
-      (Printf.sprintf
-         "Lean_task.result: expected a finished task, found one that %s \
-          (priority %d)"
-         (match stage with
-         | Waiting _ -> "is waiting for its turn or for another task"
-         | Running -> "is running"
-         | Promised -> "is a promise not yet resolved")
-         cell.priority)
-
-(** Whether a job can be run now. *)
-let ready = function
-  | Run _ -> true
-  | Map { source; _ } | Bind { source; _ } | Forward source -> finished source
-
-type outcome =
-  | Value of Lean_value.t
-  | Task of cell
-
-let perform_job = function
-  | Run f -> Value (apply f (to_value ()))
-  | Map { f; source; io = false } -> Value (apply f (result source))
-  | Map { f; source; io = true } -> Value (apply_io f (result source))
-  | Bind { f; source; io = false } -> Task (of_value (apply f (result source)))
-  | Bind { f; source; io = true } ->
-    Task (of_value (apply_io f (result source)))
-  | Forward source -> Value (result source)
+let result = Cell.result
 
 (** Reports an exception raised by a task. Lean code does not raise exceptions,
     so the exception came from OxCaml code called by Lean code. [what] names the
@@ -388,22 +225,6 @@ let report_failure exn ~what ~priority =
         Lean_exit.prerr_line
           (Printf.sprintf "Lean runtime: a task (%s, priority %d) raised %s%s"
              what priority (Printexc.to_string exn) backtrace))
-
-let job_name = function
-  | Run _ -> "Task.spawn"
-  | Map { io = false; _ } -> "Task.map"
-  | Map { io = true; _ } -> "IO.mapTask"
-  | Bind { io = false; _ } | Forward _ -> "Task.bind"
-  | Bind { io = true; _ } -> "IO.bindTask"
-
-(** The exception of the task whose value [job] uses, if that task failed. [job]
-    then fails with the same exception, which has already been reported. *)
-let source_failure = function
-  | Run _ -> None
-  | Map { source; _ } | Bind { source; _ } | Forward source -> (
-    match Atomic.Loc.get [%atomic.loc source.state] with
-    | Failed exn -> Some exn
-    | Done _ | Pending _ -> None)
 
 (* Dropped promises. The finaliser of a promise runs wherever its domain happens
    to allocate or poll, possibly with locks held, so it only adds the task of
@@ -587,19 +408,6 @@ let suspended continuation ~priority =
     held = Lean_ref.held ()
   }
 
-(** Claims [cell] if it can run and nothing else has started it. *)
-let rec claim (cell : cell) =
-  match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done _ | Failed _ | Pending { stage = Running | Promised; _ } -> None
-  | Pending { stage = Waiting job; dependents } as old ->
-    if not (ready job)
-    then None
-    else if
-      Atomic.Loc.compare_and_set [%atomic.loc cell.state] old
-        (Pending { stage = Running; dependents })
-    then Some job
-    else claim cell
-
 (** Called when [Domain.spawn] raises [exn]. If the system could not create a
     thread, or memory ran out, the program ends, as in Lean. Otherwise the
     caller continues without the domain. Nothing is printed if the exception
@@ -664,25 +472,8 @@ and wake waiter =
   | None -> ()
   | Some (suspended, sources) ->
     Atomic.decr suspended_tasks;
-    List.iter (fun source -> unlink source waiter) sources;
+    List.iter (fun source -> Cell.unlink source waiter) sources;
     start (Resume suspended)
-
-(** Removes [waiter] from the dependents of [source]. *)
-and unlink (source : cell) waiter =
-  match Atomic.Loc.get [%atomic.loc source.state] with
-  | Done _ | Failed _ -> ()
-  | Pending { stage; dependents } as old ->
-    let other = function
-      | Wake w -> w != waiter
-      | Then _ | Forget _ -> true
-    in
-    if not (List.for_all other dependents)
-    then
-      if
-        not
-          (Atomic.Loc.compare_and_set [%atomic.loc source.state] old
-             (Pending { stage; dependents = List.filter other dependents }))
-      then unlink source waiter
 
 and notify = function
   | Then cell -> start (Start cell)
@@ -832,7 +623,7 @@ and drain_dropped () =
     let none = Done (Lean_share.share (to_value None)) in
     let resolved =
       List.filter_map
-        (fun cell -> conclude cell none)
+        (fun cell -> Cell.conclude cell none)
         (List.rev (Atomic.exchange dropped []))
     in
     if not (List.is_empty resolved) then Sleep.wake_waiters ();
@@ -861,7 +652,7 @@ and run_item item ~fiber =
     if not fiber
     then run cell
     else
-      match claim cell with
+      match Cell.claim cell with
       | None -> ()
       | Some job -> run_in_fiber cell job)
 
@@ -897,7 +688,7 @@ and handler ~priority : (unit, unit) Effect.Deep.handler =
               (* If one of [cells] had already finished, the task may have been
                  resumed before the waiter was added to all of them. *)
               if Option.is_none (Atomic.Loc.get [%atomic.loc waiter.waiting])
-              then List.iter (fun cell -> unlink cell waiter) cells)
+              then List.iter (fun cell -> Cell.unlink cell waiter) cells)
         | Lean_ref.Yield ->
           Some
             (fun (continuation : (a, unit) Effect.Deep.continuation) ->
@@ -912,12 +703,12 @@ and handler ~priority : (unit, unit) Effect.Deep.handler =
 
 (** Runs [cell] if it can run and nothing else has started it. *)
 and run (cell : cell) =
-  match claim cell with
+  match Cell.claim cell with
   | None -> ()
   | Some job -> starting cell (fun () -> run_claimed cell job)
 
 and run_claimed (cell : cell) job =
-  match source_failure job with
+  match Cell.source_failure job with
   | Some exn -> finish cell (Failed exn)
   | None -> perform_claimed cell job
 
@@ -926,10 +717,10 @@ and perform_claimed (cell : cell) job =
     Atomic.Loc.exchange [%atomic.loc (context ()).current] (Some cell)
   in
   let outcome =
-    match perform_job job with
+    match Cell.perform_job job with
     | outcome -> Ok outcome
     | exception exn ->
-      report_failure exn ~what:(job_name job) ~priority:cell.priority;
+      report_failure exn ~what:(Cell.job_name job) ~priority:cell.priority;
       Error exn
   in
   Atomic.Loc.set [%atomic.loc (context ()).current] outer;
@@ -939,54 +730,20 @@ and perform_claimed (cell : cell) job =
   | Ok (Task next) -> forward cell next
 
 (** Makes [cell] finish in the same way as [next]. *)
-and forward (cell : cell) next =
-  match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done _ | Failed _ -> ()
-  | Pending { dependents; _ } as old ->
-    if
-      Atomic.Loc.compare_and_set [%atomic.loc cell.state] old
-        (Pending { stage = Waiting (Forward next); dependents })
-    then add_dependent next (Then cell)
-    else forward cell next
+and forward (cell : cell) next = Option.iter notify (Cell.forward cell next)
 
 (** Carries out [dependent] once [source] has finished. *)
 and add_dependent (source : cell) dependent =
-  match Atomic.Loc.get [%atomic.loc source.state] with
-  | Done _ | Failed _ -> notify dependent
-  | Pending { stage; dependents } as old ->
-    if
-      not
-        (Atomic.Loc.compare_and_set [%atomic.loc source.state] old
-           (Pending { stage; dependents = dependent :: dependents }))
-    then add_dependent source dependent
+  Option.iter notify (Cell.add_dependent source dependent)
 
 (** Finishes [cell], unless it has already finished (as when a promise is
     resolved twice), and starts the tasks that depend on it. *)
 and finish (cell : cell) (final : state) =
-  match conclude cell final with
+  match Cell.conclude cell final with
   | None -> ()
   | Some dependents ->
     Sleep.wake_waiters ();
     List.iter notify dependents
-
-(** Puts [cell] in its [final] state, unless it has already finished, and
-    returns the dependents to notify. *)
-and conclude (cell : cell) (final : state) =
-  match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done _ | Failed _ -> None
-  | Pending { dependents; _ } as old ->
-    (* The tasks that depend on [cell] are cancelled with it before any of
-       them can be seen to be ready to run. *)
-    if Atomic.Loc.get [%atomic.loc cell.canceled]
-    then
-      List.iter
-        (function
-          | Then next -> Atomic.Loc.set [%atomic.loc next.canceled] true
-          | Wake _ | Forget _ -> ())
-        dependents;
-    if Atomic.Loc.compare_and_set [%atomic.loc cell.state] old final
-    then Some dependents
-    else conclude cell final
 
 (* Waiting for tasks *)
 
@@ -1210,7 +967,8 @@ let may_run_here (cell : cell) =
 let rec wait cell =
   match Atomic.Loc.get [%atomic.loc cell.state] with
   | Done _ | Failed _ -> ()
-  | Pending { stage = Waiting job; _ } when ready job && may_run_here cell ->
+  | Pending { stage = Waiting job; _ }
+    when Cell.ready job && may_run_here cell ->
     run cell;
     wait cell
   | Pending { stage = Waiting _ | Running | Promised; _ } -> wait_for [cell]
@@ -1223,16 +981,14 @@ let get (cell : 'a t) : 'a =
     of_value (result cell)
 
 let spawn_job job ~priority : cell =
-  let cell = new_cell (Waiting job) ~priority in
+  let cell =
+    Cell.create (Pending { stage = Waiting job; dependents = [] }) ~priority
+  in
   start (Start cell);
   cell
 
 let failed_here exn : cell =
-  { mark = Lean_mark.task;
-    state = Failed (Lean_share.share (to_value exn));
-    canceled = false;
-    priority = 0
-  }
+  Cell.create (Failed (Lean_share.share (to_value exn))) ~priority:0
 
 (** Runs [f ()] immediately in the calling domain and returns its task. As for a
     task of the pool, an exception is reported and kept for any caller that gets
@@ -1261,7 +1017,9 @@ let spawn (f : unit -> 'a) ~priority : 'a t =
     task runs where [source] finishes. *)
 let after (source : cell) job ~priority ~sync : cell =
   let priority = if sync then synchronous else checked priority in
-  let cell = new_cell (Waiting job) ~priority in
+  let cell =
+    Cell.create (Pending { stage = Waiting job; dependents = [] }) ~priority
+  in
   add_dependent source (Then cell);
   cell
 
@@ -1320,22 +1078,7 @@ let wait_any (tasks : 'a t list) : 'a =
   | Some cell -> of_value (result cell)
   | None -> failwith "IO.waitAny: expected a nonempty list of tasks, got []"
 
-(** A task that is cancelled before it finishes passes the cancellation on to
-    the tasks that depend on it ([conclude]). [conclude] reads [canceled] and
-    then sets the final state, unless the state has changed in the meantime.
-    [cancel] therefore replaces the state by an equal one once it has set
-    [canceled], so that a concurrent [conclude] that read [canceled] too early
-    tries again. *)
-let rec cancel (cell : 'a t) =
-  match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done _ | Failed _ -> ()
-  | Pending { stage; dependents } as old ->
-    Atomic.Loc.set [%atomic.loc cell.canceled] true;
-    (* [Sys.opaque_identity] prevents the compiler from using [old] as the new
-       state, which must be a different block. *)
-    let copy = Pending { stage = Sys.opaque_identity stage; dependents } in
-    if not (Atomic.Loc.compare_and_set [%atomic.loc cell.state] old copy)
-    then cancel cell
+let cancel = Cell.cancel
 
 (** Whether the task being run has been cancelled. *)
 let check_canceled () =
@@ -1377,7 +1120,9 @@ let resolve_option (promise : 'a promise) (value : 'a option) =
    contents of a resolved promise can therefore be collected as soon as the
    promise is. *)
 let new_promise () : 'a promise =
-  let task = new_cell Promised ~priority:0 in
+  let task =
+    Cell.create (Pending { stage = Promised; dependents = [] }) ~priority:0
+  in
   (* Not plain [Some task]: the promise is a block of the same shape, which the
      compiler might then share with this one, so that the registration would
      keep the promise alive. *)
