@@ -274,26 +274,22 @@ let[@inline] lean_string_mark_linear (s : string) = s
 
 let[@inline] lean_string_propagate_mark (_ : string) (s : string) = s
 
-(* A [String.Slice] or a [Substring.Raw]: a string and two positions. *)
+(* A [String.Slice] or a [Substring.Raw]: a string and two positions. The record
+   has the layout of both Lean structures. *)
+type slice =
+  { str : string;
+    start : nat;
+    stop : nat
+  }
 
-type slice = Lean_value.t
-
-type substring = Lean_value.t
-
-let[@inline] slice_field sl i = Obj.obj (Obj.field (Lean_value.to_obj sl) i)
-
-let[@inline] slice_string sl : string = slice_field sl 0
-
-let[@inline] slice_start sl : nat = slice_field sl 1
-
-let[@inline] slice_stop sl : nat = slice_field sl 2
+type substring = slice
 
 (* [String.Slice.toNat?]: digits, with single underscores between them. *)
 let lean_string_slice_to_nat (sl : slice) : nat option =
-  let s = slice_string sl in
+  let s = sl.str in
   (* Lean reads up to the end of the string when the slice ends beyond it. *)
-  let start = index (slice_start sl) in
-  let stop = min (index (slice_stop sl)) (String.length s) in
+  let start = index sl.start in
+  let stop = min (index sl.stop) (String.length s) in
   let is_digit c = c >= '0' && c <= '9' in
   let rec valid i prev_digit =
     if i >= stop
@@ -306,13 +302,10 @@ let lean_string_slice_to_nat (sl : slice) : nat option =
   then Some (Lean_nat.nat_of_digits s start stop)
   else None
 
-let substring (s : string) (start : int) (stop : int) : substring =
-  to_value (s, nat_of_int start, nat_of_int stop)
-
 let lean_slice_hash sl =
-  let pos = small_nat_to_int (slice_start sl) in
-  let len = small_nat_to_int (slice_stop sl) - pos in
-  murmur_hash (slice_string sl) ~pos ~len #11L
+  let pos = small_nat_to_int sl.start in
+  let len = small_nat_to_int sl.stop - pos in
+  murmur_hash sl.str ~pos ~len #11L
 
 (* Functions implemented in Lean by [String.Internal] *)
 
@@ -421,17 +414,14 @@ let[@inline] nat_le a b = to_bool (lean_nat_dec_le a b)
 let[@inline] in_string s (i : nat) =
   is_small i && small_nat_to_int i < String.length s
 
-let[@inline] raw_substring (s : string) (start : nat) (stop : nat) : substring =
-  to_value (s, start, stop)
-
 let lean_substring_tostring ss =
-  extract (slice_string ss) (index (slice_start ss)) (index (slice_stop ss))
+  extract ss.str (index ss.start) (index ss.stop)
 
 let lean_substring_isempty ss =
-  of_bool (nat_le (slice_stop ss) (slice_start ss))
+  of_bool (nat_le ss.stop ss.start)
 
 let lean_substring_get ss i =
-  untag (get (slice_string ss) (sat_add (index (slice_start ss)) (index i)))
+  untag (get ss.str (sat_add (index ss.start) (index i)))
 
 let lean_substring_front ss = lean_substring_get ss (nat_of_int 0)
 
@@ -439,9 +429,9 @@ let lean_substring_prev ss i =
   if is_zero i
   then i
   else
-    let start = slice_start ss in
+    let start = ss.start in
     lean_nat_sub
-      (lean_string_utf8_prev (slice_string ss) (lean_nat_add start i))
+      (lean_string_utf8_prev ss.str (lean_nat_add start i))
       start
 
 (** The position [n] characters after [i], stopping only at [stop] itself.
@@ -459,17 +449,17 @@ let rec substring_nextn s stop i n =
   else lean_nat_add i n
 
 let lean_substring_drop ss n =
-  let s = slice_string ss and stop = slice_stop ss in
-  raw_substring s (substring_nextn s stop (slice_start ss) n) stop
+  { ss with start = substring_nextn ss.str ss.stop ss.start n }
 
 let lean_substring_extract ss b e =
   if nat_le e b
-  then substring "" 0 0
+  then { str = ""; start = nat_of_int 0; stop = nat_of_int 0 }
   else
-    let start = slice_start ss and stop = slice_stop ss in
-    raw_substring (slice_string ss)
-      (lean_string_pos_min stop (lean_nat_add b start))
-      (lean_string_pos_min stop (lean_nat_add e start))
+    let start = ss.start and stop = ss.stop in
+    { str = ss.str;
+      start = lean_string_pos_min stop (lean_nat_add b start);
+      stop = lean_string_pos_min stop (lean_nat_add e start)
+    }
 
 (** The end of the longest run of characters from [i] that satisfy [p], up to
     [stop]. Every position beyond the end of the string is treated as holding
@@ -488,8 +478,7 @@ let rec substring_take_while s stop p i =
   else i
 
 let lean_substring_takewhile ss p =
-  let s = slice_string ss and start = slice_start ss in
-  raw_substring s start (substring_take_while s (slice_stop ss) p start)
+  { ss with stop = substring_take_while ss.str ss.stop p ss.start }
 
 let[@inline] valid_pos s i = to_bool (lean_string_is_valid_pos s i)
 
@@ -498,8 +487,8 @@ let[@inline] valid_pos s i = to_bool (lean_string_is_valid_pos s i)
    that of [Option.get!] in the corresponding Lean version, including its
    position in Lean's sources. *)
 let lean_substring_all ss p =
-  let s = slice_string ss in
-  let start = slice_start ss and stop = slice_stop ss in
+  let s = ss.str in
+  let start = ss.start and stop = ss.stop in
   if valid_pos s start && valid_pos s stop && nat_le start stop
   then
     let stop = small_nat_to_int stop in
@@ -523,9 +512,9 @@ let rec substr_eq s1 s2 off1 off2 stop1 =
   c1 = c2 && substr_eq s1 s2 (off1 + utf8_size c1) (off2 + utf8_size c2) stop1
 
 let lean_substring_beq ss1 ss2 =
-  let s1 = slice_string ss1 and s2 = slice_string ss2 in
-  let start1 = repaired s1 (slice_start ss1) in
-  let start2 = repaired s2 (slice_start ss2) in
-  let size1 = max 0 (repaired s1 (slice_stop ss1) - start1) in
-  let size2 = max 0 (repaired s2 (slice_stop ss2) - start2) in
+  let s1 = ss1.str and s2 = ss2.str in
+  let start1 = repaired s1 ss1.start in
+  let start2 = repaired s2 ss2.start in
+  let size1 = max 0 (repaired s1 ss1.stop - start1) in
+  let size2 = max 0 (repaired s2 ss2.stop - start2) in
   of_bool (size1 = size2 && substr_eq s1 s2 start1 start2 (start1 + size1))
