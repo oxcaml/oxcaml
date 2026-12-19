@@ -29,9 +29,9 @@
 (* Checks of the Lean runtime for which Lean itself cannot serve as an oracle.
    They cover results that Lean's own runtime gets wrong, laws as opposed to
    particular values, and behaviour that only an OxCaml program can observe or
-   provoke (the collector, raw representations). If every check passes, the
-   program prints nothing and exits with status 0. Otherwise it reports the
-   first failure and exits with status 1.
+   provoke (the collector, raw representations). The program runs every check
+   and prints PASS or FAIL with the name of each. It exits with status 0 if
+   every check passes, and 1 otherwise.
 
    To run it, with an installed compiler:
 
@@ -68,11 +68,21 @@ module R = struct
 end
 module E = Lean_expr
 
+exception Failed of string
+
+(* Whether this process runs the checks. Otherwise it is a child run by a check,
+   which reports a failure by its exit status. *)
+let running_checks = ref false
+
+(* Ends the running check with a failure, or the child with status 1. *)
 let fail fmt =
   Printf.ksprintf
     (fun message ->
-      prerr_endline ("runtime_checks: " ^ message);
-      exit 1)
+      if !running_checks
+      then raise (Failed message)
+      else (
+        prerr_endline ("runtime_checks: " ^ message);
+        exit 1))
     fmt
 
 let check condition fmt =
@@ -205,7 +215,7 @@ let in_place place f =
     f ()
   | "task" | "dedicated" ->
     Lean_task.init ();
-    let priority = if place = "task" then 0 else 9 in
+    let priority = if String.equal place "task" then 0 else 9 in
     let task = Lean_task.spawn f ~priority in
     (* Not [Lean_task.get], which could run the task in this domain. *)
     while not (Lean_task.finished task) do
@@ -1984,17 +1994,19 @@ let check_writes () =
   let check_run ~stream ~length ~count ~runparam =
     let what =
       Printf.sprintf "of %d bytes to %s%s" length stream
-        (if runparam = "" then "" else " with OCAMLRUNPARAM=" ^ runparam)
+        (if String.equal runparam ""
+         then ""
+         else " with OCAMLRUNPARAM=" ^ runparam)
     in
     let file = Filename.temp_file "runtime_checks" ("." ^ stream) in
     let args = ["writes"; stream; string_of_int length; string_of_int count] in
     let command =
-      if stream = "stdout"
+      if String.equal stream "stdout"
       then Filename.quote_command Sys.executable_name ~stdout:file args
       else Filename.quote_command Sys.executable_name ~stderr:file args
     in
     let command =
-      if runparam = ""
+      if String.equal runparam ""
       then command
       else Printf.sprintf "OCAMLRUNPARAM=%s %s" runparam command
     in
@@ -2008,7 +2020,7 @@ let check_writes () =
     List.iteri
       (fun n line ->
         check
-          (line = ""
+          (String.equal line ""
           || String.length line = length
              && String.for_all (Char.equal line.[0]) line)
           "line %d of the writes %s by several domains is not one write" n what)
@@ -2073,10 +2085,10 @@ let check_stdin () =
 let minor_heap_words () = (Gc.get ()).minor_heap_size
 
 let minor_heap_after_start start chosen_by =
-  if chosen_by = "Gc.set"
+  if String.equal chosen_by "Gc.set"
   then Gc.set { (Gc.get ()) with minor_heap_size = 65536 };
   let before = minor_heap_words () in
-  (if start = "start"
+  (if String.equal start "start"
    then Lean_program.start ()
    else Lean_program.start_in_host ());
   Printf.printf "%d %d" before (minor_heap_words ())
@@ -2092,7 +2104,9 @@ let check_minor_heap () =
         (Array.to_list (Unix.environment ()))
     in
     let env =
-      if chosen_by = "OCAMLRUNPARAM" then "OCAMLRUNPARAM=s=64k" :: env else env
+      if String.equal chosen_by "OCAMLRUNPARAM"
+      then "OCAMLRUNPARAM=s=64k" :: env
+      else env
     in
     let ((out, _, _) as child) =
       Unix.open_process_args_full Sys.executable_name
@@ -2219,7 +2233,9 @@ let check_with_task_stacks ?(runparam = "") ?env what args =
     (fun (stacks, stack_sizes) ->
       let runparam =
         String.concat ","
-          (List.filter (fun s -> s <> "") [runparam; stack_sizes])
+          (List.filter
+             (fun s -> not (String.equal s ""))
+             [runparam; stack_sizes])
       in
       match run_again_for_a_while ~runparam ?env args with
       | Some (WEXITED 0), _ -> ()
@@ -3328,59 +3344,79 @@ let check_blocked_stdout () =
     fail "A program that ends with standard output blocked does not end (%S)"
       text
 
-let check_all () =
-  check_exclusive ();
-  check_heartbeats ();
-  check_scaleb ();
-  check_order ();
-  check_budgets ();
-  check_bound_variables ();
-  check_internal_panics ();
-  check_uncaught ();
-  check_dropped ();
-  check_task_overflow ();
-  check_sizes ();
-  check_stdin ();
-  check_writes ();
-  check_substrings ();
-  check_copy ();
-  check_share ();
-  check_identity ();
-  check_repeated_identities ();
-  check_release ();
-  check_array_versions ();
-  check_released ();
-  check_array_equality ();
-  check_frequent_compaction ();
-  check_minor_heap ();
-  check_conversion_errors ();
-  check_priorities ();
-  check_heartbeats_per_domain ();
-  check_failing_spawn_hook ();
-  check_num_threads ();
-  check_polling_callback ();
-  check_queued_before_callback ();
-  check_dedicated_flood ();
-  check_dedicated_chain ();
-  check_dedicated_turns ();
-  check_spawn_recovers ();
-  check_thread_limit ();
-  check_interrupted_waits ();
-  check_large_conversion_errors ();
-  check_unchecked_out_of_bounds ();
-  check_float_of_bits ();
-  check_net_addresses ();
-  check_hardware_concurrency ();
-  check_get_errors ();
-  check_escaping_main ();
-  check_at_exit_after_panic ();
-  check_unwritable ();
-  check_at_exit_after_process_exit ();
-  check_resolved_promises ();
-  check_waits_with_many_promises ();
-  check_exit_races ();
-  check_blocked_stdout ();
-  check_interrupted_collection ()
+let checks =
+  [ "exclusive", check_exclusive;
+    "heartbeats", check_heartbeats;
+    "scaleb", check_scaleb;
+    "order", check_order;
+    "budgets", check_budgets;
+    "bound_variables", check_bound_variables;
+    "internal_panics", check_internal_panics;
+    "uncaught", check_uncaught;
+    "dropped", check_dropped;
+    "task_overflow", check_task_overflow;
+    "sizes", check_sizes;
+    "stdin", check_stdin;
+    "writes", check_writes;
+    "substrings", check_substrings;
+    "copy", check_copy;
+    "share", check_share;
+    "identity", check_identity;
+    "repeated_identities", check_repeated_identities;
+    "release", check_release;
+    "array_versions", check_array_versions;
+    "released", check_released;
+    "array_equality", check_array_equality;
+    "frequent_compaction", check_frequent_compaction;
+    "minor_heap", check_minor_heap;
+    "conversion_errors", check_conversion_errors;
+    "priorities", check_priorities;
+    "heartbeats_per_domain", check_heartbeats_per_domain;
+    "failing_spawn_hook", check_failing_spawn_hook;
+    "num_threads", check_num_threads;
+    "polling_callback", check_polling_callback;
+    "queued_before_callback", check_queued_before_callback;
+    "dedicated_flood", check_dedicated_flood;
+    "dedicated_chain", check_dedicated_chain;
+    "dedicated_turns", check_dedicated_turns;
+    "spawn_recovers", check_spawn_recovers;
+    "thread_limit", check_thread_limit;
+    "interrupted_waits", check_interrupted_waits;
+    "large_conversion_errors", check_large_conversion_errors;
+    "unchecked_out_of_bounds", check_unchecked_out_of_bounds;
+    "float_of_bits", check_float_of_bits;
+    "net_addresses", check_net_addresses;
+    "hardware_concurrency", check_hardware_concurrency;
+    "get_errors", check_get_errors;
+    "escaping_main", check_escaping_main;
+    "at_exit_after_panic", check_at_exit_after_panic;
+    "unwritable", check_unwritable;
+    "at_exit_after_process_exit", check_at_exit_after_process_exit;
+    "resolved_promises", check_resolved_promises;
+    "waits_with_many_promises", check_waits_with_many_promises;
+    "exit_races", check_exit_races;
+    "blocked_stdout", check_blocked_stdout;
+    "interrupted_collection", check_interrupted_collection ]
+
+let run_checks () =
+  running_checks := true;
+  let failed =
+    List.fold_left
+      (fun failed (name, check) ->
+        match check () with
+        | () ->
+          Printf.printf "PASS %s\n%!" name;
+          failed
+        | exception Failed message ->
+          Printf.printf "FAIL %s: %s\n%!" name message;
+          true
+        | exception exn ->
+          Printf.printf "FAIL %s: exception %s\n%!" name
+            (Printexc.to_string exn);
+          true)
+      false checks
+  in
+  exit (if failed then 1 else 0)
 
 let () =
   match Array.to_list Sys.argv with
@@ -3398,7 +3434,9 @@ let () =
     Lean_program.start ();
     (List.assoc what uncaught) ()
   | [_; "size"; what; e; d; place] ->
-    let _, _, make = List.find (fun (name, _, _) -> name = what) sized in
+    let _, _, make =
+      List.find (fun (name, _, _) -> String.equal name what) sized
+    in
     in_place place (fun () ->
         make (two_to_minus (int_of_string e) (int_of_string d)))
   | [_; "stdin"] -> read_stdin ()
@@ -3425,8 +3463,10 @@ let () =
 
   | [_; "unchecked"; access] ->
     let _, _, run =
-      List.find (fun (name, _, _) -> name = access) unchecked_out_of_bounds
+      List.find
+        (fun (name, _, _) -> String.equal name access)
+        unchecked_out_of_bounds
     in
     run ()
   | [_; "concurrency"] -> print_hardware_concurrency ()
-  | _ -> check_all ()
+  | _ -> run_checks ()
