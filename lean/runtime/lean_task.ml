@@ -144,6 +144,17 @@ let release = Context.release
     end of the program resolves the dropped promises instead. *)
 let drain_if_free () = if Context.held () = 0 then Pool.drain_dropped ()
 
+(** As [drain_if_free], for a domain that sleeps until its wait ends. If the
+    code running in the domain holds a reference or a thunk, the dropped
+    promises are left to a worker of the pool, which is created if every worker
+    is occupied. Otherwise the wait would not end if it were for one of those
+    promises and the pool had no worker to spare. *)
+let drain_or_leave () =
+  if Context.held () = 0
+  then Pool.drain_dropped ()
+  else if Dropped.has_dropped ()
+  then Pool.leave_dropped_to_pool ()
+
 (** Whether there are dropped promises for a wait in this domain to resolve. *)
 let drainable () = Context.held () = 0 && Dropped.has_dropped ()
 
@@ -151,7 +162,7 @@ let drainable () = Context.held () = 0 && Dropped.has_dropped ()
     the meantime leaves its stack when it finishes or waits, whichever happens
     first. *)
 let rec worker_waits ~wait (finished : unit -> bool) =
-  drain_if_free ();
+  drain_or_leave ();
   if not (finished ())
   then
     match Pool.worker_blocks () with
@@ -204,7 +215,7 @@ let pause spins ~ready =
     if one is due ([collect_for_promises]). Otherwise collections are run from
     time to time, as in [worker_waits]. *)
 let rec outside_waits ~wait finished =
-  drain_if_free ();
+  drain_or_leave ();
   if not (finished ())
   then (
     let epoch = Atomic.get Pool.quiet_epoch in
@@ -212,7 +223,7 @@ let rec outside_waits ~wait finished =
       Scheduler.quiet (Pool.state ())
       && (Atomic.get Pool.main_asleep || Domain.is_main_domain ())
       && Dropped.collect_for_promises ()
-    then drain_if_free ();
+    then drain_or_leave ();
     if not (finished ())
     then
       let wait =
@@ -516,8 +527,9 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
    three places. The first is a domain that waits for a task ([wait_for],
    [worker_waits], [outside_waits]) while the code running there holds no
    reference or thunk ([Context.held], [drain_if_free]). The second is an idle
-   worker of the pool, and the third is [finalize] itself. They are never
-   resolved where Lean code may hold a lock of the runtime (on a reference being
+   worker of the pool, which a wait that holds something asks for
+   ([drain_or_leave]). The third is [finalize] itself. They are never resolved
+   where Lean code may hold a lock of the runtime (on a reference being
    modified, a thunk being forced or a handle that it has locked), such as in
    [state] or the sleeps of [Lean_io], because a callback could then wait for
    that lock indefinitely. A collection run anywhere else only finds them. *)

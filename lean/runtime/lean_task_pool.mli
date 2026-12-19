@@ -92,6 +92,14 @@ val add_dependent : cell -> dependent -> unit
     (see [Lean_task.finalize]). *)
 val drain_dropped : unit -> unit
 
+(** Gets a worker of the pool to resolve the dropped promises, for a domain that
+    may not resolve them itself. A worker with nothing to run resolves them
+    before it takes an item, so an idle worker is woken if there is one.
+    Otherwise a worker is created where [start] would create one for an item,
+    except that this worker is not counted against the number of workers that
+    may run tasks at once, as a worker that resolves promises never is. *)
+val leave_dropped_to_pool : unit -> unit
+
 (** Suspends the task that the calling fiber is running until one of the given
     tasks has finished. Returns [false], without waiting, if the task cannot be
     suspended, because the caller was called from C, which no effect can cross.

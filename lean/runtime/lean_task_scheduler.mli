@@ -139,6 +139,13 @@ val enqueue :
   resolving:int ->
   'a t * enqueue_action
 
+(** Decides how the pool gets a worker for [pending] pieces of work, as
+    [enqueue] does for the queued items. The result is never [Run_in_caller].
+    The caller counts as pending the queued items and anything else that a
+    worker must do. [resolving] is as for [at_capacity]. *)
+val call_worker :
+  'a t -> pending:int -> resolving:int -> 'a t * enqueue_action
+
 (** The state once the worker announced by [Spawn_worker] or
     [Spawn_extra_worker] could not be created, and the number of workers left.
     The pool is limited to those workers until [allow_spawns]. *)

@@ -164,22 +164,27 @@ type enqueue_action =
   | Ask_for_help
   | No_action
 
+let call_worker s ~pending ~resolving =
+  if pending = 0
+  then s, No_action
+  else if s.idle >= pending
+  then s, Wake_worker
+  else if
+    s.workers - s.blocked - resolving < max_workers
+    && s.workers < s.worker_limit
+  then { s with workers = s.workers + 1; idle = s.idle + 1 }, Spawn_worker
+  else if s.idle > 0
+  then s, Wake_worker
+  else if needs_help s
+  then s, Ask_for_help
+  else s, No_action
+
 let enqueue s item ~priority ~first ~resolving =
   if s.worker_limit = 0
   then s, Run_in_caller
   else
     let s = enqueued s item ~priority ~first in
-    if s.idle >= s.queued
-    then s, Wake_worker
-    else if
-      s.workers - s.blocked - resolving < max_workers
-      && s.workers < s.worker_limit
-    then { s with workers = s.workers + 1; idle = s.idle + 1 }, Spawn_worker
-    else if s.idle > 0
-    then s, Wake_worker
-    else if needs_help s
-    then s, Ask_for_help
-    else s, No_action
+    call_worker s ~pending:s.queued ~resolving
 
 let worker_not_spawned s =
   let left = s.workers - 1 in

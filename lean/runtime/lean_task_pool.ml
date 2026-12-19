@@ -313,6 +313,21 @@ and enqueue item ~first =
   | Ask_for_help -> Sleep.wake_waiters ()
   | No_action -> ()
 
+(** Carries out a decision of [Scheduler.call_worker]. *)
+and call_worker (action : Scheduler.enqueue_action) =
+  match action with
+  | Wake_worker -> Sleep.wake_worker ()
+  | Spawn_worker -> spawn_worker ()
+  | Ask_for_help -> Sleep.wake_waiters ()
+  | Run_in_caller | No_action -> ()
+
+and leave_dropped_to_pool () =
+  allow_spawns ();
+  call_worker
+    (update (fun s ->
+         Scheduler.call_worker s ~pending:(s.queued + 1)
+           ~resolving:(Atomic.get Dropped.resolving + 1)))
+
 and spawn_worker () =
   match
     (Domain.Safe.spawn [@alert "-use_multicore"]) (fun () ->

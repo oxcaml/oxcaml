@@ -98,6 +98,9 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     is done by an idle worker, at the end of the program, or by a domain
     that waits for a task while it holds no reference being modified,
     forces no thunk, and neither holds nor waits for a lock of `Std.Sync`.
+    A domain that waits while it holds one of these leaves the promises
+    to a worker of the pool. If every worker is occupied, or the pool has
+    none, a worker is created for them, unless the pool already has 96.
 
   Collections come from four sources:
   - the program's own allocation;
@@ -125,9 +128,9 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   callback's own promise has been resolved. The synchronous callbacks
   (`sync := true`) of a dropped promise run on the stack of the waiting
   domain. A wait made inside `IO.Ref.modify`, while a thunk is being
-  forced or while a lock of `Std.Sync` is held therefore leaves them for
-  later. A promise that is still reachable from something that is kept is
-  not dropped.
+  forced or while a lock of `Std.Sync` is held therefore leaves them to a
+  worker of the pool. A promise that is still reachable from something
+  that is kept is not dropped.
 - **Array updates.** An `Array`, `ByteArray` or `FloatArray` is never
   updated in place. It is an immutable tree, and an update creates a new
   array that shares most of the tree with the old one. The results are the
@@ -444,7 +447,8 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     task that locks a `BaseMutex` that it already holds waits
     indefinitely.
   - A task that holds a lock, or waits for one, does not resolve dropped
-    promises when it waits (see "Dropped promises").
+    promises when it waits. It leaves them to a worker of the pool (see
+    "Dropped promises").
   - A task that waits for a lock or a notification has an unresolved
     promise of its own. The domains that wait in the meantime therefore
     make the timed collections described in "Dropped promises".
