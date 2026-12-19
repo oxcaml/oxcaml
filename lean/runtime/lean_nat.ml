@@ -912,15 +912,13 @@ let[@inline] lean_uint64_to_nat x : nat = nat_of_uint64 (box_int64 x)
 let[@inline] lean_usize_to_nat x : nat =
   nat_of_uint64 (Int64.of_nativeint (box_nativeint x))
 
-let[@inline] sign_extend x width =
-  let v = tag x in
-  of_small (if v >= 1 lsl (width - 1) then v - (1 lsl width) else v)
+let[@inline] lean_int8_to_int (x : int#) : lean_int = of_small (sign_extend8 x)
 
-let[@inline] lean_int8_to_int (x : int#) : lean_int = sign_extend x 8
+let[@inline] lean_int16_to_int (x : int#) : lean_int =
+  of_small (sign_extend16 x)
 
-let[@inline] lean_int16_to_int (x : int#) : lean_int = sign_extend x 16
-
-let[@inline] lean_int32_to_int (x : int#) : lean_int = sign_extend x 32
+let[@inline] lean_int32_to_int (x : int#) : lean_int =
+  of_small (sign_extend32 x)
 
 let[@inline] lean_int64_to_int_sint x : lean_int = int_of_int64 (box_int64 x)
 
