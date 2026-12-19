@@ -34,7 +34,7 @@
 # The report has two lists. The first counts the atoms of the files (the
 # heads of the forms, the attributes and the types) and compares them with
 # the atoms named by the reader (lcnf.ml). The second counts cases of the
-# translation (lcnf_to_flambda.ml, lcnf_calls.ml, lcnf_match.ml,
+# translation (lcnf_expr.ml, lcnf_calls.ml, lcnf_match.ml,
 # lcnf_unit.ml), which this script recognises in the same way as the
 # translation: by the target of a call, the shape of a constructor or of a
 # match, the type of a parameter, among other properties. This script must
