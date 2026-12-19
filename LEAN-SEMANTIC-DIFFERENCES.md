@@ -379,24 +379,45 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     stops waiting one second after a dedicated task last finished. The
     task is then delayed as it would be beyond the limit, until another
     dedicated task finishes.
-  - The main task or a dedicated task that waits for a delayed task runs
-    it on its own stack. Dedicated tasks that wait for dedicated tasks
-    therefore end, however many there are. `IO.Process.output` and
-    `IO.Process.run` are of this kind. Each writes the input of its
-    command and reads its standard output in dedicated tasks, and waits
-    for them once the command has ended. One case remains. A command that
-    is given an input, or that writes more to its standard output than a
-    pipe contains (64 KiB on Linux), cannot end until the task that
-    writes its input or reads its output has a domain. If every dedicated
-    domain runs a task that waits for such a command, none of them ends.
-    A program that runs more than about a hundred such commands at the
-    same time, each from a dedicated task, needs a higher limit:
-    `-ocamlrunparam d=1024` given to the link, or `d=1024` in
-    `OCAMLRUNPARAM`. The link does not raise the limit itself. For each
-    domain that it allows, OxCaml reserves the address space of a minor
-    heap (64 MiB with the `s=8M` that the link sets, so 64 GiB for 1024
-    domains), and a program whose address space is limited to less does
-    not start.
+  - A delayed task is run before a dedicated domain is free in one case
+    only. When the main task or a dedicated task calls `Task.get` or
+    `IO.wait` on a dedicated task that is delayed at that moment, it runs
+    that task on its own stack. A chain of dedicated tasks, each of which
+    starts the next and waits for it in this way, therefore ends, however
+    long it is.
+  - Every other wait for a delayed task lasts until a dedicated domain
+    has finished its task. If every dedicated domain runs a task that is
+    in such a wait, none of them finishes its task, and the program does
+    not end. In Lean, which has no limit, it ends. These waits are:
+    - a wait made by a task of the pool, which never runs a dedicated
+      task;
+    - `IO.waitAny`;
+    - a wait for a dedicated task created by `Task.map`, `Task.bind`,
+      `IO.mapTask` or `IO.bindTask` whose source finishes after the wait
+      has begun, since such a task is only delayed once its source has
+      finished;
+    - a wait for something that the delayed task must do first, such as
+      the exit of a child whose input that task writes, or whose output
+      it reads.
+  - `IO.Process.output` and `IO.Process.run` write the input of their
+    command and read its standard output in dedicated tasks, and call
+    `Task.get` on those tasks once the command has exited. Suppose that
+    a program runs more commands in this way at the same time than the
+    limit allows, each from a dedicated task. The program ends if each
+    dedicated task makes the call itself, no command is given an input,
+    and no command writes more to its standard output than a pipe
+    contains (64 KiB on Linux). The program does not end if the commands
+    have inputs or write more than that, because such a command cannot
+    exit until the task that writes its input or reads its output has a
+    domain. Nor does it end if each dedicated task waits for a task of
+    the pool that makes the call. A program that runs more than about a
+    hundred commands at the same time in one of these two ways needs a
+    higher limit: `-ocamlrunparam d=1024` given to the link, or `d=1024`
+    in `OCAMLRUNPARAM`. The link does not raise the limit itself. For
+    each domain that it allows, OxCaml reserves the address space of a
+    minor heap (64 MiB with the `s=8M` that the link sets, so 64 GiB for
+    1024 domains), and a program whose address space is limited to less
+    does not start.
   - When no domain can be created for the pool, because dedicated tasks or
     a host program use them all, the pool continues with the workers that
     it has, and tries again after a hundredth of a second. While the pool
