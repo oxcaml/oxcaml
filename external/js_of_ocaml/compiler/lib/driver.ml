@@ -718,7 +718,11 @@ let link_and_pack ?(standalone = true) ?(wrap_with_fun = `Iife) ?(link = `No) p 
   |> pack ~wrap_with_fun ~standalone
   |> check_js
 
+let check_flambda_closures p =
+  if Code.uses_flambda_closures p then Code.flambda_closures_not_supported ()
+
 let optimize ~shapes ~profile ~keep_flow_data p =
+  check_flambda_closures p;
   let deadcode_sentinel =
     (* If deadcode is disabled, this field is just fresh variable *)
     Code.Var.fresh_n "dummy"

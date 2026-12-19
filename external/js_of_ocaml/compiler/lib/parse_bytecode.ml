@@ -3706,6 +3706,8 @@ let restore_source_paths (program : Code.program) =
                 | Event pi -> Event (restore pi)
                 | Let (x, Closure (params, cont, (hint, Some pi))) ->
                     Let (x, Closure (params, cont, (hint, Some (restore pi))))
+                | Let (x, Code ({ loc = Some pi; _ } as code)) ->
+                    Let (x, Code { code with loc = Some (restore pi) })
                 | (Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _) as instr
                   -> instr)
             in

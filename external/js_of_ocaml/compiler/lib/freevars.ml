@@ -42,6 +42,15 @@ let iter_expr_free_vars f e =
           match x with
           | Pv x -> f x
           | Pc _ -> ())
+  | Code _ | External_code _ -> ()
+  | Set_of_closures { function_slots; value_slots } ->
+      List.iter function_slots ~f:(fun (_, code) -> f code);
+      List.iter value_slots ~f:(fun (_, x) -> f x)
+  | Project_function_slot { closure; _ } | Project_value_slot { closure; _ } -> f closure
+  | Apply_code { code; closure; args } ->
+      f code;
+      Option.iter ~f closure;
+      List.iter ~f args
 
 let iter_instr_free_vars f i =
   match i with
