@@ -93,13 +93,28 @@ let is_static_literal (lit : L.lit) =
   | Bytes _ -> false
   | Str _ | U8 _ | U16 _ | U32 _ | U64 _ | Usize_lit _ | F64 _ | F32 _ -> true
 
+let decl_debuginfo_in compilation_unit (decl : L.decl) =
+  match decl.loc with
+  | None -> Debuginfo.none
+  | Some loc ->
+    let module S = Debuginfo.Scoped_location in
+    let scopes =
+      S.enter_value_definition
+        ~scopes:
+          (S.enter_compilation_unit ~scopes:S.empty_scopes compilation_unit)
+        ~assume_zero_alloc:Zero_alloc_utils.Assume_info.none
+        (Ident.create_local (L.Name.display decl.name))
+    in
+    Debuginfo.from_location (S.of_location ~scopes loc)
+
 (** The identifiers of the function that the unit defines for a declaration. The
     function that computes a closed term has one parameter. *)
 let function_identifiers compilation_unit (decl : L.decl) =
   let name = Lcnf_names.mangle decl.name in
   let num_complex_params = max 1 (List.length decl.params) in
   { code_id =
-      Code_id.create ~name ~slot_stamp:None ~debug:Debuginfo.none
+      Code_id.create ~name ~slot_stamp:None
+        ~debug:(decl_debuginfo_in compilation_unit decl)
         compilation_unit;
     function_slot =
       Function_slot.create compilation_unit ~name
@@ -408,6 +423,8 @@ let decl global =
   | Missing_declaration | Unsupported_global _ -> None
 
 let global_of_decl t (decl : L.decl) = find_global t decl.name
+
+let decl_debuginfo t decl = decl_debuginfo_in t.compilation_unit decl
 
 let target_int t n = Target_ocaml_int.of_int t.machine_width n
 

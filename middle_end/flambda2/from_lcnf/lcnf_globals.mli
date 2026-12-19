@@ -160,6 +160,10 @@ val decl : global -> Lcnf.decl option
 (** The global of a declaration of the unit's file. *)
 val global_of_decl : t -> Lcnf.decl -> global
 
+(** The location of a declaration, in a scope named after it, so that backtraces
+    and inlined frames name the Lean declaration. *)
+val decl_debuginfo : t -> Lcnf.decl -> Debuginfo.t
+
 (** An integer of the target. *)
 val target_int : t -> int -> Target_ocaml_int.t
 

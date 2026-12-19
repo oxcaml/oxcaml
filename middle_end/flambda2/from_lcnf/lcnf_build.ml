@@ -106,16 +106,14 @@ let create_static_let t patterns static_consts ~body =
        (Flambda.Static_const_group.create static_consts))
     ~body
 
-let static_block fields =
+let static_block ~dbg fields =
   Flambda.Static_const_or_code.create_static_const
     (Static_const.block Tag.Scannable.zero Immutable Value_only
-       (List.map
-          (fun field -> Simple.With_debuginfo.create field Debuginfo.none)
-          fields))
+       (List.map (fun field -> Simple.With_debuginfo.create field dbg) fields))
 
-let apply_cont cont args =
+let apply_cont env cont args =
   RE.create_apply_cont ~is_cold:false
-    (Flambda.Apply_cont.create cont ~args ~dbg:Debuginfo.none)
+    (Flambda.Apply_cont.create cont ~args ~dbg:(E.dbg env))
 
 let let_cont cont params ~handler ~body =
   let handler =
@@ -231,18 +229,3 @@ let unboxed_load t (ctor : Lcnf_ctor.t) ~field ~(ty : L.ty) block : P.t option =
             },
           block ))
     (Lcnf_ctor.mixed_shape ctor)
-
-let decl_debuginfo (t : G.t) (decl : L.decl) =
-  match decl.loc with
-  | None -> Debuginfo.none
-  | Some loc ->
-    let module S = Debuginfo.Scoped_location in
-    let scopes =
-      S.enter_value_definition
-        ~scopes:
-          (S.enter_compilation_unit ~scopes:S.empty_scopes
-             (G.compilation_unit t))
-        ~assume_zero_alloc:Zero_alloc_utils.Assume_info.none
-        (Ident.create_local (L.Name.display decl.name))
-    in
-    Debuginfo.from_location (S.of_location ~scopes loc)

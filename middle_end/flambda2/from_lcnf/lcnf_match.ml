@@ -28,6 +28,7 @@
 
 module L = Lcnf
 module G = Lcnf_globals
+module E = Lcnf_env
 module B = Lcnf_build
 module Int = Numbers.Int
 module RE = Flambda2_simplify.Rebuilt_expr
@@ -74,7 +75,7 @@ type case = int * Continuation.t * Simple.t list
 let switch acc t env ~scrutinee (cases : case list) =
   match cases with
   | [] -> Lcnf_calls.unsupported acc t env "match with no alternatives"
-  | [(_, cont, args)] -> B.apply_cont cont args
+  | [(_, cont, args)] -> B.apply_cont env cont args
   | _ :: _ :: _ ->
     let arms =
       List.fold_left
@@ -82,17 +83,17 @@ let switch acc t env ~scrutinee (cases : case list) =
           Target_ocaml_int.Map.add
             (G.target_int t discriminant)
             (Switch_arm.from_apply_cont
-               (Flambda.Apply_cont.create cont ~args ~dbg:Debuginfo.none))
+               (Flambda.Apply_cont.create cont ~args ~dbg:(E.dbg env)))
             arms)
         Target_ocaml_int.Map.empty cases
     in
     RE.create_switch B.are_rebuilding ~is_cold:false
-      (Flambda.Switch.create ~condition_dbg:Debuginfo.none ~scrutinee ~arms)
+      (Flambda.Switch.create ~condition_dbg:(E.dbg env) ~scrutinee ~arms)
 
 (** Switches on the result of [prim], unless there is only one case. *)
 let switch_on_prim acc t env name prim (cases : case list) =
   match cases with
-  | [(_, cont, args)] -> B.apply_cont cont args
+  | [(_, cont, args)] -> B.apply_cont env cont args
   | [] | _ :: _ :: _ ->
     B.bind_prim t env name prim ~body:(fun scrutinee ->
         switch acc t env ~scrutinee cases)

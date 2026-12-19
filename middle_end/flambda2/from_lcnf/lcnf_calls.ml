@@ -300,7 +300,7 @@ let create_apply acc t (env : E.t)
       ~handler:
         (B.bind_prim t env "narrow"
            (Binary (Int_arith (Naked_immediate, And), Simple.var wide, mask))
-           ~body:(fun narrow -> B.apply_cont continuation [narrow]))
+           ~body:(fun narrow -> B.apply_cont env continuation [narrow]))
       ~body:(apply ~continuation:wide_cont)
 
 let bind_call acc t env name (call : call) ~(body : Simple.t -> RE.t) =
@@ -345,7 +345,7 @@ let bind_forced acc t env name ~index (force : call) ~(body : Simple.t -> RE.t)
   let var, param = B.fresh_param name KS.any_value in
   let arm cont args =
     Switch_arm.from_apply_cont
-      (Flambda.Apply_cont.create cont ~args ~dbg:Debuginfo.none)
+      (Flambda.Apply_cont.create cont ~args ~dbg:(E.dbg env))
   in
   let switch cached is_unset =
     let arms =
@@ -353,7 +353,7 @@ let bind_forced acc t env name ~index (force : call) ~(body : Simple.t -> RE.t)
         [G.target_int t 0, arm forced [cached]; G.target_int t 1, arm compute []]
     in
     RE.create_switch B.are_rebuilding ~is_cold:false
-      (Flambda.Switch.create ~condition_dbg:Debuginfo.none ~scrutinee:is_unset
+      (Flambda.Switch.create ~condition_dbg:(E.dbg env) ~scrutinee:is_unset
          ~arms)
   in
   let lookup =
@@ -390,7 +390,7 @@ let fail_then acc t env message ~(after : RE.t) =
 let fail acc t (env : E.t) message =
   fail_then acc t env message
     ~after:
-      (B.apply_cont
+      (B.apply_cont env
          (E.return_continuation env)
          [B.zero_of_ty t (E.return_ty env)])
 

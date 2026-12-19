@@ -68,13 +68,15 @@ val create_static_let :
   body:RE.t ->
   RE.t
 
-(** An immutable block of values with tag 0. *)
-val static_block : Simple.t list -> Flambda.Static_const_or_code.t
+(** An immutable block of values with tag 0. [dbg] is the debugging information
+    of each field. *)
+val static_block :
+  dbg:Debuginfo.t -> Simple.t list -> Flambda.Static_const_or_code.t
 
 (** {1 Continuations} *)
 
 (** Jumps to the continuation with the given arguments. *)
-val apply_cont : Continuation.t -> Simple.t list -> RE.t
+val apply_cont : Lcnf_env.t -> Continuation.t -> Simple.t list -> RE.t
 
 (** Defines a non-recursive continuation. *)
 val let_cont :
@@ -148,9 +150,3 @@ val unboxed_load :
   ty:Lcnf.ty ->
   Simple.t ->
   Flambda_primitive.t option
-
-(** {1 Locations} *)
-
-(** The location of a declaration, in a scope named after it, so that backtraces
-    and inlined frames name the Lean declaration. *)
-val decl_debuginfo : Lcnf_globals.t -> Lcnf.decl -> Debuginfo.t

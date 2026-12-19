@@ -246,12 +246,12 @@ let rec code acc t (env : E.t) (c : L.code) : RE.t =
                params = List.length params
              })
       else
-        B.apply_cont cont
+        B.apply_cont env cont
           (Ty.non_void_args params (E.simples_of_args acc env args)))
   | Cases (var, inductive, alts) -> cases acc t env var inductive alts
   | Ret var ->
     let return = E.return_continuation env in
-    B.apply_cont return [E.simple_of_var env var]
+    B.apply_cont env return [E.simple_of_var env var]
   | Unreach ->
     (* [Invalid] is used deliberately. Lean's compiler has proved that this code
        is not reached, and Simplify may use that fact to remove the branches
@@ -582,7 +582,7 @@ let keep_closed_term (t : G.t) ~index ~ty (env : E.t) value =
             ~body:(fun (_ : Simple.t) ->
               B.bind_prim t env "kept" (B.cell_load t ~index cells)
                 ~body:(fun kept ->
-                  B.apply_cont (E.return_continuation env) [kept]))))
+                  B.apply_cont env (E.return_continuation env) [kept]))))
 
 let function_code acc t ~recursive_group (f : function_definition) =
   Lcnf_error.in_declaration f.decl @@ fun () ->
@@ -592,7 +592,7 @@ let function_code acc t ~recursive_group (f : function_definition) =
     | _ :: _ -> Ty.param_arity f.params
   in
   create_function acc t f.ids.code_id ~decl:(Some f.decl)
-    ~dbg:(B.decl_debuginfo t f.decl)
+    ~dbg:(G.decl_debuginfo t f.decl)
     ~params_arity ~result:f.result ~inline:f.inline ~recursive_group
     ~body:(fun env ~my_closure:_ ->
       let env, params = B.bind_params t env f.params in
@@ -615,4 +615,5 @@ let erased_code acc (t : G.t) =
     ~result:Tobject ~inline:Default_inline ~recursive_group:None
     ~body:(fun (env : E.t) ~my_closure ->
       let (_ : Variable.t), param = B.fresh_param "argument" kind in
-      [param], B.apply_cont (E.return_continuation env) [Simple.var my_closure])
+      ( [param],
+        B.apply_cont env (E.return_continuation env) [Simple.var my_closure] ))

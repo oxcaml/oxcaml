@@ -194,7 +194,7 @@ let define_functions acc t ~recursive_group functions ~body =
       List.map (static_code acc t ~recursive_group) functions
       @ List.map
           (fun (f : function_definition) ->
-            static_closure f.ids ~dbg:(B.decl_debuginfo t f.decl))
+            static_closure f.ids ~dbg:(G.decl_debuginfo t f.decl))
           functions
       |> List.split
     in
@@ -225,12 +225,12 @@ let run_io_action acc t env name ~(body : Simple.t -> RE.t) =
 let define_constant acc t (env : E.t)
     ({ decl; symbol; body = constant_body } : constant_definition)
     ~(body : Simple.t -> RE.t) =
-  let env = E.with_declaration env decl ~dbg:(B.decl_debuginfo t decl) in
+  let env = E.with_declaration env decl ~dbg:(G.decl_debuginfo t decl) in
   let hint = Name.encoded decl.name in
   let store value =
     B.create_static_let t
       [Bound_static.Pattern.block_like symbol]
-      [B.static_block [value]]
+      [B.static_block ~dbg:(E.dbg env) [value]]
       ~body:(body value)
   in
   (* [value] receives the environment of code that returns the value of the
@@ -254,7 +254,7 @@ let define_constant acc t (env : E.t)
         let force = Calls.force_call env decl.name ids in
         Calls.bind_forced acc t env hint ~index force ~body:(fun boxed ->
             B.bind_unboxed t env decl.result boxed ~body:(fun value ->
-                B.apply_cont (E.return_continuation env) [value])))
+                B.apply_cont env (E.return_continuation env) [value])))
 
 (** Placeholders for constants that cannot be computed, so that their symbols
     are still defined. *)
@@ -263,7 +263,9 @@ let define_placeholders t (constants : constant_definition list) ~body =
     List.map
       (fun (constant : constant_definition) ->
         ( Bound_static.Pattern.block_like constant.symbol,
-          B.static_block [G.tagged_int t 0] ))
+          B.static_block
+            ~dbg:(G.decl_debuginfo t constant.decl)
+            [G.tagged_int t 0] ))
       constants
     |> List.split
   in
@@ -384,7 +386,8 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
   in
   B.create_static_let t
     [Bound_static.Pattern.block_like module_symbol]
-    [B.static_block (List.map field roots @ List.map Simple.symbol hidden)]
+    [ B.static_block ~dbg:Debuginfo.none
+        (List.map field roots @ List.map Simple.symbol hidden) ]
     ~body
 
 (** String literals are static data defined ahead of everything else. *)
@@ -442,18 +445,21 @@ let define_closed_terms acc (t : G.t) env ~body =
              B.create_static_let t
                [ Bound_static.Pattern.block_like
                    (Lcnf_names.cells_symbol (G.compilation_unit t)) ]
-               [B.static_block [cells]]
+               [B.static_block ~dbg:Debuginfo.none [cells]]
                ~body))
 
 let create acc (t : G.t) env (program : L.t) ~module_symbol ~return_continuation
     =
   let roots = List.filter (fun (decl : L.decl) -> decl.is_root) program.decls in
   let hidden = defined_symbols t program.decls in
+  let return_module_block =
+    B.apply_cont env return_continuation [Simple.symbol module_symbol]
+  in
   let body =
     define_components acc t env (G.components t) ~constant_values:Name.Map.empty
       ~body:(fun ~constant_values ->
         define_module_block t ~module_symbol roots ~hidden ~constant_values
-          ~body:(B.apply_cont return_continuation [Simple.symbol module_symbol]))
+          ~body:return_module_block)
   in
   (* These must come after the translation of all code, which records the string
      literals and whether erased values are used. *)
