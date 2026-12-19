@@ -96,14 +96,30 @@ type ty =
   | Float
   | Float32
 
-type var = int
+module Var : sig
+  type t
+
+  include Identifiable.S with type t := t
+
+  val of_int : int -> t
+
+  val to_int : t -> int
+end = struct
+  type t = int
+
+  include Identifiable.Make (Numbers.Int)
+
+  let of_int var = var
+
+  let to_int var = var
+end
 
 type arg =
-  | Var of var
+  | Var of Var.t
   | Erased_arg
 
 type binder =
-  { var : var;
+  { var : Var.t;
     hint : string;
     ty : ty
   }
@@ -137,27 +153,27 @@ type lit =
 type value =
   | Lit of lit
   | Erased_value
-  | Ap of var * arg list
+  | Ap of Var.t * arg list
   | Mk of Name.t * arg list
   | Plain_object of int * arg list
-  | Oproj of int * var
-  | Uproj of int * var
-  | Sproj of int * int * var
+  | Oproj of int * Var.t
+  | Uproj of int * Var.t
+  | Sproj of int * int * Var.t
   | Fap of Name.t * arg list
   | Pap of Name.t * arg list
-  | Box of ty * var
-  | Unbox of var
-  | Ctor_index of Name.t * var
+  | Box of ty * Var.t
+  | Unbox of Var.t
+  | Ctor_index of Name.t * Var.t
 
 type code =
   | Let of binder * value * code
-  | Jp of var * binder list * code * code
-  | Jmp of var * arg list
-  | Cases of var * Name.t option * alt list
-  | Ret of var
+  | Jp of Var.t * binder list * code * code
+  | Jmp of Var.t * arg list
+  | Cases of Var.t * Name.t option * alt list
+  | Ret of Var.t
   | Unreach
-  | Uset of var * int * var * code
-  | Sset of var * int * var * code
+  | Uset of Var.t * int * Var.t * code
+  | Sset of Var.t * int * Var.t * code
 
 and alt =
   | Alt of Name.t * code
@@ -243,17 +259,17 @@ type error =
         type_name : Name.t;
         size : int
       }
-  | Variable_bound_twice of var
+  | Variable_bound_twice of Var.t
   | Unknown_constructor of Name.t
   | Unknown_type of Name.t
   | Unknown_declaration of Name.t
-  | Closure_applied_to_no_arguments of var
+  | Closure_applied_to_no_arguments of Var.t
   | Wrong_number_of_fields of
       { ctor : ctor;
         found : int
       }
   | Ctoridx_call_mismatch of
-      { var : var;
+      { var : Var.t;
         found : string
       }
   | Wrong_number_of_arguments of
@@ -267,16 +283,16 @@ type error =
         params : int
       }
   | Partial_application_of_unboxed of Name.t
-  | Uset_of_unallocated of var
+  | Uset_of_unallocated of Var.t
   | Uset_out_of_range of
       { index : int;
         ctor : ctor
       }
   | Field_set_twice of
       { index : int;
-        var : var
+        var : Var.t
       }
-  | Sset_of_unallocated of var
+  | Sset_of_unallocated of Var.t
   | Sset_with_wrong_base of
       { ctor : ctor;
         base : int
@@ -288,11 +304,11 @@ type error =
       }
   | Scalar_set_twice of
       { offset : int;
-        var : var
+        var : Var.t
       }
   | Literal_of_wrong_type of
       { literal : ty;
-        var : var;
+        var : Var.t;
         ty : ty
       }
   | Duplicate_alternative of Name.t
@@ -675,28 +691,25 @@ type tables =
 (** The state used while reading the code of a declaration. *)
 type decl_state =
   { tables : tables;
-    bound : (var, unit) Hashtbl.t;
+    bound : (Var.t, unit) Hashtbl.t;
         (** The variables and join points bound so far. *)
-    allocated : (var, ctor) Hashtbl.t;
+    allocated : (Var.t, ctor) Hashtbl.t;
         (** The variables bound to a new constructor object. *)
-    usets : (var * int, unit) Hashtbl.t;
-    ssets : (var * int, unit) Hashtbl.t
+    usets : (Var.t * int, unit) Hashtbl.t;
+    ssets : (Var.t * int, unit) Hashtbl.t
         (** The scalar fields set so far, by variable and field or byte offset.
         *)
   }
 
-let var sexp = int ~what:"variable" sexp
+let var sexp = Var.of_int (int ~what:"variable" sexp)
 
 let bind st sexp var =
   if Hashtbl.mem st.bound var
   then fail_at sexp (Variable_bound_twice var)
   else Hashtbl.add st.bound var ()
 
-let binder ~var ~hint ~ty:t =
-  { var = int ~what:"variable" var;
-    hint = string ~what:"name hint" hint;
-    ty = ty t
-  }
+let binder ~var:var_sexp ~hint ~ty:t =
+  { var = var var_sexp; hint = string ~what:"name hint" hint; ty = ty t }
 
 let param sexp =
   match sexp.form with
@@ -792,7 +805,7 @@ let rec value st sexp =
       match value st call with
       | Fap (_, args)
         when match List.rev args with
-             | Var last :: _ -> Int.equal last x'
+             | Var last :: _ -> Var.equal last x'
              | Erased_arg :: _ | [] -> false ->
         Ctor_index (type_name, x')
       | Fap _ | Lit _ | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _
@@ -1311,6 +1324,7 @@ let plural n word = Printf.sprintf "%d %s%s" n word (if n = 1 then "" else "s")
 let rec report_error ppf error =
   let open Format_doc in
   let name = Name.display in
+  let number = Var.to_int in
   match error with
   | Cannot_read msg -> fprintf ppf "%s" msg
   | Unterminated_string ->
@@ -1355,7 +1369,7 @@ let rec report_error ppf error =
        most %d object fields are supported in a constructor with scalar fields"
       (name ctor) (name type_name) size max_values_before_scalars
   | Variable_bound_twice var ->
-    fprintf ppf "Variable %d is bound twice in this declaration" var
+    fprintf ppf "Variable %d is bound twice in this declaration" (number var)
   | Unknown_constructor ctor ->
     fprintf ppf "Unknown constructor %s: no type of the file has it" (name ctor)
   | Unknown_type type_name ->
@@ -1365,13 +1379,15 @@ let rec report_error ppf error =
       (name decl)
   | Closure_applied_to_no_arguments var ->
     fprintf ppf
-      "Application of closure %d to no arguments; expected at least one" var
+      "Application of closure %d to no arguments; expected at least one"
+      (number var)
   | Wrong_number_of_fields { ctor; found } ->
     fprintf ppf "Constructor %s has %s; got %d" (name ctor.ctor_name)
       (plural ctor.size "object field")
       found
   | Ctoridx_call_mismatch { var; found } ->
-    fprintf ppf "Expected a call whose last argument is %d, got %s" var found
+    fprintf ppf "Expected a call whose last argument is %d, got %s" (number var)
+      found
   | Wrong_number_of_arguments { callee; params; found } ->
     fprintf ppf "Call to %s expects %s, got %d" (name callee)
       (plural params "argument") found
@@ -1386,17 +1402,17 @@ let rec report_error ppf error =
       (name callee)
   | Uset_of_unallocated var ->
     fprintf ppf "uset of variable %d, which is not bound to a new constructor"
-      var
+      (number var)
   | Uset_out_of_range { index; ctor } ->
     fprintf ppf
       "uset of field %d of %s, whose word-sized scalars are fields %d to %d"
       index (name ctor.ctor_name) ctor.size
       (ctor.size + ctor.usize - 1)
   | Field_set_twice { index; var } ->
-    fprintf ppf "Field %d of variable %d is set twice" index var
+    fprintf ppf "Field %d of variable %d is set twice" index (number var)
   | Sset_of_unallocated var ->
     fprintf ppf "sset of variable %d, which is not bound to a new constructor"
-      var
+      (number var)
   | Sset_with_wrong_base { ctor; base } ->
     fprintf ppf "sset of %s with base %d; expected %d" (name ctor.ctor_name)
       base (ctor.size + ctor.usize)
@@ -1404,10 +1420,11 @@ let rec report_error ppf error =
     fprintf ppf "%s has no scalar of type %s at byte %d" (name ctor.ctor_name)
       (ty_name ty) offset
   | Scalar_set_twice { offset; var } ->
-    fprintf ppf "The scalar at byte %d of variable %d is set twice" offset var
+    fprintf ppf "The scalar at byte %d of variable %d is set twice" offset
+      (number var)
   | Literal_of_wrong_type { literal; var; ty } ->
     fprintf ppf "Literal of type %s bound to variable %d of type %s"
-      (ty_name literal) var (ty_name ty)
+      (ty_name literal) (number var) (ty_name ty)
   | Duplicate_alternative ctor ->
     fprintf ppf "Second alternative for %s in this match" (name ctor)
   | Alternative_of_other_type { ctor; ctor_type; type_name } ->

@@ -66,14 +66,22 @@ type ty =
   | Float
   | Float32
 
-type var = int
+(** A variable or a join point of the code of a declaration. *)
+module Var : sig
+  type t
+
+  include Identifiable.S with type t := t
+
+  (** The number of the variable in the file. *)
+  val to_int : t -> int
+end
 
 type arg =
-  | Var of var
+  | Var of Var.t
   | Erased_arg
 
 type binder = private
-  { var : var;
+  { var : Var.t;
     hint : string;
     ty : ty
   }
@@ -115,15 +123,15 @@ type lit = private
 type value =
   | Lit of lit
   | Erased_value
-  | Ap of var * arg list  (** Application of a closure. *)
+  | Ap of Var.t * arg list  (** Application of a closure. *)
   | Mk of Name.t * arg list
   | Plain_object of int * arg list
       (** An object with the given tag that is not a constructor of an inductive
           type. Lean creates these to contain the fields that do not fit into a
           constructor object. *)
-  | Oproj of int * var
-  | Uproj of int * var
-  | Sproj of int * int * var
+  | Oproj of int * Var.t
+  | Uproj of int * Var.t
+  | Sproj of int * int * Var.t
       (** [Sproj (base, offset, block)] is the scalar at byte [offset] of the
           scalar area of [block]. The constructor of [block] is known from a
           [Mk] or a [Cases]. [base] is the number of fields of that constructor
@@ -131,23 +139,23 @@ type value =
           scalars. *)
   | Fap of Name.t * arg list  (** Full application of a declaration. *)
   | Pap of Name.t * arg list  (** Partial application of a declaration. *)
-  | Box of ty * var
-  | Unbox of var
-  | Ctor_index of Name.t * var
+  | Box of ty * Var.t
+  | Unbox of Var.t
+  | Ctor_index of Name.t * Var.t
       (** The index of the constructor of a variable of the named type among all
           constructors of that type, as a natural number. *)
 
 type code =
   | Let of binder * value * code
-  | Jp of var * binder list * code * code
-  | Jmp of var * arg list
-  | Cases of var * Name.t option * alt list
+  | Jp of Var.t * binder list * code * code
+  | Jmp of Var.t * arg list
+  | Cases of Var.t * Name.t option * alt list
       (** With the name of the type being matched on, if known. *)
-  | Ret of var
+  | Ret of Var.t
   | Unreach
-  | Uset of var * int * var * code
+  | Uset of Var.t * int * Var.t * code
       (** Sets the word-sized scalar field at the given index of a new block. *)
-  | Sset of var * int * var * code
+  | Sset of Var.t * int * Var.t * code
       (** Sets the scalar at the given byte offset of the scalar area of a new
           block. *)
 
@@ -277,17 +285,17 @@ type error =
         type_name : Name.t;
         size : int
       }
-  | Variable_bound_twice of var
+  | Variable_bound_twice of Var.t
   | Unknown_constructor of Name.t
   | Unknown_type of Name.t
   | Unknown_declaration of Name.t
-  | Closure_applied_to_no_arguments of var
+  | Closure_applied_to_no_arguments of Var.t
   | Wrong_number_of_fields of
       { ctor : ctor;
         found : int
       }
   | Ctoridx_call_mismatch of
-      { var : var;
+      { var : Var.t;
         found : string
       }
       (** The call that follows a constructor index does not end with the
@@ -303,16 +311,16 @@ type error =
         params : int
       }
   | Partial_application_of_unboxed of Name.t
-  | Uset_of_unallocated of var
+  | Uset_of_unallocated of Var.t
   | Uset_out_of_range of
       { index : int;
         ctor : ctor
       }
   | Field_set_twice of
       { index : int;
-        var : var
+        var : Var.t
       }
-  | Sset_of_unallocated of var
+  | Sset_of_unallocated of Var.t
   | Sset_with_wrong_base of
       { ctor : ctor;
         base : int
@@ -324,11 +332,11 @@ type error =
       }
   | Scalar_set_twice of
       { offset : int;
-        var : var
+        var : Var.t
       }
   | Literal_of_wrong_type of
       { literal : ty;
-        var : var;
+        var : Var.t;
         ty : ty
       }
   | Duplicate_alternative of Name.t

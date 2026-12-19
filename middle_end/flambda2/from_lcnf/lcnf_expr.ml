@@ -39,7 +39,6 @@ module K = Flambda_kind
 module KS = Flambda_kind.With_subkind
 module P = Flambda_primitive
 module RE = Flambda2_simplify.Rebuilt_expr
-module Int = Numbers.Int
 
 let unsupported = Calls.unsupported
 
@@ -98,11 +97,11 @@ let split_scalar_initialisation ~block (k : L.code) =
     let stop () = List.rev hoisted, usets, ssets, k in
     match k with
     | Uset (block', index, value, k') ->
-      if Int.equal block block'
+      if L.Var.equal block block'
       then split k' hoisted ((index, value) :: usets) ssets
       else stop ()
     | Sset (block', offset, value, k') ->
-      if Int.equal block block'
+      if L.Var.equal block block'
       then split k' hoisted usets ((offset, value) :: ssets)
       else stop ()
     | Let (binder, value, k') -> (
@@ -120,12 +119,12 @@ let split_scalar_initialisation ~block (k : L.code) =
 
 let args_use var =
   List.exists (fun (arg : L.arg) ->
-      match arg with Var var' -> Int.equal var var' | Erased_arg -> false)
+      match arg with Var var' -> L.Var.equal var var' | Erased_arg -> false)
 
 let value_uses var (value : L.value) =
   match value with
   | Lit _ | Erased_value -> false
-  | Ap (closure, args) -> Int.equal var closure || args_use var args
+  | Ap (closure, args) -> L.Var.equal var closure || args_use var args
   | Mk (_, args) | Plain_object (_, args) | Fap (_, args) | Pap (_, args) ->
     args_use var args
   | Oproj (_, var')
@@ -134,7 +133,7 @@ let value_uses var (value : L.value) =
   | Box (_, var')
   | Unbox var'
   | Ctor_index (_, var') ->
-    Int.equal var var'
+    L.Var.equal var var'
 
 (** Whether the code uses the value of the variable. *)
 let rec uses var (c : L.code) =
@@ -143,15 +142,15 @@ let rec uses var (c : L.code) =
   | Jp (_, _, handler, k) -> uses var handler || uses var k
   | Jmp (_, args) -> args_use var args
   | Cases (scrutinee, _, alts) ->
-    Int.equal var scrutinee
+    L.Var.equal var scrutinee
     || List.exists
          (fun (alt : L.alt) ->
            match alt with Alt (_, k) | Default k -> uses var k)
          alts
-  | Ret var' -> Int.equal var var'
+  | Ret var' -> L.Var.equal var var'
   | Unreach -> false
   | Uset (block, _, value, k) | Sset (block, _, value, k) ->
-    Int.equal var block || Int.equal var value || uses var k
+    L.Var.equal var block || L.Var.equal var value || uses var k
 
 (** Whether [name] is the declaration of the function [c_name] of the runtime.
 *)
@@ -185,8 +184,8 @@ let is_comparison_of t (value : L.value) var var' =
   | Fap (name, [x; y]) when is_runtime_function t name "lean_usize_dec_eq" -> (
     match x, y with
     | Var x, Var y ->
-      (Int.equal x var && Int.equal y var')
-      || (Int.equal x var' && Int.equal y var)
+      (L.Var.equal x var && L.Var.equal y var')
+      || (L.Var.equal x var' && L.Var.equal y var)
     | Var _, Erased_arg | Erased_arg, (Var _ | Erased_arg) -> false)
   | Fap _ | Pap _ | Ap _ | Lit _ | Erased_value | Mk _ | Plain_object _
   | Oproj _ | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ ->
@@ -222,7 +221,7 @@ let address_comparison t (binder : L.binder) (value : L.value) (k : L.code) =
 
 let is_return_of (k : L.code) var =
   match k with
-  | Ret var' -> Int.equal var var'
+  | Ret var' -> L.Var.equal var var'
   | Let _ | Jp _ | Jmp _ | Cases _ | Unreach | Uset _ | Sset _ -> false
 
 let rec code acc t (env : E.t) (c : L.code) : RE.t =
@@ -336,9 +335,9 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
     match E.known_ctor env block with
     | None ->
       unsupported acc t env
-        "projection of an unboxed field of variable %d, whose constructor is \
+        "projection of an unboxed field of variable %a, whose constructor is \
          not known"
-        block
+        L.Var.print block
     | Some (ctor : Ctor.t) -> (
       match B.unboxed_load t ctor ~field ~ty (E.simple_of_var env block) with
       | None ->
@@ -394,9 +393,9 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
     match E.known_ctor env block with
     | None ->
       unsupported acc t env
-        "projection of the scalar at byte %d of variable %d, whose constructor \
+        "projection of the scalar at byte %d of variable %a, whose constructor \
          is not known"
-        offset block
+        offset L.Var.print block
     | Some (ctor : Ctor.t) -> (
       let layout = Lcnf_ctor.layout ctor in
       if base <> layout.size + layout.usize
@@ -464,14 +463,14 @@ and cases acc t env var type_name (alts : L.alt list) : RE.t =
   match explicit, Option.bind explicit arms with
   | None, _ ->
     Misc.fatal_errorf
-      "Lcnf_to_flambda: match on variable %d with an alternative for an \
-       unknown constructor (Lcnf.read_file checks that each is in the file)"
-      var
+      "Lcnf_expr: match on variable %a with an alternative for an unknown \
+       constructor (Lcnf.read_file checks that each is in the file)"
+      L.Var.print var
   | Some _, None ->
     unsupported acc t env
-      "match on variable %d with a default, whose type is not given or has no \
+      "match on variable %a with a default, whose type is not given or has no \
        constructors"
-      var
+      L.Var.print var
   | Some explicit, Some arms ->
     let body = Match.dispatch acc t env ~scrutinee ~ty arms in
     let body =

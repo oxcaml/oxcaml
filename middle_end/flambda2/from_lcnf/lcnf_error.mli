@@ -46,10 +46,10 @@ type error =
       }
   | Runtime_lacks of string
       (** The runtime has no function of this name, which the compiler calls. *)
-  | Unbound_variable of Lcnf.var
-  | Unbound_join_point of Lcnf.var
+  | Unbound_variable of Lcnf.Var.t
+  | Unbound_join_point of Lcnf.Var.t
   | Wrong_number_of_jump_arguments of
-      { join_point : Lcnf.var;
+      { join_point : Lcnf.Var.t;
         args : int;
         params : int
       }

@@ -27,12 +27,12 @@
  ******************************************************************************)
 
 module L = Lcnf
-module Int = Numbers.Int
+module Var = Lcnf.Var
 
 type t =
-  { vars : (Simple.t * L.ty) Int.Map.t;
-    ctors : Lcnf_ctor.t Int.Map.t;
-    join_points : (Continuation.t * L.binder list) Int.Map.t;
+  { vars : (Simple.t * L.ty) Var.Map.t;
+    ctors : Lcnf_ctor.t Var.Map.t;
+    join_points : (Continuation.t * L.binder list) Var.Map.t;
     return_continuation : Continuation.t;
     return_ty : L.ty;
     exn_continuation : Exn_continuation.t;
@@ -44,9 +44,9 @@ type t =
 
 let create ~return_continuation ~return_ty ~exn_handler ~alloc_region
     ~recursive_group ~decl ~dbg =
-  { vars = Int.Map.empty;
-    ctors = Int.Map.empty;
-    join_points = Int.Map.empty;
+  { vars = Var.Map.empty;
+    ctors = Var.Map.empty;
+    join_points = Var.Map.empty;
     return_continuation;
     return_ty;
     exn_continuation = Exn_continuation.create ~exn_handler ~extra_args:[];
@@ -63,10 +63,10 @@ let with_declaration env (decl : L.decl) ~dbg =
   { env with decl = Some decl; dbg; return_ty = decl.result }
 
 let add_var env (binder : L.binder) simple =
-  { env with vars = Int.Map.add binder.var (simple, binder.ty) env.vars }
+  { env with vars = Var.Map.add binder.var (simple, binder.ty) env.vars }
 
 let find_var env var =
-  match Int.Map.find_opt var env.vars with
+  match Var.Map.find_opt var env.vars with
   | Some binding -> binding
   | None -> Lcnf_error.error (Unbound_variable var)
 
@@ -81,17 +81,17 @@ let simples_of_args acc env args = List.map (simple_of_arg acc env) args
 
 let with_known_ctor env var (ctor : Lcnf_ctor.t) =
   if Lcnf_ctor.is_block (Lcnf_ctor.layout ctor)
-  then { env with ctors = Int.Map.add var ctor env.ctors }
+  then { env with ctors = Var.Map.add var ctor env.ctors }
   else env
 
-let known_ctor env var = Int.Map.find_opt var env.ctors
+let known_ctor env var = Var.Map.find_opt var env.ctors
 
 let add_join_point env join_point cont params =
   { env with
-    join_points = Int.Map.add join_point (cont, params) env.join_points
+    join_points = Var.Map.add join_point (cont, params) env.join_points
   }
 
-let find_join_point env join_point = Int.Map.find_opt join_point env.join_points
+let find_join_point env join_point = Var.Map.find_opt join_point env.join_points
 
 let return_continuation env = env.return_continuation
 

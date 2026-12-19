@@ -58,10 +58,10 @@ val add_var : t -> Lcnf.binder -> Simple.t -> t
 
 (** Raises {!Lcnf_error.Error} if the variable is not bound, as do the next
     three functions. *)
-val find_var : t -> Lcnf.var -> Simple.t * Lcnf.ty
+val find_var : t -> Lcnf.Var.t -> Simple.t * Lcnf.ty
 
 (** The simple bound to a variable. *)
-val simple_of_var : t -> Lcnf.var -> Simple.t
+val simple_of_var : t -> Lcnf.Var.t -> Simple.t
 
 (** The simple of an argument: that of its variable, or the erased value. *)
 val simple_of_arg : Lcnf_acc.t -> t -> Lcnf.arg -> Simple.t
@@ -71,18 +71,18 @@ val simples_of_args : Lcnf_acc.t -> t -> Lcnf.arg list -> Simple.t list
 
 (** Records that a variable is bound to a value built with the given
     constructor. *)
-val with_known_ctor : t -> Lcnf.var -> Lcnf_ctor.t -> t
+val with_known_ctor : t -> Lcnf.Var.t -> Lcnf_ctor.t -> t
 
 (** The constructor of the block bound to a variable, if known. *)
-val known_ctor : t -> Lcnf.var -> Lcnf_ctor.t option
+val known_ctor : t -> Lcnf.Var.t -> Lcnf_ctor.t option
 
 (** Binds a join point of the LCNF code to a continuation, with the join point's
     parameters. *)
-val add_join_point : t -> Lcnf.var -> Continuation.t -> Lcnf.binder list -> t
+val add_join_point : t -> Lcnf.Var.t -> Continuation.t -> Lcnf.binder list -> t
 
 (** The continuation and parameters of a join point. *)
 val find_join_point :
-  t -> Lcnf.var -> (Continuation.t * Lcnf.binder list) option
+  t -> Lcnf.Var.t -> (Continuation.t * Lcnf.binder list) option
 
 (** The continuation that the code returns to. *)
 val return_continuation : t -> Continuation.t

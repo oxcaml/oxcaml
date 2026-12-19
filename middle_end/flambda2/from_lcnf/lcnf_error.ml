@@ -37,10 +37,10 @@ type error =
         params : int
       }
   | Runtime_lacks of string
-  | Unbound_variable of Lcnf.var
-  | Unbound_join_point of Lcnf.var
+  | Unbound_variable of Lcnf.Var.t
+  | Unbound_join_point of Lcnf.Var.t
   | Wrong_number_of_jump_arguments of
-      { join_point : Lcnf.var;
+      { join_point : Lcnf.Var.t;
         args : int;
         params : int
       }
@@ -87,6 +87,7 @@ let in_file file f =
 let rec report_error ppf error =
   let open Format_doc in
   let name = Lcnf.Name.display in
+  let number = Lcnf.Var.to_int in
   match error with
   | Wrong_unit_name { module_name; expected; actual } ->
     fprintf ppf
@@ -103,12 +104,13 @@ let rec report_error ppf error =
        the runtime does not match the compiler"
       function_name
   | Unbound_variable var ->
-    fprintf ppf "Variable %d is used before it is bound" var
+    fprintf ppf "Variable %d is used before it is bound" (number var)
   | Unbound_join_point join_point ->
-    fprintf ppf "Jump to join point %d, which is not bound here" join_point
+    fprintf ppf "Jump to join point %d, which is not bound here"
+      (number join_point)
   | Wrong_number_of_jump_arguments { join_point; args; params } ->
     fprintf ppf "Jump to join point %d with %d arguments; it has %d parameters"
-      join_point args params
+      (number join_point) args params
   | Sproj_with_wrong_base { ctor; base } ->
     fprintf ppf "sproj of %s with base %d; expected %d" (name ctor.ctor_name)
       base (ctor.size + ctor.usize)

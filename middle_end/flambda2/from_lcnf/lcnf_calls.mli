@@ -85,7 +85,7 @@ val partial_application :
 (** The application of a closure about which nothing is known. Lean guarantees
     that such calls only pass and return boxed values. *)
 val closure_application :
-  Lcnf_acc.t -> Lcnf_env.t -> Lcnf.var -> Lcnf.arg list -> application
+  Lcnf_acc.t -> Lcnf_env.t -> Lcnf.Var.t -> Lcnf.arg list -> application
 
 (** A call of a C function of OxCaml's runtime that takes and returns values. *)
 val runtime_c_call : string -> Simple.t list -> call
