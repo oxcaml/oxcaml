@@ -399,41 +399,18 @@ let enqueued s item ~first =
     queued = s.queued + 1
   }
 
-(* Sleeping. Workers with nothing to run sleep in [pool]. Domains waiting for a
-   task to finish, or for the pool to become quiet, sleep in [done_]. Each is a
-   mutex and a condition variable whose wait can time out (see [lean_spawn.c]).
-   A state is always changed first. The domains that may be waiting for the
-   change are then woken with the mutex held. Those domains check, with the
-   mutex held, that they have not been woken before they sleep. A worker checks
-   the state of the scheduler. A domain that sleeps in [done_] waits for an
-   arbitrary condition, so it checks a count of the wakes instead ([wakes]).
+(* Sleeping. Workers with nothing to run sleep in [Sleep.pool]. Domains waiting
+   for a task to finish, or for the pool to become quiet, sleep in
+   [Sleep.done_]. A state is always changed first. The domains that may be
+   waiting for the change are then woken with the mutex held. Those domains
+   check, with the mutex held, that they have not been woken before they sleep.
+   A worker checks the state of the scheduler. A domain that sleeps in
+   [Sleep.done_] waits for an arbitrary condition, so it checks a count of the
+   wakes instead ([wakes]).
 
-   No code that polls runs while a mutex is held. A signal handler or a
-   finaliser of the host, which runs at a poll, may raise an exception, which
-   would leave the mutex locked. It may also finish a task, which wakes the
-   domains asleep in [done_] and so needs the mutex. *)
+   No code that polls runs while a mutex is held ([Sleep.with_lock]). *)
 
-type sleep_place = int
-
-let pool : sleep_place = 0
-
-let done_ : sleep_place = 1
-
-external sleep_lock : sleep_place -> unit @@ portable = "lean_sleep_lock"
-
-external sleep_unlock : sleep_place -> unit @@ portable
-  = "lean_sleep_unlock"
-
-(** Waits, with the mutex held, until woken or until [nanos] nanoseconds have
-    passed. A negative [nanos] means no time limit. *)
-external sleep_wait : sleep_place -> int -> unit @@ portable
-  = "lean_sleep_wait"
-
-external sleep_signal : sleep_place -> unit @@ portable
-  = "lean_sleep_signal"
-
-external sleep_broadcast : sleep_place -> unit @@ portable
-  = "lean_sleep_broadcast"
+module Sleep = Lean_task_sleep
 
 external now_nanos : unit -> (int64[@unboxed]) @@ portable
   = "lean_monotonic_nanos_bytecode" "lean_monotonic_nanos"
@@ -441,32 +418,26 @@ external now_nanos : unit -> (int64[@unboxed]) @@ portable
 (** The time in nanoseconds on a monotonic clock, for computing intervals. *)
 let now () = Int64.to_int (now_nanos ())
 
-(** How many domains are, or are about to be, asleep in [done_]. *)
+(** How many domains are, or are about to be, asleep in [Sleep.done_]. *)
 let waiters = Atomic.make 0
 
-(** Counts the times that the domains asleep in [done_] have been woken. A
+(** Counts the times that the domains asleep in [Sleep.done_] have been woken. A
     domain reads the count before it evaluates the condition that it waits for.
     If the count has changed by the time the domain holds the mutex, the
     condition may have changed too, and the domain does not sleep. *)
 let wakes = Atomic.make 0
 
 let wake_worker () =
-  sleep_lock pool;
-  sleep_signal pool;
-  sleep_unlock pool
+  Sleep.with_lock Sleep.pool (fun () -> Sleep.signal Sleep.pool)
 
 let wake_workers () =
-  sleep_lock pool;
-  sleep_broadcast pool;
-  sleep_unlock pool
+  Sleep.with_lock Sleep.pool (fun () -> Sleep.broadcast Sleep.pool)
 
 let wake_waiters () =
   if Atomic.get waiters > 0
   then (
     Atomic.incr wakes;
-    sleep_lock done_;
-    sleep_broadcast done_;
-    sleep_unlock done_)
+    Sleep.with_lock Sleep.done_ (fun () -> Sleep.broadcast Sleep.done_))
 
 (** Counts the collections run to find dropped promises. A collection run by
     another domain may leave finalisers for this domain to run at its next poll,
@@ -475,17 +446,16 @@ let wake_waiters () =
     the time it would sleep, it polls again instead of sleeping. *)
 let collections = Atomic.make 0
 
-(** Sleeps in [done_] for at most [nanos] nanoseconds, or until woken if [nanos]
-    is negative. Does not sleep if the domains asleep there have been woken
-    since [ticket] was read from [wakes], or if a collection has run since
+(** Sleeps in [Sleep.done_] for at most [nanos] nanoseconds, or until woken if
+    [nanos] is negative. Does not sleep if the domains asleep there have been
+    woken since [ticket] was read from [wakes], or if a collection has run since
     [seen] was read from [collections]. *)
 let sleep_unless_woken ~ticket ~seen nanos =
-  sleep_lock done_;
-  if
-    Int.equal (Atomic.get wakes) ticket
-    && Int.equal (Atomic.get collections) seen
-  then sleep_wait done_ nanos;
-  sleep_unlock done_
+  Sleep.with_lock Sleep.done_ (fun () ->
+      if
+        Int.equal (Atomic.get wakes) ticket
+        && Int.equal (Atomic.get collections) seen
+      then Sleep.wait Sleep.done_ nanos)
 
 (** Sleeps until [finished ()], or for at most [nanos] nanoseconds if given. *)
 let sleep_until ?nanos finished =
@@ -1227,17 +1197,16 @@ and work ~wait =
   | None ->
     let timed = Atomic.get suspended_tasks > 0 in
     let start = now () in
-    sleep_lock pool;
-    let s = Atomic.get scheduler in
-    (* The dropped promises are checked last: a finaliser of this domain can
-       only add one at a poll, and there is no poll between here and the
-       wait. *)
-    if
-      (s.queued = 0 || at_capacity s)
-      && Atomic.get collections = seen
-      && not (has_dropped ())
-    then sleep_wait pool (if timed then wait else -1);
-    sleep_unlock pool;
+    Sleep.with_lock Sleep.pool (fun () ->
+        let s = Atomic.get scheduler in
+        (* The dropped promises are checked last: a finaliser of this domain can
+           only add one at a poll, and there is no poll between here and the
+           wait. *)
+        if
+          (s.queued = 0 || at_capacity s)
+          && Atomic.get collections = seen
+          && not (has_dropped ())
+        then Sleep.wait Sleep.pool (if timed then wait else -1));
     if timed && now () - start >= wait
     then (
       ignore (collect_for_promises () : bool);

@@ -75,6 +75,7 @@
   lean_share
   lean_ref
   lean_thunk
+  lean_task_sleep
   lean_task
   lean_sync
   lean_block
