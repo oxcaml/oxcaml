@@ -524,7 +524,7 @@ module Make (S : Compute_ranges_intf.S_functor) = struct
     | Lreloadretaddr | Lreturn | Llabel_for_jump_target _ | Llabel_for_dwarf _
     | Lbranch _ | Lcondbranch _ | Lcondbranch3 _ | Lswitch _ | Lentertrap
     | Lpushtrap _ | Lpoptrap _ | Ladjust_stack_offset _ | Lraise _
-    | Lstackcheck _ ->
+    | Lstackcheck _ | Lpoll_and_jump _ ->
       let subrange_state =
         Subrange_state.advance_over_instruction subrange_state insn
       in

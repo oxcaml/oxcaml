@@ -317,7 +317,7 @@ let pseudoregs_for_operation op arg res =
     Simd_selection.pseudoregs_for_operation simd_op arg res
   | Opaque -> res, res
   | Specific
-      ( Ifar_poll | Imuladd | Imulsub | Inegmulf | Imuladdf | Inegmuladdf
+      ( Ifar_poll _ | Imuladd | Imulsub | Inegmulf | Imuladdf | Inegmuladdf
       | Imulsubf | Inegmulsubf | Isqrtf | Imove8 | Imove16 | Imove32
       | Ifar_alloc _ | Ifar_stackcheck _
       | Ishiftarith (_, _)
