@@ -856,6 +856,11 @@
   opterrors
   optmaindriver
   ;; driver/lean/
+  lean_paths
+  lean_command
+  lean_records
+  lean_directory
+  lean_link
   lean_frontend
   compiler_hooks
   ;; printer/

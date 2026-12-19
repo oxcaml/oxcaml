@@ -1,0 +1,241 @@
+(******************************************************************************
+ *                                  OxCaml                                    *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                               MIT License                                  *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Permission is hereby granted, free of charge, to any person obtaining a    *
+ * copy of this software and associated documentation files (the "Software"), *
+ * to deal in the Software without restriction, including without limitation  *
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,   *
+ * and/or sell copies of the Software, and to permit persons to whom the      *
+ * Software is furnished to do so, subject to the following conditions:       *
+ *                                                                            *
+ * The above copyright notice and this permission notice shall be included    *
+ * in all copies or substantial portions of the Software.                     *
+ *                                                                            *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR *
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,   *
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL    *
+ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER *
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING    *
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
+ * DEALINGS IN THE SOFTWARE.                                                  *
+ ******************************************************************************)
+
+let ( / ) = Filename.concat
+
+let read_lines file =
+  if Sys.file_exists file then
+    In_channel.with_open_text file In_channel.input_lines
+  else []
+
+let write_lines file lines =
+  Misc.output_to_file_via_temporary file (fun _ out ->
+      List.iter
+        (fun line ->
+          Out_channel.output_string out line;
+          Out_channel.output_char out '\n')
+        lines)
+
+let rec make_directory dir =
+  if not (Sys.file_exists dir) then (
+    make_directory (Filename.dirname dir);
+    try Sys.mkdir dir 0o777
+    with Sys_error _ when Sys.file_exists dir && Sys.is_directory dir -> ())
+
+(* A directory for files that are only used by this command, such as an entry
+   point or the output of the exporter. It contains no subdirectories, and is
+   removed when the command exits. *)
+let temporary_directory =
+  lazy
+    (let dir = Filename.temp_dir "ocamlopt-lean" "" in
+     at_exit (fun () -> Misc.remove_dir_contents dir);
+     dir)
+
+let temporary name = Lazy.force temporary_directory / name
+
+(* The components of a path after it is made absolute. Each [.] is dropped,
+   and each [..] removes the component before it. *)
+let path_components path =
+  let path = if Filename.is_relative path then Sys.getcwd () / path else path in
+  List.rev
+    (List.fold_left
+       (fun components component ->
+         match (component, components) with
+         | ("" | "."), _ -> components
+         | "..", [] -> []
+         | "..", _ :: components -> components
+         | component, _ -> component :: components)
+       []
+       (String.split_on_char '/' path))
+
+let explicit file =
+  if Filename.is_implicit file then Filename.current_dir_name / file else file
+
+let runtime_dir = "+lean_runtime"
+let runtime_archive = "lean_runtime"
+let runtime_include_dirs = [ "+unix"; runtime_dir ]
+
+(* [Unix.realpath] and [Unix.readlink], which cannot be referenced from the
+   compiler's library. The driver supplies them (see [set_unix]). *)
+let realpath = ref (fun path -> path)
+let readlink = ref (fun _ -> raise Not_found)
+
+let set_unix unix =
+  let module Unix = (val unix : Compiler_owee.Unix_intf.S) in
+  (realpath := fun path -> Unix.realpath path);
+  readlink := fun path -> Unix.readlink path
+
+(* The greatest number of symbolic links followed when resolving a path.
+   Linux has the same limit. *)
+let max_symbolic_links = 40
+
+let rec resolve ~depth path =
+  (* The parent is resolved first, so that a [..] after a link in it is
+     not cancelled textually. *)
+  let path =
+    match !realpath (Filename.dirname path) with
+    | parent when Sys.file_exists (Filename.dirname path) ->
+        parent / Filename.basename path
+    | _ | (exception _) -> path
+  in
+  match List.rev (path_components path) with
+  | [] -> []
+  | leaf :: rev_parent -> (
+      let parent = "/" ^ String.concat "/" (List.rev rev_parent) in
+      let parent =
+        match !realpath parent with
+        | resolved when Sys.file_exists parent -> path_components resolved
+        | _ | (exception _) -> resolve ~depth parent
+      in
+      let full = "/" ^ String.concat "/" (parent @ [ leaf ]) in
+      match !readlink full with
+      | target when depth < max_symbolic_links ->
+          resolve ~depth:(depth + 1)
+            (if Filename.is_relative target then
+               Filename.concat (Filename.dirname full) target
+             else target)
+      | _ | (exception _) -> parent @ [ leaf ])
+
+let resolved_path path = resolve ~depth:0 path
+
+let real_path_components path =
+  match !realpath path with
+  | resolved -> path_components resolved
+  | exception _ -> resolved_path path
+
+let is_below path ~dir =
+  Misc.Stdlib.List.is_prefix ~equal:String.equal dir ~of_:path
+
+let module_components file =
+  let base = Filename.remove_extension (Filename.basename file) in
+  match !Oxcaml_flags.lean_root with
+  | None -> (Filename.dirname file, [ base ])
+  | Some root -> (
+      let rec below root_components file_components =
+        match (root_components, file_components) with
+        | [], _ :: _ -> Some file_components
+        | r :: root_components, f :: file_components when String.equal r f ->
+            below root_components file_components
+        | _, _ -> None
+      in
+      match below (path_components root) (path_components file) with
+      | Some components -> (
+          match List.rev components with
+          | leaf :: rev_dirs ->
+              (root, List.rev (Filename.remove_extension leaf :: rev_dirs))
+          | [] -> assert false)
+      | None ->
+          Compenv.fatalf
+            "%s is not below the Lean root directory %s (named by -lean-root), \
+             and the name of its module is its path below that directory: name \
+             with -lean-root a directory that holds %s."
+            file root file)
+
+let unit_of_components components =
+  String.capitalize_ascii (String.concat "__" components)
+
+(* The roots of the modules that the exporter imports, as units. Lean looks
+   for all the modules of a root in the first directory of its search path
+   that contains a file or a directory named after the root. The files of a
+   user's module with one of these roots would therefore hide Lean's own
+   modules from the exporter, in this compilation and in every later one. *)
+let reserved_roots = [ "Init"; "Std"; "Lean"; "LcnfInterface" ]
+
+let check_module_name ~file ~unit components =
+  let is_letter = function 'a' .. 'z' | 'A' .. 'Z' -> true | _ -> false in
+  let is_rest = function
+    | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '\'' -> true
+    | _ -> false
+  in
+  let is_identifier ~first component =
+    String.length component > 0
+    && (is_letter component.[0] || not first)
+    && String.for_all is_rest component
+  in
+  let name = String.concat "." components in
+  List.iteri
+    (fun i component ->
+      if not (is_identifier ~first:(i = 0) component) then
+        Compenv.fatalf
+          "%s: module %s maps to the OxCaml unit %s; expected each component \
+           of the module name to consist of ASCII letters, digits, underscores \
+           and apostrophes, and the first component to start with a letter, \
+           which %S does not: rename the file or the directory."
+          file name unit component)
+    components;
+  match components with
+  | root :: _
+    when List.exists
+           (String.equal (String.capitalize_ascii root))
+           reserved_roots ->
+      Compenv.fatalf
+        "%s: module %s cannot be compiled, because the names of modules of \
+         Lean's own libraries or of the exporter also start with %s: Lean \
+         would look for those modules where the files of this module are \
+         written. Rename the module (the reserved first components are %s)."
+        file name
+        (String.capitalize_ascii root)
+        (String.concat ", " reserved_roots)
+  | _ :: _ | [] -> ()
+
+let check_no_colon ~what dir =
+  if String.contains dir ':' then
+    Compenv.fatalf
+      "%s %s has a colon in its name, which LEAN_PATH cannot contain: Lean \
+       would search other directories. Rename it, or name it through a link."
+      what dir
+
+let include_directories () =
+  Compmisc.init_path ();
+  let { Load_path.visible; hidden } = Load_path.get_paths () in
+  List.map
+    (fun ({ path; _ } : Clflags.include_dir) ->
+      if String.equal path "" then Filename.current_dir_name else path)
+    (visible @ hidden)
+
+let add_include_directory path =
+  if
+    not
+      (List.exists
+         (fun (dir : Clflags.include_dir) -> String.equal dir.path path)
+         !Clflags.include_dirs)
+  then
+    let dir : Clflags.include_dir = { path; cmx_guaranteed = false } in
+    Clflags.include_dirs := dir :: !Clflags.include_dirs
+
+let unit_of_module name = unit_of_components (String.split_on_char '.' name)
+
+let check_no_manifest what =
+  match (!Clflags.include_manifests, !Clflags.hidden_include_manifests) with
+  | [], [] -> ()
+  | _ :: _, _ | _, _ :: _ ->
+      Compenv.fatalf
+        "%s: -I-manifest and -H-manifest cannot be used with Lean code: the \
+         driver checks that Lean and OxCaml take a module from the same \
+         directory, which it cannot do for the entries of a manifest."
+        what

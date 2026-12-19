@@ -1,0 +1,70 @@
+(******************************************************************************
+ *                                  OxCaml                                    *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                               MIT License                                  *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Permission is hereby granted, free of charge, to any person obtaining a    *
+ * copy of this software and associated documentation files (the "Software"), *
+ * to deal in the Software without restriction, including without limitation  *
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,   *
+ * and/or sell copies of the Software, and to permit persons to whom the      *
+ * Software is furnished to do so, subject to the following conditions:       *
+ *                                                                            *
+ * The above copyright notice and this permission notice shall be included    *
+ * in all copies or substantial portions of the Software.                     *
+ *                                                                            *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR *
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,   *
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL    *
+ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER *
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING    *
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
+ * DEALINGS IN THE SOFTWARE.                                                  *
+ ******************************************************************************)
+
+(** The directories that contain the units compiled from Lean's libraries: the
+    Lean directory of [-lean-dir], which the driver uses as a cache, and the
+    libraries built by [-lean-make-library], which are never changed. *)
+
+val lean_dir : unit -> string
+(** The Lean directory, as given by [-lean-dir]. *)
+
+val claim_directory : string -> unit
+(** Creates [dir], the directory of [-lean-dir], or checks that it can be used
+    for that purpose. It must have been created by the driver, or be empty. *)
+
+val check_owned : string -> unit
+(** Fails unless the driver created the given Lean directory, or found it empty,
+    and the directory is not a Lean library. *)
+
+val check_not_library : string -> unit
+(** Fails if the given directory is a Lean library. A library is never changed,
+    so it cannot be used as the directory of -lean-dir, to which units are
+    added. *)
+
+val check_library : string -> unit
+(** Fails unless the given directory is a complete Lean library. *)
+
+val mark_complete : string -> unit
+(** Marks the given Lean library as complete. The library is never changed
+    afterwards. *)
+
+val library_archive : string
+(** The name of the archive of the units compiled from Lean's libraries, in the
+    Lean directory or the Lean library, without its extension. *)
+
+val record_library_units : dir:string -> string list -> string list * bool
+(** Adds the new units among the given units to the record of library units in
+    [dir]. Returns all the recorded units, and whether the record changed. *)
+
+val archive_order : search:string list -> string list -> string list
+(** The order in which the given units are archived, and hence initialised. Each
+    unit comes after those of the given units on which it depends. The order
+    depends only on the set of units and their dependencies, not on the order in
+    which they were compiled. The units are visited in alphabetical order, each
+    preceded by its dependencies in the order returned by
+    {!Lean_records.dependencies}. *)

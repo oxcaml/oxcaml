@@ -1,0 +1,133 @@
+(******************************************************************************
+ *                                  OxCaml                                    *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                               MIT License                                  *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Permission is hereby granted, free of charge, to any person obtaining a    *
+ * copy of this software and associated documentation files (the "Software"), *
+ * to deal in the Software without restriction, including without limitation  *
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,   *
+ * and/or sell copies of the Software, and to permit persons to whom the      *
+ * Software is furnished to do so, subject to the following conditions:       *
+ *                                                                            *
+ * The above copyright notice and this permission notice shall be included    *
+ * in all copies or substantial portions of the Software.                     *
+ *                                                                            *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR *
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,   *
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL    *
+ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER *
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING    *
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
+ * DEALINGS IN THE SOFTWARE.                                                  *
+ ******************************************************************************)
+
+(** Files, paths and module names for the compilation of Lean files. *)
+
+(** {2 Files} *)
+
+val read_lines : string -> string list
+(** The lines of a file, or no lines if the file does not exist. *)
+
+val write_lines : string -> string list -> unit
+(** [write_lines file lines] writes [lines] to [file]. The file is written under
+    a temporary name, then renamed, so that another compiler never reads it
+    incomplete. *)
+
+val make_directory : string -> unit
+(** Creates a directory and its missing parents. Another compiler may create the
+    same directory concurrently. *)
+
+val temporary : string -> string
+(** [temporary name] is the path of [name] in a directory for files that are
+    only used by this command, such as an entry point or the output of the
+    exporter. The directory is created when first needed. It contains no
+    subdirectories, and is removed when the command exits. *)
+
+val explicit : string -> string
+(** [explicit file] is a name for [file] that the linker and the archiver use
+    verbatim. They look up an implicit name (including one of the form
+    [dir/file]) in the load path. For a file that this command created or named,
+    that search could find another file of the same name, or no file at all
+    under -nocwd. *)
+
+(** {2 Paths} *)
+
+val set_unix : (module Compiler_owee.Unix_intf.S) -> unit
+(** Supplies [Unix.realpath] and [Unix.readlink], which cannot be referenced
+    from the compiler's library. *)
+
+val resolved_path : string -> string list
+(** The components of a path after resolving symbolic links, both in its parent
+    directories and in the path itself. Neither the path nor its nearest parents
+    need exist. *)
+
+val real_path_components : string -> string list
+(** The components of a path after resolving symbolic links, by [realpath] if
+    the path exists. *)
+
+val is_below : string list -> dir:string list -> bool
+(** [is_below path ~dir] is whether the path with components [path] is [dir] or
+    is below it. *)
+
+(** {2 Modules and units} *)
+
+val module_components : string -> string * string list
+(** [module_components file] returns the directory relative to which module
+    names are formed, and the components of the name of the Lean module defined
+    by [file]. The directory is [-lean-root] if given, and otherwise the
+    directory containing the file. The components are the path of [file] below
+    that directory. *)
+
+val unit_of_components : string list -> string
+(** The unit of the module whose name has the given components (see [unitName]
+    in LcnfInterface.lean). *)
+
+val unit_of_module : string -> string
+(** The unit of the module with the given name, whose components are separated
+    by dots. *)
+
+val check_module_name : file:string -> unit:string -> string list -> unit
+(** [check_module_name ~file ~unit components] fails unless [components], the
+    name of the module of [file], is a name that the exporter can be given and
+    that maps to an OxCaml unit (see [checkUnitName] in LcnfExport.lean). Lean
+    would otherwise elaborate the file before the exporter failed, without
+    naming the component at fault. The unit joins the components, so only the
+    first component must start with a letter: the module [Year.2022] has the
+    unit [Year__2022]. *)
+
+(** {2 Search paths} *)
+
+val runtime_dir : string
+(** The directory of the Lean runtime. *)
+
+val runtime_archive : string
+(** The name of the archive of the Lean runtime, without its extension. *)
+
+val runtime_include_dirs : string list
+(** The directories of the libraries that code compiled from Lean needs. *)
+
+val check_no_colon : what:string -> string -> unit
+(** [check_no_colon ~what dir] fails if [dir], described by [what], has a colon
+    in its name. Lean reads the directories that it searches from LEAN_PATH,
+    where a colon separates them. *)
+
+val include_directories : unit -> string list
+(** The directories that OxCaml searches for compiled units, in order, as given
+    by the load path that the compiler builds. These are the current directory
+    (unless -nocwd), those of OCAMLPARAM and -I, the standard library, then
+    those of -H. *)
+
+val add_include_directory : string -> unit
+(** Adds a directory to the front of [Clflags.include_dirs], unless it is there
+    already. *)
+
+val check_no_manifest : string -> unit
+(** Rejects -I-manifest and -H-manifest, whose entries take precedence over
+    directories in the load path. The driver checks the directories that Lean
+    and OxCaml search for a module, and cannot check a manifest. The argument
+    describes what is being compiled or linked. *)
