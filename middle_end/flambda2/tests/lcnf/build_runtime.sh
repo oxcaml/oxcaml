@@ -78,9 +78,9 @@ $ocamlopt -a -o unix.cmxa unix.cmx -cclib -lunix_stubs
 
 cp "$runtime"/*.ml "$runtime"/*.mli "$runtime"/*.c .
 objects=
-for stub in lean_process_stubs lean_file_stubs lean_sleep_stubs \
-  lean_platform; do
-  $cc -c -O2 -fno-strict-aliasing -fwrapv -I "$root/runtime" \
+for stub in lean_error_stubs lean_file_stubs lean_process_stubs \
+  lean_sleep_stubs lean_platform; do
+  $cc -c -O2 -fno-strict-aliasing -fwrapv -I "$root/runtime" -I "$unix" \
     -o "$stub.o" "$stub.c"
   objects="$objects $stub.o"
 done

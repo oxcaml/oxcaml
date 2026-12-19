@@ -31,11 +31,10 @@
    for Unix only. */
 
 #define _GNU_SOURCE
-#define CAML_NAME_SPACE
-#include <caml/fail.h>
 #include <caml/mlvalues.h>
 #include <caml/memory.h>
 #include <caml/signals.h>
+#include <caml/unixsupport.h>
 
 #include <errno.h>
 #include <fcntl.h>
@@ -49,32 +48,32 @@
 #include <sys/syscall.h>
 #endif
 
+/* In the order of the constructors of [lock_operation] in [lean_io.ml]. */
+static const int lock_operation_table[] = { LOCK_UN, LOCK_SH, LOCK_EX };
+
 /* [flock], as Lean uses it. The lock belongs to the open file, not to the
-   process as with [Unix.lockf]. [v_operation] is 0 to unlock, 1 for a shared
-   lock and 2 for an exclusive one. If [v_wait] is true, the call waits for
-   the lock. Returns zero, or the negation of [errno]. */
-CAMLprim value lean_flock(value v_fd, value v_operation, value v_wait)
+   process as with [Unix.lockf]. The call does not wait for the lock. It
+   fails with [EWOULDBLOCK] if the lock is held through another open
+   file. */
+CAMLprim value lean_flock(value v_fd, value v_operation)
 {
   int fd = Int_val(v_fd);
-  int operation =
-    Int_val(v_operation) == 0 ? LOCK_UN
-    : Int_val(v_operation) == 1 ? LOCK_SH : LOCK_EX;
+  int operation = lock_operation_table[Int_val(v_operation)] | LOCK_NB;
   int result;
-  if (!Bool_val(v_wait)) operation |= LOCK_NB;
   caml_enter_blocking_section();
   do {
     result = flock(fd, operation);
   } while (result < 0 && errno == EINTR);
-  result = result < 0 ? -errno : 0;
   caml_leave_blocking_section();
-  return Val_long(result);
+  if (result < 0) caml_uerror("flock", Nothing);
+  return Val_unit;
 }
 
 /* Renames a file atomically unless the new name is already taken, as Lean
-   does. Returns zero, or the negation of [errno], which is [ENOSYS] where the
-   system has no such call. */
+   does. Fails with [ENOSYS] where the system has no such call. */
 CAMLprim value lean_rename_if_new(value v_source, value v_target)
 {
+  CAMLparam2(v_source, v_target);
   char *source = caml_stat_strdup(String_val(v_source));
   char *target = caml_stat_strdup(String_val(v_target));
   int result;
@@ -88,11 +87,11 @@ CAMLprim value lean_rename_if_new(value v_source, value v_target)
   result = -1;
   errno = ENOSYS;
 #endif
-  result = result < 0 ? -errno : 0;
   caml_leave_blocking_section();
   caml_stat_free(source);
   caml_stat_free(target);
-  return Val_long(result);
+  if (result < 0) caml_uerror("rename", v_target);
+  CAMLreturn(Val_unit);
 }
 
 /* The size of the buffer that the C library gives a stream on [v_fd]. It is
@@ -114,8 +113,7 @@ CAMLprim value lean_stdio_buffer_size(value v_fd)
 
 /* Whether there is something to read from [v_fd], or the end of its input,
    waiting for at most [v_timeout] milliseconds. Unlike [select], [poll] works
-   for a descriptor of any number. Returns 1 if there is, 0 if not, or the
-   negation of [errno]. */
+   for a descriptor of any number. */
 CAMLprim value lean_wait_readable(value v_fd, value v_timeout)
 {
   struct pollfd fd;
@@ -127,7 +125,7 @@ CAMLprim value lean_wait_readable(value v_fd, value v_timeout)
   do {
     result = poll(&fd, 1, Int_val(v_timeout));
   } while (result < 0 && errno == EINTR);
-  result = result < 0 ? -errno : result > 0;
   caml_leave_blocking_section();
-  return Val_long(result);
+  if (result < 0) caml_uerror("poll", Nothing);
+  return Val_bool(result > 0);
 }

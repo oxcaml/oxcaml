@@ -39,12 +39,10 @@
    and [exec]. */
 
 #define _GNU_SOURCE
-#define CAML_NAME_SPACE
-#include <caml/alloc.h>
-#include <caml/fail.h>
 #include <caml/mlvalues.h>
 #include <caml/memory.h>
 #include <caml/signals.h>
+#include <caml/unixsupport.h>
 
 #include <errno.h>
 #include <fcntl.h>
@@ -57,14 +55,9 @@
 
 extern char **environ;
 
-static void free_strings(char **strings)
-{
-  if (strings == NULL) return;
-  for (char **s = strings; *s != NULL; s++) caml_stat_free(*s);
-  caml_stat_free(strings);
-}
-
-/* Returns [NULL] if there is not enough memory. */
+/* As [caml_unix_cstringvect], but returns [NULL] if there is not enough
+   memory, where that function raises an exception. The caller can then free
+   its other copies. */
 static char **strings_of_array(value array)
 {
   mlsize_t n = Wosize_val(array);
@@ -73,7 +66,7 @@ static char **strings_of_array(value array)
   for (mlsize_t i = 0; i < n; i++) {
     strings[i] = caml_stat_strdup_noexc(String_val(Field(array, i)));
     if (strings[i] == NULL) {
-      free_strings(strings);
+      caml_unix_cstringvect_free(strings);
       return NULL;
     }
   }
@@ -162,33 +155,34 @@ failed:
 }
 
 /* [fds] are the standard input, output and error of the child. Returns the
-   process identifier, or the negation of [errno] if the child could not be
-   created or could not run the command.
+   process identifier. Fails with the error of the system if the child could
+   not be created or could not run the command.
 
    The caller holds a lock that prevents other domains from creating a pipe
    or a child in the meantime (see [spawn] in [lean_io.ml]). Everything is
    first copied off the OxCaml heap, so that the other domains can run while
-   this one waits for the child to report. Nothing here raises, so the
-   copies are always freed. */
+   this one waits for the child to report. Nothing raises until the copies
+   have been freed. */
 CAMLprim value lean_spawn_process(value v_cmd, value v_argv, value v_env,
                                   value v_cwd, value v_fds,
                                   value v_new_session)
 {
+  CAMLparam1(v_cmd);
   char *cmd = caml_stat_strdup_noexc(String_val(v_cmd));
   char **argv = strings_of_array(v_argv);
   char **env =
-    Is_block(v_env) ? strings_of_array(Field(v_env, 0)) : NULL;
+    Is_some(v_env) ? strings_of_array(Some_val(v_env)) : NULL;
   char *cwd =
-    Is_block(v_cwd)
-    ? caml_stat_strdup_noexc(String_val(Field(v_cwd, 0))) : NULL;
+    Is_some(v_cwd)
+    ? caml_stat_strdup_noexc(String_val(Some_val(v_cwd))) : NULL;
   int new_session = Bool_val(v_new_session);
   int fds[3];
   int report[2];
   int error = 0;
   pid_t pid = -1;
   for (int i = 0; i < 3; i++) fds[i] = Int_val(Field(v_fds, i));
-  if (cmd == NULL || argv == NULL || (Is_block(v_env) && env == NULL)
-      || (Is_block(v_cwd) && cwd == NULL)) {
+  if (cmd == NULL || argv == NULL || (Is_some(v_env) && env == NULL)
+      || (Is_some(v_cwd) && cwd == NULL)) {
     error = ENOMEM;
   } else if (report_pipe(report) < 0) {
     error = errno;
@@ -246,10 +240,11 @@ CAMLprim value lean_spawn_process(value v_cmd, value v_argv, value v_env,
     close(report[0]);
   }
   if (cmd != NULL) caml_stat_free(cmd);
-  free_strings(argv);
-  free_strings(env);
+  if (argv != NULL) caml_unix_cstringvect_free(argv);
+  if (env != NULL) caml_unix_cstringvect_free(env);
   if (cwd != NULL) caml_stat_free(cwd);
-  return Val_long(error != 0 ? -(long)error : (long)pid);
+  if (error != 0) caml_unix_error(error, "exec", v_cmd);
+  CAMLreturn(Val_long(pid));
 }
 
 CAMLprim value lean_spawn_process_bytecode(value *argv, int argn)
@@ -261,8 +256,7 @@ CAMLprim value lean_spawn_process_bytecode(value *argv, int argn)
 
 /* Whether the child [v_pid] has exited, waiting for it to exit if [v_block].
    Its exit status is left for [waitpid] to collect. Until then the child
-   remains a zombie, whose identifier is not given to another process.
-   Returns 1 if the child has exited, 0 if not, or the negation of [errno]. */
+   remains a zombie, whose identifier is not given to another process. */
 CAMLprim value lean_child_exited(value v_pid, value v_block)
 {
   pid_t pid = Int_val(v_pid);
@@ -275,7 +269,7 @@ CAMLprim value lean_child_exited(value v_pid, value v_block)
     info.si_pid = 0;
     result = waitid(P_PID, pid, &info, options);
   } while (result < 0 && errno == EINTR);
-  result = result < 0 ? -errno : info.si_pid != 0;
   caml_leave_blocking_section();
-  return Val_long(result);
+  if (result < 0) caml_uerror("waitid", Nothing);
+  return Val_bool(info.si_pid != 0);
 }

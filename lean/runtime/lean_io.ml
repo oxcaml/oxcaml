@@ -107,126 +107,36 @@ type error_kind =
   | No_such
   | Other
 
-(* Some [errno] values differ between Linux and macOS. *)
-let linux = String.starts_with ~prefix:"linux" Lean_target.system
+(* The [Unix.error] for a value of [errno] and the reverse, as [Unix] converts
+   them (see [lean_error_stubs.c]). *)
+external unix_error_of_code : int -> Unix.error = "lean_unix_error_of_code"
 
-(* For each [Unix.error] that libuv describes: [errno] on macOS and on Linux,
-   libuv's description (which Lean uses) and the constructor that Lean's
-   [decode_io_error] chooses after translating some codes into others. *)
-let unix_errors : (Unix.error * int * int * string * error_kind) list =
-  Unix.
-    [ E2BIG, 7, 7, "argument list too long", Exhausted;
-      EACCES, 13, 13, "permission denied", Permission;
-      EAGAIN, 35, 11, "resource temporarily unavailable", Exhausted;
-      EBADF, 9, 9, "bad file descriptor", Invalid;
-      EBUSY, 16, 16, "resource busy or locked", Busy;
-      ECHILD, 10, 10, "no such process", No_such;
-      EDEADLK, 11, 35, "resource busy or locked", Busy;
-      EDOM, 33, 33, "invalid argument", Invalid;
-      EEXIST, 17, 17, "file already exists", Already;
-      EFAULT, 14, 14, "bad address in system call argument", Other;
-      EFBIG, 27, 27, "file too large", Permission;
-      EINTR, 4, 4, "interrupted system call", Interrupt;
-      EINVAL, 22, 22, "invalid argument", Invalid;
-      EIO, 5, 5, "i/o error", Hardware;
-      EISDIR, 21, 21, "illegal operation on a directory", Inappropriate;
-      EMFILE, 24, 24, "too many open files", Exhausted;
-      EMLINK, 31, 31, "too many links", Exhausted;
-      ENAMETOOLONG, 63, 36, "name too long", Invalid;
-      ENFILE, 23, 23, "file table overflow", Exhausted;
-      ENODEV, 19, 19, "no such device", Unsupported;
-      ENOENT, 2, 2, "no such file or directory", No_file;
-      ENOEXEC, 8, 8, "exec format error", Invalid;
-      ENOLCK, 77, 37, "resource temporarily unavailable", Exhausted;
-      ENOMEM, 12, 12, "not enough memory", Exhausted;
-      ENOSPC, 28, 28, "no space left on device", Exhausted;
-      ENOSYS, 78, 38, "function not implemented", Unsupported;
-      ENOTDIR, 20, 20, "not a directory", Inappropriate;
-      ENOTEMPTY, 66, 39, "directory not empty", Unsatisfied;
-      ENOTTY, 25, 25, "inappropriate ioctl for device", Illegal;
-      ENXIO, 6, 6, "no such device or address", No_such;
-      EPERM, 1, 1, "operation not permitted", Permission;
-      EPIPE, 32, 32, "broken pipe", Vanished;
-      ERANGE, 34, 34, "result too large", Unsupported;
-      EROFS, 30, 30, "read-only file system", Permission;
-      ESPIPE, 29, 29, "invalid seek", Unsupported;
-      ESRCH, 3, 3, "no such process", No_such;
-      EXDEV, 18, 18, "cross-device link not permitted", Unsupported;
-      EWOULDBLOCK, 35, 11, "resource temporarily unavailable", Exhausted;
-      EINPROGRESS, 36, 115, "socket is already connected", Already;
-      EALREADY, 37, 114, "connection already in progress", Other;
-      ENOTSOCK, 38, 88, "socket operation on non-socket", Invalid;
-      EDESTADDRREQ, 39, 89, "destination address required", Invalid;
-      EMSGSIZE, 40, 90, "message too long", Exhausted;
-      EPROTOTYPE, 41, 91, "protocol wrong type for socket", Protocol;
-      ENOPROTOOPT, 42, 92, "protocol not available", Unsupported;
-      EPROTONOSUPPORT, 43, 93, "protocol not supported", Protocol;
-      ESOCKTNOSUPPORT, 44, 94, "socket type not supported", Other;
-      EOPNOTSUPP, 102, 95, "operation not supported on socket", Unsupported;
-      EAFNOSUPPORT, 47, 97, "address family not supported", Unsupported;
-      EADDRINUSE, 48, 98, "address already in use", Busy;
-      EADDRNOTAVAIL, 49, 99, "address not available", Unsupported;
-      ENETDOWN, 50, 100, "network is down", Vanished;
-      ENETUNREACH, 51, 101, "network is unreachable", No_such;
-      ENETRESET, 52, 102, "connection reset by peer", Vanished;
-      ECONNABORTED, 53, 103, "software caused connection abort", Permission;
-      ECONNRESET, 54, 104, "connection reset by peer", Vanished;
-      ENOBUFS, 55, 105, "no buffer space available", Exhausted;
-      EISCONN, 56, 106, "socket is already connected", Already;
-      ENOTCONN, 57, 107, "socket is not connected", Invalid;
-      ESHUTDOWN, 58, 108, "cannot send after transport endpoint shutdown",
-      Other;
-      ETIMEDOUT, 60, 110, "connection timed out", Timeout;
-      ECONNREFUSED, 61, 111, "connection refused", No_such;
-      EHOSTDOWN, 64, 112, "host is down", Other;
-      EHOSTUNREACH, 65, 113, "host is unreachable", No_such;
-      ELOOP, 62, 40, "too many symbolic links encountered", Invalid;
-      EOVERFLOW, 84, 75, "value too large for defined data type", Other ]
+external code_of_unix_error : Unix.error -> int = "lean_code_of_unix_error"
+[@@noalloc]
 
-(* The same for the codes that have no constructor in [Unix.error] and that Lean
-   translates into a code that libuv describes, or that libuv describes itself.
-   The code on macOS is -1 if macOS has no such code. *)
-let other_errors : (int * int * string * error_kind) list =
-  [ (* ETXTBSY *)
-    26, 26, "text file is busy", Busy;
-    (* ENOMSG *)
-    91, 42, "no data available", No_such;
-    (* EIDRM *)
-    90, 43, "broken pipe", Vanished;
-    (* EUNATCH *)
-    -1, 49, "protocol driver not attached", Other;
-    (* ENOSTR *)
-    99, 60, "invalid argument", Invalid;
-    (* ENODATA *)
-    96, 61, "no data available", No_such;
-    (* ETIME *)
-    101, 62, "connection timed out", Timeout;
-    (* ENOSR *)
-    98, 63, "no buffer space available", Exhausted;
-    (* ENONET *)
-    -1, 64, "machine is not on the network", Other;
-    (* ENOLINK *)
-    97, 67, "connection reset by peer", Vanished;
-    (* EPROTO *)
-    100, 71, "protocol error", Protocol;
-    (* EBADMSG *)
-    94, 74, "protocol error", Protocol;
-    (* EILSEQ *)
-    92, 84, "illegal byte sequence", Invalid;
-    (* EREMOTEIO *)
-    -1, 121, "remote I/O error", Other;
-    (* ECANCELED *)
-    89, 125, "operation canceled", Other ]
+(* The errors that Lean describes and for which [Unix.error] has no constructor,
+   in the order of the table in [lean_error_stubs.c], which creates the
+   values. *)
+type extra_error =
+  | ETXTBSY
+  | ENOMSG
+  | EIDRM
+  | EUNATCH
+  | ENOSTR
+  | ENODATA
+  | ETIME
+  | ENOSR
+  | ENONET
+  | ENOLINK
+  | EPROTO
+  | EBADMSG
+  | EILSEQ
+  | EREMOTEIO
+  | ECANCELED
+[@@warning "-unused-constructor"]
 
-let error_of_errno code : Unix.error =
-  match
-    List.find_opt
-      (fun (_, macos, linux_code, _, _) ->
-        code = if linux then linux_code else macos)
-      unix_errors
-  with
-  | Some (error, _, _, _, _) -> error
-  | None -> EUNKNOWNERR code
+external extra_error_of_code : int -> extra_error option
+  = "lean_extra_error_of_code"
 
 let make_error kind file code details : io_error =
   let code = untag code in
@@ -250,26 +160,116 @@ let make_error kind file code details : io_error =
   | No_such -> No_such_thing (file, details, code)
   | Other -> Other_error (details, code)
 
-(* [file] is the name that Lean attaches to the error, if any. *)
+(* Lean's error for an error of the system. The description is libuv's, which
+   Lean uses, and the constructor is the one that Lean's [decode_io_error]
+   chooses after translating some codes into others. [file] is the name that
+   Lean attaches to the error, if any. *)
 let decode_unix_error ?file (error : Unix.error) =
+  let code = code_of_unix_error error in
+  let make details kind = make_error kind file code details in
   match error with
-  | EUNKNOWNERR code -> (
-    match
-      List.find_opt
-        (fun (macos, linux_code, _, _) ->
-          code = if linux then linux_code else macos)
-        other_errors
-    with
-    | Some (_, _, details, kind) -> make_error kind file code details
+  | E2BIG -> make "argument list too long" Exhausted
+  | EACCES -> make "permission denied" Permission
+  | EAGAIN -> make "resource temporarily unavailable" Exhausted
+  | EBADF -> make "bad file descriptor" Invalid
+  | EBUSY -> make "resource busy or locked" Busy
+  | ECHILD -> make "no such process" No_such
+  | EDEADLK -> make "resource busy or locked" Busy
+  | EDOM -> make "invalid argument" Invalid
+  | EEXIST -> make "file already exists" Already
+  | EFAULT -> make "bad address in system call argument" Other
+  | EFBIG -> make "file too large" Permission
+  | EINTR -> make "interrupted system call" Interrupt
+  | EINVAL -> make "invalid argument" Invalid
+  | EIO -> make "i/o error" Hardware
+  | EISDIR -> make "illegal operation on a directory" Inappropriate
+  | EMFILE -> make "too many open files" Exhausted
+  | EMLINK -> make "too many links" Exhausted
+  | ENAMETOOLONG -> make "name too long" Invalid
+  | ENFILE -> make "file table overflow" Exhausted
+  | ENODEV -> make "no such device" Unsupported
+  | ENOENT -> make "no such file or directory" No_file
+  | ENOEXEC -> make "exec format error" Invalid
+  | ENOLCK -> make "resource temporarily unavailable" Exhausted
+  | ENOMEM -> make "not enough memory" Exhausted
+  | ENOSPC -> make "no space left on device" Exhausted
+  | ENOSYS -> make "function not implemented" Unsupported
+  | ENOTDIR -> make "not a directory" Inappropriate
+  | ENOTEMPTY -> make "directory not empty" Unsatisfied
+  | ENOTTY -> make "inappropriate ioctl for device" Illegal
+  | ENXIO -> make "no such device or address" No_such
+  | EPERM -> make "operation not permitted" Permission
+  | EPIPE -> make "broken pipe" Vanished
+  | ERANGE -> make "result too large" Unsupported
+  | EROFS -> make "read-only file system" Permission
+  | ESPIPE -> make "invalid seek" Unsupported
+  | ESRCH -> make "no such process" No_such
+  | EXDEV -> make "cross-device link not permitted" Unsupported
+  | EWOULDBLOCK -> make "resource temporarily unavailable" Exhausted
+  | EINPROGRESS -> make "socket is already connected" Already
+  | EALREADY -> make "connection already in progress" Other
+  | ENOTSOCK -> make "socket operation on non-socket" Invalid
+  | EDESTADDRREQ -> make "destination address required" Invalid
+  | EMSGSIZE -> make "message too long" Exhausted
+  | EPROTOTYPE -> make "protocol wrong type for socket" Protocol
+  | ENOPROTOOPT -> make "protocol not available" Unsupported
+  | EPROTONOSUPPORT -> make "protocol not supported" Protocol
+  | ESOCKTNOSUPPORT -> make "socket type not supported" Other
+  | EOPNOTSUPP -> make "operation not supported on socket" Unsupported
+  | EAFNOSUPPORT -> make "address family not supported" Unsupported
+  | EADDRINUSE -> make "address already in use" Busy
+  | EADDRNOTAVAIL -> make "address not available" Unsupported
+  | ENETDOWN -> make "network is down" Vanished
+  | ENETUNREACH -> make "network is unreachable" No_such
+  | ENETRESET -> make "connection reset by peer" Vanished
+  | ECONNABORTED -> make "software caused connection abort" Permission
+  | ECONNRESET -> make "connection reset by peer" Vanished
+  | ENOBUFS -> make "no buffer space available" Exhausted
+  | EISCONN -> make "socket is already connected" Already
+  | ENOTCONN -> make "socket is not connected" Invalid
+  | ESHUTDOWN -> make "cannot send after transport endpoint shutdown" Other
+  | ETIMEDOUT -> make "connection timed out" Timeout
+  | ECONNREFUSED -> make "connection refused" No_such
+  | EHOSTDOWN -> make "host is down" Other
+  | EHOSTUNREACH -> make "host is unreachable" No_such
+  | ELOOP -> make "too many symbolic links encountered" Invalid
+  | EOVERFLOW -> make "value too large for defined data type" Other
+  | EPFNOSUPPORT | ETOOMANYREFS | EUNKNOWNERR _ -> (
+    (* libuv does not describe [EPFNOSUPPORT] or [ETOOMANYREFS]. [Unix.error]
+       has no constructor for the codes below, which libuv describes or which
+       Lean translates into a code that libuv describes. *)
+    match extra_error_of_code code with
+    | Some ETXTBSY -> make "text file is busy" Busy
+    | Some ENOMSG -> make "no data available" No_such
+    | Some EIDRM -> make "broken pipe" Vanished
+    | Some EUNATCH -> make "protocol driver not attached" Other
+    | Some ENOSTR -> make "invalid argument" Invalid
+    | Some ENODATA -> make "no data available" No_such
+    | Some ETIME -> make "connection timed out" Timeout
+    | Some ENOSR -> make "no buffer space available" Exhausted
+    | Some ENONET -> make "machine is not on the network" Other
+    | Some ENOLINK -> make "connection reset by peer" Vanished
+    | Some EPROTO -> make "protocol error" Protocol
+    | Some EBADMSG -> make "protocol error" Protocol
+    | Some EILSEQ -> make "illegal byte sequence" Invalid
+    | Some EREMOTEIO -> make "remote I/O error" Other
+    | Some ECANCELED -> make "operation canceled" Other
     | None ->
       Other_error (Printf.sprintf "Unknown system error %d" (-code), untag code)
     )
-  | _ -> (
-    match List.find_opt (fun (e, _, _, _, _) -> e = error) unix_errors with
-    | Some (_, macos, linux_code, details, kind) ->
-      let code = if linux then linux_code else macos in
-      make_error kind file code details
-    | None -> Other_error (Unix.error_message error, untag 0))
+
+(* The code that Lean reports for an error of the system. *)
+let errno error = untag (code_of_unix_error error)
+
+(* Whether the error is [ETXTBSY]: a file that is open for writing cannot be
+   executed. *)
+let is_text_busy (error : Unix.error) =
+  match error with
+  | EUNKNOWNERR code -> (
+    match extra_error_of_code code with
+    | Some ETXTBSY -> true
+    | Some _ | None -> false)
+  | _ -> false
 
 (* The channels of the standard library report a failed system call only by the
    C library's [strerror] text, from which this table recovers the error. The
@@ -279,12 +279,14 @@ let decode_unix_error ?file (error : Unix.error) =
    system reported. *)
 let strerror_texts =
   List.init 133 (fun code ->
-      let error = error_of_errno (code + 1) in
+      let error = unix_error_of_code (code + 1) in
       Unix.error_message error, error)
 
 (* [message] is the text of a [Sys_error] raised by a channel. *)
+let unix_error_of_message message = List.assoc_opt message strerror_texts
+
 let decode_error ?file message =
-  match List.assoc_opt message strerror_texts with
+  match unix_error_of_message message with
   | Some error -> decode_unix_error ?file error
   | None -> Other_error (message, untag 0)
 
@@ -301,7 +303,7 @@ let[@inline] protect ?file f : _ io =
   | exception Sys_blocked_io -> Error (decode_unix_error ?file EAGAIN)
 
 let nul_error s =
-  Invalid_argument (Some s, "string contains NUL bytes", untag 22)
+  Invalid_argument (Some s, "string contains NUL bytes", errno EINVAL)
 
 (* As in Lean, a path (or another string passed to the system) that contains a
    NUL byte is rejected before it reaches the system. The system would treat the
@@ -473,8 +475,7 @@ let output_byte_array channel bytes =
 (* The error that Lean's runtime, which reads and writes the standard streams
    and the handles through C's [FILE]s, returns when a stream cannot read or
    cannot write. As in Lean, empty reads and writes always succeed. *)
-let bad_file_descriptor () : _ io =
-  Error (Invalid_argument (None, "bad file descriptor", untag 9))
+let bad_file_descriptor () : _ io = Error (decode_unix_error EBADF)
 
 let no_reads count : _ io =
   if Nativeint.equal count 0n
@@ -1019,9 +1020,10 @@ let[@inline] using (value : 'a) f =
 
 let is_out_of_files = function
   | Unix.Unix_error ((EMFILE | ENFILE), _, _) -> true
-  | Sys_error message ->
-    String.ends_with ~suffix:"Too many open files" message
-    || String.ends_with ~suffix:"Too many open files in system" message
+  | Sys_error message -> (
+    match unix_error_of_message message with
+    | Some (EMFILE | ENFILE) -> true
+    | Some _ | None -> false)
   | _ -> false
 
 (* Lean closes a handle once it is unreachable, so a program may open many
@@ -1048,14 +1050,10 @@ let retry_out_of_files f =
    Reports whether there is something to read from the descriptor, or the end of
    its input, waiting at most the given number of milliseconds. See
    [lean_file_stubs.c]. *)
-external wait_readable : Unix.file_descr -> int -> int = "lean_wait_readable"
+external wait_readable : Unix.file_descr -> int -> bool = "lean_wait_readable"
 
 (* As [wait_readable], waiting at most [timeout] seconds. *)
-let readable fd ~timeout =
-  match wait_readable fd (Float.to_int (timeout *. 1000.)) with
-  | 0 -> false
-  | 1 -> true
-  | code -> raise (Unix.Unix_error (error_of_errno (-code), "poll", ""))
+let readable fd ~timeout = wait_readable fd (Float.to_int (timeout *. 1000.))
 
 (* Called by a read from a child process each time there is nothing to read yet
    (see [blocked]). Waits for some time for the child to write or to exit, and
@@ -1258,25 +1256,29 @@ let lean_io_prim_handle_is_tty handle =
   in
   untag (Bool.to_int tty)
 
-(* [flock], which [Unix] does not provide (see [lean_file_stubs.c]). The lock
-   belongs to the open file, which the two descriptors of a handle share. *)
-external flock : Unix.file_descr -> int -> bool -> int = "lean_flock"
+(* The operations of [flock], in the order of the table in
+   [lean_file_stubs.c]. *)
+type lock_operation =
+  | Unlock
+  | Shared
+  | Exclusive
 
-let unlock = 0
+(* [flock], which [Unix] does not provide. The lock belongs to the open file,
+   which the two descriptors of a handle share. The call does not wait for the
+   lock. *)
+external flock : Unix.file_descr -> lock_operation -> unit = "lean_flock"
 
-let lock_for ~exclusive = if tag exclusive <> 0 then 2 else 1
+let lock_for ~exclusive = if tag exclusive <> 0 then Exclusive else Shared
 
 (* Whether [operation] could be done immediately. If not, the lock is held
    through another open file. *)
 let try_flock handle operation =
-  match flock (descriptor handle.channels) operation false with
-  | 0 ->
-    holds_lock handle.files (operation <> unlock);
+  match flock (descriptor handle.channels) operation with
+  | () ->
+    holds_lock handle.files
+      (match operation with Unlock -> false | Shared | Exclusive -> true);
     true
-  | code -> (
-    match error_of_errno (-code) with
-    | EAGAIN | EWOULDBLOCK -> false
-    | error -> raise (Unix.Unix_error (error, "flock", "")))
+  | exception Unix.Unix_error ((EAGAIN | EWOULDBLOCK), _, _) -> false
 
 (* The lock may be held by a handle that the program has dropped, which Lean
    would have closed, releasing the lock. If the lock is held and another handle
@@ -1327,7 +1329,7 @@ let lean_io_prim_handle_try_lock handle exclusive : bool io =
 
 let lean_io_prim_handle_unlock handle : unit io =
   using handle (fun () ->
-      protect (fun () -> ignore (try_flock handle unlock : bool)))
+      protect (fun () -> ignore (try_flock handle Unlock : bool)))
 
 (* Files and directories *)
 
@@ -1364,15 +1366,12 @@ let lean_io_rename source target =
    (see [lean_file_stubs.c]). As in Lean, there is no non-atomic fallback: this
    fails where neither the operating system nor the file system supports such a
    rename. *)
-external rename_if_new : string -> string -> int = "lean_rename_if_new"
+external rename_if_new : string -> string -> unit = "lean_rename_if_new"
 
 let lean_io_rename_if_new source target =
   without_nul [source; target] @@ fun () ->
   protect ~file:(source ^ " and/or " ^ target) (fun () ->
-      match rename_if_new source target with
-      | 0 -> ()
-      | code ->
-        raise (Unix.Unix_error (error_of_errno (-code), "rename", target)))
+      rename_if_new source target)
 
 let lean_io_hard_link source target =
   without_nul [source; target] @@ fun () ->
@@ -1405,9 +1404,13 @@ let realpath path =
   match Unix.realpath path with
   | result -> Ok (make_valid_utf_8 result)
   | exception Unix.Unix_error _ ->
-    Error (No_file_or_directory (path, "", untag 2))
+    Error (No_file_or_directory (path, "", errno ENOENT))
 
 let lean_io_realpath path = without_nul [path] @@ fun () -> realpath path
+
+(* Lean locates the running program, and the C library names temporary files,
+   differently on Linux and on macOS. *)
+let linux = String.starts_with ~prefix:"linux" Lean_target.system
 
 (* As in Lean, the path is read from the system at each call on Linux, where it
    follows the executable when it is renamed. Elsewhere it is the path that the
@@ -1749,8 +1752,10 @@ let child_environment ~from_parent changes =
   Array.of_list (List.map (fun (n, v) -> n ^ "=" ^ v) vars)
 
 (* Starts the child, whose standard streams are [fds], and returns its process
-   identifier or the negation of [errno]. See [lean_process_stubs.c]. The child
-   cannot be created with [Unix.fork], which fails once other domains exist. *)
+   identifier. Raises [Unix_error] for the function [exec], with the error of
+   the system, if the child could not be created or could not run the command.
+   See [lean_process_stubs.c]. The child cannot be created with [Unix.fork],
+   which fails once other domains exist. *)
 external spawn_process :
   string ->
   string array ->
@@ -1942,9 +1947,7 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
           spawn_process cmd (Array.of_list (cmd :: args)) env cwd fds setsid)
     in
     close_null ();
-    if pid < 0
-    then raise (Unix.Unix_error (error_of_errno (-pid), "exec", cmd))
-    else pid
+    pid
   in
   let close_child_ends () =
     for i = 0 to 2 do
@@ -1982,7 +1985,7 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
      dropped, and that a minor collection can no longer find. *)
   let attempt () =
     try attempt ()
-    with Unix.Unix_error (EUNKNOWNERR 26, "exec", _) ->
+    with Unix.Unix_error (error, "exec", _) when is_text_busy error ->
       close_unreachable ();
       attempt ()
   in
@@ -2006,13 +2009,7 @@ let spawn config ~cmd ~args ~cwd ~env ~inherit_env ~setsid : child io =
 
 (* Whether the child has exited, waiting for it to exit if [block], without
    collecting its exit status (see [lean_process_stubs.c]). *)
-external child_exited : int -> bool -> int = "lean_child_exited"
-
-let exited ~block pid =
-  match child_exited pid block with
-  | 0 -> false
-  | 1 -> true
-  | code -> raise (Unix.Unix_error (error_of_errno (-code), "waitid", ""))
+external exited : int -> block:bool -> bool = "lean_child_exited"
 
 (* Waits for the child to exit, without collecting its exit status. The child
    may be waiting for the end of an input that the program writes, or for a file
