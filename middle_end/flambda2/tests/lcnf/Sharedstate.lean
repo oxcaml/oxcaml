@@ -30,8 +30,8 @@ import Lean.Util.ShareCommon
 /-! Checks `ShareCommon` with a state (`ShareCommonM`, `withShareCommon` and
 `ShareCommon.State.shareCommon`). Equal constructors, arrays, strings and
 numbers become a single object, also when they belong to values that are
-shared by different calls with the same state. Tasks and references are kept
-unchanged, and their contents are not examined. -/
+shared by different calls with the same state. Tasks, references and handles
+are kept unchanged, and their contents are not examined. -/
 
 open Lean.ShareCommon
 
@@ -163,3 +163,13 @@ def main : IO Unit := do
   let (ref', value) := (both ref (← fresh "r")).run
   let (x, y) ← ref'.get
   IO.println s!"reference: {same ref ref'} {same x y} {same x value} {x}"
+  -- A handle is kept unchanged, and the pairs are not shared with the objects
+  -- that represent its state, which a read changes.
+  IO.FS.writeFile "sharedstate_test.txt" "abc"
+  let handle ← IO.FS.Handle.mk "sharedstate_test.txt" .read
+  let pairs := (Array.range 64).map fun i => (0, i)
+  let (handle', pairs) := (both handle pairs).run
+  let bytes ← handle'.read 32
+  IO.println s!"handle: {same handle handle'} {bytes.size} \
+    {pairs.all fun pair => pair.1 == 0}"
+  IO.FS.removeFile "sharedstate_test.txt"

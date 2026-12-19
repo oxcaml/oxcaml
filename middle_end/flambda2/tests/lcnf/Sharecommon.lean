@@ -28,8 +28,8 @@
 
 /-! Checks `ShareCommon.shareCommon`. The result is equal to the value, and
 equal constructors, arrays, strings and numbers within it become a single
-object. Tasks, references and promises are kept unchanged, and their contents
-are not examined. -/
+object. Tasks, references, promises and handles are kept unchanged, and their
+contents are not examined. -/
 
 unsafe def sameImpl {α : Type} (a b : α) : Bool := ptrEq a b
 
@@ -147,3 +147,13 @@ def main : IO Unit := do
   promise'.resolve (← fresh "kept")
   IO.println s!"promise: {same promise promise'} {result.get} \
     {promise.result?.get}"
+  -- A handle is kept unchanged, and the pairs are not shared with the objects
+  -- that represent its state, which a read changes.
+  IO.FS.writeFile "sharecommon_test.txt" "abc"
+  let handle ← IO.FS.Handle.mk "sharecommon_test.txt" .read
+  let pairs := (Array.range 64).map fun i => (0, i)
+  let (handle', pairs) := share (handle, pairs)
+  let bytes ← handle'.read 32
+  IO.println s!"handle: {same handle handle'} {bytes.size} \
+    {pairs.all fun pair => pair.1 == 0}"
+  IO.FS.removeFile "sharecommon_test.txt"

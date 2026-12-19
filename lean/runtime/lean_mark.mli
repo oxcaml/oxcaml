@@ -29,7 +29,9 @@
 @@ portable
 
 (** Marks for the objects of the runtime and for arrays. Each such object has a
-    mark as its first field. The mark records the kind of the object. *)
+    mark as its first field. The mark records the kind of the object. An object
+    that represents an external object of Lean has no mark, and is identified
+    by its tag (see [external_object]). *)
 
 (** The kind of a marked object. [Nothing] is used for anything that is not a
     mark. *)
@@ -81,3 +83,12 @@ val find : Obj.t -> t
     is not a value, therefore has no mark, and its first field need not be
     examined. *)
 val max_fields : int
+
+(** A copy of [block] that has the tag of an OxCaml object, for a new object of
+    the runtime that represents an external object of Lean, such as a handle.
+    Like Lean's external objects, a block with that tag is rejected by
+    [Lean_copy] and kept unchanged by [Lean_share_common], which would
+    otherwise treat it as a constructor and could replace it, or a block that
+    it refers to, by a copy or by an equal block. The result replaces [block],
+    to which nothing else may refer. *)
+val external_object : 'a -> 'a

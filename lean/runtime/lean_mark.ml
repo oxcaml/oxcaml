@@ -78,3 +78,6 @@ let find (x : Obj.t) =
 (* The largest object that has a mark is an array, which has five fields (see
    [Lean_vector]). *)
 let max_fields = 8
+
+let external_object (block : 'a) : 'a =
+  Obj.obj (Obj.with_tag Obj.object_tag (Obj.repr block))

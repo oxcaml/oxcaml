@@ -28,8 +28,8 @@
 (** The kinds and the layout of the blocks that a Lean value can reach, for the
     traversals of [Lean_copy] and [Lean_share_common]. *)
 
-(** The kind of a block. An object of the runtime that has no mark, such as a
-    handle or a child process, is a [Constructor]. *)
+(** The kind of a block. An object of the runtime that has no mark and is not an
+    external object, such as a child process, is a [Constructor]. *)
 type kind =
   | Array  (** A Lean array (see [Lean_array]). *)
   | Byte_array  (** A [ByteArray]. *)
@@ -49,9 +49,9 @@ type kind =
           ([int64], [nativeint], [int32] or [float32]). None of its fields is a
           value. *)
   | External
-      (** A value that represents an external object, such as a channel or a
+      (** A value that represents an external object, such as a handle or a
           lock. This is a custom block other than a boxed number, an abstract
-          block, an OxCaml object (see [Lean_sync.external_object]), a lazy
+          block, an OxCaml object (see [Lean_mark.external_object]), a lazy
           value or a continuation. *)
   | Constructor
       (** Any other block. Its first [scannable_fields] fields are values. *)

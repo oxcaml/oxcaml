@@ -65,7 +65,11 @@ let stdio_of_int mode =
    ([reaping]) and the others wait for that task, reading the fields with [lock]
    held. The exit status of the child is only ever collected with [lock] held,
    which [lean_io_process_child_kill] also holds. Until the status is collected,
-   the identifier of the child is not given to another process. *)
+   the identifier of the child is not given to another process.
+
+   As in Lean, the process is an external object, which [Lean_copy] and
+   [Lean_share_common] do not enter ([Lean_mark.external_object]). The child
+   that contains it is a constructor, as in Lean. *)
 type process =
   { pid : int;
     group : bool;
@@ -214,13 +218,14 @@ let reap_children () =
 
 let new_process ~pid ~group =
   let process =
-    { pid;
-      group;
-      exit_code = None;
-      reaping = false;
-      lock = Mutex.create ();
-      reaped = Condition.create ()
-    }
+    Lean_mark.external_object
+      { pid;
+        group;
+        exit_code = None;
+        reaping = false;
+        lock = Mutex.create ();
+        reaped = Condition.create ()
+      }
   in
   Mutex.protect children_lock (fun () -> children := process :: !children);
   process

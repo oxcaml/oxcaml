@@ -39,10 +39,10 @@
    Lean always allocates a new constructor or array. Here a block whose subterms
    are unchanged becomes its own representative, unless an equal block has
    already been found. The reason is that a constructor cannot be distinguished
-   from an object of the runtime that has no mark (such as a handle or a child
-   process), and such an object must keep its identity. Such an object always
-   contains a value that is kept unchanged, and is therefore never equal to
-   another object. A promise is kept unchanged for the reason given for
+   from an object of the runtime that has no mark and is not an external object
+   (such as a child process), and such an object must keep its identity. Such an
+   object always contains a value that is kept unchanged, and is therefore never
+   equal to another object. A promise is kept unchanged for the reason given for
    [Lean_block.Promise]: a constructor that contains the same task would look
    identical to it. *)
 

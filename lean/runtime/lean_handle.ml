@@ -85,7 +85,13 @@ type files =
    whole [read], as C's streams are locked for a whole [getline] or [fread].
    [seekable] is false for a pipe, a terminal or any other file whose position
    the handle does not keep. [ended] is the end-of-file indicator of the
-   input. *)
+   input.
+
+   A handle is an external object in Lean, which [Lean_copy] and
+   [Lean_share_common] must not enter. Sharing could replace a mutable record of
+   the handle, such as [ended], by an equal block that belongs to Lean code. It
+   would then replace the handle by a copy, which does not keep the descriptors
+   open. Each handle is therefore created with [Lean_mark.external_object]. *)
 type handle =
   { channels : channels;
     files : files;
@@ -249,13 +255,14 @@ let make_handle ?(pipe = false) channels =
   in
   if writes_pipe then Atomic.incr written_pipes;
   let handle =
-    { channels;
-      files;
-      pipe;
-      seekable;
-      ended = Lean_stream.end_of_input fd;
-      lock = Mutex.create ()
-    }
+    Lean_mark.external_object
+      { channels;
+        files;
+        pipe;
+        seekable;
+        ended = Lean_stream.end_of_input fd;
+        lock = Mutex.create ()
+      }
   in
   let owner = Weak.create 1 in
   Weak.set owner 0 (Some handle);
