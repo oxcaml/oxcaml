@@ -42,7 +42,6 @@
     [ST.Ref.take], and uses the reference again before the [put], can observe
     the difference. *)
 
-
 type t =
   { mark : Lean_mark.t; [@warning "-unused-field"]
         (** The first field, where [Lean_copy] and [Lean_share_common] look for
@@ -52,7 +51,8 @@ type t =
             [put]. *)
   }
 
-let taken = Lean_value.unsafe_from_obj (Obj.repr Lean_mark.nothing)
+(* A block that no Lean value is physically equal to. *)
+let taken = Lean_value.unsafe_from_obj (Obj.repr (ref ()))
 
 let make value = { mark = Lean_mark.reference; value }
 
