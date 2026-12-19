@@ -73,9 +73,9 @@ let level_data level =
   | Param { data; _ } -> box_int64 data
   | Level_mvar { data; _ } -> box_int64 data
 
-let[@inline] level_hash level = low32 (level_data level)
+let level_hash level = low32 (level_data level)
 
-let[@inline] level_depth level =
+let level_depth level =
   Int64.to_int (Int64.shift_right_logical (level_data level) 40)
 
 let level_kind level =
@@ -159,10 +159,10 @@ let rec level_is_explicit level =
   | Succ { level; _ } -> level_is_explicit level
   | Max _ | Imax _ | Param _ | Level_mvar _ -> false
 
-let[@inline] level_has_mvar level =
+let level_has_mvar level =
   Int64.to_int (level_data level) land (1 lsl 32) <> 0
 
-let[@inline] level_has_param level =
+let level_has_param level =
   Int64.to_int (level_data level) land (1 lsl 33) <> 0
 
 (* The constructors of levels that have sublevels. Their data is computed as by

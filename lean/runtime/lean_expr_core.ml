@@ -189,17 +189,17 @@ let expr_data e =
 
 let lean_expr_data e = unbox_int64 (expr_data e)
 
-let[@inline] data_depth data = (Int64.to_int data lsr 32) land 255
+let data_depth data = (Int64.to_int data lsr 32) land 255
 
-let[@inline] data_flags data = (Int64.to_int data lsr 40) land 15
+let data_flags data = (Int64.to_int data lsr 40) land 15
 
-let[@inline] data_range data = Int64.to_int (Int64.shift_right_logical data 44)
+let data_range data = Int64.to_int (Int64.shift_right_logical data 44)
 
-let[@inline] expr_hash e = low32 (expr_data e)
+let expr_hash e = low32 (expr_data e)
 
-let[@inline] loose_bvar_range e = data_range (expr_data e)
+let loose_bvar_range e = data_range (expr_data e)
 
-let[@inline] has_flags e flags = data_flags (expr_data e) land flags <> 0
+let has_flags e flags = data_flags (expr_data e) land flags <> 0
 
 let expr_kind e =
   match e with
@@ -389,9 +389,9 @@ module Cache = struct
   let create ?(unrecorded = 0) () =
     { unrecorded; table = lazy (Hashtbl.create 64) }
 
-  let[@inline] is_cached e = data_depth (expr_data e) > 2
+  let is_cached e = data_depth (expr_data e) > 2
 
-  let[@inline] key e n = expr_hash e lxor (n * 0x9e37_79b1)
+  let key e n = expr_hash e lxor (n * 0x9e37_79b1)
 
   let find t e n =
     if t.unrecorded > 0 || not (Lazy.is_val t.table)
@@ -593,7 +593,7 @@ let has_loose_bvar e idx =
 let lean_expr_has_loose_bvar e (idx : nat) =
   untag (Bool.to_int (is_small idx && has_loose_bvar e (small_nat_to_int idx)))
 
-let[@inline] below_range ~start e offset = start + offset >= loose_bvar_range e
+let below_range ~start e offset = start + offset >= loose_bvar_range e
 
 let lift_loose_bvars e ~start ~by =
   if by = 0 || start >= loose_bvar_range e
@@ -683,7 +683,7 @@ let instantiate e ~rev ~count ~subst =
         | Let _ | Lit _ | Mdata _ | Proj _ ->
           None)
 
-let[@inline] array_get (a : Lean_array.t) i : expr =
+let array_get (a : Lean_array.t) i : expr =
   Obj.obj (Lean_value.to_obj (Lean_array.get a i))
 
 let lean_expr_instantiate1 e (value : expr) =
