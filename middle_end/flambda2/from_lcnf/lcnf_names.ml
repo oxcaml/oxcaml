@@ -36,6 +36,7 @@ let unit_name_of_module module_name =
    way. An underscore followed by a character other than [_], [u] or [x] does
    not start a code. *)
 let mangle name =
+  let name = Lcnf.Name.encoded name in
   let buf = Buffer.create (String.length name) in
   String.iter
     (fun c ->

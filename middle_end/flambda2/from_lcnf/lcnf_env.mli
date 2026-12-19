@@ -40,7 +40,7 @@ val create :
   return_ty:Lcnf.ty ->
   exn_handler:Continuation.t ->
   alloc_region:Variable.t ->
-  recursive_group:(string list * Coercion.t) option ->
+  recursive_group:(Lcnf.Name.Set.t * Coercion.t) option ->
   decl:Lcnf.decl option ->
   dbg:Debuginfo.t ->
   t
@@ -99,7 +99,7 @@ val alloc_region : t -> Variable.t
 (** The declarations being defined together with the current one, and the
     coercion to apply to references to their closures (which is how Flambda 2
     tracks recursive uses). *)
-val recursive_group : t -> (string list * Coercion.t) option
+val recursive_group : t -> (Lcnf.Name.Set.t * Coercion.t) option
 
 (** The declaration being translated. *)
 val decl : t -> Lcnf.decl option

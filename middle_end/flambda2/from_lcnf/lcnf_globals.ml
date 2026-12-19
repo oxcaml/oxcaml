@@ -27,7 +27,7 @@
  ******************************************************************************)
 
 module L = Lcnf
-module String_map = Misc.Stdlib.String.Map
+module Name = Lcnf.Name
 module String_set = Misc.Stdlib.String.Set
 
 type function_identifiers =
@@ -81,9 +81,9 @@ type t =
   { machine_width : Target_system.Machine_width.t;
     compilation_unit : Compilation_unit.t;
     runtime : Lcnf_runtime.lookup;
-    globals : global String_map.t;
-    inductives : Lcnf_ctor.t list String_map.t;
-    constructors : Lcnf_ctor.t String_map.t;
+    globals : global Name.Map.t;
+    inductives : Lcnf_ctor.t list Name.Map.t;
+    constructors : Lcnf_ctor.t Name.Map.t;
     lazy_count : int;
     components : Lcnf_dependencies.component list
   }
@@ -162,7 +162,7 @@ let recomputable_externs =
     term. *)
 let closed_term ~runtime ~constructors ~decls ~globals (c : L.code) =
   let is_function name =
-    match (String_map.find_opt name decls : L.decl option) with
+    match (Name.Map.find_opt name decls : L.decl option) with
     | Some ({ params = _ :: _; body; _ } as decl) -> (
       match body with
       | Code _ -> true
@@ -176,7 +176,7 @@ let closed_term ~runtime ~constructors ~decls ~globals (c : L.code) =
     | Erased_value -> true
     | Pap (name, []) -> is_function name
     | Mk (name, _) -> (
-      match String_map.find_opt name constructors with
+      match Name.Map.find_opt name constructors with
       | Some (ctor : Lcnf_ctor.t) ->
         not (Lcnf_ctor.is_block (Lcnf_ctor.layout ctor))
       | None -> false)
@@ -187,10 +187,10 @@ let closed_term ~runtime ~constructors ~decls ~globals (c : L.code) =
   in
   let is_static (value : L.value) =
     match value with
-    | Mk (name, _) -> String_map.mem name constructors
+    | Mk (name, _) -> Name.Map.mem name constructors
     | Plain_object _ | Box _ | Unbox _ -> true
     | Fap (name, []) -> (
-      match String_map.find_opt name globals with
+      match Name.Map.find_opt name globals with
       | Some (Inlined_constant _) -> true
       | Some (Constant { decl; symbol = _ }) -> is_closed_term decl
       | Some
@@ -207,7 +207,7 @@ let closed_term ~runtime ~constructors ~decls ~globals (c : L.code) =
   let is_recomputable (value : L.value) =
     match value with
     | Fap (name, []) -> (
-      match String_map.find_opt name globals with
+      match Name.Map.find_opt name globals with
       | Some (Inlined_constant _ | Recomputed_constant _) -> true
       | Some
           ( Function _ | Constant _ | Lazy_constant _ | Imported _ | Runtime _
@@ -216,7 +216,7 @@ let closed_term ~runtime ~constructors ~decls ~globals (c : L.code) =
       | None ->
         false)
     | Fap (name, _ :: _) -> (
-      match (String_map.find_opt name decls : L.decl option) with
+      match (Name.Map.find_opt name decls : L.decl option) with
       | Some { body = Extern c_name; _ } ->
         String_set.mem c_name recomputable_externs
         && Option.is_some (Lcnf_runtime.field runtime c_name)
@@ -263,7 +263,7 @@ let make_global compilation_unit ~runtime ~imported_unit ~constructors ~decls
         closure_symbol =
           Lcnf_names.closure_symbol (imported_unit unit) decl.name
       }
-  | [], Code _ when String_set.mem decl.name cyclic -> lazy_constant ()
+  | [], Code _ when Name.Set.mem decl.name cyclic -> lazy_constant ()
   | [], (Code _ | Init _) ->
     Constant
       { decl; symbol = Lcnf_names.constant_symbol compilation_unit decl.name }
@@ -273,15 +273,15 @@ let make_global compilation_unit ~runtime ~imported_unit ~constructors ~decls
     | Recomputed ->
       Recomputed_constant
         { decl; ids = function_identifiers compilation_unit decl }
-    | Static when not (String_set.mem decl.name cyclic) ->
+    | Static when not (Name.Set.mem decl.name cyclic) ->
       Constant
         { decl; symbol = Lcnf_names.constant_symbol compilation_unit decl.name }
     | Static | Computed -> lazy_constant ())
   | _ :: _, (Init _ | Once _) ->
     Misc.fatal_errorf
-      "Lcnf_globals: %s is a closed term or computed by an initialiser, and \
+      "Lcnf_globals: %a is a closed term or computed by an initialiser, and \
        has parameters (Lcnf.read_file checks that it has none)"
-      decl.name
+      Name.print decl.name
   | _ :: _, Code _ ->
     let arity = List.length decl.params in
     if arity > Lambda.max_arity ()
@@ -321,13 +321,13 @@ let make_globals compilation_unit ~runtime ~imported_unit ~constructors
     ~components (program : L.t) =
   let missing =
     List.fold_left
-      (fun globals name -> String_map.add name Missing_declaration globals)
-      String_map.empty program.missing
+      (fun globals name -> Name.Map.add name Missing_declaration globals)
+      Name.Map.empty program.missing
   in
   let decls =
     List.fold_left
-      (fun decls (decl : L.decl) -> String_map.add decl.name decl decls)
-      String_map.empty program.decls
+      (fun decls (decl : L.decl) -> Name.Map.add decl.name decl decls)
+      Name.Map.empty program.decls
   in
   (* A constant or a closed term whose value depends on itself through a
      function cannot be defined before the code of that function. It is computed
@@ -341,7 +341,7 @@ let make_globals compilation_unit ~runtime ~imported_unit ~constructors
             (fun (decl : L.decl) -> decl.name)
             (Lcnf_dependencies.decls component)
         else [])
-    |> String_set.of_list
+    |> Name.Set.of_list
   in
   List.fold_left
     (fun (globals, lazy_count) (decl : L.decl) ->
@@ -357,7 +357,7 @@ let make_globals compilation_unit ~runtime ~imported_unit ~constructors
         | Missing_declaration | Unsupported_global _ ->
           lazy_count
       in
-      String_map.add decl.name global globals, lazy_count)
+      Name.Map.add decl.name global globals, lazy_count)
     (missing, 0) program.decls
 
 let create ~machine_width ~compilation_unit ~runtime ~imported_unit
@@ -365,19 +365,17 @@ let create ~machine_width ~compilation_unit ~runtime ~imported_unit
   let inductives =
     List.fold_left
       (fun inductives (inductive : L.inductive) ->
-        String_map.add inductive.type_name
-          (Lcnf_ctor.number inductive)
-          inductives)
-      String_map.empty program.inductives
+        Name.Map.add inductive.type_name (Lcnf_ctor.number inductive) inductives)
+      Name.Map.empty program.inductives
   in
   let constructors =
-    String_map.fold
+    Name.Map.fold
       (fun _ ctors acc ->
         List.fold_left
           (fun acc (ctor : Lcnf_ctor.t) ->
-            String_map.add (Lcnf_ctor.layout ctor).ctor_name ctor acc)
+            Name.Map.add (Lcnf_ctor.layout ctor).ctor_name ctor acc)
           acc ctors)
-      inductives String_map.empty
+      inductives Name.Map.empty
   in
   let components =
     Lcnf_dependencies.components program.decls ~init_order:program.init_order
@@ -408,7 +406,7 @@ let lazy_count t = t.lazy_count
 
 let components t = t.components
 
-let find_global t name = String_map.find_opt name t.globals
+let find_global t name = Name.Map.find_opt name t.globals
 
 let decl global =
   match global with
@@ -424,11 +422,11 @@ let decl global =
     Some decl
   | Missing_declaration | Unsupported_global _ -> None
 
-let global_of_decl t (decl : L.decl) = String_map.find decl.name t.globals
+let global_of_decl t (decl : L.decl) = Name.Map.find decl.name t.globals
 
-let find_ctor t name = String_map.find_opt name t.constructors
+let find_ctor t name = Name.Map.find_opt name t.constructors
 
-let find_inductive t type_name = String_map.find_opt type_name t.inductives
+let find_inductive t type_name = Name.Map.find_opt type_name t.inductives
 
 let ctors_of_type t type_name =
   Option.value (find_inductive t type_name) ~default:[]
@@ -439,7 +437,7 @@ let tagged_int t n =
   Simple.const (Reg_width_const.tagged_immediate (target_int t n))
 
 let imported_units t =
-  String_map.fold
+  Name.Map.fold
     (fun _ global units ->
       match global with
       | Imported { closure_symbol = symbol; _ } | Constant { symbol; _ } ->

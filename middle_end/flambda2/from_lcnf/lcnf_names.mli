@@ -34,15 +34,15 @@
 val unit_name_of_module : string -> string
 
 (** An injective encoding of the names of Lean declarations as identifiers. *)
-val mangle : string -> string
+val mangle : Lcnf.Name.t -> string
 
 (** The symbol, in the given unit, of the closure of the function declared with
     the given name. *)
-val closure_symbol : Compilation_unit.t -> string -> Symbol.t
+val closure_symbol : Compilation_unit.t -> Lcnf.Name.t -> Symbol.t
 
 (** The symbol of the block that contains the constant declared with the given
     name. *)
-val constant_symbol : Compilation_unit.t -> string -> Symbol.t
+val constant_symbol : Compilation_unit.t -> Lcnf.Name.t -> Symbol.t
 
 (** The symbol of the closure that represents erased values in a unit. *)
 val erased_symbol : Compilation_unit.t -> Symbol.t

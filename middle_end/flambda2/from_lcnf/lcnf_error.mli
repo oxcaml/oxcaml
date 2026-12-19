@@ -32,8 +32,6 @@
     These are problems of the input. A condition that the reader rules out is a
     fatal error of the compiler instead. *)
 
-(** In the errors, a declaration is given by its name as written in the file
-    (see {!Lcnf.display_name}). *)
 type error =
   | Wrong_unit_name of
       { module_name : string;
@@ -43,7 +41,7 @@ type error =
       (** The Lean module [module_name] must be compiled as the unit [expected].
       *)
   | Too_many_parameters of
-      { decl : string;
+      { decl : Lcnf.Name.t;
         params : int
       }
   | Runtime_lacks of string
@@ -59,10 +57,10 @@ type error =
       { ctor : Lcnf.ctor;
         base : int
       }
-  | Root_without_boxed_version of string
-  | Root_not_computed of string
+  | Root_without_boxed_version of Lcnf.Name.t
+  | Root_not_computed of Lcnf.Name.t
       (** A root that is a constant which the unit does not define. *)
-  | Root_without_code of string
+  | Root_without_code of Lcnf.Name.t
       (** A root that is imported, or is not defined by Lean code. *)
   | Unsupported_code of
       { module_name : string;
@@ -70,7 +68,7 @@ type error =
       }
       (** Code that cannot be translated, without [-lean-stub-missing-externs].
       *)
-  | In_declaration of string * error
+  | In_declaration of Lcnf.Name.t * error
 
 exception Error of Location.t * error
 

@@ -134,7 +134,7 @@ val compilation_unit : t -> Compilation_unit.t
 val runtime : t -> Lcnf_runtime.lookup
 
 (** The globals of the unit, by name of declaration. *)
-val globals : t -> global Misc.Stdlib.String.Map.t
+val globals : t -> global Lcnf.Name.Map.t
 
 (** The other units that define declarations of the unit's file. *)
 val imported_units : t -> Compilation_unit.Set.t
@@ -146,7 +146,7 @@ val lazy_count : t -> int
 val components : t -> Lcnf_dependencies.component list
 
 (** The global of a declaration, by name. *)
-val find_global : t -> string -> global option
+val find_global : t -> Lcnf.Name.t -> global option
 
 (** The declaration of a global, if the unit's file has it and the global is
     supported. *)
@@ -156,14 +156,14 @@ val decl : global -> Lcnf.decl option
 val global_of_decl : t -> Lcnf.decl -> global
 
 (** A constructor, by name. *)
-val find_ctor : t -> string -> Lcnf_ctor.t option
+val find_ctor : t -> Lcnf.Name.t -> Lcnf_ctor.t option
 
 (** All constructors of a type that is in the table of inductive types. *)
-val find_inductive : t -> string -> Lcnf_ctor.t list option
+val find_inductive : t -> Lcnf.Name.t -> Lcnf_ctor.t list option
 
 (** As {!find_inductive}, with no constructors if the type is not in the table.
 *)
-val ctors_of_type : t -> string -> Lcnf_ctor.t list
+val ctors_of_type : t -> Lcnf.Name.t -> Lcnf_ctor.t list
 
 (** An integer of the target. *)
 val target_int : t -> int -> Target_ocaml_int.t

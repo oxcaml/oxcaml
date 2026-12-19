@@ -40,4 +40,4 @@ val decls : component -> Lcnf.decl list
 (** The declarations grouped into strongly connected components, with
     dependencies first. Declarations whose initialisation has effects are in the
     order of [init_order]. *)
-val components : Lcnf.decl list -> init_order:string list -> component list
+val components : Lcnf.decl list -> init_order:Lcnf.Name.t list -> component list

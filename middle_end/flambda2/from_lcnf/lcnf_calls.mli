@@ -66,7 +66,7 @@ val full_application :
   Lcnf_acc.t ->
   Lcnf_globals.t ->
   Lcnf_env.t ->
-  string ->
+  Lcnf.Name.t ->
   Lcnf.arg list ->
   application
 
@@ -78,7 +78,7 @@ val partial_application :
   Lcnf_acc.t ->
   Lcnf_globals.t ->
   Lcnf_env.t ->
-  string ->
+  Lcnf.Name.t ->
   Lcnf.arg list ->
   application
 
@@ -93,7 +93,7 @@ val runtime_c_call : string -> Simple.t list -> call
 (** The call that computes a {!Lcnf_globals.Lazy_constant} declared with the
     given name: the [force] of a [Force_constant]. *)
 val force_call :
-  Lcnf_env.t -> string -> Lcnf_globals.function_identifiers -> call
+  Lcnf_env.t -> Lcnf.Name.t -> Lcnf_globals.function_identifiers -> call
 
 (** Binds the value of a [Force_constant], in the boxed form in which it is
     stored (see {!Lcnf_names.cells_symbol}). *)

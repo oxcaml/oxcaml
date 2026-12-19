@@ -112,7 +112,7 @@ let report_problems t (program : L.t) =
   let missing =
     List.map
       (fun name ->
-        None, L.display_name name ^ ", for which Lean provided no code")
+        None, L.Name.display name ^ ", for which Lean provided no code")
       program.missing
   in
   match missing @ unsupported t with

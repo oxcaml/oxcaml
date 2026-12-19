@@ -68,9 +68,8 @@ let make_block t env (c : Ctor.t) obj_args ~usets ~ssets ~body =
   if List.compare_length_with obj_args ctor.size <> 0
   then
     Misc.fatal_errorf
-      "Lcnf_to_flambda: %s applied to %d fields (Lcnf.read_file checks their \
-       number)"
-      ctor.ctor_name (List.length obj_args)
+      "Lcnf_expr: %a applied to %d fields (Lcnf.read_file checks their number)"
+      L.Name.print ctor.ctor_name (List.length obj_args)
   else
     let tag = Tag.Scannable.create_exn (Ctor.tag c) in
     let block_kind : P.Block_kind.t =
@@ -343,8 +342,8 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
     | Some (ctor : Ctor.t) -> (
       match B.unboxed_load t ctor ~field ~ty (E.simple_of_var env block) with
       | None ->
-        unsupported acc t env "constructor %s has no unboxed fields"
-          (Lcnf_ctor.layout ctor).ctor_name
+        unsupported acc t env "constructor %a has no unboxed fields"
+          L.Name.print (Lcnf_ctor.layout ctor).ctor_name
       | Some prim -> B.bind_prim t env binder.hint prim ~body:define)
   in
   match value with
@@ -354,9 +353,9 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
     match G.find_ctor t name with
     | None ->
       Misc.fatal_errorf
-        "Lcnf_to_flambda: unknown constructor %s (Lcnf.read_file checks that \
-         each is in the file)"
-        name
+        "Lcnf_expr: unknown constructor %a (Lcnf.read_file checks that each is \
+         in the file)"
+        L.Name.print name
     | Some ctor ->
       if Ctor.is_block (Lcnf_ctor.layout ctor)
       then bind_block acc t env binder ctor args ~usets:[] ~ssets:[] ~body
@@ -374,16 +373,16 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
     match G.find_inductive t type_name with
     | None ->
       Misc.fatal_errorf
-        "Lcnf_to_flambda: unknown type %s (Lcnf.read_file checks that each is \
-         in the file)"
-        type_name
+        "Lcnf_expr: unknown type %a (Lcnf.read_file checks that each is in the \
+         file)"
+        L.Name.print type_name
     | Some [] ->
       (* No value has this type. *)
       Calls.fail acc t env
-        (Printf.sprintf
-           "The constructor index of a value of the empty type %s is requested \
+        (Format.asprintf
+           "The constructor index of a value of the empty type %a is requested \
             %s"
-           (L.display_name type_name) (Calls.site env))
+           L.Name.print type_name (Calls.site env))
     | Some (_ :: _ as ctors) -> ctor_index acc t env binder var ctors ~body)
   | Oproj (field, block) ->
     B.bind_prim t env binder.hint
@@ -404,8 +403,8 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
       then Lcnf_error.error (Sproj_with_wrong_base { ctor = layout; base });
       match Ctor.scalar_field layout ~offset with
       | None ->
-        unsupported acc t env "constructor %s has no scalar at byte %d"
-          layout.ctor_name offset
+        unsupported acc t env "constructor %a has no scalar at byte %d"
+          L.Name.print layout.ctor_name offset
       | Some (field, ty) -> load_unboxed ~field block ~ty))
   | Box (ty, var) ->
     B.bind_boxed t env ty (E.simple_of_var env var) ~body:define

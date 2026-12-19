@@ -26,6 +26,62 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
+module Name : sig
+  type t
+
+  include Identifiable.S with type t := t
+
+  val of_string : string -> t
+
+  val encoded : t -> string
+
+  val display : t -> string
+end = struct
+  module Thing = struct
+    type t = string
+
+    let compare = String.compare
+
+    let equal = String.equal
+
+    let hash = String.hash
+
+    let display name =
+      let len = String.length name in
+      let buf = Buffer.create len in
+      let rec go i =
+        if i < len
+        then
+          match name.[i] with
+          | '\\' when i + 1 < len ->
+            (match name.[i + 1] with
+            | '#' -> ()
+            | '@' -> Buffer.add_string buf "[anonymous]"
+            | c -> Buffer.add_char buf c);
+            go (i + 2)
+          | c ->
+            Buffer.add_char buf c;
+            go (i + 1)
+      in
+      go 0;
+      Buffer.contents buf
+
+    let print ppf name = Format.pp_print_string ppf (display name)
+
+    let output chan name = output_string chan (display name)
+  end
+
+  type t = Thing.t
+
+  include Identifiable.Make (Thing)
+
+  let of_string name = name
+
+  let encoded name = name
+
+  let display = Thing.display
+end
+
 type ty =
   | Object
   | Tobject
@@ -53,7 +109,7 @@ type binder =
   }
 
 type ctor =
-  { ctor_name : string;
+  { ctor_name : Name.t;
     cidx : int;
     size : int;
     usize : int;
@@ -62,7 +118,7 @@ type ctor =
   }
 
 type inductive =
-  { type_name : string;
+  { type_name : Name.t;
     ctors : ctor list
   }
 
@@ -82,36 +138,36 @@ type value =
   | Lit of lit
   | Erased_value
   | Ap of var * arg list
-  | Mk of string * arg list
+  | Mk of Name.t * arg list
   | Plain_object of int * arg list
   | Oproj of int * var
   | Uproj of int * var
   | Sproj of int * int * var
-  | Fap of string * arg list
-  | Pap of string * arg list
+  | Fap of Name.t * arg list
+  | Pap of Name.t * arg list
   | Box of ty * var
   | Unbox of var
-  | Ctor_index of string * var
+  | Ctor_index of Name.t * var
 
 type code =
   | Let of binder * value * code
   | Jp of var * binder list * code * code
   | Jmp of var * arg list
-  | Cases of var * string option * alt list
+  | Cases of var * Name.t option * alt list
   | Ret of var
   | Unreach
   | Uset of var * int * var * code
   | Sset of var * int * var * code
 
 and alt =
-  | Alt of string * code
+  | Alt of Name.t * code
   | Default of code
 
 type body =
   | Code of code
   | Once of code
   | Extern of string
-  | Init of string
+  | Init of Name.t
   | Import of string
   | Extern_unsupported of string
 
@@ -124,12 +180,13 @@ type inline_attribute =
   | Always_inline
 
 type decl =
-  { name : string;
+  { name : Name.t;
     is_root : bool;
     params : binder list;
     result : ty;
     loc : Location.t option;
     inline : inline_attribute;
+    boxed_version : Name.t option;
     body : body
   }
 
@@ -138,29 +195,9 @@ type t =
     module_name : string;
     decls : decl list;
     inductives : inductive list;
-    init_order : string list;
-    missing : string list
+    init_order : Name.t list;
+    missing : Name.t list
   }
-
-let display_name name =
-  let len = String.length name in
-  let buf = Buffer.create len in
-  let rec go i =
-    if i < len
-    then
-      match name.[i] with
-      | '\\' when i + 1 < len ->
-        (match name.[i + 1] with
-        | '#' -> ()
-        | '@' -> Buffer.add_string buf "[anonymous]"
-        | c -> Buffer.add_char buf c);
-        go (i + 2)
-      | c ->
-        Buffer.add_char buf c;
-        go (i + 1)
-  in
-  go 0;
-  Buffer.contents buf
 
 let ty_is_scalar = function
   | Object | Tobject | Tagged | Erased | Void -> false
@@ -193,23 +230,23 @@ type error =
         ssize : int
       }
   | Constructor_out_of_order of
-      { ctor : string;
+      { ctor : Name.t;
         cidx : int;
         position : int
       }
   | Too_many_constructors_with_fields of
-      { type_name : string;
+      { type_name : Name.t;
         count : int
       }
   | Too_many_fields_before_scalars of
-      { ctor : string;
-        type_name : string;
+      { ctor : Name.t;
+        type_name : Name.t;
         size : int
       }
   | Variable_bound_twice of var
-  | Unknown_constructor of string
-  | Unknown_type of string
-  | Unknown_declaration of string
+  | Unknown_constructor of Name.t
+  | Unknown_type of Name.t
+  | Unknown_declaration of Name.t
   | Closure_applied_to_no_arguments of var
   | Wrong_number_of_fields of
       { ctor : ctor;
@@ -220,16 +257,16 @@ type error =
         found : string
       }
   | Wrong_number_of_arguments of
-      { callee : string;
+      { callee : Name.t;
         params : int;
         found : int
       }
   | Partial_application_to_all_arguments of
-      { callee : string;
+      { callee : Name.t;
         args : int;
         params : int
       }
-  | Partial_application_of_unboxed of string
+  | Partial_application_of_unboxed of Name.t
   | Uset_of_unallocated of var
   | Uset_out_of_range of
       { index : int;
@@ -258,11 +295,11 @@ type error =
         var : var;
         ty : ty
       }
-  | Duplicate_alternative of string
+  | Duplicate_alternative of Name.t
   | Alternative_of_other_type of
-      { ctor : string;
-        ctor_type : string;
-        type_name : string
+      { ctor : Name.t;
+        ctor_type : Name.t;
+        type_name : Name.t
       }
   | Duplicate_default
   | Unexpected_parameters of
@@ -270,20 +307,20 @@ type error =
         count : int
       }
   | Wrong_initialiser_arity of
-      { initialiser : string;
+      { initialiser : Name.t;
         params : int
       }
   | Given_twice of
       { what : string;
-        name : string;
+        name : Name.t;
         first_line : int
       }
   | Duplicate_init_order
-  | Declared_and_missing of string
-  | Init_order_of_undeclared of string
+  | Declared_and_missing of Name.t
+  | Init_order_of_undeclared of Name.t
   | Wrong_version of string
   | Not_an_lcnf_file of string option
-  | In_declaration of string * error
+  | In_declaration of Name.t * error
 
 exception Error of Location.t * error
 
@@ -450,6 +487,8 @@ let string ~what sexp =
   | String s -> s
   | Atom _ | List _ -> expected sexp ("a quoted " ^ what)
 
+let lean_name ~what sexp = Name.of_string (string ~what sexp)
+
 let ty_names =
   [ "obj", Object;
     "tobj", Tobject;
@@ -528,9 +567,6 @@ let ctor_is_block (ctor : ctor) =
 
 (* The table of inductive types *)
 
-module String_map = Misc.Stdlib.String.Map
-module String_set = Misc.Stdlib.String.Set
-
 let scalar_width ty =
   match ty with
   | Uint8 -> Some 1
@@ -580,7 +616,7 @@ let ctor ~position sexp =
         scalars
     in
     let ctor =
-      { ctor_name = string ~what:"constructor name" name;
+      { ctor_name = lean_name ~what:"constructor name" name;
         cidx = int ~what:"constructor index" cidx;
         size = int ~what:"number of object fields" size;
         usize = int ~what:"number of word-sized scalars" usize;
@@ -603,7 +639,7 @@ let ctor ~position sexp =
 let max_values_before_scalars = 254
 
 let inductive sexp name ctors =
-  let type_name = string ~what:"type name" name in
+  let type_name = lean_name ~what:"type name" name in
   let ctors = List.mapi (fun position -> ctor ~position) ctors in
   let blocks = List.length (List.filter ctor_is_block ctors) in
   if blocks > Config.max_tag + 1
@@ -626,14 +662,14 @@ let inductive sexp name ctors =
 
 (** The tables of the entities that the code of a declaration may refer to. *)
 type tables =
-  { signatures : binder list String_map.t;
+  { signatures : binder list Name.Map.t;
         (** The parameters of the declarations of the file. *)
-    boxed_only : String_set.t;
+    boxed_only : Name.Set.t;
         (** The declarations that take and return only boxed values. *)
-    missing_names : String_set.t;
-    ctors : ctor String_map.t;
-    ctor_types : string String_map.t;  (** The type of each constructor. *)
-    inductives : inductive String_map.t
+    missing_names : Name.Set.t;
+    ctors : ctor Name.Map.t;
+    ctor_types : Name.t Name.Map.t;  (** The type of each constructor. *)
+    inductives : inductive Name.Map.t
   }
 
 (** The state used while reading the code of a declaration. *)
@@ -676,21 +712,21 @@ let arg sexp =
     | exception Error_at _ -> expected sexp "a variable or erased")
 
 let find_ctor st sexp name =
-  match String_map.find_opt name st.tables.ctors with
+  match Name.Map.find_opt name st.tables.ctors with
   | Some ctor -> ctor
   | None -> fail_at sexp (Unknown_constructor name)
 
 let check_type st sexp name =
-  if not (String_map.mem name st.tables.inductives)
+  if not (Name.Map.mem name st.tables.inductives)
   then fail_at sexp (Unknown_type name)
 
 (** The parameters of a declaration that the code applies, or [None] if Lean
     provided no code for it. *)
 let callee st sexp name =
-  match String_map.find_opt name st.tables.signatures with
+  match Name.Map.find_opt name st.tables.signatures with
   | Some params -> Some params
   | None ->
-    if String_set.mem name st.tables.missing_names
+    if Name.Set.mem name st.tables.missing_names
     then None
     else fail_at sexp (Unknown_declaration name)
 
@@ -735,7 +771,7 @@ let rec value st sexp =
     | "ap", [f] -> fail_at sexp (Closure_applied_to_no_arguments (var f))
     | "ap", f :: args -> Ap (var f, List.map arg args)
     | "mk", c :: args ->
-      let name = string ~what:"constructor" c in
+      let name = lean_name ~what:"constructor" c in
       let args = List.map arg args in
       let ctor = find_ctor st c name in
       if List.compare_length_with args ctor.size <> 0
@@ -750,7 +786,7 @@ let rec value st sexp =
     | "sproj", [base; offset; x] ->
       Sproj (int ~what:"base" base, int ~what:"byte offset" offset, var x)
     | "ctoridx", [type_sexp; x; call] -> (
-      let type_name = string ~what:"type name" type_sexp in
+      let type_name = lean_name ~what:"type name" type_sexp in
       check_type st type_sexp type_name;
       let x' = var x in
       match value st call with
@@ -765,7 +801,7 @@ let rec value st sexp =
           (Ctoridx_call_mismatch
              { var = x'; found = Format.asprintf "%a" print_sexp call }))
     | "fap", f :: args -> (
-      let name = string ~what:"declaration" f in
+      let name = lean_name ~what:"declaration" f in
       let args = List.map arg args in
       match callee st f name with
       | Some params when List.compare_lengths params args <> 0 ->
@@ -777,7 +813,7 @@ let rec value st sexp =
              })
       | Some _ | None -> Fap (name, args))
     | "pap", f :: args -> (
-      let name = string ~what:"declaration" f in
+      let name = lean_name ~what:"declaration" f in
       let args = List.map arg args in
       match callee st f name with
       | Some params when List.compare_lengths args params >= 0 ->
@@ -787,7 +823,7 @@ let rec value st sexp =
                args = List.length args;
                params = List.length params
              })
-      | Some _ when not (String_set.mem name st.tables.boxed_only) ->
+      | Some _ when not (Name.Set.mem name st.tables.boxed_only) ->
         fail_at sexp (Partial_application_of_unboxed name)
       | Some _ | None -> Pap (name, args))
     | "box", [t; x] -> Box (ty t, var x)
@@ -855,7 +891,7 @@ let rec code st sexp =
       (match value with
       | Mk (name, _) ->
         Hashtbl.replace st.allocated binder.var
-          (String_map.find name st.tables.ctors)
+          (Name.Map.find name st.tables.ctors)
       | Lit _ | Erased_value | Ap _ | Plain_object _ | Oproj _ | Uproj _
       | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
         ());
@@ -897,8 +933,9 @@ and final st sexp =
   | List
       ({ form = Atom "cases"; _ }
       :: x
-      :: ({ form = String type_name; _ } as type_sexp)
+      :: ({ form = String _; _ } as type_sexp)
       :: alts) ->
+    let type_name = lean_name ~what:"type name" type_sexp in
     check_type st type_sexp type_name;
     Cases (var x, Some type_name, alternatives st (Some type_name) alts)
   | List ({ form = Atom "cases"; _ } :: x :: alts) ->
@@ -910,28 +947,28 @@ and final st sexp =
   | Atom _ | String _ | List _ -> expected sexp "code"
 
 and alternatives st type_name alts =
-  let alts, (_ : String_set.t), (_ : bool) =
+  let alts, (_ : Name.Set.t), (_ : bool) =
     List.fold_left
       (fun (alts, seen, has_default) alt ->
         match alt.form with
         | List [{ form = Atom "alt"; _ }; c; k] ->
-          let name = string ~what:"constructor" c in
-          if String_set.mem name seen
+          let name = lean_name ~what:"constructor" c in
+          if Name.Set.mem name seen
           then fail_at alt (Duplicate_alternative name);
           ignore (find_ctor st c name : ctor);
-          (match String_map.find_opt name st.tables.ctor_types, type_name with
+          (match Name.Map.find_opt name st.tables.ctor_types, type_name with
           | Some ctor_type, Some type_name
-            when not (String.equal ctor_type type_name) ->
+            when not (Name.equal ctor_type type_name) ->
             fail_at alt
               (Alternative_of_other_type { ctor = name; ctor_type; type_name })
           | (Some _ | None), _ -> ());
-          Alt (name, code st k) :: alts, String_set.add name seen, has_default
+          Alt (name, code st k) :: alts, Name.Set.add name seen, has_default
         | List [{ form = Atom "default"; _ }; k] ->
           if has_default then fail_at alt Duplicate_default;
           Default (code st k) :: alts, seen, true
         | Atom _ | String _ | List _ ->
           expected alt "(alt \"constructor\" code) or (default code)")
-      ([], String_set.empty, false)
+      ([], Name.Set.empty, false)
       alts
   in
   List.rev alts
@@ -981,7 +1018,7 @@ type decl_header =
   }
 
 let decl_header sexp name root params result loc inline body =
-  let name = string ~what:"declaration name" name in
+  let name = lean_name ~what:"declaration name" name in
   in_declaration_at name @@ fun () ->
   let is_root =
     match root.form with
@@ -996,6 +1033,7 @@ let decl_header sexp name root params result loc inline body =
         result = ty result;
         loc = location loc;
         inline = inline_attribute inline;
+        boxed_version = None;
         body = Code Unreach
       };
     body_sexp = body;
@@ -1019,7 +1057,7 @@ let body st (decl : decl) sexp =
     Extern (string ~what:"C name" name)
   | List [{ form = Atom "init"; _ }; f] ->
     no_parameters "A declaration computed by an initialiser";
-    let name = string ~what:"declaration" f in
+    let name = lean_name ~what:"declaration" f in
     (match callee st f name with
     | Some params when List.compare_length_with params 1 <> 0 ->
       fail_at f
@@ -1051,11 +1089,11 @@ let is_boxed_only (decl : decl) =
 (** Adds [name] to [seen]. Fails if [name] is already present, reporting the
     line of the earlier occurrence. *)
 let add_new ~line_of ~what sexp name seen =
-  match String_map.find_opt name seen with
+  match Name.Map.find_opt name seen with
   | Some (earlier : sexp) ->
     fail_at sexp
       (Given_twice { what; name; first_line = line_of earlier.start })
-  | None -> String_map.add name sexp seen
+  | None -> Name.Map.add name sexp seen
 
 let read_items ~file ~module_name ~line_of items =
   let headers, inductives, init_order, missing =
@@ -1097,24 +1135,24 @@ let read_items ~file ~module_name ~line_of items =
     List.fold_left
       (fun seen { header; decl_sexp; _ } ->
         add_new ~line_of ~what:"Declaration" decl_sexp header.name seen)
-      String_map.empty headers
+      Name.Map.empty headers
   in
   let missing =
     List.map
       (fun sexp ->
-        let name = string ~what:"declaration name" sexp in
-        if String_map.mem name declared
+        let name = lean_name ~what:"declaration name" sexp in
+        if Name.Map.mem name declared
         then fail_at sexp (Declared_and_missing name);
         sexp, name)
       (List.rev missing)
   in
-  let (_ : sexp String_map.t) =
+  let (_ : sexp Name.Map.t) =
     List.fold_left
       (fun seen (sexp, name) ->
         add_new ~line_of ~what:"Missing declaration" sexp name seen)
-      String_map.empty missing
+      Name.Map.empty missing
   in
-  let (_ : sexp String_map.t), (_ : sexp String_map.t) =
+  let (_ : sexp Name.Map.t), (_ : sexp Name.Map.t) =
     List.fold_left
       (fun (types, ctors) (sexp, (inductive : inductive)) ->
         ( add_new ~line_of ~what:"Type" sexp inductive.type_name types,
@@ -1122,43 +1160,46 @@ let read_items ~file ~module_name ~line_of items =
             (fun ctors (ctor : ctor) ->
               add_new ~line_of ~what:"Constructor" sexp ctor.ctor_name ctors)
             ctors inductive.ctors ))
-      (String_map.empty, String_map.empty)
+      (Name.Map.empty, Name.Map.empty)
       inductives
   in
   let inductives = List.map snd inductives in
   let tables =
     { signatures =
         List.fold_left
-          (fun map { header; _ } ->
-            String_map.add header.name header.params map)
-          String_map.empty headers;
+          (fun map { header; _ } -> Name.Map.add header.name header.params map)
+          Name.Map.empty headers;
       boxed_only =
         List.fold_left
           (fun set { header; _ } ->
-            if is_boxed_only header then String_set.add header.name set else set)
-          String_set.empty headers;
-      missing_names = String_set.of_list (List.map snd missing);
+            if is_boxed_only header then Name.Set.add header.name set else set)
+          Name.Set.empty headers;
+      missing_names = Name.Set.of_list (List.map snd missing);
       ctors =
         List.fold_left
           (fun map (inductive : inductive) ->
             List.fold_left
-              (fun map (ctor : ctor) -> String_map.add ctor.ctor_name ctor map)
+              (fun map (ctor : ctor) -> Name.Map.add ctor.ctor_name ctor map)
               map inductive.ctors)
-          String_map.empty inductives;
+          Name.Map.empty inductives;
       ctor_types =
         List.fold_left
           (fun map (inductive : inductive) ->
             List.fold_left
               (fun map (ctor : ctor) ->
-                String_map.add ctor.ctor_name inductive.type_name map)
+                Name.Map.add ctor.ctor_name inductive.type_name map)
               map inductive.ctors)
-          String_map.empty inductives;
+          Name.Map.empty inductives;
       inductives =
         List.fold_left
           (fun map (inductive : inductive) ->
-            String_map.add inductive.type_name inductive map)
-          String_map.empty inductives
+            Name.Map.add inductive.type_name inductive map)
+          Name.Map.empty inductives
     }
+  in
+  let boxed_version name =
+    let boxed = Name.of_string (Name.encoded name ^ "._boxed") in
+    if Name.Map.mem boxed declared then Some boxed else None
   in
   let decls =
     List.map
@@ -1175,23 +1216,26 @@ let read_items ~file ~module_name ~line_of items =
             List.iter
               (fun (param : binder) -> bind st decl_sexp param.var)
               header.params;
-            { header with body = body st header body_sexp }))
+            { header with
+              boxed_version = boxed_version header.name;
+              body = body st header body_sexp
+            }))
       headers
   in
   let init_order =
     match init_order with
     | None -> []
     | Some names ->
-      let (_ : sexp String_map.t) =
+      let (_ : sexp Name.Map.t) =
         List.fold_left
           (fun seen sexp ->
-            let name = string ~what:"declaration name" sexp in
-            if not (String_map.mem name declared)
+            let name = lean_name ~what:"declaration name" sexp in
+            if not (Name.Map.mem name declared)
             then fail_at sexp (Init_order_of_undeclared name);
             add_new ~line_of ~what:"Initialised declaration" sexp name seen)
-          String_map.empty names
+          Name.Map.empty names
       in
-      List.map (string ~what:"declaration name") names
+      List.map (lean_name ~what:"declaration name") names
   in
   { file;
     module_name;
@@ -1266,7 +1310,7 @@ let plural n word = Printf.sprintf "%d %s%s" n word (if n = 1 then "" else "s")
 
 let rec report_error ppf error =
   let open Format_doc in
-  let name = display_name in
+  let name = Name.display in
   match error with
   | Cannot_read msg -> fprintf ppf "%s" msg
   | Unterminated_string ->

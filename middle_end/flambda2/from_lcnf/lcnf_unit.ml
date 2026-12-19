@@ -33,7 +33,7 @@ module E = Lcnf_env
 module B = Lcnf_build
 module Calls = Lcnf_calls
 module RE = Flambda2_simplify.Rebuilt_expr
-module String_map = Misc.Stdlib.String.Map
+module Name = Lcnf.Name
 
 type t =
   { body : RE.t;
@@ -45,7 +45,7 @@ type function_definition = Lcnf_expr.function_definition
 
 type constant_body =
   | Compute of L.code
-  | Initialise of string  (** The result of running an [IO] action. *)
+  | Initialise of Name.t  (** The result of running an [IO] action. *)
   | Force of
       { index : int;
         ids : G.function_identifiers
@@ -63,7 +63,7 @@ type constant_definition =
 (** The definitions required for a component. *)
 type definition =
   | Functions of
-      { recursive_group : string list option;
+      { recursive_group : Name.Set.t option;
         functions : function_definition list;
         forced : constant_definition list
             (** The constants that depend on themselves through [functions]. *)
@@ -71,7 +71,7 @@ type definition =
   | Constant_definition of constant_definition
   | Cyclic_constants of
       { constants : constant_definition list;
-        recursive_group : string list option;
+        recursive_group : Name.Set.t option;
         functions : function_definition list
       }
       (** Constants whose values depend on themselves in a way that is not
@@ -143,7 +143,9 @@ let definition t component =
   let recursive_group =
     if recursive
     then
-      Some (List.map (fun (f : function_definition) -> f.decl.name) functions)
+      Some
+        (Name.Set.of_list
+           (List.map (fun (f : function_definition) -> f.decl.name) functions))
     else None
   in
   let constants = List.filter_map (constant_definition t) decls in
@@ -215,7 +217,7 @@ let run_io_action acc t env name ~(body : Simple.t -> RE.t) =
   | Closure_value _ | Load_constant _ | Inline_value _ | Force_constant _
   | Unsupported_application _ ->
     Calls.unsupported_then acc t env
-      "initialiser %s, which cannot be called as an IO action" name
+      "initialiser %a, which cannot be called as an IO action" Name.print name
       ~after:(body (G.tagged_int t 0))
 
 (** A constant is computed when the module is initialised and stored (boxed if
@@ -224,6 +226,7 @@ let define_constant acc t (env : E.t)
     ({ decl; symbol; body = constant_body } : constant_definition)
     ~(body : Simple.t -> RE.t) =
   let env = E.with_declaration env decl ~dbg:(B.decl_debuginfo t decl) in
+  let hint = Name.encoded decl.name in
   let store value =
     B.create_static_let t
       [Bound_static.Pattern.block_like symbol]
@@ -234,9 +237,7 @@ let define_constant acc t (env : E.t)
      constant. *)
   let compute (value : E.t -> RE.t) =
     let cont = Continuation.create ~name:"constant" () in
-    let var, param =
-      B.fresh_param decl.name (Lcnf_types.kind_of_ty decl.result)
-    in
+    let var, param = B.fresh_param hint (Lcnf_types.kind_of_ty decl.result) in
     B.let_cont cont [param]
       ~handler:(B.bind_boxed t env decl.result (Simple.var var) ~body:store)
       ~body:
@@ -251,7 +252,7 @@ let define_constant acc t (env : E.t)
     (* The constant is used here for the first time. *)
     compute (fun env ->
         let force = Calls.force_call env decl.name ids in
-        Calls.bind_forced acc t env decl.name ~index force ~body:(fun boxed ->
+        Calls.bind_forced acc t env hint ~index force ~body:(fun boxed ->
             B.bind_unboxed t env decl.result boxed ~body:(fun value ->
                 B.apply_cont (E.return_continuation env) [value])))
 
@@ -271,20 +272,20 @@ let define_placeholders t (constants : constant_definition list) ~body =
 (** Defines the given constants, in order. [body] receives the values of the
     constants. *)
 let rec define_constants acc t env constants ~constant_values
-    ~(body : constant_values:Simple.t String_map.t -> RE.t) =
+    ~(body : constant_values:Simple.t Name.Map.t -> RE.t) =
   match constants with
   | [] -> body ~constant_values
   | (constant : constant_definition) :: constants ->
     define_constant acc t env constant ~body:(fun value ->
         let constant_values =
-          String_map.add constant.decl.name value constant_values
+          Name.Map.add constant.decl.name value constant_values
         in
         define_constants acc t env constants ~constant_values ~body)
 
 (** Defines everything in the given components, in order. [body] receives the
     values of the constants. *)
 let rec define_components acc t env components ~constant_values
-    ~(body : constant_values:Simple.t String_map.t -> RE.t) =
+    ~(body : constant_values:Simple.t Name.Map.t -> RE.t) =
   match components with
   | [] -> body ~constant_values
   | component :: components -> (
@@ -307,12 +308,15 @@ let rec define_components acc t env components ~constant_values
       in
       let constant_values =
         List.fold_left
-          (fun values name -> String_map.add name (G.tagged_int t 0) values)
+          (fun values name -> Name.Map.add name (G.tagged_int t 0) values)
           constant_values names
       in
       Calls.unsupported_then acc t env
-        "constants defined in terms of themselves: %s"
-        (String.concat ", " names)
+        "constants defined in terms of themselves: %a"
+        (Format.pp_print_list
+           ~pp_sep:(fun ppf () -> Format.pp_print_string ppf ", ")
+           Name.print)
+        names
         ~after:
           (define_placeholders t constants
              ~body:
@@ -366,12 +370,12 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
         L.is_boxed_only decl
       then Simple.symbol ids.closure_symbol
       else
-        match closure (decl.name ^ "._boxed") with
+        match Option.bind decl.boxed_version closure with
         | Some boxed -> boxed
         | None ->
           Lcnf_error.error ?loc:decl.loc (Root_without_boxed_version decl.name))
     | Constant _ | Lazy_constant _ -> (
-      match String_map.find_opt decl.name constant_values with
+      match Name.Map.find_opt decl.name constant_values with
       | Some value -> value
       | None -> Lcnf_error.error ?loc:decl.loc (Root_not_computed decl.name))
     | Imported _ | Inlined_constant _ | Recomputed_constant _ | Runtime _
@@ -449,8 +453,8 @@ let create acc (t : G.t) env (program : L.t) ~module_symbol ~return_continuation
   let roots = List.filter (fun (decl : L.decl) -> decl.is_root) program.decls in
   let hidden = defined_symbols t program.decls in
   let body =
-    define_components acc t env (G.components t)
-      ~constant_values:String_map.empty ~body:(fun ~constant_values ->
+    define_components acc t env (G.components t) ~constant_values:Name.Map.empty
+      ~body:(fun ~constant_values ->
         define_module_block t ~module_symbol roots ~hidden ~constant_values
           ~body:(B.apply_cont return_continuation [Simple.symbol module_symbol]))
   in

@@ -70,7 +70,7 @@ type application =
 let closure_reference (env : E.t) name closure_symbol =
   let closure = Simple.symbol closure_symbol in
   match E.recursive_group env with
-  | Some (names, coercion) when List.exists (String.equal name) names ->
+  | Some (names, coercion) when L.Name.Set.mem name names ->
     Simple.apply_coercion closure coercion
   | Some _ | None -> closure
 
@@ -187,12 +187,11 @@ let site (env : E.t) =
   match E.decl env with
   | None -> "in the initialisation of the module"
   | Some decl -> (
-    "in " ^ L.display_name decl.name
-    ^
     match decl.loc with
-    | None -> ""
+    | None -> Format.asprintf "in %a" L.Name.print decl.name
     | Some loc ->
-      Printf.sprintf " (%s:%d)" loc.loc_start.pos_fname loc.loc_start.pos_lnum)
+      Format.asprintf "in %a (%s:%d)" L.Name.print decl.name
+        loc.loc_start.pos_fname loc.loc_start.pos_lnum)
 
 let stubbed = "; it was compiled with -lean-stub-missing-externs"
 
@@ -203,8 +202,11 @@ let missing_extern_message env c_name =
     (if !Oxcaml_flags.lean_stub_missing_externs then stubbed else "")
 
 let missing_declaration_message env name =
-  Printf.sprintf "%s, used %s, has no code because Lean provided none%s"
-    (L.display_name name) (site env) stubbed
+  Format.asprintf "%a, used %s, has no code because Lean provided none%s"
+    L.Name.print name (site env) stubbed
+
+let unsupported_global name reason =
+  Unsupported_application (Format.asprintf "%a %s" L.Name.print name reason)
 
 let full_application acc t env name args =
   let args = E.simples_of_args acc env args in
@@ -212,8 +214,8 @@ let full_application acc t env name args =
   (match Option.bind global G.decl with
   | Some decl when List.compare_lengths args decl.params <> 0 ->
     Misc.fatal_errorf
-      "Lcnf_calls: %s applied to %d arguments (Lcnf.read_file checks arities)"
-      name (List.length args)
+      "Lcnf_calls: %a applied to %d arguments (Lcnf.read_file checks arities)"
+      L.Name.print name (List.length args)
   | Some _ | None -> ());
   match global with
   | Some (Function { decl; ids }) ->
@@ -234,13 +236,12 @@ let full_application acc t env name args =
     Failing_application (missing_extern_message env c_name)
   | Some Missing_declaration ->
     Failing_application (missing_declaration_message env name)
-  | Some (Unsupported_global reason) ->
-    Unsupported_application (L.display_name name ^ " " ^ reason)
+  | Some (Unsupported_global reason) -> unsupported_global name reason
   | None ->
     Misc.fatal_errorf
-      "Lcnf_calls: unknown declaration %s (Lcnf.read_file checks that each is \
+      "Lcnf_calls: unknown declaration %a (Lcnf.read_file checks that each is \
        declared or missing)"
-      name
+      L.Name.print name
 
 let partial_application acc t env name args =
   let apply callee =
@@ -260,13 +261,13 @@ let partial_application acc t env name args =
     failing_closure acc t (missing_extern_message env c_name)
   | Some Missing_declaration ->
     failing_closure acc t (missing_declaration_message env name)
-  | Some (Unsupported_global reason) ->
-    Unsupported_application (L.display_name name ^ " " ^ reason)
+  | Some (Unsupported_global reason) -> unsupported_global name reason
   | Some
       ( Imported _ | Runtime _ | Constant _ | Inlined_constant _
       | Lazy_constant _ | Recomputed_constant _ | External _ )
   | None ->
-    Unsupported_application ("partial application of " ^ name)
+    Unsupported_application
+      (Format.asprintf "partial application of %a" L.Name.print name)
 
 let closure_application acc env closure args =
   closure_call

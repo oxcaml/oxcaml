@@ -33,7 +33,7 @@ type error =
         actual : string
       }
   | Too_many_parameters of
-      { decl : string;
+      { decl : Lcnf.Name.t;
         params : int
       }
   | Runtime_lacks of string
@@ -48,14 +48,14 @@ type error =
       { ctor : Lcnf.ctor;
         base : int
       }
-  | Root_without_boxed_version of string
-  | Root_not_computed of string
-  | Root_without_code of string
+  | Root_without_boxed_version of Lcnf.Name.t
+  | Root_not_computed of Lcnf.Name.t
+  | Root_without_code of Lcnf.Name.t
   | Unsupported_code of
       { module_name : string;
         reasons : string list
       }
-  | In_declaration of string * error
+  | In_declaration of Lcnf.Name.t * error
 
 exception Error of Location.t * error
 
@@ -86,7 +86,7 @@ let in_file file f =
 
 let rec report_error ppf error =
   let open Format_doc in
-  let name = Lcnf.display_name in
+  let name = Lcnf.Name.display in
   match error with
   | Wrong_unit_name { module_name; expected; actual } ->
     fprintf ppf

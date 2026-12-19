@@ -51,11 +51,11 @@ type function_definition =
   }
 
 (** The code of a function. If the function is defined recursively,
-    [recursive_group] lists the functions of its recursive group. *)
+    [recursive_group] contains the functions of its recursive group. *)
 val function_code :
   Lcnf_acc.t ->
   Lcnf_globals.t ->
-  recursive_group:string list option ->
+  recursive_group:Lcnf.Name.Set.t option ->
   function_definition ->
   Code.t
 

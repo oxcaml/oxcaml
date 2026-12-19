@@ -37,7 +37,7 @@ type t =
     return_ty : L.ty;
     exn_continuation : Exn_continuation.t;
     alloc_region : Variable.t;
-    recursive_group : (string list * Coercion.t) option;
+    recursive_group : (L.Name.Set.t * Coercion.t) option;
     decl : L.decl option;
     dbg : Debuginfo.t
   }

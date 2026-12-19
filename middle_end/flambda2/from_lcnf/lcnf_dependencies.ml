@@ -27,7 +27,6 @@
  ******************************************************************************)
 
 module L = Lcnf
-module String_map = Misc.Stdlib.String.Map
 module Int = Numbers.Int
 module SCC = Strongly_connected_components.Make (Int)
 
@@ -72,20 +71,20 @@ let components (decls : L.decl list) ~init_order =
   in
   let index_of_name =
     List.fold_left
-      (fun map (index, (decl : L.decl)) -> String_map.add decl.name index map)
-      String_map.empty indexed
+      (fun map (index, (decl : L.decl)) -> L.Name.Map.add decl.name index map)
+      L.Name.Map.empty indexed
   in
   (* Initialisations with effects happen in the given order, so each such
      declaration is made to depend on the one before it. *)
   let rec predecessors names map =
     match names with
     | previous :: (name :: _ as names) ->
-      predecessors names (String_map.add name previous map)
+      predecessors names (L.Name.Map.add name previous map)
     | [] | [_] -> map
   in
-  let predecessors = predecessors init_order String_map.empty in
+  let predecessors = predecessors init_order L.Name.Map.empty in
   let dependencies (decl : L.decl) =
-    Option.to_list (String_map.find_opt decl.name predecessors)
+    Option.to_list (L.Name.Map.find_opt decl.name predecessors)
     @ dependencies decl
   in
   let graph =
@@ -93,7 +92,7 @@ let components (decls : L.decl list) ~init_order =
       (fun graph (index, decl) ->
         let dependencies =
           List.filter_map
-            (fun name -> String_map.find_opt name index_of_name)
+            (fun name -> L.Name.Map.find_opt name index_of_name)
             (dependencies decl)
         in
         Int.Map.add index (Int.Set.of_list dependencies) graph)
