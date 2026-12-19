@@ -2374,6 +2374,43 @@ let check_dedicated_chain () =
   check_with_task_stacks "dedicated tasks that wait for dedicated tasks"
     ~runparam:"d=4" ~env:["LEAN_NUM_THREADS=1"] ["dedicated-chain"]
 
+(* A dedicated task started while a dedicated domain is ending gets a domain.
+   The child, run with the argument [dedicated-turns], may have four domains
+   ([d=4]) and has one worker, so two dedicated tasks may have domains. One of
+   them runs until it is told to stop. The others are short, and each is
+   started as soon as the one before it has finished, while the domain of that
+   one is still ending. The child polls for each of them, and exits with status
+   3 if one has not finished after ten seconds. A task whose domain could not
+   be created at once used to be delayed until the long task had finished. *)
+let start_dedicated_tasks_in_turn () =
+  Lean_task.init ();
+  let stop = Atomic.make false in
+  let long =
+    Lean_task.spawn
+      (fun () ->
+        while not (Atomic.get stop) do
+          Unix.sleepf 0.001
+        done)
+      ~priority:9
+  in
+  (* The pool has its worker from this point. *)
+  Lean_task.get (Lean_task.spawn (fun () -> ()) ~priority:0);
+  for _ = 1 to 2000 do
+    let short = Lean_task.spawn (fun () -> ()) ~priority:9 in
+    let start = Unix.gettimeofday () in
+    while not (Lean_task.finished short) do
+      if Unix.gettimeofday () -. start > 10. then Unix._exit 3;
+      Unix.sleepf 0.00001
+    done
+  done;
+  Atomic.set stop true;
+  Lean_task.get long;
+  exit 0
+
+let check_dedicated_turns () =
+  check_with_task_stacks "dedicated tasks started one after another"
+    ~runparam:"d=4" ~env:["LEAN_NUM_THREADS=1"] ["dedicated-turns"]
+
 (* A failure to create a domain for the pool is not permanent. The child, run
    with the argument [spawn-recovers], may have three domains ([d=3]). While two
    domains of the host exist, no worker can be created, and a task runs where it
@@ -3271,6 +3308,7 @@ let check_all () =
   check_polling_callback ();
   check_dedicated_flood ();
   check_dedicated_chain ();
+  check_dedicated_turns ();
   check_spawn_recovers ();
   check_thread_limit ();
   check_interrupted_waits ();
@@ -3322,6 +3360,7 @@ let () =
   | [_; "polling-callback"] -> poll_in_callback ()
   | [_; "dedicated-flood"] -> flood_with_dedicated_tasks ()
   | [_; "dedicated-chain"] -> wait_in_dedicated_tasks ()
+  | [_; "dedicated-turns"] -> start_dedicated_tasks_in_turn ()
   | [_; "spawn-recovers"] -> recover_from_failed_spawn ()
   | [_; "interrupted-waits"] -> wait_while_interrupted ()
   | [_; "many-promises"] -> wait_with_many_promises ()

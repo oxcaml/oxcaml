@@ -367,6 +367,13 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     such limit. If no domain can be created for a dedicated task and no
     dedicated domain exists, the task is queued in the pool with the
     highest priority.
+  - A domain that has run its last dedicated task takes a moment to end,
+    and still counts against the number of domains that OxCaml allows
+    until it has. The code that starts a dedicated task in that moment,
+    when every other domain is in use, waits for the domain to end. It
+    stops waiting one second after a dedicated task last finished. The
+    task is then delayed as it would be beyond the limit, until another
+    dedicated task finishes.
   - The main task or a dedicated task that waits for a delayed task runs
     it on its own stack. Dedicated tasks that wait for dedicated tasks
     therefore end, however many there are. `IO.Process.output` and

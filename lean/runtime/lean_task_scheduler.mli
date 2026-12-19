@@ -105,6 +105,12 @@ val at_capacity : 'a t -> resolving:int -> bool
     Sleeping tasks with dedicated domains are not counted. *)
 val quiet : 'a t -> bool
 
+(** Whether the domains counted in the state, together with the main domain, are
+    no more than [max_domains]. If a domain cannot be created although there is
+    room, either a dedicated domain that is no longer counted has yet to end, or
+    a host program has domains of its own. *)
+val has_room : 'a t -> bool
+
 (** Whether something is queued that only a worker sleeping inside a task can
     run, because no more domains can be created and every worker is asleep. *)
 val needs_help : 'a t -> bool

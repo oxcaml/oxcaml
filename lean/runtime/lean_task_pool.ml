@@ -186,6 +186,12 @@ let queue_priority = function
   | Dedicated -> Scheduler.max_priority
   | Synchronous -> Lean_exit.internal_panic "a synchronous task was queued"
 
+(** Whether [exn], raised by [Domain.spawn], means that every domain that the
+    program may have is in use ([caml_domain_spawn]). *)
+let no_free_domain = function
+  | Failure message -> String.equal message "failed to allocate domain"
+  | _ -> false
+
 (** Called when [Domain.spawn] raises [exn]. If the system could not create a
     thread, or memory ran out, the program ends, as in Lean. Otherwise the
     caller continues without the domain. Nothing is printed if the exception
@@ -211,7 +217,7 @@ let spawn_failed =
       Lean_exit.abort ()
     | _ ->
       let capacity =
-        String.equal message "failed to allocate domain"
+        no_free_domain exn
         || String.equal message "domain creation not allowed during shutdown"
       in
       if (not capacity) && not (Atomic.exchange reported true)
@@ -230,6 +236,30 @@ let allow_spawns () =
     (Atomic.get scheduler).worker_limit < Scheduler.hard_worker_limit
     && Backoff.now () - Atomic.get last_failed_spawn >= Backoff.first_wait
   then change Scheduler.allow_spawns
+
+(** When a dedicated domain last finished a task, on the clock of [Backoff.now].
+*)
+let last_dedicated_finish = Atomic.make (-Backoff.longest_wait)
+
+(** Creates a domain that runs [body], for dedicated tasks. A dedicated domain
+    that has finished its tasks is no longer counted by the scheduler, but is
+    one of the domains of the program until it has ended. If every domain is in
+    use although the scheduler has room for this one ([Scheduler.has_room]), and
+    a dedicated domain finished a task during the last second, the creation is
+    therefore tried again. *)
+let rec spawn_dedicated (body : unit -> unit) =
+  match
+    (Domain.Safe.spawn [@alert "-use_multicore"]) (fun () ->
+        Lean_exn.with_async_exns body)
+  with
+  | (_ : unit Domain.t) -> ()
+  | exception exn
+    when no_free_domain exn
+         && Scheduler.has_room (Atomic.get scheduler)
+         && Backoff.now () - Atomic.get last_dedicated_finish
+            < Backoff.longest_wait ->
+    Backoff.pause ();
+    spawn_dedicated body
 
 (* The functions below are mutually recursive for two reasons. Finishing a task
    starts the tasks that depend on it ([finish], [notify], [start]), and a
@@ -313,11 +343,8 @@ and start_dedicated (cell : cell) =
       Context.set_dedicated ();
       run_dedicated (Start cell)
     in
-    match
-      (Domain.Safe.spawn [@alert "-use_multicore"]) (fun () ->
-          Lean_exn.with_async_exns body)
-    with
-    | (_ : unit Domain.t) -> ()
+    match spawn_dedicated body with
+    | () -> ()
     | exception ((Failure _ | Sys_error _ | Out_of_memory) as exn) ->
       spawn_failed exn;
       (* As no domain could be created for it, the task is delayed. If no
@@ -334,6 +361,7 @@ and start_dedicated (cell : cell) =
     until none is left. *)
 and run_dedicated item =
   run_item item ~fiber:false;
+  Atomic.set last_dedicated_finish (Backoff.now ());
   match update Scheduler.next_delayed with
   | Some item -> run_dedicated item
   | None -> settled ()

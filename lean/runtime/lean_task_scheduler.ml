@@ -118,6 +118,8 @@ let at_capacity s ~resolving = running s - resolving >= max_workers
 
 let quiet s = s.queued = 0 && running s = 0 && s.dedicated_running = 0
 
+let has_room s = s.workers + s.dedicated_domains < max_domains
+
 let needs_help s =
   s.queued > 0 && s.idle = 0 && s.workers >= s.worker_limit && running s = 0
 
