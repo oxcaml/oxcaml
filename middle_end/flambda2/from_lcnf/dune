@@ -14,6 +14,7 @@
   lcnf_calls
   lcnf_match
   lcnf_dependencies
+  lcnf_expr
   lcnf_unit
   lcnf_to_flambda)
  (instrumentation (backend bisect_ppx))
