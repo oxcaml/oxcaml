@@ -32,12 +32,17 @@ let can_unbox_parameters fun_info f =
      call from the same call site, one could enforce somehow that they
      have the same signature. *)
   Call_graph_analysis.direct_calls_only fun_info f
+  (* Direct calls to a [Code] target a specialized Wasm function with unboxed
+     parameters, while closure and cross-unit calls go through a boxing
+     wrapper. *)
+  || Call_graph_analysis.code_calls_can_be_specialized fun_info f
 
 let can_unbox_return_value fun_info f =
   (* Unboxing return values can unoptimize a tail call. Since we are
      never unboxing then reboxing a value, this can only happen once
      in a sequence of tail calls, so this is not an issue. *)
   Call_graph_analysis.direct_calls_only fun_info f
+  || Call_graph_analysis.code_calls_can_be_specialized fun_info f
 
 module Integer = struct
   type kind =
@@ -258,6 +263,13 @@ module Domain = struct
           (Array.to_list t)
 end
 
+let rec iter_params_and_args ~f params args =
+  match params, args with
+  | p :: params, a :: args ->
+      f p a;
+      iter_params_and_args ~f params args
+  | _ -> ()
+
 let update_deps st { blocks; _ } =
   let add_dep st x y = Var.Tbl.set st.deps y (x :: Var.Tbl.get st.deps y) in
   Addr.Map.iter
@@ -286,6 +298,14 @@ let update_deps st { blocks; _ } =
                   | Pc _ -> ()
                   | Pv y -> add_dep st x y)
                 lst
+          | Let (x, Apply_code { code; args; _ }) -> (
+              (match st.defs.(Var.idx code) with
+              | Expr (Code { params; _ }) ->
+                  iter_params_and_args params args ~f:(fun p a -> add_dep st p a)
+              | Expr _ | Phi _ -> ());
+              match Var.Map.find_opt code st.return_values with
+              | Some s -> Var.Set.iter (fun y -> add_dep st x y) s
+              | None -> ())
           | _ -> ()))
     blocks
 
@@ -341,12 +361,31 @@ let collect_parameter_type_hints { blocks; _ } =
     blocks;
   h
 
+let collect_code_arguments ~global_flow_state ~fun_info { blocks; _ } =
+  let h = Var.Hashtbl.create 16 in
+  let add p a =
+    Var.Hashtbl.replace h p (a :: Option.value ~default:[] (Var.Hashtbl.find_opt h p))
+  in
+  let collect i =
+    match i with
+    | Let (_, Apply_code { code; args; _ }) when can_unbox_parameters fun_info code -> (
+        match global_flow_state.Global_flow.defs.(Var.idx code) with
+        | Expr (Code { params; _ }) -> iter_params_and_args ~f:add params args
+        | _ -> ())
+    | _ -> ()
+  in
+  Addr.Map.iter (fun _ block -> List.iter ~f:collect block.body) blocks;
+  h
+
 type st =
   { global_flow_state : Global_flow.state
   ; global_flow_info : Global_flow.info
   ; boxed_function_parameters : Var.ISet.t
   ; parameter_type_hints : typ Var.Hashtbl.t
   ; fun_info : Call_graph_analysis.t
+  ; code_arguments : Var.t list Var.Hashtbl.t
+        (** Maps each unboxable [Code] parameter to the arguments passed to it
+            by [Apply_code] calls. *)
   }
 
 let rec constant_type (c : constant) =
@@ -432,6 +471,40 @@ let reset () = String.Hashtbl.reset primitive_types
 
 let register_prim nm ~unbox typ = String.Hashtbl.replace primitive_types nm (unbox, typ)
 
+let apply_code_type st approx code : Domain.t =
+  match st.global_flow_state.defs.(Var.idx code) with
+  | Expr (Code _) -> (
+      (* Infer the result from the code's return values. *)
+      match Var.Map.find_opt code st.global_flow_state.return_values with
+      | Some s ->
+          let res = Domain.join_set (fun y -> Var.Tbl.get approx y) s in
+          if can_unbox_return_value st.fun_info code then res else Domain.box res
+      | None -> Top)
+  | Expr _ | Phi _ -> Top
+
+(* The hint gives the type of a [Code] parameter, which holds for every
+   caller. The arguments of the [Apply_code] calls only choose between its
+   boxed and unboxed representations: the other callers go through a wrapper
+   that converts from the boxed one (see [Generate.code_direct_function]). *)
+let hinted_parameter_type st approx x ~(hint : typ) : Domain.t =
+  match Var.Hashtbl.find_opt st.code_arguments x with
+  | None -> hint
+  | Some args -> (
+      let arguments =
+        List.fold_left
+          ~f:(fun t a -> Domain.join (Var.Tbl.get approx a) t)
+          ~init:Domain.bot
+          args
+      in
+      match hint, arguments with
+      | Int Ref, Int Ref -> hint
+      | Int Ref, Int _ ->
+          (* The unboxed kind must fit every integer, not only the arguments
+             of the direct calls. *)
+          Int (if Config.Flag.portable_int () then Large_normalized else Small_normalized)
+      | Number (n, Boxed), Number (n', Unboxed) when Poly.equal n n' -> arguments
+      | _ -> hint)
+
 let propagate st approx x : Domain.t =
   match st.global_flow_state.defs.(Var.idx x) with
   | Phi { known; others; unit } -> (
@@ -443,7 +516,7 @@ let propagate st approx x : Domain.t =
       match res with
       | Top -> (
           match Var.Hashtbl.find_opt st.parameter_type_hints x with
-          | Some t -> t
+          | Some hint -> hinted_parameter_type st approx x ~hint
           | None -> Top)
       | _ -> res)
   | Expr e -> (
@@ -454,8 +527,8 @@ let propagate st approx x : Domain.t =
       | External_code _
       | Set_of_closures _
       | Project_function_slot _
-      | Project_value_slot _
-      | Apply_code _ -> Top
+      | Project_value_slot _ -> Top
+      | Apply_code { code; _ } -> apply_code_type st approx code
       | Block (_, lst, _, _) ->
           Tuple
             (Array.mapi
@@ -477,30 +550,13 @@ let propagate st approx x : Domain.t =
               (("caml_check_bound" | "caml_check_bound_float" | "caml_check_bound_gen"), _)
           , [ Pv y; _ ] ) -> Var.Tbl.get approx y
       | Prim ((Array_get | Extern ("caml_array_unsafe_get", _)), [ Pv y; _ ]) -> (
-          match Var.Tbl.get st.global_flow_info.info_approximation y with
-          | Values { known; others } ->
-              Domain.join_set
-                ~others
-                (fun z ->
-                  match st.global_flow_state.defs.(Var.idx z) with
-                  | Expr (Block (_, lst, _, _)) ->
-                      let m =
-                        match st.global_flow_state.mutable_fields.(Var.idx z) with
-                        | No_field -> false
-                        | Some_fields _ | All_fields -> true
-                      in
-                      if m
-                      then Top
-                      else
-                        Domain.box
-                          (Array.fold_left
-                             ~f:(fun acc t -> Domain.join (Var.Tbl.get approx t) acc)
-                             ~init:Domain.bot
-                             lst)
-                  | Expr (Closure _) -> Bot
-                  | Phi _ | Expr _ -> assert false)
-                known
-          | Top -> Top)
+          (* Like [Field], use the type of the array rather than the
+             approximation of [Global_flow], which does not track constant
+             arrays. *)
+          match Var.Tbl.get approx y with
+          | Tuple t -> Array.fold_left ~f:Domain.join ~init:Domain.bot t
+          | Bot -> Bot
+          | _ -> Top)
       | Prim (Array_get, _) -> Top
       | Prim ((Vectlength _ | Not | IsInt | Eq | Neq | Lt | Le | Ult), _) ->
           Int Small_normalized
@@ -614,6 +670,15 @@ let type_specialized_primitive types global_flow_state name args =
       | _ -> false)
   | _ -> false
 
+let box_code_arguments st types ~box ~code ~args =
+  match st.global_flow_state.defs.(Var.idx code) with
+  | Expr (Code { params; _ }) when can_unbox_parameters st.fun_info code ->
+      iter_params_and_args params args ~f:(fun p a ->
+          match Var.Tbl.get types p with
+          | Number (_, Unboxed) -> ()
+          | _ -> box a)
+  | _ -> List.iter ~f:box args
+
 let box_numbers p st types =
   (* We box numbers eagerly if the boxed value is ever used. *)
   let should_box = Var.ISet.empty () in
@@ -636,8 +701,18 @@ let box_numbers p st types =
                   then
                     let s = Var.Map.find g st.global_flow_info.info_return_vals in
                     Var.Set.iter box s)
+          | Expr (Apply_code { code; _ }) -> (
+              if can_unbox_return_value st.fun_info code
+              then
+                match Var.Map.find_opt code st.global_flow_info.info_return_vals with
+                | Some s -> Var.Set.iter box s
+                | None -> ())
           | Expr _ -> ()
-          | Phi { known; _ } -> Var.Set.iter box known)
+          | Phi { known; _ } -> (
+              Var.Set.iter box known;
+              match Var.Hashtbl.find_opt st.code_arguments y with
+              | Some args -> List.iter ~f:box args
+              | None -> ()))
       | Number (_, Boxed) | Int _ | Tuple _ | Bigarray _ | Null | Bot -> ())
   in
   Code.fold_closures
@@ -663,9 +738,9 @@ let box_numbers p st types =
                       List.iter ~f:(fun (_, y) -> box y) value_slots
                   | Project_function_slot { closure; _ }
                   | Project_value_slot { closure; _ } -> box closure
-                  | Apply_code { code = _; closure; args } ->
+                  | Apply_code { code; closure; args } ->
                       Option.iter ~f:box closure;
-                      List.iter ~f:box args
+                      box_code_arguments st types ~box ~code ~args
                   | Code _ | External_code _ -> ()
                   | Prim (Extern (s, _), args) ->
                       if
@@ -727,6 +802,7 @@ let f ~global_flow_state ~global_flow_info ~fun_info ~deadcode_sentinel p =
     ; boxed_function_parameters
     ; parameter_type_hints
     ; fun_info
+    ; code_arguments = collect_code_arguments ~global_flow_state ~fun_info p
     }
   in
   let types = solver st in
