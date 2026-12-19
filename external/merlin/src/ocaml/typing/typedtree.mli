@@ -363,7 +363,7 @@ and 'k pattern_desc =
   | Tpat_addr :
       Types.mutability * Jkind.sort * value general_pattern ->
       value pattern_desc
-        (** addr_ P        (flag = Mutable)
+        (** &^P            (flag = Mutable)
             addr_imm_ P    (flag = Immutable) *)
   | Tpat_deref : {
       pattern: value general_pattern option;
@@ -374,8 +374,8 @@ and 'k pattern_desc =
       mode: Mode.With_regionality.l;
       type_expr: Types.type_expr;
     } -> value pattern_desc
-        (** deref_ x         (pattern = None)
-            P as deref_ x    (pattern = Some P) *)
+        (** !^x          (pattern = None)
+            P as !^x     (pattern = Some P) *)
   | Tpat_lazy : value general_pattern -> value pattern_desc
         (** lazy P *)
   (* computation patterns *)

@@ -186,8 +186,8 @@ let fatal_var_lpoly lpoly =
 
 (* Dereference patterns
 
-   A dereference pattern [deref_ x] matches a value stored in a block and binds
-   [x] to the address of its position. A [deref_address] tracks what [deref_ x]
+   A dereference pattern [!^x] matches a value stored in a block and binds
+   [x] to the address of its position. A [deref_address] tracks what [!^x]
    at this position would bind. *)
 
 type deref_field =
@@ -1583,7 +1583,7 @@ let can_group discr pat =
       true
   | Addr (mut1, _), Addr (mut2, _) -> mut1 = mut2
   | Addr _, Any ->
-      (* [addr_ _] and [_] can be grouped together: this might cause [Pget_ptr]
+      (* [&^_] and [_] can be grouped together: this might cause [Pget_ptr]
          to be executed even in the [_] branch. That's okay because addresses
          are always safe to read. *)
       true

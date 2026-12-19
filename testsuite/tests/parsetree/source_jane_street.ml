@@ -2075,34 +2075,34 @@ type addr_variant = K of u addr | L of u addr_imm
 |}]
 
 let f = function
-  | K addr_ (A foo) -> foo
-  | K addr_ (B _ | C _ | D) -> ()
+  | K &^(A foo) -> foo
+  | K &^(B _ | C _ | D) -> ()
   | L _ -> ()
 [%%expect{|
 val f : addr_variant -> unit = <fun>
 |}]
 
-let f (addr_ x) = x
+let f (&^x) = x
 [%%expect{|
 val f : 'a addr -> 'a = <fun>
 |}]
 
-let f (addr_ (addr_ x)) = x
+let f (&^(&^x)) = x
 [%%expect{|
 val f : 'a addr addr -> 'a = <fun>
 |}]
 
-let f (addr_ x : int addr) = x
+let f (&^x : int addr) = x
 [%%expect{|
 val f : int addr -> int = <fun>
 |}]
 
-let f (addr_ x : string addr @ local) = x
+let f (&^x : string addr @ local) = x
 [%%expect{|
 val f : string addr @ local -> string @ local = <fun>
 |}]
 
-let f a = let addr_ x = a in x
+let f a = let &^x = a in x
 [%%expect{|
 val f : 'a addr -> 'a = <fun>
 |}]
@@ -2143,12 +2143,12 @@ val f : 'a addr_imm -> 'a = <fun>
 (************************)
 (* Dereference patterns *)
 
-let f (deref_ a, deref_ b) = #(a, b)
+let f (!^a, !^b) = #(a, b)
 [%%expect{|
 val f : 'a * 'b -> #('a addr_imm * 'b addr_imm) = <fun>
 |}]
 
-let f ({ contents = (x as deref_ a) as y }) = #(x, a, y)
+let f ({ contents = (x as !^a) as y }) = #(x, a, y)
 [%%expect{|
 val f : 'a ref -> #('a * 'a addr * 'a) = <fun>
 |}]
