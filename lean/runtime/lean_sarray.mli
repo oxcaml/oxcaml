@@ -48,7 +48,10 @@ module type S = sig
   (** An array of [element]s whose leaves are [buffer]s. *)
   type nonrec t = (buffer, element) t
 
-  (** The empty array. No capacity is reserved. *)
+  (** A new empty array. *)
+  val empty : unit -> t
+
+  (** The same as [empty]. The capacity is ignored. *)
   val create : capacity:int -> t
 
   (** An array of the given size in which every element is the given element.

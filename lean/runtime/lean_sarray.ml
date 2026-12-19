@@ -43,6 +43,8 @@ module type S = sig
 
   type nonrec t = (buffer, element) t
 
+  val empty : unit -> t
+
   val create : capacity:int -> t
 
   val make : int -> element -> t

@@ -128,9 +128,11 @@ let lean_array_fswap (a : 'a lean_array) i j : 'a lean_array =
   then out_of_bounds j ~size:n
   else Lean_array.swap a i j
 
+(* No room is reserved for the elements. A capacity that Lean could not
+   allocate ends the program, as in Lean. *)
 let lean_mk_empty_array_with_capacity (n : nat) : 'a lean_array =
-  Lean_array.create
-    ~capacity:(count_words n ~limit:Sys.max_array_length ~below_bits:63)
+  let (_ : int) = count_words n ~limit:Sys.max_array_length ~below_bits:63 in
+  Lean_array.empty ()
 
 (* Lean reads the size from any [Nat] below [2^64]. *)
 let lean_mk_array n (v : 'a) : 'a lean_array =
@@ -161,7 +163,8 @@ let[@inline] byte v = Char.unsafe_chr (tag v)
 let[@inline] byte_size (b : byte_array) = Lean_sarray.size b
 
 let lean_mk_empty_byte_array (n : nat) : byte_array =
-  Byte_array.create ~capacity:(count n ~limit:Sys.max_string_length)
+  let (_ : int) = count n ~limit:Sys.max_string_length in
+  Byte_array.empty ()
 
 let lean_byte_array_mk (a : int lean_array) =
   Byte_array.init (Lean_array.size a) (fun i ->
@@ -305,8 +308,10 @@ type float_array = Float_array.t
 let[@inline] floats_size (a : float_array) = Lean_sarray.size a
 
 let lean_mk_empty_float_array (n : nat) : float_array =
-  Float_array.create
-    ~capacity:(count_words n ~limit:Sys.max_floatarray_length ~below_bits:63)
+  let (_ : int) =
+    count_words n ~limit:Sys.max_floatarray_length ~below_bits:63
+  in
+  Float_array.empty ()
 
 let lean_float_array_mk (a : float lean_array) =
   Float_array.init (Lean_array.size a) (fun i -> of_value (Lean_array.get a i))

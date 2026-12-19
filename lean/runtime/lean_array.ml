@@ -81,7 +81,7 @@ module Vector = Lean_vector.Make (Leaf)
 
 type t = Vector.t
 
-let create ~capacity:_ = Vector.empty ()
+let empty = Vector.empty
 
 let make = Vector.make
 

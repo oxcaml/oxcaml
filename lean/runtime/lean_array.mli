@@ -37,8 +37,8 @@
     with tag 0 and up to 32 elements. *)
 type t
 
-(** The empty array. No capacity is reserved. *)
-val create : capacity:int -> t
+(** A new empty array. *)
+val empty : unit -> t
 
 (** An array of the given size in which every element is the given element. The
     size must not be negative. *)
