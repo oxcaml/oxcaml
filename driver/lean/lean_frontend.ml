@@ -49,9 +49,30 @@ let lean_not_found ~what =
     what
     !Oxcaml_flags.lean_executable
 
-(* Runs [command], which is described by [what]. If the command fails, the
-   failure is reported after the output of the command. *)
-let run ~what command =
+(* The command that runs Lean with [arguments], and with its standard output
+   redirected to [stdout] if given. Lean looks up the modules imported by a
+   module in the directories of [path]. The exporter locates Lean's libraries
+   by running [lean], so the directory of the executable must be in PATH. *)
+let lean_command ~path ?stdout arguments =
+  let executable = !Oxcaml_flags.lean_executable in
+  let search =
+    if
+      Filename.is_implicit executable
+      && String.equal (Filename.basename executable) executable
+    then ""
+    else
+      Printf.sprintf "PATH=%s:\"$PATH\" "
+        (Filename.quote (Filename.dirname executable))
+  in
+  Printf.sprintf "%sLEAN_PATH=%s %s" search
+    (Filename.quote (String.concat ":" path))
+    (Filename.quote_command executable ?stdout arguments)
+
+(* Runs Lean as described for [lean_command], for the step of the compilation
+   described by [what]. If Lean fails, the failure is reported after the
+   output of Lean. *)
+let run_lean ~what ~path ?stdout arguments =
+  let command = lean_command ~path ?stdout arguments in
   match command_status command with
   | 0 -> ()
   | 127 -> lean_not_found ~what
@@ -60,7 +81,6 @@ let run ~what command =
         command
 
 let ( / ) = Filename.concat
-let quote = Filename.quote
 
 let read_lines file =
   if Sys.file_exists file then
@@ -391,23 +411,6 @@ let check_no_colon ~what dir =
        would search other directories. Rename it, or name it through a link."
       what dir
 
-(* Lean looks up the modules imported by a module in the directories of
-   [path]. The exporter locates Lean's libraries by running [lean], so the
-   directory of the executable must be in PATH. *)
-let lean ~path arguments =
-  let executable = !Oxcaml_flags.lean_executable in
-  let search =
-    if
-      Filename.is_implicit executable
-      && String.equal (Filename.basename executable) executable
-    then ""
-    else
-      Printf.sprintf "PATH=%s:\"$PATH\" " (quote (Filename.dirname executable))
-  in
-  Printf.sprintf "%sLEAN_PATH=%s %s %s" search
-    (quote (String.concat ":" path))
-    (quote executable) arguments
-
 (** The directory containing the exporter, which is a Lean program. This is
     either one of the include directories or the directory in which the exporter
     is installed. *)
@@ -476,8 +479,8 @@ let compiler_digest =
     versions are recorded in [dir] unless they have been already. *)
 let check_versions ~dir ~export ~record =
   let found = temporary "VERSION" in
-  run ~what:"Asking Lean its version"
-    (lean ~path:[] (Printf.sprintf "--version > %s" (quote found)));
+  run_lean ~what:"Asking Lean its version" ~path:[] ~stdout:found
+    [ "--version" ];
   let versions =
     [
       "cmx-format " ^ Config.cmx_magic_number;
@@ -818,6 +821,20 @@ let elaborating ~file components =
   Printf.sprintf "%s: Lean's elaboration of the module %s" file
     (String.concat "." components)
 
+(* Elaborates the module of [file] with Lean, which writes the [.olean] file
+   [olean]. *)
+let elaborate ~file ~components ~path ~root olean =
+  run_lean
+    ~what:(elaborating ~file components)
+    ~path
+    (List.rev !Oxcaml_flags.lean_options
+    @ [ "--root=" ^ root; "-o"; olean; file ])
+
+(* Runs the exporter of [export] with [arguments], for the step described by
+   [what]. *)
+let run_exporter ~what ~path ~export arguments =
+  run_lean ~what ~path ("--run" :: (export / "LcnfExport.lean") :: arguments)
+
 let exporting ~file components =
   Printf.sprintf "%s: the export of the module %s from Lean" file
     (String.concat "." components)
@@ -826,14 +843,17 @@ let exporting ~file components =
    imports. *)
 let make_interface_olean ~dir ~export =
   if not (Sys.file_exists (dir / "LcnfInterface.olean")) then
-    run
+    run_lean
       ~what:
         (Printf.sprintf "Compiling the exporter's LcnfInterface.lean into %s"
            dir)
-      (lean ~path:[ dir ]
-         (Printf.sprintf "--root=%s -o %s %s" (quote export)
-            (quote (dir / "LcnfInterface.olean"))
-            (quote (export / "LcnfInterface.lean"))))
+      ~path:[ dir ]
+      [
+        "--root=" ^ export;
+        "-o";
+        dir / "LcnfInterface.olean";
+        export / "LcnfInterface.lean";
+      ]
 
 (* Compiles the units of Lean's libraries that the exporter wrote to [dir]
    and that have not been compiled yet, and adds them to the record of
@@ -1035,12 +1055,7 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
      one. *)
   let record = dir / (unit ^ ext_record) in
   write_lines record [];
-  run
-    ~what:(elaborating ~file components)
-    (lean ~path:[ dir ]
-       (Printf.sprintf "%s --root=%s -o %s %s"
-          (String.concat " " (List.rev_map quote !Oxcaml_flags.lean_options))
-          (quote root) (quote olean) (quote file)));
+  elaborate ~file ~components ~path:[ dir ] ~root olean;
   (* The exporter skips a module whose [.deps] file already exists. *)
   let deps = dir / (unit ^ ext_deps) in
   check_generated (dir / (unit ^ ".mli")) ~file ~unit ~components;
@@ -1048,12 +1063,8 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
   let main_file = dir / (unit ^ ext_main) in
   if Sys.file_exists main_file then Sys.remove main_file;
   let export_what = exporting ~file components in
-  run ~what:export_what
-    (lean ~path:[ dir ]
-       (Printf.sprintf "--run %s --closure %s %s"
-          (quote (export / "LcnfExport.lean"))
-          (quote dir)
-          (quote (String.concat "." components))));
+  run_exporter ~what:export_what ~path:[ dir ] ~export
+    [ "--closure"; dir; String.concat "." components ];
   let main = read_main main_file in
   (* The units that the module needs. Those with a record are units of the
      user's modules, and the others are units of Lean's libraries. *)
@@ -1172,12 +1183,7 @@ let compile_with_library compilers ~library ~export ~file ~root ~components
   let record = output_prefix ^ ext_record in
   write_lines record [];
   make_directory (Filename.dirname olean);
-  run
-    ~what:(elaborating ~file components)
-    (lean ~path:search
-       (Printf.sprintf "%s --root=%s -o %s %s"
-          (String.concat " " (List.rev_map quote !Oxcaml_flags.lean_options))
-          (quote root) (quote olean) (quote file)));
+  elaborate ~file ~components ~path:search ~root olean;
   (* The outputs of the command must be determined by its command line. A
      file under [module] makes Lean write more files, so -lean-module states
      whether the file is under [module], and this is checked here. *)
@@ -1199,15 +1205,10 @@ let compile_with_library compilers ~library ~export ~file ~root ~components
       (String.concat ", " module_files);
   let exported = temporary unit in
   let export_what = exporting ~file components in
-  run ~what:export_what
-    (lean ~path:search
-       (Printf.sprintf "--run %s --only %s --library %s %s %s"
-          (quote (export / "LcnfExport.lean"))
-          (quote (exported ^ ext_lcnf))
-          (quote library)
-          (String.concat " "
-             (List.map (fun dir -> "--known " ^ quote dir) known))
-          (quote (String.concat "." components))));
+  run_exporter ~what:export_what ~path:search ~export
+    ([ "--only"; exported ^ ext_lcnf; "--library"; library ]
+    @ List.concat_map (fun dir -> [ "--known"; dir ]) known
+    @ [ String.concat "." components ]);
   let main = read_main (exported ^ ext_main) in
   List.iter
     (fun extension ->
@@ -1402,12 +1403,8 @@ let make_library ~interface ~implementation ~create_archive ~obj_ext ~lib_ext
   let export_what =
     Printf.sprintf "the export of the modules of the library %s from Lean" dir
   in
-  run ~what:export_what
-    (lean ~path:[ dir ]
-       (Printf.sprintf "--run %s --closure %s --imports %s"
-          (quote (export / "LcnfExport.lean"))
-          (quote dir)
-          (String.concat " " (List.map quote modules))));
+  run_exporter ~what:export_what ~path:[ dir ] ~export
+    ("--closure" :: dir :: "--imports" :: modules);
   compile_library_units compilers ~dir
     (read_made ~what:export_what (dir / "ORDER"));
   write_lines (dir / complete_marker)
@@ -1432,10 +1429,7 @@ let print_dependencies files =
   (* The program reports its own errors. *)
   match
     command_status
-      (lean ~path:[]
-         (Printf.sprintf "--run %s %s"
-            (quote (export / "LcnfDeps.lean"))
-            (String.concat " " (List.map quote files))))
+      (lean_command ~path:[] ("--run" :: (export / "LcnfDeps.lean") :: files))
   with
   | 0 -> ()
   | 127 -> lean_not_found ~what:"-lean-deps"
