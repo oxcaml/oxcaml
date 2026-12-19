@@ -459,7 +459,7 @@ static void prepare_for_ephe_sweeping (caml_domain_state *domain_state)
   }
 }
 
-enum mark_flag { MARK_DEFAULT, MARK_NO_FINISH };
+enum mark_flag { MARK_DEFAULT, MARK_NO_FINISH, MARK_NO_EVENTS };
 static intnat mark(intnat budget, enum mark_flag flag);
 
 // call this once after calling mark with MARK_NO_FINISH
@@ -1713,7 +1713,11 @@ Caml_noinline static intnat do_some_marking(struct mark_stack* stk,
 
    This allows the MARK_NO_FINISH call to skip the end-of-marking work
    (setting marking_done and advancing the ephemeron round), since it will be
-   handled by the next MARK_DEFAULT call. */
+   handled by the next MARK_DEFAULT call.
+
+   if flag == MARK_NO_EVENTS, then mark behaves as for MARK_DEFAULT, but
+   logs no runtime events. Opportunistic slices use this: see
+   [opportunistic_events_add]. */
 static intnat mark(intnat budget, enum mark_flag flag) {
   caml_domain_state *domain_state = Caml_state;
   CAMLassert(caml_marking_started());
@@ -1740,6 +1744,19 @@ static intnat mark(intnat budget, enum mark_flag flag) {
         }
       } else if (flag == MARK_NO_FINISH) {
         break;
+      } else if (caml_global_roots_pending()) {
+        /* My mark stack is empty; but there are still some global roots
+           to mark. Scanning them consumes some budget. Keep scanning,
+           in one event span, until that puts something on my mark
+           stack. */
+        bool events = (flag != MARK_NO_EVENTS);
+        if (events) CAML_EV_BEGIN(EV_MAJOR_MARK_GLOBAL_ROOTS_SLICE);
+        do {
+          budget -= caml_global_roots_mark_some(&caml_darken, domain_state,
+                                                budget);
+        } while (budget > 0 && domain_state->mark_stack->count == 0 &&
+                 caml_global_roots_pending());
+        if (events) CAML_EV_END(EV_MAJOR_MARK_GLOBAL_ROOTS_SLICE);
       } else {
         domain_state->marking_done = 1;
         /* If we are the last domain with marking work left,
@@ -1867,6 +1884,7 @@ void caml_mark_roots_stw (int participant_count, caml_domain_state** barrier_par
     latest_sweep_work =
       diffmod (atomic_load (&total_work_completed), work_completed_at_sweep_start);
     atomic_store_relaxed(&global_roots_scanned, WORK_UNSTARTED);
+    caml_global_roots_prepare_to_mark();
 
     /* Any work incurred before the start of the marking phase prior
        to this one is definitely done by now. */
@@ -1900,8 +1918,9 @@ void caml_mark_roots_stw (int participant_count, caml_domain_state** barrier_par
     if (atomic_load_relaxed(&global_roots_scanned) == WORK_UNSTARTED &&
         atomic_compare_exchange_strong(&global_roots_scanned,
                                        &work_unstarted, WORK_STARTED)) {
-      /* This domain did the CAS, so this domain marks the roots */
-      caml_scan_global_roots(&caml_darken, domain);
+      /* This domain did the CAS, so this domain marks the non-incremental
+         global roots. Incremental global roots are marked later, in slices. */
+      caml_global_roots_start_marking(&caml_darken, domain);
       atomic_store_release(&global_roots_scanned, WORK_COMPLETE);
     }
   }
@@ -2263,6 +2282,8 @@ static bool is_complete_phase_sweep_and_mark_main (void)
     caml_gc_phase == Phase_sweep_and_mark_main &&
     caml_atomic_counter_value (&num_domains_to_sweep) == 0 &&
     caml_atomic_counter_value (&num_domains_to_mark) == 0 &&
+    /* All global roots have been claimed for marking and so marked. */
+    !caml_global_roots_pending() &&
 
     /* No domains are orphaning finalisers. */
     caml_atomic_counter_value (&num_domains_orphaning_finalisers) == 0 &&
@@ -2502,7 +2523,8 @@ mark_again:
 
     while (!domain_state->marking_done &&
            (budget = get_major_slice_markwork(mode)) > 0) {
-      intnat left = mark(budget, MARK_DEFAULT);
+      intnat left = mark(budget,
+                         events_begun ? MARK_DEFAULT : MARK_NO_EVENTS);
       intnat work_done = budget - left;
       /* It is possible to call caml_darken directly during marking,
          if we e.g. discover a continuation and mark its stack.

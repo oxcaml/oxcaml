@@ -454,6 +454,7 @@ struct gc_tweak {
 extern uintnat caml_small_heap_limit; /* see major_gc.c */
 extern uintnat caml_init_local_arena_bsize; /* see memory.c */
 extern uintnat caml_madvise_local_arenas; /* see memory.c */
+extern uintnat caml_incremental_global_roots; /* see globroots.c */
 
 static struct gc_tweak gc_tweaks[] = {
   { "custom_work_max_multiplier", &caml_custom_work_max_multiplier, 0 },
@@ -474,6 +475,7 @@ static struct gc_tweak gc_tweaks[] = {
   { "idle_stacks", &caml_idle_stacks, 0 },
   { "tick_use_usleep", &caml_tick_use_usleep, 0 },
   { "measure_frametables", &caml_measure_frametables, 0 },
+  { "incremental_global_roots", &caml_incremental_global_roots, 0 },
   { "override_max_domains_test_only_not_for_prod",
     &caml_override_max_domains, 0 },
 };

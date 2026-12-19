@@ -26,6 +26,13 @@
 void caml_scan_global_roots(scanning_action f, void* fdata);
 void caml_scan_global_young_roots(scanning_action f, void* fdata);
 
+/* Scanning of global roots by the major GC: see globroots.c */
+void caml_global_roots_prepare_to_mark(void);
+void caml_global_roots_start_marking(scanning_action f, void* fdata);
+bool caml_global_roots_pending(void);
+intnat caml_global_roots_mark_some(scanning_action f, void* fdata,
+                                   intnat max_work);
+
 #ifdef NATIVE_CODE
 void caml_register_dyn_globals(void **globals, int nglobals);
 #endif

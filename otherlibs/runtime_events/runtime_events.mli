@@ -494,6 +494,13 @@ Event spanning a domain cleaning ephemerons at the end of a minor collection.
 @since 5.4
 *)
 | EV_MINOR_DEPENDENT
+| EV_MAJOR_MARK_GLOBAL_ROOTS_SLICE
+(**
+Event spanning the marking of some global roots during the marking work of a
+major slice. The global roots which are not marked when marking starts (see
+[EV_MAJOR_MARK_ROOTS]) are marked incrementally, in many of these spans.
+Opportunistic slices do not emit it.
+*)
 
 (** Lifecycle events for Runtime_events and domains. *)
 type lifecycle =
