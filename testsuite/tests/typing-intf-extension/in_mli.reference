@@ -1,0 +1,5 @@
+File "in_mli.mli", line 1, characters 31-38:
+1 | module type T = module type of [%intf]
+                                   ^^^^^^^
+Error: [%intf] denotes the interface of the implementation being compiled.
+       It can only be used in a .ml file.

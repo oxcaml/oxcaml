@@ -303,8 +303,12 @@ let run config parsetree =
   Typecore.reset_delayed_checks ();
   let cached_result, cache_stat =
     match parsetree with
-    | `Implementation parsetree -> type_implementation config caught parsetree
-    | `Interface parsetree -> type_interface config caught parsetree
+    | `Implementation parsetree ->
+      Typemod.merlin_set_self_intf ~impl:true;
+      type_implementation config caught parsetree
+    | `Interface parsetree ->
+      Typemod.merlin_set_self_intf ~impl:false;
+      type_interface config caught parsetree
   in
   let stamp = Ident.get_currentstamp () in
   Typecore.reset_delayed_checks ();

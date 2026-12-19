@@ -1,0 +1,5 @@
+File "no_mli.ml", line 1, characters 8-15:
+1 | include [%intf]
+            ^^^^^^^
+Error: [%intf] denotes the interface of this implementation,
+       but there is no interface file no_mli.mli.
