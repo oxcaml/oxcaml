@@ -322,10 +322,11 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   object's tag.
 - **Fused multiply-add on arm64.** Lean never fuses a floating-point
   multiplication with the addition or subtraction that follows it, and
-  neither does a Lean unit compiled here. However, that setting belongs to
-  the unit being compiled, not to the code. When the optimiser inlines a
-  Lean function into an OxCaml unit, the arithmetic of the function is
-  compiled with the options of that unit. By default the arm64 backend
+  neither does a Lean unit compiled here, unless `-float-op-fusion` is
+  given. However, that setting belongs to the unit being compiled, not to
+  the code. When the optimiser inlines a Lean function into an OxCaml
+  unit, the arithmetic of the function is compiled with the options of
+  that unit. By default the arm64 backend
   then fuses `a * b + c` into one operation, which rounds once where Lean
   rounds twice. One Lean function can therefore return different results
   when Lean code and OxCaml code call it. To prevent this, compile the

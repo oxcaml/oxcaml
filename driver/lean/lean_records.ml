@@ -72,14 +72,19 @@ let ext_lcnf = ".lcnf"
 let ext_deps = ".deps"
 let ext_main = ".main"
 let ext_record = ".user"
+let lean_from_lcnf = Compilation_unit.Name.of_string "Lean_from_lcnf"
+let lean_from_lcnf_cmi = "lean_from_lcnf.cmi"
 
 let find_lean_from_lcnf imports =
   List.find_opt
     (fun import ->
-      String.equal
-        (Compilation_unit.Name.to_string (Import_info.name import))
-        "Lean_from_lcnf")
+      Compilation_unit.Name.equal (Import_info.name import) lean_from_lcnf)
     imports
+
+let import_lean_from_lcnf () =
+  match Env.crc_of_unit lean_from_lcnf with
+  | (_ : Digest.t) -> true
+  | exception Not_found -> false
 
 (* The digest of the first of [files] that is in one of [dirs]. *)
 let digest_found ~dirs files =
@@ -317,8 +322,7 @@ let runtime_marker_crc ~lib_ext objects =
   | None -> None
   | Some archive -> (
       match
-        Cmi_format.read_cmi_lazy
-          (Filename.dirname archive / "lean_from_lcnf.cmi")
+        Cmi_format.read_cmi_lazy (Filename.dirname archive / lean_from_lcnf_cmi)
       with
       | cmi ->
           Option.bind
@@ -341,7 +345,7 @@ let check_marker ~file ~output_prefix ~obj_ext ~lib_ext =
   | Some crc, Some runtime when String.equal crc runtime -> ()
   | _ ->
       let found =
-        try Load_path.find_normalized "lean_from_lcnf.cmi"
+        try Load_path.find_normalized lean_from_lcnf_cmi
         with Not_found -> "the search path"
       in
       raise (Error (Foreign_lean_from_lcnf { file; found }))

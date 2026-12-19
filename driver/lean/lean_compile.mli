@@ -58,6 +58,15 @@ type lcnf_to_cmm =
     of [-lean-stub-missing-externs]. [library_unit] is whether the unit is a
     unit of Lean's libraries, as opposed to a module of the user. *)
 
+val backend_flags : argv:string array -> Misc.ref_and_value list
+(** The settings of the backend flags with which an LCNF file is compiled by
+    default, where they differ from the defaults for an OxCaml file.
+    Floating-point operations are not fused ([-no-float-op-fusion]), and the
+    passes of [-cfg-block-layout], [-cfg-merge-blocks],
+    [-cfg-value-propagation-float], [-cfg-value-propagation-flow],
+    [-cfg-copy-propagation] and [-align-loops] are enabled. The result omits
+    each flag that [argv], the arguments of the command, sets or clears. *)
+
 val classic_mode : unit -> bool
 (** Whether Flambda 2 is in classic mode, in which Lean code cannot be compiled.
 *)
@@ -65,6 +74,7 @@ val classic_mode : unit -> bool
 val implementation :
   (module Compiler_owee.Unix_intf.S) ->
   lcnf_to_cmm:lcnf_to_cmm ->
+  backend_flags:Misc.ref_and_value list ->
   required_units:string list ->
   library_unit:bool ->
   source_file:string ->
@@ -72,7 +82,8 @@ val implementation :
   unit
 (** Compiles the LCNF file [source_file] to the [.cmx] file and the object file
     of the unit of [output_prefix]. The compiled interface of the unit must
-    exist. The unit is linked with the units named by [required_units], even if
-    its code does not refer to them. [library_unit] is as for {!lcnf_to_cmm}.
-    Raises {!Error}, reported at [source_file], if the file cannot be compiled
-    with the options of the command. *)
+    exist. The file is compiled with the flags set as [backend_flags] gives (see
+    {!backend_flags}). The unit is linked with the units named by
+    [required_units], even if its code does not refer to them. [library_unit] is
+    as for {!lcnf_to_cmm}. Raises {!Error}, reported at [source_file], if the
+    file cannot be compiled with the options of the command. *)

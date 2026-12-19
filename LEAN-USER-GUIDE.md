@@ -327,14 +327,16 @@ unless `s` is already set there).
 When one Lean file imports another, compile the imported file first, or
 list it first on the command line.
 
-Some settings are fixed for Lean files, regardless of the command line.
-Floating-point operations are not fused (`-no-float-op-fusion`), so that
-the results match Lean's. Lean code that is inlined into an OxCaml unit is
-compiled with the options of that unit instead: see "Fused multiply-add on
-arm64" in `LEAN-SEMANTIC-DIFFERENCES.md`. The backend passes enabled by
+Some backend options have other defaults for Lean files. Floating-point
+operations are not fused (`-no-float-op-fusion`), so that the results match
+Lean's. Lean code that is inlined into an OxCaml unit is compiled with the
+options of that unit instead: see "Fused multiply-add on arm64" in
+`LEAN-SEMANTIC-DIFFERENCES.md`. The backend passes enabled by
 `-cfg-block-layout`, `-cfg-merge-blocks`, `-cfg-copy-propagation`,
 `-cfg-value-propagation-float`, `-cfg-value-propagation-flow` and
-`-align-loops` are on. `-O3` is recommended.
+`-align-loops` are on. An option given on the command line, or its `-no-`
+form, replaces the default for that option. A setting in `OCAMLPARAM` does
+not. `-O3` is recommended.
 
 The options that change how OxCaml source is read apply only to the OxCaml
 files of a command. The interface generated for a Lean module, and the

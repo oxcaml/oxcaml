@@ -78,6 +78,13 @@ val find_lean_from_lcnf : Import_info.t list -> Import_info.t option
 (** Returns the import of the runtime's interface [Lean_from_lcnf] among the
     given imports, if there is one. *)
 
+val import_lean_from_lcnf : unit -> bool
+(** Records that the unit being compiled imports the runtime's interface
+    [Lean_from_lcnf], as every unit compiled from Lean does. When the record of
+    the unit's compilation is missing, including under [-opaque], the digest of
+    this interface tells the linker that the unit's [.cmx] file was compiled
+    from Lean. Returns false if the interface is not on the load path. *)
+
 val runtime_marker_crc : lib_ext:string -> string list -> string option
 (** [runtime_marker_crc ~lib_ext objects] is the digest of the interface
     [lean_from_lcnf.cmi] of the runtime used by the link of [objects]. This is

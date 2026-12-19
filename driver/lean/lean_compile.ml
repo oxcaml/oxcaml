@@ -51,6 +51,37 @@ type lcnf_to_cmm =
   string ->
   Cmm.phrase list * Lambda.main_module_block_format * Compilation_unit.Set.t
 
+(* The backend flags whose default for an LCNF file is not their default for
+   an OxCaml file, each with the name of its option and its default for an
+   LCNF file. Lean's own compiler does not fuse floating-point operations, so
+   they are not fused here either: a fused multiply-add rounds once rather
+   than twice. The CFG passes that are not yet enabled by default are enabled,
+   since they benefit the loops that make up Lean code. *)
+let backend_defaults =
+  let open Oxcaml_flags in
+  [
+    ("float-op-fusion", float_op_fusion, false);
+    ("cfg-block-layout", cfg_block_layout, true);
+    ("cfg-merge-blocks", cfg_merge_blocks, true);
+    ("cfg-value-propagation-float", cfg_value_propagation_float, true);
+    ("cfg-value-propagation-flow", cfg_value_propagation_flow, true);
+    ("cfg-copy-propagation", cfg_copy_propagation, true);
+    ("align-loops", align_loops, true);
+  ]
+
+let backend_flags ~argv =
+  let given name =
+    Array.exists
+      (fun argument ->
+        String.equal argument ("-" ^ name)
+        || String.equal argument ("-no-" ^ name))
+      argv
+  in
+  List.filter_map
+    (fun (name, flag, default) ->
+      if given name then None else Some (Misc.R (flag, default)))
+    backend_defaults
+
 let classic_mode () =
   match !Oxcaml_flags.Flambda2.classic_mode with
   | Set classic -> classic
@@ -104,8 +135,8 @@ let compile unix ~lcnf_to_cmm ~required_units ~library_unit ~source_file
   | None ->
       Misc.fatal_error "Lean_compile.compile: the LCNF file was not translated"
 
-let implementation unix ~lcnf_to_cmm ~required_units ~library_unit ~source_file
-    ~output_prefix =
+let implementation unix ~lcnf_to_cmm ~backend_flags ~required_units
+    ~library_unit ~source_file ~output_prefix =
   if not (Clflags.target_is_native ()) then error ~source_file Not_native;
   (* The translator produces Flambda terms for Simplify, which classic mode
      does not run. *)
@@ -137,31 +168,12 @@ let implementation unix ~lcnf_to_cmm ~required_units ~library_unit ~source_file
   let (_ : Types.signature * Mode.Staticity.Const.t) =
     Env.read_signature (Compilation_unit.name info.module_name) cmi
   in
-  (* Every unit compiled from Lean imports the interface Lean_from_lcnf. When
-     the record of the unit's compilation is missing, including under -opaque,
-     the digest of this interface tells the linker that the unit's .cmx file
-     was compiled from Lean. *)
-  (match Env.crc_of_unit (Compilation_unit.Name.of_string "Lean_from_lcnf") with
-  | (_ : Digest.t) -> ()
-  | exception Not_found -> error ~source_file Marker_not_found);
+  if not (Lean_records.import_lean_from_lcnf ()) then
+    error ~source_file Marker_not_found;
   Misc.try_finally ?always:None
     ~exceptionally:Misc.remove_successful_output_files (fun () ->
-      (* Lean's own compiler does not fuse floating-point operations, so they
-         are not fused here either: a fused multiply-add rounds once rather
-         than twice. The CFG passes that are not yet enabled by default are
-         enabled here, since they benefit the loops that make up Lean code. *)
       let main_module_block_format =
-        Misc.protect_refs
-          [
-            R (Oxcaml_flags.float_op_fusion, false);
-            R (Oxcaml_flags.cfg_block_layout, true);
-            R (Oxcaml_flags.cfg_merge_blocks, true);
-            R (Oxcaml_flags.cfg_value_propagation_float, true);
-            R (Oxcaml_flags.cfg_value_propagation_flow, true);
-            R (Oxcaml_flags.cfg_copy_propagation, true);
-            R (Oxcaml_flags.align_loops, true);
-          ]
-          (fun () ->
+        Misc.protect_refs backend_flags (fun () ->
             compile unix ~lcnf_to_cmm ~required_units ~library_unit ~source_file
               info)
       in

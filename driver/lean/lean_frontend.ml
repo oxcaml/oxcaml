@@ -83,6 +83,21 @@ type compilers = {
   lib_ext : string;
 }
 
+let compilers unix (module Compiler : Optcompile.S) ~lcnf_to_cmm ~argv =
+  {
+    interface = Compiler.interface;
+    implementation =
+      (fun ~source_file ~output_prefix ->
+        Compiler.implementation ~start_from:Clflags.Compiler_pass.Parsing
+          ~source_file ~output_prefix ~keep_symbol_tables:true);
+    lcnf_implementation =
+      Lean_compile.implementation unix ~lcnf_to_cmm
+        ~backend_flags:(Lean_compile.backend_flags ~argv);
+    create_archive = Compiler.create_archive;
+    obj_ext = Compiler.ext_flambda_obj;
+    lib_ext = Compiler.ext_flambda_lib;
+  }
+
 (* Calls [f], which compiles a file that the driver or the exporter generated.
    The options that change how OxCaml source is read (-open and the other
    options that bring names into scope, -nopervasives, -pp and -ppx) are
@@ -580,6 +595,18 @@ let check_flags ~inputs =
   match !Oxcaml_flags.lean_task_fibers with
   | Set (_ : bool) when not linking -> raise (Error Task_fibers_without_link)
   | Set _ | Default -> ()
+
+let start ~realpath ~readlink compilers ~inputs =
+  Compenv.compile_lean_file := Some (compile ~realpath ~readlink compilers);
+  check_flags ~inputs;
+  if !Oxcaml_flags.lean_deps then (
+    print_dependencies inputs;
+    raise (Compenv.Exit_with_status 0));
+  match !Oxcaml_flags.lean_make_library with
+  | None -> ()
+  | Some dir ->
+      make_library compilers dir;
+      raise (Compenv.Exit_with_status 0)
 
 let link_inputs ~realpath ~readlink compilers objects =
   let compile_entry_point ~source_file ~output_prefix =

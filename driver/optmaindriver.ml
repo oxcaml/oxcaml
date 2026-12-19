@@ -60,8 +60,9 @@ let main unix ~realpath ~readlink argv ppf
       ["-depend", Arg.Unit Makedepend.main_from_option,
        "<options> Compute dependencies \
         (use 'ocamlopt -depend -help' for details)"];
+    let argv = ref argv in
     let inputs = ref [] in
-    Compenv.parse_arguments (ref argv)
+    Compenv.parse_arguments argv
       (fun name -> inputs := name :: !inputs; Compenv.anonymous name)
       "ocamlopt";
     Location.read_clflags_from_env ();
@@ -116,30 +117,12 @@ let main unix ~realpath ~readlink argv ppf
           ~jsir_linker:Flambda2.link_jsir
       | None -> Optcompile.native unix ~flambda2:Flambda2.lambda_to_cmm
     in
-    let lean_compilers : Lean_frontend.compilers =
-      { interface = Compiler.interface;
-        implementation = (fun ~source_file ~output_prefix ->
-          Compiler.implementation ~start_from:Clflags.Compiler_pass.Parsing
-            ~source_file ~output_prefix ~keep_symbol_tables:true);
-        lcnf_implementation =
-          Lean_compile.implementation unix ~lcnf_to_cmm:Flambda2.lcnf_to_cmm;
-        create_archive = Compiler.create_archive;
-        obj_ext = Compiler.ext_flambda_obj;
-        lib_ext = Compiler.ext_flambda_lib }
+    let lean_compilers =
+      Lean_frontend.compilers unix (module Compiler)
+        ~lcnf_to_cmm:Flambda2.lcnf_to_cmm ~argv:!argv
     in
-    Compenv.compile_lean_file :=
-      Some (Lean_frontend.compile ~realpath ~readlink lean_compilers);
-    Lean_frontend.check_flags ~inputs:(List.rev !inputs);
-    if !Oxcaml_flags.lean_deps then begin
-      Lean_frontend.print_dependencies (List.rev !inputs);
-      raise (Compenv.Exit_with_status 0)
-    end;
-    begin match !Oxcaml_flags.lean_make_library with
-    | None -> ()
-    | Some dir ->
-      Lean_frontend.make_library lean_compilers dir;
-      raise (Compenv.Exit_with_status 0)
-    end;
+    Lean_frontend.start ~realpath ~readlink lean_compilers
+      ~inputs:(List.rev !inputs);
     begin try
       Compenv.process_deferred_actions
         (ppf,

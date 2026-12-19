@@ -81,25 +81,21 @@ exception Error of error
 
 val report_error : Format.formatter -> error -> unit
 
-type compilers = {
-  interface : source_file:string -> output_prefix:string -> unit;
-  implementation : source_file:string -> output_prefix:string -> unit;
-  lcnf_implementation :
-    required_units:string list ->
-    library_unit:bool ->
-    source_file:string ->
-    output_prefix:string ->
-    unit;
-  create_archive : string list -> string -> unit;
-  obj_ext : string;
-  lib_ext : string;
-}
-(** The functions of the driver that compile OxCaml code and LCNF files.
-    [interface] and [implementation] each compile one generated file.
-    [lcnf_implementation] compiles an LCNF file (see
-    {!Lean_compile.implementation}). [create_archive objects target] creates a
-    library. [obj_ext] and [lib_ext] are the extensions of compiled units and of
-    libraries. *)
+type compilers
+(** The functions of the driver that compile OxCaml code and LCNF files and that
+    create a library, with the extensions of compiled units and of libraries. *)
+
+val compilers :
+  (module Compiler_owee.Unix_intf.S) ->
+  (module Optcompile.S) ->
+  lcnf_to_cmm:Lean_compile.lcnf_to_cmm ->
+  argv:string array ->
+  compilers
+(** The functions of the given compiler, which compile the files that the driver
+    and the exporter generate. An LCNF file is compiled by
+    {!Lean_compile.implementation}, with the backend flags that
+    {!Lean_compile.backend_flags} returns for [argv], the arguments of the
+    command. *)
 
 val compile :
   realpath:(string -> string option) ->
@@ -175,6 +171,19 @@ val check_flags : inputs:string list -> unit
     given and [inputs] is not empty, or if an option that only applies to
     linking is given to a command that does not link a program. This is called
     before any file is compiled. *)
+
+val start :
+  realpath:(string -> string option) ->
+  readlink:(string -> string option) ->
+  compilers ->
+  inputs:string list ->
+  unit
+(** Prepares the compilation of the Lean files of the command, whose anonymous
+    arguments are [inputs]. The function installs {!compile} as
+    [Compenv.compile_lean_file] and calls {!check_flags}. With [-lean-deps] or
+    [-lean-make-library], it then calls {!print_dependencies} or {!make_library}
+    and raises [Compenv.Exit_with_status 0], since such a command does nothing
+    else. [realpath] and [readlink] are as for {!compile}. *)
 
 val link_inputs :
   realpath:(string -> string option) ->
