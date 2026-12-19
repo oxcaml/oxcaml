@@ -2371,6 +2371,70 @@ let check_queued_before_callback () =
     "a callback on a dropped promise that polls for a queued task"
     ~env:["LEAN_NUM_THREADS=1"] ["queued-before-callback"]
 
+(* A wait that holds something gets a worker for the dropped promises, even
+   while more workers run tasks than may do so at once. The child, run with the
+   argument [resumed-worker], has one worker, and its tasks run on the stacks of
+   the workers. A first task waits. A second task runs on a second worker in
+   its place, and lets the first continue. Both then run until they are told to
+   stop. The main domain waits for the result of a dropped promise while it
+   counts as holding a reference. No worker used to be created for the
+   promise, since two workers were already running tasks. *)
+let[@inline never] dropped_result () : int option Lean_task.t =
+  Lean_task.promise_result (Lean_task.new_promise ())
+
+let wait_beside_resumed_worker () =
+  Lean_task.init ();
+  let stop = Atomic.make false in
+  let run_until_stopped () =
+    while not (Atomic.get stop) do
+      Unix.sleepf 0.001
+    done
+  in
+  let waiting = Atomic.make false in
+  let resumed = Atomic.make false in
+  let gate : unit Lean_task.promise = Lean_task.new_promise () in
+  let first =
+    Lean_task.spawn
+      (fun () ->
+        Atomic.set waiting true;
+        ignore (Lean_task.get (Lean_task.promise_result gate) : unit option);
+        Atomic.set resumed true;
+        run_until_stopped ())
+      ~priority:0
+  in
+  while not (Atomic.get waiting) do
+    Unix.sleepf 0.001
+  done;
+  let second =
+    Lean_task.spawn
+      (fun () ->
+        Lean_task.resolve gate ();
+        run_until_stopped ())
+      ~priority:0
+  in
+  while not (Atomic.get resumed) do
+    Unix.sleepf 0.001
+  done;
+  Lean_task.hold ();
+  let value = Lean_task.get (dropped_result ()) in
+  Lean_task.release ();
+  Atomic.set stop true;
+  Lean_task.get first;
+  Lean_task.get second;
+  exit (if Option.is_none value then 0 else 3)
+
+let check_resumed_worker () =
+  let what = "a wait for a dropped promise beside a worker that has resumed" in
+  let runparam = List.assoc "on the stacks of the workers" task_stacks in
+  match
+    run_again_for_a_while ~runparam ~env:["LEAN_NUM_THREADS=1"]
+      ["resumed-worker"]
+  with
+  | Some (WEXITED 0), _ -> ()
+  | Some status, text ->
+    fail "%s: the program %s (%S)" what (describe_status status) text
+  | None, _ -> fail "%s: the program does not end" what
+
 (* Dedicated tasks cannot take every domain. The child, run with the argument
    [dedicated-flood], may have four domains ([d=4]) and has one worker, so at
    most two dedicated tasks have domains at the same time. It starts five
@@ -3400,6 +3464,7 @@ let checks =
     "num_threads", check_num_threads;
     "polling_callback", check_polling_callback;
     "queued_before_callback", check_queued_before_callback;
+    "resumed_worker", check_resumed_worker;
     "dedicated_flood", check_dedicated_flood;
     "dedicated_chain", check_dedicated_chain;
     "delayed_result", check_delayed_result;
@@ -3476,6 +3541,7 @@ let () =
   | [_; "threads"] -> report_pool ()
   | [_; "polling-callback"] -> poll_in_callback ()
   | [_; "queued-before-callback"] -> poll_for_queued_task ()
+  | [_; "resumed-worker"] -> wait_beside_resumed_worker ()
   | [_; "dedicated-flood"] -> flood_with_dedicated_tasks ()
   | [_; "dedicated-chain"] -> wait_in_dedicated_tasks ()
   | [_; "delayed-result"] -> drop_result_of_delayed_task ()

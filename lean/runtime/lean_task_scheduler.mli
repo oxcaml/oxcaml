@@ -146,6 +146,16 @@ val enqueue :
 val call_worker :
   'a t -> pending:int -> resolving:int -> 'a t * enqueue_action
 
+(** Decides how the pool gets a worker to resolve dropped promises. The result
+    is [Wake_worker] if a worker is idle. Otherwise it is [Spawn_worker], unless
+    the pool has as many workers as it may have, in which case it is
+    [No_action]. Unlike [call_worker], the decision does not depend on the
+    number of workers that are running tasks. A worker that resolves dropped
+    promises is not counted against [max_workers], and more than [max_workers]
+    workers may be running tasks once a worker that slept inside a task has
+    continued. *)
+val call_resolver : 'a t -> 'a t * enqueue_action
+
 (** The state once the worker announced by [Spawn_worker] or
     [Spawn_extra_worker] could not be created, and the number of workers left.
     The pool is limited to those workers until [allow_spawns]. *)

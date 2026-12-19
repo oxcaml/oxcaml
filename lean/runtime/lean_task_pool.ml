@@ -329,10 +329,7 @@ and call_worker (action : Scheduler.enqueue_action) =
 
 and leave_dropped_to_pool () =
   allow_spawns ();
-  call_worker
-    (update (fun s ->
-         Scheduler.call_worker s ~pending:(s.queued + 1)
-           ~resolving:(Atomic.get Dropped.resolving + 1)))
+  call_worker (update Scheduler.call_resolver)
 
 and spawn_worker () =
   match

@@ -179,6 +179,13 @@ let call_worker s ~pending ~resolving =
   then s, Ask_for_help
   else s, No_action
 
+let call_resolver s =
+  if s.idle > 0
+  then s, Wake_worker
+  else if s.workers < s.worker_limit
+  then { s with workers = s.workers + 1; idle = s.idle + 1 }, Spawn_worker
+  else s, No_action
+
 let enqueue s item ~priority ~first ~resolving =
   if s.worker_limit = 0
   then s, Run_in_caller
