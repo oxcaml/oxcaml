@@ -231,7 +231,7 @@ let[@inline] bytes_as_string b =
   Bytes.unsafe_to_string (Byte_array.to_buffer b)
 
 let lean_byte_array_hash b =
-  murmur_hash (bytes_as_string b) ~pos:0 ~len:(byte_size b) #11L
+  hash_string (bytes_as_string b) ~pos:0 ~len:(byte_size b)
 
 let byte_array_compare a b =
   let c =

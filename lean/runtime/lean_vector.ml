@@ -73,6 +73,14 @@ type 'leaf t =
 
 let[@inline] size t = t.size
 
+(* An inner node has up to [node_width] children. The child on the path to a
+   leaf is selected by [node_bits] bits of the number of the leaf. *)
+let node_bits = 5
+
+let node_width = 1 lsl node_bits
+
+let node_mask = node_width - 1
+
 external of_children : node array -> node @@ portable = "%identity"
 
 external children : node -> node array @@ portable = "%identity"
@@ -175,8 +183,10 @@ module Make (L : Leaf) = struct
   let[@inline] tree_leaf (t : t) index =
     let number = index lsr L.bits in
     let rec find node shift =
-      let child = Array.unsafe_get node ((number lsr shift) land 31) in
-      if shift = 0 then to_leaf child else find (children child) (shift - 5)
+      let child = Array.unsafe_get node ((number lsr shift) land node_mask) in
+      if shift = 0
+      then to_leaf child
+      else find (children child) (shift - node_bits)
     in
     find t.root t.shift
 
@@ -190,10 +200,10 @@ module Make (L : Leaf) = struct
   let[@inline] get (t : t) index =
     L.unsafe_get (leaf_at t index) (index land mask)
 
-  (** A copy of [node], whose children are [shift / 5] levels above the leaves,
-      with [leaf] as leaf number [number]. *)
+  (** A copy of [node], whose children are [shift / node_bits] levels above the
+      leaves, with [leaf] as leaf number [number]. *)
   let rec with_leaf node shift number leaf =
-    let slot = (number lsr shift) land 31 in
+    let slot = (number lsr shift) land node_mask in
     let child =
       if shift = 0
       then of_leaf leaf
@@ -201,7 +211,7 @@ module Make (L : Leaf) = struct
         of_children
           (with_leaf
              (children (Array.unsafe_get node slot))
-             (shift - 5) number leaf)
+             (shift - node_bits) number leaf)
     in
     let copy = Array.copy node in
     Array.unsafe_set copy slot child;
@@ -232,8 +242,8 @@ module Make (L : Leaf) = struct
   (** As [with_leaf], for two leaves with different numbers. The nodes above
       both leaves are copied only once. *)
   let rec with_two_leaves node shift number leaf number' leaf' =
-    let slot = (number lsr shift) land 31 in
-    let slot' = (number' lsr shift) land 31 in
+    let slot = (number lsr shift) land node_mask in
+    let slot' = (number' lsr shift) land node_mask in
     let copy = Array.copy node in
     if shift = 0
     then (
@@ -245,18 +255,18 @@ module Make (L : Leaf) = struct
         (of_children
            (with_two_leaves
               (children (Array.unsafe_get node slot))
-              (shift - 5) number leaf number' leaf'))
+              (shift - node_bits) number leaf number' leaf'))
     else (
       Array.unsafe_set copy slot
         (of_children
            (with_leaf
               (children (Array.unsafe_get node slot))
-              (shift - 5) number leaf));
+              (shift - node_bits) number leaf));
       Array.unsafe_set copy slot'
         (of_children
            (with_leaf
               (children (Array.unsafe_get node slot'))
-              (shift - 5) number' leaf')));
+              (shift - node_bits) number' leaf')));
     copy
 
   (** [i] and [j] must be at least 0 and less than the size. *)
@@ -283,26 +293,26 @@ module Make (L : Leaf) = struct
                (updated_leaf t i y) (j lsr L.bits) (updated_leaf t j x))
           ~tail:t.tail
 
-  (** A node whose children are [shift / 5] levels above the leaves, and below
-      which there is a single leaf. *)
+  (** A node whose children are [shift / node_bits] levels above the leaves,
+      and below which there is a single leaf. *)
   let rec path shift leaf =
     if shift = 0
     then [| of_leaf leaf |]
-    else [| of_children (path (shift - 5) leaf) |]
+    else [| of_children (path (shift - node_bits) leaf) |]
 
   (** A copy of [node] with [leaf] added as leaf number [number]. [node] must
       contain every leaf before that one, and not that leaf itself. *)
   let rec with_new_leaf node shift number leaf =
-    let slot = (number lsr shift) land 31 in
+    let slot = (number lsr shift) land node_mask in
     if shift = 0
     then Array.append node [| of_leaf leaf |]
     else if slot = Array.length node
-    then Array.append node [| of_children (path (shift - 5) leaf) |]
+    then Array.append node [| of_children (path (shift - node_bits) leaf) |]
     else
       let child =
         with_new_leaf
           (children (Array.unsafe_get node slot))
-          (shift - 5) number leaf
+          (shift - node_bits) number leaf
       in
       let copy = Array.copy node in
       Array.unsafe_set copy slot (of_children child);
@@ -314,10 +324,10 @@ module Make (L : Leaf) = struct
   let with_new_tail (t : t) ~size tail =
     (* The number of leaves in the tree. *)
     let number = tail_offset t.size lsr L.bits in
-    if number = 32 lsl t.shift
+    if number = node_width lsl t.shift
     then
       (* The tree is full: it becomes the first child of a new root. *)
-      vector ~size ~shift:(t.shift + 5)
+      vector ~size ~shift:(t.shift + node_bits)
         ~root:[| of_children t.root; of_children (path t.shift t.tail) |]
         ~tail
     else
@@ -341,7 +351,9 @@ module Make (L : Leaf) = struct
     then Array.sub node 0 last
     else
       let child =
-        without_last_leaf (children (Array.unsafe_get node last)) (shift - 5)
+        without_last_leaf
+          (children (Array.unsafe_get node last))
+          (shift - node_bits)
       in
       if Array.length child = 0
       then Array.sub node 0 last
@@ -364,7 +376,7 @@ module Make (L : Leaf) = struct
       let root = without_last_leaf t.root t.shift in
       if t.shift > 0 && Array.length root = 1
       then
-        vector ~size ~shift:(t.shift - 5)
+        vector ~size ~shift:(t.shift - node_bits)
           ~root:(children (Array.unsafe_get root 0))
           ~tail
       else vector ~size ~shift:t.shift ~root ~tail
@@ -384,7 +396,7 @@ module Make (L : Leaf) = struct
         (of_children
            (first_leaves
               (children (Array.unsafe_get node whole))
-              (shift - 5) rest));
+              (shift - node_bits) rest));
       copy
 
   (** [size] must be between 0 and the size of [t] inclusive. *)
@@ -408,26 +420,27 @@ module Make (L : Leaf) = struct
         (* A root with only one child is replaced by that child. *)
         let rec lower root shift =
           if shift > 0 && Array.length root = 1
-          then lower (children (Array.unsafe_get root 0)) (shift - 5)
+          then lower (children (Array.unsafe_get root 0)) (shift - node_bits)
           else vector ~size ~shift ~root ~tail
         in
         lower (first_leaves t.root t.shift leaves) t.shift
 
-  (** The root of a tree over [nodes], which are [shift / 5] levels above the
-      leaves, together with its shift. *)
+  (** The root of a tree over [nodes], which are [shift / node_bits] levels
+      above the leaves, together with its shift. *)
   let rec root_over nodes shift =
     let count = Array.length nodes in
-    if count <= 32
+    if count <= node_width
     then nodes, shift
     else
       let parents =
         Array.init
-          ((count + 31) / 32)
+          ((count + node_mask) / node_width)
           (fun n ->
             of_children
-              (Array.sub nodes (32 * n) (Int.min 32 (count - (32 * n)))))
+              (Array.sub nodes (node_width * n)
+                 (Int.min node_width (count - (node_width * n)))))
       in
-      root_over parents (shift + 5)
+      root_over parents (shift + node_bits)
 
   (** The array of [size] elements whose leaves are created by [leaf], in order.
       [leaf ~pos ~len] returns the leaf for the [len] elements starting at
@@ -470,7 +483,8 @@ module Make (L : Leaf) = struct
     let rec iter node shift =
       if shift = 0
       then Array.iter (fun child -> f (to_leaf child)) node
-      else Array.iter (fun child -> iter (children child) (shift - 5)) node
+      else
+        Array.iter (fun child -> iter (children child) (shift - node_bits)) node
     in
     iter t.root t.shift;
     f t.tail

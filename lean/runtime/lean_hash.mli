@@ -37,3 +37,8 @@ val mix_hash32 : int -> int -> int
     starting at [pos]. Raises [Invalid_argument] unless [0 <= pos] and
     [0 <= len <= String.length s - pos]. *)
 val murmur_hash : string -> pos:int -> len:int -> int64_u -> int64_u
+
+(** The hash of the [len] bytes of the string starting at [pos], as Lean
+    computes it for strings, slices and byte arrays: MurmurHash64A with seed 11.
+*)
+val hash_string : string -> pos:int -> len:int -> int64_u

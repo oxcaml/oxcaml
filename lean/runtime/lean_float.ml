@@ -102,8 +102,10 @@ let lean_float_to_string a =
   then "NaN"
   else Printf.sprintf "%f" (box_float a)
 
-(* Lean's canonical quiet NaN. [Float.nan] has other bits. *)
-let quiet_nan = Int64.float_of_bits 0x7ff8_0000_0000_0000L
+(* The bits of Lean's canonical quiet NaN. [Float.nan] has other bits. *)
+let quiet_nan_bits = 0x7ff8_0000_0000_0000L
+
+let quiet_nan = Int64.float_of_bits quiet_nan_bits
 
 let lean_float_of_bits a =
   let x = Int64.float_of_bits (box_int64 a) in
@@ -112,8 +114,7 @@ let lean_float_of_bits a =
 let lean_float_to_bits a =
   let x = box_float a in
   unbox_int64
-    (if Float.is_nan x then 0x7ff8_0000_0000_0000L
-     else Int64.bits_of_float x)
+    (if Float.is_nan x then quiet_nan_bits else Int64.bits_of_float x)
 
 (* [x] times two to the power [i], rounded once. For an exponent that does not
    fit in 32 bits, Lean's C function loses NaNs, infinities and the sign of
@@ -227,9 +228,12 @@ let lean_float32_of_bits a =
   if Float.is_nan (float_of_float32 x) then uf32 Float.nan
   else unbox_float32 x
 
+(* The bits of Lean's canonical quiet NaN of type [Float32]. *)
+let quiet_nan32_bits = 0x7fc0_0000
+
 let lean_float32_to_bits a =
   let x = box_float32 a in
-  if Float.is_nan (float_of_float32 x) then untag 0x7fc0_0000
+  if Float.is_nan (float_of_float32 x) then untag quiet_nan32_bits
   else low32 (Int32.to_int (float32_to_bits x))
 
 let lean_float32_scaleb a i = uf32 (scaleb (f32 a) i)

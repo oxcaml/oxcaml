@@ -34,7 +34,7 @@ open Lean_nat
 open Lean_hash
 open Lean_panic
 
-let lean_string_hash s = murmur_hash s ~pos:0 ~len:(String.length s) #11L
+let lean_string_hash s = hash_string s ~pos:0 ~len:(String.length s)
 
 let[@inline] is_first_byte c =
   c land 0x80 = 0
@@ -305,7 +305,7 @@ let lean_string_slice_to_nat (sl : slice) : nat option =
 let lean_slice_hash sl =
   let pos = small_nat_to_int sl.start in
   let len = small_nat_to_int sl.stop - pos in
-  murmur_hash sl.str ~pos ~len #11L
+  hash_string sl.str ~pos ~len
 
 (* Functions implemented in Lean by [String.Internal] *)
 
