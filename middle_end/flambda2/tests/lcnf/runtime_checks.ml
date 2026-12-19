@@ -2693,8 +2693,8 @@ let check_float_of_bits () =
       0xfff8_0000_0000_0000L;
       0xffff_ffff_ffff_ffffL ]
 
-(* The addresses of [Std.Net]. No test program can import [Std.Net.Addr], whose
-   unit also names a function that the runtime does not have. *)
+(* The addresses of [Std.Net], against fixed results. The test module
+   Netaddresses compares the same cases with Lean. *)
 let check_net_addresses () =
   let show = function
     | None -> "none"
