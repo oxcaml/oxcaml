@@ -88,9 +88,6 @@ def quoteBytes (bytes : ByteArray) : String := Id.run do
 
 def quote (s : String) : String := quoteBytes s.toUTF8
 
-/-- A human-readable name, used as a hint and not as an identifier. -/
-def display (n : Name) : String := quote (n.toString (escape := false))
-
 /-- A string component of a name. A dot or a backslash is preceded by a
 backslash, and `\#` is prepended if the component consists only of digits. -/
 def nameComponent (s : String) : String :=
@@ -108,13 +105,63 @@ def nameText : Name → String
   | .num .anonymous n => toString n
   | .num p n => nameText p ++ "." ++ toString n
 
-/-- The name of a declaration, a constructor or a type. -/
-def qname (n : Name) : String := quote (nameText n)
+/-- The S-expressions of an `.lcnf` file, with the line breaks of the
+file. -/
+inductive Sexp where
+  /-- Written as it is: a keyword or a number. -/
+  | atom (text : String)
+  /-- Written between double quotes (see `quoteBytes`). -/
+  | str (s : String)
+  | bytes (b : ByteArray)
+  /-- `(x y z)`. -/
+  | list (items : Array Sexp)
+  /-- `(xyz)`, for a list of lists. -/
+  | packed (items : Array Sexp)
+  /-- The items of `head` as in a list, then each item of `body` on a line of
+  its own: `(x y\nz\nt)`. -/
+  | block (head body : Array Sexp)
+  deriving Inhabited
 
-def tyStr (e : Expr) : String :=
+/-- `acc` followed by the text of an S-expression. The text is built by
+appending to one string. Joining strings at each level of nesting would copy
+the text of a continuation once for every binding before it. -/
+partial def Sexp.renderTo (acc : String) : Sexp → String
+  | .atom text => acc ++ text
+  | .str s => acc ++ quote s
+  | .bytes b => acc ++ quoteBytes b
+  | .list items => (renderItems " " (acc.push '(') items).push ')'
+  | .packed items => (renderItems "" (acc.push '(') items).push ')'
+  | .block head body =>
+    let acc := renderItems " " (acc.push '(') head
+    (body.foldl (fun acc x => x.renderTo (acc.push '\n')) acc).push ')'
+where
+  renderItems (sep acc : String) (items : Array Sexp) : String :=
+    (items.foldl (init := (acc, true)) fun (acc, first) x =>
+      (x.renderTo (if first then acc else acc ++ sep), false)).1
+
+/-- The text of an S-expression, followed by a line break. -/
+def Sexp.render (x : Sexp) : String := (x.renderTo "").push '\n'
+
+/-- The list of the atom `head` followed by `items`. -/
+def Sexp.form (head : String) (items : Array Sexp := #[]) : Sexp :=
+  .list (#[.atom head] ++ items)
+
+def Sexp.num [ToString α] (n : α) : Sexp := .atom (toString n)
+
+/-- The name of a declaration, a constructor or a type. -/
+def Sexp.name (n : Name) : Sexp := .str (nameText n)
+
+/-- A human-readable name, used as a hint and not as an identifier. -/
+def Sexp.hint (n : Name) : Sexp := .str (n.toString (escape := false))
+
+def Sexp.type (e : Expr) : Sexp :=
   match e with
-  | .const n _ => qname n
-  | _ => quote (toString e)
+  | .const n _ => .name n
+  | _ => .str (toString e)
+
+/-- The version of the format of `.lcnf` files, which the reader checks
+(`format_version` in lean/lcnf/lcnf.ml). -/
+def formatVersion : Nat := 8
 
 /-- A value that is known at export time: a literal, or the result of a
 function of Lean's library applied to known values. -/
@@ -170,12 +217,14 @@ def knownValue (known : Std.HashMap FVarId Known) (consts : NameMap Known) :
 /-- A known floating-point number as a literal of the given type of the
 lowered code. The literal specifies the bits of the number. There is no
 literal for a NaN, whose bits Lean does not specify. -/
-def Known.literal? (type : Expr) : Known → Option String
+def Known.literal? (type : Expr) : Known → Option Sexp
   | .float x =>
-    if type == ImpureType.float && !x.isNaN then some s!"(f64 {x.toBits})"
+    if type == ImpureType.float && !x.isNaN then
+      some (.form "f64" #[.num x.toBits])
     else none
   | .float32 x =>
-    if type == ImpureType.float32 && !x.isNaN then some s!"(f32 {x.toBits})"
+    if type == ImpureType.float32 && !x.isNaN then
+      some (.form "f32" #[.num x.toBits])
     else none
   | _ => none
 
@@ -208,25 +257,22 @@ structure Shared where
 
 abbrev ExportM := StateRefT Shared CoreM
 
-def fv (x : FVarId) : M String := do
+def fv (x : FVarId) : M Sexp := do
   match (← get).fvars[x]? with
-  | some n => return toString n
+  | some n => return .num n
   | none =>
     let n := (← get).fvars.size
     modify fun s => { s with fvars := s.fvars.insert x n }
-    return toString n
+    return .num n
 
-def binder (x : FVarId) (name : Name) (type : Expr) : M String :=
-  return s!"{← fv x} {display name} {tyStr type}"
+def binder (x : FVarId) (name : Name) (type : Expr) : M (Array Sexp) :=
+  return #[← fv x, .hint name, .type type]
 
-def arg : Arg .impure → M String
+def arg : Arg .impure → M Sexp
   | .fvar x => fv x
-  | _ => pure "erased"
+  | _ => pure (.atom "erased")
 
-def args (xs : Array (Arg .impure)) : M String := do
-  let mut out := ""
-  for x in xs do out := out ++ " " ++ (← arg x)
-  return out
+def args (xs : Array (Arg .impure)) : M (Array Sexp) := xs.mapM arg
 
 def mention (typeName : Name) : M Unit :=
   modify fun s => { s with inductives := s.inductives.insert typeName }
@@ -238,9 +284,9 @@ def ctorType? (ctorName : Name) : CoreM (Option Name) := do
   let some (.ctorInfo info) := (← getEnv).find? ctorName | return none
   return some info.induct
 
-def ctorRef (i : CtorInfo) : M String := do
+def ctorRef (i : CtorInfo) : M Sexp := do
   if let some typeName ← ctorType? i.name then mention typeName
-  return qname i.name
+  return .name i.name
 
 /-- The entry of an inductive type in the table, which lists its constructors
 in Lean's order. Each constructor comes with its index, the sizes of its
@@ -248,9 +294,9 @@ object (pointer fields, word-sized scalars and bytes of other scalars), and
 the byte offsets and types of those other scalars. Fails if Lean cannot
 provide the layout of a constructor, or if OxCaml cannot represent its
 objects (see `isTooWide`), since the code builds or matches on its values. -/
-def inductiveDecl (typeName : Name) : CoreM String := do
-  let some (.inductInfo info) := (← getEnv).find? typeName | return ""
-  let mut out := s!"(inductive {qname typeName}"
+def inductiveDecl (typeName : Name) : CoreM (Option Sexp) := do
+  let some (.inductInfo info) := (← getEnv).find? typeName | return none
+  let mut ctors := #[]
   for c in info.ctors do
     let ⟨i, fields⟩ ← try getCtorLayout c catch e =>
       throwError "no layout for the constructor {c} of the type {typeName}, \
@@ -259,23 +305,24 @@ def inductiveDecl (typeName : Name) : CoreM String := do
       throwError "the constructor {c} of the type {typeName} has scalar \
         fields and more than {maxMixedObjects} object fields; at most \
         {maxMixedObjects} object fields are supported beside scalar fields"
-    let mut scalars := ""
+    let mut scalars := #[]
     for f in fields do
       if let .scalar _ offset type := f then
-        scalars := scalars ++ s!" ({offset} {tyStr type})"
-    out := out ++ s!"\n(ctor {qname i.name} {i.cidx} {i.size} {i.usize} \
-      {i.ssize} (scalars{scalars}))"
-  return out ++ ")\n"
+        scalars := scalars.push (.list #[.num offset, .type type])
+    ctors := ctors.push <| .form "ctor"
+      #[.name i.name, .num i.cidx, .num i.size, .num i.usize, .num i.ssize,
+        .form "scalars" scalars]
+  return some (.block #[.atom "inductive", .name typeName] ctors)
 
-def lit : LitValue → String
-  | .nat n => s!"(nat {quote (toString n)})"
-  | .str s => s!"(str {quote s})"
-  | .uint8 n => s!"(u8 {n})"
-  | .uint16 n => s!"(u16 {n})"
-  | .uint32 n => s!"(u32 {n})"
-  | .uint64 n => s!"(u64 {n})"
-  | .usize n => s!"(usize {n})"
-  | .byteArray bytes => s!"(bytes {quoteBytes bytes})"
+def lit : LitValue → Sexp
+  | .nat n => .form "nat" #[.str (toString n)]
+  | .str s => .form "str" #[.str s]
+  | .uint8 n => .form "u8" #[.num n]
+  | .uint16 n => .form "u16" #[.num n]
+  | .uint32 n => .form "u32" #[.num n]
+  | .uint64 n => .form "u64" #[.num n]
+  | .usize n => .form "usize" #[.num n]
+  | .byteArray bytes => .form "bytes" #[.bytes bytes]
 
 /-- Fails on an operation that cannot occur in the lowered code. Lean's passes
 up to `explicitBoxing` generate no such operation, as they insert no
@@ -283,47 +330,40 @@ reference counting and reuse no memory. -/
 def unexpected (operation : String) : M α :=
   throwError "unexpected {operation} in the code after explicitBoxing"
 
-def value : LetValue .impure → M String
+def value : LetValue .impure → M Sexp
   | .lit v => pure (lit v)
-  | .erased => pure "(erased)"
-  | .fvar f xs => return s!"(ap {← fv f}{← args xs})"
+  | .erased => pure (.form "erased")
+  | .fvar f xs => do
+    let f ← fv f
+    return .form "ap" (#[f] ++ (← args xs))
   | .ctor i xs _ => do
     match ← ctorType? i.name with
     | some typeName =>
       mention typeName
-      return s!"(mk {qname i.name}{← args xs})"
-    | none => return s!"(object {i.cidx}{← args xs})"
-  | .oproj i x _ => return s!"(oproj {i} {← fv x})"
-  | .uproj i x _ => return s!"(uproj {i} {← fv x})"
-  | .sproj n off x _ => return s!"(sproj {n} {off} {← fv x})"
-  | .fap f xs _ => return s!"(fap {qname f}{← args xs})"
-  | .pap f xs _ => return s!"(pap {qname f}{← args xs})"
-  | .box ty x _ => return s!"(box {tyStr ty} {← fv x})"
-  | .unbox x _ => return s!"(unbox {← fv x})"
+      return .form "mk" (#[.name i.name] ++ (← args xs))
+    | none => return .form "object" (#[.num i.cidx] ++ (← args xs))
+  | .oproj i x _ => return .form "oproj" #[.num i, ← fv x]
+  | .uproj i x _ => return .form "uproj" #[.num i, ← fv x]
+  | .sproj n off x _ => return .form "sproj" #[.num n, .num off, ← fv x]
+  | .fap f xs _ => return .form "fap" (#[.name f] ++ (← args xs))
+  | .pap f xs _ => return .form "pap" (#[.name f] ++ (← args xs))
+  | .box ty x _ => return .form "box" #[.type ty, ← fv x]
+  | .unbox x _ => return .form "unbox" #[← fv x]
   | .reset .. => unexpected "reset"
   | .reuse .. => unexpected "reuse"
   | .isShared .. => unexpected "isShared"
   | .proj .. => unexpected "projection of a structure"
   | .const .. => unexpected "reference to a constant (not a call)"
 
-/-- Text made of pieces. Code is printed as pieces that are joined once, at
-the end. Joining strings at each level of nesting would copy the text of a
-continuation once for every binding before it. -/
-inductive Text where
-  | str (s : String)
-  | cat (ts : Array Text)
-  deriving Inhabited
-
-instance : Coe String Text := ⟨.str⟩
-
-/-- `acc` followed by the pieces of a text. -/
-partial def Text.appendTo (acc : String) : Text → String
-  | .str s => acc ++ s
-  | .cat ts => ts.foldl appendTo acc
+/-- The parameters of a function or a join point, with their types mapped by
+`type`. -/
+def params (ps : Array (Param .impure)) (type : Expr → Expr := id) : M Sexp :=
+  return .packed (← ps.mapM fun p =>
+    return .list (← binder p.fvarId p.binderName (type p.type)))
 
 /-- Variables are numbered in the order in which this function encounters
 them, which is not always the order in which they are printed. -/
-partial def code : Code .impure → M Text
+partial def code : Code .impure → M Sexp
   | .let d k => do
     let v ← value d.value
     -- A call that computes the constructor index of its argument is marked
@@ -340,21 +380,21 @@ partial def code : Code .impure → M Text
             instance argument. Compute the index in a @[noinline] function \
             whose parameter has the inductive type, and call that."
         mention typeName
-        pure s!"(ctoridx {qname typeName} {← fv x} {v})"
+        pure (.form "ctoridx" #[.name typeName, ← fv x, v])
       | _, _ => pure v
     -- A known floating-point number is printed as a literal.
     let v :=
       ((← get).known[d.fvarId]?.bind (Known.literal? d.type)).getD v
-    let head := s!"(let {← binder d.fvarId d.binderName d.type} {v}\n"
-    return .cat #[head, ← code k, ")"]
+    let bound ← binder d.fvarId d.binderName d.type
+    return .block (#[.atom "let"] ++ bound ++ #[v]) #[← code k]
   | .jp d k => do
-    let mut ps := ""
-    for p in d.params do
-      ps := ps ++ s!"({← binder p.fvarId p.binderName p.type})"
-    let head := s!"(jp {← fv d.fvarId} ({ps})\n"
+    let ps ← params d.params
+    let j ← fv d.fvarId
     let body ← code d.value
-    return .cat #[head, body, "\n", ← code k, ")"]
-  | .jmp j xs => return s!"(jmp {← fv j}{← args xs})"
+    return .block #[.atom "jp", j, ps] #[body, ← code k]
+  | .jmp j xs => do
+    let j ← fv j
+    return .form "jmp" (#[j] ++ (← args xs))
   | .cases c => do
     -- The type matched on is that of the constructor of any alternative, or
     -- failing that the type recorded for the variable from the mono code.
@@ -366,25 +406,28 @@ partial def code : Code .impure → M Text
       match fromAlts <|> (← get).casesTypes[c.discr]? with
       | some typeName =>
         mention typeName
-        pure s!" {qname typeName}"
-      | none => pure ""
-    let mut alts : Array Text := #[]
+        pure #[.name typeName]
+      | none => pure #[]
+    let mut alts := #[]
     for a in c.alts do
       match a with
       | .ctorAlt i k _ =>
-        let head := s!"\n(alt {← ctorRef i} "
-        alts := alts ++ #[.str head, ← code k, ")"]
-      | .default k => alts := alts ++ #[.str "\n(default ", ← code k, ")"]
-    let head := s!"(cases {← fv c.discr}{type}"
-    return .cat (#[.str head] ++ alts ++ #[.str ")"])
-  | .return x => return s!"(ret {← fv x})"
-  | .unreach _ => return "(unreach)"
+        let ctor ← ctorRef i
+        alts := alts.push (.form "alt" #[ctor, ← code k])
+      | .default k => alts := alts.push (.form "default" #[← code k])
+    let discr ← fv c.discr
+    return .block (#[.atom "cases", discr] ++ type) alts
+  | .return x => return .form "ret" #[← fv x]
+  | .unreach _ => return .form "unreach"
   | .uset x i y k _ => do
-    let head := s!"(uset {← fv x} {i} {← fv y}\n"
-    return .cat #[head, ← code k, ")"]
+    let x ← fv x
+    let y ← fv y
+    return .block #[.atom "uset", x, .num i, y] #[← code k]
   | .sset x n off y ty k _ => do
-    let head := s!"(sset {← fv x} {n} {off} {← fv y} {tyStr ty}\n"
-    return .cat #[head, ← code k, ")"]
+    let x ← fv x
+    let y ← fv y
+    return .block #[.atom "sset", x, .num n, .num off, y, .type ty]
+      #[← code k]
   | .oset .. => unexpected "oset"
   | .setTag .. => unexpected "setTag"
   | .inc .. => unexpected "inc"
@@ -648,16 +691,11 @@ partial def deps (c : Code .impure) (acc : Array Name) : Array Name :=
   | .uset _ _ _ k _ | .sset _ _ _ _ _ k _ => deps k acc
   | _ => acc
 
-def externName (d : ExternAttrData) : String :=
+def externName (d : ExternAttrData) : Sexp :=
   match getExternEntryFor d `c with
-  | some (.standard _ fn) => s!"(extern {quote fn})"
-  | some (.inline _ pat) => s!"(extern-inline {quote pat})"
-  | _ => "(extern-opaque)"
-
-def params (ps : Array (Param .impure)) : M String := do
-  let mut out := ""
-  for p in ps do out := out ++ s!"({← binder p.fvarId p.binderName p.type})"
-  return out
+  | some (.standard _ fn) => .form "extern" #[.str fn]
+  | some (.inline _ pat) => .form "extern-inline" #[.str pat]
+  | _ => .form "extern-opaque"
 
 /-- The source file of a module, relative to the root of its package. -/
 def moduleFile (modName : Name) : String :=
@@ -784,12 +822,12 @@ partial def initImports (modIdx : ModuleIdx) : ExportM (Array ModuleIdx) := do
 compiler, such as `f._lam_0`, `f._boxed` or `f._at_.g.spec_0`, is given the
 range of the declaration from which it was derived, which is the longest
 prefix of its name that has a range. -/
-partial def declLoc (n : Name) : CoreM String := do
+partial def declLoc (n : Name) : CoreM Sexp := do
   match ← declRange? n with
   | some (file, r) =>
-    return s!"(loc {quote file} {r.pos.line} {r.pos.column} \
-      {r.endPos.line} {r.endPos.column})"
-  | none => return "(noloc)"
+    return .form "loc" #[.str file, .num r.pos.line, .num r.pos.column,
+      .num r.endPos.line, .num r.endPos.column]
+  | none => return .form "noloc"
 where
   declRange? (n : Name) : CoreM (Option (String × DeclarationRange)) := do
     if n.isAnonymous then return none
@@ -918,24 +956,28 @@ replaced by one (see `exportTarget?`). `isClosed` indicates that the
 declaration is a closed term moved out of another declaration, that is, a
 constant without effects, which is only computed if it is used. -/
 def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none)
-    (isClosed : Bool := false) : M String := do
+    (isClosed : Bool := false) : M Sexp := do
   let init ← if d.params.isEmpty then initFn? d.name else pure none
   let body ←
     match init, d.value, target with
-    | some f, _, _ => pure s!"(init {qname f})"
+    | some f, _, _ => pure (.form "init" #[.name f])
     | none, .code c, _ =>
-      let head := if isClosed then "(once\n" else "(code\n"
-      pure ((← code c).appendTo head ++ ")")
+      pure (.block #[.atom (if isClosed then "once" else "code")] #[← code c])
     | none, .extern _, some target =>
       let xs ← args (d.params.map fun p => .fvar p.fvarId)
       let result ← mkFreshFVarId
       let bound ← binder result (.num `_x 1) d.type
-      pure s!"(code\n(let {bound} (fap {qname target}{xs})\n\
-        (ret {← fv result})))"
+      let call := .form "fap" (#[.name target] ++ xs)
+      let ret := .form "ret" #[← fv result]
+      pure (.block #[.atom "code"] #[.block (#[.atom "let"] ++ bound ++ #[call])
+        #[ret]])
     | none, .extern data, none => pure (externName data)
-  return s!"(decl {qname d.name} {if isRoot then "root" else "dep"} \
-    ({← params d.params}) {tyStr d.type} {← declLoc d.name} \
-    {inlineAttrStr d.inlineAttr?}\n{body})\n"
+  let ps ← params d.params
+  let loc ← declLoc d.name
+  return .block #[.atom "decl", .name d.name,
+      .atom (if isRoot then "root" else "dep"), ps, .type d.type, loc,
+      .atom (inlineAttrStr d.inlineAttr?)]
+    #[body]
 
 /-- Whether a name is of the form that Lean's `explicitBoxing` pass gives to a
 declaration that it creates to hold a boxed constant scalar. A program may
@@ -1176,7 +1218,7 @@ def importedFrom? (current : ModuleIdx) (n : Name) : CoreM (Option String) := do
   return some (unitName modName)
 
 /-- A reference to a declaration compiled in another unit. -/
-def importDecl (n : Name) (unit : String) : M (Option String) := do
+def importDecl (n : Name) (unit : String) : M (Option Sexp) := do
   let base := baseName (← getEnv) n
   let boxed := base != n
   let some sig ← getImpureSignature? base | return none
@@ -1189,11 +1231,10 @@ def importDecl (n : Name) (unit : String) : M (Option String) := do
       else if n == `lcVoid then .const `tagged []
       else .const `tobj []
     | true, _ => type
-  let mut ps := ""
-  for p in sig.params do
-    ps := ps ++ s!"({← binder p.fvarId p.binderName (boxedType p.type)})"
-  return some s!"(decl {qname n} dep ({ps}) {tyStr (boxedType sig.type)} \
-    (noloc) default\n(import {quote unit}))\n"
+  let ps ← params sig.params boxedType
+  return some <| .block #[.atom "decl", .name n, .atom "dep", ps,
+      .type (boxedType sig.type), .form "noloc", .atom "default"]
+    #[.form "import" #[.str unit]]
 
 /-- Closed terms that have been lowered and are not yet printed. Each has
 its text and the declarations to which it refers. -/
@@ -1239,7 +1280,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let types : NameMap Root :=
     roots.foldl (fun m root => m.insert root.decl root) {}
   let h ← IO.FS.Handle.mk out .write
-  h.putStrLn s!"(lcnf 8 {display modName})"
+  h.putStr (Sexp.form "lcnf" #[.num formatVersion, .hint modName]).render
   let initialisers ← initialisers modIdx
   let actions := initialisers.filterMap fun (n, isAction) =>
     if isAction then some n else none
@@ -1296,8 +1337,8 @@ def exportModule (modName : Name) (out : System.FilePath) :
         used := used.insert env.header.moduleNames[idx]!
       done := done.insert n
       match ← (importDecl n unit).run' {} with
-      | some s => h.putStr s
-      | none => h.putStrLn s!"(missing {qname n})"
+      | some s => h.putStr s.render
+      | none => h.putStr (Sexp.form "missing" #[.name n]).render
       continue
     let n := baseName env n
     if done.contains n then continue
@@ -1326,7 +1367,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
           (decl root.isSome d' target (once.contains d'.name)).run state
         state := state'
         done := done.insert d'.name
-        text := text ++ s
+        text := (s.renderTo text).push '\n'
         if let some root := root then
           let ty := valTy root.ty d'
           vals := vals.push (root.name, ty)
@@ -1347,17 +1388,22 @@ def exportModule (modName : Name) (out : System.FilePath) :
         todo := todo ++ earlier ++ refs
       inductives := state.inductives
       knownConsts := state.knownConsts
-    | none => h.putStrLn s!"(missing {qname n})"
+    | none => h.putStr (Sexp.form "missing" #[.name n]).render
   -- An action is presented as a constant holding its (unit) result.
   for n in actions do
-    h.putStrLn s!"(decl {qname (runName env n)} dep () \"tobj\" \
-      {← declLoc n} default\n(init {qname n}))"
+    let loc ← declLoc n
+    h.putStr (Sexp.block #[.atom "decl", .name (runName env n), .atom "dep",
+        .packed #[], .str "tobj", loc, .atom "default"]
+      #[.form "init" #[.name n]]).render
   let order := initialisers.map fun (n, isAction) =>
-    qname (if isAction then runName env n else n)
+    Sexp.name (if isAction then runName env n else n)
   for typeName in inductives.toArray.qsort Name.lt do
-    h.putStr (← try inductiveDecl typeName catch e =>
-      throwError "module {modName}: {e.toMessageData}")
-  h.putStrLn s!"(init-order {" ".intercalate order.toList})"
+    let decl? ← try inductiveDecl typeName catch e =>
+      throwError "module {modName}: {e.toMessageData}"
+    if let some decl := decl? then h.putStr decl.render
+  -- An empty order is written `(init-order )`, with a space.
+  let order := if order.isEmpty then #[.atom ""] else order
+  h.putStr (Sexp.form "init-order" order).render
   h.flush
   writeMli modName (out.withExtension "mli") mliState vals
   -- The driver relies on this file alone to decide how to run `main`. The
@@ -1368,6 +1414,10 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let first := (← initImports modIdx).map fun idx =>
     env.header.moduleNames[idx]!
   return first ++ used.toArray.filter (!first.contains ·)
+
+/-- Writes the modules returned by `exportModule`, one to a line. -/
+def writeDeps (file : System.FilePath) (used : Array Name) : IO Unit :=
+  IO.FS.writeFile file ("\n".intercalate (used.map toString).toList ++ "\n")
 
 /-- Units that the unit of a Lean module must not replace, other than those
 of the Lean runtime. These are the units of OxCaml's libraries that every
@@ -1450,8 +1500,7 @@ partial def exportClosure (dir : System.FilePath) (roots : List Name) :
         pure ((← IO.FS.lines deps).map String.toName)
       else
         let used ← exportModule m (dir / s!"{unit}.lcnf")
-        IO.FS.writeFile deps
-          ("\n".intercalate (used.map toString).toList ++ "\n")
+        writeDeps deps used
         pure used
     for d in used do
       if !d.isAnonymous then visit d
@@ -1546,8 +1595,7 @@ def exportOnly (out library : System.FilePath) (known : List System.FilePath)
         libraries, make a library that has it, with -lean-make-library and \
         -lean-modules naming it or a module that imports it; if it is a \
         module of yours, compile it first and name its directory with -I."
-  IO.FS.writeFile (out.withExtension "deps")
-    ("\n".intercalate (used.map toString).toList ++ "\n")
+  writeDeps (out.withExtension "deps") used
 
 end LcnfExport
 
