@@ -143,6 +143,10 @@ val conditional_expression_probability : int
 
 val gc_call_probability : int
 
+val for_loop_probability : int
+
+val extreme_loop_bound_probability : int
+
 type assertion_mode =
   | Disabled
   | Unreachable_only
@@ -184,7 +188,8 @@ module Swarm : sig
       effects : bool;
       stack_functions : bool;
       gc_calls : bool;
-      deep_recursion : bool
+      deep_recursion : bool;
+      for_loops : bool
     }
 
   val create : Random.State.t -> t
