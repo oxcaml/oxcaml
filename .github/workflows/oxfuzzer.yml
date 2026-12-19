@@ -256,8 +256,8 @@ jobs:
           # 2.5 s after that. oxfuzzer then kills its cases and writes its
           # summary, to the file below and to this step's summary.
           #
-          # stdenv.cc is the C toolchain the compiler was built with and
-          # links with: gcc on Linux, clang on macOS and for ASan.
+          # stdenv.cc is the C toolchain (clang) the compiler was built with
+          # and links with.
           #
           # Each row gets its own seed, since most compiler bugs are not
           # specific to a row. The seed comes from the run ID and not the
