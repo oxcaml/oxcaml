@@ -57,3 +57,6 @@ val unset_symbol : Compilation_unit.t -> Symbol.t
 
 (** The symbol of the string literal with the given number in a unit. *)
 val string_symbol : Compilation_unit.t -> int -> Symbol.t
+
+(** The symbol of a C function of the given name. *)
+val external_symbol : string -> Symbol.t

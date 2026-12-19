@@ -66,3 +66,8 @@ let unset_symbol unit = symbol unit "lean_closed_term_unset"
 
 let string_symbol unit index =
   symbol unit (Printf.sprintf "lean_string_%d" index)
+
+let external_symbol name =
+  Symbol.create
+    (Symbol.external_symbols_compilation_unit ())
+    (Linkage_name.of_string name)

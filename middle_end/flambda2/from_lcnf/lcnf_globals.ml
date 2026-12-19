@@ -89,7 +89,7 @@ type t =
 
 let is_static_literal (lit : L.lit) =
   match lit with
-  | Nat n -> Option.is_some (int_of_string_opt n)
+  | Nat n -> Option.is_some (Lcnf_types.small_nat n)
   | Bytes _ -> false
   | Str _ | U8 _ | U16 _ | U32 _ | U64 _ | Usize_lit _ | F64 _ | F32 _ -> true
 
@@ -227,7 +227,12 @@ let closed_term ~runtime ~decls ~globals (c : L.code) =
   match straight_line c [] with
   | None -> Computed
   | Some (values, result) -> (
-    match List.assoc_opt result values with
+    match
+      List.find_map
+        (fun (var, value) ->
+          if L.Var.equal var result then Some value else None)
+        values
+    with
     | Some value when is_atom value -> Atom value
     | Some _ | None ->
       if List.for_all (fun (_, value) -> is_static value) values
@@ -295,14 +300,7 @@ let make_global compilation_unit ~runtime ~imported_unit ~stub_missing_externs
       Unsupported_global
         ("is the primitive " ^ c_name
        ^ ", which the OxCaml Lean runtime does not implement")
-    | None ->
-      External
-        { decl;
-          symbol =
-            Symbol.create
-              (Symbol.external_symbols_compilation_unit ())
-              (Linkage_name.of_string c_name)
-        })
+    | None -> External { decl; symbol = Lcnf_names.external_symbol c_name })
   | [], Extern c_name ->
     Unsupported_global
       ("names the external constant " ^ c_name

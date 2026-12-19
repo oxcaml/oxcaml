@@ -112,8 +112,10 @@ let rec report_error ppf error =
     fprintf ppf "Jump to join point %d with %d arguments; it has %d parameters"
       (number join_point) args params
   | Sproj_with_wrong_base { ctor; base } ->
-    fprintf ppf "sproj of %s with base %d; expected %d" (name ctor.ctor_name)
-      base (ctor.size + ctor.usize)
+    fprintf ppf "sproj of %s with base %d; expected %d"
+      (name (Lcnf_ctor.name ctor))
+      base
+      (Lcnf_ctor.scalar_base ctor)
   | Root_without_boxed_version decl ->
     fprintf ppf
       "The root %s takes or returns unboxed values, and there is no \

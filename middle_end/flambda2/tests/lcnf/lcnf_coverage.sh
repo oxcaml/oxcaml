@@ -100,15 +100,14 @@ my %runtime;
 }
 
 # What the reader names: the atoms that it matches, as [Atom "x"] or as the
-# head of a form in an arm [| "x", ...], and the types of its list
-# [ty_names]. Finding none means that this no longer reads the reader.
+# head of a form in an arm [| "x", ...], and the types named by its function
+# [ty_name]. Finding none means that this no longer reads the reader.
 my (%reader_atom, %reader_type);
 {
   my $text = slurp($reader);
   $reader_atom{$1} = 1 while $text =~ /Atom "([^"]+)"/g;
   $reader_atom{$1} = 1 while $text =~ /^\s*\|\s*"([^"]+)",/mg;
-  $reader_type{$1} = 1
-    while $text =~ /^\s*\[?\s*"(\w+)", [A-Z]\w*\s*[;\]]/mg;
+  $reader_type{$1} = 1 while $text =~ /^\s*\|\s*[A-Z]\w*\s*->\s*"(\w+)"$/mg;
   die "$reader: no atoms or no types found; lcnf_coverage.sh no longer "
     . "reads the reader\n" unless %reader_atom && %reader_type;
 }

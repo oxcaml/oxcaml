@@ -34,7 +34,15 @@ type t = L.ctor
 
 let tag (ctor : t) = ctor.number
 
-let is_block (ctor : t) = ctor.size > 0 || ctor.usize > 0 || ctor.ssize > 0
+let cidx (ctor : t) = ctor.cidx
+
+let name (ctor : t) = ctor.ctor_name
+
+let is_block = L.ctor_has_fields
+
+let has_scalars = L.ctor_has_scalars
+
+let scalar_base = L.ctor_scalar_base
 
 let unboxed_field_types (ctor : t) : L.ty list =
   List.init ctor.usize (fun _ : L.ty -> Usize) @ List.map snd ctor.scalars
@@ -55,4 +63,4 @@ let scalar_field (ctor : t) ~offset =
       then Some (index, ty)
       else find (index + 1) rest
   in
-  find (ctor.size + ctor.usize) ctor.scalars
+  find (scalar_base ctor) ctor.scalars

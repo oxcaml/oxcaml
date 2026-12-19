@@ -55,7 +55,7 @@ let zero_of_ty (t : G.t) (ty : L.ty) =
 
 let literal acc (t : G.t) (lit : L.lit) =
   match lit with
-  | Nat n -> Option.map (G.tagged_int t) (int_of_string_opt n)
+  | Nat n -> Option.map (G.tagged_int t) (Lcnf_types.small_nat n)
   | Str s -> Some (Simple.symbol (Acc.string_symbol acc s))
   | Bytes _ -> None
   | U8 n | U16 n | U32 n ->
@@ -133,7 +133,7 @@ let bind_params t env (params : L.binder list) =
   let env, bound =
     List.fold_left
       (fun (env, bound) (param : L.binder) ->
-        if Lcnf_types.is_void param.ty
+        if L.ty_is_void param.ty
         then E.add_var env param (G.tagged_int t 0), bound
         else
           let var, bound_param =

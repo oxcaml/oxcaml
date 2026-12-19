@@ -41,18 +41,11 @@ let kind_of_ty (ty : L.ty) : KS.t =
 
 let result_arity ty = Flambda_arity.create_singletons [kind_of_ty ty]
 
-let is_void (ty : L.ty) =
-  match ty with
-  | Void -> true
-  | Object | Tobject | Tagged | Erased | Uint8 | Uint16 | Uint32 | Uint64
-  | Usize | Float | Float32 ->
-    false
-
 let param_arity (params : L.binder list) : [`Complex] Flambda_arity.t =
   Flambda_arity.create
     (List.map
        (fun (param : L.binder) : _ Flambda_arity.Component_for_creation.t ->
-         if is_void param.ty
+         if L.ty_is_void param.ty
          then Unboxed_product []
          else Singleton (kind_of_ty param.ty))
        params)
@@ -75,7 +68,7 @@ let extern_params_and_args (params : L.binder list) args =
 let non_void_args (params : L.binder list) args =
   List.combine params args
   |> List.filter_map (fun ((param : L.binder), arg) ->
-      if is_void param.ty then None else Some arg)
+      if L.ty_is_void param.ty then None else Some arg)
 
 let is_closure_compatible (decl : L.decl) =
   L.is_boxed_only decl
@@ -103,3 +96,5 @@ let narrow_mask (ty : L.ty) =
   | Object | Tobject | Tagged | Erased | Void | Uint64 | Usize | Float | Float32
     ->
     None
+
+let small_nat digits = int_of_string_opt digits

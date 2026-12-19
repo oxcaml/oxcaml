@@ -216,9 +216,42 @@ type t =
     missing : Name.t list
   }
 
+let equal_ty ty1 ty2 =
+  match ty1, ty2 with
+  | Object, Object
+  | Tobject, Tobject
+  | Tagged, Tagged
+  | Erased, Erased
+  | Void, Void
+  | Uint8, Uint8
+  | Uint16, Uint16
+  | Uint32, Uint32
+  | Uint64, Uint64
+  | Usize, Usize
+  | Float, Float
+  | Float32, Float32 ->
+    true
+  | ( ( Object | Tobject | Tagged | Erased | Void | Uint8 | Uint16 | Uint32
+      | Uint64 | Usize | Float | Float32 ),
+      _ ) ->
+    false
+
 let ty_is_scalar = function
   | Object | Tobject | Tagged | Erased | Void -> false
   | Uint8 | Uint16 | Uint32 | Uint64 | Usize | Float | Float32 -> true
+
+let ty_is_void ty =
+  match ty with
+  | Void -> true
+  | Object | Tobject | Tagged | Erased | Uint8 | Uint16 | Uint32 | Uint64
+  | Usize | Float | Float32 ->
+    false
+
+let ctor_has_fields ctor = ctor.size > 0 || ctor.usize > 0 || ctor.ssize > 0
+
+let ctor_has_scalars ctor = ctor.usize > 0 || ctor.ssize > 0
+
+let ctor_scalar_base ctor = ctor.size + ctor.usize
 
 type error =
   | Cannot_read of string
@@ -506,19 +539,19 @@ let string ~what sexp =
 
 let lean_name ~what sexp = Name.of_string (string ~what sexp)
 
-let ty_names =
-  [ "obj", Object;
-    "tobj", Tobject;
-    "tagged", Tagged;
-    "lcErased", Erased;
-    "lcVoid", Void;
-    "UInt8", Uint8;
-    "UInt16", Uint16;
-    "UInt32", Uint32;
-    "UInt64", Uint64;
-    "USize", Usize;
-    "Float", Float;
-    "Float32", Float32 ]
+let all_tys =
+  [ Object;
+    Tobject;
+    Tagged;
+    Erased;
+    Void;
+    Uint8;
+    Uint16;
+    Uint32;
+    Uint64;
+    Usize;
+    Float;
+    Float32 ]
 
 let ty_name ty =
   match ty with
@@ -537,16 +570,9 @@ let ty_name ty =
 
 let ty sexp =
   let name = string ~what:"type" sexp in
-  match List.assoc_opt name ty_names with
+  match List.find_opt (fun ty -> String.equal (ty_name ty) name) all_tys with
   | Some ty -> ty
   | None -> fail_at sexp (Unknown_type_name name)
-
-let ty_is_void ty =
-  match ty with
-  | Void -> true
-  | Object | Tobject | Tagged | Erased | Uint8 | Uint16 | Uint32 | Uint64
-  | Usize | Float | Float32 ->
-    false
 
 (** Whether a literal of type [literal] may be bound to a variable of type
     [variable]. A scalar literal has the type of its variable. Any other literal
@@ -578,9 +604,6 @@ let lit_ty lit =
   | Usize_lit _ -> Usize
   | F64 _ -> Float
   | F32 _ -> Float32
-
-let ctor_is_block (ctor : ctor) =
-  ctor.size > 0 || ctor.usize > 0 || ctor.ssize > 0
 
 (* The table of inductive types *)
 
@@ -663,21 +686,19 @@ let inductive sexp name ctors =
   let (_ : int * int), ctors =
     List.fold_left_map
       (fun (immediates, blocks) (ctor : ctor) ->
-        if ctor_is_block ctor
+        if ctor_has_fields ctor
         then (immediates, blocks + 1), { ctor with number = blocks }
         else (immediates + 1, blocks), { ctor with number = immediates })
       (0, 0) ctors
   in
-  let blocks = List.length (List.filter ctor_is_block ctors) in
+  let blocks = List.length (List.filter ctor_has_fields ctors) in
   if blocks > Config.max_tag + 1
   then
     fail_at sexp
       (Too_many_constructors_with_fields { type_name; count = blocks });
   List.iter
     (fun (ctor : ctor) ->
-      if
-        (ctor.usize > 0 || ctor.ssize > 0)
-        && ctor.size > max_values_before_scalars
+      if ctor_has_scalars ctor && ctor.size > max_values_before_scalars
       then
         fail_at sexp
           (Too_many_fields_before_scalars
@@ -699,15 +720,17 @@ type tables =
     inductives : inductive Name.Map.t
   }
 
+(** A field of a variable, by index or byte offset. *)
+module Field = Identifiable.Make (Identifiable.Pair (Var.T) (Numbers.Int))
+
 (** The state used while reading the code of a declaration. *)
 type decl_state =
   { tables : tables;
-    bound : (Var.t, unit) Hashtbl.t;
-        (** The variables and join points bound so far. *)
-    allocated : (Var.t, ctor) Hashtbl.t;
+    bound : unit Var.Tbl.t;  (** The variables and join points bound so far. *)
+    allocated : ctor Var.Tbl.t;
         (** The variables bound to a new constructor object. *)
-    usets : (Var.t * int, unit) Hashtbl.t;
-    ssets : (Var.t * int, unit) Hashtbl.t
+    usets : unit Field.Tbl.t;
+    ssets : unit Field.Tbl.t
         (** The scalar fields set so far, by variable and field or byte offset.
         *)
   }
@@ -715,9 +738,9 @@ type decl_state =
 let var sexp = Var.of_int (int ~what:"variable" sexp)
 
 let bind st sexp var =
-  if Hashtbl.mem st.bound var
+  if Var.Tbl.mem st.bound var
   then fail_at sexp (Variable_bound_twice var)
-  else Hashtbl.add st.bound var ()
+  else Var.Tbl.add st.bound var ()
 
 let binder ~var:var_sexp ~hint ~ty:t =
   { var = var var_sexp; hint = string ~what:"name hint" hint; ty = ty t }
@@ -860,28 +883,30 @@ let rec value st sexp =
   | Atom _ | String _ | List _ -> expected sexp "a value"
 
 let check_uset st sexp x index =
-  match Hashtbl.find_opt st.allocated x with
+  match Var.Tbl.find_opt st.allocated x with
   | None -> fail_at sexp (Uset_of_unallocated x)
   | Some ctor ->
-    if index < ctor.size || index >= ctor.size + ctor.usize
+    if index < ctor.size || index >= ctor_scalar_base ctor
     then fail_at sexp (Uset_out_of_range { index; ctor });
-    if Hashtbl.mem st.usets (x, index)
+    if Field.Tbl.mem st.usets (x, index)
     then fail_at sexp (Field_set_twice { index; var = x });
-    Hashtbl.add st.usets (x, index) ()
+    Field.Tbl.add st.usets (x, index) ()
 
 let check_sset st sexp x ~base ~offset ~ty:t =
-  match Hashtbl.find_opt st.allocated x with
+  match Var.Tbl.find_opt st.allocated x with
   | None -> fail_at sexp (Sset_of_unallocated x)
   | Some ctor ->
-    if base <> ctor.size + ctor.usize
+    if base <> ctor_scalar_base ctor
     then fail_at sexp (Sset_with_wrong_base { ctor; base });
-    (match List.assoc_opt offset ctor.scalars with
-    | Some t' when String.equal (ty_name t) (ty_name t') -> ()
-    | Some _ | None ->
-      fail_at sexp (Sset_of_missing_scalar { ctor; ty = t; offset }));
-    if Hashtbl.mem st.ssets (x, offset)
+    if
+      not
+        (List.exists
+           (fun (offset', t') -> Int.equal offset offset' && equal_ty t t')
+           ctor.scalars)
+    then fail_at sexp (Sset_of_missing_scalar { ctor; ty = t; offset });
+    if Field.Tbl.mem st.ssets (x, offset)
     then fail_at sexp (Scalar_set_twice { offset; var = x });
-    Hashtbl.add st.ssets (x, offset) ()
+    Field.Tbl.add st.ssets (x, offset) ()
 
 let code_grammar op =
   match op with
@@ -914,7 +939,7 @@ let rec code st sexp =
       | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
         ());
       (match value with
-      | Mk (ctor, _) -> Hashtbl.replace st.allocated binder.var ctor
+      | Mk (ctor, _) -> Var.Tbl.replace st.allocated binder.var ctor
       | Lit _ | Erased_value | Ap _ | Plain_object _ | Oproj _ | Uproj _
       | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
         ());
@@ -1229,10 +1254,10 @@ let read_items ~file ~module_name ~line_of items =
       (fun { header; body_sexp; decl_sexp } ->
         let st =
           { tables;
-            bound = Hashtbl.create 16;
-            allocated = Hashtbl.create 16;
-            usets = Hashtbl.create 16;
-            ssets = Hashtbl.create 16
+            bound = Var.Tbl.create 16;
+            allocated = Var.Tbl.create 16;
+            usets = Field.Tbl.create 16;
+            ssets = Field.Tbl.create 16
           }
         in
         in_declaration_at header.name (fun () ->
@@ -1353,7 +1378,7 @@ let rec report_error ppf error =
     fprintf ppf "Expected a decimal %s in [0, %d], got %d" what max found
   | Unknown_type_name type_name ->
     fprintf ppf "Unknown type %S; expected one of %s" type_name
-      (String.concat ", " (List.map fst ty_names))
+      (String.concat ", " (List.map ty_name all_tys))
   | Scalar_field_of_wrong_type { offset; ty } ->
     fprintf ppf
       "Scalar field at byte %d has type %s; expected UInt8, UInt16, UInt32, \
@@ -1415,7 +1440,7 @@ let rec report_error ppf error =
     fprintf ppf
       "uset of field %d of %s, whose word-sized scalars are fields %d to %d"
       index (name ctor.ctor_name) ctor.size
-      (ctor.size + ctor.usize - 1)
+      (ctor_scalar_base ctor - 1)
   | Field_set_twice { index; var } ->
     fprintf ppf "Field %d of variable %d is set twice" index (number var)
   | Sset_of_unallocated var ->
@@ -1423,7 +1448,7 @@ let rec report_error ppf error =
       (number var)
   | Sset_with_wrong_base { ctor; base } ->
     fprintf ppf "sset of %s with base %d; expected %d" (name ctor.ctor_name)
-      base (ctor.size + ctor.usize)
+      base (ctor_scalar_base ctor)
   | Sset_of_missing_scalar { ctor; ty; offset } ->
     fprintf ppf "%s has no scalar of type %s at byte %d" (name ctor.ctor_name)
       (ty_name ty) offset

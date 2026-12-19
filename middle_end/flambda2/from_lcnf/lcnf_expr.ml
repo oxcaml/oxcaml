@@ -32,7 +32,6 @@ module G = Lcnf_globals
 module E = Lcnf_env
 module B = Lcnf_build
 module Calls = Lcnf_calls
-module Ctor = Lcnf_ctor
 module Match = Lcnf_match
 module Ty = Lcnf_types
 module K = Flambda_kind
@@ -49,13 +48,17 @@ let unsupported = Calls.unsupported
    to zero. An instruction that does not directly follow the allocation is not
    lost, since [code] rejects it. *)
 let field_value t fields key ~(ty : L.ty) =
-  match List.assoc_opt key fields with
+  match
+    List.find_map
+      (fun (key', value) -> if Int.equal key key' then Some value else None)
+      fields
+  with
   | Some value -> ty, value
   | None -> ty, B.zero_of_ty t ty
 
 (** Allocates a block for [ctor], with the word-sized scalars given by [usets]
     (by field) and the other scalars given by [ssets] (by byte offset). *)
-let make_block t env (ctor : Ctor.t) obj_args ~usets ~ssets ~body =
+let make_block t env (ctor : Lcnf_ctor.t) obj_args ~usets ~ssets ~body =
   let usize_fields =
     List.init ctor.usize (fun i ->
         field_value t usets (ctor.size + i) ~ty:Usize)
@@ -67,11 +70,11 @@ let make_block t env (ctor : Ctor.t) obj_args ~usets ~ssets ~body =
   then
     Misc.fatal_errorf
       "Lcnf_expr: %a applied to %d fields (Lcnf.read_file checks their number)"
-      L.Name.print ctor.ctor_name (List.length obj_args)
+      L.Name.print (Lcnf_ctor.name ctor) (List.length obj_args)
   else
-    let tag = Tag.Scannable.create_exn (Ctor.tag ctor) in
+    let tag = Tag.Scannable.create_exn (Lcnf_ctor.tag ctor) in
     let block_kind : P.Block_kind.t =
-      match Ctor.mixed_shape ctor with
+      match Lcnf_ctor.mixed_shape ctor with
       | Some shape -> Mixed (tag, shape)
       | None -> Values (tag, List.map (fun _ -> KS.any_value) obj_args)
     in
@@ -81,8 +84,8 @@ let make_block t env (ctor : Ctor.t) obj_args ~usets ~ssets ~body =
       ~body
 
 (** Binds [binder] to a new block for [ctor]. *)
-let bind_block acc t env (binder : L.binder) (ctor : Ctor.t) args ~usets ~ssets
-    ~(body : E.t -> RE.t) =
+let bind_block acc t env (binder : L.binder) (ctor : Lcnf_ctor.t) args ~usets
+    ~ssets ~(body : E.t -> RE.t) =
   make_block t env ctor (E.simples_of_args acc env args) ~usets ~ssets
     ~body:(fun block ->
       body (E.with_known_ctor (E.add_var env binder block) binder.var ctor))
@@ -265,7 +268,7 @@ and let_ acc t (env : E.t) (binder : L.binder) (value : L.value) (k : L.code) :
   let body env = code acc t env k in
   match value with
   | Mk (ctor, args) ->
-    if ctor.usize > 0 || ctor.ssize > 0
+    if Lcnf_ctor.has_scalars ctor
     then let_block_with_scalars acc t env binder ctor args k
     else bind_value acc t env binder value ~body
   | Fap _ | Pap _ | Ap _ | Lit _ | Erased_value | Plain_object _ | Oproj _
@@ -332,20 +335,20 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
         "projection of an unboxed field of variable %a, whose constructor is \
          not known"
         L.Var.print block
-    | Some (ctor : Ctor.t) -> (
+    | Some (ctor : Lcnf_ctor.t) -> (
       match B.unboxed_load t ctor ~field ~ty (E.simple_of_var env block) with
       | None ->
         unsupported acc t env "constructor %a has no unboxed fields"
-          L.Name.print ctor.ctor_name
+          L.Name.print (Lcnf_ctor.name ctor)
       | Some prim -> B.bind_prim t env binder.hint prim ~body:define)
   in
   match value with
   | Lit lit -> Calls.bind_literal acc t env binder.hint lit ~body:define
   | Erased_value -> define (Acc.erased acc)
   | Mk (ctor, args) ->
-    if Ctor.is_block ctor
+    if Lcnf_ctor.is_block ctor
     then bind_block acc t env binder ctor args ~usets:[] ~ssets:[] ~body
-    else define (G.tagged_int t (Ctor.tag ctor))
+    else define (G.tagged_int t (Lcnf_ctor.tag ctor))
   | Plain_object (tag, args) ->
     let fields = E.simples_of_args acc env args in
     let block_kind : P.Block_kind.t =
@@ -378,13 +381,13 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
         "projection of the scalar at byte %d of variable %a, whose constructor \
          is not known"
         offset L.Var.print block
-    | Some (ctor : Ctor.t) -> (
-      if base <> ctor.size + ctor.usize
+    | Some (ctor : Lcnf_ctor.t) -> (
+      if base <> Lcnf_ctor.scalar_base ctor
       then Lcnf_error.error (Sproj_with_wrong_base { ctor; base });
-      match Ctor.scalar_field ctor ~offset with
+      match Lcnf_ctor.scalar_field ctor ~offset with
       | None ->
         unsupported acc t env "constructor %a has no scalar at byte %d"
-          L.Name.print ctor.ctor_name offset
+          L.Name.print (Lcnf_ctor.name ctor) offset
       | Some (field, ty) -> load_unboxed ~field block ~ty))
   | Box (ty, var) ->
     B.bind_boxed t env ty (E.simple_of_var env var) ~body:define
@@ -403,7 +406,8 @@ and ctor_index acc t env (binder : L.binder) var ctors ~(body : E.t -> RE.t) :
   let index, param = B.fresh_param binder.hint KS.any_value in
   let arms =
     List.map
-      (fun (ctor : Ctor.t) -> Match.arm ctor cont [G.tagged_int t ctor.cidx])
+      (fun (ctor : Lcnf_ctor.t) ->
+        Match.arm ctor cont [G.tagged_int t (Lcnf_ctor.cidx ctor)])
       ctors
   in
   B.let_cont cont [param]

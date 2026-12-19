@@ -65,10 +65,8 @@ let recursive component = component.recursive
 let decls component = component.decls
 
 let components (decls : L.decl list) ~init_order =
+  let indexed = List.mapi (fun index decl -> index, decl) decls in
   let decls = Array.of_list decls in
-  let indexed =
-    List.mapi (fun index decl -> index, decl) (Array.to_list decls)
-  in
   let index_of_name =
     List.fold_left
       (fun map (index, (decl : L.decl)) -> L.Name.Map.add decl.name index map)

@@ -159,12 +159,7 @@ let runtime_call t field (decl : L.decl) args =
     }
 
 let runtime_c_call name args =
-  { callee =
-      Closure
-        (Simple.symbol
-           (Symbol.create
-              (Symbol.external_symbols_compilation_unit ())
-              (Linkage_name.of_string name)));
+  { callee = Closure (Simple.symbol (Lcnf_names.external_symbol name));
     call_kind = c_call_kind;
     args;
     args_arity =

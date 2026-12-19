@@ -45,9 +45,24 @@ type t = Lcnf.ctor
     tag of its blocks. *)
 val tag : t -> int
 
+(** The index of the constructor among all constructors of its type, in Lean's
+    order. *)
+val cidx : t -> int
+
+(** The name of the constructor. *)
+val name : t -> Lcnf.Name.t
+
 (** Whether the constructor's values are blocks, that is whether it has fields.
 *)
 val is_block : t -> bool
+
+(** Whether the constructor has unboxed fields. *)
+val has_scalars : t -> bool
+
+(** The number of fields that precede the scalar area (see
+    {!Lcnf.ctor_scalar_base}). This is the index of the first field of that
+    area. *)
+val scalar_base : t -> int
 
 (** The shape of the block, for a constructor with unboxed fields. *)
 val mixed_shape : t -> Flambda_kind.Mixed_block_shape.t option

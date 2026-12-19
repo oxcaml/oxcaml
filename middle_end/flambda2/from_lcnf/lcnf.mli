@@ -220,6 +220,19 @@ type t = private
 
 val ty_is_scalar : ty -> bool
 
+(** Whether the type is [Void], the type of values that are not passed. *)
+val ty_is_void : ty -> bool
+
+(** Whether the constructor has fields of any kind. *)
+val ctor_has_fields : ctor -> bool
+
+(** Whether the constructor has scalar fields, word-sized or not. *)
+val ctor_has_scalars : ctor -> bool
+
+(** The number of fields of the constructor that precede its scalar area: its
+    object fields and its word-sized scalars. *)
+val ctor_scalar_base : ctor -> int
+
 (** Whether a declaration takes and returns only boxed values: no parameter or
     result is a scalar, and no parameter is [Void]. *)
 val is_boxed_only : decl -> bool

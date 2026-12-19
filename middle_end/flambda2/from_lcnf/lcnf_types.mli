@@ -35,9 +35,6 @@ val kind_of_ty : Lcnf.ty -> Flambda_kind.With_subkind.t
 (** The arity of a result of the given type: a single value. *)
 val result_arity : Lcnf.ty -> [`Complex] Flambda_arity.t
 
-(** Whether the type is [Void], the type of values that are not passed. *)
-val is_void : Lcnf.ty -> bool
-
 (** The arity of a declaration's parameters. Parameters of type [Void] (such as
     the "world" of [IO] actions) are nullary unboxed products: they have no
     runtime representation, but still count as parameters. *)
@@ -72,3 +69,8 @@ val flat_suffix_element : Lcnf.ty -> Flambda_kind.Flat_suffix_element.t
 (** The mask of the bits of a small unsigned integer, for the types that have
     fewer bits than a naked immediate. *)
 val narrow_mask : Lcnf.ty -> int option
+
+(** The value of a [Nat] literal, given by its decimal digits, if the number is
+    represented as a tagged immediate. A larger number is created by the
+    runtime. *)
+val small_nat : string -> int option
