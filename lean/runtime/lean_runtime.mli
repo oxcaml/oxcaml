@@ -2818,11 +2818,11 @@ val lean_state_sharecommon :
 
 (** Whether two blocks have the same contents when their subterms are compared
     by physical equality: [ShareCommon.Internal.Object.eq]. *)
-val lean_sharecommon_eq : Obj.t -> Obj.t -> int#
+val lean_sharecommon_eq : Lean_value.t -> Lean_value.t -> int#
 
 (** A hash of a block that is the same for two blocks that
     [lean_sharecommon_eq] accepts: [ShareCommon.Internal.Object.hash]. *)
-val lean_sharecommon_hash : Obj.t -> int64_u
+val lean_sharecommon_hash : Lean_value.t -> int64_u
 
 (** A [Void] made from a value, here [()]: [ST.Internal.Void.mk]. *)
 val lean_void_mk : 'a -> unit

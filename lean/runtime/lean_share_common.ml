@@ -357,21 +357,22 @@ let rec share_pending sharing =
     | None -> if share_block sharing source then sharing.pending <- pending);
     share_pending sharing
 
-let share_common (value : Obj.t) : Obj.t =
-  if not (Obj.is_block value)
+let share_common (value : Lean_value.t) : Lean_value.t =
+  let block = Lean_value.to_obj value in
+  if not (Obj.is_block block)
   then value
   else
     let sharing =
       { known = Lean_identity.Map.create ();
         found = Hashtbl.create 64;
         next_id = 0;
-        pending = [value];
+        pending = [block];
         subterms = [||]
       }
     in
     share_pending sharing;
-    match Lean_identity.Map.find sharing.known value with
-    | Some shared -> shared.result
+    match Lean_identity.Map.find sharing.known block with
+    | Some shared -> Lean_value.unsafe_from_obj shared.result
     | None -> value
 
 (* Lean's [ShareCommon.State.shareCommon], modelled on [sharecommon_fn] in
@@ -393,7 +394,8 @@ let identity subterm =
   then 2 * (Obj.obj subterm : int)
   else (2 * Lean_identity.id subterm) + 1
 
-let hash (block : Obj.t) : int =
+let hash (block : Lean_value.t) : int =
+  let block = Lean_value.to_obj block in
   if Obj.is_int block
   then (Obj.obj block : int)
   else
@@ -419,7 +421,8 @@ let hash (block : Obj.t) : int =
       done;
       hash_words !hash block ~first:scannable ~last:(size - 1)
 
-let equal (a : Obj.t) (b : Obj.t) : bool =
+let equal (a : Lean_value.t) (b : Lean_value.t) : bool =
+  let a = Lean_value.to_obj a and b = Lean_value.to_obj b in
   a == b
   || Obj.is_block a && Obj.is_block b
      &&
@@ -460,8 +463,9 @@ type factory =
 (** Lean's [ShareCommon.State]: the map and the set. *)
 type state = Obj.t * Obj.t
 
-let share_common_in_state factory ((map, set) : state) (value : Obj.t) :
-    Obj.t * state =
+let share_common_in_state factory ((map, set) : state) (value : Lean_value.t) :
+    Lean_value.t * state =
+  let value = Lean_value.to_obj value in
   let map = ref map in
   let set = ref set in
   let pending = ref [] in
@@ -551,4 +555,5 @@ let share_common_in_state factory ((map, set) : state) (value : Obj.t) :
   then (
     pending := [value];
     visit_pending ());
-  Option.value (known value) ~default:value, (!map, !set)
+  ( Lean_value.unsafe_from_obj (Option.value (known value) ~default:value),
+    (!map, !set) )

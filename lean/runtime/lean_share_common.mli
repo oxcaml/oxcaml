@@ -33,7 +33,7 @@
     [Float], [UInt64] and [USize] with the same bits, because their
     representations there are the same. Closures, thunks, tasks, references and
     external objects are left unchanged and are not traversed. *)
-val share_common : Obj.t -> Obj.t
+val share_common : Lean_value.t -> Lean_value.t
 
 (** Lean's [ShareCommon.StateFactory]: the functions that create, search and
     extend the map and the set of a [state]. They are Lean code. *)
@@ -48,14 +48,15 @@ type state
     equal blocks also become the same block when they belong to values given to
     different calls, provided that each call receives the state returned by an
     earlier one. Returns the shared value and the new state. *)
-val share_common_in_state : factory -> state -> Obj.t -> Obj.t * state
+val share_common_in_state :
+  factory -> state -> Lean_value.t -> Lean_value.t * state
 
 (** Whether two blocks have the same contents when their subterms are compared
     by physical equality: [ShareCommon.Internal.Object.eq]. The set of a [state]
     compares its elements with this function. *)
-val equal : Obj.t -> Obj.t -> bool
+val equal : Lean_value.t -> Lean_value.t -> bool
 
 (** A hash of a block that is the same for two blocks that [equal] accepts, and
     that does not change when the collector moves the block or its subterms:
     [ShareCommon.Internal.Object.hash]. *)
-val hash : Obj.t -> int
+val hash : Lean_value.t -> int

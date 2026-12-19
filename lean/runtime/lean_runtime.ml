@@ -2331,14 +2331,14 @@ let lean_io_process_spawn (a : spawn_args) =
     ~setsid:(tag a.setsid <> 0)
 
 let lean_sharecommon_quick (a : 'a) : 'a =
-  Obj.obj (Lean_share_common.share_common (Obj.repr a))
+  of_value (Lean_share_common.share_common (to_value a))
 
 let lean_state_sharecommon factory state (a : 'a) :
     'a * Lean_share_common.state =
   let shared, state =
-    Lean_share_common.share_common_in_state factory state (Obj.repr a)
+    Lean_share_common.share_common_in_state factory state (to_value a)
   in
-  Obj.obj shared, state
+  of_value shared, state
 
 let lean_sharecommon_eq a b = of_bool (Lean_share_common.equal a b)
 
