@@ -107,15 +107,11 @@ let realpath path =
 
 let lean_io_realpath path = without_nul [path] @@ fun () -> realpath path
 
-(* Lean locates the running program, and the C library names temporary files,
-   differently on Linux and on macOS. *)
-let linux = String.starts_with ~prefix:"linux" Lean_target.system
-
 (* As in Lean, the path is read from the system at each call on Linux, where it
    follows the executable when it is renamed. Elsewhere it is the path that the
    program was started with, without its symbolic links. *)
 let lean_io_app_path () =
-  if linux
+  if Lean_version.is_linux
   then
     match Unix.readlink "/proc/self/exe" with
     | path -> Ok (Lean_stream.make_valid_utf_8 path)
@@ -206,7 +202,9 @@ let make_temporary make =
   in
   let rec attempt tries =
     let name =
-      if linux then "tmp.XX" ^ random_part 6 else "tmp." ^ random_part 8
+      if Lean_version.is_linux
+      then "tmp.XX" ^ random_part 6
+      else "tmp." ^ random_part 8
     in
     let path = dir ^ name in
     match make path with
