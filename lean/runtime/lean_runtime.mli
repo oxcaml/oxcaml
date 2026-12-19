@@ -60,10 +60,10 @@
 
 (** A Lean [Nat]: an immediate if it fits in an OxCaml [int], otherwise a block
     that only [Lean_nat] interprets. *)
-type nat = Obj.t
+type nat = Lean_nat.nat
 
 (** A Lean [Int], represented in the same way as a [nat]. *)
-type lean_int = Obj.t
+type lean_int = Lean_nat.lean_int
 
 (** A Lean [String.Slice]. *)
 type slice

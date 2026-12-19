@@ -29,14 +29,14 @@
 (* Formats a number for an error message. The number is written in decimal
    unless it is so large that the conversion, which is quadratic, would be slow
    and the message long. *)
-let describe_number n ~to_string =
+let describe_number (n : Lean_nat.lean_int) =
   let bits =
     1
     + Lean_nat.small_nat_to_int
         (Lean_nat.lean_nat_log2 (Lean_nat.lean_nat_abs n))
   in
   if bits <= 1024
-  then to_string n
+  then Lean_nat.int_to_decimal n
   else
     Printf.sprintf "a %snumber of %d bits"
       (if Lean_nat.int_is_neg n then "negative " else "")
@@ -53,7 +53,7 @@ module Nat = struct
            "Lean_types.Nat.of_int: expected a nonnegative integer, got %d" n)
     else Lean_nat.nat_of_int n
 
-  let to_int_opt = Lean_nat.to_int_opt
+  let to_int_opt = Lean_nat.nat_to_int_opt
 
   let to_string = Lean_nat.nat_to_decimal
 
@@ -63,7 +63,7 @@ module Nat = struct
     | None ->
       failwith
         (Printf.sprintf "Lean_types.Nat.to_int: %s outside 0..%d"
-           (describe_number n ~to_string)
+           (describe_number (Lean_nat.lean_nat_to_int n))
            max_int)
 
   let of_string = Lean_nat.nat_of_decimal
@@ -74,7 +74,7 @@ module Int = struct
 
   let of_int = Lean_nat.int_of_int
 
-  let to_int_opt = Lean_nat.to_int_opt
+  let to_int_opt = Lean_nat.int_to_int_opt
 
   let to_string = Lean_nat.int_to_decimal
 
@@ -84,8 +84,7 @@ module Int = struct
     | None ->
       failwith
         (Printf.sprintf "Lean_types.Int.to_int: %s outside %d..%d"
-           (describe_number n ~to_string)
-           min_int max_int)
+           (describe_number n) min_int max_int)
 
   let of_string = Lean_nat.int_of_decimal
 end

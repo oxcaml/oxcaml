@@ -837,7 +837,9 @@ let () =
   let three = Lean_nat.nat_of_int 3 in
   let before = Lean_runtime.lean_string_utf8_prev "\\x80\\x80\\x80" three in
   print_endline
-    (if Obj.is_int before then string_of_int (Obj.obj before) else "big")
+    (match Lean_nat.nat_to_int_opt before with
+     | Some n -> string_of_int n
+     | None -> "big")
 END
   compile unix.cmxa lean_runtime.cmxa scan_bound.ml -o scan_bound.exe \
     || return 1

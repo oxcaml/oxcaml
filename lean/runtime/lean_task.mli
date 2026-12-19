@@ -49,7 +49,7 @@ val finalize : unit -> unit @@ portable
     Priority 9 requests a dedicated domain. The priorities given to [spawn],
     [map] and the other functions below are interpreted in the same way, except
     that a negative priority is treated as 0. *)
-val priority_of_nat : Obj.t -> int @@ portable
+val priority_of_nat : Lean_nat.nat -> int @@ portable
 
 (** Returns a task that has finished with the given value: [Task.pure]. *)
 val pure : 'a -> 'a t @@ portable

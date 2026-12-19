@@ -483,8 +483,8 @@ let lean_float_to_bits a =
 let scaleb x (i : lean_int) =
   let bound = 4096 in
   let n =
-    if is_small i
-    then max (-bound) (min bound (small i))
+    if int_is_small i
+    then max (-bound) (min bound (small_int_to_int i))
     else if int_is_neg i
     then -bound
     else bound

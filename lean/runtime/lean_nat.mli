@@ -50,30 +50,29 @@ external box_nativeint : nativeint_u -> nativeint = "%box_nativeint"
 (** A boxed [nativeint] as a [nativeint_u]. *)
 external unbox_nativeint : nativeint -> nativeint_u = "%unbox_nativeint"
 
-(** A [Nat] or an [Int] that fits in an OxCaml [int] is represented as that
+(** A Lean [Nat]. A number that fits in an OxCaml [int] is represented as that
     immediate. Any other number is a block whose layout is private to this
-    module. The types are not abstract because the rest of the runtime tests for
-    immediates itself. *)
-type nat = Obj.t
+    module. *)
+type nat
 
 (** A Lean [Int], represented in the same way as a [nat]. *)
-type lean_int = Obj.t
+type lean_int
 
-(** Whether the number is an immediate. *)
-val is_small : Obj.t -> bool
+(** Whether the natural number is an immediate. *)
+val is_small : nat -> bool @@ portable
 
-(** The value of a number that is an immediate. *)
-val small : Obj.t -> int
+(** Whether the integer is an immediate. *)
+val int_is_small : lean_int -> bool
 
 (** Whether an [Int] is negative. *)
-val int_is_neg : Obj.t -> bool
+val int_is_neg : lean_int -> bool
 
 (** The number of bits of a non-negative [int] up to and including its highest
     set bit. Zero for zero. *)
 val bit_length : int -> int
 
-(** Whether a number is zero. *)
-val is_zero : Obj.t -> bool
+(** Whether a natural number is zero. *)
+val is_zero : nat -> bool
 
 (** The sum of two natural numbers: [Nat.add]. *)
 val lean_nat_add : nat -> nat -> nat
@@ -352,13 +351,19 @@ val lean_isize_to_int : nativeint_u -> lean_int
 val nat_of_int : int -> nat
 
 (** The value of a [Nat], which must be an immediate. *)
-val small_nat_to_int : nat -> int
+val small_nat_to_int : nat -> int @@ portable
 
 (** An [int] as an [Int]. *)
 val int_of_int : int -> lean_int
 
-(** The value of a number, if it is an immediate. *)
-val to_int_opt : Obj.t -> int option
+(** The value of an [Int], which must be an immediate. *)
+val small_int_to_int : lean_int -> int
+
+(** The value of a [Nat], if it is an immediate. *)
+val nat_to_int_opt : nat -> int option
+
+(** The value of an [Int], if it is an immediate. *)
+val int_to_int_opt : lean_int -> int option
 
 (** The decimal digits of a [Nat]. *)
 val nat_to_decimal : nat -> string

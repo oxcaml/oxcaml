@@ -68,7 +68,7 @@ let[@inline] is_small (x : Obj.t) = Obj.is_int x
    small arithmetic, as well as [zero] and [one], would not be known to be
    immediates. [small] must only be applied to a value for which [is_small]
    holds. *)
-external small : Obj.t -> int = "%identity"
+external small : Obj.t -> int @@ portable = "%identity"
 
 external of_small : int -> Obj.t = "%identity"
 
@@ -938,7 +938,15 @@ let[@inline] small_nat_to_int (n : nat) : int = small n
 
 let[@inline] int_of_int (n : int) : lean_int = of_small n
 
+let[@inline] small_int_to_int (n : lean_int) : int = small n
+
+let[@inline] int_is_small (n : lean_int) = is_small n
+
 let to_int_opt (x : Obj.t) = if is_small x then Some (small x) else None
+
+let nat_to_int_opt : nat -> int option = to_int_opt
+
+let int_to_int_opt : lean_int -> int option = to_int_opt
 
 let nat_to_decimal = lean_nat_big_to_decimal
 

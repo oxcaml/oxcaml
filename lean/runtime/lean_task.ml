@@ -166,9 +166,11 @@ let dedicated = max_priority + 1
 
 let synchronous = -1
 
-let priority_of_nat (priority : Obj.t) =
-  if Obj.is_int priority && (Obj.obj priority : int) <= max_priority
-  then Int.max 0 (Obj.obj priority : int)
+let priority_of_nat (priority : Lean_nat.nat) =
+  if
+    Lean_nat.is_small priority
+    && Lean_nat.small_nat_to_int priority <= max_priority
+  then Int.max 0 (Lean_nat.small_nat_to_int priority)
   else dedicated
 
 (* The scheduler *)

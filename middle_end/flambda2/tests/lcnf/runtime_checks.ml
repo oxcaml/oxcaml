@@ -774,10 +774,10 @@ let check_release () =
 
 let sub s start stop : R.substring = Obj.obj (Obj.repr (s, start, stop))
 
-let position (n : Obj.t) = R.lean_nat_big_to_decimal n
+let position (n : R.nat) = R.lean_nat_big_to_decimal n
 
 let show ss =
-  let s, start, stop = (Obj.obj (Obj.repr ss) : string * Obj.t * Obj.t) in
+  let s, start, stop = (Obj.obj (Obj.repr ss) : string * R.nat * R.nat) in
   Printf.sprintf "%S[%s,%s]" s (position start) (position stop)
 
 let expect what actual expected =
