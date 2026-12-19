@@ -88,7 +88,10 @@ let pure (value : 'a) : 'a t =
 
 let finished = Cell.finished
 
-let result = Cell.result
+let value cell =
+  match Atomic.Loc.get [%atomic.loc cell.state] with
+  | Done value -> Some (carried value)
+  | Failed _ | Pending _ -> None
 
 let collect = Dropped.collect
 

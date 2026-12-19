@@ -91,8 +91,10 @@ val wait_any : 'a t list -> 'a
     [IO.hasFinished]. *)
 val finished : 'a t -> bool @@ portable
 
-(** The value of a task that has finished, for [Lean_copy]. *)
-val result : Lean_value.t t -> Lean_value.t @@ portable
+(** The value of a task that has finished with a value. The result is [None]
+    for a task that has not finished and for a task that raised an exception.
+    For [Lean_copy]. *)
+val value : Lean_value.t t -> Lean_value.t option @@ portable
 
 (** Marks the task as cancelled, unless it has finished: [IO.cancel].
     [check_canceled] then returns [true] in the task, which is not stopped. *)
