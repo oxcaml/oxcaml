@@ -213,11 +213,12 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     for each bound variable object.
   - The function given to `Expr.replace`, `find?` or `findExt?` can be
     applied to a shared subterm more often than in Lean.
-  - Of the recorded subterms that are equal but are separate objects, only
-    the eight most recent are kept. A term can therefore take much longer
-    to traverse than in Lean if, at several levels of nesting, it has more
-    than eight equal subterms that are separate objects and that each
-    occur several times.
+  - Of the recorded subterms that have the same hash but are separate
+    objects, only the eight most recent are kept. Equal subterms have the
+    same hash, and so have subterms that differ only in their metadata. A
+    term can therefore take much longer to traverse than in Lean if, at
+    several levels of nesting, it has more than eight such subterms that
+    each occur several times.
 - **Budgeted equality on `Expr`.** `eqvBudgeted` and `equalBudgeted` cache
   subterms by depth, where Lean uses the reference count, and keep a
   bounded number of them (see "Sharing in `Expr`"). They can therefore
