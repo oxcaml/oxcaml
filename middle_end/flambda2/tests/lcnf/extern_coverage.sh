@@ -61,7 +61,8 @@ fi
 here=$(cd "$(dirname "$0")" && pwd)
 work=$1
 shift
-ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
+. "$here/common.sh"
+read_settings || exit 2
 
 cd "$work"
 if [ $# -eq 0 ]; then
@@ -75,9 +76,7 @@ if [ $# -eq 0 ]; then
 fi
 
 mkdir -p coverage
-echo 'include Lean_runtime' > coverage/lean_runtime_interface.ml
-$ocamlopt -i coverage/lean_runtime_interface.ml \
-  > coverage/lean_runtime_interface.txt
+runtime_interface coverage
 
 # The runtime helpers, which the translator calls itself rather than through
 # a Lean declaration.

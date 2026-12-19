@@ -68,14 +68,13 @@ if [ $# -ne 1 ]; then
 fi
 work=$1
 here=$(cd "$(dirname "$0")" && pwd)
-ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
+. "$here/common.sh"
+read_settings || exit 2
 minimum=${LEAN_EXTERN_SIGNATURES_MIN:-500}
 
 cd "$work"
 mkdir -p coverage
-echo 'include Lean_runtime' > coverage/lean_runtime_interface.ml
-$ocamlopt -i coverage/lean_runtime_interface.ml \
-  > coverage/lean_runtime_interface.txt
+runtime_interface coverage
 
 perl - coverage/lean_runtime_interface.txt \
   "$here/extern_signatures.known_mismatches" \

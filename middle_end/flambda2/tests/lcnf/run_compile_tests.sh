@@ -79,13 +79,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 sources=$(cd "$1/tests/compile" && pwd)
 work=$2
 shift 2
-ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
-lean=${LEAN:-lean}
-libs=${LEAN_TEST_LIBS:-}
-timeout=${LEAN_TEST_TIMEOUT:-300}
-positive_integer LEAN_TEST_TIMEOUT "$timeout" || exit 2
-flags="-O3 -dflambda-invariants -flambda2-kind-checks -I ../_lean \
-  -lean-dir ../_lean -lean $lean"
+read_settings || exit 2
+flags=(-O3 -dflambda-invariants -flambda2-kind-checks -I ../_lean
+  -lean-dir ../_lean -lean "$lean")
 
 explicit=
 if [ $# -eq 0 ]; then
@@ -137,6 +133,7 @@ execute() (
   TEST_ARGS=()
   TEST_EXIT=0
   if [ -f "$sources/$1.lean.init.sh" ]; then
+    # shellcheck source=/dev/null
     . "$sources/$1.lean.init.sh"
   fi
   ulimit -S -s "${TEST_STACK_SIZE:-8192}"
@@ -155,23 +152,15 @@ run_test() {
   if [ -n "$slow" ]; then timeout=$((timeout * ${slow%% *})); fi
   module=Compile_$(echo "$name" | tr '.-' '__')
   cp "$sources/$name.lean" "$module.lean" || return 1
-  $ocamlopt $flags -c "$module.lean" > "$module.compile.log" 2>&1 \
-    || status=$?
-  if [ "$status" != 0 ]; then
-    echo "  $name (compile): ocamlopt -c $module.lean exited $status," \
-      "expected 0; see $work/$module.compile.log"
-    return 1
-  fi
+  logged "$name (compile): ocamlopt -c $module.lean" \
+    "$work/$module.compile.log" "${ocamlopt[@]}" "${flags[@]}" \
+    -c "$module.lean" || return 1
   # Every program is linked to the same file, so that only one executable is
   # kept.
   rm -f compile_test.exe
-  $ocamlopt $flags -o compile_test.exe $libs "$module.cmx" \
-    > "$module.link.log" 2>&1 || status=$?
-  if [ "$status" != 0 ]; then
-    echo "  $name (link): ocamlopt -o compile_test.exe exited $status," \
-      "expected 0; see $work/$module.link.log"
-    return 1
-  fi
+  logged "$name (link): ocamlopt -o compile_test.exe" "$work/$module.link.log" \
+    "${ocamlopt[@]}" "${flags[@]}" -o compile_test.exe ${libs[@]+"${libs[@]}"} \
+    "$module.cmx" || return 1
   if [ -f "$sources/$name.lean.before.sh" ]; then
     (cd pile && bash -- "$name.lean.before.sh") || status=$?
     if [ "$status" != 0 ]; then

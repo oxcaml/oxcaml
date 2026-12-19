@@ -56,13 +56,12 @@ if [ $# -ne 1 ]; then
 fi
 work=$1
 here=$(cd "$(dirname "$0")" && pwd)
-ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
-lean=${LEAN:-lean}
+. "$here/common.sh"
+read_settings || exit 2
 
 mkdir -p "$work/coverage"
 cd "$work/coverage"
-echo 'include Lean_runtime' > lean_runtime_interface.ml
-$ocamlopt -i lean_runtime_interface.ml > lean_runtime_interface.txt
+runtime_interface .
 
 # Prints "extern FUNCTION MODULE DECLARATION" for each declaration with a C
 # function, and "export NAME" for each exported declaration.

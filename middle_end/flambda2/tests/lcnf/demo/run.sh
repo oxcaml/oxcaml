@@ -30,7 +30,8 @@
 # result and compares its output with main.expected.
 #
 # Usage: run.sh [WORK_DIR]
-# (WORK_DIR defaults to a new temporary directory.)
+# (WORK_DIR defaults to a new temporary directory, which is removed at
+# the end.)
 #
 # Environment, as for ../run.sh: OCAMLOPT (default: ocamlopt -I +unix
 # -I +lean_runtime), LEAN (default: lean) and LEAN_TEST_LIBS (default:
@@ -42,17 +43,22 @@
 
 set -eu -o pipefail
 
-work=${1:-$(mktemp -d)}
+if [ $# -ge 1 ]; then
+  work=$1
+else
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+fi
 here=$(cd "$(dirname "$0")" && pwd)
-ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
-lean=${LEAN:-lean}
-libs=${LEAN_TEST_LIBS:-}
+# shellcheck source=SCRIPTDIR/../common.sh
+. "$here/../common.sh"
+read_settings || exit 2
 
 mkdir -p "$work/demo"
 cp "$here/Demo.lean" "$here/main.ml" "$work/demo"
 cd "$work/demo"
-$ocamlopt -O3 -lean "$lean" -lean-dir ../_lean -I ../_lean -o demo.exe \
-  $libs Demo.lean main.ml
+"${ocamlopt[@]}" -O3 -lean "$lean" -lean-dir ../_lean -I ../_lean \
+  -o demo.exe ${libs[@]+"${libs[@]}"} Demo.lean main.ml
 ./demo.exe > demo.out
 if ! diff "$here/main.expected" demo.out; then
   echo "FAIL demo: its output differs from main.expected" >&2

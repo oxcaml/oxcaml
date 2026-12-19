@@ -34,8 +34,8 @@
 # purpose.
 #
 # Usage: run.sh [WORK_DIR [WIDTH HEIGHT]]
-# (WORK_DIR defaults to a new temporary directory, WIDTH to 1200 and HEIGHT
-# to 800.)
+# (WORK_DIR defaults to a new temporary directory, which is removed at the
+# end, WIDTH to 1200 and HEIGHT to 800.)
 #
 # Environment, as for ../run.sh: OCAMLOPT (default: ocamlopt -I +unix
 # -I +lean_runtime), LEAN (default: lean) and LEAN_TEST_LIBS (default:
@@ -47,19 +47,24 @@
 
 set -eu -o pipefail
 
-work=${1:-$(mktemp -d)}
+if [ $# -ge 1 ]; then
+  work=$1
+else
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+fi
 width=${2:-1200}
 height=${3:-800}
 here=$(cd "$(dirname "$0")" && pwd)
-ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
-lean=${LEAN:-lean}
-libs=${LEAN_TEST_LIBS:-}
+# shellcheck source=SCRIPTDIR/../common.sh
+. "$here/../common.sh"
+read_settings || exit 2
 
 mkdir -p "$work/mandelbrot/check"
 cp "$here/Mandel.lean" "$here/main.ml" "$work/mandelbrot"
 cd "$work/mandelbrot"
-$ocamlopt -O3 -lean "$lean" -lean-dir ../_lean -I ../_lean -o mandel.exe \
-  $libs Mandel.lean main.ml
+"${ocamlopt[@]}" -O3 -lean "$lean" -lean-dir ../_lean -I ../_lean \
+  -o mandel.exe ${libs[@]+"${libs[@]}"} Mandel.lean main.ml
 ./mandel.exe . "$width" "$height"
 
 # Prints "W H A" for a PNG file of W by H pixels of 8-bit RGB, where A is

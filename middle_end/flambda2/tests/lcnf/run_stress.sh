@@ -59,10 +59,9 @@ work=$1
 shift
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/common.sh"
+read_settings || exit 2
 runs=${LEAN_STRESS_RUNS:-3}
-timeout=${LEAN_TEST_TIMEOUT:-300}
 positive_integer LEAN_STRESS_RUNS "$runs" || exit 2
-positive_integer LEAN_TEST_TIMEOUT "$timeout" || exit 2
 
 # s is the size of the minor heap in words. With a small minor heap, minor
 # collections are very frequent and surviving objects are moved early. (If
@@ -93,7 +92,8 @@ if [ $# -eq 0 ]; then
   # arrays.
   modules=$(test_modules 'Task|Promise|IO\.Process|ptrAddr|ptrEq' \
     'ShareCommon|Runtime\.|Mutex|IO\.sleep|used again after') || exit 2
-  set -- $modules
+  read -r -a modules <<< "${modules//$'\n'/ }"
+  set -- "${modules[@]}"
 fi
 
 mkdir -p "$work"
@@ -101,12 +101,8 @@ cd "$work"
 work=$PWD
 
 run_test() {
-  local test=$1 input=/dev/null expected ending setting run arg stream
-  local args=()
-  if [ -f "$here/$test.stdin" ]; then input=$here/$test.stdin; fi
-  if [ -f "$here/$test.args" ]; then
-    while IFS= read -r arg; do args+=("$arg"); done < "$here/$test.args"
-  fi
+  local test=$1 input args expected ending setting run
+  test_inputs "$test"
   # Always rebuilt, so that a program built by an earlier compiler is never
   # run.
   if ! bash "$here/run.sh" "$work" "$test" > "$test.stress.build" 2>&1

@@ -84,18 +84,15 @@ work=$1
 shift
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/common.sh"
-ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
-lean=${LEAN:-lean}
+read_settings || exit 2
 leanc=${LEANC:-$("$lean" --print-prefix)/bin/leanc}
-libs=${LEAN_TEST_LIBS:-}
-timeout=${LEAN_TEST_TIMEOUT:-300}
-positive_integer LEAN_TEST_TIMEOUT "$timeout" || exit 2
-flags="${LEAN_TEST_FLAGS--O3} -dflambda-invariants -flambda2-kind-checks \
-  -I _lean -lean $lean"
+read -r -a flags <<< "${LEAN_TEST_FLAGS--O3}"
+flags+=(-dflambda-invariants -flambda2-kind-checks -I _lean -lean "$lean")
 
 if [ $# -eq 0 ]; then
   modules=$(test_modules) || exit 2
-  set -- $modules
+  read -r -a modules <<< "${modules//$'\n'/ }"
+  set -- "${modules[@]}"
 fi
 
 mkdir -p "$work/native"
@@ -113,17 +110,13 @@ imports() {
 # run. [objects] lists the object files of all of them in link order.
 compiled=" "
 compile() {
-  local module status=0
+  local module
   case $compiled in *" $1 "*) return 0 ;; esac
   for module in $(imports "$1"); do
     compile "$module" || return 1
   done
-  $ocamlopt $flags -c "$1.lean" > "$1.compile.log" 2>&1 || status=$?
-  if [ "$status" != 0 ]; then
-    echo "  $1 (compile): ocamlopt -c $1.lean exited $status, expected 0;" \
-      "see $work/$1.compile.log"
-    return 1
-  fi
+  logged "$1 (compile): ocamlopt -c $1.lean" "$work/$1.compile.log" \
+    "${ocamlopt[@]}" "${flags[@]}" -c "$1.lean" || return 1
   compiled="$compiled$1 "
 }
 
@@ -137,18 +130,14 @@ objects() {
 # most once per run. [c_files] lists the C files of all of them.
 translated=" "
 translate() {
-  local module status=0
+  local module
   case $translated in *" $1 "*) return 0 ;; esac
   for module in $(imports "$1"); do
     translate "$module" || return 1
   done
-  LEAN_PATH=native "$lean" -o "native/$1.olean" -c "native/$1.c" "$1.lean" \
-    > "$1.lean.log" 2>&1 || status=$?
-  if [ "$status" != 0 ]; then
-    echo "  $1 (Lean): lean -c $1.lean exited $status, expected 0;" \
-      "see $work/$1.lean.log"
-    return 1
-  fi
+  logged "$1 (Lean): lean -c $1.lean" "$work/$1.lean.log" \
+    env LEAN_PATH=native "$lean" -o "native/$1.olean" -c "native/$1.c" \
+    "$1.lean" || return 1
   translated="$translated$1 "
 }
 
@@ -164,12 +153,8 @@ unique() {
 }
 
 run_test() {
-  local test=$1 input=/dev/null program client expected actual arg status=0
-  local args=()
-  if [ -f "$here/$test.stdin" ]; then input=$here/$test.stdin; fi
-  if [ -f "$here/$test.args" ]; then
-    while IFS= read -r arg; do args+=("$arg"); done < "$here/$test.args"
-  fi
+  local test=$1 input args program expected actual client=() files
+  test_inputs "$test"
   compile "$test" || return 1
   if grep -q '^def results ' "$test.lean"; then
     cat > "Run$test.lean" <<END || return 1
@@ -182,22 +167,16 @@ let () = Lean_program.start ()
 let () = List.iter print_endline $test.results
 END
     program="Run$test"
-    client="${test}_main.ml"
+    client=("${test}_main.ml")
   else
     # The driver generates the entry point when the last unit of a program
     # is a Lean module that defines [main].
     program="$test"
-    client=
   fi
   translate "$program" || return 1
-  "$leanc" -O3 -o "$test.native" \
-    $(c_files "$program" | tr '\n' ' ' | unique) > "$test.leanc.log" 2>&1 \
-    || status=$?
-  if [ "$status" != 0 ]; then
-    echo "  $test (Lean): leanc -o $test.native exited $status, expected 0;" \
-      "see $work/$test.leanc.log"
-    return 1
-  fi
+  read -r -a files <<< "$(c_files "$program" | unique)" || return 1
+  logged "$test (Lean): leanc -o $test.native" "$work/$test.leanc.log" \
+    "$leanc" -O3 -o "$test.native" "${files[@]}" || return 1
   # The files of an earlier run are removed first, so that they cannot be
   # mistaken for the output of this run. This function runs as the condition
   # of an [if], where [set -e] has no effect, so every step that must succeed
@@ -223,14 +202,10 @@ END
     mv "$test.expected" "$test.lean.stdout" || return 1
     cp "$here/$test.stdout.expected" "$test.expected" || return 1
   fi
-  $ocamlopt $flags -o "$test.exe" $libs \
-    $(objects "$test" | tr '\n' ' ' | unique) $client \
-    > "$test.link.log" 2>&1 || status=$?
-  if [ "$status" != 0 ]; then
-    echo "  $test (link): ocamlopt -o $test.exe exited $status, expected 0;" \
-      "see $work/$test.link.log"
-    return 1
-  fi
+  read -r -a files <<< "$(objects "$test" | unique)" || return 1
+  logged "$test (link): ocamlopt -o $test.exe" "$work/$test.link.log" \
+    "${ocamlopt[@]}" "${flags[@]}" -o "$test.exe" ${libs[@]+"${libs[@]}"} \
+    "${files[@]}" ${client[@]+"${client[@]}"} || return 1
   run_limited "$timeout" "$test.ending" "./$test.exe" \
     ${args[@]+"${args[@]}"} < "$input" > "$test.actual" 2> "$test.stderr" \
     || return 1

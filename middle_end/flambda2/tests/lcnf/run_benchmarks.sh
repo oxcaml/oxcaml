@@ -55,12 +55,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 sources=$(cd "$1/tests/compile_bench" && pwd)
 work=$2
 shift 2
-ocamlopt=${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}
-lean=${LEAN:-lean}
-libs=${LEAN_TEST_LIBS:-}
-timeout=${LEAN_TEST_TIMEOUT:-300}
-positive_integer LEAN_TEST_TIMEOUT "$timeout" || exit 2
-flags="-O3 -I _lean -lean $lean"
+read_settings || exit 2
+flags=(-O3 -I _lean -lean "$lean")
 
 # These need parts of Lean that the runtime lacks: the elaborator, the
 # kernel, the language server, or the initialisation of the whole Lean
@@ -98,7 +94,7 @@ arguments() {
 }
 
 run_benchmark() {
-  local name=$1 module file status=0 ending
+  local name=$1 module file status=0 ending args
   module=Bench_$(echo "$name" | tr '.-' '__')
   cp "$sources/$name.lean" "$module.lean" || return 1
   # Data files that the program reads.
@@ -108,26 +104,19 @@ run_benchmark() {
       *) if [ -f "$file" ]; then cp "$file" . || return 1; fi ;;
     esac
   done
-  $ocamlopt $flags -c "$module.lean" > "$module.compile.log" 2>&1 \
-    || status=$?
-  if [ "$status" != 0 ]; then
-    echo "  $name (compile): ocamlopt -c $module.lean exited $status," \
-      "expected 0; see $work/$module.compile.log"
-    return 1
-  fi
-  $ocamlopt $flags -o "$module.exe" $libs "$module.cmx" \
-    > "$module.link.log" 2>&1 || status=$?
-  if [ "$status" != 0 ]; then
-    echo "  $name (link): ocamlopt -o $module.exe exited $status," \
-      "expected 0; see $work/$module.link.log"
-    return 1
-  fi
+  logged "$name (compile): ocamlopt -c $module.lean" \
+    "$work/$module.compile.log" "${ocamlopt[@]}" "${flags[@]}" \
+    -c "$module.lean" || return 1
+  logged "$name (link): ocamlopt -o $module.exe" "$work/$module.link.log" \
+    "${ocamlopt[@]}" "${flags[@]}" -o "$module.exe" ${libs[@]+"${libs[@]}"} \
+    "$module.cmx" || return 1
   # As in run.sh, the files of an earlier run are removed first, and each
   # step that must succeed is followed by [|| return 1].
   rm -f "$module.ending" "$module.out" "$module.out.normalised" \
     "$module.diff" || return 1
+  read -r -a args <<< "$(arguments "$name")"
   run_limited "$timeout" "$module.ending" "./$module.exe" \
-    $(arguments "$name") < /dev/null > "$module.out" 2>&1 || return 1
+    ${args[@]+"${args[@]}"} < /dev/null > "$module.out" 2>&1 || return 1
   ending=$(cat "$module.ending") || return 1
   if [ "$ending" != "exit 0" ]; then
     echo "  $name (run): ./$module.exe $(describe_ending "$timeout" \

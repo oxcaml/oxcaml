@@ -30,6 +30,61 @@
 # Definitions shared by the scripts of this directory, which source this
 # file.
 
+# Some of the functions set variables that only the scripts use.
+# shellcheck disable=SC2034
+
+# read_settings
+# Sets the variables of the settings that run.sh describes, from the
+# environment: [ocamlopt] (an array, from OCAMLOPT), [lean] (from LEAN),
+# [libs] (an array, from LEAN_TEST_LIBS) and [timeout] (from
+# LEAN_TEST_TIMEOUT). Fails with an error message if the time-out is not a
+# positive integer.
+read_settings() {
+  read -r -a ocamlopt <<< "${OCAMLOPT:-ocamlopt -I +unix -I +lean_runtime}"
+  lean=${LEAN:-lean}
+  read -r -a libs <<< "${LEAN_TEST_LIBS:-}"
+  timeout=${LEAN_TEST_TIMEOUT:-300}
+  positive_integer LEAN_TEST_TIMEOUT "$timeout"
+}
+
+# logged WHAT LOG COMMAND [ARGUMENT...]
+# Runs COMMAND with its standard output and error in the file LOG. If
+# COMMAND fails, prints "  WHAT exited N, expected 0; see LOG" and fails.
+logged() {
+  local what=$1 log=$2 status=0
+  shift 2
+  "$@" > "$log" 2>&1 || status=$?
+  if [ "$status" != 0 ]; then
+    echo "  $what exited $status, expected 0; see $log"
+    return 1
+  fi
+}
+
+# test_inputs TEST
+# Sets [input] to the file that the program of the test module TEST reads
+# as its standard input, and [args] to its arguments, as run.sh describes.
+# The caller declares both variables.
+test_inputs() {
+  local here arg
+  here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  input=/dev/null
+  args=()
+  if [ -f "$here/$1.stdin" ]; then input=$here/$1.stdin; fi
+  if [ -f "$here/$1.args" ]; then
+    while IFS= read -r arg; do args+=("$arg"); done < "$here/$1.args"
+  fi
+}
+
+# runtime_interface DIR
+# Writes to DIR/lean_runtime_interface.txt the interface of the module
+# Lean_runtime, as ocamlopt -i prints it. [ocamlopt] is as read_settings
+# sets it.
+runtime_interface() {
+  echo 'include Lean_runtime' > "$1/lean_runtime_interface.ml"
+  "${ocamlopt[@]}" -i "$1/lean_runtime_interface.ml" \
+    > "$1/lean_runtime_interface.txt"
+}
+
 # run_limited TIMEOUT REPORT COMMAND [ARGUMENT...]
 # Runs COMMAND, with the redirections of the caller, for at most TIMEOUT
 # seconds, and writes to the file REPORT how it ended: "exit N", "signal N",
