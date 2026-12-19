@@ -80,6 +80,9 @@ let check condition fmt =
 
 let nat = R.nat_of_int
 
+(* An OxCaml value as a Lean value. *)
+let to_value x = Lean_value.unsafe_from_obj (Obj.repr x)
+
 let two_to n = R.lean_nat_pow (nat 2) (nat n)
 
 let to_bool b = R.tag b <> 0
@@ -545,7 +548,7 @@ let ident ?(resolved = []) str start stop n =
     (no_info, { E.str; start = nat start; stop = nat stop }, name n, resolved)
 
 let node kind args =
-  E.Node (no_info, name kind, Lean_array.of_list (List.map Obj.repr args))
+  E.Node (no_info, name kind, Lean_array.of_list (List.map to_value args))
 
 (* Values grouped into classes of equal values. The classes are in no
    particular order. *)
@@ -1422,14 +1425,14 @@ let sizes ~width =
 (* The value stored for a number in an array of values: the number itself, a
    block allocated for it, a boxed float, or a block that has long been in the
    major heap. *)
-let old_blocks = Array.init 64 (fun i -> Obj.repr (ref i))
+let old_blocks = Array.init 64 (fun i -> to_value (ref i))
 
 let element state n =
   match Random.State.int state 4 with
-  | 0 -> Obj.repr n
-  | 1 -> Obj.repr (Some n)
-  | 2 -> Obj.repr (float_of_int n)
-  | _ -> if n < 64 then old_blocks.(n) else Obj.repr (ref n)
+  | 0 -> to_value n
+  | 1 -> to_value (Some n)
+  | 2 -> to_value (float_of_int n)
+  | _ -> if n < 64 then old_blocks.(n) else to_value (ref n)
 
 let number (x : Obj.t) : int =
   if Obj.is_int x
@@ -1438,6 +1441,8 @@ let number (x : Obj.t) : int =
   then int_of_float (Obj.obj x)
   else Obj.obj (Obj.field x 0)
 
+let element_number x = number (Lean_value.to_obj x)
+
 (* The contents of the arrays: any values, or small numbers only. *)
 type elements =
   | Any
@@ -1445,7 +1450,7 @@ type elements =
 
 let value_arrays elements : Lean_array.t versioned =
   let element state n =
-    match elements with Any -> element state n | Small -> Obj.repr n
+    match elements with Any -> element state n | Small -> to_value n
   in
   let fresh state = Random.State.int state 1000 in
   let index state expected = Random.State.int state (Array.length expected) in
@@ -1507,12 +1512,12 @@ let value_arrays elements : Lean_array.t versioned =
     else
       let i = index state expected in
       check
-        (number (Lean_array.get a i) = expected.(i))
+        (element_number (Lean_array.get a i) = expected.(i))
         "arrays: the element that is modified";
       let n = expected.(i) + 1 in
       let expected = Array.copy expected in
       expected.(i) <- n;
-      let a = Lean_array.set a i (Obj.repr ()) in
+      let a = Lean_array.set a i (to_value ()) in
       Lean_array.set a i (element state n), expected
   in
   (* An array created in a single operation, with the same elements or with
@@ -1537,12 +1542,14 @@ let value_arrays elements : Lean_array.t versioned =
   in
   { make =
       (fun numbers ->
-        Lean_array.of_list (Array.to_list (Array.map Obj.repr numbers)));
+        Lean_array.of_list (Array.to_list (Array.map to_value numbers)));
     size = Lean_array.size;
-    get = (fun a i -> number (Lean_array.get a i));
+    get = (fun a i -> element_number (Lean_array.get a i));
     elements =
-      [| (fun a -> Array.of_list (List.map number (Lean_array.to_list a)));
-         of_leaves |];
+      [| (fun a ->
+           Array.of_list (List.map element_number (Lean_array.to_list a)));
+         of_leaves
+      |];
     width = 32;
     leaf_length = Obj.size;
     updates =
@@ -1816,20 +1823,20 @@ let weak_of elements =
    the last block. Returns the resulting array, together with a weak array of
    those two blocks and the first. The intermediate arrays are dropped. *)
 let[@inline never] replaced_and_popped ~size ~index =
-  let a = Lean_array.init size (fun i -> Obj.repr (ref i)) in
+  let a = Lean_array.init size (fun i -> to_value (ref i)) in
   let weak =
     weak_of
       [Lean_array.get a index; Lean_array.get a (size - 1); Lean_array.get a 0]
   in
-  let a = Lean_array.set a index (Obj.repr 0) in
+  let a = Lean_array.set a index (to_value 0) in
   Lean_array.pop a, weak
 
 (* Returns an array of [size] blocks, together with a weak array of two
    blocks: one pushed onto the array to create another array, which is
    dropped, and the last block of the array. *)
 let[@inline never] pushed_and_dropped ~size =
-  let a = Lean_array.init size (fun i -> Obj.repr (ref i)) in
-  let pushed = Obj.repr (ref size) in
+  let a = Lean_array.init size (fun i -> to_value (ref i)) in
+  let pushed = to_value (ref size) in
   let longer = Lean_array.push a pushed in
   check (Lean_array.get longer size == pushed) "arrays: what was pushed";
   a, weak_of [pushed; Lean_array.get a (size - 1)]
@@ -1877,7 +1884,7 @@ let compare_arrays_after_a_task () =
       "%s that a task has received differs from one with the same elements" what
   in
   same "an array" (fun () ->
-      Obj.repr (Lean_array.of_list (List.init 100 Obj.repr)));
+      Obj.repr (Lean_array.of_list (List.init 100 to_value)));
   same "a byte array" (fun () ->
       Obj.repr (Lean_sarray.Byte_array.of_buffer (Bytes.make 300 'x')));
   same "a float array" (fun () ->

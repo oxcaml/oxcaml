@@ -60,6 +60,12 @@ external unbox_float32 : float32 -> float32_u = "%unbox_float32"
 
 type 'a lean_array = Lean_array.t
 
+(* An element of an ['a lean_array] as a value of type ['a], and back. *)
+let[@inline] of_value (x : Lean_value.t) : 'a = Obj.obj (Lean_value.to_obj x)
+
+let[@inline] to_value (x : 'a) : Lean_value.t =
+  Lean_value.unsafe_from_obj (Obj.repr x)
+
 (* Arithmetic directly on untagged and unboxed integers. On the tagged or boxed
    forms, it costs instructions that the optimiser does not remove, and the
    unsigned operations of [Int64] and [Nativeint] are not single instructions.
@@ -1553,7 +1559,7 @@ let[@inline] lean_array_size (a : 'a lean_array) =
 
 let[@inline] array_get (a : 'a lean_array) i : 'a =
   if i < Lean_array.size a
-  then Obj.obj (Lean_array.get a i)
+  then of_value (Lean_array.get a i)
   else out_of_bounds i ~size:(Lean_array.size a)
 
 let[@inline] lean_array_fget (a : 'a lean_array) i : 'a = array_get a (index i)
@@ -1570,14 +1576,14 @@ let[@inline] lean_array_uget_borrowed (a : 'a lean_array) i : 'a =
 let[@inline] lean_array_get (default : 'a) (a : 'a lean_array) i : 'a =
   let i = index i in
   if i < Lean_array.size a
-  then Obj.obj (Lean_array.get a i)
+  then of_value (Lean_array.get a i)
   else index_panic default
 
 let[@inline] lean_array_get_borrowed default a i = lean_array_get default a i
 
 let[@inline] array_update (a : 'a lean_array) i (v : 'a) : 'a lean_array =
   if i < Lean_array.size a
-  then Lean_array.set a i (Obj.repr v)
+  then Lean_array.set a i (to_value v)
   else out_of_bounds i ~size:(Lean_array.size a)
 
 let[@inline] lean_array_fset (a : 'a lean_array) i (v : 'a) : 'a lean_array =
@@ -1589,11 +1595,11 @@ let[@inline] lean_array_uset (a : 'a lean_array) i (v : 'a) : 'a lean_array =
 let[@inline] lean_array_set (a : 'a lean_array) i (v : 'a) : 'a lean_array =
   let i = index i in
   if i < Lean_array.size a
-  then Lean_array.set a i (Obj.repr v)
+  then Lean_array.set a i (to_value v)
   else index_panic a
 
 let lean_array_push (a : 'a lean_array) (v : 'a) : 'a lean_array =
-  Lean_array.push a (Obj.repr v)
+  Lean_array.push a (to_value v)
 
 let lean_array_pop (a : 'a lean_array) : 'a lean_array =
   if Lean_array.size a = 0 then a else Lean_array.pop a
@@ -1622,13 +1628,13 @@ let lean_mk_empty_array_with_capacity (n : nat) : 'a lean_array =
 let lean_mk_array n (v : 'a) : 'a lean_array =
   Lean_array.make
     (count_words n ~limit:Sys.max_array_length ~below_bits:64)
-    (Obj.repr v)
+    (to_value v)
 
 let lean_array_mk (l : 'a list) : 'a lean_array =
-  Lean_array.of_list (Obj.magic l : Obj.t list)
+  Lean_array.of_list (Obj.magic l : Lean_value.t list)
 
 let lean_array_to_list (a : 'a lean_array) : 'a list =
-  (Obj.magic (Lean_array.to_list a : Obj.t list) : 'a list)
+  (Obj.magic (Lean_array.to_list a : Lean_value.t list) : 'a list)
 
 let[@inline] lean_array_mark_linear (a : 'a lean_array) = a
 
@@ -1651,12 +1657,12 @@ let lean_mk_empty_byte_array (n : nat) : byte_array =
 
 let lean_byte_array_mk (a : int lean_array) =
   Byte_array.init (Lean_array.size a) (fun i ->
-      Char.unsafe_chr (Obj.obj (Lean_array.get a i)))
+      Char.unsafe_chr (of_value (Lean_array.get a i)))
 
 let lean_byte_array_data b : int lean_array =
   let buffer = Byte_array.to_buffer b in
   Lean_array.init (byte_size b) (fun i ->
-      Obj.repr (Char.code (Bytes.unsafe_get buffer i)))
+      to_value (Char.code (Bytes.unsafe_get buffer i)))
 
 let[@inline] lean_byte_array_size b = nat_of_int (byte_size b)
 
@@ -1795,12 +1801,12 @@ let lean_mk_empty_float_array (n : nat) : float_array =
     ~capacity:(count_words n ~limit:Sys.max_floatarray_length ~below_bits:63)
 
 let lean_float_array_mk (a : float lean_array) =
-  Float_array.init (Lean_array.size a) (fun i -> Obj.obj (Lean_array.get a i))
+  Float_array.init (Lean_array.size a) (fun i -> of_value (Lean_array.get a i))
 
 let lean_float_array_data a : float lean_array =
   let buffer = Float_array.to_buffer a in
   Lean_array.init (floats_size a) (fun i ->
-      Obj.repr (Float.Array.unsafe_get buffer i))
+      to_value (Float.Array.unsafe_get buffer i))
 
 let[@inline] lean_float_array_size a = nat_of_int (floats_size a)
 
@@ -2048,7 +2054,7 @@ let print_address ~length byte =
 
 let lean_uv_pton_v4 s : int lean_array option =
   Option.map
-    (fun bytes -> Lean_array.init 4 (fun i -> Obj.repr (byte_at bytes i)))
+    (fun bytes -> Lean_array.init 4 (fun i -> to_value (byte_at bytes i)))
     (parse_address s ~length:4)
 
 let lean_uv_ntop_v4 (octets : int lean_array) =
@@ -2063,7 +2069,7 @@ let lean_uv_pton_v6 s : int lean_array option =
     Option.map
       (fun bytes ->
         Lean_array.init 8 (fun i ->
-            Obj.repr
+            to_value
               ((byte_at bytes (2 * i) lsl 8) lor byte_at bytes ((2 * i) + 1))))
       (parse_address s ~length:16)
 

@@ -37,14 +37,14 @@
    array of unboxed floats if given a boxed float.) *)
 type slot : value mod non_float
 
-external slot : Obj.t -> slot @@ portable = "%identity"
+external slot : Lean_value.t -> slot @@ portable = "%identity"
 
-external value : slot -> Obj.t @@ portable = "%identity"
+external value : slot -> Lean_value.t @@ portable = "%identity"
 
 module Leaf = struct
   type t = slot array
 
-  type element = Obj.t
+  type element = Lean_value.t
 
   let bits = 5
 
@@ -59,7 +59,8 @@ module Leaf = struct
 
   (* The fields are initialised with an immediate, so the result is a block with
      tag 0. *)
-  let create length : t = Array.make length (slot (Obj.repr 0))
+  let create length : t =
+    Array.make length (slot (Lean_value.unsafe_from_obj (Obj.repr 0)))
 
   let make length element =
     let leaf = create length in

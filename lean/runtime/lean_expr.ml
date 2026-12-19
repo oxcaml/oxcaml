@@ -1124,7 +1124,7 @@ let instantiate e ~rev ~count ~subst =
           None)
 
 let[@inline] array_get (a : Lean_array.t) i : expr =
-  Obj.obj (Lean_array.get a i)
+  Obj.obj (Lean_value.to_obj (Lean_array.get a i))
 
 let lean_expr_instantiate1 e (value : expr) =
   instantiate e ~rev:false ~count:1 ~subst:(fun _ -> value)
@@ -1313,8 +1313,8 @@ let rec syntaxes_compare a b =
       else
         let c =
           syntaxes_compare
-            (Obj.obj (Lean_array.get args i))
-            (Obj.obj (Lean_array.get args' i))
+            (Obj.obj (Lean_value.to_obj (Lean_array.get args i)))
+            (Obj.obj (Lean_value.to_obj (Lean_array.get args' i)))
         in
         if c <> 0 then c else go (i + 1)
     in
@@ -1400,7 +1400,9 @@ let rec charge_syntax budget syntax =
     let size = Lean_array.size args in
     let rec go i =
       i = size
-      || (charge_syntax budget (Obj.obj (Lean_array.get args i)) && go (i + 1))
+      || charge_syntax budget
+           (Obj.obj (Lean_value.to_obj (Lean_array.get args i)))
+         && go (i + 1)
     in
     consume budget 3
     && charge_source_info budget info

@@ -110,11 +110,13 @@ module Array = struct
   let get (a : 'a t) i : 'a =
     if i < 0 || i >= Lean_array.size a
     then index_out_of_bounds "Array" i (Lean_array.size a)
-    else Obj.obj (Lean_array.get a i)
+    else Obj.obj (Lean_value.to_obj (Lean_array.get a i))
 
-  let of_list (l : 'a list) : 'a t = Lean_array.of_list (List.map Obj.repr l)
+  let of_list (l : 'a list) : 'a t =
+    Lean_array.of_list (Obj.magic l : Lean_value.t list)
 
-  let to_list (a : 'a t) : 'a list = List.map Obj.obj (Lean_array.to_list a)
+  let to_list (a : 'a t) : 'a list =
+    (Obj.magic (Lean_array.to_list a : Lean_value.t list) : 'a list)
 end
 
 module Byte_array = struct

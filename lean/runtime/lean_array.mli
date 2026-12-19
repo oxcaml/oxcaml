@@ -42,32 +42,32 @@ val create : capacity:int -> t
 
 (** An array of the given size in which every element is the given element. The
     size must not be negative. *)
-val make : int -> Obj.t -> t
+val make : int -> Lean_value.t -> t
 
 (** The function is applied to the indices in increasing order. *)
-val init : int -> (int -> Obj.t) -> t
+val init : int -> (int -> Lean_value.t) -> t
 
 (** The array of the elements of the list, in order. *)
-val of_list : Obj.t list -> t
+val of_list : Lean_value.t list -> t
 
 (** The list of the elements of the array, in order. *)
-val to_list : t -> Obj.t list
+val to_list : t -> Lean_value.t list
 
 (** The number of elements. *)
 val size : t -> int
 
 (** The index must be at least 0 and less than the size. This is not checked. *)
-val get : t -> int -> Obj.t
+val get : t -> int -> Lean_value.t
 
 (** The index must be at least 0 and less than the size. This is not checked. *)
-val set : t -> int -> Obj.t -> t
+val set : t -> int -> Lean_value.t -> t
 
 (** The indices must be at least 0 and less than the size. This is not
     checked. *)
 val swap : t -> int -> int -> t
 
 (** The array with the element added at the end. *)
-val push : t -> Obj.t -> t
+val push : t -> Lean_value.t -> t
 
 (** The array must not be empty. This is not checked. *)
 val pop : t -> t

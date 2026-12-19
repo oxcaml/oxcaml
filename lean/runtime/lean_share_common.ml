@@ -72,6 +72,15 @@ type sharing =
         (** The representatives of the fields of the block being examined. *)
   }
 
+(** Element [i] of an array, as a subterm. *)
+let[@inline] array_element (array : Lean_array.t) i =
+  Lean_value.to_obj (Lean_array.get array i)
+
+(** An array of the first [size] subterms. *)
+let make_array size (subterms : Obj.t array) =
+  Obj.repr
+    (Lean_array.init size (fun i -> Lean_value.unsafe_from_obj subterms.(i)))
+
 let shape block =
   let tag = Obj.tag block in
   if tag = 0
@@ -295,7 +304,7 @@ let share_block sharing source =
     let array : Lean_array.t = Obj.obj source in
     let size = Lean_array.size array in
     let ready, hash, changed =
-      subterms sharing ~count:size (Lean_array.get array) ~hash:size
+      subterms sharing ~count:size (array_element array) ~hash:size
     in
     if ready
     then
@@ -304,12 +313,9 @@ let share_block sharing source =
            ~same:(fun other ->
              let other : Lean_array.t = Obj.obj other in
              Lean_array.size other = size
-             && same_subterms size (Lean_array.get other))
+             && same_subterms size (array_element other))
            (fun () ->
-             if changed
-             then
-               Obj.repr (Lean_array.init size (fun i -> sharing.subterms.(i)))
-             else source)
+             if changed then make_array size sharing.subterms else source)
           : shared);
     ready
   | Fields ->
@@ -401,7 +407,7 @@ let hash (block : Obj.t) : int =
       let size = Lean_array.size array in
       let hash = ref size in
       for i = 0 to size - 1 do
-        hash := mix !hash (identity (Lean_array.get array i))
+        hash := mix !hash (identity (array_element array i))
       done;
       !hash
     | Fields ->
@@ -509,14 +515,14 @@ let share_common_in_state factory ((map, set) : state) (value : Obj.t) :
     | Elements -> (
       let array : Lean_array.t = Obj.obj source in
       let size = Lean_array.size array in
-      match subterms size (Lean_array.get array) with
+      match subterms size (array_element array) with
       | None -> false
       | Some shared ->
-        let unchanged i = shared.(i) == Lean_array.get array i in
+        let unchanged i = shared.(i) == array_element array i in
         record source
           (if same_elements size unchanged 0
            then source
-           else Obj.repr (Lean_array.init size (fun i -> shared.(i))));
+           else make_array size shared);
         true)
     | Fields -> (
       let scannable = Lean_share.scannable_fields source in
