@@ -52,7 +52,7 @@
     field for a mark, so a visit could not stop at a constructor that an earlier
     visit had already reached. *)
 
-type t : value mod portable contended = { value : Obj.t }
+type t : value mod portable contended = { value : Lean_value.t }
 [@@unboxed] [@@unsafe_allow_any_mode_crossing]
 (* The mode crossing relies on the fact that any Lean value may be used by
    several domains at once, for the reasons given above. *)

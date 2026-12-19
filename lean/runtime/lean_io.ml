@@ -649,7 +649,9 @@ let stdout_stream = Stdout
 let stderr_stream = Stderr
 
 let replaced (key : stream_key) (stream : stream) =
-  let stream = Some (Lean_share.share (Obj.repr stream)) in
+  let stream =
+    Some (Lean_share.share (Lean_value.unsafe_from_obj (Obj.repr stream)))
+  in
   let streams = Lean_task.streams () in
   Lean_task.set_streams
     (match key with
@@ -666,7 +668,7 @@ let current (key : stream_key) (default : unit -> stream) : stream =
     | Stderr -> streams.error
   in
   match stream with
-  | Some stream -> Obj.obj (Lean_share.get stream)
+  | Some stream -> Obj.obj (Lean_value.to_obj (Lean_share.get stream))
   | None ->
     let stream = default () in
     replaced key stream;

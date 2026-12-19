@@ -37,10 +37,10 @@
 type t : value mod portable contended
 
 (** The value. *)
-val get : t -> Obj.t
+val get : t -> Lean_value.t
 
 (** The value, as one that may be passed to another domain. *)
-val share : Obj.t -> t
+val share : Lean_value.t -> t
 
 (** The layout of blocks, for use by [Lean_copy] and [Lean_share_common]. *)
 

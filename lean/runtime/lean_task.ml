@@ -54,6 +54,11 @@
 
 type value = Lean_share.t
 
+(** A value of any type as a [Lean_value.t], and back. *)
+let[@inline] to_value (x : 'a) = Lean_value.unsafe_from_obj (Obj.repr x)
+
+let[@inline] of_value (x : Lean_value.t) : 'a = Obj.obj (Lean_value.to_obj x)
+
 (** The continuation of a waiting task. It is resumed only once, by the worker
     that takes it from a queue. The stack of a task can only reach what the task
     could reach while it ran, and the worker that the task leaves keeps no
@@ -579,11 +584,11 @@ let until_over (body : unit -> unit) ~over =
 
 (** Applies [f], a Lean closure, to [x]. *)
 let[@inline] apply (f : value) (x : Obj.t) : Obj.t =
-  (Obj.obj (Lean_share.get f) : Obj.t -> Obj.t) x
+  (of_value (Lean_share.get f) : Obj.t -> Obj.t) x
 
 (** As [apply], for a closure that returns an [IO] action, which is then run. *)
 let[@inline] apply_io (f : value) (x : Obj.t) : Obj.t =
-  (Obj.obj (Lean_share.get f) : Obj.t -> unit -> Obj.t) x ()
+  (of_value (Lean_share.get f) : Obj.t -> unit -> Obj.t) x ()
 
 (* Tasks *)
 
@@ -596,7 +601,7 @@ let new_cell stage ~priority =
 
 let pure (value : 'a) : 'a t =
   { mark = Lean_mark.task;
-    state = Done (Lean_share.share (Obj.repr value));
+    state = Done (Lean_share.share (to_value value));
     canceled = false;
     priority = 0
   }
@@ -609,8 +614,8 @@ let[@inline] finished cell =
 (** The value of a task that has finished. *)
 let result cell =
   match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done value -> Lean_share.get value
-  | Failed exn -> raise (Obj.obj (Lean_share.get exn) : exn)
+  | Done value -> Lean_value.to_obj (Lean_share.get value)
+  | Failed exn -> raise (of_value (Lean_share.get exn) : exn)
   | Pending { stage; _ } ->
     failwith
       (Printf.sprintf
@@ -1253,7 +1258,7 @@ and drain_dropped () =
     Atomic.incr draining;
     let worker = Atomic.Loc.get [%atomic.loc (context ()).in_pool] in
     if worker then Atomic.incr resolving;
-    let none = Done (Lean_share.share (Obj.repr None)) in
+    let none = Done (Lean_share.share (to_value None)) in
     let resolved =
       List.filter_map
         (fun cell -> conclude cell none)
@@ -1365,8 +1370,8 @@ and perform_claimed (cell : cell) job =
   in
   Atomic.Loc.set [%atomic.loc (context ()).current] outer;
   match outcome with
-  | Ok (Value value) -> finish cell (Done (Lean_share.share value))
-  | Error exn -> finish cell (Failed (Lean_share.share (Obj.repr exn)))
+  | Ok (Value value) -> finish cell (Done (Lean_share.share (to_value value)))
+  | Error exn -> finish cell (Failed (Lean_share.share (to_value exn)))
   | Ok (Task next) -> forward cell next
 
 (** Makes [cell] finish in the same way as [next]. *)
@@ -1670,7 +1675,7 @@ let rec wait cell =
 
 let get (cell : 'a t) : 'a =
   match Atomic.Loc.get [%atomic.loc cell.state] with
-  | Done value -> Obj.obj (Lean_share.get value)
+  | Done value -> of_value (Lean_share.get value)
   | Failed _ | Pending _ ->
     wait cell;
     Obj.obj (result cell)
@@ -1682,7 +1687,7 @@ let spawn_job job ~priority : cell =
 
 let failed_here exn : cell =
   { mark = Lean_mark.task;
-    state = Failed (Lean_share.share (Obj.repr exn));
+    state = Failed (Lean_share.share (to_value exn));
     canceled = false;
     priority = 0
   }
@@ -1708,7 +1713,7 @@ let spawn (f : unit -> 'a) ~priority : 'a t =
   let priority = checked priority in
   if serial ()
   then now ~what:"Task.spawn" ~priority (fun () -> pure (Obj.repr (f ())))
-  else spawn_job (Run (Lean_share.share (Obj.repr f))) ~priority
+  else spawn_job (Run (Lean_share.share (to_value f))) ~priority
 
 (** Creates a task for [job], which uses the value of [source]. With [sync], the
     task runs where [source] finishes. *)
@@ -1741,12 +1746,12 @@ let map (f : 'a -> 'b) (source : 'a t) ~priority ~sync : 'b t =
   then
     now_after ~what:"Task.map" ~priority ~sync source (fun value ->
         pure (Obj.repr (f value)))
-  else map_job (Obj.repr f) source ~io:false ~priority ~sync
+  else map_job (to_value f) source ~io:false ~priority ~sync
 
 let bind (source : 'a t) (f : 'a -> 'b t) ~priority ~sync : 'b t =
   if immediate source ~sync
   then now_after ~what:"Task.bind" ~priority ~sync source f
-  else bind_job (Obj.repr f) source ~io:false ~priority ~sync
+  else bind_job (to_value f) source ~io:false ~priority ~sync
 
 (** Like [map], for functions that return [BaseIO] actions. *)
 let map_io (f : 'a -> unit -> 'b) (source : 'a t) ~priority ~sync : 'b t =
@@ -1754,14 +1759,14 @@ let map_io (f : 'a -> unit -> 'b) (source : 'a t) ~priority ~sync : 'b t =
   then
     now_after ~what:"IO.mapTask" ~priority ~sync source (fun value ->
         pure (Obj.repr (f value ())))
-  else map_job (Obj.repr f) source ~io:true ~priority ~sync
+  else map_job (to_value f) source ~io:true ~priority ~sync
 
 let bind_io (source : 'a t) (f : 'a -> unit -> 'b t) ~priority ~sync : 'b t =
   if immediate source ~sync
   then
     now_after ~what:"IO.bindTask" ~priority ~sync source (fun value ->
         f value ())
-  else bind_job (Obj.repr f) source ~io:true ~priority ~sync
+  else bind_job (to_value f) source ~io:true ~priority ~sync
 
 (** Returns the value of the first of [tasks] that has finished, waiting for one
     to finish if none has. *)
@@ -1820,7 +1825,7 @@ type 'a promise = { task : cell }
    caller only needs the task of the promise, which does not prevent the promise
    from being collected, and so treated as dropped, before this point. *)
 let resolve_option (promise : 'a promise) (value : 'a option) =
-  finish promise.task (Done (Lean_share.share (Obj.repr value)));
+  finish promise.task (Done (Lean_share.share (to_value value)));
   ignore (Sys.opaque_identity promise : 'a promise)
 
 (* The finaliser does not receive the promise, so that the weak pointer in

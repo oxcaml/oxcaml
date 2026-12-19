@@ -1554,7 +1554,7 @@ let value_arrays elements : Lean_array.t versioned =
     leaf_length = Obj.size;
     updates =
       [| set; set; modify; push; pop; grow; shrink; swap; swap; rebuild |];
-    share = (fun a -> ignore (Lean_share.share (Obj.repr a) : Lean_share.t))
+    share = (fun a -> ignore (Lean_share.share (to_value a) : Lean_share.t))
   }
 
 module Scalar_arrays
@@ -1716,7 +1716,7 @@ struct
            prefix;
            rebuild
         |];
-      share = (fun a -> ignore (Lean_share.share (Obj.repr a) : Lean_share.t))
+      share = (fun a -> ignore (Lean_share.share (to_value a) : Lean_share.t))
     }
 end
 
