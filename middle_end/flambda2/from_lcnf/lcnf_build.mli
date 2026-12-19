@@ -41,7 +41,7 @@ val zero_of_ty : Lcnf_globals.t -> Lcnf.ty -> Simple.t
 
 (** Returns [None] for byte arrays and for natural numbers that do not fit in a
     tagged immediate. These are created by the runtime. *)
-val literal : Lcnf_globals.t -> Lcnf.lit -> Simple.t option
+val literal : Lcnf_acc.t -> Lcnf_globals.t -> Lcnf.lit -> Simple.t option
 
 (** {1 Bindings} *)
 

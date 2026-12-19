@@ -64,10 +64,10 @@ val find_var : t -> Lcnf.var -> Simple.t * Lcnf.ty
 val simple_of_var : t -> Lcnf.var -> Simple.t
 
 (** The simple of an argument: that of its variable, or the erased value. *)
-val simple_of_arg : Lcnf_globals.t -> t -> Lcnf.arg -> Simple.t
+val simple_of_arg : Lcnf_acc.t -> t -> Lcnf.arg -> Simple.t
 
 (** The simples of a list of arguments (see {!simple_of_arg}). *)
-val simples_of_args : Lcnf_globals.t -> t -> Lcnf.arg list -> Simple.t list
+val simples_of_args : Lcnf_acc.t -> t -> Lcnf.arg list -> Simple.t list
 
 (** Records that a variable is bound to a value built with the given
     constructor. *)

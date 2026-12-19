@@ -27,6 +27,7 @@
  ******************************************************************************)
 
 module L = Lcnf
+module Acc = Lcnf_acc
 module G = Lcnf_globals
 module E = Lcnf_env
 module B = Lcnf_build
@@ -177,10 +178,10 @@ let runtime_helper_call name args =
   closure_call' ~callee:(Runtime_field (Lcnf_runtime.required_field name)) args
 
 (** A closure that fails with [message] when it is called. *)
-let failing_closure t message =
+let failing_closure acc message =
   Call
     (runtime_helper_call "oxcaml_missing_extern_closure"
-       [Simple.symbol (G.string_symbol t message)])
+       [Simple.symbol (Acc.string_symbol acc message)])
 
 let site (env : E.t) =
   match E.decl env with
@@ -204,8 +205,8 @@ let missing_declaration_message env name =
   Printf.sprintf "%s, used %s, has no code because Lean provided none%s"
     (L.display_name name) (site env) stubbed
 
-let full_application t env name args =
-  let args = E.simples_of_args t env args in
+let full_application acc t env name args =
+  let args = E.simples_of_args acc env args in
   let check_arity (decl : L.decl) call =
     if List.compare_lengths args decl.params = 0
     then call ()
@@ -255,11 +256,11 @@ let full_application t env name args =
        declared or missing)"
       name
 
-let partial_application t env name args =
+let partial_application acc t env name args =
   let apply callee =
     match args with
     | [] -> Closure_value callee
-    | _ :: _ -> closure_call ~callee (E.simples_of_args t env args)
+    | _ :: _ -> closure_call ~callee (E.simples_of_args acc env args)
   in
   match G.find_global t name with
   | Some (Function { closure_symbol; _ }) ->
@@ -270,9 +271,9 @@ let partial_application t env name args =
     apply (Runtime_field field)
   (* A closure that fails when it is called, so the arguments are dropped. *)
   | Some (Missing_extern { c_name; decl = _ }) ->
-    failing_closure t (missing_extern_message env c_name)
+    failing_closure acc (missing_extern_message env c_name)
   | Some Missing_declaration ->
-    failing_closure t (missing_declaration_message env name)
+    failing_closure acc (missing_declaration_message env name)
   | Some (Unsupported_global reason) ->
     Unsupported_application (L.display_name name ^ " " ^ reason)
   | Some
@@ -281,25 +282,25 @@ let partial_application t env name args =
   | None ->
     Unsupported_application ("partial application of " ^ name)
 
-let closure_application t env closure args =
+let closure_application acc env closure args =
   closure_call
     ~callee:(Closure (E.simple_of_var env closure))
-    (E.simples_of_args t env args)
+    (E.simples_of_args acc env args)
 
-let bind_callee t env callee ~body =
+let bind_callee acc t env callee ~body =
   match callee with
   | Closure closure -> body closure
   | Runtime_field field ->
-    G.record_runtime_use t;
+    Acc.record_runtime_use acc;
     B.bind_prim t env "runtime"
       (B.block_load t ~field (Simple.symbol (Lcnf_runtime.symbol ())))
       ~body
 
-let create_apply t (env : E.t)
+let create_apply acc t (env : E.t)
     { callee; call_kind; args; args_arity; result; narrow_result } ~continuation
     =
   let apply ~continuation =
-    bind_callee t env callee ~body:(fun callee ->
+    bind_callee acc t env callee ~body:(fun callee ->
         let apply =
           Flambda.Apply.create ~callee:(Some callee)
             ~continuation:(Return continuation) (E.exn_continuation env) ~args
@@ -329,26 +330,26 @@ let create_apply t (env : E.t)
            ~body:(fun narrow -> B.apply_cont continuation [narrow]))
       ~body:(apply ~continuation:wide_cont)
 
-let bind_call t env name (call : call) ~(body : Simple.t -> RE.t) =
+let bind_call acc t env name (call : call) ~(body : Simple.t -> RE.t) =
   let cont = Continuation.create ~name () in
   let var, param = B.fresh_param name (Ty.kind_of_ty call.result) in
   B.let_cont cont [param]
     ~handler:(body (Simple.var var))
-    ~body:(create_apply t env call ~continuation:cont)
+    ~body:(create_apply acc t env call ~continuation:cont)
 
-let bind_literal t env name (lit : L.lit) ~body =
-  match B.literal t lit, lit with
+let bind_literal acc t env name (lit : L.lit) ~body =
+  match B.literal acc t lit, lit with
   | Some simple, _ -> body simple
   | None, Nat digits ->
-    bind_call t env name
+    bind_call acc t env name
       (runtime_helper_call "oxcaml_cstr_to_nat"
-         [Simple.symbol (G.string_symbol t digits)])
+         [Simple.symbol (Acc.string_symbol acc digits)])
       ~body
   | None, Bytes contents ->
     (* A new array each time, made from a string with the same bytes. *)
-    bind_call t env name
+    bind_call acc t env name
       (runtime_helper_call "lean_string_to_utf8"
-         [Simple.symbol (G.string_symbol t contents)])
+         [Simple.symbol (Acc.string_symbol acc contents)])
       ~body
   | None, (Str _ | U8 _ | U16 _ | U32 _ | U64 _ | Usize_lit _ | F64 _ | F32 _)
     ->
@@ -363,7 +364,8 @@ let bind_literal t env name (lit : L.lit) ~body =
     Only the first to finish stores its result, and [force] returns that stored
     value to all of them. The element is written once, atomically, so a read
     returns either the marker block or the value. *)
-let bind_forced t env name ~index (force : call) ~(body : Simple.t -> RE.t) =
+let bind_forced acc t env name ~index (force : call) ~(body : Simple.t -> RE.t)
+    =
   let unit = G.compilation_unit t in
   let forced = Continuation.create ~name:"forced" () in
   let compute = Continuation.create ~name:"compute" () in
@@ -398,7 +400,7 @@ let bind_forced t env name ~index (force : call) ~(body : Simple.t -> RE.t) =
     ~handler:(body (Simple.var var))
     ~body:
       (B.let_cont compute []
-         ~handler:(create_apply t env force ~continuation:forced)
+         ~handler:(create_apply acc t env force ~continuation:forced)
          ~body:lookup)
 
 (* [Invalid] cannot be used here, since it states that the code is never
@@ -406,29 +408,30 @@ let bind_forced t env name ~index (force : call) ~(body : Simple.t -> RE.t) =
    runtime is called instead. That function does not return, but it is called as
    one that does, so that nothing is deduced from the call. In particular, the
    definitions that follow the call at toplevel are kept. *)
-let fail_then t env message ~(after : RE.t) =
-  bind_call t env "failed"
+let fail_then acc t env message ~(after : RE.t) =
+  bind_call acc t env "failed"
     (runtime_helper_call "oxcaml_missing_extern"
-       [Simple.symbol (G.string_symbol t message)])
+       [Simple.symbol (Acc.string_symbol acc message)])
     ~body:(fun (_ : Simple.t) -> after)
 
-let fail t (env : E.t) message =
-  fail_then t env message
+let fail acc t (env : E.t) message =
+  fail_then acc t env message
     ~after:
       (B.apply_cont
          (E.return_continuation env)
          [B.zero_of_ty t (E.return_ty env)])
 
-let record_unsupported t (env : E.t) reason =
-  G.record_unsupported t (site env ^ ": " ^ reason);
+let record_unsupported acc (env : E.t) reason =
+  Acc.record_unsupported acc (site env ^ ": " ^ reason);
   Printf.sprintf "Unsupported LCNF code %s: %s" (site env) reason
 
-let unsupported t env fmt =
+let unsupported acc t env fmt =
   Format.kasprintf
-    (fun reason -> fail t env (record_unsupported t env reason))
+    (fun reason -> fail acc t env (record_unsupported acc env reason))
     fmt
 
-let unsupported_then t env ~after fmt =
+let unsupported_then acc t env ~after fmt =
   Format.kasprintf
-    (fun reason -> fail_then t env (record_unsupported t env reason) ~after)
+    (fun reason ->
+      fail_then acc t env (record_unsupported acc env reason) ~after)
     fmt

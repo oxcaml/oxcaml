@@ -36,32 +36,16 @@ module RE = Flambda2_simplify.Rebuilt_expr
 type t
 
 (** Translates the declarations of a unit. The environment is that of the code
-    which initialises the unit.
-
-    This function is called once. The functions below must be called after it,
-    since they return information recorded during the translation. *)
+    which initialises the unit. The facts that the translation records in the
+    accumulator are complete when this function returns. *)
 val create :
+  Lcnf_acc.t ->
   Lcnf_globals.t ->
   Lcnf_env.t ->
   Lcnf.t ->
   module_symbol:Symbol.t ->
   return_continuation:Continuation.t ->
   t
-
-(** Raises {!Lcnf.Error} if some code could not be translated, or if Lean
-    provided no code for a declaration. With [-lean-stub-missing-externs], this
-    function instead reports each such problem as an alert of kind
-    [lean_unsupported], which [-alert] controls. The program then fails at run
-    time if it reaches the code concerned. *)
-val report_problems : Lcnf_globals.t -> Lcnf.t -> unit
-
-(** The other units with which this one must be linked. These are the units that
-    it refers to and the units named by the driver (see
-    [Oxcaml_flags.lean_required_units]). *)
-val required_globals : Lcnf_globals.t -> Compilation_unit.t list
-
-(** No code allocates closures, so each code ID maps to empty slot offsets. *)
-val code_slot_offsets : Lcnf_globals.t -> Slot_offsets.t Code_id.Map.t
 
 (** The code of the unit, which ends by returning the module block. *)
 val body : t -> RE.t

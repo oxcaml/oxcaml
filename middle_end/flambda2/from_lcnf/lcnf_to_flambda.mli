@@ -55,5 +55,7 @@ val module_block_size : result -> int
 (** See {!Lcnf_unit.exported_symbols}. *)
 val exported_symbols : result -> Symbol.t list
 
-(** See {!Lcnf_unit.required_globals}. *)
+(** The other units with which this one must be linked. These are the units that
+    it refers to and the units named by the driver (see
+    [Oxcaml_flags.lean_required_units]). *)
 val required_globals : result -> Compilation_unit.t list

@@ -63,19 +63,29 @@ type application = private
 (** The application of the named declaration to as many arguments as it has
     parameters. *)
 val full_application :
-  Lcnf_globals.t -> Lcnf_env.t -> string -> Lcnf.arg list -> application
+  Lcnf_acc.t ->
+  Lcnf_globals.t ->
+  Lcnf_env.t ->
+  string ->
+  Lcnf.arg list ->
+  application
 
 (** The application of the named declaration to fewer arguments than it has
     parameters, which creates a closure. With no arguments, the result is the
     closure of the declaration itself. This is not supported unless the
     declaration has a closure that takes and returns values. *)
 val partial_application :
-  Lcnf_globals.t -> Lcnf_env.t -> string -> Lcnf.arg list -> application
+  Lcnf_acc.t ->
+  Lcnf_globals.t ->
+  Lcnf_env.t ->
+  string ->
+  Lcnf.arg list ->
+  application
 
 (** The application of a closure about which nothing is known. Lean guarantees
     that such calls only pass and return boxed values. *)
 val closure_application :
-  Lcnf_globals.t -> Lcnf_env.t -> Lcnf.var -> Lcnf.arg list -> application
+  Lcnf_acc.t -> Lcnf_env.t -> Lcnf.var -> Lcnf.arg list -> application
 
 (** A call of a C function of OxCaml's runtime that takes and returns values. *)
 val runtime_c_call : string -> Simple.t list -> call
@@ -88,6 +98,7 @@ val force_call :
 (** Binds the value of a [Force_constant], in the boxed form in which it is
     stored (see {!Lcnf_names.cells_symbol}). *)
 val bind_forced :
+  Lcnf_acc.t ->
   Lcnf_globals.t ->
   Lcnf_env.t ->
   string ->
@@ -104,6 +115,7 @@ val runtime_helper_call : string -> Simple.t list -> call
     too large for an immediate, or a byte array), it is bound to a variable of
     the given name. *)
 val bind_literal :
+  Lcnf_acc.t ->
   Lcnf_globals.t ->
   Lcnf_env.t ->
   string ->
@@ -114,15 +126,26 @@ val bind_literal :
 (** Binds the closure of a callee. For a function of the runtime, the closure is
     loaded from the runtime's module block. *)
 val bind_callee :
-  Lcnf_globals.t -> Lcnf_env.t -> callee -> body:(Simple.t -> RE.t) -> RE.t
+  Lcnf_acc.t ->
+  Lcnf_globals.t ->
+  Lcnf_env.t ->
+  callee ->
+  body:(Simple.t -> RE.t) ->
+  RE.t
 
 (** Emits the call, returning to the given continuation. *)
 val create_apply :
-  Lcnf_globals.t -> Lcnf_env.t -> call -> continuation:Continuation.t -> RE.t
+  Lcnf_acc.t ->
+  Lcnf_globals.t ->
+  Lcnf_env.t ->
+  call ->
+  continuation:Continuation.t ->
+  RE.t
 
 (** Emits the call, and passes the result to [body] in a variable of the given
     name. *)
 val bind_call :
+  Lcnf_acc.t ->
   Lcnf_globals.t ->
   Lcnf_env.t ->
   string ->
@@ -138,15 +161,17 @@ val site : Lcnf_env.t -> string
 
 (** Code that fails with the given message, in place of code that returns to the
     return continuation of the environment. *)
-val fail : Lcnf_globals.t -> Lcnf_env.t -> string -> RE.t
+val fail : Lcnf_acc.t -> Lcnf_globals.t -> Lcnf_env.t -> string -> RE.t
 
 (** As {!fail}, followed by [after] instead. *)
-val fail_then : Lcnf_globals.t -> Lcnf_env.t -> string -> after:RE.t -> RE.t
+val fail_then :
+  Lcnf_acc.t -> Lcnf_globals.t -> Lcnf_env.t -> string -> after:RE.t -> RE.t
 
 (** Replaces code that cannot be translated. The given reason is recorded with
-    {!Lcnf_globals.record_unsupported}, and the generated code fails in the same
-    way as {!fail}. *)
+    {!Lcnf_acc.record_unsupported}, and the generated code fails in the same way
+    as {!fail}. *)
 val unsupported :
+  Lcnf_acc.t ->
   Lcnf_globals.t ->
   Lcnf_env.t ->
   ('a, Format.formatter, unit, RE.t) format4 ->
@@ -154,6 +179,7 @@ val unsupported :
 
 (** As {!unsupported}, followed by [after]. *)
 val unsupported_then :
+  Lcnf_acc.t ->
   Lcnf_globals.t ->
   Lcnf_env.t ->
   after:RE.t ->

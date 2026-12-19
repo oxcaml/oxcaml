@@ -8,6 +8,7 @@
   lcnf_types
   lcnf_ctor
   lcnf_runtime
+  lcnf_acc
   lcnf_globals
   lcnf_env
   lcnf_build

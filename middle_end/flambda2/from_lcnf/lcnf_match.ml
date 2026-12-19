@@ -82,9 +82,9 @@ let arms_with_default ~(all_ctors : Lcnf_ctor.t list) ~explicit_arms
     Some (explicit_arms @ default_arms)
 
 (** Switches on [scrutinee], which holds the [discriminant] of an arm. *)
-let switch t env ~scrutinee ~(discriminant : arm -> int) arms =
+let switch acc t env ~scrutinee ~(discriminant : arm -> int) arms =
   match arms with
-  | [] -> Lcnf_calls.unsupported t env "match with no alternatives"
+  | [] -> Lcnf_calls.unsupported acc t env "match with no alternatives"
   | [arm] -> B.apply_cont arm.cont arm.args
   | _ :: _ :: _ ->
     let arms =
@@ -102,21 +102,23 @@ let switch t env ~scrutinee ~(discriminant : arm -> int) arms =
       (Flambda.Switch.create ~condition_dbg:Debuginfo.none ~scrutinee ~arms)
 
 (** Switches on the result of [prim], unless there is only one arm. *)
-let switch_on_prim t env name prim arms =
+let switch_on_prim acc t env name prim arms =
   match arms with
   | [arm] -> B.apply_cont arm.cont arm.args
   | [] | _ :: _ :: _ ->
     B.bind_prim t env name prim ~body:(fun scrutinee ->
-        switch t env ~scrutinee ~discriminant:(fun arm -> arm.tag) arms)
+        switch acc t env ~scrutinee ~discriminant:(fun arm -> arm.tag) arms)
 
-let dispatch t env ~scrutinee ~(ty : L.ty) arms =
+let dispatch acc t env ~scrutinee ~(ty : L.ty) arms =
   if L.ty_is_scalar ty
-  then switch t env ~scrutinee ~discriminant:(fun arm -> arm.cidx) arms
+  then switch acc t env ~scrutinee ~discriminant:(fun arm -> arm.cidx) arms
   else
     let on_immediate =
-      switch_on_prim t env "ctor_index" (Unary (Untag_immediate, scrutinee))
+      switch_on_prim acc t env "ctor_index" (Unary (Untag_immediate, scrutinee))
     in
-    let on_block = switch_on_prim t env "tag" (Unary (Get_tag, scrutinee)) in
+    let on_block =
+      switch_on_prim acc t env "tag" (Unary (Get_tag, scrutinee))
+    in
     match arms_of_shape arms Immediate, arms_of_shape arms Block with
     | immediates, [] -> on_immediate immediates
     | [], blocks -> on_block blocks
@@ -136,6 +138,6 @@ let dispatch t env ~scrutinee ~(ty : L.ty) arms =
         ~body:
           (B.let_cont block_cont [] ~handler:(on_block blocks)
              ~body:
-               (switch_on_prim t env "is_int"
+               (switch_on_prim acc t env "is_int"
                   (Unary (Is_int { variant_only = true }, scrutinee))
                   is_int_arms))

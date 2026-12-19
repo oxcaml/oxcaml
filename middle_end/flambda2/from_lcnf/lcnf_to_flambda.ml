@@ -27,6 +27,7 @@
  ******************************************************************************)
 
 module L = Lcnf
+module Acc = Lcnf_acc
 module G = Lcnf_globals
 module E = Lcnf_env
 module B = Lcnf_build
@@ -51,11 +52,30 @@ let check_unit_name compilation_unit (program : L.t) =
        %s (%s.cmx), not %s"
       program.module_name expected expected actual
 
+let required_globals acc (t : G.t) =
+  let compilation_unit = G.compilation_unit t in
+  let runtime =
+    if Acc.runtime_used acc
+    then Compilation_unit.Set.singleton Lcnf_runtime.unit
+    else Compilation_unit.Set.empty
+  in
+  let named_by_driver =
+    List.map
+      (Lcnf_names.imported_unit ~importer:compilation_unit)
+      !Oxcaml_flags.lean_required_units
+  in
+  Compilation_unit.Set.union (G.imported_units t)
+    (Compilation_unit.Set.union runtime
+       (Compilation_unit.Set.of_list named_by_driver))
+  |> Compilation_unit.Set.remove compilation_unit
+  |> Compilation_unit.Set.elements
+
 let convert ~machine_width ~compilation_unit (program : L.t) : result =
   L.report_errors ~file:program.file @@ fun () ->
   check_unit_name compilation_unit program;
   Lcnf_runtime.check_is_available ();
   let t = G.create ~machine_width ~compilation_unit program in
+  let acc = Acc.create compilation_unit in
   let return_continuation =
     Continuation.create ~sort:Toplevel_return ~name:"ret" ()
   in
@@ -76,9 +96,9 @@ let convert ~machine_width ~compilation_unit (program : L.t) : result =
     |> Symbol.create_wrapped
   in
   let translated =
-    Lcnf_unit.create t env program ~module_symbol ~return_continuation
+    Lcnf_unit.create acc t env program ~module_symbol ~return_continuation
   in
-  Lcnf_unit.report_problems t program;
+  Acc.report_problems acc program;
   let unit =
     Flambda_unit.create ~return_continuation ~exn_continuation:exn_handler
       ~toplevel_my_alloc_region
@@ -86,10 +106,10 @@ let convert ~machine_width ~compilation_unit (program : L.t) : result =
       ~module_symbol
   in
   { unit;
-    code_slot_offsets = Lcnf_unit.code_slot_offsets t;
+    code_slot_offsets = Acc.code_slot_offsets acc;
     module_block_size = Lcnf_unit.module_block_size translated;
     exported_symbols = Lcnf_unit.exported_symbols translated;
-    required_globals = Lcnf_unit.required_globals t
+    required_globals = required_globals acc t
   }
 
 let unit result = result.unit

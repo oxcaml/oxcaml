@@ -50,6 +50,7 @@ val arms_with_default :
     value represented as stated in {!Lcnf_ctor} or, if [ty] is a scalar type,
     the index of the constructor. *)
 val dispatch :
+  Lcnf_acc.t ->
   Lcnf_globals.t ->
   Lcnf_env.t ->
   scrutinee:Simple.t ->

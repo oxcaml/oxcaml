@@ -27,6 +27,7 @@
  ******************************************************************************)
 
 module L = Lcnf
+module Acc = Lcnf_acc
 module G = Lcnf_globals
 module E = Lcnf_env
 module KS = Flambda_kind.With_subkind
@@ -52,10 +53,10 @@ let zero_of_ty (t : G.t) (ty : L.ty) =
     Simple.const
       (Reg_width_const.naked_float32 Numeric_types.Float32_by_bit_pattern.zero)
 
-let literal (t : G.t) (lit : L.lit) =
+let literal acc (t : G.t) (lit : L.lit) =
   match lit with
   | Nat n -> Option.map (G.tagged_int t) (int_of_string_opt n)
-  | Str s -> Some (Simple.symbol (G.string_symbol t s))
+  | Str s -> Some (Simple.symbol (Acc.string_symbol acc s))
   | Bytes _ -> None
   | U8 n | U16 n | U32 n ->
     Some (Simple.const (Reg_width_const.naked_immediate (G.target_int t n)))

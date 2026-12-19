@@ -77,12 +77,6 @@ type global =
   | Missing_declaration
   | Unsupported_global of string
 
-type erased =
-  { erased_code_id : Code_id.t;
-    erased_function_slot : Function_slot.t;
-    erased_symbol : Symbol.t
-  }
-
 type t =
   { machine_width : Target_system.Machine_width.t;
     compilation_unit : Compilation_unit.t;
@@ -90,20 +84,7 @@ type t =
     inductives : Lcnf_ctor.t list String_map.t;
     constructors : Lcnf_ctor.t String_map.t;
     lazy_count : int;
-    components : Lcnf_dependencies.component list;
-    erased : erased;
-    found : found
-  }
-
-and found =
-  { mutable strings : Symbol.t String_map.t;
-        (** The symbols of the string literals, by contents. *)
-    mutable string_count : int;
-    mutable unsupported : string list;
-        (** Most recent first, without duplicates. *)
-    mutable unsupported_set : String_set.t;
-    mutable runtime_used : bool;
-    mutable erased_used : bool
+    components : Lcnf_dependencies.component list
   }
 
 let is_static_literal (lit : L.lit) =
@@ -390,18 +371,6 @@ let make_globals compilation_unit ~constructors ~components (program : L.t) =
       String_map.add decl.name global globals, lazy_count)
     (missing, 0) program.decls
 
-let make_erased compilation_unit =
-  let name = "lean_erased" in
-  { erased_code_id =
-      Code_id.create ~name ~slot_stamp:None ~debug:Debuginfo.none
-        compilation_unit;
-    erased_function_slot =
-      Function_slot.create compilation_unit ~name
-        ~size:
-          (Function_slot.size_from_arity ~num_complex_params:1 ~is_tupled:false);
-    erased_symbol = Lcnf_names.erased_symbol compilation_unit
-  }
-
 let create ~machine_width ~compilation_unit (program : L.t) =
   let inductives =
     List.fold_left
@@ -432,16 +401,7 @@ let create ~machine_width ~compilation_unit (program : L.t) =
     inductives;
     constructors;
     lazy_count;
-    components;
-    erased = make_erased compilation_unit;
-    found =
-      { strings = String_map.empty;
-        string_count = 0;
-        unsupported = [];
-        unsupported_set = String_set.empty;
-        runtime_used = false;
-        erased_used = false
-      }
+    components
   }
 
 let machine_width t = t.machine_width
@@ -453,12 +413,6 @@ let globals t = t.globals
 let lazy_count t = t.lazy_count
 
 let components t = t.components
-
-let erased_code_id t = t.erased.erased_code_id
-
-let erased_function_slot t = t.erased.erased_function_slot
-
-let erased_symbol t = t.erased.erased_symbol
 
 let find_global t name = String_map.find_opt name t.globals
 
@@ -476,35 +430,15 @@ let target_int t n = Target_ocaml_int.of_int t.machine_width n
 let tagged_int t n =
   Simple.const (Reg_width_const.tagged_immediate (target_int t n))
 
-let erased t =
-  t.found.erased_used <- true;
-  Simple.symbol t.erased.erased_symbol
-
-let string_symbol t contents =
-  let found = t.found in
-  match String_map.find_opt contents found.strings with
-  | Some symbol -> symbol
-  | None ->
-    let symbol =
-      Lcnf_names.string_symbol t.compilation_unit found.string_count
-    in
-    found.string_count <- found.string_count + 1;
-    found.strings <- String_map.add contents symbol found.strings;
-    symbol
-
-let strings t = String_map.bindings t.found.strings
-
-let record_unsupported t reason =
-  let found = t.found in
-  if not (String_set.mem reason found.unsupported_set)
-  then (
-    found.unsupported_set <- String_set.add reason found.unsupported_set;
-    found.unsupported <- reason :: found.unsupported)
-
-let unsupported t = List.rev t.found.unsupported
-
-let record_runtime_use t = t.found.runtime_used <- true
-
-let runtime_used t = t.found.runtime_used
-
-let erased_used t = t.found.erased_used
+let imported_units t =
+  String_map.fold
+    (fun _ global units ->
+      match global with
+      | Imported { closure_symbol = symbol; _ } | Constant { symbol; _ } ->
+        Compilation_unit.Set.add (Symbol.compilation_unit symbol) units
+      | Function _ | Inlined_constant _ | Lazy_constant _
+      | Recomputed_constant _ | Runtime _ | External _ | Missing_extern _
+      | Missing_declaration | Unsupported_global _ ->
+        units)
+    t.globals Compilation_unit.Set.empty
+  |> Compilation_unit.Set.remove t.compilation_unit

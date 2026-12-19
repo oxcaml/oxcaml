@@ -27,6 +27,7 @@
  ******************************************************************************)
 
 module L = Lcnf
+module Acc = Lcnf_acc
 module G = Lcnf_globals
 module E = Lcnf_env
 module B = Lcnf_build
@@ -171,10 +172,10 @@ let definition t component =
 
 (* Functions *)
 
-let static_code t ~recursive_group (f : function_definition) =
+let static_code acc t ~recursive_group (f : function_definition) =
   ( Bound_static.Pattern.code f.code_id,
     Flambda.Static_const_or_code.create_code
-      (Lcnf_expr.function_code t ~recursive_group f) )
+      (Lcnf_expr.function_code acc t ~recursive_group f) )
 
 (** Each function has its own set of closures, with no environment. *)
 let static_closure code_id function_slot closure_symbol ~dbg =
@@ -191,12 +192,12 @@ let static_closure code_id function_slot closure_symbol ~dbg =
          (Set_of_closures.create ~value_slots:Value_slot.Map.empty ~dbg
             function_decls)) )
 
-let define_functions t ~recursive_group functions ~body =
+let define_functions acc t ~recursive_group functions ~body =
   match functions with
   | [] -> body
   | _ :: _ ->
     let patterns, consts =
-      List.map (static_code t ~recursive_group) functions
+      List.map (static_code acc t ~recursive_group) functions
       @ List.map
           (fun (f : function_definition) ->
             static_closure f.code_id f.function_slot f.closure_symbol
@@ -211,24 +212,24 @@ let define_functions t ~recursive_group functions ~body =
 (** Runs the [IO] action declared as [name] when the module is initialised.
     [body] receives its result. If the action returns an error, the program
     terminates. *)
-let run_io_action t env name ~(body : Simple.t -> RE.t) =
-  match Calls.full_application t env name [Erased_arg] with
+let run_io_action acc t env name ~(body : Simple.t -> RE.t) =
+  match Calls.full_application acc t env name [Erased_arg] with
   | Call call ->
-    Calls.bind_call t env "io_result" call ~body:(fun result ->
-        Calls.bind_call t env "io_value"
+    Calls.bind_call acc t env "io_result" call ~body:(fun result ->
+        Calls.bind_call acc t env "io_value"
           (Calls.runtime_helper_call "oxcaml_run_init" [result])
           ~body)
   | Failing_application message ->
-    Calls.fail_then t env message ~after:(body (G.tagged_int t 0))
+    Calls.fail_then acc t env message ~after:(body (G.tagged_int t 0))
   | Closure_value _ | Load_constant _ | Inline_value _ | Force_constant _
   | Unsupported_application _ ->
-    Calls.unsupported_then t env
+    Calls.unsupported_then acc t env
       "initialiser %s, which cannot be called as an IO action" name
       ~after:(body (G.tagged_int t 0))
 
 (** A constant is computed when the module is initialised and stored (boxed if
     necessary) in a one-field block. [body] receives the stored value. *)
-let define_constant t (env : E.t)
+let define_constant acc t (env : E.t)
     ({ decl; symbol; body = constant_body } : constant_definition)
     ~(body : Simple.t -> RE.t) =
   let env = E.with_declaration env decl ~dbg:(B.decl_debuginfo t decl) in
@@ -252,14 +253,14 @@ let define_constant t (env : E.t)
              value (E.with_return env cont decl.result)))
   in
   match constant_body with
-  | Initialise action -> run_io_action t env action ~body:store
+  | Initialise action -> run_io_action acc t env action ~body:store
   | Compute constant_code ->
-    compute (fun env -> Lcnf_expr.code t env constant_code)
+    compute (fun env -> Lcnf_expr.code acc t env constant_code)
   | Force { index; code_id; closure_symbol } ->
     (* The constant is used here for the first time. *)
     compute (fun env ->
         let force = Calls.force_call env decl.name ~code_id ~closure_symbol in
-        Calls.bind_forced t env decl.name ~index force ~body:(fun boxed ->
+        Calls.bind_forced acc t env decl.name ~index force ~body:(fun boxed ->
             B.bind_unboxed t env decl.result boxed ~body:(fun value ->
                 B.apply_cont (E.return_continuation env) [value])))
 
@@ -278,33 +279,35 @@ let define_placeholders t (constants : constant_definition list) ~body =
 
 (** Defines the given constants, in order. [body] receives the values of the
     constants. *)
-let rec define_constants t env constants ~constant_values
+let rec define_constants acc t env constants ~constant_values
     ~(body : constant_values:Simple.t String_map.t -> RE.t) =
   match constants with
   | [] -> body ~constant_values
   | (constant : constant_definition) :: constants ->
-    define_constant t env constant ~body:(fun value ->
+    define_constant acc t env constant ~body:(fun value ->
         let constant_values =
           String_map.add constant.decl.name value constant_values
         in
-        define_constants t env constants ~constant_values ~body)
+        define_constants acc t env constants ~constant_values ~body)
 
 (** Defines everything in the given components, in order. [body] receives the
     values of the constants. *)
-let rec define_components t env components ~constant_values
+let rec define_components acc t env components ~constant_values
     ~(body : constant_values:Simple.t String_map.t -> RE.t) =
   match components with
   | [] -> body ~constant_values
   | component :: components -> (
     let rest ~constant_values =
-      define_components t env components ~constant_values ~body
+      define_components acc t env components ~constant_values ~body
     in
     match definition t component with
     | Functions { recursive_group; functions; forced } ->
-      let body = define_constants t env forced ~constant_values ~body:rest in
-      define_functions t ~recursive_group functions ~body
+      let body =
+        define_constants acc t env forced ~constant_values ~body:rest
+      in
+      define_functions acc t ~recursive_group functions ~body
     | Constant_definition constant ->
-      define_constants t env [constant] ~constant_values ~body:rest
+      define_constants acc t env [constant] ~constant_values ~body:rest
     | Cyclic_constants { constants; recursive_group; functions } ->
       let names =
         List.map
@@ -316,13 +319,13 @@ let rec define_components t env components ~constant_values
           (fun values name -> String_map.add name (G.tagged_int t 0) values)
           constant_values names
       in
-      Calls.unsupported_then t env
+      Calls.unsupported_then acc t env
         "constants defined in terms of themselves: %s"
         (String.concat ", " names)
         ~after:
           (define_placeholders t constants
              ~body:
-               (define_functions t ~recursive_group functions
+               (define_functions acc t ~recursive_group functions
                   ~body:(rest ~constant_values)))
     | No_definition -> rest ~constant_values)
 
@@ -401,8 +404,8 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
     ~body
 
 (** String literals are static data defined ahead of everything else. *)
-let define_strings t ~body =
-  match G.strings t with
+let define_strings acc t ~body =
+  match Acc.strings acc with
   | [] -> body
   | _ :: _ as strings ->
     let patterns, consts =
@@ -418,20 +421,20 @@ let define_strings t ~body =
 
 (** The closure that represents erased values is defined ahead of everything
     else, if it is used. *)
-let define_erased (t : G.t) ~body =
-  if not (G.erased_used t)
+let define_erased acc (t : G.t) ~body =
+  if not (Acc.erased_used acc)
   then body
   else
-    let erased_code_id = G.erased_code_id t in
-    let erased_function_slot = G.erased_function_slot t in
-    let erased_symbol = G.erased_symbol t in
+    let erased_code_id = Acc.erased_code_id acc in
+    let erased_function_slot = Acc.erased_function_slot acc in
+    let erased_symbol = Acc.erased_symbol acc in
     let closure_pattern, closure =
       static_closure erased_code_id erased_function_slot erased_symbol
         ~dbg:Debuginfo.none
     in
     B.create_static_let t
       [Bound_static.Pattern.code erased_code_id; closure_pattern]
-      [ Flambda.Static_const_or_code.create_code (Lcnf_expr.erased_code t);
+      [ Flambda.Static_const_or_code.create_code (Lcnf_expr.erased_code acc t);
         closure ]
       ~body
 
@@ -440,7 +443,7 @@ let define_erased (t : G.t) ~body =
     the same marker block, which serves no other purpose. The array is mutable,
     so it cannot itself be static data. Instead, it is the field of a static
     block. *)
-let define_closed_terms (t : G.t) env ~body =
+let define_closed_terms acc (t : G.t) env ~body =
   if G.lazy_count t = 0
   then body
   else
@@ -456,104 +459,33 @@ let define_closed_terms (t : G.t) env ~body =
              [Simple.With_debuginfo.create (G.tagged_int t 0) Debuginfo.none])
       ]
       ~body:
-        (Calls.bind_call t env "closed_terms" make_array ~body:(fun cells ->
+        (Calls.bind_call acc t env "closed_terms" make_array ~body:(fun cells ->
              B.create_static_let t
                [ Bound_static.Pattern.block_like
                    (Lcnf_names.cells_symbol (G.compilation_unit t)) ]
                [B.static_block [cells]]
                ~body))
 
-let create (t : G.t) env (program : L.t) ~module_symbol ~return_continuation =
+let create acc (t : G.t) env (program : L.t) ~module_symbol ~return_continuation
+    =
   let roots = List.filter (fun (decl : L.decl) -> decl.is_root) program.decls in
   let hidden = defined_symbols t program.decls in
   let body =
-    define_components t env (G.components t) ~constant_values:String_map.empty
-      ~body:(fun ~constant_values ->
+    define_components acc t env (G.components t)
+      ~constant_values:String_map.empty ~body:(fun ~constant_values ->
         define_module_block t ~module_symbol roots ~hidden ~constant_values
           ~body:(B.apply_cont return_continuation [Simple.symbol module_symbol]))
   in
-  (* These must come after the translation of all code. *)
+  (* These must come after the translation of all code, which records the string
+     literals and whether erased values are used. *)
   let body =
-    define_erased t
-      ~body:(define_strings t ~body:(define_closed_terms t env ~body))
+    define_erased acc t
+      ~body:(define_strings acc t ~body:(define_closed_terms acc t env ~body))
   in
   { body;
     module_block_size = List.length roots + List.length hidden;
     exported_symbols = hidden
   }
-
-(* Lean only compiles a module if everything that its code refers to has code or
-   is an external function. A declaration without code is therefore treated as
-   an error, like the other problems. *)
-let report_problems t (program : L.t) =
-  let missing =
-    List.map
-      (fun name -> L.display_name name ^ ", for which Lean provided no code")
-      program.missing
-  in
-  match missing @ G.unsupported t with
-  | [] -> ()
-  | _ :: _ as reasons ->
-    if !Oxcaml_flags.lean_stub_missing_externs
-    then
-      List.iter
-        (fun reason ->
-          Location.alert ~kind:"lean_unsupported"
-            (Location.in_file program.file)
-            (Printf.sprintf
-               "Lean module %s: unsupported; the program fails if it reaches \
-                this code: %s"
-               program.module_name reason))
-        reasons
-    else
-      L.error
-        "Cannot compile the Lean module %s:%s\n\
-         With -lean-stub-missing-externs, the module compiles, and the program \
-         fails if it reaches any of this code."
-        program.module_name
-        (String.concat "" (List.map (fun reason -> "\n  " ^ reason) reasons))
-
-let required_globals (t : G.t) =
-  let runtime =
-    if G.runtime_used t
-    then Compilation_unit.Set.singleton Lcnf_runtime.unit
-    else Compilation_unit.Set.empty
-  in
-  let named_by_driver =
-    List.map
-      (Lcnf_names.imported_unit ~importer:(G.compilation_unit t))
-      !Oxcaml_flags.lean_required_units
-  in
-  String_map.fold
-    (fun _ (global : G.global) units ->
-      match global with
-      | Imported { closure_symbol = symbol; _ } | Constant { symbol; _ } ->
-        Compilation_unit.Set.add (Symbol.compilation_unit symbol) units
-      | Function _ | Inlined_constant _ | Lazy_constant _
-      | Recomputed_constant _ | Runtime _ | External _ | Missing_extern _
-      | Missing_declaration | Unsupported_global _ ->
-        units)
-    (G.globals t)
-    (Compilation_unit.Set.union runtime
-       (Compilation_unit.Set.of_list named_by_driver))
-  |> Compilation_unit.Set.remove (G.compilation_unit t)
-  |> Compilation_unit.Set.elements
-
-let code_slot_offsets (t : G.t) =
-  String_map.fold
-    (fun _ (global : G.global) offsets ->
-      match global with
-      | Function { code_id; _ }
-      | Lazy_constant { code_id; _ }
-      | Recomputed_constant { code_id; _ } ->
-        Code_id.Map.add code_id Slot_offsets.empty offsets
-      | Imported _ | Constant _ | Inlined_constant _ | Runtime _ | External _
-      | Missing_extern _ | Missing_declaration | Unsupported_global _ ->
-        offsets)
-    (G.globals t)
-    (if G.erased_used t
-     then Code_id.Map.singleton (G.erased_code_id t) Slot_offsets.empty
-     else Code_id.Map.empty)
 
 let body (t : t) = t.body
 

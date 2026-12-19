@@ -72,12 +72,12 @@ let find_var env var =
 
 let simple_of_var env var = fst (find_var env var)
 
-let simple_of_arg globals env (arg : L.arg) =
+let simple_of_arg acc env (arg : L.arg) =
   match arg with
   | Var var -> simple_of_var env var
-  | Erased_arg -> Lcnf_globals.erased globals
+  | Erased_arg -> Lcnf_acc.erased acc
 
-let simples_of_args globals env args = List.map (simple_of_arg globals env) args
+let simples_of_args acc env args = List.map (simple_of_arg acc env) args
 
 let with_known_ctor env var (ctor : Lcnf_ctor.t) =
   if Lcnf_ctor.is_block (Lcnf_ctor.layout ctor)

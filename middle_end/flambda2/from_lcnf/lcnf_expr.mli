@@ -32,7 +32,7 @@ module RE = Flambda2_simplify.Rebuilt_expr
 
 (** Translates code that returns to the return continuation of the environment.
 *)
-val code : Lcnf_globals.t -> Lcnf_env.t -> Lcnf.code -> RE.t
+val code : Lcnf_acc.t -> Lcnf_globals.t -> Lcnf_env.t -> Lcnf.code -> RE.t
 
 (** A function that the unit defines for a declaration. *)
 type function_definition =
@@ -55,10 +55,11 @@ type function_definition =
 (** The code of a function. If the function is defined recursively,
     [recursive_group] lists the functions of its recursive group. *)
 val function_code :
+  Lcnf_acc.t ->
   Lcnf_globals.t ->
   recursive_group:string list option ->
   function_definition ->
   Code.t
 
-(** The code of {!Lcnf_globals.erased}. *)
-val erased_code : Lcnf_globals.t -> Code.t
+(** The code of {!Lcnf_acc.erased}. *)
+val erased_code : Lcnf_acc.t -> Lcnf_globals.t -> Code.t

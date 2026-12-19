@@ -27,6 +27,7 @@
  ******************************************************************************)
 
 module L = Lcnf
+module Acc = Lcnf_acc
 module G = Lcnf_globals
 module E = Lcnf_env
 module B = Lcnf_build
@@ -83,9 +84,9 @@ let make_block t env (c : Ctor.t) obj_args ~usets ~ssets ~body =
       ~body
 
 (** Binds [binder] to a new block for [ctor]. *)
-let bind_block t env (binder : L.binder) (ctor : Ctor.t) args ~usets ~ssets
+let bind_block acc t env (binder : L.binder) (ctor : Ctor.t) args ~usets ~ssets
     ~(body : E.t -> RE.t) =
-  make_block t env ctor (E.simples_of_args t env args) ~usets ~ssets
+  make_block t env ctor (E.simples_of_args acc env args) ~usets ~ssets
     ~body:(fun block ->
       body (E.with_known_ctor (E.add_var env binder block) binder.var ctor))
 
@@ -225,15 +226,15 @@ let is_return_of (k : L.code) var =
   | Ret var' -> Int.equal var var'
   | Let _ | Jp _ | Jmp _ | Cases _ | Unreach | Uset _ | Sset _ -> false
 
-let rec code t (env : E.t) (c : L.code) : RE.t =
+let rec code acc t (env : E.t) (c : L.code) : RE.t =
   match c with
-  | Let (binder, value, k) -> let_ t env binder value k
+  | Let (binder, value, k) -> let_ acc t env binder value k
   | Jp (join_point, params, handler, k) ->
     let cont = Continuation.create ~name:"jp" () in
     let handler_env, bound = B.bind_params t env params in
-    let handler = code t handler_env handler in
+    let handler = code acc t handler_env handler in
     let env = E.add_join_point env join_point cont params in
-    B.let_cont cont bound ~handler ~body:(code t env k)
+    B.let_cont cont bound ~handler ~body:(code acc t env k)
   | Jmp (join_point, args) -> (
     match E.find_join_point env join_point with
     | None ->
@@ -245,8 +246,8 @@ let rec code t (env : E.t) (c : L.code) : RE.t =
           join_point (List.length args) (List.length params)
       else
         B.apply_cont cont
-          (Ty.non_void_args params (E.simples_of_args t env args)))
-  | Cases (var, type_name, alts) -> cases t env var type_name alts
+          (Ty.non_void_args params (E.simples_of_args acc env args)))
+  | Cases (var, type_name, alts) -> cases acc t env var type_name alts
   | Ret var ->
     let return = E.return_continuation env in
     B.apply_cont return [E.simple_of_var env var]
@@ -258,92 +259,94 @@ let rec code t (env : E.t) (c : L.code) : RE.t =
        LEAN-SEMANTIC-DIFFERENCES.md). *)
     RE.create_invalid (Message "LCNF unreach")
   | Uset _ | Sset _ ->
-    unsupported t env
+    unsupported acc t env
       "uset or sset that does not directly follow the allocation of its block"
 
-and let_ t (env : E.t) (binder : L.binder) (value : L.value) (k : L.code) : RE.t
-    =
-  let body env = code t env k in
+and let_ acc t (env : E.t) (binder : L.binder) (value : L.value) (k : L.code) :
+    RE.t =
+  let body env = code acc t env k in
   match value with
   | Mk (name, args) -> (
     match G.find_ctor t name with
     | Some ctor
       when (Lcnf_ctor.layout ctor).usize > 0
            || (Lcnf_ctor.layout ctor).ssize > 0 ->
-      let_block_with_scalars t env binder ctor args k
-    | Some _ | None -> bind_value t env binder value ~body)
+      let_block_with_scalars acc t env binder ctor args k
+    | Some _ | None -> bind_value acc t env binder value ~body)
   | Fap _ | Pap _ | Ap _ | Lit _ | Erased_value | Plain_object _ | Oproj _
   | Uproj _ | Sproj _ | Box _ | Unbox _ | Ctor_index _ -> (
     match address_comparison t binder value k with
     | Some (a, b, result, k) ->
       B.bind_prim t env result.hint
         (Binary (Phys_equal Eq, E.simple_of_var env a, E.simple_of_var env b))
-        ~body:(fun equal -> code t (E.add_var env result equal) k)
+        ~body:(fun equal -> code acc t (E.add_var env result equal) k)
     | None ->
-      bind_value t env binder value ~tail:(is_return_of k binder.var) ~body)
+      bind_value acc t env binder value ~tail:(is_return_of k binder.var) ~body)
 
 (** Binds [binder] to the result of an application. *)
-and bind_application t env (binder : L.binder) (application : Calls.application)
-    ~(body : E.t -> RE.t) : RE.t =
+and bind_application acc t env (binder : L.binder)
+    (application : Calls.application) ~(body : E.t -> RE.t) : RE.t =
   let define simple = body (E.add_var env binder simple) in
   match application with
-  | Call call -> Calls.bind_call t env binder.hint call ~body:define
-  | Closure_value callee -> Calls.bind_callee t env callee ~body:define
+  | Call call -> Calls.bind_call acc t env binder.hint call ~body:define
+  | Closure_value callee -> Calls.bind_callee acc t env callee ~body:define
   | Load_constant { symbol; ty } ->
     B.bind_prim t env binder.hint
       (B.block_load t ~field:0 (Simple.symbol symbol))
       ~body:(fun boxed -> B.bind_unboxed t env ty boxed ~body:define)
-  | Inline_value value -> bind_value t env binder value ~body
+  | Inline_value value -> bind_value acc t env binder value ~body
   | Force_constant { index; force; ty } ->
-    Calls.bind_forced t env binder.hint ~index force ~body:(fun boxed ->
+    Calls.bind_forced acc t env binder.hint ~index force ~body:(fun boxed ->
         B.bind_unboxed t env ty boxed ~body:define)
-  | Failing_application message -> Calls.fail t env message
-  | Unsupported_application reason -> unsupported t env "%s" reason
+  | Failing_application message -> Calls.fail acc t env message
+  | Unsupported_application reason -> unsupported acc t env "%s" reason
 
-and let_block_with_scalars t env (binder : L.binder) ctor args k =
+and let_block_with_scalars acc t env (binder : L.binder) ctor args k =
   let hoisted, usets, ssets, k =
     split_scalar_initialisation ~block:binder.var k
   in
   let rec bind_hoisted env = function
     | (binder', value) :: hoisted ->
-      bind_value t env binder' value ~body:(fun env -> bind_hoisted env hoisted)
+      bind_value acc t env binder' value ~body:(fun env ->
+          bind_hoisted env hoisted)
     | [] ->
       let resolve = List.map (fun (key, var) -> key, E.simple_of_var env var) in
-      bind_block t env binder ctor args ~usets:(resolve usets)
-        ~ssets:(resolve ssets) ~body:(fun env -> code t env k)
+      bind_block acc t env binder ctor args ~usets:(resolve usets)
+        ~ssets:(resolve ssets) ~body:(fun env -> code acc t env k)
   in
   bind_hoisted env hoisted
 
 (** [tail] indicates that [body] returns the value, so that a call can be made a
     tail call. *)
-and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
+and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
     (value : L.value) ~(body : E.t -> RE.t) : RE.t =
   let define simple = body (E.add_var env binder simple) in
   let apply (application : Calls.application) =
     match application with
     | Call call when tail ->
-      Calls.create_apply t env call ~continuation:(E.return_continuation env)
+      Calls.create_apply acc t env call
+        ~continuation:(E.return_continuation env)
     | Call _ | Closure_value _ | Load_constant _ | Inline_value _
     | Force_constant _ | Failing_application _ | Unsupported_application _ ->
-      bind_application t env binder application ~body
+      bind_application acc t env binder application ~body
   in
   let load_unboxed ~field block ~ty =
     match E.known_ctor env block with
     | None ->
-      unsupported t env
+      unsupported acc t env
         "projection of an unboxed field of variable %d, whose constructor is \
          not known"
         block
     | Some (ctor : Ctor.t) -> (
       match B.unboxed_load t ctor ~field ~ty (E.simple_of_var env block) with
       | None ->
-        unsupported t env "constructor %s has no unboxed fields"
+        unsupported acc t env "constructor %s has no unboxed fields"
           (Lcnf_ctor.layout ctor).ctor_name
       | Some prim -> B.bind_prim t env binder.hint prim ~body:define)
   in
   match value with
-  | Lit lit -> Calls.bind_literal t env binder.hint lit ~body:define
-  | Erased_value -> define (G.erased t)
+  | Lit lit -> Calls.bind_literal acc t env binder.hint lit ~body:define
+  | Erased_value -> define (Acc.erased acc)
   | Mk (name, args) -> (
     match G.find_ctor t name with
     | None ->
@@ -353,10 +356,10 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
         name
     | Some ctor ->
       if Ctor.is_block (Lcnf_ctor.layout ctor)
-      then bind_block t env binder ctor args ~usets:[] ~ssets:[] ~body
+      then bind_block acc t env binder ctor args ~usets:[] ~ssets:[] ~body
       else define (G.tagged_int t (Lcnf_ctor.tag ctor)))
   | Plain_object (tag, args) ->
-    let fields = E.simples_of_args t env args in
+    let fields = E.simples_of_args acc env args in
     let block_kind : P.Block_kind.t =
       Values
         (Tag.Scannable.create_exn tag, List.map (fun _ -> KS.any_value) fields)
@@ -373,12 +376,12 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
         type_name
     | Some [] ->
       (* No value has this type. *)
-      Calls.fail t env
+      Calls.fail acc t env
         (Printf.sprintf
            "The constructor index of a value of the empty type %s is requested \
             %s"
            (L.display_name type_name) (Calls.site env))
-    | Some (_ :: _ as ctors) -> ctor_index t env binder var ctors ~body)
+    | Some (_ :: _ as ctors) -> ctor_index acc t env binder var ctors ~body)
   | Oproj (field, block) ->
     B.bind_prim t env binder.hint
       (B.block_load t ?ctor:(E.known_ctor env block) ~field
@@ -388,7 +391,7 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
   | Sproj (base, offset, block) -> (
     match E.known_ctor env block with
     | None ->
-      unsupported t env
+      unsupported acc t env
         "projection of the scalar at byte %d of variable %d, whose constructor \
          is not known"
         offset block
@@ -402,21 +405,21 @@ and bind_value ?(tail = false) t (env : E.t) (binder : L.binder)
           (layout.size + layout.usize);
       match Ctor.scalar_field layout ~offset with
       | None ->
-        unsupported t env "constructor %s has no scalar at byte %d"
+        unsupported acc t env "constructor %s has no scalar at byte %d"
           layout.ctor_name offset
       | Some (field, ty) -> load_unboxed ~field block ~ty))
   | Box (ty, var) ->
     B.bind_boxed t env ty (E.simple_of_var env var) ~body:define
   | Unbox var ->
     B.bind_unboxed t env binder.ty (E.simple_of_var env var) ~body:define
-  | Fap (name, args) -> apply (Calls.full_application t env name args)
-  | Pap (name, args) -> apply (Calls.partial_application t env name args)
-  | Ap (closure, args) -> apply (Calls.closure_application t env closure args)
+  | Fap (name, args) -> apply (Calls.full_application acc t env name args)
+  | Pap (name, args) -> apply (Calls.partial_application acc t env name args)
+  | Ap (closure, args) -> apply (Calls.closure_application acc env closure args)
 
 (** Binds [binder] to the index of the constructor of [var] among [ctors], all
     the constructors of its type, as a natural number. *)
-and ctor_index t env (binder : L.binder) var ctors ~(body : E.t -> RE.t) : RE.t
-    =
+and ctor_index acc t env (binder : L.binder) var ctors ~(body : E.t -> RE.t) :
+    RE.t =
   let scrutinee, ty = E.find_var env var in
   let cont = Continuation.create ~name:"ctor_index" () in
   let index, param = B.fresh_param binder.hint KS.any_value in
@@ -428,9 +431,9 @@ and ctor_index t env (binder : L.binder) var ctors ~(body : E.t -> RE.t) : RE.t
   in
   B.let_cont cont [param]
     ~handler:(body (E.add_var env binder (Simple.var index)))
-    ~body:(Match.dispatch t env ~scrutinee ~ty arms)
+    ~body:(Match.dispatch acc t env ~scrutinee ~ty arms)
 
-and cases t env var type_name (alts : L.alt list) : RE.t =
+and cases acc t env var type_name (alts : L.alt list) : RE.t =
   let scrutinee, ty = E.find_var env var in
   let explicit =
     List.filter_map
@@ -467,21 +470,21 @@ and cases t env var type_name (alts : L.alt list) : RE.t =
        unknown constructor (Lcnf.read_file checks that each is in the file)"
       var
   | Some _, None ->
-    unsupported t env
+    unsupported acc t env
       "match on variable %d with a default, whose type is not given or has no \
        constructors"
       var
   | Some explicit, Some arms ->
-    let body = Match.dispatch t env ~scrutinee ~ty arms in
+    let body = Match.dispatch acc t env ~scrutinee ~ty arms in
     let body =
       match default with
       | None -> body
-      | Some (k, cont) -> B.let_cont cont [] ~handler:(code t env k) ~body
+      | Some (k, cont) -> B.let_cont cont [] ~handler:(code acc t env k) ~body
     in
     List.fold_left
       (fun body (ctor, k, cont) ->
         B.let_cont cont []
-          ~handler:(code t (E.with_known_ctor env var ctor) k)
+          ~handler:(code acc t (E.with_known_ctor env var ctor) k)
           ~body)
       body explicit
 
@@ -547,8 +550,8 @@ let create_code (t : G.t) code_id ~params_arity ~(result : L.ty) ~inline ~dbg
     parameters of the function and its translated body. References to the
     functions of [recursive_group] are coerced to the next recursion depth,
     which is how Flambda 2 identifies recursive uses. *)
-let create_function t code_id ~decl ~dbg ~params_arity ~(result : L.ty) ~inline
-    ~recursive_group
+let create_function acc t code_id ~decl ~dbg ~params_arity ~(result : L.ty)
+    ~inline ~recursive_group
     ~(body : E.t -> my_closure:Variable.t -> Bound_parameter.t list * RE.t) =
   let my_closure = Variable.create "my_closure" K.value in
   let alloc_region = Variable.create "my_region" K.region in
@@ -567,6 +570,7 @@ let create_function t code_id ~decl ~dbg ~params_arity ~(result : L.ty) ~inline
         (Option.map (fun names -> names, to_next_depth) recursive_group)
       ~decl ~dbg
   in
+  Acc.record_code acc code_id;
   let params, body = body env ~my_closure in
   let body, (recursive : Recursive.t) =
     match recursive_group with
@@ -610,33 +614,33 @@ let keep_closed_term (t : G.t) ~index ~ty (env : E.t) value =
                 ~body:(fun kept ->
                   B.apply_cont (E.return_continuation env) [kept]))))
 
-let function_code t ~recursive_group (f : function_definition) =
+let function_code acc t ~recursive_group (f : function_definition) =
   L.in_declaration f.decl.name @@ fun () ->
   let params_arity =
     match f.params with
     | [] -> Ty.closed_term_param_arity
     | _ :: _ -> Ty.param_arity f.params
   in
-  create_function t f.code_id ~decl:(Some f.decl)
+  create_function acc t f.code_id ~decl:(Some f.decl)
     ~dbg:(B.decl_debuginfo t f.decl)
     ~params_arity ~result:f.result ~inline:f.inline ~recursive_group
     ~body:(fun env ~my_closure:_ ->
       let env, params = B.bind_params t env f.params in
       let body =
         match f.cell with
-        | None -> code t env f.body
+        | None -> code acc t env f.body
         | Some (index, ty) ->
           let cont = Continuation.create ~name:"computed" () in
           let var, param = B.fresh_param "computed" (Ty.kind_of_ty ty) in
           B.let_cont cont [param]
             ~handler:(keep_closed_term t ~index ~ty env (Simple.var var))
-            ~body:(code t (E.with_return env cont ty) f.body)
+            ~body:(code acc t (E.with_return env cont ty) f.body)
       in
       params, body)
 
-let erased_code (t : G.t) =
+let erased_code acc (t : G.t) =
   let kind = Ty.kind_of_ty Tobject in
-  create_function t (G.erased_code_id t) ~decl:None ~dbg:Debuginfo.none
+  create_function acc t (Acc.erased_code_id acc) ~decl:None ~dbg:Debuginfo.none
     ~params_arity:(Flambda_arity.create_singletons [kind])
     ~result:Tobject ~inline:Default_inline ~recursive_group:None
     ~body:(fun (env : E.t) ~my_closure ->
