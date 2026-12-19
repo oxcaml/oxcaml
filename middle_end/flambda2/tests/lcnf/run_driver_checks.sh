@@ -62,9 +62,11 @@ flags="-O3 -I ../_lean -lean-dir ../_lean -lean $lean"
 mkdir -p "$work/driver_checks"
 cd "$work/driver_checks"
 
-# The checks are functions called as conditions, where a failing command does
-# not stop the script, so each step that must succeed is followed by
-# [|| return 1]. [check] is the name of the running check.
+# Each check is a function, run by run_check in a subshell under set -e, so
+# that any command of the check that fails ends the check. A function that a
+# check calls must therefore not be called as the condition of an if, or in a
+# list with && or ||, where bash ignores set -e. [check] is the name of the
+# running check.
 
 # Sets [log] to the name of a new file for the output of a command of the
 # check. The name is made of the name of the check, the number of the
@@ -93,8 +95,8 @@ fails_with() {
   local text=$1 log ending
   shift
   new_log failure.log
-  run_limited "$timeout" "$log.ending" "$@" > "$log" 2>&1 || return 1
-  ending=$(cat "$log.ending") || return 1
+  run_limited "$timeout" "$log.ending" "$@" > "$log" 2>&1
+  ending=$(cat "$log.ending")
   case $ending in
     "exit 0" | signal* | timeout | not*) ;;
     *) if grep -q -F -e "$text" "$log"; then return 0; fi ;;
@@ -125,10 +127,10 @@ runs() {
   shift 3
   new_log "$exe.out"
   out=$log
-  printf '%b' "$expected" > "$out.expected" || return 1
+  printf '%b' "$expected" > "$out.expected"
   run_limited "$timeout" "$out.ending" "./$exe" "$@" < /dev/null \
-    > "$out" 2> "$out.stderr" || return 1
-  ending=$(cat "$out.ending") || return 1
+    > "$out" 2> "$out.stderr"
+  ending=$(cat "$out.ending")
   if [ "$ending" != "exit $status" ] || ! cmp -s "$out.expected" "$out"; then
     echo "  $check: $exe${*:+ $*} $(describe_ending "$timeout" "$ending")," \
       "stdout \"$(escaped < "$out")\"; expected exit $status, stdout" \
@@ -144,25 +146,25 @@ escaped() {
 }
 
 # Records that the running check cannot run, or cannot run one of its cases,
-# and why. The check is then reported as skipped, and not as passed.
-skipped=
+# and why. The check is then reported as skipped, and not as passed. The
+# reasons are kept in a file, since the check runs in a subshell.
 skip() {
-  skipped="${skipped:+$skipped; }$*"
+  echo "$*" >> "$check.skipped"
 }
 
 # A client compiled against the interface of a Lean module cannot be linked
 # with the module once the module has changed, even under -opaque.
 check_stale_interface() {
   echo 'def word : String := "hello"' > Swap.lean
-  compile -c -opaque Swap.lean || return 1
+  compile -c -opaque Swap.lean
   cat > swap_client.ml <<END
 let () =
   Lean_program.start ();
   print_endline Swap.word
 END
-  compile -c swap_client.ml || return 1
+  compile -c swap_client.ml
   echo 'def word : Bool := true' > Swap.lean
-  compile -c -opaque Swap.lean || return 1
+  compile -c -opaque Swap.lean
   fails_with "inconsistent assumptions over interface Swap" \
     $ocamlopt $flags $libs Swap.cmx swap_client.cmx -o swap.exe
 }
@@ -173,7 +175,7 @@ END
 check_several_inputs() {
   echo 'def squareSucc (n : Nat) : Nat := n * n + 1' > Multia.lean
   echo 'def cubeSucc (n : Nat) : Nat := n * n * n + 1' > Multib.lean
-  compile -c Multia.lean Multib.lean || return 1
+  compile -c Multia.lean Multib.lean
   cat > multi_client.ml <<END
 let () =
   Lean_program.start ();
@@ -181,12 +183,12 @@ let () =
   print_endline (Lean_types.Nat.to_string (Multia.square_succ n));
   print_endline (Lean_types.Nat.to_string (Multib.cube_succ n))
 END
-  compile $libs Multia.cmx Multib.cmx multi_client.ml -o multi.exe || return 1
-  runs multi.exe 0 '10\n28\n' || return 1
-  cp ../_lean/Multia.lcnf ../_lean/Multib.lcnf . || return 1
+  compile $libs Multia.cmx Multib.cmx multi_client.ml -o multi.exe
+  runs multi.exe 0 '10\n28\n'
+  cp ../_lean/Multia.lcnf ../_lean/Multib.lcnf .
   # The .cmx and .o files checked below must come from the LCNF files.
-  rm -f Multia.cmx Multia.o Multib.cmx Multib.o || return 1
-  compile -c Multia.lcnf Multib.lcnf || return 1
+  rm -f Multia.cmx Multia.o Multib.cmx Multib.o
+  compile -c Multia.lcnf Multib.lcnf
   if ! [ -f Multia.cmx ] || ! [ -f Multia.o ] || ! [ -f Multib.cmx ] \
       || ! [ -f Multib.o ]; then
     echo "  $check: compiling Multia.lcnf and Multib.lcnf did not make" \
@@ -194,7 +196,7 @@ END
     return 1
   fi
   fails_with "incompatible with compiling multiple files" \
-    $ocamlopt $flags -c -o multi.cmx Multia.lcnf Multib.lcnf || return 1
+    $ocamlopt $flags -c -o multi.cmx Multia.lcnf Multib.lcnf
   fails_with "incompatible with compiling multiple files" \
     $ocamlopt $flags -c -o multi.cmx Multia.lean Multib.lean
 }
@@ -205,14 +207,14 @@ check_primitives_of_earlier_files() {
   echo 'external stub : int -> int = "c_stub_defined_nowhere"' \
     > primitives.ml
   echo 'def main : IO Unit := IO.println "no stub"' > Afterprims.lean
-  compile -c primitives.ml Afterprims.lean || return 1
-  compile $libs Afterprims.cmx -o afterprims.exe || return 1
+  compile -c primitives.ml Afterprims.lean
+  compile $libs Afterprims.cmx -o afterprims.exe
   runs afterprims.exe 0 'no stub\n'
 }
 
 # The units of an archive, in order.
 archived_units() {
-  ar t "$1" > archive.members || return 1
+  ar t "$1" > archive.members
   grep '\.o$' archive.members | sed 's/\.o$//'
 }
 
@@ -224,8 +226,8 @@ archived_units() {
 check_archive_order() {
   local unit import imports objinfo
   echo 'def probe : Nat := 1' > Orderprobe.lean
-  compile -c Orderprobe.lean || return 1
-  archived_units ../_lean/lean_lib.a > archive.first || return 1
+  compile -c Orderprobe.lean
+  archived_units ../_lean/lean_lib.a > archive.first
   if [ "$(wc -l < archive.first)" -lt 2 ]; then
     echo "  the archive has fewer than two units; see $PWD/archive.first"
     return 1
@@ -238,8 +240,8 @@ check_archive_order() {
   fi
   # The units of the OxCaml library lean_lib.cmxa are in the same order.
   objinfo=$(dirname "$(command -v "${ocamlopt%% *}")")/ocamlobjinfo
-  "$objinfo" ../_lean/lean_lib.cmxa > cmxa.info || return 1
-  sed -n 's/^Name: //p' cmxa.info > cmxa.units || return 1
+  "$objinfo" ../_lean/lean_lib.cmxa > cmxa.info
+  sed -n 's/^Name: //p' cmxa.info > cmxa.units
   if ! cmp -s archive.first cmxa.units; then
     echo "  the units of ../_lean/lean_lib.cmxa are not in the order of" \
       "../_lean/lean_lib.a; compare $PWD/cmxa.units and $PWD/archive.first"
@@ -268,16 +270,16 @@ check_archive_order() {
       fi
     done
   done < archive.first
-  sort -r ../_lean/LIBRARY > LIBRARY.reversed || return 1
+  sort -r ../_lean/LIBRARY > LIBRARY.reversed
   if cmp -s LIBRARY.reversed ../_lean/LIBRARY; then
     echo "  ../_lean/LIBRARY is already sorted in reverse: the check would" \
       "not change the order of its input"
     return 1
   fi
-  mv ../_lean/lean_lib.a lean_lib.first.a || return 1
-  mv LIBRARY.reversed ../_lean/LIBRARY || return 1
-  compile -c Orderprobe.lean || return 1
-  archived_units ../_lean/lean_lib.a > archive.second || return 1
+  mv ../_lean/lean_lib.a lean_lib.first.a
+  mv LIBRARY.reversed ../_lean/LIBRARY
+  compile -c Orderprobe.lean
+  archived_units ../_lean/lean_lib.a > archive.second
   if ! cmp -s archive.first archive.second; then
     echo "  the archive order changed; compare $PWD/archive.first and" \
       "$PWD/archive.second"
@@ -295,11 +297,11 @@ import Seen
 import Seenone
 def main : IO Unit := do IO.println (← seen.get)
 END
-  compile -c Seen.lean || return 1
-  compile -c Seenone.lean || return 1
-  compile -c Seenmain.lean || return 1
-  compile $libs Seen.cmx Seenone.cmx Seenmain.cmx -o seen.exe || return 1
-  runs seen.exe 0 '[one]\n' || return 1
+  compile -c Seen.lean
+  compile -c Seenone.lean
+  compile -c Seenmain.lean
+  compile $libs Seen.cmx Seenone.cmx Seenmain.cmx -o seen.exe
+  runs seen.exe 0 '[one]\n'
   fails_with "No implementations provided" \
     $ocamlopt $flags $libs Seen.cmx Seenmain.cmx -o seen.exe
 }
@@ -307,16 +309,14 @@ END
 # A module that is imported only for the effect of its initialiser is
 # linked from an archive, even if Lean quotes a component of its name.
 check_quoted_module_in_archive() {
-  rm -rf quoted || return 1
-  mkdir -p quoted/Plug || return 1
+  rm -rf quoted
+  mkdir -p quoted/Plug
   echo 'initialize IO.println "plug"' > quoted/Plug/2022.lean
   printf '%s\n' 'import Plug.«2022»' \
     'def main : IO Unit := IO.println "main"' > quoted/Plugmain.lean
-  compile -lean-root quoted -c quoted/Plug/2022.lean quoted/Plugmain.lean \
-    || return 1
-  compile -a quoted/Plug__2022.cmx -o quoted/plug.cmxa || return 1
-  compile $libs quoted/plug.cmxa quoted/Plugmain.cmx -o plugmain.exe \
-    || return 1
+  compile -lean-root quoted -c quoted/Plug/2022.lean quoted/Plugmain.lean
+  compile -a quoted/Plug__2022.cmx -o quoted/plug.cmxa
+  compile $libs quoted/plug.cmxa quoted/Plugmain.cmx -o plugmain.exe
   runs plugmain.exe 0 'plug\nmain\n'
 }
 
@@ -372,11 +372,9 @@ let () =
     (Scalarnames.describe (Scalarnames.Boxed "a") Scalarnames.Unsized
        Scalarnames.Double)
 END
-  compile -c Scalarnames.lean || return 1
-  compile $libs Scalarnames.cmx scalarnames_client.ml -o scalarnames.exe \
-    || return 1
-  runs scalarnames.exe 0 'scalars 5000000000 6 7.5 a unsized double\n' \
-    || return 1
+  compile -c Scalarnames.lean
+  compile $libs Scalarnames.cmx scalarnames_client.ml -o scalarnames.exe
+  runs scalarnames.exe 0 'scalars 5000000000 6 7.5 a unsized double\n'
 }
 
 # The types of all the arrays in the interface of the runtime specify the
@@ -429,11 +427,11 @@ let (_ : R.float_array) =
 let (_ : (string * string) option) =
   Result.to_option (Result.map (fun a -> R.lean_array_fget a zero) entries)
 END
-  compile -c elements_typed.ml || return 1
+  compile -c elements_typed.ml
   while IFS= read -r use; do
     { cat elements_arrays.ml; echo "let _ = $use"; } > elements_ill_typed.ml
     fails_with "but an expression was expected of type" \
-      $ocamlopt $flags -c elements_ill_typed.ml || return 1
+      $ocamlopt $flags -c elements_ill_typed.ml
   done <<END
 (R.lean_array_fget_borrowed (R.lean_byte_array_data bytes) zero : string)
 (R.lean_array_uget_borrowed (R.lean_float_array_data floats) first : string)
@@ -530,13 +528,13 @@ let () =
   print_endline (String.concat " " (T.map_list () () show [nat 6; nat 7]));
   Printf.printf "%b\n" (T.tagged_same () first (T.tagged () (nat 1)))
 END
-  compile -c Typevars.lean || return 1
-  compile $libs Typevars.cmx typevars_client.ml -o typevars.exe || return 1
-  runs typevars.exe 0 '2\n5\n3\n6 7\ntrue\n' || return 1
+  compile -c Typevars.lean
+  compile $libs Typevars.cmx typevars_client.ml -o typevars.exe
+  runs typevars.exe 0 '2\n5\n3\n6 7\ntrue\n'
   while IFS= read -r use; do
     { cat typevars_values.ml; echo "let _ = $use"; } > typevars_ill_typed.ml
     fails_with "but an expression was expected of type" \
-      $ocamlopt $flags -c typevars_ill_typed.ml || return 1
+      $ocamlopt $flags -c typevars_ill_typed.ml
   done <<'END'
 (found : string option)
 (read : (string, Init__System__IOError.io_error) result)
@@ -653,15 +651,14 @@ let () =
   Printf.printf "%d %s\n" (Lean_types.Array.length V.pool.items) V.pool.tag;
   Printf.printf "%d\n" (size V.rose)
 END
-  compile -c Valueparams.lean || return 1
-  compile $libs Valueparams.cmx valueparams_client.ml -o valueparams.exe \
-    || return 1
-  runs valueparams.exe 0 '1\ntext\n3 three 3\n1 pool\n2\n' || return 1
+  compile -c Valueparams.lean
+  compile $libs Valueparams.cmx valueparams_client.ml -o valueparams.exe
+  runs valueparams.exe 0 '1\ntext\n3 three 3\n1 pool\n2\n'
   while IFS= read -r use; do
     { cat valueparams_values.ml; echo "let _ = $use"; } \
       > valueparams_ill_typed.ml
     fails_with "but an expression was expected of type" \
-      $ocamlopt $flags -c valueparams_ill_typed.ml || return 1
+      $ocamlopt $flags -c valueparams_ill_typed.ml
   done <<'END'
 V.right_choice () () (nat 1)
 V.single_text one
@@ -720,13 +717,12 @@ let () =
       Clashes.shape_describe Clashes.Round;
       Clashes.hole_describe Clashes.Round ]
 END
-  compile -c Clashes.lean || return 1
-  compile $libs Clashes.cmx clashes_client.ml -o clashes.exe || return 1
+  compile -c Clashes.lean
+  compile $libs Clashes.cmx clashes_client.ml -o clashes.exe
   runs clashes.exe 0 \
-    'foo_bar\nfooBar\nFoo.bar\nloneName\nround shape\nround hole\n' \
-    || return 1
+    'foo_bar\nfooBar\nFoo.bar\nloneName\nround shape\nround hole\n'
   echo 'def LoneName : String := "LoneName"' >> Clashes.lean
-  compile -c Clashes.lean || return 1
+  compile -c Clashes.lean
   fails_with "Unbound value Clashes.lone_name" \
     $ocamlopt $flags -c clashes_client.ml
 }
@@ -743,9 +739,9 @@ def Main : IO Unit := IO.println "not the entry point"
 
 def main : IO Unit := IO.println "the entry point"
 END
-  compile -c Entry.lean || return 1
-  compile $libs Entry.cmx -o entry.exe || return 1
-  runs entry.exe 0 'the entry point\n' || return 1
+  compile -c Entry.lean
+  compile $libs Entry.cmx -o entry.exe
+  runs entry.exe 0 'the entry point\n'
   cat > entry_client.ml <<END
 let () =
   Lean_program.start ();
@@ -755,9 +751,8 @@ let () =
   | Ok (), Ok () -> ()
   | (Ok () | Error _), (Ok () | Error _) -> exit 1
 END
-  compile $libs Entry.cmx entry_client.ml -o entry_client.exe || return 1
-  runs entry_client.exe 0 'not the entry point\nthe entry point\n' \
-    || return 1
+  compile $libs Entry.cmx entry_client.ml -o entry_client.exe
+  runs entry_client.exe 0 'not the entry point\nthe entry point\n'
   cat > Entryargs.lean <<END
 def Main (args : List String) : IO UInt32 := do
   IO.println s!"not the entry point {args}"
@@ -767,14 +762,14 @@ def main (args : List String) : IO UInt32 := do
   IO.println s!"the entry point {args}"
   return 7
 END
-  compile -c Entryargs.lean || return 1
-  compile $libs Entryargs.cmx -o entryargs.exe || return 1
-  runs entryargs.exe 7 'the entry point [a, b]\n' a b || return 1
+  compile -c Entryargs.lean
+  compile $libs Entryargs.cmx -o entryargs.exe
+  runs entryargs.exe 7 'the entry point [a, b]\n' a b
   echo 'def Main : IO Unit := IO.println "not the entry point"' > Entry.lean
-  compile -c Entry.lean || return 1
-  compile $libs Entry.cmx -o entry.exe || return 1
+  compile -c Entry.lean
+  compile $libs Entry.cmx -o entry.exe
   # The module has no main, so the program runs no declaration.
-  runs entry.exe 0 '' || return 1
+  runs entry.exe 0 ''
 }
 
 # The driver adds an entry point for the [main] of the last unit of a
@@ -788,20 +783,19 @@ def main : IO UInt32 := do
   return 5
 END
   echo 'def helper (n : Nat) : Nat := n + 1' > Mainless.lean
-  compile -c Mainfirst.lean Mainless.lean || return 1
+  compile -c Mainfirst.lean Mainless.lean
   succeeds_with "does not run main of the Lean module of unit Mainfirst" \
-    $ocamlopt $flags $libs Mainfirst.cmx Mainless.cmx -o mainfirst.exe \
-    || return 1
-  runs mainfirst.exe 0 '' || return 1
-  compile $libs Mainless.cmx Mainfirst.cmx -o mainlast.exe || return 1
+    $ocamlopt $flags $libs Mainfirst.cmx Mainless.cmx -o mainfirst.exe
+  runs mainfirst.exe 0 ''
+  compile $libs Mainless.cmx Mainfirst.cmx -o mainlast.exe
   if grep -q "does not run main" "$check.$logs.compile.log"; then
     echo "  $check: a warning although the module with main is last; see" \
       "$PWD/$check.$logs.compile.log"
     return 1
   fi
-  runs mainlast.exe 5 'main of the first\n' || return 1
+  runs mainlast.exe 5 'main of the first\n'
   echo 'let () = print_endline "OxCaml code"' > mainhost.ml
-  compile $libs Mainfirst.cmx mainhost.ml -o mainhost.exe || return 1
+  compile $libs Mainfirst.cmx mainhost.ml -o mainhost.exe
   if grep -q "does not run main" "$check.$logs.compile.log"; then
     echo "  $check: a warning although the last unit is OxCaml code; see" \
       "$PWD/$check.$logs.compile.log"
@@ -839,7 +833,7 @@ def text : Node → String
   | .leaf => "leaf"
   | .mark s => s
 END
-  compile -c Computedtype.lean || return 1
+  compile -c Computedtype.lean
   cat > computedtype_client.ml <<END
 let () =
   Lean_program.start ();
@@ -848,12 +842,12 @@ let () =
   print_endline (Computedtype.node_desc (Computedtype.make "y"))
 END
   compile $libs Computedtype.cmx computedtype_client.ml \
-    -o computedtype.exe || return 1
-  runs computedtype.exe 0 'x\ncached\n' || return 1
+    -o computedtype.exe
+  runs computedtype.exe 0 'x\ncached\n'
   while IFS= read -r use; do
     echo "let _ = $use" > computedtype_ill_typed.ml
     fails_with "Unbound constructor" \
-      $ocamlopt $flags -c computedtype_ill_typed.ml || return 1
+      $ocamlopt $flags -c computedtype_ill_typed.ml
   done <<END
 match Computedtype.make "x" with Computedtype.Mark s -> s | _ -> ""
 Computedtype.text (Computedtype.Mark "x")
@@ -876,20 +870,19 @@ unsafe def countImpl (s : String) : Nat := s.length
 
 def word : String := "safe"
 END
-  compile -c Unsafedecls.lean || return 1
+  compile -c Unsafedecls.lean
   cat > unsafedecls_client.ml <<END
 let () =
   Lean_program.start ();
   print_endline Unsafedecls.word;
   print_endline (Lean_types.Nat.to_string (Unsafedecls.count "four"))
 END
-  compile $libs Unsafedecls.cmx unsafedecls_client.ml -o unsafedecls.exe \
-    || return 1
-  runs unsafedecls.exe 0 'safe\n4\n' || return 1
+  compile $libs Unsafedecls.cmx unsafedecls_client.ml -o unsafedecls.exe
+  runs unsafedecls.exe 0 'safe\n4\n'
   while IFS= read -r use; do
     echo "let _ = $use" > unsafedecls_ill_typed.ml
     fails_with "Unbound value" \
-      $ocamlopt $flags -c unsafedecls_ill_typed.ml || return 1
+      $ocamlopt $flags -c unsafedecls_ill_typed.ml
   done <<END
 Unsafedecls.forge
 Unsafedecls.count_impl
@@ -903,15 +896,15 @@ END
 # own Lean directory, it does not replace a source file that it did not
 # generate. The entry point of a program is generated elsewhere.
 check_lean_directory_owner() {
-  rm -rf handwritten handwritten.orig || return 1
-  mkdir handwritten || return 1
+  rm -rf handwritten handwritten.orig
+  mkdir handwritten
   echo 'def main : IO Unit := IO.println "compiled"' > handwritten/Hand.lean
   echo 'let () = print_endline "handwritten"' \
     > handwritten/Lean_main_of_Hand.ml
-  cp -R handwritten handwritten.orig || return 1
+  cp -R handwritten handwritten.orig
   fails_with "has no file MADE-BY-OCAMLOPT" \
     sh -c "cd handwritten && $ocamlopt -O3 -lean $lean -lean-dir . \
-      Hand.lean -o hand.exe" || return 1
+      Hand.lean -o hand.exe"
   if ! diff -r handwritten handwritten.orig > /dev/null; then
     echo "  compiling with -lean-dir . changed the current directory"
     return 1
@@ -922,24 +915,24 @@ check_lean_directory_owner() {
   fi
   echo 'def main : IO Unit := IO.println "compiled"' > Handmain.lean
   echo 'val my_function : unit -> string' > handmain.mli
-  cp handmain.mli ../_lean/Handmain.mli || return 1
+  cp handmain.mli ../_lean/Handmain.mli
   fails_with "Handmain.mli was not generated by ocamlopt" \
-    $ocamlopt $flags -c Handmain.lean || return 1
+    $ocamlopt $flags -c Handmain.lean
   if ! cmp -s handmain.mli ../_lean/Handmain.mli; then
     echo "  compiling replaced ../_lean/Handmain.mli"
     return 1
   fi
-  rm ../_lean/Handmain.mli || return 1
-  compile -c Handmain.lean || return 1
+  rm ../_lean/Handmain.mli
+  compile -c Handmain.lean
   echo 'let () = print_endline "handwritten"' > handmain.ml
-  cp handmain.ml ../_lean/Lean_main_of_Handmain.ml || return 1
-  compile $libs Handmain.cmx -o handmain.exe || return 1
+  cp handmain.ml ../_lean/Lean_main_of_Handmain.ml
+  compile $libs Handmain.cmx -o handmain.exe
   if ! cmp -s handmain.ml ../_lean/Lean_main_of_Handmain.ml; then
     echo "  linking replaced ../_lean/Lean_main_of_Handmain.ml"
     return 1
   fi
-  rm ../_lean/Lean_main_of_Handmain.ml || return 1
-  runs handmain.exe 0 'compiled\n' || return 1
+  rm ../_lean/Lean_main_of_Handmain.ml
+  runs handmain.exe 0 'compiled\n'
 }
 
 # The way in which a program runs the [main] of a Lean module is recorded
@@ -950,22 +943,22 @@ check_lean_directory_owner() {
 # other file is needed to run [main].
 check_entry_point_record() {
   echo 'def main : IO Unit := IO.println "first"' > Record.lean
-  compile -c -opaque Record.lean || return 1
-  rm -rf saved || return 1
-  mkdir saved || return 1
-  cp Record.cmx Record.cmi Record.o saved/ || return 1
+  compile -c -opaque Record.lean
+  rm -rf saved
+  mkdir saved
+  cp Record.cmx Record.cmi Record.o saved/
   echo 'def Main : IO Unit := IO.println "second"' > Record.lean
-  compile -c -opaque Record.lean || return 1
+  compile -c -opaque Record.lean
   fails_with "are not the files produced by that compilation" \
-    $ocamlopt $flags $libs -I saved saved/Record.cmx -o record.exe || return 1
-  cp Record.cmx Record.cmi Record.o saved/ || return 1
+    $ocamlopt $flags $libs -I saved saved/Record.cmx -o record.exe
+  cp Record.cmx Record.cmi Record.o saved/
   echo 'def main : IO Unit := IO.println "third"' > Record.lean
-  compile -c -opaque Record.lean || return 1
+  compile -c -opaque Record.lean
   fails_with "are not the files produced by that compilation" \
-    $ocamlopt $flags $libs -I saved saved/Record.cmx -o record.exe || return 1
-  rm ../_lean/Record.main || return 1
-  compile $libs Record.cmx -o record.exe || return 1
-  runs record.exe 0 'third\n' || return 1
+    $ocamlopt $flags $libs -I saved saved/Record.cmx -o record.exe
+  rm ../_lean/Record.main
+  compile $libs Record.cmx -o record.exe
+  runs record.exe 0 'third\n'
   echo 'cmx 0' > ../_lean/Record.user
   fails_with "Record.user: unexpected contents" \
     $ocamlopt $flags $libs Record.cmx -o record.exe
@@ -984,10 +977,9 @@ let () =
      | Some n -> string_of_int n
      | None -> "big")
 END
-  compile unix.cmxa lean_runtime.cmxa scan_bound.ml -o scan_bound.exe \
-    || return 1
+  compile unix.cmxa lean_runtime.cmxa scan_bound.ml -o scan_bound.exe
   # The position before 3 in a string of three continuation bytes.
-  runs scan_bound.exe 0 '0\n' || return 1
+  runs scan_bound.exe 0 '0\n'
 }
 
 # A hand-written interface of a Lean module, either beside the source or
@@ -998,25 +990,25 @@ check_handwritten_interface() {
   local mli log
   local command="cd handiface && $ocamlopt -O3 -I ../../_lean \
     -lean-dir ../../_lean -lean $lean -lean-root . -c Handdir/Iface.lean"
-  rm -rf handiface || return 1
+  rm -rf handiface
   # The outputs of an earlier run.
-  rm -rf ../_lean/Handdir ../_lean/Handdir__* || return 1
-  mkdir -p handiface/Handdir || return 1
+  rm -rf ../_lean/Handdir ../_lean/Handdir__*
+  mkdir -p handiface/Handdir
   echo 'def word : String := "generated"' > handiface/Handdir/Iface.lean
   for mli in Handdir/Iface.mli Handdir__Iface.mli; do
     echo 'val word : int' > "handiface/$mli"
-    cp "handiface/$mli" handiface.mli || return 1
-    (cd handiface && find . | sort) > handiface.before || return 1
+    cp "handiface/$mli" handiface.mli
+    (cd handiface && find . | sort) > handiface.before
     fails_with "$mli for this Lean module" \
-      sh -c "$command" || return 1
-    (cd handiface && find . | sort) > handiface.after || return 1
+      sh -c "$command"
+    (cd handiface && find . | sort) > handiface.after
     if ! cmp -s handiface.before handiface.after \
         || ! cmp -s handiface.mli "handiface/$mli" \
         || [ -n "$(ls ../_lean | grep '^Handdir')" ]; then
       echo "  compiling with $mli present wrote a file"
       return 1
     fi
-    rm "handiface/$mli" || return 1
+    rm "handiface/$mli"
   done
   new_log compile.log
   if ! sh -c "$command" > "$log" 2>&1; then
@@ -1035,39 +1027,41 @@ check_handwritten_interface() {
 # may have been built by another compiler. The library is small, so that it
 # builds quickly (Init is much larger). The Lean modules of the checks
 # therefore start with prelude and import only modules of the library.
-test_library_made=false
+# The file checks_lean_library.made, removed when the script starts, records
+# that this run has built the library.
 make_test_library() {
-  if $test_library_made && [ -f checks_lean_library/COMPLETE ]; then
+  if [ -f checks_lean_library.made ] \
+      && [ -f checks_lean_library/COMPLETE ]; then
     return 0
   fi
   if [ -d checks_lean_library ]; then
-    chmod -R u+w checks_lean_library || return 1
+    chmod -R u+w checks_lean_library
   fi
-  rm -rf checks_lean_library || return 1
+  rm -rf checks_lean_library
   if ! $ocamlopt -lean $lean -lean-make-library checks_lean_library \
       -lean-modules Init.Data.Repr > make_library.log 2>&1; then
     echo "  making the library checks_lean_library failed; see" \
       "$PWD/make_library.log"
     return 1
   fi
-  test_library_made=true
+  : > checks_lean_library.made
 }
 
 # -lean-make-library builds a complete library, and writes only into a
 # directory that does not exist or is empty.
 check_library_make() {
-  make_test_library || return 1
+  make_test_library
   if [ ! -f checks_lean_library/lean_lib.cmxa ] \
       || [ ! -f checks_lean_library/Init__Prelude.cmx ]; then
     echo "  the library checks_lean_library is not complete"
     return 1
   fi
-  rm -rf notempty || return 1
-  mkdir notempty || return 1
+  rm -rf notempty
+  mkdir notempty
   echo file > notempty/file
   fails_with "notempty exists and is not an empty directory" \
     $ocamlopt -O3 -lean $lean -lean-make-library notempty \
-      -lean-modules Init.Prelude || return 1
+      -lean-modules Init.Prelude
   if [ "$(ls notempty)" != file ]; then
     echo "  making a library into notempty wrote there"
     return 1
@@ -1115,11 +1109,11 @@ module_files() {
 compile_and_link_with_library() {
   local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
   local output expected
-  compile_in libuse $lflags -lean-root a -c a/Text/Greeting.lean || return 1
-  compile_in libuse $lflags -I a -c b/Greet.lean || return 1
-  compile_in libuse $lflags -I b -c main.ml || return 1
+  compile_in libuse $lflags -lean-root a -c a/Text/Greeting.lean
+  compile_in libuse $lflags -I a -c b/Greet.lean
+  compile_in libuse $lflags -I b -c main.ml
   compile_in libuse $lflags $libs a/Text__Greeting.cmx b/Greet.cmx main.cmx \
-    -o bin/greet.exe || return 1
+    -o bin/greet.exe
   if [ "$(files_below libuse/a)" \
         != "$(module_files Text__Greeting Text/Greeting | sort)" ] \
       || [ "$(files_below libuse/b)" != "$(module_files Greet Greet | sort)" ] \
@@ -1128,8 +1122,8 @@ compile_and_link_with_library() {
       "see $PWD/libuse"
     return 1
   fi
-  output=$(libuse/bin/greet.exe) || return 1
-  expected=$(cd libuse && LEAN_PATH=a:b "$lean" --run Run.lean) || return 1
+  output=$(libuse/bin/greet.exe)
+  expected=$(cd libuse && LEAN_PATH=a:b "$lean" --run Run.lean)
   if [ "$output" != "$expected" ]; then
     echo "  greet.exe prints something different from Lean"
     return 1
@@ -1141,10 +1135,9 @@ compile_and_link_with_library() {
 # outputs, and nothing else, are written beside its output prefix. Linking
 # writes only the program. The library is not written to.
 check_library_compile_link() {
-  local status=0
-  make_test_library || return 1
-  rm -rf libuse || return 1
-  mkdir -p libuse/a/Text libuse/b libuse/bin || return 1
+  make_test_library
+  rm -rf libuse
+  mkdir -p libuse/a/Text libuse/b libuse/bin
   cat > libuse/a/Text/Greeting.lean <<END
 prelude
 import Init.Data.Repr
@@ -1166,10 +1159,9 @@ END
 import Greet
 def main : IO Unit := IO.println message
 END
-  chmod -R a-w checks_lean_library || return 1
-  compile_and_link_with_library || status=1
-  chmod -R u+w checks_lean_library || return 1
-  return $status
+  chmod -R a-w checks_lean_library
+  trap 'chmod -R u+w checks_lean_library' EXIT
+  compile_and_link_with_library
 }
 
 # With -lean-library, anything missing or out of date is an error: a module
@@ -1178,48 +1170,47 @@ END
 # directory of -lean-dir.
 check_library_errors() {
   local lflags="-O3 -lean $lean -lean-library checks_lean_library"
-  make_test_library || return 1
-  rm -rf liberr || return 1
-  mkdir liberr || return 1
+  make_test_library
+  rm -rf liberr
+  mkdir liberr
   cat > liberr/Table.lean <<END
 import Std.Data.HashMap
 def table : Std.HashMap Nat Nat := ({} : Std.HashMap Nat Nat).insert 1 2
 def size : Nat := table.size
 END
   fails_with "which is not in the Lean library checks_lean_library" \
-    $ocamlopt $lflags -c liberr/Table.lean || return 1
+    $ocamlopt $lflags -c liberr/Table.lean
   printf 'prelude\nimport Init.Data.Repr\ndef changed : Nat := 1\n' \
     > liberr/Changed.lean
-  compile_in . $lflags -c liberr/Changed.lean || return 1
+  compile_in . $lflags -c liberr/Changed.lean
   echo >> liberr/Changed.o
   fails_with "are not the files produced by that compilation" \
-    $ocamlopt $lflags $libs liberr/Changed.cmx -o liberr/changed.exe \
-    || return 1
+    $ocamlopt $lflags $libs liberr/Changed.cmx -o liberr/changed.exe
   fails_with "is not a complete Lean library" \
-    $ocamlopt -O3 -lean $lean -lean-library ../_lean -c liberr/Changed.lean \
-    || return 1
+    $ocamlopt -O3 -lean $lean -lean-library ../_lean -c liberr/Changed.lean
   fails_with "is a Lean library built by -lean-make-library" \
     $ocamlopt -O3 -lean $lean -lean-dir checks_lean_library \
-      -c liberr/Changed.lean || return 1
+      -c liberr/Changed.lean
   fails_with "-lean-library cannot be given with -lean-dir" \
-    $ocamlopt $lflags -lean-dir ../_lean -c liberr/Changed.lean || return 1
+    $ocamlopt $lflags -lean-dir ../_lean -c liberr/Changed.lean
   # An output inside the library, which is never modified.
   fails_with "would be in the Lean library" \
     $ocamlopt $lflags -o checks_lean_library/Changed.cmx \
-      -c liberr/Changed.lean || return 1
+      -c liberr/Changed.lean
   # An imported module that Lean compiled but ocamlopt did not, even when
   # its only use is optimised away.
   printf 'prelude\nimport Init.Data.Repr\n@[inline] def k : Nat := 42\n' \
     > liberr/Inline.lean
   printf 'prelude\nimport Inline\ndef cont : Nat := k\n' > liberr/Cont.lean
-  "$lean" -o liberr/Inline.olean liberr/Inline.lean || return 1
+  "$lean" -o liberr/Inline.olean liberr/Inline.lean
   fails_with "but not by ocamlopt -c" \
-    $ocamlopt $lflags -I liberr -c liberr/Cont.lean || return 1
+    $ocamlopt $lflags -I liberr -c liberr/Cont.lean
   # A library of another version is also detected at link time.
-  rm -rf vlib && cp -R checks_lean_library vlib && chmod -R u+w vlib \
-    || return 1
+  rm -rf vlib
+  cp -R checks_lean_library vlib
+  chmod -R u+w vlib
   echo 'lean another version' >> vlib/VERSION
-  compile_in . $lflags -c liberr/Changed.lean || return 1
+  compile_in . $lflags -c liberr/Changed.lean
   fails_with "was built with a version of Lean" \
     $ocamlopt -O3 -lean $lean -lean-library vlib $libs liberr/Changed.cmx \
       -o liberr/changed.exe
@@ -1230,9 +1221,9 @@ END
 check_library_parallel() {
   local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
   local name pids=() pid failed=0
-  make_test_library || return 1
-  rm -rf libpar || return 1
-  mkdir -p libpar/src/Para libpar/out || return 1
+  make_test_library
+  rm -rf libpar
+  mkdir -p libpar/src/Para libpar/out
   for name in One Two Three; do
     printf 'prelude\nimport Init.Data.Repr\ndef name%s : String := "%s"\n' \
       "$name" "$name" > "libpar/src/Para/$name.lean"
@@ -1257,8 +1248,8 @@ Two.olean" ]; then
 # library.
 check_lean_deps() {
   local output expected
-  rm -rf deps || return 1
-  mkdir deps || return 1
+  rm -rf deps
+  mkdir deps
   printf 'import Std.Data.HashMap\nimport Mine.Helper\ndef x : Nat := 1\n' \
     > deps/Two.lean
   printf 'def y : Nat := 2\n' > deps/None.lean
@@ -1267,7 +1258,7 @@ check_lean_deps() {
     > deps/Modfile.lean
   printf 'module\npublic import allowed\n' > deps/Allowed.lean
   printf 'prelude\nimport «module»\n' > deps/Quoted.lean
-  files_below deps > deps.before || return 1
+  files_below deps > deps.before
   output=$(cd deps && $ocamlopt -lean $lean -lean-deps Two.lean None.lean \
     Prelude.lean Modfile.lean Allowed.lean Quoted.lean 2> ../deps.log) \
     || { echo "  -lean-deps fails; see $PWD/deps.log"; return 1; }
@@ -1281,7 +1272,7 @@ Quoted.lean: module"
     echo "  -lean-deps prints something other than the imports"
     return 1
   fi
-  files_below deps > deps.after || return 1
+  files_below deps > deps.after
   if ! cmp -s deps.before deps.after; then
     echo "  -lean-deps wrote into $PWD/deps"
     return 1
@@ -1295,8 +1286,8 @@ Quoted.lean: module"
 # by a backslash.
 check_lean_deps_spaces() {
   local output
-  rm -rf 'deps space' || return 1
-  mkdir 'deps space' || return 1
+  rm -rf 'deps space'
+  mkdir 'deps space'
   printf 'def x : Nat := 1\n' > 'deps space/My File.lean'
   output=$($ocamlopt -lean $lean -lean-deps 'deps space/My File.lean' \
     2> deps_space.log) \
@@ -1320,12 +1311,12 @@ def main : IO Unit := do
     stdout := .piped }
   IO.println (← child.wait)
 END
-  compile -c Closedstreams.lean || return 1
-  compile $libs Closedstreams.cmx -o closed_streams.exe || return 1
+  compile -c Closedstreams.lean
+  compile $libs Closedstreams.cmx -o closed_streams.exe
   new_log closed_streams.out
   run_limited "$timeout" "$log.ending" \
-    sh -c 'exec ./closed_streams.exe <&-' > "$log" 2>&1 || return 1
-  ending=$(cat "$log.ending") || return 1
+    sh -c 'exec ./closed_streams.exe <&-' > "$log" 2>&1
+  ending=$(cat "$log.ending")
   if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != 42 ]; then
     echo "  $check: closed_streams.exe with standard input closed" \
       "$(describe_ending "$timeout" "$ending"), output" \
@@ -1351,13 +1342,12 @@ def main : IO Unit := do
     catch e => IO.println s!"failed at {i}: {e}"; return
   IO.println "done"
 END
-  compile -c Manychildren.lean || return 1
-  compile $libs Manychildren.cmx -o many_children.exe || return 1
+  compile -c Manychildren.lean
+  compile $libs Manychildren.cmx -o many_children.exe
   new_log many_children.out
   LEAN_NUM_THREADS=1 run_limited "$timeout" "$log.ending" \
-    sh -c 'ulimit -n 64 && exec ./many_children.exe' > "$log" 2>&1 \
-    || return 1
-  ending=$(cat "$log.ending") || return 1
+    sh -c 'ulimit -n 64 && exec ./many_children.exe' > "$log" 2>&1
+  ending=$(cat "$log.ending")
   if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != done ]; then
     echo "  $check: many_children.exe under ulimit -n 64" \
       "$(describe_ending "$timeout" "$ending"), output" \
@@ -1435,20 +1425,20 @@ def main : IO Unit := do
   for _ in [0:10] do failed := failed + (← round)
   IO.println s!"failed: {failed}"
 END
-  compile -c Across.lean || return 1
-  compile $libs Across.cmx -o across.exe || return 1
-  compile -c Handover.lean || return 1
-  compile $libs Handover.cmx -o handover.exe || return 1
-  compile -c Raceopen.lean || return 1
-  compile $libs Raceopen.cmx -o raceopen.exe || return 1
+  compile -c Across.lean
+  compile $libs Across.cmx -o across.exe
+  compile -c Handover.lean
+  compile $libs Handover.cmx -o handover.exe
+  compile -c Raceopen.lean
+  compile $libs Raceopen.cmx -o raceopen.exe
   for case in "across.exe child: 0" "handover.exe done" \
       "raceopen.exe failed: 0"; do
     set -- $case
     local exe=$1 wanted=${case#* }
     new_log "$exe.out"
     LEAN_NUM_THREADS=1 run_limited "$timeout" "$log.ending" \
-      sh -c "ulimit -n 64 && exec ./$exe" > "$log" 2>&1 || return 1
-    ending=$(cat "$log.ending") || return 1
+      sh -c "ulimit -n 64 && exec ./$exe" > "$log" 2>&1
+    ending=$(cat "$log.ending")
     if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != "$wanted" ]; then
       echo "  $check: $exe under ulimit -n 64" \
         "$(describe_ending "$timeout" "$ending"), output" \
@@ -1476,8 +1466,8 @@ def main : IO Unit := do
   catch e => IO.eprintln s!"error: {e}"
   IO.Process.forceExit 0
 END
-  compile -c Fullstdout.lean || return 1
-  compile $libs Fullstdout.cmx -o full_stdout.exe || return 1
+  compile -c Fullstdout.lean
+  compile $libs Fullstdout.cmx -o full_stdout.exe
   for where in device pipe; do
     new_log "full_stdout_$where.out"
     case $where in
@@ -1487,17 +1477,16 @@ END
           continue
         fi
         run_limited "$timeout" "$log.ending" \
-          sh -c 'exec ./full_stdout.exe > /dev/full' > "$log" 2>&1 \
-          || return 1 ;;
+          sh -c 'exec ./full_stdout.exe > /dev/full' > "$log" 2>&1 ;;
       pipe)
         run_limited "$timeout" "$log.ending" perl -MFcntl=F_SETFL,O_NONBLOCK \
           -e 'pipe(STDIN, STDOUT) or die $!;
             fcntl(STDOUT, F_SETFL, O_NONBLOCK) or die $!;
             while (syswrite(STDOUT, "x" x 4096)) {}
             die $! unless $!{EAGAIN}; exec @ARGV' ./full_stdout.exe \
-          2> "$log" || return 1 ;;
+          2> "$log" ;;
     esac
-    ending=$(cat "$log.ending") || return 1
+    ending=$(cat "$log.ending")
     if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != "child: 0" ]; then
       echo "  $check: full_stdout.exe with standard output on a full $where" \
         "$(describe_ending "$timeout" "$ending"), standard error" \
@@ -1539,23 +1528,23 @@ syswrite($pty, "def\n");
 waitpid $pid, 0;
 exit($? >> 8);
 END
-  compile -c Lastline.lean || return 1
-  compile $libs Lastline.cmx -o last_line.exe || return 1
+  compile -c Lastline.lean
+  compile $libs Lastline.cmx -o last_line.exe
   for where in pipe terminal; do
     new_log "last_line_$where.out"
     case $where in
       pipe)
         run_limited "$timeout" "$log.ending" \
-          sh -c 'printf abc | ./last_line.exe' > "$log" 2>&1 || return 1 ;;
+          sh -c 'printf abc | ./last_line.exe' > "$log" 2>&1 ;;
       terminal)
         if ! perl -MIO::Pty -e 1 2> /dev/null; then
           skip "the case of a terminal, since Perl's IO::Pty is not installed"
           continue
         fi
         run_limited "$timeout" "$log.ending" \
-          perl on_terminal.pl ./last_line.exe > "$log" 2>&1 || return 1 ;;
+          perl on_terminal.pl ./last_line.exe > "$log" 2>&1 ;;
     esac
-    ending=$(cat "$log.ending") || return 1
+    ending=$(cat "$log.ending")
     if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != '"abc"' ]; then
       echo "  $check: last_line.exe reading abc and the end from a $where" \
         "$(describe_ending "$timeout" "$ending"), output" \
@@ -1590,8 +1579,8 @@ def main (args : List String) : IO Unit := do
   polling 1000
   for h in keep do h.flush
 END
-  compile -c Pollscale.lean || return 1
-  compile $libs Pollscale.cmx -o pollscale.exe || return 1
+  compile -c Pollscale.lean
+  compile $libs Pollscale.cmx -o pollscale.exe
   handles=$(ulimit -n)
   case $handles in
     unlimited) handles=4096 ;;
@@ -1599,9 +1588,9 @@ END
   esac
   new_log pollscale.out
   run_limited "$timeout" "$log.ending" ./pollscale.exe "$handles" \
-    > "$log" 2>&1 || return 1
-  ending=$(cat "$log.ending") || return 1
-  words=$(cat "$log") || return 1
+    > "$log" 2>&1
+  ending=$(cat "$log.ending")
+  words=$(cat "$log")
   case $words in
     '' | *[!0-9]*) words=-1 ;;
   esac
@@ -1632,8 +1621,8 @@ def main (args : List String) : IO Unit := do
   IO.println ((← IO.monoMsNow) - start)
   for h in keep do h.flush
 END
-  compile -c Opens.lean || return 1
-  compile $libs Opens.cmx -o opens.exe || return 1
+  compile -c Opens.lean
+  compile $libs Opens.cmx -o opens.exe
   if ! (ulimit -n 16200) 2> /dev/null; then
     skip "the limit on open descriptors cannot be raised to 16200"
     return 0
@@ -1645,9 +1634,9 @@ END
       new_log "opens_$count.out"
       run_limited "$timeout" "$log.ending" \
         sh -c 'ulimit -n 16200 && exec ./opens.exe "$1"' sh "$count" \
-        > "$log" 2>&1 || return 1
-      ending=$(cat "$log.ending") || return 1
-      took=$(cat "$log") || return 1
+        > "$log" 2>&1
+      ending=$(cat "$log.ending")
+      took=$(cat "$log")
       case $ending:$took in
         "exit 0:"*[!0-9]* | "exit 0:") took=-1 ;;
         "exit 0:"*) ;;
@@ -1707,8 +1696,8 @@ case $1 in
   *) printf 123 && turn && printf '4567\n' && turn ;;
 esac
 END
-  compile -c Nonblocking.lean || return 1
-  compile $libs Nonblocking.cmx -o nonblocking.exe || return 1
+  compile -c Nonblocking.lean
+  compile $libs Nonblocking.cmx -o nonblocking.exe
   eagain="caught: resource exhausted (error code: 11, resource temporarily \
 unavailable)"
   for mode in empty partial line; do
@@ -1718,13 +1707,13 @@ unavailable)"
       line) wanted=$(printf '%s\n"1234567\\n"' "$eagain") ;;
     esac
     rm -f nonblocking.go nonblocking.ack
-    mkfifo nonblocking.go nonblocking.ack || return 1
+    mkfifo nonblocking.go nonblocking.ack
     new_log "nonblocking_$mode.out"
     run_limited "$timeout" "$log.ending" sh -c 'sh nonblocking_writer.sh "$1" |
       perl -MFcntl=F_SETFL,O_NONBLOCK -e "fcntl(STDIN, F_SETFL, O_NONBLOCK)
       or die; exec @ARGV" ./nonblocking.exe "$1"' sh "$mode" \
-      > "$log" 2>&1 || return 1
-    ending=$(cat "$log.ending") || return 1
+      > "$log" 2>&1
+    ending=$(cat "$log.ending")
     if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != "$wanted" ]; then
       echo "  $check: nonblocking.exe $mode" \
         "$(describe_ending "$timeout" "$ending"), output" \
@@ -1756,9 +1745,9 @@ let () =
      then "default"
      else "changed")
 END
-  compile -c Hostchild.lean || return 1
-  compile $libs Hostchild.cmx host_child.ml -o host_child.exe || return 1
-  runs host_child.exe 0 'default\n' || return 1
+  compile -c Hostchild.lean
+  compile $libs Hostchild.cmx host_child.ml -o host_child.exe
+  runs host_child.exe 0 'default\n'
 }
 
 # The link of a program whose entry point the driver generates gives every
@@ -1774,12 +1763,12 @@ let () =
   Lean_program.start_in_host ();
   print_endline Heaplib.heap_greeting
 END
-  compile $libs Heapmain.lean -o heapmain.exe || return 1
-  compile $libs -ocamlrunparam s=4M Heapmain.cmx -o heapset.exe || return 1
-  compile $libs Heaplib.lean heap_host.ml -o heaphost.exe || return 1
-  runs heapmain.exe 0 'heap\n' || return 1
-  runs heapset.exe 0 'heap\n' || return 1
-  runs heaphost.exe 0 'host\n' || return 1
+  compile $libs Heapmain.lean -o heapmain.exe
+  compile $libs -ocamlrunparam s=4M Heapmain.cmx -o heapset.exe
+  compile $libs Heaplib.lean heap_host.ml -o heaphost.exe
+  runs heapmain.exe 0 'heap\n'
+  runs heapset.exe 0 'heap\n'
+  runs heaphost.exe 0 'host\n'
   if ! grep -q -a 'Xfiber_stack_size=1M,s=8M' heapmain.exe; then
     echo "  $check: the link of a Lean main did not set the minor heap"
     return 1
@@ -1808,7 +1797,7 @@ malformed_lcnf_case() {
     echo ' (ctor "T.b" 1 1 0 1 (scalars (0 "UInt8"))))'
     echo "$extra"
   } > Badlcnf.lcnf
-  fails_with "$text" $ocamlopt $flags -c Badlcnf.lcnf || return 1
+  fails_with "$text" $ocamlopt $flags -c Badlcnf.lcnf
   fails_with "$text" \
     $ocamlopt $flags -lean-stub-missing-externs -c Badlcnf.lcnf
 }
@@ -1816,63 +1805,58 @@ malformed_lcnf_case() {
 check_malformed_lcnf() {
   local ret='(code (ret 0))'
   : > Badlcnf.mli
-  compile -c Badlcnf.mli || return 1
+  compile -c Badlcnf.mli
   malformed_lcnf_case "Expected root or dep, got rot" \
-    "$ret" '(decl "other" rot () "tobj" (noloc) default (code (unreach)))' \
-    || return 1
+    "$ret" '(decl "other" rot () "tobj" (noloc) default (code (unreach)))'
   malformed_lcnf_case 'Expected a decimal UInt8 in [0, 255], got 300' \
-    '(code (let 1 "i" "UInt8" (u8 300) (ret 0)))' || return 1
+    '(code (let 1 "i" "UInt8" (u8 300) (ret 0)))'
   malformed_lcnf_case "Expected a decimal variable, got 0x1" \
-    '(code (ret 0x1))' || return 1
+    '(code (ret 0x1))'
   malformed_lcnf_case "Expected a quoted decimal number" \
-    '(code (let 1 "i" "tobj" (nat "-42") (ret 1)))' || return 1
+    '(code (let 1 "i" "tobj" (nat "-42") (ret 1)))'
   malformed_lcnf_case "Literal of type obj bound to variable 1 of type UInt64" \
-    '(code (let 1 "i" "UInt64" (nat "1") (ret 0)))' || return 1
+    '(code (let 1 "i" "UInt64" (nat "1") (ret 0)))'
   malformed_lcnf_case "Literal of type UInt32 bound to variable 1 of type \
-UInt8" '(code (let 1 "i" "UInt8" (u32 70000) (ret 0)))' || return 1
+UInt8" '(code (let 1 "i" "UInt8" (u32 70000) (ret 0)))'
   malformed_lcnf_case "Application of closure 0 to no arguments" \
-    '(code (let 1 "r" "tobj" (ap 0) (ret 1)))' || return 1
+    '(code (let 1 "r" "tobj" (ap 0) (ret 1)))'
   malformed_lcnf_case "Unknown escape in a string" \
-    '(code (let 1 "s" "tobj" (str "a\q") (ret 1)))' || return 1
+    '(code (let 1 "s" "tobj" (str "a\q") (ret 1)))'
   malformed_lcnf_case "Variable 0 is bound twice in this declaration" \
-    '(code (let 0 "e" "tobj" (erased) (ret 0)))' || return 1
+    '(code (let 0 "e" "tobj" (erased) (ret 0)))'
   malformed_lcnf_case "Type T is given twice" "$ret" \
-    '(inductive "T" (ctor "T.c" 0 0 0 0 (scalars)))' || return 1
+    '(inductive "T" (ctor "T.c" 0 0 0 0 (scalars)))'
   malformed_lcnf_case "init-order names nonesuch, which is not declared" \
-    "$ret" '(init-order "nonesuch")' || return 1
+    "$ret" '(init-order "nonesuch")'
   malformed_lcnf_case "Expected a decimal tag in [0, 243], got 300" \
-    '(code (let 1 "v" "tobj" (object 300 0) (ret 1)))' || return 1
+    '(code (let 1 "v" "tobj" (object 300 0) (ret 1)))'
   malformed_lcnf_case "Constructor T.a has 0 object fields; got 1" \
-    '(code (let 1 "v" "tobj" (mk "T.a" 0) (ret 1)))' || return 1
+    '(code (let 1 "v" "tobj" (mk "T.a" 0) (ret 1)))'
   malformed_lcnf_case "T.b has no scalar of type UInt8 at byte 700" \
-    '(code (let 1 "v" "obj" (mk "T.b" 0) (sset 1 1 700 0 "UInt8" (ret 1))))' \
-    || return 1
+    '(code (let 1 "v" "obj" (mk "T.b" 0) (sset 1 1 700 0 "UInt8" (ret 1))))'
   malformed_lcnf_case "sset of T.b with base 0; expected 1" \
-    '(code (let 1 "v" "obj" (mk "T.b" 0) (sset 1 0 0 0 "UInt8" (ret 1))))' \
-    || return 1
+    '(code (let 1 "v" "obj" (mk "T.b" 0) (sset 1 0 0 0 "UInt8" (ret 1))))'
   malformed_lcnf_case "sproj of T.b with base 77; expected 1" \
     '(code (let 1 "v" "obj" (mk "T.b" 0)
-      (let 2 "s" "UInt8" (sproj 77 0 1) (ret 0))))' || return 1
+      (let 2 "s" "UInt8" (sproj 77 0 1) (ret 0))))'
   malformed_lcnf_case "Constructor W.mk of type W has scalar fields and 255 \
 object fields; at most 254 object fields are supported" "$ret" \
-    '(inductive "W" (ctor "W.mk" 0 255 0 1 (scalars (0 "UInt8"))))' \
-    || return 1
+    '(inductive "W" (ctor "W.mk" 0 255 0 1 (scalars (0 "UInt8"))))'
   malformed_lcnf_case "Call to test expects 1 argument, got 2" \
-    '(code (let 1 "v" "tobj" (fap "test" 0 0) (ret 1)))' || return 1
+    '(code (let 1 "v" "tobj" (fap "test" 0 0) (ret 1)))'
   malformed_lcnf_case "Partial application of test to 1 argument" \
-    '(code (let 1 "v" "tobj" (pap "test" 0) (ret 1)))' || return 1
+    '(code (let 1 "v" "tobj" (pap "test" 0) (ret 1)))'
   malformed_lcnf_case "Second alternative for T.a in this match" \
-    '(code (cases 0 "T" (alt "T.a" (ret 0)) (alt "T.a" (ret 0))))' \
-    || return 1
+    '(code (cases 0 "T" (alt "T.a" (ret 0)) (alt "T.a" (ret 0))))'
   malformed_lcnf_case "Alternative T.c is a constructor of U, not of T" \
     '(code (cases 0 "T" (alt "T.c" (ret 0))))' \
-    '(inductive "U" (ctor "T.c" 0 0 0 0 (scalars)))' || return 1
+    '(inductive "U" (ctor "T.c" 0 0 0 0 (scalars)))'
   malformed_lcnf_case "Second default in this match" \
-    '(code (cases 0 "T" (default (ret 0)) (default (ret 0))))' || return 1
+    '(code (cases 0 "T" (default (ret 0)) (default (ret 0))))'
   malformed_lcnf_case "Unknown type Typo: not in the file" \
-    '(code (cases 0 "Typo" (alt "T.a" (ret 0))))' || return 1
+    '(code (cases 0 "Typo" (alt "T.a" (ret 0))))'
   malformed_lcnf_case "Unknown constructor T.z: no type of the file has it" \
-    '(code (let 1 "v" "tobj" (mk "T.z") (ret 1)))' || return 1
+    '(code (let 1 "v" "tobj" (mk "T.z") (ret 1)))'
   malformed_lcnf_case \
     "The initialiser act must take one parameter (the IO world); it has 2" \
     "$ret" '(decl "act" dep ((0 "a" "tobj")(1 "b" "tobj")) "tobj" (noloc)
@@ -1913,8 +1897,8 @@ check_wide_constructors() {
       echo "  IO.println s!\"{w.f1} {w.f$n} {w.flag}\""
     } > "Wide$n.lean"
   done
-  compile $libs Wide254.lean -o wide254.exe || return 1
-  runs wide254.exe 0 '2 255 true\n' || return 1
+  compile $libs Wide254.lean -o wide254.exe
+  runs wide254.exe 0 '2 255 true\n'
   fails_with \
     "type Wide255 has scalar fields and more than 254 object fields" \
     $ocamlopt $flags -c Wide255.lean
@@ -1930,8 +1914,8 @@ check_stubbed_extern() {
 @[extern "lean_no_such_function"] opaque noSuchFunction : Nat → Nat
 def main : IO Unit := IO.println (noSuchFunction 3)
 END
-  compile -lean-stub-missing-externs -c Stubbed.lean || return 1
-  compile $libs Stubbed.cmx -o stubbed.exe || return 1
+  compile -lean-stub-missing-externs -c Stubbed.lean
+  compile $libs Stubbed.cmx -o stubbed.exe
   fails_with "lean_no_such_function, used in main (Stubbed.lean:2), is not \
 implemented in the OxCaml Lean runtime; it was compiled with \
 -lean-stub-missing-externs\")" ./stubbed.exe
@@ -1954,7 +1938,7 @@ def main (args : List String) : IO Unit :=
 END
   fails_with "in main (Missingprimitive.lean:2): noSuchFunction is the \
 primitive lean_no_such_function, which the OxCaml Lean runtime does not \
-implement" $ocamlopt $flags -c Missingprimitive.lean || return 1
+implement" $ocamlopt $flags -c Missingprimitive.lean
   cat > Missinglibrary.lean <<END
 @[extern "lean_no_such_function"] opaque noSuchFunction : Nat → Nat
 @[noinline] def callMissing (n : Nat) : Nat := noSuchFunction n
@@ -1964,8 +1948,7 @@ import Missinglibrary
 def main (args : List String) : IO Unit :=
   IO.println (if args.isEmpty then 0 else callMissing 3)
 END
-  run_in . "$lean" -o ../_lean/Missinglibrary.olean Missinglibrary.lean \
-    || return 1
+  run_in . "$lean" -o ../_lean/Missinglibrary.olean Missinglibrary.lean
   new_log compile.log
   if ! $ocamlopt $flags $libs Usesmissing.lean -o usesmissing.exe \
       > "$log" 2>&1 || [ -s "$log" ]; then
@@ -1973,7 +1956,7 @@ END
       "diagnostic; see $PWD/$log"
     return 1
   fi
-  runs usesmissing.exe 0 '0\n' || return 1
+  runs usesmissing.exe 0 '0\n'
   fails_with "lean_no_such_function, used in callMissing \
 (Missinglibrary.lean:2), is not implemented in the OxCaml Lean runtime\")" \
     ./usesmissing.exe call
@@ -1988,7 +1971,7 @@ check_unsupported_alert() {
   local message="Lean module Stubalert: unsupported; the program fails if \
 it reaches this code: absent, for which Lean provided no code"
   : > Stubalert.mli
-  compile -c Stubalert.mli || return 1
+  compile -c Stubalert.mli
   cat > Stubalert.lcnf <<END
 (lcnf 8 "Stubalert")
 (decl "f" dep ((0 "a" "tobj")) "tobj" (noloc) default
@@ -2033,18 +2016,18 @@ let () =
   print_endline
     Lean_types.Nat.(to_string (Packed.Packeduser.total (of_int 20)))
 END
-  compile -c Packedbase.lean Packeduser.lean || return 1
-  compile -for-pack Packed -c Packedbase.lean || return 1
-  compile -for-pack Packed -c Packeduser.lean || return 1
-  compile -pack Packedbase.cmx Packeduser.cmx -o Packed.cmx || return 1
+  compile -c Packedbase.lean Packeduser.lean
+  compile -for-pack Packed -c Packedbase.lean
+  compile -for-pack Packed -c Packeduser.lean
+  compile -pack Packedbase.cmx Packeduser.cmx -o Packed.cmx
   compile unix.cmxa lean_runtime.cmxa ../_lean/lean_lib.cmxa Packed.cmx \
-    packedclient.ml -o packedclient.exe || return 1
-  runs packedclient.exe 0 '12345678901234567938\n' || return 1
-  rm -rf packedhidden || return 1
-  mkdir packedhidden || return 1
-  rm Packedbase.cmi Packedbase.cmx Packedbase.o || return 1
+    packedclient.ml -o packedclient.exe
+  runs packedclient.exe 0 '12345678901234567938\n'
+  rm -rf packedhidden
+  mkdir packedhidden
+  rm Packedbase.cmi Packedbase.cmx Packedbase.o
   compile -for-pack Packed -c -o packedhidden/Packedbase.cmx \
-    Packedbase.lean || return 1
+    Packedbase.lean
   compile -for-pack Packed -H packedhidden -c Packeduser.lean
 }
 
@@ -2058,8 +2041,8 @@ END
 # module unchanged.
 check_cache_repairs() {
   local rflags="-O3 -lean $lean"
-  rm -rf repairs || return 1
-  mkdir repairs || return 1
+  rm -rf repairs
+  mkdir repairs
   cat > repairs/Repair.lean <<END
 prelude
 import Init.Data.Repr
@@ -2070,18 +2053,17 @@ let () =
   Lean_program.start ();
   print_endline (Repair.repaired (Lean_types.Nat.of_int 7))
 END
-  compile_in repairs $rflags -c Repair.lean || return 1
-  rm repairs/_lean/lean_lib.a repairs/_lean/Init__Core.o || return 1
-  compile_in repairs $rflags -c Repair.lean || return 1
+  compile_in repairs $rflags -c Repair.lean
+  rm repairs/_lean/lean_lib.a repairs/_lean/Init__Core.o
+  compile_in repairs $rflags -c Repair.lean
   if [ ! -f repairs/_lean/lean_lib.a ] \
       || [ ! -f repairs/_lean/Init__Core.o ]; then
     echo "  $check: a file removed from the Lean directory is not made again"
     return 1
   fi
   fails_with "must be named after its unit Repair" \
-    sh -c "cd repairs && $ocamlopt $rflags -c -o Other.cmx Repair.lean" \
-    || return 1
-  compile_in repairs $rflags Repair.cmx client.ml -o repair.exe || return 1
+    sh -c "cd repairs && $ocamlopt $rflags -c -o Other.cmx Repair.lean"
+  compile_in repairs $rflags Repair.cmx client.ml -o repair.exe
   (cd repairs && runs repair.exe 0 '7\n')
 }
 
@@ -2089,8 +2071,8 @@ END
 # later compilation of the same command fails. The next command would
 # otherwise compile all of them again.
 check_library_units_kept() {
-  rm -rf kept || return 1
-  mkdir kept || return 1
+  rm -rf kept
+  mkdir kept
   cat > kept/Kept.lean <<END
 prelude
 import Init.Data.Repr
@@ -2098,8 +2080,7 @@ def kept (n : Nat) : String := (repr n).pretty
 END
   echo 'let () = print_endline (1 + 1)' > kept/bad.ml
   fails_with "This expression has type int" \
-    sh -c "cd kept && $ocamlopt -O3 -lean $lean Kept.lean bad.ml -o kept.exe" \
-    || return 1
+    sh -c "cd kept && $ocamlopt -O3 -lean $lean Kept.lean bad.ml -o kept.exe"
   if [ ! -f kept/_lean/Init__Prelude.cmx ]; then
     echo "  $check: the failure of bad.ml removed the .cmx files of the" \
       "units of Lean's libraries; see $PWD/kept/_lean"
@@ -2111,12 +2092,12 @@ END
 # its outputs and is not one of them, and leaves no other file there.
 check_files_beside_outputs() {
   local files
-  rm -rf beside || return 1
-  mkdir beside || return 1
+  rm -rf beside
+  mkdir beside
   echo 'def beside : Nat := 1' > beside/Beside.lean
   echo kept > beside/Beside.cmx.tmp
-  compile -c beside/Beside.lean || return 1
-  files=$(LC_ALL=C ls beside | tr '\n' ' ') || return 1
+  compile -c beside/Beside.lean
+  files=$(LC_ALL=C ls beside | tr '\n' ' ')
   if [ "$(cat beside/Beside.cmx.tmp 2> /dev/null)" != kept ] || [ "$files" != \
       "Beside.cmi Beside.cmx Beside.cmx.tmp Beside.lean Beside.o " ]; then
     echo "  $check: compiling beside/Beside.lean changed Beside.cmx.tmp, or" \
@@ -2129,8 +2110,8 @@ check_files_beside_outputs() {
 # -for-pack, so the option can be given to a command that has to compile
 # them. The pack is then linked with these units.
 check_for_pack() {
-  rm -rf forpack || return 1
-  mkdir forpack || return 1
+  rm -rf forpack
+  mkdir forpack
   cat > forpack/Inpack.lean <<END
 prelude
 import Init.Data.Repr
@@ -2141,22 +2122,21 @@ let () =
   Lean_program.start ();
   print_endline (Pack.Inpack.packed (Lean_types.Nat.of_int 42))
 END
-  compile_in forpack -O3 -lean $lean -for-pack Pack -c Inpack.lean \
-    || return 1
-  compile_in forpack -O3 -I _lean -pack Inpack.cmx -o Pack.cmx || return 1
+  compile_in forpack -O3 -lean $lean -for-pack Pack -c Inpack.lean
+  compile_in forpack -O3 -I _lean -pack Inpack.cmx -o Pack.cmx
   compile_in forpack -O3 -I _lean unix.cmxa lean_runtime.cmxa \
-    _lean/lean_lib.cmxa Pack.cmx client.ml -o packed.exe || return 1
+    _lean/lean_lib.cmxa Pack.cmx client.ml -o packed.exe
   (cd forpack && runs packed.exe 0 '42\n')
 }
 
 # The record of versions of a Lean directory identifies the compiler, so
 # that a directory filled by another build of the compiler is rejected.
 check_compiler_in_version_record() {
-  rm -rf otherbuild || return 1
-  mkdir -p otherbuild/_lean || return 1
-  cp ../_lean/MADE-BY-OCAMLOPT otherbuild/_lean || return 1
+  rm -rf otherbuild
+  mkdir -p otherbuild/_lean
+  cp ../_lean/MADE-BY-OCAMLOPT otherbuild/_lean
   sed 's/^compiler .*/compiler 0123456789abcdef0123456789abcdef/' \
-    ../_lean/VERSION > otherbuild/_lean/VERSION || return 1
+    ../_lean/VERSION > otherbuild/_lean/VERSION
   if cmp -s ../_lean/VERSION otherbuild/_lean/VERSION; then
     echo "  $check: ../_lean/VERSION does not record the compiler"
     return 1
@@ -2170,11 +2150,11 @@ check_compiler_in_version_record() {
 # file and the root are given as relative or absolute paths. A file that is
 # not below the root is rejected.
 check_root_paths() {
-  rm -rf rooted || return 1
-  mkdir -p rooted/Deep || return 1
+  rm -rf rooted
+  mkdir -p rooted/Deep
   echo 'def deep : Nat := 7' > rooted/Deep/Absolute.lean
-  compile -lean-root rooted -c "$PWD/rooted/Deep/Absolute.lean" || return 1
-  compile -lean-root "$PWD/rooted" -c rooted/Deep/Absolute.lean || return 1
+  compile -lean-root rooted -c "$PWD/rooted/Deep/Absolute.lean"
+  compile -lean-root "$PWD/rooted" -c rooted/Deep/Absolute.lean
   if [ ! -f rooted/Deep__Absolute.cmx ]; then
     echo "  $check: rooted/Deep/Absolute.lean is not the module Deep.Absolute"
     return 1
@@ -2186,20 +2166,20 @@ check_root_paths() {
 # Modes of compilation that the driver does not support for a Lean or LCNF
 # file are rejected before anything is run or written.
 check_unsupported_modes() {
-  rm -f ../_lean/Unsupported.* || return 1
+  rm -f ../_lean/Unsupported.*
   echo 'def value : Nat := 123' > Unsupported.lean
   fails_with "Unsupported.lean: -i is not supported for Lean files" \
-    $ocamlopt $flags -i -c Unsupported.lean || return 1
+    $ocamlopt $flags -i -c Unsupported.lean
   fails_with "Unsupported.lean: -stop-after typing is not supported" \
-    $ocamlopt $flags -stop-after typing -c Unsupported.lean || return 1
+    $ocamlopt $flags -stop-after typing -c Unsupported.lean
   fails_with "Unsupported.lean: Lean files cannot be compiled in classic" \
-    $ocamlopt $flags -Oclassic -c Unsupported.lean || return 1
+    $ocamlopt $flags -Oclassic -c Unsupported.lean
   if ls ../_lean/Unsupported.* > /dev/null 2>&1; then
     echo "  $check: a refused compilation wrote into the Lean directory"
     return 1
   fi
-  compile -c Unsupported.lean || return 1
-  cp ../_lean/Unsupported.lcnf . || return 1
+  compile -c Unsupported.lean
+  cp ../_lean/Unsupported.lcnf .
   fails_with "-stop-after typing is not supported for LCNF files" \
     $ocamlopt $flags -stop-after typing -c Unsupported.lcnf
 }
@@ -2211,9 +2191,9 @@ check_unsupported_modes() {
 # interface declares with one constructor that has one field is a block.
 check_options_of_generated_files() {
   echo 'def main : IO Unit := IO.println "generated"' > Genmain.lean
-  compile -w +a -warn-error +a Genmain.lean -o genmain.exe || return 1
-  runs genmain.exe 0 'generated\n' || return 1
-  compile -nopervasives -c Genmain.lean || return 1
+  compile -w +a -warn-error +a Genmain.lean -o genmain.exe
+  runs genmain.exe 0 'generated\n'
+  compile -nopervasives -c Genmain.lean
   echo 'def genGreet (s : String) : String := s!"hi {s}"' > Genlib.lean
   echo 'type string = int' > genshadow.ml
   cat > genclient.ml <<END
@@ -2221,10 +2201,10 @@ let () =
   Lean_program.start ();
   print_endline (Genlib.gen_greet "ml")
 END
-  compile -c genshadow.ml || return 1
+  compile -c genshadow.ml
   compile -open Genshadow -pp 'sed s/val/value/' Genlib.lean genclient.ml \
-    -o genclient.exe || return 1
-  runs genclient.exe 0 'hi ml\n' || return 1
+    -o genclient.exe
+  runs genclient.exe 0 'hi ml\n'
   printf '%s\n' 'inductive Gentree where' \
     '  | node (children : List Gentree)' \
     'def genLeaf : Gentree := .node []' > Gentree.lean
@@ -2235,8 +2215,8 @@ let () =
   Lean_types.Program.start ();
   Printf.printf "%d\n" (size Gentree.gen_leaf)
 END
-  compile -unboxed-types -c Gentree.lean || return 1
-  compile $libs Gentree.cmx gentreeclient.ml -o gentree.exe || return 1
+  compile -unboxed-types -c Gentree.lean
+  compile $libs Gentree.cmx gentreeclient.ml -o gentree.exe
   runs gentree.exe 0 '0\n'
 }
 
@@ -2249,18 +2229,16 @@ check_common_mistakes() {
   echo 'def main : IO Unit := IO.println "hello"' > Mistake.lean
   fails_with "the Lean executable no-such-lean was not found" \
     $ocamlopt -O3 -I ../_lean -lean-dir ../_lean -lean no-such-lean \
-      -c Mistake.lean || return 1
+      -c Mistake.lean
   fails_with "the Lean executable no-such-lean was not found" \
-    $ocamlopt -lean no-such-lean -lean-deps Mistake.lean || return 1
-  rm -rf 'co:lon' elsewhere spaced_library || return 1
-  mkdir 'co:lon' elsewhere || return 1
+    $ocamlopt -lean no-such-lean -lean-deps Mistake.lean
+  rm -rf 'co:lon' elsewhere spaced_library
+  mkdir 'co:lon' elsewhere
   fails_with "The Lean directory co:lon/_lean has a colon in its name" \
-    $ocamlopt -O3 -lean $lean -lean-dir co:lon/_lean -c Mistake.lean \
-    || return 1
-  compile -c Mistake.lean || return 1
+    $ocamlopt -O3 -lean $lean -lean-dir co:lon/_lean -c Mistake.lean
+  compile -c Mistake.lean
   fails_with "give -lean-dir or -lean-library to the link as well" \
-    sh -c "cd elsewhere && $ocamlopt -O3 ../Mistake.cmx -o mistake.exe" \
-    || return 1
+    sh -c "cd elsewhere && $ocamlopt -O3 ../Mistake.cmx -o mistake.exe"
   new_log make_library.log
   if ! $ocamlopt -lean $lean -lean-make-library spaced_library \
       -lean-modules "Init.Prelude, Init.Coe" > "$log" 2>&1; then
@@ -2275,21 +2253,21 @@ check_common_mistakes() {
 # program is in an archive, where the driver does not look for it.
 check_options_that_do_not_apply() {
   echo 'def lateGreet (s : String) : String := s!"hi {s}"' > Late.lean
-  rm -f Late.cmi Late.cmx Late.o ../_lean/Late.* || return 1
+  rm -f Late.cmi Late.cmx Late.o ../_lean/Late.*
   fails_with "only apply when a program is linked" \
-    $ocamlopt $flags -c -no-lean-task-fibers Late.lean || return 1
+    $ocamlopt $flags -c -no-lean-task-fibers Late.lean
   fails_with "-as-parameter, -parameter and -as-argument-for are not" \
-    $ocamlopt $flags -c -as-parameter Late.lean || return 1
+    $ocamlopt $flags -c -as-parameter Late.lean
   fails_with "-as-parameter, -parameter and -as-argument-for are not" \
-    $ocamlopt $flags -c -parameter Nowhere Late.lean || return 1
+    $ocamlopt $flags -c -parameter Nowhere Late.lean
   if [ -e Late.cmx ] || ls ../_lean/Late.* > /dev/null 2>&1; then
     echo "  $check: a rejected compilation wrote files"
     return 1
   fi
-  rm -rf latelibrary || return 1
+  rm -rf latelibrary
   fails_with "Lean files cannot be compiled in classic mode" \
     $ocamlopt -Oclassic -lean $lean -lean-make-library latelibrary \
-      -lean-modules Init.Prelude || return 1
+      -lean-modules Init.Prelude
   if [ -e latelibrary ]; then
     echo "  $check: a rejected -lean-make-library created its directory"
     return 1
@@ -2299,9 +2277,9 @@ let () =
   Lean_program.start ();
   print_endline (Late.late_greet "archive")
 END
-  compile -a Late.lean -o late.cmxa || return 1
+  compile -a Late.lean -o late.cmxa
   compile -lean-task-fibers unix.cmxa lean_runtime.cmxa \
-    ../_lean/lean_lib.cmxa late.cmxa lateclient.ml -o late.exe || return 1
+    ../_lean/lean_lib.cmxa late.cmxa lateclient.ml -o late.exe
   if ! grep -q -a Xfiber_stack_size late.exe; then
     echo "  $check: -lean-task-fibers did not set the size of fiber stacks"
     return 1
@@ -2318,24 +2296,23 @@ check_backend_flags_of_command_line() {
   | 0 => a
   | n + 1 => flagLoop n (a + a)
 END
-  compile -c Flagloop.lean || return 1
-  cp ../_lean/Flagloop.lcnf . || return 1
-  compile -S -c Flagloop.lcnf || return 1
-  mv Flagloop.s flagloop.default.s || return 1
-  compile -S -no-align-loops -c Flagloop.lcnf || return 1
-  mv Flagloop.s flagloop.given.s || return 1
+  compile -c Flagloop.lean
+  cp ../_lean/Flagloop.lcnf .
+  compile -S -c Flagloop.lcnf
+  mv Flagloop.s flagloop.default.s
+  compile -S -no-align-loops -c Flagloop.lcnf
+  mv Flagloop.s flagloop.given.s
   if cmp -s flagloop.default.s flagloop.given.s; then
     skip "-no-align-loops does not change the code of Flagloop.lcnf"
     return 0
   fi
-  OCAMLPARAM=_,align-loops=1 compile -S -no-align-loops -c Flagloop.lcnf \
-    || return 1
+  OCAMLPARAM=_,align-loops=1 compile -S -no-align-loops -c Flagloop.lcnf
   if ! cmp -s Flagloop.s flagloop.given.s; then
     echo "  $check: OCAMLPARAM replaced -no-align-loops for Flagloop.lcnf;" \
       "compare $PWD/Flagloop.s and $PWD/flagloop.given.s"
     return 1
   fi
-  OCAMLPARAM=_,align-loops=0 compile -S -c Flagloop.lcnf || return 1
+  OCAMLPARAM=_,align-loops=0 compile -S -c Flagloop.lcnf
   if ! cmp -s Flagloop.s flagloop.default.s; then
     echo "  $check: OCAMLPARAM replaced the default of -align-loops for" \
       "Flagloop.lcnf; compare $PWD/Flagloop.s and $PWD/flagloop.default.s"
@@ -2348,8 +2325,8 @@ END
 # directory.
 check_lcnf_without_runtime() {
   echo 'def value : Nat := 1' > Noruntime.lean
-  compile -c Noruntime.lean || return 1
-  cp ../_lean/Noruntime.lcnf . || return 1
+  compile -c Noruntime.lean
+  cp ../_lean/Noruntime.lcnf .
   fails_with "Cannot find the Lean runtime" \
     "${ocamlopt%% *}" -O3 -c Noruntime.lcnf
 }
@@ -2359,25 +2336,25 @@ check_lcnf_without_runtime() {
 # OxCaml code that precedes the first such unit, so that this code can use
 # them too.
 check_link_lookup() {
-  rm -rf lookup || return 1
-  mkdir lookup || return 1
+  rm -rf lookup
+  mkdir lookup
   echo 'def main : IO Unit := IO.println "looked up"' > lookup/Lookup.lean
-  compile -c lookup/Lookup.lean || return 1
+  compile -c lookup/Lookup.lean
   echo 'let () = ignore (Lean_types.Nat.of_int 1)' > early.ml
-  compile $libs -I lookup early.ml Lookup.cmx -o lookup.exe || return 1
-  runs lookup.exe 0 'looked up\n' || return 1
+  compile $libs -I lookup early.ml Lookup.cmx -o lookup.exe
+  runs lookup.exe 0 'looked up\n'
   # Likewise when the current directory is not searched.
-  compile $libs -nocwd -I lookup Lookup.cmx -o lookup_nocwd.exe || return 1
-  runs lookup_nocwd.exe 0 'looked up\n' || return 1
+  compile $libs -nocwd -I lookup Lookup.cmx -o lookup_nocwd.exe
+  runs lookup_nocwd.exe 0 'looked up\n'
   # The entry point is compiled against the interface beside the unit, not
   # against one of the same name in the current directory.
-  rm -rf lookup_cwd || return 1
-  mkdir lookup_cwd || return 1
+  rm -rf lookup_cwd
+  mkdir lookup_cwd
   echo 'val unrelated : int' > lookup_cwd/Lookup.mli
-  compile_in lookup_cwd -c Lookup.mli || return 1
+  compile_in lookup_cwd -c Lookup.mli
   compile_in lookup_cwd -O3 -I ../../_lean -lean-dir ../../_lean -lean $lean \
-    $libs ../lookup/Lookup.cmx -o lookup_entry.exe || return 1
-  (cd lookup_cwd && runs lookup_entry.exe 0 'looked up\n') || return 1
+    $libs ../lookup/Lookup.cmx -o lookup_entry.exe
+  (cd lookup_cwd && runs lookup_entry.exe 0 'looked up\n')
   # Likewise, an interface in a directory given by OCAMLPARAM is not used.
   (cd lookup_cwd && OCAMLPARAM=I=.,_ $ocamlopt -O3 -I ../../_lean \
     -lean-dir ../../_lean -lean $lean $libs ../lookup/Lookup.cmx \
@@ -2400,8 +2377,8 @@ macro "makeBoth" : command => `(
 makeBoth
 def main : IO Unit := IO.println "main"
 END
-  compile -c Bothinits.lean || return 1
-  compile $libs Bothinits.cmx -o bothinits.exe || return 1
+  compile -c Bothinits.lean
+  compile $libs Bothinits.cmx -o bothinits.exe
   runs bothinits.exe 0 'first\nsecond\nmain\n'
 }
 
@@ -2422,13 +2399,13 @@ module
 meta import Metadep
 public def main : IO Unit := IO.println "hello"
 END
-  compile -c Metadep.lean || return 1
-  compile -c Metamain.lean || return 1
+  compile -c Metadep.lean
+  compile -c Metamain.lean
   if grep -qx Metadep ../_lean/Metamain.deps; then
     echo "  $check: Metamain.deps lists Metadep, which it only meta-imports"
     return 1
   fi
-  compile $libs Metamain.cmx -o metamain.exe || return 1
+  compile $libs Metamain.cmx -o metamain.exe
   runs metamain.exe 0 'hello\n'
 }
 
@@ -2449,17 +2426,16 @@ def main : IO Unit := do
       IO.println (n.toString (escape := false))
 END
   PATH="$(dirname "$lean"):$PATH" "$lean" --run Exportnames.lean \
-    > exportnames.out || return 1
-  sort -u exportnames.out > exported.names || return 1
+    > exportnames.out
+  sort -u exportnames.out > exported.names
   echo 'include Lean_runtime' > runtime_interface.ml
-  $ocamlopt -i runtime_interface.ml > runtime_interface.txt || return 1
+  $ocamlopt -i runtime_interface.ml > runtime_interface.txt
   grep -oE '^(val|external) lean_[a-z0-9_]*' runtime_interface.txt \
-    | awk '{ print $2 }' | sort -u > runtime.names || return 1
-  comm -12 exported.names runtime.names > expected.names || return 1
+    | awk '{ print $2 }' | sort -u > runtime.names
+  comm -12 exported.names runtime.names > expected.names
   sed -n '/^def runtimeExports/,/]$/p' \
     "$root/lean/tools/LcnfExport/ExportModule.lean" \
-    | grep -o '"lean_[a-z0-9_]*"' | tr -d '"' | sort > listed.names \
-    || return 1
+    | grep -o '"lean_[a-z0-9_]*"' | tr -d '"' | sort > listed.names
   if ! diff expected.names listed.names > runtime_exports.diff; then
     echo "  $check: runtimeExports in LcnfExport/ExportModule.lean is not" \
       "the set of exported names that Lean_runtime defines; see" \
@@ -2472,7 +2448,7 @@ END
 # headers refer.
 check_installed_licence() {
   local dir
-  dir=$("${ocamlopt%% *}" -where)/lean_runtime || return 1
+  dir=$("${ocamlopt%% *}" -where)/lean_runtime
   if [ ! -f "$dir/LICENSE" ]; then
     echo "  $check: $dir has no file LICENSE, to which the sources of the" \
       "runtime installed there refer"
@@ -2483,32 +2459,31 @@ check_installed_licence() {
 # A module whose unit cannot be an OxCaml unit is rejected, with a message
 # that names the module and the unit and explains what to do.
 check_unit_names() {
-  local status=0
   echo 'def x : Nat := 1' > Lean_probe.lean
   fails_with "unit Lean_probe, a name reserved for OxCaml's libraries" \
-    $ocamlopt $flags -c Lean_probe.lean || return 1
+    $ocamlopt $flags -c Lean_probe.lean
   echo 'def x : Nat := 1' > _probe.lean
   fails_with "module _probe maps to the OxCaml unit _probe; expected" \
-    $ocamlopt $flags -c _probe.lean || return 1
+    $ocamlopt $flags -c _probe.lean
   # A file whose path is not the name of a module is rejected before Lean is
   # run, with a message that names the component at fault.
   echo 'def x : Nat := 1' > hello-world.lean
   fails_with 'which "hello-world" does not' \
-    $ocamlopt $flags -c hello-world.lean || return 1
+    $ocamlopt $flags -c hello-world.lean
   echo 'def x : Nat := 1' > Probe.Test.lean
   fails_with 'which "Probe.Test" does not' \
-    $ocamlopt $flags -c Probe.Test.lean || return 1
+    $ocamlopt $flags -c Probe.Test.lean
   # The files of a module named after a root of Lean's own libraries would
   # hide those libraries from Lean in the Lean directory. Such a module is
   # rejected before anything is written there.
   echo 'def x : Nat := 1' > Std.lean
-  fails_with "also start with Std" $ocamlopt $flags -c Std.lean || status=1
+  # Std.lean would hide Lean's library Std from the checks that follow.
+  trap 'rm -f Std.lean ../_lean/Std.olean ../_lean/Std.user' EXIT
+  fails_with "also start with Std" $ocamlopt $flags -c Std.lean
   if [ -e ../_lean/Std.olean ]; then
     echo "  $check: the files of the module Std are in the Lean directory"
-    status=1
+    return 1
   fi
-  rm -f Std.lean ../_lean/Std.olean ../_lean/Std.user || return 1
-  return $status
 }
 
 # A component of the name of a module is a string, even one made only of
@@ -2519,26 +2494,25 @@ check_unit_names() {
 # the same unit. The second to be compiled is rejected, with a message that
 # names both.
 check_module_names() {
-  rm -rf named || return 1
-  mkdir -p named/Year named/Left__Right || return 1
+  rm -rf named
+  mkdir -p named/Year named/Left__Right
   echo 'def Year.number : Nat := 2022' > named/Year/2022.lean
   printf '%s\n' 'import Year.«2022»' \
     'def Year.text : String := s!"year {Year.number}"' > named/Year/Text.lean
   printf '%s\n' 'import Year.Text' \
     'def main : IO Unit := IO.println Year.text' > named/Year/Print.lean
   compile $libs -lean-root named named/Year/2022.lean named/Year/Text.lean \
-    named/Year/Print.lean -o year.exe || return 1
-  runs year.exe 0 'year 2022\n' || return 1
+    named/Year/Print.lean -o year.exe
+  runs year.exe 0 'year 2022\n'
   echo 'def x : Nat := 1' > named/Left__Right/Inner.lean
   echo 'def x : Nat := 1' > named/Trailing_.lean
   echo 'def x : Nat := 1' > named/Odd-name.lean
-  rm -f ../_lean/Left__Right__Inner.user ../_lean/Trailing_.user || return 1
+  rm -f ../_lean/Left__Right__Inner.user ../_lean/Trailing_.user
   fails_with "module Left__Right.Inner maps to the OxCaml unit \
 Left__Right__Inner, which could also be the unit of another module" \
-    $ocamlopt $flags -lean-root named -c named/Left__Right/Inner.lean \
-    || return 1
+    $ocamlopt $flags -lean-root named -c named/Left__Right/Inner.lean
   fails_with "expected no component that starts or ends with an underscore" \
-    $ocamlopt $flags -lean-root named -c named/Trailing_.lean || return 1
+    $ocamlopt $flags -lean-root named -c named/Trailing_.lean
   # Such a unit could be that of a module of Lean's libraries, which a
   # record in the Lean directory would turn into a module of the user.
   if [ -e ../_lean/Left__Right__Inner.user ] \
@@ -2547,13 +2521,13 @@ Left__Right__Inner, which could also be the unit of another module" \
     return 1
   fi
   fails_with "module Odd-name maps to the OxCaml unit Odd-name; expected" \
-    $ocamlopt $flags -lean-root named -c named/Odd-name.lean || return 1
+    $ocamlopt $flags -lean-root named -c named/Odd-name.lean
   echo '@[noinline] def x (n : Nat) : Nat := n + 1' > Twin.lean
   echo 'def x : Nat := 2' > twin.lean
-  compile -c Twin.lean || return 1
+  compile -c Twin.lean
   fails_with "the Lean modules twin and Twin both map to the OxCaml unit \
 Twin, and ../_lean/Twin.mli is the interface generated for Twin" \
-    $ocamlopt $flags -c twin.lean || return 1
+    $ocamlopt $flags -c twin.lean
   # The rejected module leaves the record of the first one as it was, so
   # the first one can still be imported.
   printf '%s\n' 'import Twin' 'def twice (n : Nat) : Nat := x (x n)' \
@@ -2576,23 +2550,23 @@ def Lean.Json.show : Lean.Json → String
 
 def main : IO Unit := IO.println (Lean.Json.num 3).show
 END
-  compile $libs Ownjson.lean -o ownjson.exe || return 1
+  compile $libs Ownjson.lean -o ownjson.exe
   runs ownjson.exe 0 '3\n'
 }
 
 # Compiling a module does not run its initialisers, as with Lean's own
 # compiler. The program runs them.
 check_export_runs_nothing() {
-  rm -f note.txt || return 1
+  rm -f note.txt
   printf '%s\n' 'initialize IO.FS.writeFile "note.txt" "initialised"' \
     'def main : IO Unit := IO.println "start"' > Initprobe.lean
-  compile -c Initprobe.lean || return 1
+  compile -c Initprobe.lean
   if [ -e note.txt ]; then
     echo "  $check: compiling Initprobe.lean ran its initialiser"
     return 1
   fi
-  compile $libs Initprobe.cmx -o initprobe.exe || return 1
-  runs initprobe.exe 0 'start\n' || return 1
+  compile $libs Initprobe.cmx -o initprobe.exe
+  runs initprobe.exe 0 'start\n'
   if [ "$(cat note.txt)" != initialised ]; then
     echo "  $check: initprobe.exe did not run its initialiser"
     return 1
@@ -2614,21 +2588,22 @@ check_module_files() {
     > Modtwo.lean
   echo 'let () = Lean_program.start (); print_endline Modtwo.message' \
     > modmain.ml
-  compile -c Modone.lean Modtwo.lean || return 1
-  compile $libs Modone.cmx Modtwo.cmx modmain.ml -o modcache.exe || return 1
-  runs modcache.exe 0 '[10]\n' || return 1
-  make_test_library || return 1
-  rm -rf libmod || return 1
-  mkdir -p libmod/a libmod/b || return 1
-  cp Modone.lean libmod/a/ && cp Modtwo.lean libmod/b/ \
-    && cp modmain.ml libmod/ || return 1
+  compile -c Modone.lean Modtwo.lean
+  compile $libs Modone.cmx Modtwo.cmx modmain.ml -o modcache.exe
+  runs modcache.exe 0 '[10]\n'
+  make_test_library
+  rm -rf libmod
+  mkdir -p libmod/a libmod/b
+  cp Modone.lean libmod/a/
+  cp Modtwo.lean libmod/b/
+  cp modmain.ml libmod/
   fails_with "Give -lean-module" \
-    sh -c "cd libmod && $ocamlopt $lflags -c a/Modone.lean" || return 1
-  compile_in libmod $lflags -lean-module -c a/Modone.lean || return 1
-  compile_in libmod $lflags -lean-module -I a -c b/Modtwo.lean || return 1
-  compile_in libmod $lflags -I b -c modmain.ml || return 1
+    sh -c "cd libmod && $ocamlopt $lflags -c a/Modone.lean"
+  compile_in libmod $lflags -lean-module -c a/Modone.lean
+  compile_in libmod $lflags -lean-module -I a -c b/Modtwo.lean
+  compile_in libmod $lflags -I b -c modmain.ml
   compile_in libmod $lflags $libs a/Modone.cmx b/Modtwo.cmx modmain.cmx \
-    -o ../modlib.exe || return 1
+    -o ../modlib.exe
   if [ "$(files_below libmod/b)" != "$( { module_files Modtwo Modtwo
       for extension in olean.server olean.private ir ir.sig; do
         echo "Modtwo.$extension"
@@ -2637,7 +2612,7 @@ check_module_files() {
       "its outputs: see $PWD/libmod/b"
     return 1
   fi
-  runs modlib.exe 0 '[10]\n' || return 1
+  runs modlib.exe 0 '[10]\n'
   printf '%s\n' prelude 'import Init.Data.Repr' 'def plain : Nat := 1' \
     > libmod/Plain.lean
   fails_with "the file does not start with module" \
@@ -2651,9 +2626,9 @@ check_lookalike_interface() {
   printf '%s\n' \
     '(* The Lean module Lookalike is maintained by our project. *)' \
     'val my_value : bool' > Lookalike.mli
-  cp Lookalike.mli lookalike.expected || return 1
+  cp Lookalike.mli lookalike.expected
   fails_with "Lookalike.mli for this Lean module" \
-    $ocamlopt $flags -c Lookalike.lean || return 1
+    $ocamlopt $flags -c Lookalike.lean
   if ! cmp -s Lookalike.mli lookalike.expected; then
     echo "  $check: Lookalike.mli was changed"
     return 1
@@ -2669,34 +2644,31 @@ check_lookalike_interface() {
 check_missing_record() {
   local lflags="-O3 -lean $lean -lean-library checks_lean_library"
   echo 'def main : IO Unit := IO.println "recorded"' > Missrec.lean
-  compile -c Missrec.lean || return 1
-  rm ../_lean/Missrec.user ../_lean/Missrec.lcnf ../_lean/Missrec.deps \
-    || return 1
+  compile -c Missrec.lean
+  rm ../_lean/Missrec.user ../_lean/Missrec.lcnf ../_lean/Missrec.deps
   fails_with "Missrec.user, the record of how it was compiled, is missing" \
-    $ocamlopt $flags $libs Missrec.cmx -o missrec.exe || return 1
+    $ocamlopt $flags $libs Missrec.cmx -o missrec.exe
   echo 'let () = print_endline "plain"' > Plainrec.ml
-  : > ../_lean/Plainrec.user || return 1
-  : > ../_lean/Plainrec.deps || return 1
-  : > ../_lean/Plainrec.olean || return 1
-  compile $libs Plainrec.ml -o plainrec.exe || return 1
-  rm ../_lean/Plainrec.user ../_lean/Plainrec.deps ../_lean/Plainrec.olean \
-    || return 1
-  runs plainrec.exe 0 'plain\n' || return 1
-  make_test_library || return 1
-  rm -rf libmiss || return 1
-  mkdir -p libmiss/only || return 1
+  : > ../_lean/Plainrec.user
+  : > ../_lean/Plainrec.deps
+  : > ../_lean/Plainrec.olean
+  compile $libs Plainrec.ml -o plainrec.exe
+  rm ../_lean/Plainrec.user ../_lean/Plainrec.deps ../_lean/Plainrec.olean
+  runs plainrec.exe 0 'plain\n'
+  make_test_library
+  rm -rf libmiss
+  mkdir -p libmiss/only
   printf 'prelude\nimport Init.Data.Repr\ndef missing : Nat := 1\n' \
     > libmiss/Libmiss.lean
-  compile_in . $lflags -c libmiss/Libmiss.lean || return 1
-  cp libmiss/Libmiss.cmx libmiss/Libmiss.o libmiss/only || return 1
+  compile_in . $lflags -c libmiss/Libmiss.lean
+  cp libmiss/Libmiss.cmx libmiss/Libmiss.o libmiss/only
   fails_with "Libmiss.user, the record of how it was compiled, is missing" \
-    $ocamlopt $lflags $libs libmiss/only/Libmiss.cmx -o libmiss.exe \
-    || return 1
+    $ocamlopt $lflags $libs libmiss/only/Libmiss.cmx -o libmiss.exe
   echo 'let () = print_endline "plain"' > libmiss/Plainlib.ml
-  : > libmiss/Plainlib.user || return 1
-  : > libmiss/Plainlib.deps || return 1
+  : > libmiss/Plainlib.user
+  : > libmiss/Plainlib.deps
   compile_in libmiss -O3 -lean $lean -lean-library ../checks_lean_library \
-    $libs Plainlib.ml -o plainlib.exe || return 1
+    $libs Plainlib.ml -o plainlib.exe
   (cd libmiss && runs plainlib.exe 0 'plain\n')
 }
 
@@ -2705,19 +2677,18 @@ check_missing_record() {
 check_library_duplicates() {
   local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
   local dir
-  make_test_library || return 1
-  rm -rf libdup || return 1
-  mkdir -p libdup/dupi libdup/dupo || return 1
+  make_test_library
+  rm -rf libdup
+  mkdir -p libdup/dupi libdup/dupo
   for dir in dupi dupo; do
     printf 'prelude\nimport Init.Data.Repr\ndef one : Nat := 1\n' \
       > libdup/$dir/Dupa.lean
-    compile_in libdup $lflags -c $dir/Dupa.lean || return 1
+    compile_in libdup $lflags -c $dir/Dupa.lean
   done
   printf 'prelude\nimport Dupa\ndef two : Nat := one + 1\n' \
     > libdup/dupo/Dupb.lean
   fails_with "which is compiled in both dupo and dupi" \
-    sh -c "cd libdup && $ocamlopt $lflags -I dupi -c dupo/Dupb.lean" \
-    || return 1
+    sh -c "cd libdup && $ocamlopt $lflags -I dupi -c dupo/Dupb.lean"
   # A directory given by OCAMLPARAM is searched as one given by -I is.
   fails_with "which is compiled in both dupo and dupi" \
     sh -c "cd libdup && OCAMLPARAM=I=dupi,_ \
@@ -2730,23 +2701,23 @@ check_library_duplicates() {
 # fails.
 check_undeclared_companions() {
   local lflags="-O3 -lean $lean -lean-library checks_lean_library"
-  make_test_library || return 1
-  rm -rf libcomp || return 1
-  mkdir libcomp || return 1
+  make_test_library
+  rm -rf libcomp
+  mkdir libcomp
   echo original > libcomp/Comp.ir
   printf 'prelude\nimport Init.Data.Repr\ndef n : Nat := "x"\n' \
     > libcomp/Comp.lean
   fails_with "libcomp/Comp.ir already exists" \
-    $ocamlopt $lflags -c libcomp/Comp.lean || return 1
+    $ocamlopt $lflags -c libcomp/Comp.lean
   printf 'prelude\nimport Init.Data.Repr\ndef n : Nat := 1\n' \
     > libcomp/Comp.lean
   fails_with "libcomp/Comp.ir already exists" \
-    $ocamlopt $lflags -c libcomp/Comp.lean || return 1
+    $ocamlopt $lflags -c libcomp/Comp.lean
   if [ "$(cat libcomp/Comp.ir)" != original ]; then
     echo "  $check: libcomp/Comp.ir, not an output, was changed"
     return 1
   fi
-  rm libcomp/Comp.ir || return 1
+  rm libcomp/Comp.ir
   compile_in . $lflags -c libcomp/Comp.lean
 }
 
@@ -2757,20 +2728,20 @@ check_undeclared_companions() {
 check_search_scope() {
   local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
   local dir
-  make_test_library || return 1
-  rm -rf libscope || return 1
-  mkdir -p libscope/other libscope/sub || return 1
+  make_test_library
+  rm -rf libscope
+  mkdir -p libscope/other libscope/sub
   printf 'prelude\nimport Init.Data.Repr\ndef a : Nat := 1\n' \
     > libscope/Scopea.lean
   printf 'prelude\nimport Init.Data.Repr\ndef n : Nat := 2\n' \
     > libscope/other/Scopen.lean
-  compile_in libscope $lflags -c Scopea.lean other/Scopen.lean || return 1
+  compile_in libscope $lflags -c Scopea.lean other/Scopen.lean
   compile_in libscope $lflags -I ../checks_lean_library \
-    -c Scopea.lean other/Scopen.lean || return 1
+    -c Scopea.lean other/Scopen.lean
   for dir in . sub; do
     printf 'prelude\nimport Init.Data.Repr\ndef one : Nat := 1\n' \
       > libscope/$dir/Scopec.lean
-    compile_in libscope $lflags -c $dir/Scopec.lean || return 1
+    compile_in libscope $lflags -c $dir/Scopec.lean
   done
   printf 'prelude\nimport Scopec\ndef two : Nat := one + 1\n' \
     > libscope/sub/Scoped.lean
@@ -2783,62 +2754,59 @@ check_search_scope() {
 # directory of the output.
 check_outputs_outside_library() {
   local lflags="-O3 -lean $lean -lean-library checks_lean_library"
-  make_test_library || return 1
-  rm -rf libout || return 1
-  mkdir -p libout/checks_lean_library || return 1
+  make_test_library
+  rm -rf libout
+  mkdir -p libout/checks_lean_library
   printf 'prelude\nimport Init.Data.Repr\ndef x : Nat := 1\n' \
     > libout/checks_lean_library/Inlib.lean
-  files_below checks_lean_library > libout.before || return 1
+  files_below checks_lean_library > libout.before
   fails_with "checks_lean_library/Inlib.olean would be in the Lean library" \
     $ocamlopt $lflags -lean-root libout -o Checks_lean_library__Inlib.cmx \
-    -c libout/checks_lean_library/Inlib.lean || return 1
+    -c libout/checks_lean_library/Inlib.lean
   # The same holds through a symbolic link to the library.
-  mkdir -p libout/input/Srcpkg || return 1
-  ln -s ../checks_lean_library libout/Srcpkg || return 1
+  mkdir -p libout/input/Srcpkg
+  ln -s ../checks_lean_library libout/Srcpkg
   printf 'prelude\nimport Init.Data.Repr\ndef y : Nat := 1\n' \
     > libout/input/Srcpkg/Inlink.lean
   fails_with "Srcpkg/Inlink.olean would be in the Lean library" \
     sh -c "cd libout && $ocamlopt -O3 -lean $lean \
       -lean-library ../checks_lean_library -lean-root input \
-      -o Srcpkg__Inlink.cmx -c input/Srcpkg/Inlink.lean" || return 1
+      -o Srcpkg__Inlink.cmx -c input/Srcpkg/Inlink.lean"
   # The same holds for an output that is a symbolic link to a file of the
   # library.
-  cp checks_lean_library/Init__Data__Repr.deps libout.deps || return 1
-  ln -s ../checks_lean_library/Init__Data__Repr.deps libout/Leaf.deps \
-    || return 1
+  cp checks_lean_library/Init__Data__Repr.deps libout.deps
+  ln -s ../checks_lean_library/Init__Data__Repr.deps libout/Leaf.deps
   printf 'prelude\nimport Init.Data.Repr\ndef z : Nat := 1\n' \
     > libout/Leaf.lean
   fails_with "Leaf.deps would be in the Lean library" \
-    $ocamlopt $lflags -c libout/Leaf.lean || return 1
+    $ocamlopt $lflags -c libout/Leaf.lean
   # An output that is a hard link to a file of the library is replaced
   # instead of being written through. With -S, the assembly file is also an
   # output. An output path that contains .. is rejected, because a link
   # before the .. could lead into the library.
-  ln checks_lean_library/Init__Data__Repr.deps libout/Hard.deps || return 1
+  ln checks_lean_library/Init__Data__Repr.deps libout/Hard.deps
   printf 'prelude\nimport Init.Data.Repr\ndef h : Nat := 1\n' \
     > libout/Hard.lean
-  compile_in . $lflags -c libout/Hard.lean || return 1
-  ln -s ../checks_lean_library/Init__Data__Repr.deps libout/Asm.s || return 1
-  cp libout/Hard.lean libout/Asm.lean || return 1
+  compile_in . $lflags -c libout/Hard.lean
+  ln -s ../checks_lean_library/Init__Data__Repr.deps libout/Asm.s
+  cp libout/Hard.lean libout/Asm.lean
   fails_with "Asm.s would be in the Lean library" \
-    $ocamlopt $lflags -S -c libout/Asm.lean || return 1
+    $ocamlopt $lflags -S -c libout/Asm.lean
   fails_with "has a .. component" \
-    $ocamlopt $lflags -o libout/../Hard.cmx -c libout/Hard.lean || return 1
+    $ocamlopt $lflags -o libout/../Hard.cmx -c libout/Hard.lean
   fails_with "checks_lean_library/prog would be in the Lean library" \
-    $ocamlopt $lflags $libs libout/Hard.cmx -o checks_lean_library/prog \
-    || return 1
+    $ocamlopt $lflags $libs libout/Hard.cmx -o checks_lean_library/prog
   # The same holds through a link followed by .., which is resolved
   # physically.
-  mkdir -p checks_lean_library/sub || return 1
-  ln -s ../checks_lean_library/sub libout/via || return 1
+  mkdir -p checks_lean_library/sub
+  ln -s ../checks_lean_library/sub libout/via
   fails_with "would be in the Lean library" \
-    $ocamlopt $lflags $libs libout/Hard.cmx -o libout/via/../prog \
-    || return 1
-  rmdir checks_lean_library/sub || return 1
+    $ocamlopt $lflags $libs libout/Hard.cmx -o libout/via/../prog
+  rmdir checks_lean_library/sub
   # The .cmt and .cmti files are outputs only with -bin-annot. Without that
   # option they are left untouched.
   echo kept > libout/Hard.cmt
-  compile_in . $lflags -c libout/Hard.lean || return 1
+  compile_in . $lflags -c libout/Hard.lean
   if [ "$(cat libout/Hard.cmt)" != kept ]; then
     echo "  $check: libout/Hard.cmt, not an output, was changed"
     return 1
@@ -2847,7 +2815,7 @@ check_outputs_outside_library() {
     echo "  $check: the command changed a file of checks_lean_library"
     return 1
   fi
-  files_below checks_lean_library > libout.after || return 1
+  files_below checks_lean_library > libout.after
   if ! cmp -s libout.before libout.after; then
     echo "  $check: the command wrote into checks_lean_library"
     return 1
@@ -2859,17 +2827,17 @@ check_outputs_outside_library() {
 # both files.
 check_unit_versions() {
   local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
-  make_test_library || return 1
-  rm -rf libver || return 1
-  mkdir libver || return 1
+  make_test_library
+  rm -rf libver
+  mkdir libver
   printf 'prelude\nimport Init.Data.Repr\ndef one : Nat := 1\n' \
     > libver/Vera.lean
   echo 'let x = Vera.one' > libver/client.ml
-  compile_in libver $lflags -c Vera.lean || return 1
-  compile_in libver $lflags -c client.ml || return 1
+  compile_in libver $lflags -c Vera.lean
+  compile_in libver $lflags -c client.ml
   printf 'prelude\nimport Init.Data.Repr\ndef one : Nat := 5\n' \
     > libver/Vera.lean
-  compile_in libver $lflags -c Vera.lean || return 1
+  compile_in libver $lflags -c Vera.lean
   fails_with \
     "client.cmx was compiled against a version of unit Vera different" \
     sh -c "cd libver && $ocamlopt $lflags $libs Vera.cmx client.cmx -o v.exe"
@@ -2882,8 +2850,8 @@ check_unit_versions() {
 # by the same command are found without -I. A unit compiled in this way is
 # not linked with another version of a unit that it needs.
 check_needed_units() {
-  rm -rf needed || return 1
-  mkdir needed || return 1
+  rm -rf needed
+  mkdir needed
   cat > needed/Neededsub.lean <<END
 structure Pair where
   x : Nat
@@ -2896,13 +2864,13 @@ def main (args : List String) : IO Unit := do
   let p := mkPair args.length
   IO.println s!"{p.x} {p.y}"
 END
-  compile -c needed/Neededsub.lean || return 1
+  compile -c needed/Neededsub.lean
   fails_with "Neededsub.cmx is in none of the directories" \
-    $ocamlopt $flags -c Needsub.lean || return 1
-  compile -I needed -c Needsub.lean || return 1
-  compile needed/Neededsub.lean Needsub.lean -o needsub.exe || return 1
-  runs needsub.exe 0 '2 3\n' a b || return 1
-  cp needed/Neededsub.cmx Neededsub.first.cmx || return 1
+    $ocamlopt $flags -c Needsub.lean
+  compile -I needed -c Needsub.lean
+  compile needed/Neededsub.lean Needsub.lean -o needsub.exe
+  runs needsub.exe 0 '2 3\n' a b
+  cp needed/Neededsub.cmx Neededsub.first.cmx
   cat > needed/Neededsub.lean <<END
 structure Pair where
   w : String
@@ -2910,16 +2878,15 @@ structure Pair where
   y : Nat
 @[noinline] def mkPair (n : Nat) : Pair := { w := "w", x := n, y := n + 1 }
 END
-  compile -c needed/Neededsub.lean || return 1
+  compile -c needed/Neededsub.lean
   fails_with \
     "Needsub.cmx was compiled against a version of unit Neededsub different" \
-    $ocamlopt $flags $libs needed/Neededsub.cmx Needsub.cmx -o stale.exe \
-    || return 1
+    $ocamlopt $flags $libs needed/Neededsub.cmx Needsub.cmx -o stale.exe
   # The current directory is searched before the directories of -I.
-  cp Neededsub.first.cmx Neededsub.cmx || return 1
+  cp Neededsub.first.cmx Neededsub.cmx
   fails_with "is not the file produced by the last compilation" \
-    $ocamlopt $flags -I needed -c Needsub.lean || return 1
-  rm Neededsub.cmx || return 1
+    $ocamlopt $flags -I needed -c Needsub.lean
+  rm Neededsub.cmx
 }
 
 # A compilation whose elaboration fails leaves the record of the unit empty,
@@ -2927,9 +2894,9 @@ END
 # had been compiled from the new source.
 check_failed_elaboration() {
   echo 'def main : IO Unit := IO.println "first"' > Flip.lean
-  compile -c Flip.lean || return 1
+  compile -c Flip.lean
   echo 'def main : IO Unit := IO.println (1 +)' > Flip.lean
-  fails_with "Flip.lean" $ocamlopt $flags -c Flip.lean || return 1
+  fails_with "Flip.lean" $ocamlopt $flags -c Flip.lean
   fails_with "started to compile the Lean module of unit Flip" \
     $ocamlopt $flags $libs Flip.cmx -o flip.exe
 }
@@ -2947,7 +2914,7 @@ instance : Source Mixed := ⟨fun n => .one n⟩
 @[noinline] def idx (n : Nat) : Nat := (fetch (α := Mixed) n).ctorIdx
 END
   fails_with "declaration idx: cannot compile a constructor index" \
-    $ocamlopt $flags -c Lostindex.lean || return 1
+    $ocamlopt $flags -c Lostindex.lean
   local hint="@[noinline] function whose parameter has the inductive type"
   if ! grep -q -F "$hint" "$check.$logs.failure.log"; then
     echo "  $check: the message suggests no workaround; see" \
@@ -2992,13 +2959,12 @@ def main : IO Unit := do
   for _ in [0:200] do receive
   IO.println "done"
 END
-  compile -c Handlebatch.lean || return 1
-  compile $libs Handlebatch.cmx -o handle_batch.exe || return 1
+  compile -c Handlebatch.lean
+  compile $libs Handlebatch.cmx -o handle_batch.exe
   new_log handle_batch.out
   LEAN_NUM_THREADS=1 run_limited "$timeout" "$log.ending" \
-    sh -c 'ulimit -n 64 && exec ./handle_batch.exe' > "$log" 2>&1 \
-    || return 1
-  ending=$(cat "$log.ending") || return 1
+    sh -c 'ulimit -n 64 && exec ./handle_batch.exe' > "$log" 2>&1
+  ending=$(cat "$log.ending")
   if [ "$ending" != "exit 0" ] || [ "$(cat "$log")" != done ]; then
     echo "  $check: handle_batch.exe under ulimit -n 64" \
       "$(describe_ending "$timeout" "$ending"), output" \
@@ -3013,11 +2979,11 @@ END
 # with -c.
 check_quick_start() {
   local bare=${ocamlopt%% *} dir
-  rm -rf quick || return 1
-  mkdir -p quick/cache quick/library || return 1
+  rm -rf quick
+  mkdir -p quick/cache quick/library
   # The cache of the other checks is copied, so that the modules of Lean's
   # libraries are not compiled again. The commands are those of the guide.
-  if [ -d ../_lean ]; then cp -R ../_lean quick/cache/_lean || return 1; fi
+  if [ -d ../_lean ]; then cp -R ../_lean quick/cache/_lean; fi
   cat > quick/cache/Hello.lean <<'END'
 def main (args : List String) : IO UInt32 := do
   IO.println s!"hello, {args}"
@@ -3036,7 +3002,7 @@ END
   { printf 'prelude\nimport Init.Data.Repr\n'
     sed 's/s!"hello, {name}"/Std.Format.pretty (repr name)/' \
       quick/cache/Hi.lean; } \
-    > quick/library/Hi.lean || return 1
+    > quick/library/Hi.lean
   for dir in cache library; do
     cat > quick/$dir/main.ml <<'END'
 let () =
@@ -3046,36 +3012,33 @@ let () =
   print_endline (Lean_types.Nat.to_string n)
 END
   done
-  make_test_library || return 1
+  make_test_library
   (
     export PATH="$(dirname "$lean"):$PATH"
     lib=../../checks_lean_library
-    run_in quick/cache $bare -O3 Hello.lean -o hello || exit 1
-    (cd quick/cache && runs hello 0 'hello, [world]\n' world) || exit 1
-    run_in quick/cache $bare -O3 Hi.lean main.ml -o hi || exit 1
-    (cd quick/cache && runs hi 0 'hello, OxCaml\n832040\n') || exit 1
+    run_in quick/cache $bare -O3 Hello.lean -o hello
+    (cd quick/cache && runs hello 0 'hello, [world]\n' world)
+    run_in quick/cache $bare -O3 Hi.lean main.ml -o hi
+    (cd quick/cache && runs hi 0 'hello, OxCaml\n832040\n')
     rm quick/cache/Hi.cm* quick/cache/Hi.o quick/cache/main.cm* \
-      quick/cache/main.o quick/cache/hi || exit 1
-    run_in quick/cache $bare -c Hi.lean || exit 1
-    run_in quick/cache $bare -c -I +lean_runtime -I _lean main.ml \
-      || exit 1
-    run_in quick/cache $bare Hi.cmx main.cmx -o hi || exit 1
-    (cd quick/cache && runs hi 0 'hello, OxCaml\n832040\n') || exit 1
+      quick/cache/main.o quick/cache/hi
+    run_in quick/cache $bare -c Hi.lean
+    run_in quick/cache $bare -c -I +lean_runtime -I _lean main.ml
+    run_in quick/cache $bare Hi.cmx main.cmx -o hi
+    (cd quick/cache && runs hi 0 'hello, OxCaml\n832040\n')
     # The archive of the Lean directory is found without the current
     # directory in the search path.
-    run_in quick/cache $bare -nocwd ./Hi.cmx ./main.cmx -o hi_nocwd || exit 1
-    (cd quick/cache && runs hi_nocwd 0 'hello, OxCaml\n832040\n') || exit 1
+    run_in quick/cache $bare -nocwd ./Hi.cmx ./main.cmx -o hi_nocwd
+    (cd quick/cache && runs hi_nocwd 0 'hello, OxCaml\n832040\n')
     run_in quick/library $bare -O3 -lean-library $lib Hi.lean main.ml \
-      -o hi || exit 1
-    (cd quick/library && runs hi 0 '"OxCaml"\n832040\n') || exit 1
+      -o hi
+    (cd quick/library && runs hi 0 '"OxCaml"\n832040\n')
     rm quick/library/Hi.cm* quick/library/Hi.o quick/library/main.cm* \
-      quick/library/main.o quick/library/hi || exit 1
-    run_in quick/library $bare -O3 -c -lean-library $lib Hi.lean \
-      || exit 1
-    run_in quick/library $bare -c -I +lean_runtime -I $lib main.ml \
-      || exit 1
+      quick/library/main.o quick/library/hi
+    run_in quick/library $bare -O3 -c -lean-library $lib Hi.lean
+    run_in quick/library $bare -c -I +lean_runtime -I $lib main.ml
     run_in quick/library $bare -lean-library $lib Hi.cmx main.cmx \
-      -o hi || exit 1
+      -o hi
     (cd quick/library && runs hi 0 '"OxCaml"\n832040\n')
   )
 }
@@ -3087,55 +3050,53 @@ END
 # Lean_from_lcnf.
 check_lookalike_units() {
   local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
-  make_test_library || return 1
-  rm -rf lookalike || return 1
-  mkdir -p lookalike/project || return 1
+  make_test_library
+  rm -rf lookalike
+  mkdir -p lookalike/project
   echo 'let value = 23' > lookalike/project/Lean_from_lcnf.ml
   echo 'let () = print_int Lean_from_lcnf.value' > lookalike/project/Client.ml
-  compile_in lookalike/project -O3 Lean_from_lcnf.ml Client.ml -o ordinary \
-    || return 1
-  (cd lookalike/project && runs ordinary 0 '23') || return 1
+  compile_in lookalike/project -O3 Lean_from_lcnf.ml Client.ml -o ordinary
+  (cd lookalike/project && runs ordinary 0 '23')
   compile_in lookalike/project -O3 -opaque Lean_from_lcnf.ml Client.ml \
-    -o opaque || return 1
-  (cd lookalike/project && runs opaque 0 '23') || return 1
-  mkdir -p lookalike/lower || return 1
+    -o opaque
+  (cd lookalike/project && runs opaque 0 '23')
+  mkdir -p lookalike/lower
   echo 'let value = 23' > lookalike/lower/lean_from_lcnf.ml
   echo 'let () = print_int Lean_from_lcnf.value' > lookalike/lower/client.ml
-  compile_in lookalike/lower -O3 lean_from_lcnf.ml client.ml -o lower \
-    || return 1
-  (cd lookalike/lower && runs lower 0 '23') || return 1
+  compile_in lookalike/lower -O3 lean_from_lcnf.ml client.ml -o lower
+  (cd lookalike/lower && runs lower 0 '23')
   printf 'prelude\nimport Init.Data.Repr\ndef hello : Nat := 42\n' \
     > lookalike/N.lean
   echo 'let () = print_endline (Lean_types.Nat.to_string P.N.hello)' \
     > lookalike/client.ml
-  compile_in lookalike $lflags -for-pack P -c N.lean || return 1
+  compile_in lookalike $lflags -for-pack P -c N.lean
   compile_in lookalike $lflags -I ../checks_lean_library -pack N.cmx \
-    -o P.cmx || return 1
+    -o P.cmx
   compile_in lookalike $lflags -I ../checks_lean_library unix.cmxa \
     lean_runtime.cmxa ../checks_lean_library/lean_lib.cmxa P.cmx client.ml \
-    -o packed || return 1
-  (cd lookalike && runs packed 0 '42\n') || return 1
+    -o packed
+  (cd lookalike && runs packed 0 '42\n')
   # A unit compiled from Lean is recognised as such, including under
   # -opaque and when a module with the name of the marker comes first in the
   # search path.
   printf 'prelude\nimport Init.Data.Repr\ndef x : Nat := 1\n' \
     > lookalike/Opq.lean
-  compile_in lookalike $lflags -opaque -c Opq.lean || return 1
-  rm lookalike/Opq.user || return 1
+  compile_in lookalike $lflags -opaque -c Opq.lean
+  rm lookalike/Opq.user
   # A Lean file is not compiled against a project's Lean_from_lcnf, which
   # would make its unit appear to be an OxCaml unit.
   fails_with "Lean_from_lcnf is a module of the Lean runtime" \
     sh -c "cd lookalike && ${ocamlopt%% *} -I project -I +unix \
-      -I +lean_runtime $lflags -c Opq.lean" || return 1
-  compile_in lookalike $lflags -opaque -c Opq.lean || return 1
-  rm lookalike/Opq.user || return 1
+      -I +lean_runtime $lflags -c Opq.lean"
+  compile_in lookalike $lflags -opaque -c Opq.lean
+  rm lookalike/Opq.user
   # A runtime archive without the interfaces of the runtime is rejected.
-  mkdir -p lookalike/bundle || return 1
+  mkdir -p lookalike/bundle
   cp "$("${ocamlopt%% *}" -where)/lean_runtime/lean_runtime.cmxa" \
-    lookalike/bundle || return 1
+    lookalike/bundle
   fails_with "has no readable lean_from_lcnf.cmi" \
     sh -c "cd lookalike && ${ocamlopt%% *} -I bundle -I +unix \
-      -I +lean_runtime $lflags $libs Opq.cmx -o reloc.exe" || return 1
+      -I +lean_runtime $lflags $libs Opq.cmx -o reloc.exe"
   fails_with "Opq.user, the record of how it was compiled, is missing" \
     sh -c "cd lookalike && $ocamlopt $lflags -I project $libs Opq.cmx \
       -o opq.exe"
@@ -3145,22 +3106,21 @@ check_lookalike_units() {
 # runtime. It succeeds when the installed runtime lacks its interfaces.
 check_ordinary_link() {
   local where entry
-  where=$("${ocamlopt%% *}" -where) || return 1
-  rm -rf ordinary || return 1
-  mkdir -p ordinary/lib/lean_runtime || return 1
+  where=$("${ocamlopt%% *}" -where)
+  rm -rf ordinary
+  mkdir -p ordinary/lib/lean_runtime
   for entry in "$where"/*; do
     if [ "$(basename "$entry")" != lean_runtime ]; then
-      ln -s "$entry" ordinary/lib/ || return 1
+      ln -s "$entry" ordinary/lib/
     fi
   done
-  cp "$where/lean_runtime/lean_runtime.cmxa" ordinary/lib/lean_runtime \
-    || return 1
+  cp "$where/lean_runtime/lean_runtime.cmxa" ordinary/lib/lean_runtime
   echo 'let v = 41' > ordinary/first.ml
   echo 'let () = print_int (First.v + 1)' > ordinary/second.ml
   run_in ordinary env OCAMLLIB="$PWD/ordinary/lib" "${ocamlopt%% *}" \
-    -c first.ml second.ml || return 1
+    -c first.ml second.ml
   run_in ordinary env OCAMLLIB="$PWD/ordinary/lib" "${ocamlopt%% *}" \
-    first.cmx second.cmx -o plain.exe || return 1
+    first.cmx second.cmx -o plain.exe
   (cd ordinary && runs plain.exe 0 '42')
 }
 
@@ -3191,11 +3151,11 @@ def main : IO Unit := do
   let _ ← IO.asTask (receive ready)
   announceOnDrop
 END
-  compile -c Queueread.lean || return 1
-  compile $libs Queueread.cmx -o queue_read.exe || return 1
+  compile -c Queueread.lean
+  compile $libs Queueread.cmx -o queue_read.exe
   new_log queue_read.out
-  rm -f queue_read.in queue_read.lines || return 1
-  mkfifo queue_read.in || return 1
+  rm -f queue_read.in queue_read.lines
+  mkfifo queue_read.in
   LEAN_NUM_THREADS=1 run_limited "$timeout" "$log.ending" sh -c '
     ./queue_read.exe < queue_read.in > queue_read.lines &
     exec 3> queue_read.in
@@ -3206,9 +3166,9 @@ END
     grep -q ready queue_read.lines || echo "not ready before its input"
     printf "one\ntwo\n" >&3
     exec 3>&-
-    wait $!' > "$log" 2>&1 || return 1
-  ending=$(cat "$log.ending") || return 1
-  sort queue_read.lines >> "$log" || return 1
+    wait $!' > "$log" 2>&1
+  ending=$(cat "$log.ending")
+  sort queue_read.lines >> "$log"
   if [ "$ending" != "exit 0" ] \
        || [ "$(cat "$log")" != "$(printf 'ready\nreceived one\nreceived two')" ]
   then
@@ -3226,80 +3186,93 @@ END
 # could come first.
 check_search_path_limits() {
   local lflags="-O3 -lean $lean -lean-library ../checks_lean_library"
-  make_test_library || return 1
-  rm -rf limits || return 1
-  mkdir -p 'limits/col:on' limits/pkg/pkg || return 1
+  make_test_library
+  rm -rf limits
+  mkdir -p 'limits/col:on' limits/pkg/pkg
   printf 'prelude\nimport Init.Data.Repr\ndef x : Nat := 1\n' \
     > limits/Lim.lean
-  : > limits/manifest || return 1
+  : > limits/manifest
   fails_with "-I-manifest and -H-manifest cannot be used with Lean code" \
     sh -c "cd limits && MANIFEST_FILES_ROOT=. \
-      $ocamlopt $lflags -I-manifest manifest -c Lim.lean" || return 1
+      $ocamlopt $lflags -I-manifest manifest -c Lim.lean"
   fails_with "has a colon in its name" \
-    sh -c "cd limits && $ocamlopt $lflags -I col:on -c Lim.lean" || return 1
+    sh -c "cd limits && $ocamlopt $lflags -I col:on -c Lim.lean"
   printf 'prelude\nimport Init.Data.Repr\ndef which : Nat := 1\n' \
     > limits/pkg/Nest.lean
   printf 'prelude\nimport Init.Data.Repr\ndef which : Nat := 2\n' \
     > limits/pkg/pkg/Nest.lean
-  compile_in limits $lflags -c pkg/pkg/Nest.lean || return 1
+  compile_in limits $lflags -c pkg/pkg/Nest.lean
   echo 'let () = print_endline (Lean_types.Nat.to_string Nest.which)' \
     > limits/usenest.ml
-  compile_in limits $lflags -c pkg/Nest.lean || return 1
-  compile_in limits $lflags -I pkg -c usenest.ml || return 1
-  compile_in limits $lflags -nocwd pkg/Nest.lean ./usenest.cmx -o nest \
-    || return 1
+  compile_in limits $lflags -c pkg/Nest.lean
+  compile_in limits $lflags -I pkg -c usenest.ml
+  compile_in limits $lflags -nocwd pkg/Nest.lean ./usenest.cmx -o nest
   (cd limits && runs nest 0 '1\n')
 }
 
-failed=0
-for check in stale_interface several_inputs archive_order \
-    imported_initialisers scalar_type_names array_element_types \
-    entry_point computed_field_types unsafe_declarations \
-    lean_directory_owner entry_point_record string_scan_bound \
-    handwritten_interface library_make library_compile_link library_errors \
-    library_parallel lean_deps closed_standard_streams malformed_lcnf \
-    too_many_parameters stubbed_extern missing_primitive unsupported_alert \
-    packed_imports descriptors_of_dropped_children \
-    descriptors_across_domains spawn_after_failed_flush polling_cost \
-    last_line_without_newline opening_cost \
-    nonblocking_standard_input host_sigpipe cache_repairs root_paths \
-    unsupported_modes link_lookup macro_initialisers meta_imports \
-    runtime_exports unit_names export_runs_nothing module_files \
-    lookalike_interface missing_record library_duplicates \
-    undeclared_companions search_scope outputs_outside_library \
-    unit_versions failed_elaboration lost_ctoridx_type \
-    handles_sent_through_promises quick_start lookalike_units \
-    search_path_limits \
-    lean_deps_spaces wide_constructors module_names names_of_lean_modules \
-    lost_ctoridx_position type_variables distinct_names \
-    primitives_of_earlier_files \
-    main_not_last \
-    value_parameters \
-    library_units_kept \
-    files_beside_outputs \
-    for_pack \
-    quoted_module_in_archive \
-    compiler_in_version_record \
-    options_of_generated_files \
-    common_mistakes \
-    options_that_do_not_apply \
-    backend_flags_of_command_line \
-    lcnf_without_runtime \
-    installed_licence \
-    needed_units \
-    ordinary_link \
-    queued_reader_at_the_end \
-    minor_heap_at_link; do
-  if "check_$check"; then
-    if [ -n "$skipped" ]; then
-      echo "SKIP $check: $skipped"
-    else
-      echo "PASS $check"
-    fi
-  else
+# The checks, in the order in which they run. Some use files that an earlier
+# check has left.
+checks=(
+  stale_interface several_inputs archive_order imported_initialisers
+  scalar_type_names array_element_types entry_point computed_field_types
+  unsafe_declarations lean_directory_owner entry_point_record
+  string_scan_bound handwritten_interface library_make library_compile_link
+  library_errors library_parallel lean_deps closed_standard_streams
+  malformed_lcnf too_many_parameters stubbed_extern missing_primitive
+  unsupported_alert packed_imports descriptors_of_dropped_children
+  descriptors_across_domains spawn_after_failed_flush polling_cost
+  last_line_without_newline opening_cost nonblocking_standard_input
+  host_sigpipe cache_repairs root_paths unsupported_modes link_lookup
+  macro_initialisers meta_imports runtime_exports unit_names
+  export_runs_nothing module_files lookalike_interface missing_record
+  library_duplicates undeclared_companions search_scope
+  outputs_outside_library unit_versions failed_elaboration lost_ctoridx_type
+  handles_sent_through_promises quick_start lookalike_units
+  search_path_limits lean_deps_spaces wide_constructors module_names
+  names_of_lean_modules lost_ctoridx_position type_variables distinct_names
+  primitives_of_earlier_files main_not_last value_parameters
+  library_units_kept files_beside_outputs for_pack quoted_module_in_archive
+  compiler_in_version_record options_of_generated_files common_mistakes
+  options_that_do_not_apply backend_flags_of_command_line
+  lcnf_without_runtime installed_licence needed_units ordinary_link
+  queued_reader_at_the_end minor_heap_at_link
+)
+
+# Runs the check NAME and reports how it ended. A failure sets [failed] to 1.
+# run_check must not be called as a condition, where set -e would have no
+# effect in the subshell either.
+run_check() {
+  local check=$1 status reason reasons=
+  rm -f "$check.skipped"
+  set +e
+  (set -e; "check_$check")
+  status=$?
+  set -e
+  if [ "$status" != 0 ]; then
     echo "FAIL $check"
     failed=1
+    return 0
   fi
-  skipped=
+  if [ -f "$check.skipped" ]; then
+    while IFS= read -r reason; do
+      reasons=${reasons:+$reasons; }$reason
+    done < "$check.skipped"
+    echo "SKIP $check: $reasons"
+  else
+    echo "PASS $check"
+  fi
+}
+
+# Every function check_NAME is in [checks], once.
+if [ "$(declare -F | sed -n 's/^declare -f check_//p' | sort)" \
+     != "$(printf '%s\n' "${checks[@]}" | sort)" ]; then
+  echo "$0: the list of checks is not the set of functions check_*" >&2
+  exit 2
+fi
+
+rm -f checks_lean_library.made
+failed=0
+for check in "${checks[@]}"; do
+  run_check "$check"
 done
 exit $failed
