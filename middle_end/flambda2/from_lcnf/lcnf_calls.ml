@@ -191,7 +191,8 @@ let site (env : E.t) =
     ^
     match decl.loc with
     | None -> ""
-    | Some loc -> Printf.sprintf " (%s:%d)" loc.file loc.line)
+    | Some loc ->
+      Printf.sprintf " (%s:%d)" loc.loc_start.pos_fname loc.loc_start.pos_lnum)
 
 let stubbed = "; it was compiled with -lean-stub-missing-externs"
 

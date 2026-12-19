@@ -68,7 +68,7 @@ let add_var env (binder : L.binder) simple =
 let find_var env var =
   match Int.Map.find_opt var env.vars with
   | Some binding -> binding
-  | None -> L.error "Variable %d is used before it is bound" var
+  | None -> Lcnf_error.error (Unbound_variable var)
 
 let simple_of_var env var = fst (find_var env var)
 

@@ -286,9 +286,8 @@ let make_global compilation_unit ~runtime ~imported_unit ~constructors ~decls
     let arity = List.length decl.params in
     if arity > Lambda.max_arity ()
     then
-      L.error
-        "The Lean declaration %s has %d parameters; at most %d are supported"
-        (L.display_name decl.name) arity (Lambda.max_arity ());
+      Lcnf_error.error ?loc:decl.loc
+        (Too_many_parameters { decl = decl.name; params = arity });
     Function { decl; ids = function_identifiers compilation_unit decl }
   | _ :: _, Extern c_name -> (
     match Lcnf_runtime.field runtime c_name with

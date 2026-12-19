@@ -237,13 +237,16 @@ let rec code acc t (env : E.t) (c : L.code) : RE.t =
     B.let_cont cont bound ~handler ~body:(code acc t env k)
   | Jmp (join_point, args) -> (
     match E.find_join_point env join_point with
-    | None ->
-      L.error "Jump to join point %d, which is not bound here" join_point
+    | None -> Lcnf_error.error (Unbound_join_point join_point)
     | Some (cont, params) ->
       if List.compare_lengths params args <> 0
       then
-        L.error "Jump to join point %d with %d arguments; it has %d parameters"
-          join_point (List.length args) (List.length params)
+        Lcnf_error.error
+          (Wrong_number_of_jump_arguments
+             { join_point;
+               args = List.length args;
+               params = List.length params
+             })
       else
         B.apply_cont cont
           (Ty.non_void_args params (E.simples_of_args acc env args)))
@@ -398,11 +401,7 @@ and bind_value ?(tail = false) acc t (env : E.t) (binder : L.binder)
     | Some (ctor : Ctor.t) -> (
       let layout = Lcnf_ctor.layout ctor in
       if base <> layout.size + layout.usize
-      then
-        L.error "sproj of %s with base %d; expected %d"
-          (L.display_name layout.ctor_name)
-          base
-          (layout.size + layout.usize);
+      then Lcnf_error.error (Sproj_with_wrong_base { ctor = layout; base });
       match Ctor.scalar_field layout ~offset with
       | None ->
         unsupported acc t env "constructor %s has no scalar at byte %d"
@@ -613,7 +612,7 @@ let keep_closed_term (t : G.t) ~index ~ty (env : E.t) value =
                   B.apply_cont (E.return_continuation env) [kept]))))
 
 let function_code acc t ~recursive_group (f : function_definition) =
-  L.in_declaration f.decl.name @@ fun () ->
+  Lcnf_error.in_declaration f.decl @@ fun () ->
   let params_arity =
     match f.params with
     | [] -> Ty.closed_term_param_arity

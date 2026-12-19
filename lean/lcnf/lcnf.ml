@@ -115,14 +115,6 @@ type body =
   | Import of string
   | Extern_unsupported of string
 
-type location =
-  { file : string;
-    line : int;
-    column : int;
-    end_line : int;
-    end_column : int
-  }
-
 type inline_attribute =
   | Default_inline
   | Inline
@@ -136,7 +128,7 @@ type decl =
     is_root : bool;
     params : binder list;
     result : ty;
-    loc : location option;
+    loc : Location.t option;
     inline : inline_attribute;
     body : body
   }
@@ -174,20 +166,126 @@ let ty_is_scalar = function
   | Object | Tobject | Tagged | Erased | Void -> false
   | Uint8 | Uint16 | Uint32 | Uint64 | Usize | Float | Float32 -> true
 
-exception Error of string
+type error =
+  | Cannot_read of string
+  | Unterminated_string
+  | Invalid_hex_escape
+  | Unknown_escape
+  | Unclosed_list
+  | Unmatched_parenthesis
+  | Expected of
+      { expected : string;
+        found : string
+      }
+  | Out_of_range of
+      { what : string;
+        max : int;
+        found : int
+      }
+  | Unknown_type_name of string
+  | Scalar_field_of_wrong_type of
+      { offset : int;
+        ty : ty
+      }
+  | Scalar_field_out_of_place of
+      { offset : int;
+        ty : ty;
+        ssize : int
+      }
+  | Constructor_out_of_order of
+      { ctor : string;
+        cidx : int;
+        position : int
+      }
+  | Too_many_constructors_with_fields of
+      { type_name : string;
+        count : int
+      }
+  | Too_many_fields_before_scalars of
+      { ctor : string;
+        type_name : string;
+        size : int
+      }
+  | Variable_bound_twice of var
+  | Unknown_constructor of string
+  | Unknown_type of string
+  | Unknown_declaration of string
+  | Closure_applied_to_no_arguments of var
+  | Wrong_number_of_fields of
+      { ctor : ctor;
+        found : int
+      }
+  | Ctoridx_call_mismatch of
+      { var : var;
+        found : string
+      }
+  | Wrong_number_of_arguments of
+      { callee : string;
+        params : int;
+        found : int
+      }
+  | Partial_application_to_all_arguments of
+      { callee : string;
+        args : int;
+        params : int
+      }
+  | Partial_application_of_unboxed of string
+  | Uset_of_unallocated of var
+  | Uset_out_of_range of
+      { index : int;
+        ctor : ctor
+      }
+  | Field_set_twice of
+      { index : int;
+        var : var
+      }
+  | Sset_of_unallocated of var
+  | Sset_with_wrong_base of
+      { ctor : ctor;
+        base : int
+      }
+  | Sset_of_missing_scalar of
+      { ctor : ctor;
+        ty : ty;
+        offset : int
+      }
+  | Scalar_set_twice of
+      { offset : int;
+        var : var
+      }
+  | Literal_of_wrong_type of
+      { literal : ty;
+        var : var;
+        ty : ty
+      }
+  | Duplicate_alternative of string
+  | Alternative_of_other_type of
+      { ctor : string;
+        ctor_type : string;
+        type_name : string
+      }
+  | Duplicate_default
+  | Unexpected_parameters of
+      { what : string;
+        count : int
+      }
+  | Wrong_initialiser_arity of
+      { initialiser : string;
+        params : int
+      }
+  | Given_twice of
+      { what : string;
+        name : string;
+        first_line : int
+      }
+  | Duplicate_init_order
+  | Declared_and_missing of string
+  | Init_order_of_undeclared of string
+  | Wrong_version of string
+  | Not_an_lcnf_file of string option
+  | In_declaration of string * error
 
-let error fmt = Format.kasprintf (fun msg -> raise (Error msg)) fmt
-
-let in_declaration name f =
-  match f () with
-  | result -> result
-  | exception Error msg -> error "In declaration %s: %s" (display_name name) msg
-
-let report_errors ~file f =
-  match f () with
-  | result -> result
-  | exception Error msg ->
-    Location.raise_errorf ~loc:(Location.in_file file) "%s" msg
+exception Error of Location.t * error
 
 (* S-expressions *)
 
@@ -204,13 +302,14 @@ and form =
   | String of string
   | List of sexp list
 
-(** An error in the file being read, in the text between the two offsets. *)
-exception Error_at of int * int * string
+(** An error in the file being read, in the text between the two offsets.
+    {!read_file} raises {!Error} in its place, with the location of that text.
+*)
+exception Error_at of int * int * error
 
-let fail_between start stop fmt =
-  Format.kasprintf (fun msg -> raise (Error_at (start, stop, msg))) fmt
+let fail_between start stop error = raise (Error_at (start, stop, error))
 
-let fail_at sexp fmt = fail_between sexp.start sexp.stop fmt
+let fail_at sexp error = fail_between sexp.start sexp.stop error
 
 let hex_value c =
   match c with
@@ -234,10 +333,7 @@ let parse_sexps (s : string) : sexp list =
     let buf = Buffer.create 16 in
     let rec go i =
       if i >= len
-      then
-        fail_between start len
-          "Unterminated string; expected a closing quote before the end of the \
-           file"
+      then fail_between start len Unterminated_string
       else
         match s.[i] with
         | '"' -> { start; stop = i + 1; form = String (Buffer.contents buf) }
@@ -253,14 +349,8 @@ let parse_sexps (s : string) : sexp list =
               Buffer.add_char buf (Char.chr ((high * 16) + low));
               go (i + 4)
             | (Some _ | None), _ ->
-              fail_between i
-                (min len (i + 4))
-                "Expected two hexadecimal digits after \\x")
-          | Some _ | None ->
-            fail_between i
-              (min len (i + 2))
-              "Unknown escape in a string; expected \\\", \\\\ or \\x followed \
-               by two hexadecimal digits")
+              fail_between i (min len (i + 4)) Invalid_hex_escape)
+          | Some _ | None -> fail_between i (min len (i + 2)) Unknown_escape)
         | c ->
           Buffer.add_char buf c;
           go (i + 1)
@@ -288,13 +378,11 @@ let parse_sexps (s : string) : sexp list =
     then
       match enclosing with
       | [] -> List.rev items
-      | (opening, _) :: _ ->
-        fail_between opening (opening + 1)
-          "Expected ')' for this list; reached the end of the file"
+      | (opening, _) :: _ -> fail_between opening (opening + 1) Unclosed_list
     else
       match s.[i], enclosing with
       | '(', _ -> go (i + 1) ~enclosing:((i, items) :: enclosing) ~items:[]
-      | ')', [] -> fail_between i (i + 1) "Unmatched ')'"
+      | ')', [] -> fail_between i (i + 1) Unmatched_parenthesis
       | ')', (opening, outer) :: enclosing ->
         let list =
           { start = opening; stop = i + 1; form = List (List.rev items) }
@@ -327,7 +415,9 @@ let rec print_sexp_to_depth depth ppf sexp =
 
 let print_sexp = print_sexp_to_depth 2
 
-let expected sexp what = fail_at sexp "Expected %s, got %a" what print_sexp sexp
+let expected sexp what =
+  fail_at sexp
+    (Expected { expected = what; found = Format.asprintf "%a" print_sexp sexp })
 
 (* Atoms and strings *)
 
@@ -345,9 +435,7 @@ let int ~what sexp =
 
 let int_in ~what ~max sexp =
   let n = int ~what sexp in
-  if n > max
-  then fail_at sexp "Expected a decimal %s in [0, %d], got %d" what max n
-  else n
+  if n > max then fail_at sexp (Out_of_range { what; max; found = n }) else n
 
 let unsigned_int64 ~what sexp =
   match sexp.form with
@@ -395,9 +483,7 @@ let ty sexp =
   let name = string ~what:"type" sexp in
   match List.assoc_opt name ty_names with
   | Some ty -> ty
-  | None ->
-    fail_at sexp "Unknown type %S; expected one of %s" name
-      (String.concat ", " (List.map fst ty_names))
+  | None -> fail_at sexp (Unknown_type_name name)
 
 let ty_is_void ty =
   match ty with
@@ -437,8 +523,6 @@ let lit_ty lit =
   | F64 _ -> Float
   | F32 _ -> Float32
 
-let plural n word = Printf.sprintf "%d %s%s" n word (if n = 1 then "" else "s")
-
 let ctor_is_block (ctor : ctor) =
   ctor.size > 0 || ctor.usize > 0 || ctor.ssize > 0
 
@@ -467,18 +551,10 @@ let sorted_scalars sexp ~ssize scalars =
     (List.fold_left
        (fun next (offset, ty) ->
          match scalar_width ty with
-         | None ->
-           fail_at sexp
-             "Scalar field at byte %d has type %s; expected UInt8, UInt16, \
-              UInt32, UInt64, Float or Float32"
-             offset (ty_name ty)
+         | None -> fail_at sexp (Scalar_field_of_wrong_type { offset; ty })
          | Some width ->
            if offset < next || offset + width > ssize
-           then
-             fail_at sexp
-               "Scalar field at byte %d (%s) overlaps another or lies outside \
-                the %d bytes of scalars"
-               offset (ty_name ty) ssize
+           then fail_at sexp (Scalar_field_out_of_place { offset; ty; ssize })
            else offset + width)
        0 sorted
       : int);
@@ -514,9 +590,9 @@ let ctor ~position sexp =
     in
     if ctor.cidx <> position
     then
-      fail_at cidx "Constructor %s has index %d; expected %d, its position"
-        (display_name ctor.ctor_name)
-        ctor.cidx position;
+      fail_at cidx
+        (Constructor_out_of_order
+           { ctor = ctor.ctor_name; cidx = ctor.cidx; position });
     { ctor with scalars = sorted_scalars sexp ~ssize:ctor.ssize scalars }
   | Atom _ | String _ | List _ ->
     expected sexp "(ctor \"name\" index size usize ssize (scalars ...))"
@@ -533,8 +609,7 @@ let inductive sexp name ctors =
   if blocks > Config.max_tag + 1
   then
     fail_at sexp
-      "Type %s has %d constructors with fields; at most %d are supported"
-      (display_name type_name) blocks (Config.max_tag + 1);
+      (Too_many_constructors_with_fields { type_name; count = blocks });
   List.iter
     (fun (ctor : ctor) ->
       if
@@ -542,11 +617,8 @@ let inductive sexp name ctors =
         && ctor.size > max_values_before_scalars
       then
         fail_at sexp
-          "Constructor %s of type %s has scalar fields and %d object fields; \
-           at most %d object fields are supported in a constructor with scalar \
-           fields"
-          (display_name ctor.ctor_name)
-          (display_name type_name) ctor.size max_values_before_scalars)
+          (Too_many_fields_before_scalars
+             { ctor = ctor.ctor_name; type_name; size = ctor.size }))
     ctors;
   { type_name; ctors }
 
@@ -581,7 +653,7 @@ let var sexp = int ~what:"variable" sexp
 
 let bind st sexp var =
   if Hashtbl.mem st.bound var
-  then fail_at sexp "Variable %d is bound twice in this declaration" var
+  then fail_at sexp (Variable_bound_twice var)
   else Hashtbl.add st.bound var ()
 
 let binder ~var ~hint ~ty:t =
@@ -606,13 +678,11 @@ let arg sexp =
 let find_ctor st sexp name =
   match String_map.find_opt name st.tables.ctors with
   | Some ctor -> ctor
-  | None ->
-    fail_at sexp "Unknown constructor %s: no type of the file has it"
-      (display_name name)
+  | None -> fail_at sexp (Unknown_constructor name)
 
 let check_type st sexp name =
   if not (String_map.mem name st.tables.inductives)
-  then fail_at sexp "Unknown type %s: not in the file" (display_name name)
+  then fail_at sexp (Unknown_type name)
 
 (** The parameters of a declaration that the code applies, or [None] if Lean
     provided no code for it. *)
@@ -622,10 +692,7 @@ let callee st sexp name =
   | None ->
     if String_set.mem name st.tables.missing_names
     then None
-    else
-      fail_at sexp
-        "Unknown declaration %s: neither declared nor listed as missing"
-        (display_name name)
+    else fail_at sexp (Unknown_declaration name)
 
 let value_grammar op =
   match op with
@@ -665,10 +732,7 @@ let rec value st sexp =
     | "f32", [n] ->
       Lit (F32 (Int32.of_int (int_in ~what:"Float32 bits" ~max:0xffff_ffff n)))
     | "erased", [] -> Erased_value
-    | "ap", [f] ->
-      fail_at sexp
-        "Application of closure %d to no arguments; expected at least one"
-        (var f)
+    | "ap", [f] -> fail_at sexp (Closure_applied_to_no_arguments (var f))
     | "ap", f :: args -> Ap (var f, List.map arg args)
     | "mk", c :: args ->
       let name = string ~what:"constructor" c in
@@ -676,9 +740,7 @@ let rec value st sexp =
       let ctor = find_ctor st c name in
       if List.compare_length_with args ctor.size <> 0
       then
-        fail_at sexp "Constructor %s has %s; got %d" (display_name name)
-          (plural ctor.size "object field")
-          (List.length args);
+        fail_at sexp (Wrong_number_of_fields { ctor; found = List.length args });
       Mk (name, args)
     | "object", tag :: args ->
       Plain_object
@@ -699,16 +761,20 @@ let rec value st sexp =
         Ctor_index (type_name, x')
       | Fap _ | Lit _ | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _
       | Uproj _ | Sproj _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
-        fail_at call "Expected a call whose last argument is %d, got %a" x'
-          print_sexp call)
+        fail_at call
+          (Ctoridx_call_mismatch
+             { var = x'; found = Format.asprintf "%a" print_sexp call }))
     | "fap", f :: args -> (
       let name = string ~what:"declaration" f in
       let args = List.map arg args in
       match callee st f name with
       | Some params when List.compare_lengths params args <> 0 ->
-        fail_at sexp "Call to %s expects %s, got %d" (display_name name)
-          (plural (List.length params) "argument")
-          (List.length args)
+        fail_at sexp
+          (Wrong_number_of_arguments
+             { callee = name;
+               params = List.length params;
+               found = List.length args
+             })
       | Some _ | None -> Fap (name, args))
     | "pap", f :: args -> (
       let name = string ~what:"declaration" f in
@@ -716,15 +782,13 @@ let rec value st sexp =
       match callee st f name with
       | Some params when List.compare_lengths args params >= 0 ->
         fail_at sexp
-          "Partial application of %s to %s; it has %s, so expected fewer"
-          (display_name name)
-          (plural (List.length args) "argument")
-          (plural (List.length params) "parameter")
+          (Partial_application_to_all_arguments
+             { callee = name;
+               args = List.length args;
+               params = List.length params
+             })
       | Some _ when not (String_set.mem name st.tables.boxed_only) ->
-        fail_at sexp
-          "Partial application of %s, which takes or returns unboxed values; \
-           expected a function that takes and returns boxed values"
-          (display_name name)
+        fail_at sexp (Partial_application_of_unboxed name)
       | Some _ | None -> Pap (name, args))
     | "box", [t; x] -> Box (ty t, var x)
     | "unbox", [x] -> Unbox (var x)
@@ -736,42 +800,26 @@ let rec value st sexp =
 
 let check_uset st sexp x index =
   match Hashtbl.find_opt st.allocated x with
-  | None ->
-    fail_at sexp "uset of variable %d, which is not bound to a new constructor"
-      x
+  | None -> fail_at sexp (Uset_of_unallocated x)
   | Some ctor ->
     if index < ctor.size || index >= ctor.size + ctor.usize
-    then
-      fail_at sexp
-        "uset of field %d of %s, whose word-sized scalars are fields %d to %d"
-        index
-        (display_name ctor.ctor_name)
-        ctor.size
-        (ctor.size + ctor.usize - 1);
+    then fail_at sexp (Uset_out_of_range { index; ctor });
     if Hashtbl.mem st.usets (x, index)
-    then fail_at sexp "Field %d of variable %d is set twice" index x;
+    then fail_at sexp (Field_set_twice { index; var = x });
     Hashtbl.add st.usets (x, index) ()
 
 let check_sset st sexp x ~base ~offset ~ty:t =
   match Hashtbl.find_opt st.allocated x with
-  | None ->
-    fail_at sexp "sset of variable %d, which is not bound to a new constructor"
-      x
+  | None -> fail_at sexp (Sset_of_unallocated x)
   | Some ctor ->
     if base <> ctor.size + ctor.usize
-    then
-      fail_at sexp "sset of %s with base %d; expected %d"
-        (display_name ctor.ctor_name)
-        base (ctor.size + ctor.usize);
+    then fail_at sexp (Sset_with_wrong_base { ctor; base });
     (match List.assoc_opt offset ctor.scalars with
     | Some t' when String.equal (ty_name t) (ty_name t') -> ()
     | Some _ | None ->
-      fail_at sexp "%s has no scalar of type %s at byte %d"
-        (display_name ctor.ctor_name)
-        (ty_name t) offset);
+      fail_at sexp (Sset_of_missing_scalar { ctor; ty = t; offset }));
     if Hashtbl.mem st.ssets (x, offset)
-    then
-      fail_at sexp "The scalar at byte %d of variable %d is set twice" offset x;
+    then fail_at sexp (Scalar_set_twice { offset; var = x });
     Hashtbl.add st.ssets (x, offset) ()
 
 let code_grammar op =
@@ -798,9 +846,9 @@ let rec code st sexp =
       (match value with
       | Lit lit
         when not (literal_fits ~literal:(lit_ty lit) ~variable:binder.ty) ->
-        fail_at v "Literal of type %s bound to variable %d of type %s"
-          (ty_name (lit_ty lit))
-          binder.var (ty_name binder.ty)
+        fail_at v
+          (Literal_of_wrong_type
+             { literal = lit_ty lit; var = binder.var; ty = binder.ty })
       | Lit _ | Erased_value | Ap _ | Mk _ | Plain_object _ | Oproj _ | Uproj _
       | Sproj _ | Fap _ | Pap _ | Box _ | Unbox _ | Ctor_index _ ->
         ());
@@ -869,20 +917,17 @@ and alternatives st type_name alts =
         | List [{ form = Atom "alt"; _ }; c; k] ->
           let name = string ~what:"constructor" c in
           if String_set.mem name seen
-          then
-            fail_at alt "Second alternative for %s in this match"
-              (display_name name);
+          then fail_at alt (Duplicate_alternative name);
           ignore (find_ctor st c name : ctor);
           (match String_map.find_opt name st.tables.ctor_types, type_name with
           | Some ctor_type, Some type_name
             when not (String.equal ctor_type type_name) ->
-            fail_at alt "Alternative %s is a constructor of %s, not of %s"
-              (display_name name) (display_name ctor_type)
-              (display_name type_name)
+            fail_at alt
+              (Alternative_of_other_type { ctor = name; ctor_type; type_name })
           | (Some _ | None), _ -> ());
           Alt (name, code st k) :: alts, String_set.add name seen, has_default
         | List [{ form = Atom "default"; _ }; k] ->
-          if has_default then fail_at alt "Second default in this match";
+          if has_default then fail_at alt Duplicate_default;
           Default (code st k) :: alts, seen, true
         | Atom _ | String _ | List _ ->
           expected alt "(alt \"constructor\" code) or (default code)")
@@ -895,13 +940,17 @@ let location sexp =
   match sexp.form with
   | List [{ form = Atom "noloc"; _ }] -> None
   | List [{ form = Atom "loc"; _ }; file; line; column; end_line; end_column] ->
-    Some
-      { file = string ~what:"file name" file;
-        line = int ~what:"line" line;
-        column = int ~what:"column" column;
-        end_line = int ~what:"line" end_line;
-        end_column = int ~what:"column" end_column
+    let file = string ~what:"file name" file in
+    let position line column : Lexing.position =
+      { pos_fname = file;
+        pos_lnum = int ~what:"line" line;
+        pos_bol = 0;
+        pos_cnum = int ~what:"column" column
       }
+    in
+    let loc_start = position line column in
+    let loc_end = position end_line end_column in
+    Some { Location.loc_start; loc_end; loc_ghost = false }
   | Atom _ | String _ | List _ ->
     expected sexp "(noloc) or (loc \"file\" line column end-line end-column)"
 
@@ -921,12 +970,8 @@ let inline_attribute sexp =
 (** Runs [f], adding the name of the declaration to its errors. *)
 let in_declaration_at name f =
   try f ()
-  with Error_at (start, stop, msg) ->
-    raise
-      (Error_at
-         ( start,
-           stop,
-           Printf.sprintf "In declaration %s: %s" (display_name name) msg ))
+  with Error_at (start, stop, error) ->
+    raise (Error_at (start, stop, In_declaration (name, error)))
 
 (** A declaration whose body has not been read yet. *)
 type decl_header =
@@ -962,8 +1007,8 @@ let body st (decl : decl) sexp =
     match decl.params with
     | [] -> ()
     | _ :: _ ->
-      fail_at sexp "%s must have no parameters, got %d" what
-        (List.length decl.params)
+      fail_at sexp
+        (Unexpected_parameters { what; count = List.length decl.params })
   in
   match sexp.form with
   | List [{ form = Atom "code"; _ }; c] -> Code (code st c)
@@ -978,8 +1023,8 @@ let body st (decl : decl) sexp =
     (match callee st f name with
     | Some params when List.compare_length_with params 1 <> 0 ->
       fail_at f
-        "The initialiser %s must take one parameter (the IO world); it has %d"
-        (display_name name) (List.length params)
+        (Wrong_initialiser_arity
+           { initialiser = name; params = List.length params })
     | Some _ | None -> ());
     Init name
   | List [{ form = Atom "import"; _ }; unit_name] ->
@@ -1008,8 +1053,8 @@ let is_boxed_only (decl : decl) =
 let add_new ~line_of ~what sexp name seen =
   match String_map.find_opt name seen with
   | Some (earlier : sexp) ->
-    fail_at sexp "%s %s is given twice; first at line %d" what
-      (display_name name) (line_of earlier.start)
+    fail_at sexp
+      (Given_twice { what; name; first_line = line_of earlier.start })
   | None -> String_map.add name sexp seen
 
 let read_items ~file ~module_name ~line_of items =
@@ -1037,7 +1082,7 @@ let read_items ~file ~module_name ~line_of items =
             missing )
         | List ({ form = Atom "init-order"; _ } :: names) -> (
           match init_order with
-          | Some _ -> fail_at sexp "Second init-order; expected one at most"
+          | Some _ -> fail_at sexp Duplicate_init_order
           | None -> headers, inductives, Some names, missing)
         | List [{ form = Atom "missing"; _ }; name] ->
           headers, inductives, init_order, name :: missing
@@ -1059,9 +1104,7 @@ let read_items ~file ~module_name ~line_of items =
       (fun sexp ->
         let name = string ~what:"declaration name" sexp in
         if String_map.mem name declared
-        then
-          fail_at sexp "Declaration %s is both declared and missing"
-            (display_name name);
+        then fail_at sexp (Declared_and_missing name);
         sexp, name)
       (List.rev missing)
   in
@@ -1144,9 +1187,7 @@ let read_items ~file ~module_name ~line_of items =
           (fun seen sexp ->
             let name = string ~what:"declaration name" sexp in
             if not (String_map.mem name declared)
-            then
-              fail_at sexp "init-order names %s, which is not declared"
-                (display_name name);
+            then fail_at sexp (Init_order_of_undeclared name);
             add_new ~line_of ~what:"Initialised declaration" sexp name seen)
           String_map.empty names
       in
@@ -1161,6 +1202,11 @@ let read_items ~file ~module_name ~line_of items =
   }
 
 let format_version = "8"
+
+(** The first form of a file. *)
+let header = Printf.sprintf "(lcnf %s \"module\")" format_version
+
+let reexport = "re-export it with the exporter of this compiler"
 
 (** The source location of the text of [contents] between two offsets. *)
 let location_in ~file contents ~start ~stop =
@@ -1185,42 +1231,173 @@ let location_in ~file contents ~start ~stop =
 
 let read_file file =
   let contents =
-    report_errors ~file (fun () ->
-        try In_channel.with_open_bin file In_channel.input_all
-        with Sys_error msg -> error "%s" msg)
+    try In_channel.with_open_bin file In_channel.input_all
+    with Sys_error msg ->
+      raise (Error (Location.in_file file, Cannot_read msg))
   in
   let line_of offset =
     (location_in ~file contents ~start:offset ~stop:offset).loc_start.pos_lnum
   in
-  let header = Printf.sprintf "(lcnf %s \"module\")" format_version in
-  let reexport = "re-export it with the exporter of this compiler" in
-  match
-    report_errors ~file (fun () ->
-        match parse_sexps contents with
-        | { form =
-              List
-                [ { form = Atom "lcnf"; _ };
-                  ({ form = Atom version; _ } as version_sexp);
-                  module_name ];
-            _
-          }
-          :: items ->
-          if not (String.equal version format_version)
-          then
-            fail_at version_sexp
-              "This file is in version %s of the LCNF format, but this \
-               compiler reads version %s: %s"
-              version format_version reexport;
-          read_items ~file
-            ~module_name:(string ~what:"module name" module_name)
-            ~line_of items
-        | first :: _ ->
-          fail_at first "Expected %s, got %a: %s" header print_sexp first
-            reexport
-        | [] -> fail_between 0 0 "Expected %s, got an empty file" header)
-  with
-  | t -> t
-  | exception Error_at (start, stop, msg) ->
-    Location.raise_errorf
-      ~loc:(location_in ~file contents ~start ~stop)
-      "%s" msg
+  try
+    match parse_sexps contents with
+    | { form =
+          List
+            [ { form = Atom "lcnf"; _ };
+              ({ form = Atom version; _ } as version_sexp);
+              module_name ];
+        _
+      }
+      :: items ->
+      if not (String.equal version format_version)
+      then fail_at version_sexp (Wrong_version version);
+      read_items ~file
+        ~module_name:(string ~what:"module name" module_name)
+        ~line_of items
+    | first :: _ ->
+      fail_at first
+        (Not_an_lcnf_file (Some (Format.asprintf "%a" print_sexp first)))
+    | [] -> fail_between 0 0 (Not_an_lcnf_file None)
+  with Error_at (start, stop, error) ->
+    raise (Error (location_in ~file contents ~start ~stop, error))
+
+(* Reporting of errors *)
+
+let plural n word = Printf.sprintf "%d %s%s" n word (if n = 1 then "" else "s")
+
+let rec report_error ppf error =
+  let open Format_doc in
+  let name = display_name in
+  match error with
+  | Cannot_read msg -> fprintf ppf "%s" msg
+  | Unterminated_string ->
+    fprintf ppf
+      "Unterminated string; expected a closing quote before the end of the file"
+  | Invalid_hex_escape ->
+    fprintf ppf "Expected two hexadecimal digits after \\x"
+  | Unknown_escape ->
+    fprintf ppf
+      "Unknown escape in a string; expected \\\", \\\\ or \\x followed by two \
+       hexadecimal digits"
+  | Unclosed_list ->
+    fprintf ppf "Expected ')' for this list; reached the end of the file"
+  | Unmatched_parenthesis -> fprintf ppf "Unmatched ')'"
+  | Expected { expected; found } ->
+    fprintf ppf "Expected %s, got %s" expected found
+  | Out_of_range { what; max; found } ->
+    fprintf ppf "Expected a decimal %s in [0, %d], got %d" what max found
+  | Unknown_type_name type_name ->
+    fprintf ppf "Unknown type %S; expected one of %s" type_name
+      (String.concat ", " (List.map fst ty_names))
+  | Scalar_field_of_wrong_type { offset; ty } ->
+    fprintf ppf
+      "Scalar field at byte %d has type %s; expected UInt8, UInt16, UInt32, \
+       UInt64, Float or Float32"
+      offset (ty_name ty)
+  | Scalar_field_out_of_place { offset; ty; ssize } ->
+    fprintf ppf
+      "Scalar field at byte %d (%s) overlaps another or lies outside the %d \
+       bytes of scalars"
+      offset (ty_name ty) ssize
+  | Constructor_out_of_order { ctor; cidx; position } ->
+    fprintf ppf "Constructor %s has index %d; expected %d, its position"
+      (name ctor) cidx position
+  | Too_many_constructors_with_fields { type_name; count } ->
+    fprintf ppf
+      "Type %s has %d constructors with fields; at most %d are supported"
+      (name type_name) count (Config.max_tag + 1)
+  | Too_many_fields_before_scalars { ctor; type_name; size } ->
+    fprintf ppf
+      "Constructor %s of type %s has scalar fields and %d object fields; at \
+       most %d object fields are supported in a constructor with scalar fields"
+      (name ctor) (name type_name) size max_values_before_scalars
+  | Variable_bound_twice var ->
+    fprintf ppf "Variable %d is bound twice in this declaration" var
+  | Unknown_constructor ctor ->
+    fprintf ppf "Unknown constructor %s: no type of the file has it" (name ctor)
+  | Unknown_type type_name ->
+    fprintf ppf "Unknown type %s: not in the file" (name type_name)
+  | Unknown_declaration decl ->
+    fprintf ppf "Unknown declaration %s: neither declared nor listed as missing"
+      (name decl)
+  | Closure_applied_to_no_arguments var ->
+    fprintf ppf
+      "Application of closure %d to no arguments; expected at least one" var
+  | Wrong_number_of_fields { ctor; found } ->
+    fprintf ppf "Constructor %s has %s; got %d" (name ctor.ctor_name)
+      (plural ctor.size "object field")
+      found
+  | Ctoridx_call_mismatch { var; found } ->
+    fprintf ppf "Expected a call whose last argument is %d, got %s" var found
+  | Wrong_number_of_arguments { callee; params; found } ->
+    fprintf ppf "Call to %s expects %s, got %d" (name callee)
+      (plural params "argument") found
+  | Partial_application_to_all_arguments { callee; args; params } ->
+    fprintf ppf "Partial application of %s to %s; it has %s, so expected fewer"
+      (name callee) (plural args "argument")
+      (plural params "parameter")
+  | Partial_application_of_unboxed callee ->
+    fprintf ppf
+      "Partial application of %s, which takes or returns unboxed values; \
+       expected a function that takes and returns boxed values"
+      (name callee)
+  | Uset_of_unallocated var ->
+    fprintf ppf "uset of variable %d, which is not bound to a new constructor"
+      var
+  | Uset_out_of_range { index; ctor } ->
+    fprintf ppf
+      "uset of field %d of %s, whose word-sized scalars are fields %d to %d"
+      index (name ctor.ctor_name) ctor.size
+      (ctor.size + ctor.usize - 1)
+  | Field_set_twice { index; var } ->
+    fprintf ppf "Field %d of variable %d is set twice" index var
+  | Sset_of_unallocated var ->
+    fprintf ppf "sset of variable %d, which is not bound to a new constructor"
+      var
+  | Sset_with_wrong_base { ctor; base } ->
+    fprintf ppf "sset of %s with base %d; expected %d" (name ctor.ctor_name)
+      base (ctor.size + ctor.usize)
+  | Sset_of_missing_scalar { ctor; ty; offset } ->
+    fprintf ppf "%s has no scalar of type %s at byte %d" (name ctor.ctor_name)
+      (ty_name ty) offset
+  | Scalar_set_twice { offset; var } ->
+    fprintf ppf "The scalar at byte %d of variable %d is set twice" offset var
+  | Literal_of_wrong_type { literal; var; ty } ->
+    fprintf ppf "Literal of type %s bound to variable %d of type %s"
+      (ty_name literal) var (ty_name ty)
+  | Duplicate_alternative ctor ->
+    fprintf ppf "Second alternative for %s in this match" (name ctor)
+  | Alternative_of_other_type { ctor; ctor_type; type_name } ->
+    fprintf ppf "Alternative %s is a constructor of %s, not of %s" (name ctor)
+      (name ctor_type) (name type_name)
+  | Duplicate_default -> fprintf ppf "Second default in this match"
+  | Unexpected_parameters { what; count } ->
+    fprintf ppf "%s must have no parameters, got %d" what count
+  | Wrong_initialiser_arity { initialiser; params } ->
+    fprintf ppf
+      "The initialiser %s must take one parameter (the IO world); it has %d"
+      (name initialiser) params
+  | Given_twice { what; name = given; first_line } ->
+    fprintf ppf "%s %s is given twice; first at line %d" what (name given)
+      first_line
+  | Duplicate_init_order ->
+    fprintf ppf "Second init-order; expected one at most"
+  | Declared_and_missing decl ->
+    fprintf ppf "Declaration %s is both declared and missing" (name decl)
+  | Init_order_of_undeclared decl ->
+    fprintf ppf "init-order names %s, which is not declared" (name decl)
+  | Wrong_version version ->
+    fprintf ppf
+      "This file is in version %s of the LCNF format, but this compiler reads \
+       version %s: %s"
+      version format_version reexport
+  | Not_an_lcnf_file (Some found) ->
+    fprintf ppf "Expected %s, got %s: %s" header found reexport
+  | Not_an_lcnf_file None -> fprintf ppf "Expected %s, got an empty file" header
+  | In_declaration (decl, error) ->
+    fprintf ppf "In declaration %s: %a" (name decl) report_error error
+
+let () =
+  Location.register_error_of_exn (function
+    | Error (loc, error) ->
+      Some (Location.error_of_printer ~loc report_error error)
+    | _ -> None)

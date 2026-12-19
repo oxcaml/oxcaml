@@ -240,7 +240,7 @@ let define_constant acc t (env : E.t)
     B.let_cont cont [param]
       ~handler:(B.bind_boxed t env decl.result (Simple.var var) ~body:store)
       ~body:
-        (L.in_declaration decl.name (fun () ->
+        (Lcnf_error.in_declaration decl (fun () ->
              value (E.with_return env cont decl.result)))
   in
   match constant_body with
@@ -369,25 +369,17 @@ let define_module_block t ~module_symbol (roots : L.decl list) ~hidden
         match closure (decl.name ^ "._boxed") with
         | Some boxed -> boxed
         | None ->
-          L.error
-            "The root %s takes or returns unboxed values, and there is no \
-             declaration %s._boxed of its boxed version"
-            (L.display_name decl.name) (L.display_name decl.name))
+          Lcnf_error.error ?loc:decl.loc (Root_without_boxed_version decl.name))
     | Constant _ | Lazy_constant _ -> (
       match String_map.find_opt decl.name constant_values with
       | Some value -> value
-      | None ->
-        L.error "The root %s is a constant that this unit does not define"
-          (L.display_name decl.name))
+      | None -> Lcnf_error.error ?loc:decl.loc (Root_not_computed decl.name))
     | Imported _ | Inlined_constant _ | Recomputed_constant _ | Runtime _
     | External _ | Missing_extern _ | Missing_declaration | Unsupported_global _
       ->
       (* The exporter only marks as roots the declarations that have code or are
          computed by an initialiser. *)
-      L.error
-        "The root %s is imported or external; expected a declaration with code \
-         or computed by an initialiser"
-        (L.display_name decl.name)
+      Lcnf_error.error ?loc:decl.loc (Root_without_code decl.name)
   in
   B.create_static_let t
     [Bound_static.Pattern.block_like module_symbol]

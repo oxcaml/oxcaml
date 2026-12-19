@@ -4,6 +4,7 @@
  (name flambda2_from_lcnf)
  (wrapped true)
  (modules
+  lcnf_error
   lcnf_names
   lcnf_types
   lcnf_ctor

@@ -47,10 +47,8 @@ let check_unit_name compilation_unit (program : L.t) =
   let actual = Compilation_unit.name_as_string compilation_unit in
   if not (String.equal expected actual)
   then
-    L.error
-      "This file holds the Lean module %s, which must be compiled as the unit \
-       %s (%s.cmx), not %s"
-      program.module_name expected expected actual
+    Lcnf_error.error
+      (Wrong_unit_name { module_name = program.module_name; expected; actual })
 
 let required_globals acc (t : G.t) ~imported_unit =
   let compilation_unit = G.compilation_unit t in
@@ -70,7 +68,7 @@ let required_globals acc (t : G.t) ~imported_unit =
 
 let convert ~machine_width ~compilation_unit ~runtime_field ~imported_unit
     (program : L.t) : result =
-  L.report_errors ~file:program.file @@ fun () ->
+  Lcnf_error.in_file program.file @@ fun () ->
   check_unit_name compilation_unit program;
   let t =
     G.create ~machine_width ~compilation_unit ~runtime:runtime_field

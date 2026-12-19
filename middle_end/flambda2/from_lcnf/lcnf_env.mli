@@ -56,8 +56,8 @@ val with_declaration : t -> Lcnf.decl -> dbg:Debuginfo.t -> t
 (** Binds a variable of the LCNF code to a Flambda 2 simple. *)
 val add_var : t -> Lcnf.binder -> Simple.t -> t
 
-(** Raises {!Lcnf.Error} if the variable is not bound, as do the next three
-    functions. *)
+(** Raises {!Lcnf_error.Error} if the variable is not bound, as do the next
+    three functions. *)
 val find_var : t -> Lcnf.var -> Simple.t * Lcnf.ty
 
 (** The simple bound to a variable. *)

@@ -54,5 +54,5 @@ val field : lookup -> string -> int option
 (** The position of a function that the compiler itself calls, and which every
     version of the runtime provides. If Lean's runtime has no equivalent
     function, the name starts with [oxcaml_], so that Lean code cannot refer to
-    it. Raises {!Lcnf.Error} if the runtime lacks the function. *)
+    it. Raises {!Lcnf_error.Error} if the runtime lacks the function. *)
 val required_field : lookup -> string -> int

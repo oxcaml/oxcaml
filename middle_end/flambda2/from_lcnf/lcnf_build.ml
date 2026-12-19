@@ -234,15 +234,6 @@ let unboxed_load t (ctor : Lcnf_ctor.t) ~field ~(ty : L.ty) block : P.t option =
           block ))
     (Lcnf_ctor.mixed_shape (Lcnf_ctor.layout ctor))
 
-let lean_location (loc : L.location) : Location.t =
-  let position ~line ~column : Lexing.position =
-    { pos_fname = loc.file; pos_lnum = line; pos_bol = 0; pos_cnum = column }
-  in
-  { loc_start = position ~line:loc.line ~column:loc.column;
-    loc_end = position ~line:loc.end_line ~column:loc.end_column;
-    loc_ghost = false
-  }
-
 let decl_debuginfo (t : G.t) (decl : L.decl) =
   match decl.loc with
   | None -> Debuginfo.none
@@ -256,4 +247,4 @@ let decl_debuginfo (t : G.t) (decl : L.decl) =
         ~assume_zero_alloc:Zero_alloc_utils.Assume_info.none
         (Ident.create_local (L.display_name decl.name))
     in
-    Debuginfo.from_location (S.of_location ~scopes (lean_location loc))
+    Debuginfo.from_location (S.of_location ~scopes loc)

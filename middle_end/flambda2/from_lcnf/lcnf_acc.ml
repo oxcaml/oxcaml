@@ -129,9 +129,6 @@ let report_problems t (program : L.t) =
                program.module_name reason))
         reasons
     else
-      L.error
-        "Cannot compile the Lean module %s:%s\n\
-         With -lean-stub-missing-externs, the module compiles, and the program \
-         fails if it reaches any of this code."
-        program.module_name
-        (String.concat "" (List.map (fun reason -> "\n  " ^ reason) reasons))
+      Lcnf_error.error
+        ~loc:(Location.in_file program.file)
+        (Unsupported_code { module_name = program.module_name; reasons })

@@ -84,7 +84,7 @@ val record_unsupported : t -> string -> unit
 (** The recorded reasons, in the order in which they were first recorded. *)
 val unsupported : t -> string list
 
-(** Raises {!Lcnf.Error} if some code could not be translated, or if Lean
+(** Raises {!Lcnf_error.Error} if some code could not be translated, or if Lean
     provided no code for a declaration. With [-lean-stub-missing-externs], this
     function instead reports each such problem as an alert of kind
     [lean_unsupported], which [-alert] controls. The program then fails at run

@@ -26,7 +26,6 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-module L = Lcnf
 module String_set = Misc.Stdlib.String.Set
 
 let module_name = "Lean_runtime"
@@ -87,8 +86,4 @@ let field (lookup : lookup) name =
 let required_field (lookup : lookup) name =
   match lookup name with
   | Some field -> field
-  | None ->
-    L.error
-      "The Lean runtime (%s) lacks %s, which this compiler calls: the runtime \
-       does not match the compiler"
-      module_name name
+  | None -> Lcnf_error.error (Runtime_lacks name)
