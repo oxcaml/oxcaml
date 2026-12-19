@@ -35,8 +35,7 @@
    action returns its result. An [IO] action returns [Ok result] or
    [Error error], which has the same layout as Lean's [EST.Out]. *)
 
-(* Lean's [IO.Error], with the same constructors in the same order. Unboxed
-   fields are stored after the others. *)
+(* Unboxed fields are stored after the others. *)
 type io_error =
   | Already_exists of string option * string * int#
   | Other_error of string * int#
@@ -290,7 +289,7 @@ let decode_error ?file message =
   | Some error -> decode_unix_error ?file error
   | None -> Other_error (message, untag 0)
 
-let[@inline] protect ?file f : _ io =
+let protect ?file f : _ io =
   match f () with
   | result -> Ok result
   | exception Sys_error message -> Error (decode_error ?file message)
@@ -308,12 +307,12 @@ let nul_error s =
 (* As in Lean, a path (or another string passed to the system) that contains a
    NUL byte is rejected before it reaches the system. The system would treat the
    string as ending at that byte, so a path would name a different file. *)
-let[@inline] without_nul strings f : _ io =
+let without_nul strings f : _ io =
   match List.find_opt (fun s -> String.contains s '\000') strings with
   | Some s -> Error (nul_error s)
   | None -> f ()
 
-(* Streams: Lean's [IO.FS.Stream], with the same fields in the same order. *)
+(* Streams *)
 
 type stream =
   { flush : unit -> unit io;
@@ -338,10 +337,6 @@ let blocked wait ~some =
     true
   | None -> if some then false else raise Sys_blocked_io
 
-(* Text from outside the program is converted to valid UTF-8 in the same way as
-   by Lean's [lean_mk_string_from_bytes]. Each invalid sequence, consisting of a
-   byte that does not start a character and the continuation bytes after it, is
-   replaced by U+FFFD. *)
 let make_valid_utf_8 bytes =
   if String.is_valid_utf_8 bytes
   then bytes
@@ -643,12 +638,6 @@ type stream_key =
   | Stdout
   | Stderr
 
-let stdin_stream = Stdin
-
-let stdout_stream = Stdout
-
-let stderr_stream = Stderr
-
 let replaced (key : stream_key) (stream : stream) =
   let stream =
     Some (Lean_share.share (Lean_value.unsafe_from_obj (Obj.repr stream)))
@@ -733,22 +722,22 @@ let default_stdout () =
 let default_stderr () =
   output_stream ~buffering:Unbuffered ~writes:stderr_writes Out_channel.stderr
 
-let lean_get_stdin () = current stdin_stream default_stdin
+let lean_get_stdin () = current Stdin default_stdin
 
-let lean_get_stdout () = current stdout_stream default_stdout
+let lean_get_stdout () = current Stdout default_stdout
 
-let lean_get_stderr () = current stderr_stream default_stderr
+let lean_get_stderr () = current Stderr default_stderr
 
 let set (key : stream_key) default (stream : stream) : stream =
   let old = current key default in
   replaced key stream;
   old
 
-let lean_get_set_stdin stream = set stdin_stream default_stdin stream
+let lean_get_set_stdin stream = set Stdin default_stdin stream
 
-let lean_get_set_stdout stream = set stdout_stream default_stdout stream
+let lean_get_set_stdout stream = set Stdout default_stdout stream
 
-let lean_get_set_stderr stream = set stderr_stream default_stderr stream
+let lean_get_set_stderr stream = set Stderr default_stderr stream
 
 (* Handles: Lean's [IO.FS.Handle]. A handle has an input channel if it can read
    and an output channel if it can write. A handle that does both has two
@@ -830,7 +819,7 @@ let holds_lock files holds =
    reader of a pipe waiting for the end of its input, or a process waiting for a
    file lock. While this holds, code that waits for something outside the
    program collects from time to time. *)
-let[@inline] awaited () =
+let awaited () =
   Atomic.get written_pipes > 0 || Atomic.get held_locks > 0
 
 let input_of_channels = function
@@ -1009,7 +998,7 @@ let make_handle ?(pipe = false) channels =
    (a child, for its pipes), must therefore remain reachable for as long as [f]
    uses the channels or waits for something that needs them open. This matches
    Lean, where the argument of a call is alive until the call returns. *)
-let[@inline] using (value : 'a) f =
+let using (value : 'a) f =
   match f () with
   | result ->
     ignore (Sys.opaque_identity value : 'a);
@@ -1214,17 +1203,19 @@ let lean_io_prim_handle_read handle count =
 let lean_io_prim_handle_get_line handle =
   input_of handle (fun ?wait input -> read_line ?wait handle.ended input)
 
-let lean_io_prim_handle_write handle bytes =
+(* Writes [size] bytes to the handle with [output], then flushes it. *)
+let write_with handle ~size output =
   match handle.channels with
-  | Reads _ -> no_writes ~size:(Lean_sarray.size bytes)
-  | Writes _ | Both _ ->
-    output_of handle (fun output -> output_byte_array output bytes)
+  | Reads _ -> no_writes ~size
+  | Writes _ | Both _ -> output_of handle output
+
+let lean_io_prim_handle_write handle bytes =
+  write_with handle ~size:(Lean_sarray.size bytes) (fun output ->
+      output_byte_array output bytes)
 
 let lean_io_prim_handle_put_str handle string =
-  match handle.channels with
-  | Reads _ -> no_writes ~size:(String.length string)
-  | Writes _ | Both _ ->
-    output_of handle (fun output -> Out_channel.output_string output string)
+  write_with handle ~size:(String.length string) (fun output ->
+      Out_channel.output_string output string)
 
 let lean_io_prim_handle_flush handle =
   locked handle (fun channels ->
@@ -1400,8 +1391,7 @@ let lean_chmod path mode =
   without_nul [path] @@ fun () ->
   protect ~file:path (fun () -> Unix.chmod path (tag mode))
 
-(* [IO.FS.DirEntry]s, as pairs of root and file name, in the order returned by
-   [readdir]. [lean_runtime.ml] creates the array. Here and below, the names
+(* The entries are in the order returned by [readdir]. Here and below, the names
    returned by the system are converted to valid UTF-8, as in Lean. *)
 let read_dir_entries path =
   without_nul [path] @@ fun () ->
@@ -1449,9 +1439,7 @@ let lean_io_app_path () =
         (User_error
            "failed to resolve symbolic links when locating application")
 
-(* Lean's [IO.FS.SystemTime] and [IO.FS.Metadata]. A time is [Int] seconds and
-   [UInt32] nanoseconds. The file type is [dir], [file], [symlink] or
-   [other]. *)
+(* A time is [Int] seconds and [UInt32] nanoseconds. *)
 type system_time =
   { sec : Lean_nat.lean_int;
     nsec : int#
@@ -1574,7 +1562,6 @@ let lean_io_mono_ms_now () =
   Lean_nat.lean_uint64_to_nat
     (unbox_int64 (Int64.unsigned_div (now_nanos ()) 1_000_000L))
 
-
 (* As in Lean, a count too large for a byte array is an [ENOMEM] error, the
    whole array is allocated before it is filled, and only a failure to open the
    device names the device. *)
@@ -1608,8 +1595,6 @@ let lean_io_get_random_bytes count =
               fill 0;
               Lean_sarray.Byte_array.of_buffer buffer)))
 
-(* [IO.sleep] and [dbgSleep]: sleeps for at least [ms] milliseconds, measured by
-   the clock of [lean_io_mono_ms_now]. *)
 let lean_dbg_sleep ms (f : unit -> 'a) =
   (* Something outside the program, such as a child that writes to a pipe whose
      handle the program has dropped, may be waiting for a handle to be closed
@@ -1639,9 +1624,6 @@ let lean_io_timeit message (f : unit -> 'a io) =
   let (_ : unit io) = (lean_get_stderr ()).put_str text () in
   result
 
-(* Allocations are not profiled. As Lean built without [RUNTIME_STATS] does,
-   this function prints a message to that effect on the standard error of the
-   task, after [f] has run. *)
 let lean_io_allocprof message (f : unit -> 'a io) =
   let result = f () in
   let text =
@@ -2132,8 +2114,6 @@ let lean_io_process_child_try_wait (_ : stdio_config) child : int option io =
           reap_children ();
           Mutex.protect process.lock (fun () -> exit_code_now process)))
 
-(* A process group is signalled even after its leader has exited. A process that
-   has exited and been waited for is not signalled. *)
 let lean_io_process_child_kill (_ : stdio_config) child force : unit io =
   let process = child.process in
   let signal = if tag force <> 0 then Sys.sigkill else Sys.sigterm in
@@ -2277,9 +2257,7 @@ let error_to_string (error : io_error) =
   | Unsupported_operation (details, code) ->
     described "unsupported operation" code (Some details)
 
-(* This is not a function of Lean's runtime, hence its name. The compiler emits
-   a call to it on the result of each action run when a module is initialised.
-   An initialiser that fails ends the program as the [main] function generated
+(* An initialiser that fails ends the program as the [main] function generated
    by Lean does, regardless of the entry point of the program. Lean has not
    started the task manager at that point, so the program does not wait for
    tasks. In any case, nothing can catch an exception raised while a unit is
