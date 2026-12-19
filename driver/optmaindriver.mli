@@ -13,13 +13,17 @@
 (*                                                                        *)
 (**************************************************************************)
 
-(* [main argv ppf] runs the compiler with arguments [argv], printing any
-   errors encountered to [ppf], and returns the exit code.
+(* [main unix ~realpath ~readlink argv ppf] runs the compiler with arguments
+   [argv], printing any errors encountered to [ppf], and returns the exit code.
+   [realpath] and [readlink] are [Unix.realpath] and [Unix.readlink], which
+   return [None] if the call fails. The Lean driver uses them.
 
    NB: Due to internal state in the compiler, calling [main] twice during
    the same process is unsupported. *)
 val main
    : (module Compiler_owee.Unix_intf.S)
+  -> realpath:(string -> string option)
+  -> readlink:(string -> string option)
   -> string array
   -> Format.formatter
   -> flambda2:(module Optcomp_intf.Flambda2)

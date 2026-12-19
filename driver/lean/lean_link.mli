@@ -51,6 +51,8 @@ exception Error of error
 val report_error : Format.formatter -> error -> unit
 
 val link_inputs :
+  realpath:(string -> string option) ->
+  readlink:(string -> string option) ->
   compile_entry_point:(source_file:string -> output_prefix:string -> unit) ->
   obj_ext:string ->
   lib_ext:string ->

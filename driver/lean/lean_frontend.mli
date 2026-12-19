@@ -82,6 +82,8 @@ exception Error of error
 val report_error : Format.formatter -> error -> unit
 
 val compile :
+  realpath:(string -> string option) ->
+  readlink:(string -> string option) ->
   interface:(source_file:string -> output_prefix:string -> unit) ->
   implementation:(source_file:string -> output_prefix:string -> unit) ->
   create_archive:(string list -> string -> unit) ->
@@ -89,10 +91,13 @@ val compile :
   lib_ext:string ->
   string ->
   string
-(** [compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file]
-    compiles the Lean source [file] and returns the name of the [.cmx] file of
-    its unit. [interface] and [implementation] each compile one generated file.
-    [create_archive objects target] creates a library.
+(** [compile ~realpath ~readlink ~interface ~implementation ~create_archive
+     ~obj_ext ~lib_ext file] compiles the Lean source [file] and returns the
+    name of the [.cmx] file of its unit. [interface] and [implementation] each
+    compile one generated file. [create_archive objects target] creates a
+    library. [realpath] and [readlink] are [Unix.realpath] and [Unix.readlink],
+    which return [None] if the call fails. They cannot be referenced from the
+    compiler's library.
 
     Without [-lean-library], the function writes the [.cmi], [.cmx] and object
     files of the unit at its output prefix. In the Lean directory, it writes the
@@ -161,11 +166,9 @@ val check_flags : inputs:string list -> unit
     linking is given to a command that does not link a program. This is called
     before any file is compiled. *)
 
-val set_unix : (module Compiler_owee.Unix_intf.S) -> unit
-(** Supplies the functions of [Unix] needed by the driver, which cannot be
-    referenced from the compiler's library. *)
-
 val link_inputs :
+  realpath:(string -> string option) ->
+  readlink:(string -> string option) ->
   implementation:(source_file:string -> output_prefix:string -> unit) ->
   obj_ext:string ->
   lib_ext:string ->
@@ -199,4 +202,5 @@ val link_inputs :
     If a [.cmx] file on the command line was compiled against a different
     version of the unit of another [.cmx] file on the command line, the link
     fails with an error that names both files. With [-lean-library], the version
-    of the library is checked as during compilation. *)
+    of the library is checked as during compilation. [realpath] and [readlink]
+    are as for {!compile}. *)

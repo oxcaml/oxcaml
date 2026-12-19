@@ -272,8 +272,8 @@ let module_extensions = [ ".olean.server"; ".olean.private"; ".ir"; ".ir.sig" ]
 (* Compiles the module of [file] against a library. The files of the module
    are written beside [output_prefix], and nothing else is written except in
    a temporary directory. *)
-let compile_with_library compilers ~library ~export ~file ~root ~components
-    ~unit ~output_prefix =
+let compile_with_library ~realpath ~readlink compilers ~library ~export ~file
+    ~root ~components ~unit ~output_prefix =
   Lean_directory.check_library library;
   Lean_paths.check_no_colon ~what:"The Lean library" library;
   Lean_records.check_versions ~dir:library ~export ~record:false;
@@ -288,7 +288,9 @@ let compile_with_library compilers ~library ~export ~file ~root ~components
      with [..] after a link to the library would escape the check. *)
   if List.exists (String.equal "..") (String.split_on_char '/' output_prefix)
   then raise (Error (Parent_in_output { file; output = output_prefix }));
-  let library_path = Lean_paths.real_path_components library in
+  let library_path =
+    Lean_paths.real_path_components ~realpath ~readlink library
+  in
   let unit_outputs =
     List.map (( ^ ) output_prefix)
       [
@@ -310,7 +312,10 @@ let compile_with_library compilers ~library ~export ~file ~root ~components
   in
   List.iter
     (fun output ->
-      if Lean_paths.is_below (Lean_paths.resolved_path output) ~dir:library_path
+      if
+        Lean_paths.is_below
+          (Lean_paths.resolved_path ~realpath ~readlink output)
+          ~dir:library_path
       then raise (Error (Output_in_library { file; output; library })))
     (unit_outputs @ module_outputs);
   let known = output_dir :: Lean_paths.include_directories () in
@@ -414,7 +419,8 @@ let check_supported file =
 let given_include_dirs = ref None
 let added_include_dirs = ref []
 
-let compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file =
+let compile ~realpath ~readlink ~interface ~implementation ~create_archive
+    ~obj_ext ~lib_ext file =
   check_supported file;
   let compilers =
     { interface; implementation; create_archive; obj_ext; lib_ext }
@@ -485,8 +491,8 @@ let compile ~interface ~implementation ~create_archive ~obj_ext ~lib_ext file =
             compile_with_cache compilers ~export ~file ~root ~components ~unit
               ~output_prefix
         | Some library ->
-            compile_with_library compilers ~library ~export ~file ~root
-              ~components ~unit ~output_prefix
+            compile_with_library ~realpath ~readlink compilers ~library ~export
+              ~file ~root ~components ~unit ~output_prefix
       with Sys_error message -> raise (Error (System_error { file; message })));
   Lean_paths.explicit (output_prefix ^ obj_ext)
 
@@ -579,15 +585,14 @@ let check_flags ~inputs =
   | Some (_ : bool) when not linking -> raise (Error Task_fibers_without_link)
   | Some _ | None -> ()
 
-let set_unix = Lean_paths.set_unix
-
-let link_inputs ~implementation ~obj_ext ~lib_ext objects =
+let link_inputs ~realpath ~readlink ~implementation ~obj_ext ~lib_ext objects =
   let compile_entry_point ~source_file ~output_prefix =
     with_options_of_generated_files (fun () ->
         Warnings.without_warnings (fun () ->
             implementation ~source_file ~output_prefix))
   in
-  Lean_link.link_inputs ~compile_entry_point ~obj_ext ~lib_ext objects
+  Lean_link.link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext
+    ~lib_ext objects
 
 let report_error_doc ppf = function
   | Needed_unit_not_found { file; unit; cmx } ->

@@ -73,16 +73,24 @@ val explicit : string -> string
 
 (** {2 Paths} *)
 
-val set_unix : (module Compiler_owee.Unix_intf.S) -> unit
-(** Supplies [Unix.realpath] and [Unix.readlink], which cannot be referenced
-    from the compiler's library. *)
+(** The functions below take [Unix.realpath] and [Unix.readlink], which cannot
+    be referenced from the compiler's library. Each returns [None] if the call
+    fails. *)
 
-val resolved_path : string -> string list
+val resolved_path :
+  realpath:(string -> string option) ->
+  readlink:(string -> string option) ->
+  string ->
+  string list
 (** The components of a path after resolving symbolic links, both in its parent
     directories and in the path itself. Neither the path nor its nearest parents
     need exist. *)
 
-val real_path_components : string -> string list
+val real_path_components :
+  realpath:(string -> string option) ->
+  readlink:(string -> string option) ->
+  string ->
+  string list
 (** The components of a path after resolving symbolic links, by [realpath] if
     the path exists. *)
 

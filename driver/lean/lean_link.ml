@@ -235,7 +235,8 @@ let warn_about_mains_not_run found =
                   last))
   | (_, None) :: _ | [] -> ()
 
-let link_inputs ~compile_entry_point ~obj_ext ~lib_ext objects =
+let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
+    objects =
   (* The locations of the records of the units compiled from Lean, and of the
      archive of the units of Lean's libraries. *)
   let record_of, lean_lib =
@@ -278,8 +279,8 @@ let link_inputs ~compile_entry_point ~obj_ext ~lib_ext objects =
           in
           if
             Lean_paths.is_below
-              (Lean_paths.resolved_path target)
-              ~dir:(Lean_paths.real_path_components library)
+              (Lean_paths.resolved_path ~realpath ~readlink target)
+              ~dir:(Lean_paths.real_path_components ~realpath ~readlink library)
           then raise (Error (Output_in_library { output = target; library })));
       List.iter Lean_paths.add_include_directory
         (lean_lib :: Lean_paths.runtime_include_dirs);

@@ -94,53 +94,44 @@ let runtime_dir = "+lean_runtime"
 let runtime_archive = "lean_runtime"
 let runtime_include_dirs = [ "+unix"; runtime_dir ]
 
-(* [Unix.realpath] and [Unix.readlink], which cannot be referenced from the
-   compiler's library. The driver supplies them (see [set_unix]). *)
-let realpath = ref (fun path -> path)
-let readlink = ref (fun _ -> raise Not_found)
-
-let set_unix unix =
-  let module Unix = (val unix : Compiler_owee.Unix_intf.S) in
-  (realpath := fun path -> Unix.realpath path);
-  readlink := fun path -> Unix.readlink path
-
 (* The greatest number of symbolic links followed when resolving a path.
    Linux has the same limit. *)
 let max_symbolic_links = 40
 
-let rec resolve ~depth path =
+let rec resolve ~realpath ~readlink ~depth path =
   (* The parent is resolved first, so that a [..] after a link in it is
      not cancelled textually. *)
   let path =
-    match !realpath (Filename.dirname path) with
-    | parent when Sys.file_exists (Filename.dirname path) ->
+    match realpath (Filename.dirname path) with
+    | Some parent when Sys.file_exists (Filename.dirname path) ->
         parent / Filename.basename path
-    | _ | (exception _) -> path
+    | Some _ | None -> path
   in
   match List.rev (path_components path) with
   | [] -> []
   | leaf :: rev_parent -> (
       let parent = "/" ^ String.concat "/" (List.rev rev_parent) in
       let parent =
-        match !realpath parent with
-        | resolved when Sys.file_exists parent -> path_components resolved
-        | _ | (exception _) -> resolve ~depth parent
+        match realpath parent with
+        | Some resolved when Sys.file_exists parent -> path_components resolved
+        | Some _ | None -> resolve ~realpath ~readlink ~depth parent
       in
       let full = "/" ^ String.concat "/" (parent @ [ leaf ]) in
-      match !readlink full with
-      | target when depth < max_symbolic_links ->
-          resolve ~depth:(depth + 1)
+      match readlink full with
+      | Some target when depth < max_symbolic_links ->
+          resolve ~realpath ~readlink ~depth:(depth + 1)
             (if Filename.is_relative target then
                Filename.concat (Filename.dirname full) target
              else target)
-      | _ | (exception _) -> parent @ [ leaf ])
+      | Some _ | None -> parent @ [ leaf ])
 
-let resolved_path path = resolve ~depth:0 path
+let resolved_path ~realpath ~readlink path =
+  resolve ~realpath ~readlink ~depth:0 path
 
-let real_path_components path =
-  match !realpath path with
-  | resolved -> path_components resolved
-  | exception _ -> resolved_path path
+let real_path_components ~realpath ~readlink path =
+  match realpath path with
+  | Some resolved -> path_components resolved
+  | None -> resolved_path ~realpath ~readlink path
 
 let is_below path ~dir =
   Misc.Stdlib.List.is_prefix ~equal:String.equal dir ~of_:path

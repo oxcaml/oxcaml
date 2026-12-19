@@ -20,9 +20,9 @@ let usage = "Usage: ocamlopt <options> <files>\nOptions are:"
 module Options = Oxcaml_args.Make_optcomp_options
         (Oxcaml_args.Default.Optmain)
 
-let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
+let main unix ~realpath ~readlink argv ppf
+    ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
   Clflags.set_target Clflags.Target.Native;
-  Lean_frontend.set_unix unix;
   let columns =
     match Sys.getenv "COLUMNS" with
     | exception Not_found -> None
@@ -120,7 +120,8 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
     in
     Compenv.compile_lean_file :=
       Some
-        (Lean_frontend.compile ~create_archive:Compiler.create_archive
+        (Lean_frontend.compile ~realpath ~readlink
+           ~create_archive:Compiler.create_archive
            ~obj_ext:Compiler.ext_flambda_obj ~lib_ext:Compiler.ext_flambda_lib);
     Lean_frontend.check_flags ~inputs:(List.rev !inputs);
     if !Oxcaml_flags.lean_deps then begin
@@ -248,7 +249,7 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
           | None -> Compiler.default_executable_name
       in
       let objs =
-        Lean_frontend.link_inputs
+        Lean_frontend.link_inputs ~realpath ~readlink
           ~implementation:(fun ~source_file ~output_prefix ->
             Compiler.implementation ~start_from:Clflags.Compiler_pass.Parsing
               ~source_file ~output_prefix ~keep_symbol_tables:false)
