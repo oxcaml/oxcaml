@@ -240,6 +240,8 @@ let float32_of_uint64 i =
     let h = float32_of_int64_boxed h in
     unbox_float32 (f32_add h h)
 
+let[@inline] is_digit c = c >= '0' && c <= '9'
+
 let[@inline] byte_at s i = Char.code (String.unsafe_get s i)
 
 let[@inline] ordering c = untag (if c < 0 then 0 else if c = 0 then 1 else 2)

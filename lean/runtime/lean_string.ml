@@ -291,7 +291,6 @@ let lean_string_slice_to_nat (sl : slice) : nat option =
   (* Lean reads up to the end of the string when the slice ends beyond it. *)
   let start = index sl.start in
   let stop = min (index sl.stop) (String.length s) in
-  let is_digit c = c >= '0' && c <= '9' in
   let rec valid i prev_digit =
     if i >= stop
     then prev_digit

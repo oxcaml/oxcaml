@@ -38,7 +38,10 @@
    stored in a [big].
 
    Lean values have type [Obj.t] here, never [int]. OxCaml does not scan values
-   of type [int], so a big number must never be given type [int]. *)
+   of type [int], so a big number must never be given type [int].
+
+   The arithmetic on big numbers is written here because the runtime is
+   installed with the compiler, and so cannot depend on Zarith or GMP. *)
 
 (* The interface re-exports the boxing primitives of [Lean_prim]. *)
 include Lean_prim
@@ -80,6 +83,9 @@ let one = of_small 1
 
 (* Magnitudes *)
 
+(* The width of a limb. 31 is the largest width for which
+   [limb * limb + limb + carry] fits in an OxCaml [int], as the loops below
+   require. *)
 let bits = 31
 
 let base = 1 lsl bits
@@ -268,6 +274,7 @@ let mag_shift_right a k =
     let hi i = (limb a (i + d + 1) lsl (bits - s)) land mask in
     trim (Array.init (la - d) (fun i -> (a.(i + d) lsr s) lor hi i))
 
+(* The quotient and remainder of [a] divided by [d], for [0 < d < base]. *)
 let mag_divmod_limb a d =
   let n = Array.length a in
   let q = Array.make n 0 in
@@ -282,12 +289,14 @@ let mag_divmod_limb a d =
 (* Knuth's algorithm D, for [b] with at least two limbs. *)
 let mag_divmod_knuth a b =
   let n = Array.length b and m = Array.length a - Array.length b in
+  (* D1: normalise, so that the top limb of the divisor has its top bit set. *)
   let s = bits - bit_length b.(n - 1) in
   let v = shift_left_raw b 0 s (n + 1) in
   let u = shift_left_raw a 0 s (Array.length a + 1) in
   let q = Array.make (m + 1) 0 in
   let vtop = v.(n - 1) and v2 = v.(n - 2) in
   for j = m downto 0 do
+    (* D3: estimate the quotient digit [qhat]. *)
     let num = (u.(j + n) lsl bits) lor u.(j + n - 1) in
     let rec adjust qhat rhat =
       if rhat < base
@@ -296,6 +305,7 @@ let mag_divmod_knuth a b =
       else qhat
     in
     let qhat = adjust (num / vtop) (num mod vtop) in
+    (* D4: multiply and subtract. *)
     let borrow = ref 0 and carry = ref 0 in
     for i = 0 to n - 1 do
       let p = (qhat * v.(i)) + !carry in
@@ -311,6 +321,7 @@ let mag_divmod_knuth a b =
       q.(j) <- qhat
     end
     else begin
+      (* D6: add back, as [qhat] was one too large. *)
       let c = ref 0 in
       for i = 0 to n - 1 do
         let sum = u.(i + j) + v.(i) + !c in
@@ -337,9 +348,17 @@ let mag_bitwise f ~len a b =
   let n = len (Array.length a) (Array.length b) in
   trim (Array.init n (fun i -> f (limb a i) (limb b i)))
 
-let pad9 b n =
+(* Decimal conversions work on chunks of [decimal_chunk_digits] digits, which
+   are limbs below [decimal_chunk]. *)
+let decimal_chunk = 1_000_000_000
+
+let decimal_chunk_digits = 9
+
+(* Adds a chunk to [b], with leading zeros. *)
+let add_chunk b n =
   let s = Int.to_string n in
-  Buffer.add_string b (String.make (9 - String.length s) '0');
+  let zeros = decimal_chunk_digits - String.length s in
+  Buffer.add_string b (String.make zeros '0');
   Buffer.add_string b s
 
 let mag_to_decimal m =
@@ -347,18 +366,18 @@ let mag_to_decimal m =
     if Array.length m = 0
     then acc
     else
-      let q, r = mag_divmod_limb m 1_000_000_000 in
+      let q, r = mag_divmod_limb m decimal_chunk in
       chunks q (r :: acc)
   in
   match chunks m [] with
   | [] -> "0"
   | top :: rest ->
-    let b = Buffer.create ((9 * List.length rest) + 9) in
+    let b =
+      Buffer.create (decimal_chunk_digits * (List.length rest + 1))
+    in
     Buffer.add_string b (Int.to_string top);
-    List.iter (pad9 b) rest;
+    List.iter (add_chunk b) rest;
     Buffer.contents b
-
-let is_digit c = c >= '0' && c <= '9'
 
 (* The value of the digits of [s] from [start] to [stop], skipping
    underscores. *)
@@ -368,11 +387,11 @@ let mag_of_digits s start stop =
     then m
     else
       let rec chunk i v p =
-        if i >= stop || p = 1_000_000_000
+        if i >= stop || p = decimal_chunk
         then i, v, p
         else if s.[i] = '_'
         then chunk (i + 1) v p
-        else chunk (i + 1) ((v * 10) + Char.code s.[i] - 48) (p * 10)
+        else chunk (i + 1) ((v * 10) + Char.code s.[i] - Char.code '0') (p * 10)
       in
       let i, v, p = chunk i 0 1 in
       go (mag_mul_add_limb m p v) i
@@ -604,8 +623,11 @@ let lean_nat_hash (a : nat) =
 let lean_nat_big_to_decimal (n : nat) =
   if is_small n then Int.to_string (small n) else mag_to_decimal (nat_mag n)
 
+(* Any string of this many decimal digits, or fewer, denotes an immediate. *)
+let max_small_digits = 18
+
 let nat_of_digits s start stop =
-  if stop - start <= 18
+  if stop - start <= max_small_digits
   then of_small (int_of_string (String.sub s start (stop - start)))
   else nat_of_mag (mag_of_digits s start stop)
 

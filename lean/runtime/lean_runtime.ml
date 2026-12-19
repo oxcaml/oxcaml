@@ -340,7 +340,7 @@ let lean_ptr_addr (x : 'a) =
 (* Numerals in syntax: decimal digits, with underscores anywhere. *)
 
 let lean_decode_decimal_lit s : nat option =
-  let valid = String.for_all (fun c -> (c >= '0' && c <= '9') || c = '_') s in
+  let valid = String.for_all (fun c -> is_digit c || c = '_') s in
   let digits = String.concat "" (String.split_on_char '_' s) in
   if not valid
   then None

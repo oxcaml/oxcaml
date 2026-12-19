@@ -249,6 +249,9 @@ val float_of_uint64 : int64 -> float
 (** A [UInt64], given as its bits, as a [Float32]. *)
 val float32_of_uint64 : int64 -> float32_u
 
+(** Whether a character is a decimal digit. *)
+val is_digit : char -> bool
+
 (** The byte of a string at a position, as an [int]. The position must be at
     least 0 and less than the length of the string. This is not checked. *)
 val byte_at : string -> int -> int
