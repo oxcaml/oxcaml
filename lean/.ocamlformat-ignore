@@ -5,6 +5,9 @@
 # ocamlformat applies to the other files in this directory.
 runtime/lean_array.ml
 runtime/lean_array.mli
+runtime/lean_backoff.ml
+runtime/lean_backoff.mli
+runtime/lean_expr.ml
 runtime/lean_exit.ml
 runtime/lean_exit.mli
 runtime/lean_expr.mli

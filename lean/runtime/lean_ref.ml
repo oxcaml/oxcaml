@@ -64,13 +64,7 @@ type _ Effect.t +=
 (** How a domain waits for [ready ()] when no handler of [Yield] can suspend its
     task. [Lean_task] replaces this function so that a worker of its pool
     informs the pool that it is blocked while it waits. *)
-let rec sleep_until ready =
-  if not (ready ())
-  then (
-    Unix.sleepf 0.000_05;
-    sleep_until ready)
-
-let spinner = Atomic.make sleep_until
+let spinner = Atomic.make Lean_backoff.spin_until
 
 let set_spinner spin = Atomic.set spinner spin
 

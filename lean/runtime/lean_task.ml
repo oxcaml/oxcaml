@@ -411,12 +411,7 @@ let enqueued s item ~first =
    No code that polls runs while a mutex is held ([Sleep.with_lock]). *)
 
 module Sleep = Lean_task_sleep
-
-external now_nanos : unit -> (int64[@unboxed]) @@ portable
-  = "lean_monotonic_nanos_bytecode" "lean_monotonic_nanos"
-
-(** The time in nanoseconds on a monotonic clock, for computing intervals. *)
-let now () = Int64.to_int (now_nanos ())
+module Backoff = Lean_backoff
 
 (** How many domains are, or are about to be, asleep in [Sleep.done_]. *)
 let waiters = Atomic.make 0
@@ -459,7 +454,7 @@ let sleep_unless_woken ~ticket ~seen nanos =
 
 (** Sleeps until [finished ()], or for at most [nanos] nanoseconds if given. *)
 let sleep_until ?nanos finished =
-  let deadline = Option.map (fun nanos -> now () + nanos) nanos in
+  let deadline = Option.map (fun nanos -> Backoff.now () + nanos) nanos in
   Atomic.incr waiters;
   let rec sleep () =
     let seen = Atomic.get collections in
@@ -470,11 +465,13 @@ let sleep_until ?nanos finished =
     let left =
       match deadline with
       | None -> -1
-      | Some deadline -> Int.max 0 (deadline - now ())
+      | Some deadline -> Int.max 0 (deadline - Backoff.now ())
     in
     if (not finished) && left <> 0 then sleep_unless_woken ~ticket ~seen left;
     let over =
-      match deadline with None -> false | Some deadline -> now () >= deadline
+      match deadline with
+      | None -> false
+      | Some deadline -> Backoff.now () >= deadline
     in
     if not (finished || over) then sleep ()
   in
@@ -763,15 +760,6 @@ let register (promise : Obj.t) registration =
   if Atomic.fetch_and_add registered 1 > 2 * Int.max 1000 (Atomic.get swept)
   then ignore (sweep_promises () : int)
 
-(** The longest time, in nanoseconds, for which a domain waiting for something
-    that only a collection can bring about goes without a collection. The
-    interval starts at a hundredth of a second and is doubled each time. *)
-let longest_wait = 1_000_000_000
-
-let first_wait = 10_000_000
-
-let next_wait wait = Int.min longest_wait (2 * wait)
-
 (** When the last collection ended and how long it took, in nanoseconds. The
     duration is the elapsed time or, if it is longer, the processor time used by
     the program during the collection, as it is when many domains take part in
@@ -785,7 +773,7 @@ let collecting = Atomic.make 0
 
 (** How long after the last collection the next collection for dropped promises
     is due ([collect_for_promises]), for the whole program. *)
-let promise_wait = Atomic.make first_wait
+let promise_wait = Atomic.make Backoff.first_wait
 
 (** Runs a collection that [collecting] already counts, and removes it from the
     count when it is over, even if a finaliser raises an exception during the
@@ -794,14 +782,14 @@ let rec collect_claimed () =
   until_over collection ~over:(fun () -> Atomic.decr collecting)
 
 and collection () =
-  let start = now () in
+  let start = Backoff.now () in
   let start_cpu = Sys.time () in
   Gc.full_major ();
-  if sweep_promises () > 0 then Atomic.set promise_wait first_wait;
+  if sweep_promises () > 0 then Atomic.set promise_wait Backoff.first_wait;
   Atomic.incr collections;
   wake_workers ();
   wake_waiters ();
-  let stop = now () in
+  let stop = Backoff.now () in
   let cpu = Float.to_int ((Sys.time () -. start_cpu) *. 1e9) in
   Atomic.set last_collection (stop, Int.max cpu (stop - start))
 
@@ -821,7 +809,7 @@ let collect_after ~wait =
   if Atomic.compare_and_set collecting 0 1
   then (
     let ended, took = Atomic.get last_collection in
-    if now () - ended >= Int.max wait (10 * took)
+    if Backoff.now () - ended >= Int.max wait (10 * took)
     then (
       collect_claimed ();
       true)
@@ -831,7 +819,7 @@ let collect_after ~wait =
   else false
 
 (** [collect_after], at most once every hundredth of a second. *)
-let collect_if_due () = collect_after ~wait:first_wait
+let collect_if_due () = collect_after ~wait:Backoff.first_wait
 
 (** [collect_after], for a domain waiting for something that only a dropped
     promise can bring about. The interval is a hundredth of a second at first,
@@ -844,7 +832,8 @@ let collect_for_promises () =
   if Atomic.get unresolved > 0 && collect_after ~wait
   then (
     ignore
-      (Atomic.compare_and_set promise_wait wait (next_wait wait) : bool);
+      (Atomic.compare_and_set promise_wait wait (Backoff.next_wait wait)
+        : bool);
     true)
   else false
 
@@ -978,7 +967,8 @@ let spawn_failed =
       if (not capacity) && not (Atomic.exchange reported true)
       then report "could not create a domain for tasks"
 
-(** When the pool last failed to create a domain, on the clock of [now]. *)
+(** When the pool last failed to create a domain, on the clock of
+    [Backoff.now]. *)
 let last_failed_spawn = Atomic.make 0
 
 (** Restores the limit on the number of workers, which a failure to create a
@@ -988,7 +978,7 @@ let last_failed_spawn = Atomic.make 0
 let allow_spawns () =
   if
     (Atomic.get scheduler).worker_limit < hard_worker_limit
-    && now () - Atomic.get last_failed_spawn >= first_wait
+    && Backoff.now () - Atomic.get last_failed_spawn >= Backoff.first_wait
   then update (fun s -> { s with worker_limit = hard_worker_limit }, ())
 
 (** The state of the scheduler once a domain created for dedicated tasks has
@@ -1081,7 +1071,7 @@ and spawn_worker () =
     (* No domain can be created at present, so the pool is limited to the
        workers that it has until [allow_spawns] lets it try again. If the pool
        has no domain at all, the queued items are run in the calling domain. *)
-    Atomic.set last_failed_spawn (now ());
+    Atomic.set last_failed_spawn (Backoff.now ());
     let workers =
       update (fun s ->
           let left = s.workers - 1 in
@@ -1158,7 +1148,7 @@ and run_dedicated item =
 and worker () =
   adopt_minor_heap ();
   Atomic.Loc.set [%atomic.loc (context ()).in_pool] true;
-  work ~wait:first_wait
+  work ~wait:Backoff.first_wait
 
 (** A worker with nothing to run sleeps until there is something to run. While
     tasks are suspended, any of which may be waiting for a promise that only a
@@ -1193,10 +1183,10 @@ and work ~wait =
     run_item item ~fiber:(Atomic.get fibers);
     update (fun s -> { s with idle = s.idle + 1 }, ());
     settled ();
-    work ~wait:first_wait
+    work ~wait:Backoff.first_wait
   | None ->
     let timed = Atomic.get suspended_tasks > 0 in
-    let start = now () in
+    let start = Backoff.now () in
     Sleep.with_lock Sleep.pool (fun () ->
         let s = Atomic.get scheduler in
         (* The dropped promises are checked last: a finaliser of this domain can
@@ -1207,10 +1197,10 @@ and work ~wait =
           && Atomic.get collections = seen
           && not (has_dropped ())
         then Sleep.wait Sleep.pool (if timed then wait else -1));
-    if timed && now () - start >= wait
+    if timed && Backoff.now () - start >= wait
     then (
       ignore (collect_for_promises () : bool);
-      work ~wait:(next_wait wait))
+      work ~wait:(Backoff.next_wait wait))
     else work ~wait
 
 (** Resolves the dropped promises to [none], as Lean does. All the promises
@@ -1308,7 +1298,7 @@ and handler ~priority : (unit, unit) Effect.Deep.handler =
                  first, regardless of their priority. The task being waited for
                  may be one of them, with a lower priority. *)
               let suspended = suspended continuation ~priority:0 in
-              if (Atomic.get scheduler).queued = 0 then Unix.sleepf 0.000_05;
+              if (Atomic.get scheduler).queued = 0 then Backoff.pause ();
               enqueue (Resume suspended) ~first:false)
         | _ -> None)
   }
@@ -1463,12 +1453,12 @@ let worker_resumes () = update (fun s -> { s with blocked = s.blocked - 1 }, ())
     be because a promise has been dropped in the meantime, collects unless
     another domain has just done so. Returns how long to sleep the next time. *)
 let sleep_or_collect ~wait woken =
-  let start = now () in
+  let start = Backoff.now () in
   sleep_until ~nanos:wait woken;
-  if now () - start >= wait
+  if Backoff.now () - start >= wait
   then (
     ignore (collect_for_promises () : bool);
-    next_wait wait)
+    Backoff.next_wait wait)
   else wait
 
 (** Calls [drain_dropped ()], unless the code running in this domain holds a
@@ -1512,9 +1502,8 @@ let rec worker_spins ready =
       run_item item ~fiber:true;
       worker_spins ready
     | None ->
-      while not (ready () || needs_help (Atomic.get scheduler)) do
-        Unix.sleepf 0.000_05
-      done;
+      Backoff.spin_until (fun () ->
+          ready () || needs_help (Atomic.get scheduler));
       worker_resumes ();
       worker_spins ready
 
@@ -1526,10 +1515,7 @@ let () =
            program waits for this task to continue, as it does in Lean, whose
            workers also spin in this case. *)
         asleep_until (fun () -> true) (fun () -> worker_spins ready)
-      else
-        while not (ready ()) do
-          Unix.sleepf 0.000_05
-        done)
+      else Backoff.spin_until ready)
 
 (** A domain outside the pool waits for [finished ()]. If the pool is quiet, a
     task can now only be finished by another domain outside the pool, or by the
@@ -1566,9 +1552,9 @@ let sleeps finished =
   asleep_until finished @@ fun () ->
   let context = context () in
   if Atomic.Loc.get [%atomic.loc context.in_pool]
-  then worker_waits ~wait:first_wait finished
+  then worker_waits ~wait:Backoff.first_wait finished
   else if Atomic.Loc.exchange [%atomic.loc context.asleep] true
-  then outside_waits ~wait:first_wait finished
+  then outside_waits ~wait:Backoff.first_wait finished
   else
     let dedicated = Atomic.Loc.get [%atomic.loc context.dedicated] in
     let main = Domain.is_main_domain () in
@@ -1576,7 +1562,7 @@ let sleeps finished =
     if dedicated then count_dedicated (-1);
     if main then Atomic.set main_asleep true;
     if dedicated || main then settled ();
-    outside_waits ~wait:first_wait finished;
+    outside_waits ~wait:Backoff.first_wait finished;
     if main then Atomic.set main_asleep false;
     if dedicated then count_dedicated 1;
     Atomic.decr outside_waiting;
@@ -1895,7 +1881,7 @@ let finalize () =
     in
     collect_promises ();
     run_queued ();
-    Atomic.set promise_wait first_wait;
+    Atomic.set promise_wait Backoff.first_wait;
     let quiet_now () =
       quiet (Atomic.get scheduler)
       && (not (sleeper_woken ()))
@@ -1909,9 +1895,9 @@ let finalize () =
         wait_until_quiet ~wait)
     in
     let rec settle resolved =
-      wait_until_quiet ~wait:first_wait;
+      wait_until_quiet ~wait:Backoff.first_wait;
       collect_promises ();
-      wait_until_quiet ~wait:first_wait;
+      wait_until_quiet ~wait:Backoff.first_wait;
       let now_resolved = Atomic.get dropped_resolved in
       if now_resolved <> resolved then settle now_resolved
     in
