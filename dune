@@ -1399,6 +1399,4 @@
   otherlibs/dynlink/dynlink.cma
   otherlibs/dynlink/dynlink.cmxa
   middle_end/flambda2/from_lambda/flambda2_from_lambda.cma
-  middle_end/flambda2/from_lambda/flambda2_from_lambda.cmxa
-  middle_end/flambda2/from_lcnf/flambda2_from_lcnf.cma
-  middle_end/flambda2/from_lcnf/flambda2_from_lcnf.cmxa))
+  middle_end/flambda2/from_lambda/flambda2_from_lambda.cmxa))

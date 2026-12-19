@@ -13,8 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
-(* [main unix ~realpath ~readlink argv ppf] runs the compiler with arguments
-   [argv], printing any errors encountered to [ppf], and returns the exit code.
+(* [main argv ppf] runs the compiler with arguments [argv], printing any
+   errors encountered to [ppf], and returns the exit code.
    [realpath] and [readlink] are [Unix.realpath] and [Unix.readlink], which
    return [None] if the call fails. The Lean driver uses them.
 
