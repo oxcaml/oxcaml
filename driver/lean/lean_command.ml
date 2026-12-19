@@ -75,7 +75,14 @@ let run_lean ~what ~path ?stdout arguments =
   | 127 -> lean_not_found ~what
   | status -> raise (Error (Lean_failed { what; status; command }))
 
-let exporter_files = [ "LcnfExport.lean"; "LcnfInterface.lean" ]
+(* The modules that the exporter imports, each after the modules that it
+   imports. *)
+let exporter_modules = [ "LcnfInterface" ]
+
+let module_file name =
+  List.fold_left ( / ) "" (String.split_on_char '.' name) ^ ".lean"
+
+let exporter_files = "LcnfExport.lean" :: List.map module_file exporter_modules
 
 let export_directory ?(files = exporter_files) () =
   let installed = Config.standard_library / "lean_export" in
@@ -117,19 +124,19 @@ let exporting ~file components =
   Printf.sprintf "%s: the export of the module %s from Lean" file
     (String.concat "." components)
 
-let make_interface_olean ~dir ~export =
-  if not (Sys.file_exists (dir / "LcnfInterface.olean")) then
-    run_lean
-      ~what:
-        (Printf.sprintf "Compiling the exporter's LcnfInterface.lean into %s"
-           dir)
-      ~path:[ dir ]
-      [
-        "--root=" ^ export;
-        "-o";
-        dir / "LcnfInterface.olean";
-        export / "LcnfInterface.lean";
-      ]
+let compile_exporter_modules ~dir ~export =
+  List.iter
+    (fun name ->
+      let file = module_file name in
+      let olean = dir / (Filename.remove_extension file ^ ".olean") in
+      if not (Sys.file_exists olean) then begin
+        Lean_paths.make_directory (Filename.dirname olean);
+        run_lean
+          ~what:(Printf.sprintf "Compiling the exporter's %s into %s" file dir)
+          ~path:[ dir ]
+          [ "--root=" ^ export; "-o"; olean; export / file ]
+      end)
+    exporter_modules
 
 let print_imports files =
   let export = export_directory ~files:[ "LcnfDeps.lean" ] () in

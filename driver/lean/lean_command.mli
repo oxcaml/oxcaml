@@ -59,7 +59,8 @@ val elaborate :
     the [.olean] file [olean]. The options of [-leanopt] are passed to Lean. *)
 
 val exporter_files : string list
-(** The source files of the exporter, which Lean runs. *)
+(** The source files of the exporter, which Lean runs: [LcnfExport.lean] and the
+    files of the modules that it imports. *)
 
 val export_directory : ?files:string list -> unit -> string
 (** The directory containing the exporter, which is a Lean program. This is
@@ -67,9 +68,9 @@ val export_directory : ?files:string list -> unit -> string
     is installed. It is the first such directory that contains [files], by
     default {!exporter_files}. *)
 
-val make_interface_olean : dir:string -> export:string -> unit
-(** Compiles into [dir] the module [LcnfInterface], which the exporter imports,
-    unless it has been compiled already. *)
+val compile_exporter_modules : dir:string -> export:string -> unit
+(** Compiles into [dir] each module that the exporter imports, unless it has
+    been compiled already. *)
 
 val run_exporter :
   what:string -> path:string list -> export:string -> string list -> unit

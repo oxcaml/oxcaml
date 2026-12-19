@@ -234,7 +234,7 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
   Lean_records.check_versions ~dir ~export ~record:true;
   Lean_paths.add_include_directory dir;
   List.iter Lean_paths.add_include_directory Lean_paths.runtime_include_dirs;
-  Lean_command.make_interface_olean ~dir ~export;
+  Lean_command.compile_exporter_modules ~dir ~export;
   let olean = List.fold_left ( / ) dir components ^ ".olean" in
   Lean_paths.make_directory (Filename.dirname olean);
   let record = dir / (unit ^ Lean_records.ext_record) in
@@ -509,7 +509,7 @@ let make_library compilers dir =
   Lean_records.check_versions ~dir ~export ~record:true;
   List.iter Lean_paths.add_include_directory
     (dir :: Lean_paths.runtime_include_dirs);
-  Lean_command.make_interface_olean ~dir ~export;
+  Lean_command.compile_exporter_modules ~dir ~export;
   let export_what =
     Printf.sprintf "the export of the modules of the library %s from Lean" dir
   in
