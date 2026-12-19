@@ -56,13 +56,34 @@ ocamlopt=("$root/_build/_bootinstall/bin/ocamlopt" -nostdlib
   -I "$root/_build/default/stdlib/build" -I "$root/_build/default/runtime")
 read -r -a cc <<< "${CC:-cc}"
 
+# dune_field FILE FIELD
+# Prints the elements of the first field (FIELD ELEMENT...) of the dune file
+# FILE, one per line, however the field is laid out. Fails if there is no
+# such field, if it is empty, or if an element is not a plain name.
+dune_field() {
+  perl -e '
+    use strict;
+    use warnings;
+    my ($file, $field) = @ARGV;
+    open my $in, "<", $file or die "$file: $!\n";
+    my $text = do { local $/; <$in> };
+    # Comments, which run to the end of the line.
+    $text =~ s/;.*//g;
+    $text =~ /\(\Q$field\E(\s[^()]*)?\)/
+      or die "$file: cannot read the field ($field ...)\n";
+    my @elements = split " ", $1 // "";
+    @elements or die "$file: the field ($field) is empty\n";
+    for (@elements) {
+      /^\w+$/ or die "$file: ($field ...) contains $_, which is not a name\n";
+    }
+    print "$_\n" for @elements;' "$1" "$2"
+}
+
 mkdir -p "$dir"
 cd "$dir"
 
 # The C stubs are those listed in otherlibs/unix/dune.
-stubs=$(awk '/foreign_stubs/ { f = 1; next }
-  f && /^ *\)$/ { exit }
-  f { print $1 }' "$unix/dune")
+stubs=$(dune_field "$unix/dune" names)
 objects=()
 for stub in $stubs; do
   "${cc[@]}" -c -O2 -fno-strict-aliasing -fwrapv -D_FILE_OFFSET_BITS=64 \
@@ -80,13 +101,8 @@ cp "$unix/unix.mli" "$unix/unix.ml" .
 cp "$runtime"/*.ml "$runtime"/*.mli "$runtime"/*.c .
 # The C stubs and the modules, in the order of compilation, are those listed
 # in lean/runtime/dune.
-stubs=$(awk '/foreign_stubs/ { f = 1 }
-  f && /\(names/ { n = 1; next }
-  n && /\)/ { sub(/\).*/, ""); print $1; exit }
-  n { print $1 }' "$runtime/dune")
-modules=$(awk '/^ \(modules$/ { f = 1; next }
-  f { last = /\)/; sub(/\).*/, ""); print $1; if (last) exit }' \
-  "$runtime/dune")
+stubs=$(dune_field "$runtime/dune" names)
+modules=$(dune_field "$runtime/dune" modules)
 objects=()
 for stub in $stubs; do
   "${cc[@]}" -c -O2 -fno-strict-aliasing -fwrapv -I "$root/runtime" \
