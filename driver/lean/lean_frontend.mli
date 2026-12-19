@@ -84,7 +84,12 @@ val report_error : Format.formatter -> error -> unit
 type compilers = {
   interface : source_file:string -> output_prefix:string -> unit;
   implementation : source_file:string -> output_prefix:string -> unit;
-  lcnf_implementation : source_file:string -> output_prefix:string -> unit;
+  lcnf_implementation :
+    required_units:string list ->
+    library_unit:bool ->
+    source_file:string ->
+    output_prefix:string ->
+    unit;
   create_archive : string list -> string -> unit;
   obj_ext : string;
   lib_ext : string;

@@ -108,7 +108,7 @@ let unsupported t = List.rev t.unsupported
 (* Lean only compiles a module if everything that its code refers to has code or
    is an external function. A declaration without code is therefore treated as
    an error, like the other problems. *)
-let report_problems t (program : L.t) =
+let report_problems t ~stub_missing_externs (program : L.t) =
   let missing =
     List.map
       (fun name ->
@@ -119,7 +119,7 @@ let report_problems t (program : L.t) =
   | [] -> ()
   | _ :: _ as problems ->
     let in_file = Location.in_file program.file in
-    if !Oxcaml_flags.lean_stub_missing_externs
+    if stub_missing_externs
     then
       List.iter
         (fun (loc, reason) ->

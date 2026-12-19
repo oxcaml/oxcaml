@@ -69,14 +69,15 @@ type error =
 
 exception Error of error
 
-let with_required_units units f =
-  Oxcaml_flags.lean_required_units := units;
-  Fun.protect f ~finally:(fun () -> Oxcaml_flags.lean_required_units := [])
-
 type compilers = {
   interface : source_file:string -> output_prefix:string -> unit;
   implementation : source_file:string -> output_prefix:string -> unit;
-  lcnf_implementation : source_file:string -> output_prefix:string -> unit;
+  lcnf_implementation :
+    required_units:string list ->
+    library_unit:bool ->
+    source_file:string ->
+    output_prefix:string ->
+    unit;
   create_archive : string list -> string -> unit;
   obj_ext : string;
   lib_ext : string;
@@ -101,16 +102,17 @@ let with_options_of_generated_files f =
    which are [source_prefix] followed by [.mli] and [.lcnf]. Warnings are
    disabled for the interface, since the user cannot act on a warning about
    a generated file. *)
-let compile_unit compilers ~search ~source_prefix ~output_prefix unit =
+let compile_unit compilers ~search ~library_unit ~source_prefix ~output_prefix
+    unit =
   with_options_of_generated_files (fun () ->
       Warnings.without_warnings (fun () ->
           compilers.interface ~source_file:(source_prefix ^ ".mli")
             ~output_prefix);
-      with_required_units (Lean_records.initialised_imports ~search unit)
-        (fun () ->
-          compilers.lcnf_implementation
-            ~source_file:(source_prefix ^ Lean_records.ext_lcnf)
-            ~output_prefix))
+      compilers.lcnf_implementation
+        ~required_units:(Lean_records.initialised_imports ~search unit)
+        ~library_unit
+        ~source_file:(source_prefix ^ Lean_records.ext_lcnf)
+        ~output_prefix)
 
 (* Compiles the units of Lean's libraries that the exporter wrote to [dir]
    and that have not been compiled yet, and adds them to the record of
@@ -135,9 +137,6 @@ let compile_library_units compilers ~dir units =
     && List.exists (Hashtbl.mem compiled)
          (Lean_records.dependencies ~search unit)
   in
-  let library_unit_refs : Misc.ref_and_value list =
-    [ R (Oxcaml_flags.lean_library_unit, true); R (Clflags.for_package, None) ]
-  in
   (* Each list of units given to this function has the dependencies of a unit
      before the unit. *)
   let compile_if_needed unit =
@@ -151,9 +150,11 @@ let compile_library_units compilers ~dir units =
       (not (Hashtbl.mem compiled unit))
       && ((not is_complete) || depends_on_compiled unit)
     then (
-      Misc.protect_refs library_unit_refs (fun () ->
-          compile_unit compilers ~search ~source_prefix:output_prefix
-            ~output_prefix unit);
+      Misc.protect_refs
+        [ R (Clflags.for_package, None) ]
+        (fun () ->
+          compile_unit compilers ~search ~library_unit:true
+            ~source_prefix:output_prefix ~output_prefix unit);
       Hashtbl.replace compiled unit ())
   in
   List.iter compile_if_needed units;
@@ -217,7 +218,8 @@ let check_needed_units ~file ~dir ~obj_ext units =
    writes its record [record], which describes how to run [main]. *)
 let finish_unit compilers ~file ~search ~source_prefix ~output_prefix ~record
     unit main =
-  compile_unit compilers ~search ~source_prefix ~output_prefix unit;
+  compile_unit compilers ~search ~library_unit:false ~source_prefix
+    ~output_prefix unit;
   Lean_records.check_marker ~file ~output_prefix ~obj_ext:compilers.obj_ext
     ~lib_ext:compilers.lib_ext;
   Lean_records.write_record record ~output_prefix ~obj_ext:compilers.obj_ext
@@ -383,14 +385,7 @@ let compile_with_library ~realpath ~readlink compilers ~library ~export ~file
    before anything is run or written. *)
 let check_supported file =
   Lean_paths.check_no_manifest file;
-  let classic =
-    match !Oxcaml_flags.Flambda2.classic_mode with
-    | Set classic -> classic
-    | Default ->
-        (Oxcaml_flags.Flambda2.default_for_opt_level !Oxcaml_flags.opt_level)
-          .classic_mode
-  in
-  if classic then raise (Error (Classic_mode file));
+  if Lean_compile.classic_mode () then raise (Error (Classic_mode file));
   (match Clflags.jsir_target () with
   | Some target ->
       raise
@@ -496,7 +491,8 @@ let compile_lean ~realpath ~readlink compilers file =
 let compile ~realpath ~readlink compilers file =
   if Filename.check_suffix file Lean_records.ext_lcnf then (
     let output_prefix = Compenv.output_prefix file in
-    compilers.lcnf_implementation ~source_file:file ~output_prefix;
+    compilers.lcnf_implementation ~required_units:[] ~library_unit:false
+      ~source_file:file ~output_prefix;
     output_prefix ^ compilers.obj_ext)
   else compile_lean ~realpath ~readlink compilers file
 

@@ -81,6 +81,7 @@ type t =
   { machine_width : Target_system.Machine_width.t;
     compilation_unit : Compilation_unit.t;
     runtime : Lcnf_runtime.lookup;
+    stub_missing_externs : bool;
     globals : global Name.Map.t;
     lazy_count : int;
     components : Lcnf_dependencies.component list
@@ -235,8 +236,8 @@ let closed_term ~runtime ~decls ~globals (c : L.code) =
       then Recomputed
       else Computed)
 
-let make_global compilation_unit ~runtime ~imported_unit ~decls ~globals ~cyclic
-    ~lazy_count (decl : L.decl) =
+let make_global compilation_unit ~runtime ~imported_unit ~stub_missing_externs
+    ~library_unit ~decls ~globals ~cyclic ~lazy_count (decl : L.decl) =
   let lazy_constant () =
     Lazy_constant
       { decl;
@@ -286,9 +287,8 @@ let make_global compilation_unit ~runtime ~imported_unit ~decls ~globals ~cyclic
     match Lcnf_runtime.field runtime c_name with
     | Some field -> Runtime { decl; field }
     | None
-      when !Oxcaml_flags.lean_stub_missing_externs
-           || !Oxcaml_flags.lean_library_unit
-              && Lcnf_runtime.is_runtime_name c_name ->
+      when stub_missing_externs
+           || (library_unit && Lcnf_runtime.is_runtime_name c_name) ->
       Missing_extern { decl; c_name }
     | None when Lcnf_runtime.is_runtime_name c_name ->
       (* A call by name of a function of Lean's runtime could not be linked. *)
@@ -310,8 +310,8 @@ let make_global compilation_unit ~runtime ~imported_unit ~decls ~globals ~cyclic
   | _, Extern_unsupported reason -> Unsupported_global reason
 
 (** The globals, and the number of them that are [Lazy_constant]. *)
-let make_globals compilation_unit ~runtime ~imported_unit ~components
-    (program : L.t) =
+let make_globals compilation_unit ~runtime ~imported_unit ~stub_missing_externs
+    ~library_unit ~components (program : L.t) =
   let missing =
     List.fold_left
       (fun globals name -> Name.Map.add name Missing_declaration globals)
@@ -339,8 +339,9 @@ let make_globals compilation_unit ~runtime ~imported_unit ~components
   List.fold_left
     (fun (globals, lazy_count) (decl : L.decl) ->
       let global =
-        make_global compilation_unit ~runtime ~imported_unit ~decls ~globals
-          ~cyclic ~lazy_count decl
+        make_global compilation_unit ~runtime ~imported_unit
+          ~stub_missing_externs ~library_unit ~decls ~globals ~cyclic
+          ~lazy_count decl
       in
       let lazy_count =
         match global with
@@ -354,20 +355,30 @@ let make_globals compilation_unit ~runtime ~imported_unit ~components
     (missing, 0) program.decls
 
 let create ~machine_width ~compilation_unit ~runtime ~imported_unit
-    (program : L.t) =
+    ~stub_missing_externs ~library_unit (program : L.t) =
   let components =
     Lcnf_dependencies.components program.decls ~init_order:program.init_order
   in
   let globals, lazy_count =
-    make_globals compilation_unit ~runtime ~imported_unit ~components program
+    make_globals compilation_unit ~runtime ~imported_unit ~stub_missing_externs
+      ~library_unit ~components program
   in
-  { machine_width; compilation_unit; runtime; globals; lazy_count; components }
+  { machine_width;
+    compilation_unit;
+    runtime;
+    stub_missing_externs;
+    globals;
+    lazy_count;
+    components
+  }
 
 let machine_width t = t.machine_width
 
 let compilation_unit t = t.compilation_unit
 
 let runtime t = t.runtime
+
+let stub_missing_externs t = t.stub_missing_externs
 
 let globals t = t.globals
 

@@ -37,9 +37,9 @@ module RE = Flambda2_simplify.Rebuilt_expr
 type result =
   { unit : Flambda_unit.t;
     code_slot_offsets : Slot_offsets.t Code_id.Map.t;
-    module_block_size : int;
+    main_module_block_format : Lambda.main_module_block_format;
     exported_symbols : Symbol.t list;
-    required_globals : Compilation_unit.t list
+    required_globals : Compilation_unit.Set.t
   }
 
 let check_unit_name compilation_unit (program : L.t) =
@@ -50,29 +50,19 @@ let check_unit_name compilation_unit (program : L.t) =
     Lcnf_error.error
       (Wrong_unit_name { module_name = program.module_name; expected; actual })
 
-let required_globals acc (t : G.t) ~imported_unit =
-  let compilation_unit = G.compilation_unit t in
-  let runtime =
-    if Acc.runtime_used acc
-    then Compilation_unit.Set.singleton Lcnf_runtime.unit
-    else Compilation_unit.Set.empty
-  in
-  let named_by_driver =
-    List.map imported_unit !Oxcaml_flags.lean_required_units
-  in
-  Compilation_unit.Set.union (G.imported_units t)
-    (Compilation_unit.Set.union runtime
-       (Compilation_unit.Set.of_list named_by_driver))
-  |> Compilation_unit.Set.remove compilation_unit
-  |> Compilation_unit.Set.elements
+let required_globals acc (t : G.t) =
+  let imported = G.imported_units t in
+  if Acc.runtime_used acc
+  then Compilation_unit.Set.add Lcnf_runtime.unit imported
+  else imported
 
 let convert ~machine_width ~compilation_unit ~runtime_field ~imported_unit
-    (program : L.t) : result =
+    ~stub_missing_externs ~library_unit (program : L.t) =
   Lcnf_error.in_file program.file @@ fun () ->
   check_unit_name compilation_unit program;
   let t =
     G.create ~machine_width ~compilation_unit ~runtime:runtime_field
-      ~imported_unit program
+      ~imported_unit ~stub_missing_externs ~library_unit program
   in
   let acc = Acc.create compilation_unit in
   let return_continuation =
@@ -97,7 +87,7 @@ let convert ~machine_width ~compilation_unit ~runtime_field ~imported_unit
   let translated =
     Lcnf_unit.create acc t env program ~module_symbol ~return_continuation
   in
-  Acc.report_problems acc program;
+  Acc.report_problems acc ~stub_missing_externs program;
   let unit =
     Flambda_unit.create ~return_continuation ~exn_continuation:exn_handler
       ~toplevel_my_alloc_region
@@ -106,17 +96,12 @@ let convert ~machine_width ~compilation_unit ~runtime_field ~imported_unit
   in
   { unit;
     code_slot_offsets = Acc.code_slot_offsets acc;
-    module_block_size = Lcnf_unit.module_block_size translated;
+    main_module_block_format =
+      Mb_struct
+        { mb_repr =
+            Module_value_only
+              { field_count = Lcnf_unit.module_block_size translated }
+        };
     exported_symbols = Lcnf_unit.exported_symbols translated;
-    required_globals = required_globals acc t ~imported_unit
+    required_globals = required_globals acc t
   }
-
-let unit result = result.unit
-
-let code_slot_offsets result = result.code_slot_offsets
-
-let module_block_size result = result.module_block_size
-
-let exported_symbols result = result.exported_symbols
-
-let required_globals result = result.required_globals

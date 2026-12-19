@@ -113,12 +113,16 @@ type global = private
 type t
 
 (** Classifies the declarations of a unit's file. [imported_unit] returns the
-    compilation unit of the given name, which the unit imports. *)
+    compilation unit of the given name, which the unit imports.
+    [stub_missing_externs] is the value of [-lean-stub-missing-externs].
+    [library_unit] is whether the unit is a unit of Lean's libraries. *)
 val create :
   machine_width:Target_system.Machine_width.t ->
   compilation_unit:Compilation_unit.t ->
   runtime:Lcnf_runtime.lookup ->
   imported_unit:(string -> Compilation_unit.t) ->
+  stub_missing_externs:bool ->
+  library_unit:bool ->
   Lcnf.t ->
   t
 
@@ -130,6 +134,9 @@ val compilation_unit : t -> Compilation_unit.t
 
 (** The positions of the values of the runtime. *)
 val runtime : t -> Lcnf_runtime.lookup
+
+(** Whether [-lean-stub-missing-externs] is given. *)
+val stub_missing_externs : t -> bool
 
 (** The globals of the unit, by name of declaration. *)
 val globals : t -> global Lcnf.Name.Map.t

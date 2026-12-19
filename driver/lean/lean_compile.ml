@@ -28,6 +28,7 @@
 
 type error =
   | Not_native
+  | Classic_mode
   | Stop_after of string
   | Print_types
   | Interface_not_found of string
@@ -42,16 +43,25 @@ type lcnf_to_cmm =
   ppf_dump:Format.formatter ->
   prefixname:string ->
   machine_width:Target_system.Machine_width.t ->
-  keep_symbol_tables:bool ->
   compilation_unit:Compilation_unit.t ->
-  source_file:string ->
   runtime_field:(string -> int option) ->
   imported_unit:(string -> Compilation_unit.t) ->
-  Cmm.phrase list * Lambda.main_module_block_format
+  stub_missing_externs:bool ->
+  library_unit:bool ->
+  string ->
+  Cmm.phrase list * Lambda.main_module_block_format * Compilation_unit.Set.t
+
+let classic_mode () =
+  match !Oxcaml_flags.Flambda2.classic_mode with
+  | Set classic -> classic
+  | Default ->
+      (Oxcaml_flags.Flambda2.default_for_opt_level !Oxcaml_flags.opt_level)
+        .classic_mode
 
 (* Compiles the LCNF file to an object file, and returns the format of the
    module block of its unit. *)
-let compile unix ~lcnf_to_cmm ~source_file (info : Compile_common.info) =
+let compile unix ~lcnf_to_cmm ~required_units ~library_unit ~source_file
+    (info : Compile_common.info) =
   let compilation_unit = info.module_name in
   let machine_width = Target_system.Machine_width.Sixty_four in
   let main_module_block_format = ref None in
@@ -70,14 +80,20 @@ let compile unix ~lcnf_to_cmm ~source_file (info : Compile_common.info) =
     ~pipeline:
       (Direct_to_cmm
          (fun ~ppf_dump ~prefixname (_ : Lambda.program) ->
-           let cmm, format =
-             lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width
-               ~keep_symbol_tables:true ~compilation_unit ~source_file
-               ~runtime_field:(Lean_lookup.runtime_field ~source_file)
-               ~imported_unit:
-                 (Lean_lookup.imported_unit ~source_file
-                    ~importer:compilation_unit)
+           let imported_unit =
+             Lean_lookup.imported_unit ~source_file ~importer:compilation_unit
            in
+           let cmm, format, required_globals =
+             lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width ~compilation_unit
+               ~runtime_field:(Lean_lookup.runtime_field ~source_file)
+               ~imported_unit
+               ~stub_missing_externs:!Oxcaml_flags.lean_stub_missing_externs
+               ~library_unit source_file
+           in
+           Compilation_unit.Set.iter Compilenv.require_global required_globals;
+           List.iter
+             (fun unit -> Compilenv.require_global (imported_unit unit))
+             required_units;
            main_module_block_format := Some format;
            cmm))
     ~sourcefile:(Some source_file)
@@ -88,8 +104,12 @@ let compile unix ~lcnf_to_cmm ~source_file (info : Compile_common.info) =
   | None ->
       Misc.fatal_error "Lean_compile.compile: the LCNF file was not translated"
 
-let implementation unix ~lcnf_to_cmm ~source_file ~output_prefix =
+let implementation unix ~lcnf_to_cmm ~required_units ~library_unit ~source_file
+    ~output_prefix =
   if not (Clflags.target_is_native ()) then error ~source_file Not_native;
+  (* The translator produces Flambda terms for Simplify, which classic mode
+     does not run. *)
+  if classic_mode () then error ~source_file Classic_mode;
   (match !Clflags.stop_after with
   | Some pass ->
       error ~source_file (Stop_after (Clflags.Compiler_pass.to_string pass))
@@ -141,7 +161,9 @@ let implementation unix ~lcnf_to_cmm ~source_file ~output_prefix =
             R (Oxcaml_flags.cfg_copy_propagation, true);
             R (Oxcaml_flags.align_loops, true);
           ]
-          (fun () -> compile unix ~lcnf_to_cmm ~source_file info)
+          (fun () ->
+            compile unix ~lcnf_to_cmm ~required_units ~library_unit ~source_file
+              info)
       in
       (* The .cmx file is written under another name, and renamed once the
          compilation has succeeded. A later compilation of the same command
@@ -166,6 +188,8 @@ let report_error ppf error =
       fprintf ppf
         "LCNF files are compiled to native code only: use ocamlopt for native \
          code"
+  | Classic_mode ->
+      fprintf ppf "LCNF files cannot be compiled in classic mode (-Oclassic)"
   | Stop_after pass ->
       fprintf ppf
         "-stop-after %s is not supported for LCNF files, which are always \

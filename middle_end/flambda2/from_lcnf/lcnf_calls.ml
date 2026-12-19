@@ -196,10 +196,10 @@ let site (env : E.t) =
 let stubbed = "; it was compiled with -lean-stub-missing-externs"
 
 (* Without the option, only a unit of Lean's libraries contains this message. *)
-let missing_extern_message env c_name =
+let missing_extern_message t env c_name =
   Printf.sprintf "%s, used %s, is not implemented in the OxCaml Lean runtime%s"
     c_name (site env)
-    (if !Oxcaml_flags.lean_stub_missing_externs then stubbed else "")
+    (if G.stub_missing_externs t then stubbed else "")
 
 let missing_declaration_message env name =
   Format.asprintf "%a, used %s, has no code because Lean provided none%s"
@@ -231,7 +231,7 @@ let full_application acc t env name args =
   | Runtime { decl; field } -> runtime_call t field decl args
   | External { decl; symbol } -> c_call symbol decl args
   | Missing_extern { c_name; decl = _ } ->
-    Failing_application (missing_extern_message env c_name)
+    Failing_application (missing_extern_message t env c_name)
   | Missing_declaration ->
     Failing_application (missing_declaration_message env name)
   | Unsupported_global reason -> unsupported_global name reason
@@ -251,7 +251,7 @@ let partial_application acc t env name args =
     apply (Runtime_field field)
   (* A closure that fails when it is called, so the arguments are dropped. *)
   | Missing_extern { c_name; decl = _ } ->
-    failing_closure acc t (missing_extern_message env c_name)
+    failing_closure acc t (missing_extern_message t env c_name)
   | Missing_declaration ->
     failing_closure acc t (missing_declaration_message env name)
   | Unsupported_global reason -> unsupported_global name reason

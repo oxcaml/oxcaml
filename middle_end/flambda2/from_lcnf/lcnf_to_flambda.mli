@@ -34,34 +34,32 @@
     compiled to code that fails if it is reached. *)
 
 (** The translation of a unit. *)
-type result
+type result =
+  { unit : Flambda_unit.t;
+    code_slot_offsets : Slot_offsets.t Code_id.Map.t;
+        (** The offsets of the slots that each function's code allocates. *)
+    main_module_block_format : Lambda.main_module_block_format;
+        (** The format of the module block, whose size is
+            {!Lcnf_unit.module_block_size}. *)
+    exported_symbols : Symbol.t list;  (** See {!Lcnf_unit.exported_symbols}. *)
+    required_globals : Compilation_unit.Set.t
+        (** The other units that this one refers to, with which it must be
+            linked. *)
+  }
 
 (** Translates the declarations of an LCNF file into a Flambda 2 unit. The
     driver provides the two functions that consult the typing environment.
     [runtime_field] returns the position of a value of the runtime (see
     {!Lcnf_runtime.lookup}). [imported_unit] returns the compilation unit of the
-    given name, which the unit imports. *)
+    given name, which the unit imports. [stub_missing_externs] is the value of
+    [-lean-stub-missing-externs]. [library_unit] is whether the unit is a unit
+    of Lean's libraries, as opposed to a module of the user. *)
 val convert :
   machine_width:Target_system.Machine_width.t ->
   compilation_unit:Compilation_unit.t ->
   runtime_field:(string -> int option) ->
   imported_unit:(string -> Compilation_unit.t) ->
+  stub_missing_externs:bool ->
+  library_unit:bool ->
   Lcnf.t ->
   result
-
-(** The Flambda 2 unit. *)
-val unit : result -> Flambda_unit.t
-
-(** The offsets of the slots that each function's code allocates. *)
-val code_slot_offsets : result -> Slot_offsets.t Code_id.Map.t
-
-(** The size of the module block (see {!Lcnf_unit.module_block_size}). *)
-val module_block_size : result -> int
-
-(** See {!Lcnf_unit.exported_symbols}. *)
-val exported_symbols : result -> Symbol.t list
-
-(** The other units with which this one must be linked. These are the units that
-    it refers to and the units named by the driver (see
-    [Oxcaml_flags.lean_required_units]). *)
-val required_globals : result -> Compilation_unit.t list

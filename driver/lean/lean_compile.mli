@@ -30,6 +30,7 @@
 
 type error =
   | Not_native
+  | Classic_mode
   | Stop_after of string
   | Print_types
   | Interface_not_found of string
@@ -41,22 +42,37 @@ type lcnf_to_cmm =
   ppf_dump:Format.formatter ->
   prefixname:string ->
   machine_width:Target_system.Machine_width.t ->
-  keep_symbol_tables:bool ->
   compilation_unit:Compilation_unit.t ->
-  source_file:string ->
   runtime_field:(string -> int option) ->
   imported_unit:(string -> Compilation_unit.t) ->
-  Cmm.phrase list * Lambda.main_module_block_format
+  stub_missing_externs:bool ->
+  library_unit:bool ->
+  string ->
+  Cmm.phrase list * Lambda.main_module_block_format * Compilation_unit.Set.t
 (** The type of [Flambda2.lcnf_to_cmm], which the compiler's library cannot
-    reference. *)
+    reference. The function translates the LCNF file of the given name, for the
+    unit [compilation_unit], and returns the Cmm code, the format of the unit's
+    module block and the other units that the code refers to. [runtime_field]
+    and [imported_unit] are the lookups in the typing environment that the
+    translation needs (see {!Lean_lookup}). [stub_missing_externs] is the value
+    of [-lean-stub-missing-externs]. [library_unit] is whether the unit is a
+    unit of Lean's libraries, as opposed to a module of the user. *)
+
+val classic_mode : unit -> bool
+(** Whether Flambda 2 is in classic mode, in which Lean code cannot be compiled.
+*)
 
 val implementation :
   (module Compiler_owee.Unix_intf.S) ->
   lcnf_to_cmm:lcnf_to_cmm ->
+  required_units:string list ->
+  library_unit:bool ->
   source_file:string ->
   output_prefix:string ->
   unit
 (** Compiles the LCNF file [source_file] to the [.cmx] file and the object file
     of the unit of [output_prefix]. The compiled interface of the unit must
-    exist. Raises {!Error}, reported at [source_file], if the file cannot be
-    compiled with the options of the command. *)
+    exist. The unit is linked with the units named by [required_units], even if
+    its code does not refer to them. [library_unit] is as for {!lcnf_to_cmm}.
+    Raises {!Error}, reported at [source_file], if the file cannot be compiled
+    with the options of the command. *)

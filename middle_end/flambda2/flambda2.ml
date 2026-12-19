@@ -435,28 +435,20 @@ let lambda_to_cmm ~ppf_dump ~prefixname ~machine_width ~keep_symbol_tables
   in
   Profile.record_call "flambda2" run
 
-let lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width ~keep_symbol_tables
-    ~compilation_unit ~source_file ~runtime_field ~imported_unit =
+let lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width ~compilation_unit
+    ~runtime_field ~imported_unit ~stub_missing_externs ~library_unit file =
   let run () =
-    (* The translator produces Flambda terms for Simplify, which classic mode
-       does not run. *)
-    if Flambda_features.classic_mode ()
-    then
-      Location.raise_errorf
-        ~loc:(Location.in_file source_file)
-        "LCNF files cannot be compiled in classic mode (-Oclassic)";
-    let result =
+    let { Lcnf_to_flambda.unit;
+          code_slot_offsets;
+          main_module_block_format;
+          exported_symbols;
+          required_globals
+        } =
       Profile.record_call "lcnf_to_flambda" (fun () ->
           Lcnf_to_flambda.convert ~machine_width ~compilation_unit
-            ~runtime_field ~imported_unit
-            (Lcnf.read_file source_file))
+            ~runtime_field ~imported_unit ~stub_missing_externs ~library_unit
+            (Lcnf.read_file file))
     in
-    let unit = Lcnf_to_flambda.unit result in
-    let code_slot_offsets = Lcnf_to_flambda.code_slot_offsets result in
-    let module_block_size = Lcnf_to_flambda.module_block_size result in
-    let exported_symbols = Lcnf_to_flambda.exported_symbols result in
-    let required_globals = Lcnf_to_flambda.required_globals result in
-    List.iter Compilenv.require_global required_globals;
     let { flambda; all_code; offsets; reachable_names } =
       flambda_to_flambda ~ppf_dump ~prefixname ~machine_width ~code_slot_offsets
         unit
@@ -473,10 +465,7 @@ let lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width ~keep_symbol_tables
       Flambda2_to_cmm.To_cmm.unit flambda ~machine_width ~all_code ~offsets
         ~reachable_names
     in
-    if not keep_symbol_tables then reset_symbol_tables ();
-    ( cmm,
-      Lambda.Mb_struct
-        { mb_repr = Module_value_only { field_count = module_block_size } } )
+    cmm, main_module_block_format, required_globals
   in
   Profile.record_call "flambda2" run
 
