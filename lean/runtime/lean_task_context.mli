@@ -1,0 +1,90 @@
+(******************************************************************************
+ *                                   OxCaml                                   *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                             Apache License 2.0                             *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Parts of this file are derived from Lean 4, which is                       *
+ * Copyright (c) Microsoft Corporation, Lean FRO, LLC, Amazon.com, Inc. or    *
+ * its affiliates, and other contributors, and is released under the Apache   *
+ * License, Version 2.0. Those parts have been modified.                      *
+ *                                                                            *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may    *
+ * not use this file except in compliance with the License. You may obtain a  *
+ * copy of the License in the file LICENSE in this directory, or at           *
+ *                                                                            *
+ *     http://www.apache.org/licenses/LICENSE-2.0                             *
+ *                                                                            *
+ * Unless required by applicable law or agreed to in writing, software        *
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT  *
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the   *
+ * License for the specific language governing permissions and limitations    *
+ * under the License.                                                         *
+ ******************************************************************************)
+
+@@ portable
+
+(** What the code running in each domain is doing, for [Lean_task]. Part of this
+    state belongs to the domain. The rest belongs to the task that the domain
+    is running: the task itself, its redirected streams, and the number of
+    references and thunks that it holds. A task in a fiber may move from one
+    domain to another at each wait, and that part of the state moves with it
+    ([suspended], [slice]). *)
+
+open Lean_task_cell
+
+(** The task being run, if any. *)
+val current : unit -> cell option
+
+val set_current : cell option -> unit
+
+(** Sets the task being run and returns the previous one. *)
+val exchange_current : cell option -> cell option
+
+(** The streams redirected by the code running in this domain. *)
+val streams : unit -> streams
+
+val set_streams : streams -> unit
+
+(** Whether the code running in the domain can be suspended when it waits. *)
+val in_fiber : unit -> bool
+
+(** Whether the domain is a worker of the pool. *)
+val in_pool : unit -> bool
+
+(** Records that the domain is a worker of the pool. *)
+val enter_pool : unit -> unit
+
+(** Whether the domain was created for dedicated tasks. *)
+val dedicated : unit -> bool
+
+(** Records that the domain was created for dedicated tasks. *)
+val set_dedicated : unit -> unit
+
+(** Records that the domain, which is not a worker, is counted as asleep in a
+    wait. Returns whether it was already counted. *)
+val fall_asleep : unit -> bool
+
+(** Records that the domain is no longer counted as asleep. *)
+val wake_up : unit -> unit
+
+(** Runs the function, which starts or resumes a fiber. If the first argument is
+    a suspended task, the state that belongs to it replaces that of this domain
+    while the function runs. For a new task, the function runs with no
+    redirected streams. *)
+val slice : suspended option -> (unit -> unit) -> unit
+
+(** Runs the function without the redirected streams of the caller, since a new
+    task starts with none, even when it runs on the stack of a task that waits
+    for it. The streams are then restored for the code running at that point,
+    which may be in another domain. *)
+val without_streams : (unit -> 'a) -> 'a
+
+(** The task that the fiber of this domain was running, which has just been
+    suspended as the given continuation. [priority] is the priority with which
+    the task is queued when it is resumed. *)
+val suspended :
+  (unit, unit) Effect.Deep.continuation -> priority:int -> suspended

@@ -81,6 +81,9 @@
   lean_task_sleep
   lean_task_scheduler
   lean_task_cell
+  lean_task_context
+  lean_task_dropped
+  lean_task_pool
   lean_task
   lean_sync
   lean_block

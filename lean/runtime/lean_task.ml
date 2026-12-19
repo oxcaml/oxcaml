@@ -26,37 +26,41 @@
  ******************************************************************************)
 
 (** Lean's tasks, run by a pool of domains in the same way as the task manager
-    of Lean's runtime runs them.
+    of Lean's runtime runs them. The parts of the scheduler are in modules of
+    their own:
 
-    A task is a [cell]. Its [state] is [Pending] until it becomes [Done] or
-    [Failed]. That happens once ([finish]), and starts the tasks that depend on
-    it. A pending task is waiting for its turn or for the task that it depends
-    on, is running, or is a promise not yet resolved. The state of the scheduler
-    is a single immutable record, which [update] replaces. Mutexes and condition
-    variables are only used for sleeping.
+    - [Lean_task_cell]: a task and its states;
+    - [Lean_task_scheduler]: the queues of the pool and the counts of its
+      domains;
+    - [Lean_task_sleep]: how the domains sleep and are woken;
+    - [Lean_task_context]: what the code running in each domain is doing;
+    - [Lean_task_dropped]: finding the promises that the program has dropped;
+    - [Lean_task_pool]: starting, running and finishing tasks.
 
-    A domain that waits for a task ([Task.get]) runs the task if nothing has
-    started it, unless the task is synchronous or dedicated ([may_run_here]).
-    Otherwise, a waiting task that runs in a fiber is removed from its worker.
-    The wait performs [Suspend], the worker continues with other tasks, and any
-    worker resumes the suspended task once one of the tasks that it waits for
-    has finished. A task may therefore move from one domain to another at each
-    wait, and the parts of [context] that belong to it move with it. A task that
-    runs on the stack of its worker sleeps there instead.
+    This module contains the waits and Lean's operations on tasks and
+    promises. A domain that waits for a task ([Task.get]) runs the task if
+    nothing has started it, unless the task is synchronous or dedicated
+    ([may_run_here]). Otherwise, a waiting task that runs in a fiber is removed
+    from its worker ([Pool.suspend]). A task that runs on the stack of its
+    worker sleeps there instead ([sleeps]).
 
-    The type checker checks this file for data races, with two exceptions. The
-    first is where a mode crossing is justified in a comment ([fiber],
-    [start_fiber]). The second is the Lean values that the tasks carry, which
-    have type [Lean_share.t]. The reasons why those may be passed to another
-    domain are given in [Lean_share]. *)
+    The type checker checks these modules for data races, with two exceptions.
+    The first is where a mode crossing is justified in a comment
+    ([Lean_task_cell.fiber], and the functions on fibers in [Lean_task_pool]).
+    The second is the Lean values that the tasks carry, which have type
+    [Lean_share.t]. The reasons why those may be passed to another domain are
+    given in [Lean_share]. *)
 
 [@@@alert "-unstable"]
 
 open Lean_task_cell
+module Backoff = Lean_backoff
 module Cell = Lean_task_cell
+module Context = Lean_task_context
+module Dropped = Lean_task_dropped
+module Pool = Lean_task_pool
 module Scheduler = Lean_task_scheduler
 module Sleep = Lean_task_sleep
-module Backoff = Lean_backoff
 
 type streams = Lean_task_cell.streams =
   { input : Lean_share.t option;
@@ -75,130 +79,11 @@ let priority_of_nat (priority : Lean_nat.nat) =
   then Int.max 0 (Lean_nat.small_nat_to_int priority)
   else dedicated
 
-(* The scheduler *)
+let init = Pool.init
 
-(* A new domain starts with the minor heap size that the program was started
-   with, regardless of any later change to that of the first domain. A domain
-   that runs tasks enlarges its minor heap to the size that the domain which
-   started the task manager had at that time, if that is larger. It never
-   shrinks it. Small minor heaps make every domain stop for collections far more
-   often. *)
-let minor_heap_words = Atomic.make 0
+let streams = Context.streams
 
-let record_minor_heap () =
-  Atomic.set minor_heap_words (Gc.get ()).minor_heap_size
-
-let adopt_minor_heap () =
-  let words = Atomic.get minor_heap_words in
-  let params = Gc.get () in
-  if words > params.minor_heap_size
-  then Gc.set { params with minor_heap_size = words }
-
-let max_workers = Scheduler.max_workers
-
-let max_domains = Scheduler.max_domains
-
-let scheduler : item Scheduler.t Atomic.t =
-  Atomic.make (Scheduler.create ())
-
-(** Replaces the state [s] of the scheduler by [fst (f s)], atomically, and
-    returns [snd (f s)]. *)
-let rec update f =
-  let old = Atomic.get scheduler in
-  let next, result = f old in
-  if Atomic.compare_and_set scheduler old next then result else update f
-
-(** As [update], for a change of state with no result. *)
-let change f = update (fun s -> f s, ())
-
-(** Whether the program has asked for tasks to run in parallel. Lean programs
-    call [lean_init_task_manager] once their modules have been initialised.
-    Until then, in Lean as here, a task runs where it is created. *)
-let started = Atomic.make false
-
-(** Whether the tasks of the pool run in fibers. *)
-let fibers = Atomic.make false
-
-(** The size of the stack of a fiber is fixed when the program starts, by the
-    runtime parameter [Xfiber_stack_size]. Lean code recurses deeply, so the
-    tasks of the pool only run in fibers if that gives them as much stack as a
-    domain has ([Xmain_stack_size]). Otherwise a task runs on the stack of its
-    worker, which sleeps when the task waits. As in Lean, the pool may run an
-    additional worker while that worker sleeps. Only once no more domains can be
-    created do tasks run in fibers, on the sleeping workers. *)
-let init () =
-  record_minor_heap ();
-  let limit = (Gc.get ()).stack_limit in
-  let size parameter = min limit (Gc.Tweak.get parameter) in
-  Atomic.set fibers (size "fiber_stack_size" >= size "main_stack_size");
-  Atomic.set started true
-
-(** Whether there is no pool, because none was requested or because the runtime
-    allows only one domain (as it does unless OxCaml is configured with
-    [--enable-multidomain]). Tasks then run where they are started, as soon as
-    they can. *)
-let[@inline] serial () =
-  (not (Atomic.get started)) || max_workers = 0 || max_domains = 1
-
-(* What each domain is doing *)
-
-type context =
-  { mutable current : cell option; [@atomic]  (** The task being run. *)
-    mutable streams : streams; [@atomic]
-    mutable in_fiber : bool; [@atomic]
-        (** Whether the code running in the domain can be suspended when it
-            waits. *)
-    mutable in_pool : bool; [@atomic]  (** Whether the domain is a worker. *)
-    mutable dedicated : bool; [@atomic]
-        (** Whether the domain was created for dedicated tasks. *)
-    mutable asleep : bool [@atomic]
-        (** Whether the domain, which is not a worker, is counted as asleep in
-            [wait_for] ([sleeps]). *)
-  }
-
-let no_streams = { input = None; output = None; error = None }
-
-let context_key =
-  Domain.Safe.DLS.new_key (fun () ->
-      { current = None;
-        streams = no_streams;
-        in_fiber = false;
-        in_pool = false;
-        dedicated = false;
-        asleep = false
-      })
-
-(** Must not be kept across anything that may wait, since the task may continue
-    in another domain. *)
-let[@inline] context () = Domain.Safe.DLS.get context_key
-
-let streams () = Atomic.Loc.get [%atomic.loc (context ()).streams]
-
-let set_streams streams =
-  Atomic.Loc.set [%atomic.loc (context ()).streams] streams
-
-(* Fibers. The standard library does not state that these functions may be used
-   from any domain, although they may, since they only touch the stack of the
-   calling domain. *)
-
-type _ Effect.t +=
-  | Suspend : cell list -> unit Effect.t
-        (** Performed by a task to wait until one of the tasks has finished.
-        *)
-
-let start_fiber :
-    ((unit -> unit) -> unit -> (unit, unit) Effect.Deep.handler -> unit)
-    @ portable =
-  Obj.magic_portable Effect.Deep.match_with
-
-let continue :
-    ((unit, unit) Effect.Deep.continuation -> unit -> unit) @ portable =
-  Obj.magic_portable Effect.Deep.continue
-
-let perform : (unit Effect.t -> unit) @ portable =
-  Obj.magic_portable (Effect.perform [@alert "-unsafe_effects"])
-
-(* Tasks *)
+let set_streams = Context.set_streams
 
 let pure (value : 'a) : 'a t =
   Cell.create (Done (Lean_share.share (to_value value))) ~priority:0
@@ -207,543 +92,9 @@ let finished = Cell.finished
 
 let result = Cell.result
 
-(** Reports an exception raised by a task. Lean code does not raise exceptions,
-    so the exception came from OxCaml code called by Lean code. [what] names the
-    operation that created the task. A failure to write the report is ignored
-    (standard error may be closed), because it must not prevent the task from
-    finishing. A task that runs out of memory ends the program, as in Lean. *)
-let report_failure exn ~what ~priority =
-  match exn with
-  | Out_of_memory -> Lean_exit.internal_panic "out of memory"
-  | _ ->
-    let backtrace =
-      match Printexc.get_backtrace () with
-      | "" -> ""
-      | backtrace -> "\n" ^ backtrace
-    in
-    Lean_exit.best_effort (fun () ->
-        Lean_exit.prerr_line
-          (Printf.sprintf "Lean runtime: a task (%s, priority %d) raised %s%s"
-             what priority (Printexc.to_string exn) backtrace))
+let collect = Dropped.collect
 
-(* Dropped promises. The finaliser of a promise runs wherever its domain happens
-   to allocate or poll, possibly with locks held, so it only adds the task of
-   the promise to [dropped]. The next domain to reach a point where tasks may be
-   finished ([drain_dropped]) resolves the promise. *)
-
-let dropped : cell list Atomic.t = Atomic.make []
-
-let rec drop cell =
-  let old = Atomic.get dropped in
-  if not (Atomic.compare_and_set dropped old (cell :: old)) then drop cell
-
-let[@inline] has_dropped () =
-  match Atomic.get dropped with [] -> false | _ :: _ -> true
-
-(** The number of dropped promises that have been resolved to [none], and the
-    number of domains currently resolving some ([drain_dropped]). A promise is
-    counted only once the tasks that its resolution allows to continue can be
-    seen to be running or queued. [finalize] relies on this. *)
-let dropped_resolved = Atomic.make 0
-
-let draining = Atomic.make 0
-
-(** The number of workers among the domains counted by [draining]. In Lean, the
-    callbacks on a dropped promise run in the thread that drops it, and so
-    occupy no worker of the pool. A worker that runs them is therefore not
-    counted against [max_workers]. A task that a callback starts and then polls
-    for can thus run, even if the pool has a single worker. *)
-let resolving = Atomic.make 0
-
-(** Whether as many workers are running tasks as may do so at once. *)
-let[@inline] at_capacity s =
-  Scheduler.at_capacity s ~resolving:(Atomic.get resolving)
-
-(** How many promises have not been resolved. *)
-let unresolved = Atomic.make 0
-
-(* The promises that may not have been resolved yet. The finaliser of a promise
-   is run by the domain that created it, at its next poll, which may be a long
-   time away for a sleeping domain. However, once a collection has found a
-   promise unreachable, any domain can see that it is ([collect]). A resolved
-   promise releases its task immediately, so that the value of the task is not
-   kept alive, and is removed from the registry later. *)
-let promises : registration Lean_collect.registry =
-  Lean_collect.registry ~min_sweep:1000
-
-(** Removes the resolved promises from [promises], and moves those that have
-    been found unreachable to [dropped]. Returns the number of unreachable
-    promises found. *)
-let sweep_promises () =
-  let found = ref 0 in
-  Lean_collect.sweep promises (fun registration ~reachable ->
-      match Atomic.Loc.get [%atomic.loc registration.pending] with
-      | None -> false
-      | Some task ->
-        if finished task
-        then false
-        else if reachable
-        then true
-        else (
-          drop task;
-          incr found;
-          false));
-  !found
-
-let register (promise : Obj.t) registration =
-  if Lean_collect.register promises ~owner:promise registration
-  then ignore (sweep_promises () : int)
-
-(** How long after the last collection the next collection for dropped promises
-    is due ([collect_for_promises]), for the whole program. *)
-let promise_wait = Atomic.make Backoff.first_wait
-
-(** What the scheduler does after a collection. The promises that the collection
-    found unreachable are moved to [dropped]. The sleeping domains are woken, so
-    that they run the finalisers that the collection has left for them. *)
-let collected () =
-  if sweep_promises () > 0 then Atomic.set promise_wait Backoff.first_wait;
-  Sleep.collected ()
-
-(** Runs a full collection. Afterwards, the promises that it found unreachable
-    are in [dropped], and the handles of [Lean_io] that it found unreachable are
-    closed, or will be closed when the domains that created them poll. Those
-    domains are woken so that they do so. *)
-let collect () = Lean_collect.collect ~after:collected
-
-let collect_if_due () = Lean_collect.collect_if_due ~after:collected
-
-(** [Lean_collect.collect_after], for a domain waiting for something that only a
-    dropped promise can bring about. The interval is a hundredth of a second at
-    first, and is doubled each time up to a second, for the whole program, until
-    a collection finds a dropped promise. Every wait goes through this function.
-    A program with no unresolved promise has none to find, and never collects
-    here. *)
-let collect_for_promises () =
-  let wait = Atomic.get promise_wait in
-  if Atomic.get unresolved > 0
-     && Lean_collect.collect_after ~wait ~after:collected
-  then (
-    ignore
-      (Atomic.compare_and_set promise_wait wait (Backoff.next_wait wait)
-        : bool);
-    true)
-  else false
-
-(** How many tasks are suspended in [wait_for], and so are not on any domain. *)
-let suspended_tasks = Atomic.make 0
-
-(** How many domains outside the pool are sleeping in [wait_for]. *)
-let outside_waiting = Atomic.make 0
-
-(** Incremented when the pool may have become quiet while such a domain is
-    asleep. *)
-let quiet_epoch = Atomic.make 0
-
-(** Whether the main domain is sleeping in [wait_for] or waiting for the tasks
-    at the end of the program. In either case it does not resolve a promise
-    while it waits. *)
-let main_asleep = Atomic.make false
-
-(** To be called by any domain that may have made the pool quiet. Domains
-    waiting for the pool to become quiet, or for a task that now only a dropped
-    promise can finish, are notified. *)
-let settled () =
-  let s = Atomic.get scheduler in
-  let outside = Atomic.get outside_waiting > 0 in
-  if Scheduler.quiet s && outside then Atomic.incr quiet_epoch;
-  if s.shutting_down || (Scheduler.quiet s && outside)
-  then Sleep.wake_waiters ()
-
-(** Runs [f], which starts or resumes a fiber. If [resumed] is a suspended task,
-    the state that belongs to it replaces that of this domain while [f] runs.
-    For a new task, [f] runs with no redirected streams. *)
-let slice (resumed : suspended option) f =
-  let context = context () in
-  let current = Atomic.Loc.get [%atomic.loc context.current] in
-  let streams = Atomic.Loc.get [%atomic.loc context.streams] in
-  let in_fiber = Atomic.Loc.get [%atomic.loc context.in_fiber] in
-  let held = Lean_ref.held () in
-  (match resumed with
-  | None ->
-    Atomic.Loc.set [%atomic.loc context.streams] no_streams;
-    Lean_ref.set_held 0
-  | Some suspended ->
-    Atomic.Loc.set [%atomic.loc context.current] suspended.current;
-    Atomic.Loc.set [%atomic.loc context.streams] suspended.streams;
-    Lean_ref.set_held suspended.held);
-  Atomic.Loc.set [%atomic.loc context.in_fiber] true;
-  let restore () =
-    Atomic.Loc.set [%atomic.loc context.current] current;
-    Atomic.Loc.set [%atomic.loc context.streams] streams;
-    Atomic.Loc.set [%atomic.loc context.in_fiber] in_fiber;
-    Lean_ref.set_held held
-  in
-  Lean_exn.protect ~finally:restore f
-
-(** Runs [f ()] without the redirected streams of the caller, since a new task
-    starts with none, even when it runs on the stack of a task that waits for
-    it. The streams are then restored for the code running at that point, which
-    may be in another domain. *)
-let without_streams f =
-  let streams = streams () in
-  set_streams no_streams;
-  Lean_exn.protect ~finally:(fun () -> set_streams streams) f
-
-(** As [without_streams], for starting [cell] on the stack of this domain. As in
-    Lean, a synchronous task runs with the streams of the code that finishes the
-    task that it depends on. Without a pool, a task runs with the streams of the
-    code that starts it. *)
-let starting (cell : cell) f =
-  if cell.priority = synchronous || serial () then f () else without_streams f
-
-(** The task that the fiber of this domain was running, which has just been
-    suspended as [continuation]. *)
-let suspended continuation ~priority =
-  let context = context () in
-  { fiber = { continuation };
-    rank = priority;
-    current = Atomic.Loc.get [%atomic.loc context.current];
-    streams = Atomic.Loc.get [%atomic.loc context.streams];
-    held = Lean_ref.held ()
-  }
-
-(** Called when [Domain.spawn] raises [exn]. If the system could not create a
-    thread, or memory ran out, the program ends, as in Lean. Otherwise the
-    caller continues without the domain. Nothing is printed if the exception
-    means that no more domains can be created ([caml_domain_spawn]). Any other
-    exception is reported on standard error, once. A hook installed by the host
-    with [Domain.before_first_spawn] may have raised it. *)
-let spawn_failed =
-  let reported = Atomic.make false in
-  fun exn ->
-    let message =
-      match exn with
-      | Failure message | Sys_error message -> message
-      | exn -> Printexc.to_string exn
-    in
-    let report what =
-      Lean_exit.best_effort (fun () ->
-          Lean_exit.prerr_line ("Lean runtime: " ^ what ^ ": " ^ message))
-    in
-    match exn with
-    | Out_of_memory -> Lean_exit.internal_panic "out of memory"
-    | Sys_error _ when String.starts_with ~prefix:"failed to create" message ->
-      report "could not create a thread for tasks";
-      Lean_exit.abort ()
-    | _ ->
-      let capacity =
-        String.equal message "failed to allocate domain"
-        || String.equal message "domain creation not allowed during shutdown"
-      in
-      if (not capacity) && not (Atomic.exchange reported true)
-      then report "could not create a domain for tasks"
-
-(** When the pool last failed to create a domain, on the clock of
-    [Backoff.now]. *)
-let last_failed_spawn = Atomic.make 0
-
-(** Restores the limit on the number of workers, which a failure to create a
-    domain lowers, once a hundredth of a second has passed since the failure.
-    The pool then tries again to create a domain when it needs one. A domain
-    becomes available when a dedicated task finishes, for example. *)
-let allow_spawns () =
-  if
-    (Atomic.get scheduler).worker_limit < Scheduler.hard_worker_limit
-    && Backoff.now () - Atomic.get last_failed_spawn >= Backoff.first_wait
-  then change Scheduler.allow_spawns
-
-(** Starts [item] by queueing it with its priority (waking or creating a worker
-    for it), by giving it a dedicated domain, or by running it immediately in
-    the calling domain. *)
-let rec start item =
-  match item with
-  | Start cell ->
-    if cell.priority = synchronous || serial ()
-    then run cell
-    else if cell.priority = dedicated
-    then start_dedicated cell
-    else enqueue item ~first:false
-  | Resume _ -> enqueue item ~first:true
-
-(** Resumes the task of [waiter] if it is still waiting. *)
-and wake waiter =
-  match Atomic.Loc.exchange [%atomic.loc waiter.waiting] None with
-  | None -> ()
-  | Some (suspended, sources) ->
-    Atomic.decr suspended_tasks;
-    List.iter (fun source -> Cell.unlink source waiter) sources;
-    start (Resume suspended)
-
-and notify = function
-  | Then cell -> start (Start cell)
-  | Wake waiter -> wake waiter
-  | Forget registration -> (
-    match Atomic.Loc.exchange [%atomic.loc registration.pending] None with
-    | Some _ -> Atomic.decr unresolved
-    | None -> ())
-
-and enqueue item ~first =
-  allow_spawns ();
-  let priority =
-    match item with
-    | Start cell -> cell.priority
-    | Resume suspended -> suspended.rank
-  in
-  let action =
-    update (fun s ->
-        Scheduler.enqueue s item ~priority ~first
-          ~resolving:(Atomic.get resolving))
-  in
-  match action with
-  | Run_in_caller -> run_item item ~fiber:false
-  | Wake_worker -> Sleep.wake_worker ()
-  | Spawn_worker -> spawn_worker ()
-  | Ask_for_help -> Sleep.wake_waiters ()
-  | No_action -> ()
-
-and spawn_worker () =
-  match (Domain.Safe.spawn [@alert "-use_multicore"]) (fun () ->
-        Lean_exn.with_async_exns worker) with
-  | (_ : unit Domain.t) -> ()
-  | exception ((Failure _ | Sys_error _ | Out_of_memory) as exn) ->
-    spawn_failed exn;
-    (* No domain can be created at present, so the pool is limited to the
-       workers that it has until [allow_spawns] lets it try again. If the pool
-       has no domain at all, the queued items are run in the calling domain. *)
-    Atomic.set last_failed_spawn (Backoff.now ());
-    let workers = update Scheduler.worker_not_spawned in
-    if workers = 0 then run_queued () else Sleep.wake_waiters ()
-
-and count_dedicated count =
-  change (fun s -> Scheduler.count_dedicated s count)
-
-(** Creates a domain for [cell], unless as many dedicated tasks as are allowed
-    already have one. In that case [cell] is delayed: the first of those domains
-    to finish its task runs [cell] next. A dedicated task therefore never
-    occupies a worker, unless there is no dedicated domain at all. *)
-and start_dedicated (cell : cell) =
-  let action =
-    update (fun s -> Scheduler.start_dedicated s (Start cell))
-  in
-  match action with
-  | Delay -> ()
-  | Queue_in_pool -> enqueue (Start cell) ~first:false
-  | Spawn_domain -> (
-    let body () =
-      adopt_minor_heap ();
-      Atomic.Loc.set [%atomic.loc (context ()).dedicated] true;
-      run_dedicated (Start cell)
-    in
-    match (Domain.Safe.spawn [@alert "-use_multicore"]) (fun () ->
-          Lean_exn.with_async_exns body) with
-    | (_ : unit Domain.t) -> ()
-    | exception ((Failure _ | Sys_error _ | Out_of_memory) as exn) ->
-      spawn_failed exn;
-      (* As no domain could be created for it, the task is delayed. If no
-         dedicated domain is left to run it, it is queued in the pool with the
-         highest priority, together with the tasks that were delayed while its
-         domain was being created. *)
-      let orphans =
-        update (fun s -> Scheduler.dedicated_not_spawned s (Start cell))
-      in
-      settled ();
-      List.iter (fun item -> enqueue item ~first:false) orphans)
-
-(** A domain created for dedicated tasks runs [item], then the delayed tasks
-    until none is left. *)
-and run_dedicated item =
-  run_item item ~fiber:false;
-  match update Scheduler.next_delayed with
-  | Some item -> run_dedicated item
-  | None -> settled ()
-
-and worker () =
-  adopt_minor_heap ();
-  Atomic.Loc.set [%atomic.loc (context ()).in_pool] true;
-  work ~wait:Backoff.first_wait
-
-(** A worker with nothing to run sleeps until there is something to run. While
-    tasks are suspended, any of which may be waiting for a promise that only a
-    collection can find to be dropped, the worker sleeps for at most [wait]. It
-    then collects, unless another domain has just done so, and sleeps for twice
-    as long the next time. *)
-and work ~wait =
-  let seen = Sleep.collections () in
-  Sys.poll_actions ();
-  if has_dropped ()
-  then (
-    (* The worker is not idle while it runs the callbacks of dropped promises.
-       If it were counted as idle, a task started by a callback would be left to
-       this worker, and so would not run until the callback returned. *)
-    change Scheduler.worker_busy;
-    drain_dropped ();
-    change Scheduler.worker_idle;
-    settled ());
-  let item =
-    update (fun s -> Scheduler.take s ~resolving:(Atomic.get resolving))
-  in
-  match item with
-  | Some item ->
-    run_item item ~fiber:(Atomic.get fibers);
-    change Scheduler.worker_idle;
-    settled ();
-    work ~wait:Backoff.first_wait
-  | None ->
-    let timed = Atomic.get suspended_tasks > 0 in
-    let start = Backoff.now () in
-    Sleep.with_lock Sleep.pool (fun () ->
-        let s = Atomic.get scheduler in
-        (* The dropped promises are checked last: a finaliser of this domain can
-           only add one at a poll, and there is no poll between here and the
-           wait. *)
-        if
-          (s.queued = 0 || at_capacity s)
-          && Sleep.collections () = seen
-          && not (has_dropped ())
-        then Sleep.wait Sleep.pool (if timed then wait else -1));
-    if timed && Backoff.now () - start >= wait
-    then (
-      ignore (collect_for_promises () : bool);
-      work ~wait:(Backoff.next_wait wait))
-    else work ~wait
-
-(** Resolves the dropped promises to [none], as Lean does. All the promises
-    taken from [dropped] are resolved before anything that depends on them is
-    started. A callback on one of them, which may wait or poll for another,
-    therefore never finds that other promise taken by this function but not yet
-    resolved. Only called where Lean code holds no lock of the runtime (see
-    [finalize]). *)
-and drain_dropped () =
-  if has_dropped ()
-  then (
-    Atomic.incr draining;
-    let worker = Atomic.Loc.get [%atomic.loc (context ()).in_pool] in
-    if worker then Atomic.incr resolving;
-    let none = Done (Lean_share.share (to_value None)) in
-    let resolved =
-      List.filter_map
-        (fun cell -> Cell.conclude cell none)
-        (List.rev (Atomic.exchange dropped []))
-    in
-    if not (List.is_empty resolved) then Sleep.wake_waiters ();
-    List.iter
-      (fun dependents ->
-        List.iter notify dependents;
-        Atomic.incr dropped_resolved)
-      resolved;
-    if worker then Atomic.decr resolving;
-    Atomic.decr draining;
-    Sleep.wake_waiters ())
-
-and run_queued () =
-  match update Scheduler.take_queued with
-  | None -> ()
-  | Some item ->
-    run_item item ~fiber:false;
-    run_queued ()
-
-(** Runs [item]. If [fiber], a new task is started in its own fiber. *)
-and run_item item ~fiber =
-  match item with
-  | Resume suspended ->
-    slice (Some suspended) (fun () -> continue suspended.fiber.continuation ())
-  | Start cell -> (
-    if not fiber
-    then run cell
-    else
-      match Cell.claim cell with
-      | None -> ()
-      | Some job -> run_in_fiber cell job)
-
-and run_in_fiber (cell : cell) job =
-  let body_started = Atomic.make false in
-  let body () =
-    Atomic.set body_started true;
-    run_claimed cell job
-  in
-  let handler = handler ~priority:cell.priority in
-  match slice None (fun () -> start_fiber body () handler) with
-  | () -> ()
-  | exception Effect.Out_of_fibers when not (Atomic.get body_started) ->
-    (* If no fiber is available for it, the task runs on the stack of this
-       domain, which then sleeps when the task waits. *)
-    starting cell (fun () -> run_claimed cell job)
-
-(** What the worker does when its running task waits. *)
-and handler ~priority : (unit, unit) Effect.Deep.handler =
-  { retc = (fun () -> ());
-    exnc = (fun exn -> raise exn);
-    effc =
-      (fun (type a) (eff : a Effect.t) ->
-        match eff with
-        | Suspend cells ->
-          Some
-            (fun (continuation : (a, unit) Effect.Deep.continuation) ->
-              Atomic.incr suspended_tasks;
-              let waiter =
-                { waiting = Some (suspended continuation ~priority, cells) }
-              in
-              List.iter (fun cell -> add_dependent cell (Wake waiter)) cells;
-              (* If one of [cells] had already finished, the task may have been
-                 resumed before the waiter was added to all of them. *)
-              if Option.is_none (Atomic.Loc.get [%atomic.loc waiter.waiting])
-              then List.iter (fun cell -> Cell.unlink cell waiter) cells)
-        | Lean_ref.Yield ->
-          Some
-            (fun (continuation : (a, unit) Effect.Deep.continuation) ->
-              (* What the task waits for is unknown, so all queued items go
-                 first, regardless of their priority. The task being waited for
-                 may be one of them, with a lower priority. *)
-              let suspended = suspended continuation ~priority:0 in
-              if (Atomic.get scheduler).queued = 0 then Backoff.pause ();
-              enqueue (Resume suspended) ~first:false)
-        | _ -> None)
-  }
-
-(** Runs [cell] if it can run and nothing else has started it. *)
-and run (cell : cell) =
-  match Cell.claim cell with
-  | None -> ()
-  | Some job -> starting cell (fun () -> run_claimed cell job)
-
-and run_claimed (cell : cell) job =
-  match Cell.source_failure job with
-  | Some exn -> finish cell (Failed exn)
-  | None -> perform_claimed cell job
-
-and perform_claimed (cell : cell) job =
-  let outer =
-    Atomic.Loc.exchange [%atomic.loc (context ()).current] (Some cell)
-  in
-  let outcome =
-    match Cell.perform_job job with
-    | outcome -> Ok outcome
-    | exception exn ->
-      report_failure exn ~what:(Cell.job_name job) ~priority:cell.priority;
-      Error exn
-  in
-  Atomic.Loc.set [%atomic.loc (context ()).current] outer;
-  match outcome with
-  | Ok (Value value) -> finish cell (Done (Lean_share.share value))
-  | Error exn -> finish cell (Failed (Lean_share.share (to_value exn)))
-  | Ok (Task next) -> forward cell next
-
-(** Makes [cell] finish in the same way as [next]. *)
-and forward (cell : cell) next = Option.iter notify (Cell.forward cell next)
-
-(** Carries out [dependent] once [source] has finished. *)
-and add_dependent (source : cell) dependent =
-  Option.iter notify (Cell.add_dependent source dependent)
-
-(** Finishes [cell], unless it has already finished (as when a promise is
-    resolved twice), and starts the tasks that depend on it. *)
-and finish (cell : cell) (final : state) =
-  match Cell.conclude cell final with
-  | None -> ()
-  | Some dependents ->
-    Sleep.wake_waiters ();
-    List.iter notify dependents
+let collect_if_due = Dropped.collect_if_due
 
 (* Waiting for tasks *)
 
@@ -773,29 +124,6 @@ let asleep_until (woken : unit -> bool) f =
 let sleeper_woken () =
   List.exists (fun sleeper -> sleeper.woken ()) (Atomic.get sleepers)
 
-(** Called when a worker is about to sleep inside a task that does not run in a
-    fiber. The pool may run another task in its place, on a new worker if
-    necessary. Lean creates threads for this without limit. Here, when no more
-    domains can be created, the worker is given something to run in a fiber
-    instead of sleeping, and is not counted as blocked. *)
-let worker_blocks () =
-  allow_spawns ();
-  match update Scheduler.block with
-  | Run_instead item -> Some item
-  | Wake_idle_worker ->
-    Sleep.wake_worker ();
-    settled ();
-    None
-  | Spawn_extra_worker ->
-    spawn_worker ();
-    settled ();
-    None
-  | Sleep ->
-    settled ();
-    None
-
-let worker_resumes () = change Scheduler.unblock
-
 (** Sleeps until [woken ()], for at most [wait]. If the time runs out, which may
     be because a promise has been dropped in the meantime, collects unless
     another domain has just done so. Returns how long to sleep the next time. *)
@@ -804,18 +132,18 @@ let sleep_or_collect ~wait woken =
   Sleep.sleep_until ~nanos:wait woken;
   if Backoff.now () - start >= wait
   then (
-    ignore (collect_for_promises () : bool);
+    ignore (Dropped.collect_for_promises () : bool);
     Backoff.next_wait wait)
   else wait
 
-(** Calls [drain_dropped ()], unless the code running in this domain holds a
-    reference or a thunk ([Lean_ref.held]), for which a callback could wait
+(** Calls [Pool.drain_dropped ()], unless the code running in this domain holds
+    a reference or a thunk ([Lean_ref.held]), for which a callback could wait
     indefinitely. In that case an idle worker, a wait that holds nothing or the
     end of the program resolves the dropped promises instead. *)
-let drain_if_free () = if Lean_ref.held () = 0 then drain_dropped ()
+let drain_if_free () = if Lean_ref.held () = 0 then Pool.drain_dropped ()
 
 (** Whether there are dropped promises for a wait in this domain to resolve. *)
-let drainable () = Lean_ref.held () = 0 && has_dropped ()
+let drainable () = Lean_ref.held () = 0 && Dropped.has_dropped ()
 
 (** A worker sleeps inside a task until [finished ()]. Any task that it runs in
     the meantime leaves its stack when it finishes or waits, whichever happens
@@ -824,18 +152,18 @@ let rec worker_waits ~wait (finished : unit -> bool) =
   drain_if_free ();
   if not (finished ())
   then
-    match worker_blocks () with
+    match Pool.worker_blocks () with
     | Some item ->
-      run_item item ~fiber:true;
+      Pool.run_item item ~fiber:true;
       worker_waits ~wait finished
     | None ->
       let wait =
         sleep_or_collect ~wait (fun () ->
             finished ()
-            || Scheduler.needs_help (Atomic.get scheduler)
+            || Scheduler.needs_help (Pool.state ())
             || drainable ())
       in
-      worker_resumes ();
+      Pool.worker_resumes ();
       worker_waits ~wait finished
 
 (** A worker spins inside a task that it cannot leave, until [ready ()].
@@ -846,19 +174,19 @@ let rec worker_waits ~wait (finished : unit -> bool) =
 let rec worker_spins ready =
   if not (ready ())
   then
-    match worker_blocks () with
+    match Pool.worker_blocks () with
     | Some item ->
-      run_item item ~fiber:true;
+      Pool.run_item item ~fiber:true;
       worker_spins ready
     | None ->
       Backoff.spin_until (fun () ->
-          ready () || Scheduler.needs_help (Atomic.get scheduler));
-      worker_resumes ();
+          ready () || Scheduler.needs_help (Pool.state ()));
+      Pool.worker_resumes ();
       worker_spins ready
 
 let () =
   Lean_ref.set_spinner (fun ready ->
-      if Atomic.Loc.get [%atomic.loc (context ()).in_pool]
+      if Context.in_pool ()
       then
         (* [ready] cannot be called from another domain, so the end of the
            program waits for this task to continue, as it does in Lean, whose
@@ -876,17 +204,17 @@ let rec outside_waits ~wait finished =
   drain_if_free ();
   if not (finished ())
   then (
-    let epoch = Atomic.get quiet_epoch in
-    if Scheduler.quiet (Atomic.get scheduler)
-       && (Atomic.get main_asleep || Domain.is_main_domain ())
-       && collect_for_promises ()
+    let epoch = Atomic.get Pool.quiet_epoch in
+    if Scheduler.quiet (Pool.state ())
+       && (Atomic.get Pool.main_asleep || Domain.is_main_domain ())
+       && Dropped.collect_for_promises ()
     then drain_if_free ();
     if not (finished ())
     then
       let wait =
         sleep_or_collect ~wait (fun () ->
             finished ()
-            || (not (Int.equal (Atomic.get quiet_epoch) epoch))
+            || (not (Int.equal (Atomic.get Pool.quiet_epoch) epoch))
             || drainable ())
       in
       outside_waits ~wait finished)
@@ -899,23 +227,22 @@ let rec outside_waits ~wait finished =
     the outermost wait. *)
 let sleeps finished =
   asleep_until finished @@ fun () ->
-  let context = context () in
-  if Atomic.Loc.get [%atomic.loc context.in_pool]
+  if Context.in_pool ()
   then worker_waits ~wait:Backoff.first_wait finished
-  else if Atomic.Loc.exchange [%atomic.loc context.asleep] true
+  else if Context.fall_asleep ()
   then outside_waits ~wait:Backoff.first_wait finished
   else
-    let dedicated = Atomic.Loc.get [%atomic.loc context.dedicated] in
+    let dedicated = Context.dedicated () in
     let main = Domain.is_main_domain () in
-    Atomic.incr outside_waiting;
-    if dedicated then count_dedicated (-1);
-    if main then Atomic.set main_asleep true;
-    if dedicated || main then settled ();
+    Atomic.incr Pool.outside_waiting;
+    if dedicated then Pool.count_dedicated (-1);
+    if main then Atomic.set Pool.main_asleep true;
+    if dedicated || main then Pool.settled ();
     outside_waits ~wait:Backoff.first_wait finished;
-    if main then Atomic.set main_asleep false;
-    if dedicated then count_dedicated 1;
-    Atomic.decr outside_waiting;
-    Atomic.Loc.set [%atomic.loc context.asleep] false
+    if main then Atomic.set Pool.main_asleep false;
+    if dedicated then Pool.count_dedicated 1;
+    Atomic.decr Pool.outside_waiting;
+    Context.wake_up ()
 
 (** Waits until one of [cells] has finished. Without a pool, only the dropping
     of a promise can make one finish. A task in a fiber is suspended, unless the
@@ -926,7 +253,7 @@ let rec wait_for (cells : cell list) =
   drain_if_free ();
   if not (finished ())
   then
-    if serial ()
+    if Pool.serial ()
     then (
       collect ();
       drain_if_free ();
@@ -937,16 +264,13 @@ let rec wait_for (cells : cell list) =
            no pool of workers to run it (the task manager has not been \
            started, LEAN_NUM_THREADS is 0, or domains cannot be created), and \
            no promise that it waits for has been dropped")
-    else if Atomic.Loc.get [%atomic.loc (context ()).in_fiber]
-    then (
-      match perform (Suspend cells) with
-      | () -> wait_for cells
-      | exception Effect.Unhandled (Suspend _) -> sleeps finished)
+    else if Context.in_fiber () && Pool.suspend cells
+    then wait_for cells
     else sleeps finished
 
 (** Whether the task being run is synchronous. *)
 let in_synchronous_task () =
-  match Atomic.Loc.get [%atomic.loc (context ()).current] with
+  match Context.current () with
   | Some cell -> cell.priority = synchronous
   | None -> false
 
@@ -969,7 +293,7 @@ let rec wait cell =
   | Done _ | Failed _ -> ()
   | Pending { stage = Waiting job; _ }
     when Cell.ready job && may_run_here cell ->
-    run cell;
+    Pool.run cell;
     wait cell
   | Pending { stage = Waiting _ | Running | Promised; _ } -> wait_for [cell]
 
@@ -984,7 +308,7 @@ let spawn_job job ~priority : cell =
   let cell =
     Cell.create (Pending { stage = Waiting job; dependents = [] }) ~priority
   in
-  start (Start cell);
+  Pool.start (Start cell);
   cell
 
 let failed_here exn : cell =
@@ -997,7 +321,7 @@ let[@inline] run_now ~what ~priority (f : unit -> cell) : cell =
   match f () with
   | cell -> cell
   | exception exn ->
-    report_failure exn ~what ~priority;
+    Pool.report_failure exn ~what ~priority;
     failed_here exn
 
 (** Interprets a priority given by a client in the same way as
@@ -1009,7 +333,7 @@ let checked priority =
 
 let spawn (f : unit -> 'a) ~priority : 'a t =
   let priority = checked priority in
-  if serial ()
+  if Pool.serial ()
   then run_now ~what:"Task.spawn" ~priority (fun () -> pure (f ()))
   else spawn_job (Run (Lean_share.share (to_value f))) ~priority
 
@@ -1020,10 +344,11 @@ let after (source : cell) job ~priority ~sync : cell =
   let cell =
     Cell.create (Pending { stage = Waiting job; dependents = [] }) ~priority
   in
-  add_dependent source (Then cell);
+  Pool.add_dependent source (Then cell);
   cell
 
-let[@inline] immediate source ~sync = (sync || serial ()) && finished source
+let[@inline] immediate source ~sync =
+  (sync || Pool.serial ()) && finished source
 
 let map_job f source ~io ~priority ~sync =
   after source (Map { f = Lean_share.share f; source; io }) ~priority ~sync
@@ -1082,11 +407,11 @@ let cancel = Cell.cancel
 
 (** Whether the task being run has been cancelled. *)
 let check_canceled () =
-  match Atomic.Loc.get [%atomic.loc (context ()).current] with
+  match Context.current () with
   | None -> false
   | Some cell ->
     Atomic.Loc.get [%atomic.loc cell.canceled]
-    || (Atomic.get scheduler).shutting_down
+    || (Pool.state ()).shutting_down
 
 (** The [IO.TaskState] of the task: waiting, running or finished. No dropped
     promise is resolved here, as Lean code may hold a lock of the runtime (see
@@ -1101,8 +426,8 @@ let state (cell : 'a t) =
    reaches zero. Here this happens later, after a collection has found the
    promise unreachable. That collection may be one that the program runs anyway,
    one run by a domain that has waited for a task for some time
-   ([sleep_or_collect], [work]), or one run at the end of the program
-   ([finalize]). *)
+   ([sleep_or_collect], or an idle worker of the pool), or one run at the end of
+   the program ([finalize]). *)
 
 type 'a promise = { task : cell }
 
@@ -1110,7 +435,7 @@ type 'a promise = { task : cell }
    caller only needs the task of the promise, which does not prevent the promise
    from being collected, and so treated as dropped, before this point. *)
 let resolve_option (promise : 'a promise) (value : 'a option) =
-  finish promise.task (Done (Lean_share.share (to_value value)));
+  Pool.finish promise.task (Done (Lean_share.share (to_value value)));
   ignore (Sys.opaque_identity promise : 'a promise)
 
 (* The finaliser does not receive the promise, so that the weak pointer in
@@ -1127,16 +452,16 @@ let new_promise () : 'a promise =
      compiler might then share with this one, so that the registration would
      keep the promise alive. *)
   let registration = { pending = Some (Sys.opaque_identity task) } in
-  Atomic.incr unresolved;
-  add_dependent task (Forget registration);
+  Atomic.incr Dropped.unresolved;
+  Pool.add_dependent task (Forget registration);
   let promise = { task } in
   Gc.finalise_last
     (fun () ->
       match Atomic.Loc.get [%atomic.loc registration.pending] with
-      | Some task -> drop task
+      | Some task -> Dropped.drop task
       | None -> ())
     promise;
-  register (Obj.repr promise) registration;
+  Dropped.register (Obj.repr promise) registration;
   promise
 
 let resolve (promise : 'a promise) (value : 'a) =
@@ -1164,7 +489,7 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
    that reads its input does. Work in progress means a queued task, a worker
    running a task, a running task with a dedicated domain, a domain that sleeps
    inside a task and has been told to continue, or a domain resolving dropped
-   promises ([draining]), including the callbacks that it runs.
+   promises ([Dropped.draining]), including the callbacks that it runs.
 
    While there is work in progress, [finalize] waits. Like a waiting task, it
    collects after a hundredth of a second, then after twice as long each time,
@@ -1182,62 +507,60 @@ let[@inline never] promise_result (promise : 'a promise) : 'a option t =
    three places. The first is a domain that waits for a task ([wait_for],
    [worker_waits], [outside_waits]) while the code running there holds no
    reference or thunk ([Lean_ref.held], [drain_if_free]). The second is an idle
-   worker ([work]), and the third is [finalize] itself. They are never resolved
-   where Lean code may hold a lock of the runtime (on a reference being
+   worker of the pool, and the third is [finalize] itself. They are never
+   resolved where Lean code may hold a lock of the runtime (on a reference being
    modified, a thunk being forced or a handle that it has locked), such as in
    [state] or the sleeps of [Lean_io], because a callback could then wait for
    that lock indefinitely. A collection run anywhere else only finds them. *)
 
 let finalize () =
-  let s = Atomic.get scheduler in
+  let s = Pool.state () in
   let has_work =
     s.workers > 0
     || s.dedicated_running > 0
     || s.queued > 0
     || (not (List.is_empty (Atomic.get sleepers)))
-    || Atomic.get unresolved > 0
+    || Atomic.get Dropped.unresolved > 0
   in
-  let in_task =
-    Option.is_some (Atomic.Loc.get [%atomic.loc (context ()).current])
-  in
+  let in_task = Option.is_some (Context.current ()) in
   if has_work && (not in_task) && Lean_exit.wait_for_tasks_at_exit ()
   then (
-    change Scheduler.shut_down;
+    Pool.shut_down ();
     if Domain.is_main_domain ()
     then (
-      Atomic.set main_asleep true;
-      Atomic.incr quiet_epoch;
+      Atomic.set Pool.main_asleep true;
+      Atomic.incr Pool.quiet_epoch;
       Sleep.wake_waiters ());
     (* The queued tasks may block this domain, which would then never collect,
        so the dropped promises are found and resolved first. *)
     let collect_promises () =
-      if Atomic.get unresolved > 0
+      if Atomic.get Dropped.unresolved > 0
       then (
         collect ();
-        drain_dropped ())
+        Pool.drain_dropped ())
     in
     collect_promises ();
-    run_queued ();
-    Atomic.set promise_wait Backoff.first_wait;
+    Pool.run_queued ();
+    Dropped.restart_waits ();
     let quiet_now () =
-      Scheduler.quiet (Atomic.get scheduler)
+      Scheduler.quiet (Pool.state ())
       && (not (sleeper_woken ()))
-      && Atomic.get draining = 0
+      && Atomic.get Dropped.draining = 0
     in
     let rec wait_until_quiet ~wait =
       if not (quiet_now ())
       then (
         let wait = sleep_or_collect ~wait quiet_now in
-        drain_dropped ();
+        Pool.drain_dropped ();
         wait_until_quiet ~wait)
     in
     let rec settle resolved =
       wait_until_quiet ~wait:Backoff.first_wait;
       collect_promises ();
       wait_until_quiet ~wait:Backoff.first_wait;
-      let now_resolved = Atomic.get dropped_resolved in
+      let now_resolved = Atomic.get Dropped.dropped_resolved in
       if now_resolved <> resolved then settle now_resolved
     in
-    settle (Atomic.get dropped_resolved))
+    settle (Atomic.get Dropped.dropped_resolved))
 
 let () = Domain.Safe.at_exit finalize
