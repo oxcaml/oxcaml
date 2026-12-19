@@ -122,7 +122,7 @@ let result cell =
   | Done value -> Lean_share.get value
   | Failed exn -> raise (of_value (Lean_share.get exn) : exn)
   | Pending { stage; _ } ->
-    failwith
+    Lean_exit.internal_panic
       (Printf.sprintf
          "Lean_task.result: expected a finished task, found one that %s \
           (priority %d)"

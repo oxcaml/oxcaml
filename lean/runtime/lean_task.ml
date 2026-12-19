@@ -266,11 +266,11 @@ let rec wait_for (cells : cell list) =
       drain_if_free ();
       if not (finished ())
       then
-        failwith
-          "Lean runtime: waiting for a task that can never finish: there is \
-           no pool of workers to run it (the task manager has not been \
-           started, LEAN_NUM_THREADS is 0, or domains cannot be created), and \
-           no promise that it waits for has been dropped")
+        Lean_exit.internal_panic
+          "waiting for a task that can never finish: there is no pool of \
+           workers to run it (the task manager has not been started, \
+           LEAN_NUM_THREADS is 0, or domains cannot be created), and no \
+           promise that it waits for has been dropped")
     else if Context.in_fiber () && Pool.suspend cells
     then wait_for cells
     else sleeps finished
@@ -409,7 +409,9 @@ let wait_any (tasks : 'a t list) : 'a =
   then wait_for tasks;
   match first () with
   | Some cell -> of_value (result cell)
-  | None -> failwith "IO.waitAny: expected a nonempty list of tasks, got []"
+  | None ->
+    Lean_exit.internal_panic
+      "IO.waitAny: expected a nonempty list of tasks, got []"
 
 let cancel = Cell.cancel
 
