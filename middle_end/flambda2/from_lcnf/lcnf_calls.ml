@@ -408,7 +408,8 @@ let fail acc t (env : E.t) message =
          [B.zero_of_ty t (E.return_ty env)])
 
 let record_unsupported acc (env : E.t) reason =
-  Acc.record_unsupported acc (site env ^ ": " ^ reason);
+  let loc = Option.bind (E.decl env) (fun (decl : L.decl) -> decl.loc) in
+  Acc.record_unsupported acc ~loc (site env ^ ": " ^ reason);
   Printf.sprintf "Unsupported LCNF code %s: %s" (site env) reason
 
 let unsupported acc t env fmt =

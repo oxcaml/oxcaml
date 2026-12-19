@@ -39,8 +39,8 @@ type t =
     mutable string_count : int;
     mutable code_ids : Code_id.Set.t;
     mutable runtime_used : bool;
-    mutable unsupported : string list;
-        (** Most recent first, without duplicates. *)
+    mutable unsupported : (Location.t option * string) list;
+        (** Most recent first, without duplicate reasons. *)
     mutable unsupported_set : String_set.t
   }
 
@@ -97,11 +97,11 @@ let record_runtime_use t = t.runtime_used <- true
 
 let runtime_used t = t.runtime_used
 
-let record_unsupported t reason =
+let record_unsupported t ~loc reason =
   if not (String_set.mem reason t.unsupported_set)
   then (
     t.unsupported_set <- String_set.add reason t.unsupported_set;
-    t.unsupported <- reason :: t.unsupported)
+    t.unsupported <- (loc, reason) :: t.unsupported)
 
 let unsupported t = List.rev t.unsupported
 
@@ -111,24 +111,28 @@ let unsupported t = List.rev t.unsupported
 let report_problems t (program : L.t) =
   let missing =
     List.map
-      (fun name -> L.display_name name ^ ", for which Lean provided no code")
+      (fun name ->
+        None, L.display_name name ^ ", for which Lean provided no code")
       program.missing
   in
   match missing @ unsupported t with
   | [] -> ()
-  | _ :: _ as reasons ->
+  | _ :: _ as problems ->
+    let in_file = Location.in_file program.file in
     if !Oxcaml_flags.lean_stub_missing_externs
     then
       List.iter
-        (fun reason ->
+        (fun (loc, reason) ->
           Location.alert ~kind:"lean_unsupported"
-            (Location.in_file program.file)
+            (Option.value loc ~default:in_file)
             (Printf.sprintf
                "Lean module %s: unsupported; the program fails if it reaches \
                 this code: %s"
                program.module_name reason))
-        reasons
+        problems
     else
-      Lcnf_error.error
-        ~loc:(Location.in_file program.file)
-        (Unsupported_code { module_name = program.module_name; reasons })
+      Lcnf_error.error ~loc:in_file
+        (Unsupported_code
+           { module_name = program.module_name;
+             reasons = List.map snd problems
+           })

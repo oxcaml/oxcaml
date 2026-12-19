@@ -78,15 +78,19 @@ val runtime_used : t -> bool
 (** {1 Code that cannot be translated} *)
 
 (** Records that the unit contains code that cannot be translated, for the given
-    reason. *)
-val record_unsupported : t -> string -> unit
+    reason. [loc] is the location in the Lean source of the declaration that
+    contains the code, if it is known. *)
+val record_unsupported : t -> loc:Location.t option -> string -> unit
 
-(** The recorded reasons, in the order in which they were first recorded. *)
-val unsupported : t -> string list
+(** The recorded reasons with their locations, in the order in which they were
+    first recorded. *)
+val unsupported : t -> (Location.t option * string) list
 
 (** Raises {!Lcnf_error.Error} if some code could not be translated, or if Lean
     provided no code for a declaration. With [-lean-stub-missing-externs], this
     function instead reports each such problem as an alert of kind
-    [lean_unsupported], which [-alert] controls. The program then fails at run
-    time if it reaches the code concerned. *)
+    [lean_unsupported], which [-alert] controls. An alert for code that cannot
+    be translated is reported at the declaration that contains the code, if the
+    location of that declaration is known. The program then fails at run time if
+    it reaches the code concerned. *)
 val report_problems : t -> Lcnf.t -> unit
