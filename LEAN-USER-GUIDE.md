@@ -206,9 +206,15 @@ An OxCaml type has no parameter for a parameter of a Lean type that is a
 value, such as `n` in `Vector α n`. The parameter is dropped where the
 representation of the type does not depend on it. This is the case for
 `Fin n` and `Vector α n`, and for a structure whose fields mention `n` only
-in proofs or in such types. Where the representation depends on the
-parameter, the type is not declared, and its values are `Lean_value.t`.
-With
+in such types or in parts that are erased at run time. These parts are
+proofs, predicates, fields that are types, the relation of a quotient, and
+the instances that a type such as `Std.HashMap α β` takes as arguments.
+`Std.ExtHashMap α β`, whose field is a quotient of a hash map, is therefore
+declared, with its two type parameters. Where the representation depends on
+the parameter, the type is not declared, and its values are `Lean_value.t`.
+The exporter also treats a type in this way if the parameter occurs as a
+value in an argument of a type that OxCaml cannot express, since it cannot
+then tell whether the representation depends on the parameter. With
 
 ```lean
 structure Choice (b : Bool) (α β : Type) where

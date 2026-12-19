@@ -3256,6 +3256,84 @@ check_search_path_limits() {
   (cd limits && runs nest 0 '1\n')
 }
 
+# The representation of a type does not depend on a parameter that is a
+# value where the parameter occurs only in parts that are erased at run
+# time, and the type is then declared. A record with a field that is a
+# predicate on a type selected by the parameter is declared with its other
+# fields. The field of an extensional map is a quotient by a relation that
+# names the instances. Such a map is an abstract type with its type
+# parameters, so OxCaml code that passes a map where Lean expects a map of
+# another type is ill typed. The same holds where the instances are
+# arguments of a declared type inside a type that OxCaml cannot express. A
+# type is not declared where the parameter selects a type inside such a
+# type.
+check_erased_value_parameters() {
+  local use
+  cat > Erasedparams.lean <<'END'
+import Std.Data.HashMap
+import Std.Data.ExtHashMap
+
+structure Schema (b : Bool) where
+  pred : (if b then Nat else String) → Prop
+  idx : Nat
+  name : String
+
+def schema : Schema true := ⟨fun _ => True, 7, "key"⟩
+
+def counts : Std.ExtHashMap String Nat :=
+  (∅ : Std.ExtHashMap String Nat).insert "a" 5
+
+def names : Std.ExtHashMap String String :=
+  (∅ : Std.ExtHashMap String String).insert "a" "b"
+
+def describe (m : Std.ExtHashMap String String) (k : String) : String :=
+  "value: " ++ (m.get? k).getD "none"
+
+structure Cache (α : Type) [BEq α] [Hashable α] (m : Type → Type) where
+  table : m (Std.HashMap α Nat)
+  hits : Nat
+
+def cache : Cache String Option := ⟨none, 3⟩
+
+structure Held (b : Bool) (m : Type → Type) where
+  item : m (if b then Nat else String)
+  count : Nat
+
+def held : Held true Option := ⟨some (1 : Nat), 1⟩
+END
+  cat > erasedparams_client.ml <<'END'
+module E = Erasedparams
+
+let () =
+  Lean_program.start ();
+  Printf.printf "%s %s\n" (Lean_types.Nat.to_string E.schema.idx)
+    E.schema.name;
+  print_endline (E.describe E.names "a")
+END
+  compile -c Erasedparams.lean
+  link Erasedparams.cmx erasedparams_client.ml \
+    -o erasedparams.exe
+  runs erasedparams.exe 0 '7 key\nvalue: b\n'
+  echo 'let _ = Erasedparams.describe Erasedparams.counts "a"' \
+    > erasedparams_ill_typed.ml
+  fails_with "but an expression was expected of type" \
+    "${ocamlopt[@]}" "${flags[@]}" -c erasedparams_ill_typed.ml
+  for use in schema cache; do
+    if ! grep -q -E "^(type|and) ([^=]* )?$use( |\$)" \
+      ../_lean/Erasedparams.mli
+    then
+      echo "  $check: ../_lean/Erasedparams.mli does not declare the type" \
+        "$use"
+      return 1
+    fi
+  done
+  if grep -q -E "^(type|and) ([^=]* )?held( |\$)" ../_lean/Erasedparams.mli
+  then
+    echo "  $check: ../_lean/Erasedparams.mli declares the type held"
+    return 1
+  fi
+}
+
 # The checks, in the order in which they run. Some use files that an earlier
 # check has left.
 checks=(
@@ -3273,15 +3351,15 @@ checks=(
   export_runs_nothing module_files lookalike_interface missing_record
   library_duplicates undeclared_companions search_scope
   outputs_outside_library unit_versions failed_elaboration lost_ctoridx_type
-  handles_sent_through_promises quick_start lookalike_units
-  search_path_limits lean_deps_spaces wide_constructors module_names
-  names_of_lean_modules lost_ctoridx_position type_variables distinct_names
+  handles_sent_through_promises quick_start lookalike_units search_path_limits
+  lean_deps_spaces wide_constructors module_names names_of_lean_modules
+  lost_ctoridx_position type_variables distinct_names
   primitives_of_earlier_files main_not_last value_parameters
   library_units_kept files_beside_outputs for_pack quoted_module_in_archive
   compiler_in_version_record options_of_generated_files common_mistakes
-  options_that_do_not_apply backend_flags_of_command_line
-  lcnf_without_runtime installed_licence needed_units ordinary_link
-  queued_reader_at_the_end minor_heap_at_link
+  options_that_do_not_apply backend_flags_of_command_line lcnf_without_runtime
+  installed_licence needed_units ordinary_link queued_reader_at_the_end
+  erased_value_parameters minor_heap_at_link
 )
 
 # Runs the check NAME and reports how it ended. A failure sets [failed] to 1.
