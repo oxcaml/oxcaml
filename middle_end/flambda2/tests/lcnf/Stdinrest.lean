@@ -29,10 +29,15 @@
 /-! A program that ends leaves the standard input that it has not consumed
 for the next reader of the same file, as in the shell command
 `{ program; cat; } < file`. The program runs itself again in such a command.
-The second program reads one line, and `cat` or `wc` reads the rest. -/
+The second program reads one line, and `cat` or `wc` reads the rest. In the
+last command, a child of the second program first reads the first line from
+the same file. -/
 
 def main (args : List String) : IO Unit := do
-  if args == ["one line"] then
+  if args == ["one line"] || args == ["after a child"] then
+    if args == ["after a child"] then
+      let child ← IO.Process.spawn { cmd := "head", args := #["-c", "6"] }
+      discard <| child.wait
     let line ← (← IO.getStdin).getLine
     IO.println s!"the program read {repr line}"
     return
@@ -43,12 +48,13 @@ def main (args : List String) : IO Unit := do
   let app ← IO.appPath
   let again :=
     if app.fileName == some "lean" then #["--run", "Stdinrest.lean"] else #[]
-  for script in [
-      "{ \"$0\" \"$@\"; cat; } < stdinrest.short",
-      "{ \"$0\" \"$@\"; wc -c; } < stdinrest.long"] do
+  for (script, mode) in [
+      ("{ \"$0\" \"$@\"; cat; } < stdinrest.short", "one line"),
+      ("{ \"$0\" \"$@\"; wc -c; } < stdinrest.long", "one line"),
+      ("{ \"$0\" \"$@\"; cat; } < stdinrest.short", "after a child")] do
     let out ← IO.Process.output {
       cmd := "sh"
-      args := #["-c", script, app.toString] ++ again ++ #["one line"] }
+      args := #["-c", script, app.toString] ++ again ++ #[mode] }
     IO.println s!"{out.exitCode} {repr out.stdout}"
   IO.FS.removeFile "stdinrest.short"
   IO.FS.removeFile "stdinrest.long"

@@ -70,11 +70,11 @@ val stack_overflow : unit -> 'a @@ portable
     output has buffered is lost. *)
 val abort : unit -> 'a @@ portable
 
-(** Records the position, in the standard input of the process, of the first
-    byte that Lean code has not consumed. When the process exits, a standard
-    input that can seek is moved back to the last position recorded, as C's
-    [exit] does. *)
-val consumed_stdin : int64 -> unit @@ portable
+(** Records the number of bytes that have been read from the standard input of
+    the process and that Lean code has not consumed. When the process exits, a
+    standard input that can seek is moved back by the last number recorded, as
+    C's [exit] does. *)
+val buffered_stdin : int -> unit @@ portable
 
 (** Claims the end of the process for this domain, which must be done before it
     ends the process in any way. The first domain to claim it becomes its only

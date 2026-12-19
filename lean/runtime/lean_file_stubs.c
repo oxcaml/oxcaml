@@ -31,7 +31,9 @@
    for Unix only. */
 
 #define _GNU_SOURCE
+#define CAML_INTERNALS
 #include <caml/mlvalues.h>
+#include <caml/io.h>
 #include <caml/memory.h>
 #include <caml/signals.h>
 #include <caml/unixsupport.h>
@@ -109,6 +111,19 @@ CAMLprim value lean_stdio_buffer_size(value v_fd)
 #endif
   }
   return Val_long(size);
+}
+
+/* The number of bytes that an input channel has read from its descriptor
+   and that have not been consumed. */
+CAMLprim value lean_unread_input(value v_channel)
+{
+  CAMLparam1(v_channel);
+  struct channel *channel = Channel(v_channel);
+  intnat unread;
+  caml_channel_lock(channel);
+  unread = channel->max - channel->curr;
+  caml_channel_unlock(channel);
+  CAMLreturn(Val_long(unread));
 }
 
 /* Whether there is something to read from [v_fd], or the end of its input,

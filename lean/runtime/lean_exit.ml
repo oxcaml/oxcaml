@@ -96,24 +96,28 @@ let flush_or_drop channel =
   | Sys_blocked_io -> close_out_noerr channel
   | Sys_error _ -> ()
 
-(* The position, in the standard input of the process, of the first byte that
-   Lean code has not consumed, or -1 if Lean code has not read standard input.
-   [Lean_stream] records the position after each read, so that the end of the
+(* The number of bytes that the channel of the standard input of the process
+   has read from the descriptor and that Lean code has not consumed.
+   [Lean_stream] records the number after each read, so that the end of the
    process does not need the channel, which a task blocked in a read keeps
    locked. *)
-let stdin_position = Atomic.make (-1L)
+let stdin_read_ahead = Atomic.make 0
 
-let consumed_stdin position = Atomic.set stdin_position position
+let buffered_stdin count = Atomic.set stdin_read_ahead count
 
 (* C's [exit] moves the position of a standard input that can seek back to the
    first byte that the program has not consumed. The channel has read further
    than that. The process that reads the file next, such as the next command of
-   a shell script, then continues from that byte. *)
+   a shell script, then continues from that byte. As in C, the position is moved
+   back from where it is, by the number of bytes read ahead. A child that
+   inherited standard input may have moved it since the channel last read. This
+   is done once, although several of the functions that end the process call
+   this function. *)
 let unread_stdin () =
-  match Atomic.get stdin_position with
-  | -1L -> ()
-  | position -> (
-    try ignore (Unix.LargeFile.lseek Unix.stdin position SEEK_SET : int64)
+  match Atomic.exchange stdin_read_ahead 0 with
+  | 0 -> ()
+  | count -> (
+    try ignore (Unix.lseek Unix.stdin (-count) SEEK_CUR : int)
     with Unix.Unix_error _ -> ())
 
 (* Runs after [Lean_task.finalize], which was registered with

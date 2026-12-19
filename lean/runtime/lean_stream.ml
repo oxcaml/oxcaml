@@ -306,21 +306,25 @@ let output_stream ~buffering ~writes channel =
     is_tty = (fun () -> Out_channel.isatty channel)
   }
 
+(* The number of bytes that the channel has read from its descriptor and that
+   have not been consumed (see [lean_file_stubs.c]). *)
+external unread_input : In_channel.t -> int = "lean_unread_input"
+
 (* Only one task reads at a time, as C's streams are locked for a whole
    [getline] or [fread], so that no line is split between several reading tasks.
    [reads] is the lock of the channel, shared by all the streams for that
    channel, and [ended] is the end-of-file indicator of the channel.
 
-   [before] runs before each read. After each read, the position of the first
-   byte not yet consumed is recorded for the end of the process (see
-   [Lean_exit.consumed_stdin]). *)
+   [before] runs before each read. After each read, the number of bytes that the
+   channel has read ahead is recorded for the end of the process (see
+   [Lean_exit.buffered_stdin]). *)
 let input_stream ~reads ~ended ~before channel =
   let reading f =
     protect (fun () ->
         Mutex.protect reads (fun () ->
             before ();
             let result = f () in
-            Lean_exit.consumed_stdin (In_channel.pos channel);
+            Lean_exit.buffered_stdin (unread_input channel);
             result))
   in
   { flush = (fun () -> Ok ());
