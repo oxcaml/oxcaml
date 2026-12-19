@@ -108,8 +108,8 @@ val state : 'a t -> int @@ portable
     domains sleeping in this module so that they run the finalisers that the
     collection has left for them. A domain that is blocked elsewhere, for
     example in a system call, only runs its finalisers when it next polls.
-    [Lean_io] does not depend on this for dropped handles, which it closes from
-    any domain after a collection. *)
+    [Lean_handle] does not depend on this for dropped handles, which it closes
+    from any domain after a collection. *)
 val collect : unit -> unit
 
 (** Calls [collect ()] unless one of the following holds:
@@ -158,8 +158,8 @@ val release : unit -> unit @@ portable
 val pause : int -> ready:(unit -> bool) -> unit
 
 (** The standard streams that the running task has redirected. They move with
-    the task from one domain to another. [Lean_io] creates and reads them, and
-    only one domain at a time uses them (see [lean_task.ml]). *)
+    the task from one domain to another. [Lean_stream] creates and reads them,
+    and only one domain at a time uses them (see [lean_task.ml]). *)
 type streams =
   { input : Lean_share.t option;
     output : Lean_share.t option;

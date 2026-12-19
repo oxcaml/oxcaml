@@ -71,9 +71,9 @@ val unresolved : int Atomic.t
 val register : Obj.t -> registration -> unit
 
 (** Runs a full collection. Afterwards, the promises that it found unreachable
-    have been recorded as by [drop], and the handles of [Lean_io] that it found
-    unreachable are closed, or will be closed when the domains that created them
-    poll. The sleeping domains are woken so that they do so. *)
+    have been recorded as by [drop], and the handles of [Lean_handle] that it
+    found unreachable are closed, or will be closed when the domains that
+    created them poll. The sleeping domains are woken so that they do so. *)
 val collect : unit -> unit
 
 (** Calls [collect ()] unless a collection is running or ended recently

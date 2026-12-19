@@ -241,7 +241,7 @@ let keep_signals () = Atomic.set host_keeps_signals true
    also handles [SIGCHLD]. A program started with that signal ignored could not
    otherwise wait for its children, since the system then discards their exit
    statuses. The default action has the same effect here. The initialisers of
-   Lean modules run before [Lean_types.Program.start], and may start children
+   Lean modules run before [Lean_program.start], and may start children
    too. *)
 let set_signals () =
   if not (Atomic.get host_keeps_signals)

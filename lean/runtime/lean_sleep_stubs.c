@@ -39,12 +39,11 @@
 #include <pthread.h>
 #include <time.h>
 
-/* Where the domains of the task pool sleep ([Lean_task]): 0 for the workers
-   with nothing to run, and 1 for the domains waiting for a task. Each is a
-   mutex and a condition variable, like [Mutex] and [Condition], but with a
-   wait that can time out, which [Condition] does not provide. As for the
-   locks of OxCaml's runtime, a failure of the threads library is a fatal
-   error. */
+/* Where the domains of the task pool sleep ([Lean_task_sleep]): 0 for the
+   workers with nothing to run, and 1 for the domains waiting for a task. Each
+   is a mutex and a condition variable, like [Mutex] and [Condition], but with a
+   wait that can time out, which [Condition] does not provide. As for the locks
+   of OxCaml's runtime, a failure of the threads library is a fatal error. */
 #define SLEEPS 2
 static pthread_mutex_t sleep_mutex[SLEEPS] =
   { PTHREAD_MUTEX_INITIALIZER, PTHREAD_MUTEX_INITIALIZER };

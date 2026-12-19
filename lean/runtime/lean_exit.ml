@@ -40,8 +40,8 @@ let rec sleep_forever () =
   (try Unix.sleep 1 with Unix.Unix_error _ -> ());
   sleep_forever ()
 
-(* Standard output is buffered as C's [stdout] is (see [Lean_io]). Apart from
-   the program's own flushes, Lean's runtime flushes it in two places: C's
+(* Standard output is buffered as C's [stdout] is (see [Lean_stream]). Apart
+   from the program's own flushes, Lean's runtime flushes it in two places: C's
    [exit], and each write to C++'s [std::cerr], to which [std::cout] is tied.
    Lean writes with [std::cerr] the report of an error that [main] returns and
    the messages of a panic that ends the process. A failure to flush is
@@ -98,7 +98,7 @@ let flush_or_drop channel =
 
 (* The position, in the standard input of the process, of the first byte that
    Lean code has not consumed, or -1 if Lean code has not read standard input.
-   [Lean_io] records the position after each read, so that the end of the
+   [Lean_stream] records the position after each read, so that the end of the
    process does not need the channel, which a task blocked in a read keeps
    locked. *)
 let stdin_position = Atomic.make (-1L)

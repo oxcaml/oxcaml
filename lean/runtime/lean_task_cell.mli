@@ -151,8 +151,7 @@ and registration = { mutable pending : cell option [@atomic] }
 
 and cell =
   { mark : Lean_mark.t;
-        (** The first field, where [Lean_copy] and [Lean_share_common] look for
-            the mark. *)
+        (** The first field, where [Lean_block.classify] looks for the mark. *)
     mutable state : state; [@atomic]
     mutable canceled : bool; [@atomic]
     priority : priority

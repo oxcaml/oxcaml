@@ -58,8 +58,7 @@ type node : value mod non_float
 
 type 'leaf t =
   { mark : Lean_mark.t; [@warning "-unused-field"]
-        (** The first field, where [Lean_copy] and [Lean_share_common] look for
-            it. *)
+        (** The first field, where [Lean_block.classify] looks for it. *)
     size : int;
     shift : int;
         (** Five times the depth of the tree below the root. If [shift] is 0,

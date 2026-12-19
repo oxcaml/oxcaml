@@ -45,8 +45,8 @@
     [lean_vector.ml]). The objects of the runtime that can change are
     references, thunks and tasks, which always read and write their state
     atomically (see [Lean_ref], [Lean_thunk] and [Lean_task]), and handles and
-    child processes, which have locks (see [Lean_io]). Any Lean value may
-    therefore be used by several domains at once.
+    child processes, which have locks (see [Lean_handle] and [Lean_process]).
+    Any Lean value may therefore be used by several domains at once.
 
     A visit would also be expensive here. Only the runtime's own objects have a
     field for a mark, so a visit could not stop at a constructor that an earlier

@@ -32,7 +32,7 @@ let pool : place = 0
 let done_ : place = 1
 
 (* The domain is in a blocking section while it waits for the mutex, so that the
-   other domains can collect in the meantime (see [lean_spawn.c]). *)
+   other domains can collect in the meantime (see [lean_sleep_stubs.c]). *)
 external lock : place -> unit @@ portable = "lean_sleep_lock"
 
 external unlock : place -> unit @@ portable = "lean_sleep_unlock"

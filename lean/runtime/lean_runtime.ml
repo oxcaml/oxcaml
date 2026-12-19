@@ -263,7 +263,8 @@ let lean_runtime_deep_copy (a : 'a) : 'a io =
   | Ok copy -> Ok (of_value copy)
   | Error message -> Error (User_error message)
 
-(* Input and output functions that need arrays: see [lean_io.ml]. *)
+(* Input and output functions that need arrays: see [Lean_file_system] and
+   [Lean_process]. *)
 
 let lean_io_read_dir path : (string * string) lean_array io =
   Result.map lean_array_mk (read_dir_entries path)

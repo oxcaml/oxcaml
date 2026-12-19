@@ -31,7 +31,7 @@
     short pause, and a wait that lengthens each time it is repeated. *)
 
 (** The time on a monotonic clock, in nanoseconds, as an unsigned 64-bit number
-    (see [lean_spawn.c]). [Unix] provides no such clock. *)
+    (see [lean_platform.c]). [Unix] provides no such clock. *)
 external monotonic_nanos : unit -> (int64[@unboxed])
   = "lean_monotonic_nanos_bytecode" "lean_monotonic_nanos"
 

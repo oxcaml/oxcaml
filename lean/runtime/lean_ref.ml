@@ -44,8 +44,7 @@
 
 type t =
   { mark : Lean_mark.t; [@warning "-unused-field"]
-        (** The first field, where [Lean_copy] and [Lean_share_common] look for
-            the mark. *)
+        (** The first field, where [Lean_block.classify] looks for the mark. *)
     mutable value : Lean_value.t [@atomic]
         (** [taken] while the reference is empty, between a [take] and its
             [put]. *)
