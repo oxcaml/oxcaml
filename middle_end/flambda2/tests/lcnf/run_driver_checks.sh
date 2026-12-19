@@ -3334,6 +3334,43 @@ END
   fi
 }
 
+# The interface generated for a module can name a type of a module that the
+# source does not import, since Lean infers the types of declarations. A
+# build system passes the directory of the unit of that module with -H. The
+# interface is compiled with that unit in scope, with and without -for-pack.
+check_hidden_types_in_interfaces() {
+  cat > Hiddenpoint.lean <<END
+structure Point where
+  x : Nat
+  y : Nat
+END
+  cat > Hiddenmiddle.lean <<END
+import Hiddenpoint
+def point : Point := ⟨12, 13⟩
+def coord (p : Point) : Nat := p.y
+END
+  cat > Hiddenuser.lean <<END
+import Hiddenmiddle
+def data := point
+def result : Nat := coord data
+END
+  echo 'let () = print_endline (Lean_types.Nat.to_string Hiddenuser.result)' \
+    > hiddenclient.ml
+  rm -rf hiddentypes hiddenpacked
+  mkdir hiddentypes hiddenpacked
+  compile -c -o hiddentypes/Hiddenpoint.cmx Hiddenpoint.lean
+  compile -I hiddentypes -c Hiddenmiddle.lean
+  compile -H hiddentypes -c Hiddenuser.lean
+  compile -H hiddentypes -c hiddenclient.ml
+  link hiddentypes/Hiddenpoint.cmx Hiddenmiddle.cmx Hiddenuser.cmx \
+    hiddenclient.cmx -o hiddenclient.exe
+  runs hiddenclient.exe 0 '13\n'
+  compile -for-pack Hiddenpack -c -o hiddenpacked/Hiddenpoint.cmx \
+    Hiddenpoint.lean
+  compile -for-pack Hiddenpack -I hiddenpacked -c Hiddenmiddle.lean
+  compile -for-pack Hiddenpack -H hiddenpacked -c Hiddenuser.lean
+}
+
 # The checks, in the order in which they run. Some use files that an earlier
 # check has left.
 checks=(
@@ -3359,7 +3396,7 @@ checks=(
   compiler_in_version_record options_of_generated_files common_mistakes
   options_that_do_not_apply backend_flags_of_command_line lcnf_without_runtime
   installed_licence needed_units ordinary_link queued_reader_at_the_end
-  erased_value_parameters minor_heap_at_link
+  erased_value_parameters hidden_types_in_interfaces minor_heap_at_link
 )
 
 # Runs the check NAME and reports how it ended. A failure sets [failed] to 1.
