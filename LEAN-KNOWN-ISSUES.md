@@ -29,7 +29,7 @@ the inputs of the compiler.
   exported, except a program's `main`. A type variable no longer survives
   where the translation drops or loses the part of a type that relates it
   to another. Such a declared type is abstract, and such a variable in the
-  type of a value is `Obj.t` (review 8, EX-2). Proofs are not covered,
+  type of a value is `Lean_value.t` (review 8, EX-2). Proofs are not covered,
   since almost every proof mentions the type variables of its declaration.
 
 ### D2. `ShareCommon.shareCommon` merges OxCaml references of different types

@@ -135,7 +135,7 @@ Each Lean module has a generated interface, which is written to
 | `IO α` | `unit -> ('a, io_error) result` |
 | `Std.HashMap α β` | `('a, 'b) Std__Data__DHashMap__RawDef.std_dhash_map_raw` |
 | `IO.Ref α` | `(unit, 'a) Init__System__ST.st_ref` |
-| a type OxCaml cannot express | an abstract type or `Obj.t` |
+| a type OxCaml cannot express | an abstract type or `Lean_value.t` |
 
 **Fields.** A field that is a proof or a type is not part of the record or
 of the constructor. A field that Lean stores unboxed has an unboxed type:
@@ -192,17 +192,18 @@ without using `Obj`. The interface therefore follows three rules.
 - A parameter that is a family of types, such as `β : α → Type` in
   `Std.DHashMap α β`, has an OxCaml type parameter. Where the family is
   constant, the argument is the value of the family, so `Std.HashMap α β`
-  keeps `β`. For any other family, the argument is `Obj.t`, and so are the
-  values whose types the family determines: `Std.DHashMap.get?` returns
-  `Obj.t option`.
+  keeps `β`. For any other family, the argument is `Lean_value.t`, and so
+  are the values whose types the family determines: `Std.DHashMap.get?`
+  returns `Lean_value.t option`.
 - In the type of a value, a type variable that also occurs in a part of
-  the Lean type that OxCaml cannot express is `Obj.t` throughout. If
-  `Vec α n` is a type indexed by its length, `def head : Vec α (n + 1) → α`
-  is `unit -> Lean_types.Nat.t -> Obj.t -> Obj.t`. An instance whose type
-  loses a variable in this way is not exported.
+  the Lean type that OxCaml cannot express is `Lean_value.t` throughout.
+  If `Vec α n` is a type indexed by its length,
+  `def head : Vec α (n + 1) → α` is
+  `unit -> Lean_types.Nat.t -> Lean_value.t -> Lean_value.t`. An instance
+  whose type loses a variable in this way is not exported.
 
-A value of type `Obj.t` that comes from Lean code may only be passed back
-to Lean code where Lean expects a value of the same Lean type.
+A value of type `Lean_value.t` that comes from Lean code may only be passed
+back to Lean code where Lean expects a value of the same Lean type.
 
 The generated interface is always used. A hand-written interface is an
 error, whether it is `Foo.mli` beside `Foo.lean` or at the path of the
@@ -667,15 +668,15 @@ annotation.
   registrations made by Lean modules that they do not import (Lean's own
   parser, for example) do not work.
 - **Interfaces are approximate**: types that OxCaml cannot express become
-  abstract types or `Obj.t`. OxCaml code that uses a Lean module is
+  abstract types or `Lean_value.t`. OxCaml code that uses a Lean module is
   type-checked against the OxCaml translation of its Lean types, and
   nothing more. The propositions in Lean types (the bound of a `Fin n`, the
   property of a subtype `{ x // p x }`, the invariants of a structure) are
-  not checked. Values of abstract types or of `Obj.t` must come from Lean
-  code. A value of type `Obj.t` must be passed back only where Lean
-  expects a value of the same Lean type. A value of type `unit` that Lean
-  code gives to OxCaml code is not always `()`. Where the Lean type is a
-  type, a proof or the state of the world of an `IO` action, the value is
+  not checked. Values of abstract types or of `Lean_value.t` must come from
+  Lean code. A value of type `Lean_value.t` must be passed back only where
+  Lean expects a value of the same Lean type. A value of type `unit` that
+  Lean code gives to OxCaml code is not always `()`. Where the Lean type is
+  a type, a proof or the state of the world of an `IO` action, the value is
   one that OxCaml code must ignore. It must not be compared, hashed or
   serialised (see "Erased values" in `LEAN-SEMANTIC-DIFFERENCES.md`). A
   string passed to Lean code must be valid UTF-8, including a string in a
