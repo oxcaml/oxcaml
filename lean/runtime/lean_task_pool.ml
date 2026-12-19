@@ -437,7 +437,18 @@ and drain_dropped () =
   then (
     Atomic.incr Dropped.draining;
     let worker = Context.in_pool () in
-    if worker then Atomic.incr Dropped.resolving;
+    if worker
+    then (
+      Atomic.incr Dropped.resolving;
+      (* An item that was queued while this worker counted as running a task
+         may have been left for it. The callbacks may run for a long time, and
+         may wait for that item, so the decision is made again now that this
+         worker is not counted. *)
+      allow_spawns ();
+      call_worker
+        (update (fun s ->
+             Scheduler.call_worker s ~pending:s.queued
+               ~resolving:(Atomic.get Dropped.resolving))));
     let none = Done (Lean_share.share (to_value None)) in
     let resolved =
       List.filter_map

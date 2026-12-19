@@ -2307,6 +2307,59 @@ let check_polling_callback () =
   check_with_task_stacks "a callback on a dropped promise that polls for a task"
     ~env:["LEAN_NUM_THREADS=1"] ["polling-callback"]
 
+(* A worker that resolves a dropped promise leaves the tasks that are already
+   queued to another worker. The child, run with the argument
+   [queued-before-callback], has one worker. While that worker runs a task, the
+   child queues a second task and drops a promise. The first task then runs a
+   collection, which finds the promise, and ends. The worker resolves the
+   promise and runs the callback on it, which polls until the second task has
+   finished. The child exits with status 3 if the callback has not returned
+   after ten seconds. The second task used to be left to the worker that ran
+   the callback. *)
+let[@inline never] drop_with_callback_polling_for task returned =
+  let promise : int Lean_task.promise = Lean_task.new_promise () in
+  ignore
+    (Lean_task.map
+       (fun (_ : int option) ->
+         while not (Lean_task.finished task) do
+           Unix.sleepf 0.001
+         done;
+         Atomic.set returned true)
+       (Lean_task.promise_result promise)
+       ~priority:0 ~sync:true
+      : unit Lean_task.t)
+
+let poll_for_queued_task () =
+  Lean_task.init ();
+  let running = Atomic.make false in
+  let first =
+    Lean_task.spawn
+      (fun () ->
+        Atomic.set running true;
+        Unix.sleepf 0.2;
+        Lean_task.collect ())
+      ~priority:0
+  in
+  while not (Atomic.get running) do
+    Unix.sleepf 0.001
+  done;
+  let second = Lean_task.spawn (fun () -> ()) ~priority:0 in
+  let returned = Atomic.make false in
+  drop_with_callback_polling_for second returned;
+  (* Not [Lean_task.get], which could run the callback in this domain. *)
+  let start = Unix.gettimeofday () in
+  while not (Atomic.get returned) do
+    if Unix.gettimeofday () -. start > 10. then Unix._exit 3;
+    Unix.sleepf 0.001
+  done;
+  Lean_task.get first;
+  exit 0
+
+let check_queued_before_callback () =
+  check_with_task_stacks
+    "a callback on a dropped promise that polls for a queued task"
+    ~env:["LEAN_NUM_THREADS=1"] ["queued-before-callback"]
+
 (* Dedicated tasks cannot take every domain. The child, run with the argument
    [dedicated-flood], may have four domains ([d=4]) and has one worker, so at
    most two dedicated tasks have domains at the same time. It starts five
@@ -3306,6 +3359,7 @@ let check_all () =
   check_failing_spawn_hook ();
   check_num_threads ();
   check_polling_callback ();
+  check_queued_before_callback ();
   check_dedicated_flood ();
   check_dedicated_chain ();
   check_dedicated_turns ();
@@ -3358,6 +3412,7 @@ let () =
   | [_; "failing-hook"] -> spawn_after_failing_hook ()
   | [_; "threads"] -> report_pool ()
   | [_; "polling-callback"] -> poll_in_callback ()
+  | [_; "queued-before-callback"] -> poll_for_queued_task ()
   | [_; "dedicated-flood"] -> flood_with_dedicated_tasks ()
   | [_; "dedicated-chain"] -> wait_in_dedicated_tasks ()
   | [_; "dedicated-turns"] -> start_dedicated_tasks_in_turn ()
