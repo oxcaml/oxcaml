@@ -43,7 +43,14 @@ the inputs of the compiler.
   a family that is a type parameter of the type: only its arguments are
   examined, since its OxCaml type parameter is `Lean_value.t` unless the
   family is constant. The rule can still misjudge a type, and a complete
-  answer is part of the decision above.
+  answer is part of the decision above. Two forms are known to be declared
+  although a value selects what they store. In the first, a family that is
+  a field is chosen by a conditional before it is applied
+  (`(if c then Body else fun _ t => t) (ok = true) α`), so that the head of
+  the application is a constant. In the second, such a family is passed as
+  a type argument to another declared type, which applies it
+  (`boxed : Boxed ok α Body`). In both, two values with different
+  representations have the same OxCaml type.
 
 ### D2. `ShareCommon.shareCommon` merges OxCaml references of different types
 
