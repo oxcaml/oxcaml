@@ -52,7 +52,7 @@ let check_unit_name compilation_unit (program : L.t) =
        %s (%s.cmx), not %s"
       program.module_name expected expected actual
 
-let required_globals acc (t : G.t) =
+let required_globals acc (t : G.t) ~imported_unit =
   let compilation_unit = G.compilation_unit t in
   let runtime =
     if Acc.runtime_used acc
@@ -60,9 +60,7 @@ let required_globals acc (t : G.t) =
     else Compilation_unit.Set.empty
   in
   let named_by_driver =
-    List.map
-      (Lcnf_names.imported_unit ~importer:compilation_unit)
-      !Oxcaml_flags.lean_required_units
+    List.map imported_unit !Oxcaml_flags.lean_required_units
   in
   Compilation_unit.Set.union (G.imported_units t)
     (Compilation_unit.Set.union runtime
@@ -70,11 +68,14 @@ let required_globals acc (t : G.t) =
   |> Compilation_unit.Set.remove compilation_unit
   |> Compilation_unit.Set.elements
 
-let convert ~machine_width ~compilation_unit (program : L.t) : result =
+let convert ~machine_width ~compilation_unit ~runtime_field ~imported_unit
+    (program : L.t) : result =
   L.report_errors ~file:program.file @@ fun () ->
   check_unit_name compilation_unit program;
-  Lcnf_runtime.check_is_available ();
-  let t = G.create ~machine_width ~compilation_unit program in
+  let t =
+    G.create ~machine_width ~compilation_unit ~runtime:runtime_field
+      ~imported_unit program
+  in
   let acc = Acc.create compilation_unit in
   let return_continuation =
     Continuation.create ~sort:Toplevel_return ~name:"ret" ()
@@ -109,7 +110,7 @@ let convert ~machine_width ~compilation_unit (program : L.t) : result =
     code_slot_offsets = Acc.code_slot_offsets acc;
     module_block_size = Lcnf_unit.module_block_size translated;
     exported_symbols = Lcnf_unit.exported_symbols translated;
-    required_globals = required_globals acc t
+    required_globals = required_globals acc t ~imported_unit
   }
 
 let unit result = result.unit

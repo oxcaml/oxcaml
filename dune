@@ -862,6 +862,7 @@
   lean_directory
   lean_link
   lean_frontend
+  lean_lookup
   compiler_hooks
   ;; printer/
   printast_with_mappings

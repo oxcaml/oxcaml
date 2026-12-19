@@ -109,7 +109,7 @@ val bind_forced :
 
 (** A call of a function that every version of the runtime provides. The
     function takes and returns values. *)
-val runtime_helper_call : string -> Simple.t list -> call
+val runtime_helper_call : Lcnf_globals.t -> string -> Simple.t list -> call
 
 (** Binds a literal. If the literal is created by the runtime (a natural number
     too large for an immediate, or a byte array), it is bound to a variable of

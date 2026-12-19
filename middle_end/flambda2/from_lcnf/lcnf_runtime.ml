@@ -79,37 +79,13 @@ let is_runtime_name name =
   String.starts_with ~prefix:"lean_" name
   || String_set.mem name c_math_functions
 
-let lid name : Longident.t =
-  Ldot (Location.mknoloc (Longident.Lident module_name), Location.mknoloc name)
+type lookup = string -> int option
 
-let check_is_available () =
-  match
-    Env.find_module_by_name_lazy (Lident module_name) (Lazy.force Env.initial)
-  with
-  | exception Not_found ->
-    L.error
-      "Cannot find the Lean runtime (lean_runtime.cmi): add -I +lean_runtime, \
-       or reinstall the runtime of this compiler"
-  | (_ : Path.t * Subst.Lazy.module_declaration) -> ()
+let field (lookup : lookup) name =
+  if is_runtime_name name then lookup name else None
 
-let find name =
-  let env = Lazy.force Env.initial in
-  match Env.find_value_by_name (lid name) env with
-  | exception Not_found -> None
-  | ( _,
-      { val_kind = Val_prim _ | Val_mut _ | Val_ivar _ | Val_self _ | Val_anc _;
-        _
-      } ) ->
-    None
-  | path, { val_kind = Val_reg _; _ } -> (
-    match Env.find_value_address ~loc:Location.none path env with
-    | Adot (Aunit _, _, field) -> Some field
-    | Adot ((Alocal _ | Adot _), _, _) | Aunit _ | Alocal _ -> None)
-
-let field name = if is_runtime_name name then find name else None
-
-let required_field name =
-  match find name with
+let required_field (lookup : lookup) name =
+  match lookup name with
   | Some field -> field
   | None ->
     L.error

@@ -36,10 +36,16 @@
 (** The translation of a unit. *)
 type result
 
-(** Translates the declarations of an LCNF file into a Flambda 2 unit. *)
+(** Translates the declarations of an LCNF file into a Flambda 2 unit. The
+    driver provides the two functions that consult the typing environment.
+    [runtime_field] returns the position of a value of the runtime (see
+    {!Lcnf_runtime.lookup}). [imported_unit] returns the compilation unit of the
+    given name, which the unit imports. *)
 val convert :
   machine_width:Target_system.Machine_width.t ->
   compilation_unit:Compilation_unit.t ->
+  runtime_field:(string -> int option) ->
+  imported_unit:(string -> Compilation_unit.t) ->
   Lcnf.t ->
   result
 

@@ -64,6 +64,8 @@ module type Flambda2 = sig
     keep_symbol_tables:bool ->
     compilation_unit:Compilation_unit.t ->
     source_file:string ->
+    runtime_field:(string -> int option) ->
+    imported_unit:(string -> Compilation_unit.t) ->
     Cmm.phrase list * Lambda.main_module_block_format
 
   val lambda_to_jsir :

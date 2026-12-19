@@ -33,13 +33,6 @@
 (** The name of the OxCaml compilation unit for a Lean module. *)
 val unit_name_of_module : string -> string
 
-(** The compilation unit of the given name, which [importer] imports. A unit
-    that is not in a pack can only import units that are not in packs. A unit of
-    a pack can also import the other units of that pack, so the pack of the
-    imported unit is then read from its interface, as for an OxCaml unit. Raises
-    {!Lcnf.Error} if that interface cannot be found. *)
-val imported_unit : importer:Compilation_unit.t -> string -> Compilation_unit.t
-
 (** An injective encoding of the names of Lean declarations as identifiers. *)
 val mangle : string -> string
 

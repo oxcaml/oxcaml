@@ -436,7 +436,7 @@ let lambda_to_cmm ~ppf_dump ~prefixname ~machine_width ~keep_symbol_tables
   Profile.record_call "flambda2" run
 
 let lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width ~keep_symbol_tables
-    ~compilation_unit ~source_file =
+    ~compilation_unit ~source_file ~runtime_field ~imported_unit =
   let run () =
     (* The translator produces Flambda terms for Simplify, which classic mode
        does not run. *)
@@ -448,6 +448,7 @@ let lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width ~keep_symbol_tables
     let result =
       Profile.record_call "lcnf_to_flambda" (fun () ->
           Lcnf_to_flambda.convert ~machine_width ~compilation_unit
+            ~runtime_field ~imported_unit
             (Lcnf.read_file source_file))
     in
     let unit = Lcnf_to_flambda.unit result in

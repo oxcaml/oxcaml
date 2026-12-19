@@ -114,10 +114,13 @@ type global = private
 type t
 
 (** Classifies the declarations of a unit's file and numbers the constructors of
-    its inductive types. *)
+    its inductive types. [imported_unit] returns the compilation unit of the
+    given name, which the unit imports. *)
 val create :
   machine_width:Target_system.Machine_width.t ->
   compilation_unit:Compilation_unit.t ->
+  runtime:Lcnf_runtime.lookup ->
+  imported_unit:(string -> Compilation_unit.t) ->
   Lcnf.t ->
   t
 
@@ -126,6 +129,9 @@ val machine_width : t -> Target_system.Machine_width.t
 
 (** The unit being compiled. *)
 val compilation_unit : t -> Compilation_unit.t
+
+(** The positions of the values of the runtime. *)
+val runtime : t -> Lcnf_runtime.lookup
 
 (** The globals of the unit, by name of declaration. *)
 val globals : t -> global Misc.Stdlib.String.Map.t

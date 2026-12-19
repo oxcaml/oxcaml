@@ -36,21 +36,23 @@ val unit : Compilation_unit.t
 (** The symbol of the module block of [Lean_runtime]. *)
 val symbol : unit -> Symbol.t
 
-(** Raises {!Lcnf.Error} if [Lean_runtime] is not on the load path. *)
-val check_is_available : unit -> unit
-
 (** Whether the C function of this name belongs to Lean's runtime, as opposed to
     the program. This is the case if the name starts with [lean_], or is that of
     a function of the C mathematical library used by Lean. *)
 val is_runtime_name : string -> bool
 
+(** The position in the module block of [Lean_runtime] of the value with the
+    given name, if there is one. The translator receives this function from the
+    driver, since the middle end does not consult the typing environment. *)
+type lookup = string -> int option
+
 (** The position in the module block of the function with the given C name, if
     the runtime provides it. Only the names accepted by {!is_runtime_name} are
     looked up. *)
-val field : string -> int option
+val field : lookup -> string -> int option
 
 (** The position of a function that the compiler itself calls, and which every
     version of the runtime provides. If Lean's runtime has no equivalent
     function, the name starts with [oxcaml_], so that Lean code cannot refer to
-    it. *)
-val required_field : string -> int
+    it. Raises {!Lcnf.Error} if the runtime lacks the function. *)
+val required_field : lookup -> string -> int

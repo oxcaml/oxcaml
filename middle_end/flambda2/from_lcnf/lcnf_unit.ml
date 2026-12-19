@@ -208,7 +208,7 @@ let run_io_action acc t env name ~(body : Simple.t -> RE.t) =
   | Call call ->
     Calls.bind_call acc t env "io_result" call ~body:(fun result ->
         Calls.bind_call acc t env "io_value"
-          (Calls.runtime_helper_call "oxcaml_run_init" [result])
+          (Calls.runtime_helper_call t "oxcaml_run_init" [result])
           ~body)
   | Failing_application message ->
     Calls.fail_then acc t env message ~after:(body (G.tagged_int t 0))

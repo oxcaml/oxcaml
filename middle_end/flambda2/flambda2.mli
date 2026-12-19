@@ -26,7 +26,9 @@ val lambda_to_cmm :
 
 (** Translate a file of Lean's LCNF code (see [Lcnf]) to Cmm using Flambda 2,
     for the current compilation unit. Also returns the format of the unit's
-    module block. *)
+    module block. [runtime_field] and [imported_unit] are the lookups in the
+    typing environment that the translation needs (see
+    [Lcnf_to_flambda.convert]). *)
 val lcnf_to_cmm :
   ppf_dump:Format.formatter ->
   prefixname:string ->
@@ -34,6 +36,8 @@ val lcnf_to_cmm :
   keep_symbol_tables:bool ->
   compilation_unit:Compilation_unit.t ->
   source_file:string ->
+  runtime_field:(string -> int option) ->
+  imported_unit:(string -> Compilation_unit.t) ->
   Cmm.phrase list * Lambda.main_module_block_format
 
 (** Translate Lambda code to the js_of_ocaml IR using Flambda 2. This function

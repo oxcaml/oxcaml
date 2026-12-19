@@ -173,13 +173,14 @@ let runtime_c_call name args =
     narrow_result = false
   }
 
-let runtime_helper_call name args =
-  closure_call' ~callee:(Runtime_field (Lcnf_runtime.required_field name)) args
+let runtime_helper_call t name args =
+  let field = Lcnf_runtime.required_field (G.runtime t) name in
+  closure_call' ~callee:(Runtime_field field) args
 
 (** A closure that fails with [message] when it is called. *)
-let failing_closure acc message =
+let failing_closure acc t message =
   Call
-    (runtime_helper_call "oxcaml_missing_extern_closure"
+    (runtime_helper_call t "oxcaml_missing_extern_closure"
        [Simple.symbol (Acc.string_symbol acc message)])
 
 let site (env : E.t) =
@@ -255,9 +256,9 @@ let partial_application acc t env name args =
     apply (Runtime_field field)
   (* A closure that fails when it is called, so the arguments are dropped. *)
   | Some (Missing_extern { c_name; decl = _ }) ->
-    failing_closure acc (missing_extern_message env c_name)
+    failing_closure acc t (missing_extern_message env c_name)
   | Some Missing_declaration ->
-    failing_closure acc (missing_declaration_message env name)
+    failing_closure acc t (missing_declaration_message env name)
   | Some (Unsupported_global reason) ->
     Unsupported_application (L.display_name name ^ " " ^ reason)
   | Some
@@ -326,13 +327,13 @@ let bind_literal acc t env name (lit : L.lit) ~body =
   | Some simple, _ -> body simple
   | None, Nat digits ->
     bind_call acc t env name
-      (runtime_helper_call "oxcaml_cstr_to_nat"
+      (runtime_helper_call t "oxcaml_cstr_to_nat"
          [Simple.symbol (Acc.string_symbol acc digits)])
       ~body
   | None, Bytes contents ->
     (* A new array each time, made from a string with the same bytes. *)
     bind_call acc t env name
-      (runtime_helper_call "lean_string_to_utf8"
+      (runtime_helper_call t "lean_string_to_utf8"
          [Simple.symbol (Acc.string_symbol acc contents)])
       ~body
   | None, (Str _ | U8 _ | U16 _ | U32 _ | U64 _ | Usize_lit _ | F64 _ | F32 _)
@@ -394,7 +395,7 @@ let bind_forced acc t env name ~index (force : call) ~(body : Simple.t -> RE.t)
    definitions that follow the call at toplevel are kept. *)
 let fail_then acc t env message ~(after : RE.t) =
   bind_call acc t env "failed"
-    (runtime_helper_call "oxcaml_missing_extern"
+    (runtime_helper_call t "oxcaml_missing_extern"
        [Simple.symbol (Acc.string_symbol acc message)])
     ~body:(fun (_ : Simple.t) -> after)
 

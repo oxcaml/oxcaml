@@ -410,6 +410,10 @@ let native ?lcnf_to_cmm unix
                    let cmm, format =
                      lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width
                        ~keep_symbol_tables ~compilation_unit ~source_file
+                       ~runtime_field:(Lean_lookup.runtime_field ~source_file)
+                       ~imported_unit:
+                         (Lean_lookup.imported_unit ~source_file
+                            ~importer:compilation_unit)
                    in
                    main_module_block_format := Some format;
                    cmm))

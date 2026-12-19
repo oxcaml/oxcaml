@@ -80,6 +80,7 @@ type global =
 type t =
   { machine_width : Target_system.Machine_width.t;
     compilation_unit : Compilation_unit.t;
+    runtime : Lcnf_runtime.lookup;
     globals : global String_map.t;
     inductives : Lcnf_ctor.t list String_map.t;
     constructors : Lcnf_ctor.t String_map.t;
@@ -159,7 +160,7 @@ let recomputable_externs =
 (** How a closed term is compiled. [decls] contains the declarations of the
     file, and [globals] the globals of the declarations that precede the closed
     term. *)
-let closed_term ~constructors ~decls ~globals (c : L.code) =
+let closed_term ~runtime ~constructors ~decls ~globals (c : L.code) =
   let is_function name =
     match (String_map.find_opt name decls : L.decl option) with
     | Some ({ params = _ :: _; body; _ } as decl) -> (
@@ -218,7 +219,7 @@ let closed_term ~constructors ~decls ~globals (c : L.code) =
       match (String_map.find_opt name decls : L.decl option) with
       | Some { body = Extern c_name; _ } ->
         String_set.mem c_name recomputable_externs
-        && Option.is_some (Lcnf_runtime.field c_name)
+        && Option.is_some (Lcnf_runtime.field runtime c_name)
       | Some
           { body = Code _ | Once _ | Init _ | Import _ | Extern_unsupported _;
             _
@@ -241,9 +242,8 @@ let closed_term ~constructors ~decls ~globals (c : L.code) =
       then Recomputed
       else Computed)
 
-let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
-    ~lazy_count (decl : L.decl) =
-  let imported_unit = Lcnf_names.imported_unit ~importer:compilation_unit in
+let make_global compilation_unit ~runtime ~imported_unit ~constructors ~decls
+    ~globals ~cyclic ~lazy_count (decl : L.decl) =
   let lazy_constant () =
     Lazy_constant
       { decl;
@@ -268,7 +268,7 @@ let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
     Constant
       { decl; symbol = Lcnf_names.constant_symbol compilation_unit decl.name }
   | [], Once c -> (
-    match closed_term ~constructors ~decls ~globals c with
+    match closed_term ~runtime ~constructors ~decls ~globals c with
     | Atom value -> Inlined_constant { decl; value }
     | Recomputed ->
       Recomputed_constant
@@ -291,7 +291,7 @@ let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
         (L.display_name decl.name) arity (Lambda.max_arity ());
     Function { decl; ids = function_identifiers compilation_unit decl }
   | _ :: _, Extern c_name -> (
-    match Lcnf_runtime.field c_name with
+    match Lcnf_runtime.field runtime c_name with
     | Some field -> Runtime { decl; field }
     | None
       when !Oxcaml_flags.lean_stub_missing_externs
@@ -318,7 +318,8 @@ let make_global compilation_unit ~constructors ~decls ~globals ~cyclic
   | _, Extern_unsupported reason -> Unsupported_global reason
 
 (** The globals, and the number of them that are [Lazy_constant]. *)
-let make_globals compilation_unit ~constructors ~components (program : L.t) =
+let make_globals compilation_unit ~runtime ~imported_unit ~constructors
+    ~components (program : L.t) =
   let missing =
     List.fold_left
       (fun globals name -> String_map.add name Missing_declaration globals)
@@ -346,8 +347,8 @@ let make_globals compilation_unit ~constructors ~components (program : L.t) =
   List.fold_left
     (fun (globals, lazy_count) (decl : L.decl) ->
       let global =
-        make_global compilation_unit ~constructors ~decls ~globals ~cyclic
-          ~lazy_count decl
+        make_global compilation_unit ~runtime ~imported_unit ~constructors
+          ~decls ~globals ~cyclic ~lazy_count decl
       in
       let lazy_count =
         match global with
@@ -360,7 +361,8 @@ let make_globals compilation_unit ~constructors ~components (program : L.t) =
       String_map.add decl.name global globals, lazy_count)
     (missing, 0) program.decls
 
-let create ~machine_width ~compilation_unit (program : L.t) =
+let create ~machine_width ~compilation_unit ~runtime ~imported_unit
+    (program : L.t) =
   let inductives =
     List.fold_left
       (fun inductives (inductive : L.inductive) ->
@@ -382,10 +384,12 @@ let create ~machine_width ~compilation_unit (program : L.t) =
     Lcnf_dependencies.components program.decls ~init_order:program.init_order
   in
   let globals, lazy_count =
-    make_globals compilation_unit ~constructors ~components program
+    make_globals compilation_unit ~runtime ~imported_unit ~constructors
+      ~components program
   in
   { machine_width;
     compilation_unit;
+    runtime;
     globals;
     inductives;
     constructors;
@@ -396,6 +400,8 @@ let create ~machine_width ~compilation_unit (program : L.t) =
 let machine_width t = t.machine_width
 
 let compilation_unit t = t.compilation_unit
+
+let runtime t = t.runtime
 
 let globals t = t.globals
 

@@ -81,7 +81,7 @@ $ocamlopt -i coverage/lean_runtime_interface.ml \
 
 # The runtime helpers, which the translator calls itself rather than through
 # a Lean declaration.
-helpers=$(sed -n 's/.*runtime_helper_call "\([a-z0-9_]*\)".*/\1/p' \
+helpers=$(sed -n 's/.*runtime_helper_call t "\([a-z0-9_]*\)".*/\1/p' \
   "$here"/../../from_lcnf/*.ml 2> /dev/null | sort -u | tr '\n' ' ')
 
 perl - coverage/lean_runtime_interface.txt "$helpers" "$@" <<'END_OF_PERL'

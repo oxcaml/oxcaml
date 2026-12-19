@@ -30,25 +30,6 @@ let unit_name_of_module module_name =
   String.concat "__" (String.split_on_char '.' module_name)
   |> String.capitalize_ascii
 
-let imported_unit ~importer name =
-  if not (Compilation_unit.is_packed importer)
-  then
-    Compilation_unit.create Compilation_unit.Prefix.empty
-      (Compilation_unit.Name.of_string name)
-  else
-    let env = Lazy.force Env.initial in
-    match Env.find_module_by_name_lazy (Lident name) env with
-    | exception Not_found ->
-      Lcnf.error
-        "Cannot find the interface of the imported unit %s (%s.cmi), which \
-         records whether the unit is in a pack"
-        name name
-    | path, (_ : Subst.Lazy.module_declaration) -> (
-      match Env.find_module_address ~loc:Location.none path env with
-      | Aunit (unit, _) -> unit
-      | Alocal _ | Adot _ ->
-        Lcnf.error "The imported unit %s is not a compilation unit" name)
-
 (* The result is a sequence of codes, each of which is a letter, a digit,
    ["__"], ["_u"], or ["_x"] followed by two hexadecimal digits. No code is a
    prefix of another, so the result can be decoded from the left in only one
