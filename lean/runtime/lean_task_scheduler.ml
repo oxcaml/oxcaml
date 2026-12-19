@@ -272,6 +272,16 @@ let next_delayed s =
   | Some (item, delayed) -> { s with delayed }, Some item
   | None -> dedicated_ended s, None
 
+let take_delayed s chosen =
+  let among = List.exists chosen in
+  if among s.delayed.front || among s.delayed.back
+  then
+    let others = List.filter (fun item -> not (chosen item)) in
+    let front = others s.delayed.front in
+    let back = others s.delayed.back in
+    { s with delayed = { front; back } }, true
+  else s, false
+
 let count_dedicated s change =
   { s with dedicated_running = s.dedicated_running + change }
 

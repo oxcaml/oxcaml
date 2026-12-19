@@ -292,13 +292,6 @@ let in_synchronous_task () =
   | Some { priority = Synchronous; _ } -> true
   | Some { priority = Queued _ | Dedicated; _ } | None -> false
 
-(** Whether [cell] is a dedicated task that is delayed until a dedicated domain
-    has finished its task. *)
-let delayed (cell : cell) =
-  let starts = function Start other -> other == cell | Resume _ -> false in
-  let delayed = (Pool.state ()).delayed in
-  List.exists starts delayed.front || List.exists starts delayed.back
-
 (** Whether [cell], which is ready to run, may be run by a domain that waits for
     it. A synchronous task is left to the code that finishes the task that it
     depends on, which starts such tasks in turn, as Lean does. A waiting task
@@ -307,11 +300,13 @@ let delayed (cell : cell) =
     task is left to its domain. Run by a waiting task of the pool, it would
     occupy a worker for as long as it ran. A domain outside the pool runs a
     dedicated task that is delayed, since the dedicated domains may all be
-    waiting for delayed tasks, in which case none of them would ever take it. *)
+    waiting for delayed tasks, in which case none of them would ever take it.
+    The domain takes the task from the delayed tasks ([Pool.take_delayed]), so
+    the caller must run it when the result is [true]. *)
 let may_run_here (cell : cell) =
   match cell.priority with
   | Synchronous -> in_synchronous_task ()
-  | Dedicated -> (not (Context.in_pool ())) && delayed cell
+  | Dedicated -> (not (Context.in_pool ())) && Pool.take_delayed cell
   | Queued _ -> true
 
 (** Waits for [cell] to finish, running it in the calling domain if nothing has

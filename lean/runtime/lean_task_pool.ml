@@ -94,6 +94,12 @@ let shut_down () = change Scheduler.shut_down
 
 let count_dedicated count = change (fun s -> Scheduler.count_dedicated s count)
 
+let take_delayed (cell : cell) =
+  update (fun s ->
+      Scheduler.take_delayed s (function
+        | Start other -> other == cell
+        | Resume _ -> false))
+
 (* Fibers. The standard library does not state that the three functions below
    may be used from any domain. Each of them may, for the reason given with
    it. *)

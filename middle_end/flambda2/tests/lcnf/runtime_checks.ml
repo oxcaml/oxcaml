@@ -2438,6 +2438,35 @@ let check_dedicated_chain () =
   check_with_task_stacks "dedicated tasks that wait for dedicated tasks"
     ~runparam:"d=4" ~env:["LEAN_NUM_THREADS=1"] ["dedicated-chain"]
 
+(* The result of a delayed dedicated task that a waiting task has run is
+   released once the program drops it. The child, run with the argument
+   [delayed-result], may have three domains ([d=3]) and has one worker, so one
+   dedicated task has a domain at a time. That task starts a second dedicated
+   task, which is delayed, waits for it and so runs it on its own stack. It
+   then drops the result and collects. The second task used to stay among the
+   delayed tasks, where it kept its result alive until the domain had finished
+   the first task. *)
+let[@inline never] result_of_delayed_task (result : int ref Weak.t) =
+  let task = Lean_task.spawn (fun () -> ref 0) ~priority:9 in
+  Weak.set result 0 (Some (Lean_task.get task))
+
+let drop_result_of_delayed_task () =
+  Lean_task.init ();
+  let kept =
+    Lean_task.spawn
+      (fun () ->
+        let result = Weak.create 1 in
+        result_of_delayed_task result;
+        Gc.full_major ();
+        Weak.check result 0)
+      ~priority:9
+  in
+  exit (if Lean_task.get kept then 3 else 0)
+
+let check_delayed_result () =
+  check_with_task_stacks "the result of a delayed dedicated task"
+    ~runparam:"d=3" ~env:["LEAN_NUM_THREADS=1"] ["delayed-result"]
+
 (* A dedicated task started while a dedicated domain is ending gets a domain.
    The child, run with the argument [dedicated-turns], may have four domains
    ([d=4]) and has one worker, so two dedicated tasks may have domains. One of
@@ -3373,6 +3402,7 @@ let checks =
     "queued_before_callback", check_queued_before_callback;
     "dedicated_flood", check_dedicated_flood;
     "dedicated_chain", check_dedicated_chain;
+    "delayed_result", check_delayed_result;
     "dedicated_turns", check_dedicated_turns;
     "spawn_recovers", check_spawn_recovers;
     "thread_limit", check_thread_limit;
@@ -3448,6 +3478,7 @@ let () =
   | [_; "queued-before-callback"] -> poll_for_queued_task ()
   | [_; "dedicated-flood"] -> flood_with_dedicated_tasks ()
   | [_; "dedicated-chain"] -> wait_in_dedicated_tasks ()
+  | [_; "delayed-result"] -> drop_result_of_delayed_task ()
   | [_; "dedicated-turns"] -> start_dedicated_tasks_in_turn ()
   | [_; "spawn-recovers"] -> recover_from_failed_spawn ()
   | [_; "interrupted-waits"] -> wait_while_interrupted ()

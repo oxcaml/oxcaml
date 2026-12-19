@@ -127,6 +127,11 @@ val worker_resumes : unit -> unit
     is not asleep in a wait. *)
 val count_dedicated : int -> unit
 
+(** Takes the dedicated task out of the delayed tasks, for the calling domain to
+    run. Returns [false] if the task is not delayed, in which case a dedicated
+    domain runs it or has run it. *)
+val take_delayed : cell -> bool
+
 (** To be called by any domain that may have made the pool quiet. Domains
     waiting for the pool to become quiet, or for a task that now only a dropped
     promise can finish, are notified. *)

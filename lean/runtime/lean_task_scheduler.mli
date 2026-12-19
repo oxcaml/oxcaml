@@ -210,6 +210,12 @@ val dedicated_not_spawned : 'a t -> 'a -> 'a t * 'a list
     task. If there is none, the domain ends and is no longer counted. *)
 val next_delayed : 'a t -> 'a t * 'a option
 
+(** Removes the delayed items that satisfy the predicate, for a domain that runs
+    such an item itself. The other items keep their order. Returns whether an
+    item was removed. An item left in the state would keep its task, and the
+    result of the task, alive until a dedicated domain took it. *)
+val take_delayed : 'a t -> ('a -> bool) -> 'a t * bool
+
 (** Adds the given number, 1 or -1, to the count of dedicated domains whose task
     is not asleep in a wait. *)
 val count_dedicated : 'a t -> int -> 'a t
