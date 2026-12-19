@@ -25,6 +25,12 @@
  * under the License.                                                         *
  ******************************************************************************)
 
+(* This module follows Lean's [src/util/name.cpp] and [lean_name_eq] of
+   [src/runtime/object.cpp]. The hash of a name is the computed field
+   [Name.hash] of [src/Init/Prelude.lean], from which the seeds 1723 and 17
+   come. The hash of a string is [lean_string_hash] of
+   [src/runtime/object.cpp], whose seed is 11. *)
+
 open Lean_nat
 open Lean_hash
 

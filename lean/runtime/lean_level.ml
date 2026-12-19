@@ -25,6 +25,12 @@
  * under the License.                                                         *
  ******************************************************************************)
 
+(* This module follows Lean's [src/kernel/level.cpp], except that
+   [level_instantiate_params] follows [Level.instantiateParams] of
+   [src/Lean/Level.lean]. The cached data of a level is the computed field
+   [Level.data] of [src/Lean/Level.lean], from which the seeds 2221, 2243, 2251
+   and 2267 come. *)
+
 open Lean_nat
 open Lean_hash
 open Lean_name

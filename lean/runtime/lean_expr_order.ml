@@ -25,6 +25,8 @@
  * under the License.                                                         *
  ******************************************************************************)
 
+(* This module follows Lean's [src/library/expr_lt.cpp]. *)
+
 open Lean_nat
 open Lean_name
 open Lean_level

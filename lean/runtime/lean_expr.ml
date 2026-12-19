@@ -25,16 +25,9 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-(** The functions of Lean's kernel on [Lean.Level] and [Lean.Expr] that are
-    called from Lean code. They cover cached data, equality, orderings and the
-    operations on loose bound variables. They follow Lean's [kernel/expr.cpp],
-    [expr_eq_fn.cpp], [instantiate.cpp], [abstract.cpp] and [level.cpp],
-    together with [library/expr_lt.cpp] and [print.cpp].
-
-    During a traversal, Lean decides which terms to cache from their reference
-    counts. There are no reference counts here, so a term is cached by its
-    stored hash and physical equality, once it is deep enough for sharing to
-    matter. *)
+(* The functions of Lean's kernel on [Lean.Level] and [Lean.Expr] that are
+   called from Lean code. Each of the modules below names the sources of Lean
+   that it follows. *)
 
 include Lean_name
 include Lean_level

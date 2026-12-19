@@ -25,6 +25,21 @@
  * under the License.                                                         *
  ******************************************************************************)
 
+(* This module follows Lean's [src/kernel/expr.cpp] for the cached data, the
+   constructors and the operations on loose bound variables. It follows
+   [replace_fn.cpp] for [replace] and the instantiation of level parameters,
+   [for_each_fn.cpp] for searches, and [instantiate.cpp] and [abstract.cpp],
+   all in [src/kernel]. The cached data of a term is the computed field
+   [Expr.data] of [src/Lean/Expr.lean], from which the seeds 5, 7, 11, 13, 19,
+   23, 29, 31, 37 and 41 come. [lean_expr_mk_data] and [lean_expr_mk_app_data]
+   implement [Expr.mkData] and [Expr.mkAppData] of the same file, as in
+   [src/kernel/expr.cpp].
+
+   During a traversal, Lean decides which terms to cache from their reference
+   counts. There are no reference counts here, so a term is cached by its
+   stored hash and physical equality, once it is deep enough for sharing to
+   matter. *)
+
 open Lean_nat
 open Lean_hash
 open Lean_name
@@ -32,8 +47,7 @@ open Lean_level
 
 (* The types below match Lean's, constructor for constructor and field for
    field. The compiler lays out Lean's constructors in the same way as OxCaml
-   lays out these types. The [data] and [hash] fields are Lean's computed
-   fields. *)
+   lays out these types. The [data] fields are Lean's computed fields. *)
 
 type literal =
   | Nat_val of nat

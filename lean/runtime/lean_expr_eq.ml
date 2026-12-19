@@ -25,6 +25,8 @@
  * under the License.                                                         *
  ******************************************************************************)
 
+(* This module follows Lean's [src/kernel/expr_eq_fn.cpp]. *)
+
 open Lean_nat
 open Lean_name
 open Lean_level
