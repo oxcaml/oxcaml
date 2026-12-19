@@ -86,7 +86,7 @@ let lean_panic_fn default (msg : string) =
   if direct then Lean_exit.abort ();
   default
 
-let lean_panic_fn_borrowed default msg = lean_panic_fn default msg
+let lean_panic_fn_borrowed = lean_panic_fn
 
 (* [Promise.result!] of a promise dropped without being resolved. Lean prints
    the panic on the standard error of the process, then either aborts or blocks

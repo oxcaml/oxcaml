@@ -168,11 +168,13 @@ let[@inline] number op a b =
   | false, true -> a
   | false, false -> op a b
 
-let lean_float_minimum a b = unbox_float (minimum (box_float a) (box_float b))
-let lean_float_maximum a b = unbox_float (maximum (box_float a) (box_float b))
-let lean_float_minimum_number a b =
+let[@inline] lean_float_minimum a b =
+  unbox_float (minimum (box_float a) (box_float b))
+let[@inline] lean_float_maximum a b =
+  unbox_float (maximum (box_float a) (box_float b))
+let[@inline] lean_float_minimum_number a b =
   unbox_float (number minimum (box_float a) (box_float b))
-let lean_float_maximum_number a b =
+let[@inline] lean_float_maximum_number a b =
   unbox_float (number maximum (box_float a) (box_float b))
 
 (* [Float32]: conversions through [float] are exact. *)
@@ -242,10 +244,12 @@ let lean_float32_frexp a : float32 * lean_int =
   let m, e = frexp (f32 a) in
   float32_of_float m, e
 
-let lean_float32_minimum a b = uf32 (minimum (f32 a) (f32 b))
-let lean_float32_maximum a b = uf32 (maximum (f32 a) (f32 b))
-let lean_float32_minimum_number a b = uf32 (number minimum (f32 a) (f32 b))
-let lean_float32_maximum_number a b = uf32 (number maximum (f32 a) (f32 b))
+let[@inline] lean_float32_minimum a b = uf32 (minimum (f32 a) (f32 b))
+let[@inline] lean_float32_maximum a b = uf32 (maximum (f32 a) (f32 b))
+let[@inline] lean_float32_minimum_number a b =
+  uf32 (number minimum (f32 a) (f32 b))
+let[@inline] lean_float32_maximum_number a b =
+  uf32 (number maximum (f32 a) (f32 b))
 
 (* Rounding down and up is a single instruction where the processor supports it.
    Otherwise the compiler calls the C functions. *)
@@ -391,6 +395,9 @@ external c_fmaf : float32_u -> float32_u -> float32_u -> float32_u
   = "caml_fma_float32_bytecode" "fmaf"
   [@@noalloc]
 
+(* The compiler only finds functions declared with [val] (see
+   [lean_runtime.ml]). Each of these externals is therefore wrapped in a
+   function. *)
 let[@inline] acosf x = c_acosf x
 let[@inline] acoshf x = c_acoshf x
 let[@inline] asinf x = c_asinf x

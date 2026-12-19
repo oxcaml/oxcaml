@@ -30,7 +30,23 @@
 
    The representations of Lean's types are described in [lean_nat.ml] ([Nat]
    and [Int]), [lean_string.ml] ([String]), [lean_sarray.ml] ([ByteArray] and
-   [FloatArray]), [lean_array.ml] ([Array]) and [lean_thunk.ml] ([Thunk]). *)
+   [FloatArray]), [lean_array.ml] ([Array]) and [lean_thunk.ml] ([Thunk]).
+
+   The functions that Lean code calls, here and in the modules included below,
+   follow these rules:
+
+   - The compiler only finds a function declared with [val]. It ignores an
+     [external]. A C function is therefore wrapped in a function of OxCaml.
+
+   - Every call from Lean code crosses a module boundary. A function whose body
+     is a few operations, such as a test, a primitive and conversions between
+     representations, is marked [@inline], so that a call compiles to those
+     operations. A function that loops, allocates a string or calls C is not.
+     A long path that an inlined function rarely takes is a separate function
+     marked [@inline never].
+
+   - A function that has a second name in Lean is bound to that name as a
+     plain alias. *)
 
 include Lean_nat
 include Lean_io

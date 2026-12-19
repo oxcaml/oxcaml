@@ -181,7 +181,7 @@ let lean_string_mk (cs : int list) =
 
 let lean_string_utf8_get s i = untag (get s (index i))
 
-let lean_string_utf8_get_fast s i = untag (get s (index i))
+let lean_string_utf8_get_fast = lean_string_utf8_get
 
 let lean_string_utf8_get_opt s i : int option =
   let i = index i in
@@ -203,7 +203,7 @@ let[@inline] lean_string_utf8_next s i =
     nat_of_int (next s (small_nat_to_int i))
   else lean_nat_add i (nat_of_int 1)
 
-let[@inline] lean_string_utf8_next_fast s i = lean_string_utf8_next s i
+let lean_string_utf8_next_fast = lean_string_utf8_next
 
 let lean_string_utf8_prev s i =
   if is_small i then nat_of_int (prev s (small_nat_to_int i))

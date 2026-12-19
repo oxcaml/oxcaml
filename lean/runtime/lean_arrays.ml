@@ -72,14 +72,12 @@ let[@inline] array_get (a : 'a lean_array) i : 'a =
 
 let[@inline] lean_array_fget (a : 'a lean_array) i : 'a = array_get a (index i)
 
-let[@inline] lean_array_fget_borrowed (a : 'a lean_array) i : 'a =
-  lean_array_fget a i
+let lean_array_fget_borrowed = lean_array_fget
 
 let[@inline] lean_array_uget (a : 'a lean_array) i : 'a =
   array_get a (usize_to_int i)
 
-let[@inline] lean_array_uget_borrowed (a : 'a lean_array) i : 'a =
-  lean_array_uget a i
+let lean_array_uget_borrowed = lean_array_uget
 
 let[@inline] lean_array_get (default : 'a) (a : 'a lean_array) i : 'a =
   let i = index i in
@@ -87,7 +85,7 @@ let[@inline] lean_array_get (default : 'a) (a : 'a lean_array) i : 'a =
   then of_value (Lean_array.get a i)
   else index_panic default
 
-let[@inline] lean_array_get_borrowed default a i = lean_array_get default a i
+let lean_array_get_borrowed = lean_array_get
 
 let[@inline] array_update (a : 'a lean_array) i (v : 'a) : 'a lean_array =
   if i < Lean_array.size a
