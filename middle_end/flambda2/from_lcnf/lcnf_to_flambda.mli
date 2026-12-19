@@ -47,11 +47,12 @@ type result =
             linked. *)
   }
 
-(** Translates the declarations of an LCNF file into a Flambda 2 unit. The
-    driver provides the two functions that consult the typing environment.
-    [runtime_field] returns the position of a value of the runtime (see
-    {!Lcnf_runtime.lookup}). [imported_unit] returns the compilation unit of the
-    given name, which the unit imports. [stub_missing_externs] is the value of
+(** Reads the LCNF file of the given name (see {!Lcnf.read_file}) and translates
+    its declarations into a Flambda 2 unit. The driver provides the two
+    functions that consult the typing environment. [runtime_field] returns the
+    position of a value of the runtime (see {!Lcnf_runtime.lookup}).
+    [imported_unit] returns the compilation unit of the given name, which the
+    unit imports. [stub_missing_externs] is the value of
     [-lean-stub-missing-externs]. [library_unit] is whether the unit is a unit
     of Lean's libraries, as opposed to a module of the user. *)
 val convert :
@@ -61,5 +62,5 @@ val convert :
   imported_unit:(string -> Compilation_unit.t) ->
   stub_missing_externs:bool ->
   library_unit:bool ->
-  Lcnf.t ->
+  string ->
   result

@@ -57,7 +57,8 @@ let required_globals acc (t : G.t) =
   else imported
 
 let convert ~machine_width ~compilation_unit ~runtime_field ~imported_unit
-    ~stub_missing_externs ~library_unit (program : L.t) =
+    ~stub_missing_externs ~library_unit file =
+  let program = L.read_file file in
   Lcnf_error.in_file program.file @@ fun () ->
   check_unit_name compilation_unit program;
   let t =
