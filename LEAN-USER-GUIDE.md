@@ -686,7 +686,8 @@ annotation.
   others) are installed beside `Lean_types`, and OxCaml code can refer to
   them. They are not an interface for OxCaml code. Their functions do not
   check their arguments, and misuse can break invariants on which Lean
-  code relies.
+  code relies. Generated interfaces also name `Lean_value.t`, the type
+  that the runtime gives to a Lean value of any type.
 - **A constructor index whose type is lost.** A constructor index
   (`T.ctorIdx`, which derived instances also use) is rejected at compile
   time if the type of the value is no longer known in the compiled code.

@@ -1369,8 +1369,12 @@ def exportModule (modName : Name) (out : System.FilePath) :
     env.header.moduleNames[idx]!
   return first ++ used.toArray.filter (!first.contains ·)
 
-/-- Units that the generated code and interfaces refer to, or that every
-OxCaml program contains. -/
+/-- Units that the unit of a Lean module must not replace, other than those
+of the Lean runtime. These are the units of OxCaml's libraries that every
+program contains or that the runtime uses, and `Obj`, which OxCaml code names
+without the prefix `Stdlib`. The generated interfaces name units of the
+runtime (`Lean_types` and `Lean_value`), which `checkUnitName` recognises by
+their prefix. -/
 def reservedUnits : List String :=
   ["Obj", "Stdlib", "Std_exit", "Unix", "UnixLabels"]
 
