@@ -26,3 +26,5 @@ runtime/lean_task.mli
 runtime/lean_thunk.mli
 runtime/lean_vector.ml
 runtime/lean_vector.mli
+runtime/lean_value.ml
+runtime/lean_value.mli
