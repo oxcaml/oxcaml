@@ -126,7 +126,11 @@ let aliases () = String.Hashtbl.to_seq aliases_ |> List.of_seq
 
 let named_values = ref StringSet.empty
 
-let need_named_value s = StringSet.mem s !named_values
+let all_named_values_needed = ref false
+
+let need_named_value s = !all_named_values_needed || StringSet.mem s !named_values
+
+let need_all_named_values () = all_named_values_needed := true
 
 let register_named_value s = named_values := StringSet.add s !named_values
 

@@ -1,0 +1,12 @@
+rec static: r2 r1 10 6 r1
+table: 122 121 111
+cyclic: 5 true true
+self: ok
+static set: 7 8 2
+dynamic: 6 12
+physical equality: true true
+toplevel: 2 13,12,11
+lifted: 2 3
+static value slots: 2 3 5
+toplevel state: 2 0
+modules: 4 6 8

@@ -1,0 +1,10 @@
+direct_only: 11 23
+slot_used_sometimes: 11 21 4
+escapes_and_direct: 13 12 23 22 24
+unused_param: 3 3
+rec_direct: 40 81
+returns_tuple: 22 28
+local_use: 63
+call_top: 5.5 8.5 3.8
+in_block: 15 22
+local: 12 true false

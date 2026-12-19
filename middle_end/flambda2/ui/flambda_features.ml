@@ -128,6 +128,11 @@ let function_result_types ~is_a_functor =
 
 let debug () = !Clflags.debug
 
+let jsir_inlining_disabled () =
+  match Clflags.jsir_target () with
+  | Some Js -> true
+  | Some Wasm | None -> false
+
 let opaque () = !Clflags.opaque
 
 let float_const_prop () = !Clflags.float_const_prop

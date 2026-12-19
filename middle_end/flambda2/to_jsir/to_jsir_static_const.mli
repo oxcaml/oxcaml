@@ -92,3 +92,17 @@ val code :
   code_id:Code_id.t ->
   Flambda.function_params_and_body Code0.t ->
   To_jsir_env.t * To_jsir_result.t
+
+(** Bind [code_id]'s code variable to a [Jsir.Code] in the current block (which
+    must be toplevel code) and translate its body. *)
+val explicit_code :
+  env:To_jsir_env.t ->
+  res:To_jsir_result.t ->
+  translate_body:
+    (env:To_jsir_env.t ->
+    res:To_jsir_result.t ->
+    Flambda.expr ->
+    To_jsir_env.t * To_jsir_result.t) ->
+  code_id:Code_id.t ->
+  Flambda.function_params_and_body Code0.t ->
+  To_jsir_result.t
