@@ -40,6 +40,8 @@
    Lean values have type [Obj.t] here, never [int]. OxCaml does not scan values
    of type [int], so a big number must never be given type [int]. *)
 
+open Lean_prim
+
 external untag : int -> int# = "%untag_int"
 
 external tag : int# -> int = "%tag_int"
@@ -951,3 +953,31 @@ let int_to_int_opt : lean_int -> int option = to_int_opt
 let nat_to_decimal = lean_nat_big_to_decimal
 
 let int_to_decimal = lean_int_big_to_decimal
+
+let[@inline] index (n : nat) =
+  if is_small n then small_nat_to_int n else max_int
+
+(* Lean's runtime ends the program when it cannot allocate, and so does this
+   function. *)
+let[@inline never] out_of_memory () = Lean_exit.internal_panic "out of memory"
+
+let[@inline] count (n : nat) ~limit =
+  if is_small n && small_nat_to_int n <= limit
+  then small_nat_to_int n
+  else out_of_memory ()
+
+(* For [n] below [2^below_bits], Lean computes the size in bytes of a block of
+   [n] words after a three-word header. That computation overflows for [n] of
+   [2^61 - 3] or more. *)
+let[@inline never] count_words_failed (n : nat) ~below_bits =
+  let two_to bits = lean_nat_shiftl (nat_of_int 1) (nat_of_int bits) in
+  if
+    to_bool (lean_nat_dec_le (lean_nat_sub (two_to 61) (nat_of_int 3)) n)
+    && to_bool (lean_nat_dec_lt n (two_to below_bits))
+  then Lean_exit.internal_panic "integer overflow in runtime computation"
+  else out_of_memory ()
+
+let[@inline] count_words (n : nat) ~limit ~below_bits =
+  if is_small n && small_nat_to_int n <= limit
+  then small_nat_to_int n
+  else count_words_failed n ~below_bits

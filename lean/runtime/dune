@@ -67,6 +67,7 @@
   lean_version
   lean_from_lcnf
   lean_identity
+  lean_prim
   lean_hash
   lean_nat
   lean_vector
@@ -102,6 +103,11 @@
   lean_expr_order
   lean_expr_print
   lean_expr
+  lean_panic
+  lean_float
+  lean_fixed_int
+  lean_string
+  lean_arrays
   lean_runtime
   lean_types))
 

@@ -370,3 +370,17 @@ val nat_to_decimal : nat -> string
 
 (** The decimal form of an [Int], with [-] if it is negative. *)
 val int_to_decimal : lean_int -> string
+
+(** A [Nat] as an index, where a big [Nat] is out of bounds for every array and
+    string. *)
+val index : nat -> int
+
+(** A [Nat] as a number of elements to allocate, where no block holds more than
+    [limit] elements. As in Lean, any number that cannot be allocated ends the
+    program with an out-of-memory error, and is never truncated to a smaller
+    number. *)
+val count : nat -> limit:int -> int
+
+(** As [count], for elements of one word each. Lean reads their number from a
+    [Nat] below [2^below_bits]. *)
+val count_words : nat -> limit:int -> below_bits:int -> int
