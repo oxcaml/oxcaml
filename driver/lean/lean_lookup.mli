@@ -56,5 +56,6 @@ val imported_unit :
 (** The compilation unit of the given name, which [importer] imports. A unit
     that is not in a pack can only import units that are not in packs. A unit of
     a pack can also import the other units of that pack, so the pack of the
-    imported unit is then read from its interface, as for an OxCaml unit. Raises
+    imported unit is then read from its interface, as for an OxCaml unit. The
+    interface is looked up in the directories of [-I] and of [-H]. Raises
     {!Error} if that interface cannot be found. *)

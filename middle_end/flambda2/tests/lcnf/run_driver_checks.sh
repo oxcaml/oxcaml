@@ -2017,7 +2017,7 @@ END
 # OxCaml units can. The second module must be linked with the first, which
 # has an initialiser. The modules are first compiled without -for-pack, so
 # that the units of Lean's libraries that they need are not compiled for
-# the pack.
+# the pack. The first module can also be in a directory of -H.
 check_packed_imports() {
   cat > Packedbase.lean <<END
 initialize bias : Nat ← pure 7
@@ -2039,7 +2039,13 @@ END
   compile -pack Packedbase.cmx Packeduser.cmx -o Packed.cmx || return 1
   compile unix.cmxa lean_runtime.cmxa ../_lean/lean_lib.cmxa Packed.cmx \
     packedclient.ml -o packedclient.exe || return 1
-  runs packedclient.exe 0 '12345678901234567938\n'
+  runs packedclient.exe 0 '12345678901234567938\n' || return 1
+  rm -rf packedhidden || return 1
+  mkdir packedhidden || return 1
+  rm Packedbase.cmi Packedbase.cmx Packedbase.o || return 1
+  compile -for-pack Packed -c -o packedhidden/Packedbase.cmx \
+    Packedbase.lean || return 1
+  compile -for-pack Packed -H packedhidden -c Packeduser.lean
 }
 
 # A unit of the Lean directory, or the archive of the directory, that has

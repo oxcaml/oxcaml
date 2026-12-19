@@ -66,7 +66,15 @@ let imported_unit ~source_file ~importer name =
     Compilation_unit.create Compilation_unit.Prefix.empty
       (Compilation_unit.Name.of_string name)
   else
-    let env = Lazy.force Env.initial in
+    (* The module may refer to a unit that it does not import, through code
+       that Lean inlined from another module. The interface of the unit is
+       therefore also looked up in the directories of -H, which are searched
+       for a name bound with [Env.bind_unit]. *)
+    let env =
+      Env.bind_unit name
+        (Compilation_unit.Name.of_string name)
+        (Lazy.force Env.initial)
+    in
     match Env.find_module_by_name_lazy (Lident name) env with
     | exception Not_found ->
         error ~source_file (Interface_of_import_not_found name)
