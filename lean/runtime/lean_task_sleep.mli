@@ -27,9 +27,11 @@
 
 @@ portable
 
-(** The places where the domains of the task pool sleep ([Lean_task]). Each
-    place is a mutex and a condition variable, like [Mutex] and [Condition],
-    with a wait that can time out, which [Condition] does not provide. *)
+(** How the domains of the task pool sleep, and how they are woken
+    ([Lean_task]). A domain sleeps in a place, which is a mutex and a condition
+    variable, like [Mutex] and [Condition], with a wait that can time out, which
+    [Condition] does not provide. Mutexes and condition variables are used for
+    nothing else by the scheduler. *)
 
 (** A place to sleep. *)
 type place : immutable_data
@@ -51,8 +53,8 @@ val with_lock : place -> (unit -> 'a) -> 'a
 
 (** Waits until woken, or until the given number of nanoseconds has passed. A
     negative number means no time limit. To be called with the mutex held
-    ([with_lock]). The mutex is released during the wait. No signal handler
-    runs when the wait begins. *)
+    ([with_lock]). The mutex is released during the wait. No signal handler runs
+    when the wait begins. *)
 val wait : place -> int -> unit
 
 (** Wakes one of the domains asleep in the place. To be called with the mutex
@@ -62,3 +64,28 @@ val signal : place -> unit
 (** Wakes all the domains asleep in the place. To be called with the mutex held.
 *)
 val broadcast : place -> unit
+
+(** Wakes one of the workers asleep in [pool]. To be called after the change of
+    state that the worker may be waiting for. *)
+val wake_worker : unit -> unit
+
+(** Wakes the domains asleep in [sleep_until], if there are any. To be called
+    after the change that their conditions may depend on. *)
+val wake_waiters : unit -> unit
+
+(** The number of collections that [collected] has counted. A collection run by
+    another domain may leave finalisers for this domain to run at its next poll,
+    and those finalisers may change what the domain is waiting for. A domain
+    therefore reads the count before it polls, and if the count has changed by
+    the time it would sleep, it polls again instead of sleeping. *)
+val collections : unit -> int
+
+(** Counts a collection that has been run to find dropped promises, and wakes
+    the domains asleep in either place. *)
+val collected : unit -> unit
+
+(** Sleeps in [done_] until [finished ()], or for at most [nanos] nanoseconds if
+    given. [finished] is evaluated again after each call of [wake_waiters] and
+    of [collected], and after the domain has run its pending signal handlers and
+    finalisers. *)
+val sleep_until : ?nanos:int -> (unit -> bool) -> unit

@@ -247,82 +247,6 @@ let init () =
 let[@inline] serial () =
   (not (Atomic.get started)) || max_workers = 0 || max_domains = 1
 
-(* Sleeping. Workers with nothing to run sleep in [Sleep.pool]. Domains waiting
-   for a task to finish, or for the pool to become quiet, sleep in
-   [Sleep.done_]. A state is always changed first. The domains that may be
-   waiting for the change are then woken with the mutex held. Those domains
-   check, with the mutex held, that they have not been woken before they sleep.
-   A worker checks the state of the scheduler. A domain that sleeps in
-   [Sleep.done_] waits for an arbitrary condition, so it checks a count of the
-   wakes instead ([wakes]).
-
-   No code that polls runs while a mutex is held ([Sleep.with_lock]). *)
-
-(** How many domains are, or are about to be, asleep in [Sleep.done_]. *)
-let waiters = Atomic.make 0
-
-(** Counts the times that the domains asleep in [Sleep.done_] have been woken. A
-    domain reads the count before it evaluates the condition that it waits for.
-    If the count has changed by the time the domain holds the mutex, the
-    condition may have changed too, and the domain does not sleep. *)
-let wakes = Atomic.make 0
-
-let wake_worker () =
-  Sleep.with_lock Sleep.pool (fun () -> Sleep.signal Sleep.pool)
-
-let wake_workers () =
-  Sleep.with_lock Sleep.pool (fun () -> Sleep.broadcast Sleep.pool)
-
-let wake_waiters () =
-  if Atomic.get waiters > 0
-  then (
-    Atomic.incr wakes;
-    Sleep.with_lock Sleep.done_ (fun () -> Sleep.broadcast Sleep.done_))
-
-(** Counts the collections run to find dropped promises. A collection run by
-    another domain may leave finalisers for this domain to run at its next poll,
-    and those finalisers may change what the domain is waiting for. A domain
-    therefore reads the count before it polls, and if the count has changed by
-    the time it would sleep, it polls again instead of sleeping. *)
-let collections = Atomic.make 0
-
-(** Sleeps in [Sleep.done_] for at most [nanos] nanoseconds, or until woken if
-    [nanos] is negative. Does not sleep if the domains asleep there have been
-    woken since [ticket] was read from [wakes], or if a collection has run since
-    [seen] was read from [collections]. *)
-let sleep_unless_woken ~ticket ~seen nanos =
-  Sleep.with_lock Sleep.done_ (fun () ->
-      if
-        Int.equal (Atomic.get wakes) ticket
-        && Int.equal (Atomic.get collections) seen
-      then Sleep.wait Sleep.done_ nanos)
-
-(** Sleeps until [finished ()], or for at most [nanos] nanoseconds if given. *)
-let sleep_until ?nanos finished =
-  let deadline = Option.map (fun nanos -> Backoff.now () + nanos) nanos in
-  Atomic.incr waiters;
-  let rec sleep () =
-    let seen = Atomic.get collections in
-    Sys.poll_actions ();
-    let ticket = Atomic.get wakes in
-    let finished = finished () in
-    (* How long to sleep. 0 means not at all, and -1 means until woken. *)
-    let left =
-      match deadline with
-      | None -> -1
-      | Some deadline -> Int.max 0 (deadline - Backoff.now ())
-    in
-    if (not finished) && left <> 0 then sleep_unless_woken ~ticket ~seen left;
-    let over =
-      match deadline with
-      | None -> false
-      | Some deadline -> Backoff.now () >= deadline
-    in
-    if not (finished || over) then sleep ()
-  in
-  sleep ();
-  Atomic.decr waiters
-
 (* What each domain is doing *)
 
 type context =
@@ -558,9 +482,7 @@ let promise_wait = Atomic.make Backoff.first_wait
     that they run the finalisers that the collection has left for them. *)
 let collected () =
   if sweep_promises () > 0 then Atomic.set promise_wait Backoff.first_wait;
-  Atomic.incr collections;
-  wake_workers ();
-  wake_waiters ()
+  Sleep.collected ()
 
 (** Runs a full collection. Afterwards, the promises that it found unreachable
     are in [dropped], and the handles of [Lean_io] that it found unreachable are
@@ -609,7 +531,8 @@ let settled () =
   let s = Atomic.get scheduler in
   let outside = Atomic.get outside_waiting > 0 in
   if Scheduler.quiet s && outside then Atomic.incr quiet_epoch;
-  if s.shutting_down || (Scheduler.quiet s && outside) then wake_waiters ()
+  if s.shutting_down || (Scheduler.quiet s && outside)
+  then Sleep.wake_waiters ()
 
 (** Runs [f], which starts or resumes a fiber. If [resumed] is a suspended task,
     the state that belongs to it replaces that of this domain while [f] runs.
@@ -783,9 +706,9 @@ and enqueue item ~first =
   in
   match action with
   | Run_in_caller -> run_item item ~fiber:false
-  | Wake_worker -> wake_worker ()
+  | Wake_worker -> Sleep.wake_worker ()
   | Spawn_worker -> spawn_worker ()
-  | Ask_for_help -> wake_waiters ()
+  | Ask_for_help -> Sleep.wake_waiters ()
   | No_action -> ()
 
 and spawn_worker () =
@@ -799,7 +722,7 @@ and spawn_worker () =
        has no domain at all, the queued items are run in the calling domain. *)
     Atomic.set last_failed_spawn (Backoff.now ());
     let workers = update Scheduler.worker_not_spawned in
-    if workers = 0 then run_queued () else wake_waiters ()
+    if workers = 0 then run_queued () else Sleep.wake_waiters ()
 
 and count_dedicated count =
   change (fun s -> Scheduler.count_dedicated s count)
@@ -855,7 +778,7 @@ and worker () =
     then collects, unless another domain has just done so, and sleeps for twice
     as long the next time. *)
 and work ~wait =
-  let seen = Atomic.get collections in
+  let seen = Sleep.collections () in
   Sys.poll_actions ();
   if has_dropped ()
   then (
@@ -885,7 +808,7 @@ and work ~wait =
            wait. *)
         if
           (s.queued = 0 || at_capacity s)
-          && Atomic.get collections = seen
+          && Sleep.collections () = seen
           && not (has_dropped ())
         then Sleep.wait Sleep.pool (if timed then wait else -1));
     if timed && Backoff.now () - start >= wait
@@ -912,7 +835,7 @@ and drain_dropped () =
         (fun cell -> conclude cell none)
         (List.rev (Atomic.exchange dropped []))
     in
-    if not (List.is_empty resolved) then wake_waiters ();
+    if not (List.is_empty resolved) then Sleep.wake_waiters ();
     List.iter
       (fun dependents ->
         List.iter notify dependents;
@@ -920,7 +843,7 @@ and drain_dropped () =
       resolved;
     if worker then Atomic.decr resolving;
     Atomic.decr draining;
-    wake_waiters ())
+    Sleep.wake_waiters ())
 
 and run_queued () =
   match update Scheduler.take_queued with
@@ -1043,7 +966,7 @@ and finish (cell : cell) (final : state) =
   match conclude cell final with
   | None -> ()
   | Some dependents ->
-    wake_waiters ();
+    Sleep.wake_waiters ();
     List.iter notify dependents
 
 (** Puts [cell] in its [final] state, unless it has already finished, and
@@ -1103,7 +1026,7 @@ let worker_blocks () =
   match update Scheduler.block with
   | Run_instead item -> Some item
   | Wake_idle_worker ->
-    wake_worker ();
+    Sleep.wake_worker ();
     settled ();
     None
   | Spawn_extra_worker ->
@@ -1121,7 +1044,7 @@ let worker_resumes () = change Scheduler.unblock
     another domain has just done so. Returns how long to sleep the next time. *)
 let sleep_or_collect ~wait woken =
   let start = Backoff.now () in
-  sleep_until ~nanos:wait woken;
+  Sleep.sleep_until ~nanos:wait woken;
   if Backoff.now () - start >= wait
   then (
     ignore (collect_for_promises () : bool);
@@ -1539,7 +1462,7 @@ let finalize () =
     then (
       Atomic.set main_asleep true;
       Atomic.incr quiet_epoch;
-      wake_waiters ());
+      Sleep.wake_waiters ());
     (* The queued tasks may block this domain, which would then never collect,
        so the dropped promises are found and resolved first. *)
     let collect_promises () =
