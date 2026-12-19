@@ -695,6 +695,24 @@ module Inline = struct
     | Always -> attribute "always"
 end
 
+module Gc_call = struct
+  type t =
+    | Minor
+    | Major_slice
+    | Major
+    | Full_major
+    | Compact
+
+  let to_code t =
+    let call name arg = apply (qualified_ident "Gc" name) [arg] in
+    match t with
+    | Minor -> call "minor" unit_
+    | Major_slice -> apply (ident "ignore") [call "major_slice" (int 0)]
+    | Major -> call "major" unit_
+    | Full_major -> call "full_major" unit_
+    | Compact -> call "compact" unit_
+end
+
 let typed_param ({ name; ty; _ } : Binding.t) =
   value_param
     (Ast_helper.Pat.constraint_
@@ -816,6 +834,10 @@ module Expr = struct
     | Apply_stack_function of
         { name : Name.t;
           args : t list
+        }
+    | Gc of
+        { call : Gc_call.t;
+          body : t
         }
 
   and raise =
@@ -1041,6 +1063,8 @@ module Expr = struct
       { application with
         pexp_attributes = [Ast_helper.Attr.mk (loc "nontail") (PStr [])]
       }
+    | Gc { call; body } ->
+      Ast_helper.Exp.sequence (Gc_call.to_code call) (to_code body)
 
   and raise_to_code { exn; payload; notrace } =
     let payload =
@@ -1134,6 +1158,7 @@ module Statement = struct
         { body : t;
           handlers : t Handler.t list
         }
+    | Gc of Gc_call.t
 
   let let_binding ({ name; ty; is_mutable } : Binding.t) expr body =
     let mutability = if is_mutable then Mutable else Immutable in
@@ -1193,6 +1218,7 @@ module Statement = struct
       if List.is_empty handlers then Misc.fatal_errorf "Try: no handlers";
       Ast_helper.Exp.try_ (to_code body)
         (List.map (Handler.to_case to_code) handlers)
+    | Gc call -> Gc_call.to_code call
 end
 
 module Function = struct
