@@ -1,0 +1,231 @@
+(******************************************************************************
+ *                                  OxCaml                                    *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                               MIT License                                  *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Permission is hereby granted, free of charge, to any person obtaining a    *
+ * copy of this software and associated documentation files (the "Software"), *
+ * to deal in the Software without restriction, including without limitation  *
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,   *
+ * and/or sell copies of the Software, and to permit persons to whom the      *
+ * Software is furnished to do so, subject to the following conditions:       *
+ *                                                                            *
+ * The above copyright notice and this permission notice shall be included    *
+ * in all copies or substantial portions of the Software.                     *
+ *                                                                            *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR *
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,   *
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL    *
+ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER *
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING    *
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
+ * DEALINGS IN THE SOFTWARE.                                                  *
+ ******************************************************************************)
+
+(** Lean's LCNF intermediate language, as written out by [LcnfExport.lean]: code
+    from the end of the mono phase (so after lambda lifting) that has been
+    through Lean's [extractClosed], [toImpure] and [explicitBoxing] passes.
+    Constructor layouts and boxing are explicit; there is no reference counting.
+*)
+
+type ty =
+  | Object
+  | Tobject
+  | Tagged
+  | Erased
+  | Void
+  | Uint8
+  | Uint16
+  | Uint32
+  | Uint64
+  | Usize
+  | Float
+  | Float32
+
+type var = int
+
+type arg =
+  | Var of var
+  | Erased_arg
+
+type binder = private
+  { var : var;
+    hint : string;
+    ty : ty
+  }
+
+(** A constructor, as Lean describes it. [cidx] is its index among all
+    constructors of its type.
+
+    The layout of a constructor object: [size] pointer fields, then [usize]
+    word-sized scalars, then [ssize] bytes of other scalars, whose byte offsets
+    and types are given by [scalars], in increasing order of offset. *)
+type ctor = private
+  { ctor_name : string;
+    cidx : int;
+    size : int;
+    usize : int;
+    ssize : int;
+    scalars : (int * ty) list
+  }
+
+(** An inductive type whose constructors the code mentions, with all its
+    constructors in Lean's order. Code refers to constructors by name. *)
+type inductive = private
+  { type_name : string;
+    ctors : ctor list
+  }
+
+type lit = private
+  | Nat of string
+  | Str of string
+  | Bytes of string  (** A byte array. *)
+  | U8 of int
+  | U16 of int
+  | U32 of int
+  | U64 of int64
+  | Usize_lit of int64
+  | F64 of int64  (** A [Float], by its bits. *)
+  | F32 of int32  (** A [Float32], by its bits. *)
+
+type value =
+  | Lit of lit
+  | Erased_value
+  | Ap of var * arg list  (** Application of a closure. *)
+  | Mk of string * arg list
+  | Plain_object of int * arg list
+      (** An object with the given tag that is not a constructor of an inductive
+          type: Lean makes these to hold the fields that do not fit into a
+          constructor object. *)
+  | Oproj of int * var
+  | Uproj of int * var
+  | Sproj of int * var
+      (** The scalar at the given byte offset of the scalar area. The block of a
+          projection holds a constructor known from a [Mk] or a [Cases]. *)
+  | Fap of string * arg list  (** Full application of a declaration. *)
+  | Pap of string * arg list  (** Partial application of a declaration. *)
+  | Box of ty * var
+  | Unbox of var
+  | Ctor_index of string * var
+      (** The index of the constructor of a variable of the named type among all
+          constructors of that type, as a natural number. *)
+
+type code =
+  | Let of binder * value * code
+  | Jp of var * binder list * code * code
+  | Jmp of var * arg list
+  | Cases of var * string option * alt list
+      (** With the name of the type being matched on, if known. *)
+  | Ret of var
+  | Unreach
+  | Uset of var * int * var * code
+      (** Sets the word-sized scalar field at the given index of a new block. *)
+  | Sset of var * int * var * code
+      (** Sets the scalar at the given byte offset of the scalar area of a new
+          block. *)
+
+and alt =
+  | Alt of string * code
+  | Default of code
+
+type body =
+  | Code of code
+  | Once of code
+      (** A closed term that Lean moved out of the declarations that use it: a
+          constant whose computation has no effects, and which need not be
+          computed unless it is used. *)
+  | Extern of string
+  | Init of string
+      (** A constant whose value is the result of running the named [IO] action
+          when the module is initialised. *)
+  | Import of string
+      (** Defined by the named OxCaml compilation unit, which was compiled from
+          another Lean module. *)
+  | Extern_unsupported of string
+
+(** A source range: lines are counted from 1, columns from 0. *)
+type location = private
+  { file : string;
+    line : int;
+    column : int;
+    end_line : int;
+    end_column : int
+  }
+
+(** Lean's inlining attributes. *)
+type inline_attribute =
+  | Default_inline
+  | Inline
+  | Noinline
+  | Macro_inline
+  | Inline_if_reduce
+  | Always_inline
+
+type decl =
+  { name : string;
+    is_root : bool;
+    params : binder list;
+    result : ty;
+    loc : location option;
+        (** For a declaration made by the Lean compiler, that of the declaration
+            it derives from. *)
+    inline : inline_attribute;
+    body : body
+  }
+
+type t = private
+  { file : string;  (** The file this was read from. *)
+    module_name : string;  (** The Lean module, such as [A.B]. *)
+    decls : decl list;
+    inductives : inductive list;
+    init_order : string list;
+        (** The declarations whose initialisation has effects, in the order they
+            must be initialised. *)
+    missing : string list
+  }
+
+(** The names of declarations, constructors and types are Lean names written so
+    that different names stay different: the components are separated by dots; a
+    component that is a number is written in decimal; in one that is a string, a
+    dot or a backslash has a backslash before it, and [\#] comes first if it is
+    made of digits only. The anonymous name is [\@]. This gives a name as Lean
+    prints it, for people to read: most names are unchanged. *)
+val display_name : string -> string
+
+val ty_is_scalar : ty -> bool
+
+(** Whether a declaration takes and returns only boxed values: no parameter or
+    result is a scalar, and no parameter is [Void]. *)
+val is_boxed_only : decl -> bool
+
+(** A parameter that is not in a file, for a declaration that the translation
+    makes up. *)
+val synthetic_param : hint:string -> ty -> binder
+
+(** Raised for input that cannot be compiled. *)
+exception Error of string
+
+val error : ('a, Format.formatter, unit, 'b) format4 -> 'a
+
+(** Runs the function, adding the name of the declaration to any {!Error}. *)
+val in_declaration : string -> (unit -> 'a) -> 'a
+
+(** Runs the function, reporting any {!Error} as an error in [file] to the user
+    of the compiler. *)
+val report_errors : file:string -> (unit -> 'a) -> 'a
+
+(** Reads a file, and checks the syntax of each form and what the translation
+    relies on: the declarations, types and constructors have distinct names, the
+    types and constructors that code names are in the file, each variable is
+    bound once in a declaration, the scalar fields set after an allocation match
+    the layout of the constructor, applications have the arities of the
+    declarations they apply, an initialiser takes one parameter, matches have
+    one alternative for each constructor of their type at most, and [init_order]
+    names declarations of the file. Errors are reported at the offending form.
+    That variables are used in their scope and at the types they are bound at is
+    not checked. *)
+val read_file : string -> t

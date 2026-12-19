@@ -12,6 +12,10 @@
 (*                                                                        *)
 (**************************************************************************)
 
+(* CR mshinwell: This module is also convenient for building terms outside the
+   simplifier: [from_lcnf] uses it, as does [Fexpr_to_flambda]. It should be
+   moved into a shared place. *)
+
 (** The type of expressions constructed by the simplifier.
 
     Using a type that is different from [Expr.t] enables us to robustly avoid

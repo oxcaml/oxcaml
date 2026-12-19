@@ -1,0 +1,69 @@
+(******************************************************************************
+ *                                  OxCaml                                    *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                               MIT License                                  *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Permission is hereby granted, free of charge, to any person obtaining a    *
+ * copy of this software and associated documentation files (the "Software"), *
+ * to deal in the Software without restriction, including without limitation  *
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,   *
+ * and/or sell copies of the Software, and to permit persons to whom the      *
+ * Software is furnished to do so, subject to the following conditions:       *
+ *                                                                            *
+ * The above copyright notice and this permission notice shall be included    *
+ * in all copies or substantial portions of the Software.                     *
+ *                                                                            *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR *
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,   *
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL    *
+ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER *
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING    *
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
+ * DEALINGS IN THE SOFTWARE.                                                  *
+ ******************************************************************************)
+
+(** How Lean's types of values are represented: kinds, arities, and which
+    parameters are passed. *)
+
+(** [Void] is only expected as the type of a parameter: see {!param_arity}. *)
+val kind_of_ty : Lcnf.ty -> Flambda_kind.With_subkind.t
+
+(** The arity of a result of the given type: a single value. *)
+val result_arity : Lcnf.ty -> [`Complex] Flambda_arity.t
+
+(** Whether the type is [Void], which values that are not passed have. *)
+val is_void : Lcnf.ty -> bool
+
+(** The arity of a declaration's parameters. Parameters of type [Void] (such as
+    the "world" of [IO] actions) are nullary unboxed products: they have no
+    runtime representation, but still count as parameters. *)
+val param_arity : Lcnf.binder list -> [`Complex] Flambda_arity.t
+
+(** Drops the arguments that correspond to [Void] parameters. The lists have the
+    same length. *)
+val non_void_args : Lcnf.binder list -> 'a list -> 'a list
+
+(** Whether a parameter of this type is passed to functions that are not
+    compiled from Lean code. As in Lean's C backend, [Void] and erased
+    parameters are not. *)
+val is_passed_to_extern : Lcnf.ty -> bool
+
+(** The parameters of an extern declaration that are really passed, and the
+    corresponding arguments. The lists have the same length. *)
+val extern_params_and_args :
+  Lcnf.binder list -> 'a list -> Lcnf.binder list * 'a list
+
+(** Whether a runtime function can be used as a closure by Lean code, which
+    passes every parameter of the Lean declaration. *)
+val is_closure_compatible : Lcnf.decl -> bool
+
+(** How a scalar is stored in a constructor. *)
+val flat_suffix_element : Lcnf.ty -> Flambda_kind.Flat_suffix_element.t
+
+(** The bits of a small unsigned integer, for the types that have fewer than a
+    naked immediate does. *)
+val narrow_mask : Lcnf.ty -> int option

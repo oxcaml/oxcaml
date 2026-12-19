@@ -1,0 +1,419 @@
+(******************************************************************************
+ *                                  OxCaml                                    *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                               MIT License                                  *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Permission is hereby granted, free of charge, to any person obtaining a    *
+ * copy of this software and associated documentation files (the "Software"), *
+ * to deal in the Software without restriction, including without limitation  *
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,   *
+ * and/or sell copies of the Software, and to permit persons to whom the      *
+ * Software is furnished to do so, subject to the following conditions:       *
+ *                                                                            *
+ * The above copyright notice and this permission notice shall be included    *
+ * in all copies or substantial portions of the Software.                     *
+ *                                                                            *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR *
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,   *
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL    *
+ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER *
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING    *
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
+ * DEALINGS IN THE SOFTWARE.                                                  *
+ ******************************************************************************)
+
+module L = Lcnf
+module G = Lcnf_globals
+module E = Lcnf_env
+module B = Lcnf_build
+module Ty = Lcnf_types
+module KS = Flambda_kind.With_subkind
+module RE = Flambda2_simplify.Rebuilt_expr
+
+type callee =
+  | Closure of Simple.t
+  | Runtime_field of int
+
+type call =
+  { callee : callee;
+    call_kind : Call_kind.t;
+    args : Simple.t list;
+    args_arity : [`Complex] Flambda_arity.t;
+    result : L.ty;
+    narrow_result : bool
+        (** Whether only the low bits of the result that its type has are
+            meaningful, as for a C function returning a small integer. *)
+  }
+
+type application =
+  | Call of call
+  | Closure_value of callee
+  | Load_constant of
+      { symbol : Symbol.t;
+        ty : L.ty
+      }
+  | Inline_value of L.value
+  | Force_constant of
+      { index : int;
+        force : call;
+        ty : L.ty
+      }
+  | Failing_application of string
+  | Unsupported_application of string
+
+let closure_reference (env : E.t) name closure_symbol =
+  let closure = Simple.symbol closure_symbol in
+  match E.recursive_group env with
+  | Some (names, coercion) when List.exists (String.equal name) names ->
+    Simple.apply_coercion closure coercion
+  | Some _ | None -> closure
+
+let closure_call' ~callee args =
+  { callee;
+    call_kind = Call_kind.indirect_function_call_unknown_arity;
+    args;
+    args_arity =
+      Flambda_arity.create_singletons (List.map (fun _ -> KS.any_value) args);
+    result = Tobject;
+    narrow_result = false
+  }
+
+let closure_call ~callee args = Call (closure_call' ~callee args)
+
+(** A call to a function of another unit. Simplify makes it a direct call when
+    that unit's .cmx file is available. *)
+let imported_call closure_symbol (decl : L.decl) args =
+  Call
+    { callee = Closure (Simple.symbol closure_symbol);
+      call_kind = Call_kind.indirect_function_call_known_arity ~code_ids:Unknown;
+      args = Ty.non_void_args decl.params args;
+      args_arity = Ty.param_arity decl.params;
+      result = decl.result;
+      narrow_result = false
+    }
+
+let direct_call' ~callee code_id (decl : L.decl) args =
+  { callee = Closure callee;
+    call_kind = Call_kind.direct_function_call code_id;
+    args = Ty.non_void_args decl.params args;
+    args_arity = Ty.param_arity decl.params;
+    result = decl.result;
+    narrow_result = false
+  }
+
+let direct_call ~callee code_id decl args =
+  Call (direct_call' ~callee code_id decl args)
+
+(** How C functions are called: through [caml_c_call], with any effects. *)
+let c_call_kind =
+  Call_kind.c_call ~needs_caml_c_call:true ~is_c_builtin:false
+    ~effects:Arbitrary_effects ~coeffects:Has_coeffects ~fat_ptr_arg_starts:[]
+
+(** A call to a C function. *)
+let c_call symbol (decl : L.decl) args =
+  let params, args = Ty.extern_params_and_args decl.params args in
+  Call
+    { callee = Closure (Simple.symbol symbol);
+      call_kind = c_call_kind;
+      args;
+      args_arity = Ty.param_arity params;
+      result = decl.result;
+      narrow_result = true
+    }
+
+(** A call to a function of the Lean runtime that is implemented in OxCaml.
+    Unboxed scalars are passed as such. A function with no parameter that is
+    really passed takes a unit value. *)
+let runtime_call t field (decl : L.decl) args =
+  let args, args_arity =
+    match Ty.extern_params_and_args decl.params args with
+    | _, [] -> [G.tagged_int t 0], Flambda_arity.create_singletons [KS.any_value]
+    | params, (_ :: _ as args) -> args, Ty.param_arity params
+  in
+  Call
+    { callee = Runtime_field field;
+      call_kind = Call_kind.indirect_function_call_known_arity ~code_ids:Unknown;
+      args;
+      args_arity;
+      result = decl.result;
+      narrow_result = false
+    }
+
+let runtime_c_call name args =
+  { callee =
+      Closure
+        (Simple.symbol
+           (Symbol.create
+              (Symbol.external_symbols_compilation_unit ())
+              (Linkage_name.of_string name)));
+    call_kind = c_call_kind;
+    args;
+    args_arity =
+      Flambda_arity.create_singletons (List.map (fun _ -> KS.any_value) args);
+    result = Tobject;
+    narrow_result = false
+  }
+
+let runtime_helper_call name args =
+  closure_call' ~callee:(Runtime_field (Lcnf_runtime.required_field name)) args
+
+(** A closure that fails with [message] when it is called. *)
+let failing_closure t message =
+  Call
+    (runtime_helper_call "oxcaml_missing_extern_closure"
+       [Simple.symbol (G.string_symbol t message)])
+
+let site (env : E.t) =
+  match E.decl env with
+  | None -> "in the initialisation of the module"
+  | Some decl -> (
+    "in " ^ L.display_name decl.name
+    ^
+    match decl.loc with
+    | None -> ""
+    | Some loc -> Printf.sprintf " (%s:%d)" loc.file loc.line)
+
+let stubbed = "; it was compiled with -lean-stub-missing-externs"
+
+let missing_extern_message env c_name =
+  Printf.sprintf "%s, used %s, is not implemented in the OxCaml Lean runtime%s"
+    c_name (site env) stubbed
+
+let missing_declaration_message env name =
+  Printf.sprintf "%s, used %s, has no code: Lean gave none%s"
+    (L.display_name name) (site env) stubbed
+
+let full_application t env name args =
+  let args = E.simples_of_args t env args in
+  let check_arity (decl : L.decl) call =
+    if List.compare_lengths args decl.params = 0
+    then call ()
+    else
+      Misc.fatal_errorf
+        "Lcnf_calls: %s applied to %d arguments (Lcnf.read_file checks arities)"
+        name (List.length args)
+  in
+  match G.find_global t name with
+  | Some (Function { decl; code_id; closure_symbol; function_slot = _ }) ->
+    check_arity decl (fun () ->
+        let callee = closure_reference env name closure_symbol in
+        direct_call ~callee code_id decl args)
+  | Some (Constant { decl; symbol }) ->
+    check_arity decl (fun () -> Load_constant { symbol; ty = decl.result })
+  | Some (Inlined_constant { decl; value }) ->
+    check_arity decl (fun () -> Inline_value value)
+  | Some
+      (Lazy_constant
+         { decl; index; force_decl; code_id; closure_symbol; function_slot = _ })
+    ->
+    check_arity decl (fun () ->
+        let callee = closure_reference env name closure_symbol in
+        let force =
+          direct_call' ~callee code_id force_decl [G.tagged_int t 0]
+        in
+        Force_constant { index; force; ty = decl.result })
+  | Some
+      (Recomputed_constant
+         { decl; compute_decl; code_id; closure_symbol; function_slot = _ }) ->
+    check_arity decl (fun () ->
+        let callee = closure_reference env name closure_symbol in
+        direct_call ~callee code_id compute_decl [G.tagged_int t 0])
+  | Some (Imported { decl; closure_symbol }) ->
+    check_arity decl (fun () -> imported_call closure_symbol decl args)
+  | Some (Runtime { decl; field }) ->
+    check_arity decl (fun () -> runtime_call t field decl args)
+  | Some (External { decl; symbol }) ->
+    check_arity decl (fun () -> c_call symbol decl args)
+  | Some (Missing_extern { decl; c_name }) ->
+    check_arity decl (fun () ->
+        Failing_application (missing_extern_message env c_name))
+  | Some Missing_declaration ->
+    Failing_application (missing_declaration_message env name)
+  | Some (Unsupported_global reason) ->
+    Unsupported_application (L.display_name name ^ " " ^ reason)
+  | None ->
+    Misc.fatal_errorf
+      "Lcnf_calls: unknown declaration %s (Lcnf.read_file checks that each is \
+       declared or missing)"
+      name
+
+let partial_application t env name args =
+  let apply callee =
+    match args with
+    | [] -> Closure_value callee
+    | _ :: _ -> closure_call ~callee (E.simples_of_args t env args)
+  in
+  match G.find_global t name with
+  | Some (Function { closure_symbol; _ }) ->
+    apply (Closure (closure_reference env name closure_symbol))
+  | Some (Imported { decl; closure_symbol }) when L.is_boxed_only decl ->
+    apply (Closure (Simple.symbol closure_symbol))
+  | Some (Runtime { decl; field }) when Ty.is_closure_compatible decl ->
+    apply (Runtime_field field)
+  (* A closure that fails when it is called, so the arguments are dropped. *)
+  | Some (Missing_extern { c_name; decl = _ }) ->
+    failing_closure t (missing_extern_message env c_name)
+  | Some Missing_declaration ->
+    failing_closure t (missing_declaration_message env name)
+  | Some
+      ( Imported _ | Runtime _ | Constant _ | Inlined_constant _
+      | Lazy_constant _ | Recomputed_constant _ | External _
+      | Unsupported_global _ )
+  | None ->
+    Unsupported_application ("partial application of " ^ name)
+
+let closure_application t env closure args =
+  closure_call
+    ~callee:(Closure (E.simple_of_var env closure))
+    (E.simples_of_args t env args)
+
+let bind_callee t env callee ~body =
+  match callee with
+  | Closure closure -> body closure
+  | Runtime_field field ->
+    G.record_runtime_use t;
+    B.bind_prim t env "runtime"
+      (B.block_load t ~field (Simple.symbol (Lcnf_runtime.symbol ())))
+      ~body
+
+let create_apply t (env : E.t)
+    { callee; call_kind; args; args_arity; result; narrow_result } ~continuation
+    =
+  let apply ~continuation =
+    bind_callee t env callee ~body:(fun callee ->
+        let apply =
+          Flambda.Apply.create ~callee:(Some callee)
+            ~continuation:(Return continuation) (E.exn_continuation env) ~args
+            ~args_arity ~return_arity:(Ty.result_arity result) ~call_kind
+            ~return_mode:
+              (Alloc_mode.For_applications.not_alloc_stack
+                 ~alloc_region:(E.alloc_region env))
+            (E.dbg env) ~callsite_counter:None ~inlined:Default_inlined
+            ~inlining_state:(Inlining_state.default ~round:0)
+            ~probe:None ~position:Normal ~yielding:May_yield
+            ~relative_history:Inlining_history.Relative.empty
+        in
+        RE.create_apply B.are_rebuilding ~is_cold:false apply)
+  in
+  match if narrow_result then Ty.narrow_mask result else None with
+  | None -> apply ~continuation
+  | Some mask ->
+    let wide_cont = Continuation.create ~name:"wide" () in
+    let wide, param = B.fresh_param "wide" (Ty.kind_of_ty result) in
+    let mask =
+      Simple.const (Reg_width_const.naked_immediate (G.target_int t mask))
+    in
+    B.let_cont wide_cont [param]
+      ~handler:
+        (B.bind_prim t env "narrow"
+           (Binary (Int_arith (Naked_immediate, And), Simple.var wide, mask))
+           ~body:(fun narrow -> B.apply_cont continuation [narrow]))
+      ~body:(apply ~continuation:wide_cont)
+
+let bind_call t env name (call : call) ~(body : Simple.t -> RE.t) =
+  let cont = Continuation.create ~name () in
+  let var, param = B.fresh_param name (Ty.kind_of_ty call.result) in
+  B.let_cont cont [param]
+    ~handler:(body (Simple.var var))
+    ~body:(create_apply t env call ~continuation:cont)
+
+let bind_literal t env name (lit : L.lit) ~body =
+  match B.literal t lit, lit with
+  | Some simple, _ -> body simple
+  | None, Nat digits ->
+    bind_call t env name
+      (runtime_helper_call "oxcaml_cstr_to_nat"
+         [Simple.symbol (G.string_symbol t digits)])
+      ~body
+  | None, Bytes contents ->
+    (* A new array each time, made from a string with the same bytes. *)
+    bind_call t env name
+      (runtime_helper_call "lean_string_to_utf8"
+         [Simple.symbol (G.string_symbol t contents)])
+      ~body
+  | None, (Str _ | U8 _ | U16 _ | U32 _ | U64 _ | Usize_lit _ | F64 _ | F32 _)
+    ->
+    Misc.fatal_errorf
+      "Lcnf_calls: Lcnf_build.literal gives a constant for every literal of \
+       this type"
+
+(** Binds the value, boxed, of a closed term that is computed when first used:
+    what its place in the unit's array holds, unless that is still the block
+    that stands for a term not computed, in which case [force] computes it.
+    Several domains may find the place empty and compute the value, but only the
+    first to finish stores its own, and [force] returns that one to all of them.
+    The place is written once, atomically, so reading it gives either the block
+    or the value. *)
+let bind_forced t env name ~index (force : call) ~(body : Simple.t -> RE.t) =
+  let unit = G.compilation_unit t in
+  let forced = Continuation.create ~name:"forced" () in
+  let compute = Continuation.create ~name:"compute" () in
+  let var, param = B.fresh_param name KS.any_value in
+  let arm cont args =
+    Switch_arm.from_apply_cont
+      (Flambda.Apply_cont.create cont ~args ~dbg:Debuginfo.none)
+  in
+  let switch cached is_unset =
+    let arms =
+      Target_ocaml_int.Map.of_list
+        [G.target_int t 0, arm forced [cached]; G.target_int t 1, arm compute []]
+    in
+    RE.create_switch B.are_rebuilding ~is_cold:false
+      (Flambda.Switch.create ~condition_dbg:Debuginfo.none ~scrutinee:is_unset
+         ~arms)
+  in
+  let lookup =
+    B.bind_prim t env "closed_terms"
+      (B.block_load t ~field:0 (Simple.symbol (Lcnf_names.cells_symbol unit)))
+      ~body:(fun cells ->
+        B.bind_prim t env "cached" (B.cell_load t ~index cells)
+          ~body:(fun cached ->
+            B.bind_prim t env "is_unset"
+              (Binary
+                 ( Phys_equal Eq,
+                   cached,
+                   Simple.symbol (Lcnf_names.unset_symbol unit) ))
+              ~body:(switch cached)))
+  in
+  B.let_cont forced [param]
+    ~handler:(body (Simple.var var))
+    ~body:
+      (B.let_cont compute []
+         ~handler:(create_apply t env force ~continuation:forced)
+         ~body:lookup)
+
+(* [Invalid] would not do here: it says that the code is never reached, and
+   Simplify removes the branches leading to it. The function of the runtime
+   called instead does not return, but is called as one that does, so that
+   nothing is deduced from the call; in particular the definitions that follow
+   it at toplevel stay. *)
+let fail_then t env message ~(after : RE.t) =
+  bind_call t env "failed"
+    (runtime_helper_call "oxcaml_missing_extern"
+       [Simple.symbol (G.string_symbol t message)])
+    ~body:(fun (_ : Simple.t) -> after)
+
+let fail t (env : E.t) message =
+  fail_then t env message
+    ~after:
+      (B.apply_cont
+         (E.return_continuation env)
+         [B.zero_of_ty t (E.return_ty env)])
+
+let record_unsupported t (env : E.t) reason =
+  G.record_unsupported t (site env ^ ": " ^ reason);
+  Printf.sprintf "Unsupported LCNF code %s: %s" (site env) reason
+
+let unsupported t env fmt =
+  Format.kasprintf
+    (fun reason -> fail t env (record_unsupported t env reason))
+    fmt
+
+let unsupported_then t env ~after fmt =
+  Format.kasprintf
+    (fun reason -> fail_then t env (record_unsupported t env reason) ~after)
+    fmt

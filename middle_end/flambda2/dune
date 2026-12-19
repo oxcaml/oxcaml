@@ -19,6 +19,8 @@
    -open
    Flambda2_from_lambda
    -open
+   Flambda2_from_lcnf
+   -open
    Flambda2_parser
    -open
    Flambda2_simplify
@@ -44,6 +46,8 @@
   flambda2_lattices
   flambda2_cmx
   flambda2_from_lambda
+  lcnf
+  flambda2_from_lcnf
   flambda2_parser
   flambda2_simplify
   flambda2_simplify_shared

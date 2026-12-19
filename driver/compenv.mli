@@ -85,6 +85,17 @@ val anonymous : string -> unit
 val impl : string -> unit
 val intf : string -> unit
 
+(** How to compile a Lean source file, when the compiler can: given the ways
+    to compile an interface and an implementation, and the name of the file,
+    returns the object file of its unit. *)
+val compile_lean_file :
+  (interface:(source_file:string -> output_prefix:string -> unit) ->
+  implementation:(source_file:string -> output_prefix:string -> unit) ->
+  string ->
+  string)
+  option
+  ref
+
 val process_deferred_actions :
   Format.formatter *
   (start_from:Clflags.Compiler_pass.t ->

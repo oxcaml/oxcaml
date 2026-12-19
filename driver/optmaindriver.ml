@@ -22,6 +22,7 @@ module Options = Oxcaml_args.Make_optcomp_options
 
 let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
   Clflags.set_target Clflags.Target.Native;
+  Lean_frontend.set_unix unix;
   let columns =
     match Sys.getenv "COLUMNS" with
     | exception Not_found -> None
@@ -59,7 +60,10 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
       ["-depend", Arg.Unit Makedepend.main_from_option,
        "<options> Compute dependencies \
         (use 'ocamlopt -depend -help' for details)"];
-    Compenv.parse_arguments (ref argv) Compenv.anonymous "ocamlopt";
+    let inputs = ref [] in
+    Compenv.parse_arguments (ref argv)
+      (fun name -> inputs := name :: !inputs; Compenv.anonymous name)
+      "ocamlopt";
     Location.read_clflags_from_env ();
     (* Set platform-appropriate DWARF fission default when oxcaml-dwarf is
        enabled *)
@@ -110,8 +114,31 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
         Jscomp.make target ~link_jsir:!Clflags.link_jsir
           ~lambda_to_jsir:Flambda2.lambda_to_jsir
           ~jsir_linker:Flambda2.link_jsir
-      | None -> Optcompile.native unix ~flambda2:Flambda2.lambda_to_cmm
+      | None ->
+        Optcompile.native unix ~lcnf_to_cmm:Flambda2.lcnf_to_cmm
+          ~flambda2:Flambda2.lambda_to_cmm
     in
+    Compenv.compile_lean_file :=
+      Some
+        (Lean_frontend.compile ~create_archive:Compiler.create_archive
+           ~obj_ext:Compiler.ext_flambda_obj ~lib_ext:Compiler.ext_flambda_lib);
+    Lean_frontend.check_flags ~inputs:(List.rev !inputs);
+    if !Oxcaml_flags.lean_deps then begin
+      Lean_frontend.print_dependencies (List.rev !inputs);
+      raise (Compenv.Exit_with_status 0)
+    end;
+    begin match !Oxcaml_flags.lean_make_library with
+    | None -> ()
+    | Some dir ->
+      Lean_frontend.make_library ~interface:Compiler.interface
+        ~implementation:(fun ~source_file ~output_prefix ->
+          Compiler.implementation ~start_from:Clflags.Compiler_pass.Parsing
+            ~source_file ~output_prefix ~keep_symbol_tables:true)
+        ~create_archive:Compiler.create_archive
+        ~obj_ext:Compiler.ext_flambda_obj ~lib_ext:Compiler.ext_flambda_lib
+        dir;
+      raise (Compenv.Exit_with_status 0)
+    end;
     begin try
       Compenv.process_deferred_actions
         (ppf,
@@ -150,6 +177,11 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
           (String.concat "|"
              (P.available_pass_names ~filter:(fun _ -> true) ~native:true))
     end;
+    Lean_frontend.check_link_flags
+      ~linking:
+        (not
+           (!make_archive || !make_package || !instantiate || !functorize
+           || !shared || !Compenv.stop_early));
     if !make_archive then begin
       Compmisc.init_path ();
       let target = Compenv.extract_output !output_name in
@@ -220,9 +252,16 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
           | Some name -> name
           | None -> Compiler.default_executable_name
       in
+      let objs =
+        Lean_frontend.link_inputs
+          ~implementation:(fun ~source_file ~output_prefix ->
+            Compiler.implementation ~start_from:Clflags.Compiler_pass.Parsing
+              ~source_file ~output_prefix ~keep_symbol_tables:false)
+          ~obj_ext:Compiler.ext_flambda_obj ~lib_ext:Compiler.ext_flambda_lib
+          (Compenv.get_objfiles ~with_ocamlparam:true)
+      in
       Compmisc.init_path ();
       Compmisc.with_ppf_dump ~file_prefix:target (fun ppf_dump ->
-          let objs = Compenv.get_objfiles ~with_ocamlparam:true in
           Compiler.link
             ~ppf_dump objs target);
       Warnings.check_fatal ();

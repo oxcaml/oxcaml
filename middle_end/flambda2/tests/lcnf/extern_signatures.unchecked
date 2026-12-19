@@ -1,0 +1,18 @@
+# The functions of the Lean runtime that Lean code can name but that no
+# LCNF file of a run of all the tests declares, so that
+# check_extern_signatures.sh cannot check them: on each line the name of a
+# function and why. A function that the check reaches is taken off.
+lean_cstr_to_int C code only (Lean's runtime calls it, no Lean declaration)
+lean_finalize_task_manager C code only (the main that Lean emits)
+lean_init_task_manager C code only (the main that Lean emits)
+lean_io_mark_end_initialization C code only (the main that Lean emits)
+lean_int8_to_float32 declared by Init.Data.SInt.Float32, not compiled
+lean_int32_to_float32 declared by Init.Data.SInt.Float32, not compiled
+lean_uint16_to_float32 declared by Init.Data.Float.Float32, not compiled
+lean_string_pos_sub declared by Init.Data.String.PosRaw, not compiled
+lean_manual_get_root declared by Lean.DocString.Links, not compiled
+lean_task_get C code only (Lean's lean_task_get_own calls it)
+lean_int_big_to_decimal no Lean declaration names it
+lean_int_to_nat no Lean declaration names it
+lean_nat_succ no Lean declaration names it
+lean_panic_fn no Lean declaration names it

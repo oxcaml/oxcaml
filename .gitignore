@@ -74,6 +74,7 @@ _compare/
 _runtest/
 autom4te.cache
 _install/
+_lean_tests/
 _coverage/
 _profile/
 /Makefile.build_config

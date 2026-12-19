@@ -435,6 +435,53 @@ let lambda_to_cmm ~ppf_dump ~prefixname ~machine_width ~keep_symbol_tables
   in
   Profile.record_call "flambda2" run
 
+let lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width ~keep_symbol_tables
+    ~compilation_unit ~source_file =
+  let run () =
+    (* The translation makes Flambda terms for Simplify, which classic mode does
+       not run. *)
+    if Flambda_features.classic_mode ()
+    then
+      Location.raise_errorf
+        ~loc:(Location.in_file source_file)
+        "LCNF files cannot be compiled in classic mode (-Oclassic)";
+    let result =
+      Profile.record_call "lcnf_to_flambda" (fun () ->
+          Lcnf_to_flambda.convert ~machine_width ~compilation_unit
+            (Lcnf.read_file source_file))
+    in
+    let unit = Lcnf_to_flambda.unit result in
+    let code_slot_offsets = Lcnf_to_flambda.code_slot_offsets result in
+    let module_block_size = Lcnf_to_flambda.module_block_size result in
+    let exported_symbols = Lcnf_to_flambda.exported_symbols result in
+    let required_globals = Lcnf_to_flambda.required_globals result in
+    List.iter Compilenv.require_global required_globals;
+    List.iter
+      (fun unit -> Compilenv.require_global (Compilation_unit.of_string unit))
+      !Oxcaml_flags.lean_required_units;
+    let { flambda; all_code; offsets; reachable_names } =
+      flambda_to_flambda ~ppf_dump ~prefixname ~machine_width ~code_slot_offsets
+        unit
+    in
+    (* Other units refer to these symbols directly, whatever this unit's .cmx
+       file says (under -opaque, nothing). *)
+    let reachable_names =
+      List.fold_left
+        (fun names symbol ->
+          NO.add_symbol names symbol Flambda2_nominal.Name_mode.normal)
+        reachable_names exported_symbols
+    in
+    let cmm =
+      Flambda2_to_cmm.To_cmm.unit flambda ~machine_width ~all_code ~offsets
+        ~reachable_names
+    in
+    if not keep_symbol_tables then reset_symbol_tables ();
+    ( cmm,
+      Lambda.Mb_struct
+        { mb_repr = Module_value_only { field_count = module_block_size } } )
+  in
+  Profile.record_call "flambda2" run
+
 let lambda_to_jsir ~ppf_dump ~prefixname ~keep_symbol_tables
     (program : Lambda.program) : Optcomp_intf.jsir_program =
   let run () =

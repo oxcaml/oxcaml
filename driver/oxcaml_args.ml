@@ -339,6 +339,91 @@ let mk_align_loops f =
 let mk_no_align_loops f =
   ("-no-align-loops", Arg.Unit f, " Do not align loop headers (default)")
 
+let mk_lean_stub_missing_externs f =
+  ( "-lean-stub-missing-externs",
+    Arg.Unit f,
+    " When compiling Lean code, compile a call to an extern that the OxCaml \
+     Lean runtime does not implement, and a construct that the translator does \
+     not support, as code that fails when it is run; by default the first is a \
+     call to a C function of that name and the second an error" )
+
+let mk_no_lean_stub_missing_externs f =
+  ( "-no-lean-stub-missing-externs",
+    Arg.Unit f,
+    " When compiling Lean code, call an extern that the OxCaml Lean runtime \
+     does not implement as a C function (default)" )
+
+let mk_lean_task_fibers f =
+  ( "-lean-task-fibers",
+    Arg.Unit f,
+    " When linking a program that has Lean code, give fibers a stack as large \
+     as the main one (Xfiber_stack_size in -ocamlrunparam, unless it is \
+     given): the Lean runtime runs tasks in fibers when their stack is as \
+     large as the main one, and a task that waits then does not keep a domain \
+     (default)" )
+
+let mk_no_lean_task_fibers f =
+  ( "-no-lean-task-fibers",
+    Arg.Unit f,
+    " When linking a program that has Lean code, leave the size of fiber \
+     stacks as it is set otherwise: the Lean runtime runs tasks on the stacks \
+     of domains unless that size is as large as that of the main stack" )
+
+let mk_lean f =
+  ( "-lean",
+    Arg.String f,
+    "<command>  The Lean executable used to compile .lean files (default: lean)"
+  )
+
+let mk_leanopt f = ("-leanopt", Arg.String f, "<opt>  Pass option <opt> to Lean")
+
+let mk_lean_dir f =
+  ( "-lean-dir",
+    Arg.String f,
+    "<dir>  Where to keep what is made from Lean's libraries when compiling \
+     .lean files, including the archive lean_lib to link against (default: \
+     _lean)" )
+
+let mk_lean_root f =
+  ( "-lean-root",
+    Arg.String f,
+    "<dir>  The directory below which the path of a .lean file gives the name \
+     of its module (default: the directory of the file)" )
+
+let mk_lean_library f =
+  ( "-lean-library",
+    Arg.String f,
+    "<dir>  Compile .lean files and link against the Lean library <dir>, made \
+     with -lean-make-library, instead of keeping what is made from Lean's \
+     libraries in the directory of -lean-dir; write nothing but the outputs of \
+     each module beside its output prefix" )
+
+let mk_lean_make_library f =
+  ( "-lean-make-library",
+    Arg.String f,
+    "<dir>  Make in <dir>, which must not exist or be empty, a Lean library of \
+     the modules of -lean-modules and of all that they import, for \
+     -lean-library; compile or link nothing else" )
+
+let mk_lean_modules f =
+  ( "-lean-modules",
+    Arg.String f,
+    "<m1>,<m2>,...  The Lean modules of the library that -lean-make-library \
+     makes (with those that they import)" )
+
+let mk_lean_deps f =
+  ( "-lean-deps",
+    Arg.Unit f,
+    " Print the Lean modules that each .lean file imports, one line per file \
+     as ocamldep -modules does, and compile nothing" )
+
+let mk_lean_module f =
+  ( "-lean-module",
+    Arg.Unit f,
+    " With -lean-library, say that the .lean file starts with module (Lean's \
+     module system): Lean then writes four more files beside the .olean file, \
+     which are among the outputs" )
+
 let mk_module_entry_functions_section f =
   if Config.function_sections then
     ( "-module-entry-functions-section",
@@ -1594,6 +1679,19 @@ module type Oxcaml_options = sig
   val reorder_blocks_random : int -> unit
   val align_loops : unit -> unit
   val no_align_loops : unit -> unit
+  val lean_stub_missing_externs : unit -> unit
+  val no_lean_stub_missing_externs : unit -> unit
+  val lean_task_fibers : unit -> unit
+  val no_lean_task_fibers : unit -> unit
+  val lean : string -> unit
+  val leanopt : string -> unit
+  val lean_dir : string -> unit
+  val lean_root : string -> unit
+  val lean_library : string -> unit
+  val lean_make_library : string -> unit
+  val lean_modules : string -> unit
+  val lean_deps : unit -> unit
+  val lean_module : unit -> unit
   val module_entry_functions_section : unit -> unit
   val dasm_comments : unit -> unit
   val dno_asm_comments : unit -> unit
@@ -1823,6 +1921,19 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_reorder_blocks_random F.reorder_blocks_random;
       mk_align_loops F.align_loops;
       mk_no_align_loops F.no_align_loops;
+      mk_lean_stub_missing_externs F.lean_stub_missing_externs;
+      mk_no_lean_stub_missing_externs F.no_lean_stub_missing_externs;
+      mk_lean_task_fibers F.lean_task_fibers;
+      mk_no_lean_task_fibers F.no_lean_task_fibers;
+      mk_lean F.lean;
+      mk_leanopt F.leanopt;
+      mk_lean_dir F.lean_dir;
+      mk_lean_root F.lean_root;
+      mk_lean_library F.lean_library;
+      mk_lean_make_library F.lean_make_library;
+      mk_lean_modules F.lean_modules;
+      mk_lean_deps F.lean_deps;
+      mk_lean_module F.lean_module;
       mk_module_entry_functions_section F.module_entry_functions_section;
       mk_dasm_comments F.dasm_comments;
       mk_dno_asm_comments F.dno_asm_comments;
@@ -2220,6 +2331,32 @@ module Oxcaml_options_impl = struct
   let no_cfg_copy_propagation = clear' Oxcaml_flags.cfg_copy_propagation
   let align_loops = set' Oxcaml_flags.align_loops
   let no_align_loops = clear' Oxcaml_flags.align_loops
+  let lean_stub_missing_externs = set' Oxcaml_flags.lean_stub_missing_externs
+
+  let no_lean_stub_missing_externs =
+    clear' Oxcaml_flags.lean_stub_missing_externs
+
+  let lean_task_fibers () = Oxcaml_flags.lean_task_fibers := Some true
+  let no_lean_task_fibers () = Oxcaml_flags.lean_task_fibers := Some false
+  let lean command = Oxcaml_flags.lean_executable := command
+
+  let leanopt option =
+    Oxcaml_flags.lean_options := option :: !Oxcaml_flags.lean_options
+
+  let lean_dir dir = Oxcaml_flags.lean_dir := Some dir
+  let lean_root dir = Oxcaml_flags.lean_root := Some dir
+  let lean_library dir = Oxcaml_flags.lean_library := Some dir
+  let lean_make_library dir = Oxcaml_flags.lean_make_library := Some dir
+
+  let lean_modules modules =
+    Oxcaml_flags.lean_modules :=
+      !Oxcaml_flags.lean_modules
+      @ List.filter
+          (fun m -> not (String.equal m ""))
+          (String.split_on_char ',' modules)
+
+  let lean_deps () = Oxcaml_flags.lean_deps := true
+  let lean_module () = Oxcaml_flags.lean_module := true
 
   let reorder_blocks_random seed =
     Oxcaml_flags.reorder_blocks_random := Some seed
@@ -2860,6 +2997,7 @@ module Extra_params = struct
     | "reorder-blocks-random" ->
         set_int_option' Oxcaml_flags.reorder_blocks_random
     | "align-loops" -> set' Oxcaml_flags.align_loops
+    | "lean-stub-missing-externs" -> set' Oxcaml_flags.lean_stub_missing_externs
     | "module-entry-functions-section" ->
         set' Oxcaml_flags.module_entry_functions_section
     | "heap-reduction-threshold" ->

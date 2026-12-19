@@ -292,6 +292,8 @@ let make (target : Clflags.Jsir_target.t) ~link_jsir
 
     let emit = None
 
+    let compile_lcnf = None
+
     let compile_implementation ~keep_symbol_tables ~sourcefile:_ ~prefixname
         ~ppf_dump (program : Lambda.program) =
       Compilation_unit.Set.iter Compilenv.require_global

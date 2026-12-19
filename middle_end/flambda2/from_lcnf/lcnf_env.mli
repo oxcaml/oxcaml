@@ -1,0 +1,106 @@
+(******************************************************************************
+ *                                  OxCaml                                    *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                               MIT License                                  *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Permission is hereby granted, free of charge, to any person obtaining a    *
+ * copy of this software and associated documentation files (the "Software"), *
+ * to deal in the Software without restriction, including without limitation  *
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,   *
+ * and/or sell copies of the Software, and to permit persons to whom the      *
+ * Software is furnished to do so, subject to the following conditions:       *
+ *                                                                            *
+ * The above copyright notice and this permission notice shall be included    *
+ * in all copies or substantial portions of the Software.                     *
+ *                                                                            *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR *
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,   *
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL    *
+ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER *
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING    *
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
+ * DEALINGS IN THE SOFTWARE.                                                  *
+ ******************************************************************************)
+
+(** What is in scope at a point of the code being translated. *)
+
+(** The environment of the translation of a declaration's code. Variables are
+    each bound once, as {!Lcnf.read_file} checks: entries are never removed. *)
+type t
+
+(** The environment at the start of a function's code: no variables. *)
+val create :
+  return_continuation:Continuation.t ->
+  return_ty:Lcnf.ty ->
+  exn_handler:Continuation.t ->
+  alloc_region:Variable.t ->
+  recursive_group:(string list * Coercion.t) option ->
+  decl:Lcnf.decl option ->
+  dbg:Debuginfo.t ->
+  t
+
+(** For code that returns to the given continuation, which takes the given type.
+*)
+val with_return : t -> Continuation.t -> Lcnf.ty -> t
+
+(** For the code of the given declaration, at the given location, which returns
+    its type. *)
+val with_declaration : t -> Lcnf.decl -> dbg:Debuginfo.t -> t
+
+(** Binds a variable of the LCNF code to a Flambda 2 simple. *)
+val add_var : t -> Lcnf.binder -> Simple.t -> t
+
+(** Fails with {!Lcnf.Error} for a variable that is not bound, as the functions
+    below do. *)
+val find_var : t -> Lcnf.var -> Simple.t * Lcnf.ty
+
+(** The simple bound to a variable. *)
+val simple_of_var : t -> Lcnf.var -> Simple.t
+
+(** The simple of an argument: that of its variable, or the erased value. *)
+val simple_of_arg : Lcnf_globals.t -> t -> Lcnf.arg -> Simple.t
+
+(** The simples of arguments, as {!simple_of_arg} gives them. *)
+val simples_of_args : Lcnf_globals.t -> t -> Lcnf.arg list -> Simple.t list
+
+(** Notes that a variable holds a value made by the given constructor. *)
+val with_known_ctor : t -> Lcnf.var -> Lcnf_ctor.t -> t
+
+(** The constructor of the block that a variable holds, if known. *)
+val known_ctor : t -> Lcnf.var -> Lcnf_ctor.t option
+
+(** Binds a join point of the LCNF code to a continuation, with the join point's
+    parameters. *)
+val add_join_point : t -> Lcnf.var -> Continuation.t -> Lcnf.binder list -> t
+
+(** The continuation and parameters of a join point. *)
+val find_join_point :
+  t -> Lcnf.var -> (Continuation.t * Lcnf.binder list) option
+
+(** The continuation that the code returns to. *)
+val return_continuation : t -> Continuation.t
+
+(** The type of what {!return_continuation} takes. *)
+val return_ty : t -> Lcnf.ty
+
+(** The continuation that exceptions go to. *)
+val exn_continuation : t -> Exn_continuation.t
+
+(** The region in which the code allocates. *)
+val alloc_region : t -> Variable.t
+
+(** The declarations being defined together with the current one, and the
+    coercion to apply to references to their closures (which is how Flambda 2
+    tracks recursive uses). *)
+val recursive_group : t -> (string list * Coercion.t) option
+
+(** The declaration being translated. *)
+val decl : t -> Lcnf.decl option
+
+(** That of the declaration being translated: LCNF code has no finer locations.
+*)
+val dbg : t -> Debuginfo.t

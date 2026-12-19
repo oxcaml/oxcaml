@@ -1,0 +1,28 @@
+# The files below use OxCaml syntax that this version of ocamlformat cannot
+# parse (layout annotations such as [type t : value mod portable], unboxed
+# types such as [int#], modes): it would skip them with a syntax error. They
+# are formatted by hand, in the style that ocamlformat gives the other files
+# of this directory.
+runtime/lean_array.ml
+runtime/lean_array.mli
+runtime/lean_expr.ml
+runtime/lean_exit.ml
+runtime/lean_exit.mli
+runtime/lean_expr.mli
+runtime/lean_io.ml
+runtime/lean_io.mli
+runtime/lean_mark.mli
+runtime/lean_nat.ml
+runtime/lean_nat.mli
+runtime/lean_ref.mli
+runtime/lean_runtime.ml
+runtime/lean_runtime.mli
+runtime/lean_sarray.ml
+runtime/lean_sarray.mli
+runtime/lean_share.ml
+runtime/lean_share.mli
+runtime/lean_task.ml
+runtime/lean_task.mli
+runtime/lean_thunk.mli
+runtime/lean_vector.ml
+runtime/lean_vector.mli
