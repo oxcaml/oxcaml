@@ -146,7 +146,9 @@ let report_failure exn ~what ~priority =
     Lean_exit.best_effort (fun () ->
         Lean_exit.prerr_line
           (Printf.sprintf "Lean runtime: a task (%s, priority %d) raised %s%s"
-             what priority (Printexc.to_string exn) backtrace))
+             what
+             (Cell.priority_number priority)
+             (Printexc.to_string exn) backtrace))
 
 (** How many tasks are suspended in a wait, and so are not on any domain. *)
 let suspended_tasks = Atomic.make 0
@@ -169,9 +171,18 @@ let settled () =
     that finishes the task that it depends on. Without a pool, a task runs with
     the streams of the code that starts it. *)
 let starting (cell : cell) f =
-  if cell.priority = synchronous || serial ()
-  then f ()
-  else Context.without_streams f
+  match cell.priority with
+  | Synchronous -> f ()
+  | Queued _ | Dedicated ->
+    if serial () then f () else Context.without_streams f
+
+(** The priority of the queue in which a task waits. A dedicated task is only
+    queued when it can have no domain of its own, and then goes before the
+    others. A synchronous task is never queued. *)
+let queue_priority = function
+  | Queued priority -> priority
+  | Dedicated -> Scheduler.max_priority
+  | Synchronous -> Lean_exit.internal_panic "a synchronous task was queued"
 
 (** Called when [Domain.spawn] raises [exn]. If the system could not create a
     thread, or memory ran out, the program ends, as in Lean. Otherwise the
@@ -226,12 +237,12 @@ let allow_spawns () =
 
 let rec start item =
   match item with
-  | Start cell ->
-    if cell.priority = synchronous || serial ()
-    then run cell
-    else if cell.priority = dedicated
-    then start_dedicated cell
-    else enqueue item ~first:false
+  | Start cell -> (
+    match cell.priority with
+    | Synchronous -> run cell
+    | (Queued _ | Dedicated) when serial () -> run cell
+    | Dedicated -> start_dedicated cell
+    | Queued _ -> enqueue item ~first:false)
   | Resume _ -> enqueue item ~first:true
 
 (** Resumes the task of [waiter] if it is still waiting. *)
@@ -255,7 +266,7 @@ and enqueue item ~first =
   allow_spawns ();
   let priority =
     match item with
-    | Start cell -> cell.priority
+    | Start cell -> queue_priority cell.priority
     | Resume suspended -> suspended.rank
   in
   let action =
@@ -428,7 +439,7 @@ and run_in_fiber (cell : cell) job =
     Atomic.set body_started true;
     run_claimed cell job
   in
-  let handler = handler ~priority:cell.priority in
+  let handler = handler ~priority:(queue_priority cell.priority) in
   match Context.slice None (fun () -> start_fiber body () handler) with
   | () -> ()
   | exception Effect.Out_of_fibers when not (Atomic.get body_started) ->

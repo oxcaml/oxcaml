@@ -33,9 +33,9 @@
     depends on, is running, or is a promise not yet resolved. The state is read
     and replaced atomically.
 
-    No function of this module starts or resumes a task. A function that
-    changes a state returns the dependents that the change requires the
-    scheduler to carry out. *)
+    No function of this module starts or resumes a task. A function that changes
+    a state returns the dependents that the change requires the scheduler to
+    carry out. *)
 
 (** A Lean value that a task carries. The reasons why such a value may be passed
     to another domain are given in [Lean_share]. *)
@@ -69,6 +69,15 @@ type streams =
     output : Lean_share.t option;
     error : Lean_share.t option
   }
+
+type priority =
+  | Queued of int
+      (** The task waits in a queue of the pool. The priorities of the queues
+          are 0 to [Lean_task_scheduler.max_priority], as in Lean. *)
+  | Dedicated  (** The task has a domain of its own. *)
+  | Synchronous
+      (** The task runs in the domain where the task that it depends on
+          finishes. *)
 
 type job =
   | Run of value  (** A closure to apply to [()]. *)
@@ -119,7 +128,9 @@ and item =
 (** A waiting task that is not on the stack of any worker. *)
 and suspended =
   { fiber : fiber;
-    rank : int;  (** The priority of the task. *)
+    rank : int;
+        (** The priority of the queue in which the task waits when it is
+            resumed. *)
     current : cell option;
     streams : streams;
     held : int  (** Its [Lean_task_context.held] count. *)
@@ -144,20 +155,16 @@ and cell =
             the mark. *)
     mutable state : state; [@atomic]
     mutable canceled : bool; [@atomic]
-    priority : int
-        (** As in Lean. 0 to [Lean_task_scheduler.max_priority] select the
-            queues of the pool. *)
+    priority : priority
   }
 
-(** The priority that gives a task a dedicated domain. *)
-val dedicated : int
-
-(** The priority of the tasks that run in the domain where the task that they
-    depend on finishes. *)
-val synchronous : int
+(** The number printed for the priority in a message: Lean's number for a
+    priority of the pool, the next number for a dedicated task, and -1 for a
+    synchronous one. *)
+val priority_number : priority -> int
 
 (** Creates a task in the given state, with no dependents. *)
-val create : state -> priority:int -> cell
+val create : state -> priority:priority -> cell
 
 (** Whether the task has finished, with a value or an exception. *)
 val finished : cell -> bool
@@ -202,8 +209,8 @@ val forward : cell -> cell -> dependent option
 
 (** [conclude cell final] puts [cell] in its [final] state, unless it has
     already finished (as when a promise is resolved twice), and returns the
-    dependents to carry out. If [cell] has been cancelled, the tasks that
-    depend on it are cancelled first. *)
+    dependents to carry out. If [cell] has been cancelled, the tasks that depend
+    on it are cancelled first. *)
 val conclude : cell -> state -> dependent list option
 
 (** Marks the task as cancelled, unless it has finished. *)

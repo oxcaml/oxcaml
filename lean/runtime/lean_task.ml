@@ -77,7 +77,7 @@ let priority_of_nat (priority : Lean_nat.nat) =
     Lean_nat.is_small priority
     && Lean_nat.small_nat_to_int priority <= max_priority
   then Int.max 0 (Lean_nat.small_nat_to_int priority)
-  else dedicated
+  else max_priority + 1
 
 let init = Pool.init
 
@@ -86,7 +86,7 @@ let streams = Context.streams
 let set_streams = Context.set_streams
 
 let pure (value : 'a) : 'a t =
-  Cell.create (Done (Lean_share.share (to_value value))) ~priority:0
+  Cell.create (Done (Lean_share.share (to_value value))) ~priority:(Queued 0)
 
 let finished = Cell.finished
 
@@ -278,8 +278,8 @@ let rec wait_for (cells : cell list) =
 (** Whether the task being run is synchronous. *)
 let in_synchronous_task () =
   match Context.current () with
-  | Some cell -> cell.priority = synchronous
-  | None -> false
+  | Some { priority = Synchronous; _ } -> true
+  | Some { priority = Queued _ | Dedicated; _ } | None -> false
 
 (** Whether [cell], which is ready to run, may be run by a domain that waits for
     it. A synchronous task is left to the code that finishes the task that it
@@ -289,9 +289,10 @@ let in_synchronous_task () =
     task is left to its domain. Run by a waiting task of the pool, it would
     occupy a worker for as long as it ran. *)
 let may_run_here (cell : cell) =
-  if cell.priority = synchronous
-  then in_synchronous_task ()
-  else cell.priority <> dedicated
+  match cell.priority with
+  | Synchronous -> in_synchronous_task ()
+  | Dedicated -> false
+  | Queued _ -> true
 
 (** Waits for [cell] to finish, running it in the calling domain if nothing has
     started it. *)
@@ -319,7 +320,7 @@ let spawn_job job ~priority : cell =
   cell
 
 let failed_here exn : cell =
-  Cell.create (Failed (Lean_share.share (to_value exn))) ~priority:0
+  Cell.create (Failed (Lean_share.share (to_value exn))) ~priority:(Queued 0)
 
 (** Runs [f ()] immediately in the calling domain and returns its task. As for a
     task of the pool, an exception is reported and kept for any caller that gets
@@ -336,7 +337,7 @@ let[@inline] run_now ~what ~priority (f : unit -> cell) : cell =
     negative priority, which Lean's [Task.Priority] cannot be, gets the lowest
     priority of the queues. *)
 let checked priority =
-  if priority > max_priority then dedicated else Int.max 0 priority
+  if priority > max_priority then Dedicated else Queued (Int.max 0 priority)
 
 let spawn (f : unit -> 'a) ~priority : 'a t =
   let priority = checked priority in
@@ -347,7 +348,7 @@ let spawn (f : unit -> 'a) ~priority : 'a t =
 (** Creates a task for [job], which uses the value of [source]. With [sync], the
     task runs where [source] finishes. *)
 let after (source : cell) job ~priority ~sync : cell =
-  let priority = if sync then synchronous else checked priority in
+  let priority = if sync then Synchronous else checked priority in
   let cell =
     Cell.create (Pending { stage = Waiting job; dependents = [] }) ~priority
   in
@@ -368,7 +369,7 @@ let bind_job f source ~io ~priority ~sync =
     exception has already been reported. *)
 let[@inline] now_after ~what ~priority ~sync (source : 'a t) (f : 'a -> cell)
     : cell =
-  let priority = if sync then synchronous else checked priority in
+  let priority = if sync then Synchronous else checked priority in
   match get source with
   | exception exn -> failed_here exn
   | value -> run_now ~what ~priority (fun () -> f value)
@@ -453,7 +454,9 @@ let resolve_option (promise : 'a promise) (value : 'a option) =
    promise is. *)
 let new_promise () : 'a promise =
   let task =
-    Cell.create (Pending { stage = Promised; dependents = [] }) ~priority:0
+    Cell.create
+      (Pending { stage = Promised; dependents = [] })
+      ~priority:(Queued 0)
   in
   (* Not plain [Some task]: the promise is a block of the same shape, which the
      compiler might then share with this one, so that the registration would

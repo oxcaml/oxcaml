@@ -42,6 +42,11 @@ type streams =
     error : Lean_share.t option
   }
 
+type priority =
+  | Queued of int
+  | Dedicated
+  | Synchronous
+
 type job =
   | Run of value
   | Map of
@@ -96,12 +101,13 @@ and cell =
            the mark. Nothing in this module reads it. *)
     mutable state : state; [@atomic]
     mutable canceled : bool; [@atomic]
-    priority : int
+    priority : priority
   }
 
-let dedicated = Lean_task_scheduler.max_priority + 1
-
-let synchronous = -1
+let priority_number = function
+  | Queued priority -> priority
+  | Dedicated -> Lean_task_scheduler.max_priority + 1
+  | Synchronous -> -1
 
 let create state ~priority =
   { mark = Lean_mark.task; state; canceled = false; priority }
@@ -124,7 +130,7 @@ let result cell =
          | Waiting _ -> "is waiting for its turn or for another task"
          | Running -> "is running"
          | Promised -> "is a promise not yet resolved")
-         cell.priority)
+         (priority_number cell.priority))
 
 (* Jobs *)
 

@@ -31,15 +31,15 @@
     the task manager of Lean's runtime runs them.
 
     The state of the scheduler is a single immutable value
-    ([Lean_task_scheduler]), which is replaced atomically. Mutexes and
-    condition variables are only used for sleeping ([Lean_task_sleep]).
+    ([Lean_task_scheduler]), which is replaced atomically. Mutexes and condition
+    variables are only used for sleeping ([Lean_task_sleep]).
 
     A task of the pool runs in a fiber where the stack of a fiber is large
     enough ([init]). When such a task waits, it is removed from its worker
     ([suspend]). The worker continues with other tasks, and any worker resumes
     the suspended task once one of the tasks that it waits for has finished. A
-    task may therefore move from one domain to another at each wait. A task
-    that runs on the stack of its worker sleeps there instead. *)
+    task may therefore move from one domain to another at each wait. A task that
+    runs on the stack of its worker sleeps there instead. *)
 
 open Lean_task_cell
 
@@ -87,15 +87,15 @@ val add_dependent : cell -> dependent -> unit
 (** Resolves the dropped promises to [none], as Lean does. All the promises
     taken from [Lean_task_dropped] are resolved before anything that depends on
     them is started. A callback on one of them, which may wait or poll for
-    another, therefore never finds that other promise taken by this function
-    but not yet resolved. Only called where Lean code holds no lock of the
-    runtime (see [Lean_task.finalize]). *)
+    another, therefore never finds that other promise taken by this function but
+    not yet resolved. Only called where Lean code holds no lock of the runtime
+    (see [Lean_task.finalize]). *)
 val drain_dropped : unit -> unit
 
 (** Suspends the task that the calling fiber is running until one of the given
     tasks has finished. Returns [false], without waiting, if the task cannot be
-    suspended, because the caller was called from C, which no effect can
-    cross. *)
+    suspended, because the caller was called from C, which no effect can cross.
+*)
 val suspend : cell list -> bool @@ nonportable
 
 (** Suspends the task that the calling fiber is running, which is waiting for
@@ -141,4 +141,4 @@ val main_asleep : bool Atomic.t
     operation that created the task. A failure to write the report is ignored
     (standard error may be closed), because it must not prevent the task from
     finishing. A task that runs out of memory ends the program, as in Lean. *)
-val report_failure : exn -> what:string -> priority:int -> unit
+val report_failure : exn -> what:string -> priority:priority -> unit

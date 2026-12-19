@@ -28,8 +28,8 @@
 @@ portable
 
 (** What the code running in each domain is doing, for [Lean_task]. Part of this
-    state belongs to the domain. The rest belongs to the task that the domain
-    is running: the task itself, its redirected streams, and the number of
+    state belongs to the domain. The rest belongs to the task that the domain is
+    running: the task itself, its redirected streams, and the number of
     references and thunks that it holds. A task in a fiber may move from one
     domain to another at each wait, and that part of the state moves with it
     ([suspended], [slice]). *)
@@ -71,10 +71,10 @@ val fall_asleep : unit -> bool
 (** Records that the domain is no longer counted as asleep. *)
 val wake_up : unit -> unit
 
-(** The number of references and thunks held by the code running in this
-    domain: references taken and not yet put back, and thunks being forced. The
-    count belongs to the running task, and moves with a task that is removed
-    from the domain.
+(** The number of references and thunks held by the code running in this domain:
+    references taken and not yet put back, and thunks being forced. The count
+    belongs to the running task, and moves with a task that is removed from the
+    domain.
 
     The count exists because a domain that waits for a task runs the synchronous
     callbacks of dropped promises on its own stack. A wait inside
@@ -105,7 +105,7 @@ val slice : suspended option -> (unit -> unit) -> unit
 val without_streams : (unit -> 'a) -> 'a
 
 (** The task that the fiber of this domain was running, which has just been
-    suspended as the given continuation. [priority] is the priority with which
-    the task is queued when it is resumed. *)
+    suspended as the given continuation. [priority] is the priority of the queue
+    in which the task waits when it is resumed. *)
 val suspended :
   (unit, unit) Effect.Deep.continuation -> priority:int -> suspended
