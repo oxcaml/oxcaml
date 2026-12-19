@@ -215,7 +215,23 @@ let add_include_directory path =
     let dir : Clflags.include_dir = { path; cmx_guaranteed = false } in
     Clflags.include_dirs := dir :: !Clflags.include_dirs
 
-let unit_of_module name = unit_of_components (String.split_on_char '.' name)
+(* Lean writes a component of a name that is not an identifier, such as one
+   that starts with a digit, between French quotation marks. A component of
+   the name of a module that the driver compiles contains neither a dot nor
+   such a mark (see [check_module_name]). *)
+let unit_of_module name =
+  let opening = "\u{ab}" and closing = "\u{bb}" in
+  let unquoted component =
+    if
+      String.starts_with ~prefix:opening component
+      && String.ends_with ~suffix:closing component
+    then
+      let quotes = String.length opening + String.length closing in
+      String.sub component (String.length opening)
+        (String.length component - quotes)
+    else component
+  in
+  unit_of_components (List.map unquoted (String.split_on_char '.' name))
 
 let check_no_manifest what =
   match (!Clflags.include_manifests, !Clflags.hidden_include_manifests) with

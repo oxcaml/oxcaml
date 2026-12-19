@@ -304,6 +304,22 @@ END
     $ocamlopt $flags $libs Seen.cmx Seenmain.cmx -o seen.exe
 }
 
+# A module that is imported only for the effect of its initialiser is
+# linked from an archive, even if Lean quotes a component of its name.
+check_quoted_module_in_archive() {
+  rm -rf quoted || return 1
+  mkdir -p quoted/Plug || return 1
+  echo 'initialize IO.println "plug"' > quoted/Plug/2022.lean
+  printf '%s\n' 'import Plug.«2022»' \
+    'def main : IO Unit := IO.println "main"' > quoted/Plugmain.lean
+  compile -lean-root quoted -c quoted/Plug/2022.lean quoted/Plugmain.lean \
+    || return 1
+  compile -a quoted/Plug__2022.cmx -o quoted/plug.cmxa || return 1
+  compile $libs quoted/plug.cmxa quoted/Plugmain.cmx -o plugmain.exe \
+    || return 1
+  runs plugmain.exe 0 'plug\nmain\n'
+}
+
 # A Lean type whose OxCaml name would be the name of the type of an unboxed
 # field does not replace that type in the interface. Otherwise the interface
 # would state that the field contains a value of the Lean type, which is a
@@ -3063,6 +3079,7 @@ for check in stale_interface several_inputs archive_order \
     main_not_last \
     library_units_kept \
     for_pack \
+    quoted_module_in_archive \
     compiler_in_version_record \
     options_of_generated_files \
     common_mistakes \
