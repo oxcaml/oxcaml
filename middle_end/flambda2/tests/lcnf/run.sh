@@ -97,6 +97,7 @@ fi
 
 mkdir -p "$work/native"
 cd "$work"
+work=$PWD
 cp "$here"/*.lean .
 
 # The modules of this directory that a module imports.

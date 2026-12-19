@@ -78,6 +78,7 @@ fi
 
 mkdir -p "$work"
 cd "$work"
+work=$PWD
 
 # Lean's programs recurse deeply, and Lean runs them on a large stack.
 ulimit -s "$(ulimit -H -s)" 2> /dev/null || true
