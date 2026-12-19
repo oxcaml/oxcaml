@@ -42,7 +42,6 @@
     [ST.Ref.take], and uses the reference again before the [put], can observe
     the difference. *)
 
-[@@@alert "-unstable"]
 
 type t =
   { mark : Lean_mark.t; [@warning "-unused-field"]

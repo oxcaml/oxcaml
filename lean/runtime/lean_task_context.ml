@@ -42,7 +42,7 @@ type t =
 let no_streams = { input = None; output = None; error = None }
 
 let key =
-  (Domain.Safe.DLS.new_key [@alert "-unstable"]) (fun () ->
+  Domain.Safe.DLS.new_key (fun () ->
       { current = None;
         streams = no_streams;
         in_fiber = false;
@@ -54,7 +54,7 @@ let key =
 
 (* The result must not be kept across anything that may wait, since the task
    may continue in another domain. *)
-let[@inline] get () = (Domain.Safe.DLS.get [@alert "-unstable"]) key
+let[@inline] get () = Domain.Safe.DLS.get key
 
 let current () = Atomic.Loc.get [%atomic.loc (get ()).current]
 

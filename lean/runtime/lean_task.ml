@@ -51,7 +51,6 @@
     [Lean_share.t]. The reasons why those may be passed to another domain are
     given in [Lean_share]. *)
 
-[@@@alert "-unstable"]
 
 open Lean_task_cell
 module Backoff = Lean_backoff

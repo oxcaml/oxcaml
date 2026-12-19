@@ -25,7 +25,6 @@
  * under the License.                                                         *
  ******************************************************************************)
 
-[@@@alert "-unstable"]
 
 open Lean_task_cell
 module Backoff = Lean_backoff
@@ -99,9 +98,9 @@ let shut_down () = change Scheduler.shut_down
 let count_dedicated count =
   change (fun s -> Scheduler.count_dedicated s count)
 
-(* Fibers. The standard library does not state that these functions may be used
-   from any domain, although they may, since they only touch the stack of the
-   calling domain. *)
+(* Fibers. The standard library does not state that the three functions below
+   may be used from any domain. Each of them may, for the reason given with
+   it. *)
 
 type _ Effect.t +=
   | Suspend : cell list -> unit Effect.t
@@ -112,15 +111,23 @@ type _ Effect.t +=
             operation, and cannot be notified when it has. The other task may
             be waiting for its turn in the pool. *)
 
+(* [Effect.Deep.match_with] runs the function in a new fiber on the stack of
+   the calling domain, and touches no other state. *)
 let start_fiber :
     ((unit -> unit) -> unit -> (unit, unit) Effect.Deep.handler -> unit)
     @ portable =
   Obj.magic_portable Effect.Deep.match_with
 
+(* [Effect.Deep.continue] attaches the stack of the continuation to that of the
+   calling domain. No other domain can reach that stack: a continuation is
+   resumed only once, by the worker that takes it from a queue
+   ([Lean_task_cell.fiber]). *)
 let continue :
     ((unit, unit) Effect.Deep.continuation -> unit -> unit) @ portable =
   Obj.magic_portable Effect.Deep.continue
 
+(* [Effect.perform] searches only the stack of the calling domain for a
+   handler. *)
 let perform : (unit Effect.t -> unit) @ portable =
   Obj.magic_portable (Effect.perform [@alert "-unsafe_effects"])
 
