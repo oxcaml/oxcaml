@@ -33,7 +33,7 @@
     (see [Runtime.deepCopy] in LEAN-SEMANTIC-DIFFERENCES.md). The error
     describes what could not be copied: a reference, an external object, a thunk
     or task that has no value, or a promise that has not been resolved. *)
-val copy : Obj.t -> (Obj.t, string) result
+val copy : Lean_value.t -> (Lean_value.t, string) result
 
 (** Whether a custom block is a boxed number ([int64], [nativeint], [int32] or
     [float32]) rather than an external object. *)

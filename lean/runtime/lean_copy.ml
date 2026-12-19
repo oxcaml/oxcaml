@@ -258,7 +258,8 @@ let rec drain state =
         pending.back_edges);
     drain state
 
-let copy (value : Obj.t) : (Obj.t, string) result =
+let copy (value : Lean_value.t) : (Lean_value.t, string) result =
+  let value = Lean_value.to_obj value in
   let root = Obj.repr (ref value) in
   let state =
     { copies = Lean_identity.Map.create ();
@@ -268,5 +269,5 @@ let copy (value : Obj.t) : (Obj.t, string) result =
   in
   later state value ~into:root ~index:0;
   match drain state with
-  | () -> Ok (Obj.field root 0)
+  | () -> Ok (Lean_value.unsafe_from_obj (Obj.field root 0))
   | exception Cannot_copy message -> Error message

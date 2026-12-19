@@ -60,7 +60,7 @@ external unbox_float32 : float32 -> float32_u = "%unbox_float32"
 
 type 'a lean_array = Lean_array.t
 
-(* An element of an ['a lean_array] as a value of type ['a], and back. *)
+(* A Lean value of type ['a] as a [Lean_value.t], and back. *)
 let[@inline] of_value (x : Lean_value.t) : 'a = Obj.obj (Lean_value.to_obj x)
 
 let[@inline] to_value (x : 'a) : Lean_value.t =
@@ -2132,8 +2132,8 @@ let lean_system_platform_linux () =
   of_bool (String.starts_with ~prefix:"linux" Lean_target.system)
 
 let lean_runtime_deep_copy (a : 'a) : 'a io =
-  match Lean_copy.copy (Obj.repr a) with
-  | Ok copy -> Ok (Obj.obj copy)
+  match Lean_copy.copy (to_value a) with
+  | Ok copy -> Ok (of_value copy)
   | Error message -> Error (User_error message)
 
 (* The C mathematical functions *)
