@@ -36,7 +36,9 @@ external supports_backtrace : unit -> bool = "lean_supports_backtrace"
    can replace, unless the panic is about to end the process. In that case Lean
    writes to the standard error of the process with C++'s [std::cerr], which
    first flushes standard output. As in Lean, a line that cannot be written is
-   lost and the panic continues. *)
+   lost and the panic continues. A Lean stream returns its errors in its
+   result, so only a write to the standard error of the process raises
+   [Sys_error]. *)
 let panic_eprintln ~direct line =
   try
     if direct
@@ -46,7 +48,7 @@ let panic_eprintln ~direct line =
     else
       let (_ : unit io) = (lean_get_stderr ()).put_str (line ^ "\n") () in
       ()
-  with _ -> ()
+  with Sys_error _ -> ()
 
 (* The frames are OxCaml frames, which have names and positions only in code
    compiled with [-g]. *)
