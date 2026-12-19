@@ -138,6 +138,9 @@ end
 include module type of struct
   include Lean_arrays
 end
+include module type of struct
+  include Lean_tasks
+end
 
 (** A thunk whose value the closure computes when it is first forced:
     [Thunk.mk]. *)

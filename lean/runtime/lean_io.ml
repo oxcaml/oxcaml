@@ -189,59 +189,6 @@ let lean_io_set_heartbeats (count : Lean_nat.nat) =
 let lean_io_get_tid () =
   unbox_int64 (Int64.of_int (Unix.getpid () + (Domain.self () :> int)))
 
-(* Tasks and promises: see [Lean_task]. As in Lean, a program calls
-   [lean_init_task_manager] once its modules are initialised, and tasks run
-   where they are created until it does. *)
-
-let lean_init_task_manager = Lean_task.init
-
-let lean_finalize_task_manager = Lean_task.finalize
-
-let lean_task_pure (value : 'a) : 'a Lean_task.t = Lean_task.pure value
-
-let[@inline] priority (prio : Lean_nat.nat) = Lean_task.priority_of_nat prio
-
-let[@inline] sync (flag : int#) = tag flag <> 0
-
-let lean_task_spawn (f : unit -> 'a) prio =
-  Lean_task.spawn f ~priority:(priority prio)
-
-let lean_task_get = Lean_task.get
-
-let lean_task_get_own = Lean_task.get
-
-let lean_task_map f t prio flag =
-  Lean_task.map f t ~priority:(priority prio) ~sync:(sync flag)
-
-let lean_task_bind t f prio flag =
-  Lean_task.bind t f ~priority:(priority prio) ~sync:(sync flag)
-
-let lean_io_as_task (act : unit -> 'a) prio =
-  Lean_task.spawn act ~priority:(priority prio)
-
-let lean_io_map_task f t prio flag =
-  Lean_task.map_io f t ~priority:(priority prio) ~sync:(sync flag)
-
-let lean_io_bind_task t f prio flag =
-  Lean_task.bind_io t f ~priority:(priority prio) ~sync:(sync flag)
-
-let lean_io_wait = Lean_task.get
-
-let lean_io_wait_any = Lean_task.wait_any
-
-let lean_io_cancel = Lean_task.cancel
-
-let lean_io_get_task_state t = untag (Lean_task.state t)
-
-let lean_io_promise_new = Lean_task.new_promise
-
-let lean_io_promise_resolve value promise = Lean_task.resolve promise value
-
-let lean_io_promise_result_opt = Lean_task.promise_result
-
-let lean_io_check_canceled () =
-  untag (Bool.to_int (Lean_task.check_canceled ()))
-
 (* An initialiser that fails ends the program as the [main] function generated
    by Lean does, regardless of the entry point of the program. Lean has not
    started the task manager at that point, so the program does not wait for

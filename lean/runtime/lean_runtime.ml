@@ -55,6 +55,7 @@ include Lean_float
 include Lean_fixed_int
 include Lean_string
 include Lean_arrays
+include Lean_tasks
 open Lean_prim
 
 (* References *)

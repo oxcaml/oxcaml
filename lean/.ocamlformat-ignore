@@ -68,6 +68,8 @@ runtime/lean_task_pool.mli
 runtime/lean_task_scheduler.mli
 runtime/lean_task_sleep.ml
 runtime/lean_task_sleep.mli
+runtime/lean_tasks.ml
+runtime/lean_tasks.mli
 runtime/lean_thunk.mli
 runtime/lean_vector.ml
 runtime/lean_vector.mli

@@ -59,7 +59,7 @@ let report_uncaught exn backtrace =
 
 let start_tasks () =
   Lean_io.lean_io_mark_end_initialization ();
-  Lean_io.lean_init_task_manager ()
+  Lean_tasks.lean_init_task_manager ()
 
 let start_in_host () =
   Lean_io.keep_signals ();
@@ -92,7 +92,7 @@ let run main =
    the error. A task that ends the process during that wait does so before the
    error is reported. *)
 let uncaught_error message =
-  Lean_io.lean_finalize_task_manager ();
+  Lean_tasks.lean_finalize_task_manager ();
   Lean_exit.uncaught_error message
 
 let arguments () =

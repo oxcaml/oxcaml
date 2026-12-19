@@ -106,6 +106,7 @@
   lean_fixed_int
   lean_string
   lean_arrays
+  lean_tasks
   lean_runtime
   lean_program
   lean_types))
