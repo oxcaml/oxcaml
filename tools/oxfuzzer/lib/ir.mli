@@ -281,6 +281,43 @@ module Gc_call : sig
     | Compact
 end
 
+module Byte_access : sig
+  type width =
+    | W8
+    | W16
+    | W32
+    | W64
+
+  type endianness =
+    | Little
+    | Big
+    | Native
+
+  (** [signed] distinguishes the accesses of 8 and 16 bits only, and
+      [endianness] those of more than 8 bits. *)
+  type t =
+    { width : width;
+      signed : bool;
+      endianness : endianness
+    }
+
+  val all : t list
+
+  (** The type of the integers: [int], [int32] or [int64]. *)
+  val ty : t -> NumberTy.t
+end
+
+module Poly_op : sig
+  type t =
+    | Compare
+    | Equal
+    | Less_than
+    | Less_equal
+
+  (** The functions that opaque comparisons call. *)
+  val opaque_definitions : Parsetree.structure_item list
+end
+
 module Expr : sig
   type t =
     | Const of
@@ -403,6 +440,72 @@ module Expr : sig
         { call : Gc_call.t;
           body : t
         }
+    | String_load of
+        { access : Byte_access.t;
+          string : t;
+          index : t;
+          name : Name.t
+        }
+        (** Reads an integer from [string] at [index], which is brought into
+            range. Zero if [string] is too short. *)
+    | Bytes_store of
+        { access : Byte_access.t;
+          string : t;
+          index : t;
+          value : t;
+          load : Byte_access.t option;
+          name : Name.t
+        }
+        (** Writes [value] to a copy of [string] at [index], which is brought
+            into range, unless [string] is too short. The result is the copy, as
+            a string, or with [load], an integer read from the copy at [index],
+            as for [String_load]. *)
+    | Atomic_ops of
+        { init : t;
+          ops : atomic_op list;
+          name : Name.t
+        }
+        (** Applies [ops] in order to a new [int Atomic.t] that contains [init].
+            The result is an [int] computed from their results. *)
+    | Poly_compare of
+        { ty : Ty.t;
+          op : Poly_op.t;
+          lhs : t;
+          rhs : t;
+          opaque : bool
+              (** Whether the comparison is in a function that is not inlined,
+                  so that it is not specialised to [ty]. *)
+        }  (** [ty] is a type of values without functions or mixed blocks. *)
+    | Array_copy of t
+    | Array_split of
+        { array : t;
+          length : int;
+          split : int;
+          name : Name.t
+        }
+        (** A new array, made of the first [split] elements of [array] and of
+            the others. [length] is that of [array]. *)
+
+  and atomic_op =
+    | Atomic_get
+    | Atomic_set of t
+    | Atomic_exchange of t
+    | Atomic_compare_and_set of
+        { expected : t;
+          desired : t
+        }
+    | Atomic_compare_exchange of
+        { expected : t;
+          desired : t
+        }
+    | Atomic_fetch_and_add of t
+    | Atomic_add of t
+    | Atomic_sub of t
+    | Atomic_logand of t
+    | Atomic_logor of t
+    | Atomic_logxor of t
+    | Atomic_incr
+    | Atomic_decr
 
   and raise =
     { exn : Exn.t;
@@ -477,6 +580,22 @@ module Statement : sig
           handlers : t Handler.t list
         }
     | Gc of Gc_call.t
+    | Array_blit of
+        { src : Expr.t;
+          src_pos : int;
+          dst : Place.t;
+          dst_pos : int;
+          length : int;
+          stdlib : bool
+              (** Whether to call [Array.blit], which only takes arrays of
+                  values, rather than the primitive. *)
+        }
+    | Array_fill of
+        { array : Place.t;
+          pos : int;
+          length : int;
+          value : Expr.t
+        }  (** For arrays of values. *)
 
   val let_binding :
     Binding.t ->
