@@ -1307,23 +1307,21 @@ let read_file file =
   in
   try
     match parse_sexps contents with
-    | { form =
-          List
-            [ { form = Atom "lcnf"; _ };
-              ({ form = Atom version; _ } as version_sexp);
-              module_name ];
-        _
-      }
-      :: items ->
-      if not (String.equal version format_version)
-      then fail_at version_sexp (Wrong_version version);
-      read_items ~file
-        ~module_name:(string ~what:"module name" module_name)
-        ~line_of items
-    | first :: _ ->
-      fail_at first
-        (Not_an_lcnf_file (Some (Format.asprintf "%a" print_sexp first)))
     | [] -> fail_between 0 0 (Not_an_lcnf_file None)
+    | first :: items -> (
+      match first.form with
+      | List
+          [ { form = Atom "lcnf"; _ };
+            ({ form = Atom version; _ } as version_sexp);
+            module_name ] ->
+        if not (String.equal version format_version)
+        then fail_at version_sexp (Wrong_version version);
+        read_items ~file
+          ~module_name:(string ~what:"module name" module_name)
+          ~line_of items
+      | Atom _ | String _ | List _ ->
+        fail_at first
+          (Not_an_lcnf_file (Some (Format.asprintf "%a" print_sexp first))))
   with Error_at (start, stop, error) ->
     raise (Error (location_in ~file contents ~start ~stop, error))
 
