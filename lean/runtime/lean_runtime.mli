@@ -167,7 +167,7 @@ val lean_system_platform_nbits : unit -> nat
 
 (** The tag of a block, or the low 32 bits of the value of an immediate:
     [getObjTagNat]. *)
-val lean_obj_tag_nat : Obj.t -> nat
+val lean_obj_tag_nat : Lean_value.t -> nat
 
 (** A natural number as an integer: [Int.ofNat]. *)
 val lean_nat_to_int : nat -> lean_int
@@ -743,7 +743,7 @@ val lean_io_promise_result_opt :
 (** The value of a resolved promise: [IO.Option.getOrBlock!]. If the promise was
     dropped before it was resolved, this panics, then aborts if
     [LEAN_ABORT_ON_PANIC] is set and otherwise blocks indefinitely. *)
-val lean_option_get_or_block : Obj.t option -> Obj.t
+val lean_option_get_or_block : Lean_value.t option -> Lean_value.t
 
 (** Whether the running task has been cancelled or the program is ending, as 1
     or 0: [IO.checkCanceled]. Returns 0 outside a task. *)
@@ -2502,7 +2502,7 @@ val lean_get_current_time : unit -> (lean_int * lean_int) io
 (** Always returns an error, as Lean's runtime does on every system other than
     Windows: [Std.Time.Database.Windows.getNextTransition]. *)
 val lean_windows_get_next_transition :
-  string -> int64_u -> int# -> Obj.t option io
+  string -> int64_u -> int# -> Lean_value.t option io
 
 (** Always returns an error, as Lean's runtime does on every system other than
     Windows: [Std.Time.Database.Windows.getLocalTimeZoneIdentifierAt]. *)
@@ -2830,11 +2830,12 @@ val lean_void_mk : 'a -> unit
 (** Raises [Failure] with the message. Under [-lean-stub-missing-externs], the
     compiler calls this in place of a function that is missing from this
     runtime. *)
-val oxcaml_missing_extern : string -> Obj.t
+val oxcaml_missing_extern : string -> Lean_value.t
 
 (** As [oxcaml_missing_extern], for a closure that the compiler creates from
     such a function: raises [Failure] with the message when applied. *)
-val oxcaml_missing_extern_closure : string -> Obj.t -> Obj.t
+val oxcaml_missing_extern_closure :
+  string -> Lean_value.t -> Lean_value.t
 
 (** Whether a value is immediate: [isScalarObj] and [Lean.Runtime.isScalar]. *)
 val lean_is_scalar : 'a -> int#

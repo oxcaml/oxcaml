@@ -313,7 +313,7 @@ let lean_panic_fn_borrowed default msg = lean_panic_fn default msg
 (* [Promise.result!] of a promise dropped without being resolved. Lean prints
    the panic on the standard error of the process, then either aborts or blocks
    the thread indefinitely. *)
-let lean_option_get_or_block (value : Obj.t option) =
+let lean_option_get_or_block (value : Lean_value.t option) =
   match value with
   | Some value -> value
   | None ->
@@ -1294,15 +1294,17 @@ let[@inline] lean_string_propagate_mark (_ : string) (s : string) = s
 
 (* A [String.Slice] or a [Substring.Raw]: a string and two positions. *)
 
-type slice = Obj.t
+type slice = Lean_value.t
 
-type substring = Obj.t
+type substring = Lean_value.t
 
-let[@inline] slice_string sl : string = Obj.obj (Obj.field (Obj.repr sl) 0)
+let[@inline] slice_field sl i = Obj.obj (Obj.field (Lean_value.to_obj sl) i)
 
-let[@inline] slice_start sl : nat = Obj.obj (Obj.field (Obj.repr sl) 1)
+let[@inline] slice_string sl : string = slice_field sl 0
 
-let[@inline] slice_stop sl : nat = Obj.obj (Obj.field (Obj.repr sl) 2)
+let[@inline] slice_start sl : nat = slice_field sl 1
+
+let[@inline] slice_stop sl : nat = slice_field sl 2
 
 (* [String.Slice.toNat?]: digits, with single underscores between them. *)
 let lean_string_slice_to_nat (sl : slice) : nat option =
@@ -1322,8 +1324,8 @@ let lean_string_slice_to_nat (sl : slice) : nat option =
   then Some (Lean_nat.nat_of_digits s start stop)
   else None
 
-let substring (s : string) (start : int) (stop : int) : Obj.t =
-  Obj.repr (s, nat_of_int start, nat_of_int stop)
+let substring (s : string) (start : int) (stop : int) : substring =
+  to_value (s, nat_of_int start, nat_of_int stop)
 
 let lean_slice_hash sl =
   let pos = small_nat_to_int (slice_start sl) in
@@ -1437,8 +1439,8 @@ let[@inline] nat_le a b = to_bool (lean_nat_dec_le a b)
 let[@inline] in_string s (i : nat) =
   is_small i && small_nat_to_int i < String.length s
 
-let[@inline] raw_substring (s : string) (start : nat) (stop : nat) : Obj.t =
-  Obj.repr (s, start, stop)
+let[@inline] raw_substring (s : string) (start : nat) (stop : nat) : substring =
+  to_value (s, start, stop)
 
 let lean_substring_tostring ss =
   extract (slice_string ss) (index (slice_start ss)) (index (slice_stop ss))
@@ -1997,7 +1999,7 @@ let lean_get_current_time () : (lean_int * lean_int) io =
    Windows. Otherwise, as here, these two functions return the errors below. *)
 
 let lean_windows_get_next_transition (_ : string) (_ : int64_u) (_ : int#) :
-    Obj.t option io =
+    Lean_value.t option io =
   Error
     (Invalid_argument
        (None, "failed to get timezone, its windows only.", untag 22))
@@ -2349,10 +2351,10 @@ let[@inline] lean_void_mk (_ : 'a) = ()
 (* The replacement that the compiler uses, under [-lean-stub-missing-externs],
    for a function that is missing from this runtime. *)
 
-let[@inline never] oxcaml_missing_extern message : Obj.t =
-  if Sys.opaque_identity true then failwith message else Obj.repr 0
+let[@inline never] oxcaml_missing_extern message : Lean_value.t =
+  if Sys.opaque_identity true then failwith message else to_value 0
 
-let oxcaml_missing_extern_closure message (_ : Obj.t) : Obj.t =
+let oxcaml_missing_extern_closure message (_ : Lean_value.t) : Lean_value.t =
   oxcaml_missing_extern message
 
 (* Object identity *)
@@ -2360,7 +2362,8 @@ let oxcaml_missing_extern_closure message (_ : Obj.t) : Obj.t =
 let[@inline] lean_is_scalar (x : 'a) = of_bool (Obj.is_int (Obj.repr x))
 
 (* Lean's tag, including that of an immediate, is a 32-bit [unsigned]. *)
-let lean_obj_tag_nat (x : Obj.t) : nat =
+let lean_obj_tag_nat (x : Lean_value.t) : nat =
+  let x = Lean_value.to_obj x in
   if Obj.is_int x
   then nat_of_int ((Obj.obj x : int) land 0xffff_ffff)
   else nat_of_int (Obj.tag x)

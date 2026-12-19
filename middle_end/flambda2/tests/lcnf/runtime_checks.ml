@@ -384,13 +384,13 @@ let check_uncaught () =
 let wait_for_dropped () =
   Lean_task.init ();
   let result =
-    let promise : Obj.t Lean_task.promise = Lean_task.new_promise () in
+    let promise : Lean_value.t Lean_task.promise = Lean_task.new_promise () in
     Lean_task.map R.lean_option_get_or_block
       (Lean_task.promise_result promise)
       ~priority:0 ~sync:true
   in
   Gc.full_major ();
-  ignore (Lean_task.get result : Obj.t);
+  ignore (Lean_task.get result : Lean_value.t);
   print_endline "the program goes on"
 
 let check_dropped () =
