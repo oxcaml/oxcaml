@@ -468,6 +468,25 @@ let name_if_not_var acc ccenv name simple kind body =
       [id, id_duid, kind]
       Not_user_visible (IR.Simple simple) ~body:(body id)
 
+(* Must match the parameters built by
+   [Closure_conversion.compute_body_of_unboxed_function]. *)
+let unboxed_code_arity params_arity params_unboxing =
+  let kinds =
+    List.concat
+      (List.map2
+         (fun kind (unboxing : Function_decl.unboxing_kind option) ->
+           match unboxing with
+           | None -> [kind]
+           | Some unboxing -> Function_decl.unboxed_kinds unboxing)
+         (Flambda_arity.unarize params_arity)
+         params_unboxing)
+  in
+  Flambda_arity.create
+    [ Unboxed_product
+        (List.map
+           (fun kind -> Flambda_arity.Component_for_creation.Singleton kind)
+           kinds) ]
+
 let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
     (k_exn : Continuation.t) : Expr_with_acc.t =
   match lam with
@@ -1520,14 +1539,6 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
       || ((not (Option.is_some attr.unbox_return)) && not is_a_param_unboxed)
     then Normal_calling_convention
     else
-      let unboxed_function_slot =
-        Function_slot.create
-          (Current_unit.get_cu_exn ())
-          ~name:(Ident.name fid ^ "_unboxed")
-          ~size:
-            (Function_slot.size_from_arity ~num_complex_params:1
-               ~is_tupled:false)
-      in
       (* Do not consult [unboxing_kind] unless return unboxing was actually
          requested: it emits [Unboxing_impossible] warnings, which would
          otherwise fire spuriously (for example for a function with an unboxable
@@ -1555,6 +1566,15 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
                | Some _, ([] | _ :: _ :: _) ->
                  Misc.fatal_error "Trying to unbox an unboxed product.")
              params unarized_per_param)
+      in
+      let unboxed_function_slot =
+        Function_slot.create
+          (Current_unit.get_cu_exn ())
+          ~name:(Ident.name fid ^ "_unboxed")
+          ~size:
+            (Function_slot.size_from_arity ~num_complex_params:1
+               ~is_tupled:false)
+          ~arity:(unboxed_code_arity params_arity params_unboxing)
       in
       (* If an unboxable parameter is locally-allocated, but this function is
          [not_alloc_stack], we need to introduce a wrapper after the return to
@@ -1622,7 +1642,7 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
   let function_slot =
     Function_slot.create
       (Current_unit.get_cu_exn ())
-      ~name:(Ident.name fid) ~size:function_slot_size
+      ~name:(Ident.name fid) ~size:function_slot_size ~arity:params_arity
   in
   let unboxed_products = ref Ident.Map.empty in
   let params =
