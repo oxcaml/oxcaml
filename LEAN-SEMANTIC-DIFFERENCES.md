@@ -100,7 +100,11 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     forces no thunk, and neither holds nor waits for a lock of `Std.Sync`.
     A domain that waits while it holds one of these leaves the promises
     to a worker of the pool. If every worker is occupied, or the pool has
-    none, a worker is created for them, unless the pool already has 96.
+    none, a worker is created for them, unless the pool already has 96
+    workers or OxCaml allows no more domains. In that case the promises
+    stay unresolved until a worker is idle or another domain waits while
+    it holds none of these. If neither ever happens, a wait for one of
+    the promises does not end.
 
   Collections come from four sources:
   - the program's own allocation;
