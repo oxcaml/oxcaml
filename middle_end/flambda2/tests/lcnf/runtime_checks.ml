@@ -1694,7 +1694,7 @@ struct
     | 0 -> A.make size (E.element 7), Array.make size 7
     | 1 -> A.init size (fun i -> E.element expected.(i)), expected
     | 2 -> A.of_buffer (A.to_buffer a), expected
-    | _ -> A.write (A.create ~capacity:size) ~pos:0 (buffer expected), expected
+    | _ -> A.write (A.empty ()) ~pos:0 (buffer expected), expected
 
   let of_leaves a =
     let leaves = ref [] in

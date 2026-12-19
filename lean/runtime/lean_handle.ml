@@ -486,7 +486,7 @@ let descriptor = function
 
 let lean_io_prim_handle_read handle count =
   match Lean_stream.usize_to_int count with
-  | 0 -> Ok (Lean_sarray.Byte_array.create ~capacity:0)
+  | 0 -> Ok (Lean_sarray.Byte_array.empty ())
   | count ->
     input_of handle (fun ?wait input ->
         Lean_stream.read_bytes ?wait handle.ended input count)

@@ -45,8 +45,6 @@ module type S = sig
 
   val empty : unit -> t
 
-  val create : capacity:int -> t
-
   val make : int -> element -> t
 
   val init : int -> (int -> element) -> t
@@ -76,8 +74,6 @@ module Make (L : Lean_vector.Leaf) = struct
   include Lean_vector.Make (L)
 
   type buffer = L.t
-
-  let create ~capacity:_ = empty ()
 end
 
 module Byte_array = Make (struct

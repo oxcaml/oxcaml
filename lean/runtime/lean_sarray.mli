@@ -51,9 +51,6 @@ module type S = sig
   (** A new empty array. *)
   val empty : unit -> t
 
-  (** The same as [empty]. The capacity is ignored. *)
-  val create : capacity:int -> t
-
   (** An array of the given size in which every element is the given element.
       The size must not be negative. *)
   val make : int -> element -> t

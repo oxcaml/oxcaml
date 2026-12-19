@@ -172,7 +172,7 @@ let read_bytes ?wait ended channel count =
   if nothing
   then (
     ended.seen <- false;
-    Lean_sarray.Byte_array.create ~capacity:0)
+    Lean_sarray.Byte_array.empty ())
   else
     let buffer, read = loop (Bytes.create (min count 65536)) 0 in
     Lean_sarray.Byte_array.of_buffer
@@ -198,7 +198,7 @@ let bad_file_descriptor () : _ io = Error (decode_unix_error EBADF)
 
 let no_reads count : _ io =
   if Nativeint.equal count 0n
-  then Ok (Lean_sarray.Byte_array.create ~capacity:0)
+  then Ok (Lean_sarray.Byte_array.empty ())
   else bad_file_descriptor ()
 
 let no_writes ~size : _ io = if size = 0 then Ok () else bad_file_descriptor ()
