@@ -99,7 +99,7 @@ modules="lean_value lean_mark lean_target lean_exit lean_version \
   lean_stream lean_handle lean_file_system lean_process lean_io_intf lean_io \
   lean_name lean_level lean_expr_core lean_expr_eq lean_expr_order \
   lean_expr_print lean_expr lean_panic lean_float lean_fixed_int lean_string \
-  lean_arrays lean_tasks lean_runtime lean_program"
+  lean_arrays lean_tasks lean_runtime lean_program lean_types"
 objects=
 for m in $modules; do
   if [ -f "$m.mli" ]; then $ocamlopt -c -O3 "$m.mli"; fi
@@ -109,7 +109,4 @@ for m in $modules; do
     objects="$objects $m.cmx"
   fi
 done
-$ocamlopt -c -O3 lean_types.mli
-$ocamlopt -c -O3 lean_types.ml
-$ocamlopt -a -o lean_runtime.cmxa $objects lean_types.cmx \
-  -cclib -llean_runtime_stubs
+$ocamlopt -a -o lean_runtime.cmxa $objects -cclib -llean_runtime_stubs
