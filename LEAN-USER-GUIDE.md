@@ -788,7 +788,8 @@ annotation.
   `-Oclassic`, `-as-parameter`, `-parameter`, `-as-argument-for` and
   targets other than native code are rejected. The backend
   passes with which Lean files are compiled (see "Options") are enabled
-  regardless of the command line.
+  by default, and a setting of them in `OCAMLPARAM` has no effect on Lean
+  files.
 - **Native code only.**
 - Lean's internal compiler interfaces are not stable. The exporter is tied
   to one version of Lean.
