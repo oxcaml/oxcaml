@@ -99,5 +99,5 @@ val block_access_kind_of_mixed_field_element :
   kind_shape:Flambda_kind.Scannable_block_shape.t ->
   tag:Tag.Scannable.t Or_unknown.t ->
   size:Target_ocaml_int.t Or_unknown.t ->
-  'a Mixed_block_shape.Singleton_mixed_block_element.t ->
+  Mixed_block_shape.Singleton_mixed_block_element.t ->
   Flambda_primitive.Block_access_kind.t
