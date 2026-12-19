@@ -76,6 +76,7 @@ let with_required_units units f =
 type compilers = {
   interface : source_file:string -> output_prefix:string -> unit;
   implementation : source_file:string -> output_prefix:string -> unit;
+  lcnf_implementation : source_file:string -> output_prefix:string -> unit;
   create_archive : string list -> string -> unit;
   obj_ext : string;
   lib_ext : string;
@@ -107,7 +108,7 @@ let compile_unit compilers ~search ~source_prefix ~output_prefix unit =
             ~output_prefix);
       with_required_units (Lean_records.initialised_imports ~search unit)
         (fun () ->
-          compilers.implementation
+          compilers.lcnf_implementation
             ~source_file:(source_prefix ^ Lean_records.ext_lcnf)
             ~output_prefix))
 
@@ -419,7 +420,7 @@ let check_supported file =
 let given_include_dirs = ref None
 let added_include_dirs = ref []
 
-let compile ~realpath ~readlink compilers file =
+let compile_lean ~realpath ~readlink compilers file =
   check_supported file;
   let root, components = Lean_paths.module_components file in
   let unit = Lean_paths.unit_of_components components in
@@ -491,6 +492,13 @@ let compile ~realpath ~readlink compilers file =
               ~file ~root ~components ~unit ~output_prefix
       with Sys_error message -> raise (Error (System_error { file; message })));
   Lean_paths.explicit (output_prefix ^ compilers.obj_ext)
+
+let compile ~realpath ~readlink compilers file =
+  if Filename.check_suffix file Lean_records.ext_lcnf then (
+    let output_prefix = Compenv.output_prefix file in
+    compilers.lcnf_implementation ~source_file:file ~output_prefix;
+    output_prefix ^ compilers.obj_ext)
+  else compile_lean ~realpath ~readlink compilers file
 
 let make_library compilers dir =
   let modules =

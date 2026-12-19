@@ -1,0 +1,192 @@
+(******************************************************************************
+ *                                  OxCaml                                    *
+ *                                Jane Street                                 *
+ * -------------------------------------------------------------------------- *
+ *                               MIT License                                  *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Permission is hereby granted, free of charge, to any person obtaining a    *
+ * copy of this software and associated documentation files (the "Software"), *
+ * to deal in the Software without restriction, including without limitation  *
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,   *
+ * and/or sell copies of the Software, and to permit persons to whom the      *
+ * Software is furnished to do so, subject to the following conditions:       *
+ *                                                                            *
+ * The above copyright notice and this permission notice shall be included    *
+ * in all copies or substantial portions of the Software.                     *
+ *                                                                            *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR *
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,   *
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL    *
+ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER *
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING    *
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
+ * DEALINGS IN THE SOFTWARE.                                                  *
+ ******************************************************************************)
+
+type error =
+  | Not_native
+  | Stop_after of string
+  | Print_types
+  | Interface_not_found of string
+  | Marker_not_found
+
+exception Error of Location.t * error
+
+let error ~source_file error =
+  raise (Error (Location.in_file source_file, error))
+
+type lcnf_to_cmm =
+  ppf_dump:Format.formatter ->
+  prefixname:string ->
+  machine_width:Target_system.Machine_width.t ->
+  keep_symbol_tables:bool ->
+  compilation_unit:Compilation_unit.t ->
+  source_file:string ->
+  runtime_field:(string -> int option) ->
+  imported_unit:(string -> Compilation_unit.t) ->
+  Cmm.phrase list * Lambda.main_module_block_format
+
+(* Compiles the LCNF file to an object file, and returns the format of the
+   module block of its unit. *)
+let compile unix ~lcnf_to_cmm ~source_file (info : Compile_common.info) =
+  let compilation_unit = info.module_name in
+  let machine_width = Target_system.Machine_width.Sixty_four in
+  let main_module_block_format = ref None in
+  (* There is no Lambda code, since the Cmm is produced directly from the
+     file. *)
+  let program : Lambda.program =
+    {
+      compilation_unit;
+      main_module_block_format =
+        Mb_struct { mb_repr = Module_value_only { field_count = 0 } };
+      required_globals = Compilation_unit.Set.empty;
+      code = Lambda.lambda_unit;
+    }
+  in
+  Asmgen.compile_implementation unix
+    ~pipeline:
+      (Direct_to_cmm
+         (fun ~ppf_dump ~prefixname (_ : Lambda.program) ->
+           let cmm, format =
+             lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width
+               ~keep_symbol_tables:true ~compilation_unit ~source_file
+               ~runtime_field:(Lean_lookup.runtime_field ~source_file)
+               ~imported_unit:
+                 (Lean_lookup.imported_unit ~source_file
+                    ~importer:compilation_unit)
+           in
+           main_module_block_format := Some format;
+           cmm))
+    ~sourcefile:(Some source_file)
+    ~prefixname:(Unit_info.prefix info.target)
+    ~ppf_dump:info.ppf_dump program;
+  match !main_module_block_format with
+  | Some format -> format
+  | None ->
+      Misc.fatal_error "Lean_compile.compile: the LCNF file was not translated"
+
+let implementation unix ~lcnf_to_cmm ~source_file ~output_prefix =
+  if not (Clflags.target_is_native ()) then error ~source_file Not_native;
+  (match !Clflags.stop_after with
+  | Some pass ->
+      error ~source_file (Stop_after (Clflags.Compiler_pass.to_string pass))
+  | None -> ());
+  if !Clflags.print_types then error ~source_file Print_types;
+  let unit_info =
+    Compile_common.unit_info_from_cu_or_output_prefix ~source_file Impl
+      ~output_prefix ~compilation_unit:Inferred_from_output_prefix
+  in
+  Compile_common.with_info ~backend:(Opt Native) ~tool_name:"ocamlopt"
+    ~dump_ext:"cmx" unit_info
+  @@ fun info ->
+  if !Oxcaml_flags.internal_assembler then
+    Emitaux.binary_backend_available := true;
+  Compilenv.reset info.target;
+  (* The unit declares no C primitives. Those of an OxCaml file compiled
+     earlier by the same command would otherwise be referenced by this unit
+     (see [Asmgen.end_gen_implementation]). *)
+  Translmod.primitive_declarations := [];
+  (* As for an implementation with an interface, the unit records the digest
+     of its interface, against which the linker checks clients. *)
+  let cmi = Unit_info.cmi info.target in
+  if not (Sys.file_exists (Unit_info.Artifact.filename cmi)) then
+    error ~source_file (Interface_not_found (Unit_info.Artifact.filename cmi));
+  let (_ : Types.signature * Mode.Staticity.Const.t) =
+    Env.read_signature (Compilation_unit.name info.module_name) cmi
+  in
+  (* Every unit compiled from Lean imports the interface Lean_from_lcnf. When
+     the record of the unit's compilation is missing, including under -opaque,
+     the digest of this interface tells the linker that the unit's .cmx file
+     was compiled from Lean. *)
+  (match Env.crc_of_unit (Compilation_unit.Name.of_string "Lean_from_lcnf") with
+  | (_ : Digest.t) -> ()
+  | exception Not_found -> error ~source_file Marker_not_found);
+  Misc.try_finally ?always:None
+    ~exceptionally:Misc.remove_successful_output_files (fun () ->
+      (* Lean's own compiler does not fuse floating-point operations, so they
+         are not fused here either: a fused multiply-add rounds once rather
+         than twice. The CFG passes that are not yet enabled by default are
+         enabled here, since they benefit the loops that make up Lean code. *)
+      let main_module_block_format =
+        Misc.protect_refs
+          [
+            R (Oxcaml_flags.float_op_fusion, false);
+            R (Oxcaml_flags.cfg_block_layout, true);
+            R (Oxcaml_flags.cfg_merge_blocks, true);
+            R (Oxcaml_flags.cfg_value_propagation_float, true);
+            R (Oxcaml_flags.cfg_value_propagation_flow, true);
+            R (Oxcaml_flags.cfg_copy_propagation, true);
+            R (Oxcaml_flags.align_loops, true);
+          ]
+          (fun () -> compile unix ~lcnf_to_cmm ~source_file info)
+      in
+      (* The .cmx file is written under another name, and renamed once the
+         compilation has succeeded. A later compilation of the same command
+         that fails removes the files registered by
+         [Misc.protect_output_to_file], which then no longer include this one.
+         The driver compiles the units of Lean's libraries in the command that
+         first needs them, and the next command would otherwise compile them
+         all again. *)
+      let cmx = Unit_info.Artifact.filename (Unit_info.cmx info.target) in
+      let unfinished = cmx ^ ".tmp" in
+      (* An existing file of that name is removed, not written through. *)
+      (try Sys.remove unfinished with Sys_error _ -> ());
+      Compilenv.save_unit_info unfinished ~main_module_block_format
+        ~static_data:(Slambda.CU_data.empty ());
+      Warnings.check_fatal ();
+      Sys.rename unfinished cmx)
+
+let report_error ppf error =
+  let open Format_doc in
+  match error with
+  | Not_native ->
+      fprintf ppf
+        "LCNF files are compiled to native code only: use ocamlopt for native \
+         code"
+  | Stop_after pass ->
+      fprintf ppf
+        "-stop-after %s is not supported for LCNF files, which are always \
+         compiled to the end"
+        pass
+  | Print_types ->
+      fprintf ppf
+        "-i is not supported for LCNF files: the interface of their unit is \
+         the .mli file that the exporter writes with them"
+  | Interface_not_found cmi ->
+      fprintf ppf
+        "Could not find %s, the compiled interface of this unit: compile its \
+         .mli file first"
+        cmi
+  | Marker_not_found ->
+      fprintf ppf
+        "Cannot find the Lean runtime (lean_from_lcnf.cmi): add -I \
+         +lean_runtime, or reinstall the runtime of this compiler"
+
+let () =
+  Location.register_error_of_exn (function
+    | Error (loc, error) ->
+        Some (Location.error_of_printer ~loc report_error error)
+    | _ -> None)

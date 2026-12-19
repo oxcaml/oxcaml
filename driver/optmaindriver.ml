@@ -114,15 +114,15 @@ let main unix ~realpath ~readlink argv ppf
         Jscomp.make target ~link_jsir:!Clflags.link_jsir
           ~lambda_to_jsir:Flambda2.lambda_to_jsir
           ~jsir_linker:Flambda2.link_jsir
-      | None ->
-        Optcompile.native unix ~lcnf_to_cmm:Flambda2.lcnf_to_cmm
-          ~flambda2:Flambda2.lambda_to_cmm
+      | None -> Optcompile.native unix ~flambda2:Flambda2.lambda_to_cmm
     in
     let lean_compilers : Lean_frontend.compilers =
       { interface = Compiler.interface;
         implementation = (fun ~source_file ~output_prefix ->
           Compiler.implementation ~start_from:Clflags.Compiler_pass.Parsing
             ~source_file ~output_prefix ~keep_symbol_tables:true);
+        lcnf_implementation =
+          Lean_compile.implementation unix ~lcnf_to_cmm:Flambda2.lcnf_to_cmm;
         create_archive = Compiler.create_archive;
         obj_ext = Compiler.ext_flambda_obj;
         lib_ext = Compiler.ext_flambda_lib }

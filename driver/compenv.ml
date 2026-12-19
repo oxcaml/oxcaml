@@ -871,6 +871,9 @@ let c_object_of_filename name =
 
 let compile_lean_file = ref None
 
+let is_lean_file name =
+  Filename.check_suffix name ".lean" || Filename.check_suffix name ".lcnf"
+
 let process_action
     (ppf, implementation, interface, ocaml_mod_ext, ocaml_lib_ext) action
     ~keep_symbol_tables =
@@ -940,7 +943,7 @@ let process_action
       else if not (target_is_native ())
            && Filename.check_suffix name Config.ext_dll then
         dllibs := (~suffixed:false, name) :: !dllibs
-      else if Filename.check_suffix name ".lean" then begin
+      else if is_lean_file name then begin
         match !compile_lean_file with
         | None ->
           fatalf "%s: this compiler cannot compile Lean files: use ocamlopt, \
@@ -949,14 +952,6 @@ let process_action
           readenv ppf (Before_compile name);
           Location.input_name := name;
           objfiles := compile name :: !objfiles
-      end
-      else if Filename.check_suffix name ".lcnf" then begin
-        (* Lean code exported as LCNF; see middle_end/flambda2/from_lcnf *)
-        if not (target_is_native ()) then
-          fatalf "%s: LCNF files are compiled to native code only: use \
-                  ocamlopt for native code" name;
-        Location.input_name := name;
-        impl ~start_from:Compiler_pass.Parsing name
       end
       else
         match Compiler_pass.of_input_filename name with
@@ -1005,9 +1000,7 @@ let process_deferred_actions env =
               | ProcessCFile _
               | ProcessImplementation _
               | ProcessInterface _ -> true
-              | ProcessOtherFile name ->
-                Filename.check_suffix name ".lean"
-                || Filename.check_suffix name ".lcnf"
+              | ProcessOtherFile name -> is_lean_file name
               | _ -> false) !deferred_actions) > 1 then
             fatal "Options -c -o are incompatible with compiling multiple files"
         end;

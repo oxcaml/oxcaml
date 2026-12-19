@@ -57,16 +57,7 @@ module type Flambda2 = sig
     Lambda.program ->
     Cmm.phrase list
 
-  val lcnf_to_cmm :
-    ppf_dump:Format.formatter ->
-    prefixname:string ->
-    machine_width:Target_system.Machine_width.t ->
-    keep_symbol_tables:bool ->
-    compilation_unit:Compilation_unit.t ->
-    source_file:string ->
-    runtime_field:(string -> int option) ->
-    imported_unit:(string -> Compilation_unit.t) ->
-    Cmm.phrase list * Lambda.main_module_block_format
+  val lcnf_to_cmm : Lean_compile.lcnf_to_cmm
 
   val lambda_to_jsir :
     ppf_dump:Format.formatter ->
@@ -138,17 +129,6 @@ module type Backend = sig
     ppf_dump:Format.formatter ->
     Lambda.program ->
     unit
-
-  (** Compile a file of Lean's LCNF code, if the backend can, returning the
-      format of the resulting module block. *)
-  val compile_lcnf :
-    (keep_symbol_tables:bool ->
-    source_file:string ->
-    prefixname:string ->
-    ppf_dump:Format.formatter ->
-    compilation_unit:Compilation_unit.t ->
-    Lambda.main_module_block_format)
-    option
 
   val emit : emit option
 

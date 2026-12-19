@@ -192,114 +192,11 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
       if not (Config.flambda || Config.flambda2) then Clflags.set_oclassic ();
       compile_from_tlambda info impl ~keep_symbol_tables
 
-  (** Native compilation of files of Lean's LCNF code. *)
-  let lcnf_implementation ~source_file ~output_prefix ~keep_symbol_tables =
-    (match !Clflags.stop_after with
-    | Some pass ->
-      Location.raise_errorf
-        ~loc:(Location.in_file source_file)
-        "-stop-after %s is not supported for LCNF files, which are always \
-         compiled to the end"
-        (Clflags.Compiler_pass.to_string pass)
-    | None -> ());
-    if !Clflags.print_types
-    then
-      Location.raise_errorf
-        ~loc:(Location.in_file source_file)
-        "-i is not supported for LCNF files: the interface of their unit is \
-         the .mli file that the exporter writes with them";
-    let unit_info =
-      unit_info_from_cu_or_output_prefix ~source_file Impl ~output_prefix
-        ~compilation_unit:Inferred_from_output_prefix
-    in
-    with_info ~dump_ext:Backend.ext_flambda_obj unit_info @@ fun info ->
-    if !Oxcaml_flags.internal_assembler
-    then Emitaux.binary_backend_available := true;
-    Compilenv.reset info.target;
-    (* The unit declares no C primitives. Those of an OxCaml file compiled
-       earlier by the same command would otherwise be referenced by this unit
-       (see [Asmgen.end_gen_implementation]). *)
-    Translmod.primitive_declarations := [];
-    (* As for an implementation with an interface, the unit records the digest
-       of its interface, against which the linker checks clients. *)
-    let cmi = Unit_info.cmi info.target in
-    if not (Sys.file_exists (Unit_info.Artifact.filename cmi))
-    then
-      Location.raise_errorf
-        ~loc:(Location.in_file source_file)
-        "Could not find %s, the compiled interface of this unit: compile its \
-         .mli file first"
-        (Unit_info.Artifact.filename cmi);
-    let (_ : Types.signature * Mode.Staticity.Const.t) =
-      Env.read_signature (Compilation_unit.name info.module_name) cmi
-    in
-    (* Every unit compiled from Lean imports the interface Lean_from_lcnf. When
-       the record of the unit's compilation is missing, including under -opaque,
-       the digest of this interface tells the linker that the unit's .cmx file
-       was compiled from Lean. *)
-    (match
-       Env.crc_of_unit (Compilation_unit.Name.of_string "Lean_from_lcnf")
-     with
-    | (_ : Digest.t) -> ()
-    | exception Not_found ->
-      Location.raise_errorf
-        ~loc:(Location.in_file source_file)
-        "Cannot find the Lean runtime (lean_from_lcnf.cmi): add -I \
-         +lean_runtime, or reinstall the runtime of this compiler");
-    match Backend.compile_lcnf with
-    | None ->
-      Location.raise_errorf
-        ~loc:(Location.in_file source_file)
-        "This compiler cannot compile LCNF files"
-    | Some compile_lcnf ->
-      Misc.try_finally ?always:None
-        ~exceptionally:Misc.remove_successful_output_files (fun () ->
-          (* Lean's own compiler does not fuse floating-point operations, so
-             they are not fused here either: a fused multiply-add rounds once
-             rather than twice. The CFG passes that are not yet enabled by
-             default are enabled here, since they benefit the loops that make up
-             Lean code. *)
-          let main_module_block_format =
-            Misc.protect_refs
-              [ R (Oxcaml_flags.float_op_fusion, false);
-                R (Oxcaml_flags.cfg_block_layout, true);
-                R (Oxcaml_flags.cfg_merge_blocks, true);
-                R (Oxcaml_flags.cfg_value_propagation_float, true);
-                R (Oxcaml_flags.cfg_value_propagation_flow, true);
-                R (Oxcaml_flags.cfg_copy_propagation, true);
-                R (Oxcaml_flags.align_loops, true) ]
-              (fun () ->
-                compile_lcnf ~keep_symbol_tables ~source_file
-                  ~prefixname:(Unit_info.prefix info.target)
-                  ~ppf_dump:info.ppf_dump ~compilation_unit:info.module_name)
-          in
-          (* The .cmx file is written under another name, and renamed once the
-             compilation has succeeded. A later compilation of the same command
-             that fails removes the files registered by
-             [Misc.protect_output_to_file], which then no longer include this
-             one. The driver compiles the units of Lean's libraries in the
-             command that first needs them, and the next command would otherwise
-             compile them all again. *)
-          let cmx =
-            Unit_info.artifact info.target ~extension:Backend.ext_flambda_obj
-            |> Unit_info.Artifact.filename
-          in
-          let unfinished = cmx ^ ".tmp" in
-          (* An existing file of that name is removed, not written through. *)
-          (try Sys.remove unfinished with Sys_error _ -> ());
-          Compilenv.save_unit_info unfinished ~main_module_block_format
-            ~static_data:(Slambda.CU_data.empty ());
-          Warnings.check_fatal ();
-          Sys.rename unfinished cmx)
-
   let implementation ~start_from ~source_file ~output_prefix ~keep_symbol_tables
       =
-    if Filename.check_suffix source_file ".lcnf"
-    then lcnf_implementation ~source_file ~output_prefix ~keep_symbol_tables
-    else
-      let start_from = start_from |> starting_point_of_compiler_pass in
-      implementation_aux ~start_from ~source_file ~output_prefix
-        ~keep_symbol_tables ~compilation_unit:Inferred_from_output_prefix
+    let start_from = start_from |> starting_point_of_compiler_pass in
+    implementation_aux ~start_from ~source_file ~output_prefix
+      ~keep_symbol_tables ~compilation_unit:Inferred_from_output_prefix
 
   let instance ~source_file ~output_prefix ~compilation_unit ~runtime_args
       ~main_module_block_repr ~keep_symbol_tables =
@@ -348,7 +245,7 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
       ~compile_program
 end
 
-let native ?lcnf_to_cmm unix
+let native unix
     ~flambda2:
       (lambda_to_cmm :
         ppf_dump:Format.formatter ->
@@ -386,44 +283,6 @@ let native ?lcnf_to_cmm unix
             (Unit_info.prefix info.target)
             ~progname:(Unit_info.original_source_file info.target)
             ~ppf_dump:info.ppf_dump)
-
-    let compile_lcnf =
-      Option.map
-        (fun lcnf_to_cmm ~keep_symbol_tables ~source_file ~prefixname ~ppf_dump
-             ~compilation_unit ->
-          let machine_width = Target_system.Machine_width.Sixty_four in
-          let main_module_block_format = ref None in
-          (* There is no Lambda code, since the Cmm is produced directly from
-             the file. *)
-          let program : Lambda.program =
-            { compilation_unit;
-              main_module_block_format =
-                Mb_struct { mb_repr = Module_value_only { field_count = 0 } };
-              required_globals = Compilation_unit.Set.empty;
-              code = Lambda.lambda_unit
-            }
-          in
-          Asmgen.compile_implementation unix
-            ~pipeline:
-              (Direct_to_cmm
-                 (fun ~ppf_dump ~prefixname (_ : Lambda.program) ->
-                   let cmm, format =
-                     lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width
-                       ~keep_symbol_tables ~compilation_unit ~source_file
-                       ~runtime_field:(Lean_lookup.runtime_field ~source_file)
-                       ~imported_unit:
-                         (Lean_lookup.imported_unit ~source_file
-                            ~importer:compilation_unit)
-                   in
-                   main_module_block_format := Some format;
-                   cmm))
-            ~sourcefile:(Some source_file) ~prefixname ~ppf_dump program;
-          match !main_module_block_format with
-          | Some format -> format
-          | None ->
-            Misc.fatal_error
-              "Optcompile.compile_lcnf: the LCNF file was not translated")
-        lcnf_to_cmm
 
     let link_partial target objfiles =
       let exitcode = Ccomp.call_linker Ccomp.Partial target objfiles "" in

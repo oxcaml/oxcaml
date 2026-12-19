@@ -85,9 +85,9 @@ val anonymous : string -> unit
 val impl : string -> unit
 val intf : string -> unit
 
-(** The function that compiles a Lean source file, if this compiler can
-    compile Lean files. It takes the name of the file and returns the name of
-    the [.cmx] file of its unit. *)
+(** The function that compiles a Lean source file or a file of Lean's LCNF
+    code, if this compiler can compile Lean files. It takes the name of the
+    file and returns the name of the [.cmx] file of its unit. *)
 val compile_lean_file : (string -> string) option ref
 
 val process_deferred_actions :

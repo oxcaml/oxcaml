@@ -84,14 +84,17 @@ val report_error : Format.formatter -> error -> unit
 type compilers = {
   interface : source_file:string -> output_prefix:string -> unit;
   implementation : source_file:string -> output_prefix:string -> unit;
+  lcnf_implementation : source_file:string -> output_prefix:string -> unit;
   create_archive : string list -> string -> unit;
   obj_ext : string;
   lib_ext : string;
 }
-(** The functions of the driver that compile OxCaml code. [interface] and
-    [implementation] each compile one generated file.
-    [create_archive objects target] creates a library. [obj_ext] and [lib_ext]
-    are the extensions of compiled units and of libraries. *)
+(** The functions of the driver that compile OxCaml code and LCNF files.
+    [interface] and [implementation] each compile one generated file.
+    [lcnf_implementation] compiles an LCNF file (see
+    {!Lean_compile.implementation}). [create_archive objects target] creates a
+    library. [obj_ext] and [lib_ext] are the extensions of compiled units and of
+    libraries. *)
 
 val compile :
   realpath:(string -> string option) ->
@@ -103,6 +106,10 @@ val compile :
     and returns the name of the [.cmx] file of its unit. [realpath] and
     [readlink] are [Unix.realpath] and [Unix.readlink], which return [None] if
     the call fails. They cannot be referenced from the compiler's library.
+
+    If [file] is an LCNF file, it is compiled as it is, to the unit of its
+    output prefix, whose compiled interface must exist. The rest of this
+    description is about a Lean source file.
 
     Without [-lean-library], the function writes the [.cmi], [.cmx] and object
     files of the unit at its output prefix. In the Lean directory, it writes the
