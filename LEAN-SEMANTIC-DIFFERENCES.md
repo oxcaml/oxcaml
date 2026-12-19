@@ -42,7 +42,8 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     program holds a lock. It also forces a major collection, unless one
     ended recently, when a directory is not empty and when it waits for,
     reads from or polls a child as above. These collections take at most
-    about a tenth of the time, so with a large heap they are far apart.
+    about a tenth of the processor time, so with a large heap or many
+    domains they are far apart.
   - There is no bound on the time before the drop of such a handle takes
     effect. Until it does, another process that waits for the lock, or for
     the end of the pipe, keeps waiting. A program other than the command
@@ -61,8 +62,22 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     takes at least a hundredth of a second. With a large heap it takes up
     to ten times as long as a major collection: more than a second with
     100 MB of live data, where Lean takes a few milliseconds. Linking the
-    program with `-ocamlrunparam s=8M` prevents this. The driver does so
-    for a program whose entry point it generates.
+    program with `-ocamlrunparam s=8M` avoids that collection. The driver
+    does so for a program whose entry point it generates.
+  - In any program, a handle held by a task survives a collection that
+    another domain runs, because a minor collection empties the minor
+    heaps of all domains. When many calls of `IO.Process.output` or
+    `IO.Process.run` with an input are in progress at the same time, the
+    runtime runs minor collections for each of them, before it starts the
+    child and while it waits for it. These collections come while the
+    tasks of other calls still hold the inputs of their children. Those
+    children then see the end of their input only after a forced major
+    collection, which the runtime does not start until ten times the
+    processor time of the previous one has passed. With more than a
+    hundred domains, a major collection uses several seconds of processor
+    time even when the heap is small. A hundred such commands, started at
+    the same time by dedicated tasks, then take more than two minutes,
+    where Lean takes two seconds.
   - A minor heap smaller than the one that the runtime chooses
     (`OCAMLRUNPARAM=s=...`) makes it less likely that a handle is dropped
     before its first collection.
@@ -104,7 +119,9 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     workers or OxCaml allows no more domains. In that case the promises
     stay unresolved until a worker is idle or another domain waits while
     it holds none of these. If neither ever happens, a wait for one of
-    the promises does not end.
+    the promises does not end. A worker created for the promises keeps
+    its domain afterwards, which can lower the limit on dedicated tasks
+    (see "Scheduling").
 
   Collections come from four sources:
   - the program's own allocation;
@@ -365,17 +382,29 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     worker while it waits.
   - A dedicated task (`Task.Priority.dedicated`) runs on its own domain,
     not in a fiber, and never on a worker of the pool. Only a limited
-    number of dedicated tasks have domains at the same time, so that some
-    domains are left for the pool. The limit is the number of domains that
-    OxCaml allows (128 by default, `d` in `OCAMLRUNPARAM`), less one for
-    the main domain, less the maximum number of workers or eight,
-    whichever is smaller. It is 119 with the defaults on a machine with at
-    least nine processors. It is at least one when OxCaml allows three
-    domains or more. A dedicated task started beyond the limit is delayed,
-    and runs on the first of those domains to finish its task. Lean has no
-    such limit. If no domain can be created for a dedicated task and no
-    dedicated domain exists, the task is queued in the pool with the
-    highest priority.
+    number of dedicated tasks have domains at the same time. A dedicated
+    task started beyond the limit is delayed, and runs on the first
+    dedicated domain to finish its task. Lean has no such limit. If no
+    domain can be created for a dedicated task and no dedicated domain
+    exists, the task is queued in the pool with the highest priority.
+  - The limit is the number of domains that OxCaml allows (128 by default,
+    `d` in `OCAMLRUNPARAM`), less one for the main domain, less the
+    workers that the pool has created so far. The pool is counted here as
+    having at least eight workers, or at least its maximum number of
+    workers (`LEAN_NUM_THREADS`) if that is smaller, so that some domains
+    are left for a pool that has yet to create them. The limit is
+    therefore 119 with the defaults on a machine with at least nine
+    processors, until the pool creates a ninth worker. When OxCaml allows
+    three domains or more, one dedicated task can have a domain even where
+    this number is below one, provided that the pool has left a domain
+    free.
+  - The pool creates a worker when more tasks are queued than it has idle
+    workers, up to its maximum number of workers. It creates further
+    workers, up to 96 in all, to replace workers that waiting tasks keep
+    and to resolve dropped promises (see "Dropped promises"). A worker
+    keeps its domain until the program ends, whether or not it has a task
+    to run, so the limit on dedicated tasks does not rise again. The
+    domains that a host program creates lower the limit in the same way.
   - A domain that has run its last dedicated task takes a moment to end,
     and still counts against the number of domains that OxCaml allows
     until it has. The code that starts a dedicated task in that moment,
@@ -384,44 +413,54 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     task is then delayed as it would be beyond the limit, until another
     dedicated task finishes.
   - A delayed task is run before a dedicated domain is free in one case
-    only. When the main task or a dedicated task calls `Task.get` or
-    `IO.wait` on a dedicated task that is delayed at that moment, it runs
-    that task on its own stack. A chain of dedicated tasks, each of which
-    starts the next and waits for it in this way, therefore ends, however
-    long it is.
-  - Every other wait for a delayed task lasts until a dedicated domain
-    has finished its task. If every dedicated domain runs a task that is
-    in such a wait, none of them finishes its task, and the program does
-    not end. In Lean, which has no limit, it ends. These waits are:
-    - a wait made by a task of the pool, which never runs a dedicated
-      task;
+    only. When `Task.get` or `IO.wait` is called on a domain other than a
+    worker of the pool, for a dedicated task that is delayed at that
+    moment, the caller runs that task on its own stack. This applies to
+    the main task, to a dedicated task on its domain and to a task of the
+    pool that either of them runs on its own stack. A chain of dedicated
+    tasks, each of which starts the next and waits for it in this way,
+    therefore ends, however long it is.
+  - No other wait runs a delayed task. Unless a call of that kind runs it,
+    a delayed task stays delayed until a dedicated domain has finished its
+    own task. A program can therefore wait indefinitely where in Lean,
+    which has no limit, it ends. This happens when the task of every
+    dedicated domain waits for something that requires a delayed task to
+    run, and no call of that kind runs that task. The waits that never run
+    a delayed task themselves are:
+    - a wait made on a worker of the pool;
     - `IO.waitAny`;
     - a wait for a dedicated task created by `Task.map`, `Task.bind`,
       `IO.mapTask` or `IO.bindTask` whose source finishes after the wait
       has begun, since such a task is only delayed once its source has
       finished;
     - a wait for something that the delayed task must do first, such as
-      the exit of a child whose input that task writes, or whose output
-      it reads.
+      the exit of a child that cannot exit until the task has written its
+      input or read its output.
   - `IO.Process.output` and `IO.Process.run` write the input of their
     command and read its standard output in dedicated tasks, and call
-    `Task.get` on those tasks once the command has exited. Suppose that
-    a program runs more commands in this way at the same time than the
-    limit allows, each from a dedicated task. The program ends if each
-    dedicated task makes the call itself, no command is given an input,
-    and no command writes more to its standard output than a pipe
-    contains (64 KiB on Linux). The program does not end if the commands
-    have inputs or write more than that, because such a command cannot
-    exit until the task that writes its input or reads its output has a
-    domain. Nor does it end if each dedicated task waits for a task of
-    the pool that makes the call. A program that runs more than about a
-    hundred commands at the same time in one of these two ways needs a
-    higher limit: `-ocamlrunparam d=1024` given to the link, or `d=1024`
-    in `OCAMLRUNPARAM`. The link does not raise the limit itself. For
-    each domain that it allows, OxCaml reserves the address space of a
-    minor heap (64 MiB with the `s=8M` that the link sets, so 64 GiB for
-    1024 domains), and a program whose address space is limited to less
-    does not start.
+    `Task.get` on those tasks once the command has exited. While those
+    tasks are delayed, the command receives no input and its standard
+    output is not read. If the command nevertheless exits, and the call
+    was not made on a worker of the pool, `Task.get` runs the delayed
+    tasks on the stack of the caller and the call ends. A command can exit
+    in that situation if it neither waits for the end of its input nor
+    writes more to its standard output than the pipe holds. With the
+    defaults of Linux a new pipe holds 64 KiB, or 8 KiB once the pipes of
+    the user hold 64 MiB in total. A command that waits for the end of its
+    input, or that writes more than the pipe holds, exits only after a
+    dedicated domain has finished its own task and then run the delayed
+    one. A program in which every dedicated domain runs a call for such a
+    command therefore waits indefinitely. The same applies, with any
+    command, to a program in which every dedicated domain waits for a task
+    of the pool that makes the call on a worker.
+  - A program that can occupy every dedicated domain in one of these two
+    ways needs a higher limit: `-ocamlrunparam d=1024` given to the link,
+    or `d=1024` in `OCAMLRUNPARAM`. The link does not raise the limit
+    itself. For each domain that it allows, OxCaml reserves the address
+    space of a minor heap (64 MiB with the `s=8M` that the link sets, so
+    64 GiB for 1024 domains), and a program whose address space is limited
+    to less does not start. A higher limit does not shorten the wait
+    described in "Handles" for many commands with inputs.
   - When no domain can be created for the pool, because dedicated tasks or
     a host program use them all, the pool continues with the workers that
     it has, and tries again after a hundredth of a second. While the pool
@@ -506,7 +545,7 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
 - **`Task.get` on a task that has not started** may run the task on the
   caller's stack, which is visible through `IO.getTID` and the stack
   depth. A dedicated task is run in this way only when it is delayed and
-  the caller is not a task of the pool (see "Scheduling"). `Task.get`
+  the caller is not on a worker of the pool (see "Scheduling"). `Task.get`
   called from a synchronous task waits. Lean panics.
 - **A reference emptied by `ST.Ref.take`.** The unsafe `ST.Ref.take`
   empties a reference until `ST.Ref.put` fills it again. Until then,
