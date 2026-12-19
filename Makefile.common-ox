@@ -104,8 +104,7 @@ endef
 
 
 .DEFAULT_GOAL := compiler
-.PHONY: boot-compiler boot-runtest compiler runtest runtest-llvmize runtest-dwarf runtest-sancov
-.PHONY: runtest-lean
+.PHONY: boot-compiler boot-runtest compiler runtest runtest-llvmize runtest-dwarf runtest-sancov runtest-lean
 
 boot_targets = \
   $(boot_ocamlc) \
@@ -237,8 +236,8 @@ runtest-lean: _install
 	  $(lean_tests_env) bash $(lean_tests)/run_compile_tests.sh \
 	    '$(LEAN_SOURCES)' '$(lean_tests_work)'; \
 	fi
-	OCAMLOPT='$(CURDIR)/_install/bin/ocamlopt -I +unix -I +lean_runtime' \
-	  bash $(lean_tests)/check_extern_signatures.sh '$(lean_tests_work)'
+	$(lean_tests_env) bash $(lean_tests)/check_extern_signatures.sh \
+	  '$(lean_tests_work)'
 	$(lean_tests_env) bash $(lean_tests)/check_missing_externs.sh \
 	  '$(lean_tests_work)'
 
