@@ -27,15 +27,14 @@
 
 (** The Lean runtime, for Lean code compiled by OxCaml.
 
-    Each function named [lean_...], apart from [lean_int_big_to_decimal],
-    implements the function of the same name in Lean, with OxCaml values in
-    place of Lean objects. Most of these functions are in Lean's [lean.h]. The
-    others are in Lean's C++ sources or are Lean definitions marked [@[export]].
-    Functions named after functions of C's mathematical library implement those
-    functions. Functions named [oxcaml_...] are helpers for the compiler. The
-    compiler looks up all of these functions by name in this interface and calls
-    them as specified by the [@[extern]] declarations in Lean, with values
-    represented as follows:
+    Each function named [lean_...] implements the function of the same name in
+    Lean, with OxCaml values in place of Lean objects. Most of these functions
+    are in Lean's [lean.h]. The others are in Lean's C++ sources or are Lean
+    definitions marked [@[export]]. Functions named after functions of C's
+    mathematical library implement those functions. Functions named [oxcaml_...]
+    are helpers for the compiler. The compiler looks up all of these functions
+    by name in this interface and calls them as specified by the [@[extern]]
+    declarations in Lean, with values represented as follows:
 
     - boxed Lean values are OxCaml values;
 
@@ -217,15 +216,6 @@ val lean_int_to_nat : lean_int -> nat
 (** The number of trailing zero bits of an integer, or zero for zero:
     [Int.trailingZeros]. *)
 val lean_int_trailing_zeros : lean_int -> nat
-
-(** The decimal form of an integer, small or big, with a leading [-] if it is
-    negative. No [@[extern]] declaration in Lean names this function. *)
-val lean_int_big_to_decimal : lean_int -> string
-
-(** The integer denoted by a string of decimal digits with an optional leading
-    [-], as computed by Lean's [lean_cstr_to_int]. Any other string causes an
-    internal panic. *)
-val lean_cstr_to_int : string -> lean_int
 
 (** The low 8 bits of a natural number, as a [UInt8]: [UInt8.ofNat] and
     [UInt8.ofNatLT]. *)

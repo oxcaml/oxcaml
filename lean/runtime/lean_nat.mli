@@ -225,17 +225,8 @@ val lean_int_to_nat : lean_int -> nat
     [Int.trailingZeros]. *)
 val lean_int_trailing_zeros : lean_int -> nat
 
-(** The decimal form of an integer, small or big, with a leading [-] if it is
-    negative. No [@[extern]] declaration in Lean names this function. *)
-val lean_int_big_to_decimal : lean_int -> string
-
 (** As [nat_of_decimal], for an [Int]. The digits may be preceded by [-]. *)
 val int_of_decimal : string -> lean_int option
-
-(** The integer denoted by a string of decimal digits with an optional leading
-    [-], as computed by Lean's [lean_cstr_to_int]. Any other string causes an
-    internal panic. *)
-val lean_cstr_to_int : string -> lean_int
 
 (** The low 8 bits of a natural number, as a [UInt8]: [UInt8.ofNat] and
     [UInt8.ofNatLT]. *)

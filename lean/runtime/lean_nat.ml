@@ -795,7 +795,7 @@ let lean_int_to_nat (a : lean_int) : nat = if int_is_neg a then zero else a
 let lean_int_trailing_zeros (a : lean_int) : nat =
   if is_zero a then zero else of_small (mag_trailing_zeros (int_mag a))
 
-let lean_int_big_to_decimal (a : lean_int) =
+let int_to_decimal (a : lean_int) =
   if is_small a
   then Int.to_string (small a)
   else
@@ -808,13 +808,6 @@ let int_of_decimal s =
     let digits = String.sub s 1 (String.length s - 1) in
     Option.map lean_int_neg (nat_of_decimal digits)
   else nat_of_decimal s
-
-let lean_cstr_to_int (s : string) : lean_int =
-  match int_of_decimal s with
-  | Some n -> n
-  | None ->
-    Lean_exit.internal_panic
-      "lean_cstr_to_nat/lean_cstr_to_int: not a decimal numeral"
 
 (* Fixed-width integers. Signed integers are passed as their two's complement
    bits, in the same way as unsigned ones. *)
@@ -938,8 +931,6 @@ let nat_to_int_opt : nat -> int option = to_int_opt
 let int_to_int_opt : lean_int -> int option = to_int_opt
 
 let nat_to_decimal = lean_nat_big_to_decimal
-
-let int_to_decimal = lean_int_big_to_decimal
 
 let[@inline] index (n : nat) =
   if is_small n then small_nat_to_int n else max_int

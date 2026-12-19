@@ -138,7 +138,7 @@ let check_scaleb () =
         (fun i ->
           let up = not (to_bool (R.lean_int_dec_lt i (R.int_of_int 0))) in
           let expected = scaled_far x ~up in
-          let exponent = R.lean_int_big_to_decimal i in
+          let exponent = Lean_nat.int_to_decimal i in
           check
             (same_float (scaleb x i) expected)
             "scaleB %h %s = %h, expected %h" x exponent (scaleb x i) expected;
