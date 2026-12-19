@@ -249,7 +249,13 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   constant is computed when its module is initialised. If the computation
   itself reads the constant, Lean reads a value that is not yet set. Here
   the computation starts again, and the program ends with a stack
-  overflow.
+  overflow. A constant computed by an `initialize` action is not
+  supported in such a cycle, and its module is rejected. Safe code reaches
+  this when an `initialize` action refers to a function, declared before
+  its definition with `@[extern]` and `@[export]`, that reads the constant
+  of the same or of a later `initialize` declaration. The order of the
+  initialisers closes the cycle, so the message names constants that do
+  not depend on themselves. Lean compiles such a module.
 - **Which modules are initialised.** Only modules that are referred to, or
   that have `initialize` declarations, are linked.
 - **Which `main` runs.** A program runs the `main` of the last file given
