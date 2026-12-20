@@ -328,7 +328,19 @@ let simplify_let0 ~simplify_expr ~simplify_function_body dacc let_expr
     Simplify_named.simplify_named dacc bound_pattern defining_expr
       ~simplify_function_body
   with
-  | Rewritten f -> simplify_expr original_dacc (f ~body) ~down_to_up
+  | Rewritten f ->
+    let removed_operations =
+      match defining_expr with
+      | Prim (prim, _) -> Removed_operations.prim prim
+      | Simple _ | Set_of_closures _ | Static_consts _ | Rec_info _ ->
+        Removed_operations.zero
+    in
+    simplify_expr original_dacc (f ~body) ~down_to_up:(fun dacc simplified ->
+        (* A primitive rewritten through [Rewritten] still counts as one removed
+           primitive (the rewrite exception); subsequent removals in the
+           rewritten expression are counted by the recursive simplification. *)
+        down_to_up dacc
+          (SE.notify_removed ~operation:removed_operations simplified))
   | Simplified (simplify_named_result, removed_operations) -> (
     (* We must make sure that if [Invalid] is going to be produced, [uacc]
        doesn't contain any extraneous data for e.g. lifted constants that will
