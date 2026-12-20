@@ -812,42 +812,43 @@ end = struct
         if flavor = Unification || is_in_scope name then
           let v = new_global_var (Jkind.Builtin.any ~why:Dummy_jkind) in
           let snap = Btype.snapshot () in
-          if try unify env v ty; true
-            with
-                Unify err when is_in_scope name ->
-                  Error.log_and_raise loc env (Type_mismatch err)
-              | _ -> Btype.backtrack snap; false
-          then match lookup_global name with
-            | type_expr, stage ->
-              if s <> stage then
-                Error.log_and_raise loc env
-                  (Invalid_variable_stage
-                     {name = Pprintast.tyvar_of_name name;
-                      intro_stage = stage;
-                      usage_stage = s});
-              types_to_unify := (loc, v, type_expr) :: !types_to_unify;
-              unused := false
-            | exception Not_found ->
-            match unbound_variable_policy, Btype.is_Tvar ty with
-            | Open, _ | (Closed | Closed_for_upstream_compatibility), false ->
-              let jkind = Jkind.Builtin.any ~why:Dummy_jkind in
-              let v2 = new_global_var jkind in
-              types_to_unify := (loc, v, v2) :: !types_to_unify;
-              add ~unused name v2 jkind s;
-            | Closed, true ->
-                Error.log_and_raise loc env
-                  (Unbound_variable
-                     (TypeVar,
-                      Pprintast.tyvar_of_name name,
-                      get_in_scope_names Type,
-                      None))
-            | Closed_for_upstream_compatibility, true ->
-                Error.log_and_raise loc env
-                  (Unbound_variable
-                     (TypeVar,
-                      Pprintast.tyvar_of_name name,
-                      get_in_scope_names Type,
-                      Some Upstream_compatibility)))
+          match unify env v ty with
+          | exception Unify err when is_in_scope name ->
+            Error.log_and_raise loc env (Type_mismatch err)
+          | exception _ -> Btype.backtrack snap
+          | () ->
+            begin match lookup_global name with
+              | type_expr, stage ->
+                if s <> stage then
+                  Error.log_and_raise loc env
+                    (Invalid_variable_stage
+                       {name = Pprintast.tyvar_of_name name;
+                        intro_stage = stage;
+                        usage_stage = s});
+                types_to_unify := (loc, v, type_expr) :: !types_to_unify;
+                unused := false
+              | exception Not_found ->
+              match unbound_variable_policy, Btype.is_Tvar ty with
+              | Open, _ | (Closed | Closed_for_upstream_compatibility), false ->
+                let jkind = Jkind.Builtin.any ~why:Dummy_jkind in
+                let v2 = new_global_var jkind in
+                types_to_unify := (loc, v, v2) :: !types_to_unify;
+                add ~unused name v2 jkind s;
+              | Closed, true ->
+                  Error.log_and_raise loc env
+                    (Unbound_variable
+                       (TypeVar,
+                        Pprintast.tyvar_of_name name,
+                        get_in_scope_names Type,
+                        None))
+              | Closed_for_upstream_compatibility, true ->
+                  Error.log_and_raise loc env
+                    (Unbound_variable
+                       (TypeVar,
+                        Pprintast.tyvar_of_name name,
+                        get_in_scope_names Type,
+                        Some Upstream_compatibility))
+            end)
       !used_variables;
     let modes_to_equate = ref [] in
     LocalVarMap.iter Mode
