@@ -13514,16 +13514,8 @@ and type_n_ary_function
         (* Assert that [ty] is a function, and return its return type. *)
         let filter_ty_ret_exn ty arg_label ~force_tpoly =
           match filter_arrow env ty arg_label ~force_tpoly with
-<<<<<<< Merlin:tarides-modular-explicit-preliminary-work-1
-          | { ty_ret; _ } -> ty_ret
-          | exception (Filter_arrow_failed err) ->
-||||||| Compiler:last-imported
-          | { ty_ret; _ } -> ty_ret
-          | exception (Filter_arrow_failed error) ->
-=======
           | Ok { ty_ret; _ } -> ty_ret
-          | Error error ->
->>>>>>> Compiler:HEAD
+          | Error err ->
               let trace =
                 match err with
                 | Unification_error trace -> trace
