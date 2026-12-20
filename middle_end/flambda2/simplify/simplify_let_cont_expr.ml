@@ -339,7 +339,14 @@ let rebuild_let_cont (data : rebuild_let_cont_data) ~after_rebuild body uacc =
          with the handler. *)
       let expr =
         if remove_let_cont_leaving_body
-        then body
+        then
+          (* The handler is discarded. Its tally was cleared from the copy that
+             may have been substituted into the body (when it was linearly
+             used), so carry it onto the body here. *)
+          RE.notify_removed body
+            ~operation:
+              (Cost_metrics.removed
+                 (RE.Continuation_handler.cost_metrics_of_handler handler))
         else
           let remove_let_cont_leaving_handler =
             match RE.to_apply_cont body with
@@ -587,7 +594,12 @@ let rebuild_single_non_recursive_handler ~rebuild_expr ~is_single_inlinable_use
           assert (not is_exn_handler);
           (* We pass the parameters and the handler expression, rather than the
              [CH.t], to avoid re-opening the name abstraction. *)
-          UE.add_linearly_used_inlinable_continuation uenv cont ~params ~handler)
+          (* Clear the removed-operations tally from the handler that may be
+             substituted into the body: it is carried at the binder instead
+             (see [rebuild_let_cont]), so that a refused substitution cannot
+             drop it. *)
+          UE.add_linearly_used_inlinable_continuation uenv cont ~params
+            ~handler:(RE.clear_removed handler))
         else
           let behaviour =
             (* CR-someday mshinwell: This could be replaced by a more
