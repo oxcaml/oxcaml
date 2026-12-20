@@ -91,7 +91,7 @@ let rebuild_let ({ SE.bindings_to_place; removed_operations; rewrite_id }, body)
           | Keep_binding
               ({ let_bound = bound_vars;
                  simplified_defining_expr;
-                 original_defining_expr
+                 original_defining_expr = _
                } as binding) ->
             let greatest_name_mode = compute_greatest_name_mode bound_vars in
             let declared_name_mode = Bound_pattern.name_mode bound_vars in
@@ -176,7 +176,13 @@ let rebuild_let ({ SE.bindings_to_place; removed_operations; rewrite_id }, body)
                   not (has_uses || (generate_phantom_lets && can_phantomise))
               in
               if will_delete_binding
-              then Simplified_named.Delete_binding { original_defining_expr }
+              then
+                Simplified_named.Delete_binding
+                  { removed_operations =
+                      Simplified_named
+                      .removed_operations_of_simplified_defining_expr
+                        simplified_defining_expr
+                  }
               else
                 (* CR-someday mshinwell: When leaving behind phantom lets, maybe
                    we should turn the defining expressions into simpler ones by
@@ -211,56 +217,62 @@ let rebuild_let ({ SE.bindings_to_place; removed_operations; rewrite_id }, body)
         | [(Delete_binding _ as binding)] -> body, [binding]
         | [Keep_binding binding] -> (
           match rewrite, binding.original_defining_expr with
-          | Prim_rewrite prim_rewrite, Some (Prim (original_prim, dbg)) ->
-            let body =
-              RE.notify_removed body
-                ~operation:(Removed_operations.prim original_prim)
-            in
+          | Prim_rewrite prim_rewrite, Some (Prim (_original_prim, dbg)) -> (
             let machine_width = UE.machine_width (UA.uenv uacc) in
-            let new_bindings =
-              match prim_rewrite with
-              | Remove_prim -> (
-                let greatest_name_mode =
-                  compute_greatest_name_mode binding.let_bound
-                in
-                match greatest_name_mode with
-                | Absent ->
-                  [ Simplified_named.Delete_binding
-                      { original_defining_expr = binding.original_defining_expr
-                      } ]
-                | Present name_mode ->
-                  if Name_mode.is_phantom name_mode
-                  then
-                    let let_bound =
-                      Bound_pattern.with_name_mode binding.let_bound name_mode
-                    in
-                    [Simplified_named.Keep_binding { binding with let_bound }]
-                  else
-                    Misc.fatal_errorf
-                      "Binding for %a was supposed to be removed but occurs in \
-                       free names:@ %a"
-                      Bound_pattern.print binding.let_bound
-                      Name_occurrences.print free_names_of_body)
-              | Invalid k ->
-                let prim : P.t = Nullary (Invalid k) in
-                let simplified_defining_expr =
-                  Simplified_named.create ~machine_width
-                    (Named.create_prim prim dbg)
-                in
-                [ Simplified_named.Keep_binding
-                    { binding with simplified_defining_expr } ]
-              | Replace_by_binding { var; bound_to } ->
-                let bv = Bound_pattern.must_be_singleton binding.let_bound in
-                let var' = Bound_var.var bv in
-                assert (Variable.equal var var');
-                let simplified_defining_expr =
-                  Simplified_named.create ~machine_width
-                    (Named.create_simple bound_to)
-                in
-                [ Simplified_named.Keep_binding
-                    { binding with simplified_defining_expr } ]
+            let current_ops =
+              Simplified_named.removed_operations_of_simplified_defining_expr
+                binding.simplified_defining_expr
             in
-            body, new_bindings
+            (* One rewrite event: its input is the binding's current
+               (simplified) defining expression. [Remove_prim] deletes the
+               binding and the [Delete_binding] below carries the count;
+               [Invalid] and [Replace_by_binding] make the primitive disappear,
+               so the count goes on [body] once. [original_defining_expr] is
+               only used to match which rewrite applies, never to count. *)
+            match prim_rewrite with
+            | Remove_prim -> (
+              let greatest_name_mode =
+                compute_greatest_name_mode binding.let_bound
+              in
+              match greatest_name_mode with
+              | Absent ->
+                ( body,
+                  [ Simplified_named.Delete_binding
+                      { removed_operations = current_ops } ] )
+              | Present name_mode ->
+                if Name_mode.is_phantom name_mode
+                then
+                  let let_bound =
+                    Bound_pattern.with_name_mode binding.let_bound name_mode
+                  in
+                  ( body,
+                    [Simplified_named.Keep_binding { binding with let_bound }] )
+                else
+                  Misc.fatal_errorf
+                    "Binding for %a was supposed to be removed but occurs in \
+                     free names:@ %a"
+                    Bound_pattern.print binding.let_bound Name_occurrences.print
+                    free_names_of_body)
+            | Invalid k ->
+              let prim : P.t = Nullary (Invalid k) in
+              let simplified_defining_expr =
+                Simplified_named.create ~machine_width
+                  (Named.create_prim prim dbg)
+              in
+              ( RE.notify_removed body ~operation:current_ops,
+                [ Simplified_named.Keep_binding
+                    { binding with simplified_defining_expr } ] )
+            | Replace_by_binding { var; bound_to } ->
+              let bv = Bound_pattern.must_be_singleton binding.let_bound in
+              let var' = Bound_var.var bv in
+              assert (Variable.equal var var');
+              let simplified_defining_expr =
+                Simplified_named.create ~machine_width
+                  (Named.create_simple bound_to)
+              in
+              ( RE.notify_removed body ~operation:current_ops,
+                [ Simplified_named.Keep_binding
+                    { binding with simplified_defining_expr } ] ))
           | ( Prim_rewrite _,
               ( None
               | Some

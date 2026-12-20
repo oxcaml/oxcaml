@@ -97,7 +97,16 @@ type binding_to_place =
         simplified_defining_expr : t;
         original_defining_expr : Named.t option
       }
-  | Delete_binding of { original_defining_expr : Named.t option }
+  | Delete_binding of { removed_operations : Removed_operations.t }
+
+let removed_operations_of_simplified_defining_expr (t : t) =
+  let nested = Cost_metrics.removed t.cost_metrics in
+  match t.named with
+  | Simple _ | Rec_info _ -> nested
+  | Prim (prim, _) ->
+    Removed_operations.( + ) (Removed_operations.prim prim) nested
+  | Set_of_closures _ ->
+    Removed_operations.( + ) Removed_operations.alloc nested
 
 let print_binding_to_place ppf binding =
   let pp = print in

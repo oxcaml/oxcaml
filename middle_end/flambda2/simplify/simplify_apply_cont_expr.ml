@@ -45,7 +45,7 @@ let inline_linearly_used_continuation uacc ~params:params' ~handler apply_cont =
         let named = Named.create_simple arg in
         (* Get rid of useless [let x = x] bindings from dataflow. *)
         if Simple.equal arg (Simple.var param_var)
-        then Delete_binding { original_defining_expr = Some named }
+        then Delete_binding { removed_operations = Removed_operations.zero }
         else
           let let_bound =
             Bound_var.create param_var param_uid Name_mode.normal
