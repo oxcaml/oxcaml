@@ -6360,8 +6360,6 @@ type filter_arrow_failure =
   | Not_a_function
   | Jkind_error of type_expr * Jkind.Violation.t
 
-exception Filter_arrow_failed of filter_arrow_failure
-
 type filtered_arrow =
   { ty_arg : type_expr;
     arg_mode : Mode.With_locality.lr;
@@ -6400,40 +6398,38 @@ let filter_arrow env t l ~force_tpoly =
     in
     t', { ty_arg; arg_mode; ty_ret; ret_mode }
   in
-  let t =
-    try expand_head_trace env t
-    with Unify_trace trace ->
+  match expand_head_trace env t with
+  | exception Unify_trace trace ->
       let t', _ = function_type (get_level t) in
-      raise (Filter_arrow_failed
-               (Unification_error
-                  (expand_to_unification_error
-                     env
-                     (Diff { got = t'; expected = t } :: trace))))
-  in
-  match get_desc t with
-    Tvar { jkind } ->
-      let t', arrow_desc = function_type (get_level t) in
-      begin match constrain_type_jkind env t' (Jkind.disallow_left jkind) with
-      | Ok _ -> ()
-      | Error err ->
-        raise (Filter_arrow_failed
-                 (Unification_error
-                    (expand_to_unification_error
-                       env
-                       [Bad_jkind (t',err)])))
-      end;
-      link_type t t';
-      arrow_desc
-  | Tarrow((l', arg_mode, ret_mode), ty_arg, ty_ret, _) ->
-      if l = l' || !Clflags.classic && l = Nolabel &&
-        equivalent_with_nolabels l l'
-      then
-        { ty_arg; arg_mode; ty_ret; ret_mode }
-      else raise (Filter_arrow_failed
-                    (Label_mismatch
-                       { got = l; expected = l'; expected_type = t }))
-  | _ ->
-      raise (Filter_arrow_failed Not_a_function)
+      Error (Unification_error
+               (expand_to_unification_error
+                  env
+                  (Diff { got = t'; expected = t } :: trace)))
+  | t ->
+    match get_desc t with
+    | Tvar { jkind } ->
+        let t', arrow_desc = function_type (get_level t) in
+        begin match
+          constrain_type_jkind env t' (Jkind.disallow_left jkind)
+        with
+        | Ok _ ->
+            link_type t t';
+            Ok arrow_desc
+        | Error err ->
+            Error (Unification_error
+                     (expand_to_unification_error
+                        env
+                        [Bad_jkind (t',err)]))
+        end
+    | Tarrow((l', arg_mode, ret_mode), ty_arg, ty_ret, _) ->
+        if l = l' || !Clflags.classic && l = Nolabel &&
+          equivalent_with_nolabels l l'
+        then
+          Ok { ty_arg; arg_mode; ty_ret; ret_mode }
+        else Error (Label_mismatch
+                      { got = l; expected = l'; expected_type = t })
+    | _ ->
+        Error Not_a_function
 
 exception Filter_mono_failed
 
@@ -6447,8 +6443,8 @@ exception Filter_arrow_mono_failed
 
 let filter_arrow_mono env t l =
   match filter_arrow env t l ~force_tpoly:true with
-  | exception Filter_arrow_failed _ -> raise Filter_arrow_mono_failed
-  | {ty_arg; _} as farr ->
+  | Error _ -> raise Filter_arrow_mono_failed
+  | Ok ({ty_arg; _} as farr) ->
       match filter_mono ty_arg with
       | exception Filter_mono_failed -> raise Filter_arrow_mono_failed
       | ty_arg -> { farr with ty_arg }

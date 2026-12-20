@@ -6560,8 +6560,9 @@ let type_approx_fun_one_param
   in
   let loc_fun, ty_fun = in_function in
   let { ty_arg; arg_mode; ty_ret; _ } =
-    try filter_arrow env ty_expected label ~force_tpoly:(not has_poly)
-    with Filter_arrow_failed err ->
+    match filter_arrow env ty_expected label ~force_tpoly:(not has_poly) with
+    | Ok filtered_arrow -> filtered_arrow
+    | Error err ->
       let err =
         error_of_filter_arrow_failure ~explanation:None ty_fun err ~first
       in
@@ -7288,8 +7289,11 @@ let split_function_ty
            be a [Tpoly] node *)
         not has_poly
       in
-      try filter_arrow env (instance ty_expected) arg_label ~force_tpoly
-      with Filter_arrow_failed err ->
+      match
+        filter_arrow env (instance ty_expected) arg_label ~force_tpoly
+      with
+      | Ok filtered_arrow -> filtered_arrow
+      | Error err ->
         let err =
           error_of_filter_arrow_failure ~explanation ~first:is_first_val_param
             ty_fun err
@@ -13510,8 +13514,16 @@ and type_n_ary_function
         (* Assert that [ty] is a function, and return its return type. *)
         let filter_ty_ret_exn ty arg_label ~force_tpoly =
           match filter_arrow env ty arg_label ~force_tpoly with
+<<<<<<< Merlin:tarides-modular-explicit-preliminary-work-1
           | { ty_ret; _ } -> ty_ret
           | exception (Filter_arrow_failed err) ->
+||||||| Compiler:last-imported
+          | { ty_ret; _ } -> ty_ret
+          | exception (Filter_arrow_failed error) ->
+=======
+          | Ok { ty_ret; _ } -> ty_ret
+          | Error error ->
+>>>>>>> Compiler:HEAD
               let trace =
                 match err with
                 | Unification_error trace -> trace
