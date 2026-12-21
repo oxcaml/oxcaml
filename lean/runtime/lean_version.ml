@@ -42,8 +42,9 @@
    [special_desc], and the name of a release contains its numbers, so the build
    fails after the first step until the second is done. The name contains
    neither the commit nor, for a nightly, the numbers. The build does not check
-   these. The test [Versions.lean] compares all six constants with the toolchain
-   in use. *)
+   these. The driver rejects a Lean that reports other numbers or another
+   commit, and the test [Versions.lean] compares all six constants with the
+   toolchain in use. *)
 
 let major = 4
 

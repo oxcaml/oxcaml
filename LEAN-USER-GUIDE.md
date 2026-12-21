@@ -84,7 +84,9 @@ which it was compiled, and the link rejects any other version.
 - The Lean 4 toolchain that the compiler needs. The file `lean/VERSION` of
   the compiler's sources names it, and `ocamlopt -lean-version` prints that
   name. The `lean` command is found in `PATH`, or can be specified with
-  `-lean <command>`.
+  `-lean <command>`. The compiler stops with an error if `lean --version`
+  reports another version or another commit. A Lean built from the sources
+  of that toolchain is accepted.
 - An OxCaml compiler. For Lean tasks to run in parallel, it must be
   configured with `--enable-multidomain --enable-poll-insertion`.
 

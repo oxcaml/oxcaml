@@ -3629,6 +3629,57 @@ check_lean_version() {
   done
 }
 
+# The driver rejects a Lean that is not the version that the compiler needs,
+# before it runs anything else: an older version, another nightly, or a build
+# from another commit. It accepts the Lean in use, and a Lean built from the
+# sources of the needed version, which prints the description "pre" and no
+# commit. In each case, Lean is a script that prints one line for --version
+# and fails with status 3 otherwise.
+check_needed_lean() {
+  local present numbers line
+  local target=x86_64-unknown-linux-gnu
+  local other=", $target, commit 0123456789abcdef0123456789abcdef01234567,"
+  other="$other Release)"
+  local command=("${in_dir[@]}" neededlean "${ocamlopt[@]}" -O3
+    -lean "$PWD/neededlean/lean" -c Probe.lean)
+  present=$("$lean" --version)
+  numbers=$(sed -n 's/^Lean (version \([0-9][0-9.]*\).*/\1/p' <<< "$present")
+  rm -rf neededlean
+  mkdir neededlean
+  printf '%s\n' '#!/bin/sh' \
+    'if [ "$1" = --version ]; then cat "$0.version"; else exit 3; fi' \
+    > neededlean/lean
+  chmod +x neededlean/lean
+  echo 'def x : Nat := 1' > neededlean/Probe.lean
+  for line in "$present" "Lean (version $numbers-pre, $target, Release)"; do
+    echo "$line" > neededlean/lean.version
+    rm -rf neededlean/_lean
+    # The driver records the version, then runs Lean to compile the exporter.
+    fails_with "failed (exit status 3)" "${command[@]}"
+    if ! grep -q -x -F -e "lean $line" neededlean/_lean/VERSION; then
+      echo "  $check: \"$line\" is not recorded in" \
+        "$PWD/neededlean/_lean/VERSION"
+      return 1
+    fi
+  done
+  for line in "Lean (version 4.0.0$other" \
+    "Lean (version $numbers-nightly-2000-01-01$other" \
+    "Lean (version $numbers-pre$other" "Lean (version $numbers-pre"; do
+    echo "$line" > neededlean/lean.version
+    rm -rf neededlean/_lean
+    fails_with "is not the version of Lean that this compiler needs" \
+      "${command[@]}"
+    fails_with "$line" "${command[@]}"
+    fails_with "$("${ocamlopt[@]}" -lean-version), whose name ocamlopt" \
+      "${command[@]}"
+    if [ -e neededlean/_lean/VERSION ]; then
+      echo "  $check: \"$line\" is recorded in" \
+        "$PWD/neededlean/_lean/VERSION"
+      return 1
+    fi
+  done
+}
+
 # A standard stream that is closed when a program starts is connected to the
 # null device, as in Lean. Otherwise a pipe to a child created later would
 # reuse its descriptor, and the child would receive that pipe as the stream.
@@ -7299,6 +7350,7 @@ checks=(
   library_export library_units library_from_export
   lean_units_in_archives lean_deps lean_version
   files_of_imports files_changed_during_command
+  needed_lean
   closed_standard_streams
   malformed_lcnf too_many_parameters stubbed_extern missing_primitive
   unsupported_warning packed_imports descriptors_of_dropped_children

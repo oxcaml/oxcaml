@@ -160,9 +160,9 @@ let lean_versions () =
   let found = Lean_paths.temporary "VERSION" in
   Lean_command.run_lean ~what:"Asking Lean its version" ~path:[] ~stdout:found
     [ "--version" ];
-  List.map
-    (fun line -> lean_version_prefix ^ line)
-    (Lean_paths.read_lines found)
+  let lines = Lean_paths.read_lines found in
+  Lean_needed_version.check lines;
+  List.map (fun line -> lean_version_prefix ^ line) lines
 
 let version_file = "VERSION"
 

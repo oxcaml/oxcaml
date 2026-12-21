@@ -907,7 +907,9 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   domain, by any task, since the count was last set. Lean counts
   allocations, per thread.
 - **Version.** The Lean version and Git hash are those of the toolchain
-  named in `lean/VERSION`, regardless of the toolchain in use.
+  named in `lean/VERSION`. The driver also accepts a Lean built from the
+  sources of that toolchain, which reports another description of its
+  version, and no Git hash unless it was built in a Git repository.
   `Lean.Internal.isStage0` and `hasLLVMBackend` are false.
 - **Facts about the runtime.** `Lean.maxSmallNat` is 2^62 - 1, where
   Lean's is 2^63 - 1 (see "Scalars"). `Lean.libUVVersion`,

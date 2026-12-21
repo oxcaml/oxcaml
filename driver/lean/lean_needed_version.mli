@@ -26,9 +26,24 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** The version of Lean that this compiler needs (see {!Lean_toolchain}), for
-    the command line. *)
+(** The version of Lean that this compiler needs (see {!Lean_toolchain}): the
+    option that prints it, and the check that the Lean in use is that version.
+*)
+
+type error = Other_version of { executable : string; found : string list }
+
+exception Error of error
+
+val report_error : Format.formatter -> error -> unit
 
 val option : string * Arg.spec * string
 (** The option [-lean-version], which prints the name of the toolchain that the
     compiler needs and exits. *)
+
+val check : string list -> unit
+(** [check lines] fails unless [lines], which [lean --version] printed, describe
+    the toolchain that the compiler needs, or a Lean built from the sources of
+    that toolchain. The version numbers must be those of the toolchain. So must
+    the description of the version and the commit, if Lean printed them. A Lean
+    built from source prints the description [pre], and prints a commit only if
+    it was built in a Git repository. *)
