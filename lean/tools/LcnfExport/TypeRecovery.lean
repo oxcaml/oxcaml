@@ -460,12 +460,12 @@ def bindersOf? (f : Name) (arity : Nat) :
   let (g, positions) ← calledFunction f arity
   return (← getEnv).find? g |>.map (·, positions)
 
-/-- `args`, placed at `positions` among the binders of a type, and the new
-variables that stand for the other binders and for the arguments that the
-code no longer has. -/
-def atBinders (args : Array (Arg .pure)) (positions : Array Nat) :
-    CoreM (Array Expr × Array FVarId) := do
-  let size := positions.foldl (fun size i => max size (i + 1)) 0
+/-- `args`, placed at `positions` among the first binders of a type, and the
+new variables that stand for the other binders and for the arguments that
+the code no longer has. There are at least `size` binders. -/
+def atBinders (args : Array (Arg .pure)) (positions : Array Nat)
+    (size := 0) : CoreM (Array Expr × Array FVarId) := do
+  let size := positions.foldl (fun size i => max size (i + 1)) size
   let unknown ← (Array.range size).mapM fun _ => mkFreshFVarId
   let mut exprs := unknown.map Expr.fvar
   for arg in args, i in positions do
@@ -526,7 +526,7 @@ partial def leanResultType? (types : Types) (value : LetValue .pure) :
       let leanType := (types.lean.bind (·.find? x)).map (·.type)
       return leanType.filter (!·.hasFVar)
     | _ => return none
-  let (type, args, positions) ←
+  let (type, args, positions, arity) ←
     match value with
     | .const f _ args =>
       if args.isEmpty && !(← getEnv).contains f then
@@ -534,14 +534,23 @@ partial def leanResultType? (types : Types) (value : LetValue .pure) :
         let (.code c, true) := (d.value, d.params.isEmpty) | return none
         return ← returned { lean := some {} } c
       let some (info, positions) ← bindersOf? f args.size | return none
+      -- A call of the function without its unused parameters is a call of
+      -- the function with all its parameters. The value is the result of
+      -- the function, and not a function of the parameters that follow the
+      -- last one used.
+      let arity ←
+        if info.name == f then pure args.size
+        else
+          let some g ← getMonoDecl? info.name | return none
+          pure g.params.size
       -- The mono code has no universe levels. Those of the type stay
       -- parameters, on which no reduction depends.
-      pure (info.type, args, positions)
+      pure (info.type, args, positions, arity)
     | .fvar f args =>
       let some decl := lctx.find? f | return none
-      pure (decl.type, args, Array.range args.size)
+      pure (decl.type, args, Array.range args.size, args.size)
     | _ => return none
-  let (exprs, unknown) ← atBinders args positions
+  let (exprs, unknown) ← atBinders args positions arity
   let (domains, result) := instantiateBinders type exprs
   if domains.size != exprs.size then return none
   let found ← withLeanTypes lctx do

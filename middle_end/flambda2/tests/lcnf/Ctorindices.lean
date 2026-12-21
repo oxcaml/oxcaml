@@ -120,6 +120,14 @@ def thriceIndices (xs : Array Nat) : Array Nat :=
 def nestedIndices (xs : Array (Array Shape)) : Array (Array Nat) :=
   xs.map fun ys => (ys.map nextShape).map (·.ctorIdx)
 
+/-! The result of a function that Lean calls without its unused parameter,
+applied to an element of a mapped array. -/
+
+@[noinline] def pick {α : Type} (a _b : α) : α := a
+
+def pickedIndices (xs : Array Shape) : Array Nat :=
+  xs.map fun s => (pick s s).ctorIdx
+
 def main (args : List String) : IO Unit := do
   let n := 30 + args.length
   let paints := (List.range n).map fun i => (i, paintOf i)
@@ -140,6 +148,7 @@ def main (args : List String) : IO Unit := do
   IO.println s!"mapped: {shapeIndices shapeArray}"
   IO.println s!"paints: {(paintsOf shapeArray).map (·.ctorIdx)}"
   IO.println s!"tagged: {taggedShapes tagged.toArray}"
+  IO.println s!"picked: {pickedIndices shapeArray}"
   IO.println s!"shifted: {shiftedIndices shapeArray}"
   IO.println s!"made: {madeIndices (Array.range 9)}"
   IO.println s!"greens: {greens shapeArray}"

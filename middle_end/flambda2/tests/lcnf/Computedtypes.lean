@@ -109,6 +109,14 @@ def firstIndex (steps : List (Step shapes)) (s : Step shapes) : Nat :=
   let shape : Shape := (firstStep steps s).out
   shape.ctorIdx
 
+/-! The field is the argument of a function that Lean calls without its
+unused parameter. -/
+
+@[noinline] def keep {α : Type} (a _b : α) : α := a
+
+def keptIndex (s : Step shapes) : Nat :=
+  (keep (s.out : Shape) s.out).ctorIdx
+
 /-! The structure is the result of a call with constant arguments, which
 Lean computes once, in a constant of its own. -/
 
@@ -217,6 +225,7 @@ def main (args : List String) : IO Unit := do
   IO.println s!"let: {range.map letIndex}"
   IO.println s!"bumped: {range.map fun i => bumpedIndex ⟨i, shapeOf i⟩}"
   IO.println s!"get: {range.map fun i => getIndex ⟨i, shapeOf i⟩}"
+  IO.println s!"kept: {range.map fun i => keptIndex ⟨i, shapeOf i⟩}"
   IO.println s!"first: {range.map fun i =>
     firstIndex [⟨i, shapeOf (i + 1)⟩] ⟨i, shapeOf i⟩}"
   let steps : Steps := range.map fun i => ⟨i, shapeOf i⟩
