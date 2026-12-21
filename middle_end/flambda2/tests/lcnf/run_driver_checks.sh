@@ -4990,6 +4990,8 @@ check_failed_elaboration() {
 # replace it: the rerun makes a call that Lean's code has removed, or keeps
 # a parameter that Lean's code has removed.
 # Mergedindices.lean has the merged code that the exporter does compile.
+# The check of casts rejects the cast of Indexcast.lean first. With the
+# option that accepts the cast, the constructor index is still rejected.
 check_untyped_ctoridx() {
   cat > Indexvariable.lean <<'END'
 unsafe def tagOf {α : Type} (x : α) : Nat := getObjTagNat x
@@ -5029,8 +5031,10 @@ unsafe def asFlagImpl (m : Mixed) : Flag := unsafeCast m
 @[implemented_by asFlagImpl] def asFlag (_ : Mixed) : Flag := .off
 @[noinline] def idx (m : Mixed) : Nat := (asFlag m).ctorIdx
 END
-  fails_with "of a value of type Mixed as that of a value of type Flag" \
+  fails_with "asFlag changes the type of a value from Mixed to Flag" \
     "${ocamlopt[@]}" "${flags[@]}" -c Indexcast.lean
+  fails_with "of a value of type Mixed as that of a value of type Flag" \
+    "${ocamlopt[@]}" "${flags[@]}" -lean-allow-unsafe-casts -c Indexcast.lean
   cat > Indexcall.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
 inductive Flag where | off | on
