@@ -31,12 +31,19 @@ import Std.Sync.Mutex
 /-! A task waits for the result of a dropped promise while it holds a mutex,
 forces a thunk or modifies a reference. No thread of the pool is free to
 resolve the promise: at first the pool has run no task, and at the end its
-only task sleeps. -/
+only task sleeps until the wait has ended. -/
 
 /-- The result of a promise that is dropped when this returns. -/
 @[noinline] def droppedResult : BaseIO (Task (Option Nat)) := do
   let p ← IO.Promise.new (α := Nat)
   return p.result?
+
+/-- Occupies a thread of the pool until `stop` is set, and for a minute at
+most. A sleep cannot be interrupted, so the task sleeps in steps. -/
+def sleepUntil (stop : IO.Ref Bool) : IO Unit := do
+  for _ in [0:600] do
+    if (← stop.get) then return
+    IO.sleep 100
 
 def main : IO Unit := do
   let mutex ← Std.Mutex.new 0
@@ -52,12 +59,15 @@ def main : IO Unit := do
   let r ← IO.mkRef 0
   r.modify fun x => x + t.get.getD 3
   IO.println s!"reference: {← r.get}"
-  let busy ← IO.asTask (IO.sleep 2000)
+  let stop ← IO.mkRef false
+  let busy ← IO.asTask (sleepUntil stop)
   let t ← droppedResult
-  let start ← IO.monoMsNow
   let v ← mutex.atomically do
     let x ← IO.wait t
     return x.getD 4
-  let late := (← IO.monoMsNow) - start > 1000
+  -- The wait is late if it lasted until the task had left its thread. On a
+  -- loaded machine the wait can take several seconds.
+  let late ← IO.hasFinished busy
   IO.println s!"busy: {v}{if late then ", late" else ""}"
+  stop.set true
   discard <| IO.wait busy
