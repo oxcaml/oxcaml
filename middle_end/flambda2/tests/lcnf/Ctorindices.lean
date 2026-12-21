@@ -95,6 +95,31 @@ def paintsOf (xs : Array Shape) : Array Paint :=
 def taggedShapes (xs : Array (Tagged Shape)) : Array Nat :=
   xs.map fun t => t.val.ctorIdx + t.label.length
 
+/-! The elements of an array that the same function of the library has
+returned. The elements of the first result may have another type than those
+of the argument. -/
+
+def nextShape : Shape → Shape
+  | .dot => .circle 1
+  | .circle _ => .square
+  | .square => .rect 1 2
+  | .rect .. => .dot
+
+def shiftedIndices (xs : Array Shape) : Array Nat :=
+  (xs.map nextShape).map (·.ctorIdx)
+
+def madeIndices (xs : Array Nat) : Array Nat :=
+  (xs.map shapeOf).map (·.ctorIdx)
+
+def greens (xs : Array Shape) : Array Bool :=
+  (xs.map fun s => paintOf s.ctorIdx).map fun p => decide (p = .green)
+
+def thriceIndices (xs : Array Nat) : Array Nat :=
+  ((xs.mapIdx fun i x => shapeOf (i + x)).map nextShape).map (·.ctorIdx)
+
+def nestedIndices (xs : Array (Array Shape)) : Array (Array Nat) :=
+  xs.map fun ys => (ys.map nextShape).map (·.ctorIdx)
+
 def main (args : List String) : IO Unit := do
   let n := 30 + args.length
   let paints := (List.range n).map fun i => (i, paintOf i)
@@ -115,3 +140,8 @@ def main (args : List String) : IO Unit := do
   IO.println s!"mapped: {shapeIndices shapeArray}"
   IO.println s!"paints: {(paintsOf shapeArray).map (·.ctorIdx)}"
   IO.println s!"tagged: {taggedShapes tagged.toArray}"
+  IO.println s!"shifted: {shiftedIndices shapeArray}"
+  IO.println s!"made: {madeIndices (Array.range 9)}"
+  IO.println s!"greens: {greens shapeArray}"
+  IO.println s!"thrice: {thriceIndices (Array.range 9)}"
+  IO.println s!"nested: {nestedIndices #[shapeArray, #[.square, .dot]]}"

@@ -214,23 +214,28 @@ def Types.bindParams (types : Types) (ps : Array (Param .pure))
     types ← types.bind p.fvarId p.binderName p.type leanType mono
   return types
 
-/-- `earlier` with the types of the arguments `args`, which the code passes
-for the same parameters: for each argument, its type in `types.mono` and its
-type in the Lean program. Two Lean types agree if they are definitionally
-equal, or differ only in universe levels: the mono code has none, so the
-levels of a type found from it are not all known (see `leanResultType?`). If
-`closed` is set, the parameters are not in the scope of the variables of the
-arguments, so a Lean type that mentions a variable is unknown. -/
-def addArgTypes (types : Types) (args : Array (Arg .pure))
-    (earlier : Option ArgTypes) (closed := false) : CoreM ArgTypes := do
+/-- The types of the arguments `args`: for each argument, its type in
+`types.mono` and its type in the Lean program. If `closed` is set, the types
+are used out of the scope of the variables of the arguments, so a Lean type
+that mentions a variable is unknown. -/
+def argTypes (types : Types) (args : Array (Arg .pure)) (closed := false) :
+    ArgTypes :=
   let lctx := types.lean.getD {}
-  let withoutLevels (type : Expr) := type.replaceLevel fun _ => some .zero
-  let here : ArgTypes := args.map fun arg =>
+  args.map fun arg =>
     match arg with
     | .fvar x =>
       let leanType := (lctx.find? x).map (·.type)
       (types.mono[x]?, leanType.filter fun type => !(closed && type.hasFVar))
     | _ => (none, none)
+
+/-- `earlier` with the types `here`, where the code passes arguments of the
+types `here` for the same parameters. Two Lean types agree if they are
+definitionally equal, or differ only in universe levels: the mono code has
+none, so the levels of a type found from it are not all known (see
+`leanResultType?`). The variables of the types are those of `lctx`. -/
+def mergeArgTypes (lctx : LocalContext) (earlier : Option ArgTypes)
+    (here : ArgTypes) : CoreM ArgTypes := do
+  let withoutLevels (type : Expr) := type.replaceLevel fun _ => some .zero
   let some earlier := earlier | return here
   let mut both := #[]
   for (mono, leanType) in earlier, (mono', leanType') in here do
@@ -245,6 +250,12 @@ def addArgTypes (types : Types) (args : Array (Arg .pure))
       (if mono == mono' then mono else none,
        if agree then leanType else none)
   return both
+
+/-- `earlier` with the types of the arguments `args`, which the code passes
+for the same parameters (see `argTypes` and `mergeArgTypes`). -/
+def addArgTypes (types : Types) (args : Array (Arg .pure))
+    (earlier : Option ArgTypes) (closed := false) : CoreM ArgTypes :=
+  mergeArgTypes (types.lean.getD {}) earlier (argTypes types args closed)
 
 /-- The type whose constructor index a mono value computes, or `lcAny` if
 that type is not certain. Lean implements `T.ctorIdx` as `getObjTagNat`,
@@ -610,6 +621,46 @@ def isArrayMap (env : Environment) (n : Name) : Bool :=
             `Array.mapFinIdxMUnsafe.map
       | none => false
 
+mutual
+
+/-- The Lean type of the result of a call of `f` with the arguments `args`,
+if `f` is a function that maps an array (see `isArrayMap`) and returns the
+array itself.
+
+Such a function returns its parameter `bs` once the index has reached the
+size of the array. The call from another function passes the index 0, so
+every element of the result is a value that the function stored with
+`Array.uset` in an array that it passed to itself. The result is an array of
+those values, if they all have one type in the Lean program. The type of the
+parameter `bs` is not the type of the result: it is the type of the
+elements that the function reads.
+
+The types of the values stored depend on the type of the elements read, so
+the code of `f` is examined with the types of the arguments of this call.
+The result is only typed if the mono code declares it as an array of
+`NonScalar`, which Lean compiles to a natural number. In a monad whose
+computations are not their results, the function returns a computation. -/
+partial def mappedArrayType? (types : Types) (f : Name)
+    (args : Array (Arg .pure)) : M (Option Expr) := do
+  if types.lean.isNone || !isArrayMap (← getEnv) f then return none
+  -- A call of the function in its own code has the type of the call that is
+  -- being examined.
+  if (← get).mapping.contains f then return none
+  let some d ← getMonoDecl? f | return none
+  let .code c := d.value | return none
+  if args.size != d.params.size then return none
+  let .app (.const ``Array _) (.const ``Nat _) :=
+      Expr.getForallBodyMaxDepth d.params.size d.type
+    | return none
+  let params ← ({ lean := some {} } : Types).bindParams d.params
+    (argTypes types args (closed := true))
+  -- The variables of a stored declaration are not distinct from those of
+  -- another declaration, so its code is examined in a state of its own.
+  let act : M Unit := discard <| collect params {} c
+  let (_, state) ← act.run { mapping := f :: (← get).mapping }
+  let some #[(_, some element)] := state.replaced | return none
+  withLeanTypes {} do Meta.mkAppM ``Array #[element]
+
 /-- Records information from the mono code that is no longer present in the
 lowered code. `types` contains the types of the variables in scope, and
 `known` the variables whose values are known. These include a Boolean in the
@@ -646,7 +697,28 @@ partial def collect (types : Types) (known : Std.HashMap FVarId Known)
           | some type => projType? typeName idx type
           | none => pure none
         | _ => pure none
-    let leanType ← leanResultType? types d.value
+    let leanType ←
+      match ← leanResultType? types d.value, d.value with
+      | none, .const f _ args => mappedArrayType? types f args
+      | leanType, _ => pure leanType
+    if let some self := (← get).mapping.head? then
+      match d.value with
+      | .const ``Array.uset _ #[_, _, _, element, _] =>
+        let type := argTypes types #[element] (closed := true)
+        modify fun s => { s with stored := s.stored.insert d.fvarId type }
+      | .const f _ args =>
+        if f == self then
+          -- The array that the function passes to itself is the result of
+          -- the `Array.uset` that stores the new element.
+          let stored := (← get).stored
+          let arrays := args.filterMap fun arg =>
+            match arg with
+            | .fvar x => stored[x]?
+            | _ => none
+          let here := if arrays.size == 1 then arrays[0]! else #[(none, none)]
+          let replaced ← mergeArgTypes {} (← get).replaced here
+          modify fun s => { s with replaced := some replaced }
+      | _ => pure ()
     if let (true, .const f _ args) := ((← get).recordsCalls, d.value) then
       -- A function that maps an array passes to itself an array whose
       -- elements have two types (see `isArrayMap`).
@@ -688,6 +760,8 @@ partial def collect (types : Types) (known : Std.HashMap FVarId Known)
     return none
   | .return x => return known[x]?
   | _ => return none
+
+end
 
 /-- The types of the parameters of the declaration `d`, with their types in
 the Lean program where these are known.

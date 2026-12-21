@@ -3410,15 +3410,18 @@ END
   fails_with "_lam_0: cannot compile a constructor index" \
     "${ocamlopt[@]}" "${flags[@]}" -c Lostshared.lean
   # The function of the library that maps an array stores the elements at
-  # another type, and the type of the elements of the first result is not
-  # known.
+  # another type, and the type of the elements of the array that the first
+  # call returns in an option is not known.
   cat > Lostcast.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
-def next : Mixed → Mixed
-  | .none => .one 1
-  | .one _ => .some
-  | .some => .none
-def idx (xs : Array Mixed) : Array Nat := (xs.map next).map (·.ctorIdx)
+def next : Mixed → Option Mixed
+  | .none => some (.one 1)
+  | .one _ => some .some
+  | .some => none
+def idx (xs : Array Mixed) : Array Nat :=
+  match xs.mapM next with
+  | some ys => ys.map (·.ctorIdx)
+  | none => #[]
 END
   fails_with "spec_1: cannot compile a constructor index" \
     "${ocamlopt[@]}" "${flags[@]}" -c Lostcast.lean

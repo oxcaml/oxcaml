@@ -69,8 +69,15 @@ structure State where
   /-- Whether `collect` records `calls`. -/
   recordsCalls : Bool := false
   /-- The functions that map an array whose code is being examined, innermost
-  first (see `isArrayMap`). -/
+  first (see `isArrayMap` and `mappedArrayType?`). -/
   mapping : List Name := []
+  /-- In the code of the first function of `mapping`, the type of the element
+  that each call of `Array.uset` stores, indexed by the variable bound to
+  the result of the call. -/
+  stored : Std.HashMap FVarId ArgTypes := {}
+  /-- The type of the elements stored in the arrays that the first function
+  of `mapping` passes to itself, at the calls recorded so far. -/
+  replaced : Option ArgTypes := none
   /-- The inductive types mentioned by the code printed so far. -/
   inductives : NameSet := {}
 
