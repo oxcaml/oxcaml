@@ -6059,12 +6059,19 @@ END
 # lcProof. Lean itself rejects a cast between two unboxed scalars, so the
 # floating-point number is in an option.
 #
+# An application of unsafeCast is also rejected if one of the two types is
+# a type variable or is computed from a value, so that their representations
+# cannot be compared. Lean generates such a cast in the implementation of
+# casesOn for a type with computed fields, which is accepted. A declaration
+# that the program writes in the same form is rejected.
+#
 # A cast is accepted if the two types have the same representation, or if
 # one of them is opaque. The program then prints what the program that Lean
 # builds prints.
 check_unsafe_casts() {
   local form module=0 names expected
   local different="does not represent these two types"
+  local unknown="One of these types is not known where the cast is written"
   cat > castprelude <<'END'
 inductive Shape where
   | dot | circle (r : Nat) | square | rect (w h : Nat)
@@ -6073,6 +6080,9 @@ inductive Paint where | red | green | blue
   deriving Inhabited, TypeName
 def shapes (n : Nat) : Array Shape :=
   #[.dot, .circle n, .square, .rect n (n + 1)]
+def Pick : Bool → Type
+  | true => Shape
+  | false => Paint
 END
   cat castprelude - > Castvalue.lean <<'END'
 unsafe def paintImpl (s : Shape) : Paint := unsafeCast s
@@ -6118,6 +6128,33 @@ axiom same : Shape = Paint; def g (s : Shape) : Paint := same ▸ s
 def g (s : Shape) : Paint := Eq.mp sorry s
 def g (p : Paint) : Shape := Eq.mpr sorry p
 END
+  while IFS= read -r form; do
+    module=$((module + 1))
+    { cat castprelude; echo "${form//; /$'\n'}"; } > "Castform$module.lean"
+    fails_with "declaration g: unsafeCast changes the type of a value" \
+      "${ocamlopt[@]}" "${flags[@]}" -c "Castform$module.lean"
+    if ! grep -q -F -e "$unknown" "$check.$logs.failure.log"; then
+      echo "  $check: \"$form\" was not rejected for a type that is not" \
+        "known; see $PWD/$check.$logs.failure.log"
+      return 1
+    fi
+  done <<'END'
+unsafe def g {α β : Type} (a : α) : β := unsafeCast a
+unsafe def g {α : Type} (xs : Array α) : Array Nat := unsafeCast xs
+unsafe def g (x : Pick b) : Pick c := unsafeCast x
+END
+  cat castprelude - > Castforged.lean <<'END'
+inductive Shape._impl where
+  | dot | circle (size r : Nat) | square | rect (size w h : Nat)
+unsafe def Shape.casesOn._override.{u} {motive : Shape → Sort u} (t : Shape)
+    (dot : motive .dot) (circle : (r : Nat) → motive (.circle r))
+    (square : motive .square) (rect : (w h : Nat) → motive (.rect w h)) :
+    motive t :=
+  unsafeCast dot
+attribute [implemented_by Shape.casesOn._override] Shape.casesOn
+END
+  fails_with "declaration Shape.casesOn._override: unsafeCast changes" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Castforged.lean
   compile -c -lean-allow-unsafe-casts Castvalue.lean
   cat castprelude - > Castsafe.lean <<'END'
 def Shape.name : Shape → String

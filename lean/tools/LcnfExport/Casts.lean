@@ -37,7 +37,9 @@ at one type and read at a type with another representation is therefore read
 wrongly. A program can only obtain such a value from a function that changes
 the type of a value and that Lean's compiler erases (see `castFns`). The
 check rejects a declaration that applies such a function to two types whose
-representations differ.
+representations differ. It also rejects an application of `unsafeCast` to
+two types whose representations cannot be compared, because one of them is
+not known where the cast is written.
 
 LEAN-SEMANTIC-DIFFERENCES.md defines "the same representation", and lists
 the casts that the check accepts and those that it cannot detect.
@@ -317,8 +319,8 @@ def referenceNotCompiled? (notCompiled : NameSet) (n : Name) :
     not represent in the same way."
 
 /-- The reason for which the check rejects the declaration `n`, if it
-applies a function of `castFns` to two types whose representations
-differ. -/
+applies a function of `castFns` to two types whose representations differ,
+or `unsafeCast` to two types whose representations cannot be compared. -/
 def rejectedCast? (n : Name) : MetaM (Option MessageData) := do
   let some info := (← getEnv).find? n | return none
   -- A proof is erased.
@@ -328,16 +330,28 @@ def rejectedCast? (n : Name) : MetaM (Option MessageData) := do
   let rejected ← IO.mkRef none
   forEachCast value fun fn src dst => do
     if (← rejected.get).isSome then return
-    if (← repOf src).compare (← repOf dst) == .differ then
+    let verdict := (← repOf src).compare (← repOf dst)
+    -- A cast by a proof between two types that are not known is accepted:
+    -- `cast` itself is one, and the proof is normally genuine.
+    let unchecked := verdict == .unknown && fn == ``unsafeCast
+      && !(← isComputedFieldsCast n src dst)
+    if verdict == .differ || unchecked then
       -- Each type is printed on one line.
       let src := (← ppExpr src).pretty (width := 100000)
       let dst := (← ppExpr dst).pretty (width := 100000)
+      let reason :=
+        if verdict == .differ then
+          "OxCaml does not represent these two types in the same way, so \
+          the value would be read wrongly."
+        else
+          "One of these types is not known where the cast is written (it \
+          is a type variable, or it is computed from a value), so OxCaml \
+          cannot check that it represents the two types in the same way."
       rejected.set <| some m!"{.ofConstName fn} changes the type of a \
-        value from {src} to {dst}. OxCaml does not represent these two \
-        types in the same way, so the value would be read wrongly. Remove \
-        the cast, or pass {allowCastsOption} to ocamlopt, which accepts \
-        such casts: the behaviour of the program is then undefined where \
-        it reads the value."
+        value from {src} to {dst}. {reason} Remove the cast, or pass \
+        {allowCastsOption} to ocamlopt, which accepts such casts: the \
+        behaviour of the program is then undefined where it reads the \
+        value."
   rejected.get
 
 /-- Checks the casts of every declaration of a module (see `rejectedCast?`

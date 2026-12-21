@@ -70,7 +70,19 @@ def harmlessCasts : List (Name × Name) :=
    -- From `Unit × Unit` to `Expr`, for the same kind of cache. `visited`
    -- only takes the address of a key, and replaces the key by an
    -- expression.
-   (`Lean.Util.ForEachExprWhere, `Lean.ForEachExprWhere.initCache)]
+   (`Lean.Util.ForEachExprWhere, `Lean.ForEachExprWhere.initCache),
+   -- From `Unit` to the type `α` of the elements of an array. The unit
+   -- replaces the element at one index while the function `f` is applied
+   -- to that element. `modifyMUnsafe` then stores the result of `f` at
+   -- the same index. The array that contains the unit is neither passed
+   -- to `f` nor returned.
+   (`Init.Data.Array.Basic, `Array.modifyMUnsafe),
+   -- From `Unit` to the type `α` of the results of a vector of jobs. The
+   -- unit fills the vector in which the results are collected.
+   -- `collectVector` returns a job whose vector contains the result of a
+   -- job at every index. The vectors that still contain a unit belong to
+   -- jobs that `collectVector` does not return.
+   (`Lake.Build.Job.Monad, `Lake.Job.collectVector)]
 
 /-- The declarations whose cast is wrong in this backend. The module of an
 entry is not compiled: its unit contains no code, and a declaration of
@@ -94,12 +106,16 @@ Lean implements an inductive type `T` that has computed fields
 (`@[computed_field]`) by a type `T._impl`, whose constructors with fields
 also store the computed fields. Lean generates, for each constructor of `T`,
 for `T.casesOn` and for each computed field, an implementation named
-`_override` that casts between `T` and `T._impl`.
+`_override` that casts between `T` and `T._impl`. The implementation of
+`T.casesOn` also casts the result of each alternative from the type
+`motive (C x)` to the type `motive t` of the match.
 
 These casts are harmless. Every value of `T` is built by a constructor of
 `T._impl` and every match on `T` is a match on `T._impl`, so no value is
 read with the constructors of `T`. A constructor without fields is the same
-in both types, so a constructor index is the same at either type. -/
+in both types, so a constructor index is the same at either type. The
+value `t` is `C x` in the alternative of `C`, so `motive t` is the type
+`motive (C x)` there. -/
 
 /-- Whether Lean generated the implementation of the type `t` with computed
 fields. The implementation of `t.casesOn` is then `t.casesOn._override`,
@@ -112,5 +128,14 @@ def hasComputedFields (t : Name) : CoreM Bool := do
   if Compiler.getImplementedBy? env casesOn != some override then return false
   let some (.inductInfo _) := env.find? (t ++ `_impl) | return false
   return (← findDeclarationRangesCore? override).isNone
+
+/-- Whether a cast in the declaration `n`, between two types that are
+applications of one variable, is the cast of the result of an alternative
+in the implementation of `casesOn` for a type with computed fields. -/
+def isComputedFieldsCast (n : Name) (src dst : Expr) : CoreM Bool := do
+  let .str (.str t "casesOn") "_override" := n | return false
+  let motive := src.getAppFn
+  if !motive.isFVar || motive != dst.getAppFn then return false
+  hasComputedFields t
 
 end LcnfExport
