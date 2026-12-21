@@ -134,7 +134,7 @@ val compile :
     they were compiled. The compilation fails unless the load path has the
     [.cmi] and [.cmx] files of every unit on which the unit depends, directly or
     through other units. The export is not written to, unless the output prefix
-    is in it.
+    is in it. An output prefix in a complete library is rejected.
 
     Otherwise, if [file] is an LCNF file, it is compiled as it is, to the unit
     of its output prefix, whose compiled interface must exist. The rest of this

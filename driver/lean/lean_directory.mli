@@ -62,6 +62,9 @@ val check_not_library : string -> unit
     so it cannot be used as the directory of -lean-dir, to which units are
     added. *)
 
+val is_library : string -> bool
+(** Whether the given directory is a complete Lean library. *)
+
 val check_library : string -> unit
 (** Fails unless the given directory is a complete Lean library. *)
 

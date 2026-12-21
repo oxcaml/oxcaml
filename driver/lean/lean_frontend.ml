@@ -617,6 +617,12 @@ let compile_library_unit compilers file =
   let output = Filename.basename output_prefix in
   if not (String.equal (String.capitalize_ascii output) unit) then
     raise (Error (Unit_output_name { file; unit; output }));
+  (* A library has the files of an export, so the file can be in a library.
+     Without -o, the outputs would then replace the compiled files of the
+     library, which its archive would no longer match. *)
+  let library = Filename.dirname output_prefix in
+  if Lean_directory.is_library library then
+    raise (Error (Output_in_library { file; output = output_prefix; library }));
   Lean_records.check_export_versions ~dir:exported
     ~export:(Lean_command.export_directory ())
     ~lean:false;

@@ -774,7 +774,8 @@ the output must be `u` or `U`, and `O` must exist. Give `-o`: without it,
   compiled first. The command also fails then if `-c` is not given, if `E`
   is not a complete export, if `E` was made by another compiler, runtime
   or exporter, or if the command is given an option or a mode that is
-  rejected for a Lean file.
+  rejected for a Lean file. It fails then if `O` is a library, which has
+  the files of an export and is never changed.
 
 The unit is compiled with the options of the command, except `-for-pack`.
 The units of one library can be compiled with different options, as the

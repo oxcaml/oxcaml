@@ -2472,9 +2472,9 @@ make_test_units() {
 # compilations give the same files, whatever the names of the outputs and
 # whether the other units are found in a directory or through manifests. A
 # unit is not compiled before a unit on which it depends. A file that is not
-# a unit of an export, an output that is not named after the unit, a command
-# that links, a mode that does not apply to Lean files and an export made by
-# another compiler are rejected.
+# a unit of an export, an output that is not named after the unit, an output
+# in a complete library, a command that links, a mode that does not apply to
+# Lean files and an export made by another compiler are rejected.
 check_library_units() {
   local unit lower extension expected
   make_test_units
@@ -2521,6 +2521,23 @@ check_library_units() {
   fails_with "-lean-library-unit compiles the .lcnf file of a unit" \
     "${ocamlopt[@]}" -c -lean "$lean" -lean-library-unit unitalone/One.lean
   rm unitalone/One.lean
+  # A library has the files of an export. The compiled files of a unit
+  # are not written into it, with or without -o.
+  make_test_library
+  cksum checks_lean_library/Init__Prelude.* > unitalone.before
+  fails_with "would be in the Lean library checks_lean_library" \
+    "${ocamlopt[@]}" -c -lean-library-unit \
+      checks_lean_library/Init__Prelude.lcnf
+  fails_with "would be in the Lean library checks_lean_library" \
+    "${ocamlopt[@]}" -c -lean-library-unit \
+      -o checks_lean_library/Init__Prelude.cmx \
+      checks_lean_export/Init__Prelude.lcnf
+  cksum checks_lean_library/Init__Prelude.* > unitalone.after
+  if ! cmp -s unitalone.before unitalone.after; then
+    echo "  $check: a rejected -lean-library-unit changed a file of" \
+      "$PWD/checks_lean_library"
+    return 1
+  fi
   cp checks_lean_export/Init__Prelude.lcnf unitalone/Init__Prelude.lcnf
   fails_with "unitalone is not a complete export of a Lean library" \
     "${ocamlopt[@]}" -c -lean-library-unit unitalone/Init__Prelude.lcnf
