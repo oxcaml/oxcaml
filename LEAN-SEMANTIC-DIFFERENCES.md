@@ -354,8 +354,11 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   marked unreachable has undefined behaviour here, whereas Lean panics.
 - **Object layout.** As in OxCaml, block tags number only the constructors
   that have fields, and scalar fields follow OxCaml's layout. The
-  difference is visible to foreign code, and to Lean's unsafe queries of an
-  object's tag.
+  difference is visible to foreign code. Lean's unsafe query of an object's
+  tag (`getObjTagNat`) is compiled as the constructor index of the type of
+  the value. Where that type is not known, or is a type that the runtime
+  represents in its own way (`Nat`, `String`, an array), the query is
+  rejected (see the user guide).
 - **Fused multiply-add on arm64.** Lean never fuses a floating-point
   multiplication with the addition or subtraction that follows it, and
   neither does a Lean unit compiled here, unless `-float-op-fusion` is

@@ -933,6 +933,10 @@ annotation.
     function: the two pieces of code then differ.
   - "at a type that is not an inductive type": the program calls
     `getObjTagNat` itself, at a type variable.
+  - "which the runtime represents in its own way": the program calls
+    `getObjTagNat` itself on a `Nat`, an `Int`, a `String`, an array, a
+    `Thunk`, a `Task`, a floating-point number or a fixed-width integer.
+    The objects of these types do not have the tags that Lean gives them.
   - "uses getObjTagNat as a function": the program passes `getObjTagNat`
     itself to another function, as in `apply getObjTagNat x`. Write the
     call with its value, as in `apply (fun x => getObjTagNat x) x`.

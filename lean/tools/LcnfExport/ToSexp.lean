@@ -215,11 +215,15 @@ partial def code : Code .impure → M Sexp
     | some typeName, .fap f #[_, .fvar x] _ =>
       -- The type was recorded for a call of the primitive.
       if f != ``getObjTagNat then untypedCtorIdx
-      -- The tag of a value of a type of the runtime is left to the
-      -- runtime. Lean does not compile the constructor index of such a
+      -- A value of a type of the runtime is not built by the constructors
+      -- of that type, and the tag of its object is not the one that Lean
+      -- gives it. Lean does not compile the constructor index of such a
       -- type to `getObjTagNat`, so the program calls the function itself.
-      if !isRuntimeBuiltinType typeName then
-        return ← ctorIndex typeName x d (code k)
+      if isRuntimeBuiltinType typeName then
+        throwError "cannot compile a constructor index of a value of type \
+          {typeName}, which the runtime represents in its own way: the tag \
+          of its object is not the one that Lean's [getObjTagNat] returns"
+      return ← ctorIndex typeName x d (code k)
     -- A value that is not a call with the two arguments of `getObjTagNat`,
     -- such as a partial application, computes the index of no known type.
     | some _, _ => untypedCtorIdx
