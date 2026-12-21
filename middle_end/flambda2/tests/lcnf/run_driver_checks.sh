@@ -5387,6 +5387,27 @@ END
   done
 }
 
+# An error that Lean raises while the exporter examines the parameters of a
+# type names the module and the type. Lean raises such an error, which
+# carries no position, when a reduction exceeds one of its limits.
+check_reduction_limit_in_type_parameters() {
+  cat > Reductionlimit.lean <<'END'
+set_option maxRecDepth 100000
+
+def count : Nat → Nat → Nat
+  | 0, acc => acc + 1
+  | n + 1, acc => count n (count n acc)
+
+def Payload (n : Nat) : Type := if count n 0 = 0 then Nat else String
+
+structure Message (key : Payload 12) where
+  value : Nat
+  label : String
+END
+  fails_with "module Reductionlimit, declaration Message: maximum recursion" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Reductionlimit.lean
+}
+
 # The interface generated for a module can name a type of a module that the
 # source does not import, since Lean infers the types of declarations. A
 # build system passes the directory of the unit of that module with -H. The
@@ -5458,6 +5479,7 @@ checks=(
   options_that_do_not_apply backend_flags_of_command_line lcnf_without_runtime
   installed_licence needed_units runtime_of_link ordinary_link
   queued_reader_at_the_end
+  reduction_limit_in_type_parameters
   erased_value_parameters hidden_types_in_interfaces minor_heap_at_link
 )
 

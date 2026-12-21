@@ -561,6 +561,19 @@ def typeVars (info : InductiveVal) : MetaM (Array String) :=
       vars := vars.push (tyVarName vars.contains (← p.fvarId!.getUserName))
     return vars
 
+/-- `act`, which translates the type of the declaration `n` of the module
+`modIdx`, or examines or declares the type `n`. An error that `act` raises
+then names the module and the declaration. This includes the errors that
+Lean raises when a reduction exceeds one of its limits, which carry no
+position. -/
+def translating [Monad m] [MonadEnv m] [MonadRuntimeException m]
+    [MonadError m] (modIdx : ModuleIdx) (n : Name) (act : m α) : m α :=
+  tryCatchRuntimeEx act fun e => do
+    let place := match (← getEnv).header.moduleNames[modIdx]? with
+      | some modName => m!"module {modName}, "
+      | none => m!""
+    throwError "{place}declaration {n}: {e.toMessageData}"
+
 /-- The inductive types of a module that its interface can declare, sorted by
 name. A structure with one relevant field comes with the description of that
 field. Its interface declares it either as an abbreviation of the type of
@@ -577,7 +590,8 @@ def declaredTypes (modIdx : ModuleIdx) :
     if env.getModuleIdxFor? n != some modIdx then continue
     if isRuntimeBuiltinType n || info.numIndices != 0 || info.isUnsafe then
       continue
-    unless ← (hasOnlyTypeParams info).run' do continue
+    unless ← translating modIdx n (hasOnlyTypeParams info).run' do
+      continue
     let some trivial ← trivialStructure? n | continue
     if trivial.isSome || hasComputedFields env n || (← hasSimpleLayout info)
     then out := out.push (n, info, trivial)
@@ -613,18 +627,6 @@ def registerType (n : Name) (info : InductiveVal) (name : String) :
   let entry := { name, vars := ← typeVars info }
   modify fun s => { s with types := s.types.insert n entry }
   return entry
-
-/-- `act`, which translates the type of the declaration `n` of the module
-`modIdx`, or declares the type `n`. An error that `act` raises then names
-the module and the declaration. This includes the errors that Lean raises
-when a reduction exceeds one of its limits, which carry no position. -/
-def translating [Monad m] [MonadEnv m] [MonadRuntimeException m]
-    [MonadError m] (modIdx : ModuleIdx) (n : Name) (act : m α) : m α :=
-  tryCatchRuntimeEx act fun e => do
-    let place := match (← getEnv).header.moduleNames[modIdx]? with
-      | some modName => m!"module {modName}, "
-      | none => m!""
-    throwError "{place}declaration {n}: {e.toMessageData}"
 
 /-- The OxCaml type of an unboxed constructor field. Such fields are stored
 unboxed, after the others. The names used here are in `reservedTypes`, as are
