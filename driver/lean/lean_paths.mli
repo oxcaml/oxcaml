@@ -130,6 +130,11 @@ val check_module_name : file:string -> unit:string -> string list -> unit
     component must start with a letter: the module [Year.2022] has the unit
     [Year__2022]. *)
 
+val has_reserved_root : string -> bool
+(** Whether a unit is that of a module whose name starts with a component
+    reserved for Lean's own libraries and for the exporter (see
+    {!check_module_name}). No module of the user has such a unit. *)
+
 val module_extensions : string list
 (** The extensions of the extra files that Lean writes beside the [.olean] file
     of a module, for a file under [module] (Lean's module system). Each

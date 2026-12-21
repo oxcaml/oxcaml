@@ -168,6 +168,12 @@ let unit_of_components components =
    modules from the exporter, in this compilation and in every later one. *)
 let reserved_roots = [ "Init"; "Std"; "Lean"; "LcnfInterface"; "LcnfExport" ]
 
+let has_reserved_root unit =
+  List.exists
+    (fun root ->
+      String.equal unit root || String.starts_with ~prefix:(root ^ "__") unit)
+    reserved_roots
+
 let check_module_name ~file ~unit components =
   let is_letter = function 'a' .. 'z' | 'A' .. 'Z' -> true | _ -> false in
   let is_rest = function

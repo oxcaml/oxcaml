@@ -352,17 +352,18 @@ is reported, so that a program can import the module. The program fails
 only if it reaches the call. The message then names the primitive and the
 declaration that calls it.
 
-When one of the files given to the link is a unit compiled from Lean, the
-link makes fiber stacks as large as the main stack by default. Each task
+When one of the files given to the link is a unit compiled from Lean, or an
+archive that contains one, the link makes fiber stacks as large as the main
+stack by default. Each task
 of the pool then runs in a fiber, so a task that waits for another does
 not occupy a domain, unless no fiber can be allocated. A dedicated task
 runs in its own domain. If too many dedicated tasks run at the same time,
 a new one waits for one of them to finish. The driver does not look for
-Lean code inside an archive or a pack (see "Limitations"). Give
-`-lean-task-fibers` to the link of a program whose Lean code is only
-there. `-no-lean-task-fibers` leaves the size of fiber stacks as set by
-other means (`OCAMLRUNPARAM`). Tasks then run in fibers only if that size
-is as large as the main stack, and otherwise on the stacks of domains. See
+Lean code inside a pack (see "Limitations"). Give `-lean-task-fibers` to
+the link of a program whose Lean code is only in packs.
+`-no-lean-task-fibers` leaves the size of fiber stacks as set by other
+means (`OCAMLRUNPARAM`). Tasks then run in fibers only if that size is as
+large as the main stack, and otherwise on the stacks of domains. See
 `LEAN-SEMANTIC-DIFFERENCES.md`. Both options are rejected, before anything
 is compiled, by a command that does not link a program.
 
@@ -524,6 +525,55 @@ unit of another `.cmx` given.
 
 `ocamlopt -lean-library lean_lib Foo.lean main.ml -o prog` compiles and
 links in one command.
+
+**Link against an archive.**
+
+```
+ocamlopt -a P1.cmx P2.cmx -o models.cmxa
+ocamlopt -lean-library lean_lib [-I dir]... models.cmxa main.cmx -o prog
+```
+
+The first command makes an archive of units made from Lean as it does for
+other units. The driver adds nothing to it, and the command needs neither
+`-lean-library` nor the records `P.user`. It reads `P.cmx` and `P.o`, and
+writes `models.cmxa` and `models.a`.
+
+A link examines the units of each `.cmxa` file that it is given. A unit of
+an archive is a unit made from Lean by the same test as a `.cmx` file: it
+is not a pack, and it imports the interface of the runtime's
+`Lean_from_lcnf`. If one of the archives contains such a unit, the link
+adds what Lean code needs, as it does when one of the files is a `.cmx`
+file made from Lean: `unix.cmxa`, `lean_runtime.cmxa`, the archive
+`lean_lib.cmxa` of the library, and the size of fiber stacks.
+
+The driver does not add a library that the command gives. A library is
+given by a file of its name (`unix.cmxa`, `lean_runtime.cmxa`,
+`lean_lib.cmxa`) in any directory, or by an archive of any name that
+contains the unit `Unix`, the unit `Lean_runtime`, or a unit of Lean's
+libraries, respectively. A unit of Lean's libraries is one named `Init`,
+`Std` or `Lean`, or whose name starts with one of these names followed by
+`__`. Each of the three libraries refers to those before it in the order
+`unix`, `lean_runtime`, `lean_lib`. A library that the driver adds is
+therefore placed after the last of the given libraries that come before it
+in that order. If none of these is given, it is placed before all the
+files of the command.
+
+The driver reads the library of `-lean-library` (or the Lean directory)
+only if it needs it: when one of the files is a `.cmx` file made from
+Lean, or when it adds `lean_lib.cmxa`. It then checks the library as
+described above. A link that gives `lean_lib.cmxa` itself, and whose Lean
+code is all in archives, therefore needs neither `-lean-library` nor Lean.
+If such a link does not give `lean_lib.cmxa` and names neither a library
+nor a Lean directory, the driver takes `lean_lib.cmxa` from `_lean` if
+that directory exists, and otherwise adds no such archive: the linker then
+reports the units that are missing.
+
+The driver reads no record for a unit of an archive, since the records are
+not in the archive. Two things follow. Nothing checks that the archive
+contains the files that the compilations wrote, beyond OxCaml's own
+consistency checks. The driver does not run a Lean `main` that is in an
+archive, since the record of a unit is what describes how to run its
+`main`: give the unit whose `main` is to be run last, as a `.cmx` file.
 
 **Give the search path as manifests.** A build system can name the files
 that a command may read with `-I-manifest`, `-H-manifest` and `-H-file`,
@@ -894,13 +944,14 @@ annotation.
   the libraries needed by Lean code, and the entry point that runs a Lean
   `main`, when it links an executable, or an object file with
   `-output-obj`. With `-a`, `-pack` or `-shared`, units made from Lean are
-  treated like other units, as is a pack of them when it is linked. Lean
-  modules compiled with the same `-for-pack` can import each other. A
-  program linked later with such an archive needs `unix.cmxa`,
-  `lean_runtime.cmxa` and the archive `lean_lib.cmxa` of the Lean
-  directory or library, given explicitly. The program does not run a Lean
-  `main` contained in the archive. The link does not set the size of fiber
-  stacks for such a program either, unless `-lean-task-fibers` is given.
+  treated like other units. Lean modules compiled with the same `-for-pack`
+  can import each other. When a program is linked later, the driver looks
+  for units made from Lean inside the archives that the link is given (see
+  "Link against an archive"), but not inside a pack. A program whose Lean
+  code is all in packs needs `unix.cmxa`, `lean_runtime.cmxa` and the
+  archive `lean_lib.cmxa` of the Lean directory or library, given
+  explicitly, and `-lean-task-fibers` to set the size of fiber stacks. The
+  program does not run a Lean `main` contained in an archive or a pack.
 - **Some options do not apply to Lean files**: `-i`, `-stop-after`,
   `-Oclassic`, `-as-parameter`, `-parameter`, `-as-argument-for` and
   targets other than native code are rejected. The backend

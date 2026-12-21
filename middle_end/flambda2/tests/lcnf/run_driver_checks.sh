@@ -1523,6 +1523,85 @@ END
       models__Shape.cmx -o bin/nouser.exe
 }
 
+# The link examines the units of the archives that it is given. A program
+# whose Lean code is in an archive is linked with the libraries that Lean
+# code needs and with the size of fiber stacks set, as a program that has a
+# unit compiled from Lean among its files is. A library that the command
+# gives is not added again, whether it is given under its own name or as
+# another archive of the same units. A library that the driver adds comes
+# after the given libraries on which it depends. Each program prints what
+# Lean prints.
+check_lean_units_in_archives() {
+  local lflags=(-O3 -lean "$lean" -lean-library ../checks_lean_library)
+  local name expected
+  make_test_library
+  rm -rf inarchive
+  mkdir -p inarchive/src/Models inarchive/obj
+  cat > inarchive/src/Models/Shape.lean <<END
+prelude
+import Init.Data.Repr
+def area (w h : Nat) : Nat := w * h + 1
+END
+  cat > inarchive/src/Models/Report.lean <<END
+prelude
+import Models.Shape
+import Init.Data.Repr
+def report : String :=
+  Std.Format.pretty (repr [area 3 4, area 50000000000 6])
+END
+  cat > inarchive/main.ml <<END
+let () =
+  Lean_program.start ();
+  ignore (Unix.getpid () : int);
+  print_endline Models__Report.report
+END
+  cat > inarchive/Run.lean <<END
+import Models.Report
+def main : IO Unit := IO.println report
+END
+  compile_in inarchive "${lflags[@]}" -lean-root src \
+    -o obj/models__Shape.cmx -c src/Models/Shape.lean
+  compile_in inarchive "${lflags[@]}" -lean-root src \
+    -o obj/models__Report.cmx -c src/Models/Report.lean
+  compile_in inarchive "${lflags[@]}" -I obj -c main.ml
+  compile_in inarchive -a obj/models__Shape.cmx obj/models__Report.cmx \
+    -o models.cmxa
+  expected=$(cd inarchive && LEAN_PATH=obj "$lean" --run Run.lean)
+  # The command gives none of the libraries.
+  compile_in inarchive "${lflags[@]}" models.cmxa main.cmx -o none.exe
+  # The command gives all of them, and names no Lean library.
+  compile_in inarchive -O3 unix.cmxa lean_runtime.cmxa \
+    ../checks_lean_library/lean_lib.cmxa models.cmxa main.cmx -o all.exe
+  # The command gives some of them.
+  compile_in inarchive "${lflags[@]}" unix.cmxa models.cmxa main.cmx \
+    -o unix.exe
+  compile_in inarchive "${lflags[@]}" unix.cmxa lean_runtime.cmxa \
+    models.cmxa main.cmx -o runtime.exe
+  # The command gives the units of Lean's libraries in an archive of its own.
+  cp checks_lean_library/lean_lib.cmxa inarchive/renamed.cmxa
+  cp checks_lean_library/lean_lib.a inarchive/renamed.a
+  compile_in inarchive "${lflags[@]}" renamed.cmxa models.cmxa main.cmx \
+    -o renamed.exe
+  for name in none all unix runtime renamed; do
+    if [ "$("inarchive/$name.exe")" != "$expected" ]; then
+      echo "  $check: $name.exe prints something different from Lean"
+      return 1
+    fi
+    if ! grep -q -a Xfiber_stack_size "inarchive/$name.exe"; then
+      echo "  $check: the link of $name.exe did not set the size of fiber" \
+        "stacks"
+      return 1
+    fi
+  done
+  compile_in inarchive "${lflags[@]}" -no-lean-task-fibers models.cmxa \
+    main.cmx -o nofibers.exe
+  if grep -q -a Xfiber_stack_size inarchive/nofibers.exe; then
+    echo "  $check: -no-lean-task-fibers did not apply to a program whose" \
+      "Lean code is in an archive"
+    return 1
+  fi
+}
+
 # -lean-deps prints the modules imported by each Lean file, as
 # ocamldep -modules does, and writes no file. This holds even when none of
 # the imported modules has been compiled and there is no Lean directory or
@@ -2536,8 +2615,8 @@ check_common_mistakes() {
 }
 
 # An option that does not apply to the command is rejected before anything
-# is written. -lean-task-fibers also applies when the Lean code of the
-# program is in an archive, where the driver does not look for it.
+# is written. -lean-task-fibers is accepted by the link of a program whose
+# Lean code is in an archive, as by any link.
 check_options_that_do_not_apply() {
   echo 'def lateGreet (s : String) : String := s!"hi {s}"' > Late.lean
   rm -f Late.cmi Late.cmx Late.o ../_lean/Late.*
@@ -3638,7 +3717,8 @@ checks=(
   scalar_type_names array_element_types entry_point computed_field_types
   unsafe_declarations lean_directory_owner entry_point_record
   string_scan_bound handwritten_interface library_make library_compile_link
-  library_errors library_parallel lower_case_units manifests lean_deps
+  library_errors library_parallel lower_case_units manifests
+  lean_units_in_archives lean_deps
   closed_standard_streams
   malformed_lcnf too_many_parameters stubbed_extern missing_primitive
   unsupported_warning packed_imports descriptors_of_dropped_children

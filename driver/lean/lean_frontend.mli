@@ -196,18 +196,25 @@ val link_inputs :
   string list ->
   string list
 (** Returns the files from which to link an executable, given the files on the
-    command line. If some of them are units produced by {!compile}, the
-    libraries required by Lean code are added before all the other files, unless
-    they were given already. These libraries are [unix], [lean_runtime] and the
-    archive of the units compiled from Lean's libraries.
+    command line. If some of them are units produced by {!compile}, or archives
+    that contain such units, the libraries required by Lean code are added,
+    unless they were given already. These libraries are [unix], [lean_runtime]
+    and the archive of the units compiled from Lean's libraries. A library is
+    given by a file of its name, or by an archive that contains its units. A
+    library that is added comes after the given libraries on which it depends,
+    and before all the other files if there are none.
 
     A unit is located in the same way as the linker locates it. The unit is
     treated as compiled from Lean if its [.cmx] file imports [Lean_from_lcnf].
     In that case its record ([.user]) must exist and must match that [.cmx] file
     and the object file beside it, otherwise the link fails.
 
-    If none of the files is such a unit, the files are returned unchanged, and
-    nothing of the Lean runtime is read.
+    A unit of an archive is treated as compiled from Lean by the same test. No
+    record is read for it, so the link does not check its files, and does not
+    run its [main].
+
+    If none of the files is such a unit or an archive that contains one, the
+    files are returned unchanged, and nothing of the Lean runtime is read.
 
     If the last file is such a unit and its Lean module defines [main], a
     generated unit that runs [main] as the program is compiled in a temporary
@@ -217,11 +224,12 @@ val link_inputs :
     [main], since the program does not run it.
 
     The size of fiber stacks is set, as described for [-lean-task-fibers], if
-    one of the files is such a unit and [-no-lean-task-fibers] is not given, or
-    if [-lean-task-fibers] is given.
+    one of the files is such a unit or an archive that contains one and
+    [-no-lean-task-fibers] is not given, or if [-lean-task-fibers] is given.
 
     If a [.cmx] file on the command line was compiled against a different
     version of the unit of another [.cmx] file on the command line, the link
     fails with an error that names both files. With [-lean-library], the version
-    of the library is checked as during compilation. [realpath] and [readlink]
-    are as for {!compile}. *)
+    of the library is checked as during compilation, if one of the files is a
+    unit produced by {!compile} or if the archive of the library is added.
+    [realpath] and [readlink] are as for {!compile}. *)
