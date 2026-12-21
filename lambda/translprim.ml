@@ -2863,7 +2863,7 @@ let lambda_primitive_needs_event_after = function
   | Pduprecord _ | Pccall _
   | Pstringrefs | Pbytesrefs
   | Pbytessets | Pmakearray ((Pgenarray | Ptemplatearray _), _, _) | Pduparray _
-  | Pmakearray_dynamic ((Pgenarray | Ptemplatearray _), _, _)
+  | Pmakearray_dynamic _
   | Parrayrefu ((Pgenarray_ref _ | Pfloatarray_ref _
                  | Ptemplatearray_ref _), _, _)
   | Parrayrefs _ | Parraysets _
@@ -2933,12 +2933,6 @@ let lambda_primitive_needs_event_after = function
                  | Punboxedfloatarray _
       | Punboxedoruntaggedintarray _ | Punboxedvectorarray _ | Punboxedmaskarray
       | Pgcscannableproductarray _ | Pgcignorableproductarray _), _, _)
-  | Pmakearray_dynamic
-      ((Pintarray | Paddrarray | Pgcignorableaddrarray | Pfloatarray
-        | Punboxedfloatarray _
-       | Punboxedoruntaggedintarray _ | Punboxedvectorarray _
-       | Punboxedmaskarray
-       | Pgcscannableproductarray _ | Pgcignorableproductarray _), _, _)
   | Parrayblit _
   | Parraylength _ | Parrayrefu _ | Parraysetu _ | Pisint _ | Pisnull | Pisout
   | Pprobe_is_enabled _
@@ -2968,8 +2962,7 @@ let lambda_primitive_needs_event_after = function
   | Preinterpret_tuple_as_boxed_vector _
   | Preinterpret_boxed_mask_as_tuple | Preinterpret_tuple_as_boxed_mask
     -> false
-  | Pmakearray (Punspecializedarray, _, _)
-  | Pmakearray_dynamic (Punspecializedarray, _, _) ->
+  | Pmakearray (Punspecializedarray, _, _) ->
     Misc.fatal_error
       "Translprim.lambda_primitive_needs_event_after: Punspecializedarray"
 

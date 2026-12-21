@@ -13,6 +13,16 @@ let () =
   | exception _ ->
     Printexc.print_backtrace stdout
 
+(* Unlike [Array.make], this primitive specializes to an integer array. *)
+external make : int -> 'a -> 'a array = "%makearray_dynamic"
+
+let make_int_array n = make n 42
+
+let () =
+  match Sys.opaque_identity make_int_array (-1) with
+  | _ -> assert false
+  | exception Invalid_argument _ -> Printexc.print_backtrace stdout
+
 (* TEST
  flags = "-g";
  {
