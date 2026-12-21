@@ -473,6 +473,13 @@ type function_definition =
     cell : (int * Lcnf.ty) option
   }
 
+let create_function_definition ~decl ~ids ~params ~result ~inline ~body ~cell =
+  { decl; ids; params; result; inline; body; cell }
+
+let decl f = f.decl
+
+let ids f = f.ids
+
 (** Lean's [@[inline]] is only honoured for non-recursive functions. Lean has
     already acted on [@[macro_inline]] and [@[inline_if_reduce]]. *)
 let inline_attribute (inline : Lcnf.inline_attribute) ~(recursive : Recursive.t)

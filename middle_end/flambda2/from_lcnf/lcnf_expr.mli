@@ -38,20 +38,29 @@ val code :
   Flambda2_simplify.Rebuilt_expr.t
 
 (** A function that the unit defines for a declaration. *)
-type function_definition =
-  { decl : Lcnf.decl;
-    ids : Lcnf_globals.function_identifiers;
-    params : Lcnf.binder list;
-        (** The parameters of the function. If there are none, the function
-            computes a closed term, and takes one parameter of type [Void]. *)
-    result : Lcnf.ty;
-    inline : Lcnf.inline_attribute;
-    body : Lcnf.code;
-    cell : (int * Lcnf.ty) option
-        (** For the function that computes a closed term when it is first used,
-            the index at which the value is stored, and its type. The function
-            then stores the value, boxed, and returns the stored value. *)
-  }
+type function_definition
+
+(** The definition of a function for [decl]. [params] are the parameters of the
+    function. If there are none, the function computes a closed term, and takes
+    one parameter of type [Void]. For the function that computes a closed term
+    when it is first used, [cell] is the index at which the value is stored, and
+    its type. The function then stores the value, boxed, and returns the stored
+    value. *)
+val create_function_definition :
+  decl:Lcnf.decl ->
+  ids:Lcnf_globals.function_identifiers ->
+  params:Lcnf.binder list ->
+  result:Lcnf.ty ->
+  inline:Lcnf.inline_attribute ->
+  body:Lcnf.code ->
+  cell:(int * Lcnf.ty) option ->
+  function_definition
+
+(** The declaration for which the function is defined. *)
+val decl : function_definition -> Lcnf.decl
+
+(** The identifiers of the function. *)
+val ids : function_definition -> Lcnf_globals.function_identifiers
 
 (** The code of a function. If the function is defined recursively,
     [recursive_group] contains the functions of its recursive group. *)

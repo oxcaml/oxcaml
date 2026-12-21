@@ -82,34 +82,17 @@ let function_definition t (decl : Lcnf.decl) : function_definition option =
   match G.global_of_decl t decl, decl.body with
   | Function { ids; decl = _ }, Code body ->
     Some
-      { decl;
-        ids;
-        params = decl.params;
-        result = decl.result;
-        inline = decl.inline;
-        body;
-        cell = None
-      }
+      (Lcnf_expr.create_function_definition ~decl ~ids ~params:decl.params
+         ~result:decl.result ~inline:decl.inline ~body ~cell:None)
   | Lazy_constant { index; ids; decl = _ }, (Once body | Code body) ->
     Some
-      { decl;
-        ids;
-        params = [];
-        result = Tobject;
-        inline = decl.inline;
-        body;
-        cell = Some (index, decl.result)
-      }
+      (Lcnf_expr.create_function_definition ~decl ~ids ~params:[]
+         ~result:Tobject ~inline:decl.inline ~body
+         ~cell:(Some (index, decl.result)))
   | Recomputed_constant { ids; decl = _ }, Once body ->
     Some
-      { decl;
-        ids;
-        params = [];
-        result = decl.result;
-        inline = Always_inline;
-        body;
-        cell = None
-      }
+      (Lcnf_expr.create_function_definition ~decl ~ids ~params:[]
+         ~result:decl.result ~inline:Always_inline ~body ~cell:None)
   | ( ( Function _ | Imported _ | Constant _ | Inlined_constant _
       | Lazy_constant _ | Recomputed_constant _ | Runtime _ | External _
       | Missing_extern _ | Missing_declaration | Unsupported_global _ ),
@@ -144,7 +127,7 @@ let definition t component =
     then
       Some
         (Name.Set.of_list
-           (List.map (fun (f : function_definition) -> f.decl.name) functions))
+           (List.map (fun f -> (Lcnf_expr.decl f).name) functions))
     else None
   in
   let constants = List.filter_map (constant_definition t) decls in
@@ -165,7 +148,7 @@ let definition t component =
 (* Functions *)
 
 let static_code acc t ~recursive_group (f : function_definition) =
-  ( Bound_static.Pattern.code (G.code_id f.ids),
+  ( Bound_static.Pattern.code (G.code_id (Lcnf_expr.ids f)),
     Flambda.Static_const_or_code.create_code
       (Lcnf_expr.function_code acc t ~recursive_group f) )
 
@@ -195,7 +178,8 @@ let define_functions acc t ~recursive_group functions ~body =
       List.map (static_code acc t ~recursive_group) functions
       @ List.map
           (fun (f : function_definition) ->
-            static_closure f.ids ~dbg:(G.decl_debuginfo t f.decl))
+            static_closure (Lcnf_expr.ids f)
+              ~dbg:(G.decl_debuginfo t (Lcnf_expr.decl f)))
           functions
       |> List.split
     in
