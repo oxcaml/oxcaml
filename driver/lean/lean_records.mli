@@ -186,6 +186,11 @@ val dependencies : search:string list -> string -> string list
     {!Lean_paths.unit_file}). The function fails if the file of the unit is in
     none of the directories. *)
 
+val description_file : search:string list -> string -> string option
+(** The file that contains the description of the interface of a unit
+    ([UNIT.lean-deps], see {!Lcnf_interface}), if there is one. The file is
+    looked up as for {!dependencies}. *)
+
 val initialised_imports : search:string list -> string -> string list
 (** [initialised_imports ~search unit] returns the units with their own
     initialisers that Lean initialises before [unit]. A program containing

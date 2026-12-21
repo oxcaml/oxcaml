@@ -236,6 +236,10 @@ let rec module_names = function
       else if String.equal line "" then module_names lines
       else line :: module_names lines
 
+(* The section [interface] of the file is the description of the interface of
+   the unit (see [Lcnf_interface]). *)
+let description_file ~search unit = find ~search unit ext_deps
+
 let dependencies ~search unit =
   List.map Lean_paths.unit_of_module
     (module_names (read_unit_file ~search unit ext_deps))
