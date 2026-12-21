@@ -1,0 +1,12 @@
+# The tests whose standard error differs from Lean's in ways that do not
+# matter. Each line names a test and a rule, which is applied to each line of
+# the standard error of both the OxCaml and the Lean program before they are
+# compared:
+#   TEST replace "REGEXP" "TEXT"   replaces each match of REGEXP with TEXT
+#   TEST drop "REGEXP"             drops a line that matches REGEXP
+# The regular expressions are those of OCaml's Str library, and the strings
+# are written as in OCaml.
+Misc replace "^timing (on stderr) [^ \t]+ms$" "timing (on stderr) ...ms"
+# dbgTraceIfShared never prints (see "Exclusivity" in
+# LEAN-SEMANTIC-DIFFERENCES.md).
+Runtimemisc drop "^shared RC "

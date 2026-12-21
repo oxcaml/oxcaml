@@ -1,0 +1,9 @@
+; The programs that the rules of the tests of the Lean backend run. They use
+; the unix library, which is only built in the main context.
+
+(executables
+ (names lean_test ocamlopt_lean)
+ (enabled_if
+  (= %{context_name} main))
+ (modes native)
+ (libraries unix str))

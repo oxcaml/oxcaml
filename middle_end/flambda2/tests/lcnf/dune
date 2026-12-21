@@ -1,0 +1,44 @@
+; The tests of the Lean backend: Lean code compiled by OxCaml, compared with
+; the same code compiled by Lean's native backend. They run under the alias
+; runtest-lean, in the main context, and need the Lean toolchain named in
+; lean/tools/lean-toolchain: LEAN is its lean executable (by default lean) and
+; LEANC its leanc (by default leanc).
+
+; Every command that compiles or links Lean code runs the compiler through
+; ocamlopt_lean (see tools/ocamlopt_lean.ml).
+
+(env
+ (_
+  (binaries
+   (tools/ocamlopt_lean.exe as ocamlopt_lean))))
+
+; lean_backend.key changes when the compiler, the runtime or the exporter of
+; the build changes, or Lean does. The rules that compile or link Lean code
+; depend on it. ocamlopt_lean finds the compiler and its libraries where dune
+; stages them for installation. ocaml.install depends on everything that is
+; staged, but does not change when a staged file does, so the files that the
+; compilation of Lean code reads are listed too. The rule always runs, since
+; dune cannot tell that the Lean executable has changed.
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (deps
+  (universe)
+  %{project_root}/ocaml.install
+  %{bin:ocamlopt.opt}
+  tools/ocamlopt_lean.exe
+  (glob_files %{project_root}/lean/runtime/*.{cmxa,a})
+  (glob_files %{project_root}/lean/runtime/.lean_runtime.objs/byte/*.cmi)
+  (glob_files %{project_root}/lean/runtime/.lean_runtime.objs/native/*.cmx)
+  (glob_files %{project_root}/otherlibs/unix/*.{cmxa,a})
+  (glob_files %{project_root}/otherlibs/unix/.unix.objs/byte/*.cmi)
+  (glob_files %{project_root}/otherlibs/unix/.unix.objs/native/*.cmx)
+  (glob_files %{project_root}/lean/tools/*.lean)
+  (glob_files %{project_root}/lean/tools/LcnfExport/*.lean))
+ (action
+  (with-stdout-to
+   lean_backend.key
+   (progn
+    (run cksum %{deps})
+    (run %{env:LEAN=lean} --version)))))

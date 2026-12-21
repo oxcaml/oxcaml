@@ -1,0 +1,4 @@
+# runtime_checks.ml uses OxCaml syntax that this version of ocamlformat cannot
+# parse, such as unboxed types ([int#]). It is formatted manually, in the
+# style that ocamlformat applies to the other files of middle_end/flambda2.
+runtime_checks.ml
