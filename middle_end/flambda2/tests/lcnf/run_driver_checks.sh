@@ -3425,6 +3425,23 @@ def idx (xs : Array Mixed) : Array Nat :=
 END
   fails_with "spec_1: cannot compile a constructor index" \
     "${ocamlopt[@]}" "${flags[@]}" -c Lostcast.lean
+  # The array that is mapped is the result of a function that Lean
+  # specialised, which has no type in the Lean program.
+  cat > Lostfilter.lean <<'END'
+inductive Mixed where | none | one (n : Nat) | some
+def idx (xs : Array Mixed) : Array Nat :=
+  (xs.filter fun m => m.ctorIdx != 0).map (·.ctorIdx)
+END
+  fails_with "spec_0: cannot compile a constructor index" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Lostfilter.lean
+  # The type parameter of the function is determined only by a proof.
+  cat > Lostproof.lean <<'END'
+inductive Mixed where | none | one (n : Nat) | some
+@[noinline] def castTo {α β : Type} (h : α = β) (x : α) : β := h ▸ x
+@[noinline] def idx (m : Mixed) : Nat := (castTo (β := Mixed) rfl m).ctorIdx
+END
+  fails_with "declaration idx: cannot compile a constructor index" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Lostproof.lean
 }
 
 # When the type is lost in a function of Lean's library that Lean specialised
