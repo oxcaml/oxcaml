@@ -31,171 +31,171 @@ Entry point: 0
   v28 = imm{tag=0; 0 = v6; 1 = v25}
   v29 = CONST{2.5}
   v30 = CONST{1.5}
-  v33 = fun(v31, v32){1 ()} [hint:(value,int)->value never_inline]
+  v33 = fun(v31, v32){2 ()} [hint:(value,int)->value never_inline]
   v38 = "caml_register_symbol"("Generic_array_access", "camlGeneric_array_access__get_17", v33) 
-  v42 = fun(v39, v40, v41){4 ()} [hint:(value,int,value)->int never_inline]
+  v42 = fun(v39, v40, v41){5 ()} [hint:(value,int,value)->int never_inline]
   v47 = "caml_register_symbol"("Generic_array_access", "camlGeneric_array_access__set_18", v42) 
-  v51 = fun(v48, v49, v50){8 ()} [hint:(value,value,value)->int never_inline]
+  v51 = fun(v48, v49, v50){9 ()} [hint:(value,value,value)->int never_inline]
   v77 = "caml_register_symbol"("Generic_array_access", "camlGeneric_array_access__check_19", v51) 
-  v78 = CONST{1.5}
+  v78 = imm{tag=0; 0 = v33; 1 = v42; 2 = v51}
   v79 = CONST{1.5}
-  v80 = {tag=254; 0 = v79; 1 = v78}
-  v82 = v51!(v80, v30, v29)
-  branch 29 (v82)
+  v80 = CONST{1.5}
+  v81 = {tag=254; 0 = v80; 1 = v79}
+  v83 = v51!(v81, v30, v29)
+  branch 29 (v83)
 
-==== 1 () ====
-  v34 = "%is_float_array"(v31) 
-  if v34 then 2 () else 3 ()
+==== 1 (v102) ====
+  v103 = "caml_register_global"(v102, "Generic_array_access")
+  stop
 
 ==== 2 () ====
+  v34 = "%is_float_array"(v31) 
+  if v34 then 3 () else 4 ()
+
+==== 3 () ====
   v36 = "caml_floatarray_unsafe_get"(v31, v32)
   return v36
 
-==== 3 () ====
+==== 4 () ====
   v35 = v31[v32]
   return v35
 
-==== 4 () ====
-  v43 = "%is_float_array"(v39) 
-  if v43 then 6 () else 7 ()
-
 ==== 5 () ====
+  v43 = "%is_float_array"(v39) 
+  if v43 then 7 () else 8 ()
+
+==== 6 () ====
   v45 = CONST{0}
   return v45
 
-==== 6 () ====
-  v44 = "caml_floatarray_unsafe_set"(v39, v40, v41) 
-  branch 5 ()
-
 ==== 7 () ====
-  v39[v40] = v41
-  branch 5 ()
+  v44 = "caml_floatarray_unsafe_set"(v39, v40, v41) 
+  branch 6 ()
 
 ==== 8 () ====
-  v53 = CONST{0}
-  v54 = v33!(v48, v53)
-  branch 10 (v54)
+  v39[v40] = v41
+  branch 6 ()
 
 ==== 9 () ====
+  v53 = CONST{0}
+  v54 = v33!(v48, v53)
+  branch 11 (v54)
+
+==== 10 () ====
   v58 = CONST{1}
   v59 = v33!(v48, v58)
-  branch 14 (v59)
+  branch 15 (v59)
 
-==== 10 (v52) ====
+==== 11 (v52) ====
   v56 = "caml_equal"(v52, v49)
-  branch 11 (v56)
+  branch 12 (v56)
 
-==== 11 (v55) ====
-  if v55 then 9 () else 12 ()
-
-==== 12 () ====
-  raise v5
+==== 12 (v55) ====
+  if v55 then 10 () else 13 ()
 
 ==== 13 () ====
+  raise v5
+
+==== 14 () ====
   v63 = CONST{1}
   v64 = v42!(v48, v63, v50)
-  branch 18 (v64)
+  branch 19 (v64)
 
-==== 14 (v57) ====
+==== 15 (v57) ====
   v61 = "caml_equal"(v57, v49)
-  branch 15 (v61)
+  branch 16 (v61)
 
-==== 15 (v60) ====
-  if v60 then 13 () else 16 ()
-
-==== 16 () ====
-  raise v10
+==== 16 (v60) ====
+  if v60 then 14 () else 17 ()
 
 ==== 17 () ====
+  raise v10
+
+==== 18 () ====
   v66 = CONST{0}
   v67 = v33!(v48, v66)
-  branch 20 (v67)
+  branch 21 (v67)
 
-==== 18 (v62) ====
-  branch 17 ()
+==== 19 (v62) ====
+  branch 18 ()
 
-==== 19 () ====
+==== 20 () ====
   v71 = CONST{1}
   v72 = v33!(v48, v71)
-  branch 23 (v72)
+  branch 24 (v72)
 
-==== 20 (v65) ====
+==== 21 (v65) ====
   v69 = "caml_equal"(v65, v49)
-  branch 21 (v69)
+  branch 22 (v69)
 
-==== 21 (v68) ====
-  if v68 then 19 () else 22 ()
+==== 22 (v68) ====
+  if v68 then 20 () else 23 ()
 
-==== 22 () ====
+==== 23 () ====
   raise v14
 
-==== 23 (v70) ====
+==== 24 (v70) ====
   v74 = "caml_equal"(v70, v50)
-  branch 24 (v74)
+  branch 25 (v74)
 
-==== 24 (v73) ====
+==== 25 (v73) ====
   v75 = CONST{0}
-  if v73 then 26 () else 25 ()
-
-==== 25 () ====
-  raise v18
+  if v73 then 27 () else 26 ()
 
 ==== 26 () ====
-  return v75
+  raise v18
 
 ==== 27 () ====
-  v101 = imm{tag=0; 0 = v33; 1 = v42; 2 = v51}
-  v102 = "caml_register_global"(v101, "Generic_array_access")
-  stop
+  return v75
 
 ==== 28 () ====
-  v83 = "caml_floatarray_unsafe_get"(v80, 1)
-  v84 = "caml_eq_float"(v83, 2.5)
-  if v84 then 30 () else 31 ()
+  v84 = "caml_floatarray_unsafe_get"(v81, 1)
+  v85 = "caml_eq_float"(v84, 2.5)
+  if v85 then 30 () else 31 ()
 
-==== 29 (v81) ====
+==== 29 (v82) ====
   branch 28 ()
 
 ==== 30 () ====
-  v86 = "caml_make_vect"(2, v30)
-  branch 32 (v86)
+  v87 = "caml_make_vect"(2, v30)
+  branch 32 (v87)
 
 ==== 31 () ====
   raise v28
 
-==== 32 (v85) ====
-  v88 = v51!(v85, v30, v29)
-  branch 34 (v88)
+==== 32 (v86) ====
+  v89 = v51!(v86, v30, v29)
+  branch 34 (v89)
 
 ==== 33 () ====
-  v89 = "caml_floatarray_unsafe_get"(v85, 1)
-  v90 = "caml_eq_float"(v89, 2.5)
-  if v90 then 35 () else 36 ()
+  v90 = "caml_floatarray_unsafe_get"(v86, 1)
+  v91 = "caml_eq_float"(v90, 2.5)
+  if v91 then 35 () else 36 ()
 
-==== 34 (v87) ====
+==== 34 (v88) ====
   branch 33 ()
 
 ==== 35 () ====
-  v91 = {tag=0; 0 = v20; 1 = v20}
-  v93 = v51!(v91, v20, v19)
-  branch 38 (v93)
+  v92 = {tag=0; 0 = v20; 1 = v20}
+  v94 = v51!(v92, v20, v19)
+  branch 38 (v94)
 
 ==== 36 () ====
   raise v24
 
 ==== 37 () ====
-  v94 = CONST{1}
   v95 = CONST{1}
-  v96 = {tag=0; 0 = v95; 1 = v94}
-  v98 = CONST{2}
-  v99 = CONST{1}
-  v100 = v51!(v96, v99, v98)
-  branch 39 (v100)
+  v96 = CONST{1}
+  v97 = {tag=0; 0 = v96; 1 = v95}
+  v99 = CONST{2}
+  v100 = CONST{1}
+  v101 = v51!(v97, v100, v99)
+  branch 39 (v101)
 
-==== 38 (v92) ====
+==== 38 (v93) ====
   branch 37 ()
 
-==== 39 (v97) ====
-  branch 27 ()
+==== 39 (v98) ====
+  branch 1 (v78)
 
 
