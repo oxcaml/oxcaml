@@ -383,6 +383,7 @@ let print_symbol = function
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_let_binding_body_no_punning) -> "let_binding_body_no_punning"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_let_binding_body) -> "let_binding_body"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_law_param) -> "law_param"
+  | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_law_flag) -> "law_flag"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_law_declaration) -> "law_declaration"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_law_body) -> "law_body"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_labeled_tuple_pattern_pattern_no_exn_) -> "labeled_tuple_pattern_pattern_no_exn_"
@@ -838,6 +839,7 @@ let print_value (type a) : a MenhirInterpreter.symbol -> a -> string = function
   | MenhirInterpreter.N MenhirInterpreter.N_let_binding_body_no_punning -> (fun _ -> "let_binding_body_no_punning")
   | MenhirInterpreter.N MenhirInterpreter.N_let_binding_body -> (fun _ -> "let_binding_body")
   | MenhirInterpreter.N MenhirInterpreter.N_law_param -> (fun _ -> "law_param")
+  | MenhirInterpreter.N MenhirInterpreter.N_law_flag -> (fun _ -> "law_flag")
   | MenhirInterpreter.N MenhirInterpreter.N_law_declaration -> (fun _ -> "law_declaration")
   | MenhirInterpreter.N MenhirInterpreter.N_law_body -> (fun _ -> "law_body")
   | MenhirInterpreter.N MenhirInterpreter.N_labeled_tuple_pattern_pattern_no_exn_ -> (fun _ -> "labeled_tuple_pattern_pattern_no_exn_")

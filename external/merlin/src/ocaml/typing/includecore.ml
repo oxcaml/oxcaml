@@ -530,6 +530,7 @@ type jkind_mismatch =
   | Manifest_mismatch
 
 type law_mismatch =
+  | Law_flag_mismatch
   | Law_arity of { impl : int; intf : int }
   | Law_parameter_types of
       { parameter : string; error : Errortrace.equality_error }
@@ -967,6 +968,8 @@ let report_law_mismatch env ~impl:decl_impl ~intf:decl_intf ppf err =
   let path = Style.as_inline_code Printtyp.Doc.path in
   pr "@ ";
   match err with
+  | Law_flag_mismatch ->
+      pr "One law is testable and the other is provable."
   | Law_arity { impl; intf } ->
       pr "The first law has %d parameter%s, but the second has %d." impl
         (if impl = 1 then "" else "s") intf
@@ -1990,11 +1993,17 @@ let extension_constructors ~loc env ~mark id ext1 ext2 =
 (* Inclusion between laws
 
    The function [law_declarations] performs the following inclusion check for
-   laws: Laws must have the same number of parameters ([law_arity]). The
+   laws: Laws must be both testable or both provable, not one of each.
+   Laws must have the same number of parameters ([law_arity]). The
    parameters must have the same types ([law_parameter_types]) up to a
    consistent renaming of the type variables. The number of clauses must be the
    same, and the clauses must be the same ([law_clauses]) up to alpha renaming
    of the bound variables, and up to module-alias equivalence of the paths. *)
+
+let law_flag ~impl ~intf =
+  match impl, intf with
+  | Testable, Testable | Provable, Provable -> None
+  | Testable, Provable | Provable, Testable -> Some Law_flag_mismatch
 
 let law_arity (decl_impl : Types.law_declaration)
       (decl_intf : Types.law_declaration) =
@@ -2149,7 +2158,8 @@ let law_declarations ~loc env name (decl_impl : Types.law_declaration)
     decl_impl.law_attributes decl_intf.law_attributes
     name;
   let[@inline always] if_none f = function None -> f () | Some x -> Some x in
-  law_arity decl_impl decl_intf
+  law_flag ~impl:decl_impl.law_flag ~intf:decl_intf.law_flag
+  |> if_none (fun () -> law_arity decl_impl decl_intf)
   |> if_none (fun () -> law_parameter_types env decl_impl decl_intf)
   |> if_none (fun () -> law_clauses env decl_impl decl_intf)
 
