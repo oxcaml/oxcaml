@@ -300,9 +300,13 @@ let run arguments =
   in
   let stderr_file = prefix ^ ".stderr" in
   let ending =
-    let stdin = Unix.openfile !stdin [Unix.O_RDONLY] 0 in
+    (* The program receives these files as its standard streams only. A test may
+       depend on the number of descriptors that its program has open. *)
+    let stdin = Unix.openfile !stdin [Unix.O_RDONLY; Unix.O_CLOEXEC] 0 in
     let create file =
-      Unix.openfile file [Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC] 0o666
+      Unix.openfile file
+        [Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC; Unix.O_CLOEXEC]
+        0o666
     in
     let stdout = create (prefix ^ ".stdout") in
     let stderr = create stderr_file in
