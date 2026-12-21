@@ -355,6 +355,51 @@ def addFields (types : Types) (discr : FVarId) (ctorName : Name)
       (leanFields.bind (·[i]?)) (fields.bind (·[i]?))
   return types
 
+/-- `types` in the alternative for the constructor `ctorName`, with the
+fields `ps`, of a match on `discr`. The code of the alternative runs only if
+the value of `discr` is that constructor, applied to the parameters of the
+type of `discr` and to the fields. The Lean type of a variable in scope is a
+type of its value whatever the value of `discr` is. In the alternative, the
+variable therefore has that type with the application substituted for
+`discr`. For example, `x : Kind b` is a `Kind true` in the alternative for
+`Bool.true` of a match on `b`. The substitution holds in this alternative
+only: the result is not used for the other alternatives, nor after the
+match.
+
+Nothing is substituted if the Lean type of `discr` is not the inductive type
+of the constructor. The code then matches on the field of a structure that
+Lean compiles to its field (see `representedType`), and the value of `discr`
+is not an application of the constructor. -/
+def Types.inAlt (types : Types) (discr : FVarId) (ctorName : Name)
+    (ps : Array (Param .pure)) : CoreM Types := do
+  let some lctx := types.lean | return types
+  let some decl := lctx.find? discr | return types
+  let dependents := lctx.foldl (init := #[]) fun dependents d =>
+    if d.type.containsFVar discr then dependents.push d else dependents
+  if dependents.isEmpty then return types
+  let env ← getEnv
+  let value ← withLeanTypes lctx do
+    let type ← Meta.withTransparency .all (Meta.whnf decl.type)
+    let some (.ctorInfo info) := env.find? ctorName | return none
+    let .const typeName us := type.getAppFn | return none
+    let args := type.getAppArgs
+    if typeName != info.induct || us.length != info.levelParams.length
+        || args.size < info.numParams || ps.size != info.numFields then
+      return none
+    return some (mkAppN (.const ctorName us)
+      (args.extract 0 info.numParams ++ ps.map (.fvar ·.fvarId)))
+  let some value := value.join | return types
+  let mut lctx := lctx
+  let mut mono := types.mono
+  for d in dependents do
+    let type := d.type.replaceFVar (.fvar discr) value
+    lctx := lctx.setType d.fvarId type
+    if let some declared := mono[d.fvarId]? then
+      if hasAny declared then
+        let recovered ← monoOfLean? lctx type
+        mono := mono.insert d.fvarId (refine env declared recovered)
+  return { mono, lean := some lctx }
+
 /-- The type of field `idx` of a structure `typeName` in a value of type
 `type` (see `fieldTypes?`). -/
 def projType? (typeName : Name) (idx : Nat) (type : Expr) :
@@ -764,7 +809,8 @@ partial def collect (types : Types) (known : Std.HashMap FVarId Known)
           else if ctorName == ``Bool.false then
             known.insert cs.discr (.bool false)
           else known
-        discard <| collect (← addFields types cs.discr ctorName ps) known k
+        let types ← addFields types cs.discr ctorName ps
+        discard <| collect (← types.inAlt cs.discr ctorName ps) known k
       | .default k | .ctorAlt _ k _ => discard <| collect types known k
     return none
   | .return x => return known[x]?

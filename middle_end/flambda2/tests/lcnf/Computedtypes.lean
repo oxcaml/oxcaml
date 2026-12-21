@@ -178,6 +178,34 @@ def holderIsBlue (h : Holder false) : Bool :=
   let paint : Paint := h.val
   decide (paint = .blue)
 
+/-! The type depends on a value that the code matches on. In each
+alternative of the match, the value is a constructor, and the type is
+known. -/
+
+def kindIndex (b : Bool) (x : Kind b) : Nat :=
+  match b, x with
+  | true, shape => Shape.ctorIdx shape
+  | false, paint => Paint.ctorIdx paint + 10
+
+inductive Tag where
+  | shape | paint | number
+
+def Tag.ty : Tag → Type
+  | .shape => Shape
+  | .paint => Paint
+  | .number => Nat
+
+def tagIndex : (t : Tag) → t.ty → Nat
+  | .shape, shape => Shape.ctorIdx shape
+  | .paint, paint => Paint.ctorIdx paint + 10
+  | .number, n => Nat.add n 20
+
+def sigmaIndex (p : (t : Tag) × t.ty) : Nat :=
+  match p with
+  | ⟨.shape, shape⟩ => Shape.ctorIdx shape
+  | ⟨.paint, paint⟩ => Paint.ctorIdx paint + 10
+  | ⟨.number, n⟩ => Nat.add n 20
+
 /-! The type is a structure with one field, which Lean compiles to that
 field. -/
 
@@ -235,6 +263,14 @@ def main (args : List String) : IO Unit := do
   IO.println s!"pair: {range.map fun i => pairIndex (10, ⟨i, shapeOf i⟩)}"
   IO.println s!"holder: {range.map fun i => holderIndex ⟨i, shapeOf i⟩}"
   IO.println s!"blue: {range.map fun i => holderIsBlue ⟨i, paintOf i⟩}"
+  IO.println s!"kind: {range.map fun i =>
+    (kindIndex true (shapeOf i), kindIndex false (paintOf i))}"
+  IO.println s!"tag: {range.map fun i =>
+    (tagIndex .shape (shapeOf i), tagIndex .paint (paintOf i),
+      tagIndex .number i)}"
+  IO.println s!"sigma: {range.map fun i =>
+    (sigmaIndex ⟨.shape, shapeOf i⟩, sigmaIndex ⟨.paint, paintOf i⟩,
+      sigmaIndex ⟨.number, i⟩)}"
   IO.println s!"wrapped: {range.map fun i => wrappedIndex ⟨i, ⟨shapeOf i⟩⟩}"
   IO.println s!"single: {range.map fun i => singleIndex ⟨shapeOf i⟩}"
   IO.println s!"nat: {range.map fun i => natIndex ⟨i, i % 3⟩}"
