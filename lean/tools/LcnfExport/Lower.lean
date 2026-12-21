@@ -229,10 +229,12 @@ code where `emitC` does, and the final environment where `emitC` does.
   `emitC` runs the initialisers in the order in which Lean compiled their
   declarations, which Lean does not store: see InitOrder.lean.
 - `[extern]`: `emitC` reads the final environment at each call, and calls
-  the external function. The exporter rejects a declaration that has
-  stored code and is marked `[extern]` (see `lower`). Calling the external
-  function instead would also change whether the declaration is a value of
-  the unit, how other units refer to it, and its boxed version.
+  the external function. The exporter rejects a declaration whose stored
+  form is not that of the final attribute (see `lower`): one that has
+  stored code, one that is stored with another external function, and a
+  constant with an initialiser. Calling the external function instead
+  would also change whether the declaration is a value of the unit, how
+  other units refer to it, and its boxed version.
 - `[export]`: `emitC` reads the final environment to name the C function.
   The exporter reads it to find the declaration that an `[extern]`
   declaration names (`exportedAs?`).
@@ -279,11 +281,22 @@ A declaration that was marked `[extern]` after Lean compiled it is rejected
 (see "Attributes added after a declaration"). -/
 def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
   let env ← getEnv
-  if d.value matches .code _ && isExtern env d.name then
+  match d.value, getExternAttrData? env d.name with
+  | .code _, some _ =>
     throwError "the attribute [extern] was added after the declaration. \
       Lean calls the external function, but it stored the code of the \
       declaration, which a program compiled here would run. Give the \
       attribute in the declaration."
+  | .extern stored, some final =>
+    -- A constant with an initialiser is stored as an external declaration
+    -- without a function.
+    if stored != final then
+      throwError "the attribute [extern] was added after the declaration, \
+        which was external already or has an initialiser. Lean calls the \
+        external function of the last attribute, but it stored the \
+        declaration as it was before. Give one attribute [extern], in the \
+        declaration."
+  | _, none => pure ()
   let isClosed := isClosedTerm env d.name
   let (d, replaced) ← useStoredClosedTerms d
   for (name, computation) in replaced do

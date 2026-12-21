@@ -4390,9 +4390,10 @@ line 1, column 0): one has the attribute [builtin_init] and the other [init]" \
 }
 
 # Lean calls the external function of a declaration that an [attribute]
-# command marks [extern] after the declaration (Lean prints -3.250000). It
-# stored the code of the declaration, which is not what it runs, so the
-# declaration is rejected.
+# command marks [extern] after the declaration (Lean prints -3.250000 for
+# the first two programs). It stored the declaration as it was before: with
+# its code, with another external function, or with its initialiser. That is
+# not what it runs, so the declaration is rejected.
 check_attributes_added_later() {
   cat > Lateextern.lean <<'END'
 @[noinline] opaque transform (x : Float) : Float := x
@@ -4401,6 +4402,22 @@ def main : IO Unit := IO.println (transform 3.25)
 END
   fails_with "declaration transform: the attribute [extern] was added after" \
     "${ocamlopt[@]}" "${flags[@]}" -c Lateextern.lean
+  cat > Twoexterns.lean <<'END'
+@[extern "fabs"] opaque transform (x : Float) : Float
+attribute [extern "lean_float_negate"] transform
+def main : IO Unit := IO.println (transform 3.25)
+END
+  fails_with "declaration transform: the attribute [extern] was added after \
+the declaration, which was external already" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Twoexterns.lean
+  cat > Initextern.lean <<'END'
+initialize start : Float ← pure 3.25
+attribute [extern "lean_float_negate"] start
+def main : IO Unit := IO.println "main"
+END
+  fails_with "declaration start: the attribute [extern] was added after \
+the declaration, which was external already" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Initextern.lean
 }
 
 # A module imported with [meta import] is needed only to compile the
