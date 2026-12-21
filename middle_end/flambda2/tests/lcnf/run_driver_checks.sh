@@ -3203,6 +3203,44 @@ END
   runs bothinits.exe 0 'first\nsecond\nmain\n'
 }
 
+# Lean runs the initialisers of a module in the order in which it compiled
+# their declarations, which it does not store. A macro that elaborates the
+# commands that it is given in another order than that of the source does
+# not change the result (Lean prints 42). A module for which the stored
+# order of the attributes and the positions of the declarations disagree,
+# or do not order two initialisers of different kinds, is rejected.
+check_initialiser_order() {
+  cat > Reverse.lean <<'END'
+macro "later " a:command " after " b:command : command =>
+  `($b:command $a:command)
+initialize counter : IO.Ref Nat ← IO.mkRef 0
+later builtin_initialize counter.modify (fun n => n * 2)
+  after initialize counter.set 21
+def main : IO Unit := do IO.println (← counter.get)
+END
+  compile -c Reverse.lean
+  link Reverse.cmx -o reverse.exe
+  runs reverse.exe 0 '42\n'
+  cat > Lateinit.lean <<'END'
+def first : IO Unit := IO.println "first"
+def second : IO Unit := IO.println "second"
+attribute [init] second
+attribute [init] first
+def main : IO Unit := IO.println "main"
+END
+  fails_with "the initialisers second (at line 2, column 0) and first (at \
+line 1, column 0)" "${ocamlopt[@]}" "${flags[@]}" -c Lateinit.lean
+  cat > Sameplace.lean <<'END'
+macro "makeBoth" : command => `(
+    @[init] def regular : IO Unit := IO.println "regular"
+    @[builtin_init] def builtin : IO Unit := IO.println "builtin")
+makeBoth
+def main : IO Unit := IO.println "main"
+END
+  fails_with "Lean does not record which it compiled first" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Sameplace.lean
+}
+
 # A module imported with [meta import] is needed only to compile the
 # importing module. A program built from the importing module does not
 # contain the imported one and does not run its initialisers, as in Lean
@@ -4348,7 +4386,8 @@ checks=(
   descriptors_across_domains spawn_after_failed_flush polling_cost
   last_line_without_newline opening_cost nonblocking_standard_input
   host_sigpipe cache_repairs root_paths unsupported_modes link_lookup
-  macro_initialisers meta_imports runtime_exports unit_names
+  macro_initialisers initialiser_order meta_imports runtime_exports
+  unit_names
   export_runs_nothing module_files lookalike_interface missing_record
   library_duplicates undeclared_companions search_scope
   outputs_outside_library unit_versions failed_elaboration untyped_ctoridx

@@ -274,6 +274,35 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   where Lean computes them in the order of their declarations. The
   difference is visible when two such constants print something as they
   are computed, for example a panic message.
+- **The order of the initialisers of a module.** Lean runs the
+  declarations of a module made with `initialize`, `builtin_initialize`,
+  `[init]` and `[builtin_init]` in the order in which it compiled them. It
+  does not store that order. It stores the order in which the declarations
+  of each of the two kinds were given their attribute, and the position of
+  each declaration. The compiler uses the stored order of each kind, and
+  the positions to place the two kinds among each other. For two
+  declarations that one command makes with `initialize` or
+  `builtin_initialize`, it uses their macro scopes, which follow the order
+  of elaboration. A module is rejected if the positions contradict the
+  stored order of a kind, or do not order every `[init]` declaration with
+  respect to every `[builtin_init]` declaration. The message names two
+  declarations. This happens when an `attribute` command adds `[init]` to
+  a declaration after a later initialiser, and when a macro declares
+  initialisers with `[init]` and `[builtin_init]` (not with `initialize`)
+  at one position or in another order than that of the source. Lean
+  compiles such a module. Three cases are not detected, and their
+  initialisers can run in another order than in Lean. Each needs a module
+  with initialisers of both kinds. The first is a macro that elaborates
+  its arguments in another order than that of the source, where the
+  arguments declare one initialiser of each kind and not both with
+  `initialize` or `builtin_initialize`. The second is an `attribute`
+  command that adds an attribute for which Lean declares a builtin action
+  (such as `[builtin_term_elab]`) to an earlier declaration. The third is
+  a `mutual` block that declares one initialiser of each kind, where the
+  first refers to the second. In a module with initialisers of one kind,
+  the order can only differ if a macro reorders two declarations and an
+  `attribute` command then adds `[init]` to them in the order of the
+  source.
 - **Constants that depend on themselves.** Unsafe code can define a
   constant with a function that refers to the constant. As in Lean, such a
   constant is computed when its module is initialised. If the computation
