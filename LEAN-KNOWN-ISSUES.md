@@ -269,6 +269,27 @@ the inputs of the compiler. The last one stands alone.
   The program that Lean builds runs `second`, then `first`. The program
   built here runs `first`, then `second`. The test module `Initswapped`
   records this.
+
+  A second form concerns initialisers of the two kinds. The compiler
+  recognises an initialiser declared with `initialize` by the name of its
+  action, `initFn` with macro scopes, and orders two of them that one
+  command declares by their macro scopes. A macro can itself declare a
+  private definition named `initFn`, with `[init]` or `[builtin_init]`,
+  after an `initialize` that it also expands to:
+
+  ```lean
+  macro "both" : command => `(
+    initialize IO.println "first"
+    @[builtin_init] private def initFn : IO Unit := IO.println "second")
+
+  both
+  ```
+
+  The definition has the macro scope of the macro, which is smaller than
+  that of the `initialize`. The program that Lean builds runs `first`,
+  then `second`. The program built here runs `second`, then `first`.
+  Nothing that Lean stores distinguishes this definition from the action
+  of an `initialize`.
 - **Why.** Lean runs the initialisers in the order in which it compiled
   their declarations, and does not store that order (it is the state of
   `declOrderExt`, which is not written to the `.olean` file). It stores
