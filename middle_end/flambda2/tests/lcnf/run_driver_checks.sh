@@ -3830,6 +3830,27 @@ END
 [2, 12, 21202, 2, 2, 14]]\n"
 }
 
+# The exporter reruns some declarations under fresh names, and removes the
+# prefix from the names of the result (see "Fresh names" in
+# lean/tools/LcnfExport/Rerun.lean). A declaration of the program whose name
+# starts as a fresh name keeps its name. The module is one of Lean's
+# module system, whose declarations are rerun under their own names: the
+# test module Indexnames has the same for a file outside the module system.
+check_index_names_in_module() {
+  cat > Indexprefix.lean <<'END'
+module
+public section
+inductive T | a | b (n : Nat) | c
+namespace _rerun
+@[noinline] def score (x : T) : Nat := x.ctorIdx + 1
+end _rerun
+def main : IO Unit := IO.println (_rerun.score .c)
+END
+  compile -c Indexprefix.lean
+  link Indexprefix.cmx -o indexprefix.exe
+  runs indexprefix.exe 0 "3\n"
+}
+
 # The constructor index of a value of a type without constructors is exported
 # as a match without alternatives (see ctorIndex in
 # lean/tools/LcnfExport/ToSexp.lean). No value has the type, and the code
@@ -4261,7 +4282,7 @@ checks=(
   handles_sent_through_promises quick_start lookalike_units search_path_limits
   lean_deps_spaces wide_constructors module_names names_of_lean_modules
   untyped_ctoridx_position index_types_of_libraries index_types_in_modules
-  index_of_empty_type
+  index_of_empty_type index_names_in_module
   type_variables distinct_names
   primitives_of_earlier_files main_not_last value_parameters
   types_with_invariants proof_parameters small_unboxed_fields

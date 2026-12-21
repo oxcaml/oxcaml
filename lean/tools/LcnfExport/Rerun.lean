@@ -210,6 +210,35 @@ fresh name (`toFresh`), which is only found in the local state, and the
 result is renamed back. A result that still refers to a declaration of such a
 module by its own name is rejected.
 
+A fresh name must not be the name of anything that a pass can find,
+otherwise the rerun compiles the code of another declaration, and the
+comparison cannot tell: it ignores the types of the indices, which may be
+all that differs. The fresh name of `f` is `p.f`, where the first component
+`p` is chosen so that no name in use starts with it: no constant of the
+environment, and no declaration, signature or function summary that Lean's
+compiler stored for any module (`freshPrefixFor`). These are the tables in
+which the passes look names up. A prefix that is fixed in advance would not
+do, since a program can declare a constant under any name that it can write,
+and a metaprogram under any name at all. For the same reason the prefix is
+removed only from names that were given it: a name that starts with `p` was
+made by `toFresh`, or by a pass from such a name.
+
+A pass that creates a declaration gives it a name that is free. Under fresh
+names it finds `p.f._lam_0` free where Lean found `f._lam_0` taken by a
+declaration of the program, if that declaration is rerun later. A rerun that
+creates a declaration which, without the prefix, has the name of a constant
+or of a declaration with a base form is rejected (see `rerunModule`). The
+functions that the rerun lifted are otherwise compared by their places in
+the callers, not by their names (`reproduce`), and a declaration of the
+program that is named as a lifted function is not taken for one
+(`isLifted`), nor grouped as a specialisation (`groupsOf`).
+
+The only other names that the rerun writes are those of inductive types, in
+the universe levels of `getObjTagNat`. Every such constant in the code that
+is rerun gets its levels from the rerun, and loses those of the program
+(`rerunGroup`), so a universe parameter that is named as a type is never
+read as one. The levels of the stored code are ignored.
+
 The passes of the mono phase look up by name, besides the declaration itself:
 the signature of the impure phase (`floatLetIn`), the function summary
 (`elimDeadBranches`) and the attribute `never_extract` (`cse`). The first two
@@ -257,14 +286,14 @@ partial def origin (env : Environment) (n : Name) : Name :=
       origin env (parentName n)
     else n
 
-/-- The first component of the names under which the declarations of a
-module are rerun when their stored forms cannot be hidden (see
-`rerunModule`). -/
-def freshPrefix : Name := `_rerun
+/-- The name under which the declaration `n` of a module is rerun when the
+stored forms of the module cannot be hidden (see `rerunModule`). `pre` is the
+first component of these names (see `freshPrefixFor`). -/
+def toFresh (pre n : Name) : Name := Name.appendCore pre n
 
-def toFresh (n : Name) : Name := Name.appendCore freshPrefix n
-
-def ofFresh (n : Name) : Name := n.replacePrefix freshPrefix .anonymous
+/-- The inverse of `toFresh`. No other name starts with `pre`, so a name that
+does was made by `toFresh`, or by a pass from such a name. -/
+def ofFresh (pre n : Name) : Name := n.replacePrefix pre .anonymous
 
 /-! ### Code -/
 
@@ -607,6 +636,8 @@ def viewOf (table : NameMap Tracked) (d : Decl .pure) : Decl .pure :=
   | _, _ => d
 
 structure State where
+  /-- The first component of the fresh names (see `freshPrefixFor`). -/
+  freshPrefix : Name
   /-- For each module, everything that Lean stored for it. A module outside
   the module system, or one that imports the module with `import all`, sees
   this. -/
@@ -636,6 +667,37 @@ def storedDecls (env : Environment) (i : Nat) : Array (Decl .pure) :=
   let ir := monoExt.getModuleIREntries env i
   if ir.isEmpty then monoExt.getModuleEntries env i else ir
 
+/-- A first component for the fresh names that no name in use has: no
+constant of the environment, and no declaration, signature or function
+summary that Lean's compiler stored for a module, in the base or the mono
+phase, as any module sees them (`views`). These are all the names that the
+passes of the mono phase can look up. A program can declare a constant under
+any name that it can write, so a fixed prefix would not do: a declaration
+`p.f` of the program, where `p` is the prefix, would be found in place of the
+declaration `f` that is rerun under the name `p.f`. -/
+def freshPrefixFor (env : Environment) (views : Array View) : Name :=
+  Id.run do
+  let stem := "_rerun"
+  let add (roots : Std.HashSet String) (n : Name) : Std.HashSet String :=
+    match n.getRoot with
+    | .str _ s => if s.startsWith stem then roots.insert s else roots
+    | _ => roots
+  let mut roots := env.constants.fold (fun roots n _ => add roots n) {}
+  for v in views do
+    roots := v.decls.foldl (fun roots d => add roots d.name) roots
+    roots := v.sigs.foldl (fun roots s => add roots s.name) roots
+    roots := v.summaries.foldl (fun roots (n, _) => add roots n) roots
+  for i in [0:env.header.moduleNames.size] do
+    for d in baseExt.getModuleIREntries env i
+        ++ baseExt.getModuleEntries env i do
+      roots := add roots d.name
+  let mut pre := stem
+  let mut k := 0
+  while roots.contains pre do
+    k := k + 1
+    pre := s!"{stem}_{k}"
+  return Name.mkSimple pre
+
 /-- The views of the loaded modules. The exported views are read from a
 second import of the modules of the module system, at the level at which
 such a module imports another. -/
@@ -664,7 +726,9 @@ def initialState : CoreM State := do
               sigs := impureSigExt.getModuleEntries exportedEnv j }
           | none => {}
         exported := exported.set! i view
-  return { whole, exported, showsWhole := Array.replicate names.size false }
+  return {
+    freshPrefix := freshPrefixFor env (whole ++ exported)
+    whole, exported, showsWhole := Array.replicate names.size false }
 
 /-- Gives the environment the views that module `i` has of the other modules
 of the module system: the whole view if `i` is outside the module system or
@@ -757,8 +821,11 @@ def groupsOf (env : Environment) (base : Array (Decl .pure)) :
     let mut linked := #[]
     if let some info := env.find? d.name then
       linked := info.all.toArray.filter byName.contains
-    if let some other := compiledWith? byName.contains d.name then
-      linked := linked.push other
+    -- A constant of the program may have the name of a specialisation, but
+    -- Lean compiled it on its own.
+    if !env.contains d.name then
+      if let some other := compiledWith? byName.contains d.name then
+        linked := linked.push other
     for other in linked do
       let a := find parent d.name
       let b := find parent other
@@ -914,10 +981,13 @@ def rerunGroup (group : Array (Decl .pure)) (tracked := true) :
   let decls ← runPasses #[toMono] decls
   let decls ← decls.mapM fun d => do
     let value ← d.value.mapCodeM <| mapLetsM fun l => do
-      match l.value, types[l.fvarId]? with
-      | .const ``getObjTagNat _ args _, some us =>
-        l.updateValue (.const ``getObjTagNat us args)
-      | _, _ => pure l
+      match l.value with
+      -- The levels of this constant are those that the rerun writes, and
+      -- never those of the program, whose universe parameters may be named
+      -- as types are.
+      | .const ``getObjTagNat _ args _ =>
+        l.updateValue (.const ``getObjTagNat (types[l.fvarId]?.getD []) args)
+      | _ => pure l
     let d := { d with value }
     d.saveMono
     pure d
@@ -1165,6 +1235,8 @@ def rerunModule (i : Nat) : M Unit := do
      `irBaseExts` of `Kernel.Environment`). -/
   let isFresh := !(monoExt.getModuleIREntries env i).isEmpty
   let restore := localStateOf env
+  let toFresh := toFresh (← get).freshPrefix
+  let ofFresh := ofFresh (← get).freshPrefix
   if isFresh then
     let names := stored.map (·.name) ++ base.map (·.name)
     modify fun s => { s with fresh := names.foldl (·.insert ·) s.fresh }
@@ -1228,7 +1300,21 @@ def rerunModule (i : Nat) : M Unit := do
         | some d =>
           .error s!"the rerun of {ofFresh d.name} refers to a stored \
             declaration of a module that is rerun under fresh names"
-        | none => .ok (decls.map (mapNames ofFresh))
+        | none =>
+          let decls := decls.map (mapNames ofFresh)
+          -- The passes give a name that is free to each declaration that
+          -- they create, as they did when Lean compiled the group. Under
+          -- fresh names they may choose a name that, without the prefix, is
+          -- that of a declaration of the program. The code of the rerun
+          -- would then be compared with that declaration.
+          let created := decls.find? fun d =>
+            !group.any (ofFresh ·.name == d.name)
+              && (env.contains d.name || groupOf.contains d.name)
+          match created with
+          | some d =>
+            .error s!"the rerun of Lean's mono passes creates a declaration \
+              named {d.name}, which the program declares"
+          | none => .ok decls
     let result ← rerun true
     let names := members[g]!.filter needed.contains
     match result with
@@ -1267,7 +1353,13 @@ def rerunModule (i : Nat) : M Unit := do
       if !failed.isEmpty && typed then
         if let .ok untracked ← rerun false then
           if merged? env storedMap failed untracked then
-            let isTaken (n : Name) := storedMap.contains n || env.contains n
+            -- A new function has a name that no constant has and that
+            -- Lean's compiler stored for no module.
+            let storedNames : NameSet :=
+              (← get).whole.foldl (init := {}) fun names v =>
+                v.decls.foldl (·.insert ·.name) names
+            let isTaken (n : Name) :=
+              storedNames.contains n || env.contains n
             let outcomes :=
               match exportedFromRerun env storedMap isTaken failed decls with
               | .ok outcomes => outcomes
