@@ -110,12 +110,12 @@ type global = private
       { decl : Lcnf.decl;
         c_name : string
       }
-      (** A function that the Lean runtime does not provide, in a unit that is
-          compiled nevertheless. Calling the function fails. A unit of Lean's
-          libraries is compiled in this way if the function belongs to Lean's
-          runtime (see {!Lcnf_runtime.is_runtime_name}), since a program can
-          import the unit without calling the function. Any unit is compiled in
-          this way under [-lean-stub-missing-externs]. *)
+      (** A function of Lean's runtime (see {!Lcnf_runtime.is_runtime_name})
+          that the OxCaml runtime does not provide, in a unit that is compiled
+          nevertheless. Calling the function fails. A unit of Lean's libraries
+          is compiled in this way, since a program can import the unit without
+          calling the function. Any unit is compiled in this way under
+          [-lean-stub-missing-externs]. *)
   | Missing_declaration
       (** A declaration for which the exporter found no code. Calling it fails.
       *)

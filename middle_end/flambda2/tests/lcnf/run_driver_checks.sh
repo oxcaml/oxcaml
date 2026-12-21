@@ -3101,6 +3101,10 @@ check_wide_constructors() {
 # function, the place where it is used and the option. The call is a
 # constant subterm of [main], which stays in [main], so the message names
 # [main] and not a closed term.
+#
+# The option does not change a call to a C function of the program. The
+# call is compiled as a call, and the program runs as it does without the
+# option.
 check_stubbed_extern() {
   cat > Stubbed.lean <<END
 @[extern "lean_no_such_function"] opaque noSuchFunction : Nat → Nat
@@ -3111,6 +3115,17 @@ END
   fails_with "lean_no_such_function, used in main (Stubbed.lean:2), is not \
 implemented in the OxCaml Lean runtime; it was compiled with \
 -lean-stub-missing-externs\")" ./stubbed.exe
+  cat > Calledextern.lean <<END
+@[extern "lcnf_test_add"] opaque add : UInt64 → UInt64 → UInt64
+def main : IO Unit := IO.println (add 20 22)
+END
+  cat > calledextern_stubs.c <<END
+#include <stdint.h>
+uint64_t lcnf_test_add(uint64_t x, uint64_t y) { return x + y; }
+END
+  compile -lean-stub-missing-externs -c Calledextern.lean calledextern_stubs.c
+  link Calledextern.cmx calledextern_stubs.o -o calledextern.exe
+  runs calledextern.exe 0 '42\n'
 }
 
 # Without -lean-stub-missing-externs, a call to a function of Lean's runtime

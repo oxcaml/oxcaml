@@ -365,11 +365,11 @@ is linked with a definition of that function. A module that contains a
 construct that the translator does not support is also rejected.
 
 With `-lean-stub-missing-externs`, such a module compiles, and the program
-fails only if it reaches that code. Every `@[extern]` function that the
-runtime lacks is then compiled in this way, including a C function of the
-program. Each unsupported construct is reported by warning 223
-(`lean-unsupported`), which is enabled by default. `-w -223` disables the
-warning, and `-warn-error +223` makes it an error.
+fails only if it reaches that code. The option does not change a call to a
+C function of the program, which is still compiled as a call. Each
+unsupported construct is reported by warning 223 (`lean-unsupported`),
+which is enabled by default. `-w -223` disables the warning, and
+`-warn-error +223` makes it an error.
 
 The modules of Lean's libraries are treated differently. In these modules,
 a call to a primitive that the runtime lacks always compiles, and nothing

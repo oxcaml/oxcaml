@@ -285,16 +285,15 @@ let make_global compilation_unit ~runtime ~imported_unit ~stub_missing_externs
   | _ :: _, Extern c_name -> (
     match Lcnf_runtime.field runtime c_name with
     | Some field -> Runtime { decl; field }
-    | None
-      when stub_missing_externs
-           || (library_unit && Lcnf_runtime.is_runtime_name c_name) ->
+    | None when not (Lcnf_runtime.is_runtime_name c_name) ->
+      External { decl; symbol = Lcnf_names.external_symbol c_name }
+    | None when stub_missing_externs || library_unit ->
       Missing_extern { decl; c_name }
-    | None when Lcnf_runtime.is_runtime_name c_name ->
+    | None ->
       (* A call by name of a function of Lean's runtime could not be linked. *)
       Unsupported_global
         ("is the primitive " ^ c_name
-       ^ ", which the OxCaml Lean runtime does not implement")
-    | None -> External { decl; symbol = Lcnf_names.external_symbol c_name })
+       ^ ", which the OxCaml Lean runtime does not implement"))
   | [], Extern c_name ->
     Unsupported_global
       ("names the external constant " ^ c_name
