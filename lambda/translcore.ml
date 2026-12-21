@@ -2754,6 +2754,22 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
        of the copy *)
     let copy_id = Ident.create_local "newrecord" in
     let copy_id_duid = Lambda.debug_uid_none in
+    let refine_overridden shape =
+      Iarray.mapi (fun pos field_layout ->
+          match fields.(pos) with
+          | _, _, Overridden (_lid, expr) ->
+              Typeopt.refine_layout expr.exp_env expr.exp_loc expr.exp_type
+                field_layout
+          | _, _, Kept _ -> field_layout)
+        shape
+    in
+    let repres =
+      match repres with
+      | Record_mixed shape -> Record_mixed (refine_overridden shape)
+      | Record_inlined (tag, Constructor_mixed shape, (Variant_boxed as vr)) ->
+          Record_inlined (tag, Constructor_mixed (refine_overridden shape), vr)
+      | _ -> repres
+    in
     let update_field cont (lbl, lbl_sort, definition) =
       let lbl_sort = Jkind.Sort.default_for_transl_and_get lbl_sort in
       (* CR layouts v5: allow more unboxed types here. *)
@@ -2791,15 +2807,6 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
                   constructors with all-void inline records, which are stored as
                   immediates *)
             | Record_mixed shape ->
-                (* Update the shape with details for the modified field. *)
-                let shape =
-                  Iarray.mapi (fun pos field_layout ->
-                      if pos <> lbl.lbl_pos then field_layout
-                      else
-                        Typeopt.refine_layout expr.exp_env expr.exp_loc
-                          expr.exp_type field_layout)
-                    shape
-                in
                 Psetmixedfield
                   ([lbl.lbl_pos], shape, Assignment modify_heap)
             | Record_inlined (_, _, Variant_with_null) -> assert false
