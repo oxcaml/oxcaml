@@ -513,7 +513,9 @@ val lean_void_mk : 'a -> unit
 
 (** Raises [Failure] with the message. Under [-lean-stub-missing-externs], the
     compiler calls this in place of a function that is missing from this
-    runtime. *)
+    runtime. Until the modules of the program have been initialised (see
+    [lean_io_initializing]), the message also states that the call was
+    reached during their initialisation. *)
 val oxcaml_missing_extern : string -> Lean_value.t
 
 (** As [oxcaml_missing_extern], for a closure that the compiler creates from

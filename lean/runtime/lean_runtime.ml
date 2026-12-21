@@ -371,8 +371,21 @@ let[@inline] lean_void_mk (_ : 'a) = ()
    for a function that is missing from this runtime. The function always
    raises. The branch that returns is never taken, but it prevents the
    optimiser from deducing that a call never returns and removing the code that
-   follows it (see [fail_then] in [Lcnf_calls]). *)
+   follows it (see [fail_then] in [Lcnf_calls]).
+
+   A module computes its constants when it is initialised, whether or not the
+   program uses them. A failure at that point stops the program before [main],
+   in a declaration that the program may not name, so the message states when
+   the call was reached. *)
 let[@inline never] oxcaml_missing_extern message : Lean_value.t =
+  let message =
+    if tag (lean_io_initializing ()) <> 0
+    then
+      message
+      ^ "; the call was reached while the modules of the program were being \
+         initialised"
+    else message
+  in
   if Sys.opaque_identity true then failwith message else to_value 0
 
 let oxcaml_missing_extern_closure message (_ : Lean_value.t) : Lean_value.t =

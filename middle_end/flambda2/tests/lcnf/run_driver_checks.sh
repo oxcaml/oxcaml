@@ -2721,6 +2721,24 @@ END
   fails_with "lean_no_such_function, used in callMissing \
 (Missinglibrary.lean:2), is not implemented in the OxCaml Lean runtime\")" \
     ./usesmissing.exe call
+  # A constant is computed when its module is initialised. If its
+  # computation runs the call, the program stops before [main], whether or
+  # not it uses the constant. The message states when the call was reached.
+  cat > Missingconstant.lean <<END
+@[extern "lean_no_such_function"] opaque noSuchFunction : Unit → Nat
+def missingConstant : Nat := noSuchFunction ()
+END
+  cat > Usesconstant.lean <<END
+import Missingconstant
+def main (args : List String) : IO Unit :=
+  IO.println (if args.isEmpty then 0 else missingConstant)
+END
+  run_in . "$lean" -o ../_lean/Missingconstant.olean Missingconstant.lean
+  link Usesconstant.lean -o usesconstant.exe
+  fails_with "lean_no_such_function, used in missingConstant._closed_0 \
+(Missingconstant.lean:2), is not implemented in the OxCaml Lean runtime; the \
+call was reached while the modules of the program were being initialised\")" \
+    ./usesconstant.exe
 }
 
 # With -lean-stub-missing-externs, code that cannot be compiled is reported
