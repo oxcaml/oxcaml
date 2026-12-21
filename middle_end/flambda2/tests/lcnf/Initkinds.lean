@@ -27,9 +27,9 @@
 -/
 
 /-! The initialisers of a module run in the order in which Lean compiled
-their declarations, whether they are declared with `initialize`, with
-`builtin_initialize` or with an attribute, and whatever the order in which a
-macro elaborates the commands that it is given. -/
+their declarations, whether they are declared with `initialize` or with
+`builtin_initialize`, and whatever the order in which a macro elaborates the
+commands that it is given. -/
 
 macro "later " a:command " after " b:command : command =>
   `($b:command $a:command)
@@ -44,23 +44,20 @@ builtin_initialize note s!"a builtin action after base ({base})"
 
 initialize twice : Nat ← do note s!"twice ({base})"; pure (2 * base)
 
-@[init] def manual : IO Unit := note s!"an action with [init] ({twice})"
-
-def makeCell : IO (IO.Ref Nat) := do note "cell"; IO.mkRef (twice + 2)
-
-@[init makeCell] opaque cell : IO.Ref Nat
-
-builtin_initialize counter : IO.Ref Nat ← do note "counter"; IO.mkRef 0
+builtin_initialize counter : IO.Ref Nat ← do
+  note s!"counter ({twice})"
+  IO.mkRef 0
 
 -- The macro elaborates the second command first.
 later builtin_initialize do counter.modify (· * 2); note "doubled"
   after initialize do counter.set 21; note "set"
 
-@[builtin_init] def builtinManual : IO Unit := do
-  note s!"an action with [builtin_init] ({← counter.get})"
+builtin_initialize limit : Nat ← do
+  note s!"limit ({← counter.get})"
+  pure ((← counter.get) + twice)
 
-initialize note "last"
+initialize note s!"last ({limit})"
 
 def main : IO Unit := do
   for line in ← log.get do IO.println line
-  IO.println s!"{base} {twice} {← cell.get} {← counter.get}"
+  IO.println s!"{base} {twice} {← counter.get} {limit}"

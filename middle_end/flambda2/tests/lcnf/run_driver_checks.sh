@@ -4314,9 +4314,10 @@ END
 # Lean runs the initialisers of a module in the order in which it compiled
 # their declarations, which it does not store. A macro that elaborates the
 # commands that it is given in another order than that of the source does
-# not change the result (Lean prints 42). A module for which the stored
+# not change the result (Lean prints 42). A module is rejected if the stored
 # order of the attributes and the positions of the declarations disagree,
-# or do not order two initialisers of different kinds, is rejected.
+# or if it has an initialiser with [init] and one with [builtin_init] that
+# are not both declared with initialize or builtin_initialize.
 check_initialiser_order() {
   cat > Reverse.lean <<'END'
 macro "later " a:command " after " b:command : command =>
@@ -4347,6 +4348,14 @@ def main : IO Unit := IO.println "main"
 END
   fails_with "Lean does not record which it compiled first" \
     "${ocamlopt[@]}" "${flags[@]}" -c Sameplace.lean
+  cat > Twokinds.lean <<'END'
+initialize IO.println "regular"
+@[builtin_init] def builtin : IO Unit := IO.println "builtin"
+def main : IO Unit := IO.println "main"
+END
+  fails_with "the initialisers builtin (at line 2, column 0) and initFn (at \
+line 1, column 0): one has the attribute [builtin_init] and the other [init]" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Twokinds.lean
 }
 
 # Lean calls the external function of a declaration that an [attribute]

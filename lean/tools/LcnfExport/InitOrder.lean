@@ -26,6 +26,7 @@
 -/
 
 import LcnfExport.Basic
+import LcnfExport.InitOrderExceptions
 import Lean
 
 /-!
@@ -101,22 +102,25 @@ Two initialisers declared by different commands are therefore compiled in
 the order of their positions. One command can elaborate several commands,
 in any order (a macro can expand to its arguments in another order). Its
 initialisers declared with `initialize` and `builtin_initialize` are
-compiled in the order of their macro scopes. The environment does not
-record whether two other declarations come from one command, so their
-positions are taken to give the order (the documentation lists the cases in
-which they do not). -/
-def InitEvidence.before? (a b : InitEvidence) : Option Bool :=
-  let byPosition :=
+compiled in the order of their macro scopes.
+
+The hygiene contexts of two initialisers declared with `initialize` or
+`builtin_initialize` show whether one command declares both. For any other
+pair the environment does not record this. The positions of such a pair
+are only compared if `byPosition` holds. -/
+def InitEvidence.before? (a b : InitEvidence) (byPosition : Bool) :
+    Option Bool :=
+  let positions :=
     match a.position?, b.position? with
     | some p, some q =>
       if p == q then none else some (p.1 < q.1 || (p.1 == q.1 && p.2 < q.2))
     | _, _ => none
   match a.hygiene?, b.hygiene? with
   | some (context, scope), some (context', scope') =>
-    if context != context' then byPosition
+    if context != context' then positions
     else if scope == scope' then none
     else some (scope < scope')
-  | _, _ => byPosition
+  | _, _ => if byPosition then positions else none
 
 /-- A description of an initialiser for a message. -/
 def InitEvidence.describe (e : InitEvidence) : String :=
@@ -141,16 +145,21 @@ listed in the documentation).
 Lean runs the initialisers of a module in the order in which it compiled
 their declarations. It does not store that order. It stores the declarations
 of each of the two kinds in the order in which they were given the attribute
-`[init]` or `[builtin_init]`, and the position of each declaration. The two
-orders are the order of compilation unless an attribute is added after the
-declaration (with the command `attribute`), or one command elaborates
-several commands in another order than that of the source (see
-`InitEvidence.before?`). The stored order of each kind is used, and the
-module is rejected if the positions contradict it. The positions are not
-compared for an action that Lean derived from a declaration, which Lean
-compiles when it gives it the attribute. Two initialisers of different kinds
-are ordered by `InitEvidence.before?`, and the module is rejected if this
-does not order every such pair consistently with the stored orders. -/
+`[init]` or `[builtin_init]`, and the position of each declaration.
+
+The stored order of a kind is the order of compilation unless an attribute
+is added after the declaration (with the command `attribute`). It is used,
+and the module is rejected if the positions of two declarations of the kind
+contradict it (see `InitEvidence.before?`). The positions are not compared
+for an action that Lean derived from a declaration, which Lean compiles
+when it gives it the attribute.
+
+Two initialisers of different kinds are ordered if both are declared with
+`initialize` or `builtin_initialize` (see `InitEvidence.before?`). The
+module is rejected if it has another pair of different kinds, or if the
+order of the pairs contradicts the stored orders. The modules of Lean's
+libraries listed in `initOrderExceptions` have such pairs, and theirs are
+ordered by position. -/
 def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
   let env ← getEnv
   let entries (attr : ParametricAttribute Name) :=
@@ -166,18 +175,19 @@ def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
     ns.mapM fun (n, f) => initEvidence modIdx n f
   let builtinAt ← evidence builtin
   let regularAt ← evidence regular
-  let unordered := "one is declared with [builtin_init] or \
-    builtin_initialize and the other with [init] or initialize, and Lean \
-    does not record which it compiled first. Declare the initialisers of \
-    the module in one way."
+  let modName := env.header.moduleNames[modIdx]!
+  let byPosition := initOrderExceptions.any (·.1 == modName)
+  let unordered := "one has the attribute [builtin_init] and the other \
+    [init], and Lean does not record which it compiled first unless both \
+    are declared with initialize or builtin_initialize. Declare the \
+    initialisers of the module with initialize."
   let reject (a b : InitEvidence) (cause : String) : CoreM Unit :=
-    throwError "module {env.header.moduleNames[modIdx]!}: cannot determine \
-      the order in which Lean runs the initialisers {a.describe} and \
-      {b.describe}: {cause}"
+    throwError "module {modName}: cannot determine the order in which Lean \
+      runs the initialisers {a.describe} and {b.describe}: {cause}"
   for stored in [builtinAt, regularAt] do
     for a in stored, i in [0:stored.size] do
       for b in stored[i + 1:] do
-        if !a.derived && !b.derived && a.before? b == some false then
+        if !a.derived && !b.derived && a.before? b true == some false then
           reject a b "Lean gave the first its attribute before the \
             second, but the second is declared first. Give the attribute \
             [init] or [builtin_init] in the declaration, and do not let a \
@@ -192,7 +202,7 @@ def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
     let builtinFirst ←
       if i == builtin.size then pure false
       else if j == regular.size then pure true
-      else match builtinAt[i]!.before? regularAt[j]! with
+      else match builtinAt[i]!.before? regularAt[j]! byPosition with
         | some first => pure first
         | none =>
           reject builtinAt[i]! regularAt[j]! unordered
@@ -208,7 +218,7 @@ def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
   -- of different kinds, not only for the pairs that the merge compared.
   for a in builtinAt, rank in ranks do
     for b in regularAt, k in [0:regularAt.size] do
-      match a.before? b with
+      match a.before? b byPosition with
       | none => reject a b unordered
       | some first =>
         if first != decide (rank ≤ k) then

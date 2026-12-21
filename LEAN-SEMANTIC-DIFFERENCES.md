@@ -279,30 +279,28 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   `[init]` and `[builtin_init]` in the order in which it compiled them. It
   does not store that order. It stores the order in which the declarations
   of each of the two kinds were given their attribute, and the position of
-  each declaration. The compiler uses the stored order of each kind, and
-  the positions to place the two kinds among each other. For two
-  declarations that one command makes with `initialize` or
-  `builtin_initialize`, it uses their macro scopes, which follow the order
-  of elaboration. A module is rejected if the positions contradict the
-  stored order of a kind, or do not order every `[init]` declaration with
-  respect to every `[builtin_init]` declaration. The message names two
-  declarations. This happens when an `attribute` command adds `[init]` to
-  a declaration after a later initialiser, and when a macro declares
-  initialisers with `[init]` and `[builtin_init]` (not with `initialize`)
-  at one position or in another order than that of the source. Lean
-  compiles such a module. Three cases are not detected, and their
-  initialisers can run in another order than in Lean. Each needs a module
-  with initialisers of both kinds. The first is a macro that elaborates
-  its arguments in another order than that of the source, where the
-  arguments declare one initialiser of each kind and not both with
-  `initialize` or `builtin_initialize`. The second is an `attribute`
-  command that adds an attribute for which Lean declares a builtin action
-  (such as `[builtin_term_elab]`) to an earlier declaration. The third is
-  a `mutual` block that declares one initialiser of each kind, where the
-  first refers to the second. In a module with initialisers of one kind,
-  the order can only differ if a macro reorders two declarations and an
-  `attribute` command then adds `[init]` to them in the order of the
-  source.
+  each declaration. The compiler uses the stored order of each kind. It
+  places the two kinds among each other only where both declarations are
+  made with `initialize` or `builtin_initialize`: by their macro scopes if
+  one command makes both, and by their positions otherwise. A module is
+  rejected, with a message that names two declarations, in two cases. The
+  first is a module that has a declaration with `[init]` and one with
+  `[builtin_init]` that are not both made with `initialize` or
+  `builtin_initialize`. The second is a module in which the positions of
+  two declarations contradict the stored order of their kind, which
+  happens when an `attribute` command adds `[init]` to a declaration after
+  a later initialiser. Lean compiles such modules. One case in which the
+  order differs from that of Lean is not detected: see "The order of two
+  `[init]` actions" in `LEAN-KNOWN-ISSUES.md`.
+- **Attributes added after a declaration.** An `attribute` command can
+  mark a declaration after Lean has compiled it. A declaration that is
+  marked `[extern]` in this way is rejected: Lean calls the external
+  function, but has stored the code of the declaration. A declaration is
+  also rejected if Lean moved a constant subterm out of it and the
+  compiler does not find that subterm in the code that Lean stored (no
+  program is known to cause this). A function marked `[never_extract]`
+  after a declaration that calls it does not cause it: the subterms that
+  Lean had moved out of that declaration are computed once, as in Lean.
 - **Constants that depend on themselves.** Unsafe code can define a
   constant with a function that refers to the constant. As in Lean, such a
   constant is computed when its module is initialised. If the computation

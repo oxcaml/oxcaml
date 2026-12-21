@@ -12,6 +12,8 @@
   (Rerun.lean as lean_export/LcnfExport/Rerun.lean)
   (Lower.lean as lean_export/LcnfExport/Lower.lean)
   (ToSexp.lean as lean_export/LcnfExport/ToSexp.lean)
+  (InitOrderExceptions.lean as
+   lean_export/LcnfExport/InitOrderExceptions.lean)
   (InitOrder.lean as lean_export/LcnfExport/InitOrder.lean)
   (ExportModule.lean as lean_export/LcnfExport/ExportModule.lean)
   (ImportClosure.lean as lean_export/LcnfExport/ImportClosure.lean))

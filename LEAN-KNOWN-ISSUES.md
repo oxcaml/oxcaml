@@ -8,8 +8,8 @@ or later work.
 
 Each of these needs a design decision rather than a local change. The
 first three form one piece of work: deciding which values may pass between
-OxCaml and Lean, and at which types. The last two form another: checking
-the inputs of the compiler.
+OxCaml and Lean, and at which types. The next two form another: checking
+the inputs of the compiler. The last one stands alone.
 
 ### D1. What the typed interface may export
 
@@ -219,6 +219,47 @@ the inputs of the compiler.
   the translator assigns to a call with the type in the runtime's `.cmi`,
   and reject a mismatch with an error that names the declaration.
 
+### D6. The order of two `[init]` actions
+
+- **What happens.** A program runs two initialisers of one module in the
+  opposite order to that of Lean, and the module is not rejected. Both of
+  the following are needed, for the same two declarations. A macro makes
+  Lean compile the two declarations in the opposite order to that of the
+  source. An `attribute` command then adds `[init]` to the one that was
+  compiled first, after the other has its attribute. For example:
+
+  ```lean
+  macro "later " a:command " after " b:command : command =>
+    `($b:command $a:command)
+
+  later @[init] def first : IO Unit := IO.println "first"
+    after def second : IO Unit := IO.println "second"
+
+  attribute [init] second
+  ```
+
+  The program that Lean builds runs `second`, then `first`. The program
+  built here runs `first`, then `second`. The test module `Initswapped`
+  records this.
+- **Why.** Lean runs the initialisers in the order in which it compiled
+  their declarations, and does not store that order (it is the state of
+  `declOrderExt`, which is not written to the `.olean` file). It stores
+  the order in which the declarations were given the attribute, and their
+  positions. Here both put `first` before `second`. The exporter rejects a
+  module in which the two disagree, and has nothing to compare when they
+  agree.
+- **Why deferred.** The rule that would close the case rejects every
+  module that has an action declared as `@[init] def` (not with
+  `initialize`) together with another initialiser of the same kind,
+  because the `.olean` file does not show whether the attribute of such an
+  action was given in its declaration. That rejects ordinary uses of
+  `[init]`, and needs three more entries (`Lean.Class`,
+  `Lean.PrettyPrinter` and `Lean.Compiler.CSimpAttr`) in the table of
+  `lean/tools/LcnfExport/InitOrderExceptions.lean`.
+- **What would fix it.** The order is known in the process that elaborates
+  the file. An exporter that runs in that process, or that is given the
+  order by it, need not infer anything for a module of the program.
+
 ## Decisions for the owner
 
 Small changes that were not made because each involves a choice:
@@ -310,6 +351,19 @@ Design:
 - **The Lean directory** (`-lean-dir`) remains a cache for interactive
   use. It has no lock, and does not record the options with which its
   units were compiled.
+- **The order of initialisers in four modules of Lean's libraries is tied
+  to the version of Lean.** These modules have an initialiser with `[init]`
+  and one with `[builtin_init]` that are not both declared with
+  `initialize` or `builtin_initialize`. The exporter rejects such a module
+  of a program (see "The order of the initialisers of a module" in
+  `LEAN-SEMANTIC-DIFFERENCES.md`). For the modules listed in
+  `lean/tools/LcnfExport/InitOrderExceptions.lean` it orders the pair by
+  position. When the pinned Lean changes, run
+  `tests/lcnf/check_init_order.sh` with a build of that Lean from source.
+  It compares the order of the initialisers of each module of Lean's
+  libraries with the C code that Lean generated for the module, and
+  reports the modules that the exporter rejects. Revise the table from
+  what it reports.
 - **The types of constructor indices depend on Lean's mono passes.** The
   translator numbers the constructors of a type as OxCaml does, so it
   needs the type of each value whose constructor index (`T.ctorIdx`) is

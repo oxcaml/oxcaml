@@ -87,6 +87,7 @@ let exporter_modules =
     "LcnfExport.Rerun";
     "LcnfExport.Lower";
     "LcnfExport.ToSexp";
+    "LcnfExport.InitOrderExceptions";
     "LcnfExport.InitOrder";
     "LcnfExport.ExportModule";
     "LcnfExport.ImportClosure";
