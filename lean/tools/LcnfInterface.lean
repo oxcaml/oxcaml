@@ -115,7 +115,6 @@ inductive Ty where
   be contravariant or invariant in them, as `IO.Ref` is (see
   `Ty.settle`). -/
   | declared (name : String) (args : List Ty)
-  | int
   /-- An unboxed float, the type of a field of type `Float` that is stored
   unboxed. -/
   | unboxedFloat
@@ -155,7 +154,6 @@ partial def Ty.print (prec : Nat) (supplied : Bool := false) : Ty → String
   | .con n [a] | .declared n [a] => s!"{a.print 2 supplied} {n}"
   | .con n as | .declared n as =>
     s!"({", ".intercalate (as.map (·.print 0 supplied))}) {n}"
-  | .int => "int"
   | .unboxedFloat => "float#"
   | .result ok error =>
     s!"({ok.print 0 supplied}, {error.print 0 supplied}) result"
@@ -170,7 +168,7 @@ partial def Ty.hasObj : Ty → Bool
   | .obj => true
   | .con _ as | .declared _ as | .tuple as => as.any hasObj
   | .arrow a b | .result a b => a.hasObj || b.hasObj
-  | .var _ | .int | .unboxedFloat | .erased | .proof | .void => false
+  | .var _ | .unboxedFloat | .erased | .proof | .void => false
 
 def Ty.isErased : Ty → Bool
   | .erased | .proof | .void => true
@@ -180,14 +178,14 @@ partial def Ty.hasVar (v : String) : Ty → Bool
   | .var w => v == w
   | .con _ as | .declared _ as | .tuple as => as.any (hasVar v)
   | .arrow a b | .result a b => a.hasVar v || b.hasVar v
-  | .int | .unboxedFloat | .erased | .proof | .void | .obj => false
+  | .unboxedFloat | .erased | .proof | .void | .obj => false
 
 /-- `vars`, with the type variables that occur in a type. -/
 partial def Ty.addVars (vars : Std.HashSet String) : Ty → Std.HashSet String
   | .var v => vars.insert v
   | .con _ as | .declared _ as | .tuple as => as.foldl addVars vars
   | .arrow a b | .result a b => b.addVars (a.addVars vars)
-  | .int | .unboxedFloat | .erased | .proof | .void | .obj => vars
+  | .unboxedFloat | .erased | .proof | .void | .obj => vars
 
 /-- One step of `Ty.settle`. The state is the set of lost type variables.
 The step adds the type variables of each application that it replaces. -/
@@ -686,7 +684,16 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
   | ``ByteArray, 0 => return .con "Lean_types.Byte_array.t" []
   | ``FloatArray, 0 => return .con "Lean_types.Float_array.t" []
   | ``String, 0 => return .con "string" []
-  | ``UInt8, 0 | ``UInt16, 0 | ``UInt32, 0 => return .int
+  -- An integer of at most 32 bits is an immediate. Its type is abstract,
+  -- since an OxCaml `int` has more values. A signed integer is a structure
+  -- that contains the unsigned integer with the same bits, which is not the
+  -- number that OxCaml code would write.
+  | ``UInt8, 0 => return .con "Lean_types.Uint8.t" []
+  | ``UInt16, 0 => return .con "Lean_types.Uint16.t" []
+  | ``UInt32, 0 => return .con "Lean_types.Uint32.t" []
+  | ``Int8, 0 => return .con "Lean_types.Int8.t" []
+  | ``Int16, 0 => return .con "Lean_types.Int16.t" []
+  | ``Int32, 0 => return .con "Lean_types.Int32.t" []
   | ``UInt64, 0 => return .con "int64" []
   | ``USize, 0 => return .con "nativeint" []
   | ``Float, 0 => return .con "float" []
@@ -1092,7 +1099,7 @@ def entryPoint (ty : Ty) : String :=
   let args := if spine.length > 2 then "args" else "no-args"
   let exitCode :=
     match spine.getLast? with
-    | some (.result .int _) => "exit-code"
+    | some (.result (.con "Lean_types.Uint32.t" []) _) => "exit-code"
     | _ => "no-exit-code"
   s!"{args} {exitCode}"
 

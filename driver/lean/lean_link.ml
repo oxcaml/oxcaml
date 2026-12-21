@@ -63,7 +63,8 @@ let entry_point unit main =
     "  Lean_program.run (fun () ->";
     Printf.sprintf "    match %s.main %s() with" unit
       (if arguments then "(Lean_program.arguments ()) " else "");
-    (if exit_code then "    | Ok code -> exit code" else "    | Ok () -> ()");
+    (if exit_code then "    | Ok code -> exit (Lean_types.Uint32.to_int code)"
+     else "    | Ok () -> ()");
     "    | Error error ->";
     "      Lean_program.uncaught_error";
     "        (Init__System__IOError.io_error_to_string error))";

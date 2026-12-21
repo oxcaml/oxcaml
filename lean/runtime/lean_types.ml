@@ -89,6 +89,76 @@ module Int = struct
   let of_string = Lean_nat.int_of_decimal
 end
 
+module type Small_int = sig
+  type t
+
+  val of_int : int -> t
+
+  val to_int : t -> int
+end
+
+(* The number [n] if it is in [min..max]. Raises the error of [of_int]
+   otherwise. *)
+let in_range name ~min ~max n =
+  if n < min || n > max
+  then
+    invalid_arg
+      (Printf.sprintf
+         "Lean_types.%s.of_int: expected an integer in %d..%d, got %d" name min
+         max n)
+  else n
+
+module Uint8 = struct
+  type t = int
+
+  let of_int n = in_range "Uint8" ~min:0 ~max:0xff n
+
+  let to_int n = n
+end
+
+module Uint16 = struct
+  type t = int
+
+  let of_int n = in_range "Uint16" ~min:0 ~max:0xffff n
+
+  let to_int n = n
+end
+
+module Uint32 = struct
+  type t = int
+
+  let of_int n = in_range "Uint32" ~min:0 ~max:0xffff_ffff n
+
+  let to_int n = n
+end
+
+(* A signed integer is the unsigned integer with the same bits. [to_int] extends
+   the sign bit. *)
+module Int8 = struct
+  type t = int
+
+  let of_int n = in_range "Int8" ~min:(-0x80) ~max:0x7f n land 0xff
+
+  let to_int n = (n lxor 0x80) - 0x80
+end
+
+module Int16 = struct
+  type t = int
+
+  let of_int n = in_range "Int16" ~min:(-0x8000) ~max:0x7fff n land 0xffff
+
+  let to_int n = (n lxor 0x8000) - 0x8000
+end
+
+module Int32 = struct
+  type t = int
+
+  let of_int n =
+    in_range "Int32" ~min:(-0x8000_0000) ~max:0x7fff_ffff n land 0xffff_ffff
+
+  let to_int n = (n lxor 0x8000_0000) - 0x8000_0000
+end
+
 module Char = struct
   type t = Uchar.t
 end

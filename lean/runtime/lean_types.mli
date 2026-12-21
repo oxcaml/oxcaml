@@ -76,6 +76,39 @@ module Int : sig
   val of_string : string -> t option
 end
 
+(** The signature of the integers of at most 32 bits. Such an integer is an
+    immediate. An unsigned integer is represented as the OxCaml integer with the
+    same value, and a signed integer as the unsigned integer with the same bits
+    (see [Lean_fixed_int]). *)
+module type Small_int = sig
+  (** A Lean integer of the type. *)
+  type t
+
+  (** Raises [Invalid_argument] on a number outside the range of the type. *)
+  val of_int : int -> t
+
+  (** Returns the OxCaml integer with the same value. *)
+  val to_int : t -> int
+end
+
+(** The integers from 0 to 255: [UInt8]. *)
+module Uint8 : Small_int
+
+(** The integers from 0 to 65535: [UInt16]. *)
+module Uint16 : Small_int
+
+(** The integers from 0 to 4294967295: [UInt32]. *)
+module Uint32 : Small_int
+
+(** The integers from -128 to 127: [Int8]. *)
+module Int8 : Small_int
+
+(** The integers from -32768 to 32767: [Int16]. *)
+module Int16 : Small_int
+
+(** The integers from -2147483648 to 2147483647: [Int32]. *)
+module Int32 : Small_int
+
 (** Unicode scalar values. *)
 module Char : sig
   (** A Lean [Char], represented as the [Uchar.t] with the same value. *)

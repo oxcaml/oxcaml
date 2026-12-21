@@ -59,4 +59,5 @@ let () =
   Printf.printf "answer = %d\n" (int Demo.answer);
   Printf.printf "greeting = %s\n" Demo.greeting;
   Printf.printf "twiceIO 40 = %d\n" (int (Demo.twice_io (nat 40) ()));
-  Printf.printf "P.f = %.1f\n" (Demo.p_f (Demo.mk_p 2 1.5 (nat 0)))
+  Printf.printf "P.f = %.1f\n"
+    (Demo.p_f (Demo.mk_p (Lean_types.Uint8.of_int 2) 1.5 (nat 0)))
