@@ -355,6 +355,20 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
     | Some library ->
         ((fun ~beside _ -> beside Lean_records.ext_record), library)
   in
+  (* A link that names a Lean library does not write the program into the
+     library, whether or not it reads the library. *)
+  Option.iter
+    (fun library ->
+      let target =
+        Option.value !Clflags.output_name
+          ~default:Config.default_executable_name
+      in
+      if
+        Lean_paths.is_below
+          (Lean_paths.resolved_path ~realpath ~readlink target)
+          ~dir:(Lean_paths.real_path_components ~realpath ~readlink library)
+      then raise (Error (Output_in_library { output = target; library })))
+    !Oxcaml_flags.lean_library;
   Compmisc.init_path ();
   let libraries = List.map (read_archive ~lib_ext) objects in
   let marker = lazy (runtime_marker ~lib_ext objects libraries) in
@@ -428,18 +442,7 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
             Lean_directory.check_library library;
             Lean_records.check_versions ~dir:library
               ~export:(Lean_command.export_directory ())
-              ~record:false;
-            (* The program must not be written into the library either. *)
-            let target =
-              Option.value !Clflags.output_name
-                ~default:Config.default_executable_name
-            in
-            if
-              Lean_paths.is_below
-                (Lean_paths.resolved_path ~realpath ~readlink target)
-                ~dir:
-                  (Lean_paths.real_path_components ~realpath ~readlink library)
-            then raise (Error (Output_in_library { output = target; library }))
+              ~record:false
       in
       if reads_lean_lib then check_lean_lib ();
       List.iter Lean_paths.add_include_directory

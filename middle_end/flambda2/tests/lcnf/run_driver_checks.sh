@@ -4788,6 +4788,13 @@ check_outputs_outside_library() {
   fails_with "checks_lean_library/prog would be in the Lean library" \
     "${ocamlopt[@]}" "${lflags[@]}" ${libs[@]+"${libs[@]}"} libout/Hard.cmx \
     -o checks_lean_library/prog
+  # The same holds for a link that does not read the library: its Lean code
+  # is in an archive, and it is given the archive of the library.
+  compile_in . -a libout/Hard.cmx -o libout/hard.cmxa
+  fails_with "checks_lean_library/prog would be in the Lean library" \
+    "${ocamlopt[@]}" "${lflags[@]}" unix.cmxa lean_runtime.cmxa \
+    checks_lean_library/lean_lib.cmxa libout/hard.cmxa \
+    -o checks_lean_library/prog
   # The same holds through a link followed by .., which is resolved
   # physically.
   mkdir -p checks_lean_library/sub
