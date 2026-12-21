@@ -156,34 +156,56 @@ def untypedCtorIdx : M α :=
 variable `x`, whose type is the inductive type `typeName`, and continues
 with `rest`. Lean computes the index with `getObjTagNat`, which reads the tag
 of the object. OxCaml does not number the constructors of a type as Lean
-does, so the index is computed by a match on `x` at that type, with one
-alternative for each constructor. Each alternative jumps with the index of
-its constructor to a join point that holds `rest`. No value has a type
-without constructors: the match then has no alternative, and the translator
-makes the program fail there. -/
+does, so the index is computed by a match on `x`, with one alternative for
+each constructor. Each alternative jumps with the index of its constructor
+to a join point that holds `rest`. No value has a type without constructors:
+the match then has no alternative, and the translator makes the program fail
+there.
+
+The match is at the type whose constructors built the value. For a type with
+computed fields this is not `typeName`: Lean builds its values with the
+constructors of `typeName._impl`, which hold the computed fields, and
+rewrites every match to that type (`Code.toMono`). A constructor may be an
+object in one type and not in the other, so a match at `typeName` would take
+one constructor for another. The constructors of the two types correspond in
+order, and have the same indices. -/
 def ctorIndex (typeName : Name) (x : FVarId) (d : LetDecl .impure)
     (rest : M Sexp) : M Sexp := do
-  let some (.inductInfo info) := (← getEnv).find? typeName
+  let env ← getEnv
+  let some (.inductInfo info) := env.find? typeName
     | throwError "cannot compile a constructor index: {typeName} is not an \
         inductive type"
-  mention typeName
+  let computed := hasComputedFields env typeName
+  let matched := if computed then typeName ++ `_impl else typeName
+  if computed && !(env.find? matched matches some (.inductInfo _)) then
+    throwError "cannot compile a constructor index of {typeName}: its \
+      matches are implemented by other code, and it has no type \
+      {matched} whose constructors build its values"
+  mention matched
   if info.ctors.isEmpty then
-    return .form "cases" #[← fv x, .name typeName]
+    return .form "cases" #[← fv x, .name matched]
   let bound ← binder d.fvarId d.binderName d.type
   let j ← fv (← mkFreshFVarId)
   let rest ← rest
   let mut alts := #[]
   for c in info.ctors do
-    let some (.ctorInfo ctor) := (← getEnv).find? c
+    let some (.ctorInfo ctor) := env.find? c
       | throwError "cannot compile a constructor index: {c} is not a \
           constructor"
+    let built := if computed then c ++ `_impl else c
+    let some (.ctorInfo builtCtor) := env.find? built
+      | throwError "cannot compile a constructor index of {typeName}: \
+          {built} is not a constructor"
+    if builtCtor.induct != matched || builtCtor.cidx != ctor.cidx then
+      throwError "cannot compile a constructor index of {typeName}: \
+        {built} is not the constructor of {matched} that corresponds to {c}"
     let index ← binder (← mkFreshFVarId) d.binderName d.type
     let jump := Sexp.form "jmp" #[j, index[0]!]
     alts := alts.push <| .form "alt"
-      #[.name c,
+      #[.name built,
         .block (#[.atom "let"] ++ index ++ #[lit (.nat ctor.cidx)]) #[jump]]
   return .block #[.atom "jp", j, .packed #[.list bound]]
-    #[rest, .block #[.atom "cases", ← fv x, .name typeName] alts]
+    #[rest, .block #[.atom "cases", ← fv x, .name matched] alts]
 
 /-- Variables are numbered in the order in which this function encounters
 them, which is not always the order in which they are printed. -/
