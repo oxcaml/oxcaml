@@ -1,7 +1,9 @@
 ; The checks of the driver that use a Lean library (-lean-library and
 ; -lean-make-library). Each check is a cram test, as in the parent directory
-; (see ../dune), and depends on small_library. These checks use no Lean
-; directory, so they have no setup script.
+; (see ../dune), and depends on small_library. There is no setup script: a
+; check that also compiles with a Lean directory copies ../lean_seed itself.
+; A check of how an installed compiler is run sources installed_compiler.sh
+; and runs ocamlopt.
 ;
 ; This directory must have no other cram stanza (see ../dune).
 
@@ -14,7 +16,11 @@
  (deps
   %{bin:ocamlopt_lean}
   ../../lean_backend.key
-  small_library))
+  small_library
+  ../lean_seed
+  installed_compiler.sh
+  ; lookalike_units reads the imports of the files that it compiles.
+  %{bin:ocamlobjinfo.opt}))
 
 ; A small library for the checks of -lean-library. Init is much larger.
 

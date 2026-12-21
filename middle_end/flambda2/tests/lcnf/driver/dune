@@ -19,7 +19,8 @@
   %{bin:ocamlopt_lean}
   %{bin:ocamlobjinfo.opt}
   ../lean_backend.key
-  lean_seed))
+  lean_seed
+  %{project_root}/lean/tools/LcnfExport/ExportModule.lean))
 
 ; This directory must have no other cram stanza. Of the stanzas that apply to
 ; a test, dune 3.24 uses the field runtest_alias of the last one only, and a
