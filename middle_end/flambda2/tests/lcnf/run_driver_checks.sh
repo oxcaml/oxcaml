@@ -4379,6 +4379,15 @@ END
   fails_with "the initialisers second (at line 2, column 0) and first (at \
 line 1, column 0): Lean gave the first its attribute before the second" \
     "${ocamlopt[@]}" "${flags[@]}" -c Lateinit.lean
+  cat > Mutualinit.lean <<'END'
+mutual
+@[init] def first : IO Unit := do IO.println "first"; second
+@[init] def second : IO Unit := IO.println "second"
+end
+def main : IO Unit := IO.println "main"
+END
+  fails_with "for the declarations of a mutual block" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Mutualinit.lean
 }
 
 # Lean calls the external function of a declaration that an [attribute]

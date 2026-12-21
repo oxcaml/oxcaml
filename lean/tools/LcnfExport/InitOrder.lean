@@ -164,10 +164,16 @@ def initialisers (modIdx : ModuleIdx) (useExceptions : Bool := true) :
       for b in stored[i + 1:] do
         if !a.derived && !b.derived && a.before? b == some false then
           reject a b "Lean gave the first its attribute before the \
-            second, but the second is declared first. Give the attribute \
-            [init] or [builtin_init] in the declaration, and do not let a \
-            macro declare initialisers in another order than that of the \
-            source."
+            second, but the second is declared first. Lean runs \
+            initialisers in the order in which it compiled them, which \
+            these two facts leave uncertain. They disagree when an \
+            attribute command gives [init] after the declaration, when a \
+            macro declares initialisers in another order than that of the \
+            source, and for the declarations of a mutual block or of a \
+            where clause, which Lean compiles in the order of their \
+            dependencies. Declare each initialiser in a command of its \
+            own, with its attribute, in the order in which the \
+            initialisers must run."
   if builtin.isEmpty || regular.isEmpty then return kinds (builtin ++ regular)
   if !(useExceptions && initOrderExceptions.any (·.1 == modName)) then
     reject builtinAt[0]! regularAt[0]! "the first has the attribute \

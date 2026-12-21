@@ -1124,7 +1124,8 @@ annotation.
   the two kinds in separate modules. A module is also rejected if the
   order in which its initialisers were given `[init]` is not that of their
   positions: after an `attribute` command that adds `[init]` to an earlier
-  declaration, and under a macro that reorders its arguments.
+  declaration, under a macro that reorders its arguments, and in a
+  `mutual` block or a `where` clause.
 - **Lean packages with C code** (`@[extern]` to C written against `lean.h`)
   do not work, because Lean objects here are OxCaml values, not Lean's C
   objects. A name that starts with `lean_` is taken for a primitive of

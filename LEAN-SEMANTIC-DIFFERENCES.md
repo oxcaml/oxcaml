@@ -472,9 +472,12 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     also declare an initialiser with `[builtin_init]`.
   - The positions of two declarations contradict the stored order of their
     kind. This happens when an `attribute` command adds `[init]` to a
-    declaration after a later initialiser, and when a macro declares two
-    initialisers in another order than that of the source. Give the
-    attribute in the declaration.
+    declaration after a later initialiser, when a macro declares two
+    initialisers in another order than that of the source, and for
+    initialisers declared in one `mutual` block or with a `where` clause,
+    which Lean compiles in the order of their dependencies. Declare each
+    initialiser in a command of its own, with its attribute, in the order
+    in which the initialisers must run.
 
   One case in which the order differs from that of Lean is not detected:
   see "The order of two `[init]` actions" in `LEAN-KNOWN-ISSUES.md`.
