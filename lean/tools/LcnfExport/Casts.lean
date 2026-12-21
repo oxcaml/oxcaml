@@ -256,38 +256,78 @@ where
 /-- A function that returns one of its arguments at another type, and that
 Lean's compiler erases. `value` is the position of that argument, and
 `arity` is the number of arguments after which the result has the new
-type. -/
+type. `byProof` indicates that the function takes a proof that the two
+types are equal. -/
 structure CastFn where
   value : Nat
   arity : Nat
+  byProof : Bool
 
 /-- The functions whose applications are checked. Lean does not check the
 first. The others take a proof that the two types are equal, which Lean's
 compiler erases, so a proof by `sorry` or by an axiom is enough to compile
 the program. The term `h ▸ e` and the tactics that rewrite a type are
-elaborated to these functions. -/
+elaborated to these functions. The table has every definition of Lean's
+core that only applies `Eq.rec` or `HEq.rec` to one of its parameters.
+`castFnOf` recognises the other definitions of that form. -/
 def castFns : List (Name × CastFn) :=
-  [(``unsafeCast, ⟨2, 3⟩),
-   (``cast, ⟨3, 4⟩), (``Eq.mp, ⟨3, 4⟩), (``Eq.mpr, ⟨3, 4⟩),
-   (``Eq.rec, ⟨3, 6⟩), (``Eq.ndrec, ⟨3, 6⟩), (``Eq.recOn, ⟨5, 6⟩),
-   (``Eq.casesOn, ⟨5, 6⟩), (``Eq.ndrecOn, ⟨5, 6⟩),
-   (``HEq.rec, ⟨3, 7⟩), (``HEq.ndrec, ⟨3, 7⟩), (``HEq.recOn, ⟨6, 7⟩),
-   (``HEq.casesOn, ⟨6, 7⟩), (``HEq.ndrecOn, ⟨6, 7⟩), (``HEq.elim, ⟨5, 6⟩)]
+  [(``unsafeCast, ⟨2, 3, false⟩),
+   (``cast, ⟨3, 4, true⟩), (``Eq.mp, ⟨3, 4, true⟩), (``Eq.mpr, ⟨3, 4, true⟩),
+   (``Eq.rec, ⟨3, 6, true⟩), (``Eq.ndrec, ⟨3, 6, true⟩),
+   (``Eq.recOn, ⟨5, 6, true⟩), (``Eq.casesOn, ⟨5, 6, true⟩),
+   (``Eq.ndrecOn, ⟨5, 6, true⟩), (``Eq.ndrec_symm, ⟨3, 6, true⟩),
+   (``HEq.rec, ⟨3, 7, true⟩), (``HEq.ndrec, ⟨3, 7, true⟩),
+   (``HEq.recOn, ⟨6, 7, true⟩), (``HEq.casesOn, ⟨6, 7, true⟩),
+   (``HEq.ndrecOn, ⟨6, 7, true⟩), (``HEq.elim, ⟨5, 6, true⟩),
+   (``HEq.homo_ndrec, ⟨3, 6, true⟩), (``HEq.homo_ndrec_symm, ⟨3, 6, true⟩)]
 
-/-- The entry of `castFns` for a constant. -/
-def castFn? (e : Expr) : Option (Name × CastFn) :=
+/-- The description of the constant `n` as a cast, if it is one: an entry of
+`castFns`, or a definition whose body only applies a cast to one of the
+parameters of the definition, as in
+
+    def coerce {α β : Type} (h : α = β) (a : α) : β := h ▸ a
+
+An application of such a definition is then checked as an application of
+the cast. `fuel` bounds the number of definitions that are unfolded. -/
+def castFnOf (env : Environment) (n : Name) (fuel : Nat := 8) :
+    Option CastFn :=
+  match castFns.lookup n, fuel with
+  | some fn, _ => some fn
+  | none, 0 => none
+  | none, fuel + 1 => do
+    let info ← env.find? n
+    -- The value of a theorem is a proof.
+    if info matches .thmInfo _ then failure
+    let (params, body) := body 0 (← info.value? (allowOpaque := true))
+    let .const f _ := body.getAppFn | failure
+    let fn ← castFnOf env f fuel
+    let args := body.getAppArgs
+    if args.size != fn.arity then failure
+    let .bvar i := args[fn.value]! | failure
+    if i >= params then failure
+    return { fn with value := params - 1 - i, arity := params }
+where
+  /-- The number of parameters of a function, and its body. -/
+  body (params : Nat) : Expr → Nat × Expr
+    | .lam _ _ b _ => body (params + 1) b
+    | .mdata _ e => body params e
+    | e => (params, e)
+
+/-- The description as a cast of a term that is a constant. -/
+def castFn? (env : Environment) (e : Expr) : Option (Name × CastFn) :=
   match e with
-  | .const n _ => castFns.find? (·.1 == n)
+  | .const n _ => (castFnOf env n).map (n, ·)
   | _ => none
 
-/-- Calls `k` for each application of a function of `castFns` in the term
-`e`, with the name of the function, the type of the value and its type after
-the cast. An application with fewer arguments than `arity` is examined as
-if it were applied to variables. Types are not visited, because they are
-erased. -/
-partial def forEachCast (e : Expr) (k : Name → Expr → Expr → MetaM Unit) :
-    MetaM Unit := do
-  if (e.find? (castFn? · |>.isSome)).isNone then return
+/-- Calls `k` for each application of a cast (see `castFnOf`) in the term
+`e`, with the name and the description of the function, the type of the
+value and its type after the cast. An application with fewer arguments than
+`arity` is examined as if it were applied to variables. Types are not
+visited, because they are erased. -/
+partial def forEachCast (e : Expr)
+    (k : Name → CastFn → Expr → Expr → MetaM Unit) : MetaM Unit := do
+  let env ← getEnv
+  if (e.find? (castFn? env · |>.isSome)).isNone then return
   let rec visit (e : Expr) : StateRefT (Std.HashSet Expr) MetaM Unit := do
     match e with
     | .app .. | .const .. =>
@@ -296,14 +336,14 @@ partial def forEachCast (e : Expr) (k : Name → Expr → Expr → MetaM Unit) :
       modify (·.insert e)
       let f := e.getAppFn
       let args := e.getAppArgs
-      match castFn? f with
-      | some (fn, { value, arity }) =>
+      match castFn? env f with
+      | some (name, fn) =>
         let applied (args : Array Expr) : MetaM Unit := do
-          k fn (← inferType args[value]!)
-            (← inferType (mkAppN f args[*...arity]))
-        if args.size >= arity then applied args
+          k name fn (← inferType args[fn.value]!)
+            (← inferType (mkAppN f args[*...fn.arity]))
+        if args.size >= fn.arity then applied args
         else
-          let missing := arity - args.size
+          let missing := fn.arity - args.size
           forallBoundedTelescope (← inferType e) (some missing) fun xs _ =>
             if xs.size == missing then applied (args ++ xs) else pure ()
       | none => if !f.isConst then visit f
@@ -394,8 +434,8 @@ def referenceNotCompiled? (notCompiled : NameSet) (n : Name) :
     not represent in the same way."
 
 /-- The reason for which the check rejects the declaration `n`, if it
-applies a function of `castFns` to two types whose representations differ,
-or `unsafeCast` to two types whose representations cannot be compared. -/
+applies a cast to two types whose representations differ, or a cast
+without a proof to two types whose representations cannot be compared. -/
 def rejectedCast? (n : Name) : MetaM (Option MessageData) := do
   let some info := (← getEnv).find? n | return none
   -- A proof is erased.
@@ -403,7 +443,7 @@ def rejectedCast? (n : Name) : MetaM (Option MessageData) := do
   if ← isProp info.type then return none
   let some value := info.value? (allowOpaque := true) | return none
   let rejected ← IO.mkRef none
-  forEachCast value fun fn src dst => do
+  forEachCast value fun name fn src dst => do
     if (← rejected.get).isSome then return
     -- Each type is printed on one line.
     let printed (type : Expr) : MetaM String :=
@@ -413,10 +453,10 @@ def rejectedCast? (n : Name) : MetaM (Option MessageData) := do
       (do return (← repOf src).compare (← repOf dst)) fun e => do
         throwError "the check of casts cannot compare the types \
           {← printed src} and {← printed dst} of an application of \
-          {.ofConstName fn}: {e.toMessageData}"
+          {.ofConstName name}: {e.toMessageData}"
     -- A cast by a proof between two types that are not known is accepted:
     -- `cast` itself is one, and the proof is normally genuine.
-    let unchecked := verdict == .unknown && fn == ``unsafeCast
+    let unchecked := verdict == .unknown && !fn.byProof
       && !(← isComputedFieldsCast n src dst)
     if verdict == .differ || unchecked then
       let src ← printed src
@@ -429,7 +469,7 @@ def rejectedCast? (n : Name) : MetaM (Option MessageData) := do
           "One of these types is not known where the cast is written (it \
           is a type variable, or it is computed from a value), so OxCaml \
           cannot check that it represents the two types in the same way."
-      rejected.set <| some m!"{.ofConstName fn} changes the type of a \
+      rejected.set <| some m!"{.ofConstName name} changes the type of a \
         value from {src} to {dst}. {reason} Remove the cast, or pass \
         {allowCastsOption} to ocamlopt, which accepts such casts: the \
         behaviour of the program is then undefined where it reads the \

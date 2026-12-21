@@ -277,7 +277,11 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   where the proof is `sorry`, an axiom or `lcProof`. Lean's compiler erases
   both. The casts by a proof are `cast`, `Eq.mp`, `Eq.mpr`, `h ▸ e`, a
   rewrite of a type by a tactic, and the recursors of `Eq` and `HEq` to
-  which Lean elaborates these.
+  which Lean elaborates these, with their variants (`Eq.ndrec_symm`). A
+  definition whose body only applies one of these functions to one of its
+  parameters is a cast too, in Lean's libraries and in the program:
+  `def coerce {α β : Type} (h : α = β) (a : α) : β := h ▸ a` is accepted,
+  and each application of `coerce` is checked as an application of `cast`.
 
   When a module is compiled, every application of one of these functions
   in its definitions is examined, with the two types that Lean's
@@ -305,7 +309,8 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   provided that the type of the field mentions every type parameter of the
   structure. `IO.Ref α` and `IO.Promise α` are structures whose only field
   is a pointer of an opaque type, and they are not replaced: `Ref.get`
-  reads an `α`. The type `T._impl` by which Lean implements a type `T` with computed
+  reads an `α`. The type `T._impl` by which Lean implements a type `T`
+  with computed
   fields is replaced by `T`. Two types then have the same representation
   in these cases only:
   - both are types of types or of proofs, whose values Lean erases;
@@ -387,11 +392,13 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   - A cast by a proof between two types that are not known where the cast
     is written. `cast`, `Eq.mp` and the recursors of `Eq` relate two type
     variables wherever they are used with a genuine proof, so these are
-    accepted. A function `def coerce {α β : Type} (h : α = β) (a : α) : β
-    := h ▸ a` is accepted, and `coerce sorry Shape.dot` then has any type.
-    The same holds for a `match` on a proof of equality, and for the
-    eliminator of a proposition that the program declares with indices, as
-    `Eq` is.
+    accepted. The check follows such a cast to its uses only through a
+    definition whose body is the cast of a parameter. A function that does
+    more, such as
+    `def first {α β : Type} (h : α = β) (p : α × Nat) : β := h ▸ p.1`, is
+    accepted, and `first sorry (Shape.dot, 0)` then has any type. The same
+    holds for a `match` on a proof of equality, and for the eliminator of a
+    proposition that the program declares with indices, as `Eq` is.
   - A function declared with `@[extern]`. A C function can return its
     argument at any type. A Lean function exported with `@[export]` is
     called through an `@[extern]` declaration of the same C name, whose

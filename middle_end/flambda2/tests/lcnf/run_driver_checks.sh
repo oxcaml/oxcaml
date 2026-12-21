@@ -6174,7 +6174,8 @@ END
 # and take the constructor index. The other forms are the ways in which Lean
 # changes the type of a value without a check: unsafeCast, also without its
 # argument, and a cast by a proof of equality that is an axiom, sorry or
-# lcProof. Lean itself rejects a cast between two unboxed scalars, so the
+# lcProof, also through a definition that only applies such a cast to its
+# parameter. Lean itself rejects a cast between two unboxed scalars, so the
 # floating-point number is in an option. A parameter of a structure that is
 # a value can select the type of a field, so Entry true and Entry false
 # differ. A reference and a promise contain a pointer of an opaque type, and
@@ -6211,6 +6212,8 @@ def Pick : Bool → Type
 structure Entry (mode : Bool) where
   item : Pick mode
   count : Nat
+axiom paintIsShape : Paint = Shape
+def coerce {α β : Type} (h : α = β) (a : α) : β := h ▸ a
 END
   cat castprelude - > Castvalue.lean <<'END'
 unsafe def paintImpl (s : Shape) : Paint := unsafeCast s
@@ -6258,6 +6261,8 @@ def g (p : Paint) : Shape := Eq.mpr sorry p
 unsafe def g (x : Entry true) : Entry false := unsafeCast x
 unsafe def g (x : IO.Ref Shape) : IO.Ref Paint := unsafeCast x
 unsafe def g (x : IO.Promise Shape) : IO.Promise Paint := unsafeCast x
+def g (s : Shape) : Paint := Eq.ndrec_symm (motive := id) s paintIsShape
+def g (s : Shape) : Paint := coerce sorry s
 END
   while IFS= read -r form; do
     module=$((module + 1))
