@@ -996,19 +996,10 @@ and eval_raw_value_kind env old_value_kind =
     if new_non_consts == old_non_consts
     then old_value_kind
     else Pvariant { consts; non_consts = new_non_consts }
-  | Parrayval old_kind -> (
-    (* We enforce layout support when we use the array (with a primitive),
-       not here. *)
+  | Parrayval old_kind ->
     let loc = Debuginfo.Scoped_location.Loc_unknown in
-    match eval_array_kind env ~loc old_kind with
-    | new_kind ->
-      if new_kind == old_kind then old_value_kind else Parrayval new_kind
-    | exception
-        Error
-          ( _,
-            ( Unsupported_vector_in_product_array | Unsupported_void_in_array
-            | Mixed_product_array _ ) ) ->
-      Pgenval)
+    let new_kind = eval_array_kind env ~loc old_kind in
+    if new_kind == old_kind then old_value_kind else Parrayval new_kind
   | Pgenval | Pintval | Pboxedfloatval _ | Pboxedintval _ | Pboxedvectorval _
   | Pboxedmaskval ->
     old_value_kind

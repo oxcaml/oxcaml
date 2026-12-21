@@ -236,8 +236,11 @@ let pass_mixed (r : #(int * int32_u) with_array) =
   pass r
 
 [%%expect{|
-val pass_mixed : #(int * int32_u) with_array -> #(int * int32_u) array =
-  <fun>
+File "_none_", line 1:
+Error: An unboxed product array element must be formed from all
+       external types (which are ignored by the gc) or all gc-scannable types.
+       But this array operation is instantiated at element layout #(?,int32),
+       which contains the non-scannable layout int32.
 |}]
 
 (* Only flat products of two or four vec128s can represent split vectors. *)
