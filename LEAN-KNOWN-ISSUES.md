@@ -136,9 +136,17 @@ the inputs of the compiler. The last one stands alone.
   `Lean_value.unchecked_pure` answers for the Lean type of the value, or
   for the purity of the function. The guide lists what the types do not
   rule out ("What OxCaml code must not do"): a cyclic value, a function
-  that waits for the thunk or the task that runs it, the unchecked
-  features of OxCaml (`Obj`, `external`, `Marshal`), and the other modules
-  of the runtime.
+  that waits for the thunk or the task that runs it, an exception that
+  escapes from a function passed to Lean code, the unchecked features of
+  OxCaml (`Obj`, `external`, `Marshal`), and the other modules of the
+  runtime. The exception is the one that a client is most likely to meet.
+  Lean code has no exceptions, so the Lean code that called the function
+  is abandoned at the call: its `finally` and `catch` do not run, a lock
+  that it holds stays held, and the client that catches the exception
+  finds the Lean module in the state that it had at the call. The
+  conversions of `Lean_types` raise `Invalid_argument`, so a function that
+  converts a number is such a function (see "An exception from an action
+  that OxCaml code supplies" under "Decisions for the owner").
 - **Lean types that are still one OxCaml type.** A client can pass a
   value of an abstract type applied to one of them where Lean code expects
   it applied to the other, as it could for two structures with one field.
@@ -341,6 +349,24 @@ Small changes that were not made because each involves a choice:
   same count: `lock` raises it, also while it waits, and `unlock` lowers
   it. A lock that one task locks and another unlocks leaves the count of
   the first task raised.
+- **An exception from an action that OxCaml code supplies.** An action
+  that OxCaml code passes to Lean code (`IO α`, `α → IO β`, `BaseIO α`) is
+  an OxCaml function in an interface. An exception that it raises passes
+  through the Lean code that called it, whose `finally` and `catch` do not
+  run. The user guide states this as an obligation of the client, and the
+  types do not rule it out. An action that OxCaml code supplies could have
+  a type of its own, as a pure function has, with a conversion that
+  catches an exception and returns it as a Lean error. The conversion
+  applies the function inside a handler when the token of the state
+  arrives, so it needs the number of parameters that precede the token:
+  one conversion for each number, or a wrapper that the interface
+  generates. Only an action of `IO` has an error that can carry the
+  exception. For `BaseIO`, `ST σ` and `EIO ε` the program would stop with
+  a message. Every position in which OxCaml code supplies an action would
+  change, which is a parameter of about 900 values of `Init`, `Std` and
+  `Lean`, and every client that passes an action would name the
+  conversion. A pure function needs nothing more: the conversion
+  `Lean_value.unchecked_pure` already states that it has no effect.
 - **The pinned Lean installer in CI.** `.github/workflows/build.yml` now
   pins elan 4.5.0, and checks a SHA-256 digest for each architecture
   (x86_64 and aarch64 Linux). Both digests were obtained from the GitHub

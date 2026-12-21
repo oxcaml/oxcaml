@@ -448,6 +448,21 @@ out the following, and compiled Lean code does not check for it.
   to Lean code must not force the thunk that it computes, or wait for the
   task that runs it, which it could reach through a reference. The program
   then waits indefinitely.
+- **An exception that escapes from a function passed to Lean code.** A
+  function that OxCaml code passes to Lean code, as an action or as a pure
+  function, must not let an exception escape. Lean code has no exceptions:
+  its `try`, `catch` and `finally` concern the errors that an action
+  returns. An action reports a failure by returning one, as in
+  `Error (Init__System__IOError.io_user_error "no such entry")`. If an
+  exception escapes, the Lean code that called the function is abandoned
+  at the call. Its `finally` and `catch` do not run, and a lock that it
+  holds stays held. The OxCaml code that catches the exception finds the
+  Lean module in the state that it had at the call: a flag that the Lean
+  code would have reset is still set, and a later call that takes the lock
+  waits indefinitely. This includes the `Invalid_argument` that the
+  conversions of `Lean_types` raise, such as `Lean_types.Uint8.of_int` for
+  256. A function checks the number, or catches the exception, before it
+  returns to Lean code.
 - **The unchecked features of OxCaml.** `Obj`, an `external` declaration
   and `Marshal` can produce a value of an abstract type of `Lean_types` or
   `Lean_value` that their conversions would not return. Such a value has
