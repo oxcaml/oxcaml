@@ -192,23 +192,6 @@ any_exists() {
 # run it.
 in_dir=(sh -c 'cd "$1" && shift && exec "$@"' sh)
 
-# A client compiled against the interface of a Lean module cannot be linked
-# with the module once the module has changed, even under -opaque.
-check_stale_interface() {
-  echo 'def word : String := "hello"' > Swap.lean
-  compile -c -opaque Swap.lean
-  cat > swap_client.ml <<END
-let () =
-  Lean_program.start ();
-  print_endline Swap.word
-END
-  compile -c swap_client.ml
-  echo 'def word : Bool := true' > Swap.lean
-  compile -c -opaque Swap.lean
-  fails_with "inconsistent assumptions over interface Swap" \
-    "${ocamlopt[@]}" "${link_flags[@]}" Swap.cmx swap_client.cmx -o swap.exe
-}
-
 # Several Lean modules, or the LCNF files of several modules, can be
 # compiled by one command. With -c -o, several such inputs are rejected, as
 # several OxCaml files are.
@@ -239,17 +222,6 @@ END
     "${ocamlopt[@]}" "${flags[@]}" -c -o multi.cmx Multia.lcnf Multib.lcnf
   fails_with "incompatible with compiling multiple files" \
     "${ocamlopt[@]}" "${flags[@]}" -c -o multi.cmx Multia.lean Multib.lean
-}
-
-# A Lean unit compiled after an OxCaml file by the same command does not
-# refer to the C primitives that the OxCaml file declares.
-check_primitives_of_earlier_files() {
-  echo 'external stub : int -> int = "c_stub_defined_nowhere"' \
-    > primitives.ml
-  echo 'def main : IO Unit := IO.println "no stub"' > Afterprims.lean
-  compile -c primitives.ml Afterprims.lean
-  link Afterprims.cmx -o afterprims.exe
-  runs afterprims.exe 0 'no stub\n'
 }
 
 # The units of an archive, in order.
@@ -326,33 +298,6 @@ check_archive_order() {
       "$PWD/archive.second"
     return 1
   fi
-}
-
-# A module imported only for the effect of its initialiser must be linked,
-# and is initialised before the module that imports it. The driver learns
-# from the .lcnf file of an imported module whether the module has
-# initialisers. A compilation fails if that file is missing, since the
-# module would otherwise not be linked from an archive.
-check_imported_initialisers() {
-  echo 'initialize seen : IO.Ref (List String) ← IO.mkRef []' > Seen.lean
-  printf 'import Seen\ninitialize seen.modify ("one" :: ·)\n' > Seenone.lean
-  cat > Seenmain.lean <<END
-import Seen
-import Seenone
-def main : IO Unit := do IO.println (← seen.get)
-END
-  compile -c Seen.lean
-  compile -c Seenone.lean
-  compile -c Seenmain.lean
-  link Seen.cmx Seenone.cmx Seenmain.cmx -o seen.exe
-  runs seen.exe 0 '[one]\n'
-  fails_with "No implementations provided" \
-    "${ocamlopt[@]}" "${link_flags[@]}" Seen.cmx Seenmain.cmx -o seen.exe
-  mv ../_lean/Seenone.lcnf Seenone.lcnf.kept
-  fails_with "Seenone.lcnf, a file of the Lean unit Seenone, is missing" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Seenmain.lean
-  mv Seenone.lcnf.kept ../_lean/Seenone.lcnf
-  compile -c Seenmain.lean
 }
 
 # A module that is imported only for the effect of its initialiser is
@@ -2828,27 +2773,6 @@ make_test_library() {
   : > checks_lean_library.made
 }
 
-# -lean-make-library builds a complete library, and writes only into a
-# directory that does not exist or is empty.
-check_library_make() {
-  make_test_library
-  if [ ! -f checks_lean_library/lean_lib.cmxa ] \
-      || [ ! -f checks_lean_library/Init__Prelude.cmx ]; then
-    echo "  the library checks_lean_library is not complete"
-    return 1
-  fi
-  rm -rf notempty
-  mkdir notempty
-  echo file > notempty/file
-  fails_with "notempty exists and is not an empty directory" \
-    "${ocamlopt[@]}" -O3 -lean "$lean" -lean-make-library notempty \
-      -lean-modules Init.Prelude
-  if [ "$(ls notempty)" != file ]; then
-    echo "  making a library into notempty wrote there"
-    return 1
-  fi
-}
-
 # Prints the paths of the files below a directory, relative to it.
 files_below() {
   (cd "$1" && find . -type f | sed 's|^\./||' | sort)
@@ -4169,48 +4093,6 @@ END
   fi
 }
 
-# -lean-deps prints the modules imported by each Lean file, as
-# ocamldep -modules does, and writes no file. This holds even when none of
-# the imported modules has been compiled and there is no Lean directory or
-# library.
-check_lean_deps() {
-  local output expected
-  rm -rf deps
-  mkdir deps
-  printf 'import Std.Data.HashMap\nimport Mine.Helper\ndef x : Nat := 1\n' \
-    > deps/Two.lean
-  printf 'def y : Nat := 2\n' > deps/None.lean
-  printf 'prelude\nimport Init.Core\ndef z : Nat := 3\n' > deps/Prelude.lean
-  printf 'module\nimport Init.Core\npublic def w : Nat := 4\n' \
-    > deps/Modfile.lean
-  printf 'module\npublic import allowed\n' > deps/Allowed.lean
-  printf 'prelude\nimport «module»\n' > deps/Quoted.lean
-  files_below deps > deps.before
-  output=$(cd deps && "${ocamlopt[@]}" -lean "$lean" -lean-deps Two.lean \
-    None.lean \
-    Prelude.lean Modfile.lean Allowed.lean Quoted.lean 2> ../deps.log) \
-    || { echo "  -lean-deps fails; see $PWD/deps.log"; return 1; }
-  expected="Two.lean: Init Std.Data.HashMap Mine.Helper
-None.lean: Init
-Prelude.lean: Init.Core
-Modfile.lean: -lean-module Init Init.Core
-Allowed.lean: -lean-module Init allowed
-Quoted.lean: module"
-  if [ "$output" != "$expected" ]; then
-    echo "  -lean-deps prints something other than the imports"
-    return 1
-  fi
-  files_below deps > deps.after
-  if ! cmp -s deps.before deps.after; then
-    echo "  -lean-deps wrote into $PWD/deps"
-    return 1
-  fi
-  printf 'import\n' > deps/Bad.lean
-  fails_with "Bad.lean" \
-    "${in_dir[@]}" deps "${ocamlopt[@]}" -lean "$lean" -lean-deps None.lean \
-    Bad.lean
-}
-
 # -lean-deps writes a space in the name of a file as ocamldep does, preceded
 # by a backslash.
 check_lean_deps_spaces() {
@@ -4877,19 +4759,6 @@ object fields; at most 254 object fields are supported" "$ret" \
 (decl "x" dep () "tobj" (noloc) default (init "act"))'
 }
 
-# A function with more parameters than OxCaml allows is rejected, with a
-# message that names the function.
-check_too_many_parameters() {
-  local i params="" sum="0"
-  for i in $(seq 1 130); do
-    params="$params (x$i : Nat)"
-    sum="$sum + x$i"
-  done
-  echo "@[noinline] def wide$params : Nat := $sum" > Wideparams.lean
-  fails_with "declaration wide has 130 parameters; at most 126 are supported" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Wideparams.lean
-}
-
 # A constructor with scalar fields and more than 254 other fields is
 # rejected, with a message that names the type. An OxCaml block cannot have
 # that many fields before its scalar fields. A constructor with 254 other
@@ -4939,82 +4808,6 @@ check_wide_constructors() {
   } > Spillname.lean
   link Spillname.lean -o spillname.exe
   runs spillname.exe 0 '42 8\n'
-}
-
-# With -lean-stub-missing-externs, a call to a primitive that the runtime
-# lacks compiles. Warning 223 [lean-unsupported] reports it once for each
-# declaration that calls the primitive: here [main] and the boxed version
-# that Lean generates for the primitive. -warn-error +223 makes the warning
-# an error. When run, the call fails with a message that names the
-# function, the place where it is used and the option. The call is a
-# constant subterm of [main], which stays in [main], so the message names
-# [main] and not a closed term.
-#
-# In a module of Lean's libraries the call is not reported. The library
-# module of the check is one that the user did not compile, as in
-# check_missing_primitive.
-#
-# The option does not change a call to a C function of the program. The
-# call is compiled as a call and is not reported, and the program runs as
-# it does without the option.
-check_stubbed_extern() {
-  local log site
-  local stub=("${flags[@]}" -lean-stub-missing-externs)
-  local unsupported="Lean module Stubbed: unsupported; the program fails if \
-it reaches this code: in"
-  local reason="noSuchFunction is the primitive lean_no_such_function, which \
-the OxCaml Lean runtime does not implement"
-  cat > Stubbed.lean <<END
-@[extern "lean_no_such_function"] opaque noSuchFunction : Nat → Nat
-def main : IO Unit := IO.println (noSuchFunction 3)
-END
-  new_log compile.log
-  if ! "${ocamlopt[@]}" "${stub[@]}" -c Stubbed.lean > "$log" 2>&1; then
-    echo "  $check: ocamlopt -lean-stub-missing-externs -c Stubbed.lean" \
-      "failed; see $PWD/$log"
-    return 1
-  fi
-  for site in "noSuchFunction._boxed (Stubbed.lean:1)" \
-      "main (Stubbed.lean:2)"; do
-    if [ "$(grep -c -F -e "Warning 223 [lean-unsupported]: $unsupported \
-$site: $reason" "$log")" != 1 ]; then
-      echo "  $check: ocamlopt -lean-stub-missing-externs -c Stubbed.lean" \
-        "did not print warning 223 once for $site; see $PWD/$log"
-      return 1
-    fi
-  done
-  link Stubbed.cmx -o stubbed.exe
-  fails_with "lean_no_such_function, used in main (Stubbed.lean:2), is not \
-implemented in the OxCaml Lean runtime; it was compiled with \
--lean-stub-missing-externs\")" ./stubbed.exe
-  fails_with "Error (warning 223 [lean-unsupported]): $unsupported main \
-(Stubbed.lean:2): $reason" \
-    "${ocamlopt[@]}" "${stub[@]}" -warn-error +223 -c Stubbed.lean
-  cat > Stubbedlibrary.lean <<END
-@[extern "lean_no_such_function"] opaque noSuchFunction : Nat → Nat
-@[noinline] def callMissing (n : Nat) : Nat := noSuchFunction n
-END
-  cat > Usesstubbed.lean <<END
-import Stubbedlibrary
-def main (args : List String) : IO Unit :=
-  IO.println (if args.isEmpty then 0 else callMissing 3)
-END
-  run_in . "$lean" -o ../_lean/Stubbedlibrary.olean Stubbedlibrary.lean
-  link -lean-stub-missing-externs -warn-error +223 Usesstubbed.lean \
-    -o usesstubbed.exe
-  runs usesstubbed.exe 0 '0\n'
-  cat > Calledextern.lean <<END
-@[extern "lcnf_test_add"] opaque add : UInt64 → UInt64 → UInt64
-def main : IO Unit := IO.println (add 20 22)
-END
-  cat > calledextern_stubs.c <<END
-#include <stdint.h>
-uint64_t lcnf_test_add(uint64_t x, uint64_t y) { return x + y; }
-END
-  compile -lean-stub-missing-externs -warn-error +223 -c Calledextern.lean \
-    calledextern_stubs.c
-  link Calledextern.cmx calledextern_stubs.o -o calledextern.exe
-  runs calledextern.exe 0 '42\n'
 }
 
 # Without -lean-stub-missing-externs, a call to a function of Lean's runtime
@@ -5234,24 +5027,6 @@ END
   if [ ! -f kept/_lean/Init__Prelude.cmx ]; then
     echo "  $check: the failure of bad.ml removed the .cmx files of the" \
       "units of Lean's libraries; see $PWD/kept/_lean"
-    return 1
-  fi
-}
-
-# Compiling a Lean module neither replaces nor removes a file that is beside
-# its outputs and is not one of them, and leaves no other file there.
-check_files_beside_outputs() {
-  local files
-  rm -rf beside
-  mkdir beside
-  echo 'def beside : Nat := 1' > beside/Beside.lean
-  echo kept > beside/Beside.cmx.tmp
-  compile -c beside/Beside.lean
-  files=$(LC_ALL=C ls beside | tr '\n' ' ')
-  if [ "$(cat beside/Beside.cmx.tmp 2> /dev/null)" != kept ] || [ "$files" != \
-      "Beside.cmi Beside.cmx Beside.cmx.tmp Beside.lean Beside.o " ]; then
-    echo "  $check: compiling beside/Beside.lean changed Beside.cmx.tmp, or" \
-      "left a file that is not an output; see $PWD/beside"
     return 1
   fi
 }
@@ -8885,17 +8660,17 @@ END
 # The checks, in the order in which they run. Some use files that an earlier
 # check has left.
 checks=(
-  stale_interface several_inputs archive_order imported_initialisers
+  several_inputs archive_order
   scalar_type_names array_element_types entry_point computed_field_types
   unsafe_declarations lean_directory_owner entry_point_record
-  string_scan_bound handwritten_interface library_make library_compile_link
+  string_scan_bound handwritten_interface library_compile_link
   library_errors library_parallel lower_case_units manifests
   library_export library_units library_from_export
-  lean_units_in_archives lean_deps lean_version
+  lean_units_in_archives lean_version
   files_of_imports files_changed_during_command
   needed_lean
   closed_standard_streams
-  malformed_lcnf too_many_parameters stubbed_extern missing_primitive
+  malformed_lcnf missing_primitive
   unsupported_warning packed_imports descriptors_of_dropped_children
   descriptors_across_domains spawn_after_failed_flush polling_cost
   last_line_without_newline opening_cost nonblocking_standard_input
@@ -8915,10 +8690,10 @@ checks=(
   refinement_at_join_points abandoned_comparison
   type_variables distinct_names
   reserved_names description_modules
-  primitives_of_earlier_files main_not_last value_parameters
+  main_not_last value_parameters
   types_with_invariants proof_parameters small_unboxed_fields
   unchecked_values small_integers pure_functions
-  library_units_kept files_beside_outputs for_pack quoted_module_in_archive
+  library_units_kept for_pack quoted_module_in_archive
   compiler_in_version_record options_of_generated_files common_mistakes
   options_that_do_not_apply backend_flags_of_command_line lcnf_without_runtime
   installed_licence needed_units runtime_of_link ordinary_link

@@ -1,0 +1,54 @@
+; The checks of the driver: how it compiles and links Lean modules, and what
+; OxCaml code can do through the interfaces that it sees. Each check is a cram
+; test. Its commands run the compiler through ocamlopt_lean (see
+; ../tools/ocamlopt_lean.ml), in a directory of their own.
+;
+; The expected output of a check contains no path, time or process number. A
+; command that must fail writes its diagnostic to a file, so that the check
+; records its exit status, and grep -o then prints the part of the
+; diagnostic that the check is about.
+
+(cram
+ (enabled_if
+  (= %{context_name} main))
+ (alias runtest-lean)
+ (runtest_alias false)
+ (timeout 1800)
+ (setup_scripts setup.sh)
+ (deps
+  %{bin:ocamlopt_lean}
+  ../lean_backend.key
+  lean_seed))
+
+(cram
+ (applies_to library_make)
+ (deps small_library))
+
+; The Lean directory with which each check starts. Without it, every check
+; would first compile the exporter and the units of Lean's libraries that its
+; modules use.
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets
+  (dir lean_seed))
+ (deps
+  Seed.lean
+  ../lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (run ocamlopt_lean -O3 -lean-dir lean_seed -c Seed.lean)))
+
+; A small library for the checks of -lean-library. Init is much larger.
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets
+  (dir small_library))
+ (deps
+  ../lean_backend.key)
+ (action
+  (run ocamlopt_lean -lean-make-library small_library -lean-modules
+   Init.Data.Repr)))

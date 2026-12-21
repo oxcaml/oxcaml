@@ -183,10 +183,11 @@ runtest-sancov: compiler
 # LEAN_TEST_IMPORT_ALL is set in the environment, since their first build
 # takes about an hour and 18 GB of memory.
 #
-# The test modules and the checks of the runtime are dune rules, under the
-# alias runtest-lean. They use the compiler, the runtime and the exporter of
-# the build. LEAN_TEST_SEED is the seed of the randomised checks of
-# runtime_checks.ml. A failure of these checks reports the seed.
+# The test modules, the checks of the runtime and some of the checks of the
+# driver are dune rules, under the alias runtest-lean. They use the compiler,
+# the runtime and the exporter of the build. LEAN_TEST_SEED is the seed of
+# the randomised checks of runtime_checks.ml. A failure of these checks
+# reports the seed.
 #
 # The other tests are scripts, which use the installed compiler. They run in
 # a subdirectory of LEAN_TESTS_DIR whose name is a checksum of the installed
