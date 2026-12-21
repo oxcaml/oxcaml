@@ -381,7 +381,10 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
           ~dir:(Lean_paths.real_path_components ~realpath ~readlink library)
       then raise (Error (Output_in_library { output = target; library })))
     !Oxcaml_flags.lean_library;
-  Compmisc.init_path ();
+  (* The files are looked up in the load path of the linker, which the caller
+     has initialised. A link without Lean code therefore looks up each file
+     once, reads each manifest once and reports each alert once, as the linker
+     alone does. *)
   let libraries = List.map (read_archive ~lib_ext) objects in
   let marker = lazy (runtime_marker ~lib_ext objects libraries) in
   let found =
@@ -537,6 +540,8 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
             [ Lean_paths.explicit (output_prefix ^ obj_ext) ]
         | (_, (None | Some (_, _, None))) :: _ | [] -> []
       in
+      (* The linker searches the directories added above. *)
+      Compmisc.init_path ();
       List.concat
         (List.mapi (fun index file -> added_before index @ [ file ]) objects)
       @ added_before (List.length objects)

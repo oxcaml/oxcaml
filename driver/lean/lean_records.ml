@@ -560,15 +560,28 @@ let runtime_archive_marker ~archive (info : Cmx_format.library_infos) =
 
 let runtime_marker_crc ~lib_ext =
   let archive = Lean_paths.runtime_archive ^ lib_ext in
+  let installed =
+    Misc.expand_directory Config.standard_library Lean_paths.runtime_dir
+    / archive
+  in
+  (* The driver adds the directory of the installed runtime after the visible
+     directories of the command. The linker therefore takes the archive from
+     the visible part of the load path, then from that directory, then from
+     the hidden part. The hidden part is only searched in the last case, as
+     the search can read a manifest that the link does not otherwise read. *)
+  let is_visible =
+    List.exists (String.equal archive) (Load_path.get_visible ()).basenames
+    || List.exists
+         (fun (dir : Clflags.include_dir) ->
+           Sys.file_exists (dir.path / archive))
+         (Load_path.get_paths ()).visible
+  in
   let found =
-    match Load_path.find archive with
-    | found -> Some found
-    | exception Not_found ->
-        let path =
-          Misc.expand_directory Config.standard_library Lean_paths.runtime_dir
-          / archive
-        in
-        if Sys.file_exists path then Some path else None
+    if (not is_visible) && Sys.file_exists installed then Some installed
+    else
+      match Load_path.find archive with
+      | found -> Some found
+      | exception Not_found -> None
   in
   match found with
   | None -> None

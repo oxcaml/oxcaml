@@ -232,11 +232,11 @@ let main unix ~realpath ~readlink ~symlink argv ppf
           | Some name -> name
           | None -> Compiler.default_executable_name
       in
+      Compmisc.init_path ();
       let objs =
         Lean_frontend.link_inputs ~realpath ~readlink lean_compilers
           (Compenv.get_objfiles ~with_ocamlparam:true)
       in
-      Compmisc.init_path ();
       Compmisc.with_ppf_dump ~file_prefix:target (fun ppf_dump ->
           Compiler.link
             ~ppf_dump objs target);

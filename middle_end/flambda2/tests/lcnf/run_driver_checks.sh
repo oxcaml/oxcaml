@@ -5299,7 +5299,11 @@ check_runtime_of_link() {
 }
 
 # A link without any unit compiled from Lean does not depend on the Lean
-# runtime. It succeeds when the installed runtime lacks its interfaces.
+# runtime. It succeeds when the installed runtime lacks its interfaces. It
+# looks up its files as the linker alone does: a library that is found by
+# the automatic inclusion of its directory gives one alert, and a hidden
+# manifest that no file is looked up in is not read, also when an archive
+# has a unit of a project named Lean_from_lcnf.
 check_ordinary_link() {
   local where entry
   where=$("${ocamlopt[0]}" -where)
@@ -5318,6 +5322,23 @@ check_ordinary_link() {
   run_in ordinary env OCAMLLIB="$PWD/ordinary/lib" "${ocamlopt[0]}" \
     first.cmx second.cmx -o plain.exe
   (cd ordinary && runs plain.exe 0 '42')
+  new_log alerts.log
+  if ! (cd ordinary && "${ocamlopt[0]}" unix.cmxa first.cmx second.cmx \
+      -o alert.exe) > "$log" 2>&1 \
+      || [ "$(grep -c ocaml_deprecated_auto_include "$log")" != 1 ]; then
+    echo "  $check: the link with unix.cmxa failed, or did not give one" \
+      "alert; see $PWD/$log"
+    return 1
+  fi
+  echo 'let x = 42' > ordinary/lean_from_lcnf.ml
+  echo 'let () = print_int Lean_from_lcnf.x' > ordinary/other.ml
+  export MANIFEST_FILES_ROOT=.
+  run_in ordinary "${ocamlopt[0]}" -c lean_from_lcnf.ml other.ml
+  run_in ordinary "${ocamlopt[0]}" -a lean_from_lcnf.cmx other.cmx \
+    -o project.cmxa
+  run_in ordinary "${ocamlopt[0]}" -H-manifest absent project.cmxa \
+    first.cmx second.cmx -o hidden.exe
+  (cd ordinary && runs hidden.exe 0 '42')
 }
 
 # At the end of the program, the dropped promises are found before the

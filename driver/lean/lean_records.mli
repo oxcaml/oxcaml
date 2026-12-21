@@ -122,10 +122,10 @@ val runtime_marker_crc : lib_ext:string -> string option
 (** The digest of the interface [Lean_from_lcnf] of the runtime that the driver
     adds to a link, as the [lean_runtime] archive records it (see
     {!runtime_archive_marker}). The archive is located as the linker would
-    locate it (in the load path, then in [+lean_runtime]). The result is [None]
-    if there is no such archive. The interface is never looked up by its own
-    name in the load path, where it could be a project's module of the same
-    name. *)
+    locate it: in the visible part of the load path, then in [+lean_runtime],
+    then in the hidden part of the load path. The result is [None] if there is
+    no such archive. The interface is never looked up by its own name in the
+    load path, where it could be a project's module of the same name. *)
 
 val check_marker :
   file:string ->

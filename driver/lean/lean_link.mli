@@ -62,4 +62,6 @@ val link_inputs :
   string list
 (** Returns the files from which to link an executable, given the files on the
     command line, as described for {!Lean_frontend.link_inputs}.
-    [compile_entry_point] compiles the generated unit that runs [main]. *)
+    [compile_entry_point] compiles the generated unit that runs [main]. The
+    caller initialises the load path before the call. If the function adds
+    directories to the search path, it initialises the load path again. *)
