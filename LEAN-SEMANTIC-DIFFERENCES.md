@@ -322,7 +322,9 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     applications of one opaque type are the same only if their arguments
     are identical, since the functions of that type can depend on them;
   - both are function types, their argument types have the same
-    representation, and so have their result types;
+    representation, and so have their result types. For two dependent
+    function types, the result types are compared with one variable for
+    the argument;
   - both are applications of the same inductive type or of the same type
     of the runtime (`Nat`, `Array`, `String`), and their arguments that
     are types have the same representation, in order. A parameter that

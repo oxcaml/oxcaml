@@ -73,6 +73,16 @@ inductive Rep where
   | unknown (head : Expr) (args : Array Rep)
   deriving Inhabited
 
+/-- Replaces a variable in the terms of a representation. -/
+partial def Rep.replace (x by_ : Expr) : Rep → Rep
+  | .erased => .erased
+  | .opaque head args => .opaque head (args.map (·.replace x by_))
+  | .fn dom cod => .fn (dom.replace x by_) (cod.replace x by_)
+  | .data type args fields =>
+    .data type (args.map (·.replace x by_)) (fields.map (·.replace x by_))
+  | .unknown head args =>
+    .unknown (head.replaceFVar x by_) (args.map (·.replace x by_))
+
 /-- The result of the comparison of the representations of two types. The
 result is `unknown` if the comparison depends on a type that is not known
 where the cast is written. -/
@@ -144,7 +154,8 @@ def implemented (n : Name) : CoreM Name := do
 /-- The representation of a type. A structure that Lean's compiler
 represents as its only field (`hasTrivialStructure?`) has the representation
 of that field. -/
-partial def repOf (type : Expr) (visiting : List Expr := []) : MetaM Rep := do
+partial def repOf (type : Expr) (visiting : List Expr := [])
+    (depth : Nat := 0) : MetaM Rep := do
   if ← isProp type then return .erased
   let type ← whnfEta type
   let env ← getEnv
@@ -153,17 +164,20 @@ partial def repOf (type : Expr) (visiting : List Expr := []) : MetaM Rep := do
   match type with
   | .sort _ => return .erased
   | .forallE n d b bi =>
-    let dom ← repOf d visiting
+    let dom ← repOf d visiting depth
     withLocalDecl n bi d fun x => do
-      match ← repOf (b.instantiate1 x) visiting with
+      match ← repOf (b.instantiate1 x) visiting (depth + 1) with
       | .erased => return .erased
-      | cod => return .fn dom cod
+      -- The bound variable is named after the number of enclosing function
+      -- types, so that two equal dependent function types are the same.
+      | cod => return .fn dom (cod.replace x (mkConst (.num `_bound depth)))
   | _ =>
     let head := type.getAppFn
     let args := type.getAppArgs
     let .const n us := head | return .unknown head (← allArgs args)
     -- A quotient is represented as a value of the type that it divides.
-    if n == ``Quot && args.size == 2 then return ← repOf args[0]! visiting
+    if n == ``Quot && args.size == 2 then
+      return ← repOf args[0]! visiting depth
     let some (.inductInfo _) := env.find? n
       | return .unknown head (← allArgs args)
     let trivial? ←
@@ -194,7 +208,7 @@ partial def repOf (type : Expr) (visiting : List Expr := []) : MetaM Rep := do
       let fields ← instantiateForall (ctor.instantiateTypeLevelParams us)
         args[*...info.numParams]
       forallBoundedTelescope fields (some (info.fieldIdx + 1)) fun xs _ => do
-        repOf (← inferType xs[info.fieldIdx]!) visiting
+        repOf (← inferType xs[info.fieldIdx]!) visiting depth
 where
   /-- Whether an argument of a type is a value. A proof, a proposition, a
   predicate, a type and a function to types are not.
@@ -222,7 +236,7 @@ where
         return if values then some (.unknown arg #[]) else none
       else if ← Compiler.LCNF.isPropFormerType type then return none
       else if (← whnfD type).isSort then
-        return some (← repOf arg visiting)
+        return some (← repOf arg visiting depth)
       else return some (.unknown (← whnfEta arg) #[])
   /-- The type of the binder at a position of a constructor's type. -/
   binderType (type : Expr) (position : Nat) : Expr :=
@@ -249,10 +263,20 @@ where
       let ctor ← getConstInfoCtor ctorName
       let type ← instantiateForall (ctor.instantiateTypeLevelParams us) params
       reps := reps ++ (← forallBoundedTelescope type (some ctor.numFields)
-        fun xs _ => xs.filterMapM fun x => do
-          if ← isValue x then
-            return some (← repOf (← inferType x) (applied :: visiting))
-          else return none)
+        fun xs _ => do
+          let fields ← xs.filterMapM fun x => do
+            if ← isValue x then
+              let type ← inferType x
+              return some (← repOf type (applied :: visiting) depth)
+            else return none
+          -- A field on which the type of a later field depends is named
+          -- after its position.
+          return fields.map fun field => Id.run do
+            let mut field := field
+            for x in xs, i in [0:xs.size] do
+              let name := ((`_field).num visiting.length).num i
+              field := field.replace x (mkConst name)
+            return field)
     return reps
 
 /-- A function that returns one of its arguments at another type, and that
@@ -451,7 +475,7 @@ def rejectedCast? (n : Name) : MetaM (Option MessageData) := do
   let some value := info.value? (allowOpaque := true) | return none
   let rejected ← IO.mkRef none
   forEachCast value fun name fn src dst => do
-    if (← rejected.get).isSome then return
+    if (← rejected.get).isSome || src == dst then return
     -- Each type is printed on one line.
     let printed (type : Expr) : MetaM String :=
       return (← ppExpr type).pretty (width := 100000)

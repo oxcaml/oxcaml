@@ -6288,6 +6288,7 @@ unsafe def g {α : Type} (xs : Array α) : Array Nat := unsafeCast xs
 unsafe def g (x : Pick b) : Pick c := unsafeCast x
 unsafe def g (x : Entry b) : Entry c := unsafeCast x
 unsafe def g {α β : Type} (a : α) : β := reinterpret a
+unsafe def g (f : (b : Bool) → Pick b) : (b : Bool) → Pick !b := unsafeCast f
 END
   cat castprelude - > Castforged.lean <<'END'
 inductive Shape._impl where
@@ -6340,6 +6341,13 @@ unsafe def unwrapImpl (ws : Array Wrapped) : Array Shape := unsafeCast ws
   ws.map (·.shape)
 axiom sameSize (n m : Nat) : n = m
 def resize (m : Nat) (v : Vector Shape n) : Vector Shape m := sameSize n m ▸ v
+
+/- A structure with one field that is a dependent function, and that
+function. -/
+structure Reader where
+  read : (b : Bool) → Pick b
+unsafe def readsImpl (xs : Array Reader) : Array ((b : Bool) → Pick b) :=
+  unsafeCast xs
 
 /- A quotient is the value that it contains. -/
 unsafe def keyShapeImpl (key : Key) : Shape := unsafeCast key
