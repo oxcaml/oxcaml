@@ -82,6 +82,19 @@ def sumIndices (xs : List (Nat × Shape)) : Nat :=
 def taggedIndices (xs : List (Tagged Shape)) : List Nat :=
   xs.map fun t => t.val.ctorIdx
 
+/-! The elements of an array that a function of the library maps. That
+function stores the elements at another type while it replaces them. -/
+
+def shapeIndices (xs : Array Shape) : Array Nat :=
+  xs.map (·.ctorIdx)
+
+def paintsOf (xs : Array Shape) : Array Paint :=
+  xs.map fun s =>
+    if s.ctorIdx == 2 then .green else if s.ctorIdx == 3 then .blue else .red
+
+def taggedShapes (xs : Array (Tagged Shape)) : Array Nat :=
+  xs.map fun t => t.val.ctorIdx + t.label.length
+
 def main (args : List String) : IO Unit := do
   let n := 30 + args.length
   let paints := (List.range n).map fun i => (i, paintOf i)
@@ -98,3 +111,7 @@ def main (args : List String) : IO Unit := do
   let opts := (List.range n).map fun i =>
     if i % 2 == 0 then none else some (shapeOf i)
   IO.println s!"rects: {someRect (opts ++ [some (.rect 3 4)])}"
+  let shapeArray := shapes.toArray.map (·.2)
+  IO.println s!"mapped: {shapeIndices shapeArray}"
+  IO.println s!"paints: {(paintsOf shapeArray).map (·.ctorIdx)}"
+  IO.println s!"tagged: {taggedShapes tagged.toArray}"

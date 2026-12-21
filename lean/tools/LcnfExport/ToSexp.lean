@@ -161,8 +161,12 @@ partial def code : Code .impure → M Sexp
             the function that returned the value is determined only by an \
             instance argument. Compute the index in a @[noinline] function \
             whose parameter has the inductive type, and call that."
-        mention typeName
-        pure (.form "ctoridx" #[.name typeName, ← fv x, v])
+        -- The tag of a value of a type of the runtime is left to the
+        -- runtime.
+        if isRuntimeBuiltinType typeName then pure v
+        else
+          mention typeName
+          pure (.form "ctoridx" #[.name typeName, ← fv x, v])
       | _, _ => pure v
     -- A known floating-point number is printed as a literal.
     let v :=

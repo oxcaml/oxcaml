@@ -45,19 +45,6 @@ open Lean Compiler LCNF
 
 namespace LcnfExport
 
-/-- The type whose constructor index a mono value computes. Lean implements
-`T.ctorIdx` as `getObjTagNat`, which returns the tag of the object, and
-inlines it. The type is that of the argument. Types implemented by the
-runtime are left to the runtime. -/
-def ctorIdxType? (types : Std.HashMap FVarId Expr) :
-    LetValue .pure → Option Name
-  | .const ``getObjTagNat _ #[_, .fvar x] _ =>
-    match (types[x]?.map (·.getAppFn) : Option Expr) with
-    | some (.const typeName _) =>
-      if isRuntimeBuiltinType typeName then none else some typeName
-    | _ => none
-  | _ => none
-
 /-- Whether a recovered type is more informative than `lcAny` for the code
 that relies on the types of variables. This is the case for an inductive
 type, applied or not, and for a function type, whose result may be an
@@ -236,6 +223,32 @@ def addArgTypes (types : Types) (args : Array (Arg .pure))
       (if mono == mono' then mono else none,
        if agree then leanType else none)
   return both
+
+/-- The type whose constructor index a mono value computes. Lean implements
+`T.ctorIdx` as `getObjTagNat`, which returns the tag of the object, and
+inlines it. The type is that of the argument.
+
+Lean does not implement the constructor index of a type of the runtime in
+this way. An argument has such a type in the mono code where the code has
+cast the value: the function of the library that maps an array stores its
+elements as values of a structure whose field is a natural number, and
+passes each one to the function that it applies. The type is then the type
+of the argument in the Lean program, where that is known and is another
+inductive type. Otherwise the type of the runtime is returned, and the
+runtime computes the tag. -/
+def ctorIdxType? (types : Types) : LetValue .pure → CoreM (Option Name)
+  | .const ``getObjTagNat _ #[_, .fvar x] _ => do
+    let some (Expr.const typeName _) := types.mono[x]?.map (·.getAppFn)
+      | return none
+    if !isRuntimeBuiltinType typeName then return some typeName
+    let some lctx := types.lean | return some typeName
+    let some decl := lctx.find? x | return some typeName
+    let some (Expr.const leanName _) :=
+        (← monoOfLean? lctx decl.type).map (·.getAppFn)
+      | return some typeName
+    let isInductive := (← getEnv).find? leanName matches some (.inductInfo _)
+    return some (if isInductive then leanName else typeName)
+  | _ => return none
 
 /-- The types of the fields of a constructor in a value of type `type`. These
 are the types given by the type of the constructor, with the parameters of
@@ -524,7 +537,7 @@ partial def collect (types : Types) (known : Std.HashMap FVarId Known)
     { types with mono }
   match c with
   | .let d k =>
-    if let some typeName := ctorIdxType? types.mono d.value then
+    if let some typeName ← ctorIdxType? types d.value then
       modify fun s =>
         { s with ctorIdxTypes := s.ctorIdxTypes.insert d.fvarId typeName }
     let known ←
@@ -656,13 +669,14 @@ def recordCalls (names : Array Name) : M Unit := do
 /-- Records the information of `collect` for the code `c` of the declaration
 `d`. The types of the Lean program, and for a function that Lean's compiler
 created the types of the arguments of its calls, are consulted only if the
-mono types leave a constructor index without its type. A declaration for
-which they suffice is therefore exported from them alone. -/
+mono types leave a constructor index without its type, or with a type of
+the runtime (see `ctorIdxType?`). A declaration for which they suffice is
+therefore exported from them alone. -/
 def collectDecl (d : Decl .pure) (c : Code .pure) : M (Option Known) := do
   let mono := d.params.foldl (fun mono p => mono.insert p.fvarId p.type) {}
   let result ← collect { mono } {} c
   let isLost := (← get).ctorIdxTypes.fold (init := false) fun isLost _ type =>
-    isLost || type == ``lcAny
+    isLost || type == ``lcAny || isRuntimeBuiltinType type
   if !isLost then return result
   let env ← getEnv
   if isLocalFunction env d.name && (← get).calls.isNone then

@@ -56,7 +56,7 @@ structure State where
   code. -/
   casesTypes : Std.HashMap FVarId Name := {}
   /-- The types of the arguments of `getObjTagNat`, indexed by the variable
-  bound to the result, recorded from the mono code. -/
+  bound to the result, recorded from the mono code (see `ctorIdxType?`). -/
   ctorIdxTypes : Std.HashMap FVarId Name := {}
   /-- The types of the arguments of the jumps to each join point, recorded
   from the mono code when the types of the Lean program are consulted (see
