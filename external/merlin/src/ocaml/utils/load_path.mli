@@ -122,6 +122,16 @@ val get_visible : unit -> dirs_and_files
 (** Same as [get_paths ()], except that it returns a [Dir.t list], and doesn't
     include the -H paths. *)
 
+val basenames_of_listed_files : unit -> string list
+(** The basenames that the load path maps to single files, as opposed to the
+    files of include directories. These are the basenames of the entries of
+    the manifests given with [-I-manifest] and [-H-manifest], of the manifests
+    that these include, and of the options [-H-file] and [-Hx-file]. Visible
+    and hidden entries are both listed, in no particular order, and a basename
+    can occur more than once. The file of a basename is the one that {!find}
+    returns. This function reads the hidden manifests that no lookup has
+    needed so far. *)
+
 module For_testing : sig
   exception Parse_error of string
 

@@ -432,6 +432,7 @@ type auto_include_callback =
 
 let visible_dirs = s_ref []
 let visible_basenames = s_ref []
+let hidden_manifest_basenames = s_ref []
 let hidden_dirs = s_ref []
 let no_auto_include _ _ = raise Not_found
 let auto_include_callback = ref no_auto_include
@@ -448,6 +449,7 @@ let reset () =
   hidden_dirs := [];
   visible_dirs := [];
   visible_basenames := [];
+  hidden_manifest_basenames := [];
   auto_include_callback := no_auto_include;
   Queue.clear !pending_hidden_manifests;
   manifests_reader := Dune_manifests_reader.create ()
@@ -538,6 +540,7 @@ let load_one_pending_manifest ~uncap fn =
         let include_flags = { visibility = Hidden; cmx_guaranteed } in
         let location =
           Dune_manifests_reader.Path.Cwd_relative.to_string location in
+        hidden_manifest_basenames := basename :: !hidden_manifest_basenames;
         if Option.is_none !found && basename_matches ~uncap fn basename
         then found := Some (location, include_flags);
         Path_cache.add_single include_flags basename location);
@@ -562,6 +565,32 @@ let find_uncap_loading_manifests fn_uncap =
     Profile.record_call ~accumulate:true "find_in_pending_manifests" (fun () ->
       find_in_pending_manifests ~uncap:true fn_uncap)
 
+<<<<<<< Merlin:integ
+||||||| Compiler:last-imported
+(* CR-soon zqian: the whole load path (directories and manifests) is re-read
+   from disk and the cache rebuilt on every [init], even though the flags they
+   are computed from cannot change within an invocation. When multiple units
+   are compiled (or at phase boundaries such as linking), all of this work is
+   redone each time. *)
+=======
+let basenames_of_listed_files () =
+  (* No manifest lists the empty name, so this lookup reads every hidden
+     manifest that is still pending. *)
+  (match find_in_pending_manifests ~uncap:false "" with
+   | (_ : string * include_flags) -> ()
+   | exception Not_found -> ());
+  List.map
+    (fun (file : Clflags.hidden_include_file) -> file.basename)
+    !Clflags.hidden_include_files
+  @ !visible_basenames
+  @ !hidden_manifest_basenames
+
+(* CR-soon zqian: the whole load path (directories and manifests) is re-read
+   from disk and the cache rebuilt on every [init], even though the flags they
+   are computed from cannot change within an invocation. When multiple units
+   are compiled (or at phase boundaries such as linking), all of this work is
+   redone each time. *)
+>>>>>>> Compiler:HEAD
 let init ~auto_include ~visible ~hidden =
   assert (not Config.merlin || Local_store.is_bound ());
   let get_new_dirs visibility new_entries old_dirs =
