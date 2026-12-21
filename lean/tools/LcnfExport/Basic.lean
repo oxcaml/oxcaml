@@ -37,6 +37,12 @@ open Lean Compiler LCNF
 
 namespace LcnfExport
 
+/-- The types of the arguments that the code passes for the parameters of a
+join point, at the jumps recorded so far: for each parameter, the type in the
+mono code and the type in the Lean program. A type is `none` if the jumps
+pass values of different types, or a value whose type is not known. -/
+abbrev ArgTypes := Array (Option Expr × Option Expr)
+
 structure State where
   fvars : Std.HashMap FVarId Nat := {}
   /-- The variables bound to known values, recorded from the mono code. -/
@@ -50,6 +56,10 @@ structure State where
   /-- The types of the arguments of `getObjTagNat`, indexed by the variable
   bound to the result, recorded from the mono code. -/
   ctorIdxTypes : Std.HashMap FVarId Name := {}
+  /-- The types of the arguments of the jumps to each join point, recorded
+  from the mono code when the types of the Lean program are consulted (see
+  `addArgTypes`). -/
+  jumps : Std.HashMap FVarId ArgTypes := {}
   /-- The inductive types mentioned by the code printed so far. -/
   inductives : NameSet := {}
 

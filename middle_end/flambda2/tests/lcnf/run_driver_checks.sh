@@ -3344,9 +3344,10 @@ check_failed_elaboration() {
     "${ocamlopt[@]}" "${link_flags[@]}" Flip.cmx -o flip.exe
 }
 
-# A constructor index whose type the exporter cannot recover (here, a type
-# parameter determined only by an instance argument) is rejected, with a
-# message that names the declaration and explains how to avoid the problem.
+# A constructor index whose type the exporter cannot recover is rejected,
+# with a message that names the declaration and explains how to avoid the
+# problem. The type is first a type parameter determined only by an instance
+# argument, then a type that depends on a variable.
 check_lost_ctoridx_type() {
   cat > Lostindex.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
@@ -3364,6 +3365,19 @@ END
       "$PWD/$check.$logs.failure.log"
     return 1
   fi
+  cat > Lostvariable.lean <<'END'
+inductive Mixed where | none | one (n : Nat) | some
+inductive Flag where | off | on
+def Kind : Bool → Type
+  | true => Mixed
+  | false => Flag
+def idx (b : Bool) (x : Kind b) : Nat :=
+  match b, x with
+  | true, m => Mixed.ctorIdx m
+  | false, f => Flag.ctorIdx f
+END
+  fails_with "declaration idx: cannot compile a constructor index" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Lostvariable.lean
 }
 
 # When the type is lost in a function of Lean's library that Lean specialised

@@ -851,11 +851,16 @@ annotation.
   that the runtime gives to a Lean value of any type.
 - **A constructor index whose type is lost.** A constructor index
   (`T.ctorIdx`, which derived instances also use) is rejected at compile
-  time if the type of the value is no longer known in the compiled code.
-  This happens, for example, when the type comes from a type parameter
-  that only an instance argument determines. The error message states the
-  location. Compute the index in a `@[noinline]` function whose parameter
-  has the inductive type.
+  time if the type of the value is no longer known in the compiled code
+  and cannot be recovered. The type is recovered where it follows from
+  the type of a parameter of the declaration or of the result of a call,
+  including the type of a field that is computed from a constant, such as
+  the field `out : P.Out` of a `Step proto`. It is not recovered where it
+  depends on a variable, such as that of `x : Kind b` after a match on
+  `b`, or where it comes from a type parameter that only an instance
+  argument determines. The error message states the location. Compute the
+  index in a `@[noinline]` function whose parameter has the inductive
+  type.
 - **Functions with more than 126 parameters** are rejected, with an error
   that names the function.
 - **A constructor with a scalar field can have at most 254 other fields.**

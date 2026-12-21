@@ -32,6 +32,13 @@ import Lean
 The information that the lowered code no longer contains, recorded from the
 mono code: the types of variables for which Lean only has `lcAny`, the types
 matched on and the values that are known.
+
+A type that the mono code has lost is recovered in one of two ways. The first
+uses the mono types of the surrounding code alone. The second uses the types
+of the Lean program (the types that the kernel checked), which name the
+values that a type depends on. The mono code replaces every such value with
+`lcAny`. The second way is used only for a declaration in which the first
+leaves a constructor index without its type (see `collectDecl`).
 -/
 
 open Lean Compiler LCNF
@@ -89,6 +96,143 @@ def appliedType? (type : Expr) : Nat → Option Expr
       if body.hasLooseBVars then none else appliedType? body n
     | _ => none
 
+/-- The number of heartbeats that one use of the types of the Lean program
+may take (see `withLeanTypes`). This is the default limit of Lean's
+elaborator, which checked those types. -/
+def leanTypeBudget : Nat := 200000 * 1000
+
+/-- Runs `act` where the variables of `lctx` have their Lean types. Returns
+`none` if `act` fails or exhausts its budget. `act` reduces types that the
+program computes, which may take arbitrarily long, and it fails on a type
+that mentions a variable whose Lean type is not known. A type that is not
+recovered is never a wrong type. -/
+def withLeanTypes (lctx : LocalContext) (act : MetaM α) : CoreM (Option α) :=
+  Core.tryCatchRuntimeEx
+    (withCurrHeartbeats <|
+      withReader (fun ctx => { ctx with maxHeartbeats := leanTypeBudget }) <|
+        some <$> act.run' { lctx })
+    fun _ => pure none
+
+/-- The types of the first binders of the function type `type`, and the rest
+of `type`, when `args` are substituted for those binders. Only the binders
+that `type` shows are instantiated, so there may be fewer types than
+arguments. -/
+def instantiateBinders (type : Expr) (args : Array Expr) :
+    Array Expr × Expr := Id.run do
+  let mut type := type
+  let mut domains := #[]
+  for arg in args do
+    let .forallE _ domain body _ := type | break
+    domains := domains.push domain
+    type := body.instantiate1 arg
+  return (domains, type)
+
+/-- The Lean type of the constructor `ctorName` in a value of Lean type
+`type`, as a function of the fields alone: the parameters are those of
+`type`. Returns `none` if `type` is not the inductive type of the constructor
+applied to its parameters. -/
+def ctorTypeAt? (env : Environment) (ctorName : Name) (type : Expr) :
+    Option Expr := do
+  let some (.ctorInfo info) := env.find? ctorName | none
+  let .const typeName us := type.getAppFn | none
+  let args := type.getAppArgs
+  guard (typeName == info.induct && us.length == info.levelParams.length)
+  let ctorType := info.type.instantiateLevelParams info.levelParams us
+  let (params, fields) :=
+    instantiateBinders ctorType (args.extract 0 info.numParams)
+  guard (params.size == info.numParams)
+  return fields
+
+/-- The Lean type of the values that represent, in the compiled code, the
+values of Lean type `type`. Lean compiles a structure to its field if its
+constructor has one field that is not a type or a proof, so the result is the
+type of that field for such a structure. Otherwise the result is `type` in
+weak head normal form. As in Lean's compiler (`toLCNFType`), the reduction
+unfolds every definition. -/
+partial def representedType (type : Expr) : MetaM Expr := do
+  let type ← Meta.withTransparency .all (Meta.whnf type)
+  let .const typeName _ := type.getAppFn | return type
+  let some info ← hasTrivialStructure? typeName | return type
+  let some fields := ctorTypeAt? (← getEnv) info.ctorName type | return type
+  let some field := (getParamTypes fields)[info.fieldIdx]? | return type
+  -- The type of the field depends on an earlier field, which is a type or a
+  -- proof.
+  if field.hasLooseBVars then return type
+  representedType field
+
+/-- The type, in the mono code, of a value of Lean type `type`: the type that
+represents `type` (see `representedType`), converted by Lean's own
+conversions to the types of the compiled code. -/
+def monoOfLean? (lctx : LocalContext) (type : Expr) : CoreM (Option Expr) :=
+  withLeanTypes lctx do
+    toMonoType (← toLCNFType (← representedType type))
+
+/-- The types of the variables in scope. -/
+structure Types where
+  /-- The type of each variable in the mono code, or a more informative type
+  recovered for it (see `refine`). -/
+  mono : Std.HashMap FVarId Expr := {}
+  /-- The variables whose types in the Lean program are known, with those
+  types, or `none` if these types are not consulted. Such a type may mention
+  other variables. A variable whose Lean type is a structure that Lean
+  compiles to its field is that field (see `representedType`). -/
+  lean : Option LocalContext := none
+
+/-- `types` extended with the variable `x`, whose type in the mono code is
+`declared`. `leanType` is its type in the Lean program, if known, and
+`recovered` the type that the mono types of the surrounding code show it to
+have, if any. -/
+def Types.bind (types : Types) (x : FVarId) (name : Name) (declared : Expr)
+    (leanType : Option Expr) (recovered : Option Expr := none) :
+    CoreM Types := do
+  let env ← getEnv
+  let mut type := declared
+  let mut lean := types.lean
+  if let (some lctx, some leanType) := (types.lean, leanType) then
+    if hasAny type then
+      type := refine env type (← monoOfLean? lctx leanType)
+    lean := some (lctx.mkLocalDecl x name leanType)
+  type := refine env type recovered
+  return { mono := types.mono.insert x type, lean }
+
+/-- `types` extended with the parameters `ps`, where the code passes
+arguments of the types `args` for them. -/
+def Types.bindParams (types : Types) (ps : Array (Param .pure))
+    (args : ArgTypes) : CoreM Types := do
+  let mut types := types
+  for p in ps, i in [0:ps.size] do
+    let (mono, leanType) := args[i]?.getD (none, none)
+    types ← types.bind p.fvarId p.binderName p.type leanType mono
+  return types
+
+/-- `earlier` with the types of the arguments `args`, which the code passes
+for the same parameters: for each argument, its type in `types.mono` and its
+type in the Lean program. Two Lean types agree if they are definitionally
+equal, or differ only in universe levels: the mono code has none, so the
+levels of a type found from it are not all known (see `leanResultType?`). -/
+def addArgTypes (types : Types) (args : Array (Arg .pure))
+    (earlier : Option ArgTypes) : CoreM ArgTypes := do
+  let lctx := types.lean.getD {}
+  let withoutLevels (type : Expr) := type.replaceLevel fun _ => some .zero
+  let here : ArgTypes := args.map fun arg =>
+    match arg with
+    | .fvar x => (types.mono[x]?, (lctx.find? x).map (·.type))
+    | _ => (none, none)
+  let some earlier := earlier | return here
+  let mut both := #[]
+  for (mono, leanType) in earlier, (mono', leanType') in here do
+    let agree ←
+      match leanType, leanType' with
+      | some type, some type' =>
+        pure (withoutLevels type == withoutLevels type')
+          <||> return (← withLeanTypes lctx do
+            Meta.withTransparency .all (Meta.isDefEq type type')) == some true
+      | _, _ => pure false
+    both := both.push
+      (if mono == mono' then mono else none,
+       if agree then leanType else none)
+  return both
+
 /-- The types of the fields of a constructor in a value of type `type`. These
 are the types given by the type of the constructor, with the parameters of
 `type` substituted for its own, and translated as in the mono code. This
@@ -113,6 +257,23 @@ def fieldTypes? (ctorName : Name) (type : Expr) :
     ctorType := body.instantiate1 anyExpr
   return some fields
 
+/-- The Lean types of the fields `ps` of the constructor `ctorName` in the
+value `discr`, if the Lean type of `discr` is known. The code matches on
+`discr` with the constructors of the type that represents its Lean type. The
+kernel gives each field of a constructor of that type the type of its binder
+in the type of the constructor, with the parameters of the type and the
+earlier fields substituted. -/
+def leanFieldTypes? (types : Types) (discr : FVarId) (ctorName : Name)
+    (ps : Array (Param .pure)) : CoreM (Option (Array Expr)) := do
+  let some lctx := types.lean | return none
+  let some decl := lctx.find? discr | return none
+  let fields ← withLeanTypes lctx do
+    let type ← representedType decl.type
+    let some ctorType := ctorTypeAt? (← getEnv) ctorName type | return none
+    let (fields, _) := instantiateBinders ctorType (ps.map (.fvar ·.fvarId))
+    return if fields.size == ps.size then some fields else none
+  return fields.join
+
 /-- `types` extended with the fields `ps` of the alternative for a constructor
 in a match on `discr`. When Lean generates the match itself, for a projection,
 it replaces with `lcAny` any part of the type of a field that mentions a
@@ -122,20 +283,19 @@ becomes `lcAny → lcAny`. Such a field is given the type that the constructor
 gives it at the type of `discr`, if that type is more informative (see
 `refine`). The types of the values that the code computes from the field are
 then known (see `ctorIdxType?`). -/
-def addFields (types : Std.HashMap FVarId Expr) (discr : FVarId)
-    (ctorName : Name) (ps : Array (Param .pure)) :
-    CoreM (Std.HashMap FVarId Expr) := do
-  let declared :=
-    ps.foldl (init := types) fun types p => types.insert p.fvarId p.type
-  if !ps.any (hasAny ·.type) then return declared
-  let some discrType := types[discr]? | return declared
-  let some fields ← fieldTypes? ctorName discrType | return declared
-  if fields.size != ps.size then return declared
-  let env ← getEnv
-  let mut out := declared
-  for p in ps, field in fields do
-    out := out.insert p.fvarId (refine env p.type (some field))
-  return out
+def addFields (types : Types) (discr : FVarId) (ctorName : Name)
+    (ps : Array (Param .pure)) : CoreM Types := do
+  let fields ←
+    match ps.any (hasAny ·.type), types.mono[discr]? with
+    | true, some discrType => fieldTypes? ctorName discrType
+    | _, _ => pure none
+  let fields := fields.filter (·.size == ps.size)
+  let leanFields ← leanFieldTypes? types discr ctorName ps
+  let mut types := types
+  for p in ps, i in [0:ps.size] do
+    types ← types.bind p.fvarId p.binderName p.type
+      (leanFields.bind (·[i]?)) (fields.bind (·[i]?))
+  return types
 
 /-- The type of field `idx` of a structure `typeName` in a value of type
 `type` (see `fieldTypes?`). -/
@@ -222,19 +382,121 @@ def callResultType? (types : Std.HashMap FVarId Expr) (f : Name)
   if result.hasFVar then return none
   return some (← toMonoType result)
 
+/-- The positions, among the binders of the Lean type of the constant `g`, of
+the arguments of a call of `f` with `arity` arguments, if the code of `f` is
+compiled from the definition of `g`. Lean's compiler creates a declaration
+for a constant from the function that defines it, which it expands to the
+binders of its type. It never reorders the parameters. An argument therefore
+stands for the binder at its position, or at the position that the wrapper
+gives it when `f` is `g` without its unused parameters (see
+`calledFunction`). -/
+def bindersOf? (f : Name) (arity : Nat) :
+    CoreM (Option (ConstantInfo × Array Nat)) := do
+  let (g, positions) ← calledFunction f arity
+  return (← getEnv).find? g |>.map (·, positions)
+
+/-- `args`, placed at `positions` among the binders of a type, and the new
+variables that stand for the other binders and for the arguments that the
+code no longer has. -/
+def atBinders (args : Array (Arg .pure)) (positions : Array Nat) :
+    CoreM (Array Expr × Array FVarId) := do
+  let size := positions.foldl (fun size i => max size (i + 1)) 0
+  let unknown ← (Array.range size).mapM fun _ => mkFreshFVarId
+  let mut exprs := unknown.map Expr.fvar
+  for arg in args, i in positions do
+    if let .fvar x := arg then exprs := exprs.set! i (.fvar x)
+  return (exprs, unknown)
+
+/-- Adds to `found` the terms that the variables `unknown` of `pattern`
+denote if a value of Lean type `actual` has type `pattern`. Only the
+arguments of an inductive type are compared, since two applications of such a
+type are equal only if their arguments are. A variable keeps the first term
+found for it. -/
+partial def matchLeanType (unknown : Array FVarId) (pattern actual : Expr)
+    (found : Std.HashMap FVarId Expr) : MetaM (Std.HashMap FVarId Expr) := do
+  -- The type of a borrowed parameter is annotated.
+  let pattern := pattern.consumeMData
+  if let .fvar x := pattern then
+    return if unknown.contains x then found.insertIfNew x actual else found
+  let .const typeName _ := pattern.getAppFn | return found
+  let some (.inductInfo _) := (← getEnv).find? typeName | return found
+  let actual ← Meta.withTransparency .all (Meta.whnf actual)
+  let ps := pattern.getAppArgs
+  let as := actual.getAppArgs
+  if !actual.getAppFn.isConstOf typeName || ps.size != as.size then
+    return found
+  let mut found := found
+  for p in ps, a in as do
+    found ← matchLeanType unknown p a found
+  return found
+
+/-- The Lean type of the value of an application, if the Lean type of the
+function is known: that of a constant of the program, or that of a variable.
+The kernel gives an application the result type of the function, with the
+arguments substituted for the binders. An argument that the code no longer
+has is taken from the Lean types of the other arguments, where these
+determine it (see `matchLeanType`). The type is unknown if it depends on an
+argument that is not found.
+
+A constant that is not one of the program is a computation that Lean's
+compiler moved out of a declaration. Its code is a sequence of bindings, and
+its Lean type is that of the variable that this code returns. -/
+partial def leanResultType? (types : Types) (value : LetValue .pure) :
+    CoreM (Option Expr) := do
+  let some lctx := types.lean | return none
+  let rec returned (types : Types) : Code .pure → CoreM (Option Expr)
+    | .let d k => do
+      let leanType ← leanResultType? types d.value
+      returned (← types.bind d.fvarId d.binderName d.type leanType) k
+    | .return x =>
+      let leanType := (types.lean.bind (·.find? x)).map (·.type)
+      return leanType.filter (!·.hasFVar)
+    | _ => return none
+  let (type, args, positions) ←
+    match value with
+    | .const f _ args =>
+      if args.isEmpty && !(← getEnv).contains f then
+        let some d ← getMonoDecl? f | return none
+        let (.code c, true) := (d.value, d.params.isEmpty) | return none
+        return ← returned { lean := some {} } c
+      let some (info, positions) ← bindersOf? f args.size | return none
+      -- The mono code has no universe levels. Those of the type stay
+      -- parameters, on which no reduction depends.
+      pure (info.type, args, positions)
+    | .fvar f args =>
+      let some decl := lctx.find? f | return none
+      pure (decl.type, args, Array.range args.size)
+    | _ => return none
+  let (exprs, unknown) ← atBinders args positions
+  let (domains, result) := instantiateBinders type exprs
+  if domains.size != exprs.size then return none
+  let found ← withLeanTypes lctx do
+    let mut found := {}
+    for arg in args, i in positions do
+      let .fvar x := arg | continue
+      let some decl := lctx.find? x | continue
+      found ← matchLeanType unknown domains[i]! decl.type found
+    return found
+  let result := result.replace fun e =>
+    match e with
+    | .fvar x => found.bind (·[x]?)
+    | _ => none
+  return if result.hasAnyFVar unknown.contains then none else some result
+
 /-- Records information from the mono code that is no longer present in the
 lowered code. `types` contains the types of the variables in scope, and
 `known` the variables whose values are known. These include a Boolean in the
 branches of a match on it, where Lean uses the variable in place of the
 constant. Returns the value of the code, if known. -/
-partial def collect (types : Std.HashMap FVarId Expr)
-    (known : Std.HashMap FVarId Known) (c : Code .pure) :
-    M (Option Known) := do
-  let addParams (ps : Array (Param .pure)) :=
-    ps.foldl (init := types) fun types p => types.insert p.fvarId p.type
+partial def collect (types : Types) (known : Std.HashMap FVarId Known)
+    (c : Code .pure) : M (Option Known) := do
+  let addParams (ps : Array (Param .pure)) : Types :=
+    let mono := ps.foldl (init := types.mono) fun mono p =>
+      mono.insert p.fvarId p.type
+    { types with mono }
   match c with
   | .let d k =>
-    if let some typeName := ctorIdxType? types d.value then
+    if let some typeName := ctorIdxType? types.mono d.value then
       modify fun s =>
         { s with ctorIdxTypes := s.ctorIdxTypes.insert d.fvarId typeName }
     let known ←
@@ -249,18 +511,33 @@ partial def collect (types : Std.HashMap FVarId Expr)
       if !hasAny d.type then pure none
       else
         match d.value with
-        | .const f _ args => callResultType? types f args
-        | .fvar f args => pure (types[f]?.bind (appliedType? · args.size))
+        | .const f _ args => callResultType? types.mono f args
+        | .fvar f args =>
+          pure (types.mono[f]?.bind (appliedType? · args.size))
         | .proj typeName idx x =>
-          match types[x]? with
+          match types.mono[x]? with
           | some type => projType? typeName idx type
           | none => pure none
         | _ => pure none
-    let type := refine (← getEnv) d.type recovered
-    collect (types.insert d.fvarId type) known k
-  | .jp d k | .fun d k _ =>
+    let leanType ← leanResultType? types d.value
+    let types ← types.bind d.fvarId d.binderName d.type leanType recovered
+    collect types known k
+  | .fun d k _ =>
     discard <| collect (addParams d.params) known d.value
     collect types known k
+  | .jp d k =>
+    -- A join point is entered only by the jumps in the code that follows its
+    -- declaration, and its parameters are the arguments of those jumps. A
+    -- parameter therefore has the type that all the jumps give it.
+    let result ← collect types known k
+    let jumps := (← get).jumps[d.fvarId]?.getD #[]
+    discard <| collect (← types.bindParams d.params jumps) known d.value
+    return result
+  | .jmp j args =>
+    if types.lean.isSome then
+      let jumps ← addArgTypes types args (← get).jumps[j]?
+      modify fun s => { s with jumps := s.jumps.insert j jumps }
+    return none
   | .cases cs =>
     modify fun s =>
       { s with casesTypes := s.casesTypes.insert cs.discr cs.typeName }
@@ -277,5 +554,40 @@ partial def collect (types : Std.HashMap FVarId Expr)
     return none
   | .return x => return known[x]?
   | _ => return none
+
+/-- The types of the parameters of the declaration `d`, with their types in
+the Lean program where these are known. They are known for a declaration
+whose code is compiled from the definition of a constant: each parameter is a
+binder of the type of the constant (see `bindersOf?`). As a check of that
+correspondence, the types are only used if each gives, by Lean's
+conversions, the type that the parameter has in the mono code. -/
+def declTypes (d : Decl .pure) : CoreM Types := do
+  let plain : Types :=
+    { mono := d.params.foldl (fun mono p => mono.insert p.fvarId p.type) {},
+      lean := some {} }
+  let some (info, positions) ← bindersOf? d.name d.params.size
+    | return plain
+  let (args, unknown) ← atBinders (d.params.map (.fvar ·.fvarId)) positions
+  let (domains, _) := instantiateBinders info.type args
+  let mut types : Types := { lean := some {} }
+  for p in d.params, i in positions do
+    let some lctx := types.lean | return plain
+    let leanType := domains[i]?.filter (!·.hasAnyFVar unknown.contains)
+    if let some leanType := leanType then
+      let mono ← withLeanTypes lctx do toMonoType (← toLCNFType leanType)
+      if mono != some p.type.consumeMData then return plain
+    types ← types.bind p.fvarId p.binderName p.type leanType
+  return types
+
+/-- Records the information of `collect` for the code `c` of the declaration
+`d`. The types of the Lean program are consulted only if the mono types
+leave a constructor index without its type. A declaration for which they
+suffice is therefore exported from them alone. -/
+def collectDecl (d : Decl .pure) (c : Code .pure) : M (Option Known) := do
+  let mono := d.params.foldl (fun mono p => mono.insert p.fvarId p.type) {}
+  let result ← collect { mono } {} c
+  let isLost := (← get).ctorIdxTypes.fold (init := false) fun isLost _ type =>
+    isLost || type == ``lcAny
+  if isLost then collect (← declTypes d) {} c else return result
 
 end LcnfExport

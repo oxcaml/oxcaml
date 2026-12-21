@@ -91,9 +91,7 @@ def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
     if moved then Decl.elimDeadVars { d with value } else return d
   let d ← extract.run (phase := .mono)
   if let .code c := d.value then
-    let types :=
-      d.params.foldl (fun types p => types.insert p.fvarId p.type) {}
-    let result ← collect types {} c
+    let result ← collectDecl d c
     if let (some v, true) := (result, d.params.isEmpty) then
       modify fun s => { s with knownConsts := s.knownConsts.insert d.name v }
   let act : CompilerM (Array (Decl .impure) × NameSet) := do
