@@ -767,10 +767,14 @@ the output must be `u` or `U`, and `O` must exist. Give `-o`: without it,
   which they were compiled.
 - **Reads** `E`, the compiler's installation and, for each unit `D` on
   which `U` depends, directly or through other units, `D.cmi` and `D.cmx`.
-  The command does not run Lean. When it is given no manifest, these
-  files are looked for, under either name, in `O`, then in the directories
-  of OxCaml's load path. A manifest lists them as `D.cmi` or `d.cmi`, and
-  `D.cmx` or `d.cmx`. Give `-nocwd` with manifests.
+  The command does not run Lean. These files are looked for, under either
+  name, in OxCaml's load path: the current directory unless `-nocwd` is
+  given, the directories of `-I`, then `O` unless the command is given a
+  manifest, the standard library and the directories of `-H`. A directory
+  of `-I` therefore comes before `O`. A manifest lists the files as
+  `D.cmi` or `d.cmi`, and `D.cmx` or `d.cmx`. "With manifests", below,
+  gives the order of the entries of manifests and of the directories.
+  Give `-nocwd` with manifests.
 - **Fails**, before it writes anything, if `D.cmi` or `D.cmx` is not
   found for one of these units. The error names the unit, which must be
   compiled first. The command also fails then if `-c` is not given, if `E`
@@ -784,8 +788,11 @@ The units of one library can be compiled with different options, as the
 units of an OxCaml archive can. The compiled files depend only on the
 command line and on the files that the command reads. `P.cmi` records the
 path of `E/U.mli` as the command line gives it, as any compiled interface
-records the path of its source. Commands for different units can run at
-the same time.
+records the path of its source. With `-g`, `P.o` and `P.s` also record
+the absolute path of the current directory, and so does `P.cmti` with
+`-bin-annot`, as for any OxCaml compilation. They do not if the
+environment variable `BUILD_PATH_PREFIX_MAP` maps that path. Commands for
+different units can run at the same time.
 
 *Making the library from the compiled units.*
 
@@ -796,7 +803,9 @@ ocamlopt -lean-make-library lean_lib -lean-from-export lean_export -I obj
 - **Reads** `E`, Lean's toolchain, the compiler's installation and, for
   each unit of `E/UNITS`, `U.cmi`, `U.cmx`, `U.o` and `U.lean-unit`. These
   four files are looked for, under either name, in OxCaml's load path,
-  which consists of directories or of the entries of manifests.
+  which consists of directories or of the entries of manifests. With
+  `-lean-from-export`, the command accepts `-I-manifest` and
+  `-H-manifest`.
 - **Writes** the directory `L` and nothing else. `L` has the files that
   the command of "Making the library" writes: copies of the files of `E`
   and of the three compiled files of each unit, named `U.cmi`, `U.cmx` and

@@ -374,12 +374,15 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
       then raise (Error (Output_in_library { file; output; library })))
     (unit_outputs @ module_outputs);
   (* The directories in which Lean, the exporter and the driver look for the
-     user's modules that the module imports. A manifest names files, and its
-     entries come before the directories in the load path of OxCaml. If Lean
-     searched the directories, Lean and OxCaml could each use a different
-     compilation of a module. With a manifest, the modules are therefore
-     looked up in a directory of links to the files that the manifests list,
-     and in no other directory. *)
+     user's modules that the module imports. A manifest names files. If Lean
+     searched the directories of the load path, Lean and OxCaml could each
+     use a different compilation of a module. With a manifest, the modules
+     are therefore looked up in a directory of links, and in no other
+     directory. The directory has a link for each name that the manifests
+     list, to the file that the load path of OxCaml gives for that name. In
+     that load path, a directory can come before a hidden entry of a
+     manifest, so the file is not always the one that the manifest names
+     (see [Lean_manifest]). *)
   let with_manifest = Lean_manifest.given () in
   let known =
     if with_manifest then

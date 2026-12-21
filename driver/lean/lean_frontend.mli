@@ -171,9 +171,13 @@ val compile :
     produced. The unit then records the versions of the units that it was
     compiled against, and {!link_inputs} rejects a link with another version.
 
-    With [-lean-library], if the load path has files named by a manifest, the
-    user's modules that the file imports are found through the manifests alone
-    (see {!Lean_manifest}).
+    With [-lean-library], if the load path has files named by a manifest, Lean,
+    the exporter and the driver find the user's modules that the file imports
+    under the names that the manifests list, and under no other name. The file
+    read for a name is the one that the load path of OxCaml gives. It is the
+    file of a directory when that directory comes before the entry in the load
+    path, as a directory of [-I] comes before a hidden entry (see
+    {!Lean_manifest}).
 
     The generated interface is compiled without the options that change how
     OxCaml source is read ([-open], [-nopervasives], [-pp], [-ppx]), without
