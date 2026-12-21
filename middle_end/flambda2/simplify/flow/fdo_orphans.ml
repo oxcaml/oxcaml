@@ -38,6 +38,12 @@ module T = Flow_types
    - an orphan in a loop with no switch inside, which only an exception can
    leave, counts the entries into the loop instead of its iterations. *)
 
+(* CR-someday yusumez: This is the only place in which we reattach orphaned
+   counters. Later passes can still drop some counters (for instance, switches
+   taht become a table lookup in [To_cmm]). The main reason we bother here is
+   because inlined callsite/entry counters are important to preserve context.
+   The rest of these counters don't seem to matter much. *)
+
 let none : T.Fdo_orphans_result.t =
   { at_entry = Fdo_annotation.empty;
     after_use = Apply_cont_rewrite_id.Map.empty
