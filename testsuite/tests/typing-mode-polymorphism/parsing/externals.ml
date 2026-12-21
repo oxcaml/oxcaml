@@ -704,7 +704,7 @@ Error: Signature mismatch:
        is not compatible with the type
          "'a @ [< 'o & past('m)] ->
          ('a @ [< 'p & past('n)] -> bool) @ [> 'p | 'o]"
-       The return mode was expected to be "global" but is "local"
+       The return mode was expected to be "stateless" but is "stateful"
 |}];;
 
 (* Recall: [@local_opt] constrains every argument by the same locality *)
