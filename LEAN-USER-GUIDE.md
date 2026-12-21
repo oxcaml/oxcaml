@@ -1075,11 +1075,18 @@ stacks (see `-no-lean-task-fibers` in "Options").
   Lean's libraries is a unit compiled from Lean that is named `Init`,
   `Std` or `Lean`, or whose name starts with `Init__`, `Std__` or
   `Lean__`. An OxCaml unit with such a name is not one.
-- The units compiled from Lean are recognised by the runtime of the link.
-  This is the runtime that the command gives or, if it gives none, the
-  archive `lean_runtime.cmxa` that the load path has. The link fails if
-  that archive is not the Lean runtime, or if the command gives two
-  runtimes that differ.
+- A `.cmx` file is compiled from Lean if its record `P.lean-user` names
+  it, whatever runtime the link finds. Without the record, it is recognised
+  by the interface `Lean_from_lcnf` of a Lean runtime that it imports: the
+  installed runtime, the archive `lean_runtime.cmxa` of the load path, or
+  one given under that name. A unit of an archive is recognised in this
+  second way only. An archive of a project with units named
+  `Lean_runtime` or `Lean_from_lcnf` does not make its clients Lean units.
+- Each unit compiled from Lean must have been compiled with the runtime of
+  the link. This is the runtime that the command gives or, if it gives
+  none, the archive `lean_runtime.cmxa` that the load path has. The link
+  fails if a unit was compiled with another runtime, or if there is no
+  runtime.
 - Each library uses those before it in the order `unix`, `lean_runtime`,
   `lean_lib`. A library that the driver adds is placed after the last
   given library that precedes it in that order, and before all the files

@@ -549,21 +549,18 @@ let check_no_interface ~file ~components ~output_prefix =
    its units, as every unit imports its own interface. The digest is
    therefore known wherever the linker can read the archive, including where
    a manifest names the archive and no interface is beside it. *)
-let runtime_archive_marker ~archive (info : Cmx_format.library_infos) =
-  match
-    Option.bind
-      (find_lean_from_lcnf (Array.to_list info.lib_imports_cmi))
-      Import_info.crc
-  with
-  | Some crc -> crc
-  | None -> raise (Error (Runtime_archive_without_marker archive))
+let archive_marker (info : Cmx_format.library_infos) =
+  Option.bind
+    (find_lean_from_lcnf (Array.to_list info.lib_imports_cmi))
+    Import_info.crc
 
-let runtime_marker_crc ~lib_ext =
+let installed_runtime_archive ~lib_ext =
+  Misc.expand_directory Config.standard_library Lean_paths.runtime_dir
+  / (Lean_paths.runtime_archive ^ lib_ext)
+
+let default_runtime_archive ~lib_ext =
   let archive = Lean_paths.runtime_archive ^ lib_ext in
-  let installed =
-    Misc.expand_directory Config.standard_library Lean_paths.runtime_dir
-    / archive
-  in
+  let installed = installed_runtime_archive ~lib_ext in
   (* The driver adds the directory of the installed runtime after the visible
      directories of the command. The linker therefore takes the archive from
      the visible part of the load path, then from that directory, then from
@@ -576,18 +573,33 @@ let runtime_marker_crc ~lib_ext =
            Sys.file_exists (dir.path / archive))
          (Load_path.get_paths ()).visible
   in
-  let found =
-    if (not is_visible) && Sys.file_exists installed then Some installed
-    else
-      match Load_path.find archive with
-      | found -> Some found
-      | exception Not_found -> None
-  in
-  match found with
+  if (not is_visible) && Sys.file_exists installed then Some installed
+  else
+    match Load_path.find archive with
+    | found -> Some found
+    | exception Not_found -> None
+
+let read_archive_marker archive =
+  match Compilenv.read_library_info archive with
+  | info -> archive_marker info
+  | exception (Compilenv.Error _ | Sys_error _) -> None
+
+let runtime_markers ~lib_ext =
+  let installed = installed_runtime_archive ~lib_ext in
+  List.filter_map read_archive_marker
+    (List.sort_uniq String.compare
+       (Option.to_list (default_runtime_archive ~lib_ext)
+       @ if Sys.file_exists installed then [ installed ] else []))
+
+let runtime_marker_crc ~lib_ext =
+  match default_runtime_archive ~lib_ext with
   | None -> None
   | Some archive -> (
       match Compilenv.read_library_info archive with
-      | info -> Some (runtime_archive_marker ~archive info)
+      | info -> (
+          match archive_marker info with
+          | Some crc -> Some crc
+          | None -> raise (Error (Runtime_archive_without_marker archive)))
       | exception (Compilenv.Error _ | Sys_error _) ->
           raise (Error (Unreadable_runtime_archive archive)))
 

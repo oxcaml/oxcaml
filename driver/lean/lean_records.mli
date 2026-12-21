@@ -111,21 +111,29 @@ val import_lean_from_lcnf : unit -> bool
     this interface tells the linker that the unit's [.cmx] file was compiled
     from Lean. Returns false if the interface is not on the load path. *)
 
-val runtime_archive_marker :
-  archive:string -> Cmx_format.library_infos -> string
-(** The digest of the interface [Lean_from_lcnf] that the units of the runtime
-    import, as recorded by the archive [archive] of the runtime, whose contents
-    are given. The function fails if the archive does not record that interface,
-    in which case it is not the Lean runtime. *)
+val archive_marker : Cmx_format.library_infos -> string option
+(** The digest of the interface [Lean_from_lcnf] that the units of an archive
+    import, if they import that interface. The archive of the Lean runtime
+    records it, as every unit imports its own interface. The digest is therefore
+    known wherever the linker can read the archive, including where a manifest
+    names the archive and no interface is beside it. *)
 
-val runtime_marker_crc : lib_ext:string -> string option
-(** The digest of the interface [Lean_from_lcnf] of the runtime that the driver
-    adds to a link, as the [lean_runtime] archive records it (see
-    {!runtime_archive_marker}). The archive is located as the linker would
-    locate it: in the visible part of the load path, then in [+lean_runtime],
-    then in the hidden part of the load path. The result is [None] if there is
-    no such archive. The interface is never looked up by its own name in the
-    load path, where it could be a project's module of the same name. *)
+val read_archive_marker : string -> string option
+(** {!archive_marker} for the archive in the given file. The result is also
+    [None] if the file cannot be read as an archive. *)
+
+val default_runtime_archive : lib_ext:string -> string option
+(** The archive [lean_runtime] that the driver adds to a link, located as the
+    linker locates it: in the visible part of the load path, then in
+    [+lean_runtime], then in the hidden part of the load path. The result is
+    [None] if there is no such archive. *)
+
+val runtime_markers : lib_ext:string -> string list
+(** The digests of the interface [Lean_from_lcnf] that the Lean runtimes of this
+    compiler record: the archive of {!default_runtime_archive} and the installed
+    archive. An archive that does not record the interface gives no digest. The
+    interface is never looked up by its own name in the load path, where it
+    could be a project's module of the same name. *)
 
 val check_marker :
   file:string ->

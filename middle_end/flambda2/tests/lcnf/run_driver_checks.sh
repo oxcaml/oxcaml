@@ -5579,14 +5579,17 @@ check_lookalike_units() {
       -o opq.exe
 }
 
-# The link recognises the units compiled from Lean by the runtime that it
-# uses. A runtime that the command gives under another name is that runtime,
+# A unit that the driver compiled from Lean is known by its record, whatever
+# runtime the link finds, and is linked with the runtime that it was compiled
+# with. A runtime that the command gives under another name is that runtime,
 # although a searched directory has another archive with the name of the
 # runtime's. Without the given runtime, the driver would add that archive,
-# which is not a Lean runtime, and the link fails. A unit compiled from Lean
-# is not linked as an OxCaml unit, without its main.
+# and the link fails: the archive is not a Lean runtime, or is an archive of
+# a project that has a module named Lean_from_lcnf. The link also fails if
+# the compiler's installation has no Lean runtime. A unit compiled from Lean
+# is never linked as an OxCaml unit, without its main.
 check_runtime_of_link() {
-  local where search
+  local where search entry
   where=$("${ocamlopt[0]}" -where)
   rm -rf rtlink
   mkdir -p rtlink/unused
@@ -5599,8 +5602,24 @@ check_runtime_of_link() {
   run_in . "${ocamlopt[0]}" "${search[@]}" unix.cmxa rtlink/renamed.cmxa \
     ../_lean/lean_lib.cmxa Rtlink.cmx -o rtlink.exe
   runs rtlink.exe 0 'started\n'
-  fails_with "rtlink/unused/lean_runtime.cmxa is taken for the Lean runtime" \
+  fails_with "Lean runtime than rtlink/unused/lean_runtime.cmxa, which" \
     "${ocamlopt[0]}" "${search[@]}" unix.cmxa ../_lean/lean_lib.cmxa \
+      Rtlink.cmx -o rtlink.exe
+  mkdir -p rtlink/shadow rtlink/lib
+  echo 'let x = 99' > rtlink/shadow/lean_from_lcnf.ml
+  run_in rtlink/shadow "${ocamlopt[0]}" -c lean_from_lcnf.ml
+  run_in rtlink/shadow "${ocamlopt[0]}" -a lean_from_lcnf.cmx \
+    -o lean_runtime.cmxa
+  fails_with "Lean runtime than rtlink/shadow/lean_runtime.cmxa, which" \
+    "${ocamlopt[0]}" -I rtlink/shadow -I +unix -I +lean_runtime \
+      "${flags[@]}" Rtlink.cmx -o rtlink.exe
+  for entry in "$where"/*; do
+    if [ "$(basename "$entry")" != lean_runtime ]; then
+      ln -s "$entry" rtlink/lib/
+    fi
+  done
+  fails_with "the link has no Lean runtime" \
+    env OCAMLLIB="$PWD/rtlink/lib" "${ocamlopt[@]}" "${flags[@]}" \
       Rtlink.cmx -o rtlink.exe
 }
 
@@ -5609,7 +5628,8 @@ check_runtime_of_link() {
 # looks up its files as the linker alone does: a library that is found by
 # the automatic inclusion of its directory gives one alert, and a hidden
 # manifest that no file is looked up in is not read, also when an archive
-# has a unit of a project named Lean_from_lcnf.
+# has a unit of a project named Lean_from_lcnf. A client of such a unit is
+# an OxCaml unit, also when the archive has a unit named Lean_runtime.
 check_ordinary_link() {
   local where entry
   where=$("${ocamlopt[0]}" -where)
@@ -5645,6 +5665,13 @@ check_ordinary_link() {
   run_in ordinary "${ocamlopt[0]}" -H-manifest absent project.cmxa \
     first.cmx second.cmx -o hidden.exe
   (cd ordinary && runs hidden.exe 0 '42')
+  # An archive of a project with units named as those of the Lean runtime.
+  echo 'let unused = 0' > ordinary/lean_runtime.ml
+  run_in ordinary "${ocamlopt[0]}" -c lean_runtime.ml
+  run_in ordinary "${ocamlopt[0]}" -a lean_from_lcnf.cmx lean_runtime.cmx \
+    -o named.cmxa
+  run_in ordinary "${ocamlopt[0]}" ./named.cmxa other.cmx -o named.exe
+  (cd ordinary && runs named.exe 0 '42')
 }
 
 # At the end of the program, the dropped promises are found before the
