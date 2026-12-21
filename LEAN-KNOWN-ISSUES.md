@@ -271,10 +271,16 @@ Design:
     copied to the fresh names.
 
   Two further points:
-  - A declaration in which Lean compiled one body for the constructor
-    indices of two types is rejected (the user guide gives the forms).
-    The rerun keeps the two apart, so the declaration could be exported
-    from the rerun instead of from Lean's stored code.
+  - A declaration in which Lean merged the code for the constructor
+    indices of two types is exported from the rerun, which keeps the two
+    apart, and not from Lean's stored code. Its code then differs from
+    Lean's: the functions lifted out of it have other names, and a
+    computation that refers to one of them is not moved into a closed
+    term.
+    Such a declaration is rejected if Lean removed a parameter that only
+    the separate code uses (the user guide gives the form), and so is a
+    declaration of another group into which Lean inlined the merged code.
+    No declaration of Lean's libraries is exported from the rerun.
   - The rerun covers every module that the exported module imports, each
     time a module that computes a constructor index is exported. A file
     with the types of each unit, written when the unit is exported and

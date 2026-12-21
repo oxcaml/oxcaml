@@ -3716,10 +3716,9 @@ check_failed_elaboration() {
 # it no type (see lean/tools/LcnfExport/Rerun.lean). The cases are an index
 # at a type that is not an inductive type, an index of a value that the
 # program cast from another inductive type, and code that Lean compiled once
-# for the indices of two types: two alternatives of a match, two alternatives
-# after which a parameter is no longer used, and two lambdas that Lean lifts
-# to one function. If a later Lean no longer keeps the indices of two types
-# apart in the rerun, the last three programs compile.
+# for the indices of two types where the rerun cannot replace it: the rerun
+# keeps a parameter that Lean's code has removed. Mergedindices.lean has the
+# merged code that the exporter does compile.
 check_untyped_ctoridx() {
   cat > Indexvariable.lean <<'END'
 unsafe def tagOf {α : Type} (x : α) : Nat := getObjTagNat x
@@ -3741,29 +3740,6 @@ unsafe def asFlagImpl (m : Mixed) : Flag := unsafeCast m
 END
   fails_with "of a value of type Mixed as that of a value of type Flag" \
     "${ocamlopt[@]}" "${flags[@]}" -c Indexcast.lean
-  cat > Indexdependent.lean <<'END'
-inductive Mixed where | none | one (n : Nat) | some
-inductive Flag where | off | on
-inductive Tag where | mixed | flag
-def Tag.type : Tag → Type
-  | .mixed => Mixed
-  | .flag => Flag
-structure Dyn where
-  tag : Tag
-  val : tag.type
-@[noinline] def idx (d : Dyn) : Nat :=
-  match d with
-  | ⟨.mixed, v⟩ => Mixed.ctorIdx v
-  | ⟨.flag, v⟩ => Flag.ctorIdx v
-END
-  fails_with "declaration idx: cannot compile a constructor index" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Indexdependent.lean
-  if ! grep -q -F "Lean compiled one body for two types" \
-      "$check.$logs.failure.log"; then
-    echo "  $check: the message does not give the cause; see" \
-      "$PWD/$check.$logs.failure.log"
-    return 1
-  fi
   cat > Indexvariant.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
 inductive Flag where | off | on
@@ -3775,23 +3751,14 @@ def idx (b : Bool) (x : Kind b) : Nat :=
   | true, m => Mixed.ctorIdx m
   | false, f => Flag.ctorIdx f
 END
-  fails_with "Lean compiled one body for two types" \
+  fails_with "declaration idx: cannot compile a constructor index" \
     "${ocamlopt[@]}" "${flags[@]}" -c Indexvariant.lean
-  cat > Indexshared.lean <<'END'
-inductive Mixed where | none | one (n : Nat) | some
-inductive Flag where | off | on
-@[noinline] def apply (f : Nat → Nat) : Nat := f 1
-def mixedIdx (x : Nat × Mixed) : Nat :=
-  match x.1 with
-  | 0 => 0
-  | n + 1 => apply fun k => x.2.ctorIdx + n + k
-def flagIdx (x : Nat × Flag) : Nat :=
-  match x.1 with
-  | 0 => 0
-  | n + 1 => apply fun k => x.2.ctorIdx + n + k
-END
-  fails_with "Lean compiled one body for two types" \
-    "${ocamlopt[@]}" "${flags[@]}" -c Indexshared.lean
+  if ! grep -q -F "takes the constructor indices of two types at one call" \
+      "$check.$logs.failure.log"; then
+    echo "  $check: the message does not give the cause; see" \
+      "$PWD/$check.$logs.failure.log"
+    return 1
+  fi
 }
 
 # When a constructor index is rejected in a function of Lean's library that
@@ -3819,7 +3786,7 @@ check_index_types_of_libraries() {
   # This compiles the modules of the exporter into the Lean directory.
   compile -c Indexprobe.lean
   export=$("${ocamlopt[@]}" -where)/lean_export
-  succeeds_with "declarations refused: 0" \
+  succeeds_with "declarations rejected: 0" \
     env LEAN_PATH=../_lean "$lean" --run "$export/LcnfExport.lean" \
     --check-index-types Init Std Lean
 }

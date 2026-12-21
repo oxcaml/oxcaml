@@ -918,14 +918,19 @@ annotation.
   the rerun gives the code that Lean compiled. A declaration for which
   this fails is rejected, with an error that states its location and the
   cause:
-  - "Lean compiled one body for two types": the declaration takes the
-    constructor indices of values of two types with the same compiled
-    code, which Lean merged. This happens for two alternatives of a match
-    in which the type of the value depends on the value matched, and for
-    two lambdas that differ only in the type of a value that they
-    capture. Compute each index in a `@[noinline]` function of its own,
-    such as `@[noinline] def index (s : Shape) : Nat := s.ctorIdx`, and
-    call that function: the two pieces of code then differ.
+  - "takes the constructor indices of two types at one call": Lean
+    merged the code that computes the constructor indices of values of
+    two types, because the compiled code of the two is the same. This
+    happens for two alternatives of a match in which the type of the
+    value depends on the value matched, and for two lambdas that differ
+    only in the type of a value that they capture. The compiler compiles
+    such a declaration from the rerun, which keeps the two apart. The
+    declaration is rejected only where the rerun cannot replace Lean's
+    code: the separate code uses a parameter that the merged code does
+    not, and Lean has removed that parameter. Compute each index in a
+    `@[noinline]` function of its own, such as
+    `@[noinline] def index (s : Shape) : Nat := s.ctorIdx`, and call that
+    function: the two pieces of code then differ.
   - "at a type that is not an inductive type": the program calls
     `getObjTagNat` itself, at a type variable.
   - "takes the constructor index of a value of type P as that of a value

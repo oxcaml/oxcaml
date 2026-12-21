@@ -225,21 +225,24 @@ def noIndexTypes (cause : String) : CoreM α :=
     type, and the exporter cannot take it from a rerun of Lean's compiler: \
     {cause}"
 
-/-- The stored declaration `d` with the types of its constructor indices
-(see `Tracked`), if it needs them. `closedTerms` contains the closed terms of
-the module. -/
+/-- The declaration to export for the stored declaration `d`: `d` itself,
+with the types of its constructor indices if it needs them, or the
+declaration of the rerun that replaces it (see `Tracked`). Returns `none` if
+`d` is not exported. `closedTerms` contains the closed terms of the
+module. -/
 def withIndexTypes (table : NameMap Tracked)
     (closedTerms : NameMap (Except String (Decl .pure))) (d : Decl .pure) :
-    CoreM (Decl .pure) := do
+    CoreM (Option (Decl .pure)) := do
   if isClosedTerm (← getEnv) d.name then
     match closedTerms.find? d.name with
-    | some (.ok tracked) => return tracked
+    | some (.ok tracked) => return some tracked
     | some (.error cause) => noIndexTypes cause
-    | none => return d
+    | none => return some d
   match table.find? d.name with
-  | some (.decl tracked) => return tracked
+  | some (.decl tracked) | some (.rerun tracked _) => return some tracked
+  | some .unused => return none
   | some (.refused cause) => noIndexTypes cause
-  | none => return d
+  | none => return some d
 
 /-- Exports one module. Returns the modules on which its unit depends: first
 those to be initialised before it (see `initImports`), in that order, then the
@@ -300,11 +303,40 @@ def exportModule (modName : Name) (out : System.FilePath) :
       | _ => foreign
   let (needed, _) := Rerun.needingTypes env foreign stored
   let table ← if needed.isEmpty then pure {} else trackedDecls
+  -- The functions that the rerun lifted out of the declarations that are
+  -- exported from it. Lean's `toImpure` and `explicitBoxing` passes need
+  -- the signature of every function that the code calls.
+  let mut lifted : NameMap (Decl .pure) := {}
+  for d in stored do
+    let some (.rerun _ new) := table.find? d.name | continue
+    for l in new do
+      if lifted.contains l.name then continue
+      lifted := lifted.insert l.name l
+      let lower : CompilerM (Array (Decl .impure)) := do
+        withPhase .mono (toImpure.run #[← l.internalize])
+      for l' in ← inDecl modName l.name <| lower.run (phase := .mono) do
+        modifyEnv (impureSigExt.addEntry · l'.toSignature)
+  -- A stored closed term that refers to a function that is not exported
+  -- (see `Tracked.unused`) is not exported either. No exported code refers
+  -- to it, since no exported code contains its computation.
+  let mut dropped : NameSet := {}
+  let mut changed := true
+  while changed do
+    changed := false
+    for n in closed do
+      if dropped.contains n then continue
+      let some d ← getMonoDecl? n | continue
+      let isDropped (m : Name) :=
+        dropped.contains m || table.find? m matches some .unused
+      if Rerun.refersTo isDropped d then
+        dropped := dropped.insert n
+        changed := true
+  closed := closed.filter (!dropped.contains ·)
   let closedTypes ← closedTermTypes <|
-    stored.filterMap fun d =>
+    (stored.filterMap fun d =>
       match table.find? d.name with
-      | some (.decl tracked) => some tracked
-      | _ => none
+      | some (.decl tracked) | some (.rerun tracked _) => some tracked
+      | _ => none) ++ lifted.toArray.map (·.2)
   let mut pending : PendingClosedTerms := {}
   let mut vals := #[]
   let mut entry : Option String := none
@@ -333,7 +365,9 @@ def exportModule (modName : Name) (out : System.FilePath) :
       continue
     let n := baseName env n
     if done.contains n then continue
-    let d? ← getMonoDecl? n
+    let d? ← match lifted.find? n with
+      | some l => pure (some l)
+      | none => getMonoDecl? n
     if let some { value := .code c, .. } := d? then
       let earlier := (closedTerms env c).filter (!done.contains ·)
       if isClosedTerm env n && !earlier.isEmpty then
@@ -342,8 +376,10 @@ def exportModule (modName : Name) (out : System.FilePath) :
     done := done.insert n
     match d? with
     | some d =>
-      let ((ds, once), state) ← inDecl modName d.name <| do
-        let d ← withIndexTypes table closedTypes d
+      let some d ← inDecl modName d.name <|
+          withIndexTypes table closedTypes d
+        | continue
+      let ((ds, once), state) ← inDecl modName d.name <|
         (lower d).run { inductives, knownConsts, closedTerms := closedTypes }
       let mut state := state
       let mut text := ""
@@ -420,15 +456,17 @@ def checkIndexTypes (verbose : Bool) : ExportM Bool := do
   let mut decls := 0
   let mut indices := 0
   let mut refused := 0
+  let mut reruns := 0
   let names := env.header.moduleNames
   for modName in names, modIdx in [0:names.size] do
     let names := (monoExt.getModuleIREntries env modIdx
       ++ monoExt.getModuleEntries env modIdx).map (·.name)
     let stored ← names.filterMapM fun n => getMonoDecl? n
-    let tracked := stored.filterMap fun d =>
+    let tracked := stored.flatMap fun d =>
       match table.find? d.name with
-      | some (.decl tracked) => some tracked
-      | _ => none
+      | some (.decl tracked) => #[tracked]
+      | some (.rerun tracked lifted) => #[tracked] ++ lifted
+      | _ => #[]
     if !stored.any Rerun.hasIndex && tracked.isEmpty then continue
     discard <| cacheClosedTerms names
     let closedTerms ← closedTermTypes tracked
@@ -442,26 +480,38 @@ def checkIndexTypes (verbose : Bool) : ExportM Bool := do
             | .ok tracked => Tracked.decl tracked
             | .error cause => Tracked.refused cause
         else table.find? d.name
-      match outcome with
-      | some (.decl tracked) =>
-        let types := foldDecl tracked #[] fun types l =>
+      let exported :=
+        match outcome with
+        | some (.decl tracked) => #[tracked]
+        | some (.rerun tracked lifted) => #[tracked] ++ lifted
+        | _ => #[]
+      let types := exported.flatMap fun d =>
+        foldDecl d #[] fun types l =>
           match Rerun.indexTypeOf? l.value with
           | some typeName => types.push typeName
           | none => types
+      match outcome with
+      | some (.decl _) | some (.rerun ..) =>
         if types.isEmpty then continue
         decls := decls + 1
         indices := indices + types.size
+        if outcome matches some (.rerun ..) then
+          reruns := reruns + 1
+          IO.println s!"{modName}: {d.name}: exported from the rerun, \
+            since Lean's code takes the index of two types at one call"
         if verbose then IO.println s!"{modName}: {d.name}: {types}"
+      | some .unused => pure ()
       | some (.refused cause) =>
         refused := refused + 1
-        IO.println s!"REFUSED {modName}: {d.name}: {cause}"
+        IO.println s!"REJECTED {modName}: {d.name}: {cause}"
       | none =>
         if Rerun.hasIndex d then
           refused := refused + 1
-          IO.println s!"REFUSED {modName}: {d.name}: the declaration \
+          IO.println s!"REJECTED {modName}: {d.name}: the declaration \
             computes a constructor index that no declaration uses"
   IO.println s!"declarations with a constructor index: {decls}; \
-    constructor indices: {indices}; declarations refused: {refused}"
+    constructor indices: {indices}; declarations exported from the rerun: \
+    {reruns}; declarations rejected: {refused}"
   return refused == 0
 
 /-- Writes the modules returned by `exportModule`, one to a line. -/

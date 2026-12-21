@@ -47,8 +47,8 @@ recorded in the universe levels of the constant, where the mono code has
 none. The result is compared with the mono code that Lean stored. Where the
 two are equal, the stored code is exported, and each of its calls has the
 type of the corresponding call of the rerun. No type is inferred from the
-types of variables. A declaration for which the comparison fails is
-rejected.
+types of variables. A declaration for which the comparison fails is rejected,
+except in the case described under "Code that Lean merged".
 
 ### Why the type of a call of the rerun is right
 
@@ -60,9 +60,8 @@ universe levels included. This holds for `cse`, for the alternatives of a
 `cases` that `simp` merges, and for the cache of lifted functions, which all
 use the equality of `LetValue` or `Code.alphaEqv`. A call in the result of
 the rerun therefore computes the index of a value of the type in its levels.
-`check_untyped_ctoridx` in tests/lcnf/run_driver_checks.sh contains programs
-that compile, and print a wrong index, if a later Lean merges two calls of
-different types.
+The test module `Mergedindices` contains programs that print a wrong index
+if a later Lean merges two calls of different types.
 
 ### What "equal" means
 
@@ -117,9 +116,52 @@ Lean merges two calls that compute the indices of two different types where
 their mono code is the same: two lambdas lifted to one function, or two
 alternatives of a `cases` replaced by a default. No type is right for the
 stored call. The rerun keeps the two apart, since their levels differ, so
-its result is not the stored code, and the declaration is rejected. The
-rerun without tracking then gives the stored code, which is how `merged?`
-recognises the case, for the message.
+its result is not the stored code.
+
+Such a declaration is exported from the tracked rerun instead of from the
+stored code (see `merged?` and `exportedFromRerun`), under these conditions.
+
+- The rerun without tracking gives the stored code of every declaration of
+  the group that the tracked rerun did not reproduce. The tracking is then
+  the only cause of the difference. Without this, the difference could come
+  from a view or an option that the rerun has wrong, and then the code of the
+  rerun is not known to be what Lean compiles.
+- Every index of the tracked rerun has a type.
+- The rerun gives the declaration the name, the parameters, the type and
+  the attributes of the stored one. Stored code that calls the declaration
+  is then right for the new one. A declaration that the rerun does not
+  produce is rejected: where the code that is kept apart uses a parameter
+  that the merged code does not, Lean's stored code has a function without
+  that parameter, which stored callers call and the rerun does not create.
+- Each declaration to which the new code refers is exported with the code
+  that the rerun gave for it: another declaration that is exported from the
+  rerun, a function that the rerun lifted, a stored declaration that the
+  rerun reproduced, or a declaration outside the group, which the rerun saw
+  as the exporter exports it.
+
+The code of the tracked rerun is right for the same reason as Lean's: it is
+the result of Lean's passes on the base form that Lean stored. The levels
+change what the passes find equal and nothing else, so the result is the
+stored code except where two computations stay apart. Each index then has
+the type of its own computation, as in every other declaration.
+
+The functions that the rerun lifted out of these declarations are new. Each
+keeps the name that the rerun gave it, with a number added if a stored
+declaration or a declaration of the environment has that name. Only the
+declaration out of which it was lifted refers to it.
+
+A stored function that Lean lifted, and that no reproduced declaration
+calls, is not exported (`Tracked.unused`). No exported code refers to it.
+Every stored declaration that refers to a lifted function with an index is
+compared (see `needingTypes`). One that was reproduced before gives the
+function its types, so the function is exported. One that is compared later
+finds the function unused, and is rejected or exported from the rerun in
+its turn. A closed term that refers to the function is not exported
+either: no exported code contains its computation.
+
+A later rerun sees a declaration that is exported from the rerun without its
+code, as it sees a rejected one (`viewOf`). A stored declaration into which
+Lean inlined the merged code is therefore not reproduced, and is rejected.
 
 ### What the rerun assumes about Lean
 
@@ -555,8 +597,8 @@ def setView (i : Nat) (v : View) : CoreM Unit :=
 
 /-- The stored mono declaration `d` as a rerun sees it: with the types of its
 constructor indices if the rerun has reproduced it, and without its code if
-it needs these types and the rerun has not. A declaration that another module
-sees without its code stays so. -/
+it needs these types and the rerun has not, or if it is exported from the
+rerun. A declaration that another module sees without its code stays so. -/
 def viewOf (table : NameMap Tracked) (d : Decl .pure) : Decl .pure :=
   match d.value, table.find? d.name with
   | .code _, some (.decl tracked) => tracked
@@ -922,6 +964,10 @@ partial def reproduce (lifted stored : NameMap (Decl .pure))
     match found.find? s.name, table.find? s.name with
     | some d, _ | none, some (.decl d) => pure (some d)
     | none, some (.refused cause) => throw cause
+    | none, some _ =>
+      throw s!"{s.name} is not exported, since Lean shares it between two \
+        pieces of code that take the constructor index of two different \
+        types"
     | none, none => pure none
   if earlier.any (· != tracked) then
     throw s!"Lean shares {s.name} between two pieces of code that take the \
@@ -940,6 +986,101 @@ partial def reproducesUntracked (lifted stored : NameMap (Decl .pure))
     seen ← reproducesUntracked lifted stored (← lifted.find? a)
       (← stored.find? b) seen
   return seen
+
+/-- `found` with the functions that a rerun lifted, given by `lifted`, to
+which `d` refers directly or through one another, each after those to which
+it refers. -/
+partial def liftedFor (lifted : NameMap (Decl .pure)) (d : Decl .pure)
+    (found : Array (Decl .pure)) : Array (Decl .pure) :=
+  (references d).foldl (init := found) fun found n =>
+    match lifted.find? n with
+    | some l =>
+      let found := liftedFor lifted l found
+      if found.any (·.name == n) then found else found.push l
+    | none => found
+
+/-- The outcomes for the stored declarations `failed` of a group in which
+Lean merged code that takes the constructor index of two types (see
+`merged?`). `tracked` is the result of the tracked rerun. Each declaration is
+exported from it (see `Tracked.rerun`), provided that callers cannot tell the
+difference: the rerun must produce the declaration, with the parameters and
+the type of the stored one. The stored lifted functions among `failed` are no
+longer used. Otherwise returns the reason why the rerun cannot replace the
+stored code, or no reason if an index of the rerun has no type, in which
+case the declarations stay rejected for that. `stored` contains the stored
+declarations of the module, and `isTaken` recognises the names that a new
+function must not have. -/
+def exportedFromRerun (env : Environment) (stored : NameMap (Decl .pure))
+    (isTaken : Name → Bool) (failed : Array Name)
+    (tracked : Array (Decl .pure)) :
+    Except (Option String) (Array (Name × Tracked)) := do
+  let lifted : NameMap (Decl .pure) := tracked.foldl (init := {}) fun m d =>
+    if isLifted env d.name then m.insert d.name d else m
+  let products : NameSet := tracked.foldl (·.insert ·.name) {}
+  let sameAsStored (m : Name) : Bool :=
+    match tracked.find? (·.name == m), stored.find? m with
+    | some r, some s => (reproduce lifted stored {} r s {}).toBool
+    | _, _ => false
+  let mut reruns := #[]
+  let mut new := #[]
+  for n in failed do
+    if isLifted env n then continue
+    let some r := tracked.find? (·.name == n)
+      | throw (some s!"does not produce {n}, to which other declarations \
+          may refer")
+    let some s := stored.find? n
+      | throw (some s!"produces {n}, which is not stored")
+    let sameParams := r.params.size == s.params.size
+      && (r.params.zip s.params).all fun (p, q) =>
+        p.type == q.type && p.borrow == q.borrow
+    if !(sameParams && r.type == s.type && r.safe == s.safe
+        && r.inlineAttr? == s.inlineAttr?) then
+      throw (some s!"gives {n} other parameters or another type")
+    new := liftedFor lifted r new
+    reruns := reruns.push r
+  for d in reruns ++ new do
+    let typed := foldDecl d true fun typed l =>
+      typed && match l.value with
+        | .const ``getObjTagNat us .. => (indexType us matches .known _)
+        | _ => true
+    if !typed then throw none
+    -- The code refers to other declarations of the rerun. A lifted function
+    -- is exported with it, and a declaration of `failed` is exported from
+    -- the rerun under the same name. For any other one the stored
+    -- declaration is exported, so it must be the declaration of the rerun.
+    let missing := foldDecl d none fun missing l =>
+      match l.value with
+      | .const m .. =>
+        if lifted.contains m || !products.contains m || failed.contains m
+            || sameAsStored m
+        then missing else some m
+      | _ => missing
+    if let some m := missing then
+      throw (some s!"gives code for {d.name} that refers to {m}, for which \
+        it does not give the stored code")
+  -- A new function keeps the name that the rerun gave it, unless a stored
+  -- declaration has that name.
+  let mut names : NameMap Name := {}
+  for l in new do
+    let stem :=
+      match l.name.eraseMacroScopes with
+      | .str _ s => s
+      | _ => "_lam"
+    let mut name := l.name
+    let mut i := 0
+    while isTaken name || names.any (fun _ n => n == name) do
+      i := i + 1
+      name := parentName l.name ++ Name.mkSimple s!"{stem}_{i}"
+    names := names.insert l.name name
+  let rename (d : Decl .pure) : Decl .pure :=
+    { mapNames (fun n => (names.find? n).getD n) d with levelParams := [] }
+  let mut outcomes := #[]
+  for r in reruns do
+    outcomes := outcomes.push
+      (r.name, .rerun (rename r) ((liftedFor lifted r #[]).map rename))
+  for n in failed do
+    if isLifted env n then outcomes := outcomes.push (n, .unused)
+  return outcomes
 
 /-- Whether Lean merged code that takes the constructor index of two types
 in the stored declarations `failed` of a group, which the tracked rerun did
@@ -1125,12 +1266,19 @@ def rerunModule (i : Nat) : M Unit := do
       if !failed.isEmpty && typed then
         if let .ok untracked ← rerun false then
           if merged? env storedMap failed untracked then
+            let isTaken (n : Name) := storedMap.contains n || env.contains n
+            let outcomes :=
+              match exportedFromRerun env storedMap isTaken failed decls with
+              | .ok outcomes => outcomes
+              | .error (some cause) =>
+                failed.map fun n => (n, .refused s!"Lean's code for {n} takes \
+                  the constructor indices of two types at one call, and the \
+                  rerun of Lean's mono passes that keeps the two apart \
+                  {cause}")
+              | .error none => #[]
             modify fun s =>
-              let table := failed.foldl (init := s.table) fun table n =>
-                table.insert n (.refused s!"Lean compiled one body for two \
-                  types: {n} takes the constructor indices of two types \
-                  with the same code, which Lean's compiler merged, so no \
-                  type is right for it")
+              let table := outcomes.foldl (init := s.table) fun table (n, t) =>
+                table.insert n t
               { s with table }
     reveal members[g]!
   let table := (← get).table

@@ -43,6 +43,15 @@ inductive Tracked where
   /-- The stored declaration, with the type of each constructor index in the
   universe levels of its call of `getObjTagNat`. -/
   | decl (d : Decl .pure)
+  /-- Lean's stored code computes the constructor indices of two types with
+  one call, so no type is right for it. The declaration is exported from the
+  rerun, which keeps the two apart: `d` in place of the stored declaration,
+  with the functions `lifted` that the rerun lifted out of it, each after
+  those to which it refers and under a name that nothing else uses. -/
+  | rerun (d : Decl .pure) (lifted : Array (Decl .pure))
+  /-- A stored function that Lean lifted out of declarations that are all
+  exported from the rerun. Nothing refers to it, and it is not exported. -/
+  | unused
   /-- The rerun does not give the types, for the reason `cause`. -/
   | refused (cause : String)
 
