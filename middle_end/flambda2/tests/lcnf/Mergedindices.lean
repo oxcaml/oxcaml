@@ -136,6 +136,23 @@ structure Deep where
   | ⟨⟨.p, _⟩, v⟩ => P.ctorIdx v
   | ⟨⟨.q, _⟩, v⟩ => Q.ctorIdx v
 
+@[noinline] def tryRun (f : Nat → Nat) : Option Nat :=
+  if f 1 == 1 then none else some (f 2)
+
+@[noinline] def constantP : Nat × P := (0, .a)
+
+@[noinline] def constantQ : Nat × Q := (0, .b)
+
+/-- The two lambdas capture constants, so Lean moves each call of `tryRun`
+out into a closed term. The closed terms refer to the one function that Lean
+lifted. The exported code has two functions and does not have the
+computations of these closed terms, which take constructor indices too. -/
+@[noinline] def closedIndex (n : Nat) : Nat :=
+  let v := constantP.2
+  let w := constantQ.2
+  (tryRun (fun j => v.ctorIdx + j + 7)).ctorIdx
+    + 100 * (tryRun (fun j => w.ctorIdx + j + 7)).ctorIdx + n
+
 /-- A declaration that calls the declarations above. -/
 def allIndices (p : P) (q : Q) : List Nat :=
   [liftP (0, p), liftQ (0, q), liftBoth (0, p) (0, q), liftedP (1, p),
@@ -146,3 +163,4 @@ def allIndices (p : P) (q : Q) : List Nat :=
 def main : IO Unit := do
   for p in ps, q in qs do
     IO.println (allIndices p q)
+  IO.println [closedIndex 0, closedIndex 1, closedIndex 2]

@@ -232,6 +232,40 @@ def noIndexTypes (cause : String) : CoreM α :=
     type, and the exporter cannot take it from a rerun of Lean's compiler: \
     {cause}"
 
+/-- The stored closed terms that no exported code uses, because the
+declaration out of which Lean moved them is exported from the rerun (see
+`Tracked.rerun`) or is a lifted function that is not exported
+(`Tracked.unused`), and the code that is exported in its place does not have
+their computations. `stored` contains the stored declarations of the module,
+and `lifted` the functions that the rerun lifted. A closed term whose
+computation an exported declaration has is used, directly or through
+another closed term. Lean's cache of closed terms must contain those of the
+module (see `exportModule`). -/
+def unusedClosedTerms (table : NameMap Tracked) (stored : Array (Decl .pure))
+    (lifted : Array (Decl .pure)) : CoreM NameSet := do
+  let env ← getEnv
+  let isReplaced (n : Name) :=
+    table.find? n matches some (.rerun ..) | some .unused
+  let candidates := stored.filter fun d =>
+    isClosedTerm env d.name
+      && (isReplaced (Rerun.origin env d.name)
+        || isReplaced (parentName d.name))
+  if candidates.isEmpty then return {}
+  let exported := lifted ++ stored.filterMap fun d =>
+    if isClosedTerm env d.name then none
+    else
+      match table.find? d.name with
+      | some (.decl tracked) | some (.rerun tracked _) => some tracked
+      | some .unused | some (.refused _) => none
+      | none => some d
+  let mut used := #[]
+  for d in exported do
+    let (_, replaced) ← useStoredClosedTerms d
+    used := used ++ replaced.map (·.1)
+  let reached ← withClosedTermsUsed used
+  return candidates.foldl (init := {}) fun unused d =>
+    if reached.contains d.name then unused else unused.insert d.name
+
 /-- The declaration to export for the stored declaration `d`: `d` itself,
 with the types of its constructor indices if it needs them, or the
 declaration of the rerun that replaces it (see `Tracked`). Returns `none` if
@@ -331,10 +365,11 @@ def exportModule (modName : Name) (out : System.FilePath) :
         withPhase .mono (toImpure.run #[← l.internalize])
       for l' in ← inDecl modName l.name <| lower.run (phase := .mono) do
         modifyEnv (impureSigExt.addEntry · l'.toSignature)
-  -- A stored closed term that refers to a function that is not exported
-  -- (see `Tracked.unused`) is not exported either. No exported code refers
-  -- to it, since no exported code contains its computation.
-  let mut dropped : NameSet := {}
+  -- A stored closed term that no exported code uses is not exported: one
+  -- whose computation the code of the rerun does not have (see
+  -- `unusedClosedTerms`), and one that refers to a function that is not
+  -- exported (see `Tracked.unused`) or to such a closed term.
+  let mut dropped ← unusedClosedTerms table stored (lifted.toArray.map (·.2))
   let mut changed := true
   while changed do
     changed := false
@@ -486,9 +521,14 @@ def checkIndexTypes (verbose : Bool) : ExportM Bool := do
     if !stored.any Rerun.hasIndex && tracked.isEmpty then continue
     discard <| cacheClosedTerms names
     let closedTerms ← closedTermTypes tracked
+    let lifted := stored.flatMap fun d =>
+      match table.find? d.name with
+      | some (.rerun _ lifted) => lifted
+      | _ => #[]
+    let unused ← unusedClosedTerms table stored lifted
     let mut seen : NameSet := {}
     for d in stored do
-      if seen.contains d.name then continue
+      if seen.contains d.name || unused.contains d.name then continue
       seen := seen.insert d.name
       let outcome :=
         if isClosedTerm env d.name then

@@ -162,13 +162,16 @@ declaration or a declaration of the environment has that name. Only the
 declaration out of which it was lifted refers to it.
 
 A stored function that Lean lifted, and that no reproduced declaration
-calls, is not exported (`Tracked.unused`). No exported code refers to it.
+calls, is not exported (`Tracked.unused`), even where the rerun lifted a
+function with the same code. No exported code refers to it.
 Every stored declaration that refers to a lifted function with an index is
 compared (see `needingTypes`). One that was reproduced before gives the
 function its types, so the function is exported. One that is compared later
 finds the function unused, and is rejected or exported from the rerun in
-its turn. A closed term that refers to the function is not exported
-either: no exported code contains its computation.
+its turn. A closed term that Lean moved out of a declaration that is
+exported from the rerun, or out of such a function, is exported only if the
+code that is exported has its computation (`unusedClosedTerms` in
+ExportModule.lean).
 
 A later rerun sees a declaration that is exported from the rerun without its
 code, as it sees a rejected one (`viewOf`). A stored declaration into which
@@ -239,7 +242,9 @@ declaration of the program, if that declaration is rerun later. A rerun that
 creates a declaration which, without the prefix, has the name of a constant
 or of a declaration with a base form is rejected (see `rerunModule`). The
 functions that the rerun lifted are otherwise compared by their places in
-the callers, not by their names (`reproduce`), and a declaration of the
+the callers (`reproduce`). Only a function that no reproduced caller has
+claimed is compared with the stored function of its name, and the types
+that this gives are used by reproduced callers alone. A declaration of the
 program that is named as a lifted function is not taken for one
 (`isLifted`), nor grouped as a specialisation (`groupsOf`).
 
@@ -1426,8 +1431,15 @@ def rerunModule (i : Nat) : M Unit := do
     | .ok decls =>
       let lifted : NameMap (Decl .pure) := decls.foldl (init := {}) fun m d =>
         if isLifted env d.name then m.insert d.name d else m
-      -- The declarations that have their own names in the rerun, then the
-      -- lifted functions that no declaration of the rerun calls.
+      -- The declarations that have their own names in the rerun, each
+      -- with the functions that the rerun lifted for it, which are compared
+      -- with the stored functions called at the same places. Then the
+      -- functions that the rerun lifted and that have no outcome yet, each
+      -- compared with the stored function of the same name. The types that
+      -- such a comparison gives a stored function are used only by a
+      -- declaration that is reproduced, whose rerun must give the function
+      -- the same types (`reproduce`). In a group with merged code, the
+      -- function is not exported unless such a declaration calls it.
       for d in decls.filter (!lifted.contains ·.name) ++ decls.filter
           (lifted.contains ·.name) do
         let table := (← get).table
@@ -1473,6 +1485,32 @@ def rerunModule (i : Nat) : M Unit := do
                   rerun of Lean's mono passes that keeps the two apart \
                   {cause}")
               | .error none => #[]
+            -- A stored lifted function of the group that the rerun
+            -- reproduced under the same name is exported only if a
+            -- declaration of the module that the rerun reproduced calls it.
+            -- Otherwise only the declarations that are now exported from
+            -- the rerun called it. A declaration that is rerun later and
+            -- calls it finds it unused.
+            let table := (← get).table
+            let isKept (n : Name) :=
+              (table.find? n matches some (.decl _))
+                && !outcomes.any (·.1 == n)
+            let mut reached : NameSet := {}
+            let mut stack := (stored.map (·.name)).filter fun n =>
+              !isLifted env n && isKept n
+            while !stack.isEmpty do
+              let n := stack.back!
+              stack := stack.pop
+              let some d := storedMap.find? n | continue
+              for m in references d do
+                if isLifted env m && !reached.contains m then
+                  reached := reached.insert m
+                  stack := stack.push m
+            let unreached := members[g]!.filter fun n =>
+              isLifted env n && isKept n && !reached.contains n
+            let outcomes :=
+              if outcomes.isEmpty then outcomes
+              else outcomes ++ unreached.map fun n => (n, Tracked.unused)
             modify fun s =>
               let table := outcomes.foldl (init := s.table) fun table (n, t) =>
                 table.insert n t
