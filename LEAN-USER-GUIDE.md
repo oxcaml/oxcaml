@@ -668,8 +668,10 @@ follows the message lists the declarations of the program that led to the
 call. A module computes its constants when it is initialised. A constant
 whose computation reaches such a call therefore stops the program before
 `main`, whether or not the program uses the constant. The message then ends
-with "the call was reached while the modules of the program were being
-initialised". With the Lean version of this compiler, no module of Lean's
+with "the call was reached before Lean_program.start, which in a Lean
+program is while its modules are initialised". An OxCaml program that has
+not called `Lean_program.start` gets the same ending whenever it reaches
+such a call. With the Lean version of this compiler, no module of Lean's
 libraries or of Lake has such a constant (see "Importing all of `Lean`"
 under "Limitations").
 

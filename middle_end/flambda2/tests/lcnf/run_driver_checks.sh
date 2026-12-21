@@ -4386,7 +4386,8 @@ END
   link Usesconstant.lean -o usesconstant.exe
   fails_with "lean_no_such_function, used in missingConstant._closed_0 \
 (Missingconstant.lean:2), is not implemented in the OxCaml Lean runtime; the \
-call was reached while the modules of the program were being initialised\")" \
+call was reached before Lean_program.start, which in a Lean program is while \
+its modules are initialised\")" \
     ./usesconstant.exe
   # A function that a module of Lean's own libraries declares is a primitive
   # of Lean's runtime, whatever its name. It is not taken for a C function
