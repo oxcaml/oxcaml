@@ -405,7 +405,11 @@ To pass a list of such values, OxCaml code converts each of them:
 through `Lean_types.Array.to_list` and `Lean_types.Array.of_list`, the
 value of a thunk with `Init__Core.thunk_map`, and the value of a task with
 `Init__Task.task_map_list` applied to a list of one task. Both take the
-function that converts the value as a `Lean_value.unchecked_pure`.
+function that converts the value as a `Lean_value.unchecked_pure`. A
+program has the unit of a module of Lean's library only if its Lean code
+refers to that module: `Init__Task` is there if the Lean code uses
+`Task.mapList`, or another declaration of `Init.Task`. Otherwise the Lean
+module exports a function of its own that converts the task.
 
 A declared type applied to a type of one of these two kinds is
 `Lean_value.t` as a whole: `IO.Ref (Fin 3)`, `Except String (Fin 3)` and
