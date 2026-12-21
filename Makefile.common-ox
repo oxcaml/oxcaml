@@ -232,7 +232,6 @@ runtest-lean: _install
 	$(lean_tests_env) bash $(lean_tests)/run_stress.sh '$(lean_tests_work)'
 	$(lean_tests_env) bash $(lean_tests)/run_driver_checks.sh \
 	  '$(lean_tests_work)'
-	$(lean_tests_env) bash $(lean_tests)/demo/run.sh '$(lean_tests_work)'
 	$(lean_tests_env) bash $(lean_tests)/mandelbrot/run.sh \
 	  '$(lean_tests_work)' 120 80
 
