@@ -194,8 +194,8 @@ Error: Signature mismatch:
        is not included in
          sig val e : <[$('a) -> unit]> expr end
        The value "e" does not match its expected declaration
-       The type "('a -> 'b) expr" is not compatible with the type
-         "<[$('c) -> unit]> expr"
+       The type "('a : any) ('b : any). ('a -> 'b) expr"
+       is not compatible with the type "<[$('c) -> unit]> expr"
        Type "'a -> 'b" is not compatible with type "<[$('c) -> unit]>"
 |}]
 

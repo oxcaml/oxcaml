@@ -117,7 +117,8 @@ Error: Signature mismatch:
        is not included in
          sig val poly_ regular_id : 'a -> 'a end
        The value "regular_id" does not match its expected declaration
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The type "'a -> 'a" is not compatible with the type
+         "layout_ l. ('b : l). 'b -> 'b"
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}]

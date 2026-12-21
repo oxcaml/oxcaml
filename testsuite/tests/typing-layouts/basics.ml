@@ -880,7 +880,7 @@ Error: Signature mismatch:
        is not included in
          sig val x : string end
        The value "x" does not match its expected declaration
-       The type "('a : immediate)" is not compatible with the type "string"
+       The type "('a : immediate). 'a" is not compatible with the type "string"
        The layout of string is value non_float
          because it is the primitive type string.
        But the layout of string must be a sublayout of value non_pointer
@@ -920,8 +920,8 @@ Error: Signature mismatch:
        is not included in
          sig val x : string end
        The value "x" does not match its expected declaration
-       The type "'a t" = "('a : immediate)" is not compatible with the type
-         "string"
+       The type "('a : immediate). 'a t" = "('a : immediate). 'a"
+       is not compatible with the type "string"
        The layout of string is value non_float
          because it is the primitive type string.
        But the layout of string must be a sublayout of value non_pointer
@@ -2015,7 +2015,7 @@ Error: Signature mismatch:
        is not included in
          sig val f : ('a : any). 'a -> 'a end
        The value "f" does not match its expected declaration
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The type "'a -> 'a" is not compatible with the type "('b : any). 'b -> 'b"
        The layout of 'b is any
          because of the definition of f at line 2, characters 2-30.
        But the layout of 'b must be representable
@@ -2068,7 +2068,7 @@ Error: Signature mismatch:
        is not included in
          S_any
        The value "f" does not match its expected declaration
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The type "'a -> 'a" is not compatible with the type "('b : any). 'b -> 'b"
        The layout of 'b is any
          because of the definition of f at line 2, characters 2-30.
        But the layout of 'b must be a value layout
@@ -2087,7 +2087,8 @@ Error: Signature mismatch:
        is not included in
          S_float64
        The value "f" does not match its expected declaration
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The type "'a -> 'a" is not compatible with the type
+         "('b : float64). 'b -> 'b"
        The layout of 'b is float64
          because of the definition of f at line 10, characters 2-34.
        But the layout of 'b must be a value layout

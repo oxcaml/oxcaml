@@ -140,7 +140,8 @@ Error: Signature mismatch:
        is not included in
          sig external id : ('a : any). 'a s -> 'a s = "%identity" end
        The value "id" does not match its expected declaration
-       The type "'a s -> 'a s" is not compatible with the type "'b s -> 'b s"
+       The type "'a s -> 'a s" is not compatible with the type
+         "('b : any). 'b s -> 'b s"
        The layout of 'b is any
          because of the definition of id at line 3, characters 2-54.
        But the layout of 'b must be representable
@@ -331,7 +332,7 @@ Error: Signature mismatch:
        is not included in
          sig val id : ('a : any). 'a -> 'a end
        The value "id" does not match its expected declaration
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The type "'a -> 'a" is not compatible with the type "('b : any). 'b -> 'b"
        The layout of 'b is any
          because of the definition of id at line 2, characters 2-31.
        But the layout of 'b must be representable

@@ -30,7 +30,8 @@ Lines 1-3, characters 8-3:
 Error: Signature mismatch:
        Modules do not match: sig val id : 'a -> 'a end is not included in Id
        The value "id" does not match its expected declaration
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The type "'a -> 'a" is not compatible with the type
+         "layout_ l. ('b : l separable non_null). 'b -> 'b"
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -46,7 +47,8 @@ Lines 1-3, characters 8-3:
 Error: Signature mismatch:
        Modules do not match: sig val id : 'a -> 'a end is not included in Id
        The value "id" does not match its expected declaration
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The type "'a -> 'a" is not compatible with the type
+         "layout_ l. ('b : l separable non_null). 'b -> 'b"
        The kind of 'b is value
          because of the definition of id at line 4, characters 2-25.
        But the kind of 'b must be a subkind of value
@@ -85,7 +87,11 @@ Error: Signature mismatch:
        is not included in
          K
        The value "k" does not match its expected declaration
-       The type "'a -> 'b -> 'a" is not compatible with the type "'c -> 'd -> 'c"
+       The type "layout_ l. 'a ('b : l). 'a -> 'b -> 'a"
+       is not compatible with the type
+         "layout_ l l0.
+           ('c : l separable non_null) ('d : l0 separable non_null).
+             'c -> 'd -> 'c"
        The type "'c" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -106,7 +112,11 @@ Error: Signature mismatch:
        is not included in
          K
        The value "k" does not match its expected declaration
-       The type "'a -> 'b -> 'a" is not compatible with the type "'a -> 'c -> 'a"
+       The type "layout_ l. ('a : l separable non_null) 'b. 'a -> 'b -> 'a"
+       is not compatible with the type
+         "layout_ l l0.
+           ('a : l separable non_null) ('c : l0 separable non_null).
+             'a -> 'c -> 'a"
        The type "'c" is layout polymorphic,
        but "'b" is not layout polymorphic.
 |}];;
@@ -125,7 +135,10 @@ Error: Signature mismatch:
        is not included in
          K
        The value "k" does not match its expected declaration
-       The type "'a -> 'b -> 'a" is not compatible with the type "'c -> 'd -> 'c"
+       The type "'a -> 'b -> 'a" is not compatible with the type
+         "layout_ l l0.
+           ('c : l separable non_null) ('d : l0 separable non_null).
+             'c -> 'd -> 'c"
        The type "'c" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -169,7 +182,8 @@ Error: Signature mismatch:
        is not included in
          K
        The value "k" does not match its expected declaration
-       The type "'a -> 'b -> 'a" is not compatible with the type "'c -> 'd -> 'c"
+       The type "layout_ l. 'a ('b : l). 'a -> 'b -> 'a"
+       is not compatible with the type "layout_ l. ('c : l) 'd. 'c -> 'd -> 'c"
        The type "'c" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -196,7 +210,8 @@ Error: Signature mismatch:
        is not included in
          K
        The value "k" does not match its expected declaration
-       The type "'a -> 'b -> 'a" is not compatible with the type "'c -> 'd -> 'c"
+       The type "'a -> 'b -> 'a" is not compatible with the type
+         "layout_ l. ('c : l) 'd. 'c -> 'd -> 'c"
        The type "'c" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -249,7 +264,10 @@ Error: Signature mismatch:
        is not included in
          Id
        The value "id" does not match its expected declaration
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The type
+         "('a : '_representable_layout_4 & '_representable_layout_5 inherit).
+           'a -> 'a"
+       is not compatible with the type "layout_ l l0. ('b : l & l0). 'b -> 'b"
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -301,7 +319,8 @@ Lines 1-3, characters 8-3:
 Error: Signature mismatch:
        Modules do not match: sig val id : 'a -> 'a end is not included in Id
        The value "id" does not match its expected declaration
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The type "'a -> 'a" is not compatible with the type
+         "layout_ l l0. ('b : l & l0). 'b -> 'b"
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -344,7 +363,8 @@ Error: Signature mismatch:
        is not included in
          Id
        The value "id" does not match its expected declaration
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The type "('a : value_or_null & value). 'a -> 'a"
+       is not compatible with the type "layout_ l. ('b : value & l). 'b -> 'b"
        The layout of 'b is value & value_or_null
          because of the definition at line 4, characters 15-42.
        But the layout of 'b must be a sublayout of value_or_null & value
@@ -399,8 +419,11 @@ Error: Signature mismatch:
        is not included in
          Id
        The value "id" does not match its expected declaration
-       The type "'a -> 'a" is not compatible with the type
-         "#('b * int) -> #('b * int)"
+       The type
+         "('a : '_representable_layout_7 & '_representable_layout_8 inherit).
+           'a -> 'a"
+       is not compatible with the type
+         "layout_ l. ('b : l separable non_null). #('b * int) -> #('b * int)"
        The type "#('b * int)" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;
@@ -466,7 +489,8 @@ Line 4, characters 12-63:
 Error: Signature mismatch:
        Modules do not match: sig val id : 'a -> 'a end is not included in Id
        The value "id" does not match its expected declaration
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The type "'a -> 'a" is not compatible with the type
+         "layout_ l. ('b : l separable non_null). 'b -> 'b"
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
 |}];;

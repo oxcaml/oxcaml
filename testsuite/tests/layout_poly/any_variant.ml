@@ -39,7 +39,8 @@ Error: Signature mismatch:
        is not included in
          sig val map_or : int end
        The value "map_or" does not match its expected declaration
-       The type "('a -> 'b) -> 'b -> 'a t -> 'b"
+       The type
+         "layout_ l l0. ('a : l) ('b : l0). ('a -> 'b) -> 'b -> 'a t -> 'b"
        is not compatible with the type "int"
 |}]
 

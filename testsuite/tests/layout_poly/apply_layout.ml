@@ -117,7 +117,8 @@ Error: Signature mismatch:
        is not included in
          sig val poly_ g : 'b -> unit end
        The value "g" does not match its expected declaration
-       The type "'_weak1 -> unit" is not compatible with the type "'a -> unit"
+       The type "'_weak1 -> unit" is not compatible with the type
+         "layout_ l. ('a : l). 'a -> unit"
        Type "'_weak1" is not compatible with type "'a"
 |}]
 

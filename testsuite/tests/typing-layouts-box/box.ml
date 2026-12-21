@@ -1509,7 +1509,8 @@ Error: Signature mismatch:
        is not included in
          sig val f : 'b -> 'c end
        The value "f" does not match its expected declaration
-       The type "'a box -> 'b" is not compatible with the type "'c -> 'd"
+       The type "('a : any) 'b. 'a box -> 'b" is not compatible with the type
+         "'c -> 'd"
        Type "'a box" is not compatible with type "'c"
 |}]
 

@@ -1888,7 +1888,8 @@ Error: Signature mismatch:
        is not included in
          sig val f : int -> unit end
        The value "f" does not match its expected declaration
-       The type "?x:'a -> unit" is not compatible with the type "int -> unit"
+       The type "('a : any). ?x:'a -> unit" is not compatible with the type
+         "int -> unit"
        The first argument is labeled "?x",
        but an unlabeled argument was expected
 |}]
@@ -1915,7 +1916,8 @@ Error: Signature mismatch:
        is not included in
          sig val f : x:int -> unit end
        The value "f" does not match its expected declaration
-       The type "?x:'a -> unit" is not compatible with the type "x:int -> unit"
+       The type "('a : any). ?x:'a -> unit" is not compatible with the type
+         "x:int -> unit"
        The label "?x" was expected to not be optional
 |}]
 
@@ -1941,7 +1943,8 @@ Error: Signature mismatch:
        is not included in
          sig val f : ?x:int -> unit end
        The value "f" does not match its expected declaration
-       The type "?y:'a -> unit" is not compatible with the type "?x:int -> unit"
+       The type "('a : any). ?y:'a -> unit" is not compatible with the type
+         "?x:int -> unit"
        Labels "?y" and "?x" do not match
 |}]
 

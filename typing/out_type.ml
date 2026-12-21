@@ -4326,18 +4326,51 @@ let same_path t t' =
 type 'a diff = Same of 'a | Diff of 'a * 'a
 
 let trees_of_type_expansion'
-      ~var_jkinds mode Errortrace.{ty = t; expanded = t'} =
+      ?(quantify = false) ~var_jkinds mode Errortrace.{ty = t; expanded = t'} =
   let tree_of_typexp' ty =
-    let out = tree_of_typexp ~base:With_locality.Const.legacy mode ty in
-    if var_jkinds then
-      match get_desc ty with
-      | Tvar { jkind; _ } | Tunivar { jkind; _ } ->
-          let okind = out_jkind_of_desc !printing_env (Jkind.get jkind) in
-          Otyp_jkind_annot (out, okind)
-      | _ ->
-          out
-    else
-      out
+    let annot_var out =
+      if var_jkinds then
+        match get_desc ty with
+        | Tvar { jkind; _ } | Tunivar { jkind; _ } ->
+            let okind = out_jkind_of_desc !printing_env (Jkind.get jkind) in
+            Otyp_jkind_annot (out, okind)
+        | _ ->
+            out
+      else
+        out
+    in
+    match if quantify then extract_qtvs [ty] else [] with
+    | [] -> annot_var (tree_of_typexp ~base:With_locality.Const.legacy mode ty)
+    | qtvs ->
+        let rec add_layout acc (l : Jkind.Sort.Flat.t Jkind_types.Layout.t) =
+          match l with
+          | Sort (Genvar v, _) ->
+              let id = (Jkind.Sort.Var.get_id v :> int) in
+              if List.exists (fun v' ->
+                   Int.equal id (Jkind.Sort.Var.get_id v' :> int)) acc
+              then acc
+              else v :: acc
+          | Product ls -> List.fold_left add_layout acc ls
+          | Addressable l | Box (l, _) -> add_layout acc l
+          | Any _ | Sort ((Var _ | Univar _ | Base _), _) -> acc
+        in
+        let lpoly =
+          List.fold_left (fun acc (_, jkind) ->
+            match (Jkind.get jkind).base with
+            | Layout l -> add_layout acc l
+            | Kconstr _ -> acc) [] qtvs
+          |> List.rev
+        in
+        Jkind_types.Sort.print_with_genvars lpoly (fun qsvs ->
+          let out = tree_of_typexp ~base:With_locality.Const.legacy mode ty in
+          let out =
+            match zap_qtvs_if_boring (tree_of_qtvs qtvs) with
+            | [] -> annot_var out
+            | qtvs -> Otyp_poly (qtvs, out)
+          in
+          match qsvs with
+          | [] -> out
+          | _ -> Otyp_newlayout (qsvs, out))
   in
   Aliases.reset ();
   Aliases.mark_loops t;
@@ -4358,7 +4391,7 @@ let trees_of_type_expansion'
   end
 
 let trees_of_type_expansion =
-  trees_of_type_expansion' ~var_jkinds:false
+  trees_of_type_expansion' ?quantify:None ~var_jkinds:false
 
 let pp_type ppf t =
   Style.as_inline_code !Oprint.out_type ppf t

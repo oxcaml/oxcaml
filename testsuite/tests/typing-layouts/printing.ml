@@ -20,7 +20,7 @@ Error: Signature mismatch:
        is not included in
          sig val f : int -> bool -> char end
        The value "f" does not match its expected declaration
-       The type "unit -> 'a -> unit" is not compatible with the type
-         "int -> bool -> char"
+       The type "('a : '_representable_layout_1). unit -> 'a -> unit"
+       is not compatible with the type "int -> bool -> char"
        Type "unit" is not compatible with type "int"
 |}]

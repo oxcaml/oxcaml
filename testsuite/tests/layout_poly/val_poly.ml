@@ -142,7 +142,8 @@ Error: Signature mismatch:
        is not included in
          sig val poly_ f : 'a -> 'a end
        The value "f" does not match its expected declaration
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The type "'a -> 'a" is not compatible with the type
+         "layout_ l. ('b : l). 'b -> 'b"
        The layout of 'b is value_or_null
          because of the definition of f at line 4, characters 2-39.
        But the layout of 'b must be a sublayout of value
@@ -175,7 +176,8 @@ Error: Signature mismatch:
        is not included in
          sig val poly_ f : 'a -> 'a end
        The value "f" does not match its expected declaration
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The type "'a -> 'a" is not compatible with the type
+         "layout_ l. ('b : l separable non_null). 'b -> 'b"
        The kind of 'b is value
          because of the definition of f at line 4, characters 2-58.
        But the kind of 'b must be a subkind of value
@@ -208,7 +210,8 @@ Error: Signature mismatch:
        is not included in
          sig val poly_ f : 'a -> 'a end
        The value "f" does not match its expected declaration
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The type "('a : bits64). 'a -> 'a" is not compatible with the type
+         "layout_ l. ('b : l). 'b -> 'b"
        The kind of 'b is bits64
          because of the definition of f at line 4, characters 2-39.
        But the kind of 'b must be a subkind of bits64
@@ -231,7 +234,8 @@ Error: Signature mismatch:
        is not included in
          sig val f : ('a : any). 'a -> 'a end
        The value "f" does not match its expected declaration
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The type "layout_ l. ('a : l). 'a -> 'a" is not compatible with the type
+         "('b : any). 'b -> 'b"
        The layout of 'b is any
          because of the definition of f at line 4, characters 2-30.
        But the layout of 'b must be a value layout
@@ -384,7 +388,8 @@ Error: Signature mismatch:
        is not included in
          sig val bar : layout_ l. ('a : l) ('b : l). 'a -> 'b end
        The value "bar" does not match its expected declaration
-       The type "'a -> 'b" is not compatible with the type "'c -> 'd"
+       The type "layout_ l. ('a : l mod contended) ('b : l). 'a -> 'b"
+       is not compatible with the type "layout_ l. ('c : l) ('d : l). 'c -> 'd"
        The kind of 'c is <genvar>
          because of the definition of bar at line 4, characters 2-50.
        But the kind of 'c must be a subkind of <genvar> mod contended
@@ -424,7 +429,10 @@ Error: Signature mismatch:
            val bar : layout_ l. ('a : l mod contended) ('b : l). 'a -> 'b
          end
        The value "bar" does not match its expected declaration
-       The type "'a -> 'b" is not compatible with the type "'a -> 'c"
+       The type
+         "layout_ l. ('a : l mod contended) ('b : l mod contended). 'a -> 'b"
+       is not compatible with the type
+         "layout_ l. ('a : l mod contended) ('c : l). 'a -> 'c"
        The kind of 'c is <genvar>
          because of the definition of bar at line 4, characters 2-64.
        But the kind of 'c must be a subkind of <genvar> mod contended

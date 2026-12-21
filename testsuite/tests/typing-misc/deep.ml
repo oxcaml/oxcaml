@@ -60,8 +60,8 @@ Error: Signature mismatch:
        is not included in
          sig val f : 'a list * 'b list -> int end
        The value "f" does not match its expected declaration
-       The type "'a list * 'b option -> int" is not compatible with the type
-         "'a list * 'c list -> int"
+       The type "'a ('b : any). 'a list * 'b option -> int"
+       is not compatible with the type "'a list * 'c list -> int"
        Type "'b option" is not compatible with type "'c list"
 |}]
 

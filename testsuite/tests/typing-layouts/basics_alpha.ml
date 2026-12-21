@@ -698,7 +698,7 @@ Error: Signature mismatch:
        is not included in
          sig val x : string end
        The value "x" does not match its expected declaration
-       The type "('a : immediate)" is not compatible with the type "string"
+       The type "('a : immediate). 'a" is not compatible with the type "string"
        The layout of string is value non_float
          because it is the primitive type string.
        But the layout of string must be a sublayout of value non_pointer
@@ -738,8 +738,8 @@ Error: Signature mismatch:
        is not included in
          sig val x : string end
        The value "x" does not match its expected declaration
-       The type "'a t" = "('a : immediate)" is not compatible with the type
-         "string"
+       The type "('a : immediate). 'a t" = "('a : immediate). 'a"
+       is not compatible with the type "string"
        The layout of string is value non_float
          because it is the primitive type string.
        But the layout of string must be a sublayout of value non_pointer

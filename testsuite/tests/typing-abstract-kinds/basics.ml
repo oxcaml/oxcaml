@@ -2356,7 +2356,8 @@ Error: Signature mismatch:
        is not included in
          Value_id
        The value "id" does not match its expected declaration
-       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
+       The type "('a : value mod portable). 'a -> 'a"
+       is not compatible with the type "'b -> 'b"
        The kind of 'b is value
          because of the definition of id at line 8, characters 2-33.
        But the kind of 'b must be a subkind of value mod portable
