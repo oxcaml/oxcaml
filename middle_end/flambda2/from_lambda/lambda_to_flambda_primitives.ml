@@ -160,62 +160,47 @@ type converted_array_kind =
   | Array_kind of P.Array_kind.t
   | Float_array_opt_dynamic
 
-let convert_array_kind dbg (kind : L.array_kind) : converted_array_kind =
-  match kind with
-  | Pgenarray ->
-    check_float_array_optimisation_enabled dbg "Pgenarray";
+let convert_array_kind dbg (kind : L.array_representation) :
+    converted_array_kind =
+  let rec convert (layout : L.layout) : P.Array_kind.t =
+    match layout with
+    | Pvalue _ ->
+      if L.array_element_must_be_scanned layout
+      then Values
+      else Gc_ignorable_values
+    | Punboxed_float Unboxed_float32 -> Naked_float32s
+    | Punboxed_float Unboxed_float64 -> Naked_floats
+    | Punboxed_vector Unboxed_vec128 -> Naked_vec128s
+    | Punboxed_vector Unboxed_vec256 -> Naked_vec256s
+    | Punboxed_vector Unboxed_vec512 -> Naked_vec512s
+    | Punboxed_mask -> Naked_masks
+    | Punboxed_or_untagged_integer Untagged_int -> Naked_ints
+    | Punboxed_or_untagged_integer Untagged_int8 -> Naked_int8s
+    | Punboxed_or_untagged_integer Untagged_int16 -> Naked_int16s
+    | Punboxed_or_untagged_integer Unboxed_int32 -> Naked_int32s
+    | Punboxed_or_untagged_integer Unboxed_int64 -> Naked_int64s
+    | Punboxed_or_untagged_integer Unboxed_nativeint -> Naked_nativeints
+    | Punboxed_product layouts ->
+      Unboxed_product (Misc.Stdlib.Iarray.to_list_map convert layouts)
+    | Ptop | Pbottom | Pvoid | Psplicevar _ ->
+      Misc.fatal_error "Invalid array element layout"
+  in
+  match L.is_flat_float_array kind with
+  | Dynamic_flat_float ->
+    check_float_array_optimisation_enabled dbg "generic array";
     Float_array_opt_dynamic
-  | Paddrarray -> Array_kind Values
-  | Pgcignorableaddrarray -> Array_kind Gc_ignorable_values
-  | Pintarray -> Array_kind Immediates
-  | Pfloatarray | Punboxedfloatarray Unboxed_float64 -> Array_kind Naked_floats
-  | Punboxedfloatarray Unboxed_float32 -> Array_kind Naked_float32s
-  | Punboxedoruntaggedintarray Untagged_int -> Array_kind Naked_ints
-  | Punboxedoruntaggedintarray Untagged_int8 -> Array_kind Naked_int8s
-  | Punboxedoruntaggedintarray Untagged_int16 -> Array_kind Naked_int16s
-  | Punboxedoruntaggedintarray Unboxed_int32 -> Array_kind Naked_int32s
-  | Punboxedoruntaggedintarray Unboxed_int64 -> Array_kind Naked_int64s
-  | Punboxedoruntaggedintarray Unboxed_nativeint -> Array_kind Naked_nativeints
-  | Punboxedvectorarray Unboxed_vec128 -> Array_kind Naked_vec128s
-  | Punboxedvectorarray Unboxed_vec256 -> Array_kind Naked_vec256s
-  | Punboxedvectorarray Unboxed_vec512 -> Array_kind Naked_vec512s
-  | Punboxedmaskarray -> Array_kind Naked_masks
-  | Pgcscannableproductarray kinds ->
-    let rec convert_kind (kind : L.scannable_product_element_kind) :
-        P.Array_kind.t =
-      match kind with
-      | Pint_scannable -> Gc_ignorable_values
-      | Paddr_scannable -> Values
-      | Pproduct_scannable kinds ->
-        Unboxed_product (List.map convert_kind kinds)
-    in
-    Array_kind (Unboxed_product (List.map convert_kind kinds))
-  | Pgcignorableproductarray kinds ->
-    let rec convert_kind (kind : L.ignorable_product_element_kind) :
-        P.Array_kind.t =
-      match kind with
-      | Pint_ignorable -> Gc_ignorable_values
-      | Punboxedfloat_ignorable Unboxed_float32 -> Naked_float32s
-      | Punboxedfloat_ignorable Unboxed_float64 -> Naked_floats
-      | Punboxedvector_ignorable Unboxed_vec128 -> Naked_vec128s
-      | Punboxedvector_ignorable (Unboxed_vec256 | Unboxed_vec512) ->
-        Misc.fatal_error "Arrays of products of wide vectors is not implemented"
-      | Punboxedoruntaggedint_ignorable Untagged_int -> Naked_ints
-      | Punboxedoruntaggedint_ignorable Untagged_int8 -> Naked_int8s
-      | Punboxedoruntaggedint_ignorable Untagged_int16 -> Naked_int16s
-      | Punboxedoruntaggedint_ignorable Unboxed_int32 -> Naked_int32s
-      | Punboxedoruntaggedint_ignorable Unboxed_int64 -> Naked_int64s
-      | Punboxedoruntaggedint_ignorable Unboxed_nativeint -> Naked_nativeints
-      | Pproduct_ignorable kinds ->
-        Unboxed_product (List.map convert_kind kinds)
-    in
-    Array_kind (Unboxed_product (List.map convert_kind kinds))
-  | Ptemplatearray _ ->
-    Misc.fatal_error
-      "Lambda_to_flambda_primitives.convert_array_kind: Ptemplatearray"
-  | Punspecializedarray ->
-    Misc.fatal_error
-      "Lambda_to_flambda_primitives.convert_array_kind: Punspecializedarray"
+  | Always_flat_float ->
+    (* Flat [float] arrays and [float#] arrays both convert to [Naked_floats],
+       but only the former require boxing or unboxing. *)
+    Array_kind Naked_floats
+  | Never_flat_float -> (
+    match kind with
+    | Array_elt_layout layout when L.is_int_layout layout ->
+      Array_kind Immediates
+    | Array_elt_layout layout -> Array_kind (convert layout)
+    | Array_addr -> Array_kind Values
+    | Array_gc_ignorable -> Array_kind Gc_ignorable_values
+    | Array_unspecialized -> Misc.fatal_error "Unspecialized array")
 
 let convert_array_kind_for_length dbg kind : P.Array_kind_for_length.t =
   match convert_array_kind dbg kind with
@@ -252,79 +237,37 @@ type converted_array_ref_kind =
   | Array_ref_kind of Array_ref_kind.t
   | Float_array_opt_dynamic_ref of L.locality_mode
 
-let convert_array_ref_kind dbg (kind : L.array_ref_kind) :
+let convert_array_ref_kind dbg ((repr, mode) : L.array_ref_kind) :
     converted_array_ref_kind =
-  match kind with
-  | Pgenarray_ref mode ->
-    check_float_array_optimisation_enabled dbg "Pgenarray_ref";
-    Float_array_opt_dynamic_ref mode
-  | Paddrarray_ref -> Array_ref_kind (No_float_array_opt Values)
-  | Pgcignorableaddrarray_ref ->
-    Array_ref_kind (No_float_array_opt Gc_ignorable_values)
-  | Pintarray_ref -> Array_ref_kind (No_float_array_opt Immediates)
-  | Pfloatarray_ref mode -> Array_ref_kind (Naked_floats_to_be_boxed mode)
-  | Punboxedfloatarray_ref Unboxed_float64 ->
-    Array_ref_kind (No_float_array_opt Naked_floats)
-  | Punboxedfloatarray_ref Unboxed_float32 ->
-    Array_ref_kind (No_float_array_opt Naked_float32s)
-  | Punboxedoruntaggedintarray_ref Untagged_int ->
-    Array_ref_kind (No_float_array_opt Naked_ints)
-  | Punboxedoruntaggedintarray_ref Untagged_int8 ->
-    Array_ref_kind (No_float_array_opt Naked_int8s)
-  | Punboxedoruntaggedintarray_ref Untagged_int16 ->
-    Array_ref_kind (No_float_array_opt Naked_int16s)
-  | Punboxedoruntaggedintarray_ref Unboxed_int32 ->
-    Array_ref_kind (No_float_array_opt Naked_int32s)
-  | Punboxedoruntaggedintarray_ref Unboxed_int64 ->
-    Array_ref_kind (No_float_array_opt Naked_int64s)
-  | Punboxedoruntaggedintarray_ref Unboxed_nativeint ->
-    Array_ref_kind (No_float_array_opt Naked_nativeints)
-  | Punboxedvectorarray_ref Unboxed_vec128 ->
-    Array_ref_kind (No_float_array_opt Naked_vec128s)
-  | Punboxedvectorarray_ref Unboxed_vec256 ->
-    Array_ref_kind (No_float_array_opt Naked_vec256s)
-  | Punboxedvectorarray_ref Unboxed_vec512 ->
-    Array_ref_kind (No_float_array_opt Naked_vec512s)
-  | Punboxedmaskarray_ref -> Array_ref_kind (No_float_array_opt Naked_masks)
-  | Pgcscannableproductarray_ref kinds ->
-    let rec convert_kind (kind : L.scannable_product_element_kind) :
-        Array_ref_kind.no_float_array_opt =
-      match kind with
-      | Pint_scannable -> Gc_ignorable_values
-      | Paddr_scannable -> Values
-      | Pproduct_scannable kinds ->
-        Unboxed_product (List.map convert_kind kinds)
-    in
-    Array_ref_kind
-      (No_float_array_opt (Unboxed_product (List.map convert_kind kinds)))
-  | Pgcignorableproductarray_ref kinds ->
-    let rec convert_kind (kind : L.ignorable_product_element_kind) :
-        Array_ref_kind.no_float_array_opt =
-      match kind with
-      | Pint_ignorable -> Gc_ignorable_values
-      | Punboxedfloat_ignorable Unboxed_float32 -> Naked_float32s
-      | Punboxedfloat_ignorable Unboxed_float64 -> Naked_floats
-      | Punboxedvector_ignorable Unboxed_vec128 -> Naked_vec128s
-      | Punboxedvector_ignorable (Unboxed_vec256 | Unboxed_vec512) ->
-        Misc.fatal_error "Arrays of products of wide vectors is not implemented"
-      | Punboxedoruntaggedint_ignorable Untagged_int -> Naked_ints
-      | Punboxedoruntaggedint_ignorable Untagged_int8 -> Naked_int8s
-      | Punboxedoruntaggedint_ignorable Untagged_int16 -> Naked_int16s
-      | Punboxedoruntaggedint_ignorable Unboxed_int32 -> Naked_int32s
-      | Punboxedoruntaggedint_ignorable Unboxed_int64 -> Naked_int64s
-      | Punboxedoruntaggedint_ignorable Unboxed_nativeint -> Naked_nativeints
-      | Pproduct_ignorable kinds ->
-        Unboxed_product (List.map convert_kind kinds)
-    in
-    Array_ref_kind
-      (No_float_array_opt (Unboxed_product (List.map convert_kind kinds)))
-  | Ptemplatearray_ref _ ->
-    Misc.fatal_error
-      "Lambda_to_flambda_primitives.convert_array_ref_kind: Ptemplatearray_ref"
-  | Punspecializedarray_ref _ ->
-    Misc.fatal_error
-      "Lambda_to_flambda_primitives.convert_array_ref_kind: \
-       Punspecializedarray_ref"
+  let rec convert (kind : P.Array_kind.t) : Array_ref_kind.no_float_array_opt =
+    match kind with
+    | Immediates -> Immediates
+    | Values -> Values
+    | Gc_ignorable_values -> Gc_ignorable_values
+    | Naked_floats -> Naked_floats
+    | Naked_float32s -> Naked_float32s
+    | Naked_ints -> Naked_ints
+    | Naked_int8s -> Naked_int8s
+    | Naked_int16s -> Naked_int16s
+    | Naked_int32s -> Naked_int32s
+    | Naked_int64s -> Naked_int64s
+    | Naked_nativeints -> Naked_nativeints
+    | Naked_vec128s -> Naked_vec128s
+    | Naked_vec256s -> Naked_vec256s
+    | Naked_vec512s -> Naked_vec512s
+    | Naked_masks -> Naked_masks
+    | Unboxed_product kinds -> Unboxed_product (List.map convert kinds)
+  in
+  match convert_array_kind dbg repr with
+  | Float_array_opt_dynamic -> Float_array_opt_dynamic_ref mode
+  | Array_kind kind -> (
+    match L.is_flat_float_array repr with
+    | Always_flat_float -> Array_ref_kind (Naked_floats_to_be_boxed mode)
+    | Never_flat_float -> Array_ref_kind (No_float_array_opt (convert kind))
+    | Dynamic_flat_float ->
+      (* Unreachable: [convert_array_kind] returns [Float_array_opt_dynamic] for
+         [Dynamic_flat_float]. *)
+      Misc.fatal_error "convert_array_ref_kind: unexpected Dynamic_flat_float")
 
 let rec convert_unboxed_product_array_ref_kind
     (kind : Array_ref_kind.no_float_array_opt) : P.Array_kind.t =
@@ -427,83 +370,38 @@ type converted_array_set_kind =
   | Array_set_kind of Array_set_kind.t
   | Float_array_opt_dynamic_set of Alloc_mode.For_assignments.t
 
-let convert_array_set_kind dbg (kind : L.array_set_kind) :
+let convert_array_set_kind dbg ((repr, mode) : L.array_set_kind) :
     converted_array_set_kind =
-  match kind with
-  | Pgenarray_set mode ->
-    check_float_array_optimisation_enabled dbg "Pgenarray_set";
+  let rec convert (kind : P.Array_kind.t) : Array_set_kind.no_float_array_opt =
+    match kind with
+    | Immediates | Gc_ignorable_values -> Gc_ignorable_values
+    | Values ->
+      Values (Assignment (Alloc_mode.For_assignments.from_lambda mode))
+    | Naked_floats -> Naked_floats
+    | Naked_float32s -> Naked_float32s
+    | Naked_ints -> Naked_ints
+    | Naked_int8s -> Naked_int8s
+    | Naked_int16s -> Naked_int16s
+    | Naked_int32s -> Naked_int32s
+    | Naked_int64s -> Naked_int64s
+    | Naked_nativeints -> Naked_nativeints
+    | Naked_vec128s -> Naked_vec128s
+    | Naked_vec256s -> Naked_vec256s
+    | Naked_vec512s -> Naked_vec512s
+    | Naked_masks -> Naked_masks
+    | Unboxed_product kinds -> Unboxed_product (List.map convert kinds)
+  in
+  match convert_array_kind dbg repr with
+  | Float_array_opt_dynamic ->
     Float_array_opt_dynamic_set (Alloc_mode.For_assignments.from_lambda mode)
-  | Paddrarray_set mode ->
-    Array_set_kind
-      (No_float_array_opt
-         (Values (Assignment (Alloc_mode.For_assignments.from_lambda mode))))
-  | Pgcignorableaddrarray_set ->
-    Array_set_kind (No_float_array_opt Gc_ignorable_values)
-  | Pintarray_set -> Array_set_kind (No_float_array_opt Gc_ignorable_values)
-  | Pfloatarray_set -> Array_set_kind Naked_floats_to_be_unboxed
-  | Punboxedfloatarray_set Unboxed_float64 ->
-    Array_set_kind (No_float_array_opt Naked_floats)
-  | Punboxedfloatarray_set Unboxed_float32 ->
-    Array_set_kind (No_float_array_opt Naked_float32s)
-  | Punboxedoruntaggedintarray_set Untagged_int ->
-    Array_set_kind (No_float_array_opt Naked_ints)
-  | Punboxedoruntaggedintarray_set Untagged_int8 ->
-    Array_set_kind (No_float_array_opt Naked_int8s)
-  | Punboxedoruntaggedintarray_set Untagged_int16 ->
-    Array_set_kind (No_float_array_opt Naked_int16s)
-  | Punboxedoruntaggedintarray_set Unboxed_int32 ->
-    Array_set_kind (No_float_array_opt Naked_int32s)
-  | Punboxedoruntaggedintarray_set Unboxed_int64 ->
-    Array_set_kind (No_float_array_opt Naked_int64s)
-  | Punboxedoruntaggedintarray_set Unboxed_nativeint ->
-    Array_set_kind (No_float_array_opt Naked_nativeints)
-  | Punboxedvectorarray_set Unboxed_vec128 ->
-    Array_set_kind (No_float_array_opt Naked_vec128s)
-  | Punboxedvectorarray_set Unboxed_vec256 ->
-    Array_set_kind (No_float_array_opt Naked_vec256s)
-  | Punboxedvectorarray_set Unboxed_vec512 ->
-    Array_set_kind (No_float_array_opt Naked_vec512s)
-  | Punboxedmaskarray_set -> Array_set_kind (No_float_array_opt Naked_masks)
-  | Pgcscannableproductarray_set (mode, kinds) ->
-    let rec convert_kind (kind : L.scannable_product_element_kind) :
-        Array_set_kind.no_float_array_opt =
-      match kind with
-      | Pint_scannable -> Gc_ignorable_values
-      | Paddr_scannable ->
-        Values (Assignment (Alloc_mode.For_assignments.from_lambda mode))
-      | Pproduct_scannable kinds ->
-        Unboxed_product (List.map convert_kind kinds)
-    in
-    Array_set_kind
-      (No_float_array_opt (Unboxed_product (List.map convert_kind kinds)))
-  | Pgcignorableproductarray_set kinds ->
-    let rec convert_kind (kind : L.ignorable_product_element_kind) :
-        Array_set_kind.no_float_array_opt =
-      match kind with
-      | Pint_ignorable -> Gc_ignorable_values
-      | Punboxedfloat_ignorable Unboxed_float32 -> Naked_float32s
-      | Punboxedfloat_ignorable Unboxed_float64 -> Naked_floats
-      | Punboxedvector_ignorable Unboxed_vec128 -> Naked_vec128s
-      | Punboxedvector_ignorable (Unboxed_vec256 | Unboxed_vec512) ->
-        Misc.fatal_error "Arrays of products of wide vectors is not implemented"
-      | Punboxedoruntaggedint_ignorable Untagged_int -> Naked_ints
-      | Punboxedoruntaggedint_ignorable Untagged_int8 -> Naked_int8s
-      | Punboxedoruntaggedint_ignorable Untagged_int16 -> Naked_int16s
-      | Punboxedoruntaggedint_ignorable Unboxed_int32 -> Naked_int32s
-      | Punboxedoruntaggedint_ignorable Unboxed_int64 -> Naked_int64s
-      | Punboxedoruntaggedint_ignorable Unboxed_nativeint -> Naked_nativeints
-      | Pproduct_ignorable kinds ->
-        Unboxed_product (List.map convert_kind kinds)
-    in
-    Array_set_kind
-      (No_float_array_opt (Unboxed_product (List.map convert_kind kinds)))
-  | Ptemplatearray_set _ ->
-    Misc.fatal_error
-      "Lambda_to_flambda_primitives.convert_array_set_kind: Ptemplatearray_set"
-  | Punspecializedarray_set _ ->
-    Misc.fatal_error
-      "Lambda_to_flambda_primitives.convert_array_set_kind: \
-       Punspecializedarray_set"
+  | Array_kind kind -> (
+    match L.is_flat_float_array repr with
+    | Always_flat_float -> Array_set_kind Naked_floats_to_be_unboxed
+    | Never_flat_float -> Array_set_kind (No_float_array_opt (convert kind))
+    | Dynamic_flat_float ->
+      (* Unreachable: [convert_array_kind] returns [Float_array_opt_dynamic] for
+         [Dynamic_flat_float]. *)
+      Misc.fatal_error "convert_array_set_kind: unexpected Dynamic_flat_float")
 
 let rec convert_unboxed_product_array_set_kind
     (kind : Array_set_kind.no_float_array_opt) : P.Array_kind.t =
@@ -578,50 +476,37 @@ type converted_duplicate_array_kind =
   | Duplicate_array_kind of P.Duplicate_array_kind.t
   | Float_array_opt_dynamic
 
-let convert_array_kind_to_duplicate_array_kind dbg (kind : L.array_kind) :
-    converted_duplicate_array_kind =
-  match kind with
-  | Pgenarray ->
-    check_float_array_optimisation_enabled dbg "Pgenarray";
-    Float_array_opt_dynamic
-  | Paddrarray -> Duplicate_array_kind Values
-  | Pgcignorableaddrarray -> Duplicate_array_kind Values
-  | Pintarray -> Duplicate_array_kind Immediates
-  | Pfloatarray | Punboxedfloatarray Unboxed_float64 ->
+let convert_array_kind_to_duplicate_array_kind dbg
+    (kind : L.array_representation) : converted_duplicate_array_kind =
+  match convert_array_kind dbg kind with
+  | Float_array_opt_dynamic -> Float_array_opt_dynamic
+  | Array_kind (Values | Gc_ignorable_values) -> Duplicate_array_kind Values
+  | Array_kind Immediates -> Duplicate_array_kind Immediates
+  | Array_kind Naked_floats ->
     Duplicate_array_kind (Naked_floats { length = None })
-  | Punboxedfloatarray Unboxed_float32 ->
+  | Array_kind Naked_float32s ->
     Duplicate_array_kind (Naked_float32s { length = None })
-  | Punboxedoruntaggedintarray Untagged_int ->
-    Duplicate_array_kind (Naked_ints { length = None })
-  | Punboxedoruntaggedintarray Untagged_int8 ->
+  | Array_kind Naked_ints -> Duplicate_array_kind (Naked_ints { length = None })
+  | Array_kind Naked_int8s ->
     Duplicate_array_kind (Naked_int8s { length = None })
-  | Punboxedoruntaggedintarray Untagged_int16 ->
+  | Array_kind Naked_int16s ->
     Duplicate_array_kind (Naked_int16s { length = None })
-  | Punboxedoruntaggedintarray Unboxed_int32 ->
+  | Array_kind Naked_int32s ->
     Duplicate_array_kind (Naked_int32s { length = None })
-  | Punboxedoruntaggedintarray Unboxed_int64 ->
+  | Array_kind Naked_int64s ->
     Duplicate_array_kind (Naked_int64s { length = None })
-  | Punboxedoruntaggedintarray Unboxed_nativeint ->
+  | Array_kind Naked_nativeints ->
     Duplicate_array_kind (Naked_nativeints { length = None })
-  | Punboxedvectorarray Unboxed_vec128 ->
+  | Array_kind Naked_vec128s ->
     Duplicate_array_kind (Naked_vec128s { length = None })
-  | Punboxedvectorarray Unboxed_vec256 ->
+  | Array_kind Naked_vec256s ->
     Duplicate_array_kind (Naked_vec256s { length = None })
-  | Punboxedvectorarray Unboxed_vec512 ->
+  | Array_kind Naked_vec512s ->
     Duplicate_array_kind (Naked_vec512s { length = None })
-  | Punboxedmaskarray -> Duplicate_array_kind (Naked_masks { length = None })
-  | Pgcscannableproductarray _ | Pgcignorableproductarray _ ->
-    Misc.fatal_error
-      "Lambda_to_flambda_primitives.convert_array_kind_to_duplicate_array_kind: \
-       unimplemented"
-  | Ptemplatearray _ ->
-    Misc.fatal_error
-      "Lambda_to_flambda_primitives.convert_array_kind_to_duplicate_array_kind: \
-       Ptemplatearray"
-  | Punspecializedarray ->
-    Misc.fatal_error
-      "Lambda_to_flambda_primitives.convert_array_kind_to_duplicate_array_kind: \
-       Punspecializedarray"
+  | Array_kind Naked_masks ->
+    Duplicate_array_kind (Naked_masks { length = None })
+  | Array_kind (Unboxed_product _) ->
+    Misc.fatal_error "Duplication of unboxed product arrays is not implemented"
 
 let convert_field_read_semantics (sem : L.field_read_semantics) : Mutability.t =
   match sem with Reads_agree -> Immutable | Reads_vary -> Mutable
@@ -2244,23 +2129,13 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     match array_kind with
     | Array_kind array_kind ->
       let args =
-        match lambda_array_kind with
-        | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray
-        | Punboxedfloatarray (Unboxed_float64 | Unboxed_float32)
-        | Punboxedoruntaggedintarray
-            ( Untagged_int | Untagged_int8 | Untagged_int16 | Unboxed_int32
-            | Unboxed_int64 | Unboxed_nativeint )
-        | Punboxedvectorarray (Unboxed_vec128 | Unboxed_vec256 | Unboxed_vec512)
-        | Punboxedmaskarray | Pgcscannableproductarray _
-        | Pgcignorableproductarray _ ->
-          args
-        | Pfloatarray -> List.map unbox_float args
-        | Ptemplatearray _ ->
-          Misc.fatal_error
-            "Lambda_to_flambda_primitives: Pmakearray Ptemplatearray"
-        | Punspecializedarray ->
-          Misc.fatal_error
-            "Lambda_to_flambda_primitives: Pmakearray Punspecializedarray"
+        match L.is_flat_float_array lambda_array_kind with
+        | Always_flat_float -> List.map unbox_float args
+        | Never_flat_float -> args
+        | Dynamic_flat_float ->
+          (* Unreachable: [convert_array_kind] returns [Float_array_opt_dynamic]
+             for [Dynamic_flat_float]. *)
+          Misc.fatal_error "Pmakearray: unexpected Dynamic_flat_float"
       in
       [Variadic (Make_array (array_kind, mutability, mode), args)]
     | Float_array_opt_dynamic -> (
@@ -2957,7 +2832,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     [H.Sequence exprs]
   | Parrayrefu (array_ref_kind, index_kind, mut), [[array]; [index]] ->
     (* For this and the following cases we will end up relying on the backend to
-       CSE the two accesses to the array's header word in the [Pgenarray]
+       CSE the two accesses to the array's header word in the generic array
        case. *)
     [ match_on_array_ref_kind dbg ~array array_ref_kind
         (array_load_unsafe ~machine_width ~array ~mut
@@ -3667,25 +3542,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       | Punboxed_float_array_load_vec _ | Punboxed_float32_array_load_vec _
       | Puntagged_int8_array_load_vec _ | Puntagged_int16_array_load_vec _
       | Punboxed_int32_array_load_vec _ | Punboxed_int64_array_load_vec _
-      | Punboxed_nativeint_array_load_vec _
-      | Parrayrefu
-          ( ( Pgenarray_ref _ | Paddrarray_ref | Pgcignorableaddrarray_ref
-            | Pintarray_ref | Pfloatarray_ref _ | Punboxedfloatarray_ref _
-            | Punboxedoruntaggedintarray_ref _ | Punboxedvectorarray_ref _
-            | Punboxedmaskarray_ref | Pgcscannableproductarray_ref _
-            | Pgcignorableproductarray_ref _ | Ptemplatearray_ref _
-            | Punspecializedarray_ref _ ),
-            _,
-            _ )
-      | Parrayrefs
-          ( ( Pgenarray_ref _ | Paddrarray_ref | Pgcignorableaddrarray_ref
-            | Pintarray_ref | Pfloatarray_ref _ | Punboxedfloatarray_ref _
-            | Punboxedoruntaggedintarray_ref _ | Punboxedvectorarray_ref _
-            | Punboxedmaskarray_ref | Pgcscannableproductarray_ref _
-            | Pgcignorableproductarray_ref _ | Ptemplatearray_ref _
-            | Punspecializedarray_ref _ ),
-            _,
-            _ )
+      | Punboxed_nativeint_array_load_vec _ | Parrayrefu _ | Parrayrefs _
       | Patomic_load_field _ | Patomic_set_mixed_field _ | Ppoke _
       | Pphys_equal _
       | Pscalar (Binary _)
@@ -3700,37 +3557,22 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       "Closure_conversion.convert_primitive: Wrong arity for binary primitive \
        %a (%a)"
       Printlambda.primitive prim H.print_list_of_lists_of_simple_or_prim args
-  | ( ( Psetfield_computed _ | Pbytessetu | Pbytessets
-      | Parraysetu
-          ( ( Pgenarray_set _ | Paddrarray_set _ | Pgcignorableaddrarray_set
-            | Pintarray_set | Pfloatarray_set | Punboxedfloatarray_set _
-            | Punboxedoruntaggedintarray_set _ | Punboxedvectorarray_set _
-            | Punboxedmaskarray_set | Pgcscannableproductarray_set _
-            | Pgcignorableproductarray_set _ | Ptemplatearray_set _
-            | Punspecializedarray_set _ ),
-            _ )
-      | Parraysets
-          ( ( Pgenarray_set _ | Paddrarray_set _ | Pgcignorableaddrarray_set
-            | Pintarray_set | Pfloatarray_set | Punboxedfloatarray_set _
-            | Punboxedoruntaggedintarray_set _ | Punboxedvectorarray_set _
-            | Punboxedmaskarray_set | Pgcscannableproductarray_set _
-            | Pgcignorableproductarray_set _ | Ptemplatearray_set _
-            | Punspecializedarray_set _ ),
-            _ )
-      | Pbytes_set_8 _ | Pbytes_set_16 _ | Pbytes_set_32 _ | Pbytes_set_f32 _
-      | Pbytes_set_64 _ | Pbytes_set_vec _ | Pbigstring_set_8 _
-      | Pbytes_set_mask _ | Pbigstring_set_16 _ | Pbigstring_set_32 _
-      | Pbigstring_set_f32 _ | Pbigstring_set_64 _ | Pbigstring_set_vec _
-      | Pfloatarray_set_vec _ | Pbigstring_set_mask _ | Pint_array_set_vec _
-      | Punboxed_float_array_set_vec _ | Punboxed_float32_array_set_vec _
-      | Puntagged_int8_array_set_vec _ | Puntagged_int16_array_set_vec _
-      | Punboxed_int32_array_set_vec _ | Punboxed_int64_array_set_vec _
-      | Punboxed_nativeint_array_set_vec _ | Patomic_set_field _
-      | Patomic_exchange_field _ | Patomic_fetch_add_field | Patomic_add_field
-      | Patomic_sub_field | Patomic_land_field | Patomic_lxor_field
-      | Patomic_lor_field | Patomic_exchange_idx _ | Patomic_fetch_add_idx
-      | Patomic_add_idx | Patomic_sub_idx | Patomic_land_idx | Patomic_lxor_idx
-      | Patomic_lor_idx | Patomic_set_idx _ | Pset_idx _ ),
+  | ( ( Psetfield_computed _ | Pbytessetu | Pbytessets | Parraysetu _
+      | Parraysets _ | Pbytes_set_8 _ | Pbytes_set_16 _ | Pbytes_set_32 _
+      | Pbytes_set_f32 _ | Pbytes_set_64 _ | Pbytes_set_vec _
+      | Pbigstring_set_8 _ | Pbytes_set_mask _ | Pbigstring_set_16 _
+      | Pbigstring_set_32 _ | Pbigstring_set_f32 _ | Pbigstring_set_64 _
+      | Pbigstring_set_vec _ | Pfloatarray_set_vec _ | Pbigstring_set_mask _
+      | Pint_array_set_vec _ | Punboxed_float_array_set_vec _
+      | Punboxed_float32_array_set_vec _ | Puntagged_int8_array_set_vec _
+      | Puntagged_int16_array_set_vec _ | Punboxed_int32_array_set_vec _
+      | Punboxed_int64_array_set_vec _ | Punboxed_nativeint_array_set_vec _
+      | Patomic_set_field _ | Patomic_exchange_field _ | Patomic_fetch_add_field
+      | Patomic_add_field | Patomic_sub_field | Patomic_land_field
+      | Patomic_lxor_field | Patomic_lor_field | Patomic_exchange_idx _
+      | Patomic_fetch_add_idx | Patomic_add_idx | Patomic_sub_idx
+      | Patomic_land_idx | Patomic_lxor_idx | Patomic_lor_idx
+      | Patomic_set_idx _ | Pset_idx _ ),
       ( []
       | [_]
       | [_; _]

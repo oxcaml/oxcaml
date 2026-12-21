@@ -25,17 +25,18 @@ val maybe_pointer : Typedtree.expression
   -> Lambda.immediate_or_pointer * Lambda.nullable
 
 (* CR layouts-scannable: These functions will call [Ctype.type_sort] and extract
-   the layout in order to compute the array_kind. If (representable) layout info
+   the layout to compute the array representation. If layout information
    is stored (e.g. in the typedtree) instead of sorts, those layouts can be
    threaded through these functions to avoid the possibly expensive calls. *)
-val array_type_kind :
+val array_type_representation :
   elt_ty:(Types.type_expr option)
-  -> Env.t -> Location.t -> Types.type_expr -> Lambda.array_kind
+  -> Env.t -> Location.t -> Types.type_expr -> Lambda.array_representation
 val array_type_mut : Env.t -> Types.type_expr -> Lambda.mutable_flag
-val array_kind_of_elt :
-  Env.t -> Location.t -> Types.type_expr -> Lambda.array_kind
-val array_kind : Typedtree.expression -> Lambda.array_kind
-val array_pattern_kind : Typedtree.pattern -> Lambda.array_kind
+val array_representation_of_elt :
+  Env.t -> Location.t -> Types.type_expr -> Lambda.array_representation
+val array_representation : Typedtree.expression -> Lambda.array_representation
+val array_pattern_representation :
+  Typedtree.pattern -> Lambda.array_representation
 
 (* If [kind] or [layout] is unknown, attempt to specialize it by examining the
    type parameters of the bigarray. If [kind] or [length] is not unknown, returns

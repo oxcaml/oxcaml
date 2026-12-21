@@ -339,13 +339,8 @@ Error: This binding has no layout variables, so "poly_" has no effect.
        Consider using a regular "let" instead.
 |}]
 
-(* test array kind glb computations *)
-
-(* When specializing array primitives, we compute the meet of:
-   - The array kind we get from looking at the primitive name
-   - The array kind we get from looking at layouts of the primitive's arguments
-   But in the case of a layout-polymorphic array, the primitive's arguments don't tell us
-   anything, so we just report an error. *)
+(* Some primitives are specific to a particular array representation.
+   Those ones can't be used with layout polymorphic arrays. *)
 
 external flen : ('a : any separable). ('a array[@local_opt]) -> int
   = "%floatarray_length" [@@layout_poly]
@@ -365,7 +360,7 @@ Error: Primitive "%floatarray_length" can't be used on arrays
        with variable element layouts.
 |}]
 
-(* Closing over sort variables in Ptemplatearray layouts *)
+(* Closing over sort variables in array element layouts *)
 
 external length : ('a : any separable). ('a array[@local_opt]) -> int
   = "%array_length" [@@layout_poly]

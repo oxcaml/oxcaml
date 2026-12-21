@@ -43,25 +43,17 @@ type error =
 
 exception Error of Location.t * error
 
-let unboxed_product_uninitialized_array_check loc ~prim_name array_kind =
+let unboxed_product_uninitialized_array_check loc ~prim_name repr =
   (* See comments in lambda_to_lambda_transforms.ml in Flambda 2 for more
      details on this restriction. *)
-  match array_kind with
-  | Pgcignorableproductarray igns
-    when not (List.exists
-        Lambda.ignorable_product_element_kind_involves_int igns) -> ()
-  | Punboxedfloatarray _ | Punboxedoruntaggedintarray _
-  | Punboxedvectorarray _ | Punboxedmaskarray ->
-    ()
-  | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
-  | Pgcscannableproductarray _ | Pgcignorableproductarray _ ->
-    raise (Error (loc, Invalid_array_kind_for_uninitialized_makearray_dynamic))
-  | Ptemplatearray _ ->
+  match repr with
+  | Array_elt_layout (Psplicevar _) ->
     raise (Error (loc, Template_array_unsupported prim_name))
-  | Punspecializedarray ->
-    Misc.fatal_error
-      "Translprim.unboxed_product_uninitialized_array_check: \
-       Punspecializedarray"
+  | Array_elt_layout layout when not (array_element_contains_value layout) -> ()
+  | Array_addr | Array_gc_ignorable | Array_elt_layout _ ->
+    raise (Error (loc, Invalid_array_kind_for_uninitialized_makearray_dynamic))
+  | Array_unspecialized ->
+    Misc.fatal_error "Uninitialized array primitive was not specialized"
 
 (* Insertion of debugging events *)
 
@@ -177,17 +169,6 @@ let add_used_primitive loc env path =
 let clear_used_primitives () = Hashtbl.clear units_with_used_primitives
 let get_units_with_used_primitives () =
   Hashtbl.fold (fun path _ acc -> path :: acc) units_with_used_primitives []
-
-(* For the [%obj_*] primitives, which re-use the array primitives but should
-   not be specialized, we resolve the array kind right away. *)
-let gen_array_kind =
-  if Config.flat_float_array then Pgenarray else Paddrarray
-
-let gen_array_ref_kind mode =
-  if Config.flat_float_array then Pgenarray_ref mode else Paddrarray_ref
-
-let gen_array_set_kind mode =
-  if Config.flat_float_array then Pgenarray_set mode else Paddrarray_set mode
 
 let prim_sys_argv =
   Lambda.simple_prim_on_values ~name:"caml_sys_argv" ~arity:1 ~alloc:true
@@ -630,9 +611,8 @@ let array_vec_primitives = lazy (
   |> String.Map.of_seq)
 
 (* Resolve a primitive according to its name. The return value is unspecialized
-   in the sense that the array kind in the various primitives that deal with
-   arrays is set to [Punspecializedarray{,_ref,set}]. The caller is meant to
-   then specialize the array kind based on the context.
+   in the sense that generic array primitives carry [Array_unspecialized].
+   The caller specializes the representation based on the context.
 *)
 let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
   let mode = to_locality ~poly:poly_mode.res p.prim_native_repr_res in
@@ -855,171 +835,177 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
     | "%bytes_safe_set" -> Primitive (Pbytessets, 3)
     | "%bytes_unsafe_get" -> Primitive (Pbytesrefu, 2)
     | "%bytes_unsafe_set" -> Primitive (Pbytessetu, 3)
-    | "%array_length" -> Primitive ((Parraylength Punspecializedarray), 1)
+    | "%array_length" -> Primitive ((Parraylength Array_unspecialized), 1)
     | "%array_safe_get" ->
       Primitive
-        ((Parrayrefs (Punspecializedarray_ref mode,
+        ((Parrayrefs ((Array_unspecialized, mode),
                       Ptagged_int_index, Mutable)), 2)
     | "%array_safe_set" ->
       Primitive
-        (Parraysets (Punspecializedarray_set (get_first_arg_mode ()),
+        (Parraysets ((Array_unspecialized, get_first_arg_mode ()),
                      Ptagged_int_index),
          3)
     | "%array_unsafe_get" ->
       Primitive
-        (Parrayrefu (Punspecializedarray_ref mode,
+        (Parrayrefu ((Array_unspecialized, mode),
                      Ptagged_int_index, Mutable), 2)
     | "%array_unsafe_set" ->
       Primitive
-        ((Parraysetu (Punspecializedarray_set (get_first_arg_mode ()),
+        ((Parraysetu ((Array_unspecialized, get_first_arg_mode ()),
                       Ptagged_int_index)),
         3)
     | "%array_safe_get_indexed_by_int64#" ->
       Primitive
-        ((Parrayrefs (Punspecializedarray_ref mode,
+        ((Parrayrefs ((Array_unspecialized, mode),
                       Punboxed_or_untagged_integer_index Unboxed_int64,
                       Mutable)), 2)
     | "%array_safe_set_indexed_by_int64#" ->
       Primitive
         (Parraysets
-          (Punspecializedarray_set (get_first_arg_mode ()),
+          ((Array_unspecialized, get_first_arg_mode ()),
            Punboxed_or_untagged_integer_index Unboxed_int64),
          3)
     | "%array_unsafe_get_indexed_by_int64#" ->
       Primitive
-        (Parrayrefu (Punspecializedarray_ref mode,
+        (Parrayrefu ((Array_unspecialized, mode),
                      Punboxed_or_untagged_integer_index Unboxed_int64,
                      Mutable), 2)
     | "%array_unsafe_set_indexed_by_int64#" ->
       Primitive
         ((Parraysetu
-          (Punspecializedarray_set (get_first_arg_mode ()),
+          ((Array_unspecialized, get_first_arg_mode ()),
            Punboxed_or_untagged_integer_index Unboxed_int64)),
         3)
     | "%array_safe_get_indexed_by_int32#" ->
       Primitive
-        ((Parrayrefs (Punspecializedarray_ref mode,
+        ((Parrayrefs ((Array_unspecialized, mode),
                       Punboxed_or_untagged_integer_index Unboxed_int32,
                       Mutable)), 2)
     | "%array_safe_set_indexed_by_int32#" ->
       Primitive
         (Parraysets
-          (Punspecializedarray_set (get_first_arg_mode ()),
+          ((Array_unspecialized, get_first_arg_mode ()),
            Punboxed_or_untagged_integer_index Unboxed_int32),
          3)
     | "%array_unsafe_get_indexed_by_int32#" ->
       Primitive
-        (Parrayrefu (Punspecializedarray_ref mode,
+        (Parrayrefu ((Array_unspecialized, mode),
                      Punboxed_or_untagged_integer_index Unboxed_int32,
                      Mutable), 2)
     | "%array_unsafe_set_indexed_by_int32#" ->
       Primitive
         ((Parraysetu
-          (Punspecializedarray_set (get_first_arg_mode ()),
+          ((Array_unspecialized, get_first_arg_mode ()),
            Punboxed_or_untagged_integer_index Unboxed_int32)),
         3)
     | "%array_safe_get_indexed_by_int16#" ->
       Primitive
-        ((Parrayrefs (Punspecializedarray_ref mode,
+        ((Parrayrefs ((Array_unspecialized, mode),
                       Punboxed_or_untagged_integer_index Untagged_int16,
                       Mutable)), 2)
     | "%array_safe_set_indexed_by_int16#" ->
       Primitive
         (Parraysets
-          (Punspecializedarray_set (get_first_arg_mode ()),
+          ((Array_unspecialized, get_first_arg_mode ()),
            Punboxed_or_untagged_integer_index Untagged_int16),
          3)
     | "%array_unsafe_get_indexed_by_int16#" ->
       Primitive
-        (Parrayrefu (Punspecializedarray_ref mode,
+        (Parrayrefu ((Array_unspecialized, mode),
                      Punboxed_or_untagged_integer_index Untagged_int16,
                      Mutable), 2)
     | "%array_unsafe_set_indexed_by_int16#" ->
       Primitive
         ((Parraysetu
-          (Punspecializedarray_set (get_first_arg_mode ()),
+          ((Array_unspecialized, get_first_arg_mode ()),
            Punboxed_or_untagged_integer_index Untagged_int16)),
         3)
     | "%array_safe_get_indexed_by_int8#" ->
       Primitive
-        ((Parrayrefs (Punspecializedarray_ref mode,
+        ((Parrayrefs ((Array_unspecialized, mode),
                       Punboxed_or_untagged_integer_index Untagged_int8,
                       Mutable)), 2)
     | "%array_safe_set_indexed_by_int8#" ->
       Primitive
         (Parraysets
-          (Punspecializedarray_set (get_first_arg_mode ()),
+          ((Array_unspecialized, get_first_arg_mode ()),
            Punboxed_or_untagged_integer_index Untagged_int8),
          3)
     | "%array_unsafe_get_indexed_by_int8#" ->
       Primitive
-        (Parrayrefu (Punspecializedarray_ref mode,
+        (Parrayrefu ((Array_unspecialized, mode),
                      Punboxed_or_untagged_integer_index Untagged_int8,
                      Mutable), 2)
     | "%array_unsafe_set_indexed_by_int8#" ->
       Primitive
         ((Parraysetu
-          (Punspecializedarray_set (get_first_arg_mode ()),
+          ((Array_unspecialized, get_first_arg_mode ()),
            Punboxed_or_untagged_integer_index Untagged_int8)),
         3)
     | "%array_safe_get_indexed_by_nativeint#" ->
       Primitive
-        ((Parrayrefs (Punspecializedarray_ref mode,
+        ((Parrayrefs ((Array_unspecialized, mode),
                       Punboxed_or_untagged_integer_index Unboxed_nativeint,
                       Mutable)), 2)
     | "%array_safe_set_indexed_by_nativeint#" ->
       Primitive
         (Parraysets
-          (Punspecializedarray_set (get_first_arg_mode ()),
+          ((Array_unspecialized, get_first_arg_mode ()),
            Punboxed_or_untagged_integer_index Unboxed_nativeint),
          3)
     | "%array_unsafe_get_indexed_by_nativeint#" ->
       Primitive
-        (Parrayrefu (Punspecializedarray_ref mode,
+        (Parrayrefu ((Array_unspecialized, mode),
                      Punboxed_or_untagged_integer_index Unboxed_nativeint,
                      Mutable), 2)
     | "%array_unsafe_set_indexed_by_nativeint#" ->
       Primitive
         ((Parraysetu
-          (Punspecializedarray_set (get_first_arg_mode ()),
+          ((Array_unspecialized, get_first_arg_mode ()),
            Punboxed_or_untagged_integer_index Unboxed_nativeint)),
         3)
     | "%makearray_dynamic" ->
       Primitive
-        (Pmakearray_dynamic (Punspecializedarray, mode, With_initializer), 2)
+        (Pmakearray_dynamic (Array_unspecialized, mode, With_initializer), 2)
     | "%makearray_dynamic_uninit" ->
       Primitive
-        (Pmakearray_dynamic (Punspecializedarray, mode, Uninitialized), 1)
+        (Pmakearray_dynamic (Array_unspecialized, mode, Uninitialized), 1)
     | "%arrayblit" ->
       Primitive (Parrayblit {
         src_mutability = Mutable;
-        dst_array_set_kind = Punspecializedarray_set (get_third_arg_mode ())
+        dst_array_set_kind = Array_unspecialized, get_third_arg_mode ()
       }, 5);
     | "%arrayblit_src_immut" ->
       Primitive (Parrayblit {
         src_mutability = Immutable;
-        dst_array_set_kind = Punspecializedarray_set (get_third_arg_mode ())
+        dst_array_set_kind = Array_unspecialized, get_third_arg_mode ()
       }, 5);
     | "%array_element_size_in_bytes" ->
       (* The array kind will be filled in later *)
-      Primitive (Parray_element_size_in_bytes Punspecializedarray, 1)
-    | "%obj_size" -> Primitive ((Parraylength gen_array_kind), 1)
+      Primitive (Parray_element_size_in_bytes Array_unspecialized, 1)
+    | "%obj_size" -> Primitive ((Parraylength generic_array), 1)
     | "%obj_field" ->
       Primitive
-        ((Parrayrefu (gen_array_ref_kind mode, Ptagged_int_index, Mutable)), 2)
+        ((Parrayrefu ((generic_array, mode), Ptagged_int_index, Mutable)), 2)
     | "%obj_set_field" ->
       Primitive
         ((Parraysetu
-            (gen_array_set_kind (get_first_arg_mode ()),Ptagged_int_index)), 3)
-    | "%floatarray_length" -> Primitive ((Parraylength Pfloatarray), 1)
+            ((generic_array, get_first_arg_mode ()),Ptagged_int_index)), 3)
+    | "%floatarray_length" -> Primitive ((Parraylength flat_float_array), 1)
     | "%floatarray_safe_get" ->
-      Primitive ((Parrayrefs (Pfloatarray_ref mode, Ptagged_int_index, Mutable)), 2)
+      Primitive
+        (Parrayrefs ((flat_float_array, mode), Ptagged_int_index, Mutable), 2)
     | "%floatarray_safe_set" ->
-      Primitive (Parraysets (Pfloatarray_set, Ptagged_int_index), 3)
+      Primitive
+        (Parraysets ((flat_float_array, get_first_arg_mode ()),
+                     Ptagged_int_index), 3)
     | "%floatarray_unsafe_get" ->
-      Primitive ((Parrayrefu (Pfloatarray_ref mode, Ptagged_int_index, Mutable)), 2)
+      Primitive
+        (Parrayrefu ((flat_float_array, mode), Ptagged_int_index, Mutable), 2)
     | "%floatarray_unsafe_set" ->
-      Primitive ((Parraysetu (Pfloatarray_set, Ptagged_int_index)), 3)
+      Primitive
+        (Parraysetu ((flat_float_array, get_first_arg_mode ()),
+                     Ptagged_int_index), 3)
     | "%obj_is_int" -> Primitive (Pisint { variant_only = false }, 1)
     | "%is_null" -> Primitive (Pisnull, 1)
     | "%lazy_force" -> Lazy_force pos
@@ -1380,31 +1366,31 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
       Primitive(Pset_idx (layout, get_first_arg_mode ()), 3)
     | "%unsafe_array_idx" ->
       Primitive(Pmake_idx_array
-        (Punspecializedarray, Ptagged_int_index,
+        (Array_unspecialized, Ptagged_int_index,
          Pvalue generic_value, []), 1)
     | "%unsafe_array_idx_indexed_by_int8#" ->
       Primitive(Pmake_idx_array
-        (Punspecializedarray,
+        (Array_unspecialized,
          Punboxed_or_untagged_integer_index Untagged_int8,
          Pvalue generic_value, []), 1)
     | "%unsafe_array_idx_indexed_by_int16#" ->
       Primitive(Pmake_idx_array
-        (Punspecializedarray,
+        (Array_unspecialized,
          Punboxed_or_untagged_integer_index Untagged_int16,
          Pvalue generic_value, []), 1)
     | "%unsafe_array_idx_indexed_by_int32#" ->
       Primitive(Pmake_idx_array
-        (Punspecializedarray,
+        (Array_unspecialized,
          Punboxed_or_untagged_integer_index Unboxed_int32,
          Pvalue generic_value, []), 1)
     | "%unsafe_array_idx_indexed_by_int64#" ->
       Primitive(Pmake_idx_array
-        (Punspecializedarray,
+        (Array_unspecialized,
          Punboxed_or_untagged_integer_index Unboxed_int64,
          Pvalue generic_value, []), 1)
     | "%unsafe_array_idx_indexed_by_nativeint#" ->
       Primitive(Pmake_idx_array
-        (Punspecializedarray,
+        (Array_unspecialized,
          Punboxed_or_untagged_integer_index Unboxed_nativeint,
          Pvalue generic_value, []), 1)
     | "%unsafe_get_ptr_imm" ->
@@ -1466,376 +1452,31 @@ let simplify_constant_constructor = function
   | Greater_than -> false
   | Compare -> false
 
-(* See [glb_array_type] *)
-let rec glb_scannable_kinds kinds1 kinds2 =
-  if List.length kinds1 = List.length kinds2 then
-    Misc.Stdlib.List.map2_option glb_scannable_kind kinds1 kinds2
-  else
-    None
-
-and glb_scannable_kind kind1 kind2 =
-  match kind1, kind2 with
-  | Pint_scannable, (Paddr_scannable | Pint_scannable)
-  | Paddr_scannable, Pint_scannable -> Some Pint_scannable
-  | Paddr_scannable, Paddr_scannable -> Some Paddr_scannable
-  | Pproduct_scannable kinds1, Pproduct_scannable kinds2 ->
-    Option.map (fun x -> Pproduct_scannable x)
-      (glb_scannable_kinds kinds1 kinds2)
-  | (Pint_scannable | Paddr_scannable | Pproduct_scannable _), _ -> None
-
-(* The following function computes the greatest lower bound of array kinds:
-
-             unspecialized
-          /        |        \
-        gen    template    unboxed-{float,int,int8,int16,int32,int64,
-         |                          nativeint,vec*}
-      /------\
-      |      |
-    addr  float
-      |
- gcignorableaddr
-      |
-    int
-
-   [unspecialized] sits above every other kind and is the placeholder used
-   for primitives that have not been specialized yet. For product kinds, we
-   take the product of this lattice.
-
-   [template] is the kind of arrays whose element layout is a layout variable
-   (e.g., inside a layout polymorphic function). It is resolved to a concrete
-   kind later, when the template is instantiated. It is incomparable with
-   every kind other than [unspecialized].
-
-   Note that the GLB is not guaranteed to exist.
-   In case of array kinds working with layout value, we return
-   our first argument instead of raising a fatal error because, although
-   it cannot happen in a well-typed program, (ab)use of Obj.magic can
-   probably trigger it. For other layouts, we raise an error.
-*)
-let glb_array_type loc ~prim_name t1 t2 =
-  let unexpected ?(what="unexpected array kind") () =
-    Misc.fatal_errorf "%a: %s in glb: %s, %s"
-      Location.print_loc loc
-      what
-      (Printlambda.array_kind t1) (Printlambda.array_kind t2)
-  in
-  match t1, t2 with
-  (* [Punspecializedarray] is the top of the lattice: it is the marker placed
-     on primitives before specialization, and so the GLB with any other
-     array kind is that other kind. *)
-  | Punspecializedarray, x | x, Punspecializedarray -> x
-  (* There are no [Ptemplatearray]-specific array primitives *)
-  | Ptemplatearray _, _ -> unexpected ()
-  (* [Ptemplatearray] can only be used with generic array primitives *)
-  | _, Ptemplatearray _ ->
+(* Raises if [%floatarray_*] primitives are used with incompatible layouts. *)
+let check_floatarray_primitive loc ~prim_name = function
+  | Array_addr | Array_gc_ignorable | Array_elt_layout (Pvalue _) -> ()
+  | Array_elt_layout (Psplicevar _) ->
     raise (Error (loc, Template_array_unsupported prim_name))
-  (* Handle unboxed array kinds which can only match with themselves. *)
-  | Pfloatarray, (Punboxedfloatarray _ | Punboxedoruntaggedintarray _
-                 | Punboxedvectorarray _ | Punboxedmaskarray) ->
-    (* Have a nice error message for a case reachable. *)
-    raise(Error(loc, Invalid_floatarray_glb))
-  | Punboxedfloatarray Unboxed_float64, Punboxedfloatarray Unboxed_float64 ->
-    Punboxedfloatarray Unboxed_float64
-  | Punboxedfloatarray Unboxed_float32, Punboxedfloatarray Unboxed_float32 ->
-    Punboxedfloatarray Unboxed_float32
-  | Punboxedfloatarray _, _ | _, Punboxedfloatarray _ ->
-    unexpected ()
-  | Punboxedoruntaggedintarray Untagged_int,
-    Punboxedoruntaggedintarray Untagged_int ->
-    Punboxedoruntaggedintarray Untagged_int
-  | Punboxedoruntaggedintarray Untagged_int8,
-    Punboxedoruntaggedintarray Untagged_int8 ->
-    Punboxedoruntaggedintarray Untagged_int8
-  | Punboxedoruntaggedintarray Untagged_int16,
-    Punboxedoruntaggedintarray Untagged_int16 ->
-    Punboxedoruntaggedintarray Untagged_int16
-  | Punboxedoruntaggedintarray Unboxed_int32,
-    Punboxedoruntaggedintarray Unboxed_int32 ->
-    Punboxedoruntaggedintarray Unboxed_int32
-  | Punboxedoruntaggedintarray Unboxed_int64,
-    Punboxedoruntaggedintarray Unboxed_int64 ->
-    Punboxedoruntaggedintarray Unboxed_int64
-  | Punboxedoruntaggedintarray Unboxed_nativeint,
-    Punboxedoruntaggedintarray Unboxed_nativeint ->
-    Punboxedoruntaggedintarray Unboxed_nativeint
-  | Punboxedoruntaggedintarray _, _ | _, Punboxedoruntaggedintarray _ ->
-    unexpected ()
-  | Punboxedvectorarray Unboxed_vec128, Punboxedvectorarray Unboxed_vec128 ->
-    Punboxedvectorarray Unboxed_vec128
-  | Punboxedvectorarray Unboxed_vec256, Punboxedvectorarray Unboxed_vec256 ->
-    Punboxedvectorarray Unboxed_vec256
-  | Punboxedvectorarray Unboxed_vec512, Punboxedvectorarray Unboxed_vec512 ->
-    Punboxedvectorarray Unboxed_vec512
-  | Punboxedvectorarray _, _ | _, Punboxedvectorarray _ ->
-    unexpected ()
-  | (Pgenarray | Punboxedmaskarray), Punboxedmaskarray ->
-    Punboxedmaskarray
-  | Punboxedmaskarray, _ | _, Punboxedmaskarray ->
-    unexpected ()
+  | Array_elt_layout _ -> raise (Error (loc, Invalid_floatarray_glb))
+  | Array_unspecialized -> Misc.fatal_error "Unspecialized array type"
 
-  (* Unboxed product arrays. *)
-  | (Pgcignorableproductarray kinds1) as k, Pgcignorableproductarray kinds2 ->
-    if List.equal equal_ignorable_product_element_kind kinds1 kinds2
-    then k
-    else unexpected () ~what:"mismatched ignorableproductarray kinds"
-  | Pgcscannableproductarray kinds1, Pgcscannableproductarray kinds2 ->
-    begin match glb_scannable_kinds kinds1 kinds2 with
-    | Some kinds -> Pgcscannableproductarray kinds
-    | None -> unexpected () ~what:"mismatched scannableproductarray kinds"
-    end
-  | Pgcignorableproductarray _, _ | _, Pgcignorableproductarray _ ->
-    unexpected () ~what:"unexpected Pgcignorableproductarray kind"
-  | Pgcscannableproductarray _, _ | _, Pgcscannableproductarray _ ->
-    unexpected () ~what:"unexpected Pgcscannableproductarray kind"
+(* Specialize the primitive's representation using the array's type. *)
+let specialize_array_representation loc ~prim_name prim repr =
+  match prim with
+  | Array_unspecialized -> repr
+  | Array_elt_layout _ when is_flat_float_array prim = Always_flat_float ->
+    (* We can't specialize any further, but we do perform a sanity check in
+       case a [%floatarray_*] primitive is bound at the wrong layout. *)
+    check_floatarray_primitive loc ~prim_name repr;
+    prim
+  | Array_addr | Array_gc_ignorable | Array_elt_layout _ ->
+    (* We don't currently expose array primitives specialized to other
+       representations, so this is unreachable. We return [prim] unchanged
+       defensively. *)
+    prim
 
-  (* No GLB; only used in the [Obj.magic] case *)
-  | Pfloatarray, (Paddrarray | Pgcignorableaddrarray | Pintarray)
-  | (Paddrarray | Pgcignorableaddrarray | Pintarray), Pfloatarray -> t1
-
-  (* Compute the correct GLB *)
-  | Pgenarray,
-    ((Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray)
-      as x)
-  | ((Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray) as x),
-    Pgenarray -> x
-  | Paddrarray, Paddrarray -> Paddrarray
-  | Paddrarray, Pgcignorableaddrarray
-  | Pgcignorableaddrarray, Paddrarray -> Pgcignorableaddrarray
-  | Paddrarray, Pintarray | Pintarray, Paddrarray -> Pintarray
-  | Pgcignorableaddrarray, Pgcignorableaddrarray -> Pgcignorableaddrarray
-  | Pgcignorableaddrarray, Pintarray
-  | Pintarray, Pgcignorableaddrarray -> Pintarray
-  | Pintarray, Pintarray -> Pintarray
-  | Pfloatarray, Pfloatarray -> Pfloatarray
-
-let glb_array_ref_type loc ~prim_name t1 t2 =
-  let unexpected ?(what="unexpected array kind") () =
-    Misc.fatal_errorf "%a: %s in glb: %a, %s"
-      Location.print_loc loc
-      what
-      Printlambda.array_ref_kind t1 (Printlambda.array_kind t2)
-  in
-  match t1, t2 with
-  (* [Punspecializedarray] / [Punspecializedarray_ref] sit above every other
-     kind in the lattice (see [glb_array_type]); the GLB with any other kind
-     is therefore that other kind. *)
-  | Punspecializedarray_ref m, t2 -> Lambda.array_ref_kind m t2
-  | t1, Punspecializedarray -> t1
-  | Ptemplatearray_ref _, _ -> unexpected ()
-  | _, Ptemplatearray _ ->
-    raise (Error (loc, Template_array_unsupported prim_name))
-  (* Handle unboxed array kinds which can only match with themselves. *)
-  | Pfloatarray_ref _, (Punboxedfloatarray _ | Punboxedoruntaggedintarray _
-                       | Punboxedvectorarray _ | Punboxedmaskarray) ->
-    (* Have a nice error message for a case reachable. *)
-    raise(Error(loc, Invalid_floatarray_glb))
-  | Punboxedfloatarray_ref Unboxed_float64,
-    Punboxedfloatarray Unboxed_float64 ->
-    Punboxedfloatarray_ref Unboxed_float64
-  | Punboxedfloatarray_ref Unboxed_float32,
-    Punboxedfloatarray Unboxed_float32 ->
-    Punboxedfloatarray_ref Unboxed_float32
-  | Punboxedfloatarray_ref _, _
-  | _, Punboxedfloatarray _ ->
-    unexpected ()
-  | Punboxedoruntaggedintarray_ref Untagged_int,
-    Punboxedoruntaggedintarray Untagged_int ->
-    Punboxedoruntaggedintarray_ref Untagged_int
-  | Punboxedoruntaggedintarray_ref Untagged_int8,
-    Punboxedoruntaggedintarray Untagged_int8 ->
-    Punboxedoruntaggedintarray_ref Untagged_int8
-  | Punboxedoruntaggedintarray_ref Untagged_int16,
-    Punboxedoruntaggedintarray Untagged_int16 ->
-    Punboxedoruntaggedintarray_ref Untagged_int16
-  | Punboxedoruntaggedintarray_ref Unboxed_int32,
-    Punboxedoruntaggedintarray Unboxed_int32 ->
-    Punboxedoruntaggedintarray_ref Unboxed_int32
-  | Punboxedoruntaggedintarray_ref Unboxed_int64,
-    Punboxedoruntaggedintarray Unboxed_int64 ->
-    Punboxedoruntaggedintarray_ref Unboxed_int64
-  | Punboxedoruntaggedintarray_ref Unboxed_nativeint,
-    Punboxedoruntaggedintarray Unboxed_nativeint ->
-    Punboxedoruntaggedintarray_ref Unboxed_nativeint
-  | Punboxedoruntaggedintarray_ref _, _ | _, Punboxedoruntaggedintarray _ ->
-    unexpected ()
-  | Punboxedvectorarray_ref Unboxed_vec128,
-    Punboxedvectorarray Unboxed_vec128 ->
-    Punboxedvectorarray_ref Unboxed_vec128
-  | Punboxedvectorarray_ref Unboxed_vec256,
-    Punboxedvectorarray Unboxed_vec256 ->
-    Punboxedvectorarray_ref Unboxed_vec256
-  | Punboxedvectorarray_ref Unboxed_vec512,
-    Punboxedvectorarray Unboxed_vec512 ->
-    Punboxedvectorarray_ref Unboxed_vec512
-  | Punboxedvectorarray_ref _, _ | _, Punboxedvectorarray _ ->
-    unexpected ()
-  | (Pgenarray_ref _ | Punboxedmaskarray_ref), Punboxedmaskarray ->
-    Punboxedmaskarray_ref
-  | Punboxedmaskarray_ref, _ | _, Punboxedmaskarray ->
-    unexpected ()
-
-  (* Unboxed product arrays. *)
-  | (Pgcignorableproductarray_ref kinds1) as k,
-    Pgcignorableproductarray kinds2 ->
-    if kinds1 = kinds2 then k
-    else unexpected () ~what:"mismatched ignorableproductarray kinds"
-  | Pgcscannableproductarray_ref kinds1, Pgcscannableproductarray kinds2 ->
-    begin match glb_scannable_kinds kinds1 kinds2 with
-    | Some kinds -> Pgcscannableproductarray_ref kinds
-    | None -> unexpected () ~what:"mismatched scannableproductarray kinds"
-    end
-  | Pgcignorableproductarray_ref _, _ | _, Pgcignorableproductarray _ ->
-    unexpected () ~what:"unexpected Pgcignorableproductarray kind"
-  | Pgcscannableproductarray_ref _, _ | _, Pgcscannableproductarray _ ->
-    unexpected () ~what:"unexpected Pgcscannableproductarray kind"
-
-  (* No GLB; only used in the [Obj.magic] case *)
-  | Pfloatarray_ref _, (Paddrarray | Pgcignorableaddrarray | Pintarray)
-  | (Paddrarray_ref | Pgcignorableaddrarray_ref | Pintarray_ref), Pfloatarray ->
-    t1
-
-  (* Compute the correct GLB *)
-
-  (* Pgenarray >= _ *)
-  | (Pgenarray_ref _ as x), Pgenarray -> x
-  | Pgenarray_ref _, Pintarray -> Pintarray_ref
-  | Pgenarray_ref _, Pgcignorableaddrarray -> Pgcignorableaddrarray_ref
-  | Pgenarray_ref _, Paddrarray -> Paddrarray_ref
-  | Pgenarray_ref mode, Pfloatarray -> Pfloatarray_ref mode
-  | (Paddrarray_ref | Pgcignorableaddrarray_ref | Pintarray_ref
-     | Pfloatarray_ref _ as x), Pgenarray -> x
-
-  (* Paddrarray > Pintarray *)
-  | Paddrarray_ref, Paddrarray -> Paddrarray_ref
-  | Paddrarray_ref, Pgcignorableaddrarray -> Pgcignorableaddrarray_ref
-  | Paddrarray_ref, Pintarray -> Pintarray_ref
-  | Pgcignorableaddrarray_ref, Paddrarray -> Pgcignorableaddrarray_ref
-  | Pgcignorableaddrarray_ref, Pgcignorableaddrarray ->
-    Pgcignorableaddrarray_ref
-  | Pgcignorableaddrarray_ref, Pintarray -> Pintarray_ref
-  | Pintarray_ref, Paddrarray -> Pintarray_ref
-  | Pintarray_ref, Pgcignorableaddrarray -> Pintarray_ref
-
-  (* Pintarray is a minimum *)
-  | Pintarray_ref, Pintarray -> Pintarray_ref
-
-  (* Pfloatarray is a minimum *)
-  | (Pfloatarray_ref _ as x), Pfloatarray -> x
-
-let glb_array_set_type loc ~prim_name t1 t2 =
-  let unexpected ?(what="unexpected array kind") () =
-    Misc.fatal_errorf "%a: %s in glb: %a, %s"
-      Location.print_loc loc
-      what
-      Printlambda.array_set_kind t1 (Printlambda.array_kind t2)
-  in
-  match t1, t2 with
-  (* [Punspecializedarray] / [Punspecializedarray_set] sit above every other
-     kind in the lattice (see [glb_array_type]); the GLB with any other kind
-     is therefore that other kind. *)
-  | Punspecializedarray_set m, t2 -> Lambda.array_set_kind m t2
-  | t1, Punspecializedarray -> t1
-  | Ptemplatearray_set _, _ -> unexpected ()
-  | _, Ptemplatearray _ ->
-    raise (Error (loc, Template_array_unsupported prim_name))
-  (* Handle unboxed array kinds which can only match with themselves. *)
-  | Pfloatarray_set, (Punboxedfloatarray _ | Punboxedoruntaggedintarray _
-                     | Punboxedvectorarray _ | Punboxedmaskarray) ->
-    (* Have a nice error message for a case reachable. *)
-    raise(Error(loc, Invalid_floatarray_glb))
-  | Punboxedfloatarray_set Unboxed_float64,
-    Punboxedfloatarray Unboxed_float64 ->
-    Punboxedfloatarray_set Unboxed_float64
-  | Punboxedfloatarray_set Unboxed_float32,
-    Punboxedfloatarray Unboxed_float32 ->
-    Punboxedfloatarray_set Unboxed_float32
-  | Punboxedfloatarray_set _, _
-  | _, Punboxedfloatarray _ ->
-    unexpected ()
-  | Punboxedoruntaggedintarray_set Untagged_int,
-    Punboxedoruntaggedintarray Untagged_int ->
-    Punboxedoruntaggedintarray_set Untagged_int
-  | Punboxedoruntaggedintarray_set Untagged_int8,
-    Punboxedoruntaggedintarray Untagged_int8 ->
-    Punboxedoruntaggedintarray_set Untagged_int8
-  | Punboxedoruntaggedintarray_set Untagged_int16,
-    Punboxedoruntaggedintarray Untagged_int16 ->
-    Punboxedoruntaggedintarray_set Untagged_int16
-  | Punboxedoruntaggedintarray_set Unboxed_int32,
-    Punboxedoruntaggedintarray Unboxed_int32 ->
-    Punboxedoruntaggedintarray_set Unboxed_int32
-  | Punboxedoruntaggedintarray_set Unboxed_int64,
-    Punboxedoruntaggedintarray Unboxed_int64 ->
-    Punboxedoruntaggedintarray_set Unboxed_int64
-  | Punboxedoruntaggedintarray_set Unboxed_nativeint,
-    Punboxedoruntaggedintarray Unboxed_nativeint ->
-    Punboxedoruntaggedintarray_set Unboxed_nativeint
-  | Punboxedoruntaggedintarray_set _, _ | _, Punboxedoruntaggedintarray _ ->
-    unexpected ()
-  | Punboxedvectorarray_set Unboxed_vec128,
-    Punboxedvectorarray Unboxed_vec128 ->
-    Punboxedvectorarray_set Unboxed_vec128
-  | Punboxedvectorarray_set Unboxed_vec256,
-    Punboxedvectorarray Unboxed_vec256 ->
-    Punboxedvectorarray_set Unboxed_vec256
-  | Punboxedvectorarray_set Unboxed_vec512,
-    Punboxedvectorarray Unboxed_vec512 ->
-    Punboxedvectorarray_set Unboxed_vec512
-  | Punboxedvectorarray_set _, _ | _, Punboxedvectorarray _ ->
-    unexpected ()
-  | (Pgenarray_set _ | Punboxedmaskarray_set), Punboxedmaskarray ->
-    Punboxedmaskarray_set
-  | Punboxedmaskarray_set, _ | _, Punboxedmaskarray ->
-    unexpected ()
-
-  (* Unboxed product arrays. *)
-  | (Pgcignorableproductarray_set kinds1) as k,
-    Pgcignorableproductarray kinds2 ->
-    if kinds1 = kinds2 then k
-    else unexpected () ~what:"mismatched ignorableproductarray kinds"
-  | Pgcscannableproductarray_set (mode, kinds1),
-    Pgcscannableproductarray kinds2 ->
-    begin match glb_scannable_kinds kinds1 kinds2 with
-    | Some kinds -> Pgcscannableproductarray_set (mode, kinds)
-    | None -> unexpected () ~what:"mismatched scannableproductarray kinds"
-    end
-  | Pgcignorableproductarray_set _, _ | _, Pgcignorableproductarray _ ->
-    unexpected () ~what:"unexpected Pgcignorableproductarray_set kind"
-  | Pgcscannableproductarray_set _, _ | _, Pgcscannableproductarray _ ->
-    unexpected () ~what:"unexpected Pgcscannableproductarray_set kind"
-
-  (* No GLB; only used in the [Obj.magic] case *)
-  | Pfloatarray_set, (Paddrarray | Pgcignorableaddrarray | Pintarray)
-  | (Paddrarray_set _ | Pgcignorableaddrarray_set | Pintarray_set),
-      Pfloatarray -> t1
-
-  (* Compute the correct GLB *)
-
-  (* Pgenarray >= _ *)
-  | (Pgenarray_set _ as x), Pgenarray -> x
-  | Pgenarray_set _, Pintarray -> Pintarray_set
-  | Pgenarray_set _, Pgcignorableaddrarray -> Pgcignorableaddrarray_set
-  | Pgenarray_set mode, Paddrarray -> Paddrarray_set mode
-  | Pgenarray_set _, Pfloatarray -> Pfloatarray_set
-  | (Paddrarray_set _ | Pgcignorableaddrarray_set | Pintarray_set
-     | Pfloatarray_set as x), Pgenarray -> x
-
-  (* Paddrarray > Pintarray *)
-  | (Paddrarray_set _ as x), Paddrarray -> x
-  | (Paddrarray_set _ as x), Pgcignorableaddrarray -> x
-  | Paddrarray_set _, Pintarray -> Pintarray_set
-  | Pgcignorableaddrarray_set, Paddrarray -> Pgcignorableaddrarray_set
-  | Pgcignorableaddrarray_set, Pgcignorableaddrarray ->
-    Pgcignorableaddrarray_set
-  | Pgcignorableaddrarray_set, Pintarray -> Pintarray_set
-  | Pintarray_set, Paddrarray -> Pintarray_set
-  | Pintarray_set, Pgcignorableaddrarray -> Pintarray_set
-
-  (* Pintarray is a minimum *)
-  | Pintarray_set, Pintarray -> Pintarray_set
-
-  (* Pfloatarray is a minimum *)
-  | Pfloatarray_set, Pfloatarray -> Pfloatarray_set
+let specialize_array_access loc ~prim_name (prim, mode) repr =
+  specialize_array_representation loc ~prim_name prim repr, mode
 
 let peek_or_poke_layout ~prim_name error_loc env ~poly_sort contents_repr ty
       : Lambda.peek_or_poke =
@@ -1939,20 +1580,20 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Primitive (Pmixedfield ([0], [| elt |], sem), arity), _ ->
       let elt = refine_layout env (to_location loc) res_ty elt in
       Some (Primitive (Pmixedfield ([0], [| elt |], sem), arity))
-  | Primitive (Parraylength t, arity), [p] -> begin
+  | Primitive (Parraylength prim, arity), [p] -> begin
       let loc = to_location loc in
-      let array_type =
-        glb_array_type loc ~prim_name:prim_desc.prim_name t
-          (array_type_kind ~elt_ty:None env loc p)
+      let repr =
+        specialize_array_representation loc ~prim_name:prim_desc.prim_name prim
+          (array_type_representation ~elt_ty:None env loc p)
       in
-      if t = array_type then None
-      else Some (Primitive (Parraylength array_type, arity))
+      if prim = repr then None
+      else Some (Primitive (Parraylength repr, arity))
     end
   | Primitive (Parrayrefu (rt, index_kind, mut), arity), p1 :: _ -> begin
       let loc = to_location loc in
       let array_ref_type =
-        glb_array_ref_type loc ~prim_name:prim_desc.prim_name rt
-          (array_type_kind ~elt_ty:(Some res_ty) env loc p1)
+        specialize_array_access loc ~prim_name:prim_desc.prim_name rt
+          (array_type_representation ~elt_ty:(Some res_ty) env loc p1)
       in
       let array_mut = array_type_mut env p1 in
       if rt = array_ref_type && mut = array_mut then None
@@ -1961,8 +1602,8 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Primitive (Parraysetu (st, index_kind), arity), p1 :: _ :: p3 :: _ -> begin
       let loc = to_location loc in
       let array_set_type =
-        glb_array_set_type loc ~prim_name:prim_desc.prim_name st
-          (array_type_kind ~elt_ty:(Some p3) env loc p1)
+        specialize_array_access loc ~prim_name:prim_desc.prim_name st
+          (array_type_representation ~elt_ty:(Some p3) env loc p1)
       in
       if st = array_set_type then None
       else Some (Primitive (Parraysetu (array_set_type, index_kind), arity))
@@ -1970,8 +1611,8 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Primitive (Parrayrefs (rt, index_kind, mut), arity), p1 :: _ -> begin
       let loc = to_location loc in
       let array_ref_type =
-        glb_array_ref_type loc ~prim_name:prim_desc.prim_name rt
-          (array_type_kind ~elt_ty:(Some res_ty) env loc p1)
+        specialize_array_access loc ~prim_name:prim_desc.prim_name rt
+          (array_type_representation ~elt_ty:(Some res_ty) env loc p1)
       in
       let array_mut = array_type_mut env p1 in
       if rt = array_ref_type && mut = array_mut then None
@@ -1980,38 +1621,23 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Primitive (Parraysets (st, index_kind), arity), p1 :: _ :: p3 :: _ -> begin
       let loc = to_location loc in
       let array_set_type =
-        glb_array_set_type loc ~prim_name:prim_desc.prim_name st
-          (array_type_kind ~elt_ty:(Some p3) env loc p1)
+        specialize_array_access loc ~prim_name:prim_desc.prim_name st
+          (array_type_representation ~elt_ty:(Some p3) env loc p1)
       in
       if st = array_set_type then None
       else Some (Primitive (Parraysets (array_set_type, index_kind), arity))
     end
-  | Primitive (Pmakearray_dynamic (array_kind, mode, With_initializer), 2),
-    _ :: p2 :: [] -> begin
+  | Primitive (Pmakearray_dynamic (Array_unspecialized, mode, With_initializer),
+               2), [_; p2] ->
+      let repr = array_representation_of_elt env (to_location loc) p2 in
+      Some (Primitive (Pmakearray_dynamic (repr, mode, With_initializer), 2))
+  | Primitive (Pmakearray_dynamic (Array_unspecialized, mode, Uninitialized),
+               1), [_] ->
       let loc = to_location loc in
-      let new_array_kind =
-        array_kind_of_elt env loc p2
-        |> glb_array_type loc ~prim_name:prim_desc.prim_name array_kind
-      in
-      if array_kind = new_array_kind then None
-      else
-        Some (Primitive (Pmakearray_dynamic (
-          new_array_kind, mode, With_initializer), 2))
-    end
-  | Primitive (Pmakearray_dynamic (array_kind, mode, Uninitialized), 1),
-    _ :: [] -> begin
-      let loc = to_location loc in
-      let new_array_kind =
-        array_type_kind ~elt_ty:None env loc res_ty
-        |> glb_array_type loc ~prim_name:prim_desc.prim_name array_kind
-      in
+      let repr = array_type_representation ~elt_ty:None env loc res_ty in
       unboxed_product_uninitialized_array_check loc
-        ~prim_name:prim_desc.prim_name new_array_kind;
-      if array_kind = new_array_kind then None
-      else
-        Some (Primitive (Pmakearray_dynamic (
-          new_array_kind, mode, Uninitialized), 1))
-    end
+        ~prim_name:prim_desc.prim_name repr;
+      Some (Primitive (Pmakearray_dynamic (repr, mode, Uninitialized), 1))
   | Primitive (Pmakearray_dynamic _, arity), args ->
     Misc.fatal_errorf
       "Wrong arity for Pmakearray_dynamic (arity=%d, args length %d)"
@@ -2022,21 +1648,21 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
     (* We only use the kind of one of two input arrays here. If you've bound the
        "%arrayblit" primitive with a sane type, both arrays have the same array
        kind.  If you haven't, then taking the glb of both would be just as
-       likely to compound your error (e.g., by treating a Pgenarray as a
-       Pfloatarray) as to help you. *)
-    let array_kind = array_type_kind ~elt_ty:None env loc p2 in
+       likely to compound your error (e.g., by treating a generic array as a
+       flat float array) as to help you. *)
+    let repr = array_type_representation ~elt_ty:None env loc p2 in
     let new_dst_array_set_kind =
-      glb_array_set_type loc ~prim_name:prim_desc.prim_name
-        dst_array_set_kind array_kind
+      specialize_array_access loc ~prim_name:prim_desc.prim_name
+        dst_array_set_kind repr
     in
     if dst_array_set_kind = new_dst_array_set_kind then None
     else Some (Primitive (Parrayblit {
       src_mutability; dst_array_set_kind = new_dst_array_set_kind }, arity))
   | Primitive (Parray_element_size_in_bytes _, arity), p1 :: _ -> (
-      let array_kind =
-        array_type_kind ~elt_ty:None env (to_location loc) p1
+      let repr =
+        array_type_representation ~elt_ty:None env (to_location loc) p1
       in
-      Some (Primitive (Parray_element_size_in_bytes array_kind, arity))
+      Some (Primitive (Parray_element_size_in_bytes repr, arity))
     )
   | Primitive (Pbigarrayref(unsafe, n, kind, layout), arity), p1 :: _ -> begin
       let (k, l) = bigarray_specialize_kind_and_layout env ~kind ~layout p1 in
@@ -2182,7 +1808,7 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
          || Path.same p Predef.path_iarray -> ()
      | _ -> err ());
     let ak =
-      Typeopt.array_type_kind ~elt_ty:None env loc array_ty
+      Typeopt.array_type_representation ~elt_ty:None env loc array_ty
     in
     let jkind = Ctype.type_jkind env elt_ty in
     let mbe = Typedecl.mixed_block_element env elt_ty jkind in
@@ -2860,12 +2486,16 @@ let lambda_primitive_needs_event_after = function
         | Integral (Taggable _) -> false
     in
     can_raise || may_allocate
+  | Parrayrefu _ as prim -> Option.is_some (Lambda.primitive_may_allocate prim)
+  | Pmakearray (repr, _, _) ->
+     (* On bytecode, arrays that are known to be flat-float (or not) at compile
+        time do not use runtime functions, and dynamic ones use
+        [caml_array_of_uniform_array]. *)
+     is_flat_float_array repr = Dynamic_flat_float
   | Pduprecord _ | Pccall _
   | Pstringrefs | Pbytesrefs
-  | Pbytessets | Pmakearray ((Pgenarray | Ptemplatearray _), _, _) | Pduparray _
+  | Pbytessets | Pduparray _
   | Pmakearray_dynamic _
-  | Parrayrefu ((Pgenarray_ref _ | Pfloatarray_ref _
-                 | Ptemplatearray_ref _), _, _)
   | Parrayrefs _ | Parraysets _
   | Pbigarrayref _ | Pbigarrayset _ | Pbigarraydim _
   | Pstring_load_i8 _ | Pstring_load_i16 _ | Pstring_load_16 _
@@ -2929,12 +2559,8 @@ let lambda_primitive_needs_event_after = function
   | Psequor | Psequand | Pnot
   | Pstringlength | Pstringrefu | Pbyteslength | Pbytesrefu
   | Pbytessetu
-  | Pmakearray ((Pintarray | Paddrarray | Pgcignorableaddrarray | Pfloatarray
-                 | Punboxedfloatarray _
-      | Punboxedoruntaggedintarray _ | Punboxedvectorarray _ | Punboxedmaskarray
-      | Pgcscannableproductarray _ | Pgcignorableproductarray _), _, _)
   | Parrayblit _
-  | Parraylength _ | Parrayrefu _ | Parraysetu _ | Pisint _ | Pisnull | Pisout
+  | Parraylength _ | Parraysetu _ | Pisint _ | Pisnull | Pisout
   | Pprobe_is_enabled _
   | Patomic_exchange_field _ | Patomic_compare_exchange_field _
   | Patomic_compare_set_field _ | Patomic_fetch_add_field
@@ -2962,9 +2588,6 @@ let lambda_primitive_needs_event_after = function
   | Preinterpret_tuple_as_boxed_vector _
   | Preinterpret_boxed_mask_as_tuple | Preinterpret_tuple_as_boxed_mask
     -> false
-  | Pmakearray (Punspecializedarray, _, _) ->
-    Misc.fatal_error
-      "Translprim.lambda_primitive_needs_event_after: Punspecializedarray"
 
 (* Determine if a primitive should be surrounded by an "after" debug event *)
 let primitive_needs_event_after = function

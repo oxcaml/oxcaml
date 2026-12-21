@@ -65,15 +65,15 @@ open Lambda_utils.Primitive
     Finally, handling the float array optimization also affects the initial
     array and the element assignment (so this ends up being a locus for all the
     sources of complexity). If the array has an unknown array kind
-    ([Pgenarray]), then we can't allocate it with nonzero size without having
-    the first element! Thus, no matter whether we are in the normal case or the
-    fixed-size case, we have to set the initial array to be completely empty.
-    Then, on the first iteration through the loop, we can finally create the
-    real array, by allocating either the initial values for a resizable array or
-    precisely enough values for a fixed-size array and setting all of them to
-    the newly-computed first element of the resulting array. The initial array
-    creation is done by the function [initial_array], and the index checking is
-    done (among other things) by the function [body].
+    ([generic_array]), then we can't allocate it with nonzero size without
+    having the first element! Thus, no matter whether we are in the normal case
+    or the fixed-size case, we have to set the initial array to be completely
+    empty. Then, on the first iteration through the loop, we can finally create
+    the real array, by allocating either the initial values for a resizable
+    array or precisely enough values for a fixed-size array and setting all of
+    them to the newly-computed first element of the resulting array. The initial
+    array creation is done by the function [initial_array], and the index
+    checking is done (among other things) by the function [body].
 
     To see some examples of what this translation looks like, consider the
     following array comprehension:
@@ -431,9 +431,9 @@ module Resizable_array = struct
       thanks to the float array optimization, so sometimes this will be a
       default value and sometimes it will be the first element of the
       comprehension. *)
-  let make ~loc array_kind elt =
+  let make ~loc array_representation elt =
     Lprim
-      ( Pmakearray (array_kind, Mutable, alloc_heap),
+      ( Pmakearray (array_representation, Mutable, alloc_heap),
         Misc.replicate_list elt starting_size,
         loc )
 
@@ -481,7 +481,7 @@ let iterator ~transl_exp ~scopes ~loc :
     mk_iterator, Range { start; stop; direction }
   | Texp_comp_in { pattern; sequence = iter_arr_exp } ->
     let iter_arr_kind =
-      Typeopt.array_type_kind ~elt_ty:(Some pattern.pat_type)
+      Typeopt.array_type_representation ~elt_ty:(Some pattern.pat_type)
         iter_arr_exp.exp_env iter_arr_exp.exp_loc iter_arr_exp.exp_type
     in
     let iter_arr_layout = Lambda.layout_array iter_arr_kind in
@@ -519,7 +519,7 @@ let iterator ~transl_exp ~scopes ~loc :
               ~return_layout:layout_int pattern.pat_loc
               (Lprim
                  ( Parrayrefu
-                     ( Lambda.(array_ref_kind alloc_heap iter_arr_kind),
+                     ( (iter_arr_kind, Lambda.alloc_heap),
                        Ptagged_int_index,
                        iter_arr_mut ),
                    [iter_arr.var; Lvar iter_ix],
@@ -642,9 +642,9 @@ type translated_clauses =
     array will be preallocated at its full size and the comprehension will not
     have to resize the array (although the float array optimization interferes
     with this slightly -- see [initial_array]); this is also why we need the
-    [array_kind]. In the normal case, this function simply wires together
-    multiple [clause]s, and provides the variable holding the current array size
-    as a binding. *)
+    [array_representation]. In the normal case, this function simply wires
+    together multiple [clause]s, and provides the variable holding the current
+    array size as a binding. *)
 let clauses ~transl_exp ~scopes ~loc = function
   | [Texp_comp_for bindings] ->
     let make_comprehension, var_bindings =
@@ -689,17 +689,17 @@ let clauses ~transl_exp ~scopes ~loc = function
     be aware of what has happened.
 
     The array that is returned is bound as a [Variable] in both the case where
-    we're subject to the float array optimization (i.e., [array_kind] is
-    [Pgenarray]) and in the case where nothing special occurs and the array is
-    resizable; in the fixed-size array case, the resulting array is bound
-    immutably, although it is still internally mutable. This logic is important
-    when translating comprehension bodies; see [body] for details. *)
-let initial_array ~loc ~array_kind ~array_size ~array_sizing =
+    we're subject to the float array optimization (i.e., [array_representation]
+    is [generic_array]) and in the case where nothing special occurs and the
+    array is resizable; in the fixed-size array case, the resulting array is
+    bound immutably, although it is still internally mutable. This logic is
+    important when translating comprehension bodies; see [body] for details. *)
+let initial_array ~loc ~array_representation ~array_size ~array_sizing =
   (* As discussed above, there are three cases to consider for how we allocate
      the array.
 
      1. We are subject to the float array optimization: The array kind is
-        [Pgenarray].  In this case, we create an immutable empty array as a
+        [generic_array].  In this case, we create an immutable empty array as a
         [Variable], since rather than being updated it will simply be
         overwritten once we have the first element.  This is the only time a
         fixed-size array needs to be a [Variable], since it will be overwritten
@@ -714,73 +714,87 @@ let initial_array ~loc ~array_kind ~array_size ~array_sizing =
   let array_let_kind, array_value =
     let open Let_binding in
     let open Let_kind in
-    match array_sizing, array_kind with
+    let classification = is_flat_float_array array_representation in
+    match array_sizing, array_representation with
     (* Case 1: Float array optimization difficulties *)
-    | (Fixed_size | Dynamic_size), Pgenarray ->
-      ( Mutable,
-        Lprim (Pmakearray (Pgenarray, Immutable, Lambda.alloc_heap), [], loc) )
+    | _, _ when classification = Dynamic_flat_float ->
+      Mutable, Lprim (Pmakearray (generic_array, Immutable, alloc_heap), [], loc)
     (* Case 2: Fixed size, known array kind *)
-    | Fixed_size, (Pintarray | Paddrarray | Pgcignorableaddrarray) ->
-      Immutable StrictOpt, make_vect ~loc ~length:array_size.var ~init:(int 0)
-    | Fixed_size, (Pfloatarray | Punboxedfloatarray Unboxed_float64) ->
-      (* The representations of these two are the same, it's only
-         accesses that differ. *)
+    | Fixed_size, repr when array_surely_uses_float_storage repr ->
       Immutable StrictOpt, make_float_vect ~loc array_size.var
-    | Fixed_size, Punboxedfloatarray Unboxed_float32 ->
+    | Fixed_size, (Array_addr | Array_gc_ignorable | Array_elt_layout (Pvalue _))
+      ->
+      Immutable StrictOpt, make_vect ~loc ~length:array_size.var ~init:(int 0)
+    | Fixed_size, Array_elt_layout (Punboxed_float _) ->
       Immutable StrictOpt, make_unboxed_float32_vect ~loc array_size.var
-    | Fixed_size, Punboxedoruntaggedintarray Untagged_int ->
+    | Fixed_size, Array_elt_layout (Punboxed_or_untagged_integer Untagged_int)
+      ->
       Immutable StrictOpt, make_untagged_int_vect ~loc array_size.var
-    | Fixed_size, Punboxedoruntaggedintarray Untagged_int8 ->
+    | Fixed_size, Array_elt_layout (Punboxed_or_untagged_integer Untagged_int8)
+      ->
       Immutable StrictOpt, make_untagged_int8_vect ~loc array_size.var
-    | Fixed_size, Punboxedoruntaggedintarray Untagged_int16 ->
+    | Fixed_size, Array_elt_layout (Punboxed_or_untagged_integer Untagged_int16)
+      ->
       Immutable StrictOpt, make_untagged_int16_vect ~loc array_size.var
-    | Fixed_size, Punboxedoruntaggedintarray Unboxed_int32 ->
+    | Fixed_size, Array_elt_layout (Punboxed_or_untagged_integer Unboxed_int32)
+      ->
       Immutable StrictOpt, make_unboxed_int32_vect ~loc array_size.var
-    | Fixed_size, Punboxedoruntaggedintarray Unboxed_int64 ->
+    | Fixed_size, Array_elt_layout (Punboxed_or_untagged_integer Unboxed_int64)
+      ->
       Immutable StrictOpt, make_unboxed_int64_vect ~loc array_size.var
-    | Fixed_size, Punboxedoruntaggedintarray Unboxed_nativeint ->
+    | ( Fixed_size,
+        Array_elt_layout (Punboxed_or_untagged_integer Unboxed_nativeint) ) ->
       Immutable StrictOpt, make_unboxed_nativeint_vect ~loc array_size.var
     (* Case 3: Unknown size, known array kind *)
-    | Dynamic_size, (Pintarray | Paddrarray | Pgcignorableaddrarray) ->
-      Mutable, Resizable_array.make ~loc array_kind (int 0)
-    | Dynamic_size, Pfloatarray ->
-      Mutable, Resizable_array.make ~loc array_kind (float 0.)
-    | Dynamic_size, Punboxedfloatarray Unboxed_float64 ->
-      Mutable, Resizable_array.make ~loc array_kind (unboxed_float 0.)
-    | Dynamic_size, Punboxedfloatarray Unboxed_float32 ->
-      Mutable, Resizable_array.make ~loc array_kind (unboxed_float32 0.)
-    | Dynamic_size, Punboxedoruntaggedintarray Untagged_int ->
-      Mutable, Resizable_array.make ~loc array_kind (untagged_int 0)
-    | Dynamic_size, Punboxedoruntaggedintarray Untagged_int8 ->
+    | Dynamic_size, repr when classification = Always_flat_float ->
+      Mutable, Resizable_array.make ~loc repr (float 0.)
+    | ( Dynamic_size,
+        (Array_addr | Array_gc_ignorable | Array_elt_layout (Pvalue _)) ) ->
+      Mutable, Resizable_array.make ~loc array_representation (int 0)
+    | Dynamic_size, Array_elt_layout (Punboxed_float Unboxed_float64) ->
+      Mutable, Resizable_array.make ~loc array_representation (unboxed_float 0.)
+    | Dynamic_size, Array_elt_layout (Punboxed_float Unboxed_float32) ->
       ( Mutable,
-        Resizable_array.make ~loc array_kind (untagged_int8 Numbers.Int8.zero) )
-    | Dynamic_size, Punboxedoruntaggedintarray Untagged_int16 ->
+        Resizable_array.make ~loc array_representation (unboxed_float32 0.) )
+    | Dynamic_size, Array_elt_layout (Punboxed_or_untagged_integer Untagged_int)
+      ->
+      Mutable, Resizable_array.make ~loc array_representation (untagged_int 0)
+    | ( Dynamic_size,
+        Array_elt_layout (Punboxed_or_untagged_integer Untagged_int8) ) ->
       ( Mutable,
-        Resizable_array.make ~loc array_kind (untagged_int16 Numbers.Int16.zero)
-      )
-    | Dynamic_size, Punboxedoruntaggedintarray Unboxed_int32 ->
-      Mutable, Resizable_array.make ~loc array_kind (unboxed_int32 0l)
-    | Dynamic_size, Punboxedoruntaggedintarray Unboxed_int64 ->
-      Mutable, Resizable_array.make ~loc array_kind (unboxed_int64 0L)
-    | Dynamic_size, Punboxedoruntaggedintarray Unboxed_nativeint ->
+        Resizable_array.make ~loc array_representation
+          (untagged_int8 Numbers.Int8.zero) )
+    | ( Dynamic_size,
+        Array_elt_layout (Punboxed_or_untagged_integer Untagged_int16) ) ->
       ( Mutable,
-        Resizable_array.make ~loc array_kind (unboxed_nativeint Targetint.zero)
-      )
+        Resizable_array.make ~loc array_representation
+          (untagged_int16 Numbers.Int16.zero) )
+    | ( Dynamic_size,
+        Array_elt_layout (Punboxed_or_untagged_integer Unboxed_int32) ) ->
+      Mutable, Resizable_array.make ~loc array_representation (unboxed_int32 0l)
+    | ( Dynamic_size,
+        Array_elt_layout (Punboxed_or_untagged_integer Unboxed_int64) ) ->
+      Mutable, Resizable_array.make ~loc array_representation (unboxed_int64 0L)
+    | ( Dynamic_size,
+        Array_elt_layout (Punboxed_or_untagged_integer Unboxed_nativeint) ) ->
+      ( Mutable,
+        Resizable_array.make ~loc array_representation
+          (unboxed_nativeint Targetint.zero) )
     | ( (Fixed_size | Dynamic_size),
-        ( Punboxedvectorarray (Unboxed_vec128 | Unboxed_vec256 | Unboxed_vec512)
-        | Punboxedmaskarray ) ) ->
+        (Array_elt_layout (Punboxed_vector _) | Array_elt_layout Punboxed_mask)
+      ) ->
       (* The above cases are not actually allowed/tested yet. *)
       Misc.fatal_error
         "Comprehensions on arrays of unboxed vectors are not yet supported."
-    | _, (Pgcscannableproductarray _ | Pgcignorableproductarray _) ->
+    | _, Array_elt_layout (Punboxed_product _) ->
       Misc.fatal_error
         "Transl_array_comprehension.initial_array: unboxed product array"
-    | _, Ptemplatearray _ ->
+    | _, Array_elt_layout (Psplicevar _ | Pvoid | Ptop | Pbottom) ->
       Misc.fatal_error
-        "Transl_array_comprehension.initial_array: Ptemplatearray"
-    | _, Punspecializedarray ->
+        "Transl_array_comprehension.initial_array: invalid layout"
+    | _, Array_unspecialized ->
       Misc.fatal_error
-        "Transl_array_comprehension.initial_array: Punspecializedarray"
+        "Transl_array_comprehension.initial_array: Array_unspecialized"
   in
   Let_binding.make array_let_kind layout_any_value "array" Lambda.debug_uid_none
     array_value
@@ -793,7 +807,8 @@ let initial_array ~loc ~array_kind ~array_size ~array_sizing =
     optimization or not and whether we are in the fixed size array case or not,
     so the correctness depends on getting the correct bindings from
     [initial_array] and [clauses]. *)
-let body ~loc ~array_kind ~array_size ~array_sizing ~array ~index ~body =
+let body ~loc ~array_representation ~array_size ~array_sizing ~array ~index
+    ~body =
   (* The body of an array comprehension has three jobs:
        1. Compute the next element
        2. Assign it (mutably) to the next element of the array
@@ -806,7 +821,7 @@ let body ~loc ~array_kind ~array_size ~array_sizing ~array ~index ~body =
            empty array; we have to check if we're on the first iteration and use
            the putative first element of the array as the placeholder value for
            every element of the array.  (The complex case corresponds to
-           [array_kind] being [Pgenarray].)
+           [array_representation] being [generic_array].)
        (c) If both (a) and (b) hold, we shouldn't bother checking for an
            overflowed index on the first loop iteration.
      The result is that we build the "set the element" behavior in three steps:
@@ -828,7 +843,7 @@ let body ~loc ~array_kind ~array_size ~array_sizing ~array ~index ~body =
     (* array.(index) <- elt *)
     Lprim
       ( Parraysetu
-          (Lambda.(array_set_kind modify_heap array_kind), Ptagged_int_index),
+          ((array_representation, Lambda.modify_heap), Ptagged_int_index),
         [array.var; index.var; elt],
         loc )
   in
@@ -849,8 +864,8 @@ let body ~loc ~array_kind ~array_size ~array_sizing ~array ~index ~body =
           set_element_raw elt )
   in
   let set_element_known_kind_in_bounds =
-    match array_kind with
-    | Pgenarray ->
+    match is_flat_float_array array_representation with
+    | Dynamic_flat_float ->
       let is_first_iteration = index.var = l0 in
       let elt =
         Let_binding.make (Immutable Strict) layout_any_value "elt"
@@ -859,7 +874,7 @@ let body ~loc ~array_kind ~array_size ~array_sizing ~array ~index ~body =
       let make_array =
         match array_sizing with
         | Fixed_size -> make_vect ~loc ~length:array_size.var ~init:elt.var
-        | Dynamic_size -> Resizable_array.make ~loc Pgenarray elt.var
+        | Dynamic_size -> Resizable_array.make ~loc array_representation elt.var
       in
       Let_binding.let_one elt
         (Lifthenelse
@@ -867,47 +882,39 @@ let body ~loc ~array_kind ~array_size ~array_sizing ~array ~index ~body =
              Lassign (array.id, make_array),
              set_element_in_bounds elt.var,
              layout_unit ))
-    | Pintarray | Paddrarray | Pgcignorableaddrarray | Pfloatarray
-    | Punboxedfloatarray (Unboxed_float64 | Unboxed_float32)
-    | Punboxedoruntaggedintarray _ | Punboxedvectorarray _ | Punboxedmaskarray
-      ->
-      set_element_in_bounds body
-    | Pgcscannableproductarray _ | Pgcignorableproductarray _ ->
-      Misc.fatal_error "Transl_array_comprehension.body: unboxed product array"
-    | Ptemplatearray _ ->
-      Misc.fatal_error "Transl_array_comprehension.body: Ptemplatearray"
-    | Punspecializedarray ->
-      Misc.fatal_error "Transl_array_comprehension.body: Punspecializedarray"
+    | Always_flat_float | Never_flat_float -> set_element_in_bounds body
   in
   Lsequence
     (set_element_known_kind_in_bounds, Lassign (index.id, index.var + l1))
 
-let comprehension ~transl_exp ~scopes ~loc ~(array_kind : Lambda.array_kind)
+let comprehension ~transl_exp ~scopes ~loc
+    ~(array_representation : Lambda.array_representation)
     { comp_body; comp_clauses } =
-  (match array_kind with
-  | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray ->
-    ()
-  | Punboxedfloatarray _ | Punboxedoruntaggedintarray _ | Punboxedvectorarray _
-  | Punboxedmaskarray ->
+  (match array_representation with
+  | Array_addr | Array_gc_ignorable | Array_elt_layout (Pvalue _) -> ()
+  | Array_elt_layout (Punboxed_float _)
+  | Array_elt_layout (Punboxed_or_untagged_integer _)
+  | Array_elt_layout (Punboxed_vector _)
+  | Array_elt_layout Punboxed_mask ->
     if not (Clflags.target_is_native ())
     then
       Misc.fatal_errorf
         "Array comprehensions for kind %s are not allowed in bytecode"
-        (Printlambda.array_kind array_kind);
+        (Printlambda.array_representation array_representation);
     if Targetint.size <> 64
     then
       Misc.fatal_errorf
         "Array comprehensions for kind %s can only be compiled for 64-bit \
          native targets"
-        (Printlambda.array_kind array_kind)
-  | Pgcscannableproductarray _ | Pgcignorableproductarray _ ->
+        (Printlambda.array_representation array_representation)
+  | Array_elt_layout (Punboxed_product _) ->
     Misc.fatal_error
       "Transl_array_comprehension.comprehension: unboxed product array"
-  | Ptemplatearray _ ->
-    Misc.fatal_error "Transl_array_comprehension.comprehension: Ptemplatearray"
-  | Punspecializedarray ->
+  | Array_elt_layout (Psplicevar _ | Pvoid | Ptop | Pbottom) ->
+    Misc.fatal_error "Transl_array_comprehension.comprehension: invalid layout"
+  | Array_unspecialized ->
     Misc.fatal_error
-      "Transl_array_comprehension.comprehension: Punspecializedarray");
+      "Transl_array_comprehension.comprehension: Array_unspecialized");
   let { array_sizing_info; array_size; make_comprehension } =
     clauses ~transl_exp ~scopes ~loc comp_clauses
   in
@@ -916,7 +923,9 @@ let comprehension ~transl_exp ~scopes ~loc ~(array_kind : Lambda.array_kind)
     | Fixed_size_info _ -> Fixed_size
     | Dynamic_size_info -> Dynamic_size
   in
-  let array = initial_array ~loc ~array_kind ~array_size ~array_sizing in
+  let array =
+    initial_array ~loc ~array_representation ~array_size ~array_sizing
+  in
   let index =
     Let_binding.make Mutable layout_int "index" Lambda.debug_uid_none (int 0)
   in
@@ -930,7 +939,7 @@ let comprehension ~transl_exp ~scopes ~loc ~(array_kind : Lambda.array_kind)
       (Lsequence
          ( (* Create the array *)
            make_comprehension
-             (body ~loc ~array_kind ~array_size ~array_sizing ~array
+             (body ~loc ~array_representation ~array_size ~array_sizing ~array
                 ~index
                   (* CR layouts v4: Ensure that the [transl_exp] here can cope
                      with non-values. *)
@@ -953,9 +962,9 @@ let comprehension ~transl_exp ~scopes ~loc ~(array_kind : Lambda.array_kind)
            (* If the array is known to be empty, we short-circuit and return the
               empty array; all empty arrays are identical, so we don't care
               about its kind or mutability *)
-           Lprim (Pmakearray (Pgenarray, Immutable, Lambda.alloc_heap), [], loc),
+           Lprim (Pmakearray (generic_array, Immutable, alloc_heap), [], loc),
            (* Otherwise, we translate it normally *)
            comprehension,
            (* (And the result has the [value_kind] of the array) *)
-           layout_array array_kind ))
+           layout_array array_representation ))
   | Dynamic_size_info -> comprehension

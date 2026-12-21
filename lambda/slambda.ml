@@ -68,36 +68,15 @@ and assert_raw_value_kind_contains_no_splices = function
       (fun (_, constructor_shape) ->
         assert_constructor_shape_contains_no_splices constructor_shape)
       non_consts
-  | Parrayval array_kind -> assert_array_kind_contains_no_splices array_kind
+  | Parrayval array_representation ->
+    assert_array_representation_contains_no_splices array_representation
   | Pgenval | Pintval | Pboxedfloatval _ | Pboxedintval _ | Pboxedvectorval _
   | Pboxedmaskval ->
     ()
 
-and assert_array_kind_contains_no_splices = function
-  | Ptemplatearray layout -> assert_layout_contains_no_splices layout
-  | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
-  | Punboxedfloatarray _ | Punboxedoruntaggedintarray _ | Punboxedvectorarray _
-  | Punboxedmaskarray | Pgcscannableproductarray _ | Pgcignorableproductarray _
-  | Punspecializedarray ->
-    ()
-
-and assert_array_ref_kind_contains_no_splices = function
-  | Ptemplatearray_ref (layout, _) -> assert_layout_contains_no_splices layout
-  | Pgenarray_ref _ | Paddrarray_ref | Pgcignorableaddrarray_ref | Pintarray_ref
-  | Pfloatarray_ref _ | Punboxedfloatarray_ref _
-  | Punboxedoruntaggedintarray_ref _ | Punboxedvectorarray_ref _
-  | Punboxedmaskarray_ref | Pgcscannableproductarray_ref _
-  | Pgcignorableproductarray_ref _ | Punspecializedarray_ref _ ->
-    ()
-
-and assert_array_set_kind_contains_no_splices = function
-  | Ptemplatearray_set (layout, _) -> assert_layout_contains_no_splices layout
-  | Pgenarray_set _ | Paddrarray_set _ | Pgcignorableaddrarray_set
-  | Pintarray_set | Pfloatarray_set | Punboxedfloatarray_set _
-  | Punboxedoruntaggedintarray_set _ | Punboxedvectorarray_set _
-  | Punboxedmaskarray_set | Pgcscannableproductarray_set _
-  | Pgcignorableproductarray_set _ | Punspecializedarray_set _ ->
-    ()
+and assert_array_representation_contains_no_splices = function
+  | Array_elt_layout layout -> assert_layout_contains_no_splices layout
+  | Array_unspecialized | Array_addr | Array_gc_ignorable -> ()
 
 and assert_constructor_shape_contains_no_splices = function
   | Constructor_shape_undetermined -> ()
@@ -128,18 +107,17 @@ let assert_primitive_contains_no_splices (prim : Lambda.primitive) =
   | Pbox (layout, _)
   | Punbox layout ->
     assert_layout_contains_no_splices layout
-  | Parray_element_size_in_bytes array_kind
-  | Pmakearray (array_kind, _, _)
-  | Pmakearray_dynamic (array_kind, _, _)
-  | Pduparray (array_kind, _)
-  | Parraylength array_kind ->
-    assert_array_kind_contains_no_splices array_kind
-  | Parrayrefu (array_ref_kind, _, _) | Parrayrefs (array_ref_kind, _, _) ->
-    assert_array_ref_kind_contains_no_splices array_ref_kind
-  | Parrayblit { dst_array_set_kind = array_set_kind; _ }
-  | Parraysetu (array_set_kind, _)
-  | Parraysets (array_set_kind, _) ->
-    assert_array_set_kind_contains_no_splices array_set_kind
+  | Parray_element_size_in_bytes repr
+  | Pmakearray (repr, _, _)
+  | Pmakearray_dynamic (repr, _, _)
+  | Pduparray (repr, _)
+  | Parraylength repr
+  | Parrayrefu ((repr, _), _, _)
+  | Parrayrefs ((repr, _), _, _)
+  | Parrayblit { dst_array_set_kind = repr, _; _ }
+  | Parraysetu ((repr, _), _)
+  | Parraysets ((repr, _), _) ->
+    assert_array_representation_contains_no_splices repr
   | Pmake_unboxed_product layouts | Punboxed_product_field (_, layouts) ->
     Iarray.iter assert_layout_contains_no_splices layouts
   | Pmakeblock (_, _, Shape shape, _)
@@ -153,8 +131,8 @@ let assert_primitive_contains_no_splices (prim : Lambda.primitive) =
   | Psetmixedfield (_, shape, _)
   | Pmake_idx_mixed_field (shape, _, _) ->
     assert_mixed_block_shape_contains_no_splices shape
-  | Pmake_idx_array (array_kind, _, layout, _) ->
-    assert_array_kind_contains_no_splices array_kind;
+  | Pmake_idx_array (array_representation, _, layout, _) ->
+    assert_array_representation_contains_no_splices array_representation;
     assert_layout_contains_no_splices layout
   | Pidx_deepen (layout, _) -> assert_layout_contains_no_splices layout
   | _ -> ()
@@ -801,91 +779,47 @@ let expect_not_missing ~loc ~reason (a : 'a Or_missing.t) : 'a =
     errf "Expected value at %a@.to not be missing because %s"
       Location.print_loc_in_lowercase loc reason
 
-let product_array_kind ~loc elt_layout (layouts : layout iarray) =
-  let unexpected layout =
-    Misc.fatal_errorf
-      "Slambda.product_array_kind: unexpected layout %a in product"
-      Printlambda.layout layout
-  in
-  (* Returns [None] if [layout] contains a non-ignorable value. *)
-  let rec ignorable_kind (layout : layout) :
-      ignorable_product_element_kind option =
-    match layout with
-    | Pvalue { raw_kind = Pintval; nullable = _ } -> Some Pint_ignorable
-    | Pvalue
-        { raw_kind =
-            ( Pgenval | Pboxedfloatval _ | Pboxedintval _ | Pvariant _
-            | Parrayval _ | Pboxedvectorval _ | Pboxedmaskval );
-          nullable = _
-        } ->
-      None
-    | Punboxed_float uf -> Some (Punboxedfloat_ignorable uf)
-    | Punboxed_or_untagged_integer i -> Some (Punboxedoruntaggedint_ignorable i)
+let array_of_template_layout ~loc elt_layout =
+  let rec check_product ~scanned = function
+    | Pvalue _ -> ()
+    | Punboxed_product layouts -> Iarray.iter (check_product ~scanned) layouts
     | Punboxed_vector _ | Punboxed_mask ->
       raise_error ~loc Unsupported_vector_in_product_array
+    | (Punboxed_float _ | Punboxed_or_untagged_integer _) as non_scannable ->
+      if scanned
+      then raise_error ~loc (Mixed_product_array { elt_layout; non_scannable })
     | Pvoid -> raise_error ~loc Unsupported_void_in_array
-    | Punboxed_product layouts ->
-      Option.map
-        (fun kinds -> Pproduct_ignorable kinds)
-        (ignorable_kinds layouts)
-    | Ptop | Pbottom | Psplicevar _ -> unexpected layout
-  and ignorable_kinds layouts =
-    Misc.Stdlib.List.some_if_all_elements_are_some
-      (Misc.Stdlib.Iarray.to_list_map ignorable_kind layouts)
+    | Ptop | Pbottom | Psplicevar _ -> Misc.fatal_error "Invalid product layout"
   in
-  let rec scannable_kind (layout : layout) : scannable_product_element_kind =
-    match layout with
-    | Pvalue { raw_kind = Pintval; nullable = _ } -> Pint_scannable
-    | Pvalue _ -> Paddr_scannable
-    | Punboxed_product layouts ->
-      Pproduct_scannable (Misc.Stdlib.Iarray.to_list_map scannable_kind layouts)
-    | Punboxed_float _ | Punboxed_or_untagged_integer _ | Punboxed_vector _
-    | Punboxed_mask ->
-      (* CR layout poly: this error is duplicated; [Translprim] tries to reject
-         this case, but it can't make a decision when unboxed products contain
-         layout variables. We should remove the earlier check in favor of this
-         one. *)
-      raise_error ~loc
-        (Mixed_product_array { elt_layout; non_scannable = layout })
-    | Pvoid -> raise_error ~loc Unsupported_void_in_array
-    | Ptop | Pbottom | Psplicevar _ -> unexpected layout
-  in
-  match layouts with
-  | [| Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128 |]
-  | [| Punboxed_vector Unboxed_vec128;
-       Punboxed_vector Unboxed_vec128;
-       Punboxed_vector Unboxed_vec128;
-       Punboxed_vector Unboxed_vec128
-    |] ->
-    Pgcignorableproductarray
-      (Misc.Stdlib.Iarray.to_list_map
-         (fun _ -> Punboxedvector_ignorable Unboxed_vec128)
-         layouts)
-  | _ -> (
-    match ignorable_kinds layouts with
-    | Some kinds -> Pgcignorableproductarray kinds
-    | None ->
-      Pgcscannableproductarray
-        (Misc.Stdlib.Iarray.to_list_map scannable_kind layouts))
-
-let array_kind_of_element_layout ~loc elt_layout =
   match elt_layout with
-  | Ptop -> Misc.fatal_error "Slambda.array_kind_of_element_layout: Ptop"
-  | Pbottom -> Misc.fatal_error "Slambda.array_kind_of_element_layout: Pbottom"
   | Pvalue _ ->
     (* The layout arguments lambda uses to instantiate kind templates come from
        sorts, which don't carry precise value kinds. So we don't expect to see
-       anything other than [Pgenval] here. *)
-    if Config.flat_float_array then Pgenarray else Paddrarray
-  | Punboxed_float bf -> Punboxedfloatarray bf
-  | Punboxed_or_untagged_integer i -> Punboxedoruntaggedintarray i
-  | Punboxed_vector bv -> Punboxedvectorarray bv
-  | Punboxed_mask -> Punboxedmaskarray
+       anything other than [Pgenval] here.
+
+       Using [generic_array] recovers a more precise representation under
+       [-no-flat-float-array].
+     *)
+    generic_array
+  | Punboxed_float _ | Punboxed_or_untagged_integer _ | Punboxed_vector _
+  | Punboxed_mask ->
+    Array_elt_layout elt_layout
+  | Punboxed_product
+      ( [| Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128 |]
+      | [| Punboxed_vector Unboxed_vec128;
+           Punboxed_vector Unboxed_vec128;
+           Punboxed_vector Unboxed_vec128;
+           Punboxed_vector Unboxed_vec128
+        |] ) ->
+    (* Split 256- and 512-bit vectors are only permitted at the root of the
+       element layout. *)
+    Array_elt_layout elt_layout
+  | Punboxed_product _ ->
+    let scanned = array_element_must_be_scanned elt_layout in
+    check_product ~scanned elt_layout;
+    Array_elt_layout elt_layout
   | Pvoid -> raise_error ~loc Unsupported_void_in_array
-  | Punboxed_product layouts -> product_array_kind ~loc elt_layout layouts
-  | Psplicevar _ ->
-    (* The splice variable should have been evaluated away. *)
-    Misc.fatal_error "Slambda.array_kind_of_element_layout: Psplicevar"
+  | Ptop | Pbottom | Psplicevar _ -> Misc.fatal_error "Invalid array layout"
 
 let rec eval_structured_const env old_const =
   match old_const with
@@ -998,47 +932,20 @@ and eval_raw_value_kind env old_value_kind =
     else Pvariant { consts; non_consts = new_non_consts }
   | Parrayval old_kind ->
     let loc = Debuginfo.Scoped_location.Loc_unknown in
-    let new_kind = eval_array_kind env ~loc old_kind in
+    let new_kind = eval_array_representation env ~loc old_kind in
     if new_kind == old_kind then old_value_kind else Parrayval new_kind
   | Pgenval | Pintval | Pboxedfloatval _ | Pboxedintval _ | Pboxedvectorval _
   | Pboxedmaskval ->
     old_value_kind
 
-(* Array kinds that mention layout variables are resolved to concrete array
-   kinds, now that we know the element layout. *)
-and eval_template_array_kind env ~loc old_layout =
-  array_kind_of_element_layout ~loc (eval_layout env old_layout)
-
-and eval_array_kind env ~loc (old_kind : array_kind) : array_kind =
+and eval_array_representation env ~loc old_kind =
   match old_kind with
-  | Ptemplatearray old_layout -> eval_template_array_kind env ~loc old_layout
-  | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
-  | Punboxedfloatarray _ | Punboxedoruntaggedintarray _ | Punboxedvectorarray _
-  | Punboxedmaskarray | Pgcscannableproductarray _ | Pgcignorableproductarray _
-  | Punspecializedarray ->
-    old_kind
-
-and eval_array_ref_kind env ~loc (old_kind : array_ref_kind) : array_ref_kind =
-  match old_kind with
-  | Ptemplatearray_ref (old_layout, mode) ->
-    array_ref_kind mode (eval_template_array_kind env ~loc old_layout)
-  | Pgenarray_ref _ | Paddrarray_ref | Pgcignorableaddrarray_ref | Pintarray_ref
-  | Pfloatarray_ref _ | Punboxedfloatarray_ref _
-  | Punboxedoruntaggedintarray_ref _ | Punboxedvectorarray_ref _
-  | Punboxedmaskarray_ref | Pgcscannableproductarray_ref _
-  | Pgcignorableproductarray_ref _ | Punspecializedarray_ref _ ->
-    old_kind
-
-and eval_array_set_kind env ~loc (old_kind : array_set_kind) : array_set_kind =
-  match old_kind with
-  | Ptemplatearray_set (old_layout, mode) ->
-    array_set_kind mode (eval_template_array_kind env ~loc old_layout)
-  | Pgenarray_set _ | Paddrarray_set _ | Pgcignorableaddrarray_set
-  | Pintarray_set | Pfloatarray_set | Punboxedfloatarray_set _
-  | Punboxedoruntaggedintarray_set _ | Punboxedvectorarray_set _
-  | Punboxedmaskarray_set | Pgcscannableproductarray_set _
-  | Pgcignorableproductarray_set _ | Punspecializedarray_set _ ->
-    old_kind
+  | Array_elt_layout (Psplicevar _ as layout) ->
+    array_of_template_layout ~loc (eval_layout env layout)
+  | Array_elt_layout layout ->
+    let new_layout = eval_layout env layout in
+    if new_layout == layout then old_kind else Array_elt_layout new_layout
+  | Array_addr | Array_gc_ignorable | Array_unspecialized -> old_kind
 
 and eval_constructor_shape env old_constructor_shape =
   match old_constructor_shape with
@@ -1090,6 +997,10 @@ let project_field (value : value Or_missing.t) pos : value Or_missing.t =
   match value with
   | Missing -> Missing
   | Present value -> (expect Trecord value).values.(pos)
+
+let eval_array_access env ~loc ((repr, mode) as access) =
+  let new_repr = eval_array_representation env ~loc repr in
+  if new_repr == repr then access else new_repr, mode
 
 let eval_lparam env
     ({ name; debug_uid; layout = old_layout; attributes; mode } as old_param) =
@@ -1684,7 +1595,7 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
        then old_prim
        else Pmake_idx_mixed_field (new_shape, i, path))
   | Pmake_idx_array (old_kind, index_kind, old_layout, path) ->
-    let new_kind = eval_array_kind env ~loc old_kind in
+    let new_kind = eval_array_representation env ~loc old_kind in
     let new_layout = eval_layout env old_layout in
     dyn
       (if new_kind == old_kind && new_layout == old_layout
@@ -1771,53 +1682,53 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
     let new_layout = eval_layout env old_layout in
     dyn (if new_layout == old_layout then old_prim else Punbox new_layout)
   | Parray_element_size_in_bytes old_kind ->
-    let new_kind = eval_array_kind env ~loc old_kind in
+    let new_kind = eval_array_representation env ~loc old_kind in
     dyn
       (if new_kind == old_kind
        then old_prim
        else Parray_element_size_in_bytes new_kind)
   | Pmakearray (old_kind, mut, mode) ->
-    let new_kind = eval_array_kind env ~loc old_kind in
+    let new_kind = eval_array_representation env ~loc old_kind in
     dyn
       (if new_kind == old_kind
        then old_prim
        else Pmakearray (new_kind, mut, mode))
   | Pmakearray_dynamic (old_kind, mode, has_init) ->
-    let new_kind = eval_array_kind env ~loc old_kind in
+    let new_kind = eval_array_representation env ~loc old_kind in
     dyn
       (if new_kind == old_kind
        then old_prim
        else Pmakearray_dynamic (new_kind, mode, has_init))
   | Pduparray (old_kind, mut) ->
-    let new_kind = eval_array_kind env ~loc old_kind in
+    let new_kind = eval_array_representation env ~loc old_kind in
     dyn (if new_kind == old_kind then old_prim else Pduparray (new_kind, mut))
   | Parraylength old_kind ->
-    let new_kind = eval_array_kind env ~loc old_kind in
+    let new_kind = eval_array_representation env ~loc old_kind in
     dyn (if new_kind == old_kind then old_prim else Parraylength new_kind)
   | Parrayblit { src_mutability; dst_array_set_kind = old_kind } ->
-    let new_kind = eval_array_set_kind env ~loc old_kind in
+    let new_kind = eval_array_access env ~loc old_kind in
     dyn
       (if new_kind == old_kind
        then old_prim
        else Parrayblit { src_mutability; dst_array_set_kind = new_kind })
   | Parrayrefu (old_kind, idx_kind, mut) ->
-    let new_kind = eval_array_ref_kind env ~loc old_kind in
+    let new_kind = eval_array_access env ~loc old_kind in
     dyn
       (if new_kind == old_kind
        then old_prim
        else Parrayrefu (new_kind, idx_kind, mut))
   | Parrayrefs (old_kind, idx_kind, mut) ->
-    let new_kind = eval_array_ref_kind env ~loc old_kind in
+    let new_kind = eval_array_access env ~loc old_kind in
     dyn
       (if new_kind == old_kind
        then old_prim
        else Parrayrefs (new_kind, idx_kind, mut))
   | Parraysetu (old_kind, idx_kind) ->
-    let new_kind = eval_array_set_kind env ~loc old_kind in
+    let new_kind = eval_array_access env ~loc old_kind in
     dyn
       (if new_kind == old_kind then old_prim else Parraysetu (new_kind, idx_kind))
   | Parraysets (old_kind, idx_kind) ->
-    let new_kind = eval_array_set_kind env ~loc old_kind in
+    let new_kind = eval_array_access env ~loc old_kind in
     dyn
       (if new_kind == old_kind then old_prim else Parraysets (new_kind, idx_kind))
   | Pbytes_to_string | Pbytes_of_string | Pignore

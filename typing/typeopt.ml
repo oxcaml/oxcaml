@@ -279,17 +279,17 @@ let rec classify ~classify_product env ty layout : _ classification =
   | Base (Vec128, _) -> Unboxed_vector Unboxed_vec128
   | Base (Vec256, _) ->
     if split_vectors
-    then Product (Pgcignorableproductarray
-                    [ Punboxedvector_ignorable Unboxed_vec128;
-                      Punboxedvector_ignorable Unboxed_vec128 ])
+    then Product (Punboxed_product
+                    [| Punboxed_vector Unboxed_vec128;
+                       Punboxed_vector Unboxed_vec128 |])
     else Unboxed_vector Unboxed_vec256
   | Base (Vec512, _) ->
     if split_vectors
-    then Product (Pgcignorableproductarray
-                    [ Punboxedvector_ignorable Unboxed_vec128;
-                      Punboxedvector_ignorable Unboxed_vec128;
-                      Punboxedvector_ignorable Unboxed_vec128;
-                      Punboxedvector_ignorable Unboxed_vec128 ])
+    then Product (Punboxed_product
+                    [| Punboxed_vector Unboxed_vec128;
+                       Punboxed_vector Unboxed_vec128;
+                       Punboxed_vector Unboxed_vec128;
+                       Punboxed_vector Unboxed_vec128 |])
     else Unboxed_vector Unboxed_vec512
   | Base (Mask, _) ->
     if split_vectors then Unboxed_int Unboxed_int64 else Unboxed_mask
@@ -300,92 +300,53 @@ let rec classify ~classify_product env ty layout : _ classification =
   | Genvar (var, _sa) -> Genvar (Layout_ident.of_sort_var var)
   | Univar _ -> Misc.fatal_error "classify: Univar"
 
-let rec scannable_product_array_kind elt_ty_for_error loc layouts =
-  List.map (sort_to_scannable_product_element_kind elt_ty_for_error loc) layouts
-
-and sort_to_scannable_product_element_kind elt_ty_for_error loc
-      (layout : Jkind.Layout.Const.t) =
-  match layout with
-  | Any _ -> Misc.fatal_error "sort_to_scannable_product_element_kind called \
-                               with non-representable layout"
-  | Base (Scannable, { separability; _ }) | Box (_, { separability; _ }) ->
+let product_array_layout ~ignorable elt_ty loc
+      (layouts : Jkind.Layout.Const.t list) =
+  let rec product layouts =
+    Punboxed_product (Misc.Stdlib.Iarray.of_list_map element layouts)
+  and element (layout : Jkind.Layout.Const.t) =
+    match layout with
+    | Any _ | Univar _ -> Misc.fatal_error "Invalid product array layout"
+    | Base (Scannable, { separability; _ }) | Box (_, { separability; _ }) ->
       let open Jkind_axis.Separability in
-      if le separability (upper_bound_if_is_always_gc_ignorable ())
-        then Pint_scannable else Paddr_scannable
-  | Base ((Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Word |
-          Untagged_immediate | Vec128 | Vec256 | Vec512 | Mask), _) as c ->
-    raise (Error (loc, Mixed_product_array (c, elt_ty_for_error)))
-  | Base (Void, _) ->
-    raise (Error (loc, Unsupported_void_in_array))
-  | Product sorts ->
-    Pproduct_scannable (scannable_product_array_kind elt_ty_for_error loc sorts)
-  | Addressable layout ->
-    sort_to_scannable_product_element_kind elt_ty_for_error loc layout
-  | Univar _ ->
-    Misc.fatal_error "sort_to_scannable_product_element_kind: Univar"
-  | Genvar _ ->
-    (* CR layout poly: today's primitive specialization tries to commit to a
-       representation for unboxed products too early (before static evaluation),
-       making things like layout variables inside of unboxed products awkward
-       to represent. We should remove [array_kind] and make the array primitives
-       carry [Lambda.layout]s instead. *)
-    raise (Error (loc, Layout_variable_in_product_array elt_ty_for_error))
+      (* Later checks need to know if the elements of an unboxed product in an
+         array are GC-ignorable or not, so we make sure that information is
+         reflected in the value kind. *)
+      if ignorable || le separability (upper_bound_if_is_always_gc_ignorable ())
+      then layout_int_or_null
+      else layout_value_field
+    | Base (Void, _) -> raise (Error (loc, Unsupported_void_in_array))
+    | Base _ when not ignorable ->
+      raise (Error (loc, Mixed_product_array (layout, elt_ty)))
+    | Base (Float64, _) -> Punboxed_float Unboxed_float64
+    | Base (Float32, _) -> Punboxed_float Unboxed_float32
+    | Base (Bits8, _) -> Punboxed_or_untagged_integer Untagged_int8
+    | Base (Bits16, _) -> Punboxed_or_untagged_integer Untagged_int16
+    | Base (Bits32, _) -> Punboxed_or_untagged_integer Unboxed_int32
+    | Base (Bits64, _) -> Punboxed_or_untagged_integer Unboxed_int64
+    | Base (Word, _) -> Punboxed_or_untagged_integer Unboxed_nativeint
+    | Base (Untagged_immediate, _) -> Punboxed_or_untagged_integer Untagged_int
+    | Base ((Vec128 | Vec256 | Vec512 | Mask), _) ->
+      raise (Error (loc, Unsupported_vector_in_product_array))
+    | Product layouts -> product layouts
+    | Addressable layout -> element layout
+    | Genvar _ -> raise (Error (loc, Layout_variable_in_product_array elt_ty))
+  in
+  match layouts with
+  (* Split vectors are only permitted at the root of the element layout. *)
+  | [Base (Vec128, _); Base (Vec128, _)]
+  | [Base (Vec128, _); Base (Vec128, _); Base (Vec128, _); Base (Vec128, _)]
+    when ignorable ->
+    Punboxed_product
+      (Misc.Stdlib.Iarray.of_list_map
+         (fun _ -> Punboxed_vector Unboxed_vec128) layouts)
+  | _ -> product layouts
 
-let rec sort_to_ignorable_product_element_kind elt_ty_for_error loc
-    (layout : Jkind.Layout.Const.t) =
-  match layout with
-  | Any _ -> Misc.fatal_error "sort_to_ignorable_product_element_kind called \
-                               with non-representable layout"
-  (* Scannable axes are irrelevant, since we already know we can ignore *)
-  | Base (Scannable, _) | Box _ -> Pint_ignorable
-  | Base (Float64, _) -> Punboxedfloat_ignorable Unboxed_float64
-  | Base (Float32, _) -> Punboxedfloat_ignorable Unboxed_float32
-  | Base (Bits8, _) -> Punboxedoruntaggedint_ignorable Untagged_int8
-  | Base (Bits16, _) -> Punboxedoruntaggedint_ignorable Untagged_int16
-  | Base (Bits32, _) -> Punboxedoruntaggedint_ignorable Unboxed_int32
-  | Base (Bits64, _) -> Punboxedoruntaggedint_ignorable Unboxed_int64
-  | Base (Word, _) -> Punboxedoruntaggedint_ignorable Unboxed_nativeint
-  | Base (Untagged_immediate, _) -> Punboxedoruntaggedint_ignorable Untagged_int
-  | Base ((Vec128 | Vec256 | Vec512), _) ->
-    raise (Error (loc, Unsupported_vector_in_product_array))
-  | Base (Mask, _) -> raise (Error (loc, Unsupported_vector_in_product_array))
-  | Base (Void, _) -> raise (Error (loc, Unsupported_void_in_array))
-  | Product sorts ->
-    Pproduct_ignorable
-      (List.map
-         (sort_to_ignorable_product_element_kind elt_ty_for_error loc) sorts)
-  | Addressable layout ->
-    sort_to_ignorable_product_element_kind elt_ty_for_error loc layout
-  | Univar _ ->
-    Misc.fatal_error "sort_to_ignorable_product_element_kind: Univar"
-  | Genvar _ ->
-    raise (Error (loc, Layout_variable_in_product_array elt_ty_for_error))
-
-let ignorable_product_array_kind elt_ty_for_error loc
-    (sorts : Jkind.Layout.Const.t list) =
-  match sorts with
-  | [Base (Vec128, _); Base (Vec128, _)] ->
-    [ Punboxedvector_ignorable Unboxed_vec128;
-      Punboxedvector_ignorable Unboxed_vec128 ]
-  | [Base (Vec128, _); Base (Vec128, _); Base (Vec128, _); Base (Vec128, _)] ->
-    [ Punboxedvector_ignorable Unboxed_vec128;
-      Punboxedvector_ignorable Unboxed_vec128;
-      Punboxedvector_ignorable Unboxed_vec128;
-      Punboxedvector_ignorable Unboxed_vec128 ]
-  | _ ->
-    List.map
-      (sort_to_ignorable_product_element_kind elt_ty_for_error loc) sorts
-
-let array_kind_of_representable_elt env loc elt_ty elt_layout =
-  let elt_ty_for_error = elt_ty in (* report the un-scraped ty in errors *)
+let array_representation_of_representable_elt env loc elt_ty elt_layout =
   let ty = match scrape_ty env elt_ty with Some ty -> ty | None -> elt_ty in
-  let classify_product ty sorts =
-    if Ctype.is_always_gc_ignorable env ty then
-      Pgcignorableproductarray
-        (ignorable_product_array_kind elt_ty_for_error loc sorts)
-    else
-      Pgcscannableproductarray
-        (scannable_product_array_kind elt_ty_for_error loc sorts)
+  let classify_product ty layouts =
+    product_array_layout ~ignorable:(Ctype.is_always_gc_ignorable env ty)
+      elt_ty loc layouts
   in
   (* CR dkalinichenko: many checks in [classify] are redundant
      with separability. *)
@@ -393,45 +354,39 @@ let array_kind_of_representable_elt env loc elt_ty elt_layout =
   | Any ->
     if Config.flat_float_array
       && not (Ctype.check_type_separability env ty Non_float)
-    then Pgenarray
-    else Paddrarray
-  | Float -> if Config.flat_float_array then Pfloatarray else Paddrarray
-  | Addr | Lazy -> Paddrarray
-  | Immediate -> Pintarray
-  | Immediate_or_null -> Pgcignorableaddrarray
-  | Unboxed_float f -> Punboxedfloatarray f
-  | Unboxed_int Untagged_int -> Punboxedoruntaggedintarray Untagged_int
-  | Unboxed_int Unboxed_int64 -> Punboxedoruntaggedintarray Unboxed_int64
-  | Unboxed_int Unboxed_nativeint ->
-    Punboxedoruntaggedintarray Unboxed_nativeint
-  | Unboxed_int Unboxed_int32 -> Punboxedoruntaggedintarray Unboxed_int32
-  | Unboxed_int Untagged_int16 -> Punboxedoruntaggedintarray Untagged_int16
-  | Unboxed_int Untagged_int8 -> Punboxedoruntaggedintarray Untagged_int8
-  | Unboxed_vector v -> Punboxedvectorarray v
-  | Unboxed_mask -> Punboxedmaskarray
-  | Product c -> c
-  | Genvar l -> Ptemplatearray (layout_variable l)
-  | Void ->
-    raise (Error (loc, Unsupported_void_in_array))
+    then generic_array
+    else Array_addr
+  | Float ->
+    if Config.flat_float_array then flat_float_array else Array_addr
+  | Addr | Lazy -> Array_addr
+  | Immediate -> Array_elt_layout layout_int
+  | Immediate_or_null -> Array_gc_ignorable
+  | Unboxed_float f -> Array_elt_layout (Punboxed_float f)
+  | Unboxed_int i -> Array_elt_layout (Punboxed_or_untagged_integer i)
+  | Unboxed_vector v -> Array_elt_layout (Punboxed_vector v)
+  | Unboxed_mask -> Array_elt_layout Punboxed_mask
+  | Product layout -> Array_elt_layout layout
+  | Genvar l -> Array_elt_layout (layout_variable l)
+  | Void -> raise (Error (loc, Unsupported_void_in_array))
 
 (* Potentially mutates [elt_ty] it to make it representable. *)
-let array_kind_of_elt env loc elt_ty =
-  array_kind_of_representable_elt env loc elt_ty
+let array_representation_of_elt env loc elt_ty =
+  array_representation_of_representable_elt env loc elt_ty
     (type_layout_and_make_representable ~why:Array_element env loc elt_ty)
 
-let array_type_kind ~elt_ty env loc ty =
+let array_type_representation ~elt_ty env loc ty =
   match scrape_poly env ty with
   | Some (Tconstr(p, [elt_ty], _))
     when Path.same p Predef.path_array || Path.same p Predef.path_iarray ->
-      array_kind_of_elt env loc elt_ty
+      array_representation_of_elt env loc elt_ty
   | Some (Tconstr(p, [], _)) when Path.same p Predef.path_floatarray ->
-      Pfloatarray
+      flat_float_array
   | _ ->
     begin match elt_ty with
     | Some elt_ty ->
       let rhs = Jkind.Builtin.value ~why:Array_type_kind in
       begin match Ctype.constrain_type_jkind env elt_ty rhs with
-      | Ok _ -> if Config.flat_float_array then Pgenarray else Paddrarray
+      | Ok _ -> generic_array
       | Error e ->
         (* CR layouts v4: rather than constraining [elt_ty]'s jkind to be value,
            we could instead use its jkind to determine a non-value array kind.
@@ -465,11 +420,11 @@ let array_type_mut env ty =
   | Some (Tconstr(p, [_], _)) when Path.same p Predef.path_iarray -> Immutable
   | _ -> Mutable
 
-let array_kind exp =
-  array_type_kind ~elt_ty:None exp.exp_env exp.exp_loc exp.exp_type
+let array_representation exp =
+  array_type_representation ~elt_ty:None exp.exp_env exp.exp_loc exp.exp_type
 
-let array_pattern_kind pat =
-  array_type_kind ~elt_ty:None pat.pat_env pat.pat_loc pat.pat_type
+let array_pattern_representation pat =
+  array_type_representation ~elt_ty:None pat.pat_env pat.pat_loc pat.pat_type
 
 let bigarray_decode_type env ty tbl dfl =
   match scrape env ty with
@@ -687,7 +642,7 @@ let rec value_kind env ~loc ~visited ~depth ~num_nodes_visited (ty : type_expr)
   | Tconstr(p, _, _) when Path.same p Predef.path_int16 ->
     num_nodes_visited, non_nullable Pintval
   | Tconstr(p, _, _) when Path.same p Predef.path_floatarray ->
-    num_nodes_visited, non_nullable (Parrayval Pfloatarray)
+    num_nodes_visited, non_nullable (Parrayval flat_float_array)
   | Tconstr(p, _, _) when Path.same p Predef.path_float ->
     num_nodes_visited, non_nullable (Pboxedfloatval Boxed_float64)
   | Tconstr(p, _, _) when Path.same p Predef.path_float32 ->
@@ -754,7 +709,7 @@ let rec value_kind env ~loc ~visited ~depth ~num_nodes_visited (ty : type_expr)
         (* Representable elements that can't be stored in arrays (such as
            mixed products) are still rejected here. Such arrays can never be
            constructed, so this only rejects unusable code. *)
-        Parrayval (array_kind_of_representable_elt env loc arg layout)
+        Parrayval (array_representation_of_representable_elt env loc arg layout)
       | None -> Pgenval
     in
     num_nodes_visited, non_nullable raw_kind

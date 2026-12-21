@@ -1271,7 +1271,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
   | Texp_array (amut, element_sort, expr_list, locality_mode) ->
       let mode = transl_typed_locality_mode_r locality_mode in
       let element_sort = Jkind.Sort.default_for_transl_and_get element_sort in
-      let kind = array_kind e in
+      let kind = array_representation e in
       let ll =
         transl_list ~scopes
           (List.map (fun e -> (e, element_sort)) expr_list)
@@ -1301,8 +1301,9 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
         if is_local_mode mode then raise Not_constant;
         begin match List.map extract_constant ll with
         | exception Not_constant
-          when kind = Pfloatarray && Types.is_mutable amut ->
-            (* We cannot currently lift mutable [Pintarray] arrays safely in
+          when Types.is_mutable amut &&
+               is_flat_float_array kind = Always_flat_float ->
+            (* We cannot currently lift mutable integer arrays safely in
                Flambda because [caml_modify] might be called upon them
                (e.g. from code operating on polymorphic arrays, or functions
                such as [caml_array_blit].
@@ -1310,10 +1311,9 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
                vs. Flambda, we always generate [Pduparray] for mutable arrays
                here, and deal with it in [Bytegen] (or in the case of Closure,
                in [Cmmgen], which already has to handle [Pduparray Pmakearray
-               Pfloatarray] in the case where the array turned out to be
+               flat_float_array] in the case where the array turned out to be
                inconstant).
-               When not [Pfloatarray], the exception propagates to the handler
-               below. *)
+               Otherwise the exception propagates to the handler below. *)
             duparray_to_mutable imm_array
         | cl ->
             let const =
@@ -1321,20 +1321,19 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
                 imm_array
               else
                 match kind with
-                | Paddrarray | Pgcignorableaddrarray | Pintarray ->
-                  Lconst(Const_block(0, cl))
-                | Pfloatarray ->
-                  Lconst(Const_float_array(List.map extract_float cl))
-                | Pgenarray ->
-                  raise Not_constant    (* can this really happen? *)
-                | Punboxedfloatarray _ | Punboxedoruntaggedintarray _
-                | Punboxedvectorarray _ | Punboxedmaskarray
-                | Pgcscannableproductarray _ | Pgcignorableproductarray _ ->
-                  Misc.fatal_error "Use flambda2 for unboxed arrays"
-                | Ptemplatearray _ ->
-                  Misc.fatal_error "Use flambda2 for lpoly arrays"
-                | Punspecializedarray ->
-                  Misc.fatal_error "Translcore: Punspecializedarray"
+                | Array_addr | Array_gc_ignorable
+                | Array_elt_layout (Pvalue _) ->
+                  begin match is_flat_float_array kind with
+                  | Dynamic_flat_float -> raise Not_constant
+                  | Always_flat_float ->
+                    Lconst(Const_float_array(List.map extract_float cl))
+                  | Never_flat_float -> Lconst(Const_block(0, cl))
+                  end
+                | Array_elt_layout _ ->
+                  Misc.fatal_error
+                    "Use flambda2 for unboxed or lpoly arrays"
+                | Array_unspecialized ->
+                  Misc.fatal_error "Translcore: unspecialized array"
             in
             if Types.is_mutable amut then duparray_to_mutable const else const
         end
@@ -1352,24 +1351,21 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
          type checker; both mutable and immutable arrays are created the same
          way *)
       let loc = of_location ~scopes e.exp_loc in
-      let array_kind = Typeopt.array_kind e in
-      begin match array_kind with
-      | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
-      | Punboxedfloatarray _ | Punboxedoruntaggedintarray _ -> ()
-      | Punboxedvectorarray _ | Punboxedmaskarray ->
+      let array_representation = Typeopt.array_representation e in
+      begin match array_representation with
+      | Array_addr | Array_gc_ignorable
+      | Array_elt_layout (Pvalue _ | Punboxed_float _
+                         | Punboxed_or_untagged_integer _) -> ()
+      | Array_elt_layout (Punboxed_vector _ | Punboxed_mask) ->
         raise (Error(e.exp_loc, Unboxed_vector_or_mask_in_array_comprehension))
-      | Pgcscannableproductarray _ | Pgcignorableproductarray _ ->
+      | Array_elt_layout (Punboxed_product _) ->
         raise (Error(e.exp_loc, Unboxed_product_in_array_comprehension))
-      | Ptemplatearray _ ->
-         (* unreachable: array comprehensions currently restrict their
-            elements to value_or_null *)
-        Misc.fatal_error "Translcore: array comprehension with Ptemplatearray"
-      | Punspecializedarray ->
-        Misc.fatal_error
-          "Translcore: array comprehension with Punspecializedarray"
+      | Array_elt_layout (Psplicevar _ | Pvoid | Ptop | Pbottom)
+      | Array_unspecialized ->
+        Misc.fatal_error "Translcore: invalid array comprehension layout"
       end;
       Transl_array_comprehension.comprehension
-        ~transl_exp ~scopes ~loc ~array_kind comp
+        ~transl_exp ~scopes ~loc ~array_representation comp
   | Texp_ifthenelse(cond, ifso, Some ifnot) ->
       Lifthenelse(transl_exp ~scopes Lambda.layout_bool cond,
                   event_before ~scopes ifso (transl_exp ~scopes layout ifso),

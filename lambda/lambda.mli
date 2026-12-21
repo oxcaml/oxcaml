@@ -184,13 +184,14 @@ type primitive =
   | Pmake_unboxed_product of layout iarray
   | Punboxed_product_field of int * layout iarray
       (* the [layout iarray] is the layout of the whole product *)
-  | Parray_element_size_in_bytes of array_kind
+  | Parray_element_size_in_bytes of array_representation
   (* Block indices *)
   | Pmake_idx_field of int
   | Pmake_idx_mixed_field of mixed_block_shape * int * int list
     (** The lone int is the index into the shape, the int list is the path
         into that field's layout *)
-  | Pmake_idx_array of array_kind * array_index_kind * layout * int list
+  | Pmake_idx_array of
+      array_representation * array_index_kind * layout * int list
   | Pidx_deepen of layout * int list
   (* Context switches *)
   | Pwith_stack
@@ -217,11 +218,11 @@ type primitive =
   | Pstringlength | Pstringrefu  | Pstringrefs
   | Pbyteslength | Pbytesrefu | Pbytessetu | Pbytesrefs | Pbytessets
   (* Array operations *)
-  | Pmakearray of array_kind * mutable_flag * locality_mode
-  | Pmakearray_dynamic of array_kind * locality_mode * has_initializer
+  | Pmakearray of array_representation * mutable_flag * locality_mode
+  | Pmakearray_dynamic of array_representation * locality_mode * has_initializer
   (** For [Pmakearray_dynamic], if the array kind specifies an unboxed
       product, the float array optimization will never apply. *)
-  | Pduparray of array_kind * mutable_flag
+  | Pduparray of array_representation * mutable_flag
   (** For [Pduparray], the argument must be an immutable array.
       The arguments of [Pduparray] give the kind and mutability of the
       array being *produced* by the duplication. *)
@@ -233,7 +234,7 @@ type primitive =
       array. We check that the source array has the same shape, but do not
       need to know anything about its locality. We do however request the
       mutability of the source array. *)
-  | Parraylength of array_kind
+  | Parraylength of array_representation
   | Parrayrefu of array_ref_kind * array_index_kind * mutable_flag
   | Parraysetu of array_set_kind * array_index_kind
   | Parrayrefs of array_ref_kind * array_index_kind * mutable_flag
@@ -527,82 +528,30 @@ and extern_repr =
 and external_call_description =
   (extern_repr, extern_repr) Primitive.description_gen
 
-and array_kind =
-    Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
-  | Punboxedfloatarray of unboxed_float
-  | Punboxedoruntaggedintarray of unboxed_or_untagged_integer
-  | Punboxedvectorarray of unboxed_vector
-  | Punboxedmaskarray
-  | Pgcscannableproductarray of scannable_product_element_kind list
-  | Pgcignorableproductarray of ignorable_product_element_kind list
-  (* Invariant: the product element kind lists have length >= 2 *)
-  | Ptemplatearray of layout
-  | Punspecializedarray
-  (* Used only in the definition of primitives, to represent primitives that
-     have not yet been specialized. Note that [Punspecializedarray] and
-     [Pgenarray] are not the same thing:
+(* Instead of adding constructors [Array_addr] and [Array_gc_ignorable], we
+   could have added new value kinds--something like [Pnonfloatval] and
+   [Pgcignorableval]. But currently, nothing else in the compiler needs this
+   precision in [value_kind]. This at least allows us to constrain their
+   complexity to arrays. *)
+and array_representation =
+  | Array_unspecialized
+      (** Placeholder for a primitive before specialization. *)
+  | Array_addr
+      (** An array of values, known not to use the flat float representation.
+          It may contain boxed [float]s; under [-no-flat-float-array],
+          [float array] has this representation. *)
+  | Array_gc_ignorable
+      (** Like [Array_addr], but the elements are known to be GC-ignorable. *)
+  | Array_elt_layout of layout
+      (** An array of elements with [layout]. Note that, before static
+          evaluation, [layout] may contain splice variables. Arrays with this
+          representation always store floats flat. *)
 
-     - [Pgenarray] represent arrays that can be either [Paddrarray] or
-       [Pfloatarray]
-     - [Punspecializedarray] is for arrays that can be of any kind, including
-       [Pgenarray].
+(** The locality mode is used when the read needs to box a float. *)
+and array_ref_kind = array_representation * locality_mode
 
-     When [Config.flat_float_array] is [false], then [Pgenarray] must not be
-     used, but [Punspecializedarray] always is. After specialization, no value
-     of this kind should remain. *)
-
-(** When accessing a flat float array, we need to know the mode which we should
-    box the resulting float at. *)
-and array_ref_kind =
-  | Pgenarray_ref of locality_mode (* This might be a flat float array *)
-  | Paddrarray_ref
-  | Pgcignorableaddrarray_ref
-  | Pintarray_ref
-  | Pfloatarray_ref of locality_mode
-  | Punboxedfloatarray_ref of unboxed_float
-  | Punboxedoruntaggedintarray_ref of unboxed_or_untagged_integer
-  | Punboxedvectorarray_ref of unboxed_vector
-  | Punboxedmaskarray_ref
-  | Pgcscannableproductarray_ref of scannable_product_element_kind list
-  | Pgcignorableproductarray_ref of ignorable_product_element_kind list
-  (* Invariant: the product element kind lists have length >= 2 *)
-  | Ptemplatearray_ref of layout * locality_mode
-  | Punspecializedarray_ref of locality_mode
-    (* See [Punspecializedarray]. *)
-
-(** When updating an array that might contain pointers, we need to know what
-    mode they're at; otherwise, access is uniform. *)
-and array_set_kind =
-  | Pgenarray_set of modify_mode (* This might be an array of pointers *)
-  | Paddrarray_set of modify_mode
-  | Pgcignorableaddrarray_set
-  | Pintarray_set
-  | Pfloatarray_set
-  | Punboxedfloatarray_set of unboxed_float
-  | Punboxedoruntaggedintarray_set of unboxed_or_untagged_integer
-  | Punboxedvectorarray_set of unboxed_vector
-  | Punboxedmaskarray_set
-  | Pgcscannableproductarray_set of
-      modify_mode * scannable_product_element_kind list
-  | Pgcignorableproductarray_set of ignorable_product_element_kind list
-  (* Invariant: the product element kind lists have length >= 2 *)
-  | Ptemplatearray_set of layout * modify_mode
-  | Punspecializedarray_set of modify_mode
-    (* See [Punspecializedarray]. *)
-
-and ignorable_product_element_kind =
-  | Pint_ignorable
-  | Punboxedfloat_ignorable of unboxed_float
-  | Punboxedvector_ignorable of unboxed_vector
-  | Punboxedoruntaggedint_ignorable of unboxed_or_untagged_integer
-  | Pproduct_ignorable of ignorable_product_element_kind list
-  (* Invariant: the product element kind list has length >= 2 *)
-
-and scannable_product_element_kind =
-  | Pint_scannable
-  | Paddr_scannable
-  | Pproduct_scannable of scannable_product_element_kind list
-  (* Invariant: the product element kind list has length >= 2 *)
+(** The modify mode is used when the write needs a GC barrier. *)
+and array_set_kind = array_representation * modify_mode
 
 and array_index_kind =
   | Ptagged_int_index
@@ -632,7 +581,7 @@ and value_kind_non_null =
           must be used.  This causes a small loss of precision but it is not
           expected to be significant. *)
     }
-  | Parrayval of array_kind
+  | Parrayval of array_representation
   | Pboxedvectorval of boxed_vector
   | Pboxedmaskval
 
@@ -765,9 +714,6 @@ val join_layout : layout -> layout -> layout option
 
 val print_boxed_vector : Format.formatter -> boxed_vector -> unit
 
-val equal_ignorable_product_element_kind :
-  ignorable_product_element_kind -> ignorable_product_element_kind -> bool
-
 val must_be_value : layout -> value_kind
 
 val generic_value : value_kind
@@ -780,7 +726,7 @@ val generic_value : value_kind
 *)
 val layout_of_extern_repr : extern_repr -> layout
 
-val element_layout_of_array_kind : array_kind -> layout
+val array_element_layout : array_representation -> layout
 
 val extern_repr_involves_unboxed_products_or_void : extern_repr -> bool
 
@@ -1245,7 +1191,24 @@ val layout_bool : layout
 val layout_unboxed_unit : layout
 val layout_void : layout
 val layout_int : layout
-val layout_array : array_kind -> layout
+val is_int_layout : layout -> bool
+val layout_int_or_null : layout
+val generic_array : array_representation
+
+val flat_float_array : array_representation
+
+type float_array_classification =
+  Always_flat_float | Never_flat_float | Dynamic_flat_float
+
+(** Whether the array stores [float]s using the flat float optimization. *)
+val is_flat_float_array : array_representation -> float_array_classification
+
+(** Whether the array's contents are known to physically be unboxed floats.
+    Note that this includes flat [float array] as well as [float# array],
+    but not a boxed [float array] or generic value arrays. *)
+val array_surely_uses_float_storage : array_representation -> bool
+
+val layout_array : array_representation -> layout
 val layout_block : layout
 val layout_list : layout
 val layout_extensible_variant_constructor : layout
@@ -1560,20 +1523,6 @@ val will_be_reordered : layout -> bool
 
 val primitive_result_layout : primitive -> layout
 
-val array_kind_of_array_ref_kind : array_ref_kind -> array_kind
-val array_kind_of_array_set_kind : array_set_kind -> array_kind
-
-(** The mode will be discarded if unnecessary for the given [array_kind] *)
-val array_ref_kind : locality_mode -> array_kind -> array_ref_kind
-
-(** The mode will be discarded if unnecessary for the given [array_kind] *)
-val array_set_kind : modify_mode -> array_kind -> array_set_kind
-
-(** Any mode information in the given [array_set_kind] is ignored.  Any mode
-    in the return value always comes from the [locality_mode] parameter. *)
-val array_ref_kind_of_array_set_kind
-  : array_set_kind -> locality_mode -> array_ref_kind
-
 (* Returns true if the given lambda can allocate on the local stack *)
 val may_allocate_in_region : lambda -> bool
 
@@ -1590,14 +1539,14 @@ val try_to_find_debuginfo : lambda -> Debuginfo.t
 
 val primitive_can_raise : primitive -> bool
 
-val count_initializers_array_kind : array_kind -> int
-val ignorable_product_element_kind_involves_int :
-  ignorable_product_element_kind -> bool
+val array_element_must_be_scanned : layout -> bool
+val array_element_contains_value : layout -> bool
+val count_array_initializers : array_representation -> int
 
 (** This function currently assumes a 64-bit target. When targeting JSIR,
     every unarised element counts as 8 bytes (in particular, arrays are not
     packed). *)
-val array_element_size_in_bytes : array_kind -> int
+val array_element_size_in_bytes : array_representation -> int
 
 (** Construction helpers *)
 

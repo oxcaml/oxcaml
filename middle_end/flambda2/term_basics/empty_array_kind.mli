@@ -36,4 +36,4 @@ val compare : t -> t -> int
 
 val of_element_kind : Flambda_kind.t -> t
 
-val of_lambda : Lambda.array_kind -> t
+val of_lambda : Lambda.array_representation -> t

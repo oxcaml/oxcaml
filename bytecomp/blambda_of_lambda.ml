@@ -509,108 +509,67 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
       in
       Ccall (prefix ^ suffix)
     in
+    let array_access (repr : Lambda.array_representation) index_kind ~generic
+        ~float ~addr : Blambda.primitive =
+      match repr, (index_kind : Lambda.array_index_kind) with
+      | Array_elt_layout (Punboxed_vector _ | Punboxed_mask), _ ->
+        Misc.fatal_error "Blambda_of_lambda: SIMD array access"
+      | Array_unspecialized, _
+      | Array_elt_layout (Psplicevar _ | Ptop | Pbottom | Pvoid), _ ->
+        Misc.fatal_error "Blambda_of_lambda: invalid array access"
+      | _, Punboxed_or_untagged_integer_index _ ->
+        indexing_primitive index_kind generic
+      | _, Ptagged_int_index ->
+        if Lambda.is_flat_float_array repr = Lambda.Dynamic_flat_float
+        then indexing_primitive index_kind generic
+        else if Lambda.array_surely_uses_float_storage repr
+        then Ccall float
+        else addr
+    in
     (* [array_ref ~unsafe ref_kind index_kind] compiles a Parrayref{s,u} of the
        given [ref_kind] and [index_kind] to Blambda. For product ref kinds the
        result is deep-copied so it doesn't alias the array slot; for other
        kinds the copy is identity. *)
-    let array_ref ~unsafe (ref_kind : Lambda.array_ref_kind)
-        (index_kind : Lambda.array_index_kind) =
-      match ref_kind with
-      | Ptemplatearray_ref _ ->
-        Misc.fatal_error "Blambda_of_lambda.array_ref: Ptemplatearray_ref"
-      | Punspecializedarray_ref _ ->
-        Misc.fatal_error "Blambda_of_lambda.array_ref: Punspecializedarray_ref"
-      | Punboxedvectorarray_ref _ | Punboxedmaskarray_ref ->
+    let array_ref ~unsafe (repr, _) index_kind =
+      match (repr : Lambda.array_representation) with
+      | Array_elt_layout (Punboxed_vector _ | Punboxed_mask) ->
         simd_is_not_supported ()
       | _ ->
-        let primitive : Blambda.primitive =
-          match ref_kind, index_kind with
-          | Pgenarray_ref _, _
-          | ( ( Paddrarray_ref | Pgcignorableaddrarray_ref | Pintarray_ref
-              | Pfloatarray_ref _
-              | Punboxedfloatarray_ref (Unboxed_float64 | Unboxed_float32)
-              | Punboxedoruntaggedintarray_ref _
-              | Pgcscannableproductarray_ref _ | Pgcignorableproductarray_ref _
-                ),
-              Punboxed_or_untagged_integer_index _ ) ->
-            indexing_primitive index_kind
+        let primitive =
+          array_access repr index_kind
+            ~generic:
               (if unsafe then "caml_array_unsafe_get" else "caml_array_get")
-          | ( (Punboxedfloatarray_ref Unboxed_float64 | Pfloatarray_ref _),
-              Ptagged_int_index ) ->
-            Ccall
+            ~float:
               (if unsafe
                then "caml_floatarray_unsafe_get"
                else "caml_floatarray_get")
-          | ( ( Punboxedfloatarray_ref Unboxed_float32
-              | Punboxedoruntaggedintarray_ref _ | Paddrarray_ref
-              | Pgcignorableaddrarray_ref | Pintarray_ref
-              | Pgcscannableproductarray_ref _ | Pgcignorableproductarray_ref _
-                ),
-              Ptagged_int_index ) ->
-            if unsafe then Getvectitem else Ccall "caml_array_get_addr"
-          | ( ( Punspecializedarray_ref _ | Punboxedvectorarray_ref _
-              | Punboxedmaskarray_ref | Ptemplatearray_ref _ ),
-              _ ) ->
-            (* Handled by the outer match. *)
-            assert false
+            ~addr:(if unsafe then Getvectitem else Ccall "caml_array_get_addr")
         in
-        copy_of_layout
-          (Lambda.element_layout_of_array_kind
-             (Lambda.array_kind_of_array_ref_kind ref_kind))
-          (binary primitive)
+        copy_of_layout (Lambda.array_element_layout repr) (binary primitive)
     in
     (* [array_set ~unsafe set_kind index_kind] compiles a Parrayset{s,u} of the
        given [set_kind] and [index_kind] to Blambda. For product set kinds the
        value being written is deep-copied; for other kinds the copy is
        identity. *)
-    let array_set ~unsafe (set_kind : Lambda.array_set_kind)
-        (index_kind : Lambda.array_index_kind) =
-      match set_kind with
-      | Ptemplatearray_set _ ->
-        Misc.fatal_error "Blambda_of_lambda.array_set: Ptemplatearray_set"
-      | Punspecializedarray_set _ ->
-        Misc.fatal_error "Blambda_of_lambda.array_set: Punspecializedarray_set"
-      | Punboxedvectorarray_set _ | Punboxedmaskarray_set ->
+    let array_set ~unsafe (repr, _) index_kind =
+      match (repr : Lambda.array_representation) with
+      | Array_elt_layout (Punboxed_vector _ | Punboxed_mask) ->
         simd_is_not_supported ()
       | _ -> (
-        let primitive : Blambda.primitive =
-          match set_kind, index_kind with
-          | Pgenarray_set _, _
-          | ( ( Paddrarray_set _ | Pgcignorableaddrarray_set | Pintarray_set
-              | Pfloatarray_set
-              | Punboxedfloatarray_set (Unboxed_float64 | Unboxed_float32)
-              | Punboxedoruntaggedintarray_set _
-              | Pgcscannableproductarray_set _ | Pgcignorableproductarray_set _
-                ),
-              Punboxed_or_untagged_integer_index _ ) ->
-            indexing_primitive index_kind
+        let primitive =
+          array_access repr index_kind
+            ~generic:
               (if unsafe then "caml_array_unsafe_set" else "caml_array_set")
-          | ( (Punboxedfloatarray_set Unboxed_float64 | Pfloatarray_set),
-              Ptagged_int_index ) ->
-            Ccall
+            ~float:
               (if unsafe
                then "caml_floatarray_unsafe_set"
                else "caml_floatarray_set")
-          | ( ( Punboxedfloatarray_set Unboxed_float32
-              | Punboxedoruntaggedintarray_set _ | Paddrarray_set _
-              | Pgcignorableaddrarray_set | Pintarray_set
-              | Pgcscannableproductarray_set _ | Pgcignorableproductarray_set _
-                ),
-              Ptagged_int_index ) ->
-            if unsafe then Setvectitem else Ccall "caml_array_set_addr"
-          | ( ( Punspecializedarray_set _ | Punboxedvectorarray_set _
-              | Punboxedmaskarray_set | Ptemplatearray_set _ ),
-              _ ) ->
-            (* Handled by the outer match. *)
-            assert false
+            ~addr:(if unsafe then Setvectitem else Ccall "caml_array_set_addr")
         in
         match args with
         | [arr; idx; value] ->
           let copied_value =
-            copy_of_layout
-              (Lambda.element_layout_of_array_kind
-                 (Lambda.array_kind_of_array_set_kind set_kind))
-              (comp_expr value)
+            copy_of_layout (Lambda.array_element_layout repr) (comp_expr value)
           in
           Prim (primitive, [comp_expr arr; comp_expr idx; copied_value])
         | _ -> wrong_arity ~expected:3)
@@ -657,32 +616,32 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
     | Pmakearray (kind, _, _) ->
       pseudo_event
         (match kind with
-        (* arrays of unboxed types have the same representation as the boxed
-           ones on bytecode. Product elements need an extra deep copy so the
-           array slot does not alias the caller's product block. *)
-        | ( Pintarray | Paddrarray | Pgcignorableaddrarray
-          | Punboxedoruntaggedintarray _
-          | Punboxedfloatarray Unboxed_float32
-          | Pgcscannableproductarray _ | Pgcignorableproductarray _ ) as kind ->
-          let elt = Lambda.element_layout_of_array_kind kind in
-          Prim
-            ( Makeblock { tag = 0 },
-              List.map (fun a -> copy_of_layout elt (comp_expr a)) args )
-        | Pfloatarray | Punboxedfloatarray Unboxed_float64 ->
+        | repr when Lambda.array_surely_uses_float_storage repr ->
           variadic Makefloatblock
-        | Punboxedvectorarray _ -> simd_is_not_supported ()
-        | Punboxedmaskarray -> simd_is_not_supported ()
-        | Pgenarray -> (
+        | repr when Lambda.is_flat_float_array repr = Lambda.Dynamic_flat_float
+          -> (
           let block = variadic (Makeblock { tag = 0 }) in
           match args with
           | [] -> block
           | _ :: _ ->
             (* for the floatarray hack *)
             Prim (Ccall "caml_array_of_uniform_array", [block]))
-        | Ptemplatearray _ ->
-          Misc.fatal_error "Blambda_of_lambda: Pmakearray Ptemplatearray"
-        | Punspecializedarray ->
-          Misc.fatal_error "Blambda_of_lambda: Pmakearray Punspecializedarray")
+        | Array_elt_layout (Punboxed_vector _ | Punboxed_mask) ->
+          simd_is_not_supported ()
+        | Array_addr | Array_gc_ignorable
+        | Array_elt_layout
+            ( Pvalue _ | Punboxed_or_untagged_integer _ | Punboxed_float _
+            | Punboxed_product _ ) ->
+          (* arrays of unboxed types have the same representation as the boxed
+             ones on bytecode. Product elements need an extra deep copy so the
+             array slot does not alias the caller's product block. *)
+          let elt = Lambda.array_element_layout kind in
+          Prim
+            ( Makeblock { tag = 0 },
+              List.map (fun a -> copy_of_layout elt (comp_expr a)) args )
+        | Array_elt_layout (Psplicevar _ | Ptop | Pbottom | Pvoid)
+        | Array_unspecialized ->
+          Misc.fatal_error "Blambda_of_lambda: Pmakearray invalid layout")
     | Pcontinue -> context_switch Continue ~arity:2
     | Pdiscontinue -> context_switch Discontinue ~arity:2
     | Pdiscontinue_with_backtrace ->
@@ -693,69 +652,35 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
     | Pmakearray_dynamic (kind, locality, Uninitialized) -> (
       (* Use a dummy initializer to implement the "uninitialized" primitive *)
       try
-        let init : Lambda.lambda =
-          match kind with
-          | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray
-          | Pfloatarray | Pgcscannableproductarray _ ->
-            Misc.fatal_errorf
-              "Array kind %s should have been ruled out by the frontend for \
-               %%makearray_dynamic_uninit"
-              (Printlambda.array_kind kind)
-          | Ptemplatearray _ ->
-            Misc.fatal_error
-              "Blambda_of_lambda: Pmakearray_dynamic Ptemplatearray"
-          | Punspecializedarray ->
-            Misc.fatal_error
-              "Blambda_of_lambda: Pmakearray_dynamic Punspecializedarray"
-          | Punboxedfloatarray Unboxed_float32 ->
+        let rec init_of_layout (layout : Lambda.layout) : Lambda.lambda =
+          match layout with
+          | Punboxed_float Unboxed_float32 ->
             Lconst (Const_base (Const_float32 "0.0"))
-          | Punboxedfloatarray Unboxed_float64 ->
+          | Punboxed_float Unboxed_float64 ->
             Lconst (Const_base (Const_float "0.0"))
-          | Punboxedoruntaggedintarray Untagged_int ->
+          | Punboxed_or_untagged_integer Untagged_int ->
             Lconst (Const_base (Const_int 0))
-          | Punboxedoruntaggedintarray Untagged_int8 ->
+          | Punboxed_or_untagged_integer Untagged_int8 ->
             Lconst (Const_base (Const_int8 Numbers.Int8.zero))
-          | Punboxedoruntaggedintarray Untagged_int16 ->
+          | Punboxed_or_untagged_integer Untagged_int16 ->
             Lconst (Const_base (Const_int16 Numbers.Int16.zero))
-          | Punboxedoruntaggedintarray Unboxed_int32 ->
+          | Punboxed_or_untagged_integer Unboxed_int32 ->
             Lconst (Const_base (Const_int32 0l))
-          | Punboxedoruntaggedintarray Unboxed_int64 ->
+          | Punboxed_or_untagged_integer Unboxed_int64 ->
             Lconst (Const_base (Const_int64 0L))
-          | Punboxedoruntaggedintarray Unboxed_nativeint ->
+          | Punboxed_or_untagged_integer Unboxed_nativeint ->
             Lconst (Const_base (Const_nativeint Targetint.zero))
-          | Punboxedvectorarray _ -> raise Not_found
-          | Punboxedmaskarray -> raise Not_found
-          | Pgcignorableproductarray ignorables ->
-            let rec convert_ignorable
-                (ign : Lambda.ignorable_product_element_kind) : Lambda.lambda =
-              match ign with
-              | Pint_ignorable -> Lconst (Const_base (Const_int 0))
-              | Punboxedfloat_ignorable Unboxed_float32 ->
-                Lconst (Const_base (Const_float32 "0.0"))
-              | Punboxedfloat_ignorable Unboxed_float64 ->
-                Lconst (Const_base (Const_float "0.0"))
-              | Punboxedoruntaggedint_ignorable Untagged_int ->
-                Lconst (Const_base (Const_int 0))
-              | Punboxedoruntaggedint_ignorable Untagged_int8 ->
-                Lconst (Const_base (Const_int8 Numbers.Int8.zero))
-              | Punboxedoruntaggedint_ignorable Untagged_int16 ->
-                Lconst (Const_base (Const_int16 Numbers.Int16.zero))
-              | Punboxedoruntaggedint_ignorable Unboxed_int32 ->
-                Lconst (Const_base (Const_int32 0l))
-              | Punboxedoruntaggedint_ignorable Unboxed_int64 ->
-                Lconst (Const_base (Const_int64 0L))
-              | Punboxedoruntaggedint_ignorable Unboxed_nativeint ->
-                Lconst (Const_base (Const_nativeint Targetint.zero))
-              | Punboxedvector_ignorable _ -> raise Not_found
-              | Pproduct_ignorable ignorables ->
-                let fields = List.map convert_ignorable ignorables in
-                Lprim
-                  ( Pmakeblock (0, Immutable, All_value, Lambda.alloc_heap),
-                    fields,
-                    loc )
-            in
-            convert_ignorable (Pproduct_ignorable ignorables)
+          | Punboxed_vector _ | Punboxed_mask -> raise Not_found
+          | Punboxed_product layouts ->
+            Lprim
+              ( Pmakeblock (0, Immutable, All_value, Lambda.alloc_heap),
+                Misc.Stdlib.Iarray.to_list_map init_of_layout layouts,
+                loc )
+          | Pvalue _ | Ptop | Pbottom | Pvoid | Psplicevar _ ->
+            Misc.fatal_errorf "Invalid uninitialized array: %s"
+              (Printlambda.array_representation kind)
         in
+        let init = init_of_layout (Lambda.array_element_layout kind) in
         match args with
         | [len] ->
           comp_expr
@@ -773,7 +698,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
         comp_expr (Lambda.Lprim (Pmakearray (kind, mutability, m), args, loc))
       | _ -> (
         match kind with
-        | Pgcscannableproductarray _ | Pgcignorableproductarray _ ->
+        | Array_elt_layout (Punboxed_product _) ->
           (* In bytecode, [caml_obj_dup] only does a shallow copy, so each slot
              of the duplicate would alias the corresponding slot in the source.
              For product arrays we deep-copy every slot.
@@ -794,16 +719,19 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
                   ~length:(Prim (Vectlength, [Var src_id]))
                   ~offset:(tagged_immediate 0)
                   ~array:(Prim (Ccall "caml_obj_dup", [Var src_id]))
-                  ~elt:(Lambda.element_layout_of_array_kind kind)
+                  ~elt:(Lambda.array_element_layout kind)
             }
-        | Pgenarray | Pintarray | Paddrarray | Pgcignorableaddrarray
-        | Punboxedoruntaggedintarray _ | Pfloatarray | Punboxedfloatarray _
-        | Punboxedvectorarray _ | Punboxedmaskarray ->
+        | Array_addr | Array_gc_ignorable
+        | Array_elt_layout (Pvalue _)
+        | Array_elt_layout (Punboxed_or_untagged_integer _)
+        | Array_elt_layout (Punboxed_float _)
+        | Array_elt_layout (Punboxed_vector _)
+        | Array_elt_layout Punboxed_mask ->
           unary (Ccall "caml_obj_dup")
-        | Ptemplatearray _ ->
-          Misc.fatal_error "Blambda_of_lambda: Pduparray Ptemplatearray"
-        | Punspecializedarray ->
-          Misc.fatal_error "Blambda_of_lambda: Pduparray Punspecializedarray"))
+        | Array_elt_layout (Psplicevar _ | Ptop | Pbottom | Pvoid) ->
+          Misc.fatal_error "Blambda_of_lambda: Pduparray invalid element layout"
+        | Array_unspecialized ->
+          Misc.fatal_error "Blambda_of_lambda: Pduparray Array_unspecialized"))
     | Pmakeblock (tag, _mut, shape, _) -> (
       (* There is no notion of a mixed block at runtime in bytecode, and
          source-level unboxed types are represented as boxed in bytecode.
@@ -1185,9 +1113,9 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
          in the short term, as it's unlikely to cause issues - see the internal
          arrays epic for out plan to deal with it. *)
       match kind with
-      | Punboxedvectorarray _ -> simd_is_not_supported ()
-      | Punboxedmaskarray -> simd_is_not_supported ()
-      | (Pgcscannableproductarray _ | Pgcignorableproductarray _) as kind ->
+      | Array_elt_layout (Punboxed_vector _) -> simd_is_not_supported ()
+      | Array_elt_layout Punboxed_mask -> simd_is_not_supported ()
+      | Array_elt_layout (Punboxed_product _) as kind ->
         (* In bytecode, [caml_array_make n init] makes every slot point to the
            same [init] block. For unboxed products (boxed in bytecode), we must
            overwrite each slot with a fresh deep copy so slots don't alias the
@@ -1209,38 +1137,34 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
           (in_place_copy_array_slice ~length:(Var n_id)
              ~offset:(tagged_immediate 0)
              ~array:(Prim (Ccall cname, [Var n_id; Var init_id]))
-             ~elt:(Lambda.element_layout_of_array_kind kind))
-      | Pfloatarray | Punboxedfloatarray Unboxed_float64 -> (
+             ~elt:(Lambda.array_element_layout kind))
+      | Array_addr | Array_gc_ignorable
+      | Array_elt_layout (Pvalue _)
+      | Array_elt_layout (Punboxed_or_untagged_integer _)
+      | Array_elt_layout (Punboxed_float _) -> (
+        match Lambda.array_surely_uses_float_storage kind, locality with
         (* These kinds are flat [Double_array_tag] arrays even under
            [-no-flat-float-array], so [caml_array_make] must not be used. *)
-        match locality with
-        | Alloc_heap -> binary (Ccall "caml_floatarray_make")
-        | Alloc_local -> binary (Ccall "caml_floatarray_make_local"))
-      | Pgenarray | Pintarray | Paddrarray | Pgcignorableaddrarray
-      | Punboxedoruntaggedintarray _
-      | Punboxedfloatarray Unboxed_float32 -> (
-        match locality with
-        | Alloc_heap -> binary (Ccall "caml_array_make")
-        | Alloc_local -> binary (Ccall "caml_array_make_local"))
-      | Ptemplatearray _ ->
-        Misc.fatal_error "Blambda_of_lambda: Pmakearray_dynamic Ptemplatearray"
-      | Punspecializedarray ->
+        | true, Alloc_heap -> binary (Ccall "caml_floatarray_make")
+        | true, Alloc_local -> binary (Ccall "caml_floatarray_make_local")
+        | false, Alloc_heap -> binary (Ccall "caml_array_make")
+        | false, Alloc_local -> binary (Ccall "caml_array_make_local"))
+      | Array_elt_layout (Psplicevar _ | Ptop | Pbottom | Pvoid) ->
         Misc.fatal_error
-          "Blambda_of_lambda: Pmakearray_dynamic Punspecializedarray")
-    | Parrayblit { src_mutability = _; dst_array_set_kind } -> (
-      match dst_array_set_kind with
-      | Punboxedvectorarray_set _ -> simd_is_not_supported ()
-      | Punboxedmaskarray_set -> simd_is_not_supported ()
-      | (Pgcscannableproductarray_set _ | Pgcignorableproductarray_set _) as
-        set_kind ->
+          "Blambda_of_lambda: Pmakearray_dynamic invalid element layout"
+      | Array_unspecialized ->
+        Misc.fatal_error
+          "Blambda_of_lambda: Pmakearray_dynamic Array_unspecialized")
+    | Parrayblit { src_mutability = _; dst_array_set_kind = repr, _ } -> (
+      match repr with
+      | Array_elt_layout (Punboxed_vector _ | Punboxed_mask) ->
+        simd_is_not_supported ()
+      | Array_elt_layout (Punboxed_product _) ->
         (* [caml_array_blit] is a shallow copy: each blitted slot of [dst]
            ends up aliasing the corresponding block in [src]. For unboxed
            product arrays we follow the blit with a pass that overwrites each
            slot in the destination range with a fresh deep copy of itself. *)
-        let elt =
-          Lambda.element_layout_of_array_kind
-            (Lambda.array_kind_of_array_set_kind set_kind)
-        in
+        let elt = Lambda.array_element_layout repr in
         let src_arg, srcofs_arg, dst_arg, dstofs_arg, len_arg =
           match args with
           | [s; so; d; doff; n] ->
@@ -1269,15 +1193,13 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
             srcofs_id, srcofs_arg;
             src_id, src_arg ]
           (Sequence (Sequence (blit_call, copy_pass), unit))
-      | Pgenarray_set _ | Pintarray_set | Paddrarray_set _
-      | Pgcignorableaddrarray_set | Punboxedoruntaggedintarray_set _
-      | Pfloatarray_set | Punboxedfloatarray_set _ ->
+      | Array_addr | Array_gc_ignorable
+      | Array_elt_layout
+          (Pvalue _ | Punboxed_or_untagged_integer _ | Punboxed_float _) ->
         n_ary (Ccall "caml_array_blit") ~arity:5
-      | Ptemplatearray_set _ ->
-        Misc.fatal_error "Blambda_of_lambda: Parrayblit Ptemplatearray_set"
-      | Punspecializedarray_set _ ->
-        Misc.fatal_error "Blambda_of_lambda: Parrayblit Punspecializedarray_set"
-      )
+      | Array_unspecialized
+      | Array_elt_layout (Psplicevar _ | Pvoid | Ptop | Pbottom) ->
+        Misc.fatal_error "Blambda_of_lambda: invalid array blit")
     | Pprobe_is_enabled _ | Ppeek _ | Ppoke _ ->
       Misc.fatal_errorf "Blambda_of_lambda: %a is not supported in bytecode"
         Printlambda.primitive primitive
