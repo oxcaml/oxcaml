@@ -59,12 +59,21 @@ def args (xs : Array (Arg .impure)) : M (Array Sexp) := xs.mapM arg
 def mention (typeName : Name) : M Unit :=
   modify fun s => { s with inductives := s.inductives.insert typeName }
 
-/-- The inductive type of a constructor. The objects that hold the fields
-that do not fit into a constructor object carry the name of a nonexistent
-constructor. -/
+/-- The inductive type of a constructor. -/
 def ctorType? (ctorName : Name) : CoreM (Option Name) := do
   let some (.ctorInfo info) := (← getEnv).find? ctorName | return none
   return some info.induct
+
+/-- Whether `i` describes an object that holds the fields that do not fit
+into an object of a constructor. Lean names such an object after the
+constructor, with the component `spill` (see `spillCtorInfo`). A type can
+have a constructor of that name. -/
+def isSpill (i : CtorInfo) : CoreM Bool := do
+  let .str parent "spill" := i.name | return false
+  if (← ctorType? parent).isNone then return false
+  let layout ← getCtorLayout parent
+  return i == spillCtorInfo parent i.size
+    && layout.fieldInfo.any (· matches .spilled ..)
 
 def ctorRef (i : CtorInfo) : M Sexp := do
   if let some typeName ← ctorType? i.name then mention typeName
@@ -119,11 +128,27 @@ def value : LetValue .impure → M Sexp
     let f ← fv f
     return .form "ap" (#[f] ++ (← args xs))
   | .ctor i xs _ => do
-    match ← ctorType? i.name with
-    | some typeName =>
-      mention typeName
+    -- The value is that of the constructor of this name, or an object that
+    -- holds fields of the constructor before the last component of the
+    -- name. The information `i` must be that of exactly one of the two.
+    let spill ← isSpill i
+    let typeName? ← ctorType? i.name
+    let isCtor ← match typeName? with
+      | some _ => pure ((← getCtorLayout i.name).ctorInfo == i)
+      | none => pure false
+    match isCtor, spill with
+    | true, false =>
+      if let some typeName := typeName? then mention typeName
       return .form "mk" (#[.name i.name] ++ (← args xs))
-    | none => return .form "object" (#[.num i.cidx] ++ (← args xs))
+    | false, true => return .form "object" (#[.num i.cidx] ++ (← args xs))
+    | true, true =>
+      throwError "{i.name} is both a constructor and the name that Lean \
+        gives to the object that holds the fields that do not fit into an \
+        object of {i.name.getPrefix}, and the two have the same layout: \
+        rename the constructor"
+    | false, false =>
+      throwError "the code builds a value of the constructor {i.name} with \
+        a layout that is not the layout of that constructor"
   | .oproj i x _ => return .form "oproj" #[.num i, ← fv x]
   | .uproj i x _ => return .form "uproj" #[.num i, ← fv x]
   | .sproj n off x _ => return .form "sproj" #[.num n, .num off, ← fv x]

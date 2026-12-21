@@ -3711,7 +3711,9 @@ check_too_many_parameters() {
 # A constructor with scalar fields and more than 254 other fields is
 # rejected, with a message that names the type. An OxCaml block cannot have
 # that many fields before its scalar fields. A constructor with 254 other
-# fields is compiled.
+# fields is compiled. The fields of a constructor that do not fit into one
+# object are in an object that Lean names after the constructor, with the
+# component spill. A constructor of that name is not taken for it.
 check_wide_constructors() {
   local n i
   for n in 254 255; do
@@ -3733,6 +3735,28 @@ check_wide_constructors() {
   fails_with \
     "type Wide255 has scalar fields and more than 254 object fields" \
     "${ocamlopt[@]}" "${flags[@]}" -c Wide255.lean
+  {
+    echo 'set_option maxRecDepth 4096'
+    echo 'set_option maxHeartbeats 2000000'
+    echo 'inductive Nest where'
+    printf '  | mk ('
+    for i in $(seq 1 256); do printf 'n%d ' "$i"; done
+    echo ': Nat)'
+    echo '  | mk.spill (n : Nat)'
+    printf '@[noinline] def build (n : Nat) := Nest.mk'
+    for i in $(seq 1 256); do printf ' n'; done
+    echo
+    echo '@[noinline] def readLast : Nest → Nat'
+    printf '  | .mk'
+    for i in $(seq 1 255); do printf ' _'; done
+    echo ' n => n'
+    echo '  | Nest.mk.spill n => n + 1'
+    echo 'def main : IO Unit :='
+    printf '  IO.println s!"{readLast (build 42)} '
+    echo '{readLast (Nest.mk.spill 7)}"'
+  } > Spillname.lean
+  link Spillname.lean -o spillname.exe
+  runs spillname.exe 0 '42 8\n'
 }
 
 # With -lean-stub-missing-externs, a call to a primitive that the runtime
