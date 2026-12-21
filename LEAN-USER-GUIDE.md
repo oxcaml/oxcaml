@@ -317,11 +317,13 @@ without using `Obj`. The interface therefore follows two rules.
   code obtains values of such a type from Lean functions and passes them
   back.
 - In the type of a value, a type variable that also occurs in a part of
-  the Lean type that OxCaml cannot express is `Lean_value.t` throughout.
-  If `Vec α n` is a type indexed by its length,
-  `def head : Vec α (n + 1) → α` is
-  `unit -> Lean_types.Nat.t -> Lean_value.t -> Lean_value.t`. An instance
-  whose type loses a variable in this way is not exported.
+  the Lean type that OxCaml cannot express has no OxCaml type throughout:
+  it is `Lean_value.t` where Lean code supplies the value and
+  `Lean_value.unchecked` where OxCaml code supplies it (see "Values that
+  OxCaml code supplies" below). If `Vec α n` is a type indexed by its
+  length, `def head : Vec α (n + 1) → α` is
+  `unit -> Lean_types.Nat.t -> Lean_value.unchecked -> Lean_value.t`. An
+  instance whose type loses a variable in this way is not exported.
 
 **Values that OxCaml code supplies.** An interface distinguishes the
 values that Lean code supplies to OxCaml code from those that OxCaml code
