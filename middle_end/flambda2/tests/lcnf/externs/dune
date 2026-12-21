@@ -1,8 +1,10 @@
-; The checks of the functions of the Lean runtime that Lean declarations name
-; (@[extern "lean_..."]). They read the compiled interface of the runtime, and
-; the LCNF files that the rules of the test modules write: those of the test
-; modules, and those of the Lean library against which the test modules are
-; compiled (see ../tools/gen_dune.ml). lean_test describes each command.
+; The checks and the reports on the functions of the Lean runtime that Lean
+; declarations name (@[extern "lean_..."]), and the report on the constructs
+; of LCNF that the test modules contain. They read the compiled interface of
+; the runtime, and the LCNF files that the rules of the test modules write:
+; those of the test modules, and those of the Lean library against which the
+; test modules are compiled (see ../tools/gen_dune.ml). lean_test describes
+; each command.
 
 ; Each function of the runtime has the type that the Lean declarations that
 ; name it assume. LEAN_EXTERN_SIGNATURES_MIN is the number of functions below
@@ -59,3 +61,58 @@
   (run %{exe:../tools/lean_test.exe} missing-externs -runtime %{runtime}
    -declared extern_names.txt -missing ../externs.missing -o
    missing_externs.txt)))
+
+; The reports. Nothing compares them with an expectation: they change with
+; the test modules. The tests build them, so that the commands that write
+; them keep working, and
+;   dune build @lean-coverage
+; prints them.
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (deps
+  (:tests
+   (glob_files ../*.lcnf))
+  ../lean_lib
+  (:runtime
+   %{project_root}/lean/runtime/.lean_runtime.objs/byte/lean_runtime.cmi)
+  (glob_files %{project_root}/middle_end/flambda2/from_lcnf/*.ml))
+ (action
+  (with-stdout-to
+   extern_coverage.txt
+   (run %{exe:../tools/lean_test.exe} extern-coverage -runtime %{runtime}
+    -translator %{project_root}/middle_end/flambda2/from_lcnf -library
+    ../lean_lib -tests %{tests}))))
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (deps
+  (:tests
+   (glob_files ../*.lcnf))
+  (:runtime
+   %{project_root}/lean/runtime/.lean_runtime.objs/byte/lean_runtime.cmi)
+  (:reader %{project_root}/lean/lcnf/lcnf.ml))
+ (action
+  (with-stdout-to
+   lcnf_coverage.txt
+   (run %{exe:../tools/lean_test.exe} lcnf-coverage -runtime %{runtime}
+    -reader %{reader} %{tests}))))
+
+(rule
+ (alias lean-coverage)
+ (enabled_if
+  (= %{context_name} main))
+ (action
+  (progn
+   (cat extern_coverage.txt)
+   (cat lcnf_coverage.txt))))
+
+(rule
+ (alias runtest-lean)
+ (enabled_if
+  (= %{context_name} main))
+ (deps extern_coverage.txt lcnf_coverage.txt)
+ (action
+  (progn)))

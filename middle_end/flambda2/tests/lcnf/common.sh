@@ -77,16 +77,6 @@ test_inputs() {
   fi
 }
 
-# runtime_interface DIR
-# Writes to DIR/lean_runtime_interface.txt the interface of the module
-# Lean_runtime, as ocamlopt -i prints it. [ocamlopt] is as read_settings
-# sets it.
-runtime_interface() {
-  echo 'include Lean_runtime' > "$1/lean_runtime_interface.ml"
-  "${ocamlopt[@]}" -i "$1/lean_runtime_interface.ml" \
-    > "$1/lean_runtime_interface.txt"
-}
-
 # run_limited TIMEOUT REPORT COMMAND [ARGUMENT...]
 # Runs COMMAND, with the redirections of the caller, for at most TIMEOUT
 # seconds, and writes to the file REPORT how it ended: "exit N", "signal N",
