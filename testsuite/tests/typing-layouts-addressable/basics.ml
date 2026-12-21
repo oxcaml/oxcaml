@@ -220,9 +220,9 @@ Line 2, characters 30-33:
                                   ^^^
 Error: The field access "x.f" has type "'a -> 'a"
        but an expression was expected of type "'b -> 'b"
-       The layout of 'a is bits16 addressable
+       The layout of 'b is bits16 addressable
          because of the definition of pc at line 1, characters 0-53.
-       But the layout of 'a must overlap with bits8 addressable
+       But the layout of 'b must overlap with bits8 addressable
          because of the definition of pa at line 1, characters 0-52.
 |}]
 
@@ -235,9 +235,9 @@ Line 2, characters 30-33:
                                   ^^^
 Error: The field access "x.f" has type "'a -> 'a"
        but an expression was expected of type "'b -> 'b"
-       The layout of 'a is bits8
+       The layout of 'b is bits8
          because of the definition of pd at line 1, characters 0-40.
-       But the layout of 'a must overlap with bits8 addressable
+       But the layout of 'b must overlap with bits8 addressable
          because of the definition of pa at line 1, characters 0-52.
 |}]
 
@@ -248,9 +248,9 @@ Line 1, characters 30-33:
                                   ^^^
 Error: The field access "x.f" has type "'a -> 'a"
        but an expression was expected of type "'b -> 'b"
-       The layout of 'a is bits8 addressable
+       The layout of 'b is bits8 addressable
          because of the definition of pa at line 1, characters 0-52.
-       But the layout of 'a must overlap with bits8
+       But the layout of 'b must overlap with bits8
          because of the definition of pd at line 1, characters 0-40.
 |}]
 

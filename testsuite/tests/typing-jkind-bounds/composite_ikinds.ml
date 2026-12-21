@@ -985,9 +985,9 @@ Line 1, characters 40-70:
                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This definition has type "'b option -> unit" which is less general than
          "'a. 'a option -> unit"
-       The kind of 'a is value
+       The kind of 'c is value
          because it is or unifies with an unannotated universal variable.
-       But the kind of 'a must be a subkind of value mod portable
+       But the kind of 'c must be a subkind of value mod portable
          because of the definition of require_portability at line 1, characters 4-23.
 |}, Principal{|
 Line 1, characters 69-70:
@@ -1298,7 +1298,7 @@ Error: The value "x" has type "'a poly" but an expression was expected of type
          "('b : value mod portable)"
        The kind of 'a poly is value non_float mod portable with 'a
          because of the definition of poly at line 2, characters 0-67.
-       But the kind of 'a poly must be a subkind of value mod portable
+       But the kind of 'a0 poly must be a subkind of value mod portable
          because of the definition of require_portability at line 1, characters 4-23.
 |}]
 

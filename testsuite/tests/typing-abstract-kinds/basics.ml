@@ -138,9 +138,9 @@ Line 1, characters 12-13:
 Error: This pattern matches values of type "('a : k)"
        but a pattern was expected which matches values of type
          "('b : '_representable_layout_2)"
-       The layout of 'a is '_representable_layout_2
+       The layout of 'b is '_representable_layout_2
          because it's the type of a variable bound by a `let`.
-       But the layout of 'a must overlap with the abstract kind k
+       But the layout of 'b must overlap with the abstract kind k
          because of the annotation on the type variable 'a.
 |}]
 
@@ -1451,7 +1451,7 @@ Line 1, characters 19-29:
 Error: This type "'a with_k1" should be an instance of type "('b : k1)"
        The kind of 'a with_k1 is k1 with 'a
          because of the definition of with_k1 at line 1, characters 0-36.
-       But the kind of 'a with_k1 must be a subkind of k1
+       But the kind of 'a0 with_k1 must be a subkind of k1
          because of the definition of require_k1 at line 5, characters 0-25.
 |}]
 
@@ -1463,7 +1463,7 @@ Line 1, characters 27-37:
 Error: This type "'a with_k1" should be an instance of type "('b : k1)"
        The kind of 'a with_k1 is k1 with 'a
          because of the definition of with_k1 at line 1, characters 0-36.
-       But the kind of 'a with_k1 must be a subkind of k1
+       But the kind of 'a0 with_k1 must be a subkind of k1
          because of the definition of require_k1 at line 5, characters 0-25.
 |}]
 
@@ -2360,9 +2360,9 @@ Error: Signature mismatch:
        is not included in
          val id : 'a -> 'a
        The type "'a -> 'a" is not compatible with the type "'b -> 'b"
-       The kind of 'a is value
+       The kind of 'b is value
          because of the definition of id at line 8, characters 2-33.
-       But the kind of 'a must be a subkind of value mod portable
+       But the kind of 'b must be a subkind of value mod portable
          because of the definition of id at line 4, characters 2-42.
 |}]
 

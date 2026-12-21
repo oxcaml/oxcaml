@@ -668,9 +668,9 @@ Line 1, characters 34-47:
                                       ^^^^^^^^^^^^^
 Error: This definition has type "'b t# -> 'b" which is less general than
          "('a : any). 'a t# -> 'a"
-       The layout of 'a is any
+       The layout of 'c is any
          because of the annotation on the universal variable 'a.
-       But the layout of 'a must be representable
+       But the layout of 'c must be representable
          because we must know concretely how to pass a function argument.
 |}]
 
@@ -693,9 +693,9 @@ Line 1, characters 34-60:
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This definition has type "'b -> 'b t#" which is less general than
          "('a : any). 'a -> 'a t#"
-       The layout of 'a is any
+       The layout of 'c is any
          because of the annotation on the universal variable 'a.
-       But the layout of 'a must be representable
+       But the layout of 'c must be representable
          because we must know concretely how to pass a function argument.
 |}]
 

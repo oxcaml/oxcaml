@@ -763,9 +763,9 @@ Line 2, characters 30-33:
                                   ^^^
 Error: The field access "x.f" has type "'a -> 'a"
        but an expression was expected of type "'b -> 'b"
-       The layout of 'a is bits16 box
+       The layout of 'b is bits16 box
          because of the definition of pc at line 1, characters 0-45.
-       But the layout of 'a must overlap with bits8 box
+       But the layout of 'b must overlap with bits8 box
          because of the definition of pa at line 1, characters 0-44.
 |}]
 
@@ -778,9 +778,9 @@ Line 2, characters 30-33:
                                   ^^^
 Error: The field access "x.f" has type "'a -> 'a"
        but an expression was expected of type "'b -> 'b"
-       The layout of 'a is bits8
+       The layout of 'b is bits8
          because of the definition of pd at line 1, characters 0-40.
-       But the layout of 'a must be a value layout
+       But the layout of 'b must be a value layout
          because of the definition of pa at line 1, characters 0-44.
 |}]
 
@@ -791,9 +791,9 @@ Line 1, characters 30-33:
                                   ^^^
 Error: The field access "x.f" has type "'a -> 'a"
        but an expression was expected of type "'b -> 'b"
-       The layout of 'a is value non_pointer
+       The layout of 'b is value non_pointer
          because of the definition of pa at line 1, characters 0-44.
-       But the layout of 'a must overlap with bits8
+       But the layout of 'b must overlap with bits8
          because of the definition of pd at line 1, characters 0-40.
        Note: The layout of immediate is value non_pointer.
 |}]
@@ -874,9 +874,9 @@ Line 1, characters 30-33:
                                   ^^^
 Error: This field value has type "'a -> 'a" which is less general than
          "('f : any box). 'f -> 'f"
-       The layout of 'a is any box
+       The layout of 'b is any box
          because of the definition of pf at line 1, characters 0-42.
-       But the layout of 'a must be a sublayout of any box non_null
+       But the layout of 'b must be a sublayout of any box non_null
          because of the definition of pg at line 2, characters 0-51.
 |}]
 
@@ -890,9 +890,9 @@ Line 2, characters 30-33:
                                   ^^^
 Error: This field value has type "'a -> 'a" which is less general than
          "('h : any box non_float). 'h -> 'h"
-       The layout of 'a is any box non_float
+       The layout of 'b is any box non_float
          because of the definition of ph at line 1, characters 0-52.
-       But the layout of 'a must be a sublayout of any box non_float non_null
+       But the layout of 'b must be a sublayout of any box non_float non_null
          because of the definition of pg at line 2, characters 0-51.
 |}]
 
@@ -903,9 +903,9 @@ Line 1, characters 30-33:
                                   ^^^
 Error: This field value has type "'a -> 'a" which is less general than
          "('g : any box non_null). 'g -> 'g"
-       The layout of 'a is any box non_null
+       The layout of 'b is any box non_null
          because of the definition of pg at line 2, characters 0-51.
-       But the layout of 'a must be a sublayout of any box non_float non_null
+       But the layout of 'b must be a sublayout of any box non_float non_null
          because of the definition of ph at line 1, characters 0-52.
 |}]
 
@@ -1006,9 +1006,9 @@ Line 2, characters 42-44:
                                               ^^
 Error: This type "('a : bits16 box)" should be an instance of type
          "('a0 : bits8 box)"
-       The layout of 'a is bits8 box
+       The layout of 'a0 is bits8 box
          because of the definition of b8_box_req at line 1, characters 0-32.
-       But the layout of 'a must overlap with bits16 box
+       But the layout of 'a0 must overlap with bits16 box
          because of the definition of b16_box_req at line 1, characters 0-34.
 |}]
 
@@ -1094,9 +1094,9 @@ Line 2, characters 42-44:
                                               ^^
 Error: This type "('a : bits8 & bits8)" should be an instance of type
          "('a0 : bits8 box)"
-       The layout of 'a is value non_pointer
+       The layout of 'a0 is value non_pointer
          because of the definition of b8_box_req at line 1, characters 0-32.
-       But the layout of 'a must overlap with bits8 & bits8
+       But the layout of 'a0 must overlap with bits8 & bits8
          because of the definition of prod_req at line 1, characters 0-34.
        Note: The layout of immediate is value non_pointer.
 |}]
