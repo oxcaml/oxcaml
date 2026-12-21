@@ -463,19 +463,25 @@ class GitHubLog:
             print("::endgroup::", file=sys.stderr)
             self.group = None
 
-    # Reports a saved failure. Under GitHub Actions it is an error
-    # annotation, which GitHub also lists on the page of the run (the first
-    # ten of a step: the others are only in the log), and the failures are
-    # folded into a group, since there can be many.
+    def annotation(self, kind: str, message: str, title: str | None = None) -> None:
+        properties = "" if title is None else f" title={title}"
+        # The characters that a workflow command's message has to escape.
+        escaped = message.replace("%", "%25").replace("\r", "%0D")
+        escaped = escaped.replace("\n", "%0A")
+        print(f"::{kind}{properties}::{escaped}", file=sys.stderr)
+
     def failure(self, message: str) -> None:
         if not self.enabled:
             print(message, file=sys.stderr)
             return
         self.open_group("oxfuzzer: failures")
-        # The characters that a workflow command's message has to escape.
-        escaped = message.replace("%", "%25").replace("\r", "%0D")
-        escaped = escaped.replace("\n", "%0A")
-        print(f"::error title=oxfuzzer failure::{escaped}", file=sys.stderr)
+        self.annotation("error", message, title="oxfuzzer failure")
+
+    def totals(self, message: str) -> None:
+        if not self.enabled:
+            return
+        self.close_group()
+        self.annotation("notice", message)
 
 
 GITHUB_LOG = GitHubLog()
@@ -1080,6 +1086,10 @@ def available_cpus() -> int:
     return os.cpu_count() or 1
 
 
+def wall_time_text(wall_time_sec: float) -> str:
+    return str(datetime.timedelta(seconds=round(wall_time_sec)))
+
+
 SUMMARY_DETAIL_LINES = 40
 
 
@@ -1104,7 +1114,7 @@ def summary_markdown(
     base_seed: str,
     details: str | None = None,
 ) -> str:
-    wall_time = datetime.timedelta(seconds=round(wall_time_sec))
+    wall_time = wall_time_text(wall_time_sec)
     lines = [
         f"**{outcome}**",
         "",
@@ -1299,13 +1309,17 @@ self-check or a toolchain that cannot be run.""",
     stats = Stats()
 
     def summarize(outcome: str, details: str | None = None) -> None:
+        wall_time_sec = time.monotonic() - limits.start
+        GITHUB_LOG.totals(
+            f"{stats.summary()}, wall time {wall_time_text(wall_time_sec)}. {outcome}"
+        )
         step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
         if args.summary_file is None and not step_summary:
             return
         text = summary_markdown(
             outcome,
             stats,
-            wall_time_sec=time.monotonic() - limits.start,
+            wall_time_sec=wall_time_sec,
             base_seed=base_seed,
             details=details,
         )

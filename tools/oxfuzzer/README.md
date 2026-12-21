@@ -74,8 +74,11 @@ failures. It has no top-level heading. After such an error the exit status is
 Under GitHub Actions, oxfuzzer also appends that summary to the step summary
 (the file `$GITHUB_STEP_SUMMARY` names), with or without `--summary-file`, and
 reports each saved failure as an error annotation, which GitHub lists on the
-page of the run (the first ten of a step). In the log it folds its settings and
-the failures into groups, so that the final lines stand out.
+page of the run (the first ten of a step). When the run ends it reports the
+counts, the rate, the wall time and why it ended as a notice annotation, which
+the page of the run shows to readers who are not signed in, unlike the step
+summary and the log. In the log it folds its settings and the failures into
+groups, so that the final lines stand out.
 
 By default the compilers, stdlib, runtime and `oxfuzzer.exe` are taken from the
 `_build` directory of the repository containing `oxfuzzer.py`. Use
