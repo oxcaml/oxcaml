@@ -1467,7 +1467,11 @@ END
 # of [ST] for a state other than that of [IO], which pure Lean code can run
 # with a token of its own. A type with a field that is a pure function is
 # private, and a declared type applied to the type of a pure function is
-# [Lean_value.t].
+# [Lean_value.t]. This holds in a field too, and for the types of Lean's
+# libraries whose values can be written: OxCaml code that reads a reference
+# to a function, or a promise of one, from a record cannot write a function
+# that is not pure to it through a polymorphic Lean function. An array of
+# functions is read as it is, since an update returns another array.
 check_pure_functions() {
   local kind use line
   cat > Purefns.lean <<'END'
@@ -1545,6 +1549,32 @@ def runFrom {α : Type} (start : Nat) (act : ST Nat α) : α :=
 def gatherST (act : Nat → ST Nat Nat) (xs : Array String) (n : Nat) :
     List String :=
   gather (fun i => runFrom 0 (act i)) xs n
+
+structure Slot where
+  cell : IO.Ref (Nat → Nat)
+  name : String
+
+def mkSlot : IO Slot := do return ⟨← IO.mkRef (adder 1), "slot"⟩
+
+def Slot.apply (s : Slot) (x : Nat) : IO Nat := do return (← s.cell.get) x
+
+structure Pending where
+  promise : IO.Promise (Nat → Nat)
+  name : String
+
+def mkPending : BaseIO Pending := do return ⟨← IO.Promise.new, "pending"⟩
+
+def resolve {α : Type} (p : IO.Promise α) (x : α) : BaseIO Unit := p.resolve x
+
+structure Table where
+  cells : Array (Nat → Nat)
+  name : String
+
+def table : Table := ⟨#[adder 1], "table"⟩
+
+def Table.apply (t : Table) (x : Nat) : Nat := t.cells[0]! x
+
+def setAt {α : Type} (a : Array α) (i : Nat) (x : α) : Array α := a.set! i x
 END
   cat > purefns_values.ml <<'END'
 module P = Purefns
@@ -1607,12 +1637,17 @@ let () =
     (int (P.named_apply (Lean_value.unchecked P.named_fn) (nat 1)));
   print_endline
     (String.concat ","
-       (P.gather_st (pure (fun i () -> nat (int i mod 4))) P.names (nat 2)))
+       (P.gather_st (pure (fun i () -> nat (int i mod 4))) P.names (nat 2)));
+  let slot = ok (P.mk_slot ()) in
+  Printf.printf "%s %d\n" slot.name (int (ok (P.slot_apply slot (nat 1) ())));
+  ignore (P.set_at () P.table.cells (nat 0) counter);
+  Printf.printf "%d\n" (int (P.table_apply P.table (nat 1)))
 END
   compile -c Purefns.lean
   link Purefns.cmx purefns_client.ml -o purefns.exe
   runs purefns.exe 0 \
-    'a,b,c,d,a,b\n1\n2\n3\n11\n6\nb\n42\n3\n11,12\nfive 6\n7\n15\n2\na,b\n'
+    "a,b,c,d,a,b\n1\n2\n3\n11\n6\nb\n42\n3\n11,12\nfive 6\n7\n15\n2\n\
+a,b\nslot 2\n2\n"
   while IFS='|' read -r kind use; do
     { cat purefns_values.ml; echo "let _ = $use"; } > purefns_ill_typed.ml
     fails_with "$(error_text "$kind")" \
@@ -1631,6 +1666,9 @@ type|P.named_apply { P.name = "counter"; item = counter } (nat 1)
 type|P.named_apply P.named_fn (nat 1)
 type|P.set_ref () (ok (P.fn_ref ())) counter
 type|P.gather_st st_counter P.names (nat 3)
+type|P.set_ref () (ok (P.mk_slot ())).P.cell counter
+type|P.resolve () (P.mk_pending ()).P.promise counter ()
+private|{ P.table with cells = P.set_at () P.table.cells (nat 0) counter }
 END
   while IFS= read -r line; do
     if ! grep -q -x -F -e "$line" ../_lean/Purefns.mli; then
@@ -1643,6 +1681,9 @@ val read_version : unit -> string
 val adder : Lean_types.Nat.t -> Lean_types.Nat.t -> Lean_types.Nat.t
 type handler = private {
 val named_fn : Lean_value.t
+  cell : Lean_value.t;
+  promise : Lean_value.t;
+  cells : (Lean_types.Nat.t -> Lean_types.Nat.t) Lean_types.Array.t;
 END
 }
 
