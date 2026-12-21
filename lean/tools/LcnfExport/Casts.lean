@@ -181,8 +181,7 @@ partial def repOf (type : Expr) (visiting : List Expr := [])
       return ← repOf args[0]! visiting depth
     let some (.inductInfo _) := env.find? n
       | return .unknown head (← allArgs args)
-    let trivial? ←
-      try Compiler.LCNF.hasTrivialStructure? n catch _ => pure none
+    let trivial? ← Compiler.LCNF.hasTrivialStructure? n
     -- A structure with a type parameter that the type of its field does
     -- not mention is not replaced by that field: `ST.Ref σ α` contains a
     -- pointer of an opaque type, and its accessors read an `α`.
