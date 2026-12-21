@@ -721,7 +721,9 @@ f models__Shape.cmx obj/models__Shape.cmx
   name and be in any directory. A line `m LABEL PATH` includes another
   manifest. Each `PATH`, and the path of a manifest given to the command,
   is relative to the directory named by the environment variable
-  `MANIFEST_FILES_ROOT`, which must be set.
+  `MANIFEST_FILES_ROOT`, which must be set. OxCaml reads the first entry
+  for a path and ignores a later entry for the same path, under any name:
+  each listed file needs a path of its own.
 - Lean finds the user modules through these entries only: `O` and the
   directories of `-I` and `-H` are not searched for them. Lean reports a
   module that is imported and not listed. In OxCaml's load path, a
