@@ -29,13 +29,14 @@ type t =
 
    At toplevel it must, because the traversal computes which code ids are live.
 
-   Away from toplevel that result is not available: the code age relation and
-   the used value slots are unknown. But if a piece of code is required, then
-   the names that it depends on are required too. So the traversal must also
-   follow code ids when some code depends on names. This only happens during
-   speculative inlining at toplevel. In that case the upwards traversal places
-   lifted constants, and a constant that a piece of lifted code refers to can
-   depend on variables. *)
+   Away from toplevel that result is not available: it needs the code age
+   relation and the used value slots for the whole compilation unit, so the
+   callers of the analysis pass an empty relation and [Unknown] instead.
+   However, if a piece of code is required, then the names that it depends on
+   are required too. So the traversal must also follow code ids when some code
+   depends on names. This only happens during speculative inlining at toplevel.
+   In that case the upwards traversal places lifted constants, and a constant
+   that a piece of lifted code refers to can depend on variables. *)
 let must_traverse_code_ids t =
   t.is_toplevel || not (Code_id.Map.is_empty t.code_id_to_name)
 
@@ -118,8 +119,9 @@ module Reachable = struct
           t.code_id_to_code_id
       in
       let older_enqueued =
-        (* Away from toplevel, the code age relation is empty and the result
-           does not contain the ancestors. So we do not collect them. *)
+        (* Away from toplevel, [t.code_age_relation] is always empty (see
+           [must_traverse_code_ids]) and the result does not contain the
+           ancestors. So we do not collect them. *)
         if (not t.is_toplevel) || Code_id.Set.mem src older_enqueued
         then older_enqueued
         else (
@@ -352,8 +354,12 @@ let add_continuation_info map ~return_continuation ~exn_continuation
           if graph.is_toplevel
           then Name_occurrences.code_ids name_occurrences
           else
-            (* Away from toplevel, there is no code age relation, and an older
-               version of a piece of code is never replaced by [Deleted_code].
+            (* Away from toplevel, this analysis does not use the code age
+               relation. The relation still exists in the typing environment,
+               but it is only complete once the whole compilation unit has been
+               traversed, so the callers pass an empty one here. The reachable
+               code ids are then [Unknown], so an older version of a piece of
+               code is never replaced by [Deleted_code].
                [Simplify_common.is_lifted_constant_used] places a piece of code
                when it occurs in the free names of the body. An occurrence as
                the [newer_version_of] of another piece of code counts. So an

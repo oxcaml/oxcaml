@@ -18,10 +18,10 @@
    the wrapper.
 
    Previously, the flow analysis did not follow the dependencies of code
-   during speculation. So it did not mark [v] as required. But the upwards
-   traversal places the lifted closure that uses [v]. This caused a fatal
-   error: "The data_flow analysis marked the following param as not required,
-   but the free_names indicate it is actually used".
+   during speculation, so it did not mark [v] as required. However, the
+   upwards traversal places the lifted closure that uses [v]. This caused a
+   fatal error: "The data_flow analysis marked the following param as not
+   required, but the free_names indicate it is actually used".
 
    In [M], the wrapper is used only as a value. Its code is reachable only
    from its lifted closure. In [N], the wrapper is also called directly, so
