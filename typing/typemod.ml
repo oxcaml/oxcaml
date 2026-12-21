@@ -2305,6 +2305,8 @@ let mksig desc env loc =
 let transl_law env (ld : Parsetree.law_declaration)
     : Typedtree.law_declaration =
   Language_extension.assert_enabled ~loc:ld.plaw_loc Laws ();
+  if ld.plaw_flag = Provable then
+    Language_extension.assert_enabled ~loc:ld.plaw_loc Proofs ();
   (* Shadowing in law parameters causes issues in the generated code, so we
      disallow shadowing. *)
   let seen = Hashtbl.create (List.length ld.plaw_params) in

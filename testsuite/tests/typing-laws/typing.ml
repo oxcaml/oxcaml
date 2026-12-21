@@ -365,3 +365,12 @@ end
 [%%expect {|
 module rec Hidden_law : sig val f : int -> int end
 |}]
+
+(* Provable laws require *both* the [laws] *and* [proofs] extensions. *)
+law_ trivial : 2 + 2 = 4
+[%%expect {|
+Line 1, characters 0-24:
+1 | law_ trivial : 2 + 2 = 4
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The extension "proofs" is disabled and cannot be used
+|}]
