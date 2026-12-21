@@ -29,14 +29,15 @@
 (** Compilation of Lean source files passed to the driver.
 
     A file [Foo.lean] is elaborated by Lean, and its code, once compiled to LCNF
-    by Lean's own compiler, is exported (see [lean/tools]). The resulting
-    interface and code are compiled as the unit [Foo]. The modules of Lean's
-    libraries used by the file are compiled in the same way, unless they have
-    been compiled already. They are placed in the directory given by
-    [-lean-dir], which also contains an archive of them to link against. With
-    [-lean-library], these modules are instead taken from a library built
-    beforehand by [-lean-make-library]. Nothing is then written except the
-    outputs of the module, as a build system requires. *)
+    by Lean's own compiler, is exported with a description of its interface (see
+    [lean/tools]). The driver writes the interface from the description (see
+    {!Lean_interface}). The interface and the code are compiled as the unit
+    [Foo]. The modules of Lean's libraries used by the file are compiled in the
+    same way, unless they have been compiled already. They are placed in the
+    directory given by [-lean-dir], which also contains an archive of them to
+    link against. With [-lean-library], these modules are instead taken from a
+    library built beforehand by [-lean-make-library]. Nothing is then written
+    except the outputs of the module, as a build system requires. *)
 
 type error =
   | Needed_unit_not_found of { file : string; unit : string; cmx : string }
@@ -180,8 +181,8 @@ val compile :
     {!Lean_manifest}).
 
     The generated interface is compiled without the options that change how
-    OxCaml source is read ([-open], [-nopervasives], [-pp], [-ppx]), without
-    [-unboxed-types] and with warnings disabled.
+    OxCaml source is read ([-open], [-nopervasives], [-pp], [-ppx],
+    [-keywords]), without [-unboxed-types] and with warnings disabled.
 
     The units of Lean's libraries are compiled without [-for-pack].
 

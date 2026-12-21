@@ -265,14 +265,16 @@ val record_files :
     [exported_deps], which the exporter wrote for this command alone, followed
     by the section [digests]. The section has the digests of the files that the
     compilation of the module named [components] wrote: the [.olean] file and
-    the files that Lean writes beside it, and the files [.lcnf], [.cmi] and
-    [.cmx] of the unit. A unit whose compilation did not finish has no record.
+    the files that Lean writes beside it, and the files [.lcnf], [.mli], [.cmi]
+    and [.cmx] of the unit. A unit whose compilation did not finish has no
+    record.
 
     [written] has the digests of the files that the command wrote before it
     compiled the unit, each taken when the file was written: the result of
-    {!module_digests}, and the digest of the [.lcnf] file. The function fails if
-    one of these files no longer has that digest, since another command has then
-    written it. It returns the digest of the [.lean-deps] file that it wrote. *)
+    {!module_digests}, and the digests of the [.lcnf] file and of the interface
+    that the driver rendered. The function fails if one of these files no longer
+    has that digest, since another command has then written it. It returns the
+    digest of the [.lean-deps] file that it wrote. *)
 
 type stamps
 (** The digests of the [.lean-deps] files that a command can read, taken before
@@ -334,7 +336,7 @@ val check_generated :
   string -> file:string -> unit:string -> components:string list -> unit
 (** [check_generated mli ~file ~unit ~components] fails if [mli], the interface
     in the Lean directory of the unit of the module of [file], was not generated
-    for that module. The exporter would overwrite it. An interface generated for
+    for that module. The driver would overwrite it. An interface generated for
     another module shows that the two modules have the same unit. Among the
     names that the exporter accepts, this is the case of two names that differ
     only in the case of their first letter. *)

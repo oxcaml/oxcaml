@@ -264,6 +264,13 @@ named in the same way. Constructors of different types can have the same
 name, as in OxCaml. A type annotation is needed where the compiler cannot
 tell which type is meant. The declaration `main` is always `main`.
 
+A name that is a keyword of OxCaml is followed by an underscore: `open`
+is `open_`. So is the name of a type that would be the name of a
+predefined type of OxCaml: the type `Option` of a module of yours is
+`option_`, and `Expr` is `expr_`. The compiler takes the keywords from its
+own lexer and the predefined types from its own initial environment,
+whatever `-keywords` and the language extensions of the command are.
+
 **What OxCaml code may build.** Compiled Lean code relies on what Lean's
 type checker has established about the values that it receives: that an
 index is below a bound, that a case cannot occur, that a structure satisfies
@@ -488,8 +495,9 @@ successful invocation writes:
 - `D/A/B.olean`, written by Lean, together with `D/A/B.olean.server`,
   `D/A/B.olean.private`, `D/A/B.ir` and `D/A/B.ir.sig` for a file that
   starts with `module`;
-- `D/U.lcnf`, `D/U.mli`, `D/U.lean-main` and `D/U.lean-deps`, written by the
-  exporter;
+- `D/U.lcnf`, `D/U.lean-main` and `D/U.lean-deps`, written by the exporter;
+- `D/U.mli`, the interface, which the compiler writes from the description
+  of the interface that the exporter puts in `D/U.lean-deps`;
 - `D/U.lean-user`, which records the digests of `P.cmx` and `P.o`, and how to
   run the module's `main`.
 
@@ -731,8 +739,8 @@ in `OCAMLPARAM` does not. `-O3` is recommended.
 The options that change how OxCaml source is read apply only to the OxCaml
 files of a command. The interface generated for a Lean module, and the
 entry point generated for its `main`, are compiled without `-open`,
-`-open-cmi`, `-open-global`, `-bind`, `-nopervasives`, `-pp`, `-ppx` and
-`-unboxed-types`, and with warnings disabled.
+`-open-cmi`, `-open-global`, `-bind`, `-nopervasives`, `-pp`, `-ppx`,
+`-keywords` and `-unboxed-types`, and with warnings disabled.
 
 ## Compiling under a build system
 
@@ -973,9 +981,9 @@ directory. Give `-lean-module` if, and only if, the file starts with
 Lean writes the files of the first two rows, and looks for a module at
 that path, so their names do not depend on the name given with `-o`.
 `P.mli` is the generated interface. `P.lean-deps` lists the modules on
-which the unit depends, and ends with the digests of `O/A/B.olean`, of the
-files beside it, and of `P.lcnf`, `P.cmi` and `P.cmx`. An output that
-exists is replaced.
+which the unit depends, then describes the interface of the unit, and ends
+with the digests of `O/A/B.olean`, of the files beside it, and of `P.lcnf`,
+`P.mli`, `P.cmi` and `P.cmx`. An output that exists is replaced.
 Any other file is written to a temporary directory, which is removed
 when the command exits. A command that a signal ends does not remove it,
 nor the directory of links that is created for manifests. A build system

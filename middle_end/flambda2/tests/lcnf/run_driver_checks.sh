@@ -1989,6 +1989,112 @@ END
     "${ocamlopt[@]}" "${flags[@]}" -c clashes_client.ml
 }
 
+# The interface of a module whose declarations are named after the keywords
+# of OxCaml, and after the types of its initial environment, compiles. The
+# compiler gives such a declaration another name (see Lean_interface): a
+# keyword is not an identifier, and a type named after a predefined type
+# would replace that type in the rest of the interface. The names come from
+# the compiler. The keywords are the string literals in the source of the
+# lexer that Lexer.is_keyword accepts, and the types are those that Predef
+# enumerates. One module has the types and the fields, and another has the
+# values and the type variables: a Lean module cannot have a type and a value
+# of the same name.
+check_reserved_names() {
+  local root=$here/../../../.. log
+  cat > reserved_names.ml <<'END'
+(* The string literals of [source] that are made of the characters of
+   lowercase identifiers. *)
+let literals source =
+  let is_ident_char = function
+    | 'a' .. 'z' | '0' .. '9' | '_' | '\'' -> true
+    | _ -> false
+  in
+  let len = String.length source in
+  let rec scan i found =
+    if i >= len then found
+    else if not (Char.equal source.[i] '"') then scan (i + 1) found
+    else
+      let rec stop j =
+        if j < len && is_ident_char source.[j] then stop (j + 1) else j
+      in
+      let j = stop (i + 1) in
+      if j < len && Char.equal source.[j] '"' then
+        scan (j + 1) (String.sub source (i + 1) (j - i - 1) :: found)
+      else scan (i + 1) found
+  in
+  scan 0 []
+
+let predefined_types () =
+  let add id (_ : Types.type_declaration) names = Ident.name id :: names in
+  Predef.build_initial_env add
+    (fun _ _ names -> names)
+    (fun _ _ names -> names)
+    []
+  |> Predef.add_simd_stable_extension_types add
+  |> Predef.add_simd_beta_extension_types add
+  |> Predef.add_simd_alpha_extension_types add
+  |> Predef.add_small_number_extension_types add
+  |> Predef.add_small_number_beta_extension_types add
+  |> Predef.add_or_null add
+  |> Predef.add_runtime_metaprogramming_types add
+
+(* A Lean name whose OxCaml identifier is [name]: [name] with its first
+   letters in upper case. No declaration of Lean's libraries has such a
+   name. *)
+let lean name =
+  let is_letter = function 'a' .. 'z' -> true | _ -> false in
+  let rec letters i =
+    if i < String.length name && is_letter name.[i] then letters (i + 1)
+    else i
+  in
+  let n = letters 0 in
+  String.uppercase_ascii (String.sub name 0 n)
+  ^ String.sub name n (String.length name - n)
+
+let () =
+  let source = In_channel.with_open_bin Sys.argv.(1) In_channel.input_all in
+  Lexer.init ();
+  let keywords =
+    List.sort_uniq String.compare
+      (List.filter Lexer.is_keyword (literals source))
+  in
+  if List.length keywords < 60 then (
+    Printf.eprintf "%s: found %d keywords, expected at least 60\n"
+      Sys.argv.(1) (List.length keywords);
+    exit 1);
+  match Sys.argv.(2) with
+  | "types" ->
+      List.iter
+        (fun name ->
+          Printf.printf "inductive «%s» where | a | b\n" (lean name))
+        (List.sort_uniq String.compare (keywords @ predefined_types ()));
+      print_string "structure Fields where\n";
+      List.iter
+        (fun name -> Printf.printf "  «%s» : Nat\n" (lean name))
+        keywords;
+      print_string "def text : String := \"text\"\n"
+  | _ ->
+      List.iter
+        (fun name ->
+          let name = lean name in
+          Printf.printf "def «%s» : Nat := 0\n" name;
+          Printf.printf "def variable_%s («%s» : Type) (x : «%s») : «%s» := x\n"
+            name name name name)
+        keywords
+END
+  new_log generator.log
+  "${ocamlopt[@]}" -I +compiler-libs ocamlcommon.cmxa ocamlfrontend.cmxa \
+    reserved_names.ml -o reserved_names.exe > "$log" 2>&1
+  ./reserved_names.exe "$root/parsing/lexer.mll" types > Reservedtypes.lean
+  ./reserved_names.exe "$root/parsing/lexer.mll" values > Reservedvalues.lean
+  compile -c Reservedtypes.lean
+  compile -c Reservedvalues.lean
+  # The module declares a type for the Lean type STRING, which is not the
+  # type of [text].
+  echo 'let (_ : string) = Reservedtypes.text' > reserved_client.ml
+  compile -c reserved_client.ml
+}
+
 # A program built from a Lean module runs the declaration that Lean calls
 # [main], passing the command line and using the exit status if the type of
 # [main] has them. This holds even if another declaration would be named
@@ -4710,12 +4816,14 @@ check_unsupported_modes() {
 # apply to the interface that is generated for a Lean module, nor to the
 # entry point that is generated for its [main]. Warnings about these files
 # are not reported. -unboxed-types does not apply either: a type that the
-# interface declares with one constructor that has one field is a block.
+# interface declares with one constructor that has one field is a block. Nor
+# does -keywords: a name of the interface is not a keyword there.
 check_options_of_generated_files() {
   echo 'def main : IO Unit := IO.println "generated"' > Genmain.lean
   compile -w +a -warn-error +a Genmain.lean -o genmain.exe
   runs genmain.exe 0 'generated\n'
   compile -nopervasives -c Genmain.lean
+  compile -keywords 5.3+main -c Genmain.lean
   echo 'def genGreet (s : String) : String := s!"hi {s}"' > Genlib.lean
   echo 'type string = int' > genshadow.ml
   cat > genclient.ml <<END
@@ -7404,6 +7512,7 @@ checks=(
   index_of_empty_type index_names_in_module index_types_of_main
   default_only_match names_of_created_declarations
   type_variables distinct_names
+  reserved_names
   primitives_of_earlier_files main_not_last value_parameters
   types_with_invariants proof_parameters small_unboxed_fields
   unchecked_values small_integers pure_functions

@@ -232,8 +232,8 @@ let report_error ppf error =
         pass
   | Print_types ->
       fprintf ppf
-        "-i is not supported for LCNF files: the interface of their unit is \
-         the .mli file that the exporter writes with them"
+        "-i is not supported for LCNF files: the interface of their unit is an \
+         .mli file, which is compiled before them"
   | Interface_not_found cmi ->
       fprintf ppf
         "Could not find %s, the compiled interface of this unit: compile its \

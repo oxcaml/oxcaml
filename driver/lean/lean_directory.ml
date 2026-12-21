@@ -128,7 +128,9 @@ let record_library_units ~dir units =
    export is complete. *)
 let units_file = "UNITS"
 
-(* The extensions of the files that the exporter writes for each unit. *)
+(* The extensions of the files of each unit of an export: those that the
+   exporter writes, and the interface, which the driver writes from the
+   description of the interface (see [Lean_interface]). *)
 let exporter_extensions = Lean_records.[ ext_lcnf; ".mli"; ext_deps; ext_main ]
 
 (* Fails unless the export [dir] has each file of the exporter for each of
