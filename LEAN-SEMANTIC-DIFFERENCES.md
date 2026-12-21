@@ -355,7 +355,11 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     panics, traces or does not terminate therefore behaves differently
     from Lean. Two panics inside such terms can also come in another
     order. A subterm that `main` shares with a declaration that follows it
-    is computed once for `main` and once for that declaration.
+    is computed once for `main` and once for that declaration. This does
+    not apply to a `main` to which a declaration of its module refers,
+    such as a `main` that calls itself: its constant subterms are computed
+    once, as in Lean. If only another module or OxCaml code calls `main`
+    again, each call computes the constant subterms of `main` again.
   - If several tasks first use a closed term at the same time, each may
     compute it, and all then use the value of the first task to finish.
     Lean makes the other tasks wait.

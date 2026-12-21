@@ -89,12 +89,25 @@ partial def collect (known : Std.HashMap FVarId Known) (c : Code .pure) :
   | .return x => return known[x]?
   | _ => return none
 
+/-- Whether no declaration of the module of `main` refers to `main`. `main`
+then runs once, when the program starts, unless another module or OxCaml
+code calls it. -/
+def mainRunsOnce : CoreM Bool := do
+  let env ← getEnv
+  let some modIdx := env.getModuleIdxFor? `main | return true
+  let decls := monoExt.getModuleIREntries env modIdx
+    ++ monoExt.getModuleEntries env modIdx
+  return !decls.any fun d => foldDecl d false fun found l =>
+    found || match l.value with
+      | .const n .. => n == `main
+      | _ => false
+
 /-- The mono declaration `d` with fresh variables, made to refer to the
 closed terms that Lean moved out of it (see `useClosedTerms`), and these
 closed terms, each with the computation that it replaces. The closed terms of
-`main` are left where the stored code of `main` has them, and the code stored
-for a closed term already refers to the closed terms that Lean moved out of
-it. -/
+a `main` that runs once (see `mainRunsOnce`) are left where the stored code
+of `main` has them, and the code stored for a closed term already refers to
+the closed terms that Lean moved out of it. -/
 def useStoredClosedTerms (d : Decl .pure) :
     CoreM (Decl .pure × Array (Name × Code .pure)) := do
   let env ← getEnv
@@ -105,11 +118,11 @@ def useStoredClosedTerms (d : Decl .pure) :
     let given := d
     let d ← d.internalize
     if isClosedTerm env d.name then return (d, #[])
-    -- `main` runs once, so a closed term of `main` is computed once wherever
-    -- it stands. Moving it out would only keep its value alive until the
-    -- program ends, and some programs build large values there, which the
-    -- collector would then traverse at each major collection.
-    if d.name == `main then return (d, #[])
+    -- When `main` runs once, a closed term of `main` is computed once
+    -- wherever it stands. Moving it out would only keep its value alive
+    -- until the program ends, and some programs build large values there,
+    -- which the collector would then traverse at each major collection.
+    if d.name == `main && (← mainRunsOnce) then return (d, #[])
     -- Only `d` itself is known of the declarations that Lean compiled
     -- together, which `ExtractClosed.shouldExtractLetValue` takes into
     -- account. The closed terms stored for the module determine the rest.

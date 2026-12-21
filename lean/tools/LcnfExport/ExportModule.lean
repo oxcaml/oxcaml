@@ -288,12 +288,15 @@ def exportModule (modName : Name) (out : System.FilePath) :
   -- order of the declarations. The known value of another constant of the
   -- module is used in the declarations lowered after that constant.
   --
-  -- The closed terms that Lean moved out of `main` stay in `main` (see
-  -- `lower`). They are in the cache, since Lean makes a later declaration
-  -- that contains the same computation refer to the closed term of `main`.
-  -- Such a closed term is lowered when a declaration that refers to it has
-  -- been visited. The other closed terms of `main` are not exported.
-  let mut closed := (← cacheClosedTerms all).filter (·.getPrefix != `main)
+  -- The closed terms that Lean moved out of a `main` that runs once stay in
+  -- `main` (see `mainRunsOnce`). They are in the cache, since Lean makes a
+  -- later declaration that contains the same computation refer to the
+  -- closed term of `main`. Such a closed term is lowered when a declaration
+  -- that refers to it has been visited. The other closed terms of `main`
+  -- are not exported.
+  let inMain ← mainRunsOnce
+  let mut closed := (← cacheClosedTerms all).filter fun n =>
+    !(inMain && n.getPrefix == `main)
   -- The types of the constructor indices. The rerun that gives them is
   -- only needed for a module that computes such an index, or that refers to
   -- a lifted function that may compute one: one of the module that does, or
