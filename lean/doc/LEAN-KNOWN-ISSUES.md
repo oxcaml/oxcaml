@@ -602,8 +602,8 @@ Design:
   uses the result only where it is the mono code that Lean stored
   (`lean/tools/LcnfExport/Rerun.lean`, whose first comment lists what is
   assumed about Lean). Every assumption that fails gives a rejected
-  declaration, not a wrong type. When the pinned Lean changes, run
-  `check_index_types_of_libraries` of `tests/lcnf/run_driver_checks.sh`
+  declaration, not a wrong type. When the pinned Lean changes, run the
+  check `tests/lcnf/driver/index_types_of_libraries.t`
   (or `lean --run LcnfExport.lean --check-index-types Init Std Lean`). It
   prints each declaration of Lean's libraries that the rerun no longer
   reproduces, with the cause. What to look at then:

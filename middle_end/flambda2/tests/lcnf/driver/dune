@@ -20,7 +20,17 @@
   %{bin:ocamlobjinfo.opt}
   ../lean_backend.key
   lean_seed
-  %{project_root}/lean/tools/LcnfExport/ExportModule.lean))
+  %{project_root}/lean/tools/LcnfExport/ExportModule.lean
+  ; lcnf_without_runtime and ordinary_link run ocamlopt.opt, the compiler
+  ; that ocamlopt_lean runs, without the options of ocamlopt_lean.
+  %{bin:ocamlopt.opt}
+  ; ordinary_link builds a standard library that has the archive of the
+  ; Lean runtime and not its interfaces.
+  %{project_root}/lean/runtime/lean_runtime.cmxa
+  ; index_types_of_libraries runs the exporter itself.
+  %{project_root}/lean/tools/LcnfExport.lean
+  ; ordinary_link also runs the compiler as an installed one.
+  library/installed_compiler.sh))
 
 ; This directory must have no other cram stanza. Of the stanzas that apply to
 ; a test, dune 3.24 uses the field runtest_alias of the last one only, and a
@@ -48,3 +58,14 @@
   (sandbox preserve_file_kind))
  (action
   (run ocamlopt_lean -O3 -lean-dir lean_seed -c Seed.lean)))
+
+; The sources of the runtime are installed with the licence to which their
+; headers refer. This check is a rule: it is about a file that dune stages
+; for installation, and runs no command of the driver.
+
+(rule
+ (alias runtest-lean)
+ (enabled_if
+  (= %{context_name} main))
+ (action
+  (run test -f %{lib:ocaml.lean_runtime:LICENSE})))
