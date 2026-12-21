@@ -1426,11 +1426,14 @@ END
 # characters of their names and of the names of the files. A listed file
 # that does not exist is reported by Lean, and a link that cannot be created
 # is an error that names the link. The directory of the links is removed
-# when the command exits, whether or not the compilation succeeded.
+# when the command exits, whether or not the compilation succeeded. The
+# names that the manifests and -H-file give to files are those that the
+# load path reads.
 check_manifests() {
   local lflags=(-nocwd -O3 -lean "$lean" -lean-library ../checks_lean_library)
   local file number=0 output expected spaced='a b $x' long
   local summary=(-lean-root src/use -o obj/summary.cmx -c src/use/Summary.lean)
+  local name path hidden_files=()
   make_test_library
   rm -rf manifests
   mkdir -p manifests/src/Models manifests/src/use manifests/obj \
@@ -1528,6 +1531,23 @@ END
     "${in_dir[@]}" manifests "${ocamlopt[@]}" "${lflags[@]}" \
       -I-manifest nouser.manifest ${libs[@]+"${libs[@]}"} \
       models__Shape.cmx -o bin/nouser.exe
+  # A manifest that includes another twice, and itself, is read once. The
+  # files of Models.Shape are given with -H-file. The .olean file of
+  # Models.Report is listed by a visible entry and by a hidden entry that
+  # names no file, and the visible entry is used. A hidden manifest that
+  # does not exist is an error, although no file is looked up in it.
+  printf '%s\n' 'm report report.manifest' 'm again report.manifest' \
+    'm self twice.manifest' > manifests/twice.manifest
+  echo 'f Models.Report.olean store/none' > manifests/shadowed.manifest
+  while read -r _ name path; do
+    hidden_files+=(-H-file "$name:$path")
+  done < manifests/shape.manifest
+  compile_in manifests "${lflags[@]}" -I-manifest twice.manifest \
+    -H-manifest shadowed.manifest "${hidden_files[@]}" "${summary[@]}"
+  fails_with "absent.manifest: No such file" \
+    "${in_dir[@]}" manifests "${ocamlopt[@]}" "${lflags[@]}" \
+      -I-manifest report.manifest -H-manifest shape.manifest \
+      -H-manifest absent.manifest "${summary[@]}"
   # The files of Models.Shape are in a directory whose name has a space and
   # a dollar sign, and the links are created in a temporary directory whose
   # name has a space.

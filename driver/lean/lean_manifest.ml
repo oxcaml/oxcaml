@@ -44,42 +44,6 @@ let given () =
   | [], [], [] -> false
   | _ :: _, _, _ | _, _ :: _, _ | _, _, _ :: _ -> true
 
-(* The names that the manifests of the command, the manifests that these
-   include and the options -H-file give to files. The load path has no
-   function that lists these names, and it reads a manifest of -H-manifest
-   only when a file is not found elsewhere. The manifests are therefore read
-   again here, for the names only: the file of a name is the one that
-   [Load_path.find] returns. A line that the load path would reject lists no
-   name. *)
-let listed_names () =
-  let root =
-    Option.value
-      (Sys.getenv_opt "MANIFEST_FILES_ROOT")
-      ~default:Filename.current_dir_name
-  in
-  let read = Hashtbl.create 16 in
-  let buffer = Buffer.create 16 in
-  let rec names_of manifest =
-    if Hashtbl.mem read manifest then []
-    else (
-      Hashtbl.add read manifest ();
-      List.concat_map
-        (fun line ->
-          match
-            Load_path.For_testing.split_and_unescape ~buffer (String.trim line)
-          with
-          | ("f" | "file") :: name :: _ -> [ name ]
-          | [ ("m" | "manifest"); _; included ] -> names_of included
-          | _ -> []
-          | exception Load_path.For_testing.Parse_error _ -> [])
-        (Lean_paths.read_lines (root / manifest)))
-  in
-  List.concat_map names_of
-    (!Clflags.include_manifests @ !Clflags.hidden_include_manifests)
-  @ List.map
-      (fun (file : Clflags.hidden_include_file) -> file.basename)
-      !Clflags.hidden_include_files
-
 (* The extensions of the files that Lean reads for a module. *)
 let olean_extensions = ".olean" :: Lean_paths.module_extensions
 
@@ -133,7 +97,7 @@ let directory ~symlink ~file ~components ~output_prefix ~obj_ext =
     String_set.of_list
       (List.filter
          (fun name -> String.equal (Filename.basename name) name)
-         (listed_names ()))
+         (Load_path.basenames_of_listed_files ()))
   in
   let find name =
     match Load_path.find name with
