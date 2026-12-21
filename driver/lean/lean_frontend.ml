@@ -456,7 +456,14 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
         Lean_manifest.directory ~symlink ~file ~components ~output_prefix
           ~obj_ext:compilers.obj_ext;
       ]
-    else output_dir :: Lean_paths.include_directories ()
+    else
+      (* A directory of -I that contains the exporter is not searched for
+         Lean modules. It contains the sources of the exporter's own modules,
+         and Lean would look there, and not in the library, for their
+         compiled files. *)
+      List.filter
+        (fun dir -> not (String.equal dir export))
+        (output_dir :: Lean_paths.include_directories ())
   in
   List.iter
     (fun dir ->
