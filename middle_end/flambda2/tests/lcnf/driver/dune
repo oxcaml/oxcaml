@@ -17,6 +17,7 @@
  (setup_scripts setup.sh)
  (deps
   %{bin:ocamlopt_lean}
+  %{bin:ocamlobjinfo.opt}
   ../lean_backend.key
   lean_seed))
 

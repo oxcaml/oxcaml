@@ -774,7 +774,7 @@ Smaller:
   directory that it compiles again. Making the files independent of the
   process needs a change to `typing/subst.ml`, and to the counters in the
   names of Flambda 2.
-- Two test scripts still take their expected output from Lean's
+- Two tests still take their expected output from Lean's
   interpreter, not from its native backend: the check of programs built
-  against a library in `run_driver_checks.sh`
-  (`compile_and_link_with_library`), and `mandelbrot/run.sh`.
+  against a library in `tests/lcnf/driver/library/library_compile_link.t`, and
+  `mandelbrot/run.sh`.
