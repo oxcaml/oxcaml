@@ -445,11 +445,11 @@ def exportModule (modName : Name) (out : System.FilePath) :
   return first ++ used.toArray.filter (!first.contains ·)
 
 /-- Checks that the rerun of Lean's mono passes gives a type to every
-constructor index of the loaded modules (see Rerun.lean), without exporting
-anything. Prints the declarations for which it does not, each with the cause,
-then the numbers of declarations that need types and of indices. With
-`verbose`, also prints the types found for each declaration. Returns whether
-every index has a type. -/
+constructor index that the export of the loaded modules would lower (see
+Rerun.lean), without exporting anything. Prints the declarations for which
+it does not, each with the cause, then the numbers of declarations that need
+types and of indices. With `verbose`, also prints the types found for each
+declaration. Returns whether every index has a type. -/
 def checkIndexTypes (verbose : Bool) : ExportM Bool := do
   let env ← getEnv
   let table ← trackedDecls
@@ -505,7 +505,11 @@ def checkIndexTypes (verbose : Bool) : ExportM Bool := do
         refused := refused + 1
         IO.println s!"REJECTED {modName}: {d.name}: {cause}"
       | none =>
-        if Rerun.hasIndex d then
+        -- The export leaves the closed terms of `main` in `main`, and does
+        -- not lower one to which no other declaration refers (see
+        -- `exportModule`). Such a closed term needs no types.
+        let unusedOfMain := isClosedTerm env d.name && d.name.getPrefix == `main
+        if Rerun.hasIndex d && !unusedOfMain then
           refused := refused + 1
           IO.println s!"REJECTED {modName}: {d.name}: the declaration \
             computes a constructor index that no declaration uses"

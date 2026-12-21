@@ -3799,6 +3799,25 @@ check_index_types_of_libraries() {
     --check-index-types Init Std Lean
 }
 
+# The check of index types accepts what the export accepts. Lean moves the
+# index out of main into a closed term, which the export leaves in main and
+# does not lower.
+check_index_types_of_main() {
+  local export
+  cat > Indexofmain.lean <<'END'
+inductive Mixed where | none | one (n : Nat) | some
+@[noinline] def ofNat (n : Nat) : Mixed := if n == 0 then .none else .one n
+def main : IO Unit := IO.println (ofNat 7).ctorIdx
+END
+  compile -c Indexofmain.lean
+  link Indexofmain.cmx -o indexofmain.exe
+  runs indexofmain.exe 0 "1\n"
+  export=$("${ocamlopt[@]}" -where)/lean_export
+  succeeds_with "declarations rejected: 0" \
+    env LEAN_PATH=../_lean "$lean" --run "$export/LcnfExport.lean" \
+    --check-index-types Indexofmain
+}
+
 # The rerun gives the same types whatever the kind of the module: a module of
 # Lean's module system, with a private declaration; a module that imports it
 # with import all; a file outside the module system that imports both, with
@@ -4290,7 +4309,7 @@ checks=(
   handles_sent_through_promises quick_start lookalike_units search_path_limits
   lean_deps_spaces wide_constructors module_names names_of_lean_modules
   untyped_ctoridx_position index_types_of_libraries index_types_in_modules
-  index_of_empty_type index_names_in_module
+  index_of_empty_type index_names_in_module index_types_of_main
   type_variables distinct_names
   primitives_of_earlier_files main_not_last value_parameters
   types_with_invariants proof_parameters small_unboxed_fields
