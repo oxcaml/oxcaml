@@ -341,15 +341,22 @@ partial def whnfEta (type : Expr) : MetaM Expr := do
   let type' := type.eta
   if type' != type then whnfEta type' else return type
 
+/-- Whether a binder of the given type binds a type. The statement of a
+hypothesis is not reduced to determine this. Its reduction can evaluate any
+computation that the statement names, and Lean does not reduce it either
+(see `toLCNFType`). -/
 def isTypeBinder (type : Expr) : MetaM Bool := do
+  if ← Meta.isProp type then return false
   match ← whnfEta type with
   | .sort .zero => return false
   | .sort _ => return true
   | _ => return false
 
 /-- Whether a binder of the given type binds a type, or a family of types,
-that is a function that returns a type. -/
+that is a function that returns a type. As in `isTypeBinder`, the statement
+of a hypothesis is not reduced. -/
 partial def isFamilyBinder (type : Expr) : MetaM Bool := do
+  if ← Meta.isProp type then return false
   match ← whnfEta type with
   | .forallE n d b bi =>
     Meta.withLocalDecl n bi d fun x => isFamilyBinder (b.instantiate1 x)
@@ -468,6 +475,18 @@ def registerType (n : Name) (info : InductiveVal) (name : String) :
   let entry := { name, vars := ← typeVars info }
   modify fun s => { s with types := s.types.insert n entry }
   return entry
+
+/-- `act`, which translates the type of the declaration `n` of the module
+`modIdx`, or declares the type `n`. An error that `act` raises then names
+the module and the declaration. This includes the errors that Lean raises
+when a reduction exceeds one of its limits, which carry no position. -/
+def translating [Monad m] [MonadEnv m] [MonadRuntimeException m]
+    [MonadError m] (modIdx : ModuleIdx) (n : Name) (act : m α) : m α :=
+  tryCatchRuntimeEx act fun e => do
+    let place := match (← getEnv).header.moduleNames[modIdx]? with
+      | some modName => m!"module {modName}, "
+      | none => m!""
+    throwError "{place}declaration {n}: {e.toMessageData}"
 
 /-- The OxCaml type of an unboxed constructor field. Such fields are stored
 unboxed, after the others. The names used here are in `reservedTypes`, as are
@@ -881,9 +900,10 @@ def declareTypes (modIdx : ModuleIdx) : TyM Unit := do
   let mut datas := #[]
   for (n, info, trivial, name) in declared do
     if trivial.isNone then
-      datas := datas.push (info, ← registerType n info name)
-  for (info, entry) in datas do
-    if ← dependsOnValue info then continue
+      datas :=
+        datas.push (info, ← translating modIdx n (registerType n info name))
+  for (info, entry) in datas do translating modIdx info.name do
+    if ← dependsOnValue info then return
     let lhs := s!"{typeParams entry.vars}{entry.name}"
     let decl ←
       match ← dataFields info entry with
@@ -902,7 +922,7 @@ def declareTypes (modIdx : ModuleIdx) : TyM Unit := do
   -- A trivial structure that is abstract is declared whether or not the
   -- interface uses it, since the interfaces of other units refer to it.
   for (n, info, trivial, _) in declared do
-    if let some trivial := trivial then
+    if let some trivial := trivial then translating modIdx n do
       unless ← keepsParams n info trivial <||> dependsOnValue info do
         discard <| trivialEntry n info trivial
 
@@ -1071,7 +1091,7 @@ def selectRoots (modIdx : ModuleIdx) : CoreM (Array Root × MliState) := do
     let some info := env.find? n | continue
     let act := (withLost (toTy info.type)).run { modIdx, bind := true }
       |>.run mliState
-    let ((ty, lost), mliState') ← act.run'
+    let ((ty, lost), mliState') ← translating modIdx n act.run'
     let ty := ty.without lost
     if ty.isErased || (Meta.isInstanceCore env n && ty.hasObj) then continue
     mliState := mliState'
