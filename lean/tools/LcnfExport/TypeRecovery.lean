@@ -520,11 +520,12 @@ def atBinders (args : Array (Arg .pure)) (positions : Array Nat)
 /-- Adds to `found` the terms that the variables `unknown` of `pattern`
 denote if a value of Lean type `actual` has type `pattern`. Only the
 arguments of an inductive type are compared, since two applications of such a
-type are equal only if their arguments are. A variable keeps the first term
-found for it if the later ones are equal to it: definitionally, or up to
-universe levels, which the mono code does not have. Otherwise the code has
-cast one of the values, and the variable stays unknown: it then denotes
-itself in `found`. -/
+type are equal only if their arguments are. A value of a structure that Lean
+compiles to its field may have the type of that field. A variable keeps the
+first term found for it if the later ones are equal to it: definitionally,
+or up to universe levels, which the mono code does not have. Otherwise the
+code has cast one of the values, and the variable stays unknown: it then
+denotes itself in `found`. -/
 partial def matchLeanType (unknown : Array FVarId) (pattern actual : Expr)
     (found : Std.HashMap FVarId Expr) : MetaM (Std.HashMap FVarId Expr) := do
   -- The type of a borrowed parameter is annotated.
@@ -542,8 +543,17 @@ partial def matchLeanType (unknown : Array FVarId) (pattern actual : Expr)
   let actual ← Meta.withTransparency .all (Meta.whnf actual)
   let ps := pattern.getAppArgs
   let as := actual.getAppArgs
-  if !actual.getAppFn.isConstOf typeName || ps.size != as.size then
-    return found
+  if !actual.getAppFn.isConstOf typeName then
+    -- The code passes, for a structure that Lean compiles to its field,
+    -- that field (see `representedType`). An instance of `Inhabited α` is
+    -- the default value, of type `α`.
+    let some info ← hasTrivialStructure? typeName | return found
+    let some fields := ctorTypeAt? (← getEnv) info.ctorName pattern
+      | return found
+    let some field := (getParamTypes fields)[info.fieldIdx]? | return found
+    if field.hasLooseBVars then return found
+    return ← matchLeanType unknown field actual found
+  if ps.size != as.size then return found
   let mut found := found
   for p in ps, a in as do
     found ← matchLeanType unknown p a found

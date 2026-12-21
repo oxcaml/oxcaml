@@ -3433,14 +3433,15 @@ END
 check_lost_ctoridx_position() {
   cat > Lostplace.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
-structure Wrap (α : Type) where val : α
-@[noinline] def unwrap {α} (w : Wrap α) : α := w.val
-def mixed : List Mixed := [.none, .one 3, .some]
+class Source (α : Type) where get : Nat → α
+instance : Source Mixed := ⟨fun n => .one n⟩
+@[noinline, nospecialize] def fetch {α : Type} [Source α] (n : Nat) : α :=
+  Source.get n
 
-def indices : List Nat :=
-  mixed.map fun m => (unwrap ⟨m⟩).ctorIdx
+def indices (ns : List Nat) : List Nat :=
+  ns.map fun n => (fetch (α := Mixed) n).ctorIdx
 END
-  fails_with "Lostplace.lean:6:0: module Lostplace, declaration \
+  fails_with "Lostplace.lean:7:0: module Lostplace, declaration \
 List.mapTR.loop._at_.indices.spec_0: cannot compile a constructor index" \
     "${ocamlopt[@]}" "${flags[@]}" -c Lostplace.lean
 }

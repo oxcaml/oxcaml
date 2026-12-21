@@ -120,6 +120,27 @@ def thriceIndices (xs : Array Nat) : Array Nat :=
 def nestedIndices (xs : Array (Array Shape)) : Array (Array Nat) :=
   xs.map fun ys => (ys.map nextShape).map (·.ctorIdx)
 
+/-! The result of a function whose type parameter only an instance of
+`Inhabited` determines. In the code that Lean stores for a function marked
+`@[inline]`, `panic` is such a function. -/
+
+instance : Inhabited Shape := ⟨.dot⟩
+
+@[inline] def optionIndex (s : Option Shape) : Nat := s.get!.ctorIdx
+
+@[inline] def headIndex (xs : List Shape) : Nat := xs.head!.ctorIdx
+
+/-! The argument of a function that takes a structure with one field, which
+Lean compiles to that field. -/
+
+structure Wrap (α : Type) where
+  val : α
+
+@[noinline] def unwrap {α : Type} (w : Wrap α) : α := w.val
+
+def unwrappedIndices (xs : List Shape) : List Nat :=
+  xs.map fun s => (unwrap ⟨s⟩).ctorIdx
+
 /-! The result of a function that Lean calls without its unused parameter,
 applied to an element of a mapped array. -/
 
@@ -148,6 +169,9 @@ def main (args : List String) : IO Unit := do
   IO.println s!"mapped: {shapeIndices shapeArray}"
   IO.println s!"paints: {(paintsOf shapeArray).map (·.ctorIdx)}"
   IO.println s!"tagged: {taggedShapes tagged.toArray}"
+  IO.println s!"option: {shapeArray.toList.map fun s => optionIndex (some s)}"
+  IO.println s!"head: {shapeArray.toList.map fun s => headIndex [s]}"
+  IO.println s!"unwrapped: {unwrappedIndices shapeArray.toList}"
   IO.println s!"picked: {pickedIndices shapeArray}"
   IO.println s!"shifted: {shiftedIndices shapeArray}"
   IO.println s!"made: {madeIndices (Array.range 9)}"
