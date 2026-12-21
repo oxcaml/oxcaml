@@ -518,8 +518,8 @@ module Stdlib = struct
       with
       | Exit -> None
 
-    (* "%opaque" rather than "%array_to_iarray", which the boot compiler does
-       not know. *)
+    (* [%opaque] rather than [%array_to_iarray], which is not
+       upstream-compatible. *)
     external unsafe_of_array : 'a array -> 'a iarray = "%opaque"
 
     let of_list_map f l = unsafe_of_array (Array.of_list_map f l)
