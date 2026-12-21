@@ -27,12 +27,34 @@ the inputs of the compiler.
     that is a proof, a type or a proposition, a private constructor, or a
     field whose type contains `Lean_value.t`.
   - A type that has a field of type `int#` is private (see D3).
+  - An integer of at most 32 bits has an abstract type of `Lean_types`,
+    whose conversion from `int` checks the range (see D3).
   - `Decidable p` is `Lean_value.t`, since Lean code that receives `true`
     relies on `p`.
   - A declaration that takes a proof has no value in the interface, and a
     function type that takes a proof is `Lean_value.t`.
     `def convert {α β : Type} (eq : α = β) (x : α) : β`, which was
     `unit -> unit -> unit -> 'a -> 'b`, is no longer exported.
+  - A value whose Lean type has no OxCaml type is a `Lean_value.t` where
+    Lean code supplies it, and a `Lean_value.unchecked` where OxCaml code
+    supplies it: in an argument of a Lean function, in the result of a
+    function that OxCaml code passes, and so on through each arrow. A
+    client that passes a value from one Lean function to another names the
+    conversion `Lean_value.unchecked`, which states that the value has the
+    Lean type that the Lean code expects. Without it a `Fin 9` no longer
+    passes for a `Fin 3`.
+  - A pure function that OxCaml code supplies is a
+    `Lean_value.unchecked_pure`, also obtained by a conversion, which
+    states that the function is pure. Compiled Lean code uses a proof about
+    the result of one call for the result of another. An action of `IO`
+    that Lean code supplies, or an OxCaml function with a counter, no
+    longer passes for a pure function. Actions are OxCaml functions in
+    both directions.
+  - A declared type applied to a type of one of these two kinds is
+    `Lean_value.t` as a whole, since the position of the argument does not
+    show who supplies its values: a client reads and writes an
+    `IO.Ref (Fin 3)` through polymorphic Lean functions. A type with a
+    field whose type contains that of a pure function is private.
 - **What it costs.** Of the 2,689 interfaces of `Init`, `Std` and `Lean`,
   1,126 change. The types that a client can build (records, variants and
   abbreviations) go from 2,902 to 1,517. Another 359 are private, and 814
@@ -41,24 +63,28 @@ the inputs of the compiler.
   `Lean_value.t` from 24,316 to 20,344. A user's module of functions over
   numbers, strings, lists, options, and structures and inductive types
   without proofs keeps its interface, except that a type with a field that
-  is a `Bool`, a `Char`, an enumeration or a small integer is private.
-- **What remains: a `Lean_value.t` is not checked.** A client can pass a
-  value of type `Lean_value.t`, or of a type that contains it, from one
-  Lean function to another that expects a value of another Lean type.
-  `Fin 3` and `Fin 4` are both `Lean_value.t`. Such a client names neither
-  `Obj` nor `Lean_value.t`, and the Lean code can then crash. The guide
-  asks the client to pass such a value back only at its own Lean type.
-  6,129 values of the three libraries take such an argument.
-- **What would close it.** Either of two changes to the generator. The
-  first prints `Lean_value.t` differently where the client supplies the
-  value (an argument, the result of a function that the client passes),
-  as a second abstract type of `Lean_value` with an explicit conversion
-  from `Lean_value.t`. A client that passes such a value then names the
-  conversion. The second leaves out every declaration that takes such an
-  argument. Both change which Lean declarations OxCaml code can call, and
-  how.
+  is a `Bool`, a `Char`, an enumeration, a small integer or a pure
+  function is private. The two types for the values that OxCaml code
+  supplies, and the types of the small integers, change 992 interfaces.
+  6,049 values take a `Lean_value.unchecked`. 3,506 values take a
+  `Lean_value.unchecked_pure`: every function that takes a function, and
+  every function that takes an instance of a class such as `BEq α`. In
+  753 values a declared type applied to one of these types is now
+  `Lean_value.t` (a reference in 310 of them, an iterator in 144, an
+  `Except` in 70). Another 44 types are private (403), and two instances
+  are no longer exported. A client that passes a function, or a value of a
+  type such as `Fin n`, to Lean code now names a conversion: the demo and
+  the clients of four driver checks changed.
+- **What remains.** The obligations of the two conversions are not
+  checked: a client that names `Lean_value.unchecked` or
+  `Lean_value.unchecked_pure` answers for the Lean type of the value, or
+  for the purity of the function. The guide lists what the types do not
+  rule out ("What OxCaml code must not do"): a cyclic value, a function
+  that waits for the thunk or the task that runs it, the unchecked
+  features of OxCaml (`Obj`, `external`, `Marshal`), and the other modules
+  of the runtime.
 - **Other ways in which a typed client makes a program go wrong.** A
-  number out of range (D3). A value with mutable parts that Lean code
+  value with mutable parts that Lean code
   shares (D2: bytes, arrays and hash tables are merged as references are).
   A string that is not valid UTF-8, which the guide forbids:
   `String.toList` and `String.back` do not terminate on some such strings.
@@ -71,8 +97,9 @@ the inputs of the compiler.
   private instead of abstract, so that a client reads its fields. OxCaml
   infers the variance of a private type from the fields that it sees, and
   an erased field can constrain a type parameter in another way. A type
-  such as `Fin n` could be a number where Lean code returns it, and
-  `Lean_value.t` only where a client supplies it. A declaration could be
+  such as `Fin n` could be a number where Lean code returns it, now that
+  an interface distinguishes that position from the one where a client
+  supplies the value. A declaration could be
   exported where its proof parameters are known not to matter to the
   compiled code.
 - **Related, fixed.** Declarations marked `unsafe` are no longer
@@ -96,22 +123,30 @@ the inputs of the compiler.
   witness), or wrap foreign values so that the traversal does not look
   inside them.
 
-### D3. An exported `UInt32 → Nat` takes any `int`
+### D3. A small integer in an unboxed field is the number that Lean stores
 
-- **What happens.** `def toNat (x : UInt32) : Nat` is exported as
-  `int -> Lean_types.Nat.t`. A client can pass `-1` and get a negative
-  `Nat`, which the abstract `Nat` type is supposed to rule out. The same
-  holds for `UInt8` and `UInt16`. Lean code that relies on the range goes
-  wrong: a `UInt8` that indexes an array of 256 elements reads beyond it.
-  `UInt8`, `UInt16` and `UInt32` are also one OxCaml type, so a client can
-  pass an `Array UInt32` where Lean expects an `Array UInt8`. `Char` is
-  not affected: it is `Uchar.t`, which only has the valid characters.
-- **Why deferred.** This needs the same decision as D1 and D2. The
-  interface exports bounded unsigned types as `int` and trusts the client.
-  A fix changes the OxCaml type of these integers for every client.
-- **What would fix it.** Export `UInt8`, `UInt16` and `UInt32` as three
-  abstract types of `Lean_types` with checked constructors, or wrap each
-  exported function so that it checks or masks such arguments.
+- **What is done.** `UInt8`, `UInt16`, `UInt32`, `Int8`, `Int16` and
+  `Int32` are abstract types of `Lean_types`, each with a conversion from
+  `int` that raises `Invalid_argument` outside the range of the Lean type,
+  and a conversion to `int`. `def toNat (x : UInt32) : Nat` is
+  `Lean_types.Uint32.t -> Lean_types.Nat.t`. A client can no longer pass
+  `-1` and obtain a negative `Nat`, index an array of 256 elements with a
+  `UInt8` that exceeds 255, or pass an `Array UInt32` where Lean expects
+  an `Array UInt8`. Lean stores a signed integer as the unsigned integer
+  with the same bits. The conversions of the signed types take and return
+  the signed number, so a client no longer reads 255 for the `Int8` -1.
+  560 values of `Init`, `Std` and `Lean` have one of the six types in
+  their signatures. The other types of numbers have exactly the values of
+  their OxCaml types (`UInt64` and `Int64` are `int64`, `USize` and
+  `ISize` are `nativeint`), and `Char` is `Uchar.t`, which only has the
+  valid characters.
+- **What remains.** A field that Lean stores unboxed in at most 32 bits
+  has the type `int#`, and its type is private. A client reads the number
+  that Lean stores: for a field of type `Int8`, `Int16` or `Int32`, the
+  unsigned number with the same bits. The guide states this.
+- **What would fix it.** A conversion from `int#` in each module of
+  `Lean_types`. The interface of `Lean_types` would then name an unboxed
+  type, which the formatter used for that file does not parse.
 - **Related, fixed.** `getObjTagNat` on an immediate no longer returns a
   negative or 64-bit `Nat`. A field that Lean stores unboxed in at most 32
   bits (a `Bool`, a `Char`, an enumeration, a `UInt8`, a `UInt16` or a

@@ -133,9 +133,13 @@ Each Lean module has a generated interface, which is written to
 | `Bool`, `Unit`, `String` | `bool`, `unit`, `string` |
 | `Nat`, `Int` | `Lean_types.Nat.t`, `Lean_types.Int.t` (arbitrary precision) |
 | `Array α` | `'a Lean_types.Array.t` |
-| `Float`, `UInt64`, ... | `float`, `int64`, ... |
+| `Float`, `Float32` | `float`, `float32` |
+| `UInt64`, `Int64`, `USize`, `ISize` | `int64`, `int64`, `nativeint`, `nativeint` |
+| `UInt8`, `UInt16`, `UInt32`, `Int8`, `Int16`, `Int32` | `Lean_types.Uint8.t`, `Lean_types.Uint16.t`, `Lean_types.Uint32.t`, `Lean_types.Int8.t`, `Lean_types.Int16.t`, `Lean_types.Int32.t` (see "Small integers" below) |
+| `Char` | `Lean_types.Char.t`, which is `Uchar.t` |
 | `IO α` | `unit -> ('a, io_error) result` |
-| `Fin n`, `Vector α n`, `{ x // p x }`, `Std.HashMap α β` | `Lean_value.t` (see "What OxCaml code may build" below) |
+| a function `α → β` | `'a -> 'b` where Lean code supplies it, `('a -> 'b) Lean_value.unchecked_pure` where OxCaml code supplies it (see "Values that OxCaml code supplies" below) |
+| `Fin n`, `Vector α n`, `{ x // p x }`, `Std.HashMap α β` | `Lean_value.t` where Lean code supplies the value, `Lean_value.unchecked` where OxCaml code supplies it (see "What OxCaml code may build" and "Values that OxCaml code supplies" below) |
 | `IO.Ref α` | `(unit, 'a) Init__System__ST.st_ref` |
 | a type OxCaml cannot express | an abstract type or `Lean_value.t` |
 
@@ -170,7 +174,8 @@ is
 A type that has a field of type `int#` is private, because `int#` has more
 values than such a field can contain. OxCaml code reads the fields of its
 values and matches on its constructors, and obtains the values from Lean
-functions.
+functions. A field of type `Int8`, `Int16` or `Int32` contains the unsigned
+number with the same bits: 255 for the `Int8` -1.
 
 **Names.** When several declarations of a module would have the same
 OxCaml name, the declaration whose Lean name is spelt as that OxCaml name
@@ -220,7 +225,13 @@ code can build only where every such value is a value of the Lean type.
   type from Lean functions and passes them back. Lean's projections are not
   exported, so to read a field it calls a Lean function that returns the
   field.
-- A type that has a field of type `int#` is private (see "Fields").
+- A type that has a field of type `int#` is private (see "Fields"). So
+  is a type that has a field whose type contains the type of a pure
+  function, such as `structure Handler where run : Nat → Nat`: OxCaml
+  code could otherwise store a function that is not pure (see "Values that
+  OxCaml code supplies"). OxCaml code reads such a field and calls the
+  function. A field that is an action, such as `run : Nat → IO Unit`, does
+  not make its type private.
 - `Decidable p` is `Lean_value.t`, not `bool`: Lean code that receives
   `true` relies on `p`.
 - A declaration that takes a proof has no value in the interface, whether
@@ -249,11 +260,109 @@ without using `Obj`. The interface therefore follows two rules.
   `unit -> Lean_types.Nat.t -> Lean_value.t -> Lean_value.t`. An instance
   whose type loses a variable in this way is not exported.
 
-A value of type `Lean_value.t` that comes from Lean code may only be passed
-back to Lean code where Lean expects a value of the same Lean type. The same
-holds for a value whose type contains `Lean_value.t`, such as a
-`Lean_value.t list`. The compiler does not check this: `Fin 3` and `Fin 4`
-are both `Lean_value.t`.
+**Values that OxCaml code supplies.** An interface distinguishes the
+values that Lean code supplies to OxCaml code from those that OxCaml code
+supplies to Lean code. Lean code supplies the value of a declaration.
+OxCaml code supplies the arguments of a Lean function, and Lean code
+supplies its result. For a function that OxCaml code passes, it is the
+reverse. The parts of a tuple, a list, an option, an array, a thunk, a task
+and the result of an `IO` action are supplied as the whole is. Two kinds of
+value have one type where Lean code supplies them and another where OxCaml
+code does, because compiled Lean code relies on a property of them that
+nothing checks. In each case OxCaml code obtains the second type only by a
+conversion of `Lean_value`, which states that the property holds.
+
+- **A value whose Lean type has no OxCaml type** is a `Lean_value.t` where
+  Lean code supplies it and a `Lean_value.unchecked` where OxCaml code
+  supplies it. With
+
+  ```lean
+  def last : Fin 3 := 2
+  def pick (i : Fin 3) : String := #["x", "y", "z"][i]
+  ```
+
+  the interface has `val last : Lean_value.t` and
+  `val pick : Lean_value.unchecked -> string`, and OxCaml code writes
+  `pick (Lean_value.unchecked last)`. The conversion states that the value
+  has the Lean type that the Lean code expects, with the same parameters.
+  `Fin 3` and `Fin 9` are both `Lean_value.t`. If `pick` receives a
+  `Fin 9`, the program ends with an internal panic, and other Lean code
+  can crash.
+- **A pure function** is an OxCaml function where Lean code supplies it
+  and a `Lean_value.unchecked_pure` where OxCaml code supplies it.
+  `def twice (f : Nat → Nat) (x : Nat) : Nat := f (f x)` is
+
+  ```ocaml
+  val twice :
+    (Lean_types.Nat.t -> Lean_types.Nat.t) Lean_value.unchecked_pure ->
+    Lean_types.Nat.t ->
+    Lean_types.Nat.t
+  ```
+
+  and OxCaml code writes `twice (Lean_value.unchecked_pure f) x`. The
+  conversion states that the function returns the same result whenever it
+  is applied to the same arguments, and has no effect that the program
+  observes. Compiled Lean code may call the function once where the source
+  calls it twice. It also uses a proof about the result of one call for
+  the result of another, so with a function that returns a different
+  result each time it can use an index that is outside an array, and the
+  program ends with an internal panic. A function that Lean code supplied
+  also needs the conversion to be passed back.
+
+  An action is an OxCaml function in both directions, since it may have
+  effects: `IO α`, `BaseIO α` and `ST σ α` are `unit -> ...`, and
+  `Nat → IO Unit` is `Lean_types.Nat.t -> unit -> ...`. An action that
+  Lean code supplied does not pass for a pure function: `BaseIO String`
+  and `Unit → String` are both `unit -> string` where Lean code supplies
+  them, and only the second may be passed where Lean code expects a
+  `Unit → String`. An action of `ST` for every state, `∀ σ, ST σ α`, is a
+  pure function, since `runST` runs it as a pure computation.
+
+To pass a list of such values, OxCaml code converts each of them:
+`List.map Lean_value.unchecked l`. It converts the elements of an array
+through `Lean_types.Array.to_list` and `Lean_types.Array.of_list`, the
+value of a thunk with `Init__Core.thunk_map`, and the value of a task with
+`Init__Core.task_map_list` applied to a list of one task.
+
+A declared type applied to a type of one of these two kinds is
+`Lean_value.t` as a whole: `IO.Ref (Fin 3)`, `Except String (Fin 3)` and
+`Named (Nat → Nat)` are `Lean_value.t`. The position of such a type does
+not show who supplies the values inside it. OxCaml code both reads and
+writes a reference through Lean functions that are polymorphic in its
+contents, and could write a `Fin 9` to a reference to a `Fin 3`. OxCaml
+code passes such a value back with `Lean_value.unchecked`, and calls a
+Lean function to read it.
+
+**Small integers.** `UInt8`, `UInt16`, `UInt32`, `Int8`, `Int16` and
+`Int32` are abstract types of `Lean_types`, since an OxCaml `int` has more
+values than any of them and compiled Lean code relies on their ranges. Each
+has two conversions. `of_int` raises `Invalid_argument` for a number
+outside the range of the Lean type: `Lean_types.Uint8.of_int 256` and
+`Lean_types.Int8.of_int 128` raise. `to_int` returns the number. For a
+signed type, both conversions use the signed number:
+`Lean_types.Int8.of_int (-1)` is the `Int8` -1, and `to_int` returns -1
+for it. An unboxed field shows what Lean stores instead (see "Fields").
+`UInt64` and `Int64` are both `int64`, and `USize` and `ISize` are both
+`nativeint`. Every value of these OxCaml types is a value of the Lean
+type: the `int64` -1 is the `UInt64` 18446744073709551615.
+
+**What OxCaml code must not do.** The types of an interface do not rule
+out the following, and compiled Lean code does not check for it.
+
+- **A cyclic value.** Lean values are finite. OxCaml code can build a
+  cyclic value of a recursive type or a cyclic list, as in
+  `let rec c = Link (c, n)`. A Lean function that traverses such a value
+  does not terminate, or ends the program with
+  `Stack overflow detected. Aborting.`
+- **A function that waits for itself.** A function that OxCaml code passes
+  to Lean code must not force the thunk that it computes, or wait for the
+  task that runs it, which it could reach through a reference. The program
+  then waits indefinitely.
+- **The unchecked features of OxCaml.** `Obj`, an `external` declaration
+  and `Marshal` can produce a value of an abstract type of `Lean_types` or
+  `Lean_value` that their conversions would not return. Such a value has
+  the effect of a conversion whose obligation does not hold.
+- **The other modules of the runtime** (see "Limitations").
 
 The generated interface is always used. A hand-written interface is an
 error, whether it is `Foo.mli` beside `Foo.lean` or at the path of the
@@ -307,7 +416,8 @@ any unit.
 Lean values are ordinary OxCaml heap values, managed by the OxCaml garbage
 collector. A Lean list is an OxCaml list. OxCaml code can build Lean data
 with the constructors that an interface declares and pattern-match on it,
-and OxCaml closures can be passed where Lean expects functions.
+and OxCaml closures can be passed where Lean expects functions (see "Values
+that OxCaml code supplies").
 
 A program whose entry point is OxCaml code calls
 `Lean_program.start ()` once, after the Lean modules have been
@@ -909,10 +1019,10 @@ annotation.
   "What OxCaml code may build"). OxCaml code cannot supply the bound of a
   `Fin n`, the property of a subtype `{ x // p x }` or the invariant of a
   structure, so it obtains such values from Lean code. Three things are
-  not checked. A value of type `Lean_value.t`, or of a type that contains
-  it, must be passed back only where Lean expects a value of the same Lean
-  type. A number passed where Lean expects a `UInt8`, a `UInt16` or a
-  `UInt32` must be in the range of that type. A string must be valid
+  not checked. A value passed with `Lean_value.unchecked` must have the
+  Lean type that the Lean code expects. A function passed with
+  `Lean_value.unchecked_pure` must be pure (see "Values that OxCaml code
+  supplies" for both). A string must be valid
   UTF-8, as described below. A value of type `unit` that Lean code gives
   to OxCaml code is not always `()`. Where the Lean type is
   a type, a proof or the state of the world of an `IO` action, the value is
@@ -926,7 +1036,8 @@ annotation.
   and OxCaml code can refer to them. They are not an interface for OxCaml code. Their functions do not
   check their arguments, and misuse can break invariants on which Lean
   code relies. Generated interfaces also name `Lean_value.t`, the type
-  that the runtime gives to a Lean value of any type.
+  that the runtime gives to a Lean value of any type, and the two types of
+  `Lean_value` for values that OxCaml code supplies.
 - **A constructor index that has no type.** The compiler needs the type of
   each value whose constructor index is computed (`T.ctorIdx`, which
   derived instances also use), and Lean's compiled code does not name it.

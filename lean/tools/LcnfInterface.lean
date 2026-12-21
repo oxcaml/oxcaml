@@ -462,8 +462,10 @@ def isTypeBinder (type : Expr) : MetaM Bool := do
 where every value that the client can build is a value of the Lean type.
 Anything else is abstract, private or `Lean_value.t`, and a declaration that
 takes a proof is not exported. In `Init`, `Std` and `Lean`, a client can no
-longer build 1,385 of 2,902 types, and 3,972 of 24,316 values lose their
-typed signature. What the typed interface may export is the decision D1 of
+longer build 1,432 of 2,902 types, and 3,985 of 24,316 values lose their
+typed signature. A client names a conversion to pass a value that has no
+OxCaml type (6,049 values take one) or a pure function (3,506 values). What
+the typed interface may export is the decision D1 of
 LEAN-KNOWN-ISSUES.md. -/
 
 /-- Whether every parameter of an inductive type is a type. An OxCaml type
