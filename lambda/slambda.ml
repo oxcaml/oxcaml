@@ -801,7 +801,7 @@ let expect_not_missing ~loc ~reason (a : 'a Or_missing.t) : 'a =
     errf "Expected value at %a@.to not be missing because %s"
       Location.print_loc_in_lowercase loc reason
 
-let product_array_kind ~loc elt_layout layouts =
+let product_array_kind ~loc elt_layout (layouts : layout iarray) =
   let unexpected layout =
     Misc.fatal_errorf
       "Slambda.product_array_kind: unexpected layout %a in product"
@@ -851,11 +851,23 @@ let product_array_kind ~loc elt_layout layouts =
     | Pvoid -> raise_error ~loc Unsupported_void_in_array
     | Ptop | Pbottom | Psplicevar _ -> unexpected layout
   in
-  match ignorable_kinds layouts with
-  | Some kinds -> Pgcignorableproductarray kinds
-  | None ->
-    Pgcscannableproductarray
-      (Misc.Stdlib.Iarray.to_list_map scannable_kind layouts)
+  match layouts with
+  | [| Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128 |]
+  | [| Punboxed_vector Unboxed_vec128;
+       Punboxed_vector Unboxed_vec128;
+       Punboxed_vector Unboxed_vec128;
+       Punboxed_vector Unboxed_vec128
+    |] ->
+    Pgcignorableproductarray
+      (Misc.Stdlib.Iarray.to_list_map
+         (fun _ -> Punboxedvector_ignorable Unboxed_vec128)
+         layouts)
+  | _ -> (
+    match ignorable_kinds layouts with
+    | Some kinds -> Pgcignorableproductarray kinds
+    | None ->
+      Pgcscannableproductarray
+        (Misc.Stdlib.Iarray.to_list_map scannable_kind layouts))
 
 let array_kind_of_element_layout ~loc elt_layout =
   match elt_layout with

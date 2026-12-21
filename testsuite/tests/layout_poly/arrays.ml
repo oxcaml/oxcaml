@@ -240,16 +240,52 @@ val pass_mixed : #(int * int32_u) with_array -> #(int * int32_u) array =
   <fun>
 |}]
 
-(* template array of #(int32x4# * int32x4#) *)
+(* Only flat products of two or four vec128s can represent split vectors. *)
 
-let vector (a : #(int32x4# * int32x4#)) =
+let vector2 (a : #(int32x4# * int32x4#)) =
+  let poly_ mk_pair x y = [| x ; y |] in
+  mk_pair a a
+
+let vector4 (a : #(int32x4# * int32x4# * int32x4# * int32x4#)) =
+  let poly_ mk_pair x y = [| x ; y |] in
+  mk_pair a a
+[%%expect{|
+val vector2 : #(int32x4# * int32x4#) -> #(int32x4# * int32x4#) array = <fun>
+val vector4 :
+  #(int32x4# * int32x4# * int32x4# * int32x4#) ->
+  #(int32x4# * int32x4# * int32x4# * int32x4#) array = <fun>
+|}]
+
+let vector3 (a : #(int32x4# * int32x4# * int32x4#)) =
   let poly_ mk_pair x y = [| x ; y |] in
   mk_pair a a
 
 [%%expect{|
-Line 2, characters 26-37:
-2 |   let poly_ mk_pair x y = [| x ; y |] in
-                              ^^^^^^^^^^^
+Lines 2-3, characters 2-13:
+2 | ..let poly_ mk_pair x y = [| x ; y |] in
+3 |   mk_pair a a
+Error: Unboxed vector types are not yet supported in arrays of unboxed
+       products.
+|}]
+
+let nested_vector (a : #(#(int32x4# * int32x4#) * int64_u)) =
+  let poly_ mk_pair x y = [| x ; y |] in
+  mk_pair a a
+[%%expect{|
+Lines 2-3, characters 2-13:
+2 | ..let poly_ mk_pair x y = [| x ; y |] in
+3 |   mk_pair a a
+Error: Unboxed vector types are not yet supported in arrays of unboxed
+       products.
+|}]
+
+let nested_vectors (a : #(#(int32x4# * int32x4#) * #(int32x4# * int32x4#))) =
+  let poly_ mk_pair x y = [| x ; y |] in
+  mk_pair a a
+[%%expect{|
+Lines 2-3, characters 2-13:
+2 | ..let poly_ mk_pair x y = [| x ; y |] in
+3 |   mk_pair a a
 Error: Unboxed vector types are not yet supported in arrays of unboxed
        products.
 |}]
