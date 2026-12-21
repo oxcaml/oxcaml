@@ -31,9 +31,7 @@ end
 val stash : string ref option ref = {contents = None}
 module X :
   sig
-    val f :
-      string ref @ [< 'm & 'n] ->
-      string ref @ [> 'm | 'n mod many portable forkable unyielding stateless]
+    val f : string ref @ [< 'm] -> string ref @ [> 'm]
     val at_global : unit @ 'm -> unit @ [> dynamic]
     val at_local : unit @ 'm -> unit @ 'n
   end
