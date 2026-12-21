@@ -41,6 +41,8 @@ make -s test-one DIR=test-dir               # Run all tests in testsuite/tests/t
 make -s promote-one TEST=test-dir/path.ml   # Update expected test output
 make -s test                                # Run all tests in testsuite/tests
 make -s runtest                             # Run the Dune-based tests (OxCaml-specific)
+make -s runtest runtest_targets=@oxcaml/tests/foo/runtest  # ... in one directory
+make -s promote                             # Accept new output of Dune-based tests
 make -s ci                                  # Run the full suite, including runtest and test
 ```
 
