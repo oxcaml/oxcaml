@@ -412,8 +412,9 @@ def inlineAttrStr : Option InlineAttributeKind → String
 
 /-- `target` is the Lean declaration to call for an external function that is
 replaced by one (see `exportTarget?`). `isClosed` indicates that the
-declaration is a closed term moved out of another declaration, that is, a
-constant without effects, which is only computed if it is used. -/
+declaration is a constant without effects, which is only computed if it is
+used: a closed term moved out of another declaration, or a constant scalar
+that Lean's `explicitBoxing` pass boxed (see `lower`). -/
 def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none)
     (isClosed : Bool := false) : M Sexp := do
   let init ← if d.params.isEmpty then initFn? d.name else pure none

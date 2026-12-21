@@ -166,9 +166,10 @@ and alt = private
 type body = private
   | Code of code
   | Once of code
-      (** A closed term that Lean extracted from the declarations that use it.
-          This is a constant whose computation has no effects, and which does
-          not have to be computed unless it is used. *)
+      (** A constant whose computation has no effects, and which does not have
+          to be computed unless it is used. This is a closed term that Lean
+          extracted from the declarations that use it, or a constant scalar that
+          Lean boxed. *)
   | Extern of string
   | Init of Name.t
       (** A constant whose value is the result of running the named [IO] action
