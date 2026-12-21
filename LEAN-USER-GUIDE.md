@@ -851,19 +851,43 @@ annotation.
   that the runtime gives to a Lean value of any type.
 - **A constructor index whose type is lost.** A constructor index
   (`T.ctorIdx`, which derived instances also use) is rejected at compile
-  time if the type of the value is no longer known in the compiled code
-  and cannot be recovered. The type is recovered where it follows from
-  the type of a parameter of the declaration or of the result of a call,
-  including the type of a field that is computed from a constant, such as
-  the field `out : P.Out` of a `Step proto`. It is also recovered for such
-  a value that a lambda captures, or that a function receives which Lean
-  specialised for the declaration. It is not recovered where it depends on
-  a variable, such as that of `x : Kind b` after a match on `b`, for such
-  a field of a parameter of a lambda that Lean neither inlines nor
-  specialises, or where it comes from a type parameter that only an
-  instance argument determines. The error message states the location.
-  Compute the index in a `@[noinline]` function whose parameter has the
-  inductive type.
+  time if the compiler cannot be certain of the type of the value. Lean's
+  compiled code computes the index from the tag of the value, and does
+  not record the type where it depends on a type parameter or on a value.
+  The type is recovered where it follows from the type of a parameter of
+  the declaration, of a field or of the result of a call. This includes a
+  type that is computed from a constant, such as the field `out : P.Out`
+  of a `Step proto`, and a type that is computed from a value that the
+  code has matched on, such as `x : t.ty` in a branch of a match on `t`.
+  The type is also recovered for a value that a lambda captures, for a
+  value that a function receives which Lean specialised for the
+  declaration, for the elements that `xs.map f` passes to `f`, and for
+  the elements of the array that `xs.map f` returns. The following forms
+  are rejected:
+  - a value whose type parameter only an instance argument determines
+    (`fetch (α := T) n` for `fetch [Source α] : Nat → α`), unless the
+    class is `Inhabited`, or only a proof (`h ▸ x`);
+  - a value whose type depends on a variable that the code has not
+    matched on at that point. An index that every branch of a match
+    computes is such a value, because Lean moves it out of the match;
+  - a field whose type is computed from a value, in a parameter of a
+    lambda that Lean neither inlines nor specialises: a lambda that is
+    passed to a function marked `@[noinline]` or stored in a structure,
+    or a method of an instance;
+  - a value captured by a lambda that Lean shares with another
+    declaration, where the two declarations capture values of different
+    types;
+  - an element that `xs.map f`, `xs.mapM f`, `xs.mapIdx f` or
+    `xs.mapFinIdx f` passes to `f`, where `xs` is the result of a loop or
+    of a function that Lean specialised, as in `(xs.filter p).map f`, or
+    the result of `mapM` in a monad other than `Id`. Every other `map` of
+    the module with the same `f` is rejected with it, because Lean
+    compiles them to one function.
+
+  The error message states the location. In each case, compute the index
+  in a `@[noinline]` function whose parameter has the inductive type, and
+  call that function: `(xs.filter p).map index` for
+  `@[noinline] def index (s : Shape) : Nat := s.ctorIdx`.
 - **Functions with more than 126 parameters** are rejected, with an error
   that names the function.
 - **A constructor with a scalar field can have at most 254 other fields.**
