@@ -36,8 +36,8 @@ let unboxed_floats (r : float# t) = r
 (let
   (unboxed_floats =
      (function {nlocal = 0}
-       r[value<(consts ()) (non_consts ([0: float64, value<int>]))>]
-       : (consts ()) (non_consts ([0: float64, value<int>])) r))
+       r[value<(consts ()) (non_consts ([0: float64,value<int>]))>]
+       : (consts ()) (non_consts ([0: float64,value<int>])) r))
   (apply (field_imm 1 (global Toploop!)) "unboxed_floats" unboxed_floats))
 val unboxed_floats : float# t -> float# t = <fun>
 |}]
@@ -48,11 +48,8 @@ let products (r : #(int * float#) t) = r
   (products =
      (function {nlocal = 0}
        r[value<
-          (consts ())
-           (non_consts ([0: product value<int>, float64, value<int>]))>]
-       : (consts ())
-          (non_consts ([0: product value<int>, float64, value<int>]))
-       r))
+          (consts ()) (non_consts ([0: #(value<int>,float64),value<int>]))>]
+       : (consts ()) (non_consts ([0: #(value<int>,float64),value<int>])) r))
   (apply (field_imm 1 (global Toploop!)) "products" products))
 val products : #(int * float#) t -> #(int * float#) t = <fun>
 |}]
@@ -62,8 +59,8 @@ let voids (r : unit# t) = r
 (let
   (voids =
      (function {nlocal = 0}
-       r[value<(consts ()) (non_consts ([0: void, value<int>]))>]
-       : (consts ()) (non_consts ([0: void, value<int>])) r))
+       r[value<(consts ()) (non_consts ([0: void,value<int>]))>]
+       : (consts ()) (non_consts ([0: void,value<int>])) r))
   (apply (field_imm 1 (global Toploop!)) "voids" voids))
 val voids : unit# t -> unit# t = <fun>
 |}]
@@ -135,11 +132,11 @@ let either (v : float# inline) (w : float# inline) =
 (let
   (either =
      (function {nlocal = 0}
-       v[value<(consts (0)) (non_consts ([0: float64, value<int>]))>]
-       w[value<(consts (0)) (non_consts ([0: float64, value<int>]))>] : int
+       v[value<(consts (0)) (non_consts ([0: float64,value<int>]))>]
+       w[value<(consts (0)) (non_consts ([0: float64,value<int>]))>] : int
        (catch (if v (exit 11 v) (if w (exit 11 w) 0))
-        with (11 r[value<(consts ()) (non_consts ([0: float64, value<int>]))>])
-         (mixedfield 1  (float64,value<int>) r))))
+        with (11 r[value<(consts ()) (non_consts ([0: float64,value<int>]))>])
+         (mixedfield 1 (float64,value<int>) r))))
   (apply (field_imm 1 (global Toploop!)) "either" either))
 val either : float# inline -> float# inline -> int = <fun>
 |}]

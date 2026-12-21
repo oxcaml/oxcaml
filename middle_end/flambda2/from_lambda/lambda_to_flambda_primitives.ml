@@ -1910,7 +1910,8 @@ let mixed_field_index_and_kind ~machine_width ~prim_name index shape =
 
    Once we can box things as tagged immediates, the return type of this function
    must change. *)
-let block_shape_for_boxing ~prim_name (layout : L.layout) : L.layout list =
+let block_shape_for_boxing ~prim_name (layout : L.layout) : L.mixed_block_shape
+    =
   match layout with
   | Pvoid -> []
   | Punboxed_product layouts -> layouts
@@ -1968,7 +1969,7 @@ let convert_block_creation ~machine_width ~prim_name tag (shape : L.block_shape)
     in
     [Variadic (Make_block (Mixed (tag, kind_shape), mutability, mode), args)]
 
-let convert_block_unboxing ~machine_width tag (shape : L.layout list) mut
+let convert_block_unboxing ~machine_width tag (shape : L.mixed_block_shape) mut
     (arg : H.simple_or_prim) : H.expr_primitive list =
   let num_elements = List.length shape in
   let shape = Mixed_block_shape.of_layouts shape in

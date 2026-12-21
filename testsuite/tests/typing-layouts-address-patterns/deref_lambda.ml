@@ -11,12 +11,12 @@ let single x y = match x, y with deref_ a, _ -> a
 [%%expect{|
 (let
   (single =
-     (function {nlocal = 0} x? y? : #(?, int64)
+     (function {nlocal = 0} x? y? : #(?,bits64)
        (let
          (*match* =[value<(consts ()) (non_consts ([0: ?, ?]))>]
             (makeblock 0 x y))
-         (make_unboxed_product #(?, int64) *match*
-           (idx_mixed_field  (?,?) 0 )))))
+         (make_unboxed_product #(?, bits64) *match*
+           (idx_mixed_field (?,?) 0 )))))
   (makeblock 0 single))
 val single : 'a -> 'b -> 'a addr_imm = <fun>
 |}]
@@ -29,22 +29,22 @@ let shared x y =
 [%%expect{|
 (let
   (shared =
-     (function {nlocal = 0} x? y[value<int>] : #(#(?, int64), ?)
+     (function {nlocal = 0} x? y[value<int>] : #(#(?,bits64),?)
        (let
          (t =[value<(consts ()) (non_consts ([0: ?, value<int>]))>]
             (makeblock 0 (?,value<int>) x y))
-         (if (%int_notequal (mixedfield 1  (?,?) t) 0)
-           (make_unboxed_product #(#(?, int64), value<
+         (if (%int_notequal (mixedfield 1 (?,?) t) 0)
+           (make_unboxed_product #(#(?,bits64), value<
                                                  (consts ())
                                                   (non_consts ([0: ?,
                                                                 value<int>]))>)
-             (make_unboxed_product #(?, int64) t (idx_mixed_field  (?,?) 0 ))
+             (make_unboxed_product #(?, bits64) t (idx_mixed_field (?,?) 0 ))
              t)
-           (make_unboxed_product #(#(?, int64), value<
+           (make_unboxed_product #(#(?,bits64), value<
                                                  (consts ())
                                                   (non_consts ([0: ?,
                                                                 value<int>]))>)
-             (make_unboxed_product #(?, int64) t (idx_mixed_field  (?,?) 0 ))
+             (make_unboxed_product #(?, bits64) t (idx_mixed_field (?,?) 0 ))
              t)))))
   (makeblock 0 shared))
 val shared : 'a -> int -> #('a addr_imm * ('a * int)) = <fun>
@@ -55,12 +55,12 @@ let let_tuple x y = let (deref_ a, _) = (x, y) in a
 [%%expect{|
 (let
   (let_tuple =
-     (function {nlocal = 0} x? y? : #(?, int64)
+     (function {nlocal = 0} x? y? : #(?,bits64)
        (let
          (*match* =[value<(consts ()) (non_consts ([0: ?, ?]))>]
             (makeblock 0 x y))
-         (make_unboxed_product #(?, int64) *match*
-           (idx_mixed_field  (?,?) 0 )))))
+         (make_unboxed_product #(?, bits64) *match*
+           (idx_mixed_field (?,?) 0 )))))
   (makeblock 0 let_tuple))
 val let_tuple : 'a -> 'b -> 'a addr_imm = <fun>
 |}]
@@ -77,8 +77,8 @@ let stack_match (x : int) y =
            (*match* =[value<(consts ()) (non_consts ([0: value<int>, ?]))>]
               (makelocalblock 0 (value<int>,?) x y))
            ((get_ptr_imm ?)
-             (make_unboxed_product #(?, int64) *match*
-               (idx_mixed_field  (?,?) 0 )))))))
+             (make_unboxed_product #(?, bits64) *match*
+               (idx_mixed_field (?,?) 0 )))))))
   (makeblock 0 stack_match))
 val stack_match : int -> 'a -> int = <fun>
 |}]
@@ -94,8 +94,8 @@ let stack_let (x : int) y =
            (*match* =[value<(consts ()) (non_consts ([0: value<int>, ?]))>]
               (makelocalblock 0 (value<int>,?) x y))
            ((get_ptr_imm ?)
-             (make_unboxed_product #(?, int64) *match*
-               (idx_mixed_field  (?,?) 0 )))))))
+             (make_unboxed_product #(?, bits64) *match*
+               (idx_mixed_field (?,?) 0 )))))))
   (makeblock 0 stack_let))
 val stack_let : int -> 'a -> int = <fun>
 |}]
@@ -109,8 +109,8 @@ let in_element r y = match r, y with ({ f = deref_ a; _ }, _) -> a
 type r = { mutable f : float#; g : string; }
 (let
   (in_element =
-     (function {nlocal = 0} r y? : #(?, int64)
-       (make_unboxed_product #(?, int64) r (idx_mixed_field  (float64,?) 0 ))))
+     (function {nlocal = 0} r y? : #(?,bits64)
+       (make_unboxed_product #(?, bits64) r (idx_mixed_field (float64,?) 0 ))))
   (makeblock 0 in_element))
 val in_element : r -> 'a -> float# addr = <fun>
 |}]
@@ -121,8 +121,8 @@ let tupled (deref_ a, _) = a
 (let
   (tupled =
      (function {nlocal = 0}
-       param[value<(consts ()) (non_consts ([0: ?, ?]))>] : #(?, int64)
-       (make_unboxed_product #(?, int64) param (idx_mixed_field  (?,?) 0 ))))
+       param[value<(consts ()) (non_consts ([0: ?, ?]))>] : #(?,bits64)
+       (make_unboxed_product #(?, bits64) param (idx_mixed_field (?,?) 0 ))))
   (makeblock 0 tupled))
 val tupled : 'a * 'b -> 'a addr_imm = <fun>
 |}]
@@ -139,18 +139,18 @@ type p = #{ x : string; y : float#; }
 type m = { mutable mp : p; }
 (let
   (mixed =
-     (function {nlocal = 0} param : #(?, int64)
-       (make_unboxed_product #(?, int64) param
-         (idx_mixed_field  (product  (?,float64)) 0 1))))
+     (function {nlocal = 0} param : #(?,bits64)
+       (make_unboxed_product #(?, bits64) param
+         (idx_mixed_field (#(?,float64)) 0 1))))
   (makeblock 0 mixed))
 val mixed : m -> float# addr = <fun>
 (let
   (deepen =
-     (function {nlocal = 0} param[#(?, int64)] : #(?, int64)
-       (make_unboxed_product #(?, int64)
-         (unboxed_product_field 0 #(?, int64) param)
-         (idx_deepen product  (?,float64) 1
-           (unboxed_product_field 1 #(?, int64) param)))))
+     (function {nlocal = 0} param[#(?,bits64)] : #(?,bits64)
+       (make_unboxed_product #(?, bits64)
+         (unboxed_product_field 0 #(?, bits64) param)
+         (idx_deepen #(?,float64) 1
+           (unboxed_product_field 1 #(?, bits64) param)))))
   (makeblock 0 deepen))
 val deepen : p addr -> float# addr = <fun>
 |}]
@@ -166,14 +166,14 @@ let alias = function
 type o = { mutable oo : int option; }
 (let
   (alias =
-     (function {nlocal = 0} param : #(?, #(?, int64))
+     (function {nlocal = 0} param : #(?,#(?,bits64))
        (let (*match* =o? (field_mut 0 param))
          (if (isint *match*)
-           (make_unboxed_product #(value<int>, #(?, int64)) 0
-             (make_unboxed_product #(?, int64) param (idx_field 0)))
-           (make_unboxed_product #(value<int>, #(?, int64))
+           (make_unboxed_product #(value<int>, #(?,bits64)) 0
+             (make_unboxed_product #(?, bits64) param (idx_field 0)))
+           (make_unboxed_product #(value<int>, #(?,bits64))
              (field_imm 0 *match*)
-             (make_unboxed_product #(?, int64) param (idx_field 0)))))))
+             (make_unboxed_product #(?, bits64) param (idx_field 0)))))))
   (makeblock 0 alias))
 val alias : o -> #(int * int option addr) = <fun>
 |}]
@@ -183,14 +183,13 @@ let alias_single x y = match x, y with ((v as deref_ a), _) -> #(v, a)
 [%%expect{|
 (let
   (alias_single =
-     (function {nlocal = 0} x? y? : #(?, #(?, int64))
+     (function {nlocal = 0} x? y? : #(?,#(?,bits64))
        (let
          (*match* =[value<(consts ()) (non_consts ([0: ?, ?]))>]
             (makeblock 0 x y))
-         (make_unboxed_product #(?, #(?, int64))
-           (mixedfield 0  (?,?) *match*)
-           (make_unboxed_product #(?, int64) *match*
-             (idx_mixed_field  (?,?) 0 ))))))
+         (make_unboxed_product #(?, #(?,bits64)) (mixedfield 0 (?,?) *match*)
+           (make_unboxed_product #(?, bits64) *match*
+             (idx_mixed_field (?,?) 0 ))))))
   (makeblock 0 alias_single))
 val alias_single : 'a -> 'b -> #('a * 'a addr_imm) = <fun>
 |}]

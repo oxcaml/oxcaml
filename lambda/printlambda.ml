@@ -19,15 +19,15 @@ open Primitive
 open Lambda
 
 let unboxed_integer_suffix = function
-  | Untagged_int8 -> "int8"
-  | Untagged_int16 -> "int16"
-  | Untagged_int -> "int"
-  | Unboxed_nativeint -> "nativeint"
-  | Unboxed_int32 -> "int32"
-  | Unboxed_int64 -> "int64"
+  | Untagged_int8 -> "bits8"
+  | Untagged_int16 -> "bits16"
+  | Untagged_int -> "untagged_immediate"
+  | Unboxed_nativeint -> "word"
+  | Unboxed_int32 -> "bits32"
+  | Unboxed_int64 -> "bits64"
 
 let unboxed_float_suffix = function
-  | Unboxed_float64 -> "float"
+  | Unboxed_float64 -> "float64"
   | Unboxed_float32 -> "float32"
 
 let unboxed_vector_suffix = function
@@ -169,53 +169,24 @@ let locality_mode ppf = function
   | Alloc_heap -> fprintf ppf "heap"
   | Alloc_local -> fprintf ppf "local"
 
-let mixed_block_field_with print_value_kind print_product ppf
-    (layout : layout) =
-  match layout with
-  | Pvalue vk -> print_value_kind ppf vk
-  | Punboxed_float Unboxed_float32 -> fprintf ppf "float32"
-  | Punboxed_float Unboxed_float64 -> fprintf ppf "float64"
-  | Punboxed_or_untagged_integer Untagged_int8 -> fprintf ppf "bits8"
-  | Punboxed_or_untagged_integer Untagged_int16 -> fprintf ppf "bits16"
-  | Punboxed_or_untagged_integer Unboxed_int32 -> fprintf ppf "bits32"
-  | Punboxed_or_untagged_integer Unboxed_int64 -> fprintf ppf "bits64"
-  | Punboxed_or_untagged_integer Unboxed_nativeint -> fprintf ppf "word"
-  | Punboxed_or_untagged_integer Untagged_int ->
-    fprintf ppf "untagged_immediate"
-  | Punboxed_vector Unboxed_vec128 -> fprintf ppf "vec128"
-  | Punboxed_vector Unboxed_vec256 -> fprintf ppf "vec256"
-  | Punboxed_vector Unboxed_vec512 -> fprintf ppf "vec512"
-  | Punboxed_mask -> fprintf ppf "mask"
-  | Pvoid -> fprintf ppf "void"
-  | Punboxed_product shape -> fprintf ppf "product %a" print_product shape
-  | Psplicevar id -> fprintf ppf "$%a" Layout_ident.print id
-  | Ptop -> fprintf ppf "top"
-  | Pbottom -> fprintf ppf "bottom"
-
-let rec constructor_mixed_field print_value_kind ppf layout =
-  mixed_block_field_with print_value_kind
-    (Format.pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@ ")
-       (constructor_mixed_field print_value_kind))
-    ppf layout
-
-let constructor_shape print_value_kind ppf shape =
+let rec constructor_shape print_value_kind ppf shape =
   match shape with
   | Constructor_shape_undetermined -> fprintf ppf "?"
   | Constructor_shape_uniform fields ->
      Format.pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@ ")
        print_value_kind ppf fields
   | Constructor_shape_mixed shape->
-    fprintf ppf "%a"
-      (Format.pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@ ")
-         (constructor_mixed_field print_value_kind)) shape
+    fprintf ppf "@[<hov 1>%a@]"
+      (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@,") layout)
+      shape
 
-let tag_and_constructor_shape print_value_kind ppf (tag, shape) =
+and tag_and_constructor_shape print_value_kind ppf (tag, shape) =
   fprintf ppf "@[<hov 1>[%d:@ %a]@]"
     tag
     (constructor_shape print_value_kind)
     shape
 
-let variant_kind print_value_kind ppf ~consts ~non_consts =
+and variant_kind print_value_kind ppf ~consts ~non_consts =
   fprintf ppf "@[<hov 1>(consts (%a))@ (non_consts (%a))@]"
     (Format.pp_print_list ~pp_sep:Format.pp_print_space Format.pp_print_int)
     consts
@@ -223,12 +194,12 @@ let variant_kind print_value_kind ppf ~consts ~non_consts =
       (tag_and_constructor_shape print_value_kind))
     non_consts
 
-let or_null_suffix ppf nullable =
+and or_null_suffix ppf nullable =
   match nullable with
   | Non_nullable -> ()
   | Nullable -> fprintf ppf "_or_null"
 
-let rec raw_value_kind ppf rk =
+and raw_value_kind ppf rk =
   match rk with
   | Pgenval -> fprintf ppf "value"
   | Pintval -> fprintf ppf "int"
@@ -249,7 +220,7 @@ and value_kind ppf vk =
       or_null_suffix nullable
       raw_value_kind raw_kind
 
-let rec layout ppf lay_ =
+and layout ppf lay_ =
   match lay_ with
   | Pvalue k -> value_kind ppf k
   | Ptop -> fprintf ppf "top"
@@ -262,9 +233,20 @@ let rec layout ppf lay_ =
   | Pvoid -> fprintf ppf "void"
   | Punboxed_product layouts ->
     fprintf ppf "@[<hov 1>#(%a)@]"
-      (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@ ") layout)
+      (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@,") layout)
       layouts
   | Psplicevar id -> fprintf ppf "$%a" Layout_ident.print id
+
+and mixed_block_shape ppf shape =
+  fprintf ppf "@[<hov 1>(%a)@]"
+    (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@,") layout)
+    shape
+
+let block_shape ppf shape = match shape with
+  | All_value -> ()
+  | Shape shape ->
+      if List.for_all ((=) (Pvalue Lambda.generic_value)) shape then ()
+      else fprintf ppf "@ %a" mixed_block_shape shape
 
 let layout_annotation ppf lay_ =
   match lay_ with
@@ -353,29 +335,6 @@ let record_rep ppf (r : record_representation) = match r with
   | Record_float -> fprintf ppf "float"
   | Record_ufloat -> fprintf ppf "ufloat"
   | Record_mixed _ -> fprintf ppf "mixed"
-
-let rec mixed_block_field ppf layout =
-  mixed_block_field_with value_kind mixed_block_shape ppf layout
-
-and mixed_block_shape ppf shape =
-  match shape with
-  | [] -> ()
-  | [layout] -> fprintf ppf " (%a)" mixed_block_field layout
-  | _ -> begin
-    List.iteri (fun i layout ->
-      if i = 0 then
-        fprintf ppf " (%a" mixed_block_field layout
-      else
-        fprintf ppf ",%a" mixed_block_field layout)
-      shape;
-    fprintf ppf ")"
-  end
-
-let block_shape ppf shape = match shape with
-  | All_value -> ()
-  | Shape shape ->
-      if List.for_all ((=) (Pvalue Lambda.generic_value)) shape then ()
-      else mixed_block_shape ppf shape
 
 let field_read_semantics ppf sem =
   match sem with
@@ -554,15 +513,15 @@ let primitive ppf = function
         pp_print_int pos
         (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",") pp_print_int)
           path
-  | Pmake_idx_array (ak, ik, layout, path) ->
+  | Pmake_idx_array (ak, ik, l, path) ->
       fprintf ppf "idx_array %s %a %a %a"
         (array_kind ak) array_index_kind ik
-        mixed_block_field layout
+        layout l
         (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",") pp_print_int)
           path
-  | Pidx_deepen (layout, path) ->
+  | Pidx_deepen (l, path) ->
       fprintf ppf "idx_deepen %a %a"
-        mixed_block_field layout
+        layout l
         (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",") pp_print_int)
           path
   | Pccall p -> fprintf ppf "%s" p.prim_name

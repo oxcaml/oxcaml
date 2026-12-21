@@ -40,12 +40,12 @@ let g (b : bool) (x : float#) =
 [%%expect{|
 (let
   (g =
-     (function {nlocal = 0} b[value<int>] x[float] : float
+     (function {nlocal = 0} b[value<int>] x[float64] : float
        (region
          (let
            (opt =[value<(consts (0)) (non_consts ([0: float64]))>]
               (if b 0 (makelocalblock 0 (float64) x)))
-           (if opt (%float_of_float# (mixedfield 0  (float64) opt)) 0.0)))))
+           (if opt (%float_of_float# (mixedfield 0 (float64) opt)) 0.0)))))
   (apply (field_imm 1 (global Toploop!)) "g" g))
 val g : bool -> float# -> float = <fun>
 |}]
