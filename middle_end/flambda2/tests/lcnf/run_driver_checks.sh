@@ -113,6 +113,19 @@ fails_with() {
   return 1
 }
 
+# Prints the text of the error that the compiler reports for a use of an
+# interface: a value of another type than the one expected (type), or a
+# record field (field), a constructor (constructor) or a value (value) that
+# the interface does not have.
+error_text() {
+  case $1 in
+    type) echo "but an expression was expected of type" ;;
+    field) echo "Unbound record field" ;;
+    constructor) echo "Unbound constructor" ;;
+    value) echo "Unbound value" ;;
+  esac
+}
+
 # Runs a command that must succeed and print a diagnostic containing the
 # given text.
 succeeds_with() {
@@ -471,8 +484,12 @@ END
 # declaration, and a type that does not determine one of its parameters is
 # abstract.
 # OxCaml code that reads a value at a type other than its own, through a
-# hash map, a reference, an indexed family or a phantom parameter, is
-# therefore ill typed. The ordinary polymorphic declarations remain usable.
+# reference, an indexed family or a phantom parameter, is therefore ill
+# typed. A hash map has parameters that are instances, and a structure can
+# have a parameter that is a family of types. Such a type has no OxCaml type
+# (see check_value_parameters), so its values are [Lean_value.t], as are the
+# type variables of the functions that take them. The ordinary polymorphic
+# declarations remain usable.
 check_type_variables() {
   local use
   cat > Typevars.lean <<'END'
@@ -483,6 +500,8 @@ def table : Std.HashMap String Nat := Std.HashMap.ofList [("a", 1), ("b", 2)]
 def lookup {α β : Type} [BEq α] [Hashable α] (m : Std.HashMap α β) (k : α) :
     Option β :=
   m[k]?
+
+def find (k : String) : Option Nat := lookup table k
 
 def stringEq (a b : String) : Bool := a == b
 
@@ -524,7 +543,7 @@ module T = Typevars
 
 let nat = Lean_types.Nat.of_int
 
-let found = T.lookup () () T.string_eq T.string_hash T.table "b"
+let found = T.find "b"
 
 let cell =
   match T.new_ref (nat 5) () with Ok r -> r | Error _ -> assert false
@@ -545,15 +564,12 @@ let () =
   (match read with
    | Ok n -> print_endline (show n)
    | Error _ -> print_endline "error");
-  (match T.held_get () T.held with
-   | Some n -> print_endline (show n)
-   | None -> print_endline "none");
   print_endline (String.concat " " (T.map_list () () show [nat 6; nat 7]));
   Printf.printf "%b\n" (T.tagged_same () first (T.tagged () (nat 1)))
 END
   compile -c Typevars.lean
   link Typevars.cmx typevars_client.ml -o typevars.exe
-  runs typevars.exe 0 '2\n5\n3\n6 7\ntrue\n'
+  runs typevars.exe 0 '2\n5\n6 7\ntrue\n'
   while IFS= read -r use; do
     { cat typevars_values.ml; echo "let _ = $use"; } > typevars_ill_typed.ml
     fails_with "but an expression was expected of type" \
@@ -564,32 +580,31 @@ END
 (T.term_eval () T.term : string)
 (T.held_get () T.held : string option)
 T.tagged_same () first (T.tagged () (nat 1) : int T.tagged)
+T.lookup () () T.string_eq T.string_hash T.table "b"
 END
   echo 'let _ = { Typevars.val_ = Typevars.held; count = 1 }' \
     > typevars_ill_typed.ml
   fails_with "Unbound record field" \
     "${ocamlopt[@]}" "${flags[@]}" -c typevars_ill_typed.ml
+  for use in table held; do
+    if ! grep -q -x "val $use : Lean_value.t" ../_lean/Typevars.mli; then
+      echo "  $check: in ../_lean/Typevars.mli, the type of $use is not" \
+        "Lean_value.t"
+      return 1
+    fi
+  done
 }
 
-# An OxCaml type has no parameter for a parameter of a Lean type that is a
-# value. Where the representation of a type depends on such a parameter, the
-# type is not declared and its values are [Lean_value.t]. OxCaml code that
-# reads a value built for one value of the parameter as one built for
-# another is then ill typed, unless it passes a [Lean_value.t] from one
-# Lean function to another. A structure with one field at run time is the
-# type of that field for the parameters given. A type whose representation
-# does not depend on the parameter is declared, also where it is recursive
-# or occurs in another type that has the parameter. The type of a field can
-# be an application of the parameter, or of a family of types that is a
-# field. The exporter cannot determine the type that such an application
-# denotes. A type with such a field is not declared if the parameter occurs
-# in the application, also where the family is applied to a proposition or
-# to a type whose own representation does not depend on the parameter. The
-# same holds where the family is a type parameter of the type, where a
-# conditional selects it, and where another type with such a field has the
-# family as an argument.
+# An OxCaml type has a parameter for each parameter of a Lean type that is a
+# type, and for no other. A Lean type that has a parameter that is a value
+# or a family of types is therefore not declared, and its values are
+# [Lean_value.t], whether or not the parameter occurs in its fields. OxCaml
+# code that builds a value of such a type, or reads its fields, is then ill
+# typed. It can only pass a [Lean_value.t] from one Lean function to another.
+# A structure with one field at run time and no other field is the type of
+# that field for the parameters given.
 check_value_parameters() {
-  local use
+  local kind use
   cat > Valueparams.lean <<'END'
 structure Choice (b : Bool) (α β : Type) where
   item : if b then α else β
@@ -688,6 +703,26 @@ structure Envelope (ok : Bool) (α : Type) where
   custom : Bool
   payload : (if custom then Body else fun _ t => t) (ok = true) α
   tag : String
+
+structure Tied (b : Bool) where
+  T : Type
+  h : T = if b then Nat else String
+  x : T
+  tag : String
+
+def tied : Tied false := ⟨String, rfl, "five", "text"⟩
+
+structure Shelf (α : Type) (F : Type → Type) where
+  items : F α
+  tag : String
+
+def shelf : Shelf Nat Option := ⟨some 1, "shelf"⟩
+
+structure Level (n : Nat) where
+  name : String
+  rank : Nat
+
+def level : Level 2 := ⟨"second", 2⟩
 END
   cat > valueparams_values.ml <<'END'
 module V = Valueparams
@@ -700,38 +735,183 @@ let one = V.single (nat 1)
 END
   cat valueparams_values.ml - > valueparams_client.ml <<'END'
 
-let rec size (V.Node (_, children) : V.rose) =
-  List.fold_left (fun n child -> n + size child) 1 children
-
 let () =
   Lean_program.start ();
   print_endline (show one);
   print_endline (V.single_text "text");
-  let b = V.bounded in
-  Printf.printf "%s %s %s\n" (show b.val_) b.name
-    (show (V.bounded_get (nat 5) b));
-  Printf.printf "%d %s\n" (Lean_types.Array.length V.pool.items) V.pool.tag;
-  Printf.printf "%d\n" (size V.rose)
+  print_endline (show (V.bounded_get (nat 5) V.bounded))
 END
   compile -c Valueparams.lean
   link Valueparams.cmx valueparams_client.ml -o valueparams.exe
-  runs valueparams.exe 0 '1\ntext\n3 three 3\n1 pool\n2\n'
-  while IFS= read -r use; do
+  runs valueparams.exe 0 '1\ntext\n3\n'
+  while IFS='|' read -r kind use; do
     { cat valueparams_values.ml; echo "let _ = $use"; } \
       > valueparams_ill_typed.ml
-    fails_with "but an expression was expected of type" \
+    fails_with "$(error_text "$kind")" \
       "${ocamlopt[@]}" "${flags[@]}" -c valueparams_ill_typed.ml
   done <<'END'
-V.right_choice () () (nat 1)
-V.single_text one
-(V.wrapped_get () (V.wrapped (nat 1)) : string)
+type|V.right_choice () () (nat 1)
+type|V.single_text one
+type|(V.wrapped_get () (V.wrapped (nat 1)) : string)
+field|V.bounded.name
+field|V.pool.tag
+constructor|V.Node (nat 1, [])
+field|V.tied.tag
+field|V.shelf.tag
+field|{ V.name = "first"; rank = nat 1 }
 END
   for use in choice single wrapped tree holder row packet store boxed parcel \
-    envelope
+    envelope bounded pool rose tied shelf level
   do
     if grep -q -E "^(type|and) ([^=]* )?$use( |\$)" ../_lean/Valueparams.mli
     then
       echo "  $check: ../_lean/Valueparams.mli declares the type $use"
+      return 1
+    fi
+  done
+}
+
+# OxCaml code may build a value of a Lean type only where every value that it
+# can build is a value of that type. A type that has a field that is a proof
+# or a type, a private constructor, or a field whose type has no OxCaml type,
+# is therefore abstract: OxCaml code obtains its values from Lean code. A
+# type whose parameters are not all types has no OxCaml type: a [Fin] is not
+# a number that OxCaml code can supply, and a decision of a proposition is
+# not a [bool]. A type without such parts is declared with its fields or
+# constructors, also where a field has an abstract type.
+check_types_with_invariants() {
+  local kind use
+  cat > Invariants.lean <<'END'
+structure Positive where
+  val : Nat
+  pos : 0 < val
+
+def seven : Positive := ⟨7, by decide⟩
+
+def Positive.pred (p : Positive) : Nat := p.val - 1
+
+structure Table where
+  cells : Array String
+  full : cells.size = 4
+
+def table : Table := ⟨#["a", "b", "c", "d"], rfl⟩
+
+def Table.third (t : Table) : String :=
+  t.cells[2]'(by have := t.full; omega)
+
+def pick (i : Fin 3) : String := #["x", "y", "z"][i]
+
+def last : Fin 3 := 2
+
+structure Slot where
+  index : Fin 3
+  name : String
+
+def slot : Slot := ⟨1, "slot"⟩
+
+def Slot.label (s : Slot) : String := s.name ++ pick s.index
+
+structure Dyn where
+  T : Type
+  item : T
+  render : T → String
+
+def number : Dyn := ⟨Nat, (5 : Nat), fun n => toString (n + 1)⟩
+
+def text : Dyn := ⟨String, "five", fun s => s ++ "!"⟩
+
+def Dyn.show (d : Dyn) : String := d.render d.item
+
+structure Sealed where
+  private mk ::
+  level : Nat
+
+def Sealed.ofNat (n : Nat) : Sealed := ⟨n % 3⟩
+
+def Sealed.name (s : Sealed) : String := #["low", "mid", "high"][s.level]!
+
+inductive Chain where
+  | start
+  | link (prev : Chain) (weight : Nat) (light : weight < 3)
+
+def Chain.weights : Chain → List Nat
+  | .start => []
+  | .link prev weight _ => weight :: prev.weights
+
+def chain : Chain := .link .start 2 (by decide)
+
+structure Counted (α : Type) [BEq α] where
+  seen : List α
+
+def Counted.size {α : Type} [BEq α] (c : Counted α) : Nat := c.seen.length
+
+def choose (n : Nat) [Decidable (n < 3)] : String :=
+  if h : n < 3 then #["p", "q", "r"][n] else "none"
+
+def chooseTwo : String := choose 2
+
+structure Point where
+  x : Nat
+  y : Nat
+
+def Point.sum (p : Point) : Nat := p.x + p.y
+
+structure Named (α : Type) where
+  name : String
+  item : α
+
+def named : Named Positive := ⟨"seven", seven⟩
+
+def Named.pred (n : Named Positive) : Nat := n.item.pred
+END
+  cat > invariants_values.ml <<'END'
+module I = Invariants
+
+let nat = Lean_types.Nat.of_int
+
+let show = Lean_types.Nat.to_string
+
+let strings = Lean_types.Array.of_list ["a"]
+END
+  cat invariants_values.ml - > invariants_client.ml <<'END'
+
+let () =
+  Lean_program.start ();
+  print_endline (show (I.positive_pred I.seven));
+  print_endline (I.table_third I.table);
+  print_endline (I.pick I.last);
+  print_endline (I.slot_label I.slot);
+  print_endline (I.dyn_show I.number);
+  print_endline (I.sealed_name (I.sealed_of_nat (nat 7)));
+  print_endline (String.concat " " (List.map show (I.chain_weights I.chain)));
+  print_endline (show (I.counted_size () String.equal ["a"; "b"]));
+  print_endline I.choose_two;
+  print_endline (show (I.point_sum { I.x = nat 1; y = nat 2 }));
+  print_endline (show (I.named_pred { I.named with name = "other" }))
+END
+  compile -c Invariants.lean
+  link Invariants.cmx invariants_client.ml -o invariants.exe
+  runs invariants.exe 0 '6\nc\nz\nsloty\n6\nmid\n2\n2\nr\n3\n6\n'
+  while IFS='|' read -r kind use; do
+    { cat invariants_values.ml; echo "let _ = $use"; } \
+      > invariants_ill_typed.ml
+    fails_with "$(error_text "$kind")" \
+      "${ocamlopt[@]}" "${flags[@]}" -c invariants_ill_typed.ml
+  done <<'END'
+type|I.positive_pred (nat 0)
+type|I.table_third strings
+type|I.pick (nat 7)
+field|I.slot_label { I.index = nat 7; name = "slot" }
+field|I.dyn_show { I.number with render = I.text.render }
+type|I.sealed_name (nat 7)
+constructor|I.chain_weights (I.Link (I.Start, nat 7))
+type|I.choose (nat 7) true
+type|I.named_pred { I.name = "zero"; item = nat 0 }
+END
+  for use in positive table slot dyn sealed chain; do
+    if ! grep -q -x -E "(type|and) $use" ../_lean/Invariants.mli; then
+      echo "  $check: in ../_lean/Invariants.mli, the type $use is not" \
+        "abstract"
       return 1
     fi
   done
@@ -3878,6 +4058,7 @@ checks=(
   lean_deps_spaces wide_constructors module_names names_of_lean_modules
   lost_ctoridx_position type_variables distinct_names
   primitives_of_earlier_files main_not_last value_parameters
+  types_with_invariants
   library_units_kept files_beside_outputs for_pack quoted_module_in_archive
   compiler_in_version_record options_of_generated_files common_mistakes
   options_that_do_not_apply backend_flags_of_command_line lcnf_without_runtime
