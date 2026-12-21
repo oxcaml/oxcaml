@@ -313,10 +313,14 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
     representation, and so have their result types;
   - both are applications of the same inductive type or of the same type
     of the runtime (`Nat`, `Array`, `String`), and their arguments that
-    are types have the same representation, in order. Their arguments
-    that are values or proofs are not compared, because these do not
-    change the representation of an inductive type: `Vector α n` and
-    `Vector α m` are the same;
+    are types have the same representation, in order. A parameter that
+    is a value can select the type of a field, as in
+    `structure Entry (b : Bool) where item : Pick b`. If the type has such
+    a parameter, the types of the fields of its constructors, for the
+    parameters of each application, must also have the same
+    representation, in order. `Entry true` and `Entry false` therefore
+    differ, and `Vector α n` and `Vector α m` are the same, because no
+    field that is not a proof depends on the length;
   - both are applications of the same type variable, or of the same
     function that computes a type from a value. Their arguments that are
     types have the same representation, in order, and their arguments

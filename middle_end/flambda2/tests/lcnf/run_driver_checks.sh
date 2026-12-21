@@ -6175,7 +6175,9 @@ END
 # changes the type of a value without a check: unsafeCast, also without its
 # argument, and a cast by a proof of equality that is an axiom, sorry or
 # lcProof. Lean itself rejects a cast between two unboxed scalars, so the
-# floating-point number is in an option.
+# floating-point number is in an option. A parameter of a structure that is
+# a value can select the type of a field, so Entry true and Entry false
+# differ.
 #
 # An application of unsafeCast is also rejected if one of the two types is
 # a type variable or is computed from a value, so that their representations
@@ -6205,6 +6207,9 @@ def shapes (n : Nat) : Array Shape :=
 def Pick : Bool → Type
   | true => Shape
   | false => Paint
+structure Entry (mode : Bool) where
+  item : Pick mode
+  count : Nat
 END
   cat castprelude - > Castvalue.lean <<'END'
 unsafe def paintImpl (s : Shape) : Paint := unsafeCast s
@@ -6249,6 +6254,7 @@ axiom same : Shape = Paint; def g (s : Shape) : Paint := cast same s
 axiom same : Shape = Paint; def g (s : Shape) : Paint := same ▸ s
 def g (s : Shape) : Paint := Eq.mp sorry s
 def g (p : Paint) : Shape := Eq.mpr sorry p
+unsafe def g (x : Entry true) : Entry false := unsafeCast x
 END
   while IFS= read -r form; do
     module=$((module + 1))
@@ -6264,6 +6270,7 @@ END
 unsafe def g {α β : Type} (a : α) : β := unsafeCast a
 unsafe def g {α : Type} (xs : Array α) : Array Nat := unsafeCast xs
 unsafe def g (x : Pick b) : Pick c := unsafeCast x
+unsafe def g (x : Entry b) : Entry c := unsafeCast x
 END
   cat castprelude - > Castforged.lean <<'END'
 inductive Shape._impl where

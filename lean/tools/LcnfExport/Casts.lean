@@ -59,9 +59,11 @@ inductive Rep where
   /-- A type of functions. -/
   | fn (dom cod : Rep)
   /-- An inductive type or a type of the runtime, with those of its arguments
-  that are types. Its arguments that are values do not change its
-  representation. -/
-  | data (type : Name) (args : Array Rep)
+  that are types. A parameter that is a value can select the type of a
+  field (`structure Entry (b : Bool) where item : Pick b`). If the type has
+  such a parameter, `fields` are the representations of the fields of its
+  constructors for the parameters of this application. -/
+  | data (type : Name) (args fields : Array Rep)
   /-- A type that is not known where it is written: a type variable, or a
   type computed from a value. `head` is the variable or the function, and
   `args` are its arguments that are not proofs. An argument that is a value
@@ -89,8 +91,11 @@ partial def Rep.compare : Rep → Rep → Verdict
   | .opaque, _ | _, .opaque => .same
   | .erased, .erased => .same
   | .fn d c, .fn d' c' => (d.compare d').and (c.compare c')
-  | .data n as, .data m bs =>
-    if n != m || as.size != bs.size then .differ else compareArgs as bs
+  | .data n as fs, .data m bs gs =>
+    if n != m || as.size != bs.size then .differ
+    -- Two lists of fields of different lengths end at different types.
+    else if fs.size != gs.size then .unknown
+    else (compareArgs as bs).and (compareArgs fs gs)
   | .unknown f as, .unknown g bs =>
     if f != g || as.size != bs.size then .unknown else compareArgs as bs
   | .unknown .., _ | _, .unknown .. => .unknown
@@ -129,7 +134,7 @@ def implemented (n : Name) : CoreM Name := do
 /-- The representation of a type. A structure that Lean's compiler
 represents as its only field (`hasTrivialStructure?`) has the representation
 of that field. -/
-partial def repOf (type : Expr) : MetaM Rep := do
+partial def repOf (type : Expr) (visiting : List Expr := []) : MetaM Rep := do
   if ← isProp type then return .erased
   let type ← whnfEta type
   let env ← getEnv
@@ -137,9 +142,9 @@ partial def repOf (type : Expr) : MetaM Rep := do
   match type with
   | .sort _ => return .erased
   | .forallE n d b bi =>
-    let dom ← repOf d
+    let dom ← repOf d visiting
     withLocalDecl n bi d fun x => do
-      match ← repOf (b.instantiate1 x) with
+      match ← repOf (b.instantiate1 x) visiting with
       | .erased => return .erased
       | cod => return .fn dom cod
   | _ =>
@@ -151,38 +156,75 @@ partial def repOf (type : Expr) : MetaM Rep := do
     let trivial? ←
       try Compiler.LCNF.hasTrivialStructure? n catch _ => pure none
     match trivial? with
-    | none => return .data (← implemented n) (← typeArgs args)
+    | none =>
+      -- The fields are those of `T` for a type `T._impl`.
+      let n ← implemented n
+      let some (.inductInfo ind) := env.find? n
+        | return .unknown head (← allArgs args)
+      let params := args[*...ind.numParams].toArray
+      let fields ←
+        if ← params.anyM isValue then fieldReps ind us params
+        else pure #[]
+      return .data n (← typeArgs args) fields
     | some info =>
       let ctor ← getConstInfoCtor info.ctorName
       let fields ← instantiateForall (ctor.instantiateTypeLevelParams us)
         args[*...info.numParams]
       forallBoundedTelescope fields (some (info.fieldIdx + 1)) fun xs _ => do
-        repOf (← inferType xs[info.fieldIdx]!)
+        repOf (← inferType xs[info.fieldIdx]!) visiting
 where
+  /-- Whether an argument of a type is a value. A proof, a proposition, a
+  predicate, a type and a function to types are not.
+
+  The type of the argument is not reduced if it is a proposition or belongs
+  to `Type`. Lean's compiler does not reduce the statement of a proof, and
+  an argument whose type belongs to `Type` is a value, a proposition or a
+  predicate, whatever its type reduces to. A proposition or a predicate is
+  then treated as a value. -/
+  isValue (arg : Expr) : MetaM Bool := do
+    let type ← inferType arg
+    if ← isProp type then return false
+    if let .sort u ← inferType type then
+      if u.isEquiv Level.one then return true
+    return !(← isTypeFormerType type)
   /-- The representations of the arguments that are types. An argument that
   is a function to types is compared as a whole. With `values`, an argument
   that is a value is compared as a whole too. Proofs, propositions and
-  predicates are omitted.
-
-  The type of an argument is not reduced if it is a proposition or belongs
-  to `Type`. Lean's compiler does not reduce the statement of a proof, and
-  an argument whose type belongs to `Type` is a value, a proposition or a
-  predicate, whatever its type reduces to. -/
+  predicates are omitted. -/
   typeArgs (args : Array Expr) (values := false) : MetaM (Array Rep) :=
     args.filterMapM fun arg => do
       let type ← inferType arg
-      let value := if values then some (.unknown arg #[]) else none
       if ← isProp type then return none
-      else if let .sort u ← inferType type then
-        if u.isEquiv Level.one then return value
-      if !(← isTypeFormerType type) then return value
+      else if ← isValue arg then
+        return if values then some (.unknown arg #[]) else none
       else if ← Compiler.LCNF.isPropFormerType type then return none
-      else if (← whnfD type).isSort then return some (← repOf arg)
+      else if (← whnfD type).isSort then
+        return some (← repOf arg visiting)
       else return some (.unknown (← whnfEta arg) #[])
   /-- The arguments of a variable, or of a function that computes a type
   from a value. A value can select the representation of such a type. -/
   allArgs (args : Array Expr) : MetaM (Array Rep) :=
     typeArgs args (values := true)
+  /-- The representations of the fields of the constructors of an inductive
+  type that are values, for given parameters. Under a type that is being
+  examined, the same type with the same parameters has no fields of its
+  own, and with other parameters it is not known. -/
+  fieldReps (ind : InductiveVal) (us : List Level) (params : Array Expr) :
+      MetaM (Array Rep) := do
+    let applied := mkAppN (.const ind.name us) params
+    if visiting.contains applied then return #[]
+    if visiting.any (·.getAppFn.isConstOf ind.name) then
+      return #[.unknown applied #[]]
+    let mut reps := #[]
+    for ctorName in ind.ctors do
+      let ctor ← getConstInfoCtor ctorName
+      let type ← instantiateForall (ctor.instantiateTypeLevelParams us) params
+      reps := reps ++ (← forallBoundedTelescope type (some ctor.numFields)
+        fun xs _ => xs.filterMapM fun x => do
+          if ← isValue x then
+            return some (← repOf (← inferType x) (applied :: visiting))
+          else return none)
+    return reps
 
 /-- A function that returns one of its arguments at another type, and that
 Lean's compiler erases. `value` is the position of that argument, and
