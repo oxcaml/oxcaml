@@ -1,0 +1,250 @@
+; The checks of the runtime that run a program compiled from Lean code in a
+; process of its own, with particular standard streams or under a limit on
+; open descriptors (see process_checks.ml).
+
+; Each program is compiled and linked as a test module is (see
+; ../tools/gen_dune.ml), against the Lean library of the test modules. Only
+; the program is a target. The other files that the compilation writes stay
+; in the sandbox of the rule.
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets closed_streams.exe)
+ (deps
+  Closedstreams.lean
+  ../lean_lib
+  ../lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (progn
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib -c Closedstreams.lean)
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib Closedstreams.cmx -o
+    closed_streams.exe))))
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets many_children.exe)
+ (deps
+  Manychildren.lean
+  ../lean_lib
+  ../lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (progn
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib -c Manychildren.lean)
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib Manychildren.cmx -o
+    many_children.exe))))
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets across.exe)
+ (deps
+  Across.lean
+  ../lean_lib
+  ../lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (progn
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib -c Across.lean)
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib Across.cmx -o
+    across.exe))))
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets handover.exe)
+ (deps
+  Handover.lean
+  ../lean_lib
+  ../lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (progn
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib -c Handover.lean)
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib Handover.cmx -o
+    handover.exe))))
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets raceopen.exe)
+ (deps
+  Raceopen.lean
+  ../lean_lib
+  ../lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (progn
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib -c Raceopen.lean)
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib Raceopen.cmx -o
+    raceopen.exe))))
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets full_stdout.exe)
+ (deps
+  Fullstdout.lean
+  ../lean_lib
+  ../lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (progn
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib -c Fullstdout.lean)
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib Fullstdout.cmx -o
+    full_stdout.exe))))
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets pollscale.exe)
+ (deps
+  Pollscale.lean
+  ../lean_lib
+  ../lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (progn
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib -c Pollscale.lean)
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib Pollscale.cmx -o
+    pollscale.exe))))
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets last_line.exe)
+ (deps
+  Lastline.lean
+  ../lean_lib
+  ../lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (progn
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib -c Lastline.lean)
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib Lastline.cmx -o
+    last_line.exe))))
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets opens.exe)
+ (deps
+  Opens.lean
+  ../lean_lib
+  ../lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (progn
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib -c Opens.lean)
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib Opens.cmx -o
+    opens.exe))))
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets nonblocking.exe)
+ (deps
+  Nonblocking.lean
+  ../lean_lib
+  ../lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (progn
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib -c Nonblocking.lean)
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib Nonblocking.cmx -o
+    nonblocking.exe))))
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets handle_batch.exe)
+ (deps
+  Handlebatch.lean
+  ../lean_lib
+  ../lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (progn
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib -c Handlebatch.lean)
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib Handlebatch.cmx -o
+    handle_batch.exe))))
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets queue_read.exe)
+ (deps
+  Queueread.lean
+  ../lean_lib
+  ../lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (progn
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib -c Queueread.lean)
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib Queueread.cmx -o
+    queue_read.exe))))
+
+; The Lean code of host_child.exe is called from an OxCaml program. The
+; program examines a result whose type is defined in Lean's libraries, so the
+; link is given the directory of their interfaces with -I.
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (targets host_child.exe)
+ (deps
+  Hostchild.lean
+  host_child.ml
+  ../lean_lib
+  ../lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (progn
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib -c Hostchild.lean)
+   (run ocamlopt_lean -O3 -lean-library ../lean_lib -I ../lean_lib
+    Hostchild.cmx host_child.ml -o host_child.exe))))
+
+; The checks. The C stub gives them the number of an error of the system.
+
+(executable
+ (name process_checks)
+ (enabled_if
+  (= %{context_name} main))
+ (modes native)
+ (modules process_checks)
+ (foreign_stubs
+  (language c)
+  (names process_checks_stubs))
+ (libraries unix))
+
+; LEAN_TEST_TIMEOUT is the time limit of each program, in seconds. Like the
+; programs of the test modules, the programs of the checks do not run while
+; another test program does.
+
+(rule
+ (alias runtest-lean)
+ (enabled_if
+  (= %{context_name} main))
+ (deps
+  closed_streams.exe
+  many_children.exe
+  across.exe
+  handover.exe
+  raceopen.exe
+  full_stdout.exe
+  pollscale.exe
+  last_line.exe
+  opens.exe
+  nonblocking.exe
+  handle_batch.exe
+  queue_read.exe
+  host_child.exe
+  on_terminal.pl
+  (sandbox always))
+ (locks ../test_program)
+ (action
+  (run ./process_checks.exe checks %{exe:../tools/lean_test.exe}
+   %{env:LEAN_TEST_TIMEOUT=300})))
