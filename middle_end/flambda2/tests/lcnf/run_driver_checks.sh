@@ -584,7 +584,10 @@ END
 # field. The exporter cannot determine the type that such an application
 # denotes. A type with such a field is not declared if the parameter occurs
 # in the application, also where the family is applied to a proposition or
-# to a type whose own representation does not depend on the parameter.
+# to a type whose own representation does not depend on the parameter. The
+# same holds where the family is a type parameter of the type, where a
+# conditional selects it, and where another type with such a field has the
+# family as an argument.
 check_value_parameters() {
   local use
   cat > Valueparams.lean <<'END'
@@ -670,6 +673,21 @@ structure Store (n : Nat) (α : Type) where
   Data : Type → Type → Type
   seq : Data (Fin n) α
   tag : String
+
+structure Boxed (ok : Bool) (α : Type) (Body : Prop → Type → Type) where
+  payload : Body (ok = true) α
+  label : String
+
+structure Parcel (ok : Bool) (α : Type) where
+  Body : Prop → Type → Type
+  boxed : Boxed ok α Body
+  tag : String
+
+structure Envelope (ok : Bool) (α : Type) where
+  Body : Prop → Type → Type
+  custom : Bool
+  payload : (if custom then Body else fun _ t => t) (ok = true) α
+  tag : String
 END
   cat > valueparams_values.ml <<'END'
 module V = Valueparams
@@ -708,7 +726,9 @@ V.right_choice () () (nat 1)
 V.single_text one
 (V.wrapped_get () (V.wrapped (nat 1)) : string)
 END
-  for use in choice single wrapped tree holder row packet store; do
+  for use in choice single wrapped tree holder row packet store boxed parcel \
+    envelope
+  do
     if grep -q -E "^(type|and) ([^=]* )?$use( |\$)" ../_lean/Valueparams.mli
     then
       echo "  $check: ../_lean/Valueparams.mli declares the type $use"
@@ -3279,17 +3299,16 @@ check_search_path_limits() {
   (cd limits && runs nest 0 '1\n')
 }
 
-# The representation of a type does not depend on a parameter that is a
-# value where the parameter occurs only in parts that are erased at run
-# time, and the type is then declared. A record with a field that is a
-# predicate on a type selected by the parameter is declared with its other
-# fields. The field of an extensional map is a quotient by a relation that
-# names the instances. Such a map is an abstract type with its type
-# parameters, so OxCaml code that passes a map where Lean expects a map of
-# another type is ill typed. The same holds where the instances are
-# arguments of a declared type inside a type that OxCaml cannot express. A
-# type is not declared where the parameter selects a type inside such a
-# type.
+# The exporter decides conservatively whether the representation of a type
+# depends on a parameter that is a value. A type is not declared where the
+# parameter occurs in a part of the type of a field that OxCaml cannot
+# express, also where that part is erased at run time or does not determine
+# what is stored. This is the case for a record with a field that is a
+# predicate on a type selected by the parameter, and for an extensional map,
+# whose field is a quotient by a relation that names the instances. It is
+# also the case where the instances are arguments of a declared type inside
+# an application of a family of types. The values of these types are
+# [Lean_value.t], which OxCaml code passes back to Lean functions.
 check_erased_value_parameters() {
   local use
   cat > Erasedparams.lean <<'END'
@@ -3302,6 +3321,8 @@ structure Schema (b : Bool) where
   name : String
 
 def schema : Schema true := ⟨fun _ => True, 7, "key"⟩
+
+def Schema.label (s : Schema true) : String := s.name
 
 def counts : Std.ExtHashMap String Nat :=
   (∅ : Std.ExtHashMap String Nat).insert "a" 5
@@ -3329,32 +3350,27 @@ module E = Erasedparams
 
 let () =
   Lean_program.start ();
-  Printf.printf "%s %s\n" (Lean_types.Nat.to_string E.schema.idx)
-    E.schema.name;
+  print_endline (E.schema_label E.schema);
   print_endline (E.describe E.names "a")
 END
   compile -c Erasedparams.lean
   link Erasedparams.cmx erasedparams_client.ml \
     -o erasedparams.exe
-  runs erasedparams.exe 0 '7 key\nvalue: b\n'
-  echo 'let _ = Erasedparams.describe Erasedparams.counts "a"' \
-    > erasedparams_ill_typed.ml
-  fails_with "but an expression was expected of type" \
-    "${ocamlopt[@]}" "${flags[@]}" -c erasedparams_ill_typed.ml
-  for use in schema cache; do
-    if ! grep -q -E "^(type|and) ([^=]* )?$use( |\$)" \
-      ../_lean/Erasedparams.mli
+  runs erasedparams.exe 0 'key\nvalue: b\n'
+  for use in schema cache held; do
+    if grep -q -E "^(type|and) ([^=]* )?$use( |\$)" ../_lean/Erasedparams.mli
     then
-      echo "  $check: ../_lean/Erasedparams.mli does not declare the type" \
-        "$use"
+      echo "  $check: ../_lean/Erasedparams.mli declares the type $use"
       return 1
     fi
   done
-  if grep -q -E "^(type|and) ([^=]* )?held( |\$)" ../_lean/Erasedparams.mli
-  then
-    echo "  $check: ../_lean/Erasedparams.mli declares the type held"
-    return 1
-  fi
+  for use in schema counts names cache held; do
+    if ! grep -q -x "val $use : Lean_value.t" ../_lean/Erasedparams.mli; then
+      echo "  $check: in ../_lean/Erasedparams.mli, the type of $use is not" \
+        "Lean_value.t"
+      return 1
+    fi
+  done
 }
 
 # The interface generated for a module can name a type of a module that the

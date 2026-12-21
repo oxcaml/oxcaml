@@ -206,20 +206,14 @@ An OxCaml type has no parameter for a parameter of a Lean type that is a
 value, such as `n` in `Vector α n`. The parameter is dropped where the
 representation of the type does not depend on it. This is the case for
 `Fin n` and `Vector α n`, and for a structure whose fields mention `n` only
-in such types or in parts that are erased at run time. These parts are
-proofs, predicates, fields that are types, the relation of a quotient, and
-the instances that a type such as `Std.HashMap α β` takes as arguments.
-`Std.ExtHashMap α β`, whose field is a quotient of a hash map, is therefore
-declared, with its two type parameters. Where the representation depends on
-the parameter, the type is not declared, and its values are `Lean_value.t`.
-The exporter also treats a type in this way where it cannot tell whether
-the representation depends on the parameter. This is the case if the
-parameter occurs as a value in an argument of a type that OxCaml cannot
-express. It is also the case if the parameter is itself applied to
-arguments, as in `item : slots true`, or occurs in an application of a
-family of types that a field or a function type binds, as in
-`payload : Body (ok = true) α` after the field
-`Body : Prop → Type → Type`. With
+in proofs or in such types. Where the representation depends on the
+parameter, the type is not declared, and its values are `Lean_value.t`. The
+exporter decides this conservatively. It also treats a type in this way
+where the parameter occurs in a part of the type of a field that OxCaml
+cannot express, even if that part is erased at run time or does not
+determine what is stored. `Std.ExtHashMap α β` is such a type: its field is
+a quotient by a relation that names the instances. A structure with the
+field `pred : (if b then Nat else String) → Prop` is another. With
 
 ```lean
 structure Choice (b : Bool) (α β : Type) where

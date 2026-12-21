@@ -505,33 +505,6 @@ def withLost (act : TyM α) : TyM (α × Std.HashSet String) := do
 
 mutual
 
-/-- `lose` for an argument of a type that the translation dropped or turned
-into `Lean_value.t`, or for a family of types. A value of the context that
-occurs in `e` is recorded only if the representation of a type can depend on
-it through `e`. No representation depends on a proof, on a proposition or on
-a predicate, such as the relation of a quotient. A representation depends on
-a type, or on a family of types, only through the parts that the translation
-of that type loses. Any other argument is a value, on which a representation
-is assumed to depend. -/
-partial def loseArg (e : Expr) : TyM Unit := do
-  withReader (fun c => { c with values := [] }) (lose e)
-  if (← read).values.any e.containsFVar then
-    let type ← Meta.inferType e
-    unless ← Meta.isProp type do loseValues e type
-
-/-- Records whether the representation of a type can depend, through `e`,
-on one of the `values` of the context (see `loseArg`). `type` is the type of
-`e`, which is not a proof. -/
-partial def loseValues (e type : Expr) : TyM Unit := do
-  match ← whnfEta type with
-  | .forallE n d b bi =>
-    Meta.withLocalDecl n bi d fun x =>
-      loseValues (.app e x) (b.instantiate1 x)
-  | .sort .zero => return
-  | .sort _ =>
-    discard <| withReader (fun c => { c with bind := false }) (toTy e)
-  | _ => modify fun s => { s with lostValue := true }
-
 /-- The OxCaml type of the values of a Lean type. -/
 partial def toTy (type : Expr) : TyM Ty := do
   if ← Meta.isProp type then return .erased
@@ -539,7 +512,6 @@ partial def toTy (type : Expr) : TyM Ty := do
   match type with
   | .sort _ => return .erased
   | .forallE n d b bi =>
-    let lostValue := (← get).lostValue
     let dom ← withReader (fun c => { c with bind := false }) (toTy d)
     let ctx ← read
     let bindVar ← pure ctx.bind <&&> isTypeBinder d
@@ -548,13 +520,9 @@ partial def toTy (type : Expr) : TyM Ty := do
       let vars :=
         if bindVar then (x.fvarId!, tyVarName used n) :: ctx.vars else ctx.vars
       -- As in `toMonoType`, functions returning something erased are erased.
-      -- No representation depends on the domain of such a function, so a
-      -- value of the context that the domain lost is not recorded.
       match ← withReader (fun c => { c with vars })
           (toTy (b.instantiate1 x)) with
-      | .erased =>
-        modify fun s => { s with lostValue }
-        return .erased
+      | .erased => return .erased
       | cod => return .arrow dom cod
   | .proj ``Subtype 0 (.app (.const ``ST.Internal.Void.nonemptyType _) _) =>
     return .void
@@ -566,7 +534,7 @@ partial def toTy (type : Expr) : TyM Ty := do
   -- is represented by its value.
   | .lam _ _ b _ =>
     if b.hasLooseBVars then
-      loseArg type
+      lose type
       return .obj
     else toTy b
   | _ =>
@@ -577,14 +545,9 @@ partial def toTy (type : Expr) : TyM Ty := do
       -- to arguments.
       match (← read).vars.lookup x with
       | some v =>
-        type.getAppArgs.forM loseArg
+        type.getAppArgs.forM lose
         return .var v
       | none =>
-        -- A type or a family of types that a field or an inner binder binds,
-        -- or one of the `values` of the context applied to arguments. The
-        -- type that the application denotes is not known, so its
-        -- representation is assumed to depend on every value of the context
-        -- that occurs in it.
         lose type
         return .obj
     | _ =>
@@ -596,7 +559,7 @@ partial def constTy (c : Name) (us : List Level) (args : Array Expr) :
   let arg (i : Nat) : TyM Ty :=
     withReader (fun c => { c with bind := false }) (toTy args[i]!)
   let lost : TyM Ty := do
-    args.forM loseArg
+    args.forM lose
     return .obj
   match c, args.size with
   | ``Nat, 0 => return .con "Lean_types.Nat.t" []
@@ -727,6 +690,12 @@ partial def keepsParams (c : Name) (info : InductiveVal)
     { s with kept := s.kept.insert c kept, foreignModules := named }
   return kept
 
+/- CR mshinwell: This rule is conservative on purpose: a parameter counts in
+any part of a type that the translation loses, even an erased one. It costs
+the six extensional maps and sets of `Std`, `Std.IteratorAccess` and two
+classes of monads of `Lean`, which are `Lean_value.t`. The precise rule waits
+for the decision D1 of LEAN-KNOWN-ISSUES.md. -/
+
 /-- Whether the representation of the values of an inductive type depends on
 one of its parameters that is a value, as that of
 
@@ -741,22 +710,12 @@ expects a value of the other. Such a type is therefore not declared, and its
 values have the type `Lean_value.t`, as those of an indexed family have.
 
 The types of the fields are translated to determine this. The representation
-depends on a parameter if the translation loses a part of a type in which
-the parameter occurs (see `lose`), unless no representation depends on that
-part (see `loseArg`). The type of a field that is erased at run time loses
-nothing. The parameters examined are those that have no OxCaml type
-parameter and are not proofs. The types of a mutual declaration have the
-same parameters, and are examined together. While they are examined, an
-occurrence of one of them in a field counts as a type whose representation
-does not depend on its parameters.
-
-The other parameters are the type variables of this translation. A family
-of types among them has an OxCaml type parameter, which is `Lean_value.t`
-unless the family is constant, so only the arguments of its applications
-are examined. Any other application whose head is a variable is lost as a
-whole. The head is then a parameter that is a value, or a type or a family
-of types that a field or an inner binder binds, and the type that the
-application denotes cannot be determined. -/
+is taken to depend on a parameter if the translation loses a part of a type
+in which the parameter occurs (see `lose`). The parameters examined are
+those that have no OxCaml type parameter and are not proofs. The types of a
+mutual declaration have the same parameters, and are examined together.
+While they are examined, an occurrence of one of them in a field counts as a
+type whose representation does not depend on its parameters. -/
 partial def dependsOnValue (info : InductiveVal) : TyM Bool := do
   if let some known := (← get).dependent[info.name]? then return known
   let record (depends : Bool) : TyM Unit := modify fun s =>
@@ -772,12 +731,9 @@ partial def dependsOnValue (info : InductiveVal) : TyM Bool := do
     -- named by the interface.
     let named := (← get).foreignModules
     let outer := (← get).lostValue
-    let lost := (← get).lost
     modify fun s => { s with lostValue := false }
-    let vars := (ps.zip (← typeVars info)).toList.filterMap fun (p, v) =>
-      v.map (p.fvarId!, ·)
     let ctx :=
-      { modIdx := (← read).modIdx, vars, values := values.map (·.fvarId!),
+      { modIdx := (← read).modIdx, values := values.map (·.fvarId!),
         expand := true }
     for n in info.all do
       let some (.inductInfo info) := env.find? n | continue
@@ -790,8 +746,7 @@ partial def dependsOnValue (info : InductiveVal) : TyM Bool := do
               (toTy (← Meta.inferType field))
     let depends := (← get).lostValue
     record depends
-    modify fun s =>
-      { s with lostValue := outer, lost, foreignModules := named }
+    modify fun s => { s with lostValue := outer, foreignModules := named }
     return depends
 
 /-- The declaration of a trivial structure of the module, which is made when

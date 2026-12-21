@@ -34,23 +34,33 @@ the inputs of the compiler.
   `Choice (b : Bool)` with a field of type `if b then α else β`, is no
   longer declared, and its values are `Lean_value.t`. Proofs are not covered,
   since almost every proof mentions the type variables of its declaration.
-- **Related, approximate.** The exporter decides whether the
+- **Related, conservative.** The exporter decides whether the
   representation of a type depends on a parameter that is a value from the
-  syntax of the types of the fields. Where the head of an application is
-  not a type that it knows (the parameter itself, or a family of types
-  that a field or a function type binds), every parameter that occurs in
-  the application counts, and the type is `Lean_value.t`. The exception is
-  a family that is a type parameter of the type: only its arguments are
-  examined, since its OxCaml type parameter is `Lean_value.t` unless the
-  family is constant. The rule can still misjudge a type, and a complete
-  answer is part of the decision above. Two forms are known to be declared
-  although a value selects what they store. In the first, a family that is
-  a field is chosen by a conditional before it is applied
-  (`(if c then Body else fun _ t => t) (ok = true) α`), so that the head of
-  the application is a constant. In the second, such a family is passed as
-  a type argument to another declared type, which applies it
-  (`boxed : Boxed ok α Body`). In both, two values with different
-  representations have the same OxCaml type.
+  syntax of the types of the fields. The type is not declared, and its
+  values are `Lean_value.t`, if the parameter occurs in any part of the
+  type of a field that OxCaml cannot express: a conditional, a quotient, an
+  indexed family, an application whose head is a variable, or an argument
+  of one of these. A parameter that occurs only in proofs, or in arguments
+  of declared types whose own representation does not depend on it
+  (`Fin n`, `Vector α n`), does not count. The rule is conservative on
+  purpose. It also withholds types whose representation does not depend on
+  the parameter, where the part is erased at run time or does not
+  determine what is stored. In Lean's libraries these are `Std.ExtHashMap`
+  and the five other extensional maps and sets, `Std.IteratorAccess`,
+  `Lean.MonadHashMapCacheAdapter` and `Lean.Compiler.LCNF.MonadFVarSubst`
+  (15 interfaces of `Init`, `Std` and `Lean` name them). OxCaml code still
+  passes their values between Lean functions. The compiler no longer
+  rejects a map that is passed where Lean expects a map of another type.
+  The rule does not cover two forms, which are declared although a value
+  selects what they store. In the first, a field that is a proof relates a
+  field that is a type to the parameter (`T : Type`,
+  `h : T = if b then Nat else String`, `x : T`). This is the hazard of this
+  entry inside a type, and it needs no classical logic. In the second, the
+  parameter occurs in a type argument of a declared type, which applies a
+  family of types to that argument (`boxed : Boxed (Fin n) α Body`, where
+  `Boxed` has the field `payload : Body T α`). The family must then
+  distinguish `Fin 3` from `Fin 4`, which needs classical logic. The
+  precise rule is part of the decision above.
 
 ### D2. `ShareCommon.shareCommon` merges OxCaml references of different types
 
