@@ -2243,7 +2243,9 @@ END
 # file that OxCaml takes from a directory of -I, which it searches before
 # the directory of the output; an .olean file that a later compilation
 # replaced; and a .lean-deps file without the record. The units of the
-# library are not checked, also when the library is given with -I.
+# library are not checked, also when the library is given with -I. The link
+# compares the compilation that a unit needs of another with the record of
+# the unit that it is given.
 check_files_of_imports() {
   local lflags=(-O3 -lean "$lean" -lean-library ../checks_lean_library)
   local report=(-lean-root src -o obj/models__Report.cmx
@@ -2297,6 +2299,28 @@ END
   mv imports/models__Shape.lean-deps imports/obj
   fails_with "does not record the files that the compilation of the unit" \
     "${in_dir[@]}" imports "${ocamlopt[@]}" "${lflags[@]}" "${report[@]}"
+  # Under -opaque, two compilations of a module with different code have the
+  # same .cmi and .cmx files. The files of the first are kept elsewhere, as
+  # those of an installed library are. A module that is compiled against the
+  # second, whose code Lean inlines, is not linked with the object file of
+  # the first.
+  mkdir -p imports/opaque imports/kept
+  compile_in imports "${lflags[@]}" -opaque -lean-root src \
+    -o opaque/models__Shape.cmx -c src/Models/Shape.lean
+  cp imports/opaque/models__Shape.cmi imports/opaque/models__Shape.cmx \
+    imports/opaque/models__Shape.o imports/opaque/models__Shape.lean-user \
+    imports/kept
+  sed -i.orig 's/h + 3/h + 4/' imports/src/Models/Shape.lean
+  compile_in imports "${lflags[@]}" -opaque -lean-root src \
+    -o opaque/models__Shape.cmx -c src/Models/Shape.lean
+  compile_in imports "${lflags[@]}" -I kept -lean-root src \
+    -o opaque/models__Report.cmx -c src/Models/Report.lean
+  fails_with "another compilation of the Lean module of unit Models__Shape" \
+    "${in_dir[@]}" imports "${ocamlopt[@]}" "${lflags[@]}" \
+      ${libs[@]+"${libs[@]}"} kept/models__Shape.cmx \
+      opaque/models__Report.cmx -o opaque/kept.exe
+  compile_in imports "${lflags[@]}" ${libs[@]+"${libs[@]}"} \
+    opaque/models__Shape.cmx opaque/models__Report.cmx -o opaque/linked.exe
 }
 
 # Modules can be compiled against a library concurrently, even when each

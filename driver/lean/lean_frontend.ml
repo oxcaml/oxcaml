@@ -270,15 +270,19 @@ let check_needed_units ~file ~dir ~obj_ext units =
 
 (* Compiles the user's unit [unit] from the files that the exporter wrote at
    [source_prefix], checks that it imports the runtime's [Lean_from_lcnf], and
-   writes its record [record], which describes how to run [main]. *)
+   writes its record [record], which describes how to run [main].
+   [compilation] is called once the unit is compiled, and returns the lines
+   of the record that identify compilations (see
+   [Lean_records.compilation_lines]). *)
 let finish_unit compilers ~file ~search ~source_prefix ~output_prefix ~record
-    unit main =
+    ~compilation unit main =
   compile_unit compilers ~search ~library_unit:false ~source_prefix
     ~output_prefix unit;
   Lean_records.check_marker ~file ~output_prefix ~obj_ext:compilers.obj_ext
     ~lib_ext:compilers.lib_ext;
+  let compilation = compilation () in
   Lean_records.write_record record ~output_prefix ~obj_ext:compilers.obj_ext
-    main
+    ~compilation main
 
 (* Compiles the module of [file] into the unit [unit] at [output_prefix],
    using the Lean directory as a cache. The units compiled from Lean's
@@ -322,7 +326,9 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
   check_needed_units ~file ~dir ~obj_ext:compilers.obj_ext
     (List.filter (fun needed -> not (String.equal needed unit)) users);
   finish_unit compilers ~file ~search:[ dir ] ~source_prefix:(dir / unit)
-    ~output_prefix ~record unit main
+    ~output_prefix ~record
+    ~compilation:(fun () -> [])
+    unit main
 
 (* Compiles the module of [file] against a library. The files of the module
    are written beside [output_prefix], and nothing else is written except in
@@ -458,12 +464,19 @@ let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
   let shown path =
     if with_manifest then Option.value (readlink path) ~default:path else path
   in
-  Lean_records.check_imported_units ~file ~search ~is_library
-    ~obj_ext:compilers.obj_ext ~shown unit;
+  let needed =
+    Lean_records.check_imported_units ~file ~search ~is_library
+      ~obj_ext:compilers.obj_ext ~shown unit
+  in
+  (* The record of the unit is written last. It identifies the compilation by
+     the [.lean-deps] file, which must therefore have its record of files. *)
   finish_unit compilers ~file ~search ~source_prefix:output_prefix
-    ~output_prefix ~record unit main;
-  Lean_records.record_files ~components ~output_prefix
-    ~obj_ext:compilers.obj_ext
+    ~output_prefix ~record
+    ~compilation:(fun () ->
+      Lean_records.record_files ~components ~output_prefix
+        ~obj_ext:compilers.obj_ext;
+      Lean_records.compilation_lines ~output_prefix needed)
+    unit main
 
 (* Requests that the driver cannot carry out for a Lean file are rejected
    before anything is run or written. *)

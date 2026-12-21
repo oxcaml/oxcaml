@@ -46,6 +46,8 @@ type error =
   | Malformed_record of string
   | Output_in_library of { output : string; library : string }
   | Unlisted_companion of { file : string; found : string; name : string }
+  | Other_compilation of { file : string; other_file : string; unit : string }
+  | No_compilation of { file : string; record : string; unit : string }
   | No_runtime of string
   | Other_runtime of { file : string; runtime : string }
 

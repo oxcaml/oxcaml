@@ -46,6 +46,8 @@ type error =
   | Malformed_record of string
   | Output_in_library of { output : string; library : string }
   | Unlisted_companion of { file : string; found : string; name : string }
+  | Other_compilation of { file : string; other_file : string; unit : string }
+  | No_compilation of { file : string; record : string; unit : string }
   | No_runtime of string
   | Other_runtime of { file : string; runtime : string }
 
@@ -286,7 +288,8 @@ let unit_file ~obj_ext requested =
    module's [main]. The unit is one that a record names, or that imports the
    interface Lean_from_lcnf of a Lean runtime. The record of the unit must
    show that the [.cmx] file and its object file are the files that were
-   produced. *)
+   produced. The lines of the record that follow are also returned (see
+   [check_compilations]). *)
 let lean_unit ~record_of ~markers ~obj_ext requested
     { file; unit; runtime; recorded; beside } =
   let imports_marker =
@@ -324,15 +327,57 @@ let lean_unit ~record_of ~markers ~obj_ext requested
                   with_library = Option.is_some !Oxcaml_flags.lean_library;
                 }))
     | [] -> raise (Error (Unfinished_record { file; record; unit }))
-    | [ [ "cmx"; cmx ]; [ "object"; obj ]; "main" :: main ] ->
+    | [ "cmx"; cmx ] :: [ "object"; obj ] :: ("main" :: main) :: compilation ->
         let main = Lean_records.main_of_words ~file:record main in
         if
           String.equal cmx (Lean_records.digest file)
           && Sys.file_exists object_file
           && String.equal obj (Lean_records.digest object_file)
-        then Some (file, unit, main)
+        then Some ((file, unit, main), (record, compilation))
         else raise (Error (Stale_record { file; record; unit; object_file }))
     | _ :: _ -> raise (Error (Malformed_record record))
+
+(* Lean inlines the code of a module into the modules that import it, so a
+   unit compiled from Lean must be linked with the compilation of each unit
+   that its own compilation read. With -lean-library, the record of a unit
+   identifies its compilation, and the compilation of each unit of the
+   user's modules that it needs (see [Lean_records.compilation_lines]).
+   OxCaml's own check of the units does not replace this: under -opaque, two
+   compilations of a module with different code have the same [.cmx] file.
+
+   [units] are the units compiled from Lean that the link is given as files,
+   each with the lines of its record. A unit that another needs, and that is
+   not among them, is not checked: no record is read for a unit of an
+   archive. *)
+let check_compilations ~with_library units =
+  let compilation lines =
+    List.find_map
+      (function [ "compilation"; digest ] -> Some digest | _ -> None)
+      lines
+  in
+  List.iter
+    (fun ((file, unit, _), (record, lines)) ->
+      if with_library && Option.is_none (compilation lines) then
+        raise (Error (No_compilation { file; record; unit }));
+      List.iter
+        (function
+          | [ "needs"; needed; expected ] -> (
+              match
+                List.find_opt
+                  (fun ((_, unit, _), _) -> String.equal unit needed)
+                  units
+              with
+              | Some ((other_file, _, _), (_, other))
+                when not
+                       (Option.equal String.equal (compilation other)
+                          (Some expected)) ->
+                  raise
+                    (Error
+                       (Other_compilation { file; other_file; unit = needed }))
+              | Some _ | None -> ())
+          | _ -> ())
+        lines)
+    units
 
 (* The size of a fiber stack, in words. This is the size of the main stack,
    unless the limit on the stack size has been raised. *)
@@ -436,13 +481,20 @@ let link_inputs ~realpath ~readlink ~compile_entry_point ~obj_ext ~lib_ext
          unit_files
       @ runtime_markers ~lib_ext objects libraries)
   in
-  let found =
+  let recorded =
     List.map2
       (fun requested unit_file ->
-        ( requested,
-          Option.bind unit_file
-            (lean_unit ~record_of ~markers ~obj_ext requested) ))
+        let lean_unit = lean_unit ~record_of ~markers ~obj_ext requested in
+        Option.bind unit_file lean_unit)
       objects unit_files
+  in
+  check_compilations
+    ~with_library:(Option.is_some !Oxcaml_flags.lean_library)
+    (List.filter_map Fun.id recorded);
+  let found =
+    List.map2
+      (fun requested recorded -> (requested, Option.map fst recorded))
+      objects recorded
   in
   let archives = List.map (archive_units ~markers) libraries in
   let has_lean_file =
@@ -705,6 +757,20 @@ let report_error_doc ppf = function
          it %s, without its extension. %s is therefore looked up in the same \
          way, and is not found: add an entry for it."
         file found name
+  | Other_compilation { file; other_file; unit } ->
+      Format_doc.fprintf ppf
+        "Cannot link %s with %s: %s was compiled against another compilation \
+         of the Lean module of unit %s than the one that produced %s. Lean \
+         inlined code of the module that it read, so the two do not form one \
+         program. Link the files of the compilation that %s was compiled \
+         against, or compile %s again."
+        file other_file file unit other_file file file
+  | No_compilation { file; record; unit } ->
+      Format_doc.fprintf ppf
+        "Cannot link %s: %s, the record of the Lean module of unit %s, does \
+         not identify its compilation. It was written by another version of \
+         the compiler: compile the module again."
+        file record unit
   | No_runtime file ->
       Format_doc.fprintf ppf
         "Cannot link %s: it was compiled from Lean, and the link has no Lean \

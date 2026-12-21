@@ -376,6 +376,7 @@ let module_path ~search components =
 let check_imported_units ~file ~search ~is_library ~obj_ext ~shown unit =
   Compmisc.init_path ();
   let seen = Hashtbl.create 16 in
+  let checked = ref [] in
   let rec visit name =
     let components = Lean_paths.components_of_module name in
     let unit = Lean_paths.unit_of_components components in
@@ -441,19 +442,29 @@ let check_imported_units ~file ~search ~is_library ~obj_ext ~shown unit =
               | found -> check extension found
               | exception Not_found -> ())
             [ ".cmi"; obj_ext ];
+          checked := (unit, digest deps) :: !checked;
           List.iter visit (module_names (Lean_paths.read_lines deps)))
   in
-  List.iter visit (module_names (read_unit_file ~search unit ext_deps))
+  List.iter visit (module_names (read_unit_file ~search unit ext_deps));
+  List.rev !checked
 
 let clear_record file = Lean_paths.write_lines file []
 
-let write_record file ~output_prefix ~obj_ext main =
+let compilation_lines ~output_prefix needed =
+  ("compilation " ^ digest (output_prefix ^ ext_deps))
+  :: List.map
+       (fun (unit, compilation) ->
+         String.concat " " [ "needs"; unit; compilation ])
+       needed
+
+let write_record file ~output_prefix ~obj_ext ~compilation main =
   Lean_paths.write_lines file
-    [
-      "cmx " ^ digest (output_prefix ^ obj_ext);
-      "object " ^ digest (output_prefix ^ Config.ext_obj);
-      "main " ^ words_of_main main;
-    ]
+    ([
+       "cmx " ^ digest (output_prefix ^ obj_ext);
+       "object " ^ digest (output_prefix ^ Config.ext_obj);
+       "main " ^ words_of_main main;
+     ]
+    @ compilation)
 
 let unit_record ~exported ~cmi ~cmx ~object_file unit =
   let source =

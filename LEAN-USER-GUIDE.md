@@ -1124,8 +1124,13 @@ The link **writes** `prog` only. It **fails** if the record of a `.cmx`
 file compiled from Lean is missing, or does not contain the digests of
 the `.cmx` file and of the object file given. It also fails if one `.cmx`
 file given was compiled against another version of the unit of another,
-or if `prog` would be in `L`. A command without `-c` that is given Lean
-files compiles them as above, then links.
+or if `prog` would be in `L`. With `-lean-library`, the record of a unit
+names the compilation of each user unit that the unit needs, by the digest
+of its `U.lean-deps` file. The link fails if a `.cmx` file that it is
+given comes from another compilation of that unit, also under `-opaque`,
+where the `.cmi` and `.cmx` files of two compilations can be equal. A
+command without `-c` that is given Lean files compiles them as above, then
+links.
 
 **What is not checked.**
 
@@ -1138,7 +1143,8 @@ files compiles them as above, then links.
   is, and records nothing about it.
 - That the units of an archive are the files that the compilations
   wrote. No record is read for them, and only OxCaml's own consistency
-  checks apply.
+  checks apply. In particular, the link does not compare a unit of an
+  archive with the compilation that another unit needs.
 - That a unit is linked with the version of an import against which it
   was compiled, where Lean inlined all the code of the import that the
   unit uses. The unit then records nothing about the import. The rule for

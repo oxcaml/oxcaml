@@ -238,7 +238,7 @@ val check_imported_units :
   obj_ext:string ->
   shown:(string -> string) ->
   string ->
-  unit
+  (string * string) list
 (** [check_imported_units ~file ~search ~is_library ~obj_ext ~shown unit] checks
     the units of the user's modules on which [unit], compiled from [file],
     depends directly or through other units. For each of them, the files that
@@ -251,7 +251,11 @@ val check_imported_units :
 
     A unit whose [.lean-deps] file is found in a directory for which
     [is_library] holds is a unit of Lean's libraries, and is not checked.
-    [shown] is applied to each path that an error names. *)
+    [shown] is applied to each path that an error names.
+
+    The function returns the units that it checked, each with the digest of its
+    [.lean-deps] file. That digest identifies the compilation of the unit, since
+    the file has the digests of the other files of that compilation. *)
 
 (** {2 Interfaces} *)
 
@@ -278,7 +282,15 @@ val check_no_interface :
     compiled, the record contains the digests of the generated [.cmx] and object
     files, and describes how to run the module's [main]. The files being linked
     are checked against both digests, because under -opaque two modules with
-    different [main]s can have the same [.cmx] file. *)
+    different [main]s can have the same [.cmx] file.
+
+    With -lean-library, the record also identifies the compilation of the unit,
+    and the compilation of each unit of the user's modules that the unit needs
+    (see {!compilation_lines}). Lean inlines the code of a module into the
+    modules that import it, whatever OxCaml records about the units. Under
+    -opaque, two compilations of a module with different code have the same
+    [.cmi] and [.cmx] files. The link therefore compares what a unit needs with
+    the records of the units that it is given. *)
 
 val ext_record : string
 (** The extension of the record of a unit. *)
@@ -308,8 +320,22 @@ val clear_record : string -> unit
     compiled, so that the files of an earlier compilation are not linked with
     those of this one. *)
 
+val compilation_lines :
+  output_prefix:string -> (string * string) list -> string list
+(** The lines of the record of the unit compiled at [output_prefix] that
+    identify compilations. The line [compilation DIGEST] has the digest of the
+    [.lean-deps] file of the unit, with its record of files. A line
+    [needs UNIT DIGEST] has that digest for a unit that the unit needs, as
+    returned by {!check_imported_units}. *)
+
 val write_record :
-  string -> output_prefix:string -> obj_ext:string -> main option -> unit
-(** [write_record file ~output_prefix ~obj_ext main] writes to [file] the record
-    of the unit compiled at [output_prefix], whose module has the [main]
-    described by [main]. *)
+  string ->
+  output_prefix:string ->
+  obj_ext:string ->
+  compilation:string list ->
+  main option ->
+  unit
+(** [write_record file ~output_prefix ~obj_ext ~compilation main] writes to
+    [file] the record of the unit compiled at [output_prefix], whose module has
+    the [main] described by [main]. [compilation] is the result of
+    {!compilation_lines}, or the empty list without -lean-library. *)
