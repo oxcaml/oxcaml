@@ -5128,7 +5128,12 @@ inductive Mixed where | none | one (n : Nat) | some
 @[noinline, nospecialize] def apply (f : Mixed → Nat) (x : Mixed) := f x
 @[noinline] unsafe def idx (x : Mixed) : Nat := apply getObjTagNat x
 END
-  fails_with "uses getObjTagNat as a function, without the value" \
+  # The closed term that Lean moved out of idx is lowered before idx, and
+  # the check of the lowered code rejects it (usesTagAsFunction in
+  # lean/tools/LcnfExport/ToSexp.lean). Without that check the message
+  # would name idx, which the rerun rejects.
+  fails_with "declaration idx._closed_0: cannot compile a constructor \
+index: the code uses getObjTagNat as a function" \
     "${ocamlopt[@]}" "${flags[@]}" -c Indexfunction.lean
   cat > Indexoption.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
@@ -5361,6 +5366,35 @@ END
   compile -c Indexprefix.lean
   link Indexprefix.cmx -o indexprefix.exe
   runs indexprefix.exe 0 "3\n"
+}
+
+# A match whose only alternative is a default is exported as the code of
+# that alternative. No program is known in which Lean's compiler leaves
+# such a match, so the check gives one to the function of the exporter that
+# writes code.
+check_default_only_match() {
+  echo 'def defaultProbe : Nat := 1' > Defaultprobe.lean
+  # This compiles the modules of the exporter into the Lean directory.
+  compile -c Defaultprobe.lean
+  cat > Defaultonly.lean <<'END'
+import LcnfExport.ToSexp
+open Lean Compiler LCNF LcnfExport
+
+def main : IO UInt32 := do
+  let x : FVarId := { name := `x }
+  let c : Code .impure :=
+    .cases ⟨`Bool, .const `obj [], x, #[.default (.return x)]⟩
+  let env ← mkEmptyEnvironment
+  let act : CoreM Sexp := (code c).run' {}
+  let (s, _) ← act.toIO { fileName := "", fileMap := default } { env }
+  if s.render.trimAscii.toString == "(ret 0)" then
+    IO.println "exported as its default"
+    return 0
+  IO.println s!"exported as {s.render}"
+  return 1
+END
+  succeeds_with "exported as its default" \
+    env LEAN_PATH=../_lean "$lean" --run Defaultonly.lean
 }
 
 # The constructor index of a value of a type without constructors is exported
@@ -6749,6 +6783,7 @@ checks=(
   lean_deps_spaces wide_constructors module_names names_of_lean_modules
   untyped_ctoridx_position index_types_of_libraries index_types_in_modules
   index_of_empty_type index_names_in_module index_types_of_main
+  default_only_match
   type_variables distinct_names
   primitives_of_earlier_files main_not_last value_parameters
   types_with_invariants proof_parameters small_unboxed_fields

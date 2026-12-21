@@ -279,7 +279,9 @@ partial def code : Code .impure → M Sexp
     return .form "jmp" (#[j] ++ (← args xs))
   | .cases c => do
     -- A match whose only alternative is a default is the code of that
-    -- alternative. No constructor names the type of such a match, and the
+    -- alternative. No program is known in which Lean leaves such a match;
+    -- the driver check `default_only_match` calls this function with one.
+    -- No constructor names the type of such a match, and the
     -- variable matched on need not be that of the match in the mono code,
     -- so the type is not looked up from there.
     if c.alts.size == 1 then
