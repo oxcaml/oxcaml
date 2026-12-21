@@ -918,6 +918,13 @@ defines `main`, can use these rules, with
 The rule for a module that imports `Foo` lists `Foo.olean`,
 `Foo.lean-deps`, `Foo.lcnf`, `Foo.cmi` and `Foo.cmx` among its `deps`.
 
+Rules of this form are for modules whose names have one component. The
+compilation of `Models.Shape` writes `Models/Shape.olean`, and Dune does
+not accept a file target in a subdirectory. It accepts the directory
+target `(dir Models)`, but only in one rule. All the modules of a root
+can therefore be compiled by one rule, whose action runs one command for
+each module and whose targets include `(dir ROOT)`.
+
 ## What works
 
 - **The language**: inductive types, structures, type classes, pattern
