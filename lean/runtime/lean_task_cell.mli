@@ -83,9 +83,13 @@ val of_value : Lean_value.t -> 'a
     could reach while it ran, and the worker that the task leaves keeps no
     reference to it. These facts, which the type checker does not know, are what
     make the mode crossing sound. *)
-type fiber : value mod portable contended =
-  { continuation : (unit, unit) Effect.Deep.continuation }
-[@@unsafe_allow_any_mode_crossing]
+type fiber : value mod portable contended
+
+(** The fiber of a continuation. *)
+val fiber : (unit, unit) Effect.Deep.continuation -> fiber
+
+(** The continuation of a fiber. *)
+val continuation : fiber -> (unit, unit) Effect.Deep.continuation
 
 (** The standard streams that the running task has redirected (see [Lean_io]).
     They are used by one domain at a time, namely the domain that runs the task.
@@ -157,7 +161,7 @@ and item =
   | Resume of suspended
 
 (** A waiting task that is not on the stack of any worker. *)
-and suspended =
+and suspended = private
   { fiber : fiber;
     rank : int;
         (** The priority of the queue in which the task waits when it is
@@ -180,13 +184,22 @@ and waiter =
     It refers to the task of the promise until that task has finished. *)
 and registration = { mutable pending : cell option [@atomic] }
 
-and cell =
+and cell = private
   { mark : Lean_mark.t;
         (** The first field, where [Lean_block.classify] looks for the mark. *)
     mutable state : state; [@atomic]
     mutable canceled : bool; [@atomic]
     priority : priority
   }
+
+(** Creates a [suspended] with the given fields. *)
+val suspended :
+  fiber:fiber ->
+  rank:int ->
+  current:cell option ->
+  streams:streams ->
+  held:int ->
+  suspended
 
 (** The number printed for the priority in a message: Lean's number for a
     priority of the pool, the next number for a dedicated task, and -1 for a

@@ -479,7 +479,7 @@ and run_item item ~fiber =
   match item with
   | Resume suspended ->
     Context.slice (Some suspended) (fun () ->
-        continue suspended.fiber.continuation ())
+        continue (Cell.continuation suspended.fiber) ())
   | Start cell -> (
     if not fiber
     then run cell

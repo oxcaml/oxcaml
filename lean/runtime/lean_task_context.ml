@@ -129,9 +129,7 @@ let without_streams f =
 
 let suspended continuation ~priority =
   let context = get () in
-  { fiber = { continuation };
-    rank = priority;
-    current = Atomic.Loc.get [%atomic.loc context.current];
-    streams = Atomic.Loc.get [%atomic.loc context.streams];
-    held = Atomic.Loc.get [%atomic.loc context.held]
-  }
+  Lean_task_cell.suspended ~fiber:(fiber continuation) ~rank:priority
+    ~current:(Atomic.Loc.get [%atomic.loc context.current])
+    ~streams:(Atomic.Loc.get [%atomic.loc context.streams])
+    ~held:(Atomic.Loc.get [%atomic.loc context.held])

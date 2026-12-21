@@ -42,6 +42,10 @@ type fiber : value mod portable contended =
   { continuation : (unit, unit) Effect.Deep.continuation }
 [@@unsafe_allow_any_mode_crossing]
 
+let fiber continuation = { continuation }
+
+let continuation fiber = fiber.continuation
+
 type streams =
   { input : value option;
     output : value option;
@@ -109,6 +113,9 @@ and cell =
     mutable canceled : bool; [@atomic]
     priority : priority
   }
+
+let suspended ~fiber ~rank ~current ~streams ~held =
+  { fiber; rank; current; streams; held }
 
 let priority_number = function
   | Queued priority -> priority
