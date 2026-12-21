@@ -2018,9 +2018,17 @@ and sort_vars_of_raw_value_kind = function
       sort_vars_of_list
         (fun (_, shape) -> sort_vars_of_constructor_shape shape)
         non_consts
-  | Parrayval (Ptemplatearray layout) -> sort_vars_of_layout layout
-  | Pgenval | Pintval | Pboxedfloatval _ | Pboxedintval _ | Parrayval _
+  | Parrayval array_kind -> sort_vars_of_array_kind array_kind
+  | Pgenval | Pintval | Pboxedfloatval _ | Pboxedintval _
   | Pboxedvectorval _ | Pboxedmaskval ->
+      Layout_ident.Set.empty
+
+and sort_vars_of_array_kind = function
+  | Ptemplatearray layout -> sort_vars_of_layout layout
+  | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
+  | Punboxedfloatarray _ | Punboxedoruntaggedintarray _ | Punboxedvectorarray _
+  | Punboxedmaskarray | Pgcscannableproductarray _ | Pgcignorableproductarray _
+  | Punspecializedarray ->
       Layout_ident.Set.empty
 
 and sort_vars_of_constructor_shape = function
@@ -2049,6 +2057,24 @@ let sort_vars_of_block_shape = function
   | All_value -> Layout_ident.Set.empty
   | Shape shape -> sort_vars_of_mixed_block_shape shape
 
+let sort_vars_of_array_ref_kind = function
+  | Ptemplatearray_ref (layout, _) -> sort_vars_of_layout layout
+  | Pgenarray_ref _ | Paddrarray_ref | Pgcignorableaddrarray_ref | Pintarray_ref
+  | Pfloatarray_ref _ | Punboxedfloatarray_ref _
+  | Punboxedoruntaggedintarray_ref _ | Punboxedvectorarray_ref _
+  | Punboxedmaskarray_ref | Pgcscannableproductarray_ref _
+  | Pgcignorableproductarray_ref _ | Punspecializedarray_ref _ ->
+      Layout_ident.Set.empty
+
+let sort_vars_of_array_set_kind = function
+  | Ptemplatearray_set (layout, _) -> sort_vars_of_layout layout
+  | Pgenarray_set _ | Paddrarray_set _ | Pgcignorableaddrarray_set
+  | Pintarray_set | Pfloatarray_set | Punboxedfloatarray_set _
+  | Punboxedoruntaggedintarray_set _ | Punboxedvectorarray_set _
+  | Punboxedmaskarray_set | Pgcscannableproductarray_set _
+  | Pgcignorableproductarray_set _ | Punspecializedarray_set _ ->
+      Layout_ident.Set.empty
+
 let sort_vars_of_record_representation = function
   | Record_mixed shape | Record_inlined (_, Constructor_mixed shape, _) ->
       sort_vars_of_mixed_block_shape shape
@@ -2066,12 +2092,23 @@ let sort_vars_of_primitive = function
   | Patomic_set_mixed_field { index = _; shape; mode = _ }
   | Pmake_idx_mixed_field (shape, _, _) ->
       sort_vars_of_mixed_block_shape shape
-  | Pmake_idx_array (Ptemplatearray layout, _, element, _) ->
+  | Pmake_idx_array (array_kind, _, layout, _) ->
       Layout_ident.Set.union
+        (sort_vars_of_array_kind array_kind)
         (sort_vars_of_layout layout)
-        (sort_vars_of_layout element)
-  | Pmake_idx_array (_, _, layout, _) | Pidx_deepen (layout, _) ->
-      sort_vars_of_layout layout
+  | Pidx_deepen (layout, _) -> sort_vars_of_layout layout
+  | Parray_element_size_in_bytes array_kind
+  | Pmakearray (array_kind, _, _)
+  | Pmakearray_dynamic (array_kind, _, _)
+  | Pduparray (array_kind, _)
+  | Parraylength array_kind ->
+      sort_vars_of_array_kind array_kind
+  | Parrayrefu (array_ref_kind, _, _) | Parrayrefs (array_ref_kind, _, _) ->
+      sort_vars_of_array_ref_kind array_ref_kind
+  | Parrayblit { src_mutability = _; dst_array_set_kind = array_set_kind }
+  | Parraysetu (array_set_kind, _)
+  | Parraysets (array_set_kind, _) ->
+      sort_vars_of_array_set_kind array_set_kind
   | Pmake_unboxed_product layouts | Punboxed_product_field (_, layouts) ->
       sort_vars_of_mixed_block_shape layouts
   | Popaque layout
@@ -2089,18 +2126,7 @@ let sort_vars_of_primitive = function
   | Patomic_compare_exchange_idx { layout; mode = _ }
   | Patomic_compare_set_idx { layout; mode = _ }
   | Pbox (layout, _)
-  | Punbox layout
-  | Parray_element_size_in_bytes (Ptemplatearray layout)
-  | Pmakearray (Ptemplatearray layout, _, _)
-  | Pmakearray_dynamic (Ptemplatearray layout, _, _)
-  | Pduparray (Ptemplatearray layout, _)
-  | Parrayblit { dst_array_set_kind = Ptemplatearray_set (layout, _) ; _ }
-  | Parraylength (Ptemplatearray layout)
-  | Parrayrefu ((Ptemplatearray_ref (layout, _)), _, _)
-  | Parraysetu ((Ptemplatearray_set (layout, _)), _)
-  | Parrayrefs ((Ptemplatearray_ref (layout, _)), _, _)
-  | Parraysets ((Ptemplatearray_set (layout, _)), _)
-    ->
+  | Punbox layout ->
       sort_vars_of_layout layout
   | Pbytes_to_string | Pbytes_of_string | Pignore
   | Pgetglobal _
@@ -2108,14 +2134,13 @@ let sort_vars_of_primitive = function
   | Pfield _
   | Pfield_computed _ | Psetfield _ | Psetfield_computed _ | Pfloatfield _
   | Psetfloatfield _ | Psetufloatfield _ | Pufloatfield _
-  | Parray_element_size_in_bytes _ | Pmake_idx_field _ | Pwith_stack
+  | Pmake_idx_field _ | Pwith_stack
   | Pwith_stack_preemptible | Pperform | Pcontinue | Pdiscontinue
   | Pdiscontinue_with_backtrace | Preperform | Pccall _ | Praise _ | Psequand
   | Psequor | Pnot | Pphys_equal _ | Pscalar _ | Poffsetref _ | Pstringlength
   | Pstringrefu | Pstringrefs | Pbyteslength | Pbytesrefu | Pbytessetu
-  | Pbytesrefs | Pbytessets | Pmakearray _ | Pmakearray_dynamic _ | Pduparray _
-  | Parrayblit _ | Parraylength _ | Parrayrefu _ | Parraysetu _ | Parrayrefs _
-  | Parraysets _ | Pisint _ | Pisnull | Pisout | Pbigarrayref _ | Pbigarrayset _
+  | Pbytesrefs | Pbytessets
+  | Pisint _ | Pisnull | Pisout | Pbigarrayref _ | Pbigarrayset _
   | Pbigarraydim _ | Pstring_load_i8 _ | Pstring_load_i16 _ | Pstring_load_16 _
   | Pstring_load_32 _ | Pstring_load_f32 _ | Pstring_load_64 _
   | Pstring_load_vec _ | Pbytes_load_i8 _ | Pbytes_load_i16 _ | Pbytes_load_16 _
