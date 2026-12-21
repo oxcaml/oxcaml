@@ -2085,13 +2085,13 @@ let eval ~cu_static_data template_lam =
          evaluation). *)
       let static_eval_should_be_trivial =
         (not Language_extension.(is_at_least Layout_poly Alpha))
-        && (not Language_extension.(is_enabled Laws))
+        && not Language_extension.(is_enabled Proofs)
       in
       if static_eval_should_be_trivial && not (template_lam == lambda)
       then
         Misc.fatal_error
-          "Static eval did something non-trivial but layout poly and laws are \
-           disabled.";
+          "Static eval did something non-trivial but layout poly and proofs \
+           are disabled.";
       { CU_data.templates = Ctx.store ctx; cu = slv_comptime }, lambda)
 
 let report_error_doc ppf = function

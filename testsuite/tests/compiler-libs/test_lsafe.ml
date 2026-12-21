@@ -1,5 +1,5 @@
 (* TEST
- flags = "-dno-unique-ids -extension laws -I ${ocamlsrcdir}/lambda";
+ flags = "-dno-unique-ids -extension proofs -I ${ocamlsrcdir}/lambda";
  expect;
 *)
 
