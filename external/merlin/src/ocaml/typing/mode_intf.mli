@@ -365,8 +365,8 @@ module type S = sig
       on [erase_hint] in [Solver_intf] for details. *)
   val erase_hints : unit -> unit
 
-  (** Forget all variables created so far. See the comments on [forget_vars] in
-      [Solver_intf] for details. *)
+  (** Forget all variables created so far. Merlin only. See the comments on
+      [forget_vars] in [Solver_intf] for details. *)
   val forget_vars : unit -> unit
 
   (** Resets the counter allocating the (negative) ids of persistent copies of

@@ -1919,7 +1919,9 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
 
   let erase_hints () = List.iter (fun (Var v) -> unhint_var v) !vars
 
-  let forget_vars () = vars := []
+  let forget_vars () =
+    assert Config.merlin;
+    vars := []
 
   type ('a, 'd) hint_raw = ('a, 'd) Comp_hint.t
 
