@@ -25,6 +25,7 @@
 # DEALINGS IN THE SOFTWARE.
 
 # The functions of the Lean runtime that are known not to match the Lean
-# declarations that name them, for check_extern_signatures.sh. Each line
-# gives the name of a function and a diagnosis. A function is removed from
-# this list when the check finds nothing wrong with it.
+# declarations that name them, for the check of the signatures of the externs
+# (externs/dune). Each line gives the name of a function and a diagnosis. A
+# function is removed from this list when the check finds nothing wrong with
+# it.

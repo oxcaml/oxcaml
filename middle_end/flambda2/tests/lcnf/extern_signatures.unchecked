@@ -1,7 +1,7 @@
 # The functions of the Lean runtime that Lean code can name but that no
-# LCNF file from a run of all the tests declares, so that
-# check_extern_signatures.sh cannot check them. Each line gives the name of
-# a function and the reason. A function that the check reaches is removed
+# LCNF file of the tests declares, so that the check of the signatures of the
+# externs (externs/dune) cannot check them. Each line gives the name of a
+# function and the reason. A function that the check reaches is removed
 # from this list.
 lean_finalize_task_manager C code only (the main that Lean emits)
 lean_init_task_manager C code only (the main that Lean emits)

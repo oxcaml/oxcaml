@@ -336,8 +336,9 @@ the inputs of the compiler. The last one stands alone.
 - **Why deferred.** The translator looks up a runtime function by name
   only. A check needs the arity and the representation of each parameter
   of each runtime function, read from the runtime's `.cmi`.
-  `tests/lcnf/check_extern_signatures.sh` checks this for the externs
-  that Lean's own libraries declare, but not for those of user code.
+  The tests check this for the externs that Lean's own libraries declare
+  (`lean_test extern-signatures`, run by `tests/lcnf/externs/dune`), but
+  not for those of user code.
 - **What would fix it.** Compare the arity and the representations that
   the translator assigns to a call with the type in the runtime's `.cmi`,
   and reject a mismatch with an error that names the declaration.

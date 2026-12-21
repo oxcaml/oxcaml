@@ -198,8 +198,7 @@ runtest-sancov: compiler
 # compiler, runtime and exporter and of Lean's version. The units compiled
 # from Lean's libraries are therefore kept between runs, but are not reused
 # once any of these has changed. Older subdirectories are not removed
-# automatically. check_extern_signatures.sh reads the LCNF files of a run of
-# all the tests: those that the scripts leave, and those of the dune rules.
+# automatically.
 LEAN ?= lean
 LEANC ?= $(if $(findstring /,$(LEAN)),$(dir $(LEAN))leanc,leanc)
 LEAN_SOURCES ?=
@@ -240,16 +239,6 @@ runtest-lean: _install
 	  $(lean_tests_env) bash $(lean_tests)/run_compile_tests.sh \
 	    '$(LEAN_SOURCES)' '$(lean_tests_work)'; \
 	fi
-	rm -rf '$(lean_tests_work)/lcnf'
-	mkdir -p '$(lean_tests_work)/lcnf/_lean'
-	cp '$(lean_tests_work)'/_lean/*.lcnf '$(lean_tests_work)/lcnf/_lean'
-	cp _build/main/$(lean_tests)/*.lcnf \
-	  _build/main/$(lean_tests)/lean_lib/*.lcnf \
-	  '$(lean_tests_work)/lcnf/_lean'
-	$(lean_tests_env) bash $(lean_tests)/check_extern_signatures.sh \
-	  '$(lean_tests_work)/lcnf'
-	$(lean_tests_env) bash $(lean_tests)/check_missing_externs.sh \
-	  '$(lean_tests_work)'
 
 # This Makefile supports old versions that don't have $(file), so we're using
 # environment var trickery to get a multiline string into a file.

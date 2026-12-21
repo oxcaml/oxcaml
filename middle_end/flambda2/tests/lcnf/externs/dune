@@ -1,0 +1,61 @@
+; The checks of the functions of the Lean runtime that Lean declarations name
+; (@[extern "lean_..."]). They read the compiled interface of the runtime, and
+; the LCNF files that the rules of the test modules write: those of the test
+; modules, and those of the Lean library against which the test modules are
+; compiled (see ../tools/gen_dune.ml). lean_test describes each command.
+
+; Each function of the runtime has the type that the Lean declarations that
+; name it assume. LEAN_EXTERN_SIGNATURES_MIN is the number of functions below
+; which the check is reported as vacuous.
+
+(rule
+ (alias runtest-lean)
+ (enabled_if
+  (= %{context_name} main))
+ (deps
+  (:tests
+   (glob_files ../*.lcnf))
+  ../lean_lib
+  (:runtime
+   %{project_root}/lean/runtime/.lean_runtime.objs/byte/lean_runtime.cmi)
+  ../extern_signatures.known_mismatches
+  ../extern_signatures.unchecked)
+ (action
+  (run %{exe:../tools/lean_test.exe} extern-signatures -runtime %{runtime}
+   -known-mismatches ../extern_signatures.known_mismatches -unchecked
+   ../extern_signatures.unchecked -minimum
+   %{env:LEAN_EXTERN_SIGNATURES_MIN=500} %{tests} ../lean_lib)))
+
+; The functions that the modules of Lean's library declare. They only depend
+; on Lean.
+
+(rule
+ (enabled_if
+  (= %{context_name} main))
+ (deps
+  ExternNames.lean
+  ../lean_backend.key
+  (sandbox preserve_file_kind))
+ (action
+  (with-stdout-to
+   extern_names.txt
+   (run %{env:LEAN=lean} --run ExternNames.lean))))
+
+; Each function that Lean's library declares and the runtime lacks is listed
+; in ../externs.missing. missing_externs.txt lists these functions, each with
+; the module that declares it and the declaration.
+
+(rule
+ (alias runtest-lean)
+ (enabled_if
+  (= %{context_name} main))
+ (targets missing_externs.txt)
+ (deps
+  extern_names.txt
+  (:runtime
+   %{project_root}/lean/runtime/.lean_runtime.objs/byte/lean_runtime.cmi)
+  ../externs.missing)
+ (action
+  (run %{exe:../tools/lean_test.exe} missing-externs -runtime %{runtime}
+   -declared extern_names.txt -missing ../externs.missing -o
+   missing_externs.txt)))

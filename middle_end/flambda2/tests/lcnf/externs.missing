@@ -25,9 +25,9 @@
 # DEALINGS IN THE SOFTWARE.
 
 # The functions that the modules of Init and Std declare with
-# [@[extern "name"]] and that the Lean runtime does not define, for
-# check_missing_externs.sh, which reports the declaration of each. A
-# function is removed from this list when the runtime defines it.
+# [@[extern "name"]] and that the Lean runtime does not define, for the check
+# of the missing externs (externs/dune), which reports the declaration of
+# each. A function is removed from this list when the runtime defines it.
 lean_bignum_panic_exponent_too_big
 lean_bignum_panic_invalid_numeral
 lean_bignum_panic_out_of_memory
