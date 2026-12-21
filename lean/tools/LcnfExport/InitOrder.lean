@@ -162,9 +162,14 @@ libraries listed in `initOrderExceptions` have such pairs, and theirs are
 ordered by position. -/
 def initialisers (modIdx : ModuleIdx) : CoreM (Array (Name × Bool)) := do
   let env ← getEnv
+  -- A declaration that is given the attribute twice has two entries. Lean
+  -- runs it once, where it compiled the declaration.
   let entries (attr : ParametricAttribute Name) :=
-    (attr.ext.getModuleEntries env modIdx).filter fun (n, f) =>
-      !(f.isAnonymous && isMarkedMeta env n)
+    (attr.ext.getModuleEntries env modIdx).foldl (init := #[])
+      fun entries (n, f) =>
+        if (f.isAnonymous && isMarkedMeta env n)
+            || entries.any (·.1 == n) then entries
+        else entries.push (n, f)
   let builtin := entries builtinInitAttr
   let regular := (entries regularInitAttr).filter fun (n, _) =>
     !builtin.any (·.1 == n)
