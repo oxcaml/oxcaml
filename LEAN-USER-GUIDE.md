@@ -372,7 +372,15 @@ The modules of Lean's libraries are treated differently. In these modules,
 a call to a primitive that the runtime lacks always compiles, and nothing
 is reported, so that a program can import the module. The program fails
 only if it reaches the call. The message then names the primitive and the
-declaration that calls it.
+declaration that calls it. With `OCAMLRUNPARAM=b`, the backtrace that
+follows the message lists the declarations of the program that led to the
+call. A module computes its constants when it is initialised. A constant
+whose computation reaches such a call therefore stops the program before
+`main`, whether or not the program uses the constant. The message then ends
+with "the call was reached while the modules of the program were being
+initialised". With the Lean version of this compiler, no module of Lean's
+libraries or of Lake has such a constant (see "Importing all of `Lean`"
+under "Limitations").
 
 When one of the files given to the link is a unit compiled from Lean, or an
 archive that contains one, the link makes fiber stacks as large as the main
@@ -404,9 +412,11 @@ options of that unit instead: see "Fused multiply-add on arm64" in
 `LEAN-SEMANTIC-DIFFERENCES.md`. The backend passes enabled by
 `-cfg-block-layout`, `-cfg-merge-blocks`, `-cfg-copy-propagation`,
 `-cfg-value-propagation-float`, `-cfg-value-propagation-flow` and
-`-align-loops` are on. An option given on the command line, or its `-no-`
-form, replaces the default for that option. A setting in `OCAMLPARAM` does
-not. `-O3` is recommended.
+`-align-loops` are on. The heap of the compiler is not compacted before
+each unit is assembled (`-heap-reduction-threshold -1`), since one command
+compiles many units of Lean's libraries. An option given on the command
+line, or its `-no-` form, replaces the default for that option. A setting
+in `OCAMLPARAM` does not. `-O3` is recommended.
 
 The options that change how OxCaml source is read apply only to the OxCaml
 files of a command. The interface generated for a Lean module, and the
@@ -828,6 +838,27 @@ annotation.
   "Decisions for the owner" in `LEAN-KNOWN-ISSUES.md`).
 - **The first build is slow**: a minute or two to compile the modules of
   Lean's library that a program uses.
+- **Importing all of `Lean`.** A program that contains `import Lean` is
+  linked with about 1,570 modules of Lean's library, whatever it uses of
+  them. Lean initialises every imported module that has `initialize`
+  declarations, and these modules refer to most of the others. The first
+  build compiles them all, which takes about an hour, during which the
+  compiler needs up to 18 GB of memory. (It needs about half of that, and
+  several hours, with `-heap-reduction-threshold 62500000`.) A later build
+  takes about 40 seconds, most of them in the linker, and the executable
+  is 455 MB, where Lean's is 170 MB. Where possible, import the modules
+  that the program uses (`import Lean.Data.Json`, `import Lean.Expr`). The
+  program is then built in a minute or two and is under 20 MB.
+
+  Such a program starts, and the parts of `Lean` that are ordinary Lean
+  code work as with Lean: expressions, names and levels, JSON, formatting,
+  the persistent data structures, the options that Lean's modules register
+  when they are initialised, and Lean's parser with its builtin syntax. A
+  program that contains `import Lake` starts in the same way. What needs
+  Lean's kernel, its interpreter, `.olean` files or the elaborator does
+  not work (see "Not available" below): `importModules`,
+  `Environment.addDecl` and `Meta.isDefEq`, for example. Each of these
+  fails when it is reached, with the message described under "Options".
 - **Initialisation order.** As with OxCaml units, Lean modules are
   initialised in the order in which their units are linked: first the
   modules of Lean's libraries, in a fixed order, then the program's own

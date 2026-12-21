@@ -200,6 +200,29 @@ Design:
   initialisers, its `main`). It would replace the driver's scan of the
   `.lcnf` text and the manually maintained list `runtimeExports` (a check
   fails if that list becomes out of date). D4 also needs it.
+- **A constant that a missing primitive computes stops the program when
+  it starts.** A module computes its constants when it is initialised. If
+  the computation of a constant of Lean's libraries calls a primitive that
+  the runtime lacks, every program that links the module stops before
+  `main`, even one that never uses the constant. A program that imported
+  all of `Lean` stopped in this way. The runtime now has the 18 primitives
+  that the initialisers of the modules of `Lean` and `Lake` reach, and
+  four that belong with them. With another version of Lean there may be
+  new ones. The tests that import all of `Lean` or of `Lake` then fail,
+  and their message names the primitive. These are the test `Importall`
+  and five of Lean's compile tests (`compile_tests.import_all`). They run
+  only if `LEAN_TEST_IMPORT_ALL` is set, because their first build takes
+  about an hour and 18 GB of memory, so run them when the version of Lean
+  changes. The general remedy is to compute such a constant when it is
+  first used, as a closed term is. It was not made, because a unit reads a
+  constant of another unit from the static data of that unit, without a
+  call, and OxCaml code reads it from the module block. Each unit that
+  imports the constant, and the interface of its unit, would have to know
+  that the constant is computed late, which the typed record above would
+  tell them. The cases are not rare enough to ignore:
+  `Lean.Compiler.LCNF.spillLinkIdx` is computed from `Lean.maxCtorNumObjs`
+  of another module, and the default instance of `Lake.LeanInstall` from
+  the options of `Lean.Compiler.FFI`.
 - **Phases under `module`.** Code marked `meta`, and the modules that it
   brings in through `meta import`, are linked and run when the program
   starts. Lean runs them only during compilation (third review,
