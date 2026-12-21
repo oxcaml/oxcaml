@@ -385,7 +385,8 @@ To pass a list of such values, OxCaml code converts each of them:
 `List.map Lean_value.unchecked l`. It converts the elements of an array
 through `Lean_types.Array.to_list` and `Lean_types.Array.of_list`, the
 value of a thunk with `Init__Core.thunk_map`, and the value of a task with
-`Init__Core.task_map_list` applied to a list of one task.
+`Init__Task.task_map_list` applied to a list of one task. Both take the
+function that converts the value as a `Lean_value.unchecked_pure`.
 
 A declared type applied to a type of one of these two kinds is
 `Lean_value.t` as a whole: `IO.Ref (Fin 3)`, `Except String (Fin 3)` and
