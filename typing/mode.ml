@@ -4982,20 +4982,29 @@ module For_testing = struct
                })
         else Ok ())
 
+  let morphs_from_to : type a b d.
+      a obj -> b obj -> (b, d) to_ list -> (a, b, d) morph list =
+   fun src_obj dst morphs ->
+    List.filter_map
+      (fun (To f) : (a, b, d) morph option ->
+        match equal_obj src_obj (src dst f) with
+        | Misc.Is_eq -> Some f
+        | Misc.Is_not_eq -> None)
+      morphs
+
   (** One job per morphism [f]: checks [op_morph f g] against the pointwise [op]
       for every [g] with the same source and target. *)
   let check_pointwise_jobs : type d.
       full:bool -> d pointwise_op -> (unit -> (unit, error) result) list =
    fun ~full pointwise_op ->
     let* (Obj dst) = all_objs in
-    let morphs = pointwise_op.morphs_to ~full dst in
-    let+ (To f) = morphs in
-    let src_f = src dst f in
+    let morphs_to_dst = pointwise_op.morphs_to ~full dst in
+    let* (Obj src) = all_objs in
+    let morphs = morphs_from_to src dst morphs_to_dst in
+    let+ f = morphs in
     fun () ->
-      Misc.Stdlib.List.iter_until_error morphs ~f:(fun (To g) ->
-          match equal_obj src_f (src dst g) with
-          | Misc.Is_not_eq -> Ok ()
-          | Misc.Is_eq -> check_pointwise ~full pointwise_op src_f dst f g)
+      Misc.Stdlib.List.iter_until_error morphs ~f:(fun g ->
+          check_pointwise ~full pointwise_op src dst f g)
 
   let check_join_jobs ~full () = check_pointwise_jobs ~full join_op
 
