@@ -31,15 +31,15 @@
 let version = Sys.ocaml_version
 
 (* When bumping this number, be sure to also update ../typing/magic_numbers.ml *)
-let cmi_magic_number = "Caml1999I596"
+let cmi_magic_number = "Caml1999I597"
 
 let as_debug_prefix_map_flag = ""
 
-let ast_impl_magic_number = "Caml1999M596"
-let ast_intf_magic_number = "Caml1999N596"
-let cmt_magic_number = "Caml1999T596"
-let cms_magic_number = "Caml1999S596"
-let index_magic_number = "Merl2023I596"
+let ast_impl_magic_number = "Caml1999M597"
+let ast_intf_magic_number = "Caml1999N597"
+let cmt_magic_number = "Caml1999T597"
+let cms_magic_number = "Caml1999S597"
+let index_magic_number = "Merl2023I597"
 
 let interface_suffix = ref ".mli"
 
