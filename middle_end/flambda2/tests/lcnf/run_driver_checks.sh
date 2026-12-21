@@ -5149,6 +5149,15 @@ unsafe def idx (x : ST.Out Unit Mixed) : Nat := getObjTagNat x
 END
   fails_with "which Lean represents as the only field of the structure" \
     "${ocamlopt[@]}" "${flags[@]}" -c Indexwrapper.lean
+  cat > Indexlate.lean <<'END'
+inductive Mixed where | none | one (n : Nat) | some
+@[noinline] def size (_α : Type) (n : Nat) : Nat := n * 2
+def idx (m : Mixed) (n : Nat) : Nat :=
+  size Nat n + size String n + m.ctorIdx
+attribute [never_extract] size
+END
+  fails_with "does not give the code that Lean stored for idx" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Indexlate.lean
   cat > Indexcast.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
 inductive Flag where | off | on

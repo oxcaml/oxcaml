@@ -278,7 +278,12 @@ code where `emitC` does, and the final environment where `emitC` does.
   not. The stored code has their effect, and the exporter uses it.
 - `[never_extract]`: Lean reads it when it moves closed terms out of a
   declaration, and `emitC` does not. The closed terms stored for the
-  module have its effect: see `useClosedTerms`.
+  module have its effect: see `useClosedTerms`. Lean's `cse` pass reads it
+  too. The rerun of the mono passes (Rerun.lean) reads the final
+  environment, so it keeps two equal calls of a function that was marked
+  after Lean merged them. The rerun then does not give the stored code,
+  and a declaration that needs the rerun for a constructor index is
+  rejected.
 - `[tagged_return]`: Lean reads it when it lowers the marked declaration,
   and `emitC` uses the stored signature. The exporter lowers the
   declaration again, and rejects one whose result the attribute has
