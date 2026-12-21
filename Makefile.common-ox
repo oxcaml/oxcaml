@@ -219,8 +219,10 @@ lean_tests_key = $(shell input=$$(mktemp) && \
     rm -f "$$input"; })
 runtest-lean: _install
 	LEAN=/nonexistent/lean LEANC=/nonexistent/leanc \
+	  LEAN_SOURCES='$(abspath $(LEAN_SOURCES))' \
 	  $(dune) build @$(lean_tests)/runtest $(ws_main)
 	LEAN='$(LEAN)' LEANC='$(LEANC)' LEAN_TEST_SEED='$(LEAN_TEST_SEED)' \
+	  LEAN_SOURCES='$(abspath $(LEAN_SOURCES))' \
 	  $(dune) build @runtest-lean $(ws_main)
 	$(eval lean_tests_key := $(lean_tests_key))
 	$(if $(lean_tests_key),,$(error cannot read the installed compiler, \
@@ -233,12 +235,6 @@ runtest-lean: _install
 	$(lean_tests_env) bash $(lean_tests)/demo/run.sh '$(lean_tests_work)'
 	$(lean_tests_env) bash $(lean_tests)/mandelbrot/run.sh \
 	  '$(lean_tests_work)' 120 80
-	if [ -n '$(LEAN_SOURCES)' ]; then \
-	  $(lean_tests_env) bash $(lean_tests)/run_benchmarks.sh \
-	    '$(LEAN_SOURCES)' '$(lean_tests_work)' && \
-	  $(lean_tests_env) bash $(lean_tests)/run_compile_tests.sh \
-	    '$(LEAN_SOURCES)' '$(lean_tests_work)'; \
-	fi
 
 # This Makefile supports old versions that don't have $(file), so we're using
 # environment var trickery to get a multiline string into a file.

@@ -399,4 +399,5 @@ let () =
   | _ :: "missing-externs" :: arguments -> Missing_externs.run arguments
   | _ :: "extern-coverage" :: arguments -> Extern_coverage.run arguments
   | _ :: "lcnf-coverage" :: arguments -> Lcnf_coverage.run arguments
+  | _ :: "lean-repository" :: arguments -> Lean_repository.main arguments
   | _ -> fail "%s" usage

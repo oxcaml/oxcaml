@@ -24,15 +24,15 @@
 # FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 # DEALINGS IN THE SOFTWARE.
 
-# The programs of Lean's compile suite (tests/compile) whose output cannot be
-# entirely the same with OxCaml, for run_compile_tests.sh. Each line gives
-# the name of a program and a Perl substitution, which is applied to each
-# line of its output, and of the output that Lean expects, before they are
-# compared.
-
-# These programs print after each update whether it was done in place,
-# which depends on reference counts. The contents that they print are still
-# compared.
-bytearray_replicate_shrink s/in place: (true|false)/in place: ?/
-bytearray_uint16_uint64 s/in place: (true|false)/in place: ?/
-bytearray_uint32 s/in place: (true|false)/in place: ?/
+# The programs of Lean's compile suite (tests/compile) that import all of
+# Lean, or of Lake (see dune). They pass with OxCaml. The first of them to
+# be built compiles about 1,600 modules of Lean's library, which takes
+# about an hour and 18 GB of memory, so they only run if
+# LEAN_TEST_IMPORT_ALL is set and not empty, as for the test Importall.
+# Each line gives the name of a program and the reason printed when it is
+# skipped.
+budgetedCache imports all of Lean (set LEAN_TEST_IMPORT_ALL to run it)
+expr imports all of Lean (set LEAN_TEST_IMPORT_ALL to run it)
+exprBudgetedEq imports all of Lean (set LEAN_TEST_IMPORT_ALL to run it)
+module imports all of Lean (set LEAN_TEST_IMPORT_ALL to run it)
+link_lake imports all of Lake (set LEAN_TEST_IMPORT_ALL to run it)

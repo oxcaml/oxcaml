@@ -25,9 +25,8 @@
 # DEALINGS IN THE SOFTWARE.
 
 # The programs of Lean's compile suite (tests/compile) that pass with OxCaml
-# but take much longer than with Lean, for run_compile_tests.sh. Each line
-# gives the name of a program, the number by which its time limit is
-# multiplied, and the reason.
+# but take much longer than with Lean (see dune). Each line gives the name of
+# a program, the number by which its time limit is multiplied, and the reason.
 
 # The program builds a string of a million characters by appending one
 # character at a time. Each append copies the string (see "Array updates"

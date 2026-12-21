@@ -1,0 +1,41 @@
+# OxCaml
+# Jane Street
+#
+# MIT License
+#
+# Copyright (c) 2026 Jane Street Group LLC
+# opensource-contacts@janestreet.com
+#
+# Permission is hereby granted, free of charge, to any person obtaining a
+# copy of this software and associated documentation files (the "Software"),
+# to deal in the Software without restriction, including without limitation
+# the rights to use, copy, modify, merge, publish, distribute, sublicense,
+# and/or sell copies of the Software, and to permit persons to whom the
+# Software is furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included
+# in all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+# THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+# FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+# DEALINGS IN THE SOFTWARE.
+
+# The benchmark programs of Lean's repository (tests/compile_bench) that
+# cannot work with OxCaml (see dune). Each line gives the name of a program
+# and the reason.
+
+# These need parts of Lean that the runtime lacks: the elaborator, the
+# kernel, the language server, or the initialisation of the whole Lean
+# library.
+identifier_completion needs a part of Lean that the runtime lacks
+ilean_roundtrip needs a part of Lean that the runtime lacks
+incr_header_load needs a part of Lean that the runtime lacks
+incr_header_save needs a part of Lean that the runtime lacks
+parser needs a part of Lean that the runtime lacks
+server_startup needs a part of Lean that the runtime lacks
+watchdogRss needs a part of Lean that the runtime lacks
+workspaceSymbolsNewRanges needs a part of Lean that the runtime lacks
