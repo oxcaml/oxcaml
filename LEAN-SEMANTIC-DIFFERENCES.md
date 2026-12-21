@@ -650,6 +650,21 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
 - **Version.** The Lean version and Git hash are those of the toolchain
   named in `lean/tools/lean-toolchain`, regardless of the toolchain in use.
   `Lean.Internal.isStage0` and `hasLLVMBackend` are false.
+- **Facts about the runtime.** `Lean.maxSmallNat` is 2^62 - 1, where
+  Lean's is 2^63 - 1 (see "Scalars"). `Lean.libUVVersion`,
+  `Lean.openSSLVersion` and `Lean.openSSLLinkedVersion` are 0, and
+  `Lean.Cadical.Internal.signature` is empty, as in a Lean built without
+  these libraries. The options for a C compiler and linker that
+  `Lean.Compiler.FFI` returns are empty, apart from the include directory
+  that `getCFlags` adds. They are for the C code that Lean generates, which
+  cannot be linked with this runtime. `Lean.closureMaxArgs`,
+  `maxCtorNumObjs`, `maxCtorScalarsSize` and `maxCtorTag` have Lean's
+  values. They describe the objects of Lean's own runtime, for Lean's
+  compiler, and are not limits of this runtime. The runtime reports a
+  release build without Lean's debugging assertions, and the defaults of
+  Lean's command line are those of a Lean built without a limit on memory
+  or heartbeats. The option `interpreter.prefer_native`, which Lean's
+  interpreter registers, does not exist.
 
 ## `Runtime.deepCopy`
 

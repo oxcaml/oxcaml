@@ -2893,6 +2893,39 @@ let check_hardware_concurrency () =
         "getHardwareConcurrency is %s on one processor of %d" text online
     | Some (WEXITED _ | WSIGNALED _ | WSTOPPED _) | None -> ())
 
+(* The facts about the runtime and its build that differ from those of Lean's
+   own runtime, with which run.sh therefore cannot compare them. *)
+let check_build_facts () =
+  let is_nat name actual expected =
+    check
+      (to_bool (R.lean_nat_dec_eq actual (nat expected)))
+      "%s is not %d" name expected
+  in
+  let is_empty name actual =
+    check (String.equal actual "") "%s is %S; expected the empty string" name
+      actual
+  in
+  is_nat "maxSmallNat" (R.lean_max_small_nat ()) max_int;
+  check
+    (not
+       (Obj.is_int
+          (Obj.repr (R.lean_nat_add (R.lean_max_small_nat ()) (nat 1)))))
+    "the successor of maxSmallNat is an immediate";
+  is_nat "libUVVersion" (R.lean_libuv_version ()) 0;
+  is_nat "openSSLVersion" (R.lean_openssl_version ()) 0;
+  is_nat "openSSLLinkedVersion" (R.lean_openssl_linked_version ()) 0;
+  is_empty "Cadical.signature" (R.lean_cadical_signature ());
+  is_empty "getLeancExtraFlags" (R.lean_get_leanc_extra_flags ());
+  is_empty "getLeancInternalFlags" (R.lean_get_leanc_internal_flags ());
+  is_empty "getBuiltinLinkerFlags false" (R.lean_get_linker_flags (R.untag 0));
+  is_empty "getBuiltinLinkerFlags true" (R.lean_get_linker_flags (R.untag 1));
+  is_empty "getBuiltinInternalLinkerFlags"
+    (R.lean_get_internal_linker_flags ());
+  check
+    (String.equal (R.lean_internal_get_build_type ()) "Release")
+    "getBuildType is %S"
+    (R.lean_internal_get_build_type ())
+
 (* The error of [get] in [Lean_types] for an index out of bounds gives the index
    and the length. *)
 let check_get_errors () =
@@ -3477,6 +3510,7 @@ let checks =
     "float_of_bits", check_float_of_bits;
     "net_addresses", check_net_addresses;
     "hardware_concurrency", check_hardware_concurrency;
+    "build_facts", check_build_facts;
     "get_errors", check_get_errors;
     "escaping_main", check_escaping_main;
     "at_exit_after_panic", check_at_exit_after_panic;

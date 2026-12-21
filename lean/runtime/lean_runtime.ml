@@ -258,6 +258,70 @@ let lean_system_platform_osx () = of_bool Lean_version.is_macos
 
 let lean_system_platform_linux () = of_bool Lean_version.is_linux
 
+(* The limits of the objects of Lean's own runtime. Only Lean's compiler reads
+   them. It lays out constructors within these limits, and the code that the
+   exporter writes has that layout, so the values are Lean's and not limits of
+   OxCaml blocks. *)
+
+let lean_closure_max_args () : nat = nat_of_int 16
+
+let lean_get_max_ctor_num_objs () : nat = nat_of_int 255
+
+let lean_get_max_ctor_scalars_size () : nat = nat_of_int 1023
+
+let lean_get_max_ctor_tag () : nat = nat_of_int 243
+
+let lean_get_usize_size () : nat = nat_of_int (Sys.word_size / 8)
+
+(* A natural number is an immediate exactly when it fits in an OxCaml [int],
+   which has one bit fewer than Lean's small natural numbers. *)
+let lean_max_small_nat () : nat = nat_of_int max_int
+
+(* The libraries that Lean's runtime links and this one does not. Lean returns
+   0, or the empty string, when it is built without one of them. *)
+
+let lean_libuv_version () : nat = nat_of_int 0
+
+let lean_openssl_version () : nat = nat_of_int 0
+
+let lean_openssl_linked_version () : nat = nat_of_int 0
+
+let lean_cadical_signature () = ""
+
+(* The options with which a C compiler compiles and links the C code that
+   Lean generates. That code cannot be linked with this runtime, so there are
+   no such options. *)
+
+let lean_get_leanc_extra_flags () = ""
+
+let lean_get_leanc_internal_flags () = ""
+
+let lean_get_linker_flags (_ : int#) = ""
+
+let lean_get_internal_linker_flags () = ""
+
+(* How the runtime is built, and the defaults of Lean's command line. The
+   runtime has no assertions to enable, and limits neither memory nor
+   heartbeats. *)
+
+let lean_internal_is_multi_thread () =
+  of_bool (Lean_task_scheduler.max_domains > 1)
+
+let lean_internal_is_debug () = of_bool false
+
+let lean_internal_has_address_sanitizer () = of_bool false
+
+let lean_internal_get_build_type () = "Release"
+
+let lean_internal_get_default_max_memory () : nat = nat_of_int 0
+
+let lean_internal_get_default_max_heartbeat () : nat = nat_of_int 0
+
+let lean_internal_get_default_verbose () = of_bool true
+
+(* [LEAN_BELIEVER_TRUST_LEVEL] in Lean's kernel. *)
+let lean_internal_get_believer_trust_level () = untag 1024
+
 let lean_runtime_deep_copy (a : 'a) : 'a io =
   match Lean_copy.copy (to_value a) with
   | Ok copy -> Ok (of_value copy)

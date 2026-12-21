@@ -373,6 +373,103 @@ val lean_system_platform_osx : unit -> int#
 (** Whether the runtime is built for Linux: [System.Platform.getIsLinux]. *)
 val lean_system_platform_linux : unit -> int#
 
+(** The largest number of arguments that Lean's runtime passes to the code of
+    a closure without packing them into an array, which is 16:
+    [Lean.closureMaxArgsFn]. Only Lean's compiler reads this limit and the
+    four that follow. They describe the objects of Lean's own runtime, whose
+    layout the code written by the exporter has. This runtime has no such
+    limit on arguments. *)
+val lean_closure_max_args : unit -> nat
+
+(** The largest number of object fields in an object of Lean's runtime, which
+    is 255: [Lean.getMaxCtorNumObjs]. Lean's compiler stores the other fields
+    of a larger constructor in further objects. *)
+val lean_get_max_ctor_num_objs : unit -> nat
+
+(** The largest size in bytes of the scalar area of an object of Lean's
+    runtime, which is 1023: [Lean.getMaxCtorScalarsSize]. *)
+val lean_get_max_ctor_scalars_size : unit -> nat
+
+(** The largest tag of a constructor object of Lean's runtime, which is 243:
+    [Lean.getMaxCtorTag]. *)
+val lean_get_max_ctor_tag : unit -> nat
+
+(** The size in bytes of a [USize], which is 8: [Lean.getUSizeSize]. *)
+val lean_get_usize_size : unit -> nat
+
+(** The largest natural number that is not a block, which is [max_int]:
+    [Lean.maxSmallNatFn]. Lean's own runtime returns twice this number plus
+    one. *)
+val lean_max_small_nat : unit -> nat
+
+(** The version of libuv, which is 0 because the runtime does not use it:
+    [Lean.libUVVersionFn]. *)
+val lean_libuv_version : unit -> nat
+
+(** The version of the headers of OpenSSL, which is 0 because the runtime does
+    not use it: [Lean.openSSLVersionFn]. *)
+val lean_openssl_version : unit -> nat
+
+(** The version of the OpenSSL library, which is 0 because the runtime does
+    not use it: [Lean.openSSLLinkedVersionFn]. *)
+val lean_openssl_linked_version : unit -> nat
+
+(** The version of the CaDiCaL solver, which is empty because the runtime does
+    not have it: [Lean.Cadical.Internal.getSignature]. *)
+val lean_cadical_signature : unit -> string
+
+(** The options with which a C compiler compiles the C code that Lean
+    generates, which are none: [Lean.Compiler.FFI.getLeancExtraFlags]. That
+    code is written for Lean's own runtime and cannot be linked with this
+    one, so this function and the three that follow return the empty
+    string. *)
+val lean_get_leanc_extra_flags : unit -> string
+
+(** The options that name the C compiler and headers shipped with Lean:
+    [Lean.Compiler.FFI.getLeancInternalFlags]. *)
+val lean_get_leanc_internal_flags : unit -> string
+
+(** The options that link a program with Lean's own runtime and libraries,
+    statically if the argument is true:
+    [Lean.Compiler.FFI.getBuiltinLinkerFlags]. *)
+val lean_get_linker_flags : int# -> string
+
+(** The options that name the linker and libraries shipped with Lean:
+    [Lean.Compiler.FFI.getBuiltinInternalLinkerFlags]. *)
+val lean_get_internal_linker_flags : unit -> string
+
+(** Whether tasks can run in parallel, which is whether the OxCaml runtime
+    can create domains: [Lean.Internal.isMultiThread]. *)
+val lean_internal_is_multi_thread : unit -> int#
+
+(** Whether the runtime is built with Lean's debugging assertions, which is
+    [false]: [Lean.Internal.isDebug]. *)
+val lean_internal_is_debug : unit -> int#
+
+(** Whether the runtime is built with an address sanitiser, which is [false]:
+    [Lean.Internal.hasAddressSanitizer]. *)
+val lean_internal_has_address_sanitizer : unit -> int#
+
+(** The kind of build, which is ["Release"]: [Lean.Internal.getBuildType]. *)
+val lean_internal_get_build_type : unit -> string
+
+(** The default of Lean's [maxMemory] option, which is 0 for no limit:
+    [Lean.Internal.getDefaultMaxMemory]. *)
+val lean_internal_get_default_max_memory : unit -> nat
+
+(** The default of Lean's [timeout] option, which is 0 for no limit:
+    [Lean.Internal.getDefaultMaxHeartbeat]. *)
+val lean_internal_get_default_max_heartbeat : unit -> nat
+
+(** The default of Lean's [verbose] option, which is [true] as in Lean:
+    [Lean.Internal.getDefaultVerbose]. *)
+val lean_internal_get_default_verbose : unit -> int#
+
+(** The trust level above which Lean's kernel accepts a declaration without
+    checking it, which is 1024 as in Lean:
+    [Lean.Internal.getBelieverTrustLevel]. *)
+val lean_internal_get_believer_trust_level : unit -> int#
+
 (** A copy of everything reachable from a value, or an error describing what
     could not be copied: [Runtime.deepCopy]. The copy shares no block with the
     value, with the exception described for [Lean_copy.copy]. *)
