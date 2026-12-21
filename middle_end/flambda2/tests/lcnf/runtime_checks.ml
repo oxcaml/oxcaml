@@ -226,15 +226,13 @@ let in_place place f =
 
 (* Starts this program again with [args], with [LEAN_BACKTRACE] set to [0] and
    with [LEAN_ABORT_ON_PANIC] set only if [~abort] is true. The standard error
-   of the new process goes to [file], by default a new temporary file. *)
-let start_again ?(runparam = "") ?(env = []) ?file ~abort args =
+   of the new process goes to a new temporary file, which is only open for
+   reading if [~unwritable] is true, so that writes to it fail. *)
+let start_again ?(runparam = "") ?(env = []) ?(unwritable = false) ~abort args =
   let extra_env = env in
-  let file =
-    match file with
-    | Some file -> file
-    | None -> Filename.temp_file "runtime_checks" ".stderr"
-  in
-  let stderr = Unix.openfile file [O_WRONLY; O_TRUNC] 0o600 in
+  let file = Filename.temp_file "runtime_checks" ".stderr" in
+  let mode : Unix.open_flag = if unwritable then O_RDONLY else O_WRONLY in
+  let stderr = Unix.openfile file [mode] 0 in
   let set var entry = String.starts_with ~prefix:(var ^ "=") entry in
   let env =
     List.filter
@@ -2990,8 +2988,9 @@ let check_at_exit_after_panic () =
 
 (* A panic whose message cannot be written still aborts (under
    [LEAN_ABORT_ON_PANIC]) or exits, as does a [main] that returns an error.
-   Each case occurs in a new run of this program, with standard error on
-   /dev/full and with the arguments [unwritable] and the case. *)
+   Each case occurs in a new run of this program, with standard error on a file
+   that is only open for reading and with the arguments [unwritable] and the
+   case. *)
 let unwritable = function
   | "panic!" -> ignore (R.lean_panic_fn 0 "a panic" : int)
   | "panic! in a task" ->
@@ -3003,12 +3002,13 @@ let unwritable = function
 let check_unwritable () =
   List.iter
     (fun (case, abort, wanted) ->
-      let pid, _ =
-        start_again ~file:"/dev/full" ~abort ["unwritable"; case]
+      let pid, file =
+        start_again ~unwritable:true ~abort ["unwritable"; case]
       in
       let _, status = Unix.waitpid [] pid in
+      Sys.remove file;
       check (status = wanted)
-        "%s with standard error on /dev/full%s %s, not %s" case
+        "%s with a standard error that cannot be written%s %s, not %s" case
         (if abort then " under LEAN_ABORT_ON_PANIC" else "")
         (describe_status status) (describe_status wanted))
     [ "panic!", true, Unix.WSIGNALED Sys.sigabrt;

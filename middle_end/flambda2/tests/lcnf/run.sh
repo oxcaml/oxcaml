@@ -43,7 +43,9 @@
 # A test of a difference from Lean that LEAN-SEMANTIC-DIFFERENCES.md
 # describes has a file NAME.stdout.expected or NAME.stderr.expected. The
 # output of the OxCaml program on that stream is compared with the contents
-# of the file, and not with the output of Lean.
+# of the file, and not with the output of Lean. A difference that only exists
+# on one system has a file with the name of the system, as uname -s prints it,
+# such as NAME.stdout.expected-Darwin, which takes precedence there.
 #
 # A test fails if its program times out, is killed by a signal or cannot be
 # started, whether built by Lean or by OxCaml. A test may import other
@@ -156,6 +158,9 @@ unique() {
 
 run_test() {
   local test=$1 input args program expected actual client=() files
+  local own_stdout own_stderr leans="Lean's"
+  own_stdout=$(expected_file "$test" stdout) || return 1
+  own_stderr=$(expected_file "$test" stderr) || return 1
   test_inputs "$test"
   compile "$test" || return 1
   if grep -q '^def results ' "$test.lean"; then
@@ -200,9 +205,9 @@ END
       return 1 ;;
   esac
   # run_stress.sh also compares with $test.expected.
-  if [ -f "$here/$test.stdout.expected" ]; then
+  if [ -n "$own_stdout" ]; then
     mv "$test.expected" "$test.lean.stdout" || return 1
-    cp "$here/$test.stdout.expected" "$test.expected" || return 1
+    cp "$here/$own_stdout" "$test.expected" || return 1
   fi
   read -r -a files <<< "$(objects "$test" | unique)" || return 1
   logged "$test (link): ocamlopt -o $test.exe" "$work/$test.link.log" \
@@ -220,14 +225,13 @@ END
   fi
   if ! diff "$test.expected" "$test.actual" > "$test.diff"; then
     echo "  $test (run): standard output differs from" \
-      "$(if [ -f "$here/$test.stdout.expected" ]; then
-           echo "$test.stdout.expected"; else echo "Lean's"; fi);" \
+      "${own_stdout:-$leans};" \
       "see $work/$test.diff"
     return 1
   fi
   # run_stress.sh also compares with $test.stderr.wanted.
-  if [ -f "$here/$test.stderr.expected" ]; then
-    normalise_stderr "$test" "$here/$test.stderr.expected" \
+  if [ -n "$own_stderr" ]; then
+    normalise_stderr "$test" "$here/$own_stderr" \
       > "$test.stderr.wanted" || return 1
   else
     normalise_stderr "$test" "$test.lean.stderr" > "$test.stderr.wanted" \
@@ -239,8 +243,7 @@ END
       > "$test.stderr.diff"
   then
     echo "  $test (run): standard error differs from" \
-      "$(if [ -f "$here/$test.stderr.expected" ]; then
-           echo "$test.stderr.expected"; else echo "Lean's"; fi);" \
+      "${own_stderr:-$leans};" \
       "see $work/$test.stderr.diff"
     return 1
   fi
