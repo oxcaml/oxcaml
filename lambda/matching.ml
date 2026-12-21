@@ -192,7 +192,7 @@ let fatal_var_lpoly lpoly =
 
 type deref_field =
   | Value_field of int
-  | Mixed_field of layout list * int
+  | Mixed_field of mixed_block_shape * int
 
 type deref_address =
   | In_block of

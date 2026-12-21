@@ -131,7 +131,7 @@ module Wrt_path = struct
         Misc.fatal_error
           "Mixed_product_bytes_wrt_path: layout poly not supported")
 
-  and count_shape_wrt_path (shape : Lambda.layout list) pos path =
+  and count_shape_wrt_path (shape : Lambda.mixed_block_shape) pos path =
     let _, totals =
       List.fold_left
         (fun (i, totals) layout ->

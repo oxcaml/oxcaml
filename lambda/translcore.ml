@@ -88,7 +88,11 @@ let join_layout_of_cases sort cases =
         Some
           (List.fold_left
              (fun acc { c_lhs; _ } ->
-               Lambda.join_layout acc (layout_pat sort c_lhs))
+               match Lambda.join_layout acc (layout_pat sort c_lhs) with
+               | Some layout -> layout
+               | None ->
+                  Misc.fatal_error
+                    "join_layout_of_cases: layouts of different sorts")
              first_layout rest)
       else Some first_layout
 

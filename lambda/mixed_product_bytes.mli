@@ -94,7 +94,7 @@ module Wrt_path : sig
   (** Similar to the above, except for the shape of a block (which corresponds
       to a boxed record, while a single layout corresponds to an unboxed record
       (within an array or boxed record). *)
-  val count_shape : Lambda.layout list -> int -> int list -> t
+  val count_shape : Lambda.mixed_block_shape -> int -> int list -> t
 
   val all : t -> mpb
 
