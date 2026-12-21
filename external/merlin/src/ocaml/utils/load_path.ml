@@ -565,32 +565,16 @@ let find_uncap_loading_manifests fn_uncap =
     Profile.record_call ~accumulate:true "find_in_pending_manifests" (fun () ->
       find_in_pending_manifests ~uncap:true fn_uncap)
 
-<<<<<<< Merlin:integ
-||||||| Compiler:last-imported
-(* CR-soon zqian: the whole load path (directories and manifests) is re-read
-   from disk and the cache rebuilt on every [init], even though the flags they
-   are computed from cannot change within an invocation. When multiple units
-   are compiled (or at phase boundaries such as linking), all of this work is
-   redone each time. *)
-=======
 let basenames_of_listed_files () =
   (* No manifest lists the empty name, so this lookup reads every hidden
      manifest that is still pending. *)
   (match find_in_pending_manifests ~uncap:false "" with
    | (_ : string * include_flags) -> ()
    | exception Not_found -> ());
-  List.map
-    (fun (file : Clflags.hidden_include_file) -> file.basename)
-    !Clflags.hidden_include_files
-  @ !visible_basenames
-  @ !hidden_manifest_basenames
+  (* Merlin: there are no files of -H-file to list, since Merlin does not
+     handle that option. *)
+  !visible_basenames @ !hidden_manifest_basenames
 
-(* CR-soon zqian: the whole load path (directories and manifests) is re-read
-   from disk and the cache rebuilt on every [init], even though the flags they
-   are computed from cannot change within an invocation. When multiple units
-   are compiled (or at phase boundaries such as linking), all of this work is
-   redone each time. *)
->>>>>>> Compiler:HEAD
 let init ~auto_include ~visible ~hidden =
   assert (not Config.merlin || Local_store.is_bound ());
   let get_new_dirs visibility new_entries old_dirs =
