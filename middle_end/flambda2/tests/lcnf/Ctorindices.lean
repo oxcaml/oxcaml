@@ -141,6 +141,14 @@ structure Wrap (α : Type) where
 def unwrappedIndices (xs : List Shape) : List Nat :=
   xs.map fun s => (unwrap ⟨s⟩).ctorIdx
 
+/-! The result of `runST`, whose parameter has a type that depends on the
+state. -/
+
+def refIndex (s : Shape) : Nat :=
+  (runST fun σ => do
+    let r ← (ST.mkRef s : ST σ (ST.Ref σ Shape))
+    r.get).ctorIdx
+
 /-! The result of a function that Lean calls without its unused parameter,
 applied to an element of a mapped array. -/
 
@@ -172,6 +180,7 @@ def main (args : List String) : IO Unit := do
   IO.println s!"option: {shapeArray.toList.map fun s => optionIndex (some s)}"
   IO.println s!"head: {shapeArray.toList.map fun s => headIndex [s]}"
   IO.println s!"unwrapped: {unwrappedIndices shapeArray.toList}"
+  IO.println s!"ref: {shapeArray.toList.map refIndex}"
   IO.println s!"picked: {pickedIndices shapeArray}"
   IO.println s!"shifted: {shiftedIndices shapeArray}"
   IO.println s!"made: {madeIndices (Array.range 9)}"

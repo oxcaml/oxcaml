@@ -411,7 +411,9 @@ def projType? (typeName : Name) (idx : Nat) (type : Expr) :
 /-- Adds to `found` the types that the variables of `pattern` denote if
 `pattern` is the type `actual`. The two types are compared where both apply
 the same constant to the same number of arguments, and where both are
-functions whose result does not depend on their argument. Nothing is found
+functions and the result of `actual` does not depend on its argument. The
+result of `pattern` may: the parameter of `runST` has the type
+`(σ : Type) → ST σ α`, and `α` does not depend on `σ`. Nothing is found
 in an unknown type. A variable keeps the first type found for it if the
 later ones are compatible with it (see `compatibleTypes`). Otherwise the
 code has cast one of the values, and the variable denotes `lcAny`. -/
@@ -431,7 +433,7 @@ partial def matchType (pattern actual : Expr)
   | .forallE _ d b _ =>
     match actual with
     | .forallE _ d' b' _ =>
-      if b.hasLooseBVars || b'.hasLooseBVars then found
+      if b'.hasLooseBVars then found
       else matchType b b' (matchType d d' found)
     | _ => found
   | _ =>
