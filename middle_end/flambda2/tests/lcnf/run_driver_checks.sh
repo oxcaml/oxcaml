@@ -1422,10 +1422,15 @@ END
 # its record through the manifest, and the program prints what Lean prints.
 # A manifest that lists the .olean file of a module without the other files
 # of its unit is rejected, as is a .cmx file that OxCaml would take from a
-# directory.
+# directory. The links to the listed files are created whatever the
+# characters of their names and of the names of the files. A listed file
+# that does not exist is reported by Lean, and a link that cannot be created
+# is an error that names the link. The directory of the links is removed
+# when the command exits, whether or not the compilation succeeded.
 check_manifests() {
   local lflags=(-nocwd -O3 -lean "$lean" -lean-library ../checks_lean_library)
-  local file number=0 output expected
+  local file number=0 output expected spaced='a b $x' long
+  local summary=(-lean-root src/use -o obj/summary.cmx -c src/use/Summary.lean)
   make_test_library
   rm -rf manifests
   mkdir -p manifests/src/Models manifests/src/use manifests/obj \
@@ -1523,6 +1528,41 @@ END
     "${in_dir[@]}" manifests "${ocamlopt[@]}" "${lflags[@]}" \
       -I-manifest nouser.manifest ${libs[@]+"${libs[@]}"} \
       models__Shape.cmx -o bin/nouser.exe
+  # The files of Models.Shape are in a directory whose name has a space and
+  # a dollar sign, and the links are created in a temporary directory whose
+  # name has a space.
+  mkdir -p "manifests/$spaced" 'manifests/tmp dir'
+  cp manifests/store/* "manifests/$spaced"
+  sed 's|store/|a\\ b\\ $x/|' manifests/shape.manifest \
+    > manifests/spaced.manifest
+  export TMPDIR="$PWD/manifests/tmp dir"
+  compile_in manifests "${lflags[@]}" -I-manifest report.manifest \
+    -H-manifest spaced.manifest "${summary[@]}"
+  compile_in manifests "${lflags[@]}" -I-manifest all.manifest \
+    ${libs[@]+"${libs[@]}"} models__Shape.cmx ./obj/models__Report.cmx \
+    ./obj/summary.cmx ./obj/main.cmx -o bin/spaced.exe
+  output=$(manifests/bin/spaced.exe)
+  if [ "$output" != "$expected" ]; then
+    echo "  $check: spaced.exe prints something different from Lean"
+    return 1
+  fi
+  sed 's|^f Models.Shape.olean .*|f Models.Shape.olean store/none|' \
+    manifests/shape.manifest > manifests/dangling.manifest
+  fails_with "of module Models.Shape does not exist" \
+    "${in_dir[@]}" manifests "${ocamlopt[@]}" "${lflags[@]}" \
+      -I-manifest report.manifest -H-manifest dangling.manifest \
+      "${summary[@]}"
+  # A name longer than a file system accepts for a file.
+  long=$(printf '%0300d' 0)
+  echo "f $long.lcnf store/none" > manifests/long.manifest
+  fails_with "$long.lcnf cannot be created (" \
+    "${in_dir[@]}" manifests "${ocamlopt[@]}" "${lflags[@]}" \
+      -I-manifest report.manifest -H-manifest shape.manifest \
+      -H-manifest long.manifest "${summary[@]}"
+  if [ -n "$(ls -A "$TMPDIR")" ]; then
+    echo "  $check: a directory of links is left in $TMPDIR"
+    return 1
+  fi
 }
 
 # The link examines the units of the archives that it is given. A program

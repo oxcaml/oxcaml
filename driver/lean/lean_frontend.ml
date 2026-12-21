@@ -306,8 +306,8 @@ let compile_with_cache compilers ~export ~file ~root ~components ~unit
 (* Compiles the module of [file] against a library. The files of the module
    are written beside [output_prefix], and nothing else is written except in
    a temporary directory. *)
-let compile_with_library ~realpath ~readlink compilers ~library ~export ~file
-    ~root ~components ~unit ~output_prefix =
+let compile_with_library ~realpath ~readlink ~symlink compilers ~library ~export
+    ~file ~root ~components ~unit ~output_prefix =
   Lean_directory.check_library library;
   Lean_paths.check_no_colon ~what:"The Lean library" library;
   Lean_records.check_versions ~dir:library ~export ~record:false;
@@ -363,7 +363,7 @@ let compile_with_library ~realpath ~readlink compilers ~library ~export ~file
   let known =
     if with_manifest then
       [
-        Lean_manifest.directory ~file ~components ~output_prefix
+        Lean_manifest.directory ~symlink ~file ~components ~output_prefix
           ~obj_ext:compilers.obj_ext;
       ]
     else output_dir :: Lean_paths.include_directories ()
@@ -463,7 +463,7 @@ let check_supported file =
 let given_include_dirs = ref None
 let added_include_dirs = ref []
 
-let compile_lean ~realpath ~readlink compilers file =
+let compile_lean ~realpath ~readlink ~symlink compilers file =
   check_supported file;
   let root, components = Lean_paths.module_components file in
   let unit = Lean_paths.unit_of_components components in
@@ -541,18 +541,18 @@ let compile_lean ~realpath ~readlink compilers file =
             compile_with_cache compilers ~export ~file ~root ~components ~unit
               ~output_prefix
         | Some library ->
-            compile_with_library ~realpath ~readlink compilers ~library ~export
-              ~file ~root ~components ~unit ~output_prefix
+            compile_with_library ~realpath ~readlink ~symlink compilers ~library
+              ~export ~file ~root ~components ~unit ~output_prefix
       with Sys_error message -> raise (Error (System_error { file; message })));
   Lean_paths.explicit (output_prefix ^ compilers.obj_ext)
 
-let compile ~realpath ~readlink compilers file =
+let compile ~realpath ~readlink ~symlink compilers file =
   if Filename.check_suffix file Lean_records.ext_lcnf then (
     let output_prefix = Compenv.output_prefix file in
     compilers.lcnf_implementation ~required_units:[] ~library_unit:false
       ~source_file:file ~output_prefix;
     output_prefix ^ compilers.obj_ext)
-  else compile_lean ~realpath ~readlink compilers file
+  else compile_lean ~realpath ~readlink ~symlink compilers file
 
 let make_library compilers dir =
   let modules =
@@ -640,8 +640,9 @@ let check_flags ~inputs =
   | Set (_ : bool) when not linking -> raise (Error Task_fibers_without_link)
   | Set _ | Default -> ()
 
-let start ~realpath ~readlink compilers ~inputs =
-  Compenv.compile_lean_file := Some (compile ~realpath ~readlink compilers);
+let start ~realpath ~readlink ~symlink compilers ~inputs =
+  Compenv.compile_lean_file :=
+    Some (compile ~realpath ~readlink ~symlink compilers);
   check_flags ~inputs;
   if !Oxcaml_flags.lean_deps then (
     print_dependencies inputs;

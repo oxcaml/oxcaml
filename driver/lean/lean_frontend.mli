@@ -100,13 +100,16 @@ val compilers :
 val compile :
   realpath:(string -> string option) ->
   readlink:(string -> string option) ->
+  symlink:(target:string -> link:string -> (unit, string) result) ->
   compilers ->
   string ->
   string
-(** [compile ~realpath ~readlink compilers file] compiles the Lean source [file]
-    and returns the name of the [.cmx] file of its unit. [realpath] and
-    [readlink] are [Unix.realpath] and [Unix.readlink], which return [None] if
-    the call fails. They cannot be referenced from the compiler's library.
+(** [compile ~realpath ~readlink ~symlink compilers file] compiles the Lean
+    source [file] and returns the name of the [.cmx] file of its unit.
+    [realpath] and [readlink] are [Unix.realpath] and [Unix.readlink], which
+    return [None] if the call fails. [symlink] is [Unix.symlink], which returns
+    the system's description of the error if the call fails. They cannot be
+    referenced from the compiler's library.
 
     If [file] is an LCNF file, it is compiled as it is, to the unit of its
     output prefix, whose compiled interface must exist. The rest of this
@@ -180,6 +183,7 @@ val check_flags : inputs:string list -> unit
 val start :
   realpath:(string -> string option) ->
   readlink:(string -> string option) ->
+  symlink:(target:string -> link:string -> (unit, string) result) ->
   compilers ->
   inputs:string list ->
   unit
@@ -188,7 +192,7 @@ val start :
     [Compenv.compile_lean_file] and calls {!check_flags}. With [-lean-deps] or
     [-lean-make-library], it then calls {!print_dependencies} or {!make_library}
     and raises [Compenv.Exit_with_status 0], since such a command does nothing
-    else. [realpath] and [readlink] are as for {!compile}. *)
+    else. [realpath], [readlink] and [symlink] are as for {!compile}. *)
 
 val link_inputs :
   realpath:(string -> string option) ->

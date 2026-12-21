@@ -31,7 +31,7 @@ let ( / ) = Filename.concat
 type error =
   | Incomplete_module of { file : string; olean : string; missing : string }
   | Unlisted_cmx of { file : string; olean : string; found : string }
-  | Links_failed of { file : string; script : string }
+  | Link_failed of { file : string; link : string; reason : string }
 
 exception Error of error
 
@@ -114,62 +114,19 @@ let rec remove_tree path =
       Sys.rmdir path
     with Sys_error _ -> ())
 
-(* The greatest number of files that one command of the script links. *)
-let links_per_command = 100
-
 (* Creates the given links, each a pair of the path of the link and of its
-   target. The compiler's library cannot reference [Unix.symlink], so the
-   links are created by a shell script. The links of a directory whose names
-   are those of their targets are created by one command for a number of
-   them, since a process for each link would be slow. *)
-let create_links ~file links =
-  let module String_map = Misc.Stdlib.String.Map in
-  let same_names, others =
-    List.partition
-      (fun (link, target) ->
-        String.equal (Filename.basename link) (Filename.basename target))
-      links
-  in
-  let by_directory =
-    List.fold_left
-      (fun by_directory (link, target) ->
-        String_map.update (Filename.dirname link)
-          (fun targets -> Some (target :: Option.value targets ~default:[]))
-          by_directory)
-      String_map.empty same_names
-  in
-  let rec commands dir targets =
-    match targets with
-    | [] -> []
-    | _ :: _ ->
-        let count = Int.min links_per_command (List.length targets) in
-        let now, later = Misc.Stdlib.List.split_at count targets in
-        Printf.sprintf "ln -s %s %s/ || exit 1"
-          (String.concat " " (List.map Filename.quote now))
-          (Filename.quote dir)
-        :: commands dir later
-  in
-  let lines =
-    List.concat_map
-      (fun (dir, targets) -> commands dir targets)
-      (String_map.bindings by_directory)
-    @ List.map
-        (fun (link, target) ->
-          Printf.sprintf "ln -s %s %s || exit 1" (Filename.quote target)
-            (Filename.quote link))
-        others
-  in
+   target. A target need not exist: the compilation writes the files of its
+   own module after the links to them are created. *)
+let create_links ~symlink ~file links =
   List.iter
-    (fun (link, _) -> Lean_paths.make_directory (Filename.dirname link))
-    links;
-  let script = Lean_paths.temporary "links.sh" in
-  Lean_paths.write_lines script lines;
-  let status =
-    try Ccomp.command ("sh " ^ Filename.quote script) with Sys_error _ -> 127
-  in
-  if status <> 0 then raise (Error (Links_failed { file; script }))
+    (fun (link, target) ->
+      Lean_paths.make_directory (Filename.dirname link);
+      Result.iter_error
+        (fun reason -> raise (Error (Link_failed { file; link; reason })))
+        (symlink ~target ~link))
+    links
 
-let directory ~file ~components ~output_prefix ~obj_ext =
+let directory ~symlink ~file ~components ~output_prefix ~obj_ext =
   let module String_set = Misc.Stdlib.String.Set in
   Compmisc.init_path ();
   let names =
@@ -262,7 +219,7 @@ let directory ~file ~components ~output_prefix ~obj_ext =
             | exception Not_found -> ())
       | Some _ | None -> ())
     names;
-  create_links ~file (own_links @ listed_links);
+  create_links ~symlink ~file (own_links @ listed_links);
   dir
 
 let report_error_doc ppf = function
@@ -281,11 +238,11 @@ let report_error_doc ppf = function
          compilation of the module: add an entry for the .cmx file, or do not \
          search that directory."
         file olean found
-  | Links_failed { file; script } ->
+  | Link_failed { file; link; reason } ->
       Format_doc.fprintf ppf
-        "%s: creating the links to the files of the Lean modules that the \
-         manifests list failed (sh %s)."
-        file script
+        "%s: the symbolic link %s cannot be created (%s). The driver creates a \
+         link to each file of a Lean module that the manifests list."
+        file link reason
 
 let () =
   Location.register_error_of_exn (function

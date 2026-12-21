@@ -41,7 +41,7 @@
 type error =
   | Incomplete_module of { file : string; olean : string; missing : string }
   | Unlisted_cmx of { file : string; olean : string; found : string }
-  | Links_failed of { file : string; script : string }
+  | Link_failed of { file : string; link : string; reason : string }
 
 exception Error of error
 
@@ -52,15 +52,20 @@ val given : unit -> bool
     [-H-manifest] or [-H-file]. *)
 
 val directory :
+  symlink:(target:string -> link:string -> (unit, string) result) ->
   file:string ->
   components:string list ->
   output_prefix:string ->
   obj_ext:string ->
   string
-(** [directory ~file ~components ~output_prefix ~obj_ext] creates the directory
-    of links for the compilation of the Lean source [file] to [output_prefix],
-    and returns its path. [components] is the name of the module of [file]. The
-    directory is removed when the command exits.
+(** [directory ~symlink ~file ~components ~output_prefix ~obj_ext] creates the
+    directory of links for the compilation of the Lean source [file] to
+    [output_prefix], and returns its path. [components] is the name of the
+    module of [file]. The directory is removed when the command exits.
+
+    [symlink] is [Unix.symlink], which cannot be referenced from the compiler's
+    library. It returns the system's description of the error if the call fails,
+    and the function then fails with the name of the link and that description.
 
     A manifest names the [.olean] file of the module [A.B] as [A.B.olean], and
     the files that Lean writes beside it for a file under [module] in the same

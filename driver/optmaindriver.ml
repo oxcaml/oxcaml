@@ -20,7 +20,7 @@ let usage = "Usage: ocamlopt <options> <files>\nOptions are:"
 module Options = Oxcaml_args.Make_optcomp_options
         (Oxcaml_args.Default.Optmain)
 
-let main unix ~realpath ~readlink argv ppf
+let main unix ~realpath ~readlink ~symlink argv ppf
     ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
   Clflags.set_target Clflags.Target.Native;
   let columns =
@@ -121,7 +121,7 @@ let main unix ~realpath ~readlink argv ppf
       Lean_frontend.compilers unix (module Compiler)
         ~lcnf_to_cmm:Flambda2.lcnf_to_cmm ~argv:!argv
     in
-    Lean_frontend.start ~realpath ~readlink lean_compilers
+    Lean_frontend.start ~realpath ~readlink ~symlink lean_compilers
       ~inputs:(List.rev !inputs);
     begin try
       Compenv.process_deferred_actions
