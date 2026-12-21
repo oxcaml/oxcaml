@@ -397,7 +397,9 @@ not show who supplies the values inside it. OxCaml code both reads and
 writes a reference through Lean functions that are polymorphic in its
 contents, and could write a `Fin 9` to a reference to a `Fin 3`. OxCaml
 code passes such a value back with `Lean_value.unchecked`, and calls a
-Lean function to read it.
+Lean function to read it. The same holds in the type of a field: a field
+of type `Slot (Nat → Nat)` is a `Lean_value.t`, in a type that is private
+because the field contains the type of a pure function.
 
 **Small integers.** `UInt8`, `UInt16`, `UInt32`, `Int8`, `Int16` and
 `Int32` are abstract types of `Lean_types`, since an OxCaml `int` has more

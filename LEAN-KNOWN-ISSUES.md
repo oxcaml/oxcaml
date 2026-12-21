@@ -68,7 +68,9 @@ the inputs of the compiler. The last one stands alone.
     `Lean_value.t` as a whole, since the position of the argument does not
     show who supplies its values: a client reads and writes an
     `IO.Ref (Fin 3)` through polymorphic Lean functions. A type with a
-    field whose type contains that of a pure function is private.
+    field whose type contains that of a pure function is private. The
+    rule holds in the type of a field as in the type of a value: a field
+    of type `Slot (Nat → Nat)` is a `Lean_value.t`.
 - **What it costs.** Of the 2,689 interfaces of `Init`, `Std` and `Lean`,
   1,126 change. The types that a client can build (records, variants and
   abbreviations) go from 2,902 to 1,517. Another 359 are private, and 814
@@ -99,6 +101,19 @@ the inputs of the compiler. The last one stands alone.
   elaborator that take syntax, lose their typed signatures in this way.
   Making the structures with one field records of their own costs nothing
   more in the three libraries.
+- **`Std.Time`.** This is where a user is most likely to meet the rule
+  above. Every duration of `Std.Time` (`Second.Offset`, `Day.Offset` and
+  the others) is `Std.Time.Internal.UnitVal r` for a rational number `r`,
+  the length of the unit in seconds, which the field `val : Int` does not
+  mention. A day and a second would be one OxCaml type, so each is
+  `Lean_value.t`. 307 instances over these types are no longer exported,
+  and 239 functions, `DateTime.addDays` and `DateTime.addHours` among
+  them, take or return a `Lean_value.t`. A client calls them with a
+  duration that a Lean function returned, and names
+  `Lean_value.unchecked` to pass it. To keep these functions typed, each
+  value of `r` would need an OxCaml type of its own: an abstract type with
+  an argument that stands for the value, which the generator would have
+  to compute and compare as Lean does. That is not a small change.
 - **What the last rules cost.** The rules on structures with one field, on
   unboxed fields and on type arguments that are sorts change 1,032
   interfaces. The types that a client can build go from 1,470 to 1,323:
