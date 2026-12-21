@@ -2721,6 +2721,10 @@ END
   fails_with "lean_no_such_function, used in callMissing \
 (Missinglibrary.lean:2), is not implemented in the OxCaml Lean runtime\")" \
     ./usesmissing.exe call
+  # The backtrace of the failure lists the declarations of the program that
+  # led to the call.
+  fails_with 'Called from Usesmissing.main in file "Usesmissing.lean"' \
+    env OCAMLRUNPARAM=b ./usesmissing.exe call
   # A constant is computed when its module is initialised. If its
   # computation runs the call, the program stops before [main], whether or
   # not it uses the constant. The message states when the call was reached.

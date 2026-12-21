@@ -77,14 +77,30 @@ let start () =
    registered with [at_exit]. These include [Lean_task.finalize], which waits
    for the tasks. In Lean, a [main] that fails does not wait for the tasks. A
    stack overflow is an asynchronous exception, which can only be caught with
-   [Sys.with_async_exns]. *)
+   [Sys.with_async_exns].
+
+   [Sys.with_async_exns] raises an exception of [main] again from its own frame,
+   which replaces the backtrace of the exception. The backtrace is therefore
+   recorded before the exception leaves [main], so that the report of an
+   uncaught exception lists the Lean declarations that led to it. *)
 let run main =
+  let raised_from = ref None in
+  let main () =
+    try main ()
+    with exn ->
+      raised_from := Some (Printexc.get_raw_backtrace ());
+      raise exn
+  in
   match Sys.with_async_exns main with
   | () -> ()
   | exception Stack_overflow -> Lean_exit.stack_overflow ()
   | exception Out_of_memory -> Lean_exit.internal_panic "out of memory"
   | exception exn ->
-    let backtrace = Printexc.get_raw_backtrace () in
+    let backtrace =
+      match !raised_from with
+      | Some backtrace -> backtrace
+      | None -> Printexc.get_raw_backtrace ()
+    in
     ignore (Lean_exit.claim_exit () : bool);
     Printexc.raise_with_backtrace exn backtrace
 
