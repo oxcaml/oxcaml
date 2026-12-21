@@ -36,21 +36,6 @@ module Hashed = struct
   type t = Position_hash.t list
 end
 
-(* CR-someday yusumez: Counters can only attach to certain constructs (entry,
-   call, branch). When said constructs get optimised away or get lowered to
-   something that a counter cannot attach to, their counters are orphaned.
-   Simplify moves the counters of inlined calls, branches whose outcome is known
-   and self tail calls that become jumps to the edges that lead to them (see
-   [Flow_types.Fdo_orphans_result]). The other orphans get dropped, e.g. those
-   of switches that become a table lookup. Their counts should then be unknown
-   instead of zero.
-
-   Should this prove to be a nuisance, a potential solution is to add some way
-   to attach counters to straight-line code. The profile can support this easily
-   since it visits every address between a taken branch and the next one.
-   However, an inserted instruction/primitive must not stop optimizations such
-   as merging blocks to make sure codegen doesn't change with counters. *)
-
 type t =
   { position : Position.t;
     inlining_stack : Position.t list
