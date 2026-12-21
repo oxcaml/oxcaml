@@ -280,7 +280,8 @@ def exportModule (modName : Name) (out : System.FilePath) :
   -- are visited at that point. The other declarations are then in the same
   -- order as if their closed terms were part of them. The translator
   -- computes the constants of the unit in an order that depends on the
-  -- order of the declarations.
+  -- order of the declarations. The known value of another constant of the
+  -- module is used in the declarations lowered after that constant.
   --
   -- The closed terms that Lean moved out of `main` stay in `main` (see
   -- `lower`). They are in the cache, since Lean makes a later declaration

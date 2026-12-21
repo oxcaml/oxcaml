@@ -59,8 +59,10 @@ structure State where
   fvars : Std.HashMap FVarId Nat := {}
   /-- The variables bound to known values, recorded from the mono code. -/
   known : Std.HashMap FVarId Known := {}
-  /-- The closed terms, among those moved out of the declarations printed so
-  far, whose values are known. -/
+  /-- The constants, among the declarations without parameters lowered so
+  far, whose values are known: closed terms and constants of the program. A
+  constant is only recorded if its stored code computes its value (see
+  `runsStoredCode`). -/
   knownConsts : NameMap Known := {}
   /-- The types whose constructor indices the calls of `getObjTagNat`
   compute, indexed by the variable bound to the result, recorded from the

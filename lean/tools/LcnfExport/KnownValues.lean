@@ -53,8 +53,8 @@ inductive Known where
 functions that construct floating-point numbers from literals. The value is
 computed by calling the function itself, so the result is bit-for-bit
 identical to that of the compiled call. `known` contains the variables in
-scope whose values are known, and `consts` the closed terms whose values are
-known. -/
+scope whose values are known, and `consts` the constants whose values are
+known (see `State.knownConsts`). -/
 def knownValue (known : Std.HashMap FVarId Known) (consts : NameMap Known) :
     LetValue .pure → Option Known
   | .lit (.nat n) => some (.nat n)

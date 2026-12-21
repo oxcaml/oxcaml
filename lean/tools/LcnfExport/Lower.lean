@@ -172,6 +172,19 @@ def closedTermTypes (decls : Array (Decl .pure)) :
           types"
   return types
 
+/-- Whether the code that Lean stored for the declaration `n` computes the
+value of `n` in a program. An attribute added after a declaration (with the
+command `attribute`) does not change its stored code. Lean does not run the
+stored code of a constant that has an initialiser: the initialiser computes
+the constant. It does not run the stored code of a declaration marked
+`[extern]` either. A declaration marked `[implemented_by]` is treated in the
+same way, although Lean still runs its stored code where a declaration
+compiled before the attribute refers to it. -/
+def runsStoredCode (n : Name) : CoreM Bool := do
+  let env ← getEnv
+  return !hasInitAttr env n && !isExtern env n
+    && (getImplementedBy? env n).isNone
+
 /-- Lowers one mono declaration, possibly producing auxiliary declarations as
 well. Also returns the names of those returned declarations that are
 constants without effects, which are only computed if they are used. These
@@ -206,7 +219,9 @@ def lower (d : Decl .pure) : M (Array (Decl .impure) × NameSet) := do
   if let .code c := d.value then
     let result ← collect {} c
     if let (some v, true) := (result, d.params.isEmpty) then
-      modify fun s => { s with knownConsts := s.knownConsts.insert d.name v }
+      if ← runsStoredCode d.name then
+        modify fun s =>
+          { s with knownConsts := s.knownConsts.insert d.name v }
   let act : CompilerM (Array (Decl .impure) × NameSet) := do
     let ds ← withPhase .mono (toImpure.run #[d])
     -- Callers decide whether to use the `_boxed` version of a declaration from
