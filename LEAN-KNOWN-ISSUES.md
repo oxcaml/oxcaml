@@ -218,42 +218,44 @@ Design:
 - **The Lean directory** (`-lean-dir`) remains a cache for interactive
   use. It has no lock, and does not record the options with which its
   units were compiled.
-- **Constructor indices whose type the exporter does not recover.** The
+- **The types of constructor indices depend on Lean's mono passes.** The
   translator numbers the constructors of a type as OxCaml does, so it
   needs the type of each value whose constructor index (`T.ctorIdx`) is
-  computed. The exporter takes it from the mono code, then from the types
-  of the Lean program, and rejects the declaration if it is not certain
-  (`TypeRecovery.lean`; the user guide lists the forms that are
-  rejected). What the recovery does not cover, and what would cover it:
-  - The result of a function that Lean specialised has no type in the
-    Lean program, except for the two functions of the library that map
-    an array. `(xs.filter p).map f` is therefore rejected if `f` computes
-    an index, as is `xs.map f` after `mapM` in a monad. The type of such
-    a result could be taken from the values that the code of the function
-    returns. This needs a type for the empty collection with which a loop
-    starts, and it must exclude the functions that cast their result.
-  - A parameter of a lambda that Lean neither inlines nor specialises has
-    no type in the Lean program. The type of the binder that receives the
-    closure determines the types of the parameters that the closure still
-    expects. This is a second direction of inference: the type is known
-    after the closure is created. A method of an instance is such a
-    lambda, and there the closure is the instance itself.
-  - A type parameter that only an instance argument or a proof
-    determines is not recovered. Lean's base-phase code still names the
-    type at each index, but a fact taken from it holds only at that
-    point of the program, and the mono phase moves and merges code.
-  - The rules for `xs.map f` rely on the definitions of
-    `Array.mapMUnsafe.map` and `Array.mapFinIdxMUnsafe.map` in the
-    version of Lean that the exporter is built with. These functions
-    cast the elements of the array to `NonScalar`, so their code does not
-    show the types. A later version of Lean that changes them needs the
-    rules to be checked again (`isArrayMap`, `mappedArrayType?`).
+  computed. Lean's mono code does not name it. The exporter runs Lean's
+  passes of the mono phase again on the base code that Lean stored, with
+  the type of each index recorded in the universe levels of its call, and
+  uses the result only where it is the mono code that Lean stored
+  (`lean/tools/LcnfExport/Rerun.lean`, whose first comment lists what is
+  assumed about Lean). Every assumption that fails gives a rejected
+  declaration, not a wrong type. When the pinned Lean changes, run
+  `check_index_types_of_libraries` of `tests/lcnf/run_driver_checks.sh`
+  (or `lean --run LcnfExport.lean --check-index-types Init Std Lean`). It
+  prints each declaration of Lean's libraries that the rerun no longer
+  reproduces, with the cause. What to look at then:
+  - the passes of the mono phase and their order (`builtinPassManager`),
+    and the name of the pass that stores the mono code (`saveMono`);
+  - what a module of the module system sees of another module (the
+    exported declarations, signatures and function summaries, and
+    `import all`). This is the most fragile part: with the wrong view the
+    rerun inlines other functions than Lean did;
+  - how Lean groups declarations for compilation, and the names that it
+    gives to specialisations and lifted functions;
+  - whether a pass now reads or drops the universe levels of a constant;
+  - which attributes the passes look up by the name of a declaration. A
+    module outside the module system is rerun under fresh names, because
+    Lean has no public function that replaces the entries that it stored
+    for the interpreter (`irBaseExts`), and only `never_extract` is
+    copied to the fresh names.
 
-  None of this would be needed if the runtime could compute the index
-  from the value alone. That requires a representation in which the tag
-  of a value is the number of its constructor among all the constructors
-  of its type, which is not how OxCaml represents a variant type with
-  constant and non-constant constructors.
+  Two further points:
+  - A declaration in which Lean compiled one body for the constructor
+    indices of two types is rejected (the user guide gives the forms).
+    The rerun keeps the two apart, so the declaration could be exported
+    from the rerun instead of from Lean's stored code.
+  - The rerun covers every module that the exported module imports, each
+    time a module that computes a constructor index is exported. A file
+    with the types of each unit, written when the unit is exported and
+    checked against the stored code when it is read, would avoid that.
 
 Structure, with no change of behaviour:
 

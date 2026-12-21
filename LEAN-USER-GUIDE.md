@@ -879,45 +879,31 @@ annotation.
   check their arguments, and misuse can break invariants on which Lean
   code relies. Generated interfaces also name `Lean_value.t`, the type
   that the runtime gives to a Lean value of any type.
-- **A constructor index whose type is lost.** A constructor index
-  (`T.ctorIdx`, which derived instances also use) is rejected at compile
-  time if the compiler cannot be certain of the type of the value. Lean's
-  compiled code computes the index from the tag of the value, and does
-  not record the type where it depends on a type parameter or on a value.
-  The type is recovered where it follows from the type of a parameter of
-  the declaration, of a field or of the result of a call. This includes a
-  type that is computed from a constant, such as the field `out : P.Out`
-  of a `Step proto`, and a type that is computed from a value that the
-  code has matched on, such as `x : t.ty` in a branch of a match on `t`.
-  The type is also recovered for a value that a lambda captures, for a
-  value that a function receives which Lean specialised for the
-  declaration, for the elements that `xs.map f` passes to `f`, and for
-  the elements of the array that `xs.map f` returns. The following forms
-  are rejected:
-  - a value whose type parameter only an instance argument determines
-    (`fetch (α := T) n` for `fetch [Source α] : Nat → α`), unless the
-    class is `Inhabited`, or only a proof (`h ▸ x`);
-  - a value whose type depends on a variable that the code has not
-    matched on at that point. An index that every branch of a match
-    computes is such a value, because Lean moves it out of the match;
-  - a field whose type is computed from a value, in a parameter of a
-    lambda that Lean neither inlines nor specialises: a lambda that is
-    passed to a function marked `@[noinline]` or stored in a structure,
-    or a method of an instance;
-  - a value captured by a lambda that Lean shares with another
-    declaration, where the two declarations capture values of different
-    types;
-  - an element that `xs.map f`, `xs.mapM f`, `xs.mapIdx f` or
-    `xs.mapFinIdx f` passes to `f`, where `xs` is the result of a loop or
-    of a function that Lean specialised, as in `(xs.filter p).map f`, or
-    the result of `mapM` in a monad other than `Id`. Every other `map` of
-    the module with the same `f` is rejected with it, because Lean
-    compiles them to one function.
-
-  The error message states the location. In each case, compute the index
-  in a `@[noinline]` function whose parameter has the inductive type, and
-  call that function: `(xs.filter p).map index` for
-  `@[noinline] def index (s : Shape) : Nat := s.ctorIdx`.
+- **A constructor index that has no type.** The compiler needs the type of
+  each value whose constructor index is computed (`T.ctorIdx`, which
+  derived instances also use), and Lean's compiled code does not name it.
+  The compiler takes the type from a rerun of Lean's own compiler passes
+  on the code that Lean stored before it erased the types, and checks that
+  the rerun gives the code that Lean compiled. A declaration for which
+  this fails is rejected, with an error that states its location and the
+  cause:
+  - "Lean compiled one body for two types": the declaration takes the
+    constructor indices of values of two types with the same compiled
+    code, which Lean merged. This happens for two alternatives of a match
+    in which the type of the value depends on the value matched, and for
+    two lambdas that differ only in the type of a value that they
+    capture. Compute each index in a `@[noinline]` function of its own,
+    such as `@[noinline] def index (s : Shape) : Nat := s.ctorIdx`, and
+    call that function: the two pieces of code then differ.
+  - "at a type that is not an inductive type": the program calls
+    `getObjTagNat` itself, at a type variable.
+  - "takes the constructor index of a value of type P as that of a value
+    of type Q": the program has cast the value from one inductive type to
+    another.
+  - "does not give the code that Lean stored": the rerun did not
+    reproduce Lean's compilation. No ordinary program is known to cause
+    this. A module compiled with compiler passes of its own (`@[cpass]`)
+    does.
 - **Functions with more than 126 parameters** are rejected, with an error
   that names the function.
 - **A constructor with a scalar field can have at most 254 other fields.**
