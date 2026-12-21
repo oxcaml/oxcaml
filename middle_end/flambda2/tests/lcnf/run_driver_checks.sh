@@ -3409,6 +3409,19 @@ def flagIdx (x : Nat × Flag) : Nat :=
 END
   fails_with "_lam_0: cannot compile a constructor index" \
     "${ocamlopt[@]}" "${flags[@]}" -c Lostshared.lean
+  # The function of the library that maps an array stores the elements at
+  # another type, and the type of the elements of the first result is not
+  # known.
+  cat > Lostcast.lean <<'END'
+inductive Mixed where | none | one (n : Nat) | some
+def next : Mixed → Mixed
+  | .none => .one 1
+  | .one _ => .some
+  | .some => .none
+def idx (xs : Array Mixed) : Array Nat := (xs.map next).map (·.ctorIdx)
+END
+  fails_with "spec_1: cannot compile a constructor index" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Lostcast.lean
 }
 
 # When the type is lost in a function of Lean's library that Lean specialised

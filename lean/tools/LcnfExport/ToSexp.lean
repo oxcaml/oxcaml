@@ -143,6 +143,18 @@ def params (ps : Array (Param .impure)) (type : Expr → Expr := id) : M Sexp :=
   return .packed (← ps.mapM fun p =>
     return .list (← binder p.fvarId p.binderName (type p.type)))
 
+/-- Rejects a constructor index whose type is not certain (see
+`ctorIdxType?`). -/
+def lostCtorIdxType : M α :=
+  throwError "cannot compile a constructor index ([T.ctorIdx], which \
+    derived instances also use): Lean's compiled code has lost the type of \
+    the value (lcAny), and the exporter cannot recover it from the \
+    surrounding code, for example when a type parameter of the function \
+    that returned the value is determined only by an instance argument, or \
+    when the value is an element of an array that a function of the library \
+    has mapped. Compute the index in a @[noinline] function whose parameter \
+    has the inductive type, and call that."
+
 /-- Variables are numbered in the order in which this function encounters
 them, which is not always the order in which they are printed. -/
 partial def code : Code .impure → M Sexp
@@ -153,21 +165,17 @@ partial def code : Code .impure → M Sexp
     let v ←
       match (← get).ctorIdxTypes[d.fvarId]?, d.value with
       | some typeName, .fap _ #[_, .fvar x] _ =>
-        if typeName == ``lcAny then
-          throwError "cannot compile a constructor index ([T.ctorIdx], which \
-            derived instances also use): Lean's compiled code has lost the \
-            type of the value (lcAny), and the exporter cannot recover it \
-            from the surrounding code, for example when a type parameter of \
-            the function that returned the value is determined only by an \
-            instance argument. Compute the index in a @[noinline] function \
-            whose parameter has the inductive type, and call that."
+        if typeName == ``lcAny then lostCtorIdxType
         -- The tag of a value of a type of the runtime is left to the
         -- runtime.
         if isRuntimeBuiltinType typeName then pure v
         else
           mention typeName
           pure (.form "ctoridx" #[.name typeName, ← fv x, v])
-      | _, _ => pure v
+      -- A value that is not a call with the two arguments of `getObjTagNat`,
+      -- such as a partial application, computes the index of no known type.
+      | some _, _ => lostCtorIdxType
+      | none, _ => pure v
     -- A known floating-point number is printed as a literal.
     let v :=
       ((← get).known[d.fvarId]?.bind (Known.literal? d.type)).getD v
@@ -220,6 +228,26 @@ partial def code : Code .impure → M Sexp
   | .dec .. => unexpected "dec"
   | .del .. => unexpected "del"
   | .fun .. => unexpected "local function"
+
+/-- Whether the code calls `getObjTagNat` where `collect` recorded no type
+for the call. `collect` examines every declaration that has code in the mono
+phase. The only call that it does not examine is that of the boxed version
+of the primitive, which Lean creates when it lowers the declaration. -/
+partial def hasUntypedTag (types : Std.HashMap FVarId Name) :
+    Code .impure → Bool
+  | .let d k =>
+    let isTag :=
+      match d.value with
+      | .fap f _ _ | .pap f _ _ => f == ``getObjTagNat
+      | _ => false
+    (isTag && !types.contains d.fvarId) || hasUntypedTag types k
+  | .jp d k => hasUntypedTag types d.value || hasUntypedTag types k
+  | .cases cs =>
+    cs.alts.any fun a =>
+      match a with
+      | .ctorAlt _ k _ | .default k => hasUntypedTag types k
+  | .uset _ _ _ k _ | .sset _ _ _ _ _ k _ => hasUntypedTag types k
+  | _ => false
 
 partial def deps (c : Code .impure) (acc : Array Name) : Array Name :=
   match c with
@@ -313,6 +341,9 @@ def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none)
     match init, d.value, target with
     | some f, _, _ => pure (.form "init" #[.name f])
     | none, .code c, _ =>
+      if d.name != .str ``getObjTagNat "_boxed"
+          && hasUntypedTag (← get).ctorIdxTypes c then
+        lostCtorIdxType
       pure (.block #[.atom (if isClosed then "once" else "code")] #[← code c])
     | none, .extern _, some target =>
       let xs ← args (d.params.map fun p => .fvar p.fvarId)

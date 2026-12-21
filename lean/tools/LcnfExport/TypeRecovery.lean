@@ -135,10 +135,15 @@ values of Lean type `type`. Lean compiles a structure to its field if its
 constructor has one field that is not a type or a proof, so the result is the
 type of that field for such a structure. Otherwise the result is `type` in
 weak head normal form. As in Lean's compiler (`toLCNFType`), the reduction
-unfolds every definition. -/
+unfolds every definition. Fails for `NonScalar` and `PNonScalar`: nothing is
+known of a value of these types, although Lean compiles them to a natural
+number. -/
 partial def representedType (type : Expr) : MetaM Expr := do
   let type ← Meta.withTransparency .all (Meta.whnf type)
   let .const typeName _ := type.getAppFn | return type
+  -- Lean's library stores a value of any type as a `NonScalar`, by a cast.
+  if typeName == ``NonScalar || typeName == ``PNonScalar then
+    throwError "a value of type {typeName} is a value of another type"
   let some info ← hasTrivialStructure? typeName | return type
   let some fields := ctorTypeAt? (← getEnv) info.ctorName type | return type
   let some field := (getParamTypes fields)[info.fieldIdx]? | return type
@@ -224,30 +229,38 @@ def addArgTypes (types : Types) (args : Array (Arg .pure))
        if agree then leanType else none)
   return both
 
-/-- The type whose constructor index a mono value computes. Lean implements
-`T.ctorIdx` as `getObjTagNat`, which returns the tag of the object, and
-inlines it. The type is that of the argument.
+/-- The type whose constructor index a mono value computes, or `lcAny` if
+that type is not certain. Lean implements `T.ctorIdx` as `getObjTagNat`,
+which returns the tag of the object, and inlines it. The type is that of the
+argument.
 
 Lean does not implement the constructor index of a type of the runtime in
 this way. An argument has such a type in the mono code where the code has
 cast the value: the function of the library that maps an array stores its
 elements as values of a structure whose field is a natural number, and
-passes each one to the function that it applies. The type is then the type
-of the argument in the Lean program, where that is known and is another
-inductive type. Otherwise the type of the runtime is returned, and the
-runtime computes the tag. -/
+passes each one to the function that it applies. The type of the argument
+in the mono code is therefore not relied on. Where the types of the Lean
+program are consulted, the type is that of the argument in the Lean program,
+and it is `lcAny` if that type is not known or is not an inductive type.
+The runtime computes the tag of a value only where the Lean program confirms
+that the value has a type of the runtime. The tag that the runtime computes
+for a value of another type is not the constructor index if the type has
+both constant and non-constant constructors. -/
 def ctorIdxType? (types : Types) : LetValue .pure → CoreM (Option Name)
-  | .const ``getObjTagNat _ #[_, .fvar x] _ => do
+  | .const ``getObjTagNat _ args _ => do
+    let #[_, .fvar x] := args | return some ``lcAny
     let some (Expr.const typeName _) := types.mono[x]?.map (·.getAppFn)
-      | return none
+      | return some ``lcAny
     if !isRuntimeBuiltinType typeName then return some typeName
+    -- `collectDecl` consults the types of the Lean program for a declaration
+    -- in which an argument has a type of the runtime.
     let some lctx := types.lean | return some typeName
-    let some decl := lctx.find? x | return some typeName
+    let some decl := lctx.find? x | return some ``lcAny
     let some (Expr.const leanName _) :=
         (← monoOfLean? lctx decl.type).map (·.getAppFn)
-      | return some typeName
+      | return some ``lcAny
     let isInductive := (← getEnv).find? leanName matches some (.inductInfo _)
-    return some (if isInductive then leanName else typeName)
+    return some (if isInductive then leanName else ``lcAny)
   | _ => return none
 
 /-- The types of the fields of a constructor in a value of type `type`. These
