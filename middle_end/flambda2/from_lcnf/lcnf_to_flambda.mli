@@ -47,8 +47,8 @@ type result =
             linked. *)
   }
 
-(** Reads the LCNF file of the given name (see {!Lcnf.read_file}) and translates
-    its declarations into a Flambda 2 unit. The driver provides the two
+(** Translates the declarations of an LCNF file, as returned by
+    {!Lcnf.read_file}, into a Flambda 2 unit. The driver provides the two
     functions that consult the typing environment. [runtime_field] returns the
     position of a value of the runtime (see {!Lcnf_runtime.lookup}).
     [imported_unit] returns the compilation unit of the given name, which the
@@ -62,5 +62,5 @@ val convert :
   imported_unit:(string -> Compilation_unit.t) ->
   stub_missing_externs:bool ->
   library_unit:bool ->
-  string ->
+  Lcnf.t ->
   result

@@ -447,7 +447,7 @@ let lcnf_to_cmm ~ppf_dump ~prefixname ~machine_width ~compilation_unit
       Profile.record_call "lcnf_to_flambda" (fun () ->
           Lcnf_to_flambda.convert ~machine_width ~compilation_unit
             ~runtime_field ~imported_unit ~stub_missing_externs ~library_unit
-            file)
+            (Lcnf.read_file file))
     in
     let { flambda; all_code; offsets; reachable_names } =
       flambda_to_flambda ~ppf_dump ~prefixname ~machine_width ~code_slot_offsets
