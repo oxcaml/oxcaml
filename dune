@@ -53,15 +53,18 @@
 
 (copy_files# driver/lean/*.ml{,i})
 
-; The Lean toolchain that the compiler needs, which ocamlopt -lean-version
-; prints.
+; The Lean toolchain that the compiler needs: its name, which ocamlopt
+; -lean-version prints, and its version. The rule fails unless lean/VERSION
+; and the constants of lean/runtime/lean_version.ml describe the same
+; toolchain.
 
 (rule
  (targets lean_toolchain.ml)
  (action
   (with-stdout-to
    %{targets}
-   (echo "let name = \"%{read-lines:lean/VERSION}\"\n"))))
+   (run sh %{dep:lean/toolchain_module.sh} %{dep:lean/VERSION}
+    %{dep:lean/runtime/lean_version.ml}))))
 
 (copy_files# asmcomp/*.ml{,i})
 

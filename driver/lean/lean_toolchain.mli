@@ -30,8 +30,26 @@
     the exporter uses, and whose types and semantics the translator and the
     runtime match.
 
-    The build generates the implementation of this module from [lean/VERSION]. *)
+    The build generates the implementation of this module from [lean/VERSION]
+    and from the constants of [lean/runtime/lean_version.ml] (see
+    [lean/toolchain_module.sh]). *)
 
 val name : string
 (** The name of the toolchain, in the form that Lean's tools take: the content
     of [lean/VERSION]. *)
+
+val major : int
+(** The major version number of the toolchain. *)
+
+val minor : int
+(** The minor version number of the toolchain. *)
+
+val patch : int
+(** The patch version number of the toolchain. *)
+
+val special_desc : string
+(** The additional version description of the toolchain, which is the name of a
+    nightly. It is empty for a release. *)
+
+val githash : string
+(** The Git commit hash of the toolchain. *)

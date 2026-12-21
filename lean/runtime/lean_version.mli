@@ -26,7 +26,8 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** The version of Lean that this runtime corresponds to, as recorded in the
+(** The version of Lean that this runtime corresponds to, which is that of the
+    toolchain named in [lean/VERSION], as recorded in the
     [include/lean/version.h] file of that toolchain. *)
 
 (** The major version number: [Lean.version.major]. *)
@@ -41,7 +42,7 @@ val patch : int
 (** Whether the toolchain is a release: [Lean.version.isRelease]. *)
 val is_release : bool
 
-(** The additional version description, such as ["nightly-2026-12-14"]:
+(** The additional version description, such as ["nightly-2018-03-11"]:
     [Lean.version.specialDesc]. *)
 val special_desc : string
 

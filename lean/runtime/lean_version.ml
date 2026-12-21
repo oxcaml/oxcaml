@@ -26,14 +26,24 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** The version of Lean that this runtime corresponds to.
+(* The version of the Lean toolchain named in [lean/VERSION]. The libraries of
+   that toolchain are compiled against this runtime, and the exporter uses its
+   compiler interfaces. The runtime returns these values to Lean code. The
+   compiler takes them from this file (see [lean/toolchain_module.sh]).
 
-    This is the version named in [lean/tools/lean-toolchain]. The libraries of
-    that toolchain are compiled against this runtime, and the exporter uses its
-    compiler interfaces. The values are those in the toolchain's
-    [include/lean/version.h], and are printed by [lean --version]. They must be
-    updated when that file changes. The test [Versions.lean] compares them with
-    the toolchain in use. *)
+   To change the version of Lean, write the name of the new toolchain in
+   [lean/VERSION] first. Then set the six constants below to the values of that
+   toolchain. [major], [minor], [patch], [is_release] and [special_desc] are in
+   its [include/lean/version.h]. [githash] is printed by [lean --githash]. Each
+   definition must remain on one line.
+
+   The build of the compiler fails if the constants cannot be those of the
+   toolchain that [lean/VERSION] names. The name of a nightly is its
+   [special_desc], and the name of a release contains its numbers, so the build
+   fails after the first step until the second is done. The name contains
+   neither the commit nor, for a nightly, the numbers. The build does not check
+   these. The test [Versions.lean] compares all six constants with the toolchain
+   in use. *)
 
 let major = 4
 
