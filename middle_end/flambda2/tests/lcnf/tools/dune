@@ -6,4 +6,4 @@
  (enabled_if
   (= %{context_name} main))
  (modes native)
- (libraries unix str))
+ (libraries unix str ocamlfrontend lcnf))

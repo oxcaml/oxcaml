@@ -29,13 +29,19 @@
 (* The parts of the tests of the Lean backend that a dune action cannot express:
    running a program under a time limit and recording how it ended, and
    comparing with Lean only when Lean is the release whose version the runtime
-   reports. The usage message below describes the commands. *)
+   reports. The checks and the reports on the functions of the Lean runtime and
+   on the LCNF files are commands too, each in a module of its own. The usage
+   message below describes the commands. *)
 
 let usage =
   "usage: lean_test run [-timeout SECONDS] [-stdin FILE] [-args FILE]\n\
   \         [-normalise RULES -name TEST] [-must-exit] -o PREFIX\n\
   \         PROGRAM [ARGUMENT...]\n\
-  \       lean_test if-release TOOLCHAIN NAME COMMAND [ARGUMENT...]\n\n\
+  \       lean_test if-release TOOLCHAIN NAME COMMAND [ARGUMENT...]\n\
+  \       lean_test extern-signatures ARGUMENT...\n\
+  \       lean_test missing-externs ARGUMENT...\n\
+  \       lean_test extern-coverage ARGUMENT...\n\
+  \       lean_test lcnf-coverage ARGUMENT...\n\n\
    run: runs PROGRAM for at most SECONDS (by default 300) and writes its\n\
    standard output to PREFIX.stdout, its standard error to PREFIX.stderr and\n\
    the way in which it ended to PREFIX.status. The arguments of the program\n\
@@ -45,7 +51,11 @@ let usage =
    unless the program exits.\n\n\
    if-release: runs COMMAND if the Lean in use (LEAN, by default lean) is the\n\
    release named in the file TOOLCHAIN. Otherwise reports that the test NAME\n\
-   is skipped."
+   is skipped.\n\n\
+   extern-signatures, missing-externs: check the functions of the Lean\n\
+   runtime against the Lean declarations that name them. extern-coverage,\n\
+   lcnf-coverage: report what the test modules cover. Each of these commands\n\
+   prints its usage when it is run without arguments."
 
 let fail fmt =
   Printf.ksprintf
@@ -385,4 +395,8 @@ let () =
   | _ :: "run" :: arguments -> run arguments
   | _ :: "if-release" :: toolchain :: name :: command ->
     if_release toolchain name command
+  | _ :: "extern-signatures" :: arguments -> Extern_signatures.run arguments
+  | _ :: "missing-externs" :: arguments -> Missing_externs.run arguments
+  | _ :: "extern-coverage" :: arguments -> Extern_coverage.run arguments
+  | _ :: "lcnf-coverage" :: arguments -> Lcnf_coverage.run arguments
   | _ -> fail "%s" usage
