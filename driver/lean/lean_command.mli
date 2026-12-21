@@ -79,7 +79,9 @@ val compile_exporter_modules : dir:string -> export:string -> unit
 val run_exporter :
   what:string -> path:string list -> export:string -> string list -> unit
 (** [run_exporter ~what ~path ~export arguments] runs the exporter of the
-    directory [export] with [arguments], as {!run_lean} does. *)
+    directory [export] with [arguments], as {!run_lean} does. With
+    [-lean-allow-unsafe-casts], the exporter does not check the casts of the
+    modules that it exports. *)
 
 val exporting : file:string -> string list -> string
 (** The description of the export of the module of a file, whose name has the

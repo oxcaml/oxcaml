@@ -430,6 +430,12 @@ let mk_lean_module f =
     Arg.Unit f,
     " With -lean-library, declare that the .lean file starts with module" )
 
+let mk_lean_allow_unsafe_casts f =
+  ( "-lean-allow-unsafe-casts",
+    Arg.Unit f,
+    " Accept a cast in Lean code between two types that OxCaml does not \
+     represent in the same way" )
+
 let mk_module_entry_functions_section f =
   if Config.function_sections then
     ( "-module-entry-functions-section",
@@ -1701,6 +1707,7 @@ module type Oxcaml_options = sig
   val lean_from_export : string -> unit
   val lean_deps : unit -> unit
   val lean_module : unit -> unit
+  val lean_allow_unsafe_casts : unit -> unit
   val module_entry_functions_section : unit -> unit
   val dasm_comments : unit -> unit
   val dno_asm_comments : unit -> unit
@@ -1946,6 +1953,7 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_lean_from_export F.lean_from_export;
       mk_lean_deps F.lean_deps;
       mk_lean_module F.lean_module;
+      mk_lean_allow_unsafe_casts F.lean_allow_unsafe_casts;
       mk_module_entry_functions_section F.module_entry_functions_section;
       mk_dasm_comments F.dasm_comments;
       mk_dno_asm_comments F.dno_asm_comments;
@@ -2372,6 +2380,9 @@ module Oxcaml_options_impl = struct
   let lean_from_export dir = Oxcaml_flags.lean_from_export := Some dir
   let lean_deps () = Oxcaml_flags.lean_deps := true
   let lean_module () = Oxcaml_flags.lean_module := true
+
+  let lean_allow_unsafe_casts () =
+    Oxcaml_flags.lean_allow_unsafe_casts := true
 
   let reorder_blocks_random seed =
     Oxcaml_flags.reorder_blocks_random := Some seed

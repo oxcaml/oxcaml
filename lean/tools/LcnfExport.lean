@@ -61,6 +61,9 @@ Usage: lean --run LcnfExport.lean MODULE OUTPUT.lcnf
          [--known DIR]... MODULE
        lean --run LcnfExport.lean --check-index-types [--verbose] MODULE...
 
+Each form can start with --allow-unsafe-casts, with which the casts of the
+exported modules are not checked (see LcnfExport/Casts.lean).
+
 LEAN_PATH must contain the directory of MODULE.olean and the directory in
 which the modules that this file imports (`LcnfInterface` and `LcnfExport.*`)
 are compiled. The first form also writes OUTPUT.mli and OUTPUT.lean-main.
@@ -123,6 +126,8 @@ def parseArgs : List String → Option Mode
   | _ => none
 
 def main (args : List String) : IO UInt32 := do
+  let allowCasts := args.head? == some LcnfExport.allowCastsArg
+  let args := if allowCasts then args.tail else args
   let some mode := parseArgs args
     | IO.eprintln s!"LcnfExport: expected MODULE OUTPUT.lcnf, \
         --closure DIR [--imports] MODULE [MODULE ...] or --only OUTPUT.lcnf \
@@ -159,7 +164,8 @@ def main (args : List String) : IO UInt32 := do
       pure none
   let some env := env? | return 1
   let ctx : Core.Context :=
-    { fileName := "<lcnf-export>", fileMap := default, maxHeartbeats := 0 }
+    { fileName := "<lcnf-export>", fileMap := default, maxHeartbeats := 0,
+      options := ({} : Options).setBool LcnfExport.allowCastsName allowCasts }
   let act : LcnfExport.ExportM Unit :=
     match mode with
     | .closure dir imports modNames => do

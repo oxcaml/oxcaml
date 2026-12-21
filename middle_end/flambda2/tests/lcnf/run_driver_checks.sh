@@ -1814,7 +1814,7 @@ END
 check_unsafe_declarations() {
   local use
   cat > Unsafedecls.lean <<END
-unsafe def forge (n : Nat) : String := unsafeCast n
+unsafe def forge (n : Nat) : NonScalar := unsafeCast n
 
 unsafe def countImpl (s : String) : Nat := s.length
 
@@ -6049,6 +6049,196 @@ END
   compile -for-pack Hiddenpack -H hiddenpacked -c Hiddenuser.lean
 }
 
+# A declaration that casts a value between two types that OxCaml does not
+# represent in the same way is rejected, with a message that names the
+# declaration and the option that accepts the cast. The first two programs
+# cast a Shape to a Paint, and an array of the one to an array of the other,
+# and take the constructor index. The other forms are the ways in which Lean
+# changes the type of a value without a check: unsafeCast, also without its
+# argument, and a cast by a proof of equality that is an axiom, sorry or
+# lcProof. Lean itself rejects a cast between two unboxed scalars, so the
+# floating-point number is in an option.
+#
+# A cast is accepted if the two types have the same representation, or if
+# one of them is opaque. The program then prints what the program that Lean
+# builds prints.
+check_unsafe_casts() {
+  local form module=0 names expected
+  local different="does not represent these two types"
+  cat > castprelude <<'END'
+inductive Shape where
+  | dot | circle (r : Nat) | square | rect (w h : Nat)
+  deriving Inhabited, TypeName
+inductive Paint where | red | green | blue
+  deriving Inhabited, TypeName
+def shapes (n : Nat) : Array Shape :=
+  #[.dot, .circle n, .square, .rect n (n + 1)]
+END
+  cat castprelude - > Castvalue.lean <<'END'
+unsafe def paintImpl (s : Shape) : Paint := unsafeCast s
+@[implemented_by paintImpl] def paint (_s : Shape) : Paint := .red
+def main (args : List String) : IO Unit :=
+  IO.println ((shapes args.length).map fun s => (paint s).ctorIdx)
+END
+  fails_with "paintImpl: unsafeCast changes the type of a value from Shape" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Castvalue.lean
+  if ! grep -q -F -e "-lean-allow-unsafe-casts" "$check.$logs.failure.log"
+  then
+    echo "  $check: the message does not name the option; see" \
+      "$PWD/$check.$logs.failure.log"
+    return 1
+  fi
+  cat castprelude - > Castarray.lean <<'END'
+unsafe def indicesImpl (xs : Array Shape) : Array Nat :=
+  (unsafeCast xs : Array Paint).map (·.ctorIdx)
+@[implemented_by indicesImpl] def indices (xs : Array Shape) : Array Nat :=
+  xs.map (·.ctorIdx)
+def main (args : List String) : IO Unit :=
+  IO.println (indices (shapes args.length))
+END
+  fails_with "from Array Shape to Array Paint. OxCaml $different" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Castarray.lean
+  while IFS= read -r form; do
+    module=$((module + 1))
+    { cat castprelude; echo "${form//; /$'\n'}"; } > "Castform$module.lean"
+    fails_with "declaration g: " \
+      "${ocamlopt[@]}" "${flags[@]}" -c "Castform$module.lean"
+    if ! grep -q -F -e "$different" "$check.$logs.failure.log"; then
+      echo "  $check: \"$form\" was not rejected as a cast; see" \
+        "$PWD/$check.$logs.failure.log"
+      return 1
+    fi
+  done <<'END'
+unsafe def g (x : Option Float) : Option UInt64 := unsafeCast x
+unsafe def g (n : Nat) : UInt8 := unsafeCast n
+unsafe def g : Shape → Paint := unsafeCast
+unsafe def g (s : Shape) : Paint := cast lcProof s
+axiom same : Shape = Paint; def g (s : Shape) : Paint := cast same s
+axiom same : Shape = Paint; def g (s : Shape) : Paint := same ▸ s
+def g (s : Shape) : Paint := Eq.mp sorry s
+def g (p : Paint) : Shape := Eq.mpr sorry p
+END
+  compile -c -lean-allow-unsafe-casts Castvalue.lean
+  cat castprelude - > Castsafe.lean <<'END'
+def Shape.name : Shape → String
+  | .dot => "dot" | .circle r => s!"circle {r}" | .square => "square"
+  | .rect w h => s!"rect {w} {h}"
+
+/- A value stored at an opaque type and read at its own type, as the state
+of an environment extension is. -/
+opaque StatePointed : NonemptyType
+def State : Type := StatePointed.type
+instance : Nonempty State := StatePointed.property
+unsafe def State.ofShapesImpl (s : Array Shape) : State := unsafeCast s
+@[implemented_by State.ofShapesImpl]
+opaque State.ofShapes : Array Shape → State
+unsafe def State.shapesImpl (s : State) : Array Shape := unsafeCast s
+@[implemented_by State.shapesImpl] opaque State.shapes : State → Array Shape
+
+/- Two types with the same representation: a structure with one field and
+that field, and two types that differ in a value. -/
+structure Wrapped where
+  shape : Shape
+unsafe def unwrapImpl (ws : Array Wrapped) : Array Shape := unsafeCast ws
+@[implemented_by unwrapImpl] def unwrap (ws : Array Wrapped) : Array Shape :=
+  ws.map (·.shape)
+axiom sameSize (n m : Nat) : n = m
+def resize (m : Nat) (v : Vector Shape n) : Vector Shape m := sameSize n m ▸ v
+
+/- A type with a computed field, which Lean implements by another type and
+by casts between the two. -/
+inductive Tree where
+  | leaf
+  | node (left : Tree) (label : Nat) (right : Tree)
+  with
+    @[computed_field] size : Tree → Nat
+      | .leaf => 0
+      | .node l _ r => l.size + r.size + 1
+def Tree.ofList : List Nat → Tree
+  | [] => .leaf
+  | n :: ns => .node .leaf n (ofList ns)
+def Tree.sum : Tree → Nat
+  | .leaf => 0
+  | .node l n r => l.sum + n + r.sum
+
+/- A map that stores its results in the array of its arguments, through
+`NonScalar`. -/
+@[specialize] unsafe def mapInPlaceAux {α β : Type} (f : α → β) (i : Nat)
+    (xs : Array NonScalar) : Array NonScalar :=
+  if i < xs.size then
+    let x : NonScalar := xs[i]!
+    let xs := xs.setIfInBounds i default
+    mapInPlaceAux f (i + 1)
+      (xs.setIfInBounds i (unsafeCast (f (unsafeCast x))))
+  else xs
+unsafe def mapInPlaceImpl {α β : Type} (f : α → β) (xs : Array α) : Array β :=
+  unsafeCast (mapInPlaceAux f 0 (unsafeCast xs))
+@[implemented_by mapInPlaceImpl]
+def mapInPlace {α β : Type} (f : α → β) (xs : Array α) : Array β := xs.map f
+
+def main (args : List String) : IO Unit := do
+  let xs := shapes (args.length + 3)
+  IO.println ((State.ofShapes xs).shapes.map (·.name))
+  IO.println ((unwrap (xs.map Wrapped.mk)).map (·.ctorIdx))
+  IO.println ((resize 4 xs.toVector).toArray.map (·.name))
+  let dynamic := Dynamic.mk xs[1]!
+  IO.println ((dynamic.get? Shape).map (·.name))
+  IO.println ((dynamic.get? Paint).isSome)
+  IO.println (mapInPlace Shape.name xs)
+  IO.println (mapInPlace String.length (mapInPlace Shape.name xs))
+  let t := Tree.ofList [1, 2, args.length + 3]
+  IO.println s!"{t.size} {t.sum} {t.ctorIdx} {Tree.leaf.ctorIdx}"
+END
+  compile -c Castsafe.lean
+  link Castsafe.cmx -o castsafe.exe
+  names='#[dot, circle 3, square, rect 3 4]\n'
+  expected="$names#[0, 1, 2, 3]\n$names(some (circle 3))\nfalse\n"
+  runs castsafe.exe 0 "$expected$names#[3, 8, 6, 8]\n3 6 1 0\n"
+}
+
+# The module of Lean's libraries that implements big numbers for Lean's own
+# runtime is not compiled, because it reads a big number as Lean represents
+# it. A declaration that refers to a declaration of that module is rejected.
+# A function of the program that is declared with the C name of a function
+# of that module is a primitive that the runtime lacks. It is rejected, or
+# with -lean-stub-missing-externs it stops the program when it is called.
+check_big_numbers_of_lean() {
+  local stderr refers="declaration decimal: the declaration refers to"
+  refers="$refers Lean.Runtime.natToDecimal"
+  cat > Castbig.lean <<'END'
+unsafe def decimal (n : Nat) : String := Lean.Runtime.natToDecimal n
+END
+  fails_with "$refers. OxCaml does not compile the module" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Castbig.lean
+  fails_with "$refers" \
+    "${ocamlopt[@]}" "${flags[@]}" -lean-allow-unsafe-casts -c Castbig.lean
+  cat > Castextern.lean <<'END'
+@[extern "lean_nat_big_add"] opaque bigAdd (a b : @& Nat) : Nat
+def main (args : List String) : IO Unit := do
+  let n := if args.isEmpty then 5 else 2 ^ 70
+  IO.println "start"
+  IO.println (bigAdd n n)
+END
+  fails_with "is the primitive lean_nat_big_add, which the OxCaml Lean" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Castextern.lean
+  compile -c -lean-stub-missing-externs Castextern.lean
+  link Castextern.cmx -o castextern.exe
+  runs castextern.exe 2 'start\n'
+  stderr=$check.$logs.castextern.exe.out.stderr
+  if ! grep -q -F "lean_nat_big_add, used in main" "$stderr"; then
+    echo "  $check: castextern.exe did not stop at the call of" \
+      "lean_nat_big_add with a small number; see $PWD/$stderr"
+    return 1
+  fi
+  runs castextern.exe 2 'start\n' big
+  stderr=$check.$logs.castextern.exe.out.stderr
+  if ! grep -q -F "lean_nat_big_add, used in main" "$stderr"; then
+    echo "  $check: castextern.exe did not stop at the call of" \
+      "lean_nat_big_add with a big number; see $PWD/$stderr"
+    return 1
+  fi
+}
+
 # The checks, in the order in which they run. Some use files that an earlier
 # check has left.
 checks=(
@@ -6088,6 +6278,7 @@ checks=(
   structures_with_one_field
   reduction_limit_in_type_parameters
   erased_value_parameters hidden_types_in_interfaces minor_heap_at_link
+  unsafe_casts big_numbers_of_lean
 )
 
 # Runs the check NAME and reports how it ended. A failure sets [failed] to 1.

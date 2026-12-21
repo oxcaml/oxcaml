@@ -242,6 +242,7 @@ let lean_library_unit = ref false       (* -lean-library-unit *)
 let lean_from_export = ref None         (* -lean-from-export *)
 let lean_deps = ref false               (* -lean-deps *)
 let lean_module = ref false             (* -lean-module *)
+let lean_allow_unsafe_casts = ref false (* -lean-allow-unsafe-casts *)
 
 module Flambda2 = struct
   let debug = ref false (* -flambda2-debug *)

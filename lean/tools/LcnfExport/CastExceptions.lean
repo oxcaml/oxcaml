@@ -1,0 +1,116 @@
+/-
+                                OxCaml
+                             Jane Street
+
+                          Apache License 2.0
+
+  Copyright (c) 2026 Jane Street Group LLC
+  opensource-contacts@janestreet.com
+
+  Parts of this file are derived from Lean 4, which is
+  Copyright (c) Microsoft Corporation, Lean FRO, LLC, Amazon.com, Inc. or its
+  affiliates, and other contributors, and is released under the Apache
+  License, Version 2.0. Those parts have been modified.
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may
+  not use this file except in compliance with the License. You may obtain a
+  copy of the License in the file LICENSE in this directory, or at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+  WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+  License for the specific language governing permissions and limitations
+  under the License.
+-/
+
+import Lean
+
+/-!
+The casts of Lean's libraries that the check of casts does not reject.
+
+The check (see Casts.lean) rejects a declaration that casts a value between
+two types that OxCaml does not represent in the same way. A few
+declarations of Lean's libraries contain such a cast. The two tables of
+this file name them, by module and by declaration. A rejected cast in a
+declaration of Lean's libraries that is in neither table is an error when
+the library is made.
+
+The last section is a rule, not a table: it accepts the casts that Lean
+generates for a type with computed fields, in a module of the user as in a
+module of Lean's libraries.
+
+An entry applies to its declaration and to the declarations that Lean
+creates for it. It applies only while its own module of Lean's libraries is
+compiled, so a module of the user cannot use it. An entry whose declaration
+no longer contains a rejected cast is an error when the module is compiled,
+so that the tables follow Lean.
+-/
+
+open Lean
+
+namespace LcnfExport
+
+/-- The declarations whose cast is harmless, because the value is never read
+at the new type. The only effect of an entry is that the error is not raised
+for the declaration: the cast is compiled as it is written.
+
+Before adding an entry, read the code that uses the result of the cast. The
+comment above the entry must give the two types of the cast and the use of
+the value, and show that this backend never reads the value at the new
+type. -/
+def harmlessCasts : List (Name × Name) :=
+  [-- From `Unit × Unit` to `Expr`. The pair fills the keys of an empty
+   -- cache of expressions. `replaceUnsafeM` only takes the address of a
+   -- key (`ptrAddrUnsafe`), to compare it with the address of an
+   -- expression, and `cache` replaces the key by an expression. Neither
+   -- matches on a key.
+   (`Lean.Util.ReplaceLevel, `Lean.Expr.ReplaceLevelImpl.initCache),
+   -- From `Unit × Unit` to `Expr`, for the same kind of cache. `visited`
+   -- only takes the address of a key, and replaces the key by an
+   -- expression.
+   (`Lean.Util.ForEachExprWhere, `Lean.ForEachExprWhere.initCache)]
+
+/-- The declarations whose cast is wrong in this backend. The module of an
+entry is not compiled: its unit contains no code, and a declaration of
+another module that refers to one of its declarations is rejected. A program
+therefore cannot reach the cast.
+
+An entry belongs here, and not in `harmlessCasts`, if any code can read the
+value at the new type. -/
+def wrongCasts : List (Name × Name) :=
+  [-- Between `Nat` or `Int` and `BigNat`, and from `ByteArray` to `Int`.
+   -- The module implements the big numbers of Lean's own runtime, in which
+   -- a big `Nat` is the byte array of its digits. The OxCaml runtime has
+   -- its own big numbers and its own implementation of every primitive
+   -- that Lean's libraries call, so every function of the module would
+   -- read a big number wrongly, and none is needed.
+   (`Init.Data.Nat.BigRuntime, `Lean.Runtime.rt)]
+
+/-! ## Types with computed fields
+
+Lean implements an inductive type `T` that has computed fields
+(`@[computed_field]`) by a type `T._impl`, whose constructors with fields
+also store the computed fields. Lean generates, for each constructor of `T`,
+for `T.casesOn` and for each computed field, an implementation named
+`_override` that casts between `T` and `T._impl`.
+
+These casts are harmless. Every value of `T` is built by a constructor of
+`T._impl` and every match on `T` is a match on `T._impl`, so no value is
+read with the constructors of `T`. A constructor without fields is the same
+in both types, so a constructor index is the same at either type. -/
+
+/-- Whether Lean generated the implementation of the type `t` with computed
+fields. The implementation of `t.casesOn` is then `t.casesOn._override`,
+`t._impl` is an inductive type, and the implementation has no position in a
+source file. A declaration of that name that the user writes has one. -/
+def hasComputedFields (t : Name) : CoreM Bool := do
+  let env ← getEnv
+  let casesOn := mkCasesOnName t
+  let override := casesOn ++ `_override
+  if Compiler.getImplementedBy? env casesOn != some override then return false
+  let some (.inductInfo _) := env.find? (t ++ `_impl) | return false
+  return (← findDeclarationRangesCore? override).isNone
+
+end LcnfExport

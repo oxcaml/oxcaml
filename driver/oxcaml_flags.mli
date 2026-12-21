@@ -189,6 +189,7 @@ val lean_library_unit : bool ref
 val lean_from_export : string option ref
 val lean_deps : bool ref
 val lean_module : bool ref
+val lean_allow_unsafe_casts : bool ref
 
 module Flambda2 : sig
   val debug : bool ref

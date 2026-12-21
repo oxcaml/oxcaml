@@ -36,9 +36,11 @@ structure Positions where
   start : Nat
   stop : Nat
 
-/-- The slice of `string` from `start` to `stop`, whatever the positions. -/
+/-- The slice of `string` from `start` to `stop`, whatever the positions.
+The cast goes through `NonScalar`, since OxCaml rejects a cast between two
+structures. -/
 unsafe def sliceUnsafe (string : String) (start stop : Nat) : String.Slice :=
-  unsafeCast (Positions.mk string start stop)
+  unsafeCast (unsafeCast (Positions.mk string start stop) : NonScalar)
 
 @[implemented_by sliceUnsafe]
 def slice (string : String) (_start _stop : Nat) : String.Slice :=

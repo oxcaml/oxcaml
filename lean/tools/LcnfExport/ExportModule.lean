@@ -26,6 +26,7 @@
 -/
 
 import LcnfInterface
+import LcnfExport.Casts
 import LcnfExport.InitOrder
 import LcnfExport.Lower
 import LcnfExport.ToSexp
@@ -102,6 +103,7 @@ def exportTarget? (modIdx : ModuleIdx) (imported : Std.HashSet Nat)
   if runtimeExports.contains fn then return none
   let some target ← exportedAs? fn | return none
   if target == d.name then return none
+  if ← inModuleNotCompiled target then return none
   let some idx := (← getEnv).getModuleIdxFor? target | return none
   if idx != modIdx && !imported.contains idx.toNat then return none
   let some sig ← getImpureSignature? target | return none
@@ -261,6 +263,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let some modIdx := env.getModuleIdx? modName
     | throwError "module {modName} is not loaded; check that {modName}.olean \
       is in LEAN_PATH"
+  let notCompiled ← checkModuleCasts modName modIdx
   let (roots, mliState) ← selectRoots modIdx
   let types : NameMap Root :=
     roots.foldl (fun m root => m.insert root.decl root) {}
@@ -353,6 +356,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let mut vals := #[]
   let mut entry : Option String := none
   let mut todo := own.reverse ++ actions.reverse ++ roots.reverse.map (·.decl)
+  if notCompiled then (closed, todo) := (#[], #[])
   let mut done : NameSet := {}
   let mut used : NameSet := {}
   let mut inductives : NameSet := {}

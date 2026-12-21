@@ -88,6 +88,8 @@ let exporter_modules =
     "LcnfExport.Lower";
     "LcnfExport.ToSexp";
     "LcnfExport.InitOrderExceptions";
+    "LcnfExport.CastExceptions";
+    "LcnfExport.Casts";
     "LcnfExport.InitOrder";
     "LcnfExport.ExportModule";
     "LcnfExport.ImportClosure";
@@ -137,7 +139,12 @@ let elaborate ~file ~components ~path ~root olean =
     @ [ "--root=" ^ root; "-o"; olean; file ])
 
 let run_exporter ~what ~path ~export arguments =
-  run_lean ~what ~path ("--run" :: (export / "LcnfExport.lean") :: arguments)
+  let allow_casts =
+    if !Oxcaml_flags.lean_allow_unsafe_casts then [ "--allow-unsafe-casts" ]
+    else []
+  in
+  run_lean ~what ~path
+    (("--run" :: (export / "LcnfExport.lean") :: allow_casts) @ arguments)
 
 let exporting ~file components =
   Printf.sprintf "%s: the export of the module %s from Lean" file
