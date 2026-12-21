@@ -940,9 +940,13 @@ annotation.
     of type Q": the program has cast the value from one inductive type to
     another.
   - "does not give the code that Lean stored": the rerun did not
-    reproduce Lean's compilation. No ordinary program is known to cause
-    this. A module compiled with compiler passes of its own (`@[cpass]`)
-    does.
+    reproduce Lean's compilation. The rerun uses Lean's default compiler
+    options, since Lean does not record those under which it compiled a
+    declaration. A declaration that computes a constructor index under an
+    option that changes what Lean inlines, such as
+    `set_option compiler.small 0`, is therefore rejected: remove the
+    option for that declaration. A module compiled with compiler passes
+    of its own (`@[cpass]`) is rejected too.
 - **Functions with more than 126 parameters** are rejected, with an error
   that names the function.
 - **A constructor with a scalar field can have at most 254 other fields.**

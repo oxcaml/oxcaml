@@ -281,6 +281,13 @@ Design:
     the separate code uses (the user guide gives the form), and so is a
     declaration of another group into which Lean inlined the merged code.
     No declaration of Lean's libraries is exported from the rerun.
+  - The rerun uses the default compiler options. Lean does not record the
+    options under which it compiled a declaration, so a declaration that
+    computes a constructor index under `set_option compiler.small`, or
+    another option that changes the mono passes, is rejected where the
+    option changed its code. The comparison decides whether a rerun is
+    used, so the rerun could be tried again with other values of the
+    option, but the values to try would be a guess.
   - The rerun covers every module that the exported module imports, each
     time a module that computes a constructor index is exported. A file
     with the types of each unit, written when the unit is exported and

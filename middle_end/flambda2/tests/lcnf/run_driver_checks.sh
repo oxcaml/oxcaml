@@ -3715,7 +3715,8 @@ check_failed_elaboration() {
 # A constructor index is rejected where the rerun of Lean's mono passes gives
 # it no type (see lean/tools/LcnfExport/Rerun.lean). The cases are an index
 # at a type that is not an inductive type, the primitive used as a function
-# without its value, an index of a value that the program cast from another
+# without its value, a declaration compiled under a compiler option that
+# changes its code, an index of a value that the program cast from another
 # inductive type, and code that Lean compiled once for the indices of two
 # types where the rerun cannot replace it: the rerun keeps a parameter that
 # Lean's code has removed. Mergedindices.lean has the merged code that the
@@ -3739,6 +3740,14 @@ inductive Mixed where | none | one (n : Nat) | some
 END
   fails_with "idx uses getObjTagNat as a function" \
     "${ocamlopt[@]}" "${flags[@]}" -c Indexfunction.lean
+  cat > Indexoption.lean <<'END'
+inductive Mixed where | none | one (n : Nat) | some
+def twice (n : Nat) : Nat := n + n
+set_option compiler.small 0 in
+@[noinline] def idx (x : Mixed) : Nat := twice x.ctorIdx
+END
+  fails_with "does not give the code that Lean stored for idx" \
+    "${ocamlopt[@]}" "${flags[@]}" -c Indexoption.lean
   cat > Indexcast.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
 inductive Flag where | off | on
