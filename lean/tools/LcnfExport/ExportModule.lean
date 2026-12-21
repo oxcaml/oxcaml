@@ -33,8 +33,8 @@ import LcnfExport.ToSexp
 import Lean
 
 /-!
-The export of one module: its code, its interface and the description of
-its `main`.
+The export of one module: its code, the description of its interface and
+the description of its `main`.
 -/
 
 open Lean Compiler LCNF
@@ -491,7 +491,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
         text := (s.renderTo text).push '\n'
         if let some root := root then
           let ty := valTy root.ty d'
-          vals := vals.push (root.name, ty)
+          vals := vals.push (root.name, root.binders, ty)
           if root.name == `main then entry := some (entryPoint ty)
         match ← if d'.params.isEmpty then initFn? d'.name else pure none with
         | some f => refs := refs.push f
@@ -526,8 +526,7 @@ def exportModule (modName : Name) (out : System.FilePath) :
   let order := if order.isEmpty then #[.atom ""] else order
   h.putStr (Sexp.form "init-order" order).render
   h.flush
-  writeMli modName (out.withExtension "mli") mliState vals
-  let description ← describeInterface modName modIdx mliState vals
+  let description := describeInterface modName mliState vals
   -- The driver relies on this file alone to decide how to run `main`. The
   -- file contains `none` for a module that does not declare `main`.
   IO.FS.writeFile (out.withExtension "lean-main") (entry.getD "none" ++ "\n")

@@ -99,11 +99,12 @@ structure ClosureState where
   order : Array String := #[]
 
 /-- Exports the given modules, and every module on which their units depend
-transitively, into a directory as `UNIT.lcnf` and `UNIT.mli`. `UNIT.lean-deps`
-lists the modules on which a unit depends, as returned by `exportModule`, and
-a module is skipped if this file already exists. Returns the units needed, in
-an order in which they can be compiled and linked. In this order, the modules
-that have initialisers are in the order in which Lean initialises them. -/
+transitively, into a directory as `UNIT.lcnf`. `UNIT.lean-deps` lists the
+modules on which a unit depends, as returned by `exportModule`, then
+describes its interface. A module is skipped if this file already exists.
+Returns the units needed, in an order in which they can be compiled and
+linked. In this order, the modules that have initialisers are in the order
+in which Lean initialises them. -/
 partial def exportClosure (dir : System.FilePath) (roots : List Name) :
     ExportM (Array String) := do
   let rec visit (m : Name) : StateT ClosureState ExportM Unit := do

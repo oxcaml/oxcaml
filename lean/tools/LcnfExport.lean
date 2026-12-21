@@ -49,13 +49,13 @@ mentions. The table lists the constructors of each type in Lean's order, with
 Lean's layouts. The code refers to constructors by name, and the translator
 decides how they are numbered at run time.
 
-An OxCaml interface for the module is written alongside (see
-LcnfInterface.lean). It has one value for each declaration marked `root`, in
-the order in which these declarations appear in the output. A second file
-describes how a program runs the module's `main` (see `entryPoint` in
-LcnfInterface.lean), or records that the module has none. A third file,
-UNIT.lean-deps, lists the modules on which the unit of the module depends,
-then describes the interface (see `describeInterface` in LcnfInterface.lean).
+A second file, UNIT.lean-deps, lists the modules on which the unit of the
+module depends, then describes the OxCaml interface of the module (see
+LcnfInterface.lean), from which `ocamlopt` writes the interface. The
+interface has one value for each declaration marked `root`, in the order in
+which these declarations appear in the output. A third file describes how a
+program runs the module's `main` (see `entryPoint` in LcnfInterface.lean), or
+records that the module has none.
 
 Usage: lean --run LcnfExport.lean MODULE OUTPUT.lcnf
        lean --run LcnfExport.lean --closure DIR [--imports] MODULE...
@@ -68,12 +68,12 @@ exported modules are not checked (see LcnfExport/Casts.lean).
 
 LEAN_PATH must contain the directory of MODULE.olean and the directory in
 which the modules that this file imports (`LcnfInterface` and `LcnfExport.*`)
-are compiled. The first form also writes OUTPUT.mli and OUTPUT.lean-main.
-The second form writes UNIT.lcnf, UNIT.mli, UNIT.lean-main and
+are compiled. The first form also writes OUTPUT.lean-deps and
+OUTPUT.lean-main. The second form writes UNIT.lcnf, UNIT.lean-main and
 UNIT.lean-deps for each module needed, and DIR/ORDER. With --imports, the
 modules needed include all those that the named modules import at run time
 (not with meta import), directly or indirectly. The third form writes
-OUTPUT.mli, OUTPUT.lean-main and OUTPUT.lean-deps for MODULE only. It fails
+OUTPUT.lean-main and OUTPUT.lean-deps for MODULE only. It fails
 unless every module that MODULE needs has its UNIT.lean-deps in the library
 or in one of the known directories. The fourth form exports nothing. It
 checks that every constructor index of the modules named, and of those that
@@ -179,7 +179,9 @@ def main (args : List String) : IO UInt32 := do
     | .only out library known m =>
       LcnfExport.exportOnly out library (known.map System.FilePath.mk) m
     | .single m out => do
-      let _ ← LcnfExport.exportModule m out
+      let (used, description) ← LcnfExport.exportModule m out
+      LcnfExport.writeDeps (System.FilePath.mk out |>.withExtension "lean-deps")
+        used description
     | .check verbose _ => do
       if !(← LcnfExport.checkIndexTypes verbose) then
         throwError "the rerun of Lean's mono passes does not give a type to \
