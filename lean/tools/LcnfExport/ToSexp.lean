@@ -152,6 +152,16 @@ def untypedCtorIdx : M α :=
     [getObjTagNat] has no type. Only a call of [getObjTagNat] with its two \
     arguments, in a declaration that Lean's compiler stored, is given one."
 
+/-- Rejects a use of `getObjTagNat` as a function, without the value whose
+constructor index it computes. The rerun rejects a declaration with such a
+use (see `IndexType.function` in Rerun.lean). A closed term that Lean moved
+out of the declaration is lowered before it, so the message is given here
+too. -/
+def tagAsFunction : M α :=
+  throwError "cannot compile a constructor index: the code uses \
+    getObjTagNat as a function, without the value whose constructor index \
+    it computes, so the index has no type"
+
 /-- The code that binds the variable of `d` to the constructor index of the
 variable `x`, whose type is the inductive type `typeName`, and continues
 with `rest`. Lean computes the index with `getObjTagNat`, which reads the tag
@@ -287,29 +297,37 @@ partial def code : Code .impure → M Sexp
   | .del .. => unexpected "del"
   | .fun .. => unexpected "local function"
 
-/-- Whether the code uses `getObjTagNat` where `collect` recorded no type
-for the result: a call of the primitive, or any use of its boxed version.
-Lean's `explicitBoxing` pass gives the boxed version to a partial
-application of the primitive, which computes the index of no known type.
-`collect` examines every declaration that has code in the mono phase. The
-only call that it does not examine is that of the boxed version itself,
-which Lean creates when it lowers the declaration (see `decl`). -/
-partial def hasUntypedTag (types : Std.HashMap FVarId Name) :
-    Code .impure → Bool
-  | .let d k =>
-    let isTag :=
-      match d.value with
-      | .fap f _ _ | .pap f _ _ =>
-        f == ``getObjTagNat || f == .str ``getObjTagNat "_boxed"
-      | _ => false
-    (isTag && !types.contains d.fvarId) || hasUntypedTag types k
-  | .jp d k => hasUntypedTag types d.value || hasUntypedTag types k
+/-- Whether `p` holds for a binding of the code. -/
+partial def anyLet (p : LetDecl .impure → Bool) : Code .impure → Bool
+  | .let d k => p d || anyLet p k
+  | .jp d k => anyLet p d.value || anyLet p k
   | .cases cs =>
     cs.alts.any fun a =>
       match a with
-      | .ctorAlt _ k _ | .default k => hasUntypedTag types k
-  | .uset _ _ _ k _ | .sset _ _ _ _ _ k _ => hasUntypedTag types k
+      | .ctorAlt _ k _ | .default k => anyLet p k
+  | .uset _ _ _ k _ | .sset _ _ _ _ _ k _ => anyLet p k
   | _ => false
+
+/-- Whether the code uses `getObjTagNat` as a function: a partial
+application of the primitive, or any use of its boxed version, which Lean's
+`explicitBoxing` pass gives to such an application. -/
+def usesTagAsFunction : Code .impure → Bool :=
+  anyLet fun d =>
+    match d.value with
+    | .pap f _ _ => f == ``getObjTagNat || f == .str ``getObjTagNat "_boxed"
+    | .fap f _ _ => f == .str ``getObjTagNat "_boxed"
+    | _ => false
+
+/-- Whether the code calls `getObjTagNat` where `collect` recorded no type
+for the result. `collect` examines every declaration that has code in the
+mono phase. The only call that it does not examine is that of the boxed
+version of the primitive, which Lean creates when it lowers the declaration
+(see `decl`). -/
+def hasUntypedTag (types : Std.HashMap FVarId Name) : Code .impure → Bool :=
+  anyLet fun d =>
+    match d.value with
+    | .fap f _ _ => f == ``getObjTagNat && !types.contains d.fvarId
+    | _ => false
 
 partial def deps (c : Code .impure) (acc : Array Name) : Array Name :=
   match c with
@@ -403,9 +421,9 @@ def decl (isRoot : Bool) (d : Decl .impure) (target : Option Name := none)
     match init, d.value, target with
     | some f, _, _ => pure (.form "init" #[.name f])
     | none, .code c, _ =>
-      if d.name != .str ``getObjTagNat "_boxed"
-          && hasUntypedTag (← get).ctorIdxTypes c then
-        untypedCtorIdx
+      if d.name != .str ``getObjTagNat "_boxed" then
+        if usesTagAsFunction c then tagAsFunction
+        if hasUntypedTag (← get).ctorIdxTypes c then untypedCtorIdx
       pure (.block #[.atom (if isClosed then "once" else "code")] #[← code c])
     | none, .extern _, some target =>
       let xs ← args (d.params.map fun p => .fvar p.fvarId)

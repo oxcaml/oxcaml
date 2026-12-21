@@ -4206,7 +4206,7 @@ inductive Mixed where | none | one (n : Nat) | some
 @[noinline, nospecialize] def apply (f : Mixed → Nat) (x : Mixed) := f x
 @[noinline] unsafe def idx (x : Mixed) : Nat := apply getObjTagNat x
 END
-  fails_with "idx uses getObjTagNat as a function" \
+  fails_with "uses getObjTagNat as a function, without the value" \
     "${ocamlopt[@]}" "${flags[@]}" -c Indexfunction.lean
   cat > Indexoption.lean <<'END'
 inductive Mixed where | none | one (n : Nat) | some
