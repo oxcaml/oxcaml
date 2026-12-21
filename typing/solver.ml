@@ -190,14 +190,16 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         | Compose (h1, h2) ->
           populate obj_a h1 (fun obj_mid -> populate obj_mid h2 cont)
         | Join (h1, h2) ->
-          let ahint1, pp = populate obj_a h1 cont in
-          let ahint2, _ = populate obj_a h2 cont in
+          let start = cont (src obj_a h1) in
+          let ahint1, pp = populate obj_a h1 (fun _ -> start) in
+          let ahint2, _ = populate obj_a h2 (fun _ -> start) in
           ( ( C.join obj_a (fst ahint1) (fst ahint2),
               Branch (Join, ahint1, ahint2) ),
             pp )
         | Meet (h1, h2) ->
-          let ahint1, pp = populate obj_a h1 cont in
-          let ahint2, _ = populate obj_a h2 cont in
+          let start = cont (src obj_a h1) in
+          let ahint1, pp = populate obj_a h1 (fun _ -> start) in
+          let ahint2, _ = populate obj_a h2 (fun _ -> start) in
           ( ( C.meet obj_a (fst ahint1) (fst ahint2),
               Branch (Meet, ahint1, ahint2) ),
             pp )
@@ -234,8 +236,9 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           populate_adjoint_l obj_a (src dst f) g (fun obj_mid ->
               populate_adjoint_l obj_mid dst f cont)
         | Meet (h1, h2) ->
-          let ahint1, pp = populate_adjoint_l obj_a dst h1 cont in
-          let ahint2, _ = populate_adjoint_l obj_a dst h2 cont in
+          let start = cont dst in
+          let ahint1, pp = populate_adjoint_l obj_a dst h1 (fun _ -> start) in
+          let ahint2, _ = populate_adjoint_l obj_a dst h2 (fun _ -> start) in
           ( ( C.join obj_a (fst ahint1) (fst ahint2),
               Branch (Join, ahint1, ahint2) ),
             pp )
@@ -264,8 +267,9 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           populate_adjoint_r obj_a (src dst f) g (fun obj_mid ->
               populate_adjoint_r obj_mid dst f cont)
         | Join (h1, h2) ->
-          let ahint1, pp = populate_adjoint_r obj_a dst h1 cont in
-          let ahint2, _ = populate_adjoint_r obj_a dst h2 cont in
+          let start = cont dst in
+          let ahint1, pp = populate_adjoint_r obj_a dst h1 (fun _ -> start) in
+          let ahint2, _ = populate_adjoint_r obj_a dst h2 (fun _ -> start) in
           ( ( C.meet obj_a (fst ahint1) (fst ahint2),
               Branch (Meet, ahint1, ahint2) ),
             pp )
