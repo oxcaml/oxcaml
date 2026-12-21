@@ -799,6 +799,11 @@ annotation.
   Lean's `qsort` benchmark, which does little but swap elements, takes 5
   times as long as when Lean compiles it, and sorting ten million numbers
   takes 20 times as long. No operation takes quadratic time.
+- **`Array Float` holds boxed floats**, as it does in Lean: each element is
+  an object of its own. Use `FloatArray` for numerical code. Its floats are
+  unboxed here, as they are in Lean. An `Array Float` could hold unboxed
+  floats too, which Lean does not do. This has not been done (see
+  "Decisions for the owner" in `LEAN-KNOWN-ISSUES.md`).
 - **The first build is slow**: a minute or two to compile the modules of
   Lean's library that a program uses.
 - **Initialisation order.** As with OxCaml units, Lean modules are

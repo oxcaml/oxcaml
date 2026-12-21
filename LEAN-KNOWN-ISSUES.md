@@ -143,6 +143,18 @@ Small changes that were not made because each involves a choice:
   where the translator proves an array unshared would give Lean's cost for
   loops that fill an array, but needs an analysis and a second set of
   runtime functions.
+- **Unboxed floats in `Array Float`.** Lean boxes each element of an
+  `Array`, and this runtime does the same: only `FloatArray` holds unboxed
+  floats. A leaf of an `Array` whose elements are all floats could be an
+  array of unboxed floats: 8 bytes for each element in place of 24, and no
+  pointer to follow. The functions on arrays do not know the type of the
+  elements. The kind of a leaf would therefore be chosen when the leaf is
+  created, as OCaml chooses it for its own arrays, and each read and write
+  of any array would test for it. A read would allocate a box unless the
+  translator joined it to the unboxing that follows it. A leaf of unboxed
+  floats would be converted when a value of another type is stored in it,
+  which `Array.map` from `Float` to another type does. A `CR` in
+  `lean/runtime/lean_array.ml` marks the place.
 - **The cost of a wait inside `IO.Ref.modify`.** A domain that waits for a
   task runs the synchronous callbacks of dropped promises on its own stack.
   A wait made inside `IO.Ref.modify` could therefore run a callback that
