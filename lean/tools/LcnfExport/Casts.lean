@@ -54,8 +54,10 @@ to read a value of the type. -/
 inductive Rep where
   /-- The type of types or of proofs. Lean's compiler erases the value. -/
   | erased
-  /-- A type whose values Lean code cannot inspect (see `isOpaque`). -/
-  | opaque
+  /-- A type whose values Lean code cannot inspect (see `opaque?`): the
+  constant that makes it opaque, and the arguments of that constant that
+  are not proofs. -/
+  | opaque (head : Name) (args : Array Rep)
   /-- A type of functions. -/
   | fn (dom cod : Rep)
   /-- An inductive type or a type of the runtime, with those of its arguments
@@ -85,10 +87,15 @@ def Verdict.and : Verdict → Verdict → Verdict
   | .same, .same => .same
 
 /-- Compares two representations. An opaque type has the representation of
-every type, because its values are not inspected. Two types that are not
-known are the same only if their heads and their arguments are. -/
+every other type, because its values are not inspected. Two applications of
+one opaque type are compared as two types that are not known, which are the
+same only if their heads and their arguments are. -/
 partial def Rep.compare : Rep → Rep → Verdict
-  | .opaque, _ | _, .opaque => .same
+  | .opaque f as, .opaque g bs =>
+    if f != g then .same
+    else if as.size != bs.size || compareArgs as bs != .same then .unknown
+    else .same
+  | .opaque .., _ | _, .opaque .. => .same
   | .erased, .erased => .same
   | .fn d c, .fn d' c' => (d.compare d').and (c.compare c')
   | .data n as fs, .data m bs gs =>
@@ -112,18 +119,21 @@ partial def whnfEta (type : Expr) : MetaM Expr := do
   let type' := type.eta
   if type' != type then whnfEta type' else return type
 
-/-- Whether a type in weak head normal form is one whose values Lean code
-cannot inspect: a type declared with `opaque` or `axiom`, or a component of
-such a constant (as `Dynamic`, which is a component of `DynamicPointed`), or
-one of the two types that Lean declares as placeholders for any boxed
-value. -/
-partial def isOpaque (env : Environment) (type : Expr) : Bool :=
+/-- The constant that makes a type in weak head normal form opaque, with
+its arguments, if Lean code cannot inspect the values of the type. The type
+is declared with `opaque` or `axiom`, or is a component of such a constant
+(as `Dynamic`, which is a component of `DynamicPointed`), or is one of the
+two types that Lean declares as placeholders for any boxed value. -/
+partial def opaque? (env : Environment) (type : Expr) :
+    Option (Name × Array Expr) :=
   match type.getAppFn with
-  | .proj _ _ struct => isOpaque env struct
+  | .proj _ _ struct => opaque? env struct
   | .const n _ =>
-    n == ``NonScalar || n == ``PNonScalar
-      || (env.find? n matches some (.opaqueInfo _) | some (.axiomInfo _))
-  | _ => false
+    if n == ``NonScalar || n == ``PNonScalar then some (n, #[])
+    else if env.find? n matches some (.opaqueInfo _) | some (.axiomInfo _)
+    then some (n, type.getAppArgs)
+    else none
+  | _ => none
 
 /-- The type `T`, if `n` is the type `T._impl` by which Lean implements a
 type `T` that has computed fields (see CastExceptions.lean). -/
@@ -138,7 +148,8 @@ partial def repOf (type : Expr) (visiting : List Expr := []) : MetaM Rep := do
   if ← isProp type then return .erased
   let type ← whnfEta type
   let env ← getEnv
-  if isOpaque env type then return .opaque
+  if let some (n, args) := opaque? env type then
+    return .opaque n (← allArgs args)
   match type with
   | .sort _ => return .erased
   | .forallE n d b bi =>
@@ -155,6 +166,16 @@ partial def repOf (type : Expr) (visiting : List Expr := []) : MetaM Rep := do
       | return .unknown head (← allArgs args)
     let trivial? ←
       try Compiler.LCNF.hasTrivialStructure? n catch _ => pure none
+    -- A structure with a type parameter that the type of its field does
+    -- not mention is not replaced by that field: `ST.Ref σ α` contains a
+    -- pointer of an opaque type, and its accessors read an `α`.
+    let trivial? ← trivial?.filterM fun info => do
+      let ctor ← getConstInfoCtor info.ctorName
+      let field := binderType ctor.type (info.numParams + info.fieldIdx)
+      (Array.range info.numParams).allM fun i => do
+        let mentioned :=
+          field.hasLooseBVar (info.fieldIdx + info.numParams - 1 - i)
+        return mentioned || (← typeArgs #[args[i]!]).isEmpty
     match trivial? with
     | none =>
       -- The fields are those of `T` for a type `T._impl`.
@@ -201,6 +222,12 @@ where
       else if (← whnfD type).isSort then
         return some (← repOf arg visiting)
       else return some (.unknown (← whnfEta arg) #[])
+  /-- The type of the binder at a position of a constructor's type. -/
+  binderType (type : Expr) (position : Nat) : Expr :=
+    match type, position with
+    | .forallE _ d _ _, 0 => d
+    | .forallE _ _ b _, position + 1 => binderType b position
+    | _, _ => type
   /-- The arguments of a variable, or of a function that computes a type
   from a value. A value can select the representation of such a type. -/
   allArgs (args : Array Expr) : MetaM (Array Rep) :=

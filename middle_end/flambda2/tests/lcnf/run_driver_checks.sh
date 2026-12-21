@@ -6177,7 +6177,8 @@ END
 # lcProof. Lean itself rejects a cast between two unboxed scalars, so the
 # floating-point number is in an option. A parameter of a structure that is
 # a value can select the type of a field, so Entry true and Entry false
-# differ.
+# differ. A reference and a promise contain a pointer of an opaque type, and
+# are compared by the type of their contents.
 #
 # An application of unsafeCast is also rejected if one of the two types is
 # a type variable or is computed from a value, so that their representations
@@ -6255,6 +6256,8 @@ axiom same : Shape = Paint; def g (s : Shape) : Paint := same ▸ s
 def g (s : Shape) : Paint := Eq.mp sorry s
 def g (p : Paint) : Shape := Eq.mpr sorry p
 unsafe def g (x : Entry true) : Entry false := unsafeCast x
+unsafe def g (x : IO.Ref Shape) : IO.Ref Paint := unsafeCast x
+unsafe def g (x : IO.Promise Shape) : IO.Promise Paint := unsafeCast x
 END
   while IFS= read -r form; do
     module=$((module + 1))

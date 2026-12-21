@@ -302,13 +302,18 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   a type computed from a constant is the type that it computes. A
   structure that Lean represents as its only field (`Subtype`, `Fin`, a
   structure with one field that is not a proof) is replaced by that field,
-  and the type `T._impl` by which Lean implements a type `T` with computed
+  provided that the type of the field mentions every type parameter of the
+  structure. `IO.Ref α` and `IO.Promise α` are structures whose only field
+  is a pointer of an opaque type, and they are not replaced: `Ref.get`
+  reads an `α`. The type `T._impl` by which Lean implements a type `T` with computed
   fields is replaced by `T`. Two types then have the same representation
   in these cases only:
   - both are types of types or of proofs, whose values Lean erases;
   - one of them is opaque: it is declared with `opaque` or `axiom`, or is
     built from such a declaration (`Dynamic`), or is `NonScalar` or
-    `PNonScalar`. Lean code cannot inspect a value of an opaque type;
+    `PNonScalar`. Lean code cannot inspect a value of an opaque type. Two
+    applications of one opaque type are the same only if their arguments
+    are identical, since the functions of that type can depend on them;
   - both are function types, their argument types have the same
     representation, and so have their result types;
   - both are applications of the same inductive type or of the same type
