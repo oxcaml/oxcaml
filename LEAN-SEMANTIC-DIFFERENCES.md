@@ -929,6 +929,17 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
 
   A valid string is read as Lean reads it.
 
+- **OxCaml exceptions and effects.** Lean has neither. An OxCaml function
+  that Lean code calls can raise an exception or perform an effect, and
+  Lean code can run out of stack or memory, which OxCaml reports as an
+  exception. Lean code does not catch an exception: `try`, `catch` and
+  `finally` in Lean code concern the errors of `IO`, and do not run. The
+  section "Using Lean definitions from OxCaml" of the user guide lists
+  what the runtime restores when an exception leaves Lean code, and what
+  it does not. A stack overflow ends the program as in Lean, in a task and
+  under `Lean_program.run`. Running out of memory in a task ends the
+  program with an internal panic, as in Lean.
+
 ## `Runtime.deepCopy`
 
 - The copy visits a value as if Lean code had created all of it. A mutable
