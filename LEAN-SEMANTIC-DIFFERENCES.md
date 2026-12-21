@@ -578,6 +578,18 @@ written against `lean.h`, are listed in `LEAN-USER-GUIDE.md`, not here.
   byte that it has not consumed. A child that inherits standard input
   while the program runs starts after the bytes that the program has read
   ahead, of which there are more here.
+- **C libraries other than glibc.** Where the behaviour of C's streams
+  depends on the C library, the runtime follows glibc on every system. On
+  macOS, Lean differs from it in three ways that are known:
+  - Once a handle has reached the end of a file, a `read` of any size
+    returns nothing until a `rewind`, even if the file has grown. Here, as
+    with glibc, this does not hold for a `read` of at least the size of the
+    buffer.
+  - On a handle that reads and writes, a write that directly follows a read,
+    or a read that directly follows a write, may act on another position of
+    the file.
+  - An internal panic under `LEAN_ABORT_ON_PANIC` writes out the buffered
+    standard output. Here this output is lost.
 - **The size of C's buffers.** Lean reads and writes through C's streams,
   and the runtime follows their buffering where a program can observe it.
   C derives the size of the buffer of a stream from the block size that

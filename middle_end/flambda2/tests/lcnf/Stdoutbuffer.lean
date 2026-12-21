@@ -135,8 +135,10 @@ def main (args : List String) : IO Unit := do
   IO.println s!"inherit: {repr (← together "inherit")}"
   -- A write that cannot be completed is reported by the write that fills the
   -- buffer, not lost when the program ends.
-  let full ← shell "exec \"$0\" \"$@\" > /dev/full" "full"
-  IO.println s!"full: {full.exitCode} {repr full.stderr}"
+  if ← System.FilePath.pathExists "/dev/full" then
+    let full ← shell "exec \"$0\" \"$@\" > /dev/full" "full"
+    IO.println s!"full: {full.exitCode} {repr full.stderr}"
+  else IO.println "full: this system has no full device"
   -- On a terminal, made by the command `script`. The lines of the two streams
   -- appear in the order in which they were written, and a prompt appears
   -- before the read that follows it.
